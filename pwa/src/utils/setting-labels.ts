@@ -22,6 +22,7 @@ export const SETTING_LABEL: Record<string, MessageKey> = {
   toolbarPosition: 'settings.toolbarPosition',
   showKeyToolbar: 'settings.keyToolbar',
   showSessionTabs: 'settings.tabs',
+  tabGroups: 'settings.tabGroups',
   showUsageChip: 'settings.usage',
   showCost: 'settings.cost',
   planLimitsMode: 'settings.planLimits',

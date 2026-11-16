@@ -52,6 +52,7 @@ const SETTINGS: Settings = {
   disableContextMenu: true,
   copyOnSelect: false,
   showSessionTabs: false,
+  tabGroups: true,
   toolbarPosition: 'header',
   showKeyToolbar: true,
   pollInterval: 5,
