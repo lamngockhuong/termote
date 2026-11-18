@@ -143,6 +143,13 @@
       "description": "Desktop: tab group names in the tabs bar before their tabs, or in a row above it"
     },
     {
+      "key": "tabGroupsSort",
+      "store": "settings",
+      "type": "boolean",
+      "default": false,
+      "description": "Desktop: the tabs of a tab group shown by name (PR 2 before PR 10), whatever their order on the server"
+    },
+    {
       "key": "showUsageChip",
       "store": "settings",
       "type": "boolean",

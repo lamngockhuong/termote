@@ -240,6 +240,8 @@ export interface Settings {
   tabGroups: boolean
   // Desktop: the groups' names in the tab bar, or in a row above it
   tabGroupsLayout: TabGroupsLayout
+  // Desktop: a group's tabs show by name, whatever their order on the server
+  tabGroupsSort: boolean
   toolbarPosition: ToolbarPosition // desktop: the controls in the header or on a right bar
   showKeyToolbar: boolean // desktop: the key toolbar under the terminal
   terminalFont: string // font installed on this device, tried before the defaults
@@ -300,6 +302,7 @@ export const DEFAULTS: Settings = {
   showSessionTabs: true,
   tabGroups: true,
   tabGroupsLayout: DEFAULT_TAB_GROUPS_LAYOUT,
+  tabGroupsSort: false,
   toolbarPosition: DEFAULT_TOOLBAR_POSITION,
   showKeyToolbar: true,
   terminalFont: '',
@@ -389,6 +392,7 @@ export const SETTING_RESOLVERS: {
   showSessionTabs: (v) => resolveBoolean('showSessionTabs', v),
   tabGroups: (v) => resolveBoolean('tabGroups', v),
   tabGroupsLayout: resolveTabGroupsLayout,
+  tabGroupsSort: (v) => resolveBoolean('tabGroupsSort', v),
   toolbarPosition: resolveToolbarPosition,
   showKeyToolbar: (v) => resolveBoolean('showKeyToolbar', v),
   terminalFont: resolveTerminalFont,

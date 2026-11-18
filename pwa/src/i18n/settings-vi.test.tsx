@@ -54,6 +54,7 @@ const SETTINGS: Settings = {
   showSessionTabs: false,
   tabGroups: true,
   tabGroupsLayout: 'inline',
+  tabGroupsSort: false,
   toolbarPosition: 'header',
   showKeyToolbar: true,
   pollInterval: 5,
