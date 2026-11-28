@@ -286,8 +286,12 @@ vi.mock('./hooks/use-settings', async (orig) => ({
     (mockUseSettings as (...a: any[]) => unknown)(...args),
 }))
 
+const sidebarCollapsed = vi.hoisted(() => ({ value: false }))
 vi.mock('./hooks/use-sidebar-collapsed', () => ({
-  useSidebarCollapsed: () => ({ isCollapsed: false, toggle: vi.fn() }),
+  useSidebarCollapsed: () => ({
+    isCollapsed: sidebarCollapsed.value,
+    toggle: vi.fn(),
+  }),
 }))
 
 // ─── Mock utils ───────────────────────────────────────────────────────────────
@@ -405,6 +409,7 @@ let layoutShown = false
 let stackProps: { onLayoutSignal?: () => void } = {}
 beforeEach(() => {
   layoutShown = false
+  sidebarCollapsed.value = false
   mockFinePointer.mockReturnValue(false)
 })
 vi.mock('./components/terminal-stack', async (importOriginal) => {
@@ -5204,6 +5209,20 @@ describe('App views, view-only and deep links', () => {
       expect(sidebar).not.toHaveAttribute('hidden')
     })
 
+    it('tells the header what is left of it, for window controls drawn there', async () => {
+      const { unmount } = render(<App views={APP_VIEWS} />)
+      await screen.findByTestId('session-sidebar')
+      // Beside the expanded sidebar: nothing to clear
+      expect(document.querySelector('header')!.className).not.toMatch(/wco:pl-/)
+      unmount()
+      sidebarCollapsed.value = true
+      render(<App views={APP_VIEWS} />)
+      await screen.findByTestId('session-sidebar')
+      expect(document.querySelector('header')).toHaveClass(
+        'wco:pl-[max(0.5rem,calc(var(--titlebar-left)_-_3.5rem))]',
+      )
+    })
+
     it('closing the panel in full window shows the sidebar again', async () => {
       render(<App views={[...APP_VIEWS, SIZED]} />)
       fireEvent.click(await screen.findByRole('button', { name: 'Files' }))
@@ -6315,6 +6334,10 @@ describe('App views, view-only and deep links', () => {
       expect(screen.queryByTestId('session-sidebar')).toBeNull()
       expect(screen.queryByTestId('session-tabs')).toBeNull()
       expect(screen.queryByRole('button', { name: /logs/ })).toBeNull()
+      // The header starts at the window's edge, under controls drawn there
+      expect(document.querySelector('header')).toHaveClass(
+        'wco:pl-[max(0.5rem,var(--titlebar-left))]',
+      )
       expect(
         screen.getByRole('button', { name: 'Open in main window' }),
       ).toBeInTheDocument()
