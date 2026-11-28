@@ -366,6 +366,10 @@ export default defineConfig(({ mode }) => {
           theme_color: '#1a1a1d',
           background_color: '#1a1a1d',
           display: 'standalone',
+          // Desktop Chrome and Edge: the installed app gets a chevron beside
+          // the window controls that folds the title bar into the page (the
+          // wco: variant in index.css); others keep standalone
+          display_override: ['window-controls-overlay'],
           orientation: 'any',
           start_url: '/',
           scope: '/',

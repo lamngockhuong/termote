@@ -81,6 +81,17 @@ describe('ImageViewer', () => {
     expect(screen.getByText('100%')).toHaveAttribute('aria-live', 'polite')
   })
 
+  it('puts its bar in the title bar when that is folded into the page', () => {
+    show()
+    const bar = screen.getByText('100%').closest('[data-titlebar]')
+    expect(bar).toHaveClass(
+      'wco:min-h-(--titlebar-height)',
+      'wco:pl-[max(0.75rem,var(--titlebar-left))]',
+      'wco:pr-(--titlebar-right)',
+    )
+    expect(bar).toContainElement(screen.getByRole('button', { name: 'Close' }))
+  })
+
   it('fades out once closed, giving focus back at once', () => {
     const real = window.getComputedStyle
     vi.spyOn(window, 'getComputedStyle').mockImplementation((el) =>
@@ -456,12 +467,5 @@ describe('ImageViewer: actions and messages', () => {
     fireEvent.click(next)
     expect(go).toHaveBeenLastCalledWith(1)
     expect(document.activeElement).toBe(next)
-  })
-
-  it('keeps its top bar under the window buttons of a desktop app without a title bar', () => {
-    show()
-    expect(screen.getByTestId('viewer-bar')).toHaveClass(
-      'pt-[max(env(safe-area-inset-top),env(titlebar-area-height,0px))]',
-    )
   })
 })

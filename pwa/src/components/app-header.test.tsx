@@ -189,6 +189,30 @@ describe('AppHeader — desktop', () => {
     expect(header).toHaveClass('pt-[env(safe-area-inset-top)]')
   })
 
+  it('is the title bar when it is folded into the page', () => {
+    renderHeader()
+    const header = screen.getByRole('banner')
+    expect(header).toHaveAttribute('data-titlebar')
+    expect(header).toHaveClass(
+      'wco:min-h-[max(2.75rem,var(--titlebar-height))]',
+      'wco:pr-[max(0.5rem,var(--titlebar-right))]',
+    )
+    // Beside the expanded sidebar, nothing to clear on the left
+    expect(header.className).not.toMatch(/wco:pl-/)
+  })
+
+  it('clears the window controls on the left from the window edge or the rail', () => {
+    renderHeader({ leftEdge: 'window' })
+    expect(screen.getByRole('banner')).toHaveClass(
+      'wco:pl-[max(0.5rem,var(--titlebar-left))]',
+    )
+    cleanup()
+    renderHeader({ leftEdge: 'rail' })
+    expect(screen.getByRole('banner')).toHaveClass(
+      'wco:pl-[max(0.5rem,calc(var(--titlebar-left)_-_3.5rem))]',
+    )
+  })
+
   it('names the session only, with its description, when tabs are off', () => {
     renderHeader({ showSessionTabs: false })
     expect(screen.queryByRole('tablist', { name: 'Sessions' })).toBeNull()
@@ -407,6 +431,16 @@ describe('AppHeader — tab groups', () => {
 })
 
 describe('AppHeader — mobile', () => {
+  it('is the title bar of a narrow window, clear of the controls on both sides', () => {
+    renderHeader({ isMobile: true })
+    const header = screen.getByRole('banner')
+    expect(header).toHaveAttribute('data-titlebar')
+    expect(header).toHaveClass(
+      'wco:pl-[max(0.5rem,var(--titlebar-left))]',
+      'wco:pr-[max(0.5rem,var(--titlebar-right))]',
+    )
+  })
+
   it('shows the session chip and opens the sessions sheet', () => {
     const props = renderHeader({ isMobile: true, showBrand: true })
     const chip = screen.getByRole('button', { name: 'Open sessions menu' })
