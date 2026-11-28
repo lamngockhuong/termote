@@ -2453,6 +2453,16 @@ export default function App({
         )}
 
         <main className="flex-1 flex flex-col min-w-0">
+          {/* The full-window panel and the right bar would reach under the
+              window controls when the title bar is folded into the page
+              (wco:): this row keeps them clear and drags the window */}
+          {panelFullWindow && (
+            <div
+              data-titlebar
+              aria-hidden="true"
+              className="hidden shrink-0 bg-surface ui-terminal:bg-bg wco:block wco:h-(--titlebar-height)"
+            />
+          )}
           <AppHeader
             isMobile={isMobile}
             hidden={panelFullWindow}
@@ -2461,6 +2471,7 @@ export default function App({
             groupName={groupName}
             blockedElsewhere={blockedElsewhere}
             showBrand={focus || sidebarCollapsed}
+            leftEdge={focus ? 'window' : sidebarCollapsed ? 'rail' : undefined}
             showSessionTabs={
               !focus && (settings.showSessionTabs || compactSidebar)
             }

@@ -141,7 +141,11 @@ function OpenViewer({
         else reset()
       }}
     >
-      <div className="flex shrink-0 items-center gap-1 border-b border-border bg-surface pt-[env(safe-area-inset-top)] pl-3">
+      {/* Full screen: the title bar too when it is folded into the page (wco:) */}
+      <div
+        data-titlebar
+        className="flex shrink-0 items-center gap-1 border-b border-border bg-surface pt-[env(safe-area-inset-top)] pl-3 wco:min-h-(--titlebar-height) wco:pl-[max(0.75rem,var(--titlebar-left))] wco:pr-(--titlebar-right)"
+      >
         <span className="min-w-0 flex-1 truncate text-[13px]">{alt}</span>
         <IconButton
           onClick={() => zoomBy(1 / STEP)}

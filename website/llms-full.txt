@@ -3694,6 +3694,7 @@ Fresh installs start with a single **Shell** session (group). Create additional 
 * **Collapse sidebar**: Click the collapse icon (top-right of sidebar) to show icons only — maximizes terminal width
 * **Sidebar width**: Drag the sidebar’s right edge to widen it when a name is cut short, or to narrow it (**←**, **→**, **Home** and **End** with the edge focused, a double-click resets it). The width stays on this device.
 * **Fullscreen**: Click the fullscreen button in the header to enter fullscreen mode (not shown where the browser cannot go fullscreen, such as iPhone)
+* **Title bar**: In Termote installed as an app with Chrome or Edge on a computer, the arrow beside the window’s minimize button folds the title bar away: the sidebar’s top and the header move up beside the window buttons, and their empty space drags the window. The same arrow brings the title bar back. An app installed before this version may only show the arrow once it is installed again
 * **Session tabs**: Browser-like tabs that share the header row, for quick tab switching on desktop. Can be toggled via Settings → Sessions → “Show session tabs”
 * **Compact layout**: One line per workspace instead of every tab, for many projects at once. See [Compact Layout](#compact-layout)
 

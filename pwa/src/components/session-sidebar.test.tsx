@@ -206,6 +206,17 @@ describe('SessionSidebar — desktop expanded (default)', () => {
     )
   })
 
+  it('makes its top row the title bar’s left part, clear of the controls', () => {
+    renderDesktop()
+    const row = screen
+      .getByRole('button', { name: 'Collapse sidebar' })
+      .closest('[data-titlebar]')
+    expect(row).toHaveClass(
+      'h-12',
+      'wco:pl-[max(0.75rem,var(--titlebar-left))]',
+    )
+  })
+
   it('renders collapse button', () => {
     renderDesktop()
     expect(
@@ -690,6 +701,15 @@ describe('SessionSidebar — desktop collapsed', () => {
     expect(screen.getByRole('complementary')).toHaveClass(
       'pt-[env(safe-area-inset-top)]',
       'ipad-window:pt-9',
+    )
+  })
+
+  it('starts the rail below window controls drawn on the left', () => {
+    renderCollapsed()
+    const expand = screen.getByRole('button', { name: 'Expand sidebar' })
+    expect(expand.parentElement).toHaveClass(
+      'py-2',
+      'wco:pt-[calc(0.5rem+var(--titlebar-left-height))]',
     )
   })
 

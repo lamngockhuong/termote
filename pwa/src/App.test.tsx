@@ -286,8 +286,12 @@ vi.mock('./hooks/use-settings', async (orig) => ({
     (mockUseSettings as (...a: any[]) => unknown)(...args),
 }))
 
+const sidebarCollapsed = vi.hoisted(() => ({ value: false }))
 vi.mock('./hooks/use-sidebar-collapsed', () => ({
-  useSidebarCollapsed: () => ({ isCollapsed: false, toggle: vi.fn() }),
+  useSidebarCollapsed: () => ({
+    isCollapsed: sidebarCollapsed.value,
+    toggle: vi.fn(),
+  }),
 }))
 
 // ─── Mock utils ───────────────────────────────────────────────────────────────
@@ -405,6 +409,7 @@ let layoutShown = false
 let stackProps: { onLayoutSignal?: () => void } = {}
 beforeEach(() => {
   layoutShown = false
+  sidebarCollapsed.value = false
   mockFinePointer.mockReturnValue(false)
 })
 vi.mock('./components/terminal-stack', async (importOriginal) => {
@@ -5174,6 +5179,15 @@ describe('App views, view-only and deep links', () => {
       expect(sidebar).toHaveAttribute('hidden')
       expect(header).toHaveAttribute('hidden')
       expect(strip()).toBeNull()
+      // In the header's place, a row under the window controls that drags
+      // the window, shown only with the title bar folded into the page
+      const titlebar = header.previousElementSibling
+      expect(titlebar).toHaveAttribute('data-titlebar')
+      expect(titlebar).toHaveClass(
+        'hidden',
+        'wco:block',
+        'wco:h-(--titlebar-height)',
+      )
       // Shown again, the panel stays maximized
       fireEvent.click(
         screen.getByRole('button', { name: 'Show sidebar and tabs' }),
@@ -5181,6 +5195,7 @@ describe('App views, view-only and deep links', () => {
       expect(sidebar).not.toHaveAttribute('hidden')
       expect(header).not.toHaveAttribute('hidden')
       expect(strip()).toBeInTheDocument()
+      expect(header.previousElementSibling).toBeNull()
       expect(panel).toHaveClass('absolute')
       // Escape restores the panel and leaves the full window with it
       fireEvent.click(
@@ -5192,6 +5207,20 @@ describe('App views, view-only and deep links', () => {
       expect(header).not.toHaveAttribute('hidden')
       fireEvent.click(screen.getByRole('button', { name: 'Maximize panel' }))
       expect(sidebar).not.toHaveAttribute('hidden')
+    })
+
+    it('tells the header what is left of it, for window controls drawn there', async () => {
+      const { unmount } = render(<App views={APP_VIEWS} />)
+      await screen.findByTestId('session-sidebar')
+      // Beside the expanded sidebar: nothing to clear
+      expect(document.querySelector('header')!.className).not.toMatch(/wco:pl-/)
+      unmount()
+      sidebarCollapsed.value = true
+      render(<App views={APP_VIEWS} />)
+      await screen.findByTestId('session-sidebar')
+      expect(document.querySelector('header')).toHaveClass(
+        'wco:pl-[max(0.5rem,calc(var(--titlebar-left)_-_3.5rem))]',
+      )
     })
 
     it('closing the panel in full window shows the sidebar again', async () => {
@@ -6305,6 +6334,10 @@ describe('App views, view-only and deep links', () => {
       expect(screen.queryByTestId('session-sidebar')).toBeNull()
       expect(screen.queryByTestId('session-tabs')).toBeNull()
       expect(screen.queryByRole('button', { name: /logs/ })).toBeNull()
+      // The header starts at the window's edge, under controls drawn there
+      expect(document.querySelector('header')).toHaveClass(
+        'wco:pl-[max(0.5rem,var(--titlebar-left))]',
+      )
       expect(
         screen.getByRole('button', { name: 'Open in main window' }),
       ).toBeInTheDocument()

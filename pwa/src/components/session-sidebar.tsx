@@ -1598,7 +1598,8 @@ export function SessionSidebar({
     return (
       <aside hidden={hidden} className={`w-14 ${SIDEBAR_BASE_CLASSES}`}>
         <div
-          className={`w-14 items-center gap-1 py-2 ${SIDEBAR_CONTENT_CLASSES}`}
+          // Below the window controls where they sit on the left (wco:)
+          className={`w-14 items-center gap-1 py-2 wco:pt-[calc(0.5rem+var(--titlebar-left-height))] ${SIDEBAR_CONTENT_CLASSES}`}
         >
           <IconButton
             onClick={() => onToggleCollapse?.()}
@@ -1685,7 +1686,11 @@ export function SessionSidebar({
         />
       )}
       <div style={{ width: resize.shown }} className={SIDEBAR_CONTENT_CLASSES}>
-        <div className="flex h-12 shrink-0 items-center justify-between pl-3 pr-1.5">
+        {/* The title bar's left part when it is folded into the page (wco:) */}
+        <div
+          data-titlebar
+          className="flex h-12 shrink-0 items-center justify-between pl-3 pr-1.5 wco:pl-[max(0.75rem,var(--titlebar-left))]"
+        >
           <span className="flex items-center gap-2 text-[15px] font-semibold text-fg ui-terminal:font-label">
             <BrandMark className="size-6 shrink-0" blink="hover" />
             {/* i18n-ignore: the product's name */}
