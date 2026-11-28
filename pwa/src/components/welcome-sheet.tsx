@@ -120,11 +120,6 @@ function OpenWelcome({
   useEffect(() => {
     if (closing) restoreFocus()
   }, [closing, restoreFocus])
-  // showModal focuses the first control (the EN | VI switch, with a ring
-  // on a phone); the dialog itself takes it, and its title is read out
-  useEffect(() => {
-    dialogRef.current?.focus()
-  }, [dialogRef])
   const pressedScrim = useRef(false)
 
   const backendName = BACKEND_NAMES[backend] ?? backend
