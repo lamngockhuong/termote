@@ -457,4 +457,11 @@ describe('ImageViewer: actions and messages', () => {
     expect(go).toHaveBeenLastCalledWith(1)
     expect(document.activeElement).toBe(next)
   })
+
+  it('keeps its top bar under the window buttons of a desktop app without a title bar', () => {
+    show()
+    expect(screen.getByTestId('viewer-bar')).toHaveClass(
+      'pt-[max(env(safe-area-inset-top),env(titlebar-area-height,0px))]',
+    )
+  })
 })

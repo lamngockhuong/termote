@@ -195,7 +195,12 @@ function OpenViewer({
         else reset()
       }}
     >
-      <div className="flex shrink-0 items-center gap-1 border-b border-border bg-surface pt-[env(safe-area-inset-top)] pl-3">
+      {/* Under the window's own buttons too, when a desktop app hides its
+          title bar (Window Controls Overlay): they would cover the zoom ones */}
+      <div
+        data-testid="viewer-bar"
+        className="flex shrink-0 items-center gap-1 border-b border-border bg-surface pt-[max(env(safe-area-inset-top),env(titlebar-area-height,0px))] pl-3"
+      >
         <span className="min-w-0 flex-1 truncate text-[13px]">{alt}</span>
         <IconButton
           onClick={() => zoomBy(1 / STEP)}
