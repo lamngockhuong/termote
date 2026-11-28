@@ -59,4 +59,38 @@ describe('useDialogModal', () => {
     expect(document.activeElement).toBe(document.body)
     dialog.remove()
   })
+
+  it('gives focus to the dialog itself on open, not its first control', () => {
+    const dialog = document.createElement('dialog')
+    const button = document.createElement('button')
+    dialog.append(button)
+    document.body.append(dialog)
+    // As a browser does: the first control takes focus
+    dialog.showModal = vi.fn(() => {
+      dialog.setAttribute('open', '')
+      button.focus()
+    })
+    const { rerender } = renderHook(
+      ({ onClose }) => useDialogModal({ current: dialog }, true, onClose),
+      { initialProps: { onClose: vi.fn() } },
+    )
+    expect(dialog.tabIndex).toBe(-1)
+    expect(document.activeElement).toBe(dialog)
+    // Run again for a new onClose while open: focus stays where it is
+    button.focus()
+    rerender({ onClose: vi.fn() })
+    expect(document.activeElement).toBe(button)
+    dialog.remove()
+  })
+
+  it('keeps a tabindex the dialog has', () => {
+    const dialog = document.createElement('dialog')
+    dialog.tabIndex = 0
+    document.body.append(dialog)
+    dialog.showModal = vi.fn(() => dialog.setAttribute('open', ''))
+    renderHook(() => useDialogModal({ current: dialog }, true, vi.fn()))
+    expect(dialog.tabIndex).toBe(0)
+    expect(document.activeElement).toBe(dialog)
+    dialog.remove()
+  })
 })

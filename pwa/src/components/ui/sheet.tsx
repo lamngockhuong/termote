@@ -100,14 +100,12 @@ function OpenSheet({
   useEffect(() => {
     if (closing) restoreFocus()
   }, [closing, restoreFocus])
-  // showModal focuses the first control, and on a phone that draws a focus
-  // ring round the header's first button the moment the sheet opens. Focus
-  // the dialog itself instead; a screen reader still announces its title.
+  // useDialogModal gives focus to the dialog itself; a sheet may want one
+  // of its fields focused instead
   const focusOnOpenRef = useRef(focusOnOpen)
   useEffect(() => {
-    if (focusOnOpenRef.current) focusOnOpenRef.current()
-    else dialogRef.current?.focus()
-  }, [dialogRef])
+    focusOnOpenRef.current?.()
+  }, [])
   // Only a press that starts and ends on the scrim closes the sheet; a text
   // selection dragged out of the content ends with a click on the dialog too.
   const pressedScrim = useRef(false)

@@ -381,6 +381,16 @@ describe('MarkdownPreview: table tools', () => {
     expect(screen.getByRole('table')).toHaveClass('md-expanded')
   })
 
+  it('gives its full screen focus to the dialog, not its first button', async () => {
+    show()
+    fireEvent.click(tool('Open table full screen'))
+    const dialog = screen.getByRole('dialog')
+    expect(document.activeElement).toBe(dialog)
+    const pop = popped()
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    await pop
+  })
+
   it('fades its full screen out once closed, giving focus back at once', async () => {
     const real = window.getComputedStyle
     vi.spyOn(window, 'getComputedStyle').mockImplementation((el) =>

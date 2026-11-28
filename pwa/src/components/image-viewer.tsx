@@ -108,12 +108,6 @@ function OpenViewer({
   const restoreFocus = useRestoreFocus(returnFocus)
   const close = useHistoryClose(onClose)
   useDialogModal(dialogRef, !closing, close)
-  // The dialog itself takes focus, not its first button (Zoom out): there an
-  // arrow or zoom key would show that button's focus ring, as if it were
-  // pressed. Tab still goes to the buttons.
-  useEffect(() => {
-    dialogRef.current?.focus()
-  }, [dialogRef])
   // No longer modal once closing: focus goes back without waiting for the fade
   useEffect(() => {
     if (closing) restoreFocus()
