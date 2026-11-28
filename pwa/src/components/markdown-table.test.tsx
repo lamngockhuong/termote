@@ -106,6 +106,19 @@ describe('MarkdownPreview: table tools', () => {
     expect(cell.closest('tr')).not.toHaveAttribute('data-open')
   })
 
+  it('puts the bar of the full screen view in the title bar when that is folded into the page', () => {
+    show()
+    fireEvent.click(tool('Open table full screen'))
+    const bar = screen
+      .getByRole('button', { name: 'Close' })
+      .closest('[data-titlebar]')
+    expect(bar).toHaveClass(
+      'wco:min-h-(--titlebar-height)',
+      'wco:pl-[max(0.75rem,var(--titlebar-left))]',
+      'wco:pr-(--titlebar-right)',
+    )
+  })
+
   it('expands a table, and keeps it expanded for the next time', () => {
     const { unmount } = show()
     const table = screen.getByRole('table')

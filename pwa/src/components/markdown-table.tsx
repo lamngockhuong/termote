@@ -529,7 +529,11 @@ function OpenFullScreen({
       data-closing={closing || undefined}
       className={`fixed inset-0 z-50 m-0 h-(--app-height) max-h-none w-screen max-w-none flex-col overflow-hidden bg-bg p-0 text-fg outline-none open:flex backdrop:bg-overlay exit-discrete ease-standard starting:opacity-0 backdrop:exit-discrete backdrop:ease-standard backdrop:starting:opacity-0 ${closing ? 'pointer-events-none opacity-0 duration-(--duration-fast) backdrop:opacity-0 backdrop:duration-(--duration-fast)' : 'duration-(--duration-base) backdrop:duration-(--duration-base)'}`}
     >
-      <div className="flex shrink-0 items-center gap-1 border-b border-border bg-surface pt-[env(safe-area-inset-top)] pl-3">
+      {/* Full screen: the title bar too when it is folded into the page (wco:) */}
+      <div
+        data-titlebar
+        className="flex shrink-0 items-center gap-1 border-b border-border bg-surface pt-[env(safe-area-inset-top)] pl-3 wco:min-h-(--titlebar-height) wco:pl-[max(0.75rem,var(--titlebar-left))] wco:pr-(--titlebar-right)"
+      >
         <span className="min-w-0 flex-1 truncate text-[13px]">{title}</span>
         {tools}
         <IconButton

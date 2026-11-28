@@ -9,6 +9,15 @@
 @custom-variant ui-neutral (&:where([data-ui-style="neutral"] *));
 /* An installed iPad app shown in a window (utils/ipad-window.ts) */
 @custom-variant ipad-window (&:where([data-ipad-window] *));
+/* An installed desktop app (Chrome, Edge) whose title bar the user folded into
+   the page with the chevron beside the window controls (Window Controls
+   Overlay): the controls are drawn over the top row, which also drags the
+   window. Never matches in a tab, on a phone, or in another browser. */
+@custom-variant wco {
+  @media (display-mode: window-controls-overlay) {
+    @slot;
+  }
+}
 
 /* Nerd Font icons for the terminal (prompt themes, file icons). Only the
    icon code points use it; every other character keeps the monospace font. */
@@ -446,7 +455,9 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-@media (display-mode: standalone) {
+/* The installed app; with the title bar folded into the page (wco:) it
+   reports window-controls-overlay instead of standalone */
+@media (display-mode: standalone), (display-mode: window-controls-overlay) {
   :root {
     --app-height: 100lvh;
   }
@@ -686,4 +697,52 @@ tr[data-open] .md-cell {
 tr[data-open] .md-cell[data-clamped]::after,
 .md-unclamped .md-cell[data-clamped]::after {
   content: none;
+}
+
+/*
+ * Window Controls Overlay (the wco: variant). The insets are how much of the
+ * top row the window controls cover on each side (the left on macOS, the right
+ * elsewhere); rows that touch the top of the window pad by them. A row marked
+ * data-titlebar drags the window from its empty space; what can be clicked,
+ * typed in or dragged inside it keeps the pointer.
+ */
+@media (display-mode: window-controls-overlay) {
+  :root {
+    --titlebar-left: env(titlebar-area-x, 0px);
+    --titlebar-right: calc(
+      100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw)
+    );
+    --titlebar-height: env(titlebar-area-height, 0px);
+    /* The height only where the controls sit on the left (macOS): a row
+       below them there, nothing where they are on the right */
+    --titlebar-left-height: min(
+      var(--titlebar-height),
+      calc(var(--titlebar-left) * 1000)
+    );
+  }
+  [data-titlebar] {
+    -webkit-app-region: drag;
+    app-region: drag;
+  }
+  [data-titlebar]
+    :is(
+      button,
+      a,
+      input,
+      select,
+      textarea,
+      label,
+      [role],
+      [tabindex],
+      [draggable="true"],
+      [contenteditable],
+      /* A drag region gets no pointer events: the mark would not blink */
+      .owl-blink-hover
+    ),
+  [role="separator"],
+  dialog:modal,
+  [popover] {
+    -webkit-app-region: no-drag;
+    app-region: no-drag;
+  }
 }

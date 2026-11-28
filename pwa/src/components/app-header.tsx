@@ -104,7 +104,20 @@ interface Props {
   // palette to the ToolbarRail, keeping only the tabs and what is about the
   // connection and the machine here
   toolbar?: ToolbarPosition
+  // Desktop: what is left of the header, when the window controls can sit
+  // over it (wco:): the window's edge (no sidebar) or the collapsed rail.
+  // Undefined beside the expanded sidebar, which is wider than the controls
+  leftEdge?: 'window' | 'rail'
   menu: MenuProps
+}
+
+// With the title bar folded into the page (wco:), the header is the title
+// bar: as tall as the controls' row at least, clear of them on each side
+const TITLEBAR_RIGHT = 'wco:pr-[max(0.5rem,var(--titlebar-right))]'
+const TITLEBAR_LEFT = {
+  window: 'wco:pl-[max(0.5rem,var(--titlebar-left))]',
+  // The rail is 3.5rem wide
+  rail: 'wco:pl-[max(0.5rem,calc(var(--titlebar-left)_-_3.5rem))]',
 }
 
 // The top bar. Mobile: the session chip, the view menu and the overflow
@@ -125,7 +138,8 @@ function MobileHeader(p: Props) {
   const down = isDown(p.connectionState)
   return (
     <header
-      className="relative z-10 flex shrink-0 items-center gap-1 border-b border-border bg-bg px-2 ui-native:border-0"
+      data-titlebar
+      className={`relative z-10 flex shrink-0 items-center gap-1 border-b border-border bg-bg px-2 ui-native:border-0 ${TITLEBAR_LEFT.window} ${TITLEBAR_RIGHT}`}
       style={{
         paddingTop: 'env(safe-area-inset-top)',
         minHeight: 'calc(3rem + env(safe-area-inset-top))',
@@ -197,7 +211,8 @@ function DesktopHeader(p: Props) {
     // border, so the active tab covers it and joins the terminal below
     <header
       hidden={p.hidden}
-      className="@container relative z-10 flex min-h-11 shrink-0 items-end gap-2 bg-surface px-2 after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-border pt-[env(safe-area-inset-top)] ui-terminal:bg-bg"
+      data-titlebar
+      className={`@container relative z-10 flex min-h-11 shrink-0 items-end gap-2 bg-surface px-2 after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-border pt-[env(safe-area-inset-top)] ui-terminal:bg-bg wco:min-h-[max(2.75rem,var(--titlebar-height))] ${p.leftEdge ? TITLEBAR_LEFT[p.leftEdge] : ''} ${TITLEBAR_RIGHT}`}
     >
       {/* The expanded sidebar carries the brand; the phone header has no
           room to spare */}

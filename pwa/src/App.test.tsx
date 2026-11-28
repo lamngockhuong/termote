@@ -5174,6 +5174,15 @@ describe('App views, view-only and deep links', () => {
       expect(sidebar).toHaveAttribute('hidden')
       expect(header).toHaveAttribute('hidden')
       expect(strip()).toBeNull()
+      // In the header's place, a row under the window controls that drags
+      // the window, shown only with the title bar folded into the page
+      const titlebar = header.previousElementSibling
+      expect(titlebar).toHaveAttribute('data-titlebar')
+      expect(titlebar).toHaveClass(
+        'hidden',
+        'wco:block',
+        'wco:h-(--titlebar-height)',
+      )
       // Shown again, the panel stays maximized
       fireEvent.click(
         screen.getByRole('button', { name: 'Show sidebar and tabs' }),
@@ -5181,6 +5190,7 @@ describe('App views, view-only and deep links', () => {
       expect(sidebar).not.toHaveAttribute('hidden')
       expect(header).not.toHaveAttribute('hidden')
       expect(strip()).toBeInTheDocument()
+      expect(header.previousElementSibling).toBeNull()
       expect(panel).toHaveClass('absolute')
       // Escape restores the panel and leaves the full window with it
       fireEvent.click(
