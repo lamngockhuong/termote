@@ -8,6 +8,7 @@ import {
 } from 'lucide-react'
 import {
   type CSSProperties,
+  type MouseEvent,
   type ReactNode,
   type RefObject,
   useCallback,
@@ -107,6 +108,12 @@ function OpenViewer({
   const restoreFocus = useRestoreFocus(returnFocus)
   const close = useHistoryClose(onClose)
   useDialogModal(dialogRef, !closing, close)
+  // The dialog itself takes focus, not its first button (Zoom out): there an
+  // arrow or zoom key would show that button's focus ring, as if it were
+  // pressed. Tab still goes to the buttons.
+  useEffect(() => {
+    dialogRef.current?.focus()
+  }, [dialogRef])
   // No longer modal once closing: focus goes back without waiting for the fade
   useEffect(() => {
     if (closing) restoreFocus()
@@ -135,6 +142,17 @@ function OpenViewer({
     statusTimer.current = setTimeout(() => setStatus(null), STATUS_MS)
   }, [])
 
+  // Another image of the group. The ends disable their button: focus goes
+  // back to the dialog, where the keys still work, not to the page.
+  const goTo = (to: number) => {
+    // Only the nav bar and its keys call it, so there is a nav
+    nav!.go(to)
+    if (to === 0 || to === nav!.count - 1) dialogRef.current?.focus()
+  }
+  // A press on a nav button leaves focus on the dialog: the arrow keys then
+  // show no ring on the button the mouse pressed
+  const keepFocus = (e: MouseEvent) => e.preventDefault()
+
   let style: CSSProperties = { visibility: 'hidden' }
   if (natural && view) {
     const at = `translate(${view.x}px, ${view.y}px)`
@@ -155,6 +173,7 @@ function OpenViewer({
   return (
     <dialog
       ref={dialogRef}
+      tabIndex={-1}
       aria-label={alt}
       inert={closing}
       aria-hidden={closing || undefined}
@@ -166,7 +185,7 @@ function OpenViewer({
         if (nav && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
           e.preventDefault()
           const to = nav.index + (e.key === 'ArrowLeft' ? -1 : 1)
-          if (to >= 0 && to < nav.count) nav.go(to)
+          if (to >= 0 && to < nav.count) goTo(to)
           return
         }
         const step = KEY_STEPS[e.key]
@@ -258,7 +277,8 @@ function OpenViewer({
             className={`absolute ${actions ? 'bottom-3' : 'bottom-[calc(0.75rem+env(safe-area-inset-bottom))]'} left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-control border border-border bg-surface/95 px-1 shadow-lg`}
           >
             <IconButton
-              onClick={() => nav.go(nav.index - 1)}
+              onMouseDown={keepFocus}
+              onClick={() => goTo(nav.index - 1)}
               disabled={nav.index === 0}
               aria-label={t('files.viewer.previousImage')}
               title={t('files.viewer.previousImageKey')}
@@ -272,7 +292,8 @@ function OpenViewer({
               {nav.label}
             </span>
             <IconButton
-              onClick={() => nav.go(nav.index + 1)}
+              onMouseDown={keepFocus}
+              onClick={() => goTo(nav.index + 1)}
               disabled={nav.index === nav.count - 1}
               aria-label={t('files.viewer.nextImage')}
               title={t('files.viewer.nextImageKey')}

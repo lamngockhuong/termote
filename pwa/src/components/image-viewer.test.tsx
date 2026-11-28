@@ -420,4 +420,41 @@ describe('ImageViewer: actions and messages', () => {
     // Without errorText, the files' own sentence
     expect(screen.getByText('Could not load the image')).toBeInTheDocument()
   })
+
+  it('takes focus on the dialog, not its first button, so a key shows no ring there', () => {
+    const { dialog } = show()
+    expect(document.activeElement).toBe(dialog)
+    fireEvent.keyDown(dialog, { key: '+' })
+    expect(document.activeElement).toBe(dialog)
+  })
+
+  it('keeps focus on the dialog through a press on a nav button and at either end', () => {
+    const go = vi.fn()
+    const nav = { index: 1, count: 3, label: 'Image 2 of 3', go }
+    const { dialog } = show({ nav })
+    const next = screen.getByRole('button', { name: 'Next image' })
+    // A mouse press does not move focus to the button
+    expect(fireEvent.mouseDown(next)).toBe(false)
+    // A keyboard user on the button reaching the end, which disables it
+    next.focus()
+    fireEvent.click(next)
+    expect(go).toHaveBeenLastCalledWith(2)
+    expect(document.activeElement).toBe(dialog)
+    const previous = screen.getByRole('button', { name: 'Previous image' })
+    expect(fireEvent.mouseDown(previous)).toBe(false)
+    previous.focus()
+    fireEvent.click(previous)
+    expect(go).toHaveBeenLastCalledWith(0)
+    expect(document.activeElement).toBe(dialog)
+  })
+
+  it('leaves focus where it is on a step that is not an end', () => {
+    const go = vi.fn()
+    show({ nav: { index: 0, count: 4, label: 'Image 1 of 4', go } })
+    const next = screen.getByRole('button', { name: 'Next image' })
+    next.focus()
+    fireEvent.click(next)
+    expect(go).toHaveBeenLastCalledWith(1)
+    expect(document.activeElement).toBe(next)
+  })
 })
