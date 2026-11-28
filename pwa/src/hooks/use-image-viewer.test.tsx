@@ -11,6 +11,8 @@ const h = vi.hoisted(() => ({
   onClose: (() => {}) as () => void,
   returnFocus: undefined as RefObject<HTMLElement | null> | undefined,
   actions: undefined as unknown,
+  nav: undefined as unknown,
+  errorText: undefined as string | undefined,
 }))
 
 vi.mock('../components/image-viewer', () => {
@@ -22,6 +24,8 @@ vi.mock('../components/image-viewer', () => {
         stale: boolean
         returnFocus?: RefObject<HTMLElement | null>
         actions?: unknown
+        nav?: unknown
+        errorText?: string
         onClose: () => void
       },
     ) => {
@@ -30,6 +34,8 @@ vi.mock('../components/image-viewer', () => {
       h.onClose = p.onClose
       h.returnFocus = p.returnFocus
       h.actions = p.actions
+      h.nav = p.nav
+      h.errorText = p.errorText
       return (
         <div
           data-testid="viewer"
@@ -59,12 +65,14 @@ vi.mock('../utils/lazy-retry', async (orig) => {
 vi.mock('./use-history-close', () => ({ viewerClosing: () => h.closing }))
 
 let open: (image: ViewerImage) => void = () => {}
+let show: (image: ViewerImage) => void = () => {}
 let failed = false
 const home: RefObject<HTMLElement | null> = { current: null }
 const actions = () => null
 function Host({ src, withActions }: { src?: string; withActions?: boolean }) {
   const v = useImageViewer(src, home, withActions ? actions : undefined)
   open = v.open
+  show = v.show
   failed = v.failed
   return <>{v.viewer}</>
 }
@@ -155,5 +163,37 @@ describe('useImageViewer', () => {
     view.rerender(<Host src="blob:b" />)
     expect(failed).toBe(false)
     error.mockRestore()
+  })
+
+  it('swaps another image of the group into the open viewer, not a closed one', async () => {
+    const nav = { index: 0, count: 2, label: '1 of 2', go: () => {} }
+    function Group({ src }: { src: string }) {
+      const v = useImageViewer(src, undefined, undefined, {
+        nav,
+        errorText: 'gone',
+      })
+      open = v.open
+      show = v.show
+      return <>{v.viewer}</>
+    }
+    const view = render(<Group src="blob:a" />)
+    // Nothing open: nothing to swap
+    act(() => show(IMAGE))
+    expect(screen.queryByTestId('viewer')).toBeNull()
+    act(() => open(IMAGE))
+    const viewer = await screen.findByTestId('viewer')
+    expect(h.nav).toBe(nav)
+    expect(h.errorText).toBe('gone')
+    act(() => {
+      show({ ...IMAGE, src: 'blob:b' })
+      view.rerender(<Group src="blob:b" />)
+    })
+    // The same viewer (no new history entry), on the new image
+    expect(screen.getByTestId('viewer')).toBe(viewer)
+    expect(viewer).toHaveAttribute('data-src', 'blob:b')
+    expect(viewer).toHaveAttribute('data-stale', 'false')
+    act(() => h.onClose())
+    act(() => show({ ...IMAGE, src: 'blob:c' }))
+    expect(screen.queryByTestId('viewer')).toBeNull()
   })
 })

@@ -552,7 +552,7 @@ function AgentChat({
           data-native-menu
         >
           <ChatFileLinkContext.Provider value={openFile}>
-            <ChatImageViewer paneId={paneId}>
+            <ChatImageViewer paneId={paneId} notify={notify}>
               <ChatMarkdownContext.Provider value={markdown}>
                 <ChatCommandsContext.Provider value={commands}>
                   <div ref={contentRef} className="space-y-3">

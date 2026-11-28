@@ -575,6 +575,10 @@ export default {
   'files.zoom.inKey': 'Zoom in (+)',
   'files.zoom.fit': 'Fit',
   'files.zoom.fitKey': 'Fit (0)',
+  'files.viewer.previousImage': 'Previous image',
+  'files.viewer.previousImageKey': 'Previous image (←)',
+  'files.viewer.nextImage': 'Next image',
+  'files.viewer.nextImageKey': 'Next image (→)',
   // A changed image, before and after (components/image-compare.tsx); HEAD
   // is git's own name
   'files.compare.conflict': 'Unresolved conflict: the file as it is now',
