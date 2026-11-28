@@ -1850,7 +1850,8 @@ describe('FileViewer in a tab', () => {
     show({ canEdit: true, pinned: false, onPin })
     fireEvent.click(await screen.findByRole('button', { name: 'Keep open' }))
     expect(onPin).toHaveBeenCalledTimes(1)
-    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    // Shown once the file is read, which can come after Keep open
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }))
     expect(onPin).toHaveBeenCalledTimes(2)
   })
 
