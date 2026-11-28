@@ -340,4 +340,132 @@ describe('ImageViewer: actions and messages', () => {
     unmount()
     expect(stops).toHaveBeenCalledWith(starts.mock.results[at].value)
   })
+
+  it('goes through its group with the buttons and the arrow keys', () => {
+    const go = vi.fn()
+    const nav = { index: 0, count: 3, label: 'Image 1 of 3', go }
+    const { dialog, rerender } = show({ nav })
+    expect(screen.getByText('Image 1 of 3')).toBeInTheDocument()
+    // The first has none before it
+    expect(
+      screen.getByRole('button', { name: 'Previous image' }),
+    ).toBeDisabled()
+    fireEvent.keyDown(dialog, { key: 'ArrowLeft' })
+    expect(go).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Next image' }))
+    expect(go).toHaveBeenLastCalledWith(1)
+    fireEvent.keyDown(dialog, { key: 'ArrowRight' })
+    expect(go).toHaveBeenCalledTimes(2)
+    // The last has none after it
+    rerender(
+      <ImageViewer
+        isOpen
+        src={SRC}
+        alt="Mermaid diagram 1"
+        isSvg
+        onClose={() => {}}
+        nav={{ ...nav, index: 2, label: 'Image 3 of 3' }}
+      />,
+    )
+    expect(screen.getByRole('button', { name: 'Next image' })).toBeDisabled()
+    fireEvent.keyDown(dialog, { key: 'ArrowRight' })
+    expect(go).toHaveBeenCalledTimes(2)
+    fireEvent.click(screen.getByRole('button', { name: 'Previous image' }))
+    expect(go).toHaveBeenLastCalledWith(1)
+    // Ctrl with an arrow is not the viewer's
+    fireEvent.keyDown(dialog, { key: 'ArrowLeft', ctrlKey: true })
+    expect(go).toHaveBeenCalledTimes(3)
+  })
+
+  it('has no way through a group of one', () => {
+    show({ nav: { index: 0, count: 1, label: 'Image 1 of 1', go: vi.fn() } })
+    expect(screen.queryByRole('button', { name: 'Next image' })).toBeNull()
+    expect(screen.queryByText('Image 1 of 1')).toBeNull()
+  })
+
+  it('fits another image of the group once it loads', () => {
+    const props = {
+      isOpen: true,
+      alt: 'Mermaid diagram 1',
+      isSvg: false,
+      onClose: () => {},
+    }
+    const { rerender, img } = show({
+      ...props,
+      width: undefined,
+      height: undefined,
+    })
+    Object.defineProperty(img, 'naturalWidth', { value: 200 })
+    Object.defineProperty(img, 'naturalHeight', { value: 100 })
+    fireEvent.load(img)
+    expect(img.style.width).toBe('200px')
+    rerender(<ImageViewer {...props} src="blob:other" />)
+    const next = screen.getByAltText('Mermaid diagram 1') as HTMLImageElement
+    expect(next).not.toBe(img)
+    // Not shown at the last one's size while it loads
+    expect(next.style.visibility).toBe('hidden')
+    Object.defineProperty(next, 'naturalWidth', { value: 800 })
+    Object.defineProperty(next, 'naturalHeight', { value: 300 })
+    fireEvent.load(next)
+    expect(next.style.width).toBe('800px')
+    expect(next.style.transform).toBe('translate(0px, 75px) scale(0.5)')
+  })
+
+  it('says so in place of an image that does not load, the next one loading', () => {
+    const props = {
+      isOpen: true,
+      alt: 'Mermaid diagram 1',
+      isSvg: false,
+      onClose: () => {},
+    }
+    const { rerender, img } = show({
+      ...props,
+      errorText: 'Gone from the transcript',
+    })
+    fireEvent.error(img)
+    expect(screen.getByText('Gone from the transcript')).toBeInTheDocument()
+    expect(screen.queryByAltText('Mermaid diagram 1')).toBeNull()
+    rerender(<ImageViewer {...props} src="blob:other" />)
+    expect(screen.getByAltText('Mermaid diagram 1')).toBeInTheDocument()
+    rerender(<ImageViewer {...props} src={SRC} />)
+    // Without errorText, the files' own sentence
+    expect(screen.getByText('Could not load the image')).toBeInTheDocument()
+  })
+
+  it('takes focus on the dialog, not its first button, so a key shows no ring there', () => {
+    const { dialog } = show()
+    expect(document.activeElement).toBe(dialog)
+    fireEvent.keyDown(dialog, { key: '+' })
+    expect(document.activeElement).toBe(dialog)
+  })
+
+  it('keeps focus on the dialog through a press on a nav button and at either end', () => {
+    const go = vi.fn()
+    const nav = { index: 1, count: 3, label: 'Image 2 of 3', go }
+    const { dialog } = show({ nav })
+    const next = screen.getByRole('button', { name: 'Next image' })
+    // A mouse press does not move focus to the button
+    expect(fireEvent.mouseDown(next)).toBe(false)
+    // A keyboard user on the button reaching the end, which disables it
+    next.focus()
+    fireEvent.click(next)
+    expect(go).toHaveBeenLastCalledWith(2)
+    expect(document.activeElement).toBe(dialog)
+    const previous = screen.getByRole('button', { name: 'Previous image' })
+    expect(fireEvent.mouseDown(previous)).toBe(false)
+    previous.focus()
+    fireEvent.click(previous)
+    expect(go).toHaveBeenLastCalledWith(0)
+    expect(document.activeElement).toBe(dialog)
+  })
+
+  it('leaves focus where it is on a step that is not an end', () => {
+    const go = vi.fn()
+    show({ nav: { index: 0, count: 4, label: 'Image 1 of 4', go } })
+    const next = screen.getByRole('button', { name: 'Next image' })
+    next.focus()
+    fireEvent.click(next)
+    expect(go).toHaveBeenLastCalledWith(1)
+    expect(document.activeElement).toBe(next)
+  })
 })

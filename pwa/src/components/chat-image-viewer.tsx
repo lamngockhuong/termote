@@ -1,74 +1,126 @@
 import { Download, ExternalLink } from 'lucide-react'
-import { createContext, type ReactNode, useCallback, useState } from 'react'
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
+import type { ViewerImage } from '../hooks/use-image-viewer'
+import { useImageViewer } from '../hooks/use-image-viewer'
 import { agentImageUrl } from '../hooks/use-mux-api'
 import { useT } from '../i18n/i18n-context'
 import { FOCUS_RING } from './ui/button'
-import { Sheet } from './ui/sheet'
 
-// An image of the conversation (one pasted into the agent), shown again on a
-// click on its chip. The server serves it by the signed reference the
-// transcript gave the part; without a pane there is nothing to ask, and the
-// chip stays plain text.
+// The images of the conversation (those pasted into the agent), shown again
+// full screen on a click on a chip: srcs are the signed references of the
+// images of that one message, in order, index the one clicked. Without a
+// pane there is nothing to ask, and the chip stays plain text.
 export const ChatImageContext = createContext<
-  ((src: string) => void) | undefined
+  ((srcs: string[], index: number) => void) | undefined
 >(undefined)
 
-const LINK = `inline-flex min-h-10 items-center gap-1.5 rounded-control px-3 text-sm text-accent hover:bg-surface-raised pointer-coarse:min-h-touch ${FOCUS_RING}`
+const LINK = `inline-flex size-10 items-center justify-center rounded-control text-fg-muted hover:bg-surface-raised hover:text-fg pointer-coarse:size-touch ${FOCUS_RING}`
 
 export function ChatImageViewer({
   paneId,
+  notify,
   children,
 }: {
   paneId: string
+  // Says that the viewer's code could not be loaded
+  notify: (message: string) => void
   children: ReactNode
 }) {
   const { t } = useT()
-  const [src, setSrc] = useState<string | null>(null)
-  const [failed, setFailed] = useState(false)
-  const open = useCallback((s: string) => {
-    setFailed(false)
-    setSrc(s)
-  }, [])
-  const url = src ? agentImageUrl(paneId, src) : ''
+  // The message's images and the one shown, kept while the viewer fades out
+  const [group, setGroup] = useState<{ srcs: string[]; index: number } | null>(
+    null,
+  )
+  const url = group ? agentImageUrl(paneId, group.srcs[group.index]) : undefined
+  const alt = t('chat.image.title')
+  const actions = useCallback(
+    () =>
+      url && (
+        <>
+          <a
+            href={url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={LINK}
+            aria-label={t('chat.image.openTab')}
+            title={t('chat.image.openTab')}
+          >
+            <ExternalLink size={16} aria-hidden="true" />
+          </a>
+          <a
+            href={url}
+            download
+            className={LINK}
+            aria-label={t('chat.image.download')}
+            title={t('chat.image.download')}
+          >
+            <Download size={16} aria-hidden="true" />
+          </a>
+        </>
+      ),
+    [url, t],
+  )
+  const image = useCallback(
+    (src: string): ViewerImage => ({
+      src: agentImageUrl(paneId, src),
+      alt,
+      isSvg: false,
+    }),
+    [paneId, alt],
+  )
+  // The hook's show, given only once the hook has run (it takes nav)
+  const showRef = useRef<(image: ViewerImage) => void>(undefined)
+  // The way through the message's images when it has more than one: go
+  // swaps the one shown in place
+  const nav = useMemo(() => {
+    if (!group || group.srcs.length < 2) return undefined
+    const { srcs, index } = group
+    return {
+      index,
+      count: srcs.length,
+      label: t('chat.image.ofCount', {
+        index: String(index + 1),
+        count: String(srcs.length),
+      }),
+      go: (to: number) => {
+        setGroup({ srcs, index: to })
+        // Set by then: go runs only from the open viewer
+        showRef.current!(image(srcs[to]))
+      },
+    }
+  }, [group, image, t])
+  const { open, show, viewer, failed } = useImageViewer(
+    url,
+    undefined,
+    actions,
+    { nav, errorText: t('chat.image.failed') },
+  )
+  useEffect(() => {
+    showRef.current = show
+  }, [show])
+  // The viewer's code could not be loaded: it closed, the chip stays
+  useEffect(() => {
+    if (failed) notify(t('files.imagePreview.openFailed'))
+  }, [failed, notify, t])
+  const openGroup = useCallback(
+    (srcs: string[], index: number) => {
+      setGroup({ srcs, index })
+      open(image(srcs[index]))
+    },
+    [open, image],
+  )
   return (
-    <ChatImageContext.Provider value={paneId ? open : undefined}>
+    <ChatImageContext.Provider value={paneId ? openGroup : undefined}>
       {children}
-      <Sheet
-        isOpen={src !== null}
-        onClose={() => setSrc(null)}
-        title={t('chat.image.title')}
-      >
-        {url &&
-          (failed ? (
-            <p className="py-6 text-center text-fg-muted">
-              {t('chat.image.failed')}
-            </p>
-          ) : (
-            <div className="flex flex-col items-center gap-2">
-              <img
-                src={url}
-                alt={t('chat.image.title')}
-                onError={() => setFailed(true)}
-                className="max-h-[70vh] max-w-full rounded-control object-contain"
-              />
-              <div className="flex flex-wrap justify-center gap-1">
-                <a
-                  href={url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={LINK}
-                >
-                  <ExternalLink size={15} aria-hidden="true" />
-                  {t('chat.image.openTab')}
-                </a>
-                <a href={url} download className={LINK}>
-                  <Download size={15} aria-hidden="true" />
-                  {t('chat.image.download')}
-                </a>
-              </div>
-            </div>
-          ))}
-      </Sheet>
+      {viewer}
     </ChatImageContext.Provider>
   )
 }

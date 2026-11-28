@@ -79,9 +79,9 @@ describe('HistoryTranscriptView', () => {
     replies.push(() => json(200, { entries: [withImage()], reset: true }))
     const { unmount } = view('opencode', 'ses_old')
     fireEvent.click(await screen.findByRole('button', { name: '[image]' }))
-    expect(
-      screen.getByRole('img', { name: 'Image' }).getAttribute('src'),
-    ).toContain('/agent/image?src=ref.sig')
+    expect((await screen.findByAltText('Image')).getAttribute('src')).toContain(
+      '/agent/image?src=ref.sig',
+    )
     unmount()
     replies.push(() => json(200, { entries: [withImage()], reset: true }))
     view('claude')

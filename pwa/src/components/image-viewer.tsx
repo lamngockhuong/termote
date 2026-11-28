@@ -1,6 +1,14 @@
-import { Maximize, Minus, Plus, X } from 'lucide-react'
+import {
+  ChevronLeft,
+  ChevronRight,
+  Maximize,
+  Minus,
+  Plus,
+  X,
+} from 'lucide-react'
 import {
   type CSSProperties,
+  type MouseEvent,
   type ReactNode,
   type RefObject,
   useCallback,
@@ -30,6 +38,16 @@ const KEY_STEPS: Record<string, number> = {
 // under this modal dialog
 export const STATUS_MS = 4000
 
+// The other images of the same group (those of one message): the viewer
+// shows one, with the way to the one before and after it
+export interface ViewerNav {
+  index: number
+  count: number
+  // Which one it is, as the bar reads it ("Image 2 of 3")
+  label: string
+  go: (index: number) => void
+}
+
 interface Props {
   // False once closed: it fades out, then leaves
   isOpen: boolean
@@ -51,6 +69,9 @@ interface Props {
   // something there. Not in the top bar: on a phone its zoom buttons
   // already take most of the width.
   actions?: (say: (message: string) => void) => ReactNode
+  nav?: ViewerNav
+  // Shown in place of an image that does not load
+  errorText?: string
   onClose: () => void
 }
 
@@ -75,6 +96,8 @@ function OpenViewer({
   stale = false,
   returnFocus,
   actions,
+  nav,
+  errorText,
   onClose,
 }: Omit<Props, 'isOpen'> & {
   dialogRef: RefObject<HTMLDialogElement | null>
@@ -85,6 +108,12 @@ function OpenViewer({
   const restoreFocus = useRestoreFocus(returnFocus)
   const close = useHistoryClose(onClose)
   useDialogModal(dialogRef, !closing, close)
+  // The dialog itself takes focus, not its first button (Zoom out): there an
+  // arrow or zoom key would show that button's focus ring, as if it were
+  // pressed. Tab still goes to the buttons.
+  useEffect(() => {
+    dialogRef.current?.focus()
+  }, [dialogRef])
   // No longer modal once closing: focus goes back without waiting for the fade
   useEffect(() => {
     if (closing) restoreFocus()
@@ -92,9 +121,16 @@ function OpenViewer({
   useEffect(() => {
     if (stale) close()
   }, [stale, close])
-  const [natural, setNatural] = useState<Size | null>(
-    width && height ? { width, height } : null,
-  )
+  // Read once the image loads, for the URL it was read from: another image
+  // of the group is fitted again once it loads
+  const [loaded, setLoaded] = useState<{ src: string; size: Size } | null>(null)
+  const [broken, setBroken] = useState<string | null>(null)
+  const natural =
+    loaded?.src === src
+      ? loaded.size
+      : width && height
+        ? { width, height }
+        : null
   const size = natural ?? { width: 1, height: 1 }
   const { view, settled, zoom, zoomBy, reset } = useZoomPan(stageRef, size)
   const [status, setStatus] = useState<string | null>(null)
@@ -105,6 +141,17 @@ function OpenViewer({
     setStatus(message)
     statusTimer.current = setTimeout(() => setStatus(null), STATUS_MS)
   }, [])
+
+  // Another image of the group. The ends disable their button: focus goes
+  // back to the dialog, where the keys still work, not to the page.
+  const goTo = (to: number) => {
+    // Only the nav bar and its keys call it, so there is a nav
+    nav!.go(to)
+    if (to === 0 || to === nav!.count - 1) dialogRef.current?.focus()
+  }
+  // A press on a nav button leaves focus on the dialog: the arrow keys then
+  // show no ring on the button the mouse pressed
+  const keepFocus = (e: MouseEvent) => e.preventDefault()
 
   let style: CSSProperties = { visibility: 'hidden' }
   if (natural && view) {
@@ -126,6 +173,7 @@ function OpenViewer({
   return (
     <dialog
       ref={dialogRef}
+      tabIndex={-1}
       aria-label={alt}
       inert={closing}
       aria-hidden={closing || undefined}
@@ -134,6 +182,12 @@ function OpenViewer({
       onKeyDown={(e) => {
         // Ctrl/Cmd with + - 0 is the browser's own zoom: left to it
         if (e.ctrlKey || e.metaKey || e.altKey) return
+        if (nav && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+          e.preventDefault()
+          const to = nav.index + (e.key === 'ArrowLeft' ? -1 : 1)
+          if (to >= 0 && to < nav.count) goTo(to)
+          return
+        }
         const step = KEY_STEPS[e.key]
         if (step === undefined) return
         e.preventDefault()
@@ -184,28 +238,74 @@ function OpenViewer({
           <X size={18} aria-hidden="true" />
         </IconButton>
       </div>
-      <div
-        ref={stageRef}
-        data-testid="viewer-stage"
-        className={`relative min-h-0 flex-1 cursor-grab touch-none overflow-hidden select-none active:cursor-grabbing ${actions ? '' : 'pb-safe'}`}
-      >
-        <img
-          src={src}
-          alt={alt}
-          draggable={false}
-          className="absolute top-0 left-0 max-w-none origin-top-left"
-          style={style}
-          onLoad={(e) => {
-            if (natural) return
-            const img = e.currentTarget
-            const stage = stageRef.current as HTMLElement
-            // An SVG without a size of its own takes the stage's
-            setNatural({
-              width: img.naturalWidth || stage.clientWidth,
-              height: img.naturalHeight || stage.clientHeight,
-            })
-          }}
-        />
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <div
+          ref={stageRef}
+          data-testid="viewer-stage"
+          className={`relative min-h-0 flex-1 cursor-grab touch-none overflow-hidden select-none active:cursor-grabbing ${actions ? '' : 'pb-safe'}`}
+        >
+          {broken === src ? (
+            <p className="absolute inset-0 flex items-center justify-center p-6 text-center text-fg-muted">
+              {errorText ?? t('files.imagePreview.failed')}
+            </p>
+          ) : (
+            <img
+              // A new element for each image of the group: none shows the
+              // last one's size
+              key={src}
+              src={src}
+              alt={alt}
+              draggable={false}
+              className="absolute top-0 left-0 max-w-none origin-top-left"
+              style={style}
+              onError={() => setBroken(src)}
+              onLoad={(e) => {
+                if (natural) return
+                const img = e.currentTarget
+                const stage = stageRef.current as HTMLElement
+                // An SVG without a size of its own takes the stage's
+                setLoaded({
+                  src,
+                  size: {
+                    width: img.naturalWidth || stage.clientWidth,
+                    height: img.naturalHeight || stage.clientHeight,
+                  },
+                })
+              }}
+            />
+          )}
+        </div>
+        {nav && nav.count > 1 && (
+          // Over the image but not in its stage: a press here is no gesture
+          <div
+            className={`absolute ${actions ? 'bottom-3' : 'bottom-[calc(0.75rem+env(safe-area-inset-bottom))]'} left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-control border border-border bg-surface/95 px-1 shadow-lg`}
+          >
+            <IconButton
+              onMouseDown={keepFocus}
+              onClick={() => goTo(nav.index - 1)}
+              disabled={nav.index === 0}
+              aria-label={t('files.viewer.previousImage')}
+              title={t('files.viewer.previousImageKey')}
+            >
+              <ChevronLeft size={18} aria-hidden="true" />
+            </IconButton>
+            <span
+              className="px-1 text-[13px] whitespace-nowrap tabular-nums"
+              aria-live="polite"
+            >
+              {nav.label}
+            </span>
+            <IconButton
+              onMouseDown={keepFocus}
+              onClick={() => goTo(nav.index + 1)}
+              disabled={nav.index === nav.count - 1}
+              aria-label={t('files.viewer.nextImage')}
+              title={t('files.viewer.nextImageKey')}
+            >
+              <ChevronRight size={18} aria-hidden="true" />
+            </IconButton>
+          </div>
+        )}
       </div>
       {actions && (
         <div className="flex shrink-0 items-center gap-1 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] pl-3">

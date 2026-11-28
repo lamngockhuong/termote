@@ -169,7 +169,7 @@ export function TranscriptReader({
       data-native-menu
     >
       <ChatFileLinkContext.Provider value={openFile}>
-        <ChatImageViewer paneId={imagePane}>
+        <ChatImageViewer paneId={imagePane} notify={notify}>
           <ChatMarkdownContext.Provider value={markdown}>
             <div className="space-y-3">
               {notice}

@@ -197,7 +197,21 @@ export function imageNumbers(parts: TranscriptPart[]): (number | undefined)[] {
   })
 }
 
-function ImageChip({ src, n }: { src?: string; n?: number }) {
+// The signed references of an entry's images, in order: the ones its
+// viewer goes through
+function imageSrcs(parts: TranscriptPart[]): string[] {
+  return parts.flatMap((p) => (p.kind === 'image' && p.image ? [p.image] : []))
+}
+
+function ImageChip({
+  src,
+  n,
+  srcs,
+}: {
+  src?: string
+  n?: number
+  srcs: string[]
+}) {
   const { t } = useT()
   const open = useContext(ChatImageContext)
   const label =
@@ -216,7 +230,7 @@ function ImageChip({ src, n }: { src?: string; n?: number }) {
     <button
       type="button"
       title={t('chat.message.imageOpen')}
-      onClick={() => open(src)}
+      onClick={() => open(srcs, Math.max(0, srcs.indexOf(src)))}
       className="inline-flex cursor-pointer items-center gap-1 text-accent underline decoration-dotted underline-offset-2 hover:decoration-solid"
     >
       <ImageIcon size={13} aria-hidden="true" />
@@ -277,10 +291,12 @@ export function UserText({ text }: { text: string }) {
 function Part({
   part,
   n,
+  srcs,
   steps,
 }: {
   part: TranscriptPart
   n?: number
+  srcs: string[]
   steps?: boolean
 }) {
   const { t } = useT()
@@ -288,7 +304,7 @@ function Part({
     case 'tool':
       return <ToolStep part={part} steps={steps} />
     case 'image':
-      return <ImageChip src={part.image} n={n} />
+      return <ImageChip src={part.image} n={n} srcs={srcs} />
     case 'thinking':
       if (steps) return <StepThinking part={part} />
       return (
@@ -462,6 +478,7 @@ export const ChatMessage = memo(function ChatMessage({
   }
   const user = chatSide(entry) === 'user'
   const numbers = imageNumbers(entry.parts)
+  const srcs = imageSrcs(entry.parts)
   // A touch screen shows the time only where a run starts
   const timeTouch = showTime ? '' : 'pointer-coarse:hidden'
   if (user) {
@@ -491,8 +508,13 @@ export const ChatMessage = memo(function ChatMessage({
         <div className="w-fit min-w-0 max-w-[85%] space-y-1.5 rounded-control border border-border bg-surface px-3 py-2">
           {entry.parts.map((part, i) =>
             part.kind === 'image' ? (
-              // biome-ignore lint/suspicious/noArrayIndexKey: parts never reorder
-              <ImageChip key={i} src={part.image} n={numbers[i]} />
+              <ImageChip
+                // biome-ignore lint/suspicious/noArrayIndexKey: parts never reorder
+                key={i}
+                src={part.image}
+                n={numbers[i]}
+                srcs={srcs}
+              />
             ) : part.kind === 'tool' ? (
               // biome-ignore lint/suspicious/noArrayIndexKey: parts never reorder
               <ToolCard key={i} part={part} />
@@ -541,7 +563,7 @@ export const ChatMessage = memo(function ChatMessage({
           }
           line={i < last || !!joinsNext}
         >
-          <Part part={part} n={numbers[i]} steps={steps} />
+          <Part part={part} n={numbers[i]} srcs={srcs} steps={steps} />
         </Step>
       ))}
       {answer && !joinsNext && (

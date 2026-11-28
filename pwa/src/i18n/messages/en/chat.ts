@@ -46,6 +46,7 @@ export default {
   'chat.message.imageChipNumbered': '[image #{n}]',
   'chat.message.imageOpen': 'Show the image',
   'chat.image.title': 'Image',
+  'chat.image.ofCount': 'Image {index} of {count}',
   'chat.image.openTab': 'Open in new tab',
   'chat.image.download': 'Download',
   'chat.image.failed':
