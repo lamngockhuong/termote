@@ -496,15 +496,21 @@ describe('toolRunRows', () => {
     expect(screen.queryByText('Ran cmd3')).toBeNull()
   })
 
-  it('a tail opens whole on a tap, then folds on the next', () => {
+  it('a tail shown is open: a tap folds it, the next opens it whole', () => {
     const long = Array.from({ length: 8 }, (_, i) => bash(`${i}`, `cmd${i}`))
-    render(<Run entries={long} live />)
-    expect(header()).toHaveAttribute('aria-expanded', 'false')
-    fireEvent.click(header())
-    expect(screen.getByText('Ran cmd0')).toBeInTheDocument()
+    const { rerender } = render(<Run entries={long} live />)
+    expect(screen.getByText('Ran cmd7')).toBeInTheDocument()
     expect(header()).toHaveAttribute('aria-expanded', 'true')
     fireEvent.click(header())
     expect(screen.queryByText('Ran cmd7')).toBeNull()
+    expect(header()).toHaveAttribute('aria-expanded', 'false')
+    // Folded by the reader, it stays so as steps come in
+    const more = [...long, bash('8', 'cmd8')]
+    rerender(<Run entries={more} live />)
+    expect(screen.queryByText('Ran cmd8')).toBeNull()
+    fireEvent.click(header())
+    expect(screen.getByText('Ran cmd0')).toBeInTheDocument()
+    expect(header()).toHaveAttribute('aria-expanded', 'true')
   })
 
   it('cut down to thinking only, the entries show as they are', () => {
