@@ -300,7 +300,7 @@ export function toolRunRows(
       )}
       <Step dot={dot} row line={open || layout[layout.length - 1].joinsNext}>
         <RunHeader
-          open={open && start === 0}
+          open={open}
           live={live}
           waiting={live && !!at.waiting}
           start={at.start ?? entries[0].ts}
@@ -308,9 +308,8 @@ export function toolRunRows(
           clockOffset={state.clockOffset ?? 0}
           label={label}
           failed={failed}
-          onClick={() =>
-            setMode(!open ? 'open' : start === 0 ? 'closed' : 'open')
-          }
+          // A tail shown is open: the tap folds it, the next opens it whole
+          onClick={() => setMode(open ? 'closed' : 'open')}
           t={t}
         />
       </Step>
