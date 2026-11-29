@@ -6,7 +6,7 @@ import {
   waitFor,
 } from '@testing-library/react'
 import type { ReactElement } from 'react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ThemeProvider } from '../contexts/theme-context'
 import type { TranscriptEntry } from '../hooks/use-mux-api'
 import { tFor } from '../i18n/i18n-context'
@@ -44,6 +44,14 @@ const assistant = (text: string): TranscriptEntry => ({
   id: 'a',
   role: 'assistant',
   parts: [{ kind: 'text', text }],
+})
+
+// The Clipboard API is there only in a secure context (HTTPS, localhost)
+beforeEach(() => {
+  vi.stubGlobal('isSecureContext', true)
+})
+afterEach(() => {
+  vi.unstubAllGlobals()
 })
 
 describe('ChatMessage', () => {
@@ -860,7 +868,7 @@ describe('ChatMessage', () => {
       ),
     ).toBeInTheDocument()
     // A message the agent's next entry follows has one too, the line going
-    // on: at the right, taking no room, and letting clicks through while
+    // on: at its top right, taking no room, and letting clicks through while
     // unseen; a touch screen has the time over the message instead
     rerender(<ChatMessage entry={entry} joinsNext showTime />)
     expect(container.querySelectorAll('span.w-px')).toHaveLength(3)
@@ -868,8 +876,9 @@ describe('ChatMessage', () => {
       .parentElement as HTMLElement
     expect(over).toHaveClass(
       'absolute',
-      'top-full',
+      'top-0',
       'right-0',
+      'bg-bg/90',
       'z-10',
       'opacity-0',
       'pointer-events-none',
@@ -926,6 +935,27 @@ describe('ChatMessage', () => {
     expect(
       await screen.findByRole('button', { name: 'Could not copy' }),
     ).toBeInTheDocument()
+  })
+
+  it('copies over plain HTTP, where a phone on the LAN has no Clipboard API', async () => {
+    vi.stubGlobal('isSecureContext', false)
+    const writeText = vi.fn()
+    Object.assign(navigator, { clipboard: { writeText } })
+    let copied = ''
+    const execCommand = vi.fn(() => {
+      copied = (document.activeElement as HTMLTextAreaElement).value
+      return true
+    })
+    Object.assign(document, { execCommand })
+    render(<ChatMessage entry={assistant('one\n\ntwo')} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Copy answer' }))
+    expect(writeText).not.toHaveBeenCalled()
+    expect(execCommand).toHaveBeenCalledWith('copy')
+    expect(copied).toBe('one\n\ntwo')
+    expect(
+      await screen.findByRole('button', { name: 'Copied' }),
+    ).toBeInTheDocument()
+    Reflect.deleteProperty(document, 'execCommand')
   })
 
   it('thinking is behind a disclosure', () => {

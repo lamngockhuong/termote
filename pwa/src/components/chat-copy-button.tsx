@@ -1,6 +1,7 @@
 import { Check, Copy, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useT } from '../i18n/i18n-context'
+import { copyText } from '../utils/copy-text'
 import { IconButton } from './ui/button'
 
 // Copies text from the Chat view (a code block, an answer) and shows how it
@@ -22,11 +23,10 @@ export function CopyButton({
     const id = setTimeout(() => setState('idle'), 1500)
     return () => clearTimeout(id)
   }, [state])
+  // copyText, not navigator.clipboard: over plain HTTP (a phone on the LAN)
+  // there is no Clipboard API, and Safari may refuse writeText
   const copy = () => {
-    navigator.clipboard.writeText(text()).then(
-      () => setState('done'),
-      () => setState('failed'),
-    )
+    void copyText(text()).then((r) => setState(r === 'ok' ? 'done' : 'failed'))
   }
   const title =
     state === 'done'
