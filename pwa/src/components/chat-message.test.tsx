@@ -10,7 +10,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ThemeProvider } from '../contexts/theme-context'
 import type { TranscriptEntry } from '../hooks/use-mux-api'
 import { tFor } from '../i18n/i18n-context'
+import { resetThumbnails } from '../utils/image-load-queue'
 import type { MermaidResult } from '../utils/mermaid-render'
+import { ChatImageContext } from './chat-image-viewer'
 import {
   ChatCommandsContext,
   ChatMarkdownContext,
@@ -311,6 +313,71 @@ describe('ChatMessage', () => {
       'w-fit',
       'max-w-[85%]',
     )
+  })
+
+  it('shows the images of a message small, those next to each other side by side', async () => {
+    // The reads fail: each thumbnail turns into its chip, which still opens
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('', { status: 404 })),
+    )
+    const open = vi.fn()
+    const parts = [
+      { kind: 'text' as const, text: '[Image #1] [Image #2] look' },
+      { kind: 'image' as const, image: 'a.sig' },
+      { kind: 'image' as const, image: 'b.sig' },
+      { kind: 'text' as const, text: 'and' },
+      { kind: 'image' as const },
+    ]
+    try {
+      render(
+        <ChatImageContext.Provider
+          value={{ open, url: (src) => `/img?src=${src}` }}
+        >
+          <ChatMessage entry={{ id: 'u', role: 'user', parts }} />
+        </ChatImageContext.Provider>,
+      )
+      const thumbs = screen.getAllByTestId('chat-image-thumb')
+      expect(thumbs).toHaveLength(2)
+      expect(thumbs[0].parentElement).toBe(thumbs[1].parentElement)
+      expect(thumbs[0].parentElement).toHaveClass('flex', 'flex-wrap')
+      // The one without a reference stays a plain chip, in a run of its own
+      // (three images for two tokens: numbered by order)
+      expect(screen.getByText('[image #3]').closest('button')).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: 'Image #2' }))
+      expect(open).toHaveBeenCalledWith(['a.sig', 'b.sig'], 1)
+      const chip = await screen.findByRole('button', { name: '[image #1]' })
+      expect(chip).toHaveAttribute('title', 'Show the image')
+      fireEvent.click(chip)
+      expect(open).toHaveBeenLastCalledWith(['a.sig', 'b.sig'], 0)
+    } finally {
+      resetThumbnails()
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('names an unnumbered image plainly on its thumbnail', () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise(() => {})),
+    )
+    try {
+      render(
+        <ChatImageContext.Provider value={{ open: vi.fn(), url: (s) => s }}>
+          <ChatMessage
+            entry={{
+              id: 'a',
+              role: 'assistant',
+              parts: [{ kind: 'image', image: 'x.sig' }],
+            }}
+          />
+        </ChatImageContext.Provider>,
+      )
+      expect(screen.getByRole('button', { name: 'Image' })).toBeInTheDocument()
+    } finally {
+      resetThumbnails()
+      vi.unstubAllGlobals()
+    }
   })
 
   it('shows the time on a touch screen only with showTime, none with a bad timestamp', () => {

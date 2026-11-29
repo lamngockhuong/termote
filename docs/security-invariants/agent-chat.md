@@ -104,8 +104,14 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   the same idle agent shows nothing but one of the states this request pasted; otherwise 409
   `partial_paste` and nothing is touched.
   `GET agent/image?src=` (`server/agent_image.go`) serves an image the user pasted into a Claude
-  Code or Codex message, shown again from its `[image]` chip in the Chat view (numbered by the
-  message's `[Image #N]` tokens when there is one per image, else by order when there are several). `src` is a reference
+  Code or Codex message, shown again small in its message in the Chat view, and full screen on a
+  click (numbered by the
+  message's `[Image #N]` tokens when there is one per image, else by order when there are several;
+  its `[image]` chip when it cannot be read). The PWA reads those thumbnails one at a time
+  (`pwa/src/utils/image-load-queue.ts`), only once one nears the screen and none while the viewer
+  is open, so the viewer keeps the other slot; a 429 is tried again after a pause, never shown.
+  Each read becomes a `blob:` URL only for raster bytes (`imageSource`; never one of an SVG),
+  revoked when the thumbnail goes. `src` is a reference
   the transcript read gave the part, HMAC-signed with the cursor key under its own `image\x00`
   domain (a cursor never passes for one): session id, file identity, row offset and the image's
   place in the row; nothing else is taken from the client. The server re-locates the pane's own
@@ -406,7 +412,7 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   over. A view-only client gets `viewTranscript` as for Claude Code (no tool call, no note,
   compaction summaries as `Context compacted`, and no text of a user message: OpenCode stores a
   custom command's expanded template, with the output of every `` !`cmd` `` it ran, as the user's
-  text and marks nothing, so a view-only client sees only a user message's image chips). Writes never send a key to the pane: `message` is
+  text and marks nothing, so a view-only client sees only a user message's images). Writes never send a key to the pane: `message` is
   `POST /api/session/{id}/prompt` with `delivery: "queue"` (OpenCode's default `steer` would put it
   into the running turn; 202 while the session works or waits on a dialog), to the session read
   again right before the write (`sessionNow`, no cache), and only when it is the session of the

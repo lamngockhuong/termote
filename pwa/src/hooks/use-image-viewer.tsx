@@ -44,7 +44,8 @@ export interface ViewerImage {
 // code could not be loaded, so it closed; the next open or another src
 // clears it. nav: the other images of its group, which show swaps in
 // place (the same viewer and history entry); errorText: what an image that
-// does not load shows instead.
+// does not load shows instead. isOpen: a viewer is on screen (not fading
+// out).
 export function useImageViewer(
   src: string | undefined,
   returnFocus?: RefObject<HTMLElement | null>,
@@ -102,5 +103,11 @@ export function useImageViewer(
       </Suspense>
     </LazyBoundary>
   )
-  return { open, show, viewer, failed: !!failure && failure.src === src }
+  return {
+    open,
+    show,
+    viewer,
+    failed: !!failure && failure.src === src,
+    isOpen: !!shown?.open,
+  }
 }

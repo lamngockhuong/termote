@@ -1,15 +1,9 @@
 import { Code } from 'lucide-react'
-import {
-  type ReactNode,
-  type RefObject,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from 'react'
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { useTheme } from '../contexts/theme-context'
 import { useDebouncedValue } from '../hooks/use-debounced-value'
 import { useImageViewer } from '../hooks/use-image-viewer'
+import { useNearViewport } from '../hooks/use-near-viewport'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import {
@@ -44,30 +38,6 @@ export const MERMAID_REASONS: Record<MermaidFailure, MessageKey> = {
 // the same this long: each keystroke would push the file's other diagrams
 // out of the renderer's cache
 export const LIVE_RENDER_DELAY = 800
-
-// Within 200px of the scroll box's visible part, once; true at once without
-// IntersectionObserver
-function useNearViewport(
-  ref: RefObject<HTMLElement | null>,
-  root: () => Element | null,
-): boolean {
-  const [near, setNear] = useState(
-    () => typeof IntersectionObserver === 'undefined',
-  )
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the scroll box never changes
-  useEffect(() => {
-    if (near) return
-    const io = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((e) => e.isIntersecting)) setNear(true)
-      },
-      { root: root(), rootMargin: '200px' },
-    )
-    io.observe(ref.current as HTMLElement)
-    return () => io.disconnect()
-  }, [near])
-  return near
-}
 
 interface Props {
   // The block's source
