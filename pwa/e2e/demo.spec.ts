@@ -127,11 +127,12 @@ test.describe('demo on a desktop', () => {
     const html = page.locator('html')
     const dark = (await html.getAttribute('class'))?.includes('dark')
     await page.getByRole('button', { name: 'More' }).click()
-    await page.getByRole('menuitemradio', { name: dark ? 'Light' : 'Dark' }).click()
-    await expect(html).toHaveClass(dark ? /light/ : /dark/)
-    await page.keyboard.press('Escape')
-    await page.getByRole('button', { name: 'More' }).click()
     await page.getByRole('menuitem', { name: 'Settings' }).click()
+    await page
+      .getByRole('radiogroup', { name: 'Theme' })
+      .getByRole('radio', { name: dark ? 'Light' : 'Dark' })
+      .click()
+    await expect(html).toHaveClass(dark ? /light/ : /dark/)
     await page.getByRole('radio', { name: 'Tiếng Việt' }).click()
     await expect(page.getByText('Bản demo, dữ liệu giả')).toBeVisible()
     await expect(page.getByRole('link', { name: 'Cài Termote' })).toHaveAttribute(

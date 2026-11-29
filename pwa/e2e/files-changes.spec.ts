@@ -2145,11 +2145,14 @@ test.describe('files and changes views', () => {
       writeFileSync(path.join(dir(), 'theme.md'), `# T\n\n${fence(FLOW)}`)
       const panel = await open(page, 'theme.md')
       const pick = async (name: 'Light' | 'Dark') => {
-        // Picking a theme leaves the menu open
-        if (!(await page.getByRole('menu', { name: 'More' }).isVisible())) {
-          await page.getByRole('button', { name: 'More' }).click()
-        }
-        await page.getByRole('menuitemradio', { name }).click()
+        await page.getByRole('button', { name: 'More' }).click()
+        await page.getByRole('menuitem', { name: 'Settings' }).click()
+        await page
+          .getByRole('navigation', { name: 'Settings groups' })
+          .getByRole('button', { name: 'Appearance' })
+          .click()
+        await page.getByRole('radiogroup', { name: 'Theme' }).getByRole('radio', { name }).click()
+        await page.keyboard.press('Escape')
       }
       await pick('Light')
       const img = diagrams(panel)
@@ -2326,7 +2329,12 @@ test.describe('files and changes views', () => {
       const clear = () => page.evaluate(() => navigator.clipboard.writeText(''))
       const pick = async (name: 'Light' | 'Dark') => {
         await page.getByRole('button', { name: 'More' }).click()
-        await page.getByRole('menuitemradio', { name }).click()
+        await page.getByRole('menuitem', { name: 'Settings' }).click()
+        await page
+          .getByRole('navigation', { name: 'Settings groups' })
+          .getByRole('button', { name: 'Appearance' })
+          .click()
+        await page.getByRole('radiogroup', { name: 'Theme' }).getByRole('radio', { name }).click()
         await page.keyboard.press('Escape')
       }
 

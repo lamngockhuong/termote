@@ -13,18 +13,11 @@ import {
   Settings,
 } from 'lucide-react'
 import { useState } from 'react'
-import { THEMES, useTheme } from '../contexts/theme-context'
 import { logout } from '../hooks/use-mux-api'
 import { useT } from '../i18n/i18n-context'
 import { signedOut } from '../utils/files-persist'
 import type { OpenWindowEvent } from '../utils/open-window'
-import {
-  Menu,
-  MenuGroup,
-  MenuItem,
-  MenuItemRadio,
-  MenuSeparator,
-} from './ui/menu'
+import { Menu, MenuGroup, MenuItem, MenuSeparator } from './ui/menu'
 
 interface FontSizeControls {
   value: number
@@ -91,7 +84,7 @@ async function clearCacheAndReload() {
 }
 
 // The header's overflow menu: the palette and fullscreen (desktop), font
-// size (mobile), theme, and the dialogs.
+// size (mobile) and the dialogs. The theme is in Settings and the palette.
 export function SettingsMenu({
   onOpenAbout,
   onOpenHelp,
@@ -109,7 +102,6 @@ export function SettingsMenu({
 }: Props) {
   const { t } = useT()
   const update = updateVersion && onOpenUpdates
-  const { theme, setTheme } = useTheme()
   const [clearing, setClearing] = useState(false)
 
   const handleClearCache = async () => {
@@ -200,20 +192,6 @@ export function SettingsMenu({
           <MenuSeparator />
         </>
       )}
-      <MenuGroup label={t('shell.menu.theme')}>
-        {THEMES.map(({ value, label, Icon }) => (
-          <MenuItemRadio
-            key={value}
-            checked={theme === value}
-            icon={<Icon size={17} />}
-            onSelect={() => setTheme(value)}
-            keepOpen
-          >
-            {t(label)}
-          </MenuItemRadio>
-        ))}
-      </MenuGroup>
-      <MenuSeparator />
       <MenuItem icon={<Settings size={17} />} onSelect={onOpenSettings}>
         {t('common.settings')}
       </MenuItem>

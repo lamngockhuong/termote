@@ -471,7 +471,7 @@ describe('AppHeader — mobile', () => {
     renderHeader({ isMobile: true, showFontSize: false })
     fireEvent.click(screen.getByRole('button', { name: 'More' }))
     expect(screen.queryByRole('group', { name: /Font size/ })).toBeNull()
-    expect(screen.getByRole('group', { name: 'Theme' })).toBeVisible()
+    expect(screen.getByRole('menuitem', { name: 'Settings' })).toBeVisible()
   })
 
   it.each(['connecting', 'connected'] as const)(
