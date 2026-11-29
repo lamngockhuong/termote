@@ -205,6 +205,9 @@ export const AGENT_ROUTES: Record<string, Handler> = {
   'GET /panes/{id}/agent/transcript': transcript,
   'POST /panes/{id}/agent/message': message,
   'POST /panes/{id}/agent/interrupt': interrupt,
+  // The demo's agents never hold a draft typed in their terminal
+  'POST /panes/{id}/agent/submit-draft': () =>
+    fail(409, 'draft_changed', 'the input box holds no draft'),
   'GET /panes/{id}/agent/prompt': prompt,
   'POST /panes/{id}/agent/answer': answer,
   'GET /panes/{id}/agent/commands': commands,

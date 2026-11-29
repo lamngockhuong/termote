@@ -1629,6 +1629,8 @@ export interface RequestErrorDetails {
   current?: WorktreeSetupView | null
   // worktree-setup 400 invalid_worktree_setup: what is wrong
   problems?: SetupProblem[]
+  // agent/message 409 input_has_draft: the text the terminal's box holds
+  draft?: string
 }
 
 // A refused request: the HTTP status and the server's stable code.
@@ -1653,6 +1655,7 @@ export class RequestError extends Error implements RequestErrorDetails {
   readonly reason?: string
   readonly current?: WorktreeSetupView | null
   readonly problems?: SetupProblem[]
+  readonly draft?: string
 
   constructor(
     readonly status: number,
@@ -1707,6 +1710,7 @@ async function requestError(
           ? setupView(body.current)
           : undefined,
       problems: setupProblems(body.problems),
+      draft: typeof body.draft === 'string' ? body.draft : undefined,
     },
   )
 }
@@ -1987,6 +1991,23 @@ export async function sendAgentMessage(
   })
   if (!res.ok) throw await requestError(res)
   return { queued: res.status === 202 }
+}
+
+// Submits the draft the terminal's input box holds, as Enter there: the
+// "Send it" of an input_has_draft refusal. draft is the text that refusal
+// showed; the server sends nothing when the box holds anything else
+// (draft_changed), the agent works or a dialog is open (input_not_ready).
+export async function submitAgentDraft(
+  paneId: string,
+  cursor: string,
+  draft: string,
+): Promise<void> {
+  const res = await fetch(agentPath(paneId, 'submit-draft'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ cursor, draft }),
+  })
+  if (!res.ok) throw await requestError(res)
 }
 
 // Ends the turn the agent in a pane is running, as Esc in its terminal,

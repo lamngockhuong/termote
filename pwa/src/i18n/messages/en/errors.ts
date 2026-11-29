@@ -56,6 +56,11 @@ export default {
   'errors.devices_not_revoked':
     'Signed out, but the devices it paired are still paired',
   'errors.dirty': 'The worktree has uncommitted or untracked changes',
+  'errors.draft_changed':
+    'The input box in the terminal changed since; nothing was sent',
+  'errors.draft_cli_refused': "The CLI never sends the user's draft",
+  'errors.draft_not_submitted':
+    'Enter was sent but the draft did not leave the input box. Check the terminal',
   'errors.duplicate_name': 'Two items have the same name',
   'errors.empty_match': 'The pattern matches empty text',
   'errors.encrypted': 'The file is protected by a password',

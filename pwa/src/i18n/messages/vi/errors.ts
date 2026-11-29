@@ -52,6 +52,11 @@ export default {
   'errors.devices_not_revoked':
     'Đã đăng xuất, nhưng các thiết bị nó đã ghép vẫn còn',
   'errors.dirty': 'Worktree còn thay đổi chưa commit hoặc chưa theo dõi',
+  'errors.draft_changed':
+    'Ô nhập trong terminal đã thay đổi từ lúc đó; chưa gửi gì cả',
+  'errors.draft_cli_refused': 'CLI không bao giờ gửi bản nháp của người dùng',
+  'errors.draft_not_submitted':
+    'Đã nhấn Enter nhưng bản nháp vẫn nằm trong ô nhập. Hãy xem terminal',
   'errors.duplicate_name': 'Có hai mục trùng tên',
   'errors.empty_match': 'Mẫu tìm khớp cả chuỗi rỗng',
   'errors.encrypted': 'File được bảo vệ bằng mật khẩu',

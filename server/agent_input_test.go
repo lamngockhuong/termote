@@ -268,6 +268,10 @@ func TestWritesRefusedWhilePaneBusy(t *testing.T) {
 	if code != http.StatusConflict || body["code"] != "input_busy" || len(f.keys) != 0 {
 		t.Errorf("answer = %d %v, keys %v", code, body, f.keys)
 	}
+	code, body = postJSON(t, mux, "/api/mux/panes/0/agent/submit-draft", map[string]string{"cursor": cursorFor(testSessionID), "draft": "x"})
+	if code != http.StatusConflict || body["code"] != "input_busy" || len(f.keys) != 0 {
+		t.Errorf("submit-draft = %d %v, keys %v", code, body, f.keys)
+	}
 }
 
 func TestMessageWaitsForRedraw(t *testing.T) {
@@ -518,7 +522,7 @@ func TestMessageBadRequests(t *testing.T) {
 
 func TestAgentWriteRoutesNeedAWriter(t *testing.T) {
 	mux := agentMux(&fakeLocator{s: labSession, found: true})
-	for _, path := range []string{"message", "answer"} {
+	for _, path := range []string{"message", "answer", "submit-draft"} {
 		if code, _ := postJSON(t, mux, "/api/mux/panes/0/agent/"+path, map[string]string{}); code != http.StatusNotFound {
 			t.Errorf("%s = %d", path, code)
 		}
@@ -1799,5 +1803,30 @@ func TestMessageFromCLIRefusesShellEscape(t *testing.T) {
 	}
 	if !shellEscape([]string{" !x"}) || shellEscape([]string{"", "!x"}) || shellEscape([]string{"x !y"}) || shellEscape(nil) {
 		t.Error("shellEscape: wrong part or position")
+	}
+}
+
+// An input_has_draft refusal shows the draft the box holds, so the user can
+// tell what is in the terminal without switching to it.
+func TestMessageDraftRefusalShowsDraft(t *testing.T) {
+	f := newFakeWriter()
+	f.screen = boxScreen("half typed")
+	code, body := postJSON(t, agentMux(f), "/api/mux/panes/0/agent/message", map[string]string{"text": "hello", "cursor": cursorFor(testSessionID)})
+	if code != http.StatusConflict || body["code"] != "input_has_draft" || body["draft"] != "half typed" || len(f.pasted) != 0 {
+		t.Errorf("POST = %d %v pasted %q", code, body, f.pasted)
+	}
+}
+
+func TestDraftPreview(t *testing.T) {
+	long := strings.Repeat("ạ", draftPreviewMax+5)
+	for _, tt := range []struct{ in, want string }{
+		{"  half typed  ", "half typed"},
+		{strings.Repeat("ạ", draftPreviewMax), strings.Repeat("ạ", draftPreviewMax)},
+		{long, strings.Repeat("ạ", draftPreviewMax) + "…"},
+		{strings.Repeat("a", draftPreviewMax-1) + " b", strings.Repeat("a", draftPreviewMax-1) + "…"},
+	} {
+		if got := draftPreview(tt.in); got != tt.want {
+			t.Errorf("draftPreview(%q) = %q, want %q", tt.in, got, tt.want)
+		}
 	}
 }
