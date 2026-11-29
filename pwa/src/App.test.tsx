@@ -8754,6 +8754,31 @@ describe('App worktree setup proposals', () => {
     ).toBeNull()
   })
 
+  it('a proposal that went away while reviewed says so, and the dialog closes', async () => {
+    withProposal('s7')
+    const { rerender } = render(<App />)
+    await screen.findByText('An agent proposes a worktree setup for web')
+    fireEvent.click(bar().getByRole('button', { name: 'Review' }))
+    const base = mockUseLocalSessions()
+    mockUseLocalSessions.mockReturnValue({
+      ...base,
+      worktreeSetupProposal: undefined,
+    } as any)
+    rerender(<App />)
+    const dialog = screen.getByRole('dialog', {
+      name: 'Proposed worktree setup',
+    })
+    expect(dialog).toHaveTextContent('This proposal was replaced or expired.')
+    expect(within(dialog).getByRole('button', { name: 'Apply' })).toBeDisabled()
+    // The footer's Close (the header has its own)
+    const closes = within(dialog).getAllByRole('button', { name: 'Close' })
+    fireEvent.click(closes[closes.length - 1])
+    expect(
+      screen.queryByRole('dialog', { name: 'Proposed worktree setup' }),
+    ).toBeNull()
+    expect(mockDismissSetupProposal).not.toHaveBeenCalled()
+  })
+
   it('reads nothing without the cap', async () => {
     withProposal('s6', true, false)
     render(<App />)

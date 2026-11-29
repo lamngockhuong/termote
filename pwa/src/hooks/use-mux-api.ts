@@ -1182,13 +1182,13 @@ const proposalPath = (rest = '') =>
 async function setupRequest(
   url: string,
   method: string,
-  body?: unknown,
+  body: unknown,
   timeoutMs = REQUEST_TIMEOUT_MS,
 ): Promise<Record<string, unknown>> {
   const res = await fetch(url, {
     method,
     headers: { 'Content-Type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: JSON.stringify(body),
     signal: AbortSignal.timeout(timeoutMs),
   })
   if (!res.ok) throw await requestError(res)

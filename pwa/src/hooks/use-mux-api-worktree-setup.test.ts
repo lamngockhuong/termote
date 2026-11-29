@@ -421,3 +421,68 @@ describe('worktree setup proposal', () => {
     ])
   })
 })
+
+describe('answers missing what they should hold', () => {
+  it('a create without an id, a setup run without warnings', async () => {
+    mockFetch({
+      body: {
+        ok: true,
+        setup: {
+          runId: '0123456789abcdef',
+          state: 'running',
+          hasCommands: true,
+        },
+      },
+    })
+    const made = await createWorktree({
+      groupId: 'w1',
+      branch: 'feat/x',
+      base: '',
+      label: '',
+    })
+    expect(made).toEqual({
+      id: '',
+      setup: {
+        runId: '0123456789abcdef',
+        state: 'running',
+        hasCommands: true,
+        warnings: 0,
+      },
+    })
+  })
+
+  it('an apply answered with no object, a suggestion list with none', async () => {
+    mockFetch({ text: 'null' })
+    await expect(applyWorktreeSetupProposal('p1')).resolves.toBeDefined()
+    mockFetch({ text: '[]' })
+    expect(await suggestWorktreeSetup('w1', '')).toEqual({
+      files: [],
+      truncated: false,
+    })
+  })
+
+  it('a proposal without its repository name', async () => {
+    mockFetch({
+      body: { id: 'p1', entry: VIEW, expiresAt: '2026-11-29T10:15:00Z' },
+    })
+    const p = await getWorktreeSetupProposal()
+    expect(p?.repoName).toBe('')
+  })
+
+  it('a refused read of the setup or of a run throws its code', async () => {
+    mockFetch({
+      status: 403,
+      body: { code: 'view_only', error: 'view-only device' },
+    })
+    await expect(getWorktreeSetup('w1')).rejects.toMatchObject({
+      code: 'view_only',
+    })
+    mockFetch({
+      status: 404,
+      body: { code: 'not_found', error: 'no such run' },
+    })
+    await expect(getSetupRun('0123456789abcdef')).rejects.toMatchObject({
+      code: 'not_found',
+    })
+  })
+})
