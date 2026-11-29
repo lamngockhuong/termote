@@ -71,7 +71,9 @@ Part of the [security invariants](README.md): notifications, settings proposals 
   `caps.settingsProposals`; PWA `pwa/src/utils/settings-registry.ts`,
   `hooks/use-settings-proposal.ts`, `settings-proposal-bar.tsx`, `settings-diff-dialog.tsx`,
   `settings-transfer-section.tsx`): an agent proposes PWA settings and each browser decides for
-  itself; the server never learns a device's settings and never applies anything.
+  itself; the server never learns a device's settings and never applies anything. A proposal of a
+  repository's worktree setup is another mechanism (`termote worktree-setup propose`): the server
+  applies it, only for a browser that may give a grant; see Worktree setup in mux.md.
   `POST /api/mux/settings/proposal` checks `isLocalSocket` first: TCP and the machine bridge get 403
   `cli_only` with or without sign-in, `--no-auth` included. `writeGuard` lets it by (the CLI sends
   JSON from `termote.local-socket`) and `requireWriteRole` adds nothing: only processes of the

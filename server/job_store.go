@@ -116,6 +116,9 @@ type job struct {
 	Repo     string    `json:"repo,omitempty"`
 	Agent    *jobAgent `json:"agent,omitempty"`
 	Worktree *jobTree  `json:"worktree,omitempty"`
+	// Teardown: the teardown run before termote removed the job's
+	// worktree, its state only, written by the server only.
+	Teardown *setupRunRef `json:"teardown,omitempty"`
 	// ReadTS, ReadConv: the last entry time and conversation of the turn
 	// the orchestrator read last (termote agents read); a later entry, or
 	// another conversation, is a turn it has not read.
@@ -159,6 +162,9 @@ type jobTree struct {
 	// again that the user had), so job finish may remove it. Only the
 	// server writes it, from a request over the local socket.
 	Made bool `json:"made,omitempty"`
+	// Setup: the newest setup run in the worktree, its state only (never
+	// output), written by the server only.
+	Setup *setupRunRef `json:"setup,omitempty"`
 }
 
 // jobDiff is what the last termote agents diff --stat of the job's pane

@@ -36,7 +36,8 @@ const (
 // The service worker reads the names itself from the snapshot.
 type pushEvent struct {
 	// The ids are empty for kind "settings" (an agent proposed PWA
-	// settings), which names no pane.
+	// settings) and "worktree-setup" (an agent proposed a worktree setup),
+	// which name no pane.
 	GroupID string `json:"groupId,omitempty"`
 	TabID   string `json:"tabId,omitempty"`
 	PaneID  string `json:"paneId,omitempty"`
@@ -118,6 +119,12 @@ func startPushWatcher(ctx context.Context, m Mux, store *pushStore, activity *ac
 // its kind only, never a value.
 func (w *pushWatcher) notifySettings() {
 	w.enqueue(pushEvent{Kind: "settings"})
+}
+
+// notifyWorktreeSetup queues the push saying an agent proposed a worktree
+// setup: its kind only, never a command, a path or the proposal's id.
+func (w *pushWatcher) notifyWorktreeSetup() {
+	w.enqueue(pushEvent{Kind: "worktree-setup"})
 }
 
 // notifyJobReview queues the push saying job id moved to review: its id

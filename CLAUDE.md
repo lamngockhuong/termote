@@ -180,6 +180,8 @@ bridge               The forced command another termote's key runs here (never b
 statusline           What Claude Code's status line runs once the PWA turned plan limits' status line source on (never by
                      hand; runs the user's own line, reports the limits over the local socket, server/cli_statusline.go)
 settings <cmd>       PWA settings an agent may propose: schema [--json], propose <json|-> (native only, the user applies it per browser)
+worktree-setup <cmd> A repository's worktree setup an agent may read or propose: show [--workspace <id>] [--json],
+                     propose [--workspace <id>] <json|-> (native only; the user applies it in the PWA, server/worktree_setup_*.go)
 agents <cmd>         The agents in the panes, for an orchestrator agent (native only, local socket): list, read, send,
                      wait <pane>@<seq>... | --job <id>... | --mine, answer [--delegated], stop --cursor, diff [--stat] [--base],
                      start --workspace <id> --kind <kind> [--worktree <branch> [--base <ref>]] [--title | --job <id>],

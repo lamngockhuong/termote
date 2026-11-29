@@ -123,6 +123,9 @@ type serveConfig struct {
 	// JobsDir holds the job ledger of termote agents (job_store.go); empty
 	// disables it.
 	JobsDir string
+	// WorktreeSetupDir holds each repository's worktree setup and the logs
+	// of its runs (worktree_setup_store.go); empty disables it.
+	WorktreeSetupDir string
 	// InstanceDir keeps the server's instance id (the snapshot's
 	// instanceId); empty gives one that lasts until the server stops.
 	InstanceDir string
@@ -710,7 +713,14 @@ func buildServerWith(cfg serveConfig, m Mux) (http.Handler, *streamHub, *pushSto
 	}
 	agent.wm = worktreeMuxFor(m, files, nester)
 	agent.worktreeSlot = newWorktreeSlot()
-	registerWorktreeRoutes(mux, m, agent.wm, files.git, allowed, agent.worktreeSlot)
+	agent.setup = newServeWorktreeSetup(cfg.WorktreeSetupDir, m)
+	agent.setupProposals = newWorktreeSetupProposals()
+	if agent.setup != nil && agent.jobs != nil {
+		agent.setup.runs.setOnChange(agent.setupRunChanged)
+	}
+	registerWorktreeRoutes(mux, m, agent.wm, files.git, allowed, agent.worktreeSlot, agent.setup)
+	registerWorktreeSetupRoutes(mux, &worktreeSetupAPI{m: m, wm: agent.wm, git: files.git, allowed: allowed,
+		slot: agent.worktreeSlot, setup: agent.setup, proposals: agent.setupProposals})
 	// Streams forwarded to machines have a hub of their own (they never push
 	// this server's out), closed with the main one and asking the same
 	// device and session stores.
@@ -869,11 +879,16 @@ func runServer(ctx context.Context, cfg serveConfig, m Mux, ln net.Listener) err
 	// Here, not in buildServer: a handler built for a test sends nothing
 	// and reads no host stats in the background.
 	defer agent.machines.stop()
+	// No setup or teardown command outlives the server.
+	if agent.setup != nil {
+		defer agent.setup.runs.stopAll()
+	}
 	if agent.machinePoll != nil {
 		go agent.machinePoll.run(ctx)
 	}
 	if w := startPushWatcher(ctx, m, push, agent.activity, agent.machinePoll); w != nil {
 		agent.settings.setNotify(w.notifySettings)
+		agent.setupProposals.setNotify(w.notifyWorktreeSetup)
 		if agent.jobs != nil {
 			agent.jobs.setOnReview(w.notifyJobReview)
 		}

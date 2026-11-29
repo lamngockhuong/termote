@@ -1703,6 +1703,9 @@ type startTarget struct {
 	// worktree: dir is a git worktree the start made or went on in; made:
 	// this start made it.
 	worktree, made bool
+	// setupCommands: the worktree's repository has setup commands, which
+	// install what the dependencies hint would remind of.
+	setupCommands bool
 	// running: the worktree's first pane, which runs an agent already (a
 	// start run again): the task goes to it, if it can take it.
 	running *snapPane
@@ -1820,7 +1823,7 @@ func (c *cli) startInPane(port int, t startTarget, kind, prompt string) error {
 		withPrompt = " with the prompt" + hint
 	}
 	deps := ""
-	if t.worktree {
+	if t.worktree && !t.setupCommands {
 		deps = worktreeDepsHint(t.dir)
 	}
 	switch state {
