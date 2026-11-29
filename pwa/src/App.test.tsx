@@ -508,6 +508,11 @@ vi.mock('./components/keyboard-toolbar', () => ({
       >
         CloseIme
       </button>
+      <button
+        onClick={() => (props.onImeModeChange as (on: boolean) => void)?.(true)}
+      >
+        OpenIme
+      </button>
       <button onClick={() => (props.onKey as (k: string) => void)?.('Tab')}>
         KeyTab
       </button>
@@ -8284,8 +8289,24 @@ describe('App command palette and shortcuts', () => {
         'data-ime',
         'true',
       )
+      mockFocusTerminal.mockClear()
       fireEvent.click(screen.getByText('CloseIme'))
       expect(screen.queryByTestId('keyboard-toolbar')).toBeNull()
+      expect(mockFocusTerminal).toHaveBeenCalled()
+    })
+
+    it('leaves the focus where it is when a shown toolbar closes the IME input', async () => {
+      render(<App />)
+      const toolbar = await screen.findByTestId('keyboard-toolbar')
+      fireEvent.click(screen.getByText('OpenIme'))
+      expect(toolbar).toHaveAttribute('data-ime', 'true')
+      mockFocusTerminal.mockClear()
+      fireEvent.click(screen.getByText('CloseIme'))
+      expect(screen.getByTestId('keyboard-toolbar')).toHaveAttribute(
+        'data-ime',
+        'false',
+      )
+      expect(mockFocusTerminal).not.toHaveBeenCalled()
     })
 
     it('keeps it on a phone', async () => {
