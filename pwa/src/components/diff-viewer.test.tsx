@@ -13,6 +13,7 @@ import {
   RequestError,
 } from '../hooks/use-mux-api'
 import { DiffViewer, firstChange } from './diff-viewer'
+import { HEADER_MENU_WIDTH } from './file-viewer'
 
 const mockDiff = vi.fn()
 const mockContent = vi.fn()
@@ -30,6 +31,11 @@ vi.mock('../utils/highlight', async (orig) => ({
 vi.mock('../hooks/use-media-query', () => ({
   useIsMobile: () => false,
   useMediaQuery: () => false,
+}))
+// The viewer's width: 0 as without ResizeObserver
+const viewer = vi.hoisted(() => ({ width: 0 }))
+vi.mock('../hooks/use-element-width', () => ({
+  useElementWidth: () => viewer.width,
 }))
 
 const ENTRY: ChangeEntry = {
@@ -126,6 +132,21 @@ describe('DiffViewer', () => {
     expect(
       screen.getByText('Not staged').closest('[data-native-menu]'),
     ).toBeNull()
+  })
+
+  it('puts the header buttons in a menu in a narrow side panel', async () => {
+    viewer.width = HEADER_MENU_WIDTH - 1
+    try {
+      show()
+      await screen.findByTestId('diff')
+      expect(screen.queryByRole('button', { name: 'Wrap lines' })).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
+      expect(
+        screen.getByRole('menuitemcheckbox', { name: 'Wrap lines' }),
+      ).toBeInTheDocument()
+    } finally {
+      viewer.width = 0
+    }
   })
 
   it('keeps one number column on a narrow screen and wraps there', async () => {

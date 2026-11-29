@@ -31,7 +31,9 @@ import type { PasteEdit } from '../utils/markdown-image-paste'
 import { paneSelection, resetPaneSelections } from '../utils/pane-selection'
 import {
   FileViewer,
+  HEADER_MENU_WIDTH,
   HeaderActions,
+  headerInMenu,
   PREVIEW_MAX_BYTES,
   rebaseDraft,
 } from './file-viewer'
@@ -2063,6 +2065,46 @@ describe('FileViewer in a tab', () => {
     // Preview off: the source shows
     fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Preview' }))
     expect(await screen.findByTestId('code-block')).toBeInTheDocument()
+  })
+
+  it('puts the header buttons in a menu in a narrow viewer', async () => {
+    // A side panel dragged narrow on a desktop, not a phone
+    pointer.width = HEADER_MENU_WIDTH - 1
+    try {
+      mockContent.mockResolvedValue(editable('x'))
+      show({ canEdit: true })
+      await screen.findByTestId('code-block')
+      expect(screen.queryByRole('button', { name: 'Wrap lines' })).toBeNull()
+      expect(screen.getByRole('button', { name: 'Edit' })).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
+      expect(
+        screen.getByRole('menuitemcheckbox', { name: 'Wrap lines' }),
+      ).toBeInTheDocument()
+    } finally {
+      pointer.width = 0
+    }
+  })
+
+  it('keeps the header buttons when the viewer has the room', async () => {
+    pointer.width = HEADER_MENU_WIDTH
+    try {
+      mockContent.mockResolvedValue(editable('x'))
+      show()
+      expect(
+        await screen.findByRole('button', { name: 'Wrap lines' }),
+      ).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull()
+    } finally {
+      pointer.width = 0
+    }
+  })
+
+  it('a header goes in a menu on a phone or narrower than its width', () => {
+    expect(headerInMenu(true, 1000)).toBe(true)
+    expect(headerInMenu(false, HEADER_MENU_WIDTH - 1)).toBe(true)
+    expect(headerInMenu(false, HEADER_MENU_WIDTH)).toBe(false)
+    // Not measured yet (or no ResizeObserver): the buttons stay
+    expect(headerInMenu(false, 0)).toBe(false)
   })
 
   it('offers no empty More actions menu', () => {

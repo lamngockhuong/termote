@@ -175,6 +175,17 @@ export function LazyMarkdownPreview(
 // preview do not show side by side
 const SPLIT_MIN_WIDTH = 768
 
+// Narrower than this, a header's buttons after the main ones go in a menu,
+// as on a phone: a side panel dragged narrow on a desktop has no room for
+// them beside the file's name
+export const HEADER_MENU_WIDTH = 480
+
+// Whether a header puts its buttons in a menu: always on a phone, else when
+// the view is measured narrower than HEADER_MENU_WIDTH (0: not measured yet)
+export function headerInMenu(compact: boolean, width: number): boolean {
+  return compact || (width > 0 && width < HEADER_MENU_WIDTH)
+}
+
 // A draft over this many characters is rendered less often while typed
 const LONG_DRAFT = 64 * 1024
 
@@ -927,6 +938,7 @@ export function FileViewer({
   const fine = useMediaQuery('(pointer: fine)')
   const viewerWidth = useElementWidth(rootRef)
   const wide = fine && viewerWidth >= SPLIT_MIN_WIDTH
+  const inMenu = headerInMenu(compact, viewerWidth)
   const layouts: EditLayout[] = wide
     ? ['source', 'split', 'preview']
     : ['source', 'preview']
@@ -1628,7 +1640,7 @@ export function FileViewer({
             <Pencil size={15} aria-hidden="true" />
           </IconButton>
         )}
-        {!compact && canPreviewDraft && (
+        {!inMenu && canPreviewDraft && (
           <IconButton
             size="sm"
             onClick={() => updateSetting('markdownEditLayout', nextLayout)}
@@ -1644,7 +1656,7 @@ export function FileViewer({
         )}
         <HeaderActions
           actions={extras}
-          compact={compact}
+          compact={inMenu}
           menuStart={
             canPreviewDraft && (
               <>
