@@ -1596,6 +1596,9 @@ export interface AgentScreenRead {
   activity: AgentActivity | null
   // The message Claude Code proposes in its empty input box, "" when none
   suggestion: string
+  // The messages waiting in the agent's queue, oldest first, as its screen
+  // shows them
+  queued: string[]
 }
 
 export async function fetchAgentPrompt(
@@ -1609,6 +1612,10 @@ export async function fetchAgentPrompt(
     prompt: body.prompt ?? null,
     activity: body.activity ?? null,
     suggestion: typeof body.suggestion === 'string' ? body.suggestion : '',
+    // A server before the queue sends none
+    queued: Array.isArray(body.queued)
+      ? body.queued.filter((q: unknown) => typeof q === 'string')
+      : [],
   }
 }
 

@@ -1146,24 +1146,35 @@ describe('agent API client', () => {
     const activity = { label: 'Working', elapsed: 3 }
     const { calls } = mockFetch(
       { body: { prompt, activity: null } },
-      { body: { prompt: null, activity, suggestion: 'Run it' } },
+      {
+        body: {
+          prompt: null,
+          activity,
+          suggestion: 'Run it',
+          queued: ['next', 3, 'last'],
+        },
+      },
       { body: {} },
     )
     expect(await fetchAgentPrompt('%3')).toEqual({
       prompt,
       activity: null,
       suggestion: '',
+      queued: [],
     })
+    // Only strings in the queue
     expect(await fetchAgentPrompt('%3')).toEqual({
       prompt: null,
       activity,
       suggestion: 'Run it',
+      queued: ['next', 'last'],
     })
     // An older server sends none of them
     expect(await fetchAgentPrompt('%3')).toEqual({
       prompt: null,
       activity: null,
       suggestion: '',
+      queued: [],
     })
     expect(calls[0].url).toBe('/api/mux/panes/%253/agent/prompt')
   })

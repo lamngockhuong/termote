@@ -37,6 +37,7 @@ import { ChatAsks } from './chat-asks'
 import { ChatFileLinkContext } from './chat-file-link'
 import { ChatImageViewer } from './chat-image-viewer'
 import { ChatCommandsContext, ChatMarkdownContext } from './chat-message'
+import { ChatQueued } from './chat-queued'
 import { ChatSubagents } from './chat-subagents'
 import {
   keepRun,
@@ -584,6 +585,16 @@ function AgentChat({
                       settled={settled}
                       enters={(id, index) => isNew(id) && index > firstKnown}
                     />
+                    {/* The messages waiting in its queue, as the terminal
+                        shows them above the working line */}
+                    {chatInputAgent(session.agentName) && session.paneId && (
+                      <ChatQueued
+                        paneId={session.paneId}
+                        status={status}
+                        agent={agent}
+                        entries={t.entries}
+                      />
+                    )}
                     {status === 'working' ? (
                       <ChatActivity
                         paneId={

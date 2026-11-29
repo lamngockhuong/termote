@@ -44,6 +44,7 @@ vi.mock('../hooks/use-agent-prompt', () => ({
       ? { label: 'Waiting', background: promptStore.background }
       : null,
     dialog: false,
+    queued: [],
   }),
   useAgentPrompt: (_pane: string, status: unknown) => {
     promptStore.status = status
