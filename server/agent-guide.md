@@ -183,6 +183,7 @@ termote agents wait --mine                     # the same over every unfinished 
 termote agents job set <id> --state review --note 'What was done'
 termote agents job remove <id>                 # a finished job only; jobs prune [--older-than 7d] [--dry-run]: every finished one
 termote agents job finish <id> --close --remove-worktree   # after the user's yes: close its tab, remove the worktree it made
+termote agents job finish <id> --close --remove-worktree --close-tabs <key>,<key>   # also the idle shell tabs the user agreed to close
 termote agents answer <pane> --delegated       # Yes, this once, under the user's grant; 9: no grant covers it
 termote agents job ci <id> [--refresh]          # the job's pull requests and their checks, as the server's gh read them
 termote agents job ci <id> --send               # after the user says so: the failed checks to its agent; 10: none failed, 11: agent gone
@@ -225,8 +226,14 @@ yes, `job finish <id> --close --remove-worktree` (or `--close` alone for a job w
 closes its tab and removes its worktree, only when the agent is at rest, its last turn was read and
 the worktree is clean with its commits pushed or merged; files git ignores there go with it (`.env`
 files only when the main checkout holds the same ones, or the user confirms them in the PWA), and the
-branch goes only once a merged pull request has its head. It sets `review` to `done`; never clean
-up with `herdr`, `tmux` or `git` instead. A turn that ends with a question for the user written in
+branch goes only once a merged pull request has its head. Other tabs in the worktree's workspace
+refuse it with `(finish_tabs_open)`, naming each one (name and key) when every pane of it is a shell
+waiting at an empty prompt: ask the user whether to close those tabs (`ask add --job <id>`), and only
+with their yes run the command the refusal prints, `--close-tabs` with exactly those keys; never add
+a key yourself. `(finish_tabs_changed)`: the tabs changed since, so nothing closed; ask again. A tab
+running a program or an agent, or with a command typed at its prompt, is `(finish_tab_busy)`, and
+another workspace in the worktree `(finish_worktree_shared)`: the user closes it. It sets `review` to
+`done`; never clean up with `herdr`, `tmux` or `git` instead. A turn that ends with a question for the user written in
 its answer is not done, though `wait` exits 0: `wait` says `ends with a question`, and `read` marks
 it (`read --json`: `endsWithQuestion`); ask the user and `send` their answer instead.
 
