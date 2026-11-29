@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { expect, test } from './fixtures'
+import { expectHeaderPressed, pressHeaderAction } from './header-actions'
 
 // The Search tab of Files against a pane whose directory is a throwaway git
 // repo, in a window of the server's tmux (TMUX_SOCKET, TMUX_SESSION), as in
@@ -116,7 +117,7 @@ test.describe('files content search', () => {
     expect(searches).toBe(1)
     await results.getByRole('button', { name: /^3\s*the needleValue again/ }).click()
     await expect(code.locator('[data-line="3"]')).toHaveClass(/bg-accent/)
-    await expect(panel.getByRole('button', { name: 'Preview' })).toHaveAttribute('aria-pressed', 'false')
+    await expectHeaderPressed(page, panel, 'Preview', false)
   })
 
   test('an invalid regex is told under the box', async ({ page }) => {

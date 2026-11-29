@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import type { Locator } from '@playwright/test'
 import { expect, type Page, test } from './fixtures'
+import { expectHeaderPressed, pressHeaderAction } from './header-actions'
 
 // Files and Changes against a pane whose directory is a throwaway git repo,
 // in a window of the server's tmux. Like the Chat view test it needs the
@@ -207,7 +208,7 @@ test.describe('files and changes views', () => {
     const panel = page.getByRole('complementary', { name: 'Files' })
     await panel.getByRole('treeitem', { name: 'icon.svg' }).click()
     await expect(panel.getByTestId('code-block')).toContainText('<svg')
-    await panel.getByRole('button', { name: 'Image', exact: true }).click()
+    await pressHeaderAction(page, panel, 'Image')
     const img = panel.locator('img[src^="data:image/svg+xml;base64,"]')
     await expect(img).toHaveCount(1)
     await expect(panel.locator('img[src^="blob:"]')).toHaveCount(0)
@@ -232,7 +233,8 @@ test.describe('files and changes views', () => {
 
     const panel = page.getByRole('complementary', { name: 'Files' })
     await panel.getByRole('treeitem', { name: 'typed.svg' }).click()
-    await panel.getByRole('button', { name: 'Image', exact: true }).click()
+    await expect(panel.getByTestId('code-block')).toContainText('<svg')
+    await pressHeaderAction(page, panel, 'Image')
     const img = panel.locator('img[src^="data:image/svg+xml;base64,"]')
     await expect(img).toHaveCount(1)
     await expect(panel.locator('img[src^="blob:"]')).toHaveCount(0)
@@ -312,7 +314,7 @@ test.describe('files and changes views', () => {
       const panel = page.getByRole('complementary', { name: 'Files' })
       await panel.getByRole('treeitem', { name: 'keep' }).click()
       await panel.getByRole('treeitem', { name: 'one.ts' }).click()
-      await panel.getByRole('button', { name: 'Keep open' }).click()
+      await pressHeaderAction(page, panel, 'Keep open')
       await expect(panel.getByTestId('code-block')).toContainText('// 0')
       await panel.getByRole('tab', { name: 'Files', exact: true }).click()
       await panel.getByRole('treeitem', { name: 'two.ts' }).click()
@@ -749,14 +751,14 @@ test.describe('files and changes views', () => {
       expect(existsSync(path.join(dir, 'draft.md'))).toBe(false)
 
       // From the header: a name taken is refused, with the way to open it
-      await panel.getByRole('button', { name: 'Rename' }).click()
+      await pressHeaderAction(page, panel, 'Rename')
       await renameTo('e2e-rename/taken.md')
       await expect(dialog.getByRole('alert')).toContainText('already exists')
       expect(readFileSync(path.join(dir, 'taken.md'), 'utf-8')).toBe('taken\n')
       await dialog.getByRole('button', { name: 'Cancel' }).click()
 
       // A rename in place, then Undo puts the old name back
-      await panel.getByRole('button', { name: 'Rename' }).click()
+      await pressHeaderAction(page, panel, 'Rename')
       await renameTo('e2e-rename/sub/final.md')
       const toast = page.getByText('Renamed moved.md to final.md')
       await expect(toast).toBeVisible()
@@ -840,7 +842,7 @@ test.describe('files and changes views', () => {
       await panel.getByRole('treeitem', { name: 'page.html' }).click()
       await expect(panel.getByText(/Not previewable/)).toBeVisible()
       expect(
-        await saved(() => panel.getByRole('button', { name: 'Download' }).click(), 'page.html'),
+        await saved(() => pressHeaderAction(page, panel, 'Download'), 'page.html'),
       ).toEqual(bytes)
       await stillApp()
 
@@ -905,12 +907,12 @@ test.describe('files and changes views', () => {
       expect(readFileSync(f, 'utf-8')).toBe(text)
 
       // Source is remembered: the file opens as source again
-      await panel.getByRole('button', { name: 'Preview' }).click()
+      await pressHeaderAction(page, panel, 'Preview')
       await expect(panel.getByTestId('code-block')).toContainText('Cuong,x')
       await panel.getByRole('button', { name: 'Back to files' }).click()
       await panel.getByRole('treeitem', { name: 'people.csv' }).click()
       await expect(panel.getByTestId('code-block')).toBeVisible()
-      await panel.getByRole('button', { name: 'Preview' }).click()
+      await pressHeaderAction(page, panel, 'Preview')
       await expect(panel.getByRole('grid')).toBeVisible()
       expect(readFileSync(f, 'utf-8')).toBe(text)
     } finally {

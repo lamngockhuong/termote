@@ -175,6 +175,37 @@ export function LazyMarkdownPreview(
 // preview do not show side by side
 const SPLIT_MIN_WIDTH = 768
 
+// A header button (an sm IconButton, 32px) with the 4px gap after it
+export const HEADER_BUTTON_WIDTH = 36
+// The room a header keeps for the file's name and size beside its buttons
+export const HEADER_NAME_MIN = 64
+
+// The most buttons a header has had since it mounted (a viewer is keyed by
+// its file): turning a view on or off (Preview, Image) takes some away, and
+// the header keeps the layout they had rather than its buttons moving
+// between the icons and the menu under the pointer
+export function useMostButtons(buttons: number): number {
+  const most = useRef(buttons)
+  if (buttons > most.current) most.current = buttons
+  return most.current
+}
+
+// Whether a header puts its buttons after the main ones in a menu, as on a
+// phone: always there, else when its buttons, in icons, would leave the name
+// less than HEADER_NAME_MIN in the view measured (0: not measured yet). A
+// side panel dragged narrow on a desktop has no room for them all, and a
+// file with few buttons keeps them where one with many does not.
+export function headerInMenu(
+  compact: boolean,
+  width: number,
+  buttons: number,
+): boolean {
+  return (
+    compact ||
+    (width > 0 && width < buttons * HEADER_BUTTON_WIDTH + HEADER_NAME_MIN)
+  )
+}
+
 // A draft over this many characters is rendered less often while typed
 const LONG_DRAFT = 64 * 1024
 
@@ -1546,6 +1577,15 @@ export function FileViewer({
       onClick: () => setWrap((w) => !w),
     })
 
+  // Back, Edit (or Cancel and Save), the layout's button and the others
+  const buttons = useMostButtons(
+    1 +
+      (mine ? 2 : editable && !textDrawing ? 1 : 0) +
+      (canPreviewDraft ? 1 : 0) +
+      extras.length,
+  )
+  const inMenu = headerInMenu(compact, viewerWidth, buttons)
+
   return (
     <div
       ref={rootRef}
@@ -1628,7 +1668,7 @@ export function FileViewer({
             <Pencil size={15} aria-hidden="true" />
           </IconButton>
         )}
-        {!compact && canPreviewDraft && (
+        {!inMenu && canPreviewDraft && (
           <IconButton
             size="sm"
             onClick={() => updateSetting('markdownEditLayout', nextLayout)}
@@ -1644,7 +1684,7 @@ export function FileViewer({
         )}
         <HeaderActions
           actions={extras}
-          compact={compact}
+          compact={inMenu}
           menuStart={
             canPreviewDraft && (
               <>

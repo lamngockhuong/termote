@@ -31,9 +31,13 @@ import type { PasteEdit } from '../utils/markdown-image-paste'
 import { paneSelection, resetPaneSelections } from '../utils/pane-selection'
 import {
   FileViewer,
+  HEADER_BUTTON_WIDTH,
+  HEADER_NAME_MIN,
   HeaderActions,
+  headerInMenu,
   PREVIEW_MAX_BYTES,
   rebaseDraft,
+  useMostButtons,
 } from './file-viewer'
 
 const mockContent = vi.fn()
@@ -2063,6 +2067,60 @@ describe('FileViewer in a tab', () => {
     // Preview off: the source shows
     fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Preview' }))
     expect(await screen.findByTestId('code-block')).toBeInTheDocument()
+  })
+
+  it('puts the header buttons in a menu in a narrow viewer', async () => {
+    // A side panel dragged narrow on a desktop, not a phone
+    pointer.width = 100
+    try {
+      mockContent.mockResolvedValue(editable('x'))
+      show({ canEdit: true })
+      await screen.findByTestId('code-block')
+      expect(screen.queryByRole('button', { name: 'Wrap lines' })).toBeNull()
+      expect(screen.getByRole('button', { name: 'Edit' })).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
+      expect(
+        screen.getByRole('menuitemcheckbox', { name: 'Wrap lines' }),
+      ).toBeInTheDocument()
+    } finally {
+      pointer.width = 0
+    }
+  })
+
+  it('keeps the header buttons when the viewer has the room', async () => {
+    pointer.width = 2000
+    try {
+      mockContent.mockResolvedValue(editable('x'))
+      show()
+      expect(
+        await screen.findByRole('button', { name: 'Wrap lines' }),
+      ).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull()
+    } finally {
+      pointer.width = 0
+    }
+  })
+
+  it('a header goes in a menu on a phone or without the room its buttons need', () => {
+    const room = 5 * HEADER_BUTTON_WIDTH + HEADER_NAME_MIN
+    expect(headerInMenu(true, 2000, 5)).toBe(true)
+    expect(headerInMenu(false, room - 1, 5)).toBe(true)
+    expect(headerInMenu(false, room, 5)).toBe(false)
+    // Fewer buttons keep their icons in the same width
+    expect(headerInMenu(false, room - 1, 4)).toBe(false)
+    // Not measured yet (or no ResizeObserver): the buttons stay
+    expect(headerInMenu(false, 0, 5)).toBe(false)
+  })
+
+  it('a header keeps the most buttons it had, not the fewer of a view turned on', () => {
+    const { result, rerender } = renderHook((n: number) => useMostButtons(n), {
+      initialProps: 9,
+    })
+    expect(result.current).toBe(9)
+    rerender(11)
+    expect(result.current).toBe(11)
+    rerender(8)
+    expect(result.current).toBe(11)
   })
 
   it('offers no empty More actions menu', () => {

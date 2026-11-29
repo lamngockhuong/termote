@@ -17,6 +17,7 @@ import {
   useRef,
   useState,
 } from 'react'
+import { useElementWidth } from '../hooks/use-element-width'
 import { type FilesError, filesError } from '../hooks/use-files'
 import { useLinePick } from '../hooks/use-line-pick'
 import {
@@ -48,11 +49,13 @@ import {
 import {
   type HeaderAction,
   HeaderActions,
+  headerInMenu,
   LazyMarkdownPreview,
   LazyTablePreview,
   outlineAction,
   PREVIEW_MAX_BYTES,
   SensitiveConfirm,
+  useMostButtons,
 } from './file-viewer'
 import { ImageCompare } from './image-compare'
 import { LineCommentBar, LineGutterButton } from './line-comment-bar'
@@ -195,6 +198,8 @@ export function DiffViewer({
   const [outline, setOutline] = useState<OutlineControl | null>(null)
   // Where the diff is scrolled to: the diff read again starts there
   const scrolled = useRef(scrollTop)
+  const rootRef = useRef<HTMLDivElement>(null)
+  const width = useElementWidth(rootRef)
   // What of the entry the diff depends on
   const version =
     entry && `${entry.staged}${entry.unstaged}${entry.conflict ?? ''}`
@@ -334,8 +339,14 @@ export function DiffViewer({
       pressed: wrap,
       onClick: () => setWrap((w) => !w),
     })
+  // Back, Edit, the others and at most two of Stage, Unstage or Discard
+  // after them
+  const buttons = useMostButtons(
+    1 + (editable ? 1 : 0) + extras.length + (entry && renderActions ? 2 : 0),
+  )
   return (
     <div
+      ref={rootRef}
       className="flex min-h-0 flex-1 flex-col"
       // Only the diff is kept where it was scrolled to, not the preview
       onScrollCapture={(e) => {
@@ -375,7 +386,10 @@ export function DiffViewer({
             <Pencil size={15} aria-hidden="true" />
           </IconButton>
         )}
-        <HeaderActions actions={extras} compact={isMobile} />
+        <HeaderActions
+          actions={extras}
+          compact={headerInMenu(isMobile, width, buttons)}
+        />
         {entry &&
           renderActions?.(
             entry,
