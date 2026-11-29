@@ -18,7 +18,7 @@ var pairPage = template.Must(template.New("pair").Parse(`<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#09090b">
-<title>Termote — Pair this device</title>
+<title>Pair this device · Termote</title>
 ` + brandHead + `
 <style>
   :root { color-scheme: dark; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
