@@ -1,0 +1,91 @@
+import { describe, expect, it } from 'vitest'
+import type { OverviewAccount } from '../hooks/use-mux-api'
+import { tFor } from '../i18n/i18n-context'
+import {
+  accountStale,
+  pickWindow,
+  resetIn,
+  resolvePlanLimitsMode,
+  resolvePlanLimitsWindow,
+  shownPercent,
+  windowKind,
+  windowName,
+} from './plan-limits'
+
+const t = tFor('en')
+const NOW = Date.parse('2026-11-29T08:00:00Z')
+const at = (ms: number) => new Date(NOW + ms).toISOString()
+
+const CLAUDE: OverviewAccount = {
+  key: 'c',
+  agent: 'claude',
+  updatedAt: at(-60_000),
+  windows: [
+    {
+      usedPercent: 17,
+      windowMinutes: 300,
+      kind: 'session',
+      resetsAt: at(3_600_000),
+    },
+    { usedPercent: 42, windowMinutes: 10080, kind: 'weekly' },
+    { usedPercent: 63, windowMinutes: 10080, kind: 'weekly', model: 'Fable' },
+  ],
+}
+
+describe('plan limits', () => {
+  it('keeps only known settings', () => {
+    expect(resolvePlanLimitsMode('remaining')).toBe('remaining')
+    expect(resolvePlanLimitsMode('percent')).toBe('used')
+    expect(resolvePlanLimitsWindow('session')).toBe('session')
+    expect(resolvePlanLimitsWindow(3)).toBe('weekly')
+  })
+
+  it('shows the share used or left', () => {
+    expect(shownPercent(17, 'used')).toBe(17)
+    expect(shownPercent(17, 'remaining')).toBe(83)
+    expect(shownPercent(140, 'remaining')).toBe(0)
+  })
+
+  it('names a window by its kind, its model or its label', () => {
+    expect(windowName(CLAUDE.windows[0], t)).toBe('Session')
+    expect(windowName(CLAUDE.windows[2], t)).toBe('Weekly · Fable')
+    expect(
+      windowName({ usedPercent: 1, windowMinutes: 300, label: 'Spark' }, t),
+    ).toBe('Spark · 5h')
+    expect(windowKind({ usedPercent: 1, windowMinutes: 43200 })).toBe('monthly')
+    expect(windowKind({ usedPercent: 1, windowMinutes: 300 })).toBe('session')
+  })
+
+  it("picks the chip's window", () => {
+    expect(pickWindow(CLAUDE, 'weekly', NOW)?.usedPercent).toBe(42)
+    expect(pickWindow(CLAUDE, 'session', NOW)?.usedPercent).toBe(17)
+    // The session window has reset: none to show
+    expect(pickWindow(CLAUDE, 'session', NOW + 2 * 3_600_000)).toBeUndefined()
+    const free: OverviewAccount = {
+      key: 'x',
+      agent: 'codex',
+      windows: [{ usedPercent: 60, windowMinutes: 43200 }],
+    }
+    expect(pickWindow(free, 'weekly', NOW)?.usedPercent).toBe(60)
+  })
+
+  it('counts down to a reset', () => {
+    expect(resetIn(at(3 * 3_600_000 + 12 * 60_000), NOW, t)).toBe(
+      'resets in 3h 12m',
+    )
+    expect(resetIn(at(2 * 86_400_000 + 4 * 3_600_000), NOW, t)).toBe(
+      'resets in 2d 4h',
+    )
+    expect(resetIn(at(5 * 60_000), NOW, t)).toBe('resets in 5m')
+    expect(resetIn(at(-1), NOW, t)).toBeUndefined()
+    expect(resetIn(undefined, NOW, t)).toBeUndefined()
+  })
+
+  it('tells stale numbers', () => {
+    expect(accountStale(CLAUDE, NOW)).toBe(false)
+    expect(accountStale({ ...CLAUDE, updatedAt: at(-31 * 60_000) }, NOW)).toBe(
+      true,
+    )
+    expect(accountStale({ ...CLAUDE, updatedAt: undefined }, NOW)).toBe(true)
+  })
+})
