@@ -116,6 +116,9 @@ const context = (over: Partial<AppCommandContext> = {}): AppCommandContext => {
     fontIncrease: fn,
     fontDecrease: fn,
     setTheme: fn,
+    selectText: fn,
+    openCommandHistory: fn,
+    openIme: fn,
     ...over,
   }
 }

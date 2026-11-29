@@ -106,6 +106,15 @@ export interface AppCommandContext {
   openWindow?: () => void
   fontIncrease: () => void
   fontDecrease: () => void
+  // The key toolbar's actions, which the palette offers too so a desktop
+  // that hides the toolbar keeps them: each shows the terminal first
+  selectText: () => void
+  openCommandHistory: () => void
+  // Unset where the server takes no uploads
+  attachImage?: () => void
+  openIme: () => void
+  // Unset where the backend has no copy mode
+  tmuxCopy?: () => void
   setTheme: (theme: ThemeChoice) => void
 }
 
@@ -434,6 +443,49 @@ function allCommands(ctx: AppCommandContext): AppCommand[] {
       category: 'tasks.category.terminal',
       restoreFocus: true,
       run: ctx.fontDecrease,
+    },
+    {
+      id: 'terminal.selectText',
+      title: 'tasks.command.selectText',
+      category: 'tasks.category.terminal',
+      run: ctx.selectText,
+    },
+    {
+      id: 'terminal.commandHistory',
+      title: 'tasks.command.commandHistory',
+      category: 'tasks.category.terminal',
+      disabledReason: ctx.readOnly ? VIEW_ONLY : undefined,
+      run: ctx.openCommandHistory,
+    },
+    {
+      id: 'terminal.attachImage',
+      title: 'tasks.command.attachImage',
+      category: 'tasks.category.terminal',
+      disabledReason: ctx.readOnly
+        ? VIEW_ONLY
+        : ctx.attachImage
+          ? undefined
+          : 'tasks.commandOff.noUploads',
+      restoreFocus: true,
+      run: () => ctx.attachImage?.(),
+    },
+    {
+      id: 'terminal.ime',
+      title: 'tasks.command.ime',
+      category: 'tasks.category.terminal',
+      disabledReason: ctx.readOnly ? VIEW_ONLY : undefined,
+      run: ctx.openIme,
+    },
+    {
+      id: 'terminal.tmuxCopy',
+      title: 'tasks.command.tmuxCopy',
+      category: 'tasks.category.terminal',
+      disabledReason: ctx.readOnly
+        ? VIEW_ONLY
+        : ctx.tmuxCopy
+          ? undefined
+          : NO_LAYOUT,
+      run: () => ctx.tmuxCopy?.(),
     },
     theme('light', 'tasks.command.themeLight'),
     theme('dark', 'tasks.command.themeDark'),

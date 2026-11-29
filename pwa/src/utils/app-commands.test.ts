@@ -55,6 +55,9 @@ function context(over: Partial<AppCommandContext> = {}): AppCommandContext {
     fontIncrease: vi.fn(),
     fontDecrease: vi.fn(),
     setTheme: vi.fn(),
+    selectText: vi.fn(),
+    openCommandHistory: vi.fn(),
+    openIme: vi.fn(),
     ...over,
   }
 }
@@ -394,5 +397,58 @@ describe('pane layout commands', () => {
     expect(
       en(command(context({ focus: true }), 'pane.splitRight').disabledReason),
     ).toBeUndefined()
+  })
+})
+
+describe('key toolbar commands', () => {
+  it('run the toolbar actions from the palette, under Terminal', () => {
+    const ctx = context({ attachImage: vi.fn(), tmuxCopy: vi.fn() })
+    const ids = [
+      ['terminal.selectText', ctx.selectText, 'Terminal: select text'],
+      [
+        'terminal.commandHistory',
+        ctx.openCommandHistory,
+        'Terminal: command history',
+      ],
+      ['terminal.attachImage', ctx.attachImage, 'Terminal: attach image'],
+      ['terminal.ime', ctx.openIme, 'Terminal: IME input'],
+      ['terminal.tmuxCopy', ctx.tmuxCopy, 'Terminal: tmux copy mode'],
+    ] as const
+    for (const [id, fn, title] of ids) {
+      const c = command(ctx, id)
+      expect(en(c.title)).toBe(title)
+      expect(c.category).toBe('tasks.category.terminal')
+      expect(c.disabledReason).toBeUndefined()
+      c.run?.()
+      expect(fn).toHaveBeenCalled()
+    }
+  })
+
+  it('say why attaching and copy mode are off', () => {
+    const ctx = context()
+    expect(en(command(ctx, 'terminal.attachImage').disabledReason)).toBe(
+      'This server does not take uploads',
+    )
+    expect(en(command(ctx, 'terminal.tmuxCopy').disabledReason)).toBe(
+      'Not available for this backend',
+    )
+    expect(() => command(ctx, 'terminal.attachImage').run?.()).not.toThrow()
+    expect(() => command(ctx, 'terminal.tmuxCopy').run?.()).not.toThrow()
+  })
+
+  it('leave only select text to a view-only device', () => {
+    const ctx = context({
+      readOnly: true,
+      attachImage: vi.fn(),
+      tmuxCopy: vi.fn(),
+    })
+    expect(command(ctx, 'terminal.selectText').disabledReason).toBeUndefined()
+    for (const id of [
+      'terminal.commandHistory',
+      'terminal.attachImage',
+      'terminal.ime',
+      'terminal.tmuxCopy',
+    ])
+      expect(en(command(ctx, id).disabledReason)).toBe('View only')
   })
 })

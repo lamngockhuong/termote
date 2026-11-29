@@ -364,6 +364,7 @@ export function KeyboardToolbar({
   const toggleImeMode = useCallback(() => {
     haptic('medium')
     const next = !imeMode
+    imeOpenedByToggle.current = next
     setImeMode(next)
     if (next) {
       imeFocusTimeoutRef.current = window.setTimeout(
@@ -373,6 +374,15 @@ export function KeyboardToolbar({
     }
     setImeText('')
   }, [haptic, imeMode, setImeMode])
+
+  // Opened from outside (the command palette), the input takes the focus
+  // as the toolbar's own button gives it
+  const imeOpenedByToggle = useRef(false)
+  useEffect(() => {
+    if (!imeMode) return
+    if (imeOpenedByToggle.current) imeOpenedByToggle.current = false
+    else imeInputRef.current?.focus()
+  }, [imeMode])
 
   const handleImeSend = useCallback(() => {
     if (imeText.trim() && onSendText) {

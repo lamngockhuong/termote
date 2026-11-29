@@ -71,6 +71,7 @@ const DEFAULT_SETTINGS: Settings = {
   copyOnSelect: false,
   showSessionTabs: false,
   toolbarPosition: 'header',
+  showKeyToolbar: true,
   pollInterval: 5,
   welcomeSeenVersion: 0,
   language: 'auto',
@@ -309,6 +310,14 @@ describe('SettingsModal', () => {
       screen.getByRole('radio', { name: 'zellij buffer' }),
     ).toBeInTheDocument()
     expect(document.body).not.toHaveTextContent(/tmux/i)
+  })
+
+  it('hides the key toolbar on a desktop', () => {
+    const { onUpdateSetting } = renderModal()
+    const sw = screen.getByRole('switch', { name: 'Show key toolbar' })
+    expect(sw).toHaveAttribute('aria-checked', 'true')
+    fireEvent.click(sw)
+    expect(onUpdateSetting).toHaveBeenCalledWith('showKeyToolbar', false)
   })
 
   it('toggles toolbarDefaultExpanded', () => {
@@ -1451,6 +1460,17 @@ describe('SettingsModal on a phone', () => {
     expect(
       screen.getByRole('switch', { name: 'Blocked sessions first' }),
     ).toBeEnabled()
+  })
+
+  it('offers no key toolbar switch, a phone always showing the keys', () => {
+    renderPhone()
+    fireEvent.click(within(list()!).getByRole('button', { name: 'Keyboard' }))
+    expect(
+      screen.getByRole('switch', { name: 'Toolbar default expanded' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('switch', { name: 'Show key toolbar' }),
+    ).toBeNull()
   })
 
   it('offers no toolbar position, the phone header keeping its own', () => {

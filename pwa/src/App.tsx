@@ -1537,6 +1537,18 @@ export default function App({
     toggleTmuxCopyMode(getTerminal())
   }, [getTerminal])
 
+  // Desktop can hide the key toolbar (Settings): its actions stay in the
+  // command palette, and the IME input still shows while it is open
+  const keyToolbarHidden = !isMobile && !settings.showKeyToolbar
+  const changeImeMode = useCallback(
+    (on: boolean) => {
+      setImeMode(on)
+      // Closing the input of a hidden toolbar removes the focused element
+      if (!on && keyToolbarHidden) focusTerminal(getTerminal())
+    },
+    [keyToolbarHidden, getTerminal],
+  )
+
   // Unified paste handler based on pasteSource setting
   const handlePaste = useCallback(async () => {
     if (settings.pasteSource === 'tmux' && copyModeSupported) {
@@ -2217,6 +2229,26 @@ export default function App({
         fontIncrease: increase,
         fontDecrease: decrease,
         setTheme,
+        selectText: () => {
+          changeView(TERMINAL_VIEW_ID)
+          openSelectText()
+        },
+        openCommandHistory: () => {
+          changeView(TERMINAL_VIEW_ID)
+          setHistoryOpen(true)
+        },
+        attachImage: uploadsOn ? handleAttachImage : undefined,
+        openIme: () => {
+          changeView(TERMINAL_VIEW_ID)
+          setImeMode(true)
+        },
+        tmuxCopy: copyModeSupported
+          ? () => {
+              changeView(TERMINAL_VIEW_ID)
+              handleTmuxCopy()
+              focusTerminal(getTerminal())
+            }
+          : undefined,
       }),
     [
       readOnly,
@@ -2266,6 +2298,11 @@ export default function App({
       openSettings,
       mux.caps.files,
       openHistory,
+      openSelectText,
+      uploadsOn,
+      handleAttachImage,
+      copyModeSupported,
+      handleTmuxCopy,
     ],
   )
   useShortcutDispatcher(commands, desktop)
@@ -2821,31 +2858,35 @@ export default function App({
                         onClear={clearHistory}
                         onClose={() => setHistoryOpen(false)}
                       />
-                      <KeyboardToolbar
-                        onKey={handleKey}
-                        onCtrlKey={handleCtrlKey}
-                        onShiftKey={handleShiftKey}
-                        onCtrlShiftKey={handleCtrlShiftKey}
-                        onScroll={handleScroll}
-                        onTmuxCopy={handleTmuxCopy}
-                        showTmuxCopy={copyModeSupported}
-                        onSelectText={openSelectText}
-                        onPaste={handlePaste}
-                        onAttachImage={
-                          uploadsOn ? handleAttachImage : undefined
-                        }
-                        onToggleKeyboard={toggleKeyboard}
-                        onSendText={handleSendText}
-                        ctrlActive={ctrlActive}
-                        onCtrlChange={setCtrlActive}
-                        imeMode={imeMode}
-                        onImeModeChange={setImeMode}
-                        defaultExpanded={settings.toolbarDefaultExpanded}
-                        onHistoryToggle={() => setHistoryOpen((prev) => !prev)}
-                        historyOpen={historyOpen}
-                        keyboardVisible={keyboardVisible}
-                        quickActions={isMobile ? quickActions : undefined}
-                      />
+                      {(!keyToolbarHidden || imeMode) && (
+                        <KeyboardToolbar
+                          onKey={handleKey}
+                          onCtrlKey={handleCtrlKey}
+                          onShiftKey={handleShiftKey}
+                          onCtrlShiftKey={handleCtrlShiftKey}
+                          onScroll={handleScroll}
+                          onTmuxCopy={handleTmuxCopy}
+                          showTmuxCopy={copyModeSupported}
+                          onSelectText={openSelectText}
+                          onPaste={handlePaste}
+                          onAttachImage={
+                            uploadsOn ? handleAttachImage : undefined
+                          }
+                          onToggleKeyboard={toggleKeyboard}
+                          onSendText={handleSendText}
+                          ctrlActive={ctrlActive}
+                          onCtrlChange={setCtrlActive}
+                          imeMode={imeMode}
+                          onImeModeChange={changeImeMode}
+                          defaultExpanded={settings.toolbarDefaultExpanded}
+                          onHistoryToggle={() =>
+                            setHistoryOpen((prev) => !prev)
+                          }
+                          historyOpen={historyOpen}
+                          keyboardVisible={keyboardVisible}
+                          quickActions={isMobile ? quickActions : undefined}
+                        />
+                      )}
                     </div>
                   ) : (
                     // Keyed by pane: a send still in flight never lands on another
