@@ -107,7 +107,9 @@ func TestPlanLimitsStatuslineRoute(t *testing.T) {
 		t.Fatalf("installed in %v", dirs)
 	}
 	// The report: only over the local socket.
-	body := `{"dir":"` + filepath.Join(f.home, ".claude") + `","windows":[{"usedPercent":12,"windowMinutes":300,"kind":"session"}]}`
+	b, _ := json.Marshal(planReportInput{Dir: filepath.Join(f.home, ".claude"),
+		Windows: []usageWindow{{UsedPercent: 12, WindowMinutes: 300, Kind: "session"}}})
+	body := string(b)
 	if rec := serve(h, apiRequest(http.MethodPost, "/api/mux/plan-limits/report", body)); rec.Code != http.StatusNotFound {
 		t.Fatalf("report over TCP = %d", rec.Code)
 	}

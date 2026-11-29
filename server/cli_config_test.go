@@ -481,12 +481,13 @@ func TestConfigAgentDirs(t *testing.T) {
 		t.Fatalf("windows = %+v", wout)
 	}
 	tc := newTestCLI(t, "linux")
-	tc.env["CLAUDE_CONFIG_DIR"] = "/home/u/cc/"
+	cc := filepath.Join(t.TempDir(), "cc")
+	tc.env["CLAUDE_CONFIG_DIR"] = cc + string(filepath.Separator)
 	tc.env["CODEX_HOME"] = "relative"
-	if got := tc.shellAgentDir("CLAUDE_CONFIG_DIR"); got != "/home/u/cc" {
+	if got := tc.shellAgentDir("CLAUDE_CONFIG_DIR"); got != cc {
 		t.Fatalf("CLAUDE_CONFIG_DIR = %q", got)
 	}
-	tc.env["CLAUDE_CONFIG_DIR"] = "/home/u/\"q"
+	tc.env["CLAUDE_CONFIG_DIR"] = cc + `"q`
 	if tc.shellAgentDir("CLAUDE_CONFIG_DIR") != "" || tc.shellAgentDir("CODEX_HOME") != "" {
 		t.Fatal("an unsavable or relative dir was kept")
 	}

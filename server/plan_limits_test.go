@@ -213,17 +213,19 @@ func TestPlanLimitsPaneDirNeedsItsOwnConsent(t *testing.T) {
 	other := filepath.Join(f.home, "work-claude")
 	writeFile(t, filepath.Join(other, ".credentials.json"), `{"claudeAiOauth":{"accessToken":"OTHER","expiresAt":4102444800000}}`)
 	f.p.seen("claude", other)
+	// The dir as read: its symlinks (and Windows short names) resolved
+	read := canonicalDir(other)
 	if _, err := f.p.setConsent(true, nil); err != nil {
 		t.Fatal(err)
 	}
 	f.read(false)
 	for _, o := range f.opened() {
-		if strings.HasPrefix(o, other) {
+		if strings.HasPrefix(o, read) {
 			t.Fatalf("read %s before its confirm", o)
 		}
 	}
 	v := f.p.view(true)
-	if len(v.Consent.PendingDirs) != 1 || v.Consent.PendingDirs[0].Name != other {
+	if len(v.Consent.PendingDirs) != 1 || v.Consent.PendingDirs[0].Name != read {
 		t.Fatalf("pending = %+v", v.Consent.PendingDirs)
 	}
 	if vv := f.p.view(false); vv.Consent.PendingDirs[0].Name != "" || vv.Places != nil {
@@ -239,11 +241,11 @@ func TestPlanLimitsPaneDirNeedsItsOwnConsent(t *testing.T) {
 		t.Fatalf("dirs after restart = %+v", p2.readDirs())
 	}
 	f.read(false)
-	read := false
+	wasRead := false
 	for _, o := range f.opened() {
-		read = read || strings.HasPrefix(o, other)
+		wasRead = wasRead || strings.HasPrefix(o, read)
 	}
-	if !read {
+	if !wasRead {
 		t.Fatal("the confirmed dir was not read")
 	}
 	// Turning the consent off forgets the confirms.
