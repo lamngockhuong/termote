@@ -1330,8 +1330,9 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   a program (`IdleShell`), a backend without it, a tab listing more processes than panes, or a pane whose
   last lines (`ReadTaskText`) cannot be read or do not end with an empty prompt is 409 `finish_tab_busy`
   naming that tab (`tab`, `reason`: `running` or `typed`). The prompt is not known to termote, so "empty" is a guess: the last
-  non-blank line must end with a prompt mark (`$ % # > ❯ ➜ λ » ›`, a right prompt three spaces away
-  allowed), with no mark followed by a space and more text before it and not a continuation prompt (`>`,
+  non-blank line must end with a prompt mark (`$ % # > ❯ ➜ λ » ›`, or `─` on a line that starts with a
+  box corner `╰ └ ├`, the input line of a two-line prompt such as Powerlevel10k's, so a rule a program
+  prints never counts; a right prompt three spaces away allowed), with no mark followed by a space and more text before it and not a continuation prompt (`>`,
   `dquote>`); a prompt of another shape (oh-my-zsh's robbyrussell, one that starts with a mark) reads as
   typed on every backend, and the user closes that tab. It can read a typed line as empty in two
   shapes: a prompt with no space after its mark followed by a typed line that ends with a mark, and, on
