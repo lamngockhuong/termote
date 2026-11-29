@@ -502,6 +502,24 @@ describe('KeyboardToolbar', () => {
       expect(onImeModeChange).toHaveBeenCalledWith(true)
     })
 
+    it('focuses the input when opened from outside', () => {
+      const { rerender } = renderToolbar({ imeMode: false })
+      rerender(
+        <KeyboardToolbar
+          onKey={onKey}
+          onCtrlKey={onCtrlKey}
+          onShiftKey={onShiftKey}
+          onCtrlShiftKey={onCtrlShiftKey}
+          onScroll={onScroll}
+          onTmuxCopy={onTmuxCopy}
+          onPaste={onPaste}
+          onToggleKeyboard={onToggleKeyboard}
+          imeMode
+        />,
+      )
+      expect(screen.getByPlaceholderText(/Type non-Latin text/)).toHaveFocus()
+    })
+
     it('sends text via onSendText when IME input submitted', () => {
       const onSendTextMock = vi.fn()
       renderToolbar({ imeMode: true, onSendText: onSendTextMock })

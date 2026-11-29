@@ -112,6 +112,13 @@
       "description": "Desktop: view and pane controls in the header or on a bar at the right"
     },
     {
+      "key": "showKeyToolbar",
+      "store": "settings",
+      "type": "boolean",
+      "default": true,
+      "description": "Desktop: the key toolbar under the terminal (its actions stay in the command palette)"
+    },
+    {
       "key": "showSessionTabs",
       "store": "settings",
       "type": "boolean",
@@ -394,6 +401,11 @@
         "window.openNew",
         "terminal.fontIncrease",
         "terminal.fontDecrease",
+        "terminal.selectText",
+        "terminal.commandHistory",
+        "terminal.attachImage",
+        "terminal.ime",
+        "terminal.tmuxCopy",
         "theme.light",
         "theme.dark",
         "theme.system"

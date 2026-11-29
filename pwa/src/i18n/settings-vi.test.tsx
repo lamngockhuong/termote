@@ -53,6 +53,7 @@ const SETTINGS: Settings = {
   copyOnSelect: false,
   showSessionTabs: false,
   toolbarPosition: 'header',
+  showKeyToolbar: true,
   pollInterval: 5,
   welcomeSeenVersion: 0,
   language: 'auto',

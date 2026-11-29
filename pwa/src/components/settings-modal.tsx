@@ -954,6 +954,19 @@ export function SettingsModal({
               onChange={(v) => onUpdateSetting('toolbarDefaultExpanded', v)}
             />
           </SettingsRow>
+          {/* A phone has no keyboard of its own: the toolbar always shows */}
+          {!isMobile && (
+            <SettingsRow
+              title={t('settings.keyToolbar')}
+              desc={t('settings.keyToolbarDesc')}
+            >
+              <Switch
+                label={t('settings.keyToolbar')}
+                checked={settings.showKeyToolbar}
+                onChange={(v) => onUpdateSetting('showKeyToolbar', v)}
+              />
+            </SettingsRow>
+          )}
         </>
       ),
     },

@@ -275,6 +275,7 @@ const mockUseSettings = vi.fn(() => ({
     toolbarDefaultExpanded: false,
     disableContextMenu: true,
     showSessionTabs: false,
+    showKeyToolbar: true,
     pollInterval: 5,
   },
   updateSetting: vi.fn(),
@@ -499,7 +500,19 @@ function QuickActionsMock({ onSendKey, onSendText }: QuickActionHandlers) {
 
 vi.mock('./components/keyboard-toolbar', () => ({
   KeyboardToolbar: vi.fn((props: Record<string, unknown>) => (
-    <div data-testid="keyboard-toolbar">
+    <div data-testid="keyboard-toolbar" data-ime={String(!!props.imeMode)}>
+      <button
+        onClick={() =>
+          (props.onImeModeChange as (on: boolean) => void)?.(false)
+        }
+      >
+        CloseIme
+      </button>
+      <button
+        onClick={() => (props.onImeModeChange as (on: boolean) => void)?.(true)}
+      >
+        OpenIme
+      </button>
       <button onClick={() => (props.onKey as (k: string) => void)?.('Tab')}>
         KeyTab
       </button>
@@ -1192,6 +1205,7 @@ describe('App', () => {
         imeSendBehavior: 'send-only' as const,
         pasteSource: 'clipboard' as const,
         toolbarDefaultExpanded: false,
+        showKeyToolbar: true,
         disableContextMenu: true,
         showSessionTabs: false,
         pollInterval: 5,
@@ -2574,6 +2588,7 @@ describe('App', () => {
         imeSendBehavior: 'send-only' as const,
         pasteSource: 'clipboard' as const,
         toolbarDefaultExpanded: false,
+        showKeyToolbar: true,
         disableContextMenu: true,
         showSessionTabs: true,
         pollInterval: 5,
@@ -3237,6 +3252,7 @@ describe('App', () => {
         imeSendBehavior: 'send-enter' as const,
         pasteSource: 'clipboard' as const,
         toolbarDefaultExpanded: false,
+        showKeyToolbar: true,
         disableContextMenu: true,
         showSessionTabs: false,
         pollInterval: 5,
@@ -3794,6 +3810,7 @@ describe('shouldShowPasteError (via handlePaste)', () => {
         imeSendBehavior: 'send-only' as const,
         pasteSource: 'clipboard' as const,
         toolbarDefaultExpanded: false,
+        showKeyToolbar: true,
         disableContextMenu: true,
         showSessionTabs: false,
         pollInterval: 5,
@@ -3901,6 +3918,7 @@ describe('getClipboardErrorMsg long-press variant (via CtrlShiftV toast)', () =>
         imeSendBehavior: 'send-only' as const,
         pasteSource: 'clipboard' as const,
         toolbarDefaultExpanded: false,
+        showKeyToolbar: true,
         disableContextMenu: true,
         showSessionTabs: false,
         pollInterval: 5,
@@ -4000,6 +4018,7 @@ describe('App with tmux paste source', () => {
         imeSendBehavior: 'send-only' as const,
         pasteSource: 'tmux' as const,
         toolbarDefaultExpanded: false,
+        showKeyToolbar: true,
         disableContextMenu: true,
         showSessionTabs: false,
         pollInterval: 5,
@@ -4025,6 +4044,7 @@ describe('App server reachability effect', () => {
         imeSendBehavior: 'send-only' as const,
         pasteSource: 'clipboard' as const,
         toolbarDefaultExpanded: false,
+        showKeyToolbar: true,
         disableContextMenu: true,
         showSessionTabs: false,
         pollInterval: 5,
@@ -4114,6 +4134,7 @@ describe('App welcome screen (mobile)', () => {
         imeSendBehavior: 'send-only' as const,
         pasteSource: 'clipboard' as const,
         toolbarDefaultExpanded: false,
+        showKeyToolbar: true,
         disableContextMenu: true,
         showSessionTabs: false,
         pollInterval: 5,
@@ -4215,6 +4236,7 @@ describe('App groups and panes', () => {
         imeSendBehavior: 'send-only',
         pasteSource: 'clipboard',
         toolbarDefaultExpanded: false,
+        showKeyToolbar: true,
         disableContextMenu: true,
         showSessionTabs: true,
         pollInterval: 5,
@@ -8231,6 +8253,68 @@ describe('App command palette and shortcuts', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  describe('with the key toolbar hidden', () => {
+    const hideToolbar = () =>
+      mockUseSettings.mockReturnValue({
+        settings: {
+          ...mockUseSettings.getMockImplementation()!().settings,
+          showKeyToolbar: false,
+        },
+        updateSetting: vi.fn(),
+      })
+    afterEach(() => mockUseSettings.mockReset())
+
+    it('hides it on a desktop and keeps its actions in the palette', async () => {
+      hideToolbar()
+      render(<App />)
+      await screen.findByTestId('terminal-view')
+      expect(screen.queryByTestId('keyboard-toolbar')).toBeNull()
+
+      await run('Terminal: select text')
+      expect(screen.getByTestId('select-text-sheet')).toBeInTheDocument()
+      fireEvent.click(screen.getByText('CloseSelectText'))
+
+      await run('Terminal: command history')
+      expect(screen.getByTestId('history-dropdown')).toBeInTheDocument()
+      fireEvent.click(screen.getByText('CloseHistory'))
+
+      await run('Terminal: tmux copy mode')
+      expect(mockToggleTmuxCopyMode).toHaveBeenCalled()
+
+      // The IME input shows while open, and goes with the toolbar on close
+      await run('Terminal: IME input')
+      expect(screen.getByTestId('keyboard-toolbar')).toHaveAttribute(
+        'data-ime',
+        'true',
+      )
+      mockFocusTerminal.mockClear()
+      fireEvent.click(screen.getByText('CloseIme'))
+      expect(screen.queryByTestId('keyboard-toolbar')).toBeNull()
+      expect(mockFocusTerminal).toHaveBeenCalled()
+    })
+
+    it('leaves the focus where it is when a shown toolbar closes the IME input', async () => {
+      render(<App />)
+      const toolbar = await screen.findByTestId('keyboard-toolbar')
+      fireEvent.click(screen.getByText('OpenIme'))
+      expect(toolbar).toHaveAttribute('data-ime', 'true')
+      mockFocusTerminal.mockClear()
+      fireEvent.click(screen.getByText('CloseIme'))
+      expect(screen.getByTestId('keyboard-toolbar')).toHaveAttribute(
+        'data-ime',
+        'false',
+      )
+      expect(mockFocusTerminal).not.toHaveBeenCalled()
+    })
+
+    it('keeps it on a phone', async () => {
+      hideToolbar()
+      mockIsMobile.mockReturnValue(true)
+      render(<App />)
+      expect(await screen.findByTestId('keyboard-toolbar')).toBeInTheDocument()
+    })
   })
 })
 

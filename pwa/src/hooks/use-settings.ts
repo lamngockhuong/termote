@@ -215,6 +215,7 @@ export interface Settings {
   pasteSource: PasteSource // paste button source: system clipboard or tmux buffer
   showSessionTabs: boolean // show session tabs bar on desktop
   toolbarPosition: ToolbarPosition // desktop: the controls in the header or on a right bar
+  showKeyToolbar: boolean // desktop: the key toolbar under the terminal
   terminalFont: string // font installed on this device, tried before the defaults
   uiStyle: UiStyle // visual style of the app chrome (tokens in index.css)
   uiAccent: UiAccent // accent color on every style; 'auto' keeps the style's own
@@ -267,6 +268,7 @@ export const DEFAULTS: Settings = {
   pasteSource: 'clipboard',
   showSessionTabs: true,
   toolbarPosition: DEFAULT_TOOLBAR_POSITION,
+  showKeyToolbar: true,
   terminalFont: '',
   uiStyle: DEFAULT_UI_STYLE,
   uiAccent: DEFAULT_UI_ACCENT,
@@ -344,6 +346,7 @@ export const SETTING_RESOLVERS: {
   pasteSource: resolvePasteSource,
   showSessionTabs: (v) => resolveBoolean('showSessionTabs', v),
   toolbarPosition: resolveToolbarPosition,
+  showKeyToolbar: (v) => resolveBoolean('showKeyToolbar', v),
   terminalFont: resolveTerminalFont,
   uiStyle: resolveUiStyle,
   uiAccent: resolveUiAccent,
