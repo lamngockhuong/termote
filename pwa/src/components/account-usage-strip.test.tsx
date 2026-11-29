@@ -45,9 +45,13 @@ describe('AccountUsageStrip', () => {
     expect(strip).toHaveTextContent('Session42%resets 14:30')
     expect(strip).toHaveTextContent('Weekly95%')
     expect(strip).toHaveTextContent('updated 3 min ago')
-    const five = within(strip).getByRole('meter', { name: 'Codex Session limit' })
+    const five = within(strip).getByRole('meter', {
+      name: 'Codex Session limit',
+    })
     expect(five).toHaveAttribute('aria-valuetext', '42% used, resets 14:30')
-    const seven = within(strip).getByRole('meter', { name: 'Codex Weekly limit' })
+    const seven = within(strip).getByRole('meter', {
+      name: 'Codex Weekly limit',
+    })
     expect(seven).toHaveAttribute('aria-valuetext', '95% used')
     expect(seven).toHaveAttribute('data-level', 'danger')
     expect(strip.firstElementChild).not.toHaveAttribute('data-stale')
