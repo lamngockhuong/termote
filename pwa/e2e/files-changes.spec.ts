@@ -31,6 +31,19 @@ const SVG =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 10"><rect width="16" height="10" fill="red"/></svg>\n'
 
 // The width the browser decoded: 0 while loading or when it failed
+// Shows an SVG open in the side panel as its image. Its header has about as
+// many buttons as the panel has room for beside the name: Image is an icon,
+// or in the More actions menu when they do not all fit
+async function pickImage(page: Page, panel: Locator) {
+  await expect(panel.getByTestId('code-block')).toContainText('<svg')
+  const image = panel.getByRole('button', { name: 'Image', exact: true })
+  const more = panel.getByRole('button', { name: 'More actions' })
+  await expect(image.or(more)).toBeVisible()
+  if (await image.isVisible()) return image.click()
+  await more.click()
+  await page.getByRole('menuitemcheckbox', { name: 'Image', exact: true }).click()
+}
+
 const decodedWidth = (img: Locator) =>
   img.evaluate((el) => (el as HTMLImageElement).naturalWidth)
 
@@ -206,11 +219,7 @@ test.describe('files and changes views', () => {
 
     const panel = page.getByRole('complementary', { name: 'Files' })
     await panel.getByRole('treeitem', { name: 'icon.svg' }).click()
-    await expect(panel.getByTestId('code-block')).toContainText('<svg')
-    // Its header has more buttons than the side panel has room for beside
-    // the name: they are in its More actions menu
-    await panel.getByRole('button', { name: 'More actions' }).click()
-    await page.getByRole('menuitemcheckbox', { name: 'Image', exact: true }).click()
+    await pickImage(page, panel)
     const img = panel.locator('img[src^="data:image/svg+xml;base64,"]')
     await expect(img).toHaveCount(1)
     await expect(panel.locator('img[src^="blob:"]')).toHaveCount(0)
@@ -235,7 +244,7 @@ test.describe('files and changes views', () => {
 
     const panel = page.getByRole('complementary', { name: 'Files' })
     await panel.getByRole('treeitem', { name: 'typed.svg' }).click()
-    await panel.getByRole('button', { name: 'Image', exact: true }).click()
+    await pickImage(page, panel)
     const img = panel.locator('img[src^="data:image/svg+xml;base64,"]')
     await expect(img).toHaveCount(1)
     await expect(panel.locator('img[src^="blob:"]')).toHaveCount(0)
