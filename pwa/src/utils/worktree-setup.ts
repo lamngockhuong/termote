@@ -18,6 +18,9 @@ export const SETUP_LIMITS = {
   teardownTimeout: 30,
 } as const
 
+// The longest run of spaces a command may hold (the server's maxSetupSpaces)
+export const SETUP_MAX_SPACES = 8
+
 // Why an item cannot be saved, as the form tells it (worktree.check.*)
 export type SetupCheck =
   | 'empty'
@@ -29,6 +32,7 @@ export type SetupCheck =
   | 'outside'
   | 'git'
   | 'oneLine'
+  | 'spaces'
   | 'twice'
   | 'tooMany'
   | 'range'
@@ -79,6 +83,10 @@ export function setupCommandCheck(s: string): SetupCheck | '' {
   if (bytes(t) > SETUP_LIMITS.command) return 'tooLong'
   if (/[\r\n]/.test(s)) return 'oneLine'
   if (hasHidden(s)) return 'hidden'
+  // A space other than the plain one, or a long run of plain ones, could
+  // push the rest of a command out of sight: the server refuses both.
+  if (/[^\S ]/.test(s) || t.includes(' '.repeat(SETUP_MAX_SPACES + 1)))
+    return 'spaces'
   return ''
 }
 

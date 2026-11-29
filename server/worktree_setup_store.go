@@ -40,6 +40,9 @@ const (
 	// too.
 	maxSetupCommand = 4096
 	maxSetupItem    = 1024
+	// maxSetupSpaces: a longer run of spaces could push the rest of a
+	// command out of sight in the PWA, which shows each on one line.
+	maxSetupSpaces = 8
 	// Timeouts are in minutes, for the whole block of commands.
 	defaultSetupTimeout    = 10
 	maxSetupTimeout        = 60
@@ -290,6 +293,10 @@ func setupCommandProblem(s string) string {
 		return "must be one line"
 	case strings.ContainsFunc(s, func(r rune) bool { return unicode.IsControl(r) || hiddenRune(r) }):
 		return "contains control or hidden characters"
+	case strings.ContainsFunc(s, func(r rune) bool { return r != ' ' && unicode.IsSpace(r) }):
+		return "contains a space other than the plain space"
+	case strings.Contains(t, strings.Repeat(" ", maxSetupSpaces+1)):
+		return fmt.Sprintf("has more than %d spaces in a row", maxSetupSpaces)
 	}
 	return ""
 }

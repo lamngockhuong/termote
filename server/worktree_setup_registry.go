@@ -326,12 +326,15 @@ func (s *worktreeSetupRuns) running(path string) (setupRunMeta, bool) {
 
 // stop cancels the run going on in the worktree and waits, at most
 // setupStopWait, for it to end.
-func (s *worktreeSetupRuns) stop(path string) {
+func (s *worktreeSetupRuns) stop(path string) { s.stopKind(path, "") }
+
+// stopKind is stop for a run of kind only ("" for any).
+func (s *worktreeSetupRuns) stopKind(path, kind string) {
 	key := setupRunKey(path)
 	s.mu.Lock()
 	r := s.activeLocked(key)
 	s.mu.Unlock()
-	if r == nil {
+	if r == nil || kind != "" && r.meta.Kind != kind {
 		return
 	}
 	r.cancel()

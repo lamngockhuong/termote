@@ -236,6 +236,10 @@ func (a *agentAPI) finishJob(ctx context.Context, w http.ResponseWriter, id stri
 			return nil, false, errWorktreeBusy
 		}
 		defer release()
+		// A setup a rerun started after the teardown stops before the remove.
+		if j.Worktree != nil {
+			a.setup.stopSetup(j.Worktree.Dir)
+		}
 	}
 	// Bounded from here, the waits for the locks left out, and run to its
 	// end once something closes: the checks again, their reads of the

@@ -504,6 +504,7 @@ func (a *worktreeAPI) handleRemove(w http.ResponseWriter, r *http.Request) {
 		err = a.confirmed(list, id, *body.Path, *body.Branch)
 	}
 	if err == nil {
+		a.setup.stopSetup(*body.Path)
 		err = a.wm.RemoveWorktree(ctx, id, *body.Force)
 	}
 	if err != nil {

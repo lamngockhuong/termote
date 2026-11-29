@@ -88,6 +88,8 @@ export default {
   'worktree.check.outside': 'Goes outside the checkout (..)',
   'worktree.check.git': 'Is in .git',
   'worktree.check.oneLine': 'Must be one line',
+  'worktree.check.spaces':
+    'Has a space other than the plain one, or more than 8 in a row',
   'worktree.check.twice': 'Listed twice',
   'worktree.check.tooMany': 'Too many items',
   'worktree.check.range': 'Out of range',

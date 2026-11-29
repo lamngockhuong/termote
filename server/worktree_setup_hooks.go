@@ -110,7 +110,15 @@ func (s *worktreeSetup) teardown(ctx context.Context, repo setupRepo, wt, branch
 	if s == nil || s.runs == nil {
 		return nil
 	}
-	s.runs.stop(wt)
+	// Another remove's teardown going on there is waited for, never cut
+	// short; a setup still running stops.
+	if m, ok := s.runs.running(wt); ok && m.Kind == "teardown" {
+		wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Duration(m.TimeoutSec)*time.Second+setupKillWait+setupStopWait)
+		defer cancel()
+		done := s.runs.wait(wctx, m.RunID)
+		return &done
+	}
+	s.runs.stopKind(wt, "setup")
 	e := s.entry(repo)
 	if e == nil || len(e.Teardown) == 0 {
 		return nil
@@ -234,5 +242,14 @@ func (a *agentAPI) setupRunChanged(m setupRunMeta) {
 		}); err != nil {
 			log.Printf("worktree setup: job %s: %v", j.ID, err)
 		}
+	}
+}
+
+// stopSetup stops a setup running in the worktree at wt, as a remove holds
+// the slot: one a rerun started after the teardown never runs on in a
+// removed folder.
+func (s *worktreeSetup) stopSetup(wt string) {
+	if s != nil && s.runs != nil && wt != "" {
+		s.runs.stopKind(wt, "setup")
 	}
 }

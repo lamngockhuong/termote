@@ -574,7 +574,9 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     1–60 (default 10), teardown 1–30 (default 5). `validateWorktreeSetup`: a path is relative with `/`,
     no empty, `.` or `..` part, no `.git` part in any case, no `\` or `:`, no control or hidden
     character, listed once, a symlink not inside or around another item; a command is valid UTF-8, one
-    line, without a control or hidden character (`hiddenRune`), so the PWA shows what runs. Every read
+    line, without a control or hidden character (`hiddenRune`), any space but the plain one, or more
+    than 8 spaces in a row (`maxSetupSpaces`; a long run would push the rest of a command past the
+    edge of the PWA's one-line view), so the PWA shows what runs. Every read
     checks a saved entry again: one that fails (the file edited by hand) counts as none, logged by
     repository name only.
   - _Who changes it_: `PUT`/`DELETE` (64 KiB body), the proposal's `apply` and dismiss, and the rerun
@@ -608,8 +610,9 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     warning: the Herdr plugin may have copied first); a refused item counts as a warning of the run and
     the commands still run. The log names each item and what happened, never a content. A symlink's
     target is `<main>/<item>` resolved and inside the main checkout (`underDir`); on Windows a folder
-    gets a junction (`setJunction`, checked with `isJunction`), a file symlink Windows refuses is
-    reported, never copied instead.
+    gets a junction (`setJunction`, which opens the folder by path, so every folder above it must
+    resolve to the worktree's own first; checked with `isJunction`), a file symlink Windows refuses
+    is reported, never copied instead.
   - _Commands_ (`worktree_setup_run.go`, `worktree_setup_proc_*.go`): `/bin/sh -c` or Windows
     PowerShell by its absolute path in the system dir (`GetSystemDirectory`, never PATH or the
     worktree) with `-NoProfile -NonInteractive -Command`; the folder is the worktree, stdin
@@ -636,9 +639,12 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     reruns a teardown, and none runs a setup over the CLI or the socket.
   - _Teardown_: in the remove route (after the check before the slot) and in job finish (after its
     first checks, before the pane's lock and the slot, `finishTeardown`): a setup still running in the
-    worktree stops first (10 s), then the teardown runs there and is waited for, at most its timeout
+    worktree stops first (10 s), another remove's teardown going on there is waited for rather than
+    cut short, then the teardown runs there and is waited for, at most its timeout
     (the read deadline grows by it; `agents job finish` waits longer). Its failure or timeout never
-    keeps the worktree; its state is the remove's `teardown` and the job's `teardown`. A remove refused
+    keeps the worktree; its state is the remove's `teardown` and the job's `teardown`. Holding the
+    slot, both stop again a setup a rerun started since (`stopSetup`), so none runs on in a removed
+    folder. A remove refused
     after it (`dirty`) runs it again next time.
   - _Herdr plugin_ (`worktree_setup_herdr.go`, Herdr only): `herdr plugin list --json --plugin
     lamngockhuong.worktree-setup` through `herdrResolveBin`, argv only, the server's socket

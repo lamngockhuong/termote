@@ -31,6 +31,7 @@ export const CHECK_WORDS: Record<SetupCheck | 'server', MessageKey> = {
   outside: 'worktree.check.outside',
   git: 'worktree.check.git',
   oneLine: 'worktree.check.oneLine',
+  spaces: 'worktree.check.spaces',
   twice: 'worktree.check.twice',
   tooMany: 'worktree.check.tooMany',
   range: 'worktree.check.range',

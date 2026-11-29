@@ -166,7 +166,8 @@ echo '{"setup":["make setup"],"teardown":["docker compose down"],"setupTimeout":
 ```
 
 The JSON takes `copy` and `symlink` (paths relative to the repository, never `..`, `.git` or an
-absolute path), `setup` and `teardown` (one command per line, run one after another in the worktree
+absolute path), `setup` and `teardown` (one command each, on one line with no run of more than 8
+spaces, run one after another in the worktree
 by `/bin/sh -c`, or Windows PowerShell; the first failure stops the rest), `setupTimeout` (1-60
 minutes, default 10) and `teardownTimeout` (1-30, default 5). Commands get `WORKTREE_BRANCH`,
 `WORKTREE_PATH`, `WORKTREE_NAME`, `WORKTREE_SLUG`, `REPO_PATH`, `REPO_NAME` and `WORKTREE_PORT`, and

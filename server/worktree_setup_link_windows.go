@@ -41,6 +41,14 @@ func makeSetupLink(dst *os.Root, wt, rel, target string, dir bool) string {
 		return "the junction cannot be made"
 	}
 	link := filepath.Join(wt, rel)
+	// setJunction opens the folder by its path: every folder above it must
+	// still be the worktree's own, none of them a link made meanwhile.
+	realWT, err1 := filepath.EvalSymlinks(wt)
+	realParent, err2 := filepath.EvalSymlinks(filepath.Dir(link))
+	if err1 != nil || err2 != nil || !sameDirPath(realParent, filepath.Join(realWT, filepath.Dir(rel))) {
+		dst.Remove(rel)
+		return "the junction cannot be made"
+	}
 	if err := setJunction(link, target); err != nil {
 		dst.Remove(rel)
 		return "the junction cannot be made"

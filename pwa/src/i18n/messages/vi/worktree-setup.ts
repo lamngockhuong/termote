@@ -82,6 +82,8 @@ export default {
   'worktree.check.outside': 'Trỏ ra ngoài thư mục checkout (..)',
   'worktree.check.git': 'Nằm trong .git',
   'worktree.check.oneLine': 'Chỉ được viết trên một dòng',
+  'worktree.check.spaces':
+    'Có ký tự cách không phải dấu cách thường, hoặc hơn 8 dấu cách liền nhau',
   'worktree.check.twice': 'Bị liệt kê hai lần',
   'worktree.check.tooMany': 'Quá nhiều mục',
   'worktree.check.range': 'Nằm ngoài khoảng cho phép',

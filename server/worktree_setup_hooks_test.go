@@ -271,3 +271,59 @@ func toJSON(v any) string {
 	b, _ := json.Marshal(v)
 	return string(b)
 }
+
+// A second remove's teardown waits for the first one's rather than cutting
+// it short.
+func TestTeardownWaitsForAnotherTeardown(t *testing.T) {
+	setup := testSetup(t)
+	wt := t.TempDir()
+	repoDir := t.TempDir()
+	key, _ := worktreeSetupKey(repoDir)
+	marker := filepath.Join(t.TempDir(), "done")
+	if _, err := setup.store.put(key, worktreeSetupConfig{Teardown: []string{shellLines("sleep 1; touch '"+marker+"'", "Start-Sleep 1; New-Item '"+marker+"'")}}, time.Time{}); err != nil {
+		t.Fatal(err)
+	}
+	repo := setupRepo{Key: key, Main: repoDir, Name: "r"}
+	first := make(chan *setupRunMeta, 1)
+	go func() { first <- setup.teardown(context.Background(), repo, wt, "feat") }()
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		if m, ok := setup.runs.running(wt); ok && m.Kind == "teardown" {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the first teardown did not start")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	second := setup.teardown(context.Background(), repo, wt, "feat")
+	a := <-first
+	if a == nil || second == nil || a.RunID != second.RunID || a.State != setupOK {
+		t.Fatalf("first %+v, second %+v", a, second)
+	}
+	if _, err := os.Stat(marker); err != nil {
+		t.Error("the first teardown was cut short")
+	}
+}
+
+// A setup a rerun started after the teardown is stopped as the remove holds
+// the slot, so it never runs on in a removed folder.
+func TestRemoveStopsASetupStartedAfterTheTeardown(t *testing.T) {
+	h := newSetupHarness(t)
+	h.put(worktreeSetupConfig{Setup: []string{shellLines("sleep 30", "Start-Sleep 30")}}, "")
+	m, err := h.setup.runs.start(setupRunSpec{Kind: "setup", Worktree: h.made, Branch: "feat/new", Commands: []string{shellLines("sleep 30", "Start-Sleep 30")}, Timeout: time.Minute})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// No teardown configured: only the stop in the slot ends the setup.
+	code, out, _ := h.do("full", http.MethodDelete, "/api/mux/worktrees/wNEW", map[string]any{"force": false, "path": h.made, "branch": "feat/new"})
+	if code != 200 {
+		t.Fatalf("remove = %d %v", code, out)
+	}
+	if got := h.waitRun(m.RunID); got.State != setupStopped {
+		t.Errorf("setup = %+v, want stopped", got)
+	}
+	if _, running := h.setup.runs.running(h.made); running {
+		t.Error("a setup still runs in the removed worktree")
+	}
+}
