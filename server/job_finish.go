@@ -75,6 +75,10 @@ type jobFinishInput struct {
 	// envOK: the ignored .env files the user confirmed in the PWA
 	// (job_finish_env.go); never read from a request body.
 	envOK []string
+	// confirmed: the user confirmed this finish in the PWA, which answers
+	// any open ask about it, so such an ask does not hold it; never read
+	// from a request body.
+	confirmed bool
 }
 
 // freshSnapshotter is a backend that keeps its snapshot a while (Herdr):
@@ -354,7 +358,7 @@ func (a *agentAPI) finishCheck(ctx context.Context, j job, in jobFinishInput) (f
 			return finishPlan{}, err
 		}
 	}
-	if asks, _ := a.jobs.asksList(); slices.ContainsFunc(asks, func(q ask) bool { return q.Job == j.ID && q.State == askOpen }) {
+	if asks, _ := a.jobs.asksList(); !in.confirmed && slices.ContainsFunc(asks, func(q ask) bool { return q.Job == j.ID && q.State == askOpen }) {
 		return finishPlan{}, errFinishOpenAsk
 	}
 	return plan, nil

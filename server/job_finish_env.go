@@ -359,7 +359,7 @@ func (a *agentAPI) handleFinishEnv(w http.ResponseWriter, r *http.Request) {
 		auditf("job_tabs_confirmed", "job", id, "tabs", len(ask.tabs), "via", via)
 	}
 	res, closed, err := a.finishJob(r.Context(), w, id, jobFinishInput{Updated: in.Updated, By: ask.by, Close: ask.close,
-		RemoveWorktree: true, CloseTabs: ask.closing(), envOK: ask.files})
+		RemoveWorktree: true, CloseTabs: ask.closing(), envOK: ask.files, confirmed: true})
 	if err != nil {
 		finishError(w, err, closed)
 		return

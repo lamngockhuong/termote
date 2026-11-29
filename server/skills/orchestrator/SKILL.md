@@ -173,7 +173,9 @@ workspace>", never the prompt, because the user's view-only devices see titles).
   with their yes run the command the error prints, `--close-tabs` with exactly the keys it named;
   never add, guess or keep a key yourself, and never send `--close-tabs` before a refusal named the
   tabs. `(finish_tabs_changed)`: the tabs changed since the user agreed, so nothing was closed; show
-  the new list and ask again.
+  the new list and ask again. The user may instead confirm in the PWA (the job's details, Review
+  tabs), which closes them and cleans the job up there; when they choose that, `ask close` the
+  question about it with their answer, so no question of yours stays open on a finished job.
 - `jobs --mine` lists the jobs made from your pane; it needs termote to know your pane (not on
   herdr-core, psmux or Windows), and says so instead of an empty list.
 

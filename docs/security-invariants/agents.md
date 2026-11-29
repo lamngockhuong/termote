@@ -1387,7 +1387,7 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   the ask is over files alone): a file that differs and is not among them still refuses, and a tab opened
   or replaced since is `finish_tabs_changed`, the ask then naming the tabs found.
   `audit: job_env_confirmed` (job, the count of files, via), `job_tabs_confirmed` (job, the count of
-  tabs, via), each only when the ask holds files or tabs, and `job_env_dismissed` (job, via). An open ask of the job's is 409 `finish_open_ask`. For a job in `review`
+  tabs, via), each only when the ask holds files or tabs, and `job_env_dismissed` (job, via). An open ask of the job's is 409 `finish_open_ask`, except for a finish the user confirmed in the PWA (`jobFinishInput.confirmed`, set only by `finish/env`): that confirm answers the question. For a job in `review`
   with no merged pull request at HEAD known, the job's pull requests are read once
   (`ciPoller.refresh`) before any lock, waited for 20 s at most (the read goes on in the
   background); what it says only decides whether the branch goes. Then the agent's pane lock
