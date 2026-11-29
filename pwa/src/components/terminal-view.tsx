@@ -656,6 +656,10 @@ export const TerminalView = forwardRef<TerminalHandle, Props>(
         if (term.options.fontSize !== shown) term.options.fontSize = shown
         return dims?.cols && dims.rows ? dims : null
       },
+      // WebGL draws narrower cells than the DOM renderer that draws until
+      // it loads: measured before, a herdr stream would drive the pane at
+      // fewer columns than the terminal then fits, and resize it twice.
+      sizeReady: () => webglRef.current?.ready,
       drive: () => wantsDrive(),
       onOutput: (data) => {
         const term = termRef.current

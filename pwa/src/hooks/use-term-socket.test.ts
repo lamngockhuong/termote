@@ -220,6 +220,66 @@ describe('useTermSocket', () => {
     expect(onControl).toHaveBeenCalledTimes(2)
   })
 
+  it('measures the size only once the terminal says its size is final', async () => {
+    let ready: () => void = () => {}
+    const sizeReady = vi.fn(
+      () => new Promise<void>((done) => (ready = () => done())),
+    )
+    const getSize = vi.fn(() => ({ cols: 166, rows: 49 }))
+    renderHook(() =>
+      useTermSocket({
+        paneId: 'p1',
+        followPane: false,
+        getSize,
+        sizeReady,
+        onOutput: vi.fn(),
+      }),
+    )
+    await flush()
+    expect(sizeReady).toHaveBeenCalledTimes(1)
+    expect(getSize).not.toHaveBeenCalled()
+    expect(FakeWS.instances).toHaveLength(0)
+    ready()
+    await flush()
+    expect(getSize).toHaveBeenCalledTimes(1)
+    expect(last().url).toContain('cols=166&rows=49')
+  })
+
+  it('opens nothing for a pane left while waiting for the size', async () => {
+    let ready: () => void = () => {}
+    const getSize = vi.fn(() => ({ cols: 80, rows: 24 }))
+    const { unmount } = renderHook(() =>
+      useTermSocket({
+        paneId: 'p1',
+        followPane: false,
+        getSize,
+        sizeReady: () => new Promise<void>((done) => (ready = () => done())),
+        onOutput: vi.fn(),
+      }),
+    )
+    await flush()
+    unmount()
+    ready()
+    await flush()
+    expect(getSize).not.toHaveBeenCalled()
+    expect(FakeWS.instances).toHaveLength(0)
+  })
+
+  it('measures at once when nothing is loading', async () => {
+    const getSize = vi.fn(() => ({ cols: 80, rows: 24 }))
+    renderHook(() =>
+      useTermSocket({
+        paneId: 'p1',
+        followPane: false,
+        getSize,
+        sizeReady: () => undefined,
+        onOutput: vi.fn(),
+      }),
+    )
+    await flush()
+    expect(last().url).toContain('cols=80&rows=24')
+  })
+
   it('works without an onControl or onOpen callback', async () => {
     const { result } = renderHook(() =>
       useTermSocket({

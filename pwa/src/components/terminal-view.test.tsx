@@ -157,6 +157,7 @@ interface SocketOpts {
   streamKey?: string
   paneSeen?: unknown
   getSize: () => TermSize | null
+  sizeReady?: () => Promise<void> | undefined
   drive?: () => boolean
   visible?: boolean
   spareToken?: boolean
@@ -204,7 +205,11 @@ const bridge = vi.hoisted(() => ({
 vi.mock('../utils/terminal-bridge', () => bridge)
 
 const webgl = vi.hoisted(() => {
-  const handle = { active: vi.fn(() => true), dispose: vi.fn() }
+  const handle = {
+    active: vi.fn(() => true),
+    dispose: vi.fn(),
+    ready: Promise.resolve(),
+  }
   return { handle, loadWebgl: vi.fn(() => handle) }
 })
 vi.mock('../utils/terminal-webgl', () => ({ loadWebgl: webgl.loadWebgl }))
@@ -1921,6 +1926,14 @@ describe('TerminalView', () => {
       expect(webgl.handle.dispose.mock.invocationCallOrder[0]).toBeLessThan(
         term.dispose.mock.invocationCallOrder[0],
       )
+    })
+
+    it('has the stream wait for it before measuring the size', () => {
+      const { rerender, ref } = renderView({ gpuRenderer: true })
+      expect(socketOpts.sizeReady?.()).toBe(webgl.handle.ready)
+      // Without WebGL nothing is waited for
+      rerender(<TerminalView ref={ref} paneId="0" gpuRenderer={false} />)
+      expect(socketOpts.sizeReady?.()).toBeUndefined()
     })
 
     it('never loads it with the setting off', () => {
