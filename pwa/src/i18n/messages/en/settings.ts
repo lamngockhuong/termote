@@ -498,6 +498,7 @@ export default {
   'settings.key.sidebarWidth': 'Sidebar width',
   'settings.key.sidePanelWidth': 'Files panel width',
   'settings.key.markdownPreview': 'Show Markdown rendered',
+  'settings.key.markdownOutline': 'Show Markdown headings beside it',
   'settings.key.markdownEditLayout': 'Markdown being edited',
   'settings.key.tablePreview': 'Show CSV and TSV as a table',
   'settings.key.svgPreview': 'Show SVG as an image',

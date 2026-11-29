@@ -439,6 +439,48 @@ describe('FileViewer: Markdown', () => {
     expect(await screen.findByTestId('markdown-preview')).toBeInTheDocument()
   })
 
+  it('offers the outline of a file with headings: over a narrow preview, beside a wide one', async () => {
+    mockContent.mockResolvedValue(md('# One\n\n## Two\n\n## Three'))
+    const p = show({ path: 'docs/a.md' })
+    await screen.findByTestId('markdown-preview')
+    const button = await screen.findByRole('button', { name: 'Outline' })
+    expect(button).toHaveAttribute('aria-pressed', 'false')
+    fireEvent.click(button)
+    const nav = screen.getByRole('navigation', { name: 'Outline' })
+    expect(within(nav).getAllByRole('button')).toHaveLength(3)
+    expect(button).toHaveAttribute('aria-pressed', 'true')
+
+    // With room: beside it, as the setting says
+    p.unmount()
+    pointer.width = 1000
+    try {
+      show({ path: 'docs/a.md' })
+      expect(
+        await screen.findByRole('navigation', { name: 'Outline' }),
+      ).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Outline' }))
+      expect(screen.queryByRole('navigation', { name: 'Outline' })).toBeNull()
+    } finally {
+      pointer.width = 0
+    }
+  })
+
+  it('offers no outline for one heading, nor for the source', async () => {
+    mockContent.mockResolvedValue(md('# Only\n\nBody'))
+    show({ path: 'docs/a.md' })
+    await screen.findByRole('heading', { name: 'Only' })
+    expect(screen.queryByRole('button', { name: 'Outline' })).toBeNull()
+  })
+
+  it('takes the outline button away with the preview', async () => {
+    mockContent.mockResolvedValue(md('# One\n\n## Two'))
+    show({ path: 'docs/a.md' })
+    await screen.findByRole('button', { name: 'Outline' })
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }))
+    await screen.findByTestId('code-block')
+    expect(screen.queryByRole('button', { name: 'Outline' })).toBeNull()
+  })
+
   it('shows a large Markdown file as its source, saying why', async () => {
     mockContent.mockResolvedValue(md('# Big', 300 * 1024))
     show({ path: 'docs/a.md' })
@@ -1292,6 +1334,22 @@ describe('FileViewer: editing Markdown', () => {
       await within(preview).findByRole('heading', { name: 'New' }),
     ).toBeInTheDocument()
     expect(saved()).toBeUndefined()
+  })
+
+  it('lists the headings of the draft beside its preview, as typed', async () => {
+    mockContent.mockResolvedValue(mdFile('# Old\n\n## Part\n'))
+    await edit()
+    expect(
+      await screen.findByRole('button', { name: 'Outline' }),
+    ).toHaveAttribute('aria-pressed', 'true')
+    const nav = screen.getByRole('navigation', { name: 'Outline' })
+    expect(within(nav).getAllByRole('button')).toHaveLength(2)
+    // One heading left (the test's editor is one line): no outline
+    fireEvent.change(area(), { target: { value: '# New' } })
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Outline' })).toBeNull(),
+    )
+    expect(screen.queryByRole('navigation', { name: 'Outline' })).toBeNull()
   })
 
   it('never parses the draft again while it is being typed', async () => {

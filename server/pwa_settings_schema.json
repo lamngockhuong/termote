@@ -232,6 +232,13 @@
       "description": "Files: Markdown rendered, else its source"
     },
     {
+      "key": "markdownOutline",
+      "store": "settings",
+      "type": "boolean",
+      "default": true,
+      "description": "Files/Changes: the headings of rendered Markdown listed beside it where there is room"
+    },
+    {
       "key": "markdownEditLayout",
       "store": "settings",
       "type": "enum",

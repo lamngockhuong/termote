@@ -227,6 +227,7 @@ export interface Settings {
   sidebarLayout: SidebarLayout // desktop sidebar: tabs under each workspace, or one line each
   sortBlockedFirst: boolean // sessions waiting on the user first in each group
   markdownPreview: boolean // Files: Markdown rendered (else its source)
+  markdownOutline: boolean // Files/Changes: rendered Markdown's headings beside it, where there is room
   markdownEditLayout: MarkdownEditLayout // Files: Markdown being edited (above)
   tablePreview: boolean // Files: CSV/TSV shown as a table (else its source)
   svgPreview: boolean // Files/Changes: an SVG shown as an image (else as text)
@@ -278,6 +279,7 @@ export const DEFAULTS: Settings = {
   sidebarLayout: DEFAULT_SIDEBAR_LAYOUT,
   sortBlockedFirst: false,
   markdownPreview: true,
+  markdownOutline: true,
   markdownEditLayout: 'split',
   tablePreview: true,
   svgPreview: false,
@@ -356,6 +358,7 @@ export const SETTING_RESOLVERS: {
   sidebarLayout: resolveSidebarLayout,
   sortBlockedFirst: (v) => resolveBoolean('sortBlockedFirst', v),
   markdownPreview: (v) => resolveBoolean('markdownPreview', v),
+  markdownOutline: (v) => resolveBoolean('markdownOutline', v),
   markdownEditLayout: resolveMarkdownEditLayout,
   tablePreview: (v) => resolveBoolean('tablePreview', v),
   svgPreview: (v) => resolveBoolean('svgPreview', v),

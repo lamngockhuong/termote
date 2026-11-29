@@ -36,6 +36,7 @@ export const SETTING_LABEL: Record<string, MessageKey> = {
   driveTerminalSize: 'settings.fitPane',
   herdrLayoutView: 'settings.layoutView',
   markdownPreview: 'settings.key.markdownPreview',
+  markdownOutline: 'settings.key.markdownOutline',
   markdownEditLayout: 'settings.key.markdownEditLayout',
   tablePreview: 'settings.key.tablePreview',
   svgPreview: 'settings.key.svgPreview',

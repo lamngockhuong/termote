@@ -478,6 +478,7 @@ export default {
   'settings.key.sidebarWidth': 'Độ rộng sidebar',
   'settings.key.sidePanelWidth': 'Độ rộng bảng Files',
   'settings.key.markdownPreview': 'Hiện Markdown đã dựng',
+  'settings.key.markdownOutline': 'Hiện mục lục bên cạnh Markdown',
   'settings.key.markdownEditLayout': 'Bố cục Markdown khi sửa',
   'settings.key.tablePreview': 'Hiện CSV và TSV dạng bảng',
   'settings.key.svgPreview': 'Hiện SVG dạng ảnh',

@@ -17,6 +17,12 @@ File Markdown (`.md`, `.markdown`, `.mdx`) mở ra ở dạng đã hiển thị:
 con mắt trên thanh của file chuyển qua lại giữa bản xem trước và mã nguồn; máy này sẽ nhớ lựa
 chọn đó. File Markdown lớn hơn 256 KiB mở ở dạng mã nguồn, kèm dòng báo file quá lớn để xem trước.
 
+- **Mục lục**: file có từ hai tiêu đề trở lên có thêm nút mục lục trên thanh của file. Khi đủ
+  chỗ (từ 768 px), mục lục các tiêu đề hiện bên cạnh bản xem trước, thụt vào theo cấp, tiêu đề
+  đang đọc được tô đậm; bấm nút để ẩn, máy này sẽ nhớ lựa chọn đó. Khi hẹp hơn (điện thoại, panel
+  bên, bản xem trước nằm cạnh trình soạn thảo), nút mở mục lục đè lên bản xem trước: chọn một
+  tiêu đề, bấm Escape hoặc chạm vào phần chữ thì mục lục đóng lại. Chọn tiêu đề nào thì bản xem
+  trước cuộn tới tiêu đề đó, khối `<details>` chứa nó cũng được mở ra.
 - **Khối code** được tô màu theo ngôn ngữ ghi sau dấu mở khối (` ```ts `, ` ```bash `,
   ` ```go `...), có nút chép cả khối. Khối viết bằng ngôn ngữ chưa hỗ trợ hiện dạng chữ thường.
   Nút xuống dòng cũng áp dụng cho khối code.
@@ -77,7 +83,7 @@ Link:
 - Link `http`/`https` mở trong tab mới; rê chuột lên sẽ thấy trang mà link dẫn tới.
 
 Trong **Changes**, file Markdown có thay đổi cũng có nút con mắt phía trên diff: bấm vào sẽ thấy
-phiên bản hiện tại của file, hiển thị theo cùng các quy tắc trên. File đã bị xoá thì không có bản
+phiên bản hiện tại của file, hiển thị theo cùng các quy tắc trên, kèm mục lục. File đã bị xoá thì không có bản
 xem trước. Link trong đó mở ở Files.
 
 ## CSV và TSV dạng bảng
