@@ -44,9 +44,13 @@ const ask = (id: string, over: Partial<Ask> = {}): Ask => ({
 function Harness({
   readOnly = false,
   onOpenJob,
+  onOpenPane,
+  hideable,
 }: {
   readOnly?: boolean
   onOpenJob?: (id: string) => void
+  onOpenPane?: (id: string) => void
+  hideable?: boolean
 }) {
   const s = useJobs()
   return (
@@ -56,13 +60,21 @@ function Harness({
       now={NOW}
       onOpenJob={onOpenJob}
       openableJobs={new Set(['j1'])}
+      onOpenPane={onOpenPane}
+      openablePanes={new Set(['%1'])}
+      hideable={hideable}
     />
   )
 }
 
 async function show(
   asks: Ask[],
-  opts: { readOnly?: boolean; listReadOnly?: boolean } = {},
+  opts: {
+    readOnly?: boolean
+    listReadOnly?: boolean
+    onOpenPane?: (id: string) => void
+    hideable?: boolean
+  } = {},
   onOpenJob?: (id: string) => void,
 ) {
   api.fetchAsks.mockResolvedValue({
@@ -70,13 +82,18 @@ async function show(
     readOnly: opts.listReadOnly ?? false,
   })
   const view = render(
-    <Harness readOnly={opts.readOnly} onOpenJob={onOpenJob} />,
+    <Harness
+      readOnly={opts.readOnly}
+      onOpenJob={onOpenJob}
+      onOpenPane={opts.onOpenPane}
+      hideable={opts.hideable}
+    />,
   )
   await act(() => reloadJobs())
   return view
 }
 
-const region = () => screen.getByRole('region', { name: 'Waiting on you' })
+const region = () => screen.getByRole('region', { name: /^Waiting on you/ })
 const card = (id: string) => screen.getByRole('article', { name: id })
 const refusal = (code: string) => new RequestError(409, code, code)
 
@@ -113,6 +130,82 @@ describe('OverviewAsks', () => {
       within(card('Q3')).queryByRole('button', { name: 'Gone job' }),
     ).toBeNull()
     expect(within(card('Q3')).getByText('Gone job')).toBeVisible()
+  })
+
+  it('opens the pane an ask came from, while that pane still runs here', async () => {
+    const onOpenPane = vi.fn()
+    await show(
+      [
+        ask('Q1'),
+        ask('Q2', {
+          live: { status: 'gone', paneId: '%1', ref: 'web:claude' },
+        }),
+        ask('Q3', {
+          live: { status: 'running', paneId: '%7', ref: 'other:claude' },
+        }),
+      ],
+      { onOpenPane },
+    )
+    fireEvent.click(
+      within(card('Q1')).getByRole('button', { name: 'Open pane web:claude' }),
+    )
+    expect(onOpenPane).toHaveBeenCalledWith('%1')
+    // A closed pane, or one this page cannot open, is only named
+    for (const [id, ref] of [
+      ['Q2', 'web:claude'],
+      ['Q3', 'other:claude'],
+    ]) {
+      expect(
+        within(card(id)).queryByRole('button', { name: /^Open pane/ }),
+      ).toBeNull()
+      expect(within(card(id)).getByText(`Asked from ${ref}`)).toBeVisible()
+    }
+  })
+
+  it('hides the cards for now, until a new ask arrives', async () => {
+    await show([ask('Q1'), ask('Q2')], { hideable: true })
+    fireEvent.click(
+      within(region()).getByRole('button', { name: 'Hide for now' }),
+    )
+    expect(within(region()).queryByRole('article')).toBeNull()
+    expect(within(region()).getByText('· 2')).toBeVisible()
+    fireEvent.click(
+      within(region()).getByRole('button', { name: 'Show 2 questions' }),
+    )
+    expect(within(region()).getAllByRole('article')).toHaveLength(2)
+
+    fireEvent.click(
+      within(region()).getByRole('button', { name: 'Hide for now' }),
+    )
+    api.fetchAsks.mockResolvedValue({
+      asks: [ask('Q1'), ask('Q2'), ask('Q3')],
+      readOnly: false,
+    })
+    await act(() => reloadJobs())
+    expect(within(region()).getAllByRole('article')).toHaveLength(3)
+  })
+
+  it('stays hidden while the hidden asks are answered elsewhere', async () => {
+    await show([ask('Q1'), ask('Q2')], { hideable: true })
+    fireEvent.click(
+      within(region()).getByRole('button', { name: 'Hide for now' }),
+    )
+    api.fetchAsks.mockResolvedValue({
+      asks: [ask('Q1'), ask('Q2', { state: 'answered' })],
+      readOnly: false,
+    })
+    await act(() => reloadJobs())
+    expect(within(region()).queryByRole('article')).toBeNull()
+    expect(
+      within(region()).getByRole('button', { name: 'Show 1 question' }),
+    ).toBeVisible()
+  })
+
+  it('offers no hiding unless asked to', async () => {
+    await show([ask('Q1')])
+    expect(
+      within(region()).queryByRole('button', { name: 'Hide for now' }),
+    ).toBeNull()
   })
 
   it('shows what the agent wrote as plain text, its unsafe characters marked', async () => {

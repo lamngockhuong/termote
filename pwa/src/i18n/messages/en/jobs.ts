@@ -362,6 +362,9 @@ export default {
   'jobs.asks.more_other': 'Show {count} more questions',
   'jobs.asks.less': 'Show only the first',
   'jobs.asks.scrollMore': 'Scroll to the questions below',
+  'jobs.asks.hide': 'Hide for now',
+  'jobs.asks.show_one': 'Show {count} question',
+  'jobs.asks.show_other': 'Show {count} questions',
   // The ? button of the Plan and the sheet it opens: how an agent fills the
   // Plan once the termote-orchestrator skill is installed
   'jobs.setup.open': 'How the Plan gets filled',

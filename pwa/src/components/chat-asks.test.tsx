@@ -60,6 +60,17 @@ describe('ChatAsks', () => {
     expect(screen.queryByRole('article', { name: 'Q4' })).toBeNull()
   })
 
+  it('hides its questions for now, and names its own pane without a link', async () => {
+    api.fetchAsks.mockResolvedValue({ asks: [ask('Q1')], readOnly: false })
+    render(<ChatAsks paneId="%1" clockOffset={0} />)
+    await settle()
+    expect(screen.queryByRole('button', { name: /^Open pane/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Hide for now' }))
+    expect(screen.queryByRole('article', { name: 'Q1' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Show 1 question' }))
+    expect(screen.getByRole('article', { name: 'Q1' })).toBeInTheDocument()
+  })
+
   it("leaves out the questions about a hidden workspace's jobs", async () => {
     api.fetchAsks.mockResolvedValue({
       asks: [ask('Q1', { job: 'a' }), ask('Q2', { job: 'b' })],
