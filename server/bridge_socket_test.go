@@ -243,6 +243,12 @@ func TestMachineForbiddenPath(t *testing.T) {
 		"/api/mux/plan-limits/refresh":    true,
 		"/api/mux/plan-limits/report":     true,
 		"/api/mux/plan-limitsx":           false,
+		// A worktree setup proposal is this machine's browsers' only; the
+		// setup itself and its logs are a full client's.
+		"/api/mux/worktree-setup/proposal":       true,
+		"/api/mux/worktree-setup/proposal/apply": true,
+		"/api/mux/worktree-setup":                false,
+		"/api/mux/worktree-setup/runs/x/log":     false,
 	} {
 		if got := machineForbiddenPath(p); got != want {
 			t.Errorf("machineForbiddenPath(%q) = %v", p, got)

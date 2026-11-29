@@ -107,7 +107,21 @@ func (s *worktreeSetupProposals) setNotify(fn func()) {
 	s.notify = fn
 }
 
+// refuseBridge: a proposal is for this machine's own browsers, never
+// another termote's (machineForbiddenPath refuses the bridge first; this
+// holds without it).
+func refuseBridge(w http.ResponseWriter, r *http.Request) bool {
+	if isBridge(r.Context()) {
+		jsonErrorCode(w, errMachineForbidden.code, errMachineForbidden.msg, errMachineForbidden.status)
+		return true
+	}
+	return false
+}
+
 func (a *worktreeSetupAPI) handleProposal(w http.ResponseWriter, r *http.Request) {
+	if refuseBridge(w, r) {
+		return
+	}
 	switch r.Method {
 	case http.MethodGet:
 		a.getProposal(w, r)
@@ -190,6 +204,9 @@ func (a *worktreeSetupAPI) getProposal(w http.ResponseWriter, r *http.Request) {
 
 // handleProposalApply saves the proposal as its repository's setup.
 func (a *worktreeSetupAPI) handleProposalApply(w http.ResponseWriter, r *http.Request) {
+	if refuseBridge(w, r) {
+		return
+	}
 	if !requireMethod(w, r, http.MethodPost) || !a.changeGuard(w, r) {
 		return
 	}

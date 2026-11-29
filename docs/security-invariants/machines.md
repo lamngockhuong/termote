@@ -17,7 +17,8 @@ Part of the [security invariants](README.md): other termote servers reached over
   an older termote that names none) is held to `cliMayChoose`. The forwarding termote already holds the
   role and can type any key into the pane, so the header gives it nothing it lacks. `isCLI` is false for
   `authMachine`. On the bridge, sign-in and sign-out (`/login`, `/pair`, `/login/link`,
-  `/api/mux/logout`), `login-links`, `devices*`, `signins*`, `push*`, `settings*`, `plan-limits*` (see Plan limits) and a job's
+  `/api/mux/logout`), `login-links`, `devices*`, `signins*`, `push*`, `settings*`, `plan-limits*` (see Plan limits),
+  `worktree-setup/proposal*` (the setup itself and its logs stay a full client's) and a job's
   `grants*` (`/api/mux/jobs/{id}/grants...`, see Dialog delegation) answer 403
   `machine_forbidden` before any handler, whatever the role (cleaned path); the rest of the job ledger
   is held as a browser's: a view role gets the brief, `PATCH` and `DELETE` need `updated`, `/event`

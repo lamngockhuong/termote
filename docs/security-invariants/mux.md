@@ -597,7 +597,10 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     and the bridge whoever signed in), checked by `validateWorktreeSetup`; one proposal for the whole
     server in memory, a new one replaces the old (any repository), 15 minutes on the wall clock; the
     push is `{"kind":"worktree-setup"}` (no id, no content, at most once in 5 minutes); the snapshot
-    carries `{id, expiresAt}` to a full client, never through the bridge. The GET answers the proposal
+    carries `{id, expiresAt}` to a full client, never through the bridge. Every proposal route (GET,
+    POST, DELETE, apply) answers the bridge 403 `machine_forbidden` (`machineForbiddenPath`, and
+    `refuseBridge` in the handler): a proposal is for this machine's own browsers. The setup, its
+    suggestions and its logs answer a full client over the bridge too, which can open a terminal. The GET answers the proposal
     beside the current entry (`stale` when it changed since); `apply` saves it only while the entry's
     `updated` is still the one the proposal was made against (409 `worktree_setup_conflict`), and a
     replaced or expired id is 409 `proposal_gone`.

@@ -398,7 +398,20 @@ func TestWorktreeSetupProposalRoutes(t *testing.T) {
 	h.api.proposals.setNotify(func() { notified++ })
 	logs := captureLogs(t)
 	prop := map[string]any{"groupId": "wR", "entry": worktreeSetupConfig{Copy: []string{".env.local"}, Setup: []string{"pnpm install"}}}
-	for _, as := range []string{"full", "device", "bridge", "view", "none"} {
+	// Another termote never reads or acts on this machine's proposal.
+	for _, c := range []struct{ method, path string }{
+		{http.MethodGet, worktreeSetupProposalRoute}, {http.MethodPost, worktreeSetupProposalRoute},
+		{http.MethodDelete, worktreeSetupProposalRoute}, {http.MethodPost, worktreeSetupProposalRoute + "/apply"},
+	} {
+		if code, out, _ := h.do("bridge", c.method, c.path, prop); code != 403 || out["code"] != "machine_forbidden" {
+			t.Errorf("%s %s over the bridge = %d %v", c.method, c.path, code, out)
+		}
+	}
+	// The setup itself stays a full client's, the bridge's too.
+	if code, _, _ := h.do("bridge", http.MethodGet, "/api/mux/worktree-setup?groupId=wR", nil); code != 200 {
+		t.Errorf("setup over the bridge = %d", code)
+	}
+	for _, as := range []string{"full", "device", "view", "none"} {
 		if code, out, _ := h.do(as, http.MethodPost, worktreeSetupProposalRoute, prop); code != 403 || out["code"] != "cli_only" {
 			t.Errorf("propose as %s = %d %v", as, code, out)
 		}
@@ -432,7 +445,7 @@ func TestWorktreeSetupProposalRoutes(t *testing.T) {
 	if code, out, _ := h.do("full", http.MethodPost, worktreeSetupProposalRoute+"/apply", map[string]any{"id": first}); code != 409 || out["code"] != "proposal_gone" {
 		t.Errorf("apply the replaced one = %d %v", code, out)
 	}
-	for _, as := range []string{"socket", "view", "bridge"} {
+	for _, as := range []string{"socket", "view"} {
 		if code, _, _ := h.do(as, http.MethodPost, worktreeSetupProposalRoute+"/apply", map[string]any{"id": id}); code != 403 {
 			t.Errorf("apply as %s = %d", as, code)
 		}

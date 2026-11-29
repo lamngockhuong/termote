@@ -91,7 +91,10 @@ func machineForbiddenPath(p string) bool {
 	case loginPath, pairPath, loginLinkPath, logoutPath, loginLinksRoute:
 		return true
 	}
-	for _, prefix := range []string{"/api/mux/devices", "/api/mux/signins", "/api/mux/push", "/api/mux/settings", "/api/mux/plan-limits"} {
+	// An agent's proposal, of PWA settings or of a worktree setup, is for
+	// this machine's own browsers (the snapshot names neither to another
+	// termote).
+	for _, prefix := range []string{"/api/mux/devices", "/api/mux/signins", "/api/mux/push", "/api/mux/settings", "/api/mux/plan-limits", worktreeSetupProposalRoute} {
 		if p == prefix || strings.HasPrefix(p, prefix+"/") {
 			return true
 		}
