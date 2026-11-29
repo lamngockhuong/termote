@@ -9,6 +9,7 @@ export type ButtonVariant =
   | 'secondary'
   | 'ghost'
   | 'danger'
+  | 'dangerSolid'
   | 'onSurface'
 // grow: at least md's height, taller for content on several lines
 export type ButtonSize = 'sm' | 'md' | 'grow'
@@ -22,6 +23,8 @@ const VARIANTS: Record<ButtonVariant, string> = {
     'border border-border bg-surface text-fg hover:border-border-strong hover:bg-surface-raised',
   ghost: 'text-fg-muted hover:bg-surface hover:text-fg',
   danger: 'text-danger hover:bg-danger/10',
+  // Filled, for the one action that must stand out (stopping a working agent)
+  dangerSolid: 'bg-danger text-white hover:opacity-90 dark:text-bg',
   // A ghost on a surface (a card): ghost's hover is that surface, so it
   // lights a step above it, and darker while pressed
   onSurface:

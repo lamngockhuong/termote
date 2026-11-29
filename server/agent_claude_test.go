@@ -721,6 +721,20 @@ func TestReadClaudeSessionFileRejectsNonRegular(t *testing.T) {
 	}
 }
 
+func TestClaudeToolInput(t *testing.T) {
+	in := map[string]any{"skill": "ak-cook", "args": "Make the Stop button stand out"}
+	if got := claudeToolInput("Skill", in); got != "ak-cook" {
+		t.Errorf("Skill: got %q", got)
+	}
+	// Another tool, a Codex or OpenCode one too, keeps the shared summary
+	if got := claudeToolInput("mcp", in); got != "Make the Stop button stand out" {
+		t.Errorf("other tool: got %q", got)
+	}
+	if got := claudeToolInput("Skill", map[string]any{"args": "x"}); got != "x" {
+		t.Errorf("Skill without a name: got %q", got)
+	}
+}
+
 func TestClaudeToolDetail(t *testing.T) {
 	parse := func(s string) map[string]any {
 		var in map[string]any
@@ -745,6 +759,10 @@ func TestClaudeToolDetail(t *testing.T) {
 			&ToolDetail{Hidden: true}},
 		{"task description", "Task", `{"description":"Scout files","prompt":"long"}`,
 			&ToolDetail{Description: "Scout files"}},
+		{"skill args", "Skill", `{"skill":"ak-cook","args":"Make  it  stand out"}`,
+			&ToolDetail{Description: "Make it stand out"}},
+		{"skill without args", "Skill", `{"skill":"ak-cook"}`, nil},
+		{"args of another tool ignored", "Grep", `{"args":"x","pattern":"y"}`, nil},
 		{"command of another tool ignored", "Grep", `{"command":"x","pattern":"y"}`, nil},
 		{"nothing", "Read", `{"file_path":"/r/a.go"}`, nil},
 	}

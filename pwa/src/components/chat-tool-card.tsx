@@ -1,4 +1,4 @@
-import { ChevronRight } from 'lucide-react'
+import { BookOpen, ChevronRight } from 'lucide-react'
 import { type ReactNode, useLayoutEffect, useRef, useState } from 'react'
 import { EDIT_TOOLS } from '../hooks/use-agent-transcript'
 import type { TranscriptPart } from '../hooks/use-mux-api'
@@ -410,6 +410,68 @@ export function stepLine(p: TranscriptPart, t: Translate<MessageKey>) {
     .join(' ')
 }
 
+// A skill Claude Code ran (its Skill tool): never folded into a run, as
+// it decides how the turn goes on, so the reader sees it and can stop a
+// wrong one. Its name in a chip; what it was asked to do opens under it.
+export function isSkillCall(p: TranscriptPart) {
+  return p.kind === 'tool' && p.tool === 'Skill' && !p.orphan && !!p.input
+}
+
+export function SkillChip({ part }: { part: TranscriptPart }) {
+  const { t } = useT()
+  const [open, setOpen] = useState(false)
+  const args = part.detail?.description
+  // A failed skill says why ("Unknown skill") under its args
+  const error = part.isError ? part.result : undefined
+  const label = t('chat.tool.skillInvoked')
+  const body = (
+    <>
+      <BookOpen size={14} aria-hidden="true" className="shrink-0" />
+      <span className="min-w-0 truncate font-mono font-medium text-fg">
+        {part.input}
+      </span>
+      <span className="shrink-0 text-fg-subtle">{label}</span>
+      {part.isError && (
+        <span className="shrink-0 text-danger">{t('chat.step.failed')}</span>
+      )}
+    </>
+  )
+  const chip =
+    'inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-control border border-border bg-surface-raised px-2 py-1 text-[12px] text-fg-muted'
+  if (!args && !error) {
+    return (
+      <span data-skill={part.input} className={chip}>
+        {body}
+      </span>
+    )
+  }
+  return (
+    <div className="min-w-0">
+      <button
+        type="button"
+        data-skill={part.input}
+        aria-expanded={open}
+        title={args || error}
+        onClick={() => setOpen((o) => !o)}
+        className={`${chip} hover:border-border-strong hover:text-fg`}
+      >
+        {body}
+        <ChevronRight
+          size={14}
+          aria-hidden="true"
+          className={`shrink-0 transition-transform ${open ? 'rotate-90' : ''}`}
+        />
+      </button>
+      {open && (
+        <div className="space-y-1 pt-1.5 pl-1 text-[12px] break-words">
+          {args && <p className="text-fg-muted">{args}</p>}
+          {error && <p className="whitespace-pre-wrap text-danger">{error}</p>}
+        </div>
+      )}
+    </div>
+  )
+}
+
 // A line of a run: as tall as its text, the rows of a run flush one under
 // the other; on a touch screen an invisible edge around it (::before) makes
 // the 44px a finger needs without spacing the lines out
@@ -430,6 +492,7 @@ export function ToolStep({
 }) {
   const { t } = useT()
   const [open, setOpen] = useState(false)
+  if (isSkillCall(part)) return <SkillChip part={part} />
   const hold = () => {
     if (!steps && !open) setOpen(true)
   }

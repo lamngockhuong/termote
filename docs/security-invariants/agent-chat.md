@@ -143,7 +143,8 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   without `caps.files`. A relative path starts from the pane's directory: `files/tree` names it
   (`dir`, relative to the root, only when under it), and a view-only client gets `dir` only when
   its tracked list holds that directory.
-  A tool call carries `detail` for its card: the model's description, a Bash/Codex command whole
+  A tool call carries `detail` for its card: the model's description (a Claude Code Skill call's
+  `args`, one line of 200 bytes), a Bash/Codex command whole
   (8 KiB) and an Edit/MultiEdit/Write's old and new text (16 KiB per call); the edits of a file
   `isSensitive` names are left out (`hidden`), as its diff is in Changes. A Claude Code tool result
   carries `artifact` (`claudeArtifactRef`, `server/agent_claude.go`) only from its row's

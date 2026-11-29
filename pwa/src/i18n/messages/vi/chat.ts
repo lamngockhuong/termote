@@ -64,6 +64,7 @@ export default {
   'chat.tool.artifactCreated': 'Đã tạo',
   'chat.tool.artifactUpdated': 'Đã cập nhật',
   'chat.tool.artifactVersion': 'Phiên bản {version}',
+  'chat.tool.skillInvoked': 'Đã kích hoạt skill',
   'chat.diff.none': 'Không thay đổi',
   'chat.diff.added_one': 'Thêm {count} dòng',
   'chat.diff.added_other': 'Thêm {count} dòng',
