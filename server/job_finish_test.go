@@ -20,11 +20,14 @@ import (
 // and closes tabs out of its snapshot.
 type finishFake struct {
 	*fakeWriter
-	busy        map[string]bool // panes whose shell runs a program
+	busy        map[string]bool   // panes whose shell runs a program
+	texts       map[string]string // panes' last lines; else an empty prompt
+	readErr     error
 	closed      []string
 	closeErr    error
 	onClose     func()
 	capErr      error
+	onCapture   func() // runs on a capture, the check under the locks
 	snapErr     error
 	invalidated int
 }
@@ -42,6 +45,9 @@ func (f *finishFake) invalidate() {
 }
 
 func (f *finishFake) Capture(ctx context.Context, target string) (string, error) {
+	if f.onCapture != nil {
+		f.onCapture()
+	}
 	if f.capErr != nil {
 		return "", f.capErr
 	}
@@ -91,9 +97,16 @@ func (f *finishFake) IdleShell(_ context.Context, target string) (string, int, b
 func (f *finishFake) NewTaskTab(context.Context, string, string, string) (taskTab, error) {
 	return taskTab{}, errUnsupported
 }
-func (f *finishFake) Interrupt(context.Context, string) error                   { return nil }
-func (f *finishFake) TypeLine(context.Context, string, string) error            { return nil }
-func (f *finishFake) ReadTaskText(context.Context, string, int) (string, error) { return "", nil }
+func (f *finishFake) Interrupt(context.Context, string) error        { return nil }
+func (f *finishFake) TypeLine(context.Context, string, string) error { return nil }
+func (f *finishFake) ReadTaskText(_ context.Context, target string, _ int) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if t, ok := f.texts[target]; ok {
+		return t, f.readErr
+	}
+	return "user@host:~$ \n\n", f.readErr
+}
 
 // finishWM is a worktree backend over finishFake: a remove closes the
 // worktree's group out of the snapshot, then removes the checkout with git.
@@ -174,7 +187,7 @@ func newFinishTest(t *testing.T, worktree bool) *finishTest {
 	} else {
 		f.snap.Groups[0].Tabs = append(f.snap.Groups[0].Tabs, Tab{ID: "w1:t1", Key: "k1", Panes: []Pane{agentPane("w1:pa", main)}})
 	}
-	ff := &finishFake{fakeWriter: f, busy: map[string]bool{}}
+	ff := &finishFake{fakeWriter: f, busy: map[string]bool{}, texts: map[string]string{}}
 	mux := http.NewServeMux()
 	agent := registerMuxRoutes(mux, ff, newStreamTokenStore(), nil, nil)
 	agent.sessions = newTTLCache[agentLookup](0)
@@ -623,8 +636,9 @@ func TestJobFinishWorktreeRefused(t *testing.T) {
 		}, both, http.StatusConflict, "finish_worktree_env"},
 		{"not made", func(ft *finishTest) { ft.set(func(j *job) { j.Worktree.Made = false }) }, both, http.StatusConflict, "finish_worktree_not_made"},
 		{"second tab", func(ft *finishTest) {
+			ft.push()
 			ft.f.snap.Groups[1].Tabs = append(ft.f.snap.Groups[1].Tabs, Tab{ID: "w9:t2", Key: "k92", Panes: []Pane{{ID: "w9:sh"}}})
-		}, both, http.StatusConflict, "finish_worktree_shared"},
+		}, both, http.StatusConflict, "finish_tabs_open"},
 		{"second workspace", func(ft *finishTest) {
 			ft.f.snap.Groups = append(ft.f.snap.Groups, Group{ID: "w5", Tabs: []Tab{{ID: "w5:t1", Key: "k5",
 				Processes: []ProcessInfo{{Name: "zsh", Cwd: filepath.Join(ft.repo.wt, "src")}}}}})
@@ -858,7 +872,7 @@ func TestJobFinishRecheck(t *testing.T) {
 			ft.f.mu.Lock()
 			ft.f.snap.Groups[1].Tabs = append(ft.f.snap.Groups[1].Tabs, Tab{ID: "w9:t2", Key: "k92", Panes: []Pane{{ID: "w9:sh"}}})
 			ft.f.mu.Unlock()
-		}, "finish_worktree_shared"},
+		}, "finish_tabs_open"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			ft := newFinishTest(t, true)
@@ -999,10 +1013,16 @@ func TestFinishError(t *testing.T) {
 }
 
 func TestFinishedText(t *testing.T) {
-	if s := finishedText(false, false, true, "kept", "branch_moved"); s != "worktree removed; branch kept: branch_moved" {
+	if s := finishedText(false, false, true, 0, "kept", "branch_moved"); s != "worktree removed; branch kept: branch_moved" {
 		t.Error(s)
 	}
-	if s := finishedText(false, false, false, "", ""); s != "" {
+	if s := finishedText(false, false, false, 0, "", ""); s != "" {
+		t.Error(s)
+	}
+	if s := finishedText(false, true, true, 1, "deleted", ""); s != "1 other tab closed; tab already closed; worktree removed; branch deleted" {
+		t.Error(s)
+	}
+	if s := finishedText(true, false, false, 2, "", ""); s != "2 other tabs closed; tab closed" {
 		t.Error(s)
 	}
 }

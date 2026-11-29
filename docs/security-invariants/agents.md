@@ -1222,9 +1222,10 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   [--remove-worktree]` closes the tab of a job its own orchestrator started and removes the worktree
   the job made, after the user said yes. `requireWriteRole` first, then the local socket only (403
   `socket_only`: a browser, a paired device and another termote's bridge never reach it, and the
-  bridge is refused before by `machineForbiddenPath` with `machine_forbidden`); a 1 KB body
-  `{updated, by, close, removeWorktree}` (413 `too_large`), at least one of the two and `updated`
-  (400 `invalid_request`). Before anything closes: `by` given (409 `finish_self_unknown`), the job
+  bridge is refused before by `machineForbiddenPath` with `machine_forbidden`); an 8 KB body
+  `{updated, by, close, removeWorktree, closeTabs}` (413 `too_large`), at least one of the two and `updated`,
+  `closeTabs` only with `removeWorktree`, at most 32 keys of 128 bytes, each printable (no control or
+  hidden character) and given once (400 `invalid_request`). Before anything closes: `by` given (409 `finish_self_unknown`), the job
   found and `updated` its own (404 `job_not_found`, 409 `job_conflict` with the job), `createdBy`
   equal to `by` (403 `finish_not_mine`; a job made in the PWA is `pwa`), the job in `review` or
   finished (409 `finish_job_active`). A new snapshot, past Herdr's cache (`invalidate`), finds the
@@ -1240,14 +1241,38 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   every `groupIDs`; the job's workspace of a bound job is never one a client chose: only the server
   sets it once the job has an agent or a worktree, see Job ledger; a finish never reads `after`) and every group with a pane or process whose folder is in it (`dirInTree`, without case on macOS and Windows, `TestJobFinishWorktreeSharedOtherCase`); a
   backend with worktrees of its own (Herdr) whose list cannot be read is 503 `busy`, one whose list
-  lacks the job's folder 409 `changed`. Any group there but the job tab's, a second tab in it, or a
+  lacks the job's folder 409 `changed`. Any group there but the job tab's, or a
   group the backend would remove another worktree of (Herdr: its list does not name the group for
   the job's folder; tmux, Zellij, herdr-core: the group's first pane, which `RemoveWorktree` takes
   the worktree from, is not in the job's folder, or is in another worktree nested in it: the top of
   that pane's repository must be the job's folder) is 409 `finish_worktree_shared`; `by`'s pane in one, or
   in the worktree's folder, is 409 `finish_self`; the job's tab in the worktree without `close` is
   400 `finish_needs_close`, and `close` alone on the last tab of a workspace in the job's worktree
-  400 `finish_needs_remove` (the workspace would go with it). git then reads the worktree
+  400 `finish_needs_remove` (the workspace would go with it). The other tabs of the job tab's group, when a
+  remove runs on it (`job_finish_tabs.go`), are closed only when the user confirmed them: every pane of each
+  is a shell at an empty prompt, an agent in one, a program (`IdleShell`), a backend without it, a tab
+  listing more processes than panes, or a pane whose last lines (`ReadTaskText`) cannot be read or do not
+  end with an empty prompt is 409 `finish_tab_busy` naming that tab (`tab`, `reason`: `running` or
+  `typed`). The prompt is not known to termote, so "empty" is a guess: the last
+  non-blank line must end with a prompt mark (`$ % # > ❯ ➜ λ » ›`, a right prompt three spaces away
+  allowed), with no mark followed by a space and more text before it and not a continuation prompt (`>`,
+  `dquote>`); a prompt of another shape (oh-my-zsh's robbyrussell, one that starts with a mark) reads as
+  typed on every backend, and the user closes that tab. It can read a typed line as empty in two
+  shapes: a prompt with no space after its mark followed by a typed line that ends with a mark, and, on
+  Zellij and herdr-core, whose text keeps the screen's wrapped rows (tmux and Herdr join them), the last
+  row of a long typed line that ends with a mark; the loss is that unsent line and the scrollback, never
+  a running program. More than 32 such tabs, or more than 64 panes in them, is
+  `finish_worktree_shared`, counted before any pane is read. Once every check on the worktree's git state below passes but the ignored
+  env files, the keys of those tabs (the backend's tab key, its id when it has none: tmux renumbers ids,
+  Zellij reuses them) must be `closeTabs` exactly: none sent is 409 `finish_tabs_open`, others 409
+  `finish_tabs_changed`, both with `tabs` (`{id, key, name}`, the name through `plainText`); none found
+  needs none. Keys from the request are only compared: what closes is the snapshot's tab, by its id and
+  key, through `Mux.CloseTab`, before the remove, and the comparison runs again under the locks, so a
+  tab opened or replaced after the user's yes is never closed; each tab's panes are read again right
+  before its close (the checks before it ran seconds earlier), and one busy then stops the finish
+  there. `closeTabs` comes from the local socket like the rest of the body, not from the PWA alone as
+  the env files' confirm does: closing an idle shell loses its scrollback only, and the orchestrator
+  sends it after the user agreed in the conversation. git then reads the worktree
   (`readFinishTree`, argv through `gitRunner` only): the folder from the ledger, not the home dir nor one holding it
   (`jobDirTooWide`), a linked worktree whose top is that folder, still on the job's branch (409
   `changed`, `not_linked`, 404 `not_found`); dirty as the worktree routes count it (409 `dirty`; on
@@ -1268,7 +1293,7 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   remove may lose. The refusal names those files (200 at most; more, or a list cut short, is not
   confirmable) in its message and `files`, with `confirmable`, never their contents: no log line,
   answer, error or ledger text holds a byte of them. A confirmable refusal is kept in the server's
-  memory only (`finishEnvAsks`, by job: the CLI's `by` and `close`, the names, when), shown to a full
+  memory only (`finishEnvAsks`, by job: the CLI's `by`, `close` and `closeTabs`, the names, when), shown to a full
   client as the job's `envConfirm`; a finish that goes through, or one refused over files it cannot
   name, drops it. `POST /api/mux/jobs/{id}/finish/env` (the user's yes, `{updated, files}`, 64 KiB at
   most) and `DELETE` (dismiss) answer only `canGrant` (a browser signed in with the password or a full
@@ -1301,13 +1326,17 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   stays (`branch_moved`). A worktree safe only because HEAD is on a remote ref (a branch with no
   commit of its own) keeps its branch too: no merged pull request names it, and the branch is the
   user's to drop. Herdr's `confirmation_required` for `tab.close` (the last tab of a
-  workspace with `ui.confirm_close` on) is 409 `tab_confirm_required`, never passed through. A remove
+  workspace with `ui.confirm_close` on) is 409 `tab_confirm_required`, never passed through; for one
+  of the other tabs it stops the finish before the remove. A remove
   that fails once the job's tab closed (with its workspace, or on its own before) answers its code
-  with `closed: true`, logs the tab's close and adds a `finish_partial` event; a finish again removes the rest. Then the job: `review` becomes
+  with `closed: true`, logs the tab's close and adds a `finish_partial` event; one that fails after
+  other tabs closed names them in `tabsClosed` (a success lists them there too) and adds that event; a
+  finish again removes the rest. Then the job: `review` becomes
   `done` (a `state` event, its grants revoked, `audit: grant_revoked reason=job_finished`), a
   finished job keeps its state, and a `finished` event with a fixed text names what was done; a
   ledger write that fails after the close answers 200 `jobUpdated: false`. Audit lines:
-  `job_tab_closed` (job, tab, pane, agent kind or `shell`, by, `peer_pid`), `job_worktree_removed`
+  `job_tab_closed` (job, tab, pane, agent kind or `shell`, by, `peer_pid`), `job_idle_tab_closed`
+  (job, tab, by, `peer_pid`), `job_worktree_removed`
   (job, group, branch, by, `peer_pid`), `job_branch_deleted` (job, branch, 12 hex of the SHA, by,
   `peer_pid`). git's, tmux's and Herdr's text is logged only; a failure without a code is 500
   `finish_failed`. Threat model: `by` and `createdBy` are what the CLI says, so any process of the
@@ -1321,8 +1350,10 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   confirmed by the user in the PWA; a `.env*` file changed between the comparison and the remove goes
   with it); the push ref is local and may be stale
   (it refuses rather than removes); a tab opened through `/api/mux/tabs` between the last check and
-  the close (milliseconds, outside the slot) is closed with the workspace; a file a process outside the
+  the close (milliseconds, outside the slot) is closed with the workspace, and a command started in one
+  of the other tabs between its last read and its close (milliseconds) ends with it; a file a process outside the
   mux writes into the worktree between the last dirty check and `git worktree remove --force` (milliseconds;
   the force keeps git's own status from running the repository's filters) goes with it. A server's worst case is
-  about 100 s (20 s CI, 5 s pane lock, 5 s slot, 60 s remove, 5 s close); the CLI waits 120 s and
+  about 100 s (20 s CI, 5 s pane lock, 5 s slot, 60 s remove, 5 s close), the reads of the other tabs
+  sharing that last 65 s; the CLI waits 120 s and
   never sends again.
