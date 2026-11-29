@@ -55,6 +55,7 @@ import {
   outlineAction,
   PREVIEW_MAX_BYTES,
   SensitiveConfirm,
+  useMostButtons,
 } from './file-viewer'
 import { ImageCompare } from './image-compare'
 import { LineCommentBar, LineGutterButton } from './line-comment-bar'
@@ -338,6 +339,11 @@ export function DiffViewer({
       pressed: wrap,
       onClick: () => setWrap((w) => !w),
     })
+  // Back, Edit, the others and at most two of Stage, Unstage or Discard
+  // after them
+  const buttons = useMostButtons(
+    1 + (editable ? 1 : 0) + extras.length + (entry && renderActions ? 2 : 0),
+  )
   return (
     <div
       ref={rootRef}
@@ -382,16 +388,7 @@ export function DiffViewer({
         )}
         <HeaderActions
           actions={extras}
-          // Back, Edit, the others and at most two of Stage, Unstage or
-          // Discard after them
-          compact={headerInMenu(
-            isMobile,
-            width,
-            1 +
-              (editable ? 1 : 0) +
-              extras.length +
-              (entry && renderActions ? 2 : 0),
-          )}
+          compact={headerInMenu(isMobile, width, buttons)}
         />
         {entry &&
           renderActions?.(

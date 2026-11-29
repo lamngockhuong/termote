@@ -35,6 +35,7 @@ import {
   HEADER_NAME_MIN,
   HeaderActions,
   headerInMenu,
+  useMostButtons,
   PREVIEW_MAX_BYTES,
   rebaseDraft,
 } from './file-viewer'
@@ -2109,6 +2110,17 @@ describe('FileViewer in a tab', () => {
     expect(headerInMenu(false, room - 1, 4)).toBe(false)
     // Not measured yet (or no ResizeObserver): the buttons stay
     expect(headerInMenu(false, 0, 5)).toBe(false)
+  })
+
+  it('a header keeps the most buttons it had, not the fewer of a view turned on', () => {
+    const { result, rerender } = renderHook((n: number) => useMostButtons(n), {
+      initialProps: 9,
+    })
+    expect(result.current).toBe(9)
+    rerender(11)
+    expect(result.current).toBe(11)
+    rerender(8)
+    expect(result.current).toBe(11)
   })
 
   it('offers no empty More actions menu', () => {

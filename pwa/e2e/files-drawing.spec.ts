@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { expect, type Locator, type Page, test } from './fixtures'
 import { libraryJson, obsidianMarkdown, pngWithScene, RECT, sceneJson, svgWithScene, TEXT } from './fixtures/drawings'
+import { expectHeaderPressed, pressHeaderAction } from './header-actions'
 
 // Excalidraw files in Files, shown and changed in Excalidraw itself, against
 // a pane whose directory is a throwaway folder in a window of the server's
@@ -117,7 +118,7 @@ test.describe('Excalidraw files', () => {
   test('a scene: drawn, changed and saved as the file, its fonts from this origin', async ({ page }) => {
     const { panel, foreign, fonts } = await openFile(page, 'plan.excalidraw')
     const drawing = await canvasOf(panel)
-    await expect(panel.getByRole('button', { name: 'Preview' })).toHaveAttribute('aria-pressed', 'true')
+    await expectHeaderPressed(page, panel, 'Preview', true)
     // Nothing changed yet: no Save, no Edit of the source
     await expect(panel.getByRole('button', { name: 'Save' })).toHaveCount(0)
     await expect(panel.getByRole('button', { name: 'Edit' })).toHaveCount(0)
@@ -157,11 +158,11 @@ test.describe('Excalidraw files', () => {
     await canvasOf(panel)
     expect(readFileSync(file('cancel.excalidraw'), 'utf8')).toBe(before)
 
-    await panel.getByRole('button', { name: 'Preview' }).click()
+    await pressHeaderAction(page, panel, 'Preview')
     await expect(panel.getByTestId('drawing')).toHaveCount(0)
     await expect(panel.getByText('"rectangle"').first()).toBeVisible()
     // Turned on again for the next tests (kept on this device)
-    await panel.getByRole('button', { name: 'Preview' }).click()
+    await pressHeaderAction(page, panel, 'Preview')
     await canvasOf(panel)
   })
 
@@ -188,8 +189,8 @@ test.describe('Excalidraw files', () => {
     expect(saved).toContain('payload-type:application/vnd.excalidraw+json')
     expect(saved).toContain('<!-- payload-start -->')
     // The SVG written opens as a drawing again
-    await panel.getByRole('button', { name: 'Preview' }).click()
-    await panel.getByRole('button', { name: 'Preview' }).click()
+    await pressHeaderAction(page, panel, 'Preview')
+    await pressHeaderAction(page, panel, 'Preview')
     await canvasOf(panel)
     await expect(panel.getByText('This file holds no drawing')).toHaveCount(0)
     expect(foreign).toEqual([])
@@ -201,9 +202,9 @@ test.describe('Excalidraw files', () => {
     await expect(panel.getByText('A PNG drawing is shown only')).toBeVisible()
     await expect(panel.getByRole('button', { name: 'Save' })).toHaveCount(0)
     // Preview off: the image
-    await panel.getByRole('button', { name: 'Preview' }).click()
+    await pressHeaderAction(page, panel, 'Preview')
     await expect(panel.getByRole('img', { name: /flow\.excalidraw\.png/ })).toBeVisible()
-    await panel.getByRole('button', { name: 'Preview' }).click()
+    await pressHeaderAction(page, panel, 'Preview')
     await canvasOf(panel)
     expect(foreign).toEqual([])
   })
@@ -219,8 +220,8 @@ test.describe('Excalidraw files', () => {
     // The text left as it was keeps its line, link and all
     expect(saved).toContain('## Text Elements\nHello [[drawing]] ^text1\n\n%%\n## Drawing\n```compressed-json\n')
     expect(saved.endsWith('```\n%%\n')).toBe(true)
-    await panel.getByRole('button', { name: 'Preview' }).click()
-    await panel.getByRole('button', { name: 'Preview' }).click()
+    await pressHeaderAction(page, panel, 'Preview')
+    await pressHeaderAction(page, panel, 'Preview')
     await canvasOf(panel)
     await expect(panel.getByText('This file holds no drawing')).toHaveCount(0)
   })

@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { expect, type Page, test } from './fixtures'
+import { expectHeaderPressed, pressHeaderAction } from './header-actions'
 
 // Blame in the file viewer, against a pane whose directory is a throwaway
 // git repo: two commits by two authors and a line not committed. Needs the
@@ -85,9 +86,8 @@ test.describe('blame in the file viewer', () => {
     await panel.getByRole('treeitem', { name: 'notes.txt' }).click()
     await expect(panel.getByTestId('code-block')).toContainText('THREE')
 
-    const toggle = panel.getByRole('button', { name: 'Blame' })
-    await toggle.click()
-    await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+    await pressHeaderAction(page, panel, 'Blame')
+    await expectHeaderPressed(page, panel, 'Blame', true)
     await expect(cellOf(page, 1)).toContainText('Alice')
     await expect(cellOf(page, 2)).toContainText('Bob')
     await expect(cellOf(page, 3)).toHaveText('Not committed')
@@ -105,11 +105,11 @@ test.describe('blame in the file viewer', () => {
     await side.getByRole('button', { name: 'Changes' }).click()
     await expect(page.getByRole('complementary', { name: 'Changes' })).toBeVisible()
     await side.getByRole('button', { name: 'Files' }).click()
-    await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+    await expectHeaderPressed(page, panel, 'Blame', true)
     await expect(cellOf(page, 3)).toHaveText('Not committed')
 
     // Off again: the column goes
-    await toggle.click()
+    await pressHeaderAction(page, panel, 'Blame')
     await expect(page.getByText('Not committed')).toBeHidden()
   })
 

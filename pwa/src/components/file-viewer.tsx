@@ -180,6 +180,16 @@ export const HEADER_BUTTON_WIDTH = 36
 // The room a header keeps for the file's name and size beside its buttons
 export const HEADER_NAME_MIN = 64
 
+// The most buttons a header has had since it mounted (a viewer is keyed by
+// its file): turning a view on or off (Preview, Image) takes some away, and
+// the header keeps the layout they had rather than its buttons moving
+// between the icons and the menu under the pointer
+export function useMostButtons(buttons: number): number {
+  const most = useRef(buttons)
+  if (buttons > most.current) most.current = buttons
+  return most.current
+}
+
 // Whether a header puts its buttons after the main ones in a menu, as on a
 // phone: always there, else when its buttons, in icons, would leave the name
 // less than HEADER_NAME_MIN in the view measured (0: not measured yet). A
@@ -1568,14 +1578,13 @@ export function FileViewer({
     })
 
   // Back, Edit (or Cancel and Save), the layout's button and the others
-  const inMenu = headerInMenu(
-    compact,
-    viewerWidth,
+  const buttons = useMostButtons(
     1 +
       (mine ? 2 : editable && !textDrawing ? 1 : 0) +
       (canPreviewDraft ? 1 : 0) +
       extras.length,
   )
+  const inMenu = headerInMenu(compact, viewerWidth, buttons)
 
   return (
     <div
