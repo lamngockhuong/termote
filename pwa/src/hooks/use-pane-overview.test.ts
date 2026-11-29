@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const { mockFetchOverview } = vi.hoisted(() => ({ mockFetchOverview: vi.fn() }))
 vi.mock('./use-mux-api', async (orig) => ({
   ...(await orig<typeof import('./use-mux-api')>()),
-  fetchOverview: (pane?: string) => mockFetchOverview(pane),
+  fetchOverview: (pane?: string, limits?: boolean) =>
+    mockFetchOverview(pane, limits),
 }))
 
 import { OVERVIEW_POLL } from './use-agent-overview'
@@ -22,11 +23,11 @@ function setHidden(hidden: boolean) {
   })
 }
 
-type Props = { pane?: string; on: boolean; every?: number }
+type Props = { pane?: string; on: boolean; every?: number; limits?: boolean }
 const render = (initialProps: Props) =>
   renderHook(
-    ({ pane, on, every = OVERVIEW_POLL }: Props) =>
-      usePaneOverview(pane, every, on),
+    ({ pane, on, every = OVERVIEW_POLL, limits }: Props) =>
+      usePaneOverview(pane, every, on, limits),
     { initialProps },
   )
 
@@ -47,7 +48,7 @@ describe('usePaneOverview', () => {
       .mockResolvedValue(page('p1', 'two'))
     const { result, unmount } = render({ pane: 'p1', on: true, every: 0 })
     await act(async () => {})
-    expect(mockFetchOverview).toHaveBeenLastCalledWith('p1')
+    expect(mockFetchOverview).toHaveBeenLastCalledWith('p1', false)
     expect(result.current?.panes[0].lastText).toBe('one')
     await act(async () => {
       vi.advanceTimersByTime(OVERVIEW_POLL)
@@ -58,6 +59,14 @@ describe('usePaneOverview', () => {
       vi.advanceTimersByTime(OVERVIEW_POLL * 3)
     })
     expect(mockFetchOverview).toHaveBeenCalledTimes(2)
+  })
+
+  it('asks for the plan limits when told to', async () => {
+    mockFetchOverview.mockResolvedValue(page('p1', 'one'))
+    const { unmount } = render({ pane: 'p1', on: true, limits: true })
+    await act(async () => {})
+    expect(mockFetchOverview).toHaveBeenLastCalledWith('p1', true)
+    unmount()
   })
 
   it('reads nothing while off or without a pane', async () => {

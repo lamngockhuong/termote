@@ -9,12 +9,14 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { OverviewAccount, PlanLimitsStatus } from '../hooks/use-mux-api'
 
-const { mockFetch, mockRefresh, mockConsent, overview } = vi.hoisted(() => ({
-  mockFetch: vi.fn(),
-  mockRefresh: vi.fn(),
-  mockConsent: vi.fn(),
-  overview: { accounts: [] as OverviewAccount[] },
-}))
+const { mockFetch, mockRefresh, mockConsent, overview, overviewReads } =
+  vi.hoisted(() => ({
+    mockFetch: vi.fn(),
+    mockRefresh: vi.fn(),
+    mockConsent: vi.fn(),
+    overview: { accounts: [] as OverviewAccount[] },
+    overviewReads: vi.fn(),
+  }))
 vi.mock('../hooks/use-mux-api', async (orig) => ({
   ...(await orig<typeof import('../hooks/use-mux-api')>()),
   fetchPlanLimits: () => mockFetch(),
@@ -22,7 +24,8 @@ vi.mock('../hooks/use-mux-api', async (orig) => ({
   setPlanLimitsConsent: (...a: unknown[]) => mockConsent(...a),
 }))
 vi.mock('../hooks/use-agent-overview', () => ({
-  useAgentOverview: () => ({
+  useAgentOverview: (...a: unknown[]) => ({
+    ...overviewReads(...a),
     panes: new Map(),
     accounts: overview.accounts,
     loaded: true,
@@ -125,15 +128,20 @@ describe('PlanLimitsChip', () => {
 
   it('hides when plan limits are off or there is no account', () => {
     writeSettingsPatch({ planLimitsMode: 'off' })
+    overviewReads.mockClear()
     const { unmount } = render(
       <PlanLimitsChip variant="full" pollInterval={5000} />,
     )
     expect(screen.queryByTestId('plan-limits-chip')).toBeNull()
+    // Off, the overview is not polled at all
+    expect(overviewReads).not.toHaveBeenCalled()
     unmount()
     writeSettingsPatch({ planLimitsMode: 'used' })
     overview.accounts = []
     render(<PlanLimitsChip variant="rail" pollInterval={5000} />)
     expect(screen.queryByTestId('plan-limits-chip')).toBeNull()
+    // Shown, it reads the overview asking for the limits
+    expect(overviewReads).toHaveBeenCalledWith(5000, true)
   })
 
   it.each(['full', 'rail', 'header'] as const)(

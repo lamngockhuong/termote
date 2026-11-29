@@ -185,6 +185,10 @@ The numbers come from three places:
   asked for that account.
 - **The usage API**: turn on **Read the sign-ins for plan limits**. Termote then reads the sign-in
   tokens of Claude Code and Codex on the server's machine and asks each provider's own usage API.
+  It asks at most every 15 minutes per account, and only while a browser that shows plan limits is
+  open and visible; opening the chip or the overview shows the numbers kept from the last answer.
+  **Refresh** asks at once (once a minute at most). With **Settings > Plan limits** set to **Off**,
+  that browser makes the server ask nothing.
 
 #### Where the sign-ins are read
 

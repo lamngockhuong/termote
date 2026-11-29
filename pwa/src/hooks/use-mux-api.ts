@@ -542,8 +542,17 @@ export interface Overview {
 
 // Every agent's summary, in one read for all the overview's cards; with
 // pane, that pane's alone and without its changes (the header's chip).
-export async function fetchOverview(pane?: string): Promise<Overview> {
-  const q = pane === undefined ? '' : `?pane=${encodeURIComponent(pane)}`
+// limits: this browser shows plan limits, so the server may ask the
+// providers when its kept numbers are due (never sent with plan limits off).
+export async function fetchOverview(
+  pane?: string,
+  limits = false,
+): Promise<Overview> {
+  const params = [
+    ...(pane === undefined ? [] : [`pane=${encodeURIComponent(pane)}`]),
+    ...(limits ? ['limits=1'] : []),
+  ]
+  const q = params.length ? `?${params.join('&')}` : ''
   const res = await fetch(`${apiBase()}/overview${q}`, {
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   })

@@ -70,7 +70,7 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   A Claude pane gets the `accountKey` of its config dir's account (`claudeAccountKey`, prefix
   `claude-dir`) only when that account is in `accounts`. The panes' summaries read no file beyond
   the transcript, and nothing is written; the logins plan limits read are read only after the
-  consent, outside this request. `?pane=<id>` (the header's usage chip) reads
+  consent, outside this request, and only for a request with `?limits=1`. `?pane=<id>` (the header's usage chip) reads
   that pane alone and queues no changes for it; `sessionUsage` (a session's token total, its
   subagents' share and the estimated cost) comes only from a background worker that reads one
   session at a time as `GET .../agent/usage` does (see Agent usage and cost), every 15 s at most,
@@ -122,7 +122,9 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     place below and the risks. It is `<stateDir>/plan-limits/consent.json` (`writeStateFile`):
     `enabled`, `at`, a random salt and the HMACs of the confirmed pane directories, never a path; who
     changed it goes to an `audit: plan_limits_consent` line, never into the file. Off forgets every
-    confirm and every reading. `start --fresh` and `uninstall` remove the file (`revokePlanLimitsConsent`);
+    confirm and every reading, but keeps when each account was last asked, refreshed and told to
+    wait: turning it on again asks no provider within 15 minutes of the last request, and an answer
+    that arrives after the consent was taken back is dropped. `start --fresh` and `uninstall` remove the file (`revokePlanLimitsConsent`);
     `uninstall --purge` removes the state dir.
   - Directories come from the server only, never a client: the default ones (`CLAUDE_CONFIG_DIR` and
     `CODEX_HOME` of the shell running `start`, saved in the config; else `~/.claude`, `~/.codex`) and
@@ -150,8 +152,11 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     at most, the default TLS; never into a log, an `audit:` line, argv or a response. termote never
     renews a token and never writes a login file: an expired `expiresAt` sends nothing; a 401/403 reads
     as `expired` and sends nothing again until the login file's mtime changes or a client refreshes;
-    a 429 waits `Retry-After`, 5 minutes at least. Reads happen only when a client asks for the
-    overview, every 5 minutes per account at most; a refresh reads each account once a minute at most.
+    a 429 waits `Retry-After`, 5 minutes at least. A provider is asked only when a client that shows the
+    limits asks for the overview with `?limits=1` (the PWA sends it only while Settings > Plan limits is
+    not off, from a visible page; the sidebar chip polls nothing while off), every 15 minutes per
+    account at most (`planRefreshEvery`); any other read of the overview, and the GET, get only what is
+    kept. Turning the consent on starts the first reads; a refresh reads each account once a minute at most.
     A read scheduled before the consent was taken back reads nothing (`mayRead`). Account keys are
     HMACs with the process-lifetime key, never a path; no response carries a token or an account id;
     the email goes to a full client of this server only (not to a view-only one, not through the

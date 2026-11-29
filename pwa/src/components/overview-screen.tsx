@@ -7,6 +7,7 @@ import { useIsMobile, useMediaQuery } from '../hooks/use-media-query'
 import { ENTER_FROM, useNewKeys } from '../hooks/use-new-keys'
 import { NOW_TICK, useNow } from '../hooks/use-now'
 import { LEAVE_TO, usePresenceList } from '../hooks/use-presence-list'
+import { useSettings } from '../hooks/use-settings'
 import { useUsageSummary } from '../hooks/use-usage-summary'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
@@ -133,7 +134,11 @@ export function OverviewScreen({
     () => visibleGroups(allGroups, hiddenGroupIds),
     [allGroups, hiddenGroupIds],
   )
-  const overview = useAgentOverview(pollInterval)
+  const { settings } = useSettings()
+  const overview = useAgentOverview(
+    pollInterval,
+    settings.planLimitsMode !== 'off',
+  )
   const activity = useActivityLog(pollInterval)
   // Every session's tokens, today and in the last 7 days
   const usage = useUsageSummary()

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const { mockFetchOverview } = vi.hoisted(() => ({ mockFetchOverview: vi.fn() }))
 vi.mock('./use-mux-api', async (orig) => ({
   ...(await orig<typeof import('./use-mux-api')>()),
-  fetchOverview: () => mockFetchOverview(),
+  fetchOverview: (...a: unknown[]) => mockFetchOverview(...a),
 }))
 
 import {
@@ -59,6 +59,23 @@ describe('useAgentOverview', () => {
       vi.advanceTimersByTime(OVERVIEW_POLL * 3)
     })
     expect(mockFetchOverview).toHaveBeenCalledTimes(2)
+  })
+
+  it('asks for the plan limits only while its readers show them', async () => {
+    mockFetchOverview.mockResolvedValue(page('one'))
+    const off = renderHook(() => useAgentOverview(OVERVIEW_POLL))
+    await act(async () => {})
+    expect(mockFetchOverview).toHaveBeenLastCalledWith(undefined, false)
+    off.unmount()
+    const on = renderHook(() => useAgentOverview(OVERVIEW_POLL, true))
+    await act(async () => {})
+    expect(mockFetchOverview).toHaveBeenLastCalledWith(undefined, true)
+    on.unmount()
+    resetAgentOverview()
+    const again = renderHook(() => useAgentOverview(OVERVIEW_POLL))
+    await act(async () => {})
+    expect(mockFetchOverview).toHaveBeenLastCalledWith(undefined, false)
+    again.unmount()
   })
 
   it('keeps the accounts, none when the server sends none', async () => {

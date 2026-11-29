@@ -1584,8 +1584,10 @@ the provider's usage API with the user's own login (`plan_limits_claude.go`: `.c
 the macOS Keychain, `api.anthropic.com/api/oauth/usage`; `plan_limits_codex.go`: `auth.json`,
 `chatgpt.com/backend-api/wham/usage`); Codex without the API keeps its transcript's limits. The
 directories are the defaults `start` saved (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`) and those the panes'
-agents run with, each pane one read only after its own confirm. Reads start from an overview request,
-every 5 minutes per account at most, in the background; the token is read for each request and
+agents run with, each pane one read only after its own confirm. Reads start only from an overview
+request with `?limits=1` (the PWA sends it only while plan limits are not off in that browser), every
+15 minutes per account at most (`planRefreshEvery`), in the background; any other read gets what is
+kept, and a refresh asks at once (once a minute at most). The token is read for each request and
 dropped. The status line source (`statusline.go`, `cli_statusline.go`): the PWA puts
 `<stableExe> statusline` in Claude Code's `statusLine`, keeping the original in
 `<stateDir>/plan-limits/statusline.json`; the hook runs the original and posts the normalized
