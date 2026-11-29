@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { pageTitle, WAITING_MARK } from './page-title'
+import { agentTitle, pageTitle, WAITING_MARK } from './page-title'
 
 describe('pageTitle', () => {
   it('is the app name alone with nothing open', () => {
@@ -22,5 +22,22 @@ describe('pageTitle', () => {
       `${WAITING_MARK} Tab 5 — Termote`,
     )
     expect(pageTitle({ waiting: true })).toBe(`${WAITING_MARK} Termote`)
+  })
+})
+
+describe('agentTitle', () => {
+  it('is the task an agent named, without its spinner or mark', () => {
+    expect(agentTitle({ hasAgent: true, title: '✳ Fix the login bug' })).toBe(
+      'Fix the login bug',
+    )
+    expect(agentTitle({ hasAgent: true, title: '⠐ Fix it' })).toBe('Fix it')
+    expect(agentTitle({ hasAgent: true, title: 'Plain' })).toBe('Plain')
+  })
+
+  it('is none for a shell, a pane with no title or only a mark', () => {
+    expect(agentTitle(undefined)).toBeUndefined()
+    expect(agentTitle({ hasAgent: false, title: 'me@box: ~' })).toBeUndefined()
+    expect(agentTitle({ hasAgent: true })).toBeUndefined()
+    expect(agentTitle({ hasAgent: true, title: '✳ ' })).toBeUndefined()
   })
 })

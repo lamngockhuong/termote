@@ -718,16 +718,21 @@ func applyTmuxPanes(groups []tmuxGroup, windows map[tmuxWindowKey][]tmuxPaneInfo
 	}
 }
 
-// tmuxPaneNameFormat is every pane's id and name (tmuxPaneNameOption),
-// the name after its length in bytes (#{n:}): any process on the server can
-// set the option, to a value holding ':' or a newline, so the reply is read
-// by that length, never split into lines.
-const tmuxPaneNameFormat = "#{pane_id}:#{n:@termote-name}:#{@termote-name}"
+// tmuxPaneNameFormat is every pane's id, name (tmuxPaneNameOption) and
+// title (the one its program sets, OSC 0/2), each after its length in bytes
+// (#{n:}): any process on the server can set the option, and the program in
+// the pane its title, to a value holding ':' or a newline, so the reply is
+// read by those lengths, never split into lines.
+const tmuxPaneNameFormat = "#{pane_id}:#{n:@termote-name}:#{@termote-name}#{n:pane_title}:#{pane_title}"
 
-// listTmuxPaneNames reads every named pane's name, by %N. nil where panes
-// cannot be named (tmuxCanNamePanes) and on a failure: the panes show
-// without names.
-func listTmuxPaneNames(ctx context.Context) map[string]string {
+// tmuxPaneText is a pane's name and title, as tmuxPaneNameFormat reports
+// them, each through cleanPaneName.
+type tmuxPaneText struct{ name, title string }
+
+// listTmuxPaneNames reads every pane's name and title, by %N. nil where
+// panes cannot be named (tmuxCanNamePanes) and on a failure: the panes show
+// without names and titles.
+func listTmuxPaneNames(ctx context.Context) map[string]tmuxPaneText {
 	if !tmuxCanNamePanes(ctx) {
 		return nil
 	}
@@ -737,28 +742,37 @@ func listTmuxPaneNames(ctx context.Context) map[string]string {
 	if err != nil {
 		return nil
 	}
-	return parseTmuxPaneNames(out)
+	host, _ := os.Hostname()
+	return parseTmuxPaneNames(out, host)
 }
 
-// parseTmuxPaneNames reads tmuxPaneNameFormat output into the names of the
-// panes that have one. It stops at the first entry it cannot read, keeping
-// those before it.
-func parseTmuxPaneNames(out []byte) map[string]string {
-	names := map[string]string{}
+// parseTmuxPaneNames reads tmuxPaneNameFormat output into the name and title
+// of the panes that have one. A title that is host, tmux's own until the
+// program sets one, names nothing and is dropped. It stops at the first entry
+// it cannot read, keeping those before it.
+func parseTmuxPaneNames(out []byte, host string) map[string]tmuxPaneText {
+	texts := map[string]tmuxPaneText{}
 	for b := out; len(b) > 0; {
 		id, rest, ok := bytes.Cut(b, []byte(":"))
 		if !ok || !tmuxPaneIDRe.Match(id) {
 			break
 		}
-		n, rest, ok := bytes.Cut(rest, []byte(":"))
-		size, err := strconv.Atoi(string(n))
-		if !ok || err != nil || !tmuxIndexRe.Match(n) || size > len(rest) {
+		name, rest, ok := cutSized(rest)
+		if !ok {
 			break
 		}
-		if name := cleanPaneName(string(rest[:size])); name != "" {
-			names[string(id)] = name
+		title, rest, ok := cutSized(rest)
+		if !ok {
+			break
 		}
-		b = bytes.TrimPrefix(rest[size:], []byte("\r"))
+		t := tmuxPaneText{name: cleanPaneName(name), title: cleanPaneName(title)}
+		if t.title == host {
+			t.title = ""
+		}
+		if t != (tmuxPaneText{}) {
+			texts[string(id)] = t
+		}
+		b = bytes.TrimPrefix(rest, []byte("\r"))
 		if len(b) > 0 {
 			if b[0] != '\n' {
 				break
@@ -766,19 +780,30 @@ func parseTmuxPaneNames(out []byte) map[string]string {
 			b = b[1:]
 		}
 	}
-	return names
+	return texts
 }
 
-// attachTmuxPaneNames gives each pane listed with a %N its name.
-func attachTmuxPaneNames(groups []tmuxGroup, names map[string]string) {
-	if len(names) == 0 {
+// cutSized reads "<n>:<n bytes>" off the front of b.
+func cutSized(b []byte) (string, []byte, bool) {
+	n, rest, ok := bytes.Cut(b, []byte(":"))
+	size, err := strconv.Atoi(string(n))
+	if !ok || err != nil || !tmuxIndexRe.Match(n) || size > len(rest) {
+		return "", nil, false
+	}
+	return string(rest[:size]), rest[size:], true
+}
+
+// attachTmuxPaneNames gives each pane listed with a %N its name and title.
+func attachTmuxPaneNames(groups []tmuxGroup, texts map[string]tmuxPaneText) {
+	if len(texts) == 0 {
 		return
 	}
 	for gi := range groups {
 		for ti := range groups[gi].Tabs {
 			panes := groups[gi].Tabs[ti].Panes
 			for pi := range panes {
-				panes[pi].Name = names[panes[pi].ID]
+				t := texts[panes[pi].ID]
+				panes[pi].Name, panes[pi].Title = t.name, t.title
 			}
 		}
 	}

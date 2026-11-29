@@ -178,7 +178,7 @@ import {
   openInWindow,
   openMachineInWindow,
 } from './utils/open-window'
-import { pageTitle } from './utils/page-title'
+import { agentTitle, pageTitle } from './utils/page-title'
 import { loadPaneView, savePaneView } from './utils/pane-view'
 import { pickGroupTab } from './utils/pick-group-tab'
 import { isApplePlatform } from './utils/platform'
@@ -1921,19 +1921,24 @@ export default function App({
   }, [shownLink, showToast, t])
   // The page's title: a focus window is named for its file, or its tab, among
   // the others; the main window for its open tab and an agent waiting on you
-  // (pageTitle setting), and either for another machine open.
+  // (pageTitle setting), and either for another machine open. A tab whose
+  // open pane runs an agent goes by the task the agent named.
   const tabKnown = sessions.some((s) => s.id === activeSession.id)
+  const tabTitle =
+    agentTitle(
+      activeSession.panes?.find((p) => p.id === activeSession.paneId),
+    ) ?? activeSession.name
   const titleTarget = focus
     ? overviewOpen
       ? t('shell.focus.overview')
       : focusFile && linkView === focusFile.view
         ? focusFile.file.slice(focusFile.file.lastIndexOf('/') + 1)
-        : activeSession.name
+        : tabTitle
     : settings.pageTitle
       ? overviewOpen
         ? t('shell.focus.overview')
         : tabKnown
-          ? activeSession.name
+          ? tabTitle
           : undefined
       : undefined
   const title = pageTitle({
