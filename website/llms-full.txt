@@ -3289,11 +3289,19 @@ It closes the job’s tab and removes the worktree, through the same calls as th
 
 * the job was started from the orchestrator’s own pane, and is in review or finished;
 * its agent is at rest (not working, no dialog, nothing in the background) and its last turn was read; an agent that exited leaves a shell, which closes too;
-* nothing else runs in the tab, and no other tab or workspace works in the worktree;
+* nothing else runs in the tab, and no other workspace works in the worktree (other tabs of the worktree’s own workspace are below);
 * the job’s start made the worktree (one you had before is left to you);
 * the worktree has no uncommitted or untracked change, its commits are on the remote (the pushed branch or any other branch of that remote, so a branch with no commit of its own passes) or are the head of a merged pull request, and every `.env` file git ignores there is the same, byte for byte, as the one at the same path in the repository’s main checkout.
 
-When a `.env` file is only in the worktree, or differs from the main checkout’s, the command is refused and names the files (never their contents). The job’s details in the PWA then show them: with **Review files** you confirm that they are deleted, and the job is cleaned up there as the orchestrator asked; **Dismiss** drops the request. Only a browser signed in with the password or a paired device can confirm; the orchestrator’s own command has no way to skip the check.
+When the worktree’s workspace has other tabs, the command is refused and names them. Termote offers to close a tab only when every pane in it is a shell waiting at an empty prompt; a tab that runs a program or an agent, or whose prompt holds a typed command (or one termote cannot read as empty, such as a prompt that starts with its mark), refuses the cleanup and is yours to close. The orchestrator asks you about the tabs it named and, with your yes, runs the command again with exactly those:
+
+```bash
+termote agents job finish <id> --close --remove-worktree --close-tabs <key>,<key>
+```
+
+A tab opened or replaced after your yes refuses the cleanup and nothing closes, so the orchestrator asks again. Each tab is checked again right before it closes, and the cleanup stops at one that runs a program by then. Closing an idle shell loses only what it printed. The job’s details in the PWA show the same tabs: **Review tabs** confirms them there, and the job is cleaned up as the orchestrator asked.
+
+When a `.env` file is only in the worktree, or differs from the main checkout’s, the command is refused and names the files (never their contents). The job’s details in the PWA then show them: with **Review files** you confirm that they are deleted, and the job is cleaned up there as the orchestrator asked (**Review tabs and files** when tabs wait too, answering both at once); **Dismiss** drops the request. Only a browser signed in with the password or a paired device can confirm; the orchestrator’s own command has no way to skip the check.
 
 Files git ignores in the worktree (local databases, `node_modules`, build output) are removed with it. The branch is deleted only when a merged pull request of the job has the worktree’s head; otherwise it stays and the command says why. A remove that fails after the tab closed says so; the same command run again removes the rest. On psmux and herdr-core termote cannot tell which pane the command runs in, so it refuses: close the tab and remove the worktree in the PWA.
 

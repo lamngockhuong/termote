@@ -506,6 +506,10 @@ trong số đó là orchestrator.
       check lỗi gửi từ phần chi tiết tới được ô nhập của agent
 - [ ] `job finish <id> --close --remove-worktree` bị từ chối khi worktree còn thay đổi chưa commit
       hoặc commit chưa push; push xong thì nó đóng tab, xoá worktree và job thành done
+- [ ] Workspace của worktree có thêm tab thứ hai là shell đang chờ ở dấu nhắc: `job finish` bị từ
+      chối và nêu tên cùng key của tab đó; chạy lại với `--close-tabs <key>` thì đóng cả hai tab và
+      xoá worktree. Thay cho `--close-tabs`, nút **Xem các tab** trong phần chi tiết của job xác nhận
+      đúng các tab đó. Tab đó đang chạy `sleep 600` thì bị từ chối và không đóng gì
 - [ ] `jobs prune --dry-run` chỉ liệt kê job đã kết thúc, và không xoá gì
 
 ### Số liệu máy chủ

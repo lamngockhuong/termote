@@ -493,6 +493,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/job_identity.go`                          | A job's agent: activity key + pid and start time, or session   |
 | `server/job_finish.go`                            | `/api/mux/jobs/{id}/finish`: checks, locks, close, remove      |
 | `server/job_finish_git.go`                        | A job's worktree: clean, pushed or merged; branch delete       |
+| `server/job_finish_tabs.go`                       | Idle shell tabs a confirmed finish closes with the worktree    |
 | `server/job_grants.go`                            | Grants to answer dialogs: made only from a signed-in browser   |
 | `server/job_pr.go`                                | A job's pull requests: summary, failing set, pins              |
 | `server/gh_runner.go`                             | The only `gh` call: env, `--repo`, budget, error codes         |

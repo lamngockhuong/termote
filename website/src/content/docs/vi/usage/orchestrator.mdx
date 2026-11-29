@@ -367,17 +367,35 @@ là không đóng gì:
 - việc được giao từ chính pane của orchestrator, và đang chờ xem lại hoặc đã kết thúc;
 - agent của việc đang nghỉ (không làm, không chờ hộp thoại, không còn gì chạy nền) và lượt cuối của
   nó đã được đọc; agent đã thoát thì còn lại shell, shell đó cũng được đóng;
-- trong tab không còn gì khác đang chạy, và không có tab hay workspace nào khác làm việc trong worktree;
+- trong tab không còn gì khác đang chạy, và không có workspace nào khác làm việc trong worktree (các
+  tab khác trong chính workspace của worktree được nói ở dưới);
 - lần mở agent của việc đã tạo worktree đó (worktree bạn có từ trước thì để bạn tự quyết);
 - worktree không có thay đổi chưa commit hay file chưa theo dõi, các commit đã có trên remote (nhánh
   đã push hoặc bất kỳ nhánh nào khác của remote đó, nên nhánh chưa có commit riêng vẫn qua) hoặc là
   head của một pull request đã merge, và mọi file `.env` mà git bỏ qua trong đó đều giống từng byte
   với file cùng đường dẫn trong main checkout của repository.
 
+Khi workspace của worktree còn tab khác, lệnh bị từ chối và nêu tên các tab đó. Termote chỉ đề nghị
+đóng một tab khi mọi pane trong tab là shell đang chờ ở dấu nhắc trống; tab đang chạy chương trình
+hay agent, hoặc có lệnh gõ dở ở dấu nhắc (hay dấu nhắc mà termote không nhận ra là trống, chẳng hạn
+dấu nhắc bắt đầu bằng ký hiệu của nó), sẽ chặn việc dọn và bạn tự đóng tab đó. Orchestrator hỏi bạn về
+các tab nó vừa nêu, và khi bạn đồng ý thì chạy lại lệnh với đúng các tab ấy:
+
+```bash
+termote agents job finish <id> --close --remove-worktree --close-tabs <key>,<key>
+```
+
+Nếu sau khi bạn đồng ý có tab mới được mở hoặc tab bị thay thế, lệnh bị từ chối và không đóng gì, nên
+orchestrator hỏi lại bạn. Mỗi tab được kiểm tra lại ngay trước khi đóng; tab nào lúc đó đang chạy
+chương trình thì việc dọn dừng ở đấy. Đóng một shell đang chờ chỉ mất phần nó đã in ra. Phần chi tiết
+của việc trong PWA cũng hiện các tab này: bấm **Xem các tab** để xác nhận ngay ở đó, và việc được dọn
+như orchestrator yêu cầu.
+
 Khi một file `.env` chỉ có trong worktree, hoặc khác với bản trong main checkout, lệnh bị từ chối và
 nêu tên các file đó (không bao giờ nêu nội dung). Phần chi tiết của việc trong PWA khi đó hiện danh
-sách: bấm **Xem các file** để xác nhận xóa chúng, và việc được dọn ngay ở đó như orchestrator yêu cầu;
-**Bỏ qua** hủy yêu cầu. Chỉ trình duyệt đã đăng nhập bằng mật khẩu hoặc thiết bị đã ghép mới xác nhận
+sách: bấm **Xem các file** để xác nhận xóa chúng, và việc được dọn ngay ở đó như orchestrator yêu cầu
+(khi có cả tab đang chờ thì nút là **Xem các tab và file**, một lần xác nhận cho cả hai); **Bỏ qua**
+hủy yêu cầu. Chỉ trình duyệt đã đăng nhập bằng mật khẩu hoặc thiết bị đã ghép mới xác nhận
 được; lệnh của orchestrator không có cách nào bỏ qua bước kiểm tra này.
 
 Các file git bỏ qua trong worktree (cơ sở dữ liệu cục bộ, `node_modules`, kết quả build) bị xóa theo.
