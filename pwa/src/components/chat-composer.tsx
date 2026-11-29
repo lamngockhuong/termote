@@ -31,6 +31,7 @@ import {
   AgentRequestError,
   type PromptTemplate,
   sendAgentMessage,
+  type TranscriptEntry,
 } from '../hooks/use-mux-api'
 import { usePromptTemplates } from '../hooks/use-prompt-templates'
 import { useSettings } from '../hooks/use-settings'
@@ -106,6 +107,22 @@ interface Notice {
   terminal?: boolean
   // Offer to clear the terminal's draft and send this message instead
   replace?: boolean
+  // A queued message: the id of the user's last message when it was sent
+  // ('' for none). A newer one is the agent taking it, and the notice goes.
+  queuedAfter?: string
+}
+
+// The id of the last message the user said ('' for none): a queued message
+// becomes one once the agent takes it from its queue. A user row of tool
+// results only is the agent's (chatSide).
+function lastUserId(entries: TranscriptEntry[]) {
+  for (let i = entries.length - 1; i >= 0; i--) {
+    const e = entries[i]
+    if (e.role === 'user' && e.parts.some((p) => p.kind !== 'tool')) {
+      return e.id
+    }
+  }
+  return ''
 }
 
 // What to tell the user when the server refuses a message: by its code, or
@@ -218,6 +235,15 @@ export function ChatComposer({
     hasChatSelection(paneId),
   )
   const [notice, setNotice] = useState<Notice | null>(null)
+  const userId = lastUserId(t.entries)
+  const userIdRef = useRef(userId)
+  userIdRef.current = userId
+  // "Queued" holds only until the agent has taken the message
+  useEffect(() => {
+    setNotice((n) =>
+      n?.queuedAfter !== undefined && n.queuedAfter !== userId ? null : n,
+    )
+  }, [userId])
   // A message waiting for the user to confirm it (/exit)
   const [confirming, setConfirming] = useState<string | null>(null)
   const limitId = useId()
@@ -410,6 +436,8 @@ export function ChatComposer({
     }
     setSending(true)
     setNotice(null)
+    // Before the send: the agent can take the message before it answers
+    const queuedAfter = userIdRef.current
     try {
       const { queued } = await sendAgentMessage(
         paneId,
@@ -419,10 +447,12 @@ export function ChatComposer({
         imageAt,
         replaceDraft,
       )
-      if (queued) {
+      // Taken already while the send came back: nothing left to say
+      if (queued && userIdRef.current === queuedAfter) {
         setNotice({
           variant: 'info',
           text: translate('chat.composer.queued', { agent }),
+          queuedAfter,
         })
       }
       setText('')
@@ -744,6 +774,7 @@ export function ChatComposer({
       {uploadsOn && (
         <IconButton
           aria-label={translate('chat.composer.attach')}
+          title={translate('chat.composer.attach')}
           disabled={sending || images.full}
           onClick={attach}
         >
@@ -753,6 +784,7 @@ export function ChatComposer({
       {templatesOn && (
         <IconButton
           aria-label={translate('chat.composer.templates')}
+          title={translate('chat.composer.templates')}
           aria-haspopup="dialog"
           disabled={sending}
           onClick={() => setPickerOpen(true)}
@@ -833,12 +865,17 @@ export function ChatComposer({
       t.refresh()
     }
   }
+  // Filled red beside Send, so it reads as the button to press while the
+  // agent works; Send keeps its place and still queues a message.
+  const stopLabel = translate(
+    halt.stopping ? 'chat.composer.stopping' : 'chat.composer.stop',
+    { agent },
+  )
   const stopButton = stopShown && (
     <IconButton
-      aria-label={translate(
-        halt.stopping ? 'chat.composer.stopping' : 'chat.composer.stop',
-        { agent },
-      )}
+      variant="dangerSolid"
+      aria-label={stopLabel}
+      title={stopLabel}
       aria-busy={halt.stopping}
       disabled={halt.stopping}
       onClick={() => void stop()}
@@ -849,6 +886,7 @@ export function ChatComposer({
   const sendButton = (
     <IconButton
       aria-label={translate('chat.composer.send')}
+      title={translate('chat.composer.send')}
       variant="primary"
       disabled={!canSend}
       onClick={() => send()}

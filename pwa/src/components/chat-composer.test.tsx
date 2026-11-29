@@ -6,6 +6,7 @@ import {
   type AgentCommand,
   type AgentPrompt,
   AgentRequestError,
+  type TranscriptEntry,
 } from '../hooks/use-mux-api'
 import { requestDraftInsert } from '../utils/chat-draft'
 import {
@@ -24,6 +25,7 @@ import { byteLength, ChatComposer, MAX_MESSAGE_BYTES } from './chat-composer'
 const transcript = {
   cursor: 'cur1' as string | undefined,
   status: 'idle' as string | undefined,
+  entries: [] as TranscriptEntry[],
   refresh: vi.fn(),
 }
 const mockAnswerPrompt = vi.fn(() => Promise.resolve())
@@ -56,7 +58,7 @@ vi.mock('../hooks/use-agent-prompt', () => ({
 }))
 vi.mock('../hooks/use-agent-transcript', () => ({
   useAgentTranscript: () => ({
-    entries: [],
+    entries: transcript.entries,
     loaded: true,
     loadingOlder: false,
     cursor: transcript.cursor,
@@ -155,6 +157,7 @@ beforeEach(() => {
   sessionStorage.clear()
   transcript.cursor = 'cur1'
   transcript.status = 'idle'
+  transcript.entries = []
   promptStore.prompt = null
   promptStore.loaded = true
   promptStore.background = undefined
@@ -2011,6 +2014,51 @@ describe('ChatComposer while the agent works', () => {
     )
   })
 
+  it('says queued only until the agent takes the message', async () => {
+    const said = (id: string, text: string): TranscriptEntry => ({
+      id,
+      role: 'user',
+      parts: [{ kind: 'text', text }],
+    })
+    transcript.status = 'working'
+    transcript.entries = [said('u1', 'first')]
+    mockSend.mockResolvedValueOnce({ queued: true })
+    const { rerender } = render(<ChatComposer {...props()} />)
+    type('next step')
+    await send()
+    expect(screen.getByRole('status')).toHaveTextContent('Queued')
+    // A tool result on the user's side is not the message taken
+    transcript.entries = [
+      ...transcript.entries,
+      { id: 'r', role: 'user', parts: [{ kind: 'tool', result: 'ok' }] },
+    ]
+    rerender(<ChatComposer {...props()} />)
+    expect(screen.getByRole('status')).toHaveTextContent('Queued')
+    transcript.entries = [...transcript.entries, said('u2', 'next step')]
+    rerender(<ChatComposer {...props()} />)
+    expect(screen.queryByText(/Queued/)).toBeNull()
+  })
+
+  it('says nothing queued once the agent took it before the send came back', async () => {
+    transcript.status = 'working'
+    let finish = () => {}
+    mockSend.mockImplementationOnce(
+      () =>
+        new Promise((r) => {
+          finish = () => r({ queued: true })
+        }),
+    )
+    const { rerender } = render(<ChatComposer {...props()} />)
+    type('next step')
+    await send()
+    transcript.entries = [
+      { id: 'u2', role: 'user', parts: [{ kind: 'text', text: 'next step' }] },
+    ]
+    rerender(<ChatComposer {...props()} />)
+    await act(async () => finish())
+    expect(screen.queryByText(/Queued/)).toBeNull()
+  })
+
   it('a queued command that opens a screen keeps the Chat view', async () => {
     transcript.status = 'working'
     mockSend.mockResolvedValueOnce({ queued: true })
@@ -2096,6 +2144,16 @@ describe('ChatComposer Stop', () => {
     transcript.cursor = undefined
     rerender(<ChatComposer {...working()} />)
     expect(stopButton()).toBeNull()
+  })
+
+  it('stands out filled red before Send, which stays to queue a message', () => {
+    render(<ChatComposer {...working()} />)
+    const stop = stopButton() as HTMLElement
+    expect(stop).toHaveClass('bg-danger')
+    const send = screen.getByRole('button', { name: 'Send' })
+    expect(
+      stop.compareDocumentPosition(send) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
   })
 
   it('none while only background work is left, kept while stopping', async () => {

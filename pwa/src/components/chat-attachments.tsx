@@ -65,6 +65,7 @@ export function ChatAttachments({
             <button
               type="button"
               aria-label={t('chat.attach.remove', { n })}
+              title={t('chat.attach.remove', { n })}
               disabled={disabled}
               onClick={() => onRemove(a.key)}
               className="absolute top-0 right-0 flex size-6 items-center justify-center rounded-bl-control bg-surface/90 text-fg disabled:opacity-50"

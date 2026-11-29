@@ -3,7 +3,7 @@ import { useRef, useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { TranscriptEntry, TranscriptPart } from '../hooks/use-mux-api'
 import { tFor } from '../i18n/i18n-context'
-import { stepLine } from './chat-tool-card'
+import { SkillChip, stepLine, ToolStep } from './chat-tool-card'
 import {
   chatItems,
   hasPending,
@@ -93,6 +93,54 @@ describe('chatItems', () => {
       ],
     }
     expect(chatItems([many])).toEqual([{ kind: 'run', start: 0, end: 1 }])
+  })
+})
+
+describe('skill runs', () => {
+  const skill = (id: string, more?: Partial<TranscriptPart>) =>
+    tool(id, { tool: 'Skill', input: 'ak-cook', ...more })
+
+  it('stay out of a run, between the runs around them', () => {
+    const entries = [bash('1', 'a'), skill('s'), bash('2', 'b')]
+    expect(chatItems(entries)).toEqual([
+      { kind: 'run', start: 0, end: 1 },
+      { kind: 'entry', index: 1 },
+      { kind: 'run', start: 2, end: 3 },
+    ])
+    // One the call of which is in an earlier part folds as any result
+    const orphan = skill('o', { orphan: true })
+    expect(chatItems([orphan])).toEqual([{ kind: 'run', start: 0, end: 1 }])
+  })
+
+  it('show the skill in a chip, its args a tap away', () => {
+    const part = skill('s', {
+      detail: { description: 'Make the Stop button stand out' },
+    }).parts[0]
+    render(<ToolStep part={part} steps />)
+    const chip = screen.getByRole('button', { name: /ak-cook.*Skill invoked/ })
+    expect(chip).toHaveAttribute('title', 'Make the Stop button stand out')
+    expect(screen.queryByText('Make the Stop button stand out')).toBeNull()
+    fireEvent.click(chip)
+    expect(chip).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByText('Make the Stop button stand out')).toBeVisible()
+  })
+
+  it('a failed skill opens to why it failed', () => {
+    const part = skill('s', { isError: true, result: 'Unknown skill: ak-cok' })
+      .parts[0]
+    render(<SkillChip part={part} />)
+    const chip = screen.getByRole('button', { name: /ak-cook.*failed/ })
+    fireEvent.click(chip)
+    expect(screen.getByText('Unknown skill: ak-cok')).toBeVisible()
+  })
+
+  it('a skill without args is a chip alone, a failed one says so', () => {
+    const part = skill('s', { isError: true, result: '' }).parts[0]
+    const { container } = render(<SkillChip part={part} />)
+    expect(screen.queryByRole('button')).toBeNull()
+    expect(container.querySelector('[data-skill="ak-cook"]')).toHaveTextContent(
+      'ak-cookSkill invokedfailed',
+    )
   })
 })
 

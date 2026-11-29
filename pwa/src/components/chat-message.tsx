@@ -21,7 +21,13 @@ import { userMessageTokens } from '../utils/user-message-tokens'
 import { CopyButton } from './chat-copy-button'
 import { FileRef } from './chat-file-link'
 import { ChatImageContext } from './chat-image-viewer'
-import { STEP_ROW, ToolCard, ToolStep, toolDot } from './chat-tool-card'
+import {
+  isSkillCall,
+  STEP_ROW,
+  ToolCard,
+  ToolStep,
+  toolDot,
+} from './chat-tool-card'
 import { CodeFence } from './fenced-code'
 
 // One entry of an agent's transcript. Agent text is untrusted (a prompt
@@ -528,9 +534,9 @@ export const ChatMessage = memo(function ChatMessage({
     )
   }
   const last = entry.parts.length - 1
-  const onlySteps = entry.parts.every(
-    (p) => p.kind === 'tool' || p.kind === 'thinking',
-  )
+  const onlySteps =
+    entry.parts.every((p) => p.kind === 'tool' || p.kind === 'thinking') &&
+    !entry.parts.some(isSkillCall)
   const answer = entry.parts
     .filter((p) => p.kind === 'text' && p.text)
     .map((p) => p.text)

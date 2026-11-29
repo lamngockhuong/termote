@@ -44,7 +44,9 @@ Cài từ đầu? Làm theo bài [Điều khiển Claude Code từ điện tho�
   đang đọc phía trên, nhóm chờ đến khi bạn quay lại cuối, còn nhóm bạn đã bấm hoặc focus vào thì giữ
   nguyên trạng thái mở. Chạm vào dòng đó thì nhóm gập ngay; chạm lần nữa thì mở toàn bộ các bước
   của nhóm. Khi mở, mỗi bước là một dòng, ví dụ `Đã chạy npm test`, chạm vào thì hiện
-  thẻ đầy đủ của bước đó.
+  thẻ đầy đủ của bước đó. Skill mà Claude Code chạy không bao giờ bị gập vào nhóm: nó hiện giữa các
+  nhóm thành một chip ghi tên skill và `Đã kích hoạt skill`, để bạn thấy skill nào đang dẫn lượt
+  này và kịp dừng nếu agent chọn sai. Chạm vào chip thì thấy skill được giao làm gì.
 - Lượt mới hiện ra trong khoảng hai giây. Sau `/clear` hoặc khi resume, view chuyển sang phiên mới
   và không trộn hai phiên với nhau.
 - Trong lúc một lượt đang chạy, một dòng dưới cuộc hội thoại hiện đúng những gì dòng trạng thái
@@ -116,7 +118,8 @@ hoặc 4 KB. Không có gì được gửi đi cho tới khi bạn bấm gửi.
 
 Termote chỉ gửi khi màn hình cho thấy ô nhập của Claude Code đang trống. Lúc Claude Code đang
 chạy, tin vẫn được gửi: Claude Code xếp nó vào hàng đợi của chính nó và đọc khi sẵn sàng, còn view
-Chat báo `Queued: Claude Code reads it when it is ready.` Trong terminal, tin hiện ở dạng đang
+Chat báo `Queued: Claude Code reads it when it is ready.` cho tới khi tin của bạn hiện trong hội
+thoại, tức là lúc Claude Code đã nhận nó. Trong terminal, tin hiện ở dạng đang
 chờ, và bạn sửa được nó ở đó (phím Up). Các trường hợp khác thì tin bị từ chối và pane không nhận
 phím nào:
 
@@ -137,7 +140,8 @@ Lần từ chối nào cần bạn kiểm tra lại đều có nút **Open termi
 
 ### Dừng agent
 
-Khi Claude Code, Codex hoặc OpenCode đang làm việc, cạnh nút gửi có thêm nút **Stop**. Nút này dừng
+Khi Claude Code, Codex hoặc OpenCode đang làm việc, cạnh nút gửi có thêm nút **Stop** màu đỏ; nút
+gửi vẫn ở nguyên chỗ và vẫn đưa tin vào hàng đợi. Nút Stop dừng
 lượt agent đang chạy, như khi bấm Esc trong terminal của nó (OpenCode được dừng qua chính dịch vụ
 của nó, không qua phím nào). Nút không hỏi lại, và hiện trạng thái đang dừng cho tới khi trạng thái
 của agent đổi, lâu nhất 10 giây. Termote chỉ dừng cuộc trò chuyện mà Chat view đang hiện, chỉ khi agent

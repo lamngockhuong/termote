@@ -73,6 +73,7 @@ export default {
   'chat.tool.artifactCreated': 'Created',
   'chat.tool.artifactUpdated': 'Updated',
   'chat.tool.artifactVersion': 'Version {version}',
+  'chat.tool.skillInvoked': 'Skill invoked',
   'chat.diff.none': 'No changes',
   'chat.diff.added_one': 'Added {count} line',
   'chat.diff.added_other': 'Added {count} lines',

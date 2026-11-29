@@ -6,7 +6,12 @@ import type { Translate } from '../i18n/translate'
 import { formatElapsed } from './chat-activity-row'
 import { ChatMessage, chatSide, REVEAL, Step, Time } from './chat-message'
 import { useServerSeconds } from './chat-subagents'
-import { STEP_ROW, type StepKind, stepKind } from './chat-tool-card'
+import {
+  isSkillCall,
+  STEP_ROW,
+  type StepKind,
+  stepKind,
+} from './chat-tool-card'
 
 // The agent's steps one after another (tool calls, thinking), one call
 // alone too, fold into one line saying what they were, so a turn of twenty
@@ -31,12 +36,14 @@ export type ChatItem =
   // Entries [start, end) of the list
   | { kind: 'run'; start: number; end: number }
 
-// An entry holding only steps: a tool call or thinking, on the agent's side
+// An entry holding only steps: a tool call or thinking, on the agent's side.
+// A skill run is not one: it stays shown between runs.
 function isSteps(entry: TranscriptEntry) {
   return (
     chatSide(entry) === 'agent' &&
     entry.parts.length > 0 &&
-    entry.parts.every((p) => p.kind === 'tool' || p.kind === 'thinking')
+    entry.parts.every((p) => p.kind === 'tool' || p.kind === 'thinking') &&
+    !entry.parts.some(isSkillCall)
   )
 }
 

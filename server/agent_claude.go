@@ -409,7 +409,7 @@ func parseClaudeRowAs(line []byte, off int64, sidechain bool) (TranscriptEntry, 
 				}
 				in, _ := b["input"].(map[string]any)
 				e.Parts = append(e.Parts, TranscriptPart{
-					Kind: "tool", Tool: name, ToolID: jsonStr(b["id"]), Input: summarizeToolInput(in),
+					Kind: "tool", Tool: name, ToolID: jsonStr(b["id"]), Input: claudeToolInput(name, in),
 					Detail: claudeToolDetail(name, in),
 				})
 			case "tool_result":
@@ -729,6 +729,17 @@ func toolResultText(content any) string {
 	return ""
 }
 
+// claudeToolInput is a Claude Code call's input in one line: for its Skill
+// tool the skill that ran (its args, sorted first, say only what for).
+func claudeToolInput(name string, in map[string]any) string {
+	if name == "Skill" {
+		if s := strings.TrimSpace(jsonStr(in["skill"])); s != "" {
+			return oneLine(s)
+		}
+	}
+	return summarizeToolInput(in)
+}
+
 // summarizeToolInput turns a tool call's input into one line: the argument
 // that names what the call acts on, else its first string value.
 func summarizeToolInput(in map[string]any) string {
@@ -768,13 +779,19 @@ func summarizeToolInput(in map[string]any) string {
 }
 
 // claudeToolDetail reads what a tool call's card shows: the description the
-// model gave it, a Bash command whole, and the text of Edit, MultiEdit and
-// Write. Edits of a file the Files view would not show without reveal are
-// left out, as its diff is.
+// model gave it (a Skill's args), a Bash command whole, and the text of Edit,
+// MultiEdit and Write. Edits of a file the Files view would not show without
+// reveal are left out, as its diff is.
 func claudeToolDetail(tool string, in map[string]any) *ToolDetail {
 	d := &ToolDetail{}
 	if s := jsonStr(in["description"]); strings.TrimSpace(s) != "" {
 		d.Description = oneLine(s)
+	}
+	// A skill's args say what it was asked to do, as a description would
+	if tool == "Skill" {
+		if s := jsonStr(in["args"]); strings.TrimSpace(s) != "" {
+			d.Description = oneLine(s)
+		}
 	}
 	if tool == "Bash" {
 		if s := strings.TrimSpace(jsonStr(in["command"])); s != "" {
