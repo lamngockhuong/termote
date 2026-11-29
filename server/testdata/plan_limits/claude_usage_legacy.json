@@ -1,0 +1,7 @@
+{
+  "five_hour": {"utilization": 8, "resets_at": "2026-11-29T12:00:00+00:00"},
+  "seven_day": {"utilization": 30, "resets_at": "2026-12-03T08:00:00+00:00"},
+  "seven_day_opus": {"utilization": 55, "resets_at": "2026-12-03T08:00:00+00:00"},
+  "seven_day_sonnet": null,
+  "seven_day_cowork": {"utilization": 1, "resets_at": null}
+}

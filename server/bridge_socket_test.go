@@ -230,13 +230,19 @@ func TestBridgeSocketName(t *testing.T) {
 
 func TestMachineForbiddenPath(t *testing.T) {
 	for p, want := range map[string]bool{
-		"/api/mux/devices":      true,
-		"/api/mux/devicesx":     false,
-		"/api/mux/push":         true,
-		"/api/mux/pushed":       false,
-		"/api/mux/signins/x":    true,
-		"/api/mux/snapshot":     false,
-		"/api/mux/stream-token": false,
+		"/api/mux/devices":                true,
+		"/api/mux/devicesx":               false,
+		"/api/mux/push":                   true,
+		"/api/mux/pushed":                 false,
+		"/api/mux/signins/x":              true,
+		"/api/mux/snapshot":               false,
+		"/api/mux/stream-token":           false,
+		"/api/mux/plan-limits":            true,
+		"/api/mux/plan-limits/consent":    true,
+		"/api/mux/plan-limits/statusline": true,
+		"/api/mux/plan-limits/refresh":    true,
+		"/api/mux/plan-limits/report":     true,
+		"/api/mux/plan-limitsx":           false,
 	} {
 		if got := machineForbiddenPath(p); got != want {
 			t.Errorf("machineForbiddenPath(%q) = %v", p, got)

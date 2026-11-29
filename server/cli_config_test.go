@@ -454,3 +454,40 @@ func TestServeConfigFromSavedAllowPaths(t *testing.T) {
 		t.Fatalf("AllowPaths not passed to serve: %+v", cfg.Places)
 	}
 }
+
+// start saves the shell's CLAUDE_CONFIG_DIR and CODEX_HOME, for plan
+// limits' default directories; none saved writes no key.
+func TestConfigAgentDirs(t *testing.T) {
+	key := strings.Repeat("ab", 32)
+	in := savedConfig{Port: 7680, ClaudeConfigDir: "/home/u/work-claude", CodexHome: "/home/u/codex"}
+	data, err := formatUnixConfig(in, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, _ := parseUnixConfig(data, func() string { return key })
+	if out.ClaudeConfigDir != in.ClaudeConfigDir || out.CodexHome != in.CodexHome {
+		t.Fatalf("unix = %+v", out)
+	}
+	if b, _ := formatUnixConfig(savedConfig{}, key); strings.Contains(string(b), "CLAUDE_CONFIG_DIR") || strings.Contains(string(b), "CODEX_HOME") {
+		t.Fatalf("empty dirs written:\n%s", b)
+	}
+	fakeDPAPI(t)
+	wdata, err := formatWindowsConfig(in, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	wout, _ := parseWindowsConfig(wdata)
+	if wout.ClaudeConfigDir != in.ClaudeConfigDir || wout.CodexHome != in.CodexHome {
+		t.Fatalf("windows = %+v", wout)
+	}
+	tc := newTestCLI(t, "linux")
+	tc.env["CLAUDE_CONFIG_DIR"] = "/home/u/cc/"
+	tc.env["CODEX_HOME"] = "relative"
+	if got := tc.shellAgentDir("CLAUDE_CONFIG_DIR"); got != "/home/u/cc" {
+		t.Fatalf("CLAUDE_CONFIG_DIR = %q", got)
+	}
+	tc.env["CLAUDE_CONFIG_DIR"] = "/home/u/\"q"
+	if tc.shellAgentDir("CLAUDE_CONFIG_DIR") != "" || tc.shellAgentDir("CODEX_HOME") != "" {
+		t.Fatal("an unsavable or relative dir was kept")
+	}
+}
