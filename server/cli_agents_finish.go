@@ -24,9 +24,10 @@ import (
 
 const jobFinishUsage = "usage: termote agents job finish <id> [--close] [--remove-worktree] [--close-tabs <key>[,<key>...]] [--json]"
 
-// agentsFinishTimeout is above the server's worst case (a pull request
-// read, the pane's lock, the worktree slot, the remove: about 100 s).
-var agentsFinishTimeout = 120 * time.Second
+// agentsFinishTimeout is above the server's worst case (the reads of the
+// worktree twice, a pull request read, the pane's lock, the worktree slot,
+// the remove: about 280 s).
+var agentsFinishTimeout = 5 * time.Minute
 
 // jobFinishReply is the server's answer to a finish.
 type jobFinishReply struct {
@@ -281,6 +282,9 @@ func finishRefusal(r agentsReply, j jobView) error {
 		hint = "; run it with both: termote agents job finish " + id + " --close --remove-worktree"
 	case "finish_worktree_not_made", "finish_not_mine", "finish_self_unknown", "tab_confirm_required":
 		hint = "; the user finishes it in the PWA"
+	case "finish_git_timeout":
+		hint = "; git was slow (often a machine short of memory): wait half a minute, then run the same command once more; " +
+			"if it times out again, tell the user"
 	}
 	if len(extra.TabsClosed) > 0 {
 		hint += "; closed already: " + tabsNamed(extra.TabsClosed)

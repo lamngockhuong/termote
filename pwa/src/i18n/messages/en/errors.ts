@@ -73,6 +73,8 @@ export default {
   'errors.finish_env_pwa_only':
     'Only you confirm this, in the app signed in with the password or a paired device',
   'errors.finish_failed': 'Could not clean up the job',
+  'errors.finish_git_timeout':
+    'git took too long to read the worktree. Wait half a minute and try again',
   'errors.finish_job_active':
     'Only a job in review, or finished, can be cleaned up',
   'errors.finish_needs_close': "The job's tab is in the worktree. Close it too",

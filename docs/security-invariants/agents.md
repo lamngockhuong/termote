@@ -1423,6 +1423,17 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   (job, tab, by, `peer_pid`), `job_worktree_removed`
   (job, group, branch, by, `peer_pid`), `job_branch_deleted` (job, branch, 12 hex of the SHA, by,
   `peer_pid`). git's, tmux's and Herdr's text is logged only; a failure without a code is 500
+  `finish_failed`. The heavy git reads of the worktree (`ls-files --stage` and `status` in
+  `worktreeDirty`, `ls-files --ignored` in `readFinishTree`, and `RemoveWorktree`'s own dirty check on
+  tmux, Zellij and herdr-core) take `gitWriteTimeout` (30 s) each instead of `gitTimeout` (10 s): the finish's
+  context carries `withLongTreeReads`, which only heavy reads under it heed (the Files routes keep 10 s;
+  light reads of refs, `rev-parse`, `merge-base`, `for-each-ref`, `worktree list`, keep 10 s, writes
+  their 30 s already). They still end with the request, and a timeout backs the root off for
+  `gitFailBackoff` (30 s) as any heavy read's does. A git timeout (`errGitTimeout`) is 503
+  `finish_git_timeout`: before anything closed (every check, and a remove's reads before it closes a
+  workspace) its message says nothing was closed or removed; once the job's tab or other tabs closed, a
+  message that the worktree was not removed, with `closed: true` and `tabsClosed` as for any failed
+  remove. A write past its limit (`worktree remove`) stays `worktree_failed`, another git error
   `finish_failed`. Threat model: `by` and `createdBy` are what the CLI says, so any process of the
   user on the socket (an agent in another pane told to by a prompt injection too) can name the
   orchestrator's pane: `finish_not_mine` keeps one orchestrator from finishing another's job by
@@ -1438,7 +1449,9 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   of the other tabs between its last read and its close (milliseconds) ends with it; a file a process outside the
   mux writes into the worktree between the last dirty check and `git worktree remove --force` (milliseconds;
   the force keeps git's own status from running the repository's filters) goes with it. A server's worst case is
-  about 100 s (20 s CI, 5 s pane lock, 5 s slot, 60 s remove, 5 s close), the reads of the other tabs
-  sharing that last 65 s, plus their first reads before the locks, bounded per pane only (`muxTimeout`,
-  one that times out refuses); the CLI waits 120 s and never sends again, and its hang-up ends a finish
-  still before the locks, a refusal.
+  about 280 s (90 s of worktree reads, 20 s CI, 5 s pane lock, 5 s slot, then the checks again with
+  their 90 s of reads, 60 s remove, 5 s close: the context after the locks is `finishTreeReads` +
+  `worktreeTimeout` + `muxTimeout`), the reads of the other tabs sharing that last 155 s, plus their
+  first reads before the locks, bounded per pane only (`muxTimeout`, one that times out refuses); the
+  CLI waits 5 minutes and never sends again, and its hang-up ends a finish still before the locks, a
+  refusal.

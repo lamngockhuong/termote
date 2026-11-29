@@ -60,7 +60,17 @@ var (
 	errFinishUnread          = &codedError{"finish_unread", "the agent's last turn is not read yet", http.StatusConflict}
 	errFinishOpenAsk         = &codedError{"finish_open_ask", "a question about this job waits for the user", http.StatusConflict}
 	errFinishFailed          = &codedError{"finish_failed", "could not finish the job", http.StatusInternalServerError}
+	// A git command past its limit, often a machine short of memory: a
+	// finish again usually goes through. Partial once something closed,
+	// which closed and tabsClosed name.
+	errFinishGitTimeout        = &codedError{"finish_git_timeout", "git took too long to read the worktree; nothing was closed or removed: run the finish again", http.StatusServiceUnavailable}
+	errFinishGitTimeoutPartial = &codedError{"finish_git_timeout", "git took too long to read the worktree, which was not removed: run the finish again to remove the rest", http.StatusServiceUnavailable}
 )
+
+// finishTreeReads bounds the heavy git reads of a check of the worktree
+// (ls-files --stage and status in worktreeDirty, ls-files --ignored in
+// readFinishTree), each one gitWriteTimeout at most (withLongTreeReads).
+const finishTreeReads = 3 * gitWriteTimeout
 
 // jobFinishInput is the request: the job as read (updated), the activity key
 // of the pane the command runs in (by), and what to do.
@@ -151,6 +161,8 @@ func (a *agentAPI) finishJob(ctx context.Context, w http.ResponseWriter, id stri
 	if !validTemplateID(id) {
 		return nil, false, errJobNotFound
 	}
+	// Its reads of the worktree walk all of it, ignored folders too.
+	ctx = withLongTreeReads(ctx)
 	// A refusal over other tabs or .env files the user may confirm waits
 	// for it in the PWA; a finish that went through, or one refused over too
 	// many files to name, leaves nothing waiting.
@@ -216,8 +228,9 @@ func (a *agentAPI) finishJob(ctx context.Context, w http.ResponseWriter, id stri
 		defer release()
 	}
 	// Bounded from here, the waits for the locks left out, and run to its
-	// end once something closes.
-	actx, cancel := context.WithTimeout(context.WithoutCancel(ctx), worktreeTimeout+muxTimeout)
+	// end once something closes: the checks again, their reads of the
+	// worktree included, then the close and the remove.
+	actx, cancel := context.WithTimeout(context.WithoutCancel(ctx), finishTreeReads+worktreeTimeout+muxTimeout)
 	defer cancel()
 	// The job again: the user may have changed it during the wait (its
 	// pull requests aside, which the read just wrote).
@@ -773,6 +786,13 @@ func finishError(w http.ResponseWriter, err error, closed bool) {
 		body["code"], body["error"], status = errWorktreeUnknown.code, errWorktreeUnknown.msg, errWorktreeUnknown.status
 	case errors.Is(err, errUnsupported):
 		body["code"], body["error"], status = errWorktreeUnsupported.code, errWorktreeUnsupported.msg, errWorktreeUnsupported.status
+	case errors.Is(err, errGitTimeout):
+		log.Printf("job finish: %v", err)
+		e := errFinishGitTimeout
+		if closed || tc != nil {
+			e = errFinishGitTimeoutPartial
+		}
+		body["code"], body["error"], status = e.code, e.msg, e.status
 	case errors.As(err, &ce):
 		body["code"], body["error"], status = ce.code, ce.msg, ce.status
 	default:
