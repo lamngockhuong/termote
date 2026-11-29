@@ -1,24 +1,28 @@
 package main
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"time"
 )
 
-// termote agents job finish <id> [--close] [--remove-worktree]: after the
-// user's yes, the orchestrator closes the tab of a job it started and
-// removes the worktree the job made (its branch too once a merged pull
-// request has its head), through POST /api/mux/jobs/{id}/finish
+// termote agents job finish <id> [--close] [--remove-worktree]
+// [--close-tabs <key>,...]: after the user's yes, the orchestrator closes the
+// tab of a job it started and removes the worktree the job made (its branch
+// too once a merged pull request has its head), and the other tabs of the
+// worktree's workspace, idle shells, the user agreed to close, through POST
+// /api/mux/jobs/{id}/finish
 // (job_finish.go), which checks everything again under its locks. What the
 // CLI can tell itself is refused before anything is sent; the request goes
 // once and is never sent again.
 
-const jobFinishUsage = "usage: termote agents job finish <id> [--close] [--remove-worktree] [--json]"
+const jobFinishUsage = "usage: termote agents job finish <id> [--close] [--remove-worktree] [--close-tabs <key>[,<key>...]] [--json]"
 
 // agentsFinishTimeout is above the server's worst case (a pull request
 // read, the pane's lock, the worktree slot, the remove: about 100 s).
@@ -33,6 +37,8 @@ type jobFinishReply struct {
 	Branch          string  `json:"branch"`
 	BranchReason    string  `json:"branchReason"`
 	JobUpdated      bool    `json:"jobUpdated"`
+	// TabsClosed: the other tabs of the worktree's workspace it closed.
+	TabsClosed []finishTab `json:"tabsClosed"`
 }
 
 // branchKeptWhy says why a finish kept the job's branch.
@@ -50,19 +56,26 @@ var branchKeptWhy = map[string]string{
 
 func (c *cli) agentsJobFinish(args []string) error {
 	var closeTab, removeTree, asJSON bool
+	var tabLists stringList
 	fs := c.newFlagSet("agents job finish")
 	fs.BoolVar(&closeTab, "close", false, "")
 	fs.BoolVar(&removeTree, "remove-worktree", false, "")
+	fs.Var(&tabLists, "close-tabs", "")
 	fs.BoolVar(&asJSON, "json", false, "")
 	pos, err := parseArgs(fs, args)
 	if err != nil {
 		return flagErr(err)
 	}
+	closeTabs := splitCloseTabs(tabLists)
 	switch {
 	case len(pos) != 1:
 		return usageError("job finish takes one job id\n%s", jobFinishUsage)
 	case !closeTab && !removeTree:
 		return usageError("job finish needs --close, --remove-worktree or both\n%s", jobFinishUsage)
+	case len(tabLists) > 0 && (!closeTab || !removeTree):
+		return usageError("--close-tabs goes with --close --remove-worktree\n%s", jobFinishUsage)
+	case len(tabLists) > 0 && (len(closeTabs) == 0 || !validCloseTabs(closeTabs)):
+		return usageError("--close-tabs takes the keys a refusal named, at most %d, each once\n%s", finishTabsMost, jobFinishUsage)
 	}
 	port, err := c.agentsPort()
 	if err != nil {
@@ -95,6 +108,9 @@ func (c *cli) agentsJobFinish(args []string) error {
 		return fmt.Errorf("the worktree of job %s was not made by it (or was made before termote kept track); the user decides about it in the PWA", id)
 	}
 	body := map[string]any{"updated": j.Updated.Format(time.RFC3339Nano), "by": self, "close": closeTab, "removeWorktree": removeTree}
+	if len(closeTabs) > 0 {
+		body["closeTabs"] = closeTabs
+	}
 	r, err := c.agentsCall(port, http.MethodPost, "/api/mux/jobs/"+url.PathEscape(j.ID)+"/finish", body, agentsFinishTimeout)
 	if errors.Is(err, errAgentsMaybeSent) {
 		err = fmt.Errorf("%w; see: termote agents jobs --all and termote agents list", err)
@@ -122,6 +138,9 @@ func (c *cli) agentsJobFinish(args []string) error {
 // finishedLine says what a finish did to job j.
 func finishedLine(out jobFinishReply, j jobView) string {
 	var parts []string
+	if len(out.TabsClosed) > 0 {
+		parts = append(parts, tabsNamed(out.TabsClosed)+" closed")
+	}
 	switch {
 	case out.Closed:
 		parts = append(parts, "tab closed")
@@ -150,12 +169,80 @@ func finishedLine(out jobFinishReply, j jobView) string {
 	return strings.Join(parts, "; ")
 }
 
+// splitCloseTabs reads --close-tabs: each value a comma-separated list of
+// tab keys (no backend's key holds a comma), blanks dropped.
+func splitCloseTabs(lists []string) []string {
+	var keys []string
+	for _, l := range lists {
+		for k := range strings.SplitSeq(l, ",") {
+			if k = strings.TrimSpace(k); k != "" {
+				keys = append(keys, k)
+			}
+		}
+	}
+	return keys
+}
+
+// tabsNamed lists tabs as `tab "2" (key w1:t3), tab "logs" (key @7)`.
+func tabsNamed(tabs []finishTab) string {
+	names := make([]string, len(tabs))
+	for i, t := range tabs {
+		names[i] = fmt.Sprintf("tab %q (key %s)", cmp.Or(plainText(t.Name), plainText(t.ID)), plainText(t.Key))
+	}
+	return strings.Join(names, ", ")
+}
+
+// closeTabsArg is the --close-tabs value naming tabs, quoted for a shell
+// when a key holds more than letters, digits and @:/_.- (zsh expands a word
+// that starts with =, old fish one that starts with %); "" when a key
+// cannot go in it (empty, a comma, a character plainText drops).
+func closeTabsArg(tabs []finishTab) string {
+	keys := make([]string, len(tabs))
+	for i, t := range tabs {
+		if t.Key == "" || strings.Contains(t.Key, ",") || plainText(t.Key) != t.Key {
+			return ""
+		}
+		keys[i] = t.Key
+	}
+	arg := strings.Join(keys, ",")
+	if !closeTabsPlainRe.MatchString(arg) {
+		arg = shellQuote("", arg)
+	}
+	return arg
+}
+
+var closeTabsPlainRe = regexp.MustCompile(`^[A-Za-z0-9@:/_.,-]+$`)
+
+// tabsHint says what to do about the other tabs of the worktree's
+// workspace a refusal named: ask the user, and only with their yes run the
+// finish again naming exactly those tabs.
+func tabsHint(code, id string, tabs []finishTab) string {
+	if len(tabs) == 0 {
+		return "; the user closes the other tabs of the worktree's workspace"
+	}
+	hint := "; the other tabs of the worktree's workspace, idle shells: " + tabsNamed(tabs)
+	if code == "finish_tabs_changed" {
+		hint = "; the tabs changed since the user agreed, so nothing was closed; now: " + tabsNamed(tabs) + "; ask the user again"
+	} else {
+		hint += "; ask the user whether to close them (termote agents ask add --job " + id + "), never decide it yourself"
+	}
+	arg := closeTabsArg(tabs)
+	if arg == "" {
+		return hint + "; the user closes them, then run this again"
+	}
+	return hint + "; only with their yes: termote agents job finish " + id + " --close --remove-worktree --close-tabs " + arg
+}
+
 // finishRefusal words a refused finish with what to do about it.
 func finishRefusal(r agentsReply, j jobView) error {
 	id := plainText(j.ID)
 	var extra struct {
-		Closed      bool `json:"closed"`
-		Confirmable bool `json:"confirmable"`
+		Closed      bool        `json:"closed"`
+		Confirmable bool        `json:"confirmable"`
+		Tabs        []finishTab `json:"tabs"`
+		Tab         *finishTab  `json:"tab"`
+		Reason      string      `json:"reason"`
+		TabsClosed  []finishTab `json:"tabsClosed"`
 	}
 	json.Unmarshal(r.body, &extra)
 	hint := ""
@@ -177,12 +264,26 @@ func finishRefusal(r agentsReply, j jobView) error {
 			hint = "; the user saves or deletes those files, then run this again"
 		}
 		hint += "; never read, copy or delete them yourself"
-	case "finish_tab_busy", "finish_worktree_shared":
-		hint = "; ask the user to close the other tab or workspace first"
+	case "finish_tabs_open", "finish_tabs_changed":
+		hint = tabsHint(r.failure().Code, id, extra.Tabs)
+	case "finish_tab_busy":
+		switch {
+		case extra.Tab == nil:
+			hint = "; another pane of the job's tab runs a program: ask the user to close it first"
+		case extra.Reason == "typed":
+			hint = "; a command may be typed at its prompt, so termote keeps it: ask the user to clear or close that tab"
+		default:
+			hint = "; it runs a program or an agent, so termote keeps it: ask the user to finish or close that tab"
+		}
+	case "finish_worktree_shared":
+		hint = "; another workspace works in the worktree (or its workspace has too many tabs): ask the user to close it first"
 	case "finish_needs_close", "finish_needs_remove":
 		hint = "; run it with both: termote agents job finish " + id + " --close --remove-worktree"
 	case "finish_worktree_not_made", "finish_not_mine", "finish_self_unknown", "tab_confirm_required":
 		hint = "; the user finishes it in the PWA"
+	}
+	if len(extra.TabsClosed) > 0 {
+		hint += "; closed already: " + tabsNamed(extra.TabsClosed)
 	}
 	if extra.Closed {
 		hint += "; the tab is closed: run the same command again to remove the worktree"

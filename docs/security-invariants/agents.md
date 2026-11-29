@@ -1219,8 +1219,12 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   case-insensitively (`safePRUrl`), since a machine may be hostile.
 - **Finishing a job** (`POST /api/mux/jobs/{id}/finish`, `server/job_finish.go`,
   `server/job_finish_git.go`, `server/cli_agents_finish.go`): `termote agents job finish <id> [--close]
-  [--remove-worktree]` closes the tab of a job its own orchestrator started and removes the worktree
-  the job made, after the user said yes. `requireWriteRole` first, then the local socket only (403
+  [--remove-worktree] [--close-tabs <key>,...]` closes the tab of a job its own orchestrator started and removes the worktree
+  the job made, after the user said yes. The CLI sends `closeTabs` only from `--close-tabs`, with
+  `--close --remove-worktree`, checked as the server does (`validCloseTabs`) before anything is sent; a
+  `finish_tabs_open` or `finish_tabs_changed` refusal prints the tabs (name and key through `plainText`) and
+  the command to run with the user's yes, its keys shell-quoted unless they are letters, digits and `@:/_.,-`,
+  and no command when a key is empty, holds a comma or a character `plainText` drops. `requireWriteRole` first, then the local socket only (403
   `socket_only`: a browser, a paired device and another termote's bridge never reach it, and the
   bridge is refused before by `machineForbiddenPath` with `machine_forbidden`); an 8 KB body
   `{updated, by, close, removeWorktree, closeTabs}` (413 `too_large`), at least one of the two and `updated`,

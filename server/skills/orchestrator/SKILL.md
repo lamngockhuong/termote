@@ -51,6 +51,7 @@ termote agents job add --title '<title>' [--pane <pane>] [--priority high|normal
 termote agents job set <id> --priority <p> | --after <job> | --no-after <job> | --workspace <id> | --no-workspace
 termote agents job remove <id>                # a done, failed or abandoned job only
 termote agents job finish <id> --close [--remove-worktree]   # after the user's yes: close its tab, remove its worktree
+termote agents job finish <id> --close --remove-worktree --close-tabs <key>,...   # also the idle shell tabs the user agreed to close
 termote agents jobs prune [--older-than 7d] [--dry-run]   # every finished job, or those not changed for 7d
 termote agents wait --mine [--timeout 20m]          # until the agent of a job you made needs you
 termote agents wait --job <id>... [--timeout 20m]   # the same for the jobs named (without self)
@@ -166,6 +167,13 @@ workspace>", never the prompt, because the user's view-only devices see titles).
   yourself", and only because the user said yes. The branch goes only once termote sees a merged
   pull request at its head; when it is kept, tell the user why (the line says). An error that says
   "the tab is closed": run the same command again to remove the rest.
+- Other tabs in the worktree's workspace: `(finish_tabs_open)` names each one (name and key) whose
+  panes are all shells waiting at an empty prompt; nothing was closed. Ask the user with
+  `ask add --job <id>`, naming those tabs and saying that their scrollback goes with them. Only
+  with their yes run the command the error prints, `--close-tabs` with exactly the keys it named;
+  never add, guess or keep a key yourself, and never send `--close-tabs` before a refusal named the
+  tabs. `(finish_tabs_changed)`: the tabs changed since the user agreed, so nothing was closed; show
+  the new list and ask again.
 - `jobs --mine` lists the jobs made from your pane; it needs termote to know your pane (not on
   herdr-core, psmux or Windows), and says so instead of an empty list.
 
@@ -334,8 +342,10 @@ each question's id across a compacted conversation, and the user can answer in t
   the main checkout does not hold the same (the error names them): tell the user they can confirm
   their removal in the PWA (the job's details, Review files), which then cleans the job up there, or
   save or delete them and have you run it again; never read, copy or delete them yourself, and
-  there is no flag that skips the check; `(finish_tab_busy)`, `(finish_worktree_shared)` the
-  user closes the other tab or workspace; `(finish_needs_close)`, `(finish_needs_remove)` run it
+  there is no flag that skips the check; `(finish_tabs_open)`, `(finish_tabs_changed)` ask the user
+  about the tabs it names, see Cleaning up; `(finish_tab_busy)` a tab runs a program or an agent,
+  or may have a command typed at its prompt (the error names it): the user closes it;
+  `(finish_worktree_shared)` another workspace works in the worktree: the user closes it; `(finish_needs_close)`, `(finish_needs_remove)` run it
   with both flags; `(tab_confirm_required)` the user closes it in Herdr or the PWA.
 - `the server did not answer ... may have been made`: do not send again; `read` first to see
   whether it arrived.

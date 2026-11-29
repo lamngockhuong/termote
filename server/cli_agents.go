@@ -41,7 +41,7 @@ const agentsUsage = `usage: termote agents list [--json]
        termote agents job set <id> [--state active|review|done|failed|abandoned] [--title <title>] [--note <text | ->] [--pane <pane>] [--pr <number>]... [--no-pr <number>]... [--priority high|normal|low] [--after <job>]... [--no-after <job>]... [--workspace <id | name> | --no-workspace]
        termote agents job ci <id> [--refresh] [--send] [--json]
        termote agents job remove <id>
-       termote agents job finish <id> [--close] [--remove-worktree] [--json]
+       termote agents job finish <id> [--close] [--remove-worktree] [--close-tabs <key>[,<key>...]] [--json]
        termote agents jobs prune [--older-than <duration>] [--dry-run] [--json]
        termote agents ask add --text <question | -> [--choice <choice>]... [--job <id>] [--json]
        termote agents ask list [--all] [--json]
