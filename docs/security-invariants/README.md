@@ -69,6 +69,7 @@ Covers agent status, overview, subagents, starting and resuming agents, usage, p
 
 - Agent activity
 - Agent overview
+- Plan limits
 - Agent subagents
 - Starting an agent
 - Agent session history and resume

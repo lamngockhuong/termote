@@ -3,6 +3,7 @@ import type { OverviewAccount } from '../hooks/use-mux-api'
 import { tFor } from '../i18n/i18n-context'
 import {
   accountStale,
+  PLAN_LIMITS_DOCS_URL,
   pickWindow,
   resetIn,
   resolvePlanLimitsMode,
@@ -87,5 +88,28 @@ describe('plan limits', () => {
       true,
     )
     expect(accountStale({ ...CLAUDE, updatedAt: undefined }, NOW)).toBe(true)
+  })
+})
+
+// The pages the Settings link opens
+const DOCS = import.meta.glob<string>(
+  [
+    '../../../website/src/content/docs/usage/overview.mdx',
+    '../../../website/src/content/docs/vi/usage/overview.mdx',
+  ],
+  { query: '?raw', import: 'default', eager: true },
+)
+
+describe('the plan limits docs link', () => {
+  it.each(['en', 'vi'] as const)('opens a section that exists in %s', (l) => {
+    const url = new URL(PLAN_LIMITS_DOCS_URL[l])
+    expect(url.origin).toBe('https://termote.ohnice.app')
+    const page =
+      DOCS[
+        `../../../website/src/content/docs${url.pathname.replace(/\/$/, '')}.mdx`
+      ]
+    expect(page).toContain(`<a id="${url.hash.slice(1)}"></a>`)
+    expect(page).toContain('.credentials.json')
+    expect(page).toContain('auth.json')
   })
 })

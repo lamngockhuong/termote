@@ -170,13 +170,15 @@ url [options]        Print the link to open, or a deep link to one session
 panel                Status, links and a QR code, with keys to open, copy, start, stop
 container <cmd>      Run the server in a container: up, down, logs [-f], status
 update               Update to the latest release
-uninstall [--purge]  Remove the service, the command, the install, caches and the skill (--purge: config, logs and the trash too;
-                     ~/.termote/worktrees is only named)
+uninstall [--purge]  Remove the service, the command, the install, caches and the skill, take back the plan limits consent and
+                     put Claude's status line back (--purge: config, logs and the trash too; ~/.termote/worktrees is only named)
 logs [service]       View logs (server, all, follow, clean)
 link / unlink        Create or remove the 'termote' command in ~/.local/bin
 show-password        Show the saved username and passwords (native, container)
 machine <cmd>        Machines reached over SSH: add <alias> [--label --print-key --remote-exe --no-check --yes], list, remove, status, import --herdr
 bridge               The forced command another termote's key runs here (never by hand)
+statusline           What Claude Code's status line runs once the PWA turned plan limits' status line source on (never by
+                     hand; runs the user's own line, reports the limits over the local socket, server/cli_statusline.go)
 settings <cmd>       PWA settings an agent may propose: schema [--json], propose <json|-> (native only, the user applies it per browser)
 agents <cmd>         The agents in the panes, for an orchestrator agent (native only, local socket): list, read, send,
                      wait <pane>@<seq>... | --job <id>... | --mine, answer [--delegated], stop --cursor, diff [--stat] [--base],

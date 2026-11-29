@@ -324,7 +324,7 @@ fetched then. A view-only device and a page whose caps are not in yet never keep
 
 ```bash
 GET    /api/mux/snapshot          → {apiVersion, backend, caps, serverNow, groups:[{id,name,worktree?:{linked,branch?},meta?,tabs:[{id,key,name,active,processes?,panes:[{id,active,title,name?,agent?:{name,status,since?,sinceFirstSeen?},process?,meta?:[{key,value}]}]}]}]}   (meta: Herdr, not to a view-only client)
-GET    /api/mux/overview[?pane=]  → {serverNow, panes:[{paneId,key,lastText?,lastTs?,branch?,changed?,changedTruncated?,usage?:{contextTokens,model?,contextWindow?,contextPercent?,exact},accountKey?,unavailable?:["transcript"|"changes"],cursor?}], accounts?:[{key,agent:"codex",plan?,windows:[{usedPercent,windowMinutes,resetsAt?}],updatedAt}]}
+GET    /api/mux/overview[?pane=]  → {serverNow, panes:[{paneId,key,lastText?,lastTs?,branch?,changed?,changedTruncated?,usage?:{contextTokens,model?,contextWindow?,contextPercent?,exact},accountKey?,unavailable?:["transcript"|"changes"],cursor?}], accounts?:[{key,agent:"codex"|"claude",plan?,email?,state?,source?,windows:[{usedPercent,windowMinutes,resetsAt?,kind?,model?,label?}],updatedAt?}]}
 GET    /api/mux/activity?after=   → {events:[{seq,ts,key,groupId,tabId,paneId,agent,from,to}], latest, oldest, reset?, serverNow} | 400 invalid_after
 GET    /api/mux/panes/{id}/agent/subagents → {nodes:[{id,type,description?,status:running|done|stopped|error,statusGuessed?,startTs?,endTs?,lastTool?,tokens?,depth,children}], truncated?} | 404
 POST   /api/mux/tabs               body: {groupId, name}       → {ok, id}
@@ -1571,10 +1571,30 @@ The same rows carry the account's rate limits (5 h and 7 d windows for a ChatGPT
 once per `CODEX_HOME` as `accounts`, the newest row of any pane using it winning; panes name theirs
 by `accountKey`. An API-key login records none, and there is no line. `?pane=<id>`, which the
 header's usage chip polls, reads that pane alone and never queues its changes, so the chip costs
-what one card does; the overview screen keeps its own full read. Claude's 5 h and weekly
-limits are not shown: Claude Code writes them nowhere termote reads (only its status line input and
-an undocumented OAuth endpoint have them, and termote neither edits `settings.json` nor reads
-credentials).
+what one card does; the overview screen keeps its own full read.
+
+#### Plan limits
+
+`server/plan_limits.go` adds every Claude and Codex account of the machine to `accounts`, merged per
+request (state `ok|expired|unreadable|unavailable`, source `transcript|api|statusline`, email to a full
+client only; windows carry `kind`, a weekly window of one model its `model`). Three sources, one rule:
+a Claude config dir whose status line reported in the last 30 minutes uses that report and its API is
+not called; otherwise, once the user consented in the PWA (`<stateDir>/plan-limits/consent.json`),
+the provider's usage API with the user's own login (`plan_limits_claude.go`: `.credentials.json` or
+the macOS Keychain, `api.anthropic.com/api/oauth/usage`; `plan_limits_codex.go`: `auth.json`,
+`chatgpt.com/backend-api/wham/usage`); Codex without the API keeps its transcript's limits. The
+directories are the defaults `start` saved (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`) and those the panes'
+agents run with, each pane one read only after its own confirm. Reads start from an overview request,
+every 5 minutes per account at most, in the background; the token is read for each request and
+dropped. The status line source (`statusline.go`, `cli_statusline.go`): the PWA puts
+`<stableExe> statusline` in Claude Code's `statusLine`, keeping the original in
+`<stateDir>/plan-limits/statusline.json`; the hook runs the original and posts the normalized
+`rate_limits` to `POST /api/mux/plan-limits/report` over the local socket within 150 ms; `termote
+uninstall` puts the original back. Routes: `GET /api/mux/plan-limits` (state),
+`POST /api/mux/plan-limits/{refresh,consent,statusline,report}`. The PWA shows them in the sidebar's
+footer (`plan-limits-chip.tsx`), its popover, the overview's Accounts strip and the header chip, as
+used or remaining (`planLimitsMode`). Invariants:
+[`security-invariants/agents.md`](security-invariants/agents.md), Plan limits.
 
 When a Claude session has running subagents, `lastTs` is the newest of the transcript's last row
 and those subagents' files, so an agent waiting on its subagents is not taken as stuck. That read

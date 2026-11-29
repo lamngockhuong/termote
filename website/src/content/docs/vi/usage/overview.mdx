@@ -154,13 +154,74 @@ số token của câu trả lời gần nhất, còn cửa sổ lấy theo danh 
 đó; model không có trong danh sách thì chỉ hiện số token, không có phần trăm.
 
 Khi có pane Codex đăng nhập bằng gói ChatGPT, dải **Accounts** sau nút token trên header (xem
-[Token và chi phí](#token-và-chi-phí)) cho biết hạn mức của tài khoản đó: một thanh cho cửa sổ 5 giờ và một thanh cho cửa sổ tuần, giờ mỗi cửa sổ reset, và lần cuối
+[Token và chi phí](#token-và-chi-phí)) cho biết hạn mức của tài khoản đó: một thanh cho cửa sổ phiên và một thanh cho cửa sổ tuần, giờ mỗi cửa sổ reset, và lần cuối
 Codex ghi lại các số này. Số đã cũ hơn 30 phút thì mờ đi, vì từ lúc đó tài khoản có thể đã được dùng ở
-nơi khác. Claude Code không có dòng như vậy: hạn mức của nó không được ghi ở chỗ nào Termote đọc.
+nơi khác. Khi bật [giới hạn gói](#plan-limits), dải này có thêm tài khoản Claude Code và tài khoản
+Codex đọc từ chính thông tin đăng nhập của nó.
 
-Header cũng có một chip nhỏ cho pane đang mở, ví dụ `ctx 72% · 7d 95%` (phần hạn mức chỉ có với
-Codex). Trên điện thoại chip chỉ hiện số lớn hơn. Bấm vào chip để mở màn hình tổng quan, đúng ở thẻ của pane đó. Muốn tắt chip,
+Header cũng có một chip nhỏ cho pane đang mở, ví dụ `ctx 72% · 7d 95%` (phần hạn mức chỉ có khi tài
+khoản của pane có hạn mức). Trên điện thoại chip chỉ hiện số lớn hơn. Bấm vào chip để mở màn hình tổng quan, đúng ở thẻ của pane đó. Muốn tắt chip,
 vào **Settings > Sessions > Agent usage in the header**.
+
+<a id="plan-limits"></a>
+
+### Giới hạn gói
+
+Chip ở chân sidebar cho biết bạn đã dùng bao nhiêu trong gói Claude và Codex: mỗi agent một thanh, cho
+cửa sổ tuần hoặc cửa sổ phiên. Bấm vào chip sẽ thấy mọi tài khoản, mỗi cửa sổ một thanh (phiên, tuần,
+và cửa sổ tuần riêng của một model như **Weekly · Opus** nếu gói có), giờ reset, gói, email và nút
+**Làm mới**. Khi sidebar thu gọn, chip là một biểu tượng kèm chấm màu; trên điện thoại hoặc trong cửa
+sổ focus, chip nằm trên header. Trong **Cài đặt > Giới hạn gói**, chọn **Tắt**, **Đã dùng** hoặc
+**Còn lại** cho mọi nơi hiện hạn mức (Tắt chỉ ẩn đi, không thu hồi gì), và chọn cửa sổ mà chip hiện.
+
+Số liệu đến từ ba nguồn:
+
+- **Transcript** (Codex): những gì các dòng của nó ghi, luôn có, như đã nói ở trên.
+- **Status line của Claude**: bật **Đọc giới hạn của Claude từ status line**. Termote trở thành
+  status line của Claude Code, vẫn chạy status line của bạn y như cũ và lấy hạn mức mà Claude Code
+  truyền vào. Không đọc thông tin đăng nhập nào. Nguồn này cần server chạy native (không phải
+  container), cài bằng trình cài đặt hoặc Homebrew, và nó sửa `statusLine` trong `settings.json` của
+  Claude Code (bản đầu tiên được giữ lại là `settings.json.termote-bak`). Chừng nào status line còn báo
+  trong 30 phút gần nhất, Termote không hỏi API usage cho tài khoản đó.
+- **API usage**: bật **Đọc đăng nhập để lấy giới hạn**. Khi đó Termote đọc token đăng nhập của
+  Claude Code và Codex trên máy chạy server rồi hỏi API usage của chính từng nhà cung cấp.
+
+#### Nơi đọc thông tin đăng nhập
+
+Chỉ những nơi sau, và chỉ sau khi bạn bật:
+
+| Agent | Hệ điều hành | Đọc ở | Giữ lại |
+| --- | --- | --- | --- |
+| Claude Code | Linux, Windows | `<dir>/.credentials.json` | `claudeAiOauth.accessToken`, `expiresAt`, `subscriptionType` |
+| Claude Code | macOS | mục Keychain `Claude Code-credentials` (có thêm hậu tố khi đặt `CLAUDE_CONFIG_DIR`), nếu không có thì file ở trên | như trên |
+| Claude Code | mọi hệ | `~/.claude.json`, hoặc `<dir>/.claude.json` khi đặt `CLAUDE_CONFIG_DIR` | `oauthAccount.emailAddress` |
+| Codex | mọi hệ | `<CODEX_HOME>/auth.json`, mặc định `~/.codex/auth.json` | `tokens.access_token`, `tokens.account_id`, email và gói trong `tokens.id_token` |
+
+`<dir>` là `CLAUDE_CONFIG_DIR` và `CODEX_HOME` của shell đã chạy `termote start`, nếu không có thì là
+`~/.claude` và `~/.codex`; đổi một trong hai biến này thì chạy lại `termote start`. Agent trong pane có
+thể chạy với thư mục khác, và chương trình nào trong pane cũng tự khai báo được thư mục, nên thư mục
+như vậy hiện trong popover là chưa đồng ý, và Termote chỉ đọc thông tin đăng nhập trong đó sau khi bạn
+đồng ý cho riêng nó. Đăng nhập Codex lưu trong kho khóa của hệ thống (`cli_auth_credentials_store`)
+không có file nên được báo là không đọc được.
+
+Termote chỉ gửi token tới API usage của nhà cung cấp tương ứng (`api.anthropic.com`, `chatgpt.com`),
+đọc lại token cho từng lần gọi và không giữ lâu hơn. Termote không lưu, không ghi log, không làm mới
+token, không ghi file đăng nhập nào và không gửi token đi nơi khác. Đăng nhập đã hết hạn hiện là đã
+đăng xuất cho tới khi Claude Code hoặc Codex đăng nhập lại. Service không dùng `HTTPS_PROXY` của shell.
+Thiết bị chỉ có quyền xem thấy các thanh, không bao giờ thấy email hay đường dẫn.
+
+#### Rủi ro
+
+- Ai chiếm được server Termote, hoặc tài khoản đang chạy nó, cũng dùng được các token này.
+- Các API usage này không công khai: chúng có thể đổi bất kỳ lúc nào, và gọi chúng có thể trái điều
+  khoản của nhà cung cấp.
+- Trên macOS, chọn **Always Allow** khi Keychain hỏi sẽ cho mọi chương trình của bạn đọc token mà không
+  hỏi lại. Hãy chọn **Allow**, hoặc dùng status line.
+
+Muốn thu hồi, tắt các công tắc trong Cài đặt. `termote uninstall` thu hồi sự đồng ý và trả lại status
+line của bạn (status line bạn đã tự đổi sau đó thì được giữ nguyên); hãy tắt status line trước khi
+`brew uninstall`, vì lệnh đó không chạy bước này. Giới hạn gói chỉ áp dụng cho máy này, không áp dụng
+cho [các máy khác](/vi/usage/machines/).
 
 ## Token và chi phí
 

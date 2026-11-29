@@ -504,7 +504,8 @@ Commands:
                        signins revoke <id> | --all signs them out
   container <cmd>      Run the server in a container: up, down, logs [-f], status
   update               Update to the latest release
-  uninstall [--purge]  Remove the service, the command, the install, caches and the skill
+  uninstall [--purge]  Remove the service, the command, the install, caches and the skill,
+                       take back the plan limits consent and put Claude's status line back
                        (config, logs, recent group directories and deleted files stay;
                        --purge removes them too)
   logs [service]       View logs (server, all, follow, clean)
