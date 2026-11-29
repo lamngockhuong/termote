@@ -491,13 +491,15 @@ export function ChatComposer({
   }
 
   // "Send it": the terminal's draft goes as it is; this message stays in
-  // the box, to send once the user wants (the agent queues it meanwhile)
-  const sendTerminalDraft = async (draft: string) => {
-    if (sending || !t.cursor) return
+  // the box, to send once the user wants (the agent queues it meanwhile).
+  // Its button shows only with a cursor, and is disabled while sending.
+  const terminalDraft = notice?.draft
+  const draftCursor = t.cursor
+  const sendTerminalDraft = async (draft: string, cursor: string) => {
     setSending(true)
     setNotice(null)
     try {
-      await submitAgentDraft(paneId, t.cursor, draft)
+      await submitAgentDraft(paneId, cursor, draft)
       setNotice({ variant: 'info', text: translate('chat.composer.draftSent') })
       t.refresh()
     } catch (err) {
@@ -936,11 +938,13 @@ export function ChatComposer({
           action={
             <>
               {/* Enter, as C-c, goes only to an idle agent */}
-              {notice.draft && status !== 'working' && (
+              {terminalDraft && draftCursor && status !== 'working' && (
                 <Button
                   size="sm"
-                  disabled={sending || !t.cursor}
-                  onClick={() => void sendTerminalDraft(notice.draft ?? '')}
+                  disabled={sending}
+                  onClick={() =>
+                    void sendTerminalDraft(terminalDraft, draftCursor)
+                  }
                 >
                   {translate('chat.composer.sendDraft')}
                 </Button>
