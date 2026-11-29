@@ -295,6 +295,7 @@ export function buildSessions(
           t('dialogs.pane.fallback', { n: i + 1 }),
         ...(p.name && { name: p.name }),
         ...(p.meta?.length && { meta: p.meta }),
+        ...(p.title && { title: p.title }),
         hasAgent: !!p.agent,
         agentName: p.agent?.name,
         agentStatus: toAgentStatus(p.agent?.status),

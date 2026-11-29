@@ -1280,6 +1280,24 @@ describe('App', () => {
       await waitFor(() => expect(document.title).toBe('● Shell — Termote'))
     })
 
+    it('names a tab by the task its agent named', async () => {
+      withTitle(true)
+      const base = mockUseLocalSessions()
+      const tab = {
+        ...base.activeSession,
+        panes: [
+          { id: 'pane1', label: 'claude', hasAgent: true, title: '✳ Fix bug' },
+        ],
+      }
+      mockUseLocalSessions.mockReturnValue({
+        ...base,
+        activeSession: tab,
+        sessions: [tab],
+      } as ReturnType<typeof mockUseLocalSessions>)
+      render(<App />)
+      await waitFor(() => expect(document.title).toBe('Fix bug — Termote'))
+    })
+
     it('names the Overview when it is open', async () => {
       withTitle(true)
       window.history.replaceState(null, '', '/#/overview')

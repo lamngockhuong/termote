@@ -296,6 +296,12 @@ và của cửa sổ app đã cài (thấy ở thanh taskbar và khi chuyển c�
 có agent đang chờ bạn, tính giống số trên icon ở trên, tiêu đề bắt đầu bằng `●`. Khi mở màn Tổng
 quan, tiêu đề là tên màn đó; khi đang mở máy khác thì thêm tên máy: `Tab 5 · pi — Termote`.
 
+Khi pane đang mở chạy một agent, tiêu đề cho biết agent đang làm gì thay vì tên tab: đó là tiêu đề
+agent tự đặt cho terminal của nó, ví dụ bản tóm tắt việc đang làm của Claude Code
+(`Fix the login bug — Termote`), đã bỏ ký hiệu spinner ở đầu. Pane không có agent, hoặc agent không
+đặt tiêu đề, thì vẫn dùng tên tab. Cách này áp dụng cho mọi backend: tmux, Herdr, Zellij và
+herdr-core.
+
 Trình duyệt lưu tiêu đề vào lịch sử, cả lịch sử đồng bộ sang thiết bị khác. Muốn tên tab không nằm
 trong đó thì tắt cài đặt này: tiêu đề khi đó là `Termote`, hoặc tên máy khi đang mở máy khác. Cửa sổ
 mở bằng **Open in new window** luôn mang tên tab hoặc file của nó.

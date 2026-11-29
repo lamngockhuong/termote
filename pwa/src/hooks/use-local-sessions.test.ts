@@ -1660,7 +1660,7 @@ describe('useLocalSessions with herdr', () => {
     ])
   })
 
-  it('labels panes by agent, then title, then position', async () => {
+  it('labels panes by agent, then title, then position, and carries the title', async () => {
     const { result } = await render()
     expect(result.current.sessions[0].panes).toEqual([
       {
@@ -1677,7 +1677,13 @@ describe('useLocalSessions with herdr', () => {
         agentName: 'codex',
         agentStatus: 'blocked',
       },
-      { id: 'w1:p3', label: 'logs', hasAgent: false, agentStatus: undefined },
+      {
+        id: 'w1:p3',
+        label: 'logs',
+        title: 'logs',
+        hasAgent: false,
+        agentStatus: undefined,
+      },
       { id: 'w1:p4', label: 'Pane 4', hasAgent: false, agentStatus: undefined },
     ])
   })

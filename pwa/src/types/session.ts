@@ -37,6 +37,8 @@ export interface SessionPane {
   name?: string
   // Metadata a Herdr plugin or tool reported (plain text, never markup).
   meta?: MetaToken[]
+  // The title its program set (OSC 0/2): an agent's names its task.
+  title?: string
   hasAgent: boolean
   // Which agent ("claude"), when it runs one
   agentName?: string

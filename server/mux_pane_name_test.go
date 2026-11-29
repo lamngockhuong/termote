@@ -413,9 +413,9 @@ func TestTmuxRenamePaneFake(t *testing.T) {
 // A failing list never fails the snapshot: the panes show without names.
 func TestListTmuxPaneNames(t *testing.T) {
 	ctx := context.Background()
-	useFakeTmuxScript(t, map[string]fakeTmuxReply{"-u list-panes": {out: "%1:5:build\n"}})
+	useFakeTmuxScript(t, map[string]fakeTmuxReply{"-u list-panes": {out: "%1:5:build0:\n%2:0:11:✳ Fix bug\n"}})
 	setTmuxVersion(t, 3, 0)
-	if got := listTmuxPaneNames(ctx); fmt.Sprint(got) != "map[%1:build]" {
+	if got := listTmuxPaneNames(ctx); fmt.Sprint(got) != "map[%1:{build } %2:{ ✳ Fix bug}]" {
 		t.Errorf("names = %v", got)
 	}
 	useFakeTmuxScript(t, map[string]fakeTmuxReply{"-u list-panes": {stderr: "no server", code: 1}})
@@ -426,31 +426,38 @@ func TestListTmuxPaneNames(t *testing.T) {
 }
 
 func TestParseTmuxPaneNames(t *testing.T) {
+	type pt = tmuxPaneText
 	for _, c := range []struct {
 		out  string
-		want map[string]string
+		want map[string]tmuxPaneText
 	}{
-		{"", map[string]string{}},
-		{"%1:0:\n%2:5:build\n", map[string]string{"%2": "build"}},
-		{"%1:0:\r\n%2:5:build", map[string]string{"%2": "build"}},
-		// A name holding ':' and a newline that looks like an entry.
-		{"%1:15:a:b\n%9:5:forged\n%2:2:ok\n", map[string]string{"%1": "a:b%9:5:forged", "%2": "ok"}},
-		{"%3:6:Việt\n", map[string]string{"%3": "Việt"}},
+		{"", map[string]pt{}},
+		{"%1:0:0:\n%2:5:build0:\n", map[string]pt{"%2": {name: "build"}}},
+		{"%1:0:0:\r\n%2:5:build0:", map[string]pt{"%2": {name: "build"}}},
+		// A title only, and a name with a title.
+		{"%1:0:11:✳ Fix bug\n%2:1:a1:b\n", map[string]pt{"%1": {title: "✳ Fix bug"}, "%2": {name: "a", title: "b"}}},
+		// tmux's own title, the host's name, names nothing.
+		{"%1:0:3:box\n%2:1:a3:box\n", map[string]pt{"%2": {name: "a"}}},
+		// A name and a title holding ':' and a newline that looks like an entry.
+		{"%1:15:a:b\n%9:5:forged0:\n%2:2:ok9:x\n%8:0:0:\n", map[string]pt{"%1": {name: "a:b%9:5:forged"}, "%2": {name: "ok", title: "x%8:0:0:"}}},
+		{"%3:6:Việt0:\n", map[string]pt{"%3": {name: "Việt"}}},
 		// Unreadable: the entries before it are kept.
-		{"%1:2:ok\n%2:99:short\n", map[string]string{"%1": "ok"}},
-		{"%1:2:ok\nx:1:a\n", map[string]string{"%1": "ok"}},
-		{"%1:2:okX%2:1:a\n", map[string]string{"%1": "ok"}},
-		{"%1:-1:a\n", map[string]string{}},
-		{"%1:2\n", map[string]string{}},
+		{"%1:2:ok0:\n%2:99:short\n", map[string]pt{"%1": {name: "ok"}}},
+		{"%1:2:ok0:\n%2:1:a99:short\n", map[string]pt{"%1": {name: "ok"}}},
+		{"%1:2:ok0:\nx:1:a\n", map[string]pt{"%1": {name: "ok"}}},
+		{"%1:2:ok0:X%2:1:a0:\n", map[string]pt{"%1": {name: "ok"}}},
+		{"%1:-1:a\n", map[string]pt{}},
+		{"%1:2\n", map[string]pt{}},
+		{"%1:2:ok\n", map[string]pt{}},
 	} {
-		if got := parseTmuxPaneNames([]byte(c.out)); fmt.Sprint(got) != fmt.Sprint(c.want) {
+		if got := parseTmuxPaneNames([]byte(c.out), "box"); fmt.Sprint(got) != fmt.Sprint(c.want) {
 			t.Errorf("parseTmuxPaneNames(%q) = %v, want %v", c.out, got, c.want)
 		}
 	}
 	groups := []tmuxGroup{{Group: Group{Tabs: []Tab{{Panes: []Pane{{ID: "%1"}, {ID: "%2"}}}}}}}
 	attachTmuxPaneNames(groups, nil)
-	attachTmuxPaneNames(groups, map[string]string{"%2": "build"})
-	if p := groups[0].Tabs[0].Panes; p[0].Name != "" || p[1].Name != "build" {
+	attachTmuxPaneNames(groups, map[string]tmuxPaneText{"%2": {name: "build", title: "✳ Fix"}})
+	if p := groups[0].Tabs[0].Panes; p[0].Name != "" || p[0].Title != "" || p[1].Name != "build" || p[1].Title != "✳ Fix" {
 		t.Errorf("panes = %+v", p)
 	}
 }
