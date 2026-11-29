@@ -83,7 +83,11 @@ export default {
   'errors.finish_self_unknown':
     'termote không biết lệnh này chạy trong pane nào. Hãy dọn trong ứng dụng',
   'errors.finish_tab_busy':
-    'Một pane khác trong tab của việc này đang chạy chương trình',
+    'Một tab cần đóng đang chạy chương trình, hoặc có thể có lệnh gõ dở ở dấu nhắc',
+  'errors.finish_tabs_changed':
+    'Workspace của worktree có các tab khác với những tab bạn đã đồng ý đóng',
+  'errors.finish_tabs_open':
+    'Workspace của worktree còn tab khác. Hãy xác nhận đóng chúng',
   'errors.finish_unread': 'Câu trả lời cuối của agent chưa được đọc',
   'errors.finish_worktree_env':
     'Worktree có file .env mà git bỏ qua; xóa worktree sẽ mất các file đó',

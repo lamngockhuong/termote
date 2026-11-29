@@ -218,8 +218,10 @@ func envAllowed(tree finishTree, ok []string) bool {
 type finishEnvAsk struct {
 	by    string
 	close bool
-	files []string
-	at    time.Time
+	// closeTabs: the tabs the CLI confirmed, closed with the remove.
+	closeTabs []string
+	files     []string
+	at        time.Time
 }
 
 // finishEnvAsks are the finishes waiting for a confirm, by job id: in
@@ -334,7 +336,7 @@ func (a *agentAPI) handleFinishEnv(w http.ResponseWriter, r *http.Request) {
 	}
 	auditf("job_env_confirmed", "job", id, "files", len(ask.files), "via", via)
 	res, closed, err := a.finishJob(r.Context(), w, id, jobFinishInput{Updated: in.Updated, By: ask.by, Close: ask.close,
-		RemoveWorktree: true, envOK: ask.files})
+		RemoveWorktree: true, CloseTabs: ask.closeTabs, envOK: ask.files})
 	if err != nil {
 		finishError(w, err, closed)
 		return

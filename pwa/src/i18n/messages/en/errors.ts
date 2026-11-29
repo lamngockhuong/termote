@@ -87,7 +87,12 @@ export default {
     "The job's tab or worktree holds the agent cleaning it up",
   'errors.finish_self_unknown':
     'termote cannot tell which pane this runs in. Clean up in the app',
-  'errors.finish_tab_busy': "Another pane of the job's tab runs a program",
+  'errors.finish_tab_busy':
+    'A tab to close runs a program, or may have a command typed at its prompt',
+  'errors.finish_tabs_changed':
+    "The worktree's workspace has other tabs than the ones you agreed to close",
+  'errors.finish_tabs_open':
+    "The worktree's workspace has other tabs. Confirm closing them",
   'errors.finish_unread': "The agent's last answer has not been read yet",
   'errors.finish_worktree_env':
     'The worktree holds .env files git ignores, which removing it would delete',

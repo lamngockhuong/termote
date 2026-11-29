@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -18,13 +19,15 @@ import (
 // tab and remove worktree. Over the local socket only. Every check runs
 // before anything closes, and again under the pane's lock and the worktree
 // slot right before it: the agent at rest with its last turn read, nothing
-// else in its tab or the worktree, the worktree made by the job, clean, its
-// work pushed or merged. A job in review becomes done. Directories come from
+// else in its tab or the worktree (but other tabs of the worktree's
+// workspace that are idle shells the user agreed to close,
+// job_finish_tabs.go), the worktree made by the job, clean, its work pushed
+// or merged. A job in review becomes done. Directories come from
 // the ledger and the server's own worktree list and snapshot, never from the
 // request; git runs only through gitRunner.
 
-// jobFinishBody bounds the request.
-const jobFinishBody = 1 << 10
+// jobFinishBody bounds the request: closeTabs' keys at most.
+const jobFinishBody = 8 << 10
 
 // jobFinishCIWait bounds the wait for a read of the job's pull requests
 // before a remove, jobFinishLockWait the wait for the agent's pane lock
@@ -66,6 +69,9 @@ type jobFinishInput struct {
 	By             string `json:"by"`
 	Close          bool   `json:"close"`
 	RemoveWorktree bool   `json:"removeWorktree"`
+	// CloseTabs: the keys of the worktree workspace's other tabs the user
+	// agreed to close (job_finish_tabs.go).
+	CloseTabs []string `json:"closeTabs"`
 	// envOK: the ignored .env files the user confirmed in the PWA
 	// (job_finish_env.go); never read from a request body.
 	envOK []string
@@ -89,6 +95,8 @@ type finishPlan struct {
 	removeGroup string
 	// tree is the worktree as git reads it, for a remove.
 	tree finishTree
+	// tabs are removeGroup's other tabs, idle shells, which close first.
+	tabs []finishTab
 }
 
 // closesTab: the finish closes the job's tab itself, not with the
@@ -119,6 +127,10 @@ func (a *agentAPI) handleJobFinish(w http.ResponseWriter, r *http.Request) {
 		jsonErrorCode(w, "invalid_request", "close or removeWorktree, and updated, are required", http.StatusBadRequest)
 		return
 	}
+	if (len(in.CloseTabs) > 0 && !in.RemoveWorktree) || !validCloseTabs(in.CloseTabs) {
+		jsonErrorCode(w, "invalid_request", "closeTabs: at most 32 tab keys, with removeWorktree", http.StatusBadRequest)
+		return
+	}
 	if a.jobs == nil {
 		writeJobError(w, errJobsUnavailable)
 		return
@@ -146,7 +158,7 @@ func (a *agentAPI) finishJob(ctx context.Context, w http.ResponseWriter, id stri
 		var er *envRefusal
 		switch {
 		case errors.As(err, &er) && er.confirmable():
-			a.finishEnv.set(id, finishEnvAsk{by: in.By, close: in.Close, files: er.files, at: time.Now()})
+			a.finishEnv.set(id, finishEnvAsk{by: in.By, close: in.Close, closeTabs: in.CloseTabs, files: er.files, at: time.Now()})
 		case err == nil, errors.As(err, &er):
 			a.finishEnv.drop(id)
 		}
@@ -175,7 +187,7 @@ func (a *agentAPI) finishJob(ctx context.Context, w http.ResponseWriter, id stri
 	if in.RemoveWorktree {
 		j, reason = a.finishCI(ctx, j, plan.tree.head)
 	}
-	if err := finishTreeRefusal(plan.tree, j.CI, in); err != nil {
+	if err := finishTreeRefusal(plan, j.CI, in); err != nil {
 		return nil, false, err
 	}
 
@@ -211,7 +223,7 @@ func (a *agentAPI) finishJob(ctx context.Context, w http.ResponseWriter, id stri
 	if plan, err = a.finishCheck(actx, j, in); err != nil {
 		return nil, false, err
 	}
-	if err := finishTreeRefusal(plan.tree, j.CI, in); err != nil {
+	if err := finishTreeRefusal(plan, j.CI, in); err != nil {
 		return nil, false, err
 	}
 	if plan.agent {
@@ -302,7 +314,7 @@ func (a *agentAPI) finishCheck(ctx context.Context, j job, in jobFinishInput) (f
 					shows = ok && sameAllowPath(repo.Top, j.Worktree.Dir)
 				}
 			}
-			if len(p.group.Tabs) > 1 || !shows {
+			if !shows {
 				return finishPlan{}, errFinishWorktreeShared
 			}
 			plan.removeGroup = p.group.ID
@@ -322,6 +334,12 @@ func (a *agentAPI) finishCheck(ctx context.Context, j job, in jobFinishInput) (f
 			return finishPlan{}, err
 		}
 	}
+	// The workspace's other tabs, which the remove would close with it.
+	if p := plan.pane; p != nil && plan.removeGroup != "" {
+		if plan.tabs, err = a.finishExtraTabs(ctx, *p); err != nil {
+			return finishPlan{}, err
+		}
+	}
 	if in.RemoveWorktree {
 		if plan.tree, err = readFinishTree(ctx, a.files.git, a.files.roots, a.home, *j.Worktree); err != nil {
 			return finishPlan{}, err
@@ -334,8 +352,11 @@ func (a *agentAPI) finishCheck(ctx context.Context, j job, in jobFinishInput) (f
 }
 
 // finishTreeRefusal refuses a remove of a worktree that holds anything a
-// remove would lose.
-func finishTreeRefusal(tree finishTree, ci *jobCI, in jobFinishInput) error {
+// remove would lose, or whose workspace has other tabs not confirmed. The
+// tabs come before the ignored env files: a confirm of those in the PWA
+// runs the finish again with the tabs the CLI confirmed.
+func finishTreeRefusal(plan finishPlan, ci *jobCI, in jobFinishInput) error {
+	tree := plan.tree
 	switch {
 	case !in.RemoveWorktree:
 		return nil
@@ -343,6 +364,11 @@ func finishTreeRefusal(tree finishTree, ci *jobCI, in jobFinishInput) error {
 		return errWorktreeDirty
 	case !tree.safe(ci):
 		return errWorktreeNotPushed
+	}
+	if err := finishTabsRefusal(plan.tabs, in.CloseTabs); err != nil {
+		return err
+	}
+	switch {
 	case tree.envFiles && !envAllowed(tree, in.envOK):
 		return &envRefusal{files: tree.envLost, cut: tree.envCut}
 	}
@@ -557,6 +583,23 @@ func (a *agentAPI) finishAct(ctx context.Context, j job, in jobFinishInput, plan
 		auditf("job_tab_closed", "job", j.ID, "tab", plan.pane.tab.ID, "pane", plan.pane.pane.ID, "agent", kind,
 			"by", in.By, "peer_pid", peer)
 	}
+	// The workspace's other tabs first: one Herdr asks to confirm stops the
+	// finish before the remove.
+	var tabs []finishTab
+	for _, t := range plan.tabs {
+		err := a.tabWaitsNow(ctx, t)
+		if err == nil {
+			err = a.m.CloseTab(ctx, t.ID, t.tabKey)
+		}
+		if err != nil {
+			if len(tabs) > 0 {
+				a.finishPartial(j.ID, finishedText(false, false, false, len(tabs), "", "")+"; worktree not removed")
+			}
+			return nil, false, withTabsClosed(tabs, err)
+		}
+		tabs = append(tabs, t)
+		auditf("job_idle_tab_closed", "job", j.ID, "tab", t.ID, "by", in.By, "peer_pid", peer)
+	}
 	if plan.closesTab(in) {
 		if err := a.m.CloseTab(ctx, plan.pane.tab.ID, plan.pane.tab.Key); err != nil {
 			return nil, false, err
@@ -575,10 +618,10 @@ func (a *agentAPI) finishAct(ctx context.Context, j job, in jobFinishInput, plan
 			if plan.removeGroup != "" && plan.pane != nil && !closed && a.finishGroupGone(ctx, plan.removeGroup) {
 				tabClosed()
 			}
-			if closed {
-				a.finishPartial(j.ID)
+			if closed || len(tabs) > 0 {
+				a.finishPartial(j.ID, finishedText(closed, false, false, len(tabs), "", "")+"; worktree not removed")
 			}
-			return nil, closed, err
+			return nil, closed, withTabsClosed(tabs, err)
 		}
 		removed = true
 		if plan.removeGroup != "" && plan.pane != nil && !closed {
@@ -595,12 +638,12 @@ func (a *agentAPI) finishAct(ctx context.Context, j job, in jobFinishInput, plan
 			}
 		}
 	}
-	saved, updated := a.finishLedger(j.ID, finishedText(closed, already, removed, branch, branchReason), in.By)
+	saved, updated := a.finishLedger(j.ID, finishedText(closed, already, removed, len(tabs), branch, branchReason), in.By)
 	if !updated {
 		saved = j
 	}
 	return map[string]any{"job": a.viewJob(saved), "closed": closed, "alreadyClosed": already, "worktreeRemoved": removed,
-		"branch": branch, "branchReason": branchReason, "jobUpdated": updated}, closed, nil
+		"branch": branch, "branchReason": branchReason, "jobUpdated": updated, "tabsClosed": tabsOrEmpty(tabs)}, closed, nil
 }
 
 // finishGroupGone reports whether group id is gone from a new snapshot.
@@ -609,11 +652,19 @@ func (a *agentAPI) finishGroupGone(ctx context.Context, id string) bool {
 	return err == nil && groupIndex(snap.Groups, id) < 0
 }
 
-// finishPartial records that a finish closed the job's tab and then failed
-// to remove its worktree.
-func (a *agentAPI) finishPartial(id string) {
+// tabsOrEmpty is tabs, an empty list for none.
+func tabsOrEmpty(tabs []finishTab) []finishTab {
+	if tabs == nil {
+		return []finishTab{}
+	}
+	return tabs
+}
+
+// finishPartial records that a finish closed tabs, text says which, and
+// then failed to remove its worktree.
+func (a *agentAPI) finishPartial(id, text string) {
 	if _, err := a.jobs.update(id, "", func(j *job) error {
-		a.jobs.addEvent(j, "finish_partial", "tab closed; worktree not removed")
+		a.jobs.addEvent(j, "finish_partial", text)
 		return nil
 	}); err != nil {
 		log.Printf("job finish: %s: %v", id, err)
@@ -621,8 +672,14 @@ func (a *agentAPI) finishPartial(id string) {
 }
 
 // finishedText is the finished event's text: what was done.
-func finishedText(closed, already, removed bool, branch, reason string) string {
+func finishedText(closed, already, removed bool, tabs int, branch, reason string) string {
 	var parts []string
+	switch {
+	case tabs == 1:
+		parts = append(parts, "1 other tab closed")
+	case tabs > 1:
+		parts = append(parts, strconv.Itoa(tabs)+" other tabs closed")
+	}
 	switch {
 	case closed:
 		parts = append(parts, "tab closed")
@@ -674,10 +731,22 @@ func finishError(w http.ResponseWriter, err error, closed bool) {
 		af       *agentFailure
 		ce       *codedError
 		er       *envRefusal
+		tr       *tabsRefusal
+		tb       *tabBusy
+		tc       *finishTabsClosed
 	)
 	body := map[string]any{}
 	status := http.StatusInternalServerError
+	if errors.As(err, &tc) {
+		body["tabsClosed"] = tc.tabs
+	}
 	switch {
+	case errors.As(err, &tr):
+		body["code"], body["error"], status = tr.code.code, tr.code.msg, tr.code.status
+		body["tabs"] = tr.tabs
+	case errors.As(err, &tb):
+		body["code"], body["error"], status = errFinishTabBusy.code, tb.Error(), errFinishTabBusy.status
+		body["tab"], body["reason"] = tb.tab, tb.reason
 	case errors.As(err, &conflict):
 		body["code"], body["error"], status = conflict.code, conflict.msg, conflict.status
 		body["job"] = conflict.job
