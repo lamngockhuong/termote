@@ -153,19 +153,38 @@ test.describe('chat view', () => {
     await expect(conversation).toContainText('Done thinking.', { timeout: 15_000 })
     await expect(working).toHaveCount(0)
 
-    // An image attached in the composer goes where the caret is, as its
-    // token in the text, and reaches the agent there as the agent's own
-    // token; the transcript shows the image part
+    // Images attached in the composer go where the caret is, as their
+    // tokens in the text, and reach the agent there as the agent's own
+    // tokens; the transcript shows them small, numbered, and a click opens
+    // the one clicked full screen
     await composer.fill('what is in it?')
-    const chooser = page.waitForEvent('filechooser')
-    await page.getByRole('button', { name: 'Attach image' }).click()
-    await (await chooser).setFiles({ name: 'dot.png', mimeType: 'image/png', buffer: PNG })
-    await expect(page.getByRole('img', { name: 'Attachment 1, ready' })).toBeVisible()
-    await expect(composer).toHaveValue('what is in it? [Image #1]')
+    for (const n of [1, 2]) {
+      const chooser = page.waitForEvent('filechooser')
+      await page.getByRole('button', { name: 'Attach image' }).click()
+      await (await chooser).setFiles({ name: `dot${n}.png`, mimeType: 'image/png', buffer: PNG })
+      await expect(page.getByRole('img', { name: `Attachment ${n}, ready` })).toBeVisible()
+    }
+    await expect(composer).toHaveValue(/^what is in it\? ?\[Image #1\] ?\[Image #2\]$/)
     await send.click()
-    await expect(conversation).toContainText('You said: what is in it? [Image #1] (images: 1)')
-    await expect(conversation).toContainText('[image #1]')
+    await expect(conversation).toContainText(/You said: what is in it\? *\[Image #1\] *\[Image #2\] \(images: 2\)/)
+    const thumbs = conversation.getByTestId('chat-image-thumb')
+    await expect(thumbs).toHaveCount(2)
+    await expect(thumbs.nth(0)).toContainText('#1')
+    await expect(thumbs.nth(1)).toContainText('#2')
+    for (const n of [1, 2]) {
+      const img = conversation.getByRole('img', { name: `Image #${n}` })
+      await expect(img).toHaveAttribute('src', /^blob:/)
+      await expect.poll(() => img.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBe(1)
+    }
     await expect(page.getByRole('list', { name: 'Attached images' })).toBeHidden()
+    await conversation.getByRole('button', { name: 'Image #2' }).click()
+    const imageViewer = page.getByRole('dialog', { name: 'Image' })
+    await expect(imageViewer).toContainText('Image 2 of 2')
+    await expect
+      .poll(() => imageViewer.getByRole('img', { name: 'Image', exact: true }).evaluate((el) => (el as HTMLImageElement).naturalWidth))
+      .toBe(1)
+    await page.keyboard.press('Escape')
+    await expect(imageViewer).toBeHidden()
 
     // A permission dialog becomes a card whose buttons answer it
     await composer.fill('ask permission please')

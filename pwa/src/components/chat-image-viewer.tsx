@@ -12,15 +12,19 @@ import type { ViewerImage } from '../hooks/use-image-viewer'
 import { useImageViewer } from '../hooks/use-image-viewer'
 import { agentImageUrl } from '../hooks/use-mux-api'
 import { useT } from '../i18n/i18n-context'
+import { holdThumbnails } from '../utils/image-load-queue'
 import { FOCUS_RING } from './ui/button'
 
-// The images of the conversation (those pasted into the agent), shown again
-// full screen on a click on a chip: srcs are the signed references of the
-// images of that one message, in order, index the one clicked. Without a
-// pane there is nothing to ask, and the chip stays plain text.
-export const ChatImageContext = createContext<
-  ((srcs: string[], index: number) => void) | undefined
->(undefined)
+// The images of the conversation (those pasted into the agent), shown small
+// in their message and full screen on a click: open takes the signed
+// references of the images of that one message, in order, and the index of
+// the one clicked; url is where one is read. Without a pane there is nothing
+// to ask, and the chip stays plain text.
+export interface ChatImages {
+  open: (srcs: string[], index: number) => void
+  url: (src: string) => string
+}
+export const ChatImageContext = createContext<ChatImages | undefined>(undefined)
 
 const LINK = `inline-flex size-10 items-center justify-center rounded-control text-fg-muted hover:bg-surface-raised hover:text-fg pointer-coarse:size-touch ${FOCUS_RING}`
 
@@ -97,7 +101,7 @@ export function ChatImageViewer({
       },
     }
   }, [group, image, t])
-  const { open, show, viewer, failed } = useImageViewer(
+  const { open, show, viewer, failed, isOpen } = useImageViewer(
     url,
     undefined,
     actions,
@@ -106,6 +110,9 @@ export function ChatImageViewer({
   useEffect(() => {
     showRef.current = show
   }, [show])
+  // The thumbnails wait while the viewer reads its image: the server
+  // reads 2 at once at most
+  useEffect(() => (isOpen ? holdThumbnails() : undefined), [isOpen])
   // The viewer's code could not be loaded: it closed, the chip stays
   useEffect(() => {
     if (failed) notify(t('files.imagePreview.openFailed'))
@@ -117,8 +124,15 @@ export function ChatImageViewer({
     },
     [open, image],
   )
+  const images = useMemo(
+    () =>
+      paneId
+        ? { open: openGroup, url: (src: string) => agentImageUrl(paneId, src) }
+        : undefined,
+    [paneId, openGroup],
+  )
   return (
-    <ChatImageContext.Provider value={paneId ? openGroup : undefined}>
+    <ChatImageContext.Provider value={images}>
       {children}
       {viewer}
     </ChatImageContext.Provider>

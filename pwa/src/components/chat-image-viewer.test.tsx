@@ -8,6 +8,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { viewerClosing } from '../hooks/use-history-close'
 import type { TranscriptPart } from '../hooks/use-mux-api'
+import { holdThumbnails, resetThumbnails } from '../utils/image-load-queue'
 import { ChatImageViewer } from './chat-image-viewer'
 import { ChatMessage } from './chat-message'
 
@@ -21,6 +22,22 @@ vi.mock('./image-viewer', async (orig) => {
       if (h.fail) throw new Error('viewer broke')
       return real.default(p)
     },
+  }
+})
+
+// Whether the thumbnails are held back while a viewer is open
+const held = vi.hoisted(() => ({ released: 0 }))
+vi.mock('../utils/image-load-queue', async (orig) => {
+  const real = await orig<typeof import('../utils/image-load-queue')>()
+  return {
+    ...real,
+    holdThumbnails: vi.fn(() => {
+      const release = real.holdThumbnails()
+      return () => {
+        held.released++
+        release()
+      }
+    }),
   }
 })
 
@@ -49,6 +66,13 @@ const popped = () =>
 describe('ChatImageViewer', () => {
   beforeEach(() => {
     window.history.replaceState(null, '', '/#/s/main/0')
+    // The thumbnails' reads never answer here (chat-image-thumb.test.tsx)
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise(() => {})),
+    )
+    held.released = 0
+    vi.mocked(holdThumbnails).mockClear()
     // An open dialog is what makes its content reachable by role
     HTMLDialogElement.prototype.showModal = vi.fn(function (
       this: HTMLDialogElement,
@@ -59,22 +83,24 @@ describe('ChatImageViewer', () => {
   })
   afterEach(async () => {
     h.fail = false
+    resetThumbnails()
+    vi.unstubAllGlobals()
     // A viewer still open takes its history entry off as it unmounts
     const pop = popped()
     cleanup()
     if (viewerClosing()) await pop
   })
 
-  it('opens an image of the transcript full screen from its chip', async () => {
+  it('opens an image of the transcript full screen from its thumbnail', async () => {
     render(
       <ChatImageViewer paneId="%3" notify={vi.fn()}>
         {withImage('ref.sig')}
       </ChatImageViewer>,
     )
-    fireEvent.click(screen.getByRole('button', { name: '[image #1]' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Image #1' }))
     const href = url('%3', 'ref.sig')
     expect(await screen.findByAltText('Image')).toHaveAttribute('src', href)
-    expect(screen.getByRole('dialog')).toHaveAccessibleName('Image')
+    expect(await screen.findByRole('dialog')).toHaveAccessibleName('Image')
     expect(
       screen.getByRole('link', { name: 'Open in new tab' }),
     ).toHaveAttribute('href', href)
@@ -91,7 +117,7 @@ describe('ChatImageViewer', () => {
         {withImages}
       </ChatImageViewer>,
     )
-    fireEvent.click(screen.getByRole('button', { name: '[image #4]' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Image #4' }))
     const img = () => screen.getByAltText('Image')
     expect(await screen.findByText('Image 2 of 3')).toBeInTheDocument()
     expect(img()).toHaveAttribute('src', url('p1', 'b.sig'))
@@ -118,7 +144,7 @@ describe('ChatImageViewer', () => {
         {withImages}
       </ChatImageViewer>,
     )
-    fireEvent.click(screen.getByRole('button', { name: '[image #3]' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Image #3' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Close' }))
     await waitFor(() => expect(screen.queryByAltText('Image')).toBeNull())
   })
@@ -129,7 +155,7 @@ describe('ChatImageViewer', () => {
         {withImage('ref.sig')}
       </ChatImageViewer>,
     )
-    fireEvent.click(screen.getByRole('button', { name: '[image #1]' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Image #1' }))
     fireEvent.error(await screen.findByAltText('Image'))
     expect(screen.getByText(/could not be loaded/)).toBeInTheDocument()
     expect(screen.queryByAltText('Image')).toBeNull()
@@ -150,9 +176,10 @@ describe('ChatImageViewer', () => {
       </ChatImageViewer>,
     )
     expect(screen.queryByRole('button', { name: '[image #1]' })).toBeNull()
+    expect(screen.queryByTestId('chat-image-thumb')).toBeNull()
   })
 
-  it('says so when the viewer cannot be loaded, the chip staying', async () => {
+  it('says so when the viewer cannot be loaded, the thumbnail staying', async () => {
     h.fail = true
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     const notify = vi.fn()
@@ -161,11 +188,11 @@ describe('ChatImageViewer', () => {
         {withImage('ref.sig')}
       </ChatImageViewer>,
     )
-    fireEvent.click(screen.getByRole('button', { name: '[image #1]' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Image #1' }))
     await waitFor(() =>
       expect(notify).toHaveBeenCalledWith('Could not open the image'),
     )
-    expect(screen.getByRole('button', { name: '[image #1]' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Image #1' })).toBeVisible()
     error.mockRestore()
   })
 })

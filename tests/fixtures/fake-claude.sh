@@ -301,14 +301,17 @@ size() {
 }
 
 submit() {
-  local text=$draft n=${#images[@]} content p
+  local text=$draft n=${#images[@]} content p data
+  local paths=("${images[@]}")
   draft=""
   images=()
   [ -n "${text//[[:space:]]/}" ] || { draw; return; }
   if [ "$n" -gt 0 ]; then
     content="[{\"type\":\"text\",\"text\":$(json_str "$text")}"
     for ((p = 0; p < n; p++)); do
-      content+=',{"type":"image","source":{"type":"base64","media_type":"image/png","data":""}}'
+      # The file's bytes, as Claude Code stores a pasted image (none if gone)
+      data=$(base64 -w0 <"${paths[p]}" 2>/dev/null) || data=""
+      content+=",{\"type\":\"image\",\"source\":{\"type\":\"base64\",\"media_type\":\"image/png\",\"data\":\"$data\"}}"
     done
     entry user "$content]"
   else

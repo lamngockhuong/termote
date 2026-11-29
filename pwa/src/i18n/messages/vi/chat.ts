@@ -40,6 +40,7 @@ export default {
   'chat.message.imageChipNumbered': '[ảnh #{n}]',
   'chat.message.imageOpen': 'Xem ảnh',
   'chat.image.title': 'Ảnh',
+  'chat.image.numbered': 'Ảnh #{n}',
   'chat.image.ofCount': 'Ảnh {index}/{count}',
   'chat.image.openTab': 'Mở trong tab mới',
   'chat.image.download': 'Tải về',

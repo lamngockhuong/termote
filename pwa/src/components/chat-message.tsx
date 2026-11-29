@@ -20,6 +20,7 @@ import { commandDescription, type SlashCommand } from '../utils/slash-commands'
 import { userMessageTokens } from '../utils/user-message-tokens'
 import { CopyButton } from './chat-copy-button'
 import { FileRef } from './chat-file-link'
+import { ChatImageThumb } from './chat-image-thumb'
 import { ChatImageContext } from './chat-image-viewer'
 import {
   isSkillCall,
@@ -209,6 +210,21 @@ function imageSrcs(parts: TranscriptPart[]): string[] {
   return parts.flatMap((p) => (p.kind === 'image' && p.image ? [p.image] : []))
 }
 
+// The indexes of an entry's parts, the images next to each other in one run
+// and every other part on its own
+function partRuns(parts: TranscriptPart[]): number[][] {
+  const runs: number[][] = []
+  parts.forEach((p, i) => {
+    const last = runs[runs.length - 1]
+    if (p.kind === 'image' && last && parts[last[0]].kind === 'image')
+      last.push(i)
+    else runs.push([i])
+  })
+  return runs
+}
+
+// An image of the entry: shown small, its chip (a click opens it full screen)
+// when it could not be read; a plain chip without a reference or a pane
 function ImageChip({
   src,
   n,
@@ -219,12 +235,12 @@ function ImageChip({
   srcs: string[]
 }) {
   const { t } = useT()
-  const open = useContext(ChatImageContext)
+  const images = useContext(ChatImageContext)
   const label =
     n === undefined
       ? t('chat.message.imageChip')
       : t('chat.message.imageChipNumbered', { n: String(n) })
-  if (!src || !open) {
+  if (!src || !images) {
     return (
       <span className="inline-flex items-center gap-1 text-fg-muted">
         <ImageIcon size={13} aria-hidden="true" />
@@ -232,16 +248,30 @@ function ImageChip({
       </span>
     )
   }
+  const open = () => images.open(srcs, Math.max(0, srcs.indexOf(src)))
   return (
-    <button
-      type="button"
+    <ChatImageThumb
+      url={images.url(src)}
+      alt={
+        n === undefined
+          ? t('chat.image.title')
+          : t('chat.image.numbered', { n: String(n) })
+      }
+      badge={n}
       title={t('chat.message.imageOpen')}
-      onClick={() => open(srcs, Math.max(0, srcs.indexOf(src)))}
-      className="inline-flex cursor-pointer items-center gap-1 text-accent underline decoration-dotted underline-offset-2 hover:decoration-solid"
-    >
-      <ImageIcon size={13} aria-hidden="true" />
-      {label}
-    </button>
+      onOpen={open}
+      fallback={
+        <button
+          type="button"
+          title={t('chat.message.imageOpen')}
+          onClick={open}
+          className="inline-flex cursor-pointer items-center gap-1 text-accent underline decoration-dotted underline-offset-2 hover:decoration-solid"
+        >
+          <ImageIcon size={13} aria-hidden="true" />
+          {label}
+        </button>
+      }
+    />
   )
 }
 
@@ -512,23 +542,30 @@ export const ChatMessage = memo(function ChatMessage({
           )}
         </div>
         <div className="w-fit min-w-0 max-w-[85%] space-y-1.5 rounded-control border border-border bg-surface px-3 py-2">
-          {entry.parts.map((part, i) =>
-            part.kind === 'image' ? (
-              <ImageChip
-                // biome-ignore lint/suspicious/noArrayIndexKey: parts never reorder
-                key={i}
-                src={part.image}
-                n={numbers[i]}
-                srcs={srcs}
-              />
-            ) : part.kind === 'tool' ? (
-              // biome-ignore lint/suspicious/noArrayIndexKey: parts never reorder
+          {partRuns(entry.parts).map((run) => {
+            const i = run[0]
+            const part = entry.parts[i]
+            if (part.kind === 'image') {
+              // Images side by side, wrapping
+              return (
+                <div key={i} className="flex flex-wrap items-end gap-1.5">
+                  {run.map((j) => (
+                    <ImageChip
+                      key={j}
+                      src={entry.parts[j].image}
+                      n={numbers[j]}
+                      srcs={srcs}
+                    />
+                  ))}
+                </div>
+              )
+            }
+            return part.kind === 'tool' ? (
               <ToolCard key={i} part={part} />
             ) : (
-              // biome-ignore lint/suspicious/noArrayIndexKey: parts never reorder
               <UserText key={i} text={part.text ?? ''} />
-            ),
-          )}
+            )
+          })}
         </div>
       </div>
     )
