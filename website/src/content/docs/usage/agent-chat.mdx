@@ -114,10 +114,12 @@ folded command or diff and folded thinking stay out, a character that shows noth
 cut after 60 lines or 4 KB. Nothing is sent until you send it.
 
 Termote only sends when the screen shows Claude Code's input box empty. While Claude Code works,
-the message still goes: Claude Code puts it in its own queue and reads it when it is ready, and
-the Chat view says `Queued: Claude Code reads it when it is ready.` until your message shows in
-the conversation, which is when Claude Code has taken it. In the terminal it shows as a
-queued message, which you can edit there (Up). Otherwise the message is refused and the pane
+the message still goes: Claude Code puts it in its own queue and reads it when it is ready. In
+the terminal it shows as a queued message, which you can edit there (Up). Every message waiting
+in that queue, whoever sent it (this device, another one, an orchestrator agent, the terminal),
+shows at the end of the conversation as a dashed bubble marked `Queued`, read off the terminal
+screen, until Claude Code takes it and it shows in the conversation. A long message there can be
+cut short with `…`, as the terminal shows it. Otherwise the message is refused and the pane
 gets no key at all:
 
 | Message                                                    | Code                      | Meaning                                                                                      |
@@ -258,7 +260,8 @@ as markdown, commands with their output, file changes as diffs. You send a messa
 at the bottom, under the same rules as for Claude Code: Termote only sends when the screen shows
 Codex's input box empty, and a refusal leaves the pane untouched. While Codex works, the message
 is sent with Tab, which queues it for after the turn (Codex lists it under "Queued follow-up
-inputs"), instead of Enter, which would steer the turn it is running. A `/` command is not
+inputs"), instead of Enter, which would steer the turn it is running. Those queued messages show
+at the end of the conversation marked `Queued`, as Claude Code's do. A `/` command is not
 queued: send it once Codex is done.
 
 Approval dialogs (run a command, make file edits) depend on the backend:
@@ -376,7 +379,9 @@ activity log and notifications. A turn that fails (a rate limit, a provider erro
 interrupt shows as a note with OpenCode's error message.
 
 From the view you send messages (with pasted images), as Tasks and Review do too. A message sent
-while OpenCode works waits in its queue for the turn to end, as with Claude Code. While a turn
+while OpenCode works waits in its queue for the turn to end, as with Claude Code; its queue is not
+read, so the composer says `Queued: OpenCode reads it when it is ready.` until your message shows
+in the conversation. While a turn
 runs, the working row shows how long it has run, and when the provider refuses a request (a rate
 limit) the attempt OpenCode retries and the provider's error.
 

@@ -37,9 +37,11 @@ export interface ActivityState {
   activity: AgentActivity | null
   // A dialog is open, the agent waits on it rather than works
   dialog: boolean
+  // The messages waiting in the agent's queue, oldest first
+  queued: string[]
 }
 
-const NO_ACTIVITY: ActivityState = { activity: null, dialog: false }
+const NO_ACTIVITY: ActivityState = { activity: null, dialog: false, queued: [] }
 
 interface Store {
   get: () => PromptState
@@ -77,8 +79,8 @@ function createStore(paneId: string): Store {
     for (const fn of listeners) fn()
   }
 
-  const setLive = (activity: AgentActivity | null) => {
-    const next = { activity, dialog: state.prompt !== null }
+  const setLive = (activity: AgentActivity | null, queued: string[]) => {
+    const next = { activity, dialog: state.prompt !== null, queued }
     if (JSON.stringify(next) === JSON.stringify(live)) return
     live = next
     for (const fn of liveListeners) fn()
@@ -107,11 +109,11 @@ function createStore(paneId: string): Store {
         loaded: true,
         suggestion: read.prompt ? '' : read.suggestion,
       })
-      setLive(read.activity)
+      setLive(read.activity, read.queued)
     } catch {
       // No session, network: no card. The transcript view reports why.
       set({ prompt: null, loaded: true, suggestion: '' })
-      setLive(null)
+      setLive(null, [])
     } finally {
       inFlight = false
     }
@@ -155,7 +157,7 @@ function createStore(paneId: string): Store {
     },
     show(prompt) {
       set({ prompt, loaded: true, suggestion: prompt ? '' : state.suggestion })
-      setLive(live.activity)
+      setLive(live.activity, live.queued)
     },
     setStatus(next) {
       status = next
@@ -200,8 +202,8 @@ export function useAgentPrompt(
   return { ...state, refresh, show }
 }
 
-// The working line of paneId's agent, polled with its dialog (one read
-// serves both); status sets how often.
+// The working line of paneId's agent and its queue, polled with its dialog
+// (one read serves all); status sets how often.
 export function useAgentActivity(
   paneId: string | undefined,
   status: AgentStatus | undefined,

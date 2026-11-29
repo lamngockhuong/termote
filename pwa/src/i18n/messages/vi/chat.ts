@@ -8,6 +8,8 @@ export default {
   'chat.activity.retryError': 'Đang thử lại (lần {attempt}): {error}',
   'chat.activity.tokens': '↓ {tokens} token',
   'chat.activity.background': 'Đã xong lượt · {what} vẫn đang chạy',
+  'chat.queued.label': 'Đang chờ',
+  'chat.queued.title': '{agent} sẽ đọc khi sẵn sàng',
 
   'chat.showAll': 'Hiện tất cả',
   'chat.showLess': 'Thu gọn',

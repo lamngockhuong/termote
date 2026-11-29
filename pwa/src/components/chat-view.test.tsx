@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ViewProps } from '../app-views'
 import { ThemeProvider } from '../contexts/theme-context'
@@ -31,13 +31,18 @@ const transcript = {
 const promptStore = {
   prompt: null as AgentPrompt | null,
   activity: null as AgentActivity | null,
+  queued: [] as string[],
   pane: undefined as unknown,
   livePane: undefined as unknown,
 }
 vi.mock('../hooks/use-agent-prompt', () => ({
   useAgentActivity: (pane: unknown) => {
     promptStore.livePane = pane
-    return { activity: promptStore.activity, dialog: !!promptStore.prompt }
+    return {
+      activity: promptStore.activity,
+      dialog: !!promptStore.prompt,
+      queued: promptStore.queued,
+    }
   },
   useAgentPrompt: (pane: unknown) => {
     promptStore.pane = pane
@@ -172,6 +177,7 @@ beforeEach(() => {
   set({})
   promptStore.prompt = null
   promptStore.activity = null
+  promptStore.queued = []
   subagents.tree = undefined
   subagents.panes = []
 })
@@ -1161,6 +1167,43 @@ describe('ChatView agent state', () => {
     set({ entries: entries(2), status: 'idle' })
     rerender(<ChatView {...props} />)
     expect(screen.queryByRole('status')).toBeNull()
+  })
+
+  it('shows the messages waiting in the queue until the transcript has them', () => {
+    const user = (id: string, text: string): TranscriptEntry => ({
+      id,
+      role: 'user',
+      parts: [{ kind: 'text', text }],
+    })
+    promptStore.queued = ['first', 'second line one line two']
+    set({ entries: [user('u1', 'run it')], status: 'working' })
+    const { rerender } = render(<ChatView {...props} />)
+    const list = screen.getByRole('list', { name: 'Queued' })
+    expect(
+      within(list)
+        .getAllByRole('listitem')
+        .map((li) => li.querySelector('p')?.textContent),
+    ).toEqual(['first', 'second line one line two'])
+    expect(promptStore.livePane).toBe('0')
+    // Taken before the screen was read again: the transcript's copy only,
+    // its lines matched to the screen's rows joined by a space
+    set({
+      entries: [
+        user('u1', 'run it'),
+        user('u2', 'first'),
+        user('u3', 'second line one\nline two'),
+      ],
+      status: 'working',
+    })
+    rerender(<ChatView {...props} />)
+    expect(screen.queryByRole('list', { name: 'Queued' })).toBeNull()
+    // Not for an agent without a screen reader
+    promptStore.queued = ['first']
+    set({ entries: [], status: 'working' })
+    rerender(
+      <ChatView {...props} session={{ ...props.session, agentName: 'pi' }} />,
+    )
+    expect(screen.queryByRole('list', { name: 'Queued' })).toBeNull()
   })
 
   it('says the agent works when its screen gives no working line', () => {

@@ -58,7 +58,7 @@ const promptStore = {
 }
 vi.mock('../hooks/use-agent-prompt', () => ({
   useAgentPrompt: () => promptStore,
-  useAgentActivity: () => ({ activity: null, dialog: false }),
+  useAgentActivity: () => ({ activity: null, dialog: false, queued: [] }),
 }))
 vi.mock('../hooks/use-agent-transcript', async (orig) => ({
   ...(await orig<typeof import('../hooks/use-agent-transcript')>()),

@@ -1,0 +1,40 @@
+
+[38;5;231m●[39m Đã nhận tin nhắn "first queued message". Lệnh [38;5;153msleep 60[39m vẫn đang chạy nền. Bạn chưa chọn cách nào
+  để chờ 50 giây: chạy [38;5;153msleep 50[39m ở chế độ nền, hoặc dùng Monitor với vòng lặp [38;5;153muntil[39m.
+
+[38;5;246m✻[39m [38;5;246mCogitated for 3s · done 4:33 AM[39m
+
+[38;5;246m[48;5;237m❯ [38;5;231msecond queued message, a long one that wraps past the edge of the pane because it keeps going and[39m
+  [38;5;231mgoing on[39m
+  [38;5;231mwith a second line[39m
+  [38;5;231m- and a bullet[39m
+
+[38;5;231m[49m●[39m Đã nhận tin nhắn thứ hai: dòng dài, dòng thứ hai và gạch đầu dòng. Tin nhắn này không có yêu cầu
+  mới. [38;5;153msleep 60[39m vẫn đang chạy nền, còn về [38;5;153msleep 50[39m tôi vẫn chờ bạn chọn chạy nền hay dùng Monitor.
+
+[38;5;246m✻[39m [38;5;246mCogitated for 3s · done 4:33 AM[39m
+
+[38;5;246m[48;5;237m❯ [38;5;231mUse the Bash tool (foreground) to run exactly: python3 -c 'import time;time.sleep(50)'  Then [39m
+  [38;5;231mreply with just: ok[39m
+
+[38;5;246m[49m [39m Chờ 50 giây bằng Python ở foreground[38;5;246m · 10s[39m
+[38;5;246m  ⎿  $ python3 -c 'import time;time.sleep(50)' (11s)[39m
+     [38;5;246m(ctrl+b ctrl+b (twice) to run in background)[39m
+
+[38;5;246m[48;5;237m❯ first queued message[39m
+
+[38;5;246m❯ second queued message, a long one that wraps past the edge of the pane because it keeps going and[39m
+  [38;5;246mgoing on[39m
+  [38;5;246mwith a second line[39m
+  [38;5;246m- and a bullet[39m
+[38;5;246m[49m  ⎿  Queued · ctrl+x ctrl+s to send now[39m
+
+[38;5;174m✽[39m [38;5;180mZesting…[38;5;174m [38;5;246m(14s · ↓[39m [38;5;246m237 tokens)[39m
+
+[38;5;244m────────────────────────────────────────────────────────────────────────────────────────────────────
+[38;5;246m❯ [2m[39mPress up to edit queued messages[0m
+[38;5;244m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;246m📁 [33m/tmp/lab[39m
+  [38;5;246m🌿 [35mmain[39m
+  [38;5;246m🤖 [36mOpus 5.5[38;5;246m  [32m▰[2m[38;5;246m▱▱▱▱▱▱▱▱▱▱▱[0m[38;5;246m [32m9%[38;5;246m  ⌛ [32m5h 0% (4h55m)  wk 42% (3d11h)[39m
+  [38;5;246m-- INSERT --[39m [38;5;211m⏵⏵ bypass permissions on[38;5;246m (shift+tab to cycle)[39m

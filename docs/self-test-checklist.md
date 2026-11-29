@@ -609,8 +609,10 @@ Run on tmux (Linux/macOS), psmux (Windows) and Herdr (`herdr integration install
 ### Sending
 
 - [ ] A multi-line message (with Vietnamese text) reaches Claude Code verbatim, as one turn
-- [ ] While Claude Code works, a message is queued (`Queued: ...` in the Chat view, "Press up to
-      edit queued messages" in the terminal) and Claude Code reads it when it is ready
+- [ ] While Claude Code works, a message is queued (a dashed `Queued` bubble at the end of the
+      Chat view, "Press up to edit queued messages" in the terminal) and Claude Code reads it when
+      it is ready; the bubble goes once the message shows in the conversation. A message queued
+      from the terminal or `termote agents send` shows as a bubble too
 - [ ] A dialog is open or the input box holds a draft: sending is refused with `input not ready`
       and the pane gets no key
 - [ ] A message typed before `/clear` in another client is refused and the composer says the
@@ -673,7 +675,7 @@ On psmux, Chat messages work; a long one may take seconds to show (the paste is 
 - [ ] A message with Vietnamese text reaches Codex as one turn; one over 1000 characters too
       (Codex shows `[Pasted Content N chars]` before Enter)
 - [ ] While Codex works, a message is queued with Tab ("Queued follow-up inputs" under the
-      turn, `Queued: ...` in the Chat view) and runs after the turn; while its composer holds a
+      turn, a dashed `Queued` bubble in the Chat view) and runs after the turn; while its composer holds a
       draft, sending is refused (`Not sent: ...`) and the pane gets no key
 - [ ] `/` at the start of the message lists Codex's built-ins (`/exit` first, no skill);
       `/model` is marked `opens in Terminal` and switches to the terminal; `/exit` and `/logout`

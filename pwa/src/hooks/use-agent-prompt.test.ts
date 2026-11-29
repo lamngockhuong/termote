@@ -15,12 +15,14 @@ import type { AgentPrompt } from './use-mux-api'
 const mockFetchPrompt = vi.fn()
 const mockActivity = vi.fn()
 const mockSuggestion = vi.fn()
+const mockQueued = vi.fn()
 vi.mock('./use-mux-api', async (orig) => ({
   ...(await orig<typeof import('./use-mux-api')>()),
   fetchAgentPrompt: async (...a: unknown[]) => ({
     prompt: await mockFetchPrompt(...a),
     activity: mockActivity() ?? null,
     suggestion: mockSuggestion() ?? '',
+    queued: mockQueued() ?? [],
   }),
 }))
 
@@ -129,6 +131,7 @@ describe('useAgentPrompt', () => {
     expect(live.result.current).toEqual({
       activity: { label: 'Working', elapsed: 1 },
       dialog: false,
+      queued: [],
     })
     const [p0, l0] = [promptRenders, liveRenders]
     mockActivity.mockReturnValue({ label: 'Working', elapsed: 1 })
@@ -141,24 +144,42 @@ describe('useAgentPrompt', () => {
       elapsed: 2,
     })
     expect(promptRenders).toBe(p0)
+    // The queue comes with the working line, to its readers only
+    mockQueued.mockReturnValue(['next'])
+    await tick(FAST_POLL)
+    expect(live.result.current.queued).toEqual(['next'])
+    expect(promptRenders).toBe(p0)
     // A dialog, read or shown from a refusal, says the agent waits
     act(() => prompt.result.current.show(dialog))
     expect(live.result.current.dialog).toBe(true)
+    expect(live.result.current.queued).toEqual(['next'])
     mockFetchPrompt.mockRejectedValue(new Error('x'))
     await tick(FAST_POLL)
-    expect(live.result.current).toEqual({ activity: null, dialog: false })
+    expect(live.result.current).toEqual({
+      activity: null,
+      dialog: false,
+      queued: [],
+    })
     // The last reader of either part leaving forgets both
     prompt.unmount()
     live.unmount()
     mockFetchPrompt.mockResolvedValue(null)
     mockActivity.mockReturnValue(undefined)
     const again = renderHook(() => useAgentActivity('p1', 'working'))
-    expect(again.result.current).toEqual({ activity: null, dialog: false })
+    expect(again.result.current).toEqual({
+      activity: null,
+      dialog: false,
+      queued: [],
+    })
   })
 
   it('a pane without a screen reader reads no working line', () => {
     const { result } = renderHook(() => useAgentActivity(undefined, 'working'))
-    expect(result.current).toEqual({ activity: null, dialog: false })
+    expect(result.current).toEqual({
+      activity: null,
+      dialog: false,
+      queued: [],
+    })
     expect(mockFetchPrompt).not.toHaveBeenCalled()
   })
 

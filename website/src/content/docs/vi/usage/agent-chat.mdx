@@ -117,10 +117,12 @@ thu gọn và phần suy nghĩ đang gập không được lấy, ký tự khôn
 hoặc 4 KB. Không có gì được gửi đi cho tới khi bạn bấm gửi.
 
 Termote chỉ gửi khi màn hình cho thấy ô nhập của Claude Code đang trống. Lúc Claude Code đang
-chạy, tin vẫn được gửi: Claude Code xếp nó vào hàng đợi của chính nó và đọc khi sẵn sàng, còn view
-Chat báo `Queued: Claude Code reads it when it is ready.` cho tới khi tin của bạn hiện trong hội
-thoại, tức là lúc Claude Code đã nhận nó. Trong terminal, tin hiện ở dạng đang
-chờ, và bạn sửa được nó ở đó (phím Up). Các trường hợp khác thì tin bị từ chối và pane không nhận
+chạy, tin vẫn được gửi: Claude Code xếp nó vào hàng đợi của chính nó và đọc khi sẵn sàng. Trong
+terminal, tin hiện ở dạng đang chờ, và bạn sửa được nó ở đó (phím Up). Mọi tin đang chờ trong hàng
+đợi đó, dù ai gửi (thiết bị này, thiết bị khác, một agent điều phối, hay gõ thẳng trong terminal),
+hiện ở cuối hội thoại thành bong bóng viền đứt có nhãn `Đang chờ`, đọc từ màn hình terminal, cho tới
+khi Claude Code nhận nó và tin hiện trong hội thoại. Tin dài có thể bị cắt bớt kèm `…`, đúng như
+terminal hiển thị. Các trường hợp khác thì tin bị từ chối và pane không nhận
 phím nào:
 
 | Thông báo                                                  | Mã                        | Ý nghĩa                                                                              |
@@ -259,7 +261,8 @@ markdown, lệnh đã chạy kèm kết quả, các thay đổi file dạng diff
 theo cùng quy tắc như với Claude Code: Termote chỉ gửi khi màn hình cho thấy ô nhập của Codex đang
 trống, còn bị từ chối thì pane không nhận phím nào. Lúc Codex đang chạy, tin được gửi bằng Tab để
 Codex xếp nó vào hàng, chạy sau khi xong lượt (Codex liệt kê ở mục `Queued follow-up inputs`),
-thay vì Enter, vì Enter sẽ chen tin vào lượt đang chạy. Lệnh bắt đầu bằng `/` thì không được xếp
+thay vì Enter, vì Enter sẽ chen tin vào lượt đang chạy. Các tin đang chờ này hiện ở cuối hội thoại
+với nhãn `Đang chờ`, giống tin chờ của Claude Code. Lệnh bắt đầu bằng `/` thì không được xếp
 hàng: hãy gửi khi Codex đã xong lượt.
 
 Hộp thoại xin duyệt (chạy lệnh, sửa file) khác nhau tuỳ bộ quản lý phiên:
@@ -379,7 +382,9 @@ thông báo. Lượt nào thất bại (hết hạn mức, nhà cung cấp mô h
 thành một ghi chú kèm thông báo lỗi của OpenCode.
 
 Từ view này bạn gửi được tin nhắn (kèm ảnh dán vào), Tasks và Review cũng gửi được. Tin gửi lúc
-OpenCode đang chạy sẽ nằm trong hàng đợi của nó cho tới hết lượt, giống Claude Code. Trong lúc một
+OpenCode đang chạy sẽ nằm trong hàng đợi của nó cho tới hết lượt, giống Claude Code. Hàng đợi này
+không được đọc, nên ô soạn báo `Đã đưa vào hàng chờ: OpenCode sẽ đọc khi rảnh.` cho tới khi tin của
+bạn hiện trong hội thoại. Trong lúc một
 lượt chạy, dòng "đang làm việc" cho biết lượt đã chạy bao lâu; khi nhà cung cấp mô hình từ chối yêu
 cầu (hết hạn mức), dòng này hiện lần thử lại của OpenCode và thông báo lỗi của nhà cung cấp.
 

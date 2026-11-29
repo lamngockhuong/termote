@@ -21,7 +21,7 @@ import {
   useSyncExternalStore,
 } from 'react'
 import type { ViewProps } from '../app-views'
-import { agentLabel } from '../chat-agents'
+import { agentLabel, queueShownAgent } from '../chat-agents'
 import { useAgentCommands } from '../hooks/use-agent-commands'
 import { useAgentActivity, useAgentPrompt } from '../hooks/use-agent-prompt'
 import { useAgentStop } from '../hooks/use-agent-stop'
@@ -447,8 +447,13 @@ export function ChatComposer({
         imageAt,
         replaceDraft,
       )
-      // Taken already while the send came back: nothing left to say
-      if (queued && userIdRef.current === queuedAfter) {
+      // Taken already while the send came back: nothing left to say. An
+      // agent whose queue the Chat view shows needs no word of it here.
+      if (
+        queued &&
+        !queueShownAgent(session.agentName) &&
+        userIdRef.current === queuedAfter
+      ) {
         setNotice({
           variant: 'info',
           text: translate('chat.composer.queued', { agent }),

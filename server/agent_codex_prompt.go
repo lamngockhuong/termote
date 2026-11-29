@@ -131,6 +131,9 @@ func findCodexComposer(lines []screenLine) (agentScreen, bool) {
 		sc := readCodexComposer(lines[p:end])
 		top := codexQueueTop(lines, p)
 		sc.working, sc.activity = codexWorking(lines[max(0, top-codexMaxStatusRows):p])
+		if top < p {
+			sc.queued = codexQueued(lines[top+1 : p])
+		}
 		return sc, true
 	}
 	return agentScreen{}, false

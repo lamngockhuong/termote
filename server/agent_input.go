@@ -1077,6 +1077,8 @@ type promptResponse struct {
 	Activity *AgentActivity `json:"activity"`
 	// Suggestion: the message Claude Code proposes in its empty input box
 	Suggestion string `json:"suggestion,omitempty"`
+	// Queued: the messages the agent holds in its queue, oldest first
+	Queued []string `json:"queued,omitempty"`
 }
 
 func (a *agentAPI) handlePrompt(w http.ResponseWriter, r *http.Request) {
@@ -1124,10 +1126,10 @@ func (a *agentAPI) handlePrompt(w http.ResponseWriter, r *http.Request) {
 	}
 	sc := readAgentScreen(s.Agent, screen)
 	if isViewOnly(r) {
-		jsonOK(w, promptResponse{Prompt: viewPrompt(sc), Activity: sc.activity, Suggestion: sc.suggestion})
+		jsonOK(w, promptResponse{Prompt: viewPrompt(sc), Activity: sc.activity, Suggestion: sc.suggestion, Queued: sc.queued})
 		return
 	}
-	jsonOK(w, promptResponse{Prompt: a.promptOf(paneID, s, sc), Activity: sc.activity, Suggestion: sc.suggestion})
+	jsonOK(w, promptResponse{Prompt: a.promptOf(paneID, s, sc), Activity: sc.activity, Suggestion: sc.suggestion, Queued: sc.queued})
 }
 
 // errShellFromCLI refuses a message from the CLI that the agent would run as
