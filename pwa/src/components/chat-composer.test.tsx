@@ -101,10 +101,12 @@ vi.mock('../hooks/use-prompt-templates', () => ({
 }))
 const mockSend = vi.fn()
 const mockInterrupt = vi.fn()
+const mockSubmitDraft = vi.fn()
 vi.mock('../hooks/use-mux-api', async (orig) => ({
   ...(await orig<typeof import('../hooks/use-mux-api')>()),
   sendAgentMessage: (...a: unknown[]) => mockSend(...a),
   interruptAgent: (...a: unknown[]) => mockInterrupt(...a),
+  submitAgentDraft: (...a: unknown[]) => mockSubmitDraft(...a),
   answerAgentPrompt: (...a: unknown[]) => mockAnswerPrompt(...(a as [])),
 }))
 
@@ -2132,20 +2134,110 @@ describe('ChatComposer over a draft in the terminal', () => {
     ).toBeNull()
   })
 
-  it('does not offer it while the agent works', async () => {
-    transcript.status = 'working'
-    refuse()
+  it('shows the draft the box holds when the server read it', async () => {
+    mockSend.mockRejectedValueOnce(
+      new AgentRequestError(409, 'input_has_draft', 'a draft', {
+        draft: 'half typed',
+      }),
+    )
     render(<ChatComposer {...props()} />)
     type('hello')
     await send()
     expect(
       screen.getAllByText(
-        "Not sent: The terminal's input box already holds text; send or clear it there.",
+        'Not sent: the input box in the terminal already holds “half typed”. Send or clear it there.',
+      ).length,
+    ).toBeGreaterThan(0)
+    expect(
+      screen.getByRole('button', { name: 'Clear it and send' }),
+    ).toBeTruthy()
+  })
+
+  const refuseWithDraft = () =>
+    mockSend.mockRejectedValueOnce(
+      new AgentRequestError(409, 'input_has_draft', 'a draft', {
+        draft: 'half typed',
+      }),
+    )
+  const sendIt = async () => {
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Send it' }))
+    })
+  }
+
+  it('sends the terminal draft as it is, keeping this message', async () => {
+    refuseWithDraft()
+    mockSubmitDraft.mockResolvedValueOnce(undefined)
+    render(<ChatComposer {...props()} />)
+    type('hello')
+    await send()
+    await sendIt()
+    expect(mockSubmitDraft).toHaveBeenLastCalledWith('%3', 'cur1', 'half typed')
+    expect(box()).toHaveValue('hello')
+    expect(
+      screen.getAllByText(
+        'Sent what the terminal held. Your message is still here; send it when you want.',
+      ).length,
+    ).toBeGreaterThan(0)
+    expect(screen.queryByRole('button', { name: 'Send it' })).toBeNull()
+  })
+
+  it('tells why the terminal draft was not sent', async () => {
+    refuseWithDraft()
+    mockSubmitDraft.mockRejectedValueOnce(
+      new AgentRequestError(409, 'draft_changed', 'changed'),
+    )
+    render(<ChatComposer {...props()} />)
+    type('hello')
+    await send()
+    await sendIt()
+    expect(
+      screen.getAllByText(
+        'Not sent: The input box in the terminal changed since; nothing was sent.',
+      ).length,
+    ).toBeGreaterThan(0)
+    expect(box()).toHaveValue('hello')
+  })
+
+  it('reloads the conversation when the session changed meanwhile', async () => {
+    refuseWithDraft()
+    mockSubmitDraft.mockRejectedValueOnce(
+      new AgentRequestError(409, 'session_changed', 'changed'),
+    )
+    render(<ChatComposer {...props()} />)
+    type('hello')
+    await send()
+    await sendIt()
+    expect(
+      screen.getAllByText(
+        'The conversation changed; it has been reloaded. Send again if you still want to.',
+      ).length,
+    ).toBeGreaterThan(0)
+  })
+
+  it('offers no Send it without the draft', async () => {
+    refuse()
+    render(<ChatComposer {...props()} />)
+    type('hello')
+    await send()
+    expect(screen.queryByRole('button', { name: 'Send it' })).toBeNull()
+  })
+
+  it('does not offer it while the agent works', async () => {
+    transcript.status = 'working'
+    refuseWithDraft()
+    render(<ChatComposer {...props()} />)
+    type('hello')
+    await send()
+    expect(
+      screen.getAllByText(
+        'Not sent: the input box in the terminal already holds “half typed”. Send or clear it there.',
       ).length,
     ).toBeGreaterThan(0)
     expect(
       screen.queryByRole('button', { name: 'Clear it and send' }),
     ).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Send it' })).toBeNull()
   })
 })
 

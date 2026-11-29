@@ -150,6 +150,9 @@ type agentFailure struct {
 	images []string // upload ids that resolve to no image, for invalid_request
 	// reason: why a delegated answer was refused (delegation_out_of_scope)
 	reason string
+	// draft: the text the box already holds (input_has_draft), as the
+	// screen shows it, cut to draftPreviewMax runes
+	draft string
 	// keySent: the key that answers the dialog was sent, but the dialog
 	// did not close in time (answer_not_confirmed): the answer may still
 	// take effect.
@@ -160,6 +163,20 @@ func (f *agentFailure) Error() string { return f.msg }
 
 func fail(status int, code, msg string) *agentFailure {
 	return &agentFailure{status: status, code: code, msg: msg}
+}
+
+// draftPreviewMax bounds the draft an input_has_draft refusal shows, in runes
+const draftPreviewMax = 200
+
+// draftPreview is the box's draft as a refusal shows it: trimmed, and cut to
+// draftPreviewMax runes with an ellipsis. The user typed it into a pane the
+// client may already write to and read.
+func draftPreview(draft string) string {
+	d := []rune(strings.TrimSpace(draft))
+	if len(d) <= draftPreviewMax {
+		return string(d)
+	}
+	return strings.TrimSpace(string(d[:draftPreviewMax])) + "…"
 }
 
 var (
@@ -389,6 +406,7 @@ func sameAgent(a, b AgentSession) bool {
 func (a *agentAPI) registerInputRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/mux/panes/{id}/agent/message", a.handleMessage)
 	mux.HandleFunc("/api/mux/panes/{id}/agent/interrupt", a.handleInterrupt)
+	mux.HandleFunc("/api/mux/panes/{id}/agent/submit-draft", a.handleSubmitDraft)
 	mux.HandleFunc("/api/mux/panes/{id}/agent/prompt", a.handlePrompt)
 	mux.HandleFunc("/api/mux/panes/{id}/agent/answer", a.handleAnswer)
 	mux.HandleFunc("/api/mux/panes/{id}/agent/start", a.handleStart)
@@ -709,7 +727,9 @@ func (a *agentAPI) sendMessage(ctx context.Context, wr agentWriter, paneID, sess
 				return err
 			}
 		default:
-			return fail(http.StatusConflict, "input_has_draft", "the input box already holds a draft")
+			f := fail(http.StatusConflict, "input_has_draft", "the input box already holds a draft")
+			f.draft = draftPreview(sc.draft)
+			return f
 		}
 	default:
 		if sc.prompt != nil {
@@ -1754,6 +1774,9 @@ func (a *agentAPI) writeFailure(w http.ResponseWriter, err error) {
 	}
 	if f.reason != "" {
 		body["reason"] = f.reason
+	}
+	if f.draft != "" {
+		body["draft"] = f.draft
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(f.status)

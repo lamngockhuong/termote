@@ -31,6 +31,7 @@ import {
   AgentRequestError,
   type PromptTemplate,
   sendAgentMessage,
+  submitAgentDraft,
   type TranscriptEntry,
 } from '../hooks/use-mux-api'
 import { usePromptTemplates } from '../hooks/use-prompt-templates'
@@ -107,6 +108,8 @@ interface Notice {
   terminal?: boolean
   // Offer to clear the terminal's draft and send this message instead
   replace?: boolean
+  // The terminal's draft, as the server read it: offer to send it as it is
+  draft?: string
   // A queued message: the id of the user's last message when it was sent
   // ('' for none). A newer one is the agent taking it, and the notice goes.
   queuedAfter?: string
@@ -140,9 +143,14 @@ function noticeFor(err: unknown, t: Translate<MessageKey>): Notice {
     case 'input_has_draft':
       return {
         variant: 'warning',
-        text: notSent,
+        // The draft itself, when the server read it, so the user knows what
+        // the box holds without opening the terminal
+        text: err.draft
+          ? t('chat.composer.hasDraft', { draft: err.draft })
+          : notSent,
         terminal: true,
         replace: true,
+        draft: err.draft,
       }
     case 'partial_paste':
       return {
@@ -476,6 +484,26 @@ export function ChatComposer({
       }
       if (err instanceof AgentRequestError && err.images?.length) {
         images.markGone(err.images)
+      }
+    } finally {
+      setSending(false)
+    }
+  }
+
+  // "Send it": the terminal's draft goes as it is; this message stays in
+  // the box, to send once the user wants (the agent queues it meanwhile)
+  const sendTerminalDraft = async (draft: string) => {
+    if (sending || !t.cursor) return
+    setSending(true)
+    setNotice(null)
+    try {
+      await submitAgentDraft(paneId, t.cursor, draft)
+      setNotice({ variant: 'info', text: translate('chat.composer.draftSent') })
+      t.refresh()
+    } catch (err) {
+      setNotice(noticeFor(err, translate))
+      if (err instanceof AgentRequestError && err.code === 'session_changed') {
+        t.refresh()
       }
     } finally {
       setSending(false)
@@ -907,6 +935,16 @@ export function ChatComposer({
           variant={notice.variant}
           action={
             <>
+              {/* Enter, as C-c, goes only to an idle agent */}
+              {notice.draft && status !== 'working' && (
+                <Button
+                  size="sm"
+                  disabled={sending || !t.cursor}
+                  onClick={() => void sendTerminalDraft(notice.draft ?? '')}
+                >
+                  {translate('chat.composer.sendDraft')}
+                </Button>
+              )}
               {/* C-c would interrupt a working agent: the server refuses */}
               {notice.replace && status !== 'working' && (
                 <Button

@@ -360,6 +360,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/agent_activity_line.go`                   | Claude Code/Codex working line on screen (`agent/prompt`)      |
 | `server/agent_input.go`                           | Sends a message, answers a dialog (checks before each write)   |
 | `server/agent_interrupt.go`                       | `agent/interrupt`: Escape on a working line (OpenCode: API)    |
+| `server/agent_submit_draft.go`                    | `agent/submit-draft`: Enter on the user's terminal draft       |
 | `server/agent_commands*.go`                       | `agent/commands`: custom commands, skills (Codex: `$` skills)  |
 | `server/agent_start.go`                           | `agent/start`: starts an agent in an idle Herdr pane           |
 | `server/agent_start_shell.go`                     | `agent/start` on tmux, Zellij, hc: types the agent's line      |

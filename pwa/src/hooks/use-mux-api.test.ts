@@ -100,6 +100,7 @@ import {
   setPlanLimitsStatusline,
   signInUrl,
   splitPane,
+  submitAgentDraft,
   subscribePush,
   swapPane,
   TASK_RUN_TIMEOUT_MS,
@@ -1170,6 +1171,45 @@ describe('agent API client', () => {
     await expect(
       sendAgentMessage('1', '', 'cur', ['a1', 'b2']),
     ).rejects.toMatchObject({ code: 'invalid_request', images: ['b2'] })
+  })
+
+  it('a draft refusal carries the text the box holds', async () => {
+    mockFetch({
+      body: { error: 'x', code: 'input_has_draft', draft: 'half typed' },
+      status: 409,
+    })
+    await expect(sendAgentMessage('1', 'hi', 'cur')).rejects.toMatchObject({
+      code: 'input_has_draft',
+      draft: 'half typed',
+    })
+    // A draft of another shape is left out
+    mockFetch({
+      body: { error: 'x', code: 'input_has_draft', draft: 3 },
+      status: 409,
+    })
+    const err = await sendAgentMessage('1', 'hi', 'cur').catch((e) => e)
+    expect(err.draft).toBeUndefined()
+  })
+
+  it('submits the terminal draft the refusal showed', async () => {
+    const calls: { url: string; init?: RequestInit }[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        calls.push({ url: String(input), init })
+        return new Response(null, { status: 204 })
+      }),
+    )
+    await submitAgentDraft('%1', 'cur', 'half typed')
+    expect(calls[0].url).toContain('/panes/%251/agent/submit-draft')
+    expect(calls[0].init).toMatchObject({
+      method: 'POST',
+      body: JSON.stringify({ cursor: 'cur', draft: 'half typed' }),
+    })
+    mockFetch({ body: { error: 'x', code: 'draft_changed' }, status: 409 })
+    await expect(
+      submitAgentDraft('%1', 'cur', 'half typed'),
+    ).rejects.toMatchObject({ status: 409, code: 'draft_changed' })
   })
 
   it('202: the working agent queued the message', async () => {

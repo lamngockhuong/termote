@@ -31,7 +31,9 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   visible tail for the whole of it. A box that already holds this very message as text (an earlier send
   refused `paste_not_confirmed` whose paste showed later) gets no second paste: it is submitted
   as it is. Any other draft, a long-paste token (it carries a count, not the text) or a message
-  with images is refused 409 `input_has_draft` with no key sent, unless the body asks
+  with images is refused 409 `input_has_draft` with no key sent, its `draft` the box's text as the
+  screen shows it (trimmed, at most 200 runes, `draftPreview`: text the user typed in a pane this
+  client may already write to and read), unless the body asks
   `replaceDraft` (the user's button on that refusal): then one C-c clears the box, sent only to the
   same agent, idle (C-c interrupts a working one: 409 `input_not_ready`) and with the box still
   holding a draft (on an empty box C-c arms the exit), and the paste waits for the box to show
@@ -246,6 +248,21 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   otherwise fails a test rather than every Stop. The overview card and the Chat composer hide Stop
   while the pane only waits for background work (`background`), and `termote agents stop` follows
   the pane afterwards (exit 8 when it still works). Under `panes*`, it goes through the Machines proxy as every pane route.
+- **Agent draft submit** (`POST /api/mux/panes/{id}/agent/submit-draft` `{cursor, draft}`,
+  `server/agent_submit_draft.go`): the Chat composer's **Send it** on an `input_has_draft` refusal,
+  which submits the user's own draft from the terminal's box as it is. `requireMethod(POST)`,
+  `requireWriteRole` before anything is read, a CLI request (`cliRequest`: the local socket, Basic
+  auth or another termote's CLI) refused 403 `draft_cli_refused` (an orchestrator agent never
+  submits what the user typed), a 4 KB body, refusals through `fail()`/`writeFailure` only. The
+  cursor must verify (`decodeCursor`, else `session_changed`) and name the pane's session, read
+  bypassing every cache (`sessionNow`); under the pane's lock (`lockPane`) exactly one `Enter` goes,
+  only to Claude Code or Codex (OpenCode has no box: `input_not_ready`), idle and not in copy mode
+  (`agentReady` without the queue), its screen showing no dialog (Enter is a dialog's confirm:
+  `input_not_ready`) and no working line, and its box still holding the very draft the refusal showed
+  (`draftPreview` of it equal to the body's `draft`, else 409 `draft_changed`, nothing sent). The
+  session is read once more right before the key (`sameAgent`, `agentReady`). It answers 204 once the
+  box shows empty or the agent works, else 502 `draft_not_submitted`. The composer keeps the user's
+  own message in its box. Under `panes*`, it goes through the Machines proxy as every pane route.
 - **Codex chat**: a rollout is read only when a process whose executable is named
   `codex`, without `app-server` in its argv, holds it open for writing as a regular
   `rollout-*-<uuid>.jsonl` inside its own `CODEX_HOME/sessions` (resolved), of a user thread;

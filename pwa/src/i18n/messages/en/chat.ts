@@ -309,6 +309,11 @@ export default {
     'The conversation changed; it has been reloaded. Send again if you still want to.',
   'chat.composer.tooLong': 'Too long: the limit is {size} KB.',
   'chat.composer.shellConfirm': 'Run this as a shell command in {agent}?',
+  'chat.composer.hasDraft':
+    'Not sent: the input box in the terminal already holds “{draft}”. Send or clear it there.',
+  'chat.composer.sendDraft': 'Send it',
+  'chat.composer.draftSent':
+    'Sent what the terminal held. Your message is still here; send it when you want.',
   'chat.composer.replaceDraft': 'Clear it and send',
   'chat.composer.queued': 'Queued: {agent} reads it when it is ready.',
   'chat.composer.asks': '{agent} asks: {title}',
