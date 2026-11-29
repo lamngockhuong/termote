@@ -27,11 +27,19 @@ import {
 } from '../utils/jobs'
 import { serverErrorText } from '../utils/server-error'
 import { markAllUnsafe, visibleUnsafe } from '../utils/unsafe-chars'
-import { JOB_STATE_WORDS, jobBranch, jobLiveWords, LIVE_TONE } from './job-card'
+import {
+  JOB_STATE_WORDS,
+  jobBranch,
+  jobLiveWords,
+  jobSetupRuns,
+  LIVE_TONE,
+} from './job-card'
 import { JobCISection } from './job-ci-section'
 import { JobEnvConfirmNotice } from './job-env-confirm'
 import { Button, FOCUS_RING, IconButton } from './ui/button'
 import { ConfirmDialog } from './ui/confirm-dialog'
+import { WorktreeSetupLogSheet } from './worktree-setup-log-sheet'
+import { SetupRunChip, type SetupRunKind } from './worktree-setup-status'
 
 // A history line's words, by its kind; one this version does not know is
 // told by its kind alone
@@ -109,6 +117,8 @@ export function JobDetail({
   const [ending, setEnding] = useState<JobGrant | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
   const [ended, setEnded] = useState(false)
+  // The setup or teardown run whose log is open
+  const [log, setLog] = useState<SetupRunKind | null>(null)
   // How the last copy of a job's reference went; kept with that job's id so
   // another job's panel does not show it
   const [copied, setCopied] = useState<{ id: string; ok: boolean } | null>(null)
@@ -150,6 +160,8 @@ export function JobDetail({
   const tree = job.live.outsideWorktree ? undefined : job.worktree
   const dir = tree?.dir ?? job.live.dir
   const grants = activeGrants(job, now)
+  const runs = jobSetupRuns(job)
+  const logRun = log ? runs[log] : undefined
   // The answers given under a grant, and the failed checks a ci grant sent
   const uses = (job.grants ?? [])
     .flatMap((g) => (g.uses ?? []).map((u) => ({ ...u, kind: g.kind })))
@@ -325,6 +337,32 @@ export function JobDetail({
             </span>
           </Row>
         )}
+        {(['setup', 'teardown'] as const).map((kind) => {
+          const run = runs[kind]
+          if (!run) return null
+          const name = visibleUnsafe(branch ?? '')
+          return (
+            <Row key={kind} label={t(`worktree.run.${kind}`)}>
+              <span className="flex flex-wrap items-center gap-1.5">
+                <SetupRunChip run={run} kind={kind} />
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setLog(kind)}
+                  aria-label={t(
+                    kind === 'setup'
+                      ? 'worktree.run.setupLogFor'
+                      : 'worktree.run.teardownLogFor',
+                    { name: name || title },
+                  )}
+                  className="-my-2 pointer-coarse:-my-3"
+                >
+                  {t('worktree.run.log')}
+                </Button>
+              </span>
+            </Row>
+          )
+        })}
         {job.diff && (
           <Row label={t('jobs.detail.changes')}>
             {t('jobs.card.commits', { count: job.diff.commits })}
@@ -417,6 +455,14 @@ export function JobDetail({
       >
         <p className="m-0 break-all">{ending && grantLabel(ending, t)}</p>
       </ConfirmDialog>
+      {log && logRun && (
+        <WorktreeSetupLogSheet
+          run={logRun}
+          kind={log}
+          name={visibleUnsafe(branch ?? '') || title}
+          onClose={() => setLog(null)}
+        />
+      )}
       {uses.length > 0 && (
         <Section label={t('jobs.card.delegated')}>
           <ol className="m-0 flex list-none flex-col gap-1.5 p-0 text-[12px]">

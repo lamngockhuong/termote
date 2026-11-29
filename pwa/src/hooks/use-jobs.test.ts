@@ -15,6 +15,7 @@ const api = vi.hoisted(() => ({
   jobCI: vi.fn(),
   confirmFinishEnv: vi.fn(),
   dismissFinishEnv: vi.fn(),
+  getWorktreeSetup: vi.fn(),
   follow: vi.fn(),
   stop: vi.fn(),
 }))
@@ -30,8 +31,17 @@ vi.mock('./use-mux-api', async (orig) => ({
   createGrant: (id: string, g: unknown) => api.createGrant(id, g),
   revokeGrant: (id: string, g: string) => api.revokeGrant(id, g),
   jobCI: (id: string, a: string) => api.jobCI(id, a),
-  confirmFinishEnv: (id: string, u: string, f: string[], t: string[]) =>
-    api.confirmFinishEnv(id, u, f, t),
+  confirmFinishEnv: (
+    id: string,
+    u: string,
+    f: string[],
+    t: string[],
+    ms?: number,
+  ) =>
+    ms === undefined || ms === 0
+      ? api.confirmFinishEnv(id, u, f, t)
+      : api.confirmFinishEnv(id, u, f, t, ms),
+  getWorktreeSetup: (id: string) => api.getWorktreeSetup(id),
   dismissFinishEnv: (id: string) => api.dismissFinishEnv(id),
 }))
 vi.mock('./use-agent-overview', () => ({
@@ -145,6 +155,25 @@ describe('useJobs', () => {
     })
     expect(api.confirmFinishEnv).toHaveBeenLastCalledWith('a', 'a-1', [], [])
     expect(api.fetchJobs).toHaveBeenCalled()
+
+    // The worktree's teardown runs first: the request waits for it too
+    api.confirmFinishEnv.mockResolvedValue({ job: done, worktreeRemoved: true })
+    api.getWorktreeSetup.mockResolvedValue({
+      entry: { teardown: ['docker compose down'], teardownTimeout: 4 },
+    })
+    await act(() =>
+      confirmJobEnv(
+        job('a', { worktree: { branch: 'b', dir: '/wt/b', groupId: 'w2' } }),
+      ).then(() => {}),
+    )
+    expect(api.getWorktreeSetup).toHaveBeenCalledWith('w2')
+    expect(api.confirmFinishEnv).toHaveBeenLastCalledWith(
+      'a',
+      'a-1',
+      [],
+      [],
+      240_000,
+    )
 
     api.dismissFinishEnv.mockResolvedValue(job('a', { updated: 'a-3' }))
     await act(() => dismissJobEnv(job('a')).then(() => {}))

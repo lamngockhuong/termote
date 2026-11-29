@@ -8,6 +8,7 @@ import { activeGrants, jobPaneRef } from '../utils/jobs'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { JobPRChip } from './job-pr-chip'
 import { FOCUS_RING } from './ui/button'
+import { SetupRunChip } from './worktree-setup-status'
 
 export const JOB_STATE_WORDS: Record<JobState, MessageKey> = {
   todo: 'jobs.state.todo',
@@ -50,6 +51,13 @@ export function jobLiveWords(job: Job, t: Translate<MessageKey>) {
 export function jobBranch(job: Job): string | undefined {
   const tree = job.live.outsideWorktree ? undefined : job.worktree
   return tree?.branch ?? job.branch ?? job.live.branch
+}
+
+// The setup and teardown runs of a job's worktree, their states only: a
+// full client reads them from the worktree and the job, a view-only one
+// from its brief job
+export function jobSetupRuns(job: Job) {
+  return { setup: job.worktree?.setup ?? job.setup, teardown: job.teardown }
 }
 
 // A job's priority marker, high and low only (normal is unmarked)
@@ -119,6 +127,7 @@ export function JobCard({ job, now, onSelect, selected, workspace }: Props) {
   const ref = jobPaneRef(job)
   const branch = jobBranch(job)
   const live = jobLiveWords(job, t)
+  const runs = jobSetupRuns(job)
   const grants = onSelect ? activeGrants(job, now).length : 0
   // The figures, as one line: "2 commits · 3 files · 1 grant"
   const counts = [
@@ -172,6 +181,14 @@ export function JobCard({ job, now, onSelect, selected, workspace }: Props) {
               <span className="truncate">{visibleUnsafe(branch)}</span>
             )}
             <JobPRChip summary={job.ciSummary} />
+          </span>
+        )}
+        {(runs.setup || runs.teardown) && (
+          <span className="flex flex-wrap items-center gap-1.5">
+            {runs.setup && <SetupRunChip run={runs.setup} kind="setup" />}
+            {runs.teardown && (
+              <SetupRunChip run={runs.teardown} kind="teardown" />
+            )}
           </span>
         )}
         {counts && <span className="text-[12px] text-fg-subtle">{counts}</span>}

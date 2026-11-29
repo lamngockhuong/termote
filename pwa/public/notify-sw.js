@@ -6,10 +6,11 @@
   // The page turns notifications on only once the active worker answers this,
   // since an older worker kept active (registerType 'prompt') lacks the click
   // handler, one from before 2 lacks the push handler, one from before 3
-  // the settings proposal push, one from before 4 the job review push, and
-  // one from before 5 leaves a hidden workspace's name in a push.
+  // the settings proposal push, one from before 4 the job review push, one
+  // from before 5 leaves a hidden workspace's name in a push, and one from
+  // before 6 the worktree setup proposal push.
   // Equal to NOTIFY_WORKER_VERSION in src/utils/notify-permission.ts.
-  const NOTIFY_VERSION = 5
+  const NOTIFY_VERSION = 6
 
   self.addEventListener('message', (event) => {
     if (event.data?.type !== 'termote-notify-ping') return
@@ -76,8 +77,9 @@
     await Promise.all([self.clients.openWindow(`/${search}${hash}`), kept])
   }
 
-  // An agent proposed settings: this server's own page shows them, never a
-  // window open on a machine (its proposals are that machine's).
+  // An agent proposed settings or a worktree setup: this server's own page
+  // shows them, never a window open on a machine (its proposals are that
+  // machine's).
   async function openProposal() {
     const windows = await self.clients.matchAll({
       type: 'window',
@@ -104,7 +106,7 @@
   self.addEventListener('notificationclick', (event) => {
     event.notification.close()
     const data = event.notification.data
-    if (data?.settings === true) {
+    if (data?.settings === true || data?.worktreeSetup === true) {
       event.waitUntil(openProposal())
       return
     }
@@ -129,6 +131,7 @@
       agent: 'Agent',
       fallback: 'An agent may need you',
       settings: 'An agent proposes settings changes',
+      worktreeSetup: 'An agent proposes a worktree setup',
       jobReview: 'Ready for review',
       jobFallback: 'A job is ready for you to review',
       jobCIFailed: 'Checks failed',
@@ -141,6 +144,7 @@
       agent: 'Agent',
       fallback: 'Có thể một agent đang cần bạn',
       settings: 'Agent đề xuất thay đổi cài đặt',
+      worktreeSetup: 'Agent đề xuất thiết lập worktree',
       jobReview: 'Có việc chờ bạn xem lại',
       jobFallback: 'Có một việc đang chờ bạn xem lại',
       jobCIFailed: 'Có check không đạt',
@@ -332,10 +336,16 @@
   // {"kind":"settings"}: an agent proposed settings. Read before
   // readEvent, which wants a pane's ids.
   function isSettingsPush(data) {
+    return pushKind(data) === 'settings'
+  }
+
+  // The push's kind, '' when it has none
+  function pushKind(data) {
     try {
-      return data?.json()?.kind === 'settings'
+      const kind = data?.json()?.kind
+      return typeof kind === 'string' ? kind : ''
     } catch {
-      return false
+      return ''
     }
   }
 
@@ -405,6 +415,18 @@
         icon: ICON,
         badge: BADGE,
         data: { settings: true },
+      })
+      return
+    }
+    // {"kind":"worktree-setup"}: an agent proposed a worktree setup. Never
+    // a command or a path: the page shows the proposal
+    if (pushKind(data) === 'worktree-setup') {
+      await self.registration.showNotification(text.worktreeSetup, {
+        tag: 'termote-worktree-setup',
+        renotify: true,
+        icon: ICON,
+        badge: BADGE,
+        data: { worktreeSetup: true },
       })
       return
     }

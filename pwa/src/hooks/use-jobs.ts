@@ -23,6 +23,7 @@ import {
   revokeGrant,
   updateJob,
 } from './use-mux-api'
+import { teardownAllowance } from './use-worktree-setup'
 
 // The job ledger (/api/mux/jobs?all=1) and the orchestrators' questions
 // (/api/mux/asks), read right after each read of the agent overview
@@ -418,11 +419,16 @@ export function revokeJobGrant(job: Job, grantId: string): Promise<Job> {
 // RequestError.
 export async function confirmJobEnv(job: Job): Promise<Job> {
   try {
+    // The worktree's teardown runs first, for up to its timeout
+    const teardownMs = job.worktree
+      ? await teardownAllowance(job.worktree.groupId)
+      : 0
     const r = await confirmFinishEnv(
       job.id,
       job.updated,
       job.envConfirm?.files ?? [],
       (job.envConfirm?.tabs ?? []).map((t) => t.key),
+      teardownMs,
     )
     put(r.job)
     return r.job

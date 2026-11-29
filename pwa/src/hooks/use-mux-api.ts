@@ -172,6 +172,10 @@ export interface MuxSnapshot {
     // An agent's proposal of PWA settings can be read
     // (GET /api/mux/settings/proposal); never through a machine.
     settingsProposals?: boolean
+    // Each repository's worktree setup can be read (/api/mux/worktree-setup*),
+    // and changed from a browser that may give a grant: a full client on a
+    // backend with worktrees.
+    worktreeSetup?: boolean
   }
   groups: MuxGroup[]
   // The server's time when it answered (RFC 3339), for the client's clock
@@ -185,6 +189,9 @@ export interface MuxSnapshot {
   // An agent proposed PWA settings (termote settings propose): each device
   // reads them and the user applies them there
   settingsProposal?: SettingsProposalRef
+  // An agent proposed a repository's worktree setup (termote worktree-setup
+  // propose): full clients only, never through a machine
+  worktreeSetupProposal?: SettingsProposalRef
 }
 
 export interface SettingsProposalRef {
@@ -799,7 +806,13 @@ async function groupWrite(
   path: string,
   body?: unknown,
   timeoutMs = REQUEST_TIMEOUT_MS,
-): Promise<{ id?: string; alreadyOpen?: boolean }> {
+): Promise<{
+  id?: string
+  alreadyOpen?: boolean
+  // A worktree create's setup run and a remove's teardown run
+  setup?: unknown
+  teardown?: unknown
+}> {
   const res = await fetch(`${apiBase()}${path}`, {
     method,
     headers: { 'Content-Type': 'application/json' },
@@ -878,6 +891,8 @@ export interface Worktree {
   linked: boolean
   openable: boolean
   groupId?: string
+  // The newest setup run in a linked worktree, its state only
+  setup?: SetupRunRef
 }
 
 export interface WorktreeList {
@@ -918,20 +933,22 @@ async function worktreeWrite(
 
 // Checks out branch in a new worktree of the workspace's repository, made
 // from base ('' for the current HEAD) when it is a new branch, and returns
-// the new workspace's id.
+// the new workspace's id, with the setup run it started when the repository
+// has a worktree setup.
 export async function createWorktree(w: {
   groupId: string
   branch: string
   base: string
   label: string
-}): Promise<string> {
+}): Promise<{ id: string; setup?: SetupRunStart }> {
   const data = await worktreeWrite(
     'POST',
     '/worktrees',
     w,
     WORKTREE_REQUEST_TIMEOUT_MS,
   )
-  return data.id ?? ''
+  const setup = setupRunStart(data.setup)
+  return setup ? { id: data.id ?? '', setup } : { id: data.id ?? '' }
 }
 
 // Opens the existing worktree of branch and returns its workspace's id.
@@ -950,16 +967,409 @@ export async function openWorktree(
 
 // Deletes the worktree workspace groupId shows and closes it. path and
 // branch are what the user confirmed: the server removes nothing else.
+// teardownMs: how much longer the request may take for the repository's
+// teardown, which runs first. Resolves to that teardown's run, when one ran.
 export async function removeWorktree(
   groupId: string,
   w: { force: boolean; path: string; branch: string },
-): Promise<void> {
-  await worktreeWrite(
+  teardownMs = 0,
+): Promise<{ teardown?: SetupRunRef }> {
+  const data = await worktreeWrite(
     'DELETE',
     `/worktrees/${encodeURIComponent(groupId)}`,
-    w,
+    { force: w.force, path: w.path, branch: w.branch },
+    WORKTREE_REQUEST_TIMEOUT_MS + Math.max(0, teardownMs),
+  )
+  const teardown = setupRunRef(data.teardown)
+  return teardown ? { teardown } : {}
+}
+
+// The worktree setup of a repository (/api/mux/worktree-setup*): files
+// copied from the main checkout into a worktree termote makes, symlinks made
+// there, commands run there after it is made and before it is removed.
+// Minutes for the timeouts, as the server keeps them.
+export interface WorktreeSetupConfig {
+  copy: string[]
+  symlink: string[]
+  setup: string[]
+  teardown: string[]
+  setupTimeout: number
+  teardownTimeout: number
+}
+
+// A setup as the server answers it: its timeouts filled in, and when it was
+// saved (sent back as read with a change)
+export interface WorktreeSetupView extends WorktreeSetupConfig {
+  updated: string
+}
+
+// running, then one of the others once it ended. ok with warnings: copied
+// or linked items were refused (each named in the log); failed: a command
+// exited with exit; interrupted: the server stopped during the run.
+export type SetupRunState =
+  | 'running'
+  | 'ok'
+  | 'failed'
+  | 'timeout'
+  | 'stopped'
+  | 'interrupted'
+
+// A run's state as a worktree or a job carries it: never its output
+export interface SetupRunRef {
+  runId: string
+  state: SetupRunState
+  exit?: number
+  warnings?: number
+  started?: string
+  ended?: string
+}
+
+// The run a create or a rerun started
+export interface SetupRunStart {
+  runId: string
+  state: SetupRunState
+  hasCommands: boolean
+  warnings: number
+  timeoutSec?: number
+}
+
+// One run as GET /worktree-setup/runs/{id} answers it
+export interface SetupRun extends SetupRunRef {
+  kind: 'setup' | 'teardown'
+  worktree: string
+  branch: string
+  warnings: number
+  hasCommands: boolean
+  timeoutSec?: number
+}
+
+export interface WorktreeSetupInfo {
+  repoName: string
+  // null: the repository has no setup
+  entry: WorktreeSetupView | null
+  // A newer Termote saved the setups: they can be read, not changed
+  readOnly: boolean
+  // The PATH the setup's commands run with
+  serverPath: string
+  // Herdr's own worktree setup plugin: on, and the repository holds its
+  // config (both would run); null off Herdr
+  herdrPlugin: { enabled: boolean; repoConfig: boolean } | null
+  // This browser may change it: signed in with the password or a full
+  // paired device
+  canGrant: boolean
+  defaults: { setupTimeout: number; teardownTimeout: number }
+}
+
+export type SetupField = keyof WorktreeSetupConfig
+
+// What keeps a setup from being saved: index is the item's, -1 for the
+// field as a whole; reason is the server's words
+export interface SetupProblem {
+  field: SetupField
+  index: number
+  reason: string
+}
+
+export interface WorktreeSetupProposal {
+  id: string
+  repoName: string
+  entry: WorktreeSetupView
+  // The setup it would replace, now; null when there is none
+  current: WorktreeSetupView | null
+  // The setup changed since the agent proposed: applying is refused
+  stale: boolean
+  expiresAt: string
+  canGrant: boolean
+}
+
+const SETUP_RUN_STATES: readonly string[] = [
+  'running',
+  'ok',
+  'failed',
+  'timeout',
+  'stopped',
+  'interrupted',
+]
+const SETUP_FIELDS: readonly string[] = [
+  'copy',
+  'symlink',
+  'setup',
+  'teardown',
+  'setupTimeout',
+  'teardownTimeout',
+]
+
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v)
+const strings = (v: unknown): string[] =>
+  Array.isArray(v) ? v.filter((s): s is string => typeof s === 'string') : []
+const count = (v: unknown): number | undefined =>
+  typeof v === 'number' && Number.isFinite(v) ? v : undefined
+const text = (v: unknown): string | undefined =>
+  typeof v === 'string' ? v : undefined
+
+// A run's state as sent, or null when it is not one: a machine's server may
+// be another version
+export function setupRunRef(v: unknown): SetupRunRef | null {
+  if (
+    !isRecord(v) ||
+    typeof v.runId !== 'string' ||
+    typeof v.state !== 'string' ||
+    !SETUP_RUN_STATES.includes(v.state)
+  )
+    return null
+  const ref: SetupRunRef = { runId: v.runId, state: v.state as SetupRunState }
+  const exit = count(v.exit)
+  const warnings = count(v.warnings)
+  if (exit !== undefined) ref.exit = exit
+  if (warnings !== undefined) ref.warnings = warnings
+  if (text(v.started)) ref.started = text(v.started)
+  if (text(v.ended)) ref.ended = text(v.ended)
+  return ref
+}
+
+function setupRunStart(v: unknown): SetupRunStart | undefined {
+  const ref = setupRunRef(v)
+  if (!ref || !isRecord(v)) return undefined
+  const start: SetupRunStart = {
+    runId: ref.runId,
+    state: ref.state,
+    hasCommands: v.hasCommands === true,
+    warnings: ref.warnings ?? 0,
+  }
+  const timeout = count(v.timeoutSec)
+  if (timeout !== undefined) start.timeoutSec = timeout
+  return start
+}
+
+// A setup as sent, every list a list of strings; null for none
+export function setupView(v: unknown): WorktreeSetupView | null {
+  if (!isRecord(v)) return null
+  return {
+    copy: strings(v.copy),
+    symlink: strings(v.symlink),
+    setup: strings(v.setup),
+    teardown: strings(v.teardown),
+    setupTimeout: count(v.setupTimeout) ?? 0,
+    teardownTimeout: count(v.teardownTimeout) ?? 0,
+    updated: text(v.updated) ?? '',
+  }
+}
+
+function setupProblems(v: unknown): SetupProblem[] | undefined {
+  if (!Array.isArray(v)) return undefined
+  return v.flatMap((p) =>
+    isRecord(p) &&
+    typeof p.field === 'string' &&
+    SETUP_FIELDS.includes(p.field) &&
+    typeof p.index === 'number'
+      ? [
+          {
+            field: p.field as SetupField,
+            index: p.index,
+            reason: text(p.reason) ?? '',
+          },
+        ]
+      : [],
+  )
+}
+
+const setupPath = (rest = '') => `${apiBase()}/worktree-setup${rest}`
+// The proposals are this server's own, whatever machine is open
+const proposalPath = (rest = '') =>
+  `${LOCAL_API}/worktree-setup/proposal${rest}`
+
+async function setupRequest(
+  url: string,
+  method: string,
+  body?: unknown,
+  timeoutMs = REQUEST_TIMEOUT_MS,
+): Promise<Record<string, unknown>> {
+  const res = await fetch(url, {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    signal: AbortSignal.timeout(timeoutMs),
+  })
+  if (!res.ok) throw await requestError(res)
+  const data: unknown = await res.json()
+  return isRecord(data) ? data : {}
+}
+
+// The worktree setup of the workspace's repository, and what this browser
+// may do with it. Throws RequestError (worktree_setup_unavailable, not_git,
+// invalid_group_id, ...).
+export async function getWorktreeSetup(
+  groupId: string,
+): Promise<WorktreeSetupInfo> {
+  const res = await fetch(
+    setupPath(`?groupId=${encodeURIComponent(groupId)}`),
+    { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) },
+  )
+  if (!res.ok) throw await requestError(res, true)
+  const body: unknown = await res.json()
+  const b = isRecord(body) ? body : {}
+  const herdr = isRecord(b.herdrPlugin) ? b.herdrPlugin : null
+  const defaults = isRecord(b.defaults) ? b.defaults : {}
+  return {
+    repoName: text(b.repoName) ?? '',
+    entry: setupView(b.entry),
+    readOnly: b.readOnly === true,
+    serverPath: text(b.serverPath) ?? '',
+    herdrPlugin: herdr
+      ? {
+          enabled: herdr.enabled === true,
+          repoConfig: herdr.repoConfig === true,
+        }
+      : null,
+    canGrant: b.canGrant === true,
+    defaults: {
+      setupTimeout: count(defaults.setupTimeout) ?? 10,
+      teardownTimeout: count(defaults.teardownTimeout) ?? 5,
+    },
+  }
+}
+
+// Saves the repository's setup over the one read (updated: its updated, ''
+// when there was none) and resolves to it as saved (null: it was empty, so
+// removed). Throws RequestError: worktree_setup_conflict with current,
+// invalid_worktree_setup with problems, worktree_setup_pwa_only, ...
+export async function putWorktreeSetup(
+  groupId: string,
+  entry: WorktreeSetupConfig,
+  updated: string,
+): Promise<WorktreeSetupView | null> {
+  const data = await setupRequest(setupPath(), 'PUT', {
+    groupId,
+    entry,
+    updated,
+  })
+  return setupView(data.entry)
+}
+
+// Removes the repository's setup, the one read (updated). Throws
+// RequestError as putWorktreeSetup.
+export async function deleteWorktreeSetup(
+  groupId: string,
+  updated: string,
+): Promise<void> {
+  await setupRequest(setupPath(), 'DELETE', { groupId, updated })
+}
+
+// Names of the files git ignores in the main checkout (q: a part of the
+// name), never their contents; truncated: there were more.
+export async function suggestWorktreeSetup(
+  groupId: string,
+  q: string,
+): Promise<{ files: string[]; truncated: boolean }> {
+  const res = await fetch(
+    setupPath(
+      `/suggest?groupId=${encodeURIComponent(groupId)}&q=${encodeURIComponent(q)}`,
+    ),
+    { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) },
+  )
+  if (!res.ok) throw await requestError(res, true)
+  const body: unknown = await res.json()
+  const b = isRecord(body) ? body : {}
+  return { files: strings(b.files), truncated: b.truncated === true }
+}
+
+// Runs the setup again in a linked worktree, named by its path and branch
+// as the worktree list gave them: copies only what is missing, then the
+// commands. Throws RequestError (setup_running, worktree_setup_none,
+// not_found, changed, busy, worktree_setup_pwa_only).
+export async function rerunWorktreeSetup(w: {
+  groupId: string
+  path: string
+  branch: string
+}): Promise<SetupRunStart> {
+  const data = await setupRequest(
+    setupPath('/rerun'),
+    'POST',
+    { groupId: w.groupId, path: w.path, branch: w.branch },
     WORKTREE_REQUEST_TIMEOUT_MS,
   )
+  const run = setupRunStart(data.setup)
+  if (!run) throw new Error('rerun reply without a run')
+  return run
+}
+
+const runPath = (runId: string) =>
+  setupPath(`/runs/${encodeURIComponent(runId)}`)
+
+// A run's state now. Throws RequestError (not_found).
+export async function getSetupRun(runId: string): Promise<SetupRun> {
+  const res = await fetch(runPath(runId), {
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  })
+  if (!res.ok) throw await requestError(res, true)
+  const body: unknown = await res.json()
+  const ref = setupRunRef(body)
+  if (!ref || !isRecord(body)) throw new Error('not a setup run')
+  const run: SetupRun = {
+    ...ref,
+    kind: body.kind === 'teardown' ? 'teardown' : 'setup',
+    worktree: text(body.worktree) ?? '',
+    branch: text(body.branch) ?? '',
+    warnings: ref.warnings ?? 0,
+    hasCommands: body.hasCommands === true,
+  }
+  const timeout = count(body.timeoutSec)
+  if (timeout !== undefined) run.timeoutSec = timeout
+  return run
+}
+
+// A run's log, as plain text: shown as text, never as HTML.
+export async function getSetupLog(runId: string): Promise<string> {
+  const res = await fetch(`${runPath(runId)}/log`, {
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  })
+  if (!res.ok) throw await requestError(res, true)
+  return res.text()
+}
+
+// The agent's proposal of a worktree setup, with the setup it would
+// replace; null when there is none.
+export async function getWorktreeSetupProposal(): Promise<WorktreeSetupProposal | null> {
+  const res = await fetch(proposalPath(), {
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  })
+  if (res.status === 404) return null
+  if (!res.ok) throw await requestError(res, true)
+  const body: unknown = await res.json()
+  if (!isRecord(body)) return null
+  const entry = setupView(body.entry)
+  if (
+    typeof body.id !== 'string' ||
+    typeof body.expiresAt !== 'string' ||
+    !entry
+  )
+    return null
+  return {
+    id: body.id,
+    repoName: text(body.repoName) ?? '',
+    entry,
+    current: setupView(body.current),
+    stale: body.stale === true,
+    expiresAt: body.expiresAt,
+    canGrant: body.canGrant === true,
+  }
+}
+
+// Saves proposal id as its repository's setup. Throws RequestError
+// (proposal_gone, worktree_setup_conflict when the setup changed since the
+// agent proposed, worktree_setup_pwa_only).
+export async function applyWorktreeSetupProposal(
+  id: string,
+): Promise<WorktreeSetupView | null> {
+  const data = await setupRequest(proposalPath('/apply'), 'POST', { id })
+  return setupView(data.entry)
+}
+
+// Drops proposal id on the server. Throws RequestError (proposal_gone,
+// worktree_setup_pwa_only).
+export async function dismissWorktreeSetupProposal(id: string): Promise<void> {
+  await setupRequest(proposalPath(), 'DELETE', { id })
 }
 
 // Closes one pane of a split tab (herdr); the tab stays with its other panes.
@@ -1205,6 +1615,11 @@ export interface RequestErrorDetails {
   char?: string
   // files/content 422 not_editable: why the file cannot be saved
   reason?: string
+  // worktree-setup 409 worktree_setup_conflict: the setup as it is now
+  // (null when there is none now)
+  current?: WorktreeSetupView | null
+  // worktree-setup 400 invalid_worktree_setup: what is wrong
+  problems?: SetupProblem[]
 }
 
 // A refused request: the HTTP status and the server's stable code.
@@ -1227,6 +1642,8 @@ export class RequestError extends Error implements RequestErrorDetails {
   readonly line?: number
   readonly char?: string
   readonly reason?: string
+  readonly current?: WorktreeSetupView | null
+  readonly problems?: SetupProblem[]
 
   constructor(
     readonly status: number,
@@ -1276,6 +1693,11 @@ async function requestError(
       line: typeof body.line === 'number' ? body.line : undefined,
       char: typeof body.char === 'string' ? body.char : undefined,
       reason: typeof body.reason === 'string' ? body.reason : undefined,
+      current:
+        body.code === 'worktree_setup_conflict'
+          ? setupView(body.current)
+          : undefined,
+      problems: setupProblems(body.problems),
     },
   )
 }
@@ -3227,6 +3649,8 @@ export interface JobWorktree {
   base?: string
   dir: string
   groupId?: string
+  // The newest setup run in it, its state only
+  setup?: SetupRunRef
 }
 
 // What the last termote agents diff --stat of the job's pane counted
@@ -3378,6 +3802,10 @@ export interface Job {
   // in the main checkout: the tabs and the files' names, for the user to
   // confirm (full clients; kept in the server's memory only)
   envConfirm?: JobEnvConfirm
+  // The teardown run before the job's worktree was removed, its state only
+  teardown?: SetupRunRef
+  // The worktree's setup run (view-only clients, which get no worktree)
+  setup?: SetupRunRef
 }
 
 export interface JobEnvConfirm {
@@ -3595,7 +4023,8 @@ export async function revokeGrant(id: string, grantId: string): Promise<Job> {
 // The user's yes to the cleanup the orchestrator asked for, the job's
 // ignored .env files named in files deleted and the tabs whose keys are in
 // tabs closed with its worktree (both as envConfirm listed them). Answered once the cleanup ran, which waits on the
-// agent's pane and the worktree (about 100 s at most on the server).
+// agent's pane and the worktree (about 100 s at most on the server), after
+// the repository's teardown: teardownMs is how much longer that may take.
 // Throws RequestError (finish_env_changed, finish_env_none,
 // finish_env_pwa_only, finish_worktree_env when another file appeared,
 // job_conflict, and any refusal of the cleanup itself).
@@ -3604,6 +4033,7 @@ export async function confirmFinishEnv(
   updated: string,
   files: string[],
   tabs: string[] = [],
+  teardownMs = 0,
 ): Promise<{ job: Job; worktreeRemoved: boolean }> {
   const res = await fetch(
     `${apiBase()}/jobs/${encodeURIComponent(id)}/finish/env`,
@@ -3611,7 +4041,9 @@ export async function confirmFinishEnv(
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ updated, files, tabs }),
-      signal: AbortSignal.timeout(FINISH_REQUEST_TIMEOUT_MS),
+      signal: AbortSignal.timeout(
+        FINISH_REQUEST_TIMEOUT_MS + Math.max(0, teardownMs),
+      ),
     },
   )
   if (!res.ok) throw await requestError(res)

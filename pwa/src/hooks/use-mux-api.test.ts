@@ -915,7 +915,7 @@ describe('worktree API client', () => {
     )
     expect(await listWorktrees('w1')).toEqual(list)
     const w = { groupId: 'w1', branch: 'feat/x', base: '', label: '' }
-    expect(await createWorktree(w)).toBe('w2')
+    expect(await createWorktree(w)).toEqual({ id: 'w2' })
     expect(await openWorktree('w1', 'old')).toBe('w3')
     await removeWorktree('w2', {
       force: false,
@@ -938,7 +938,7 @@ describe('worktree API client', () => {
     mockFetch({ body: { ok: true } })
     expect(
       await createWorktree({ groupId: 'w1', branch: 'a', base: '', label: '' }),
-    ).toBe('')
+    ).toEqual({ id: '' })
     mockFetch({ body: { ok: true } })
     expect(await openWorktree('w1', 'a')).toBe('')
   })

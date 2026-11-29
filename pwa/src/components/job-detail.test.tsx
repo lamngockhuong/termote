@@ -585,3 +585,68 @@ describe('JobDetail', () => {
     })
   })
 })
+
+describe('JobDetail setup and teardown', () => {
+  beforeEach(() => {
+    HTMLDialogElement.prototype.showModal = vi.fn(function (
+      this: HTMLDialogElement,
+    ) {
+      this.setAttribute('open', '')
+    })
+    HTMLDialogElement.prototype.close = vi.fn()
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('setup log text', { status: 200 })),
+    )
+  })
+
+  it('shows each run with a Log button that opens its log', async () => {
+    render(
+      <JobDetail
+        job={job({
+          worktree: {
+            branch: 'feat/x',
+            dir: '/wt/x',
+            setup: { runId: 'r1', state: 'ok' },
+          },
+          teardown: { runId: 'r2', state: 'failed', exit: 1 },
+        })}
+        now={NOW}
+      />,
+    )
+    expect(
+      within(value('Setup')).getByTestId('setup-chip-setup'),
+    ).toHaveTextContent('Setup: done')
+    expect(
+      within(value('Teardown')).getByTestId('setup-chip-teardown'),
+    ).toHaveTextContent('Teardown: failed (exit 1)')
+    await act(async () =>
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Teardown log of feat/x' }),
+      ),
+    )
+    expect(screen.getByText('Teardown log')).toBeInTheDocument()
+    expect(screen.getByTestId('setup-log')).toHaveTextContent('setup log text')
+    expect(vi.mocked(fetch).mock.calls[0][0]).toBe(
+      '/api/mux/worktree-setup/runs/r2/log',
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    expect(screen.queryByTestId('setup-log')).toBeNull()
+    vi.unstubAllGlobals()
+  })
+
+  it('names a run of a job without a branch by its title', () => {
+    render(
+      <JobDetail
+        job={job({ teardown: { runId: 'r2', state: 'ok' } })}
+        now={NOW}
+      />,
+    )
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Teardown log of Fix login' }),
+    )
+    expect(screen.getByText('Teardown log')).toBeInTheDocument()
+    expect(screen.queryByText('Setup', { selector: 'dt' })).toBeNull()
+    vi.unstubAllGlobals()
+  })
+})

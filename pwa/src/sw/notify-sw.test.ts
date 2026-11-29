@@ -888,6 +888,64 @@ describe('notify-sw.js settings proposals', () => {
   })
 })
 
+describe('notify-sw.js worktree setup proposals', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it.each(LOCALES)(
+    'shows a worktree setup push in %s, with no command and no read',
+    async (locale) => {
+      vi.stubGlobal('caches', {
+        match: vi.fn(async () => new Response(locale)),
+      })
+      const calls = stubFetch({})
+      const { registration, dispatch } = loadWorker()
+      await dispatch('push', pushData({ kind: 'worktree-setup' }))
+      expect(registration.showNotification).toHaveBeenCalledWith(
+        tFor(locale)('dialogs.notify.worktreeSetup'),
+        {
+          tag: 'termote-worktree-setup',
+          renotify: true,
+          icon: '/pwa-192x192.png',
+          badge: '/badge-96x96.png',
+          data: { worktreeSetup: true },
+        },
+      )
+      expect(calls).toEqual([])
+    },
+  )
+
+  it("opens this server's page on a click, never a machine's", async () => {
+    const machine = {
+      url: 'https://h/?machine=0123456789abcdef',
+      focus: vi.fn(),
+    }
+    const own = { url: 'https://h/', focus: vi.fn().mockResolvedValue({}) }
+    const w = loadWorker([machine, own])
+    await w.dispatch('notificationclick', click({ worktreeSetup: true }))
+    expect(own.focus).toHaveBeenCalled()
+    expect(machine.focus).not.toHaveBeenCalled()
+  })
+
+  it('tells a push of another kind, or none, as before', async () => {
+    vi.stubGlobal('caches', { match: vi.fn(async () => undefined) })
+    stubFetch({})
+    const { registration, dispatch } = loadWorker()
+    await dispatch('push', pushData({ kind: 7 }))
+    await dispatch('push', {
+      data: {
+        json: () => {
+          throw new Error('x')
+        },
+      },
+    })
+    for (const call of registration.showNotification.mock.calls)
+      expect(call[0]).toBe('Termote')
+  })
+})
+
 describe('notify-sw.js job reviews', () => {
   afterEach(() => {
     vi.unstubAllGlobals()

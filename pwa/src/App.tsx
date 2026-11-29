@@ -85,9 +85,13 @@ import { HeaderUsageChip } from './components/usage-chip'
 import { WelcomeHost } from './components/welcome-host'
 import {
   WorktreeDialog,
+  type WorktreeRemoval,
   WorktreeRemoveDialog,
   worktreeProblem,
 } from './components/worktree-dialog'
+import { WorktreeSetupDiffDialog } from './components/worktree-setup-diff-dialog'
+import { WorktreeSetupProposalBar } from './components/worktree-setup-proposal-bar'
+import { setupRunText, setupRunTone } from './components/worktree-setup-status'
 import { useTheme } from './contexts/theme-context'
 import { useAgentNotifications } from './hooks/use-agent-notifications'
 import { useAppBadge } from './hooks/use-app-badge'
@@ -123,7 +127,9 @@ import {
   RequestError,
   type ResumeWhere,
   runTermoteUpdate,
+  type SetupRunRef,
   selectTab,
+  type WorktreeSetupProposal,
 } from './hooks/use-mux-api'
 import { usePushSubscription } from './hooks/use-push-subscription'
 import { useSettings } from './hooks/use-settings'
@@ -132,6 +138,11 @@ import { useKeymap, useShortcutDispatcher } from './hooks/use-shortcuts'
 import { useSidebarCollapsed } from './hooks/use-sidebar-collapsed'
 import { useStartAgent } from './hooks/use-start-agent'
 import { availableUpdate, useUpdateCheck } from './hooks/use-update-check'
+import { useSetupRunFollower } from './hooks/use-worktree-setup'
+import {
+  dismissSetupProposal,
+  useWorktreeSetupProposal,
+} from './hooks/use-worktree-setup-proposal'
 import { useT } from './i18n/i18n-context'
 import type { MessageKey } from './i18n/messages/en'
 import { Trans } from './i18n/trans'
@@ -454,6 +465,7 @@ export default function App({
     capsLoaded,
     clockOffset,
     settingsProposal,
+    worktreeSetupProposal,
   } = useLocalSessions(settings.pollInterval)
   // Workspaces hidden on this browser. hiddenIds holds them whether or not
   // they are shown for a while (notifications leave their names out either
@@ -476,6 +488,21 @@ export default function App({
     !!mux.caps.settingsProposals && !currentMachine(),
     clockOffset,
   )
+  // An agent's proposal of a repository's worktree setup: this server's own,
+  // read by a full client; the dialog keeps the proposal it opened on
+  const setupProposal = useWorktreeSetupProposal(
+    worktreeSetupProposal,
+    !!mux.caps.worktreeSetup && !currentMachine(),
+    clockOffset,
+  )
+  const [reviewingSetup, setReviewingSetup] =
+    useState<WorktreeSetupProposal | null>(null)
+  const dismissSetup = (p: WorktreeSetupProposal) => {
+    dismissSetupProposal(p).then(
+      () => setupProposal.markSeen(p.id),
+      () => showToast(t('worktree.proposal.failed'), 'danger'),
+    )
+  }
   const proposalRows = proposal.proposal
     ? diffSettings(proposal.proposal.values)
     : []
@@ -698,8 +725,20 @@ export default function App({
   } | null>(null)
   const [worktreeRemove, setWorktreeRemove] = useState<{
     groupId: string
-    force?: { path: string; branch: string }
+    force?: Omit<WorktreeRemoval, 'force'>
   } | null>(null)
+  // The setup a new worktree runs: told when it ends, unless it went well
+  // at once
+  const toldRun = (run: SetupRunRef) => {
+    const tone = setupRunTone(run)
+    return tone === 'ok' ? 'success' : tone === 'danger' ? 'danger' : 'warning'
+  }
+  const followSetup = useSetupRunFollower((run, name) =>
+    showToast(
+      t('worktree.run.ended', { name, run: setupRunText(run, 'setup', t) }),
+      toldRun(run),
+    ),
+  )
   const worktreeActions = mux.caps.worktrees
     ? {
         onNewWorktree: (groupId: string) =>
@@ -1641,25 +1680,43 @@ export default function App({
 
   // A dirty worktree is asked about a second time; any other refusal is a
   // toast, and the list is read again.
-  const confirmWorktreeRemove = (
-    groupId: string,
-    w: { force: boolean; path: string; branch: string },
-  ) => {
+  // A teardown configured runs first: said at once, and its result told
+  // when it did not go well (the worktree is removed all the same).
+  const confirmWorktreeRemove = (groupId: string, w: WorktreeRemoval) => {
     setWorktreeRemove(null)
-    removeWorktree(groupId, w).catch((err) => {
-      const code = err instanceof RequestError ? err.code : ''
-      if (code === 'dirty' && !w.force) {
-        setWorktreeRemove({
-          groupId,
-          force: { path: w.path, branch: w.branch },
-        })
-        return
-      }
-      const variant =
-        code === 'changed' ? 'info' : code === 'unknown' ? 'warning' : 'danger'
-      showToast(worktreeProblem(code, t), variant)
-      if (code !== 'unknown') void refreshSessions()
-    })
+    const name = visibleUnsafe(w.branch)
+    if (w.teardownMs) showToast(t('worktree.remove.running', { name }), 'info')
+    removeWorktree(groupId, w, w.teardownMs ?? 0).then(
+      (teardown) => {
+        if (teardown && setupRunTone(teardown) !== 'ok') {
+          showToast(
+            t('worktree.remove.done', {
+              name,
+              run: setupRunText(teardown, 'teardown', t),
+            }),
+            'warning',
+          )
+        }
+      },
+      (err) => {
+        const code = err instanceof RequestError ? err.code : ''
+        if (code === 'dirty' && !w.force) {
+          setWorktreeRemove({
+            groupId,
+            force: { path: w.path, branch: w.branch, teardownMs: w.teardownMs },
+          })
+          return
+        }
+        const variant =
+          code === 'changed'
+            ? 'info'
+            : code === 'unknown'
+              ? 'warning'
+              : 'danger'
+        showToast(worktreeProblem(code, t), variant)
+        if (code !== 'unknown') void refreshSessions()
+      },
+    )
   }
 
   // A refusal the user can act on (Zellij: no client attached to the
@@ -2676,6 +2733,37 @@ export default function App({
               }
             />
           )}
+          {setupProposal.proposal && (
+            <WorktreeSetupProposalBar
+              repoName={setupProposal.proposal.repoName}
+              onView={() => setReviewingSetup(setupProposal.proposal)}
+              onDismiss={() =>
+                setupProposal.proposal && dismissSetup(setupProposal.proposal)
+              }
+            />
+          )}
+          {reviewingSetup && (
+            <WorktreeSetupDiffDialog
+              proposal={reviewingSetup}
+              replaced={
+                setupProposal.latestId === reviewingSetup.id
+                  ? undefined
+                  : setupProposal.latestId === undefined
+                    ? 'gone'
+                    : 'newer'
+              }
+              onClose={() => setReviewingSetup(null)}
+              onApplied={() => {
+                setupProposal.markSeen(reviewingSetup.id)
+                setReviewingSetup(null)
+                showToast(t('worktree.proposal.applied'), 'success')
+              }}
+              onDismissed={(id) => {
+                setupProposal.markSeen(id)
+                setReviewingSetup(null)
+              }}
+            />
+          )}
           <SettingsDiffDialog
             isOpen={reviewing !== null}
             title={t('settings.diff.titleProposal')}
@@ -3090,8 +3178,22 @@ export default function App({
           groupId={worktreeDialog.groupId}
           onClose={() => setWorktreeDialog(null)}
           onCreate={async (w, isOpen) => {
-            await createWorktree(w, isOpen)
+            const run = await createWorktree(w, isOpen)
             if (isMobile && isOpen()) setSidebarOpen(false)
+            if (!run) return
+            const name = visibleUnsafe(w.branch)
+            if (run.state === 'running') {
+              showToast(t('worktree.run.started', { name }), 'info')
+              followSetup(run.runId, name)
+            } else if (setupRunTone(run) !== 'ok') {
+              showToast(
+                t('worktree.run.ended', {
+                  name,
+                  run: setupRunText(run, 'setup', t),
+                }),
+                toldRun(run),
+              )
+            }
           }}
           onOpen={async (branch, isOpen) => {
             await openWorktree(worktreeDialog.groupId, branch, isOpen)
@@ -3101,6 +3203,7 @@ export default function App({
             showGroup(id)
             if (isMobile) setSidebarOpen(false)
           }}
+          setup={!!mux.caps.worktreeSetup}
         />
       )}
       {worktreeRemove && (
@@ -3109,6 +3212,7 @@ export default function App({
           force={worktreeRemove.force}
           onConfirm={(w) => confirmWorktreeRemove(worktreeRemove.groupId, w)}
           onCancel={() => setWorktreeRemove(null)}
+          setup={!!mux.caps.worktreeSetup}
         >
           <RunningLine
             names={uniqueNames(
