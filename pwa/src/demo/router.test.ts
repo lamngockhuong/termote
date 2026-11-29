@@ -240,6 +240,20 @@ describe('router', () => {
     expect(
       (await post({ updated: 'u2', text: ' parse ' }, 'Q2')).body.ask.answer,
     ).toBe('parse')
+    state.asks.push({
+      id: 'Q3',
+      state: 'open',
+      text: 'Go?',
+      created: 'c',
+      updated: 'u3',
+    })
+    // ?state=open, as the PWA reads them, leaves the answered ones out
+    expect(
+      (await call('GET', '/asks?state=open')).body.asks.map(
+        (a: { id: string }) => a.id,
+      ),
+    ).toEqual(['Q3'])
+    expect((await call('GET', '/asks')).body.asks).toHaveLength(3)
   })
 
   it('dismisses an open question as the server does', async () => {

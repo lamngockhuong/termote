@@ -610,3 +610,29 @@ func TestAskDismissCrossSite(t *testing.T) {
 		t.Errorf("cross-site dismissed it: %+v", q)
 	}
 }
+
+// ?state=open answers the open asks alone, as the PWA reads them; without
+// it a full client still gets every ask (termote agents ask list --all and
+// wait --mine read the closed ones), and any other state is refused.
+func TestAskListOpenOnly(t *testing.T) {
+	jt := newAsksTest(t)
+	jt.addAsk(map[string]any{"text": "first"})
+	jt.addAsk(map[string]any{"text": "second"})
+	if code, out := jt.answer("Q1", map[string]any{"text": "yes"}); code != http.StatusOK {
+		t.Fatalf("answer = %d %v", code, out)
+	}
+	if list := jt.asks("full"); len(list) != 2 {
+		t.Errorf("every ask = %v", list)
+	}
+	code, out := jt.do("full", http.MethodGet, "/api/mux/asks?state=open", nil)
+	list, _ := out["asks"].([]any)
+	if code != http.StatusOK || len(list) != 1 || list[0].(map[string]any)["id"] != "Q2" {
+		t.Errorf("open only = %d %v", code, out)
+	}
+	if code, out := jt.do("view", http.MethodGet, "/api/mux/asks?state=open", nil); code != http.StatusOK || len(out["asks"].([]any)) != 1 {
+		t.Errorf("view-only open = %d %v", code, out)
+	}
+	if code, out := jt.do("full", http.MethodGet, "/api/mux/asks?state=answered", nil); code != http.StatusBadRequest || out["code"] != "ask_invalid" {
+		t.Errorf("other state = %d %v", code, out)
+	}
+}

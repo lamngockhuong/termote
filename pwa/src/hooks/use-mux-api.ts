@@ -3684,8 +3684,10 @@ export interface AskList {
 
 // Every ask the server keeps, answered ones too. Throws RequestError
 // (jobs_unavailable; 404 from a server without asks).
+// Only the open asks: the PWA shows no other, and an older server that
+// answers every ask has them filtered where they are shown
 export async function fetchAsks(): Promise<AskList> {
-  const res = await fetch(`${apiBase()}/asks`, {
+  const res = await fetch(`${apiBase()}/asks?state=open`, {
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   })
   if (!res.ok) throw await requestError(res, true)

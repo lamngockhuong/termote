@@ -197,10 +197,20 @@ func (a *agentAPI) addAskRoute(w http.ResponseWriter, r *http.Request, in askInp
 	json.NewEncoder(w).Encode(map[string]any{"ask": a.viewAsk(q)})
 }
 
-// listAsks answers every ask to a full client, the open ones' ids to a
-// view-only one. A pane named by termote agents (ask list) is the
+// listAsks answers every ask to a full client, or only the open ones with
+// ?state=open (the PWA shows nothing else, and polls), the open ones' ids
+// to a view-only one. A pane named by termote agents (ask list) is the
 // orchestrator's, whose asks get its agent now.
 func (a *agentAPI) listAsks(w http.ResponseWriter, r *http.Request) {
+	openOnly := false
+	switch r.URL.Query().Get("state") {
+	case "":
+	case askOpen:
+		openOnly = true
+	default:
+		writeJobError(w, invalidAsk("state can only be open"))
+		return
+	}
 	if pane := r.URL.Query().Get("pane"); pane != "" && isLocalSocket(r.Context()) {
 		// A list never fails for it: the asks are read as they are.
 		if _, err := a.askOrchestrator(pane); err != nil {
@@ -222,6 +232,9 @@ func (a *agentAPI) listAsks(w http.ResponseWriter, r *http.Request) {
 	jobs, _ := a.jobs.jobs()
 	out := make([]askView, 0, len(list))
 	for _, q := range list {
+		if openOnly && q.State != askOpen {
+			continue
+		}
 		out = append(out, a.askViewIn(snap, jobs, q))
 	}
 	jsonOK(w, map[string]any{"asks": out, "readOnly": readOnly})
