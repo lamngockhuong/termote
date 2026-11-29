@@ -587,6 +587,57 @@ tmux, Zellij và herdr-core, termote tự chạy git, tắt hook (không có `po
 khi checkout: repo dùng Git LFS sẽ chỉ có các file pointer, hãy chạy `git lfs pull` trong terminal
 của worktree mới. Tên branch có khoảng trắng, ký tự điều khiển hoặc ký tự vô hình bị từ chối.
 
+#### Setup và teardown
+
+Mỗi repository có thể có một cấu hình setup cho worktree. Termote giữ cấu hình này trong thư mục state
+của nó, không bao giờ đặt vào repository, và chỉ sửa được trong PWA, từ trình duyệt đăng nhập bằng mật
+khẩu hoặc thiết bị đã ghép có toàn quyền: nút **Setup** trong hộp thoại worktree. Từ lúc lưu, mọi
+worktree Termote tạo, dù từ PWA hay từ `termote agents start --worktree`, trên mọi backend, đều theo
+cấu hình đó:
+
+- **Copy** là danh sách file chép từ checkout chính sang mỗi worktree mới, ví dụ một file
+  `.env.local` bị git bỏ qua. **Gợi ý file bị ignore** liệt kê tên các file git bỏ qua ở checkout
+  chính (chỉ tên, không đọc nội dung) để bạn tick. Một file chỉ được chép khi nó là file thường, không
+  quá 8 MiB, đường đi tới nó không qua symlink nào, và ở worktree chưa có gì tại chỗ đó: Termote không
+  bao giờ ghi đè. Quyền của file được giữ nguyên.
+- **Symlink** là danh sách thư mục hoặc file được liên kết từ worktree về checkout chính thay vì chép
+  (một thư mục dữ liệu dùng chung, một cache). Khi đó agent làm việc trong worktree sửa được file của
+  checkout chính qua liên kết này. Trên Windows, thư mục dùng junction; symlink cho file cần bật
+  Developer Mode, và Windows từ chối thì Termote báo lại.
+- **Lệnh setup** chạy trong worktree mới, lần lượt từng lệnh, sau khi file đã được chép: Linux và macOS
+  dùng `/bin/sh -c`, Windows dùng Windows PowerShell. Lệnh đầu tiên lỗi sẽ dừng các lệnh sau. Lệnh nhận
+  các biến `WORKTREE_BRANCH`, `WORKTREE_PATH`, `WORKTREE_NAME`, `WORKTREE_SLUG` (tên branch, `/` đổi
+  thành `-`), `REPO_PATH`, `REPO_NAME` và `WORKTREE_PORT` (một cổng từ 10000 tới 19999 tính từ tên
+  branch, trùng với cổng plugin herdr-worktree-setup cho), và không nhận biến nào của Termote hay của
+  git. Termote không chèn chữ nào vào lệnh: hãy dùng các biến trên.
+- **Lệnh teardown** chạy trong worktree trước khi Termote xóa nó (**Remove worktree**, và
+  `termote agents job finish --remove-worktree`). Teardown lỗi hay hết giờ thì worktree vẫn bị xóa;
+  trạng thái của nó hiện trên thẻ việc.
+- **Thời gian chờ**: mặc định cả khối lệnh setup có 10 phút (tối đa 60), teardown có 5 phút (tối đa
+  30). Quá thời hạn, mọi tiến trình mà các lệnh đã mở đều bị dừng.
+
+Lệnh setup chạy chính mã của branch với quyền của bạn (`pnpm install` chạy cả script cài đặt): với một
+branch bạn không tin, hãy thêm `--ignore-scripts` hoặc bỏ setup đi. Hãy viết lệnh setup sao cho chạy hai
+lần vẫn ổn, và lệnh teardown sao cho chạy trên một worktree đã dọn dở dang vẫn ổn: nếu git từ chối xóa
+sau teardown (còn thay đổi chưa commit), lần xóa sau teardown sẽ chạy lại. Lệnh chạy với `PATH` của
+server, hiện ngay trong form: server khởi động lúc đăng nhập thường có `PATH` hẹp hơn terminal của bạn,
+nên lệnh không tìm thấy thì cần ghi đường dẫn đầy đủ.
+
+Danh sách worktree hiện lần setup gần nhất của từng worktree (đang chạy, xong, xong có cảnh báo, lỗi,
+hết giờ, bị dừng, hoặc bị ngắt do server khởi động lại), và nút **Log** hiện output của nó. **Chạy lại
+setup** chạy lại setup trong một worktree đã có, kể cả worktree không do Termote tạo: chỉ chép những file
+còn thiếu và chạy lại các lệnh; nút bị từ chối khi setup của worktree đó vẫn đang chạy. Chỉ trình duyệt
+đăng nhập bằng mật khẩu hoặc thiết bị có toàn quyền mới sửa được cấu hình hay chạy lại setup; thiết bị
+chỉ xem thấy trạng thái, không thấy lệnh hay log.
+
+Với Herdr, plugin herdr-worktree-setup cũng có thể setup mọi worktree mới. Khi plugin đang bật, form và
+đầu mỗi log ghi rõ điều đó, và nếu repository có file `.herdr-worktree.toml` riêng thì ghi thêm rằng
+lệnh có thể chạy hai lần. Termote chỉ cảnh báo, không bao giờ tắt hay sửa plugin.
+
+Agent đọc được cấu hình setup của repository và đề xuất được một cấu hình mới (`termote worktree-setup
+show|propose`, xem [Orchestrator](/vi/usage/orchestrator/)). PWA hiện một thanh báo, kèm bảng so sánh
+đề xuất với cấu hình hiện tại; không có gì thay đổi cho tới khi bạn bấm áp dụng.
+
 ## API Endpoints
 
 Phiên được quản lý qua các endpoint `/api/mux/*` của termote:

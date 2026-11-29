@@ -592,6 +592,55 @@ command would. On tmux, Zellij and herdr-core termote runs git itself with hooks
 `git lfs pull` in the new worktree's terminal. Branch names with spaces, control or invisible
 characters are refused.
 
+#### Setup and teardown
+
+A repository can have a worktree setup, kept by Termote (in its state folder, never in the
+repository) and changed only in the PWA, by a browser signed in with the password or a full paired
+device: **Setup** in the worktree dialog. It applies to every worktree Termote makes from then on,
+from the PWA or from `termote agents start --worktree`, on every backend:
+
+- **Copy** lists files copied from the main checkout into each new worktree, such as an ignored
+  `.env.local`. **Suggest ignored files** lists the files git ignores there, by name only, for you
+  to tick. A file is copied only when it is a regular file of at most 8 MiB, reached without a
+  symlink, and nothing is there yet in the worktree: nothing is ever overwritten. Its mode is kept.
+- **Symlink** lists folders or files linked from the worktree to the main checkout instead of
+  copied (a shared data folder, a cache). An agent working in the worktree can then change the main
+  checkout's files through it. On Windows a folder gets a junction; a file symlink needs Developer
+  Mode, and is reported when Windows refuses it.
+- **Setup commands** run in the new worktree, one after another, once its files are copied:
+  `/bin/sh -c` on Linux and macOS, Windows PowerShell on Windows. The first one that fails stops the
+  rest. They get `WORKTREE_BRANCH`, `WORKTREE_PATH`, `WORKTREE_NAME`, `WORKTREE_SLUG` (the branch with
+  `/` turned into `-`), `REPO_PATH`, `REPO_NAME` and `WORKTREE_PORT` (a port from 10000 to 19999 drawn
+  from the branch name, the same one the herdr-worktree-setup plugin gives), and none of Termote's
+  or git's own variables. Termote never puts text into a command: use the variables.
+- **Teardown commands** run in a worktree before Termote removes it (**Remove worktree**, and
+  `termote agents job finish --remove-worktree`). One that fails or runs out of time never keeps the
+  worktree; its state shows on the job's card.
+- **Timeouts**: the setup commands get 10 minutes together by default (up to 60), the teardown 5 (up
+  to 30). Past that, every process they started is ended.
+
+Setup commands run the branch's own code with your rights (`pnpm install` runs its install scripts):
+for a branch you do not trust, add `--ignore-scripts` or leave the setup out. Write setup commands
+that can run twice, and teardown commands that can run on a worktree already half torn down: a
+remove that git refuses afterwards (uncommitted changes) runs the teardown again next time. The
+commands run with the server's `PATH`, which the form shows: a server started at login often has a
+narrower one than your terminal, so a command that is not found there needs its full path.
+
+The worktree list shows each worktree's last setup (running, done, done with warnings, failed,
+timed out, stopped, or interrupted by a restart), and **Log** shows its output. **Rerun setup** runs
+it again in a worktree that exists, also one Termote did not make: it copies only the files missing
+there and runs the commands again; it is refused while a setup of that worktree still runs. Only a
+browser signed in with the password or a full paired device changes the setup or reruns it; a
+view-only device sees the states, not the commands or the logs.
+
+With Herdr, the herdr-worktree-setup plugin may set up every new worktree too. When it is on, the
+form and each log say so, and when the repository has its own `.herdr-worktree.toml`, that the
+commands may run twice. Termote warns only and never changes the plugin.
+
+An agent can read a repository's setup and propose one (`termote worktree-setup show|propose`, see
+[Orchestrator](/usage/orchestrator/)); a bar in the PWA shows the proposal beside the setup it
+replaces, and nothing changes until you apply it.
+
 ## API Endpoints
 
 Sessions are managed via termote's `/api/mux/*` endpoints:

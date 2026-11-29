@@ -431,9 +431,12 @@ new branch (from `--base`, else its current commit), and starts the agent in the
 new workspace of its own, so agents working side by side never share a checkout. The workspace you
 name only says which repository: the agent does not run there, and `--name` names the new
 workspace. With Herdr the worktree goes under `~/.herdr/worktrees/<repo>/`, not beside the
-repository. A new worktree has no `node_modules`, so its git hooks (lefthook, husky) are skipped
-until its dependencies are installed there; when the repository has a lockfile, `start` reminds
-you with the command to run. Run the same command again after a failure and it goes on in the
+repository. When the repository has a [worktree setup](/usage/sessions/#setup-and-teardown) with
+setup commands, `start` waits for them to end (at most their timeout) before it starts the agent,
+printing a line every 30 seconds; a setup that fails or runs out of time still starts the agent,
+and `start` prints its state and where its log is. Without setup commands, a new worktree has no
+`node_modules`, so its git hooks (lefthook, husky) are skipped until its dependencies are installed
+there; when the repository has a lockfile, `start` reminds you with the command to run. Run the same command again after a failure and it goes on in the
 worktree it made, and with its job: when the agent of that worktree still runs there and is idle,
 it gets the prompt; while it works or waits on a dialog, `start` names its pane and job instead. A branch that exists without a worktree is refused, so
 an agent never works in a branch you left half done. Termote never removes a worktree
@@ -455,6 +458,23 @@ the ledger keeps one agent per task. It names the other way too, sending the tas
 already have, which knows the history but carries its whole context, and you pick. Whichever you
 pick, it shows you the whole prompt before every `start` and waits for your yes, even when you
 already told it to hand the work over.
+
+### A repository's worktree setup
+
+The orchestrator can read the worktree setup of the repository it works in and propose one, never
+change it:
+
+```bash
+termote worktree-setup show                 # the workspace of this pane, or --workspace <id>
+termote worktree-setup propose '{"copy":[".env.local"],"setup":["pnpm install --frozen-lockfile"]}'
+```
+
+The workspace is the one this pane is in, else the one whose folder holds the folder the command
+runs in; `--workspace <id>` names another. No folder is sent to the server. A proposal replaces any
+earlier one and waits 15 minutes. Open Termote: a bar offers it, and its review shows every command
+and file beside the setup it replaces. Only a browser signed in with the password or a full paired
+device applies it; if the setup changed since the agent proposed, applying it is refused and the
+agent proposes again. No command applies, changes or runs a setup.
 
 ## What it will not do
 

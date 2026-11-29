@@ -314,6 +314,16 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/git_worktree_acl_unlock_windows.go`       | Windows: worktree folder ACL, wait for a held folder on remove |
 | `server/git_worktree_mux.go`                      | tmux, Zellij, hc: worktree routes' backend over git and groups |
 | `server/git_worktree_nest.go`                     | tmux, Zellij, hc: nesting linked worktrees, cached, background |
+| `server/worktree_setup_store.go`                  | Worktree setup per repository: store, checks, limits           |
+| `server/worktree_setup_routes.go`                 | `/api/mux/worktree-setup*`: read, change, suggest, rerun, log  |
+| `server/worktree_setup_proposal.go`               | An agent's proposal of a worktree setup, applied in the PWA    |
+| `server/worktree_setup_copy.go`                   | Setup copies and symlinks through `os.Root`, never overwrite   |
+| `server/worktree_setup_run.go`                    | Setup and teardown commands: shell, env, timeout, stop         |
+| `server/worktree_setup_registry.go`               | Setup runs by worktree: state, meta files, wait, stop          |
+| `server/worktree_setup_log.go`                    | A run's log: 1 MiB head and tail, 50 runs or 7 days kept       |
+| `server/worktree_setup_hooks.go`                  | Setup after a create, teardown before a remove or finish       |
+| `server/worktree_setup_herdr.go`                  | Herdr: is the herdr-worktree-setup plugin on (a warning)       |
+| `server/cli_worktree_setup.go`                    | `termote worktree-setup show\|propose`; agents start waits     |
 | `server/stream.go`                                | Terminal WebSocket (`/api/mux/stream`)                         |
 | `server/mux_pane_text.go`                         | `GET panes/{id}/text`: pane history as plain text, capped      |
 | `server/agent.go`                                 | `/api/mux/panes/{id}/agent/*` routes, transcript reads         |
