@@ -12,8 +12,22 @@ export const MAX_WEBGL_TERMINALS = 8
 
 let inUse = 0
 
+// How long a stream waits for the renderer before measuring the terminal
+// anyway (a chunk that neither arrives nor fails).
+export const WEBGL_READY_WAIT_MS = 1000
+
+type Importer = () => Promise<AddonModule>
+const importReal: Importer = () =>
+  import('@xterm/addon-webgl') as Promise<AddonModule>
+
+// The addon class each import gave, so the terminals made after the first
+// one start on WebGL at once: their size is then measured in its cells,
+// which are narrower than the DOM renderer's, from the start.
+const loaded = new Map<Importer, AddonModule['WebglAddon']>()
+
 export function resetWebglForTest(): void {
   inUse = 0
+  loaded.clear()
 }
 
 export function webglInUse(): number {
@@ -80,6 +94,11 @@ type AddonModule = {
 export interface WebglHandle {
   // Whether WebGL draws the terminal now
   active: () => boolean
+  // Settles once the renderer that draws the terminal is known: WebGL
+  // attached, or the DOM renderer kept (software, failed import, no slot),
+  // or after WEBGL_READY_WAIT_MS. The cell size, and so the size the
+  // terminal fits to, is final from then on.
+  ready: Promise<void>
   // Unloads the addon (back to the DOM renderer), or stops a load still in
   // flight; the terminal keeps working either way.
   dispose: () => void
@@ -93,8 +112,7 @@ export interface WebglHandle {
 // loads a new addon rather than giving up WebGL for good.
 export function loadWebgl(
   term: Terminal,
-  importAddon: () => Promise<AddonModule> = () =>
-    import('@xterm/addon-webgl') as Promise<AddonModule>,
+  importAddon: Importer = importReal,
   isSoftware: () => boolean = softwareRefused,
 ): WebglHandle {
   let disposed = false
@@ -167,20 +185,36 @@ export function loadWebgl(
   }
   document.addEventListener('visibilitychange', onVisibility)
 
+  let ready = Promise.resolve()
   // Not even the chunk is fetched for a renderer on the CPU
-  if (!isSoftware())
-    importAddon().then(
-      (mod) => {
-        Addon = mod.WebglAddon
-        attach()
-      },
-      () => {
-        // Offline, or a chunk of an older build: the DOM renderer stays
-      },
-    )
+  if (!isSoftware()) {
+    Addon = loaded.get(importAddon) ?? null
+    if (Addon) {
+      attach()
+    } else {
+      const imported = importAddon().then(
+        (mod) => {
+          loaded.set(importAddon, mod.WebglAddon)
+          Addon = mod.WebglAddon
+          attach()
+        },
+        () => {
+          // Offline, or a chunk of an older build: the DOM renderer stays
+        },
+      )
+      let timer: ReturnType<typeof setTimeout> | undefined
+      ready = Promise.race([
+        imported,
+        new Promise<void>((done) => {
+          timer = setTimeout(done, WEBGL_READY_WAIT_MS)
+        }),
+      ]).finally(() => clearTimeout(timer))
+    }
+  }
 
   return {
     active: () => addon !== null,
+    ready,
     dispose: () => {
       if (disposed) return
       disposed = true

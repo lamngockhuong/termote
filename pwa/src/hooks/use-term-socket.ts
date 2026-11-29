@@ -41,6 +41,10 @@ interface Options {
   paneSeen?: unknown
   // Size requested when the stream opens.
   getSize: () => TermSize | null
+  // Waited for before getSize: the terminal's cell size may still change
+  // (its renderer loading), and a size measured before would open a herdr
+  // stream that drives the pane at a size the terminal then refits away from.
+  sizeReady?: () => Promise<void> | undefined
   // Open already driving the pane size (herdr), so a reconnect does not start
   // at the desktop size only to switch at once.
   drive?: () => boolean
@@ -100,6 +104,7 @@ export function useTermSocket({
   streamKey,
   paneSeen,
   getSize,
+  sizeReady,
   drive,
   visible = false,
   onOutput,
@@ -141,8 +146,15 @@ export function useTermSocket({
   }, [])
 
   // Callbacks change every render; the socket reads the latest through a ref.
-  const cbRef = useRef({ getSize, drive, onOutput, onControl, onOpen })
-  cbRef.current = { getSize, drive, onOutput, onControl, onOpen }
+  const cbRef = useRef({
+    getSize,
+    sizeReady,
+    drive,
+    onOutput,
+    onControl,
+    onOpen,
+  })
+  cbRef.current = { getSize, sizeReady, drive, onOutput, onControl, onOpen }
 
   const clearStartTimer = useCallback(() => {
     if (startTimerRef.current) {
@@ -194,6 +206,11 @@ export function useTermSocket({
         return
       }
       if (gen !== genRef.current) return
+      const sized = cbRef.current.sizeReady?.()
+      if (sized) {
+        await sized
+        if (gen !== genRef.current) return
+      }
       // The pane is read once the token is in, not before: tmux's stream is
       // kept per session, so a window picked meanwhile (a link opened as the
       // page loads) reconnects nothing, and attaching the pane read before

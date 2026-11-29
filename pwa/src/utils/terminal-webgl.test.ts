@@ -6,6 +6,7 @@ import {
   resetSoftwareForTest,
   resetWebglForTest,
   softwareRenderer,
+  WEBGL_READY_WAIT_MS,
   webglInUse,
 } from './terminal-webgl'
 
@@ -88,6 +89,77 @@ describe('loadWebgl', () => {
     handle.dispose()
     expect(addon.dispose).toHaveBeenCalledTimes(1)
     expect(webglInUse()).toBe(0)
+  })
+
+  it('is ready once the addon is attached', async () => {
+    const term = fakeTerm()
+    const handle = load(term)
+    await handle.ready
+    expect(handle.active()).toBe(true)
+    handle.dispose()
+  })
+
+  it('starts a later terminal on WebGL at once, without importing again', async () => {
+    const imp = vi.fn(mod)
+    const first = load(fakeTerm(), imp)
+    await first.ready
+    const term = fakeTerm()
+    const second = load(term, imp)
+    // Attached before anything else runs: its size is measured in WebGL's
+    // cells from the start
+    expect(second.active()).toBe(true)
+    expect(term.loadAddon).toHaveBeenCalledWith(FakeAddon.made[1])
+    expect(imp).toHaveBeenCalledTimes(1)
+    await second.ready
+    first.dispose()
+    second.dispose()
+  })
+
+  it('imports again after a failed import', async () => {
+    const imp = vi
+      .fn<() => Promise<Mod>>()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockImplementation(mod)
+    const first = load(fakeTerm(), imp)
+    await first.ready
+    expect(first.active()).toBe(false)
+    const second = load(fakeTerm(), imp)
+    expect(second.active()).toBe(false)
+    await second.ready
+    expect(second.active()).toBe(true)
+    expect(imp).toHaveBeenCalledTimes(2)
+    second.dispose()
+  })
+
+  it('is ready after a while when the chunk never comes', async () => {
+    vi.useFakeTimers()
+    try {
+      const handle = load(fakeTerm(), () => new Promise<Mod>(() => {}))
+      let done = false
+      void handle.ready.then(() => {
+        done = true
+      })
+      await vi.advanceTimersByTimeAsync(WEBGL_READY_WAIT_MS - 1)
+      expect(done).toBe(false)
+      await vi.advanceTimersByTimeAsync(1)
+      expect(done).toBe(true)
+      expect(handle.active()).toBe(false)
+      handle.dispose()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('is ready at once on a software renderer', async () => {
+    const imp = vi.fn(mod)
+    const handle = loadWebgl(
+      asTerm(fakeTerm()),
+      imp as unknown as Importer,
+      () => true,
+    )
+    await handle.ready
+    expect(imp).not.toHaveBeenCalled()
+    expect(handle.active()).toBe(false)
   })
 
   it('imports the real module by default', async () => {
