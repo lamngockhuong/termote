@@ -477,6 +477,20 @@ type agentAPI struct {
 	// settings holds an agent's proposal of PWA settings (the snapshot's
 	// settingsProposal); set by buildServer.
 	settings *settingsProposals
+	// planLimits reads the accounts' plan limits (plan_limits.go); nil
+	// leaves the overview's accounts to the transcripts. Set by
+	// buildServer.
+	planLimits *planLimits
+}
+
+// codexEnv is the environment a Codex pane's account is looked up in: the
+// default CODEX_HOME is the one start saved (planLimits), the server's own
+// otherwise.
+func (a *agentAPI) codexEnv(k string) string {
+	if k == "CODEX_HOME" && a.planLimits != nil {
+		return a.planLimits.codexDefault
+	}
+	return os.Getenv(k)
 }
 
 type agentLookup struct {

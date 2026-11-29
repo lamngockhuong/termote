@@ -81,15 +81,16 @@ var errMachineForbidden = &codedError{code: "machine_forbidden", msg: "not avail
 
 // machineForbiddenPath reports whether p (cleaned) is a route a bridge
 // request never reaches: signing in or out, pairing a device, sign-in links,
-// the devices and sign-ins lists with their revokes, Web Push, and settings
-// proposals (a machine's are for its own browsers), and the grants and the
-// finish of the job ledger.
+// the devices and sign-ins lists with their revokes, Web Push, settings
+// proposals (a machine's are for its own browsers), plan limits (the consent
+// to read this machine's logins, its status line, its accounts' emails), and
+// the grants and the finish of the job ledger.
 func machineForbiddenPath(p string) bool {
 	switch p {
 	case loginPath, pairPath, loginLinkPath, logoutPath, loginLinksRoute:
 		return true
 	}
-	for _, prefix := range []string{"/api/mux/devices", "/api/mux/signins", "/api/mux/push", "/api/mux/settings"} {
+	for _, prefix := range []string{"/api/mux/devices", "/api/mux/signins", "/api/mux/push", "/api/mux/settings", "/api/mux/plan-limits"} {
 		if p == prefix || strings.HasPrefix(p, prefix+"/") {
 			return true
 		}

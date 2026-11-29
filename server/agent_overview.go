@@ -51,23 +51,35 @@ type overviewUsage struct {
 	Exact          bool     `json:"exact"`
 }
 
-// overviewAccount is one Codex account's rate limits, as the newest
-// token_count row of any pane using it recorded them. Key is a keyed hash of
-// its CODEX_HOME (accountKey), never the path.
+// overviewAccount is one account's rate limits: a Codex account's as the
+// newest token_count row of any pane using it recorded them, or a Claude or
+// Codex account's plan limits (plan_limits.go). Key is a keyed hash of its
+// CODEX_HOME (accountKey) or Claude config dir (claudeAccountKey), never
+// the path. State says whether the limits could be read (ok, expired,
+// unreadable, unavailable; absent means ok), Source where they came from
+// (transcript, api, statusline). Email is sent to a full client only.
 type overviewAccount struct {
 	Key       string        `json:"key"`
 	Agent     string        `json:"agent"`
 	Plan      string        `json:"plan,omitempty"`
+	Email     string        `json:"email,omitempty"`
+	State     string        `json:"state,omitempty"`
+	Source    string        `json:"source,omitempty"`
 	Windows   []usageWindow `json:"windows"`
-	UpdatedAt string        `json:"updatedAt"`
+	UpdatedAt string        `json:"updatedAt,omitempty"`
 }
 
 // usageWindow is one rate limit window: the share used, its length and when
-// it resets (RFC 3339, absent when unknown).
+// it resets (RFC 3339, absent when unknown). Kind (session, weekly,
+// monthly), Model (a weekly window of one model: "Weekly · Opus") and Label
+// (a limit the provider names) come with the plan limits.
 type usageWindow struct {
 	UsedPercent   float64 `json:"usedPercent"`
 	WindowMinutes int     `json:"windowMinutes"`
 	ResetsAt      string  `json:"resetsAt,omitempty"`
+	Kind          string  `json:"kind,omitempty"`
+	Model         string  `json:"model,omitempty"`
+	Label         string  `json:"label,omitempty"`
 }
 
 // overviewPane is one card's data. Unavailable names what could not be read
@@ -99,6 +111,9 @@ type overviewPane struct {
 	// change: the pane's directory as last read, for the role check of
 	// each request (a view-only client never sees a home dir's changes).
 	change *overviewChange
+	// claudeDir: a Claude Code pane's config dir, whose account's plan
+	// limits the pane is given (AccountKey) when there are any.
+	claudeDir string
 }
 
 type overviewResponse struct {
@@ -146,13 +161,22 @@ func (a *agentAPI) handleOverview(w http.ResponseWriter, r *http.Request) {
 	default:
 		read = overviewRead{panes: []overviewPane{}}
 	}
-	res := overviewResponse{ServerNow: time.Now().UTC().Format(activityTimeFormat),
-		Panes: make([]overviewPane, len(read.panes)), Accounts: read.accounts}
 	viewOnly := isViewOnly(r)
+	res := overviewResponse{ServerNow: time.Now().UTC().Format(activityTimeFormat),
+		Panes: make([]overviewPane, len(read.panes)), Accounts: a.planLimits.accountsFor(read.accounts, viewOnly)}
+	accounts := map[string]bool{}
+	for _, acc := range res.Accounts {
+		accounts[acc.Key] = true
+	}
 	for i, p := range read.panes {
 		if c := p.change; c != nil && c.status && !(viewOnly && c.viewHidden) {
 			n := c.changed
 			p.Branch, p.Changed, p.ChangedTruncated = c.branch, &n, c.truncated
+		}
+		if p.AccountKey == "" && p.claudeDir != "" {
+			if k := claudeAccountKey(canonicalDir(p.claudeDir)); accounts[k] {
+				p.AccountKey = k
+			}
 		}
 		res.Panes[i] = p
 	}
@@ -262,6 +286,7 @@ func (a *agentAPI) readOverview(only string) overviewRead {
 					p.AccountKey = accountKey(r.sum.codexHome)
 					limits[r.i] = r.sum.limits
 				}
+				p.claudeDir = r.sum.claudeDir
 			case errors.Is(r.err, errNoAgentSession), errors.Is(r.err, errNoTranscript), errors.Is(r.err, errAgentUnsupported):
 				// Nothing to summarize: no card text, nothing pending.
 			default:
@@ -375,8 +400,18 @@ func (a *agentAPI) summarizePane(paneID string) (transcriptSummary, error) {
 			sum.usage.ContextWindow, sum.usage.ContextPercent, sum.usage.Exact = window, &pct, exact
 		}
 	}
-	if sum.limits != nil {
-		sum.codexHome = codexAccountHome(s, os.Getenv, a.home)
+	switch s.Agent {
+	case "codex":
+		home := codexAccountHome(s, a.codexEnv, a.home)
+		if sum.limits != nil {
+			sum.codexHome = home
+		}
+		if s.CodexHome != "" {
+			a.planLimits.seen("codex", home)
+		}
+	case "claude":
+		sum.claudeDir = s.ClaudeDir
+		a.planLimits.seen("claude", s.ClaudeDir)
 	}
 	// An agent waiting on its subagents writes nothing itself: when one of
 	// them wrote later, that is the agent's last activity.
@@ -428,6 +463,8 @@ type transcriptSummary struct {
 	provider  string
 	limits    *codexLimits
 	codexHome string
+	// claudeDir: a Claude Code session's config dir
+	claudeDir string
 }
 
 // summarizeTranscript reads, from the newest entry back: the time of the

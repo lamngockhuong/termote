@@ -46,6 +46,8 @@ func serveConfigFromSaved(s savedConfig, defaultPort int) serveConfig {
 		HcAllowNoAuth:    s.HcAllowNoAuth,
 		HcBin:            s.HcBin,
 		HcEnv:            s.HcEnv,
+		ClaudeConfigDir:  s.ClaudeConfigDir,
+		CodexHome:        s.CodexHome,
 		Tailscale:        s.Tailscale,
 		Cloudflare:       s.Cloudflare,
 		// Natively the proxy (cloudflared, ngrok) reaches the server over
