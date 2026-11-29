@@ -13,7 +13,6 @@ import {
   RequestError,
 } from '../hooks/use-mux-api'
 import { DiffViewer, firstChange } from './diff-viewer'
-import { HEADER_MENU_WIDTH } from './file-viewer'
 
 const mockDiff = vi.fn()
 const mockContent = vi.fn()
@@ -135,7 +134,7 @@ describe('DiffViewer', () => {
   })
 
   it('puts the header buttons in a menu in a narrow side panel', async () => {
-    viewer.width = HEADER_MENU_WIDTH - 1
+    viewer.width = 100
     try {
       show()
       await screen.findByTestId('diff')

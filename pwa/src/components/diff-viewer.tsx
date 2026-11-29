@@ -382,7 +382,16 @@ export function DiffViewer({
         )}
         <HeaderActions
           actions={extras}
-          compact={headerInMenu(isMobile, width)}
+          // Back, Edit, the others and at most two of Stage, Unstage or
+          // Discard after them
+          compact={headerInMenu(
+            isMobile,
+            width,
+            1 +
+              (editable ? 1 : 0) +
+              extras.length +
+              (entry && renderActions ? 2 : 0),
+          )}
         />
         {entry &&
           renderActions?.(

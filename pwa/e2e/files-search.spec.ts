@@ -116,7 +116,9 @@ test.describe('files content search', () => {
     expect(searches).toBe(1)
     await results.getByRole('button', { name: /^3\s*the needleValue again/ }).click()
     await expect(code.locator('[data-line="3"]')).toHaveClass(/bg-accent/)
-    await expect(panel.getByRole('button', { name: 'Preview' })).toHaveAttribute('aria-pressed', 'false')
+    // A Markdown file's buttons are in its More actions menu in the side panel
+    await panel.getByRole('button', { name: 'More actions' }).click()
+    await expect(page.getByRole('menuitemcheckbox', { name: 'Preview' })).toHaveAttribute('aria-checked', 'false')
   })
 
   test('an invalid regex is told under the box', async ({ page }) => {

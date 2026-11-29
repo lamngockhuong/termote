@@ -207,7 +207,10 @@ test.describe('files and changes views', () => {
     const panel = page.getByRole('complementary', { name: 'Files' })
     await panel.getByRole('treeitem', { name: 'icon.svg' }).click()
     await expect(panel.getByTestId('code-block')).toContainText('<svg')
-    await panel.getByRole('button', { name: 'Image', exact: true }).click()
+    // Its header has more buttons than the side panel has room for beside
+    // the name: they are in its More actions menu
+    await panel.getByRole('button', { name: 'More actions' }).click()
+    await page.getByRole('menuitemcheckbox', { name: 'Image', exact: true }).click()
     const img = panel.locator('img[src^="data:image/svg+xml;base64,"]')
     await expect(img).toHaveCount(1)
     await expect(panel.locator('img[src^="blob:"]')).toHaveCount(0)

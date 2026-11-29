@@ -175,15 +175,25 @@ export function LazyMarkdownPreview(
 // preview do not show side by side
 const SPLIT_MIN_WIDTH = 768
 
-// Narrower than this, a header's buttons after the main ones go in a menu,
-// as on a phone: a side panel dragged narrow on a desktop has no room for
-// them beside the file's name
-export const HEADER_MENU_WIDTH = 480
+// A header button (an sm IconButton, 32px) with the 4px gap after it
+export const HEADER_BUTTON_WIDTH = 36
+// The room a header keeps for the file's name and size beside its buttons
+export const HEADER_NAME_MIN = 64
 
-// Whether a header puts its buttons in a menu: always on a phone, else when
-// the view is measured narrower than HEADER_MENU_WIDTH (0: not measured yet)
-export function headerInMenu(compact: boolean, width: number): boolean {
-  return compact || (width > 0 && width < HEADER_MENU_WIDTH)
+// Whether a header puts its buttons after the main ones in a menu, as on a
+// phone: always there, else when its buttons, in icons, would leave the name
+// less than HEADER_NAME_MIN in the view measured (0: not measured yet). A
+// side panel dragged narrow on a desktop has no room for them all, and a
+// file with few buttons keeps them where one with many does not.
+export function headerInMenu(
+  compact: boolean,
+  width: number,
+  buttons: number,
+): boolean {
+  return (
+    compact ||
+    (width > 0 && width < buttons * HEADER_BUTTON_WIDTH + HEADER_NAME_MIN)
+  )
 }
 
 // A draft over this many characters is rendered less often while typed
@@ -938,7 +948,6 @@ export function FileViewer({
   const fine = useMediaQuery('(pointer: fine)')
   const viewerWidth = useElementWidth(rootRef)
   const wide = fine && viewerWidth >= SPLIT_MIN_WIDTH
-  const inMenu = headerInMenu(compact, viewerWidth)
   const layouts: EditLayout[] = wide
     ? ['source', 'split', 'preview']
     : ['source', 'preview']
@@ -1557,6 +1566,16 @@ export function FileViewer({
       pressed: wrap,
       onClick: () => setWrap((w) => !w),
     })
+
+  // Back, Edit (or Cancel and Save), the layout's button and the others
+  const inMenu = headerInMenu(
+    compact,
+    viewerWidth,
+    1 +
+      (mine ? 2 : editable && !textDrawing ? 1 : 0) +
+      (canPreviewDraft ? 1 : 0) +
+      extras.length,
+  )
 
   return (
     <div

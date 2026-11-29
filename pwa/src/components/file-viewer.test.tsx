@@ -31,7 +31,8 @@ import type { PasteEdit } from '../utils/markdown-image-paste'
 import { paneSelection, resetPaneSelections } from '../utils/pane-selection'
 import {
   FileViewer,
-  HEADER_MENU_WIDTH,
+  HEADER_BUTTON_WIDTH,
+  HEADER_NAME_MIN,
   HeaderActions,
   headerInMenu,
   PREVIEW_MAX_BYTES,
@@ -2069,7 +2070,7 @@ describe('FileViewer in a tab', () => {
 
   it('puts the header buttons in a menu in a narrow viewer', async () => {
     // A side panel dragged narrow on a desktop, not a phone
-    pointer.width = HEADER_MENU_WIDTH - 1
+    pointer.width = 100
     try {
       mockContent.mockResolvedValue(editable('x'))
       show({ canEdit: true })
@@ -2086,7 +2087,7 @@ describe('FileViewer in a tab', () => {
   })
 
   it('keeps the header buttons when the viewer has the room', async () => {
-    pointer.width = HEADER_MENU_WIDTH
+    pointer.width = 2000
     try {
       mockContent.mockResolvedValue(editable('x'))
       show()
@@ -2099,12 +2100,15 @@ describe('FileViewer in a tab', () => {
     }
   })
 
-  it('a header goes in a menu on a phone or narrower than its width', () => {
-    expect(headerInMenu(true, 1000)).toBe(true)
-    expect(headerInMenu(false, HEADER_MENU_WIDTH - 1)).toBe(true)
-    expect(headerInMenu(false, HEADER_MENU_WIDTH)).toBe(false)
+  it('a header goes in a menu on a phone or without the room its buttons need', () => {
+    const room = 5 * HEADER_BUTTON_WIDTH + HEADER_NAME_MIN
+    expect(headerInMenu(true, 2000, 5)).toBe(true)
+    expect(headerInMenu(false, room - 1, 5)).toBe(true)
+    expect(headerInMenu(false, room, 5)).toBe(false)
+    // Fewer buttons keep their icons in the same width
+    expect(headerInMenu(false, room - 1, 4)).toBe(false)
     // Not measured yet (or no ResizeObserver): the buttons stay
-    expect(headerInMenu(false, 0)).toBe(false)
+    expect(headerInMenu(false, 0, 5)).toBe(false)
   })
 
   it('offers no empty More actions menu', () => {
