@@ -56,7 +56,7 @@ export default {
   'settings.toolbarExpandedDesc': 'Show all keys when toolbar loads',
   'settings.keyToolbar': 'Show key toolbar',
   'settings.keyToolbarDesc':
-    'The keys under the terminal (desktop). Hidden, select text, command history, attach image, IME input and tmux copy mode stay in the command palette',
+    'The keys under the terminal (desktop). Hidden, select text, command history, attach image, IME input and copy mode stay in the command palette',
   // Terminal
   'settings.font': 'Terminal font',
   'settings.fontDesc': 'A font installed on this device, such as a Nerd Font',

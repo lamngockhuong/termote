@@ -57,7 +57,7 @@ export default {
     'Hiện đủ các phím ngay khi thanh phím hiện ra',
   'settings.keyToolbar': 'Hiện thanh phím',
   'settings.keyToolbarDesc':
-    'Các phím dưới terminal (máy tính). Khi ẩn, chọn chữ, lịch sử lệnh, đính kèm ảnh, ô nhập IME và tmux copy mode vẫn có trong bảng lệnh',
+    'Các phím dưới terminal (máy tính). Khi ẩn, chọn chữ, lịch sử lệnh, đính kèm ảnh, ô nhập IME và chế độ copy vẫn có trong bảng lệnh',
 
   'settings.font': 'Phông chữ terminal',
   'settings.fontDesc': 'Phông đã cài trên thiết bị này, ví dụ một Nerd Font',
