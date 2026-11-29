@@ -66,6 +66,7 @@ export function ChatAsks({ paneId, clockOffset, hiddenGroupIds }: Props) {
           asks={mine}
           readOnly={false}
           collapsible
+          hideable
           now={Date.now() + clockOffset}
         />
       </div>

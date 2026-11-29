@@ -305,6 +305,8 @@ export default {
   'jobs.asks.more_other': 'Xem thêm {count} câu khác',
   'jobs.asks.less': 'Chỉ hiện câu đầu',
   'jobs.asks.scrollMore': 'Cuộn xuống các câu bên dưới',
+  'jobs.asks.hide': 'Ẩn tạm',
+  'jobs.asks.show_other': 'Hiện {count} câu',
   'jobs.setup.open': 'Kế hoạch được lập thế nào',
   'jobs.setup.title': 'Để agent lập kế hoạch',
   'jobs.setup.intro':

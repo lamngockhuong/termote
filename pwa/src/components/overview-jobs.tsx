@@ -389,6 +389,8 @@ export function OverviewJobs({
           now={now}
           onOpenJob={canWrite ? openJob : undefined}
           openableJobs={new Set(jobs.map((j) => j.id))}
+          onOpenPane={canWrite ? onOpenPane : undefined}
+          openablePanes={new Set(agents.map((a) => a.paneId))}
         />
         {byWorkspace && jobs.length > 0 && (
           <JobWorkspaceFilter

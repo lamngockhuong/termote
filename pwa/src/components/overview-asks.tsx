@@ -1,4 +1,9 @@
-import { ChevronDown, ChevronUp, MessageCircleQuestion } from 'lucide-react'
+import {
+  ChevronDown,
+  ChevronUp,
+  EyeOff,
+  MessageCircleQuestion,
+} from 'lucide-react'
 import {
   type FormEvent,
   type KeyboardEvent,
@@ -30,10 +35,19 @@ interface Props {
   onOpenJob?: (jobId: string) => void
   // The job ids onOpenJob can open
   openableJobs?: ReadonlySet<string>
+  // Opens the pane an ask was asked from, by its id; absent where that pane
+  // is the one already open (a chat)
+  onOpenPane?: (paneId: string) => void
+  // The pane ids onOpenPane can open
+  openablePanes?: ReadonlySet<string>
   // Shows only the oldest open ask, the others behind a toggle: a chat's
   // composer has little height to spare, and a second scrolled list above
   // it hides the conversation
   collapsible?: boolean
+  // Offers to hide the cards for now, leaving the title and how many wait: a
+  // phone's chat has no height for them while the user reads. A new ask
+  // shows them again
+  hideable?: boolean
 }
 
 // How long the note that an answer went out, or that a question was
@@ -57,6 +71,9 @@ export function OverviewAsks({
   onOpenJob,
   openableJobs,
   collapsible = false,
+  onOpenPane,
+  openablePanes,
+  hideable = false,
 }: Props) {
   const { t } = useT()
   const titleId = useId()
@@ -64,6 +81,8 @@ export function OverviewAsks({
   // ask is gone
   const [notice, setNotice] = useState<string | null>(null)
   const [expanded, setExpanded] = useState(false)
+  // The open asks' ids when the user hid them
+  const [hiddenIds, setHiddenIds] = useState<ReadonlySet<string> | null>(null)
 
   useEffect(() => {
     if (!notice) return
@@ -72,6 +91,13 @@ export function OverviewAsks({
   }, [notice])
 
   const open = asks.filter((a) => a.state === 'open')
+  // Hidden while every open ask was there when the user hid them
+  const hidden =
+    hideable &&
+    !readOnly &&
+    hiddenIds !== null &&
+    open.length > 0 &&
+    open.every((a) => hiddenIds.has(a.id))
   const folds = collapsible && open.length > 1
   // Folds again once only one is left, so the next batch starts folded
   useEffect(() => {
@@ -90,7 +116,7 @@ export function OverviewAsks({
           sticks over the box's top padding (ChatAsks' py-2), or the cards
           would show through that strip above it */}
       <div
-        className={`flex items-center justify-between gap-2 ${folds ? 'sticky -top-2 z-10 -my-2 bg-surface py-2 ui-terminal:bg-bg' : ''}`}
+        className={`flex items-center justify-between gap-2 ${folds && !hidden ? 'sticky -top-2 z-10 -my-2 bg-surface py-2 ui-terminal:bg-bg' : ''}`}
       >
         <h4
           id={titleId}
@@ -102,9 +128,10 @@ export function OverviewAsks({
             className="text-danger"
           />
           {t('jobs.asks.title')}
-          {folds && <span>· {open.length}</span>}
+          {(folds || hidden) && <span>· {open.length}</span>}
         </h4>
-        {!readOnly && folds && (
+        <span className="flex-1" />
+        {!readOnly && folds && !hidden && (
           <button
             type="button"
             aria-expanded={expanded}
@@ -119,6 +146,25 @@ export function OverviewAsks({
             {expanded
               ? t('jobs.asks.less')
               : t('jobs.asks.more', { count: open.length - 1 })}
+          </button>
+        )}
+        {hideable && !readOnly && open.length > 0 && (
+          <button
+            type="button"
+            aria-expanded={!hidden}
+            onClick={() =>
+              setHiddenIds(hidden ? null : new Set(open.map((a) => a.id)))
+            }
+            className={`flex shrink-0 items-center gap-1 rounded-control text-[12px] text-accent hover:underline ${FOCUS_RING}`}
+          >
+            {hidden ? (
+              <ChevronDown size={14} aria-hidden="true" />
+            ) : (
+              <EyeOff size={14} aria-hidden="true" />
+            )}
+            {hidden
+              ? t('jobs.asks.show', { count: open.length })
+              : t('jobs.asks.hide')}
           </button>
         )}
       </div>
@@ -145,7 +191,8 @@ export function OverviewAsks({
               </ul>
             </>
           )
-        : open.length > 0 && (
+        : open.length > 0 &&
+          !hidden && (
             <ul className="m-0 flex list-none flex-col gap-2 p-0">
               {shown.map((a) => (
                 <li key={a.id}>
@@ -154,6 +201,13 @@ export function OverviewAsks({
                     now={now}
                     onOpenJob={
                       a.job && openableJobs?.has(a.job) ? onOpenJob : undefined
+                    }
+                    onOpenPane={
+                      a.live?.status === 'running' &&
+                      a.live.paneId &&
+                      openablePanes?.has(a.live.paneId)
+                        ? onOpenPane
+                        : undefined
                     }
                     onDone={setNotice}
                   />
@@ -174,11 +228,12 @@ interface CardProps {
   ask: Ask
   now: number
   onOpenJob?: (jobId: string) => void
+  onOpenPane?: (paneId: string) => void
   // What the answer or the dismissal done says
   onDone: (notice: string) => void
 }
 
-function AskCard({ ask, now, onOpenJob, onDone }: CardProps) {
+function AskCard({ ask, now, onOpenJob, onOpenPane, onDone }: CardProps) {
   const { t } = useT()
   const ids = useId()
   const [text, setText] = useState('')
@@ -202,6 +257,7 @@ function AskCard({ ask, now, onOpenJob, onDone }: CardProps) {
   }, [confirming])
   const id = visibleUnsafe(ask.id)
   const ref = ask.live?.ref ?? ask.agent?.ref
+  const paneId = ask.live?.paneId
   const age = statusAge(ask.created, false, now, t)
   const gone = ask.live?.status === 'gone'
   const choices = ask.choices ?? []
@@ -259,11 +315,21 @@ function AskCard({ ask, now, onOpenJob, onDone }: CardProps) {
     >
       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] text-fg-muted">
         <span className="font-term font-semibold text-fg">{id}</span>
-        {ref && (
-          <span className="font-term">
-            {t('jobs.asks.from', { ref: visibleUnsafe(ref) })}
-          </span>
-        )}
+        {ref &&
+          (onOpenPane && paneId ? (
+            <button
+              type="button"
+              onClick={() => onOpenPane(paneId)}
+              aria-label={t('jobs.card.openPane', { ref: visibleUnsafe(ref) })}
+              className={`rounded-control text-left font-term text-accent hover:underline ${FOCUS_RING}`}
+            >
+              {t('jobs.asks.from', { ref: visibleUnsafe(ref) })}
+            </button>
+          ) : (
+            <span className="font-term">
+              {t('jobs.asks.from', { ref: visibleUnsafe(ref) })}
+            </span>
+          ))}
         {age && <span>{age}</span>}
         {jobId && jobTitle && (
           <span className="min-w-0 break-words">
