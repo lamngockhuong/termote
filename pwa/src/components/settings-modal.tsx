@@ -525,8 +525,8 @@ function NotifyAgentsRow({
   )
 }
 
-// Light, dark or the system's: the same choice as the ⋯ menu, saved by the
-// theme context rather than with the other settings
+// Light, dark or the system's: the same choice as the palette's commands,
+// saved by the theme context rather than with the other settings
 function ThemeRow() {
   const { t } = useT()
   const { theme, setTheme } = useTheme()

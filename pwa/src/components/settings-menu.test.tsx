@@ -74,13 +74,15 @@ describe('SettingsMenu', () => {
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
   })
 
-  it('opens the menu with the dialogs and the theme', () => {
+  it('opens the menu with the dialogs and no theme choice', () => {
     renderWithTheme()
     open()
     expect(item('Settings')).toBeInTheDocument()
     expect(item('Help & gestures')).toBeInTheDocument()
     expect(item('About')).toBeInTheDocument()
-    expect(screen.getByRole('group', { name: 'Theme' })).toBeInTheDocument()
+    // The theme is picked in Settings and the palette
+    expect(screen.queryByRole('group', { name: 'Theme' })).toBeNull()
+    expect(screen.queryByRole('menuitemradio')).toBeNull()
   })
 
   it('sets aria-expanded correctly', () => {
@@ -122,19 +124,6 @@ describe('SettingsMenu', () => {
     open()
     fireEvent.pointerDown(screen.getByRole('menu'))
     expect(screen.getByRole('menu')).toBeInTheDocument()
-  })
-
-  it('theme items pick the theme and keep the menu open', () => {
-    renderWithTheme()
-    open()
-    const radio = (name: string) => screen.getByRole('menuitemradio', { name })
-    expect(radio('System')).toHaveAttribute('aria-checked', 'true')
-    fireEvent.click(radio('Dark'))
-    expect(radio('Dark')).toHaveAttribute('aria-checked', 'true')
-    expect(radio('System')).toHaveAttribute('aria-checked', 'false')
-    expect(document.documentElement).toHaveClass('dark')
-    fireEvent.click(radio('Light'))
-    expect(radio('Light')).toHaveAttribute('aria-checked', 'true')
   })
 
   it('leaves out font size and Copy link unless given', () => {

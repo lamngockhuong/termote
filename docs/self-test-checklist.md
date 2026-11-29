@@ -273,7 +273,7 @@ Manual testing checklist for Termote features before release.
 - [ ] Light mode theme (GitHub-style light palette)
 - [ ] Dark mode theme (Monokai-style dark palette)
 - [ ] System mode (follows OS preference)
-- [ ] Theme (Light / Dark / System) accessible in the More menu
+- [ ] Theme (Light / Dark / System) in Settings → Appearance and the command palette, not in the More menu
 - [ ] Each theme works with each interface style
 - [ ] With reduced motion enabled in the OS, animations are off
 - [ ] Theme persists after reload

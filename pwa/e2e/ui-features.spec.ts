@@ -3,7 +3,8 @@ import { expect, type Page, test } from './fixtures'
 const waitForTerminal = (page: Page, timeout = 10000) =>
   page.waitForSelector('[data-testid="terminal-view"] .xterm', { timeout })
 
-// The header's overflow menu holds the theme, the dialogs and the cache reset
+// The header's overflow menu holds the dialogs and the cache reset; the theme
+// is in Settings
 const openMenu = (page: Page) => page.getByRole('button', { name: 'More' }).click()
 
 const openFromMenu = async (page: Page, item: string) => {
@@ -39,8 +40,8 @@ test.describe('overflow menu', () => {
   test('opens the menu on click', async ({ page }) => {
     await openMenu(page)
     await expect(page.getByRole('menu', { name: 'More' })).toBeVisible()
-    await expect(page.getByRole('menuitemradio', { name: 'Dark' })).toBeVisible()
     await expect(page.getByRole('menuitem', { name: 'About' })).toBeVisible()
+    await expect(page.getByRole('menuitemradio')).toHaveCount(0)
   })
 
   test('closes the menu on click outside', async ({ page }) => {
@@ -57,8 +58,9 @@ test.describe('theme toggle', () => {
   })
 
   const pickTheme = async (page: Page, name: 'Light' | 'Dark') => {
-    if (!(await page.getByRole('menu', { name: 'More' }).isVisible())) await openMenu(page)
-    await page.getByRole('menuitemradio', { name }).click()
+    await openSettingsGroup(page, 'Appearance')
+    await page.getByRole('radiogroup', { name: 'Theme' }).getByRole('radio', { name }).click()
+    await page.keyboard.press('Escape')
   }
 
   test('toggles between light and dark theme', async ({ page }) => {
