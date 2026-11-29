@@ -46,6 +46,7 @@ describe('OrchestratorSetupSheet', () => {
   it('copies the command of the button pressed', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined)
     vi.stubGlobal('navigator', { clipboard: { writeText } })
+    vi.stubGlobal('isSecureContext', true)
     renderWithLocale(<OrchestratorSetupSheet isOpen onClose={vi.fn()} />, 'en')
     await act(async () => {
       fireEvent.click(
