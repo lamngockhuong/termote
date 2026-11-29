@@ -35,9 +35,9 @@ import {
   HEADER_NAME_MIN,
   HeaderActions,
   headerInMenu,
-  useMostButtons,
   PREVIEW_MAX_BYTES,
   rebaseDraft,
+  useMostButtons,
 } from './file-viewer'
 
 const mockContent = vi.fn()
