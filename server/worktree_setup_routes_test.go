@@ -425,7 +425,7 @@ func TestWorktreeSetupProposalRoutes(t *testing.T) {
 	if code != 200 || out["id"] != id || out["current"] != nil || out["stale"] != false || out["canGrant"] != true {
 		t.Fatalf("get = %d %v", code, out)
 	}
-	if e := out["entry"].(map[string]any); e["setup"].([]any)[0] != "pnpm install" {
+	if e := out["entry"].(map[string]any); e["setup"].([]any)[0] != "pnpm install" || e["updated"] != "" {
 		t.Errorf("proposed entry = %v", e)
 	}
 	// The older one is gone; only a browser that may grant applies.

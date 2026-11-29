@@ -57,7 +57,11 @@ func setupView(e *worktreeSetupEntry) *worktreeSetupView {
 	c := e.worktreeSetupConfig.normalized()
 	s, t := c.timeouts()
 	c.SetupTimeout, c.TeardownTimeout = int(s/time.Minute), int(t/time.Minute)
-	return &worktreeSetupView{worktreeSetupConfig: c, Updated: e.Updated.Format(time.RFC3339Nano)}
+	v := &worktreeSetupView{worktreeSetupConfig: c}
+	if !e.Updated.IsZero() {
+		v.Updated = e.Updated.Format(time.RFC3339Nano)
+	}
+	return v
 }
 
 func registerWorktreeSetupRoutes(mux *http.ServeMux, a *worktreeSetupAPI) {
