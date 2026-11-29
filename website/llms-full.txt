@@ -4313,6 +4313,19 @@ Limits:
 | Off    | No count on the icon                                    |         |
 | On     | Count the agents blocked or with a turn no one has seen | ✓       |
 
+## Tab in the Page Title
+
+[Section titled “Tab in the Page Title”](#tab-in-the-page-title)
+
+Settings → Sessions → **Tab in the page title** names the open tab in the title of the browser tab and of the installed app’s window (its taskbar entry and the window switcher), for example `Tab 5 — Termote`. While an agent waits on you, counted as for the app icon above, the title starts with `●`. The Overview shows as `Overview`, and another machine open adds its name: `Tab 5 · pi — Termote`.
+
+The title is kept in the browser’s history, and in its synced history on other devices. Turn this off to keep tab names out of them: the title is then `Termote`, or the machine’s name when another one is open. A window opened with **Open in new window** is always named for its tab or file.
+
+| Option | Behavior                                          | Default |
+| ------ | ------------------------------------------------- | ------- |
+| Off    | `Termote`, with no tab name and no mark           |         |
+| On     | The open tab, with `●` first while an agent waits | ✓       |
+
 ## Terminal Font
 
 [Section titled “Terminal Font”](#terminal-font)

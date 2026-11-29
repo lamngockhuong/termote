@@ -96,6 +96,7 @@ const DEFAULT_SETTINGS: Settings = {
   searchRegex: false,
   notifyAgents: false,
   appBadge: true,
+  pageTitle: true,
   gpuRenderer: true,
   stuckMinutes: 10,
   showUsageChip: true,
@@ -952,6 +953,14 @@ describe('SettingsModal', () => {
     expect(sw).toHaveAttribute('aria-checked', 'true')
     fireEvent.click(sw)
     expect(onUpdateSetting).toHaveBeenCalledWith('showUsageChip', false)
+  })
+
+  it('toggles the tab in the page title, on by default', () => {
+    const { onUpdateSetting } = renderModal()
+    const sw = screen.getByRole('switch', { name: 'Tab in the page title' })
+    expect(sw).toHaveAttribute('aria-checked', 'true')
+    fireEvent.click(sw)
+    expect(onUpdateSetting).toHaveBeenCalledWith('pageTitle', false)
   })
 
   it('toggles the app badge where the browser has one', () => {

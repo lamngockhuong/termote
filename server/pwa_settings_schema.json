@@ -140,6 +140,13 @@
       "description": "Header: CPU, memory and battery of the server's machine"
     },
     {
+      "key": "pageTitle",
+      "store": "settings",
+      "type": "boolean",
+      "default": true,
+      "description": "The page's title names the open tab and starts with a mark while an agent waits on you"
+    },
+    {
       "key": "pollInterval",
       "store": "settings",
       "type": "enum",

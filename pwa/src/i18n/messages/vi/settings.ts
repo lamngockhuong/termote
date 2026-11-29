@@ -100,6 +100,9 @@ export default {
   'settings.appBadge': 'Số đếm trên biểu tượng app',
   'settings.appBadgeDesc':
     'App đã cài hiện số agent đang chờ bạn: đang bị chặn, hoặc đã xong một lượt mà chưa ai xem',
+  'settings.pageTitle': 'Tên tab trong tiêu đề trang',
+  'settings.pageTitleDesc':
+    'Tab trình duyệt và cửa sổ app hiện tên tab đang mở, thêm ● ở đầu khi có agent đang chờ bạn. Tắt đi thì tên tab không lọt vào lịch sử trình duyệt',
   'settings.stuck': 'Agent bị kẹt',
   'settings.stuckDesc':
     'Trang tổng quan đánh dấu agent đang chạy mà im lặng quá {minutes} phút',
