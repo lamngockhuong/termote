@@ -1325,7 +1325,9 @@ describe('OverviewScreen, the Plan', () => {
     renderScreen()
     await act(async () => {})
     expect(screen.getByRole('heading', { name: 'Plan' })).toHaveFocus()
-    expect(Element.prototype.scrollIntoView).toHaveBeenCalled()
+    // Only the overview's scroller moves (overview-jobs.test.tsx):
+    // scrollIntoView would also scroll the clipped app up under the title bar
+    expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled()
   })
 
   it('brings the Plan into view when asked while open', async () => {
