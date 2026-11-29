@@ -279,6 +279,28 @@ func TestJobFinishEnvConfirm(t *testing.T) {
 	}
 }
 
+// The user's confirm in the PWA answers an open question about the job: it
+// does not hold that finish, while the CLI's own finish still waits on it.
+func TestJobFinishEnvConfirmWithOpenAsk(t *testing.T) {
+	ft := newFinishTest(t, true)
+	ft.push()
+	writeEnv(t, ft.repo.wt, ".env.local", secretValue)
+	if code, out := ft.finish(map[string]any{"close": true, "removeWorktree": true}); code != http.StatusConflict || out["code"] != "finish_worktree_env" {
+		t.Fatalf("finish = %d %v", code, out)
+	}
+	if _, err := ft.agent.jobs.addAsk(ask{Text: "Close and clean up?", Job: ft.id, CreatedBy: "w1:self", State: askOpen}); err != nil {
+		t.Fatal(err)
+	}
+	ft.refused("CLI with an open ask", map[string]any{"close": true, "removeWorktree": true}, http.StatusConflict, "finish_open_ask")
+	code, out := ft.confirmEnv("full", ".env.local")
+	if code != http.StatusOK || out["worktreeRemoved"] != true {
+		t.Fatalf("confirm = %d %v", code, out)
+	}
+	if ft.job().State != "done" {
+		t.Errorf("after the confirm: %+v", ft.job())
+	}
+}
+
 // A file that appears after the ask is not confirmed with it.
 func TestJobFinishEnvNewFileAfterAsk(t *testing.T) {
 	ft := newFinishTest(t, true)
