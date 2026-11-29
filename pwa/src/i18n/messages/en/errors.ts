@@ -67,7 +67,7 @@ export default {
   'errors.finish_agent_changed': "The job's pane runs another agent now",
   'errors.finish_agent_working': 'The agent is working. Wait until it stops',
   'errors.finish_env_changed':
-    'The .env files to confirm changed. Read them again',
+    'The tabs or .env files to confirm changed. Read them again',
   'errors.finish_env_none':
     'No cleanup waits for this any more. Ask the orchestrator to run it again',
   'errors.finish_env_pwa_only':

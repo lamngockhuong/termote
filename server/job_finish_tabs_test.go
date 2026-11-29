@@ -412,3 +412,126 @@ func TestFinishExtraTabsTooMany(t *testing.T) {
 		t.Errorf("gone pane: %v %v", tabs, err)
 	}
 }
+
+// confirmFinish is the user's yes in the PWA to the tabs and files shown.
+func (ft *finishTest) confirmFinish(as string, tabs, files []string) (int, map[string]any) {
+	ft.t.Helper()
+	return ft.do(as, http.MethodPost, "/api/mux/jobs/"+ft.id+"/finish/env",
+		map[string]any{"updated": ft.job().Updated.Format("2006-01-02T15:04:05.999999999Z07:00"), "tabs": tabs, "files": files})
+}
+
+// The CLI's finish refused over an idle shell tab waits for the user's
+// confirm in the PWA, which closes the tab and removes the worktree; the
+// agent's own ways cannot confirm it.
+func TestJobFinishTabsConfirmInPWA(t *testing.T) {
+	ft := newFinishTest(t, true)
+	logs := captureLog(t)
+	ft.merged()
+	ft.addTab("w9:t2", "k92", "2", "w9:sh")
+	ft.refused("unconfirmed", map[string]any{"close": true, "removeWorktree": true}, http.StatusConflict, "finish_tabs_open")
+	c := ft.envConfirmOf()
+	if c == nil || !slices.Equal(tabsOf(c, "tabs"), []string{"w9:t2=k92=2"}) || len(c["files"].([]any)) != 0 || c["at"] == "" {
+		t.Fatalf("envConfirm %v", c)
+	}
+	for _, as := range []string{"socket", "", "view", "bridge"} {
+		if code, out := ft.confirmFinish(as, []string{"k92"}, nil); code != http.StatusForbidden {
+			t.Errorf("confirm as %q = %d %v", as, code, out)
+		}
+	}
+	for name, tabs := range map[string][]string{"other key": {"k93"}, "one more": {"k92", "k93"}} {
+		if code, out := ft.confirmFinish("full", tabs, nil); code != http.StatusConflict || out["code"] != "finish_env_changed" {
+			t.Errorf("%s = %d %v", name, code, out)
+		}
+	}
+	if code, out := ft.confirmFinish("full", nil, nil); code != http.StatusBadRequest || out["code"] != "invalid_request" {
+		t.Errorf("nothing confirmed = %d %v", code, out)
+	}
+	if len(ft.ff.closed) > 0 {
+		t.Fatalf("closed before the confirm: %v", ft.ff.closed)
+	}
+
+	code, out := ft.confirmFinish("full", []string{"k92"}, nil)
+	if code != http.StatusOK || out["worktreeRemoved"] != true || !slices.Equal(tabsOf(out, "tabsClosed"), []string{"w9:t2=k92=2"}) {
+		t.Fatalf("confirm = %d %v", code, out)
+	}
+	if !slices.Equal(ft.ff.closed, []string{"w9:t2@k92"}) || ft.job().State != "done" || ft.envConfirmOf() != nil {
+		t.Errorf("closed %v, job %+v, ask %v", ft.ff.closed, ft.job(), ft.envConfirmOf())
+	}
+	if !strings.Contains(logs.String(), `audit: job_tabs_confirmed job="`+ft.id+`" tabs="1" via="session"`) ||
+		strings.Contains(logs.String(), "job_env_confirmed") {
+		t.Errorf("audit lines in\n%s", logs)
+	}
+}
+
+// Tabs and ignored env files the remove would lose wait for one confirm
+// of both.
+func TestJobFinishTabsAndEnvConfirm(t *testing.T) {
+	ft := newFinishTest(t, true)
+	logs := captureLog(t)
+	ft.push()
+	ft.addTab("w9:t2", "k92", "2", "w9:sh")
+	envName := "." + "env.local"
+	writeEnv(t, ft.repo.wt, envName, secretValue)
+	ft.refused("unconfirmed", map[string]any{"close": true, "removeWorktree": true}, http.StatusConflict, "finish_tabs_open")
+	c := ft.envConfirmOf()
+	if c == nil || !slices.Equal(tabsOf(c, "tabs"), []string{"w9:t2=k92=2"}) || len(c["files"].([]any)) != 1 {
+		t.Fatalf("envConfirm %v", c)
+	}
+	if code, out := ft.confirmFinish("full", []string{"k92"}, nil); code != http.StatusConflict || out["code"] != "finish_env_changed" {
+		t.Errorf("tabs alone = %d %v", code, out)
+	}
+	if code, out := ft.confirmFinish("full", nil, []string{envName}); code != http.StatusConflict || out["code"] != "finish_env_changed" {
+		t.Errorf("files alone = %d %v", code, out)
+	}
+	code, out := ft.confirmFinish("full", []string{"k92"}, []string{envName})
+	if code != http.StatusOK || out["worktreeRemoved"] != true || !slices.Equal(ft.ff.closed, []string{"w9:t2@k92"}) {
+		t.Fatalf("confirm = %d %v, closed %v", code, out, ft.ff.closed)
+	}
+	for _, line := range []string{`audit: job_env_confirmed job="` + ft.id + `" files="1"`, `audit: job_tabs_confirmed job="` + ft.id + `" tabs="1"`} {
+		if !strings.Contains(logs.String(), line) {
+			t.Errorf("no %s in\n%s", line, logs)
+		}
+	}
+	if strings.Contains(logs.String(), "s3cr3t") {
+		t.Errorf("a file's contents in the log:\n%s", logs)
+	}
+}
+
+// A tab opened after the ask is not closed with the confirm: the finish
+// is refused, and the ask names the tabs found now.
+func TestJobFinishTabsConfirmTabOpenedAfterAsk(t *testing.T) {
+	ft := newFinishTest(t, true)
+	ft.merged()
+	ft.addTab("w9:t2", "k92", "2", "w9:sh")
+	ft.finish(map[string]any{"close": true, "removeWorktree": true})
+	ft.addTab("w9:t3", "k93", "3", "w9:sh3")
+	code, out := ft.confirmFinish("full", []string{"k92"}, nil)
+	if code != http.StatusConflict || out["code"] != "finish_tabs_changed" || len(ft.ff.closed) > 0 || len(ft.wm.removed) > 0 {
+		t.Fatalf("confirm = %d %v; closed %v", code, out, ft.ff.closed)
+	}
+	if c := ft.envConfirmOf(); c == nil || !slices.Equal(tabsOf(c, "tabs"), []string{"w9:t2=k92=2", "w9:t3=k93=3"}) {
+		t.Fatalf("envConfirm %v", c)
+	}
+	if code, out := ft.confirmFinish("full", []string{"k93", "k92"}, nil); code != http.StatusOK || len(ft.ff.closed) != 2 {
+		t.Errorf("confirm both = %d %v; closed %v", code, out, ft.ff.closed)
+	}
+}
+
+// Tabs with more env files than can be named: nothing to confirm in the
+// PWA, and an earlier ask goes.
+func TestJobFinishTabsEnvTooMany(t *testing.T) {
+	ft := newFinishTest(t, true)
+	ft.push()
+	ft.addTab("w9:t2", "k92", "2", "w9:sh")
+	ft.finish(map[string]any{"close": true, "removeWorktree": true})
+	if ft.envConfirmOf() == nil {
+		t.Fatal("no ask")
+	}
+	for i := range maxEnvNames + 1 {
+		writeEnv(t, ft.repo.wt, "many/"+strings.Repeat("d", i%7+1)+"/"+string(rune('a'+i%26))+"/."+"env."+string(rune('a'+i/26)), "x")
+	}
+	ft.refused("too many", map[string]any{"close": true, "removeWorktree": true}, http.StatusConflict, "finish_tabs_open")
+	if c := ft.envConfirmOf(); c != nil {
+		t.Errorf("an ask over too many files: %v", c)
+	}
+}

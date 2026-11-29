@@ -1276,7 +1276,10 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   before its close (the checks before it ran seconds earlier), and one busy then stops the finish
   there. `closeTabs` comes from the local socket like the rest of the body, not from the PWA alone as
   the env files' confirm does: closing an idle shell loses its scrollback only, and the orchestrator
-  sends it after the user agreed in the conversation. git then reads the worktree
+  sends it after the user agreed in the conversation. A refusal over those tabs (`finish_tabs_open`,
+  `finish_tabs_changed`) also waits for the user's confirm in the PWA, as the env files' does below, with
+  the env files the remove would lose named in the same ask, so one confirm answers both; with more
+  files than can be named, nothing waits. git then reads the worktree
   (`readFinishTree`, argv through `gitRunner` only): the folder from the ledger, not the home dir nor one holding it
   (`jobDirTooWide`), a linked worktree whose top is that folder, still on the job's branch (409
   `changed`, `not_linked`, 404 `not_found`); dirty as the worktree routes count it (409 `dirty`; on
@@ -1297,17 +1300,21 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   remove may lose. The refusal names those files (200 at most; more, or a list cut short, is not
   confirmable) in its message and `files`, with `confirmable`, never their contents: no log line,
   answer, error or ledger text holds a byte of them. A confirmable refusal is kept in the server's
-  memory only (`finishEnvAsks`, by job: the CLI's `by`, `close` and `closeTabs`, the names, when), shown to a full
-  client as the job's `envConfirm`; a finish that goes through, or one refused over files it cannot
-  name, drops it. `POST /api/mux/jobs/{id}/finish/env` (the user's yes, `{updated, files}`, 64 KiB at
-  most) and `DELETE` (dismiss) answer only `canGrant` (a browser signed in with the password or a full
+  memory only (`finishEnvAsks`, by job: the CLI's `by`, `close` and `closeTabs`, the names, the tabs
+  `{id, key, name}` of a tabs refusal, when), shown to a full client as the job's `envConfirm` (`files`,
+  `tabs`, `at`); a finish that goes through, or one refused over files it cannot name, drops it.
+  `POST /api/mux/jobs/{id}/finish/env` (the user's yes, `{updated, files, tabs}`, the tabs by key, 64 KiB
+  at most, one of the two lists not empty) and `DELETE` (dismiss) answer only `canGrant` (a browser signed in with the password or a full
   paired device: never the local socket, the bridge, Basic auth or a server without sign-in, 403
-  `finish_env_pwa_only`), after `requireWriteRole`; the names sent must be the names waiting, in any
-  order (409 `finish_env_changed`; none waiting 409 `finish_env_none`). It then runs the same finish
+  `finish_env_pwa_only`), after `requireWriteRole`; the names and tab keys sent must be the ones waiting,
+  in any order (409 `finish_env_changed`; none waiting 409 `finish_env_none`). It then runs the same finish
   the CLI asked for (`finishJob`, its `updated` the job as the user read it, `by` and `close` from the
   ask, `--remove-worktree`), every check above again, with those names allowed (`jobFinishInput.envOK`,
-  unexported, so no request body sets it): a file that differs and is not among them still refuses.
-  `audit: job_env_confirmed` (job, the count of files, via) and `job_env_dismissed` (job, via). An open ask of the job's is 409 `finish_open_ask`. For a job in `review`
+  unexported, so no request body sets it) and the waiting tabs' keys as `closeTabs` (the CLI's own when
+  the ask is over files alone): a file that differs and is not among them still refuses, and a tab opened
+  or replaced since is `finish_tabs_changed`, the ask then naming the tabs found.
+  `audit: job_env_confirmed` (job, the count of files, via), `job_tabs_confirmed` (job, the count of
+  tabs, via), each only when the ask holds files or tabs, and `job_env_dismissed` (job, via). An open ask of the job's is 409 `finish_open_ask`. For a job in `review`
   with no merged pull request at HEAD known, the job's pull requests are read once
   (`ciPoller.refresh`) before any lock, waited for 20 s at most (the read goes on in the
   background); what it says only decides whether the branch goes. Then the agent's pane lock

@@ -63,7 +63,7 @@ export default {
   'errors.finish_agent_changed': 'Pane của việc này giờ chạy một agent khác',
   'errors.finish_agent_working': 'Agent đang làm. Hãy chờ nó dừng',
   'errors.finish_env_changed':
-    'Các file .env cần xác nhận đã thay đổi. Hãy xem lại',
+    'Các tab hoặc file .env cần xác nhận đã thay đổi. Hãy xem lại',
   'errors.finish_env_none':
     'Không còn lần dọn nào chờ xác nhận này. Hãy nhờ orchestrator chạy lại',
   'errors.finish_env_pwa_only':

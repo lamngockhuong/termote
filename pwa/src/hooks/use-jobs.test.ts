@@ -30,8 +30,8 @@ vi.mock('./use-mux-api', async (orig) => ({
   createGrant: (id: string, g: unknown) => api.createGrant(id, g),
   revokeGrant: (id: string, g: string) => api.revokeGrant(id, g),
   jobCI: (id: string, a: string) => api.jobCI(id, a),
-  confirmFinishEnv: (id: string, u: string, f: string[]) =>
-    api.confirmFinishEnv(id, u, f),
+  confirmFinishEnv: (id: string, u: string, f: string[], t: string[]) =>
+    api.confirmFinishEnv(id, u, f, t),
   dismissFinishEnv: (id: string) => api.dismissFinishEnv(id),
 }))
 vi.mock('./use-agent-overview', () => ({
@@ -112,10 +112,30 @@ describe('useJobs', () => {
     const done = job('a', { state: 'done', updated: 'a-2' })
     api.confirmFinishEnv.mockResolvedValue({ job: done, worktreeRemoved: true })
     await act(() => confirmJobEnv(asked).then(() => {}))
-    expect(api.confirmFinishEnv).toHaveBeenCalledWith('a', 'a-1', [
-      '.env.local',
-    ])
+    expect(api.confirmFinishEnv).toHaveBeenCalledWith(
+      'a',
+      'a-1',
+      ['.env.local'],
+      [],
+    )
     expect(result.current.jobs[0]).toEqual(done)
+
+    // The tabs to close are sent by key
+    const tabs = job('a', {
+      state: 'review',
+      envConfirm: {
+        files: [],
+        tabs: [{ id: 'w9:t2', key: 'k92', name: '2' }],
+        at: 'x',
+      },
+    })
+    await act(() => confirmJobEnv(tabs).then(() => {}))
+    expect(api.confirmFinishEnv).toHaveBeenLastCalledWith(
+      'a',
+      'a-1',
+      [],
+      ['k92'],
+    )
 
     // A refusal reads the jobs again: the files may have changed
     api.fetchJobs.mockClear()
@@ -123,7 +143,7 @@ describe('useJobs', () => {
     await expect(confirmJobEnv(job('a'))).rejects.toMatchObject({
       code: 'finish_worktree_env',
     })
-    expect(api.confirmFinishEnv).toHaveBeenLastCalledWith('a', 'a-1', [])
+    expect(api.confirmFinishEnv).toHaveBeenLastCalledWith('a', 'a-1', [], [])
     expect(api.fetchJobs).toHaveBeenCalled()
 
     api.dismissFinishEnv.mockResolvedValue(job('a', { updated: 'a-3' }))

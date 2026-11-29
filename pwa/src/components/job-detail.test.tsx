@@ -62,6 +62,22 @@ describe('JobDetail', () => {
     expect(screen.queryByText(/removing the worktree deletes/)).toBeNull()
     rerender(<JobDetail job={job({ envConfirm: files })} now={NOW} />)
     expect(screen.queryByRole('button', { name: 'Review files' })).toBeNull()
+    rerender(
+      <JobDetail
+        job={job({
+          envConfirm: {
+            files: [],
+            tabs: [{ id: 'w9:t2', key: 'k92', name: '2' }],
+            at: ago(1),
+          },
+        })}
+        now={NOW}
+        canEndGrants
+      />,
+    )
+    expect(
+      screen.getByRole('button', { name: 'Review tabs' }),
+    ).toBeInTheDocument()
   })
 
   it('shows the id and copies a line an agent can act on, saying how the copy went', async () => {

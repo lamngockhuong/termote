@@ -522,28 +522,48 @@ const dismissAsk: Handler = (req) => {
   return json({ ask: q })
 }
 
-// The user's yes to a cleanup held back by ignored .env files, as
-// server/job_finish_env.go's handleFinishEnv: the names shown must be the
-// ones waiting; the job's tab and worktree go, and it is done
+// The user's yes to a cleanup held back by other idle tabs or ignored .env
+// files, as server/job_finish_env.go's handleFinishEnv: the names and tab
+// keys shown must be the ones waiting; the job's tab, the other tabs and
+// the worktree go, and it is done
 const confirmEnv: Handler = (req) => {
   const j = find(req)
   if (!j) return notFound()
-  const waiting = j.envConfirm?.files
-  if (!waiting)
-    return fail(409, 'finish_env_none', 'no finish waits for a confirm')
-  const files: unknown = req.body?.files
+  const ask = j.envConfirm
+  if (!ask) return fail(409, 'finish_env_none', 'no finish waits for a confirm')
+  const tabs = ask.tabs ?? []
+  const same = (sent: unknown, waiting: string[]) =>
+    Array.isArray(sent) &&
+    sent.length === waiting.length &&
+    waiting.every((w) => sent.includes(w))
   if (
-    !Array.isArray(files) ||
-    files.length !== waiting.length ||
-    !waiting.every((f) => files.includes(f))
+    !same(req.body?.files ?? [], ask.files) ||
+    !same(
+      req.body?.tabs ?? [],
+      tabs.map((t) => t.key),
+    )
   )
-    return fail(409, 'finish_env_changed', 'the .env files changed')
+    return fail(409, 'finish_env_changed', 'what to confirm changed')
   if (req.body?.updated !== j.updated) return conflict(j)
   j.envConfirm = undefined
   j.worktree = undefined
   j.state = 'done'
-  event(req, j, 'finished', 'tab closed; worktree removed; branch kept')
-  return json({ job: view(req.state, j), closed: true, worktreeRemoved: true })
+  const others =
+    tabs.length === 0
+      ? ''
+      : `${tabs.length} other tab${tabs.length === 1 ? '' : 's'} closed; `
+  event(
+    req,
+    j,
+    'finished',
+    `${others}tab closed; worktree removed; branch kept`,
+  )
+  return json({
+    job: view(req.state, j),
+    closed: true,
+    worktreeRemoved: true,
+    tabsClosed: tabs,
+  })
 }
 
 const dismissEnv: Handler = (req) => {

@@ -196,6 +196,22 @@ export default {
   'jobs.envConfirm.failed': 'Không dọn được việc này',
   'jobs.envConfirm.noGrant':
     'Hãy xác nhận trong ứng dụng đã đăng nhập bằng mật khẩu hoặc thiết bị đã ghép',
+  'jobs.envConfirm.tabsNote_one':
+    'Lần dọn orchestrator yêu cầu đang chờ bạn: xóa worktree sẽ đóng {count} tab khác trong workspace của nó, là một shell đang chờ ở dấu nhắc',
+  'jobs.envConfirm.tabsNote_other':
+    'Lần dọn orchestrator yêu cầu đang chờ bạn: xóa worktree sẽ đóng {count} tab khác trong workspace của nó, đều là shell đang chờ ở dấu nhắc',
+  'jobs.envConfirm.alsoFiles_one':
+    'Lần dọn này cũng xóa {count} file .env mà git bỏ qua, không giống bản ở main checkout',
+  'jobs.envConfirm.alsoFiles_other':
+    'Lần dọn này cũng xóa {count} file .env mà git bỏ qua, không giống bản ở main checkout',
+  'jobs.envConfirm.reviewTabs': 'Xem các tab',
+  'jobs.envConfirm.reviewBoth': 'Xem các tab và file',
+  'jobs.envConfirm.tabsTitle': 'Đóng các tab này cùng worktree?',
+  'jobs.envConfirm.bothTitle':
+    'Đóng các tab này và xóa các file này cùng worktree?',
+  'jobs.envConfirm.tabsBody':
+    'Mỗi tab chỉ là một shell đang chờ ở dấu nhắc: đóng nó chỉ mất những gì nó đã in ra. Từng tab được kiểm tra lại ngay trước khi đóng, và lần dọn dừng ở tab nào lúc đó đang chạy chương trình.',
+  'jobs.envConfirm.closeConfirm': 'Đóng và dọn',
   'jobs.grant.revoked': 'Đã thu hồi ủy quyền',
   'jobs.grant.new': 'Ủy quyền mới',
   'jobs.grant.kind': 'Orchestrator được trả lời loại hộp thoại nào',

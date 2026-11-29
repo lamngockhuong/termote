@@ -243,6 +243,22 @@ export default {
   'jobs.envConfirm.failed': 'Could not clean up the job',
   'jobs.envConfirm.noGrant':
     'Confirm this in the app signed in with the password or a paired device',
+  'jobs.envConfirm.tabsNote_one':
+    "The orchestrator's cleanup waits for you: removing the worktree closes {count} other tab of its workspace, a shell waiting at its prompt",
+  'jobs.envConfirm.tabsNote_other':
+    "The orchestrator's cleanup waits for you: removing the worktree closes {count} other tabs of its workspace, shells waiting at their prompt",
+  'jobs.envConfirm.alsoFiles_one':
+    'It also deletes {count} .env file git ignores that the main checkout does not hold the same',
+  'jobs.envConfirm.alsoFiles_other':
+    'It also deletes {count} .env files git ignores that the main checkout does not hold the same',
+  'jobs.envConfirm.reviewTabs': 'Review tabs',
+  'jobs.envConfirm.reviewBoth': 'Review tabs and files',
+  'jobs.envConfirm.tabsTitle': 'Close these tabs with the worktree?',
+  'jobs.envConfirm.bothTitle':
+    'Close these tabs and delete these files with the worktree?',
+  'jobs.envConfirm.tabsBody':
+    'Each is a shell waiting at its prompt: closing it loses only what it printed. Each is checked again right before it closes, and the cleanup stops at one that runs a program by then.',
+  'jobs.envConfirm.closeConfirm': 'Close and clean up',
   'jobs.grant.revoked': 'The grant ended',
   'jobs.grant.new': 'New grant',
   'jobs.grant.kind': 'What it lets the orchestrator answer',
