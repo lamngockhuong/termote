@@ -1024,7 +1024,8 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   PWA shows the pane that asked. A close only reaches an ask of the named pane's key; closing one the PWA answered or
   dismissed marks it reported (409 `ask_closed`, with the ask; `ask close` exits 0 on it), and `ask close` tries again for a few seconds on
   `ask_busy`. `GET` is
-  same-site (`crossSiteRejection`); a full client gets every ask with, for an open one, `live`
+  same-site (`crossSiteRejection`); a full client gets every ask (only the open ones with `?state=open`,
+  which the PWA sends; any other `state` is 400 `ask_invalid`) with, for an open one, `live`
   (`running` only while the pane at its key runs the agent that asked, `jobAgent.matches`, from the
   tracker's last snapshot and the cached lookup) and the job's title; a view-only client gets the
   open asks' `id, state, job, created` only. Answering (`POST /api/mux/asks/{id}/answer`, a full

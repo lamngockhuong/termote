@@ -288,10 +288,10 @@ const ASK = {
 }
 
 describe('ask requests', () => {
-  it('lists every ask, a missing list as none', async () => {
+  it('lists the open asks, a missing list as none', async () => {
     const sent = mockFetch({ asks: [ASK], readOnly: true })
     expect(await fetchAsks()).toEqual({ asks: [ASK], readOnly: true })
-    expect(sent[0]).toEqual({ url: '/api/mux/asks', method: 'GET' })
+    expect(sent[0]).toEqual({ url: '/api/mux/asks?state=open', method: 'GET' })
     mockFetch({ asks: null })
     expect(await fetchAsks()).toEqual({ asks: [], readOnly: false })
   })

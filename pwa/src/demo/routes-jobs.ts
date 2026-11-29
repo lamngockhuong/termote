@@ -463,7 +463,13 @@ const ci: Handler = (req) => {
 // client: an answer names the version it read and one choice or text. The
 // demo has no orchestrator to type it to, so it is only recorded.
 const listAsks: Handler = (req) =>
-  json({ asks: req.state.asks, readOnly: false })
+  json({
+    asks:
+      req.query.get('state') === 'open'
+        ? req.state.asks.filter((a) => a.state === 'open')
+        : req.state.asks,
+    readOnly: false,
+  })
 
 const answerAsk: Handler = (req) => {
   const q = req.state.asks.find((a) => a.id === req.params.id)
