@@ -120,7 +120,10 @@ Termote chỉ gửi khi màn hình cho thấy ô nhập của Claude Code đang 
 chạy, tin vẫn được gửi: Claude Code xếp nó vào hàng đợi của chính nó và đọc khi sẵn sàng, còn view
 Chat báo `Queued: Claude Code reads it when it is ready.` cho tới khi tin của bạn hiện trong hội
 thoại, tức là lúc Claude Code đã nhận nó. Trong terminal, tin hiện ở dạng đang
-chờ, và bạn sửa được nó ở đó (phím Up). Các trường hợp khác thì tin bị từ chối và pane không nhận
+chờ, và bạn sửa được nó ở đó (phím Up). Mọi tin đang chờ trong hàng đợi đó, dù ai gửi (thiết bị
+này, thiết bị khác, một agent điều phối, hay gõ thẳng trong terminal), cũng hiện ở cuối hội thoại
+thành bong bóng viền đứt có nhãn `Đang chờ`, đọc từ màn hình terminal, cho tới khi Claude Code nhận
+nó. Tin dài có thể bị cắt bớt kèm `…`, đúng như terminal hiển thị. Các trường hợp khác thì tin bị từ chối và pane không nhận
 phím nào:
 
 | Thông báo                                                  | Mã                        | Ý nghĩa                                                                              |
@@ -259,7 +262,8 @@ markdown, lệnh đã chạy kèm kết quả, các thay đổi file dạng diff
 theo cùng quy tắc như với Claude Code: Termote chỉ gửi khi màn hình cho thấy ô nhập của Codex đang
 trống, còn bị từ chối thì pane không nhận phím nào. Lúc Codex đang chạy, tin được gửi bằng Tab để
 Codex xếp nó vào hàng, chạy sau khi xong lượt (Codex liệt kê ở mục `Queued follow-up inputs`),
-thay vì Enter, vì Enter sẽ chen tin vào lượt đang chạy. Lệnh bắt đầu bằng `/` thì không được xếp
+thay vì Enter, vì Enter sẽ chen tin vào lượt đang chạy. Các tin đang chờ này hiện ở cuối hội thoại
+với nhãn `Đang chờ`, giống tin chờ của Claude Code. Lệnh bắt đầu bằng `/` thì không được xếp
 hàng: hãy gửi khi Codex đã xong lượt.
 
 Hộp thoại xin duyệt (chạy lệnh, sửa file) khác nhau tuỳ bộ quản lý phiên:

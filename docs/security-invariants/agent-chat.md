@@ -84,6 +84,14 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   shows it as the box's placeholder and puts it in the draft on Tab or its **Use the suggestion**
   button, never sends it by itself.
   View-only clients get it as they get the screen's other text; their composer ignores it.
+  `GET agent/prompt` also returns `queued`, the messages waiting in the agent's queue, read off the
+  same capture (`server/agent_queued.go`: Claude Code's `❯` blocks drawn on a background between
+  the turn's output and the row ending "to send now", a cut one ending in `…`; Codex's faint rows
+  under "Queued follow-up inputs", up to its key hint). It adds no capture and no write and takes
+  nothing from the client. The PWA only shows them, through `visibleUnsafe`, at the end of the
+  conversation until the transcript's last user messages hold them, and never sends them. Both roles
+  get it: the text is what the user typed, which a view-only client reads in the transcript once
+  the agent takes it, and on the terminal screen before.
   `agent/message` may carry `images`: at most 5 upload ids, each resolved through the upload
   store (a path is never taken from the client; unknown ids → 400 with the bad ids, no store →
   503 `uploads_unavailable`). Each path is pasted alone and the draft must show that many

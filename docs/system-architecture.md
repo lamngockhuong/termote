@@ -833,7 +833,11 @@ paste; any other draft is refused `input_has_draft`, unless the body carries `re
 only for an idle agent, and sends the message once the box shows empty. A working agent (status `working`) still shows its input box and takes
 the message into its own queue, read when it is ready (Claude Code 2.1.310 shows "Press up to
 edit queued messages" in the box, read as empty): the route then answers 202 instead of 204, and
-the Chat view says the message is queued. A `blocked` agent is still refused. On psmux `paste-buffer -b` finds no buffer (3.3.8), so `Paste` types the
+the Chat view says the message is queued. `GET .../agent/prompt` also returns `queued`: the
+messages waiting in the agent's queue, read off its screen (`server/agent_queued.go`: Claude Code's
+`❯` blocks on a background above the "… to send now" row, Codex's rows under "Queued follow-up
+inputs"), which the Chat view shows at the end of the conversation until the transcript has them
+(`pwa/src/components/chat-queued.tsx`). A `blocked` agent is still refused. On psmux `paste-buffer -b` finds no buffer (3.3.8), so `Paste` types the
 bracketed paste (`ESC[200~` … `ESC[201~`, LF sent as CR) as hex bytes through `send-keys -H -t
 <exact target>`, in chunks of at most 4096 bytes cut at rune starts (`send-keys -l` turns a line
 break into the text `\n`); a chunk failing after the first, or the first cut short by the
