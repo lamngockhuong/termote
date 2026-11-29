@@ -393,11 +393,12 @@ export default function MarkdownPreview({
     }
   }, [outlineShown, headings])
 
-  const toggleOutline = useRef(() => {})
-  toggleOutline.current = () => {
+  const toggle = () => {
     if (roomy) updateSetting('markdownOutline', !settings.markdownOutline)
     else setOverlayOpen((o) => !o)
   }
+  const toggleOutline = useRef(toggle)
+  toggleOutline.current = toggle
   // biome-ignore lint/correctness/useExhaustiveDependencies: onOutline is the viewer's state setter
   useEffect(() => {
     onOutline?.(

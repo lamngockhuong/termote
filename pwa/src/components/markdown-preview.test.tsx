@@ -779,6 +779,8 @@ describe('MarkdownPreview: outline', () => {
       },
     )
     show(DOC)
+    // Two scrolls in one frame read the headings once
+    fireEvent.scroll(screen.getByTestId('markdown-preview'))
     fireEvent.scroll(screen.getByTestId('markdown-preview'))
     const nav = outline() as HTMLElement
     await waitFor(() =>
@@ -820,5 +822,13 @@ describe('MarkdownPreview: outline', () => {
       </ThemeProvider>,
     )
     expect(lastControl(onOutline)).toMatchObject({ count: 3 })
+    // Retyped with the same headings: the list is kept as it was
+    const calls = onOutline.mock.calls.length
+    p.rerender(
+      <ThemeProvider>
+        <MarkdownPreview {...p} text={'# A\n\n## B\n\ntext\n\n## C'} editing />
+      </ThemeProvider>,
+    )
+    expect(onOutline).toHaveBeenCalledTimes(calls)
   })
 })
