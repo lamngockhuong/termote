@@ -209,8 +209,14 @@ func finishTabsRefusal(tabs []finishTab, confirmed []string) *tabsRefusal {
 }
 
 // promptMarks end a shell prompt: sh, bash and zsh ($ % #), fish (>), the
-// themes' ❯ ➜ λ » ›.
-const promptMarks = "$%#>❯➜λ»›"
+// themes' ❯ ➜ λ » ›, and the ─ of a two-line prompt's input line (see
+// boxCorners).
+const promptMarks = "$%#>❯➜λ»›─"
+
+// boxCorners start the input line of a two-line prompt drawn with box
+// characters, Powerlevel10k's "╰─" among them. A ─ ends a prompt only on such
+// a line, so a rule of ─ printed by a program never reads as one.
+const boxCorners = "╰└├"
 
 // contPromptRe is what precedes the '>' of a continuation prompt: bash's
 // "> ", zsh's "dquote> ", "cmdsubst quote> ", "heredoc> ".
@@ -261,5 +267,9 @@ func promptEmpty(text string) bool {
 
 func endsWithMark(s string) bool {
 	r, _ := utf8.DecodeLastRuneInString(s)
+	if r == '─' {
+		first, _ := utf8.DecodeRuneInString(s)
+		return strings.ContainsRune(boxCorners, first)
+	}
 	return s != "" && strings.ContainsRune(promptMarks, r)
 }
