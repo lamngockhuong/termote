@@ -100,6 +100,9 @@ export default {
   'settings.appBadge': 'Count on the app icon',
   'settings.appBadgeDesc':
     'The installed app shows how many agents wait on you: blocked, or with a turn no one has seen',
+  'settings.pageTitle': 'Tab in the page title',
+  'settings.pageTitleDesc':
+    'The browser tab and app window show the open tab, with ● first while an agent waits on you. Off keeps tab names out of the browser history',
   'settings.stuck': 'Stuck agent',
   'settings.stuckDesc':
     'Mark a working agent quiet for {minutes} min in the overview',

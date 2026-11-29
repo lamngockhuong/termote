@@ -24,6 +24,7 @@ export const SETTING_LABEL: Record<string, MessageKey> = {
   showUsageChip: 'settings.usage',
   showCost: 'settings.cost',
   showHostChip: 'settings.hostChip',
+  pageTitle: 'settings.pageTitle',
   pollInterval: 'settings.poll',
   sidebarFilter: 'settings.key.sidebarFilter',
   sidebarLayout: 'settings.sidebarLayout',

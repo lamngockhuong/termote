@@ -45,7 +45,8 @@ async function openMachine(page: Page, signed = false) {
   await expect(machines.getByRole('img', { name: 'Online' })).toBeVisible({ timeout: 20000 })
   await machines.getByRole('button', { name: new RegExp(`^${LABEL}`) }).click()
   await expect(page).toHaveURL(/\?machine=[0-9a-f]{16}/)
-  await expect(page).toHaveTitle(`${LABEL} — Termote`)
+  // The open tab first (the page title setting), then the machine
+  await expect(page).toHaveTitle(new RegExp(` · ${LABEL} — Termote$`))
   await page.waitForSelector('[data-testid="terminal-view"] .xterm', { timeout: 20000 })
 }
 

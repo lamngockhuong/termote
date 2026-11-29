@@ -1122,6 +1122,16 @@ export function SettingsModal({
             </SettingsRow>
           )}
           <SettingsRow
+            title={t('settings.pageTitle')}
+            desc={t('settings.pageTitleDesc')}
+          >
+            <Switch
+              label={t('settings.pageTitle')}
+              checked={settings.pageTitle}
+              onChange={(v) => onUpdateSetting('pageTitle', v)}
+            />
+          </SettingsRow>
+          <SettingsRow
             title={t('settings.stuck')}
             desc={t('settings.stuckDesc', { minutes: settings.stuckMinutes })}
           >

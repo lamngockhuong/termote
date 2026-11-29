@@ -1238,6 +1238,74 @@ describe('App', () => {
     })
   })
 
+  describe('page title', () => {
+    const withTitle = (pageTitle: boolean) => {
+      const base = mockUseSettings()
+      mockUseSettings.mockReturnValue({
+        ...base,
+        settings: { ...base.settings, pageTitle } as typeof base.settings,
+      })
+    }
+    const settingsImpl = mockUseSettings.getMockImplementation()
+    const sessionsImpl = mockUseLocalSessions.getMockImplementation()
+    afterEach(() => {
+      if (settingsImpl) mockUseSettings.mockImplementation(settingsImpl)
+      if (sessionsImpl) mockUseLocalSessions.mockImplementation(sessionsImpl)
+      document.title = ''
+    })
+
+    it('names the open tab in the main window', async () => {
+      withTitle(true)
+      render(<App />)
+      await waitFor(() => expect(document.title).toBe('Shell — Termote'))
+    })
+
+    it('starts with a mark while an agent waits on you', async () => {
+      withTitle(true)
+      const base = mockUseLocalSessions()
+      mockUseLocalSessions.mockReturnValue({
+        ...base,
+        sessions: [
+          base.sessions[0],
+          {
+            ...base.sessions[0],
+            id: '2',
+            name: 'Agent',
+            paneId: 'pane2',
+            agentStatus: 'blocked',
+          } as (typeof base.sessions)[number],
+        ],
+      })
+      render(<App />)
+      await waitFor(() => expect(document.title).toBe('● Shell — Termote'))
+    })
+
+    it('names the Overview when it is open', async () => {
+      withTitle(true)
+      window.history.replaceState(null, '', '/#/overview')
+      render(<App />)
+      await waitFor(() => expect(document.title).toBe('Overview — Termote'))
+    })
+
+    it('names no tab while the tabs are loading', async () => {
+      withTitle(true)
+      const base = mockUseLocalSessions()
+      // The placeholder use-local-sessions shows before the list arrives
+      mockUseLocalSessions.mockReturnValue({
+        ...base,
+        activeSession: { ...base.activeSession, id: '0', name: 'Loading...' },
+      })
+      render(<App />)
+      await waitFor(() => expect(document.title).toBe('Termote'))
+    })
+
+    it('keeps the tab out of the title when the setting is off', async () => {
+      withTitle(false)
+      render(<App />)
+      await waitFor(() => expect(document.title).toBe('Termote'))
+    })
+  })
+
   it('lists the machines and names the open one in the title', async () => {
     const id = '0123456789abcdef'
     mockMachines = [{ id, label: 'Box', status: 'online' }]
@@ -6594,7 +6662,7 @@ describe('App views, view-only and deep links', () => {
       ).not.toHaveClass('absolute')
       expect(screen.getByTestId('session-sidebar')).toBeInTheDocument()
       expect(streamedPane()).toBe('w1:t1:p1')
-      expect(document.title).toBe('')
+      expect(document.title).toBe('Termote')
     })
   })
 

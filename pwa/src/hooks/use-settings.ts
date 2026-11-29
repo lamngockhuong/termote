@@ -239,6 +239,7 @@ export interface Settings {
   searchRegex: boolean // Files content search: a regular expression
   notifyAgents: boolean // notify when an agent is blocked or ends a turn
   appBadge: boolean // the installed app's icon counts the agents waiting on you
+  pageTitle: boolean // the page's title names the open tab and marks an agent waiting
   stuckMinutes: number // overview: a working agent quiet this long may be stuck
   showUsageChip: boolean // header: the open pane's agent's context and limits
   showCost: boolean // overview, history: the estimated cost beside tokens
@@ -288,6 +289,7 @@ export const DEFAULTS: Settings = {
   searchRegex: false,
   notifyAgents: false,
   appBadge: true,
+  pageTitle: true,
   stuckMinutes: DEFAULT_STUCK_MINUTES,
   showUsageChip: true,
   showCost: true,
@@ -364,6 +366,7 @@ export const SETTING_RESOLVERS: {
   searchRegex: (v) => resolveBoolean('searchRegex', v),
   notifyAgents: (v) => resolveBoolean('notifyAgents', v),
   appBadge: (v) => resolveBoolean('appBadge', v),
+  pageTitle: (v) => resolveBoolean('pageTitle', v),
   stuckMinutes: resolveStuckMinutes,
   showUsageChip: (v) => resolveBoolean('showUsageChip', v),
   showCost: (v) => resolveBoolean('showCost', v),

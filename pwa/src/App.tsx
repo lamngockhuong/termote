@@ -139,6 +139,7 @@ import type { Session, SessionPane } from './types/session'
 import { applyUiAccent, applyUiStyle, syncThemeColor } from './ui-style'
 import { canResumeHere } from './utils/agent-start'
 import { currentMachine, switchMachine } from './utils/api-base'
+import { badgeCount } from './utils/app-badge'
 import { buildAppCommands, type PaletteMode } from './utils/app-commands'
 import { APP_INFO } from './utils/app-info'
 import {
@@ -177,6 +178,7 @@ import {
   openInWindow,
   openMachineInWindow,
 } from './utils/open-window'
+import { pageTitle } from './utils/page-title'
 import { loadPaneView, savePaneView } from './utils/pane-view'
 import { pickGroupTab } from './utils/pick-group-tab'
 import { isApplePlatform } from './utils/platform'
@@ -387,15 +389,6 @@ export default function App({
   // The machines this server reaches; the sidebar lists them above the tabs
   const machines = useMachines()
   const openMachine = machines.find((m) => m.id === currentMachine())
-  // The tab's title names the machine open, when it is not this one
-  useEffect(() => {
-    if (!openMachine) return
-    const before = document.title
-    document.title = `${openMachine.label} — Termote`
-    return () => {
-      document.title = before
-    }
-  }, [openMachine])
   // Desktop: one line per workspace, its tabs always in the header's bar
   const compactSidebar = !isMobile && settings.sidebarLayout === 'compact'
   // Desktop only: the command palette, app shortcuts and other windows
@@ -1926,22 +1919,34 @@ export default function App({
       showToast(t('shell.link.copyFailed'), 'danger')
     }
   }, [shownLink, showToast, t])
-  // A focus window is named for its file, or its tab, among the others
-  const focusTitle = focus
+  // The page's title: a focus window is named for its file, or its tab, among
+  // the others; the main window for its open tab and an agent waiting on you
+  // (pageTitle setting), and either for another machine open.
+  const tabKnown = sessions.some((s) => s.id === activeSession.id)
+  const titleTarget = focus
     ? overviewOpen
       ? t('shell.focus.overview')
       : focusFile && linkView === focusFile.view
         ? focusFile.file.slice(focusFile.file.lastIndexOf('/') + 1)
         : activeSession.name
-    : null
+    : settings.pageTitle
+      ? overviewOpen
+        ? t('shell.focus.overview')
+        : tabKnown
+          ? activeSession.name
+          : undefined
+      : undefined
+  const title = pageTitle({
+    target: titleTarget,
+    machine: openMachine?.label,
+    waiting: settings.pageTitle && badgeCount(sessions) > 0,
+  })
   useEffect(() => {
-    if (!focusTitle) return
-    const before = document.title
-    document.title = `${focusTitle} — Termote`
+    document.title = title
     return () => {
-      document.title = before
+      document.title = pageTitle({})
     }
-  }, [focusTitle])
+  }, [title])
   // A focus window hands its target (its file too) to the window that opened
   // it, or a new one when that is gone, without solo, then closes.
   const openInMain = useCallback(() => {

@@ -78,6 +78,7 @@ const SETTINGS: Settings = {
   searchRegex: false,
   notifyAgents: false,
   appBadge: true,
+  pageTitle: true,
   gpuRenderer: true,
   stuckMinutes: 10,
   showUsageChip: true,
