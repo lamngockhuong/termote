@@ -44,12 +44,19 @@ import {
   notifyWorkerReady,
   requestNotify,
 } from '../utils/notify-permission'
+import {
+  PLAN_LIMITS_MODES,
+  PLAN_LIMITS_WINDOWS,
+  type PlanLimitsMode,
+  type PlanLimitsWindow,
+} from '../utils/plan-limits'
 import { SIDEBAR_LAYOUTS, type SidebarLayout } from '../utils/sidebar-layout'
 import {
   TOOLBAR_POSITIONS,
   type ToolbarPosition,
 } from '../utils/toolbar-position'
 import { DevicesSection } from './devices-section'
+import { PlanLimitsSection } from './plan-limits-section'
 import { PromptTemplatesSection } from './prompt-templates-section'
 import { SettingsTransferSection } from './settings-transfer-section'
 import { ShortcutsSection } from './shortcuts-section'
@@ -581,6 +588,17 @@ function StylePreview({ style }: { style: UiStyle }) {
       <span className="h-0.5 w-2/3 rounded-full bg-fg-subtle" />
     </span>
   )
+}
+
+const PLAN_LIMITS_MODE_LABEL: Record<PlanLimitsMode, MessageKey> = {
+  off: 'settings.planLimits.off',
+  used: 'settings.planLimits.used',
+  remaining: 'settings.planLimits.remaining',
+}
+
+const PLAN_LIMITS_WINDOW_LABEL: Record<PlanLimitsWindow, MessageKey> = {
+  weekly: 'settings.planLimitsWindow.weekly',
+  session: 'settings.planLimitsWindow.session',
 }
 
 const SIDEBAR_LAYOUT_LABEL: Record<SidebarLayout, MessageKey> = {
@@ -1280,6 +1298,47 @@ export function SettingsModal({
             onChange={(v) => onUpdateSetting('editorVim', v)}
           />
         </SettingsRow>
+      </>
+    ),
+  })
+
+  groups.push({
+    id: 'planLimits',
+    title: t('settings.planLimits'),
+    rows: (
+      <>
+        <SettingsRow
+          title={t('settings.planLimits')}
+          desc={t('settings.planLimitsDesc')}
+          layout="stack"
+        >
+          <SegmentedControl
+            label={t('settings.planLimits')}
+            options={PLAN_LIMITS_MODES.map((m) => ({
+              value: m,
+              label: t(PLAN_LIMITS_MODE_LABEL[m]),
+              content: t(PLAN_LIMITS_MODE_LABEL[m]),
+            }))}
+            value={settings.planLimitsMode}
+            onChange={(v) => onUpdateSetting('planLimitsMode', v)}
+          />
+        </SettingsRow>
+        <SettingsRow
+          title={t('settings.planLimitsWindow')}
+          desc={t('settings.planLimitsWindowDesc')}
+        >
+          <SegmentedControl
+            label={t('settings.planLimitsWindow')}
+            options={PLAN_LIMITS_WINDOWS.map((w) => ({
+              value: w,
+              label: t(PLAN_LIMITS_WINDOW_LABEL[w]),
+              content: t(PLAN_LIMITS_WINDOW_LABEL[w]),
+            }))}
+            value={settings.planLimitsWindow}
+            onChange={(v) => onUpdateSetting('planLimitsWindow', v)}
+          />
+        </SettingsRow>
+        <PlanLimitsSection />
       </>
     ),
   })

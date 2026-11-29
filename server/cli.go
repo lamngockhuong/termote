@@ -268,6 +268,8 @@ func (c *cli) dispatch(cmd string, args []string) error {
 		return c.cmdShowPassword()
 	case "bridge":
 		return c.cmdBridge(args)
+	case "statusline":
+		return c.cmdStatusline(args)
 	case "machine", "machines":
 		return c.cmdMachine(args)
 	case "settings":
@@ -502,7 +504,8 @@ Commands:
                        signins revoke <id> | --all signs them out
   container <cmd>      Run the server in a container: up, down, logs [-f], status
   update               Update to the latest release
-  uninstall [--purge]  Remove the service, the command, the install, caches and the skill
+  uninstall [--purge]  Remove the service, the command, the install, caches and the skill,
+                       take back the plan limits consent and put Claude's status line back
                        (config, logs, recent group directories and deleted files stay;
                        --purge removes them too)
   logs [service]       View logs (server, all, follow, clean)
@@ -527,6 +530,8 @@ Commands:
   help agent           A guide for coding agents that install and run termote
   serve                Run the server in the foreground (what the service runs)
   bridge               What another termote's key runs here over SSH (never by hand)
+  statusline           What Claude Code's status line runs once the PWA turned it on
+                       (never by hand; uninstall puts the original back)
   (no command)         Interactive menu
 
 Options of start (saved; a flag not given keeps its saved value):

@@ -24,6 +24,8 @@ export const SETTING_LABEL: Record<string, MessageKey> = {
   showSessionTabs: 'settings.tabs',
   showUsageChip: 'settings.usage',
   showCost: 'settings.cost',
+  planLimitsMode: 'settings.planLimits',
+  planLimitsWindow: 'settings.planLimitsWindow',
   showHostChip: 'settings.hostChip',
   pageTitle: 'settings.pageTitle',
   pollInterval: 'settings.poll',
@@ -131,6 +133,15 @@ export const VALUE_LABEL: Record<string, Record<string, MessageKey>> = {
     auto: 'settings.languageAuto',
     en: 'common.english',
     vi: 'common.vietnamese',
+  },
+  planLimitsMode: {
+    off: 'settings.planLimits.off',
+    used: 'settings.planLimits.used',
+    remaining: 'settings.planLimits.remaining',
+  },
+  planLimitsWindow: {
+    weekly: 'settings.planLimitsWindow.weekly',
+    session: 'settings.planLimitsWindow.session',
   },
   sidebarLayout: {
     detailed: 'settings.sidebarLayout.detailed',

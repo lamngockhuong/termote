@@ -1,0 +1,20 @@
+{
+  "user_id": "user-FAKE",
+  "account_id": "00000000-0000-4000-8000-000000000001",
+  "email": "demo-codex@example.test",
+  "plan_type": "free",
+  "rate_limit": {
+    "allowed": true,
+    "limit_reached": false,
+    "primary_window": {
+      "used_percent": 60,
+      "limit_window_seconds": 2592000,
+      "reset_after_seconds": 864000,
+      "reset_at": null
+    }
+  },
+  "rate_limit_reset_credits": {
+    "available_count": 0,
+    "applicable_available_count": 0
+  }
+}

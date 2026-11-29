@@ -1,0 +1,213 @@
+import { useCallback, useEffect, useState } from 'react'
+import { agentLabel } from '../chat-agents'
+import {
+  fetchPlanLimits,
+  type PlanLimitsStatus,
+  setPlanLimitsConsent,
+  setPlanLimitsStatusline,
+} from '../hooks/use-mux-api'
+import { useT } from '../i18n/i18n-context'
+import { formatAgo } from '../utils/format-ago'
+import { planLimitsDocsUrl, planLimitsErrorText } from '../utils/plan-limits'
+import { visibleUnsafe } from '../utils/unsafe-chars'
+import { ConfirmDialog } from './ui/confirm-dialog'
+import { Switch } from './ui/switch'
+
+const OS_NAME: Record<string, string> = {
+  linux: 'Linux',
+  darwin: 'macOS',
+  windows: 'Windows',
+}
+
+// Settings → Plan limits, the server's part: reading the agents' sign-ins
+// (asked through a dialog that lists every place read and the risks) and
+// Claude's status line as a source (asked through a dialog naming the
+// settings.json changed). Only a full device changes either; a view-only
+// one sees them as they are.
+export function PlanLimitsSection() {
+  const { t, locale } = useT()
+  const [status, setStatus] = useState<PlanLimitsStatus | null>(null)
+  const [asking, setAsking] = useState<'consent' | 'statusline' | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [notes, setNotes] = useState<string[]>([])
+
+  const load = useCallback(() => {
+    fetchPlanLimits()
+      .then(setStatus)
+      .catch(() => setStatus(null))
+  }, [])
+  useEffect(() => load(), [load])
+
+  const fail = (err: unknown) => setError(planLimitsErrorText(err, t))
+
+  const setConsent = async (on: boolean) => {
+    setBusy(true)
+    setError(null)
+    try {
+      setStatus(await setPlanLimitsConsent(on))
+    } catch (err) {
+      fail(err)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const setStatusline = async (on: boolean) => {
+    setBusy(true)
+    setError(null)
+    setNotes([])
+    try {
+      const results = await setPlanLimitsStatusline(on)
+      setNotes(
+        results
+          .filter((r) => r.outcome === 'changed')
+          .map((r) =>
+            t('settings.planLimitsStatusline.changed', {
+              name: visibleUnsafe(r.name ?? ''),
+            }),
+          ),
+      )
+      load()
+    } catch (err) {
+      fail(err)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (!status) return null
+  const full = status.full
+  const os = OS_NAME[status.os] ?? status.os
+  const statuslineOn = status.statusline.installed.length > 0
+  const reason = status.statusline.reason
+  const claudeDirs = status.consent.dirs
+    .filter((d) => d.agent === 'claude' && d.name)
+    .map((d) => d.name as string)
+  const lastAt = status.statusline.lastAt
+    ? Date.parse(status.statusline.lastAt)
+    : Number.NaN
+  return (
+    <div className="flex flex-col gap-3 px-4 py-2.5 ui-native:bg-surface-raised">
+      <div className="flex items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="m-0 text-[15px] text-fg ui-terminal:font-label ui-terminal:text-[13px]">
+            {t('settings.planLimitsRead')}
+          </p>
+          <p className="m-0 text-[12px] text-fg-muted">
+            {t('settings.planLimitsReadDesc')}
+            {!full && ` ${t('settings.planLimitsFullOnly')}`}
+          </p>
+        </div>
+        <Switch
+          label={t('settings.planLimitsRead')}
+          checked={status.consent.enabled}
+          disabled={!full || busy || !status.consent.available}
+          onChange={(on) =>
+            on ? setAsking('consent') : void setConsent(false)
+          }
+        />
+      </div>
+      <div className="flex items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="m-0 text-[15px] text-fg ui-terminal:font-label ui-terminal:text-[13px]">
+            {t('settings.planLimitsStatusline')}
+          </p>
+          <p className="m-0 text-[12px] text-fg-muted">
+            {reason
+              ? t(`settings.planLimitsStatusline.${reason}`)
+              : t('settings.planLimitsStatuslineDesc')}
+            {statuslineOn &&
+              Number.isFinite(lastAt) &&
+              ` ${t('settings.planLimitsStatusline.lastAt', {
+                ago: formatAgo(Math.max(0, Date.now() - lastAt), t),
+              })}`}
+          </p>
+        </div>
+        <Switch
+          label={t('settings.planLimitsStatusline')}
+          checked={statuslineOn}
+          disabled={
+            !full || busy || (!status.statusline.available && !statuslineOn)
+          }
+          onChange={(on) =>
+            on ? setAsking('statusline') : void setStatusline(false)
+          }
+        />
+      </div>
+      {error && (
+        <p role="alert" className="m-0 text-sm text-danger">
+          {error}
+        </p>
+      )}
+      {notes.map((n) => (
+        <p key={n} role="status" className="m-0 text-sm text-fg-muted">
+          {n}
+        </p>
+      ))}
+      <a
+        href={planLimitsDocsUrl(locale)}
+        target="_blank"
+        rel="noreferrer"
+        className="self-start text-[12px] text-accent underline-offset-2 hover:underline"
+      >
+        {t('settings.planLimitsDocs')}
+      </a>
+      <ConfirmDialog
+        isOpen={asking === 'consent'}
+        title={t('settings.planLimitsConsent.title')}
+        confirmLabel={t('settings.planLimitsConsent.confirm')}
+        defaultAction="cancel"
+        onCancel={() => setAsking(null)}
+        onConfirm={() => {
+          setAsking(null)
+          void setConsent(true)
+        }}
+      >
+        <div className="flex flex-col gap-2" data-testid="plan-limits-consent">
+          <p className="m-0">{t('settings.planLimitsConsent.intro', { os })}</p>
+          <ul className="m-0 flex list-disc flex-col gap-1 pl-5">
+            {(status.places ?? []).map((p) => (
+              <li key={`${p.agent}-${p.where}`}>
+                {agentLabel(p.agent)}: <code>{visibleUnsafe(p.where)}</code>{' '}
+                <span className="text-fg-subtle">({p.fields})</span>
+              </li>
+            ))}
+          </ul>
+          <p className="m-0">{t('settings.planLimitsConsent.send')}</p>
+          <p className="m-0 font-semibold text-fg">
+            {t('settings.planLimitsConsent.risks')}
+          </p>
+          <ul className="m-0 flex list-disc flex-col gap-1 pl-5">
+            <li>{t('settings.planLimitsConsent.risk.server')}</li>
+            <li>{t('settings.planLimitsConsent.risk.api')}</li>
+            <li>{t('settings.planLimitsConsent.risk.keychain')}</li>
+            <li>{t('settings.planLimitsConsent.risk.panes')}</li>
+          </ul>
+          <a
+            href={planLimitsDocsUrl(locale)}
+            target="_blank"
+            rel="noreferrer"
+            className="self-start text-accent underline-offset-2 hover:underline"
+          >
+            {t('settings.planLimitsDocs')}
+          </a>
+        </div>
+      </ConfirmDialog>
+      <ConfirmDialog
+        isOpen={asking === 'statusline'}
+        title={t('settings.planLimitsStatuslineConfirm.title')}
+        confirmLabel={t('settings.planLimitsStatuslineConfirm.confirm')}
+        onCancel={() => setAsking(null)}
+        onConfirm={() => {
+          setAsking(null)
+          void setStatusline(true)
+        }}
+      >
+        {t('settings.planLimitsStatuslineConfirm.body', {
+          dirs: claudeDirs.map((d) => visibleUnsafe(d)).join(', '),
+        })}
+      </ConfirmDialog>
+    </div>
+  )
+}

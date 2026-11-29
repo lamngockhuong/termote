@@ -1,0 +1,73 @@
+{
+  "five_hour": {
+    "utilization": 17.0,
+    "resets_at": "2026-11-29T12:00:00.000000+00:00"
+  },
+  "seven_day": {
+    "utilization": 42.5,
+    "resets_at": "2026-12-03T08:00:00.000000+00:00"
+  },
+  "seven_day_opus": null,
+  "seven_day_oauth_apps": null,
+  "extra_usage": {
+    "currency": "USD",
+    "decimal_places": 2,
+    "disabled_reason": "out_of_credits",
+    "credits_can_pay": "no",
+    "credits_ever_enabled": true
+  },
+  "limits": [
+    {
+      "kind": "session",
+      "group": "session",
+      "percent": 17,
+      "resets_at": "2026-11-29T12:00:00Z",
+      "severity": "normal"
+    },
+    {
+      "kind": "weekly_all",
+      "group": "weekly",
+      "percent": 42.5,
+      "resets_at": "2026-12-03T08:00:00Z",
+      "severity": "normal",
+      "is_active": true
+    },
+    {
+      "kind": "weekly_scoped",
+      "group": "weekly",
+      "percent": 63,
+      "resets_at": "2026-12-03T08:00:00Z",
+      "scope": {
+        "model": {
+          "id": "claude-fable-5-2",
+          "display_name": "Fable"
+        }
+      },
+      "severity": "normal"
+    },
+    {
+      "kind": "future_kind",
+      "percent": 5,
+      "resets_at": null,
+      "severity": "normal"
+    }
+  ],
+  "spend": {
+    "used": {
+      "amount_minor": 0,
+      "currency": "USD",
+      "exponent": 2
+    },
+    "percent": 0,
+    "severity": "normal",
+    "disabled_reason": "out_of_credits",
+    "disclaimer": "Usage credits cover you when you hit your limits."
+  },
+  "weekly_scoped_shares": [
+    {
+      "limit_index": 2,
+      "used_percent_of_weekly": 0,
+      "allowance_percent_of_weekly": 50
+    }
+  ]
+}

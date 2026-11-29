@@ -7,7 +7,7 @@ const PORT = 7689
 
 export default defineConfig({
   testDir: './e2e',
-  testMatch: 'demo.spec.ts',
+  testMatch: ['demo.spec.ts', 'plan-limits.spec.ts'],
   timeout: 30000,
   use: {
     baseURL: `http://127.0.0.1:${PORT}/demo/`,

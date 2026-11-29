@@ -9,6 +9,7 @@ vi.mock('../hooks/use-mux-api', async (orig) => ({
 }))
 
 import { OVERVIEW_POLL } from '../hooks/use-agent-overview'
+import { writeSettingsPatch } from '../hooks/use-settings'
 import { HeaderUsageChip, UsageChip, usageParts } from './usage-chip'
 
 const NOW = Date.parse('2026-10-14T01:05:00.000Z')
@@ -33,11 +34,47 @@ const pane = (over: Partial<OverviewPane> = {}): OverviewPane => ({
   ...over,
 })
 
+describe('UsageChip in remaining mode', () => {
+  afterEach(() => writeSettingsPatch({ planLimitsMode: 'used' }))
+  it('says the share left of a limit', () => {
+    writeSettingsPatch({ planLimitsMode: 'remaining' })
+    vi.setSystemTime(NOW)
+    render(
+      <UsageChip
+        pane={pane({ accountKey: 'k1' })}
+        accounts={[ACCOUNT]}
+        isMobile={false}
+      />,
+    )
+    expect(screen.getByRole('note')).toHaveTextContent('ctx 72% · 7d 5% left')
+    expect(screen.getByRole('note')).toHaveAttribute('data-level', 'danger')
+    vi.useRealTimers()
+  })
+})
+
 describe('usageParts', () => {
+  it('shows a limit left in remaining mode, and none when plan limits are off', () => {
+    expect(
+      usageParts(pane({ accountKey: 'k1' }), [ACCOUNT], NOW, 'remaining')[1],
+    ).toEqual({
+      name: '7d',
+      kind: 'limit',
+      percent: 5,
+      used: 95,
+      left: true,
+      exact: true,
+    })
+    expect(
+      usageParts(pane({ accountKey: 'k1' }), [ACCOUNT], NOW, 'off'),
+    ).toEqual([
+      { name: 'ctx', kind: 'context', percent: 72, used: 72, exact: true },
+    ])
+  })
+
   it('takes the context share and the fullest window of the account', () => {
     expect(usageParts(pane({ accountKey: 'k1' }), [ACCOUNT], NOW)).toEqual([
-      { name: 'ctx', kind: 'context', percent: 72, exact: true },
-      { name: '7d', kind: 'limit', percent: 95, exact: true },
+      { name: 'ctx', kind: 'context', percent: 72, used: 72, exact: true },
+      { name: '7d', kind: 'limit', percent: 95, used: 95, exact: true },
     ])
   })
 
@@ -63,7 +100,9 @@ describe('usageParts', () => {
         [ACCOUNT],
         NOW,
       ),
-    ).toEqual([{ name: 'ctx', kind: 'context', percent: 0, exact: true }])
+    ).toEqual([
+      { name: 'ctx', kind: 'context', percent: 0, used: 0, exact: true },
+    ])
     expect(
       usageParts(
         pane({ usage: undefined, accountKey: 'k1' }),
@@ -89,13 +128,17 @@ describe('usageParts limits', () => {
           { usedPercent: 95, windowMinutes: 10080, resetsAt: passed },
         ],
       }),
-    ).toEqual([{ name: '5h', kind: 'limit', percent: 40, exact: true }])
+    ).toEqual([
+      { name: '5h', kind: 'limit', percent: 40, used: 40, exact: true },
+    ])
   })
 
   it('takes the fullest window wherever it comes', () => {
     expect(
       only({ ...ACCOUNT, windows: [...ACCOUNT.windows].reverse() }),
-    ).toEqual([{ name: '7d', kind: 'limit', percent: 95, exact: true }])
+    ).toEqual([
+      { name: '7d', kind: 'limit', percent: 95, used: 95, exact: true },
+    ])
   })
 
   it('leaves out limits recorded over half an hour ago', () => {

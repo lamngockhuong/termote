@@ -329,5 +329,8 @@ termote uninstall
 
 Homebrew installs update with `brew upgrade termote && termote restart`. `uninstall` keeps the
 config and the logs; `termote uninstall --purge` removes them too. Both remove the orchestrator
-skill termote installed and keep the worktrees in `~/.termote/worktrees` (the user's code). Ask
-before removing anything.
+skill termote installed, take back the consent to read the agents' sign-ins for plan limits, put
+back Claude Code's status line where the PWA set `termote statusline` (unless the user changed it
+since), and keep the worktrees in `~/.termote/worktrees` (the user's code). Ask before removing
+anything. `termote statusline` is what Claude Code's status line runs once the user turned it on in
+the PWA; never run it by hand.

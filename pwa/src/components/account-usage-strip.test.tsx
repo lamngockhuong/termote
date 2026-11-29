@@ -1,6 +1,7 @@
 import { render, screen, within } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import type { OverviewAccount } from '../hooks/use-mux-api'
+import { writeSettingsPatch } from '../hooks/use-settings'
 import { AccountUsageStrip } from './account-usage-strip'
 
 const NOW = new Date(2026, 9, 14, 9, 0).getTime()
@@ -20,7 +21,52 @@ const account = (over: Partial<OverviewAccount> = {}): OverviewAccount => ({
   ...over,
 })
 
+afterEach(() => writeSettingsPatch({ planLimitsMode: 'used' }))
+
 describe('AccountUsageStrip', () => {
+  it('shows the share left in remaining mode, and nothing when off', () => {
+    writeSettingsPatch({ planLimitsMode: 'remaining' })
+    const { unmount } = render(
+      <AccountUsageStrip accounts={[account()]} now={NOW} />,
+    )
+    const strip = screen.getByRole('region', { name: 'Accounts' })
+    expect(strip).toHaveTextContent('Session58% left')
+    const weekly = within(strip).getByRole('meter', {
+      name: 'Codex Weekly limit',
+    })
+    expect(weekly).toHaveAttribute('aria-valuetext', '5% left')
+    expect(weekly).toHaveAttribute('data-level', 'danger')
+    expect(
+      within(strip).getByRole('meter', { name: 'Codex Session limit' }),
+    ).toHaveAttribute('aria-valuetext', '58% left, resets 14:30')
+    unmount()
+    writeSettingsPatch({ planLimitsMode: 'off' })
+    const { container } = render(
+      <AccountUsageStrip accounts={[account()]} now={NOW} />,
+    )
+    expect(container).toBeEmptyDOMElement()
+  })
+
+  it('says where numbers of no known time come from, in the popover only', () => {
+    const a = account({
+      updatedAt: undefined,
+      source: 'api',
+      email: 'a@example.test',
+    })
+    const { unmount } = render(
+      <AccountUsageStrip accounts={[a]} now={NOW} layout="stack" />,
+    )
+    const strip = screen.getByRole('region', { name: 'Accounts' })
+    expect(strip).toHaveTextContent('from the usage API')
+    expect(strip).toHaveTextContent('a@example.test')
+    expect(strip).not.toHaveTextContent('updated')
+    unmount()
+    render(<AccountUsageStrip accounts={[a]} now={NOW} />)
+    expect(
+      screen.getByRole('region', { name: 'Accounts' }),
+    ).not.toHaveTextContent('from the usage API')
+  })
+
   it('shows nothing without an account', () => {
     const { container } = render(<AccountUsageStrip accounts={[]} now={NOW} />)
     expect(container).toBeEmptyDOMElement()
@@ -42,12 +88,16 @@ describe('AccountUsageStrip', () => {
     render(<AccountUsageStrip accounts={[account()]} now={NOW} />)
     const strip = screen.getByRole('region', { name: 'Accounts' })
     expect(strip).toHaveTextContent('Codex · plus')
-    expect(strip).toHaveTextContent('5h42%resets 14:30')
-    expect(strip).toHaveTextContent('7d95%')
+    expect(strip).toHaveTextContent('Session42%resets 14:30')
+    expect(strip).toHaveTextContent('Weekly95%')
     expect(strip).toHaveTextContent('updated 3 min ago')
-    const five = within(strip).getByRole('meter', { name: 'Codex 5h limit' })
+    const five = within(strip).getByRole('meter', {
+      name: 'Codex Session limit',
+    })
     expect(five).toHaveAttribute('aria-valuetext', '42% used, resets 14:30')
-    const seven = within(strip).getByRole('meter', { name: 'Codex 7d limit' })
+    const seven = within(strip).getByRole('meter', {
+      name: 'Codex Weekly limit',
+    })
     expect(seven).toHaveAttribute('aria-valuetext', '95% used')
     expect(seven).toHaveAttribute('data-level', 'danger')
     expect(strip.firstElementChild).not.toHaveAttribute('data-stale')
@@ -73,9 +123,9 @@ describe('AccountUsageStrip', () => {
     )
     const strip = screen.getByRole('region', { name: 'Accounts' })
     expect(
-      within(strip).queryByRole('meter', { name: 'Codex 5h limit' }),
+      within(strip).queryByRole('meter', { name: 'Codex Session limit' }),
     ).toBeNull()
-    expect(strip).toHaveTextContent('7d10%')
+    expect(strip).toHaveTextContent('Weekly10%')
   })
 
   it('dims numbers older than half an hour, or of no readable time', () => {
@@ -97,7 +147,7 @@ describe('AccountUsageStrip', () => {
     )
     expect(old).toHaveAttribute('data-stale', 'true')
     expect(old).toHaveClass('opacity-60')
-    expect(old).toHaveTextContent(/^Codex5h/)
+    expect(old).toHaveTextContent(/^CodexSession/)
     expect(old).toHaveTextContent('updated 31 min ago')
     expect(bad).toHaveAttribute('data-stale', 'true')
     expect(bad).not.toHaveTextContent('updated')

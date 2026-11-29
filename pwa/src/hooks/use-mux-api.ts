@@ -374,21 +374,125 @@ export interface OverviewUsage {
 }
 
 // One rate limit window of an account: the share used, its length and when
-// it resets (RFC 3339).
+// it resets (RFC 3339). kind (session, weekly, monthly), model (a weekly
+// window of one model) and label (a limit the provider names) come with the
+// plan limits.
 export interface UsageWindow {
   usedPercent: number
   windowMinutes: number
   resetsAt?: string
+  kind?: 'session' | 'weekly' | 'monthly'
+  model?: string
+  label?: string
 }
 
-// A Codex account's rate limits, as its newest token_count row recorded
-// them at updatedAt. key groups the panes using it; it names no path.
+// Where an account's limits came from, and whether they could be read
+export type AccountSource = 'transcript' | 'api' | 'statusline'
+export type AccountState = 'ok' | 'expired' | 'unreadable' | 'unavailable'
+
+// An account's rate limits: a Codex account's as its newest token_count row
+// recorded them, or a Claude or Codex account's plan limits, at updatedAt.
+// key groups the panes using it; it names no path. email: a full client's
+// only.
 export interface OverviewAccount {
   key: string
-  agent: 'codex'
+  agent: 'codex' | 'claude'
   plan?: string
+  email?: string
+  state?: AccountState
+  source?: AccountSource
   windows: UsageWindow[]
-  updatedAt: string
+  updatedAt?: string
+}
+
+// A directory of an agent's logins: the default one, or one a pane's agent
+// runs with (waiting for its own confirm). name: its path, full client only.
+export interface PlanLimitsDir {
+  key: string
+  agent: 'claude' | 'codex'
+  name?: string
+}
+
+// A place a login is read from, for the consent dialog (full client only)
+export interface PlanLimitsPlace {
+  agent: 'claude' | 'codex'
+  where: string
+  fields: string
+}
+
+// GET /api/mux/plan-limits: what is on. full: this client may change it.
+export interface PlanLimitsStatus {
+  os: string
+  full: boolean
+  consent: {
+    available: boolean
+    enabled: boolean
+    pendingDirs: PlanLimitsDir[]
+    dirs: PlanLimitsDir[]
+  }
+  places?: PlanLimitsPlace[]
+  statusline: {
+    available: boolean
+    reason?: 'native_only' | 'unstable_install' | 'unavailable'
+    installed: PlanLimitsDir[]
+    lastAt?: string
+  }
+}
+
+export async function fetchPlanLimits(): Promise<PlanLimitsStatus> {
+  const res = await fetch(`${apiBase()}/plan-limits`, {
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  })
+  if (!res.ok) throw await requestError(res)
+  return res.json()
+}
+
+// A plan limits write the server refused: its code, for errors.<code>
+export class PlanLimitsError extends Error {
+  constructor(readonly code: string) {
+    super(code)
+  }
+}
+
+async function planLimitsWrite<T>(path: string, body: unknown): Promise<T> {
+  const data = (await write('POST', path, body)) as T & {
+    code?: string
+    error?: string
+  }
+  if (data.code || data.error)
+    throw new PlanLimitsError(data.code ?? 'plan_limits_failed')
+  return data
+}
+
+// Turns reading the logins on or off; dirs confirms waiting directories.
+export function setPlanLimitsConsent(
+  enabled: boolean,
+  dirs: string[] = [],
+): Promise<PlanLimitsStatus> {
+  return planLimitsWrite('/plan-limits/consent', { enabled, dirs })
+}
+
+// One directory's outcome of turning the status line source on or off
+export interface StatuslineResult {
+  key: string
+  name?: string
+  outcome: 'installed' | 'restored' | 'changed' | 'missing' | (string & {})
+}
+
+export async function setPlanLimitsStatusline(
+  enabled: boolean,
+  dirs: string[] = [],
+): Promise<StatuslineResult[]> {
+  const r = await planLimitsWrite<{ results: StatuslineResult[] }>(
+    '/plan-limits/statusline',
+    { enabled, dirs },
+  )
+  return r.results
+}
+
+// Reads every account's limits now; the next overview read shows them.
+export async function refreshPlanLimits(): Promise<void> {
+  await planLimitsWrite('/plan-limits/refresh', {})
 }
 
 // One overview card's data beyond the snapshot. lastTs: when the agent last

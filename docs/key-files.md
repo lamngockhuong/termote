@@ -139,7 +139,11 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `pwa/src/utils/agent-stuck.ts`                    | A working agent quiet past the setting (stuck hint)            |
 | `pwa/src/hooks/use-agent-overview.ts`             | Polls `/api/mux/overview` while the overview shows             |
 | `pwa/src/hooks/use-pane-overview.ts`              | Header chip: polls `/api/mux/overview?pane=` for one pane      |
-| `pwa/src/components/account-usage-strip.tsx`      | Overview token panel: each Codex account's rate limits         |
+| `pwa/src/components/account-usage-strip.tsx`      | Each Claude and Codex account's limits, used or remaining      |
+| `pwa/src/components/plan-limits-chip.tsx`         | Sidebar footer/rail/header chip and its plan limits popover    |
+| `pwa/src/components/plan-limits-section.tsx`      | Settings: consent to read sign-ins, the status line source     |
+| `pwa/src/components/sidebar-footer.tsx`           | The desktop sidebar's footer (expanded and rail)               |
+| `pwa/src/utils/plan-limits.ts`                    | Plan limits modes, window names, reset countdown, docs link    |
 | `pwa/src/components/usage-totals-strip.tsx`       | Overview, history: tokens and cost today and in 7 days         |
 | `pwa/src/components/session-usage-line.tsx`       | A session's tokens, cost and subagents' share                  |
 | `pwa/src/hooks/use-usage-summary.ts`              | Polls the machine's or a folder's usage by 15 minutes          |
@@ -319,6 +323,13 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/system_sampler.go`                        | One sampler (5 s, 15 min history), `GET /api/mux/system`       |
 | `server/agent_overview.go`                        | `/overview`: each agent's last text, context, git changes      |
 | `server/agent_context_window.go`                  | Window of a model id, context share, Codex account key         |
+| `server/plan_limits.go`                           | Plan limits: dir registry, refresh, source rule, `accounts`    |
+| `server/plan_limits_claude.go`                    | Claude login (file, Keychain), usage API, `limits[]` parser    |
+| `server/plan_limits_codex.go`                     | Codex `auth.json`, usage API, window parser                    |
+| `server/plan_limits_consent.go`                   | `<stateDir>/plan-limits/consent.json`, revoked by uninstall    |
+| `server/plan_limits_routes.go`                    | `/api/mux/plan-limits` routes                                  |
+| `server/statusline.go`                            | Status line wrapper: manifest, install, restore, settings.json |
+| `server/cli_statusline.go`                        | `termote statusline`: runs the user's line, reports the limits |
 | `server/agent_claude_model.go`                    | Last model a Claude Code transcript names                      |
 | `server/agent_subagents.go`                       | `agent/subagents`: a Claude session's subagent tree            |
 | `server/agent_subagent_transcript.go`             | `agent/subagents/{agentId}/transcript`: its own file           |

@@ -1,0 +1,14 @@
+{
+  "plan_type": "plus",
+  "rate_limit": {
+    "allowed": true,
+    "limit_reached": false,
+    "primary_window": {"used_percent": 12, "limit_window_seconds": 18000, "reset_after_seconds": 3600, "reset_at": 1795003200},
+    "secondary_window": {"used_percent": 33, "limit_window_seconds": 604800, "reset_after_seconds": 200000, "reset_at": 1795350000}
+  },
+  "credits": {"has_credits": false, "unlimited": false, "balance": "0"},
+  "additional_rate_limits": [
+    {"limit_name": "GPT-5.3-Codex-Spark", "metered_feature": "codex_bengalfox",
+     "rate_limit": {"primary_window": {"used_percent": 4, "limit_window_seconds": 18000, "reset_after_seconds": 7200, "reset_at": null}}}
+  ]
+}

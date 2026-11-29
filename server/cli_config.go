@@ -51,6 +51,11 @@ type savedConfig struct {
 	// (HC_SESSION, HC_SOCKET), so the service reaches the same core: Windows
 	// tasks take no environment of their own.
 	HcEnv hcEnv
+	// ClaudeConfigDir and CodexHome are the CLAUDE_CONFIG_DIR and CODEX_HOME
+	// of the shell running start: the service has no shell environment, and
+	// plan limits read the accounts of these directories by default.
+	ClaudeConfigDir string
+	CodexHome       string
 	// User is the Basic auth username, shared by native and container; ""
 	// (a config saved before it existed) means admin.
 	User string
@@ -243,6 +248,8 @@ const (
 	keyHcBin                 = "TERMOTE_HC_BIN"
 	keyHcSession             = "TERMOTE_HC_SESSION"
 	keyHcSocket              = "TERMOTE_HC_SOCKET"
+	keyClaudeConfigDir       = "TERMOTE_CLAUDE_CONFIG_DIR"
+	keyCodexHome             = "TERMOTE_CODEX_HOME"
 	keyUser                  = "TERMOTE_USER"
 	keyAllowLocalUsers       = "TERMOTE_ALLOWED_LOCAL_USERS"
 	keyAllowPaths            = "TERMOTE_ALLOWED_PATHS" // ':'-separated
@@ -295,6 +302,8 @@ func parseUnixConfig(data []byte, key func() string) (*savedConfig, error) {
 		HcAllowNoAuth:     kv[keyHcAllowNoAuth] == "true",
 		HcBin:             kv[keyHcBin],
 		HcEnv:             hcEnv{Session: kv[keyHcSession], Socket: kv[keyHcSocket]},
+		ClaudeConfigDir:   kv[keyClaudeConfigDir],
+		CodexHome:         kv[keyCodexHome],
 		User:              kv[keyUser],
 	}
 	cfg.Port, _ = strconv.Atoi(kv[keyPort])
@@ -348,7 +357,7 @@ func formatUnixConfig(cfg savedConfig, key string) ([]byte, error) {
 			return nil, err
 		}
 	}
-	values := []string{cfg.Tailscale, cfg.Cloudflare, cfg.ProxyClientHeader, cfg.Mux, strings.Join(cfg.AllowHosts, ","), strings.Join(cfg.AllowLocalUsers, ","), cfg.User, cfg.HcBin, cfg.HcEnv.Session, cfg.HcEnv.Socket}
+	values := []string{cfg.Tailscale, cfg.Cloudflare, cfg.ProxyClientHeader, cfg.Mux, strings.Join(cfg.AllowHosts, ","), strings.Join(cfg.AllowLocalUsers, ","), cfg.User, cfg.HcBin, cfg.HcEnv.Session, cfg.HcEnv.Socket, cfg.ClaudeConfigDir, cfg.CodexHome}
 	paths := slices.Clone(cfg.AllowPaths)
 	if cc := cfg.Container; cc != nil {
 		values = append(values, cc.Tailscale, cc.Cloudflare, cc.ProxyClientHeader, strings.Join(cc.AllowHosts, ","), cc.Workspace, cc.Mux)
@@ -384,6 +393,12 @@ func formatUnixConfig(cfg savedConfig, key string) ([]byte, error) {
 		w(keyHcSocket, cfg.HcEnv.Socket)
 	}
 	w(keyUser, cfg.User)
+	if cfg.ClaudeConfigDir != "" {
+		w(keyClaudeConfigDir, cfg.ClaudeConfigDir)
+	}
+	if cfg.CodexHome != "" {
+		w(keyCodexHome, cfg.CodexHome)
+	}
 	if len(cfg.AllowLocalUsers) > 0 {
 		w(keyAllowLocalUsers, strings.Join(cfg.AllowLocalUsers, ","))
 	}
@@ -442,6 +457,8 @@ type windowsConfigFile struct {
 	HcBin            string               `json:"HcBin,omitempty"`
 	HcSession        string               `json:"HcSession,omitempty"`
 	HcSocket         string               `json:"HcSocket,omitempty"`
+	ClaudeConfigDir  string               `json:"ClaudeConfigDir,omitempty"`
+	CodexHome        string               `json:"CodexHome,omitempty"`
 	User             string               `json:"User,omitempty"`
 	Container        *windowsContainerCfg `json:"Container,omitempty"`
 	SavedAt          string               `json:"SavedAt"`
@@ -491,6 +508,8 @@ func parseWindowsConfig(data []byte) (*savedConfig, error) {
 		HcAllowNoAuth:     f.HcAllowNoAuth,
 		HcBin:             f.HcBin,
 		HcEnv:             hcEnv{Session: f.HcSession, Socket: f.HcSocket},
+		ClaudeConfigDir:   f.ClaudeConfigDir,
+		CodexHome:         f.CodexHome,
 		User:              f.User,
 	}
 	if cc := f.Container; cc != nil {
@@ -549,6 +568,8 @@ func formatWindowsConfig(cfg savedConfig, now time.Time) ([]byte, error) {
 		HcBin:            cfg.HcBin,
 		HcSession:        cfg.HcEnv.Session,
 		HcSocket:         cfg.HcEnv.Socket,
+		ClaudeConfigDir:  cfg.ClaudeConfigDir,
+		CodexHome:        cfg.CodexHome,
 		User:             cfg.User,
 		SavedAt:          now.Format(time.RFC3339),
 	}

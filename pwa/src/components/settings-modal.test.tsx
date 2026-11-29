@@ -103,6 +103,8 @@ const DEFAULT_SETTINGS: Settings = {
   stuckMinutes: 10,
   showUsageChip: true,
   showCost: true,
+  planLimitsMode: 'used',
+  planLimitsWindow: 'weekly',
   showHostChip: true,
   editorFontSize: 13,
   editorTabSize: 4,
@@ -397,6 +399,23 @@ describe('SettingsModal', () => {
     ).toHaveAttribute('aria-checked', 'true')
     fireEvent.click(within(layout).getByRole('radio', { name: 'Compact' }))
     expect(onUpdateSetting).toHaveBeenCalledWith('sidebarLayout', 'compact')
+  })
+
+  it('picks how plan limits show, and the window of the sidebar chip', () => {
+    const { onUpdateSetting } = renderModal()
+    fireEvent.click(
+      within(screen.getByRole('radiogroup', { name: 'Plan limits' })).getByRole(
+        'radio',
+        { name: 'Remaining' },
+      ),
+    )
+    expect(onUpdateSetting).toHaveBeenCalledWith('planLimitsMode', 'remaining')
+    fireEvent.click(
+      within(
+        screen.getByRole('radiogroup', { name: 'Limit in the sidebar' }),
+      ).getByRole('radio', { name: 'Session' }),
+    )
+    expect(onUpdateSetting).toHaveBeenCalledWith('planLimitsWindow', 'session')
   })
 
   it('picks where the toolbar goes', () => {

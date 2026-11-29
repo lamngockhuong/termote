@@ -308,7 +308,7 @@ test.describe('agent overview with an agent', () => {
     const strip = page.getByRole('region', { name: 'Accounts' })
     await expect(strip).toContainText('Codex · plus', { timeout: 20000 })
     await expect(strip).toContainText('updated just now')
-    await expect(strip.getByRole('meter', { name: 'Codex 7d limit' })).toHaveAttribute(
+    await expect(strip.getByRole('meter', { name: 'Codex Weekly limit' })).toHaveAttribute(
       'data-level',
       'danger',
     )

@@ -153,14 +153,74 @@ For OpenCode the context is the tokens of its last answer, and the window the on
 list of models gives that model; a model the list does not have shows its tokens without a share.
 
 With a Codex pane signed in to a ChatGPT plan, an **Accounts** strip behind the header's token button
-(see [Tokens and cost](#tokens-and-cost)) shows that account's limits: a bar for the 5-hour and the weekly window, when each resets, and when Codex last
+(see [Tokens and cost](#tokens-and-cost)) shows that account's limits: a bar for the session and the weekly window, when each resets, and when Codex last
 recorded them. Numbers older than 30 minutes are dimmed, since the account may have been used
-elsewhere since. There is no such line for Claude Code: its limits are not written anywhere Termote
-reads.
+elsewhere since. Claude Code accounts, and Codex accounts read from their own sign-in, join the strip
+once [plan limits](#plan-limits) are on.
 
 The header also shows a small chip for the pane you have open, such as `ctx 72% · 7d 95%` (the limit
-only for Codex). On a phone it shows only the higher of the two. Tap it to open the overview on that pane's card. Turn it
+once its account has limits). On a phone it shows only the higher of the two. Tap it to open the overview on that pane's card. Turn it
 off in **Settings > Sessions > Agent usage in the header**.
+
+<a id="plan-limits"></a>
+
+### Plan limits
+
+The chip at the bottom of the sidebar shows how much of your Claude and Codex plans you have used: one
+bar per agent for the weekly or the session window. Click it for every account, with a bar per window
+(session, weekly, and a weekly window of one model such as **Weekly · Opus** when the plan has one),
+when each resets, its plan and email, and a **Refresh** button. With the sidebar collapsed the chip is
+an icon with a coloured dot; on a phone or in a focus window it sits in the header. **Settings > Plan
+limits** chooses **Off**, **Used** or **Remaining** for every place a limit shows (Off hides them, it
+takes nothing back), and the window the chip shows.
+
+The numbers come from three places:
+
+- **The transcript** (Codex): what its rows record, always on, as above.
+- **Claude's status line**: turn on **Read Claude's limits from its status line**. Termote becomes
+  Claude Code's status line, runs yours exactly as before and takes the limits Claude Code passes it.
+  No sign-in is read. It needs a native server (not the container) installed with the installer or
+  Homebrew, and it changes `statusLine` in Claude Code's `settings.json` (a copy of the first one stays
+  as `settings.json.termote-bak` until your status line is put back). While it reported in the last 30 minutes, the usage API below is not
+  asked for that account.
+- **The usage API**: turn on **Read the sign-ins for plan limits**. Termote then reads the sign-in
+  tokens of Claude Code and Codex on the server's machine and asks each provider's own usage API.
+
+#### Where the sign-ins are read
+
+Only here, and only after you turned it on:
+
+| Agent | System | Read from | Kept |
+| --- | --- | --- | --- |
+| Claude Code | Linux, Windows | `<dir>/.credentials.json` | `claudeAiOauth.accessToken`, `expiresAt`, `subscriptionType` |
+| Claude Code | macOS | the Keychain item `Claude Code-credentials` (with a suffix for a `CLAUDE_CONFIG_DIR`), else the file above | the same |
+| Claude Code | any | `~/.claude.json`, or `<dir>/.claude.json` for a `CLAUDE_CONFIG_DIR` | `oauthAccount.emailAddress` |
+| Codex | any | `<CODEX_HOME>/auth.json`, by default `~/.codex/auth.json` | `tokens.access_token`, `tokens.account_id`, the email and plan of `tokens.id_token` |
+
+`<dir>` is `CLAUDE_CONFIG_DIR` and `CODEX_HOME` as they were in the shell that ran `termote start`,
+else `~/.claude` and `~/.codex`; after changing either, run `termote start` again. An agent in a pane
+can run with another directory, and any program in a pane can name one, so such a directory shows in
+the popover as not confirmed, and its sign-in is read only once you confirm it. A Codex sign-in kept
+in the system keyring (`cli_auth_credentials_store`) has no file and reads as unavailable.
+
+Termote sends a token only to its provider's usage API (`api.anthropic.com`, `chatgpt.com`), reads it
+again for each request and keeps it no longer. It never saves, logs or renews a token, never writes a
+sign-in file and never sends a token anywhere else. An expired sign-in shows as signed out until Claude
+Code or Codex signs in again. The service does not use the `HTTPS_PROXY` of your shell. A view-only
+device sees the bars, never an email or a path.
+
+#### Risks
+
+- Whoever takes over the Termote server, or the account running it, can use the tokens too.
+- These usage APIs are not public: they can change at any time, and calling them may go against a
+  provider's terms.
+- On macOS, choosing **Always Allow** when Keychain asks lets every program of yours read the token
+  without asking. Choose **Allow**, or use the status line instead.
+
+To take it back, turn the switches off in Settings. `termote uninstall` takes the consent back and puts
+your status line back (one you changed since is left alone); turn the status line off before
+`brew uninstall`, which does not run it. Plan limits cover this machine only, not
+[other machines](/usage/machines/).
 
 ## Tokens and cost
 

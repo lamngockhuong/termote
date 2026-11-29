@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -309,6 +310,30 @@ func (c *cli) shellHcEnv(saved hcEnv) hcEnv {
 	return saved
 }
 
+// savedAgentDir is the Claude config dir (claude) or CODEX_HOME saved by
+// an earlier start: a start from a shell without the variable (an agent's,
+// a service's) keeps it rather than moving the directory read by default.
+func savedAgentDir(saved *savedConfig, claude bool) string {
+	switch {
+	case saved == nil:
+		return ""
+	case claude:
+		return saved.ClaudeConfigDir
+	}
+	return saved.CodexHome
+}
+
+// shellAgentDir is an agent directory variable of the shell running start
+// (CLAUDE_CONFIG_DIR, CODEX_HOME), for plan limits: "" when unset, relative,
+// or holding what the config cannot save.
+func (c *cli) shellAgentDir(key string) string {
+	v := c.getenv(key)
+	if v == "" || !filepath.IsAbs(v) || strings.ContainsAny(v, "\"\n\r") {
+		return ""
+	}
+	return filepath.Clean(v)
+}
+
 // preflight checks that the backend's command is installed.
 func (c *cli) preflight(mux string) error {
 	switch mux {
@@ -456,11 +481,18 @@ func (c *cli) cmdStart(args []string) error {
 		HcAllowNoAuth:     o.hcNoAuth,
 		HcBin:             o.hcBin,
 		HcEnv:             o.hcEnv,
+		ClaudeConfigDir:   cmp.Or(c.shellAgentDir("CLAUDE_CONFIG_DIR"), savedAgentDir(saved, true)),
+		CodexHome:         cmp.Or(c.shellAgentDir("CODEX_HOME"), savedAgentDir(saved, false)),
 		User:              o.user,
 		Password:          keptPassword(pass, nativeAuth(saved).pass),
 		Container:         c.savedContainer(saved),
 	}); err != nil {
 		return fmt.Errorf("save config: %w", err)
+	}
+	if o.fresh {
+		// A new password takes back the consent to read the agents'
+		// logins: whoever had the old one gave it.
+		c.revokePlanLimits()
 	}
 	if pass != "" && !reused {
 		c.pruneDevices(o.user, pass)
@@ -1125,6 +1157,8 @@ func (c *cli) cmdUninstall(args []string) error {
 	left = append(left, c.removeStartPrompts()...)
 	if !otherInstall {
 		c.removeInstalledSkills()
+		c.restoreStatuslines()
+		c.revokePlanLimits()
 	}
 	if purge && !otherInstall {
 		// Before the install: on Windows the state dir sits in the install

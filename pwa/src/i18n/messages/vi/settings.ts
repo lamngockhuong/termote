@@ -117,6 +117,55 @@ export default {
   'settings.cost': 'Chi phí ước tính',
   'settings.costDesc':
     'Hiện chi phí token của agent theo giá API niêm yết cạnh số token; gói thuê bao không tính tiền theo token',
+  'settings.planLimits': 'Giới hạn gói',
+  'settings.planLimitsDesc':
+    'Cách hiện giới hạn của gói Claude và Codex ở mọi nơi: phần đã dùng, phần còn lại, hoặc ẩn đi',
+  'settings.planLimits.off': 'Tắt',
+  'settings.planLimits.used': 'Đã dùng',
+  'settings.planLimits.remaining': 'Còn lại',
+  'settings.planLimitsWindow': 'Giới hạn ở sidebar',
+  'settings.planLimitsWindowDesc':
+    'Cửa sổ giới hạn mà chip ở chân sidebar hiện',
+  'settings.planLimitsWindow.weekly': 'Tuần',
+  'settings.planLimitsWindow.session': 'Phiên',
+  'settings.planLimitsRead': 'Đọc đăng nhập để lấy giới hạn',
+  'settings.planLimitsReadDesc':
+    'termote đọc token đăng nhập của Claude Code và Codex trên máy chạy server rồi hỏi API usage của từng nhà cung cấp. Tắt cho tới khi bạn bật.',
+  'settings.planLimitsFullOnly':
+    'Chỉ thiết bị có toàn quyền mới đổi được mục này',
+  'settings.planLimitsStatusline': 'Đọc giới hạn của Claude từ status line',
+  'settings.planLimitsStatuslineDesc':
+    'Không đọc đăng nhập nào: termote làm status line của Claude Code, vẫn chạy status line của bạn như cũ và lấy giới hạn mà Claude Code truyền vào.',
+  'settings.planLimitsStatusline.native_only':
+    'Chỉ server chạy native mới nhận được status line, container thì không',
+  'settings.planLimitsStatusline.unstable_install':
+    'Chỉ termote cài bằng trình cài đặt hoặc Homebrew mới làm status line được, bản checkout thì không',
+  'settings.planLimitsStatusline.unavailable': 'Server này không hỗ trợ',
+  'settings.planLimitsStatusline.changed':
+    'Không khôi phục ở {name}: status line đã bị đổi sau khi termote đặt',
+  'settings.planLimitsStatusline.lastAt': 'Lần báo gần nhất {ago}',
+  'settings.planLimitsDocs': 'termote đọc những gì, và rủi ro',
+  'settings.planLimitsConsent.title':
+    'Đọc thông tin đăng nhập của Claude Code và Codex?',
+  'settings.planLimitsConsent.intro':
+    'termote sẽ đọc token đăng nhập trên máy chạy server ({os}), chỉ ở những nơi sau:',
+  'settings.planLimitsConsent.send':
+    'Token chỉ được gửi tới API usage của chính nhà cung cấp (api.anthropic.com, chatgpt.com). termote không lưu, không ghi log, không làm mới token và không ghi file đăng nhập nào.',
+  'settings.planLimitsConsent.risks': 'Rủi ro:',
+  'settings.planLimitsConsent.risk.server':
+    'Ai chiếm được server termote, hoặc tài khoản đang chạy nó, cũng dùng được các token này.',
+  'settings.planLimitsConsent.risk.api':
+    'Các API này không công khai: chúng có thể đổi bất kỳ lúc nào, hoặc trái điều khoản của nhà cung cấp.',
+  'settings.planLimitsConsent.risk.keychain':
+    'Trên macOS, chọn "Always Allow" trong Keychain sẽ cho mọi chương trình của bạn đọc token mà không hỏi: hãy chọn "Allow", hoặc dùng status line.',
+  'settings.planLimitsConsent.risk.panes':
+    'Thư mục do agent trong pane khai báo chỉ được đọc sau khi bạn đồng ý riêng cho nó.',
+  'settings.planLimitsConsent.confirm': 'Đọc đăng nhập',
+  'settings.planLimitsStatuslineConfirm.title':
+    'Đặt termote làm status line của Claude Code?',
+  'settings.planLimitsStatuslineConfirm.body':
+    'termote sẽ sửa statusLine trong settings.json của Claude Code ở {dirs}, giữ một bản sao là settings.json.termote-bak. Status line của bạn vẫn hiện như cũ. termote uninstall sẽ khôi phục; trước khi brew uninstall, hãy tắt mục này.',
+  'settings.planLimitsStatuslineConfirm.confirm': 'Sửa settings.json',
   'settings.hostChip': 'Số liệu server trên thanh tiêu đề',
   'settings.hostChipDesc': 'Hiện CPU, bộ nhớ và pin của máy đang chạy Termote',
   'settings.poll': 'Chu kỳ cập nhật danh sách phiên',

@@ -52,6 +52,18 @@ type serveConfig struct {
 	// HcEnv is the core's session (HC_SESSION, HC_SOCKET): saved by start,
 	// else (no saved config) the environment's.
 	HcEnv hcEnv
+	// ClaudeConfigDir and CodexHome are the default directories plan limits
+	// read: saved by start, else (no saved config) the environment's; ""
+	// is ~/.claude, ~/.codex.
+	ClaudeConfigDir string
+	CodexHome       string
+	// PlanLimitsDir holds the plan limits' consent and the status line's
+	// manifest (<stateDir>/plan-limits); empty: the consent cannot be
+	// given. StatuslineExe and StatuslineInstall are the stable executable
+	// and the install kind the status line wrapper runs (installKind).
+	PlanLimitsDir     string
+	StatuslineExe     string
+	StatuslineInstall string
 	// AllowLocalAddr also accepts the address a request arrived on as its
 	// Host (LAN access; see hostAllowlist).
 	AllowLocalAddr bool
@@ -152,6 +164,8 @@ func newServeConfigFromEnv() serveConfig {
 		HerdrAllowNoAuth: os.Getenv("TERMOTE_HERDR_ALLOW_NO_AUTH") == "true",
 		HcAllowNoAuth:    os.Getenv("TERMOTE_HC_ALLOW_NO_AUTH") == "true",
 		HcEnv:            hcEnv{Session: os.Getenv("HC_SESSION"), Socket: os.Getenv("HC_SOCKET")},
+		ClaudeConfigDir:  absEnv("CLAUDE_CONFIG_DIR"),
+		CodexHome:        absEnv("CODEX_HOME"),
 		Places:           parsePlacesEnv(os.Getenv("TERMOTE_PLACES")),
 		// Set by container up only with the port published on loopback:
 		// what reaches the container then comes from the host, so the
@@ -613,6 +627,8 @@ func buildServerWith(cfg serveConfig, m Mux) (http.Handler, *streamHub, *pushSto
 	}
 	agent.templates = templates != nil
 	registerTemplateRoutes(mux, templates, allowed)
+	agent.planLimits = newServePlanLimits(cfg)
+	agent.registerPlanLimitsRoutes(mux)
 	agent.settings = newSettingsProposals()
 	registerSettingsProposalRoutes(mux, agent.settings, allowed)
 	var userTasks *taskStore

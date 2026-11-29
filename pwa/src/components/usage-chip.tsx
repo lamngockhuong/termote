@@ -1,9 +1,14 @@
 import type { OverviewAccount, OverviewPane } from '../hooks/use-mux-api'
 import { usePaneOverview } from '../hooks/use-pane-overview'
+import { useSettings } from '../hooks/use-settings'
 import { useT } from '../i18n/i18n-context'
 import {
+  accountStale,
+  type PlanLimitsMode,
+  shownPercent,
+} from '../utils/plan-limits'
+import {
   percentLabel,
-  USAGE_STALE_MS,
   type UsageLevel,
   usageLevel,
   windowLabel,
@@ -23,17 +28,24 @@ interface Part {
   // What it measures: the context, or a rate limit window (read aloud as
   // "Codex 7d limit")
   kind: 'context' | 'limit'
+  // What is shown: the share used, or of a limit in remaining mode the
+  // share left
   percent: number
+  // The share used, which colours the chip
+  used: number
+  // A limit shown as the share left
+  left?: boolean
   exact: boolean
 }
 
 // What the chip has to say about a pane: its context share, and the fullest
-// rate limit window of the Codex account it uses, left out when its numbers
-// are stale or every window has reset since.
+// rate limit window of the account it uses, left out when its numbers are
+// stale, every window has reset since, or plan limits are off.
 export function usageParts(
   pane: OverviewPane | undefined,
   accounts: readonly OverviewAccount[],
   now: number,
+  mode: PlanLimitsMode = 'used',
 ): Part[] {
   const parts: Part[] = []
   const u = pane?.usage
@@ -42,13 +54,15 @@ export function usageParts(
       name: 'ctx',
       kind: 'context',
       percent: u.contextPercent,
+      used: u.contextPercent,
       exact: u.exact !== false,
     })
   }
-  const account = pane?.accountKey
-    ? accounts.find((a) => a.key === pane.accountKey)
-    : undefined
-  const fresh = account && now - Date.parse(account.updatedAt) <= USAGE_STALE_MS
+  const account =
+    pane?.accountKey && mode !== 'off'
+      ? accounts.find((a) => a.key === pane.accountKey)
+      : undefined
+  const fresh = account && !accountStale(account, now)
   const running = fresh
     ? account.windows.filter((w) => windowRunning(w.resetsAt, now))
     : []
@@ -61,7 +75,9 @@ export function usageParts(
     parts.push({
       name,
       kind: 'limit',
-      percent: fullest.usedPercent,
+      percent: shownPercent(fullest.usedPercent, mode),
+      used: fullest.usedPercent,
+      ...(mode === 'remaining' && { left: true }),
       exact: true,
     })
   }
@@ -81,20 +97,23 @@ interface Props {
 // coloured by the fuller part. Nothing until the overview has read it.
 export function UsageChip({ pane, accounts, isMobile, onOpen }: Props) {
   const { t } = useT()
-  const all = usageParts(pane, accounts, Date.now())
+  const { settings } = useSettings()
+  const all = usageParts(pane, accounts, Date.now(), settings.planLimitsMode)
   if (all.length === 0) return null
   const parts = isMobile
-    ? [all.reduce((a, b) => (b.percent > a.percent ? b : a))]
+    ? [all.reduce((a, b) => (b.used > a.used ? b : a))]
     : all
-  const level = usageLevel(Math.max(...parts.map((p) => p.percent)))
-  const text = parts
-    .map((p) => `${p.name} ${percentLabel(p.percent, p.exact)}`)
-    .join(' · ')
+  const level = usageLevel(Math.max(...parts.map((p) => p.used)))
+  const shown = (p: Part) =>
+    p.left
+      ? t('shell.accounts.left', { percent: percentLabel(p.percent) })
+      : percentLabel(p.percent, p.exact)
+  const text = parts.map((p) => `${p.name} ${shown(p)}`).join(' · ')
   const spoken = parts
     .map((p) =>
       t(p.kind === 'context' ? 'shell.usage.context' : 'shell.usage.limit', {
         name: p.name,
-        percent: percentLabel(p.percent, p.exact),
+        percent: shown(p),
       }),
     )
     .join(', ')

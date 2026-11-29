@@ -1,0 +1,16 @@
+{
+  "hook_event_name": "Status",
+  "session_id": "00000000-0000-4000-8000-000000000000",
+  "cwd": "/home/demo/project",
+  "model": {"id": "claude-fable-5-2", "display_name": "Fable"},
+  "workspace": {"current_dir": "/home/demo/project", "project_dir": "/home/demo/project"},
+  "version": "2.1.332",
+  "rate_limits": {
+    "limits": [
+      {"kind": "session", "group": "session", "percent": 21, "resets_at": "2026-11-29T12:00:00Z"},
+      {"kind": "weekly_all", "group": "weekly", "percent": 44, "resets_at": null},
+      {"kind": "weekly_scoped", "group": "weekly", "percent": 70, "resets_at": "2026-12-03T08:00:00Z",
+       "scope": {"model": {"display_name": "Fable"}}}
+    ]
+  }
+}

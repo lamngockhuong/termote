@@ -301,4 +301,19 @@ export default {
     'The Zellij socket directory is not private to this user',
   'errors.zellij_version_mismatch':
     'Zellij was upgraded while sessions were running. Restart them or Termote',
+  'errors.plan_limits_off': 'Reading the sign-ins for plan limits is off',
+  'errors.plan_limits_throttled':
+    'Plan limits were refreshed less than a minute ago',
+  'errors.plan_limits_statusline_native_only':
+    'Only a native server can take the status line',
+  'errors.plan_limits_statusline_settings_unreadable':
+    "Claude Code's settings.json could not be read; fix it and try again",
+  'errors.plan_limits_statusline_managed':
+    "An administrator's policy sets the status line",
+  'errors.plan_limits_statusline_busy':
+    'settings.json kept changing while termote wrote it; try again',
+  'errors.plan_limits_statusline_unstable_install':
+    'Only termote installed with the installer or Homebrew can be the status line',
+  'errors.plan_limits_too_large': 'The request is too large',
+  'errors.plan_limits_failed': 'Plan limits could not be changed',
 } as const

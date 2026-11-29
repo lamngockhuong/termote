@@ -757,7 +757,7 @@ describe('OverviewScreen, loading and failing', () => {
     await act(async () => {})
     fireEvent.click(screen.getByRole('button', { name: 'Tokens today: 0' }))
     expect(screen.getByRole('region', { name: 'Accounts' })).toHaveTextContent(
-      'Codex · team5h12%updated just now',
+      'Codex · teamSession12%updated just now',
     )
   })
 
