@@ -274,6 +274,8 @@ func (c *cli) dispatch(cmd string, args []string) error {
 		return c.cmdMachine(args)
 	case "settings":
 		return c.cmdSettings(args)
+	case "worktree-setup":
+		return c.cmdWorktreeSetup(args)
 	case "agents":
 		return c.cmdAgents(args)
 	case "skills":
@@ -515,6 +517,9 @@ Commands:
                        remove <id|label>, status, import --herdr
   settings <cmd>       PWA settings an agent may propose: schema [--json] lists them,
                        propose <json|-> shows a change the user applies in the PWA
+  worktree-setup <cmd> A repository's worktree setup (native only): show [--workspace <id>]
+                       [--json], propose [--workspace <id>] <json|-> (the user applies it
+                       in the PWA under Worktrees > Setup)
   agents <cmd>         The coding agents in the panes, for an agent that coordinates them
                        (native only): list, read, send, wait, answer, stop, diff, start,
                        jobs [--ready], job add|show|set [--pr <n>]|ci [--refresh] [--send],

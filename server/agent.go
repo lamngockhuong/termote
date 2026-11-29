@@ -481,6 +481,11 @@ type agentAPI struct {
 	// leaves the overview's accounts to the transcripts. Set by
 	// buildServer.
 	planLimits *planLimits
+	// setup: the worktree setup store and runs (nil when the state dir
+	// cannot hold them); setupProposals the agent's proposal of one. Set
+	// by buildServer.
+	setup          *worktreeSetup
+	setupProposals *worktreeSetupProposals
 }
 
 // codexEnv is the environment a Codex pane's account is looked up in: the

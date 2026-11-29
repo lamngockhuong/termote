@@ -75,8 +75,9 @@ func (c *cli) worktreeTarget(port int, s Snapshot, g Group, kind, branch, base, 
 	}
 	b := plainText(branch)
 	var groupID string
-	fresh := true   // the workspace is opened by this command
-	madeIt := false // the worktree is made by this command
+	var setup *createdSetup // the setup run the create started
+	fresh := true           // the workspace is opened by this command
+	madeIt := false         // the worktree is made by this command
 	switch wt, found := list.find(branch); {
 	case found && !wt.Linked:
 		return startTarget{}, fmt.Errorf("branch %s is the main worktree's; pick a new branch name", b)
@@ -97,7 +98,7 @@ func (c *cli) worktreeTarget(port int, s Snapshot, g Group, kind, branch, base, 
 			plainText(clashingBranch(list.Branches, branch)), b)
 	default:
 		var made bool
-		groupID, made, err = c.createWorktree(port, g.ID, branch, base, label)
+		groupID, made, err = c.createWorktree(port, g.ID, branch, base, label, &setup)
 		if err != nil && made {
 			return startTarget{}, worktreeStays(err, b, "")
 		}
@@ -121,6 +122,21 @@ func (c *cli) worktreeTarget(port int, s Snapshot, g Group, kind, branch, base, 
 	}
 	t.paneID = p.pane.ID
 	t.where = fmt.Sprintf("workspace %s, branch %s", plainText(p.group.Name), b)
+	// The agent starts once the setup ended: the one the create started, or,
+	// run again, one still running there. The dependencies hint is left out
+	// when the repository's setup has commands.
+	fromCreate := setup != nil
+	if setup == nil && wt.Setup != nil && wt.Setup.State == setupRunning {
+		setup = &createdSetup{RunID: wt.Setup.RunID, State: setupRunning, HasCommands: true}
+	}
+	if setup != nil && setup.HasCommands {
+		c.waitWorktreeSetup(port, *setup)
+	}
+	if fromCreate {
+		t.setupCommands = setup.HasCommands
+	} else {
+		t.setupCommands = c.worktreeSetupHasCommands(port, g.ID)
+	}
 	// Run again while the agent a run before started there still runs:
 	// the task goes to that agent, not to a second one.
 	if !fresh && p.pane.Agent != nil {
@@ -220,7 +236,8 @@ func worktreeGroupID(r agentsReply) (string, bool, error) {
 // running (busy) is waited for; a create that did not answer in time is
 // followed in the list, never made again.
 // made: the worktree exists, even when err is set.
-func (c *cli) createWorktree(port int, sourceID, branch, base, label string) (id string, made bool, err error) {
+// setup, when not nil, gets the setup run the create started.
+func (c *cli) createWorktree(port int, sourceID, branch, base, label string, setup **createdSetup) (id string, made bool, err error) {
 	body := map[string]string{"groupId": sourceID, "branch": branch, "base": base, "label": label}
 	until := time.Now().Add(agentsWorktreeBusyMost)
 	pause := agentsWorktreeEvery
@@ -233,6 +250,14 @@ func (c *cli) createWorktree(port int, sourceID, branch, base, label string) (id
 			return "", false, err
 		case r.status == http.StatusOK:
 			id, _, err := worktreeGroupID(r)
+			if setup != nil {
+				var ans struct {
+					Setup *createdSetup `json:"setup"`
+				}
+				if json.Unmarshal(r.body, &ans) == nil && ans.Setup != nil && ans.Setup.RunID != "" {
+					*setup = ans.Setup
+				}
+			}
 			return id, true, err
 		}
 		switch r.failure().Code {

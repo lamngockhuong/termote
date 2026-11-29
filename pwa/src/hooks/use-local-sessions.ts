@@ -64,6 +64,8 @@ import {
   type ResizeDirection,
   renameTab,
   type SettingsProposalRef,
+  type SetupRunRef,
+  type SetupRunStart,
   type SplitDirection,
   type SwapDirection,
   selectTab,
@@ -377,6 +379,9 @@ export function useLocalSessions(pollInterval = 5) {
   const [settingsProposal, setSettingsProposal] = useState<
     SettingsProposalRef | undefined
   >()
+  const [worktreeSetupProposal, setWorktreeSetupProposal] = useState<
+    SettingsProposalRef | undefined
+  >()
   const metaRef = useRef<Record<string, SessionMeta>>(loadMeta())
   // Read at each snapshot, so the poll's callbacks stay as they are
   const { t } = useT()
@@ -573,6 +578,15 @@ export function useLocalSessions(pollInterval = 5) {
         prev?.id === proposal?.id && prev?.expiresAt === proposal?.expiresAt
           ? prev
           : proposal,
+      )
+      const setupProposal = currentMachine()
+        ? undefined
+        : snap.worktreeSetupProposal
+      setWorktreeSetupProposal((prev) =>
+        prev?.id === setupProposal?.id &&
+        prev?.expiresAt === setupProposal?.expiresAt
+          ? prev
+          : setupProposal,
       )
       applySnapshot(snap, version)
       setIsReady(true)
@@ -1043,14 +1057,16 @@ export function useLocalSessions(pollInterval = 5) {
     [refreshSessions],
   )
 
-  // Create a worktree workspace from groupId's repository and show it.
+  // Create a worktree workspace from groupId's repository and show it;
+  // resolves to the setup run the server started in it, if any.
   const createWorktree = useCallback(
     async (
       w: { groupId: string; branch: string; base: string; label: string },
       show: () => boolean = () => true,
-    ) => {
-      const id = await apiCreateWorktree(w).catch(refreshOnUnknown)
-      await showNewGroup(id, show)
+    ): Promise<SetupRunStart | undefined> => {
+      const made = await apiCreateWorktree(w).catch(refreshOnUnknown)
+      await showNewGroup(made.id, show)
+      return made.setup
     },
     [refreshOnUnknown, showNewGroup],
   )
@@ -1102,11 +1118,20 @@ export function useLocalSessions(pollInterval = 5) {
 
   // Remove a worktree workspace: its checkout is deleted and the workspace
   // closed, like closeGroup.
+  // teardownMs: how long the repository's teardown may add. Resolves to the
+  // teardown run, when one ran.
   const removeWorktree = useCallback(
-    async (id: string, w: { force: boolean; path: string; branch: string }) => {
-      await apiRemoveWorktree(id, w).catch(refreshOnUnknown)
+    async (
+      id: string,
+      w: { force: boolean; path: string; branch: string },
+      teardownMs = 0,
+    ): Promise<SetupRunRef | undefined> => {
+      const removed = await apiRemoveWorktree(id, w, teardownMs).catch(
+        refreshOnUnknown,
+      )
       forgetGroup(id)
       await refreshSessions()
+      return removed.teardown
     },
     [forgetGroup, refreshOnUnknown, refreshSessions],
   )
@@ -1182,5 +1207,6 @@ export function useLocalSessions(pollInterval = 5) {
     capsLoaded,
     clockOffset,
     settingsProposal,
+    worktreeSetupProposal,
   }
 }

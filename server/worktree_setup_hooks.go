@@ -1,0 +1,255 @@
+package main
+
+import (
+	"context"
+	"io"
+	"log"
+	"net/http"
+	"os"
+	"path/filepath"
+	"time"
+)
+
+// worktreeSetup ties the setup store and the run registry to the worktree
+// routes and job finish: a worktree termote makes gets its copies, links
+// and setup commands; one termote removes runs its teardown commands first.
+type worktreeSetup struct {
+	store *worktreeSetupStore
+	runs  *worktreeSetupRuns
+	herdr *herdrPluginProbe // nil but on Herdr
+}
+
+// mainCheckout is the main checkout in a list of a repository's worktrees:
+// its one entry that is not linked, else the root the backend named.
+func mainCheckout(list WorktreeList) string {
+	for _, wt := range list.Worktrees {
+		if !wt.Linked && wt.Path != "" {
+			return wt.Path
+		}
+	}
+	return list.RepoRoot
+}
+
+// setupRepo is a repository as the setup keys it.
+type setupRepo struct {
+	Key  string // the main checkout's real path
+	Main string // the main checkout as the backend listed it
+	Name string
+	List WorktreeList
+}
+
+// repoFor is the repository of group id, from the backend's own list: no
+// route takes a path. errWorktreeNotGit when the list names no main
+// checkout, or it is gone.
+func repoFor(ctx context.Context, wm worktreeMux, id string) (setupRepo, error) {
+	lctx, cancel := context.WithTimeout(ctx, worktreeCallTimeout)
+	defer cancel()
+	list, err := wm.ListWorktrees(lctx, id)
+	if err != nil {
+		return setupRepo{}, listFailure(err)
+	}
+	main := mainCheckout(list)
+	if main == "" {
+		return setupRepo{}, errWorktreeNotGit
+	}
+	key, err := worktreeSetupKey(main)
+	if err != nil {
+		log.Printf("worktree setup: main checkout of %s: %v", id, err)
+		return setupRepo{}, errWorktreeNotGit
+	}
+	name := list.RepoName
+	if name == "" {
+		name = filepath.Base(key)
+	}
+	return setupRepo{Key: key, Main: main, Name: name, List: list}, nil
+}
+
+// entry is the repository's setup, nil for none (or no store).
+func (s *worktreeSetup) entry(repo setupRepo) *worktreeSetupEntry {
+	if s == nil || s.store == nil {
+		return nil
+	}
+	e, _ := s.store.get(repo.Key)
+	return e
+}
+
+// startSetup copies and links into the worktree at wt (before it returns:
+// the caller holds the worktree slot) and starts the setup commands in the
+// background. nil without a setup for the repository.
+func (s *worktreeSetup) startSetup(ctx context.Context, repo setupRepo, wt, branch string) (*setupRunMeta, error) {
+	e := s.entry(repo)
+	if e == nil || len(e.Copy) == 0 && len(e.Symlink) == 0 && len(e.Setup) == 0 {
+		return nil, nil
+	}
+	timeout, _ := e.timeouts()
+	cfg := e.worktreeSetupConfig
+	m, err := s.runs.start(setupRunSpec{
+		Kind: "setup", Worktree: wt, Branch: branch, Main: repo.Main, Commands: cfg.Setup, Timeout: timeout,
+		Header: s.herdr.state(ctx, repo.Main).logLines(),
+		Prepare: func(w io.Writer) int {
+			warnings := 0
+			for _, r := range append(copySetupFiles(repo.Main, wt, cfg.Copy, w), linkSetupItems(repo.Main, wt, cfg.Symlink, w)...) {
+				if r.State == "refused" {
+					warnings++
+				}
+			}
+			return warnings
+		},
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &m, nil
+}
+
+// teardown stops a setup still running in the worktree at wt, then runs
+// the teardown commands there and waits for them, at most the setup's
+// teardown timeout. nil when there is nothing to run (no teardown, or the
+// worktree is gone). Its failure never keeps the worktree.
+func (s *worktreeSetup) teardown(ctx context.Context, repo setupRepo, wt, branch string) *setupRunMeta {
+	if s == nil || s.runs == nil {
+		return nil
+	}
+	// Another remove's teardown going on there is waited for, never cut
+	// short; a setup still running stops.
+	if m, ok := s.runs.running(wt); ok && m.Kind == "teardown" {
+		wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Duration(m.TimeoutSec)*time.Second+setupKillWait+setupStopWait)
+		defer cancel()
+		done := s.runs.wait(wctx, m.RunID)
+		return &done
+	}
+	s.runs.stopKind(wt, "setup")
+	e := s.entry(repo)
+	if e == nil || len(e.Teardown) == 0 {
+		return nil
+	}
+	if fi, err := os.Stat(wt); err != nil || !fi.IsDir() {
+		return nil
+	}
+	_, timeout := e.timeouts()
+	m, err := s.runs.start(setupRunSpec{Kind: "teardown", Worktree: wt, Branch: branch, Main: repo.Main,
+		Commands: e.Teardown, Timeout: timeout, Header: s.herdr.state(ctx, repo.Main).logLines()})
+	if err != nil {
+		log.Printf("worktree teardown in %s: %v", filepath.Base(wt), err)
+		return nil
+	}
+	// Bounded by the run's own timeout, plus the time to end it.
+	wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), timeout+setupKillWait+setupStopWait)
+	defer cancel()
+	done := s.runs.wait(wctx, m.RunID)
+	return &done
+}
+
+// teardownTimeout is how long a teardown of the repository may take, 0 when
+// it has none: the routes extend their deadlines by it.
+func (s *worktreeSetup) teardownTimeout(repo setupRepo) time.Duration {
+	e := s.entry(repo)
+	if e == nil || len(e.Teardown) == 0 {
+		return 0
+	}
+	_, t := e.timeouts()
+	return t + setupKillWait + setupStopWait
+}
+
+// latestRef is the newest run of kind in the worktree at wt, as a ref.
+func (s *worktreeSetup) latestRef(wt, kind string) *setupRunRef {
+	if s == nil || s.runs == nil || wt == "" {
+		return nil
+	}
+	if m, ok := s.runs.latestRun(wt, kind); ok {
+		return m.ref()
+	}
+	return nil
+}
+
+// linkedWorktree finds branch's linked worktree in list.
+func linkedWorktree(list WorktreeList, branch string) (Worktree, bool) {
+	for _, wt := range list.Worktrees {
+		if wt.Linked && wt.Branch == branch && wt.Path != "" {
+			return wt, true
+		}
+	}
+	return Worktree{}, false
+}
+
+// newServeWorktreeSetup opens the store and the runs under dir; nil when
+// dir is empty or cannot hold them (the feature is off, logged).
+func newServeWorktreeSetup(dir string, m Mux) *worktreeSetup {
+	if dir == "" {
+		return nil
+	}
+	store, err := newWorktreeSetupStore(dir)
+	if err != nil {
+		log.Printf("worktree setup disabled: %v", err)
+		return nil
+	}
+	runs, err := newWorktreeSetupRuns(filepath.Join(dir, "logs"))
+	if err != nil {
+		log.Printf("worktree setup disabled: %v", err)
+		return nil
+	}
+	s := &worktreeSetup{store: store, runs: runs}
+	if h, ok := m.(*herdrMux); ok && h.rpc != nil {
+		s.herdr = newHerdrPluginProbe(h.rpc.socket)
+	}
+	return s
+}
+
+// finishTeardown runs the teardown of job j's worktree before job finish
+// removes it; plan.tree.repo names its main checkout.
+func (a *agentAPI) finishTeardown(ctx context.Context, w http.ResponseWriter, j job, plan finishPlan) {
+	if a.setup == nil || j.Worktree == nil || j.Worktree.Dir == "" {
+		return
+	}
+	main := plan.tree.repo.Main
+	key, err := worktreeSetupKey(main)
+	if err != nil {
+		return
+	}
+	repo := setupRepo{Key: key, Main: main, Name: filepath.Base(key)}
+	if t := a.setup.teardownTimeout(repo); t > 0 && w != nil {
+		// Fails only on a writer without a connection (tests).
+		_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(t + agentRequestMost + muxTimeout))
+	}
+	a.setup.teardown(ctx, repo, j.Worktree.Dir, j.Worktree.Branch)
+}
+
+// setupRunChanged writes a run's state into every job whose worktree it ran
+// in: a setup into its worktree, a teardown as the job's teardown.
+func (a *agentAPI) setupRunChanged(m setupRunMeta) {
+	if a.jobs == nil {
+		return
+	}
+	list, readOnly := a.jobs.jobs()
+	if readOnly {
+		return
+	}
+	ref := m.ref()
+	for _, j := range list {
+		if j.Worktree == nil || j.Worktree.Dir == "" || !sameDirPath(j.Worktree.Dir, m.Worktree) && !sameSetupKey(setupRunKey(j.Worktree.Dir), setupRunKey(m.Worktree)) {
+			continue
+		}
+		if _, err := a.jobs.update(j.ID, "", func(j *job) error {
+			if j.Worktree == nil {
+				return nil
+			}
+			if m.Kind == "teardown" {
+				j.Teardown = ref
+			} else {
+				j.Worktree.Setup = ref
+			}
+			return nil
+		}); err != nil {
+			log.Printf("worktree setup: job %s: %v", j.ID, err)
+		}
+	}
+}
+
+// stopSetup stops a setup running in the worktree at wt, as a remove holds
+// the slot: one a rerun started after the teardown never runs on in a
+// removed folder.
+func (s *worktreeSetup) stopSetup(wt string) {
+	if s != nil && s.runs != nil && wt != "" {
+		s.runs.stopKind(wt, "setup")
+	}
+}

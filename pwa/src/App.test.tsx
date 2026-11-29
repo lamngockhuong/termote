@@ -88,6 +88,22 @@ const mockFetchSettingsProposal = vi.fn(
   async (): Promise<import('./hooks/use-mux-api').SettingsProposal | null> =>
     null,
 )
+const mockGetSetupProposal = vi.fn(
+  async (): Promise<
+    import('./hooks/use-mux-api').WorktreeSetupProposal | null
+  > => null,
+)
+const mockApplySetupProposal = vi.fn(async (_id: string) => null)
+const mockDismissSetupProposal = vi.fn(async (_id: string) => {})
+// The runs a new worktree's setup follows, ended by the tests
+const setupFollows = vi.hoisted(
+  () =>
+    [] as Array<{
+      runId: string
+      name: string
+      end: (run: import('./hooks/use-mux-api').SetupRunRef) => void
+    }>,
+)
 const mockRunTermoteUpdate = vi.fn(
   async (
     _paneId: string,
@@ -103,6 +119,9 @@ vi.mock('./hooks/use-mux-api', async (orig) => ({
   ...(await orig<typeof import('./hooks/use-mux-api')>()),
   runTermoteUpdate: (paneId: string) => mockRunTermoteUpdate(paneId),
   fetchSettingsProposal: () => mockFetchSettingsProposal(),
+  getWorktreeSetupProposal: () => mockGetSetupProposal(),
+  applyWorktreeSetupProposal: (id: string) => mockApplySetupProposal(id),
+  dismissWorktreeSetupProposal: (id: string) => mockDismissSetupProposal(id),
   selectTab: (id: string) => mockSelectTab(id),
   fetchOverview: () => mockFetchOverview(),
   logout: () => mockLogout(),
@@ -110,6 +129,15 @@ vi.mock('./hooks/use-mux-api', async (orig) => ({
     viewOnlyListener = listener
     return () => {}
   },
+}))
+vi.mock('./hooks/use-worktree-setup', async (orig) => ({
+  ...(await orig<typeof import('./hooks/use-worktree-setup')>()),
+  useSetupRunFollower:
+    (
+      onEnd: (r: import('./hooks/use-mux-api').SetupRunRef, n: string) => void,
+    ) =>
+    (runId: string, name: string) =>
+      setupFollows.push({ runId, name, end: (r) => onEnd(r, name) }),
 }))
 // Real, but spied: what the App asks of Web Push
 vi.mock('./hooks/use-push-subscription', async (orig) => {
@@ -1111,6 +1139,18 @@ vi.mock('./components/worktree-dialog', async (importOriginal) => ({
         }
       >
         RemoveYes
+      </button>
+      <button
+        onClick={() =>
+          onConfirm({
+            force: false,
+            path: '/wt/feat-x',
+            branch: 'feat/x',
+            teardownMs: 120_000,
+          } as { force: boolean; path: string; branch: string })
+        }
+      >
+        RemoveTeardown
       </button>
     </div>
   ),
@@ -7733,21 +7773,114 @@ describe('App — group actions', () => {
       render(<App />)
       fireEvent.click(await screen.findByText('WorktreeRemove'))
       await act(async () => fireEvent.click(screen.getByText('RemoveYes')))
-      expect(removeWorktree).toHaveBeenCalledWith('$3', {
-        force: false,
-        path: '/wt/feat-x',
-        branch: 'feat/x',
-      })
+      expect(removeWorktree).toHaveBeenCalledWith(
+        '$3',
+        { force: false, path: '/wt/feat-x', branch: 'feat/x' },
+        0,
+      )
       expect(screen.getByTestId('worktree-remove')).toHaveTextContent(
         'second $3',
       )
       await act(async () => fireEvent.click(screen.getByText('RemoveYes')))
-      expect(removeWorktree).toHaveBeenLastCalledWith('$3', {
-        force: true,
-        path: '/wt/feat-x',
-        branch: 'feat/x',
-      })
+      expect(removeWorktree).toHaveBeenLastCalledWith(
+        '$3',
+        { force: true, path: '/wt/feat-x', branch: 'feat/x' },
+        0,
+      )
       expect(screen.queryByTestId('worktree-remove')).toBeNull()
+    })
+
+    it("tells a new worktree's setup: running, then how it ended", async () => {
+      withWorktrees(true)
+      setupFollows.length = 0
+      createWorktree.mockResolvedValueOnce({
+        runId: 'r1',
+        state: 'running',
+        hasCommands: true,
+        warnings: 0,
+      } as never)
+      render(<App />)
+      fireEvent.click(await screen.findByText('WorktreeNew'))
+      await act(async () => fireEvent.click(screen.getByText('DlgCreate')))
+      expect(screen.getByTestId('toast')).toHaveTextContent(
+        'Setting up worktree feat/x…',
+      )
+      expect(setupFollows.map((f) => [f.runId, f.name])).toEqual([
+        ['r1', 'feat/x'],
+      ])
+      for (const [run, words, variant] of [
+        [{ state: 'failed', exit: 2 }, 'Setup: failed (exit 2)', 'danger'],
+        [{ state: 'ok' }, 'Setup: done', 'success'],
+        [{ state: 'stopped' }, 'Setup: stopped', 'warning'],
+      ] as const) {
+        act(() => setupFollows[0].end({ runId: 'r1', ...run }))
+        expect(screen.getByTestId('toast')).toHaveTextContent(
+          `Worktree feat/x: ${words}`,
+        )
+        expect(screen.getByTestId('toast')).toHaveAttribute(
+          'data-variant',
+          variant,
+        )
+      }
+    })
+
+    it('tells a setup that ended at once only when it went wrong', async () => {
+      withWorktrees(true)
+      setupFollows.length = 0
+      createWorktree
+        .mockResolvedValueOnce({
+          runId: 'r1',
+          state: 'ok',
+          hasCommands: false,
+          warnings: 2,
+        } as never)
+        .mockResolvedValueOnce({
+          runId: 'r2',
+          state: 'ok',
+          hasCommands: false,
+          warnings: 0,
+        } as never)
+      render(<App />)
+      fireEvent.click(await screen.findByText('WorktreeNew'))
+      await act(async () => fireEvent.click(screen.getByText('DlgCreate')))
+      expect(screen.getByTestId('toast')).toHaveTextContent(
+        'Worktree feat/x: Setup: done with warnings (2 refused)',
+      )
+      fireEvent.click(screen.getByText('CloseToast'))
+      await act(async () => fireEvent.click(screen.getByText('DlgCreate')))
+      expect(screen.queryByTestId('toast')).toBeNull()
+      expect(setupFollows).toEqual([])
+    })
+
+    it('says a teardown runs first, then how it went when it went wrong', async () => {
+      withWorktrees(true)
+      let finish: (r: unknown) => void = () => {}
+      removeWorktree.mockImplementationOnce(
+        () => new Promise((r) => (finish = r)) as never,
+      )
+      render(<App />)
+      fireEvent.click(await screen.findByText('WorktreeRemove'))
+      await act(async () => fireEvent.click(screen.getByText('RemoveTeardown')))
+      expect(removeWorktree).toHaveBeenCalledWith(
+        '$3',
+        expect.objectContaining({ branch: 'feat/x' }),
+        120_000,
+      )
+      expect(screen.getByTestId('toast')).toHaveTextContent(
+        'Running the teardown, then removing feat/x…',
+      )
+      await act(async () => finish({ runId: 't1', state: 'timeout' }))
+      expect(screen.getByTestId('toast')).toHaveTextContent(
+        'Worktree feat/x removed. Teardown: timed out',
+      )
+      removeWorktree.mockResolvedValueOnce({
+        runId: 't2',
+        state: 'ok',
+      } as never)
+      fireEvent.click(screen.getByText('CloseToast'))
+      fireEvent.click(screen.getByText('WorktreeRemove'))
+      await act(async () => fireEvent.click(screen.getByText('RemoveYes')))
+      expect(screen.queryByTestId('toast')).toBeNull()
     })
 
     it('words other refusals and reads the list again', async () => {
@@ -8482,6 +8615,175 @@ describe('App settings proposals', () => {
     render(<App />)
     await act(async () => {})
     expect(mockFetchSettingsProposal).not.toHaveBeenCalled()
+  })
+})
+
+describe('App worktree setup proposals', () => {
+  const expiresAt = () => new Date(Date.now() + 60_000).toISOString()
+  const setupProposal = (
+    id: string,
+    canGrant: boolean,
+  ): import('./hooks/use-mux-api').WorktreeSetupProposal => ({
+    id,
+    repoName: 'web',
+    entry: {
+      copy: ['.env.local'],
+      symlink: [],
+      setup: ['pnpm install'],
+      teardown: [],
+      setupTimeout: 10,
+      teardownTimeout: 5,
+      updated: '',
+    },
+    current: null,
+    stale: false,
+    expiresAt: expiresAt(),
+    canGrant,
+  })
+  const bar = () =>
+    within(
+      screen
+        .getByText('An agent proposes a worktree setup for web')
+        .closest('[role="status"]') as HTMLElement,
+    )
+  const withProposal = (id: string, canGrant = true, enabled = true) => {
+    const base = mockUseLocalSessions()
+    const p = setupProposal(id, canGrant)
+    mockUseLocalSessions.mockReturnValue({
+      ...base,
+      mux: { ...base.mux, caps: { ...base.mux.caps, worktreeSetup: enabled } },
+      worktreeSetupProposal: { id, expiresAt: p.expiresAt },
+      clockOffset: 0,
+    } as any)
+    mockGetSetupProposal.mockResolvedValue(p)
+  }
+
+  beforeEach(() => {
+    localStorage.clear()
+    mockGetSetupProposal.mockReset()
+    mockGetSetupProposal.mockResolvedValue(null)
+    mockApplySetupProposal.mockReset()
+    mockApplySetupProposal.mockResolvedValue(null)
+    mockDismissSetupProposal.mockReset()
+    mockDismissSetupProposal.mockResolvedValue(undefined)
+    HTMLDialogElement.prototype.showModal = vi.fn(function (
+      this: HTMLDialogElement,
+    ) {
+      this.setAttribute('open', '')
+    })
+    HTMLDialogElement.prototype.close = vi.fn()
+  })
+
+  it('shows the proposal, reviews it and applies it', async () => {
+    withProposal('s1')
+    render(<App />)
+    expect(
+      await screen.findByText('An agent proposes a worktree setup for web'),
+    ).toBeVisible()
+    fireEvent.click(bar().getByRole('button', { name: 'Review' }))
+    const dialog = screen.getByRole('dialog', {
+      name: 'Proposed worktree setup',
+    })
+    expect(dialog).toHaveTextContent('pnpm install')
+    await act(async () =>
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Apply' })),
+    )
+    expect(mockApplySetupProposal).toHaveBeenCalledWith('s1')
+    expect(screen.getByTestId('toast')).toHaveTextContent(
+      'Worktree setup applied',
+    )
+    expect(
+      screen.queryByText('An agent proposes a worktree setup for web'),
+    ).toBeNull()
+  })
+
+  it('dismisses it on the server from the bar', async () => {
+    withProposal('s2')
+    render(<App />)
+    await screen.findByText('An agent proposes a worktree setup for web')
+    await act(async () =>
+      fireEvent.click(bar().getByRole('button', { name: 'Dismiss' })),
+    )
+    expect(mockDismissSetupProposal).toHaveBeenCalledWith('s2')
+    expect(
+      screen.queryByText('An agent proposes a worktree setup for web'),
+    ).toBeNull()
+  })
+
+  it('keeps it and says so when the dismissal is refused', async () => {
+    withProposal('s3')
+    mockDismissSetupProposal.mockRejectedValueOnce(new Error('offline'))
+    render(<App />)
+    await screen.findByText('An agent proposes a worktree setup for web')
+    await act(async () =>
+      fireEvent.click(bar().getByRole('button', { name: 'Dismiss' })),
+    )
+    expect(screen.getByTestId('toast')).toHaveTextContent(
+      'Could not apply the proposal',
+    )
+    expect(
+      screen.getByText('An agent proposes a worktree setup for web'),
+    ).toBeVisible()
+  })
+
+  it('a dialog left open on a proposal gone turns Apply off, and dismisses here only without the right', async () => {
+    withProposal('s4', false)
+    const { rerender } = render(<App />)
+    await screen.findByText('An agent proposes a worktree setup for web')
+    fireEvent.click(bar().getByRole('button', { name: 'Review' }))
+    const base = mockUseLocalSessions()
+    mockUseLocalSessions.mockReturnValue({
+      ...base,
+      worktreeSetupProposal: { id: 's5', expiresAt: expiresAt() },
+    } as any)
+    rerender(<App />)
+    const dialog = screen.getByRole('dialog', {
+      name: 'Proposed worktree setup',
+    })
+    expect(dialog).toHaveTextContent('This proposal was replaced or expired.')
+    expect(within(dialog).getByRole('button', { name: 'Apply' })).toBeDisabled()
+    await act(async () =>
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Dismiss' })),
+    )
+    expect(mockDismissSetupProposal).not.toHaveBeenCalled()
+    expect(localStorage.getItem('termote-worktree-setup-proposal-seen')).toBe(
+      '["s4"]',
+    )
+    expect(
+      screen.queryByRole('dialog', { name: 'Proposed worktree setup' }),
+    ).toBeNull()
+  })
+
+  it('a proposal that went away while reviewed says so, and the dialog closes', async () => {
+    withProposal('s7')
+    const { rerender } = render(<App />)
+    await screen.findByText('An agent proposes a worktree setup for web')
+    fireEvent.click(bar().getByRole('button', { name: 'Review' }))
+    const base = mockUseLocalSessions()
+    mockUseLocalSessions.mockReturnValue({
+      ...base,
+      worktreeSetupProposal: undefined,
+    } as any)
+    rerender(<App />)
+    const dialog = screen.getByRole('dialog', {
+      name: 'Proposed worktree setup',
+    })
+    expect(dialog).toHaveTextContent('This proposal was replaced or expired.')
+    expect(within(dialog).getByRole('button', { name: 'Apply' })).toBeDisabled()
+    // The footer's Close (the header has its own)
+    const closes = within(dialog).getAllByRole('button', { name: 'Close' })
+    fireEvent.click(closes[closes.length - 1])
+    expect(
+      screen.queryByRole('dialog', { name: 'Proposed worktree setup' }),
+    ).toBeNull()
+    expect(mockDismissSetupProposal).not.toHaveBeenCalled()
+  })
+
+  it('reads nothing without the cap', async () => {
+    withProposal('s6', true, false)
+    render(<App />)
+    await act(async () => {})
+    expect(mockGetSetupProposal).not.toHaveBeenCalled()
   })
 })
 

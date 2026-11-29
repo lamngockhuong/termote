@@ -12,6 +12,7 @@ import shell from './shell'
 import tasks from './tasks'
 import tour from './tour'
 import welcome from './welcome'
+import worktreeSetup from './worktree-setup'
 
 // Every Vietnamese message; tsc checks it has each English key
 export const vi = {
@@ -27,4 +28,5 @@ export const vi = {
   ...tasks,
   ...tour,
   ...welcome,
+  ...worktreeSetup,
 } satisfies Translation<Messages>

@@ -261,3 +261,50 @@ describe('JobCard', () => {
     })
   })
 })
+
+describe('JobCard setup and teardown', () => {
+  it("shows a view-only device's brief setup and teardown, and never a Log button", () => {
+    render(
+      <JobCard
+        job={job({
+          setup: { runId: 'r1', state: 'ok', warnings: 1 },
+          teardown: { runId: 'r2', state: 'timeout' },
+        })}
+        now={NOW}
+      />,
+    )
+    expect(within(card()).getByTestId('setup-chip-setup')).toHaveTextContent(
+      'Setup: done with warnings (1 refused)',
+    )
+    expect(within(card()).getByTestId('setup-chip-teardown')).toHaveTextContent(
+      'Teardown: timed out',
+    )
+    expect(screen.queryByText('Log')).toBeNull()
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+
+  it("reads a full client's setup from the job's worktree", () => {
+    render(
+      <JobCard
+        job={job({
+          worktree: {
+            branch: 'feat/x',
+            dir: '/wt/x',
+            setup: { runId: 'r1', state: 'failed', exit: 2 },
+          },
+        })}
+        now={NOW}
+        onSelect={vi.fn()}
+      />,
+    )
+    expect(within(card()).getByTestId('setup-chip-setup')).toHaveTextContent(
+      'Setup: failed (exit 2)',
+    )
+    expect(within(card()).queryByTestId('setup-chip-teardown')).toBeNull()
+  })
+
+  it('shows no chip without a run', () => {
+    render(<JobCard job={job()} now={NOW} />)
+    expect(screen.queryByTestId('setup-chip-setup')).toBeNull()
+  })
+})

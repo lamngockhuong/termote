@@ -92,6 +92,11 @@ giới hạn những gì Termote chạm tới, hãy chạy nó dưới một tà
 - **Dịch vụ khác cùng tên máy.** Cookie không gắn với cổng: mọi dịch vụ dưới tên máy đó đều nhận cookie của
   Termote. Hãy cho Termote một tên máy riêng.
 - **Chương trình khác của cùng tài khoản hệ điều hành.** Chúng đọc được đúng những file Termote đọc.
+- **Lệnh setup của worktree.** Lệnh chạy chính mã của branch với quyền của bạn, không có sandbox
+  (script cài đặt chạy theo `pnpm install`), kể cả với branch bạn chỉ đang review. File bí mật mà setup
+  chép vào worktree thì mọi agent làm việc ở đó đều đọc được, và thư mục được symlink cho phép chúng
+  sửa checkout chính. Chỉ PWA sửa được cấu hình setup, nhưng một chương trình chạy dưới tài khoản của
+  bạn vẫn sửa thẳng được file cấu hình trong thư mục state của Termote.
 - **Network namespace khác trên cùng máy, khi dùng `--lan`.** Bước kiểm kết nối từ chính máy này chỉ biết
   các địa chỉ của network namespace của server. Một process ở namespace khác có địa chỉ riêng trên mạng
   bridge (chẳng hạn container LXC dùng `lxc-user-nic`) bị coi như một máy khác trong LAN và chỉ phải qua

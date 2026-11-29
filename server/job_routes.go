@@ -103,6 +103,10 @@ type jobBrief struct {
 	// CISummary: the colour and numbers of the job's pull requests, never a check
 	// name, a link or an error; none where the branch is hidden.
 	CISummary *jobCISummary `json:"ciSummary,omitempty"`
+	// Setup, Teardown: the states of the job's worktree setup and teardown
+	// runs, never their output (only a full client reads the log).
+	Setup    *setupRunRef `json:"setup,omitempty"`
+	Teardown *setupRunRef `json:"teardown,omitempty"`
 }
 
 // jobWorktreeInput names the worktree a start made: the workspace it was
@@ -759,7 +763,8 @@ func (a *agentAPI) jobTreeFor(r *http.Request, in *jobWorktreeInput) (*jobTree, 
 		if validBranchName(in.Base) {
 			base = in.Base
 		}
-		return &jobTree{Branch: in.Branch, Base: base, Dir: wt.Path, GroupID: wt.GroupID, Made: in.Made}, nil
+		return &jobTree{Branch: in.Branch, Base: base, Dir: wt.Path, GroupID: wt.GroupID, Made: in.Made,
+			Setup: a.setup.latestRef(wt.Path, "setup")}, nil
 	}
 	return nil, invalidJob("no such worktree")
 }
@@ -832,6 +837,10 @@ func (a *agentAPI) listJobs(w http.ResponseWriter, r *http.Request) {
 			if j.Worktree != nil && !live.OutsideWorktree {
 				b.Branch = j.Worktree.Branch
 			}
+			if j.Worktree != nil {
+				b.Setup = j.Worktree.Setup
+			}
+			b.Teardown = j.Teardown
 			if !live.branchHidden && ciOn {
 				b.CISummary = ciSummary(j.CI)
 			}

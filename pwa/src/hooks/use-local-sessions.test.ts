@@ -184,22 +184,30 @@ describe('useLocalSessions', () => {
 
   it("passes on this server's settings proposal, never a machine's", async () => {
     const ref = { id: 'p1', expiresAt: '2026-11-09T12:15:00Z' }
-    mockSnapshot.extra = { settingsProposal: ref }
+    const setupRef = { id: 's1', expiresAt: '2026-11-09T12:15:00Z' }
+    mockSnapshot.extra = {
+      settingsProposal: ref,
+      worktreeSetupProposal: setupRef,
+    }
     const { result } = renderHook(() => useLocalSessions(1))
     await act(async () => {})
     expect(result.current.settingsProposal).toEqual(ref)
+    expect(result.current.worktreeSetupProposal).toEqual(setupRef)
     const first = result.current.settingsProposal
+    const firstSetup = result.current.worktreeSetupProposal
     // The same proposal read again keeps its object
     await act(async () => {
       await result.current.refreshSessions()
     })
     expect(result.current.settingsProposal).toBe(first)
+    expect(result.current.worktreeSetupProposal).toBe(firstSetup)
     setCurrentMachineForTest('0123456789abcdef')
     try {
       await act(async () => {
         await result.current.refreshSessions()
       })
       expect(result.current.settingsProposal).toBeUndefined()
+      expect(result.current.worktreeSetupProposal).toBeUndefined()
     } finally {
       setCurrentMachineForTest('')
     }
@@ -1469,18 +1477,26 @@ describe('useLocalSessions — worktrees', () => {
     ])
   })
 
-  it('a new worktree shows its workspace', async () => {
+  it('a new worktree shows its workspace, and answers its setup run', async () => {
+    const setup = {
+      runId: 'r1',
+      state: 'running',
+      hasCommands: true,
+      warnings: 0,
+    }
     mockCreateWorktree.mockImplementation(async () => {
       mockSnapshot.extra = { backend: 'herdr', groups: [repo, wt] }
-      return 'w2'
+      return { id: 'w2', setup }
     })
     const { result } = renderHook(() => useLocalSessions(1))
     await act(async () => {})
     const w = { groupId: 'w1', branch: 'feat/x', base: '', label: '' }
+    let run: unknown
     await act(async () => {
-      await result.current.createWorktree(w)
+      run = await result.current.createWorktree(w)
     })
     expect(mockCreateWorktree).toHaveBeenCalledWith(w)
+    expect(run).toEqual(setup)
     expect(result.current.activeSession.id).toBe('w2:t1')
   })
 
@@ -1518,18 +1534,20 @@ describe('useLocalSessions — worktrees', () => {
 
   it('removes a worktree workspace and reads the list again', async () => {
     mockSnapshot.extra = { backend: 'herdr', groups: [repo, wt] }
+    const teardown = { runId: 't1', state: 'failed', exit: 1 }
     mockRemoveWorktree.mockImplementation(async () => {
       mockSnapshot.extra = { backend: 'herdr', groups: [repo] }
+      return { teardown }
     })
     const { result } = renderHook(() => useLocalSessions(1))
     await act(async () => {})
+    const w = { force: true, path: '/wt/feat-x', branch: 'feat/x' }
+    let ran: unknown
     await act(async () => {
-      await result.current.removeWorktree('w2', {
-        force: true,
-        path: '/wt/feat-x',
-        branch: 'feat/x',
-      })
+      ran = await result.current.removeWorktree('w2', w, 60_000)
     })
+    expect(mockRemoveWorktree).toHaveBeenCalledWith('w2', w, 60_000)
+    expect(ran).toEqual(teardown)
     expect(result.current.groups.map((g) => g.id)).toEqual(['w1'])
   })
 
@@ -1574,7 +1592,7 @@ describe('useLocalSessions — worktrees', () => {
         'late',
       )
     })
-    expect(mockRemoveWorktree).toHaveBeenCalledWith('w2', w)
+    expect(mockRemoveWorktree).toHaveBeenCalledWith('w2', w, 0)
     expect(result.current.groups.map((g) => g.id)).toEqual(['w1'])
   })
 })

@@ -91,6 +91,11 @@ what Termote can reach, run it as another user with less access.
 - **Other services on the same host name.** A cookie is not bound to a port: every service on that name
   receives Termote's cookies. Give Termote a host name of its own.
 - **Programs of the same OS user.** Anything else running as that user reads the same files Termote does.
+- **Worktree setup commands.** They run the branch's own code with your rights, with no sandbox
+  (install scripts run with `pnpm install`), also for a branch you are only reviewing. A secret file the
+  setup copies into a worktree is readable by every agent working there, and a symlinked folder lets
+  them change the main checkout. Only the PWA changes the setup, but a program of your user can edit
+  its file in Termote's state folder directly.
 - **Another network namespace on the same machine, with `--lan`.** The check on connections from this
   machine knows only the addresses of the server's own network namespace. A process in another one that
   has an address of its own on the bridged network (an LXC container with `lxc-user-nic`, for one) is

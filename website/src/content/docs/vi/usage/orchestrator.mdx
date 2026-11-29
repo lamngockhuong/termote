@@ -431,9 +431,13 @@ Với `--worktree <branch mới>`, `start` tạo một git worktree của repo t
 mới (từ `--base`, nếu không có thì từ commit hiện tại), rồi chạy agent trong pane đầu tiên của một
 workspace mới dành riêng cho nó, nên các agent làm song song không bao giờ dùng chung một checkout.
 Workspace bạn nêu chỉ cho biết repo nào: agent không chạy ở đó, và `--name` đặt tên cho workspace
-mới. Với Herdr, worktree nằm dưới `~/.herdr/worktrees/<repo>/`, không nằm cạnh repo. Worktree mới
-chưa có `node_modules`, nên git hook (`lefthook`, `husky`) bị bỏ qua cho tới khi cài phụ thuộc trong
-đó; khi repo có file khóa phụ thuộc như `pnpm-lock.yaml`, `start` nhắc bạn kèm lệnh cần chạy. Chạy lại đúng lệnh đó sau một lần thất
+mới. Với Herdr, worktree nằm dưới `~/.herdr/worktrees/<repo>/`, không nằm cạnh repo. Khi repo có
+[cấu hình setup cho worktree](/vi/usage/sessions/#setup-và-teardown) với lệnh setup, `start` chờ các
+lệnh đó chạy xong (tối đa bằng thời gian chờ của chúng) rồi mới mở agent, cứ 30 giây in một dòng tiến
+độ; setup lỗi hay hết giờ thì agent vẫn được mở, và `start` in trạng thái cùng chỗ xem log. Khi không có
+lệnh setup, worktree mới chưa có `node_modules`, nên git hook (`lefthook`, `husky`) bị bỏ qua cho tới
+khi cài phụ thuộc trong đó; khi repo có file khóa phụ thuộc như `pnpm-lock.yaml`, `start` nhắc bạn kèm
+lệnh cần chạy. Chạy lại đúng lệnh đó sau một lần thất
 bại thì lệnh làm tiếp trong worktree đã tạo, cùng với việc của worktree đó: nếu agent của worktree
 vẫn còn chạy ở đó và đang rảnh, nó nhận prompt; nếu agent đang làm hoặc đang chờ hộp thoại, `start`
 nêu pane và việc của nó. Branch đã có mà chưa có worktree thì bị từ chối, để agent không bao giờ sửa vào một branch bạn còn làm dở. Termote không bao
@@ -454,6 +458,23 @@ sạch, và sổ việc giữ mỗi việc một agent. Nó cũng nêu cách cò
 đã biết những gì đã làm nhưng mang theo toàn bộ ngữ cảnh cũ, và bạn chọn. Chọn cách nào thì trước
 mỗi lần `start` nó cũng cho bạn xem toàn bộ prompt và chờ bạn đồng ý, kể cả khi bạn đã bảo nó giao
 việc.
+
+### Cấu hình setup worktree của repo
+
+Orchestrator đọc được cấu hình setup worktree của repo nó đang làm và đề xuất được một cấu hình mới,
+nhưng không bao giờ tự sửa:
+
+```bash
+termote worktree-setup show                 # workspace của pane này, hoặc --workspace <id>
+termote worktree-setup propose '{"copy":[".env.local"],"setup":["pnpm install --frozen-lockfile"]}'
+```
+
+Workspace được chọn là workspace chứa pane này; nếu không biết pane, là workspace có thư mục chứa thư
+mục lệnh đang chạy; `--workspace <id>` chọn workspace khác. Không thư mục nào được gửi lên server. Đề
+xuất mới thay đề xuất trước và chờ 15 phút. Mở Termote: một thanh báo hiện đề xuất, và phần xem lại hiện
+đủ từng lệnh, từng file cạnh cấu hình sắp bị thay. Chỉ trình duyệt đăng nhập bằng mật khẩu hoặc thiết bị
+có toàn quyền mới áp dụng được; nếu cấu hình đã đổi sau khi agent đề xuất, việc áp dụng bị từ chối và
+agent cần đề xuất lại. Không có lệnh nào áp dụng, sửa hay chạy setup.
 
 ## Những việc nó không làm
 

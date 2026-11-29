@@ -215,6 +215,12 @@ func (a *agentAPI) finishJob(ctx context.Context, w http.ResponseWriter, id stri
 	if err := finishTreeRefusal(plan, j.CI, in); err != nil {
 		return nil, false, err
 	}
+	// The teardown, before the locks: a setup still running there stops
+	// first, and a teardown that fails never keeps the worktree. Its
+	// state reaches the job through the runs' onChange.
+	if in.RemoveWorktree {
+		a.finishTeardown(ctx, w, j, plan)
+	}
 
 	holdForLock(w)
 	if plan.agent {
@@ -230,6 +236,10 @@ func (a *agentAPI) finishJob(ctx context.Context, w http.ResponseWriter, id stri
 			return nil, false, errWorktreeBusy
 		}
 		defer release()
+		// A setup a rerun started after the teardown stops before the remove.
+		if j.Worktree != nil {
+			a.setup.stopSetup(j.Worktree.Dir)
+		}
 	}
 	// Bounded from here, the waits for the locks left out, and run to its
 	// end once something closes: the checks again, their reads of the
@@ -264,7 +274,18 @@ func (a *agentAPI) finishJob(ctx context.Context, w http.ResponseWriter, id stri
 // its agent and its worktree.
 func sameFinishJob(a, b job) bool {
 	return a.State == b.State && a.CreatedBy == b.CreatedBy && reflect.DeepEqual(a.Agent, b.Agent) &&
-		reflect.DeepEqual(a.Worktree, b.Worktree)
+		reflect.DeepEqual(treeWithoutSetup(a.Worktree), treeWithoutSetup(b.Worktree))
+}
+
+// treeWithoutSetup is t without its setup run, which the server updates as
+// the run goes (the finish's teardown stops one).
+func treeWithoutSetup(t *jobTree) *jobTree {
+	if t == nil {
+		return nil
+	}
+	c := *t
+	c.Setup = nil
+	return &c
 }
 
 // finishCheck reads a new snapshot and checks everything a finish needs

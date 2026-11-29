@@ -339,9 +339,15 @@ POST   /api/mux/groups             body: {name, cwd}            → {ok, id} | {
 PATCH  /api/mux/groups/{id}        body: {name}                 → {ok} | {error, code}
 DELETE /api/mux/groups/{id}                                     → {ok} | {error, code}
 GET    /api/mux/worktrees?groupId=                              → {repoName, worktrees:[{path,branch?,linked,openable,groupId?}], branches} | {error, code}   (caps.worktrees)
-POST   /api/mux/worktrees          body: {groupId, branch, base, label}  → {ok, id} | {error, code}
+POST   /api/mux/worktrees          body: {groupId, branch, base, label}  → {ok, id, setup?} | {error, code}
 POST   /api/mux/worktrees/open     body: {groupId, branch}      → {ok, id, alreadyOpen} | {error, code}
-DELETE /api/mux/worktrees/{id}     body: {force, path, branch}  → {ok} | {error, code}
+DELETE /api/mux/worktrees/{id}     body: {force, path, branch}  → {ok, teardown?} | {error, code}
+GET    /api/mux/worktree-setup?groupId=                     → {repoName, entry|null, readOnly, serverPath, herdrPlugin, canGrant, defaults}   (caps.worktreeSetup, full client)
+PUT    /api/mux/worktree-setup     body: {groupId, entry, updated}  → {ok, entry} | 409 worktree_setup_conflict {current}   (canGrant; DELETE: {groupId, updated})
+GET    /api/mux/worktree-setup/suggest?groupId=&q=          → {files, truncated}   (ignored files, names only)
+POST   /api/mux/worktree-setup/rerun body: {groupId, path, branch} → {ok, setup:{runId,state,hasCommands,warnings,timeoutSec}}   (canGrant)
+GET    /api/mux/worktree-setup/runs/{runId}[/log]           → {runId, kind, state, exit?, warnings, ...} | text/plain
+GET    /api/mux/worktree-setup/proposal                     → {id, repoName, entry, current, stale, expiresAt, canGrant}   (POST: local socket only; apply/DELETE: canGrant)
 POST   /api/mux/panes/{id}/keys    body: {keys}                 → {ok}
 POST   /api/mux/panes/{id}/scroll  body: {lines}                → {ok}   (caps.scroll or caps.altScroll, else 501)
 GET    /api/mux/panes/{id}/text?lines=N                         → {text, lines, truncated, more} | {error, code}   (caps.paneText; full only)
@@ -517,6 +523,18 @@ snapshot lists a repository's linked worktrees right after its own checkout, who
 `parent` (the PWA indents them under it); with the checkout not open they stay together where
 the first one is. Only the snapshot is reordered: a move reads the backend's own order (hc's moves through the
 nested view, so a linked worktree alone is 409 `linked_worktree`). See Security Model.
+
+The worktree setup (`server/worktree_setup_*.go`) is kept per repository in the state dir, keyed by
+the main checkout's real path, and changed only from the PWA by a browser that may give a grant; an
+agent reads it or proposes one (`termote worktree-setup show|propose`, over the local socket). After
+a create, still in the worktree slot, termote copies the chosen files from the main checkout through
+`os.Root` (never overwriting) and makes the symlinks, then runs the setup commands in the background
+(`/bin/sh -c`, or Windows PowerShell; the worktree's variables, no `TERMOTE_*` or `GIT_*`; one
+timeout for the block, which ends the whole process tree). `agents start --worktree` waits for them
+before it starts the agent. Before the remove route and `agents job finish` remove a worktree, its
+teardown commands run there; a failure never keeps it. Each run's output goes only to its own log
+under the state dir, which a full client reads; the worktree list and the job ledger carry its
+state.
 
 `/move` reorders. `index` is the final 0-based position: for a tab, among its own group's tabs
 (never into another group); for a group, among the groups that can move. It must be a JSON

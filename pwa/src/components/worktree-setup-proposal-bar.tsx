@@ -1,0 +1,37 @@
+import { useT } from '../i18n/i18n-context'
+import { visibleUnsafe } from '../utils/unsafe-chars'
+import { Banner } from './ui/banner'
+import { Button } from './ui/button'
+
+interface Props {
+  repoName: string
+  onView: () => void
+  onDismiss: () => void
+}
+
+// An agent proposed a repository's worktree setup (termote worktree-setup
+// propose): to review beside the setup now, or dismiss. A line under the top
+// bar, never over the terminal; it names no command.
+export function WorktreeSetupProposalBar({
+  repoName,
+  onView,
+  onDismiss,
+}: Props) {
+  const { t } = useT()
+  return (
+    <Banner
+      action={
+        <>
+          <Button variant="ghost" size="sm" onClick={onDismiss}>
+            {t('worktree.proposal.dismiss')}
+          </Button>
+          <Button variant="primary" size="sm" onClick={onView}>
+            {t('worktree.proposal.review')}
+          </Button>
+        </>
+      }
+    >
+      {t('worktree.proposal.bar', { repo: visibleUnsafe(repoName) })}
+    </Banner>
+  )
+}

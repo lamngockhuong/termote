@@ -896,8 +896,12 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   32 MB (`maxJobsRead`) and a write that would make it larger is refused with 409 `jobs_full`, so the
   file stays one every later write can read and a job can still be removed. `GET` is same-site
   (`crossSiteRejection`) for every role; a view-only client gets `id, title, state, branch, live,
-  updated, priority, after, waitsOn, waitsOnFailed, workspace` only, ids and an enum (never the prompt,
-  note, directory, agent record, grants or history; `TestJobLedgerOverBridge`); `live`
+  updated, priority, after, waitsOn, waitsOnFailed, workspace, setup, teardown` only, ids and enums
+  (never the prompt, note, directory, agent record, grants or history; `TestJobLedgerOverBridge`);
+  `worktree.setup` and `teardown` (`setupRunRef`: run id, state, exit code, warnings, times) are
+  written by the server only, from the worktree setup's runs (`setupRunChanged`, matched by the
+  worktree's folder), never output (Worktree setup in mux.md); a finish ignores `worktree.setup`
+  when it compares the job again (`sameFinishJob`); `live`
   carries the pane's folder now to a full client only, and the branch the overview's background
   read found, which a view-only client does not get for a home dir (`viewHidden`), as the
   overview's changes; the route never runs git itself. A view-only client also gets `ciSummary`
@@ -1298,7 +1302,11 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
 - **Finishing a job** (`POST /api/mux/jobs/{id}/finish`, `server/job_finish.go`,
   `server/job_finish_git.go`, `server/cli_agents_finish.go`): `termote agents job finish <id> [--close]
   [--remove-worktree] [--close-tabs <key>,...]` closes the tab of a job its own orchestrator started and removes the worktree
-  the job made, after the user said yes. The CLI sends `closeTabs` only from `--close-tabs`, with
+  the job made, after the user said yes. With `removeWorktree`, once the first checks and the CI read
+  passed and before the pane's lock and the worktree slot, the repository's teardown runs in the job's
+  worktree (`finishTeardown`: a setup still running there stops first; at most its timeout, the read
+  deadline grown by it; its failure never stops the finish, its state goes to the job's `teardown`;
+  Worktree setup in mux.md); the CLI waits `agentsFinishTimeout` plus the longest teardown. The CLI sends `closeTabs` only from `--close-tabs`, with
   `--close --remove-worktree`, checked as the server does (`validCloseTabs`) before anything is sent; a
   `finish_tabs_open` or `finish_tabs_changed` refusal prints the tabs (name and key through `plainText`) and
   the command to run with the user's yes, its keys shell-quoted unless they are letters, digits and `@:/_.,-`,

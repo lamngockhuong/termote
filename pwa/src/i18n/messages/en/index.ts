@@ -11,6 +11,7 @@ import shell from './shell'
 import tasks from './tasks'
 import tour from './tour'
 import welcome from './welcome'
+import worktreeSetup from './worktree-setup'
 
 // Every English message: the source each translation is checked against
 export const en = {
@@ -26,6 +27,7 @@ export const en = {
   ...tasks,
   ...tour,
   ...welcome,
+  ...worktreeSetup,
 }
 
 export type Messages = typeof en

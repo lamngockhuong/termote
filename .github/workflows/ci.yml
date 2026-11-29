@@ -482,7 +482,10 @@ jobs:
           TMUX_SESSION: e2e-worktrees
           TERMOTE_E2E_WORKTREES: "1"
           TERMOTE_E2E_REPO: ${{ env.E2E_WORKTREES_REPO }}
-        run: TMUX_SOCKET="$RUNNER_TEMP/tmux-wt.sock" pnpm exec playwright test worktrees --workers=1
+          # The server's own XDG_STATE_HOME: worktree-setup.spec.ts writes
+          # the setup file there (no sign-in, so no browser may save it)
+          TERMOTE_E2E_SETUP_STATE: ${{ runner.temp }}/worktrees/xdg-state
+        run: TMUX_SOCKET="$RUNNER_TEMP/tmux-wt.sock" pnpm exec playwright test worktrees worktree-setup.spec --workers=1
 
       # Settings proposals (termote settings propose) reach only a native
       # server's local socket, which a server opens only from a saved config:
@@ -515,7 +518,7 @@ jobs:
           TERMOTE_PORT: "7684"
           TERMOTE_E2E_SETTINGS_CLI: ${{ github.workspace }}/server/termote-dev
           TERMOTE_E2E_SETTINGS_ROOT: ${{ runner.temp }}/settings
-        run: pnpm exec playwright test settings-proposal --workers=1
+        run: pnpm exec playwright test settings-proposal worktree-setup-proposal --workers=1
 
       - name: Server log
         if: failure()
@@ -709,7 +712,8 @@ jobs:
         env:
           TERMOTE_E2E_HERDR: "1"
           TERMOTE_E2E_WORKTREES: "1"
-        run: pnpm exec playwright test worktrees terminal-copy tasks pane-layout pane-rename --workers=1
+          TERMOTE_E2E_SETUP_STATE: ${{ runner.temp }}/herdr/state
+        run: pnpm exec playwright test worktrees worktree-setup.spec terminal-copy tasks pane-layout pane-rename --workers=1
 
       # Stops the job's Herdr and opens the page: termote starts Herdr again
       # (HOME and XDG of the server's own environment) and it restores the
@@ -1008,7 +1012,7 @@ jobs:
         env:
           TERMOTE_E2E_WORKTREES: "1"
           TERMOTE_PASS: ${{ env.E2E_HC_PASS }}
-        run: pnpm exec playwright test worktrees --workers=1
+        run: pnpm exec playwright test worktrees worktree-setup.spec --workers=1
 
       - name: Stop hc
         if: always()

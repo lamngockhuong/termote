@@ -154,6 +154,8 @@ export default {
   'errors.invalid_template': 'The template is not valid',
   'errors.invalid_text': 'The text is empty or holds a control character',
   'errors.invalid_validity': 'The time limit is not valid',
+  'errors.invalid_worktree_setup':
+    'Some items of the worktree setup cannot be saved',
   'errors.job_after_missing': 'A job it waits on no longer exists',
   'errors.job_conflict': 'The job was changed elsewhere meanwhile',
   'errors.job_cycle': 'These jobs would wait on each other',
@@ -222,6 +224,7 @@ export default {
   'errors.prompt_expired': 'This dialog was already answered or has expired',
   'errors.prompt_unsupported_shell':
     'This shell cannot take a prompt at start (bash, zsh, sh, fish; not on Windows)',
+  'errors.proposal_gone': 'The proposal was replaced or expired',
   'errors.psmux_port_taken':
     "Another user's program holds a psmux session's port. See the server log",
   'errors.psmux_ports_unverified':
@@ -237,6 +240,7 @@ export default {
   'errors.session_changed': 'The pane runs another session now',
   'errors.session_live': 'This session is running in another tab',
   'errors.session_not_found': 'This session is no longer in this folder',
+  'errors.setup_running': 'The setup is still running in this worktree',
   'errors.shell_busy': "The tab's shell is busy",
   'errors.shell_refused':
     'A message sent from the command line never starts with "!": the agent would run it as a shell command',
@@ -299,6 +303,13 @@ export default {
   'errors.worktree_failed': 'Could not change the worktree',
   'errors.worktree_not_pushed':
     'The worktree has commits that are neither pushed nor merged',
+  'errors.worktree_setup_conflict':
+    'The worktree setup was changed elsewhere. Look again',
+  'errors.worktree_setup_none': 'This repository has no worktree setup to run',
+  'errors.worktree_setup_pwa_only':
+    'Change the worktree setup in a browser signed in with the password, or on a full paired device',
+  'errors.worktree_setup_unavailable':
+    'This server does not keep worktree setups',
   'errors.zellij_socket_dir':
     'The Zellij socket directory is not private to this user',
   'errors.zellij_version_mismatch':

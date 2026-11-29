@@ -1,4 +1,4 @@
-import { ChevronDown, GitBranch } from 'lucide-react'
+import { ChevronDown, GitBranch, Settings2 } from 'lucide-react'
 import {
   type FormEvent,
   type ReactNode,
@@ -10,19 +10,25 @@ import {
 import {
   listWorktrees,
   RequestError,
+  type SetupRunRef,
   type Worktree,
   type WorktreeList,
 } from '../hooks/use-mux-api'
+import { useWorktreeSetupInfo } from '../hooks/use-worktree-setup'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import { Trans } from '../i18n/trans'
 import type { Translate } from '../i18n/translate'
 import { validBranchName } from '../utils/git-ref'
 import { visibleUnsafe } from '../utils/unsafe-chars'
+import { MAX_TEARDOWN_MS, teardownMs } from '../utils/worktree-setup'
 import { MAX_GROUP_NAME_BYTES, nameTooLong } from './group-dialog'
 import { Button } from './ui/button'
 import { ConfirmDialog } from './ui/confirm-dialog'
 import { Sheet } from './ui/sheet'
+import { WorktreeSetupLogSheet } from './worktree-setup-log-sheet'
+import { WorktreeSetupSheet } from './worktree-setup-sheet'
+import { type SetupRunKind, WorktreeSetupRow } from './worktree-setup-status'
 
 const INPUT_CLASSES =
   'h-9 w-full min-w-0 rounded-control border border-border bg-bg px-2.5 text-sm text-fg outline-none placeholder:text-fg-subtle focus:border-accent pointer-coarse:h-touch'
@@ -111,6 +117,9 @@ interface Props {
   // Shows a worktree that already has a workspace
   onShow: (groupId: string) => void
   load?: (groupId: string) => Promise<WorktreeList>
+  // The repository's worktree setup can be read here (caps.worktreeSetup):
+  // a Setup button, and each linked worktree's last setup run
+  setup?: boolean
 }
 
 // New worktree (a branch, its base, a label) and Open worktree (a linked
@@ -124,10 +133,24 @@ export function WorktreeDialog({
   onOpen,
   onShow,
   load = listWorktrees,
+  setup = false,
 }: Props) {
   const { t } = useT()
   const [mode, setMode] = useState(initialMode)
   const { list, problem: listProblem } = useWorktreeList(groupId, load)
+  // The setup form, and the log of one run, over this sheet
+  const [setupOpen, setSetupOpen] = useState(false)
+  const [log, setLog] = useState<{
+    run: SetupRunRef
+    kind: SetupRunKind
+    name: string
+  }>()
+  // Whether this browser may run a setup again, and there is one to run
+  const { info: setupInfo } = useWorktreeSetupInfo(
+    groupId,
+    setup && mode === 'open',
+  )
+  const canRerun = !!setupInfo?.canGrant && !!setupInfo.entry
   const [branch, setBranch] = useState('')
   const [base, setBase] = useState('')
   const [label, setLabel] = useState('')
@@ -248,6 +271,30 @@ export function WorktreeDialog({
   const shown = filter
     ? branches.filter((b) => b.toLowerCase().includes(filter.toLowerCase()))
     : branches
+  const setupButton = setup && (
+    <Button onClick={() => setSetupOpen(true)} className="mr-auto">
+      <Settings2 size={14} aria-hidden="true" />
+      {t('worktree.open')}
+    </Button>
+  )
+  const overlays = (
+    <>
+      {setupOpen && (
+        <WorktreeSetupSheet
+          groupId={groupId}
+          onClose={() => setSetupOpen(false)}
+        />
+      )}
+      {log && (
+        <WorktreeSetupLogSheet
+          run={log.run}
+          kind={log.kind}
+          name={log.name}
+          onClose={() => setLog(undefined)}
+        />
+      )}
+    </>
+  )
 
   if (mode === 'open') {
     return (
@@ -292,15 +339,25 @@ export function WorktreeDialog({
                       </span>
                     )}
                   </Button>
+                  {setup && (
+                    <WorktreeSetupRow
+                      groupId={groupId}
+                      worktree={w}
+                      canRerun={canRerun}
+                      onLog={(run, kind, name) => setLog({ run, kind, name })}
+                    />
+                  )}
                 </li>
               ))}
             </ul>
           )}
           {problemLine}
-          <div className="flex justify-end">
+          <div className="flex justify-end gap-2">
+            {setupButton}
             <Button onClick={close}>{t('common.cancel')}</Button>
           </div>
         </div>
+        {overlays}
       </Sheet>
     )
   }
@@ -430,26 +487,40 @@ export function WorktreeDialog({
           </Button>
         )}
         <div className="flex justify-end gap-2">
+          {setupButton}
           <Button onClick={close}>{t('common.cancel')}</Button>
           <Button type="submit" variant="primary" disabled={sending}>
             {t('files.worktree.create')}
           </Button>
         </div>
       </form>
+      {overlays}
     </Sheet>
   )
+}
+
+// What a remove confirmed: the checkout, and how long its repository's
+// teardown, which runs first, may take (ms)
+export interface WorktreeRemoval {
+  force: boolean
+  path: string
+  branch: string
+  teardownMs?: number
 }
 
 interface RemoveProps {
   groupId: string
   // Set for the second confirmation (the worktree has changes): the checkout
   // the first one named
-  force?: { path: string; branch: string }
-  onConfirm: (w: { force: boolean; path: string; branch: string }) => void
+  force?: Omit<WorktreeRemoval, 'force'>
+  onConfirm: (w: WorktreeRemoval) => void
   onCancel: () => void
   // What runs in the workspace, as the last snapshot named it
   children?: ReactNode
   load?: (groupId: string) => Promise<WorktreeList>
+  // The repository's worktree setup can be read (caps.worktreeSetup): its
+  // teardown, which runs first, is named
+  setup?: boolean
 }
 
 // Asks before removing a worktree workspace, naming the checkout Herdr
@@ -462,6 +533,7 @@ export function WorktreeRemoveDialog({
   onCancel,
   children,
   load = listWorktrees,
+  setup = false,
 }: RemoveProps) {
   const { t } = useT()
   if (force) {
@@ -488,6 +560,7 @@ export function WorktreeRemoveDialog({
       onConfirm={onConfirm}
       onCancel={onCancel}
       load={load}
+      setup={setup}
     >
       {children}
     </RemoveConfirm>
@@ -500,9 +573,18 @@ function RemoveConfirm({
   onCancel,
   children,
   load = listWorktrees,
+  setup = false,
 }: Omit<RemoveProps, 'force'>) {
   const { t } = useT()
   const { list, problem } = useWorktreeList(groupId, load)
+  const { info, problem: setupProblem } = useWorktreeSetupInfo(groupId, setup)
+  const teardown = teardownMs(info?.entry ?? null)
+  // Confirmed before the setup was read: allow the longest teardown
+  const allowance = info
+    ? teardown
+    : setup && setupProblem === undefined
+      ? MAX_TEARDOWN_MS
+      : 0
   const entry = list?.worktrees.find((w) => w.groupId === groupId && w.linked)
   if (!entry) {
     return (
@@ -533,7 +615,14 @@ function RemoveConfirm({
       })}
       confirmLabel={t('files.worktree.remove')}
       destructive
-      onConfirm={() => onConfirm({ force: false, path: entry.path, branch })}
+      onConfirm={() =>
+        onConfirm({
+          force: false,
+          path: entry.path,
+          branch,
+          ...(allowance ? { teardownMs: allowance } : {}),
+        })
+      }
       onCancel={onCancel}
     >
       {branch && (
@@ -562,6 +651,11 @@ function RemoveConfirm({
           }}
         />
       </p>
+      {teardown > 0 && (
+        <p className="m-0 mt-2 text-warning">
+          {t('worktree.remove.teardown', { count: teardown / 60_000 })}
+        </p>
+      )}
       {children}
     </ConfirmDialog>
   )

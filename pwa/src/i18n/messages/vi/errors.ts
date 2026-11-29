@@ -149,6 +149,8 @@ export default {
   'errors.invalid_template': 'Mẫu không hợp lệ',
   'errors.invalid_text': 'Chữ đang trống hoặc có ký tự điều khiển',
   'errors.invalid_validity': 'Thời hạn không hợp lệ',
+  'errors.invalid_worktree_setup':
+    'Có mục trong thiết lập worktree không lưu được',
   'errors.job_after_missing': 'Một việc mà việc này chờ không còn tồn tại',
   'errors.job_conflict': 'Việc này vừa được thay đổi ở nơi khác',
   'errors.job_cycle': 'Các việc này sẽ chờ lẫn nhau',
@@ -216,6 +218,7 @@ export default {
   'errors.prompt_expired': 'Hộp thoại này đã được trả lời hoặc đã hết hạn',
   'errors.prompt_unsupported_shell':
     'Shell này không nhận prompt lúc khởi chạy (chỉ bash, zsh, sh, fish; không có trên Windows)',
+  'errors.proposal_gone': 'Đề xuất đã bị thay thế hoặc đã hết hạn',
   'errors.psmux_port_taken':
     'Chương trình của user khác đang giữ port của một phiên psmux. Xem log của server',
   'errors.psmux_ports_unverified':
@@ -231,6 +234,7 @@ export default {
   'errors.session_changed': 'Pane hiện đang chạy một phiên khác',
   'errors.session_live': 'Phiên này đang chạy ở một tab khác',
   'errors.session_not_found': 'Phiên này không còn trong thư mục này',
+  'errors.setup_running': 'Thiết lập vẫn đang chạy trong worktree này',
   'errors.shell_busy': 'Shell của tab đang bận',
   'errors.shell_refused':
     'Tin nhắn gửi từ dòng lệnh không được bắt đầu bằng "!": agent sẽ chạy nó như một lệnh shell',
@@ -294,6 +298,14 @@ export default {
     'Windows hiểu đường dẫn này theo cách khác (do có \\, dấu phẩy hoặc ký tự tương tự)',
   'errors.worktree_failed': 'Không thay đổi được worktree',
   'errors.worktree_not_pushed': 'Worktree có commit chưa push và chưa merge',
+  'errors.worktree_setup_conflict':
+    'Thiết lập worktree vừa được sửa ở nơi khác. Hãy xem lại',
+  'errors.worktree_setup_none':
+    'Repository này chưa có thiết lập worktree để chạy',
+  'errors.worktree_setup_pwa_only':
+    'Hãy sửa thiết lập worktree trong trình duyệt đăng nhập bằng mật khẩu, hoặc trên thiết bị ghép nối toàn quyền',
+  'errors.worktree_setup_unavailable':
+    'Máy chủ này không lưu thiết lập worktree',
   'errors.zellij_socket_dir':
     'Thư mục socket của Zellij không phải của riêng người dùng này',
   'errors.zellij_version_mismatch':

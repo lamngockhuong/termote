@@ -112,7 +112,15 @@ func (c *cli) agentsJobFinish(args []string) error {
 	if len(closeTabs) > 0 {
 		body["closeTabs"] = closeTabs
 	}
-	r, err := c.agentsCall(port, http.MethodPost, "/api/mux/jobs/"+url.PathEscape(j.ID)+"/finish", body, agentsFinishTimeout)
+	timeout := agentsFinishTimeout
+	if removeTree {
+		// The repository's teardown runs first, as long as its timeout.
+		if t := c.teardownWait(port, j); t > 0 {
+			c.infof("Running the worktree teardown first (up to %s)", t.Round(time.Minute))
+			timeout += t
+		}
+	}
+	r, err := c.agentsCall(port, http.MethodPost, "/api/mux/jobs/"+url.PathEscape(j.ID)+"/finish", body, timeout)
 	if errors.Is(err, errAgentsMaybeSent) {
 		err = fmt.Errorf("%w; see: termote agents jobs --all and termote agents list", err)
 	}

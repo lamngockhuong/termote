@@ -100,6 +100,7 @@ export default {
   'dialogs.notify.agent': 'Agent',
   'dialogs.notify.fallback': 'An agent may need you',
   'dialogs.notify.settings': 'An agent proposes settings changes',
+  'dialogs.notify.worktreeSetup': 'An agent proposes a worktree setup',
   'dialogs.notify.jobReview': 'Ready for review',
   'dialogs.notify.jobFallback': 'A job is ready for you to review',
   'dialogs.notify.jobCIFailed': 'Checks failed',
