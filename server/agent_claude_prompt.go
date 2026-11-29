@@ -204,6 +204,8 @@ type agentScreen struct {
 	// suggestion: the next message Claude Code proposes, painted faint in
 	// the empty box (Tab takes it there); "" when it shows none
 	suggestion string
+	// queued: the messages waiting in the agent's queue, oldest first
+	queued []string
 }
 
 // AgentPrompt is a dialog the PWA shows as a card.
@@ -340,6 +342,7 @@ func findInputBox(lines []screenLine) (agentScreen, bool) {
 			}
 			sc := readInputBox(lines[p:b])
 			sc.activity = claudeActivity(lines[:p-1])
+			sc.queued = claudeQueued(lines[:p-1])
 			if sc.activity == nil {
 				// No working line or end-of-turn line on the screen: the
 				// mode row still names what the ended turn left running.
