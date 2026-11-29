@@ -26,6 +26,6 @@ export function agentTitle(
 
 export function pageTitle({ target, machine, waiting }: Parts): string {
   const name = [target, machine].filter(Boolean).join(' · ')
-  const base = name ? `${name} — Termote` : 'Termote'
+  const base = name ? `${name} · Termote` : 'Termote'
   return waiting ? `${WAITING_MARK} ${base}` : base
 }

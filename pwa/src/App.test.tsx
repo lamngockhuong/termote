@@ -1257,7 +1257,7 @@ describe('App', () => {
     it('names the open tab in the main window', async () => {
       withTitle(true)
       render(<App />)
-      await waitFor(() => expect(document.title).toBe('Shell — Termote'))
+      await waitFor(() => expect(document.title).toBe('Shell · Termote'))
     })
 
     it('starts with a mark while an agent waits on you', async () => {
@@ -1277,7 +1277,7 @@ describe('App', () => {
         ],
       })
       render(<App />)
-      await waitFor(() => expect(document.title).toBe('● Shell — Termote'))
+      await waitFor(() => expect(document.title).toBe('● Shell · Termote'))
     })
 
     it('names a tab by the task its agent named', async () => {
@@ -1295,14 +1295,14 @@ describe('App', () => {
         sessions: [tab],
       } as ReturnType<typeof mockUseLocalSessions>)
       render(<App />)
-      await waitFor(() => expect(document.title).toBe('Fix bug — Termote'))
+      await waitFor(() => expect(document.title).toBe('Fix bug · Termote'))
     })
 
     it('names the Overview when it is open', async () => {
       withTitle(true)
       window.history.replaceState(null, '', '/#/overview')
       render(<App />)
-      await waitFor(() => expect(document.title).toBe('Overview — Termote'))
+      await waitFor(() => expect(document.title).toBe('Overview · Termote'))
     })
 
     it('names no tab while the tabs are loading', async () => {
@@ -1333,7 +1333,7 @@ describe('App', () => {
       expect(
         await screen.findByRole('button', { name: /^Box/ }),
       ).toHaveAttribute('aria-current', 'true')
-      expect(document.title).toBe('Box — Termote')
+      expect(document.title).toBe('Box · Termote')
       unmount()
       expect(document.title).not.toContain('Box')
     } finally {
@@ -6431,7 +6431,7 @@ describe('App views, view-only and deep links', () => {
       // The address keeps solo, so a reload is a focus window again
       await act(async () => {})
       expect(window.location.hash).toBe(`${P1}?solo=1`)
-      expect(document.title).toBe('w1:t1 — Termote')
+      expect(document.title).toBe('w1:t1 · Termote')
     })
 
     it('a file of a Place opens in that Place, which the address keeps', async () => {
@@ -6486,7 +6486,7 @@ describe('App views, view-only and deep links', () => {
       expect(window.location.hash).toBe(
         `${P1}?view=files&solo=1&file=src%2Fa.ts`,
       )
-      expect(document.title).toBe('a.ts — Termote')
+      expect(document.title).toBe('a.ts · Termote')
     })
 
     it('a diff opens its side in the Changes panel', async () => {
@@ -6538,7 +6538,7 @@ describe('App views, view-only and deep links', () => {
       expect(streamedPane()).toBe('w1:t1:p1')
       await act(async () => {})
       expect(window.location.hash).toBe(`${P1}?solo=1`)
-      expect(document.title).toBe('w1:t1 — Termote')
+      expect(document.title).toBe('w1:t1 · Termote')
     })
 
     it('hands its target to the window that opened it, then closes', async () => {
@@ -6663,7 +6663,7 @@ describe('App views, view-only and deep links', () => {
       expect(screen.queryByTestId('session-sidebar')).toBeNull()
       await act(async () => {})
       expect(window.location.hash).toBe('#/overview?solo=1')
-      expect(document.title).toBe('Overview — Termote')
+      expect(document.title).toBe('Overview · Termote')
     })
 
     it("a main window opens a link's file in the panel, not maximized", async () => {

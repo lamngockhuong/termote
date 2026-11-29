@@ -101,7 +101,7 @@ test.describe('focus window', () => {
     // The Files panel is the only one: no sessions sidebar
     await expect(page.locator('aside')).toHaveCount(1)
     await expect(page).toHaveURL(/\?view=files&solo=1&file=README\.md$/)
-    await expect(page).toHaveTitle('README.md — Termote')
+    await expect(page).toHaveTitle('README.md · Termote')
   })
 
   test('a diff link shows its side in the Changes panel', async ({ page }) => {
