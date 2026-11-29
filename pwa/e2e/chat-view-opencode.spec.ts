@@ -143,8 +143,17 @@ test.describe('chat view of an OpenCode pane', () => {
     // The context the last request filled, of the model's window
     await expect(page.getByRole('button', { name: /^Agent usage: context \d+%/ })).toBeVisible()
 
-    // The pasted image opens from its chip, read from the service then
-    await conversation.getByRole('button', { name: '[image]' }).click()
+    // The pasted image shows small (no number: the text names none), read
+    // from the service, and opens full screen from there
+    const thumb = conversation.getByRole('button', { name: 'Image', exact: true })
+    await expect(thumb).not.toContainText('#')
+    // Read only once it is scrolled to: the message is above the screen
+    await thumb.scrollIntoViewIfNeeded()
+    // A button's children are presentational: the image is found by tag
+    const small = thumb.locator('img[alt="Image"]')
+    await expect(small).toHaveAttribute('src', /^blob:/, { timeout: 15000 })
+    await expect.poll(() => small.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
+    await thumb.click()
     const viewer = page.getByRole('dialog').filter({ has: page.locator('img') })
     await expect
       .poll(() => viewer.locator('img').first().evaluate((el) => (el as HTMLImageElement).naturalWidth))
