@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"os"
@@ -148,5 +149,41 @@ func TestOverviewCarriesPlanLimits(t *testing.T) {
 	rec = serve(http.HandlerFunc(a.handleOverview), asView(apiRequest(http.MethodGet, "/api/mux/overview", "")))
 	if strings.Contains(rec.Body.String(), "@example.test") {
 		t.Fatalf("view-only overview has an email: %s", rec.Body)
+	}
+}
+
+// The wrapper goes only into a pane directory the user confirmed.
+func TestPlanLimitsStatuslineSkipsUnconfirmedDirs(t *testing.T) {
+	f := newPlanFixture(t)
+	h := planRoutes(t, f)
+	f.p.statusline = newStatuslineInstaller(filepath.Join(f.p.stateDir, "pl"), "/opt/termote/bin/termote", "release")
+	f.p.statusline.managed = nil
+	pane := filepath.Join(f.home, "pane-claude")
+	os.MkdirAll(pane, 0o700)
+	f.p.seen("claude", pane)
+	key := claudeAccountKey(canonicalDir(pane))
+	rec := serve(h, apiRequest(http.MethodPost, "/api/mux/plan-limits/statusline", `{"enabled":true,"dirs":["`+key+`"]}`))
+	if rec.Code != http.StatusOK || len(f.p.statusline.installedDirs()) != 1 {
+		t.Fatalf("= %d %v", rec.Code, f.p.statusline.installedDirs())
+	}
+	if _, err := os.Stat(filepath.Join(pane, "settings.json")); err == nil {
+		t.Fatal("wrote an unconfirmed pane dir's settings.json")
+	}
+}
+
+// Another termote's clients get no email.
+func TestOverviewNoEmailOverTheBridge(t *testing.T) {
+	f := newPlanFixture(t)
+	f.p.setConsent(true, nil)
+	f.p.accountsFor(nil, false)
+	f.p.wait()
+	a := newAgentAPI(nil)
+	a.allowed = parseAllowedHosts("", false)
+	a.planLimits = f.p
+	req := apiRequest(http.MethodGet, "/api/mux/overview", "")
+	req = req.WithContext(context.WithValue(req.Context(), bridgeKey{}, true))
+	rec := serve(http.HandlerFunc(a.handleOverview), req)
+	if strings.Contains(rec.Body.String(), "@example.test") {
+		t.Fatalf("bridge overview has an email: %s", rec.Body)
 	}
 }

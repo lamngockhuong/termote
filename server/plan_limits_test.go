@@ -564,3 +564,46 @@ func TestPlanConsentFile(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// A refused Keychain prompt or an unreadable login is not asked again on
+// its own, only after a refresh.
+func TestPlanLimitsUnreadableWaitsForARefresh(t *testing.T) {
+	f := newPlanFixture(t)
+	f.p.goos = "darwin"
+	asked := 0
+	f.p.keychain = func(context.Context, string, string) ([]byte, error) {
+		asked++
+		return nil, errPlanUnreadable
+	}
+	f.p.setConsent(true, nil)
+	if c, _ := accountOf(f.read(false), "claude"); c.State != "unreadable" {
+		t.Fatalf("state = %q", c.State)
+	}
+	n := asked
+	clock := time.Now().Add(planRefreshEvery + time.Minute)
+	f.p.now = func() time.Time { return clock }
+	f.read(false)
+	if asked != n {
+		t.Fatal("the Keychain was asked again without a refresh")
+	}
+	f.p.refresh()
+	if asked == n {
+		t.Fatal("a refresh did not ask the Keychain")
+	}
+}
+
+// A read scheduled before the consent was taken back reads nothing.
+func TestPlanLimitsConsentOffStopsScheduledReads(t *testing.T) {
+	f := newPlanFixture(t)
+	f.p.setConsent(true, nil)
+	d := f.p.defaultDirs()[1]
+	acc := &planAccount{dir: d, inflight: true}
+	f.p.setConsent(false, nil)
+	f.p.fetch(acc, false)
+	if len(f.opened()) != 0 || f.api.count() != 0 {
+		t.Fatal("read after the consent was taken back")
+	}
+	if acc.inflight {
+		t.Fatal("left in flight")
+	}
+}

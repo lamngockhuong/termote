@@ -1,6 +1,7 @@
 import type { OverviewAccount, UsageWindow } from '../hooks/use-mux-api'
 import type { MessageKey } from '../i18n/messages/en'
 import type { Translate } from '../i18n/translate'
+import { visibleUnsafe } from './unsafe-chars'
 import { USAGE_STALE_MS, windowLabel, windowRunning } from './usage-format'
 
 // How the plan limits read, on this device (Settings → Plan limits): every
@@ -52,11 +53,14 @@ const KIND_LABEL: Record<
 }
 
 // A window's name: "Session", "Weekly", "Weekly · Fable", a provider's own
-// label ("GPT-5.3-Codex-Spark · 5h").
+// label ("GPT-5.3-Codex-Spark · 5h"). A model and a label come from a
+// provider or a status line report: their invisible and bidi characters
+// show as ⟨U+XXXX⟩.
 export function windowName(w: UsageWindow, t: Translate<MessageKey>): string {
-  if (w.label) return `${w.label} · ${windowLabel(w.windowMinutes)}`
+  if (w.label)
+    return `${visibleUnsafe(w.label)} · ${windowLabel(w.windowMinutes)}`
   const kind = t(KIND_LABEL[windowKind(w)])
-  return w.model ? `${kind} · ${w.model}` : kind
+  return w.model ? `${kind} · ${visibleUnsafe(w.model)}` : kind
 }
 
 // The window the sidebar's chip shows: the account's weekly window of all

@@ -492,3 +492,11 @@ func TestConfigAgentDirs(t *testing.T) {
 		t.Fatal("an unsavable or relative dir was kept")
 	}
 }
+
+// A start from a shell without the variable keeps the saved directory.
+func TestStartKeepsSavedAgentDirs(t *testing.T) {
+	saved := &savedConfig{ClaudeConfigDir: "/saved/claude", CodexHome: "/saved/codex"}
+	if savedAgentDir(saved, true) != "/saved/claude" || savedAgentDir(saved, false) != "/saved/codex" || savedAgentDir(nil, true) != "" {
+		t.Fatal("saved dirs not kept")
+	}
+}

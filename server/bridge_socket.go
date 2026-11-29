@@ -83,7 +83,8 @@ var errMachineForbidden = &codedError{code: "machine_forbidden", msg: "not avail
 // request never reaches: signing in or out, pairing a device, sign-in links,
 // the devices and sign-ins lists with their revokes, Web Push, settings
 // proposals (a machine's are for its own browsers), plan limits (the consent
-// to read this machine's logins, its status line, its accounts' emails), and
+// to read this machine's logins, its status line; the overview leaves out
+// its accounts' emails for a bridge request), and
 // the grants and the finish of the job ledger.
 func machineForbiddenPath(p string) bool {
 	switch p {

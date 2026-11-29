@@ -240,7 +240,7 @@ func (a *agentAPI) handlePlanLimitsStatusline(w http.ResponseWriter, r *http.Req
 	if *in.Enabled {
 		dirs := []string{p.defaultDirs()[0].path}
 		for _, k := range in.Dirs {
-			if d, ok := p.planDirOfKey("claude", k); ok && !slices.Contains(dirs, d.path) {
+			if d, ok := p.planDirOfKey("claude", k); ok && p.confirmed(d) && !slices.Contains(dirs, d.path) {
 				dirs = append(dirs, d.path)
 			}
 		}

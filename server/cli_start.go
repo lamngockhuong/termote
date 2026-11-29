@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -309,6 +310,19 @@ func (c *cli) shellHcEnv(saved hcEnv) hcEnv {
 	return saved
 }
 
+// savedAgentDir is the Claude config dir (claude) or CODEX_HOME saved by
+// an earlier start: a start from a shell without the variable (an agent's,
+// a service's) keeps it rather than moving the directory read by default.
+func savedAgentDir(saved *savedConfig, claude bool) string {
+	switch {
+	case saved == nil:
+		return ""
+	case claude:
+		return saved.ClaudeConfigDir
+	}
+	return saved.CodexHome
+}
+
 // shellAgentDir is an agent directory variable of the shell running start
 // (CLAUDE_CONFIG_DIR, CODEX_HOME), for plan limits: "" when unset, relative,
 // or holding what the config cannot save.
@@ -467,8 +481,8 @@ func (c *cli) cmdStart(args []string) error {
 		HcAllowNoAuth:     o.hcNoAuth,
 		HcBin:             o.hcBin,
 		HcEnv:             o.hcEnv,
-		ClaudeConfigDir:   c.shellAgentDir("CLAUDE_CONFIG_DIR"),
-		CodexHome:         c.shellAgentDir("CODEX_HOME"),
+		ClaudeConfigDir:   cmp.Or(c.shellAgentDir("CLAUDE_CONFIG_DIR"), savedAgentDir(saved, true)),
+		CodexHome:         cmp.Or(c.shellAgentDir("CODEX_HOME"), savedAgentDir(saved, false)),
 		User:              o.user,
 		Password:          keptPassword(pass, nativeAuth(saved).pass),
 		Container:         c.savedContainer(saved),

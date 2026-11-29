@@ -166,10 +166,15 @@ func (s *statuslineInstaller) saveManifest(m statuslineManifest) error {
 	if err := os.MkdirAll(s.dir, 0o700); err != nil {
 		return err
 	}
-	b, err := json.MarshalIndent(m, "", "  ")
-	if err != nil {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	// The user's command stays as written: no \u0026 for &.
+	enc.SetEscapeHTML(false)
+	enc.SetIndent("", "  ")
+	if err := enc.Encode(m); err != nil {
 		return err
 	}
+	b := buf.Bytes()
 	return writeStateFile("plan limits", s.dir, "statusline", filepath.Join(s.dir, statuslineManifestFile), b, true)
 }
 
@@ -218,8 +223,11 @@ func (s *statuslineInstaller) install(dir string) error {
 			v = map[string]any{}
 		}
 		v["type"], v["command"] = "command", cmd
-		b, err := json.Marshal(v)
-		return b, true, err
+		var buf bytes.Buffer
+		enc := json.NewEncoder(&buf)
+		enc.SetEscapeHTML(false)
+		err := enc.Encode(v)
+		return bytes.TrimSpace(buf.Bytes()), true, err
 	}, true)
 }
 
@@ -265,6 +273,11 @@ func (s *statuslineInstaller) uninstall(dir string) (statuslineOutcome, error) {
 	m.Entries = slices.DeleteFunc(m.Entries, func(x statuslineEntry) bool { return x.Dir == dir })
 	if err := s.saveManifest(m); err != nil {
 		return "", err
+	}
+	if outcome == statuslineRestored {
+		// settings.json may hold secrets (env, apiKeyHelper), and its
+		// target may sit in a dotfiles repo: the copy goes with the wrapper.
+		removeSettingsBackup(path)
 	}
 	return outcome, nil
 }
@@ -522,6 +535,17 @@ func readSettings(path string) ([]byte, fs.FileInfo, error) {
 
 // backupSettings keeps the first settings.json termote ever changed as
 // settings.json.termote-bak (created once, never used to restore).
+// removeSettingsBackup deletes the copy backupSettings kept beside
+// settings.json's target.
+func removeSettingsBackup(path string) {
+	if target, err := filepath.EvalSymlinks(path); err == nil {
+		path = target
+	}
+	if fi, err := os.Lstat(path + statuslineBackupSuffix); err == nil && fi.Mode().IsRegular() {
+		os.Remove(path + statuslineBackupSuffix)
+	}
+}
+
 func backupSettings(target string, data []byte, mode fs.FileMode) {
 	f, err := os.OpenFile(target+statuslineBackupSuffix, os.O_WRONLY|os.O_CREATE|os.O_EXCL, mode)
 	if err != nil {
@@ -582,7 +606,7 @@ func (c *cli) restoreStatuslines() {
 			c.infof("Left Claude Code's status line in %s alone: it was changed after termote's was set", d)
 		case statuslineMissing:
 		default:
-			c.warnf("Could not put back Claude Code's status line in %s (see %s)", d, filepath.Join(d, claudeSettingsFile+statuslineBackupSuffix))
+			c.warnf("Could not put back Claude Code's status line in %s (a copy of settings.json is kept beside it, or beside its symlink's target, as %s)", d, claudeSettingsFile+statuslineBackupSuffix)
 		}
 	}
 }

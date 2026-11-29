@@ -53,6 +53,12 @@ describe('plan limits', () => {
     expect(
       windowName({ usedPercent: 1, windowMinutes: 300, label: 'Spark' }, t),
     ).toBe('Spark · 5h')
+    expect(
+      windowName(
+        { usedPercent: 1, windowMinutes: 10080, model: 'Op\u202eus' },
+        t,
+      ),
+    ).toBe('Weekly · Op⟨U+202E⟩us')
     expect(windowKind({ usedPercent: 1, windowMinutes: 43200 })).toBe('monthly')
     expect(windowKind({ usedPercent: 1, windowMinutes: 300 })).toBe('session')
   })

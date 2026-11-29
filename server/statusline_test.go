@@ -362,3 +362,27 @@ func TestUninstallRestoresStatusline(t *testing.T) {
 		t.Fatalf("stdout = %s", tc.stdout.String())
 	}
 }
+
+// The copy of settings.json goes once the original is back, and the
+// user's command comes back byte for byte (& is not escaped).
+func TestStatuslineRestoreRemovesTheCopy(t *testing.T) {
+	s, dir := newTestInstaller(t)
+	path := filepath.Join(dir, "settings.json")
+	orig := `{"statusLine":{"type":"command","command":"a > b && c"}}`
+	writeFile(t, path, orig)
+	if err := s.install(dir); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(readTestFile(t, filepath.Join(s.dir, statuslineManifestFile)), `\u0026`) {
+		t.Fatalf("the manifest escaped the user's command: %s", readTestFile(t, filepath.Join(s.dir, statuslineManifestFile)))
+	}
+	if _, err := s.uninstall(dir); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(path + statuslineBackupSuffix); !os.IsNotExist(err) {
+		t.Fatal("the copy of settings.json stayed")
+	}
+	if !strings.Contains(readTestFile(t, path), `"a > b && c"`) {
+		t.Fatalf("restored %s", readTestFile(t, path))
+	}
+}

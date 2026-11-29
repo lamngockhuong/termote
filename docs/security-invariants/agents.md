@@ -136,7 +136,8 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     `Claude Code-credentials` (suffixed `-<8 hex of sha256(CLAUDE_CONFIG_DIR)>` for a dir other than
     `~/.claude`, account `$USER`, an overflow item `…-overflow-a|b` decrypted with AES-256-GCM under
     the key the first item holds) through `/usr/bin/security find-generic-password` by argv with a
-    5 s timeout, a refusal or timeout reading as `unreadable` and never retried until a refresh;
+    5 s timeout, a refusal or timeout reading as `unreadable` and never retried until a refresh
+    (an unreadable or refused file: until its mtime changes);
     the email from `oauthAccount.emailAddress` of `<dir>/.claude.json` (`$HOME/.claude.json` for
     `~/.claude`); Codex `<CODEX_HOME>/auth.json` (`tokens.access_token`, `tokens.account_id`, the email
     and plan from the unverified claims of `tokens.id_token`). A login in Codex's OS keyring reads
@@ -151,17 +152,22 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     as `expired` and sends nothing again until the login file's mtime changes or a client refreshes;
     a 429 waits `Retry-After`, 5 minutes at least. Reads happen only when a client asks for the
     overview, every 5 minutes per account at most; a refresh reads each account once a minute at most.
-    Account keys are HMACs with the process-lifetime key, never a path; no response carries a token
-    or an account id; the email goes to a full client only.
+    A read scheduled before the consent was taken back reads nothing (`mayRead`). Account keys are
+    HMACs with the process-lifetime key, never a path; no response carries a token or an account id;
+    the email goes to a full client of this server only (not to a view-only one, not through the
+    machine bridge). A model or label a report names is shown through `visibleUnsafe`. `start`
+    keeps the saved default directories when its shell sets neither variable.
   - Status line: a Claude dir whose status line reported within 30 minutes is not read through the API.
     The PWA (full client, native server only, an install `installKind` calls release or homebrew)
     puts `'<stableExe>' statusline` in `statusLine.command` of the default Claude dir's `settings.json`
-    and of pane dirs the user picks; what it replaced is written first to
+    and of pane dirs the user confirmed (an unconfirmed key is ignored); what it replaced is written first to
     `<stateDir>/plan-limits/statusline.json` (`writeStateFile`), verbatim. Only the `statusLine` key
     changes, the other keys keep their order; a symlinked `settings.json` has its target written,
     through a temporary file in the target's directory renamed over it, its mode kept, after checking
     the file did not change since it was read (3 tries, then `plan_limits_statusline_busy`); a first
-    copy is kept once as `settings.json.termote-bak`, never used to restore; an unreadable file or a
+    copy is kept once as `settings.json.termote-bak` beside the target, never used to restore and
+    deleted when the original is put back (it may hold the user's secrets); the manifest keeps the
+    original without HTML escaping, so it comes back as written; an unreadable file or a
     `statusLine` in an administrator's `managed-settings.json` is refused. Removing it (the PWA,
     `termote uninstall`) puts the original back only while `statusLine.command` is still the one
     installed; one the user changed since is left alone. A command that already runs a termote hook

@@ -82,6 +82,7 @@ func (c *cli) cmdStatusline(args []string) error {
 func (c *cli) runUserStatusline(command string, stdin []byte) int {
 	name, args := statuslineShell(c.goos, c.getenv, exec.LookPath, fileExists)
 	cmd := exec.Command(name, append(args, command)...)
+	rawStatuslineCmdLine(cmd, name, command)
 	cmd.Stdin = bytes.NewReader(stdin)
 	cmd.Stdout, cmd.Stderr = c.out, c.errOut
 	cmd.Env = append(os.Environ(), statuslineEnvGuard+"=1")

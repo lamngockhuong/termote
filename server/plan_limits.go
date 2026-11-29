@@ -435,6 +435,13 @@ func (p *planLimits) loginMtime(d planDir) (time.Time, bool) {
 func (p *planLimits) fetch(acc *planAccount, manual bool) {
 	ctx, cancel := context.WithTimeout(context.Background(), planRequestWithin+keychainWait)
 	defer cancel()
+	if !p.mayRead(acc.dir) {
+		// The consent was taken back since this read was scheduled.
+		p.mu.Lock()
+		acc.inflight = false
+		p.mu.Unlock()
+		return
+	}
 	var r planReading
 	if acc.dir.agent == "codex" {
 		r = p.fetchCodex(ctx, acc.dir)
@@ -451,7 +458,10 @@ func (p *planLimits) fetch(acc *planAccount, manual bool) {
 	}
 	acc.authStuck = false
 	switch r.state {
-	case planExpired:
+	case planExpired, planUnreadable:
+		// Refused, timed out (a Keychain prompt) or expired: asked again
+		// only once the login file changes or a client refreshes, so a
+		// denied Keychain prompt never comes back on its own.
 		acc.authStuck = true
 		acc.authMtime, _ = p.loginMtime(acc.dir)
 	case planOK:
@@ -469,6 +479,14 @@ func (p *planLimits) fetch(acc *planAccount, manual bool) {
 		r.at = acc.reading.at
 	}
 	acc.reading = r
+}
+
+// mayRead reports whether d's login may still be read: the consent is on
+// and covers it.
+func (p *planLimits) mayRead(d planDir) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return slices.ContainsFunc(p.readDirs(), func(x planDir) bool { return x.id() == d.id() })
 }
 
 // keychainWait leaves the Keychain its timeout on top of the request's.
@@ -524,8 +542,8 @@ func (p *planLimits) refresh() error {
 	}
 	now := p.now()
 	var due []*planAccount
-	dirs := p.readDirs()
-	for _, d := range dirs {
+	throttled := 0
+	for _, d := range p.readDirs() {
 		if d.agent == "claude" {
 			if _, ok := p.freshReport(d.path); ok {
 				continue
@@ -537,13 +555,14 @@ func (p *planLimits) refresh() error {
 			p.accounts[d.id()] = acc
 		}
 		if acc.inflight || now.Before(acc.backoff) || !acc.manual.IsZero() && now.Sub(acc.manual) < planManualEvery {
+			throttled++
 			continue
 		}
 		acc.inflight = true
 		due = append(due, acc)
 	}
 	p.mu.Unlock()
-	if len(due) == 0 && len(dirs) > 0 {
+	if len(due) == 0 && throttled > 0 {
 		return errPlanThrottled
 	}
 	var wg sync.WaitGroup
@@ -667,4 +686,12 @@ func absEnv(key string) string {
 		return filepath.Clean(v)
 	}
 	return ""
+}
+
+// confirmed reports whether d is a default directory or a pane's the user
+// confirmed: only those get the status line wrapper written.
+func (p *planLimits) confirmed(d planDir) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.isDefault(d.agent, d.path) || p.consent.allows(d.agent, d.path)
 }
