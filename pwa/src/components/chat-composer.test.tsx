@@ -1995,10 +1995,17 @@ describe('ChatComposer quotes', () => {
 })
 
 describe('ChatComposer while the agent works', () => {
-  it('sends to the agent, which queues it, and says so', async () => {
+  // OpenCode's queue is not read off a screen: the composer says a message
+  // went into it
+  const opencodeProps = () => {
+    const p = props()
+    return { ...p, session: { ...p.session, agentName: 'opencode' } }
+  }
+
+  it('sends to the agent, which queues it, and says so for OpenCode', async () => {
     transcript.status = 'working'
     mockSend.mockResolvedValueOnce({ queued: true })
-    render(<ChatComposer {...props()} />)
+    render(<ChatComposer {...opencodeProps()} />)
     type('next step')
     await send()
     expect(mockSend).toHaveBeenCalledWith(
@@ -2011,8 +2018,25 @@ describe('ChatComposer while the agent works', () => {
     )
     expect(box()).toHaveValue('')
     expect(screen.getByRole('status')).toHaveTextContent(
-      'Queued: Claude Code reads it when it is ready.',
+      'Queued: OpenCode reads it when it is ready.',
     )
+  })
+
+  it('says nothing for an agent whose queue the Chat view shows', async () => {
+    transcript.status = 'working'
+    for (const agentName of ['claude', 'codex']) {
+      mockSend.mockResolvedValueOnce({ queued: true })
+      const p = props()
+      const { unmount } = render(
+        <ChatComposer {...p} session={{ ...p.session, agentName }} />,
+      )
+      type('next step')
+      await send()
+      expect(mockSend).toHaveBeenCalled()
+      expect(box()).toHaveValue('')
+      expect(screen.queryByText(/Queued/)).toBeNull()
+      unmount()
+    }
   })
 
   it('says queued only until the agent takes the message', async () => {
@@ -2024,7 +2048,7 @@ describe('ChatComposer while the agent works', () => {
     transcript.status = 'working'
     transcript.entries = [said('u1', 'first')]
     mockSend.mockResolvedValueOnce({ queued: true })
-    const { rerender } = render(<ChatComposer {...props()} />)
+    const { rerender } = render(<ChatComposer {...opencodeProps()} />)
     type('next step')
     await send()
     expect(screen.getByRole('status')).toHaveTextContent('Queued')
@@ -2033,10 +2057,10 @@ describe('ChatComposer while the agent works', () => {
       ...transcript.entries,
       { id: 'r', role: 'user', parts: [{ kind: 'tool', result: 'ok' }] },
     ]
-    rerender(<ChatComposer {...props()} />)
+    rerender(<ChatComposer {...opencodeProps()} />)
     expect(screen.getByRole('status')).toHaveTextContent('Queued')
     transcript.entries = [...transcript.entries, said('u2', 'next step')]
-    rerender(<ChatComposer {...props()} />)
+    rerender(<ChatComposer {...opencodeProps()} />)
     expect(screen.queryByText(/Queued/)).toBeNull()
   })
 
@@ -2049,13 +2073,13 @@ describe('ChatComposer while the agent works', () => {
           finish = () => r({ queued: true })
         }),
     )
-    const { rerender } = render(<ChatComposer {...props()} />)
+    const { rerender } = render(<ChatComposer {...opencodeProps()} />)
     type('next step')
     await send()
     transcript.entries = [
       { id: 'u2', role: 'user', parts: [{ kind: 'text', text: 'next step' }] },
     ]
-    rerender(<ChatComposer {...props()} />)
+    rerender(<ChatComposer {...opencodeProps()} />)
     await act(async () => finish())
     expect(screen.queryByText(/Queued/)).toBeNull()
   })

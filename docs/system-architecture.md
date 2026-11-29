@@ -833,7 +833,7 @@ paste; any other draft is refused `input_has_draft`, unless the body carries `re
 only for an idle agent, and sends the message once the box shows empty. A working agent (status `working`) still shows its input box and takes
 the message into its own queue, read when it is ready (Claude Code 2.1.310 shows "Press up to
 edit queued messages" in the box, read as empty): the route then answers 202 instead of 204, and
-the Chat view says the message is queued. `GET .../agent/prompt` also returns `queued`: the
+the Chat view shows it waiting (OpenCode, whose queue is not read: the composer says it is queued). `GET .../agent/prompt` also returns `queued`: the
 messages waiting in the agent's queue, read off its screen (`server/agent_queued.go`: Claude Code's
 `❯` blocks on a background above the "… to send now" row, Codex's rows under "Queued follow-up
 inputs"), which the Chat view shows at the end of the conversation until the transcript has them

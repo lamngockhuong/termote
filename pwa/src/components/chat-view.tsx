@@ -9,7 +9,12 @@ import {
   useState,
 } from 'react'
 import type { ViewProps } from '../app-views'
-import { agentLabel, chatInputAgent, subagentAgent } from '../chat-agents'
+import {
+  agentLabel,
+  chatInputAgent,
+  queueShownAgent,
+  subagentAgent,
+} from '../chat-agents'
 import { useAgentPrompt } from '../hooks/use-agent-prompt'
 import { useAgentTranscript } from '../hooks/use-agent-transcript'
 import { useChatCommands } from '../hooks/use-chat-commands'
@@ -587,7 +592,7 @@ function AgentChat({
                     />
                     {/* The messages waiting in its queue, as the terminal
                         shows them above the working line */}
-                    {chatInputAgent(session.agentName) && session.paneId && (
+                    {queueShownAgent(session.agentName) && session.paneId && (
                       <ChatQueued
                         paneId={session.paneId}
                         status={status}

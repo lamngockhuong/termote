@@ -41,6 +41,14 @@ const HISTORY_IMAGE_AGENTS = ['opencode']
 export const historyImageAgent = (name?: string) =>
   !!name && HISTORY_IMAGE_AGENTS.includes(name)
 
+// The server reads these agents' queue off their screen: the Chat view shows
+// the messages waiting in it. OpenCode's is not read, and the composer says
+// a message went into it instead.
+const QUEUE_SHOWN_AGENTS = ['claude', 'codex']
+
+export const queueShownAgent = (name?: string) =>
+  !!name && QUEUE_SHOWN_AGENTS.includes(name)
+
 export const chatAgent = (name?: string) => !!name && CHAT_AGENTS.includes(name)
 
 export const chatInputAgent = (name?: string) =>
