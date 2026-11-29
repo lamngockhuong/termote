@@ -108,6 +108,15 @@ const TH = 'px-3 py-2 font-medium'
 const NO_GROUPS: SessionGroup[] = []
 const NO_IDS: ReadonlySet<string> = new Set()
 
+// The nearest ancestor that scrolls on its own (overflow auto or scroll)
+function scrollParent(el: HTMLElement): HTMLElement | null {
+  for (let p = el.parentElement; p; p = p.parentElement) {
+    const { overflowY } = getComputedStyle(p)
+    if (overflowY === 'auto' || overflowY === 'scroll') return p
+  }
+  return null
+}
+
 // The overview's Plan: the jobs an orchestrator agent handed out, kept by
 // the server (use-jobs.ts), in columns by what they need from the user
 // (on a phone one under another), the finished ones in a table. A full
@@ -175,8 +184,16 @@ export function OverviewJobs({
     if (!focus || !shown) return
     // Shown, so the title is drawn
     const title = titleRef.current!
-    title.scrollIntoView({ block: 'start' })
-    title.focus()
+    // Only the overview's own scroller moves. scrollIntoView (and a plain
+    // focus) also scroll every overflow: hidden ancestor up to the root when
+    // that scroller cannot bring the title to its top (the columns scroll on
+    // their own, so it rarely can): the whole app went up by the header's
+    // height, cutting it off under the title bar above a blank band.
+    const scroller = scrollParent(title)
+    if (scroller)
+      scroller.scrollTop +=
+        title.getBoundingClientRect().top - scroller.getBoundingClientRect().top
+    title.focus({ preventScroll: true })
     onFocused?.()
   }, [focus, shown, onFocused])
   // A job gone from the ledger closes its details, unless its editor shows

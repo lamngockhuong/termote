@@ -658,8 +658,23 @@ describe('OverviewJobs', () => {
   })
 
   it('brings its title into view when asked, once it shows, and says so', () => {
-    const scroll = vi.fn()
-    Element.prototype.scrollIntoView = scroll
+    const scrollIntoView = vi.fn()
+    Element.prototype.scrollIntoView = scrollIntoView
+    // The page as the overview draws it: a clipped app around the
+    // overview's own scroller
+    const app = document.createElement('div')
+    app.style.overflow = 'hidden'
+    const scroller = document.createElement('div')
+    scroller.style.overflowY = 'auto'
+    app.append(scroller)
+    document.body.append(app)
+    const focusSpy = vi.spyOn(HTMLElement.prototype, 'focus')
+    const top = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        const y = this === scroller ? 100 : this.tagName === 'H3' ? 340 : 0
+        return { top: y } as DOMRect
+      })
     store.state = loaded({ loaded: false })
     const onFocused = vi.fn()
     const props = {
@@ -669,18 +684,29 @@ describe('OverviewJobs', () => {
       focus: {},
       onFocused,
     }
-    const { rerender } = render(<OverviewJobs {...props} />)
-    expect(scroll).not.toHaveBeenCalled()
+    const { rerender } = render(<OverviewJobs {...props} />, {
+      container: scroller,
+    })
+    expect(scroller.scrollTop).toBe(0)
     store.state = loaded()
     rerender(<OverviewJobs {...props} />)
-    expect(scroll).toHaveBeenCalledTimes(1)
+    // Only the scroller moves, by the title's distance from its top; the
+    // clipped ancestors stay put
+    expect(scroller.scrollTop).toBe(240)
+    expect(app.scrollTop).toBe(0)
+    expect(scrollIntoView).not.toHaveBeenCalled()
+    expect(focusSpy).toHaveBeenCalledWith({ preventScroll: true })
     expect(onFocused).toHaveBeenCalledTimes(1)
     expect(screen.getByRole('heading', { name: 'Plan' })).toHaveFocus()
-    // Asked again
+    // Asked again, scrolled away
+    scroller.scrollTop = 0
     act(() => {
       rerender(<OverviewJobs {...props} focus={{}} />)
     })
-    expect(scroll).toHaveBeenCalledTimes(2)
+    expect(scroller.scrollTop).toBe(240)
+    top.mockRestore()
+    focusSpy.mockRestore()
+    app.remove()
   })
 
   describe('priority, dependencies and workspaces', () => {
