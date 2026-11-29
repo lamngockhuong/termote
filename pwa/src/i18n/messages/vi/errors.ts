@@ -69,6 +69,8 @@ export default {
   'errors.finish_env_pwa_only':
     'Chỉ bạn xác nhận được việc này, trong ứng dụng đã đăng nhập bằng mật khẩu hoặc thiết bị đã ghép',
   'errors.finish_failed': 'Không dọn được việc này',
+  'errors.finish_git_timeout':
+    'git đọc worktree quá lâu. Hãy chờ nửa phút rồi thử lại',
   'errors.finish_job_active':
     'Chỉ dọn được việc đang chờ xem lại hoặc đã kết thúc',
   'errors.finish_needs_close':

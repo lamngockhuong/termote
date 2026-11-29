@@ -79,6 +79,24 @@ var (
 	errNoHooksDir       = errors.New("no empty hooks directory for git")
 )
 
+// longTreeReadsKey marks a context whose heavy git reads may take
+// gitWriteTimeout instead of gitTimeout (withLongTreeReads).
+type longTreeReadsKey struct{}
+
+// withLongTreeReads lets the heavy reads run under ctx (status and ls-files,
+// whose cost grows with the work tree) take gitWriteTimeout: a job finish
+// reads a whole worktree once, node_modules and all, where a slow disk or a
+// machine short of memory goes past gitTimeout. They still end with ctx,
+// and the Files routes' polled reads keep gitTimeout.
+func withLongTreeReads(ctx context.Context) context.Context {
+	return context.WithValue(ctx, longTreeReadsKey{}, true)
+}
+
+func longTreeReads(ctx context.Context) bool {
+	v, _ := ctx.Value(longTreeReadsKey{}).(bool)
+	return v
+}
+
 // noHooksDir is the core.hooksPath every Files git command runs with: an
 // empty directory termote owns, by absolute path. Not the null device: on
 // Windows that is NUL, a relative path git resolves against the worktree,
@@ -456,8 +474,11 @@ func (g *gitRunner) exec(ctx context.Context, c gitCall, o repoOverrides, args .
 		return nil, false, errNoHooksDir
 	}
 	timeout := g.timeout
-	if c.write {
+	switch {
+	case c.write:
 		ctx, timeout = context.WithoutCancel(ctx), g.writeTimeout
+	case c.heavy && longTreeReads(ctx):
+		timeout = g.writeTimeout
 	}
 	if c.heavy && c.tryOnly {
 		// It takes a slot only when another stays free for a client, and

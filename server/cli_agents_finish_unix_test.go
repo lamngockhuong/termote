@@ -160,6 +160,7 @@ func TestAgentsJobFinishRefusedByServer(t *testing.T) {
 		"finish_tab_busy":          "another pane of the job's tab runs a program",
 		"finish_needs_remove":      "termote agents job finish j1 --close --remove-worktree",
 		"finish_worktree_not_made": "the user finishes it in the PWA",
+		"finish_git_timeout":       "wait half a minute, then run the same command once more",
 		"input_busy":               "",
 	} {
 		s.set("POST /api/mux/jobs/j1/finish", answer(http.StatusConflict, `{"error":"refused","code":"`+code+`"}`))

@@ -346,7 +346,8 @@ each question's id across a compacted conversation, and the user can answer in t
   about the tabs it names, see Cleaning up; `(finish_tab_busy)` a tab runs a program or an agent,
   or may have a command typed at its prompt (the error names it): the user closes it;
   `(finish_worktree_shared)` another workspace works in the worktree: the user closes it; `(finish_needs_close)`, `(finish_needs_remove)` run it
-  with both flags; `(tab_confirm_required)` the user closes it in Herdr or the PWA.
+  with both flags; `(tab_confirm_required)` the user closes it in Herdr or the PWA;
+  `(finish_git_timeout)` git was slow, which passes: wait half a minute and run it once more.
 - `the server did not answer ... may have been made`: do not send again; `read` first to see
   whether it arrived.
 - `(agent_not_working)`: nothing to stop. `(agent_blocked)`: it waits on a dialog; show it with
