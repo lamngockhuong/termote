@@ -2477,14 +2477,12 @@ export default function App({
               <PlanLimitsChip
                 variant="full"
                 pollInterval={settings.pollInterval * 1000}
-                onOpenSettings={() => openSettings('planLimits')}
               />
             }
             railFooter={
               <PlanLimitsChip
                 variant="rail"
                 pollInterval={settings.pollInterval * 1000}
-                onOpenSettings={() => openSettings('planLimits')}
               />
             }
           />
@@ -2595,7 +2593,6 @@ export default function App({
                   <PlanLimitsChip
                     variant="header"
                     pollInterval={settings.pollInterval * 1000}
-                    onOpenSettings={() => openSettings('planLimits')}
                   />
                 )}
                 <HeaderUsageChip

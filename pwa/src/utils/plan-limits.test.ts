@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import type { OverviewAccount } from '../hooks/use-mux-api'
+import { type OverviewAccount, PlanLimitsError } from '../hooks/use-mux-api'
 import { tFor } from '../i18n/i18n-context'
 import {
   accountStale,
   PLAN_LIMITS_DOCS_URL,
   pickWindow,
+  planLimitsDocsUrl,
+  planLimitsErrorText,
   resetIn,
   resolvePlanLimitsMode,
   resolvePlanLimitsWindow,
@@ -74,6 +76,35 @@ describe('plan limits', () => {
       windows: [{ usedPercent: 60, windowMinutes: 43200 }],
     }
     expect(pickWindow(free, 'weekly', NOW)?.usedPercent).toBe(60)
+  })
+
+  it('takes the fullest of several windows of a kind', () => {
+    const two: OverviewAccount = {
+      key: 'y',
+      agent: 'claude',
+      windows: [
+        { usedPercent: 70, windowMinutes: 300, kind: 'session' },
+        { usedPercent: 20, windowMinutes: 300, kind: 'session' },
+      ],
+    }
+    expect(pickWindow(two, 'session', NOW)?.usedPercent).toBe(70)
+  })
+
+  it('links the docs in the page language', () => {
+    expect(planLimitsDocsUrl('vi')).toBe(PLAN_LIMITS_DOCS_URL.vi)
+    expect(planLimitsDocsUrl('en')).toBe(PLAN_LIMITS_DOCS_URL.en)
+  })
+
+  it('tells a refusal by its code, and nothing for a refresh too soon', () => {
+    expect(planLimitsErrorText(new PlanLimitsError('plan_limits_off'), t)).toBe(
+      'Reading the sign-ins for plan limits is off',
+    )
+    expect(
+      planLimitsErrorText(new PlanLimitsError('plan_limits_throttled'), t),
+    ).toBeNull()
+    expect(planLimitsErrorText(new Error('network'), t)).toBe(
+      'Plan limits could not be changed',
+    )
   })
 
   it('counts down to a reset', () => {

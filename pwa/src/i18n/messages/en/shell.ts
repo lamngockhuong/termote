@@ -468,7 +468,4 @@ export default {
   'shell.planLimits.confirmDir.body':
     "An agent in a pane runs with this directory, and any program in a pane can name one. Confirm only a directory you know: termote then reads the sign-in in it as it reads your default one's.",
   'shell.planLimits.confirmDir.confirm': 'Read this directory',
-  'shell.planLimits.empty':
-    "No plan limits yet. In Settings, turn on reading the sign-ins or Claude's status line.",
-  'shell.planLimits.openSettings': 'Open Settings',
 } as const

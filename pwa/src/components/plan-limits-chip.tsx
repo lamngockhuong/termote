@@ -1,6 +1,8 @@
 import { Gauge, RefreshCw } from 'lucide-react'
 import {
+  type CSSProperties,
   type KeyboardEvent,
+  type MouseEvent,
   useCallback,
   useEffect,
   useId,
@@ -12,7 +14,6 @@ import { useAgentOverview } from '../hooks/use-agent-overview'
 import {
   fetchPlanLimits,
   type OverviewAccount,
-  PlanLimitsError,
   type PlanLimitsStatus,
   refreshPlanLimits,
   setPlanLimitsConsent,
@@ -22,10 +23,10 @@ import { useT } from '../i18n/i18n-context'
 import {
   accountStale,
   pickWindow,
+  planLimitsErrorText,
   shownPercent,
   windowName,
 } from '../utils/plan-limits'
-import { errorKey } from '../utils/server-error'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { percentLabel, usageLevel } from '../utils/usage-format'
 import { AccountUsageStrip } from './account-usage-strip'
@@ -46,8 +47,6 @@ interface Props {
   variant: 'full' | 'rail' | 'header'
   // Milliseconds between reads of the overview (the session list's)
   pollInterval: number
-  // Opens Settings, for the popover's empty state
-  onOpenSettings?: () => void
 }
 
 // One account per agent for the chip: the fresh one with the fullest
@@ -68,52 +67,49 @@ function chipAccounts(accounts: readonly OverviewAccount[], now: number) {
 // opens a popover with every account's windows, a refresh, and the panes'
 // directories waiting for a confirm. Hidden when plan limits are off or no
 // account has any.
-export function PlanLimitsChip({
-  variant,
-  pollInterval,
-  onOpenSettings,
-}: Props) {
+export function PlanLimitsChip({ variant, pollInterval }: Props) {
   const { t } = useT()
   const { settings } = useSettings()
   const { accounts } = useAgentOverview(pollInterval)
   const mode = settings.planLimitsMode
-  const [open, setOpen] = useState(false)
-  const [rect, setRect] = useState<DOMRect | null>(null)
+  // Where the open popover hangs from; null while it is closed
+  const [anchor, setAnchor] = useState<DOMRect | null>(null)
+  const open = anchor !== null
   const buttonRef = useRef<HTMLButtonElement>(null)
   const now = Date.now()
   if (mode === 'off' || accounts.length === 0) return null
-  const shown = chipAccounts(accounts, now).map((a) => {
-    const w = pickWindow(a, settings.planLimitsWindow, now)
-    return { a, w, stale: accountStale(a, now) }
-  })
-  const worst = Math.max(
-    0,
-    ...shown.filter((s) => s.w && !s.stale).map((s) => s.w?.usedPercent ?? 0),
+  const shown = chipAccounts(accounts, now).map((a) => ({
+    a,
+    w: pickWindow(a, settings.planLimitsWindow, now),
+    stale: accountStale(a, now),
+  }))
+  // The agents with a window to show
+  const parts = shown.flatMap(({ a, w, stale }) => (w ? [{ a, w, stale }] : []))
+  const level = usageLevel(
+    Math.max(0, ...parts.filter((p) => !p.stale).map((p) => p.w.usedPercent)),
   )
-  const level = usageLevel(worst)
   const summary =
-    shown
-      .filter((s) => s.w)
-      .map((s) =>
+    parts
+      .map((p) =>
         t(
           mode === 'remaining'
             ? 'shell.planLimits.chipPartLeft'
             : 'shell.planLimits.chipPartUsed',
           {
-            agent: agentLabel(s.a.agent),
-            window: s.w ? windowName(s.w, t) : '',
-            percent: percentLabel(shownPercent(s.w?.usedPercent ?? 0, mode)),
+            agent: agentLabel(p.a.agent),
+            window: windowName(p.w, t),
+            percent: percentLabel(shownPercent(p.w.usedPercent, mode)),
           },
         ),
       )
       .join(', ') || t('shell.planLimits.chipNone')
   const label = t('shell.planLimits.chipLabel', { summary })
-  const toggle = () => {
-    setRect(buttonRef.current?.getBoundingClientRect() ?? null)
-    setOpen((v) => !v)
+  const toggle = (e: MouseEvent<HTMLButtonElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect()
+    setAnchor((a) => (a ? null : rect))
   }
   const close = () => {
-    setOpen(false)
+    setAnchor(null)
     buttonRef.current?.focus()
   }
 
@@ -151,13 +147,11 @@ export function PlanLimitsChip({
         className={`flex h-8 shrink-0 items-center gap-1.5 rounded-control border border-border bg-surface px-2 text-[12px] tabular-nums text-fg-muted hover:bg-surface-raised pointer-coarse:h-9 ${FOCUS_RING}`}
       >
         <Gauge size={14} aria-hidden="true" />
-        {shown
-          .filter((s) => s.w)
-          .map((s) => (
-            <span key={s.a.key} className={s.stale ? 'opacity-60' : ''}>
-              {percentLabel(shownPercent(s.w?.usedPercent ?? 0, mode))}
-            </span>
-          ))}
+        {parts.map((p) => (
+          <span key={p.a.key} className={p.stale ? 'opacity-60' : ''}>
+            {percentLabel(shownPercent(p.w.usedPercent, mode))}
+          </span>
+        ))}
       </button>
     ) : (
       <button
@@ -213,13 +207,12 @@ export function PlanLimitsChip({
   return (
     <>
       {button}
-      {open && (
+      {anchor && (
         <PlanLimitsPopover
           accounts={accounts}
-          anchor={rect}
+          anchor={anchor}
           placement={variant === 'header' ? 'below' : 'above'}
           onClose={close}
-          onOpenSettings={onOpenSettings}
         />
       )}
     </>
@@ -228,10 +221,9 @@ export function PlanLimitsChip({
 
 interface PopoverProps {
   accounts: readonly OverviewAccount[]
-  anchor: DOMRect | null
+  anchor: DOMRect
   placement: 'above' | 'below'
   onClose: () => void
-  onOpenSettings?: () => void
 }
 
 const FOCUSABLE =
@@ -244,7 +236,6 @@ function PlanLimitsPopover({
   anchor,
   placement,
   onClose,
-  onOpenSettings,
 }: PopoverProps) {
   const { t } = useT()
   const id = useId()
@@ -286,17 +277,12 @@ function PlanLimitsPopover({
       return
     }
     if (e.key !== 'Tab') return
-    const items = [
-      ...(panelRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []),
-    ]
-    if (items.length === 0) {
-      e.preventDefault()
-      return
-    }
+    // The Refresh button is always one of them
+    const items = [...e.currentTarget.querySelectorAll<HTMLElement>(FOCUSABLE)]
     const first = items[0]
     const last = items[items.length - 1]
     const active = document.activeElement
-    if (e.shiftKey && (active === first || active === panelRef.current)) {
+    if (e.shiftKey && (active === first || active === e.currentTarget)) {
       e.preventDefault()
       last.focus()
     } else if (!e.shiftKey && active === last) {
@@ -311,17 +297,14 @@ function PlanLimitsPopover({
     try {
       await refreshPlanLimits()
     } catch (err) {
-      const code = err instanceof PlanLimitsError ? err.code : ''
-      setError(
-        code && code !== 'plan_limits_throttled' ? t(errorKey(code)) : null,
-      )
+      setError(planLimitsErrorText(err, t))
     } finally {
       setRefreshing(false)
     }
   }
 
-  const style: React.CSSProperties = anchor
-    ? placement === 'above'
+  const style: CSSProperties =
+    placement === 'above'
       ? {
           left: Math.max(8, anchor.left),
           bottom: Math.max(8, window.innerHeight - anchor.top + 6),
@@ -330,7 +313,6 @@ function PlanLimitsPopover({
           right: Math.max(8, window.innerWidth - anchor.right),
           top: anchor.bottom + 6,
         }
-    : { left: 8, bottom: 8 }
   const full = status?.full ?? false
   const pending = status?.consent.pendingDirs ?? []
   return (
@@ -372,36 +354,30 @@ function PlanLimitsPopover({
           {error}
         </p>
       )}
-      {accounts.length > 0 ? (
-        <div className="[&>section]:mb-0 [&>section]:border-0 [&>section]:bg-transparent [&>section]:p-0 [&>section]:gap-3">
-          <AccountUsageStrip accounts={accounts} now={now} layout="stack" />
-        </div>
-      ) : (
-        <p className="m-0 text-fg-subtle">{t('shell.planLimits.empty')}</p>
-      )}
+      <div className="[&>section]:mb-0 [&>section]:border-0 [&>section]:bg-transparent [&>section]:p-0 [&>section]:gap-3">
+        <AccountUsageStrip accounts={accounts} now={now} layout="stack" />
+      </div>
       {pending.length > 0 && (
         <ul className="m-0 flex list-none flex-col gap-1.5 border-t border-border p-0 pt-2.5">
-          {pending.map((d) => (
+          {pending.map(({ key, agent, name }) => (
             <li
-              key={d.key}
+              key={key}
               data-testid="plan-limits-pending"
               className="flex min-w-0 items-center justify-between gap-2"
             >
               <span className="min-w-0 truncate text-fg-muted">
-                {d.name
+                {name
                   ? t('shell.planLimits.pending', {
-                      name: visibleUnsafe(d.name),
+                      name: visibleUnsafe(name),
                     })
                   : t('shell.planLimits.pendingHidden', {
-                      agent: agentLabel(d.agent),
+                      agent: agentLabel(agent),
                     })}
               </span>
-              {full && d.name && (
+              {full && name && (
                 <button
                   type="button"
-                  onClick={() =>
-                    setConfirmDir({ key: d.key, name: d.name ?? '' })
-                  }
+                  onClick={() => setConfirmDir({ key: key, name: name })}
                   className={`h-7 shrink-0 rounded-control border border-border px-2 text-fg hover:bg-surface-raised ${FOCUS_RING}`}
                 >
                   {t('shell.planLimits.confirm')}
@@ -411,47 +387,25 @@ function PlanLimitsPopover({
           ))}
         </ul>
       )}
-      {accounts.length === 0 && onOpenSettings && (
-        <button
-          type="button"
-          onClick={() => {
-            onClose()
-            onOpenSettings()
+      {confirmDir && (
+        <ConfirmDialog
+          isOpen
+          title={t('shell.planLimits.confirmDir.title', {
+            name: visibleUnsafe(confirmDir.name),
+          })}
+          confirmLabel={t('shell.planLimits.confirmDir.confirm')}
+          defaultAction="cancel"
+          onCancel={() => setConfirmDir(null)}
+          onConfirm={() => {
+            setConfirmDir(null)
+            setPlanLimitsConsent(true, [confirmDir.key])
+              .then(setStatus)
+              .catch((err) => setError(planLimitsErrorText(err, t)))
           }}
-          className={`h-8 self-start rounded-control border border-border px-2.5 text-fg hover:bg-surface-raised ${FOCUS_RING}`}
         >
-          {t('shell.planLimits.openSettings')}
-        </button>
+          {t('shell.planLimits.confirmDir.body')}
+        </ConfirmDialog>
       )}
-      <ConfirmDialog
-        isOpen={!!confirmDir}
-        title={t('shell.planLimits.confirmDir.title', {
-          name: visibleUnsafe(confirmDir?.name ?? ''),
-        })}
-        confirmLabel={t('shell.planLimits.confirmDir.confirm')}
-        defaultAction="cancel"
-        onCancel={() => setConfirmDir(null)}
-        onConfirm={() => {
-          const key = confirmDir?.key
-          setConfirmDir(null)
-          if (!key) return
-          setPlanLimitsConsent(true, [key])
-            .then(setStatus)
-            .catch((err) =>
-              setError(
-                t(
-                  errorKey(
-                    err instanceof PlanLimitsError
-                      ? err.code
-                      : 'plan_limits_failed',
-                  ),
-                ),
-              ),
-            )
-        }}
-      >
-        {t('shell.planLimits.confirmDir.body')}
-      </ConfirmDialog>
     </div>
   )
 }

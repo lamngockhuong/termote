@@ -1,6 +1,12 @@
-import type { OverviewAccount, UsageWindow } from '../hooks/use-mux-api'
+import {
+  type OverviewAccount,
+  PlanLimitsError,
+  type UsageWindow,
+} from '../hooks/use-mux-api'
+import type { Locale } from '../i18n'
 import type { MessageKey } from '../i18n/messages/en'
 import type { Translate } from '../i18n/translate'
+import { errorKey } from './server-error'
 import { visibleUnsafe } from './unsafe-chars'
 import { USAGE_STALE_MS, windowLabel, windowRunning } from './usage-format'
 
@@ -121,4 +127,20 @@ export function resetIn(
 export const PLAN_LIMITS_DOCS_URL = {
   en: 'https://termote.ohnice.app/usage/overview/#plan-limits',
   vi: 'https://termote.ohnice.app/vi/usage/overview/#plan-limits',
+}
+
+// The docs section in the page's language
+export function planLimitsDocsUrl(locale: Locale): string {
+  return PLAN_LIMITS_DOCS_URL[locale === 'vi' ? 'vi' : 'en']
+}
+
+// What a refused plan limits write tells the user: errors.<code>, the
+// generic failure for anything but a coded refusal, nothing for a refresh
+// asked again too soon (the numbers shown are a minute old at most).
+export function planLimitsErrorText(
+  err: unknown,
+  t: Translate<MessageKey>,
+): string | null {
+  const code = err instanceof PlanLimitsError ? err.code : 'plan_limits_failed'
+  return code === 'plan_limits_throttled' ? null : t(errorKey(code))
 }

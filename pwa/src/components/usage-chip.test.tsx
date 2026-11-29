@@ -9,6 +9,7 @@ vi.mock('../hooks/use-mux-api', async (orig) => ({
 }))
 
 import { OVERVIEW_POLL } from '../hooks/use-agent-overview'
+import { writeSettingsPatch } from '../hooks/use-settings'
 import { HeaderUsageChip, UsageChip, usageParts } from './usage-chip'
 
 const NOW = Date.parse('2026-10-14T01:05:00.000Z')
@@ -31,6 +32,24 @@ const pane = (over: Partial<OverviewPane> = {}): OverviewPane => ({
     exact: true,
   },
   ...over,
+})
+
+describe('UsageChip in remaining mode', () => {
+  afterEach(() => writeSettingsPatch({ planLimitsMode: 'used' }))
+  it('says the share left of a limit', () => {
+    writeSettingsPatch({ planLimitsMode: 'remaining' })
+    vi.setSystemTime(NOW)
+    render(
+      <UsageChip
+        pane={pane({ accountKey: 'k1' })}
+        accounts={[ACCOUNT]}
+        isMobile={false}
+      />,
+    )
+    expect(screen.getByRole('note')).toHaveTextContent('ctx 72% · 7d 5% left')
+    expect(screen.getByRole('note')).toHaveAttribute('data-level', 'danger')
+    vi.useRealTimers()
+  })
 })
 
 describe('usageParts', () => {

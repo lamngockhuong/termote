@@ -401,6 +401,23 @@ describe('SettingsModal', () => {
     expect(onUpdateSetting).toHaveBeenCalledWith('sidebarLayout', 'compact')
   })
 
+  it('picks how plan limits show, and the window of the sidebar chip', () => {
+    const { onUpdateSetting } = renderModal()
+    fireEvent.click(
+      within(screen.getByRole('radiogroup', { name: 'Plan limits' })).getByRole(
+        'radio',
+        { name: 'Remaining' },
+      ),
+    )
+    expect(onUpdateSetting).toHaveBeenCalledWith('planLimitsMode', 'remaining')
+    fireEvent.click(
+      within(
+        screen.getByRole('radiogroup', { name: 'Limit in the sidebar' }),
+      ).getByRole('radio', { name: 'Session' }),
+    )
+    expect(onUpdateSetting).toHaveBeenCalledWith('planLimitsWindow', 'session')
+  })
+
   it('picks where the toolbar goes', () => {
     const { onUpdateSetting } = renderModal()
     const position = screen.getByRole('radiogroup', {

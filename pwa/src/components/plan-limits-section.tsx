@@ -2,15 +2,13 @@ import { useCallback, useEffect, useState } from 'react'
 import { agentLabel } from '../chat-agents'
 import {
   fetchPlanLimits,
-  PlanLimitsError,
   type PlanLimitsStatus,
   setPlanLimitsConsent,
   setPlanLimitsStatusline,
 } from '../hooks/use-mux-api'
 import { useT } from '../i18n/i18n-context'
 import { formatAgo } from '../utils/format-ago'
-import { PLAN_LIMITS_DOCS_URL } from '../utils/plan-limits'
-import { errorKey } from '../utils/server-error'
+import { planLimitsDocsUrl, planLimitsErrorText } from '../utils/plan-limits'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { ConfirmDialog } from './ui/confirm-dialog'
 import { Switch } from './ui/switch'
@@ -41,14 +39,7 @@ export function PlanLimitsSection() {
   }, [])
   useEffect(() => load(), [load])
 
-  const fail = (err: unknown) =>
-    setError(
-      t(
-        errorKey(
-          err instanceof PlanLimitsError ? err.code : 'plan_limits_failed',
-        ),
-      ),
-    )
+  const fail = (err: unknown) => setError(planLimitsErrorText(err, t))
 
   const setConsent = async (on: boolean) => {
     setBusy(true)
@@ -155,7 +146,7 @@ export function PlanLimitsSection() {
         </p>
       ))}
       <a
-        href={PLAN_LIMITS_DOCS_URL[locale === 'vi' ? 'vi' : 'en']}
+        href={planLimitsDocsUrl(locale)}
         target="_blank"
         rel="noreferrer"
         className="self-start text-[12px] text-accent underline-offset-2 hover:underline"
@@ -194,7 +185,7 @@ export function PlanLimitsSection() {
             <li>{t('settings.planLimitsConsent.risk.panes')}</li>
           </ul>
           <a
-            href={PLAN_LIMITS_DOCS_URL[locale === 'vi' ? 'vi' : 'en']}
+            href={planLimitsDocsUrl(locale)}
             target="_blank"
             rel="noreferrer"
             className="self-start text-accent underline-offset-2 hover:underline"

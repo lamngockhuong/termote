@@ -422,7 +422,4 @@ export default {
   'shell.planLimits.confirmDir.body':
     'Agent trong một pane đang chạy với thư mục này, và bất kỳ chương trình nào trong pane cũng tự khai báo được thư mục. Chỉ đồng ý với thư mục bạn biết: sau đó termote đọc thông tin đăng nhập trong đó như với thư mục mặc định.',
   'shell.planLimits.confirmDir.confirm': 'Đọc thư mục này',
-  'shell.planLimits.empty':
-    'Chưa có giới hạn gói nào. Trong Cài đặt, hãy bật đọc đăng nhập hoặc status line của Claude.',
-  'shell.planLimits.openSettings': 'Mở Cài đặt',
 } satisfies Translation<typeof en>

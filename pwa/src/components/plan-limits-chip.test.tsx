@@ -30,6 +30,7 @@ vi.mock('../hooks/use-agent-overview', () => ({
   }),
 }))
 
+import { PlanLimitsError } from '../hooks/use-mux-api'
 import { writeSettingsPatch } from '../hooks/use-settings'
 import { PlanLimitsChip } from './plan-limits-chip'
 
@@ -98,6 +99,7 @@ afterEach(() => {
 })
 
 const chip = () => screen.getByTestId('plan-limits-chip')
+const popover = () => screen.queryByRole('dialog', { name: 'Plan limits' })
 
 describe('PlanLimitsChip', () => {
   it("shows each agent's weekly window used, coloured by the fullest", () => {
@@ -193,6 +195,134 @@ describe('PlanLimitsChip', () => {
       ),
     )
     expect(mockConsent).toHaveBeenCalledWith(true, ['p1'])
+  })
+
+  it('dims a stale account and leaves out an agent without one', async () => {
+    overview.accounts = [{ ...CLAUDE, updatedAt: at(-3_600_000) }]
+    for (const variant of ['full', 'header'] as const) {
+      const { unmount } = render(
+        <PlanLimitsChip variant={variant} pollInterval={5000} />,
+      )
+      expect(chip()).toHaveAccessibleName(
+        'Plan limits: Claude Code Weekly 92% used',
+      )
+      // A stale number colours nothing
+      expect(chip()).toHaveAttribute('data-level', 'normal')
+      expect(chip().querySelector('.opacity-60')).not.toBeNull()
+      unmount()
+    }
+  })
+
+  it('says when no window is running', () => {
+    overview.accounts = [{ ...CODEX, windows: [] }]
+    render(<PlanLimitsChip variant="full" pollInterval={5000} />)
+    expect(chip()).toHaveAccessibleName('Plan limits: no numbers yet')
+    expect(chip()).toHaveTextContent('—')
+  })
+
+  it('closes on a tap outside, not inside, nor while a confirm is open', async () => {
+    mockFetch.mockResolvedValue(
+      STATUS({
+        pendingDirs: [
+          { key: 'p1', agent: 'claude', name: '/home/u/work-claude' },
+        ],
+      }),
+    )
+    render(<PlanLimitsChip variant="full" pollInterval={5000} />)
+    await act(async () => fireEvent.click(chip()))
+    const pop = screen.getByRole('dialog', { name: 'Plan limits' })
+    fireEvent.pointerDown(pop)
+    expect(popover()).not.toBeNull()
+    const row = await screen.findByTestId('plan-limits-pending')
+    await act(async () =>
+      fireEvent.click(within(row).getByRole('button', { name: 'Confirm' })),
+    )
+    fireEvent.pointerDown(document.body)
+    expect(popover()).not.toBeNull()
+    await act(async () =>
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' })),
+    )
+    expect(mockConsent).not.toHaveBeenCalled()
+    fireEvent.pointerDown(document.body)
+    expect(popover()).toBeNull()
+    // The chip toggles it too
+    await act(async () => fireEvent.click(chip()))
+    await act(async () => fireEvent.click(chip()))
+    expect(popover()).toBeNull()
+  })
+
+  it('wraps Tab and Shift+Tab around the popover', async () => {
+    mockFetch.mockResolvedValue(
+      STATUS({
+        pendingDirs: [
+          { key: 'p1', agent: 'claude', name: '/home/u/work-claude' },
+        ],
+      }),
+    )
+    render(<PlanLimitsChip variant="full" pollInterval={5000} />)
+    await act(async () => fireEvent.click(chip()))
+    const pop = screen.getByRole('dialog', { name: 'Plan limits' })
+    const confirm = await within(pop).findByRole('button', { name: 'Confirm' })
+    const refresh = within(pop).getByRole('button', { name: 'Refresh' })
+    confirm.focus()
+    fireEvent.keyDown(pop, { key: 'Tab' })
+    expect(refresh).toHaveFocus()
+    fireEvent.keyDown(pop, { key: 'Tab', shiftKey: true })
+    expect(confirm).toHaveFocus()
+    // A key it does not handle changes nothing
+    fireEvent.keyDown(pop, { key: 'a' })
+    expect(confirm).toHaveFocus()
+    // Inside, Tab and Shift+Tab are the browser's
+    fireEvent.keyDown(pop, { key: 'Tab', shiftKey: true })
+    expect(confirm).toHaveFocus()
+    refresh.focus()
+    fireEvent.keyDown(pop, { key: 'Tab' })
+    expect(refresh).toHaveFocus()
+    // From the panel itself, Shift+Tab goes to the last
+    pop.focus()
+    fireEvent.keyDown(pop, { key: 'Tab', shiftKey: true })
+    expect(confirm).toHaveFocus()
+  })
+
+  it('says why a refresh or a confirm failed, and nothing when the status cannot be read', async () => {
+    mockRefresh.mockRejectedValue(new PlanLimitsError('plan_limits_off'))
+    render(<PlanLimitsChip variant="full" pollInterval={5000} />)
+    await act(async () => fireEvent.click(chip()))
+    const pop = screen.getByRole('dialog', { name: 'Plan limits' })
+    await act(async () =>
+      fireEvent.click(within(pop).getByRole('button', { name: 'Refresh' })),
+    )
+    expect(within(pop).getByRole('alert')).toHaveTextContent(
+      'Reading the sign-ins for plan limits is off',
+    )
+    cleanup()
+    mockFetch.mockResolvedValue(
+      STATUS({
+        pendingDirs: [
+          { key: 'p1', agent: 'claude', name: '/home/u/work-claude' },
+        ],
+      }),
+    )
+    mockConsent.mockRejectedValue(new Error('network'))
+    render(<PlanLimitsChip variant="full" pollInterval={5000} />)
+    await act(async () => fireEvent.click(chip()))
+    const row = await screen.findByTestId('plan-limits-pending')
+    await act(async () =>
+      fireEvent.click(within(row).getByRole('button', { name: 'Confirm' })),
+    )
+    await act(async () =>
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Read this directory' }),
+      ),
+    )
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Plan limits could not be changed',
+    )
+    cleanup()
+    mockFetch.mockRejectedValue(new Error('down'))
+    render(<PlanLimitsChip variant="full" pollInterval={5000} />)
+    await act(async () => fireEvent.click(chip()))
+    expect(screen.queryByTestId('plan-limits-pending')).toBeNull()
   })
 
   it('shows a view-only device the pending directory without a path or a confirm', async () => {

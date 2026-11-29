@@ -160,6 +160,72 @@ describe('PlanLimitsSection', () => {
     )
   })
 
+  it('names an unknown OS as the server does, and the last status line report', async () => {
+    mockFetch.mockResolvedValue(
+      status({
+        os: 'freebsd',
+        statusline: {
+          available: true,
+          installed: [{ key: 'c', agent: 'claude' }],
+          lastAt: new Date(Date.now() - 120_000).toISOString(),
+        },
+      }),
+    )
+    render(<PlanLimitsSection />)
+    expect(await screen.findByText(/Last report 2 min ago/)).toBeInTheDocument()
+    await clickSwitch('Read the sign-ins for plan limits')
+    expect(screen.getByTestId('plan-limits-consent')).toHaveTextContent(
+      '(freebsd)',
+    )
+    await act(async () =>
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' })),
+    )
+    expect(mockConsent).not.toHaveBeenCalled()
+  })
+
+  it('cancels the status line, and names a dir the server did not', async () => {
+    mockFetch.mockResolvedValue(status())
+    render(<PlanLimitsSection />)
+    await clickSwitch("Read Claude's limits from its status line")
+    await act(async () =>
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' })),
+    )
+    expect(mockStatusline).not.toHaveBeenCalled()
+    cleanup()
+    mockFetch.mockResolvedValue(
+      status({
+        statusline: {
+          available: true,
+          installed: [{ key: 'c', agent: 'claude' }],
+        },
+      }),
+    )
+    mockStatusline.mockResolvedValue([{ key: 'c', outcome: 'changed' }])
+    render(<PlanLimitsSection />)
+    await clickSwitch("Read Claude's limits from its status line")
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Not put back in :',
+    )
+  })
+
+  it('shows a failed consent, and nothing when the state cannot be read', async () => {
+    mockFetch.mockResolvedValue(status())
+    mockConsent.mockRejectedValue(new PlanLimitsError('plan_limits_off'))
+    render(<PlanLimitsSection />)
+    await clickSwitch('Read the sign-ins for plan limits')
+    await act(async () =>
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Read the sign-ins' }),
+      ),
+    )
+    expect(await screen.findByRole('alert')).toHaveTextContent('is off')
+    cleanup()
+    mockFetch.mockRejectedValue(new Error('down'))
+    const { container } = render(<PlanLimitsSection />)
+    await act(async () => {})
+    expect(container).toBeEmptyDOMElement()
+  })
+
   it('locks the status line with its reason, and shows a refusal by its code', async () => {
     mockFetch.mockResolvedValue(
       status({
