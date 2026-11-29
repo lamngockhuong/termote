@@ -67,6 +67,7 @@ const SETTINGS: Settings = {
   sidebarLayout: 'detailed',
   sortBlockedFirst: false,
   markdownPreview: true,
+  markdownOutline: true,
   tablePreview: true,
   svgPreview: false,
   drawingPreview: true,

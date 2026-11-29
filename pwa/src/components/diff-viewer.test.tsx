@@ -1,4 +1,11 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   type ChangeEntry,
@@ -295,6 +302,20 @@ describe('DiffViewer: Markdown preview', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Preview' }))
     expect(await screen.findByTestId('diff')).toBeInTheDocument()
+  })
+
+  it('offers the outline only while the preview shows', async () => {
+    mockContent.mockResolvedValue(content('# Now\n\n## Then'))
+    show({ entry: MD, path: 'docs/a.md' })
+    await screen.findByTestId('diff')
+    expect(screen.queryByRole('button', { name: 'Outline' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Outline' }))
+    const nav = screen.getByRole('navigation', { name: 'Outline' })
+    expect(within(nav).getAllByRole('button')).toHaveLength(2)
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }))
+    await screen.findByTestId('diff')
+    expect(screen.queryByRole('button', { name: 'Outline' })).toBeNull()
   })
 
   it('keeps the preview and its scroll while it is read again', async () => {

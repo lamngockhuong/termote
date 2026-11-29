@@ -395,6 +395,9 @@ export default {
   'files.viewer.image': 'Image',
   'files.viewer.showSource': 'Show the source',
   'files.viewer.showPreview': 'Show the preview',
+  'files.viewer.outline': 'Outline',
+  'files.viewer.showOutline': 'Show the outline',
+  'files.viewer.hideOutline': 'Hide the outline',
   'files.viewer.showImage': 'Show as an image',
   'files.viewer.comment': 'Comment on lines',
   'files.viewer.commentTitle': 'Comment on the lines selected',
@@ -509,6 +512,7 @@ export default {
   'files.markdown.unavailable': 'unavailable',
   'files.markdown.frontMatter': 'front matter',
   'files.markdown.headingMissing': 'Heading not found',
+  'files.markdown.outline': 'Outline',
   // A table of a Markdown preview (components/markdown-table.tsx); {name}
   // is a column's header text, or the file's name in .title
   'files.markdown.table.tools': 'Table tools',

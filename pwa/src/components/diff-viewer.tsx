@@ -50,11 +50,13 @@ import {
   HeaderActions,
   LazyMarkdownPreview,
   LazyTablePreview,
+  outlineAction,
   PREVIEW_MAX_BYTES,
   SensitiveConfirm,
 } from './file-viewer'
 import { ImageCompare } from './image-compare'
 import { LineCommentBar, LineGutterButton } from './line-comment-bar'
+import type { OutlineControl } from './markdown-outline'
 import { ViewMessage } from './pane-dir-header'
 import { Banner } from './ui/banner'
 import { IconButton } from './ui/button'
@@ -189,6 +191,8 @@ export function DiffViewer({
   // The working tree's version of a changed Markdown or CSV/TSV file,
   // rendered
   const [preview, setPreview] = useState(false)
+  // The outline of the Markdown preview, for the header's button
+  const [outline, setOutline] = useState<OutlineControl | null>(null)
   // Where the diff is scrolled to: the diff read again starts there
   const scrolled = useRef(scrollTop)
   // What of the entry the diff depends on
@@ -314,6 +318,7 @@ export function DiffViewer({
       pressed: previewing,
       onClick: () => setPreview((v) => !v),
     })
+  if (previewing && outline) extras.push(outlineAction(outline, t))
   if (svg)
     extras.push({
       label: t('files.viewer.image'),
@@ -402,6 +407,7 @@ export function DiffViewer({
           wrap={wrap}
           onFollow={onFollow}
           notify={notify}
+          onOutline={setOutline}
         />
       )}
       {shown.kind === 'image' && (
@@ -473,6 +479,7 @@ function WorkingTreePreview({
   wrap,
   onFollow,
   notify,
+  onOutline,
 }: {
   paneId: string
   root?: string
@@ -482,6 +489,7 @@ function WorkingTreePreview({
   wrap: boolean
   onFollow: (target: LinkPath) => void
   notify: (message: string) => void
+  onOutline: (control: OutlineControl | null) => void
 }) {
   const { t } = useT()
   const [content, setContent] = useState<Content>({ kind: 'loading' })
@@ -537,6 +545,7 @@ function WorkingTreePreview({
       wrap={wrap}
       onFollow={onFollow}
       notify={notify}
+      onOutline={onOutline}
     />
   )
 }

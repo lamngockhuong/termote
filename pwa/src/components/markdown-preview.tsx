@@ -7,9 +7,11 @@ import {
   useLayoutEffect,
   useMemo,
   useRef,
+  useState,
 } from 'react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import { useElementWidth } from '../hooks/use-element-width'
 import { useLongPress } from '../hooks/use-long-press'
 import {
   type Anchor,
@@ -18,6 +20,7 @@ import {
   orderAnchors,
   type SyncSide,
 } from '../hooks/use-scroll-sync'
+import { useSettings } from '../hooks/use-settings'
 import { useT } from '../i18n/i18n-context'
 import {
   findAnchor,
@@ -36,6 +39,13 @@ import {
 import { exportName } from '../utils/mermaid-export'
 import { LINK, PROSE } from '../utils/prose'
 import { CodeFence, FencedCode } from './fenced-code'
+import {
+  activeHeading,
+  MarkdownOutline,
+  type OutlineControl,
+  type OutlineHeading,
+  readHeadings,
+} from './markdown-outline'
 import { PreviewContext, type PreviewCtx } from './markdown-preview-context'
 import { MdTable, MdTd, MdTh } from './markdown-table'
 
@@ -72,7 +82,22 @@ interface Props {
   // Given how to read and set the line at its top, by the lines its blocks
   // start on (a draft being edited); null once it is gone
   onSyncSide?: (side: SyncSide | null) => void
+  // Told how to show or hide the outline of its headings (the viewer's
+  // header button), null while it lists fewer than two
+  onOutline?: (control: OutlineControl | null) => void
 }
+
+// Narrower than this, the outline shows over the preview, opened by hand,
+// instead of beside it
+const OUTLINE_MIN_WIDTH = 768
+
+// Both lists of headings the same (a draft retyped without changing one)
+const sameHeadings = (a: OutlineHeading[], b: OutlineHeading[]) =>
+  a.length === b.length &&
+  a.every(
+    (h, i) =>
+      h.id === b[i].id && h.level === b[i].level && h.text === b[i].text,
+  )
 
 // How long a diagram drawn late may still move the start back into place
 const RESTORE_FOR = 10_000
@@ -239,9 +264,11 @@ export default function MarkdownPreview({
   editing = false,
   followScrollTop,
   onSyncSide,
+  onOutline,
 }: Props) {
   const { t } = useT()
   const ref = useRef<HTMLDivElement>(null)
+  const outer = useRef<HTMLDivElement>(null)
   const { frontMatter, body, lines } = useMemo(
     () => splitFrontMatter(text),
     [text],
@@ -327,6 +354,89 @@ export default function MarkdownPreview({
     return () => onSyncSide(null)
   }, [])
 
+  // The outline of the headings: beside the preview where there is room
+  // (shown as the setting says), else over it while opened
+  const { settings, updateSetting } = useSettings()
+  const roomy = useElementWidth(outer) >= OUTLINE_MIN_WIDTH
+  const [overlayOpen, setOverlayOpen] = useState(false)
+  const [headings, setHeadings] = useState<OutlineHeading[]>([])
+  const [active, setActive] = useState<string>()
+  const listed = headings.length >= 2
+  const column = listed && roomy && settings.markdownOutline
+  const overlay = listed && !roomy && overlayOpen
+  const outlineShown = column || overlay
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: read again when the text rendered changes
+  useLayoutEffect(() => {
+    const next = readHeadings(box())
+    setHeadings((prev) => (sameHeadings(prev, next) ? prev : next))
+  }, [body])
+
+  // The heading being read, followed while the outline shows
+  // biome-ignore lint/correctness/useExhaustiveDependencies: box is the scroller, the same for the preview's life
+  useEffect(() => {
+    if (!outlineShown) return
+    const el = box()
+    let frame = 0
+    const update = () => {
+      frame = 0
+      setActive(activeHeading(el, headings))
+    }
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(update)
+    }
+    update()
+    el.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      el.removeEventListener('scroll', onScroll)
+      cancelAnimationFrame(frame)
+    }
+  }, [outlineShown, headings])
+
+  const toggle = () => {
+    if (roomy) updateSetting('markdownOutline', !settings.markdownOutline)
+    else setOverlayOpen((o) => !o)
+  }
+  const toggleOutline = useRef(toggle)
+  toggleOutline.current = toggle
+  // biome-ignore lint/correctness/useExhaustiveDependencies: onOutline is the viewer's state setter
+  useEffect(() => {
+    onOutline?.(
+      listed
+        ? {
+            count: headings.length,
+            shown: outlineShown,
+            toggle: () => toggleOutline.current(),
+          }
+        : null,
+    )
+  }, [listed, headings.length, outlineShown])
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only when it goes
+  useEffect(() => () => onOutline?.(null), [])
+
+  const closeOverlay = () => {
+    setOverlayOpen(false)
+    box().focus({ preventScroll: true })
+  }
+
+  // Parsed again only when the text does, not when the outline changes
+  const rendered = useMemo(
+    () => (
+      <Markdown
+        remarkPlugins={[remarkGfm, detailsBlocks, tableCellTags, htmlAsText]}
+        rehypePlugins={
+          editing
+            ? [rehypeHeadingIds, rehypeMermaidIndex, [rehypeSourceLines, lines]]
+            : [rehypeHeadingIds, rehypeMermaidIndex]
+        }
+        components={COMPONENTS}
+      >
+        {body}
+      </Markdown>
+    ),
+    [body, editing, lines],
+  )
+
   const ctx: PreviewCtx = {
     path,
     wrap,
@@ -345,47 +455,45 @@ export default function MarkdownPreview({
 
   return (
     <PreviewContext.Provider value={ctx}>
-      <div
-        ref={ref}
-        className="min-h-0 flex-1 overflow-auto bg-bg"
-        data-testid="markdown-preview"
-        data-native-menu
-        data-scroll-restore={editing ? undefined : ''}
-        // Focused when the editor hides (MarkdownEditLayout)
-        tabIndex={editing ? -1 : undefined}
-      >
-        <div className={PROSE}>
-          {frontMatter !== undefined && (
-            <FencedCode
-              text={frontMatter}
-              lang="yaml"
-              label={t('files.markdown.frontMatter')}
-              wrap={wrap}
-              notify={notify}
-              dataLine={editing ? 1 : undefined}
-            />
-          )}
-          <Markdown
-            remarkPlugins={[
-              remarkGfm,
-              detailsBlocks,
-              tableCellTags,
-              htmlAsText,
-            ]}
-            rehypePlugins={
-              editing
-                ? [
-                    rehypeHeadingIds,
-                    rehypeMermaidIndex,
-                    [rehypeSourceLines, lines],
-                  ]
-                : [rehypeHeadingIds, rehypeMermaidIndex]
-            }
-            components={COMPONENTS}
-          >
-            {body}
-          </Markdown>
+      <div ref={outer} className="relative flex min-h-0 min-w-0 flex-1">
+        <div
+          ref={ref}
+          className="min-h-0 min-w-0 flex-1 overflow-auto bg-bg"
+          data-testid="markdown-preview"
+          data-native-menu
+          data-scroll-restore={editing ? undefined : ''}
+          // Focused when the editor hides (MarkdownEditLayout)
+          tabIndex={editing ? -1 : undefined}
+          // A tap on the text closes the outline over it
+          onPointerDown={overlay ? () => setOverlayOpen(false) : undefined}
+        >
+          <div className={PROSE}>
+            {frontMatter !== undefined && (
+              <FencedCode
+                text={frontMatter}
+                lang="yaml"
+                label={t('files.markdown.frontMatter')}
+                wrap={wrap}
+                notify={notify}
+                dataLine={editing ? 1 : undefined}
+              />
+            )}
+            {rendered}
+          </div>
         </div>
+        {outlineShown && (
+          <MarkdownOutline
+            headings={headings}
+            active={active}
+            overlay={overlay}
+            onClose={closeOverlay}
+            onPick={(id) => {
+              scrollTo(id)
+              setActive(id)
+              if (overlay) closeOverlay()
+            }}
+          />
+        )}
       </div>
     </PreviewContext.Provider>
   )

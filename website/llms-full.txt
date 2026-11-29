@@ -2028,6 +2028,8 @@ Besides text, [Files](/usage/files/) shows some kinds of file as what they are: 
 
 A Markdown file (`.md`, `.markdown`, `.mdx`) opens rendered: headings, lists, tables (they scroll sideways on a phone), task lists, footnotes and code. The eye button in its bar switches between the preview and the source; the choice is remembered on this device. A Markdown file over 256 KiB opens as its source, with a note that it is too large to preview.
 
+* **Outline**: a file with two headings or more has an outline button in its bar. With room for it (768 px or more), the outline of the headings shows beside the preview, indented by level, the heading you are reading marked; the button hides it, and that choice is remembered on this device. Narrower (a phone, a side panel, the preview beside the editor), the button opens the outline over the preview: picking a heading, Escape or a tap on the text closes it. Picking a heading scrolls to it, opening a `<details>` block it is in.
+
 * **Code blocks** are highlighted in the language named after the opening fence (` ```ts `, ` ```bash `, ` ```go `…), with a button to copy the block. A block in a language not covered is shown as plain text. The wrap button wraps code blocks too.
 
 * **Tables** have tools above them (shown on hover with a mouse, always on a touch screen): **Expand** stops the table wrapping to the preview’s width, **Show cells in full** turns off cutting tall cells to a few lines (with it on, click a cut cell to open its whole row, again to close it), and **Open table full screen** shows it over the whole app (Back, Escape or X closes it). The × beside a header hides that column, and the eye button with a count brings the hidden ones back; drag the right edge of a header (or focus it and press the arrow keys) to resize the column. Expanded and collapsed keep widths of their own. All of it is remembered on this device per file and header row.
@@ -2055,7 +2057,7 @@ Links:
 * A link to a missing file says `Not found`. A link that leaves the root, or that uses another scheme than `http`/`https` (`javascript:`, `file:`, `data:`), is shown as plain text.
 * `http`/`https` links open in a new tab; hovering shows the site they go to.
 
-In **Changes**, a changed Markdown file has the same eye button over its diff: it shows the current version of the file, rendered with the same rules. A deleted file has no preview. Its links open in Files.
+In **Changes**, a changed Markdown file has the same eye button over its diff: it shows the current version of the file, rendered with the same rules, with its outline. A deleted file has no preview. Its links open in Files.
 
 ## CSV and TSV as a Table
 

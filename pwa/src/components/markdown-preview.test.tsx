@@ -1,4 +1,11 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ThemeProvider } from '../contexts/theme-context'
 import type { Token } from '../utils/highlight'
@@ -423,7 +430,8 @@ describe('MarkdownPreview: links', () => {
 })
 
 describe('MarkdownPreview: start kept while diagrams draw', () => {
-  // Reports a size change of the observed content, on demand
+  // Reports a size change of the observed content, on demand (the width
+  // of the box around the preview, measured for its outline, is not it)
   let resize: (() => void) | null = null
   let observed: Element | null = null
   beforeEach(() => {
@@ -433,6 +441,8 @@ describe('MarkdownPreview: start kept while diagrams draw', () => {
       class {
         constructor(private cb: () => void) {}
         observe(el: Element) {
+          if (!el.parentElement?.matches('[data-testid="markdown-preview"]'))
+            return
           observed = el
           resize = () => this.cb()
         }
@@ -638,5 +648,187 @@ describe('MarkdownPreview: lines of a draft', () => {
     expect(box.scrollTop).toBe(300)
     view.unmount()
     expect(onSyncSide).toHaveBeenLastCalledWith(null)
+  })
+})
+
+describe('MarkdownPreview: outline', () => {
+  const DOC = '# Guide\n\ntext\n\n## Install\n\n### Linux\n\n## Use'
+  // The width of the box around the preview, as measured
+  let width = 0
+  beforeEach(() => {
+    localStorage.clear()
+    width = 0
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private cb: (entries: unknown[]) => void) {}
+        observe() {
+          this.cb([{ contentRect: { width } }])
+        }
+        disconnect() {}
+      },
+    )
+  })
+
+  const lastControl = (fn: ReturnType<typeof vi.fn>) =>
+    fn.mock.calls[fn.mock.calls.length - 1][0]
+  const outline = () => screen.queryByRole('navigation', { name: 'Outline' })
+
+  it('offers no outline for fewer than two headings', () => {
+    const onOutline = vi.fn()
+    width = 1000
+    show('# Only\n\ntext', { onOutline })
+    expect(onOutline).toHaveBeenCalled()
+    expect(lastControl(onOutline)).toBeNull()
+    expect(outline()).toBeNull()
+  })
+
+  it('shows beside a wide preview by default, indented by level; hidden by its button, the choice kept', () => {
+    const onOutline = vi.fn()
+    width = 1000
+    show(DOC, { onOutline })
+    expect(lastControl(onOutline)).toMatchObject({ count: 4, shown: true })
+    const nav = outline() as HTMLElement
+    const items = within(nav).getAllByRole('button')
+    expect(items.map((b) => b.textContent)).toEqual([
+      'Guide',
+      'Install',
+      'Linux',
+      'Use',
+    ])
+    expect(items[0]).toHaveStyle({ paddingLeft: '12px' })
+    expect(items[2]).toHaveStyle({ paddingLeft: '36px' })
+
+    act(() => lastControl(onOutline).toggle())
+    expect(outline()).toBeNull()
+    expect(lastControl(onOutline)).toMatchObject({ shown: false })
+    expect(
+      JSON.parse(localStorage.getItem('termote-settings') as string),
+    ).toMatchObject({ markdownOutline: false })
+  })
+
+  it('scrolls to a heading picked and marks it', () => {
+    width = 1000
+    show(DOC)
+    const nav = outline() as HTMLElement
+    fireEvent.click(within(nav).getByRole('button', { name: 'Linux' }))
+    expect(scrollIntoView.mock.contexts.at(-1)).toHaveTextContent('Linux')
+    expect(within(nav).getByRole('button', { name: 'Linux' })).toHaveAttribute(
+      'aria-current',
+      'location',
+    )
+  })
+
+  it('opens a heading inside a closed disclosure', () => {
+    width = 1000
+    const { container } = show(
+      '# A\n\n<details>\n<summary>More</summary>\n\n## Hidden\n\n</details>',
+    )
+    fireEvent.click(
+      within(outline() as HTMLElement).getByRole('button', { name: 'Hidden' }),
+    )
+    expect(container.querySelector('details')).toHaveProperty('open', true)
+  })
+
+  it('over a narrow preview: opened by its button, closed by a pick, Escape or a tap on the text', () => {
+    const onOutline = vi.fn()
+    width = 500
+    show(DOC, { onOutline })
+    // The setting says shown, but there is no room beside the text
+    expect(lastControl(onOutline)).toMatchObject({ count: 4, shown: false })
+    expect(outline()).toBeNull()
+
+    act(() => lastControl(onOutline).toggle())
+    const nav = outline() as HTMLElement
+    expect(nav).toHaveClass('absolute')
+    expect(lastControl(onOutline)).toMatchObject({ shown: true })
+    // The focus goes to the heading being read
+    expect(within(nav).getByRole('button', { name: 'Guide' })).toHaveFocus()
+    fireEvent.keyDown(nav, { key: 'Escape' })
+    expect(outline()).toBeNull()
+
+    act(() => lastControl(onOutline).toggle())
+    fireEvent.click(
+      within(outline() as HTMLElement).getByRole('button', { name: 'Use' }),
+    )
+    expect(outline()).toBeNull()
+    expect(scrollIntoView.mock.contexts.at(-1)).toHaveTextContent('Use')
+
+    act(() => lastControl(onOutline).toggle())
+    fireEvent.pointerDown(screen.getByTestId('markdown-preview'))
+    expect(outline()).toBeNull()
+    // Closing it never turned the setting off
+    expect(localStorage.getItem('termote-settings')).toBeNull()
+  })
+
+  it('follows the heading being read as the preview scrolls', async () => {
+    width = 1000
+    // Each heading's top: Install has scrolled to the top of the box
+    const tops: Record<string, number> = {
+      Guide: -300,
+      Install: 0,
+      Linux: 200,
+      Use: 400,
+    }
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
+      function (this: Element) {
+        const top = /^H\d$/.test(this.tagName)
+          ? (tops[this.textContent ?? ''] ?? 0)
+          : 0
+        return { top, width } as DOMRect
+      },
+    )
+    show(DOC)
+    // Two scrolls in one frame read the headings once
+    fireEvent.scroll(screen.getByTestId('markdown-preview'))
+    fireEvent.scroll(screen.getByTestId('markdown-preview'))
+    const nav = outline() as HTMLElement
+    await waitFor(() =>
+      expect(
+        within(nav).getByRole('button', { name: 'Install' }),
+      ).toHaveAttribute('aria-current', 'location'),
+    )
+    vi.mocked(Element.prototype.getBoundingClientRect).mockRestore()
+  })
+
+  it('leaves out an empty heading; Escape leaves the outline beside the text', () => {
+    width = 1000
+    show('# A\n\n#\n\n## B')
+    const nav = outline() as HTMLElement
+    expect(
+      within(nav)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['A', 'B'])
+    fireEvent.keyDown(nav, { key: 'Escape' })
+    expect(outline()).toBe(nav)
+  })
+
+  it('reports none once it is gone', () => {
+    const onOutline = vi.fn()
+    width = 1000
+    const { unmount } = show(DOC, { onOutline })
+    unmount()
+    expect(lastControl(onOutline)).toBeNull()
+  })
+
+  it('lists the headings of a draft as it changes', () => {
+    const onOutline = vi.fn()
+    width = 1000
+    const p = show('# A\n\n## B', { onOutline, editing: true })
+    p.rerender(
+      <ThemeProvider>
+        <MarkdownPreview {...p} text={'# A\n\n## B\n\n## C'} editing />
+      </ThemeProvider>,
+    )
+    expect(lastControl(onOutline)).toMatchObject({ count: 3 })
+    // Retyped with the same headings: the list is kept as it was
+    const calls = onOutline.mock.calls.length
+    p.rerender(
+      <ThemeProvider>
+        <MarkdownPreview {...p} text={'# A\n\n## B\n\ntext\n\n## C'} editing />
+      </ThemeProvider>,
+    )
+    expect(onOutline).toHaveBeenCalledTimes(calls)
   })
 })

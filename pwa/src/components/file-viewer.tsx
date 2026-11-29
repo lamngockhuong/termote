@@ -14,6 +14,7 @@ import {
   MessageSquarePlus,
   Pencil,
   Pin,
+  TableOfContents,
   TextCursorInput,
   Trash2,
   WrapText,
@@ -109,6 +110,7 @@ import { FileEncodingMenu } from './file-encoding-menu'
 import { ImagePreview } from './image-preview'
 import { LazyBoundary, LoadFailed } from './lazy-boundary'
 import { MarkdownEditLayout } from './markdown-edit-layout'
+import type { OutlineControl } from './markdown-outline'
 import { ViewMessage } from './pane-dir-header'
 import type { TableState } from './table-preview'
 import { Banner } from './ui/banner'
@@ -206,6 +208,7 @@ function DraftPreview(props: ComponentProps<typeof MarkdownPreview>) {
         onSyncSide={(side) =>
           (latest.current.onSyncSide as (s: SyncSide | null) => void)(side)
         }
+        onOutline={(c) => latest.current.onOutline?.(c)}
       />
     ),
     [text, path, wrap],
@@ -580,6 +583,22 @@ export interface HeaderAction {
   onClick: (e: OpenWindowEvent) => void
 }
 
+// The header's button that shows or hides a Markdown preview's outline
+export function outlineAction(
+  outline: OutlineControl,
+  t: Translate<MessageKey>,
+): HeaderAction {
+  return {
+    label: t('files.viewer.outline'),
+    title: t(
+      outline.shown ? 'files.viewer.hideOutline' : 'files.viewer.showOutline',
+    ),
+    icon: <TableOfContents size={15} />,
+    pressed: outline.shown,
+    onClick: outline.toggle,
+  }
+}
+
 // The header's buttons after the main ones: icons, or on a phone a menu of
 // them, where the file's name needs the room
 export function HeaderActions({
@@ -927,6 +946,8 @@ export function FileViewer({
   // Side by side, the editor and the preview scroll together
   const [editorSide, setEditorSide] = useState<SyncSide | null>(null)
   const [previewSide, setPreviewSide] = useState<SyncSide | null>(null)
+  // The outline of the Markdown preview showing, for the header's button
+  const [outline, setOutline] = useState<OutlineControl | null>(null)
   // Coming from the preview alone, where the user was reading: it leads
   const shownBefore = useRef(editLayout)
   const fromPreview = shownBefore.current === 'preview'
@@ -1482,6 +1503,7 @@ export function FileViewer({
       pressed: previewOn,
       onClick: togglePreview,
     })
+  if (outline) extras.push(outlineAction(outline, t))
   if (!mine && svg && !drawingView)
     extras.push({
       label: t('files.viewer.image'),
@@ -1736,6 +1758,7 @@ export function FileViewer({
                   // Back returns to where the editor was, not the preview
                   followScrollTop={() => scrolled.current ?? 0}
                   onSyncSide={setPreviewSide}
+                  onOutline={setOutline}
                   onFollow={onFollow}
                   notify={notify}
                 />
@@ -1793,6 +1816,7 @@ export function FileViewer({
           scrollTop={scrolled.current}
           onFollow={onFollow}
           notify={notify}
+          onOutline={setOutline}
         />
       )}
       {cells && (
