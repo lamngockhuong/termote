@@ -616,7 +616,7 @@ cấu hình đó:
 - **Thời gian chờ**: mặc định cả khối lệnh setup có 10 phút (tối đa 60), teardown có 5 phút (tối đa
   30). Quá thời hạn, mọi tiến trình mà các lệnh đã mở đều bị dừng.
 
-Lệnh setup chạy chính mã của branch với quyền của bạn (`pnpm install` chạy cả script cài đặt): với một
+Lệnh setup chạy chính mã của branch với quyền của bạn (script cài đặt chạy theo `pnpm install`): với một
 branch bạn không tin, hãy thêm `--ignore-scripts` hoặc bỏ setup đi. Hãy viết lệnh setup sao cho chạy hai
 lần vẫn ổn, và lệnh teardown sao cho chạy trên một worktree đã dọn dở dang vẫn ổn: nếu git từ chối xóa
 sau teardown (còn thay đổi chưa commit), lần xóa sau teardown sẽ chạy lại. Lệnh chạy với `PATH` của

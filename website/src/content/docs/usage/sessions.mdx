@@ -619,7 +619,7 @@ from the PWA or from `termote agents start --worktree`, on every backend:
 - **Timeouts**: the setup commands get 10 minutes together by default (up to 60), the teardown 5 (up
   to 30). Past that, every process they started is ended.
 
-Setup commands run the branch's own code with your rights (`pnpm install` runs its install scripts):
+Setup commands run the branch's own code with your rights (its install scripts run with `pnpm install`):
 for a branch you do not trust, add `--ignore-scripts` or leave the setup out. Write setup commands
 that can run twice, and teardown commands that can run on a worktree already half torn down: a
 remove that git refuses afterwards (uncommitted changes) runs the teardown again next time. The

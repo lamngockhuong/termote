@@ -93,7 +93,7 @@ giới hạn những gì Termote chạm tới, hãy chạy nó dưới một tà
   Termote. Hãy cho Termote một tên máy riêng.
 - **Chương trình khác của cùng tài khoản hệ điều hành.** Chúng đọc được đúng những file Termote đọc.
 - **Lệnh setup của worktree.** Lệnh chạy chính mã của branch với quyền của bạn, không có sandbox
-  (`pnpm install` chạy cả script cài đặt), kể cả với branch bạn chỉ đang review. File bí mật mà setup
+  (script cài đặt chạy theo `pnpm install`), kể cả với branch bạn chỉ đang review. File bí mật mà setup
   chép vào worktree thì mọi agent làm việc ở đó đều đọc được, và thư mục được symlink cho phép chúng
   sửa checkout chính. Chỉ PWA sửa được cấu hình setup, nhưng một chương trình chạy dưới tài khoản của
   bạn vẫn sửa thẳng được file cấu hình trong thư mục state của Termote.
