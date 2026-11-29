@@ -1253,11 +1253,11 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   in the worktree's folder, is 409 `finish_self`; the job's tab in the worktree without `close` is
   400 `finish_needs_close`, and `close` alone on the last tab of a workspace in the job's worktree
   400 `finish_needs_remove` (the workspace would go with it). The other tabs of the job tab's group, when a
-  remove runs on it (`job_finish_tabs.go`), are closed only when the user confirmed them: every pane of each
-  is a shell at an empty prompt, an agent in one, a program (`IdleShell`), a backend without it, a tab
-  listing more processes than panes, or a pane whose last lines (`ReadTaskText`) cannot be read or do not
-  end with an empty prompt is 409 `finish_tab_busy` naming that tab (`tab`, `reason`: `running` or
-  `typed`). The prompt is not known to termote, so "empty" is a guess: the last
+  remove runs on it (`job_finish_tabs.go`), are closed only when the user confirmed them, and every pane of
+  each must be a shell at an empty prompt (a pane gone since the snapshot counts as one): an agent in one,
+  a program (`IdleShell`), a backend without it, a tab listing more processes than panes, or a pane whose
+  last lines (`ReadTaskText`) cannot be read or do not end with an empty prompt is 409 `finish_tab_busy`
+  naming that tab (`tab`, `reason`: `running` or `typed`). The prompt is not known to termote, so "empty" is a guess: the last
   non-blank line must end with a prompt mark (`$ % # > ❯ ➜ λ » ›`, a right prompt three spaces away
   allowed), with no mark followed by a space and more text before it and not a continuation prompt (`>`,
   `dquote>`); a prompt of another shape (oh-my-zsh's robbyrussell, one that starts with a mark) reads as
@@ -1366,5 +1366,6 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   mux writes into the worktree between the last dirty check and `git worktree remove --force` (milliseconds;
   the force keeps git's own status from running the repository's filters) goes with it. A server's worst case is
   about 100 s (20 s CI, 5 s pane lock, 5 s slot, 60 s remove, 5 s close), the reads of the other tabs
-  sharing that last 65 s; the CLI waits 120 s and
-  never sends again.
+  sharing that last 65 s, plus their first reads before the locks, bounded per pane only (`muxTimeout`,
+  one that times out refuses); the CLI waits 120 s and never sends again, and its hang-up ends a finish
+  still before the locks, a refusal.

@@ -520,6 +520,10 @@ orchestrator.
 - [ ] `job finish <id> --close --remove-worktree` is refused while the worktree has uncommitted
       changes or unpushed commits; once pushed it closes the tab, removes the worktree and the job
       is done
+- [ ] The worktree's workspace has a second tab, a shell at its prompt: `job finish` is refused naming
+      it and its key; again with `--close-tabs <key>` it closes both tabs and removes the worktree.
+      Instead of `--close-tabs`, **Review tabs** in the job's details confirms the same tabs. With
+      `sleep 600` in that tab it is refused and nothing closes
 - [ ] `jobs prune --dry-run` lists finished jobs only, and removes nothing
 
 ### Host Stats

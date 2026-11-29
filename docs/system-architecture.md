@@ -1636,7 +1636,10 @@ pull requests entry of [`security-invariants/agents.md`](security-invariants/age
 worktree through the same backend calls as the PWA's close tab and remove worktree. Every check
 runs before anything closes and again under the pane's lock right before it: the agent at rest with
 its last turn read, nothing else in its tab or the worktree, the worktree made by the job, clean, and
-its work pushed or merged (`server/job_finish_git.go`). A job in review becomes `done`. The checks
+its work pushed or merged (`server/job_finish_git.go`). The other tabs of the worktree's workspace
+close with it only when every pane in them is a shell waiting at an empty prompt and the user
+confirmed exactly those tabs, with `--close-tabs` or in the PWA (`server/job_finish_tabs.go`). A job
+in review becomes `done`. The checks
 are the Finishing a job entry of [`security-invariants/agents.md`](security-invariants/agents.md).
 
 ### Orchestrator questions (`/api/mux/asks*`)
