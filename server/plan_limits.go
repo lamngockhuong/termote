@@ -460,6 +460,11 @@ func (p *planLimits) fetch(acc *planAccount, manual bool) {
 	if manual {
 		acc.manual = now
 	}
+	if !p.readableLocked(acc.dir) {
+		// The consent was taken back during the request: the answer is
+		// dropped, when it was asked is kept.
+		return
+	}
 	acc.authStuck = false
 	switch r.state {
 	case planExpired, planUnreadable:
@@ -490,6 +495,11 @@ func (p *planLimits) fetch(acc *planAccount, manual bool) {
 func (p *planLimits) mayRead(d planDir) bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	return p.readableLocked(d)
+}
+
+// readableLocked is mayRead with p.mu held.
+func (p *planLimits) readableLocked(d planDir) bool {
 	return slices.ContainsFunc(p.readDirs(), func(x planDir) bool { return x.id() == d.id() })
 }
 
@@ -613,7 +623,9 @@ func (p *planLimits) lastReport() string {
 
 // setConsent turns the consent on or off; keys confirms pending
 // directories by their account keys (only with on). Turning it off forgets
-// every reading.
+// every reading but keeps when each account was last asked, refreshed and
+// told to wait: turning it on again asks no provider before
+// planRefreshEvery (or a backoff) has passed.
 func (p *planLimits) setConsent(on bool, keys []string) (confirmed int, err error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -636,7 +648,10 @@ func (p *planLimits) setConsent(on bool, keys []string) (confirmed int, err erro
 	}
 	p.consent = c
 	if !on {
-		p.accounts = map[string]*planAccount{}
+		for _, acc := range p.accounts {
+			acc.reading = planReading{}
+			acc.authStuck, acc.authMtime = false, time.Time{}
+		}
 	}
 	return confirmed, nil
 }

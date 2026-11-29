@@ -29,9 +29,14 @@ type fakeUsageAPI struct {
 	requests []*http.Request
 	status   map[string]int // host -> status (default 200)
 	header   http.Header
+	// during runs inside each request, before it is answered
+	during func()
 }
 
 func (f *fakeUsageAPI) RoundTrip(r *http.Request) (*http.Response, error) {
+	if f.during != nil {
+		f.during()
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.requests = append(f.requests, r)
@@ -649,5 +654,84 @@ func TestPlanLimitsReadsOnlyWhenAsked(t *testing.T) {
 	f.read(false)
 	if f.api.count() != 2*n {
 		t.Fatalf("requests after planRefreshEvery = %d", f.api.count())
+	}
+}
+
+// Turning the consent off and on again, however often, asks no provider
+// before planRefreshEvery has passed since the last request; off still
+// forgets every reading.
+func TestPlanLimitsConsentToggleAsksNothingAgain(t *testing.T) {
+	f := newPlanFixture(t)
+	f.p.setConsent(true, nil)
+	f.read(false)
+	n := f.api.count()
+	if n != 2 {
+		t.Fatalf("first read: %d requests", n)
+	}
+	for range 5 {
+		if _, err := f.p.setConsent(false, nil); err != nil {
+			t.Fatal(err)
+		}
+		if accs := f.p.accountsFor(nil, false, true); len(accs) != 0 {
+			t.Fatalf("readings kept after off: %+v", accs)
+		}
+		if _, err := f.p.setConsent(true, nil); err != nil {
+			t.Fatal(err)
+		}
+		f.p.accountsFor(nil, false, true)
+		f.p.wait()
+	}
+	if f.api.count() != n {
+		t.Fatalf("toggling the consent asked the providers: %d requests", f.api.count()-n)
+	}
+	start := time.Now()
+	f.p.now = func() time.Time { return start.Add(planRefreshEvery + time.Minute) }
+	if accs := f.read(false); len(accs) != 2 || f.api.count() != 2*n {
+		t.Fatalf("after planRefreshEvery: %d requests, %+v", f.api.count(), accs)
+	}
+}
+
+// Through the consent route too: turning it on again starts no read.
+func TestPlanLimitsConsentRouteToggleAsksNothingAgain(t *testing.T) {
+	f := newPlanFixture(t)
+	h := planRoutes(t, f)
+	for i := range 4 {
+		on := i%2 == 0
+		body := `{"enabled":false}`
+		if on {
+			body = `{"enabled":true}`
+		}
+		if rec := serve(h, apiRequest(http.MethodPost, "/api/mux/plan-limits/consent", body)); rec.Code != http.StatusOK {
+			t.Fatalf("consent %v = %d", on, rec.Code)
+		}
+		f.p.wait()
+	}
+	serve(h, apiRequest(http.MethodPost, "/api/mux/plan-limits/consent", `{"enabled":true}`))
+	f.p.wait()
+	if f.api.count() != 2 {
+		t.Fatalf("requests after toggling = %d, want the first 2 only", f.api.count())
+	}
+}
+
+// An answer that arrives after the consent was taken back is dropped; when
+// it was asked is kept.
+func TestPlanLimitsAnswerAfterConsentOffIsDropped(t *testing.T) {
+	f := newPlanFixture(t)
+	f.p.setConsent(true, nil)
+	var once sync.Once
+	f.api.during = func() { once.Do(func() { f.p.setConsent(false, nil) }) }
+	f.p.accountsFor(nil, false, true)
+	f.p.wait()
+	f.api.during = nil
+	f.p.mu.Lock()
+	for _, acc := range f.p.accounts {
+		if acc.reading.state != "" || acc.tried.IsZero() {
+			t.Errorf("account %s: reading %q, tried %v", acc.dir.agent, acc.reading.state, acc.tried)
+		}
+	}
+	f.p.mu.Unlock()
+	f.p.setConsent(true, nil)
+	if accs := f.p.accountsFor(nil, false, true); len(accs) != 0 {
+		t.Fatalf("a dropped answer shows: %+v", accs)
 	}
 }

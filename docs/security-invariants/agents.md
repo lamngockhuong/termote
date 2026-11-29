@@ -122,7 +122,9 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     place below and the risks. It is `<stateDir>/plan-limits/consent.json` (`writeStateFile`):
     `enabled`, `at`, a random salt and the HMACs of the confirmed pane directories, never a path; who
     changed it goes to an `audit: plan_limits_consent` line, never into the file. Off forgets every
-    confirm and every reading. `start --fresh` and `uninstall` remove the file (`revokePlanLimitsConsent`);
+    confirm and every reading, but keeps when each account was last asked, refreshed and told to
+    wait: turning it on again asks no provider within 15 minutes of the last request, and an answer
+    that arrives after the consent was taken back is dropped. `start --fresh` and `uninstall` remove the file (`revokePlanLimitsConsent`);
     `uninstall --purge` removes the state dir.
   - Directories come from the server only, never a client: the default ones (`CLAUDE_CONFIG_DIR` and
     `CODEX_HOME` of the shell running `start`, saved in the config; else `~/.claude`, `~/.codex`) and
