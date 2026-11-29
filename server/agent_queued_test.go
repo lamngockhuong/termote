@@ -16,7 +16,8 @@ import (
 // screens that show a queue. "2.1.332-working-queued-two" was recorded from
 // Claude Code 2.1.332 and "0.172.0-queued-two" from Codex 0.172.0 in tmux
 // (capture-pane -p -e, 100 columns, paths sanitised): a short message and a
-// pasted one of three lines that wraps.
+// pasted one of three lines that wraps. "2.1.332-working-queued-collapsed"
+// is the same Claude Code at 59 columns, where it cuts the pasted one.
 func TestQueuedRecorded(t *testing.T) {
 	long := "second queued message, a long one that wraps past the edge of the pane because it keeps going"
 	want := map[string][]string{
@@ -25,7 +26,9 @@ func TestQueuedRecorded(t *testing.T) {
 			"first queued message",
 			long + " and going on with a second line - and a bullet",
 		},
-		"codex/0.164.0-queued-followup": {"Run the shell command: sleep 25. Then reply with just: done"},
+		// A narrow pane: the pasted message's first row and "… +2 lines"
+		"claude/2.1.332-working-queued-collapsed": {"queued for claude one", "queued two, with …"},
+		"codex/0.164.0-queued-followup":           {"Run the shell command: sleep 25. Then reply with just: done"},
 		// Codex shows three rows of a message, then "…"
 		"codex/0.172.0-queued-two": {"first queued message", long + " and going on with a second line …"},
 	}

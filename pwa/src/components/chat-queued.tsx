@@ -22,19 +22,20 @@ function sameMessage(queued: string, said: string) {
   return q.endsWith('…') && s.startsWith(q.slice(0, -1).trimEnd())
 }
 
-// The queued messages the transcript does not have yet. Its last user
-// messages, as many as are queued, can be ones the screen still shows: the
-// agent took them before the screen was read again, or one sent with
+// The queued messages the transcript does not have yet. The user messages at
+// its end, after the agent's last entry, can be ones the screen still shows:
+// the agent took them before the screen was read again, or one sent with
 // nothing written under it yet sits right above the queue, drawn the same.
+// An older message said again is queued again.
 export function pendingQueued(
   queued: string[],
   entries: TranscriptEntry[],
 ): string[] {
   if (queued.length === 0) return queued
   const said: string[] = []
-  for (let i = entries.length - 1; i >= 0 && said.length < queued.length; i--) {
+  for (let i = entries.length - 1; i >= 0; i--) {
     const e = entries[i]
-    if (chatSide(e) !== 'user') continue
+    if (chatSide(e) !== 'user') break
     said.push(
       e.parts
         .filter((p) => p.kind === 'text' && p.text)

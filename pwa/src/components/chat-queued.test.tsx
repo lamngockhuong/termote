@@ -20,14 +20,24 @@ describe('pendingQueued', () => {
     expect(pendingQueued(['b'], [user('a'), agent('ok')])).toEqual(['b'])
   })
 
-  it('leaves out the last user messages the screen still shows', () => {
+  it('leaves out the user messages at the end the screen still shows', () => {
     // A message sent with nothing under it yet sits above the queue
     expect(pendingQueued(['run it', 'next'], [user('run it')])).toEqual([
       'next',
     ])
-    // Only as many as are queued: an older message said again is queued
+    // Taken before the screen was read again
     expect(
-      pendingQueued(['again'], [user('again'), agent('ok'), user('other')]),
+      pendingQueued(
+        ['a', 'b'],
+        [user('go'), agent('ok'), user('a'), user('b')],
+      ),
+    ).toEqual([])
+    // An older message said again, before the agent's last entry, is queued
+    expect(
+      pendingQueued(
+        ['again'],
+        [user('again'), agent('ok'), user('other'), agent('k')],
+      ),
     ).toEqual(['again'])
     // A user row of tool results only is the agent's
     expect(
@@ -35,7 +45,7 @@ describe('pendingQueued', () => {
         ['a'],
         [user('a'), { id: 't', role: 'user', parts: [{ kind: 'tool' }] }],
       ),
-    ).toEqual([])
+    ).toEqual(['a'])
   })
 
   it('matches a message Codex cut with "…" by its start', () => {
