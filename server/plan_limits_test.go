@@ -718,8 +718,23 @@ func TestPlanLimitsConsentRouteToggleAsksNothingAgain(t *testing.T) {
 func TestPlanLimitsAnswerAfterConsentOffIsDropped(t *testing.T) {
 	f := newPlanFixture(t)
 	f.p.setConsent(true, nil)
+	// Both accounts' requests must be in flight when the consent goes:
+	// a read that has not started yet is never sent (fetch checks the
+	// consent first), so it has no time asked to keep.
 	var once sync.Once
-	f.api.during = func() { once.Do(func() { f.p.setConsent(false, nil) }) }
+	var inFlight sync.WaitGroup
+	inFlight.Add(2)
+	allIn := make(chan struct{})
+	go func() { inFlight.Wait(); close(allIn) }()
+	f.api.during = func() {
+		inFlight.Done()
+		select {
+		case <-allIn:
+		case <-time.After(10 * time.Second):
+			t.Error("only one account's request was sent")
+		}
+		once.Do(func() { f.p.setConsent(false, nil) })
+	}
 	f.p.accountsFor(nil, false, true)
 	f.p.wait()
 	f.api.during = nil
