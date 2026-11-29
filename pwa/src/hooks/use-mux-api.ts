@@ -3269,15 +3269,26 @@ export interface Job {
   grants?: JobGrant[]
   events?: JobEvent[]
   created?: string
-  // A cleanup the orchestrator asked for, refused over ignored .env files
-  // not the same in the main checkout: their names, for the user to confirm
-  // (full clients; kept in the server's memory only)
+  // A cleanup the orchestrator asked for, refused over other tabs of the
+  // worktree's workspace (idle shells) or ignored .env files not the same
+  // in the main checkout: the tabs and the files' names, for the user to
+  // confirm (full clients; kept in the server's memory only)
   envConfirm?: JobEnvConfirm
 }
 
 export interface JobEnvConfirm {
   files: string[]
+  // Absent from a server before the tabs' confirm
+  tabs?: JobFinishTab[]
   at: string
+}
+
+// A tab the cleanup closes besides the job's: key is what the confirm
+// names (the backend's tab key, its id when it has none)
+export interface JobFinishTab {
+  id: string
+  key: string
+  name: string
 }
 
 export interface JobList {
@@ -3478,8 +3489,8 @@ export async function revokeGrant(id: string, grantId: string): Promise<Job> {
 }
 
 // The user's yes to the cleanup the orchestrator asked for, the job's
-// ignored .env files named in files (as envConfirm listed them) deleted
-// with its worktree. Answered once the cleanup ran, which waits on the
+// ignored .env files named in files deleted and the tabs whose keys are in
+// tabs closed with its worktree (both as envConfirm listed them). Answered once the cleanup ran, which waits on the
 // agent's pane and the worktree (about 100 s at most on the server).
 // Throws RequestError (finish_env_changed, finish_env_none,
 // finish_env_pwa_only, finish_worktree_env when another file appeared,
@@ -3488,13 +3499,14 @@ export async function confirmFinishEnv(
   id: string,
   updated: string,
   files: string[],
+  tabs: string[] = [],
 ): Promise<{ job: Job; worktreeRemoved: boolean }> {
   const res = await fetch(
     `${apiBase()}/jobs/${encodeURIComponent(id)}/finish/env`,
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ updated, files }),
+      body: JSON.stringify({ updated, files, tabs }),
       signal: AbortSignal.timeout(FINISH_REQUEST_TIMEOUT_MS),
     },
   )

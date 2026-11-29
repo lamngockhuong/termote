@@ -8,21 +8,25 @@ import { Button } from './ui/button'
 import { ConfirmDialog } from './ui/confirm-dialog'
 
 interface Props {
-  // A job whose envConfirm names files
+  // A job whose envConfirm names files or tabs
   job: Job
   // This browser may confirm: signed in with the password or a full paired
   // device (as for a grant), and the job can change
   canConfirm: boolean
 }
 
-// The cleanup the orchestrator asked for, held back by ignored .env files
-// the main checkout does not hold the same: their names (never their
-// contents, which the server never sends), and the user's yes, which runs
-// the cleanup and deletes them with the worktree. Only the user answers
-// it here: the agent's own command cannot.
+// The cleanup the orchestrator asked for, held back by other tabs of the
+// worktree's workspace, shells waiting at their prompt, or by ignored .env
+// files the main checkout does not hold the same: the tabs and the files'
+// names (never their contents, which the server never sends), and the
+// user's yes, which runs the cleanup, closing the tabs and deleting the
+// files with the worktree. Only the user answers it here: the agent's own
+// command cannot.
 export function JobEnvConfirmNotice({ job, canConfirm }: Props) {
   const { t } = useT()
   const files = job.envConfirm?.files ?? []
+  const tabs = job.envConfirm?.tabs ?? []
+  const both = tabs.length > 0 && files.length > 0
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
@@ -60,8 +64,15 @@ export function JobEnvConfirmNotice({ job, canConfirm }: Props) {
   return (
     <div className="flex flex-col gap-2 rounded-panel border border-warning/40 bg-warning/5 p-3">
       <p className="m-0 text-warning">
-        {t('jobs.envConfirm.note', { count: files.length })}
+        {tabs.length > 0
+          ? t('jobs.envConfirm.tabsNote', { count: tabs.length })
+          : t('jobs.envConfirm.note', { count: files.length })}
       </p>
+      {both && (
+        <p className="m-0 text-warning">
+          {t('jobs.envConfirm.alsoFiles', { count: files.length })}
+        </p>
+      )}
       {canConfirm ? (
         <div className="flex flex-wrap gap-2">
           <Button
@@ -70,7 +81,13 @@ export function JobEnvConfirmNotice({ job, canConfirm }: Props) {
             onClick={() => setOpen(true)}
             className="border border-danger/40 bg-danger/5"
           >
-            {t('jobs.envConfirm.review')}
+            {t(
+              both
+                ? 'jobs.envConfirm.reviewBoth'
+                : tabs.length > 0
+                  ? 'jobs.envConfirm.reviewTabs'
+                  : 'jobs.envConfirm.review',
+            )}
           </Button>
           <Button disabled={busy} onClick={() => void dismiss()}>
             {t('jobs.envConfirm.dismiss')}
@@ -93,22 +110,51 @@ export function JobEnvConfirmNotice({ job, canConfirm }: Props) {
       )}
       <ConfirmDialog
         isOpen={open}
-        title={t('jobs.envConfirm.title')}
-        confirmLabel={t('jobs.envConfirm.confirm')}
+        title={t(
+          both
+            ? 'jobs.envConfirm.bothTitle'
+            : tabs.length > 0
+              ? 'jobs.envConfirm.tabsTitle'
+              : 'jobs.envConfirm.title',
+        )}
+        confirmLabel={t(
+          files.length > 0
+            ? 'jobs.envConfirm.confirm'
+            : 'jobs.envConfirm.closeConfirm',
+        )}
         destructive
-        // Deleting files for good never defaults to the destructive button
+        // Deleting files or closing tabs never defaults to the destructive
+        // button
         defaultAction="cancel"
         onConfirm={() => void confirm()}
         onCancel={() => setOpen(false)}
       >
-        <ul className="m-0 mb-3 flex list-none flex-col gap-1 p-0 font-term text-[12px] text-fg">
-          {files.map((f) => (
-            <li key={f} className="break-all">
-              {visibleUnsafe(f)}
-            </li>
-          ))}
-        </ul>
-        <p className="m-0">{t('jobs.envConfirm.body')}</p>
+        {tabs.length > 0 && (
+          <>
+            <ul className="m-0 mb-3 flex list-none flex-col gap-1 p-0 text-[12px] text-fg">
+              {tabs.map((tab) => (
+                <li key={tab.key} className="break-all">
+                  {visibleUnsafe(tab.name || tab.id)}
+                </li>
+              ))}
+            </ul>
+            <p className={files.length > 0 ? 'm-0 mb-3' : 'm-0'}>
+              {t('jobs.envConfirm.tabsBody')}
+            </p>
+          </>
+        )}
+        {files.length > 0 && (
+          <>
+            <ul className="m-0 mb-3 flex list-none flex-col gap-1 p-0 font-term text-[12px] text-fg">
+              {files.map((f) => (
+                <li key={f} className="break-all">
+                  {visibleUnsafe(f)}
+                </li>
+              ))}
+            </ul>
+            <p className="m-0">{t('jobs.envConfirm.body')}</p>
+          </>
+        )}
       </ConfirmDialog>
     </div>
   )

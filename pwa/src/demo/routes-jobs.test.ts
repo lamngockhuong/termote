@@ -224,6 +224,28 @@ describe('demo plan routes: a cleanup waiting on .env files', () => {
     expect(res.status).toBe(404)
   })
 
+  it('closes the other tabs that wait, compared by key', async () => {
+    const path = `/jobs/${DARK}/finish/env`
+    const j = state.jobs.find((x) => x.id === DARK)!
+    const tab = (n: number) => ({ id: `w9:t${n}`, key: `k${n}`, name: `${n}` })
+    j.envConfirm = { files: [], tabs: [tab(2), tab(3)], at: 'x' }
+    let res = await call('POST', path, { updated: j.updated, tabs: ['k2'] })
+    expect(res.body.code).toBe('finish_env_changed')
+    res = await call('POST', path, { updated: j.updated, tabs: ['k3', 'k2'] })
+    expect(res.status).toBe(200)
+    expect(res.body.tabsClosed).toEqual([tab(2), tab(3)])
+    expect(res.body.job.events.at(-1).text).toBe(
+      '2 other tabs closed; tab closed; worktree removed; branch kept',
+    )
+    const one = state.jobs.find((x) => x.id !== DARK)!
+    one.envConfirm = { files: [], tabs: [tab(2)], at: 'x' }
+    res = await call('POST', `/jobs/${one.id}/finish/env`, {
+      updated: one.updated,
+      tabs: ['k2'],
+    })
+    expect(res.body.job.events.at(-1).text).toMatch(/^1 other tab closed; /)
+  })
+
   it('drops the ask', async () => {
     waiting()
     const res = await call('DELETE', `/jobs/${DARK}/finish/env`)

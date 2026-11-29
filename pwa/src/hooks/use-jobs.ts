@@ -413,14 +413,16 @@ export function revokeJobGrant(job: Job, grantId: string): Promise<Job> {
 }
 
 // Runs the cleanup of job the orchestrator asked for, its ignored .env
-// files deleted with the worktree. A refusal reads the jobs again: the
-// files to confirm may have changed. Throws RequestError.
+// files deleted and its other idle tabs closed with the worktree. A refusal
+// reads the jobs again: what to confirm may have changed. Throws
+// RequestError.
 export async function confirmJobEnv(job: Job): Promise<Job> {
   try {
     const r = await confirmFinishEnv(
       job.id,
       job.updated,
       job.envConfirm?.files ?? [],
+      (job.envConfirm?.tabs ?? []).map((t) => t.key),
     )
     put(r.job)
     return r.job

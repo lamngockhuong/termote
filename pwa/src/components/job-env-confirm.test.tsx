@@ -82,7 +82,7 @@ describe('JobEnvConfirmNotice', () => {
     fireEvent.click(button('Review files'))
     await act(async () => fireEvent.click(button('Delete and clean up')))
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'The .env files to confirm changed. Read them again',
+      'The tabs or .env files to confirm changed. Read them again',
     )
     mockConfirm.mockRejectedValueOnce(new Error('network'))
     fireEvent.click(button('Review files'))
@@ -116,6 +116,69 @@ describe('JobEnvConfirmNotice', () => {
         'Confirm this in the app signed in with the password or a paired device',
       ),
     ).toBeInTheDocument()
+  })
+
+  it('names the idle tabs to close, and closes them on a yes', async () => {
+    const j: Job = {
+      ...job([]),
+      envConfirm: {
+        files: [],
+        tabs: [
+          { id: 'w9:t2', key: 'k92', name: 'build​' },
+          { id: 'w9:t3', key: 'k93', name: '' },
+        ],
+        at: 'x',
+      },
+    }
+    mockConfirm.mockResolvedValue({ ...j, state: 'done' })
+    render(<JobEnvConfirmNotice job={j} canConfirm />)
+    expect(
+      screen.getByText(
+        /removing the worktree closes 2 other tabs of its workspace, shells waiting at their prompt/,
+      ),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/It also deletes/)).toBeNull()
+    fireEvent.click(button('Review tabs'))
+    expect(
+      screen.getByText('Close these tabs with the worktree?'),
+    ).toBeInTheDocument()
+    // A hidden character in a name shows; a tab without a name is its id
+    expect(screen.getByText('build⟨U+200B⟩')).toBeInTheDocument()
+    expect(screen.getByText('w9:t3')).toBeInTheDocument()
+    expect(screen.getByText(/loses only what it printed/)).toBeInTheDocument()
+    expect(screen.queryByText(/deleted for good/)).toBeNull()
+    expect(button('Cancel')).toHaveFocus()
+    await act(async () => fireEvent.click(button('Close and clean up')))
+    expect(mockConfirm).toHaveBeenCalledWith(j)
+  })
+
+  it('asks once for the tabs and the files together', () => {
+    const j: Job = {
+      ...job(['.env']),
+      envConfirm: {
+        files: ['.env'],
+        tabs: [{ id: 'w9:t2', key: 'k92', name: '2' }],
+        at: 'x',
+      },
+    }
+    render(<JobEnvConfirmNotice job={j} canConfirm />)
+    expect(
+      screen.getByText(/closes 1 other tab of its workspace, a shell/),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(/It also deletes 1 \.env file git ignores/),
+    ).toBeInTheDocument()
+    fireEvent.click(button('Review tabs and files'))
+    expect(
+      screen.getByText(
+        'Close these tabs and delete these files with the worktree?',
+      ),
+    ).toBeInTheDocument()
+    expect(screen.getByText('2')).toBeInTheDocument()
+    expect(screen.getByText('.env')).toBeInTheDocument()
+    expect(screen.getByText(/loses only what it printed/)).toBeInTheDocument()
+    expect(screen.getByText(/deleted for good/)).toBeInTheDocument()
+    expect(button('Delete and clean up')).toBeInTheDocument()
   })
 
   it('reads a job without the ask as no files', () => {

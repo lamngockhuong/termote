@@ -57,9 +57,25 @@ type finishTab struct {
 type tabsRefusal struct {
 	code *codedError
 	tabs []finishTab
+	// env: the ignored .env files the remove would lose as well, so the
+	// PWA asks for both at once; nil when none.
+	env *envRefusal
 }
 
 func (e *tabsRefusal) Error() string { return e.code.msg }
+
+// confirmable: the PWA may confirm these tabs, with the env files when
+// there are some.
+func (e *tabsRefusal) confirmable() bool { return e.env == nil || e.env.confirmable() }
+
+// tabKeys are the keys closeTabs names for tabs.
+func tabKeys(tabs []finishTab) []string {
+	keys := make([]string, len(tabs))
+	for i, t := range tabs {
+		keys[i] = t.Key
+	}
+	return keys
+}
 
 // tabBusy is a tab a finish would close that does more than wait.
 type tabBusy struct {
@@ -182,21 +198,14 @@ func shellWaits(ctx context.Context, tm taskMux, id string) string {
 
 // finishTabsRefusal: the tabs found must be the ones confirmed, exactly.
 // None found needs no confirm (a finish run again after it closed them).
-func finishTabsRefusal(tabs []finishTab, confirmed []string) error {
-	if len(tabs) == 0 {
-		return nil
-	}
-	keys := make([]string, len(tabs))
-	for i, t := range tabs {
-		keys[i] = t.Key
-	}
+func finishTabsRefusal(tabs []finishTab, confirmed []string) *tabsRefusal {
 	switch {
-	case sameEnvNames(keys, confirmed):
+	case len(tabs) == 0, sameEnvNames(tabKeys(tabs), confirmed):
 		return nil
 	case len(confirmed) == 0:
-		return &tabsRefusal{errFinishTabsOpen, tabs}
+		return &tabsRefusal{code: errFinishTabsOpen, tabs: tabs}
 	}
-	return &tabsRefusal{errFinishTabsChanged, tabs}
+	return &tabsRefusal{code: errFinishTabsChanged, tabs: tabs}
 }
 
 // promptMarks end a shell prompt: sh, bash and zsh ($ % #), fish (>), the

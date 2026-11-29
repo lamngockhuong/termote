@@ -228,9 +228,9 @@ export function JobDetail({
             : t(onEdit ? 'jobs.expiry.dueLong' : 'jobs.expiry.dueLongNoEdit')}
         </p>
       )}
-      {job.envConfirm && job.envConfirm.files.length > 0 && (
-        <JobEnvConfirmNotice job={job} canConfirm={!!canEndGrants} />
-      )}
+      {job.envConfirm &&
+        job.envConfirm.files.length + (job.envConfirm.tabs?.length ?? 0) >
+          0 && <JobEnvConfirmNotice job={job} canConfirm={!!canEndGrants} />}
       {((ref && paneId && onOpenPane) || onGrants || onEdit) && (
         <div className="flex flex-wrap items-center gap-2">
           {ref && paneId && onOpenPane && (

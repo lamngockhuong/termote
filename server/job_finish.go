@@ -151,15 +151,24 @@ func (a *agentAPI) finishJob(ctx context.Context, w http.ResponseWriter, id stri
 	if !validTemplateID(id) {
 		return nil, false, errJobNotFound
 	}
-	// A refusal over .env files the user may confirm waits for it in the
-	// PWA; a finish that went through, or one refused over too many to name,
-	// leaves nothing waiting.
+	// A refusal over other tabs or .env files the user may confirm waits
+	// for it in the PWA; a finish that went through, or one refused over too
+	// many files to name, leaves nothing waiting.
 	defer func() {
-		var er *envRefusal
+		var (
+			er *envRefusal
+			tr *tabsRefusal
+		)
 		switch {
+		case errors.As(err, &tr) && tr.confirmable():
+			ask := finishEnvAsk{by: in.By, close: in.Close, tabs: tr.tabs, at: time.Now()}
+			if tr.env != nil {
+				ask.files = tr.env.files
+			}
+			a.finishEnv.set(id, ask)
 		case errors.As(err, &er) && er.confirmable():
 			a.finishEnv.set(id, finishEnvAsk{by: in.By, close: in.Close, closeTabs: in.CloseTabs, files: er.files, at: time.Now()})
-		case err == nil, errors.As(err, &er):
+		case err == nil, errors.As(err, &er), errors.As(err, &tr):
 			a.finishEnv.drop(id)
 		}
 	}()
@@ -365,12 +374,16 @@ func finishTreeRefusal(plan finishPlan, ci *jobCI, in jobFinishInput) error {
 	case !tree.safe(ci):
 		return errWorktreeNotPushed
 	}
-	if err := finishTabsRefusal(plan.tabs, in.CloseTabs); err != nil {
-		return err
+	var env *envRefusal
+	if tree.envFiles && !envAllowed(tree, in.envOK) {
+		env = &envRefusal{files: tree.envLost, cut: tree.envCut}
 	}
-	switch {
-	case tree.envFiles && !envAllowed(tree, in.envOK):
-		return &envRefusal{files: tree.envLost, cut: tree.envCut}
+	if tr := finishTabsRefusal(plan.tabs, in.CloseTabs); tr != nil {
+		tr.env = env
+		return tr
+	}
+	if env != nil {
+		return env
 	}
 	return nil
 }

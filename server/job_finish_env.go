@@ -23,9 +23,12 @@ import (
 // named, never read out: a finish from the CLI is refused with their names
 // (finish_worktree_env), and the user may confirm their removal in the PWA
 // (POST /api/mux/jobs/{id}/finish/env), which runs the finish the CLI asked
-// for with those names allowed. Only a browser that may give a grant
-// confirms (canGrant): never the local socket an agent uses. A file's
-// contents never leave this file: no log, answer, error or ledger line.
+// for with those names allowed. A finish refused over the other tabs of the
+// worktree's workspace (finish_tabs_open, job_finish_tabs.go) waits the
+// same way, with the env files it would lose too, so one confirm answers
+// both. Only a browser that may give a grant confirms (canGrant): never
+// the local socket an agent uses. A file's contents never leave this file:
+// no log, answer, error or ledger line.
 
 const (
 	// maxEnvCompare: a file larger than this is never compared and counts
@@ -42,11 +45,11 @@ const (
 
 var (
 	errFinishEnvPWAOnly = &codedError{"finish_env_pwa_only",
-		"the removal of a worktree's .env files is confirmed in the PWA, signed in with the password or a paired device", http.StatusForbidden}
+		"a finish waiting for the user is confirmed in the PWA, signed in with the password or a paired device", http.StatusForbidden}
 	errFinishEnvNone = &codedError{"finish_env_none",
-		"no finish waits for a confirm of its .env files: the orchestrator runs it again", http.StatusConflict}
+		"no finish waits for the user's confirm: the orchestrator runs it again", http.StatusConflict}
 	errFinishEnvChanged = &codedError{"finish_env_changed",
-		"the .env files to confirm changed: read the job again", http.StatusConflict}
+		"the tabs or .env files to confirm changed: read the job again", http.StatusConflict}
 )
 
 // envList reads the NUL-separated names git listed: a list cut short drops
@@ -213,15 +216,27 @@ func envAllowed(tree finishTree, ok []string) bool {
 	return true
 }
 
-// finishEnvAsk is a finish refused over .env files, waiting for the user's
-// confirm in the PWA: what the CLI asked, and the files' names.
+// finishEnvAsk is a finish refused over .env files or other tabs, waiting
+// for the user's confirm in the PWA: what the CLI asked, the files' names
+// and the tabs.
 type finishEnvAsk struct {
 	by    string
 	close bool
-	// closeTabs: the tabs the CLI confirmed, closed with the remove.
+	// closeTabs: the tabs the CLI confirmed, closed with the remove, when
+	// the ask is over files alone.
 	closeTabs []string
 	files     []string
-	at        time.Time
+	// tabs: the other tabs to confirm, which close with the remove.
+	tabs []finishTab
+	at   time.Time
+}
+
+// closing is the tab keys the confirmed finish closes.
+func (a finishEnvAsk) closing() []string {
+	if len(a.tabs) > 0 {
+		return tabKeys(a.tabs)
+	}
+	return a.closeTabs
 }
 
 // finishEnvAsks are the finishes waiting for a confirm, by job id: in
@@ -255,10 +270,11 @@ func (s *finishEnvAsks) drop(id string) {
 }
 
 // jobEnvConfirm is what a full client is shown of a finish waiting for its
-// confirm: the files' names and when it was refused.
+// confirm: the files' names, the tabs and when it was refused.
 type jobEnvConfirm struct {
-	Files []string `json:"files"`
-	At    string   `json:"at"`
+	Files []string    `json:"files"`
+	Tabs  []finishTab `json:"tabs"`
+	At    string      `json:"at"`
 }
 
 func (s *finishEnvAsks) view(id string) *jobEnvConfirm {
@@ -266,19 +282,21 @@ func (s *finishEnvAsks) view(id string) *jobEnvConfirm {
 	if !ok {
 		return nil
 	}
-	return &jobEnvConfirm{Files: slices.Clone(a.files), At: a.at.UTC().Format(activityTimeFormat)}
+	return &jobEnvConfirm{Files: append([]string{}, a.files...), Tabs: append([]finishTab{}, a.tabs...),
+		At: a.at.UTC().Format(activityTimeFormat)}
 }
 
 // finishEnvInput is a confirm: the job as the user read it, and the names
-// shown to them.
+// and tab keys shown to them.
 type finishEnvInput struct {
 	Updated string   `json:"updated"`
 	Files   []string `json:"files"`
+	Tabs    []string `json:"tabs"`
 }
 
 // handleFinishEnv runs, on the user's confirm (POST), the finish the
-// orchestrator asked for, the ignored .env files it was refused over
-// allowed; DELETE drops the ask.
+// orchestrator asked for, the ignored .env files and other tabs it was
+// refused over allowed; DELETE drops the ask.
 func (a *agentAPI) handleFinishEnv(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost && r.Method != http.MethodDelete {
 		w.Header().Set("Allow", "POST, DELETE")
@@ -321,8 +339,8 @@ func (a *agentAPI) handleFinishEnv(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	if in.Updated == "" || len(in.Files) == 0 {
-		jsonErrorCode(w, "invalid_request", "updated and files are required", http.StatusBadRequest)
+	if in.Updated == "" || len(in.Files)+len(in.Tabs) == 0 {
+		jsonErrorCode(w, "invalid_request", "updated, and files or tabs, are required", http.StatusBadRequest)
 		return
 	}
 	ask, ok := a.finishEnv.get(id)
@@ -330,13 +348,18 @@ func (a *agentAPI) handleFinishEnv(w http.ResponseWriter, r *http.Request) {
 		writeJobError(w, errFinishEnvNone)
 		return
 	}
-	if !sameEnvNames(ask.files, in.Files) {
+	if !sameEnvNames(ask.files, in.Files) || !sameEnvNames(tabKeys(ask.tabs), in.Tabs) {
 		writeJobError(w, errFinishEnvChanged)
 		return
 	}
-	auditf("job_env_confirmed", "job", id, "files", len(ask.files), "via", via)
+	if len(ask.files) > 0 {
+		auditf("job_env_confirmed", "job", id, "files", len(ask.files), "via", via)
+	}
+	if len(ask.tabs) > 0 {
+		auditf("job_tabs_confirmed", "job", id, "tabs", len(ask.tabs), "via", via)
+	}
 	res, closed, err := a.finishJob(r.Context(), w, id, jobFinishInput{Updated: in.Updated, By: ask.by, Close: ask.close,
-		RemoveWorktree: true, CloseTabs: ask.closeTabs, envOK: ask.files})
+		RemoveWorktree: true, CloseTabs: ask.closing(), envOK: ask.files})
 	if err != nil {
 		finishError(w, err, closed)
 		return

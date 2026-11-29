@@ -360,12 +360,22 @@ describe('the .env files a cleanup waits on', () => {
     expect(sent[0]).toEqual({
       url: `/api/mux/jobs/${JOB.id}/finish/env`,
       method: 'POST',
-      body: { updated: 'u1', files: ['.env.local', 'app/.env'] },
+      body: { updated: 'u1', files: ['.env.local', 'app/.env'], tabs: [] },
     })
     mockFetch({ job: JOB })
     expect(
       (await confirmFinishEnv(JOB.id, 'u1', ['.env'])).worktreeRemoved,
     ).toBe(false)
+  })
+
+  it('confirms the keys of the tabs shown', async () => {
+    const sent = mockFetch({ job: JOB, worktreeRemoved: true })
+    await confirmFinishEnv(JOB.id, 'u1', [], ['k2', 'k3'])
+    expect(sent[0].body).toEqual({
+      updated: 'u1',
+      files: [],
+      tabs: ['k2', 'k3'],
+    })
   })
 
   it('throws the refusal, and a reply without a valid job', async () => {
