@@ -1280,6 +1280,25 @@ describe('App', () => {
       await waitFor(() => expect(document.title).toBe('● Shell — Termote'))
     })
 
+    it('names the Overview when it is open', async () => {
+      withTitle(true)
+      window.history.replaceState(null, '', '/#/overview')
+      render(<App />)
+      await waitFor(() => expect(document.title).toBe('Overview — Termote'))
+    })
+
+    it('names no tab while the tabs are loading', async () => {
+      withTitle(true)
+      const base = mockUseLocalSessions()
+      // The placeholder use-local-sessions shows before the list arrives
+      mockUseLocalSessions.mockReturnValue({
+        ...base,
+        activeSession: { ...base.activeSession, id: '0', name: 'Loading...' },
+      })
+      render(<App />)
+      await waitFor(() => expect(document.title).toBe('Termote'))
+    })
+
     it('keeps the tab out of the title when the setting is off', async () => {
       withTitle(false)
       render(<App />)
