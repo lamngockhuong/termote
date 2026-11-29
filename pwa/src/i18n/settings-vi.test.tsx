@@ -85,6 +85,8 @@ const SETTINGS: Settings = {
   stuckMinutes: 10,
   showUsageChip: true,
   showCost: true,
+  planLimitsMode: 'used',
+  planLimitsWindow: 'weekly',
   showHostChip: true,
   editorFontSize: 13,
   editorTabSize: 4,

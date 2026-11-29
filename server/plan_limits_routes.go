@@ -55,7 +55,9 @@ type planPlaceView struct {
 }
 
 type planLimitsView struct {
-	OS      string `json:"os"`
+	OS string `json:"os"`
+	// Full: the client may turn things on or off (and sees the paths).
+	Full    bool `json:"full"`
 	Consent struct {
 		Available   bool          `json:"available"`
 		Enabled     bool          `json:"enabled"`
@@ -86,7 +88,7 @@ func (a *agentAPI) handlePlanLimits(w http.ResponseWriter, r *http.Request) {
 // view is the state the PWA shows; full adds the paths.
 func (p *planLimits) view(full bool) planLimitsView {
 	var v planLimitsView
-	v.OS = runtime.GOOS
+	v.OS, v.Full = runtime.GOOS, full
 	v.Consent.PendingDirs, v.Consent.Dirs, v.Statusline.Installed = []planDirView{}, []planDirView{}, []planDirView{}
 	if p == nil {
 		v.Statusline.Reason = "unavailable"

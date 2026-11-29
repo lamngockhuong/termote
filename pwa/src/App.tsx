@@ -53,6 +53,7 @@ import {
 } from './components/pane-layout-menu'
 import { PaneRenameDialog } from './components/pane-rename-dialog'
 import { PaneStrip } from './components/pane-strip'
+import { PlanLimitsChip } from './components/plan-limits-chip'
 import { ReadOnlyBar } from './components/read-only-bar'
 import { SelectTextSheet } from './components/select-text-sheet'
 import {
@@ -2472,6 +2473,20 @@ export default function App({
             onOpenAgent={openAgentFromSidebar}
             activePaneId={activeSession.paneId}
             clockOffset={clockOffset}
+            footer={
+              <PlanLimitsChip
+                variant="full"
+                pollInterval={settings.pollInterval * 1000}
+                onOpenSettings={() => openSettings('planLimits')}
+              />
+            }
+            railFooter={
+              <PlanLimitsChip
+                variant="rail"
+                pollInterval={settings.pollInterval * 1000}
+                onOpenSettings={() => openSettings('planLimits')}
+              />
+            }
           />
         )}
 
@@ -2573,14 +2588,25 @@ export default function App({
               />
             }
             usageChip={
-              <HeaderUsageChip
-                paneId={activeSession.paneId}
-                hasAgent={activeSession.hasAgent}
-                enabled={settings.showUsageChip}
-                pollInterval={settings.pollInterval * 1000}
-                isMobile={isMobile}
-                onOpen={openOverviewOn}
-              />
+              <>
+                {/* Without a sidebar (a phone, a focus window) the plan
+                    limits sit here */}
+                {(isMobile || focus) && (
+                  <PlanLimitsChip
+                    variant="header"
+                    pollInterval={settings.pollInterval * 1000}
+                    onOpenSettings={() => openSettings('planLimits')}
+                  />
+                )}
+                <HeaderUsageChip
+                  paneId={activeSession.paneId}
+                  hasAgent={activeSession.hasAgent}
+                  enabled={settings.showUsageChip}
+                  pollInterval={settings.pollInterval * 1000}
+                  isMobile={isMobile}
+                  onOpen={openOverviewOn}
+                />
+              </>
             }
             viewPanelId={viewPanelId}
             panelViews={panelViews}

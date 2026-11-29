@@ -626,6 +626,23 @@
    "bad": [
     "shortcuts"
    ]
+  },
+  {
+   "name": "plan limits",
+   "values": {
+    "planLimitsMode": "remaining",
+    "planLimitsWindow": "session"
+   },
+   "bad": []
+  },
+  {
+   "name": "plan limits mode unknown",
+   "values": {
+    "planLimitsMode": "percent"
+   },
+   "bad": [
+    "planLimitsMode"
+   ]
   }
  ]
 }

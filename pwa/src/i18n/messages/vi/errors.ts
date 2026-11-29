@@ -296,4 +296,19 @@ export default {
     'Thư mục socket của Zellij không phải của riêng người dùng này',
   'errors.zellij_version_mismatch':
     'Zellij được nâng cấp trong lúc các phiên vẫn đang chạy. Hãy khởi động lại chúng hoặc Termote',
+  'errors.plan_limits_off': 'Việc đọc đăng nhập để lấy giới hạn gói đang tắt',
+  'errors.plan_limits_throttled':
+    'Giới hạn gói vừa được làm mới chưa tới một phút trước',
+  'errors.plan_limits_statusline_native_only':
+    'Chỉ server chạy native mới nhận được status line',
+  'errors.plan_limits_statusline_settings_unreadable':
+    'Không đọc được settings.json của Claude Code; hãy sửa rồi thử lại',
+  'errors.plan_limits_statusline_managed':
+    'Status line đang do chính sách của quản trị viên đặt',
+  'errors.plan_limits_statusline_busy':
+    'settings.json liên tục thay đổi trong lúc termote ghi; hãy thử lại',
+  'errors.plan_limits_statusline_unstable_install':
+    'Chỉ termote cài bằng trình cài đặt hoặc Homebrew mới làm status line được',
+  'errors.plan_limits_too_large': 'Yêu cầu quá lớn',
+  'errors.plan_limits_failed': 'Không đổi được giới hạn gói',
 } satisfies Translation<typeof en>

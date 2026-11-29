@@ -140,6 +140,22 @@
       "description": "Overview and history: the estimated cost (API list prices) beside token counts"
     },
     {
+      "key": "planLimitsMode",
+      "store": "settings",
+      "type": "enum",
+      "values": ["off", "used", "remaining"],
+      "default": "used",
+      "description": "Plan limits: the share used, the share left, or none, everywhere a limit shows"
+    },
+    {
+      "key": "planLimitsWindow",
+      "store": "settings",
+      "type": "enum",
+      "values": ["weekly", "session"],
+      "default": "weekly",
+      "description": "Plan limits: the window the sidebar's chip shows"
+    },
+    {
       "key": "showHostChip",
       "store": "settings",
       "type": "boolean",

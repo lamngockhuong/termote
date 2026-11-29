@@ -72,6 +72,7 @@ import { MetaChips, OnlyPaneLine, onlyPaneOf } from './meta-chips'
 import { OverviewButton } from './overview-button'
 import { SearchToggle, SessionSearchField } from './session-search-field'
 import { SidebarAgents } from './sidebar-agents'
+import { SidebarFooter } from './sidebar-footer'
 import {
   ACTIVE_ROW_CLASSES,
   ROW_CLASSES,
@@ -122,6 +123,10 @@ interface Props {
   width?: unknown
   onWidthChange?: (width: number) => void
   onResizingChange?: (resizing: boolean) => void
+  // Desktop: what stays at the bottom of the sidebar (the plan limits),
+  // expanded and as the collapsed rail shows it
+  footer?: ReactNode
+  railFooter?: ReactNode
   // Desktop: the button that opens the overview of every agent, and whether
   // it is open
   onOpenOverview?: () => void
@@ -310,6 +315,8 @@ export function SessionSidebar({
   onResizingChange,
   onOpenOverview,
   overviewOpen,
+  footer,
+  railFooter,
   filter = 'all',
   onFilterChange,
   sortBlockedFirst = false,
@@ -1650,6 +1657,7 @@ export function SessionSidebar({
               />
             )}
           </div>
+          <SidebarFooter rail>{railFooter}</SidebarFooter>
         </div>
       </aside>
     )
@@ -1743,6 +1751,7 @@ export function SessionSidebar({
             onOpen={onOpenAgent}
           />
         )}
+        <SidebarFooter>{footer}</SidebarFooter>
       </div>
     </aside>
   )

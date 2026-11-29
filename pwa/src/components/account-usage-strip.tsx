@@ -1,12 +1,21 @@
+import { agentLabel } from '../chat-agents'
 import type { OverviewAccount } from '../hooks/use-mux-api'
+import { useSettings } from '../hooks/use-settings'
 import { useT } from '../i18n/i18n-context'
+import type { MessageKey } from '../i18n/messages/en'
 import { formatAgo } from '../utils/format-ago'
+import {
+  accountStale,
+  type PlanLimitsMode,
+  resetIn,
+  shownPercent,
+  windowName,
+} from '../utils/plan-limits'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import {
   percentLabel,
   resetLabel,
-  USAGE_STALE_MS,
-  windowLabel,
+  usageLevel,
   windowRunning,
 } from '../utils/usage-format'
 import { UsageMeter } from './usage-meter'
@@ -15,68 +24,114 @@ interface Props {
   accounts: readonly OverviewAccount[]
   // Server time (ms)
   now: number
+  // row: one line per account (the overview); stack: a block each, one line
+  // per window (the plan limits popover)
+  layout?: 'row' | 'stack'
 }
 
-// The rate limits of every Codex account an agent uses: one line each, a
-// bar per window with when it resets, and how old the numbers are. Numbers
-// older than USAGE_STALE_MS are dimmed; a window past its reset is left out.
+const STATE_TEXT: Record<string, MessageKey> = {
+  expired: 'shell.planLimits.state.expired',
+  unreadable: 'shell.planLimits.state.unreadable',
+  unavailable: 'shell.planLimits.state.unavailable',
+}
+
+const SOURCE_TEXT: Record<string, MessageKey> = {
+  api: 'shell.planLimits.source.api',
+  statusline: 'shell.planLimits.source.statusline',
+  transcript: 'shell.planLimits.source.transcript',
+}
+
+// The rate limits of every Claude and Codex account: a bar per window with
+// when it resets, the share used or left as Settings says (nothing when it
+// is off), what went wrong reading them and how old they are. Numbers older
+// than USAGE_STALE_MS are dimmed; a window past its reset is left out.
 // Nothing without an account.
-export function AccountUsageStrip({ accounts, now }: Props) {
+export function AccountUsageStrip({ accounts, now, layout = 'row' }: Props) {
   const { t, locale } = useT()
-  if (accounts.length === 0) return null
+  const { settings } = useSettings()
+  const mode: PlanLimitsMode = settings.planLimitsMode
+  if (accounts.length === 0 || mode === 'off') return null
+  const stack = layout === 'stack'
   return (
     <section
       aria-label={t('shell.accounts')}
       className="mb-3 flex flex-col gap-2 rounded-panel border border-border bg-surface px-3 py-2 text-[12px] ui-terminal:bg-bg"
     >
       {accounts.map((a) => {
-        const updated = Date.parse(a.updatedAt)
+        const updated = a.updatedAt ? Date.parse(a.updatedAt) : Number.NaN
         const known = Number.isFinite(updated)
-        const stale = !known || now - updated > USAGE_STALE_MS
+        const stale = accountStale(a, now)
+        const agent = agentLabel(a.agent)
+        const state = a.state && STATE_TEXT[a.state]
+        const windows = a.windows.filter((w) => windowRunning(w.resetsAt, now))
         return (
           <div
             key={a.key}
             data-stale={stale || undefined}
-            className={`flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1.5 ${stale ? 'opacity-60' : ''}`}
+            data-agent={a.agent}
+            data-state={a.state}
+            className={`flex min-w-0 ${stack ? 'flex-col gap-1.5' : 'flex-wrap items-center gap-x-4 gap-y-1.5'} ${stale ? 'opacity-60' : ''}`}
           >
-            <span className="shrink-0 font-semibold text-fg">
-              {/* i18n-ignore: the product's name */}
-              Codex
+            <span className="min-w-0 shrink-0 truncate">
+              <span className="font-semibold text-fg">{agent}</span>
               {a.plan && (
-                <span className="font-normal text-fg-muted">
+                <span className="text-fg-muted">
                   {' '}
                   · {visibleUnsafe(a.plan)}
                 </span>
               )}
+              {a.email && (
+                <span className="text-fg-subtle">
+                  {' '}
+                  {visibleUnsafe(a.email)}
+                </span>
+              )}
             </span>
-            {a.windows.map((w, i) => {
-              if (!windowRunning(w.resetsAt, now)) return null
-              const name = windowLabel(w.windowMinutes)
-              const reset = resetLabel(w.resetsAt, now, t, locale)
+            {state && (
+              <span role="note" className="text-warning">
+                {t(state, { agent })}
+              </span>
+            )}
+            {windows.map((w, i) => {
+              const name = windowName(w, t)
+              const shown = shownPercent(w.usedPercent, mode)
+              const pct = percentLabel(shown)
+              const reset = stack
+                ? (resetIn(w.resetsAt, now, t) ??
+                  resetLabel(w.resetsAt, now, t, locale))
+                : resetLabel(w.resetsAt, now, t, locale)
+              const left = mode === 'remaining'
+              const value = reset
+                ? t(
+                    left
+                      ? 'shell.accounts.leftReset'
+                      : 'shell.accounts.usedReset',
+                    { percent: pct, reset },
+                  )
+                : t(left ? 'shell.accounts.left' : 'shell.accounts.used', {
+                    percent: pct,
+                  })
               return (
                 <span
-                  // biome-ignore lint/suspicious/noArrayIndexKey: two windows may share a length; the spans hold no state
-                  key={`${i}-${w.windowMinutes}`}
-                  className="flex min-w-0 items-center gap-1.5"
+                  // biome-ignore lint/suspicious/noArrayIndexKey: two windows may share a name; the spans hold no state
+                  key={`${i}-${name}`}
+                  data-window={w.kind ?? w.windowMinutes}
+                  className={`flex min-w-0 items-center gap-1.5 ${stack ? 'w-full' : ''}`}
                 >
-                  <span className="shrink-0 text-fg-muted">{name}</span>
+                  <span
+                    className={`shrink-0 text-fg-muted ${stack ? 'w-28 truncate' : ''}`}
+                  >
+                    {name}
+                  </span>
                   <UsageMeter
-                    percent={w.usedPercent}
-                    label={t('shell.accounts.limit', { name })}
-                    valueText={
-                      reset
-                        ? t('shell.accounts.usedReset', {
-                            percent: percentLabel(w.usedPercent),
-                            reset,
-                          })
-                        : t('shell.accounts.used', {
-                            percent: percentLabel(w.usedPercent),
-                          })
-                    }
-                    className="w-16 shrink-0"
+                    percent={shown}
+                    level={usageLevel(w.usedPercent)}
+                    label={t('shell.accounts.limit', { agent, name })}
+                    valueText={value}
+                    className={`${stack ? 'min-w-12 flex-1' : 'w-16'} shrink-0`}
                   />
                   <span className="shrink-0 tabular-nums text-fg">
-                    {percentLabel(w.usedPercent)}
+                    {left ? t('shell.accounts.left', { percent: pct }) : pct}
                   </span>
                   {reset && (
                     <span className="truncate text-fg-subtle">{reset}</span>
@@ -84,11 +139,19 @@ export function AccountUsageStrip({ accounts, now }: Props) {
                 </span>
               )
             })}
-            {known && (
+            {(known || (stack && a.source)) && (
               <span className="shrink-0 text-fg-subtle">
-                {t('shell.accounts.updated', {
-                  ago: formatAgo(Math.max(0, now - updated), t),
-                })}
+                {[
+                  known &&
+                    t('shell.accounts.updated', {
+                      ago: formatAgo(Math.max(0, now - updated), t),
+                    }),
+                  stack && a.source && SOURCE_TEXT[a.source]
+                    ? t(SOURCE_TEXT[a.source])
+                    : '',
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
               </span>
             )}
           </div>

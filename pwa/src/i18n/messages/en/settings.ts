@@ -117,6 +117,55 @@ export default {
   'settings.cost': 'Estimated cost',
   'settings.costDesc':
     'Show the cost of agent tokens at API list prices beside the counts; a subscription is not billed by the token',
+  'settings.planLimits': 'Plan limits',
+  'settings.planLimitsDesc':
+    'How the limits of your Claude and Codex plans show, everywhere: the share used, the share left, or not at all',
+  'settings.planLimits.off': 'Off',
+  'settings.planLimits.used': 'Used',
+  'settings.planLimits.remaining': 'Remaining',
+  'settings.planLimitsWindow': 'Limit in the sidebar',
+  'settings.planLimitsWindowDesc':
+    'The window the chip at the bottom of the sidebar shows',
+  'settings.planLimitsWindow.weekly': 'Weekly',
+  'settings.planLimitsWindow.session': 'Session',
+  'settings.planLimitsRead': 'Read the sign-ins for plan limits',
+  'settings.planLimitsReadDesc':
+    "termote reads the sign-in tokens of Claude Code and Codex on the server's machine and asks each provider's usage API. Off until you turn it on.",
+  'settings.planLimitsFullOnly':
+    'Only a device with full access can change this',
+  'settings.planLimitsStatusline': "Read Claude's limits from its status line",
+  'settings.planLimitsStatuslineDesc':
+    "No sign-in is read: termote becomes Claude Code's status line, runs yours as before and takes the limits Claude Code passes it.",
+  'settings.planLimitsStatusline.native_only':
+    'Only a native server can take the status line, not the container',
+  'settings.planLimitsStatusline.unstable_install':
+    'Only termote installed with the installer or Homebrew can be the status line, not a checkout',
+  'settings.planLimitsStatusline.unavailable': 'Not available on this server',
+  'settings.planLimitsStatusline.changed':
+    'Not put back in {name}: the status line was changed after termote set it',
+  'settings.planLimitsStatusline.lastAt': 'Last report {ago}',
+  'settings.planLimitsDocs': 'What is read, and the risks',
+  'settings.planLimitsConsent.title':
+    'Read the sign-ins of Claude Code and Codex?',
+  'settings.planLimitsConsent.intro':
+    'termote will read the sign-in tokens on the machine that runs the server ({os}), here and nowhere else:',
+  'settings.planLimitsConsent.send':
+    "The tokens go only to each provider's own usage API (api.anthropic.com, chatgpt.com). termote does not save, log or renew them, and writes no sign-in file.",
+  'settings.planLimitsConsent.risks': 'Risks:',
+  'settings.planLimitsConsent.risk.server':
+    'Whoever takes over the termote server, or the account that runs it, can use the tokens too.',
+  'settings.planLimitsConsent.risk.api':
+    "These APIs are not public: they can change at any time, or go against the provider's terms.",
+  'settings.planLimitsConsent.risk.keychain':
+    'On macOS, choosing "Always Allow" in Keychain lets every program of yours read the token without asking: choose "Allow", or use the status line instead.',
+  'settings.planLimitsConsent.risk.panes':
+    'A directory an agent in a pane names is read only after you confirm it on its own.',
+  'settings.planLimitsConsent.confirm': 'Read the sign-ins',
+  'settings.planLimitsStatuslineConfirm.title':
+    "Make termote Claude Code's status line?",
+  'settings.planLimitsStatuslineConfirm.body':
+    "termote will change statusLine in Claude Code's settings.json in {dirs}, keeping a copy as settings.json.termote-bak. Your status line still shows as before. termote uninstall puts it back; before brew uninstall, turn this off.",
+  'settings.planLimitsStatuslineConfirm.confirm': 'Change settings.json',
   'settings.hostChip': 'Host stats in the header',
   'settings.hostChipDesc':
     'Show the CPU, memory and battery of the machine running Termote',

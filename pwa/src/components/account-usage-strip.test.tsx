@@ -42,12 +42,12 @@ describe('AccountUsageStrip', () => {
     render(<AccountUsageStrip accounts={[account()]} now={NOW} />)
     const strip = screen.getByRole('region', { name: 'Accounts' })
     expect(strip).toHaveTextContent('Codex · plus')
-    expect(strip).toHaveTextContent('5h42%resets 14:30')
-    expect(strip).toHaveTextContent('7d95%')
+    expect(strip).toHaveTextContent('Session42%resets 14:30')
+    expect(strip).toHaveTextContent('Weekly95%')
     expect(strip).toHaveTextContent('updated 3 min ago')
-    const five = within(strip).getByRole('meter', { name: 'Codex 5h limit' })
+    const five = within(strip).getByRole('meter', { name: 'Codex Session limit' })
     expect(five).toHaveAttribute('aria-valuetext', '42% used, resets 14:30')
-    const seven = within(strip).getByRole('meter', { name: 'Codex 7d limit' })
+    const seven = within(strip).getByRole('meter', { name: 'Codex Weekly limit' })
     expect(seven).toHaveAttribute('aria-valuetext', '95% used')
     expect(seven).toHaveAttribute('data-level', 'danger')
     expect(strip.firstElementChild).not.toHaveAttribute('data-stale')
@@ -73,9 +73,9 @@ describe('AccountUsageStrip', () => {
     )
     const strip = screen.getByRole('region', { name: 'Accounts' })
     expect(
-      within(strip).queryByRole('meter', { name: 'Codex 5h limit' }),
+      within(strip).queryByRole('meter', { name: 'Codex Session limit' }),
     ).toBeNull()
-    expect(strip).toHaveTextContent('7d10%')
+    expect(strip).toHaveTextContent('Weekly10%')
   })
 
   it('dims numbers older than half an hour, or of no readable time', () => {
@@ -97,7 +97,7 @@ describe('AccountUsageStrip', () => {
     )
     expect(old).toHaveAttribute('data-stale', 'true')
     expect(old).toHaveClass('opacity-60')
-    expect(old).toHaveTextContent(/^Codex5h/)
+    expect(old).toHaveTextContent(/^CodexSession/)
     expect(old).toHaveTextContent('updated 31 min ago')
     expect(bad).toHaveAttribute('data-stale', 'true')
     expect(bad).not.toHaveTextContent('updated')
