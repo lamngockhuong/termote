@@ -13,6 +13,9 @@ export const OVERVIEW_POLL = 5000
 
 // The poll's period: the session list's (Settings), set by the readers.
 let period = OVERVIEW_POLL
+// The readers show plan limits (Settings: not off): only then may a read let
+// the server ask the providers.
+let limits = false
 
 export interface OverviewState {
   // By pane id
@@ -50,7 +53,7 @@ async function read() {
   if (reading || document.hidden) return
   reading = true
   try {
-    const o = await fetchOverview()
+    const o = await fetchOverview(undefined, limits)
     state = {
       panes: new Map(o.panes.map((p) => [p.paneId, p])),
       accounts: o.accounts ?? [],
@@ -104,8 +107,12 @@ function subscribe(fn: () => void) {
 
 const get = () => state
 
-export function useAgentOverview(interval = OVERVIEW_POLL): OverviewState {
+export function useAgentOverview(
+  interval = OVERVIEW_POLL,
+  showLimits = false,
+): OverviewState {
   period = interval > 0 ? interval : OVERVIEW_POLL
+  limits = showLimits
   return useSyncExternalStore(subscribe, get)
 }
 
@@ -116,5 +123,6 @@ export function resetAgentOverview() {
   state = INITIAL
   reading = false
   period = OVERVIEW_POLL
+  limits = false
   followers.clear()
 }

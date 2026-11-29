@@ -121,7 +121,7 @@ func TestPlanLimitsStatuslineRoute(t *testing.T) {
 	if rec := serve(h, onLocalSocket(apiRequest(http.MethodPost, "/api/mux/plan-limits/report", bad))); rec.Code != http.StatusBadRequest {
 		t.Fatalf("bad report = %d", rec.Code)
 	}
-	if c, ok := accountOf(f.p.accountsFor(nil, false), "claude"); !ok || c.Source != "statusline" {
+	if c, ok := accountOf(f.p.accountsFor(nil, false, true), "claude"); !ok || c.Source != "statusline" {
 		t.Fatalf("account = %+v", c)
 	}
 	rec = serve(h, apiRequest(http.MethodPost, "/api/mux/plan-limits/statusline", `{"enabled":false}`))
@@ -135,7 +135,7 @@ func TestPlanLimitsStatuslineRoute(t *testing.T) {
 func TestOverviewCarriesPlanLimits(t *testing.T) {
 	f := newPlanFixture(t)
 	f.p.setConsent(true, nil)
-	f.p.accountsFor(nil, false)
+	f.p.accountsFor(nil, false, true)
 	f.p.wait()
 	a := newAgentAPI(nil)
 	a.allowed = parseAllowedHosts("", false)
@@ -175,7 +175,7 @@ func TestPlanLimitsStatuslineSkipsUnconfirmedDirs(t *testing.T) {
 func TestOverviewNoEmailOverTheBridge(t *testing.T) {
 	f := newPlanFixture(t)
 	f.p.setConsent(true, nil)
-	f.p.accountsFor(nil, false)
+	f.p.accountsFor(nil, false, true)
 	f.p.wait()
 	a := newAgentAPI(nil)
 	a.allowed = parseAllowedHosts("", false)
@@ -185,5 +185,34 @@ func TestOverviewNoEmailOverTheBridge(t *testing.T) {
 	rec := serve(http.HandlerFunc(a.handleOverview), req)
 	if strings.Contains(rec.Body.String(), "@example.test") {
 		t.Fatalf("bridge overview has an email: %s", rec.Body)
+	}
+}
+
+// The overview asks the providers only with ?limits=1; without it, it
+// carries what is kept.
+func TestOverviewAsksPlanLimitsOnlyWithLimits(t *testing.T) {
+	f := newPlanFixture(t)
+	f.p.setConsent(true, nil)
+	a := newAgentAPI(nil)
+	a.allowed = parseAllowedHosts("", false)
+	a.planLimits = f.p
+	for range 2 {
+		serve(http.HandlerFunc(a.handleOverview), apiRequest(http.MethodGet, "/api/mux/overview", ""))
+		serve(http.HandlerFunc(a.handleOverview), apiRequest(http.MethodGet, "/api/mux/overview?limits=0", ""))
+	}
+	f.p.wait()
+	if f.api.count() != 0 {
+		t.Fatalf("overview without limits=1 asked the providers %d times", f.api.count())
+	}
+	serve(http.HandlerFunc(a.handleOverview), apiRequest(http.MethodGet, "/api/mux/overview?limits=1", ""))
+	f.p.wait()
+	if f.api.count() != 2 {
+		t.Fatalf("overview with limits=1: %d requests", f.api.count())
+	}
+	rec := serve(http.HandlerFunc(a.handleOverview), apiRequest(http.MethodGet, "/api/mux/overview", ""))
+	var res overviewResponse
+	json.Unmarshal(rec.Body.Bytes(), &res)
+	if len(res.Accounts) != 2 {
+		t.Fatalf("kept accounts = %+v", res.Accounts)
 	}
 }

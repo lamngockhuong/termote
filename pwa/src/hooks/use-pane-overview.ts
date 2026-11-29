@@ -5,11 +5,13 @@ import { fetchOverview, type Overview } from './use-mux-api'
 // One pane's summary (/api/mux/overview?pane=), for the header's usage
 // chip: only that pane's transcript is read and no changes are asked for,
 // so the chip costs the server what one card does. Polled while enabled and
-// the page is visible; a failed read keeps the last one.
+// the page is visible; a failed read keeps the last one. limits: plan
+// limits are shown, so a read may let the server ask the providers.
 export function usePaneOverview(
   paneId: string | undefined,
   interval: number,
   enabled: boolean,
+  limits = false,
 ): Overview | undefined {
   const [read, setRead] = useState<{ pane: string; overview: Overview }>()
   useEffect(() => {
@@ -23,7 +25,7 @@ export function usePaneOverview(
       if (reading || document.hidden) return
       reading = true
       try {
-        const overview = await fetchOverview(paneId)
+        const overview = await fetchOverview(paneId, limits)
         if (alive) setRead({ pane: paneId, overview })
       } catch {
         // The chip keeps what it showed
@@ -44,7 +46,7 @@ export function usePaneOverview(
       clearTimeout(timer)
       document.removeEventListener('visibilitychange', onVisibility)
     }
-  }, [paneId, interval, enabled])
+  }, [paneId, interval, enabled, limits])
   // Another pane's read is never shown for this one
   if (!enabled || !read || read.pane !== paneId) return undefined
   return read.overview

@@ -207,7 +207,7 @@ func (a *agentAPI) handlePlanLimitsConsent(w http.ResponseWriter, r *http.Reques
 	auditf("plan_limits_consent", "enabled", *in.Enabled, "confirmed_dirs", n, "by", by, "via", via)
 	if *in.Enabled {
 		// The first reads start now; the next overview shows them.
-		a.planLimits.accountsFor(nil, true)
+		a.planLimits.accountsFor(nil, true, true)
 	}
 	jsonOK(w, a.planLimits.view(true))
 }

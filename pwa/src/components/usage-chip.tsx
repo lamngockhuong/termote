@@ -167,8 +167,14 @@ export function HeaderUsageChip({
   isMobile,
   onOpen,
 }: HeaderProps) {
+  const { settings } = useSettings()
   const on = enabled && !!hasAgent && !!paneId
-  const overview = usePaneOverview(paneId, pollInterval, on)
+  const overview = usePaneOverview(
+    paneId,
+    pollInterval,
+    on,
+    settings.planLimitsMode !== 'off',
+  )
   if (!overview) return null
   return (
     <UsageChip

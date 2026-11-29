@@ -185,6 +185,10 @@ Số liệu đến từ ba nguồn:
   trong 30 phút gần nhất, Termote không hỏi API usage cho tài khoản đó.
 - **API usage**: bật **Đọc đăng nhập để lấy giới hạn**. Khi đó Termote đọc token đăng nhập của
   Claude Code và Codex trên máy chạy server rồi hỏi API usage của chính từng nhà cung cấp.
+  Mỗi tài khoản được hỏi nhiều nhất 15 phút một lần, và chỉ khi có trình duyệt đang hiện giới hạn gói
+  được mở và đang hiển thị; mở chip hay màn hình tổng quan chỉ hiện số liệu giữ lại từ lần trả lời
+  trước. **Làm mới** hỏi ngay (nhiều nhất một phút một lần). Trình duyệt đặt **Cài đặt > Giới hạn
+  gói** là **Tắt** thì không khiến server hỏi gì.
 
 #### Nơi đọc thông tin đăng nhập
 

@@ -66,18 +66,25 @@ function chipAccounts(accounts: readonly OverviewAccount[], now: number) {
 // window (Settings: weekly or session) of each agent, used or left, that
 // opens a popover with every account's windows, a refresh, and the panes'
 // directories waiting for a confirm. Hidden when plan limits are off or no
-// account has any.
-export function PlanLimitsChip({ variant, pollInterval }: Props) {
+// account has any; off, it reads nothing either (no overview poll, so the
+// server never asks the providers for this browser).
+export function PlanLimitsChip(props: Props) {
+  const { settings } = useSettings()
+  if (settings.planLimitsMode === 'off') return null
+  return <ShownPlanLimitsChip {...props} />
+}
+
+function ShownPlanLimitsChip({ variant, pollInterval }: Props) {
   const { t } = useT()
   const { settings } = useSettings()
-  const { accounts } = useAgentOverview(pollInterval)
+  const { accounts } = useAgentOverview(pollInterval, true)
   const mode = settings.planLimitsMode
   // Where the open popover hangs from; null while it is closed
   const [anchor, setAnchor] = useState<DOMRect | null>(null)
   const open = anchor !== null
   const buttonRef = useRef<HTMLButtonElement>(null)
   const now = Date.now()
-  if (mode === 'off' || accounts.length === 0) return null
+  if (accounts.length === 0) return null
   const shown = chipAccounts(accounts, now).map((a) => ({
     a,
     w: pickWindow(a, settings.planLimitsWindow, now),

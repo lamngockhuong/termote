@@ -5,7 +5,8 @@ import type { OverviewAccount, OverviewPane } from '../hooks/use-mux-api'
 const { mockFetchOverview } = vi.hoisted(() => ({ mockFetchOverview: vi.fn() }))
 vi.mock('../hooks/use-mux-api', async (orig) => ({
   ...(await orig<typeof import('../hooks/use-mux-api')>()),
-  fetchOverview: (pane?: string) => mockFetchOverview(pane),
+  fetchOverview: (pane?: string, limits?: boolean) =>
+    mockFetchOverview(pane, limits),
 }))
 
 import { OVERVIEW_POLL } from '../hooks/use-agent-overview'
@@ -247,8 +248,16 @@ describe('HeaderUsageChip', () => {
   it('reads the overview and shows the open pane', async () => {
     render(chip())
     await act(async () => {})
-    expect(mockFetchOverview).toHaveBeenCalledExactlyOnceWith('p1')
+    expect(mockFetchOverview).toHaveBeenCalledExactlyOnceWith('p1', true)
     expect(screen.getByRole('note')).toHaveTextContent('ctx 72% · 7d 95%')
+  })
+
+  it('never asks for the plan limits while they are off', async () => {
+    writeSettingsPatch({ planLimitsMode: 'off' })
+    render(chip())
+    await act(async () => {})
+    expect(mockFetchOverview).toHaveBeenCalledExactlyOnceWith('p1', false)
+    writeSettingsPatch({ planLimitsMode: 'used' })
   })
 
   it('opens the overview on its pane', async () => {

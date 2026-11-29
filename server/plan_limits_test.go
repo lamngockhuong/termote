@@ -119,9 +119,9 @@ func (f *planFixture) opened() []string {
 // read asks for the accounts twice: the first starts the reads, the second
 // shows them.
 func (f *planFixture) read(viewOnly bool) []overviewAccount {
-	f.p.accountsFor(nil, viewOnly)
+	f.p.accountsFor(nil, viewOnly, true)
 	f.p.wait()
-	return f.p.accountsFor(nil, viewOnly)
+	return f.p.accountsFor(nil, viewOnly, true)
 }
 
 func accountOf(accs []overviewAccount, agent string) (overviewAccount, bool) {
@@ -188,7 +188,7 @@ func TestPlanLimitsReadsDefaultAccounts(t *testing.T) {
 		}
 	}
 	// A view-only client gets no email.
-	for _, a := range f.p.accountsFor(nil, true) {
+	for _, a := range f.p.accountsFor(nil, true, true) {
 		if a.Email != "" {
 			t.Fatalf("view-only account has an email: %+v", a)
 		}
@@ -362,9 +362,9 @@ func TestPlanLimitsKeepsTranscriptLimitsWhenTheAPIFails(t *testing.T) {
 	key := accountKey(filepath.Join(f.home, ".codex"))
 	transcript := []overviewAccount{{Key: key, Agent: "codex", Plan: "pro", UpdatedAt: "2026-11-29T00:00:00.000Z",
 		Windows: []usageWindow{{UsedPercent: 9, WindowMinutes: 300}}}}
-	f.p.accountsFor(transcript, false)
+	f.p.accountsFor(transcript, false, true)
 	f.p.wait()
-	accs := f.p.accountsFor(transcript, false)
+	accs := f.p.accountsFor(transcript, false, true)
 	x, _ := accountOf(accs, "codex")
 	if x.State != "unavailable" || len(x.Windows) != 1 || x.Windows[0].UsedPercent != 9 || x.Source != "transcript" {
 		t.Fatalf("codex = %+v", x)
@@ -605,5 +605,49 @@ func TestPlanLimitsConsentOffStopsScheduledReads(t *testing.T) {
 	}
 	if acc.inflight {
 		t.Fatal("left in flight")
+	}
+}
+
+// Only a client that shows the limits starts a read: any other read of the
+// overview gets what is kept, and the provider is asked again only once
+// planRefreshEvery has passed.
+func TestPlanLimitsReadsOnlyWhenAsked(t *testing.T) {
+	f := newPlanFixture(t)
+	if _, err := f.p.setConsent(true, nil); err != nil {
+		t.Fatal(err)
+	}
+	for range 3 {
+		if accs := f.p.accountsFor(nil, false, false); len(accs) != 0 {
+			t.Fatalf("accounts before any read = %+v", accs)
+		}
+	}
+	f.p.wait()
+	if f.api.count() != 0 || len(f.opened()) != 0 {
+		t.Fatalf("read without being asked: %d requests, %v", f.api.count(), f.opened())
+	}
+	f.read(false)
+	n := f.api.count()
+	if n != 2 {
+		t.Fatalf("requests once asked = %d", n)
+	}
+	// Kept: a read that does not ask still shows them.
+	if accs := f.p.accountsFor(nil, false, false); len(accs) != 2 || accs[0].State != "ok" {
+		t.Fatalf("kept accounts = %+v", accs)
+	}
+	start := time.Now()
+	f.p.now = func() time.Time { return start.Add(planRefreshEvery - time.Minute) }
+	f.read(false)
+	if f.api.count() != n {
+		t.Fatal("asked the provider again before planRefreshEvery")
+	}
+	f.p.now = func() time.Time { return start.Add(planRefreshEvery + time.Minute) }
+	f.p.accountsFor(nil, false, false)
+	f.p.wait()
+	if f.api.count() != n {
+		t.Fatal("a read that does not ask started a read")
+	}
+	f.read(false)
+	if f.api.count() != 2*n {
+		t.Fatalf("requests after planRefreshEvery = %d", f.api.count())
 	}
 }
