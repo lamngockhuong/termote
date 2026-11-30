@@ -51,8 +51,9 @@ export function useChatHold(
   const held = !!hold
   useEffect(() => {
     if (!held) return
+    // Cleared with the hold, so it only ever ends one
     const end = setTimeout(
-      () => setSeen((s) => (s.hold ? { ...s, hold: undefined } : s)),
+      () => setSeen((s) => ({ ...s, hold: undefined })),
       ms,
     )
     const read = setInterval(() => onReadRef.current?.(), readEvery)
