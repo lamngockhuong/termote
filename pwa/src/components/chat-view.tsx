@@ -28,7 +28,7 @@ import {
 import type { ResumeWhere, SubagentNode } from '../hooks/use-mux-api'
 import { useNewKeys } from '../hooks/use-new-keys'
 import { useResumeSession } from '../hooks/use-resume-session'
-import type { StartRecord } from '../hooks/use-start-agent'
+import { type StartRecord, startUnderWay } from '../hooks/use-start-agent'
 import { useT } from '../i18n/i18n-context'
 import { toAgentStatus } from '../types/session'
 import { canResumeHere, canStartAgent, paneCommand } from '../utils/agent-start'
@@ -142,13 +142,10 @@ function NoAgentChat(props: ViewProps) {
   const { t } = useT()
   const paneId = session.paneId ?? ''
   const record = agentStart?.starts[paneId]
-  if (record?.phase === 'ready') {
+  if (record?.phase === 'ready' && startUnderWay(record)) {
     return <StartedNotice record={record} showView={showView} />
   }
-  if (
-    agentStart &&
-    ((record && record.phase !== 'failed') || canStartAgent(mux, session))
-  ) {
+  if (agentStart && (startUnderWay(record) || canStartAgent(mux, session))) {
     return (
       <Centered>
         <StartAgentPanel

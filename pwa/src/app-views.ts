@@ -13,7 +13,7 @@ import type { ViewOption } from './components/ui/view-switcher'
 import type { ChatHold } from './hooks/use-chat-hold'
 import type { MuxInfo } from './hooks/use-local-sessions'
 import type { HistorySession, ResumeWhere } from './hooks/use-mux-api'
-import type { AgentStartControl } from './hooks/use-start-agent'
+import { type AgentStartControl, startUnderWay } from './hooks/use-start-agent'
 import type { MessageKey } from './i18n/messages/en'
 import type { Translate } from './i18n/translate'
 import type { Session } from './types/session'
@@ -217,7 +217,7 @@ export function startOffered({
 }: ViewContext): boolean {
   if (readOnly || !mux.caps.agentStart || session.hasAgent) return false
   const record = session.paneId ? agentStart?.starts[session.paneId] : undefined
-  return canStartAgent(mux, session) || (!!record && record.phase !== 'failed')
+  return canStartAgent(mux, session) || startUnderWay(record)
 }
 
 export function availableViews(views: AppView[], ctx: ViewContext): AppView[] {

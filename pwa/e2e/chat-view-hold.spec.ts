@@ -37,6 +37,7 @@ const tmux = (...args: string[]) =>
 declare global {
   interface Window {
     __chatHold?: { gone: number; unselected: number; watchSelected: boolean }
+    __startingShown?: number
   }
 }
 
@@ -177,5 +178,51 @@ test.describe('Chat view across an agent start and exit', () => {
     ).toBeVisible({ timeout: 30_000 })
     await expect(chatTab).toHaveAttribute('aria-selected', 'true')
     expect(await seen()).toMatchObject({ gone: 0, unselected: 0 })
+  })
+
+  // An agent started from the Chat keeps its start record while it runs.
+  // After /exit the snapshot drops the agent while the pane still names
+  // `claude`: that record must not make the exit read as a start ("Claude
+  // Code is starting…").
+  test('an agent started from the Chat never reads as starting once it quits', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000)
+    await page.goto('/')
+    await page.evaluate(() => {
+      localStorage.clear()
+      localStorage.setItem(
+        'termote-settings',
+        JSON.stringify({ pollInterval: 3 }),
+      )
+    })
+    await page.reload()
+    await page.getByRole('tab', { name: new RegExp(windowName) }).click()
+    await page
+      .getByRole('tablist', { name: 'View' })
+      .getByRole('tab', { name: 'Chat' })
+      .click()
+    const start = page.getByRole('button', { name: 'Claude Code', exact: true })
+    await expect(start).toBeVisible({ timeout: 30_000 })
+    await start.click()
+    const conversation = page.getByRole('region', { name: 'Conversation' })
+    await expect(conversation).toContainText('Fix the build please', {
+      timeout: 30_000,
+    })
+
+    // Every moment the starting line shows from here on
+    await page.evaluate(() => {
+      window.__startingShown = 0
+      const main = document.querySelector('main') ?? document.body
+      new MutationObserver(() => {
+        if (main.textContent?.includes('Claude Code is starting…')) {
+          window.__startingShown = (window.__startingShown ?? 0) + 1
+        }
+      }).observe(main, { subtree: true, childList: true, characterData: true })
+    })
+    tmux('send-keys', '-t', windowId, '-l', '/exit')
+    tmux('send-keys', '-t', windowId, 'Enter')
+    await expect(start).toBeVisible({ timeout: 30_000 })
+    expect(await page.evaluate(() => window.__startingShown)).toBe(0)
   })
 })

@@ -42,6 +42,18 @@ export interface StartRecord {
   seen?: boolean
 }
 
+// A start still under way: sent, followed, or ready while the snapshot has
+// not shown its agent yet. A refused one is over, and so is a ready one whose
+// agent the snapshot showed: once that agent is gone it has quit (its record
+// is dropped a moment later), and nothing is starting.
+export function startUnderWay(record: StartRecord | undefined): boolean {
+  return (
+    !!record &&
+    record.phase !== 'failed' &&
+    !(record.phase === 'ready' && record.seen)
+  )
+}
+
 // A start in one pane, as the effects below key on it
 interface Keyed {
   id: string
@@ -241,9 +253,14 @@ export function useStartAgent(opts: StartAgentOptions): AgentStartControl {
   }, [followingKey, onState, put])
 
   // A ready start lives as long as its agent: marked seen once the snapshot
-  // shows it, dropped once it has gone, or when it never showed.
+  // shows it, dropped once it has gone, or when it never showed. Read again
+  // when a start turns ready too: Herdr can report the agent before the
+  // server calls its start ready, and no later snapshot changes agentKey.
   const agentKey = [...opts.agentPanes].sort().join('\n')
+  const readyKey = keyOf(starts, (r) => r.phase === 'ready')
   useEffect(() => {
+    // Only a ready start is marked or dropped here
+    if (readyKey === '[]') return
     const running = new Set(agentKey.split('\n'))
     setStarts((prev) => {
       const next = { ...prev }
@@ -257,7 +274,7 @@ export function useStartAgent(opts: StartAgentOptions): AgentStartControl {
       // Unchanged: no render for every snapshot
       return changed ? next : prev
     })
-  }, [agentKey])
+  }, [agentKey, readyKey])
 
   const unseenKey = keyOf(starts, (r) => r.phase === 'ready' && !r.seen)
   useEffect(() => {
