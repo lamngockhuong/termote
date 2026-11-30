@@ -37,6 +37,7 @@ import {
   headerInMenu,
   PREVIEW_MAX_BYTES,
   rebaseDraft,
+  useHeaderInMenu,
   useMostButtons,
 } from './file-viewer'
 
@@ -2121,6 +2122,58 @@ describe('FileViewer in a tab', () => {
     expect(result.current).toBe(11)
     rerender(8)
     expect(result.current).toBe(11)
+  })
+
+  it('a header being read keeps the last layout, then takes its own', () => {
+    const last = { current: true }
+    const { result, rerender } = renderHook(
+      (p: { buttons: number; loading: boolean }) =>
+        useHeaderInMenu(false, 2000, p.buttons, p.loading, last),
+      { initialProps: { buttons: 3, loading: true } },
+    )
+    // Room for its buttons, but the last file's header had them in a menu
+    expect(result.current).toBe(true)
+    rerender({ buttons: 3, loading: false })
+    expect(result.current).toBe(false)
+    expect(last.current).toBe(false)
+    // Without the panel's memory, or on a phone, it decides at once
+    expect(
+      renderHook(() => useHeaderInMenu(false, 2000, 3, true)).result.current,
+    ).toBe(false)
+    expect(
+      renderHook(() => useHeaderInMenu(true, 2000, 3, true, last)).result
+        .current,
+    ).toBe(true)
+  })
+
+  it('a file being read shows the menu the last file had, not icons', async () => {
+    pointer.width = 2000
+    try {
+      mockContent.mockReturnValueOnce(new Promise(() => {}))
+      show({ lastHeaderInMenu: { current: true } })
+      expect(
+        screen.getByRole('button', { name: 'More actions' }),
+      ).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Wrap lines' })).toBeNull()
+    } finally {
+      pointer.width = 0
+    }
+  })
+
+  it('a file read takes its own layout and keeps it for the next', async () => {
+    pointer.width = 2000
+    try {
+      const last = { current: true }
+      mockContent.mockResolvedValue(editable('x'))
+      show({ lastHeaderInMenu: last })
+      expect(
+        await screen.findByRole('button', { name: 'Wrap lines' }),
+      ).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull()
+      expect(last.current).toBe(false)
+    } finally {
+      pointer.width = 0
+    }
   })
 
   it('offers no empty More actions menu', () => {
