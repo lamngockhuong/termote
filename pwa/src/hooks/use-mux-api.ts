@@ -2088,7 +2088,14 @@ export async function agentStartState(
 // id was just used.
 export interface AgentPrompt {
   promptId?: string
-  kind: 'permission' | 'select' | 'multiselect' | 'form' | 'unsupported'
+  kind:
+    | 'permission'
+    | 'select'
+    | 'multiselect'
+    | 'form'
+    // A trust dialog the agent opens as it starts (a new folder, new hooks)
+    | 'trust'
+    | 'unsupported'
   title: string
   body?: string
   // checked: a multiSelect option ticked; its digit toggles it
@@ -2097,6 +2104,9 @@ export interface AgentPrompt {
     label: string
     detail?: string
     checked?: boolean
+    // A trust dialog's option that trusts the folder or its hooks: asked
+    // again before it is sent
+    grants?: boolean
   }[]
   // The tabs of a question with several parts, answered one tab at a time
   steps?: { label: string; answered?: boolean; current?: boolean }[]

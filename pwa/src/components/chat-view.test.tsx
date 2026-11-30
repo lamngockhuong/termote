@@ -233,6 +233,38 @@ describe('ChatView', () => {
     expect(showView).toHaveBeenCalledWith('terminal')
   })
 
+  it('without a session yet, shows the trust dialog at start as a card, and nothing else', () => {
+    set({ error: 'no-session' })
+    promptStore.prompt = {
+      promptId: 'p1',
+      kind: 'trust',
+      title: 'Accessing workspace:',
+      options: [
+        { index: 1, label: 'No, exit' },
+        { index: 2, label: 'Yes, I trust this folder', grants: true },
+      ],
+    }
+    // With a composer, the card is the composer's: the view says nothing
+    // of a missing session
+    const first = render(<ChatView {...props} />)
+    expect(promptStore.pane).toBe('0')
+    expect(
+      screen.queryByText('No Claude Code session found in this pane.'),
+    ).not.toBeInTheDocument()
+    first.unmount()
+    // View-only has no composer: the card, without buttons, is here
+    const { unmount } = render(<ChatView {...props} readOnly />)
+    expect(screen.getByText('Accessing workspace:')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Yes, I trust/ })).toBeNull()
+    unmount()
+    // Any other dialog of an agent without a session is not shown
+    promptStore.prompt = { ...promptStore.prompt, kind: 'permission' }
+    render(<ChatView {...props} />)
+    expect(
+      screen.getByText('No Claude Code session found in this pane.'),
+    ).toBeInTheDocument()
+  })
+
   it('a failed first read says so', () => {
     set({ error: 'unavailable' })
     render(<ChatView {...props} />)

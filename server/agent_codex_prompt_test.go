@@ -82,6 +82,18 @@ func TestReadCodexScreenRecorded(t *testing.T) {
 		{screen: "0.160.0-herdr-input-draft", input: inputDraft, draft: "bản nháp chưa gửi"},
 		// The working line goes on with a background terminal.
 		{screen: "0.160.0-herdr-working-empty", input: inputEmpty, working: true},
+		// The hooks trust dialog at start: picked with the arrows, the
+		// pointer read wherever it is.
+		{
+			screen: "0.172.0-hooks-review", kind: "trust", title: "Hooks need review",
+			options: "1:Review hooks|2:Trust all and continue|3:Continue without trusting (hooks won't run)",
+			pointer: 1,
+		},
+		{
+			screen: "0.172.0-hooks-review-pointer-2", kind: "trust", title: "Hooks need review",
+			options: "1:Review hooks|2:Trust all and continue|3:Continue without trusting (hooks won't run)",
+			pointer: 2,
+		},
 		{
 			screen: "0.160.0-herdr-approval-exec", kind: "permission", title: "Would you like to run the following command?",
 			options: "1:Yes, proceed|2:Yes, and don't ask again for commands that start with `touch`|3:No, and tell Codex what to do differently",
@@ -108,6 +120,36 @@ func TestReadCodexScreenRecorded(t *testing.T) {
 				t.Fatalf("prompt %s %q %q pointer %d", p.Kind, p.Title, codexOptionsText(p), p.pointer)
 			}
 		})
+	}
+}
+
+func TestCodexHooksDialog(t *testing.T) {
+	capture := codexCapture(t, "0.172.0-hooks-review")
+	p := readCodexScreen(capture).prompt
+	if want := "1 hook is new or changed.\nHooks can run outside the sandbox after you trust them."; p.Body != want || !p.arrowSelect {
+		t.Fatalf("body %q arrowSelect %v", p.Body, p.arrowSelect)
+	}
+	// Only the option that trusts the hooks grants anything.
+	for _, o := range p.Options {
+		if o.Grants != (o.Index == 2) {
+			t.Errorf("option %d grants %v", o.Index, o.Grants)
+		}
+	}
+	// Moving the pointer is the same dialog.
+	if a, b := readCodexScreen(capture).sig, readCodexScreen(codexCapture(t, "0.172.0-hooks-review-pointer-2")).sig; a != b {
+		t.Errorf("sig changed with the pointer")
+	}
+	// Anything else under that footer stays a dialog read only: another
+	// title, an option worded differently, or a fourth option.
+	for name, c := range map[string]string{
+		"title":  strings.Replace(capture, "Hooks need review", "Hooks were changed", 1),
+		"label":  strings.Replace(capture, "Trust all and continue", "Trust all and go on", 1),
+		"extra":  insertBefore(t, capture, "skip", "  4. Trust and never ask again"),
+		"footer": strings.Replace(capture, "esc", "tab", 1),
+	} {
+		if p := readCodexScreen(c).prompt; p != nil && p.Kind == "trust" {
+			t.Errorf("%s: read as a trust dialog", name)
+		}
 	}
 }
 

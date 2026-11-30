@@ -111,6 +111,49 @@ func TestParseLsofWriteFiles(t *testing.T) {
 		files[0].handle != "3" || files[1].handle != "4" {
 		t.Errorf("files = %+v", files)
 	}
+	// Any mode: the file only read is kept too.
+	all := parseLsofFiles([]byte(out), func(n string) bool { return strings.HasSuffix(n, name) }, false)
+	if len(all) != 3 || all[2].path != "/Users/u/.codex/sessions/r-"+name || all[2].handle != "5" {
+		t.Errorf("all = %+v", all)
+	}
+}
+
+// A Codex holding a rollout of its CODEX_HOME open, even only to read it, is
+// not one starting without a rollout; a file elsewhere does not count.
+func TestCodexHoldsRollout(t *testing.T) {
+	home := t.TempDir()
+	sessions := filepath.Join(home, "sessions", "2026", "11", "30")
+	os.MkdirAll(sessions, 0o755)
+	inside := filepath.Join(sessions, "rollout-2026-11-30T08-00-00-"+testCodexID+".jsonl")
+	os.WriteFile(inside, nil, 0o644)
+	outside := filepath.Join(t.TempDir(), filepath.Base(inside))
+	os.WriteFile(outside, nil, 0o644)
+	held := ""
+	orig := procOpenFilesFn
+	procOpenFilesFn = func(_ int, match func(string) bool) []procFile {
+		if held == "" || !match(filepath.Base(held)) {
+			return nil
+		}
+		return []procFile{{path: held, handle: "4"}}
+	}
+	t.Cleanup(func() { procOpenFilesFn = orig })
+	p := claudeProc{agent: "codex", pid: 1 << 30, codexHome: home}
+	for _, tc := range []struct {
+		held     string
+		holds    bool
+		starting bool
+	}{{"", false, true}, {inside, true, false}, {outside, false, true}} {
+		held = tc.held
+		if got := codexHoldsRollout(p); got != tc.holds {
+			t.Errorf("holds %q = %v", tc.held, got)
+		}
+		if _, ok := startingOfProc(p); ok != tc.starting {
+			t.Errorf("starting while holding %q = %v", tc.held, ok)
+		}
+	}
+	if codexHoldsRollout(claudeProc{agent: "codex", codexHome: filepath.Join(home, "none")}) {
+		t.Error("holds a rollout with no sessions dir")
+	}
 }
 
 func TestHerdrCodexSession(t *testing.T) {

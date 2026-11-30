@@ -1551,6 +1551,9 @@ func (c *cli) printPrompt(p AgentPrompt, paneID string) {
 		if o.Checked {
 			mark = " [x]"
 		}
+		if o.Grants {
+			mark = " (only the user chooses this, in the PWA or the terminal)"
+		}
 		fmt.Fprintf(c.out, "  %d. %s%s", o.Index, plainText(o.Label), mark)
 		if o.Detail != "" {
 			fmt.Fprintf(c.out, " - %s", clipLine(o.Detail, 200))

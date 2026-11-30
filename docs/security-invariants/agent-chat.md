@@ -380,6 +380,45 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   and their errors are not returned. Custom prompts (gone from Codex), the project's
   `.codex/config.toml`, profiles, `-c`, `project_root_markers` and `agents/openai.yaml` are not
   read
+- **Startup trust dialogs** (`POST /api/mux/panes/{id}/agent/answer` on a `trust` card): two dialogs
+  an agent opens as it starts are answerable: Claude Code's folder trust (`claudeTrustDialog`, header
+  `Accessing workspace:`, its two unnumbered options `No, exit` and `Yes, I trust this folder` as the
+  last rows before the `Enter to confirm · Esc to cancel` footer, one under `❯`) and Codex's hooks
+  review (`findCodexHooksDialog`, title `Hooks need review`, its three options `Review hooks`,
+  `Trust all and continue`, `Continue without trusting (hooks won't run)` numbered 1 to 3 right
+  above `enter confirm · esc skip` as the last row with text, one under `›`). Only these exact
+  titles, labels, order and footers read as `trust`; anything else under those footers stays a
+  read-only card. The agent's status says nothing of them (Claude Code has written no session file
+  yet; Codex on tmux never reports a dialog, `DialogsReadOnly`), so for a `trust` card alone the
+  screen decides (`statusAllows`, for a proven agent too, such as a resumed Codex on tmux): its
+  footer is the last row, so no composer is under it and text the model printed cannot pass for one. They open before the agent has a session, so the pane's
+  agent is then a starting one (`AgentSession.Starting`, empty ID), returned only by
+  `startingAgentLocator` (`StartingAgent`, `StartingAgentNow`) and never by `AgentSession`: the ID
+  gate of `agentAPI.session` stays for the transcript, usage, overview, jobs and every write. On tmux
+  a starting Claude Code is a process whose argv[0] is `claude` (`isClaudeArgv0`), whose config dir
+  is readable and holds no session file for it, with a known start time (`claudeStartingOf`; a
+  session file of its own but unproven, another start time or pid namespace, makes it neither), in
+  the foreground (`startingForeground`: a background `claude -p` or `claude mcp serve` shows no
+  dialog), kept by the walk only when it meets no proven agent, and never turned into a session
+  (`sessionOfProc` refuses it: the next walk proves the process, pid namespace and argv included); a starting Codex is a proven Codex process
+  (`codexProcOf`) holding no rollout of its CODEX_HOME open at all, even only to read it
+  (`codexHoldsRollout`, `procOpenFiles`; on Windows only handles open for writing are seen); on Herdr it is the Claude Code or Codex Herdr names in a pane
+  where `AgentSession` finds no session. The tmux snapshot reports it (status `unknown`) so the Chat
+  is offered. For it `prompt` reads the screen and answers only a `trust` card, else no dialog,
+  with no activity, suggestion or queue (`startingPrompt`); `answer` alone takes it under the pane's
+  lock (`lockPaneFor`) and re-reads it fresh (`sessionNowFor`, a `findStartingSessionNow` walk with the
+  process in the foreground) only for a `trust` record, the same process (`sameAgent`: PID and start
+  time) as when the card was read. `message`, `interrupt`, `submit-draft` and the rest call
+  `sessionNow`, which never returns a starting agent, so nothing else is sent to it. The option is reached with Up or Down one row at a time,
+  each seen on the screen with the pointer there on the same dialog before the next key
+  (`arrowSelect`, `movePointer`), then Enter: Claude Code takes no digit there, and Codex picks some
+  options at once on their digit and only moves to others. The option that trusts (`grants`: the
+  folder, every listed hook, which then run outside Codex's sandbox) is asked again in the PWA
+  before it is sent (`chat.prompt.trustConfirm`); the CLI, Basic auth and the bridge never choose it
+  (403 `answer_always_refused`, `grantsChoice`, checked when the `promptId` is taken), and a
+  delegation grant never answers a `trust` card (only `permission`). The view-only role gets no
+  `promptId` and is refused by `requireWriteRole`. Every answer to a `trust` card, from any client,
+  writes an `audit: dialog_answer` line with the option chosen
 - **OpenCode service client** (`server/agent_opencode_client.go`): termote reads OpenCode 2.x
   only through the user's own background service, never `opencode.db`, the TUI's screen or the
   `opencode` CLI (`opencode api` and the TUI start the service when none runs; termote never

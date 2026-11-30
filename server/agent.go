@@ -77,6 +77,20 @@ type AgentSession struct {
 	// InMode: the pane shows tmux copy mode, which takes the keys sent to it
 	// (only looked up for a write).
 	InMode bool
+	// Starting: the agent's process runs but its session is not known yet
+	// (Claude Code has written no session file, Codex no rollout), as while
+	// it shows a trust dialog at start. Only startingAgentLocator returns
+	// one, never AgentSession: its ID is empty, and only a trust card is
+	// read and answered for it.
+	Starting bool
+}
+
+// startingAgentLocator is implemented by backends that can tell an agent
+// process in a pane before its session is known: StartingAgent finds one
+// only when AgentSession finds no session there.
+type startingAgentLocator interface {
+	StartingAgent(ctx context.Context, paneID string) (AgentSession, bool, error)
+	StartingAgentNow(ctx context.Context, paneID string) (AgentSession, bool, error)
 }
 
 // agentSessionLocator is implemented by backends that can tell which agent

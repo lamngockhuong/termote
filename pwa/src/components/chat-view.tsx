@@ -264,9 +264,14 @@ function AgentChat({
   const firstKnown = t.entries.findIndex((e) => !isNew(e.id))
   const status = toAgentStatus(t.status)
   // View-only has no composer: the dialog is shown here, without buttons.
-  // An agent without input has no dialog reader on the server.
+  // An agent without input has no dialog reader on the server. One with no
+  // session yet can only show its trust dialog at start: read here too (one
+  // poll shared with the composer, at its pace).
+  const noSession = t.error === 'no-session' && t.entries.length === 0
   const p = useAgentPrompt(
-    readOnly && chatInputAgent(session.agentName) ? session.paneId : undefined,
+    (readOnly || noSession) && chatInputAgent(session.agentName)
+      ? session.paneId
+      : undefined,
     status,
   )
   const agent = agentLabel(session.agentName)
@@ -490,6 +495,18 @@ function AgentChat({
     else t.loadOlder()
   }
 
+  // View-only: the dialog without buttons, as no composer shows it
+  const viewCard = readOnly && p.prompt && (
+    <PromptCard
+      readOnly
+      paneId={session.paneId ?? ''}
+      agentName={session.agentName}
+      prompt={p.prompt}
+      showView={showView}
+      onAnswered={p.refresh}
+      onChanged={p.show}
+    />
+  )
   if (!t.loaded) {
     return <Centered>{translate('chat.view.loading')}</Centered>
   }
@@ -512,6 +529,12 @@ function AgentChat({
     started.kind === session.agentName
   ) {
     return <StartedNotice record={started} showView={showView} />
+  }
+  // The composer under the view shows the card with its buttons; view-only
+  // has none, so it is shown here. Either way, not "no session".
+  if (noSession && p.prompt?.kind === 'trust') {
+    if (!readOnly) return <div className="h-full" />
+    return <div className="flex h-full flex-col justify-end">{viewCard}</div>
   }
   if (t.error && t.entries.length === 0) {
     return (
@@ -724,17 +747,7 @@ function AgentChat({
         notify={notify}
         clockOffset={clockOffset}
       />
-      {readOnly && p.prompt && (
-        <PromptCard
-          readOnly
-          paneId={session.paneId ?? ''}
-          agentName={session.agentName}
-          prompt={p.prompt}
-          showView={showView}
-          onAnswered={p.refresh}
-          onChanged={p.show}
-        />
-      )}
+      {viewCard}
     </div>
   )
 }

@@ -65,6 +65,22 @@ type fakeWriter struct {
 	nowErr   error
 	onPaste  func(f *fakeWriter, text string)
 	onKeys   func(f *fakeWriter, keys []string)
+	// starting: the agent starting in the pane, reported while no session
+	// is found (startingAgentLocator)
+	starting *AgentSession
+}
+
+func (f *fakeWriter) StartingAgent(context.Context, string) (AgentSession, bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.starting == nil || f.found {
+		return AgentSession{}, false, nil
+	}
+	return *f.starting, true, nil
+}
+
+func (f *fakeWriter) StartingAgentNow(ctx context.Context, paneID string) (AgentSession, bool, error) {
+	return f.StartingAgent(ctx, paneID)
 }
 
 func (f *fakeWriter) AgentSession(context.Context, string) (AgentSession, bool, error) {
@@ -598,7 +614,7 @@ func TestPromptRoute(t *testing.T) {
 	if again := getPrompt(t, mux, "0"); again["promptId"] != p["promptId"] {
 		t.Errorf("id changed: %v → %v", p["promptId"], again["promptId"])
 	}
-	f.setScreen(fixtureScreen(t, "2.1.286-trust-unnumbered"))
+	f.setScreen(fixtureScreen(t, "2.1.286-ask-wizard-multi-cursor-free-text"))
 	time.Sleep(agentCacheTTL)
 	if u := getPrompt(t, mux, "0"); u["kind"] != "unsupported" || u["promptId"] != nil {
 		t.Errorf("unsupported = %v", u)
@@ -790,7 +806,7 @@ func TestAnswer(t *testing.T) {
 	})
 	t.Run("unsupported dialog", func(t *testing.T) {
 		f := newFakeWriter()
-		f.screen = fixtureScreen(t, "2.1.286-trust-unnumbered")
+		f.screen = fixtureScreen(t, "2.1.286-ask-wizard-multi-cursor-free-text")
 		mux := agentMux(f)
 		getPrompt(t, mux, "0")
 		if code, _ := postJSON(t, mux, "/api/mux/panes/0/agent/answer", map[string]any{"promptId": "", "choice": 1}); code != 409 || len(f.keys) != 0 {

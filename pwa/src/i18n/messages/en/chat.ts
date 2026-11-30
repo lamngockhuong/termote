@@ -371,6 +371,10 @@ export default {
   'chat.prompt.autoBlock':
     'Claude Code blocks this request by itself if it is not answered soon.',
   'chat.prompt.cancelEsc': 'Cancel (Esc)',
+  'chat.prompt.trustConfirm':
+    '“{option}”: once trusted, {agent} runs what is set up here (a folder’s settings, its hooks) without asking, and outside the sandbox. Trust it?',
+  'chat.prompt.trustYes': 'Yes, trust',
+  'chat.prompt.trustBack': 'Back',
   'chat.prompt.sent': 'Answer sent…',
   'chat.prompt.waitingFor': 'Waiting for {agent}…',
   'chat.prompt.yourAnswer': 'Your answer',

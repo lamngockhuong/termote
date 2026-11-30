@@ -239,3 +239,138 @@ func TestProcForeground(t *testing.T) {
 		t.Error("missing process is foreground")
 	}
 }
+
+// A Claude Code that has written no session file yet (its trust dialog at
+// start) is found only as starting, by its argv[0], in the foreground, and
+// never once its own session file is there.
+func TestFindStartingClaude(t *testing.T) {
+	root, leaf, dir := startClaudeArgv0(t)
+	start, _ := procStartTime(leaf)
+	foreground := true
+	orig := startingForeground
+	startingForeground = func(int) bool { return foreground }
+	t.Cleanup(func() { startingForeground = orig })
+
+	if _, ok := findClaudeSession("starting-1", root); ok {
+		t.Fatal("a session without a session file")
+	}
+	s, ok := findStartingSession("starting-2", root)
+	if !ok || !s.Starting || s.Agent != "claude" || s.ID != "" || s.PID != leaf || s.ProcStart != start || s.ClaudeDir != dir {
+		t.Fatalf("starting = %+v %v", s, ok)
+	}
+	if s, ok := findAgentOrStarting("starting-3", root); !ok || !s.Starting {
+		t.Errorf("agent or starting = %+v %v", s, ok)
+	}
+	if s, ok := findStartingSessionNow(root); !ok || s.PID != leaf {
+		t.Errorf("now = %+v %v", s, ok)
+	}
+	if _, ok := findClaudeSessionNow(root); ok {
+		t.Error("now: a session without a session file")
+	}
+	// In the background (`claude -p &`, `claude mcp serve`): no dialog of it.
+	foreground = false
+	if s, ok := findStartingSession("starting-bg", root); ok {
+		t.Errorf("background = %+v", s)
+	}
+	if _, ok := findStartingSessionNow(root); ok {
+		t.Error("now: starting while in the background")
+	}
+	foreground = true
+
+	// Its own session file written: no longer starting, even through the walk
+	// cached while it was, and no session from that unproven walk either; a
+	// fresh walk proves it.
+	writeSessionFile(t, dir, leaf, start, claudePIDDomain(), "idle")
+	if _, ok := findStartingSession("starting-2", root); ok {
+		t.Error("still starting with its session file")
+	}
+	if s, ok := findAgentOrStarting("starting-3", root); ok {
+		t.Errorf("a session from the starting walk = %+v", s)
+	}
+	if claudePIDDomain() != "" {
+		if s, ok := findAgentOrStarting("starting-5", root); !ok || s.Starting || s.ID != testSessionID {
+			t.Errorf("after the session file = %+v %v", s, ok)
+		}
+	}
+	// A session file that is not its own (another start time) proves
+	// nothing, and does not make it starting either.
+	writeSessionFile(t, dir, leaf, start+"1", claudePIDDomain(), "idle")
+	if _, ok := findStartingSession("starting-4", root); ok {
+		t.Error("starting beside a session file that is not its own")
+	}
+}
+
+// A proven agent anywhere under the pane wins over a starting Claude Code
+// met first.
+func TestFindStartingLosesToProven(t *testing.T) {
+	orig := startingForeground
+	startingForeground = func(int) bool { return true }
+	t.Cleanup(func() { startingForeground = orig })
+	root, starting, dir := startClaudeArgv0(t)
+	// A proven Claude Code under the starting one (a wrapper that forks).
+	child := exec.Command("sleep", "30")
+	child.Env = append(os.Environ(), "CLAUDE_CONFIG_DIR="+dir)
+	if err := child.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { child.Process.Kill(); child.Wait() })
+	start, _ := procStartTime(child.Process.Pid)
+	writeSessionFile(t, dir, child.Process.Pid, start, claudePIDDomain(), "idle")
+	if claudePIDDomain() == "" {
+		t.Skip("no machine-id")
+	}
+	tree := func(pid int) []int {
+		switch pid {
+		case root:
+			return []int{starting}
+		case starting:
+			return []int{child.Process.Pid}
+		}
+		return nil
+	}
+	p, ok := walkForClaude(root, tree)
+	if !ok || p.starting || p.pid != child.Process.Pid {
+		t.Errorf("walk = %+v %v, want the proven %d", p, ok, child.Process.Pid)
+	}
+}
+
+// startClaudeArgv0 starts `bash -c` with a child whose argv[0] is claude and
+// whose CLAUDE_CONFIG_DIR is a new dir: the root, the child and the dir.
+func startClaudeArgv0(t *testing.T) (root, leaf int, dir string) {
+	t.Helper()
+	if _, err := exec.LookPath("bash"); err != nil {
+		t.Skip("no bash for exec -a")
+	}
+	dir = t.TempDir()
+	cmd := exec.Command("bash", "-c", "(exec -a claude sleep 30) & wait")
+	cmd.Env = append(os.Environ(), "CLAUDE_CONFIG_DIR="+dir)
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		cmd.Process.Kill()
+		cmd.Wait()
+	})
+	root = cmd.Process.Pid
+	for deadline := time.Now().Add(2 * time.Second); time.Now().Before(deadline) && leaf == 0; time.Sleep(10 * time.Millisecond) {
+		children, _ := procChildrenFunc()
+		if c := children(root); len(c) == 1 && len(procArgs(c[0])) > 0 && procArgs(c[0])[0] == "claude" {
+			leaf = c[0]
+		}
+	}
+	if leaf == 0 {
+		t.Fatal("claude child did not appear")
+	}
+	return root, leaf, dir
+}
+
+// Any other program is never a starting Claude Code.
+func TestFindStartingNotClaude(t *testing.T) {
+	orig := startingForeground
+	startingForeground = func(int) bool { return true }
+	t.Cleanup(func() { startingForeground = orig })
+	root, _ := startFakeClaude(t, "CLAUDE_CONFIG_DIR="+t.TempDir())
+	if s, ok := findStartingSession("not-claude", root); ok {
+		t.Errorf("starting = %+v", s)
+	}
+}

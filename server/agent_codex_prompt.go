@@ -89,6 +89,9 @@ func readCodexScreen(capture string) agentScreen {
 	if sc, ok := findCodexApproval(lines); ok {
 		return sc
 	}
+	if sc, ok := findCodexHooksDialog(lines); ok {
+		return sc
+	}
 	if sc, ok := findCodexComposer(lines); ok {
 		return sc
 	}
@@ -383,6 +386,67 @@ func codexPointer(opts [][]screenLine) int {
 		}
 	}
 	return 0
+}
+
+// codexHooksTitle heads the dialog Codex (0.172.0) opens at start when a
+// hook is new or changed; codexHooksFooter ends it, and codexHooksOptions
+// are its options, the second trusting every hook listed.
+const (
+	codexHooksTitle  = "Hooks need review"
+	codexHooksFooter = "enter confirm · esc skip"
+)
+
+var codexHooksOptions = [...]string{"Review hooks", "Trust all and continue", "Continue without trusting (hooks won't run)"}
+
+// findCodexHooksDialog recognises that dialog: its footer the last row with
+// text, right above it the three options in order with one under the
+// pointer, and the title first in the rows above them. A digit picks the
+// first and the third at once but only moves to the second, so its options
+// are picked with the arrows.
+func findCodexHooksDialog(lines []screenLine) (agentScreen, bool) {
+	n := len(lines)
+	for n > 0 && strings.TrimSpace(lines[n-1].text) == "" {
+		n--
+	}
+	lines = lines[:n]
+	footer := codexFooterRow(lines, func(t string) bool { return t == codexHooksFooter })
+	if footer < 0 {
+		return agentScreen{}, false
+	}
+	optTop, opts, ok := codexOptions(lines, footer)
+	if !ok || len(opts) != len(codexHooksOptions) {
+		return agentScreen{}, false
+	}
+	p := &AgentPrompt{Kind: "trust", arrowSelect: true, pointer: codexPointer(opts)}
+	for i, rows := range opts {
+		var parts []string
+		for _, r := range rows {
+			parts = append(parts, strings.TrimSpace(r.text))
+		}
+		m := codexOptionRe.FindStringSubmatch(strings.Join(parts, " "))
+		if m == nil || m[1] != strconv.Itoa(i+1) || m[2] != codexHooksOptions[i] {
+			return agentScreen{}, false
+		}
+		p.Options = append(p.Options, PromptOption{Index: i + 1, Label: m[2], Grants: i == 1})
+	}
+	head := optTop - 1
+	for head >= 0 && strings.TrimSpace(lines[head].text) == "" {
+		head--
+	}
+	start := head + 1
+	for start > 0 && start > head-codexMaxDialogRows && strings.TrimSpace(lines[start-1].text) != "" && !atColumnZero(lines[start-1]) {
+		start--
+	}
+	if p.pointer == 0 || start > head || strings.TrimSpace(lines[start].text) != codexHooksTitle {
+		return agentScreen{}, false
+	}
+	var body []string
+	for _, l := range lines[start+1 : head+1] {
+		body = append(body, strings.TrimSpace(l.text))
+	}
+	p.Title = codexHooksTitle
+	p.Body = strings.Join(body, "\n")
+	return agentScreen{sig: codexSig(lines[start:]), prompt: p}, true
 }
 
 // findCodexDialog recognises a dialog this code does not answer: an option

@@ -1284,3 +1284,26 @@ func TestTmuxReorderCap(t *testing.T) {
 		t.Errorf("MoveGroup = %v", err)
 	}
 }
+
+// StartingAgent reads the same pane as AgentSession; with no process under
+// it, nothing is starting.
+func TestTmuxStartingAgentArgv(t *testing.T) {
+	orig := tmuxSession
+	defer func() { tmuxSession = orig }()
+	tmuxSession = "main"
+	args := useFakeTmux(t, "$0:2:0:%5:1073741824:main")
+	for _, find := range []func(context.Context, string) (AgentSession, bool, error){
+		(tmuxMux{}).StartingAgent, (tmuxMux{}).StartingAgentNow,
+	} {
+		if s, ok, err := find(context.Background(), "2"); ok || err != nil {
+			t.Errorf("starting = %+v, %v, %v", s, ok, err)
+		}
+	}
+	if got := strings.TrimSpace(args()); !strings.HasPrefix(got, "display-message -p -t =main:=2 ") {
+		t.Errorf("argv = %q", got)
+	}
+	var ie inputError
+	if _, _, err := (tmuxMux{}).StartingAgent(context.Background(), "-t"); !errors.As(err, &ie) {
+		t.Errorf("bad id err = %v", err)
+	}
+}

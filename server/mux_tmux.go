@@ -1853,8 +1853,10 @@ var lastAgents = struct {
 // notifications). The lookup keeps running and fills the caches for the
 // next one.
 func lookupAgents(ctx context.Context, panes []agentPane) []*AgentInfo {
+	// An agent still starting is reported too: the Chat is offered while it
+	// shows a trust dialog.
 	return lookupAgentsWith(ctx, panes, func(p agentPane) (AgentSession, bool) {
-		return tmuxPaneAgent(p.paneID, p.panePID)
+		return tmuxPaneAgentWith(p.paneID, p.panePID, findAgentOrStarting)
 	})
 }
 
@@ -1932,6 +1934,17 @@ func (tmuxMux) AgentSession(ctx context.Context, paneID string) (AgentSession, b
 // whether the pane is in copy mode.
 func (tmuxMux) AgentSessionNow(ctx context.Context, paneID string) (AgentSession, bool, error) {
 	return tmuxAgentSession(ctx, paneID, func(_ string, pid int) (AgentSession, bool) { return findClaudeSessionNow(pid) })
+}
+
+// StartingAgent reports the agent starting in a window's active pane, its
+// process found while its session is not known yet (findStartingSession).
+func (tmuxMux) StartingAgent(ctx context.Context, paneID string) (AgentSession, bool, error) {
+	return tmuxAgentSession(ctx, paneID, findStartingSession)
+}
+
+// StartingAgentNow is StartingAgent with a fresh process walk.
+func (tmuxMux) StartingAgentNow(ctx context.Context, paneID string) (AgentSession, bool, error) {
+	return tmuxAgentSession(ctx, paneID, func(_ string, pid int) (AgentSession, bool) { return findStartingSessionNow(pid) })
 }
 
 func tmuxAgentSession(ctx context.Context, paneID string, find func(string, int) (AgentSession, bool)) (AgentSession, bool, error) {

@@ -134,6 +134,17 @@ func procWriteFiles(pid int, match func(name string) bool) []procFile {
 	return parseLsofWriteFiles(out, match)
 }
 
+// procOpenFiles is procWriteFiles for files open in any mode.
+func procOpenFiles(pid int, match func(name string) bool) []procFile {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, "lsof", "-w", "-n", "-P", "-a", "-p", strconv.Itoa(pid), "-F0an").Output()
+	if err != nil && len(out) == 0 {
+		return nil
+	}
+	return parseLsofFiles(out, match, false)
+}
+
 // procAllPIDs lists every process through kern.proc.all.
 func procAllPIDs() []int {
 	procs, err := unix.SysctlKinfoProcSlice("kern.proc.all")
