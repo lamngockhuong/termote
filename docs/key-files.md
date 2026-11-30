@@ -557,7 +557,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/instance_id.go`                           | The snapshot's `instanceId` (`<stateDir>/instance-id`)         |
 | `server/push_watch.go`                            | Agent status transitions → Web Push (queue, back-off)          |
 | `server/webpush.go`                               | aes128gcm + VAPID sender, hardened HTTP client                 |
-| `server/testdata/agent-transitions.json`          | Transition cases shared by the PWA and the server              |
+| `server/testdata/agent-transitions.json`          | Transition and turn-length cases shared by the PWA and server  |
 | `pwa/src/utils/agent-notify.ts`                   | When an agent notifies, and the notification's text            |
 | `pwa/src/hooks/use-agent-notifications.ts`        | Notifies from the open page (no confirmed push)                |
 | `pwa/src/hooks/use-push-subscription.ts`          | This device's Web Push subscription, repaired                  |

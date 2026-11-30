@@ -1791,6 +1791,11 @@ status keeps the last known one, and a first sighting never notifies. The PWA
 held to `server/testdata/agent-transitions.json`. The server watcher keys its last statuses by
 the pane's key (tmux `%N`, Herdr the pane id), never by the pane id a tmux window move shifts,
 so one agent's status is never paired with another's; events still carry the current ids.
+Each remembered status keeps the `since` the activity tracker set with it, so a `done` event knows
+how long the agent worked before the turn ended: `since` of the finished status minus `since` of
+the `working` status before it (time blocked on the user is not in it). The length is unknown
+when the `working` status was first seen already in it (`sinceFirstSeen`), a `since` is missing,
+or it goes back; it decides who hears of the event and never goes into the push payload.
 
 ```
 Agent status (Herdr event / Claude session file)

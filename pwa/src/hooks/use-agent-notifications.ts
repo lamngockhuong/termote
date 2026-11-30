@@ -1,9 +1,10 @@
 import { useEffect, useRef } from 'react'
 import { useT } from '../i18n/i18n-context'
-import type { AgentStatus, Session, SessionGroup } from '../types/session'
+import type { Session, SessionGroup } from '../types/session'
 import {
   agentTransitions,
   notificationContent,
+  type PaneStatusEntry,
   shouldNotify,
 } from '../utils/agent-notify'
 import { currentMachine, isMachineId, switchMachine } from '../utils/api-base'
@@ -33,7 +34,7 @@ export function useAgentNotifications(opts: Options) {
   const { t } = useT()
   const tRef = useRef(t)
   tRef.current = t
-  const prevRef = useRef(new Map<string, AgentStatus>())
+  const prevRef = useRef(new Map<string, PaneStatusEntry>())
 
   // A status follows its pane when a tmux window move shifts the ids, so
   // one agent's last status is never paired with another's (the server's
