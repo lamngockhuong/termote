@@ -534,6 +534,7 @@ export default function App({
     // A view-only device gets no Web Push (the server refuses it).
     available: !!mux.caps.push && !readOnly,
     enabled: settings.notifyAgents,
+    notifyDone: settings.notifyDone,
   })
   useAgentNotifications({
     sessions,
@@ -541,6 +542,7 @@ export default function App({
     hiddenGroupIds: hidden.hiddenIds,
     activePaneId: activeSession.paneId,
     enabled: settings.notifyAgents,
+    notifyDone: settings.notifyDone,
     pushActive: push.pushActive,
   })
   useAppBadge({ sessions, enabled: settings.appBadge })

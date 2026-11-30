@@ -9,8 +9,15 @@ Part of the [security invariants](README.md): notifications, settings proposals 
   sighting never notifies; the PWA and `server/push_watch.go` share `server/testdata/agent-transitions.json`).
   `GET push/key` (auth, `hostGuard`) returns only the public key; `POST`/`DELETE push/subscribe`
   go through `writeGuard` (same-site JSON), `requireWriteRole` (a view-only client
-  gets 403 `view_only`) and the 8 KB body limit, answer 200 `{ok}` (400 `invalid_endpoint`/`invalid_keys`,
-  503 `push_unavailable`), and no route lists or echoes a subscription. Endpoints must be HTTPS
+  gets 403 `view_only`) and the 8 KB body limit, answer 200 `{ok}` (400 `invalid_endpoint`/`invalid_keys`/`invalid_done_mode`,
+  503 `push_unavailable`), and no route lists or echoes a subscription. `POST` takes `doneMode`:
+  exactly `off`, `long` or `always` (case-sensitive; anything else, `""` included, is 400
+  `invalid_done_mode`), saved with the subscription; missing or `null` keeps the one saved for that
+  endpoint (none for a new one, and none, as for a subscription saved before the field, means
+  `always`). A `done` push goes only to the subscriptions whose mode allows it (`doneAllowed`:
+  `long` sends a turn of at least 60 s or of unknown length); the length (`since` of the finished
+  status minus `since` of the `working` one before it, both from the activity tracker) is used in
+  the server only and never goes into the payload; `blocked` ignores the mode. Endpoints must be HTTPS
   on 443 at `fcm.googleapis.com`, `updates.push.services.mozilla.com`, `web.push.apple.com`,
   `*.push.apple.com` or `*.notify.windows.com` (no IP literal, no userinfo, 2048 bytes), checked
   at subscribe, at load and before each send; the dialled address must be public (`Dialer.Control`
@@ -24,7 +31,10 @@ Part of the [security invariants](README.md): notifications, settings proposals 
   browser (`/__hidden` in the `termote-prefs` cache, written by `hooks/use-hidden-workspaces.ts`,
   keyed on the push's `machineId` and the group's name trimmed, as `hiddenKey` builds it) loses
   its name, and every one does when that entry is there but cannot be read (none is hidden
-  without it); the page's own notifications do the same, shown for a while or not; every push
+  without it); the page's own notifications do the same, shown for a while or not. The page keeps
+  `notifyDone` at `/__notify-done` in the same cache (`utils/notify-prefs.ts`) so the worker's
+  `pushsubscriptionchange` re-subscribe sends it (only a known value; none when unreadable, and the
+  server keeps the saved one); every push
   shows a notification (Safari revokes silent ones). State: `<stateDir>/push` (0700; `vapid.json` and
   `subscriptions.json` 0600, owner-only ACL on Windows, `%LOCALAPPDATA%` so it does not roam, no
   DPAPI), already on the Files deny list; at most 20 subscriptions, the least recently subscribed
@@ -94,8 +104,9 @@ Part of the [security invariants](README.md): notifications, settings proposals 
   only while no machine is open, applies nothing until Apply in the before/after table, applies only
   the proposal the dialog opened on (a newer id turns Apply off), and keeps the ids applied or
   dismissed in `termote-settings-proposal-seen` (the last 10). The settings that need a permission in
-  a click (`notifyAgents`, `appBadge`) and the device's own markers (`welcomeSeenVersion`,
-  `languageNoticeSeen`, `hasSeenLocalhostNotice`) are `deviceOnly` in the schema and
+  a click (`notifyAgents`, `appBadge`), `notifyDone` (saved with this device's push subscription) and
+  the device's own markers (`welcomeSeenVersion`, `languageNoticeSeen`, `hasSeenLocalhostNotice`) are
+  `deviceOnly` in the schema and
   `DEVICE_ONLY_KEYS` in the PWA: never proposed (the CLI and the server refuse them), never exported,
   never imported, never written by `applySettings`. Import reads at most 64 KiB, and every value goes
   through the setting's resolver: one the resolver would change, or with a hidden character, shows as

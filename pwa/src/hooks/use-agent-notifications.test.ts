@@ -1,6 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AgentStatus, Session } from '../types/session'
+import type { NotifyDoneMode } from '../utils/agent-notify'
 import { remapPanes } from '../utils/pane-remap'
 import {
   PENDING_LINK_MAX_AGE_MS,
@@ -142,6 +143,63 @@ describe('useAgentNotifications', () => {
     next({ p1: 'working', p2: 'idle' })
     await Promise.resolve()
     expect(showNotification).not.toHaveBeenCalled()
+  })
+
+  it('notifies a finished turn by the chosen mode', async () => {
+    // Each pane's status with when it began, as the server reports it
+    const at = (s: string) => `2026-11-30T10:${s}.000Z`
+    const timed = (statuses: Record<string, [AgentStatus, string]>) =>
+      sessionsWith(
+        Object.fromEntries(Object.entries(statuses).map(([p, [s]]) => [p, s])),
+      ).map((tab) => ({
+        ...tab,
+        panes: tab.panes?.map((p) => ({
+          ...p,
+          agentSince: statuses[p.id][1],
+        })),
+      }))
+    const props = {
+      groups,
+      activePaneId: 'p0',
+      enabled: true,
+      pushActive: false,
+      notifyDone: 'long' as NotifyDoneMode,
+    }
+    const { rerender } = renderHook((p) => useAgentNotifications(p), {
+      initialProps: {
+        ...props,
+        sessions: timed({
+          p1: ['working', at('00:00')],
+          p2: ['working', at('00:00')],
+        }),
+      },
+    })
+    // p1 worked 10 s, p2 90 s: only p2's turn is long
+    rerender({
+      ...props,
+      sessions: timed({ p1: ['idle', at('00:10')], p2: ['done', at('01:30')] }),
+    })
+    await waitFor(() => expect(showNotification).toHaveBeenCalledTimes(1))
+    expect(showNotification.mock.calls[0][1].tag).toBe('p2')
+    // Off: no finished turn, a dialog still
+    rerender({
+      ...props,
+      notifyDone: 'off',
+      sessions: timed({
+        p1: ['working', at('02:00')],
+        p2: ['working', at('02:00')],
+      }),
+    })
+    rerender({
+      ...props,
+      notifyDone: 'off',
+      sessions: timed({
+        p1: ['done', at('05:00')],
+        p2: ['blocked', at('05:00')],
+      }),
+    })
+    await waitFor(() => expect(showNotification).toHaveBeenCalledTimes(2))
+    expect(showNotification.mock.calls[1][0]).toBe('Agent needs you')
   })
 
   it('notifies for the active pane when the page is hidden', async () => {

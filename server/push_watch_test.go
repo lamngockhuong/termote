@@ -344,6 +344,54 @@ func TestPushWatcherQueueDropsOldest(t *testing.T) {
 	}
 }
 
+// A finished turn goes to each subscription by its mode; a subscription
+// saved before modes existed has none, and hears of every one.
+func TestPushWatcherDeliverByDoneMode(t *testing.T) {
+	w, f, _ := newTestWatcher(t, nil)
+	old, long, off, always := fcmSub(t, 1), fcmSub(t, 2), fcmSub(t, 3), fcmSub(t, 4)
+	long.DoneMode, off.DoneMode, always.DoneMode = "long", "off", "always"
+	for _, s := range []pushSub{old, long, off, always} {
+		if err := w.store.add(s); err != nil {
+			t.Fatal(err)
+		}
+	}
+	reached := func(e pushEvent) []string {
+		t.Helper()
+		f.mu.Lock()
+		f.sent = nil
+		f.mu.Unlock()
+		w.deliverEvent(context.Background(), e)
+		var got []string
+		for _, s := range f.sent {
+			ep, payload, _ := strings.Cut(s, " ")
+			if strings.Contains(payload, "worked") {
+				t.Errorf("payload carries the length: %s", payload)
+			}
+			for name, sub := range map[string]pushSub{"old": old, "long": long, "off": off, "always": always} {
+				if sub.Endpoint == ep {
+					got = append(got, name)
+				}
+			}
+		}
+		sort.Strings(got)
+		return got
+	}
+	ms := func(n int64) *int64 { return &n }
+	for _, c := range []struct {
+		e    pushEvent
+		want string
+	}{
+		{pushEvent{PaneID: "1", Kind: "done", Worked: ms(10_000)}, "[always old]"},
+		{pushEvent{PaneID: "1", Kind: "done", Worked: ms(90_000)}, "[always long old]"},
+		{pushEvent{PaneID: "1", Kind: "done"}, "[always long old]"},
+		{pushEvent{PaneID: "1", Kind: "blocked"}, "[always long off old]"},
+	} {
+		if got := fmt.Sprint(reached(c.e)); got != c.want {
+			t.Errorf("%+v reached %s, want %s", c.e, got, c.want)
+		}
+	}
+}
+
 func TestPushWatcherDeliver(t *testing.T) {
 	w, f, _ := newTestWatcher(t, nil)
 	logs := captureLog(t)

@@ -82,7 +82,9 @@ describe('push subscription', () => {
         userVisibleOnly: true,
         applicationServerKey: pushKeyBytes(KEY),
       })
-      expect(api.subscribePush).toHaveBeenCalledWith(made.toJSON())
+      expect(api.subscribePush).toHaveBeenCalledWith(made.toJSON(), {
+        doneMode: undefined,
+      })
     })
 
     it('replaces a subscription under an older key', async () => {
@@ -137,11 +139,28 @@ describe('push subscription', () => {
       const { reg, pushManager } = fakeReg(sub)
       expect(await repairPushSubscription(reg, KEY)).toBe(true)
       expect(pushManager.subscribe).not.toHaveBeenCalled()
-      expect(api.subscribePush).toHaveBeenCalledWith(sub.toJSON())
+      expect(api.subscribePush).toHaveBeenCalledWith(sub.toJSON(), {
+        doneMode: undefined,
+      })
       // A browser that does not report the key keeps its subscription.
       expect(
         await repairPushSubscription(fakeReg(fakeSub(null)).reg, KEY),
       ).toBe(true)
+    })
+
+    it('sends the mode read as the request goes', async () => {
+      const sub = fakeSub(pushKeyBytes(KEY))
+      let mode: 'off' | 'long' | 'always' = 'always'
+      const { reg, pushManager } = fakeReg(sub)
+      // The mode changes while the subscription is read
+      pushManager.getSubscription.mockImplementation(async () => {
+        mode = 'long'
+        return sub
+      })
+      expect(await repairPushSubscription(reg, KEY, () => mode)).toBe(true)
+      expect(api.subscribePush).toHaveBeenCalledWith(sub.toJSON(), {
+        doneMode: 'long',
+      })
     })
 
     it('subscribes again under a new server key', async () => {
@@ -150,7 +169,9 @@ describe('push subscription', () => {
       expect(await repairPushSubscription(reg, KEY)).toBe(true)
       expect(old.unsubscribe).toHaveBeenCalled()
       expect(pushManager.subscribe).toHaveBeenCalled()
-      expect(api.subscribePush).toHaveBeenCalledWith(made.toJSON())
+      expect(api.subscribePush).toHaveBeenCalledWith(made.toJSON(), {
+        doneMode: undefined,
+      })
       // Same length, other bytes
       const shifted = pushKeyBytes(KEY).map((b) => b + 1)
       expect(

@@ -373,7 +373,8 @@ type pushResult struct {
 }
 
 // deliverEvent sends e to every subscription whose push service is not
-// backed off, pushParallel at a time, then acts on the answers.
+// backed off and that wants it (a done event: doneAllowed), pushParallel at
+// a time, then acts on the answers.
 func (w *pushWatcher) deliverEvent(ctx context.Context, e pushEvent) {
 	payload, _ := json.Marshal(e)
 	_, topicKey := w.store.keys()
@@ -401,6 +402,10 @@ func (w *pushWatcher) deliverEvent(ctx context.Context, e pushEvent) {
 
 	var subs []pushSub
 	for _, sub := range w.store.sendable() {
+		// A finished turn goes only where its length is wanted.
+		if e.Kind == "done" && !doneAllowed(sub.DoneMode, e.Worked) {
+			continue
+		}
 		if !w.backedOff(endpointHost(sub.Endpoint), now) {
 			subs = append(subs, sub)
 		}

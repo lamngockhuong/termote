@@ -7,10 +7,11 @@
   // since an older worker kept active (registerType 'prompt') lacks the click
   // handler, one from before 2 lacks the push handler, one from before 3
   // the settings proposal push, one from before 4 the job review push, one
-  // from before 5 leaves a hidden workspace's name in a push, and one from
-  // before 6 the worktree setup proposal push.
+  // from before 5 leaves a hidden workspace's name in a push, one from
+  // before 6 the worktree setup proposal push, and one from before 7 loses
+  // the finished-turn choice when the browser renews the subscription.
   // Equal to NOTIFY_WORKER_VERSION in src/utils/notify-permission.ts.
-  const NOTIFY_VERSION = 6
+  const NOTIFY_VERSION = 7
 
   self.addEventListener('message', (event) => {
     if (event.data?.type !== 'termote-notify-ping') return
@@ -484,8 +485,28 @@
     })
   }
 
+  // Where the page keeps this device's choice of finished turns. Equal to
+  // NOTIFY_DONE_URL in src/utils/notify-prefs.ts, in LOCALE_CACHE.
+  const NOTIFY_DONE_URL = '/__notify-done'
+  const DONE_MODES = ['off', 'long', 'always']
+
+  // The kept choice, or undefined when there is none or it cannot be read:
+  // the server then keeps the one it has.
+  async function readDoneMode() {
+    try {
+      const res = await caches.match(NOTIFY_DONE_URL, {
+        cacheName: LOCALE_CACHE,
+      })
+      const mode = res ? await res.text() : ''
+      return DONE_MODES.includes(mode) ? mode : undefined
+    } catch {
+      return undefined
+    }
+  }
+
   // The browser replaced or dropped the subscription: make a new one and
-  // tell the server. A failure is left to the page's own repair.
+  // tell the server, with the device's choice of finished turns (the new
+  // endpoint has none saved). A failure is left to the page's own repair.
   async function resubscribe(old) {
     try {
       if (old?.endpoint) {
@@ -503,7 +524,12 @@
         applicationServerKey: keyBytes(publicKey),
       })
       const { endpoint, keys } = sub.toJSON()
-      await subscribeRequest('POST', { endpoint, keys })
+      const doneMode = await readDoneMode()
+      await subscribeRequest('POST', {
+        endpoint,
+        keys,
+        ...(doneMode && { doneMode }),
+      })
     } catch {
       // The page subscribes again when it is next opened.
     }

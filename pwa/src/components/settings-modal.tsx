@@ -68,6 +68,9 @@ import { Switch } from './ui/switch'
 import { UpdatesSection } from './updates-section'
 import { UserTasksSection } from './user-tasks-section'
 
+// Which finished turns notify, in the order the choice lists them
+const NOTIFY_DONE_MODES = ['off', 'long', 'always'] as const
+
 interface Props {
   isOpen: boolean
   onClose: () => void
@@ -1140,6 +1143,22 @@ export function SettingsModal({
               onDisable={onDisableNotify}
             />
           )}
+          <SettingsRow
+            title={t('settings.notifyDone')}
+            desc={t('settings.notifyDone.desc')}
+            layout="stack"
+          >
+            <SegmentedControl
+              label={t('settings.notifyDone')}
+              options={NOTIFY_DONE_MODES.map((value) => ({
+                value,
+                content: t(`settings.notifyDone.${value}`),
+              }))}
+              value={settings.notifyDone}
+              onChange={(v) => onUpdateSetting('notifyDone', v)}
+              className="self-start"
+            />
+          </SettingsRow>
           {badgeSupported() && (
             <SettingsRow
               title={t('settings.appBadge')}

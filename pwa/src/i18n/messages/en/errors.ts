@@ -138,6 +138,7 @@ export default {
   'errors.invalid_cwd':
     'The directory must be an absolute path or ~/… on the host',
   'errors.invalid_direction': 'The direction is not valid',
+  'errors.invalid_done_mode': 'The choice for finished turns is not valid',
   'errors.invalid_endpoint': 'The notification address is not valid',
   'errors.invalid_exclude': 'An excluded name is not valid',
   'errors.invalid_glob': 'The file pattern is not valid',

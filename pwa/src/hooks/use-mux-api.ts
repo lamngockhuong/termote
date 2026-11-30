@@ -1,4 +1,5 @@
 import type { TabLayout } from '../types/session'
+import type { NotifyDoneMode } from '../utils/agent-notify'
 import { apiBase, LOCAL_API } from '../utils/api-base'
 import { clearBadge } from '../utils/app-badge'
 
@@ -722,13 +723,22 @@ async function pushWrite(
 }
 
 // Stores this device's subscription on the server (repeating it is no
-// harm). Throws RequestError when refused (invalid_endpoint, invalid_keys,
-// signed_out, push_unavailable).
+// harm), with doneMode: which finished turns it hears of; left out, the
+// server keeps the one it has. Throws RequestError when refused
+// (invalid_endpoint, invalid_keys, invalid_done_mode, signed_out,
+// push_unavailable).
 export function subscribePush(
   sub: PushSubscriptionJSON,
-  signal = AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  {
+    doneMode,
+    signal = AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  }: { doneMode?: NotifyDoneMode; signal?: AbortSignal } = {},
 ): Promise<void> {
-  return pushWrite('POST', { endpoint: sub.endpoint, keys: sub.keys }, signal)
+  return pushWrite(
+    'POST',
+    { endpoint: sub.endpoint, keys: sub.keys, ...(doneMode && { doneMode }) },
+    signal,
+  )
 }
 
 // Removes this device's subscription from the server.

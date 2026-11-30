@@ -100,6 +100,12 @@ export default {
   'settings.notify.reload': 'Tải lại trang để bật',
   'settings.notify.desc':
     'Khi có hộp thoại đang chờ hoặc agent vừa xong một lượt. Trên điện thoại, cần cài app trước',
+  'settings.notifyDone': 'Khi agent xong một lượt',
+  'settings.notifyDone.off': 'Tắt',
+  'settings.notifyDone.long': 'Chỉ lượt dài',
+  'settings.notifyDone.always': 'Luôn',
+  'settings.notifyDone.desc':
+    'Chỉ lượt dài: lượt agent làm việc từ 1 phút trở lên, không tính lúc chờ bạn trả lời. Không biết độ dài thì vẫn báo',
   'settings.appBadge': 'Số đếm trên biểu tượng app',
   'settings.appBadgeDesc':
     'App đã cài hiện số agent đang chờ bạn: đang bị chặn, hoặc đã xong một lượt mà chưa ai xem',

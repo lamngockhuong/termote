@@ -3,6 +3,8 @@ import { useT } from '../i18n/i18n-context'
 import type { Session, SessionGroup } from '../types/session'
 import {
   agentTransitions,
+  doneAllowed,
+  type NotifyDoneMode,
   notificationContent,
   type PaneStatusEntry,
   shouldNotify,
@@ -20,6 +22,8 @@ interface Options {
   // Pane on screen; it never notifies while the page is visible and focused
   activePaneId?: string
   enabled: boolean
+  // Which finished turns notify (all when not given)
+  notifyDone?: NotifyDoneMode
   // The server confirmed this device's Web Push subscription: it notifies
   // instead, and the page stays quiet so nothing shows twice.
   pushActive: boolean
@@ -58,7 +62,12 @@ export function useAgentNotifications(opts: Options) {
       focused: document.hasFocus(),
       activePaneId: o.activePaneId,
     }
-    const shown = events.filter((e) => shouldNotify(e, ctx))
+    const shown = events.filter(
+      (e) =>
+        (e.kind !== 'done' ||
+          doneAllowed(o.notifyDone ?? 'always', e.worked)) &&
+        shouldNotify(e, ctx),
+    )
     if (shown.length === 0) return
     navigator.serviceWorker.ready
       .then((reg) => {

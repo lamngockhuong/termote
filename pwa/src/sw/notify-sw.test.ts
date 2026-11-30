@@ -684,6 +684,46 @@ describe('notify-sw.js', () => {
       })
     })
 
+    it("sends the device's kept choice of finished turns", async () => {
+      const posted = async (kept: string | undefined) => {
+        const calls = stubFetch({
+          '/api/mux/push/subscribe': { body: { ok: true } },
+          '/api/mux/push/key': { body: { publicKey: 'AQID' } },
+        })
+        const match = vi.fn(
+          async (url: string, opts?: { cacheName: string }) =>
+            url === '/__notify-done' &&
+            opts?.cacheName === 'termote-prefs' &&
+            kept !== undefined
+              ? new Response(kept)
+              : undefined,
+        )
+        vi.stubGlobal('caches', { match })
+        await loadWorker().dispatch('pushsubscriptionchange', {})
+        const post = calls.find((c) => c.init?.method === 'POST')
+        return JSON.parse(String(post?.init?.body)).doneMode
+      }
+      expect(await posted('long')).toBe('long')
+      expect(await posted('off')).toBe('off')
+      // None kept, or one the worker does not know: the server keeps its own
+      expect(await posted(undefined)).toBeUndefined()
+      expect(await posted('LONG')).toBeUndefined()
+      vi.stubGlobal('caches', {
+        match: vi.fn().mockRejectedValue(new Error('refused')),
+      })
+      const calls = stubFetch({
+        '/api/mux/push/subscribe': { body: { ok: true } },
+        '/api/mux/push/key': { body: { publicKey: 'AQID' } },
+      })
+      await loadWorker().dispatch('pushsubscriptionchange', {})
+      expect(calls.at(-1)?.init?.body).toBe(
+        JSON.stringify({
+          endpoint: 'https://e/new',
+          keys: { p256dh: 'P', auth: 'A' },
+        }),
+      )
+    })
+
     it('leaves a failure to the page', async () => {
       // No old subscription, the key unavailable
       let calls = stubFetch({ '/api/mux/push/key': { status: 503 } })

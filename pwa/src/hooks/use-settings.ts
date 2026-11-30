@@ -9,6 +9,7 @@ import {
   type UiAccent,
   type UiStyle,
 } from '../ui-style'
+import type { NotifyDoneMode } from '../utils/agent-notify'
 import {
   DEFAULT_STUCK_MINUTES,
   resolveStuckMinutes,
@@ -204,6 +205,14 @@ export function resolvePasteSource(value: unknown): PasteSource {
   return value === 'tmux' ? 'tmux' : 'clipboard'
 }
 
+// When a finished turn notifies: never, only a long one (LONG_TURN_MS in
+// utils/agent-notify.ts) or always.
+export type NotifyDone = NotifyDoneMode
+
+export function resolveNotifyDone(value: unknown): NotifyDone {
+  return value === 'off' || value === 'long' ? value : 'always'
+}
+
 export interface Settings {
   imeSendBehavior: ImeSendBehavior
   chatSendKey: ChatSendKey // chat composer on desktop (above)
@@ -248,6 +257,7 @@ export interface Settings {
   searchWord: boolean // Files content search: Whole word
   searchRegex: boolean // Files content search: a regular expression
   notifyAgents: boolean // notify when an agent is blocked or ends a turn
+  notifyDone: NotifyDone // which finished turns notify (page and Web Push)
   appBadge: boolean // the installed app's icon counts the agents waiting on you
   pageTitle: boolean // the page's title names the open tab and marks an agent waiting
   stuckMinutes: number // overview: a working agent quiet this long may be stuck
@@ -302,6 +312,7 @@ export const DEFAULTS: Settings = {
   searchWord: false,
   searchRegex: false,
   notifyAgents: false,
+  notifyDone: 'always',
   appBadge: true,
   pageTitle: true,
   stuckMinutes: DEFAULT_STUCK_MINUTES,
@@ -321,13 +332,15 @@ export const DEFAULTS: Settings = {
 // Settings of this device alone: never proposed by an agent nor carried by
 // Export/Import. Turning notifications or the badge on asks for a permission
 // and subscribes to Web Push in the same click (use-push-subscription.ts),
-// which a value written to storage would skip. Equal to deviceOnly in
+// which a value written to storage would skip; notifyDone is saved with this
+// device's subscription on the server. Equal to deviceOnly in
 // server/pwa_settings_schema.json (a test checks).
 export const DEVICE_ONLY_KEYS = [
   'welcomeSeenVersion',
   'languageNoticeSeen',
   'hasSeenLocalhostNotice',
   'notifyAgents',
+  'notifyDone',
   'appBadge',
   'gpuRenderer',
 ] as const satisfies readonly (keyof Settings)[]
@@ -383,6 +396,7 @@ export const SETTING_RESOLVERS: {
   searchWord: (v) => resolveBoolean('searchWord', v),
   searchRegex: (v) => resolveBoolean('searchRegex', v),
   notifyAgents: (v) => resolveBoolean('notifyAgents', v),
+  notifyDone: resolveNotifyDone,
   appBadge: (v) => resolveBoolean('appBadge', v),
   pageTitle: (v) => resolveBoolean('pageTitle', v),
   stuckMinutes: resolveStuckMinutes,

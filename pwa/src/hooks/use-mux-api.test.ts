@@ -322,12 +322,22 @@ describe('mux API client', () => {
     const { calls } = mockFetch({ body: { ok: true } })
     const keys = { p256dh: 'P', auth: 'A' }
     await subscribePush({ endpoint: 'https://e', keys, expirationTime: null })
+    await subscribePush(
+      { endpoint: 'https://e', keys, expirationTime: null },
+      { doneMode: 'long' },
+    )
     await unsubscribePush('https://e')
     expect(calls.map((c) => [c.url, c.init?.method, c.init?.body])).toEqual([
+      // No mode: the server keeps the one it has
       [
         '/api/mux/push/subscribe',
         'POST',
         JSON.stringify({ endpoint: 'https://e', keys }),
+      ],
+      [
+        '/api/mux/push/subscribe',
+        'POST',
+        JSON.stringify({ endpoint: 'https://e', keys, doneMode: 'long' }),
       ],
       [
         '/api/mux/push/subscribe',

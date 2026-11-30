@@ -67,7 +67,14 @@ type pushSub struct {
 	// one made with Basic auth or before sessions were recorded.
 	Session string    `json:"session,omitempty"`
 	Created time.Time `json:"created"`
+	// DoneMode is when a finished turn reaches this device: "off", "long"
+	// (a turn of at least longTurn, or of unknown length) or "always",
+	// which "" also means (doneAllowed).
+	DoneMode string `json:"doneMode,omitempty"`
 }
+
+// pushDoneModes are the DoneMode values a device may ask for.
+var pushDoneModes = map[string]bool{"off": true, "long": true, "always": true}
 
 // vapidKeys is vapid.json: the VAPID private scalar, the key of the Topic
 // header and the key binding subscriptions to the credential, base64url.
@@ -318,8 +325,9 @@ func capSubs(subs []pushSub) []pushSub {
 }
 
 // add stores sub, or renews the entry with its endpoint, bound to the
-// current credential. Its errors are codedErrors (invalid_endpoint, signed_out,
-// invalid_keys) except a failed save.
+// current credential. A sub without a DoneMode keeps the entry's (a browser
+// renewing its subscription cannot tell it). Its errors are codedErrors
+// (invalid_endpoint, signed_out, invalid_keys) except a failed save.
 func (s *pushStore) add(sub pushSub) error {
 	if err := validEndpoint(sub.Endpoint); err != nil {
 		return &codedError{"invalid_endpoint", err.Error(), http.StatusBadRequest}
@@ -338,6 +346,8 @@ func (s *pushStore) add(sub pushSub) error {
 	for _, old := range s.subs {
 		if old.Endpoint != sub.Endpoint {
 			next = append(next, old)
+		} else if sub.DoneMode == "" {
+			sub.DoneMode = old.DoneMode
 		}
 	}
 	next = capSubs(append(next, sub))
