@@ -159,7 +159,11 @@ export function cleanName(name: string | undefined): string {
 
 export interface NotificationContent {
   title: string
-  options: NotificationOptions & { renotify: boolean; data: { hash: string } }
+  options: NotificationOptions & {
+    body: string
+    renotify: boolean
+    data: { hash: string }
+  }
 }
 
 export function notificationTitle(

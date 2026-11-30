@@ -97,13 +97,13 @@ export function usePushSubscription({
     // One request after the other: a repair under way (a mode changed
     // during it) reaches the server before this one, never after it.
     const before = pendingRef.current
-    let finish = () => {}
+    let finish!: () => void
     pendingRef.current = new Promise<void>((resolve) => {
       finish = resolve
     })
     let ok = false
     try {
-      await before.catch(() => {})
+      await before
       const { reg, key, worker } = await readAhead()
       ok = worker && (await repairPushSubscription(reg, key, doneMode))
     } catch {

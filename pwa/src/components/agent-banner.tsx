@@ -46,7 +46,7 @@ interface Shown {
 }
 
 const reducedMotion = () =>
-  window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+  window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 // The open modal dialog on top, if any: everything outside it is inert, so
 // the banner goes inside it (it stays in the top layer there, above it).
@@ -149,10 +149,8 @@ export function AgentBanner({
     const quick = reducedMotion()
     if (phase === 'enter') {
       const timer = setTimeout(
-        () => {
-          const cur = shownRef.current
-          if (cur?.phase === 'enter') setShown({ ...cur, phase: 'shown' })
-        },
+        // Still entering: a change of phase or banner clears this timer
+        () => setShown({ ...(shownRef.current as Shown), phase: 'shown' }),
         quick ? BANNER_FADE_MS : BANNER_ENTER_MS,
       )
       return () => clearTimeout(timer)

@@ -224,10 +224,15 @@ describe('AgentBanner', () => {
     setup()
     const dialog = document.createElement('dialog')
     document.body.append(dialog)
-    // jsdom has no modal dialogs: one open is taken as the modal one
+    // jsdom has no modal dialogs: as in a browser without :modal, the
+    // query throws and an open dialog is taken as the modal one
     const all = document.querySelectorAll.bind(document)
-    vi.spyOn(document, 'querySelectorAll').mockImplementation(((sel: string) =>
-      all(sel === 'dialog:modal' ? 'dialog[open]' : sel)) as never)
+    vi.spyOn(document, 'querySelectorAll').mockImplementation(((
+      sel: string,
+    ) => {
+      if (sel === 'dialog:modal') throw new SyntaxError('unknown pseudo-class')
+      return all(sel)
+    }) as never)
     dialog.setAttribute('open', '')
     try {
       tell(notice())
@@ -241,15 +246,68 @@ describe('AgentBanner', () => {
       // Another opens while it shows: it moves in
       await act(async () => dialog.setAttribute('open', ''))
       expect(dialog.contains(banner())).toBe(true)
+      // One added already open (no attribute change) is found within a frame
+      await act(async () => dialog.removeAttribute('open'))
+      const added = document.createElement('dialog')
+      added.setAttribute('open', '')
+      await act(async () => document.body.append(added))
+      expect(added.contains(banner())).toBe(false)
+      await act(async () => vi.advanceTimersByTime(20))
+      expect(added.contains(banner())).toBe(true)
+      added.remove()
     } finally {
       dialog.remove()
     }
+  })
+
+  it('names an agent without a logo by its initial', () => {
+    setup()
+    tell(notice({ agent: 'aider' }))
+    expect(banner()?.querySelector('[data-agent-logo]')).toBeNull()
+    expect(card()).toHaveTextContent(/^AAgent needs you/)
+    cleanup()
+    setup()
+    // No agent at all: the title's
+    tell(notice({ agent: undefined, title: 'needs you' }))
+    expect(card()).toHaveTextContent(/^Nneeds you/)
+  })
+
+  it('never shows again a popover open already', () => {
+    const matches = HTMLElement.prototype.matches
+    vi.spyOn(HTMLElement.prototype, 'matches').mockImplementation(function (
+      this: HTMLElement,
+      sel: string,
+    ) {
+      return sel === ':popover-open' || matches.call(this, sel)
+    })
+    setup()
+    tell(notice())
+    expect(banner()).not.toBeNull()
+    expect(show).not.toHaveBeenCalled()
+  })
+
+  it('leaves once, however often it is closed', () => {
+    setup()
+    tell(notice())
+    const close = screen.getByRole('button', { name: 'Dismiss', hidden: true })
+    fireEvent.click(close)
+    fireEvent.click(close)
+    pass(BANNER_EXIT_MS)
+    expect(banner()).toBeNull()
   })
 
   it('sits below the header and keeps a toast below it', () => {
     const header = document.createElement('header')
     header.setAttribute('data-titlebar', '')
     document.body.append(header)
+    // A header that is hidden (the other layout's) counts for nothing
+    const hidden = document.createElement('header')
+    hidden.setAttribute('data-titlebar', '')
+    document.body.append(hidden)
+    vi.spyOn(hidden, 'getBoundingClientRect').mockReturnValue({
+      bottom: 300,
+      height: 0,
+    } as DOMRect)
     vi.spyOn(header, 'getBoundingClientRect').mockReturnValue({
       bottom: 60,
       height: 60,
@@ -274,6 +332,7 @@ describe('AgentBanner', () => {
       ).toBe('')
     } finally {
       header.remove()
+      hidden.remove()
     }
   })
 })

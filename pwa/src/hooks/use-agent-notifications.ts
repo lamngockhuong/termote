@@ -92,7 +92,7 @@ export function useAgentNotifications(opts: Options) {
         kind: e.kind,
         pane: e.paneId,
         title,
-        detail: options.body ?? '',
+        detail: options.body,
         agent: e.agentName,
         link: options.data.hash,
         // The page's panes are the machine's it has open

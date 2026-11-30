@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AgentStatus, Session } from '../types/session'
 import { type AgentBannerNotice, onAgentBanner } from '../utils/agent-banner'
 import type { NotifyDoneMode } from '../utils/agent-notify'
+import { setCurrentMachineForTest } from '../utils/api-base'
 import { remapPanes } from '../utils/pane-remap'
 import {
   PENDING_LINK_MAX_AGE_MS,
@@ -398,6 +399,50 @@ describe('useAgentNotifications', () => {
         } as never)
         expect(await ask(push)).toEqual({ shown: false, quiet: true })
         expect(banners).toEqual([])
+      })
+
+      it('takes a push without names, and a pane of the machine open', async () => {
+        setCurrentMachineForTest('0123456789abcdef')
+        try {
+          setup({ pushActive: true, machineLabel: () => 'pi' })
+          expect(
+            await ask({
+              kind: 'blocked',
+              title: 'Agent needs you',
+              hash: '#/s/g/t-p5/p5',
+              machine: '0123456789abcdef',
+            }),
+          ).toEqual({ shown: true })
+          // The machine open needs no name; no body or agent reads as none
+          expect(banners[0]).toEqual({
+            kind: 'blocked',
+            pane: 'p5',
+            title: 'Agent needs you',
+            detail: '',
+            agent: undefined,
+            link: '#/s/g/t-p5/p5',
+            machine: '0123456789abcdef',
+            machineName: undefined,
+          })
+          expect(await ask({ ...push, hash: 7 })).toEqual({ shown: false })
+        } finally {
+          setCurrentMachineForTest('')
+        }
+      })
+
+      it("tags the page's own banner with the machine open", async () => {
+        setCurrentMachineForTest('0123456789abcdef')
+        try {
+          const { next } = setup({})
+          next({ p1: 'working', p2: 'blocked' })
+          await Promise.resolve()
+          expect(banners[0]).toMatchObject({
+            pane: 'p2',
+            machine: '0123456789abcdef',
+          })
+        } finally {
+          setCurrentMachineForTest('')
+        }
       })
 
       it('leaves it to the worker when it cannot show it', async () => {
