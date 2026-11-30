@@ -52,6 +52,12 @@ test.describe('files content search', () => {
     git(repo, 'commit', '-q', '-m', 'init')
     // Untracked, not ignored: searched
     writeFileSync(path.join(repo, 'notes.md'), '# Notes\n\nthe needleValue again\n')
+    // The long file of the last test, written before any search: a search
+    // reuses the file list a search read less than a second before, so a file
+    // written between two searches may not be listed yet
+    const long = Array.from({ length: 70001 }, (_, i) => `long ${i + 1}`)
+    long[50122] = 'the farNeedle line'
+    writeFileSync(path.join(repo, 'long.log'), `${long.join('\n')}\n`)
 
     const name = `search-${Date.now()}`
     windowId = tmux(
@@ -134,11 +140,8 @@ test.describe('files content search', () => {
 
   // Past 2000 lines only the lines near the view are in the page: a line
   // far down opens centred, and scrolling back up never jumps (70,001 lines,
-  // so the last block is short)
+  // so the last block is short; long.log is written in beforeAll)
   test('a long file opens at a line far down and scrolls back smoothly', async ({ page }) => {
-    const lines = Array.from({ length: 70001 }, (_, i) => `long ${i + 1}`)
-    lines[50122] = 'the farNeedle line'
-    writeFileSync(path.join(repo, 'long.log'), `${lines.join('\n')}\n`)
     await page.setViewportSize({ width: 1280, height: 800 })
     await page.goto(`${link}?view=files`)
     const panel = page.getByRole('complementary', { name: 'Files' })
