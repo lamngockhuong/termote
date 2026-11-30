@@ -426,6 +426,14 @@ func (a *agentAPI) writer(w http.ResponseWriter) (agentWriter, bool) {
 // the lock: the wait for it is what agentRequestMost leaves.
 func (a *agentAPI) lockPane(ctx context.Context, paneID string, work time.Duration) (func(), error) {
 	s, err := a.session(paneID)
+	if errors.Is(err, errNoAgentSession) {
+		// An agent still starting: its trust dialog is answered under the
+		// same lock. Every write re-reads the pane (sessionNow) and sends
+		// nothing to it but that answer.
+		if st, ok := a.startingSession(paneID); ok {
+			s, err = st, nil
+		}
+	}
 	if err != nil {
 		if paneMissing(err) || errors.Is(err, errAgentUnsupported) {
 			return nil, errTargetChanged
@@ -439,9 +447,31 @@ func (a *agentAPI) lockPane(ctx context.Context, paneID string, work time.Durati
 	return a.input.lockWithin(ctx, s.Target, agentRequestMost-work)
 }
 
+// startingSession is the agent starting in the pane while it has no session
+// (startingAgentLocator), for a trust dialog only.
+func (a *agentAPI) startingSession(paneID string) (AgentSession, bool) {
+	sl, ok := a.loc.(startingAgentLocator)
+	if !ok {
+		return AgentSession{}, false
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), muxTimeout)
+	defer cancel()
+	s, ok, err := sl.StartingAgent(ctx, paneID)
+	return s, ok && err == nil && agentTakesInput(s.Agent)
+}
+
 // sessionNow re-reads the pane's session, bypassing every cache.
 func sessionNow(ctx context.Context, wr agentWriter, paneID string) (AgentSession, error) {
+	return sessionNowFor(ctx, wr, paneID, false)
+}
+
+// sessionNowFor is sessionNow that, with starting, also takes an agent still
+// starting (a trust dialog's answer), read as fresh.
+func sessionNowFor(ctx context.Context, wr agentWriter, paneID string, starting bool) (AgentSession, error) {
 	s, ok, err := wr.AgentSessionNow(ctx, paneID)
+	if sl, can := wr.(startingAgentLocator); starting && can && err == nil && !ok {
+		s, ok, err = sl.StartingAgentNow(ctx, paneID)
+	}
 	if paneMissing(err) {
 		return AgentSession{}, errTargetChanged // the window or pane is gone
 	}
@@ -1148,6 +1178,12 @@ func (a *agentAPI) handlePrompt(w http.ResponseWriter, r *http.Request) {
 	}
 	paneID := r.PathValue("id")
 	s, err := a.session(paneID)
+	if errors.Is(err, errNoAgentSession) {
+		if st, ok := a.startingSession(paneID); ok {
+			a.startingPrompt(w, r, paneID, wr, st)
+			return
+		}
+	}
 	if err == nil && !agentTakesInput(s.Agent) {
 		err = errAgentUnsupported
 	}
@@ -1178,6 +1214,32 @@ func (a *agentAPI) handlePrompt(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	jsonOK(w, promptResponse{Prompt: a.promptOf(paneID, s, sc), Activity: sc.activity, Suggestion: sc.suggestion, Queued: sc.queued})
+}
+
+// startingPrompt answers the prompt route for an agent still starting: only
+// a trust dialog on its screen is a card; anything else is no dialog, and no
+// activity, suggestion or queue is read for it.
+func (a *agentAPI) startingPrompt(w http.ResponseWriter, r *http.Request, paneID string, wr agentWriter, s AgentSession) {
+	screen, err := a.input.captures.do(paneID+"\x00"+s.Target, func() (string, error) {
+		ctx, cancel := context.WithTimeout(context.Background(), muxTimeout)
+		defer cancel()
+		return wr.Capture(ctx, s.Target)
+	})
+	if err != nil {
+		a.agentError(w, "capture", err)
+		return
+	}
+	sc := readAgentScreen(s.Agent, screen)
+	if sc.prompt == nil || sc.prompt.Kind != "trust" {
+		a.input.answered(paneID, "")
+		jsonOK(w, promptResponse{})
+		return
+	}
+	if isViewOnly(r) {
+		jsonOK(w, promptResponse{Prompt: viewPrompt(sc)})
+		return
+	}
+	jsonOK(w, promptResponse{Prompt: a.promptOf(paneID, s, sc)})
 }
 
 // errShellFromCLI refuses a message from the CLI that the agent would run as
@@ -1471,7 +1533,7 @@ func (a *agentAPI) answer(ctx context.Context, wr agentWriter, paneID, promptID 
 	if out != nil {
 		*out = rec
 	}
-	s, err := sessionNow(ctx, wr, paneID)
+	s, err := sessionNowFor(ctx, wr, paneID, rec.prompt.Kind == "trust")
 	if err != nil {
 		return err
 	}

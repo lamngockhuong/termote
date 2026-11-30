@@ -137,3 +137,55 @@ func TestAnswerTrustDialog(t *testing.T) {
 		}
 	})
 }
+
+// An agent still starting (no session yet) shows only its trust dialog,
+// answered as any other; nothing else is read or sent to it.
+func TestAnswerTrustDialogStarting(t *testing.T) {
+	shortConfirm(t)
+	f := newFakeWriter()
+	f.found = false
+	f.starting = &AgentSession{Agent: "claude", Status: "unknown", Starting: true, Target: "%3", PID: 42, ProcStart: "7"}
+	f.screen = fixtureScreen(t, "2.1.332-trust-folder")
+	f.onKeys = func(f *fakeWriter, keys []string) {
+		switch keys[0] {
+		case "Down":
+			f.setScreen(fixtureScreen(t, "2.1.332-trust-folder-pointer-2"))
+		case "Enter":
+			f.setScreen(boxScreen(""))
+		}
+	}
+	mux := agentMux(f)
+	time.Sleep(agentCacheTTL)
+	p := getPrompt(t, mux, "0")
+	if p == nil || p["kind"] != "trust" || p["promptId"] == nil {
+		t.Fatalf("prompt = %v", p)
+	}
+	// Nothing but the card: the transcript and a message still need a session.
+	if code, _ := getJSON(t, mux, "/api/mux/panes/0/agent/transcript"); code != http.StatusNotFound {
+		t.Errorf("transcript = %d", code)
+	}
+	if code, body := postJSON(t, mux, "/api/mux/panes/0/agent/message", map[string]any{"text": "hi"}); code < 400 || len(f.pasted) != 0 {
+		t.Errorf("message = %d %v", code, body)
+	}
+	code, body := postJSON(t, mux, "/api/mux/panes/0/agent/answer", map[string]any{"promptId": p["promptId"], "choice": 2})
+	if code != http.StatusNoContent {
+		t.Fatalf("answer = %d %v", code, body)
+	}
+	f.mu.Lock()
+	keys := f.keys
+	f.mu.Unlock()
+	if len(keys) != 2 || keys[0][0] != "Down" || keys[1][0] != "Enter" {
+		t.Errorf("keys = %v", keys)
+	}
+	// Any other screen of a starting agent is no dialog.
+	f.setScreen(fixtureScreen(t, "2.1.286-permission-bash"))
+	time.Sleep(agentCacheTTL)
+	if p := getPrompt(t, mux, "0"); p != nil {
+		t.Errorf("a starting agent's other dialog = %v", p)
+	}
+	// Another agent's starting card, once answered, is not answered again
+	// with an old id.
+	if code, _ := postJSON(t, mux, "/api/mux/panes/0/agent/answer", map[string]any{"promptId": p["promptId"], "choice": 1}); code == http.StatusNoContent {
+		t.Error("an id answered twice")
+	}
+}

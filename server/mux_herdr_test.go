@@ -2242,3 +2242,45 @@ func TestHerdrTabKey(t *testing.T) {
 		t.Errorf("close with its key = %v", err)
 	}
 }
+
+// Herdr names Claude Code or Codex in a pane before any session of it is
+// known: that pane has an agent starting, and only then.
+func TestHerdrStartingAgent(t *testing.T) {
+	f := newFakeHerdr(t)
+	m := newTestHerdrMux(t, f)
+	ctx := context.Background()
+	t.Setenv("CLAUDE_CONFIG_DIR", "/cfg/claude")
+	stubHerdrClaudeSession(t, func(string, int) (AgentSession, bool) { return AgentSession{}, false })
+	set := func(agent string, extra map[string]any) {
+		f.mu.Lock()
+		f.agent, f.paneExtra = agent, extra
+		f.mu.Unlock()
+	}
+	set("claude", map[string]any{"agent_status": "blocked"})
+	s, ok, err := m.StartingAgentNow(ctx, "wR:p3")
+	if err != nil || !ok || !s.Starting || s.Agent != "claude" || s.ID != "" || s.Status != "blocked" || s.Target != "wR:p3" {
+		t.Fatalf("starting = %+v %v %v", s, ok, err)
+	}
+	set("claude", map[string]any{"agent_status": "weird"})
+	if s, _, _ := m.StartingAgent(ctx, "wR:p3"); s.Status != "unknown" {
+		t.Errorf("status = %q", s.Status)
+	}
+	// A session known, another agent, or none: not starting.
+	for name, tc := range map[string]struct {
+		agent string
+		extra map[string]any
+	}{
+		"session known": {"claude", map[string]any{"agent_session": map[string]any{
+			"agent": "claude", "kind": "id", "value": testSessionID, "source": "herdr:claude"}}},
+		"opencode": {"opencode", map[string]any{}},
+		"no agent": {"", nil},
+	} {
+		set(tc.agent, tc.extra)
+		if s, ok, err := m.StartingAgent(ctx, "wR:p3"); ok || err != nil {
+			t.Errorf("%s: starting = %+v %v %v", name, s, ok, err)
+		}
+	}
+	if _, _, err := m.StartingAgent(ctx, "bad id"); err == nil {
+		t.Error("an invalid pane id")
+	}
+}

@@ -391,7 +391,22 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   read-only card. The agent's status says nothing of them (Claude Code has written no session file
   yet; Codex on tmux never reports a dialog, `DialogsReadOnly`), so for a `trust` card alone the
   screen decides (`statusAllows`): its footer is the last row, so no composer is under it and text
-  the model printed cannot pass for one. The option is reached with Up or Down one row at a time,
+  the model printed cannot pass for one. They open before the agent has a session, so the pane's
+  agent is then a starting one (`AgentSession.Starting`, empty ID), returned only by
+  `startingAgentLocator` (`StartingAgent`, `StartingAgentNow`) and never by `AgentSession`: the ID
+  gate of `agentAPI.session` stays for the transcript, usage, overview, jobs and every write. On tmux
+  a starting Claude Code is a process whose argv[0] is `claude` (`isClaudeArgv0`), whose config dir
+  is readable and holds no session file for it, with a known start time (`claudeStartingOf`; a
+  session file of its own but unproven, another start time or pid namespace, makes it neither), kept
+  by the walk only when it meets no proven agent; a starting Codex is a proven Codex process
+  (`codexProcOf`) holding no rollout; on Herdr it is the Claude Code or Codex Herdr names in a pane
+  where `AgentSession` finds no session. The tmux snapshot reports it (status `unknown`) so the Chat
+  is offered. For it `prompt` reads the screen and answers only a `trust` card, else no dialog,
+  with no activity, suggestion or queue (`startingPrompt`); `answer` takes it under the pane's lock
+  (`lockPane`) and re-reads it fresh (`sessionNowFor`, a `findStartingSessionNow` walk with the
+  process in the foreground) only for a `trust` record, the same process (`sameAgent`: PID and start
+  time) as when the card was read. `message`, `interrupt`, `submit-draft` and the rest call
+  `sessionNow`, which never returns a starting agent, so nothing else is sent to it. The option is reached with Up or Down one row at a time,
   each seen on the screen with the pointer there on the same dialog before the next key
   (`arrowSelect`, `movePointer`), then Enter: Claude Code takes no digit there, and Codex picks some
   options at once on their digit and only moves to others. The option that trusts (`grants`: the

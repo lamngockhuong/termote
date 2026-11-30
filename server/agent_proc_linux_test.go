@@ -239,3 +239,77 @@ func TestProcForeground(t *testing.T) {
 		t.Error("missing process is foreground")
 	}
 }
+
+// A Claude Code that has written no session file yet (its trust dialog at
+// start) is found only as starting, by its argv[0], and never once its own
+// session file is there.
+func TestFindStartingClaude(t *testing.T) {
+	if _, err := exec.LookPath("bash"); err != nil {
+		t.Skip("no bash for exec -a")
+	}
+	dir := t.TempDir()
+	cmd := exec.Command("bash", "-c", "(exec -a claude sleep 30) & wait")
+	cmd.Env = append(os.Environ(), "CLAUDE_CONFIG_DIR="+dir)
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		cmd.Process.Kill()
+		cmd.Wait()
+	})
+	root := cmd.Process.Pid
+	var leaf int
+	for deadline := time.Now().Add(2 * time.Second); time.Now().Before(deadline) && leaf == 0; time.Sleep(10 * time.Millisecond) {
+		children, _ := procChildrenFunc()
+		if c := children(root); len(c) == 1 && len(procArgs(c[0])) > 0 && procArgs(c[0])[0] == "claude" {
+			leaf = c[0]
+		}
+	}
+	if leaf == 0 {
+		t.Fatal("claude child did not appear")
+	}
+	start, _ := procStartTime(leaf)
+	domain := claudePIDDomain()
+
+	if _, ok := findClaudeSession("starting-1", root); ok {
+		t.Fatal("a session without a session file")
+	}
+	s, ok := findStartingSession("starting-2", root)
+	if !ok || !s.Starting || s.Agent != "claude" || s.ID != "" || s.PID != leaf || s.ProcStart != start || s.ClaudeDir != dir {
+		t.Fatalf("starting = %+v %v", s, ok)
+	}
+	if s, ok := findAgentOrStarting("starting-3", root); !ok || !s.Starting {
+		t.Errorf("agent or starting = %+v %v", s, ok)
+	}
+	if _, ok := findClaudeSessionNow(root); ok {
+		t.Error("now: a session without a session file")
+	}
+	// Not in the foreground of a terminal (a test has none): never answered.
+	if _, ok := findStartingSessionNow(root); ok && !procForeground(leaf) {
+		t.Error("now: starting while in the background")
+	}
+
+	// Its own session file written: a session, no longer starting, even
+	// through the walk cached while it was.
+	writeSessionFile(t, dir, leaf, start, domain, "idle")
+	if _, ok := findStartingSession("starting-2", root); ok {
+		t.Error("still starting with its session file")
+	}
+	if s, ok := findAgentOrStarting("starting-3", root); !ok || s.Starting || s.ID != testSessionID {
+		t.Errorf("after the session file = %+v %v", s, ok)
+	}
+	// A session file that is not its own (another start time) proves
+	// nothing, and does not make it starting either.
+	writeSessionFile(t, dir, leaf, start+"1", domain, "idle")
+	if _, ok := findStartingSession("starting-4", root); ok {
+		t.Error("starting beside a session file that is not its own")
+	}
+}
+
+// Any other program is never a starting Claude Code.
+func TestFindStartingNotClaude(t *testing.T) {
+	root, _ := startFakeClaude(t, "CLAUDE_CONFIG_DIR="+t.TempDir())
+	if s, ok := findStartingSession("not-claude", root); ok {
+		t.Errorf("starting = %+v", s)
+	}
+}

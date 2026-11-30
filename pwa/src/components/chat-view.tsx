@@ -264,10 +264,15 @@ function AgentChat({
   const firstKnown = t.entries.findIndex((e) => !isNew(e.id))
   const status = toAgentStatus(t.status)
   // View-only has no composer: the dialog is shown here, without buttons.
-  // An agent without input has no dialog reader on the server.
+  // An agent without input has no dialog reader on the server. One with no
+  // session yet has no composer either: only its trust dialog at start can
+  // be on screen, read here and polled often while it lasts.
+  const noSession = t.error === 'no-session' && t.entries.length === 0
   const p = useAgentPrompt(
-    readOnly && chatInputAgent(session.agentName) ? session.paneId : undefined,
-    status,
+    (readOnly || noSession) && chatInputAgent(session.agentName)
+      ? session.paneId
+      : undefined,
+    noSession ? 'blocked' : status,
   )
   const agent = agentLabel(session.agentName)
   const listRef = useRef<HTMLDivElement>(null)
@@ -512,6 +517,21 @@ function AgentChat({
     started.kind === session.agentName
   ) {
     return <StartedNotice record={started} showView={showView} />
+  }
+  if (noSession && p.prompt?.kind === 'trust') {
+    return (
+      <div className="flex h-full flex-col justify-end">
+        <PromptCard
+          readOnly={readOnly}
+          paneId={session.paneId ?? ''}
+          agentName={session.agentName}
+          prompt={p.prompt}
+          showView={showView}
+          onAnswered={p.refresh}
+          onChanged={p.show}
+        />
+      </div>
+    )
   }
   if (t.error && t.entries.length === 0) {
     return (

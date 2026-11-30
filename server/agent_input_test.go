@@ -65,6 +65,22 @@ type fakeWriter struct {
 	nowErr   error
 	onPaste  func(f *fakeWriter, text string)
 	onKeys   func(f *fakeWriter, keys []string)
+	// starting: the agent starting in the pane, reported while no session
+	// is found (startingAgentLocator)
+	starting *AgentSession
+}
+
+func (f *fakeWriter) StartingAgent(context.Context, string) (AgentSession, bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.starting == nil || f.found {
+		return AgentSession{}, false, nil
+	}
+	return *f.starting, true, nil
+}
+
+func (f *fakeWriter) StartingAgentNow(ctx context.Context, paneID string) (AgentSession, bool, error) {
+	return f.StartingAgent(ctx, paneID)
 }
 
 func (f *fakeWriter) AgentSession(context.Context, string) (AgentSession, bool, error) {
