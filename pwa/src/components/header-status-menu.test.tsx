@@ -40,7 +40,11 @@ vi.mock('../hooks/use-agent-overview', () => ({
 vi.mock('../hooks/use-pane-overview', () => ({
   usePaneOverview: (...a: unknown[]) => {
     paneReads(...a)
-    return a[2] ? { panes: state.panes, accounts: state.accounts } : undefined
+    // The accounts come only when the limits are asked for, as the server
+    // sends them
+    return a[2]
+      ? { panes: state.panes, accounts: a[3] ? state.accounts : undefined }
+      : undefined
   },
 }))
 vi.mock('../hooks/use-host-stats', () => ({
@@ -167,6 +171,26 @@ describe('HeaderStatusMenu', () => {
     expect(
       screen.getByRole('note', { name: /^Agent usage: context 72%/ }),
     ).toBeInTheDocument()
+  })
+
+  it('closes on the button again', async () => {
+    render(<HeaderStatusMenu paneId="p1" hasAgent pollInterval={5000} />)
+    await act(async () => fireEvent.click(button()))
+    expect(popover()).not.toBeNull()
+    fireEvent.click(button())
+    expect(popover()).toBeNull()
+  })
+
+  it('keeps Tab on the popover when nothing in it takes the focus', async () => {
+    // The pane's usage alone, with nothing to open
+    writeSettingsPatch({ showHostChip: false })
+    state.accounts = []
+    render(<HeaderStatusMenu paneId="p1" hasAgent pollInterval={5000} />)
+    await act(async () => fireEvent.click(button()))
+    const pop = popover() as HTMLElement
+    expect(pop).toHaveFocus()
+    expect(fireEvent.keyDown(pop, { key: 'Tab' })).toBe(true)
+    expect(pop).toHaveFocus()
   })
 
   it('closes on Escape with the focus back on the button', async () => {

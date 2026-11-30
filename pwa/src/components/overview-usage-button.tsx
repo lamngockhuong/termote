@@ -70,9 +70,9 @@ export function OverviewUsageButton({
       setShift(0)
       return
     }
-    const panel = panelRef.current
-    const wrap = wrapRef.current
-    if (!panel || !wrap) return
+    // Open, both are mounted
+    const panel = panelRef.current as HTMLDivElement
+    const wrap = wrapRef.current as HTMLDivElement
     const right = wrap.getBoundingClientRect().right
     setShift(Math.max(0, 8 - (right - panel.offsetWidth)))
   }, [open])
