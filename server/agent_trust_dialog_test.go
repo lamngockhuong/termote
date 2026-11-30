@@ -164,7 +164,7 @@ func TestAnswerTrustDialogStarting(t *testing.T) {
 	if code, _ := getJSON(t, mux, "/api/mux/panes/0/agent/transcript"); code != http.StatusNotFound {
 		t.Errorf("transcript = %d", code)
 	}
-	if code, body := postJSON(t, mux, "/api/mux/panes/0/agent/message", map[string]any{"text": "hi"}); code < 400 || len(f.pasted) != 0 {
+	if code, body := postJSON(t, mux, "/api/mux/panes/0/agent/message", map[string]any{"text": "hi", "cursor": cursorFor(testSessionID)}); code != http.StatusConflict || len(f.pasted) != 0 || len(f.keys) != 0 {
 		t.Errorf("message = %d %v", code, body)
 	}
 	code, body := postJSON(t, mux, "/api/mux/panes/0/agent/answer", map[string]any{"promptId": p["promptId"], "choice": 2})
@@ -183,9 +183,48 @@ func TestAnswerTrustDialogStarting(t *testing.T) {
 	if p := getPrompt(t, mux, "0"); p != nil {
 		t.Errorf("a starting agent's other dialog = %v", p)
 	}
-	// Another agent's starting card, once answered, is not answered again
-	// with an old id.
-	if code, _ := postJSON(t, mux, "/api/mux/panes/0/agent/answer", map[string]any{"promptId": p["promptId"], "choice": 1}); code == http.StatusNoContent {
-		t.Error("an id answered twice")
+}
+
+// A starting agent's card is answered only by the same process: another one
+// in its place (or the agent having its session by then) is refused.
+func TestAnswerTrustDialogStartingChanged(t *testing.T) {
+	shortConfirm(t)
+	setup := func() (*fakeWriter, *http.ServeMux, string) {
+		f := newFakeWriter()
+		f.found = false
+		f.starting = &AgentSession{Agent: "claude", Status: "unknown", Starting: true, Target: "%3", PID: 42, ProcStart: "7"}
+		f.screen = fixtureScreen(t, "2.1.332-trust-folder")
+		f.onKeys = func(f *fakeWriter, keys []string) { f.setScreen(boxScreen("")) }
+		mux := agentMux(f)
+		time.Sleep(agentCacheTTL)
+		p := getPrompt(t, mux, "0")
+		if p == nil || p["promptId"] == nil {
+			t.Fatalf("prompt = %v", p)
+		}
+		return f, mux, p["promptId"].(string)
 	}
+	t.Run("another process", func(t *testing.T) {
+		f, mux, id := setup()
+		f.mu.Lock()
+		f.starting = &AgentSession{Agent: "claude", Status: "unknown", Starting: true, Target: "%3", PID: 43, ProcStart: "8"}
+		f.mu.Unlock()
+		if code, body := postJSON(t, mux, "/api/mux/panes/0/agent/answer", map[string]any{"promptId": id, "choice": 1}); code != http.StatusConflict || len(f.keys) != 0 {
+			t.Errorf("answer = %d %v keys %v", code, body, f.keys)
+		}
+	})
+	t.Run("its session known", func(t *testing.T) {
+		f, mux, id := setup()
+		f.mu.Lock()
+		f.found = true // labSession: same pid, now with its id
+		f.mu.Unlock()
+		if code, body := postJSON(t, mux, "/api/mux/panes/0/agent/answer", map[string]any{"promptId": id, "choice": 1}); code != http.StatusConflict || len(f.keys) != 0 {
+			t.Errorf("answer = %d %v keys %v", code, body, f.keys)
+		}
+	})
+	t.Run("cancel sends Escape", func(t *testing.T) {
+		f, mux, id := setup()
+		if code, body := postJSON(t, mux, "/api/mux/panes/0/agent/answer", map[string]any{"promptId": id, "choice": "cancel"}); code != http.StatusNoContent || len(f.keys) != 1 || f.keys[0][0] != "Escape" {
+			t.Errorf("cancel = %d %v keys %v", code, body, f.keys)
+		}
+	})
 }

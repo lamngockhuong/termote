@@ -425,11 +425,15 @@ func (a *agentAPI) writer(w http.ResponseWriter) (agentWriter, bool) {
 // of one pane share a lock. work bounds what the request does once it holds
 // the lock: the wait for it is what agentRequestMost leaves.
 func (a *agentAPI) lockPane(ctx context.Context, paneID string, work time.Duration) (func(), error) {
+	return a.lockPaneFor(ctx, paneID, work, false)
+}
+
+// lockPaneFor is lockPane that, with starting, also locks the pane of an
+// agent still starting (the answer route: its trust dialog is answered under
+// the same lock, and answer re-reads the pane with sessionNowFor).
+func (a *agentAPI) lockPaneFor(ctx context.Context, paneID string, work time.Duration, starting bool) (func(), error) {
 	s, err := a.session(paneID)
-	if errors.Is(err, errNoAgentSession) {
-		// An agent still starting: its trust dialog is answered under the
-		// same lock. Every write re-reads the pane (sessionNow) and sends
-		// nothing to it but that answer.
+	if starting && errors.Is(err, errNoAgentSession) {
 		if st, ok := a.startingSession(paneID); ok {
 			s, err = st, nil
 		}
@@ -1358,7 +1362,7 @@ func (a *agentAPI) handleAnswer(w http.ResponseWriter, r *http.Request) {
 	// key that submits it must follow even if the client goes away.
 	work := 12*agentConfirmWait + muxTimeout
 	holdForLock(w)
-	unlock, err := a.lockPane(r.Context(), paneID, work)
+	unlock, err := a.lockPaneFor(r.Context(), paneID, work, true)
 	if err != nil {
 		a.writeFailure(w, err)
 		return

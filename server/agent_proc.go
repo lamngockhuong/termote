@@ -85,7 +85,7 @@ func findStartingSessionNow(rootPID int) (AgentSession, bool) {
 		return AgentSession{}, false
 	}
 	p, ok := walkForClaude(rootPID, children)
-	if !ok || !procForeground(p.pid) {
+	if !ok || !startingForeground(p.pid) {
 		return AgentSession{}, false
 	}
 	return startingOfProc(p)
@@ -107,10 +107,8 @@ func findAgentOrStarting(key string, rootPID int) (AgentSession, bool) {
 func startingOfProc(p claudeProc) (AgentSession, bool) {
 	switch p.agent {
 	case "claude":
-		if !p.starting {
-			return AgentSession{}, false
-		}
-		if _, ok := sessionOfProc(p); ok {
+		// Its session file written since the walk: no longer starting.
+		if _, written := readClaudeSessionFile(p.claudeDir, p.pid); !p.starting || written {
 			return AgentSession{}, false
 		}
 		return AgentSession{Agent: "claude", Status: "unknown", Starting: true,
@@ -191,6 +189,11 @@ func sessionOfProc(p claudeProc) (AgentSession, bool) {
 	case "opencode":
 		return opencodeSessionOf(p)
 	}
+	// A Claude Code found starting is not proven (no pid namespace check,
+	// no argv read): its session waits for a walk that proves it.
+	if p.starting {
+		return AgentSession{}, false
+	}
 	f, ok := readClaudeSessionFile(p.claudeDir, p.pid)
 	if !ok || f.procStart() != p.procStart || !isSessionID(f.SessionID) {
 		return AgentSession{}, false
@@ -203,7 +206,8 @@ func sessionOfProc(p claudeProc) (AgentSession, bool) {
 
 // walkForClaude searches rootPID and its descendants breadth-first for Claude
 // Code, Codex or OpenCode; the first one met wins. A Claude Code still
-// starting (claudeStartingOf) is kept only when the walk meets no other.
+// starting (claudeStartingOf), in the foreground, is kept only when the walk
+// meets no other.
 func walkForClaude(rootPID int, children func(int) []int) (claudeProc, bool) {
 	domain := claudePIDDomain()
 	type node struct{ pid, depth int }
@@ -216,8 +220,10 @@ func walkForClaude(rootPID int, children func(int) []int) (claudeProc, bool) {
 		if p, ok := claudeProcOf(n.pid, domain); ok {
 			return p, true
 		}
+		// Only one in the foreground: a background `claude -p` or a
+		// `claude mcp serve` under the shell shows no dialog.
 		if starting.pid == 0 {
-			if p, ok := claudeStartingOf(n.pid); ok {
+			if p, ok := claudeStartingOf(n.pid); ok && startingForeground(p.pid) {
 				starting = p
 			}
 		}
@@ -239,6 +245,10 @@ func walkForClaude(rootPID int, children func(int) []int) (claudeProc, bool) {
 	}
 	return starting, starting.pid != 0
 }
+
+// startingForeground is procForeground for a starting agent; tests, which
+// run in no terminal's foreground, replace it.
+var startingForeground = procForeground
 
 // claudeStartingOf checks whether pid is a Claude Code that has written no
 // session file yet: its argv[0] names claude, its config dir is readable and

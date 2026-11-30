@@ -266,13 +266,13 @@ function AgentChat({
   // View-only has no composer: the dialog is shown here, without buttons.
   // An agent without input has no dialog reader on the server. One with no
   // session yet can only show its trust dialog at start: read here too (one
-  // poll shared with the composer), and often while it lasts.
+  // poll shared with the composer, at its pace).
   const noSession = t.error === 'no-session' && t.entries.length === 0
   const p = useAgentPrompt(
     (readOnly || noSession) && chatInputAgent(session.agentName)
       ? session.paneId
       : undefined,
-    noSession ? 'blocked' : status,
+    status,
   )
   const agent = agentLabel(session.agentName)
   const listRef = useRef<HTMLDivElement>(null)
