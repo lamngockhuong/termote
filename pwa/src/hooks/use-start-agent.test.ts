@@ -285,6 +285,24 @@ describe('useStartAgent', () => {
     expect(result.current.starts[PANE]).toBeUndefined()
   })
 
+  it('marks a start seen when its agent showed before the start was ready', async () => {
+    const { result, snapshot } = setup()
+    act(() => result.current.start(PANE, 'claude'))
+    await settle()
+    // Herdr reports the agent before the server calls the start ready
+    snapshot(PANE)
+    expect(result.current.starts[PANE]?.phase).toBe('starting')
+    getReplies = [{ status: 200, body: { kind: 'claude', state: 'ready' } }]
+    await poll()
+    expect(result.current.starts[PANE]).toMatchObject({
+      phase: 'ready',
+      seen: true,
+    })
+    // /exit right away: no ready start is left to say it is starting
+    snapshot()
+    expect(result.current.starts[PANE]).toBeUndefined()
+  })
+
   it('forgets a ready start whose agent the snapshot never showed', async () => {
     const { result, snapshot } = setup()
     act(() => result.current.start(PANE, 'claude'))

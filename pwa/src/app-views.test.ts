@@ -114,6 +114,26 @@ describe('app views', () => {
       },
     }
     expect(ids(refused)).not.toContain(CHAT_VIEW_ID)
+    // A ready start the snapshot has not shown yet still keeps it offered
+    // (the agent is not reported yet)...
+    const ready = (seen: boolean) => ({
+      ...busy,
+      agentStart: {
+        starts: {
+          'w1:p1': {
+            kind: 'claude' as const,
+            phase: 'ready' as const,
+            since: 0,
+            seen,
+          },
+        },
+        start: () => {},
+      },
+    })
+    expect(ids(ready(false))).toContain(CHAT_VIEW_ID)
+    // ...but not once its agent showed and left: the agent quit, and a pane
+    // still naming its process is no start in progress
+    expect(ids(ready(true))).not.toContain(CHAT_VIEW_ID)
     // A tab with no pane yet (first load)
     expect(
       ids({ ...following, session: { ...busy.session, paneId: undefined } }),

@@ -28,7 +28,7 @@ import {
 import type { ResumeWhere, SubagentNode } from '../hooks/use-mux-api'
 import { useNewKeys } from '../hooks/use-new-keys'
 import { useResumeSession } from '../hooks/use-resume-session'
-import type { StartRecord } from '../hooks/use-start-agent'
+import { type StartRecord, startUnderWay } from '../hooks/use-start-agent'
 import { useT } from '../i18n/i18n-context'
 import { toAgentStatus } from '../types/session'
 import { canResumeHere, canStartAgent, paneCommand } from '../utils/agent-start'
@@ -142,13 +142,10 @@ function NoAgentChat(props: ViewProps) {
   const { t } = useT()
   const paneId = session.paneId ?? ''
   const record = agentStart?.starts[paneId]
-  if (record?.phase === 'ready') {
+  if (record?.phase === 'ready' && startUnderWay(record)) {
     return <StartedNotice record={record} showView={showView} />
   }
-  if (
-    agentStart &&
-    ((record && record.phase !== 'failed') || canStartAgent(mux, session))
-  ) {
+  if (agentStart && (startUnderWay(record) || canStartAgent(mux, session))) {
     return (
       <Centered>
         <StartAgentPanel
@@ -246,6 +243,16 @@ function AgentChat({
   hiddenGroupIds,
 }: ViewProps) {
   const t = useAgentTranscript(session.paneId)
+  // Whether this pane's agent had a session on screen: kept across the
+  // no-session read that clears t.sessionId, dropped on another pane
+  const [hadSession, setHadSession] = useState({
+    pane: session.paneId,
+    had: false,
+  })
+  if (hadSession.pane !== session.paneId || (t.sessionId && !hadSession.had)) {
+    setHadSession({ pane: session.paneId, had: !!t.sessionId })
+  }
+  const sessionShown = hadSession.pane === session.paneId && hadSession.had
   const commands = useChatCommands(session.paneId, session.agentName)
   const { t: translate } = useT()
   // A message that came in after the conversation showed fades in: not its
@@ -485,6 +492,17 @@ function AgentChat({
 
   if (!t.loaded) {
     return <Centered>{translate('chat.view.loading')}</Centered>
+  }
+  // A session that showed and is gone while the snapshot still has the
+  // agent: it is quitting (/exit ends the session before the process), not
+  // starting. Its own line, with the terminal in reach should it stay.
+  if (t.error === 'no-session' && sessionShown) {
+    return (
+      <Centered>
+        <p role="status">{translate('chat.view.switching')}</p>
+        <OpenTerminalButton showView={showView} />
+      </Centered>
+    )
   }
   const started = agentStart?.starts[session.paneId ?? '']
   if (
