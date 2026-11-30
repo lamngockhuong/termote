@@ -495,6 +495,18 @@ function AgentChat({
     else t.loadOlder()
   }
 
+  // View-only: the dialog without buttons, as no composer shows it
+  const viewCard = readOnly && p.prompt && (
+    <PromptCard
+      readOnly
+      paneId={session.paneId ?? ''}
+      agentName={session.agentName}
+      prompt={p.prompt}
+      showView={showView}
+      onAnswered={p.refresh}
+      onChanged={p.show}
+    />
+  )
   if (!t.loaded) {
     return <Centered>{translate('chat.view.loading')}</Centered>
   }
@@ -522,19 +534,7 @@ function AgentChat({
   // has none, so it is shown here. Either way, not "no session".
   if (noSession && p.prompt?.kind === 'trust') {
     if (!readOnly) return <div className="h-full" />
-    return (
-      <div className="flex h-full flex-col justify-end">
-        <PromptCard
-          readOnly
-          paneId={session.paneId ?? ''}
-          agentName={session.agentName}
-          prompt={p.prompt}
-          showView={showView}
-          onAnswered={p.refresh}
-          onChanged={p.show}
-        />
-      </div>
-    )
+    return <div className="flex h-full flex-col justify-end">{viewCard}</div>
   }
   if (t.error && t.entries.length === 0) {
     return (
@@ -747,17 +747,7 @@ function AgentChat({
         notify={notify}
         clockOffset={clockOffset}
       />
-      {readOnly && p.prompt && (
-        <PromptCard
-          readOnly
-          paneId={session.paneId ?? ''}
-          agentName={session.agentName}
-          prompt={p.prompt}
-          showView={showView}
-          onAnswered={p.refresh}
-          onChanged={p.show}
-        />
-      )}
+      {viewCard}
     </div>
   )
 }
