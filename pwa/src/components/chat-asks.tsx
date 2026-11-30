@@ -62,7 +62,11 @@ export function ChatAsks({ paneId, clockOffset, hiddenGroupIds }: Props) {
         onScroll={(e) => measure(e.currentTarget)}
         className="scrollbar-hide relative max-h-[40vh] overflow-y-auto border-t border-border px-3 py-2 empty:hidden"
       >
+        {/* Keyed by the pane: the chat view stays mounted while another
+            pane opens in it, and the note that an answer went out, the
+            unfolded list and the hidden asks belong to this pane only */}
         <OverviewAsks
+          key={paneId}
           asks={mine}
           readOnly={false}
           collapsible

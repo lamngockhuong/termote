@@ -114,6 +114,45 @@ describe('ChatAsks', () => {
     expect(screen.getByRole('status')).toBeInTheDocument()
   })
 
+  it('keeps the note that an answer went out in its own pane', async () => {
+    api.fetchAsks.mockResolvedValue({ asks: [ask('Q1')], readOnly: false })
+    api.answerAsk.mockResolvedValue({
+      ask: ask('Q1', { state: 'answered', live: undefined }),
+      queued: false,
+    })
+    const { container, rerender } = render(
+      <ChatAsks paneId="%1" clockOffset={0} />,
+    )
+    await settle()
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'No' }))
+    })
+    expect(screen.getByRole('status')).toBeInTheDocument()
+    // The chat view stays mounted while another pane is opened in it
+    rerender(<ChatAsks paneId="%2" clockOffset={0} />)
+    expect(screen.queryByRole('status')).toBeNull()
+    expect(container.firstElementChild?.firstElementChild).toBeEmptyDOMElement()
+  })
+
+  it("does not carry a pane's hidden or unfolded questions to another", async () => {
+    const other = { live: { status: 'running' as const, paneId: '%2' } }
+    api.fetchAsks.mockResolvedValue({
+      asks: [ask('Q1'), ask('Q2'), ask('Q3', other), ask('Q4', other)],
+      readOnly: false,
+    })
+    const { rerender } = render(<ChatAsks paneId="%1" clockOffset={0} />)
+    await settle()
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Show 1 more question' }),
+    )
+    expect(screen.getByRole('article', { name: 'Q2' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Hide for now' }))
+    expect(screen.queryByRole('article', { name: 'Q1' })).toBeNull()
+    rerender(<ChatAsks paneId="%2" clockOffset={0} />)
+    expect(screen.getByRole('article', { name: 'Q3' })).toBeInTheDocument()
+    expect(screen.queryByRole('article', { name: 'Q4' })).toBeNull()
+  })
+
   it('dismisses one here, its card gone and the next one shown', async () => {
     api.fetchAsks.mockResolvedValue({
       asks: [ask('Q1'), ask('Q2')],
