@@ -318,45 +318,117 @@ func isTopBorder(s string) bool {
 
 // findInputBox looks for the input box at the bottom: a bottom border with at
 // most claudeMaxStatusRows rows under it, a "❯" (or shell mode "!") row with
-// its wrapped continuation rows, and a top border.
+// its wrapped continuation rows, and a top border. A typed "/" command opens
+// a popup of commands under the box instead (findCommandPopup), which can be
+// taller than that.
 func findInputBox(lines []screenLine) (agentScreen, bool) {
+	if b, selected, ok := findCommandPopup(lines); ok {
+		sc, found := boxAbove(lines, b)
+		if !found {
+			return agentScreen{}, false
+		}
+		// Enter runs the command under the popup's pointer, not the text
+		// in the box: the box takes a message only when they are the same.
+		if sc.input != inputDraft || sc.draft != selected {
+			return agentScreen{}, true
+		}
+		return sc, true
+	}
 	n := len(lines)
 	for b := n - 1; b >= 0 && b >= n-1-claudeMaxStatusRows; b-- {
 		if !isBareRule(lines[b].text) {
 			continue
 		}
-		for p := b - 1; p >= 0 && p >= b-claudeMaxBoxRows; p-- {
-			head := strings.TrimSpace(lines[p].text)
-			if isTopBorder(head) {
-				break // no prompt row between two borders
-			}
-			marker := strings.HasPrefix(head, "❯") || strings.HasPrefix(head, "!")
-			if !marker {
-				if !strings.HasPrefix(lines[p].text, " ") && head != "" {
-					break // not a continuation row
-				}
-				continue
-			}
-			if p == 0 || !isTopBorder(lines[p-1].text) {
-				break
-			}
-			sc := readInputBox(lines[p:b])
-			sc.activity = claudeActivity(lines[:p-1])
-			sc.queued = claudeQueued(lines[:p-1])
-			if sc.activity == nil {
-				// No working line or end-of-turn line on the screen: the
-				// mode row still names what the ended turn left running.
-				if bg := claudeFooterWork(lines[b+1:]); bg != "" {
-					sc.activity = &AgentActivity{Background: bg}
-				}
-			}
-			if sc.activity != nil && sc.activity.Background == "" {
-				// A turn still working: whatever is faint in the box is a
-				// hint, a suggestion comes once the turn ends.
-				sc.suggestion = ""
-			}
+		if sc, ok := boxAbove(lines, b); ok {
 			return sc, true
 		}
+	}
+	return agentScreen{}, false
+}
+
+var (
+	// commandRowRe: a row of the "/" popup, the command under the pointer
+	// ("  ❯ /exit   Exit the CLI", Claude Code 2.1.332) or another one
+	// ("    /context   Show what fills the context").
+	commandRowRe = regexp.MustCompile(`^  (❯ |  )(/\S+)(?:\s|$)`)
+	// commandWrapRe: a description wrapped onto the next row, indented past
+	// the command column.
+	commandWrapRe = regexp.MustCompile(`^ {8,}\S`)
+)
+
+// findCommandPopup looks for the "/" popup at the bottom: rows of commands
+// (commandRowRe) and their wrapped descriptions right under the box's bottom
+// border, at most claudeMaxStatusRows other rows under them, and exactly one
+// command under the pointer. It returns the border's row and that command.
+// A popup that marks its pick by colour only (2.1.278) is not one: which
+// command Enter runs cannot be read.
+func findCommandPopup(lines []screenLine) (b int, selected string, ok bool) {
+	n := len(lines)
+	last := -1
+	for i := n - 1; i >= 0 && i >= n-1-claudeMaxStatusRows; i-- {
+		if commandRowRe.MatchString(lines[i].text) {
+			last = i
+			break
+		}
+	}
+	if last < 0 {
+		return 0, "", false
+	}
+	pointed := 0
+	for i := last; i >= 0; i-- {
+		t := lines[i].text
+		if m := commandRowRe.FindStringSubmatch(t); m != nil {
+			if m[1] == "❯ " {
+				pointed++
+				selected = m[2]
+			}
+			continue
+		}
+		if commandWrapRe.MatchString(t) {
+			continue
+		}
+		if !isBareRule(t) || pointed != 1 {
+			return 0, "", false
+		}
+		return i, selected, true
+	}
+	return 0, "", false
+}
+
+// boxAbove reads the box whose bottom border is row b: a "❯" (or "!") row
+// right under a top border, with its wrapped continuation rows.
+func boxAbove(lines []screenLine, b int) (agentScreen, bool) {
+	for p := b - 1; p >= 0 && p >= b-claudeMaxBoxRows; p-- {
+		head := strings.TrimSpace(lines[p].text)
+		if isTopBorder(head) {
+			break // no prompt row between two borders
+		}
+		marker := strings.HasPrefix(head, "❯") || strings.HasPrefix(head, "!")
+		if !marker {
+			if !strings.HasPrefix(lines[p].text, " ") && head != "" {
+				break // not a continuation row
+			}
+			continue
+		}
+		if p == 0 || !isTopBorder(lines[p-1].text) {
+			break
+		}
+		sc := readInputBox(lines[p:b])
+		sc.activity = claudeActivity(lines[:p-1])
+		sc.queued = claudeQueued(lines[:p-1])
+		if sc.activity == nil {
+			// No working line or end-of-turn line on the screen: the
+			// mode row still names what the ended turn left running.
+			if bg := claudeFooterWork(lines[b+1:]); bg != "" {
+				sc.activity = &AgentActivity{Background: bg}
+			}
+		}
+		if sc.activity != nil && sc.activity.Background == "" {
+			// A turn still working: whatever is faint in the box is a
+			// hint, a suggestion comes once the turn ends.
+			sc.suggestion = ""
+		}
+		return sc, true
 	}
 	return agentScreen{}, false
 }

@@ -41,7 +41,10 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   agent takes it into its own queue (Claude Code: Enter; Codex: Tab, since its Enter steers the
   running turn), and the route answers 202 instead of 204; an agent waiting on a dialog
   (`blocked`) or of unknown status still gets nothing, and so does a `/` command to a working
-  Codex (Tab would take the popup's pick). Under the pane's lock the screen is read again right
+  Codex (Tab would take the popup's pick). Claude Code's `/` popup under its box runs the command under
+  its pointer on Enter, not the box's text: the box takes the message only while that pointer is on the
+  very command typed (`findCommandPopup`, `TestReadClaudeScreenCommandPopup`); a popup that marks its
+  pick by colour alone is no box. Under the pane's lock the screen is read again right
   before each paste (`noDialog`): a dialog that opened since the last read (its status not yet
   `blocked`) gets no paste, 409 `input_not_ready` (`partial_paste` after an earlier part landed), so
   text such as `2` never answers a permission dialog past `cliMayChoose`
