@@ -254,8 +254,11 @@ func transitions(prev map[string]paneStatus, snap Snapshot) (map[string]paneStat
 				if status == "" {
 					continue
 				}
+				// A status seen again keeps the since it began with: a read
+				// that began before a newer one carries that one's since
+				// (activityTracker.annotate), which would cut the turn short.
 				cur := last
-				if p.Agent != nil && pushStatuses[p.Agent.Status] {
+				if p.Agent != nil && pushStatuses[p.Agent.Status] && (status != last.status || last.since == "") {
 					cur = paneStatus{status: status, since: p.Agent.Since, firstSeen: p.Agent.SinceFirstSeen}
 				}
 				next[key] = cur

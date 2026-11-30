@@ -1795,7 +1795,9 @@ Each remembered status keeps the `since` the activity tracker set with it, so a 
 how long the agent worked before the turn ended: `since` of the finished status minus `since` of
 the `working` status before it (time blocked on the user is not in it). The length is unknown
 when the `working` status was first seen already in it (`sinceFirstSeen`), a `since` is missing,
-or it goes back; it decides who hears of the event and never goes into the push payload.
+or it goes back; it decides who hears of the event and never goes into the push payload. A status
+read again keeps the `since` it began with, since a read that began before a newer one carries the
+newer one's `since`.
 Each device picks which finished turns alert it (`notifyDone`: off, long turns of 60 s or more,
 always), saved with its push subscription (`doneMode`) and applied by the page too. While the page
 is on screen (visible and focused), an agent of another pane shows the in-app banner

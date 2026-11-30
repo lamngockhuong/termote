@@ -89,7 +89,13 @@ export function agentTransitions(
         since: p.agentSince,
         firstSeen: p.agentSinceFirstSeen,
       }
-      const entry = seen ?? last
+      // A status seen again keeps the since it began with: a read that
+      // began before a newer one carries that one's since (the server's
+      // activity tracker), which would cut the turn short.
+      const entry =
+        seen && last?.status === seen.status && last.since
+          ? last
+          : (seen ?? last)
       if (entry) next.set(p.id, entry)
       const kind = seen && transitionKind(last?.status, seen.status)
       if (kind) {
