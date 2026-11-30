@@ -56,17 +56,18 @@ func TestPasteConfirmWait(t *testing.T) {
 
 // The route's budget outlasts every wait of a text-only message, the
 // scaled one included, and keeps the images' budget.
+// The waits of a message, plus one agentConfirmWait for agentLeft after Enter.
 func TestMessageBudgetCoversTextWait(t *testing.T) {
-	if got := messageBudget(0, agentConfirmWait); got != 4*agentConfirmWait+muxTimeout {
+	if got := messageBudget(0, agentConfirmWait); got != 5*agentConfirmWait+muxTimeout {
 		t.Errorf("short text = %v", got)
 	}
-	if got := messageBudget(0, agentPasteWaitMax); got != 3*agentConfirmWait+agentPasteWaitMax+muxTimeout {
+	if got := messageBudget(0, agentPasteWaitMax); got != 4*agentConfirmWait+agentPasteWaitMax+muxTimeout {
 		t.Errorf("long text = %v", got)
 	}
-	if got := messageBudget(5, agentConfirmWait); got != 8*agentImageWait+muxTimeout {
+	if got := messageBudget(5, agentConfirmWait); got != 8*agentImageWait+agentConfirmWait+muxTimeout {
 		t.Errorf("5 images = %v", got)
 	}
-	if got := messageBudget(1, agentPasteWaitMax); got != 3*agentImageWait+agentPasteWaitMax+muxTimeout {
+	if got := messageBudget(1, agentPasteWaitMax); got != 3*agentImageWait+agentConfirmWait+agentPasteWaitMax+muxTimeout {
 		t.Errorf("1 image and a long text = %v", got)
 	}
 	// The longest text may keep arriving at the rate Codex took under load

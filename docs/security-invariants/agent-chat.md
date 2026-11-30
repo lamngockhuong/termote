@@ -44,7 +44,10 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   Codex (Tab would take the popup's pick). Claude Code's `/` popup under its box runs the command under
   its pointer on Enter, not the box's text: the box takes the message only while that pointer is on the
   very command typed (`findCommandPopup`, `TestReadClaudeScreenCommandPopup`); a popup that marks its
-  pick by colour alone is no box. Under the pane's lock the screen is read again right
+  pick by colour alone is no box. After Enter the box must stop holding the message; one that still
+  does counts as taken only once the agent has left the pane (gone, the pane gone or another agent
+  there, read fresh within `agentConfirmWait`: `agentLeft`), since `/exit` leaves its last frame on
+  the screen, else 502 `delivered_not_submitted`; no key goes again either way. Under the pane's lock the screen is read again right
   before each paste (`noDialog`): a dialog that opened since the last read (its status not yet
   `blocked`) gets no paste, 409 `input_not_ready` (`partial_paste` after an earlier part landed), so
   text such as `2` never answers a permission dialog past `cliMayChoose`
