@@ -20,3 +20,22 @@ func TestIsClaudeArgv0(t *testing.T) {
 		}
 	}
 }
+
+// A Codex with no rollout is starting; a Claude Code found proven, an
+// OpenCode or nothing never is.
+func TestStartingOfProc(t *testing.T) {
+	codex := claudeProc{agent: "codex", pid: 1 << 30, procStart: "9", codexHome: t.TempDir()}
+	s, ok := startingOfProc(codex)
+	if !ok || !s.Starting || s.Agent != "codex" || !s.DialogsReadOnly || s.CodexHome != codex.codexHome || s.PID != codex.pid || s.ID != "" {
+		t.Errorf("codex = %+v %v", s, ok)
+	}
+	for name, p := range map[string]claudeProc{
+		"proven claude": {agent: "claude", pid: 1 << 30, claudeDir: t.TempDir()},
+		"opencode":      {agent: "opencode", pid: 1 << 30},
+		"nothing":       {},
+	} {
+		if s, ok := startingOfProc(p); ok {
+			t.Errorf("%s: starting = %+v", name, s)
+		}
+	}
+}

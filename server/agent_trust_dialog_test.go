@@ -228,3 +228,46 @@ func TestAnswerTrustDialogStartingChanged(t *testing.T) {
 		}
 	})
 }
+
+// A view-only client sees a starting agent's card without its options or id;
+// a failed capture is an error, not a card.
+func TestStartingPromptViewAndCapture(t *testing.T) {
+	f := newFakeWriter()
+	f.found = false
+	f.starting = &AgentSession{Agent: "claude", Status: "unknown", Starting: true, Target: "%3", PID: 42, ProcStart: "7"}
+	f.screen = fixtureScreen(t, "2.1.332-trust-folder")
+	mux := agentMux(f)
+	req := httptestRequest(http.MethodGet, "/api/mux/panes/0/agent/prompt", nil)
+	req = req.WithContext(withAuth(req.Context(), authInfo{Kind: authDevice, Role: roleView}))
+	rec := serve(mux, req)
+	var out struct{ Prompt map[string]any }
+	json.Unmarshal(rec.Body.Bytes(), &out)
+	if rec.Code != http.StatusOK || out.Prompt == nil || out.Prompt["kind"] != "trust" || out.Prompt["promptId"] != nil || out.Prompt["options"] != nil {
+		t.Errorf("view-only = %d %s", rec.Code, rec.Body)
+	}
+	c := &captureErrWriter{fakeWriter: newFakeWriter()}
+	c.found = false
+	c.starting = f.starting
+	if code, _ := getJSON(t, agentMux(c), "/api/mux/panes/0/agent/prompt"); code < 400 {
+		t.Errorf("capture fails = %d", code)
+	}
+}
+
+// The CLI may still cancel a trust dialog (Escape: it trusts nothing).
+func TestCLICancelsTrustDialog(t *testing.T) {
+	shortConfirm(t)
+	f := newFakeWriter()
+	f.found = false
+	f.starting = &AgentSession{Agent: "codex", Status: "unknown", Starting: true, Target: "%3", PID: 42, ProcStart: "7", DialogsReadOnly: true}
+	f.screen = codexCapture(t, "0.172.0-hooks-review")
+	f.onKeys = func(f *fakeWriter, keys []string) { f.setScreen(codexCapture(t, "0.159.3-input-empty")) }
+	mux := agentMux(f)
+	time.Sleep(agentCacheTTL)
+	p := getPrompt(t, mux, "0")
+	b, _ := json.Marshal(map[string]any{"promptId": p["promptId"], "choice": "cancel"})
+	req := httptestRequest(http.MethodPost, "/api/mux/panes/0/agent/answer", b)
+	req = req.WithContext(withAuth(req.Context(), authInfo{Kind: authBasic, Role: roleFull}))
+	if rec := serve(mux, req); rec.Code != http.StatusNoContent || len(f.keys) != 1 || f.keys[0][0] != "Escape" {
+		t.Errorf("cancel from the CLI = %d %s keys %v", rec.Code, rec.Body, f.keys)
+	}
+}
