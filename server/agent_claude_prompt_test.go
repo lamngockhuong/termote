@@ -50,6 +50,9 @@ func TestReadClaudeScreenInput(t *testing.T) {
 		{"collie-2.1.278-mode-bash--w82", inputDraft, "!ls -1 src | head -3"},
 		// The popup is taller than the statusline allowance: not ready either way.
 		{"collie-2.1.278-popup-slash-all--w82", inputNone, ""},
+		// A typed command whose popup, taller than that allowance, points at
+		// the same command: Enter runs it, so the box takes it.
+		{"2.1.332-popup-slash-exit", inputDraft, "/exit"},
 		{"collie-2.1.278-draft-long-wrapped--w40", inputDraft, "please read the README file and the notes under docs, then tell me in three short bullet points what this lab project contains, without changing any file at all"},
 		// Dialogs and menus have no input box.
 		{"2.1.286-permission-bash", inputNone, ""},
@@ -1123,5 +1126,51 @@ func TestDialogHeaderKeptForView(t *testing.T) {
 	}
 	if v := viewPrompt(readClaudeScreen(string(b))); v == nil || v.Title != "Bash command" {
 		t.Errorf("view card = %+v", v)
+	}
+}
+
+// A "/" popup taller than the statusline allowance: the box takes the typed
+// command only when the popup points at that same command, since Enter runs
+// the one under the pointer.
+func TestReadClaudeScreenCommandPopup(t *testing.T) {
+	rule := strings.Repeat("─", 60)
+	screen := func(draft, pointed string) string {
+		rows := []string{rule, "❯ " + draft, rule}
+		for _, c := range []string{"/export", "/exit", "/extra-usage", "/context", "/next"} {
+			mark := "  "
+			if c == pointed {
+				mark = "❯ "
+			}
+			rows = append(rows, "  "+mark+c+"                Some description", "                          wrapped onto a second row")
+		}
+		return strings.Join(rows, "\n")
+	}
+	tests := []struct {
+		name, draft, pointed, input, want string
+	}{
+		{"pointer on the typed command", "/exit", "/exit", inputDraft, "/exit"},
+		{"pointer on another command", "/ex", "/export", inputNone, ""},
+		{"no pointer", "/exit", "", inputNone, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			sc := readClaudeScreen(screen(tt.draft, tt.pointed))
+			if sc.input != tt.input || sc.draft != tt.want {
+				t.Errorf("input=%q draft=%q, want %q %q", sc.input, sc.draft, tt.input, tt.want)
+			}
+		})
+	}
+	// Popup rows with no box above their border, or with no border at all,
+	// are no input box.
+	popup := strings.SplitN(screen("/exit", "/exit"), "\n", 3)[2]
+	for name, capture := range map[string]string{
+		"no box above": "some output\n" + rule + "\n" + popup,
+		"no border":    strings.SplitN(popup, "\n", 2)[1],
+	} {
+		t.Run(name, func(t *testing.T) {
+			if sc := readClaudeScreen(capture); sc.input != inputNone {
+				t.Errorf("input=%q draft=%q, want none", sc.input, sc.draft)
+			}
+		})
 	}
 }
