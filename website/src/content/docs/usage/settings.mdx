@@ -208,9 +208,12 @@ OpenCode recorded at your provider's prices. Off, every place shows the tokens a
 
 Settings → Sessions → **Notify when an agent needs me** shows a notification when an agent's
 dialog waits for an answer, or when it finishes a turn. Tapping the notification opens that pane.
-Without Web Push, the pane you are looking at never notifies. With it, every push shows a
-notification, that pane included: browsers require it. The notification names the agent, the
-group and the tab, and never holds screen or transcript text.
+While you look at the app, an agent of another pane shows the in-app banner instead (see
+[Alert in the App](#alert-in-the-app)), and the pane you are looking at never alerts. With Web Push,
+the push for a pane shows no notification while a window of the app is on screen and takes it as
+a banner, or wants no alert for it; Safari (iPhone, iPad, Mac) always shows the notification too,
+as it turns off the push of a site whose push shows nothing. The notification names the agent,
+the group and the tab, and never holds screen or transcript text.
 
 Turning it on asks the browser for permission to show notifications. If the browser blocks them,
 the row reads **Blocked in browser settings**. Allow notifications for the site there, then turn it
@@ -243,6 +246,39 @@ Limits:
 | ------ | -------------------------------------------- | ------- |
 | Off    | No notifications                             | ✓       |
 | On     | Notify when an agent is blocked or finished  |         |
+
+## Alert in the App
+
+Settings → Sessions → **Alert in the app** shows a banner under the header when an agent in another
+pane needs you while you look at the app: its dialog waits for an answer, or it finished a turn. A
+drop falls from the header and spreads into the banner; with reduced motion it only fades in. Tap
+it to open that pane, swipe it up or press × to dismiss it; it leaves by itself after about four
+seconds, and stays while your finger is on it. A newer alert replaces it. It shows above Settings
+and the other panels too.
+
+The banner needs no notification permission and no HTTPS, so it also works on a plain `http://`
+LAN address and on a view-only device. Without Web Push it covers the machine open in the app; with
+Web Push, a pane of another machine shows it too.
+
+| Option | Behavior                                                    | Default |
+| ------ | ----------------------------------------------------------- | ------- |
+| On     | A banner for another pane's agent while you look at the app | ✓       |
+| Off    | Nothing tells you while you look at the app                 |         |
+
+## When a Turn Finishes
+
+Settings → Sessions → **When a turn finishes** picks which finished turns alert you, by the banner,
+by the page's notification and by Web Push to this device. A dialog waiting for an answer always
+alerts. A long turn is one the agent worked for 1 minute or more, not counting the time it waited
+for your answer; a turn whose length the server does not know (an agent it first saw already
+working) still alerts. The choice is saved with this device's push subscription, so it holds with
+the app closed.
+
+| Option     | Behavior                                    | Default |
+| ---------- | ------------------------------------------- | ------- |
+| Off        | A finished turn never alerts                |         |
+| Long turns | Only a turn of 1 minute or more             |         |
+| Always     | Every finished turn                         | ✓       |
 
 ## Count on the App Icon
 

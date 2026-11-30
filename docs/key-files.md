@@ -558,8 +558,12 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/push_watch.go`                            | Agent status transitions → Web Push (queue, back-off)          |
 | `server/webpush.go`                               | aes128gcm + VAPID sender, hardened HTTP client                 |
 | `server/testdata/agent-transitions.json`          | Transition and turn-length cases shared by the PWA and server  |
-| `pwa/src/utils/agent-notify.ts`                   | When an agent notifies, and the notification's text            |
-| `pwa/src/hooks/use-agent-notifications.ts`        | Notifies from the open page (no confirmed push)                |
+| `pwa/src/utils/agent-notify.ts`                   | When an agent alerts (banner or notification), turn length     |
+| `pwa/src/hooks/use-agent-notifications.ts`        | Alerts from the open page; answers the worker's banner ask     |
+| `pwa/src/utils/agent-banner.ts`                   | The in-app banner's channel (one listener, 400 ms dedupe)      |
+| `pwa/src/components/agent-banner.tsx`             | The droplet banner: top layer, inside an open modal dialog     |
+| `pwa/src/hooks/use-swipe-dismiss.ts`              | Drag to dismiss, shared by the toast and the banner            |
+| `pwa/src/utils/notify-prefs.ts`                   | `notifyDone` kept in Cache Storage for the worker              |
 | `pwa/src/hooks/use-push-subscription.ts`          | This device's Web Push subscription, repaired                  |
 | `pwa/public/notify-sw.js`                         | SW handlers: push, notification click, resubscribe             |
 | `herdr-plugin/herdr-plugin.toml`                  | Herdr plugin manifest (actions + `panel` popup)                |

@@ -100,6 +100,9 @@ export default {
   'settings.notify.reload': 'Reload to turn on',
   'settings.notify.desc':
     'A dialog waits or a turn finished. On a phone, needs the installed app',
+  'settings.inAppAlerts': 'Alert in the app',
+  'settings.inAppAlerts.desc':
+    'A banner when an agent in another pane needs you while you look at the app. Off: nothing tells you then',
   'settings.notifyDone': 'When a turn finishes',
   'settings.notifyDone.off': 'Off',
   'settings.notifyDone.long': 'Long turns',

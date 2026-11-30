@@ -26,6 +26,7 @@ import {
 } from './app-views'
 import { chatAgent, chatInputAgent } from './chat-agents'
 import { AboutModal } from './components/about-modal'
+import { AgentBanner } from './components/agent-banner'
 import {
   AgentHistorySheet,
   type HistoryTarget,
@@ -94,7 +95,10 @@ import { WorktreeSetupDiffDialog } from './components/worktree-setup-diff-dialog
 import { WorktreeSetupProposalBar } from './components/worktree-setup-proposal-bar'
 import { setupRunText, setupRunTone } from './components/worktree-setup-status'
 import { useTheme } from './contexts/theme-context'
-import { useAgentNotifications } from './hooks/use-agent-notifications'
+import {
+  openLink,
+  useAgentNotifications,
+} from './hooks/use-agent-notifications'
 import { useAppBadge } from './hooks/use-app-badge'
 import { useCommandHistory } from './hooks/use-command-history'
 import { useExitTransition } from './hooks/use-exit-transition'
@@ -150,6 +154,7 @@ import { Trans } from './i18n/trans'
 import type { Translate } from './i18n/translate'
 import type { Session, SessionPane } from './types/session'
 import { applyUiAccent, applyUiStyle, syncThemeColor } from './ui-style'
+import { cleanName } from './utils/agent-notify'
 import { canResumeHere } from './utils/agent-start'
 import { currentMachine, switchMachine } from './utils/api-base'
 import { badgeCount } from './utils/app-badge'
@@ -542,8 +547,11 @@ export default function App({
     hiddenGroupIds: hidden.hiddenIds,
     activePaneId: activeSession.paneId,
     enabled: settings.notifyAgents,
+    inAppAlerts: settings.inAppAlerts,
     notifyDone: settings.notifyDone,
     pushActive: push.pushActive,
+    machineLabel: (id) =>
+      cleanName(machines.find((m) => m.id === id)?.label) || undefined,
   })
   useAppBadge({ sessions, enabled: settings.appBadge })
   // Ends the session on the server, then shows the sign-in page. This
@@ -3426,6 +3434,7 @@ export default function App({
           onCopied={onTerminalCopy}
         />
       )}
+      <AgentBanner onOpen={(n) => openLink(n.link, n.machine)} />
       {toast && (
         <Toast
           key={toast.id}

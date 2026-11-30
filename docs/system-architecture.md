@@ -1796,15 +1796,25 @@ how long the agent worked before the turn ended: `since` of the finished status 
 the `working` status before it (time blocked on the user is not in it). The length is unknown
 when the `working` status was first seen already in it (`sinceFirstSeen`), a `since` is missing,
 or it goes back; it decides who hears of the event and never goes into the push payload.
+Each device picks which finished turns alert it (`notifyDone`: off, long turns of 60 s or more,
+always), saved with its push subscription (`doneMode`) and applied by the page too. While the page
+is on screen (visible and focused), an agent of another pane shows the in-app banner
+(`components/agent-banner.tsx`, setting `inAppAlerts`) instead of a notification: the page raises it
+itself without push; with push, the service worker asks the focused window (`termote-banner` over a
+`MessageChannel`, 1 s) and shows no notification once that window showed the banner or wants no
+alert for the pane, except to Apple's push service, which revokes a push that shows nothing.
 
 ```
 Agent status (Herdr event / Claude session file)
-  ├── PWA open: each snapshot poll → transitions → notify (no confirmed push on this device,
-  │     not the visible, focused pane) through the service worker
+  ├── PWA open: each snapshot poll → transitions → notifyDone (done only) → no confirmed push
+  │     on this device: on screen → banner (not the pane open; a banner that cannot show
+  │     notifies), not on screen → notify through the service worker
   └── server watcher, every 5 s, only with ≥1 sendable subscription → peekSnapshot (never creates)
         → transitions → queue (64, oldest dropped) → sender (4 at a time, 5 s each)
         → push service (allowlist, IP check after DNS, no proxy, no redirects)
-  notify-sw.js: push → /api/mux/snapshot?peek=1 (3 s) → app badge, names → showNotification (always)
+  notify-sw.js: push → /api/mux/snapshot?peek=1 (3 s) → app badge, names → focused window?
+                → termote-banner (1 s): shown or quiet → no notification (Apple: shown anyway)
+                → otherwise showNotification
                 notificationclick → keep hash in Cache Storage (termote-notify)
                   → focus a window + postMessage(hash), or openWindow
   page: the message, or the kept hash when it shows again (read at 0/0.3/1/2.5 s, taken once,

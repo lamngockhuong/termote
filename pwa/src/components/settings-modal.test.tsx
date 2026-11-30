@@ -98,6 +98,7 @@ const DEFAULT_SETTINGS: Settings = {
   searchRegex: false,
   notifyAgents: false,
   notifyDone: 'always',
+  inAppAlerts: true,
   appBadge: true,
   pageTitle: true,
   gpuRenderer: true,
@@ -1068,6 +1069,9 @@ describe('SettingsModal', () => {
       ).toBeChecked()
       fireEvent.click(within(group).getByRole('radio', { name: 'Off' }))
       expect(onUpdateSetting).toHaveBeenCalledWith('notifyDone', 'off')
+      // The banner needs no permission either
+      fireEvent.click(screen.getByRole('switch', { name: 'Alert in the app' }))
+      expect(onUpdateSetting).toHaveBeenCalledWith('inAppAlerts', false)
     })
 
     it('asks for the permission, then turns on', async () => {
@@ -1344,6 +1348,9 @@ describe('SettingsModal for a view-only device or with devices', () => {
     await act(async () => {})
     expect(
       screen.getByRole('radiogroup', { name: 'When a turn finishes' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('switch', { name: 'Alert in the app' }),
     ).toBeInTheDocument()
   })
 

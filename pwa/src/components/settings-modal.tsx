@@ -1144,6 +1144,16 @@ export function SettingsModal({
             />
           )}
           <SettingsRow
+            title={t('settings.inAppAlerts')}
+            desc={t('settings.inAppAlerts.desc')}
+          >
+            <Switch
+              label={t('settings.inAppAlerts')}
+              checked={settings.inAppAlerts}
+              onChange={(v) => onUpdateSetting('inAppAlerts', v)}
+            />
+          </SettingsRow>
+          <SettingsRow
             title={t('settings.notifyDone')}
             desc={t('settings.notifyDone.desc')}
             layout="stack"

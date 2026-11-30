@@ -332,8 +332,72 @@
     return `#/s/${path}`
   }
 
-  // Every push shows a notification: Safari revokes the permission of a
-  // site whose push shows none, and Chrome shows one of its own.
+  // A push for a pane shows the page's banner instead of a notification
+  // while a window of the app is on screen (visible and focused), when that
+  // window says it showed it (shown) or wants no alert for it (quiet: the
+  // banner is off, or it is the pane open there). No window, or no answer
+  // within BANNER_REPLY_MS: the notification shows. A push to Apple's push
+  // service always shows one, as Safari revokes the permission of a site
+  // whose push shows none.
+  const BANNER_REPLY_MS = 1000
+
+  async function focusedWindow() {
+    try {
+      const windows = await self.clients.matchAll({
+        type: 'window',
+        includeUncontrolled: true,
+      })
+      return windows.find((w) => w.visibilityState === 'visible' && w.focused)
+    } catch {
+      return undefined
+    }
+  }
+
+  // The window's answer to termote-banner, or null without one in time.
+  function askBanner(win, message) {
+    return new Promise((resolve) => {
+      const channel = new MessageChannel()
+      const timer = setTimeout(() => {
+        channel.port1.close()
+        resolve(null)
+      }, BANNER_REPLY_MS)
+      channel.port1.onmessage = (e) => {
+        clearTimeout(timer)
+        channel.port1.close()
+        resolve(e.data && typeof e.data === 'object' ? e.data : null)
+      }
+      try {
+        win.postMessage(message, [channel.port2])
+      } catch {
+        clearTimeout(timer)
+        resolve(null)
+      }
+    })
+  }
+
+  // This device's subscription is with Apple's push service (Safari).
+  async function applePush() {
+    try {
+      const sub = await self.registration.pushManager.getSubscription()
+      const host = new URL(sub.endpoint).hostname
+      return host === 'push.apple.com' || host.endsWith('.push.apple.com')
+    } catch {
+      return false
+    }
+  }
+
+  // Whether the window on screen took the alert (its banner, or none
+  // wanted), so the push shows no notification.
+  async function bannerTook(message) {
+    const win = await focusedWindow()
+    if (!win) return false
+    const reply = await askBanner(win, message)
+    if (reply?.shown !== true && reply?.quiet !== true) return false
+    return !(await applePush())
+  }
+
+  // Every other push shows a notification: Safari revokes the permission of
+  // a site whose push shows none, and Chrome shows one of its own.
   // {"kind":"settings"}: an agent proposed settings. Read before
   // readEvent, which wants a pane's ids.
   function isSettingsPush(data) {
@@ -463,6 +527,17 @@
         .join(' / ')
       options.body = place ? `${agent} · ${place}` : agent
     }
+    // The same names as the notification: a hidden workspace's left out
+    const took = await bannerTook({
+      type: 'termote-banner',
+      kind: ev.kind,
+      title: text[ev.kind],
+      body: options.body ?? text.agent,
+      agent: cleanName(names?.agent),
+      hash: options.data.hash,
+      machine,
+    })
+    if (took) return
     await self.registration.showNotification(text[ev.kind], options)
   }
 

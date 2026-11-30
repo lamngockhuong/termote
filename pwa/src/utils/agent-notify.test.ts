@@ -5,12 +5,12 @@ import { type Session, toAgentStatus } from '../types/session'
 import {
   type AgentEvent,
   agentTransitions,
+  alertRoute,
   cleanName,
   doneAllowed,
   type NotifyContext,
   notificationContent,
   type PaneStatusEntry,
-  shouldNotify,
 } from './agent-notify'
 import { remapEntries } from './pane-remap'
 
@@ -148,36 +148,54 @@ describe('agentTransitions (shared fixture)', () => {
   })
 })
 
-describe('shouldNotify', () => {
+describe('alertRoute', () => {
   const event: AgentEvent = { kind: 'blocked', tabId: 't', paneId: 'p1' }
   const ctx: NotifyContext = {
     enabled: true,
     permission: 'granted',
     pushActive: false,
+    inApp: true,
     visible: true,
     focused: true,
     activePaneId: 'p2',
   }
 
-  it('notifies for a pane the user is not looking at', () => {
-    expect(shouldNotify(event, ctx)).toBe(true)
+  it('shows the banner for another pane while the page is on screen', () => {
+    expect(alertRoute(event, ctx)).toBe('banner')
+    // Without notifications or their permission too: the banner needs none
+    expect(
+      alertRoute(event, {
+        ...ctx,
+        enabled: false,
+        permission: 'unsupported',
+      }),
+    ).toBe('banner')
+    // Turned off: nothing while the user looks at the app
+    expect(alertRoute(event, { ...ctx, inApp: false })).toBeNull()
   })
 
-  it('stays quiet when off, without permission or with push', () => {
-    expect(shouldNotify(event, { ...ctx, enabled: false })).toBe(false)
-    expect(shouldNotify(event, { ...ctx, permission: 'default' })).toBe(false)
-    expect(shouldNotify(event, { ...ctx, permission: 'denied' })).toBe(false)
-    expect(shouldNotify(event, { ...ctx, permission: 'unsupported' })).toBe(
-      false,
-    )
-    expect(shouldNotify(event, { ...ctx, pushActive: true })).toBe(false)
+  it('notifies while the page is not on screen', () => {
+    for (const away of [{ visible: false }, { focused: false }]) {
+      expect(alertRoute(event, { ...ctx, ...away })).toBe('system')
+      // The pane on screen too, once the user looks away
+      expect(alertRoute(event, { ...ctx, ...away, activePaneId: 'p1' })).toBe(
+        'system',
+      )
+      expect(alertRoute(event, { ...ctx, ...away, enabled: false })).toBeNull()
+      for (const permission of ['default', 'denied', 'unsupported'] as const)
+        expect(alertRoute(event, { ...ctx, ...away, permission })).toBeNull()
+    }
   })
 
-  it('skips the visible, focused pane only', () => {
-    const onPane = { ...ctx, activePaneId: 'p1' }
-    expect(shouldNotify(event, onPane)).toBe(false)
-    expect(shouldNotify(event, { ...onPane, visible: false })).toBe(true)
-    expect(shouldNotify(event, { ...onPane, focused: false })).toBe(true)
+  it('never alerts for the pane on screen', () => {
+    expect(alertRoute(event, { ...ctx, activePaneId: 'p1' })).toBeNull()
+  })
+
+  it('leaves everything to the service worker with push', () => {
+    expect(alertRoute(event, { ...ctx, pushActive: true })).toBeNull()
+    expect(
+      alertRoute(event, { ...ctx, pushActive: true, visible: false }),
+    ).toBeNull()
   })
 })
 

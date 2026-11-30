@@ -108,21 +108,39 @@ export function agentTransitions(
 }
 
 export interface NotifyContext {
+  // Notify when an agent needs me (notifications of the system)
   enabled: boolean
   permission: NotificationPermission | 'unsupported'
-  // This device gets the same event by Web Push from the server
+  // This device gets the same event by Web Push from the server: the
+  // service worker routes it (public/notify-sw.js), and the page stays quiet
   pushActive: boolean
+  // The in-app banner (inAppAlerts)
+  inApp: boolean
   visible: boolean
   focused: boolean
   activePaneId?: string
 }
 
-// The pane the user is looking at never notifies.
-export function shouldNotify(event: AgentEvent, ctx: NotifyContext): boolean {
-  if (!ctx.enabled || ctx.permission !== 'granted' || ctx.pushActive) {
-    return false
+export type AlertRoute = 'banner' | 'system'
+
+// Whether a notification of the system may show.
+export function systemAllowed(ctx: NotifyContext): boolean {
+  return ctx.enabled && ctx.permission === 'granted'
+}
+
+// How the page tells of event, if at all. The page on screen (visible and
+// focused) shows the banner, never for the pane the user is looking at; a
+// page not on screen notifies. With push, the service worker does both.
+export function alertRoute(
+  event: AgentEvent,
+  ctx: NotifyContext,
+): AlertRoute | null {
+  if (ctx.pushActive) return null
+  if (ctx.visible && ctx.focused) {
+    if (ctx.activePaneId === event.paneId) return null
+    return ctx.inApp ? 'banner' : null
   }
-  return !(ctx.visible && ctx.focused && ctx.activePaneId === event.paneId)
+  return systemAllowed(ctx) ? 'system' : null
 }
 
 const NAME_MAX = 64

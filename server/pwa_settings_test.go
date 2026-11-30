@@ -81,6 +81,7 @@ func TestSettingsProposalReasons(t *testing.T) {
 		`{"nope":true}`:                                             "termote settings schema",
 		`{"notifyAgents":true}`:                                     "device only",
 		`{"notifyDone":"long"}`:                                     "device only",
+		`{"inAppAlerts":false}`:                                     "device only",
 		`{"terminalFont":"‮"}`:                                      "hidden",
 		`{"findExcludes":["x​"]}`:                                   "hidden",
 		`{"shortcuts":{"tab.new":{"key":"Shift+Mod+K"}}}`:           `as "Mod+Shift+K"`,

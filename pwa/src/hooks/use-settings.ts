@@ -258,6 +258,7 @@ export interface Settings {
   searchRegex: boolean // Files content search: a regular expression
   notifyAgents: boolean // notify when an agent is blocked or ends a turn
   notifyDone: NotifyDone // which finished turns notify (page and Web Push)
+  inAppAlerts: boolean // a banner for another pane's agent while the page is on screen
   appBadge: boolean // the installed app's icon counts the agents waiting on you
   pageTitle: boolean // the page's title names the open tab and marks an agent waiting
   stuckMinutes: number // overview: a working agent quiet this long may be stuck
@@ -313,6 +314,7 @@ export const DEFAULTS: Settings = {
   searchRegex: false,
   notifyAgents: false,
   notifyDone: 'always',
+  inAppAlerts: true,
   appBadge: true,
   pageTitle: true,
   stuckMinutes: DEFAULT_STUCK_MINUTES,
@@ -333,7 +335,8 @@ export const DEFAULTS: Settings = {
 // Export/Import. Turning notifications or the badge on asks for a permission
 // and subscribes to Web Push in the same click (use-push-subscription.ts),
 // which a value written to storage would skip; notifyDone is saved with this
-// device's subscription on the server. Equal to deviceOnly in
+// device's subscription on the server, and inAppAlerts, like them, decides
+// what this device alone is told. Equal to deviceOnly in
 // server/pwa_settings_schema.json (a test checks).
 export const DEVICE_ONLY_KEYS = [
   'welcomeSeenVersion',
@@ -341,6 +344,7 @@ export const DEVICE_ONLY_KEYS = [
   'hasSeenLocalhostNotice',
   'notifyAgents',
   'notifyDone',
+  'inAppAlerts',
   'appBadge',
   'gpuRenderer',
 ] as const satisfies readonly (keyof Settings)[]
@@ -397,6 +401,7 @@ export const SETTING_RESOLVERS: {
   searchRegex: (v) => resolveBoolean('searchRegex', v),
   notifyAgents: (v) => resolveBoolean('notifyAgents', v),
   notifyDone: resolveNotifyDone,
+  inAppAlerts: (v) => resolveBoolean('inAppAlerts', v),
   appBadge: (v) => resolveBoolean('appBadge', v),
   pageTitle: (v) => resolveBoolean('pageTitle', v),
   stuckMinutes: resolveStuckMinutes,
