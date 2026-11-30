@@ -5,6 +5,7 @@ import {
   type AppView,
   availableViews,
   CHAT_VIEW_ID,
+  chatAvailable,
   TASKS_VIEW_ID,
   TERMINAL_VIEW_ID,
   type ViewContext,
@@ -117,6 +118,40 @@ describe('app views', () => {
     expect(
       ids({ ...following, session: { ...busy.session, paneId: undefined } }),
     ).not.toContain(CHAT_VIEW_ID)
+  })
+
+  it('keeps offering a held Chat on a pane that has no agent and runs no shell', () => {
+    const busy: ViewContext = {
+      mux: {
+        backend: 'tmux',
+        caps: {
+          clientSideSelect: false,
+          copyMode: true,
+          agentChat: true,
+          agentStart: true,
+        },
+      },
+      session: {
+        id: '@1',
+        name: 'tab',
+        icon: '',
+        description: '',
+        paneId: '%1',
+        hasAgent: false,
+        panes: [{ id: '%1', label: '', hasAgent: false, command: 'claude' }],
+      },
+      readOnly: false,
+    }
+    const ids = (c: ViewContext) =>
+      availableViews(APP_VIEWS, c).map((v) => v.id)
+    // Its own condition does not hold: Claude Code runs, the snapshot has
+    // no agent yet
+    expect(chatAvailable(busy)).toBe(false)
+    expect(ids(busy)).not.toContain(CHAT_VIEW_ID)
+    expect(ids({ ...busy, chatHeld: 'starting' })).toContain(CHAT_VIEW_ID)
+    expect(ids({ ...busy, chatHeld: 'leaving' })).toContain(CHAT_VIEW_ID)
+    // The hold never counts as the condition itself
+    expect(chatAvailable({ ...busy, chatHeld: 'starting' })).toBe(false)
   })
 
   it('offers Tasks only with caps.tasks and to a full client', () => {

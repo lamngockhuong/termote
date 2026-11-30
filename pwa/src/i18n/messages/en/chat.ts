@@ -25,6 +25,7 @@ export default {
   'chat.view.codexStarted':
     'Codex is running. Type your first message in the terminal; the Chat view follows from the next one.',
   'chat.view.starting': '{agent} is starting…',
+  'chat.view.switching': 'One moment…',
   'chat.view.outside': "This file is outside the pane's folder",
   'chat.view.loading': 'Loading the conversation…',
   'chat.view.noSession': 'No {agent} session found in this pane.',

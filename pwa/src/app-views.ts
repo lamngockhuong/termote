@@ -10,6 +10,7 @@ import { chatAgent } from './chat-agents'
 import { ChatInput } from './components/chat-input'
 import type { ToastAction, ToastVariant } from './components/toast'
 import type { ViewOption } from './components/ui/view-switcher'
+import type { ChatHold } from './hooks/use-chat-hold'
 import type { MuxInfo } from './hooks/use-local-sessions'
 import type { HistorySession, ResumeWhere } from './hooks/use-mux-api'
 import type { AgentStartControl } from './hooks/use-start-agent'
@@ -42,6 +43,9 @@ export interface ViewContext {
   readOnly: boolean
   // Agents started from this page (App's useStartAgent)
   agentStart?: AgentStartControl
+  // The Chat view stays offered a moment after its condition drops, while
+  // the snapshot catches up with an agent's start or exit (useChatHold)
+  chatHeld?: ChatHold
 }
 
 export interface ViewProps extends ViewContext {
@@ -154,13 +158,8 @@ export const APP_VIEWS: AppView[] = [
     id: CHAT_VIEW_ID,
     labelKey: 'common.chat',
     Icon: MessagesSquare,
-    // An agent whose transcript the server reads (chat-agents.ts), or a
-    // pane where one can be started or was started from this page
-    available: (ctx) =>
-      (!!ctx.mux.caps.agentChat &&
-        !!ctx.session.hasAgent &&
-        chatAgent(ctx.session.agentName)) ||
-      startOffered(ctx),
+    // Also while held across an agent's start or exit (useChatHold)
+    available: (ctx) => chatAvailable(ctx) || !!ctx.chatHeld,
     Main: ChatView,
     Input: ChatInput,
   },
@@ -194,6 +193,18 @@ export const APP_VIEWS: AppView[] = [
     Main: TasksView,
   },
 ]
+
+// The Chat view's own condition, without its hold: an agent whose
+// transcript the server reads (chat-agents.ts), or a pane where one can be
+// started or was started from this page.
+export function chatAvailable(ctx: ViewContext): boolean {
+  return (
+    (!!ctx.mux.caps.agentChat &&
+      !!ctx.session.hasAgent &&
+      chatAgent(ctx.session.agentName)) ||
+    startOffered(ctx)
+  )
+}
 
 // The Chat view of a pane without an agent: its start, or the start made
 // there from this page while the snapshot does not show the agent yet (a

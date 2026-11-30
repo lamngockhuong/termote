@@ -50,8 +50,14 @@
 #               the tab open and moves to the next one)
 #   ←/→         move between the tabs of a wizard
 #
+#   /exit       quits as Claude Code does: the session ends (here its file
+#               goes, so termote no longer reports the agent), then the
+#               process takes FAKE_CLAUDE_EXIT_DELAY seconds (default 0) to end
+#
 # Environment: CLAUDE_CONFIG_DIR (required), FAKE_CLAUDE_SESSION (session id,
-# default a fixed UUID).
+# default a fixed UUID), FAKE_CLAUDE_REGISTER_DELAY (seconds before the
+# session file is first written, default 0: termote sees the process before
+# it sees the agent).
 #
 # Arguments, as Claude Code takes them: --resume <id> continues that session
 # (its transcript is appended to, nothing seeded); with --fork-session the
@@ -306,6 +312,12 @@ submit() {
   draft=""
   images=()
   [ -n "${text//[[:space:]]/}" ] || { draw; return; }
+  if [ "$text" = /exit ]; then
+    leaving=1
+    rm -f "$dir/sessions/$pid.json"
+    sleep "${FAKE_CLAUDE_EXIT_DELAY:-0}"
+    exit 0
+  fi
   if [ "$n" -gt 0 ]; then
     content="[{\"type\":\"text\",\"text\":$(json_str "$text")}"
     for ((p = 0; p < n; p++)); do
@@ -466,10 +478,12 @@ answer() { # key
   draw
 }
 
+leaving=""
 restore() {
   printf '\e[?2004l'
   stty sane 2>/dev/null
-  set_status idle
+  # A session that ended with /exit is not written again
+  [ -n "$leaving" ] || set_status idle
 }
 trap restore EXIT
 trap 'exit 0' TERM HUP
@@ -481,6 +495,7 @@ trap 'interrupted=1' INT
 # Keys one at a time, Enter as CR, output processing kept (LF → CRLF).
 stty -icanon -echo -icrnl -isig -ixon min 1
 printf '\e[?2004h' # bracketed paste, so a paste is told from typing
+sleep "${FAKE_CLAUDE_REGISTER_DELAY:-0}"
 set_status idle
 size
 draw
