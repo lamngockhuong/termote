@@ -265,8 +265,8 @@ function AgentChat({
   const status = toAgentStatus(t.status)
   // View-only has no composer: the dialog is shown here, without buttons.
   // An agent without input has no dialog reader on the server. One with no
-  // session yet has no composer either: only its trust dialog at start can
-  // be on screen, read here and polled often while it lasts.
+  // session yet can only show its trust dialog at start: read here too (one
+  // poll shared with the composer), and often while it lasts.
   const noSession = t.error === 'no-session' && t.entries.length === 0
   const p = useAgentPrompt(
     (readOnly || noSession) && chatInputAgent(session.agentName)
@@ -518,11 +518,14 @@ function AgentChat({
   ) {
     return <StartedNotice record={started} showView={showView} />
   }
+  // The composer under the view shows the card with its buttons; view-only
+  // has none, so it is shown here. Either way, not "no session".
   if (noSession && p.prompt?.kind === 'trust') {
+    if (!readOnly) return <div className="h-full" />
     return (
       <div className="flex h-full flex-col justify-end">
         <PromptCard
-          readOnly={readOnly}
+          readOnly
           paneId={session.paneId ?? ''}
           agentName={session.agentName}
           prompt={p.prompt}
