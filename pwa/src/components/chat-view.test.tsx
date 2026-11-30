@@ -1718,6 +1718,23 @@ describe('ChatView without an agent', () => {
     expect(screen.getByText('Claude Code is starting…')).toBeTruthy()
   })
 
+  it('never says Claude Code is starting once its session has ended', () => {
+    const p = withStart('claude', 'ready')
+    const running = {
+      ...p,
+      session: { ...p.session, hasAgent: true, agentName: 'claude' },
+    }
+    // The session showed (no message sent yet)
+    set({ sessionId: 's1' })
+    const { rerender } = render(<ChatView {...running} />)
+    expect(screen.getByText('No messages yet.')).toBeTruthy()
+    // /exit: the session ends while the snapshot still shows the agent
+    set({ error: 'no-session' })
+    rerender(<ChatView {...running} />)
+    expect(screen.queryByText('Claude Code is starting…')).toBeNull()
+    expect(screen.getByText('One moment…')).toBeTruthy()
+  })
+
   it('shows why a start was refused', () => {
     render(
       <ChatView

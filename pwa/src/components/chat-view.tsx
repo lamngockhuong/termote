@@ -243,6 +243,16 @@ function AgentChat({
   hiddenGroupIds,
 }: ViewProps) {
   const t = useAgentTranscript(session.paneId)
+  // Whether this pane's agent had a session on screen: kept across the
+  // no-session read that clears t.sessionId, dropped on another pane
+  const [hadSession, setHadSession] = useState({
+    pane: session.paneId,
+    had: false,
+  })
+  if (hadSession.pane !== session.paneId || (t.sessionId && !hadSession.had)) {
+    setHadSession({ pane: session.paneId, had: !!t.sessionId })
+  }
+  const sessionShown = hadSession.pane === session.paneId && hadSession.had
   const commands = useChatCommands(session.paneId, session.agentName)
   const { t: translate } = useT()
   // A message that came in after the conversation showed fades in: not its
@@ -482,6 +492,17 @@ function AgentChat({
 
   if (!t.loaded) {
     return <Centered>{translate('chat.view.loading')}</Centered>
+  }
+  // A session that showed and is gone while the snapshot still has the
+  // agent: it is quitting (/exit ends the session before the process), not
+  // starting. Its own line, with the terminal in reach should it stay.
+  if (t.error === 'no-session' && sessionShown) {
+    return (
+      <Centered>
+        <p role="status">{translate('chat.view.switching')}</p>
+        <OpenTerminalButton showView={showView} />
+      </Centered>
+    )
   }
   const started = agentStart?.starts[session.paneId ?? '']
   if (
