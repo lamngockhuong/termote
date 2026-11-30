@@ -1,5 +1,68 @@
 # Changelog
 
+## [2.36.0](https://github.com/lamngockhuong/termote/compare/v2.35.0...v2.36.0) (2026-11-30)
+
+
+### Features
+
+* **chat:** answer the startup trust dialogs of Claude Code and Codex ([#1097](https://github.com/lamngockhuong/termote/issues/1097)) ([f6830d9](https://github.com/lamngockhuong/termote/commit/f6830d96737af3073167705a779520962a967136))
+* **chat:** show the terminal's draft when a message is refused, and send it from the Chat ([#1062](https://github.com/lamngockhuong/termote/issues/1062)) ([bcade10](https://github.com/lamngockhuong/termote/commit/bcade109e8cde0d858b3820772e79abec1ca9dfc))
+* **cli:** let job finish close the idle shell tabs the user confirmed ([#1048](https://github.com/lamngockhuong/termote/issues/1048)) ([1887bef](https://github.com/lamngockhuong/termote/commit/1887befeb92b786732846b15820f1c9316033dc1))
+* confirm closing a worktree workspace's idle tabs in the PWA on job finish ([#1049](https://github.com/lamngockhuong/termote/issues/1049)) ([4971506](https://github.com/lamngockhuong/termote/commit/49715060df357f0bb088430f6a8cf1ef8f3258b0))
+* **pwa:** add a scroll-to-bottom button to the chat view ([#1026](https://github.com/lamngockhuong/termote/issues/1026)) ([927083d](https://github.com/lamngockhuong/termote/commit/927083d3c7ea8142d31663c5ecc5de6b412d4a02))
+* **pwa:** add a setting to hide the Tasks view ([#1020](https://github.com/lamngockhuong/termote/issues/1020)) ([aa25e25](https://github.com/lamngockhuong/termote/commit/aa25e25861a62aa7dcca21bf4fc5b7bfd3ec79ad))
+* **pwa:** add an outline of the headings beside a Markdown preview ([#1046](https://github.com/lamngockhuong/termote/issues/1046)) ([921e980](https://github.com/lamngockhuong/termote/commit/921e980778585db39495880bc8f6bb76761a5e8e))
+* **pwa:** drop the theme choice from the More menu, kept in Settings and the palette ([#1044](https://github.com/lamngockhuong/termote/issues/1044)) ([6377e3d](https://github.com/lamngockhuong/termote/commit/6377e3d92a3d6003e99b620b549c72487c2b1373))
+* **pwa:** fold a run of steps once the turn ends, timed, a line per step ([#1025](https://github.com/lamngockhuong/termote/issues/1025)) ([43e0f94](https://github.com/lamngockhuong/termote/commit/43e0f94fb217cb5283acf4a8785830fefa9ae315))
+* **pwa:** fold one or two steps into a run as well ([#1027](https://github.com/lamngockhuong/termote/issues/1027)) ([29b4271](https://github.com/lamngockhuong/termote/commit/29b42716d63c8dd569e1fe5ecd4d4c0bdc7cddd5))
+* **pwa:** fold the title bar into the header in the installed desktop app ([#1034](https://github.com/lamngockhuong/termote/issues/1034)) ([c9299d5](https://github.com/lamngockhuong/termote/commit/c9299d5b33996fbffe97d9b70cff55e2f8b7146b))
+* **pwa:** in-app banner for agents that need you, and a long-turns-only choice ([#1093](https://github.com/lamngockhuong/termote/issues/1093)) ([2f5e062](https://github.com/lamngockhuong/termote/commit/2f5e062e26e2ba128f9d9c73c6abc2411a6cb20c))
+* **pwa:** let a desktop hide the key toolbar, its actions kept in the command palette ([#1043](https://github.com/lamngockhuong/termote/issues/1043)) ([d6082d4](https://github.com/lamngockhuong/termote/commit/d6082d49899ced45b4813cb721a3a174f8e85909))
+* **pwa:** link URLs and show known commands as chips in the user's chat messages ([#1030](https://github.com/lamngockhuong/termote/issues/1030)) ([fa14754](https://github.com/lamngockhuong/termote/commit/fa147541399eea7dd0aa4f4c89947ce67c4e77d8))
+* **pwa:** name an agent's tab in the page title by the task it set as its terminal title ([#1041](https://github.com/lamngockhuong/termote/issues/1041)) ([2586662](https://github.com/lamngockhuong/termote/commit/25866625a414c69d922a328d83b3914fd944f710))
+* **pwa:** name the open tab in the page title, marked while an agent waits ([#1038](https://github.com/lamngockhuong/termote/issues/1038)) ([d059fab](https://github.com/lamngockhuong/termote/commit/d059fab3333a50056a6f2c04798e4e8dce89771d))
+* **pwa:** open a chat message's images full screen and step through them ([#1033](https://github.com/lamngockhuong/termote/issues/1033)) ([d739be7](https://github.com/lamngockhuong/termote/commit/d739be7357fe04fc93c0a4b4a92ed59a24629bc4))
+* **pwa:** open an ask's pane from its card and hide a chat's asks for now ([#1039](https://github.com/lamngockhuong/termote/issues/1039)) ([874c630](https://github.com/lamngockhuong/termote/commit/874c630eb2879f524dcdbd36c51600a6dad21303))
+* **pwa:** show a chat message's time and copy button on hover ([#1029](https://github.com/lamngockhuong/termote/issues/1029)) ([372a5a1](https://github.com/lamngockhuong/termote/commit/372a5a1bdab1b1003c88e691ea250af86a0a9f6e))
+* **pwa:** show Claude Code's suggested next message in the chat box ([#1024](https://github.com/lamngockhuong/termote/issues/1024)) ([d5e5d18](https://github.com/lamngockhuong/termote/commit/d5e5d18002febcbb2bfafa06bc41744adc477eed))
+* **pwa:** show pasted images as thumbnails in Chat messages ([#1052](https://github.com/lamngockhuong/termote/issues/1052)) ([0943bdb](https://github.com/lamngockhuong/termote/commit/0943bdb368ce38955c048e286081fa9f5569bf78))
+* **pwa:** show the skill Claude Code runs as a chip and make Stop stand out ([#1036](https://github.com/lamngockhuong/termote/issues/1036)) ([de3ca6a](https://github.com/lamngockhuong/termote/commit/de3ca6af0bcfc4054bee431371fc84839f11effd))
+* **server:** close a worktree workspace's idle shell tabs on job finish once confirmed ([#1047](https://github.com/lamngockhuong/termote/issues/1047)) ([d96a85d](https://github.com/lamngockhuong/termote/commit/d96a85df9e33674f270fe791cac2da6f4b775818))
+* set up and tear down the worktrees termote makes ([#1059](https://github.com/lamngockhuong/termote/issues/1059)) ([1ea5b1f](https://github.com/lamngockhuong/termote/commit/1ea5b1fb1deba79b6655ce10109c2fb0fb57d290))
+* show Claude and Codex plan limits in the PWA ([#1050](https://github.com/lamngockhuong/termote/issues/1050)) ([a9d41f3](https://github.com/lamngockhuong/termote/commit/a9d41f39af65f75b6e51af6d429d996f4838a0e5))
+* show the messages waiting in Claude Code's and Codex's queue in the Chat view ([#1045](https://github.com/lamngockhuong/termote/issues/1045)) ([9ead01b](https://github.com/lamngockhuong/termote/commit/9ead01bc67ea8b27312bd504b4abe49ff74e310a))
+
+
+### Bug Fixes
+
+* **chat:** keep a pane's question notice and folds out of other panes ([#1091](https://github.com/lamngockhuong/termote/issues/1091)) ([50a24cb](https://github.com/lamngockhuong/termote/commit/50a24cbc4d169cc7d9685b93b2003c0dcc08f6ee))
+* let the PWA confirm of a job's cleanup go through an open question about it ([#1055](https://github.com/lamngockhuong/termote/issues/1055)) ([8202eaa](https://github.com/lamngockhuong/termote/commit/8202eaa2561488df032c62b351653908167ab37b))
+* **plan-limits:** ask the providers only for clients that show the limits ([#1056](https://github.com/lamngockhuong/termote/issues/1056)) ([5565ab4](https://github.com/lamngockhuong/termote/commit/5565ab488df4f2e11daf408519bc68d397787c80))
+* **pwa:** align a chat message's time and keep its row from adding room ([#1031](https://github.com/lamngockhuong/termote/issues/1031)) ([1b024df](https://github.com/lamngockhuong/termote/commit/1b024dfa0e9cf6035c7d1f41a15efe021820ecab))
+* **pwa:** copy a chat message on an iPhone and show its hover row on the message ([#1037](https://github.com/lamngockhuong/termote/issues/1037)) ([59d6ba2](https://github.com/lamngockhuong/termote/commit/59d6ba289e74bda0700f7f8251592bdf1ee956f6))
+* **pwa:** fold a run's shown tail on the first tap ([#1032](https://github.com/lamngockhuong/termote/issues/1032)) ([c0de2cb](https://github.com/lamngockhuong/termote/commit/c0de2cb369588a9cd458f362fb764be3cedcfe10))
+* **pwa:** give a modal's focus to its dialog on open, not its first button ([#1035](https://github.com/lamngockhuong/termote/issues/1035)) ([90b5c9f](https://github.com/lamngockhuong/termote/commit/90b5c9f1f191d066bd9d6ab9cd4ea265d4df5f5b))
+* **pwa:** keep a file header's layout while the next file is read ([#1065](https://github.com/lamngockhuong/termote/issues/1065)) ([b447b27](https://github.com/lamngockhuong/termote/commit/b447b27ad409c35e900ae46c302695688f3ca49b))
+* **pwa:** keep the app in place when a job's notification opens the Plan ([#1057](https://github.com/lamngockhuong/termote/issues/1057)) ([6036f1e](https://github.com/lamngockhuong/termote/commit/6036f1ed4152472398d147df2f68726030e3000c))
+* **pwa:** keep the Chat view while an agent starts or quits ([#1092](https://github.com/lamngockhuong/termote/issues/1092)) ([c74f523](https://github.com/lamngockhuong/termote/commit/c74f52330a4b67208b017a5b24752d735b453571))
+* **pwa:** keep the header popovers inside a phone, behind one status button ([#1064](https://github.com/lamngockhuong/termote/issues/1064)) ([e442af8](https://github.com/lamngockhuong/termote/commit/e442af88b2a908f0adbfeca9adb291741303fd5a))
+* **pwa:** never say an agent is starting while it quits ([#1095](https://github.com/lamngockhuong/termote/issues/1095)) ([ec3f0d9](https://github.com/lamngockhuong/termote/commit/ec3f0d977e6b6d60c4beb393789b272344f89a78))
+* **pwa:** open a driven Herdr stream at the size the terminal fits ([#1040](https://github.com/lamngockhuong/termote/issues/1040)) ([8f56ea0](https://github.com/lamngockhuong/termote/commit/8f56ea088524ba7686b74c986e78ec82e0af5d6d))
+* **pwa:** put a narrow file header's buttons in a menu ([#1060](https://github.com/lamngockhuong/termote/issues/1060)) ([37c53b2](https://github.com/lamngockhuong/termote/commit/37c53b265ae3560ac518299e23bd5f6a9571d003))
+* **pwa:** reopen the chat command list as the word changes, and offer it mid-message ([#1028](https://github.com/lamngockhuong/termote/issues/1028)) ([446ca11](https://github.com/lamngockhuong/termote/commit/446ca11981332f3e0b4bf6e48e17717486ccd241))
+* **pwa:** stay in the Chat when a started agent asks to trust ([#1098](https://github.com/lamngockhuong/termote/issues/1098)) ([5eb3613](https://github.com/lamngockhuong/termote/commit/5eb3613c3ab964e514557d563580d50a881c5c64))
+* separate page titles with a middle dot, not an em dash ([#1042](https://github.com/lamngockhuong/termote/issues/1042)) ([2a6bee8](https://github.com/lamngockhuong/termote/commit/2a6bee8c70471b6c16a25a1b8b08cbf734e66c05))
+* **server:** let job finish read a slow worktree and name a git timeout ([#1053](https://github.com/lamngockhuong/termote/issues/1053)) ([0d3dcaf](https://github.com/lamngockhuong/termote/commit/0d3dcafdb3528c4f5749f8e125cb1a76f5121da3))
+* **server:** read a two-line Powerlevel10k prompt as empty when finishing a job ([#1054](https://github.com/lamngockhuong/termote/issues/1054)) ([41fec8e](https://github.com/lamngockhuong/termote/commit/41fec8e806c2dcaeca95580060a5363435641a0d))
+* **server:** send a slash command while Claude Code's command popup is open ([#1094](https://github.com/lamngockhuong/termote/issues/1094)) ([c683119](https://github.com/lamngockhuong/termote/commit/c6831196c57e9de1abec79befcf4ff7cba07ba29))
+* **server:** show messages queued mid-turn in the Claude Code chat ([#1023](https://github.com/lamngockhuong/termote/issues/1023)) ([74a21df](https://github.com/lamngockhuong/termote/commit/74a21dfa79e381531f8ecd70894c44edf869fa02))
+* **server:** take a message that quits the agent as submitted ([#1096](https://github.com/lamngockhuong/termote/issues/1096)) ([03d4384](https://github.com/lamngockhuong/termote/commit/03d438482de401ebaa18c739bd131b1432aadc5a))
+
+
+### Performance Improvements
+
+* **asks:** let the PWA read only the open questions ([#1061](https://github.com/lamngockhuong/termote/issues/1061)) ([7248853](https://github.com/lamngockhuong/termote/commit/7248853fdc4543dc223285ab1c2e696aff9d0bfb))
+
 ## [2.35.0](https://github.com/lamngockhuong/termote/compare/v2.34.0...v2.35.0) (2026-11-27)
 
 
