@@ -32,7 +32,12 @@ function loadWorker(windows: unknown[] = [], navigator?: unknown) {
   }
   const registration = {
     showNotification: vi.fn().mockResolvedValue(undefined),
-    pushManager: { subscribe: vi.fn().mockResolvedValue(newSub) },
+    pushManager: {
+      subscribe: vi.fn().mockResolvedValue(newSub),
+      getSubscription: vi
+        .fn()
+        .mockResolvedValue({ endpoint: 'https://fcm.googleapis.com/fcm/x' }),
+    },
   }
   const self = {
     clients,
@@ -647,6 +652,121 @@ describe('notify-sw.js', () => {
     })
   })
 
+  describe('the banner of the window on screen', () => {
+    afterEach(() => {
+      vi.unstubAllGlobals()
+      vi.useRealTimers()
+    })
+
+    // A window of the app that answers termote-banner with reply (none:
+    // it never answers)
+    function screenWindow(
+      reply?: object,
+      on = { visibilityState: 'visible', focused: true },
+    ) {
+      const asked: unknown[] = []
+      return {
+        asked,
+        win: {
+          ...on,
+          focus: vi.fn(),
+          postMessage: vi.fn((data: unknown, ports: MessagePort[]) => {
+            asked.push(data)
+            if (reply) ports[0].postMessage(reply)
+          }),
+        },
+      }
+    }
+    const routes = { '/api/mux/snapshot?peek=1': { body: SNAPSHOT } }
+
+    it('asks it with the names the notification would show', async () => {
+      stubFetch(routes)
+      const { asked, win } = screenWindow({ shown: true })
+      const { registration, dispatch } = loadWorker([win])
+      await dispatch('push', pushData(EVENT))
+      expect(asked).toEqual([
+        {
+          type: 'termote-banner',
+          kind: 'blocked',
+          title: 'Agent needs you',
+          body: 'claude · work / build',
+          agent: 'claude',
+          hash: '#/s/%241/%241%3A2/%253',
+          machine: '',
+        },
+      ])
+      // Shown there: no notification
+      expect(registration.showNotification).not.toHaveBeenCalled()
+    })
+
+    it('shows no notification for a pane the window wants none for', async () => {
+      stubFetch(routes)
+      const { win } = screenWindow({ shown: false, quiet: true })
+      const { registration, dispatch } = loadWorker([win])
+      await dispatch('push', pushData(EVENT))
+      expect(registration.showNotification).not.toHaveBeenCalled()
+    })
+
+    it('notifies when the window could not show it', async () => {
+      stubFetch(routes)
+      const { win } = screenWindow({ shown: false })
+      const { registration, dispatch } = loadWorker([win])
+      await dispatch('push', pushData(EVENT))
+      expect(registration.showNotification).toHaveBeenCalledTimes(1)
+    })
+
+    it('notifies when no window answers in time', async () => {
+      stubFetch(routes)
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      const { win } = screenWindow()
+      const { registration, dispatch } = loadWorker([win])
+      const done = dispatch('push', pushData(EVENT))
+      await vi.advanceTimersByTimeAsync(999)
+      expect(registration.showNotification).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(1)
+      await done
+      expect(registration.showNotification).toHaveBeenCalledTimes(1)
+    })
+
+    it('asks no window that is hidden or not focused', async () => {
+      stubFetch(routes)
+      const hidden = screenWindow(
+        { shown: true },
+        { visibilityState: 'hidden', focused: false },
+      )
+      const unfocused = screenWindow(
+        { shown: true },
+        { visibilityState: 'visible', focused: false },
+      )
+      const { registration, dispatch } = loadWorker([hidden.win, unfocused.win])
+      await dispatch('push', pushData(EVENT))
+      expect(hidden.asked).toEqual([])
+      expect(unfocused.asked).toEqual([])
+      expect(registration.showNotification).toHaveBeenCalledTimes(1)
+    })
+
+    it("always notifies through Apple's push service", async () => {
+      stubFetch(routes)
+      const { win } = screenWindow({ shown: true })
+      const { registration, dispatch } = loadWorker([win])
+      registration.pushManager.getSubscription.mockResolvedValue({
+        endpoint: 'https://web.push.apple.com/QGx',
+      })
+      await dispatch('push', pushData(EVENT))
+      expect(registration.showNotification).toHaveBeenCalledTimes(1)
+    })
+
+    it('asks only for a pane: other pushes notify as before', async () => {
+      stubFetch(routes)
+      vi.stubGlobal('caches', { match: vi.fn(async () => undefined) })
+      const { asked, win } = screenWindow({ shown: true })
+      const { registration, dispatch } = loadWorker([win])
+      await dispatch('push', pushData({ kind: 'settings' }))
+      expect(asked).toEqual([])
+      expect(registration.showNotification).toHaveBeenCalledTimes(1)
+    })
+  })
+
   describe('pushsubscriptionchange', () => {
     afterEach(() => vi.unstubAllGlobals())
 
@@ -682,6 +802,46 @@ describe('notify-sw.js', () => {
       expect(calls[2].init?.headers).toEqual({
         'Content-Type': 'application/json',
       })
+    })
+
+    it("sends the device's kept choice of finished turns", async () => {
+      const posted = async (kept: string | undefined) => {
+        const calls = stubFetch({
+          '/api/mux/push/subscribe': { body: { ok: true } },
+          '/api/mux/push/key': { body: { publicKey: 'AQID' } },
+        })
+        const match = vi.fn(
+          async (url: string, opts?: { cacheName: string }) =>
+            url === '/__notify-done' &&
+            opts?.cacheName === 'termote-prefs' &&
+            kept !== undefined
+              ? new Response(kept)
+              : undefined,
+        )
+        vi.stubGlobal('caches', { match })
+        await loadWorker().dispatch('pushsubscriptionchange', {})
+        const post = calls.find((c) => c.init?.method === 'POST')
+        return JSON.parse(String(post?.init?.body)).doneMode
+      }
+      expect(await posted('long')).toBe('long')
+      expect(await posted('off')).toBe('off')
+      // None kept, or one the worker does not know: the server keeps its own
+      expect(await posted(undefined)).toBeUndefined()
+      expect(await posted('LONG')).toBeUndefined()
+      vi.stubGlobal('caches', {
+        match: vi.fn().mockRejectedValue(new Error('refused')),
+      })
+      const calls = stubFetch({
+        '/api/mux/push/subscribe': { body: { ok: true } },
+        '/api/mux/push/key': { body: { publicKey: 'AQID' } },
+      })
+      await loadWorker().dispatch('pushsubscriptionchange', {})
+      expect(calls.at(-1)?.init?.body).toBe(
+        JSON.stringify({
+          endpoint: 'https://e/new',
+          keys: { p256dh: 'P', auth: 'A' },
+        }),
+      )
     })
 
     it('leaves a failure to the page', async () => {

@@ -201,7 +201,7 @@ func TestPushWatcherObserveMachine(t *testing.T) {
 	default:
 		t.Fatal("no event for the machine's blocked agent")
 	}
-	if w.machinePrev["m2/"+paneKey(Pane{ID: "p"})] != "working" {
+	if w.machinePrev["m2/"+paneKey(Pane{ID: "p"})].status != "working" {
 		t.Errorf("machine statuses: %v", w.machinePrev)
 	}
 }

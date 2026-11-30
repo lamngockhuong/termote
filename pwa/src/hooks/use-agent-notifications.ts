@@ -1,10 +1,17 @@
 import { useEffect, useRef } from 'react'
 import { useT } from '../i18n/i18n-context'
-import type { AgentStatus, Session, SessionGroup } from '../types/session'
+import type { Session, SessionGroup } from '../types/session'
+import { type AgentBannerNotice, showAgentBanner } from '../utils/agent-banner'
 import {
+  type AgentEvent,
   agentTransitions,
+  alertRoute,
+  cleanName,
+  doneAllowed,
+  type NotifyDoneMode,
   notificationContent,
-  shouldNotify,
+  type PaneStatusEntry,
+  systemAllowed,
 } from '../utils/agent-notify'
 import { currentMachine, isMachineId, switchMachine } from '../utils/api-base'
 import { parseDeepLink, parseScreenLink } from '../utils/deep-link'
@@ -16,24 +23,34 @@ interface Options {
   groups: SessionGroup[]
   // Workspaces hidden on this browser: notified without their names
   hiddenGroupIds?: ReadonlySet<string>
-  // Pane on screen; it never notifies while the page is visible and focused
+  // Pane on screen; it never alerts while the page is visible and focused
   activePaneId?: string
+  // Notifications of the system (Notify when an agent needs me)
   enabled: boolean
+  // The in-app banner while the page is on screen (on when not given)
+  inAppAlerts?: boolean
+  // Which finished turns notify (all when not given)
+  notifyDone?: NotifyDoneMode
   // The server confirmed this device's Web Push subscription: it notifies
-  // instead, and the page stays quiet so nothing shows twice.
+  // instead, and the page stays quiet so nothing shows twice; the service
+  // worker asks the page on screen to show its banner (termote-banner).
   pushActive: boolean
+  // The machines this server reaches, to name one in a banner about its pane
+  machines?: readonly { id: string; label: string }[]
 }
 
-// Raises a notification when an agent becomes blocked or ends a turn, from
-// each new snapshot this page polls. Shown through the service worker, whose
-// click handler (public/notify-sw.js) sends the pane's link back here.
+// Tells of an agent that becomes blocked or ends a turn, from each new
+// snapshot this page polls: the in-app banner while the page is on screen
+// (components/agent-banner.tsx), a notification otherwise, shown through the
+// service worker, whose click handler (public/notify-sw.js) sends the pane's
+// link back here.
 export function useAgentNotifications(opts: Options) {
   const optsRef = useRef(opts)
   optsRef.current = opts
   const { t } = useT()
   const tRef = useRef(t)
   tRef.current = t
-  const prevRef = useRef(new Map<string, AgentStatus>())
+  const prevRef = useRef(new Map<string, PaneStatusEntry>())
 
   // A status follows its pane when a tmux window move shifts the ids, so
   // one agent's last status is never paired with another's (the server's
@@ -53,15 +70,42 @@ export function useAgentNotifications(opts: Options) {
       enabled: o.enabled,
       permission: notificationSupport(),
       pushActive: o.pushActive,
+      inApp: o.inAppAlerts ?? true,
       visible: document.visibilityState === 'visible',
       focused: document.hasFocus(),
       activePaneId: o.activePaneId,
     }
-    const shown = events.filter((e) => shouldNotify(e, ctx))
-    if (shown.length === 0) return
+    const system: AgentEvent[] = []
+    for (const e of events) {
+      if (e.kind === 'done' && !doneAllowed(o.notifyDone ?? 'always', e.worked))
+        continue
+      const route = alertRoute(e, ctx)
+      if (route === 'system') system.push(e)
+      if (route !== 'banner') continue
+      const { title, options } = notificationContent(
+        e,
+        o.sessions,
+        o.groups,
+        t,
+        o.hiddenGroupIds,
+      )
+      const shown = showAgentBanner({
+        kind: e.kind,
+        pane: e.paneId,
+        title,
+        detail: options.body,
+        agent: e.agentName,
+        link: options.data.hash,
+        // The page's panes are the machine's it has open
+        ...(currentMachine() && { machine: currentMachine() }),
+      })
+      // A banner that cannot show never loses the alert
+      if (!shown && systemAllowed(ctx)) system.push(e)
+    }
+    if (system.length === 0) return
     navigator.serviceWorker.ready
       .then((reg) => {
-        for (const e of shown) {
+        for (const e of system) {
           const { title, options } = notificationContent(
             e,
             o.sessions,
@@ -90,6 +134,11 @@ export function useAgentNotifications(opts: Options) {
       timers = []
     }
     const onMessage = (e: MessageEvent) => {
+      // A push while this page is on screen: its banner, if it shows one
+      if (e.data?.type === 'termote-banner') {
+        e.ports[0]?.postMessage(bannerReply(e.data, optsRef.current))
+        return
+      }
       if (e.data?.type !== 'termote-open') return
       stop()
       openLink(e.data.hash, e.data.machine)
@@ -135,10 +184,57 @@ export const PENDING_LINK_MAX_AGE_MS = 60_000
 // When the page looks for a kept link after it shows (ms)
 export const PENDING_LINK_READS_MS = [0, 300, 1000, 2500]
 
+// What the page answers the service worker's termote-banner (a push for a
+// pane while this page is on screen): shown when the banner shows it; quiet
+// when the page wants no alert for it (the banner is off, or the pane is the
+// one open), so the worker shows no notification either. Anything else, or
+// a page no longer on screen, leaves the notification to the worker.
+export function bannerReply(
+  data: unknown,
+  o: Pick<Options, 'inAppAlerts' | 'activePaneId' | 'machines'>,
+): { shown: boolean; quiet?: boolean } {
+  const d = data as Record<string, unknown>
+  const link = typeof d.hash === 'string' ? parseDeepLink(d.hash) : null
+  if (
+    !link?.pane ||
+    (d.kind !== 'blocked' && d.kind !== 'done') ||
+    typeof d.title !== 'string' ||
+    document.visibilityState !== 'visible' ||
+    !document.hasFocus()
+  )
+    return { shown: false }
+  if (o.inAppAlerts === false) return { shown: false, quiet: true }
+  const machine = isMachineId(d.machine) ? d.machine : ''
+  if (machine === currentMachine() && link.pane === o.activePaneId)
+    return { shown: false, quiet: true }
+  const notice: AgentBannerNotice = {
+    kind: d.kind,
+    pane: link.pane,
+    title: d.title,
+    detail: typeof d.body === 'string' ? d.body : '',
+    agent: typeof d.agent === 'string' ? d.agent : undefined,
+    link: d.hash as string,
+    ...(machine && {
+      machine,
+      machineName:
+        machine === currentMachine()
+          ? undefined
+          : cleanName(o.machines?.find((m) => m.id === machine)?.label) ||
+            undefined,
+    }),
+  }
+  return { shown: showAgentBanner(notice) }
+}
+
+// Opens the pane a banner tells of (components/agent-banner.tsx onOpen).
+export function openBannerNotice(notice: AgentBannerNotice) {
+  openLink(notice.link, notice.machine)
+}
+
 // Opens hash (a pane's link, or a screen's: a job's notification opens the
 // overview) on machine ('' or anything not an id: this server). A pane of
 // another machine than the one open loads the app on that one.
-function openLink(hash: unknown, machine?: unknown) {
+export function openLink(hash: unknown, machine?: unknown) {
   if (
     typeof hash !== 'string' ||
     (!parseDeepLink(hash) && !parseScreenLink(hash))

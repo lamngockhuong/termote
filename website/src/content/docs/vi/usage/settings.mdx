@@ -221,9 +221,12 @@ theo giá của provider bạn dùng. Khi tắt, mọi nơi chỉ hiện số to
 
 Settings → Sessions → **Notify when an agent needs me** hiện một thông báo khi hộp thoại của agent
 đang chờ bạn trả lời, hoặc khi agent làm xong một lượt. Chạm vào thông báo sẽ mở đúng pane đó.
-Khi không có Web Push, pane bạn đang xem không bao giờ báo. Khi có, mỗi lần push đều hiện thông
-báo, kể cả cho pane đó, vì trình duyệt bắt buộc như vậy. Thông báo chỉ ghi tên agent, tên nhóm và
-tên tab, không bao giờ chứa nội dung màn hình hay transcript.
+Lúc bạn đang nhìn app, agent ở pane khác hiện banner trong app thay cho thông báo (xem
+[Báo trong app](#báo-trong-app)), còn pane bạn đang xem không bao giờ báo. Khi có Web Push, push của
+một pane không hiện thông báo nếu đang có cửa sổ của app trên màn hình và cửa sổ đó đã hiện banner,
+hoặc không cần báo cho pane này. Riêng Safari (iPhone, iPad, Mac) vẫn luôn hiện thông báo, vì Safari
+tắt push của trang nào nhận push mà không hiện gì. Thông báo chỉ ghi tên agent, tên nhóm và tên tab,
+không bao giờ chứa nội dung màn hình hay transcript.
 
 Khi bật, trình duyệt sẽ hỏi quyền hiện thông báo. Nếu trình duyệt đang chặn, dòng này ghi
 **Blocked in browser settings**: hãy cho phép thông báo của trang trong phần cài đặt của trình
@@ -256,6 +259,38 @@ Giới hạn:
 | -------- | --------------------------------------------- | -------- |
 | Tắt      | Không có thông báo                            | ✓        |
 | Bật      | Báo khi agent đang chờ hoặc đã làm xong       |          |
+
+## Báo trong app
+
+Settings → Sessions → **Alert in the app** hiện một banner ngay dưới header khi agent ở pane khác
+cần bạn lúc bạn đang nhìn app: hộp thoại của nó đang chờ bạn trả lời, hoặc nó vừa xong một lượt.
+Một giọt nước rơi từ header xuống rồi loang ra thành banner; khi bật giảm chuyển động thì banner chỉ
+hiện mờ dần. Chạm vào banner để mở pane đó, vuốt lên hoặc bấm × để đóng. Banner tự ẩn sau khoảng bốn
+giây, và đứng yên khi ngón tay bạn còn đặt trên nó. Cảnh báo mới hơn sẽ thay banner đang hiện. Banner
+hiện cả phía trên Settings và các bảng khác.
+
+Banner không cần quyền thông báo hay HTTPS, nên vẫn chạy trên địa chỉ `http://` trong mạng LAN và
+trên thiết bị chỉ xem. Khi không có Web Push, banner chỉ báo cho máy đang mở trong app; khi có Web
+Push, pane của máy khác cũng có banner.
+
+| Tùy chọn | Hành vi                                                  | Mặc định |
+| -------- | -------------------------------------------------------- | -------- |
+| Bật      | Có banner cho agent ở pane khác lúc bạn đang nhìn app    | ✓        |
+| Tắt      | Lúc bạn đang nhìn app thì không có báo nào               |          |
+
+## Khi agent xong một lượt
+
+Settings → Sessions → **When a turn finishes** chọn những lượt nào khi xong thì báo cho bạn, qua
+banner, qua thông báo của trang và qua Web Push tới thiết bị này. Hộp thoại đang chờ bạn trả lời thì
+luôn báo. Lượt dài là lượt agent làm việc từ 1 phút trở lên, không tính lúc chờ bạn trả lời. Lượt mà
+server không biết độ dài (agent mà server thấy lần đầu khi nó đã đang làm) thì vẫn báo. Lựa chọn này
+được lưu cùng subscription push của thiết bị, nên vẫn có tác dụng khi app đã đóng.
+
+| Tùy chọn     | Hành vi                                  | Mặc định |
+| ------------ | ---------------------------------------- | -------- |
+| Tắt          | Xong lượt thì không bao giờ báo          |          |
+| Chỉ lượt dài | Chỉ báo lượt từ 1 phút trở lên           |          |
+| Luôn         | Báo mọi lượt                             | ✓        |
 
 ## Số trên icon của app
 

@@ -1,28 +1,38 @@
 import { describe, expect, it } from 'vitest'
 import fixtureJson from '../../../server/testdata/agent-transitions.json?raw'
 import { tFor } from '../i18n/i18n-context'
-import { type AgentStatus, type Session, toAgentStatus } from '../types/session'
+import { type Session, toAgentStatus } from '../types/session'
 import {
   type AgentEvent,
   agentTransitions,
+  alertRoute,
   cleanName,
+  doneAllowed,
   type NotifyContext,
   notificationContent,
-  shouldNotify,
+  type PaneStatusEntry,
 } from './agent-notify'
+import { remapEntries } from './pane-remap'
+
+type Since = Record<string, { at: string; firstSeen: boolean }>
 
 interface Fixture {
   cases: {
     name: string
     steps: Record<string, string | null>[]
-    events: { paneId: string; kind: string }[][]
+    since?: Since[]
+    events: { paneId: string; kind: string; worked?: number | null }[][]
   }[]
+  doneAllowed: { mode: string; worked: number | null; allowed: boolean }[]
 }
 
 // One tab per pane, as the server's snapshot would list them; "unknown" and
 // null arrive as an agent with no status, as from the snapshot; "none" is a
 // pane with no agent.
-function sessionsOf(step: Record<string, string | null>): Session[] {
+function sessionsOf(
+  step: Record<string, string | null>,
+  since: Since = {},
+): Session[] {
   return Object.entries(step).map(([paneId, status]) => ({
     id: `t-${paneId}`,
     name: paneId,
@@ -36,6 +46,8 @@ function sessionsOf(step: Record<string, string | null>): Session[] {
         hasAgent: status !== 'none',
         agentName: status === 'none' ? undefined : 'claude',
         agentStatus: toAgentStatus(status ?? undefined),
+        agentSince: since[paneId]?.at,
+        agentSinceFirstSeen: since[paneId]?.firstSeen,
       },
     ],
   }))
@@ -44,19 +56,66 @@ function sessionsOf(step: Record<string, string | null>): Session[] {
 describe('agentTransitions (shared fixture)', () => {
   const fixture: Fixture = JSON.parse(fixtureJson)
   it.each(fixture.cases.map((c) => [c.name, c] as const))('%s', (_, c) => {
-    let prev = new Map<string, AgentStatus>()
+    let prev = new Map<string, PaneStatusEntry>()
     c.steps.forEach((step, i) => {
-      const { next, events } = agentTransitions(prev, sessionsOf(step))
+      const { next, events } = agentTransitions(
+        prev,
+        sessionsOf(step, c.since?.[i]),
+      )
       const got = events
-        .map((e) => ({ paneId: e.paneId, kind: e.kind }))
+        .map((e) => ({
+          paneId: e.paneId,
+          kind: e.kind,
+          ...(e.kind === 'done' && { worked: e.worked }),
+        }))
         .sort((a, b) => a.paneId.localeCompare(b.paneId))
       expect(got, `step ${i}`).toEqual(c.events[i])
       prev = next
     })
   })
 
+  it.each(
+    fixture.doneAllowed.map((d) => [d.mode, d.worked, d.allowed] as const),
+  )('doneAllowed(%j, %j) is %j', (mode, worked, allowed) => {
+    expect(doneAllowed(mode, worked)).toBe(allowed)
+  })
+
+  it("keeps a pane's since with its status through a remap", () => {
+    const at = (s: string) => `2026-11-30T10:${s}.000Z`
+    const pane = (id: string, status: 'working' | 'done', since: string) => ({
+      id: `t-${id}`,
+      name: id,
+      icon: '',
+      description: '',
+      groupId: 'g',
+      panes: [
+        {
+          id,
+          label: id,
+          hasAgent: true,
+          agentStatus: status,
+          agentSince: since,
+        },
+      ],
+    })
+    const { next } = agentTransitions(new Map(), [
+      pane('p1', 'working', at('00:00')),
+    ])
+    // A window move gives the pane the id p2
+    remapEntries(next, {
+      moved: new Map([['p1', 'p2']]),
+      stale: new Set(['p1', 'p2']),
+    })
+    const { events } = agentTransitions(next, [pane('p2', 'done', at('01:30'))])
+    expect(events).toEqual([
+      expect.objectContaining({ paneId: 'p2', kind: 'done', worked: 90_000 }),
+    ])
+  })
+
   it('describes the event with its tab, group and agent', () => {
-    const prev = new Map<string, AgentStatus>([['p1', 'working']])
+    const prev = new Map<string, PaneStatusEntry>([
+      ['p1', { status: 'working' }],
+    ])
     const { events } = agentTransitions(prev, [
       {
         id: 't1',
@@ -89,36 +148,54 @@ describe('agentTransitions (shared fixture)', () => {
   })
 })
 
-describe('shouldNotify', () => {
+describe('alertRoute', () => {
   const event: AgentEvent = { kind: 'blocked', tabId: 't', paneId: 'p1' }
   const ctx: NotifyContext = {
     enabled: true,
     permission: 'granted',
     pushActive: false,
+    inApp: true,
     visible: true,
     focused: true,
     activePaneId: 'p2',
   }
 
-  it('notifies for a pane the user is not looking at', () => {
-    expect(shouldNotify(event, ctx)).toBe(true)
+  it('shows the banner for another pane while the page is on screen', () => {
+    expect(alertRoute(event, ctx)).toBe('banner')
+    // Without notifications or their permission too: the banner needs none
+    expect(
+      alertRoute(event, {
+        ...ctx,
+        enabled: false,
+        permission: 'unsupported',
+      }),
+    ).toBe('banner')
+    // Turned off: nothing while the user looks at the app
+    expect(alertRoute(event, { ...ctx, inApp: false })).toBeNull()
   })
 
-  it('stays quiet when off, without permission or with push', () => {
-    expect(shouldNotify(event, { ...ctx, enabled: false })).toBe(false)
-    expect(shouldNotify(event, { ...ctx, permission: 'default' })).toBe(false)
-    expect(shouldNotify(event, { ...ctx, permission: 'denied' })).toBe(false)
-    expect(shouldNotify(event, { ...ctx, permission: 'unsupported' })).toBe(
-      false,
-    )
-    expect(shouldNotify(event, { ...ctx, pushActive: true })).toBe(false)
+  it('notifies while the page is not on screen', () => {
+    for (const away of [{ visible: false }, { focused: false }]) {
+      expect(alertRoute(event, { ...ctx, ...away })).toBe('system')
+      // The pane on screen too, once the user looks away
+      expect(alertRoute(event, { ...ctx, ...away, activePaneId: 'p1' })).toBe(
+        'system',
+      )
+      expect(alertRoute(event, { ...ctx, ...away, enabled: false })).toBeNull()
+      for (const permission of ['default', 'denied', 'unsupported'] as const)
+        expect(alertRoute(event, { ...ctx, ...away, permission })).toBeNull()
+    }
   })
 
-  it('skips the visible, focused pane only', () => {
-    const onPane = { ...ctx, activePaneId: 'p1' }
-    expect(shouldNotify(event, onPane)).toBe(false)
-    expect(shouldNotify(event, { ...onPane, visible: false })).toBe(true)
-    expect(shouldNotify(event, { ...onPane, focused: false })).toBe(true)
+  it('never alerts for the pane on screen', () => {
+    expect(alertRoute(event, { ...ctx, activePaneId: 'p1' })).toBeNull()
+  })
+
+  it('leaves everything to the service worker with push', () => {
+    expect(alertRoute(event, { ...ctx, pushActive: true })).toBeNull()
+    expect(
+      alertRoute(event, { ...ctx, pushActive: true, visible: false }),
+    ).toBeNull()
   })
 })
 

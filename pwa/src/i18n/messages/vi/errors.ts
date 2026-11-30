@@ -133,6 +133,7 @@ export default {
   'errors.invalid_cwd':
     'Thư mục phải là đường dẫn tuyệt đối hoặc ~/… trên máy host',
   'errors.invalid_direction': 'Hướng không hợp lệ',
+  'errors.invalid_done_mode': 'Lựa chọn báo khi xong lượt không hợp lệ',
   'errors.invalid_endpoint': 'Địa chỉ nhận thông báo không hợp lệ',
   'errors.invalid_exclude': 'Có một tên loại trừ không hợp lệ',
   'errors.invalid_glob': 'Mẫu tên file không hợp lệ',

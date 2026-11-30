@@ -27,6 +27,7 @@ import {
 } from './app-views'
 import { chatAgent, chatInputAgent } from './chat-agents'
 import { AboutModal } from './components/about-modal'
+import { AgentBanner } from './components/agent-banner'
 import {
   AgentHistorySheet,
   type HistoryTarget,
@@ -95,7 +96,10 @@ import { WorktreeSetupDiffDialog } from './components/worktree-setup-diff-dialog
 import { WorktreeSetupProposalBar } from './components/worktree-setup-proposal-bar'
 import { setupRunText, setupRunTone } from './components/worktree-setup-status'
 import { useTheme } from './contexts/theme-context'
-import { useAgentNotifications } from './hooks/use-agent-notifications'
+import {
+  openBannerNotice,
+  useAgentNotifications,
+} from './hooks/use-agent-notifications'
 import { useAppBadge } from './hooks/use-app-badge'
 import { useChatHold } from './hooks/use-chat-hold'
 import { useCommandHistory } from './hooks/use-command-history'
@@ -536,6 +540,7 @@ export default function App({
     // A view-only device gets no Web Push (the server refuses it).
     available: !!mux.caps.push && !readOnly,
     enabled: settings.notifyAgents,
+    notifyDone: settings.notifyDone,
   })
   useAgentNotifications({
     sessions,
@@ -543,7 +548,10 @@ export default function App({
     hiddenGroupIds: hidden.hiddenIds,
     activePaneId: activeSession.paneId,
     enabled: settings.notifyAgents,
+    inAppAlerts: settings.inAppAlerts,
+    notifyDone: settings.notifyDone,
     pushActive: push.pushActive,
+    machines,
   })
   useAppBadge({ sessions, enabled: settings.appBadge })
   // Ends the session on the server, then shows the sign-in page. This
@@ -3441,6 +3449,7 @@ export default function App({
           onCopied={onTerminalCopy}
         />
       )}
+      <AgentBanner onOpen={openBannerNotice} />
       {toast && (
         <Toast
           key={toast.id}

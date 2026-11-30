@@ -1,6 +1,11 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { REPAIR_EVERY_MS, usePushSubscription } from './use-push-subscription'
+import type { NotifyDoneMode } from '../utils/agent-notify'
+import {
+  MODE_RETRY_MS,
+  REPAIR_EVERY_MS,
+  usePushSubscription,
+} from './use-push-subscription'
 
 const sub = vi.hoisted(() => ({
   pushSupported: vi.fn(() => true),
@@ -13,6 +18,14 @@ const worker = vi.hoisted(() => ({ notifyWorkerReady: vi.fn() }))
 vi.mock('../utils/notify-permission', () => worker)
 const api = vi.hoisted(() => ({ getPushKey: vi.fn() }))
 vi.mock('./use-mux-api', () => api)
+const prefs = vi.hoisted(() => ({ keepNotifyDoneForWorker: vi.fn() }))
+vi.mock('../utils/notify-prefs', () => prefs)
+
+interface Props {
+  available: boolean
+  enabled: boolean
+  notifyDone?: NotifyDoneMode
+}
 
 const reg = { scope: '/' } as unknown as ServiceWorkerRegistration
 
@@ -46,16 +59,28 @@ describe('usePushSubscription', () => {
     Reflect.deleteProperty(navigator, 'serviceWorker')
   })
 
-  function setup(available: boolean, enabled: boolean) {
-    return renderHook((p) => usePushSubscription(p), {
-      initialProps: { available, enabled },
-    })
+  function setup(
+    available: boolean,
+    enabled: boolean,
+    notifyDone?: NotifyDoneMode,
+  ) {
+    const initialProps: Props = { available, enabled, notifyDone }
+    return renderHook((p: Props) => usePushSubscription(p), { initialProps })
   }
+
+  // The mode the last repair (or click) sent, read through its getter
+  const sentMode = (fn: { mock: { calls: unknown[][] } }) =>
+    (fn.mock.calls[fn.mock.calls.length - 1][2] as () => NotifyDoneMode)()
 
   it('repairs on load and reports the confirmed subscription', async () => {
     const { result } = setup(true, true)
     await waitFor(() => expect(result.current.pushActive).toBe(true))
-    expect(sub.repairPushSubscription).toHaveBeenCalledWith(reg, 'KEY')
+    expect(sub.repairPushSubscription).toHaveBeenCalledWith(
+      reg,
+      'KEY',
+      expect.any(Function),
+    )
+    expect(sentMode(sub.repairPushSubscription)).toBe('always')
   })
 
   it('never subscribes through a worker without the push handler', async () => {
@@ -102,7 +127,11 @@ describe('usePushSubscription', () => {
       rerender({ available: true, enabled: true })
     })
     await act(async () => {})
-    expect(sub.subscribeInGesture).toHaveBeenCalledWith(reg, 'KEY')
+    expect(sub.subscribeInGesture).toHaveBeenCalledWith(
+      reg,
+      'KEY',
+      expect.any(Function),
+    )
     expect(sub.repairPushSubscription).not.toHaveBeenCalled()
     await act(async () => gesture.resolve(true))
     await expect(enabled).resolves.toBe(true)
@@ -242,5 +271,123 @@ describe('usePushSubscription', () => {
     vi.advanceTimersByTime(REPAIR_EVERY_MS)
     await settle()
     expect(repairs()).toBe(3)
+  })
+
+  it('keeps the mode for the worker', async () => {
+    const { rerender } = setup(false, false, 'long')
+    await act(async () => {})
+    expect(prefs.keepNotifyDoneForWorker).toHaveBeenLastCalledWith('long')
+    rerender({ available: false, enabled: false, notifyDone: 'off' })
+    expect(prefs.keepNotifyDoneForWorker).toHaveBeenLastCalledWith('off')
+  })
+
+  it('tells the server a changed mode through a repair', async () => {
+    const { result, rerender } = setup(true, true, 'always')
+    await waitFor(() => expect(result.current.pushActive).toBe(true))
+    expect(sub.repairPushSubscription).toHaveBeenCalledTimes(1)
+    rerender({ available: true, enabled: true, notifyDone: 'long' })
+    await waitFor(() =>
+      expect(sub.repairPushSubscription).toHaveBeenCalledTimes(2),
+    )
+    expect(sentMode(sub.repairPushSubscription)).toBe('long')
+    // Off: nothing is sent, and turning on sends the mode it has
+    rerender({ available: true, enabled: false, notifyDone: 'off' })
+    await act(async () => {})
+    expect(sub.repairPushSubscription).toHaveBeenCalledTimes(2)
+    rerender({ available: true, enabled: true, notifyDone: 'off' })
+    await waitFor(() =>
+      expect(sub.repairPushSubscription).toHaveBeenCalledTimes(3),
+    )
+    expect(sentMode(sub.repairPushSubscription)).toBe('off')
+  })
+
+  it('sends a mode changed while the click subscribes', async () => {
+    const gesture = deferred<boolean>()
+    sub.subscribeInGesture.mockReturnValue(gesture.promise)
+    const { result, rerender } = setup(true, false, 'always')
+    await act(async () => {})
+    act(() => {
+      void result.current.enable()
+      rerender({ available: true, enabled: true, notifyDone: 'always' })
+    })
+    rerender({ available: true, enabled: true, notifyDone: 'long' })
+    await act(async () => {})
+    // The repairs wait for the click's subscribe
+    expect(sub.repairPushSubscription).not.toHaveBeenCalled()
+    await act(async () => gesture.resolve(true))
+    await waitFor(() => expect(sub.repairPushSubscription).toHaveBeenCalled())
+    expect(sentMode(sub.repairPushSubscription)).toBe('long')
+  })
+
+  it('sends a changed mode again when the server did not take it', async () => {
+    vi.useFakeTimers({
+      toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'],
+    })
+    const settle = () =>
+      act(async () => {
+        for (let i = 0; i < 20; i++) await Promise.resolve()
+      })
+    const repairs = () => sub.repairPushSubscription.mock.calls.length
+    const { rerender } = setup(true, true, 'always')
+    await settle()
+    expect(repairs()).toBe(1)
+    sub.repairPushSubscription.mockResolvedValue(false)
+    rerender({ available: true, enabled: true, notifyDone: 'long' })
+    await settle()
+    expect(repairs()).toBe(2)
+    // Hidden when it is due: it waits for the next try
+    const visibility = vi.spyOn(document, 'visibilityState', 'get')
+    visibility.mockReturnValue('hidden')
+    await act(async () => vi.advanceTimersByTime(MODE_RETRY_MS))
+    await settle()
+    expect(repairs()).toBe(2)
+    visibility.mockReturnValue('visible')
+    rerender({ available: true, enabled: true, notifyDone: 'off' })
+    await settle()
+    expect(repairs()).toBe(3)
+    // Confirmed, with the mode read as it was sent
+    sub.repairPushSubscription.mockImplementation(
+      async (_reg, _key, mode: () => NotifyDoneMode) => {
+        mode()
+        return true
+      },
+    )
+    await act(async () => vi.advanceTimersByTime(MODE_RETRY_MS))
+    await settle()
+    expect(repairs()).toBe(4)
+    expect(sentMode(sub.repairPushSubscription)).toBe('off')
+    // Taken: no more tries
+    await act(async () => vi.advanceTimersByTime(MODE_RETRY_MS * 3))
+    await settle()
+    expect(repairs()).toBe(4)
+  })
+
+  it('never retries a repair that failed without a change of mode', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    sub.repairPushSubscription.mockResolvedValue(false)
+    setup(true, true, 'long')
+    await act(async () => {
+      for (let i = 0; i < 20; i++) await Promise.resolve()
+    })
+    await act(async () => vi.advanceTimersByTime(MODE_RETRY_MS * 2))
+    expect(sub.repairPushSubscription).toHaveBeenCalledTimes(1)
+  })
+
+  it('sends a repair only once the one before it was answered', async () => {
+    const first = deferred<boolean>()
+    sub.repairPushSubscription.mockReturnValueOnce(first.promise)
+    const { rerender } = setup(true, true, 'always')
+    await waitFor(() =>
+      expect(sub.repairPushSubscription).toHaveBeenCalledTimes(1),
+    )
+    // The mode changes while the first is under way
+    rerender({ available: true, enabled: true, notifyDone: 'long' })
+    await act(async () => {})
+    expect(sub.repairPushSubscription).toHaveBeenCalledTimes(1)
+    await act(async () => first.resolve(true))
+    await waitFor(() =>
+      expect(sub.repairPushSubscription).toHaveBeenCalledTimes(2),
+    )
+    expect(sentMode(sub.repairPushSubscription)).toBe('long')
   })
 })

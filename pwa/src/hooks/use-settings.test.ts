@@ -9,6 +9,7 @@ import {
   resolveEditorTabSize,
   resolveFindExcludes,
   resolveMarkdownEditLayout,
+  resolveNotifyDone,
   resolveSeenVersion,
   resolveTaskHistoryLines,
   TASK_HISTORY_LINES_DEFAULT,
@@ -674,5 +675,15 @@ describe('another tab', () => {
     localStorage.setItem('termote-settings', '[1]')
     const { result } = renderHook(() => useSettings())
     expect(result.current.settings.editorFontSize).toBe(13)
+  })
+})
+
+describe('resolveNotifyDone', () => {
+  it('keeps a known mode, anything else is always', () => {
+    expect(resolveNotifyDone('off')).toBe('off')
+    expect(resolveNotifyDone('long')).toBe('long')
+    expect(resolveNotifyDone('always')).toBe('always')
+    expect(resolveNotifyDone('LONG')).toBe('always')
+    expect(resolveNotifyDone(undefined)).toBe('always')
   })
 })

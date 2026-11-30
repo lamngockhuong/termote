@@ -97,6 +97,8 @@
    "name": "device-only keys",
    "values": {
     "notifyAgents": true,
+    "notifyDone": "long",
+    "inAppAlerts": false,
     "appBadge": false,
     "gpuRenderer": false,
     "welcomeSeenVersion": 3
@@ -104,7 +106,9 @@
    "bad": [
     "appBadge",
     "gpuRenderer",
+    "inAppAlerts",
     "notifyAgents",
+    "notifyDone",
     "welcomeSeenVersion"
    ]
   },

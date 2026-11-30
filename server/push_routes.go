@@ -8,6 +8,8 @@ import (
 
 var errPushUnavailable = &codedError{"push_unavailable", "push notifications are not available on this server", http.StatusServiceUnavailable}
 
+var errInvalidDoneMode = &codedError{"invalid_done_mode", "doneMode must be off, long or always", http.StatusBadRequest}
+
 // registerPushRoutes mounts /api/mux/push/*. store is nil when the server
 // cannot send Web Push; the routes then answer 503 push_unavailable. No
 // route lists the subscriptions or echoes an endpoint: an endpoint is the
@@ -39,8 +41,16 @@ func registerPushRoutes(mux *http.ServeMux, store *pushStore) {
 				P256dh string `json:"p256dh"`
 				Auth   string `json:"auth"`
 			} `json:"keys"`
+			// DoneMode: when a finished turn reaches this device; missing
+			// or null keeps the one saved for the endpoint ("always" for
+			// a new one).
+			DoneMode *string `json:"doneMode"`
 		}
 		if !decodeJSON(w, r, &body) {
+			return
+		}
+		if r.Method == http.MethodPost && body.DoneMode != nil && !pushDoneModes[*body.DoneMode] {
+			pushError(w, errInvalidDoneMode)
 			return
 		}
 		if store == nil {
@@ -50,6 +60,9 @@ func registerPushRoutes(mux *http.ServeMux, store *pushStore) {
 		var err error
 		if r.Method == http.MethodPost {
 			sub := pushSub{Endpoint: body.Endpoint, P256dh: body.Keys.P256dh, Auth: body.Keys.Auth}
+			if body.DoneMode != nil {
+				sub.DoneMode = *body.DoneMode
+			}
 			switch a, _ := authFrom(r.Context()); a.Kind {
 			case authDevice:
 				sub.Device = a.DeviceID

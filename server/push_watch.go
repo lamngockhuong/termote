@@ -48,6 +48,51 @@ type pushEvent struct {
 	// JobID: the job of kind "job_review" (its agent's work is ready for
 	// the user to look at); the service worker reads its title itself.
 	JobID string `json:"jobId,omitempty"`
+	// Worked: for kind "done", how long the agent worked (ms) before the
+	// turn ended, nil when unknown (workedMs). It picks the subscriptions
+	// that hear of it and never goes into the payload.
+	Worked *int64 `json:"-"`
+}
+
+// paneStatus is what the watcher remembers of a pane: its last known status
+// and when that status began, as the activity tracker set it (AgentInfo).
+type paneStatus struct {
+	status    string
+	since     string
+	firstSeen bool
+}
+
+// longTurn is the length from which a turn counts as long (doneAllowed).
+const longTurn = 60 * time.Second
+
+// doneAllowed reports whether a done event that worked this long goes to a
+// subscription in mode ("" is "always"). An unknown length is sent, so a
+// real alert is never lost. The PWA's rule is the same (agent-notify.ts).
+func doneAllowed(mode string, worked *int64) bool {
+	switch mode {
+	case "off":
+		return false
+	case "long":
+		return worked == nil || *worked >= longTurn.Milliseconds()
+	}
+	return true
+}
+
+// workedMs is the working stretch that ended in next: since of next minus
+// since of the working status before it, so time blocked on the user is not
+// in it. Nil when either is missing or unreadable, the working one was first
+// seen already in it, or it goes back.
+func workedMs(last, next paneStatus) *int64 {
+	if last.status != "working" || last.firstSeen || last.since == "" || next.since == "" {
+		return nil
+	}
+	from, err1 := time.Parse(time.RFC3339Nano, last.since)
+	to, err2 := time.Parse(time.RFC3339Nano, next.since)
+	if err1 != nil || err2 != nil || to.Before(from) {
+		return nil
+	}
+	ms := to.Sub(from).Milliseconds()
+	return &ms
 }
 
 // pushSendFunc sends one push (sendPush through the hardened client).
@@ -63,11 +108,11 @@ type pushWatcher struct {
 	queue    chan pushEvent
 
 	// prev is the last known status of each pane; only the tick reads it.
-	prev map[string]string
+	prev map[string]paneStatus
 	// machinePrev is prev for the machines' panes, keyed <id>/<paneKey>;
 	// the machine poll writes it under mmu.
 	mmu         sync.Mutex
-	machinePrev map[string]string
+	machinePrev map[string]paneStatus
 
 	// mu guards the sender's per-host state.
 	mu      sync.Mutex
@@ -82,10 +127,10 @@ func newPushWatcher(peek func(context.Context) (Snapshot, error), store *pushSto
 		send:    send,
 		now:     time.Now,
 		queue:   make(chan pushEvent, pushQueueLen),
-		prev:    map[string]string{},
+		prev:    map[string]paneStatus{},
 		backoff: map[string]time.Time{},
 
-		machinePrev: map[string]string{},
+		machinePrev: map[string]paneStatus{},
 		logged:      map[string]time.Time{},
 	}
 }
@@ -194,21 +239,35 @@ func foldPaneStatus(last string, a *AgentInfo) string {
 // idle raise no finished turn. Panes are known by their key (paneKey), so a
 // tmux pane whose id a window move shifted is still the same pane, and never
 // takes the status of the one that had the id before.
-func transitions(prev map[string]string, snap Snapshot) (map[string]string, []pushEvent) {
-	next := map[string]string{}
+//
+// Each pane keeps when its status began with the status (paneStatus), so a
+// done event carries the length of the working stretch it ends (workedMs).
+func transitions(prev map[string]paneStatus, snap Snapshot) (map[string]paneStatus, []pushEvent) {
+	next := map[string]paneStatus{}
 	var events []pushEvent
 	for _, g := range snap.Groups {
 		for _, t := range g.Tabs {
 			for _, p := range t.Panes {
 				key := paneKey(p)
 				last := prev[key]
-				status := foldPaneStatus(last, p.Agent)
+				status := foldPaneStatus(last.status, p.Agent)
 				if status == "" {
 					continue
 				}
-				next[key] = status
-				if kind := pushTransitionKind(last, status); kind != "" {
-					events = append(events, pushEvent{GroupID: g.ID, TabID: t.ID, PaneID: p.ID, Kind: kind})
+				// A status seen again keeps the since it began with: a read
+				// that began before a newer one carries that one's since
+				// (activityTracker.annotate), which would cut the turn short.
+				cur := last
+				if p.Agent != nil && pushStatuses[p.Agent.Status] && (status != last.status || last.since == "") {
+					cur = paneStatus{status: status, since: p.Agent.Since, firstSeen: p.Agent.SinceFirstSeen}
+				}
+				next[key] = cur
+				if kind := pushTransitionKind(last.status, status); kind != "" {
+					e := pushEvent{GroupID: g.ID, TabID: t.ID, PaneID: p.ID, Kind: kind}
+					if kind == "done" {
+						e.Worked = workedMs(last, cur)
+					}
+					events = append(events, e)
 				}
 			}
 		}
@@ -245,7 +304,8 @@ func (w *pushWatcher) tick(ctx context.Context) {
 		w.logf("peek", "push: reading the panes: %v", err)
 		return
 	}
-	w.activity.observe(gen, snap)
+	// The tracker's copy carries each agent's since, which times a turn.
+	snap = w.activity.observe(gen, snap)
 	next, events := transitions(w.prev, snap)
 	w.prev = next
 	for _, e := range events {
@@ -264,7 +324,7 @@ func (w *pushWatcher) observeMachine(id string, snap Snapshot) {
 		return
 	}
 	prefix := id + "/"
-	prev := map[string]string{}
+	prev := map[string]paneStatus{}
 	for k, v := range w.machinePrev {
 		if rest, ok := strings.CutPrefix(k, prefix); ok {
 			prev[rest] = v
@@ -316,7 +376,8 @@ type pushResult struct {
 }
 
 // deliverEvent sends e to every subscription whose push service is not
-// backed off, pushParallel at a time, then acts on the answers.
+// backed off and that wants it (a done event: doneAllowed), pushParallel at
+// a time, then acts on the answers.
 func (w *pushWatcher) deliverEvent(ctx context.Context, e pushEvent) {
 	payload, _ := json.Marshal(e)
 	_, topicKey := w.store.keys()
@@ -344,6 +405,10 @@ func (w *pushWatcher) deliverEvent(ctx context.Context, e pushEvent) {
 
 	var subs []pushSub
 	for _, sub := range w.store.sendable() {
+		// A finished turn goes only where its length is wanted.
+		if e.Kind == "done" && !doneAllowed(sub.DoneMode, e.Worked) {
+			continue
+		}
 		if !w.backedOff(endpointHost(sub.Endpoint), now) {
 			subs = append(subs, sub)
 		}

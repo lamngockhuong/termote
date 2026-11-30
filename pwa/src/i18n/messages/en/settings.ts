@@ -100,6 +100,15 @@ export default {
   'settings.notify.reload': 'Reload to turn on',
   'settings.notify.desc':
     'A dialog waits or a turn finished. On a phone, needs the installed app',
+  'settings.inAppAlerts': 'Alert in the app',
+  'settings.inAppAlerts.desc':
+    'A banner when an agent in another pane needs you while you look at the app. Off: nothing tells you then',
+  'settings.notifyDone': 'When a turn finishes',
+  'settings.notifyDone.off': 'Off',
+  'settings.notifyDone.long': 'Long turns',
+  'settings.notifyDone.always': 'Always',
+  'settings.notifyDone.desc':
+    'Long turns: the agent worked 1 minute or more, not counting the time it waited for your answer. A turn of unknown length still notifies',
   'settings.appBadge': 'Count on the app icon',
   'settings.appBadgeDesc':
     'The installed app shows how many agents wait on you: blocked, or with a turn no one has seen',

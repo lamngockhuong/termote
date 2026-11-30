@@ -97,6 +97,8 @@ const DEFAULT_SETTINGS: Settings = {
   searchWord: false,
   searchRegex: false,
   notifyAgents: false,
+  notifyDone: 'always',
+  inAppAlerts: true,
   appBadge: true,
   pageTitle: true,
   gpuRenderer: true,
@@ -1054,6 +1056,24 @@ describe('SettingsModal', () => {
       expect(screen.queryByRole('switch', { name: NAME })).toBeNull()
     })
 
+    it('offers the finished-turn choice without notifications', () => {
+      notify.notificationSupport.mockReturnValue('unsupported')
+      const { onUpdateSetting } = renderModal({
+        settings: { ...DEFAULT_SETTINGS, notifyDone: 'long' },
+      })
+      const group = screen.getByRole('radiogroup', {
+        name: 'When a turn finishes',
+      })
+      expect(
+        within(group).getByRole('radio', { name: 'Long turns' }),
+      ).toBeChecked()
+      fireEvent.click(within(group).getByRole('radio', { name: 'Off' }))
+      expect(onUpdateSetting).toHaveBeenCalledWith('notifyDone', 'off')
+      // The banner needs no permission either
+      fireEvent.click(screen.getByRole('switch', { name: 'Alert in the app' }))
+      expect(onUpdateSetting).toHaveBeenCalledWith('inAppAlerts', false)
+    })
+
     it('asks for the permission, then turns on', async () => {
       const { sw, onUpdateSetting } = await renderReady()
       await waitFor(() => expect(sw).not.toBeDisabled())
@@ -1320,6 +1340,17 @@ describe('SettingsModal for a view-only device or with devices', () => {
     await waitFor(() => expect(notify.notifyWorkerReady).toHaveBeenCalled())
     expect(
       screen.getByRole('switch', { name: 'Notify when an agent needs me' }),
+    ).toBeInTheDocument()
+  })
+
+  it('a view-only device still picks which finished turns notify it', async () => {
+    renderWith({ readOnly: true })
+    await act(async () => {})
+    expect(
+      screen.getByRole('radiogroup', { name: 'When a turn finishes' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('switch', { name: 'Alert in the app' }),
     ).toBeInTheDocument()
   })
 

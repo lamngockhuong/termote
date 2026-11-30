@@ -5,6 +5,8 @@
     "languageNoticeSeen",
     "hasSeenLocalhostNotice",
     "notifyAgents",
+    "notifyDone",
+    "inAppAlerts",
     "appBadge",
     "gpuRenderer"
   ],

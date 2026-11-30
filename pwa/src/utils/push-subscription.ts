@@ -1,4 +1,5 @@
 import { subscribePush, unsubscribePush } from '../hooks/use-mux-api'
+import type { NotifyDoneMode } from './agent-notify'
 
 // This device's Web Push subscription. The server is told of it on every
 // repair (an idempotent upsert), so a subscription it dropped or never got
@@ -32,9 +33,16 @@ function subscribeOptions(key: string): PushSubscriptionOptionsInit {
   return { userVisibleOnly: true, applicationServerKey: pushKeyBytes(key) }
 }
 
-async function confirm(sub: PushSubscription): Promise<boolean> {
+// Which finished turns this device hears of, read as the request is sent:
+// a mode changed while a subscribe was under way goes with it.
+export type DoneModeOf = () => NotifyDoneMode | undefined
+
+async function confirm(
+  sub: PushSubscription,
+  doneMode?: DoneModeOf,
+): Promise<boolean> {
   try {
-    await subscribePush(sub.toJSON())
+    await subscribePush(sub.toJSON(), { doneMode: doneMode?.() })
     return true
   } catch {
     return false
@@ -47,6 +55,7 @@ async function confirm(sub: PushSubscription): Promise<boolean> {
 export async function subscribeInGesture(
   reg: ServiceWorkerRegistration,
   key: string,
+  doneMode?: DoneModeOf,
 ): Promise<boolean> {
   let sub: PushSubscription
   try {
@@ -61,7 +70,7 @@ export async function subscribeInGesture(
       return false
     }
   }
-  return confirm(sub)
+  return confirm(sub, doneMode)
 }
 
 // Without a gesture: keeps the subscription in step with the server key and
@@ -70,6 +79,7 @@ export async function subscribeInGesture(
 export async function repairPushSubscription(
   reg: ServiceWorkerRegistration,
   key: string,
+  doneMode?: DoneModeOf,
 ): Promise<boolean> {
   let sub = await reg.pushManager.getSubscription().catch(() => null)
   if (sub && !sameKey(sub, key)) {
@@ -84,7 +94,7 @@ export async function repairPushSubscription(
       return false
     }
   }
-  return confirm(sub)
+  return confirm(sub, doneMode)
 }
 
 // Turned off, or logging out: the server forgets the device first (at most

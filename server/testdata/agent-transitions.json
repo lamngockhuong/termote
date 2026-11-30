@@ -1,5 +1,5 @@
 {
-  "comment": "Agent status transitions and the notifications they raise. Read by pwa/src/utils/agent-notify.test.ts and server/push_watch_test.go. Each step maps a pane id to its status (null: the pane runs an agent that shows no status, e.g. one still starting; \"none\": the pane runs no agent, so its last status is forgotten); a pane missing from a step is gone. events[i] lists what step i raises.",
+  "comment": "Agent status transitions and the notifications they raise. Read by pwa/src/utils/agent-notify.test.ts and server/push_watch_test.go. Each step maps a pane id to its status (null: the pane runs an agent that shows no status, e.g. one still starting; \"none\": the pane runs no agent, so its last status is forgotten); a pane missing from a step is gone. since (optional, one entry per step) maps a pane id to when its status began as the server sets it: at (RFC 3339) and firstSeen (the server first saw the agent already in it); a pane missing there has no since. events[i] lists what step i raises; a done event's worked is the length in ms of the working stretch it ends (since of done minus since of that working), null when unknown. doneAllowed lists whether a done event of that length notifies in each mode.",
   "cases": [
     {
       "name": "first sighting never notifies",
@@ -8,10 +8,7 @@
     },
     {
       "name": "working, done and idle each become blocked",
-      "steps": [
-        { "p1": "working", "p2": "done", "p3": "idle" },
-        { "p1": "blocked", "p2": "blocked", "p3": "blocked" }
-      ],
+      "steps": [{ "p1": "working", "p2": "done", "p3": "idle" }, { "p1": "blocked", "p2": "blocked", "p3": "blocked" }],
       "events": [
         [],
         [
@@ -24,7 +21,7 @@
     {
       "name": "OpenCode: a permission asked mid-turn, answered, then the turn ends",
       "steps": [{ "p1": "working" }, { "p1": "blocked" }, { "p1": "working" }, { "p1": "idle" }],
-      "events": [[], [{ "paneId": "p1", "kind": "blocked" }], [], [{ "paneId": "p1", "kind": "done" }]]
+      "events": [[], [{ "paneId": "p1", "kind": "blocked" }], [], [{ "paneId": "p1", "kind": "done", "worked": null }]]
     },
     {
       "name": "blocked staying blocked raises nothing",
@@ -36,10 +33,7 @@
       "steps": [{ "p1": "working", "p2": "working" }, { "p1": "done", "p2": "idle" }],
       "events": [
         [],
-        [
-          { "paneId": "p1", "kind": "done" },
-          { "paneId": "p2", "kind": "done" }
-        ]
+        [{ "paneId": "p1", "kind": "done", "worked": null }, { "paneId": "p2", "kind": "done", "worked": null }]
       ]
     },
     {
@@ -60,12 +54,12 @@
     {
       "name": "no status keeps the last known one",
       "steps": [{ "p1": "working" }, { "p1": null }, { "p1": "idle" }],
-      "events": [[], [], [{ "paneId": "p1", "kind": "done" }]]
+      "events": [[], [], [{ "paneId": "p1", "kind": "done", "worked": null }]]
     },
     {
       "name": "unknown keeps the last known one",
       "steps": [{ "p1": "working" }, { "p1": "unknown" }, { "p1": "done" }],
-      "events": [[], [], [{ "paneId": "p1", "kind": "done" }]]
+      "events": [[], [], [{ "paneId": "p1", "kind": "done", "worked": null }]]
     },
     {
       "name": "blocked through a gap is no duplicate",
@@ -90,12 +84,103 @@
     {
       "name": "an agent without a status keeps its last one",
       "steps": [{ "p1": "working" }, { "p1": null }, { "p1": "done" }],
-      "events": [[], [], [{ "paneId": "p1", "kind": "done" }]]
+      "events": [[], [], [{ "paneId": "p1", "kind": "done", "worked": null }]]
     },
     {
       "name": "a pane that is gone is forgotten",
       "steps": [{ "p1": "working" }, {}, { "p1": "done" }],
       "events": [[], [], []]
+    },
+    {
+      "name": "a short turn is timed from the server's since",
+      "steps": [{ "p1": "working" }, { "p1": "idle" }],
+      "since": [
+        { "p1": { "at": "2026-11-30T10:00:00.000Z", "firstSeen": false } },
+        { "p1": { "at": "2026-11-30T10:00:10.000Z", "firstSeen": false } }
+      ],
+      "events": [[], [{ "paneId": "p1", "kind": "done", "worked": 10000 }]]
+    },
+    {
+      "name": "a long turn",
+      "steps": [{ "p1": "working" }, { "p1": "working" }, { "p1": "done" }],
+      "since": [
+        { "p1": { "at": "2026-11-30T10:00:00.000Z", "firstSeen": false } },
+        { "p1": { "at": "2026-11-30T10:00:00.000Z", "firstSeen": false } },
+        { "p1": { "at": "2026-11-30T10:01:30.000Z", "firstSeen": false } }
+      ],
+      "events": [[], [], [{ "paneId": "p1", "kind": "done", "worked": 90000 }]]
+    },
+    {
+      "name": "the time blocked on the user is not part of the turn",
+      "steps": [{ "p1": "working" }, { "p1": "blocked" }, { "p1": "working" }, { "p1": "idle" }],
+      "since": [
+        { "p1": { "at": "2026-11-30T10:00:00.000Z", "firstSeen": false } },
+        { "p1": { "at": "2026-11-30T10:00:05.000Z", "firstSeen": false } },
+        { "p1": { "at": "2026-11-30T10:02:05.000Z", "firstSeen": false } },
+        { "p1": { "at": "2026-11-30T10:02:10.000Z", "firstSeen": false } }
+      ],
+      "events": [[], [{ "paneId": "p1", "kind": "blocked" }], [], [{ "paneId": "p1", "kind": "done", "worked": 5000 }]]
+    },
+    {
+      "name": "a working status first seen already in it has no length",
+      "steps": [{ "p1": "working" }, { "p1": "idle" }],
+      "since": [
+        { "p1": { "at": "2026-11-30T10:00:00.000Z", "firstSeen": true } },
+        { "p1": { "at": "2026-11-30T10:05:00.000Z", "firstSeen": false } }
+      ],
+      "events": [[], [{ "paneId": "p1", "kind": "done", "worked": null }]]
+    },
+    {
+      "name": "a missing since has no length",
+      "steps": [{ "p1": "working", "p2": "working" }, { "p1": "idle", "p2": "done" }],
+      "since": [
+        { "p1": { "at": "2026-11-30T10:00:00.000Z", "firstSeen": false } },
+        { "p2": { "at": "2026-11-30T10:05:00.000Z", "firstSeen": false } }
+      ],
+      "events": [
+        [],
+        [{ "paneId": "p1", "kind": "done", "worked": null }, { "paneId": "p2", "kind": "done", "worked": null }]
+      ]
+    },
+    {
+      "name": "a since going back has no length",
+      "steps": [{ "p1": "working" }, { "p1": "idle" }],
+      "since": [
+        { "p1": { "at": "2026-11-30T10:05:00.000Z", "firstSeen": false } },
+        { "p1": { "at": "2026-11-30T10:00:00.000Z", "firstSeen": false } }
+      ],
+      "events": [[], [{ "paneId": "p1", "kind": "done", "worked": null }]]
+    },
+    {
+      "name": "a status unseen for a read keeps the working stretch's since",
+      "steps": [{ "p1": "working" }, { "p1": null }, { "p1": "done" }],
+      "since": [
+        { "p1": { "at": "2026-11-30T10:00:00.000Z", "firstSeen": false } },
+        {},
+        { "p1": { "at": "2026-11-30T10:01:00.000Z", "firstSeen": false } }
+      ],
+      "events": [[], [], [{ "paneId": "p1", "kind": "done", "worked": 60000 }]]
+    },
+    {
+      "name": "a read that shows a status again keeps the since it began with",
+      "steps": [{ "p1": "working" }, { "p1": "working" }, { "p1": "idle" }],
+      "since": [
+        { "p1": { "at": "2026-11-30T10:00:00.000Z", "firstSeen": false } },
+        { "p1": { "at": "2026-11-30T10:02:00.000Z", "firstSeen": false } },
+        { "p1": { "at": "2026-11-30T10:02:00.000Z", "firstSeen": false } }
+      ],
+      "events": [[], [], [{ "paneId": "p1", "kind": "done", "worked": 120000 }]]
     }
+  ],
+  "doneAllowed": [
+    { "mode": "always", "worked": 1000, "allowed": true },
+    { "mode": "always", "worked": null, "allowed": true },
+    { "mode": "off", "worked": 120000, "allowed": false },
+    { "mode": "off", "worked": null, "allowed": false },
+    { "mode": "long", "worked": 59999, "allowed": false },
+    { "mode": "long", "worked": 60000, "allowed": true },
+    { "mode": "long", "worked": null, "allowed": true },
+    { "mode": "long", "worked": 0, "allowed": false },
+    { "mode": "", "worked": 1000, "allowed": true }
   ]
 }

@@ -1,8 +1,12 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AgentStatus, Session } from '../types/session'
+import { type AgentBannerNotice, onAgentBanner } from '../utils/agent-banner'
+import type { NotifyDoneMode } from '../utils/agent-notify'
+import { setCurrentMachineForTest } from '../utils/api-base'
 import { remapPanes } from '../utils/pane-remap'
 import {
+  openBannerNotice,
   PENDING_LINK_MAX_AGE_MS,
   useAgentNotifications,
 } from './use-agent-notifications'
@@ -144,6 +148,63 @@ describe('useAgentNotifications', () => {
     expect(showNotification).not.toHaveBeenCalled()
   })
 
+  it('notifies a finished turn by the chosen mode', async () => {
+    // Each pane's status with when it began, as the server reports it
+    const at = (s: string) => `2026-11-30T10:${s}.000Z`
+    const timed = (statuses: Record<string, [AgentStatus, string]>) =>
+      sessionsWith(
+        Object.fromEntries(Object.entries(statuses).map(([p, [s]]) => [p, s])),
+      ).map((tab) => ({
+        ...tab,
+        panes: tab.panes?.map((p) => ({
+          ...p,
+          agentSince: statuses[p.id][1],
+        })),
+      }))
+    const props = {
+      groups,
+      activePaneId: 'p0',
+      enabled: true,
+      pushActive: false,
+      notifyDone: 'long' as NotifyDoneMode,
+    }
+    const { rerender } = renderHook((p) => useAgentNotifications(p), {
+      initialProps: {
+        ...props,
+        sessions: timed({
+          p1: ['working', at('00:00')],
+          p2: ['working', at('00:00')],
+        }),
+      },
+    })
+    // p1 worked 10 s, p2 90 s: only p2's turn is long
+    rerender({
+      ...props,
+      sessions: timed({ p1: ['idle', at('00:10')], p2: ['done', at('01:30')] }),
+    })
+    await waitFor(() => expect(showNotification).toHaveBeenCalledTimes(1))
+    expect(showNotification.mock.calls[0][1].tag).toBe('p2')
+    // Off: no finished turn, a dialog still
+    rerender({
+      ...props,
+      notifyDone: 'off',
+      sessions: timed({
+        p1: ['working', at('02:00')],
+        p2: ['working', at('02:00')],
+      }),
+    })
+    rerender({
+      ...props,
+      notifyDone: 'off',
+      sessions: timed({
+        p1: ['done', at('05:00')],
+        p2: ['blocked', at('05:00')],
+      }),
+    })
+    await waitFor(() => expect(showNotification).toHaveBeenCalledTimes(2))
+    expect(showNotification.mock.calls[1][0]).toBe('Agent needs you')
+  })
+
   it('notifies for the active pane when the page is hidden', async () => {
     const { next } = setup({})
     vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
@@ -185,6 +246,256 @@ describe('useAgentNotifications', () => {
     next({ p1: 'working', p2: 'blocked' })
     await Promise.resolve()
     expect(showNotification).not.toHaveBeenCalled()
+  })
+
+  describe('the in-app banner', () => {
+    let banners: AgentBannerNotice[]
+    let answer: boolean
+    let off = () => {}
+    // Each case at its own time: the banner shows a pane's alert once
+    // within its dedupe window
+    let now = 2_000_000_000_000
+    beforeEach(() => {
+      now += 60_000
+      vi.spyOn(Date, 'now').mockReturnValue(now)
+      banners = []
+      answer = true
+      off = onAgentBanner((n) => {
+        banners.push(n)
+        return answer
+      })
+    })
+    afterEach(() => off())
+
+    it('shows another pane in the banner while the page is on screen', async () => {
+      const { next } = setup({ hiddenGroupIds: new Set(['g']) })
+      next({ p1: 'working', p2: 'blocked' })
+      await Promise.resolve()
+      expect(banners).toEqual([
+        {
+          kind: 'blocked',
+          pane: 'p2',
+          title: 'Agent needs you',
+          // Named as a notification is: a hidden workspace's name left out
+          detail: 'claude · tab-p2',
+          agent: 'claude',
+          link: '#/s/g/t-p2/p2',
+        },
+      ])
+      expect(showNotification).not.toHaveBeenCalled()
+    })
+
+    it('needs neither notifications nor their permission', async () => {
+      vi.stubGlobal('Notification', undefined)
+      const { next } = setup({ enabled: false })
+      next({ p1: 'working', p2: 'blocked' })
+      await Promise.resolve()
+      expect(banners).toHaveLength(1)
+    })
+
+    it('stays quiet when turned off, and for the pane on screen', async () => {
+      const { next } = setup({ inAppAlerts: false })
+      next({ p1: 'blocked', p2: 'blocked' })
+      await Promise.resolve()
+      expect(banners).toEqual([])
+      expect(showNotification).not.toHaveBeenCalled()
+    })
+
+    it('notifies instead when the banner cannot show', async () => {
+      answer = false
+      const { next } = setup({})
+      next({ p1: 'working', p2: 'blocked' })
+      await waitFor(() => expect(showNotification).toHaveBeenCalledTimes(1))
+      expect(banners).toHaveLength(1)
+    })
+
+    it('notifies, not the banner, while the page is not focused', async () => {
+      vi.spyOn(document, 'hasFocus').mockReturnValue(false)
+      const { next } = setup({})
+      next({ p1: 'working', p2: 'blocked' })
+      await waitFor(() => expect(showNotification).toHaveBeenCalledTimes(1))
+      expect(banners).toEqual([])
+    })
+
+    describe("the worker's question for a push", () => {
+      // The page's answer to a termote-banner message
+      const ask = async (data: object) => {
+        const channel = new MessageChannel()
+        const reply = new Promise((resolve) => {
+          channel.port1.onmessage = (e) => resolve(e.data)
+        })
+        act(() => {
+          swTarget.dispatchEvent(
+            new MessageEvent('message', {
+              data: { type: 'termote-banner', ...data },
+              ports: [channel.port2],
+            }),
+          )
+        })
+        const got = await reply
+        channel.port1.close()
+        return got
+      }
+      const push = {
+        kind: 'done',
+        title: 'Agent finished',
+        body: 'codex · main / api',
+        agent: 'codex',
+        hash: '#/s/g/t-p2/p2',
+      }
+
+      it('shows it, and says so', async () => {
+        setup({ pushActive: true })
+        expect(await ask(push)).toEqual({ shown: true })
+        expect(banners).toEqual([
+          {
+            kind: 'done',
+            pane: 'p2',
+            title: 'Agent finished',
+            detail: 'codex · main / api',
+            agent: 'codex',
+            link: '#/s/g/t-p2/p2',
+          },
+        ])
+      })
+
+      it("names another machine's pane by its machine", async () => {
+        setup({
+          pushActive: true,
+          machines: [
+            { id: '0123456789abcdef', label: 'pi\u202e' },
+            { id: 'fedcba9876543210', label: 'other' },
+          ],
+        })
+        await ask({ ...push, machine: '0123456789abcdef' })
+        expect(banners[0]).toMatchObject({
+          machine: '0123456789abcdef',
+          machineName: 'pi',
+        })
+        // On another machine, the open pane's id names another pane
+        expect(
+          await ask({
+            ...push,
+            hash: '#/s/g/t-p1/p1',
+            machine: '0123456789abcdef',
+          }),
+        ).toEqual({ shown: true })
+        // A machine not in the list (yet): no name
+        await ask({
+          ...push,
+          hash: '#/s/g/t-p3/p3',
+          machine: 'aaaaaaaaaaaaaaaa',
+        })
+        expect(banners.at(-1)).toMatchObject({
+          machine: 'aaaaaaaaaaaaaaaa',
+          machineName: undefined,
+        })
+      })
+
+      it('is quiet when off or for the pane on screen', async () => {
+        const { rerender } = renderHook((p) => useAgentNotifications(p), {
+          initialProps: {
+            sessions: [],
+            groups,
+            activePaneId: 'p2',
+            enabled: true,
+            pushActive: true,
+          },
+        })
+        expect(await ask(push)).toEqual({ shown: false, quiet: true })
+        rerender({
+          sessions: [],
+          groups,
+          activePaneId: 'p1',
+          enabled: true,
+          pushActive: true,
+          inAppAlerts: false,
+        } as never)
+        expect(await ask(push)).toEqual({ shown: false, quiet: true })
+        expect(banners).toEqual([])
+      })
+
+      it('takes a push without names, and a pane of the machine open', async () => {
+        setCurrentMachineForTest('0123456789abcdef')
+        try {
+          setup({
+            pushActive: true,
+            machines: [{ id: '0123456789abcdef', label: 'pi' }],
+          })
+          expect(
+            await ask({
+              kind: 'blocked',
+              title: 'Agent needs you',
+              hash: '#/s/g/t-p5/p5',
+              machine: '0123456789abcdef',
+            }),
+          ).toEqual({ shown: true })
+          // The machine open needs no name; no body or agent reads as none
+          expect(banners[0]).toEqual({
+            kind: 'blocked',
+            pane: 'p5',
+            title: 'Agent needs you',
+            detail: '',
+            agent: undefined,
+            link: '#/s/g/t-p5/p5',
+            machine: '0123456789abcdef',
+            machineName: undefined,
+          })
+          expect(await ask({ ...push, hash: 7 })).toEqual({ shown: false })
+        } finally {
+          setCurrentMachineForTest('')
+        }
+      })
+
+      it("tags the page's own banner with the machine open", async () => {
+        setCurrentMachineForTest('0123456789abcdef')
+        try {
+          const { next } = setup({})
+          next({ p1: 'working', p2: 'blocked' })
+          await Promise.resolve()
+          expect(banners[0]).toMatchObject({
+            pane: 'p2',
+            machine: '0123456789abcdef',
+          })
+        } finally {
+          setCurrentMachineForTest('')
+        }
+      })
+
+      it('leaves it to the worker when it cannot show it', async () => {
+        setup({ pushActive: true })
+        answer = false
+        expect(await ask({ ...push, hash: '#/s/g/t-p3/p3' })).toEqual({
+          shown: false,
+        })
+        answer = true
+        // Not a pane's link, another kind, no title
+        expect(await ask({ ...push, hash: 'javascript:alert(1)' })).toEqual({
+          shown: false,
+        })
+        expect(await ask({ ...push, kind: 'settings' })).toEqual({
+          shown: false,
+        })
+        expect(await ask({ ...push, title: 1 })).toEqual({ shown: false })
+        // The page lost the focus since the worker looked
+        vi.spyOn(document, 'hasFocus').mockReturnValue(false)
+        expect(await ask({ ...push, hash: '#/s/g/t-p4/p4' })).toEqual({
+          shown: false,
+        })
+        expect(banners).toHaveLength(1)
+      })
+    })
+  })
+
+  it("opens a banner's pane, on its machine", () => {
+    openBannerNotice({
+      kind: 'blocked',
+      pane: 'p2',
+      title: 't',
+      detail: '',
+      link: '#/s/g/t-p2/p2',
+    })
+    expect(window.location.hash).toBe('#/s/g/t-p2/p2')
   })
 
   it('opens the pane a notification click sends back', () => {

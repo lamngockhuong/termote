@@ -644,6 +644,113 @@ body {
   }
 }
 
+/* The agent banner (components/agent-banner.tsx). A drop falls from the
+   header and spreads into the card, then draws back up into a drop; the goo
+   filter on .agent-banner-goo merges the drop and the card as they touch.
+   The words fade in once the card has spread, on a layer of their own so the
+   filter never blurs them. Leaving at once (data-exit=fast: tapped, swiped)
+   is a fade. Times equal BANNER_ENTER_MS, BANNER_EXIT_MS, BANNER_FADE_MS. */
+.agent-banner-drip {
+  opacity: 0;
+}
+
+.agent-banner[data-phase='enter'] .agent-banner-blob {
+  animation: agent-banner-spread 550ms cubic-bezier(0.34, 1.4, 0.64, 1) both;
+}
+
+.agent-banner[data-phase='enter'] .agent-banner-drip {
+  animation: agent-banner-fall 550ms ease-in both;
+}
+
+.agent-banner[data-phase='enter'] .agent-banner-content {
+  animation: agent-banner-words-in 550ms ease-out both;
+}
+
+.agent-banner[data-phase='exit'] .agent-banner-blob {
+  animation: agent-banner-gather 800ms cubic-bezier(0.5, 0, 0.75, 0) both;
+}
+
+.agent-banner[data-phase='exit'] .agent-banner-drip {
+  animation: agent-banner-rise 800ms ease-in both;
+}
+
+.agent-banner[data-phase='exit'] .agent-banner-content {
+  animation: agent-banner-fade-out 200ms ease-in both;
+}
+
+.agent-banner[data-exit='fast'] {
+  animation: agent-banner-fade-out 160ms ease-in both;
+}
+
+.agent-banner[data-exit='fast'] .agent-banner-blob,
+.agent-banner[data-exit='fast'] .agent-banner-drip,
+.agent-banner[data-exit='fast'] .agent-banner-content {
+  animation: none;
+}
+
+@keyframes agent-banner-spread {
+  0% { transform: translateY(-14px) scale(0.1, 0.35); border-radius: 999px; opacity: 0; }
+  30% { transform: translateY(0) scale(0.14, 0.6); border-radius: 999px; opacity: 1; }
+  100% { transform: none; border-radius: var(--radius-panel); opacity: 1; }
+}
+
+@keyframes agent-banner-fall {
+  0% { transform: translateY(-22px) scale(0.6); opacity: 0; }
+  20% { opacity: 1; }
+  55% { transform: translateY(0) scale(1); opacity: 1; }
+  100% { transform: translateY(8px) scale(0.4); opacity: 0; }
+}
+
+@keyframes agent-banner-words-in {
+  0%, 45% { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+@keyframes agent-banner-gather {
+  0% { transform: none; border-radius: var(--radius-panel); opacity: 1; }
+  65% { transform: translateY(0) scale(0.14, 0.6); border-radius: 999px; opacity: 1; }
+  100% { transform: translateY(-18px) scale(0.08, 0.3); border-radius: 999px; opacity: 0; }
+}
+
+@keyframes agent-banner-rise {
+  0%, 45% { transform: translateY(0) scale(0.4); opacity: 0; }
+  65% { transform: translateY(-8px) scale(0.8); opacity: 1; }
+  100% { transform: translateY(-30px) scale(0.3); opacity: 0; }
+}
+
+@keyframes agent-banner-fade-in {
+  from { opacity: 0; }
+}
+
+@keyframes agent-banner-fade-out {
+  to { opacity: 0; }
+}
+
+/* Less motion: no drop and no filter, only a fade in and out (160ms, kept
+   through the rule below that ends every other animation at once). */
+@media (prefers-reduced-motion: reduce) {
+  .agent-banner .agent-banner-goo {
+    filter: drop-shadow(0 6px 14px rgb(0 0 0 / 0.22)) !important;
+  }
+
+  .agent-banner .agent-banner-drip {
+    display: none;
+  }
+
+  .agent-banner .agent-banner-blob,
+  .agent-banner .agent-banner-content {
+    animation: none !important;
+  }
+
+  .agent-banner[data-phase='enter'] {
+    animation: agent-banner-fade-in 160ms ease-out both !important;
+  }
+
+  .agent-banner[data-phase='exit'] {
+    animation: agent-banner-fade-out 160ms ease-in both !important;
+  }
+}
+
 /* Users who ask for less motion get none: transitions and animations finish at once. */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

@@ -79,6 +79,8 @@ const SETTINGS: Settings = {
   searchWord: false,
   searchRegex: false,
   notifyAgents: false,
+  notifyDone: 'always',
+  inAppAlerts: true,
   appBadge: true,
   pageTitle: true,
   gpuRenderer: true,

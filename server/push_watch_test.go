@@ -26,28 +26,51 @@ func TestPushTransitionsFixture(t *testing.T) {
 		Cases []struct {
 			Name   string
 			Steps  []map[string]*string
-			Events [][]struct{ PaneID, Kind string }
+			Since  []map[string]fixtureSince
+			Events [][]struct {
+				PaneID, Kind string
+				Worked       *int64
+			}
+		}
+		DoneAllowed []struct {
+			Mode    string
+			Worked  *int64
+			Allowed bool
 		}
 	}
 	if err := json.Unmarshal(data, &fixture); err != nil {
 		t.Fatal(err)
 	}
+	// worked is told for a done event only: nil and a length read apart.
+	label := func(pane, kind string, worked *int64) string {
+		if kind != "done" {
+			return pane + ":" + kind
+		}
+		if worked == nil {
+			return pane + ":done:null"
+		}
+		return fmt.Sprintf("%s:done:%d", pane, *worked)
+	}
 	for _, c := range fixture.Cases {
 		t.Run(c.Name, func(t *testing.T) {
-			prev := map[string]string{}
+			prev := map[string]paneStatus{}
 			for i, step := range c.Steps {
-				next, events := transitions(prev, snapshotOf(step))
+				snap := snapshotOf(step)
+				if i < len(c.Since) {
+					withSince(snap, c.Since[i])
+				}
+				next, events := transitions(prev, snap)
 				got := []string{}
 				for _, e := range events {
 					if e.GroupID != "g" || e.TabID != "t-"+e.PaneID {
 						t.Errorf("step %d: event ids %+v", i, e)
 					}
-					got = append(got, e.PaneID+":"+e.Kind)
+					got = append(got, label(e.PaneID, e.Kind, e.Worked))
 				}
 				sort.Strings(got)
 				want := []string{}
 				for _, e := range c.Events[i] {
-					want = append(want, e.PaneID+":"+e.Kind)
+					want = append(want, label(e.PaneID, e.Kind, e.Worked))
 				}
 				if fmt.Sprint(got) != fmt.Sprint(want) {
 					t.Errorf("step %d: events %v, want %v", i, got, want)
@@ -55,6 +78,56 @@ func TestPushTransitionsFixture(t *testing.T) {
 				prev = next
 			}
 		})
+	}
+	for _, d := range fixture.DoneAllowed {
+		if got := doneAllowed(d.Mode, d.Worked); got != d.Allowed {
+			t.Errorf("doneAllowed(%q, %v) = %v, want %v", d.Mode, d.Worked, got, d.Allowed)
+		}
+	}
+}
+
+type fixtureSince struct {
+	At        string
+	FirstSeen bool
+}
+
+// withSince sets each listed pane's since, as the activity tracker would.
+func withSince(snap Snapshot, since map[string]fixtureSince) {
+	for _, g := range snap.Groups {
+		for _, t := range g.Tabs {
+			for _, p := range t.Panes {
+				if s, ok := since[p.ID]; ok && p.Agent != nil {
+					p.Agent.Since, p.Agent.SinceFirstSeen = s.At, s.FirstSeen
+				}
+			}
+		}
+	}
+}
+
+// The length of a turn decides who hears of it, and never goes out: the
+// payload holds ids and the kind only.
+func TestPushEventWorkedNotInPayload(t *testing.T) {
+	ms := int64(90_000)
+	b, err := json.Marshal(pushEvent{GroupID: "g", TabID: "t", PaneID: "p", Kind: "done", Worked: &ms})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := string(b); got != `{"groupId":"g","tabId":"t","paneId":"p","kind":"done"}` {
+		t.Errorf("payload = %s", got)
+	}
+}
+
+// A pane's since moves with it when a window move shifts its id.
+func TestPushTransitionsKeepSinceThroughKeys(t *testing.T) {
+	snap := func(p Pane) Snapshot {
+		return Snapshot{Groups: []Group{{ID: "main", Tabs: []Tab{{ID: "t", Panes: []Pane{p}}}}}}
+	}
+	prev, _ := transitions(map[string]paneStatus{}, snap(Pane{ID: "1", key: "%1",
+		Agent: &AgentInfo{Name: "claude", Status: "working", Since: "2026-11-30T10:00:00.000Z"}}))
+	_, events := transitions(prev, snap(Pane{ID: "4", key: "%1",
+		Agent: &AgentInfo{Name: "claude", Status: "idle", Since: "2026-11-30T10:01:30.000Z"}}))
+	if len(events) != 1 || events[0].PaneID != "4" || events[0].Worked == nil || *events[0].Worked != 90_000 {
+		t.Fatalf("events = %+v", events)
 	}
 }
 
@@ -66,7 +139,7 @@ func TestPushTransitionsFollowPaneKeys(t *testing.T) {
 		return Snapshot{Groups: []Group{{ID: "main", Tabs: []Tab{{ID: "t", Panes: panes}}}}}
 	}
 	agent := func(status string) *AgentInfo { return &AgentInfo{Name: "claude", Status: status} }
-	prev, _ := transitions(map[string]string{}, snap(
+	prev, _ := transitions(map[string]paneStatus{}, snap(
 		Pane{ID: "1", key: "%1", Agent: agent("working")}, Pane{ID: "2", key: "%2", Agent: agent("idle")}))
 	next, events := transitions(prev, snap(
 		Pane{ID: "1", key: "%2", Agent: agent("idle")}, Pane{ID: "2", key: "%1", Agent: agent("working")}))
@@ -160,7 +233,7 @@ func TestPushWatcherNoPeekWithoutSubscriptions(t *testing.T) {
 	w, _, peeks := newTestWatcher(t, func() (Snapshot, error) {
 		return statusSnap(map[string]string{"p1": "working"}), nil
 	})
-	w.prev["p1"] = "working"
+	w.prev["p1"] = paneStatus{status: "working"}
 	w.tick(context.Background())
 	if peeks.Load() != 0 || len(w.prev) != 0 {
 		t.Fatalf("peeks %d, prev %v", peeks.Load(), w.prev)
@@ -185,8 +258,8 @@ func TestPushWatcherNoPeekWithOnlyEndedSubscriptions(t *testing.T) {
 		t.Fatal("a live session's subscription is not sendable")
 	}
 	alive["s1"] = false
-	w.prev["p1"] = "working"
-	w.machinePrev["m1/p1"] = "working"
+	w.prev["p1"] = paneStatus{status: "working"}
+	w.machinePrev["m1/p1"] = paneStatus{status: "working"}
 	w.tick(context.Background())
 	w.observeMachine("m1", statusSnap(map[string]string{"p1": "blocked"}))
 	if peeks.Load() != 0 || len(w.prev) != 0 || len(w.machinePrev) != 0 || len(w.queue) != 0 {
@@ -194,6 +267,39 @@ func TestPushWatcherNoPeekWithOnlyEndedSubscriptions(t *testing.T) {
 	}
 	if w.store.anySendable() || len(w.store.list()) != 1 {
 		t.Fatalf("anySendable %v with %d stored", w.store.anySendable(), len(w.store.list()))
+	}
+}
+
+// The tick times a turn from the since the activity tracker set on the
+// snapshot it read.
+func TestPushWatcherTimesTurnFromTracker(t *testing.T) {
+	snap := statusSnap(map[string]string{"p1": "working"})
+	w, _, _ := newTestWatcher(t, func() (Snapshot, error) { return snap, nil })
+	tracker, clock := newTestTracker()
+	w.activity = tracker
+	if e := w.store.add(fcmSub(t, 1)); e != nil {
+		t.Fatal(e)
+	}
+	w.tick(context.Background())
+	clock.advance(30 * time.Second)
+	w.tick(context.Background())
+	clock.advance(45 * time.Second)
+	snap = statusSnap(map[string]string{"p1": "idle"})
+	w.tick(context.Background())
+	if len(w.queue) != 1 {
+		t.Fatalf("queued %d", len(w.queue))
+	}
+	// The tracker first saw p1 working, so its turn has no known length.
+	if e := <-w.queue; e.Kind != "done" || e.Worked != nil {
+		t.Fatalf("event = %+v", e)
+	}
+	snap = statusSnap(map[string]string{"p1": "working"})
+	w.tick(context.Background())
+	clock.advance(75 * time.Second)
+	snap = statusSnap(map[string]string{"p1": "idle"})
+	w.tick(context.Background())
+	if e := <-w.queue; e.Kind != "done" || e.Worked == nil || *e.Worked != 75_000 {
+		t.Fatalf("event = %+v (worked %v)", e, e.Worked)
 	}
 }
 
@@ -235,6 +341,54 @@ func TestPushWatcherQueueDropsOldest(t *testing.T) {
 	}
 	if e := <-w.queue; e.PaneID != "3" {
 		t.Fatalf("oldest kept = %s, want 3", e.PaneID)
+	}
+}
+
+// A finished turn goes to each subscription by its mode; a subscription
+// saved before modes existed has none, and hears of every one.
+func TestPushWatcherDeliverByDoneMode(t *testing.T) {
+	w, f, _ := newTestWatcher(t, nil)
+	old, long, off, always := fcmSub(t, 1), fcmSub(t, 2), fcmSub(t, 3), fcmSub(t, 4)
+	long.DoneMode, off.DoneMode, always.DoneMode = "long", "off", "always"
+	for _, s := range []pushSub{old, long, off, always} {
+		if err := w.store.add(s); err != nil {
+			t.Fatal(err)
+		}
+	}
+	reached := func(e pushEvent) []string {
+		t.Helper()
+		f.mu.Lock()
+		f.sent = nil
+		f.mu.Unlock()
+		w.deliverEvent(context.Background(), e)
+		var got []string
+		for _, s := range f.sent {
+			ep, payload, _ := strings.Cut(s, " ")
+			if strings.Contains(payload, "worked") {
+				t.Errorf("payload carries the length: %s", payload)
+			}
+			for name, sub := range map[string]pushSub{"old": old, "long": long, "off": off, "always": always} {
+				if sub.Endpoint == ep {
+					got = append(got, name)
+				}
+			}
+		}
+		sort.Strings(got)
+		return got
+	}
+	ms := func(n int64) *int64 { return &n }
+	for _, c := range []struct {
+		e    pushEvent
+		want string
+	}{
+		{pushEvent{PaneID: "1", Kind: "done", Worked: ms(10_000)}, "[always old]"},
+		{pushEvent{PaneID: "1", Kind: "done", Worked: ms(90_000)}, "[always long old]"},
+		{pushEvent{PaneID: "1", Kind: "done"}, "[always long old]"},
+		{pushEvent{PaneID: "1", Kind: "blocked"}, "[always long off old]"},
+	} {
+		if got := fmt.Sprint(reached(c.e)); got != c.want {
+			t.Errorf("%+v reached %s, want %s", c.e, got, c.want)
+		}
 	}
 }
 

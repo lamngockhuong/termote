@@ -67,6 +67,63 @@ func TestPushRoutesSubscribe(t *testing.T) {
 	}
 }
 
+// doneMode picks when a finished turn reaches the device. A subscribe that
+// leaves it out (or null) keeps the saved one, as a browser renewing its
+// subscription knows none; a new endpoint then has none, which is "always".
+func TestPushRoutesDoneMode(t *testing.T) {
+	h, store := pushHandler(t, false)
+	sub := fcmSub(t, 1)
+	withMode := func(mode any) string {
+		b, _ := json.Marshal(map[string]any{
+			"endpoint": sub.Endpoint,
+			"keys":     map[string]string{"p256dh": sub.P256dh, "auth": sub.Auth},
+			"doneMode": mode,
+		})
+		return string(b)
+	}
+	mode := func() string {
+		t.Helper()
+		got := store.list()
+		if len(got) != 1 {
+			t.Fatalf("stored = %v", got)
+		}
+		return got[0].DoneMode
+	}
+	post := func(body string) int {
+		t.Helper()
+		return serve(h, apiRequest("POST", "/api/mux/push/subscribe", body)).Code
+	}
+	if post(subscribeBody(t, sub)) != 200 || mode() != "" {
+		t.Fatalf("a new endpoint without a mode: %q", mode())
+	}
+	if post(withMode("long")) != 200 || mode() != "long" {
+		t.Fatalf("long: %q", mode())
+	}
+	if post(subscribeBody(t, sub)) != 200 || mode() != "long" {
+		t.Fatalf("a renewal without a mode lost it: %q", mode())
+	}
+	if post(withMode(nil)) != 200 || mode() != "long" {
+		t.Fatalf("null lost the mode: %q", mode())
+	}
+	if post(withMode("off")) != 200 || mode() != "off" {
+		t.Fatalf("off: %q", mode())
+	}
+	for _, bad := range []any{"LONG", "", "never", 1} {
+		rec := serve(h, apiRequest("POST", "/api/mux/push/subscribe", withMode(bad)))
+		if rec.Code != 400 {
+			t.Fatalf("doneMode %v = %d", bad, rec.Code)
+		}
+		if bad == "LONG" {
+			if code := decodeBody(t, rec)["code"]; code != "invalid_done_mode" {
+				t.Errorf("code = %v", code)
+			}
+		}
+	}
+	if mode() != "off" {
+		t.Fatalf("a refused mode changed it: %q", mode())
+	}
+}
+
 func TestPushRoutesRejects(t *testing.T) {
 	h, store := pushHandler(t, false)
 	good := fcmSub(t, 1)

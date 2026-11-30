@@ -16,6 +16,48 @@ export interface AgentEvent {
   tabId: string
   paneId: string
   agentName?: string
+  // For done: how long the agent worked (ms) before the turn ended, from
+  // the server's since; null when that is unknown.
+  worked?: number | null
+}
+
+// What the page remembers of a pane: its last known status and when that
+// status began, as the server reported it. One entry, so a pane remap moves
+// both together.
+export interface PaneStatusEntry {
+  status: AgentStatus
+  since?: string
+  firstSeen?: boolean
+}
+
+// A turn of at least this long (ms) is a long one.
+export const LONG_TURN_MS = 60_000
+
+export type NotifyDoneMode = 'off' | 'long' | 'always'
+
+// Whether a done event that worked this long notifies in mode. An unknown
+// length notifies, so a real alert is never lost.
+export function doneAllowed(
+  mode: NotifyDoneMode | string,
+  worked: number | null | undefined,
+): boolean {
+  if (mode === 'off') return false
+  if (mode !== 'long') return true
+  return worked == null || worked >= LONG_TURN_MS
+}
+
+// The working stretch that ended in next: since of next minus since of the
+// working status before it. Time blocked on the user is not in it, as a
+// working status after a dialog has a since of its own. Null when either is
+// missing, the working one was first seen already in it, or it goes back.
+export function workedMs(
+  last: PaneStatusEntry | undefined,
+  next: PaneStatusEntry,
+): number | null {
+  if (last?.status !== 'working' || last.firstSeen) return null
+  if (!last.since || !next.since) return null
+  const ms = Date.parse(next.since) - Date.parse(last.since)
+  return Number.isFinite(ms) && ms >= 0 ? ms : null
 }
 
 // The kind a status change raises, if any. A first sighting raises nothing.
@@ -34,17 +76,28 @@ export function transitionKind(
 // no agent, or no longer listed, is forgotten, so a new agent there is a
 // first sighting.
 export function agentTransitions(
-  prev: ReadonlyMap<string, AgentStatus>,
+  prev: ReadonlyMap<string, PaneStatusEntry>,
   sessions: readonly Session[],
-): { next: Map<string, AgentStatus>; events: AgentEvent[] } {
-  const next = new Map<string, AgentStatus>()
+): { next: Map<string, PaneStatusEntry>; events: AgentEvent[] } {
+  const next = new Map<string, PaneStatusEntry>()
   const events: AgentEvent[] = []
   for (const s of sessions) {
     for (const p of s.panes ?? []) {
       const last = p.hasAgent ? prev.get(p.id) : undefined
-      const status = p.agentStatus ?? last
-      if (status) next.set(p.id, status)
-      const kind = p.agentStatus && transitionKind(last, p.agentStatus)
+      const seen: PaneStatusEntry | undefined = p.agentStatus && {
+        status: p.agentStatus,
+        since: p.agentSince,
+        firstSeen: p.agentSinceFirstSeen,
+      }
+      // A status seen again keeps the since it began with: a read that
+      // began before a newer one carries that one's since (the server's
+      // activity tracker), which would cut the turn short.
+      const entry =
+        seen && last?.status === seen.status && last.since
+          ? last
+          : (seen ?? last)
+      if (entry) next.set(p.id, entry)
+      const kind = seen && transitionKind(last?.status, seen.status)
       if (kind) {
         events.push({
           kind,
@@ -52,6 +105,7 @@ export function agentTransitions(
           tabId: s.id,
           paneId: p.id,
           agentName: p.agentName,
+          ...(kind === 'done' && { worked: workedMs(last, seen) }),
         })
       }
     }
@@ -60,21 +114,39 @@ export function agentTransitions(
 }
 
 export interface NotifyContext {
+  // Notify when an agent needs me (notifications of the system)
   enabled: boolean
   permission: NotificationPermission | 'unsupported'
-  // This device gets the same event by Web Push from the server
+  // This device gets the same event by Web Push from the server: the
+  // service worker routes it (public/notify-sw.js), and the page stays quiet
   pushActive: boolean
+  // The in-app banner (inAppAlerts)
+  inApp: boolean
   visible: boolean
   focused: boolean
   activePaneId?: string
 }
 
-// The pane the user is looking at never notifies.
-export function shouldNotify(event: AgentEvent, ctx: NotifyContext): boolean {
-  if (!ctx.enabled || ctx.permission !== 'granted' || ctx.pushActive) {
-    return false
+export type AlertRoute = 'banner' | 'system'
+
+// Whether a notification of the system may show.
+export function systemAllowed(ctx: NotifyContext): boolean {
+  return ctx.enabled && ctx.permission === 'granted'
+}
+
+// How the page tells of event, if at all. The page on screen (visible and
+// focused) shows the banner, never for the pane the user is looking at; a
+// page not on screen notifies. With push, the service worker does both.
+export function alertRoute(
+  event: AgentEvent,
+  ctx: NotifyContext,
+): AlertRoute | null {
+  if (ctx.pushActive) return null
+  if (ctx.visible && ctx.focused) {
+    if (ctx.activePaneId === event.paneId) return null
+    return ctx.inApp ? 'banner' : null
   }
-  return !(ctx.visible && ctx.focused && ctx.activePaneId === event.paneId)
+  return systemAllowed(ctx) ? 'system' : null
 }
 
 const NAME_MAX = 64
@@ -87,7 +159,11 @@ export function cleanName(name: string | undefined): string {
 
 export interface NotificationContent {
   title: string
-  options: NotificationOptions & { renotify: boolean; data: { hash: string } }
+  options: NotificationOptions & {
+    body: string
+    renotify: boolean
+    data: { hash: string }
+  }
 }
 
 export function notificationTitle(
