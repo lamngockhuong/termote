@@ -627,11 +627,12 @@ func messageParts(text string, at []int, n int) (parts []string, ok bool) {
 // calls around them. textWait is the wait for its text to show
 // (pasteGrowMost), summed over the parts pasted on their own.
 func messageBudget(n int, textWait time.Duration) time.Duration {
+	// One agentConfirmWait more than the waits for the screen: agentLeft
 	if n == 0 {
-		return 3*agentConfirmWait + max(agentConfirmWait, textWait) + muxTimeout
+		return 4*agentConfirmWait + max(agentConfirmWait, textWait) + muxTimeout
 	}
 	step := max(agentConfirmWait, agentImageWait)
-	return time.Duration(n+2)*step + max(step, textWait) + muxTimeout
+	return time.Duration(n+2)*step + agentConfirmWait + max(step, textWait) + muxTimeout
 }
 
 // imagePaths resolves a message's upload ids to their files. A client never
@@ -911,13 +912,40 @@ func (a *agentAPI) sendMessage(ctx context.Context, wr agentWriter, paneID, sess
 	// submit: Enter can take a completion instead (Codex's `@` mention popup
 	// turns "@a" into a file or plugin name and keeps the text in the
 	// composer).
-	if !pollScreen(ctx, wr, s.Agent, s.Target, func(sc agentScreen) bool { return sc.input != inputDraft }) {
+	if !pollScreen(ctx, wr, s.Agent, s.Target, func(sc agentScreen) bool { return sc.input != inputDraft }) &&
+		!agentLeft(ctx, wr, paneID, s) {
 		return fail(http.StatusBadGateway, "delivered_not_submitted", "the text was pasted but not submitted")
 	}
 	if queued {
 		return errQueued
 	}
 	return nil
+}
+
+// agentLeft reports whether the agent s is no longer the pane's, within
+// agentConfirmWait: a command that quits it (/exit) leaves its last frame,
+// the box still showing the command, until the shell draws its prompt, and
+// Herdr reports the agent until its process ends. Gone, its pane gone or
+// another agent there, Enter was taken. A read that fails otherwise proves
+// nothing.
+func agentLeft(ctx context.Context, wr agentWriter, paneID string, s AgentSession) bool {
+	deadline := time.Now().Add(agentConfirmWait)
+	for {
+		now, err := sessionNow(ctx, wr, paneID)
+		if errors.Is(err, errTargetChanged) || errors.Is(err, errAgentUnsupported) || (err == nil && !sameAgent(now, s)) {
+			return true
+		}
+		if time.Now().After(deadline) {
+			return false
+		}
+		select {
+		case <-ctx.Done():
+			return false
+		// A fresh process walk or pane.get each time: less often than the
+		// screen is read
+		case <-time.After(5 * agentPollEvery):
+		}
+	}
 }
 
 // agentQueueing is how each agent takes a message while it works, into a

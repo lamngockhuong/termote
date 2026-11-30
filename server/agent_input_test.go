@@ -483,6 +483,41 @@ func TestMessageRefusals(t *testing.T) {
 	}
 }
 
+// A command that quits the agent (/exit) leaves its last frame on the screen,
+// the box still showing the command, until the shell draws its prompt: the
+// agent gone from the pane after Enter is the message taken, not a refusal.
+func TestMessageThatQuitsTheAgent(t *testing.T) {
+	shortConfirm(t)
+	for name, quit := range map[string]func(f *fakeWriter){
+		"agent gone":         func(f *fakeWriter) { f.found = false },
+		"pane gone":          func(f *fakeWriter) { f.nowErr = inputError("unknown pane") },
+		"another agent runs": func(f *fakeWriter) { f.session.PID++ },
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newFakeWriter()
+			// Enter leaves the screen as it was: the box still shows /exit
+			f.onKeys = func(f *fakeWriter, _ []string) { quit(f) }
+			code, body := postJSON(t, agentMux(f), "/api/mux/panes/0/agent/message", map[string]string{"text": "/exit", "cursor": cursorFor(testSessionID)})
+			if code != http.StatusNoContent {
+				t.Errorf("POST = %d %v, want 204", code, body)
+			}
+			if len(f.keys) != 1 {
+				t.Errorf("keys=%v, want one Enter", f.keys)
+			}
+		})
+	}
+}
+
+// A request that ends while the agent still runs proves nothing.
+func TestAgentLeftEndsWithTheRequest(t *testing.T) {
+	f := newFakeWriter()
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if agentLeft(ctx, f, "0", f.session) {
+		t.Error("agentLeft = true for an agent still in the pane")
+	}
+}
+
 func TestMessageBadRequests(t *testing.T) {
 	f := newFakeWriter()
 	mux := agentMux(f)
