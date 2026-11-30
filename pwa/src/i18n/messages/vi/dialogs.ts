@@ -86,6 +86,8 @@ export default {
   'dialogs.notify.blocked': 'Agent cần bạn',
   'dialogs.notify.done': 'Agent đã xong',
   'dialogs.notify.agent': 'Agent',
+  'dialogs.agentBanner.open': 'Mở pane',
+  'dialogs.agentBanner.dismiss': 'Đóng',
   'dialogs.notify.fallback': 'Có thể một agent đang cần bạn',
   'dialogs.notify.settings': 'Agent đề xuất thay đổi cài đặt',
   'dialogs.notify.worktreeSetup': 'Agent đề xuất thiết lập worktree',

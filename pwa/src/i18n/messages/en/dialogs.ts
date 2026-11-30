@@ -98,6 +98,8 @@ export default {
   'dialogs.notify.blocked': 'Agent needs you',
   'dialogs.notify.done': 'Agent finished',
   'dialogs.notify.agent': 'Agent',
+  'dialogs.agentBanner.open': 'Open the pane',
+  'dialogs.agentBanner.dismiss': 'Dismiss',
   'dialogs.notify.fallback': 'An agent may need you',
   'dialogs.notify.settings': 'An agent proposes settings changes',
   'dialogs.notify.worktreeSetup': 'An agent proposes a worktree setup',
