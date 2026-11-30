@@ -521,6 +521,12 @@ function AgentChat({
       </Centered>
     )
   }
+  // The composer under the view shows the card with its buttons; view-only
+  // has none, so it is shown here. Either way, not "no session".
+  if (noSession && p.prompt?.kind === 'trust') {
+    if (!readOnly) return <div className="h-full" />
+    return <div className="flex h-full flex-col justify-end">{viewCard}</div>
+  }
   const started = agentStart?.starts[session.paneId ?? '']
   if (
     t.error === 'no-session' &&
@@ -529,12 +535,6 @@ function AgentChat({
     started.kind === session.agentName
   ) {
     return <StartedNotice record={started} showView={showView} />
-  }
-  // The composer under the view shows the card with its buttons; view-only
-  // has none, so it is shown here. Either way, not "no session".
-  if (noSession && p.prompt?.kind === 'trust') {
-    if (!readOnly) return <div className="h-full" />
-    return <div className="flex h-full flex-col justify-end">{viewCard}</div>
   }
   if (t.error && t.entries.length === 0) {
     return (

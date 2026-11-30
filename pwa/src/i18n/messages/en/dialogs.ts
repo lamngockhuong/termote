@@ -81,6 +81,7 @@ export default {
   'dialogs.startAgent.lost':
     'Could not follow the start. Open the terminal to check.',
   'dialogs.startAgent.readyElsewhere': '{agent} is ready in another pane.',
+  'dialogs.startAgent.askingChat': '{agent} is asking you something.',
   'dialogs.startAgent.askingHere':
     '{agent} is asking something in the terminal.',
   'dialogs.startAgent.askingElsewhere':

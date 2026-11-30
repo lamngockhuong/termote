@@ -1750,6 +1750,26 @@ describe('ChatView without an agent', () => {
     expect(screen.getByText('Claude Code is starting…')).toBeTruthy()
   })
 
+  it('shows its trust dialog rather than "starting" while it asks', () => {
+    const p = withStart('claude', 'ready')
+    set({ error: 'no-session' })
+    promptStore.prompt = {
+      promptId: 'p1',
+      kind: 'trust',
+      title: 'Accessing workspace:',
+      options: [{ index: 1, label: 'No, exit' }],
+    }
+    render(
+      <ChatView
+        {...p}
+        readOnly
+        session={{ ...p.session, hasAgent: true, agentName: 'claude' }}
+      />,
+    )
+    expect(screen.queryByText('Claude Code is starting…')).toBeNull()
+    expect(screen.getByText('Accessing workspace:')).toBeInTheDocument()
+  })
+
   it('never says Claude Code is starting once its session has ended', () => {
     const p = withStart('claude', 'ready')
     const running = {

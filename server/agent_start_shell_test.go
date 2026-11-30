@@ -28,6 +28,23 @@ type shellStartFake struct {
 	// line was typed.
 	readSeq            []string
 	reads, readsAtType int
+	// starting: the agent starting in the pane (no session yet), whose
+	// screen is screen
+	starting *AgentSession
+	screen   string
+}
+
+func (f *shellStartFake) StartingAgent(context.Context, string) (AgentSession, bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.starting == nil {
+		return AgentSession{}, false, nil
+	}
+	return *f.starting, true, nil
+}
+
+func (f *shellStartFake) StartingAgentNow(ctx context.Context, paneID string) (AgentSession, bool, error) {
+	return f.StartingAgent(ctx, paneID)
 }
 
 func (f *shellStartFake) ReadTaskText(ctx context.Context, target string, n int) (string, error) {
@@ -72,7 +89,12 @@ func (f *shellStartFake) setAgent(s AgentSession, found bool) {
 	f.session, f.found = s, found
 }
 
-func (f *shellStartFake) Capture(context.Context, string) (string, error)         { return "", nil }
+func (f *shellStartFake) Capture(context.Context, string) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.screen, nil
+}
+
 func (f *shellStartFake) Paste(context.Context, string, string) error             { return nil }
 func (f *shellStartFake) SendKeySequence(context.Context, string, []string) error { return nil }
 
@@ -559,5 +581,33 @@ func TestShellAgentStartNewTabReadErrors(t *testing.T) {
 	}
 	if !slices.Equal(f.typedLines(), []string{shellStartPane + " claude"}) || len(f.interrupts) != 0 {
 		t.Errorf("no text reads: typed %q, interrupts %q", f.typedLines(), f.interrupts)
+	}
+}
+
+// A Claude Code started that shows its trust dialog before it has a session
+// asks the user: blocked, not ready. Any other screen of it is ready.
+func TestShellAgentStartStateTrustDialog(t *testing.T) {
+	trust := fixtureScreen(t, "2.1.332-trust-folder")
+	for _, c := range []struct {
+		name, agent, screen, state string
+	}{
+		{"trust dialog", "claude", trust, "blocked"},
+		{"loading", "claude", "", "ready"},
+		{"another agent starting", "codex", trust, "exited"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			h, _, f := shellStartAPI(t)
+			if status, code := postShellStart(t, h, "claude"); status != http.StatusOK {
+				t.Fatalf("POST = %d %q", status, code)
+			}
+			setShellStartProc(t, c.agent)
+			f.mu.Lock()
+			f.starting = &AgentSession{Agent: c.agent, Starting: true, Target: shellStartPane}
+			f.screen = c.screen
+			f.mu.Unlock()
+			if _, body := getShellStart(t, h); body["state"] != c.state {
+				t.Errorf("GET = %v, want %s", body, c.state)
+			}
+		})
 	}
 }

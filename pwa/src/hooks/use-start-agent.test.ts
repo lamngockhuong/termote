@@ -19,6 +19,8 @@ const english = (key: MessageKey | undefined) => key && tFor('en')(key)
 let postReply: { status: number; body: unknown }
 let getReplies: { status: number; body: unknown }[]
 let requests: { method: string; url: string; body?: string }[]
+// The pane's dialog, as the prompt route answers it
+let promptReply: { status: number; body: unknown }
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), {
@@ -31,12 +33,15 @@ beforeEach(() => {
   postReply = { status: 200, body: { ok: true, state: 'starting' } }
   getReplies = []
   requests = []
+  promptReply = { status: 200, body: { prompt: null } }
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string, init?: RequestInit) => {
       const method = init?.method ?? 'GET'
       requests.push({ method, url, body: init?.body as string | undefined })
       if (method === 'POST') return json(postReply.status, postReply.body)
+      if (url.endsWith('/agent/prompt'))
+        return json(promptReply.status, promptReply.body)
       const r = getReplies.shift() ?? {
         status: 200,
         body: { kind: 'claude', state: 'starting' },
@@ -136,6 +141,42 @@ describe('useStartAgent', () => {
       'Claude Code is asking something in the terminal.',
     )
     expect(result.current.starts[PANE]).toBeUndefined()
+  })
+
+  it('stays in the Chat when the agent asks to trust, answered there', async () => {
+    promptReply = {
+      status: 200,
+      body: {
+        prompt: {
+          promptId: 'p1',
+          kind: 'trust',
+          title: 'Accessing workspace:',
+          options: [{ index: 1, label: 'No, exit' }],
+        },
+      },
+    }
+    const { result, opts } = setup()
+    act(() => result.current.start(PANE, 'claude'))
+    await settle()
+    getReplies = [{ status: 200, body: { kind: 'claude', state: 'blocked' } }]
+    await poll()
+    await settle()
+    expect(opts.showView).toHaveBeenCalledWith('chat')
+    expect(opts.showView).not.toHaveBeenCalledWith('terminal')
+    expect(opts.notify).toHaveBeenCalledWith(
+      'Claude Code is asking you something.',
+    )
+  })
+
+  it('opens the terminal when the dialog cannot be read', async () => {
+    promptReply = { status: 500, body: { error: 'x' } }
+    const { result, opts } = setup()
+    act(() => result.current.start(PANE, 'claude'))
+    await settle()
+    getReplies = [{ status: 200, body: { kind: 'claude', state: 'blocked' } }]
+    await poll()
+    await settle()
+    expect(opts.showView).toHaveBeenCalledWith('terminal')
   })
 
   it('warns, with a way to the terminal, when the agent did not start', async () => {

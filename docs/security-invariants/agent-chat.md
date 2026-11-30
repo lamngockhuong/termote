@@ -409,7 +409,10 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   lock (`lockPaneFor`) and re-reads it fresh (`sessionNowFor`, a `findStartingSessionNow` walk with the
   process in the foreground) only for a `trust` record, the same process (`sameAgent`: PID and start
   time) as when the card was read. `message`, `interrupt`, `submit-draft` and the rest call
-  `sessionNow`, which never returns a starting agent, so nothing else is sent to it. The option is reached with Up or Down one row at a time,
+  `sessionNow`, which never returns a starting agent, so nothing else is sent to it. A start from the
+  Chat (`agent/start`) reads such an agent showing its trust dialog as `blocked` (`trustWaits`: the
+  starting agent of that kind and a `trust` card on its screen; Herdr reports its own `blocked`), and
+  the PWA then stays in the Chat when the prompt route returns a `trust` card, else opens the terminal. The option is reached with Up or Down one row at a time,
   each seen on the screen with the pointer there on the same dialog before the next key
   (`arrowSelect`, `movePointer`), then Enter: Claude Code takes no digit there, and Codex picks some
   options at once on their digit and only moves to others. The option that trusts (`grants`: the

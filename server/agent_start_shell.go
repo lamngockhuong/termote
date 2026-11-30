@@ -228,7 +228,7 @@ var shellStartProc = func(rootPID int) (string, bool) {
 
 // AgentStartState reads the pane as it is now: the agent started is ready
 // once its process runs there in the foreground, blocked when its status
-// says so; the pane showing only its shell again agentStartSettle after the
+// says so or, before it has a session, it shows its trust dialog; the pane showing only its shell again agentStartSettle after the
 // line was typed, with no agent seen, or another agent there, is exited.
 // Each read gets its own agentStartCallTimeout.
 func (s shellStarter) AgentStartState(ctx context.Context, paneID, _, kind string, elapsed time.Duration) (string, error) {
@@ -252,6 +252,11 @@ func (s shellStarter) AgentStartState(ctx context.Context, paneID, _, kind strin
 	case found:
 		return startReady, nil
 	}
+	// Its trust dialog at start, before it has a session: it asks the user
+	// (answered from the Chat), it is not ready.
+	if s.trustWaits(ctx, paneID, kind) {
+		return startBlocked, nil
+	}
 	var pid int
 	var idle bool
 	err = callStep(ctx, func(ctx context.Context) (err error) {
@@ -274,6 +279,32 @@ func (s shellStarter) AgentStartState(ctx context.Context, paneID, _, kind strin
 		return startExited, nil
 	}
 	return startStarting, nil
+}
+
+// trustWaits: the agent of kind starting in the pane (no session yet) shows
+// its trust dialog at start.
+func (s shellStarter) trustWaits(ctx context.Context, paneID, kind string) bool {
+	sl, ok := s.wr.(startingAgentLocator)
+	if !ok {
+		return false
+	}
+	var st AgentSession
+	var starting bool
+	if err := callStep(ctx, func(ctx context.Context) (err error) {
+		st, starting, err = sl.StartingAgentNow(ctx, paneID)
+		return err
+	}); err != nil || !starting || st.Agent != kind {
+		return false
+	}
+	var screen string
+	if err := callStep(ctx, func(ctx context.Context) (err error) {
+		screen, err = s.wr.Capture(ctx, st.Target)
+		return err
+	}); err != nil {
+		return false
+	}
+	p := readAgentScreen(kind, screen).prompt
+	return p != nil && p.Kind == "trust"
 }
 
 // callStep runs one backend call of a start with its own timeout. A call
