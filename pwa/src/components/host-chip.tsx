@@ -52,8 +52,12 @@ interface Props {
 // header's session tabs need the room. Every value is in its tooltip and
 // accessible name, and in the sheet it opens. Nothing when the server gave
 // nothing to show.
-export function HostChip({ stats, isMobile, crowded, onOpen }: Props) {
-  const { t } = useT()
+type T = ReturnType<typeof useT>['t']
+
+// What the chip says about the host: its level (the worst of CPU, RAM and
+// the battery), every value for a label, and the one value it shows. Null
+// when the server gave nothing to show.
+export function hostSummary(stats: HostStats, t: T) {
   const parts = hostParts(stats)
   const b = stats.battery
   if (parts.length === 0 && !b) return null
@@ -81,10 +85,17 @@ export function HostChip({ stats, isMobile, crowded, onOpen }: Props) {
         { percent: hostPercent(b.percent) },
       ),
     )
-  const all = values.join(', ')
   // Without CPU and RAM there is a battery (else nothing was returned above)
   const showBattery =
     !top || (!!battLevel && RANK[battLevel] > RANK[hostLevel(top.percent)])
+  return { level, all: values.join(', '), top, battery: b, showBattery }
+}
+
+export function HostChip({ stats, isMobile, crowded, onOpen }: Props) {
+  const { t } = useT()
+  const summary = hostSummary(stats, t)
+  if (!summary) return null
+  const { level, all, top, battery: b, showBattery } = summary
   const BatteryIcon = b?.charging
     ? BatteryCharging
     : b && b.percent <= 20
@@ -108,7 +119,7 @@ export function HostChip({ stats, isMobile, crowded, onOpen }: Props) {
         ) : (
           <>
             <Gauge aria-hidden="true" className="size-3.5" />
-            {hostPercent(top.percent, top.approx)}
+            {top && hostPercent(top.percent, top.approx)}
           </>
         )}
       </span>

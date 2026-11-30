@@ -39,6 +39,7 @@ import {
   type GroupKind,
   groupNoun as groupNounOf,
 } from './components/group-dialog'
+import { HeaderStatusMenu } from './components/header-status-menu'
 import { HelpModal } from './components/help-modal'
 import { HeaderHostChip } from './components/host-chip'
 import { KeyboardToolbar } from './components/keyboard-toolbar'
@@ -2632,35 +2633,47 @@ export default function App({
             paneMenu={rail ? undefined : paneMenu}
             toolbar={rail ? 'right' : 'header'}
             hostChip={
-              <HeaderHostChip
-                enabled={settings.showHostChip}
-                isMobile={isMobile}
-                crowded={
-                  settings.showUsageChip &&
-                  !!activeSession.hasAgent &&
-                  !!activeSession.paneId
-                }
-              />
+              // A phone has them all behind one button (usageChip)
+              isMobile ? undefined : (
+                <HeaderHostChip
+                  enabled={settings.showHostChip}
+                  isMobile={isMobile}
+                  crowded={
+                    settings.showUsageChip &&
+                    !!activeSession.hasAgent &&
+                    !!activeSession.paneId
+                  }
+                />
+              )
             }
             usageChip={
-              <>
-                {/* Without a sidebar (a phone, a focus window) the plan
-                    limits sit here */}
-                {(isMobile || focus) && (
-                  <PlanLimitsChip
-                    variant="header"
-                    pollInterval={settings.pollInterval * 1000}
-                  />
-                )}
-                <HeaderUsageChip
+              isMobile ? (
+                <HeaderStatusMenu
                   paneId={activeSession.paneId}
                   hasAgent={activeSession.hasAgent}
-                  enabled={settings.showUsageChip}
                   pollInterval={settings.pollInterval * 1000}
-                  isMobile={isMobile}
-                  onOpen={openOverviewOn}
+                  onOpenPane={openOverviewOn}
                 />
-              </>
+              ) : (
+                <>
+                  {/* Without a sidebar (a focus window) the plan limits sit
+                    here */}
+                  {focus && (
+                    <PlanLimitsChip
+                      variant="header"
+                      pollInterval={settings.pollInterval * 1000}
+                    />
+                  )}
+                  <HeaderUsageChip
+                    paneId={activeSession.paneId}
+                    hasAgent={activeSession.hasAgent}
+                    enabled={settings.showUsageChip}
+                    pollInterval={settings.pollInterval * 1000}
+                    isMobile={isMobile}
+                    onOpen={openOverviewOn}
+                  />
+                </>
+              )
             }
             viewPanelId={viewPanelId}
             panelViews={panelViews}

@@ -517,8 +517,9 @@ trong số đó là orchestrator.
 - [ ] Thanh tiêu đề có chip máy chủ, trên mọi màn hình chỉ hiện một giá trị kèm biểu tượng: đồng hồ
       đo với giá trị cao hơn trong CPU và RAM, hoặc pin khi pin là phần đáng lo nhất; đưa chuột vào
       thì hiện đủ (`Máy chủ: CPU 23%, RAM 61%, pin 84%`), và các tab phiên vẫn đủ chỗ
-- [ ] Điện thoại, trong pane đang chạy agent (có chip mức dùng của agent): ở 360 px cả hai chip vừa
-      và nút ⋯ vẫn đủ; dưới 360 px (320 px) chip máy chủ ẩn đi, và hiện lại ở pane khác
+- [ ] Điện thoại: chip máy chủ, chip mức dùng của agent và chip giới hạn gói gộp thành một nút đồng
+      hồ, chấm màu theo mức đầy nhất; bấm vào thì khung mở ra nằm trọn trong màn hình, có dòng Máy
+      chủ (mở sheet Máy chủ), dòng Pane này (mở tổng quan ở thẻ của pane) và giới hạn gói; nút ⋯ vẫn đủ
 - [ ] Bấm chip: sheet Máy chủ hiện phạm vi ("Máy này"), đường CPU và bộ nhớ lấp dần từ phải qua 15
       phút, tải 1/5/15, và thanh đo cho bộ nhớ, swap (khi có), ổ đĩa và pin
 - [ ] macOS: số liệu lệch không quá vài % so với Activity Monitor, bộ nhớ ghi là ước tính (`~`), pin

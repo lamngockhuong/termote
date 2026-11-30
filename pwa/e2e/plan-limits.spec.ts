@@ -94,10 +94,20 @@ test.describe('plan limits on a desktop', () => {
 test.describe('plan limits on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
 
-  test('sit in the header', async ({ page }) => {
+  test('sit behind the header status button, inside the screen', async ({ page }) => {
     await open(page)
-    await expect(chip(page)).toBeVisible()
-    await chip(page).click()
-    await expect(popover(page)).toContainText('Weekly · Opus')
+    // One button for the host, the pane's usage and the plan limits
+    await expect(chip(page)).toHaveCount(0)
+    const button = page.getByTestId('header-status-menu')
+    await expect(button).toBeVisible()
+    await button.click()
+    const pop = page.getByRole('dialog', { name: 'Status' })
+    await expect(pop).toContainText('Weekly · Opus')
+    const box = await pop.boundingBox()
+    expect(box?.x).toBeGreaterThanOrEqual(0)
+    expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(390)
+    await page.keyboard.press('Escape')
+    await expect(pop).toBeHidden()
+    await expect(button).toBeFocused()
   })
 })

@@ -531,8 +531,9 @@ orchestrator.
 - [ ] Header shows the Host chip, one value behind an icon on every screen: a gauge with the higher
       of CPU and RAM, or the battery when it is the worst part; hovering it shows every value
       (`Host: CPU 23%, RAM 61%, battery 84%`), and the session tabs keep their room
-- [ ] Phone, in a pane running an agent (agent usage chip shown): at 360 px both chips fit and the ⋯
-      menu stays whole; below 360 px (320 px) the Host chip hides, and shows again in another pane
+- [ ] Phone: the Host, agent usage and plan limits chips are one gauge button, its dot coloured by
+      the fullest; tap it for a popover inside the screen with a Host row (opens the Host sheet), a
+      This pane row (opens the overview on its card) and the plan limits; the ⋯ menu stays whole
 - [ ] Tap the chip: the Host sheet shows the scope ("This machine"), CPU and memory lines filling
       from the right over 15 minutes, load 1/5/15, and meters for memory, swap (when there is
       some), disk and battery

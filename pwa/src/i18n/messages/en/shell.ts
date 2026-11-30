@@ -439,6 +439,11 @@ export default {
     'An agent proposes {count} settings changes',
   'shell.settingsProposal.view': 'Review',
   'shell.settingsProposal.dismiss': 'Dismiss',
+  // A phone's one button for the host, agent usage and plan limits
+  // (components/header-status-menu.tsx)
+  'shell.statusMenu.title': 'Status',
+  'shell.statusMenu.label': 'Status: {summary}',
+  'shell.statusMenu.pane': 'This pane',
   'shell.planLimits.title': 'Plan limits',
   'shell.planLimits.chipLabel': 'Plan limits: {summary}',
   'shell.planLimits.chipPartUsed': '{agent} {window} {percent} used',

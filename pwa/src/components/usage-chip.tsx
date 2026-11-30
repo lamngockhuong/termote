@@ -84,6 +84,28 @@ export function usageParts(
   return parts
 }
 
+type T = ReturnType<typeof useT>['t']
+
+// What the chip says about its parts: the level of the fuller one, the
+// text it shows ("ctx 72% · 7d 95%") and the text read aloud.
+export function usageSummary(parts: Part[], t: T) {
+  const level = usageLevel(Math.max(...parts.map((p) => p.used)))
+  const shown = (p: Part) =>
+    p.left
+      ? t('shell.accounts.left', { percent: percentLabel(p.percent) })
+      : percentLabel(p.percent, p.exact)
+  const text = parts.map((p) => `${p.name} ${shown(p)}`).join(' · ')
+  const spoken = parts
+    .map((p) =>
+      t(p.kind === 'context' ? 'shell.usage.context' : 'shell.usage.limit', {
+        name: p.name,
+        percent: shown(p),
+      }),
+    )
+    .join(', ')
+  return { level, text, spoken }
+}
+
 interface Props {
   pane: OverviewPane | undefined
   accounts: readonly OverviewAccount[]
@@ -100,23 +122,10 @@ export function UsageChip({ pane, accounts, isMobile, onOpen }: Props) {
   const { settings } = useSettings()
   const all = usageParts(pane, accounts, Date.now(), settings.planLimitsMode)
   if (all.length === 0) return null
-  const parts = isMobile
-    ? [all.reduce((a, b) => (b.used > a.used ? b : a))]
-    : all
-  const level = usageLevel(Math.max(...parts.map((p) => p.used)))
-  const shown = (p: Part) =>
-    p.left
-      ? t('shell.accounts.left', { percent: percentLabel(p.percent) })
-      : percentLabel(p.percent, p.exact)
-  const text = parts.map((p) => `${p.name} ${shown(p)}`).join(' · ')
-  const spoken = parts
-    .map((p) =>
-      t(p.kind === 'context' ? 'shell.usage.context' : 'shell.usage.limit', {
-        name: p.name,
-        percent: shown(p),
-      }),
-    )
-    .join(', ')
+  const { level, text, spoken } = usageSummary(
+    isMobile ? [all.reduce((a, b) => (b.used > a.used ? b : a))] : all,
+    t,
+  )
   // The frame and size of the view switcher beside it, so both line up
   const frame = `flex shrink-0 rounded-control border bg-surface p-0.5 ui-native:rounded-full ui-native:border-0 ${LEVEL_CHIP[level]}`
   const inner =
