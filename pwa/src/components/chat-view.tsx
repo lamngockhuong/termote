@@ -11,6 +11,7 @@ import {
 import type { ViewProps } from '../app-views'
 import {
   agentLabel,
+  chatAgent,
   chatInputAgent,
   queueShownAgent,
   subagentAgent,
@@ -30,7 +31,7 @@ import { useResumeSession } from '../hooks/use-resume-session'
 import type { StartRecord } from '../hooks/use-start-agent'
 import { useT } from '../i18n/i18n-context'
 import { toAgentStatus } from '../types/session'
-import { canResumeHere, canStartAgent } from '../utils/agent-start'
+import { canResumeHere, canStartAgent, paneCommand } from '../utils/agent-start'
 import { selectionText } from '../utils/chat-quote'
 import { setChatSelection } from '../utils/chat-selection'
 import type { LineMark } from '../utils/file-position'
@@ -108,8 +109,30 @@ function firstOnScreen(list: Element) {
 }
 
 export function ChatView(props: ViewProps) {
-  if (!props.session.hasAgent) return <NoAgentChat {...props} />
+  if (!props.session.hasAgent) {
+    if (props.chatHeld) return <HeldChat {...props} />
+    return <NoAgentChat {...props} />
+  }
   return <AgentChat {...props} />
+}
+
+// The Chat held while the snapshot catches up with an agent's start or exit
+// (useChatHold): no start buttons, no "no agent" yet. A start names the
+// agent the pane runs when its command is one (a Claude Code installed
+// through npm runs as node); an exit, whose command may still read as the
+// agent, gets the neutral line.
+function HeldChat({ session, chatHeld }: ViewProps) {
+  const { t } = useT()
+  const command = paneCommand(session)
+  return (
+    <Centered>
+      <p role="status">
+        {chatHeld === 'starting' && chatAgent(command)
+          ? t('chat.view.starting', { agent: agentLabel(command) })
+          : t('chat.view.switching')}
+      </p>
+    </Centered>
+  )
 }
 
 // A pane with no agent (yet): start one, follow the start, or say there is

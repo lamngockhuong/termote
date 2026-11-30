@@ -19,6 +19,7 @@ export default {
   'chat.view.codexStarted':
     'Codex đang chạy. Hãy gõ tin nhắn đầu tiên trong terminal; các tin nhắn sau sẽ hiện trong Chat.',
   'chat.view.starting': 'Đang khởi động {agent}…',
+  'chat.view.switching': 'Chờ một chút…',
   'chat.view.outside': 'File này nằm ngoài thư mục của pane',
   'chat.view.loading': 'Đang tải cuộc trò chuyện…',
   'chat.view.noSession': 'Không thấy phiên {agent} nào trong pane này.',

@@ -13,6 +13,7 @@ import {
   availableViews,
   CHANGES_VIEW_ID,
   CHAT_VIEW_ID,
+  chatAvailable,
   FILES_VIEW_ID,
   type FileWindowTarget,
   type NotifyOptions,
@@ -96,6 +97,7 @@ import { setupRunText, setupRunTone } from './components/worktree-setup-status'
 import { useTheme } from './contexts/theme-context'
 import { useAgentNotifications } from './hooks/use-agent-notifications'
 import { useAppBadge } from './hooks/use-app-badge'
+import { useChatHold } from './hooks/use-chat-hold'
 import { useCommandHistory } from './hooks/use-command-history'
 import { useExitTransition } from './hooks/use-exit-transition'
 import {
@@ -892,9 +894,25 @@ export default function App({
     showView,
     notify,
   })
+  const viewPaneId = activeSession.paneId ?? activeSession.id
+  // The Chat stays a moment after its condition drops (an agent starting or
+  // quitting), the snapshot read again meanwhile: neither the switcher's
+  // Chat button nor a reader on the Chat goes back to the terminal for it
+  const chatNow = chatAvailable({
+    mux,
+    session: activeSession,
+    readOnly,
+    agentStart,
+  })
+  const chatHeld = useChatHold(
+    viewPaneId,
+    chatNow,
+    !!activeSession.hasAgent,
+    refreshLayout,
+  )
   const viewContext: ViewContext = useMemo(
-    () => ({ mux, session: activeSession, readOnly, agentStart }),
-    [mux, activeSession, readOnly, agentStart],
+    () => ({ mux, session: activeSession, readOnly, agentStart, chatHeld }),
+    [mux, activeSession, readOnly, agentStart, chatHeld],
   )
   // Tasks turned off in Settings: its button, command and welcome line go
   const tasksHidden = settings.showTasksView === false
@@ -936,7 +954,6 @@ export default function App({
   // Each pane comes back on the view (and side panel) it was left on; one
   // never shown opens on the terminal. Before paint, so the previous pane's
   // view never flashes on the new one.
-  const viewPaneId = activeSession.paneId ?? activeSession.id
   const viewPaneRef = useRef(viewPaneId)
   // The view a link asked for a pane not on screen yet: a focus window
   // keeps no pane view to find it in once the pane shows

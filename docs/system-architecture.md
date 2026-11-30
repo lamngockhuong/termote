@@ -630,6 +630,15 @@ nothing runs headless. Both agents take a message and a dialog answer under the 
 (`agentScreenReaders`: `agent_claude_prompt.go`, `agent_codex_prompt.go`); `commands` lists
 Claude Code's custom commands and skills, or Codex's skills (see Custom commands below).
 
+The snapshot lags an agent's start and exit: on tmux a pane's process walk is cached for 3 s
+(`agentTreeTTL`), so a Claude Code that just started runs before its agent is reported; on Herdr
+the foreground process name is cached for 5 s (`herdrProcFresh`), so one that just quit still
+names the pane's process while its agent is gone. Neither moment offers the Chat (the pane runs
+no agent and no shell to start one in), so a pane that offered it keeps offering it for
+`CHAT_HOLD_MS` (6 s, `pwa/src/hooks/use-chat-hold.ts`), reading the snapshot every second
+meanwhile. The Chat shows a neutral line until the snapshot catches up; a hold never carries over
+to another pane.
+
 **Finding the session.** Herdr reports the session id itself (`agent_session` on the pane;
 `herdr integration install claude` must have been run). Herdr does not expose the pane's
 process, so there is no start-time check, and the transcript is looked up in the config dir of

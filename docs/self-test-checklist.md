@@ -58,6 +58,9 @@ Manual testing checklist for Termote features before release.
 - [ ] Desktop, a tab of 2 panes side by side: leave pane 2 on the Chat view, go back to the terminal
       on pane 1, then click pane 2: its terminal takes the focus and the Chat view stays closed
 - [ ] Agent status badge changes within one `pollInterval` after `herdr` reports a status change
+- [ ] Desktop, Terminal view shown: start `claude` in a pane, then quit it with `/exit`: the Chat
+      button never leaves the header; read from the Chat, `/exit` stays on the Chat view and ends
+      on the start panel
 - [ ] Typing from the PWA lands in the correct order in the Herdr pane (no interleaving)
 - [ ] Font buttons, fit switch off: 14 shows as before; each step up makes the text 1px larger,
       and a pane larger than the screen can be dragged both ways on a phone

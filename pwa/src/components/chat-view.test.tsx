@@ -1752,6 +1752,73 @@ describe('ChatView without an agent', () => {
     ).toBeTruthy()
   })
 
+  it('holds the Chat with the agent starting while the pane runs it', () => {
+    render(
+      <ChatView
+        {...idle}
+        chatHeld="starting"
+        session={{
+          ...idle.session,
+          panes: [
+            { id: 'w1:p1', label: '', hasAgent: false, command: 'claude' },
+          ],
+        }}
+      />,
+    )
+    expect(screen.getByRole('status').textContent).toBe(
+      'Claude Code is starting…',
+    )
+    // Neither the start buttons nor "no agent" while held
+    expect(screen.queryByRole('button', { name: 'Claude Code' })).toBeNull()
+    expect(screen.queryByText('No agent runs in this pane.')).toBeNull()
+  })
+
+  it('holds the Chat with the neutral line for another command', () => {
+    render(
+      <ChatView
+        {...idle}
+        chatHeld="starting"
+        session={{
+          ...idle.session,
+          panes: [{ id: 'w1:p1', label: '', hasAgent: false, command: 'node' }],
+        }}
+      />,
+    )
+    expect(screen.getByRole('status').textContent).toBe('One moment…')
+  })
+
+  it('holds the Chat with the neutral line while an agent quits', () => {
+    // The command still reads as the agent that is leaving
+    render(
+      <ChatView
+        {...idle}
+        chatHeld="leaving"
+        session={{
+          ...idle.session,
+          panes: [
+            { id: 'w1:p1', label: '', hasAgent: false, command: 'claude' },
+          ],
+        }}
+      />,
+    )
+    expect(screen.getByRole('status').textContent).toBe('One moment…')
+  })
+
+  it('shows the agent, not the hold, once the snapshot has it', () => {
+    set({ error: 'no-session' })
+    render(
+      <ChatView
+        {...idle}
+        chatHeld="starting"
+        session={{ ...idle.session, hasAgent: true, agentName: 'claude' }}
+      />,
+    )
+    expect(screen.queryByText('One moment…')).toBeNull()
+    expect(
+      screen.getByText('No Claude Code session found in this pane.'),
+    ).toBeTruthy()
+  })
+
   it('offers nothing on a pane running something else', () => {
     render(
       <ChatView
