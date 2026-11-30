@@ -73,6 +73,7 @@ export default {
   'dialogs.startAgent.lost':
     'Mất dấu quá trình khởi động. Hãy mở terminal để kiểm tra.',
   'dialogs.startAgent.readyElsewhere': '{agent} đã sẵn sàng ở một pane khác.',
+  'dialogs.startAgent.askingChat': '{agent} đang hỏi bạn.',
   'dialogs.startAgent.askingHere': '{agent} đang hỏi bạn trong terminal.',
   'dialogs.startAgent.askingElsewhere':
     '{agent} đang hỏi bạn trong terminal của một pane khác.',

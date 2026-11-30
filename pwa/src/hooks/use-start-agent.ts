@@ -3,10 +3,11 @@ import type { NotifyOptions } from '../app-views'
 import { agentLabel } from '../chat-agents'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
-import { TERMINAL_VIEW_ID } from '../view-ids'
+import { CHAT_VIEW_ID, TERMINAL_VIEW_ID } from '../view-ids'
 import {
   type AgentStartState,
   agentStartState,
+  fetchAgentPrompt,
   RequestError,
   type StartAgentKind,
   startAgent,
@@ -162,7 +163,7 @@ export function useStartAgent(opts: StartAgentOptions): AgentStartControl {
 
   const onState = useCallback(
     (paneId: string, kind: StartAgentKind, state: AgentStartState) => {
-      const { activePaneId, showView, notify } = optsRef.current
+      const { activePaneId, notify } = optsRef.current
       const here = paneId === activePaneId
       const t = tRef.current
       const vars = { agent: agentLabel(kind) }
@@ -175,12 +176,24 @@ export function useStartAgent(opts: StartAgentOptions): AgentStartControl {
           return
         case 'blocked':
           put(paneId, undefined)
-          if (here) {
-            showView(TERMINAL_VIEW_ID)
-            notify(t('dialogs.startAgent.askingHere', vars))
-          } else {
+          if (!here) {
             notify(t('dialogs.startAgent.askingElsewhere', vars))
+            return
           }
+          // A trust dialog at start is answered from the Chat; any other
+          // question needs the terminal.
+          void trustAsked(paneId).then((trust) => {
+            const { showView: show, notify: say } = optsRef.current
+            show(trust ? CHAT_VIEW_ID : TERMINAL_VIEW_ID)
+            say(
+              tRef.current(
+                trust
+                  ? 'dialogs.startAgent.askingChat'
+                  : 'dialogs.startAgent.askingHere',
+                vars,
+              ),
+            )
+          })
           return
         default:
           put(paneId, undefined)
@@ -289,4 +302,13 @@ export function useStartAgent(opts: StartAgentOptions): AgentStartControl {
   }, [unseenKey, put])
 
   return useMemo(() => ({ starts, start }), [starts, start])
+}
+
+// trustAsked: the pane shows its agent's trust dialog at start, answerable
+// as a card (a failed read is not one).
+function trustAsked(paneId: string): Promise<boolean> {
+  return fetchAgentPrompt(paneId).then(
+    (r) => r.prompt?.kind === 'trust',
+    () => false,
+  )
 }
