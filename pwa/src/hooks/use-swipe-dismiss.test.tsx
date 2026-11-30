@@ -93,6 +93,12 @@ describe('useSwipeDismiss', () => {
     fireEvent.click(card)
     fireEvent.click(card)
     expect(onTap.mock.calls).toEqual([[true], [false]])
+    // A drag the browser cancelled leaves no drag for the next click (a key)
+    press(card)
+    move(card, 0, -10)
+    fireEvent.pointerCancel(card, { pointerId: 1, clientX: 0, clientY: -10 })
+    fireEvent.click(card)
+    expect(onTap).toHaveBeenLastCalledWith(false)
     // A finger that barely moved still taps
     press(card)
     move(card, 2, -3)

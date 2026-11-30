@@ -372,4 +372,22 @@ describe('usePushSubscription', () => {
     await act(async () => vi.advanceTimersByTime(MODE_RETRY_MS * 2))
     expect(sub.repairPushSubscription).toHaveBeenCalledTimes(1)
   })
+
+  it('sends a repair only once the one before it was answered', async () => {
+    const first = deferred<boolean>()
+    sub.repairPushSubscription.mockReturnValueOnce(first.promise)
+    const { rerender } = setup(true, true, 'always')
+    await waitFor(() =>
+      expect(sub.repairPushSubscription).toHaveBeenCalledTimes(1),
+    )
+    // The mode changes while the first is under way
+    rerender({ available: true, enabled: true, notifyDone: 'long' })
+    await act(async () => {})
+    expect(sub.repairPushSubscription).toHaveBeenCalledTimes(1)
+    await act(async () => first.resolve(true))
+    await waitFor(() =>
+      expect(sub.repairPushSubscription).toHaveBeenCalledTimes(2),
+    )
+    expect(sentMode(sub.repairPushSubscription)).toBe('long')
+  })
 })

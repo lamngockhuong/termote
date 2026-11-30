@@ -7,6 +7,8 @@ import {
   BANNER_EXIT_MS,
   BANNER_FADE_MS,
   BANNER_HOLD_MS,
+  BANNER_QUEUE_MAX,
+  BANNER_QUEUED_HOLD_MS,
 } from './agent-banner'
 import { Toast } from './toast'
 
@@ -177,23 +179,34 @@ describe('AgentBanner', () => {
     expect(banner()).toHaveAttribute('data-phase', 'exit')
   })
 
-  it('replaces a banner with the next one after it leaves', () => {
+  it('shows alerts that come while one shows in turn, none lost', () => {
     setup()
-    const first = notice()
-    const second = notice()
-    const third = notice()
+    const [first, second, third] = [notice(), notice(), notice()]
     tell(first)
     pass(BANNER_ENTER_MS)
-    tell(second)
-    tell(third)
-    // The first leaves; only the newest waits
+    expect(tell(second)).toBe(true)
+    expect(tell(third)).toBe(true)
+    // Others wait: the one showing stays a shorter while
+    expect(banner()).toHaveAttribute('data-phase', 'shown')
+    pass(BANNER_QUEUED_HOLD_MS)
     expect(banner()).toHaveAttribute('data-phase', 'exit')
     expect(card()).toHaveAccessibleName(new RegExp(first.detail))
     pass(BANNER_EXIT_MS)
-    expect(banner()).toHaveAttribute('data-phase', 'enter')
+    expect(card()).toHaveAccessibleName(new RegExp(second.detail))
+    pass(BANNER_ENTER_MS, BANNER_QUEUED_HOLD_MS, BANNER_EXIT_MS)
     expect(card()).toHaveAccessibleName(new RegExp(third.detail))
-    pass(BANNER_ENTER_MS, BANNER_HOLD_MS, BANNER_EXIT_MS)
+    // The last one alone again: its full time
+    pass(BANNER_ENTER_MS, BANNER_QUEUED_HOLD_MS)
+    expect(banner()).toHaveAttribute('data-phase', 'shown')
+    pass(BANNER_HOLD_MS - BANNER_QUEUED_HOLD_MS, BANNER_EXIT_MS)
     expect(banner()).toBeNull()
+  })
+
+  it('refuses an alert past the queue, so its caller notifies', () => {
+    setup()
+    tell(notice())
+    for (let i = 0; i < BANNER_QUEUE_MAX; i++) expect(tell(notice())).toBe(true)
+    expect(tell(notice())).toBe(false)
   })
 
   it('only fades with reduced motion', () => {

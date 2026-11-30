@@ -61,6 +61,8 @@ export function useSwipeDismiss({
     if (d?.id !== e.pointerId) return
     drag.current = null
     setOffset(null)
+    // A cancelled press ends in no click: nothing is left for the next one
+    if (!release) dragged.current = false
     const { x, y } = pull(e, d)
     if (!release || Math.max(Math.abs(x), -y) < SWIPE_PX) return
     onSwipe(Math.abs(x) > -y ? { x: x * FLING, y: 0 } : { x: 0, y: y * FLING })

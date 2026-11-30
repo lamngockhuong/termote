@@ -26,6 +26,10 @@ export const BANNER_ENTER_MS = 550
 export const BANNER_HOLD_MS = 3600
 export const BANNER_EXIT_MS = 800
 export const BANNER_FADE_MS = 160
+// While others wait, the one showing stays this long instead (ms)
+export const BANNER_QUEUED_HOLD_MS = 1500
+// Alerts that wait their turn; one more is refused, so its caller notifies
+export const BANNER_QUEUE_MAX = 3
 // Between the header's bottom and the banner (px)
 const BANNER_GAP_PX = 12
 
@@ -74,7 +78,9 @@ function headerBottom(): number | null {
 // the page is on screen: a drop falls from the header and spreads into a
 // card (components fed by utils/agent-banner.ts). A tap opens the pane, a
 // swipe up or the close button dismisses it; it leaves by itself after
-// BANNER_HOLD_MS, held while the finger is on it. A new alert replaces it.
+// BANNER_HOLD_MS, held while the finger is on it. Alerts that come while it
+// shows wait their turn (BANNER_QUEUE_MAX), each told shown only because it
+// will show; the one showing then stays BANNER_QUEUED_HOLD_MS.
 // It shows in the top layer (Popover API), inside an open modal dialog when
 // there is one; without the Popover API it shows nothing and says so.
 export function AgentBanner({
@@ -89,8 +95,9 @@ export function AgentBanner({
     shownRef.current = next
     setShownState(next)
   }, [])
-  // The newest alert that came while one was showing
-  const pendingRef = useRef<AgentBannerNotice | null>(null)
+  // The alerts that came while one was showing, oldest first, and how many
+  const queueRef = useRef<AgentBannerNotice[]>([])
+  const [waiting, setWaiting] = useState(0)
   const idRef = useRef(0)
   const popRef = useRef<HTMLDivElement>(null)
   const cardRef = useRef<HTMLDivElement>(null)
@@ -123,12 +130,14 @@ export function AgentBanner({
           setShown({ notice, id: ++idRef.current, phase: 'enter' })
           return true
         }
-        // The one showing leaves first; only the newest waits
-        pendingRef.current = notice
-        leave()
+        // It waits its turn; past the queue's room it is refused, and its
+        // caller notifies instead, so no alert is lost
+        if (queueRef.current.length >= BANNER_QUEUE_MAX) return false
+        queueRef.current.push(notice)
+        setWaiting(queueRef.current.length)
         return true
       }),
-    [leave, setShown],
+    [setShown],
   )
 
   // Each phase's time: in, held while touched, out, then the next one.
@@ -150,13 +159,16 @@ export function AgentBanner({
     }
     if (phase === 'shown') {
       if (held) return
-      const timer = setTimeout(() => leave(), BANNER_HOLD_MS)
+      const timer = setTimeout(
+        () => leave(),
+        waiting > 0 ? BANNER_QUEUED_HOLD_MS : BANNER_HOLD_MS,
+      )
       return () => clearTimeout(timer)
     }
     const timer = setTimeout(
       () => {
-        const next = pendingRef.current
-        pendingRef.current = null
+        const next = queueRef.current.shift()
+        setWaiting(queueRef.current.length)
         setShown(
           next ? { notice: next, id: ++idRef.current, phase: 'enter' } : null,
         )
@@ -164,7 +176,7 @@ export function AgentBanner({
       quick || fast ? BANNER_FADE_MS : BANNER_EXIT_MS,
     )
     return () => clearTimeout(timer)
-  }, [shown?.id, phase, fast, held, leave, setShown])
+  }, [shown?.id, phase, fast, held, waiting > 0, leave, setShown])
 
   // Where it shows while it does: in the dialog on top, under the header.
   const showing = shown !== null
@@ -175,7 +187,19 @@ export function AgentBanner({
       setTop(headerBottom())
     }
     place()
-    const watch = new MutationObserver(place)
+    // A dialog opening or closing moves it at once; anything else added or
+    // removed (a terminal writing, a dialog unmounted) at most once a frame
+    let frame = 0
+    const watch = new MutationObserver((records) => {
+      if (records.some((r) => r.type === 'attributes')) {
+        place()
+        return
+      }
+      frame ||= requestAnimationFrame(() => {
+        frame = 0
+        place()
+      })
+    })
     watch.observe(document.body, {
       subtree: true,
       childList: true,
@@ -185,6 +209,7 @@ export function AgentBanner({
     window.addEventListener('resize', place)
     return () => {
       watch.disconnect()
+      cancelAnimationFrame(frame)
       window.removeEventListener('resize', place)
     }
   }, [showing])

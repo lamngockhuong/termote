@@ -61,8 +61,9 @@ export function usePushSubscription({
   const lastRepairRef = useRef(0)
   // A newer run makes an older one's answer stale.
   const runRef = useRef(0)
-  // The subscribe a click started: a repair waits for it rather than
-  // subscribing a second time outside the gesture.
+  // The subscribe a click started, the removal, or the last repair: a
+  // repair waits for it, rather than subscribing a second time outside the
+  // gesture or racing the request before it.
   const pendingRef = useRef<Promise<unknown>>(Promise.resolve())
   // Clicks that turned it on, to tell whether one came during a removal.
   const enablesRef = useRef(0)
@@ -93,13 +94,22 @@ export function usePushSubscription({
   const repair = useCallback(async () => {
     const run = ++runRef.current
     lastRepairRef.current = Date.now()
+    // One request after the other: a repair under way (a mode changed
+    // during it) reaches the server before this one, never after it.
+    const before = pendingRef.current
+    let finish = () => {}
+    pendingRef.current = new Promise<void>((resolve) => {
+      finish = resolve
+    })
     let ok = false
     try {
-      await pendingRef.current
+      await before.catch(() => {})
       const { reg, key, worker } = await readAhead()
       ok = worker && (await repairPushSubscription(reg, key, doneMode))
     } catch {
       // No registration or key: not active
+    } finally {
+      finish()
     }
     if (run !== runRef.current) return
     setPushActive(ok)
