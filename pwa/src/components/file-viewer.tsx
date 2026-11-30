@@ -23,6 +23,7 @@ import {
 import {
   type ComponentProps,
   type ReactNode,
+  type RefObject,
   Suspense,
   useDeferredValue,
   useEffect,
@@ -204,6 +205,26 @@ export function headerInMenu(
     compact ||
     (width > 0 && width < buttons * HEADER_BUTTON_WIDTH + HEADER_NAME_MIN)
   )
+}
+
+// Whether a viewer's header puts its buttons in a menu (headerInMenu with
+// the most buttons it has had). A viewer is made again for each file shown,
+// and until the file is read it lacks the buttons that depend on it (Edit,
+// Preview, Blame): meanwhile it keeps the layout the last file's header
+// took, kept in `last` by the panel, rather than showing a row of icons
+// that goes in the menu once the file is read
+export function useHeaderInMenu(
+  compact: boolean,
+  width: number,
+  buttons: number,
+  loading: boolean,
+  last?: RefObject<boolean>,
+): boolean {
+  const decided = headerInMenu(compact, width, useMostButtons(buttons))
+  useEffect(() => {
+    if (!loading && last) last.current = decided
+  }, [loading, decided, last])
+  return loading && last ? compact || last.current : decided
 }
 
 // A draft over this many characters is rendered less often while typed
@@ -578,6 +599,9 @@ interface Props {
   onCloseTab?: () => void
   // More buttons at the end of the header
   headerExtra?: ReactNode
+  // Whether the header of the last file shown in this panel put its buttons
+  // in a menu: kept by the panel, the header keeps it while a file is read
+  lastHeaderInMenu?: RefObject<boolean>
   // A narrow screen: the header keeps Back, the name and the main buttons,
   // the others go in a menu
   compact?: boolean
@@ -737,6 +761,7 @@ export function FileViewer({
   onScroll,
   onCloseTab,
   headerExtra,
+  lastHeaderInMenu,
   compact = false,
   onLineComment,
   commentedLines,
@@ -1578,13 +1603,16 @@ export function FileViewer({
     })
 
   // Back, Edit (or Cancel and Save), the layout's button and the others
-  const buttons = useMostButtons(
+  const inMenu = useHeaderInMenu(
+    compact,
+    viewerWidth,
     1 +
       (mine ? 2 : editable && !textDrawing ? 1 : 0) +
       (canPreviewDraft ? 1 : 0) +
       extras.length,
+    state.kind === 'loading',
+    lastHeaderInMenu,
   )
-  const inMenu = headerInMenu(compact, viewerWidth, buttons)
 
   return (
     <div

@@ -11,6 +11,7 @@ import {
 import {
   Fragment,
   type ReactNode,
+  type RefObject,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -49,13 +50,12 @@ import {
 import {
   type HeaderAction,
   HeaderActions,
-  headerInMenu,
   LazyMarkdownPreview,
   LazyTablePreview,
   outlineAction,
   PREVIEW_MAX_BYTES,
   SensitiveConfirm,
-  useMostButtons,
+  useHeaderInMenu,
 } from './file-viewer'
 import { ImageCompare } from './image-compare'
 import { LineCommentBar, LineGutterButton } from './line-comment-bar'
@@ -123,6 +123,9 @@ interface Props {
   onScroll?: (top: number) => void
   // More buttons at the end of the header
   headerExtra?: ReactNode
+  // Whether the header of the last diff shown in this panel put its buttons
+  // in a menu: kept by the panel, the header keeps it while a diff is read
+  lastHeaderInMenu?: RefObject<boolean>
   // On a desktop: the diff in a window of its own (Shift: a popup)
   onOpenWindow?: (e: OpenWindowEvent) => void
   // The actions on the whole file, in the header, given the diff once read
@@ -172,6 +175,7 @@ export function DiffViewer({
   scrollTop,
   onScroll,
   headerExtra,
+  lastHeaderInMenu,
   onOpenWindow,
   renderActions,
   renderHunkActions,
@@ -341,8 +345,12 @@ export function DiffViewer({
     })
   // Back, Edit, the others and at most two of Stage, Unstage or Discard
   // after them
-  const buttons = useMostButtons(
+  const inMenu = useHeaderInMenu(
+    isMobile,
+    width,
     1 + (editable ? 1 : 0) + extras.length + (entry && renderActions ? 2 : 0),
+    shown.kind === 'loading',
+    lastHeaderInMenu,
   )
   return (
     <div
@@ -386,10 +394,7 @@ export function DiffViewer({
             <Pencil size={15} aria-hidden="true" />
           </IconButton>
         )}
-        <HeaderActions
-          actions={extras}
-          compact={headerInMenu(isMobile, width, buttons)}
-        />
+        <HeaderActions actions={extras} compact={inMenu} />
         {entry &&
           renderActions?.(
             entry,

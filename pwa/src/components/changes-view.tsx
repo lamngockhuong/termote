@@ -555,6 +555,9 @@ function PaneChanges({
   }>()
   // The row's button: the menu hangs from it and gives it the focus back
   const rowMenuAnchor = useRef<HTMLElement | null>(null)
+  // Whether the last diff's (or edited file's) header put its buttons in a
+  // menu
+  const lastHeaderInMenu = useRef(false)
   // A side's menu: open its file in Files (not one deleted from the disk),
   // copy or type its path, then its stage, unstage or discard
   const rowMenuItems = ({ entry, staged }: Item) => {
@@ -768,6 +771,7 @@ function PaneChanges({
         path={tab.path}
         wrapByDefault={isMobile || settings.editorWrap}
         compact={isMobile}
+        lastHeaderInMenu={lastHeaderInMenu}
         backLabel={t('files.changes.backToDiff')}
         onClose={() => c.setEditing(tab.id, false)}
         onFollow={follow}
@@ -807,6 +811,7 @@ function PaneChanges({
         root={c.root}
         entry={findEntry(c.entries, tab)}
         waiting={!c.loaded}
+        lastHeaderInMenu={lastHeaderInMenu}
         path={tab.path}
         staged={tab.staged}
         isMobile={isMobile}

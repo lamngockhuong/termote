@@ -630,6 +630,8 @@ function PaneFiles({
   // Asked for from outside Files: the content search (its shortcut), or
   // the file just opened (the command palette)
   const panelRef = useRef<HTMLDivElement>(null)
+  // Whether the last file's header put its buttons in a menu
+  const lastHeaderInMenu = useRef(false)
   const [focusPanel, setFocusPanel] = useState(0)
   useFilesFocusRequest(paneId, (target) => {
     if (target === 'search') showSearch()
@@ -1190,6 +1192,7 @@ function PaneFiles({
             path={tab.path}
             wrapByDefault={isMobile || settings.editorWrap}
             compact={isMobile}
+            lastHeaderInMenu={lastHeaderInMenu}
             anchor={tab.anchor}
             scrollTop={tab.scrollTop}
             line={tab.line}

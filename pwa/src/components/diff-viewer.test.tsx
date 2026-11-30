@@ -148,6 +148,36 @@ describe('DiffViewer', () => {
     }
   })
 
+  it('a diff being read keeps the last layout of the panel', async () => {
+    viewer.width = 2000
+    try {
+      mockDiff.mockReturnValue(new Promise(() => {}))
+      const last = { current: true }
+      show({ lastHeaderInMenu: last })
+      expect(
+        screen.getByRole('button', { name: 'More actions' }),
+      ).toBeInTheDocument()
+      expect(last.current).toBe(true)
+    } finally {
+      viewer.width = 0
+    }
+  })
+
+  it('a diff read takes its own layout and keeps it for the next', async () => {
+    viewer.width = 2000
+    try {
+      const last = { current: true }
+      show({ lastHeaderInMenu: last })
+      await screen.findByTestId('diff')
+      expect(
+        screen.getByRole('button', { name: 'Wrap lines' }),
+      ).toBeInTheDocument()
+      expect(last.current).toBe(false)
+    } finally {
+      viewer.width = 0
+    }
+  })
+
   it('keeps one number column on a narrow screen and wraps there', async () => {
     show({
       isMobile: true,
