@@ -355,6 +355,10 @@ export default {
   'chat.prompt.autoBlock':
     'Nếu không trả lời sớm, Claude Code sẽ tự chặn yêu cầu này.',
   'chat.prompt.cancelEsc': 'Hủy (Esc)',
+  'chat.prompt.trustConfirm':
+    '“{option}”: khi đã tin cậy, {agent} sẽ chạy những gì được thiết lập ở đây (cấu hình của thư mục, các hook) mà không hỏi lại, kể cả ngoài sandbox. Tin cậy chứ?',
+  'chat.prompt.trustYes': 'Có, tin cậy',
+  'chat.prompt.trustBack': 'Quay lại',
   'chat.prompt.sent': 'Đã gửi câu trả lời…',
   'chat.prompt.waitingFor': 'Đang chờ {agent}…',
   'chat.prompt.yourAnswer': 'Câu trả lời của bạn',

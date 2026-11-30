@@ -88,6 +88,55 @@ describe('PromptCard', () => {
     expect(onAnswered).toHaveBeenCalled()
   })
 
+  it('asks again before sending an option that trusts, and Back keeps it unsent', async () => {
+    const trust: AgentPrompt = {
+      promptId: 'id9',
+      kind: 'trust',
+      title: 'Hooks need review',
+      body: '1 hook is new or changed.',
+      options: [
+        { index: 1, label: 'Review hooks' },
+        { index: 2, label: 'Trust all and continue', grants: true },
+        { index: 3, label: "Continue without trusting (hooks won't run)" },
+      ],
+    }
+    const { rerender } = renderCard(trust)
+    await click(/2\.\s*Trust all/)
+    expect(mockAnswer).not.toHaveBeenCalled()
+    expect(
+      screen.getByText(/once trusted, Claude Code runs/),
+    ).toHaveTextContent('“Trust all and continue”')
+    // The other options are gone while it asks; Back has the focus
+    expect(
+      screen.queryByRole('button', { name: /1\.\s*Review hooks/ }),
+    ).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Back' })).toHaveFocus()
+    await click('Back')
+    expect(mockAnswer).not.toHaveBeenCalled()
+    await click(/2\.\s*Trust all/)
+    await click('Yes, trust')
+    expect(mockAnswer).toHaveBeenCalledWith('%3', 'id9', 2)
+    // An option that trusts nothing goes at once
+    mockAnswer.mockClear()
+    await click(/3\.\s*Continue without trusting/)
+    expect(mockAnswer).toHaveBeenCalledWith('%3', 'id9', 3)
+    // A new dialog never opens on the question asked for the last one
+    await click(/2\.\s*Trust all/)
+    rerender(
+      <PromptCard
+        paneId="%3"
+        agentName="claude"
+        prompt={{ ...trust, promptId: 'id10' }}
+        showView={showView}
+        onAnswered={onAnswered}
+        onChanged={onChanged}
+      />,
+    )
+    expect(
+      screen.getByRole('button', { name: /2\.\s*Trust all/ }),
+    ).toBeInTheDocument()
+  })
+
   it('Cancel sends Esc', async () => {
     renderCard(permission)
     await click('Cancel (Esc)')

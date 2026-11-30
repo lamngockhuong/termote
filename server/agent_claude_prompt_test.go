@@ -159,7 +159,10 @@ func TestReadClaudeScreenDialogs(t *testing.T) {
 		{"2.1.286-ask-wizard-multi-cursor-free-text", "unsupported", "Which extras would you like?", "", ""},
 		{"2.1.286-ask-wizard-multi-typed", "unsupported", "Which extras would you like?", "", ""},
 		{"collie-claude--wizard-multiselect-q1", "multiselect", "Which toppings would you like on your pizza?", "1. Pepperoni | 2. Mushrooms | 3. Bell peppers | 4. Extra cheese | 6. Chat about this", ""},
-		{"2.1.286-trust-unnumbered", "unsupported", "Accessing workspace:", "", "Quick safety check"},
+		// The folder trust dialog: unnumbered options, picked with the arrows.
+		{"2.1.286-trust-unnumbered", "trust", "Accessing workspace:", "1. No, exit | 2. Yes, I trust this folder", "Quick safety check"},
+		{"2.1.332-trust-folder", "trust", "Accessing workspace:", "1. No, exit | 2. Yes, I trust this folder", "/home/user/demo"},
+		{"2.1.332-trust-folder-pointer-2", "trust", "Accessing workspace:", "1. No, exit | 2. Yes, I trust this folder", "Quick safety check"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.screen, func(t *testing.T) {

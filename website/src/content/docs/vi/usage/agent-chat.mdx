@@ -256,6 +256,19 @@ chọn nữa, được tích sẵn; nút của nó bỏ tích được như các
 Câu hỏi có khung xem trước bên cạnh các lựa chọn cũng trả lời như vậy: bấm một lần là chọn. Riêng
 khung xem trước chỉ hiện trong terminal.
 
+### Hộp thoại tin cậy lúc khởi động
+
+Hai hộp thoại agent mở ngay khi khởi động cũng hiện thành thẻ, trên cả tmux lẫn Herdr: hộp thoại
+hỏi có tin cậy thư mục của Claude Code (`No, exit` / `Yes, I trust this folder`, khi mở trong một
+thư mục chưa từng tin cậy) và hộp thoại duyệt hook của Codex (`Review hooks` / `Trust all and
+continue` / `Continue without trusting`, khi có hook mới hoặc vừa đổi). Termote dời con trỏ bằng
+phím mũi tên từng dòng một, kiểm tra trên màn hình sau mỗi bước, rồi mới nhấn Enter.
+
+Lựa chọn cấp quyền tin cậy sẽ hỏi lại trước khi gửi: khi đã tin cậy, agent chạy những gì thư mục
+hoặc các hook thiết lập mà không hỏi nữa, riêng Codex còn chạy các hook đó ngoài sandbox. Bấm
+**Có, tin cậy** để gửi, hoặc **Quay lại** để chọn lại. `termote agents answer` không bao giờ chọn
+lựa chọn này: chỉ bạn chọn được, từ PWA hoặc trong terminal.
+
 ## Codex
 
 Pane chạy Codex cũng có view Chat với hội thoại của phiên: tin nhắn của bạn, câu trả lời dạng

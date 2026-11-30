@@ -254,6 +254,19 @@ option, already ticked; its button unticks it like the others.
 A question that shows a preview beside its options is answered the same way: one tap picks the
 option. The preview itself is only shown in the terminal.
 
+### Trust Dialogs at Start
+
+Two dialogs an agent opens as it starts are cards too, on tmux and Herdr alike: Claude Code's
+folder trust check (`No, exit` / `Yes, I trust this folder`, in a folder it has never trusted)
+and Codex's hooks review (`Review hooks` / `Trust all and continue` / `Continue without trusting`,
+when a hook is new or changed). Termote moves the pointer with the arrow keys one row at a time,
+checks each step on screen, then presses Enter.
+
+The option that trusts asks again before anything is sent: trusted, the agent runs what the folder
+or its hooks set up without asking, and Codex runs those hooks outside its sandbox. Tap **Yes,
+trust** to send it, or **Back** to choose again. `termote agents answer` never picks it: only you
+can, from the PWA or the terminal.
+
 ## Codex
 
 A pane running Codex gets the Chat view with its conversation: your messages, replies rendered

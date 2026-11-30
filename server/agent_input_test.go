@@ -598,7 +598,7 @@ func TestPromptRoute(t *testing.T) {
 	if again := getPrompt(t, mux, "0"); again["promptId"] != p["promptId"] {
 		t.Errorf("id changed: %v → %v", p["promptId"], again["promptId"])
 	}
-	f.setScreen(fixtureScreen(t, "2.1.286-trust-unnumbered"))
+	f.setScreen(fixtureScreen(t, "2.1.286-ask-wizard-multi-cursor-free-text"))
 	time.Sleep(agentCacheTTL)
 	if u := getPrompt(t, mux, "0"); u["kind"] != "unsupported" || u["promptId"] != nil {
 		t.Errorf("unsupported = %v", u)
@@ -790,7 +790,7 @@ func TestAnswer(t *testing.T) {
 	})
 	t.Run("unsupported dialog", func(t *testing.T) {
 		f := newFakeWriter()
-		f.screen = fixtureScreen(t, "2.1.286-trust-unnumbered")
+		f.screen = fixtureScreen(t, "2.1.286-ask-wizard-multi-cursor-free-text")
 		mux := agentMux(f)
 		getPrompt(t, mux, "0")
 		if code, _ := postJSON(t, mux, "/api/mux/panes/0/agent/answer", map[string]any{"promptId": "", "choice": 1}); code != 409 || len(f.keys) != 0 {

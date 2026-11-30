@@ -1255,12 +1255,12 @@ func (a *agentAPI) promptOf(paneID string, s AgentSession, sc agentScreen) *Agen
 		return nil
 	}
 	p := *sc.prompt
-	if s.DialogsReadOnly {
+	if s.DialogsReadOnly && p.Kind != "trust" {
 		// Never answerable here: the card says to answer in the terminal
 		// instead of waiting for a status that never comes.
 		p.Kind, p.Options = "unsupported", nil
 	}
-	if p.Kind != "unsupported" && dialogStatus(s) && !a.input.answered(paneID, sc.sig) {
+	if p.Kind != "unsupported" && statusAllows(s, &p) && !a.input.answered(paneID, sc.sig) {
 		p.PromptID = a.input.issuePrompt(paneID, s, sc.sig, p)
 	}
 	return &p
@@ -1326,7 +1326,8 @@ func (a *agentAPI) handleAnswer(w http.ResponseWriter, r *http.Request) {
 		if body.Delegated {
 			a.recordDelegation(paneID, d, confirmed, via, peer)
 		}
-		if cli && rec != nil && rec.prompt.Kind == "permission" {
+		// Every answer to a trust dialog is logged, whoever sent it.
+		if rec != nil && ((cli && rec.prompt.Kind == "permission") || rec.prompt.Kind == "trust") {
 			auditf("dialog_answer", "pane", paneID, "agent", rec.session.Agent, "dialog", rec.prompt.Title,
 				"option", optionLabel(rec.prompt, choice), "delegated", body.Delegated, "grant", d.grantID,
 				"confirmed", confirmed, "by", via, "peer_pid", peer)
@@ -1357,6 +1358,34 @@ var errDialogOpen = fail(http.StatusConflict, "input_not_ready", "a dialog is op
 // of a permission dialog that would stop it from asking again.
 var errAnswerAlwaysRefused = fail(http.StatusForbidden, "answer_always_refused",
 	"an option that stops a permission dialog from asking again is never chosen from the command line; ask the user")
+
+// errAnswerTrustRefused: the CLI, or another termote's CLI, chose an option
+// of a trust dialog that trusts the folder or the hooks.
+var errAnswerTrustRefused = fail(http.StatusForbidden, "answer_always_refused",
+	"an option that trusts a folder or hooks is never chosen from the command line; ask the user")
+
+// grantsChoice: choice names an option of p that grants trust.
+func grantsChoice(p AgentPrompt, choice json.RawMessage) bool {
+	var n int
+	if json.Unmarshal(choice, &n) != nil {
+		return false
+	}
+	for _, o := range p.Options {
+		if o.Index == n {
+			return o.Grants
+		}
+	}
+	return false
+}
+
+// statusAllows: a trust dialog opens as the agent starts, before its status
+// can say so (Claude Code has written no session file yet, and Codex on tmux
+// never reports a dialog), so its shape on the screen alone makes it
+// answerable: the footer is the last row, so no composer is under it. Every
+// other dialog also needs the status (dialogStatus).
+func statusAllows(s AgentSession, p *AgentPrompt) bool {
+	return p.Kind == "trust" || dialogStatus(s)
+}
 
 // cliYesRe: the first option of a permission dialog that allows this once
 // (Claude Code "Yes", Codex "Yes, proceed (y)", OpenCode "Yes, once").
@@ -1414,6 +1443,10 @@ func (a *agentAPI) answer(ctx context.Context, wr agentWriter, paneID, promptID 
 		if cli && r.prompt.Kind == "permission" && !cliMayChoose(r.prompt, choice) {
 			return errAnswerAlwaysRefused
 		}
+		// Nor one that trusts a folder or its hooks.
+		if cli && grantsChoice(r.prompt, choice) {
+			return errAnswerTrustRefused
+		}
 		if r.session.Agent == "opencode" {
 			var err error
 			decision, answer, err = opencodeChoice(r.prompt, choice)
@@ -1458,7 +1491,7 @@ func (a *agentAPI) answer(ctx context.Context, wr agentWriter, paneID, promptID 
 	sc := readAgentScreen(s.Agent, screen)
 	// A typed answer also needs the free-text option ready now: the
 	// signature leaves out the pointer, which a multiSelect tab moves from.
-	if sc.prompt == nil || sc.sig != rec.sig || sc.prompt.Kind == "unsupported" || !dialogStatus(s) || (typed && sc.prompt.FreeText == nil) {
+	if sc.prompt == nil || sc.sig != rec.sig || sc.prompt.Kind == "unsupported" || !statusAllows(s, sc.prompt) || (typed && sc.prompt.FreeText == nil) {
 		f := fail(http.StatusConflict, "prompt_changed", "the screen changed; check the dialog again")
 		f.prompt = a.promptOf(paneID, s, sc)
 		return f
@@ -1474,7 +1507,24 @@ func (a *agentAPI) answer(ctx context.Context, wr agentWriter, paneID, promptID 
 		return a.typeAnswer(ctx, wr, paneID, s, rec, sc, text)
 	}
 	closeFrom := rec.sig
-	if n, err := strconv.Atoi(key); err == nil && rec.prompt.moveThenEnter {
+	if n, err := strconv.Atoi(key); err == nil && rec.prompt.arrowSelect {
+		// A trust dialog: Up or Down one row at a time, each seen on the
+		// screen, then Enter on the option.
+		for at := sc.prompt.pointer; at != n; {
+			arrow := "Down"
+			if n < at {
+				arrow, at = "Up", at-1
+			} else {
+				at++
+			}
+			moved, err := a.movePointer(ctx, wr, paneID, s, rec, arrow, at)
+			if err != nil {
+				return err
+			}
+			closeFrom = moved
+		}
+		key = "Enter"
+	} else if n, err := strconv.Atoi(key); err == nil && rec.prompt.moveThenEnter {
 		// A question with previews: the digit moves the pointer, then Enter
 		// picks the option, once the screen shows the pointer on it.
 		if sc.prompt.pointer != n {
@@ -1498,8 +1548,9 @@ func (a *agentAPI) answer(ctx context.Context, wr agentWriter, paneID, promptID 
 	return nil
 }
 
-// movePointer sends an option's digit to a question with previews and
-// waits for the pointer to be on that option of the same question. It
+// movePointer sends a key that moves the pointer (an option's digit on a
+// question with previews, an arrow on a trust dialog) and waits for the
+// pointer to be on option n of the same question. It
 // returns the signature of that screen. Enter follows without another
 // read: a pointer moved in the terminal within that poll interval would get
 // the Enter, a window as small as the one between any check and its key.

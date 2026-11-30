@@ -85,8 +85,13 @@ export function PromptCard({
   // A new id is another dialog, maybe asking the same again: the text was
   // typed for the last one
   const promptId = prompt.promptId
+  // The trusting option tapped once, asked again before it is sent
+  const [confirming, setConfirming] = useState<number | null>(null)
   useEffect(() => {
-    if (promptId !== undefined) setText(null)
+    if (promptId !== undefined) {
+      setText(null)
+      setConfirming(null)
+    }
   }, [promptId])
   const { trigger } = useHaptic()
   const titleId = useId()
@@ -190,6 +195,8 @@ export function PromptCard({
       }
     } finally {
       setBusy(false)
+      // Asked once: whatever came of it, the next tap asks again
+      setConfirming(null)
     }
   }
 
@@ -204,6 +211,9 @@ export function PromptCard({
       ? t('chat.prompt.opencode.allow', { action: prompt.action })
       : prompt.title
   const free = prompt.freeText
+  const confirmingOption = prompt.options?.find(
+    (o) => o.grants && o.index === confirming,
+  )
   const option = (o: NonNullable<AgentPrompt['options']>[number]) => (
     <Button
       key={o.index}
@@ -213,7 +223,7 @@ export function PromptCard({
       aria-describedby={
         locked && !REFUSING.test(o.label) ? lockedId : undefined
       }
-      onClick={() => answer(o.index)}
+      onClick={() => (o.grants ? setConfirming(o.index) : answer(o.index))}
       // On a multiSelect tab a digit toggles the option
       aria-pressed={multi && !isChat(o.label) ? !!o.checked : undefined}
       size="grow"
@@ -364,7 +374,32 @@ export function PromptCard({
               onSend={(a) => answer({ answer: a })}
             />
           )}
-          {answerable && !prompt.fields && (
+          {answerable && !prompt.fields && confirmingOption && (
+            <div className="flex flex-col gap-1.5">
+              <p className="text-[13px] text-warning">
+                {t('chat.prompt.trustConfirm', {
+                  option: visibleUnsafe(confirmingOption.label),
+                  agent: agentLabel(agentName),
+                })}
+              </p>
+              <Button
+                variant="danger"
+                disabled={busy}
+                onClick={() => answer(confirmingOption.index)}
+              >
+                {t('chat.prompt.trustYes')}
+              </Button>
+              <Button
+                variant="secondary"
+                disabled={busy}
+                autoFocus
+                onClick={() => setConfirming(null)}
+              >
+                {t('chat.prompt.trustBack')}
+              </Button>
+            </div>
+          )}
+          {answerable && !prompt.fields && !confirmingOption && (
             <div className="flex flex-col gap-1.5">
               {/* "Type something" sits where the terminal draws it, above
               "Chat about this" */}
