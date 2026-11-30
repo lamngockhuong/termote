@@ -6,6 +6,7 @@ import {
   type AgentEvent,
   agentTransitions,
   alertRoute,
+  cleanName,
   doneAllowed,
   type NotifyDoneMode,
   notificationContent,
@@ -34,8 +35,8 @@ interface Options {
   // instead, and the page stays quiet so nothing shows twice; the service
   // worker asks the page on screen to show its banner (termote-banner).
   pushActive: boolean
-  // A machine's name, for a banner about a pane on another machine
-  machineLabel?: (id: string) => string | undefined
+  // The machines this server reaches, to name one in a banner about its pane
+  machines?: readonly { id: string; label: string }[]
 }
 
 // Tells of an agent that becomes blocked or ends a turn, from each new
@@ -190,7 +191,7 @@ export const PENDING_LINK_READS_MS = [0, 300, 1000, 2500]
 // a page no longer on screen, leaves the notification to the worker.
 export function bannerReply(
   data: unknown,
-  o: Pick<Options, 'inAppAlerts' | 'activePaneId' | 'machineLabel'>,
+  o: Pick<Options, 'inAppAlerts' | 'activePaneId' | 'machines'>,
 ): { shown: boolean; quiet?: boolean } {
   const d = data as Record<string, unknown>
   const link = typeof d.hash === 'string' ? parseDeepLink(d.hash) : null
@@ -216,10 +217,18 @@ export function bannerReply(
     ...(machine && {
       machine,
       machineName:
-        machine === currentMachine() ? undefined : o.machineLabel?.(machine),
+        machine === currentMachine()
+          ? undefined
+          : cleanName(o.machines?.find((m) => m.id === machine)?.label) ||
+            undefined,
     }),
   }
   return { shown: showAgentBanner(notice) }
+}
+
+// Opens the pane a banner tells of (components/agent-banner.tsx onOpen).
+export function openBannerNotice(notice: AgentBannerNotice) {
+  openLink(notice.link, notice.machine)
 }
 
 // Opens hash (a pane's link, or a screen's: a job's notification opens the

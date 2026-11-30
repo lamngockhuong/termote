@@ -6,6 +6,7 @@ import type { NotifyDoneMode } from '../utils/agent-notify'
 import { setCurrentMachineForTest } from '../utils/api-base'
 import { remapPanes } from '../utils/pane-remap'
 import {
+  openBannerNotice,
   PENDING_LINK_MAX_AGE_MS,
   useAgentNotifications,
 } from './use-agent-notifications'
@@ -361,7 +362,10 @@ describe('useAgentNotifications', () => {
       it("names another machine's pane by its machine", async () => {
         setup({
           pushActive: true,
-          machineLabel: (id) => (id === '0123456789abcdef' ? 'pi' : undefined),
+          machines: [
+            { id: '0123456789abcdef', label: 'pi\u202e' },
+            { id: 'fedcba9876543210', label: 'other' },
+          ],
         })
         await ask({ ...push, machine: '0123456789abcdef' })
         expect(banners[0]).toMatchObject({
@@ -376,6 +380,16 @@ describe('useAgentNotifications', () => {
             machine: '0123456789abcdef',
           }),
         ).toEqual({ shown: true })
+        // A machine not in the list (yet): no name
+        await ask({
+          ...push,
+          hash: '#/s/g/t-p3/p3',
+          machine: 'aaaaaaaaaaaaaaaa',
+        })
+        expect(banners.at(-1)).toMatchObject({
+          machine: 'aaaaaaaaaaaaaaaa',
+          machineName: undefined,
+        })
       })
 
       it('is quiet when off or for the pane on screen', async () => {
@@ -404,7 +418,10 @@ describe('useAgentNotifications', () => {
       it('takes a push without names, and a pane of the machine open', async () => {
         setCurrentMachineForTest('0123456789abcdef')
         try {
-          setup({ pushActive: true, machineLabel: () => 'pi' })
+          setup({
+            pushActive: true,
+            machines: [{ id: '0123456789abcdef', label: 'pi' }],
+          })
           expect(
             await ask({
               kind: 'blocked',
@@ -468,6 +485,17 @@ describe('useAgentNotifications', () => {
         expect(banners).toHaveLength(1)
       })
     })
+  })
+
+  it("opens a banner's pane, on its machine", () => {
+    openBannerNotice({
+      kind: 'blocked',
+      pane: 'p2',
+      title: 't',
+      detail: '',
+      link: '#/s/g/t-p2/p2',
+    })
+    expect(window.location.hash).toBe('#/s/g/t-p2/p2')
   })
 
   it('opens the pane a notification click sends back', () => {
