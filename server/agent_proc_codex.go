@@ -28,6 +28,26 @@ const codexExeName = "codex"
 // procWriteFilesFn is procWriteFiles; tests count the calls through it.
 var procWriteFilesFn = procWriteFiles
 
+// procOpenFilesFn lists the files a process holds open in any mode; tests
+// replace it.
+var procOpenFilesFn = procOpenFiles
+
+// codexHoldsRollout: Codex process p holds a rollout of its CODEX_HOME open,
+// even only to read it (another process's reader, or a resume reading its
+// thread): it is not a Codex that has none yet.
+func codexHoldsRollout(p claudeProc) bool {
+	root, err := filepath.EvalSymlinks(filepath.Join(p.codexHome, "sessions"))
+	if err != nil {
+		return false
+	}
+	for _, f := range procOpenFilesFn(p.pid, func(name string) bool { return codexRolloutRe.MatchString(name) }) {
+		if real, err := filepath.EvalSymlinks(f.path); err == nil && pathWithin(root, real) {
+			return true
+		}
+	}
+	return false
+}
+
 // procFile is a file a process holds open for writing.
 type procFile struct {
 	path   string // as the process opened it

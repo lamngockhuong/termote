@@ -18,6 +18,7 @@ func procExeBase(int) string                           { return "" }
 func procArgs(int) []string                            { return nil }
 func procCodexHome(int) (string, bool)                 { return "", false }
 func procWriteFiles(int, func(string) bool) []procFile { return nil }
+func procOpenFiles(int, func(string) bool) []procFile  { return nil }
 func procAllPIDs() []int                               { return nil }
 
 func procChildrenFunc() (func(int) []int, error) { return nil, errors.New("unsupported") }

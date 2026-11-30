@@ -160,6 +160,18 @@ const procAccMode = 0o3
 // passes match: the fd link, its fdinfo flags, and the identity of the open
 // file (a stat through the fd).
 func procWriteFiles(pid int, match func(name string) bool) []procFile {
+	return procFiles(pid, match, true)
+}
+
+// procOpenFiles lists the files pid holds open whose name passes match, for
+// reading as well as writing.
+func procOpenFiles(pid int, match func(name string) bool) []procFile {
+	return procFiles(pid, match, false)
+}
+
+// procFiles lists the files pid holds open whose name passes match, only
+// those open for writing when writing is set.
+func procFiles(pid int, match func(name string) bool, writing bool) []procFile {
 	dir := filepath.Join(procRoot, strconv.Itoa(pid))
 	fds, err := os.ReadDir(filepath.Join(dir, "fd"))
 	if err != nil {
@@ -172,7 +184,7 @@ func procWriteFiles(pid int, match func(name string) bool) []procFile {
 			continue
 		}
 		info, err := os.ReadFile(filepath.Join(dir, "fdinfo", fd.Name()))
-		if err != nil || procFDFlags(string(info))&procAccMode == 0 {
+		if err != nil || (writing && procFDFlags(string(info))&procAccMode == 0) {
 			continue
 		}
 		f := procFile{path: target, handle: fd.Name()}

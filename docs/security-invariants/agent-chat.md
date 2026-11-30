@@ -401,7 +401,8 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   the foreground (`startingForeground`: a background `claude -p` or `claude mcp serve` shows no
   dialog), kept by the walk only when it meets no proven agent, and never turned into a session
   (`sessionOfProc` refuses it: the next walk proves the process, pid namespace and argv included); a starting Codex is a proven Codex process
-  (`codexProcOf`) holding no rollout; on Herdr it is the Claude Code or Codex Herdr names in a pane
+  (`codexProcOf`) holding no rollout of its CODEX_HOME open at all, even only to read it
+  (`codexHoldsRollout`, `procOpenFiles`; on Windows only handles open for writing are seen); on Herdr it is the Claude Code or Codex Herdr names in a pane
   where `AgentSession` finds no session. The tmux snapshot reports it (status `unknown`) so the Chat
   is offered. For it `prompt` reads the screen and answers only a `trust` card, else no dialog,
   with no activity, suggestion or queue (`startingPrompt`); `answer` alone takes it under the pane's

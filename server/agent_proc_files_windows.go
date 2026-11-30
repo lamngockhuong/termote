@@ -30,6 +30,12 @@ const (
 	volumeNameDOS      = 0x0
 )
 
+// procOpenFiles is procWriteFiles: the handle table read here holds only
+// handles open for writing, so a file only read is not seen.
+func procOpenFiles(pid int, match func(name string) bool) []procFile {
+	return procWriteFiles(pid, match)
+}
+
 // procWriteFiles lists the disk files pid holds open for writing or
 // appending whose name passes match, each with its identity. Only a process
 // running as the server's own user (its token's SID) is looked at: another

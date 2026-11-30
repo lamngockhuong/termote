@@ -53,6 +53,12 @@ func envGetter(env []string) func(string) string {
 // writing whose base name passes match; a name holding a control character
 // (lsof escapes some, not all) is dropped.
 func parseLsofWriteFiles(out []byte, match func(name string) bool) []procFile {
+	return parseLsofFiles(out, match, true)
+}
+
+// parseLsofFiles is parseLsofWriteFiles that, without writing, keeps the
+// files open in any mode.
+func parseLsofFiles(out []byte, match func(name string) bool, writing bool) []procFile {
 	var files []procFile
 	for _, line := range bytes.Split(out, []byte{'\n'}) {
 		var fd, mode, name string
@@ -69,7 +75,7 @@ func parseLsofWriteFiles(out []byte, match func(name string) bool) []procFile {
 				name = string(f[1:])
 			}
 		}
-		if (mode != "w" && mode != "u") || !filepath.IsAbs(name) || strings.ContainsFunc(name, isControl) || !match(filepath.Base(name)) {
+		if (writing && mode != "w" && mode != "u") || !filepath.IsAbs(name) || strings.ContainsFunc(name, isControl) || !match(filepath.Base(name)) {
 			continue
 		}
 		files = append(files, procFile{path: name, handle: fd})

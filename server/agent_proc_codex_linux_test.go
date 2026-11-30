@@ -399,3 +399,20 @@ func TestLookupAgentsShowsCodexWithinBudget(t *testing.T) {
 		}
 	}
 }
+
+// procOpenFiles sees a file a process only reads, which procWriteFiles
+// leaves out.
+func TestProcOpenFilesReadOnly(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "read-only.txt")
+	os.WriteFile(path, nil, 0o644)
+	cmd := exec.Command("sh", "-c", `exec 4<"$1"; sleep 30`, "sh", path)
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { cmd.Process.Kill(); cmd.Wait() })
+	match := func(n string) bool { return n == "read-only.txt" }
+	waitUntil(t, "fd open", func() bool { return len(procOpenFiles(cmd.Process.Pid, match)) == 1 })
+	if w := procWriteFiles(cmd.Process.Pid, match); len(w) != 0 {
+		t.Errorf("written = %+v", w)
+	}
+}

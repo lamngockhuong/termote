@@ -114,7 +114,8 @@ func startingOfProc(p claudeProc) (AgentSession, bool) {
 		return AgentSession{Agent: "claude", Status: "unknown", Starting: true,
 			ClaudeDir: p.claudeDir, PID: p.pid, ProcStart: p.procStart}, true
 	case "codex":
-		if _, ok := codexSessionOf(p, "", false); ok {
+		// A rollout held open, even only read, is no Codex without one.
+		if _, ok := codexSessionOf(p, "", false); ok || codexHoldsRollout(p) {
 			return AgentSession{}, false
 		}
 		return AgentSession{Agent: "codex", Status: "unknown", Starting: true, DialogsReadOnly: true,
