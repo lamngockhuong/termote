@@ -1,5 +1,5 @@
 import { ChevronDown } from 'lucide-react'
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { agentLabel, reportedCostAgent } from '../chat-agents'
 import type {
   HistoryAgent,
@@ -60,6 +60,21 @@ export function OverviewUsageButton({
     }
     document.addEventListener('pointerdown', onDown)
     return () => document.removeEventListener('pointerdown', onDown)
+  }, [open])
+  // Pixels the panel moves right to stay inside the window: hung from the
+  // button's right edge, it runs off the left one when the button sits
+  // near the middle of a phone. Measured before it paints.
+  const [shift, setShift] = useState(0)
+  useLayoutEffect(() => {
+    if (!open) {
+      setShift(0)
+      return
+    }
+    // Open, both are mounted
+    const panel = panelRef.current as HTMLDivElement
+    const wrap = wrapRef.current as HTMLDivElement
+    const right = wrap.getBoundingClientRect().right
+    setShift(Math.max(0, 8 - (right - panel.offsetWidth)))
   }, [open])
   // Nothing left to show (the tokens aged out): the panel goes with the
   // button
@@ -142,6 +157,7 @@ export function OverviewUsageButton({
           aria-label={t('tasks.usage.panel')}
           tabIndex={-1}
           data-testid="overview-usage-panel"
+          style={shift ? { right: -shift } : undefined}
           className="absolute right-0 top-full z-30 mt-1.5 flex w-[min(22rem,calc(100vw-24px))] flex-col gap-2.5 rounded-panel border border-border bg-surface p-3.5 text-[12px] shadow-xl outline-none ui-terminal:bg-bg"
         >
           <div className="flex flex-col gap-0.5">

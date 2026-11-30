@@ -3,9 +3,10 @@ import {
   type CSSProperties,
   type KeyboardEvent,
   type MouseEvent,
-  useCallback,
+  type ReactNode,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react'
@@ -62,6 +63,25 @@ function chipAccounts(accounts: readonly OverviewAccount[], now: number) {
   return out
 }
 
+// The chip's parts, the agents with a window to show, and its level: the
+// fullest fresh window's.
+export function planChipParts(
+  accounts: readonly OverviewAccount[],
+  windowSetting: Parameters<typeof pickWindow>[1],
+  now: number,
+) {
+  const shown = chipAccounts(accounts, now).map((a) => ({
+    a,
+    w: pickWindow(a, windowSetting, now),
+    stale: accountStale(a, now),
+  }))
+  const parts = shown.flatMap(({ a, w, stale }) => (w ? [{ a, w, stale }] : []))
+  const level = usageLevel(
+    Math.max(0, ...parts.filter((p) => !p.stale).map((p) => p.w.usedPercent)),
+  )
+  return { shown, parts, level }
+}
+
 // The plan limits of every Claude and Codex account: a chip with the chosen
 // window (Settings: weekly or session) of each agent, used or left, that
 // opens a popover with every account's windows, a refresh, and the panes'
@@ -85,15 +105,10 @@ function ShownPlanLimitsChip({ variant, pollInterval }: Props) {
   const buttonRef = useRef<HTMLButtonElement>(null)
   const now = Date.now()
   if (accounts.length === 0) return null
-  const shown = chipAccounts(accounts, now).map((a) => ({
-    a,
-    w: pickWindow(a, settings.planLimitsWindow, now),
-    stale: accountStale(a, now),
-  }))
-  // The agents with a window to show
-  const parts = shown.flatMap(({ a, w, stale }) => (w ? [{ a, w, stale }] : []))
-  const level = usageLevel(
-    Math.max(0, ...parts.filter((p) => !p.stale).map((p) => p.w.usedPercent)),
+  const { shown, parts, level } = planChipParts(
+    accounts,
+    settings.planLimitsWindow,
+    now,
   )
   const summary =
     parts
@@ -151,14 +166,17 @@ function ShownPlanLimitsChip({ variant, pollInterval }: Props) {
         aria-haspopup="dialog"
         data-testid="plan-limits-chip"
         data-level={level}
-        className={`flex h-8 shrink-0 items-center gap-1.5 rounded-control border border-border bg-surface px-2 text-[12px] tabular-nums text-fg-muted hover:bg-surface-raised pointer-coarse:h-9 ${FOCUS_RING}`}
+        // The frame and size of the usage chip beside it, so both line up
+        className={`group flex shrink-0 rounded-control border border-border bg-surface p-0.5 ui-native:rounded-full ui-native:border-0 ${FOCUS_RING}`}
       >
-        <Gauge size={14} aria-hidden="true" />
-        {parts.map((p) => (
-          <span key={p.a.key} className={p.stale ? 'opacity-60' : ''}>
-            {percentLabel(shownPercent(p.w.usedPercent, mode))}
-          </span>
-        ))}
+        <span className="flex h-7 items-center gap-1.5 rounded-[calc(var(--radius-control)-2px)] px-2 text-[12px] tabular-nums text-fg-muted group-hover:bg-surface-raised pointer-coarse:h-9 ui-native:rounded-full">
+          <Gauge size={14} aria-hidden="true" />
+          {parts.map((p) => (
+            <span key={p.a.key} className={p.stale ? 'opacity-60' : ''}>
+              {percentLabel(shownPercent(p.w.usedPercent, mode))}
+            </span>
+          ))}
+        </span>
       </button>
     ) : (
       <button
@@ -233,48 +251,69 @@ interface PopoverProps {
   onClose: () => void
 }
 
+// The chip's popover: every account's windows, a refresh, and the panes'
+// directories waiting for a confirm.
+function PlanLimitsPopover({ accounts, onClose, ...at }: PopoverProps) {
+  const { t } = useT()
+  const [hold, setHold] = useState(false)
+  return (
+    <HeaderPopover
+      {...at}
+      label={t('shell.planLimits.title')}
+      hold={hold}
+      testId="plan-limits-popover"
+      onClose={onClose}
+    >
+      <PlanLimitsBody accounts={accounts} onHold={setHold} />
+    </HeaderPopover>
+  )
+}
+
 const FOCUSABLE =
   'button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'
 
-// The popover: fixed beside its button (a sidebar clips what overflows it),
-// focus kept inside it until Escape or a tap outside closes it.
-function PlanLimitsPopover({
-  accounts,
+interface HeaderPopoverProps {
+  anchor: DOMRect
+  placement: 'above' | 'below'
+  label: string
+  // A dialog of its own is open over it: a tap outside does not close it
+  hold?: boolean
+  testId: string
+  onClose: () => void
+  children: ReactNode
+}
+
+// A popover fixed beside its button (a sidebar clips what overflows it),
+// kept inside the window, focus kept inside it until Escape or a tap
+// outside closes it.
+export function HeaderPopover({
   anchor,
   placement,
+  label,
+  hold = false,
+  testId,
   onClose,
-}: PopoverProps) {
-  const { t } = useT()
+  children,
+}: HeaderPopoverProps) {
   const id = useId()
   const panelRef = useRef<HTMLDivElement>(null)
-  const [status, setStatus] = useState<PlanLimitsStatus | null>(null)
-  const [refreshing, setRefreshing] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [confirmDir, setConfirmDir] = useState<{
-    key: string
-    name: string
-  } | null>(null)
-  const now = Date.now()
-
-  const load = useCallback(() => {
-    fetchPlanLimits()
-      .then(setStatus)
-      .catch(() => setStatus(null))
+  // The panel's rendered width, measured before it paints
+  const [width, setWidth] = useState<number | null>(null)
+  useLayoutEffect(() => {
+    setWidth(panelRef.current?.offsetWidth || null)
   }, [])
   useEffect(() => {
-    load()
     panelRef.current?.focus({ preventScroll: true })
-  }, [load])
+  }, [])
   useEffect(() => {
     const onDown = (e: PointerEvent) => {
-      if (confirmDir) return
-      const target = e.target as Node
-      if (panelRef.current?.contains(target)) return
+      if (hold) return
+      if (panelRef.current?.contains(e.target as Node)) return
       onClose()
     }
     document.addEventListener('pointerdown', onDown)
     return () => document.removeEventListener('pointerdown', onDown)
-  }, [onClose, confirmDir])
+  }, [onClose, hold])
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key === 'Escape') {
@@ -284,8 +323,8 @@ function PlanLimitsPopover({
       return
     }
     if (e.key !== 'Tab') return
-    // The Refresh button is always one of them
     const items = [...e.currentTarget.querySelectorAll<HTMLElement>(FOCUSABLE)]
+    if (items.length === 0) return
     const first = items[0]
     const last = items[items.length - 1]
     const active = document.activeElement
@@ -297,6 +336,67 @@ function PlanLimitsPopover({
       first.focus()
     }
   }
+
+  // Kept inside the window: on a phone the header chip sits left of the
+  // middle, and a panel hung from its right edge would run off the left one
+  const vw = window.innerWidth
+  const w = width ?? Math.min(384, vw - 16)
+  const left = Math.max(
+    8,
+    Math.min(
+      placement === 'above' ? anchor.left : anchor.right - w,
+      vw - 8 - w,
+    ),
+  )
+  const style: CSSProperties =
+    placement === 'above'
+      ? { left, bottom: Math.max(8, window.innerHeight - anchor.top + 6) }
+      : { left, top: anchor.bottom + 6 }
+  return (
+    <div
+      ref={panelRef}
+      id={id}
+      role="dialog"
+      aria-modal="false"
+      aria-label={label}
+      tabIndex={-1}
+      onKeyDown={onKeyDown}
+      data-testid={testId}
+      style={style}
+      className="fixed z-50 flex max-h-[min(70vh,32rem)] w-[min(24rem,calc(100vw-16px))] flex-col gap-2.5 overflow-y-auto rounded-panel border border-border bg-surface p-3.5 text-[12px] shadow-xl outline-none ui-terminal:bg-bg"
+    >
+      {children}
+    </div>
+  )
+}
+
+interface BodyProps {
+  accounts: readonly OverviewAccount[]
+  // A confirm dialog opened or closed over the popover
+  onHold: (hold: boolean) => void
+}
+
+// Every account's windows, a refresh, and the panes' directories waiting for
+// a confirm. Reads the plan limits status when it mounts.
+export function PlanLimitsBody({ accounts, onHold }: BodyProps) {
+  const { t } = useT()
+  const [status, setStatus] = useState<PlanLimitsStatus | null>(null)
+  const [refreshing, setRefreshing] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [confirmDir, setConfirmDir] = useState<{
+    key: string
+    name: string
+  } | null>(null)
+  const now = Date.now()
+
+  useEffect(() => {
+    fetchPlanLimits()
+      .then(setStatus)
+      .catch(() => setStatus(null))
+  }, [])
+  useEffect(() => {
+    onHold(confirmDir !== null)
+  }, [confirmDir, onHold])
 
   const refresh = async () => {
     setRefreshing(true)
@@ -310,31 +410,10 @@ function PlanLimitsPopover({
     }
   }
 
-  const style: CSSProperties =
-    placement === 'above'
-      ? {
-          left: Math.max(8, anchor.left),
-          bottom: Math.max(8, window.innerHeight - anchor.top + 6),
-        }
-      : {
-          right: Math.max(8, window.innerWidth - anchor.right),
-          top: anchor.bottom + 6,
-        }
   const full = status?.full ?? false
   const pending = status?.consent.pendingDirs ?? []
   return (
-    <div
-      ref={panelRef}
-      id={id}
-      role="dialog"
-      aria-modal="false"
-      aria-label={t('shell.planLimits.title')}
-      tabIndex={-1}
-      onKeyDown={onKeyDown}
-      data-testid="plan-limits-popover"
-      style={style}
-      className="fixed z-50 flex max-h-[min(70vh,32rem)] w-[min(24rem,calc(100vw-16px))] flex-col gap-2.5 overflow-y-auto rounded-panel border border-border bg-surface p-3.5 text-[12px] shadow-xl outline-none ui-terminal:bg-bg"
-    >
+    <>
       <div className="flex items-center justify-between gap-2">
         <span className="font-semibold text-fg-muted">
           {t('shell.planLimits.title')}
@@ -413,6 +492,6 @@ function PlanLimitsPopover({
           {t('shell.planLimits.confirmDir.body')}
         </ConfirmDialog>
       )}
-    </div>
+    </>
   )
 }

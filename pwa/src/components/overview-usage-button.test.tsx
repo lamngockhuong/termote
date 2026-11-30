@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { OverviewAccount } from '../hooks/use-mux-api'
 import { writeSettingsPatch } from '../hooks/use-settings'
 import { OverviewUsageButton } from './overview-usage-button'
@@ -120,6 +120,42 @@ describe('OverviewUsageButton', () => {
     fireEvent.click(button())
     expect(screen.queryByRole('dialog')).toBeNull()
   })
+
+  it.each([
+    // A phone: the button near the middle, the panel would start at -133
+    [218, '-141px'],
+    // Room on the left: the panel stays on the button's right edge
+    [1000, ''],
+  ])(
+    'keeps the panel inside the window (button ending at %i)',
+    (right, style) => {
+      const rect = vi
+        .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+        .mockReturnValue({ right } as DOMRect)
+      const width = vi
+        .spyOn(HTMLElement.prototype, 'offsetWidth', 'get')
+        .mockReturnValue(351)
+      try {
+        render(
+          <OverviewUsageButton
+            summary={SUMMARY}
+            accounts={[]}
+            now={NOW}
+            clockOffset={0}
+          />,
+        )
+        fireEvent.click(button())
+        expect(screen.getByRole('dialog').style.right).toBe(style)
+        // Closed and opened again, it measures again
+        fireEvent.click(button())
+        fireEvent.click(button())
+        expect(screen.getByRole('dialog').style.right).toBe(style)
+      } finally {
+        rect.mockRestore()
+        width.mockRestore()
+      }
+    },
+  )
 
   it("counts this device's today, not the server's", () => {
     // The server two days ahead: its today has no token

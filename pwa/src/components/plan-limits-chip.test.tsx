@@ -158,6 +158,54 @@ describe('PlanLimitsChip', () => {
     },
   )
 
+  it.each([
+    // A phone: the header chip left of the middle, the panel 374 wide
+    ['header', 390, { left: 110, right: 163, top: 40, bottom: 72 }, 374, '8px'],
+    // A desktop header: hung from the chip's right edge
+    [
+      'header',
+      1280,
+      { left: 900, right: 1000, top: 8, bottom: 40 },
+      384,
+      '616px',
+    ],
+    // The sidebar's footer near the right edge of a narrow window
+    ['full', 400, { left: 200, right: 260, top: 500, bottom: 540 }, 384, '8px'],
+  ] as const)(
+    'keeps the %s popover inside a %ipx window',
+    async (variant, vw, rect, width, left) => {
+      const innerWidth = window.innerWidth
+      Object.defineProperty(window, 'innerWidth', {
+        configurable: true,
+        value: vw,
+      })
+      const offsetWidth = vi
+        .spyOn(HTMLElement.prototype, 'offsetWidth', 'get')
+        .mockReturnValue(width)
+      try {
+        render(<PlanLimitsChip variant={variant} pollInterval={5000} />)
+        vi.spyOn(chip(), 'getBoundingClientRect').mockReturnValue({
+          ...rect,
+          x: rect.left,
+          y: rect.top,
+          width: rect.right - rect.left,
+          height: rect.bottom - rect.top,
+          toJSON: () => ({}),
+        })
+        await act(async () => fireEvent.click(chip()))
+        const pop = screen.getByRole('dialog', { name: 'Plan limits' })
+        expect(pop.style.left).toBe(left)
+        expect(pop.style.right).toBe('')
+      } finally {
+        offsetWidth.mockRestore()
+        Object.defineProperty(window, 'innerWidth', {
+          configurable: true,
+          value: innerWidth,
+        })
+      }
+    },
+  )
+
   it('refreshes, and closes on Escape with the focus back on the chip', async () => {
     render(<PlanLimitsChip variant="full" pollInterval={5000} />)
     await act(async () => fireEvent.click(chip()))
