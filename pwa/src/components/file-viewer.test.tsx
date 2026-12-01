@@ -463,7 +463,9 @@ describe('FileViewer: Markdown', () => {
       expect(
         await screen.findByRole('navigation', { name: 'Outline' }),
       ).toBeInTheDocument()
-      fireEvent.click(screen.getByRole('button', { name: 'Outline' }))
+      // The preview shows its outline as it renders; the header's button
+      // comes a commit later, once the preview has told the viewer
+      fireEvent.click(await screen.findByRole('button', { name: 'Outline' }))
       expect(screen.queryByRole('navigation', { name: 'Outline' })).toBeNull()
     } finally {
       pointer.width = 0
@@ -1908,14 +1910,20 @@ describe('FileViewer: pasting an image into Markdown', () => {
 
 describe('FileViewer in a tab', () => {
   it('a preview tab offers Keep open; editing pins it too', async () => {
-    mockContent.mockResolvedValue(editable('x'))
+    let answer = (_: unknown) => {}
+    mockContent.mockReturnValueOnce(new Promise((r) => (answer = r)))
     const onPin = vi.fn()
     show({ canEdit: true, pinned: false, onPin })
-    fireEvent.click(await screen.findByRole('button', { name: 'Keep open' }))
+    // Keep open is there at once, while the file is still being read
+    expect(screen.getByText('Loading…')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Keep open' }))
     expect(onPin).toHaveBeenCalledTimes(1)
-    // Shown once the file is read, which can come after Keep open
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }))
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull()
+    // Edit once the file is read, the only read made
+    await act(async () => answer(editable('x')))
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
     expect(onPin).toHaveBeenCalledTimes(2)
+    expect(mockContent).toHaveBeenCalledTimes(1)
   })
 
   it('a pinned tab has no Keep open', async () => {
@@ -4174,6 +4182,35 @@ describe('FileViewer: Excalidraw files', () => {
     expect(drawings.props?.text).toBe(SCENE)
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
     expect(mockSave).not.toHaveBeenCalled()
+  })
+
+  it('keeps the drawing changed before the effects of its first render ran', async () => {
+    // The drawing's code loaded: it shows in the render that has the file
+    mockContent.mockResolvedValueOnce(file(SCENE, 'a.excalidraw'))
+    show({ path: 'a.excalidraw' })
+    await drawing()
+    cleanup()
+    drawings.mounts = 0
+    let answer = (_: unknown) => {}
+    mockContent.mockReturnValueOnce(new Promise((r) => (answer = r)))
+    show({ path: 'a.excalidraw', canEdit: true })
+    // Drawn in as soon as it shows: React runs the effects of the render that
+    // showed it in a task of its own, after this
+    const drawn = new Promise<void>((done) => {
+      const seen = new MutationObserver(() => {
+        if (!screen.queryByTestId('drawing')) return
+        seen.disconnect()
+        click('Draw')
+        done()
+      })
+      seen.observe(document.body, { childList: true, subtree: true })
+    })
+    // Read outside act, so its render is not flushed with its effects
+    answer(file(SCENE, 'a.excalidraw'))
+    await drawn
+    await waitFor(() => expect(saveButton()).toBeEnabled())
+    // The change is the drawing's own: never drawn again over it
+    expect(drawings.mounts).toBe(1)
   })
 
   it('never saves when its last change could not be written', async () => {

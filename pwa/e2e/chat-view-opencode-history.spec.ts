@@ -65,6 +65,7 @@ test.describe('sessions of an OpenCode pane', () => {
   let tmp = ''
   let windowName = ''
   let link = ''
+  let paneId = ''
   let oldCommand = ''
   // The pane's session ran today on this machine's clock
   let sameDay = true
@@ -149,6 +150,7 @@ test.describe('sessions of an OpenCode pane', () => {
     const group = s.groups.find((g: { tabs: { name: string }[] }) => g.tabs.some((t) => t.name === windowName))
     const tab = group.tabs.find((t: { name: string }) => t.name === windowName)
     link = `/#/s/${encodeURIComponent(group.id)}/${encodeURIComponent(tab.id)}`
+    paneId = tab.panes[0].id
     await api.dispose()
   })
 
@@ -219,8 +221,22 @@ test.describe('sessions of an OpenCode pane', () => {
     if (sameDay) await expect(row).toContainText(/OpenCode<\$0\.01<\$0\.01tokens\d+(\.\d)?k\d+(\.\d)?k/)
   })
 
-  test('lists the folder sessions and resumes an old one in a new tab', async ({ page }) => {
+  test('lists the folder sessions and resumes an old one in a new tab', async ({ page, request }) => {
     test.setTimeout(60_000)
+    // The sheet reads the folder's sessions once, as it opens, and the server
+    // keeps a read of the service's list for a while: a read that found no
+    // service (a check of it failing on a loaded runner) is kept as an empty
+    // list. Opened once the server lists the stand-in's sessions.
+    await expect
+      .poll(
+        async () => {
+          const res = await request.get(`/api/mux/panes/${encodeURIComponent(paneId)}/agent/history`)
+          const body = (await res.json()) as { sessions?: { id: string }[] }
+          return (body.sessions ?? []).map((s) => s.id).sort()
+        },
+        { timeout: 30_000 },
+      )
+      .toEqual([LIVE, OLD].sort())
     await page.goto(link)
     await page.waitForSelector('[data-testid="terminal-view"] .xterm', { timeout: 15000 })
     const sheet = await openHistory(page)

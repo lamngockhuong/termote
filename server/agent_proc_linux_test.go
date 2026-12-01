@@ -36,15 +36,24 @@ func startFakeClaudeScript(t *testing.T, script string, env ...string) (root, le
 	if err != nil {
 		t.Fatal(err)
 	}
-	deadline := time.Now().Add(2 * time.Second)
+	// The child shows up when it forks, still a copy of the shell: its argv
+	// and environment are the parent's until its exec is done, so it is
+	// returned only once its argv is its own. Under load that can take a
+	// while. A process in the middle of its exec reads an empty argv, the
+	// shell itself too right after Start (which returns as soon as the exec
+	// closes its files, before the new argv is in place).
+	deadline := time.Now().Add(5 * time.Second)
 	for time.Now().Before(deadline) {
-		if c := children(cmd.Process.Pid); len(c) == 1 {
-			return cmd.Process.Pid, c[0]
+		rootArgs := procArgs(cmd.Process.Pid)
+		if c := children(cmd.Process.Pid); len(c) == 1 && len(rootArgs) > 0 && rootArgs[0] != "" {
+			if args := procArgs(c[0]); len(args) > 0 && args[0] != "" && !slices.Equal(args, rootArgs) {
+				return cmd.Process.Pid, c[0]
+			}
 		}
 		time.Sleep(10 * time.Millisecond)
 		children, _ = procChildrenFunc()
 	}
-	t.Fatal("sleep child did not appear")
+	t.Fatal("child did not appear or exec")
 	return 0, 0
 }
 

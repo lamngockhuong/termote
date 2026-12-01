@@ -800,9 +800,15 @@ func TestJobFinishCIRead(t *testing.T) {
 	}
 	orig, origWait := jobFinishRefresh, jobFinishCIWait
 	t.Cleanup(func() { jobFinishRefresh, jobFinishCIWait = orig, origWait })
-	jobFinishCIWait = 50 * time.Millisecond
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
+			// Only the slow read, which never answers, races the wait: a read
+			// that answers (and may write the ledger first, slow on Windows)
+			// gets a wait it cannot run out of.
+			jobFinishCIWait = time.Minute
+			if c.reason == "ci_timeout" {
+				jobFinishCIWait = 50 * time.Millisecond
+			}
 			ft := newFinishTest(t, true)
 			ft.push()
 			ft.agent.ci = &ciPoller{}

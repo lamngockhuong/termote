@@ -104,10 +104,34 @@ func TestFetchHealthWithholdsPasswordFromUntrustedListener(t *testing.T) {
 		t.Errorf("no password: %d %+v", code, h)
 	}
 	// Nothing answering is still "not running".
-	srv.Close()
-	if _, code := fetchHealth(port, "admin", "secret"); code != 0 {
+	if _, code := fetchHealth(closedPort(t), "admin", "secret"); code != 0 {
 		t.Errorf("closed port = %d", code)
 	}
+}
+
+// closedPort returns a loopback port nothing listens on, held for the rest of
+// the test as the local end of a client connection, so no listener can take
+// it meanwhile. A port merely closed is not enough: another listener may bind
+// it, and with WSL's mirrored networking a connection to a loopback port no
+// socket holds is accepted outside Linux and then reset.
+func closedPort(t *testing.T) int {
+	t.Helper()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	hold, err := net.Dial("tcp", ln.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { hold.Close() })
+	peer, err := ln.Accept()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { peer.Close() })
+	return hold.LocalAddr().(*net.TCPAddr).Port
 }
 
 // The listener checked is gone right after the check, and another takes its

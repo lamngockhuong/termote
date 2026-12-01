@@ -77,6 +77,7 @@ import {
   gitStatusOf,
   TouchedFilesList,
   type TouchedTarget,
+  touchedSignature,
 } from './touched-files-list'
 import { Banner } from './ui/banner'
 import { Button, IconButton } from './ui/button'
@@ -408,6 +409,15 @@ function PaneChanges({
   }
   const touchedShown = !!agent && mode === 'session'
   const touched = useTouchedFiles(paneId, touchedShown && !c.active)
+  // The touched list and git status are read on timers of their own: a
+  // file the session just changed would show as no longer changed, its row
+  // opening it in Files, until git status is read again. A read of the list
+  // that lists a file new or changed reads git status again at once.
+  const touchedSig = touched.data && touchedSignature(touched.data.files)
+  const refreshChanges = c.refresh
+  useEffect(() => {
+    if (touchedSig !== undefined) refreshChanges()
+  }, [touchedSig, refreshChanges])
   const openTouched = (target: TouchedTarget) => {
     if (target.kind === 'diff') {
       openFromList(target.side)

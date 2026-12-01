@@ -218,7 +218,10 @@ func TestHcClientStartGraceAndBackoff(t *testing.T) {
 	c.starter.mu.Unlock()
 	fail.Store(false)
 	c.get(context.Background(), true)
-	waitFor(t, func() bool { conn, _ := c.current(); return conn != nil })
+	// Wait for the start to end too, not only for the connection: the core
+	// closed before the starter saw it answer would be a failed start, never
+	// one that went away after it answered.
+	waitFor(t, func() bool { conn, _ := c.current(); return conn != nil && !c.starter.starting() })
 	// A core that goes away right after it answered counts as a failure.
 	conn, changed := c.current()
 	conn.close()

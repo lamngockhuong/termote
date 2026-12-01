@@ -107,9 +107,14 @@ export function DeleteFileDialog({
     }
   }, [])
 
-  // After the sheet focuses itself on open
+  // After the sheet focuses itself on open, while focus is still in it: a
+  // second ask opened before that frame keeps its own Cancel focused
   useEffect(() => {
-    const id = requestAnimationFrame(() => cancel.current?.focus())
+    const id = requestAnimationFrame(() => {
+      const button = cancel.current
+      if (button?.closest('dialog')?.contains(document.activeElement))
+        button.focus()
+    })
     return () => cancelAnimationFrame(id)
   }, [])
 

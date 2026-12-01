@@ -24,6 +24,11 @@ type hcSim struct {
 	m    *hcMux
 	core *fakeHcCore
 
+	// emitMu keeps events on the wire in seq order, as the core sends them:
+	// a handler's event and the test's must not cross between taking a seq
+	// and sending it, or the state drops the lower one as already seen.
+	emitMu sync.Mutex
+
 	mu      sync.Mutex
 	terms   map[string]map[string]any
 	next    int
@@ -243,6 +248,8 @@ func (s *hcSim) recLocked(addr string) map[string]any {
 
 // emit sends one event on the subscription.
 func (s *hcSim) emit(addr, typ string, data any) {
+	s.emitMu.Lock()
+	defer s.emitMu.Unlock()
 	s.mu.Lock()
 	s.seq++
 	seq, ch, core := s.seq, s.events, s.core

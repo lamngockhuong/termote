@@ -403,19 +403,23 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   (another root's, another agent's or an unknown id: 404 `session_not_found`, no reason given),
   and from the file that listing matched to the root (Claude Code: `Transcript`, never another
   project dir's file of the same id; Codex: its rollout), through the journal adapters' own `Locate`
-  checks. One scan per root is shared for 10 s; parsed
+  checks. One scan of a root's Claude Code and Codex files is shared for 10 s; parsed
   files are kept by path, size and mtime (at most 5000). `live` marks a session some pane runs now
   (its agent lookup, cached). OpenCode's sessions come only from the server user's own service
   (see OpenCode service client in [`agent-chat.md`](agent-chat.md); never `opencode.db`): `GET /api/session?parentID=null&limit=100`,
   page after page through the service's own cursor (passed back to it only, at most 1 KB), at most
-  2000 sessions (`truncated`), one read shared for 10 s by every root; the service's
+  2000 sessions (`truncated`), one read shared for 10 s by every root (and each root's sessions
+  from it for 10 s), added to each request's copy of the file scan; the service's
   `directory` filter matches one directory exactly, so it is not used. A session counts only with
   no `parentID` (a subagent's is never listed), an id `isOpencodeSessionID` takes, and a
   `location.directory` that, cleaned and resolved when it still exists, is the root or under it
   (`relUnder`, as above; not required to be absolute by Go's rules, since the path is the
   service's); title through the same cleaning, `titleSource: ai`, the time its `time.updated`. A
   service that does not run or fails lists no OpenCode session and fails nothing else (logged
-  without its body). `model` is read only for the OpenCode sessions of the page sent (at most 30):
+  without its body, a missing service file not logged); that empty list is not kept for the 10 s,
+  but the failure is trusted for 2 s (`opencodeRetry`): a failed check (`opencodeDown`) or a failed,
+  refused or timed-out read of the list (5 s in all, `opencodeListDown`), so the requests in between
+  neither wait on the service nor log, and the service is asked again at most every 2 s. `model` is read only for the OpenCode sessions of the page sent (at most 30):
   `GET /api/session/{id}/message?type=assistant&limit=1&order=desc` (24 MB), six at once, 2 s in
   all, kept 10 min by id and `time.updated`; only the newest message's `model.providerID` and
   `model.id` are decoded, and `provider/id` is sent only when it matches

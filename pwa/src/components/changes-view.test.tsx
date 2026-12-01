@@ -1936,6 +1936,37 @@ describe('ChangesView: files the session changed', () => {
     expect(p.showView).not.toHaveBeenCalled()
   })
 
+  it('reads git status again when the list gains or changes a file', async () => {
+    // git status read before the session's edit lists no done.ts; read
+    // again, it does
+    mockChanges
+      .mockResolvedValueOnce(changes())
+      .mockResolvedValue(
+        changes({ entries: [...ENTRIES, c('done.ts', '', 'M')] }),
+      )
+    await show({ session: agentSession('claude') })
+    // The list mode is kept per pane across tests: the list may already show,
+    // and its read already done, so count from the start, not from the click
+    fireEvent.click(
+      screen.getByRole('radio', { name: 'Changed by this session' }),
+    )
+    // Read again at once, not at the next poll (CHANGES_POLL, 5 s): the row
+    // opens the diff
+    await waitFor(
+      () => expect(mockChanges.mock.calls.length).toBeGreaterThanOrEqual(2),
+      { timeout: 2000 },
+    )
+    const done = screen.getByRole('button', { name: /done\.ts/ })
+    await waitFor(() => expect(done).not.toHaveTextContent('no longer changed'))
+    fireEvent.click(done)
+    await settle()
+    expect(mockDiff).toHaveBeenLastCalledWith(
+      '%1',
+      { path: 'done.ts', orig: undefined },
+      { staged: false, root: '/r', reveal: false },
+    )
+  })
+
   it('outside a repository shows no status', async () => {
     mockChanges.mockResolvedValue(changes({ isRepo: false, entries: [] }))
     await show({ session: agentSession('claude') })

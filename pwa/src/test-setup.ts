@@ -1,8 +1,15 @@
 import '@testing-library/jest-dom/vitest'
+import { configure } from '@testing-library/react'
 import { afterEach } from 'vitest'
 import { resetFilesPersist } from './utils/files-persist'
 import { setFocusWindowForTest } from './utils/focus-mode'
 import { resetPaneKeys } from './utils/pane-remap'
+
+// findBy* and waitFor wait for their condition up to this long (1 s by
+// default): enough for a lazy view or a worker to answer on a loaded machine.
+// A condition met sooner ends the wait at once. vite.config.ts raises the
+// test's own limit to match.
+configure({ asyncUtilTimeout: 5000 })
 
 // What a test kept on the device (tabs, drafts, pane views) and the pane
 // keys it set are never seen by the next one, nor its focus window.

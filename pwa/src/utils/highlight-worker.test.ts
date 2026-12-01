@@ -6,6 +6,10 @@ describe('highlight worker', () => {
   afterEach(() => vi.restoreAllMocks())
 
   it('tokenizes a line with the theme of the colour scheme', async () => {
+    // Shiki leaves the rest of a line as one token past 500 ms of work on
+    // it. The grammar's first line compiles its rules, which on a loaded
+    // machine can take that long: compiled first, the lines below cannot.
+    await tokenize('const a = 1\n', 'typescript', 'light')
     const light = await tokenize('const a = 1\n', 'typescript', 'light')
     const dark = await tokenize('const a = 1\n', 'typescript', 'dark')
     expect(light[0][0]).toEqual(['const', expect.any(String), 0])

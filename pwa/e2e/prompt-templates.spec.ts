@@ -113,11 +113,20 @@ test.describe('prompt templates', () => {
     const edit = page.getByRole('dialog', { name: `Edit Review-${tag}` })
     await edit.getByLabel('Name', { exact: true }).fill(`Renamed-${tag}`)
     await edit.getByRole('button', { name: 'Save' }).click()
+    // The editor gone, as after New template: closing, it still gives the
+    // focus back to its opener
+    await expect(edit).toBeHidden()
     await expect(rows).toContainText(`Renamed-${tag}`)
     await expect(rows).not.toContainText(`Review-${tag}`)
 
     await page.getByRole('button', { name: `Delete Renamed-${tag}` }).click()
-    await page.getByRole('dialog', { name: `Delete Renamed-${tag}?` }).getByRole('button', { name: 'Delete' }).click()
+    const confirm = page.getByRole('dialog', { name: `Delete Renamed-${tag}?` })
+    await confirm.getByRole('button', { name: 'Delete' }).click()
+    // Each step on its own: a confirmation asked again (a conflict) keeps the
+    // dialog, a failed delete keeps the row
+    await expect(confirm).toBeHidden()
+    // The list goes away with its last template: count the lists that name it
+    await expect(rows.filter({ hasText: `Renamed-${tag}` })).toHaveCount(0)
     await expect(page.getByText(`Deleted Renamed-${tag}`)).toBeVisible()
     expect((await list(page.request)).some((t) => t.name.includes(`Renamed-${tag}`))).toBe(false)
   })

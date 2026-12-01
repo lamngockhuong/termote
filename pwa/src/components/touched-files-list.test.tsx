@@ -12,6 +12,7 @@ import {
   TouchedFilesList,
   TouchedFilesSection,
   touchedRow,
+  touchedSignature,
 } from './touched-files-list'
 
 const mockTouched = vi.fn()
@@ -44,6 +45,24 @@ beforeEach(() => {
   resetGitChangesStores()
   mockTouched.mockReset()
   mockChanges.mockReset()
+})
+
+describe('touchedSignature', () => {
+  it("changes with what can change a file's git status only", () => {
+    const one = [f('a.ts', { lastAt: '1', count: 1 })]
+    const sig = touchedSignature(one)
+    expect(touchedSignature([f('a.ts', { lastAt: '1', count: 1 })])).toBe(sig)
+    for (const other of [
+      [f('b.ts', { lastAt: '1', count: 1 })],
+      [f('a.ts', { lastAt: '2', count: 1 })],
+      [f('a.ts', { lastAt: '1', count: 2 })],
+      [f('a.ts', { lastAt: '1', count: 1, running: true })],
+      [f('a.ts', { lastAt: '1', count: 1, deleted: true })],
+      [...one, f('b.ts')],
+    ])
+      expect(touchedSignature(other)).not.toBe(sig)
+    expect(touchedSignature([f('a.ts')])).toBe(touchedSignature([f('a.ts')]))
+  })
 })
 
 describe('touchedRow', () => {

@@ -1,4 +1,4 @@
-import { test as base, expect, type Page } from '@playwright/test'
+import { test as base, expect, type Locator, type Page } from '@playwright/test'
 import { WELCOME_VERSION } from '../src/utils/welcome'
 
 export * from '@playwright/test'
@@ -39,6 +39,37 @@ export async function watchViolations(page: Page): Promise<string[]> {
     })
   })
   return violations
+}
+
+// The box of an element once it is still: its own and its children's
+// animations and transitions over (a menu sliding in, a sheet growing) and two
+// reads in a row equal. A box read as soon as the element shows can be
+// mid-transition on a slow runner.
+export async function settledBox(locator: Locator, timeout = 5000) {
+  let last = ''
+  let box: { x: number; y: number; width: number; height: number } | null = null
+  await expect
+    .poll(
+      async () => {
+        await locator.evaluate((el) =>
+          Promise.all(
+            el
+              .getAnimations({ subtree: true })
+              // A spinner never ends
+              .filter((a) => a.effect?.getComputedTiming().endTime !== Number.POSITIVE_INFINITY)
+              .map((a) => a.finished.catch(() => undefined)),
+          ),
+        )
+        box = await locator.boundingBox()
+        const key = JSON.stringify(box)
+        const same = box !== null && key === last
+        last = key
+        return same
+      },
+      { timeout, intervals: [50, 100, 250] },
+    )
+    .toBe(true)
+  return box as unknown as { x: number; y: number; width: number; height: number }
 }
 
 // Every spec runs under the server's policy: a test that triggers a

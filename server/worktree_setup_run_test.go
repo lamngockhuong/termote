@@ -10,6 +10,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -335,5 +336,70 @@ func TestWorktreeSetupRuns(t *testing.T) {
 	}
 	if _, err := again.start(setupRunSpec{Kind: "setup", Worktree: wt}); err == nil {
 		t.Error("a run started after stopAll")
+	}
+}
+
+// Stopping a run of another kind while that run ends by itself reads the
+// run's kind with no data race against its end being recorded (go test
+// -race). The end is awaited through onChange, which takes no lock of the
+// stopping side, so nothing else orders the two.
+func TestWorktreeSetupStopKindWhileEnding(t *testing.T) {
+	runs := newTestRuns(t)
+	wt := t.TempDir()
+	ended := make(chan setupRunMeta, 1)
+	runs.setOnChange(func(m setupRunMeta) {
+		if m.State != setupRunning {
+			ended <- m
+		}
+	})
+	for range 20 {
+		if _, err := runs.start(setupRunSpec{Kind: "setup", Worktree: wt, Branch: "feat/x",
+			Commands: []string{shellLines("exit 0", "exit 0")}, Timeout: time.Minute}); err != nil {
+			t.Fatal(err)
+		}
+		runs.stopKind(wt, "teardown")
+		if done := waitChange(t, ended); done.State != setupOK {
+			t.Fatalf("run = %+v", done)
+		}
+	}
+}
+
+// A stopped run still going after setupStopWait is logged by its id, and
+// stopping returns without waiting longer. The run's end is held at its
+// clock read until the stop has given up.
+func TestWorktreeSetupStopWaitLogged(t *testing.T) {
+	runs := newTestRuns(t)
+	wt := t.TempDir()
+	ended := make(chan setupRunMeta, 1)
+	runs.setOnChange(func(m setupRunMeta) {
+		if m.State != setupRunning {
+			ended <- m
+		}
+	})
+	var hold atomic.Bool
+	release := make(chan struct{})
+	runs.now = func() time.Time {
+		if hold.Load() {
+			<-release
+		}
+		return time.Now()
+	}
+	prev := setupStopWait
+	setupStopWait = time.Millisecond
+	t.Cleanup(func() { setupStopWait = prev })
+	logs := captureLogs(t)
+	m, err := runs.start(setupRunSpec{Kind: "setup", Worktree: wt, Branch: "feat/x",
+		Commands: []string{shellLines("sleep 30", "Start-Sleep 30")}, Timeout: time.Minute})
+	if err != nil {
+		t.Fatal(err)
+	}
+	hold.Store(true)
+	runs.stopKind(wt, "setup")
+	close(release)
+	if !strings.Contains(logs.String(), "run "+m.RunID+" still going") {
+		t.Errorf("logs = %q", logs)
+	}
+	if got := waitChange(t, ended); got.State != setupStopped {
+		t.Errorf("stopped run = %+v", got)
 	}
 }

@@ -184,11 +184,22 @@ describe('DeleteFileDialog', () => {
       .mockRejectedValueOnce(refused(409, 'cross_device'))
       .mockRejectedValueOnce(refused(409, 'cross_device'))
       .mockResolvedValueOnce({ root: '/r', path: 'src/a.ts', permanent: true })
+    // The frame after the first box opened comes only once the second ask
+    // is open, as on a loaded machine: it leaves the second's focus alone
+    const frames: FrameRequestCallback[] = []
+    const raf = vi
+      .spyOn(window, 'requestAnimationFrame')
+      .mockImplementation((cb) => frames.push(cb))
     const p = show()
     await waitFor(() => expect(del()).toBeEnabled())
     await act(async () => fireEvent.click(del()))
     expect(screen.getByText('Delete permanently?')).toBeInTheDocument()
-    expect(screen.getAllByRole('button', { name: 'Cancel' })[1]).toHaveFocus()
+    const second = screen.getAllByRole('button', { name: 'Cancel' })[1]
+    expect(second).toHaveFocus()
+    raf.mockRestore()
+    expect(frames).toHaveLength(1)
+    act(() => frames[0](0))
+    expect(second).toHaveFocus()
     fireEvent.click(screen.getAllByRole('button', { name: 'Cancel' })[1])
     expect(p.onDeleted).not.toHaveBeenCalled()
     await act(async () => fireEvent.click(del()))
