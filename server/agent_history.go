@@ -199,12 +199,14 @@ type historyAPI struct {
 	// time.updated
 	opencode       *ttlCache[opencodeHistoryList]
 	opencodeModels *ttlCache[string]
+	// opencodeScans: a root's OpenCode sessions, from opencode
+	opencodeScans *ttlCache[opencodeRootScan]
 }
 
 func newHistoryAPI() *historyAPI {
 	return &historyAPI{index: newHistoryIndex(), scans: newTTLCache[historyScan](historyTTL), dirs: serverHistoryDirs,
 		children: newTTLCache[[]string](codexChildTTL), opencode: newTTLCache[opencodeHistoryList](historyTTL),
-		opencodeModels: newTTLCache[string](opencodeModelTTL)}
+		opencodeModels: newTTLCache[string](opencodeModelTTL), opencodeScans: newTTLCache[opencodeRootScan](historyTTL)}
 }
 
 // registerHistoryRoutes adds the history routes. They need the files
@@ -375,29 +377,32 @@ func historyPageOf(scan historyScan, agent string, after *historyCursor) history
 	return res
 }
 
-// scan lists root's sessions, shared by every request for the root within
-// historyTTL.
+// scan lists root's sessions. The Claude Code and Codex files are scanned
+// once for every request for the root within historyTTL; OpenCode's
+// sessions are added to each request's copy from scanOpencode, which keeps
+// only a listing the service answered: one made while it did not answer is
+// not kept with the files.
 func (h *historyAPI) scan(root string) historyScan {
 	dirs := h.dirs()
+	// OpenCode's service is asked meanwhile: a slow one does not add its
+	// wait to the file scans'.
+	var opencode []historySession
+	var ot bool
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		opencode, ot = h.scanOpencode(root)
+	}()
 	// A scan never fails: a dir it cannot read holds no session.
-	scan, _ := h.scans.do(root+"\x00"+dirs.claude+"\x00"+dirs.codex, func() (historyScan, error) {
-		// OpenCode's service is asked meanwhile: a slow one does not add
-		// its wait to the file scans'.
-		var opencode []historySession
-		var ot bool
-		done := make(chan struct{})
-		go func() {
-			defer close(done)
-			opencode, ot = h.scanOpencode(root)
-		}()
+	files, _ := h.scans.do(root+"\x00"+dirs.claude+"\x00"+dirs.codex, func() (historyScan, error) {
 		claude, ct := h.scanClaude(dirs.claude, root)
 		codex, xt := h.scanCodex(dirs.codex, root)
-		<-done
-		all := slices.Concat(claude, codex, opencode)
-		slices.SortFunc(all, historyOrder)
-		return historyScan{sessions: all, truncated: ct || xt || ot}, nil
+		return historyScan{sessions: slices.Concat(claude, codex), truncated: ct || xt}, nil
 	})
-	return scan
+	<-done
+	all := slices.Concat(files.sessions, opencode)
+	slices.SortFunc(all, historyOrder)
+	return historyScan{sessions: all, truncated: files.truncated || ot}
 }
 
 // inHistoryRoot places a session's recorded cwd under root: its path
