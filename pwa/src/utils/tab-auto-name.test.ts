@@ -123,7 +123,7 @@ describe('shortenAutoName', () => {
       'Investigate why the upload…',
     )
     expect(shortenAutoName(`ab ${'c'.repeat(40)}`)).toBe(
-      `ab ${'c'.repeat(AUTO_NAME_MAX - 3)}…`,
+      `ab ${'c'.repeat(AUTO_NAME_MAX - 4)}…`,
     )
   })
 
