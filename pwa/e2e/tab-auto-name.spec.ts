@@ -88,22 +88,31 @@ test.describe('tab named by its agent', () => {
     await expect
       .poll(async () => (await tabOf(request, windowId))?.autoNamed, { timeout: 15_000 })
       .toBe(true)
-    const backendName = (await tabOf(request, windowId))!.name
+    // tmux names the window after what runs in it (it changes as the
+    // stand-in starts), so the tests below read its name when they need it
+    const windowName = () =>
+      tmux('display-message', '-p', '-t', windowId, '#{window_name}').trim()
+    const autoRename = () =>
+      tmux('display-message', '-p', '-t', windowId, '#{automatic-rename}').trim()
 
     await page.goto('/')
     const tab = page.getByRole('tab', { name: topic })
     await expect(tab).toBeVisible({ timeout: 15_000 })
-    // The hover names the tab as tmux does too
-    await expect(tab).toHaveAttribute('title', new RegExp(`^${topic}\\n${backendName}`))
-    // tmux keeps its own name: nothing was renamed
-    expect(tmux('display-message', '-p', '-t', windowId, '#{window_name}').trim()).toBe(
-      backendName,
-    )
+    // The hover names the tab as tmux does too, on a line of its own
+    await expect
+      .poll(async () => {
+        const [first, second] = (await tab.getAttribute('title'))?.split('\n') ?? []
+        return second === windowName() ? first : `${first} / ${second} (tmux: ${windowName()})`
+      })
+      .toBe(topic)
+    // Nothing was renamed in tmux: it still names the window itself
+    expect(autoRename()).toBe('1')
 
     await tab.focus()
     await page.keyboard.press('F2')
-    const field = page.getByRole('textbox', { name: `New name for ${backendName}` })
-    await expect(field).toHaveValue(backendName)
+    // The field starts from tmux's name, not the agent's title
+    const field = page.getByRole('textbox', { name: /^New name for / })
+    await expect(field).toHaveValue(windowName())
     await field.fill(renamed)
     await field.press('Enter')
 
@@ -113,6 +122,7 @@ test.describe('tab named by its agent', () => {
       .poll(async () => await tabOf(request, windowId))
       .toMatchObject({ name: renamed })
     expect((await tabOf(request, windowId))?.autoNamed).toBeFalsy()
+    expect(autoRename()).toBe('0')
     // After the next snapshot too
     await page.reload()
     await expect(page.getByRole('tab', { name: renamed })).toBeVisible({ timeout: 15_000 })
