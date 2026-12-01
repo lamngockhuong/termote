@@ -334,15 +334,20 @@ func (s *worktreeSetupRuns) stopKind(path, kind string) {
 	key := setupRunKey(path)
 	s.mu.Lock()
 	r := s.activeLocked(key)
+	// r.meta is written under s.mu as the run ends (finish): read it here.
+	var runKind, runID string
+	if r != nil {
+		runKind, runID = r.meta.Kind, r.meta.RunID
+	}
 	s.mu.Unlock()
-	if r == nil || kind != "" && r.meta.Kind != kind {
+	if r == nil || kind != "" && runKind != kind {
 		return
 	}
 	r.cancel()
 	select {
 	case <-r.done:
 	case <-time.After(setupStopWait):
-		log.Printf("worktree setup: run %s still going after %s", r.meta.RunID, setupStopWait)
+		log.Printf("worktree setup: run %s still going after %s", runID, setupStopWait)
 	}
 }
 
