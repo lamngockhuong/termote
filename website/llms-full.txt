@@ -3822,6 +3822,12 @@ Every move in or out renames the tab, so a backend that cannot rename tabs offer
 
 Each session in the sidebar and in the mobile sheet shows the commands running in its panes under its name (`bash, vim`), and the Herdr pane strip shows each pane’s command under the pane’s name. Only the first word of each command’s name is shown (`npm`, never `npm run dev`), never its arguments. The confirmations to close a session, a pane or a group add what will be stopped (`Running: bash, vim.`), as the last poll saw it, so a command started a few seconds earlier may be missing. An idle pane shows its shell (`bash`).
 
+### Tabs named by their agent
+
+[Section titled “Tabs named by their agent”](#tabs-named-by-their-agent)
+
+A tab nobody named shows the title Claude Code or Codex gave its conversation (“Fix the login bug”) instead of the backend’s own name (`claude`, `2`, `Tab #3`), in the tab bar, the sidebar, the header and the tab switcher, cut to 32 characters. The hover names the tab as the backend does, the command palette finds it by either name, and Rename starts from the backend’s name: a tab you name keeps that name. Nothing is renamed in tmux, Herdr or Zellij, so their own clients keep showing their names. A tab counts as unnamed while tmux still names the window itself (`automatic-rename`), Herdr’s label is its number, herdr-core’s tab has no name, or Zellij calls it `Tab #n`; on psmux every tab keeps its name. Claude Code’s idle title, a folder, a path or a single word is never used.
+
 ### Groups: tmux sessions, Herdr workspaces and Zellij sessions
 
 [Section titled “Groups: tmux sessions, Herdr workspaces and Zellij sessions”](#groups-tmux-sessions-herdr-workspaces-and-zellij-sessions)
