@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { expect, type Page, test } from './fixtures'
+import { expect, type Page, settledBox, test } from './fixtures'
 
 // A workspace's header opens its … menu on a right click, at the pointer, and
 // on Shift+F10 at the row. Needs the socket of the server under test: the
@@ -66,8 +66,9 @@ test.describe('workspace menu on its header', () => {
     await expect(menu).toBeVisible()
     expect(await menu.getByRole('menuitem').allTextContents()).toEqual(items)
     // At the pointer, not under the … button: its top there, or its bottom
-    // when there is no room below (a header low in a long list)
-    const placed = (await menu.boundingBox())!
+    // when there is no room below (a header low in a long list). Read once
+    // its slide in is over: mid-way it is up to 4 px off.
+    const placed = await settledBox(menu)
     expect(Math.abs(placed.x - at.x)).toBeLessThan(4)
     expect(
       Math.min(Math.abs(placed.y - at.y), Math.abs(placed.y + placed.height - at.y)),

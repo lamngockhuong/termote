@@ -147,7 +147,12 @@ test.describe('files a session changed', () => {
     await expect(list).not.toContainText('touched-failed.txt')
     await expect(list).toContainText('Files changed by shell commands')
 
-    await list.getByRole('button', { name: /touched-edit\.txt/ }).click()
+    // The session's files and git status are read on polls of their own: a
+    // git status read before the agent's edit has the file unchanged, and the
+    // row then opens it in Files, not its diff. Opened once git says modified.
+    const edited = list.getByRole('button', { name: /touched-edit\.txt/ })
+    await expect(edited).toHaveAccessibleName(/^Modified: touched-edit\.txt/, { timeout: 20_000 })
+    await edited.click()
     await expect(changes.locator('[data-kind="add"]')).toContainText('edited by the agent')
 
     // Committed from the terminal: no longer changed

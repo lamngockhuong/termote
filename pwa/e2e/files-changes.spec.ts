@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, 
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import type { Locator } from '@playwright/test'
-import { expect, type Page, test } from './fixtures'
+import { expect, type Page, settledBox, test } from './fixtures'
 import { expectHeaderPressed, pressHeaderAction } from './header-actions'
 
 // Files and Changes against a pane whose directory is a throwaway git repo,
@@ -1265,15 +1265,18 @@ test.describe('files and changes views', () => {
         await page.getByRole('menuitem', { name: 'Fit columns' }).click()
         await expect(handle).toHaveAttribute('aria-valuenow', '79')
         await panel.getByRole('button', { name: 'Columns' }).click()
-        const menu = (await page.getByRole('menu').boundingBox())!
-        // The menu shows whole above the grid: drag a handle it leaves uncovered
+        // Where the menu ends up, its slide in over: read mid-way, a handle
+        // under its edge looks free, and the press lands in the menu
+        await settledBox(page.getByRole('menu'))
+        // The menu shows whole above the grid: drag a handle it leaves
+        // uncovered, the one the browser hits at that point
         let free: { x: number; y: number; width: number } | undefined
         for (const h of await grid.getByRole('separator').all()) {
           const b = await h.boundingBox()
           if (!b) continue
           const x = b.x + b.width / 2
           const y = b.y + 5
-          if (x < menu.x || x > menu.x + menu.width || y < menu.y || y > menu.y + menu.height) {
+          if (await h.evaluate((el, [x, y]) => el.contains(document.elementFromPoint(x, y)), [x, y])) {
             free = b
             break
           }

@@ -117,8 +117,39 @@ const screenText = (page: Page, id: string) => layoutPane(page, id).locator('.xt
 const menuButton = (page: Page) => page.getByRole('button', { name: 'Pane', exact: true })
 
 async function paneAction(page: Page, item: string) {
-  await menuButton(page).click()
-  await page.getByRole('menuitem', { name: item, exact: true }).click()
+  const entry = page.getByRole('menuitem', { name: item, exact: true })
+  // Resize keeps the menu open: a click on its button would close it
+  if (!(await entry.isVisible())) await menuButton(page).click()
+  await entry.click()
+}
+
+// Runs item from the Pane menu until done says it happened. On a loaded
+// runner Zellij now and then drops the zellij command an action runs as it
+// connects (the server's zellijGate), and the command says the session is
+// not running: the server answers 500 and the page that it could not change
+// the panes. The action is run again then, as a user would, only after a
+// refusal and while what it does has not happened.
+async function paneActionUntil(
+  page: Page,
+  item: string,
+  route: string,
+  done: () => boolean | Promise<boolean>,
+) {
+  for (let attempt = 1; ; attempt++) {
+    const answer = page.waitForResponse(
+      (r) => r.request().method() === 'POST' && new URL(r.url()).pathname.endsWith(`/${route}`),
+    )
+    await paneAction(page, item)
+    if ((await answer).ok() || attempt === 3) break
+    // A refused action may still have acted
+    try {
+      await expect.poll(done, { timeout: 2000 }).toBe(true)
+      return
+    } catch {
+      // Not done: run it again
+    }
+  }
+  await expect.poll(done, { timeout: 15000 }).toBe(true)
 }
 
 test.describe(`Pane layout on ${backend}`, () => {
@@ -249,19 +280,15 @@ test.describe(`Pane layout on ${backend}`, () => {
     } else {
       // Zoom toggles the tab: on, then off again
       expect(zoomed(first.id)).toBe(false)
-      await paneAction(page, 'Zoom')
-      await expect.poll(() => zoomed(first.id), { timeout: 15000 }).toBe(true)
-      await paneAction(page, 'Zoom')
-      await expect.poll(() => zoomed(first.id), { timeout: 15000 }).toBe(false)
+      await paneActionUntil(page, 'Zoom', 'zoom', () => zoomed(first.id))
+      await paneActionUntil(page, 'Zoom', 'zoom', () => !zoomed(first.id))
 
       // Swapped with the next: the first pane moves to the right
-      await paneAction(page, 'Swap with next pane')
-      await expect.poll(() => columns(first.id).x > columns(added.id).x, { timeout: 15000 }).toBe(true)
+      await paneActionUntil(page, 'Swap with next pane', 'swap', () => columns(first.id).x > columns(added.id).x)
 
       // Resize: its left edge moves, so it changes width; the menu stays open
       const before = columns(first.id).width
-      await paneAction(page, 'Resize left')
-      await expect.poll(() => columns(first.id).width, { timeout: 15000 }).not.toBe(before)
+      await paneActionUntil(page, 'Resize left', 'resize', () => columns(first.id).width !== before)
       await expect(page.getByRole('menuitem', { name: 'Resize left', exact: true })).toBeVisible()
       await page.keyboard.press('Escape')
     }

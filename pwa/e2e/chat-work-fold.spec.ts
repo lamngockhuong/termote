@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import type { Locator, Page } from '@playwright/test'
-import { expect, test } from './fixtures'
+import { expect, settledBox, test } from './fixtures'
 
 // A run of steps in the Chat view while the agent works and once it is done,
 // against the stand-in Claude Code (tests/fixtures/fake-claude.sh): "work"
@@ -172,7 +172,23 @@ test.describe('chat view runs of work', () => {
       await rows[2].tap()
       const card = conversationOf(page).locator('[data-tool="Bash"]').filter({ hasText: 'step-3' })
       await expect(card).toBeVisible()
-      // Measured again: the list follows its bottom as the card opens
+      // Measured again: the list follows its bottom as the card opens, so
+      // only once the card is done opening and the list has stopped moving
+      // (the line and the card read in the same place twice). Read mid-way,
+      // the card is measured a scroll later than its line.
+      await settledBox(card)
+      let last = ''
+      await expect
+        .poll(
+          async () => {
+            const now = JSON.stringify([await box(rows[2]), await box(card)])
+            const same = now === last
+            last = now
+            return same
+          },
+          { intervals: [100, 100, 250] },
+        )
+        .toBe(true)
       const row = await box(rows[2])
       const text = await box(rows[2].locator('span').first())
       const cardBox = await box(card)

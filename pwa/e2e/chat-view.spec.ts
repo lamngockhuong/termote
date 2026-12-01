@@ -137,6 +137,17 @@ test.describe('chat view', () => {
       name: 'Message to Claude Code',
     })
     const send = page.getByRole('button', { name: 'Send', exact: true })
+    // The next message goes once the answered dialog is gone and the agent
+    // reports itself idle (or done): the server refuses one before (input_not_ready,
+    // "not sent" over the composer), and the stand-in writes its reply to the
+    // transcript before it redraws its input box and sets its status, so the
+    // reply alone may show first.
+    const ready = async (card: Locator) => {
+      await expect(card).toBeHidden()
+      await expect(
+        page.getByRole('tablist', { name: 'Sessions' }).getByRole('tab', { name: new RegExp(`${windowName}.*Agent (idle|done)`) }),
+      ).toBeVisible({ timeout: 10_000 })
+    }
     await composer.fill('hello from e2e\nsecond line')
     await send.click()
     await expect(conversation).toContainText('You said: hello from e2e')
@@ -193,7 +204,7 @@ test.describe('chat view', () => {
     await expect(card).toBeVisible()
     await card.getByRole('button', { name: /^1\.\s*Yes$/ }).click()
     await expect(conversation).toContainText('Created scratch-one.txt.')
-    await expect(card).toBeHidden()
+    await ready(card)
 
     // A wizard of single-choice questions is answered one card per tab
     await composer.fill('place an order')
@@ -210,7 +221,7 @@ test.describe('chat view', () => {
     await expect(review).toContainText('Ready to submit your answers?')
     await review.getByRole('button', { name: /^1\.\s*Submit answers/ }).click()
     await expect(conversation).toContainText('Ordered: a small coffee.')
-    await expect(review).toBeHidden()
+    await ready(review)
 
     // Tabs are reached from the steps; a multiSelect tab toggles and moves on
     await composer.fill('choose extras')
@@ -236,6 +247,7 @@ test.describe('chat view', () => {
     await expect(partial).toContainText('You have not answered all questions')
     await partial.getByRole('button', { name: /^1\.\s*Submit answers/ }).click()
     await expect(conversation).toContainText('Ordered extras: milk.')
+    await ready(partial)
 
     // Options with previews: one tap moves the pointer and picks the option
     await composer.fill('pick a layout')
@@ -243,7 +255,7 @@ test.describe('chat view', () => {
     const layout = page.getByRole('alertdialog', { name: 'Layout' })
     await layout.getByRole('button', { name: /^2\.\s*Row$/ }).click()
     await expect(conversation).toContainText('Layout: Row.')
-    await expect(layout).toBeHidden()
+    await ready(layout)
 
     // An answer of one's own, typed into the question's free-text option
     await composer.fill('pick a color')
