@@ -445,6 +445,29 @@ describe('placeMenu', () => {
     })
   })
 
+  it('above: opens over the trigger when it fits there', () => {
+    expect(placeMenu(at(500, 400), menu, 'start', view, 'above')).toEqual({
+      left: 500,
+      top: 400 - 8 - 200,
+      maxHeight: undefined,
+    })
+  })
+
+  it('above: opens under it only when there is no room above and more below', () => {
+    expect(placeMenu(at(500, 100), menu, 'start', view, 'above')).toEqual({
+      left: 500,
+      top: 140,
+      maxHeight: undefined,
+    })
+    // Neither side holds it and above has more room: capped above
+    const tall = { width: 256, height: 900 }
+    expect(placeMenu(at(500, 600), tall, 'start', view, 'above')).toEqual({
+      left: 500,
+      top: 8,
+      maxHeight: 584,
+    })
+  })
+
   it('counts only the visible part of the viewport (an open keyboard)', () => {
     // 400px visible from 100px down: 260px left under a trigger at 200
     const kb = { width: 1000, top: 100, height: 400 }
@@ -773,5 +796,30 @@ describe('Menu without the top layer', () => {
     const menu = screen.getByRole('menu')
     expect(menu).toHaveClass('absolute', 'right-full', 'top-0')
     expect(menu).not.toHaveClass('top-full')
+  })
+
+  it('names the menu apart from its trigger, when asked', () => {
+    renderMenu({ label: 'Agent: Claude Code', menuLabel: 'Agent' })
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Agent: Claude Code' }),
+      {
+        detail: 1,
+      },
+    )
+    expect(screen.getByRole('menu')).toHaveAccessibleName('Agent')
+    expect(
+      screen.getByRole('button', { name: 'Agent: Claude Code' }),
+    ).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('stays over its trigger, when asked to open above', () => {
+    renderMenu({ side: 'above', align: 'start' })
+    tapOpen()
+    const menu = screen.getByRole('menu')
+    expect(menu).toHaveClass('absolute', 'bottom-full', 'mb-2', 'left-0')
+    expect(menu).not.toHaveClass('top-full')
+    // It rises into place rather than dropping away from its trigger
+    expect(menu).toHaveClass('starting:translate-y-1')
+    expect(menu).not.toHaveClass('starting:-translate-y-1')
   })
 })

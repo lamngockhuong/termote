@@ -74,6 +74,18 @@ export function placeMenu(
   )
   const below = view.top + view.height - MENU_MARGIN - trigger.bottom - MENU_GAP
   const above = trigger.top - MENU_GAP - MENU_MARGIN - view.top
+  // side 'above': over the trigger, under it only when it does not fit
+  // above and there is more room below (a composer's chip, whose content
+  // below must stay in sight)
+  if (side === 'above' && (menu.height <= above || above >= below))
+    return {
+      left,
+      top: Math.max(
+        view.top + MENU_MARGIN,
+        trigger.top - MENU_GAP - menu.height,
+      ),
+      maxHeight: menu.height <= above ? undefined : above,
+    }
   if (menu.height <= below || below >= above)
     return {
       left,
@@ -118,20 +130,23 @@ export function placeMenuAtPoint(
   return { ...at, left }
 }
 
-// Where the menu opens from its trigger: under it, or to its left
-export type MenuSide = 'below' | 'left'
+// Where the menu opens from its trigger: under it, over it, or to its left
+export type MenuSide = 'below' | 'above' | 'left'
 
 // Closes the menu; byKey says an item was chosen with Enter or Space
 const MenuContext = createContext<(byKey?: boolean) => void>(() => {})
 
 interface MenuProps {
-  // Accessible name of the trigger button
+  // Accessible name of the trigger button, and of the menu unless menuLabel
   label: string
+  // Accessible name of the menu when it differs from its trigger's (a chip
+  // named by its value: "Agent: Claude Code" opens the "Agent" menu)
+  menuLabel?: string
   // Content of the trigger button (usually an icon)
   trigger: ReactNode
   children: ReactNode
   align?: 'start' | 'end'
-  // below (the default) or left of the trigger (placeMenu)
+  // below (the default), above or left of the trigger (placeMenu)
   side?: MenuSide
   className?: string
   // The trigger's tab order: -1 keeps it out of Tab (a row's own key opens
@@ -156,6 +171,8 @@ interface MenuProps {
   // trigger, which stays and takes the focus back. A new point while open
   // moves it there.
   point?: { x: number; y: number } | null
+  // The trigger cannot open the menu (a composer while it sends)
+  disabled?: boolean
 }
 
 // menuitem and menuitemradio
@@ -173,6 +190,7 @@ const items = (list: HTMLElement) => [
 // menu items, groups and separators.
 export function Menu({
   label,
+  menuLabel,
   trigger,
   children,
   align = 'end',
@@ -187,6 +205,7 @@ export function Menu({
   anchorRef,
   focusFirst = false,
   point = null,
+  disabled = false,
 }: MenuProps) {
   const [ownOpen, setOwnOpen] = useState(false)
   const isOpen = open ?? ownOpen
@@ -355,6 +374,7 @@ export function Menu({
     'aria-haspopup': 'menu' as const,
     'aria-expanded': isOpen,
     'aria-controls': isOpen ? menuId : undefined,
+    disabled,
     onPointerDown: () => {
       openAtPressRef.current = isOpen
     },
@@ -400,7 +420,7 @@ export function Menu({
           aria-hidden={closing || undefined}
           data-closing={closing || undefined}
           role="menu"
-          aria-label={label}
+          aria-label={menuLabel ?? label}
           tabIndex={-1}
           onKeyDown={onKeyDown}
           // The menu key opens a menu on keydown, then the browser's own on
@@ -412,7 +432,7 @@ export function Menu({
           style={shift ? { transform: `translateX(${shift}px)` } : undefined}
           // In the top layer: fixed, placed by style; the UA's popover inset,
           // margin and padding reset so these classes decide the look
-          className={`z-50 outline-none w-64 border border-border bg-surface-raised py-1 text-fg shadow-xl rounded-panel ui-native:border-0 exit-discrete duration-(--duration-fast) ease-standard starting:-translate-y-1 starting:opacity-0 ${closing ? 'pointer-events-none -translate-y-1 opacity-0' : ''} ${inTopLayer ? 'fixed inset-auto m-0 overflow-y-auto px-0' : side === 'left' ? 'absolute right-full top-0 mr-2' : `absolute top-full mt-2 ${align === 'end' ? 'right-0' : 'left-0'}`} ${className}`}
+          className={`z-50 outline-none w-64 border border-border bg-surface-raised py-1 text-fg shadow-xl rounded-panel ui-native:border-0 exit-discrete duration-(--duration-fast) ease-standard starting:opacity-0 ${side === 'above' ? `starting:translate-y-1 ${closing ? 'translate-y-1' : ''}` : `starting:-translate-y-1 ${closing ? '-translate-y-1' : ''}`} ${closing ? 'pointer-events-none opacity-0' : ''} ${inTopLayer ? 'fixed inset-auto m-0 overflow-y-auto px-0' : side === 'left' ? 'absolute right-full top-0 mr-2' : `absolute ${side === 'above' ? 'bottom-full mb-2' : 'top-full mt-2'} ${align === 'end' ? 'right-0' : 'left-0'}`} ${className}`}
         >
           <MenuContext.Provider value={close}>{children}</MenuContext.Provider>
         </div>
