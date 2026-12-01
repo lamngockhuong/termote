@@ -371,7 +371,7 @@ Run Claude Code inside [tmux](https://github.com/tmux/tmux) on the computer, the
 
 4. **Add it to the home screen.** Safari: **Share → Add to Home Screen**; Chrome: **Add to Home screen** or **Install app**. It then opens like an app, and on an iPhone or iPad this is what lets notifications arrive.
 
-5. **Start Claude Code in a session.** Run `claude` in a terminal on the computer inside tmux, or from the phone: open a session’s terminal and type it. With Herdr, an empty pane’s Chat view has a **Claude Code** button that starts it.
+5. **Start Claude Code in a session.** Run `claude` in a terminal on the computer inside tmux, or from the phone: open a session’s terminal and type it. Or type your first message in an empty pane’s Chat view: it starts Claude Code with that message.
 
 6. **Answer it in Chat.** Switch the pane to **Chat**: Claude Code’s messages show as a conversation, and its permission dialogs and questions as buttons. Type the next message at the bottom.
 

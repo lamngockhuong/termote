@@ -107,6 +107,18 @@ describe('Menu', () => {
     rect.mockRestore()
   })
 
+  it('opened above its trigger, sinks back toward it as it leaves', () => {
+    const style = animateMenu()
+    renderMenu({ side: 'above' })
+    tapOpen()
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
+    const menu = screen.getByRole('menu', { hidden: true })
+    expect(menu).toHaveAttribute('data-closing', 'true')
+    expect(menu).toHaveClass('translate-y-1', 'opacity-0')
+    expect(menu).not.toHaveClass('-translate-y-1')
+    style.mockRestore()
+  })
+
   it('fades out where it was, inert, then leaves', () => {
     const style = animateMenu()
     const rect = vi
@@ -121,6 +133,8 @@ describe('Menu', () => {
     expect(menu).toHaveAttribute('inert')
     expect(menu).toHaveClass('pointer-events-none', 'opacity-0')
     expect(menu.style.transform).toBe('translateX(36px)')
+    // Opened under its trigger, it rises as it leaves
+    expect(menu).toHaveClass('-translate-y-1')
     act(() => {
       menu.dispatchEvent(new Event('transitionend'))
     })
