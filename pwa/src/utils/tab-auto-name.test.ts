@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { buildSessions } from '../hooks/use-local-sessions'
 import type { MuxPane, MuxSnapshot, MuxTab } from '../hooks/use-mux-api'
 import {
@@ -133,6 +133,22 @@ describe('shortenAutoName', () => {
     const family = '👨‍👩‍👧'
     const out = shortenAutoName(family.repeat(40))
     expect(out).toBe(`${family.repeat(AUTO_NAME_MAX - 1)}…`)
+  })
+
+  describe('without Intl.Segmenter', () => {
+    afterEach(() => vi.unstubAllGlobals())
+
+    it('counts code points, so CJK and a lone emoji are still never split', () => {
+      vi.stubGlobal('Intl', { ...Intl, Segmenter: undefined })
+      expect(typeof Intl.Segmenter).toBe('undefined')
+      expect(shortenAutoName('修'.repeat(40))).toBe(
+        `${'修'.repeat(AUTO_NAME_MAX - 1)}…`,
+      )
+      expect(shortenAutoName('😀'.repeat(40))).toBe(
+        `${'😀'.repeat(AUTO_NAME_MAX - 1)}…`,
+      )
+      expect(shortenAutoName('short')).toBe('short')
+    })
   })
 })
 

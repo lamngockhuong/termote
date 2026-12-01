@@ -17,10 +17,7 @@ const words = (s: string) =>
   s.toLowerCase().split(/\s+/).filter(Boolean).join(' ')
 
 const basename = (dir: string) =>
-  dir
-    .replace(/[\\/]+$/, '')
-    .split(/[\\/]/)
-    .pop() ?? ''
+  dir.replace(/[\\/]+$/, '').replace(/^.*[\\/]/, '')
 
 // A title that names nothing: a path, a hostname or command (one ASCII
 // word), a shell's user@host: title, the agent's own name or a command line

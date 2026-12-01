@@ -808,6 +808,32 @@ describe('CommandPalette', () => {
       expect(options().map((o) => o.textContent)).toEqual(['💻loose'])
     })
 
+    it("lists an unnamed tab under its agent's title, found by the backend's name too", () => {
+      const p = renderPalette({
+        mode: 'sessions',
+        sessions: [
+          SESSION,
+          {
+            ...SESSION,
+            id: 'a',
+            name: 'claude',
+            autoName: 'Fix the login bug',
+            groupId: undefined,
+          },
+        ],
+      })
+      type('@login')
+      expect(options().map((o) => o.textContent)).toEqual([
+        '💻Fix the login bug',
+      ])
+      type('@claude')
+      expect(options().map((o) => o.textContent)).toEqual([
+        '💻Fix the login bug',
+      ])
+      key('Enter')
+      expect(p.selectSession).toHaveBeenCalledWith('a')
+    })
+
     it('lists no pane where the backend picks it', () => {
       const split = {
         ...SESSION,

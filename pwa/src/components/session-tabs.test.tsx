@@ -198,6 +198,35 @@ describe('SessionTabs', () => {
     )
   })
 
+  it("shows an unnamed tab under its agent's title, the backend's name in the hover", () => {
+    render(
+      <SessionTabs
+        {...defaultProps}
+        sessions={[
+          SESSIONS[0],
+          {
+            ...SESSIONS[1],
+            name: 'claude',
+            autoName: 'Fix the login bug',
+            description: '',
+          },
+        ]}
+        onUpdate={vi.fn()}
+      />,
+    )
+    const tab = screen.getByRole('tab', { name: /Fix the login bug/ })
+    expect(tab).toHaveAttribute('title', 'Fix the login bug\nclaude')
+    expect(
+      screen.getByRole('button', { name: 'Close Fix the login bug' }),
+    ).toBeInTheDocument()
+    // Rename edits the backend's name
+    fireEvent.contextMenu(tab)
+    fireEvent.click(screen.getByRole('menuitem', { name: /Rename/ }))
+    expect(
+      screen.getByRole('textbox', { name: 'New name for claude' }),
+    ).toHaveValue('claude')
+  })
+
   it('shows close button when more than one session', () => {
     render(<SessionTabs {...defaultProps} />)
     expect(screen.getByLabelText('Close Shell')).toBeInTheDocument()
