@@ -3,7 +3,9 @@
 package main
 
 import (
+	"errors"
 	"io"
+	"io/fs"
 	"os"
 
 	"golang.org/x/sys/unix"
@@ -11,23 +13,28 @@ import (
 
 // zellijMetadataName reads the session name from the metadata file at path:
 // a regular file of the current user, opened without following a symlink.
-// known: the file names a session.
-func zellijMetadataName(path string) (name string, known bool) {
+// zellijMetaKnown: the file names a session; zellijMetaAbsent: there is no
+// such file; zellijMetaUnreadable: anything else.
+func zellijMetadataName(path string) (string, zellijMetaState) {
 	f, err := os.OpenFile(path, os.O_RDONLY|unix.O_NOFOLLOW|unix.O_NONBLOCK, 0)
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", zellijMetaAbsent
+	}
 	if err != nil {
-		return "", false
+		return "", zellijMetaUnreadable
 	}
 	defer f.Close()
 	fi, err := f.Stat()
 	if err != nil || !fi.Mode().IsRegular() {
-		return "", false
+		return "", zellijMetaUnreadable
 	}
 	if uid, ok := fileOwner(fi); !ok || uid != os.Getuid() {
-		return "", false
+		return "", zellijMetaUnreadable
 	}
 	b, err := io.ReadAll(io.LimitReader(f, zellijMetadataMax))
-	if err != nil {
-		return "", false
+	name, ok := parseZellijMetadataName(b)
+	if err != nil || !ok {
+		return "", zellijMetaUnreadable
 	}
-	return parseZellijMetadataName(b)
+	return name, zellijMetaKnown
 }

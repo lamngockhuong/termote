@@ -83,10 +83,13 @@ func zellijIsSessionID(name string) bool {
 
 // zellijServerByName returns the one server whose session is named session
 // among the sockets in sockDir: a socket's session name is the one in
-// infoDir/<socket name>/session-metadata.kdl, or, before the server first
-// wrote that file, the ZELLIJ_SESSION_NAME the server started with. owner
-// finds the server holding a socket (this user's only); none or more than
-// one is not found.
+// infoDir/<socket name>/session-metadata.kdl, or the ZELLIJ_SESSION_NAME the
+// server started with while it is too new to have written that file
+// (zellijMetadataYoung). The environment keeps the name of a session renamed
+// since, so a socket whose metadata cannot be read (a wrong cache dir, a
+// name Zellij wrote in another form), or that has had time to write it, is
+// never named by it. owner finds the server holding a socket (this user's
+// only); none or more than one is not found.
 func zellijServerByName(sockDir, infoDir, session string, owner func(string) (int, error), environ func(int) ([]string, bool)) (int, error) {
 	entries, err := os.ReadDir(sockDir)
 	if err != nil {
@@ -97,15 +100,24 @@ func zellijServerByName(sockDir, infoDir, session string, owner func(string) (in
 		if e.Type()&fs.ModeSocket == 0 {
 			continue
 		}
-		name, known := zellijMetadataName(filepath.Join(infoDir, e.Name(), zellijMetadataFile))
-		if known && name != session {
+		name, state := zellijMetadataName(filepath.Join(infoDir, e.Name(), zellijMetadataFile))
+		switch state {
+		case zellijMetaKnown:
+			if name != session {
+				continue
+			}
+		case zellijMetaAbsent:
+			if fi, err := e.Info(); err != nil || !zellijSocketYoung(fi.ModTime(), time.Now()) {
+				continue
+			}
+		default:
 			continue
 		}
 		pid, err := owner(filepath.Join(sockDir, e.Name()))
 		if err != nil {
 			continue
 		}
-		if !known {
+		if state == zellijMetaAbsent {
 			env, ok := environ(pid)
 			if !ok || zellijEnvValue(env, "ZELLIJ_SESSION_NAME") != session {
 				continue
@@ -120,6 +132,33 @@ func zellijServerByName(sockDir, infoDir, session string, owner func(string) (in
 		return 0, errZellijServerNotFound
 	}
 	return found, nil
+}
+
+// zellijMetaState is what a session's metadata file says of its name.
+type zellijMetaState int
+
+const (
+	// zellijMetaKnown: the file names the session.
+	zellijMetaKnown zellijMetaState = iota
+	// zellijMetaAbsent: there is no file (yet).
+	zellijMetaAbsent
+	// zellijMetaUnreadable: a file that is not a regular file of this user,
+	// cannot be read, or names no session in a form parsed here.
+	zellijMetaUnreadable
+)
+
+// zellijMetadataYoung is how long after its socket was made a server is
+// named by its starting environment while it has no metadata file: Zellij
+// writes the file about once a second, so a server past this has had time
+// to write it, and one without it is not named at all.
+const zellijMetadataYoung = 5 * time.Second
+
+// zellijSocketYoung reports whether a socket last changed at mod is at most
+// zellijMetadataYoung old at now (a clock step back of up to a second
+// tolerated).
+func zellijSocketYoung(mod, now time.Time) bool {
+	age := now.Sub(mod)
+	return age > -time.Second && age <= zellijMetadataYoung
 }
 
 // zellijMetadataFile is the file a Zellij server keeps its session's

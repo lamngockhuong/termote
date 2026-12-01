@@ -101,8 +101,10 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   the session; 0.46 after a random 12-hex id (`server/zellij_pane_pid.go`): a name not found at
   its own socket, or shaped like an id, is matched against the `name` in each socket's
   `session_info/<id>/session-metadata.kdl` (a regular file of the current user, no symlink, first
-  4 KiB), else, before the server wrote it, the `ZELLIJ_SESSION_NAME` that server started with;
-  more than one server matching is not found; the pane command is cut to its
+  4 KiB), else, only when there is no such file and the socket is at most 5 s old (a server too
+  new to have written it), the `ZELLIJ_SESSION_NAME` that server started with, which keeps a
+  name renamed since: a file that cannot be read or parsed, or an older socket with none, names
+  no session; more than one server matching is not found; the pane command is cut to its
   first word. The reaper matches only `zellij attach <name> options --show-startup-tips false
   --show-release-notes false` and the exact `subscribe` argv. New sessions get their floating
   plugin panes (setup wizard, release notes, tips) closed for 1.2 s after `attach -b`.

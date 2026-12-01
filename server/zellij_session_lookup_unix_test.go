@@ -9,6 +9,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"golang.org/x/sys/unix"
 )
@@ -113,14 +114,70 @@ func TestZellijFindServerBySessionID(t *testing.T) {
 }
 
 func TestZellijFindServerBeforeMetadata(t *testing.T) {
-	// A server that has not written its metadata yet is named by the
-	// ZELLIJ_SESSION_NAME it started with.
+	// A server that has not written its metadata yet (its socket just made)
+	// is named by the ZELLIJ_SESSION_NAME it started with.
 	sockDir, infoDir := zellijFakeSockets(t, []string{"9f265d0d94e1", "29f5e16b3dfd"}, map[string]string{"29f5e16b3dfd": `"older"`})
 	owner := zellijFakeOwner(map[string]int{"9f265d0d94e1": 61, "29f5e16b3dfd": 62})
 	environ := zellijFakeEnviron(map[int]string{61: "fresh", 62: "fresh"})
 	pid, err := zellijFindServerIn(sockDir, infoDir, "fresh", owner, environ)
 	if err != nil || pid != 61 {
 		t.Fatalf("got %d %v, want 61", pid, err)
+	}
+	// Past zellijMetadataYoung with still no metadata, the environment
+	// names it no longer.
+	zellijAgeSocket(t, sockDir, "9f265d0d94e1")
+	if pid, err := zellijFindServerIn(sockDir, infoDir, "fresh", owner, environ); err == nil {
+		t.Fatalf("an old socket without metadata was found: %d", pid)
+	}
+}
+
+// zellijAgeSocket makes sock in sockDir older than zellijMetadataYoung.
+func zellijAgeSocket(t *testing.T, sockDir, sock string) {
+	t.Helper()
+	old := time.Now().Add(-2 * zellijMetadataYoung)
+	if err := os.Chtimes(filepath.Join(sockDir, sock), old, old); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Two renames, X "a" to "b" and Y "c" to "a", with metadata this server
+// cannot read: X's environment still says "a", yet only the metadata may
+// name a session, so "a" is not found rather than found as X; once the
+// metadata reads, it is Y.
+func TestZellijFindServerRenamedWithoutMetadata(t *testing.T) {
+	sockDir, infoDir := zellijFakeSockets(t, []string{"aaaaaaaaaaa1", "aaaaaaaaaaa2"},
+		map[string]string{"aaaaaaaaaaa1": `r"b"`, "aaaaaaaaaaa2": `r"a"`})
+	owner := zellijFakeOwner(map[string]int{"aaaaaaaaaaa1": 91, "aaaaaaaaaaa2": 92})
+	environ := zellijFakeEnviron(map[int]string{91: "a", 92: "c"})
+	// Young sockets too: a metadata file there is never stood in for.
+	if pid, err := zellijFindServerIn(sockDir, infoDir, "a", owner, environ); err == nil {
+		t.Fatalf("a renamed session was found by its old name: %d", pid)
+	}
+	// Metadata in another cache dir (absent here), sockets past
+	// zellijMetadataYoung: nothing found either.
+	other := filepath.Join(filepath.Dir(infoDir), "elsewhere")
+	zellijAgeSocket(t, sockDir, "aaaaaaaaaaa1")
+	zellijAgeSocket(t, sockDir, "aaaaaaaaaaa2")
+	if pid, err := zellijFindServerIn(sockDir, other, "a", owner, environ); err == nil {
+		t.Fatalf("found through a starting environment: %d", pid)
+	}
+	for id, name := range map[string]string{"aaaaaaaaaaa1": `"b"`, "aaaaaaaaaaa2": `"a"`} {
+		os.WriteFile(filepath.Join(infoDir, id, zellijMetadataFile), []byte("name "+name+"\n"), 0o600)
+	}
+	if pid, err := zellijFindServerIn(sockDir, infoDir, "a", owner, environ); err != nil || pid != 92 {
+		t.Fatalf("got %d %v, want 92", pid, err)
+	}
+}
+
+func TestZellijSocketYoung(t *testing.T) {
+	now := time.Now()
+	for d, want := range map[time.Duration]bool{
+		0: true, zellijMetadataYoung: true, zellijMetadataYoung + time.Millisecond: false,
+		-500 * time.Millisecond: true, -time.Second: false,
+	} {
+		if got := zellijSocketYoung(now.Add(-d), now); got != want {
+			t.Errorf("age %v: %v", d, got)
+		}
 	}
 }
 
@@ -164,35 +221,40 @@ func TestZellijMetadataNameRefusals(t *testing.T) {
 	dir := t.TempDir()
 	good := filepath.Join(dir, "good.kdl")
 	os.WriteFile(good, []byte("name \"main\"\n"), 0o600)
-	if name, ok := zellijMetadataName(good); !ok || name != "main" {
-		t.Fatalf("got %q %v", name, ok)
+	if name, st := zellijMetadataName(good); st != zellijMetaKnown || name != "main" {
+		t.Fatalf("got %q %v", name, st)
+	}
+	// No file: absent, the only state a starting environment may stand in
+	// for.
+	if _, st := zellijMetadataName(filepath.Join(dir, "none.kdl")); st != zellijMetaAbsent {
+		t.Fatalf("missing file = %v", st)
+	}
+	unreadable := func(what, path string) {
+		t.Helper()
+		if _, st := zellijMetadataName(path); st != zellijMetaUnreadable {
+			t.Errorf("%s = %v, want unreadable", what, st)
+		}
 	}
 	link := filepath.Join(dir, "link.kdl")
 	os.Symlink(good, link)
-	if _, ok := zellijMetadataName(link); ok {
-		t.Fatal("a symlink was followed")
-	}
+	unreadable("a symlink", link)
 	fifo := filepath.Join(dir, "fifo.kdl")
 	if err := unix.Mkfifo(fifo, 0o600); err == nil {
-		if _, ok := zellijMetadataName(fifo); ok {
-			t.Fatal("a fifo was read")
-		}
+		unreadable("a fifo", fifo)
 	}
-	if _, ok := zellijMetadataName(dir); ok {
-		t.Fatal("a directory was read")
-	}
+	unreadable("a directory", dir)
+	// A name in a form not parsed here (a raw string) names nothing.
+	raw := filepath.Join(dir, "raw.kdl")
+	os.WriteFile(raw, []byte("name r\"main\"\n"), 0o600)
+	unreadable("a raw string", raw)
 	// Only the head of the file is read: a name past it is not seen.
 	far := filepath.Join(dir, "far.kdl")
 	os.WriteFile(far, []byte(strings.Repeat("// pad\n", zellijMetadataMax/7+1)+"name \"main\"\n"), 0o600)
-	if _, ok := zellijMetadataName(far); ok {
-		t.Fatal("read past the limit")
-	}
+	unreadable("a name past the limit", far)
 	old := fileOwner
 	fileOwner = func(os.FileInfo) (int, bool) { return os.Getuid() + 1, true }
 	t.Cleanup(func() { fileOwner = old })
-	if _, ok := zellijMetadataName(good); ok {
-		t.Fatal("another user's file was read")
-	}
+	unreadable("another user's file", good)
 }
 
 func TestParseZellijMetadataName(t *testing.T) {
