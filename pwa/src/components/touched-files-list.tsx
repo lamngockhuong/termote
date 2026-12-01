@@ -67,6 +67,18 @@ export function touchedRow(
   }
 }
 
+// What of a touched list can change a file's git status: a file listed,
+// written again, finished or deleted. Equal for two reads that list the
+// same changes.
+export function touchedSignature(files: TouchedFile[]): string {
+  return files
+    .map(
+      (f) =>
+        `${f.path}\u0000${f.lastAt ?? ''}\u0000${f.count ?? 0}\u0000${f.running ? 1 : 0}\u0000${f.deleted ? 1 : 0}`,
+    )
+    .join('\n')
+}
+
 // git status entries that say which files are changed: none when the list
 // was cut short or its last read failed (a file missing from it may still be
 // changed), or outside a repository

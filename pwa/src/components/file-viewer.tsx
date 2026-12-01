@@ -1340,8 +1340,16 @@ export function FileViewer({
   // pane), was discarded, or the file was read again: it is drawn again,
   // never written back over the change.
   const drawnText = useRef<string>(undefined)
+  // The text shown when the drawing last changed it. React may run the
+  // effect below of the render that showed it after the change (a click
+  // before React ran its effects): that run brings the text the drawing
+  // itself replaced, no change from elsewhere to draw again.
+  const shownSource = useRef(drawSource)
+  shownSource.current = drawSource
+  const changedFrom = useRef<string>(undefined)
   useEffect(() => {
-    if (drawSource === undefined) return
+    if (drawSource === undefined || drawSource === changedFrom.current) return
+    changedFrom.current = undefined
     if (drawnText.current !== undefined && drawSource !== drawnText.current)
       setDrawEpoch((n) => n + 1)
     drawnText.current = drawSource
@@ -1363,6 +1371,7 @@ export function FileViewer({
       }
       return now.text === text ? now : { ...now, text }
     })
+    changedFrom.current = shownSource.current
     drawnText.current = text
     if (made) onPin?.()
   }
