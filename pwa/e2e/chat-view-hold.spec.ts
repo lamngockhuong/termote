@@ -210,8 +210,12 @@ test.describe('Chat view across an agent start and exit', () => {
       .getByRole('textbox', { name: 'Message to Claude Code' })
       .fill(first)
     await page.getByRole('button', { name: 'Send' }).click()
+    // The message shows at once as a pending bubble: wait for the agent's
+    // answer, read from its transcript, so the agent runs before /exit
     const conversation = page.getByRole('region', { name: 'Conversation' })
-    await expect(conversation).toContainText(first, { timeout: 30_000 })
+    await expect(conversation).toContainText(`You said: ${first}`, {
+      timeout: 30_000,
+    })
 
     // Every moment the starting line shows from here on
     await page.evaluate(() => {

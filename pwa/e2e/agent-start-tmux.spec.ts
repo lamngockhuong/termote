@@ -117,12 +117,14 @@ test.describe('agent start on tmux', () => {
     const box = page.getByRole('textbox', { name: 'Message to Claude Code' })
     await box.fill(first)
     await page.getByRole('button', { name: 'Send' }).click()
-    await expect(page.getByText(first)).toBeVisible()
+    await expect(page.getByText(first, { exact: true }).first()).toBeVisible()
 
     // The line was typed into the pane's shell: once the agent runs there
     // its conversation shows, with the message and its answer
     const conversation = page.getByRole('region', { name: 'Conversation' })
-    await expect(conversation).toContainText(first, { timeout: 20_000 })
+    await expect(conversation).toContainText(`You said: ${first}`, {
+      timeout: 20_000,
+    })
     await expect(conversation).toContainText('Fix the build please')
     await expect(
       page.getByRole('textbox', { name: 'Message to Claude Code' }),
