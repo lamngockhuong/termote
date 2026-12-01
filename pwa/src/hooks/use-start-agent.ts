@@ -3,7 +3,12 @@ import type { NotifyOptions } from '../app-views'
 import { agentLabel } from '../chat-agents'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
+import { loadDraft, saveDraft } from '../utils/chat-draft'
 import { CHAT_VIEW_ID, TERMINAL_VIEW_ID } from '../view-ids'
+import {
+  type ChatAttachment,
+  restoreChatAttachments,
+} from './use-chat-attachments'
 import {
   type AgentStartState,
   agentStartState,
@@ -32,6 +37,18 @@ export const READY_UNSEEN_MS = 30_000
 // ready: the agent can take a message; failed: refused, with why.
 export type StartPhase = 'sending' | 'starting' | 'ready' | 'failed'
 
+// The first message a start was sent with: as the server takes it (text,
+// the uploads and where each goes: messageWithImages), as typed (draft,
+// image tokens included), and the composer's attachments, put back with the
+// draft should it never go.
+export interface FirstMessage {
+  text: string
+  ids: string[]
+  at: number[]
+  draft: string
+  items?: ChatAttachment[]
+}
+
 export interface StartRecord {
   kind: StartAgentKind
   phase: StartPhase
@@ -41,6 +58,20 @@ export interface StartRecord {
   since: number
   // ready: the snapshot has shown the agent in the pane
   seen?: boolean
+  // The first message, shown as the user's bubble until the conversation
+  // shows (clearFirst)
+  first?: string
+  // That message while it has not reached the agent: put back in the pane's
+  // draft if the start ends first. Handed over once the agent runs with it
+  // as its prompt, or once the Chat takes it from the queue.
+  pending?: FirstMessage
+  // The server could not hand the prompt over (a shell that cannot read
+  // it, images, an older server): Claude Code gets it from the Chat once it
+  // takes messages (takeQueued)...
+  queued?: boolean
+  // ...Codex and OpenCode take none before their first one: the user sends
+  // it in the terminal.
+  inTerminal?: boolean
 }
 
 // A start still under way: sent, followed, or ready while the snapshot has
@@ -75,7 +106,18 @@ const keyOf = (
 export interface AgentStartControl {
   // Starts made from this page, by pane id
   starts: Readonly<Record<string, StartRecord>>
-  start: (paneId: string, kind: StartAgentKind) => void
+  // Starts kind, with message as its first message when given. Resolves
+  // true once the start is on its way (followed), false when refused (the
+  // record says why; the caller keeps the message).
+  start: (
+    paneId: string,
+    kind: StartAgentKind,
+    message?: FirstMessage,
+  ) => Promise<boolean>
+  // The queued first message, taken to be sent now (never twice)
+  takeQueued: (paneId: string) => FirstMessage | undefined
+  // The conversation shows: the first message is no longer shown apart
+  clearFirst: (paneId: string) => void
 }
 
 export interface StartAgentOptions {
@@ -105,6 +147,8 @@ export function startErrorKey(
       return 'dialogs.startAgent.gone'
     case 'start_pending':
       return 'dialogs.startAgent.pending'
+    case 'starting':
+      return 'dialogs.startAgent.alreadyStarting'
   }
   return 'dialogs.startAgent.failed'
 }
@@ -118,8 +162,36 @@ const followAfter = (err: unknown) =>
 
 const LOST: MessageKey = 'dialogs.startAgent.lost'
 
+// The only agent that takes a message from the Chat before its first one:
+// Claude Code's empty conversation has a cursor; Codex has no session yet
+// and OpenCode refuses one to a session it has not made.
+export const queueableKind = (kind: StartAgentKind) => kind === 'claude'
+
+// Puts a first message that never reached its agent back in the pane's
+// draft (before what the draft holds now) and its images in its list.
+function putBack(paneId: string, message: FirstMessage | undefined) {
+  if (!message) return
+  const draft = loadDraft(paneId)
+  saveDraft(
+    paneId,
+    draft && draft !== message.draft
+      ? `${message.draft}\n\n${draft}`
+      : message.draft,
+  )
+  restoreChatAttachments(paneId, message.items ?? [])
+}
+
+// A record that turned ready: a prompt the agent was started with has
+// reached it; a queued one has not. (One that asks first, its trust dialog,
+// has not read it yet: declined, the agent quits and it is put back.)
+const handedOver = (r: StartRecord): StartRecord =>
+  r.queued ? r : { ...r, pending: undefined }
+
 export function useStartAgent(opts: StartAgentOptions): AgentStartControl {
   const [starts, setStarts] = useState<Record<string, StartRecord>>({})
+  // The records as last set: read by the callbacks, which put a message
+  // back outside any state update
+  const startsRef = useRef(starts)
   const optsRef = useRef(opts)
   optsRef.current = opts
   // The callbacks below stay stable; they read the language shown now
@@ -128,35 +200,120 @@ export function useStartAgent(opts: StartAgentOptions): AgentStartControl {
   tRef.current = t
   const inFlight = useRef(new Set<string>())
 
-  // Sets the pane's record (undefined: drops it).
-  const put = useCallback((paneId: string, rec: StartRecord | undefined) => {
-    setStarts((prev) => {
-      const next = { ...prev }
-      if (rec) next[paneId] = rec
-      else delete next[paneId]
-      return next
-    })
+  const commit = useCallback((next: Record<string, StartRecord>) => {
+    startsRef.current = next
+    setStarts(next)
   }, [])
 
+  // Sets the pane's record (undefined: drops it).
+  const put = useCallback(
+    (paneId: string, rec: StartRecord | undefined) => {
+      const next = { ...startsRef.current }
+      if (rec) next[paneId] = rec
+      else delete next[paneId]
+      commit(next)
+    },
+    [commit],
+  )
+
+  // Drops the pane's record (or replaces it by rec), putting back a first
+  // message that has not reached the agent.
+  const end = useCallback(
+    (paneId: string, rec?: StartRecord) => {
+      putBack(paneId, startsRef.current[paneId]?.pending)
+      put(paneId, rec)
+    },
+    [put],
+  )
+
   const start = useCallback(
-    (paneId: string, kind: StartAgentKind) => {
+    async (paneId: string, kind: StartAgentKind, message?: FirstMessage) => {
       const since = Date.now()
-      put(paneId, { kind, phase: 'sending', since })
-      startAgent(paneId, kind).then(
-        () => put(paneId, { kind, phase: 'starting', since }),
-        (err) =>
-          put(
+      // The start's prompt is text only: images go from the Chat after it
+      const viaPrompt = !!message && message.ids.length === 0
+      const base: StartRecord = {
+        kind,
+        phase: 'sending',
+        since,
+        first: message?.draft,
+        pending: message,
+      }
+      put(paneId, base)
+      let late = !!message && !viaPrompt
+      const followed = () => {
+        const queued = late && queueableKind(kind)
+        const inTerminal = late && !queued
+        put(paneId, {
+          ...base,
+          phase: 'starting',
+          queued,
+          inTerminal,
+          // Shown with Copy for the terminal: never put back in a draft,
+          // where it would come back after the user sent it there
+          pending: inTerminal ? undefined : base.pending,
+        })
+        return true
+      }
+      try {
+        try {
+          const r = await startAgent(
             paneId,
-            followAfter(err)
-              ? { kind, phase: 'starting', since }
-              : {
-                  kind,
-                  phase: 'failed',
-                  error: startErrorKey(err, kind),
-                  since: Date.now(),
-                },
-          ),
-      )
+            kind,
+            viaPrompt ? message.text : undefined,
+          )
+          if (viaPrompt && !r.prompt) late = true // an older server
+        } catch (err) {
+          // A shell that cannot read a prompt from a file (pwsh, Windows):
+          // refused before anything was typed, so started without it.
+          if (
+            !viaPrompt ||
+            !(err instanceof RequestError) ||
+            err.code !== 'prompt_unsupported_shell'
+          ) {
+            throw err
+          }
+          late = true
+          await startAgent(paneId, kind)
+        }
+      } catch (err) {
+        // Another device's start: this message is not its prompt
+        const theirs =
+          !!message && err instanceof RequestError && err.code === 'starting'
+        if (followAfter(err) && !theirs) return followed()
+        put(paneId, {
+          kind,
+          phase: 'failed',
+          error: startErrorKey(err as RequestError, kind),
+          since: Date.now(),
+        })
+        return false
+      }
+      return followed()
+    },
+    [put],
+  )
+
+  const takeQueued = useCallback(
+    (paneId: string) => {
+      const r = startsRef.current[paneId]
+      if (!r?.queued || !r.pending) return undefined
+      put(paneId, { ...r, queued: false, pending: undefined })
+      return r.pending
+    },
+    [put],
+  )
+
+  const clearFirst = useCallback(
+    (paneId: string) => {
+      const r = startsRef.current[paneId]
+      if (!r || (r.first === undefined && !r.pending && !r.inTerminal)) return
+      put(paneId, {
+        ...r,
+        first: undefined,
+        pending: undefined,
+        queued: false,
+        inTerminal: false,
+      })
     },
     [put],
   )
@@ -170,12 +327,33 @@ export function useStartAgent(opts: StartAgentOptions): AgentStartControl {
       switch (state) {
         case 'starting':
           return
-        case 'ready':
-          put(paneId, { kind, phase: 'ready', since: Date.now() })
+        case 'ready': {
+          const r = startsRef.current[paneId]
+          // Another agent than the one started with the message: it never
+          // reached that one
+          if (r && r.kind !== kind) putBack(paneId, r.pending)
+          put(
+            paneId,
+            handedOver({
+              ...(r?.kind === kind ? r : {}),
+              kind,
+              phase: 'ready',
+              since: Date.now(),
+              seen: undefined,
+            }),
+          )
           if (!here) notify(t('dialogs.startAgent.readyElsewhere', vars))
           return
-        case 'blocked':
-          put(paneId, undefined)
+        }
+        case 'blocked': {
+          // A start with a first message stays, as ready: the Chat keeps
+          // showing it while the agent asks, and sends a queued one after
+          const r = startsRef.current[paneId]
+          if (r?.first !== undefined && r.kind === kind) {
+            put(paneId, { ...r, phase: 'ready', since: Date.now() })
+          } else {
+            end(paneId)
+          }
           if (!here) {
             notify(t('dialogs.startAgent.askingElsewhere', vars))
             return
@@ -195,8 +373,9 @@ export function useStartAgent(opts: StartAgentOptions): AgentStartControl {
             )
           })
           return
+        }
         default:
-          put(paneId, undefined)
+          end(paneId)
           notify(
             t(
               here
@@ -216,7 +395,7 @@ export function useStartAgent(opts: StartAgentOptions): AgentStartControl {
           )
       }
     },
-    [put],
+    [put, end],
   )
 
   // Starts followed now
@@ -227,7 +406,7 @@ export function useStartAgent(opts: StartAgentOptions): AgentStartControl {
     if (following.length === 0) return
     // A followed start that cannot be followed any more
     const lose = ({ id, kind }: Keyed, error: MessageKey) =>
-      put(id, { kind, phase: 'failed', error, since: Date.now() })
+      end(id, { kind, phase: 'failed', error, since: Date.now() })
     const poll = () => {
       for (const s of following) {
         // Never followed for ever, whatever the server answers
@@ -263,7 +442,7 @@ export function useStartAgent(opts: StartAgentOptions): AgentStartControl {
       clearInterval(timer)
       document.removeEventListener('visibilitychange', onVisible)
     }
-  }, [followingKey, onState, put])
+  }, [followingKey, onState, end])
 
   // A ready start lives as long as its agent: marked seen once the snapshot
   // shows it, dropped once it has gone, or when it never showed. Read again
@@ -275,33 +454,36 @@ export function useStartAgent(opts: StartAgentOptions): AgentStartControl {
     // Only a ready start is marked or dropped here
     if (readyKey === '[]') return
     const running = new Set(agentKey.split('\n'))
-    setStarts((prev) => {
-      const next = { ...prev }
-      let changed = false
-      for (const [id, r] of Object.entries(prev)) {
-        if (r.phase !== 'ready' || running.has(id) === !!r.seen) continue
-        if (running.has(id)) next[id] = { ...r, seen: true }
-        else delete next[id]
-        changed = true
+    const prev = startsRef.current
+    const next = { ...prev }
+    let changed = false
+    for (const [id, r] of Object.entries(prev)) {
+      if (r.phase !== 'ready' || running.has(id) === !!r.seen) continue
+      if (running.has(id)) next[id] = { ...r, seen: true }
+      else {
+        // Gone before its first message reached it
+        putBack(id, r.pending)
+        delete next[id]
       }
-      // Unchanged: no render for every snapshot
-      return changed ? next : prev
-    })
-  }, [agentKey, readyKey])
+      changed = true
+    }
+    // Unchanged: no render for every snapshot
+    if (changed) commit(next)
+  }, [agentKey, readyKey, commit])
 
   const unseenKey = keyOf(starts, (r) => r.phase === 'ready' && !r.seen)
   useEffect(() => {
     const unseen: Keyed[] = JSON.parse(unseenKey)
     const timers = unseen.map(({ id, since }) =>
-      setTimeout(
-        () => put(id, undefined),
-        since + READY_UNSEEN_MS - Date.now(),
-      ),
+      setTimeout(() => end(id), since + READY_UNSEEN_MS - Date.now()),
     )
     return () => timers.forEach(clearTimeout)
-  }, [unseenKey, put])
+  }, [unseenKey, end])
 
-  return useMemo(() => ({ starts, start }), [starts, start])
+  return useMemo(
+    () => ({ starts, start, takeQueued, clearFirst }),
+    [starts, start, takeQueued, clearFirst],
+  )
 }
 
 // trustAsked: the pane shows its agent's trust dialog at start, answerable

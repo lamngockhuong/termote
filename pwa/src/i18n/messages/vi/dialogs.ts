@@ -70,6 +70,8 @@ export default {
   'dialogs.startAgent.pending':
     'Herdr còn giữ lượt khởi động trước trong pane này (tối đa 30 giây). Hãy thử lại sau giây lát.',
   'dialogs.startAgent.failed': 'Không khởi động được agent.',
+  'dialogs.startAgent.alreadyStarting':
+    'Đã có một agent đang khởi động trong pane này.',
   'dialogs.startAgent.lost':
     'Mất dấu quá trình khởi động. Hãy mở terminal để kiểm tra.',
   'dialogs.startAgent.readyElsewhere': '{agent} đã sẵn sàng ở một pane khác.',

@@ -67,6 +67,26 @@ onPaneRemap((shift) => {
   notify()
 })
 
+// Puts images back in a pane's list (a first message that never went to
+// its agent), after the ones it holds now, numbered as they were: their
+// tokens are in the text put back with them. One whose number an image
+// attached meanwhile took stays out (its token is then plain text), as do
+// any beyond the limit.
+export function restoreChatAttachments(
+  paneId: string,
+  items: ChatAttachment[],
+) {
+  if (items.length === 0) return
+  setList(paneId, (list) => {
+    const keys = new Set(list.map((a) => a.key))
+    const taken = new Set(list.map((a) => a.n))
+    return [
+      ...list,
+      ...items.filter((a) => !keys.has(a.key) && !taken.has(a.n)),
+    ].slice(0, MAX_CHAT_IMAGES)
+  })
+}
+
 // For tests: forget every pane's images.
 export function resetChatAttachments() {
   lists.clear()

@@ -78,6 +78,8 @@ export default {
   'dialogs.startAgent.pending':
     'Herdr still holds the last start in this pane for up to 30 seconds. Try again shortly.',
   'dialogs.startAgent.failed': 'Could not start the agent.',
+  'dialogs.startAgent.alreadyStarting':
+    'An agent is already starting in this pane.',
   'dialogs.startAgent.lost':
     'Could not follow the start. Open the terminal to check.',
   'dialogs.startAgent.readyElsewhere': '{agent} is ready in another pane.',

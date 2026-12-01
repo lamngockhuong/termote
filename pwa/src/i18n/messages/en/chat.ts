@@ -24,6 +24,8 @@ export default {
   'chat.view.noAgent': 'No agent runs in this pane.',
   'chat.view.codexStarted':
     'Codex is running. Type your first message in the terminal; the Chat view follows from the next one.',
+  'chat.view.inTerminal':
+    "{agent} is running, but this pane's shell could not hand it your message. Send it in the terminal; the Chat view follows from the next one.",
   'chat.view.starting': '{agent} is starting…',
   'chat.view.switching': 'One moment…',
   'chat.view.outside': "This file is outside the pane's folder",
@@ -40,6 +42,12 @@ export default {
   // A pane with only its shell (components/start-agent-panel.tsx)
   'chat.start.title': 'Start an agent in this pane',
   'chat.start.starting': 'Starting {agent}…',
+  // The composer that starts the agent with its first message
+  // (components/start-composer.tsx)
+  'chat.start.lead': 'Your first message starts {agent} in this pane.',
+  'chat.start.agent': 'Agent',
+  'chat.start.placeholder': 'Message to {agent}',
+  'chat.start.noImages': '{agent} takes images from its second message on',
   // An agent the server cannot write to (components/chat-input.tsx)
   'chat.input.readOnly': 'Read only',
 
