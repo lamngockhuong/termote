@@ -634,6 +634,36 @@ describe('ChatView file paths', () => {
     ).not.toBeInTheDocument()
   })
 
+  it('opens a file named alone, in prose or in a table', async () => {
+    mockFollowPath.mockResolvedValue('opened')
+    set({
+      entries: [
+        say(
+          'In `session-tabs.tsx:1106` (not `os.Root`):\n\n| File |\n| --- |\n| `menu.tsx` |',
+        ),
+      ],
+    })
+    render(<ChatView {...withFiles} />)
+    await act(async () =>
+      fireEvent.click(
+        screen.getByRole('button', { name: 'session-tabs.tsx:1106' }),
+      ),
+    )
+    expect(mockFollowPath).toHaveBeenCalledWith(
+      '0',
+      'session-tabs.tsx',
+      1106,
+      undefined,
+    )
+    expect(screen.getByRole('button', { name: 'menu.tsx' })).toHaveAttribute(
+      'title',
+      'Open menu.tsx in Files',
+    )
+    expect(
+      screen.queryByRole('button', { name: 'os.Root' }),
+    ).not.toBeInTheDocument()
+  })
+
   it('opens a range of lines in Files, marked from its first line', async () => {
     mockFollowPath.mockResolvedValue('opened')
     set({ entries: [say('See `pwa/src/repository.ts:391-398`.')] })

@@ -164,7 +164,11 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   the pane's root, or one whose `..` leaves it, is never requested, and none is a link
   without `caps.files`. A relative path starts from the pane's directory: `files/tree` names it
   (`dir`, relative to the root, only when under it), and a view-only client gets `dir` only when
-  its tracked list holds that directory.
+  its tracked list holds that directory. A name alone (no directory, a code/docs/config
+  extension, `isFileName`) found in neither place is looked up with `files/find` under that
+  root (the same guards, deny lists and view-only tracked list as Quick Open; no other route),
+  and only a result whose last part is that name is opened; several are shown in Files' file
+  search, never opened without the user's pick.
   A tool call carries `detail` for its card: the model's description (a Claude Code Skill call's
   `args`, one line of 200 bytes), a Bash/Codex command whole
   (8 KiB) and an Edit/MultiEdit/Write's old and new text (16 KiB per call); the edits of a file

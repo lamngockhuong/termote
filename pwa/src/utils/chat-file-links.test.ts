@@ -56,14 +56,36 @@ describe('parseFileRef', () => {
     ['server/Dockerfile:4', { path: 'server/Dockerfile', line: 4 }],
     ['C:\\work\\a.ts', { path: 'C:\\work\\a.ts' }],
     ['src\\a.ts:2', { path: 'src\\a.ts', line: 2 }],
+    // A name alone, a file by its extension
+    ['README.md', { path: 'README.md' }],
+    ['session-tabs.tsx:1106', { path: 'session-tabs.tsx', line: 1106 }],
+    [
+      'menu.tsx:3-5',
+      { path: 'menu.tsx', line: 3, marks: [{ from: 3, to: 5 }] },
+    ],
+    ['go.mod', { path: 'go.mod' }],
+    ['pnpm-lock.yaml', { path: 'pnpm-lock.yaml' }],
+    ['cli_start.go', { path: 'cli_start.go' }],
+    ['a.ts:0', { path: 'a.ts' }],
   ])('%s', (text, want) => {
     expect(parseFileRef(text)).toEqual(want)
   })
 
   it.each([
     '',
-    'README.md',
     'window.location',
+    'os.Root',
+    'e.rel',
+    'console.log',
+    'example.com',
+    'example.com:443',
+    'v1.2.3',
+    '1.5',
+    '.gitignore',
+    '.map',
+    'Makefile',
+    'prod.env',
+    ':1455',
     '/clear',
     'C:\\clear',
     '/ak:cook',
@@ -82,7 +104,6 @@ describe('parseFileRef', () => {
     'fn(a/b.ts)',
     'x=a/b.ts',
     '$HOME/a.ts',
-    'a.ts:0',
     `${'a/'.repeat(600)}b.ts`,
   ])('not %s', (text) => {
     expect(parseFileRef(text)).toBeNull()
