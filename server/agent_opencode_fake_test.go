@@ -109,6 +109,7 @@ func stubOpencodeStateDir(t *testing.T, dir string) {
 func resetOpencodeCaches() {
 	opencodeForget()
 	opencodeDown.forgetPrefix("")
+	opencodeListDown.forgetPrefix("")
 	opencodeActive.forgetPrefix("")
 	opencodeBlocked.forgetPrefix("")
 	opencodeReads.forgetPrefix("")

@@ -22,13 +22,19 @@ import (
 // directory matches one directory exactly (checked on OpenCode 2.3.0), so
 // every root session is read, a page at a time, and placed by the server.
 
-const (
-	// opencodeHistoryPage is how many sessions one read of the list asks
-	// for.
-	opencodeHistoryPage = 100
-	// opencodeHistoryTimeout bounds the whole read of the list.
-	opencodeHistoryTimeout = 5 * time.Second
-)
+// opencodeHistoryPage is how many sessions one read of the list asks for.
+const opencodeHistoryPage = 100
+
+// opencodeHistoryTimeout bounds the whole read of the list (a var for the
+// tests).
+var opencodeHistoryTimeout = 5 * time.Second
+
+// opencodeListDown spaces the reads of the list after one failed (the
+// service answered its check, then failed or hung on the list) by
+// opencodeRetry, as opencodeDown spaces the checks: a failed read is never
+// kept for historyTTL, yet a failing service is not waited on and logged by
+// every request.
+var opencodeListDown = newTTLCache[struct{}](opencodeRetry)
 
 // opencodeSessionInfo is the part of a session the history and the usage
 // read. Tokens and Cost are the session's own requests (its subagents' are
@@ -141,8 +147,13 @@ func (h *historyAPI) scanOpencode(root string) ([]historySession, bool) {
 
 // opencodeList reads the service's root sessions once for every root within
 // historyTTL. A service that does not run or answer gives an unread list,
-// not kept. A failure other than no service file is logged, never sent.
+// not kept; after a failed read of the list the service is not asked again
+// within opencodeRetry. A failure other than no service file is logged,
+// never sent.
 func (h *historyAPI) opencodeList() opencodeHistoryList {
+	if _, down := opencodeListDown.peek(""); down {
+		return opencodeHistoryList{unread: true}
+	}
 	list, _ := h.opencode.do("", func() (opencodeHistoryList, error) {
 		c, err := opencodeConnect()
 		if err != nil {
@@ -158,6 +169,7 @@ func (h *historyAPI) opencodeList() opencodeHistoryList {
 		list, err := c.rootSessions(ctx, historyMaxScan)
 		if err != nil {
 			log.Printf("opencode history: %v", err)
+			opencodeListDown.do("", func() (struct{}, error) { return struct{}{}, nil })
 			return opencodeHistoryList{unread: true}, nil
 		}
 		return list, nil

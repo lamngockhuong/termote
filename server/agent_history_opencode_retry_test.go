@@ -4,11 +4,14 @@ import (
 	"encoding/json"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 )
 
 // opencodeIDs is the OpenCode sessions of a listing, in its order.
@@ -22,22 +25,88 @@ func opencodeIDs(res historyResponse) []string {
 	return ids
 }
 
-// A read of the service that failed is not kept as an empty list: once the
-// service answers (and its failed check is no longer trusted), the next
-// listing of the root has its sessions, well within historyTTL. The other
-// agents' sessions are listed either way.
+// opencodeListReads counts the reads of the list a fake service got.
+func opencodeListReads(reqs []string) int {
+	n := 0
+	for _, r := range reqs {
+		if strings.HasPrefix(r, "GET /api/session?") {
+			n++
+		}
+	}
+	return n
+}
+
+// A read of the list that failed (the service answered its check, then a
+// 500) is not kept as an empty list, and not repeated within opencodeRetry:
+// the next listing neither asks the service nor logs again. Once that has
+// passed and the service answers, the next listing has its sessions, well
+// within historyTTL. The other agents' sessions are listed either way.
 func TestOpencodeHistoryFailedReadNotKept(t *testing.T) {
 	fx := newOpencodeHistoryFixture(t)
+	logs := captureLogs(t)
 	fx.oc.set(func() { fx.oc.status = http.StatusInternalServerError })
-	if code, res, _ := listHistory(t, fx.h, ""); code != 200 || len(res.Sessions) != 2 || len(opencodeIDs(res)) != 0 {
-		t.Fatalf("failing service = %d %+v", code, res.Sessions)
+	for range 2 {
+		if code, res, _ := listHistory(t, fx.h, ""); code != 200 || len(res.Sessions) != 2 || len(opencodeIDs(res)) != 0 {
+			t.Fatalf("failing service = %d %+v", code, res.Sessions)
+		}
+	}
+	if n := opencodeListReads(fx.oc.reqs()); n != 1 {
+		t.Errorf("list reads within opencodeRetry = %d, want 1", n)
+	}
+	if n := strings.Count(logs.String(), "opencode history:"); n != 1 {
+		t.Errorf("logged %d times: %q", n, logs)
 	}
 	fx.oc.set(func() { fx.oc.status = 0 })
-	// The 2 s during which a failed check is trusted have passed.
-	opencodeDown.forgetPrefix("")
+	// The 2 s during which a failed read is trusted have passed.
+	opencodeListDown.forgetPrefix("")
 	_, res, _ := listHistory(t, fx.h, "")
 	if got := opencodeIDs(res); !slices.Equal(got, []string{"sesRoot", "sesSub"}) || len(res.Sessions) != 4 {
 		t.Errorf("after the service answers = %q (%+v)", got, res.Sessions)
+	}
+}
+
+// A service that answers its check but hangs on the list is waited on once,
+// up to opencodeHistoryTimeout; within opencodeRetry the next listings do
+// not wait on it, then it is asked again.
+func TestOpencodeHistoryHungReadSpaced(t *testing.T) {
+	fx := newOpencodeHistoryFixture(t)
+	captureLogs(t)
+	prev := opencodeHistoryTimeout
+	opencodeHistoryTimeout = 100 * time.Millisecond
+	t.Cleanup(func() { opencodeHistoryTimeout = prev })
+	var lists atomic.Int32
+	hang := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/info" {
+			json.NewEncoder(w).Encode(map[string]any{"version": "2.3.0", "pid": fx.oc.pid})
+			return
+		}
+		if r.URL.Path == "/api/session" {
+			lists.Add(1)
+		}
+		<-r.Context().Done()
+	}))
+	t.Cleanup(hang.Close)
+	fx.oc.writeServiceFile(opencodeStateDir(), map[string]any{"id": "x", "version": "2.3.0",
+		"url": hang.URL, "pid": fx.oc.pid, "password": fx.oc.password})
+	if _, res, _ := listHistory(t, fx.h, ""); len(res.Sessions) != 2 || len(opencodeIDs(res)) != 0 {
+		t.Fatalf("hung service = %+v", res.Sessions)
+	}
+	start := time.Now()
+	for range 3 {
+		if _, res, _ := listHistory(t, fx.h, ""); len(res.Sessions) != 2 {
+			t.Fatalf("hung service again = %+v", res.Sessions)
+		}
+	}
+	if d := time.Since(start); d >= opencodeHistoryTimeout*3 {
+		t.Errorf("listings within opencodeRetry waited %v", d)
+	}
+	if n := lists.Load(); n != 1 {
+		t.Errorf("list reads within opencodeRetry = %d, want 1", n)
+	}
+	opencodeListDown.forgetPrefix("")
+	listHistory(t, fx.h, "")
+	if n := lists.Load(); n != 2 {
+		t.Errorf("list reads after opencodeRetry = %d, want 2", n)
 	}
 }
 
@@ -74,13 +143,7 @@ func TestOpencodeHistoryReadShared(t *testing.T) {
 			t.Fatalf("list = %+v", res.Sessions)
 		}
 	}
-	n := 0
-	for _, r := range fx.oc.reqs() {
-		if strings.HasPrefix(r, "GET /api/session?") {
-			n++
-		}
-	}
-	if n != 1 {
+	if n := opencodeListReads(fx.oc.reqs()); n != 1 {
 		t.Errorf("list reads = %d, want 1", n)
 	}
 }

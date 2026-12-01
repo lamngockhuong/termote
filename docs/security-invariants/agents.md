@@ -416,8 +416,10 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   (`relUnder`, as above; not required to be absolute by Go's rules, since the path is the
   service's); title through the same cleaning, `titleSource: ai`, the time its `time.updated`. A
   service that does not run or fails lists no OpenCode session and fails nothing else (logged
-  without its body, a missing service file not logged); that empty list is not kept, so the next
-  request asks the service again (at most every 2 s, `opencodeRetry`). `model` is read only for the OpenCode sessions of the page sent (at most 30):
+  without its body, a missing service file not logged); that empty list is not kept for the 10 s,
+  but the failure is trusted for 2 s (`opencodeRetry`): a failed check (`opencodeDown`) or a failed,
+  refused or timed-out read of the list (5 s in all, `opencodeListDown`), so the requests in between
+  neither wait on the service nor log, and the service is asked again at most every 2 s. `model` is read only for the OpenCode sessions of the page sent (at most 30):
   `GET /api/session/{id}/message?type=assistant&limit=1&order=desc` (24 MB), six at once, 2 s in
   all, kept 10 min by id and `time.updated`; only the newest message's `model.providerID` and
   `model.id` are decoded, and `provider/id` is sent only when it matches
