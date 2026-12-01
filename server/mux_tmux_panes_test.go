@@ -90,7 +90,7 @@ func TestTmuxSnapshotListsEveryPane(t *testing.T) {
 	tmuxSession = "main"
 	resetTmuxProcs(t)
 	args := useFakeTmuxScript(t, map[string]fakeTmuxReply{
-		"list-windows": {out: "$0:0:1:%4:1:@16:main:edit\n$0:1:0:%5:1:@17:main:logs\n"},
+		"list-windows": {out: "$0:0:1:%4:1:@16:0:main:edit\n$0:1:0:%5:1:@17:0:main:logs\n"},
 		"list-panes":   {out: "$0:0:0:0:%3:1\n$0:0:1:1:%4:1\n"},
 		"-u list-panes": {out: tmuxPaneLine("$0", "0", "0", "0", "bash", "/a") + tmuxPaneLine("$0", "0", "1", "1", "vim", "/b") +
 			tmuxPaneLine("$0", "1", "0", "1", "top", "/c")},
@@ -121,7 +121,7 @@ func TestTmuxSnapshotListsEveryPane(t *testing.T) {
 
 	// A failing pane list leaves each tab its active pane.
 	useFakeTmuxScript(t, map[string]fakeTmuxReply{
-		"list-windows": {out: "$0:0:1:%4:1:@16:main:edit\n"},
+		"list-windows": {out: "$0:0:1:%4:1:@16:0:main:edit\n"},
 		"list-panes":   {stderr: "boom", code: 1},
 	})
 	snap, err = tmuxMux{}.Snapshot(context.Background())
@@ -140,7 +140,7 @@ func TestTmuxSnapshotAgentPerPane(t *testing.T) {
 	t.Cleanup(func() { tmuxSession = orig })
 	tmuxSession = "main"
 	useFakeTmuxScript(t, map[string]fakeTmuxReply{
-		"list-windows": {out: "$0:0:1:%4:1:@16:main:edit\n"},
+		"list-windows": {out: "$0:0:1:%4:1:@16:0:main:edit\n"},
 		"list-panes":   {out: "$0:0:0:1:%3:101\n$0:0:1:0:%4:102\n"},
 	})
 	lastAgents.Lock()

@@ -14,6 +14,7 @@ import (
 	"runtime"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -769,7 +770,11 @@ func mapHerdrSnapshot(s herdrSnapshot) herdrView {
 		if panes == nil {
 			panes = []Pane{}
 		}
-		tab := Tab{ID: t.ID, Key: t.ID, Name: cleanLabel(t.Label), Panes: panes}
+		// An unnamed tab's label is its number (Herdr 0.9.5); a rename to
+		// nothing leaves it empty.
+		label := strings.TrimSpace(t.Label)
+		tab := Tab{ID: t.ID, Key: t.ID, Name: cleanLabel(t.Label), Panes: panes,
+			AutoNamed: label == "" || label == strconv.Itoa(t.Number)}
 		if l, ok := layouts[t.ID]; ok {
 			tab.Layout = herdrTabLayout(l, panes)
 		}

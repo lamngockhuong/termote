@@ -298,10 +298,16 @@ type Tab struct {
 	// Key names the same tab for as long as the backend runs, when its id
 	// changes: tmux's window id (@N; a tab id is a window index, which a
 	// move or renumber-windows shifts), Herdr the tab id.
-	Key    string `json:"key"`
-	Name   string `json:"name"`
-	Active bool   `json:"active"`
-	Panes  []Pane `json:"panes"`
+	Key  string `json:"key"`
+	Name string `json:"name"`
+	// AutoNamed: nobody named the tab, its backend still names it itself, as
+	// that backend's own state says: tmux's automatic-rename (never psmux,
+	// which reports it on for every window), a Herdr label that is empty or
+	// the tab's number, an empty herdr-core name, Zellij's "Tab #<n>". The
+	// PWA may then show a pane's agent title instead, for display only.
+	AutoNamed bool   `json:"autoNamed,omitempty"`
+	Active    bool   `json:"active"`
+	Panes     []Pane `json:"panes"`
 	// Processes: every pane of the tab that reports one, in pane order, when
 	// the backend lists panes the snapshot does not carry (tmux: only the
 	// active pane is a Pane).

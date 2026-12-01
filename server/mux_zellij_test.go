@@ -640,3 +640,20 @@ func TestZellijPaneTitleCapped(t *testing.T) {
 		t.Errorf("title is %d bytes (%q...), want at most %d with no bidi control", len(title), title[:min(len(title), 16)], maxPaneName)
 	}
 }
+
+// Zellij names a tab nobody named "Tab #<n>" (0.46); any other name, a
+// lookalike too, is the user's.
+func TestZellijAutoNamedTabs(t *testing.T) {
+	m := newTestZellijMux()
+	names := []string{"Tab #1", "Tab #12", "tab", "Tab #", "Tab #1 notes", "My Tab #2"}
+	var tabs []zellijTabInfo
+	for i, n := range names {
+		tabs = append(tabs, zellijTabInfo{TabID: i, Position: i, Name: n})
+	}
+	g := m.buildGroup("main", zellijRead{tabs: tabs})
+	for i, tab := range g.Tabs {
+		if want := i < 2; tab.AutoNamed != want {
+			t.Errorf("%q autoNamed = %v, want %v", tab.Name, tab.AutoNamed, want)
+		}
+	}
+}

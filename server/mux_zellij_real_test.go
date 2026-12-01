@@ -157,6 +157,9 @@ func TestZellijRealBackend(t *testing.T) {
 	if len(g.Tabs) != 1 || len(g.Tabs[0].Panes) != 1 {
 		t.Fatalf("main = %+v", g)
 	}
+	if !g.Tabs[0].AutoNamed {
+		t.Errorf("first tab %q not auto-named", g.Tabs[0].Name)
+	}
 	pane0 := g.Tabs[0].Panes[0].ID
 
 	// Without a client, Zellij would make a broken tab.
@@ -171,7 +174,7 @@ func TestZellijRealBackend(t *testing.T) {
 	}
 	snap, _ = m.Snapshot(ctx)
 	g = zellijGroupNamed(t, snap, "main")
-	if len(g.Tabs) != 2 || g.Tabs[1].ID != tab2 || g.Tabs[1].Name != "two" {
+	if len(g.Tabs) != 2 || g.Tabs[1].ID != tab2 || g.Tabs[1].Name != "two" || g.Tabs[1].AutoNamed {
 		t.Fatalf("tabs after NewTab = %+v", g.Tabs)
 	}
 	pane2 := g.Tabs[1].Panes[0].ID
