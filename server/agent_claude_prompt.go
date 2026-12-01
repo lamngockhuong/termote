@@ -326,7 +326,8 @@ func isTopBorder(s string) bool {
 }
 
 // findInputBox looks for the input box at the bottom: a bottom border with at
-// most claudeMaxStatusRows rows under it, a "❯" (or shell mode "!") row with
+// most claudeMaxStatusRows rows under it (above the background agents list,
+// agentsPanelTop, when one is drawn), a "❯" (or shell mode "!") row with
 // its wrapped continuation rows, and a top border. A typed "/" command opens
 // a popup of commands under the box instead (findCommandPopup), which can be
 // taller than that.
@@ -343,16 +344,47 @@ func findInputBox(lines []screenLine) (agentScreen, bool) {
 		}
 		return sc, true
 	}
-	n := len(lines)
+	n := agentsPanelTop(lines)
 	for b := n - 1; b >= 0 && b >= n-1-claudeMaxStatusRows; b-- {
 		if !isBareRule(lines[b].text) {
 			continue
 		}
-		if sc, ok := boxAbove(lines, b); ok {
+		if sc, ok := boxAbove(lines[:n], b); ok {
 			return sc, true
 		}
 	}
 	return agentScreen{}, false
+}
+
+var (
+	// agentsPanelMainRe and agentsPanelAgentRe: the list of background
+	// agents Claude Code (2.1.330, 2.1.333) draws under the statusline while
+	// they run, the main session's row ("  ● main") and one row per agent
+	// ("  ◯ general-purpose  Sleep 200 seconds · 28s · ↓ 71.7k tokens").
+	agentsPanelMainRe  = regexp.MustCompile(`^  ● main\s*$`)
+	agentsPanelAgentRe = regexp.MustCompile(`^  ◯ \S`)
+)
+
+// agentsPanelTop is the row where the background agents list at the bottom
+// starts, the blank row above its "● main" row, or len(lines) without one.
+// One agent per row makes it as tall as the agents are many, past the
+// statusline's allowance: only a blank row, the main session's row and at
+// least one agent row under it, nothing else, is one.
+func agentsPanelTop(lines []screenLine) int {
+	n := len(lines)
+	end := n
+	for end > 0 && strings.TrimSpace(lines[end-1].text) == "" {
+		end--
+	}
+	i := end - 1
+	for i >= 0 && agentsPanelAgentRe.MatchString(lines[i].text) {
+		i--
+	}
+	if i == end-1 || i < 1 || !agentsPanelMainRe.MatchString(lines[i].text) ||
+		strings.TrimSpace(lines[i-1].text) != "" {
+		return n
+	}
+	return i - 1
 }
 
 var (

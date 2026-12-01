@@ -86,6 +86,53 @@ func TestReadClaudeScreenInput(t *testing.T) {
 	}
 }
 
+// TestAgentsPanelTop: only a blank row, "● main" and agent rows to the
+// bottom are the background agents list; anything else under the box keeps
+// the statusline's allowance.
+func TestAgentsPanelTop(t *testing.T) {
+	box := []string{strings.Repeat("─", 40), "❯ ", strings.Repeat("─", 40), "  status", "  -- INSERT -- · 5 shells"}
+	agent := "  ◯ general-purpose  Sleep 240 seconds · since 6:28 AM"
+	tests := []struct {
+		name string
+		rows []string
+		want int // rows kept above the list; -1: all of them
+	}{
+		{"list", []string{"", "  ● main", agent, agent}, len(box)},
+		{"trailing blank rows", []string{"", "  ● main", agent, "", ""}, len(box)},
+		{"no agent row", []string{"", "  ● main"}, -1},
+		{"no blank row above", []string{"  ● main", agent}, -1},
+		{"another main row", []string{"", "  ● main  8  7m) wk 86%", agent}, -1},
+		{"a row of an earlier frame", []string{"", "  ● main", agent, "        build test binary   11m 21s"}, -1},
+		{"an option under the agents", []string{"", "  ● main", agent, "❯ 1. Yes"}, -1},
+		{"agent rows alone", []string{"", agent, agent}, -1},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rows := append(append([]string{}, box...), tt.rows...)
+			lines := parseScreen(strings.Join(rows, "\n"))
+			want := tt.want
+			if want < 0 {
+				want = len(lines)
+			}
+			if got := agentsPanelTop(lines); got != want {
+				t.Errorf("agentsPanelTop = %d, want %d", got, want)
+			}
+		})
+	}
+	// Past the statusline's allowance, the box reads only with the list.
+	many := append(append([]string{}, box...), "", "  ● main")
+	for range 12 {
+		many = append(many, agent)
+	}
+	if sc := readClaudeScreen(strings.Join(many, "\n")); sc.input != inputEmpty {
+		t.Errorf("twelve agents: input = %q, want empty", sc.input)
+	}
+	many[len(many)-1] = "        an earlier frame's row"
+	if sc := readClaudeScreen(strings.Join(many, "\n")); sc.input != inputNone {
+		t.Errorf("a stray row under the agents: input = %q, want none", sc.input)
+	}
+}
+
 // TestReadClaudeScreenSuggestion: the message Claude Code proposes once a
 // turn ends is faint text in the empty box. "2.1.332-*" are the 2.1.286
 // after-turn, 2.1.330 working and done-background screens with the box row as 2.1.332 draws a
