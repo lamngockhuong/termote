@@ -253,8 +253,8 @@ func (a *agentAPI) startAgent(w http.ResponseWriter, r *http.Request) {
 	}
 	args := argsOf()
 	// The prompt is cleaned and bounded as a message's text is; absent
-	// (the PWA's start buttons) means none; its start composer sends the
-	// first message here.
+	// (`termote agents start` without one) means none; the PWA's start
+	// composer sends the first message here.
 	prompt := cleanText(body.Prompt)
 	switch {
 	case len(prompt) > agentMaxText:

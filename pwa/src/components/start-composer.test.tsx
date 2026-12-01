@@ -26,8 +26,14 @@ const box = () =>
   screen.getByRole('textbox', { name: /^Message to / }) as HTMLTextAreaElement
 const type = (v: string) => fireEvent.change(box(), { target: { value: v } })
 const sendButton = () => screen.getByRole('button', { name: 'Send' })
-const kindSelect = () =>
-  screen.getByRole('combobox', { name: 'Agent' }) as HTMLSelectElement
+const chip = () => screen.getByRole('button', { name: /^Agent: / })
+// The agent the chip names
+const chipKind = () => chip().getAttribute('aria-label')?.replace('Agent: ', '')
+// Picks an agent from the chip's menu
+const pick = (name: string) => {
+  fireEvent.click(chip())
+  fireEvent.click(screen.getByRole('menuitemradio', { name }))
+}
 const attachButton = () => screen.getByRole('button', { name: 'Attach image' })
 const png = () => new File(['x'], 'a.png', { type: 'image/png' })
 
@@ -70,7 +76,7 @@ describe('StartComposer', () => {
     expect(
       screen.getByText('Your first message starts Claude Code in this pane.'),
     ).toBeTruthy()
-    expect(kindSelect().value).toBe('claude')
+    expect(chipKind()).toBe('Claude Code')
     expect((sendButton() as HTMLButtonElement).disabled).toBe(true)
     type('  ')
     expect((sendButton() as HTMLButtonElement).disabled).toBe(true)
@@ -118,7 +124,7 @@ describe('StartComposer', () => {
 
   it('remembers the agent picked, and sends with the send key', async () => {
     const { unmount } = show({ isMobile: true })
-    fireEvent.change(kindSelect(), { target: { value: 'codex' } })
+    pick('Codex')
     expect(box().placeholder).toBe('Message to Codex')
     type('go')
     fireEvent.keyDown(box(), { key: 'Enter' })
@@ -129,13 +135,53 @@ describe('StartComposer', () => {
     expect(onStart).toHaveBeenCalledWith('codex', expect.anything())
     unmount()
     show()
-    expect(kindSelect().value).toBe('codex')
+    expect(chipKind()).toBe('Codex')
+  })
+
+  it('picks the agent from a menu over the chip, the current one checked', () => {
+    show({ kinds: ['claude', 'opencode'] })
+    expect(chip()).toHaveAttribute('aria-haspopup', 'menu')
+    expect(chip().querySelector('[data-agent-logo="claude"]')).toBeTruthy()
+    fireEvent.click(chip())
+    const menu = screen.getByRole('menu', { name: 'Agent' })
+    // Opens above the chip, leaving what is under the composer in sight
+    expect(menu).toHaveClass('bottom-full')
+    const items = screen.getAllByRole('menuitemradio')
+    expect(items.map((i) => i.textContent)).toEqual(['Claude Code', 'OpenCode'])
+    expect(items[0]).toHaveAttribute('aria-checked', 'true')
+    expect(items[1]).toHaveAttribute('aria-checked', 'false')
+    fireEvent.click(items[1])
+    expect(screen.queryByRole('menu')).toBeNull()
+    expect(chipKind()).toBe('OpenCode')
+    expect(box().placeholder).toBe('Message to OpenCode')
+  })
+
+  it('a tap inside the open menu does not take the focus to the box', () => {
+    show()
+    fireEvent.click(chip())
+    const menu = screen.getByRole('menu')
+    const down = fireEvent.pointerDown(menu)
+    expect(down).toBe(true)
+    expect(document.activeElement).not.toBe(box())
+  })
+
+  it('the chip cannot open its menu while the message is on its way', async () => {
+    let done: (ok: boolean) => void = () => {}
+    onStart.mockReturnValue(new Promise((r) => (done = r)))
+    show()
+    type('hi')
+    await act(async () => {
+      fireEvent.click(sendButton())
+    })
+    expect(chip()).toBeDisabled()
+    await act(async () => done(false))
+    expect(chip()).not.toBeDisabled()
   })
 
   it('a kind the server no longer starts falls back to the first', () => {
     localStorage.setItem('termote-start-kind', 'codex')
     show({ kinds: ['claude', 'opencode'] })
-    expect(kindSelect().value).toBe('claude')
+    expect(chipKind()).toBe('Claude Code')
   })
 
   it('loads the pane draft, and refuses a message over the limit', () => {
@@ -183,7 +229,7 @@ describe('StartComposer', () => {
       fireEvent.paste(box(), { clipboardData: data })
     })
     expect(mockUpload).toHaveBeenCalledTimes(1)
-    fireEvent.change(kindSelect(), { target: { value: 'opencode' } })
+    pick('OpenCode')
     await act(async () => {
       fireEvent.paste(box(), { clipboardData: data })
     })
@@ -196,7 +242,7 @@ describe('StartComposer', () => {
     show()
     type('look')
     await attach()
-    fireEvent.change(kindSelect(), { target: { value: 'codex' } })
+    pick('Codex')
     expect((attachButton() as HTMLButtonElement).disabled).toBe(true)
     expect(attachButton().title).toBe(
       'Codex takes images from its second message on',
@@ -220,7 +266,7 @@ describe('StartComposer', () => {
     const card = box().parentElement as HTMLElement
     fireEvent.pointerDown(card)
     expect(document.activeElement).toBe(box())
-    fireEvent.pointerDown(kindSelect())
+    fireEvent.pointerDown(chip())
     mockPick.mockResolvedValueOnce(null)
     await act(async () => {
       fireEvent.click(attachButton())

@@ -254,8 +254,9 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   `--no-daemon`, `opencode` → `--session ses_<26 random base32>`, a new id the server makes for
   each start (`rand.Text`), so the pane has a session to show from the start; else 400 `invalid_kind`; the prompt goes through
   `cleanText` and `agentMaxText` as a message's text (413 `text_too_long`; empty once cleaned →
-  400 `invalid_request`), and absent (the PWA's start buttons) means none. The PWA's start composer
-  (Herdr only, `pwa/src/components/start-composer.tsx`, never on a view-only device) sends the first
+  400 `invalid_request`), and absent (`termote agents start` without one) means none. The PWA's start composer
+  (every backend with `caps.agentStart`, `pwa/src/components/start-composer.tsx`, never on a view-only
+  device; the PWA has no start without a message) sends the first
   message's text as `prompt`; a message with images starts without it, as does one refused with 409
   `prompt_unsupported_shell` (sent again without `prompt`, nothing was typed) or answered without
   `prompt: true`: Claude Code then gets it through `agent/message` once its empty conversation has a

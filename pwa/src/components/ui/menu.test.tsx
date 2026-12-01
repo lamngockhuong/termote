@@ -107,6 +107,18 @@ describe('Menu', () => {
     rect.mockRestore()
   })
 
+  it('opened above its trigger, sinks back toward it as it leaves', () => {
+    const style = animateMenu()
+    renderMenu({ side: 'above' })
+    tapOpen()
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
+    const menu = screen.getByRole('menu', { hidden: true })
+    expect(menu).toHaveAttribute('data-closing', 'true')
+    expect(menu).toHaveClass('translate-y-1', 'opacity-0')
+    expect(menu).not.toHaveClass('-translate-y-1')
+    style.mockRestore()
+  })
+
   it('fades out where it was, inert, then leaves', () => {
     const style = animateMenu()
     const rect = vi
@@ -121,6 +133,8 @@ describe('Menu', () => {
     expect(menu).toHaveAttribute('inert')
     expect(menu).toHaveClass('pointer-events-none', 'opacity-0')
     expect(menu.style.transform).toBe('translateX(36px)')
+    // Opened under its trigger, it rises as it leaves
+    expect(menu).toHaveClass('-translate-y-1')
     act(() => {
       menu.dispatchEvent(new Event('transitionend'))
     })
@@ -442,6 +456,29 @@ describe('placeMenu', () => {
       left: 696,
       top: 8,
       maxHeight: 784,
+    })
+  })
+
+  it('above: opens over the trigger when it fits there', () => {
+    expect(placeMenu(at(500, 400), menu, 'start', view, 'above')).toEqual({
+      left: 500,
+      top: 400 - 8 - 200,
+      maxHeight: undefined,
+    })
+  })
+
+  it('above: opens under it only when there is no room above and more below', () => {
+    expect(placeMenu(at(500, 100), menu, 'start', view, 'above')).toEqual({
+      left: 500,
+      top: 140,
+      maxHeight: undefined,
+    })
+    // Neither side holds it and above has more room: capped above
+    const tall = { width: 256, height: 900 }
+    expect(placeMenu(at(500, 600), tall, 'start', view, 'above')).toEqual({
+      left: 500,
+      top: 8,
+      maxHeight: 584,
     })
   })
 
@@ -773,5 +810,30 @@ describe('Menu without the top layer', () => {
     const menu = screen.getByRole('menu')
     expect(menu).toHaveClass('absolute', 'right-full', 'top-0')
     expect(menu).not.toHaveClass('top-full')
+  })
+
+  it('names the menu apart from its trigger, when asked', () => {
+    renderMenu({ label: 'Agent: Claude Code', menuLabel: 'Agent' })
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Agent: Claude Code' }),
+      {
+        detail: 1,
+      },
+    )
+    expect(screen.getByRole('menu')).toHaveAccessibleName('Agent')
+    expect(
+      screen.getByRole('button', { name: 'Agent: Claude Code' }),
+    ).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('stays over its trigger, when asked to open above', () => {
+    renderMenu({ side: 'above', align: 'start' })
+    tapOpen()
+    const menu = screen.getByRole('menu')
+    expect(menu).toHaveClass('absolute', 'bottom-full', 'mb-2', 'left-0')
+    expect(menu).not.toHaveClass('top-full')
+    // It rises into place rather than dropping away from its trigger
+    expect(menu).toHaveClass('starting:translate-y-1')
+    expect(menu).not.toHaveClass('starting:-translate-y-1')
   })
 })

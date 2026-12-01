@@ -461,33 +461,37 @@ On Windows the background service runs under the OpenCode window that started it
 pane while OpenCode still runs in it stops the service for every other OpenCode too. The next
 `opencode` you open starts a new one, and Termote finds it again within a few seconds.
 
-## Starting an Agent (Herdr)
+## Starting an Agent
 
-On Herdr, a pane that shows only its shell (nothing running, not even a program started with
-`exec`) also offers the Chat view. Instead of a conversation it shows **Claude Code**, **Codex**
-and **OpenCode**: tap one and Termote asks Herdr to start it in that pane.
+A pane that shows only its shell (nothing running, not even a program started with `exec`) also
+offers the Chat view. Instead of a conversation it shows a message box, with the agent to start as
+a chip inside it (**Claude Code**, **Codex** or **OpenCode**, picked from its menu), and your recent
+sessions to resume below. Your first message starts that agent in the pane with the message.
 
 - Claude Code starts as `claude`, Codex as `codex --no-daemon`, OpenCode as
   `opencode --session <id>` with a new session id Termote makes, so the Chat view knows the
-  session from the start. No other arguments, model or name can be given.
+  session from the start. The message is handed over as the agent's prompt: Termote writes it to a
+  private file and the command line it types reads it back, so the text is never typed into the
+  shell. No other arguments, model or name can be given.
 - Before typing the command, Termote presses Ctrl+C in the pane, so a half-typed line, a
   continuation prompt or a heredoc does not take the command. A pane running anything else is
   refused with nothing typed.
-- While the agent starts, the buttons wait and the view says "Starting Claude Code…". Once Claude
-  Code is ready the conversation shows here; until Herdr reports its session (a few seconds) the
-  view says it is starting.
-- If the agent first asks something in the terminal (trusting a new folder, signing in), the PWA
-  opens the Terminal view and tells you so. If it does not start (not installed, it exited), a
-  warning offers **Open terminal** to see why. Herdr then holds that start for up to 30 seconds:
-  starting again sooner says so, with nothing typed.
-- Codex writes its session only with its first message, which the Chat view cannot send without
-  one: type the first message in the terminal, and the Chat view follows from the next one.
-  OpenCode likewise makes the session only with its first message, typed in the terminal.
+- Your message shows at once with a working row under it; the conversation takes over once the
+  agent has written it. If the agent first asks to trust the folder, the question shows in the Chat
+  view to answer there.
+- A refused start (the pane is busy, a start is still under way) leaves the message in the box and
+  says why. A start that ends before the agent read the message (not installed, it exited, the
+  trust question declined) puts it back in the pane's draft, and a warning offers
+  **Open terminal** to see why.
+- Images go only to Claude Code, which gets the message once it is ready rather than as its
+  prompt. The same happens where the shell cannot hand a prompt over (PowerShell, and any shell on
+  Windows). Codex and OpenCode take no message before their first one there: the Chat view shows
+  your message with **Copy** to send it in the terminal, and follows from the next one.
 - You can move to another pane meanwhile: a toast tells you how the start went.
 
-Requirements: Herdr 0.8.2 or later on Linux, macOS or Windows (OpenCode: checked with Herdr 0.9.5;
-a Herdr that cannot start OpenCode says so). tmux and psmux do not offer it, and view-only mode
-hides it.
+Requirements: Herdr 0.8.2 or later (Linux, macOS, Windows), tmux or Zellij (Linux, macOS), or
+herdr-core (OpenCode on Herdr: checked with Herdr 0.9.5). psmux, the tmux of Windows, does not
+offer it, and view-only mode hides it.
 
 On Windows a pane counts as
 idle only when its shell has no child process, so a pane running `ping`, `nvim` or a nested

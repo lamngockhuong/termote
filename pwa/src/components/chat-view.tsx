@@ -32,7 +32,7 @@ import type {
 } from '../hooks/use-mux-api'
 import { useNewKeys } from '../hooks/use-new-keys'
 import { useResumeSession } from '../hooks/use-resume-session'
-import { type StartRecord, startUnderWay } from '../hooks/use-start-agent'
+import { startUnderWay } from '../hooks/use-start-agent'
 import { useT } from '../i18n/i18n-context'
 import { toAgentStatus } from '../types/session'
 import { canResumeHere, canStartAgent, paneCommand } from '../utils/agent-start'
@@ -60,7 +60,6 @@ import { ChatTranscriptList, useChatMarkdown } from './chat-transcript-list'
 import { OpenTerminalButton } from './open-terminal-button'
 import { PromptCard } from './prompt-card'
 import { RecentSessions } from './recent-sessions'
-import { StartAgentPanel } from './start-agent-panel'
 import { StartComposer } from './start-composer'
 import {
   type SubagentTarget,
@@ -123,7 +122,7 @@ export function ChatView(props: ViewProps) {
 }
 
 // The Chat held while the snapshot catches up with an agent's start or exit
-// (useChatHold): no start buttons, no "no agent" yet. A start names the
+// (useChatHold): no start composer, no "no agent" yet. A start names the
 // agent the pane runs when its command is one (a Claude Code installed
 // through npm runs as node); an exit, whose command may still read as the
 // agent, gets the neutral line.
@@ -145,11 +144,6 @@ function HeldChat({ session, chatHeld, agentStart, showView }: ViewProps) {
   )
 }
 
-// The backends whose idle-shell Chat starts the agent with its first
-// message (a composer); the others still offer one button per agent.
-export const startsWithMessage = (mux: ViewProps['mux']) =>
-  mux.backend === 'herdr'
-
 // A pane with no agent (yet): start one, follow the start, or say there is
 // none.
 function NoAgentChat(props: ViewProps) {
@@ -161,19 +155,21 @@ function NoAgentChat(props: ViewProps) {
   if (record?.first !== undefined && startUnderWay(record)) {
     return <ChatPendingFirst record={record} showView={showView} />
   }
-  if (record?.phase === 'ready' && startUnderWay(record)) {
-    return <StartedNotice record={record} showView={showView} />
+  // A start whose first message is no longer shown apart (its conversation
+  // showed, clearFirst) while the snapshot has not shown its agent yet
+  if (startUnderWay(record) && record) {
+    return (
+      <Centered>
+        <p role="status">
+          {t('chat.view.starting', { agent: agentLabel(record.kind) })}
+        </p>
+      </Centered>
+    )
   }
   const kinds: StartAgentKind[] = mux.caps.agentStartCodex
     ? ['claude', 'codex', 'opencode']
     : ['claude', 'opencode']
-  if (
-    agentStart &&
-    !readOnly &&
-    startsWithMessage(mux) &&
-    !startUnderWay(record) &&
-    canStartAgent(mux, session)
-  ) {
+  if (agentStart && !readOnly && canStartAgent(mux, session)) {
     return (
       <Centered>
         <StartComposer
@@ -183,22 +179,6 @@ function NoAgentChat(props: ViewProps) {
           uploads={!!mux.caps.uploads}
           isMobile={isMobile}
           onStart={(kind, message) => agentStart.start(paneId, kind, message)}
-        />
-        <Recent {...props} />
-      </Centered>
-    )
-  }
-  if (
-    agentStart &&
-    !readOnly &&
-    (startUnderWay(record) || canStartAgent(mux, session))
-  ) {
-    return (
-      <Centered>
-        <StartAgentPanel
-          kinds={kinds}
-          record={record}
-          onStart={(kind) => void agentStart.start(paneId, kind)}
         />
         <Recent {...props} />
       </Centered>
@@ -243,34 +223,6 @@ function Recent({
       onResume={(s, w) => resume(paneId, s, w)}
       onOpen={(s) => openHistory(paneId, s)}
     />
-  )
-}
-
-// An agent started from this page without a first message (the button
-// panel of the backends without the start composer) that has no
-// conversation to show yet. Codex writes its rollout only with its first
-// message, which the Chat view cannot send without one; Claude Code's
-// session is reported a moment after it is ready.
-function StartedNotice({
-  record,
-  showView,
-}: {
-  record: StartRecord
-  showView: ViewProps['showView']
-}) {
-  const { t } = useT()
-  if (record.kind === 'codex') {
-    return (
-      <Centered>
-        <p>{t('chat.view.codexStarted')}</p>
-        <OpenTerminalButton showView={showView} />
-      </Centered>
-    )
-  }
-  return (
-    <Centered>
-      {t('chat.view.starting', { agent: agentLabel(record.kind) })}
-    </Centered>
   )
 }
 
@@ -604,14 +556,6 @@ function AgentChat({
   if (trustAsked) {
     if (!readOnly) return <div className="h-full" />
     return <div className="flex h-full flex-col justify-end">{viewCard}</div>
-  }
-  if (
-    t.error === 'no-session' &&
-    t.entries.length === 0 &&
-    started?.phase === 'ready' &&
-    started.kind === session.agentName
-  ) {
-    return <StartedNotice record={started} showView={showView} />
   }
   if (t.error && t.entries.length === 0) {
     return (

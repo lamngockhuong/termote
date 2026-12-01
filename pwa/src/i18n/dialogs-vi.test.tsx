@@ -6,7 +6,7 @@ import {
   PaneLayoutMenu,
   paneLayoutMessage,
 } from '../components/pane-layout-menu'
-import { StartAgentPanel } from '../components/start-agent-panel'
+import { StartComposer } from '../components/start-composer'
 import { ConfirmDialog } from '../components/ui/confirm-dialog'
 import { Sheet } from '../components/ui/sheet'
 import { worktreeProblem } from '../components/worktree-dialog'
@@ -166,15 +166,17 @@ describe('refusals in Vietnamese', () => {
 
   it('a start the server refused', () => {
     renderWithLocale(
-      <StartAgentPanel
+      <StartComposer
+        paneId="w1:p1"
         kinds={['claude']}
+        uploads={false}
         record={{
           kind: 'claude',
           phase: 'failed',
           error: 'dialogs.startAgent.pending',
           since: 0,
         }}
-        onStart={vi.fn()}
+        onStart={vi.fn(async () => false)}
       />,
       'vi',
     )

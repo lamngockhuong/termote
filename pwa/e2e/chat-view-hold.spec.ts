@@ -129,7 +129,7 @@ test.describe('Chat view across an agent start and exit', () => {
     const chatTab = page
       .getByRole('tablist', { name: 'View' })
       .getByRole('tab', { name: 'Chat' })
-    // An idle shell offers the Chat (its start panel)
+    // An idle shell offers the Chat (its start composer)
     await expect(chatTab).toBeVisible({ timeout: 15_000 })
 
     // Records every moment the Chat button is gone from the switcher, and
@@ -167,14 +167,14 @@ test.describe('Chat view across an agent start and exit', () => {
     expect((await seen()).gone).toBe(0)
 
     // Exit, read from the Chat: it stays the current view and ends on the
-    // start panel of the shell that is back
+    // start composer of the shell that is back
     await page.evaluate(() => {
       if (window.__chatHold) window.__chatHold.watchSelected = true
     })
     tmux('send-keys', '-t', windowId, '-l', '/exit')
     tmux('send-keys', '-t', windowId, 'Enter')
     await expect(
-      page.getByRole('button', { name: 'Claude Code', exact: true }),
+      page.getByRole('button', { name: 'Agent: Claude Code' }),
     ).toBeVisible({ timeout: 30_000 })
     await expect(chatTab).toHaveAttribute('aria-selected', 'true')
     expect(await seen()).toMatchObject({ gone: 0, unselected: 0 })
@@ -202,11 +202,18 @@ test.describe('Chat view across an agent start and exit', () => {
       .getByRole('tablist', { name: 'View' })
       .getByRole('tab', { name: 'Chat' })
       .click()
-    const start = page.getByRole('button', { name: 'Claude Code', exact: true })
-    await expect(start).toBeVisible({ timeout: 30_000 })
-    await start.click()
+    // The start composer's chip: the first message starts Claude Code
+    const chip = page.getByRole('button', { name: 'Agent: Claude Code' })
+    await expect(chip).toBeVisible({ timeout: 30_000 })
+    const first = `started from the Chat ${Date.now()}`
+    await page
+      .getByRole('textbox', { name: 'Message to Claude Code' })
+      .fill(first)
+    await page.getByRole('button', { name: 'Send' }).click()
+    // The message shows at once as a pending bubble: wait for the agent's
+    // answer, read from its transcript, so the agent runs before /exit
     const conversation = page.getByRole('region', { name: 'Conversation' })
-    await expect(conversation).toContainText('Fix the build please', {
+    await expect(conversation).toContainText(`You said: ${first}`, {
       timeout: 30_000,
     })
 
@@ -222,7 +229,7 @@ test.describe('Chat view across an agent start and exit', () => {
     })
     tmux('send-keys', '-t', windowId, '-l', '/exit')
     tmux('send-keys', '-t', windowId, 'Enter')
-    await expect(start).toBeVisible({ timeout: 30_000 })
+    await expect(chip).toBeVisible({ timeout: 30_000 })
     expect(await page.evaluate(() => window.__startingShown)).toBe(0)
   })
 })

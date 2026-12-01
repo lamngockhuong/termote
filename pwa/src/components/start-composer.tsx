@@ -1,4 +1,4 @@
-import { ImagePlus, SendHorizontal } from 'lucide-react'
+import { ChevronDown, ImagePlus, SendHorizontal } from 'lucide-react'
 import {
   type ClipboardEvent,
   type KeyboardEvent,
@@ -26,10 +26,12 @@ import {
 } from '../utils/chat-image-tokens'
 import { isSendKey } from '../utils/send-key'
 import { imageFromClipboard, pickImageFile } from '../utils/upload-image'
+import { AgentLogo } from './agent-logo'
 import { ChatAttachments } from './chat-attachments'
 import { byteLength, MAX_MESSAGE_BYTES } from './chat-composer'
 import { Banner } from './ui/banner'
 import { IconButton } from './ui/button'
+import { Menu, MenuItemRadio } from './ui/menu'
 
 const MAX_ROWS = 6
 // The agent picked last on this device, offered first next time
@@ -85,7 +87,6 @@ export function StartComposer({
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const boxRef = useRef<HTMLTextAreaElement>(null)
-  const kindId = useId()
   const limitId = useId()
   const showError = useCallback((m: string) => setError(m), [])
   const images = useChatAttachments(paneId, showError)
@@ -208,7 +209,8 @@ export function StartComposer({
       />
       <div
         onPointerDown={(e) => {
-          if ((e.target as Element).closest('button, textarea, select')) return
+          if ((e.target as Element).closest('button, textarea, [role="menu"]'))
+            return
           e.preventDefault()
           boxRef.current?.focus()
         }}
@@ -229,22 +231,38 @@ export function StartComposer({
           className="block w-full min-w-0 resize-none border-0 bg-transparent px-3 pt-2.5 pb-1 text-[15px] text-fg placeholder:text-fg-subtle focus:outline-hidden"
         />
         <div className="flex items-center gap-1 px-1 pb-1">
-          <label htmlFor={kindId} className="sr-only">
-            {t('chat.start.agent')}
-          </label>
-          <select
-            id={kindId}
-            value={kind}
+          <Menu
+            label={t('chat.start.agentChoice', { agent })}
+            menuLabel={t('chat.start.agent')}
+            align="start"
+            // Opens over the chip: the recent sessions under the composer
+            // stay in sight
+            side="above"
             disabled={sending}
-            onChange={(e) => setKind(e.target.value as StartAgentKind)}
-            className="h-7 rounded-full border border-border bg-surface px-2.5 text-[12px] font-medium text-fg focus-visible:outline-2 focus-visible:outline-accent"
+            textTrigger="inline-flex h-7 max-w-full items-center gap-1.5 rounded-full px-2.5 text-[12px] font-medium text-fg-muted hover:bg-surface hover:text-fg aria-expanded:bg-surface aria-expanded:text-fg disabled:opacity-50 disabled:hover:bg-transparent pointer-coarse:h-9"
+            trigger={
+              <>
+                <AgentLogo agent={kind} className="text-[14px]" />
+                <span className="truncate">{agent}</span>
+                <ChevronDown
+                  size={14}
+                  aria-hidden="true"
+                  className="shrink-0 text-fg-subtle"
+                />
+              </>
+            }
           >
             {kinds.map((k) => (
-              <option key={k} value={k}>
+              <MenuItemRadio
+                key={k}
+                checked={k === kind}
+                icon={<AgentLogo agent={k} className="text-[16px]" />}
+                onSelect={() => setKind(k)}
+              >
                 {agentLabel(k)}
-              </option>
+              </MenuItemRadio>
             ))}
-          </select>
+          </Menu>
           {uploads && (
             <IconButton
               aria-label={t('chat.composer.attach')}

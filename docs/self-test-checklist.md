@@ -713,17 +713,18 @@ On psmux, Chat messages work; a long one may take seconds to show (the paste is 
 
 Linux, Herdr 0.8.2 or later, `termote-dev serve --mux herdr` (or `termote start --mux herdr`).
 
-- [ ] An idle pane offers the Chat view with "Claude Code" and "Codex"; a pane running `vim`
-      does not; psmux offers neither and `POST …/agent/start` answers 501
+- [ ] An idle pane offers the Chat view with the start composer, its agent chip listing "Claude Code",
+      "Codex" and "OpenCode" (the menu opens over the chip, the agent picked has a check); a pane
+      running `vim` does not; psmux offers none and `POST …/agent/start` answers 501
 - [ ] Claude Code: `claude` runs, the state goes `starting` → `ready`, the conversation shows; a
-      first message sent from the Chat view arrives (note how long until Herdr reports the
-      session, meanwhile the view says "Claude Code is starting…")
-- [ ] Codex: the process runs as `codex --no-daemon`; the Chat view asks for the first message in
-      the terminal; after one typed there, the Chat view shows the conversation
+      first message typed in the start composer shows at once with a working row until Herdr
+      reports the session (note how long), then in the conversation
+- [ ] Codex: the process runs as `codex --no-daemon` with the first message as its prompt; the
+      Chat view shows the conversation
 - [ ] `echo hi` half-typed, then a start: only the agent runs. Same at a `PS2` prompt (`echo \`
       Enter) and inside `cat <<EOF`
-- [ ] A new directory where Claude Code asks to trust the folder: the PWA opens the Terminal with
-      "Claude Code is asking something in the terminal."
+- [ ] A new directory where Claude Code asks to trust the folder: the Chat view stays, the trust
+      card answers it, then the first message goes to Claude Code
 - [ ] `PATH` without `codex`: `exited` within a few seconds, a warning toast with Open terminal;
       starting again at once says Herdr still holds the last start (409 `start_pending`, nothing
       typed), and works once 30 seconds have passed
@@ -733,12 +734,13 @@ Linux, Herdr 0.8.2 or later, `termote-dev serve --mux herdr` (or `termote start 
       → the agent starts without them, `herdr agent list` shows the alias `termote-claude-…`
 - [ ] Kill a working Claude Code (`C-c C-c`), start a new one: no "Agent finished" notification
 - [ ] `/exit` in an agent while its Chat view is open: the view stays on Chat and offers the start
-      buttons again (it no longer falls back to the Terminal)
+      composer again (it no longer falls back to the Terminal)
 
 Windows, Herdr 0.8.2 or later, pwsh as the pane shell, `termote start --mux herdr`.
 
-- [ ] An idle pwsh pane offers the Chat view with "Claude Code" and "Codex"; the start
-      reaches `ready`, or `blocked` on the folder-trust dialog (the PWA opens the Terminal)
+- [ ] An idle pwsh pane offers the Chat view with the start composer; a first message starts Claude
+      Code without it as prompt (409 `prompt_unsupported_shell`, sent again without), then the Chat
+      sends it once Claude Code is ready; the start reaches `ready`, or `blocked` on the folder-trust dialog (answered in the Chat view)
 - [ ] `ping -t 127.0.0.1`, `nvim` and a nested `cmd` running, then a
       `curl` POST → 409 `pane_busy` and the program keeps running (no Ctrl+C reached it)
 - [ ] `Read-Host` waiting, or half-typed text, then a start: the prompt is cleared and only the
@@ -752,14 +754,19 @@ Windows, Herdr 0.8.2 or later, pwsh as the pane shell, `termote start --mux herd
 Linux/macOS with tmux and with Zellij (`termote start --mux tmux|zellij`); Windows with hc
 (`termote start --mux hc`, pwsh as the pane shell).
 
-- [ ] An idle pane offers the Chat view with "Claude Code", "Codex" (where Codex has a Chat
-      view) and "OpenCode"; a pane running `vim` does not
-- [ ] Claude Code: the pane shows `claude` typed at its prompt, the state goes `starting` →
-      `ready`, the conversation shows; a first message from the Chat view arrives
-- [ ] Codex: `codex '--no-daemon'` is typed; the Chat view asks for the first message in the
-      terminal. OpenCode: `opencode '--session' 'ses_…'` is typed and its Chat view shows
+- [ ] An idle pane offers the Chat view with the start composer, its agent chip listing
+      "Claude Code", "Codex" (where Codex has a Chat view) and "OpenCode"; a pane running `vim`
+      does not
+- [ ] Claude Code: a first message typed in the composer shows at once with a working row; the
+      pane shows `claude` typed at its prompt reading the message from its prompt file (never the
+      text itself), the state goes `starting` → `ready`, and the conversation shows the message
+- [ ] Codex: `codex '--no-daemon'` is typed with the message as prompt and its conversation shows.
+      OpenCode: `opencode '--session' 'ses_…'` is typed and its Chat view shows. On hc with pwsh
+      the prompt is refused: Codex and OpenCode start without it and the Chat view shows the
+      message with Copy to send in the terminal
 - [ ] `echo hi` half-typed, then a start: only the agent runs (also at a `PS2` prompt)
-- [ ] A folder where Claude Code asks to trust it: `blocked`, the PWA opens the Terminal
+- [ ] A folder where Claude Code asks to trust it: `blocked`, the Chat view shows the trust card;
+      declining it puts the first message back in the composer's draft
 - [ ] `PATH` without `claude`: `exited` about 4 s after the start, a warning toast; a new start
       goes ahead at once (no `start_pending` outside Herdr)
 - [ ] `curl` POST to a pane running `vim` → 409 `pane_busy`, nothing typed, `vim` keeps running

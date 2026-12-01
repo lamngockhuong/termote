@@ -4,8 +4,9 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { expect, test } from './fixtures'
 
-// Starting an agent from the Chat view on tmux, which has no agent.start:
-// the server types `claude` into the pane's shell itself. The window runs a
+// Starting an agent with its first message from the Chat view on tmux, which
+// has no agent.start: the server types `claude` into the pane's shell itself,
+// the message read back from a file as its prompt argument. The window runs a
 // bash without profile or rc files whose PATH starts with a `claude` that
 // runs the stand-in (tests/fixtures/fake-claude.sh), so a real Claude Code
 // is never started. Needs the socket and session of the server under test
@@ -86,7 +87,7 @@ test.describe('agent start on tmux', () => {
     }
   })
 
-  test('starts Claude Code in an idle pane from the Chat view', async ({
+  test('starts Claude Code with the first message typed in the Chat view', async ({
     page,
   }) => {
     test.setTimeout(60_000)
@@ -95,22 +96,38 @@ test.describe('agent start on tmux', () => {
     await page.reload()
     await page.getByRole('tab', { name: new RegExp(windowName) }).click()
 
-    // An idle shell offers the Chat view with the start buttons
+    // An idle shell offers the Chat view with the start composer: the agent
+    // is its chip, picked from a menu over it
     await page
       .getByRole('tablist', { name: 'View' })
       .getByRole('tab', { name: 'Chat' })
       .click({ timeout: 15_000 })
-    await page.getByRole('button', { name: 'Claude Code', exact: true }).click()
+    const chip = page.getByRole('button', { name: 'Agent: Claude Code' })
+    await chip.click()
+    await expect(
+      page.getByRole('menuitemradio', { name: 'Claude Code' }),
+    ).toHaveAttribute('aria-checked', 'true')
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('menu')).toBeHidden()
+
+    // The first message starts the agent with it: shown at once, then read
+    // back from the transcript (the stand-in sends its prompt argument as
+    // its first message)
+    const first = `hello from the start composer ${Date.now()}`
+    const box = page.getByRole('textbox', { name: 'Message to Claude Code' })
+    await box.fill(first)
+    await page.getByRole('button', { name: 'Send' }).click()
+    await expect(page.getByText(first, { exact: true }).first()).toBeVisible()
 
     // The line was typed into the pane's shell: once the agent runs there
-    // its conversation shows (the stand-in clears the screen as it starts,
-    // so the typed line is not left to read)
+    // its conversation shows, with the message and its answer
     const conversation = page.getByRole('region', { name: 'Conversation' })
-    await expect(conversation).toContainText('Fix the build please', {
+    await expect(conversation).toContainText(`You said: ${first}`, {
       timeout: 20_000,
     })
+    await expect(conversation).toContainText('Fix the build please')
     await expect(
       page.getByRole('textbox', { name: 'Message to Claude Code' }),
-    ).toBeVisible()
+    ).toHaveValue('')
   })
 })

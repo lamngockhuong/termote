@@ -468,32 +468,36 @@ Trên Windows, dịch vụ nền chạy dưới cửa sổ OpenCode đã khởi 
 chạy bên trong sẽ dừng luôn dịch vụ, mọi OpenCode khác cũng mất kết nối. Lần mở `opencode` kế tiếp sẽ
 khởi động dịch vụ mới, và Termote tìm lại được nó sau vài giây.
 
-## Khởi động agent (Herdr)
+## Khởi động agent
 
-Trên Herdr, pane chỉ hiện shell của nó (không chạy gì, kể cả chương trình chạy bằng `exec`) cũng
-có view Chat. Thay vì hội thoại, view hiện các nút **Claude Code**, **Codex** và **OpenCode**: chạm
-một nút là Termote nhờ Herdr khởi động agent đó trong pane.
+Pane chỉ hiện shell của nó (không chạy gì, kể cả chương trình chạy bằng `exec`) cũng có view Chat.
+Thay vì hội thoại, view hiện một ô soạn tin; agent sẽ khởi động nằm ở một nhãn trong ô
+(**Claude Code**, **Codex** hoặc **OpenCode**, chọn từ menu của nhãn), bên dưới là các phiên gần
+đây để tiếp tục. Tin nhắn đầu tiên của bạn khởi động agent đó trong pane, kèm luôn tin nhắn ấy.
 
 - Claude Code chạy bằng `claude`, Codex bằng `codex --no-daemon`, OpenCode bằng
   `opencode --session <id>` với id session mới do Termote tạo, để view Chat biết session ngay từ
-  đầu. Không thể thêm tham số, chọn model hay đặt tên.
+  đầu. Tin nhắn được giao cho agent làm prompt: Termote ghi nó vào một file riêng, dòng lệnh được
+  gõ sẽ đọc lại từ file, nên nội dung tin không bao giờ được gõ vào shell. Không thể thêm tham số,
+  chọn model hay đặt tên.
 - Trước khi gõ lệnh, Termote nhấn Ctrl+C trong pane, để dòng đang gõ dở, dấu nhắc tiếp dòng hay
   heredoc không nuốt mất lệnh. Pane đang chạy thứ khác thì bị từ chối và không nhận gì.
-- Trong lúc agent khởi động, các nút chờ và view ghi "Starting Claude Code…". Khi Claude Code sẵn
-  sàng, hội thoại hiện ngay tại đây; tới khi Herdr báo phiên của nó (vài giây), view ghi là đang
-  khởi động.
-- Nếu agent hỏi gì đó trong terminal trước (tin cậy thư mục mới, đăng nhập), PWA mở view Terminal
-  và báo cho bạn. Nếu agent không chạy được (chưa cài, đã thoát), một cảnh báo có nút
-  **Open terminal** để xem lý do. Sau đó Herdr còn giữ lần khởi động ấy tới 30 giây: khởi động lại
-  sớm hơn sẽ được báo như vậy, và pane không nhận gì.
-- Codex chỉ tạo file phiên khi có tin đầu tiên, mà view Chat không gửi được khi chưa có phiên: hãy
-  gõ tin đầu tiên trong terminal, từ tin sau view Chat sẽ theo kịp. OpenCode cũng chỉ tạo session
-  khi có tin đầu tiên, gõ trong terminal.
+- Tin nhắn của bạn hiện ngay, kèm một dòng báo agent đang làm việc; khi agent đã ghi tin vào phiên,
+  hội thoại hiện thay chỗ đó. Nếu agent hỏi trước có tin cậy thư mục không, câu hỏi hiện trong view
+  Chat để trả lời tại chỗ.
+- Lần khởi động bị từ chối (pane đang bận, một lần khởi động khác chưa xong) để nguyên tin trong ô
+  và cho biết lý do. Nếu lần khởi động kết thúc trước khi agent đọc tin (chưa cài, agent đã thoát,
+  câu hỏi tin cậy bị từ chối), tin quay về bản nháp của pane, kèm một cảnh báo có nút
+  **Open terminal** để xem lý do.
+- Ảnh chỉ gửi được cho Claude Code: nó nhận tin khi đã sẵn sàng chứ không qua prompt. Shell không
+  chuyển được prompt (PowerShell, và mọi shell trên Windows) cũng xử lý như vậy. Ở đó Codex và
+  OpenCode không nhận tin nào trước tin đầu tiên: view Chat hiện tin của bạn kèm nút **Copy** để
+  gửi trong terminal, từ tin sau view Chat sẽ theo kịp.
 - Bạn có thể chuyển sang pane khác trong lúc chờ: một thông báo sẽ cho biết kết quả.
 
-Yêu cầu: Herdr 0.8.2 trở lên trên Linux, macOS hoặc Windows (OpenCode: đã kiểm tra với Herdr 0.9.5;
-Herdr nào không khởi động được OpenCode sẽ báo như vậy). tmux và psmux không có tính năng này, chế
-độ chỉ xem cũng ẩn nó.
+Yêu cầu: Herdr 0.8.2 trở lên (Linux, macOS, Windows), tmux hoặc Zellij (Linux, macOS), hoặc
+herdr-core (OpenCode trên Herdr: đã kiểm tra với Herdr 0.9.5). psmux, bản tmux trên Windows, không có
+tính năng này, chế độ chỉ xem cũng ẩn nó.
 
 Trên Windows, pane chỉ được coi là
 rảnh khi shell của nó không có tiến trình con, nên pane đang chạy `ping`, `nvim` hay một `cmd`

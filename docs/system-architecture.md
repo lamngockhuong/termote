@@ -483,8 +483,8 @@ start), or `timeout` 35 s after the start, kept 60 s once final (a refused start
 `invalid_kind`, 404 `not_found`, 501 `unsupported` (also Herdr's `unsupported_agent_kind` and an
 older Herdr's `invalid_request` naming the method), 504 `start_unknown` (the `agent.start`
 call timed out; the start is followed as if typed) and 500 `start_failed`. The Chat view is
-offered on such a pane and holds the start buttons; Codex writes its rollout only with its first
-message, so after a Codex start the Chat view asks for that message in the terminal.
+offered on such a pane on every backend with `caps.agentStart` and holds the start composer: the first
+message starts the agent with it as `prompt` (`pwa/src/components/start-composer.tsx`).
 tmux, Zellij and hc have no `agent.start`: termote types the line itself (`shellStarter`,
 `server/agent_start_shell.go`), with the same checks as a resume in the pane (`IdleShell`, `C-c`,
 `IdleShell` again, a supported shell, `TypeLine` with the arguments quoted for it), and follows
