@@ -261,24 +261,25 @@ func (s *worktreeSetupRuns) start(spec setupRunSpec) (setupRunMeta, error) {
 }
 
 // finish records the end of r, with state and exit; lg nil: the run never
-// started (its log could not be made), so nothing is recorded.
+// started (its log could not be made), so nothing is recorded. The end is
+// written to disk first, then shown in one step: get, running, latestRun
+// and the rerun guard see the run going on until all of them see it ended.
 func (s *worktreeSetupRuns) finish(r *setupRun, lg *setupLog, state string, exit int) {
-	s.mu.Lock()
 	var meta setupRunMeta
 	if lg != nil {
-		t := s.now().UTC().Round(0)
-		r.meta.State, r.meta.Exit, r.meta.Ended = state, exit, &t
+		s.mu.Lock()
 		meta = r.meta
-	}
-	s.mu.Unlock()
-	if lg != nil {
+		s.mu.Unlock()
+		t := s.now().UTC().Round(0)
+		meta.State, meta.Exit, meta.Ended = state, exit, &t
 		s.writeMeta(meta)
 	}
 	s.mu.Lock()
-	delete(s.active, r.key)
 	if lg != nil {
+		r.meta = meta
 		s.index(meta)
 	}
+	delete(s.active, r.key)
 	s.mu.Unlock()
 	r.cancel()
 	close(r.done)
