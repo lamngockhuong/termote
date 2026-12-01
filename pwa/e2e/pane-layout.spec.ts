@@ -123,32 +123,28 @@ async function paneAction(page: Page, item: string) {
   await entry.click()
 }
 
-// Runs item from the Pane menu until done says it happened. On a loaded
-// runner Zellij now and then drops the zellij command an action runs as it
-// connects (the server's zellijGate), and the command says the session is
-// not running: the server answers 500 and the page that it could not change
-// the panes. The action is run again then, as a user would, only after a
-// refusal and while what it does has not happened.
-async function paneActionUntil(
+// Runs item from the Pane menu and waits until done says it happened. On a
+// loaded runner Zellij now and then drops the zellij command an action runs
+// as it connects (the server's zellijGate) and says the session is not
+// running; the server runs the action again itself while the listing shows
+// it not done. So the first answer must be OK: a refusal is recorded as an
+// annotation and fails the step, never run again here, which would hide a
+// regression of the server's own retry.
+async function paneActionDone(
   page: Page,
   item: string,
   route: string,
   done: () => boolean | Promise<boolean>,
 ) {
-  for (let attempt = 1; ; attempt++) {
-    const answer = page.waitForResponse(
-      (r) => r.request().method() === 'POST' && new URL(r.url()).pathname.endsWith(`/${route}`),
-    )
-    await paneAction(page, item)
-    if ((await answer).ok() || attempt === 3) break
-    // A refused action may still have acted
-    try {
-      await expect.poll(done, { timeout: 2000 }).toBe(true)
-      return
-    } catch {
-      // Not done: run it again
-    }
+  const answer = page.waitForResponse(
+    (r) => r.request().method() === 'POST' && new URL(r.url()).pathname.endsWith(`/${route}`),
+  )
+  await paneAction(page, item)
+  const res = await answer
+  if (!res.ok()) {
+    test.info().annotations.push({ type: 'pane action refused', description: `${route}: ${res.status()}` })
   }
+  expect(res.ok(), `${route} answered ${res.status()}`).toBe(true)
   await expect.poll(done, { timeout: 15000 }).toBe(true)
 }
 
@@ -280,15 +276,15 @@ test.describe(`Pane layout on ${backend}`, () => {
     } else {
       // Zoom toggles the tab: on, then off again
       expect(zoomed(first.id)).toBe(false)
-      await paneActionUntil(page, 'Zoom', 'zoom', () => zoomed(first.id))
-      await paneActionUntil(page, 'Zoom', 'zoom', () => !zoomed(first.id))
+      await paneActionDone(page, 'Zoom', 'zoom', () => zoomed(first.id))
+      await paneActionDone(page, 'Zoom', 'zoom', () => !zoomed(first.id))
 
       // Swapped with the next: the first pane moves to the right
-      await paneActionUntil(page, 'Swap with next pane', 'swap', () => columns(first.id).x > columns(added.id).x)
+      await paneActionDone(page, 'Swap with next pane', 'swap', () => columns(first.id).x > columns(added.id).x)
 
       // Resize: its left edge moves, so it changes width; the menu stays open
       const before = columns(first.id).width
-      await paneActionUntil(page, 'Resize left', 'resize', () => columns(first.id).width !== before)
+      await paneActionDone(page, 'Resize left', 'resize', () => columns(first.id).width !== before)
       await expect(page.getByRole('menuitem', { name: 'Resize left', exact: true })).toBeVisible()
       await page.keyboard.press('Escape')
     }
