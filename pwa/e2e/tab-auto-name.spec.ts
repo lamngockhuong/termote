@@ -27,6 +27,7 @@ interface Tab {
   key?: string
   name: string
   autoNamed?: boolean
+  panes: { title?: string }[]
 }
 
 // The window's tab in the snapshot, by its tmux window id
@@ -85,32 +86,32 @@ test.describe('tab named by its agent', () => {
 
   test("shows the agent's title until the tab is renamed", async ({ page, request }) => {
     test.setTimeout(60_000)
-    await expect
-      .poll(async () => (await tabOf(request, windowId))?.autoNamed, { timeout: 15_000 })
-      .toBe(true)
-    // tmux names the window after what runs in it (it changes as the
-    // stand-in starts), so the tests below read its name when they need it
     const windowName = () =>
       tmux('display-message', '-p', '-t', windowId, '#{window_name}').trim()
     const autoRename = () =>
       tmux('display-message', '-p', '-t', windowId, '#{automatic-rename}').trim()
+    // tmux names the window after what runs in it: its first name changes
+    // once the stand-in starts. The page opens only once the stand-in has
+    // set its title and the server reads tmux's name for it as it is now,
+    // so the page's first snapshot already has the name that stays.
+    await expect
+      .poll(
+        async () => {
+          const t = await tabOf(request, windowId)
+          return !!t?.autoNamed &&
+            t.panes.some((p) => p.title?.includes(topic)) &&
+            t.name === windowName()
+        },
+        { timeout: 15_000 },
+      )
+      .toBe(true)
 
     await page.goto('/')
     const tab = page.getByRole('tab', { name: topic })
     await expect(tab).toBeVisible({ timeout: 15_000 })
-    // The hover names the tab as tmux does too, on a line of its own. The
-    // page may have read the window while tmux still called it after its
-    // first program: it follows tmux at its next poll (5 s), so the wait
-    // covers more than one.
-    await expect
-      .poll(
-        async () => {
-          const [first, second] = (await tab.getAttribute('title'))?.split('\n') ?? []
-          return second === windowName() ? first : `${first} / ${second} (tmux: ${windowName()})`
-        },
-        { timeout: 15_000 },
-      )
-      .toBe(topic)
+    // The hover names the tab as tmux does too, on a line of its own
+    const backendName = windowName()
+    await expect(tab).toHaveAttribute('title', new RegExp(`^${topic}\\n${backendName}(\\n|$)`))
     // Nothing was renamed in tmux: it still names the window itself
     expect(autoRename()).toBe('1')
 
@@ -118,7 +119,7 @@ test.describe('tab named by its agent', () => {
     await page.keyboard.press('F2')
     // The field starts from tmux's name, not the agent's title
     const field = page.getByRole('textbox', { name: /^New name for / })
-    await expect(field).toHaveValue(windowName())
+    await expect(field).toHaveValue(backendName)
     await field.fill(renamed)
     await field.press('Enter')
 
