@@ -17,6 +17,7 @@ overrides:
   brace-expansion@>=2.0.0 <2.1.7: ^2.1.7
   brace-expansion@>=4.0.0 <5.0.12: ^5.0.12
   browserslist@<4.28.7: ^4.28.7
+  cross-spawn@>=7.0.0 <7.1.0: ^7.1.0
   glob@>=9.0.0 <14.0.2: ^14.0.2
   katex@<0.18.2: ^0.18.2
   lodash-es@<4.17.24: ^4.18.1
