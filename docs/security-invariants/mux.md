@@ -96,20 +96,31 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   variable in a Zellij server's environment is logged at start (it cannot be unset). The Chat
   view finds a pane's shell only among the children of the one same-uid `zellij --server`
   holding the session socket (Linux: `sock_diag` `UNIX_DIAG_VFS` matches the socket file's
-  inode, so a rename keeps it; macOS: `lsof -U` by the bound path, so a renamed session is not
-  found) with exactly one `ZELLIJ_PANE_ID=<N>`, failing closed; the pane command is cut to its
+  inode, so a rename keeps it; macOS: `lsof -U` by the bound path, so a session renamed under
+  Zellij 0.45 is not found) with exactly one `ZELLIJ_PANE_ID=<N>`, failing closed. Zellij 0.45 names the socket after
+  the session; 0.46 after a random 12-hex id (`server/zellij_pane_pid.go`): a name not found at
+  its own socket, or shaped like an id, is matched against the `name` in each socket's
+  `session_info/<id>/session-metadata.kdl` (a regular file of the current user, no symlink, first
+  4 KiB), else, before the server wrote it, the `ZELLIJ_SESSION_NAME` that server started with;
+  more than one server matching is not found; the pane command is cut to its
   first word. The reaper matches only `zellij attach <name> options --show-startup-tips false
   --show-release-notes false` and the exact `subscribe` argv. New sessions get their floating
   plugin panes (setup wizard, release notes, tips) closed for 1.2 s after `attach -b`.
   Pane layout (`server/mux_zellij_layout.go`, Zellij 0.45.1 or later, the version checked; else
   501): each action runs once, never through `zellijRepeat`, on the `terminal_N` the listing
-  confirmed. Zoom and swap read the pane and act under the session's slot, so no client
+  confirmed. Only an action Zellij refused with "There is no active session!" while the pane is
+  still listed (a command dropped as another client connects) runs again, at most 3 runs in all, and
+  only when the listing has not shown it done within 1 s: zoom the pane's `is_fullscreen` as asked,
+  swap and resize any terminal pane of the tab moved or resized since the listing before it. Zoom and swap read the pane and act under the session's slot, so no client
   positioning runs in between (its `focus-pane-id` onto another pane of a zoomed tab ends the
   zoom, and `move-pane` in a zoomed tab moves nothing). A client Termote attaches to a zoomed
   pane can land on another pane of the tab, which ends the zoom: once it is placed, a tab listed
   with no fullscreen pane left gets `toggle-fullscreen --pane-id` on that pane again (a failure is
-  logged only). Zoom is `toggle-fullscreen --pane-id` only when the listing's `is_fullscreen`
-  differs (another fullscreen pane of the tab put back first), checked again after for up to 1 s,
+  logged only). Zoom is `toggle-fullscreen --pane-id` only when whether the pane is zoomed
+  differs (another zoomed pane of the tab put back first): zoomed is the listing's `is_fullscreen`,
+  and when several terminal panes of the tab have it (Zellij 0.46 flags every pane a client
+  focuses in a zoomed tab) only the one no other terminal pane of the tab equals or exceeds in both
+  columns and rows, checked again after for up to 1 s,
   as the listing can lag the toggle (503 `busy` otherwise, never toggled twice); Zellij moves every client of the tab onto that pane. Swap is `move-pane` (next) or
   `move-pane-backwards` (prev) `--pane-id`: it turns the panes around on screen, the strip keeps
   its id order, and it wraps (never 409). Resize is `resize increase <dir> --pane-id`, one round

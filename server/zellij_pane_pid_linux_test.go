@@ -8,7 +8,6 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-	"time"
 
 	"golang.org/x/sys/unix"
 )
@@ -147,9 +146,20 @@ func TestZellijRealPaneShellAndChat(t *testing.T) {
 	if err := m.RenameGroup(ctx, other, "after"); err != nil {
 		t.Fatal(err)
 	}
-	time.Sleep(200 * time.Millisecond)
-	if got, ok := zellijPaneShell("after", 0, true); !ok || got != beforePID {
-		t.Fatalf("after a rename: %d %v, want %d", got, ok, beforePID)
+	// Zellij 0.45 renames the socket at once; 0.46 keeps the socket's
+	// id and writes the new name into the session's metadata about once a
+	// second.
+	var got int
+	zellijWaitFor(t, "the renamed session's shell", func() bool {
+		got, ok = zellijPaneShell("after", 0, true)
+		return ok
+	})
+	if got != beforePID {
+		t.Fatalf("after a rename: %d, want %d", got, beforePID)
 	}
+	zellijWaitFor(t, "the old name to find nothing", func() bool {
+		_, ok := zellijPaneShell("before", 0, true)
+		return !ok
+	})
 	_ = g
 }
