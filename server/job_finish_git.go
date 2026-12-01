@@ -27,6 +27,9 @@ type finishTree struct {
 	// head is HEAD's full SHA.
 	head  string
 	dirty bool
+	// links: the setup's symlinks still in place (heldSetupLinks), left out
+	// of dirty and unlinked before the remove.
+	links []string
 	// pushRef is refs/remotes/<remote>/<branch>, "" when the branch has no
 	// push remote or that ref does not exist here.
 	pushRef string
@@ -55,7 +58,9 @@ const finishEnvPathspec = ":(glob)**/.env*"
 
 // readFinishTree reads the worktree t names: refused unless it is a linked
 // worktree, not the home dir nor one holding it, still on t's branch.
-func readFinishTree(ctx context.Context, git *gitRunner, rr *rootResolver, home string, t jobTree) (finishTree, error) {
+// linksOf, nil for none, is the symlink list of the setup of the
+// repository whose main checkout is main.
+func readFinishTree(ctx context.Context, git *gitRunner, rr *rootResolver, home string, t jobTree, linksOf func(main string) []string) (finishTree, error) {
 	if jobDirTooWide(t.Dir, home) {
 		return finishTree{}, errWorktreeNotLinked
 	}
@@ -80,7 +85,10 @@ func readFinishTree(ctx context.Context, git *gitRunner, rr *rootResolver, home 
 	if f.head = strings.TrimSpace(string(out)); !headSHARe.MatchString(f.head) {
 		return finishTree{}, fmt.Errorf("rev-parse HEAD in %s: %q is no object name", repo.Top, f.head)
 	}
-	if f.dirty, err = worktreeDirty(ctx, git, repo); err != nil {
+	if linksOf != nil && repo.Main != "" {
+		f.links = heldSetupLinks(repo.Main, repo.Top, linksOf(repo.Main))
+	}
+	if f.dirty, err = worktreeDirtyExcept(ctx, git, repo, f.links); err != nil {
 		return finishTree{}, err
 	}
 	run := func(args ...string) string {

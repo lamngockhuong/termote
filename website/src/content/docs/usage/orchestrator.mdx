@@ -369,7 +369,8 @@ when one check fails:
 - nothing else runs in the tab, and no other workspace works in the worktree (other tabs of the
   worktree's own workspace are below);
 - the job's start made the worktree (one you had before is left to you);
-- the worktree has no uncommitted or untracked change, its commits are on the remote (the pushed
+- the worktree has no uncommitted or untracked change (a symlink its worktree setup made does not
+  count), its commits are on the remote (the pushed
   branch or any other branch of that remote, so a branch with no commit of its own passes) or are
   the head of a merged pull request, and every `.env` file git ignores there is the same, byte for
   byte, as the one at the same path in the repository's main checkout.

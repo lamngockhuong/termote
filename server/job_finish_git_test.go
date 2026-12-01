@@ -69,7 +69,7 @@ func (r finishRepo) tree() jobTree { return jobTree{Branch: "feat", Dir: r.wt, M
 func (r finishRepo) read(t *testing.T) (finishTree, error) {
 	t.Helper()
 	rr := newTestRoots()
-	return readFinishTree(context.Background(), rr.git, rr, r.home, r.tree())
+	return readFinishTree(context.Background(), rr.git, rr, r.home, r.tree(), nil)
 }
 
 func (r finishRepo) mustRead(t *testing.T) finishTree {
@@ -247,7 +247,7 @@ func TestFinishTreeRefused(t *testing.T) {
 	rr := newTestRoots()
 	ctx := context.Background()
 	read := func(tree jobTree) error {
-		_, err := readFinishTree(ctx, rr.git, rr, r.home, tree)
+		_, err := readFinishTree(ctx, rr.git, rr, r.home, tree, nil)
 		return err
 	}
 	if err := read(jobTree{Branch: "main", Dir: r.main}); err != errWorktreeNotLinked {
@@ -291,7 +291,7 @@ func TestFinishTreeGitFails(t *testing.T) {
 	broken := newGitRunner()
 	broken.bin = filepath.Join(r.home, "no-git")
 	rr.git = broken
-	if _, err := readFinishTree(ctx, broken, rr, r.home, r.tree()); err == nil {
+	if _, err := readFinishTree(ctx, broken, rr, r.home, r.tree(), nil); err == nil {
 		t.Error("a failing git read a tree")
 	}
 	if _, err := refIfExists(ctx, broken, gitCall{root: r.wt}, "refs/heads/feat"); err == nil {

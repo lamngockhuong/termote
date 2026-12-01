@@ -4,6 +4,7 @@ import {
   checkWorktreeSetup,
   diffSetupList,
   emptySetup,
+  linksWrittenBySetup,
   MAX_TEARDOWN_MS,
   runRunning,
   setupCommandCheck,
@@ -183,5 +184,40 @@ describe('helpers', () => {
     const copy = setupConfigOf(view)
     expect(copy).toEqual(config({ copy: ['a'] }))
     expect(copy.copy).not.toBe(view.copy)
+  })
+})
+
+describe('linksWrittenBySetup', () => {
+  it.each([
+    ['pnpm install', true],
+    ['pnpm install --frozen-lockfile', true],
+    ['npm ci', true],
+    ['npm i', true],
+    ['bun add zod', true],
+    ['cd web && pnpm i', true],
+    ['yarn', true],
+    ['yarn --frozen-lockfile', true],
+    ['yarn install', true],
+    ['yarn build', false],
+    ['npm run build', false],
+    ['pnpm build', false],
+    ['pnpmx install', false],
+    ['cp .env.example .env', false],
+  ])('%s installs: %s', (command, installs) => {
+    const c = config({
+      symlink: ['node_modules', 'web/node_modules', '.cache'],
+      setup: [command],
+    })
+    expect(linksWrittenBySetup(c)).toEqual(
+      installs ? ['node_modules', 'web/node_modules'] : [],
+    )
+  })
+
+  it('names nothing without a linked node_modules', () => {
+    expect(
+      linksWrittenBySetup(
+        config({ symlink: ['node_modules.bak'], setup: ['pnpm install'] }),
+      ),
+    ).toEqual([])
   })
 })

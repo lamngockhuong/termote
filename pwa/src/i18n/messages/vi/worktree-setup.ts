@@ -43,6 +43,8 @@ export default {
     'Liên kết tới file hoặc thư mục của checkout chính, ví dụ node_modules.',
   'worktree.field.symlinkWarning':
     'Qua symlink, agent làm việc trong worktree có thể sửa file của checkout chính.',
+  'worktree.field.symlinkInstalled':
+    'Một lệnh thiết lập cài package vào {items}: qua symlink, nó đổi dependency của checkout chính sang của nhánh mới. Với store dùng chung của pnpm, cài riêng trong mỗi worktree rất nhẹ, nên cân nhắc không symlink thư mục này.',
   'worktree.field.setup': 'Lệnh thiết lập',
   'worktree.field.setupHelp':
     'Chạy lần lượt trong worktree mới, qua shell. Các lệnh phải chạy lại được an toàn, vì nút Chạy lại thiết lập sẽ chạy chúng thêm lần nữa.',

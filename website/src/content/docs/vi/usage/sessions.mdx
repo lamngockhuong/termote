@@ -616,7 +616,12 @@ cấu hình đó:
 - **Symlink** là danh sách thư mục hoặc file được liên kết từ worktree về checkout chính thay vì chép
   (một thư mục dữ liệu dùng chung, một cache). Khi đó agent làm việc trong worktree sửa được file của
   checkout chính qua liên kết này. Trên Windows, thư mục dùng junction; symlink cho file cần bật
-  Developer Mode, và Windows từ chối thì Termote báo lại.
+  Developer Mode, và Windows từ chối thì Termote báo lại. Khi một lệnh setup cài package (`pnpm`,
+  `npm`, `bun` hay `yarn install`) mà `node_modules` được symlink, form sẽ cảnh báo: lệnh cài khi đó đổi
+  dependency của checkout chính sang của nhánh mới. Với store dùng chung của pnpm, cài riêng trong mỗi
+  worktree rất nhẹ, nên thường không symlink `node_modules` thì hơn. Khi xóa worktree (từ PWA hay lệnh dọn
+  dẹp của orchestrator), liên kết do setup tạo không bị tính là thay đổi chưa theo dõi, và được gỡ (không
+  đụng tới đích của nó) trước khi xóa worktree.
 - **Lệnh setup** chạy trong worktree mới, lần lượt từng lệnh, sau khi file đã được chép: Linux và macOS
   dùng `/bin/sh -c`, Windows dùng Windows PowerShell. Lệnh đầu tiên lỗi sẽ dừng các lệnh sau. Lệnh nhận
   các biến `WORKTREE_BRANCH`, `WORKTREE_PATH`, `WORKTREE_NAME`, `WORKTREE_SLUG` (tên branch, `/` đổi

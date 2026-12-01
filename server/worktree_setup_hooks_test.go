@@ -45,7 +45,7 @@ func TestWorktreeSetupOnGitBackend(t *testing.T) {
 		t.Fatal(err)
 	}
 	h := http.NewServeMux()
-	registerWorktreeRoutes(h, f, gm, rr.git, hostAllowlist{}, newWorktreeSlot(), setup)
+	registerWorktreeRoutes(h, f, gm, rr, hostAllowlist{}, newWorktreeSlot(), setup)
 	rec := serve(h, apiRequest("POST", "/api/mux/worktrees", `{"groupId":"$main","branch":"feat/new"}`))
 	body := decodeBody(t, rec)
 	run, _ := body["setup"].(map[string]any)

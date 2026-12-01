@@ -370,7 +370,8 @@ là không đóng gì:
 - trong tab không còn gì khác đang chạy, và không có workspace nào khác làm việc trong worktree (các
   tab khác trong chính workspace của worktree được nói ở dưới);
 - lần mở agent của việc đã tạo worktree đó (worktree bạn có từ trước thì để bạn tự quyết);
-- worktree không có thay đổi chưa commit hay file chưa theo dõi, các commit đã có trên remote (nhánh
+- worktree không có thay đổi chưa commit hay file chưa theo dõi (symlink do worktree setup tạo không
+  tính), các commit đã có trên remote (nhánh
   đã push hoặc bất kỳ nhánh nào khác của remote đó, nên nhánh chưa có commit riêng vẫn qua) hoặc là
   head của một pull request đã merge, và mọi file `.env` mà git bỏ qua trong đó đều giống từng byte
   với file cùng đường dẫn trong main checkout của repository.

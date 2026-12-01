@@ -1388,7 +1388,13 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   (`jobDirTooWide`), a linked worktree whose top is that folder, still on the job's branch (409
   `changed`, `not_linked`, 404 `not_found`); dirty as the worktree routes count it (409 `dirty`; on
   Windows a CRLF checkout made by git with Git for Windows' `core.autocrlf` is not dirty, see
-  Worktrees in mux.md);
+  Worktrees in mux.md), except an untracked entry that is exactly an item of the repository's setup
+  `symlink` list still held as the setup makes it (`heldSetupLinks`: every folder on the way a real
+  folder through `os.Root`, the item a symlink or a junction, `os.SameFile` with `<main>/<item>`
+  resolved inside the main checkout; git lists such a link as untracked even where the name is
+  ignored as a folder, `node_modules/`); right before the remove those links, checked again, are removed
+  through the worktree's `os.Root`, the link only, never its target (`unlinkSetupLinks`), so the
+  backend's own dirty check (Herdr's) sees none; a link that leads anywhere else stays dirty;
   safe only when HEAD is on the branch's push ref (`merge-base --is-ancestor`), or on any other ref of
   that push remote (`for-each-ref --contains` on `refs/remotes/<remote>`, its `HEAD` and default
   branch included, a ref of another remote whose name starts with `<remote>/` not counted: a branch

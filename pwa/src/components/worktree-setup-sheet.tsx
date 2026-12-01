@@ -20,6 +20,7 @@ import { visibleUnsafe } from '../utils/unsafe-chars'
 import {
   checkWorktreeSetup,
   emptySetup,
+  linksWrittenBySetup,
   SETUP_LIMITS,
   type SetupCheck,
   setupCommandCheck,
@@ -172,6 +173,7 @@ function SetupForm({ groupId, info, notice, onSaved, onClose }: FormProps) {
 
   const config = configOf(draft)
   const checks = checkWorktreeSetup(config)
+  const installedLinks = linksWrittenBySetup(config)
   const problems = new Map<SetupField, Map<number, SetupCheck | 'server'>>()
   const addProblem = (f: SetupField, i: number, r: SetupCheck | 'server') => {
     const m = problems.get(f) ?? new Map<number, SetupCheck | 'server'>()
@@ -360,6 +362,13 @@ function SetupForm({ groupId, info, notice, onSaved, onClose }: FormProps) {
         <p className="m-0 text-[12px] text-warning">
           {t('worktree.field.symlinkWarning')}
         </p>
+        {installedLinks.length > 0 && (
+          <p className="m-0 text-[12px] text-warning">
+            {t('worktree.field.symlinkInstalled', {
+              items: installedLinks.join(', '),
+            })}
+          </p>
+        )}
       </SetupListField>
       <p className="m-0 rounded-control border border-warning/40 bg-warning/5 px-3 py-2 text-[12px] text-warning">
         {t('worktree.field.commandsWarning')}

@@ -428,3 +428,23 @@ func TestGitWorktreeIncludedFilterAfterCheckout(t *testing.T) {
 		t.Error("the included clean filter ran on the first status after the create")
 	}
 }
+
+func TestOnlyUntracked(t *testing.T) {
+	for _, c := range []struct {
+		out  string
+		want bool
+	}{
+		{"", true},
+		{"?? deps\x00", true},
+		{"?? deps\x00?? web/deps\x00", true},
+		{"?? deps/\x00", false},
+		{"?? other\x00", false},
+		{" M deps\x00", false},
+		{"R  deps\x00old\x00", false},
+		{"?? deps\x00 M a.go\x00", false},
+	} {
+		if got := onlyUntracked([]byte(c.out), []string{"deps", "web/deps"}); got != c.want {
+			t.Errorf("onlyUntracked(%q) = %v, want %v", c.out, got, c.want)
+		}
+	}
+}
