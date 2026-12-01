@@ -31,6 +31,7 @@ import {
   summarizePanes,
 } from '../utils/session-filter'
 import { matchesPaneQuery, searchTerms } from '../utils/session-search'
+import { tabName } from '../utils/tab-auto-name'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { ActivityLog } from './activity-log'
 import { AgentCard, agentCardName } from './agent-card'
@@ -307,8 +308,8 @@ export function OverviewScreen({
     (session: Session) => {
       const group = session.groupId ? groupOf.get(session.groupId) : undefined
       return showGroups && group
-        ? `${group.name} / ${session.name}`
-        : session.name
+        ? `${group.name} / ${tabName(session)}`
+        : tabName(session)
     },
     [groupOf, showGroups],
   )
@@ -690,8 +691,8 @@ export function OverviewScreen({
                         : undefined
                       const named = showGroups && group
                       const where = named
-                        ? `${group.name} / ${session.name}`
-                        : session.name
+                        ? `${group.name} / ${tabName(session)}`
+                        : tabName(session)
                       const card = (
                         <AgentCard
                           session={session}

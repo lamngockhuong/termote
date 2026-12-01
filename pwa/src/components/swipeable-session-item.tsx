@@ -2,6 +2,7 @@ import { Pencil, Trash2 } from 'lucide-react'
 import { type ReactNode, useCallback, useRef, useState } from 'react'
 import { useT } from '../i18n/i18n-context'
 import type { Session } from '../types/session'
+import { tabName } from '../utils/tab-auto-name'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { AgentStatusBadge } from './agent-status-badge'
 import { OnlyPaneLine, onlyPaneOf } from './meta-chips'
@@ -183,7 +184,7 @@ export function SwipeableSessionItem({
           <button
             type="button"
             onClick={handleEdit}
-            aria-label={t('shell.session.edit', { name: session.name })}
+            aria-label={t('shell.session.edit', { name: tabName(session) })}
             {...fingerOnly}
             className="flex h-full w-[70px] items-center justify-center bg-accent text-accent-fg active:opacity-90"
           >
@@ -195,7 +196,7 @@ export function SwipeableSessionItem({
           <button
             type="button"
             onClick={handleRemove}
-            aria-label={t('shell.session.remove', { name: session.name })}
+            aria-label={t('shell.session.remove', { name: tabName(session) })}
             {...fingerOnly}
             className="flex h-full w-[70px] items-center justify-center bg-danger text-white active:opacity-90 dark:text-bg"
           >
@@ -238,7 +239,7 @@ export function SwipeableSessionItem({
               <span
                 className={`block truncate text-[15px] ui-terminal:font-label ui-terminal:text-[14px] ${isActive ? 'font-semibold' : ''}`}
               >
-                {visibleUnsafe(session.name)}
+                {visibleUnsafe(tabName(session))}
               </span>
               <OnlyPaneLine pane={onlyPaneOf(session)} />
               {(session.description || session.commands) && (

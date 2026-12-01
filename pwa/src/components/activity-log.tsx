@@ -13,6 +13,7 @@ import type {
   SessionPane,
 } from '../types/session'
 import { sessionPaneKey } from '../utils/pane-remap'
+import { tabName } from '../utils/tab-auto-name'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { AgentStatusBadge } from './agent-status-badge'
 import { FOCUS_RING } from './ui/button'
@@ -154,8 +155,8 @@ export function ActivityLog({
             const where = found
               ? visibleUnsafe(
                   groups.length > 1 && found.session.groupId
-                    ? `${groupName.get(found.session.groupId) ?? found.session.groupId} / ${found.session.name}`
-                    : found.session.name,
+                    ? `${groupName.get(found.session.groupId) ?? found.session.groupId} / ${tabName(found.session)}`
+                    : tabName(found.session),
                 )
               : t('tasks.activity.closed')
             const name =

@@ -16,6 +16,7 @@ import { useT } from '../i18n/i18n-context'
 import type { Session } from '../types/session'
 import { imeComposing } from '../utils/ime-composing'
 import { slidePlace, slideShift, targetIndex } from '../utils/reorder'
+import { tabName } from '../utils/tab-auto-name'
 import {
   collapsedKey,
   dropGroup,
@@ -90,13 +91,15 @@ interface Props {
 const menuKey = (e: KeyboardEvent) =>
   e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)
 
-// What a tab's hover shows: its name and description, a one-pane tab's
-// pane name and metadata, and what runs in it
+// What a tab's hover shows: its name and description, the backend's name
+// under an agent's title, a one-pane tab's pane name and metadata, and what
+// runs in it
 function tabTitle(session: Session): string {
-  const name = visibleUnsafe(session.name)
+  const name = visibleUnsafe(tabName(session))
   const pane = onlyPaneOf(session)
   return [
     session.description ? `${name} - ${session.description}` : name,
+    session.autoName && visibleUnsafe(session.name),
     pane &&
       [
         pane.name && visibleUnsafe(pane.name),
@@ -1183,7 +1186,7 @@ export function SessionTabs({
                     <TabIcon session={session} />
                   </span>
                   <span className="min-w-0 flex-1 truncate text-left ui-terminal:font-label">
-                    {visibleUnsafe(editedName(session))}
+                    {visibleUnsafe(session.autoName ?? editedName(session))}
                   </span>
                   <AgentStatusBadge status={session.agentStatus} size={12} />
                 </button>
@@ -1196,7 +1199,7 @@ export function SessionTabs({
                   className={`flex size-5 shrink-0 items-center justify-center rounded-full text-fg-subtle hover:bg-fg/10 hover:text-fg ${
                     active ? '' : 'invisible group-hover:visible'
                   }`}
-                  aria-label={t('shell.tabs.close', { name: session.name })}
+                  aria-label={t('shell.tabs.close', { name: tabName(session) })}
                 >
                   <X size={12} aria-hidden="true" />
                 </button>

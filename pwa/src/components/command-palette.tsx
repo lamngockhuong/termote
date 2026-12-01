@@ -55,6 +55,7 @@ import {
   type SlashCommand,
   withTriggers,
 } from '../utils/slash-commands'
+import { tabName } from '../utils/tab-auto-name'
 import { requestTemplateFill } from '../utils/template-fill-request'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { FIND_DEBOUNCE_MS, FIND_ERRORS } from './file-search'
@@ -109,6 +110,8 @@ interface Item {
   // The group and label in English too, which the query also matches when
   // the app speaks another language
   english?: string
+  // Searched too, never shown (a tab's backend name under its agent's title)
+  alias?: string
   // The key that runs it, as shown
   hint?: string
   sensitive?: boolean
@@ -518,7 +521,8 @@ export function CommandPalette({
     const groupName = new Map(groups.map((g) => [g.id, g.name]))
     const items: Item[] = sessions.map((s) => ({
       key: `tab:${s.id}`,
-      label: s.name,
+      label: tabName(s),
+      ...(s.autoName && { alias: s.name }),
       icon: <TabIcon session={s} />,
       description:
         s.id === session.id
@@ -550,7 +554,11 @@ export function CommandPalette({
     const shown = sessionsOff
       ? items.map((i) => ({ ...i, disabledReason: sessionsOff }))
       : items
-    return rankByMatch(shown, query, (i) => `${i.label} ${i.description ?? ''}`)
+    return rankByMatch(
+      shown,
+      query,
+      (i) => `${i.label} ${i.alias ?? ''} ${i.description ?? ''}`,
+    )
   }
 
   const items =

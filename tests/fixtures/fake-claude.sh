@@ -57,7 +57,8 @@
 # Environment: CLAUDE_CONFIG_DIR (required), FAKE_CLAUDE_SESSION (session id,
 # default a fixed UUID), FAKE_CLAUDE_REGISTER_DELAY (seconds before the
 # session file is first written, default 0: termote sees the process before
-# it sees the agent).
+# it sees the agent), FAKE_CLAUDE_TITLE (the terminal title it sets once
+# registered, as Claude Code names the conversation: "✳ <topic>").
 #
 # Arguments, as Claude Code takes them: --resume <id> continues that session
 # (its transcript is appended to, nothing seeded); with --fork-session the
@@ -497,6 +498,7 @@ stty -icanon -echo -icrnl -isig -ixon min 1
 printf '\e[?2004h' # bracketed paste, so a paste is told from typing
 sleep "${FAKE_CLAUDE_REGISTER_DELAY:-0}"
 set_status idle
+[ -n "${FAKE_CLAUDE_TITLE:-}" ] && printf '\e]0;%s\a' "$FAKE_CLAUDE_TITLE"
 size
 draw
 if [ -n "$prompt" ]; then

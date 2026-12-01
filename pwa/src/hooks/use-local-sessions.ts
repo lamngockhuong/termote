@@ -36,6 +36,7 @@ import {
 import { setSelectionServer } from '../utils/pane-selection'
 import { adoptReviewDrafts, remapReviewDrafts } from '../utils/review-draft'
 import { uniqueNames } from '../utils/running-commands'
+import { autoTabName } from '../utils/tab-auto-name'
 import { newTabName, stripItems } from '../utils/tab-group'
 import { zellijGroupId } from '../utils/zellij-group'
 import { renameActivityGroup } from './use-activity-log'
@@ -309,10 +310,12 @@ export function buildSessions(
       const commands = uniqueNames(
         (tab.processes ?? tab.panes.map((p) => p.process)).map((p) => p?.name),
       )
+      const autoName = autoTabName(tab)
       const session: Session = {
         id: tab.id,
         key: tab.key ?? tab.id,
         name: tab.name,
+        ...(autoName && { autoName }),
         icon: m.icon,
         ...(iconPicked(m) && { customIcon: true }),
         description: m.description,
@@ -978,8 +981,11 @@ export function useLocalSessions(pollInterval = 5) {
       saveMeta(metaRef.current)
 
       // Update local state
+      const renamed = !!updates.name && updates.name !== session.name
       const changes = {
         ...updates,
+        // A tab named now no longer shows its agent's title
+        ...(renamed && { autoName: undefined }),
         ...(auto && { icon }),
         ...(!auto && updates.icon !== undefined && { customIcon: true }),
       }
