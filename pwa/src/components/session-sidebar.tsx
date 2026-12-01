@@ -22,6 +22,7 @@ import {
 import {
   type DragEvent,
   type KeyboardEvent,
+  type MouseEvent,
   type ReactNode,
   useEffect,
   useId,
@@ -360,6 +361,13 @@ export function SessionSidebar({
   const [groupName, setGroupName] = useState('')
   const [groupNameProblem, setGroupNameProblem] = useState<string>()
   const [savingGroup, setSavingGroup] = useState(false)
+  // The group whose menu was opened on its row (a right click, Shift+F10 or
+  // the menu key), and the point it was right clicked at
+  const [groupMenu, setGroupMenu] = useState<{
+    id: string
+    point: { x: number; y: number } | null
+  } | null>(null)
+  const groupMenuAnchor = useRef<HTMLElement | null>(null)
   const groupErrorId = useId()
   const { isCollapsed: isGroupCollapsed, toggle: toggleGroup } =
     useGroupCollapsed()
@@ -891,112 +899,170 @@ export function SessionSidebar({
     </form>
   )
 
-  // Rename, Hide and Close of a group, next to its header. Hide is offered
-  // on a view-only device too: it changes nothing on the server.
+  // A group's menu has items only with its actions or Hide
+  const hasGroupMenu = !!(groupActions || hideActions)
+  const groupMenuLabel = (name: string) =>
+    t('shell.group.actions', {
+      noun: groupNoun(
+        groupActions?.kind ?? hideActions?.kind ?? 'workspace',
+        t,
+      ),
+      name,
+    })
+  // Rename, Hide and Close of a group: the same items in the menu next to its
+  // header and in the one opened on its row. Hide is offered on a view-only
+  // device too: it changes nothing on the server.
+  const groupMenuItems = (group: SessionGroup) => (
+    <>
+      {groupActions?.canRename(group.id) && (
+        <MenuItem
+          icon={<Pencil size={16} />}
+          onSelect={() => startGroupRename(group)}
+        >
+          {t('shell.sidebar.rename')}
+        </MenuItem>
+      )}
+      {canMoveGroup(group) && (
+        <>
+          <MenuItem
+            icon={<ArrowUp size={16} />}
+            disabled={groupStep(group, -1) === null}
+            onSelect={() => stepGroup(group, -1)}
+          >
+            {t('shell.sidebar.moveUp')}
+          </MenuItem>
+          <MenuItem
+            icon={<ArrowDown size={16} />}
+            disabled={groupStep(group, 1) === null}
+            onSelect={() => stepGroup(group, 1)}
+          >
+            {t('shell.sidebar.moveDown')}
+          </MenuItem>
+        </>
+      )}
+      {reorderPaused && (groupMovable(group) || tabsMovable(group.id)) && (
+        <MenuItem icon={<ArrowUpDown size={16} />} disabled>
+          {pausedHint}
+        </MenuItem>
+      )}
+      {hideActions &&
+        (hideActions.hiddenIds.has(group.id) ? (
+          <MenuItem
+            icon={<Eye size={16} />}
+            onSelect={() => hideActions.onUnhide(group)}
+          >
+            {t('shell.hidden.unhide')}
+          </MenuItem>
+        ) : (
+          <MenuItem
+            icon={<EyeOff size={16} />}
+            onSelect={() => hideActions.onHide(group)}
+          >
+            {t('shell.hidden.hide')}
+          </MenuItem>
+        ))}
+      {groupActions?.onOpenHistory && (
+        <MenuItem
+          icon={<History size={16} />}
+          onSelect={() => groupActions.onOpenHistory?.(group.id)}
+        >
+          {t('chat.history.title')}
+        </MenuItem>
+      )}
+      {groupActions?.onNewWorktree && !group.worktree?.linked && (
+        <MenuItem
+          icon={<FolderGit2 size={16} />}
+          onSelect={() => groupActions.onNewWorktree?.(group.id)}
+        >
+          {t('shell.sidebar.newWorktree')}
+        </MenuItem>
+      )}
+      {groupActions?.onOpenWorktree && !group.worktree?.linked && (
+        <MenuItem
+          icon={<FolderOpen size={16} />}
+          onSelect={() => groupActions.onOpenWorktree?.(group.id)}
+        >
+          {t('shell.sidebar.openWorktree')}
+        </MenuItem>
+      )}
+      {groupActions && (
+        <MenuItem
+          icon={<Trash2 size={16} />}
+          danger
+          onSelect={() => groupActions.onClose(group.id)}
+        >
+          {t('common.close')}
+        </MenuItem>
+      )}
+      {groupActions?.onRemoveWorktree && group.worktree?.linked && (
+        <MenuItem
+          icon={<Trash2 size={16} />}
+          danger
+          onSelect={() => groupActions.onRemoveWorktree?.(group.id)}
+        >
+          {t('shell.sidebar.removeWorktree')}
+        </MenuItem>
+      )}
+    </>
+  )
   const renderGroupMenu = (group: SessionGroup, name: string) =>
-    (groupActions || hideActions) && (
+    hasGroupMenu && (
       <Menu
-        label={t('shell.group.actions', {
-          noun: groupNoun(
-            groupActions?.kind ?? hideActions?.kind ?? 'workspace',
-            t,
-          ),
-          name,
-        })}
+        label={groupMenuLabel(name)}
         trigger={<MoreHorizontal size={14} aria-hidden="true" />}
         triggerSize="sm"
       >
-        {groupActions?.canRename(group.id) && (
-          <MenuItem
-            icon={<Pencil size={16} />}
-            onSelect={() => startGroupRename(group)}
-          >
-            {t('shell.sidebar.rename')}
-          </MenuItem>
-        )}
-        {canMoveGroup(group) && (
-          <>
-            <MenuItem
-              icon={<ArrowUp size={16} />}
-              disabled={groupStep(group, -1) === null}
-              onSelect={() => stepGroup(group, -1)}
-            >
-              {t('shell.sidebar.moveUp')}
-            </MenuItem>
-            <MenuItem
-              icon={<ArrowDown size={16} />}
-              disabled={groupStep(group, 1) === null}
-              onSelect={() => stepGroup(group, 1)}
-            >
-              {t('shell.sidebar.moveDown')}
-            </MenuItem>
-          </>
-        )}
-        {reorderPaused && (groupMovable(group) || tabsMovable(group.id)) && (
-          <MenuItem icon={<ArrowUpDown size={16} />} disabled>
-            {pausedHint}
-          </MenuItem>
-        )}
-        {hideActions &&
-          (hideActions.hiddenIds.has(group.id) ? (
-            <MenuItem
-              icon={<Eye size={16} />}
-              onSelect={() => hideActions.onUnhide(group)}
-            >
-              {t('shell.hidden.unhide')}
-            </MenuItem>
-          ) : (
-            <MenuItem
-              icon={<EyeOff size={16} />}
-              onSelect={() => hideActions.onHide(group)}
-            >
-              {t('shell.hidden.hide')}
-            </MenuItem>
-          ))}
-        {groupActions?.onOpenHistory && (
-          <MenuItem
-            icon={<History size={16} />}
-            onSelect={() => groupActions.onOpenHistory?.(group.id)}
-          >
-            {t('chat.history.title')}
-          </MenuItem>
-        )}
-        {groupActions?.onNewWorktree && !group.worktree?.linked && (
-          <MenuItem
-            icon={<FolderGit2 size={16} />}
-            onSelect={() => groupActions.onNewWorktree?.(group.id)}
-          >
-            {t('shell.sidebar.newWorktree')}
-          </MenuItem>
-        )}
-        {groupActions?.onOpenWorktree && !group.worktree?.linked && (
-          <MenuItem
-            icon={<FolderOpen size={16} />}
-            onSelect={() => groupActions.onOpenWorktree?.(group.id)}
-          >
-            {t('shell.sidebar.openWorktree')}
-          </MenuItem>
-        )}
-        {groupActions && (
-          <MenuItem
-            icon={<Trash2 size={16} />}
-            danger
-            onSelect={() => groupActions.onClose(group.id)}
-          >
-            {t('common.close')}
-          </MenuItem>
-        )}
-        {groupActions?.onRemoveWorktree && group.worktree?.linked && (
-          <MenuItem
-            icon={<Trash2 size={16} />}
-            danger
-            onSelect={() => groupActions.onRemoveWorktree?.(group.id)}
-          >
-            {t('shell.sidebar.removeWorktree')}
-          </MenuItem>
-        )}
+        {groupMenuItems(group)}
       </Menu>
     )
+  // A group's row opens its menu on a right click at the pointer, and on
+  // Shift+F10 or the menu key at the row. Not while a group is renamed, nor
+  // with no item to offer: the browser's own menu shows then. A touch
+  // screen's long press is left alone: the row's … button is the way there.
+  const openGroupMenu = (
+    group: SessionGroup,
+    el: HTMLElement,
+    point: { x: number; y: number } | null,
+  ) => {
+    groupMenuAnchor.current = el
+    setGroupMenu({ id: group.id, point })
+  }
+  const canOpenGroupMenu = () => hasGroupMenu && renamingGroup === null
+  const onGroupContextMenu =
+    (group: SessionGroup) => (e: MouseEvent<HTMLElement>) => {
+      if (!canOpenGroupMenu()) return
+      if ((e.nativeEvent as { pointerType?: string }).pointerType === 'touch')
+        return
+      e.preventDefault()
+      openGroupMenu(group, e.currentTarget, { x: e.clientX, y: e.clientY })
+    }
+  // Whether the key opened the menu
+  const groupMenuKey = (group: SessionGroup, e: KeyboardEvent<HTMLElement>) => {
+    if (e.key !== 'ContextMenu' && !(e.key === 'F10' && e.shiftKey))
+      return false
+    if (!canOpenGroupMenu()) return false
+    e.preventDefault()
+    openGroupMenu(group, e.currentTarget, null)
+    return true
+  }
+  const menuGroup = groupMenu ? groupById.get(groupMenu.id) : undefined
+  // Its group gone (closed elsewhere) or nothing left to offer: the menu is
+  // forgotten, so a group coming back with the same id does not open it again
+  if (groupMenu && (!menuGroup || !hasGroupMenu)) setGroupMenu(null)
+  const groupContextMenu = groupMenu && menuGroup && hasGroupMenu && (
+    <Menu
+      label={groupMenuLabel(visibleUnsafe(menuGroup.name || menuGroup.id))}
+      trigger={null}
+      anchorRef={groupMenuAnchor}
+      point={groupMenu.point}
+      focusFirst={groupMenu.point === null}
+      align="start"
+      open
+      onOpenChange={(open) => !open && setGroupMenu(null)}
+    >
+      {groupMenuItems(menuGroup)}
+    </Menu>
+  )
 
   // Mobile: Edit, Move up/down and Delete of the current session
   const renderCurrentMenu = (session: Session) => {
@@ -1111,6 +1177,8 @@ export function SessionSidebar({
             <button
               type="button"
               onClick={() => toggleGroup(group.id)}
+              onContextMenu={onGroupContextMenu(group)}
+              onKeyDown={(e) => groupMenuKey(group, e)}
               // While filtering the group is held open; toggling would change
               // the saved state without showing it.
               disabled={narrowed}
@@ -1233,7 +1301,8 @@ export function SessionSidebar({
       else if (onSelectGroup) onSelectGroup(group.id)
       else if (tabs[0]) onSelect(tabs[0].id)
     }
-    const onKeyDown = (e: KeyboardEvent) => {
+    const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
+      if (groupMenuKey(group, e)) return
       if (!movable || !e.altKey) return
       if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
       e.preventDefault()
@@ -1279,6 +1348,7 @@ export function SessionSidebar({
               : undefined
           }
           onKeyDown={onKeyDown}
+          onContextMenu={onGroupContextMenu(group)}
           keyShortcuts={movable ? 'Alt+ArrowUp Alt+ArrowDown' : undefined}
           buttonRef={(el) => {
             if (el) rowButtons.current.set(rowKey, el)
@@ -1537,6 +1607,7 @@ export function SessionSidebar({
           {searchField}
           {sessionList}
           {hiddenLine}
+          {groupContextMenu}
         </div>
       </Sheet>
     )
@@ -1741,6 +1812,7 @@ export function SessionSidebar({
         <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2 scrollbar-hover">
           {sessionList}
           {hiddenLine}
+          {groupContextMenu}
         </div>
         {compact && onOpenAgent && (
           <SidebarAgents

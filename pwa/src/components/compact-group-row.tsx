@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronRight, EyeOff, GitBranch } from 'lucide-react'
-import type { KeyboardEvent, ReactNode } from 'react'
+import type { KeyboardEvent, MouseEvent, ReactNode } from 'react'
 import { useT } from '../i18n/i18n-context'
 import type { AgentStatus, SessionGroup } from '../types/session'
 import { avatarLetter, avatarTone } from '../utils/group-avatar'
@@ -33,7 +33,9 @@ interface Props {
   // Double click: rename, where the group can be renamed
   onRename?: () => void
   // Alt+Up/Down moves the group, where it can move
-  onKeyDown?: (e: KeyboardEvent) => void
+  onKeyDown?: (e: KeyboardEvent<HTMLElement>) => void
+  // A right click on the row: its menu at the pointer
+  onContextMenu?: (e: MouseEvent<HTMLElement>) => void
   // The row's main button, for focus to come back to
   buttonRef?: (el: HTMLButtonElement | null) => void
   keyShortcuts?: string
@@ -60,6 +62,7 @@ export function CompactGroupRow({
   onSelect,
   onRename,
   onKeyDown,
+  onContextMenu,
   buttonRef,
   keyShortcuts,
   menu,
@@ -117,6 +120,7 @@ export function CompactGroupRow({
         onClick={onSelect}
         onDoubleClick={onRename}
         onKeyDown={onKeyDown}
+        onContextMenu={onContextMenu}
         title={branch ? `${name}\n${branch}` : name}
         className={`flex h-8 min-w-0 flex-1 items-center gap-2 rounded-control pl-1 pr-2 text-left text-[13px] ${menuRoom} ${FOCUS_RING} focus-visible:-outline-offset-2`}
       >
