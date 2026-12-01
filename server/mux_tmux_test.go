@@ -422,8 +422,10 @@ func TestTmuxSnapshotParsesPaneFields(t *testing.T) {
 	tmuxSession = "main"
 	// The default session is listed after another one, as tmux sorts by name.
 	// automatic-rename: "a:b" and "logs" are named by tmux itself.
-	args := useFakeTmux(t, "$4:0:1:%9:1:@11:1:ma2:a:b\n$0:0:1:%3:1:@12:0:main:edit: main.go\n$0:1:0:%7:notapid:@13:1:main:logs\n"+
-		"$5:2:0:%8:1:@14:0:wo_rk:x\nbad line\n$x:0:1:%1:1:z:y")
+	// The pane pids are above any pid limit: a real one (init's, say) would
+	// have the agents running on this machine under it.
+	args := useFakeTmux(t, "$4:0:1:%9:1073741824:@11:1:ma2:a:b\n$0:0:1:%3:1073741824:@12:0:main:edit: main.go\n$0:1:0:%7:notapid:@13:1:main:logs\n"+
+		"$5:2:0:%8:1073741824:@14:0:wo_rk:x\nbad line\n$x:0:1:%1:1:z:y")
 	snap, err := tmuxMux{}.Snapshot(context.Background())
 	if err != nil {
 		t.Fatal(err)
@@ -562,7 +564,8 @@ func TestTmuxAgentSessionArgv(t *testing.T) {
 	orig := tmuxSession
 	defer func() { tmuxSession = orig }()
 	tmuxSession = "main"
-	args := useFakeTmux(t, "$0:2:0:%5:1:main")
+	// A pane pid above any pid limit: no process, so no agent under it.
+	args := useFakeTmux(t, "$0:2:0:%5:1073741824:main")
 	if _, ok, err := (tmuxMux{}).AgentSession(context.Background(), "2"); ok || err != nil {
 		t.Errorf("AgentSession = %v, %v", ok, err)
 	}

@@ -255,6 +255,10 @@ func TestHcGroupCreateTakesNoName(t *testing.T) {
 	dir, _ := filepath.EvalSymlinks(t.TempDir())
 	cfg := testConfig(t)
 	cfg.RecentGroupsDir = t.TempDir()
+	// The server sets the backend's root resolver while it is built, as
+	// serve does before any snapshot; the sim already took one, whose
+	// checkout lookups must end first.
+	waitHcTopLookups(t, s.m)
 	h, err := newServeHandler(cfg, s.m)
 	if err != nil {
 		t.Fatal(err)
@@ -293,5 +297,23 @@ func TestHcGroupCreateTakesNoName(t *testing.T) {
 	}
 	if !(tmuxMux{}).Caps().RenameTab || !(&herdrMux{}).Caps().RenameTab || !(&zellijMux{}).Caps().RenameTab {
 		t.Error("a backend lost tab renaming")
+	}
+}
+
+// waitHcTopLookups waits until m runs no git checkout lookup in the
+// background.
+func waitHcTopLookups(t *testing.T, m *hcMux) {
+	t.Helper()
+	for deadline := time.Now().Add(5 * time.Second); ; {
+		m.topMu.Lock()
+		busy := len(m.topBusy)
+		m.topMu.Unlock()
+		if busy == 0 {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("%d checkout lookups still running", busy)
+		}
+		time.Sleep(10 * time.Millisecond)
 	}
 }
