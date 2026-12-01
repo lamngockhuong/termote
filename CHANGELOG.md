@@ -1,5 +1,24 @@
 # Changelog
 
+## [2.37.0](https://github.com/lamngockhuong/termote/compare/v2.36.0...v2.37.0) (2026-12-01)
+
+
+### Features
+
+* **chat:** readable headings and tables, and links for file names written alone ([#1100](https://github.com/lamngockhuong/termote/issues/1100)) ([1941543](https://github.com/lamngockhuong/termote/commit/1941543c559f4529856520243f5a1ea975c1bd21))
+* **pwa:** open a workspace's menu on a right click on its sidebar row ([#1099](https://github.com/lamngockhuong/termote/issues/1099)) ([37405e5](https://github.com/lamngockhuong/termote/commit/37405e5e7284107301a2f5879b7b8ed6bb2eb1a8))
+* **pwa:** start the agent with the first message from the Chat on every backend ([#1105](https://github.com/lamngockhuong/termote/issues/1105)) ([98e3669](https://github.com/lamngockhuong/termote/commit/98e36699815974e360bb5c5bc95317c6323f47eb))
+* **pwa:** start the agent with the first message from the Chat on Herdr ([#1101](https://github.com/lamngockhuong/termote/issues/1101)) ([0c7934f](https://github.com/lamngockhuong/termote/commit/0c7934fe30b6d56595a0387ddd5ab1810584bd12))
+* show an unnamed agent tab under its conversation's title ([#1108](https://github.com/lamngockhuong/termote/issues/1108)) ([e807f0e](https://github.com/lamngockhuong/termote/commit/e807f0e2efd453054116d0f308a85622aae4ec81))
+
+
+### Bug Fixes
+
+* **deps:** lift cross-spawn to 7.1 for the Windows batch-file injection advisory ([#1110](https://github.com/lamngockhuong/termote/issues/1110)) ([32a02eb](https://github.com/lamngockhuong/termote/commit/32a02eb837c3f32bdb273a2fa1ecbf2724de98ee))
+* flaky tests and the bugs behind them ([#1111](https://github.com/lamngockhuong/termote/issues/1111)) ([193523e](https://github.com/lamngockhuong/termote/commit/193523e3546bbd2879ce0557e17e66b9940b5b00))
+* **pwa:** show plan limits at once, with a loading frame while they are asked ([#1109](https://github.com/lamngockhuong/termote/issues/1109)) ([513abd0](https://github.com/lamngockhuong/termote/commit/513abd08dc302edafa99dd97352977cb1b4de2bc))
+* **server:** read Claude Code's box above its background agents list ([#1107](https://github.com/lamngockhuong/termote/issues/1107)) ([5f097bd](https://github.com/lamngockhuong/termote/commit/5f097bd18379c1fa101b40786822342287dd422f))
+
 ## [2.36.0](https://github.com/lamngockhuong/termote/compare/v2.35.0...v2.36.0) (2026-11-30)
 
 
