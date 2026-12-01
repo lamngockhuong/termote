@@ -138,9 +138,25 @@ function MdCode({ children }: ComponentProps<'code'>) {
 
 const MD_COMPONENTS = { a: MdLink, img: MdImage, pre: MdPre, code: MdCode }
 
+// How a message's Markdown reads: headings a step above the text, each with
+// room around it; tables with a header row and space for their cells;
+// inline code on a plain background (no frame: an answer often holds many)
+const MARKDOWN_CLASSES = [
+  'min-w-0 break-words leading-relaxed [&>:first-child]:mt-0',
+  '[&_:not(pre)>code]:rounded [&_:not(pre)>code]:box-decoration-clone [&_:not(pre)>code]:bg-fg/[0.07] [&_:not(pre)>code]:px-1 [&_:not(pre)>code]:font-mono [&_:not(pre)>code]:text-[0.88em]',
+  '[&_h1]:mt-5 [&_h1]:mb-2 [&_h1]:text-[1.3em] [&_h1]:leading-snug [&_h1]:font-semibold',
+  '[&_h2]:mt-5 [&_h2]:mb-2 [&_h2]:text-[1.18em] [&_h2]:leading-snug [&_h2]:font-semibold',
+  '[&_h3]:mt-4 [&_h3]:mb-1.5 [&_h3]:text-[1.06em] [&_h3]:leading-snug [&_h3]:font-semibold',
+  '[&_h4]:mt-3 [&_h4]:mb-1 [&_h4]:font-semibold',
+  '[&_li]:ml-5 [&_li+li]:mt-1 [&_ol]:my-2 [&_ol]:list-decimal [&_p+p]:mt-2 [&_ul]:my-2 [&_ul]:list-disc',
+  '[&_table]:my-3 [&_table]:block [&_table]:max-w-full [&_table]:w-fit [&_table]:overflow-x-auto [&_table]:border-collapse',
+  '[&_th]:border [&_th]:border-border [&_th]:bg-fg/[0.05] [&_th]:px-2.5 [&_th]:py-1.5 [&_th]:text-left [&_th]:align-bottom [&_th]:font-semibold',
+  '[&_td]:border [&_td]:border-border [&_td]:px-2.5 [&_td]:py-1.5 [&_td]:align-top',
+].join(' ')
+
 export function MarkdownText({ text }: { text: string }) {
   return (
-    <div className="min-w-0 break-words leading-relaxed [&_:not(pre)>code]:rounded [&_:not(pre)>code]:box-decoration-clone [&_:not(pre)>code]:border [&_:not(pre)>code]:border-border [&_:not(pre)>code]:bg-surface-raised [&_:not(pre)>code]:px-1 [&_:not(pre)>code]:font-mono [&_:not(pre)>code]:text-[0.88em] [&_h1]:mt-3 [&_h1]:font-semibold [&_h2]:mt-3 [&_h2]:font-semibold [&_h3]:mt-2 [&_h3]:font-semibold [&_li]:ml-5 [&_li+li]:mt-1 [&_ol]:my-2 [&_ol]:list-decimal [&_p+p]:mt-2 [&_ul]:my-2 [&_table]:block [&_table]:overflow-x-auto [&_td]:border [&_td]:border-border [&_td]:px-1.5 [&_th]:border [&_th]:border-border [&_th]:px-1.5 [&_ul]:list-disc">
+    <div className={MARKDOWN_CLASSES}>
       <Markdown
         remarkPlugins={[remarkGfm, htmlAsText]}
         rehypePlugins={[rehypeMermaidIndex]}

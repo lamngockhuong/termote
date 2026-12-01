@@ -52,7 +52,7 @@ export function FileRef({
       data-file-ref={where}
       title={t('chat.fileLink.open', { where })}
       onClick={() => void open(path, line, marks)}
-      className={`${className} cursor-pointer text-left text-accent underline decoration-dotted underline-offset-2 hover:decoration-solid`}
+      className={`${className} cursor-pointer text-left underline decoration-fg-subtle decoration-dotted underline-offset-2 hover:text-accent hover:decoration-accent hover:decoration-solid`}
     >
       {children}
     </button>
