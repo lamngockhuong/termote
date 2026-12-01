@@ -98,12 +98,18 @@ test.describe('tab named by its agent', () => {
     await page.goto('/')
     const tab = page.getByRole('tab', { name: topic })
     await expect(tab).toBeVisible({ timeout: 15_000 })
-    // The hover names the tab as tmux does too, on a line of its own
+    // The hover names the tab as tmux does too, on a line of its own. The
+    // page may have read the window while tmux still called it after its
+    // first program: it follows tmux at its next poll (5 s), so the wait
+    // covers more than one.
     await expect
-      .poll(async () => {
-        const [first, second] = (await tab.getAttribute('title'))?.split('\n') ?? []
-        return second === windowName() ? first : `${first} / ${second} (tmux: ${windowName()})`
-      })
+      .poll(
+        async () => {
+          const [first, second] = (await tab.getAttribute('title'))?.split('\n') ?? []
+          return second === windowName() ? first : `${first} / ${second} (tmux: ${windowName()})`
+        },
+        { timeout: 15_000 },
+      )
       .toBe(topic)
     // Nothing was renamed in tmux: it still names the window itself
     expect(autoRename()).toBe('1')
