@@ -65,10 +65,13 @@ test.describe('workspace menu on its header', () => {
     const menu = page.getByRole('menu', { name: label })
     await expect(menu).toBeVisible()
     expect(await menu.getByRole('menuitem').allTextContents()).toEqual(items)
-    // At the pointer, not under the … button
+    // At the pointer, not under the … button: its top there, or its bottom
+    // when there is no room below (a header low in a long list)
     const placed = (await menu.boundingBox())!
     expect(Math.abs(placed.x - at.x)).toBeLessThan(4)
-    expect(Math.abs(placed.y - at.y)).toBeLessThan(4)
+    expect(
+      Math.min(Math.abs(placed.y - at.y), Math.abs(placed.y + placed.height - at.y)),
+    ).toBeLessThan(4)
     // The group was not collapsed by it
     await expect(header).toHaveAttribute('aria-expanded', 'true')
 
