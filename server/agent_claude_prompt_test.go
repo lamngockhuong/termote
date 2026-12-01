@@ -13,7 +13,11 @@ import (
 // from Claude Code 2.1.288 the same way, "2.1.288-herdr-*" through herdr
 // pane.read ansi, both 52 columns wide; "collie-*"
 // come from collie's fixture corpus (MIT), captured through herdr pane.read
-// ansi ("collie-2.1.278-*" from Claude Code 2.1.278).
+// ansi ("collie-2.1.278-*" from Claude Code 2.1.278). "2.1.333-*" come from
+// Claude Code 2.1.333 with five background agents running, in tmux (200x50,
+// capture-pane -p -e) and "2.1.333-herdr-*" through herdr pane.read ansi
+// (120x40); "2.1.333-herdr-agents-panel-stale" is the bottom of a user's
+// Herdr pane whose grid kept rows of earlier frames.
 func readScreen(t *testing.T, name string) agentScreen {
 	t.Helper()
 	b, err := os.ReadFile(filepath.Join("testdata", "claude", "screens", name+".txt"))
@@ -48,6 +52,12 @@ func TestReadClaudeScreenInput(t *testing.T) {
 		{"2.1.332-idle-suggestion", inputEmpty, ""},
 		{"2.1.332-working-faint", inputEmpty, ""},
 		{"collie-2.1.278-mode-bash--w82", inputDraft, "!ls -1 src | head -3"},
+		// Background agents list under the statusline, past its allowance.
+		{"2.1.333-done-background-agents-panel", inputEmpty, ""},
+		{"2.1.333-herdr-working-agents-panel", inputEmpty, ""},
+		// Rows of earlier frames over the box: no bottom border, the top one
+		// cut by a label. Nothing on it can be read as the box.
+		{"2.1.333-herdr-agents-panel-stale", inputNone, ""},
 		// The popup is taller than the statusline allowance: not ready either way.
 		{"collie-2.1.278-popup-slash-all--w82", inputNone, ""},
 		// A typed command whose popup, taller than that allowance, points at

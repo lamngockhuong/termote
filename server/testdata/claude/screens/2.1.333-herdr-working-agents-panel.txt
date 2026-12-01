@@ -1,0 +1,40 @@
+     
+[0m[38;2;78;186;101m● [0mAgent "Sleep 200 seconds, reply done" finished[0m[38;2;153;153;153m · 27s[0m
+
+[0m[38;2;78;186;101m● [0mAgent "Sleep 200 seconds, reply done" finished[0m[38;2;153;153;153m · 28s[0m
+
+[0m[38;2;78;186;101m● [0mAgent "Sleep 200 seconds, reply done" finished[0m[38;2;153;153;153m · 29s[0m
+
+[0m[38;2;153;153;153m[48;2;55;55;55m❯ [0m[38;2;255;255;255m[48;2;55;55;55mAgain: launch 5 new background subagents in parallel (Agent tool, run_in_background true). Each runs Bash [0m[38;2;177;185;249m[48;2;55;55;55msleep 240[0m[38;2;255;255;255m[48;2;55;55;55m [0m[48;2;55;55;55m [0m
+[0m[48;2;55;55;55m  [0m[38;2;255;255;255m[48;2;55;55;55mwith run_in_background true and then waits for that shell to finish before replying done.[0m[48;2;55;55;55m                            [0m
+
+[0m[38;2;78;186;101m● [0m[1m5 [0mbackground agents launched [0m[38;2;153;153;153m(↓ to manage)[0m
+   [0m[38;2;153;153;153m├[0m [0m[1mBackground sleep 240, reply done[0m
+   [0m[38;2;153;153;153m├[0m [0m[1mBackground sleep 240, reply done[0m
+   [0m[38;2;153;153;153m├ [0m[1mBackground sleep 240, reply done[0m
+   [0m[38;2;153;153;153m├[0m [0m[1mBackground sleep 240, reply done[0m
+   [0m[38;2;153;153;153m└ [0m[1mBackground sleep 240, reply done[0m
+   
+[0m[38;2;255;255;255m● [0mĐã khởi chạy 5 subagent chạy nền mới. Mỗi agent sẽ chạy [0m[38;2;177;185;249msleep 240 [0mvới [0m[38;2;177;185;249mrun_in_background: true[0m, rồi chờ shell đó kết
+  thúc trước khi trả lời "done". Tôi sẽ đợi thông báo hoàn thành của cả 5 và chưa báo kết quả.
+
+[0m[38;2;153;153;153m✻[0m [0m[38;2;153;153;153mWaiting for [0m[1m[38;2;153;153;153m5[0m[38;2;153;153;153m background agents to finish[0m
+
+[0m[38;2;215;119;87m✻[0m [0m[38;2;215;119;87mRecom[0m[38;2;235;159;127mbob[0m[38;2;215;119;87mulating… [0m[38;2;153;153;153m(running UserPromptSubmit hooks… 1/7 · 0s)[0m
+[0m[38;2;153;153;153m  ⎿  Tip: Size a workflow in your prompt: try [0m[38;2;177;185;249m"use at most 5 agents"[0m[38;2;153;153;153m, or set a default with [0m[38;2;177;185;249mDynamic workflow size[0m[38;2;153;153;153m in [0m
+     [0m[38;2;177;185;249m/config[0m
+
+[0m[38;2;136;136;136m───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[0m
+[0m[38;2;153;153;153m❯ [0m
+[0m[38;2;136;136;136m───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[0m
+  [0m[38;2;153;153;153m📁 [0m[38;5;3m~/lab[0m
+  [0m[38;2;153;153;153m🌿 [0m[38;5;5mmain[0m
+  [0m[38;2;153;153;153m🤖 [0m[38;5;6mHaiku 5.5[0m[38;2;153;153;153m  [0m[38;5;2m▰[0m[2m[38;2;153;153;153m▱▱▱▱▱▱▱▱▱▱▱[0m[38;2;153;153;153m [0m[38;5;2m11%[0m[38;2;153;153;153m  ⌛ [0m[38;5;1m5h 16% (2h55m)  wk 88% (1d9h)[0m
+  [0m[38;2;153;153;153m-- INSERT --[0m [0m[38;2;255;193;7m⏵⏵ auto mode on[0m[38;2;153;153;153m · [0m[38;2;0;204;204m10 background tasks[0m
+  
+  [0m[1m● main[0m
+  [0m[38;2;153;153;153m◯ general-purpose  waiting on 1 shell · Background sleep 240, reply done · since 6:34 AM[0m
+  [0m[38;2;153;153;153m◯ general-purpose[0m  [0m[38;2;153;153;153mBackground sleep 240, reply done[0m                                            [0m[38;2;153;153;153m34s · ↓ 71.4k tokens[0m
+  [0m[38;2;153;153;153m◯ general-purpose  Background sleep 240, reply done                                            34s · ↓ 71.5k tokens[0m
+  [0m[38;2;153;153;153m◯ general-purpose[0m  [0m[38;2;153;153;153mBackground sleep 240, reply done[0m                                            [0m[38;2;153;153;153m33s · ↓ 74.3k tokens[0m
+  [0m[38;2;153;153;153m◯ general-purpose[0m  [0m[38;2;153;153;153mBackground sleep 240, reply done                                            31s · ↓ 71.3k tokens[0m
