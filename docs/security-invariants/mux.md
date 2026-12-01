@@ -112,8 +112,14 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   501): each action runs once, never through `zellijRepeat`, on the `terminal_N` the listing
   confirmed. Only an action Zellij refused with "There is no active session!" while the pane is
   still listed (a command dropped as another client connects) runs again, at most 3 runs in all, and
-  only when the listing has not shown it done within 1 s: zoom the pane's `is_fullscreen` as asked,
-  swap and resize any terminal pane of the tab moved or resized since the listing before it. Zoom and swap read the pane and act under the session's slot, so no client
+  only when the listing has not shown it done within 2.5 s: zoom the pane's `is_fullscreen` as asked,
+  swap and resize any terminal pane of the tab moved or resized since the listing before it (a
+  resize lists the panes once, then only after a refusal, so a round refused after rounds that
+  moved an edge counts as done: one step short at most). A listing refused the same way during that
+  check is read again within the 2.5 s; only a session unlisted for all of it, or a listing without
+  the pane, is 404. Zellij gives no way to tell a dropped command from one it applies later, so a
+  refused action Zellij applies more than 2.5 s late is done twice (a zoom toggled back, a swap
+  undone, an edge moved twice); a later action or the user puts it right. Zoom, swap and resize read the pane and act under the session's slot, so no client
   positioning runs in between (its `focus-pane-id` onto another pane of a zoomed tab ends the
   zoom, and `move-pane` in a zoomed tab moves nothing). A client Termote attaches to a zoomed
   pane can land on another pane of the tab, which ends the zoom: once it is placed, a tab listed
@@ -123,7 +129,7 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   and when several terminal panes of the tab have it (Zellij 0.46 flags every pane a client
   focuses in a zoomed tab) only the one no other terminal pane of the tab equals or exceeds in both
   columns and rows, checked again after for up to 1 s,
-  as the listing can lag the toggle (503 `busy` otherwise, never toggled twice); Zellij moves every client of the tab onto that pane. Swap is `move-pane` (next) or
+  as the listing can lag the toggle (503 `busy` otherwise, the toggle not run again); Zellij moves every client of the tab onto that pane. Swap is `move-pane` (next) or
   `move-pane-backwards` (prev) `--pane-id`: it turns the panes around on screen, the strip keeps
   its id order, and it wraps (never 409). Resize is `resize increase <dir> --pane-id`, one round
   per 5 cells asked, at most 5, under the session's slot. Split has no pane target: under the

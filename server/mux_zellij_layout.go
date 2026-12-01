@@ -37,6 +37,11 @@ const (
 	zellijZoomPoll   = 100 * time.Millisecond
 )
 
+// zellijRetrySettle bounds the wait for the listing to show a refused action
+// done before it runs again: longer than zellijZoomSettle, since running it
+// again when Zellij applied it late does it twice (a var for the tests).
+var zellijRetrySettle = 2500 * time.Millisecond
+
 // zellijLayoutAttempts bounds the runs of one layout action that Zellij
 // keeps refusing as if the session were not running.
 const zellijLayoutAttempts = 3
@@ -148,48 +153,58 @@ func keepZellijZoom(ctx context.Context, session string, n int) {
 // is gone is errUnknownPane. Zellij can drop a command as it runs and answer
 // that the session is not running (zellijGate) while the session runs on,
 // the action done or not. done decides from the listing: the action runs
-// again only when done has not held within zellijZoomSettle (a listing
-// can lag the change), at most zellijLayoutAttempts runs in all.
-func zellijLayoutAction(ctx context.Context, session string, n int, done func([]zellijPaneInfo) bool, args ...string) error {
+// again only when done has not held within zellijRetrySettle (a listing can
+// lag the change), at most zellijLayoutAttempts runs in all. The listing
+// done held for is returned (nil when the action was not refused).
+func zellijLayoutAction(ctx context.Context, session string, n int, done func([]zellijPaneInfo) bool, args ...string) ([]zellijPaneInfo, error) {
 	for i := 1; ; i++ {
 		_, err := zellijAction(ctx, session, args...)
 		if err == nil {
-			return nil
-		}
-		if _, ferr := zellijFindPane(ctx, session, n); errors.Is(ferr, errUnknownPane) {
-			return errUnknownPane
+			return nil, nil
 		}
 		if i >= zellijLayoutAttempts || !errors.Is(err, errZellijNoSession) || zellijFinal(err) {
-			return err
+			if _, ferr := zellijFindPane(ctx, session, n); errors.Is(ferr, errUnknownPane) {
+				return nil, errUnknownPane
+			}
+			return nil, err
 		}
-		acted, werr := zellijLayoutDone(ctx, session, done)
+		panes, acted, werr := zellijLayoutDone(ctx, session, n, done)
 		if werr != nil {
-			return werr
+			return nil, werr
 		}
 		if acted {
-			return nil
+			return panes, nil
 		}
 		log.Printf("zellij %s: refused as if the session were not running, running it again", zellijArgSummary(args))
 	}
 }
 
 // zellijLayoutDone polls the listing until done holds for it, at most
-// zellijZoomSettle; false when it never did.
-func zellijLayoutDone(ctx context.Context, session string, done func([]zellijPaneInfo) bool) (bool, error) {
-	for deadline := time.Now().Add(zellijZoomSettle); ; {
+// zellijRetrySettle; false when it never did. A listing refused as if the
+// session were not running, as the action was, is read again within that
+// time: only a session not listed for all of it, or a listing without
+// terminal_n, is errUnknownPane.
+func zellijLayoutDone(ctx context.Context, session string, n int, done func([]zellijPaneInfo) bool) ([]zellijPaneInfo, bool, error) {
+	for deadline := time.Now().Add(zellijRetrySettle); ; {
 		panes, err := zellijPanes(ctx, session)
-		if err != nil {
-			return false, err
-		}
-		if done(panes) {
-			return true, nil
-		}
-		if time.Now().After(deadline) {
-			return false, nil
+		late := time.Now().After(deadline)
+		switch {
+		case errors.Is(err, errZellijNoSession):
+			if late {
+				return nil, false, errUnknownPane
+			}
+		case err != nil:
+			return nil, false, err
+		case !slices.ContainsFunc(panes, func(p zellijPaneInfo) bool { return !p.IsPlugin && p.ID == n }):
+			return nil, false, errUnknownPane
+		case done(panes):
+			return panes, true, nil
+		case late:
+			return nil, false, nil
 		}
 		select {
 		case <-ctx.Done():
-			return false, ctx.Err()
+			return nil, false, ctx.Err()
 		case <-time.After(zellijZoomPoll):
 		}
 	}
@@ -336,13 +351,13 @@ func (m *zellijMux) ZoomPane(ctx context.Context, paneID string, mode ZoomMode) 
 		}
 		for _, o := range panes {
 			if !o.IsPlugin && o.TabID == p.TabID && o.ID != p.ID && zellijFills(panes, o.ID) {
-				if err := zellijLayoutAction(ctx, session, o.ID, zellijFullscreen(o.ID, false), "toggle-fullscreen", "--pane-id", zellijTerminal(o.ID)); err != nil {
+				if _, err := zellijLayoutAction(ctx, session, o.ID, zellijFullscreen(o.ID, false), "toggle-fullscreen", "--pane-id", zellijTerminal(o.ID)); err != nil {
 					return err
 				}
 			}
 		}
 	}
-	if err := zellijLayoutAction(ctx, session, p.ID, zellijFullscreen(p.ID, want), "toggle-fullscreen", "--pane-id", zellijTerminal(p.ID)); err != nil {
+	if _, err := zellijLayoutAction(ctx, session, p.ID, zellijFullscreen(p.ID, want), "toggle-fullscreen", "--pane-id", zellijTerminal(p.ID)); err != nil {
 		return err
 	}
 	for deadline := time.Now().Add(zellijZoomSettle); ; {
@@ -379,31 +394,31 @@ func (m *zellijMux) SwapPane(ctx context.Context, paneID string, dir SwapDir) er
 	if dir == SwapPrev {
 		action = "move-pane-backwards"
 	}
-	return zellijLayoutAction(ctx, session, p.ID, zellijLayoutChanged(before, p.TabID), action, "--pane-id", zellijTerminal(p.ID))
+	_, err = zellijLayoutAction(ctx, session, p.ID, zellijLayoutChanged(before, p.TabID), action, "--pane-id", zellijTerminal(p.ID))
+	return err
 }
 
 // ResizePane grows paneID toward dir with resize increase. Zellij moves an
 // edge by its own step, about zellijResizeStep cells, so amount cells are
 // that many steps, rounded up, at most zellijResizeRounds, all under the
-// session's slot. An edge that cannot move is no error.
+// session's slot (see lockedLayoutPane). An edge that cannot move is no
+// error. Only the listing the pane was found in is read, and the one a
+// refused round was checked in: a round refused after rounds that moved an
+// edge is taken as done, one step short at most, never one too many.
 func (m *zellijMux) ResizePane(ctx context.Context, paneID string, dir ResizeDir, amount int) error {
-	session, p, err := m.layoutPane(ctx, paneID)
-	if err != nil {
-		return err
-	}
-	unlock, err := m.lockSession(ctx, session)
+	session, p, before, unlock, err := m.lockedLayoutPane(ctx, paneID)
 	if err != nil {
 		return err
 	}
 	defer unlock()
 	rounds := min((amount+zellijResizeStep-1)/zellijResizeStep, zellijResizeRounds)
 	for range rounds {
-		before, err := zellijPanes(ctx, session)
+		listed, err := zellijLayoutAction(ctx, session, p.ID, zellijLayoutChanged(before, p.TabID), "resize", "increase", string(dir), "--pane-id", zellijTerminal(p.ID))
 		if err != nil {
-			return zellijTransient(err)
-		}
-		if err := zellijLayoutAction(ctx, session, p.ID, zellijLayoutChanged(before, p.TabID), "resize", "increase", string(dir), "--pane-id", zellijTerminal(p.ID)); err != nil {
 			return err
+		}
+		if listed != nil {
+			before = listed
 		}
 	}
 	return nil

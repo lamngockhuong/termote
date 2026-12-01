@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -17,7 +18,8 @@ import (
 // grew. Each line of the file "refuse" is the answer to the next action
 // (not a listing): "dropped" refuses it as Zellij does a command it removed
 // ("There is no active session!") without acting, "acted" refuses it the
-// same way after acting.
+// same way after acting. The file "nosession", "<skip> <fails>", refuses
+// the listings after the next skip ones the same way, fails times.
 type layoutZellij struct {
 	dir string
 	log func() string
@@ -48,6 +50,12 @@ for a in "$@"; do
   prev="$a"
 done
 fs=$(cat "$d/fs"); order=$(cat "$d/order"); grow=$(cat "$d/grow")
+if [ "$act" = "list-panes" ] && [ -f "$d/nosession" ]; then
+  read skip fails < "$d/nosession"
+  if [ "$skip" -gt 0 ]; then echo "$((skip - 1)) $fails" > "$d/nosession"
+  elif [ "$fails" -gt 0 ]; then echo "0 $((fails - 1))" > "$d/nosession"; echo "There is no active session!" >&2; exit 1
+  fi
+fi
 if [ "$act" = "list-panes" ]; then
   if [ -f "$d/listfail" ] && [ "$(cat "$d/listfail")" -le 0 ]; then echo "boom" >&2; exit 1; fi
   if [ -f "$d/listfail" ]; then echo $(( $(cat "$d/listfail") - 1 )) > "$d/listfail"; fi
@@ -88,7 +96,15 @@ exit 0
 		t.Fatal(err)
 	}
 	t.Setenv("ZELLIJ_SOCKET_DIR", sock)
-	t.Cleanup(func() { zellijBin = orig; resetZellijVersion(); zellijRememberListed(nil); os.RemoveAll(sock) })
+	settle := zellijRetrySettle
+	zellijRetrySettle = 300 * time.Millisecond
+	t.Cleanup(func() {
+		zellijBin = orig
+		zellijRetrySettle = settle
+		resetZellijVersion()
+		zellijRememberListed(nil)
+		os.RemoveAll(sock)
+	})
 	return &layoutZellij{dir: dir, log: func() string {
 		b, _ := os.ReadFile(filepath.Join(dir, "args"))
 		return string(b)
@@ -168,22 +184,97 @@ func TestZellijLayoutRefusedEveryRun(t *testing.T) {
 }
 
 // The listing failing while a refused action is checked, or before a
-// resize round: its error, nothing run again.
+// resize: its error, nothing run again.
 func TestZellijLayoutRefusedListingFails(t *testing.T) {
 	ctx := context.Background()
 	id := zellijPaneID("main", 1)
-	// Listings: the pane (lock, the swap's before), the pane after the
-	// refusal; the check's own listing fails.
+	// Listings: the pane (lock, the swap's before); the check's own
+	// listing fails.
 	z := useLayoutZellij(t, "dropped")
-	os.WriteFile(filepath.Join(z.dir, "listfail"), []byte("2"), 0o644)
+	os.WriteFile(filepath.Join(z.dir, "listfail"), []byte("1"), 0o644)
 	if err := newTestZellijMux().SwapPane(ctx, id, SwapNext); err == nil || z.runs("move-pane") != 1 {
 		t.Errorf("swap with the check failing = %v, argv %q", err, z.log())
 	}
-	// A resize round's own listing failing: nothing resized.
+	// The resize's listing failing: nothing resized.
 	z = useLayoutZellij(t)
-	os.WriteFile(filepath.Join(z.dir, "listfail"), []byte("1"), 0o644)
+	os.WriteFile(filepath.Join(z.dir, "listfail"), []byte("0"), 0o644)
 	if err := newTestZellijMux().ResizePane(ctx, id, ResizeLeft, 1); err == nil || strings.Contains(z.log(), "action resize") {
 		t.Errorf("resize without its listing = %v, argv %q", err, z.log())
+	}
+}
+
+// The check after a refusal refused the same way (one listing's every
+// attempt, zellijQueryAttempts) is read again, not taken for a gone pane:
+// the dropped swap runs again. A session that stays unlisted for all of
+// zellijRetrySettle is gone: 404, run once.
+func TestZellijLayoutRefusedCheckNoSession(t *testing.T) {
+	ctx := context.Background()
+	id := zellijPaneID("main", 1)
+	z := useLayoutZellij(t, "dropped")
+	// One refused listing takes its attempts' backoff, about 1 s: the
+	// check's own time is the server's.
+	settle := zellijRetrySettle
+	zellijRetrySettle = 2500 * time.Millisecond
+	t.Cleanup(func() { zellijRetrySettle = settle })
+	os.WriteFile(filepath.Join(z.dir, "nosession"), []byte("1 "+strconv.Itoa(zellijQueryAttempts)), 0o644)
+	if err := newTestZellijMux().SwapPane(ctx, id, SwapNext); err != nil || z.state(t, "order") != "10" {
+		t.Errorf("swap with the check refused once = %v, order %q", err, z.state(t, "order"))
+	}
+	if n := z.runs("move-pane"); n != 2 {
+		t.Errorf("%d runs, want 2", n)
+	}
+	z = useLayoutZellij(t, "dropped")
+	os.WriteFile(filepath.Join(z.dir, "nosession"), []byte("1 100000"), 0o644)
+	if err := newTestZellijMux().SwapPane(ctx, id, SwapNext); !errors.Is(err, errUnknownPane) {
+		t.Errorf("swap with the session gone = %v", err)
+	}
+	if n := z.runs("move-pane"); n != 1 {
+		t.Errorf("%d runs, want 1", n)
+	}
+}
+
+// A refused action whose pane the check no longer lists: 404, not run
+// again.
+func TestZellijLayoutRefusedPaneGone(t *testing.T) {
+	z := useLayoutZellij(t, "dropped")
+	// The fake lists panes 0 and 1 only.
+	_, err := zellijLayoutAction(context.Background(), "main", 7, func([]zellijPaneInfo) bool { return false },
+		"move-pane", "--pane-id", zellijTerminal(7))
+	if !errors.Is(err, errUnknownPane) || z.runs("move-pane") != 1 {
+		t.Errorf("gone pane = %v, argv %q", err, z.log())
+	}
+}
+
+// A resize lists the panes once, not once per round; a round refused after
+// acting gives the listing the next round is checked against, so a dropped
+// round after it runs again; one refused after rounds that moved an edge
+// unseen is taken as done (one step short, never one too many).
+func TestZellijResizeListings(t *testing.T) {
+	ctx := context.Background()
+	id := zellijPaneID("main", 1)
+	for _, tc := range []struct {
+		name       string
+		refuse     []string
+		amount     int
+		grow, runs string
+	}{
+		{"five rounds", nil, 25, "25", "5"},
+		{"acted, then dropped", []string{"acted", "dropped"}, 10, "10", "3"},
+		{"moved, then dropped", []string{"", "dropped"}, 10, "5", "2"},
+	} {
+		z := useLayoutZellij(t, tc.refuse...)
+		if err := newTestZellijMux().ResizePane(ctx, id, ResizeLeft, tc.amount); err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+		if got := z.state(t, "grow"); got != tc.grow {
+			t.Errorf("%s: grew %s, want %s", tc.name, got, tc.grow)
+		}
+		if n := strconv.Itoa(z.runs("resize")); n != tc.runs {
+			t.Errorf("%s: %s resizes, want %s", tc.name, n, tc.runs)
+		}
+		if tc.refuse == nil && z.runs("list-panes") != 1 {
+			t.Errorf("%s: %d listings, want 1", tc.name, z.runs("list-panes"))
+		}
 	}
 }
 
@@ -194,7 +285,7 @@ func TestZellijLayoutRefusedRequestEnds(t *testing.T) {
 	defer cancel()
 	// The swap is refused at once; the listing never changes, so the
 	// check polls until the request ends.
-	time.AfterFunc(zellijZoomSettle/2, cancel)
+	time.AfterFunc(zellijRetrySettle/2, cancel)
 	if err := newTestZellijMux().SwapPane(ctx, zellijPaneID("main", 1), SwapNext); !errors.Is(err, context.Canceled) {
 		t.Errorf("swap past the request's end = %v", err)
 	}
