@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -748,5 +749,46 @@ func TestPlanLimitsAnswerAfterConsentOffIsDropped(t *testing.T) {
 	f.p.setConsent(true, nil)
 	if accs := f.p.accountsFor(nil, false, true); len(accs) != 0 {
 		t.Fatalf("a dropped answer shows: %+v", accs)
+	}
+}
+
+// The read that asks first gets nothing yet: the providers are asked in the
+// background. It names the agents being asked, so the client reads again
+// soon rather than a poll later; once the answers are in, none is named.
+func TestPlanLimitsNamesTheAgentsBeingAsked(t *testing.T) {
+	f := newPlanFixture(t)
+	if _, err := f.p.setConsent(true, nil); err != nil {
+		t.Fatal(err)
+	}
+	hold := make(chan struct{})
+	f.api.during = func() { <-hold }
+	accs, loading := f.p.accountsWithLoading(nil, false, true)
+	if len(accs) != 0 {
+		t.Fatalf("accounts on the first read = %+v", accs)
+	}
+	if !slices.Equal(loading, []string{"claude", "codex"}) {
+		t.Fatalf("loading = %v", loading)
+	}
+	// A read that does not ask is told nothing.
+	if _, l := f.p.accountsWithLoading(nil, false, false); len(l) != 0 {
+		t.Fatalf("loading without asking = %v", l)
+	}
+	close(hold)
+	f.p.wait()
+	accs, loading = f.p.accountsWithLoading(nil, false, true)
+	if len(accs) != 2 || len(loading) != 0 {
+		t.Fatalf("after the answers: accounts %+v, loading %v", accs, loading)
+	}
+}
+
+// Without consent nothing is asked, so nothing is loading.
+func TestPlanLimitsNothingLoadingWithoutConsent(t *testing.T) {
+	f := newPlanFixture(t)
+	if _, l := f.p.accountsWithLoading(nil, false, true); len(l) != 0 {
+		t.Fatalf("loading without consent = %v", l)
+	}
+	f.p.wait()
+	if f.api.count() != 0 {
+		t.Fatal("asked a provider without consent")
 	}
 }

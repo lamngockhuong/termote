@@ -120,6 +120,9 @@ type overviewResponse struct {
 	ServerNow string            `json:"serverNow"`
 	Panes     []overviewPane    `json:"panes"`
 	Accounts  []overviewAccount `json:"accounts,omitempty"`
+	// AccountsLoading: with ?limits=1, the agents whose accounts a provider
+	// is being asked for now (their numbers come with a later read)
+	AccountsLoading []string `json:"accountsLoading,omitempty"`
 }
 
 // overviewRead is one read of the overview, shared by every client.
@@ -167,8 +170,9 @@ func (a *agentAPI) handleOverview(w http.ResponseWriter, r *http.Request) {
 	// ?limits=1: the client shows plan limits, so the reads that are due
 	// may start; any other read gets only what is kept.
 	ask := r.URL.Query().Get("limits") == "1"
+	accs, loading := a.planLimits.accountsWithLoading(read.accounts, noEmail, ask)
 	res := overviewResponse{ServerNow: time.Now().UTC().Format(activityTimeFormat),
-		Panes: make([]overviewPane, len(read.panes)), Accounts: a.planLimits.accountsFor(read.accounts, noEmail, ask)}
+		Panes: make([]overviewPane, len(read.panes)), Accounts: accs, AccountsLoading: loading}
 	accounts := map[string]bool{}
 	for _, acc := range res.Accounts {
 		accounts[acc.Key] = true

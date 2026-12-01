@@ -152,4 +152,23 @@ describe('AccountUsageStrip', () => {
     expect(bad).toHaveAttribute('data-stale', 'true')
     expect(bad).not.toHaveTextContent('updated')
   })
+
+  it('shows a loading row for an agent still being asked, none for one shown', () => {
+    const { container, unmount } = render(
+      <AccountUsageStrip
+        accounts={[account()]}
+        now={NOW}
+        loading={['claude', 'codex']}
+      />,
+    )
+    const rows = screen.getAllByRole('status', { name: 'Loading plan limits' })
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toHaveAttribute('data-agent', 'claude')
+    expect(rows[0]).toHaveTextContent('Claude Code')
+    unmount()
+    // Nothing loading and no account: nothing at all
+    const empty = render(<AccountUsageStrip accounts={[]} now={NOW} />)
+    expect(empty.container).toBeEmptyDOMElement()
+    expect(container).toBeEmptyDOMElement()
+  })
 })

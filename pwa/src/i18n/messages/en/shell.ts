@@ -449,6 +449,8 @@ export default {
   'shell.planLimits.chipPartUsed': '{agent} {window} {percent} used',
   'shell.planLimits.chipPartLeft': '{agent} {window} {percent} left',
   'shell.planLimits.chipNone': 'no numbers yet',
+  'shell.planLimits.chipLoading': 'loading',
+  'shell.planLimits.loading': 'Loading plan limits',
   'shell.planLimits.refresh': 'Refresh',
   'shell.planLimits.refreshing': 'Refreshing…',
   'shell.planLimits.window.session': 'Session',

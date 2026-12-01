@@ -316,9 +316,18 @@ func (p *planLimits) freshReport(path string) (statuslineReading, bool) {
 // also starts the reads that are due; without, it only gives what is kept.
 // A view-only client gets no email.
 func (p *planLimits) accountsFor(transcript []overviewAccount, viewOnly, ask bool) []overviewAccount {
+	accs, _ := p.accountsWithLoading(transcript, viewOnly, ask)
+	return accs
+}
+
+// accountsWithLoading is accountsFor plus, with ask, the agents (claude,
+// codex) of the accounts a provider is being asked for now: their numbers
+// land in the background, so the client reads again soon.
+func (p *planLimits) accountsWithLoading(transcript []overviewAccount, viewOnly, ask bool) ([]overviewAccount, []string) {
 	if p == nil {
-		return transcript
+		return transcript, nil
 	}
+	var loading []string
 	p.mu.Lock()
 	now := p.now()
 	out := slices.Clone(transcript)
@@ -378,6 +387,9 @@ func (p *planLimits) accountsFor(transcript []overviewAccount, viewOnly, ask boo
 			acc.inflight = true
 			due = append(due, acc)
 		}
+		if ask && acc.inflight && !slices.Contains(loading, d.agent) {
+			loading = append(loading, d.agent)
+		}
 		r := acc.reading
 		if r.state == "" || r.state == planAbsent {
 			continue
@@ -400,7 +412,8 @@ func (p *planLimits) accountsFor(transcript []overviewAccount, viewOnly, ask boo
 			p.fetch(acc, false)
 		}()
 	}
-	return out
+	slices.Sort(loading)
+	return out, loading
 }
 
 // dueLocked reports whether acc's limits should be read again now (p.mu

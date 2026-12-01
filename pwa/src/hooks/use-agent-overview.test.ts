@@ -9,6 +9,7 @@ vi.mock('./use-mux-api', async (orig) => ({
 
 import {
   followOverview,
+  OVERVIEW_LOADING_POLL,
   OVERVIEW_POLL,
   resetAgentOverview,
   useAgentOverview,
@@ -59,6 +60,73 @@ describe('useAgentOverview', () => {
       vi.advanceTimersByTime(OVERVIEW_POLL * 3)
     })
     expect(mockFetchOverview).toHaveBeenCalledTimes(2)
+  })
+
+  it('reads at once when its readers start showing the plan limits', async () => {
+    mockFetchOverview.mockResolvedValue(page('one'))
+    const r = renderHook(({ on }) => useAgentOverview(OVERVIEW_POLL, on), {
+      initialProps: { on: false },
+    })
+    await act(async () => {})
+    expect(mockFetchOverview).toHaveBeenCalledTimes(1)
+    r.rerender({ on: true })
+    await act(async () => {})
+    expect(mockFetchOverview).toHaveBeenCalledTimes(2)
+    expect(mockFetchOverview).toHaveBeenLastCalledWith(undefined, true)
+    r.unmount()
+  })
+
+  it('asks for the plan limits once the read under way ends', async () => {
+    let finish: (v: unknown) => void = () => {}
+    mockFetchOverview
+      .mockImplementationOnce(() => new Promise((res) => (finish = res)))
+      .mockResolvedValue(page('two'))
+    const r = renderHook(({ on }) => useAgentOverview(OVERVIEW_POLL, on), {
+      initialProps: { on: false },
+    })
+    await act(async () => {})
+    r.rerender({ on: true })
+    await act(async () => {})
+    expect(mockFetchOverview).toHaveBeenCalledTimes(1)
+    await act(async () => finish(page('one')))
+    expect(mockFetchOverview).toHaveBeenCalledTimes(2)
+    expect(mockFetchOverview).toHaveBeenLastCalledWith(undefined, true)
+    r.unmount()
+  })
+
+  it('reads again soon while the server is still asking for the limits', async () => {
+    mockFetchOverview
+      .mockResolvedValueOnce({ ...page('one'), accountsLoading: ['claude'] })
+      .mockResolvedValue(page('two'))
+    const r = renderHook(() => useAgentOverview(OVERVIEW_POLL, true))
+    await act(async () => {})
+    expect(r.result.current.accountsLoading).toEqual(['claude'])
+    await act(async () => {
+      vi.advanceTimersByTime(OVERVIEW_LOADING_POLL)
+    })
+    expect(mockFetchOverview).toHaveBeenCalledTimes(2)
+    expect(r.result.current.accountsLoading).toEqual([])
+    // Nothing loading: back to the poll's period
+    await act(async () => {
+      vi.advanceTimersByTime(OVERVIEW_LOADING_POLL)
+    })
+    expect(mockFetchOverview).toHaveBeenCalledTimes(2)
+    r.unmount()
+  })
+
+  it('ignores the limits still loading when its readers do not show them', async () => {
+    mockFetchOverview.mockResolvedValue({
+      ...page('one'),
+      accountsLoading: ['claude'],
+    })
+    const r = renderHook(() => useAgentOverview(OVERVIEW_POLL))
+    await act(async () => {})
+    expect(r.result.current.accountsLoading).toEqual([])
+    await act(async () => {
+      vi.advanceTimersByTime(OVERVIEW_LOADING_POLL)
+    })
+    expect(mockFetchOverview).toHaveBeenCalledTimes(1)
+    r.unmount()
   })
 
   it('asks for the plan limits only while its readers show them', async () => {

@@ -14,7 +14,10 @@ const { mockFetch, mockRefresh, mockConsent, overview, overviewReads } =
     mockFetch: vi.fn(),
     mockRefresh: vi.fn(),
     mockConsent: vi.fn(),
-    overview: { accounts: [] as OverviewAccount[] },
+    overview: {
+      accounts: [] as OverviewAccount[],
+      loading: [] as OverviewAccount['agent'][],
+    },
     overviewReads: vi.fn(),
   }))
 vi.mock('../hooks/use-mux-api', async (orig) => ({
@@ -28,6 +31,7 @@ vi.mock('../hooks/use-agent-overview', () => ({
     ...overviewReads(...a),
     panes: new Map(),
     accounts: overview.accounts,
+    accountsLoading: overview.loading,
     loaded: true,
     error: false,
   }),
@@ -92,6 +96,7 @@ beforeEach(() => {
     this.removeAttribute('open')
   })
   overview.accounts = [CLAUDE, CODEX]
+  overview.loading = []
   mockFetch.mockResolvedValue(STATUS())
   mockRefresh.mockResolvedValue(undefined)
 })
@@ -124,6 +129,46 @@ describe('PlanLimitsChip', () => {
       'Plan limits: Claude Code Session 83% left',
     )
     expect(chip()).toHaveTextContent('83% left')
+  })
+
+  it('shows a loading frame while the server asks for the limits', () => {
+    overview.accounts = []
+    overview.loading = ['claude', 'codex']
+    for (const variant of ['full', 'rail', 'header'] as const) {
+      const { unmount } = render(
+        <PlanLimitsChip variant={variant} pollInterval={5000} />,
+      )
+      expect(chip()).toHaveAccessibleName('Plan limits: loading')
+      expect(chip()).toHaveAttribute('aria-busy', 'true')
+      unmount()
+    }
+  })
+
+  it('shows a loading row for an agent still being asked beside the others', () => {
+    overview.accounts = [CODEX]
+    overview.loading = ['claude', 'codex']
+    render(<PlanLimitsChip variant="full" pollInterval={5000} />)
+    const rows = chip().querySelectorAll('[data-agent]')
+    expect([...rows].map((r) => r.getAttribute('data-agent'))).toEqual([
+      'claude',
+      'codex',
+    ])
+    expect(rows[0]).toHaveAttribute('data-loading', 'true')
+    expect(rows[1]).not.toHaveAttribute('data-loading')
+  })
+
+  it('shows the loading rows in the popover too', () => {
+    overview.accounts = []
+    overview.loading = ['claude']
+    render(<PlanLimitsChip variant="header" pollInterval={5000} />)
+    fireEvent.click(chip())
+    const pop = popover()
+    expect(pop).not.toBeNull()
+    expect(
+      within(pop as HTMLElement).getByRole('status', {
+        name: 'Loading plan limits',
+      }),
+    ).toBeInTheDocument()
   })
 
   it('hides when plan limits are off or there is no account', () => {

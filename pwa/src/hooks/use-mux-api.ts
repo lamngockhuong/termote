@@ -546,6 +546,9 @@ export interface Overview {
   serverNow: string
   panes: OverviewPane[]
   accounts?: OverviewAccount[]
+  // With limits: the agents whose accounts a provider is being asked for
+  // now; their numbers come with a later read
+  accountsLoading?: OverviewAccount['agent'][]
 }
 
 // Every agent's summary, in one read for all the overview's cards; with

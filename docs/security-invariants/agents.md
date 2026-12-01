@@ -156,7 +156,10 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     limits asks for the overview with `?limits=1` (the PWA sends it only while Settings > Plan limits is
     not off, from a visible page; the sidebar chip polls nothing while off), every 15 minutes per
     account at most (`planRefreshEvery`); any other read of the overview, and the GET, get only what is
-    kept. Turning the consent on starts the first reads; a refresh reads each account once a minute at most.
+    kept. A `?limits=1` read also gets `accountsLoading`, the agents (`claude`, `codex`) of the accounts
+    a provider is being asked for at that moment, nothing else (no key, path or email); the PWA then
+    reads the overview again within 1 s instead of a poll later, asking nothing new (a read in flight
+    is not started twice), and shows a loading frame only for an agent with no account yet. Turning the consent on starts the first reads; a refresh reads each account once a minute at most.
     A read scheduled before the consent was taken back reads nothing (`mayRead`). Account keys are
     HMACs with the process-lifetime key, never a path; no response carries a token or an account id;
     the email goes to a full client of this server only (not to a view-only one, not through the
