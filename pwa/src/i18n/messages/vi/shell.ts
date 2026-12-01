@@ -401,6 +401,8 @@ export default {
   'shell.planLimits.chipPartUsed': '{agent} {window} đã dùng {percent}',
   'shell.planLimits.chipPartLeft': '{agent} {window} còn {percent}',
   'shell.planLimits.chipNone': 'chưa có số liệu',
+  'shell.planLimits.chipLoading': 'đang tải',
+  'shell.planLimits.loading': 'Đang tải giới hạn gói',
   'shell.planLimits.refresh': 'Làm mới',
   'shell.planLimits.refreshing': 'Đang làm mới…',
   'shell.planLimits.window.session': 'Phiên',
