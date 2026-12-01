@@ -30,6 +30,10 @@ func TestClaudeActivityScreens(t *testing.T) {
 		// filled: 15 blank rows between the line that ends the turn and the
 		// input box.
 		"2.1.330-done-background-blank-rows": {Label: "Baked", Elapsed: 5, Background: "1 shell"},
+		// Recorded on 2.1.333 with five background agents listed under the
+		// statusline: in tmux once the turn ended, in Herdr while it worked.
+		"2.1.333-done-background-agents-panel": {Label: "Brewed", Elapsed: 29, Background: "5 shells"},
+		"2.1.333-herdr-working-agents-panel":   {Label: "Recombobulating", Phase: "hooks", Detail: "running UserPromptSubmit hooks… 1/7"},
 		// Recorded in tmux (200x50) on 2.1.330 while a foreground command ran.
 		"2.1.330-working": {Label: "Architecting", Elapsed: 9, Tokens: "231"},
 		// "running PostToolUse hook · 6s · ↓ 267 tokens · thought for 1s"

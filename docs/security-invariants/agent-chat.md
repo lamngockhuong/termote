@@ -44,7 +44,11 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   Codex (Tab would take the popup's pick). Claude Code's `/` popup under its box runs the command under
   its pointer on Enter, not the box's text: the box takes the message only while that pointer is on the
   very command typed (`findCommandPopup`, `TestReadClaudeScreenCommandPopup`); a popup that marks its
-  pick by colour alone is no box. After Enter the box must stop holding the message; one that still
+  pick by colour alone is no box. The list of background agents Claude Code draws under its statusline
+  (one row per agent, past the statusline's 9-row allowance) is set aside only when it is exactly a blank
+  row, a `● main` row and `◯` agent rows, each indented two columns, down to the last row (`agentsPanelTop`,
+  `TestAgentsPanelTop`); the box must still have both borders right above the statusline, so a
+  screen whose grid kept rows of earlier frames is no box. After Enter the box must stop holding the message; one that still
   does counts as taken only once the agent has left the pane (gone, the pane gone or another agent
   there, read fresh within `agentConfirmWait`: `agentLeft`), since `/exit` leaves its last frame on
   the screen, else 502 `delivered_not_submitted`; no key goes again either way. Under the pane's lock the screen is read again right
