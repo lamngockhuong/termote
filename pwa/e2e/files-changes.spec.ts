@@ -1267,16 +1267,15 @@ test.describe('files and changes views', () => {
         await panel.getByRole('button', { name: 'Columns' }).click()
         // Where the menu ends up, its slide in over: read mid-way, a handle
         // under its edge looks free, and the press lands in the menu
-        await settledBox(page.getByRole('menu'))
-        // The menu shows whole above the grid: drag a handle it leaves
-        // uncovered, the one the browser hits at that point
+        const menu = await settledBox(page.getByRole('menu'))
+        // The menu shows whole above the grid: drag a handle it leaves uncovered
         let free: { x: number; y: number; width: number } | undefined
         for (const h of await grid.getByRole('separator').all()) {
           const b = await h.boundingBox()
           if (!b) continue
           const x = b.x + b.width / 2
           const y = b.y + 5
-          if (await h.evaluate((el, [x, y]) => el.contains(document.elementFromPoint(x, y)), [x, y])) {
+          if (x < menu.x || x > menu.x + menu.width || y < menu.y || y > menu.y + menu.height) {
             free = b
             break
           }

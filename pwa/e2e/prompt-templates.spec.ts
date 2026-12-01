@@ -125,7 +125,8 @@ test.describe('prompt templates', () => {
     // Each step on its own: a confirmation asked again (a conflict) keeps the
     // dialog, a failed delete keeps the row
     await expect(confirm).toBeHidden()
-    await expect(rows).not.toContainText(`Renamed-${tag}`)
+    // The list goes away with its last template: count the lists that name it
+    await expect(rows.filter({ hasText: `Renamed-${tag}` })).toHaveCount(0)
     await expect(page.getByText(`Deleted Renamed-${tag}`)).toBeVisible()
     expect((await list(page.request)).some((t) => t.name.includes(`Renamed-${tag}`))).toBe(false)
   })

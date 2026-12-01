@@ -1949,12 +1949,14 @@ describe('ChangesView: files the session changed', () => {
     fireEvent.click(
       screen.getByRole('radio', { name: 'Changed by this session' }),
     )
-    await settle()
-    await settle()
-    // Read again at once, not at the next poll: the row opens the diff
-    expect(mockChanges.mock.calls.length).toBeGreaterThan(reads)
+    // Read again at once, not at the next poll (CHANGES_POLL, 5 s): the row
+    // opens the diff
+    await waitFor(
+      () => expect(mockChanges.mock.calls.length).toBeGreaterThan(reads),
+      { timeout: 2000 },
+    )
     const done = screen.getByRole('button', { name: /done\.ts/ })
-    expect(done).not.toHaveTextContent('no longer changed')
+    await waitFor(() => expect(done).not.toHaveTextContent('no longer changed'))
     fireEvent.click(done)
     await settle()
     expect(mockDiff).toHaveBeenLastCalledWith(
