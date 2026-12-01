@@ -1952,6 +1952,82 @@ describe('SessionSidebar — group actions', () => {
     }
   })
 
+  // The header's own button (the name, collapsing the group)
+  const header = (name: string) =>
+    within(screen.getByRole('region', { name })).getAllByRole('button')[0]
+  const menuItemNames = () =>
+    within(screen.getByRole('menu'))
+      .getAllByRole('menuitem')
+      .map((i) => i.textContent)
+
+  it('a right click on a header opens its menu, with the … menu items', () => {
+    const a = actions()
+    renderWith(a)
+    openMenu('work')
+    const fromButton = menuItemNames()
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
+    expect(screen.queryByRole('menu')).toBeNull()
+    // Prevented: the browser's own menu does not show
+    expect(
+      fireEvent.contextMenu(header('work'), { clientX: 20, clientY: 30 }),
+    ).toBe(false)
+    expect(
+      screen.getByRole('menu', { name: 'Actions for tmux session work' }),
+    ).toBeInTheDocument()
+    expect(menuItemNames()).toEqual(fromButton)
+    // Opened by the pointer: the menu box has focus, not an item
+    expect(screen.getByRole('menu')).toHaveFocus()
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Close' }))
+    expect(a.onClose).toHaveBeenCalledWith('$3')
+    expect(screen.queryByRole('menu')).toBeNull()
+    // A click still toggles the group
+    fireEvent.click(header('work'))
+    expect(header('work')).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('Shift+F10 and the menu key open it at the row, its first item focused', () => {
+    renderWith(actions())
+    const row = header('work')
+    fireEvent.keyDown(row, { key: 'F10' })
+    fireEvent.keyDown(row, { key: 'Enter', shiftKey: true })
+    expect(screen.queryByRole('menu')).toBeNull()
+    expect(fireEvent.keyDown(row, { key: 'F10', shiftKey: true })).toBe(false)
+    expect(screen.getByRole('menuitem', { name: 'Rename' })).toHaveFocus()
+    // Escape gives focus back to the row
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
+    expect(screen.queryByRole('menu')).toBeNull()
+    expect(row).toHaveFocus()
+    fireEvent.keyDown(row, { key: 'ContextMenu' })
+    expect(
+      screen.getByRole('menu', { name: 'Actions for tmux session work' }),
+    ).toBeInTheDocument()
+  })
+
+  it('a header with no item to offer leaves the browser its own menu', () => {
+    renderWith(undefined)
+    const row = header('work')
+    expect(fireEvent.contextMenu(row)).toBe(true)
+    expect(fireEvent.keyDown(row, { key: 'F10', shiftKey: true })).toBe(true)
+    expect(screen.queryByRole('menu')).toBeNull()
+  })
+
+  it('opens no menu while a group is renamed, nor on a long press', () => {
+    renderWith(actions())
+    // A touch screen's long press: the … button is the way there
+    const press = createEvent.contextMenu(header('main'))
+    Object.defineProperty(press, 'pointerType', { value: 'touch' })
+    fireEvent(header('main'), press)
+    expect(press.defaultPrevented).toBe(false)
+    expect(screen.queryByRole('menu')).toBeNull()
+    openMenu('work')
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Rename' }))
+    expect(fireEvent.contextMenu(header('main'))).toBe(true)
+    expect(
+      fireEvent.keyDown(header('main'), { key: 'F10', shiftKey: true }),
+    ).toBe(true)
+    expect(screen.queryByRole('menu')).toBeNull()
+  })
+
   it('the mobile sheet has the New button too', () => {
     const a = actions({ kind: 'workspace' as const })
     renderWith(a, { isMobile: true })
@@ -3277,6 +3353,49 @@ describe('SessionSidebar — compact layout', () => {
     )
     fireEvent.click(screen.getByRole('menuitem', { name: 'Close' }))
     expect(groupActions.onClose).toHaveBeenCalledWith('$3')
+  })
+
+  it('opens the workspace menu on a right click or Shift+F10 on its row', () => {
+    const close = vi.fn()
+    const reorder = reorderOf()
+    const p = props({
+      groupActions: { ...groupActions, onClose: close },
+      reorder,
+    })
+    render(<SessionSidebar {...p} />)
+    expect(
+      fireEvent.contextMenu(row(/^work,/), { clientX: 5, clientY: 9 }),
+    ).toBe(false)
+    expect(
+      screen.getByRole('menu', { name: 'Actions for workspace work' }),
+    ).toBeInTheDocument()
+    // Not selecting the workspace
+    expect(p.onSelectGroup).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Close' }))
+    expect(close).toHaveBeenCalledWith('$3')
+    fireEvent.keyDown(row(/^main,/), { key: 'F10', shiftKey: true })
+    expect(screen.getByRole('menuitem', { name: 'Rename' })).toHaveFocus()
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
+    expect(row(/^main,/)).toHaveFocus()
+    // Alt+Arrow still moves it, opening no menu
+    fireEvent.keyDown(row(/^work,/), { key: 'ArrowUp', altKey: true })
+    expect(reorder.onMoveGroup).toHaveBeenCalled()
+    expect(screen.queryByRole('menu')).toBeNull()
+  })
+
+  it('names the right click menu by id without a name, closing it with its workspace', () => {
+    const p = props({ groups: [...GROUPS, { id: 'nameless', name: '' }] })
+    const { rerender } = render(<SessionSidebar {...p} />)
+    fireEvent.contextMenu(row(/^nameless,/))
+    expect(
+      screen.getByRole('menu', { name: 'Actions for workspace nameless' }),
+    ).toBeInTheDocument()
+    // The workspace closed elsewhere: its menu goes with it
+    rerender(<SessionSidebar {...p} groups={GROUPS} />)
+    expect(screen.queryByRole('menu')).toBeNull()
+    // Back with the same id: the menu stays closed
+    rerender(<SessionSidebar {...p} />)
+    expect(screen.queryByRole('menu')).toBeNull()
   })
 
   it('draws a row for the single tmux session, groups unmanaged', () => {
