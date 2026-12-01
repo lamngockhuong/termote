@@ -22,8 +22,6 @@ export default {
 
   // The conversation (components/chat-view.tsx)
   'chat.view.noAgent': 'No agent runs in this pane.',
-  'chat.view.codexStarted':
-    'Codex is running. Type your first message in the terminal; the Chat view follows from the next one.',
   'chat.view.inTerminal':
     "{agent} is running, but this pane's shell could not hand it your message. Send it in the terminal; the Chat view follows from the next one.",
   'chat.view.starting': '{agent} is starting…',
@@ -39,13 +37,12 @@ export default {
   'chat.view.empty': 'No messages yet.',
   'chat.view.newMessages': 'New messages',
   'chat.view.scrollToBottom': 'Scroll to bottom',
-  // A pane with only its shell (components/start-agent-panel.tsx)
-  'chat.start.title': 'Start an agent in this pane',
-  'chat.start.starting': 'Starting {agent}…',
   // The composer that starts the agent with its first message
   // (components/start-composer.tsx)
   'chat.start.lead': 'Your first message starts {agent} in this pane.',
   'chat.start.agent': 'Agent',
+  // The agent chip's name: the agent the message will start
+  'chat.start.agentChoice': 'Agent: {agent}',
   'chat.start.placeholder': 'Message to {agent}',
   'chat.start.noImages': '{agent} takes images from its second message on',
   // An agent the server cannot write to (components/chat-input.tsx)
