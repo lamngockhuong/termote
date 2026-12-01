@@ -67,7 +67,11 @@ export interface Session {
   // Names the same tab while its id changes (MuxTab.key); the id when the
   // server sends none.
   key?: string
+  // The backend's name: what a rename edits and every request names.
   name: string
+  // What the tab shows instead while nobody named it: its agent's title
+  // for the conversation (tabName in utils/tab-auto-name.ts).
+  autoName?: string
   icon: string
   // The user picked icon (else a tab running an agent shows its logo).
   customIcon?: boolean

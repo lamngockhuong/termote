@@ -412,7 +412,9 @@ func parseTmuxVersion(s string) (major, minor int, ok bool) {
 
 // tmuxListFormat is one window per line, every session's. window_id (@N) is
 // the tab's key: a window keeps it when a move shifts its index.
-const tmuxListFormat = "#{session_id}:#{window_index}:#{window_active}:#{pane_id}:#{pane_pid}:#{window_id}:#{session_name}:#{window_name}"
+// automatic-rename is 1 while tmux still names the window itself (new-window
+// -n and rename-window turn it off); psmux prints "on" for every window.
+const tmuxListFormat = "#{session_id}:#{window_index}:#{window_active}:#{pane_id}:#{pane_pid}:#{window_id}:#{automatic-rename}:#{session_name}:#{window_name}"
 
 // listWindowsAttempts bounds retries of an empty list-windows reply.
 const listWindowsAttempts = 5
@@ -549,19 +551,20 @@ type tmuxPaneInfo struct {
 // tmuxListLine is one line of tmuxListFormat.
 type tmuxListLine struct {
 	sessionID, index, paneID, panePID, windowID, sessionName, windowName string
-	active                                                               bool
+	active, autoNamed                                                    bool
 }
 
 // tmuxWindowIDRe is a tmux window id, a tab's key.
 var tmuxWindowIDRe = regexp.MustCompile(`^@[0-9]{1,9}$`)
 
 func parseTmuxListLine(line string) (tmuxListLine, bool) {
-	parts := strings.SplitN(strings.TrimRight(line, "\r"), ":", 8)
-	if len(parts) != 8 || !tmuxSessionIDRe.MatchString(parts[0]) || !tmuxIndexRe.MatchString(parts[1]) {
+	parts := strings.SplitN(strings.TrimRight(line, "\r"), ":", 9)
+	if len(parts) != 9 || !tmuxSessionIDRe.MatchString(parts[0]) || !tmuxIndexRe.MatchString(parts[1]) {
 		return tmuxListLine{}, false
 	}
 	return tmuxListLine{sessionID: parts[0], index: parts[1], active: parts[2] == "1",
-		paneID: parts[3], panePID: parts[4], windowID: parts[5], sessionName: parts[6], windowName: parts[7]}, true
+		paneID: parts[3], panePID: parts[4], windowID: parts[5], autoNamed: parts[6] == "1",
+		sessionName: parts[7], windowName: parts[8]}, true
 }
 
 // hasDefaultSession reports whether list-windows output has a window of
@@ -611,7 +614,7 @@ func parseTmuxWindows(out string) []tmuxGroup {
 		}
 		g := &groups[i]
 		g.Tabs = append(g.Tabs, Tab{ID: id, Key: key, Name: cleanLabel(l.windowName), Active: l.active,
-			Panes: []Pane{{ID: pid, Active: true}}})
+			AutoNamed: l.autoNamed && !tmuxIsPsmux, Panes: []Pane{{ID: pid, Active: true}}})
 		g.panes = append(g.panes, []tmuxPaneInfo{{index: -1, active: true, id: l.paneID, pid: l.panePID}})
 		g.windowIdx = append(g.windowIdx, l.index)
 	}

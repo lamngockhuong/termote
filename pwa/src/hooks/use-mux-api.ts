@@ -53,6 +53,10 @@ export interface MuxTab {
   // shifts window indexes); Herdr's is the id. Absent from an older server.
   key?: string
   name: string
+  // Nobody named the tab: its backend still names it itself (tmux's
+  // automatic-rename, Herdr's number, Zellij's "Tab #n"). Absent from an
+  // older server.
+  autoNamed?: boolean
   active: boolean
   panes: MuxPane[]
   // Every pane's process, in pane order, when panes lists only some of them

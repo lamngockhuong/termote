@@ -3,6 +3,7 @@ import type { ComponentProps, ReactNode } from 'react'
 import { useCompactLabels } from '../hooks/use-compact-labels'
 import { useT } from '../i18n/i18n-context'
 import type { Session } from '../types/session'
+import { tabName } from '../utils/tab-auto-name'
 import type { ToolbarPosition } from '../utils/toolbar-position'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { BrandMark } from './brand-mark'
@@ -333,13 +334,13 @@ function SessionName({
   return (
     <div
       className={`flex min-w-0 flex-1 items-center gap-2 px-1 ${className}`}
-      title={`${visibleUnsafe(session.name)}${session.description ? ` - ${session.description}` : ''}`}
+      title={`${visibleUnsafe(tabName(session))}${session.description ? ` - ${session.description}` : ''}`}
     >
       <span className="shrink-0 text-lg leading-none">
         <TabIcon session={session} />
       </span>
       <span className="truncate font-medium ui-terminal:font-label">
-        {visibleUnsafe(session.name)}
+        {visibleUnsafe(tabName(session))}
       </span>
       {session.description && (
         <span className="truncate text-sm text-fg-muted">

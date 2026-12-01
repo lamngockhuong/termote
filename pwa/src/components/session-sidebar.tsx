@@ -56,6 +56,7 @@ import {
 import { matchesQuery, searchTerms } from '../utils/session-search'
 import type { SidebarLayout } from '../utils/sidebar-layout'
 import { SIDEBAR_MIN } from '../utils/sidebar-width'
+import { tabName } from '../utils/tab-auto-name'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { AgentFilterBar } from './agent-filter-bar'
 import { AgentStatusBadge } from './agent-status-badge'
@@ -713,7 +714,7 @@ export function SessionSidebar({
           onDoubleClick={() => onUpdate && startEdit(session)}
           title={
             session.description
-              ? `${visibleUnsafe(session.name)} - ${session.description}`
+              ? `${visibleUnsafe(tabName(session))} - ${session.description}`
               : undefined
           }
           className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-control px-2 text-left text-[14px] ${
@@ -725,7 +726,7 @@ export function SessionSidebar({
           </span>
           <span className="min-w-0 flex-1">
             <span className="block truncate ui-terminal:font-label ui-terminal:text-[13px]">
-              {visibleUnsafe(session.name)}
+              {visibleUnsafe(tabName(session))}
             </span>
             {/* A one-pane tab has no pane strip: its pane's name and
                 metadata show here */}
@@ -745,7 +746,7 @@ export function SessionSidebar({
               onClick={() => startEdit(session)}
               className="size-7!"
               title={t('shell.sidebar.editSession')}
-              aria-label={t('shell.session.edit', { name: session.name })}
+              aria-label={t('shell.session.edit', { name: tabName(session) })}
             >
               <Pencil size={14} aria-hidden="true" />
             </IconButton>
@@ -757,7 +758,7 @@ export function SessionSidebar({
               onClick={() => onRemove?.(session.id)}
               className="size-7!"
               title={t('shell.sidebar.removeSession')}
-              aria-label={t('shell.session.remove', { name: session.name })}
+              aria-label={t('shell.session.remove', { name: tabName(session) })}
             >
               <X size={14} aria-hidden="true" />
             </IconButton>
@@ -1073,7 +1074,7 @@ export function SessionSidebar({
     return (
       <Menu
         key={session.id}
-        label={t('shell.sidebar.actions', { name: session.name })}
+        label={t('shell.sidebar.actions', { name: tabName(session) })}
         trigger={<MoreHorizontal size={18} aria-hidden="true" />}
       >
         {onUpdate && (
@@ -1544,7 +1545,7 @@ export function SessionSidebar({
             <TabIcon session={activeSession} />
           </span>
           <span className="min-w-0 truncate text-[15px] font-semibold ui-terminal:font-label ui-terminal:text-[14px]">
-            {visibleUnsafe(activeSession.name)}
+            {visibleUnsafe(tabName(activeSession))}
           </span>
           <span className="shrink-0 font-label text-[11px] uppercase tracking-wider text-fg-subtle">
             {t('shell.sidebar.currentTag')}
@@ -1624,7 +1625,7 @@ export function SessionSidebar({
         className={`flex size-10 shrink-0 items-center justify-center rounded-control ${FOCUS_RING} ${ROW_PRESS} ${
           active ? ACTIVE_ROW_CLASSES : ROW_CLASSES
         }`}
-        title={visibleUnsafe(session.name)}
+        title={visibleUnsafe(tabName(session))}
       >
         <span className="relative text-lg leading-none">
           <TabIcon session={session} />

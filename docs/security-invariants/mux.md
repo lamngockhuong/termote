@@ -665,7 +665,13 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   a rename keeps and a tmux server restart changes. A window name is never an id. A window
   index shifts with a move or `renumber-windows`, so each tab also carries `Tab.key`, tmux's
   window id `@N` (read in `tmuxListFormat` before the names; psmux keys a tab by its id until
-  its window ids are checked to be unique on the server).
+  its window ids are checked to be unique on the server). `tmuxListFormat` also reads
+  `#{automatic-rename}`, before the names, into `Tab.autoNamed` (snapshot `autoNamed`): 1 while
+  tmux still names the window itself, never true on psmux (it reports the option on for named
+  windows too). Herdr sets it for a label that is empty or the tab's number, herdr-core for a tab
+  without a name in its document, Zellij for `Tab #<n>`. It is display only: the PWA may show a
+  pane's agent title (`pwa/src/utils/tab-auto-name.ts`, plain text through `visibleUnsafe`) in
+  place of the name, and never targets, renames or matches a tab by it.
   Every command
   targets exactly: `$N:=i`, or `=<TMUX_SESSION>:=i` (each `=` turns off tmux's prefix and
   pattern matching, so `ma` never reaches `main` nor a missing index 9 a window named `9x`), and

@@ -481,7 +481,9 @@ func buildHcSnapshot(in hcBuildInput) Snapshot {
 			t := acc.tab
 			t.Name = cleanPaneName(t.Name)
 			if t.Name == "" {
+				// herdr-app shows the number of a tab nobody named.
 				t.Name = strconv.Itoa(len(out.Tabs) + 1)
+				t.AutoNamed = true
 			}
 			t.Panes[0].Active = true
 			t.Active = len(out.Tabs) == 0

@@ -23,6 +23,7 @@ import {
   type OverviewCard,
 } from '../utils/agent-cards'
 import { overviewOrder } from '../utils/overview-order'
+import { tabName } from '../utils/tab-auto-name'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { statusAge } from './agent-card'
 import { AgentStatusBadge } from './agent-status-badge'
@@ -184,7 +185,7 @@ function AgentsSection({
           aria-current={active ? 'true' : undefined}
           onClick={() => onOpen(session, pane)}
           title={visibleUnsafe(
-            [place, session.name, pane.label].filter(Boolean).join(' · '),
+            [place, tabName(session), pane.label].filter(Boolean).join(' · '),
           )}
           className={`flex h-8 w-full min-w-0 items-center gap-2 rounded-control px-2 text-left text-[13px] ${ROW_PRESS} ${
             active ? ACTIVE_ROW_CLASSES : ROW_CLASSES
@@ -201,7 +202,7 @@ function AgentsSection({
               </>
             )}
             <span className={place ? 'text-fg-muted' : 'text-fg'}>
-              {visibleUnsafe(session.name)}
+              {visibleUnsafe(tabName(session))}
             </span>
           </span>
           {age && (

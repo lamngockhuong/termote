@@ -2284,3 +2284,34 @@ func TestHerdrStartingAgent(t *testing.T) {
 		t.Error("an invalid pane id")
 	}
 }
+
+// A tab Herdr still names itself has its number as label (Herdr 0.9.5) or,
+// renamed to nothing, an empty one; any other label is a name, digits too.
+func TestHerdrSnapshotAutoNamedTabs(t *testing.T) {
+	f := newFakeHerdr(t)
+	for _, tab := range f.snapshot["tabs"].([]any) {
+		if m := tab.(map[string]any); m["tab_id"] == "wR:tV" {
+			m["label"] = " "
+		}
+	}
+	m := newTestHerdrMux(t, f)
+	snap, err := m.Snapshot(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]bool{"wR:t3": false, "wR:tK": false, "wR:tP": false, "wR:tV": true, "w13:t1": true, "w13:t3": false}
+	seen := 0
+	for _, g := range snap.Groups {
+		for _, tab := range g.Tabs {
+			if w, ok := want[tab.ID]; ok {
+				seen++
+				if tab.AutoNamed != w {
+					t.Errorf("tab %s (%q) autoNamed = %v, want %v", tab.ID, tab.Name, tab.AutoNamed, w)
+				}
+			}
+		}
+	}
+	if seen != len(want) {
+		t.Errorf("saw %d of %d tabs", seen, len(want))
+	}
+}

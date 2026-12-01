@@ -147,6 +147,18 @@ số. Hộp xác nhận đóng phiên, pane hay group có thêm một dòng nói
 (`Running: bash, vim.`), theo lần đọc gần nhất, nên một lệnh vừa chạy vài giây trước có thể chưa
 có. Pane đang rảnh hiện tên shell của nó (`bash`).
 
+### Tab mang tên do agent đặt
+
+Tab chưa ai đặt tên sẽ hiện tiêu đề mà Claude Code hay Codex đặt cho cuộc hội thoại ("Fix the
+login bug") thay cho tên backend tự đặt (`claude`, `2`, `Tab #3`), trên thanh tab, sidebar, header
+và nút chuyển tab, cắt còn 32 ký tự. Rê chuột lên tab sẽ thấy tên backend đang dùng, bảng lệnh tìm
+được tab theo cả hai tên, còn Rename bắt đầu từ tên của backend: tab bạn đã đặt tên thì giữ nguyên
+tên đó. tmux, Herdr và Zellij không bị đổi tên gì, nên client của chính chúng vẫn hiện tên cũ. Tab
+được coi là chưa có tên khi tmux còn tự đặt tên cho window (`automatic-rename`), khi nhãn Herdr là
+số của tab, khi tab herdr-core không có tên, hoặc khi Zellij gọi nó là `Tab #n`; trên psmux mọi tab
+giữ tên của mình. Tiêu đề lúc rảnh của Claude Code, tên thư mục, đường dẫn hay một từ đơn lẻ không
+bao giờ được dùng làm tên.
+
 ### Group: session tmux, workspace Herdr và phiên Zellij
 
 Khi server quản lý được group, group nào cũng có header kèm menu **⋯**, kể cả khi tmux chỉ có một

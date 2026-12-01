@@ -127,6 +127,11 @@ func TestHcSnapshotFromRichDoc(t *testing.T) {
 		hcTabLabel(a.Tabs[2].ID) != "" || hcTabLabel("tba") != "tba" {
 		t.Fatalf("tabs %+v", a.Tabs)
 	}
+	// A tab named in the document is a name; the number herdr-app shows for
+	// one without is not.
+	if a.Tabs[1].AutoNamed || !a.Tabs[2].AutoNamed {
+		t.Errorf("autoNamed logs %v, tb-t17 %v; want false, true", a.Tabs[1].AutoNamed, a.Tabs[2].AutoNamed)
+	}
 	tba := a.Tabs[0]
 	// Tree order, the stack's hidden child, a hidden block and a floating one
 	// included; t1 again in tbb and the mod are not panes.

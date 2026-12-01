@@ -39,6 +39,7 @@ import { canResumeHere, canStartAgent, paneCommand } from '../utils/agent-start'
 import { selectionText } from '../utils/chat-quote'
 import { setChatSelection } from '../utils/chat-selection'
 import type { LineMark } from '../utils/file-position'
+import { tabName } from '../utils/tab-auto-name'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { FILES_VIEW_ID } from '../view-ids'
 import { AgentStatusBadge } from './agent-status-badge'
@@ -600,7 +601,7 @@ function AgentChat({
         <AgentStatusBadge status={status} />
         <span className="min-w-0 flex-1 truncate font-medium">
           {/* The session's tab names it on a desktop; a phone has no tabs */}
-          {[agent, isMobile ? session.name : undefined, paneLabel]
+          {[agent, isMobile ? tabName(session) : undefined, paneLabel]
             .filter((part): part is string => !!part)
             .map((part) => visibleUnsafe(part))
             .join(' · ')}

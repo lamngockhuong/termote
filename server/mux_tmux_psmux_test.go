@@ -153,19 +153,23 @@ func TestPsmuxAgentWriterTargets(t *testing.T) {
 
 // psmux keys a tab by its id (whether its window ids are unique on the
 // server is unchecked), so a close or rename with that key acts on the id's
-// target with nothing listed first.
+// target with nothing listed first. Its automatic-rename is on for every
+// window, named ones too (psmux 3.4.0), so no tab counts as auto-named.
 func TestPsmuxTabKeys(t *testing.T) {
 	orig := tmuxSession
 	defer func() { tmuxSession = orig }()
 	tmuxSession = "main"
 	usePsmux(t, true)
-	args := useFakeTmuxScript(t, map[string]fakeTmuxReply{"list-windows": {out: "$0:0:1:%1:1:@4:main:sh\n"}})
+	args := useFakeTmuxScript(t, map[string]fakeTmuxReply{"list-windows": {out: "$0:0:1:%1:1:@4:1:main:sh\n"}})
 	snap, err := (tmuxMux{}).Snapshot(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
 	if tab := snap.Groups[0].Tabs[0]; tab.Key != "0" || tab.Panes[0].ID != "0" || paneKey(tab.Panes[0]) != "0" {
 		t.Errorf("tab key %q, pane %q key %q; want the id", tab.Key, tab.Panes[0].ID, paneKey(tab.Panes[0]))
+	}
+	if snap.Groups[0].Tabs[0].AutoNamed {
+		t.Error("psmux tab reported as auto-named")
 	}
 	if strings.Contains(args(), "list-panes -a -F "+tmuxPaneListFormat) {
 		t.Errorf("psmux listed its panes by id: %q", args())

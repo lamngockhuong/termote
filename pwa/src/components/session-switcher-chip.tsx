@@ -1,6 +1,7 @@
 import { ChevronDown } from 'lucide-react'
 import { useT } from '../i18n/i18n-context'
 import type { Session } from '../types/session'
+import { tabName } from '../utils/tab-auto-name'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { AgentStatusBadge } from './agent-status-badge'
 import { ConnectionDot, type ConnectionState } from './connection-indicator'
@@ -54,7 +55,7 @@ export function SessionSwitcherChip({
       <span className="min-w-0 flex-1">
         <span className="flex min-w-0 items-center gap-1.5">
           <span className="truncate text-[15px] font-semibold leading-tight ui-terminal:font-label ui-terminal:text-[14px]">
-            {visibleUnsafe(session.name)}
+            {visibleUnsafe(tabName(session))}
           </span>
           <AgentStatusBadge status={session.agentStatus} size={14} />
         </span>

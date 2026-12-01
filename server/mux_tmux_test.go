@@ -421,8 +421,9 @@ func TestTmuxSnapshotParsesPaneFields(t *testing.T) {
 	defer func() { tmuxSession = orig }()
 	tmuxSession = "main"
 	// The default session is listed after another one, as tmux sorts by name.
-	args := useFakeTmux(t, "$4:0:1:%9:1:@11:ma2:a:b\n$0:0:1:%3:1:@12:main:edit: main.go\n$0:1:0:%7:notapid:@13:main:logs\n"+
-		"$5:2:0:%8:1:@14:wo_rk:x\nbad line\n$x:0:1:%1:1:z:y")
+	// automatic-rename: "a:b" and "logs" are named by tmux itself.
+	args := useFakeTmux(t, "$4:0:1:%9:1:@11:1:ma2:a:b\n$0:0:1:%3:1:@12:0:main:edit: main.go\n$0:1:0:%7:notapid:@13:1:main:logs\n"+
+		"$5:2:0:%8:1:@14:0:wo_rk:x\nbad line\n$x:0:1:%1:1:z:y")
 	snap, err := tmuxMux{}.Snapshot(context.Background())
 	if err != nil {
 		t.Fatal(err)
@@ -442,6 +443,9 @@ func TestTmuxSnapshotParsesPaneFields(t *testing.T) {
 	}
 	if ma2.Tabs[0].ID != "$4:0" || ma2.Tabs[0].Name != "a:b" || ma2.Tabs[0].Panes[0].ID != "%9" || work.Tabs[0].ID != "$5:2" {
 		t.Fatalf("other tabs = %+v, %+v", ma2.Tabs, work.Tabs)
+	}
+	if tabs[0].AutoNamed || !tabs[1].AutoNamed || !ma2.Tabs[0].AutoNamed || work.Tabs[0].AutoNamed {
+		t.Errorf("autoNamed = %v %v %v %v, want false true true false", tabs[0].AutoNamed, tabs[1].AutoNamed, ma2.Tabs[0].AutoNamed, work.Tabs[0].AutoNamed)
 	}
 	if tabs[0].Key != "@12" || tabs[1].Key != "@13" || ma2.Tabs[0].Key != "@11" || paneKey(tabs[0].Panes[0]) != "%3" {
 		t.Errorf("keys = %q %q %q, pane %q", tabs[0].Key, tabs[1].Key, ma2.Tabs[0].Key, paneKey(tabs[0].Panes[0]))
@@ -464,7 +468,7 @@ func TestTmuxSnapshotCreatesMissingDefaultSession(t *testing.T) {
 	defer func() { tmuxSession = orig }()
 	tmuxSession = "main"
 	args := useFakeTmuxScript(t, map[string]fakeTmuxReply{
-		"list-windows": {out: "$1:0:1:%2:1:@15:mainx:sh"},
+		"list-windows": {out: "$1:0:1:%2:1:@15:0:mainx:sh"},
 		"has-session":  {stderr: "can't find session: =main", code: 1},
 	})
 	snap, err := tmuxMux{}.Snapshot(context.Background())
@@ -1152,7 +1156,7 @@ func TestTmuxSnapshotProcesses(t *testing.T) {
 	panes := tmuxPaneLine("$0", "0", "0", "0", "bash", "/home/u") + tmuxPaneLine("$0", "0", "1", "1", "vim", "/home/u/p") +
 		tmuxPaneLine("$4", "0", "0", "1", "top", "/")
 	useFakeTmuxScript(t, map[string]fakeTmuxReply{
-		"list-windows": {out: "$0:0:1:%3:1:@16:main:edit\n$0:1:0:%5:1:@17:main:logs\n$4:0:1:%1:1:@18:other:x\n"},
+		"list-windows": {out: "$0:0:1:%3:1:@16:0:main:edit\n$0:1:0:%5:1:@17:0:main:logs\n$4:0:1:%1:1:@18:0:other:x\n"},
 		"list-panes":   {out: panes},
 	})
 	snap, err := tmuxMux{}.Snapshot(context.Background())
@@ -1177,7 +1181,7 @@ func TestTmuxSnapshotProcesses(t *testing.T) {
 	// fails the snapshot.
 	for _, r := range []fakeTmuxReply{{}, {stderr: "boom", code: 1}} {
 		useFakeTmuxScript(t, map[string]fakeTmuxReply{
-			"list-windows": {out: "$0:0:1:%3:1:@19:main:edit\n"},
+			"list-windows": {out: "$0:0:1:%3:1:@19:0:main:edit\n"},
 			"list-panes":   r,
 		})
 		snap, err := tmuxMux{}.Snapshot(context.Background())
@@ -1305,5 +1309,52 @@ func TestTmuxStartingAgentArgv(t *testing.T) {
 	var ie inputError
 	if _, _, err := (tmuxMux{}).StartingAgent(context.Background(), "-t"); !errors.As(err, &ie) {
 		t.Errorf("bad id err = %v", err)
+	}
+}
+
+// A real tmux names a window itself until it is given a name: by new-window
+// -n or by a rename. Only such a window is auto-named in the snapshot.
+func TestTmuxAutoNamedTabs(t *testing.T) {
+	if _, err := exec.LookPath("tmux"); err != nil || runtime.GOOS == "windows" {
+		t.Skip("needs tmux with a private socket")
+	}
+	origSocket, origSession := tmuxSocket, tmuxSession
+	tmuxSocket = filepath.Join(t.TempDir(), "tmux.sock")
+	tmuxSession = fmt.Sprintf("termote-autoname-%d", os.Getpid())
+	t.Cleanup(func() {
+		tmuxCmd(context.Background(), "kill-server").Run()
+		tmuxSocket, tmuxSession = origSocket, origSession
+	})
+	ctx := context.Background()
+	named, err := tmuxMux{}.NewTab(ctx, "", "named")
+	if err != nil {
+		t.Fatal(err)
+	}
+	unnamed, err := tmuxMux{}.NewTab(ctx, "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	renamed, err := tmuxMux{}.NewTab(ctx, "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := (tmuxMux{}).RenameTab(ctx, renamed, "renamed", ""); err != nil {
+		t.Fatal(err)
+	}
+	snap, err := tmuxMux{}.Snapshot(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]bool{named: false, unnamed: true, renamed: false}
+	for _, tab := range snap.Groups[0].Tabs {
+		if w, ok := want[tab.ID]; ok {
+			delete(want, tab.ID)
+			if tab.AutoNamed != w {
+				t.Errorf("tab %s (%q) autoNamed = %v, want %v", tab.ID, tab.Name, tab.AutoNamed, w)
+			}
+		}
+	}
+	if len(want) != 0 {
+		t.Errorf("tabs not in the snapshot: %v", want)
 	}
 }
