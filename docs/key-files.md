@@ -102,6 +102,8 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `pwa/src/utils/chat-image-tokens.ts`              | `[Image #n]` tokens that place a message's images in its text  |
 | `pwa/src/chat-agents.ts`                          | Agents with a Chat view (claude, codex, opencode), with input  |
 | `pwa/src/components/start-agent-panel.tsx`        | Chat view of an idle pane: start Claude Code, Codex, OpenCode  |
+| `pwa/src/components/start-composer.tsx`           | Herdr: an idle pane's composer, the first message starts it    |
+| `pwa/src/components/chat-pending-first.tsx`       | The first message's bubble and working row before its session  |
 | `pwa/src/hooks/use-start-agent.ts`                | Sends a start, follows it (`GET agent/start`), toasts          |
 | `pwa/src/utils/agent-start.ts`                    | Whether an agent can be started in the pane on screen          |
 | `pwa/src/components/agent-history-sheet.tsx`      | Session history of a pane: list, read, resume, open or fork    |

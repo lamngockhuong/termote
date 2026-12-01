@@ -254,7 +254,16 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   `--no-daemon`, `opencode` → `--session ses_<26 random base32>`, a new id the server makes for
   each start (`rand.Text`), so the pane has a session to show from the start; else 400 `invalid_kind`; the prompt goes through
   `cleanText` and `agentMaxText` as a message's text (413 `text_too_long`; empty once cleaned →
-  400 `invalid_request`), and absent (the PWA) means none; `codex` where Codex has no Chat view
+  400 `invalid_request`), and absent (the PWA's start buttons) means none. The PWA's start composer
+  (Herdr only, `pwa/src/components/start-composer.tsx`, never on a view-only device) sends the first
+  message's text as `prompt`; a message with images starts without it, as does one refused with 409
+  `prompt_unsupported_shell` (sent again without `prompt`, nothing was typed) or answered without
+  `prompt: true`: Claude Code then gets it through `agent/message` once its empty conversation has a
+  cursor and no dialog is open, taken from the start record once so it is never sent twice (a leading
+  `!`, a shell command once in its input box, is confirmed first, as in the Chat's composer); Codex and
+  OpenCode take no message before their first, so the PWA only shows it with Copy for the terminal.
+  A refused start, one that ends before the agent read it (a declined trust dialog), or a failed send
+  puts the text and images back in the pane's draft (a message left for the terminal never); `codex` where Codex has no Chat view
   (`codexProcSupported` false) → 501 `unsupported`, checked before the pane is resolved, nothing
   sent to Herdr; the PWA then offers only Claude Code); arguments and the Herdr alias
   (`termote-<kind>-<8 hex>`, one retry on `agent_name_taken`) are the server's. The pane is

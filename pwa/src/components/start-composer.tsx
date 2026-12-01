@@ -1,0 +1,284 @@
+import { ImagePlus, SendHorizontal } from 'lucide-react'
+import {
+  type ClipboardEvent,
+  type KeyboardEvent,
+  useCallback,
+  useId,
+  useRef,
+  useState,
+} from 'react'
+import { agentLabel } from '../chat-agents'
+import { useChatAttachments } from '../hooks/use-chat-attachments'
+import type { StartAgentKind } from '../hooks/use-mux-api'
+import { useSettings } from '../hooks/use-settings'
+import {
+  type FirstMessage,
+  queueableKind,
+  type StartRecord,
+} from '../hooks/use-start-agent'
+import { useT } from '../i18n/i18n-context'
+import { loadDraft, saveDraft } from '../utils/chat-draft'
+import {
+  imageTokensIn,
+  insertImageToken,
+  messageWithImages,
+  removeImageToken,
+} from '../utils/chat-image-tokens'
+import { isSendKey } from '../utils/send-key'
+import { imageFromClipboard, pickImageFile } from '../utils/upload-image'
+import { ChatAttachments } from './chat-attachments'
+import { byteLength, MAX_MESSAGE_BYTES } from './chat-composer'
+import { Banner } from './ui/banner'
+import { IconButton } from './ui/button'
+
+const MAX_ROWS = 6
+// The agent picked last on this device, offered first next time
+const KIND_KEY = 'termote-start-kind'
+
+function savedKind(kinds: StartAgentKind[]): StartAgentKind {
+  try {
+    const k = localStorage.getItem(KIND_KEY) as StartAgentKind | null
+    if (k && kinds.includes(k)) return k
+  } catch {
+    // No storage: the first kind
+  }
+  return kinds[0]
+}
+
+function saveKind(kind: StartAgentKind) {
+  try {
+    localStorage.setItem(KIND_KEY, kind)
+  } catch {
+    // Remembered for this page only
+  }
+}
+
+interface StartComposerProps {
+  paneId: string
+  // The agents the server can start (Codex only where it has a Chat view)
+  kinds: StartAgentKind[]
+  // This pane's start, if one was made from this page: a refused one says why
+  record?: StartRecord
+  // The server takes images
+  uploads: boolean
+  isMobile?: boolean
+  // Starts kind with the message; true once on its way, false when refused
+  onStart: (kind: StartAgentKind, message: FirstMessage) => Promise<boolean>
+}
+
+// The Chat view's composer in a pane that shows only its shell: the agent
+// to start is a chip inside it, and the first message starts it with that
+// message. The text and images stay until the start is on its way, and come
+// back when it is refused.
+export function StartComposer({
+  paneId,
+  kinds,
+  record,
+  uploads,
+  isMobile,
+  onStart,
+}: StartComposerProps) {
+  const { t } = useT()
+  const enterSends = useSettings().settings.chatSendKey === 'enter'
+  const [kind, setKind] = useState(() => savedKind(kinds))
+  const [text, setText] = useState(() => loadDraft(paneId))
+  const [sending, setSending] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const boxRef = useRef<HTMLTextAreaElement>(null)
+  const kindId = useId()
+  const limitId = useId()
+  const showError = useCallback((m: string) => setError(m), [])
+  const images = useChatAttachments(paneId, showError)
+  const agent = agentLabel(kind)
+  // The start's prompt is text only; only Claude Code takes images from the
+  // Chat before its first message, so the others get none here
+  const imagesOn = uploads && queueableKind(kind)
+
+  const update = (value: string) => {
+    setText(value)
+    saveDraft(paneId, value)
+    // An image goes with its token: deleting "[Image #n]" removes it
+    const kept = imageTokensIn(value)
+    for (const a of images.items) if (!kept.has(a.n)) images.remove(a.key)
+  }
+
+  const bytes = byteLength(text)
+  const tooLong = bytes > MAX_MESSAGE_BYTES
+  const hasImages = images.items.length > 0
+  const canSend =
+    !sending &&
+    (text.trim() !== '' || images.ids.length > 0) &&
+    !tooLong &&
+    !images.uploading &&
+    !images.failed &&
+    // Images only go with an agent that takes them
+    (!hasImages || queueableKind(kind))
+
+  const send = async () => {
+    if (!canSend) return
+    // "!" runs the rest as a shell command in the agent when the message
+    // reaches its input box (sent after the start): asked as the Chat's
+    // composer asks
+    if (
+      text.trimStart().startsWith('!') &&
+      !window.confirm(t('chat.composer.shellConfirm', { agent }))
+    ) {
+      return
+    }
+    const m = messageWithImages(text, images.ready)
+    const message: FirstMessage = { ...m, draft: text, items: images.items }
+    setSending(true)
+    setError(null)
+    saveKind(kind)
+    const ok = await onStart(kind, message)
+    setSending(false)
+    if (!ok) return // the record says why; the message stays
+    setText('')
+    saveDraft(paneId, '')
+    images.clear()
+  }
+
+  const attachImage = (file: File) => {
+    const added = images.add(file, imageTokensIn(text))
+    if (!added) return
+    // The image goes where the caret is (the box is always drawn)
+    const box = boxRef.current as HTMLTextAreaElement
+    update(
+      insertImageToken(text, box.selectionStart, box.selectionEnd, added.n)
+        .text,
+    )
+  }
+
+  const attach = async () => {
+    const file = await pickImageFile()
+    if (file) attachImage(file)
+  }
+
+  const onPaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
+    if (!imagesOn || sending) return
+    const file = imageFromClipboard(e.clipboardData)
+    if (!file) return
+    e.preventDefault()
+    attachImage(file)
+  }
+
+  const removeImage = (key: number) => {
+    for (const a of images.items) {
+      if (a.key === key) update(removeImageToken(text, a.n))
+    }
+    images.remove(key)
+  }
+
+  const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (!isSendKey(e, enterSends)) return
+    e.preventDefault()
+    void send()
+  }
+
+  // Images attached, then an agent picked that takes none at its start
+  const imagesHeld = hasImages && !queueableKind(kind)
+  const refused = record?.phase === 'failed' && record.error && t(record.error)
+  const notice = error ?? (sending ? null : refused)
+  const rows = Math.min(MAX_ROWS, Math.max(2, text.split('\n').length))
+  return (
+    <div className="w-full max-w-2xl text-left">
+      <p className="mb-2 text-center">{t('chat.start.lead', { agent })}</p>
+      {notice && (
+        <div role="alert">
+          <Banner variant="danger">{notice}</Banner>
+        </div>
+      )}
+      {tooLong && (
+        <p id={limitId} className="px-3 pt-2 text-[12px] text-danger">
+          {t('chat.composer.size', {
+            used: Math.ceil(bytes / 1024),
+            max: MAX_MESSAGE_BYTES / 1024,
+          })}
+        </p>
+      )}
+      {imagesHeld && (
+        <p className="px-3 pt-2 text-[12px] text-warning">
+          {t('chat.start.noImages', { agent })}
+        </p>
+      )}
+      <ChatAttachments
+        items={images.items}
+        onRemove={removeImage}
+        disabled={sending}
+      />
+      <div
+        onPointerDown={(e) => {
+          if ((e.target as Element).closest('button, textarea, select')) return
+          e.preventDefault()
+          boxRef.current?.focus()
+        }}
+        className="m-2 flex cursor-text flex-col rounded-panel border border-border-strong bg-surface-raised focus-within:border-accent has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-accent ui-terminal:bg-bg"
+      >
+        <textarea
+          ref={boxRef}
+          aria-label={t('chat.composer.messageTo', { agent })}
+          aria-describedby={tooLong ? limitId : undefined}
+          value={text}
+          rows={rows}
+          readOnly={sending}
+          aria-busy={sending}
+          onChange={(e) => update(e.target.value)}
+          onKeyDown={onKeyDown}
+          onPaste={onPaste}
+          placeholder={t('chat.start.placeholder', { agent })}
+          className="block w-full min-w-0 resize-none border-0 bg-transparent px-3 pt-2.5 pb-1 text-[15px] text-fg placeholder:text-fg-subtle focus:outline-hidden"
+        />
+        <div className="flex items-center gap-1 px-1 pb-1">
+          <label htmlFor={kindId} className="sr-only">
+            {t('chat.start.agent')}
+          </label>
+          <select
+            id={kindId}
+            value={kind}
+            disabled={sending}
+            onChange={(e) => setKind(e.target.value as StartAgentKind)}
+            className="h-7 rounded-full border border-border bg-surface px-2.5 text-[12px] font-medium text-fg focus-visible:outline-2 focus-visible:outline-accent"
+          >
+            {kinds.map((k) => (
+              <option key={k} value={k}>
+                {agentLabel(k)}
+              </option>
+            ))}
+          </select>
+          {uploads && (
+            <IconButton
+              aria-label={t('chat.composer.attach')}
+              title={
+                imagesOn
+                  ? t('chat.composer.attach')
+                  : t('chat.start.noImages', { agent })
+              }
+              disabled={!imagesOn || sending || images.full}
+              onClick={attach}
+            >
+              <ImagePlus size={18} aria-hidden="true" />
+            </IconButton>
+          )}
+          <div className="ml-auto flex items-center gap-2">
+            {!isMobile && (
+              <span className="whitespace-nowrap text-[12px] text-fg-subtle">
+                {t(
+                  enterSends ? 'chat.composer.hintEnter' : 'chat.composer.hint',
+                )}
+              </span>
+            )}
+            <IconButton
+              aria-label={t('chat.composer.send')}
+              title={t('chat.composer.send')}
+              variant="primary"
+              disabled={!canSend}
+              onClick={() => void send()}
+            >
+              <SendHorizontal size={18} aria-hidden="true" />
+            </IconButton>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}

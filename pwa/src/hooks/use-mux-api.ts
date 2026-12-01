@@ -2054,20 +2054,26 @@ export type AgentStartState =
 // worst on the server): waited for longer than a read.
 export const START_REQUEST_TIMEOUT_MS = 30_000
 
-// Asks the server to start kind in the pane's shell. Resolves once the
-// command is typed, not once the agent is ready (agentStartState). Throws
-// RequestError when refused (pane_busy, starting, unsupported, ...).
+// Asks the server to start kind in the pane's shell, with prompt as its
+// first message when given (never typed: the server hands it over from a
+// file). Resolves once the command is typed, not once the agent is ready
+// (agentStartState); prompt tells whether the server took the prompt (an
+// older one starts the agent without it). Throws RequestError when refused
+// (pane_busy, starting, unsupported, prompt_unsupported_shell, ...).
 export async function startAgent(
   paneId: string,
   kind: StartAgentKind,
-): Promise<void> {
+  prompt?: string,
+): Promise<{ prompt: boolean }> {
   const res = await fetch(agentPath(paneId, 'start'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ kind }),
+    body: JSON.stringify(prompt ? { kind, prompt } : { kind }),
     signal: AbortSignal.timeout(START_REQUEST_TIMEOUT_MS),
   })
   if (!res.ok) throw await requestError(res)
+  const body = await res.json().catch(() => ({}))
+  return { prompt: !!prompt && body?.prompt === true }
 }
 
 // The state of this server's latest start in the pane. Throws RequestError

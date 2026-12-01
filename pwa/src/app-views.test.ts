@@ -95,7 +95,9 @@ describe('app views', () => {
             since: 0,
           },
         },
-        start: () => {},
+        start: async () => true,
+        takeQueued: () => undefined,
+        clearFirst: () => {},
       },
     }
     expect(ids(following)).toContain(CHAT_VIEW_ID)
@@ -110,7 +112,9 @@ describe('app views', () => {
             since: 0,
           },
         },
-        start: () => {},
+        start: async () => true,
+        takeQueued: () => undefined,
+        clearFirst: () => {},
       },
     }
     expect(ids(refused)).not.toContain(CHAT_VIEW_ID)
@@ -127,7 +131,9 @@ describe('app views', () => {
             seen,
           },
         },
-        start: () => {},
+        start: async () => true,
+        takeQueued: () => undefined,
+        clearFirst: () => {},
       },
     })
     expect(ids(ready(false))).toContain(CHAT_VIEW_ID)

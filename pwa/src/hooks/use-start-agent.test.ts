@@ -2,7 +2,14 @@ import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { tFor } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
+import { loadDraft, saveDraft } from '../utils/chat-draft'
 import {
+  type ChatAttachment,
+  resetChatAttachments,
+  useChatAttachments,
+} from './use-chat-attachments'
+import {
+  type FirstMessage,
   READY_UNSEEN_MS,
   START_GIVE_UP_MS,
   START_POLL_MS,
@@ -17,6 +24,8 @@ const english = (key: MessageKey | undefined) => key && tFor('en')(key)
 
 // Replies of the fake server, in order: the POST's, then each GET's.
 let postReply: { status: number; body: unknown }
+// Replies to the POSTs before postReply, in order (a start sent again)
+let postReplies: { status: number; body: unknown }[]
 let getReplies: { status: number; body: unknown }[]
 let requests: { method: string; url: string; body?: string }[]
 // The pane's dialog, as the prompt route answers it
@@ -31,6 +40,7 @@ const json = (status: number, body: unknown) =>
 beforeEach(() => {
   vi.useFakeTimers()
   postReply = { status: 200, body: { ok: true, state: 'starting' } }
+  postReplies = []
   getReplies = []
   requests = []
   promptReply = { status: 200, body: { prompt: null } }
@@ -39,7 +49,10 @@ beforeEach(() => {
     vi.fn(async (url: string, init?: RequestInit) => {
       const method = init?.method ?? 'GET'
       requests.push({ method, url, body: init?.body as string | undefined })
-      if (method === 'POST') return json(postReply.status, postReply.body)
+      if (method === 'POST') {
+        const r = postReplies.shift() ?? postReply
+        return json(r.status, r.body)
+      }
       if (url.endsWith('/agent/prompt'))
         return json(promptReply.status, promptReply.body)
       const r = getReplies.shift() ?? {
@@ -52,6 +65,8 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  saveDraft(PANE, '')
+  resetChatAttachments()
   vi.useRealTimers()
   vi.unstubAllGlobals()
 })
@@ -82,7 +97,9 @@ const poll = () =>
 describe('useStartAgent', () => {
   it('sends exactly the kind, then follows the start', async () => {
     const { result } = setup()
-    act(() => result.current.start(PANE, 'codex'))
+    act(() => {
+      void result.current.start(PANE, 'codex')
+    })
     expect(result.current.starts[PANE]).toMatchObject({
       kind: 'codex',
       phase: 'sending',
@@ -102,7 +119,9 @@ describe('useStartAgent', () => {
 
   it('stays on the Chat view when Claude Code is ready', async () => {
     const { result, opts } = setup()
-    act(() => result.current.start(PANE, 'claude'))
+    act(() => {
+      void result.current.start(PANE, 'claude')
+    })
     await settle()
     getReplies = [{ status: 200, body: { kind: 'claude', state: 'ready' } }]
     await poll()
@@ -120,7 +139,9 @@ describe('useStartAgent', () => {
 
   it('keeps a ready Codex for its first-message guidance', async () => {
     const { result } = setup()
-    act(() => result.current.start(PANE, 'codex'))
+    act(() => {
+      void result.current.start(PANE, 'codex')
+    })
     await settle()
     getReplies = [{ status: 200, body: { kind: 'codex', state: 'ready' } }]
     await poll()
@@ -132,7 +153,9 @@ describe('useStartAgent', () => {
 
   it('opens the terminal when the agent asks something first', async () => {
     const { result, opts } = setup()
-    act(() => result.current.start(PANE, 'claude'))
+    act(() => {
+      void result.current.start(PANE, 'claude')
+    })
     await settle()
     getReplies = [{ status: 200, body: { kind: 'claude', state: 'blocked' } }]
     await poll()
@@ -156,7 +179,9 @@ describe('useStartAgent', () => {
       },
     }
     const { result, opts } = setup()
-    act(() => result.current.start(PANE, 'claude'))
+    act(() => {
+      void result.current.start(PANE, 'claude')
+    })
     await settle()
     getReplies = [{ status: 200, body: { kind: 'claude', state: 'blocked' } }]
     await poll()
@@ -171,7 +196,9 @@ describe('useStartAgent', () => {
   it('opens the terminal when the dialog cannot be read', async () => {
     promptReply = { status: 500, body: { error: 'x' } }
     const { result, opts } = setup()
-    act(() => result.current.start(PANE, 'claude'))
+    act(() => {
+      void result.current.start(PANE, 'claude')
+    })
     await settle()
     getReplies = [{ status: 200, body: { kind: 'claude', state: 'blocked' } }]
     await poll()
@@ -182,7 +209,9 @@ describe('useStartAgent', () => {
   it('warns, with a way to the terminal, when the agent did not start', async () => {
     for (const state of ['exited', 'timeout']) {
       const { result, opts, unmount } = setup()
-      act(() => result.current.start(PANE, 'claude'))
+      act(() => {
+        void result.current.start(PANE, 'claude')
+      })
       await settle()
       getReplies = [{ status: 200, body: { kind: 'claude', state } }]
       await poll()
@@ -200,7 +229,9 @@ describe('useStartAgent', () => {
 
   it('never switches the view of another pane', async () => {
     const { result, opts } = setup('w1:p2')
-    act(() => result.current.start(PANE, 'claude'))
+    act(() => {
+      void result.current.start(PANE, 'claude')
+    })
     await settle()
     getReplies = [{ status: 200, body: { kind: 'claude', state: 'blocked' } }]
     await poll()
@@ -213,7 +244,9 @@ describe('useStartAgent', () => {
   it("follows another device's start (409 starting) under its kind", async () => {
     postReply = { status: 409, body: { code: 'starting', error: 'x' } }
     const { result } = setup()
-    act(() => result.current.start(PANE, 'claude'))
+    act(() => {
+      void result.current.start(PANE, 'claude')
+    })
     await settle()
     expect(result.current.starts[PANE].phase).toBe('starting')
     getReplies = [{ status: 200, body: { kind: 'codex', state: 'ready' } }]
@@ -227,14 +260,18 @@ describe('useStartAgent', () => {
   it('follows a start whose answer timed out (start_unknown)', async () => {
     postReply = { status: 504, body: { code: 'start_unknown', error: 'x' } }
     const { result } = setup()
-    act(() => result.current.start(PANE, 'claude'))
+    act(() => {
+      void result.current.start(PANE, 'claude')
+    })
     await settle()
     expect(result.current.starts[PANE].phase).toBe('starting')
   })
 
   it('stops following when the server has no start (404)', async () => {
     const { result } = setup()
-    act(() => result.current.start(PANE, 'claude'))
+    act(() => {
+      void result.current.start(PANE, 'claude')
+    })
     await settle()
     getReplies = [{ status: 404, body: { code: 'no_start', error: 'x' } }]
     await poll()
@@ -271,7 +308,9 @@ describe('useStartAgent', () => {
   ])('says why a start was refused (%s)', async (code, status, message) => {
     postReply = { status, body: { code, error: 'server text' } }
     const { result } = setup()
-    act(() => result.current.start(PANE, 'claude'))
+    act(() => {
+      void result.current.start(PANE, 'claude')
+    })
     await settle()
     expect(result.current.starts[PANE]).toMatchObject({
       kind: 'claude',
@@ -285,7 +324,9 @@ describe('useStartAgent', () => {
   it('says a refused Codex start is about Codex, not the Herdr version', async () => {
     postReply = { status: 501, body: { code: 'unsupported', error: 'x' } }
     const { result } = setup()
-    act(() => result.current.start(PANE, 'codex'))
+    act(() => {
+      void result.current.start(PANE, 'codex')
+    })
     await settle()
     expect(result.current.starts[PANE]).toMatchObject({
       phase: 'failed',
@@ -298,7 +339,9 @@ describe('useStartAgent', () => {
   it('says a refused OpenCode start asks for a newer Herdr', async () => {
     postReply = { status: 501, body: { code: 'unsupported', error: 'x' } }
     const { result } = setup()
-    act(() => result.current.start(PANE, 'opencode'))
+    act(() => {
+      void result.current.start(PANE, 'opencode')
+    })
     await settle()
     expect(english(result.current.starts[PANE].error)).toBe(
       'This Herdr cannot start OpenCode. Update Herdr.',
@@ -307,7 +350,9 @@ describe('useStartAgent', () => {
 
   it('keeps a ready start while its agent runs, forgets it once gone', async () => {
     const { result, snapshot } = setup()
-    act(() => result.current.start(PANE, 'claude'))
+    act(() => {
+      void result.current.start(PANE, 'claude')
+    })
     await settle()
     getReplies = [{ status: 200, body: { kind: 'claude', state: 'ready' } }]
     await poll()
@@ -328,7 +373,9 @@ describe('useStartAgent', () => {
 
   it('marks a start seen when its agent showed before the start was ready', async () => {
     const { result, snapshot } = setup()
-    act(() => result.current.start(PANE, 'claude'))
+    act(() => {
+      void result.current.start(PANE, 'claude')
+    })
     await settle()
     // Herdr reports the agent before the server calls the start ready
     snapshot(PANE)
@@ -346,7 +393,9 @@ describe('useStartAgent', () => {
 
   it('forgets a ready start whose agent the snapshot never showed', async () => {
     const { result, snapshot } = setup()
-    act(() => result.current.start(PANE, 'claude'))
+    act(() => {
+      void result.current.start(PANE, 'claude')
+    })
     await settle()
     // Snapshots while it starts change nothing
     snapshot('w1:p9')
@@ -364,7 +413,9 @@ describe('useStartAgent', () => {
 
   it('stops following when the server will not answer the start', async () => {
     const { result } = setup()
-    act(() => result.current.start(PANE, 'claude'))
+    act(() => {
+      void result.current.start(PANE, 'claude')
+    })
     await settle()
     getReplies = [{ status: 501, body: { code: 'unsupported', error: 'x' } }]
     await poll()
@@ -378,7 +429,9 @@ describe('useStartAgent', () => {
 
   it('gives up on a start that never ends', async () => {
     const { result } = setup()
-    act(() => result.current.start(PANE, 'claude'))
+    act(() => {
+      void result.current.start(PANE, 'claude')
+    })
     await settle()
     // Every read answers starting (the default reply)
     await act(async () => {
@@ -396,7 +449,9 @@ describe('useStartAgent', () => {
       ['exited', 'Claude Code did not start in another pane.', false],
     ] as const) {
       const { result, opts, unmount } = setup('w1:p2')
-      act(() => result.current.start(PANE, 'claude'))
+      act(() => {
+        void result.current.start(PANE, 'claude')
+      })
       await settle()
       getReplies = [{ status: 200, body: { kind: 'claude', state } }]
       await poll()
@@ -410,7 +465,9 @@ describe('useStartAgent', () => {
 
   it('never reads one start twice at once, and retries a network failure', async () => {
     const { result } = setup()
-    act(() => result.current.start(PANE, 'claude'))
+    act(() => {
+      void result.current.start(PANE, 'claude')
+    })
     await settle()
     // The first read hangs past the next poll
     let release: (r: Response) => void = () => {}
@@ -433,7 +490,9 @@ describe('useStartAgent', () => {
 
   it('reads at once when the page is shown again', async () => {
     const { result } = setup()
-    act(() => result.current.start(PANE, 'claude'))
+    act(() => {
+      void result.current.start(PANE, 'claude')
+    })
     await settle()
     const fetchMock = vi.mocked(fetch)
     const calls = fetchMock.mock.calls.length
@@ -445,5 +504,275 @@ describe('useStartAgent', () => {
     await act(async () => document.dispatchEvent(new Event('visibilitychange')))
     expect(fetchMock.mock.calls.length).toBe(calls + 1)
     visibility.mockRestore()
+  })
+})
+
+describe('useStartAgent with a first message', () => {
+  const text: FirstMessage = {
+    text: 'fix the bug',
+    ids: [],
+    at: [],
+    draft: 'fix the bug',
+  }
+  const image: ChatAttachment = {
+    key: 7,
+    n: 1,
+    thumb: null,
+    status: 'ready',
+    id: 'u1',
+  }
+  const withImage: FirstMessage = {
+    text: 'look',
+    ids: ['u1'],
+    at: [0],
+    draft: '[Image #1] look',
+    items: [image],
+  }
+  const tookPrompt = {
+    status: 200,
+    body: { ok: true, state: 'starting', prompt: true },
+  }
+  const bodies = () =>
+    requests
+      .filter((r) => r.method === 'POST')
+      .map((r) => JSON.parse(r.body ?? ''))
+
+  // Starts with message; what start resolved to
+  async function begin(
+    result: { current: ReturnType<typeof useStartAgent> },
+    kind: 'claude' | 'codex' | 'opencode',
+    message: FirstMessage,
+  ) {
+    let ok: boolean | undefined
+    act(() => {
+      void result.current.start(PANE, kind, message).then((v) => {
+        ok = v
+      })
+    })
+    await settle()
+    return ok
+  }
+
+  it('starts the agent with the message as its prompt, shown at once', async () => {
+    postReply = tookPrompt
+    const { result } = setup()
+    act(() => {
+      void result.current.start(PANE, 'claude', text)
+    })
+    expect(result.current.starts[PANE]).toMatchObject({
+      phase: 'sending',
+      first: 'fix the bug',
+    })
+    await settle()
+    expect(bodies()).toEqual([{ kind: 'claude', prompt: 'fix the bug' }])
+    expect(result.current.starts[PANE]).toMatchObject({
+      phase: 'starting',
+      first: 'fix the bug',
+      queued: false,
+      inTerminal: false,
+    })
+    // Ready: the agent runs with it, nothing left to put back
+    getReplies = [{ status: 200, body: { kind: 'claude', state: 'ready' } }]
+    await poll()
+    expect(result.current.starts[PANE].pending).toBeUndefined()
+    expect(result.current.starts[PANE].first).toBe('fix the bug')
+    expect(result.current.takeQueued(PANE)).toBeUndefined()
+  })
+
+  it('starts without it on a shell that cannot read a prompt, and queues it for Claude Code', async () => {
+    postReplies = [
+      { status: 409, body: { code: 'prompt_unsupported_shell', error: 'x' } },
+    ]
+    const { result } = setup()
+    expect(await begin(result, 'claude', text)).toBe(true)
+    expect(bodies()).toEqual([
+      { kind: 'claude', prompt: 'fix the bug' },
+      { kind: 'claude' },
+    ])
+    expect(result.current.starts[PANE]).toMatchObject({
+      queued: true,
+      inTerminal: false,
+    })
+    getReplies = [{ status: 200, body: { kind: 'claude', state: 'ready' } }]
+    await poll()
+    // Still to send: taken once, never twice
+    expect(result.current.starts[PANE].pending).toEqual(text)
+    act(() => {
+      expect(result.current.takeQueued(PANE)).toEqual(text)
+    })
+    expect(result.current.takeQueued(PANE)).toBeUndefined()
+    expect(result.current.starts[PANE].first).toBe('fix the bug')
+  })
+
+  it('leaves the message to the terminal for Codex and OpenCode', async () => {
+    for (const kind of ['codex', 'opencode'] as const) {
+      postReplies = [
+        { status: 409, body: { code: 'prompt_unsupported_shell', error: 'x' } },
+      ]
+      const { result, unmount } = setup()
+      expect(await begin(result, kind, text)).toBe(true)
+      expect(result.current.starts[PANE]).toMatchObject({
+        queued: false,
+        inTerminal: true,
+      })
+      // Never put back in a draft: the user sends it in the terminal
+      expect(result.current.starts[PANE].pending).toBeUndefined()
+      expect(result.current.takeQueued(PANE)).toBeUndefined()
+      unmount()
+    }
+  })
+
+  it('queues it when an older server did not take the prompt', async () => {
+    postReply = { status: 200, body: { ok: true, state: 'starting' } }
+    const { result } = setup()
+    await begin(result, 'claude', text)
+    expect(result.current.starts[PANE].queued).toBe(true)
+  })
+
+  it('sends a message with images after the start, never as its prompt', async () => {
+    const { result } = setup()
+    await begin(result, 'claude', withImage)
+    expect(bodies()).toEqual([{ kind: 'claude' }])
+    expect(result.current.starts[PANE]).toMatchObject({
+      first: '[Image #1] look',
+      queued: true,
+    })
+  })
+
+  it('resolves false, keeping nothing to show, when the start is refused', async () => {
+    for (const [code, error] of [
+      ['pane_busy', 'dialogs.startAgent.paneBusy'],
+      ['starting', 'dialogs.startAgent.alreadyStarting'],
+    ] as const) {
+      postReply = { status: 409, body: { code, error: 'x' } }
+      const { result, unmount } = setup()
+      expect(await begin(result, 'claude', text)).toBe(false)
+      expect(result.current.starts[PANE]).toMatchObject({
+        phase: 'failed',
+        error,
+      })
+      expect(result.current.starts[PANE].first).toBeUndefined()
+      // The composer keeps it: nothing put in the draft here
+      expect(loadDraft(PANE)).toBe('')
+      unmount()
+    }
+  })
+
+  it('a refused start without a prompt after the shell refused one also resolves false', async () => {
+    postReplies = [
+      { status: 409, body: { code: 'prompt_unsupported_shell', error: 'x' } },
+    ]
+    postReply = { status: 409, body: { code: 'pane_busy', error: 'x' } }
+    const { result } = setup()
+    expect(await begin(result, 'claude', text)).toBe(false)
+  })
+
+  it('follows a start whose answer timed out, the message shown but not queued', async () => {
+    postReply = { status: 504, body: { code: 'start_unknown', error: 'x' } }
+    const { result } = setup()
+    expect(await begin(result, 'claude', text)).toBe(true)
+    expect(result.current.starts[PANE]).toMatchObject({
+      phase: 'starting',
+      first: 'fix the bug',
+      queued: false,
+    })
+  })
+
+  it('stays, as ready, while the agent asks at start', async () => {
+    postReply = tookPrompt
+    const { result } = setup()
+    await begin(result, 'claude', text)
+    getReplies = [{ status: 200, body: { kind: 'claude', state: 'blocked' } }]
+    await poll()
+    await settle()
+    expect(result.current.starts[PANE]).toMatchObject({
+      phase: 'ready',
+      first: 'fix the bug',
+    })
+    // Not read yet: declined, the agent quits and the message comes back
+    expect(result.current.starts[PANE].pending).toEqual(text)
+  })
+
+  it('puts the message back when another agent than the one started shows up', async () => {
+    postReply = tookPrompt
+    const { result } = setup()
+    await begin(result, 'claude', text)
+    getReplies = [{ status: 200, body: { kind: 'codex', state: 'ready' } }]
+    await poll()
+    expect(result.current.starts[PANE]).toMatchObject({
+      kind: 'codex',
+      phase: 'ready',
+    })
+    expect(result.current.starts[PANE].first).toBeUndefined()
+    expect(loadDraft(PANE)).toBe('fix the bug')
+  })
+
+  it('never puts back an image whose number an image attached meanwhile took', async () => {
+    const { result } = setup()
+    const images = renderHook(() => useChatAttachments(PANE, () => {}))
+    await begin(result, 'claude', withImage)
+    act(() => {
+      images.result.current.add(new File(['x'], 'b.png', { type: 'image/png' }))
+    })
+    getReplies = [{ status: 200, body: { kind: 'claude', state: 'exited' } }]
+    await poll()
+    expect(images.result.current.items.map((a) => a.key)).not.toContain(7)
+  })
+
+  it('puts the message and its images back when the agent does not start', async () => {
+    saveDraft(PANE, 'later')
+    const { result } = setup()
+    const images = renderHook(() => useChatAttachments(PANE, () => {}))
+    await begin(result, 'claude', withImage)
+    getReplies = [{ status: 200, body: { kind: 'claude', state: 'exited' } }]
+    await poll()
+    expect(result.current.starts[PANE]).toBeUndefined()
+    expect(loadDraft(PANE)).toBe('[Image #1] look\n\nlater')
+    expect(images.result.current.items).toEqual([image])
+  })
+
+  it('puts it back when the start can no longer be followed', async () => {
+    postReply = tookPrompt
+    const { result } = setup()
+    await begin(result, 'claude', text)
+    getReplies = [{ status: 404, body: { code: 'no_start', error: 'x' } }]
+    await poll()
+    expect(result.current.starts[PANE].phase).toBe('failed')
+    expect(loadDraft(PANE)).toBe('fix the bug')
+  })
+
+  it('puts a queued message back when its agent quits or never shows', async () => {
+    const { result, snapshot } = setup()
+    await begin(result, 'claude', withImage)
+    getReplies = [{ status: 200, body: { kind: 'claude', state: 'ready' } }]
+    await poll()
+    snapshot(PANE)
+    expect(result.current.starts[PANE].seen).toBe(true)
+    snapshot()
+    expect(result.current.starts[PANE]).toBeUndefined()
+    expect(loadDraft(PANE)).toBe('[Image #1] look')
+    // Never seen
+    saveDraft(PANE, '')
+    await begin(result, 'claude', withImage)
+    getReplies = [{ status: 200, body: { kind: 'claude', state: 'ready' } }]
+    await poll()
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(READY_UNSEEN_MS)
+    })
+    expect(result.current.starts[PANE]).toBeUndefined()
+    expect(loadDraft(PANE)).toBe('[Image #1] look')
+  })
+
+  it('forgets the message once the conversation shows it', async () => {
+    postReply = tookPrompt
+    const { result } = setup()
+    await begin(result, 'claude', text)
+    act(() => result.current.clearFirst(PANE))
+    expect(result.current.starts[PANE]).toMatchObject({ phase: 'starting' })
+    expect(result.current.starts[PANE].first).toBeUndefined()
+    const before = result.current.starts
+    act(() => result.current.clearFirst(PANE))
+    act(() => result.current.clearFirst('w9:p9'))
+    expect(result.current.starts).toBe(before)
   })
 })

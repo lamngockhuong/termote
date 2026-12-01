@@ -18,6 +18,8 @@ export default {
   'chat.view.noAgent': 'Không có agent nào đang chạy trong pane này.',
   'chat.view.codexStarted':
     'Codex đang chạy. Hãy gõ tin nhắn đầu tiên trong terminal; các tin nhắn sau sẽ hiện trong Chat.',
+  'chat.view.inTerminal':
+    '{agent} đang chạy, nhưng shell của pane này không chuyển được tin nhắn của bạn cho nó. Hãy gửi tin nhắn trong terminal; các tin nhắn sau sẽ hiện trong Chat.',
   'chat.view.starting': 'Đang khởi động {agent}…',
   'chat.view.switching': 'Chờ một chút…',
   'chat.view.outside': 'File này nằm ngoài thư mục của pane',
@@ -33,6 +35,11 @@ export default {
   'chat.view.scrollToBottom': 'Cuộn xuống cuối',
   'chat.start.title': 'Khởi động một agent trong pane này',
   'chat.start.starting': 'Đang khởi động {agent}…',
+  'chat.start.lead':
+    'Tin nhắn đầu tiên của bạn sẽ khởi động {agent} trong pane này.',
+  'chat.start.agent': 'Agent',
+  'chat.start.placeholder': 'Tin nhắn gửi {agent}',
+  'chat.start.noImages': '{agent} chỉ nhận ảnh từ tin nhắn thứ hai trở đi',
   'chat.input.readOnly': 'Chỉ đọc',
 
   'chat.message.image': 'ảnh: {where}',
