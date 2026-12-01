@@ -635,7 +635,13 @@ function PaneFiles({
   const [focusPanel, setFocusPanel] = useState(0)
   useFilesFocusRequest(paneId, (target) => {
     if (target === 'search') showSearch()
-    else setFocusPanel((n) => n + 1)
+    else if (target === 'file') setFocusPanel((n) => n + 1)
+    else {
+      // A name the Chat found in several places: the file search lists them
+      f.activate(null)
+      setPane('files')
+      setQuery(target.find)
+    }
   })
   useEffect(() => {
     if (focusPanel) panelRef.current?.focus()

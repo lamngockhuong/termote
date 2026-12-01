@@ -999,6 +999,29 @@ describe('FilesView content search', () => {
     expect(screen.getByRole('tree')).toBeInTheDocument()
   })
 
+  it('lists the files of a name the Chat found in several places', async () => {
+    mockFind.mockResolvedValue({
+      root: '/home/kim/app',
+      isRepo: true,
+      results: [
+        { path: 'src/a.ts', ignored: false, sensitive: false },
+        { path: 'lib/a.ts', ignored: false, sensitive: false },
+      ],
+      truncated: false,
+      incomplete: false,
+    })
+    await show()
+    // From the content search, a file open: the file search, holding it
+    fireEvent.click(screen.getByRole('radio', { name: 'Search' }))
+    act(() => requestFilesFocus('%1', { find: 'a.ts:12' }))
+    expect(screen.getByRole('searchbox', { name: 'Find a file' })).toHaveValue(
+      'a.ts:12',
+    )
+    expect(
+      await screen.findAllByRole('button', { name: /a\.ts/ }),
+    ).toHaveLength(2)
+  })
+
   it('a refresh with a content query searches again with fresh', async () => {
     await show()
     fireEvent.click(screen.getByRole('radio', { name: 'Search' }))

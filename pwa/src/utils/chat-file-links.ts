@@ -70,8 +70,10 @@ export function parseFileRef(text: string, link = false): FileRef | null {
   // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what it refuses
   if (!s || /[\0-\x1f]/.test(s)) return null
   if (!link) {
-    if (NOT_A_PATH.test(s)) return null
-    if (!/[\\/]/.test(s) || !/[A-Za-z_]/.test(s)) return null
+    if (NOT_A_PATH.test(s) || !/[A-Za-z_]/.test(s)) return null
+    // A name alone ("menu.tsx:12") is a file by its extension; the Files
+    // view finds where it is (followPathInFiles)
+    if (!/[\\/]/.test(s)) return isFileName(s) ? ref(s, line, marks) : null
     const parts = s
       .replace(/^[A-Za-z]:/, '')
       .split(/[\\/]/)
@@ -82,8 +84,23 @@ export function parseFileRef(text: string, link = false): FileRef | null {
     const deep = ABSOLUTE.test(s) && parts.length > 1
     if (!named && !deep && !/^\.\.?[\\/]/.test(s) && !line) return null
   }
-  return { path: s, ...(line && { line }), ...(marks && { marks }) }
+  return ref(s, line, marks)
 }
+
+const ref = (path: string, line?: number, marks?: LineMark[]): FileRef => ({
+  path,
+  ...(line && { line }),
+  ...(marks && { marks }),
+})
+
+// The extensions of the files an agent names alone: code, docs, config.
+// Code it names the same way ("window.location", "os.Root") and hosts
+// ("example.com") end otherwise.
+const FILE_EXT =
+  /^[\w@+-][\w.@+-]*\.(?:[cm]?[jt]sx?|go|mod|sum|mdx?|json[c5]?|ya?ml|toml|ini|conf|lock|css|scss|sass|less|html?|xml|svg|py|pyi|rs|rb|php|java|kts?|swift|c|h|cc|cpp|hpp|cs|fs|dart|lua|zig|ex|exs|sh|bash|zsh|fish|ps1|psm1|bat|cmd|sql|graphql|gql|proto|tf|nix|vue|svelte|astro|txt|csv|tsv)$/i
+
+// Whether a name with no directory reads as a file (a bare "README.md")
+export const isFileName = (name: string) => FILE_EXT.test(name)
 
 // A Markdown link's href as a file, or null for a URL, another host or an
 // anchor of the same message

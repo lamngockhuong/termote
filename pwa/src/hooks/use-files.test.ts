@@ -33,9 +33,11 @@ import { type FileEntry, type MuxSnapshot, RequestError } from './use-mux-api'
 
 const mockTree = vi.fn()
 const mockMentioned = vi.fn()
+const mockFind = vi.fn()
 vi.mock('./use-mux-api', async (orig) => ({
   ...(await orig<typeof import('./use-mux-api')>()),
   fetchFilesTree: (...a: unknown[]) => mockTree(...a),
+  findFiles: (...a: unknown[]) => mockFind(...a),
   openMentionedFile: (...a: unknown[]) => mockMentioned(...a),
 }))
 
@@ -58,6 +60,8 @@ beforeEach(() => {
   resetFilesStores()
   mockTree.mockReset()
   mockMentioned.mockReset()
+  mockFind.mockReset()
+  mockFind.mockResolvedValue({ root: '/r', results: [] })
 })
 
 describe('filesError', () => {
@@ -628,6 +632,95 @@ describe('following links', () => {
       expect(r).toBe('outside')
     },
   )
+
+  // What files/find answers for a name: these paths under /r
+  const found = (...paths: string[]) =>
+    mockFind.mockResolvedValue({
+      root: '/r',
+      isRepo: true,
+      results: paths.map((path) => ({
+        path,
+        ignored: false,
+        sensitive: false,
+      })),
+      truncated: false,
+      incomplete: false,
+    })
+
+  it('followPathInFiles finds a name written alone under the root', async () => {
+    inDocs()
+    // A name that only contains it is not the file
+    found('docs/img/a.png', 'docs/img/xa.png')
+    const { result } = renderHook(() => useFiles('%1'))
+    let r = ''
+    await act(async () => {
+      r = await followPathInFiles('%1', 'a.png', 4)
+    })
+    expect(r).toBe('opened')
+    expect(mockFind).toHaveBeenCalledWith(
+      { paneId: '%1' },
+      { q: 'a.png', root: '/r', ignored: false, exclude: [] },
+    )
+    expect(result.current.active).toMatchObject({
+      path: 'docs/img/a.png',
+      line: 4,
+    })
+  })
+
+  it('followPathInFiles lists a name found in several places', async () => {
+    found('docs/img/a.png', 'b/a.png')
+    const onRequest = vi.fn()
+    renderHook(() => useFilesFocusRequest('%1', onRequest))
+    const { result } = renderHook(() => useFiles('%1'))
+    let r = ''
+    await act(async () => {
+      r = await followPathInFiles('%1', 'a.png', 3, [{ from: 3, to: 9 }])
+    })
+    expect(r).toBe('opened')
+    expect(onRequest).toHaveBeenCalledExactlyOnceWith({ find: 'a.png:3-9' })
+    expect(result.current.active).toBeUndefined()
+    await act(() => followPathInFiles('%1', 'a.png'))
+    expect(onRequest).toHaveBeenLastCalledWith({ find: 'a.png' })
+  })
+
+  it('followPathInFiles finds a name in any case on Windows', async () => {
+    mockTree.mockImplementation(async (_p, path: string) => {
+      if (path === '') return tree('', [dir('Docs')], 'C:/r')
+      if (path === 'Docs') return tree('Docs', [file('A.PNG')], 'C:/r')
+      throw new RequestError(404, '', 'x')
+    })
+    mockFind.mockResolvedValue({
+      root: 'C:/r',
+      results: [{ path: 'Docs/A.PNG', ignored: false, sensitive: false }],
+    })
+    const { result } = renderHook(() => useFiles('%1'))
+    let r = ''
+    await act(async () => {
+      r = await followPathInFiles('%1', 'a.png')
+    })
+    expect(r).toBe('opened')
+    expect(result.current.active?.path).toBe('Docs/A.PNG')
+  })
+
+  it('followPathInFiles finds no file of that name', async () => {
+    let r = ''
+    await act(async () => {
+      r = await followPathInFiles('%1', 'nope.md')
+    })
+    expect(r).toBe('missing')
+    // The search failed, or answered for another root
+    mockFind.mockRejectedValueOnce(new Error('offline'))
+    expect(await followPathInFiles('%1', 'nope.md')).toBe('missing')
+    mockFind.mockResolvedValueOnce({
+      root: '/other',
+      results: [{ path: 'nope.md', ignored: false, sensitive: false }],
+    })
+    expect(await followPathInFiles('%1', 'nope.md')).toBe('missing')
+    // A path with a directory is never searched for
+    mockFind.mockClear()
+    expect(await followPathInFiles('%1', 'x/nope.md')).toBe('missing')
+    expect(mockFind).not.toHaveBeenCalled()
+  })
 
   it('followPathInFiles fails when the root cannot be read', async () => {
     mockTree.mockRejectedValueOnce(new Error('offline'))

@@ -10,7 +10,7 @@ import { isAbsolutePath, underRoot } from '../utils/chat-file-links'
 import type { TableOp } from '../utils/csv-edits'
 import type { Delimiter } from '../utils/csv-parse'
 import { isFileEncoding } from '../utils/file-encoding'
-import type { LineMark } from '../utils/file-position'
+import { formatMarks, type LineMark } from '../utils/file-position'
 import {
   closeTab,
   moveTab,
@@ -54,6 +54,7 @@ import {
   type FilesTree,
   fetchFilesTree,
   fetchPlaces,
+  findFiles,
   type MentionedFile,
   openMentionedFile,
   RequestError,
@@ -1148,7 +1149,8 @@ export function fileRenamed(
 // content search's shortcut, a file opened from the command palette): the
 // view takes the request when it is shown, or at once when it already is.
 // Once per request, never a counter, so a later mount does not focus.
-export type FilesFocus = 'search' | 'file'
+// find: the file search, holding that query (a name and maybe ":line")
+export type FilesFocus = 'search' | 'file' | { find: string }
 const focusRequests = new Map<string, FilesFocus>()
 const focusListeners = new Set<() => void>()
 
@@ -1233,15 +1235,58 @@ export async function followPathInFiles(
   store.switchTo(undefined, here.root)
   const open = (rel: string) =>
     store.follow({ path: rel }, 0, { fresh: true, line, marks })
+  let result: FollowResult | 'outside'
   if (isAbsolutePath(path) || !here.dir) {
     const rel = underRoot(path, here.root)
-    return rel === null ? 'outside' : open(rel)
+    result = rel === null ? 'outside' : await open(rel)
+  } else {
+    const fromDir = underRoot(`${here.dir}/${path}`, here.root)
+    const fromRoot = underRoot(path, here.root)
+    result = fromDir === null ? 'outside' : await open(fromDir)
+    if (result === 'missing' || result === 'outside')
+      result = fromRoot === null ? result : await open(fromRoot)
   }
-  const fromDir = underRoot(`${here.dir}/${path}`, here.root)
-  const fromRoot = underRoot(path, here.root)
-  const result = fromDir === null ? 'outside' : await open(fromDir)
-  if (result !== 'missing' && result !== 'outside') return result
-  return fromRoot === null ? result : open(fromRoot)
+  if (result !== 'missing' || /[\\/]/.test(path)) return result
+  return (await findByName(paneId, here.root, path, line, marks)) ?? result
+}
+
+// A name the agent wrote alone ("menu.tsx:12") that is neither in the pane's
+// directory nor at its root: the one file of that name under the root,
+// opened; with several, the file search shows them, the line kept in its
+// query ('opened': the Files view is where to look). null: none, or the
+// search failed.
+async function findByName(
+  paneId: string,
+  root: string,
+  name: string,
+  line?: number,
+  marks?: LineMark[],
+): Promise<FollowResult | null> {
+  let paths: string[]
+  try {
+    const found = await findFiles(
+      { paneId },
+      { q: name, root, ignored: false, exclude: [] },
+    )
+    if (found.root !== root) return null
+    // Windows: a drive in the root, and names that differ only in case
+    const fold = (s: string) => (/^[A-Za-z]:/.test(root) ? s.toLowerCase() : s)
+    paths = found.results
+      .map((r) => r.path)
+      .filter((p) => fold(p.slice(p.lastIndexOf('/') + 1)) === fold(name))
+  } catch {
+    return null
+  }
+  if (paths.length === 1)
+    return storeFor(paneId).follow({ path: paths[0] }, 0, {
+      fresh: true,
+      line,
+      marks,
+    })
+  if (paths.length === 0) return null
+  const at = marks?.length ? formatMarks(marks) : line
+  requestFilesFocus(paneId, { find: at ? `${name}:${at}` : name })
+  return 'opened'
 }
 
 // Opens a file the agent of paneId named outside the pane's folder (path,
