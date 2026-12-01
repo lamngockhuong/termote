@@ -7093,6 +7093,28 @@ describe('App views, view-only and deep links', () => {
       expect(window.location.hash).toBe('#/s/w1/w1%3At1/w1%3At1%3Ap1')
     })
 
+    it('opened again while it shows, its address stays as it is', async () => {
+      render(<App />)
+      const button = await screen.findByRole('button', { name: 'SBOverview' })
+      fireEvent.click(button)
+      await screen.findByRole('region', { name: 'Agents' })
+      await waitFor(() => expect(window.location.hash).toBe('#/overview'))
+      const entries = window.history.length
+      const hashChange = vi.fn()
+      window.addEventListener('hashchange', hashChange)
+      try {
+        fireEvent.click(button)
+        // A hash change would come as a task of its own
+        await act(() => new Promise((r) => setTimeout(r, 0)))
+      } finally {
+        window.removeEventListener('hashchange', hashChange)
+      }
+      expect(hashChange).not.toHaveBeenCalled()
+      expect(window.history.length).toBe(entries)
+      expect(window.location.hash).toBe('#/overview')
+      expect(overview()).toBeInTheDocument()
+    })
+
     it('opens when the session list arrives before its hashchange', async () => {
       mockSessions({ isReady: false })
       const { rerender } = render(<App />)

@@ -497,6 +497,13 @@ export default defineConfig(({ mode }) => {
       environment: 'jsdom',
       globals: true,
       setupFiles: './src/test-setup.ts',
+      // On a loaded machine (the Go suite or another worktree's run beside
+      // this one) a test that loads a grammar, a workbook or a lazy view
+      // takes several times its usual time. A passing test never waits for
+      // these limits; only a failing one is reported later. The waits of
+      // Testing Library are raised to match in test-setup.ts.
+      testTimeout: 20_000,
+      hookTimeout: 20_000,
       // Vitest blanks CSS imports; theme-tokens.test.ts reads index.css as text.
       css: { include: [/src\/index\.css/] },
       exclude: ['e2e/**', 'node_modules/**'],

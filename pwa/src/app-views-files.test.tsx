@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import { Suspense } from 'react'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import {
   APP_VIEWS,
   availableViews,
@@ -42,6 +42,16 @@ const ids = (ctx: ViewContext) =>
   availableViews(APP_VIEWS, ctx).map((v) => v.id)
 
 describe('files and changes views', () => {
+  // Vite transforms a view's modules the first time they are imported,
+  // seconds on a loaded machine: done here, under the hook's limit, so the
+  // tests below wait only for the lazy view to render
+  beforeAll(() =>
+    Promise.all([
+      import('./components/files-view'),
+      import('./components/changes-view'),
+    ]),
+  )
+
   it('are offered when the backend reports a pane directory, in the side panel', () => {
     expect(ids(pane(true))).toEqual([
       'terminal',
