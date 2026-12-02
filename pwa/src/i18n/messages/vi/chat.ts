@@ -72,7 +72,7 @@ export default {
   'chat.tool.artifactCreated': 'Đã tạo',
   'chat.tool.artifactUpdated': 'Đã cập nhật',
   'chat.tool.artifactVersion': 'Phiên bản {version}',
-  'chat.tool.skillInvoked': 'Đã kích hoạt skill',
+  'chat.tool.skillInvoked': 'Đã gọi skill',
   'chat.diff.none': 'Không thay đổi',
   'chat.diff.added_one': 'Thêm {count} dòng',
   'chat.diff.added_other': 'Thêm {count} dòng',
@@ -94,10 +94,10 @@ export default {
   'chat.run.earlier_other': '{count} bước trước · {summary}',
   'chat.run.earlierSteps': 'Các bước trước · {summary}',
   'chat.run.failed': '{count} lỗi',
-  'chat.run.working': 'Đang làm…',
-  'chat.run.workedFor': 'Đã làm trong {duration}',
+  'chat.run.working': 'Đang làm việc…',
+  'chat.run.workedFor': 'Đã làm việc {duration}',
   'chat.run.needsYou': 'Cần bạn',
-  'chat.run.worked': 'Đã làm',
+  'chat.run.worked': 'Đã làm việc',
   'chat.step.ran': 'Đã chạy {command}',
   'chat.step.failed': 'lỗi',
 
@@ -300,9 +300,9 @@ export default {
     'Chạy nội dung này như lệnh shell trong {agent}?',
   'chat.composer.hasDraft':
     'Chưa gửi: ô nhập trong terminal đang có “{draft}”. Hãy gửi hoặc xóa nó trong terminal.',
-  'chat.composer.sendDraft': 'Gửi nó',
+  'chat.composer.sendDraft': 'Gửi luôn',
   'chat.composer.draftSent':
-    'Đã gửi nội dung trong terminal. Tin nhắn của bạn vẫn còn đây, gửi khi bạn muốn.',
+    'Đã gửi nội dung có sẵn trong terminal. Tin nhắn của bạn vẫn giữ ở đây, gửi lúc nào cũng được.',
   'chat.composer.replaceDraft': 'Xóa bản nháp rồi gửi',
   'chat.composer.queued': 'Đã đưa vào hàng chờ: {agent} sẽ đọc khi rảnh.',
   'chat.composer.asks': '{agent} hỏi: {title}',
@@ -360,7 +360,7 @@ export default {
     'Nếu không trả lời sớm, Claude Code sẽ tự chặn yêu cầu này.',
   'chat.prompt.cancelEsc': 'Hủy (Esc)',
   'chat.prompt.trustConfirm':
-    '“{option}”: khi đã tin cậy, {agent} sẽ chạy những gì được thiết lập ở đây (cấu hình của thư mục, các hook) mà không hỏi lại, kể cả ngoài sandbox. Tin cậy chứ?',
+    '“{option}”: khi đã tin cậy, {agent} sẽ chạy những gì được thiết lập ở đây (cấu hình của thư mục, các hook) mà không hỏi lại, kể cả ngoài sandbox. Bạn có tin cậy thư mục này không?',
   'chat.prompt.trustYes': 'Có, tin cậy',
   'chat.prompt.trustBack': 'Quay lại',
   'chat.prompt.sent': 'Đã gửi câu trả lời…',

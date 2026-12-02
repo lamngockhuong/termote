@@ -57,7 +57,7 @@ export default {
     'Hiện đủ các phím ngay khi thanh phím hiện ra',
   'settings.keyToolbar': 'Hiện thanh phím',
   'settings.keyToolbarDesc':
-    'Các phím dưới terminal (máy tính). Khi ẩn, chọn chữ, lịch sử lệnh, đính kèm ảnh, ô nhập IME và chế độ copy vẫn có trong bảng lệnh',
+    'Các phím bên dưới terminal (trên máy tính). Khi ẩn đi, các thao tác chọn chữ, lịch sử lệnh, đính kèm ảnh, ô nhập IME và chế độ copy vẫn có trong bảng lệnh',
 
   'settings.font': 'Phông chữ terminal',
   'settings.fontDesc': 'Phông đã cài trên thiết bị này, ví dụ một Nerd Font',
@@ -100,21 +100,21 @@ export default {
   'settings.notify.reload': 'Tải lại trang để bật',
   'settings.notify.desc':
     'Khi có hộp thoại đang chờ hoặc agent vừa xong một lượt. Trên điện thoại, cần cài app trước',
-  'settings.inAppAlerts': 'Báo trong app',
+  'settings.inAppAlerts': 'Thông báo trong app',
   'settings.inAppAlerts.desc':
-    'Hiện một banner khi agent ở pane khác cần bạn lúc bạn đang nhìn app. Tắt thì lúc đó sẽ không có báo nào',
+    'Hiện banner khi agent ở pane khác cần bạn trong lúc bạn đang dùng app. Nếu tắt, lúc đó sẽ không có thông báo nào',
   'settings.notifyDone': 'Khi agent xong một lượt',
   'settings.notifyDone.off': 'Tắt',
   'settings.notifyDone.long': 'Chỉ lượt dài',
-  'settings.notifyDone.always': 'Luôn',
+  'settings.notifyDone.always': 'Luôn báo',
   'settings.notifyDone.desc':
-    'Chỉ lượt dài: lượt agent làm việc từ 1 phút trở lên, không tính lúc chờ bạn trả lời. Không biết độ dài thì vẫn báo',
+    'Chỉ lượt dài: agent làm việc từ 1 phút trở lên, không tính thời gian chờ bạn trả lời. Lượt không rõ độ dài vẫn được báo',
   'settings.appBadge': 'Số đếm trên biểu tượng app',
   'settings.appBadgeDesc':
     'App đã cài hiện số agent đang chờ bạn: đang bị chặn, hoặc đã xong một lượt mà chưa ai xem',
   'settings.pageTitle': 'Tên tab trong tiêu đề trang',
   'settings.pageTitleDesc':
-    'Tab trình duyệt và cửa sổ app hiện tên tab đang mở, thêm ● ở đầu khi có agent đang chờ bạn. Tắt đi thì tên tab không lọt vào lịch sử trình duyệt',
+    'Tab trình duyệt và cửa sổ app hiện tên tab đang mở, thêm ● ở đầu khi có agent đang chờ bạn. Nếu tắt, tên tab sẽ không lọt vào lịch sử trình duyệt',
   'settings.stuck': 'Agent bị kẹt',
   'settings.stuckDesc':
     'Trang tổng quan đánh dấu agent đang chạy mà im lặng quá {minutes} phút',
@@ -134,24 +134,24 @@ export default {
   'settings.planLimits.remaining': 'Còn lại',
   'settings.planLimitsWindow': 'Giới hạn ở sidebar',
   'settings.planLimitsWindowDesc':
-    'Cửa sổ giới hạn mà chip ở chân sidebar hiện',
+    'Chip ở chân sidebar hiện giới hạn theo phiên hay theo tuần',
   'settings.planLimitsWindow.weekly': 'Tuần',
   'settings.planLimitsWindow.session': 'Phiên',
-  'settings.planLimitsRead': 'Đọc đăng nhập để lấy giới hạn',
+  'settings.planLimitsRead': 'Đọc thông tin đăng nhập để lấy giới hạn',
   'settings.planLimitsReadDesc':
-    'termote đọc token đăng nhập của Claude Code và Codex trên máy chạy server rồi hỏi API usage của từng nhà cung cấp. Tắt cho tới khi bạn bật.',
+    'termote đọc token đăng nhập của Claude Code và Codex trên máy chạy server rồi hỏi API usage của từng nhà cung cấp. Mặc định tắt, chỉ chạy khi bạn bật.',
   'settings.planLimitsFullOnly':
     'Chỉ thiết bị có toàn quyền mới đổi được mục này',
   'settings.planLimitsStatusline': 'Đọc giới hạn của Claude từ status line',
   'settings.planLimitsStatuslineDesc':
-    'Không đọc đăng nhập nào: termote làm status line của Claude Code, vẫn chạy status line của bạn như cũ và lấy giới hạn mà Claude Code truyền vào.',
+    'Không đọc thông tin đăng nhập nào: termote đóng vai status line của Claude Code, vẫn chạy status line của bạn như cũ và lấy giới hạn mà Claude Code truyền vào.',
   'settings.planLimitsStatusline.native_only':
     'Chỉ server chạy native mới nhận được status line, container thì không',
   'settings.planLimitsStatusline.unstable_install':
     'Chỉ termote cài bằng trình cài đặt hoặc Homebrew mới làm status line được, bản checkout thì không',
   'settings.planLimitsStatusline.unavailable': 'Server này không hỗ trợ',
   'settings.planLimitsStatusline.changed':
-    'Không khôi phục ở {name}: status line đã bị đổi sau khi termote đặt',
+    'Chưa khôi phục ở {name}: status line đã bị sửa sau khi termote đặt',
   'settings.planLimitsStatusline.lastAt': 'Lần báo gần nhất {ago}',
   'settings.planLimitsDocs': 'termote đọc những gì, và rủi ro',
   'settings.planLimitsConsent.title':
@@ -164,12 +164,12 @@ export default {
   'settings.planLimitsConsent.risk.server':
     'Ai chiếm được server termote, hoặc tài khoản đang chạy nó, cũng dùng được các token này.',
   'settings.planLimitsConsent.risk.api':
-    'Các API này không công khai: chúng có thể đổi bất kỳ lúc nào, hoặc trái điều khoản của nhà cung cấp.',
+    'Các API này không công khai: chúng có thể đổi bất kỳ lúc nào, và việc dùng chúng có thể trái điều khoản của nhà cung cấp.',
   'settings.planLimitsConsent.risk.keychain':
     'Trên macOS, chọn "Always Allow" trong Keychain sẽ cho mọi chương trình của bạn đọc token mà không hỏi: hãy chọn "Allow", hoặc dùng status line.',
   'settings.planLimitsConsent.risk.panes':
     'Thư mục do agent trong pane khai báo chỉ được đọc sau khi bạn đồng ý riêng cho nó.',
-  'settings.planLimitsConsent.confirm': 'Đọc đăng nhập',
+  'settings.planLimitsConsent.confirm': 'Cho phép đọc',
   'settings.planLimitsStatuslineConfirm.title':
     'Đặt termote làm status line của Claude Code?',
   'settings.planLimitsStatuslineConfirm.body':

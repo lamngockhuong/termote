@@ -185,32 +185,32 @@ export default {
   'jobs.grant.revokeName': 'Thu hồi ủy quyền {label}',
   'jobs.grant.revokeTitle': 'Thu hồi ủy quyền này?',
   'jobs.envConfirm.note_other':
-    'Lần dọn orchestrator yêu cầu đang chờ bạn: xóa worktree sẽ xóa {count} file .env mà git bỏ qua, không giống bản ở main checkout',
+    'Lượt dọn dẹp do orchestrator yêu cầu đang chờ bạn: xóa worktree sẽ xóa {count} file .env bị git bỏ qua và khác với bản ở checkout chính',
   'jobs.envConfirm.review': 'Xem các file',
   'jobs.envConfirm.dismiss': 'Bỏ qua',
   'jobs.envConfirm.title': 'Xóa các file này cùng worktree?',
   'jobs.envConfirm.body':
-    'Các file sẽ bị xóa hẳn cùng worktree, và việc được dọn như orchestrator yêu cầu. Hãy lưu lại file nào bạn còn cần trước.',
+    'Các file sẽ bị xóa hẳn cùng worktree, và việc sẽ được dọn dẹp theo yêu cầu của orchestrator. File nào còn cần, hãy lưu lại trước.',
   'jobs.envConfirm.confirm': 'Xóa và dọn',
-  'jobs.envConfirm.done': 'Đã dọn việc này',
+  'jobs.envConfirm.done': 'Đã dọn dẹp xong việc này',
   'jobs.envConfirm.failed': 'Không dọn được việc này',
   'jobs.envConfirm.noGrant':
     'Hãy xác nhận trong ứng dụng đã đăng nhập bằng mật khẩu hoặc thiết bị đã ghép',
   'jobs.envConfirm.tabsNote_one':
-    'Lần dọn orchestrator yêu cầu đang chờ bạn: xóa worktree sẽ đóng {count} tab khác trong workspace của nó, là một shell đang chờ ở dấu nhắc',
+    'Lượt dọn dẹp do orchestrator yêu cầu đang chờ bạn: xóa worktree sẽ đóng {count} tab khác trong workspace của nó (một shell đang chờ ở dấu nhắc)',
   'jobs.envConfirm.tabsNote_other':
-    'Lần dọn orchestrator yêu cầu đang chờ bạn: xóa worktree sẽ đóng {count} tab khác trong workspace của nó, đều là shell đang chờ ở dấu nhắc',
+    'Lượt dọn dẹp do orchestrator yêu cầu đang chờ bạn: xóa worktree sẽ đóng {count} tab khác trong workspace của nó (đều là shell đang chờ ở dấu nhắc)',
   'jobs.envConfirm.alsoFiles_one':
-    'Lần dọn này cũng xóa {count} file .env mà git bỏ qua, không giống bản ở main checkout',
+    'Lượt dọn dẹp này cũng xóa {count} file .env bị git bỏ qua và khác với bản ở checkout chính',
   'jobs.envConfirm.alsoFiles_other':
-    'Lần dọn này cũng xóa {count} file .env mà git bỏ qua, không giống bản ở main checkout',
+    'Lượt dọn dẹp này cũng xóa {count} file .env bị git bỏ qua và khác với bản ở checkout chính',
   'jobs.envConfirm.reviewTabs': 'Xem các tab',
   'jobs.envConfirm.reviewBoth': 'Xem các tab và file',
   'jobs.envConfirm.tabsTitle': 'Đóng các tab này cùng worktree?',
   'jobs.envConfirm.bothTitle':
     'Đóng các tab này và xóa các file này cùng worktree?',
   'jobs.envConfirm.tabsBody':
-    'Mỗi tab chỉ là một shell đang chờ ở dấu nhắc: đóng nó chỉ mất những gì nó đã in ra. Từng tab được kiểm tra lại ngay trước khi đóng, và lần dọn dừng ở tab nào lúc đó đang chạy chương trình.',
+    'Mỗi tab chỉ là một shell đang chờ ở dấu nhắc: đóng nó chỉ mất những gì nó đã in ra. Từng tab được kiểm tra lại ngay trước khi đóng; nếu lúc đó tab nào đang chạy chương trình thì việc dọn dẹp dừng lại.',
   'jobs.envConfirm.closeConfirm': 'Đóng và dọn',
   'jobs.grant.revoked': 'Đã thu hồi ủy quyền',
   'jobs.grant.new': 'Ủy quyền mới',
@@ -322,7 +322,7 @@ export default {
   'jobs.asks.less': 'Chỉ hiện câu đầu',
   'jobs.asks.scrollMore': 'Cuộn xuống các câu bên dưới',
   'jobs.asks.hide': 'Ẩn tạm',
-  'jobs.asks.show_other': 'Hiện {count} câu',
+  'jobs.asks.show_other': 'Hiện {count} câu hỏi',
   'jobs.setup.open': 'Kế hoạch được lập thế nào',
   'jobs.setup.title': 'Để agent lập kế hoạch',
   'jobs.setup.intro':

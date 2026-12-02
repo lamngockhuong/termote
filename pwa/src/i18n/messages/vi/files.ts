@@ -446,7 +446,7 @@ export default {
   'files.drawing.libraryOnly':
     'Chỉ thư viện được lưu: những gì bạn vẽ trên canvas thì không',
   'files.drawing.writeFailed':
-    'Chưa ghi được thay đổi này của bản vẽ: vẽ tiếp để thử lại',
+    'Chưa lưu được thay đổi vừa rồi của bản vẽ: cứ vẽ tiếp để thử lại',
   'files.drawing.pngReadOnly':
     'Bản vẽ PNG chỉ để xem: muốn sửa, hãy mở file .excalidraw hoặc .excalidraw.svg',
   'files.viewer.closeTab': 'Đóng tab',
