@@ -153,6 +153,21 @@ export function checkWorktreeSetup(
   return out
 }
 
+// A command that installs packages into node_modules: pnpm, npm or bun
+// install (i, ci, add), yarn with nothing, flags, install or add after it
+const INSTALL_COMMAND =
+  /(?:^|[\s;&|(])(?:(?:pnpm|npm|bun)\s+(?:install|i|ci|add)|yarn\s+(?:install|add)|yarn(?=\s+-|\s*(?:$|[;&|)])))(?=$|[\s;&|)])/
+
+// The linked items a setup command is known to write into: a node_modules
+// folder, while a command installs packages. Through the link the install
+// changes the main checkout's own, so the form says so (it never blocks).
+export function linksWrittenBySetup(
+  c: Pick<WorktreeSetupConfig, 'symlink' | 'setup'>,
+): string[] {
+  if (!c.setup.some((s) => INSTALL_COMMAND.test(s))) return []
+  return c.symlink.filter((p) => p.split('/').at(-1) === 'node_modules')
+}
+
 // The milliseconds a repository's teardown may add to a remove: its
 // timeout when it has teardown commands, else none
 export function teardownMs(entry: WorktreeSetupView | null): number {

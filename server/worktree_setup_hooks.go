@@ -73,6 +73,22 @@ func (s *worktreeSetup) entry(repo setupRepo) *worktreeSetupEntry {
 	return e
 }
 
+// symlinks is the symlink list of the setup of the repository whose main
+// checkout is main, nil for none.
+func (s *worktreeSetup) symlinks(main string) []string {
+	if s == nil || s.store == nil {
+		return nil
+	}
+	key, err := worktreeSetupKey(main)
+	if err != nil {
+		return nil
+	}
+	if e, _ := s.store.get(key); e != nil {
+		return e.Symlink
+	}
+	return nil
+}
+
 // startSetup copies and links into the worktree at wt (before it returns:
 // the caller holds the worktree slot) and starts the setup commands in the
 // background. nil without a setup for the repository.

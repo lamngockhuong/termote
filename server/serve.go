@@ -718,7 +718,7 @@ func buildServerWith(cfg serveConfig, m Mux) (http.Handler, *streamHub, *pushSto
 	if agent.setup != nil && agent.jobs != nil {
 		agent.setup.runs.setOnChange(agent.setupRunChanged)
 	}
-	registerWorktreeRoutes(mux, m, agent.wm, files.git, allowed, agent.worktreeSlot, agent.setup)
+	registerWorktreeRoutes(mux, m, agent.wm, files.roots, allowed, agent.worktreeSlot, agent.setup)
 	registerWorktreeSetupRoutes(mux, &worktreeSetupAPI{m: m, wm: agent.wm, git: files.git, allowed: allowed,
 		slot: agent.worktreeSlot, setup: agent.setup, proposals: agent.setupProposals})
 	// Streams forwarded to machines have a hub of their own (they never push

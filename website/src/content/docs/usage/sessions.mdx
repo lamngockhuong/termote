@@ -619,7 +619,12 @@ from the PWA or from `termote agents start --worktree`, on every backend:
 - **Symlink** lists folders or files linked from the worktree to the main checkout instead of
   copied (a shared data folder, a cache). An agent working in the worktree can then change the main
   checkout's files through it. On Windows a folder gets a junction; a file symlink needs Developer
-  Mode, and is reported when Windows refuses it.
+  Mode, and is reported when Windows refuses it. When a setup command installs packages (`pnpm`,
+  `npm`, `bun` or `yarn install`) and `node_modules` is linked, the form warns: the install then changes
+  the main checkout's dependencies to the new branch's. With pnpm's shared store an install in each
+  worktree is cheap, so leaving `node_modules` unlinked is usually better. Removing the worktree (from the
+  PWA or the orchestrator's cleanup) does not count a link the setup made as an untracked change,
+  and removes the link, never its target, before it removes the worktree.
 - **Setup commands** run in the new worktree, one after another, once its files are copied:
   `/bin/sh -c` on Linux and macOS, Windows PowerShell on Windows. The first one that fails stops the
   rest. They get `WORKTREE_BRANCH`, `WORKTREE_PATH`, `WORKTREE_NAME`, `WORKTREE_SLUG` (the branch with

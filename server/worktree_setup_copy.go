@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"log"
 	"os"
 	"path/filepath"
 	"strings"
@@ -241,4 +242,83 @@ func linkSetupItem(realMain, wt string, dst *os.Root, item string) setupItemResu
 		return refusedItem(item, reason)
 	}
 	return setupItemResult{Item: item, State: "linked"}
+}
+
+// heldSetupLinks is the items of a setup's symlink list that are, in the
+// worktree at wt, still the link the setup makes: every folder on the way
+// a real folder, the item itself a symlink (a junction on Windows) leading
+// to the main checkout's own item, which stays inside the main checkout.
+// A remove of the worktree loses nothing with such a link (git never
+// follows it), so job finish leaves it out of the dirty check and unlinks
+// it before the remove.
+func heldSetupLinks(main, wt string, items []string) []string {
+	if len(items) == 0 {
+		return nil
+	}
+	realMain, err := filepath.EvalSymlinks(main)
+	if err != nil {
+		return nil
+	}
+	root, err := os.OpenRoot(wt)
+	if err != nil {
+		return nil
+	}
+	defer root.Close()
+	var out []string
+	for _, it := range items {
+		if setupLinkHeld(realMain, wt, root, it) {
+			out = append(out, it)
+		}
+	}
+	return out
+}
+
+func setupLinkHeld(realMain, wt string, root *os.Root, item string) bool {
+	if setupItemProblem(item) != "" {
+		return false
+	}
+	rel := filepath.FromSlash(item)
+	parts := strings.Split(rel, string(filepath.Separator))
+	for i := range parts {
+		fi, err := root.Lstat(filepath.Join(parts[:i+1]...))
+		switch {
+		case err != nil:
+			return false
+		case i < len(parts)-1 && (!fi.IsDir() || fi.Mode()&(fs.ModeSymlink|fs.ModeIrregular) != 0):
+			return false
+		case i == len(parts)-1 && fi.Mode()&(fs.ModeSymlink|fs.ModeIrregular) == 0:
+			return false
+		}
+	}
+	real, err := filepath.EvalSymlinks(filepath.Join(realMain, rel))
+	if err != nil || !underDir(realMain, real) {
+		return false
+	}
+	want, err := os.Stat(real)
+	if err != nil {
+		return false
+	}
+	got, err := os.Stat(filepath.Join(wt, rel))
+	return err == nil && os.SameFile(got, want)
+}
+
+// unlinkSetupLinks removes from the worktree at wt each of items that is
+// still the setup's link (heldSetupLinks), the link only, never what it
+// leads to. A link it cannot remove stays, for the remove's own dirty
+// check to refuse.
+func unlinkSetupLinks(main, wt string, items []string) {
+	held := heldSetupLinks(main, wt, items)
+	if len(held) == 0 {
+		return
+	}
+	root, err := os.OpenRoot(wt)
+	if err != nil {
+		return
+	}
+	defer root.Close()
+	for _, it := range held {
+		if err := root.Remove(filepath.FromSlash(it)); err != nil {
+			log.Printf("worktree setup: unlink %s in %s: %v", plainText(it), filepath.Base(wt), err)
+		}
+	}
 }

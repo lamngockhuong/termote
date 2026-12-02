@@ -476,7 +476,11 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   whose group is the id is linked with that path and branch → 409 `changed` (`not_linked` for the
   repo's own). With the worktree setup on, the same check runs once before the slot too, and only a
   worktree that passes it gets its teardown (out of the slot, Worktree setup below); the check under
-  the slot still decides the remove. Codes: `unknown_group`, `not_found`, `not_git`, `linked_source`, `not_linked`,
+  the slot still decides the remove. Without `force`, once that check passes, the links the
+  repository's setup made there (`heldSetupLinks`, the worktree's path as the list names it, never
+  the body's alone) are unlinked through the worktree's `os.Root` (`dropSetupLinks`), only when the
+  worktree is clean but for them (`worktreeDirtyExcept`); any other change keeps them, and the
+  remove refuses as `dirty`. Codes: `unknown_group`, `not_found`, `not_git`, `linked_source`, `not_linked`,
   `ambiguous`, `create_failed`, `open_failed`, `dirty` (the PWA asks again, then sends `force`),
   `in_use` (409, git backend on Windows, below), `busy`, `unsupported`, else 500 `worktree_failed`; the backend's or git's message (git's stderr,
   with paths) is logged, never returned. The GET's `branches` come from the files routes'
@@ -634,7 +638,10 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     target is `<main>/<item>` resolved and inside the main checkout (`underDir`); on Windows a folder
     gets a junction (`setJunction`, which opens the folder by path, so every folder above it must
     resolve to the worktree's own first; checked with `isJunction`), a file symlink Windows refuses
-    is reported, never copied instead.
+    is reported, never copied instead. Job finish and the remove without `force` leave such a
+    link out of their dirty check and unlink it before the remove only while it still leads to that
+    item (Finishing a job in agents.md, Worktrees above). The form names a linked `node_modules` while a setup command installs packages
+    (`linksWrittenBySetup`, `pnpm|npm|bun install|i|ci|add`, `yarn`): a hint only, nothing refused.
   - _Commands_ (`worktree_setup_run.go`, `worktree_setup_proc_*.go`): `/bin/sh -c` or Windows
     PowerShell by its absolute path in the system dir (`GetSystemDirectory`, never PATH or the
     worktree) with `-NoProfile -NonInteractive -Command`; the folder is the worktree, stdin

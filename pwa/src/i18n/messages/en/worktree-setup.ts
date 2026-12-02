@@ -46,6 +46,9 @@ export default {
     "Linked to the main checkout's file or folder, e.g. node_modules.",
   'worktree.field.symlinkWarning':
     "An agent working in the worktree can change the main checkout's files through a symlink.",
+  // {items}: the linked node_modules folders, comma-separated
+  'worktree.field.symlinkInstalled':
+    "A setup command installs packages into {items}: through the symlink it changes the main checkout's dependencies to the new branch's. With pnpm's shared store an install in each worktree is cheap, so consider not linking it.",
   'worktree.field.setup': 'Setup commands',
   'worktree.field.setupHelp':
     'Run in order in the new worktree, with a shell. They must be safe to run again: Rerun setup runs them again.',

@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 	"unicode"
 )
@@ -426,6 +427,17 @@ func removeWorktree(ctx context.Context, git *gitRunner, repo gitRepoInfo, path 
 // status never enters a submodule: gitRunner turns off only the filters the
 // repository's own config names, and a submodule's config can define more.
 func worktreeDirty(ctx context.Context, git *gitRunner, repo gitRepoInfo) (bool, error) {
+	return worktreeDirtyExcept(ctx, git, repo, nil)
+}
+
+// worktreeDirtyExcept is worktreeDirty with the untracked paths in links
+// left out: each a symlink (a junction on Windows) the worktree setup made
+// to the main checkout's own item, which the caller checked
+// (heldSetupLinks). git lists such a link as untracked even when the
+// repository ignores the name as a folder (node_modules/), and a remove
+// loses nothing with it. Only an untracked entry that is exactly one of
+// them is left out; a cut list is dirty still.
+func worktreeDirtyExcept(ctx context.Context, git *gitRunner, repo gitRepoInfo, links []string) (bool, error) {
 	if fileExists(filepath.Join(repo.GitDir, "modules")) {
 		return true, nil
 	}
@@ -445,7 +457,24 @@ func worktreeDirty(ctx context.Context, git *gitRunner, repo gitRepoInfo) (bool,
 	if err != nil {
 		return false, err
 	}
-	return truncated || len(out) > 0, nil
+	return truncated || !onlyUntracked(out, links), nil
+}
+
+// onlyUntracked reports whether every entry of `status --porcelain -z`
+// output is an untracked path ("?? <path>") in paths; true for none.
+func onlyUntracked(out []byte, paths []string) bool {
+	// Any other entry ends the check, so a rename's second path is never
+	// read as one.
+	for rec := range bytes.SplitSeq(out, []byte{0}) {
+		if len(rec) == 0 {
+			continue
+		}
+		path, ok := bytes.CutPrefix(rec, []byte("?? "))
+		if !ok || !slices.Contains(paths, string(path)) {
+			return false
+		}
+	}
+	return true
 }
 
 // windowsCheckoutEOL is the -c that reads a Windows checkout's line endings

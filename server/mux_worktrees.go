@@ -179,18 +179,20 @@ type worktreeAPI struct {
 	m       Mux
 	wm      worktreeMux // nil when the backend has none
 	git     *gitRunner
+	roots   *rootResolver
 	allowed hostAllowlist
 	sem     worktreeSlot
 	setup   *worktreeSetup // nil without the worktree setup
 }
 
 // registerWorktreeRoutes mounts the worktree routes. wm is the backend's
-// worktree implementation (worktreeMuxFor), nil for none. git is the files
-// routes' runner (the branch list and the existing-branch check); slot the
+// worktree implementation (worktreeMuxFor), nil for none. rr is the files
+// routes' resolver, its runner the branch list's and the existing-branch
+// check's; slot the
 // one worktree change slot. Patterns carry no method so a wrong one gets a
 // JSON 405.
-func registerWorktreeRoutes(mux *http.ServeMux, m Mux, wm worktreeMux, git *gitRunner, allowed hostAllowlist, slot worktreeSlot, setup *worktreeSetup) {
-	a := &worktreeAPI{m: m, wm: wm, git: git, allowed: allowed, sem: slot, setup: setup}
+func registerWorktreeRoutes(mux *http.ServeMux, m Mux, wm worktreeMux, rr *rootResolver, allowed hostAllowlist, slot worktreeSlot, setup *worktreeSetup) {
+	a := &worktreeAPI{m: m, wm: wm, git: rr.git, roots: rr, allowed: allowed, sem: slot, setup: setup}
 	mux.HandleFunc("/api/mux/worktrees", a.handleWorktrees)
 	mux.HandleFunc("/api/mux/worktrees/open", a.handleOpen)
 	mux.HandleFunc("/api/mux/worktrees/{id}", a.handleRemove)
@@ -505,6 +507,9 @@ func (a *worktreeAPI) handleRemove(w http.ResponseWriter, r *http.Request) {
 	}
 	if err == nil {
 		a.setup.stopSetup(*body.Path)
+		if !*body.Force {
+			a.dropSetupLinks(ctx, list, *body.Path)
+		}
 		err = a.wm.RemoveWorktree(ctx, id, *body.Force)
 	}
 	if err != nil {
@@ -516,6 +521,31 @@ func (a *worktreeAPI) handleRemove(w http.ResponseWriter, r *http.Request) {
 		ans["teardown"] = teardown.ref()
 	}
 	jsonOK(w, ans)
+}
+
+// dropSetupLinks unlinks, from the linked worktree at path (confirmed in
+// list), the links its repository's setup made (heldSetupLinks) when they
+// are all that keeps it from clean: git lists such a link as untracked even
+// where the name is ignored as a folder, and a remove without force would
+// refuse it. A worktree with any other change keeps its links, for the
+// remove to refuse as dirty.
+func (a *worktreeAPI) dropSetupLinks(ctx context.Context, list WorktreeList, path string) {
+	main := mainCheckout(list)
+	if main == "" || a.roots == nil {
+		return
+	}
+	links := heldSetupLinks(main, path, a.setup.symlinks(main))
+	if len(links) == 0 {
+		return
+	}
+	repo, ok, err := repoInfo(ctx, a.roots, path)
+	if err != nil || !ok || !repo.Linked || !sameAllowPath(repo.Top, path) {
+		return
+	}
+	if dirty, err := worktreeDirtyExcept(ctx, a.git, repo, links); err != nil || dirty {
+		return
+	}
+	unlinkSetupLinks(main, path, links)
 }
 
 // confirmed checks that group id still shows the linked checkout at path

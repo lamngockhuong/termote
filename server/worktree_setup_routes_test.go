@@ -53,7 +53,7 @@ func newSetupHarness(t *testing.T) *setupHarness {
 	mux := http.NewServeMux()
 	slot := newWorktreeSlot()
 	git := newGitRunner()
-	registerWorktreeRoutes(mux, f, f, git, hostAllowlist{}, slot, setup)
+	registerWorktreeRoutes(mux, f, f, newRootResolver(git), hostAllowlist{}, slot, setup)
 	api := &worktreeSetupAPI{m: f, wm: f, git: git, allowed: hostAllowlist{}, slot: slot, setup: setup, proposals: newWorktreeSetupProposals()}
 	registerWorktreeSetupRoutes(mux, api)
 	return &setupHarness{t: t, mux: mux, f: f, setup: setup, api: api, repo: repo, wt: wt, made: made}

@@ -388,7 +388,7 @@ func (a *agentAPI) finishCheck(ctx context.Context, j job, in jobFinishInput) (f
 		}
 	}
 	if in.RemoveWorktree {
-		if plan.tree, err = readFinishTree(ctx, a.files.git, a.files.roots, a.home, *j.Worktree); err != nil {
+		if plan.tree, err = readFinishTree(ctx, a.files.git, a.files.roots, a.home, *j.Worktree, a.setup.symlinks); err != nil {
 			return finishPlan{}, err
 		}
 	}
@@ -659,6 +659,10 @@ func (a *agentAPI) finishAct(ctx context.Context, j job, in jobFinishInput, plan
 	}
 	already = in.Close && plan.pane == nil
 	if in.RemoveWorktree {
+		// The setup's own links go first: git lists one as untracked even
+		// where the repository ignores its name as a folder, and the
+		// backend's remove would refuse it as dirty.
+		unlinkSetupLinks(plan.tree.repo.Main, plan.tree.repo.Top, plan.tree.links)
 		var err error
 		if plan.removeGroup != "" {
 			err = a.wm.RemoveWorktree(ctx, plan.removeGroup, false)
