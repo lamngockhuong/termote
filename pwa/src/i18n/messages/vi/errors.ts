@@ -54,7 +54,8 @@ export default {
   'errors.dirty': 'Worktree còn thay đổi chưa commit hoặc chưa theo dõi',
   'errors.draft_changed':
     'Ô nhập trong terminal đã thay đổi từ lúc đó; chưa gửi gì cả',
-  'errors.draft_cli_refused': 'CLI không bao giờ gửi bản nháp của người dùng',
+  'errors.draft_cli_refused':
+    'CLI không bao giờ gửi nội dung người dùng đang gõ dở',
   'errors.draft_not_submitted':
     'Đã nhấn Enter nhưng bản nháp vẫn nằm trong ô nhập. Hãy xem terminal',
   'errors.duplicate_name': 'Có hai mục trùng tên',
@@ -70,9 +71,9 @@ export default {
   'errors.finish_env_changed':
     'Các tab hoặc file .env cần xác nhận đã thay đổi. Hãy xem lại',
   'errors.finish_env_none':
-    'Không còn lần dọn nào chờ xác nhận này. Hãy nhờ orchestrator chạy lại',
+    'Không còn lượt dọn dẹp nào chờ xác nhận này. Hãy nhờ orchestrator chạy lại',
   'errors.finish_env_pwa_only':
-    'Chỉ bạn xác nhận được việc này, trong ứng dụng đã đăng nhập bằng mật khẩu hoặc thiết bị đã ghép',
+    'Chỉ bạn mới xác nhận được việc này, trong app đã đăng nhập bằng mật khẩu hoặc trên thiết bị đã ghép',
   'errors.finish_failed': 'Không dọn được việc này',
   'errors.finish_git_timeout':
     'git đọc worktree quá lâu. Hãy chờ nửa phút rồi thử lại',
@@ -133,7 +134,8 @@ export default {
   'errors.invalid_cwd':
     'Thư mục phải là đường dẫn tuyệt đối hoặc ~/… trên máy host',
   'errors.invalid_direction': 'Hướng không hợp lệ',
-  'errors.invalid_done_mode': 'Lựa chọn báo khi xong lượt không hợp lệ',
+  'errors.invalid_done_mode':
+    'Lựa chọn thông báo khi agent xong lượt không hợp lệ',
   'errors.invalid_endpoint': 'Địa chỉ nhận thông báo không hợp lệ',
   'errors.invalid_exclude': 'Có một tên loại trừ không hợp lệ',
   'errors.invalid_glob': 'Mẫu tên file không hợp lệ',
@@ -243,7 +245,7 @@ export default {
   'errors.setup_running': 'Thiết lập vẫn đang chạy trong worktree này',
   'errors.shell_busy': 'Shell của tab đang bận',
   'errors.shell_refused':
-    'Tin nhắn gửi từ dòng lệnh không được bắt đầu bằng "!": agent sẽ chạy nó như một lệnh shell',
+    'Tin nhắn gửi từ CLI không được bắt đầu bằng "!": agent sẽ coi đó là lệnh shell và chạy luôn',
   'errors.signed_out': 'Phiên đăng nhập này đã kết thúc. Hãy đăng nhập lại',
   'errors.socket_only': 'Chỉ termote agents trên máy này mới làm được việc này',
   'errors.stale_hunk': 'Thay đổi không còn khớp với file',
@@ -306,19 +308,19 @@ export default {
   'errors.worktree_not_pushed': 'Worktree có commit chưa push và chưa merge',
   'errors.worktree_setup_conflict':
     'Thiết lập worktree vừa được sửa ở nơi khác. Hãy xem lại',
-  'errors.worktree_setup_none':
-    'Repository này chưa có thiết lập worktree để chạy',
+  'errors.worktree_setup_none': 'Repo này chưa có thiết lập worktree để chạy',
   'errors.worktree_setup_pwa_only':
-    'Hãy sửa thiết lập worktree trong trình duyệt đăng nhập bằng mật khẩu, hoặc trên thiết bị ghép nối toàn quyền',
+    'Hãy sửa thiết lập worktree trong trình duyệt đăng nhập bằng mật khẩu, hoặc trên thiết bị đã ghép có toàn quyền',
   'errors.worktree_setup_unavailable':
-    'Máy chủ này không lưu thiết lập worktree',
+    'Server này không lưu thiết lập worktree',
   'errors.zellij_socket_dir':
     'Thư mục socket của Zellij không phải của riêng người dùng này',
   'errors.zellij_version_mismatch':
     'Zellij được nâng cấp trong lúc các phiên vẫn đang chạy. Hãy khởi động lại chúng hoặc Termote',
-  'errors.plan_limits_off': 'Việc đọc đăng nhập để lấy giới hạn gói đang tắt',
+  'errors.plan_limits_off':
+    'Tùy chọn đọc thông tin đăng nhập để lấy giới hạn gói đang tắt',
   'errors.plan_limits_throttled':
-    'Giới hạn gói vừa được làm mới chưa tới một phút trước',
+    'Giới hạn gói vừa được làm mới cách đây chưa tới một phút',
   'errors.plan_limits_statusline_native_only':
     'Chỉ server chạy native mới nhận được status line',
   'errors.plan_limits_statusline_settings_unreadable':
@@ -328,7 +330,7 @@ export default {
   'errors.plan_limits_statusline_busy':
     'settings.json liên tục thay đổi trong lúc termote ghi; hãy thử lại',
   'errors.plan_limits_statusline_unstable_install':
-    'Chỉ termote cài bằng trình cài đặt hoặc Homebrew mới làm status line được',
+    'Chỉ termote cài bằng trình cài đặt hoặc Homebrew mới dùng làm status line được',
   'errors.plan_limits_too_large': 'Yêu cầu quá lớn',
   'errors.plan_limits_failed': 'Không đổi được giới hạn gói',
 } satisfies Translation<typeof en>

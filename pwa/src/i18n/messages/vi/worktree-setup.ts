@@ -4,18 +4,18 @@ import type { Translation } from '../types'
 export default {
   'worktree.open': 'Thiết lập worktree',
   'worktree.sheet.title': 'Thiết lập worktree',
-  'worktree.sheet.repo': 'Repository <name></name>',
+  'worktree.sheet.repo': 'Repo <name></name>',
   'worktree.sheet.reading': 'Đang đọc thiết lập worktree…',
   'worktree.sheet.intro':
-    'Áp dụng cho mỗi worktree termote tạo trong repository này: trước hết chép và tạo liên kết cho các file, sau đó chạy lệnh thiết lập trong worktree. Trước khi termote xóa worktree, các lệnh dọn dẹp sẽ chạy.',
+    'Áp dụng cho mọi worktree termote tạo trong repo này: chép và tạo symlink cho các file trước, rồi chạy các lệnh thiết lập trong worktree. Các lệnh dọn dẹp chạy trước khi termote xóa worktree.',
   'worktree.sheet.readOnly':
-    'Thiết lập này do một bản Termote mới hơn lưu. Hãy cập nhật termote trên máy này để sửa.',
+    'Thiết lập này được lưu bởi một bản termote mới hơn. Hãy cập nhật termote trên máy này để sửa.',
   'worktree.sheet.noGrant':
-    'Chỉ trình duyệt đăng nhập bằng mật khẩu hoặc thiết bị ghép nối toàn quyền mới sửa được thiết lập này.',
+    'Chỉ trình duyệt đăng nhập bằng mật khẩu hoặc thiết bị đã ghép có toàn quyền mới sửa được thiết lập này.',
   'worktree.sheet.herdrPlugin':
     'Plugin lamngockhuong.worktree-setup đang bật trong Herdr: nó cũng chạy ở mọi worktree mới.',
   'worktree.sheet.herdrRepoConfig':
-    'Repository này có file .herdr-worktree.toml, nên các lệnh có thể chạy hai lần.',
+    'Repo này có file .herdr-worktree.toml, nên các lệnh có thể chạy hai lần.',
   'worktree.sheet.save': 'Lưu',
   'worktree.sheet.saved': 'Đã lưu thiết lập worktree',
   'worktree.sheet.removeSetup': 'Xóa thiết lập',
@@ -26,25 +26,25 @@ export default {
   'worktree.sheet.failed': 'Không lưu được thiết lập worktree',
   'worktree.sheet.fixFirst': 'Hãy sửa các mục được đánh dấu trước',
   'worktree.sheet.problems':
-    'Máy chủ từ chối vài mục: chúng được đánh dấu bên dưới',
+    'Server từ chối vài mục, đã được đánh dấu bên dưới',
   'worktree.sheet.conflict':
     'Một thiết bị khác vừa sửa thiết lập này. Hãy so sánh rồi chọn bản muốn giữ.',
   'worktree.sheet.conflictGone':
     'Một thiết bị khác vừa xóa thiết lập này. Bạn có thể lưu lại bản của mình hoặc để nguyên như đã xóa.',
-  'worktree.sheet.keepMine': 'Giữ bản của tôi',
+  'worktree.sheet.keepMine': 'Giữ bản của bạn',
   'worktree.sheet.useTheirs': 'Dùng bản đã lưu',
-  'worktree.sheet.theirs': 'Bản đang lưu',
+  'worktree.sheet.theirs': 'Bản đã lưu',
   'worktree.sheet.mine': 'Bản của bạn',
   'worktree.field.copy': 'File cần chép',
   'worktree.field.copyHelp':
     'Chép từ checkout chính khi worktree chưa có, ví dụ .env.local. Đường dẫn tính từ thư mục checkout.',
   'worktree.field.symlink': 'Symlink',
   'worktree.field.symlinkHelp':
-    'Liên kết tới file hoặc thư mục của checkout chính, ví dụ node_modules.',
+    'Symlink tới file hoặc thư mục của checkout chính, ví dụ node_modules.',
   'worktree.field.symlinkWarning':
     'Qua symlink, agent làm việc trong worktree có thể sửa file của checkout chính.',
   'worktree.field.symlinkInstalled':
-    'Một lệnh thiết lập cài package vào {items}: qua symlink, nó đổi dependency của checkout chính sang của nhánh mới. Với store dùng chung của pnpm, cài riêng trong mỗi worktree rất nhẹ, nên cân nhắc không symlink thư mục này.',
+    'Một lệnh thiết lập cài package vào {items}: vì là symlink, lệnh này sẽ thay dependency của checkout chính bằng dependency của nhánh mới. pnpm dùng store chung nên cài riêng trong từng worktree rất nhẹ; hãy cân nhắc không symlink thư mục này.',
   'worktree.field.setup': 'Lệnh thiết lập',
   'worktree.field.setupHelp':
     'Chạy lần lượt trong worktree mới, qua shell. Các lệnh phải chạy lại được an toàn, vì nút Chạy lại thiết lập sẽ chạy chúng thêm lần nữa.',
@@ -52,10 +52,10 @@ export default {
   'worktree.field.teardownHelp':
     'Chạy trong worktree trước khi termote xóa nó. Hãy viết sao cho chạy hai lần vẫn an toàn; lệnh dọn dẹp lỗi không bao giờ chặn việc xóa.',
   'worktree.field.commandsWarning':
-    'Lệnh chạy mã của branch với quyền của bạn. Với branch bạn không rõ nguồn gốc, nên thêm cờ như --ignore-scripts (npm ci --ignore-scripts).',
-  'worktree.field.setupTimeout': 'Thời gian chờ thiết lập (phút, 1–60)',
-  'worktree.field.teardownTimeout': 'Thời gian chờ dọn dẹp (phút, 1–30)',
-  'worktree.field.none': 'Không có',
+    'Lệnh chạy mã của nhánh với quyền của bạn. Với nhánh không rõ nguồn gốc, nên thêm cờ như --ignore-scripts (npm ci --ignore-scripts).',
+  'worktree.field.setupTimeout': 'Giới hạn thời gian thiết lập (phút, 1–60)',
+  'worktree.field.teardownTimeout': 'Giới hạn thời gian dọn dẹp (phút, 1–30)',
+  'worktree.field.none': 'Chưa có mục nào',
   'worktree.field.addPlaceholderPath': 'Một đường dẫn, ví dụ .env.local',
   'worktree.field.addPlaceholderCommand': 'Một lệnh, ví dụ pnpm install',
   'worktree.field.addLabel': 'Thêm vào {field}',
@@ -67,31 +67,31 @@ export default {
   'worktree.field.copyPath': 'Sao chép PATH',
   'worktree.field.pathCopied': 'Đã sao chép',
   'worktree.field.pathCopyFailed': 'Không sao chép được',
-  'worktree.suggest.button': 'Gợi ý file bị ignore',
-  'worktree.suggest.filter': 'Lọc file bị ignore',
-  'worktree.suggest.reading': 'Đang đọc các file bị ignore…',
-  'worktree.suggest.none': 'Không tìm thấy file nào bị ignore',
+  'worktree.suggest.button': 'Gợi ý file bị git bỏ qua',
+  'worktree.suggest.filter': 'Lọc file bị git bỏ qua',
+  'worktree.suggest.reading': 'Đang đọc các file bị git bỏ qua…',
+  'worktree.suggest.none': 'Không tìm thấy file nào bị git bỏ qua',
   'worktree.suggest.truncated':
     'Còn nhiều file hơn số đang hiện: hãy lọc để thu hẹp danh sách',
-  'worktree.suggest.failed': 'Không đọc được các file bị ignore',
-  'worktree.suggest.hint': 'Tích vào một file để chép nó vào mỗi worktree mới',
-  'worktree.check.empty': 'Đang để trống',
+  'worktree.suggest.failed': 'Không đọc được các file bị git bỏ qua',
+  'worktree.suggest.hint': 'Đánh dấu một file để chép nó vào mọi worktree mới',
+  'worktree.check.empty': 'Còn trống',
   'worktree.check.tooLong': 'Quá dài',
   'worktree.check.hidden': 'Có ký tự điều khiển hoặc ký tự ẩn',
   'worktree.check.badChar': 'Có ký tự \\ hoặc :',
   'worktree.check.absolute': 'Hãy dùng đường dẫn tính từ thư mục checkout',
-  'worktree.check.emptyPart': 'Có một phần trống hoặc là dấu .',
+  'worktree.check.emptyPart': 'Có một đoạn đường dẫn trống hoặc chỉ là dấu .',
   'worktree.check.outside': 'Trỏ ra ngoài thư mục checkout (..)',
   'worktree.check.git': 'Nằm trong .git',
   'worktree.check.oneLine': 'Chỉ được viết trên một dòng',
   'worktree.check.spaces':
-    'Có ký tự cách không phải dấu cách thường, hoặc hơn 8 dấu cách liền nhau',
-  'worktree.check.twice': 'Bị liệt kê hai lần',
+    'Có khoảng trắng lạ (không phải dấu cách thường) hoặc hơn 8 dấu cách liền nhau',
+  'worktree.check.twice': 'Bị trùng',
   'worktree.check.tooMany': 'Quá nhiều mục',
   'worktree.check.range': 'Nằm ngoài khoảng cho phép',
   'worktree.check.overlap':
-    'Nằm trong một mục chép hoặc liên kết khác, hoặc chứa một mục như vậy',
-  'worktree.check.server': 'Máy chủ từ chối mục này',
+    'Nằm trong một mục chép hoặc symlink khác, hoặc chứa một mục như vậy',
+  'worktree.check.server': 'Server từ chối mục này',
   'worktree.proposal.bar': 'Agent đề xuất thiết lập worktree cho {repo}',
   'worktree.proposal.review': 'Xem',
   'worktree.proposal.dismiss': 'Bỏ qua',
@@ -102,7 +102,7 @@ export default {
     'Thiết lập đã thay đổi sau khi agent đề xuất. Hãy nhờ agent đề xuất lại.',
   'worktree.proposal.gone': 'Đề xuất này đã bị thay thế hoặc đã hết hạn.',
   'worktree.proposal.noGrant':
-    'Chỉ trình duyệt đăng nhập bằng mật khẩu hoặc thiết bị ghép nối toàn quyền mới áp dụng được.',
+    'Chỉ trình duyệt đăng nhập bằng mật khẩu hoặc thiết bị đã ghép có toàn quyền mới áp dụng được.',
   'worktree.proposal.apply': 'Áp dụng',
   'worktree.proposal.applied': 'Đã áp dụng thiết lập worktree',
   'worktree.proposal.failed': 'Không áp dụng được đề xuất',

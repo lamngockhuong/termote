@@ -236,7 +236,7 @@ export default {
   'tasks.command.commandHistory': 'Terminal: lịch sử lệnh',
   'tasks.command.attachImage': 'Terminal: đính kèm ảnh',
   'tasks.command.ime': 'Terminal: ô nhập IME',
-  'tasks.command.tmuxCopy': 'Terminal: tmux copy mode',
+  'tasks.command.tmuxCopy': 'Terminal: chế độ copy của tmux',
   'tasks.command.themeLight': 'Chế độ màu: sáng',
   'tasks.command.themeDark': 'Chế độ màu: tối',
   'tasks.command.themeSystem': 'Chế độ màu: theo hệ thống',
@@ -263,7 +263,7 @@ export default {
   'tasks.commandOff.noMachines': 'Chưa thêm máy nào khác (termote machine add)',
   'tasks.commandOff.noFullscreen': 'Trình duyệt này không hỗ trợ',
   'tasks.commandOff.noLink': 'Không có liên kết nào trỏ tới pane này',
-  'tasks.commandOff.noUploads': 'Server này không nhận tải ảnh lên',
+  'tasks.commandOff.noUploads': 'Server này không nhận ảnh tải lên',
   // Token totals and estimated costs (components/usage-totals-strip.tsx,
   // session-usage-line.tsx)
   'usage.title': 'Token của agent',

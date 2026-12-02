@@ -247,11 +247,11 @@ describe('the conversation in Vietnamese', () => {
     expect(
       stepLine({ kind: 'tool', tool: 'Bash', detail: { command: 'ls' } }, tVi),
     ).toBe('Đã chạy ls')
-    expect(tVi('chat.run.working')).toBe('Đang làm…')
+    expect(tVi('chat.run.working')).toBe('Đang làm việc…')
     expect(tVi('chat.run.workedFor', { duration: '15s' })).toBe(
-      'Đã làm trong 15s',
+      'Đã làm việc 15s',
     )
-    expect(tVi('chat.run.worked')).toBe('Đã làm')
+    expect(tVi('chat.run.worked')).toBe('Đã làm việc')
     expect(tVi('chat.run.needsYou')).toBe('Cần bạn')
     expect(tVi('chat.step.failed')).toBe('lỗi')
     expect(diffSummary(diffLines('a', 'a\nb'), tVi)).toBe('Thêm 1 dòng')
