@@ -1,0 +1,14 @@
+{
+	"fixed": {
+		"file_version": "0.0.0",
+		"product_version": "0.0.0"
+	},
+	"info": {
+		"0409": {
+			"FileVersion": "0.0.0",
+			"ProductVersion": "0.0.0",
+			"FileDescription": "Termote",
+			"ProductName": "Termote"
+		}
+	}
+}

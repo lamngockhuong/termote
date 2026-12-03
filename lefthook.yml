@@ -27,6 +27,10 @@ pre-commit:
       root: server/
       glob: "server/**/*.go"
       run: sh ../scripts/staged-files.sh --glob '**/*.go' sh ../scripts/check-gofmt.sh
+    gofmt-desktop:
+      root: desktop/
+      glob: "desktop/**/*.go"
+      run: sh ../scripts/staged-files.sh --glob '**/*.go' sh ../scripts/check-gofmt.sh
     # Same pinned version as `make fmt-check`; dprint.json formats only markdown/mdx
     dprint:
       glob: "**/*.{md,mdx}"

@@ -1,0 +1,12 @@
+# The desktop app's identity, for the Wails build tooling (wails3) that packages it. `go build`
+# alone does not read it. The version follows the release (the app reports the server's own
+# version in its title and menu, from health).
+version: '3'
+
+info:
+  companyName: "Termote"
+  productName: "Termote"
+  productIdentifier: "app.ohnice.termote"
+  description: "Termote desktop app: your terminals and agents, without a web port"
+  copyright: "(c) Termote contributors"
+  version: "0.0.0"

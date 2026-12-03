@@ -138,6 +138,19 @@ Covers notifications, settings proposals and the interactive demo. Code: `server
 - Settings proposals
 - Interactive demo
 
+## [Desktop app](desktop.md)
+
+Covers the desktop app and its proxy between the webview and the desktop socket. Code: `desktop/`, the desktop build in `pwa/src` (`utils/desktop*.ts`, `desktop-init.ts`, `components/desktop-sign-in.tsx`).
+
+- Desktop proxy token
+- Desktop proxy
+- Desktop device cookie
+- Desktop Content-Security-Policy
+- Desktop terminal relay
+- Desktop save
+- Desktop notifications
+- Desktop targets and web access
+
 ## [Machines](machines.md)
 
 Covers other termote servers reached over SSH. Code: `server/machine*.go`, `server/bridge*.go`, `server/cli_machine*.go`, `server/cli_bridge.go`, `server/cli_desktop_link.go`.

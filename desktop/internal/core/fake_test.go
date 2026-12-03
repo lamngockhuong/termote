@@ -1,0 +1,355 @@
+package core
+
+import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/coder/websocket"
+	"github.com/hashicorp/yamux"
+)
+
+// The tests run this binary again as a fake `termote desktop-link`
+// (fakeLinkEnv names its mode): it writes the greeting, then serves
+// fakeServer on every stream of the yamux session over its stdio, as the
+// real link joins each stream to the server's desktop socket.
+
+const fakeLinkEnv = "CORE_FAKE_LINK"
+
+func TestMain(m *testing.M) {
+	if mode := os.Getenv(fakeLinkEnv); mode != "" {
+		runFakeLink(mode)
+		return
+	}
+	log.SetOutput(io.Discard)
+	os.Exit(m.Run())
+}
+
+type stdio struct{}
+
+func (stdio) Read(p []byte) (int, error)  { return os.Stdin.Read(p) }
+func (stdio) Write(p []byte) (int, error) { return os.Stdout.Write(p) }
+func (stdio) Close() error                { return os.Stdout.Close() }
+
+func runFakeLink(mode string) {
+	switch mode {
+	case "fail":
+		fmt.Fprintln(os.Stderr, "")
+		fmt.Fprintln(os.Stderr, "[ERROR] the termote server is not running here: dial unix: no such file")
+		os.Exit(1)
+	case "nogreet":
+		fmt.Println("hello")
+		os.Exit(0)
+	case "quiet-fail":
+		os.Exit(3)
+	case "hang":
+		// Serves, and does not end when its session does.
+		fmt.Print(linkGreeting + "9.9.9\n")
+		cfg := yamux.DefaultConfig()
+		cfg.LogOutput = io.Discard
+		sess, _ := yamux.Server(stdio{}, cfg)
+		go func() { _ = http.Serve(sess, fakeServer()) }()
+		time.Sleep(time.Minute)
+		os.Exit(0)
+	case "slow":
+		time.Sleep(500 * time.Millisecond)
+	case "silent":
+		time.Sleep(time.Minute)
+		os.Exit(0)
+	}
+	fmt.Print(linkGreeting + "9.9.9\n")
+	cfg := yamux.DefaultConfig()
+	cfg.LogOutput = io.Discard
+	sess, err := yamux.Server(stdio{}, cfg)
+	if err != nil {
+		os.Exit(2)
+	}
+	if mode == "once" {
+		// Serves one connection, then ends: the app must start it again.
+		c, err := sess.Accept()
+		if err != nil {
+			os.Exit(0)
+		}
+		srv := &http.Server{Handler: fakeServer()}
+		go srv.Serve(&oneListener{c: c, sess: sess})
+		time.Sleep(300 * time.Millisecond)
+		os.Exit(0)
+	}
+	_ = http.Serve(sess, fakeServer())
+	os.Exit(0)
+}
+
+// oneListener hands out one connection, then blocks until the session ends.
+type oneListener struct {
+	c    net.Conn
+	sess *yamux.Session
+	done bool
+	mu   sync.Mutex
+}
+
+func (l *oneListener) Accept() (net.Conn, error) {
+	l.mu.Lock()
+	if l.done {
+		l.mu.Unlock()
+		<-l.sess.CloseChan()
+		return nil, errors.New("closed")
+	}
+	l.done = true
+	l.mu.Unlock()
+	return l.c, nil
+}
+func (l *oneListener) Close() error   { return nil }
+func (l *oneListener) Addr() net.Addr { return l.sess.Addr() }
+
+// fakeSnapshot is the snapshot fakeServer answers.
+const fakeSnapshot = `{"groups":[
+ {"id":"$1","name":"proj","tabs":[{"id":"@0","name":"other","panes":[]},{"id":"@1","name":"main","panes":[{"id":"%1","name":"","agent":{"name":"Claude Code"}},{"id":"%2","name":"reviewer"}]}]},
+ {"id":"$2","name":"secret","tabs":[{"id":"@2","name":"work","panes":[{"id":"%3","agent":{"name":"Codex"}}]}]},
+ {"id":"$3","name":"secret-wt","worktree":{"parent":"$2"},"tabs":[{"id":"@3","name":"wt","panes":[{"id":"%4"}]}]}
+]}`
+
+// fakeServer stands in for the server behind the desktop socket.
+func fakeServer() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/echo", func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		_ = json.NewEncoder(w).Encode(map[string]string{
+			"method": r.Method, "path": r.URL.Path, "query": r.URL.RawQuery, "host": r.Host,
+			"cookie": r.Header.Get("Cookie"), "origin": r.Header.Get("Origin"),
+			"site": r.Header.Get("Sec-Fetch-Site"), "token": r.Header.Get(TokenHeader),
+			"referer": r.Header.Get("Referer"), "body": string(body),
+		})
+	})
+	mux.HandleFunc("/api/setcookie", func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		c := &http.Cookie{Name: q.Get("name"), Value: q.Get("value"), Path: "/"}
+		fmt.Sscan(q.Get("maxage"), &c.MaxAge)
+		http.SetCookie(w, c)
+		w.WriteHeader(http.StatusNoContent)
+	})
+	mux.HandleFunc("/api/cached", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "max-age=60")
+		_, _ = io.WriteString(w, "cached")
+	})
+	mux.HandleFunc("/api/redirect", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Location", "http://termote.desktop/elsewhere?x=1")
+		w.WriteHeader(http.StatusFound)
+	})
+	mux.HandleFunc("/api/file", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, "file-content:"+r.URL.Query().Get("p")+":"+r.Header.Get("Cookie"))
+	})
+	mux.HandleFunc("/api/mux/health", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, `{"status":"ok","version":"9.9.9"}`)
+	})
+	mux.HandleFunc("/api/mux/snapshot", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("peek") != "1" {
+			http.Error(w, "no peek", http.StatusBadRequest)
+			return
+		}
+		_, _ = io.WriteString(w, fakeSnapshot)
+	})
+	mux.HandleFunc("/api/machines/0123456789abcdef/mux/snapshot", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, fakeSnapshot)
+	})
+	mux.HandleFunc("/api/mux/jobs", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, `{"jobs":[{"id":"aaaaaaaaaaaaaaaa","title":"Fix the\u200b login"}]}`)
+	})
+	mux.HandleFunc("/api/mux/desktop/events", func(w http.ResponseWriter, r *http.Request) {
+		if !strings.Contains(r.Header.Get("Cookie"), "termote_dev=") {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+		w.Header().Set("Content-Type", "application/x-ndjson")
+		for _, line := range []string{
+			`{"seq":4,"kind":"hello"}`,
+			`not json`,
+			`{"seq":5,"kind":"blocked","groupId":"$1","tabId":"@1","paneId":"%1"}`,
+			`{"seq":7,"kind":"done","groupId":"$2","tabId":"@2","paneId":"%3","workedMs":1000}`,
+			`{"seq":8,"kind":"settings"}`,
+		} {
+			_, _ = io.WriteString(w, line+"\n")
+			w.(http.Flusher).Flush()
+		}
+		<-r.Context().Done()
+	})
+	mux.HandleFunc("/pair", func(w http.ResponseWriter, r *http.Request) {
+		_ = r.ParseForm()
+		if r.Method != http.MethodPost || r.Header.Get("Origin") != serverOrigin || r.Host != serverHost {
+			http.Error(w, "refused", http.StatusForbidden)
+			return
+		}
+		switch r.PostForm.Get("code") {
+		case "GOOD":
+			if r.PostForm.Get("name") == "" {
+				http.Error(w, "no name", http.StatusBadRequest)
+				return
+			}
+			http.SetCookie(w, &http.Cookie{Name: "termote_dev", Value: "dev1", Path: "/", MaxAge: 3600, HttpOnly: true})
+			http.Redirect(w, r, "/", http.StatusSeeOther)
+		case "BUSY":
+			w.WriteHeader(http.StatusTooManyRequests)
+		case "CONFLICT":
+			w.WriteHeader(http.StatusConflict)
+		case "NA":
+			w.WriteHeader(http.StatusNotImplemented)
+		case "ERR":
+			w.WriteHeader(http.StatusInternalServerError)
+		default:
+			w.WriteHeader(http.StatusUnauthorized)
+		}
+	})
+	mux.HandleFunc("/login", func(w http.ResponseWriter, r *http.Request) {
+		_ = r.ParseForm()
+		if r.PostForm.Get("username") == "admin" && r.PostForm.Get("password") == "pw" && r.PostForm.Get("next") == "/" {
+			http.SetCookie(w, &http.Cookie{Name: "termote_session", Value: "s1", Path: "/"})
+			http.Redirect(w, r, "/", http.StatusSeeOther)
+			return
+		}
+		w.WriteHeader(http.StatusUnauthorized)
+	})
+	stream := func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("refuse") == "1" {
+			http.SetCookie(w, &http.Cookie{Name: "termote_dev", MaxAge: -1, Path: "/"})
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+		if r.Header.Get("Origin") != serverOrigin || !strings.Contains(r.Header.Get("Cookie"), "termote_dev=dev1") {
+			http.Error(w, "forbidden", http.StatusForbidden)
+			return
+		}
+		c, err := websocket.Accept(w, r, nil)
+		if err != nil {
+			return
+		}
+		defer c.CloseNow()
+		ctx := r.Context()
+		_ = c.Write(ctx, websocket.MessageText, []byte(`{"pane":"`+r.URL.Query().Get("pane")+`"}`))
+		for {
+			typ, data, err := c.Read(ctx)
+			if err != nil {
+				return
+			}
+			if typ == websocket.MessageText && string(data) == "close" {
+				_ = c.Close(4001, "bye")
+				return
+			}
+			_ = c.Write(ctx, typ, append([]byte("echo:"), data...))
+		}
+	}
+	mux.HandleFunc("/api/mux/stream", stream)
+	mux.HandleFunc("/api/machines/0123456789abcdef/mux/stream", stream)
+	return mux
+}
+
+// fakeLinkArgv runs this test binary as the fake link in mode.
+func fakeLinkArgv(t *testing.T) []string {
+	t.Helper()
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return []string{exe, "-test.run=^$"}
+}
+
+func fakeLinkEnvFor(mode string) []string {
+	return append(os.Environ(), fakeLinkEnv+"="+mode)
+}
+
+// newFakeBackend is a backend whose link is the fake in mode, with its
+// cookies in a temp dir.
+func newFakeBackend(t *testing.T, mode string) *Backend {
+	t.Helper()
+	link := NewLink(fakeLinkArgv(t), fakeLinkEnvFor(mode))
+	b := NewBackend(NativeTarget("termote"), link, OpenCookieStore(filepath.Join(t.TempDir(), "cookies.json")))
+	t.Cleanup(b.Close)
+	return b
+}
+
+// fakeStream is a Wails stream connection driven by a test: the page's
+// frames go in with put, Go's come out of sent.
+type fakeStream struct {
+	ctx    context.Context
+	cancel context.CancelFunc
+	in     chan []byte
+	sent   chan []byte
+	closed chan struct{}
+	once   sync.Once
+	// sends is how many frames Send takes before it fails; < 0 never.
+	sends int
+}
+
+func newFakeStream() *fakeStream {
+	ctx, cancel := context.WithCancel(context.Background())
+	return &fakeStream{ctx: ctx, cancel: cancel, in: make(chan []byte, 16), sent: make(chan []byte, 64), closed: make(chan struct{}), sends: -1}
+}
+
+func (s *fakeStream) Context() context.Context { return s.ctx }
+
+func (s *fakeStream) Receive() ([]byte, error) {
+	select {
+	case f := <-s.in:
+		return f, nil
+	case <-s.ctx.Done():
+		return nil, errors.New("closed")
+	}
+}
+
+func (s *fakeStream) Send(b []byte) error {
+	select {
+	case <-s.ctx.Done():
+		return errors.New("closed")
+	default:
+	}
+	if s.sends == 0 {
+		return errors.New("send failed")
+	}
+	if s.sends > 0 {
+		s.sends--
+	}
+	s.sent <- b
+	return nil
+}
+
+func (s *fakeStream) Close() error {
+	s.once.Do(func() {
+		s.cancel()
+		close(s.closed)
+	})
+	return nil
+}
+
+func (s *fakeStream) put(b []byte) { s.in <- b }
+
+// next is the next frame Go sent, failing after a few seconds.
+func (s *fakeStream) next(t *testing.T) []byte {
+	t.Helper()
+	select {
+	case f := <-s.sent:
+		return f
+	case <-time.After(10 * time.Second):
+		t.Fatal("no frame from the relay")
+		return nil
+	}
+}
+
+// readLines reads r's lines for a test.
+func readLines(r io.Reader) []string {
+	var out []string
+	sc := bufio.NewScanner(r)
+	for sc.Scan() {
+		out = append(out, sc.Text())
+	}
+	return out
+}

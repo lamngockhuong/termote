@@ -1,0 +1,175 @@
+package core
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os/exec"
+	"strings"
+	"time"
+)
+
+// The menu item "Web access" turns the target's web port on or off by
+// running its CLI, `termote start --web` or `--web=false`: no route of the
+// server can open the port. The CLI refuses --web=false while LAN,
+// Tailscale, Cloudflare or a proxy header is saved, and changes nothing
+// then; the app shows its message. When the server does not come back after
+// the restart, the app runs start again with the mode it had.
+
+// Runner runs argv and returns what it wrote to stdout; a failure's error
+// carries what it wrote to stderr.
+type Runner func(ctx context.Context, argv []string) ([]byte, error)
+
+// CommandError is a command that failed, with what it said.
+type CommandError struct {
+	Message string
+}
+
+func (e *CommandError) Error() string { return e.Message }
+
+// RunCommand runs argv without a console window.
+func RunCommand(ctx context.Context, argv []string) ([]byte, error) {
+	if len(argv) == 0 {
+		return nil, errors.New("no command")
+	}
+	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
+	hideWindow(cmd)
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	if err := cmd.Run(); err != nil {
+		return stdout.Bytes(), &CommandError{Message: commandMessage(stderr.String(), err)}
+	}
+	return stdout.Bytes(), nil
+}
+
+// commandMessage is what the CLI said on stderr, without its "[ERROR] "
+// and "[WARN] " marks, else err.
+func commandMessage(stderr string, err error) string {
+	var lines []string
+	for line := range strings.SplitSeq(stderr, "\n") {
+		line = strings.TrimSpace(line)
+		line = strings.TrimPrefix(strings.TrimPrefix(line, "[ERROR] "), "[WARN] ")
+		if line != "" {
+			lines = append(lines, line)
+		}
+	}
+	if len(lines) == 0 {
+		return err.Error()
+	}
+	return strings.Join(lines, "\n")
+}
+
+// ServerStatus is the part of `termote status --json` the app reads.
+type ServerStatus struct {
+	Running    bool   `json:"running"`
+	Status     string `json:"status"`
+	Version    string `json:"version"`
+	Port       int    `json:"port"`
+	Web        bool   `json:"web"`
+	LAN        bool   `json:"lan"`
+	Tailscale  string `json:"tailscale"`
+	Cloudflare string `json:"cloudflare"`
+}
+
+// healthy reports a server that answers its health check.
+func (s ServerStatus) healthy() bool { return s.Running && s.Status == "ok" }
+
+// WebToggle turns the web port of one target on or off.
+type WebToggle struct {
+	Target Target
+	Run    Runner
+	// Wait bounds the wait for the server after a start; Poll is how often
+	// it is read meanwhile.
+	Wait, Poll time.Duration
+}
+
+// NewWebToggle returns the toggle of target, running its CLI.
+func NewWebToggle(t Target) *WebToggle {
+	return &WebToggle{Target: t, Run: RunCommand, Wait: 45 * time.Second, Poll: time.Second}
+}
+
+// Status reads `termote status --json` on the target.
+func (w *WebToggle) Status(ctx context.Context) (ServerStatus, error) {
+	var s ServerStatus
+	out, err := w.Run(ctx, w.Target.Command("status", "--json"))
+	if len(out) > 0 && json.Unmarshal(out, &s) == nil {
+		return s, nil
+	}
+	if err == nil {
+		err = errors.New("termote status gave no answer")
+	}
+	return s, err
+}
+
+// errNotRunning: the toggle needs a running server to read its mode.
+var errNotRunning = errors.New("the termote server is not running")
+
+// Set turns the web port on or off. A refusal of the CLI is returned as a
+// *CommandError and changes nothing; a server that does not come back is
+// started again with its previous mode, and the error says so.
+func (w *WebToggle) Set(ctx context.Context, on bool) error {
+	prev, err := w.Status(ctx)
+	if err != nil {
+		return err
+	}
+	if !prev.healthy() {
+		return errNotRunning
+	}
+	if prev.Web == on {
+		return nil
+	}
+	_, startErr := w.Run(ctx, w.Target.Command("start", webFlag(on)))
+	if startErr != nil {
+		// Refused before anything changed: the server runs as before.
+		if now, err := w.Status(ctx); err == nil && now.healthy() && now.Web == prev.Web {
+			return startErr
+		}
+	} else if w.waitFor(ctx, on) {
+		return nil
+	}
+	if _, err := w.Run(ctx, w.Target.Command("start", webFlag(prev.Web))); err != nil {
+		return fmt.Errorf("the server did not come back after the change, and starting it again as before failed: %w", err)
+	}
+	return errors.New("the server did not come back after the change: it was started again as before")
+}
+
+// waitFor reports whether the server answers with the web port on (or off)
+// within w.Wait.
+func (w *WebToggle) waitFor(ctx context.Context, on bool) bool {
+	deadline := time.Now().Add(w.Wait)
+	for {
+		if s, err := w.Status(ctx); err == nil && s.healthy() && s.Web == on {
+			return true
+		}
+		if time.Now().After(deadline) || ctx.Err() != nil {
+			return false
+		}
+		select {
+		case <-ctx.Done():
+			return false
+		case <-time.After(w.Poll):
+		}
+	}
+}
+
+func webFlag(on bool) string {
+	if on {
+		return "--web"
+	}
+	return "--web=false"
+}
+
+// WebConfirmText is the question the app asks before the change, naming
+// what changes.
+func WebConfirmText(s ServerStatus, on bool) string {
+	if on {
+		return fmt.Sprintf("Turn web access on?\n\ntermote restarts and listens on port %d again, on this computer only "+
+			"unless LAN, Tailscale or Cloudflare is set: a browser can then open it with the password or a paired device. "+
+			"Open terminals reconnect; anyone signed in with the password, this app too, has to sign in again (a paired device stays signed in).", s.Port)
+	}
+	return fmt.Sprintf("Turn web access off?\n\ntermote restarts without a TCP port (%d): no browser, on this computer or "+
+		"another, can reach it any more. This app and the termote command keep working. Open terminals reconnect; "+
+		"anyone signed in with the password, this app too, has to sign in again (a paired device stays signed in).", s.Port)
+}
