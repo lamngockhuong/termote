@@ -530,7 +530,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/gh_runner.go`                             | The only `gh` call: env, `--repo`, budget, error codes         |
 | `server/ssh_host.go`                              | An SSH remote's real host via `ssh -G`, for a job's `--repo`   |
 | `server/job_ci.go`                                | Poller of the jobs' pull requests, where they are asked, push  |
-| `server/job_ci_send.go`                           | Failed checks to the agent: message, ci grant, `/ci` route     |
+| `server/job_ci_send.go`                           | Checks and reviews to the agent: messages, grants, `/ci`       |
 | `server/cli_agents_ci.go`                         | `termote agents job ci`, `job set --pr`                        |
 | `pwa/src/components/job-ci-section.tsx`           | A job's pull requests in its details: send, attach, done       |
 | `pwa/src/components/job-pr-chip.tsx`              | The pull request chip on a job's card                          |

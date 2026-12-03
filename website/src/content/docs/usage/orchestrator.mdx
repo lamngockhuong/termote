@@ -344,6 +344,18 @@ numbers and the commands but not the checks' names, which someone else may have 
 never for a pull request from another repository. Once every pull request is merged, the details offer **Set
 done**; removing the worktree stays yours.
 
+Reviews are read in the same call. The details show, for each pull request, the reviews on its
+latest commit that ask for changes or comment, who wrote them, and how many count: those of people
+with a say in the repository (owner, member or collaborator) and of the review bots you pick.
+Approvals, reviews of an older commit and the pull request's conversation are left out. A new review
+sends you a push. **Send the new reviews to the agent** pastes the pull request's number, how many
+reviews it has, and the `gh pr view <n> --comments` and `gh api .../pulls/<n>/comments` commands to
+read them; it never sends a review's text or who wrote it. The orchestrator does the same with
+`termote agents job ci <id> --send-review`, after asking you. A **Send reviews** grant lets the
+server send each new review that counts on its own, while the agent is at rest, at most three times;
+when you give it, pick the review bots (Copilot, CodeRabbit...) seen on the job's pull requests, or
+type one's login.
+
 <Aside type="note">
   The GitHub CLI has to be installed and signed in for the user the server runs as. If it is
   missing or signed out, the job's details say so. In [container mode](/installation/docker/)
@@ -490,8 +502,8 @@ The skill keeps your decisions yours:
 - It shows you a permission dialog (run a command, edit a file) and answers it with the option
   you choose, unless a grant you gave covers it; it never picks an option that stops the dialog
   asking, and never offers to give itself a grant.
-- It never opens, merges or closes a pull request, sends the failed checks to an agent only after
-  asking you, and never sets a job `done` because its pull requests merged.
+- It never opens, merges or closes a pull request, sends the failed checks or the new reviews to an
+  agent only after asking you, and never sets a job `done` because its pull requests merged.
 - It never runs `termote show-password` or `termote pair`, and needs no password: the commands
   reach the server over its local socket, which only your own user can open.
 - It never types into a pane with tmux, Herdr or Zellij commands: Termote checks that each

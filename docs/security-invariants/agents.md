@@ -1279,7 +1279,7 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   peer_pid)
   once its key is sent, also when the dialog then stays open (`confirmed="false"`,
   `TestDelegatedAnswerNotConfirmed`, `TestCLIAnswerAuditedOnceSent`).
-  A grant of kind `ci` (Job pull requests) answers no dialog: `grantsFor` takes a grant of the
+  A grant of kind `ci` or `review` (Job pull requests) answers no dialog: `grantsFor` takes a grant of the
   dialog's own kind only.
 - **Job pull requests** (`server/gh_runner.go`, `server/job_ci.go`, `server/job_ci_send.go`,
   `server/job_pr.go`, `POST /api/mux/jobs/{id}/ci`): termote only reads GitHub, with the `gh` of
@@ -1335,10 +1335,46 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   ends the last. Every send is logged as `audit: ci_sent` (job, pull requests, by: the user, `cli`
   or the grant; a send asked for also `via`, `machine:<origin>` when another termote forwards it)
   and noted on the job (`ci_sent`, `ci_failed_send`). The route reaches a machine through the Machine
-  proxy (`refresh` and `send`, a full role only, refused at the edge for a view role), and the
+  proxy (`refresh`, `send` and `send_review`, a full role only, refused at the edge for a view role), and the
   machine's `gh` reads; a pull request link a machine sends is shown as a link by the PWA only when it is
   `https://<host>/<owner>/<repo>/pull/<n>` of the pull request's own repo and number, compared
   case-insensitively (`safePRUrl`), since a machine may be hostile.
+  Reviews are read in the same `gh pr list`/`gh pr view` call (`reviews` among the fields), never
+  in a call of their own (`TestCIPollerReviewPush` counts them), cut down by a constant `--jq`
+  filter (`ghPRListJq`, `ghPRViewJq`) to each review's id, state, `authorAssociation`, author login
+  and commit: never a body or a comment, which no code reads. `toJobReviews` keeps only a review made at
+  the pull request's head commit, `CHANGES_REQUESTED` or `COMMENTED` (never an approval, nor a
+  conversation comment, which is no review, nor one by the pull request's own author, compared with
+  `sameLogin`; none is kept when gh names no author), its id in `[A-Za-z0-9_-]{1,64}` and its login in
+  `[A-Za-z0-9-]{1,39}` with an optional `[bot]` (`ghLoginRe`), else it drops the review; 20 per
+  pull request, the newest. A review counts (`reviewCounts`) when its author is `OWNER`, `MEMBER` or
+  `COLLABORATOR`, or is one of the review grant's bots (`sameLogin`: any case, with or without
+  `[bot]`). A bot is matched by its login alone: a person cannot sign up with `[bot]` but can take a
+  bare login, so the PWA offers only logins seen with `[bot]` or known review apps, and the user
+  names the rest. The login is kept to show in the
+  PWA (through `visibleUnsafe`) and to match the bots, never sent to an agent and never printed by
+  the CLI (`job ci`, `job show --json`, `jobs --json` and `job finish --json` drop the reviews and print counts only,
+  `TestAgentsJobCIReviews`). Every new review of an open, non-`foreign` pull request, whoever wrote
+  it, queues one Web Push `job_pr_review` with the job id only, after the write that moved the kept
+  `reviewNotified` mark (`<n>@<id>` of each review); the first read only sets it. The message sent
+  for reviews (`reviewMessage`) is fixed English: the pull requests' numbers, how many reviews each
+  and `gh pr view <n> --comments` and `gh api [--hostname <host>] repos/<owner>/<repo>/pulls/<n>/comments`,
+  owner, repo and host from the checked `jobPR.Repo`; never a review's text, id or login
+  (`TestReviewMessage`). The server sends it on its own only under a `review` grant (made in the PWA
+  alone; `bots` at most 10 logins in `ghLoginRe`, each once whatever its case, refused on any other
+  kind with `grant_invalid`; `audit: grant_created` gives their number, never a login), with the same
+  conditions as a `ci` send: the pane's lock, `jobAgent.matches`, an agent at rest, recorded
+  (`reviewSent`, a round) before the paste and given back when refused, counted reviews of
+  non-`foreign` pull requests not sent before, at most 3 times per grant, 5 refused tries per set,
+  one `review` grant per job (a new one ends the last), never in the same `sendAfter` pass as a CI
+  send that went out (the reviews wait for the next read). The message names no review, but the
+  agent then reads the whole pull request thread, whoever wrote it: the grant's hint in the PWA
+  says so. `action` `send_review` (the PWA's button, `termote agents job ci <id> --send-review`)
+  needs no grant and spends no round, takes every review of the non-`foreign` pull requests (its
+  user saw them; `review_nothing_new` when there is none), and is refused to a view role. Every
+  review send is logged as `audit: review_sent` (job, pull requests, by: the user, `cli` or the grant,
+  and `via` for a send asked for) and noted on the job (`review`, `review_sent`,
+  `review_failed_send`).
 - **Finishing a job** (`POST /api/mux/jobs/{id}/finish`, `server/job_finish.go`,
   `server/job_finish_git.go`, `server/cli_agents_finish.go`): `termote agents job finish <id> [--close]
   [--remove-worktree] [--close-tabs <key>,...]` closes the tab of a job its own orchestrator started and removes the worktree
