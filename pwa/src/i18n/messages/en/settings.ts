@@ -514,6 +514,10 @@ export default {
   'settings.pair.expired': 'This code expired. Make a new one.',
   'settings.pair.howTo':
     'On the new device, scan the code or open the link. In the installed app, use “Have a pairing code?” on the sign-in page.',
+  // The desktop app shows no link or QR code: its server's address opens
+  // nowhere else
+  'settings.pair.howToDesktop':
+    'On the new device, open termote’s sign-in page and use “Have a pairing code?” with this code.',
   'settings.pair.code': 'Pairing code',
   'settings.pair.qr': 'QR code of the pairing link',
   'settings.pair.expires': 'Expires in {left} · works once',

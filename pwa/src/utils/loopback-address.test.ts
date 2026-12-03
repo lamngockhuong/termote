@@ -6,6 +6,7 @@ describe('loopbackAddress', () => {
     expect(
       loopbackAddress({
         hostname: 'localhost',
+        protocol: 'http:',
         href: 'http://localhost:7682/?x=1#/s/w1/w1:p2?view=chat',
       }),
     ).toBe('http://127.0.0.1:7682/?x=1#/s/w1/w1:p2?view=chat')
@@ -16,7 +17,19 @@ describe('loopbackAddress', () => {
     ['box.ts.net', 'https://box.ts.net/'],
     ['192.168.1.5', 'http://192.168.1.5:7680/'],
   ])('leaves %s alone', (hostname, href) => {
-    expect(loopbackAddress({ hostname, href })).toBeNull()
+    expect(
+      loopbackAddress({ hostname, href, protocol: new URL(href).protocol }),
+    ).toBeNull()
+  })
+
+  it("leaves the desktop app's page alone: no network address serves it", () => {
+    expect(
+      loopbackAddress({
+        hostname: 'localhost',
+        protocol: 'wails:',
+        href: 'wails://localhost/#/s/main/0',
+      }),
+    ).toBeNull()
   })
 
   it('reads the current page by default', () => {

@@ -2,6 +2,7 @@ import type { Messages } from '../en'
 import type { Translation } from '../types'
 import chat from './chat'
 import common from './common'
+import desktop from './desktop'
 import dialogs from './dialogs'
 import errors from './errors'
 import files from './files'
@@ -18,6 +19,7 @@ import worktreeSetup from './worktree-setup'
 export const vi = {
   ...chat,
   ...common,
+  ...desktop,
   ...dialogs,
   ...errors,
   ...files,

@@ -6,6 +6,7 @@ import type { MessageKey } from '../i18n/messages/en'
 import { Trans } from '../i18n/trans'
 import type { Translate } from '../i18n/translate'
 import { writeClipboard } from '../utils/copy-text'
+import { isDesktop } from '../utils/desktop'
 import { Button, FOCUS_RING } from './ui/button'
 import { SegmentedControl } from './ui/segmented-control'
 import { Sheet } from './ui/sheet'
@@ -209,6 +210,10 @@ function OpenPairSheet({
     }
   }
 
+  // The server names the host it was reached at; the desktop app reaches it
+  // as termote.desktop, which no other device can open: the code alone then.
+  const linkShown = !isDesktop()
+
   const copyLink = async (url: string) => {
     try {
       await writeClipboard(url)
@@ -229,7 +234,11 @@ function OpenPairSheet({
           ) : (
             <>
               <p className="m-0 text-sm text-fg-muted">
-                {t('settings.pair.howTo')}
+                {t(
+                  linkShown
+                    ? 'settings.pair.howTo'
+                    : 'settings.pair.howToDesktop',
+                )}
               </p>
               <output
                 aria-label={t('settings.pair.code')}
@@ -237,7 +246,7 @@ function OpenPairSheet({
               >
                 {code.code}
               </output>
-              {code.qr && (
+              {code.qr && linkShown && (
                 <img
                   src={code.qr}
                   alt={t('settings.pair.qr')}
@@ -256,13 +265,15 @@ function OpenPairSheet({
                   note: validityNote(code.validFor, t),
                 })}
               </p>
-              <p className="m-0 w-full break-all font-term text-xs text-fg-subtle select-all">
-                {code.url}
-              </p>
+              {linkShown && (
+                <p className="m-0 w-full break-all font-term text-xs text-fg-subtle select-all">
+                  {code.url}
+                </p>
+              )}
             </>
           )}
           <div className="flex flex-wrap justify-center gap-2">
-            {!expired && (
+            {!expired && linkShown && (
               <Button size="sm" onClick={() => copyLink(code.url)}>
                 {copied ? (
                   <Check size={14} aria-hidden="true" />

@@ -1,6 +1,7 @@
 import type { BaseKey } from '../types'
 import chat from './chat'
 import common from './common'
+import desktop from './desktop'
 import dialogs from './dialogs'
 import errors from './errors'
 import files from './files'
@@ -17,6 +18,7 @@ import worktreeSetup from './worktree-setup'
 export const en = {
   ...chat,
   ...common,
+  ...desktop,
   ...dialogs,
   ...errors,
   ...files,

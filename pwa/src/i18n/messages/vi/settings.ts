@@ -496,6 +496,8 @@ export default {
   'settings.pair.expired': 'Mã này đã hết hạn. Hãy tạo mã mới.',
   'settings.pair.howTo':
     'Trên thiết bị mới, quét mã hoặc mở link. Trong app đã cài, dùng “Have a pairing code?” ở trang đăng nhập.',
+  'settings.pair.howToDesktop':
+    'Trên thiết bị mới, mở trang đăng nhập của termote, chọn “Have a pairing code?” rồi nhập mã này.',
   'settings.pair.code': 'Mã ghép',
   'settings.pair.qr': 'Mã QR của link ghép',
   'settings.pair.expires': 'Hết hạn sau {left} · dùng một lần',
