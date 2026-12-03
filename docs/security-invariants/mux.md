@@ -604,7 +604,13 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     repository name only.
   - _Who changes it_: `PUT`/`DELETE` (64 KiB body), the proposal's `apply` and dismiss, and the rerun
     go through `writeGuard`, `requireWriteRole`, then `canGrant` (403 `worktree_setup_pwa_only`: never
-    the local socket, the machine bridge, Basic auth or a server without sign-in). A stale `updated`
+    the local socket, Basic auth or a server without sign-in). Over the machine bridge `canGrant` takes
+    a full role from a browser signed in on the other termote (`X-Termote-Origin-Auth` `password` or
+    `device`, `signedInBrowserOrigin`), never its CLI (`socket`), Basic auth, a server without sign-in
+    there (`none`) or an older termote that names no origin; the Machine proxy forwards the setup, the
+    suggestions, the rerun and the runs, never `proposal*`, which the bridge refuses with
+    `machine_forbidden` whatever the origin (`refuseBridge` too). Its client could already type the
+    commands in a terminal of that machine, so the setup gives it nothing new. A stale `updated`
     is 409 `worktree_setup_conflict` with the entry as it is now. The GET, the suggestions, a run's
     state and its log need a full client (view-only 403 `view_only`), same-site (`crossSiteRejection`),
     `Cache-Control: no-store`; the local socket reads them (show, and agents start waiting). The GET
