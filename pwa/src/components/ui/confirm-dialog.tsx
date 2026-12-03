@@ -1,4 +1,4 @@
-import { type KeyboardEvent, type ReactNode, useRef } from 'react'
+import { type KeyboardEvent, type ReactNode, useEffect, useRef } from 'react'
 import { useIsMobile } from '../../hooks/use-media-query'
 import { useT } from '../../i18n/i18n-context'
 import { Button } from './button'
@@ -16,7 +16,10 @@ interface Props {
   // The button focused on desktop, so Enter presses it. A second ask that
   // exists to make the user stop and read again passes 'cancel'.
   defaultAction?: 'confirm' | 'cancel'
-  onConfirm: () => void
+  // Without it the confirm button shows but cannot be pressed, such as while
+  // what it acts on is still being read: the dialog stays open as the
+  // content changes
+  onConfirm: (() => void) | undefined
   onCancel: () => void
 }
 
@@ -40,9 +43,22 @@ export function ConfirmDialog({
   const cancelRef = useRef<HTMLButtonElement>(null)
   // A held Enter that opened the dialog auto-repeats into the focused button
   // and would click it; block the repeats, a real press is a fresh keydown.
+  const confirmDisabled = !onConfirm
   const blockRepeat = (e: KeyboardEvent) => {
     if (e.key === 'Enter' && e.repeat) e.preventDefault()
   }
+  // A confirm button that was disabled on open could not take the focus;
+  // it gets it once enabled, unless the user has moved the focus meanwhile
+  const wasDisabled = useRef(confirmDisabled)
+  useEffect(() => {
+    const enabled = wasDisabled.current && !confirmDisabled
+    wasDisabled.current = confirmDisabled
+    if (!enabled || isMobile || defaultAction !== 'confirm') return
+    const button = confirmRef.current
+    const active = document.activeElement
+    if (active === document.body || active === button?.closest('dialog'))
+      button?.focus()
+  }, [confirmDisabled, isMobile, defaultAction])
   return (
     <Sheet
       isOpen={isOpen}
@@ -69,6 +85,7 @@ export function ConfirmDialog({
             ref={confirmRef}
             onKeyDown={blockRepeat}
             variant={destructive ? 'danger' : 'primary'}
+            disabled={confirmDisabled}
             onClick={onConfirm}
             className={destructive ? 'border border-danger/40 bg-danger/5' : ''}
           >
