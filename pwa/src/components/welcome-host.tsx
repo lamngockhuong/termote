@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useDevices } from '../hooks/use-devices'
 import { useSettings } from '../hooks/use-settings'
+import { useT } from '../i18n/i18n-context'
 import type { Session } from '../types/session'
+import { isDesktop } from '../utils/desktop'
 import {
   installOffer,
   onInstallOfferChange,
@@ -114,6 +116,7 @@ function OpenWelcomeHost({
 }: Omit<Props, 'ready' | 'suppressed' | 'openRequest'> & {
   onClose: () => void
 }) {
+  const { t } = useT()
   const { settings, updateSetting } = useSettings()
   const install = useSyncExternalStore(onInstallOfferChange, installOffer)
   const paired = useDevices(!mobile && devices).devices
@@ -152,7 +155,7 @@ function OpenWelcomeHost({
       isOpen
       onClose={onClose}
       mobile={mobile}
-      host={window.location.host}
+      host={isDesktop() ? t('welcome.desktopHost') : window.location.host}
       version={version}
       backend={backend}
       facts={facts}

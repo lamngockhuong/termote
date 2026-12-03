@@ -5,6 +5,7 @@ import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import { Trans } from '../i18n/trans'
 import type { Translate } from '../i18n/translate'
+import { writeClipboard } from '../utils/copy-text'
 import { Button, FOCUS_RING } from './ui/button'
 import { SegmentedControl } from './ui/segmented-control'
 import { Sheet } from './ui/sheet'
@@ -210,7 +211,7 @@ function OpenPairSheet({
 
   const copyLink = async (url: string) => {
     try {
-      await navigator.clipboard.writeText(url)
+      await writeClipboard(url)
       setCopied(true)
     } catch {
       // No clipboard (an http page): the link stays selectable.

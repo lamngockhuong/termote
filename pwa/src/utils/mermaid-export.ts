@@ -5,6 +5,7 @@
 // is fetched (connect-src has no data:).
 import type { MessageKey } from '../i18n/messages/en'
 import type { Translate } from '../i18n/translate'
+import { isDesktop } from './desktop'
 import {
   BLOB_REVOKE_MS,
   isIosStandalone,
@@ -22,8 +23,10 @@ export const MAX_SIDE = 16_384
 
 // The clipboard and the share sheet exist in a secure context only (HTTPS
 // or localhost): a page opened over plain HTTP gets the SVG download alone.
+// The desktop app's clipboard takes text only.
 export function canCopyImage(): boolean {
   return (
+    !isDesktop() &&
     window.isSecureContext &&
     typeof ClipboardItem === 'function' &&
     typeof navigator.clipboard?.write === 'function' &&

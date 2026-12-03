@@ -55,6 +55,18 @@ describe('push subscription', () => {
     Reflect.deleteProperty(navigator, 'serviceWorker')
   })
 
+  it('is off in the desktop app, which notifies from its own side', () => {
+    vi.stubGlobal('PushManager', class {})
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: {},
+    })
+    vi.stubEnv('MODE', 'desktop')
+    expect(pushSupported()).toBe(false)
+    vi.unstubAllEnvs()
+    expect(pushSupported()).toBe(true)
+  })
+
   it('is supported with PushManager and a service worker', () => {
     vi.stubGlobal('PushManager', undefined)
     expect(pushSupported()).toBe(false)

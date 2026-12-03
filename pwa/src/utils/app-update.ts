@@ -6,6 +6,7 @@ import {
   RequestError,
 } from '../hooks/use-mux-api'
 import { APP_INFO } from './app-info'
+import { isDesktop } from './desktop'
 
 // Server apiVersion this tab already reloaded for, so a server that really
 // runs another version does not cause a reload loop.
@@ -229,7 +230,10 @@ export async function checkServerVersion(
     setState({
       server: { version: health.version, install: health.install ?? 'unknown' },
     })
+    // The desktop app's page comes with the app, not from the server: a
+    // reload would bring the same page back
     versionStale =
+      !isDesktop() &&
       health.version !== APP_INFO.version &&
       readKey(VERSION_RELOAD_KEY) !== health.version
     setStale()

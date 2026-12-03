@@ -41,6 +41,14 @@ describe('notify permission', () => {
     expect(notificationSupport()).toBe('denied')
   })
 
+  it('is unsupported in the desktop app, which notifies from its own side', () => {
+    stubWorker()
+    vi.stubGlobal('Notification', { permission: 'granted' })
+    vi.stubEnv('MODE', 'desktop')
+    expect(notificationSupport()).toBe('unsupported')
+    vi.unstubAllEnvs()
+  })
+
   it('asks for the permission', async () => {
     const requestPermission = vi.fn().mockResolvedValue('granted')
     vi.stubGlobal('Notification', { requestPermission })

@@ -4,6 +4,8 @@ export default {
   'welcome.titleDesktop': 'Your terminal, in any browser.',
   'welcome.intro':
     'Termote {version} on <host>{host}</host>, running {backend}.',
+  // {host} in welcome.intro in the desktop app, whose page has no host
+  'welcome.desktopHost': 'this computer',
   'welcome.introType':
     'Everything you type goes to the same sessions you use on that machine.',
   'welcome.introView':

@@ -6,6 +6,7 @@ export default {
   'welcome.titleDesktop': 'Terminal của bạn, trên mọi trình duyệt.',
   'welcome.intro':
     'Termote {version} trên <host>{host}</host>, dùng {backend}.',
+  'welcome.desktopHost': 'máy này',
   'welcome.introType':
     'Những gì bạn gõ ở đây đi thẳng vào các phiên đang mở trên máy đó.',
   'welcome.introView':

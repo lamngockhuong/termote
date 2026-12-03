@@ -91,6 +91,15 @@ describe('useUpdateCheck', () => {
     expect(JSON.parse(localStorage.getItem(CACHE_KEY)!).version).toBe('1.14.0')
   })
 
+  it('never asks GitHub in the desktop app', async () => {
+    vi.stubEnv('MODE', 'desktop')
+    const { result } = renderHook(() => useUpdateCheck())
+    await act(() => result.current.check(true))
+    expect(fetch).not.toHaveBeenCalled()
+    expect(result.current.latest).toBeNull()
+    vi.unstubAllEnvs()
+  })
+
   it('uses a result younger than an hour without asking GitHub', async () => {
     const kept = { version: '1.14.0', url: 'u', checkedAt: Date.now() }
     localStorage.setItem(CACHE_KEY, JSON.stringify(kept))

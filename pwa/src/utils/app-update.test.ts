@@ -97,6 +97,19 @@ describe('app-update', () => {
       expect(mockReload).not.toHaveBeenCalled()
     })
 
+    // The desktop app's page comes with the app: a reload brings it back
+    it('never marks the desktop app stale for another release', async () => {
+      vi.stubEnv('MODE', 'desktop')
+      mockFetchHealth.mockResolvedValue({ apiVersion: 1, version: '1.14.0' })
+      const { result } = renderHook(() => useAppUpdate())
+      await act(async () => {
+        expect(await checkServerVersion(mockReload)).toBe(false)
+      })
+      expect(result.current.server?.version).toBe('1.14.0')
+      expect(result.current.stale).toBe(false)
+      vi.unstubAllEnvs()
+    })
+
     // A build made by hand keeps its page version after the reload.
     it('does not offer the reload again for a version it reloaded for', async () => {
       sessionStorage.setItem(VERSION_RELOAD_KEY, '1.14.0')

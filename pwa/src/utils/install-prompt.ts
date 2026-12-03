@@ -1,4 +1,5 @@
 import { isDemo } from './demo'
+import { isDesktop } from './desktop'
 import { isIos, isStandalone } from './notify-permission'
 import type { InstallOffer } from './welcome'
 
@@ -36,9 +37,9 @@ export function onInstallOfferChange(fn: () => void): () => void {
 }
 
 // How this browser can add the app now: none once it runs installed, nor in
-// the demo, which has no manifest to install
+// the demo, which has no manifest to install, nor in the desktop app
 export function installOffer(): InstallOffer {
-  if (isDemo || isStandalone()) return null
+  if (isDemo || isDesktop() || isStandalone()) return null
   if (deferred) return 'prompt'
   return isIos() ? 'ios' : null
 }

@@ -33,6 +33,7 @@ import {
 import { useSettings } from '../hooks/use-settings'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
+import { writeClipboard } from '../utils/copy-text'
 import { isTablePath } from '../utils/csv-parse'
 import { keepOrder, TRUNCATE_START } from '../utils/files-format'
 import { isImagePath, isSvgPath } from '../utils/image-path'
@@ -297,7 +298,7 @@ export function DiffViewer({
     !staged && shown.kind === 'diff' ? firstChange(shown.diff.hunks) : undefined
   const copyPath = async () => {
     try {
-      await navigator.clipboard.writeText(path)
+      await writeClipboard(path)
       notify(t('files.viewer.pathCopied'))
     } catch {
       notify(t('files.viewer.pathCopyFailed'))

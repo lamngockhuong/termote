@@ -173,6 +173,12 @@ describe('canCopyImage', () => {
     expect(canCopyImage()).toBe(false)
   })
 
+  it('is off in the desktop app, whose clipboard takes text only', () => {
+    vi.stubEnv('MODE', 'desktop')
+    expect(canCopyImage()).toBe(false)
+    vi.unstubAllEnvs()
+  })
+
   it('is off without ClipboardItem', () => {
     vi.stubGlobal('ClipboardItem', undefined)
     expect(canCopyImage()).toBe(false)

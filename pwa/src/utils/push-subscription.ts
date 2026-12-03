@@ -1,5 +1,6 @@
 import { subscribePush, unsubscribePush } from '../hooks/use-mux-api'
 import type { NotifyDoneMode } from './agent-notify'
+import { isDesktop } from './desktop'
 
 // This device's Web Push subscription. The server is told of it on every
 // repair (an idempotent upsert), so a subscription it dropped or never got
@@ -7,8 +8,13 @@ import type { NotifyDoneMode } from './agent-notify'
 
 const REMOVE_TIMEOUT_MS = 3000
 
+// Not in the desktop app, which notifies from its own side
 export function pushSupported(): boolean {
-  return typeof PushManager !== 'undefined' && 'serviceWorker' in navigator
+  return (
+    !isDesktop() &&
+    typeof PushManager !== 'undefined' &&
+    'serviceWorker' in navigator
+  )
 }
 
 // The server key (base64url) as the bytes subscribe takes.

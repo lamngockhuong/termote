@@ -2,6 +2,7 @@
 // notification handlers (public/notify-sw.js) a click needs.
 
 import { isDemo } from './demo'
+import { isDesktop } from './desktop'
 
 export type NotifySupport = NotificationPermission | 'unsupported'
 
@@ -13,10 +14,12 @@ export type NotifySupport = NotificationPermission | 'unsupported'
 export const NOTIFY_WORKER_VERSION = 7
 const PING_TIMEOUT_MS = 500
 
-// The demo registers no service worker and never asks for the permission.
+// The demo registers no service worker and never asks for the permission;
+// nor does the desktop app, which notifies from its own side.
 export function notificationSupport(): NotifySupport {
   if (
     isDemo ||
+    isDesktop() ||
     typeof Notification === 'undefined' ||
     !('serviceWorker' in navigator)
   ) {

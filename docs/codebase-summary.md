@@ -23,6 +23,7 @@ termote/
 │   │   ├── contexts/           # Theme provider
 │   │   ├── types/              # Group/Tab/Pane/AgentStatus types
 │   │   ├── demo/               # The interactive demo (--mode demo only): /api/mux and the stream answered in the browser
+│   │   ├── desktop-init.ts     # The desktop app's build (--mode desktop, build:desktop → dist-desktop): runs first
 │   │   └── utils/              # Pure helpers: terminal bridge, highlighting, Markdown, uploads, deep links
 │   ├── scripts/                # check-i18n.mjs: interface text outside t() (none allowed)
 │   └── e2e/                    # Playwright specs; every spec imports `test` from fixtures.ts (CSP check);

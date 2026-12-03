@@ -3,6 +3,11 @@ import type { ConnectionState } from '../components/connection-indicator'
 import { apiBase } from '../utils/api-base'
 import { reportLargePacketLoss } from '../utils/large-packet-loss'
 import { refill, takeToken } from '../utils/spare-stream-token'
+import {
+  OPEN,
+  openTermTransport,
+  type TermTransport,
+} from '../utils/term-transport'
 
 // Server → client text frame on /api/mux/stream.
 export type StreamControl =
@@ -113,7 +118,7 @@ export function useTermSocket({
   spareToken = false,
 }: Options) {
   const [state, setState] = useState<ConnectionState>('connecting')
-  const wsRef = useRef<WebSocket | null>(null)
+  const wsRef = useRef<TermTransport | null>(null)
   // Bumped on every connect/teardown; callbacks of an older socket are ignored.
   const genRef = useRef(0)
   const attemptRef = useRef(0)
@@ -138,7 +143,7 @@ export function useTermSocket({
   // Tell the server whether the pane is on screen, when that changed.
   const syncVisible = useCallback(() => {
     const ws = wsRef.current
-    if (!ws || ws.readyState !== WebSocket.OPEN) return
+    if (!ws || ws.readyState !== OPEN) return
     const on = visibleRef.current && document.visibilityState === 'visible'
     if (on === sentVisibleRef.current) return
     sentVisibleRef.current = on
@@ -222,7 +227,7 @@ export function useTermSocket({
       if (!pane) return
 
       const cb = cbRef.current
-      const ws = new WebSocket(
+      const ws = openTermTransport(
         streamURL(token, pane, cb.getSize(), cb.drive?.() ?? false),
       )
       ws.binaryType = 'arraybuffer'
@@ -234,7 +239,7 @@ export function useTermSocket({
       // teardown clears this timer, so it only fires for the current socket.
       startTimerRef.current = setTimeout(() => {
         startTimerRef.current = null
-        const opened = ws.readyState === WebSocket.OPEN
+        const opened = ws.readyState === OPEN
         teardown()
         if (opened) reportLargePacketLoss()
         scheduleRetry('error')
@@ -381,21 +386,21 @@ export function useTermSocket({
 
   const send = useCallback((data: string | Uint8Array<ArrayBuffer>) => {
     const ws = wsRef.current
-    if (!ws || ws.readyState !== WebSocket.OPEN) return false
+    if (!ws || ws.readyState !== OPEN) return false
     ws.send(typeof data === 'string' ? encoder.encode(data) : data)
     return true
   }, [])
 
   const sendResize = useCallback((size: TermSize) => {
     const ws = wsRef.current
-    if (!ws || ws.readyState !== WebSocket.OPEN) return
+    if (!ws || ws.readyState !== OPEN) return
     ws.send(JSON.stringify({ type: 'resize', ...size }))
   }, [])
 
   // Ask to drive the pane size (herdr), or give it back.
   const sendDrive = useCallback((on: boolean) => {
     const ws = wsRef.current
-    if (!ws || ws.readyState !== WebSocket.OPEN) return
+    if (!ws || ws.readyState !== OPEN) return
     ws.send(JSON.stringify({ type: 'drive', on }))
   }, [])
 

@@ -1,12 +1,28 @@
+import { isDesktop, wailsRuntime } from './desktop'
+
+// The page's clipboard: the Clipboard API, or in the desktop app the app's
+// own (WebKitGTK and WKWebView refuse the page the Clipboard API). Rejects
+// as the Clipboard API does.
+export async function writeClipboard(text: string): Promise<void> {
+  if (isDesktop()) return (await wailsRuntime()).Clipboard.SetText(text)
+  return navigator.clipboard.writeText(text)
+}
+
+export async function readClipboard(): Promise<string> {
+  if (isDesktop()) return (await wailsRuntime()).Clipboard.Text()
+  return navigator.clipboard.readText()
+}
+
 // Puts text on the device clipboard. The Clipboard API needs a secure
 // context (HTTPS or localhost), so a page opened over plain HTTP on the LAN
 // falls back to copying a hidden textarea's selection; so does a writeText
 // the browser refused. Call it from a user gesture: Safari and Firefox let a
 // page write the clipboard only then.
 export async function copyText(text: string): Promise<'ok' | 'failed'> {
-  if (window.isSecureContext && navigator.clipboard?.writeText) {
+  const browser = window.isSecureContext && navigator.clipboard?.writeText
+  if (isDesktop() || browser) {
     try {
-      await navigator.clipboard.writeText(text)
+      await writeClipboard(text)
       return 'ok'
     } catch {
       // Refused (no permission, document not focused): try the fallback.

@@ -41,7 +41,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `pwa/src/utils/context-menu-guard.ts`             | Blocks the browser's menu on chrome, keeps it in text, fields  |
 | `pwa/src/components/select-text-sheet.tsx`        | Select text: the pane's text to select and copy (phone)        |
 | `pwa/src/hooks/use-pane-text.ts`                  | Pane text for the sheet: server history, else xterm buffer     |
-| `pwa/src/utils/copy-text.ts`                      | Clipboard write, `execCommand('copy')` fallback over HTTP      |
+| `pwa/src/utils/copy-text.ts`                      | Clipboard read/write (the app's in desktop), HTTP fallback     |
 | `pwa/src/components/app-header.tsx`               | Header: session chip / tabs, More menu                         |
 | `pwa/src/components/pane-layout-menu.tsx`         | Header Pane menu: rename, split, zoom, swap, resize, close     |
 | `pwa/src/components/pane-rename-dialog.tsx`       | Rename pane: the name, checked as the server checks it         |
@@ -86,6 +86,11 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `pwa/src/utils/terminal-bridge.ts`                | Drives the xterm.js terminal (key mapping, clipboard paste)    |
 | `pwa/src/utils/terminal-webgl.ts`                 | WebGL renderer: load, DOM fallback, CPU renderers, 8 per page  |
 | `pwa/src/utils/spare-stream-token.ts`             | A stream token fetched ahead (full role, or no sign-in)        |
+| `pwa/src/utils/term-transport.ts`                 | Terminal stream: a WebSocket, or a Wails Stream (desktop app)  |
+| `pwa/src/utils/desktop.ts`                        | Desktop build (`build:desktop`): `isDesktop()`, Wails runtime  |
+| `pwa/src/utils/desktop-net.ts`                    | Desktop: proxy token on every request, links to the browser    |
+| `pwa/src/desktop-init.ts`                         | main.tsx's first import: installs desktop-net.ts in that build |
+| `pwa/src/utils/desktop-save.ts`                   | Desktop: downloads saved through the app's save dialog         |
 | `pwa/src/utils/terminal-probe.ts`                 | E2E only: a terminal's rows read from its buffer               |
 | `pwa/src/components/chat-view.tsx`                | Chat view of a pane running Claude Code (lazy-loaded)          |
 | `pwa/src/components/chat-composer.tsx`            | Chat view message box                                          |
