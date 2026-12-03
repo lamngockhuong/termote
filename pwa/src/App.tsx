@@ -2894,7 +2894,10 @@ export default function App({
                     className={`relative h-full ${isTerminalView ? '' : 'invisible'}`}
                     onContextMenu={(e) => e.preventDefault()}
                   >
-                    <div className="h-full">
+                    {/* isolate: xterm.js's own layers keep their z-index in
+                      here (the WebGL renderer's link layer is z-index 2 and
+                      takes touches), under the gesture overlay below */}
+                    <div className="isolate h-full">
                       <TerminalStack
                         terminalRef={terminalRef}
                         panes={activeSession.panes ?? []}
