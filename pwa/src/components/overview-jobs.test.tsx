@@ -141,6 +141,27 @@ describe('OverviewJobs', () => {
     expect(screen.queryByRole('table')).toBeNull()
   })
 
+  it('pins each column heading, and keeps the cards clear of it', () => {
+    show({
+      jobs: [...JOBS, job('s', { state: 'review', workspace: 'w1' })],
+      jobFields: ['workspace'],
+    })
+    const heading = screen.getByRole('heading', { name: 'Running · 1' })
+    // Opaque, above the cards, at the scroller's edge past its padding
+    expect(heading).toHaveClass('sticky', '-top-3', 'z-10', 'h-7', 'bg-bg')
+    expect(
+      within(column('Running · 1')).getByRole('article').closest('li'),
+    ).toHaveClass('scroll-mt-7', '**:scroll-mt-7')
+    // The toolbar and the workspace subheadings scroll away
+    expect(
+      screen.getByRole('button', { name: 'New job' }).parentElement,
+    ).not.toHaveClass('sticky')
+    fireEvent.click(screen.getByRole('switch', { name: 'Group by workspace' }))
+    const subheadings = screen.getAllByRole('heading', { level: 5 })
+    expect(subheadings.length).toBeGreaterThan(0)
+    for (const h of subheadings) expect(h).not.toHaveClass('sticky')
+  })
+
   it('always shows Waiting for you, and names the empty groups in one line', () => {
     show({ jobs: [job('t'), job('v', { state: 'review' })] })
     expect(column('Waiting for you · 0')).toHaveTextContent(
