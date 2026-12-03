@@ -1,4 +1,9 @@
-import type { JobCIError, JobCISummary, JobPR } from '../hooks/use-mux-api'
+import type {
+  JobCIError,
+  JobCISummary,
+  JobPR,
+  JobReview,
+} from '../hooks/use-mux-api'
 import type { MessageKey } from '../i18n/messages/en'
 
 // A job's pull requests as the PWA shows them. The server works out which
@@ -95,4 +100,93 @@ export function parsePRNumber(s: string): number | null {
   if (!/^\d{1,10}$/.test(v)) return null
   const n = Number(v)
   return n >= 1 && n <= 1_000_000_000 ? n : null
+}
+
+// A GitHub login, an app's with its [bot] suffix: what the server accepts
+// as a review grant's bot (server/gh_runner.go's ghLoginRe)
+const LOGIN = /^[A-Za-z0-9-]{1,39}(\[bot\])?$/
+
+// A review grant names this many bots at most (maxGrantBots)
+export const MAX_GRANT_BOTS = 10
+
+export function validLogin(s: string): boolean {
+  return LOGIN.test(s)
+}
+
+// Review apps gh names by their bare login (it prints an app's login
+// without [bot])
+const KNOWN_BOTS = [
+  'copilot-pull-request-reviewer',
+  'coderabbitai',
+  'gemini-code-assist',
+  'sourcery-ai',
+  'github-actions',
+]
+
+// a and b name the same account, any case, with or without an app's [bot]
+// suffix (server/gh_runner.go's sameLogin)
+export function sameLogin(a: string, b: string): boolean {
+  const bare = (s: string) => s.replace(/\[bot\]$/, '').toLowerCase()
+  return bare(a) === bare(b)
+}
+
+// A review counts when its author has a say in the repository or is one of
+// bots, as server/job_pr.go's reviewCounts
+export function reviewCounts(r: JobReview, bots: readonly string[]): boolean {
+  return r.trusted || bots.some((b) => sameLogin(b, r.author))
+}
+
+// The reviews a send by hand sends, as server/job_pr.go's reviewKey with
+// every author: "review:12@<id>,15@<id>", or "" when there is none. Only
+// open pull requests whose head is the job's.
+export function reviewKey(prs: JobPR[]): string {
+  const parts = prs
+    .filter((p) => p.state === 'open' && !p.foreign)
+    .flatMap((p) => (p.reviews ?? []).map((r) => `${p.number}@${r.id}`))
+    .sort()
+  return parts.length ? `review:${parts.join(',')}` : ''
+}
+
+// key names a review that before does not
+export function reviewKeyGains(key: string, before = ''): boolean {
+  if (!key) return false
+  const had = new Set(before.replace(/^review:/, '').split(','))
+  return key
+    .replace(/^review:/, '')
+    .split(',')
+    .some((p) => !had.has(p))
+}
+
+// How many reviews a pull request has, and how many of them count
+export function prReviewCounts(
+  pr: JobPR,
+  bots: readonly string[],
+): { count: number; counted: number } {
+  const list = pr.reviews ?? []
+  return {
+    count: list.length,
+    counted: list.filter((r) => reviewCounts(r, bots)).length,
+  }
+}
+
+// The review apps seen on the job's pull requests, offered as a review
+// grant's bots: a [bot] login or a known one, whose reviews do not count
+// already
+export function botSuggestions(prs: JobPR[]): string[] {
+  const out: string[] = []
+  for (const p of prs) {
+    for (const r of p.reviews ?? []) {
+      const bot =
+        r.author.endsWith('[bot]') ||
+        KNOWN_BOTS.some((k) => sameLogin(k, r.author))
+      if (
+        bot &&
+        !r.trusted &&
+        validLogin(r.author) &&
+        !out.some((o) => sameLogin(o, r.author))
+      )
+        out.push(r.author)
+    }
+  }
+  return out
 }

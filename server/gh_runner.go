@@ -410,6 +410,11 @@ type ghPR struct {
 	HeadRepositoryOwner *struct {
 		Login string `json:"login"`
 	} `json:"headRepositoryOwner"`
+	// Author: who opened the pull request; their own reviews (replies to
+	// a thread are reviews too) are not new reviews.
+	Author *struct {
+		Login string `json:"login"`
+	} `json:"author"`
 	CreatedAt         time.Time `json:"createdAt"`
 	StatusCheckRollup []struct {
 		Typename   string `json:"__typename"`
@@ -421,9 +426,33 @@ type ghPR struct {
 		State      string `json:"state"`
 		TargetURL  string `json:"targetUrl"`
 	} `json:"statusCheckRollup"`
+	// Reviews: as ghPRListJq/ghPRViewJq cut them down, never a body.
+	Reviews []ghReview `json:"reviews"`
 }
 
-const ghPRFields = "number,state,isDraft,url,headRefOid,headRepository,headRepositoryOwner,createdAt,statusCheckRollup"
+// ghReview is a review of a pull request, as the --jq filter keeps it.
+type ghReview struct {
+	ID                string `json:"id"`
+	State             string `json:"state"`
+	AuthorAssociation string `json:"authorAssociation"`
+	Author            *struct {
+		Login string `json:"login"`
+	} `json:"author"`
+	Commit *struct {
+		Oid string `json:"oid"`
+	} `json:"commit"`
+}
+
+const ghPRFields = "number,state,isDraft,url,headRefOid,headRepository,headRepositoryOwner,createdAt,statusCheckRollup,reviews,author"
+
+// The fixed --jq filters cut each review down to what toJobPR reads: never
+// its body or its comments, so the output stays far below ghRunner's limit
+// and no review text is ever read.
+const (
+	ghReviewJq = `{id, state, authorAssociation, author: {login: .author.login}, commit: {oid: .commit.oid}}`
+	ghPRListJq = `map(.reviews |= ((. // []) | map(` + ghReviewJq + `)))`
+	ghPRViewJq = `.reviews |= ((. // []) | map(` + ghReviewJq + `))`
+)
 
 var (
 	ghFailConclusions = []string{"FAILURE", "TIMED_OUT", "CANCELLED", "ACTION_REQUIRED", "STARTUP_FAILURE", "ERROR"}
@@ -433,7 +462,7 @@ var (
 
 // listPRs reads the pull requests of repo whose head branch is branch.
 func (g *ghRunner) listPRs(ctx context.Context, repo ghRepo, branch string) ([]ghPR, error) {
-	out, err := g.run(ctx, "pr", "list", "--repo="+repo.String(), "--head="+branch, "--state=all", "--limit=20", "--json="+ghPRFields)
+	out, err := g.run(ctx, "pr", "list", "--repo="+repo.String(), "--head="+branch, "--state=all", "--limit=20", "--json="+ghPRFields, "--jq="+ghPRListJq)
 	if err != nil {
 		return nil, err
 	}
@@ -447,7 +476,7 @@ func (g *ghRunner) listPRs(ctx context.Context, repo ghRepo, branch string) ([]g
 
 // viewPR reads one pull request of repo.
 func (g *ghRunner) viewPR(ctx context.Context, repo ghRepo, n int) (ghPR, error) {
-	out, err := g.run(ctx, "pr", "view", strconv.Itoa(n), "--repo="+repo.String(), "--json="+ghPRFields)
+	out, err := g.run(ctx, "pr", "view", strconv.Itoa(n), "--repo="+repo.String(), "--json="+ghPRFields, "--jq="+ghPRViewJq)
 	if err != nil {
 		return ghPR{}, err
 	}
@@ -504,6 +533,7 @@ func toJobPR(p ghPR, repo, push ghRepo) (jobPR, bool) {
 	out.Foreign = p.HeadRepositoryOwner == nil || p.HeadRepository == nil ||
 		!strings.EqualFold(p.HeadRepositoryOwner.Login, push.Owner) || !strings.EqualFold(p.HeadRepository.Name, push.Name) ||
 		repo.Host != push.Host
+	out.Reviews = toJobReviews(p)
 	out.Checks = ciNone
 	pending := false
 	for _, c := range p.StatusCheckRollup {
@@ -539,6 +569,51 @@ func toJobPR(p ghPR, repo, push ghRepo) (jobPR, bool) {
 		out.Checks = ciPass
 	}
 	return out, true
+}
+
+var (
+	ghReviewIDRe = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
+	// ghLoginRe: a GitHub login, an app's with its [bot] suffix.
+	ghLoginRe = regexp.MustCompile(`^[A-Za-z0-9-]{1,39}(\[bot\])?$`)
+)
+
+// toJobReviews keeps the reviews of p made at its head commit that ask for
+// changes or comment, newest first: an id and an author login in a narrow
+// charset, and whether the author has a say in the repository. A review
+// failing any check is left out, and so is one by the pull request's own
+// author (its agent or the user answering a thread), unknown or not.
+func toJobReviews(p ghPR) []jobReview {
+	if !ghHeadRe.MatchString(p.HeadRefOid) || p.Author == nil || p.Author.Login == "" {
+		return nil
+	}
+	var out []jobReview
+	for i := len(p.Reviews) - 1; i >= 0 && len(out) < maxJobReviews; i-- {
+		r := p.Reviews[i]
+		state := ""
+		switch r.State {
+		case "CHANGES_REQUESTED":
+			state = reviewChanges
+		case "COMMENTED":
+			state = reviewCommented
+		default:
+			continue
+		}
+		if r.Commit == nil || r.Commit.Oid != p.HeadRefOid || r.Author == nil ||
+			!ghReviewIDRe.MatchString(r.ID) || !ghLoginRe.MatchString(r.Author.Login) ||
+			sameLogin(r.Author.Login, p.Author.Login) {
+			continue
+		}
+		out = append(out, jobReview{ID: r.ID, State: state, Author: r.Author.Login,
+			Trusted: slices.Contains([]string{"OWNER", "MEMBER", "COLLABORATOR"}, r.AuthorAssociation)})
+	}
+	return out
+}
+
+// sameLogin: a and b name the same account, any case, with or without an
+// app's [bot] suffix (gh prints an app's login without it, the REST API
+// and the PWA's users may add it).
+func sameLogin(a, b string) bool {
+	return strings.EqualFold(strings.TrimSuffix(a, "[bot]"), strings.TrimSuffix(b, "[bot]"))
 }
 
 func hasFailed(p ghPR) bool {

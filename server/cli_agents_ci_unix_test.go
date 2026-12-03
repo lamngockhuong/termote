@@ -132,3 +132,72 @@ func TestAgentsJobSetPRs(t *testing.T) {
 		t.Errorf("jobs %s", tc.stdout)
 	}
 }
+
+// job ci prints how many reviews each pull request has and how many count,
+// never a login, and --send-review asks the server to send them.
+func TestAgentsJobCIReviews(t *testing.T) {
+	tc, s := scriptedCLI(t)
+	v := ciCLIJob()
+	v.CI.PRs[0].Reviews = []jobReview{
+		{ID: "R2", State: reviewCommented, Author: "copilot-pull-request-reviewer"},
+		{ID: "R1", State: reviewChanges, Trusted: true, Author: "alice"},
+	}
+	v.CI.PRs[1].Reviews = []jobReview{{ID: "R3", State: reviewCommented, Author: "coderabbitai[bot]"}}
+	v.CI.ReviewSent = "review:12@R1"
+	v.Agent = &jobAgent{Key: "k", Kind: "claude"}
+	v.Grants = []grant{{ID: "g1", Kind: "review", Agent: *v.Agent, Bots: []string{"coderabbitai[bot]"}, Created: time.Now().UTC().Format(activityTimeFormat),
+		Expires: time.Now().Add(time.Hour).UTC().Format(time.RFC3339Nano)}}
+	s.set("GET /api/mux/snapshot", jsonAnswer(Snapshot{}))
+	s.set("GET /api/mux/jobs", jsonAnswer(map[string]any{"jobs": []jobView{v}}))
+	if err := tc.dispatch("agents", []string{"job", "ci", "j1"}); err != nil {
+		t.Fatal(err)
+	}
+	out := tc.stdout.String()
+	for _, want := range []string{`#12  fail: "lint", "e2e"  2 reviews (1 not counted)`, "#15  pass  (attached)  1 review",
+		"Reviews not sent to the agent yet on #12, #15"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q in\n%s", want, out)
+		}
+	}
+	for _, login := range []string{"alice", "copilot", "coderabbit"} {
+		if strings.Contains(out, login) {
+			t.Errorf("printed a login %q:\n%s", login, out)
+		}
+	}
+	for _, args := range [][]string{{"job", "ci", "j1", "--json"}, {"job", "show", "j1", "--json"}, {"jobs", "--json"}} {
+		tc.stdout.Reset()
+		if err := tc.dispatch("agents", args); err != nil {
+			t.Fatal(args, err)
+		}
+		if strings.Contains(tc.stdout.String(), "alice") || strings.Contains(tc.stdout.String(), `"author"`) {
+			t.Errorf("%v printed a review: %s", args, tc.stdout)
+		}
+	}
+	tc.stdout.Reset()
+	tc.dispatch("agents", []string{"job", "ci", "j1", "--json"})
+	var got struct {
+		Reviews []prReviews `json:"reviews"`
+	}
+	if json.Unmarshal(tc.stdout.Bytes(), &got) != nil || len(got.Reviews) != 2 || got.Reviews[0] != (prReviews{PR: 12, Count: 2, Counted: 1}) ||
+		got.Reviews[1] != (prReviews{PR: 15, Count: 1, Counted: 1}) {
+		t.Errorf("json reviews %+v", got)
+	}
+	// --send-review
+	s.set("POST /api/mux/jobs/j1/ci", jsonAnswer(map[string]any{"job": v, "queued": false}))
+	tc.stdout.Reset()
+	tc.stderr.Reset()
+	if err := tc.dispatch("agents", []string{"job", "ci", "j1", "--send-review"}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(tc.stderr.String()+tc.stdout.String(), "Sent the new reviews to w/api (%1)") ||
+		!strings.Contains(s.posts[len(s.posts)-1], `"action":"send_review"`) {
+		t.Errorf("send review %s %s %v", tc.stdout, tc.stderr, s.posts)
+	}
+	s.set("POST /api/mux/jobs/j1/ci", answer(http.StatusConflict, `{"code":"review_nothing_new","error":"refused"}`))
+	if err := tc.dispatch("agents", []string{"job", "ci", "j1", "--send-review"}); exitCode(err) != agentsExitNothingFailed {
+		t.Errorf("nothing new: exit %d %v", exitCode(err), err)
+	}
+	if err := tc.dispatch("agents", []string{"job", "ci", "j1", "--send", "--send-review"}); exitCode(err) != 2 {
+		t.Errorf("both: %v", err)
+	}
+}

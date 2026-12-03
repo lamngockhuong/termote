@@ -504,6 +504,9 @@ trong số đó là orchestrator.
       đó
 - [ ] Job có branch đã mở pull request: thẻ hiện chip pull request; `job ci <id> --refresh` đọc lại;
       check lỗi gửi từ phần chi tiết tới được ô nhập của agent
+- [ ] Một review yêu cầu sửa trên commit mới nhất của pull request đó hiện trong phần chi tiết của job kèm
+      người viết, gửi thông báo đẩy, và **Gửi review mới cho agent** dán số pull request cùng lệnh `gh`, không
+      bao giờ dán nội dung review hay tên người viết
 - [ ] `job finish <id> --close --remove-worktree` bị từ chối khi worktree còn thay đổi chưa commit
       hoặc commit chưa push; push xong thì nó đóng tab, xoá worktree và job thành done
 - [ ] Workspace của worktree có thêm tab thứ hai là shell đang chờ ở dấu nhắc: `job finish` bị từ

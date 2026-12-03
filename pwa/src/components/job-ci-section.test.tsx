@@ -133,6 +133,118 @@ describe('JobCISection', () => {
     )
   })
 
+  it('shows the reviews of each pull request, and sends the new ones', async () => {
+    const base = job()
+    const reviewed = job({
+      grants: [
+        {
+          id: 'g1',
+          agent: { key: 'k', paneId: '%1', kind: 'claude' },
+          kind: 'review',
+          bots: ['coderabbitai[bot]'],
+          created: new Date(NOW - 60_000).toISOString(),
+          expires: new Date(NOW + 3_600_000).toISOString(),
+        },
+      ],
+      ci: {
+        ...base.ci,
+        reviewSent: 'review:12@R1',
+        prs: [
+          {
+            ...base.ci!.prs![0],
+            reviews: [
+              {
+                id: 'R3',
+                state: 'commented',
+                trusted: false,
+                author: 'some\u202eone',
+              },
+              {
+                id: 'R2',
+                state: 'commented',
+                trusted: false,
+                author: 'coderabbitai[bot]',
+              },
+              {
+                id: 'R1',
+                state: 'changes_requested',
+                trusted: true,
+                author: 'alice',
+              },
+            ],
+          },
+          ...base.ci!.prs!.slice(1),
+        ],
+      },
+    })
+    mockRun.mockResolvedValue({ job: reviewed, queued: false })
+    render(<JobCISection job={reviewed} now={NOW} />)
+    const line = screen.getByTestId('job-pr-reviews')
+    expect(line.textContent).toContain('3 reviews · 1 not counted')
+    expect(line.textContent).toContain('alice')
+    // A login is shown with its hidden characters made visible
+    expect(line.textContent).not.toContain('\u202e')
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: 'Send the new reviews to the agent',
+        }),
+      )
+    })
+    expect(mockRun).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'a' }),
+      'send_review',
+    )
+    expect(screen.getByRole('status')).toHaveTextContent('Sent to the agent')
+    // A busy agent queues them
+    mockRun.mockResolvedValueOnce({ job: reviewed, queued: true })
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: 'Send the new reviews to the agent',
+        }),
+      )
+    })
+    expect(screen.getByRole('status').textContent).toContain(
+      'it reads them when it is done',
+    )
+  })
+
+  it('offers no review send once every review was sent, or without one', () => {
+    const base = job()
+    const { unmount } = render(<JobCISection job={base} now={NOW} />)
+    expect(
+      screen.queryByRole('button', {
+        name: 'Send the new reviews to the agent',
+      }),
+    ).toBeNull()
+    expect(screen.queryByTestId('job-pr-reviews')).toBeNull()
+    unmount()
+    const sent = job({
+      ci: {
+        ...base.ci,
+        reviewSent: 'review:12@R1',
+        prs: [
+          {
+            ...base.ci!.prs![0],
+            reviews: [
+              { id: 'R1', state: 'commented', trusted: true, author: 'a' },
+            ],
+          },
+        ],
+      },
+    })
+    render(<JobCISection job={sent} now={NOW} />)
+    expect(
+      screen.queryByRole('button', {
+        name: 'Send the new reviews to the agent',
+      }),
+    ).toBeNull()
+    expect(screen.getByTestId('job-pr-reviews').textContent).toContain(
+      '1 review',
+    )
+  })
+
   it('reads the pull requests again', async () => {
     mockRun.mockResolvedValue({ job: job(), queued: false })
     render(<JobCISection job={job()} now={NOW} />)

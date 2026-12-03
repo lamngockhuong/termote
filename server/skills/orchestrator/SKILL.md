@@ -58,6 +58,7 @@ termote agents wait --job <id>... [--timeout 20m]   # the same for the jobs name
 termote agents answer <pane> --delegated      # answer a permission dialog under the user's grant
 termote agents job ci <id> [--refresh]        # the job's pull requests and their checks
 termote agents job ci <id> --send             # after the user's yes: the failed checks to its agent
+termote agents job ci <id> --send-review      # after the user's yes: the new reviews' count to its agent
 termote agents job set <id> --pr <number>     # attach a pull request of another branch (--no-pr detaches)
 termote agents ask add --text '<question>' [--choice '<option>']... [--job <id>]   # prints its id, Q3
 termote agents ask list [--all]               # your questions still open (--all: answered ones too)
@@ -156,9 +157,12 @@ workspace>", never the prompt, because the user's view-only devices see titles).
   (`jobs` shows the worst one, `job ci <id>` each one and its failed checks; `--refresh` reads
   them again). A pull request of another branch is attached with `job set <id> --pr <number>`.
   When checks fail, tell the user and ask before `job ci <id> --send`, which sends the agent the
-  pull request numbers and the failed checks' names only (it reads the logs with `gh` itself);
-  the user may instead let the server send them on its own, from the PWA. When every pull
-  request is merged or closed, tell the user; the user sets the job `done`.
+  pull request numbers and the failed checks' names only (it reads the logs with `gh` itself).
+  `job ci <id>` also counts each pull request's reviews; when new ones wait, tell the user and
+  ask before `job ci <id> --send-review`, which sends the agent the numbers and the `gh` commands
+  to read them, never a review's text or author. The user may instead let the server send either
+  on its own, from the PWA. When every pull request is merged or closed, tell the user; the user
+  sets the job `done`.
 - Cleaning up: when a job is in `review` and the user has looked at it, ask whether to clean it
   up. Name its tab, its worktree's folder and its branch, and say that files git ignores in the
   worktree (local databases, `node_modules`, build output) go with it. With a yes, a job with a
@@ -324,7 +328,8 @@ each question's id across a compacted conversation, and the user can answer in t
 - `answer --delegated` exit 9 (`delegation_out_of_scope`): no grant covers this dialog; nothing
   was answered. Show it to the user as any other.
 - `the job ledger was not updated` (a warning): the command itself went through; check `jobs`.
-- `job ci --send` exit 10 (`ci_nothing_failed`): no check failed any more; exit 11
+- `job ci --send` exit 10 (`ci_nothing_failed`): no check failed any more (`--send-review`:
+  `review_nothing_new`, no review to send); exit 11
   (`job_no_agent`): the job's agent is gone, ask the user. `(ci_gh_auth)` or `(ci_gh_missing)`:
   the user signs gh in (`gh auth login`) or installs it on the server's machine. `(ci_no_repo)`:
   the branch is not on a GitHub repository gh is signed in to. `(ci_busy)`: try again in a minute.

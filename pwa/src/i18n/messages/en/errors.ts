@@ -113,6 +113,8 @@ export default {
   'errors.full_needs_password':
     'Only a password sign-in or the CLI can do this',
   'errors.grant_invalid': 'This command prefix cannot be granted',
+  'errors.review_nothing_new':
+    'No pull request of the job has a review to send',
   'errors.grant_not_found': 'This grant no longer exists',
   'errors.grant_outside_worktree':
     "The job's agent works outside the job's worktree, so no grant to edit files can be given",

@@ -95,7 +95,7 @@ func TestGhRunnerChildHoldsPipe(t *testing.T) {
 			}
 		}
 	})
-	f.reply("pr view 1 --repo=github.com/o/r --json="+ghPRFields, fakeGhReply{Out: `{"number":1,"state":"OPEN"}`, HoldMS: 30000})
+	f.reply("pr view 1 --repo=github.com/o/r --json="+ghPRFields+" --jq="+ghPRViewJq, fakeGhReply{Out: `{"number":1,"state":"OPEN"}`, HoldMS: 30000})
 	start := time.Now()
 	_, err := g.viewPR(context.Background(), testRepo, 1)
 	if took := time.Since(start); took > ghWaitDelay+5*time.Second {
@@ -164,7 +164,7 @@ func (f *fakeGh) callsOf(prefix string) int {
 var testRepo = ghRepo{"github.com", "o", "r"}
 
 func prListArgs(repo, branch string) string {
-	return "pr list --repo=" + repo + " --head=" + branch + " --state=all --limit=20 --json=" + ghPRFields
+	return "pr list --repo=" + repo + " --head=" + branch + " --state=all --limit=20 --json=" + ghPRFields + " --jq=" + ghPRListJq
 }
 
 func TestGhRunnerCall(t *testing.T) {
@@ -181,7 +181,9 @@ func TestGhRunnerCall(t *testing.T) {
 		t.Fatalf("list = %+v %v", prs, err)
 	}
 	c := f.calls()[0]
-	if want := strings.Fields(prListArgs("github.com/o/r", "feat/a")); !slices.Equal(c.Args, want) {
+	// One argument each, the --jq filter a constant (no review text read)
+	want := []string{"pr", "list", "--repo=github.com/o/r", "--head=feat/a", "--state=all", "--limit=20", "--json=" + ghPRFields, "--jq=" + ghPRListJq}
+	if !slices.Equal(c.Args, want) || !strings.Contains(ghPRFields, ",reviews") || strings.Contains(ghReviewJq, "body") {
 		t.Errorf("argv %q", c.Args)
 	}
 	if real, _ := filepath.EvalSymlinks(g.dir); c.Dir != g.dir && c.Dir != real {
@@ -203,25 +205,25 @@ func TestGhRunnerCall(t *testing.T) {
 func TestGhRunnerErrors(t *testing.T) {
 	f, g := newFakeGh(t)
 	ctx := context.Background()
-	f.reply("pr view 1 --repo=github.com/o/r --json="+ghPRFields, fakeGhReply{Err: "To get started with GitHub CLI, please run:  gh auth login", Code: 4})
+	f.reply("pr view 1 --repo=github.com/o/r --json="+ghPRFields+" --jq="+ghPRViewJq, fakeGhReply{Err: "To get started with GitHub CLI, please run:  gh auth login", Code: 4})
 	if _, err := g.viewPR(ctx, testRepo, 1); !errors.Is(err, errGhAuth) {
 		t.Errorf("auth = %v", err)
 	}
-	f.reply("pr view 2 --repo=github.com/o/r --json="+ghPRFields, fakeGhReply{Err: "error connecting to host (secret text)", Code: 1})
+	f.reply("pr view 2 --repo=github.com/o/r --json="+ghPRFields+" --jq="+ghPRViewJq, fakeGhReply{Err: "error connecting to host (secret text)", Code: 1})
 	_, err := g.viewPR(ctx, testRepo, 2)
 	if !errors.Is(err, errGhFailed) || strings.Contains(err.Error(), "secret") {
 		t.Errorf("failed = %v", err)
 	}
-	f.reply("pr view 5 --repo=github.com/o/r --json="+ghPRFields, fakeGhReply{Err: "GraphQL: Could not resolve to a PullRequest with the number of 5.", Code: 1})
+	f.reply("pr view 5 --repo=github.com/o/r --json="+ghPRFields+" --jq="+ghPRViewJq, fakeGhReply{Err: "GraphQL: Could not resolve to a PullRequest with the number of 5.", Code: 1})
 	if _, err := g.viewPR(ctx, testRepo, 5); !errors.Is(err, errPRNotFound) {
 		t.Errorf("no such pull request = %v", err)
 	}
-	f.reply("pr view 3 --repo=github.com/o/r --json="+ghPRFields, fakeGhReply{Out: "not json"})
+	f.reply("pr view 3 --repo=github.com/o/r --json="+ghPRFields+" --jq="+ghPRViewJq, fakeGhReply{Out: "not json"})
 	if _, err := g.viewPR(ctx, testRepo, 3); !errors.Is(err, errGhFailed) {
 		t.Errorf("bad json = %v", err)
 	}
 	// A rate limit stops every call until the pause ends.
-	f.reply("pr view 4 --repo=github.com/o/r --json="+ghPRFields, fakeGhReply{Err: "API rate limit exceeded for user", Code: 1})
+	f.reply("pr view 4 --repo=github.com/o/r --json="+ghPRFields+" --jq="+ghPRViewJq, fakeGhReply{Err: "API rate limit exceeded for user", Code: 1})
 	if _, err := g.viewPR(ctx, testRepo, 4); !errors.Is(err, errCIBusy) {
 		t.Errorf("rate limit = %v", err)
 	}

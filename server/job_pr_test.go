@@ -1,8 +1,12 @@
 package main
 
 import (
+	"encoding/json"
+	"fmt"
 	"net/http"
+	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -209,5 +213,120 @@ func TestJobCIViews(t *testing.T) {
 	_, out = jt.do("view", http.MethodGet, "/api/mux/jobs", nil)
 	if out["ciAvailable"] != false || out["jobs"].([]any)[0].(map[string]any)["ciSummary"] != nil {
 		t.Errorf("view-only without a poller: %v", out)
+	}
+}
+
+func TestToJobReviews(t *testing.T) {
+	head := strings.Repeat("a", 40)
+	rv := func(id, state, assoc, login, oid string) ghReview {
+		r := ghReview{ID: id, State: state, AuthorAssociation: assoc}
+		if login != "-" {
+			r.Author = &struct {
+				Login string `json:"login"`
+			}{login}
+		}
+		if oid != "-" {
+			r.Commit = &struct {
+				Oid string `json:"oid"`
+			}{oid}
+		}
+		return r
+	}
+	author := &struct {
+		Login string `json:"login"`
+	}{"The-Agent"}
+	p := ghPR{Number: 1, HeadRefOid: head, Author: author, Reviews: []ghReview{
+		rv("R1", "CHANGES_REQUESTED", "COLLABORATOR", "alice", head),
+		rv("R2", "COMMENTED", "CONTRIBUTOR", "copilot-pull-request-reviewer", head),
+		rv("R3", "APPROVED", "OWNER", "bob", head),
+		rv("R4", "COMMENTED", "MEMBER", "bob", strings.Repeat("b", 40)),
+		rv("R5", "DISMISSED", "OWNER", "bob", head),
+		rv("R6", "COMMENTED", "OWNER", "bad login", head),
+		rv("R 7", "COMMENTED", "OWNER", "bob", head),
+		rv("R8", "COMMENTED", "OWNER", "-", head),
+		rv("R9", "COMMENTED", "OWNER", "bob", "-"),
+		rv("R10", "COMMENTED", "NONE", "coderabbitai[bot]", head),
+		rv("R11", "PENDING", "OWNER", "bob", head),
+		// The pull request's author answering a thread
+		rv("R12", "COMMENTED", "OWNER", "the-agent", head),
+	}}
+	got := toJobReviews(p)
+	want := []jobReview{
+		{ID: "R10", State: reviewCommented, Author: "coderabbitai[bot]"},
+		{ID: "R2", State: reviewCommented, Author: "copilot-pull-request-reviewer"},
+		{ID: "R1", State: reviewChanges, Trusted: true, Author: "alice"},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("reviews %+v", got)
+	}
+	// No head commit known: none counts.
+	p.HeadRefOid = ""
+	if got := toJobReviews(p); got != nil {
+		t.Errorf("no head: %+v", got)
+	}
+	// Who opened it unknown: none, its own replies could not be told apart.
+	p.HeadRefOid, p.Author = head, nil
+	if got := toJobReviews(p); got != nil {
+		t.Errorf("no author: %+v", got)
+	}
+	p.Author = author
+	// Kept up to maxJobReviews, the newest.
+	p.HeadRefOid, p.Reviews = head, nil
+	for i := range maxJobReviews + 5 {
+		p.Reviews = append(p.Reviews, rv(fmt.Sprintf("R%d", i), "COMMENTED", "OWNER", "bob", head))
+	}
+	if got := toJobReviews(p); len(got) != maxJobReviews || got[0].ID != fmt.Sprintf("R%d", maxJobReviews+4) {
+		t.Errorf("kept %d, first %+v", len(got), got[0])
+	}
+	// What toJobPR keeps, and a ledger without reviews still reads.
+	pr, ok := toJobPR(ghPR{Number: 2, State: "OPEN", HeadRefOid: head, Author: author, Reviews: []ghReview{rv("R1", "COMMENTED", "OWNER", "bob", head)}}, testRepo, testRepo)
+	if !ok || len(pr.Reviews) != 1 {
+		t.Errorf("toJobPR %+v", pr)
+	}
+	var old jobCI
+	if err := json.Unmarshal([]byte(`{"prs":[{"number":3,"state":"open"}],"notified":"none"}`), &old); err != nil || old.PRs[0].Reviews != nil {
+		t.Errorf("old ledger %+v %v", old, err)
+	}
+}
+
+func TestReviewKey(t *testing.T) {
+	prs := []jobPR{
+		{Number: 15, State: prOpen, Reviews: []jobReview{{ID: "c", Author: "copilot-pull-request-reviewer"}}},
+		{Number: 12, State: prOpen, Reviews: []jobReview{{ID: "b", Trusted: true, Author: "x"}, {ID: "a", Trusted: true, Author: "y"}}},
+		{Number: 9, State: prMerged, Reviews: []jobReview{{ID: "m", Trusted: true}}},
+		{Number: 8, State: prOpen, Foreign: true, Reviews: []jobReview{{ID: "f", Trusted: true}}},
+	}
+	if k := reviewKey(prs, nil, false); k != "review:12@a,12@b" {
+		t.Errorf("trusted %q", k)
+	}
+	if k := reviewKey(prs, []string{"Copilot-Pull-Request-Reviewer"}, false); k != "review:12@a,12@b,15@c" {
+		t.Errorf("with bot %q", k)
+	}
+	// gh prints an app's login without [bot]: a bot typed with it counts.
+	if k := reviewKey(prs, []string{"copilot-pull-request-reviewer[bot]"}, false); k != "review:12@a,12@b,15@c" {
+		t.Errorf("with [bot] %q", k)
+	}
+	if k := reviewKey(prs, nil, true); k != "review:12@a,12@b,15@c" {
+		t.Errorf("all %q", k)
+	}
+	if k := reviewKey(prs[2:], nil, true); k != "" {
+		t.Errorf("none %q", k)
+	}
+	for _, c := range []struct {
+		key, before string
+		want        bool
+	}{
+		{"review:12@a", "", true},
+		{"review:12@a", "none", true},
+		{"review:12@a", "review:12@a,12@b", false},
+		{"review:12@a,15@c", "review:12@a", true},
+		{"", "review:12@a", false},
+	} {
+		if got := reviewKeyGains(c.key, c.before); got != c.want {
+			t.Errorf("gains(%q, %q) = %v", c.key, c.before, got)
+		}
+	}
+	if prs, counts := reviewKeyPRs("review:12@a,12@b,15@c"); prs != "#12, #15" || !reflect.DeepEqual(counts, []int{2, 1}) {
+		t.Errorf("prs %q %v", prs, counts)
 	}
 }

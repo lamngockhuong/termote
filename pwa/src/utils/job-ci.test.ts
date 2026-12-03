@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { JobPR } from '../hooks/use-mux-api'
 import { tFor } from '../i18n/i18n-context'
 import {
+  botSuggestions,
   CI_WORST_TONE,
   CI_WORST_WORDS,
   ciErrorWords,
@@ -10,7 +11,12 @@ import {
   parsePRNumber,
   prChecksTone,
   prChecksWords,
+  prReviewCounts,
   prStateWords,
+  reviewKey,
+  reviewKeyGains,
+  sameLogin,
+  validLogin,
 } from './job-ci'
 
 const pr = (over: Partial<JobPR>): JobPR => ({
@@ -79,5 +85,128 @@ describe('job-ci', () => {
     expect(parsePRNumber('7')).toBe(7)
     for (const bad of ['', '0', '-1', '1.5', 'x', '12345678901', '#'])
       expect(parsePRNumber(bad)).toBe(null)
+  })
+})
+
+describe('reviews', () => {
+  const prs: JobPR[] = [
+    {
+      number: 15,
+      repo: 'github.com/o/r',
+      state: 'open',
+      reviews: [
+        {
+          id: 'c',
+          state: 'commented',
+          trusted: false,
+          author: 'Copilot-Pull-Request-Reviewer',
+        },
+      ],
+    },
+    {
+      number: 12,
+      repo: 'github.com/o/r',
+      state: 'open',
+      reviews: [
+        { id: 'b', state: 'commented', trusted: true, author: 'x' },
+        { id: 'a', state: 'commented', trusted: false, author: 'r[bot]' },
+        { id: 'd', state: 'commented', trusted: false, author: 'R' },
+        { id: 'e', state: 'commented', trusted: false, author: 'someone' },
+      ],
+    },
+    {
+      number: 9,
+      repo: 'github.com/o/r',
+      state: 'merged',
+      reviews: [{ id: 'm', state: 'commented', trusted: true, author: 'x' }],
+    },
+    {
+      number: 8,
+      repo: 'github.com/o/r',
+      state: 'open',
+      foreign: true,
+      reviews: [{ id: 'f', state: 'commented', trusted: true, author: 'x' }],
+    },
+  ]
+
+  it('keys the reviews of the open pull requests whose head is the job’s, as the server', () => {
+    expect(reviewKey(prs)).toBe('review:12@a,12@b,12@d,12@e,15@c')
+    expect(reviewKey(prs.slice(2, 3))).toBe('')
+    expect(reviewKeyGains('review:12@a', '')).toBe(true)
+    expect(reviewKeyGains('review:12@a', 'review:12@a,12@b')).toBe(false)
+    expect(reviewKeyGains('review:12@a,15@c', 'review:12@a')).toBe(true)
+    expect(reviewKeyGains('', 'review:12@a')).toBe(false)
+  })
+
+  it('compares logins as the server, any case, with or without [bot]', () => {
+    expect(sameLogin('coderabbitai', 'CodeRabbitAI[bot]')).toBe(true)
+    expect(sameLogin('a[bot]', 'a')).toBe(true)
+    expect(sameLogin('a', 'b[bot]')).toBe(false)
+    expect(
+      prReviewCounts(
+        {
+          number: 1,
+          repo: 'github.com/o/r',
+          state: 'open',
+          reviews: [
+            { id: 'a', state: 'commented', trusted: false, author: 'r[bot]' },
+          ],
+        },
+        ['r'],
+      ),
+    ).toEqual({ count: 1, counted: 1 })
+  })
+
+  it('counts the trusted reviews and those of the picked bots, any case', () => {
+    expect(prReviewCounts(prs[1], [])).toEqual({ count: 4, counted: 1 })
+    expect(prReviewCounts(prs[1], ['R[bot]'])).toEqual({
+      count: 4,
+      counted: 3,
+    })
+    expect(prReviewCounts({ ...prs[1], reviews: undefined }, [])).toEqual({
+      count: 0,
+      counted: 0,
+    })
+  })
+
+  it('suggests the review apps seen, each once, never a person', () => {
+    expect(botSuggestions(prs)).toEqual([
+      'Copilot-Pull-Request-Reviewer',
+      'r[bot]',
+    ])
+  })
+
+  it('offers the review apps gh names without [bot], never an unknown bare login', () => {
+    const review = (id: string, author: string, trusted = false) => ({
+      id,
+      state: 'commented' as const,
+      trusted,
+      author,
+    })
+    expect(
+      botSuggestions([
+        // A pull request gh gave no reviews for
+        { number: 2, repo: 'github.com/o/r', state: 'open' },
+        {
+          number: 3,
+          repo: 'github.com/o/r',
+          state: 'open',
+          reviews: [
+            review('a', 'coderabbitai'),
+            review('b', 'coderabbitai[bot]'),
+            review('c', 'gemini-code-assist'),
+            review('d', 'someone'),
+            review('e', 'sourcery-ai', true),
+          ],
+        },
+      ]),
+    ).toEqual(['coderabbitai', 'gemini-code-assist'])
+  })
+
+  it('takes a GitHub login as the server does', () => {
+    for (const ok of ['alice', 'a-b', 'coderabbitai[bot]', 'a'.repeat(39)])
+      expect(validLogin(ok)).toBe(true)
+    for (const bad of ['', 'a b', 'a[bot]x', 'a'.repeat(40), 'a_b', 'é'])
+      expect(validLogin(bad)).toBe(false)
   })
 })

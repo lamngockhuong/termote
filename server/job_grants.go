@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -24,6 +25,9 @@ type grant struct {
 	Expires string     `json:"expires"`
 	Revoked string     `json:"revoked,omitempty"`
 	Uses    []grantUse `json:"uses,omitempty"`
+	// Bots: for a review grant, the logins of the review apps whose reviews
+	// count besides those of the repository's people (reviewCounts).
+	Bots []string `json:"bots,omitempty"`
 }
 
 // maxGrantUses answers are kept on a grant, the newest.
@@ -41,6 +45,8 @@ const (
 	maxGrantsPerJob = 20
 	// grantMostMinutes: a grant lasts a day at most, less when asked.
 	grantMostMinutes = 24 * 60
+	// maxGrantBots logins a review grant names.
+	maxGrantBots = 10
 )
 
 var errGrantPWAOnly = &codedError{"grant_pwa_only",
@@ -85,9 +91,10 @@ func canGrantJob(r *http.Request) bool {
 }
 
 type grantInput struct {
-	Kind    string `json:"kind"`
-	Prefix  string `json:"prefix"`
-	Minutes int    `json:"minutes"`
+	Kind    string   `json:"kind"`
+	Prefix  string   `json:"prefix"`
+	Minutes int      `json:"minutes"`
+	Bots    []string `json:"bots"`
 }
 
 // handleGrants gives a grant to job {id} (POST), or ends grant {gid}
@@ -195,10 +202,11 @@ func (a *agentAPI) handleGrants(w http.ResponseWriter, r *http.Request) {
 			g.Dir = j.Worktree.Dir
 		}
 		replaced = nil
-		if g.Kind == "ci" {
-			// One ci grant per job: a new one ends the one before.
+		if g.Kind == "ci" || g.Kind == "review" {
+			// One ci and one review grant per job: a new one ends the one
+			// before.
 			for i := range j.Grants {
-				if j.Grants[i].Kind == "ci" && j.Grants[i].Revoked == "" {
+				if j.Grants[i].Kind == g.Kind && j.Grants[i].Revoked == "" {
 					if grantUnexpired(j.Grants[i], now) {
 						replaced = append(replaced, j.Grants[i].ID)
 					}
@@ -218,7 +226,13 @@ func (a *agentAPI) handleGrants(w http.ResponseWriter, r *http.Request) {
 	for _, gid := range replaced {
 		auditf("grant_revoked", "grant", gid, "job", id, "reason", "replaced", "by", auditBy(auth), "via", via)
 	}
-	auditf("grant_created", "grant", g.ID, "job", id, "kind", g.Kind, "prefix", g.Prefix, "expires", g.Expires, "by", auditBy(auth), "via", via)
+	if g.Kind == "review" {
+		// How many bots, never their logins
+		auditf("grant_created", "grant", g.ID, "job", id, "kind", g.Kind, "bots", strconv.Itoa(len(g.Bots)), "expires", g.Expires,
+			"by", auditBy(auth), "via", via)
+	} else {
+		auditf("grant_created", "grant", g.ID, "job", id, "kind", g.Kind, "prefix", g.Prefix, "expires", g.Expires, "by", auditBy(auth), "via", via)
+	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
 	json.NewEncoder(w).Encode(map[string]any{"job": a.viewJob(j), "grant": g.ID})
@@ -227,6 +241,9 @@ func (a *agentAPI) handleGrants(w http.ResponseWriter, r *http.Request) {
 // newGrant checks in: a prefix the rules accept (bash), and a length.
 func newGrant(in grantInput, now time.Time) (grant, error) {
 	g := grant{ID: newTemplateID(), Kind: in.Kind, Created: now.UTC().Format(activityTimeFormat)}
+	if in.Kind != "review" && len(in.Bots) > 0 {
+		return grant{}, invalidGrant("bots")
+	}
 	switch in.Kind {
 	case "bash":
 		p := strings.TrimSpace(in.Prefix)
@@ -241,8 +258,17 @@ func newGrant(in grantInput, now time.Time) (grant, error) {
 		if in.Prefix != "" {
 			return grant{}, invalidGrant("chars")
 		}
+	case "review":
+		if in.Prefix != "" {
+			return grant{}, invalidGrant("chars")
+		}
+		bots, err := grantBots(in.Bots)
+		if err != nil {
+			return grant{}, err
+		}
+		g.Bots = bots
 	default:
-		return grant{}, invalidJob("a grant is to run a command (bash), edit files (edit) or send failed checks (ci)")
+		return grant{}, invalidJob("a grant is to run a command (bash), edit files (edit), send failed checks (ci) or send new reviews (review)")
 	}
 	minutes := in.Minutes
 	if minutes == 0 {
@@ -255,8 +281,32 @@ func newGrant(in grantInput, now time.Time) (grant, error) {
 	return g, nil
 }
 
+// grantBots checks a review grant's bots: logins in GitHub's charset (an
+// app's with its [bot] suffix), at most maxGrantBots, each once whatever
+// its case.
+func grantBots(in []string) ([]string, error) {
+	var out []string
+	for _, b := range in {
+		b = strings.TrimSpace(b)
+		if !ghLoginRe.MatchString(b) {
+			return nil, invalidGrant("bots")
+		}
+		if !slices.ContainsFunc(out, func(o string) bool { return sameLogin(o, b) }) {
+			out = append(out, b)
+		}
+	}
+	if len(out) > maxGrantBots {
+		return nil, invalidGrant("bots")
+	}
+	return out, nil
+}
+
 // invalidGrant names the rule a grant's prefix breaks.
 func invalidGrant(reason string) error {
+	if reason == "bots" {
+		return &codedError{"grant_invalid", fmt.Sprintf("the bots are refused: up to %d GitHub logins, only for a review grant", maxGrantBots),
+			http.StatusBadRequest}
+	}
 	return &codedError{"grant_invalid", "the command prefix is refused (" + reason + ")", http.StatusBadRequest}
 }
 
@@ -277,6 +327,8 @@ func grantText(g grant) string {
 		return "run " + g.Prefix
 	case "ci":
 		return fmt.Sprintf("send failed checks to the agent (up to %d times)", maxCIRounds)
+	case "review":
+		return fmt.Sprintf("send new reviews to the agent (up to %d times)", maxCIRounds)
 	}
 	return "edit files in the worktree"
 }

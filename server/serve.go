@@ -896,7 +896,7 @@ func runServer(ctx context.Context, cfg serveConfig, m Mux, ln net.Listener) err
 			agent.jobs.setOnReview(w.notifyJobReview)
 		}
 		if agent.ci != nil {
-			agent.ci.onFailed, agent.ci.onMerged = w.notifyJobCIFailed, w.notifyJobMerged
+			agent.ci.onFailed, agent.ci.onMerged, agent.ci.onReviewed = w.notifyJobCIFailed, w.notifyJobMerged, w.notifyJobPRReview
 		}
 	}
 	// After the push hooks: a read that finds something new pushes it.

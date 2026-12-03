@@ -520,6 +520,9 @@ orchestrator.
       from there
 - [ ] A job whose branch has a pull request: its card shows the pull request chip; `job ci <id>
       --refresh` reads it again; a failed check sent from the details arrives in the agent's input
+- [ ] A review asking for changes on that pull request's latest commit shows in the job's details with
+      its author, sends a push, and **Send the new reviews to the agent** pastes the number and the `gh`
+      commands, never the review's text or author
 - [ ] `job finish <id> --close --remove-worktree` is refused while the worktree has uncommitted
       changes or unpushed commits; once pushed it closes the tab, removes the worktree and the job
       is done

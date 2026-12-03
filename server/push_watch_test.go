@@ -647,6 +647,7 @@ func TestPushJobReview(t *testing.T) {
 func TestPushJobCI(t *testing.T) {
 	w, f, _ := newTestWatcher(t, nil)
 	w.notifyJobCIFailed("j1")
+	w.notifyJobPRReview("j1")
 	if len(w.queue) != 0 {
 		t.Fatal("queued with no subscription")
 	}
@@ -655,10 +656,13 @@ func TestPushJobCI(t *testing.T) {
 	}
 	w.notifyJobCIFailed("j1")
 	w.notifyJobMerged("j2")
+	w.notifyJobPRReview("j3")
 	w.deliverEvent(context.Background(), <-w.queue)
 	w.deliverEvent(context.Background(), <-w.queue)
-	if f.count() != 2 || !strings.HasSuffix(f.sent[0], `{"kind":"job_ci_failed","jobId":"j1"}`) ||
-		!strings.HasSuffix(f.sent[1], `{"kind":"job_merged","jobId":"j2"}`) {
+	w.deliverEvent(context.Background(), <-w.queue)
+	if f.count() != 3 || !strings.HasSuffix(f.sent[0], `{"kind":"job_ci_failed","jobId":"j1"}`) ||
+		!strings.HasSuffix(f.sent[1], `{"kind":"job_merged","jobId":"j2"}`) ||
+		!strings.HasSuffix(f.sent[2], `{"kind":"job_pr_review","jobId":"j3"}`) {
 		t.Errorf("sent %v", f.sent)
 	}
 }

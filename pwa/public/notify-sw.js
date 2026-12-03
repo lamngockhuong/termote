@@ -137,6 +137,7 @@
       jobFallback: 'A job is ready for you to review',
       jobCIFailed: 'Checks failed',
       jobMerged: 'Pull requests merged',
+      jobPRReview: 'New review on a pull request',
       jobOther: 'A job of the plan needs a look',
     },
     vi: {
@@ -150,6 +151,7 @@
       jobFallback: 'Có một việc đang chờ bạn xem lại',
       jobCIFailed: 'Có check không đạt',
       jobMerged: 'Đã merge mọi pull request',
+      jobPRReview: 'Pull request có review mới',
       jobOther: 'Một việc trong kế hoạch cần bạn xem',
     },
   }
@@ -414,11 +416,12 @@
     }
   }
 
-  // {"kind":"job_review"|"job_ci_failed"|"job_merged","jobId":...}: a job
-  // of the plan moved to review, its pull requests' checks failed anew, or
-  // every one of them merged. The kind and the job's id (16 hex digits, as
-  // the server makes them), or null.
-  const JOB_KINDS = ['job_review', 'job_ci_failed', 'job_merged']
+  // {"kind":"job_review"|"job_ci_failed"|"job_merged"|"job_pr_review",
+  // "jobId":...}: a job of the plan moved to review, its pull requests'
+  // checks failed anew, every one of them merged, or one got a new review.
+  // The kind and the job's id (16 hex digits, as the server makes them), or
+  // null.
+  const JOB_KINDS = ['job_review', 'job_ci_failed', 'job_merged', 'job_pr_review']
   function jobPush(data) {
     try {
       const ev = data?.json()
@@ -460,7 +463,9 @@
           ? text.jobCIFailed
           : job.kind === 'job_merged'
             ? text.jobMerged
-            : text.jobReview
+            : job.kind === 'job_pr_review'
+              ? text.jobPRReview
+              : text.jobReview
       await self.registration.showNotification(head, {
         body:
           title || (job.kind === 'job_review' ? text.jobFallback : text.jobOther),

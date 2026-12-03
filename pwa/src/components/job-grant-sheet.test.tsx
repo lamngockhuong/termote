@@ -273,6 +273,124 @@ describe('JobGrantSheet', () => {
     })
   })
 
+  it('gives a review grant with the bots picked from those seen or typed', async () => {
+    const pr = (reviews: NonNullable<Job['ci']>['prs']) => reviews
+    open(
+      job({
+        ci: {
+          prs: pr([
+            {
+              number: 12,
+              repo: 'github.com/o/r',
+              state: 'open',
+              reviews: [
+                {
+                  id: 'R1',
+                  state: 'commented',
+                  trusted: false,
+                  author: 'copilot-pull-request-reviewer',
+                },
+                {
+                  id: 'R2',
+                  state: 'commented',
+                  trusted: false,
+                  // gh names an app by its bare login, NONE in the repository
+                  author: 'coderabbitai',
+                },
+                {
+                  id: 'R3',
+                  state: 'changes_requested',
+                  trusted: true,
+                  author: 'alice',
+                },
+                {
+                  id: 'R4',
+                  state: 'commented',
+                  trusted: false,
+                  author: 'someone',
+                },
+              ],
+            },
+          ]),
+        },
+      }),
+      true,
+      true,
+    )
+    fireEvent.click(screen.getByRole('radio', { name: 'Send reviews' }))
+    expect(screen.getByText(/never sends a review’s text/)).toBeVisible()
+    // Offered: the review apps seen, not people
+    const copilot = screen.getByRole('checkbox', {
+      name: 'copilot-pull-request-reviewer',
+    })
+    expect(screen.getByRole('checkbox', { name: 'coderabbitai' })).toBeVisible()
+    expect(screen.queryByRole('checkbox', { name: 'alice' })).toBeNull()
+    expect(screen.queryByRole('checkbox', { name: 'someone' })).toBeNull()
+    fireEvent.click(copilot)
+    const box = screen.getByRole('textbox', {
+      name: 'A review bot’s GitHub login',
+    })
+    // Only Enter adds: another key types
+    fireEvent.change(box, { target: { value: 'bad login' } })
+    fireEvent.keyDown(box, { key: 'a' })
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(box).toHaveValue('bad login')
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'That is not a GitHub login',
+    )
+    // The same app with or without [bot] is the one already offered
+    fireEvent.change(box, { target: { value: 'CodeRabbitAI[bot]' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+    expect(box).toHaveValue('')
+    expect(screen.getByRole('checkbox', { name: 'coderabbitai' })).toBeChecked()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'coderabbitai' }))
+    fireEvent.change(box, { target: { value: 'sourcery-ai[bot]' } })
+    fireEvent.keyDown(box, { key: 'Enter' })
+    expect(
+      screen.getByRole('checkbox', { name: 'sourcery-ai[bot]' }),
+    ).toBeChecked()
+    await give()
+    expect(store.grant).toHaveBeenCalledWith(expect.anything(), {
+      kind: 'review',
+      prefix: undefined,
+      minutes: 1440,
+      bots: ['copilot-pull-request-reviewer', 'sourcery-ai[bot]'],
+    })
+  })
+
+  it('takes up to 10 bots, and lists a review grant with its bots', () => {
+    open(
+      job({
+        grants: [
+          grant({
+            kind: 'review',
+            prefix: undefined,
+            bots: ['coderabbitai[bot]'],
+            uses: [{ at: later(-1), command: '12' }],
+          }),
+        ],
+      }),
+      true,
+      true,
+    )
+    expect(screen.getByText('Send new reviews to the agent')).toBeVisible()
+    expect(screen.getByText('Bots: coderabbitai[bot]')).toBeVisible()
+    expect(screen.getByText(/sent 1 of 3 times/)).toBeVisible()
+    fireEvent.click(screen.getByRole('radio', { name: 'Send reviews' }))
+    const box = screen.getByRole('textbox', {
+      name: 'A review bot’s GitHub login',
+    })
+    for (let i = 1; i <= 11; i++) {
+      fireEvent.change(box, { target: { value: `b${i}[bot]` } })
+      fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+    }
+    expect(screen.getByRole('alert')).toHaveTextContent('Up to 10 bots')
+    // Refused: the login stays in the box
+    expect(box).toHaveValue('b11[bot]')
+    expect(screen.getAllByRole('checkbox', { checked: true })).toHaveLength(10)
+  })
+
   it('counts the rounds a ci grant sent', () => {
     open(
       job({

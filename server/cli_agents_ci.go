@@ -12,7 +12,8 @@ import (
 
 // termote agents job ci: a job's pull requests and their checks, as the
 // server's gh read them (job_ci.go), and sending the failed checks to the
-// job's agent. The skill has the orchestrator ask the user before --send.
+// job's agent, or the number of their new reviews. The skill has the
+// orchestrator ask the user before --send and --send-review.
 
 // prNumberFlag adds each --pr/--no-pr value to list.
 func prNumberFlag(list *[]int) func(string) error {
@@ -64,10 +65,11 @@ func ciState(p jobPR) string {
 }
 
 func (c *cli) agentsJobCI(args []string) error {
-	refresh, send, asJSON := false, false, false
+	refresh, send, sendReview, asJSON := false, false, false, false
 	fs := c.newFlagSet("agents job ci")
 	fs.BoolVar(&refresh, "refresh", false, "")
 	fs.BoolVar(&send, "send", false, "")
+	fs.BoolVar(&sendReview, "send-review", false, "")
 	fs.BoolVar(&asJSON, "json", false, "")
 	pos, err := parseArgs(fs, args)
 	if err != nil {
@@ -75,6 +77,9 @@ func (c *cli) agentsJobCI(args []string) error {
 	}
 	if len(pos) != 1 {
 		return usageError("job ci takes one job id\n%s", jobCIUsage)
+	}
+	if send && sendReview {
+		return usageError("job ci takes --send or --send-review, not both\n%s", jobCIUsage)
 	}
 	port, err := c.agentsPort()
 	if err != nil {
@@ -94,15 +99,19 @@ func (c *cli) agentsJobCI(args []string) error {
 			return err
 		}
 	}
-	if send {
-		r, err := c.agentsCall(port, http.MethodPost, path, map[string]string{"action": "send"}, agentsWriteTimeout)
+	if send || sendReview {
+		action, what := "send", "the failed checks"
+		if sendReview {
+			action, what = "send_review", "the new reviews"
+		}
+		r, err := c.agentsCall(port, http.MethodPost, path, map[string]string{"action": action}, agentsWriteTimeout)
 		if err != nil {
 			return err
 		}
 		if r.status != http.StatusOK {
 			err := agentsRefusal(r)
 			switch r.failure().Code {
-			case "ci_nothing_failed":
+			case "ci_nothing_failed", "review_nothing_new":
 				fmt.Fprintln(c.out, err)
 				return &exitError{code: agentsExitNothingFailed}
 			case "job_no_agent":
@@ -118,17 +127,70 @@ func (c *cli) agentsJobCI(args []string) error {
 		if j, err = jobReply(r); err != nil {
 			return err
 		}
-		verb := "Sent the failed checks to"
+		verb := "Sent " + what + " to"
 		if out.Queued {
-			verb = "Queued the failed checks for"
+			verb = "Queued " + what + " for"
 		}
 		c.infof("%s %s (%s)", verb, plainText(j.Live.Ref), plainText(j.Live.PaneID))
 	}
 	if asJSON {
-		return writeJSON(c.out, map[string]any{"id": j.ID, "ci": j.CI, "ciSummary": j.CISummary, "ciChecked": j.CIChecked})
+		ci, reviews := ciWithoutLogins(j.CI, reviewBots(j.job))
+		return writeJSON(c.out, map[string]any{"id": j.ID, "ci": ci, "ciSummary": j.CISummary, "ciChecked": j.CIChecked, "reviews": reviews})
 	}
 	c.printCI(j)
 	return nil
+}
+
+// reviewBots is the bots of the job's review grant in force.
+func reviewBots(j job) []string {
+	if g := reviewGrant(&j, time.Now()); g != nil {
+		return g.Bots
+	}
+	return nil
+}
+
+// prReviews is how many reviews a pull request has at its head, and how
+// many of them count (their author has a say in the repository, or is a
+// bot of the review grant).
+type prReviews struct {
+	PR      int `json:"pr"`
+	Count   int `json:"count"`
+	Counted int `json:"counted"`
+}
+
+func reviewsOf(p jobPR, bots []string) prReviews {
+	r := prReviews{PR: p.Number, Count: len(p.Reviews)}
+	for _, v := range p.Reviews {
+		if reviewCounts(v, bots) {
+			r.Counted++
+		}
+	}
+	return r
+}
+
+// ciWithoutLogins is c without its reviews, which name their authors, and
+// how many reviews each pull request has: the orchestrator is told no
+// login, as the agent is not.
+func ciWithoutLogins(c *jobCI, bots []string) (*jobCI, []prReviews) {
+	if c == nil {
+		return nil, nil
+	}
+	c = c.clone()
+	var out []prReviews
+	for i := range c.PRs {
+		if len(c.PRs[i].Reviews) > 0 {
+			out = append(out, reviewsOf(c.PRs[i], bots))
+		}
+		c.PRs[i].Reviews = nil
+	}
+	return c, out
+}
+
+// withoutLogins is v as the CLI prints it: its pull requests' reviews,
+// which name their authors, left out.
+func (v jobView) withoutLogins() jobView {
+	v.CI, _ = ciWithoutLogins(v.CI, nil)
+	return v
 }
 
 // jobCICall runs action on the job's ci route and returns the job.
@@ -146,6 +208,7 @@ func (c *cli) jobCICall(port int, path, action string) (jobView, error) {
 func (c *cli) printCI(j jobView) {
 	fmt.Fprintf(c.out, "Job %s: %s\n", plainText(j.ID), plainText(j.Title))
 	ci := j.CI
+	bots := reviewBots(j.job)
 	if ci == nil || (len(ci.PRs) == 0 && ci.Error == "") {
 		fmt.Fprintln(c.out, "No pull request found yet for the job's branch.")
 	}
@@ -169,6 +232,9 @@ func (c *cli) printCI(j jobView) {
 			if p.Pinned {
 				line += "  (attached)"
 			}
+			if r := reviewsOf(p, bots); r.Count > 0 {
+				line += "  " + reviewText(r)
+			}
 			if p.Foreign {
 				line += "  (from another repository: never sent on its own)"
 			}
@@ -176,6 +242,10 @@ func (c *cli) printCI(j jobView) {
 				line += "  " + plainText(p.URL)
 			}
 			fmt.Fprintln(c.out, line)
+		}
+		if key := reviewKey(ci.PRs, nil, true); reviewKeyGains(key, ci.ReviewSent) {
+			prs, _ := reviewKeyPRs(newReviews(key, ci.ReviewSent))
+			fmt.Fprintf(c.out, "Reviews not sent to the agent yet on %s\n", prs)
 		}
 		if ci.Error != "" {
 			fmt.Fprintf(c.out, "Last read failed: %s%s\n", plainText(ci.Error), ciErrorHint(ci.Error))
@@ -189,6 +259,18 @@ func (c *cli) printCI(j jobView) {
 			fmt.Fprintf(c.out, "Checked %s ago\n", time.Since(t).Round(time.Second))
 		}
 	}
+}
+
+// reviewText is "2 reviews (1 not counted)".
+func reviewText(r prReviews) string {
+	s := fmt.Sprintf("%d review", r.Count)
+	if r.Count != 1 {
+		s += "s"
+	}
+	if n := r.Count - r.Counted; n > 0 {
+		s += fmt.Sprintf(" (%d not counted)", n)
+	}
+	return s
 }
 
 func ciErrorHint(code string) string {

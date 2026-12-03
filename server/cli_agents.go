@@ -39,7 +39,7 @@ const agentsUsage = `usage: termote agents list [--json]
        termote agents job add --title <title> [--pane <pane>] [--note <text | ->] [--priority high|normal|low] [--after <job>]... [--workspace <id | name>] [--json]
        termote agents job show <id> [--json]
        termote agents job set <id> [--state active|review|done|failed|abandoned] [--title <title>] [--note <text | ->] [--pane <pane>] [--pr <number>]... [--no-pr <number>]... [--priority high|normal|low] [--after <job>]... [--no-after <job>]... [--workspace <id | name> | --no-workspace]
-       termote agents job ci <id> [--refresh] [--send] [--json]
+       termote agents job ci <id> [--refresh] [--send | --send-review] [--json]
        termote agents job remove <id>
        termote agents job finish <id> [--close] [--remove-worktree] [--close-tabs <key>[,<key>...]] [--json]
        termote agents jobs prune [--older-than <duration>] [--dry-run] [--json]
@@ -61,9 +61,11 @@ const (
 	// agentsExitNotDelegated: answer --delegated found no grant that covers
 	// the dialog; the user answers it
 	agentsExitNotDelegated = 9
-	// agentsExitNothingFailed: job ci --send found no failed check
+	// agentsExitNothingFailed: job ci --send found no failed check, or
+	// --send-review no review
 	agentsExitNothingFailed = 10
-	// agentsExitNoAgent: job ci --send found the job's agent gone
+	// agentsExitNoAgent: job ci --send or --send-review found the job's
+	// agent gone
 	agentsExitNoAgent = 11
 )
 
