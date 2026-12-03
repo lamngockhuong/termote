@@ -242,7 +242,7 @@ func TestMachineForbiddenPath(t *testing.T) {
 		"/api/mux/snapshot":     false,
 		"/api/mux/stream-token": false,
 		// Plan limits are a full client's through the bridge; a change
-		// takes a signed-in browser there (planFromBrowser), and the report
+		// takes a signed-in browser there (planMayChange), and the report
 		// answers 404 off the local socket.
 		"/api/mux/plan-limits":            false,
 		"/api/mux/plan-limits/consent":    false,

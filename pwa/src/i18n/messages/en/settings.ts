@@ -142,6 +142,8 @@ export default {
     "termote reads the sign-in tokens of Claude Code and Codex on the server's machine and asks each provider's usage API. Off until you turn it on.",
   'settings.planLimitsFullOnly':
     'Only a device with full access can change this',
+  'settings.planLimitsSignInOnly':
+    'Only a browser signed in with the password or a paired device with full access can change this; this server runs without sign-in',
   'settings.planLimitsFullOnlyMachine':
     'On another machine, only a browser signed in with the password or a paired device with full access can change this',
   'settings.planLimitsMachine':

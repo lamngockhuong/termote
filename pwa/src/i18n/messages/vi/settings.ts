@@ -142,6 +142,8 @@ export default {
     'termote đọc token đăng nhập của Claude Code và Codex trên máy chạy server rồi hỏi API usage của từng nhà cung cấp. Mặc định tắt, chỉ chạy khi bạn bật.',
   'settings.planLimitsFullOnly':
     'Chỉ thiết bị có toàn quyền mới đổi được mục này',
+  'settings.planLimitsSignInOnly':
+    'Chỉ trình duyệt đăng nhập bằng mật khẩu hoặc thiết bị đã ghép nối có toàn quyền mới đổi được mục này; server này đang chạy không cần đăng nhập',
   'settings.planLimitsFullOnlyMachine':
     'Trên máy khác, chỉ trình duyệt đăng nhập bằng mật khẩu hoặc thiết bị đã ghép nối có toàn quyền mới đổi được mục này',
   'settings.planLimitsMachine':

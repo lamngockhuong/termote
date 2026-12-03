@@ -107,7 +107,7 @@ export function PlanLimitsSection({ machine }: { machine?: string } = {}) {
           <p className="m-0 text-[12px] text-fg-muted">
             {t('settings.planLimitsReadDesc')}
             {!full &&
-              ` ${t(machineName ? 'settings.planLimitsFullOnlyMachine' : 'settings.planLimitsFullOnly')}`}
+              ` ${t(machineName ? 'settings.planLimitsFullOnlyMachine' : status.browserOnly ? 'settings.planLimitsSignInOnly' : 'settings.planLimitsFullOnly')}`}
           </p>
         </div>
         <Switch

@@ -702,12 +702,12 @@ func TestPlanLimitsConsentRouteToggleAsksNothingAgain(t *testing.T) {
 		if on {
 			body = `{"enabled":true}`
 		}
-		if rec := serve(h, apiRequest(http.MethodPost, "/api/mux/plan-limits/consent", body)); rec.Code != http.StatusOK {
+		if rec := serve(h, asSession(apiRequest(http.MethodPost, "/api/mux/plan-limits/consent", body))); rec.Code != http.StatusOK {
 			t.Fatalf("consent %v = %d", on, rec.Code)
 		}
 		f.p.wait()
 	}
-	serve(h, apiRequest(http.MethodPost, "/api/mux/plan-limits/consent", `{"enabled":true}`))
+	serve(h, asSession(apiRequest(http.MethodPost, "/api/mux/plan-limits/consent", `{"enabled":true}`)))
 	f.p.wait()
 	if f.api.count() != 2 {
 		t.Fatalf("requests after toggling = %d, want the first 2 only", f.api.count())

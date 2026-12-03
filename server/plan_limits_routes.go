@@ -24,9 +24,11 @@ import (
 //   - POST /api/mux/plan-limits/report: the status line hook's report, over
 //     the local socket only.
 //
-// Another termote reaches all but the report (the local socket's only); a
-// consent or a status line change it forwards must come from a browser
-// signed in there (planFromBrowser), as a full client's here does.
+// The consent and the status line change only from a browser signed in, here
+// or through another termote (planMayChange): never the CLI over the local
+// socket or Basic auth (so never an agent in a pane), nor a server without
+// sign-in. Another termote reaches all but the report (the local socket's
+// only).
 
 const (
 	planLimitsBody   = 4 << 10
@@ -36,33 +38,39 @@ const (
 
 var errPlanTooLarge = &codedError{"plan_limits_too_large", "the request body is too large", http.StatusRequestEntityTooLarge}
 
-// errPlanBrowserOnly: another termote forwarded a consent or a status line
-// change from its CLI, Basic auth or a server without sign-in.
+// errPlanBrowserOnly: a consent or a status line change from the CLI, Basic
+// auth or a server without sign-in, here or on another termote.
 var errPlanBrowserOnly = &codedError{"plan_limits_browser_only",
-	"another termote changes plan limits from a browser signed in there only", http.StatusForbidden}
+	"plan limits are changed from a browser signed in with the password or a paired device only", http.StatusForbidden}
 
-// planFromBrowser refuses a change over the bridge from anything but a
-// browser signed in on the other termote: turning the reads of this
-// machine's logins on, or its status line, is the user's say, never an
-// agent's there.
-func planFromBrowser(w http.ResponseWriter, r *http.Request) bool {
-	a, _ := authFrom(r.Context())
-	if (a.Kind == authMachine || isBridge(r.Context())) && !signedInBrowserOrigin(a.OriginAuth) {
-		writeCoded(w, errPlanBrowserOnly)
-		return false
-	}
-	return true
-}
+// planMayChange: the client may turn the consent or the status line on or
+// off: a full browser signed in here (a password session or a paired
+// device), or through another termote one signed in there (canGrant).
+// Reading this machine's logins, or changing Claude's settings.json, is the
+// user's say in the PWA, never an agent's: the CLI over the local socket or
+// Basic auth, which any process of the user's can reach, and a server
+// without sign-in never change it.
+func planMayChange(r *http.Request) bool { return canGrant(r) }
 
-// planMayChange: the client may turn plan limits on or off, and sees the
-// paths and the accounts' emails: a full one, and through another termote a
-// browser signed in there.
-func planMayChange(r *http.Request) bool {
+// planMaySee: the client sees the paths and the accounts' emails: a full one
+// here (the CLI included, whose user can read the same files), and through
+// another termote a browser signed in there.
+func planMaySee(r *http.Request) bool {
 	if isViewOnly(r) {
 		return false
 	}
 	a, _ := authFrom(r.Context())
 	return (a.Kind != authMachine && !isBridge(r.Context())) || signedInBrowserOrigin(a.OriginAuth)
+}
+
+// planChangeAllowed refuses, with plan_limits_browser_only, a consent or a
+// status line change from anything but a signed-in browser.
+func planChangeAllowed(w http.ResponseWriter, r *http.Request) bool {
+	if !planMayChange(r) {
+		writeCoded(w, errPlanBrowserOnly)
+		return false
+	}
+	return true
 }
 
 func (a *agentAPI) registerPlanLimitsRoutes(mux *http.ServeMux) {
@@ -87,9 +95,12 @@ type planPlaceView struct {
 
 type planLimitsView struct {
 	OS string `json:"os"`
-	// Full: the client may turn things on or off (and sees the paths).
-	Full    bool `json:"full"`
-	Consent struct {
+	// Full: the client may turn things on or off (planMayChange).
+	Full bool `json:"full"`
+	// BrowserOnly: a full client that is not a browser signed in (a
+	// server without sign-in, the CLI): it sees the paths, never changes.
+	BrowserOnly bool `json:"browserOnly,omitempty"`
+	Consent     struct {
 		Available   bool          `json:"available"`
 		Enabled     bool          `json:"enabled"`
 		PendingDirs []planDirView `json:"pendingDirs"`
@@ -113,10 +124,14 @@ func (a *agentAPI) handlePlanLimits(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	jsonOK(w, a.planLimits.view(planMayChange(r)))
+	v := a.planLimits.view(planMaySee(r))
+	v.Full = planMayChange(r)
+	v.BrowserOnly = !v.Full && !isViewOnly(r) && !isBridge(r.Context())
+	jsonOK(w, v)
 }
 
-// view is the state the PWA shows; full adds the paths.
+// view is the state the PWA shows; full adds the paths (and says the client
+// may change it, which the GET sets apart).
 func (p *planLimits) view(full bool) planLimitsView {
 	var v planLimitsView
 	v.OS, v.Full = runtime.GOOS, full
@@ -214,7 +229,7 @@ type planToggleInput struct {
 }
 
 func (a *agentAPI) handlePlanLimitsConsent(w http.ResponseWriter, r *http.Request) {
-	if !requireMethod(w, r, http.MethodPost) || !requireWriteRole(w, r) || !planFromBrowser(w, r) {
+	if !requireMethod(w, r, http.MethodPost) || !requireWriteRole(w, r) || !planChangeAllowed(w, r) {
 		return
 	}
 	var in planToggleInput
@@ -250,7 +265,7 @@ type planStatuslineResult struct {
 }
 
 func (a *agentAPI) handlePlanLimitsStatusline(w http.ResponseWriter, r *http.Request) {
-	if !requireMethod(w, r, http.MethodPost) || !requireWriteRole(w, r) || !planFromBrowser(w, r) {
+	if !requireMethod(w, r, http.MethodPost) || !requireWriteRole(w, r) || !planChangeAllowed(w, r) {
 		return
 	}
 	var in planToggleInput

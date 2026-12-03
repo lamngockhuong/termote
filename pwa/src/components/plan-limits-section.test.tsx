@@ -280,6 +280,16 @@ describe('PlanLimitsSection', () => {
     ).toBeInTheDocument()
   })
 
+  it('tells a server without sign-in that a signed-in browser changes them', async () => {
+    mockFetch.mockResolvedValue(status({ full: false, browserOnly: true }))
+    render(<PlanLimitsSection />)
+    expect(
+      await screen.findByText(/this server runs without sign-in/),
+    ).toBeInTheDocument()
+    expect(readSwitch()).toBeDisabled()
+    expect(statuslineSwitch()).toBeDisabled()
+  })
+
   it('tells a client that may not change them on another machine who may', async () => {
     mockFetch.mockResolvedValue(status({ full: false, places: undefined }))
     render(<PlanLimitsSection machine="pi" />)
@@ -304,7 +314,7 @@ describe('PlanLimitsSection', () => {
       ),
     )
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'On another machine, plan limits are changed from a browser',
+      'Plan limits are changed only from a browser signed in',
     )
   })
 
