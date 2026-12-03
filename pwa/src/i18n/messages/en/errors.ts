@@ -53,6 +53,7 @@ export default {
     'No grant covers this dialog. Answer it yourself',
   'errors.delivered_not_submitted':
     'The text is in the input box but was not submitted',
+  'errors.desktop_feed_busy': 'Too many desktop apps are following this server',
   'errors.devices_not_revoked':
     'Signed out, but the devices it paired are still paired',
   'errors.dirty': 'The worktree has uncommitted or untracked changes',
@@ -250,6 +251,7 @@ export default {
   'errors.shell_busy': "The tab's shell is busy",
   'errors.shell_refused':
     'A message sent from the command line never starts with "!": the agent would run it as a shell command',
+  'errors.shutting_down': 'The server is shutting down',
   'errors.signed_out': 'This sign-in has ended. Sign in again',
   'errors.socket_only': 'Only termote agents on this machine can do this',
   'errors.stale_hunk': 'The change no longer matches the file',
