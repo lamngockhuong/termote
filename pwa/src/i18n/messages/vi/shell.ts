@@ -273,6 +273,7 @@ export default {
   'shell.sidebar.newWorktree': 'Tạo worktree',
   'shell.sidebar.openWorktree': 'Mở worktree',
   'shell.sidebar.removeWorktree': 'Xóa worktree',
+  'shell.sidebar.removingWorktree': 'Đang xóa…',
   'shell.sidebar.actions': 'Thao tác với {name}',
   'shell.sidebar.edit': 'Sửa',
   'shell.sidebar.delete': 'Xóa',

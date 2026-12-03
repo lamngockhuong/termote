@@ -171,6 +171,26 @@ describe('CompactGroupRow', () => {
     expect(chevron.querySelector('.lucide-chevron-right')).not.toBeNull()
   })
 
+  it('says a worktree is being removed, faded, a spinner for its badge', () => {
+    renderRow({
+      group: {
+        id: 'w1',
+        name: 'termote',
+        worktree: { linked: true, branch: 'feat/x' },
+      },
+      status: 'working',
+      removing: true,
+    })
+    const row = main()
+    expect(row).toHaveAccessibleName(
+      'termote, Removing…, 3 tabs, branch feat/x, Agent working',
+    )
+    expect(row).toHaveAttribute('title', 'termote\nfeat/x\nRemoving…')
+    const holder = row.closest('[aria-busy="true"]')!
+    expect(holder).toHaveClass('opacity-60')
+    expect(row.querySelector('.motion-safe\\:animate-spin')).not.toBeNull()
+  })
+
   it('holds the menu it is given, hidden until hover or focus', () => {
     renderRow({ menu: <button type="button">Menu</button> })
     const holder = screen.getByRole('button', { name: 'Menu' }).parentElement!

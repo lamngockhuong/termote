@@ -310,6 +310,7 @@ export default {
   'shell.sidebar.newWorktree': 'New worktree',
   'shell.sidebar.openWorktree': 'Open worktree',
   'shell.sidebar.removeWorktree': 'Remove worktree',
+  'shell.sidebar.removingWorktree': 'Removing…',
   'shell.sidebar.actions': 'Actions for {name}',
   'shell.sidebar.edit': 'Edit',
   'shell.sidebar.delete': 'Delete',

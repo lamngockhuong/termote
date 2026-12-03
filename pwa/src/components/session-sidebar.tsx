@@ -11,6 +11,7 @@ import {
   FolderPlus,
   GitBranch,
   History,
+  LoaderCircle,
   MoreHorizontal,
   PanelLeftClose,
   PanelLeftOpen,
@@ -277,6 +278,9 @@ export interface GroupActions {
   onNewWorktree?: (id: string) => void
   onOpenWorktree?: (id: string) => void
   onRemoveWorktree?: (id: string) => void
+  // The worktree groups being removed: each says so, offers no menu and
+  // keeps its tabs out of reach until the list drops it
+  removingIds?: ReadonlySet<string>
   // The session history of the group's folder (caps.files)
   onOpenHistory?: (id: string) => void
 }
@@ -463,8 +467,10 @@ export function SessionSidebar({
   const movableIds = movableGroups(groups).map((g) => g.id)
   const groupMovable = (group: SessionGroup) =>
     !!reorder?.groups && movableIds.length > 1 && movableIds.includes(group.id)
+  const removing = (group: SessionGroup) =>
+    !!groupActions?.removingIds?.has(group.id)
   const canMoveGroup = (group: SessionGroup) =>
-    canReorder && groupMovable(group)
+    canReorder && groupMovable(group) && !removing(group)
   const pausedHint = reorderPausedHint(t, filtering, sortsBlocked, searching)
 
   // Move a tab one place up or down in its group; nothing at an end.
@@ -1007,7 +1013,8 @@ export function SessionSidebar({
     </>
   )
   const renderGroupMenu = (group: SessionGroup, name: string) =>
-    hasGroupMenu && (
+    hasGroupMenu &&
+    !removing(group) && (
       <Menu
         label={groupMenuLabel(name)}
         trigger={<MoreHorizontal size={14} aria-hidden="true" />}
@@ -1031,7 +1038,7 @@ export function SessionSidebar({
   const canOpenGroupMenu = () => hasGroupMenu && renamingGroup === null
   const onGroupContextMenu =
     (group: SessionGroup) => (e: MouseEvent<HTMLElement>) => {
-      if (!canOpenGroupMenu()) return
+      if (!canOpenGroupMenu() || removing(group)) return
       if ((e.nativeEvent as { pointerType?: string }).pointerType === 'touch')
         return
       e.preventDefault()
@@ -1041,15 +1048,17 @@ export function SessionSidebar({
   const groupMenuKey = (group: SessionGroup, e: KeyboardEvent<HTMLElement>) => {
     if (e.key !== 'ContextMenu' && !(e.key === 'F10' && e.shiftKey))
       return false
-    if (!canOpenGroupMenu()) return false
+    if (!canOpenGroupMenu() || removing(group)) return false
     e.preventDefault()
     openGroupMenu(group, e.currentTarget, null)
     return true
   }
   const menuGroup = groupMenu ? groupById.get(groupMenu.id) : undefined
-  // Its group gone (closed elsewhere) or nothing left to offer: the menu is
-  // forgotten, so a group coming back with the same id does not open it again
-  if (groupMenu && (!menuGroup || !hasGroupMenu)) setGroupMenu(null)
+  // Its group gone (closed elsewhere), being removed or nothing left to
+  // offer: the menu is forgotten, so a group coming back with the same id
+  // does not open it again
+  if (groupMenu && (!menuGroup || !hasGroupMenu || removing(menuGroup)))
+    setGroupMenu(null)
   const groupContextMenu = groupMenu && menuGroup && hasGroupMenu && (
     <Menu
       label={groupMenuLabel(visibleUnsafe(menuGroup.name || menuGroup.id))}
@@ -1148,10 +1157,30 @@ export function SessionSidebar({
     const nested = !narrowed && !!parent && groupById.has(parent)
     if (nested && isGroupCollapsed(parent)) return null
     const status = groupStatus(group, collapsed)
+    const busy = removing(group)
+    const rows = !collapsed && (
+      <Rows
+        sessions={tabs}
+        gone={gone}
+        isNew={isNew}
+        // Desktop rows start under the header's name: its px-2, the
+        // 12px chevron and gap-1.5 make 26px, the row's own px-2 the
+        // rest. A phone's swipe rows keep the full width, drawn as one
+        // rounded block on native; indented desktop rows keep their own
+        // corners.
+        className={`flex flex-col ${rowGap} ${
+          isMobile
+            ? 'ui-native:overflow-hidden ui-native:rounded-panel'
+            : 'pl-4.5'
+        }`}
+        row={renderItem}
+      />
+    )
     return (
       <section
         key={group.id}
         aria-label={name}
+        aria-busy={busy || undefined}
         // A line and a gap set each workspace apart; a worktree belongs to
         // its checkout, so it is indented under it instead.
         className={`relative pb-2 ${
@@ -1218,6 +1247,19 @@ export function SessionSidebar({
                     {visibleUnsafe(group.worktree.branch)}
                   </span>
                 )}
+                {busy && (
+                  <span
+                    role="status"
+                    className="flex items-center gap-1 text-[11px] font-normal normal-case tracking-normal text-fg-muted"
+                  >
+                    <LoaderCircle
+                      size={11}
+                      aria-hidden="true"
+                      className="shrink-0 motion-safe:animate-spin"
+                    />
+                    {t('shell.sidebar.removingWorktree')}
+                  </span>
+                )}
               </span>
               {/* A hidden workspace shown for a while */}
               {hideActions?.hiddenIds.has(group.id) && (
@@ -1247,23 +1289,14 @@ export function SessionSidebar({
             </span>
           </div>
         )}
-        {!collapsed && (
-          <Rows
-            sessions={tabs}
-            gone={gone}
-            isNew={isNew}
-            // Desktop rows start under the header's name: its px-2, the
-            // 12px chevron and gap-1.5 make 26px, the row's own px-2 the
-            // rest. A phone's swipe rows keep the full width, drawn as one
-            // rounded block on native; indented desktop rows keep their own
-            // corners.
-            className={`flex flex-col ${rowGap} ${
-              isMobile
-                ? 'ui-native:overflow-hidden ui-native:rounded-panel'
-                : 'pl-4.5'
-            }`}
-            row={renderItem}
-          />
+        {/* The tabs of a worktree being removed are closing: shown faded,
+            out of reach */}
+        {busy && rows ? (
+          <div inert className="opacity-50">
+            {rows}
+          </div>
+        ) : (
+          rows
         )}
         {dropTarget?.after &&
           blockEnd(dropTarget.id) === group.id &&
@@ -1344,7 +1377,7 @@ export function SessionSidebar({
           onToggle={() => toggleGroup(group.id)}
           onSelect={select}
           onRename={
-            groupActions?.canRename(group.id)
+            groupActions?.canRename(group.id) && !removing(group)
               ? () => startGroupRename(group)
               : undefined
           }
@@ -1357,6 +1390,7 @@ export function SessionSidebar({
           }}
           menu={renderGroupMenu(group, name) || undefined}
           hidden={!!hideActions?.hiddenIds.has(group.id)}
+          removing={removing(group)}
         />
         {dropTarget?.after &&
           blockEnd(dropTarget.id) === group.id &&
@@ -1648,26 +1682,59 @@ export function SessionSidebar({
     if (tabs.length === 0) return null
     const name = visibleUnsafe(group.name || group.id)
     const branch = group.worktree?.branch
+    const busy = removing(group)
+    const title = [
+      name,
+      branch && visibleUnsafe(branch),
+      busy && t('shell.sidebar.removingWorktree'),
+    ]
+      .filter(Boolean)
+      .join('\n')
+    const rows = (
+      <Rows
+        sessions={tabs}
+        gone={gone}
+        isNew={isNew}
+        className="contents"
+        row={renderRailItem}
+      />
+    )
     return (
       <section
         key={group.id}
         aria-label={name}
+        aria-busy={busy || undefined}
         className="flex w-full flex-col items-center gap-0.5 border-t border-border pt-1 first:border-t-0 first:pt-0"
       >
         <span
           aria-hidden="true"
-          title={branch ? `${name}\n${visibleUnsafe(branch)}` : name}
-          className="w-full truncate px-1 text-center font-label text-[10px] leading-4 text-fg-subtle"
+          className="flex w-full items-center justify-center gap-0.5 px-1 font-label text-[10px] leading-4 text-fg-subtle"
         >
-          {name}
+          {busy && (
+            <LoaderCircle
+              size={10}
+              className="shrink-0 motion-safe:animate-spin"
+            />
+          )}
+          <span title={title} className="truncate">
+            {name}
+          </span>
         </span>
-        <Rows
-          sessions={tabs}
-          gone={gone}
-          isNew={isNew}
-          className="contents"
-          row={renderRailItem}
-        />
+        {busy && (
+          <span role="status" className="sr-only">
+            {t('shell.sidebar.removingWorktree')}
+          </span>
+        )}
+        {busy ? (
+          <div
+            inert
+            className="flex w-full flex-col items-center gap-0.5 opacity-50"
+          >
+            {rows}
+          </div>
+        ) : (
+          rows
+        )}
       </section>
     )
   }
