@@ -142,6 +142,10 @@ export default {
     "termote reads the sign-in tokens of Claude Code and Codex on the server's machine and asks each provider's usage API. Off until you turn it on.",
   'settings.planLimitsFullOnly':
     'Only a device with full access can change this',
+  'settings.planLimitsFullOnlyMachine':
+    'On another machine, only a browser signed in with the password or a paired device with full access can change this',
+  'settings.planLimitsMachine':
+    'The plan limits of {machine}, the machine open now: a change here is made there',
   'settings.planLimitsStatusline': "Read Claude's limits from its status line",
   'settings.planLimitsStatuslineDesc':
     "No sign-in is read: termote becomes Claude Code's status line, runs yours as before and takes the limits Claude Code passes it.",
@@ -158,6 +162,8 @@ export default {
     'Read the sign-ins of Claude Code and Codex?',
   'settings.planLimitsConsent.intro':
     'termote will read the sign-in tokens on the machine that runs the server ({os}), here and nowhere else:',
+  'settings.planLimitsConsent.introMachine':
+    'termote will read the sign-in tokens on {machine} ({os}), the machine open now, here and nowhere else:',
   'settings.planLimitsConsent.send':
     "The tokens go only to each provider's own usage API (api.anthropic.com, chatgpt.com). termote does not save, log or renew them, and writes no sign-in file.",
   'settings.planLimitsConsent.risks': 'Risks:',
@@ -174,6 +180,8 @@ export default {
     "Make termote Claude Code's status line?",
   'settings.planLimitsStatuslineConfirm.body':
     "termote will change statusLine in Claude Code's settings.json in {dirs}, keeping a copy as settings.json.termote-bak. Your status line still shows as before. termote uninstall puts it back; before brew uninstall, turn this off.",
+  'settings.planLimitsStatuslineConfirm.machine':
+    'This changes the files on {machine}, the machine open now.',
   'settings.planLimitsStatuslineConfirm.confirm': 'Change settings.json',
   'settings.hostChip': 'Host stats in the header',
   'settings.hostChipDesc':
