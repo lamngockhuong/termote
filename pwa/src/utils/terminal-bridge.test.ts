@@ -39,7 +39,14 @@ import {
 } from './terminal-bridge'
 
 const mockCopyText = vi.hoisted(() => vi.fn(async (_t: string) => 'ok'))
-vi.mock('./copy-text', () => ({ copyText: mockCopyText }))
+// The browser's clipboard, as copy-text.ts reads it outside the desktop app
+const mockReadClipboard = vi.hoisted(() =>
+  vi.fn(async () => navigator.clipboard.readText()),
+)
+vi.mock('./copy-text', () => ({
+  copyText: mockCopyText,
+  readClipboard: mockReadClipboard,
+}))
 
 function createMockTerminal() {
   return {
@@ -557,6 +564,26 @@ describe('sendTextToTerminal', () => {
 })
 
 describe('pasteToTerminal', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
+  it('desktop app: reads the text through the app, never an image', async () => {
+    vi.stubEnv('MODE', 'desktop')
+    const read = vi.fn()
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { read },
+      writable: true,
+    })
+    mockReadClipboard.mockResolvedValueOnce('from app')
+    const handle = createMockHandle()
+    expect(await pasteToTerminal(handle, { images: true })).toEqual({
+      ok: true,
+    })
+    expect(handle.paste).toHaveBeenCalledWith('from app')
+    expect(read).not.toHaveBeenCalled()
+  })
+
   it('returns error when no terminal', async () => {
     const result = await pasteToTerminal(null)
     expect(result).toEqual({ ok: false, reason: 'no-terminal' })

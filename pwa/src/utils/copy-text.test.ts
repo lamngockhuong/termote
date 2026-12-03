@@ -1,5 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { copyText } from './copy-text'
+import { copyText, readClipboard, writeClipboard } from './copy-text'
+import { resetWailsRuntimeForTest } from './desktop'
+
+const app = vi.hoisted(() => ({
+  SetText: vi.fn(async (_t: string) => {}),
+  Text: vi.fn(async () => 'from app'),
+}))
+
+vi.mock('@wailsio/runtime', () => ({ Clipboard: app }))
 
 function setSecure(secure: boolean) {
   Object.defineProperty(window, 'isSecureContext', {
@@ -118,5 +126,49 @@ describe('copyText', () => {
     })
     expect(await copyText('x')).toBe('failed')
     expect(document.querySelector('textarea')).toBeNull()
+  })
+})
+
+describe('the clipboard helpers', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    resetWailsRuntimeForTest()
+    app.SetText.mockClear()
+    Reflect.deleteProperty(navigator, 'clipboard')
+  })
+
+  it("use the browser's clipboard on the web", async () => {
+    const writeText = vi.fn(async () => {})
+    const readText = vi.fn(async () => 'web')
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText, readText },
+    })
+    await writeClipboard('a')
+    expect(writeText).toHaveBeenCalledWith('a')
+    expect(await readClipboard()).toBe('web')
+    expect(app.SetText).not.toHaveBeenCalled()
+  })
+
+  it("use the app's clipboard in the desktop app", async () => {
+    vi.stubEnv('MODE', 'desktop')
+    await writeClipboard('b')
+    expect(app.SetText).toHaveBeenCalledWith('b')
+    expect(await readClipboard()).toBe('from app')
+  })
+
+  it("copyText goes through the app's clipboard, else the textarea", async () => {
+    vi.stubEnv('MODE', 'desktop')
+    const exec = vi.fn(() => true)
+    Object.defineProperty(document, 'execCommand', {
+      configurable: true,
+      value: exec,
+    })
+    expect(await copyText('c')).toBe('ok')
+    expect(app.SetText).toHaveBeenCalledWith('c')
+    expect(exec).not.toHaveBeenCalled()
+    app.SetText.mockRejectedValueOnce(new Error('no'))
+    expect(await copyText('d')).toBe('ok')
+    expect(exec).toHaveBeenCalledWith('copy')
   })
 })

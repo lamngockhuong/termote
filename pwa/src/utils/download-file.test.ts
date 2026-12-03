@@ -11,6 +11,8 @@ import {
 } from './download-file'
 
 const mockCheck = vi.fn()
+const mockSave = vi.hoisted(() => vi.fn(async () => true))
+vi.mock('./desktop-save', () => ({ desktopSave: mockSave }))
 vi.mock('../hooks/use-mux-api', async (orig) => ({
   ...(await orig<typeof import('../hooks/use-mux-api')>()),
   checkFileDownload: (...a: unknown[]) => mockCheck(...a),
@@ -373,5 +375,48 @@ describe('saveMadeFile', () => {
     await saveMadeFile(new File(['{}'], 'b.json'))
     expect(click).toHaveBeenCalledTimes(2)
     click.mockRestore()
+  })
+})
+
+describe('the desktop app', () => {
+  beforeEach(() => {
+    vi.stubEnv('MODE', 'desktop')
+    mockSave.mockClear()
+  })
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
+  it("saves a route of the server through the app's dialog", async () => {
+    const clicks = watchLinks()
+    const fetchBlob = vi.fn()
+    await startDownload('/api/mux/panes/1/files/download?path=a', 'a', {
+      iosStandalone: true,
+      fetchBlob,
+      nav: navigator,
+    })
+    expect(mockSave).toHaveBeenCalledWith('a', {
+      url: '/api/mux/panes/1/files/download?path=a',
+    })
+    expect(fetchBlob).not.toHaveBeenCalled()
+    expect(clicks).toEqual([])
+  })
+
+  it('saves a page of its own (a blob:) as its bytes', async () => {
+    const blob = new Blob(['svg'])
+    await startDownload('blob:x', 'd.svg', {
+      iosStandalone: false,
+      fetchBlob: async () => blob,
+      nav: navigator,
+    })
+    expect(mockSave).toHaveBeenCalledWith('d.svg', { body: blob })
+  })
+
+  it('saves a file the page made', async () => {
+    const clicks = watchLinks()
+    const file = new File(['{}'], 'settings.json')
+    await saveMadeFile(file)
+    expect(mockSave).toHaveBeenCalledWith('settings.json', { body: file })
+    expect(clicks).toEqual([])
   })
 })

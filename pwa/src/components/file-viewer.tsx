@@ -63,6 +63,7 @@ import {
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import type { Translate } from '../i18n/translate'
+import { writeClipboard } from '../utils/copy-text'
 import type { Reapplied, Skipped, TableOp } from '../utils/csv-edits'
 import {
   DELIMITER_SEPARATED,
@@ -1488,7 +1489,7 @@ export function FileViewer({
 
   const copyText = async (text: string) => {
     try {
-      await navigator.clipboard.writeText(text)
+      await writeClipboard(text)
       notify(t('files.viewer.textCopied'))
     } catch {
       notify(t('files.viewer.textCopyFailed'))
@@ -1497,7 +1498,7 @@ export function FileViewer({
 
   const copyPath = async () => {
     try {
-      await navigator.clipboard.writeText(path)
+      await writeClipboard(path)
       notify(t('files.viewer.pathCopied'))
     } catch {
       notify(t('files.viewer.pathCopyFailed'))

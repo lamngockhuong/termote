@@ -169,6 +169,7 @@ import {
 } from './utils/app-update'
 import { backendIsPaneStream } from './utils/backend'
 import { requestDraftInsert } from './utils/chat-draft'
+import { writeClipboard } from './utils/copy-text'
 import {
   type DeepLink,
   formatDeepLink,
@@ -177,6 +178,7 @@ import {
   parseDeepLink,
   parseScreenLink,
 } from './utils/deep-link'
+import { isDesktop } from './utils/desktop'
 import { signOutPage } from './utils/files-persist'
 import { isFocusWindow } from './utils/focus-mode'
 import { visibleGroups, visibleSessions } from './utils/hidden-workspaces'
@@ -413,6 +415,8 @@ export default function App({
   // Desktop only: the command palette, app shortcuts and other windows
   const finePointer = useMediaQuery('(pointer: fine)')
   const desktop = finePointer && !isMobile
+  // Windows of their own: the desktop app opens none
+  const otherWindows = desktop && !isDesktop()
   // Desktop: a machine also opens in a window of its own, so the one open
   // here stays on screen; a phone has no second window to open
   const openMachineWindow = useCallback(
@@ -428,7 +432,7 @@ export default function App({
         machines={machines}
         current={currentMachine()}
         onSelect={switchMachine}
-        onOpenWindow={desktop ? openMachineWindow : undefined}
+        onOpenWindow={otherWindows ? openMachineWindow : undefined}
       />
       <MachineListHeading machines={machines} current={currentMachine()} />
     </>
@@ -1062,7 +1066,7 @@ export default function App({
   // Open in main window would then lead back to that window, not the main one
   const openFileWindow = useMemo(() => {
     const group = activeSession.groupId
-    if (!desktop || focus || !group) return undefined
+    if (!otherWindows || focus || !group) return undefined
     return (target: FileWindowTarget, e: OpenWindowEvent) =>
       openLinkWindow(
         formatDeepLink({
@@ -1079,7 +1083,7 @@ export default function App({
         e.shiftKey,
       )
   }, [
-    desktop,
+    otherWindows,
     focus,
     activeSession.groupId,
     activeSession.id,
@@ -1368,7 +1372,7 @@ export default function App({
         // No clipboard API over plain HTTP: that throws, and is caught too.
         onClick: () => {
           Promise.resolve()
-            .then(() => navigator.clipboard.writeText(insert))
+            .then(() => writeClipboard(insert))
             .catch(() => showToast(t('shell.image.copyFailed'), 'danger'))
         },
       })
@@ -2009,10 +2013,10 @@ export default function App({
     : soloLink(activeSession, activeSession.paneId, { view: currentView.id })
   const openShownWindow = useMemo(
     () =>
-      desktop && !focus && shownSoloLink
+      otherWindows && !focus && shownSoloLink
         ? (e?: OpenWindowEvent) => openLinkWindow(shownSoloLink, !!e?.shiftKey)
         : undefined,
-    [desktop, focus, shownSoloLink, openLinkWindow],
+    [otherWindows, focus, shownSoloLink, openLinkWindow],
   )
   // A tab or pane picked in the palette with Mod+Enter
   const openPickWindow = useCallback(
@@ -2026,9 +2030,7 @@ export default function App({
   const copyLink = useCallback(async () => {
     const { origin, pathname, search } = window.location
     try {
-      await navigator.clipboard.writeText(
-        `${origin}${pathname}${search}${shownLink}`,
-      )
+      await writeClipboard(`${origin}${pathname}${search}${shownLink}`)
       showToast(t('shell.link.copied'), 'success')
     } catch {
       showToast(t('shell.link.copyFailed'), 'danger')
@@ -3404,7 +3406,7 @@ export default function App({
               selectPane={
                 mux.caps.clientSideSelect || !readOnly ? pickPane : undefined
               }
-              openInWindow={focus ? undefined : openPickWindow}
+              openInWindow={focus || !otherWindows ? undefined : openPickWindow}
               sessionsOff={focus ? t('shell.focus.noSessions') : undefined}
             />
           </Suspense>

@@ -2,6 +2,7 @@ import { Copy } from 'lucide-react'
 import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { useTheme } from '../contexts/theme-context'
 import { useT } from '../i18n/i18n-context'
+import { writeClipboard } from '../utils/copy-text'
 import { highlightLang, type Token } from '../utils/highlight'
 import { type LanguageId, languageForName } from '../utils/highlight-langs'
 import { isMermaidInfo, textOf } from '../utils/markdown-links'
@@ -67,7 +68,7 @@ export function FencedCode({
 
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(text)
+      await writeClipboard(text)
       notify(t('files.code.copied'))
     } catch {
       notify(t('files.code.copyFailed'))

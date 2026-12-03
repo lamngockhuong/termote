@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { isDesktop } from '../utils/desktop'
 
 // The releases list, not releases/latest: `termote update` and the installer
 // pick from it (server/release_tags.go), and releases/latest can name a 0.x.
@@ -159,7 +160,9 @@ async function fetchLatest() {
 
 // Asks GitHub unless a result younger than an hour is kept, or the last ask
 // failed within RETRY_GAP (force: always). A check already running is shared.
+// The desktop app never asks: its page may reach only the app.
 async function check(force = false): Promise<void> {
+  if (isDesktop()) return
   if (inflight) return inflight
   if (!force) {
     const cached = readCache()

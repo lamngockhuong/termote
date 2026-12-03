@@ -1,3 +1,5 @@
+// First, so that every request of the desktop app carries its token
+import './desktop-init'
 import { registerSW } from 'virtual:pwa-register'
 import type { ReactNode } from 'react'
 import ReactDOM from 'react-dom/client'
@@ -15,9 +17,12 @@ import { recordVersion } from './utils/star-prompt'
 
 window.addEventListener('vite:preloadError', onChunkLoadError)
 
-watchIPadWindow()
-// Chromium may offer the install before the welcome screen asks for it
-registerInstallPrompt()
+// Neither an iPad's window nor an install offer in the desktop app
+if (import.meta.env.MODE !== 'desktop') {
+  watchIPadWindow()
+  // Chromium may offer the install before the welcome screen asks for it
+  registerInstallPrompt()
+}
 markClassicScrollbars()
 guardContextMenu()
 // Before the first render, so Settings knows the page was just updated
@@ -32,8 +37,10 @@ function render(app: ReactNode) {
 }
 
 // The demo build (--mode demo) answers the app's requests in the browser and
-// registers no service worker. MODE is replaced at build time, so the release
-// build drops this branch and the demo's chunk with it.
+// registers no service worker; nor does the desktop app's (--mode desktop),
+// whose page comes with the app (virtual:pwa-register is a no-op there).
+// MODE is replaced at build time, so the release build drops this branch and
+// the demo's chunk with it.
 if (import.meta.env.MODE === 'demo') {
   import('./demo/install-demo').then(({ installDemo, DemoShell }) => {
     installDemo()
@@ -43,6 +50,8 @@ if (import.meta.env.MODE === 'demo') {
       </DemoShell>,
     )
   }, onChunkLoadError)
+} else if (import.meta.env.MODE === 'desktop') {
+  render(<App />)
 } else {
   // A new service worker waits; the update banner offers the reload. When
   // another tab lets it take over, onNeedReload replaces Workbox's reload of

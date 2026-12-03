@@ -1,6 +1,7 @@
 import { Copy } from 'lucide-react'
 import { useState } from 'react'
 import { useT } from '../i18n/i18n-context'
+import { writeClipboard } from '../utils/copy-text'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { cellText } from './table-grid'
 import { Button, FOCUS_RING, IconButton } from './ui/button'
@@ -67,7 +68,7 @@ function CellForm({
   const shown = visibleUnsafe(input, true)
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(input)
+      await writeClipboard(input)
       notify(t('files.cell.copied'))
     } catch {
       notify(t('files.cell.copyFailed'))

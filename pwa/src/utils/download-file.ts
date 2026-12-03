@@ -7,6 +7,7 @@ import {
 } from '../hooks/use-mux-api'
 import type { MessageKey } from '../i18n/messages/en'
 import type { Translate } from '../i18n/translate'
+import { desktopSave } from './desktop-save'
 import { isIos, isStandalone } from './notify-permission'
 import { UNSAFE_CHARS, visibleUnsafe } from './unsafe-chars'
 
@@ -103,6 +104,16 @@ export async function startDownload(
   name: string,
   deps: DownloadDeps,
 ): Promise<void> {
+  // The desktop app saves through the system's dialog: a page of its own
+  // (a blob:) as bytes, a route of the server read by the app itself. MODE
+  // inline: the web build then keeps none of it.
+  if (import.meta.env.MODE === 'desktop') {
+    await desktopSave(
+      name,
+      url.startsWith('blob:') ? { body: await deps.fetchBlob(url) } : { url },
+    )
+    return
+  }
   if (!deps.iosStandalone) {
     clickLink(url, name)
     return
@@ -180,6 +191,10 @@ export async function saveMadeFile(
   file: File,
   deps: Partial<Pick<DownloadDeps, 'iosStandalone' | 'nav'>> = {},
 ): Promise<void> {
+  if (import.meta.env.MODE === 'desktop') {
+    await desktopSave(file.name, { body: file })
+    return
+  }
   const nav = deps.nav ?? navigator
   if (
     (deps.iosStandalone ?? isIosStandalone()) &&

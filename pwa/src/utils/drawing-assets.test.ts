@@ -47,12 +47,27 @@ describe('sameOriginSources', () => {
   })
 })
 
+describe('sameOriginSources on a custom scheme', () => {
+  // The desktop app's page: URL gives such a scheme no origin ("null")
+  it("keeps the app's own sources and drops the web's", async () => {
+    const { sameOriginSources } = await load()
+    const src = [
+      'url(wails://localhost/assets/a.woff2)',
+      'url(/assets/b.woff2)',
+      'url(https://esm.sh/c.woff2)',
+    ].join(', ')
+    expect(sameOriginSources(src, 'wails://localhost')).toBe(
+      'url(wails://localhost/assets/a.woff2), url(/assets/b.woff2)',
+    )
+  })
+})
+
 describe('keepFontsHere', () => {
   it('makes FontFace keep only the sources on this origin, once', async () => {
     const { keepFontsHere } = await load()
     const win = {
       FontFace: FakeFontFace,
-      location: { origin: ORIGIN },
+      location: { href: `${ORIGIN}/?machine=x` },
     } as unknown as Window & typeof globalThis
     keepFontsHere(win)
     const Patched = win.FontFace

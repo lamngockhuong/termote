@@ -18,7 +18,10 @@ import { MAX_CELL_CHARS } from './table-grid'
 import TablePreview, { MAX_COLUMNS, type TableEditing } from './table-preview'
 
 const copyText = vi.hoisted(() => vi.fn(async (_: string) => 'ok' as const))
-vi.mock('../utils/copy-text', () => ({ copyText }))
+vi.mock('../utils/copy-text', async (orig) => ({
+  ...(await orig<typeof import('../utils/copy-text')>()),
+  copyText,
+}))
 
 vi.mock('../utils/highlight', async (orig) => ({
   ...(await orig<typeof import('../utils/highlight')>()),

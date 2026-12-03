@@ -5,7 +5,8 @@
 import type { Terminal } from '@xterm/xterm'
 import { isDown } from '../components/connection-indicator'
 import type { TerminalHandle } from '../components/terminal-view'
-import { copyText } from './copy-text'
+import { copyText, readClipboard } from './copy-text'
+import { isDesktop } from './desktop'
 import { isApplePlatform } from './platform'
 import { type UploadErrorReason, uploadImage } from './upload-image'
 
@@ -145,16 +146,19 @@ export async function pasteToTerminal(
 ): Promise<PasteResult> {
   if (!handle?.term) return { ok: false, reason: 'no-terminal' }
 
+  // The desktop app reads the text through its own clipboard (the page's
+  // is refused), never an image
+  const desktop = isDesktop()
   // Check if clipboard API is supported
-  if (!navigator.clipboard?.readText) {
+  if (!desktop && !navigator.clipboard?.readText) {
     return { ok: false, reason: 'not-supported' }
   }
 
-  const items = images ? await readClipboardItems() : null
+  const items = images && !desktop ? await readClipboardItems() : null
   if (items && 'image' in items) return { ok: true, image: items.image }
 
   try {
-    const text = items ? items.text : await navigator.clipboard.readText()
+    const text = items ? items.text : await readClipboard()
     if (!text) return { ok: false, reason: 'empty' }
     handle.paste(text)
     return { ok: true }

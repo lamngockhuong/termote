@@ -1,5 +1,6 @@
 import { Copy } from 'lucide-react'
 import { useT } from '../i18n/i18n-context'
+import { writeClipboard } from '../utils/copy-text'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { cellText } from './table-grid'
 import { IconButton } from './ui/button'
@@ -18,7 +19,7 @@ export function CellSheet({ cell, onClose, notify }: Props) {
   const { t } = useT()
   const copy = async (value: string) => {
     try {
-      await navigator.clipboard.writeText(value)
+      await writeClipboard(value)
       notify(t('files.cell.copied'))
     } catch {
       notify(t('files.cell.copyFailed'))

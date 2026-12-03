@@ -6,6 +6,7 @@ import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import { APP_INFO } from '../utils/app-info'
 import type { ServerInfo } from '../utils/app-update'
+import { writeClipboard } from '../utils/copy-text'
 import { formatAgo } from '../utils/format-ago'
 import { StarPromptCard } from './star-prompt-card'
 import { Button, FOCUS_RING } from './ui/button'
@@ -89,7 +90,7 @@ export function UpdatesSection({
 
   const copy = async (text: string) => {
     try {
-      await navigator.clipboard.writeText(text)
+      await writeClipboard(text)
       setCopied(true)
       if (copiedTimer.current) clearTimeout(copiedTimer.current)
       copiedTimer.current = setTimeout(() => setCopied(false), 2000)

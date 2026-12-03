@@ -32,6 +32,14 @@ describe('install prompt', () => {
     expect(installOffer()).toBeNull()
   })
 
+  it('offers nothing in the desktop app, even with a prompt held', () => {
+    win.dispatchEvent(promptEvent('accepted'))
+    vi.stubEnv('MODE', 'desktop')
+    expect(installOffer()).toBeNull()
+    vi.unstubAllEnvs()
+    expect(installOffer()).toBe('prompt')
+  })
+
   it('holds the prompt, tells listeners, and shows it on request', async () => {
     const changed = vi.fn()
     onInstallOfferChange(changed)

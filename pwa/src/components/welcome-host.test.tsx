@@ -84,6 +84,17 @@ describe('WelcomeHost', () => {
     expect(welcome()).toBeNull()
   })
 
+  it("names this computer in the desktop app, the page's host elsewhere", () => {
+    const { unmount } = render(<WelcomeHost {...props()} />)
+    expect(welcome()).toHaveTextContent(`on ${window.location.host},`)
+    unmount()
+    localStorage.clear()
+    vi.stubEnv('MODE', 'desktop')
+    render(<WelcomeHost {...props()} />)
+    expect(welcome()).toHaveTextContent('on this computer,')
+    vi.unstubAllEnvs()
+  })
+
   it('stays away on a device that saw it', () => {
     localStorage.setItem(
       'termote-settings',
