@@ -117,7 +117,8 @@ describe('WorktreeSetupRow', () => {
       warnings: 0,
     })
     render(<WorktreeSetupRow groupId="w1" worktree={WT} canRerun />)
-    expect(screen.getByText(t('worktree.run.rerunNote'))).toBeInTheDocument()
+    // The list says once what a rerun does, not each row
+    expect(screen.queryByText(t('worktree.run.rerunNote'))).toBeNull()
     const button = screen.getByRole('button', {
       name: t('worktree.run.rerunFor', { name: 'feat/x' }),
     })

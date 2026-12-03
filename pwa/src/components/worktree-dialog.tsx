@@ -316,29 +316,34 @@ export function WorktreeDialog({
             </p>
           )}
           {openable.length > 0 && (
-            <ul className="m-0 flex list-none flex-col gap-1 p-0">
+            <ul className="m-0 flex list-none flex-col gap-2 p-0">
               {openable.map((w) => (
-                <li key={w.path}>
-                  <Button
-                    size="grow"
-                    variant="secondary"
-                    disabled={sending}
-                    onClick={() => open(w)}
-                    className="w-full justify-start text-left"
-                  >
-                    <GitBranch size={14} aria-hidden="true" />
-                    <span className="min-w-0 flex-1 truncate">
-                      {visibleUnsafe(w.branch ?? '')}
-                      <span className="ml-2 text-fg-subtle">
-                        {visibleUnsafe(lastPart(w.path))}
+                <li
+                  key={w.path}
+                  className="flex min-w-0 flex-col rounded-control border border-border bg-surface"
+                >
+                  <div className="p-1">
+                    <Button
+                      size="grow"
+                      variant="onSurface"
+                      disabled={sending}
+                      onClick={() => open(w)}
+                      className="w-full justify-start text-left"
+                    >
+                      <GitBranch size={14} aria-hidden="true" />
+                      <span className="min-w-0 flex-1 truncate text-fg">
+                        {visibleUnsafe(w.branch ?? '')}
+                        <span className="ml-2 text-fg-subtle">
+                          {visibleUnsafe(lastPart(w.path))}
+                        </span>
                       </span>
-                    </span>
-                    {w.groupId && (
-                      <span className="text-[12px] text-fg-subtle">
-                        {t('files.worktree.isOpen')}
-                      </span>
-                    )}
-                  </Button>
+                      {w.groupId && (
+                        <span className="text-[12px] text-fg-subtle">
+                          {t('files.worktree.isOpen')}
+                        </span>
+                      )}
+                    </Button>
+                  </div>
                   {setup && (
                     <WorktreeSetupRow
                       groupId={groupId}
@@ -350,6 +355,11 @@ export function WorktreeDialog({
                 </li>
               ))}
             </ul>
+          )}
+          {setup && canRerun && openable.some((w) => w.branch) && (
+            <p className="m-0 text-[11px] text-fg-subtle">
+              {t('worktree.run.rerunNote')}
+            </p>
           )}
           {problemLine}
           <div className="flex justify-end gap-2">
