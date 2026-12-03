@@ -321,6 +321,32 @@ Part of the [security invariants](README.md): who gets in and as what: config, s
   CLI entry below), and never resends a write that was sent. `status` prints `Via: socket`
   or `Via: TCP` (`--json`: `via`). The exit cleanup removes the socket only while it is its own and
   nothing answers on it (an update's new server keeps its socket)
+- **Desktop socket** (`server/desktop_socket.go`, `server/desktop_events.go`): a third socket beside
+  the CLI's and the bridge's, `<stateDir>/run/<port>.desktop.sock` or the pipe
+  `termote-<SID>-<port>-desktop`, opened through the same `openLocalSocket` (same modes, owner, SDDL,
+  exclusive first instance, cleanup); the container opens none. It is a **transport only**: its
+  connections get their own context mark (`desktopKey`, from the connection type only), never the
+  CLI's or the bridge's, so `basicAuth` signs a request there in exactly as over TCP (session cookie,
+  paired device, Basic auth, or 401; with `--no-auth`, nothing to sign in) and never as `authLocal` or
+  `authMachine`. Any process of the same OS user can open it, so signing it in by connection would let
+  an agent approve its own grants, proposals and dialogs; the app instead pairs once as a full device
+  (`termote pair --role full --name Desktop --expires never`, redeemed on the pair page over the
+  socket), which `canGrant` takes as it takes any full device (`TestDesktopSocketRouteTable`).
+  `hostGuard` takes `termote.desktop` there only (TCP, the CLI's socket and the bridge refuse it, even
+  when `--allow-host` names it) and refuses `termote.local-socket` there; `writeGuard`,
+  `crossSiteRejection` and the stream checks are unchanged, so the app's proxy sends what a
+  same-origin page sends (`Origin: http://termote.desktop`). No local-user check wraps it (the
+  socket's permissions do that). Audit `ip=desktop`; the login and pairing rate limits count the
+  socket as one client (`rateKey` → `desktop`, no proxy header or tailnet login read there).
+  `GET /api/mux/desktop/events` answers on this socket only (404 elsewhere, the bridge and the CLI's
+  socket included), GET only, for a full role: NDJSON, a `hello` line with the last sequence number
+  then one line per push watcher event (`kind`, ids, `workedMs`; never a name or screen text, as a
+  Web Push carries), numbered so the app reads the snapshot again after a gap or a reconnect. Each
+  reader has its own buffer (64, oldest dropped), apart from the Web Push queue; at most 8 readers
+  (429 `desktop_feed_busy`). The handler clears the 60 s read deadline, gives each line a 10 s write
+  deadline (a reader that stopped reading is dropped rather than holding the handler in a write) and
+  ends when shutdown starts (`RegisterOnShutdown`), so it never holds `srv.Shutdown`. A connected reader makes the push watcher
+  read the panes as a Web Push subscription does; it starts with a feed and no push store
 - **Signed-in browsers** (`server/sessions.go`, `server/signin_routes.go`, `caps.signins`): each
   password session (memory, 24 h, 256, LRU) keeps id (16 hex of the token's SHA-256), created,
   last used (1 min), `via` (`form|basic|link`), IP and a cleaned User-Agent (200 B). Basic auth

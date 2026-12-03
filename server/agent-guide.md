@@ -363,4 +363,5 @@ skill termote installed, take back the consent to read the agents' sign-ins for 
 back Claude Code's status line where the PWA set `termote statusline` (unless the user changed it
 since), and keep the worktrees in `~/.termote/worktrees` (the user's code). Ask before removing
 anything. `termote statusline` is what Claude Code's status line runs once the user turned it on in
-the PWA; never run it by hand.
+the PWA; never run it by hand. `termote bridge` and `termote desktop-link` are what another
+termote and the desktop app run here; never run them by hand either.

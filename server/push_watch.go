@@ -99,8 +99,11 @@ func workedMs(last, next paneStatus) *int64 {
 type pushSendFunc func(ctx context.Context, sub pushSub, payload []byte, topic string) (status int, retryAfter time.Duration, err error)
 
 type pushWatcher struct {
-	peek  func(ctx context.Context) (Snapshot, error)
+	peek func(ctx context.Context) (Snapshot, error)
+	// store holds the Web Push subscriptions (nil without one); feed the
+	// desktop app's readers (nil without it). Either is a sink.
 	store *pushStore
+	feed  *desktopFeed
 	// activity is told every snapshot the tick reads (may be nil).
 	activity *activityTracker
 	send     pushSendFunc
@@ -136,19 +139,20 @@ func newPushWatcher(peek func(context.Context) (Snapshot, error), store *pushSto
 }
 
 // startPushWatcher runs the watcher until ctx is done and returns it;
-// nothing (nil) without a store. Its reads feed activity too.
-func startPushWatcher(ctx context.Context, m Mux, store *pushStore, activity *activityTracker, machines *machinePoller) *pushWatcher {
-	if store == nil {
+// nothing (nil) without a store and a feed. Its reads feed activity too.
+func startPushWatcher(ctx context.Context, m Mux, store *pushStore, feed *desktopFeed, activity *activityTracker, machines *machinePoller) *pushWatcher {
+	if store == nil && feed == nil {
 		return nil
 	}
-	client := pushHTTPClient()
-	w := newPushWatcher(
-		func(ctx context.Context) (Snapshot, error) { return peekSnapshot(ctx, m) },
-		store,
-		func(ctx context.Context, sub pushSub, payload []byte, topic string) (int, time.Duration, error) {
+	var send pushSendFunc
+	if store != nil {
+		client := pushHTTPClient()
+		send = func(ctx context.Context, sub pushSub, payload []byte, topic string) (int, time.Duration, error) {
 			return sendPush(ctx, client, store, sub, payload, topic)
-		},
-	)
+		}
+	}
+	w := newPushWatcher(func(ctx context.Context) (Snapshot, error) { return peekSnapshot(ctx, m) }, store, send)
+	w.feed = feed
 	w.activity = activity
 	if machines != nil {
 		// The machines' agents notify through this server's subscriptions:
@@ -156,8 +160,16 @@ func startPushWatcher(ctx context.Context, m Mux, store *pushStore, activity *ac
 		machines.setOnSnapshot(w.observeMachine)
 	}
 	go w.run(ctx)
-	go w.deliver(ctx)
+	if store != nil {
+		go w.deliver(ctx)
+	}
 	return w
+}
+
+// active reports whether an event has anywhere to go: a subscription a push
+// can be sent to, or a reader of the desktop feed.
+func (w *pushWatcher) active() bool {
+	return w.store != nil && w.store.anySendable() || w.feed.active()
 }
 
 // notifySettings queues the push saying an agent proposed PWA settings:
@@ -174,9 +186,9 @@ func (w *pushWatcher) notifyWorktreeSetup() {
 
 // notifyJobReview queues the push saying job id moved to review: its id
 // only, never its title or prompt. Nothing is queued while no device can
-// be sent one.
+// be sent one and no desktop app reads the feed.
 func (w *pushWatcher) notifyJobReview(id string) {
-	if !w.store.anySendable() {
+	if !w.active() {
 		return
 	}
 	w.enqueue(pushEvent{Kind: "job_review", JobID: id})
@@ -185,7 +197,7 @@ func (w *pushWatcher) notifyJobReview(id string) {
 // notifyJobCIFailed queues the push saying job id's checks failed anew,
 // its id only, never a check's name.
 func (w *pushWatcher) notifyJobCIFailed(id string) {
-	if !w.store.anySendable() {
+	if !w.active() {
 		return
 	}
 	w.enqueue(pushEvent{Kind: "job_ci_failed", JobID: id})
@@ -194,7 +206,7 @@ func (w *pushWatcher) notifyJobCIFailed(id string) {
 // notifyJobMerged queues the push saying every pull request of job id
 // merged or closed.
 func (w *pushWatcher) notifyJobMerged(id string) {
-	if !w.store.anySendable() {
+	if !w.active() {
 		return
 	}
 	w.enqueue(pushEvent{Kind: "job_merged", JobID: id})
@@ -289,10 +301,11 @@ func (w *pushWatcher) run(ctx context.Context) {
 }
 
 // tick reads the panes and queues the events. Without a subscription to send
-// to (anySendable) it reads nothing, and forgets the statuses: they would be
-// stale by the time one arrives. A failed read keeps them.
+// to (anySendable) and a reader of the desktop feed it reads nothing, and
+// forgets the statuses: they would be stale by the time one arrives. A failed
+// read keeps them.
 func (w *pushWatcher) tick(ctx context.Context) {
-	if !w.store.anySendable() {
+	if !w.active() {
 		clear(w.prev)
 		return
 	}
@@ -319,7 +332,7 @@ func (w *pushWatcher) tick(ctx context.Context) {
 func (w *pushWatcher) observeMachine(id string, snap Snapshot) {
 	w.mmu.Lock()
 	defer w.mmu.Unlock()
-	if !w.store.anySendable() {
+	if !w.active() {
 		clear(w.machinePrev)
 		return
 	}
@@ -342,8 +355,14 @@ func (w *pushWatcher) observeMachine(id string, snap Snapshot) {
 }
 
 // enqueue never blocks the tick: a full queue loses its oldest event. The
-// tick and the machine poll send to the queue.
+// tick and the machine poll send to the queue. The desktop feed gets the
+// event at once, through its readers' own buffers; the queue is Web Push's
+// only, and there is none without a store.
 func (w *pushWatcher) enqueue(e pushEvent) {
+	w.feed.publish(e)
+	if w.store == nil {
+		return
+	}
 	for {
 		select {
 		case w.queue <- e:

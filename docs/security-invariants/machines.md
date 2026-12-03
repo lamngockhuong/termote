@@ -50,6 +50,20 @@ Part of the [security invariants](README.md): other termote servers reached over
   the machines this one added, with the role it was signed in with here, so a view role stays view
   (`server/machine_proxy.go`). A full role here can already run commands as this user and use this
   server's SSH key, so it gains no access it did not have (accepted)
+- **Desktop link** (`server/cli_desktop_link.go`): `termote desktop-link` is what the desktop app
+  starts to reach the desktop socket (see Desktop socket in [access](access.md)), natively or through
+  `wsl.exe` for a server inside WSL; never by hand. It takes only `--socket-dir <abs>` (`socketDirArg`,
+  shared with `bridge`), reads the saved config for the port (none → error, nothing on stdout), dials
+  the desktop socket once with the owner check of `dialSocketOS` (the socket dir is the user's own
+  0700 dir, the server end belongs to the user or root/SYSTEM; on Windows the pipe object's owner)
+  before it writes `TERMOTE-DESKTOP 1 <version>\n`, so a missing or foreign socket is an error and
+  not a greeting. It then runs a yamux session (`github.com/hashicorp/yamux`, pinned in `go.mod`, its
+  log silenced) on stdin/stdout: the app opens streams, and each is joined (`joinConn`, the bridge's
+  copy loop, half-close included) to a new connection to the desktop socket, dialled with the same
+  owner check; a failed dial closes that stream only. The link ends when the app's session ends. It
+  runs nothing else and reads no command from the app. The socket signs nobody in, so the link gives
+  a caller nothing it could not get from TCP on loopback; through `wsl.exe` it runs as the WSL user,
+  who owns that server
 - **Machines CLI** (`server/cli_machine.go`, `server/machine_store.go`, `server/machine_ssh_args.go`):
   only `termote machine add|remove|import --herdr` change `machines.json` (config dir, 0600, temp file
   renamed, at most 32, id 16 random hex); a record failing a check (alias

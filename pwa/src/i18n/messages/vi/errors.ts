@@ -49,6 +49,8 @@ export default {
     'Không có ủy quyền nào áp dụng cho hộp thoại này. Hãy tự trả lời',
   'errors.delivered_not_submitted':
     'Chữ đã nằm trong ô nhập nhưng chưa được gửi',
+  'errors.desktop_feed_busy':
+    'Có quá nhiều ứng dụng desktop đang theo dõi server này',
   'errors.devices_not_revoked':
     'Đã đăng xuất, nhưng các thiết bị nó đã ghép vẫn còn',
   'errors.dirty': 'Worktree còn thay đổi chưa commit hoặc chưa theo dõi',
@@ -246,6 +248,7 @@ export default {
   'errors.shell_busy': 'Shell của tab đang bận',
   'errors.shell_refused':
     'Tin nhắn gửi từ CLI không được bắt đầu bằng "!": agent sẽ coi đó là lệnh shell và chạy luôn',
+  'errors.shutting_down': 'Server đang tắt',
   'errors.signed_out': 'Phiên đăng nhập này đã kết thúc. Hãy đăng nhập lại',
   'errors.socket_only': 'Chỉ termote agents trên máy này mới làm được việc này',
   'errors.stale_hunk': 'Thay đổi không còn khớp với file',

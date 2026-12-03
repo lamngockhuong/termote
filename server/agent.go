@@ -411,6 +411,9 @@ type agentAPI struct {
 	// their snapshots; nil without any.
 	machines    *machineManager
 	machinePoll *machinePoller
+	// desktopFeed hands the push watcher's events to the desktop app
+	// (desktop_events.go).
+	desktopFeed *desktopFeed
 	loc         agentSessionLocator // nil when the backend has none
 	sessions    *ttlCache[agentLookup]
 	reads       *ttlCache[transcriptResponse]

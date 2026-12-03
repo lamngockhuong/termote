@@ -10,7 +10,7 @@ list under that file below, in the same change.
 
 ## [Access](access.md)
 
-Covers who gets in and as what: config, sign-in, cookies, guards, devices, roles, local connections. Code: `server/serve.go`, `server/guard.go`, `server/login.go`, `server/auth_role.go`, `server/device_*.go`, `server/pair_page.go`, `server/stream.go`, `server/signin*.go`, `server/local_*.go`, `server/peer*.go`, `server/listener*.go`, `server/security_headers.go`, `server/tailscale*.go`, the Cloudflare options.
+Covers who gets in and as what: config, sign-in, cookies, guards, devices, roles, local connections. Code: `server/serve.go`, `server/guard.go`, `server/login.go`, `server/auth_role.go`, `server/device_*.go`, `server/pair_page.go`, `server/stream.go`, `server/signin*.go`, `server/local_*.go`, `server/desktop_*.go`, `server/peer*.go`, `server/listener*.go`, `server/security_headers.go`, `server/tailscale*.go`, the Cloudflare options.
 
 - Service reads the saved config, ignoring the environment
 - Logout
@@ -24,6 +24,7 @@ Covers who gets in and as what: config, sign-in, cookies, guards, devices, roles
 - Server hardening
 - Connections from other local users
 - CLI local socket
+- Desktop socket
 - Signed-in browsers
 - Sign-in link
 - CLI and the saved password
@@ -137,9 +138,10 @@ Covers notifications, settings proposals and the interactive demo. Code: `server
 
 ## [Machines](machines.md)
 
-Covers other termote servers reached over SSH. Code: `server/machine*.go`, `server/bridge*.go`, `server/cli_machine*.go`.
+Covers other termote servers reached over SSH. Code: `server/machine*.go`, `server/bridge*.go`, `server/cli_machine*.go`, `server/cli_bridge.go`, `server/cli_desktop_link.go`.
 
 - Machine bridge
+- Desktop link
 - Machines CLI
 - Machine transport
 - Machine proxy

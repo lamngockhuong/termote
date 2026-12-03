@@ -70,6 +70,10 @@ func (a hostAllowlist) allows(r *http.Request, hostport string) bool {
 	if h == localSocketHost {
 		return isLocalSocket(r.Context()) || isBridge(r.Context())
 	}
+	// The desktop app's fixed name, on the desktop socket only.
+	if h == desktopSocketHost {
+		return isDesktopSocket(r.Context())
+	}
 	if _, ok := a.names[h]; ok {
 		return true
 	}
