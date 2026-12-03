@@ -3,39 +3,47 @@
 package main
 
 import (
+	"context"
+	"fmt"
 	"net"
+	"net/http"
 	"os"
 	"path/filepath"
 	"testing"
 )
 
-// Temporary: reports each step of a socket's cleanup on macOS.
+// Temporary: where the CLI socket survives a failed start on macOS.
 func TestDiagSocketCleanupDarwin(t *testing.T) {
-	dir := filepath.Join(shortDir(t), "run")
-	path := localSocketPath(dir, "7700")
-	ln, cleanup, err := openLocalSocket(dir, "7700")
-	if err != nil {
-		t.Fatal(err)
+	state := func(path string) string {
+		fi, err := os.Lstat(path)
+		if err != nil {
+			return "gone"
+		}
+		c, derr := net.DialTimeout("unix", path, localDialTimeout)
+		if c != nil {
+			c.Close()
+		}
+		return fmt.Sprintf("present mode=%v ino=%v dial=%v", fi.Mode(), fi.Sys(), derr)
 	}
-	made, _ := os.Lstat(path)
-	cerr := ln.Close()
-	cur, lerr := os.Lstat(path)
-	same := lerr == nil && os.SameFile(made, cur)
-	c, derr := net.DialTimeout("unix", path, localDialTimeout)
-	if c != nil {
-		c.Close()
+	setup := func() (string, serveConfig) {
+		dir := filepath.Join(shortDir(t), "run")
+		if err := ensureSocketDir(dir); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(localSocketPath(dir, desktopSocketName("7700")), []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return dir, serveConfig{NoWeb: true, LocalSocketDir: dir}
 	}
-	c2, derr2 := net.DialTimeout("unix", path, localDialTimeout)
-	if c2 != nil {
-		c2.Close()
-	}
-	cleanup()
-	_, after := os.Lstat(path)
-	t.Errorf("close=%v lstat=%v same=%v dial1=%v dial2=%v afterCleanup=%v madeSys=%+v curSys=%+v",
-		cerr, lerr, same, derr, derr2, after, made.Sys(), func() any {
-			if cur != nil {
-				return cur.Sys()
-			}
-			return nil
-		}())
+	dir, cfg := setup()
+	_, err := serveSockets(&http.Server{}, cfg, "7700", nil)
+	a := state(localSocketPath(dir, "7700"))
+	b := state(localSocketPath(dir, bridgeSocketName("7700")))
+
+	dir2, cfg2 := setup()
+	tc := testConfig(t)
+	tc.NoWeb, tc.LocalSocketDir, tc.Port = true, cfg2.LocalSocketDir, "7700"
+	err2 := runServer(context.Background(), tc, &fakeMux{snap: oneTabSnapshot()}, nil)
+	c := state(localSocketPath(dir2, "7700"))
+	t.Errorf("serveSockets err=%v cli=%s bridge=%s | runServer err=%v cli=%s", err, a, b, err2, c)
 }
