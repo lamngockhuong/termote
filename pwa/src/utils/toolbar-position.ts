@@ -4,7 +4,7 @@
 export const TOOLBAR_POSITIONS = ['header', 'right'] as const
 export type ToolbarPosition = (typeof TOOLBAR_POSITIONS)[number]
 
-export const DEFAULT_TOOLBAR_POSITION: ToolbarPosition = 'header'
+export const DEFAULT_TOOLBAR_POSITION: ToolbarPosition = 'right'
 
 // An edited or future config may hold a position this version does not know.
 export function resolveToolbarPosition(value: unknown): ToolbarPosition {

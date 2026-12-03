@@ -11,11 +11,11 @@ describe('resolveSidebarLayout', () => {
       expect(resolveSidebarLayout(layout)).toBe(layout)
   })
 
-  it('falls back to detailed for an unknown or missing value', () => {
-    expect(DEFAULT_SIDEBAR_LAYOUT).toBe('detailed')
-    expect(resolveSidebarLayout('grid')).toBe('detailed')
-    expect(resolveSidebarLayout(1)).toBe('detailed')
-    expect(resolveSidebarLayout(null)).toBe('detailed')
-    expect(resolveSidebarLayout(undefined)).toBe('detailed')
+  it('falls back to compact for an unknown or missing value', () => {
+    expect(DEFAULT_SIDEBAR_LAYOUT).toBe('compact')
+    expect(resolveSidebarLayout('grid')).toBe('compact')
+    expect(resolveSidebarLayout(1)).toBe('compact')
+    expect(resolveSidebarLayout(null)).toBe('compact')
+    expect(resolveSidebarLayout(undefined)).toBe('compact')
   })
 })

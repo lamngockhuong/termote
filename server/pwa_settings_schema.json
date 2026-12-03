@@ -110,7 +110,7 @@
       "store": "settings",
       "type": "enum",
       "values": ["header", "right"],
-      "default": "header",
+      "default": "right",
       "description": "Desktop: view and pane controls in the header or on a bar at the right"
     },
     {
@@ -192,7 +192,7 @@
       "store": "settings",
       "type": "enum",
       "values": ["detailed", "compact"],
-      "default": "detailed",
+      "default": "compact",
       "description": "Desktop sidebar: tabs under each workspace, or one line each"
     },
     {

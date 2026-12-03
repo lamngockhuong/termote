@@ -11,11 +11,11 @@ describe('resolveToolbarPosition', () => {
       expect(resolveToolbarPosition(position)).toBe(position)
   })
 
-  it('falls back to the header for an unknown or missing value', () => {
-    expect(DEFAULT_TOOLBAR_POSITION).toBe('header')
-    expect(resolveToolbarPosition('left')).toBe('header')
-    expect(resolveToolbarPosition(1)).toBe('header')
-    expect(resolveToolbarPosition(null)).toBe('header')
-    expect(resolveToolbarPosition(undefined)).toBe('header')
+  it('falls back to the right bar for an unknown or missing value', () => {
+    expect(DEFAULT_TOOLBAR_POSITION).toBe('right')
+    expect(resolveToolbarPosition('left')).toBe('right')
+    expect(resolveToolbarPosition(1)).toBe('right')
+    expect(resolveToolbarPosition(null)).toBe('right')
+    expect(resolveToolbarPosition(undefined)).toBe('right')
   })
 })

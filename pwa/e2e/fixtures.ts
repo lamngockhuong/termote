@@ -119,7 +119,13 @@ export const test = base.extend<{
   gpuRenderer: [false, { option: true }],
   welcomeSeen: [
     async ({ page, firstRunSeen, gpuRenderer }, use) => {
-      const defaults: Record<string, unknown> = {}
+      // The app opens with the compact sidebar and the right bar; specs were
+      // written against the detailed sidebar and the header's buttons, and
+      // keep them unless their own settings name another.
+      const defaults: Record<string, unknown> = {
+        sidebarLayout: 'detailed',
+        toolbarPosition: 'header',
+      }
       if (firstRunSeen) defaults.welcomeSeenVersion = WELCOME_VERSION
       if (!gpuRenderer) defaults.gpuRenderer = false
       if (Object.keys(defaults).length) {
@@ -141,6 +147,24 @@ export const test = base.extend<{
           }
           Storage.prototype.setItem = function (key: string, value: string) {
             setItem.call(this, key, key === KEY ? seen(String(value)) : value)
+          }
+          // A spec that clears the storage and then reloads leaves this page
+          // running in between: the app reading nothing there would write
+          // its own defaults whole, which the reloaded page then keeps. On
+          // the page that cleared, no settings read as these defaults; a new
+          // page still reads none.
+          const clear = Storage.prototype.clear
+          const getItem = Storage.prototype.getItem
+          let cleared = false
+          Storage.prototype.clear = function () {
+            if (this === localStorage) cleared = true
+            clear.call(this)
+          }
+          Storage.prototype.getItem = function (key: string) {
+            const value = getItem.call(this, key)
+            if (value !== null || key !== KEY || !cleared || this !== localStorage)
+              return value
+            return seen('{}')
           }
           // Written once the page is parsed: after every spec's own init
           // script (one that seeds the settings only when there are none
