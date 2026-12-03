@@ -98,6 +98,11 @@ func (c *cli) cmdUpdate(args []string) error {
 		}
 		c.warnf("Downgrading from v%s to v%s", current, target)
 	}
+	saved, _ := c.loadConfig()
+	port := c.savedPort(saved)
+	if err := noWebDowngrade(saved, port, target); err != nil {
+		return err
+	}
 	c.infof("Updating v%s -> v%s", current, target)
 
 	// Download and verify before anything changes: a typo in --version or a
@@ -134,11 +139,10 @@ func (c *cli) cmdUpdate(args []string) error {
 		c.skillUpdateHint(target)
 		return nil
 	}
-	saved, _ := c.loadConfig()
-	port := c.savedPort(saved)
 	pass := saved.passwordFor(port)
 	user := saved.authUser()
-	if err := c.restartAndCheck(sup, port, user, pass, target); err == nil {
+	socketOnly := saved.webOff()
+	if err := c.restartAndCheck(sup, port, socketOnly, user, pass, target); err == nil {
 		c.pruneVersions()
 		c.infof("Updated to v%s (%s); config unchanged", target, sup.Name())
 		c.skillUpdateHint(target)
@@ -166,7 +170,7 @@ func (c *cli) cmdUpdate(args []string) error {
 		os.Remove(c.pointerPath("previous"))
 	}
 	current = back
-	if err := c.restartAndCheck(sup, port, user, pass, current); err != nil {
+	if err := c.restartAndCheck(sup, port, socketOnly, user, pass, current); err != nil {
 		return fmt.Errorf("the rollback to v%s did not come up either (%v). Both versions are kept in %s.\n"+
 			"Last log lines:\n%s\nRecover by hand: termote start, or reinstall one version with:\n"+
 			"  curl -fsSL https://termote.ohnice.app/install.sh | TERMOTE_VERSION=%s sh",
@@ -177,12 +181,13 @@ func (c *cli) cmdUpdate(args []string) error {
 
 // restartAndCheck restarts the server and waits until version answers
 // healthy, then keeps answering: two more checks, updateStable apart, so a
-// server that crashes right after its first reply is not kept.
-func (c *cli) restartAndCheck(sup supervisor, port int, user, pass, version string) error {
+// server that crashes right after its first reply is not kept. socketOnly:
+// the server runs with web off, so stopping it waits for its socket.
+func (c *cli) restartAndCheck(sup supervisor, port int, socketOnly bool, user, pass, version string) error {
 	if err := sup.Stop(); err != nil {
 		return err
 	}
-	if err := c.waitStopped(port, processKillWait+2*time.Second); err != nil {
+	if err := c.waitStopped(port, socketOnly, processKillWait+2*time.Second); err != nil {
 		return err
 	}
 	if err := sup.Start(); err != nil {

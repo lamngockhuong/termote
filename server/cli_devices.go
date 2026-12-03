@@ -88,7 +88,10 @@ type deviceTarget struct {
 	pipeOnly bool
 	// container: the target is the container, whose password is its own.
 	container bool
-	urls      accessURLs
+	// webOff: the native server runs with web off; nothing of it answers
+	// on TCP, so only its local socket is used.
+	webOff bool
+	urls   accessURLs
 }
 
 // freshCommand is the command that sets a new password on t's server.
@@ -106,6 +109,7 @@ func (c *cli) deviceTarget() deviceTarget {
 		return t
 	}
 	t := deviceTarget{port: c.savedPort(saved), user: saved.authUser(), pipeOnly: c.goos == "windows", urls: c.accessURLs(saved, c.savedPort(saved))}
+	t.webOff = saved.webOffOn(t.port, c.defaultPort())
 	if saved != nil {
 		t.noAuth = saved.NoAuth
 		if !saved.NoAuth {
@@ -164,6 +168,9 @@ func (c *cli) serverCall(t deviceTarget, method, path string, body, out any, err
 		resp, code = r, r.StatusCode
 	case out == socketMaybeSent:
 		return errors.New(socketNoAnswerMsg)
+	case t.webOff:
+		// Whatever answers on TCP is not this server.
+		code = 0
 	case t.pass == "":
 		return fmt.Errorf("no saved password to sign in with; set one: %s", t.freshCommand())
 	case t.pipeOnly:
@@ -191,6 +198,8 @@ func (c *cli) serverCall(t deviceTarget, method, path string, body, out any, err
 			return fmt.Errorf("unexpected answer from the server: %v", err)
 		}
 		return nil
+	case code == 0 && t.webOff:
+		return fmt.Errorf("termote did not answer on its local socket for port %d (the web port is off, so nothing else reaches it); start it: termote start", t.port)
 	case code == 0:
 		return fmt.Errorf("termote is not running on port %d; start it: termote start", t.port)
 	case code == healthUntrusted:
@@ -265,11 +274,17 @@ func (c *cli) cmdPair(args []string) error {
 	if !shownPairCodeRe.MatchString(res.Code) {
 		return errors.New("unexpected answer from the server: no pairing code")
 	}
-	base := t.urls.primary() + pairPath
-	link := base + "?" + url.Values{"code": {res.Code}}.Encode()
 	c.heading("Pair a device")
 	fmt.Fprintf(c.out, "  Code: %s (%s, works once, until %s)\n", c.paint(ansiBold, res.Code), roleLabel(role(r)), res.ExpiresAt.Local().Format("15:04"))
 	fmt.Fprintf(c.out, "  The device: %s.\n", validityLabel(res.ValidFor))
+	if t.urls.primary() == "" {
+		// Web off: no link or QR code leads anywhere; the desktop app
+		// takes the code on its own pair page.
+		fmt.Fprintf(c.out, "  The web port is off, so there is no link: type the code in the desktop app.\n\n")
+		return nil
+	}
+	base := t.urls.primary() + pairPath
+	link := base + "?" + url.Values{"code": {res.Code}}.Encode()
 	fmt.Fprintf(c.out, "  Open on the new device: %s\n", link)
 	fmt.Fprintf(c.out, "  Or open %s and type the code.\n\n", base)
 	fmt.Fprint(c.out, qrText(link))

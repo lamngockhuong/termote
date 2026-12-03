@@ -27,8 +27,12 @@ import (
 // native server's settings come first; the container keeps its own, its
 // password included: only the username is shared by both.
 type savedConfig struct {
-	LAN       bool
-	NoAuth    bool
+	LAN    bool
+	NoAuth bool
+	// NoWeb turns the TCP port off (start --web=false): the server serves
+	// its local sockets only. Saved as the negative, so a config written
+	// before it existed keeps the port on.
+	NoWeb     bool
 	Port      int
 	Tailscale string
 	// Cloudflare is the hostname a Cloudflare Tunnel the user runs serves
@@ -233,6 +237,7 @@ func (c *cli) ensureSecret() (string, error) {
 const (
 	keyLAN          = "TERMOTE_LAN"
 	keyNoAuth       = "TERMOTE_NO_AUTH"
+	keyNoWeb        = "TERMOTE_NO_WEB" // written only when true
 	keyPort         = "TERMOTE_PORT"
 	keyTailscale    = "TERMOTE_TAILSCALE"
 	keySavedPass    = "TERMOTE_SAVED_PASS"
@@ -291,6 +296,7 @@ func parseUnixConfig(data []byte, key func() string) (*savedConfig, error) {
 	cfg := &savedConfig{
 		LAN:               kv[keyLAN] == "true",
 		NoAuth:            kv[keyNoAuth] == "true",
+		NoWeb:             kv[keyNoWeb] == "true",
 		Tailscale:         kv[keyTailscale],
 		Cloudflare:        kv[keyCloudflare],
 		ProxyClientHeader: kv[keyProxyHeader],
@@ -379,6 +385,9 @@ func formatUnixConfig(cfg savedConfig, key string) ([]byte, error) {
 	b.WriteString("# Termote config (written by termote start)\n")
 	w(keyLAN, strconv.FormatBool(cfg.LAN))
 	w(keyNoAuth, strconv.FormatBool(cfg.NoAuth))
+	if cfg.NoWeb {
+		w(keyNoWeb, "true")
+	}
 	w(keyPort, strconv.Itoa(cfg.Port))
 	w(keyTailscale, cfg.Tailscale)
 	w(keySavedPass, enc)
@@ -443,6 +452,7 @@ func formatUnixConfig(cfg savedConfig, key string) ([]byte, error) {
 type windowsConfigFile struct {
 	Lan              bool                 `json:"Lan"`
 	NoAuth           bool                 `json:"NoAuth"`
+	NoWeb            bool                 `json:"NoWeb,omitempty"`
 	Port             int                  `json:"Port"`
 	Tailscale        string               `json:"Tailscale"`
 	Cloudflare       string               `json:"Cloudflare,omitempty"`
@@ -496,6 +506,7 @@ func parseWindowsConfig(data []byte) (*savedConfig, error) {
 	cfg := &savedConfig{
 		LAN:               f.Lan,
 		NoAuth:            f.NoAuth,
+		NoWeb:             f.NoWeb,
 		Port:              f.Port,
 		Tailscale:         f.Tailscale,
 		Cloudflare:        f.Cloudflare,
@@ -555,6 +566,7 @@ func formatWindowsConfig(cfg savedConfig, now time.Time) ([]byte, error) {
 	f := windowsConfigFile{
 		Lan:              cfg.LAN,
 		NoAuth:           cfg.NoAuth,
+		NoWeb:            cfg.NoWeb,
 		Port:             cfg.Port,
 		Tailscale:        cfg.Tailscale,
 		Cloudflare:       cfg.Cloudflare,

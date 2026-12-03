@@ -259,20 +259,44 @@ func (c *cli) serverLog() string { return filepath.Join(c.stateDir(), "termote.l
 // waitStopped waits until nothing answers on the port, so a new server can
 // bind it and an old one cannot answer a health check meant for the new. It
 // connects rather than binds: macOS lets 127.0.0.1 bind while an old server
-// still holds 0.0.0.0.
-func (c *cli) waitStopped(port int, timeout time.Duration) error {
+// still holds 0.0.0.0. socketOnly is the old server's mode (web off): it
+// holds no port, so the wait is for its local socket to stop answering and
+// its process to go.
+func (c *cli) waitStopped(port int, socketOnly bool, timeout time.Duration) error {
 	deadline := time.Now().Add(timeout)
 	for {
-		conn, err := net.DialTimeout("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)), 200*time.Millisecond)
-		if err != nil {
-			return nil
+		if socketOnly {
+			if !c.socketAnswers(port) {
+				if _, ok := c.serverProcess(); !ok {
+					return nil
+				}
+			}
+		} else {
+			conn, err := net.DialTimeout("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)), 200*time.Millisecond)
+			if err != nil {
+				return nil
+			}
+			conn.Close()
 		}
-		conn.Close()
 		if time.Now().After(deadline) {
+			if socketOnly {
+				return errors.New("the server on port " + strconv.Itoa(port) + " still runs after stopping it")
+			}
 			return errors.New("port " + strconv.Itoa(port) + " is still in use after stopping the server")
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
+}
+
+// socketAnswers reports that a server of this user answers on the local
+// socket of port.
+func (c *cli) socketAnswers(port int) bool {
+	conn, err := dialLocalServer(c.localSocketDir(), port)
+	if err != nil {
+		return false
+	}
+	conn.Close()
+	return true
 }
 
 // writePIDFile records this server for stop and status.

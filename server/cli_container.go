@@ -110,6 +110,9 @@ func (c *cli) parseContainerArgs(args []string) (containerOptions, map[string]bo
 	var paths, removePaths stringList
 	fs.Var(&paths, "allow-path", "")
 	fs.Var(&removePaths, "remove-path", "")
+	// Only to refuse it: the container is reached over its port alone.
+	var web bool
+	fs.BoolVar(&web, "web", true, "")
 	pos, err := parseArgs(fs, args)
 	if err != nil {
 		return o, nil, flagErr(err)
@@ -119,6 +122,9 @@ func (c *cli) parseContainerArgs(args []string) (containerOptions, map[string]bo
 	}
 	set := map[string]bool{}
 	fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+	if set["web"] {
+		return o, nil, usageError("--web is for the native server only (termote start): the container is reached over its port alone")
+	}
 	if set["tailscale"] && o.noTailscale {
 		return o, nil, usageError("--tailscale and --no-tailscale cannot be combined")
 	}

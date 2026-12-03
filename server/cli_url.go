@@ -16,7 +16,8 @@ import (
 )
 
 // accessURLs are the addresses the native server answers on, from its saved
-// config. They never carry the password.
+// config. They never carry the password. With web off there is none: Local
+// is "" and LAN empty.
 type accessURLs struct {
 	Local     string   `json:"local"`
 	LAN       []string `json:"lan"`
@@ -43,6 +44,9 @@ func (c *cli) accessURLs(saved *savedConfig, port int) accessURLs {
 	u := accessURLs{Local: fmt.Sprintf("http://127.0.0.1:%d", port), LAN: []string{}}
 	if saved == nil {
 		return u
+	}
+	if saved.webOffOn(port, c.defaultPort()) {
+		return accessURLs{LAN: []string{}}
 	}
 	if saved.LAN {
 		for _, ip := range c.localIPv4s() {
@@ -78,8 +82,11 @@ type statusReport struct {
 	Backend string `json:"backend"`
 	PID     int    `json:"pid"`
 	Port    int    `json:"port"`
-	LAN     bool   `json:"lan"`
-	Auth    bool   `json:"auth"`
+	// Web is false when the port is off (start --web=false): the server
+	// serves its local sockets only, and URLs holds no address.
+	Web  bool `json:"web"`
+	LAN  bool `json:"lan"`
+	Auth bool `json:"auth"`
 	// Tailscale is the saved `host[:port]` ("" when not published).
 	Tailscale string `json:"tailscale"`
 	// Cloudflare is the saved tunnel hostname ("" without --cloudflare);
@@ -99,7 +106,7 @@ type statusReport struct {
 
 func (c *cli) statusReport(saved *savedConfig, port int) statusReport {
 	pass := ""
-	r := statusReport{Port: port, Auth: true, URLs: c.accessURLs(saved, port)}
+	r := statusReport{Port: port, Auth: true, Web: !saved.webOffOn(port, c.defaultPort()), URLs: c.accessURLs(saved, port)}
 	if saved != nil {
 		pass = saved.passwordFor(port)
 		r.LAN, r.Auth, r.Tailscale, r.Cloudflare = saved.LAN, !saved.NoAuth, saved.Tailscale, saved.Cloudflare
@@ -321,6 +328,9 @@ func (c *cli) resolveLink(sel deepLink, fromHerdr bool) linkInfo {
 	r := c.statusReport(saved, c.savedPort(saved))
 	info := linkInfo{report: r, url: r.URLs.primary() + "/"}
 	switch {
+	case !r.Web:
+		// No address to link to.
+		info.url = ""
 	case sel.group == "":
 	case fromHerdr && r.Backend != "" && r.Backend != "herdr":
 		info.notes = append(info.notes, fmt.Sprintf("The server runs the %s backend, so the link opens its home screen (switch: termote start --mux herdr)", r.Backend))
@@ -363,6 +373,9 @@ func (c *cli) cmdURL(args []string) error {
 	info := c.resolveLink(sel, fromHerdr)
 	if !info.report.Running {
 		return errors.New("termote is not running; start it: termote start")
+	}
+	if !info.report.Web {
+		return errWebOff
 	}
 	// stdout carries the link alone, so `$(termote url)` gets just that.
 	for _, n := range info.notes {

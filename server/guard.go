@@ -269,6 +269,11 @@ func validateConfig(cfg serveConfig) error {
 	if cfg.NoAuth && cfg.MuxBackend == "hc" && !cfg.HcAllowNoAuth {
 		return errors.New("TERMOTE_NO_AUTH=true with TERMOTE_MUX=hc would expose every herdr-core terminal without a password; set TERMOTE_HC_ALLOW_NO_AUTH=true to accept that")
 	}
+	// start refuses these too; a config edited by hand must not leave a
+	// mapping or a tunnel leading to a port nobody holds.
+	if cfg.NoWeb && (cfg.AllowLocalAddr || cfg.Tailscale != "" || cfg.Cloudflare != "" || cfg.ProxyClientHeader != "") {
+		return errors.New("web is off, yet LAN, Tailscale, Cloudflare or a proxy client header is set; clear them with termote start --web=false --lan=false --no-tailscale --no-cloudflare --no-proxy-client-header")
+	}
 	return nil
 }
 

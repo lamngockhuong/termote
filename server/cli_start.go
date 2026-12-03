@@ -25,9 +25,12 @@ import (
 // startOptions are the flags of start after merging the saved config.
 type startOptions struct {
 	// container: the options of container up, whose password is its own.
-	container   bool
-	lan         bool
-	noAuth      bool
+	container bool
+	lan       bool
+	noAuth    bool
+	// noWeb: --web=false, no TCP port; the server serves its local
+	// sockets only.
+	noWeb       bool
 	fresh       bool
 	herdrNoAuth bool
 	hcNoAuth    bool
@@ -65,8 +68,10 @@ var serverStartWait = 15 * time.Second
 func (c *cli) parseStartArgs(args []string) (startOptions, map[string]bool, error) {
 	var o startOptions
 	var hosts, remove, localUsers, removeLocalUsers, paths, removePaths stringList
+	web := true
 	fs := c.newFlagSet("start")
 	fs.BoolVar(&o.lan, "lan", false, "")
+	fs.BoolVar(&web, "web", true, "")
 	fs.BoolVar(&o.noAuth, "no-auth", false, "")
 	fs.BoolVar(&o.fresh, "fresh", false, "")
 	fs.BoolVar(&o.herdrNoAuth, "allow-herdr-no-auth", false, "")
@@ -92,6 +97,7 @@ func (c *cli) parseStartArgs(args []string) (startOptions, map[string]bool, erro
 	}
 	set := map[string]bool{}
 	fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+	o.noWeb = !web
 	if set["tailscale"] && o.noTailscale {
 		return o, nil, usageError("--tailscale and --no-tailscale cannot be combined")
 	}
@@ -122,6 +128,9 @@ func mergeSaved(o *startOptions, set map[string]bool, s *savedConfig) {
 	}
 	if !set["no-auth"] {
 		o.noAuth = s.NoAuth
+	}
+	if !set["web"] {
+		o.noWeb = s.NoWeb
 	}
 	if !set["port"] && s.Port != 0 {
 		o.port = s.Port
@@ -200,7 +209,33 @@ func (c *cli) validateStart(o *startOptions) error {
 			return usageError("%v", err)
 		}
 	}
+	if clear := webOffConflicts(*o); len(clear) > 0 {
+		return usageError("--web=false turns the port off, so nothing could reach it from another machine; drop what would (given or saved) with: %s", strings.Join(clear, " "))
+	}
 	return o.proxy.validate(o.noAuth)
+}
+
+// webOffConflicts are the flags that clear what --web=false cannot run
+// with: every setting that reaches the port from elsewhere (the LAN,
+// Tailscale, a tunnel or proxy the user runs). None with web on.
+func webOffConflicts(o startOptions) []string {
+	if !o.noWeb {
+		return nil
+	}
+	var clear []string
+	if o.lan {
+		clear = append(clear, "--lan=false")
+	}
+	if o.tailscale != "" {
+		clear = append(clear, "--no-tailscale")
+	}
+	if o.proxy.cloudflare != "" {
+		clear = append(clear, "--no-cloudflare")
+	}
+	if o.proxy.proxyHeader != "" {
+		clear = append(clear, "--no-proxy-client-header")
+	}
+	return clear
 }
 
 // validateMux checks a --mux value ("" is not chosen yet) and refuses herdr
@@ -408,8 +443,11 @@ func (c *cli) cmdStart(args []string) error {
 	c.heading("Termote Start")
 	prevTS := ""
 	prevPort := c.defaultPort()
+	// prevNoWeb is the running server's mode: what stopping it waits for.
+	prevNoWeb := false
 	if saved != nil {
 		prevTS = saved.Tailscale
+		prevNoWeb = saved.NoWeb
 		if saved.Port != 0 {
 			prevPort = saved.Port
 		}
@@ -429,8 +467,9 @@ func (c *cli) cmdStart(args []string) error {
 	}
 	// Everything that can fail is checked before the running server stops:
 	// the user may be connected through it. A port other than the running
-	// server's is checked now; the same port only once that server is gone.
-	if len(running) == 0 || o.port != prevPort {
+	// server's is checked now; the same port only once that server is gone
+	// (a server with web off holds none). With web off nothing binds it.
+	if !o.noWeb && (len(running) == 0 || o.port != prevPort || prevNoWeb) {
 		if err := portFree(bind, o.port); err != nil {
 			return portErr(err)
 		}
@@ -454,10 +493,10 @@ func (c *cli) cmdStart(args []string) error {
 		}
 	}
 	if len(running) > 0 {
-		if err := c.waitStopped(prevPort, processKillWait+2*time.Second); err != nil {
+		if err := c.waitStopped(prevPort, prevNoWeb, processKillWait+2*time.Second); err != nil {
 			return err
 		}
-		if o.port == prevPort {
+		if !o.noWeb && !prevNoWeb && o.port == prevPort {
 			if err := portFree(bind, o.port); err != nil {
 				return portErr(err)
 			}
@@ -469,6 +508,7 @@ func (c *cli) cmdStart(args []string) error {
 	if err := c.saveConfig(savedConfig{
 		LAN:               o.lan,
 		NoAuth:            o.noAuth,
+		NoWeb:             o.noWeb,
 		Port:              o.port,
 		Tailscale:         o.tailscale,
 		Cloudflare:        o.proxy.cloudflare,
@@ -514,6 +554,9 @@ func (c *cli) cmdStart(args []string) error {
 	}
 	c.lanLingerWarning(o.lan, o.port, sup)
 	c.showAccessInfo(o, pass, reused)
+	if o.noWeb && saved != nil && !prevNoWeb {
+		c.infof("Port %d is off now: stop any tunnel or reverse proxy you run that points at it (cloudflared, ngrok, a web server)", o.port)
+	}
 	if o.proxy.cloudflare != "" {
 		c.reportCloudflareAccess(o.proxy.cloudflare)
 	}
@@ -696,9 +739,10 @@ func decodeHealth(resp *http.Response, code int) serverHealth {
 // localRequest sends method path to the native server on port: over its
 // local socket when one answers and its server end belongs to this user or
 // root, without the password; else over TCP with it (authedRequest), for a
-// server from before the socket. via says which. A write that may have
-// reached the server over the socket is never sent again over TCP: code is
-// socketNoAnswer then. On Windows the native server's password never goes
+// server from before the socket. via says which; with web off (socketOnly)
+// there is no TCP fallback, and code is 0 when the socket did not answer. A
+// write that may have reached the server over the socket is never sent again
+// over TCP: code is socketNoAnswer then. On Windows the native server's password never goes
 // over TCP (pipeOnly): the request goes without it, still only to a trusted
 // listener, and a server that asks for it there gives healthPipeOnly.
 func (c *cli) localRequest(port int, user, pass, method, path string, body []byte) (resp *http.Response, code int, via string) {
@@ -707,6 +751,11 @@ func (c *cli) localRequest(port int, user, pass, method, path string, body []byt
 		return resp, resp.StatusCode, transportSocket
 	case socketMaybeSent:
 		return nil, socketNoAnswer, transportSocket
+	}
+	// With web off nothing of the server listens on TCP: whatever answers
+	// there is not it.
+	if c.socketOnly(port) {
+		return nil, 0, transportSocket
 	}
 	resp, code = c.tcpRequest(port, user, pass, method, path, body)
 	return resp, code, transportTCP
@@ -972,7 +1021,7 @@ func (c *cli) cmdStop(args []string) error {
 	if err := sup.Stop(); err != nil {
 		return err
 	}
-	if err := c.waitStopped(c.savedPort(saved), processKillWait+2*time.Second); err != nil {
+	if err := c.waitStopped(c.savedPort(saved), saved.webOff(), processKillWait+2*time.Second); err != nil {
 		return err
 	}
 	if saved != nil {
@@ -1008,7 +1057,7 @@ func (c *cli) cmdRestart(args []string) error {
 	if err := sup.Stop(); err != nil {
 		return err
 	}
-	if err := c.waitStopped(port, processKillWait+2*time.Second); err != nil {
+	if err := c.waitStopped(port, saved.webOff(), processKillWait+2*time.Second); err != nil {
 		return err
 	}
 	if err := sup.Start(); err != nil {
@@ -1086,7 +1135,12 @@ func (c *cli) cmdStatus(args []string) error {
 		if saved.NoAuth {
 			auth = "off"
 		}
-		fmt.Fprintf(c.out, "  Bind: %s\n  Auth: %s\n", bind, auth)
+		if saved.webOffOn(port, c.defaultPort()) {
+			fmt.Fprintf(c.out, "  Web: %s\n", webOffLine)
+		} else {
+			fmt.Fprintf(c.out, "  Bind: %s\n", bind)
+		}
+		fmt.Fprintf(c.out, "  Auth: %s\n", auth)
 		if saved.Tailscale != "" {
 			host, tsPort := splitTailscale(saved.Tailscale)
 			fmt.Fprintf(c.out, "  Tailscale: https://%s:%s\n", host, tsPort)
@@ -1273,7 +1327,12 @@ func (c *cli) showAccessInfo(o startOptions, pass string, reused bool) {
 	if o.proxy.cloudflare != "" {
 		fmt.Fprintf(c.out, "Cloudflare: %s\n", c.paint(ansiCyan, cloudflareURL(o.proxy.cloudflare)))
 	}
-	fmt.Fprintf(c.out, "Local: %s\n", c.paint(ansiCyan, fmt.Sprintf("http://127.0.0.1:%d", o.port)))
+	if o.noWeb {
+		fmt.Fprintf(c.out, "Web: %s\n", webOffLine)
+		fmt.Fprintf(c.out, "%s\n", c.paint(ansiDim, "  (turn the port on again: termote start --web)"))
+	} else {
+		fmt.Fprintf(c.out, "Local: %s\n", c.paint(ansiCyan, fmt.Sprintf("http://127.0.0.1:%d", o.port)))
+	}
 	if o.lan {
 		for _, ip := range c.localIPv4s() {
 			fmt.Fprintf(c.out, "LAN: %s\n", c.paint(ansiCyan, fmt.Sprintf("http://%s:%d", ip, o.port)))

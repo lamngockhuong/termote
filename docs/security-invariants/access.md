@@ -320,7 +320,8 @@ Part of the [security invariants](README.md): who gets in and as what: config, s
   socket is missing or untrusted or a read got no answer (on Windows without the password: see the
   CLI entry below), and never resends a write that was sent. `status` prints `Via: socket`
   or `Via: TCP` (`--json`: `via`). The exit cleanup removes the socket only while it is its own and
-  nothing answers on it (an update's new server keeps its socket)
+  nothing keeps answering on it for half a second (an update's new server keeps its socket; a copy of the
+  closed listener a child process holds until it execs answers only briefly, `keepsAnswering`)
 - **Desktop socket** (`server/desktop_socket.go`, `server/desktop_events.go`): a third socket beside
   the CLI's and the bridge's, `<stateDir>/run/<port>.desktop.sock` or the pipe
   `termote-<SID>-<port>-desktop`, opened through the same `openLocalSocket` (same modes, owner, SDDL,
@@ -347,6 +348,28 @@ Part of the [security invariants](README.md): who gets in and as what: config, s
   deadline (a reader that stopped reading is dropped rather than holding the handler in a write) and
   ends when shutdown starts (`RegisterOnShutdown`), so it never holds `srv.Shutdown`. A connected reader makes the push watcher
   read the panes as a Web Push subscription does; it starts with a feed and no push store
+- **Web off** (`termote start --web=false`, `server/cli_web.go`, `serveSockets` in `server/serve.go`;
+  native only, `container up` refuses `--web`): saved as the negative `NoWeb` (`TERMOTE_NO_WEB`,
+  Windows `NoWeb`, written only when true), so a config without it keeps the port on. The server then
+  calls no `net.Listen`: nothing of it listens on TCP, so the Host allowlist, the local-user check and
+  the Basic-auth TCP paths are not reached at all; it serves the CLI socket, the bridge and the desktop
+  socket only. Failing to open the CLI's or the desktop's socket is fatal (the ones opened are closed
+  again), so no server runs that nothing can reach; the live CLI socket (`errLocalSocketBusy`, the
+  Windows pipe's exclusive first instance) keeps a second server from starting in place of the port;
+  the PID file and `OnListen` come after the sockets open; serve ends when every socket stopped
+  serving. Only the CLI, as this user, turns the port on again (`start --web`): no route or socket
+  request can. `--web=false` is refused while `--lan`, `--tailscale`, `--cloudflare` or
+  `--proxy-client-header` remains, given or saved (the message names `--lan=false`, `--no-tailscale`,
+  `--no-cloudflare`, `--no-proxy-client-header`), and `validateConfig` refuses such a config written by
+  hand, so no mapping or tunnel leads to a port nobody holds (another user could listen there); turning
+  web off removes a saved Tailscale mapping as any change of `--tailscale` does, and start says that a
+  tunnel or proxy the user runs must be stopped. With web off the CLI never falls back to TCP for that
+  port (`localRequest`, `serverCall`: whatever answers there is not this server), waits for the old
+  server's socket and PID instead of the port (`waitStopped` keyed on the old server's mode), skips
+  `portFree`, and `url`, `url --open/--copy/--qr` and sign-in links refuse (`errWebOff`: no token is
+  posted to a port nobody holds); `pair` prints the code without a link. `update` refuses a release
+  below `firstNoWebVersion` while web is off: it would ignore `NoWeb` and open the port
+  (`TestStartWebTransitions`, `TestRunServerWebOff`, `TestStartWebOffEndToEnd`).
 - **Signed-in browsers** (`server/sessions.go`, `server/signin_routes.go`, `caps.signins`): each
   password session (memory, 24 h, 256, LRU) keeps id (16 hex of the token's SHA-256), created,
   last used (1 min), `via` (`form|basic|link`), IP and a cleaned User-Agent (200 B). Basic auth

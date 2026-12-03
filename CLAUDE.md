@@ -41,6 +41,7 @@ brew install lamngockhuong/tap/termote     # or Homebrew (macOS, Linux); update 
                                            # brew upgrade termote && termote restart
 termote start                              # native: host tools (Claude Code, git, ...)
 termote start --lan                        # native, LAN accessible
+termote start --web=false                  # native, no TCP port: only the local sockets (CLI, desktop app)
 termote start --no-auth                    # native, without auth (local dev only)
 termote start --tailscale host             # native, Tailscale HTTPS
 termote start --cloudflare term.example.com  # native, behind a Cloudflare Tunnel you run
@@ -215,6 +216,9 @@ pipe, nor in a Herdr plugin action): the username and `termote show-password` in
 
 `start` options (saved in the config; a flag not given keeps its saved value; a boolean is
 turned off with `=false`): `--port <port>` (default 7680, Windows 7690), `--lan[=false]`,
+`--web[=false]` (`=false`: no TCP listener, only the CLI, bridge and desktop sockets, saved as `NoWeb`;
+refused while `--lan`, `--tailscale`, `--cloudflare` or `--proxy-client-header` remains and by
+`container up`; `url`/sign-in links refuse and `update` will not go below 2.38.0 while it is off),
 `--tailscale <host[:port]>`, `--no-tailscale`, `--cloudflare <host>`/`--no-cloudflare` (a tunnel the user
 runs; refused with `--no-auth`, and in `container up` with `--lan`),
 `--proxy-client-header <name>`/`--no-proxy-client-header` (default with `--cloudflare`: `CF-Connecting-IP`),

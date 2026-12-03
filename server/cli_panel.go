@@ -42,11 +42,13 @@ func (c *cli) cmdPanel(args []string) error {
 			return nil
 		}
 		running := info.report.Running
+		// With web off there is no link to open or copy.
+		linked := running && info.url != ""
 		switch key {
 		case 'q', 'Q', 27, 3, 4: // Esc, Ctrl-C, Ctrl-D
 			return nil
 		case 'o', 'O':
-			if running {
+			if linked {
 				unsigned, err := c.openApp(info)
 				msg = c.panelResult("Opened the link in the browser", err)
 				if err == nil && unsigned != "" {
@@ -54,7 +56,7 @@ func (c *cli) cmdPanel(args []string) error {
 				}
 			}
 		case 'c', 'C':
-			if running {
+			if linked {
 				via, err := c.copyText(info.url)
 				msg = c.panelResult("Copied the link ("+via+")", err)
 			}
@@ -124,6 +126,13 @@ func (c *cli) drawPanel(info linkInfo, fromHerdr bool, msg string) {
 	}
 	details = append(details, r.Status)
 	fmt.Fprintf(c.out, "  %s\n\n", c.paint(ansiGreen, strings.Join(details, " · ")))
+	if info.url == "" {
+		fmt.Fprintf(c.out, "Web: %s\n", webOffLine)
+		fmt.Fprintf(c.out, "%s\n", c.paint(ansiDim, "  (turn the port on again: termote start --web)"))
+		fmt.Fprintf(c.out, "\n%s\n", c.paint(ansiDim, "x stop  r restart  q close"))
+		c.panelMessage(msg)
+		return
+	}
 	fmt.Fprintf(c.out, "%s\n", c.paint(ansiCyan, info.url))
 	fmt.Fprint(c.out, qrText(info.url))
 	fmt.Fprintf(c.out, "Local: %s\n", r.URLs.Local)
