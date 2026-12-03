@@ -479,7 +479,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/cli_agents_worktree.go`                   | `agents start --worktree`: make or reuse a worktree            |
 | `server/cli_agents_self.go`                       | `agents list`: which pane the CLI runs in (tmux/Herdr/Zellij)  |
 | `server/cli_agents_jobs.go`                       | `agents jobs`, `job add/show/set`, `wait --job`, start's job   |
-| `server/cli_agents_wait_mine.go`                  | `agents wait --mine`: every unfinished job made from this pane |
+| `server/cli_agents_wait_mine.go`                  | `agents wait --mine`: unfinished jobs made or started here     |
 | `server/cli_agents_question.go`                   | A turn that ends with a question: `read` and `wait` say so     |
 | `server/cli_agents_ask.go`                        | `agents ask add/list/close`: the questions for the user        |
 | `server/cli_agents_finish.go`                     | `agents job finish`: checks it can make, the one request       |

@@ -60,7 +60,7 @@ func waitMine(t *testing.T, tc *testCLI, args ...string) (int, string) {
 	return exitCode(err), tc.stdout.String()
 }
 
-// wait --mine waits on every unfinished job made from this pane, review
+// wait --mine waits on every unfinished job made or started from this pane, review
 // included, and only those; it goes on with --mine.
 func TestAgentsWaitMine(t *testing.T) {
 	tc, s, jobs, self := mineCLI(t)
@@ -111,6 +111,22 @@ func TestAgentsWaitMine(t *testing.T) {
 	}
 }
 
+// wait --mine waits on a job the PWA made that this pane started, and not
+// on one this pane made that another pane started since.
+func TestAgentsWaitMineStarted(t *testing.T) {
+	tc, _, jobs, self := mineCLI(t)
+	unread := jobLive{Status: "idle", Unread: true}
+	started := mineJob("j1", "Phone", "active", "pwa", "w1:pA", unread)
+	started.StartedBy = self
+	elsewhere := mineJob("j2", "Theirs", "active", "pwa", "w1:pB", unread)
+	elsewhere.StartedBy = "w1:pB"
+	jobs(started, elsewhere)
+	code, out := waitMine(t, tc, "--timeout", "2s")
+	if code != 0 || !strings.Contains(out, "Job j1 (Phone): w/w1:pA (w1:pA) ended a turn") || strings.Contains(out, "j2") {
+		t.Errorf("started here: exit %d\n%s", code, out)
+	}
+}
+
 // A lost agent is reported once; afterwards that job, and a job without an
 // agent, are skipped: they never hold the others, and 6 comes only when no
 // job's agent can end a turn.
@@ -147,13 +163,13 @@ func TestAgentsWaitMineSkips(t *testing.T) {
 	jobs(gone, todo)
 	start := time.Now()
 	if code, out = waitMine(t, tc, "--timeout", "5s"); code != agentsExitIdle || time.Since(start) > 2*time.Second ||
-		!strings.Contains(out, "Nothing to wait for: no job made from this pane has an agent that can end a turn.") ||
+		!strings.Contains(out, "Nothing to wait for: no job made or started from this pane has an agent that can end a turn.") ||
 		!strings.Contains(out, "Job j2 (Later) has no agent") {
 		t.Errorf("all skipped: exit %d\n%s", code, out)
 	}
 	// No job of this pane at all (another creator's, a finished one).
 	jobs(mineJob("j8", "Theirs", "active", "cli", "w1:pB", jobLive{Status: "idle", Unread: true}), mineJob("j9", "Done", "done", self, "w1:pB", idle))
-	if code, out = waitMine(t, tc); code != agentsExitIdle || !strings.Contains(out, "Nothing to wait for: no unfinished job was made from this pane") {
+	if code, out = waitMine(t, tc); code != agentsExitIdle || !strings.Contains(out, "Nothing to wait for: no unfinished job was made or started from this pane") {
 		t.Errorf("no job: exit %d\n%s", code, out)
 	}
 }
@@ -167,8 +183,8 @@ func TestAgentsWaitMineRefused(t *testing.T) {
 		args []string
 		want string
 	}{
-		{[]string{"wait", "--mine", "--job", "j1"}, "--mine already waits on every job made from this pane"},
-		{[]string{"wait", "--job", "j1", "--mine"}, "--mine already waits on every job made from this pane"},
+		{[]string{"wait", "--mine", "--job", "j1"}, "--mine already waits on every job made or started from this pane"},
+		{[]string{"wait", "--job", "j1", "--mine"}, "--mine already waits on every job made or started from this pane"},
 		{[]string{"wait", "--mine", "w1:pA@3"}, "it takes no job ids, panes or --after"},
 		{[]string{"wait", "w1:pA", "--mine"}, "it takes no job ids, panes or --after"},
 		{[]string{"wait", "--mine", "--after", "3"}, "it takes no job ids, panes or --after"},

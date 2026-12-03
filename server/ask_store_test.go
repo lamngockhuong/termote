@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -210,6 +211,39 @@ func TestAskStoreJob(t *testing.T) {
 	q.Job = mine.ID
 	if got := mustAddAsk(t, s, q); got.Job != mine.ID {
 		t.Errorf("job %+v", got)
+	}
+	// A job the PWA made that this pane started is one to ask about; one
+	// another pane started is not.
+	started, _ := s.create(job{Title: "phone", State: "active", CreatedBy: "pwa", StartedBy: askKey})
+	elsewhere, _ := s.create(job{Title: "phone 2", State: "active", CreatedBy: "pwa", StartedBy: "%O"})
+	q = testAsk("q2")
+	q.Job = started.ID
+	if got := mustAddAsk(t, s, q); got.Job != started.ID {
+		t.Errorf("started job %+v", got)
+	}
+	q = testAsk("q3")
+	q.Job = elsewhere.ID
+	if _, err := s.addAsk(q); err == nil || !strings.Contains(err.Error(), "unfinished job") {
+		t.Errorf("started elsewhere: %v", err)
+	}
+}
+
+// The asks of a pane that started an unfinished job (one it did not make)
+// stay while that job runs.
+func TestAskStorePruneStarted(t *testing.T) {
+	s, _ := newTestJobStore(t)
+	s.create(job{Title: "mine done", State: "done", CreatedBy: askKey})
+	started, _ := s.create(job{Title: "phone", State: "active", CreatedBy: "pwa", StartedBy: askKey})
+	q := mustAddAsk(t, s, testAsk("answered here"))
+	s.closeAsk(q.ID, askKey, "")
+	mustAddAsk(t, s, testAsk("a write"))
+	if list, _ := s.asksList(); len(list) != 2 {
+		t.Errorf("pruned while a started job runs: %+v", list)
+	}
+	s.update(started.ID, "", func(j *job) error { j.State = "done"; return nil })
+	mustAddAsk(t, s, testAsk("another write"))
+	if list, _ := s.asksList(); slices.ContainsFunc(list, func(a ask) bool { return a.ID == q.ID }) {
+		t.Errorf("kept once every job is done: %+v", list)
 	}
 }
 

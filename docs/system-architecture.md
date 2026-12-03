@@ -366,8 +366,8 @@ POST   /api/mux/panes/{id}/agent/submit-draft body: {cursor, draft} → 204 | 40
 GET    /api/mux/panes/{id}/agent/prompt                          → {prompt: null | {promptId, kind, title, body, options, steps, freeText}}
 POST   /api/mux/panes/{id}/agent/interrupt body: {cursor} → 204 | 409 agent_not_working | agent_blocked | agent_no_turn | interrupt_pending | session_changed
 GET    /api/mux/jobs?all=1&workspace=                            → {jobs, readOnly, serverNow, canGrant}   (view-only: id, title, state, branch, live, updated)
-POST   /api/mux/jobs                       body: {title, prompt?, note?, state?, pane?, createdBy? (socket), workspace?, worktree? (socket)} → 201 {job}
-PATCH  /api/mux/jobs/{id}                  body: {title?, prompt?, note?, state?, pane?, worktree? (socket), updated (browser)} → {job} | 409 job_conflict {job}
+POST   /api/mux/jobs                       body: {title, prompt?, note?, state?, pane?, createdBy? (socket), startedBy? (socket; "" clears), workspace?, worktree? (socket)} → 201 {job}
+PATCH  /api/mux/jobs/{id}                  body: {title?, prompt?, note?, state?, pane?, startedBy? (socket; "" clears), worktree? (socket), updated (browser)} → {job} | 409 job_conflict {job}
 DELETE /api/mux/jobs/{id}?updated=                               → {ok}
 POST   /api/mux/jobs/{id}/event            body: {kind, text?, lastTs?, cursor?, sig?, diff?} (socket only) → {job}
 POST   /api/mux/jobs/{id}/grants           body: {kind: bash|edit, prefix?, minutes?} (signed-in browser only) → 201 {job, grant}

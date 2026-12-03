@@ -901,8 +901,9 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   job's agent is idle with its last turn read and no `live.background` it exits 6 (after
   `agentsWaitGrace` from its start and from the last time one was busy, or at the timeout), and at the timeout it prints each job's state, never a guess; `jobs
   --mine` filters by the activity key of `self` and refuses when `self` is unknown rather than list
-  nothing. `wait --mine` adds no route: it is `wait --job` over the unfinished jobs whose
-  `createdBy` is that same activity key of `self` (`selfKey`, the lookup `jobs --mine` uses, made
+  nothing (a job is the pane's when its `createdBy` or its `startedBy` is that key, `ownedBy`).
+  `wait --mine` adds no route: it is `wait --job` over the unfinished jobs whose
+  `createdBy` or `startedBy` is that same activity key of `self` (`selfKey`, the lookup `jobs --mine` uses, made
   once at its start), taken again from each poll's `GET /api/mux/jobs?all=1`; it refuses, naming
   `wait --job`, when `self` is unknown, and refuses job ids, panes and `--after` beside it (usage,
   exit 2), so a pane is never in two of its own waits. It skips a job with no agent, and one whose
@@ -967,7 +968,17 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   `none`); any other origin over the bridge (that termote's CLI, Basic auth, or an older termote that
   names none) makes a `createdBy: "machine"` job, so a job the PWA shows as the user's was made, as
   far as the other termote can tell, by a user (the same limit as Orchestrator asks: a termote
-  without sign-in, or its own OS user, can name a browser origin); the Machine proxy forwards `jobs`, `jobs/{id}` and `jobs/{id}/ci` and nothing else of the
+  without sign-in, or its own OS user, can name a browser origin); `createdBy` never changes after
+  that. `startedBy` (the pane of the `termote agents start` that gave the job its agent, `start --job`
+  on a job the PWA made too) is taken only from the local socket and only from a request that sends
+  the `startedBy` key, with or without a `pane` (`startedBy` in `job_routes.go`): a start whose agent
+  the server does not see in time writes the job without its pane, and the start's pane holds it at
+  once all the same. A browser's or a bridge's key is ignored, with a pane or without. Every start
+  sends the key: a later start from another pane replaces it, and one from a
+  pane termote cannot tell (herdr-core, psmux, Windows) sends `""`, which clears it, so the newest
+  start always holds the job and the pane before it no longer finishes it; a request without the key
+  (`job set --pane`, `job add`) keeps it. A file written before it was kept reads without it (`omitempty`,
+  `TestJobStartedBy`); the Machine proxy forwards `jobs`, `jobs/{id}` and `jobs/{id}/ci` and nothing else of the
   ledger (see Machine proxy, Machine bridge); a
   `worktree` in a request is ignored unless it comes over the socket, and then only names the source
   workspace and branch: the directory is the one the server's own worktree list
@@ -991,7 +1002,7 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   ends every grant it has. Moving a job to `review` queues a Web Push of kind `job_review` with the
   job id only (never its title or prompt), only while a device can be sent one
   (`notifyJobReview`), whether the job moved there or was made in it. Zellij renames move the
-  ledger's ids as the tracker's (`renameGroup`), a job's `createdBy` and the asks' keys too. The
+  ledger's ids as the tracker's (`renameGroup`), a job's `createdBy` and `startedBy` and the asks' keys too. The
   file also holds the orchestrator's asks (see Orchestrator asks). In container mode the ledger exists but only the
   PWA writes it (`termote agents` does not run there). Priority and dependencies (`server/job_deps.go`):
   `priority` is `high`, `normal` (stored empty) or `low`, else `job_invalid`; `after` names at most 20
@@ -1051,7 +1062,7 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   as `codedError` codes (`ask_not_found`, `ask_closed` (answered or dismissed already) and
   `ask_conflict` with the ask as it is,
   `too_many_asks`, `ask_invalid`, `ask_busy`, `ask_no_agent`). Pruning at every write: once every
-  job whose `createdBy` is an orchestrator's key is finished, its answered and dismissed asks go
+  job whose `createdBy` or `startedBy` is an orchestrator's key is finished, its answered and dismissed asks go
   (but an answer or a dismissal from the PWA `wait --mine` has not reported) and its open asks of a job; an open ask of no job
   stays, and an orchestrator with no job is never pruned; any ask not changed for 30 days goes.
   Add, close and reported are the local socket's alone (`requireWriteRole` first, then 403
@@ -1059,7 +1070,9 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   agent the server looks up (`jobAgentFor`, `job_no_agent`); `createdBy` is that pane's activity
   key and `agent` its identity, never a value from the request, and every add, close and list that
   names a pane gives that pane's open asks its agent now (`repinAsks`, only an agent of the
-  same kind), so a `/clear` or resume still gets the answers. The limit: an agent of the same
+  same kind), so a `/clear` or resume still gets the answers. An ask's `job` must be an unfinished
+  job whose `createdBy` or `startedBy` is that key, checked under the lock (400 `ask_invalid`), so an
+  orchestrator asks about a job of the PWA it took up with `start --job`. The limit: an agent of the same
   kind that later runs at a reused pane address (tmux restarted) and runs an ask command takes the
   open asks over, as it would read the questions in that pane's scrollback. Any process of the user's can reach the socket and name the
   orchestrator's pane, as it can `agents send` there: asks are not refused by `peer_pid`; the audit
@@ -1393,7 +1406,9 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   `closeTabs` only with `removeWorktree`, at most 32 keys of 128 bytes, each printable (no control or
   hidden character) and given once (400 `invalid_request`). Before anything closes: `by` given (409 `finish_self_unknown`), the job
   found and `updated` its own (404 `job_not_found`, 409 `job_conflict` with the job), `createdBy`
-  equal to `by` (403 `finish_not_mine`; a job made in the PWA is `pwa`), the job in `review` or
+  or `startedBy` equal to `by` (403 `finish_not_mine`; a job made in the PWA is `pwa`, and is that
+  pane's once its `start --job` ran there, until a start from another pane or from one termote
+  cannot tell), the job in `review` or
   finished (409 `finish_job_active`). A new snapshot, past Herdr's cache (`invalidate`), finds the
   job's pane by its agent's activity key whatever runs there: an agent that is not the job's
   (`jobAgent.matches`) is 409 `finish_agent_changed`, one working 409 `finish_agent_working`; a pane
@@ -1489,7 +1504,7 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   background); what it says only decides whether the branch goes. Then the agent's pane lock
   (`muxTimeout` at most, 409 `input_busy`; a pane with no agent takes none) and the worktree slot
   shared with the worktree routes (`worktreeSlot`, 503 `busy`), always in that order, then the job
-  read again (its state, `createdBy`, agent or worktree changed since the first checks: 409
+  read again (its state, `createdBy`, `startedBy`, agent or worktree changed since the first checks: 409
   `job_conflict`), and every check again on a new snapshot; for an agent, `sessionNow` past every cache (working 409
   `finish_agent_working`, blocked or a dialog on a fresh capture 409 `agent_blocked`, Claude Code
   background work 409 `finish_agent_background`, a turn later than the read mark or another
@@ -1530,7 +1545,7 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   workspace) its message says nothing was closed or removed; once the job's tab or other tabs closed, a
   message that the worktree was not removed, with `closed: true` and `tabsClosed` as for any failed
   remove. A write past its limit (`worktree remove`) stays `worktree_failed`, another git error
-  `finish_failed`. Threat model: `by` and `createdBy` are what the CLI says, so any process of the
+  `finish_failed`. Threat model: `by`, `createdBy` and `startedBy` are what the CLI says, so any process of the
   user on the socket (an agent in another pane told to by a prompt injection too) can name the
   orchestrator's pane: `finish_not_mine` keeps one orchestrator from finishing another's job by
   mistake, it is no access control, as for `stop` and `send`; what a finish removes is bounded by

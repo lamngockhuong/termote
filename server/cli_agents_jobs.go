@@ -354,7 +354,7 @@ func (c *cli) agentsJobs(args []string) error {
 		return err
 	}
 	list := slices.DeleteFunc(l.Jobs, func(j jobView) bool {
-		return (mine && j.CreatedBy != self) || (ws != "" && j.Workspace != group.ID && j.WorkspaceNow != group.ID)
+		return (mine && !j.ownedBy(self)) || (ws != "" && j.Workspace != group.ID && j.WorkspaceNow != group.ID)
 	})
 	if asJSON {
 		if list == nil {
@@ -373,7 +373,7 @@ func (c *cli) agentsJobs(args []string) error {
 		filter = "jobs ready to start"
 	}
 	if mine {
-		filter += ", made from this pane"
+		filter += ", made or started from this pane"
 	} else {
 		filter += ", of every creator"
 	}
@@ -598,6 +598,9 @@ func (c *cli) agentsJobShow(args []string) error {
 	}
 	fmt.Fprintf(c.out, "Job %s: %s\n", plainText(j.ID), plainText(j.Title))
 	fmt.Fprintf(c.out, "State: %s; made by %s %s\n", plainText(j.State), plainText(j.CreatedBy), sinceText(j.Created.Format(time.RFC3339)))
+	if j.StartedBy != "" && j.StartedBy != j.CreatedBy {
+		fmt.Fprintf(c.out, "Started by: %s\n", plainText(j.StartedBy))
+	}
 	fmt.Fprintf(c.out, "Priority: %s\n", priorityText(j.Priority))
 	if len(j.WaitsOn) > 0 {
 		fmt.Fprintf(c.out, "Waits on: %s\n", waitsText(list, j.WaitsOn, j.WaitsOnFailed))
@@ -1018,8 +1021,8 @@ func (c *cli) agentsWaitJobs(args []string) error {
 }
 
 // jobWait is what a wait on jobs waits for: the jobs named by --job, or
-// with self (wait --mine) every unfinished job whose creator is the pane
-// with that activity key, read from each poll's ledger, so a job started
+// with self (wait --mine) every unfinished job the pane with that activity
+// key made or started last, read from each poll's ledger, so a job started
 // while it waits is waited for too.
 type jobWait struct {
 	ids  []string
@@ -1038,7 +1041,7 @@ func (w jobWait) jobs(list []jobView) []string {
 	}
 	var ids []string
 	for _, j := range list {
-		if j.CreatedBy == w.self && !jobFinished(j.State) {
+		if j.ownedBy(w.self) && !jobFinished(j.State) {
 			ids = append(ids, j.ID)
 		}
 	}
@@ -1149,13 +1152,13 @@ func (c *cli) jobsNothing(list []jobView, ids, skipped []string) error {
 	return &exitError{code: agentsExitIdle}
 }
 
-// jobsNone: wait --mine found no job made from this pane whose agent can
-// end a turn, as wait exits when nothing works.
+// jobsNone: wait --mine found no job made or started from this pane whose
+// agent can end a turn, as wait exits when nothing works.
 func (c *cli) jobsNone(list []jobView, skipped []string) error {
 	if len(skipped) == 0 {
-		fmt.Fprintln(c.out, "Nothing to wait for: no unfinished job was made from this pane; start one: termote agents start --workspace <id | name> --kind <kind> ...")
+		fmt.Fprintln(c.out, "Nothing to wait for: no unfinished job was made or started from this pane; start one: termote agents start --workspace <id | name> --kind <kind> ...")
 	} else {
-		fmt.Fprintln(c.out, "Nothing to wait for: no job made from this pane has an agent that can end a turn.")
+		fmt.Fprintln(c.out, "Nothing to wait for: no job made or started from this pane has an agent that can end a turn.")
 		c.jobsSkipped(list, skipped)
 	}
 	return &exitError{code: agentsExitIdle}
@@ -1364,7 +1367,10 @@ func (c *cli) recordStart(port int, t startTarget, r startRecord) {
 		bound bool
 		err   error
 	)
-	body := map[string]any{"pane": t.paneID, "state": "active"}
+	// startedBy goes even when empty: a start from a pane termote cannot
+	// tell takes the job from the pane that started it before.
+	by := c.selfKey(r.snap)
+	body := map[string]any{"pane": t.paneID, "state": "active", "startedBy": by}
 	if wt := r.worktree(); wt != nil {
 		body["worktree"] = wt
 	}
@@ -1391,7 +1397,7 @@ func (c *cli) recordStart(port int, t startTarget, r startRecord) {
 		}
 		body["prompt"] = r.prompt
 		body["workspace"] = r.group.ID
-		if by := c.selfKey(r.snap); by != "" {
+		if by != "" {
 			body["createdBy"] = by
 		}
 		j, bound, err = c.jobWriteAgent(port, http.MethodPost, "/api/mux/jobs", body, http.StatusCreated)
@@ -1442,7 +1448,8 @@ func (c *cli) continueInWorktree(port int, t startTarget, r startRecord) error {
 		how = "queued the prompt"
 	}
 	if found && !jobFinished(j.State) {
-		nj, bound, err := c.jobWriteAgent(port, http.MethodPatch, "/api/mux/jobs/"+url.PathEscape(j.ID), map[string]any{"pane": p.pane.ID, "state": "active"}, http.StatusOK)
+		body := map[string]any{"pane": p.pane.ID, "state": "active", "startedBy": c.selfKey(r.snap)}
+		nj, bound, err := c.jobWriteAgent(port, http.MethodPatch, "/api/mux/jobs/"+url.PathEscape(j.ID), body, http.StatusOK)
 		if err == nil {
 			c.jobEvent(port, nj.ID, jobEventInput{Kind: "continued", Text: r.prompt})
 			if !bound {

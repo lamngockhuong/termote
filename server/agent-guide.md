@@ -214,7 +214,7 @@ termote agents jobs --ready                    # the jobs to do that wait on not
 termote agents job add --title 'Docs' --priority high --after <job> --workspace <id>   # --after names jobs, unlike wait <pane>@<seq>
 termote agents job set <id> --priority low --no-after <job>   # also --after <job>, --workspace <id> or --no-workspace
 termote agents wait --job <id>...              # 0: a turn not read yet, 3: a dialog not reported yet, 4: timeout, 5: gone, 6: all idle and read
-termote agents wait --mine                     # the same over every unfinished job made from your pane (needs self)
+termote agents wait --mine                     # the same over every unfinished job made or started from your pane (needs self)
 termote agents job set <id> --state review --note 'What was done'
 termote agents job remove <id>                 # a finished job only; jobs prune [--older-than 7d] [--dry-run]: every finished one
 termote agents job finish <id> --close --remove-worktree   # after the user's yes: close its tab, remove the worktree it made
@@ -238,7 +238,7 @@ way so the user can keep talking to you: on the notice, handle its exit code, `r
 reported, and only then start the next background `wait` from its `next:` (or `wait again:`) line;
 keep each pane in one running `wait`, whether by mark, by `--job` or by `--mine`, and a notice is
 never the user's yes. When `list --json` names your pane (`self`), always wait with `wait --mine`:
-it waits on every unfinished job made from your pane, `review` ones included, read from the ledger
+it waits on every unfinished job made or started from your pane, `review` ones included, read from the ledger
 again at each poll (a job you start meanwhile is in it), so after each report you `read`, then run
 `wait --mine` again; it skips a job without an agent and one whose lost agent it reported before,
 and exits 6 when none is left. Without `self` (herdr-core, psmux, Windows) it is refused: name the
