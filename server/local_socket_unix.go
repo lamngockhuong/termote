@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"syscall"
+	"time"
 )
 
 // maxSocketPath is the longest socket path both Linux (108 bytes) and macOS
@@ -124,14 +125,38 @@ func openLocalSocket(dir, port string) (net.Listener, func(), error) {
 		}
 		// The same inode is not proof enough: a filesystem can give a new
 		// socket the number of the one just removed (tmpfs does), so one a
-		// server answers on is another server's.
-		if c, err := net.DialTimeout("unix", path, localDialTimeout); err == nil {
-			c.Close()
+		// server keeps answering on is another server's.
+		if keepsAnswering(path) {
 			return
 		}
 		os.Remove(path)
 	}
 	return ln, cleanup, nil
+}
+
+// inheritedListenerWindow is how long a closed socket may still answer: a
+// child process forked meanwhile (by this server or, in tests, by another
+// test) holds a copy of the listener until it execs, and the kernel queues a
+// connection on it. macOS forks for real, so the copy lives long enough to be
+// seen there.
+const inheritedListenerWindow = 500 * time.Millisecond
+
+// keepsAnswering reports that a connection to the socket at path succeeds
+// for the whole of inheritedListenerWindow: a server listens there. One
+// refused connection is enough to know nothing does.
+func keepsAnswering(path string) bool {
+	deadline := time.Now().Add(inheritedListenerWindow)
+	for {
+		c, err := net.DialTimeout("unix", path, localDialTimeout)
+		if err != nil {
+			return false
+		}
+		c.Close()
+		if time.Now().After(deadline) {
+			return true
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
 }
 
 // localPeerUID is the uid of the process at the other end of a Unix socket

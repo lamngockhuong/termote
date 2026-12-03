@@ -320,7 +320,8 @@ Part of the [security invariants](README.md): who gets in and as what: config, s
   socket is missing or untrusted or a read got no answer (on Windows without the password: see the
   CLI entry below), and never resends a write that was sent. `status` prints `Via: socket`
   or `Via: TCP` (`--json`: `via`). The exit cleanup removes the socket only while it is its own and
-  nothing answers on it (an update's new server keeps its socket)
+  nothing keeps answering on it for half a second (an update's new server keeps its socket; a copy of the
+  closed listener a child process holds until it execs answers only briefly, `keepsAnswering`)
 - **Desktop socket** (`server/desktop_socket.go`, `server/desktop_events.go`): a third socket beside
   the CLI's and the bridge's, `<stateDir>/run/<port>.desktop.sock` or the pipe
   `termote-<SID>-<port>-desktop`, opened through the same `openLocalSocket` (same modes, owner, SDDL,

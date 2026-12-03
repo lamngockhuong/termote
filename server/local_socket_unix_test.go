@@ -500,3 +500,48 @@ func TestOpenLocalSocketSymlinkTargetUntouched(t *testing.T) {
 		t.Errorf("the symlink's target was chmod'ed to %v", fi.Mode().Perm())
 	}
 }
+
+// A child process forked while the server listened holds a copy of the
+// listener until it execs, so the socket still answers for a moment after
+// the server closed it. Its cleanup removes the socket all the same.
+func TestLocalSocketCleanupInheritedListener(t *testing.T) {
+	dir := filepath.Join(shortDir(t), "run")
+	ln, cleanup, err := openLocalSocket(dir, "7680")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The copy a forked child would hold.
+	inherited, err := ln.(*net.UnixListener).File()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ln.Close()
+	time.AfterFunc(100*time.Millisecond, func() { inherited.Close() })
+	start := time.Now()
+	cleanup()
+	if _, err := os.Lstat(localSocketPath(dir, "7680")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("socket left after its copy closed: %v", err)
+	}
+	if d := time.Since(start); d > inheritedListenerWindow {
+		t.Errorf("cleanup waited %v, longer than the window", d)
+	}
+}
+
+// A socket another listener keeps answering on stays.
+func TestLocalSocketCleanupKeepsLiveListener(t *testing.T) {
+	dir := filepath.Join(shortDir(t), "run")
+	ln, cleanup, err := openLocalSocket(dir, "7680")
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := ln.(*net.UnixListener).File()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer other.Close()
+	ln.Close()
+	cleanup()
+	if _, err := os.Lstat(localSocketPath(dir, "7680")); err != nil {
+		t.Fatalf("live socket removed: %v", err)
+	}
+}
