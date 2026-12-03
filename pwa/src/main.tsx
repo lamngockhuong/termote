@@ -1,4 +1,8 @@
 import { registerSW } from 'virtual:pwa-register'
+import { installDesktopFetch, isDesktopShell } from './utils/desktop-stream'
+
+if (isDesktopShell()) installDesktopFetch()
+
 import type { ReactNode } from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App'
@@ -47,10 +51,12 @@ if (import.meta.env.MODE === 'demo') {
   // A new service worker waits; the update banner offers the reload. When
   // another tab lets it take over, onNeedReload replaces Workbox's reload of
   // this tab, which would lose an unsaved edit here.
-  registerSW({
-    immediate: true,
-    onNeedRefresh: markStale,
-    onNeedReload: markStale,
-  })
+  // Desktop spike: no service worker in the webview
+  if (!isDesktopShell())
+    registerSW({
+      immediate: true,
+      onNeedRefresh: markStale,
+      onNeedReload: markStale,
+    })
   render(<App />)
 }

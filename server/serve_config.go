@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -87,5 +88,8 @@ func (c *cli) loadServeConfig() (serveConfig, error) {
 	cfg.MachinesFile = c.machinesFile()
 	cfg.MachineSSHDir = c.machineSSHDir()
 	cfg.MachineCtlDir = filepath.Join(c.localSocketDir(), "ssh")
+	// Desktop spike only: a machine reached over another local server's
+	// bridge socket (no sshd), with a saved config.
+	cfg.MachineBridges = os.Getenv("SPIKE_MACHINE_BRIDGE")
 	return cfg, nil
 }

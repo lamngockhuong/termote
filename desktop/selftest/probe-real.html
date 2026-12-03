@@ -1,0 +1,16 @@
+<!doctype html><html><head><meta charset="utf-8"></head><body><script>
+(async () => {
+  const out = { origin: String(self.origin), violations: [] }
+  document.addEventListener('securitypolicyviolation', (e) => out.violations.push(e.violatedDirective + ' ' + e.blockedURI))
+  const tryFetch = async (name, url, init) => {
+    try { const r = await fetch(url, init); out[name] = { status: r.status } }
+    catch (e) { out[name] = { error: String(e && e.name) + ': ' + String(e && e.message) } }
+  }
+  await tryFetch('health', '/api/mux/health?probe=1')
+  await tryFetch('jsonPost', '/api/mux/tabs?probe=1', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+  await tryFetch('wailsRuntimeCall', '/wails/runtime?probe=1', { method: 'POST', body: '{}' })
+  try { await import('/wails/runtime.js'); out.runtimeImport = 'ok' } catch (e) { out.runtimeImport = String(e && e.message) }
+  await new Promise((r) => setTimeout(r, 300))
+  parent.postMessage({ probe: 'real', out }, '*')
+})()
+</script></body></html>

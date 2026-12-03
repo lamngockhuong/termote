@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ConnectionState } from '../components/connection-indicator'
 import { apiBase } from '../utils/api-base'
+import { DesktopStream, isDesktopShell } from '../utils/desktop-stream'
 import { reportLargePacketLoss } from '../utils/large-packet-loss'
 import { refill, takeToken } from '../utils/spare-stream-token'
 
@@ -222,9 +223,11 @@ export function useTermSocket({
       if (!pane) return
 
       const cb = cbRef.current
-      const ws = new WebSocket(
-        streamURL(token, pane, cb.getSize(), cb.drive?.() ?? false),
-      )
+      const url = streamURL(token, pane, cb.getSize(), cb.drive?.() ?? false)
+      // Desktop spike: no WebSocket in the webview; Wails Streams instead
+      const ws = (
+        isDesktopShell() ? new DesktopStream(url) : new WebSocket(url)
+      ) as WebSocket
       ws.binaryType = 'arraybuffer'
       wsRef.current = ws
       sentVisibleRef.current = false

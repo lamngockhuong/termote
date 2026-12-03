@@ -960,9 +960,11 @@ func serveLocalSocket(srv *http.Server, cfg serveConfig, ln net.Listener) func()
 		"the CLI uses TCP and the password", func(l net.Listener) net.Listener { return localSocketListener{l} })
 	cleanBridge := serveSocket(srv, cfg.LocalSocketDir, bridgeSocketName(port), "machine bridge",
 		"no other termote can reach this one", func(l net.Listener) net.Listener { return bridgeListener{l} })
+	cleanDesktop := serveSpikeDesktopSocket(srv, cfg.LocalSocketDir, port)
 	return func() {
 		cleanCLI()
 		cleanBridge()
+		cleanDesktop()
 	}
 }
 

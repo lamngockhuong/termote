@@ -1,0 +1,45 @@
+# Desktop spike only (branch spike/desktop-wails, never merged): runs the
+# Wails spike app on macOS and uploads its measurements.
+name: Spike desktop macOS
+
+on:
+  push:
+    branches: [spike/desktop-wails]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  spike:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.22.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: desktop/go.mod
+          cache: false
+      - name: Install
+        run: |
+          pnpm install --frozen-lockfile --filter termote...
+          brew install tmux
+      - name: Run the spike
+        run: desktop/ci/run-macos.sh
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: spike-macos
+          path: ${{ runner.temp }}/spike-out
+          retention-days: 7

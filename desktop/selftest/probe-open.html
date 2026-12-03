@@ -1,0 +1,31 @@
+<!doctype html><html><head><meta charset="utf-8"></head><body><script>
+(async () => {
+  const out = { origin: String(self.origin) }
+  const tryFetch = async (name, url, init) => {
+    try {
+      const r = await fetch(url, init)
+      out[name] = { status: r.status, type: r.type }
+    } catch (e) { out[name] = { error: String(e && e.name) + ': ' + String(e && e.message) } }
+  }
+  await tryFetch('health', '/api/mux/health?probe=1')
+  await tryFetch('streamToken', '/api/mux/stream-token?probe=1')
+  await tryFetch('jsonPost', '/api/mux/tabs?probe=1', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+  await tryFetch('spikeInfo', '/spike/info?probe=1')
+  await tryFetch('wailsRuntimeCall', '/wails/runtime?probe=1', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"object":0,"method":0,"args":{}}' })
+  await tryFetch('wailsRuntimeJs', '/wails/runtime.js?probe=1')
+  await tryFetch('wailsStreamPoll', '/wails/stream/poll?probe=1')
+  try {
+    const rt = await import('/wails/runtime.js')
+    out.runtimeImport = 'ok'
+    const s = rt.Stream('term')
+    out.stream = await new Promise((res) => {
+      const t = setTimeout(() => res('no answer in 5 s'), 5000)
+      s.onopen = () => { s.send(new Uint8Array([2, ...new TextEncoder().encode('/api/mux/stream?token=x&pane=%250')])) }
+      s.onmessage = (ev) => { clearTimeout(t); res('message kind ' + new Uint8Array(ev.data)[0]) }
+      s.onclose = (ev) => { clearTimeout(t); res('closed ' + ev.code + ' ' + ev.reason) }
+      s.onerror = () => { clearTimeout(t); res('error') }
+    })
+  } catch (e) { out.runtimeImport = String(e && e.message) }
+  parent.postMessage({ probe: 'open', out }, '*')
+})()
+</script></body></html>

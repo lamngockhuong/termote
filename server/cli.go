@@ -268,6 +268,10 @@ func (c *cli) dispatch(cmd string, args []string) error {
 		return c.cmdShowPassword()
 	case "bridge":
 		return c.cmdBridge(args)
+	case "desktop-spike-link":
+		return c.cmdDesktopSpikeLink(args)
+	case "desktop-spike-config":
+		return c.cmdDesktopSpikeConfig(args)
 	case "statusline":
 		return c.cmdStatusline(args)
 	case "machine", "machines":
