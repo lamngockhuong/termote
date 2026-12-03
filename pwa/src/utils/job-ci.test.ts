@@ -185,6 +185,8 @@ describe('reviews', () => {
     })
     expect(
       botSuggestions([
+        // A pull request gh gave no reviews for
+        { number: 2, repo: 'github.com/o/r', state: 'open' },
         {
           number: 3,
           repo: 'github.com/o/r',
