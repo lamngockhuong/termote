@@ -122,6 +122,7 @@ func (d *desktop) run(files fs.FS) {
 		URL:                "/",
 		Hidden:             pick,
 		UseApplicationMenu: true,
+		Permissions:        windowPermissions(),
 	})
 	// The token goes to the main frame only, each time a page has loaded
 	// the runtime: a sandboxed frame never gets it, nor a page of another
@@ -455,6 +456,22 @@ func (d *desktop) open(link string) {
 		d.win.Focus()
 		d.win.ExecJS("location.assign(" + jsString(link) + ")")
 	})
+}
+
+// windowPermissions is what the webview answers a page asking for a device
+// feature: never the camera, the microphone or the location, which the app
+// never uses (Wails would otherwise grant every kind without asking on
+// Windows, and the camera and microphone on Linux, to whatever document the
+// window holds); the clipboard and notifications as before. Any other kind
+// asks the user (WebView2's prompt).
+func windowPermissions() map[application.PermissionType]application.Permission {
+	return map[application.PermissionType]application.Permission{
+		application.PermissionMicrophone:    application.PermissionDeny,
+		application.PermissionCamera:        application.PermissionDeny,
+		application.PermissionGeolocation:   application.PermissionDeny,
+		application.PermissionClipboardRead: application.PermissionAllow,
+		application.PermissionNotifications: application.PermissionAllow,
+	}
 }
 
 // jsString is s as a JavaScript string literal.

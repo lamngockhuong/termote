@@ -277,6 +277,30 @@ describe('links and windows', () => {
     expect(click(w, svgA).preventDefault).not.toHaveBeenCalled()
   })
 
+  it('never lets the webview open a window of the app or leave for another scheme', () => {
+    const w = fakeWindow()
+    const blank = anchor('wails://localhost/api/mux/x.png')
+    blank.a.target = '_blank'
+    expect(click(w, blank.span).preventDefault).toHaveBeenCalled()
+    blank.a.target = 'other'
+    expect(click(w, blank.a, { button: 1 }).preventDefault).toHaveBeenCalled()
+    // Kept: the same window, a download, the right button
+    blank.a.target = '_SELF'
+    expect(click(w, blank.a).preventDefault).not.toHaveBeenCalled()
+    blank.a.target = '_blank'
+    expect(
+      click(w, blank.a, { button: 2 }).preventDefault,
+    ).not.toHaveBeenCalled()
+    blank.a.setAttribute('download', '')
+    expect(click(w, blank.a).preventDefault).not.toHaveBeenCalled()
+    // Another scheme, even when a handler already took the click
+    const file = anchor('file:///etc/passwd')
+    expect(
+      click(w, file.a, { defaultPrevented: true }).preventDefault,
+    ).toHaveBeenCalled()
+    expect(openURL).not.toHaveBeenCalled()
+  })
+
   it('opens no window of its own, and sends another host to the browser', async () => {
     const w = fakeWindow()
     expect(w.win.open('/?solo=1#/s/x', '_blank')).toBeNull()

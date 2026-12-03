@@ -30,6 +30,15 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   line, HTML-escaped; `/desktop/retry` starts the target's process at most once every 2 s. Every other path is the embedded PWA; a path without an extension (`/login`,
   `/pair`) gets `index.html`, where the PWA shows its own sign-in screen. No Wails service is bound: the
   page reaches Go only through these routes, Streams, and the clipboard and browser-open calls.
+- **Desktop windows and device permissions** (`desktop/main.go`, `pwa/src/utils/desktop-net.ts`): the
+  app has one window. The page's `window.open` answers null, and a click on a link of the app with a
+  target that opens a new window, or on a link of a scheme other than http, https or mailto, is stopped
+  in the capture phase (a handler stopping the click cannot let it through): WebView2 would open a window
+  of its own that the app does not serve, whose requests to `wails.localhost` go to whatever listens on
+  the loopback's port 80. A link to another host goes to the system browser. The window denies the
+  camera, the microphone and the location without asking, on every OS (Wails would grant every kind on
+  Windows, and media capture on Linux, to any document of the window); clipboard reads and notifications
+  are allowed as before; any other kind asks.
 - **Desktop device cookie** (`desktop/internal/core/pairing.go`): the app signs in through the server's
   own `/pair` (a code from `termote pair --role full --name Desktop --expires never`) or `/login`, posted by
   Go from `POST /desktop/signin` (JSON, 4 KB limit, token required); the password is never logged or
