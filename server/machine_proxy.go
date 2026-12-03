@@ -43,8 +43,14 @@ func machineRest(p string) string {
 // which the user gives on the machine's own PWA. Of the orchestrator's
 // questions the list, an answer and a dismissal: adding, closing and reporting one are
 // the machine's local socket's (and asks takes a GET only, machineAsksAdd).
-var machineRouteRe = regexp.MustCompile(`^(?:snapshot|overview|activity|system|stream-token|stream|health|uploads|files/places|` +
+// The usage of every session, plan limits (never the status line's report,
+// the machine's local socket's) and a repository's worktree setup (never an
+// agent's proposal of one, for the machine's own browsers): the machine
+// takes a change of either from a browser signed in here only (canGrant,
+// planFromBrowser).
+var machineRouteRe = regexp.MustCompile(`^(?:snapshot|overview|activity|system|stream-token|stream|health|uploads|files/places|usage|` +
 	`jobs(?:/[^/]+(?:/ci)?)?|asks(?:/[^/]+/(?:answer|dismiss))?|` +
+	`plan-limits(?:/(?:refresh|consent|statusline))?|worktree-setup(?:/(?:suggest|rerun|runs/[^/]+(?:/log)?))?|` +
 	`(?:tabs|panes|groups|worktrees|tasks|templates|recent-groups)(?:/.*)?)$`)
 
 // machineResponseIdleWait and machineResponseBodyMost bound reading a

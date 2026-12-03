@@ -333,4 +333,6 @@ export default {
     'Chỉ termote cài bằng trình cài đặt hoặc Homebrew mới dùng làm status line được',
   'errors.plan_limits_too_large': 'Yêu cầu quá lớn',
   'errors.plan_limits_failed': 'Không đổi được giới hạn gói',
+  'errors.plan_limits_browser_only':
+    'Trên máy khác, giới hạn gói chỉ đổi được từ trình duyệt đăng nhập bằng mật khẩu hoặc thiết bị đã ghép nối',
 } satisfies Translation<typeof en>

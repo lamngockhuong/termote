@@ -142,6 +142,10 @@ export default {
     'termote đọc token đăng nhập của Claude Code và Codex trên máy chạy server rồi hỏi API usage của từng nhà cung cấp. Mặc định tắt, chỉ chạy khi bạn bật.',
   'settings.planLimitsFullOnly':
     'Chỉ thiết bị có toàn quyền mới đổi được mục này',
+  'settings.planLimitsFullOnlyMachine':
+    'Trên máy khác, chỉ trình duyệt đăng nhập bằng mật khẩu hoặc thiết bị đã ghép nối có toàn quyền mới đổi được mục này',
+  'settings.planLimitsMachine':
+    'Giới hạn gói của {machine}, máy đang mở: thay đổi ở đây sẽ áp dụng trên máy đó',
   'settings.planLimitsStatusline': 'Đọc giới hạn của Claude từ status line',
   'settings.planLimitsStatuslineDesc':
     'Không đọc thông tin đăng nhập nào: termote đóng vai status line của Claude Code, vẫn chạy status line của bạn như cũ và lấy giới hạn mà Claude Code truyền vào.',
@@ -158,6 +162,8 @@ export default {
     'Đọc thông tin đăng nhập của Claude Code và Codex?',
   'settings.planLimitsConsent.intro':
     'termote sẽ đọc token đăng nhập trên máy chạy server ({os}), chỉ ở những nơi sau:',
+  'settings.planLimitsConsent.introMachine':
+    'termote sẽ đọc token đăng nhập trên {machine} ({os}), máy đang mở, chỉ ở những nơi sau:',
   'settings.planLimitsConsent.send':
     'Token chỉ được gửi tới API usage của chính nhà cung cấp (api.anthropic.com, chatgpt.com). termote không lưu, không ghi log, không làm mới token và không ghi file đăng nhập nào.',
   'settings.planLimitsConsent.risks': 'Rủi ro:',
@@ -174,6 +180,8 @@ export default {
     'Đặt termote làm status line của Claude Code?',
   'settings.planLimitsStatuslineConfirm.body':
     'termote sẽ sửa statusLine trong settings.json của Claude Code ở {dirs}, giữ một bản sao là settings.json.termote-bak. Status line của bạn vẫn hiện như cũ. termote uninstall sẽ khôi phục; trước khi brew uninstall, hãy tắt mục này.',
+  'settings.planLimitsStatuslineConfirm.machine':
+    'Các file này nằm trên {machine}, máy đang mở.',
   'settings.planLimitsStatuslineConfirm.confirm': 'Sửa settings.json',
   'settings.hostChip': 'Số liệu server trên thanh tiêu đề',
   'settings.hostChipDesc': 'Hiện CPU, bộ nhớ và pin của máy đang chạy Termote',

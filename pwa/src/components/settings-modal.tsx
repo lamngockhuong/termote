@@ -79,6 +79,9 @@ interface Props {
     key: K,
     value: Settings[K],
   ) => void
+  // The label of the machine open, '' or absent for this server: plan
+  // limits are that machine's
+  machine?: string
   // Shows the welcome screen again (closing Settings)
   onShowWelcome?: () => void
   // Starts the tour (closing Settings)
@@ -670,6 +673,7 @@ export function SettingsModal({
   onClose,
   settings,
   onUpdateSetting,
+  machine,
   onShowWelcome,
   onStartTour,
   updates,
@@ -1367,7 +1371,7 @@ export function SettingsModal({
             onChange={(v) => onUpdateSetting('planLimitsWindow', v)}
           />
         </SettingsRow>
-        <PlanLimitsSection />
+        <PlanLimitsSection machine={machine} />
       </>
     ),
   })

@@ -1417,6 +1417,14 @@ func browserOrigin(origin string) bool {
 	return origin == "password" || origin == "device" || origin == "none"
 }
 
+// signedInBrowserOrigin: a request another termote forwards came from a
+// browser signed in there with the password or a paired device; never its
+// CLI, Basic auth, a server without sign-in or an older termote that names
+// no origin.
+func signedInBrowserOrigin(origin string) bool {
+	return origin == "password" || origin == "device"
+}
+
 // errDialogOpen: a dialog is on the screen where a message would go.
 var errDialogOpen = fail(http.StatusConflict, "input_not_ready", "a dialog is open")
 

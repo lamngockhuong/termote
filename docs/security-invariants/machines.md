@@ -12,15 +12,22 @@ Part of the [security invariants](README.md): other termote servers reached over
   400); the header is ignored on every other connection. `X-Termote-Origin-Auth` (`password|device|none|basic|socket`,
   anything else dropped; the forwarding termote sends `socket` for its local socket whatever its sign-in,
   `none` for a client of a server without sign-in, `originAuth`) reaches the audit `via`
-  (`machine:<origin>`), never a grant, and decides one thing only: an answer to a permission dialog from
+  (`machine:<origin>`), never a job's grant, and decides: an answer to a permission dialog from
   `password`, `device` or `none` (a browser there) may pick any option, every other origin (its CLI, or
-  an older termote that names none) is held to `cliMayChoose`. The forwarding termote already holds the
-  role and can type any key into the pane, so the header gives it nothing it lacks. `isCLI` is false for
-  `authMachine`. On the bridge, sign-in and sign-out (`/login`, `/pair`, `/login/link`,
-  `/api/mux/logout`), `login-links`, `devices*`, `signins*`, `push*`, `settings*`, `plan-limits*` (see Plan limits),
-  `worktree-setup/proposal*` (the setup itself and its logs stay a full client's) and a job's
-  `grants*` (`/api/mux/jobs/{id}/grants...`, see Dialog delegation) answer 403
-  `machine_forbidden` before any handler, whatever the role (cleaned path); the rest of the job ledger
+  an older termote that names none) is held to `cliMayChoose`; and a full role with `password` or
+  `device` (a browser signed in there, `signedInBrowserOrigin`) passes `canGrant` (a repository's
+  worktree setup, see Worktree setup), changes plan limits' consent and status line and gets the
+  accounts' emails in the overview (see Plan limits), never `none`, `basic`, `socket` or no origin. The forwarding termote already holds the
+  role and can type any key into the pane, and so run whatever a worktree setup or plan limits would,
+  so the header gives it nothing it lacks; the origin keeps those decisions with a person in a
+  browser, not an agent there. `isCLI` is false for `authMachine`. On the bridge, sign-in and sign-out
+  (`/login`, `/pair`, `/login/link`, `/api/mux/logout`), `login-links`, `devices*`, `signins*`, `push*`,
+  `settings*`, `worktree-setup/proposal*` (an agent's proposal is for the machine's own browsers; the
+  setup itself and its logs are a full client's) and a job's `grants*` and `finish*`
+  (`/api/mux/jobs/{id}/grants...`, `/api/mux/jobs/{id}/finish`, `/finish/env`, see Dialog delegation)
+  answer 403 `machine_forbidden` before any handler, whatever the role (cleaned path); their handlers
+  refuse an `authMachine` request too (`canGrantJob`), and the job list says `canGrant: false` to it.
+  `plan-limits*` are reached (the report answers 404 off the local socket). The rest of the job ledger
   is held as a browser's: a view role gets the brief, `PATCH` and `DELETE` need `updated`, `/event`
   is 403 `socket_only`, a job it makes is `createdBy: "pwa"` from a browser origin and `"machine"`
   from any other (`TestJobLedgerOverBridge`); adding, closing or reporting an orchestrator's question
@@ -122,13 +129,17 @@ Part of the [security invariants](README.md): other termote servers reached over
   (`machineRest`). The id is 16 hex of a stored machine (else 404 `machine_unknown`); `rest` must
   match the allowlist (`snapshot`, `overview`, `activity`, `system`, `stream-token`, `stream`,
   `health`, `uploads`, `files/places`, `tabs*`, `panes*`, `groups*`, `worktrees*`, `tasks*`,
-  `templates*`, `recent-groups*`, of the job ledger `jobs`, `jobs/{id}` and `jobs/{id}/ci` only, and of
+  `templates*`, `recent-groups*`, `usage` (every session's token totals), of the job ledger `jobs`,
+  `jobs/{id}` and `jobs/{id}/ci` only, of
   the orchestrator's questions `asks` with `GET`/`HEAD`, `asks/{id}/answer` and `asks/{id}/dismiss` only: the one
-  method check of the allowlist, `machineAsksAdd`),
+  method check of the allowlist, `machineAsksAdd`; `plan-limits` and its `refresh`, `consent` and
+  `statusline`, never `report`; `worktree-setup` and its `suggest`, `rerun`, `runs/{id}` and
+  `runs/{id}/log`, never `proposal*`),
   hold no `.`/`..` segment, empty segment, `%2F` or `%5C`, else 404
   `machine_route_forbidden` (so never `devices*`, `signins*`, `push*`, `login-links`, `logout`,
   `machines*`, a job's history `jobs/{id}/event` or its grants `jobs/{id}/grants*`, which the machine
-  refuses on the bridge too: the edge is a second wall, `TestMachineProxyJobs`). Before forwarding it runs `crossSiteRejection` on every method, refuses
+  refuses on the bridge too: the edge is a second wall, `TestMachineProxyJobs`; nor plan limits'
+  `report` or a worktree setup `proposal*`, `TestMachineProxySetupLimitsUsage`). Before forwarding it runs `crossSiteRejection` on every method, refuses
   `stream-token` as a navigation, checks a stream's Origin, refuses a view role's writes, caps the
   body (100 MiB for `files/upload`, else the largest other route limit; the machine applies its
   own) and extends the read deadline for a write. It removes `Cookie`, `Authorization`, `Origin`,

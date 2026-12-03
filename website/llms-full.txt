@@ -3029,6 +3029,8 @@ On a desktop, a machine also opens in a new window, so the one open stays on scr
 
 The Plan tab of the [Overview](/usage/overview/#plan) shows the open machine’s jobs and the questions its orchestrator asked you: add, change and remove jobs there, and answer a question, as on that machine. A grant for a permission dialog is given on the machine’s own Termote, signed in there; here its grants are only shown. When the machine runs a Termote too old to keep jobs or questions, the Plan tab says to run `termote update` there.
 
+[Plan limits](/usage/overview/#plan-limits) (in Settings and the chip), the token totals of the Overview and a repository’s [worktree setup](/usage/sessions/#setup-and-teardown) are the open machine’s too. Turning plan limits on there, making Termote its status line, or changing a worktree setup takes a browser signed in here with the password or a paired device with full access, as on that machine itself, and only such a browser or device sees the account emails; a view-only device only reads them. A settings or worktree setup proposal an agent makes there shows on that machine’s own Termote only.
+
 What stays on this computer whatever machine is open: signing out, Web Push, [paired devices](/usage/devices/) and signed-in browsers, and the app’s version check. A notification from an agent on another machine opens the app on that machine.
 
 ## Status
@@ -3496,7 +3498,7 @@ Termote sends a token only to its provider’s usage API (`api.anthropic.com`, `
 * These usage APIs are not public: they can change at any time, and calling them may go against a provider’s terms.
 * On macOS, choosing **Always Allow** when Keychain asks lets every program of yours read the token without asking. Choose **Allow**, or use the status line instead.
 
-To take it back, turn the switches off in Settings. `termote uninstall` takes the consent back and puts your status line back (one you changed since is left alone); turn the status line off before `brew uninstall`, which does not run it. Plan limits cover this machine only, not [other machines](/usage/machines/).
+To take it back, turn the switches off in Settings. `termote uninstall` takes the consent back and puts your status line back (one you changed since is left alone); turn the status line off before `brew uninstall`, which does not run it. With [another machine](/usage/machines/) open, plan limits are that machine’s: its sign-ins, its status line and its consent, which a browser signed in here with the password or a paired device with full access turns on or off.
 
 ## Tokens and cost
 
@@ -4109,7 +4111,7 @@ With Herdr, creating and removing run git with your own config, hooks included, 
 
 [Section titled “Setup and teardown”](#setup-and-teardown)
 
-A repository can have a worktree setup, kept by Termote (in its state folder, never in the repository) and changed only in the PWA, by a browser signed in with the password or a full paired device: **Setup** in the worktree dialog. It applies to every worktree Termote makes from then on, from the PWA or from `termote agents start --worktree`, on every backend:
+A repository can have a worktree setup, kept by Termote (in its state folder, never in the repository) and changed only in the PWA, by a browser signed in with the password or a full paired device, here or on a Termote that has this one as a [machine](/usage/machines/): **Setup** in the worktree dialog. It applies to every worktree Termote makes from then on, from the PWA or from `termote agents start --worktree`, on every backend:
 
 * **Copy** lists files copied from the main checkout into each new worktree, such as an ignored `.env.local`. **Suggest ignored files** lists the files git ignores there, by name only, for you to tick. A file is copied only when it is a regular file of at most 8 MiB, reached without a symlink, and nothing is there yet in the worktree: nothing is ever overwritten. Its mode is kept.
 * **Symlink** lists folders or files linked from the worktree to the main checkout instead of copied (a shared data folder, a cache). An agent working in the worktree can then change the main checkout’s files through it. On Windows a folder gets a junction; a file symlink needs Developer Mode, and is reported when Windows refuses it. When a setup command installs packages (`pnpm`, `npm`, `bun` or `yarn install`) and `node_modules` is linked, the form warns: the install then changes the main checkout’s dependencies to the new branch’s. With pnpm’s shared store an install in each worktree is cheap, so leaving `node_modules` unlinked is usually better. Removing the worktree (from the PWA or the orchestrator’s cleanup) does not count a link the setup made as an untracked change, and removes the link, never its target, before it removes the worktree.

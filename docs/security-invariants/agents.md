@@ -113,11 +113,16 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
 - **Plan limits** (`server/plan_limits*.go`, `server/statusline.go`, `server/cli_statusline.go`,
   `GET /api/mux/plan-limits`, `POST /api/mux/plan-limits/{refresh,consent,statusline,report}`): the
   rate limit windows of the Claude and Codex accounts of the server's machine, sent in the overview's
-  `accounts`. Every route is refused through another termote (`machineForbiddenPath`,
-  `machine_forbidden`). The GET is `requireMethod(GET)`, `crossSiteRejection`, `Cache-Control: no-store`;
+  `accounts`. Another termote reaches every route but the report (the Machine proxy forwards the GET,
+  `refresh`, `consent` and `statusline`): its full client could read the same files in a terminal of
+  this machine. A consent or status line change over the bridge must come from a browser signed in
+  there (`planFromBrowser`: a full role with `X-Termote-Origin-Auth` `password` or `device`, else 403
+  `plan_limits_browser_only`, so never its CLI, Basic auth, a server without sign-in there or an older
+  termote naming no origin); the GET says `full` (and sends the paths) to that client only, and the
+  overview sends it alone the accounts' emails (`planMayChange`); a refresh is any full role's. The GET is `requireMethod(GET)`, `crossSiteRejection`, `Cache-Control: no-store`;
   every POST is `writeGuard`, `requireWriteRole`, a body limit (4 KiB, the report 16 KiB), errors as
   `codedError` codes (`plan_limits_off`, `plan_limits_throttled`, `plan_limits_statusline_*`,
-  `plan_limits_too_large`, `plan_limits_failed`); an OS, HTTP or provider text is logged only.
+  `plan_limits_too_large`, `plan_limits_failed`, `plan_limits_browser_only`); an OS, HTTP or provider text is logged only.
   - Consent: off by default; only a full client turns it on, in the PWA after a dialog listing every
     place below and the risks. It is `<stateDir>/plan-limits/consent.json` (`writeStateFile`):
     `enabled`, `at`, a random salt and the HMACs of the confirmed pane directories, never a path; who
@@ -162,8 +167,10 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     is not started twice), and shows a loading frame only for an agent with no account yet. Turning the consent on starts the first reads; a refresh reads each account once a minute at most.
     A read scheduled before the consent was taken back reads nothing (`mayRead`). Account keys are
     HMACs with the process-lifetime key, never a path; no response carries a token or an account id;
-    the email goes to a full client of this server only (not to a view-only one, not through the
-    machine bridge). A model or label a report names is shown through `visibleUnsafe`. `start`
+    the email goes to a full client of this server, and through the machine bridge only to a full role
+    whose origin is a browser signed in there (`password` or `device`, `planMayChange`, as for a consent
+    or status line change), never to a view-only one, nor to the other termote's CLI (`socket`), Basic
+    auth, a server without sign-in there (`none`) or an older termote naming no origin. A model or label a report names is shown through `visibleUnsafe`. `start`
     keeps the saved default directories when its shell sets neither variable.
   - Status line: a Claude dir whose status line reported within 30 minutes is not read through the API.
     The PWA (full client, native server only, an install `installKind` calls release or homebrew)
@@ -1105,8 +1112,9 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   container mode the routes exist but nothing adds an ask (`termote agents` does not run there).
 - **Dialog delegation** (`server/job_grants.go`, `server/agent_delegate*.go`, `handleAnswer`):
   a grant is made and revoked (`POST /api/mux/jobs/{id}/grants`, `DELETE .../grants/{gid}`) only by
-  a browser signed in with the password or as a full paired device (`canGrant`: `authSession` or
-  `authDevice` with role full, not the local socket); the CLI, Basic auth and a server without sign-in get
+  a browser signed in with the password or as a full paired device of this server (`canGrantJob`:
+  `canGrant` with no `authMachine` and not the bridge, so not another termote's signed-in browser
+  either); the CLI, Basic auth and a server without sign-in get
   403 `grant_pwa_only`, and the bridge 403 `machine_forbidden` before any handler (`machineForbiddenPath`), and there is no CLI command that
   makes one; the Machine proxy does not forward `jobs/{id}/grants*` either (404
   `machine_route_forbidden`), so another termote's PWA shows a machine's grants read only and says they
@@ -1418,9 +1426,9 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   `{id, key, name}` of a tabs refusal, when), shown to a full client as the job's `envConfirm` (`files`,
   `tabs`, `at`); a finish that goes through, or one refused over files it cannot name, drops it.
   `POST /api/mux/jobs/{id}/finish/env` (the user's yes, `{updated, files, tabs}`, the tabs by key, 64 KiB
-  at most, one of the two lists not empty) and `DELETE` (dismiss) answer only `canGrant` (a browser signed in with the password or a full
-  paired device: never the local socket, the bridge, Basic auth or a server without sign-in, 403
-  `finish_env_pwa_only`), after `requireWriteRole`; the names and tab keys sent must be the ones waiting,
+  at most, one of the two lists not empty) and `DELETE` (dismiss) answer only `canGrantJob` (a browser signed in with the password or a full
+  paired device of this server: never the local socket, the bridge, Basic auth or a server without sign-in, 403
+  `finish_env_pwa_only`; the bridge refuses `finish*` with `machine_forbidden` first), after `requireWriteRole`; the names and tab keys sent must be the ones waiting,
   in any order (409 `finish_env_changed`; none waiting 409 `finish_env_none`). It then runs the same finish
   the CLI asked for (`finishJob`, its `updated` the job as the user read it, `by` and `close` from the
   ask, `--remove-worktree`), every check above again, with those names allowed (`jobFinishInput.envOK`,

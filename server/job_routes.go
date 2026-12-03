@@ -862,7 +862,7 @@ func (a *agentAPI) listJobs(w http.ResponseWriter, r *http.Request) {
 		if full == nil {
 			full = []jobView{}
 		}
-		out = map[string]any{"jobs": full, "readOnly": readOnly, "serverNow": serverNow, "canGrant": canGrant(r),
+		out = map[string]any{"jobs": full, "readOnly": readOnly, "serverNow": serverNow, "canGrant": canGrantJob(r),
 			"ciAvailable": ciOn, "jobFields": jobFields}
 	}
 	// How long a finished job is kept and how many jobs fit: server

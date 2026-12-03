@@ -26,8 +26,8 @@ import (
 // for with those names allowed. A finish refused over the other tabs of the
 // worktree's workspace (finish_tabs_open, job_finish_tabs.go) waits the
 // same way, with the env files it would lose too, so one confirm answers
-// both. Only a browser that may give a grant confirms (canGrant): never
-// the local socket an agent uses. A file's contents never leave this file:
+// both. Only a browser that may give a grant confirms (canGrantJob): never
+// the local socket an agent uses, nor another termote. A file's contents never leave this file:
 // no log, answer, error or ledger line.
 
 const (
@@ -306,7 +306,7 @@ func (a *agentAPI) handleFinishEnv(w http.ResponseWriter, r *http.Request) {
 	if !requireWriteRole(w, r) {
 		return
 	}
-	if !canGrant(r) {
+	if !canGrantJob(r) {
 		writeJobError(w, errFinishEnvPWAOnly)
 		return
 	}

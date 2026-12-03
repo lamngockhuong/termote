@@ -52,16 +52,36 @@ var errGrantOutsideWorktree = &codedError{"grant_outside_worktree",
 	"the job's agent works outside the job's worktree: a grant to edit files covers only the worktree", http.StatusConflict}
 
 // canGrant: r comes from a browser signed in with the password or as a full
-// paired device. Never the CLI (the local socket), another termote (the
-// bridge), Basic auth or a server without sign-in: a grant is the user's
-// own say, given where the user reads the job. It is not a wall against a
+// paired device, here or on another termote that forwards it over the
+// bridge (its full client could type the same in a terminal of this
+// machine). Never the CLI (the local socket, or another termote's), Basic
+// auth or a server without sign-in, here or there: a change it guards is the
+// user's own say, given where the user reads it. It is not a wall against a
 // process of the same OS user, which can read the password anyway.
 func canGrant(r *http.Request) bool {
 	if isLocalSocket(r.Context()) {
 		return false
 	}
 	a, ok := authFrom(r.Context())
-	return ok && a.Role == roleFull && (a.Kind == authSession || a.Kind == authDevice)
+	if !ok || a.Role != roleFull {
+		return false
+	}
+	switch a.Kind {
+	case authSession, authDevice:
+		return true
+	case authMachine:
+		return signedInBrowserOrigin(a.OriginAuth)
+	}
+	return false
+}
+
+// canGrantJob is canGrant for the job ledger: a grant to answer dialogs and
+// a finish's confirm are given from this server's own PWA only, never
+// through another termote (machineForbiddenPath refuses the routes first;
+// this holds without it).
+func canGrantJob(r *http.Request) bool {
+	a, _ := authFrom(r.Context())
+	return canGrant(r) && a.Kind != authMachine && !isBridge(r.Context())
 }
 
 type grantInput struct {
@@ -82,7 +102,7 @@ func (a *agentAPI) handleGrants(w http.ResponseWriter, r *http.Request) {
 	if !requireWriteRole(w, r) {
 		return
 	}
-	if !canGrant(r) {
+	if !canGrantJob(r) {
 		writeJobError(w, errGrantPWAOnly)
 		return
 	}
