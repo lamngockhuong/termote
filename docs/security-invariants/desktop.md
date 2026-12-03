@@ -57,7 +57,9 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
 - **Desktop save** (`desktop/internal/core/save.go`): `POST /desktop/save` (token required) asks where
   with the system's save dialog, then writes the request's body, or the server's answer at `url`, to the
   path the user chose (a link written through to its file), through a temp file beside it and a rename; a
-  file replaced keeps its permissions, a new one is 0644. `url` must be a relative `/api/` path
+  file replaced keeps its permissions, a new one is 0644. A body the page sends is capped at the server's
+  `files/upload` cap (100 MiB, a test compares the two): 413 `too_large` before the dialog when its length
+  says so, else when it passes the cap, with no file left. `url` must be a relative `/api/` path
   (no scheme, host, user, fragment, backslash or `..` segment, never `/api/mux/desktop`), read with the
   app's cookies like any proxied request. The name the page offers is cut to its last element, without
   control, reserved, invisible or direction characters (the notifications' rule, so a name cannot show

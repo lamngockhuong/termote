@@ -34,6 +34,21 @@ func TestSaveName(t *testing.T) {
 	}
 }
 
+// The cap is the server's: maxUploadFileSize is maxDownloadSize.
+func TestMaxSaveBodyIsServers(t *testing.T) {
+	src, err := os.ReadFile(filepath.Join("..", "..", "..", "server", "files_download.go"))
+	if err != nil {
+		t.Skip("no server source:", err)
+	}
+	if !strings.Contains(string(src), "maxDownloadSize = 100 << 20") || maxSaveBody != 100<<20 {
+		t.Fatal("maxSaveBody differs from the server's upload cap")
+	}
+	up, _ := os.ReadFile(filepath.Join("..", "..", "..", "server", "files_upload.go"))
+	if !strings.Contains(string(up), "maxUploadFileSize int64 = maxDownloadSize") {
+		t.Fatal("the server's upload cap is no longer maxDownloadSize")
+	}
+}
+
 func TestSavePath(t *testing.T) {
 	ok := map[string]string{
 		"/api/mux/files/raw?p=a%20b":                       "/api/mux/files/raw?p=a%20b",
@@ -112,6 +127,22 @@ func TestServeSave(t *testing.T) {
 	if st, _ := post("/desktop/save?name=x", "y"); st != 503 {
 		t.Fatalf("no Save %d", st)
 	}
+	// Larger than the server's upload cap: refused before the dialog when the
+	// length is known, and the half file removed when it is not.
+	old := maxSaveBody
+	maxSaveBody = 4
+	t.Cleanup(func() { maxSaveBody = old })
+	p.Save = func(string) (string, error) { t.Fatal("asked where"); return "", nil }
+	if st, out := post("/desktop/save?name=x", "12345"); st != 413 || out["code"] != "too_large" {
+		t.Fatalf("too large %d %v", st, out)
+	}
+	big := filepath.Join(dir, "big")
+	p.Save = func(string) (string, error) { return big, nil }
+	w := do(h, http.MethodPost, "/desktop/save?name=x", io.MultiReader(strings.NewReader("12"), strings.NewReader("345")), withToken())
+	if _, err := os.Stat(big); w.Code != 413 || err == nil {
+		t.Fatalf("streamed too large %d %v", w.Code, err)
+	}
+	maxSaveBody = old
 	// An unreachable server.
 	p.Save = func(string) (string, error) { return dest, nil }
 	dead := NewBackend(NativeTarget(""), NewLink([]string{"/nonexistent/termote"}, nil), OpenCookieStore(filepath.Join(dir, "c")))

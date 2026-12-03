@@ -1,6 +1,7 @@
 package core
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -11,6 +12,12 @@ import (
 	"strings"
 	"unicode"
 )
+
+// maxSaveBody caps a file the page sends to save: the server's cap on
+// files/upload (maxUploadFileSize, equal to maxDownloadSize in
+// server/files_download.go; a test checks). A variable so tests can lower
+// it.
+var maxSaveBody int64 = 100 << 20
 
 // POST /desktop/save?name=<name>[&url=<the app's own /api path>]: the
 // system's save dialog asks where, then Go writes the file there itself,
@@ -78,6 +85,11 @@ func (p *Proxy) serveSave(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	// Too large is told before the dialog asks where.
+	if from == "" && r.ContentLength > maxSaveBody {
+		writeJSONCode(w, http.StatusRequestEntityTooLarge, "too_large", "file is larger than 100 MiB")
+		return
+	}
 	b := p.backend()
 	if p.Save == nil || (from != "" && b == nil) {
 		writeJSONCode(w, http.StatusServiceUnavailable, "unavailable", "cannot save now")
@@ -93,7 +105,7 @@ func (p *Proxy) serveSave(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]bool{"saved": false})
 		return
 	}
-	body := io.Reader(r.Body)
+	body := io.Reader(http.MaxBytesReader(w, r.Body, maxSaveBody))
 	if from != "" {
 		req, err := b.request(r.Context(), http.MethodGet, from, nil)
 		if err != nil {
@@ -113,6 +125,10 @@ func (p *Proxy) serveSave(w http.ResponseWriter, r *http.Request) {
 		body = res.Body
 	}
 	if err := writeFileAtomic(dest, body); err != nil {
+		if mbe := (*http.MaxBytesError)(nil); errors.As(err, &mbe) {
+			writeJSONCode(w, http.StatusRequestEntityTooLarge, "too_large", "file is larger than 100 MiB")
+			return
+		}
 		log.Printf("save: %v", err)
 		writeJSONCode(w, http.StatusInternalServerError, "save_failed", "cannot write the file")
 		return
