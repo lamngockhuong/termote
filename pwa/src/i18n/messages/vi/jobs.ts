@@ -38,6 +38,12 @@ export default {
   'jobs.filter.all': 'Mọi workspace',
   'jobs.filter.none': 'Không thuộc workspace nào',
   'jobs.filter.group': 'Nhóm theo workspace',
+  'jobs.search.label': 'Tìm việc',
+  'jobs.search.placeholder': 'Tìm việc theo tiêu đề hoặc id…',
+  'jobs.search.none': 'Không có việc đang mở nào khớp với “{query}”',
+  'jobs.search.noneHint': 'Ô tìm xét tiêu đề và id của những việc đang hiện',
+  'jobs.search.finishedHint_other':
+    'Có {count} việc đã kết thúc khớp, nằm ở danh sách bên dưới',
   'jobs.priority.high': 'Ưu tiên cao',
   'jobs.priority.normal': 'Ưu tiên bình thường',
   'jobs.priority.low': 'Ưu tiên thấp',

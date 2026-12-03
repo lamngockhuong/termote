@@ -889,6 +889,88 @@ describe('OverviewJobs', () => {
       expect(screen.queryByRole('heading', { level: 5 })).toBeNull()
     })
 
+    const search = () => screen.getByRole('searchbox', { name: 'Find a job' })
+    const type = (q: string) =>
+      fireEvent.change(search(), { target: { value: q } })
+
+    it('finds jobs by title or id within the workspace shown', () => {
+      planned()
+      type('JOB B')
+      expect(titles('To do · 1')).toEqual(['job b'])
+      expect(screen.getByText('1 open job')).toBeVisible()
+      // By id, with the workspace filter on top of it
+      type(' e ')
+      expect(titles('To review · 1')).toEqual(['job e'])
+      fireEvent.change(filter(), { target: { value: 'ws:w1' } })
+      expect(
+        screen.getByText('No open job matches “e”', { exact: false }),
+      ).toBeVisible()
+      expect(
+        screen.getByText(
+          'The search looks at the titles and ids of the jobs shown',
+        ),
+      ).toBeVisible()
+      // Never saved: only the workspace is
+      expect(JSON.parse(localStorage.getItem('termote-plan-view:')!)).toEqual({
+        filter: 'ws:w1',
+        grouped: false,
+      })
+      fireEvent.click(screen.getByRole('button', { name: 'Clear the search' }))
+      expect(titles('To do · 1')).toEqual(['job a'])
+      expect(screen.queryByRole('status')).toBeNull()
+    })
+
+    it('shows the finished jobs a search matches, and says no open one does', () => {
+      planned()
+      expect(screen.queryByRole('table')).toBeNull()
+      type('g')
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'No open job matches “g”',
+      )
+      expect(
+        screen.getByText('One finished job matches, in the list below'),
+      ).toBeVisible()
+      // Unfolded while searching, the fold held as it was
+      expect(finished()).toHaveAttribute('aria-expanded', 'true')
+      expect(finished()).toBeDisabled()
+      const table = screen.getByRole('table', { name: 'Finished jobs' })
+      expect(
+        within(table)
+          .getAllByRole('rowheader')
+          .map((h) => h.textContent),
+      ).toEqual(['job g'])
+      expect(screen.queryByText('Every job is finished')).toBeNull()
+      fireEvent.keyDown(search(), { key: 'Escape' })
+      expect(search()).toHaveValue('')
+      expect(screen.queryByRole('table')).toBeNull()
+      expect(finished()).toBeEnabled()
+    })
+
+    it('counts the finished matches when several are', () => {
+      planned({
+        jobs: [...PLANNED, job('h', { state: 'failed', title: 'job gh' })],
+      })
+      type('g')
+      expect(
+        screen.getByText('2 finished jobs match, in the list below'),
+      ).toBeVisible()
+    })
+
+    it('searches on a view-only device, and on a server without workspaces', () => {
+      const { unmount } = planned({}, true)
+      type('job c')
+      expect(titles('To do · 1')).toEqual(['job c'])
+      unmount()
+      planned({ jobFields: ['priority'] })
+      type('job a')
+      expect(titles('To do · 1')).toEqual(['job a'])
+    })
+
+    it('offers no search without a job', () => {
+      planned({ jobs: [] })
+      expect(screen.queryByRole('searchbox')).toBeNull()
+    })
+
     it('opens a job it waits on from the details, and offers the editor its fields', () => {
       planned()
       pick('job c')
