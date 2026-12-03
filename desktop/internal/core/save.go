@@ -19,13 +19,18 @@ import (
 // download in memory (WebView2), or save nothing for a link with download.
 // The answer is {"saved": false} when the dialog was cancelled.
 
+// maxSaveName bounds the name the dialog offers, in characters.
+const maxSaveName = 200
+
 // saveName is name as a file name the dialog may offer: its last path
-// element, without control characters, "download" when nothing is left.
+// element, without control, invisible or direction characters (a name
+// that shows another extension than it has), at most maxSaveName
+// characters with its extension kept, "download" when nothing is left.
 func saveName(name string) string {
 	name = strings.ReplaceAll(name, "\\", "/")
 	name = name[strings.LastIndex(name, "/")+1:]
 	name = strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) || strings.ContainsRune(`<>:"|?*`, r) {
+		if unicode.IsControl(r) || unsafeRune(r) || strings.ContainsRune(`<>:"|?*`, r) {
 			return -1
 		}
 		return r
@@ -33,6 +38,13 @@ func saveName(name string) string {
 	name = strings.Trim(strings.TrimSpace(name), ".")
 	if name == "" {
 		return "download"
+	}
+	if r := []rune(name); len(r) > maxSaveName {
+		ext := []rune(filepath.Ext(name))
+		if len(ext) > 16 {
+			ext = nil
+		}
+		name = string(r[:maxSaveName-len(ext)]) + string(ext)
 	}
 	return name
 }
@@ -110,7 +122,16 @@ func (p *Proxy) serveSave(w http.ResponseWriter, r *http.Request) {
 
 // writeFileAtomic writes what r gives to path through a file beside it and a
 // rename, so a download cut short leaves no half file where the user asked.
+// A file already there keeps its permissions, and a link the user picked is
+// written through, to the file it names.
 func writeFileAtomic(path string, r io.Reader) error {
+	if real, err := filepath.EvalSymlinks(path); err == nil {
+		path = real
+	}
+	mode := os.FileMode(0o644)
+	if fi, err := os.Stat(path); err == nil && fi.Mode().IsRegular() {
+		mode = fi.Mode().Perm()
+	}
 	f, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".part-*")
 	if err != nil {
 		return err
@@ -126,7 +147,7 @@ func writeFileAtomic(path string, r io.Reader) error {
 		f.Close()
 		return err
 	}
-	if err := f.Chmod(0o644); err != nil {
+	if err := f.Chmod(mode); err != nil {
 		f.Close()
 		return err
 	}

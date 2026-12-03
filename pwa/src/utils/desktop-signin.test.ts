@@ -83,6 +83,9 @@ describe('signInNext', () => {
     ['?next=%2Flogin%3Fnext%3D%2F', '/'],
     ['?next=%2Fpair', '/'],
     ['?next=relative', '/'],
+    ['?next=%2F%09%2Fevil.com', '/'],
+    ['?next=%2F%0A%2Fevil.com', '/'],
+    ['?next=%2F%0D%2F%2Fevil.com', '/'],
   ])('%s goes to %s', (search, want) => {
     expect(signInNext(search)).toBe(want)
   })

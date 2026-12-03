@@ -125,8 +125,16 @@ func TestSettings(t *testing.T) {
 	t.Setenv("HOME", "")
 	t.Setenv("XDG_CONFIG_HOME", "")
 	t.Setenv("AppData", "")
+	t.Setenv("LocalAppData", "")
 	if _, err := ConfigDir(); err == nil {
 		t.Fatal("no config dir")
+	}
+	dirOf := func(d string) func() (string, error) { return func() (string, error) { return d, nil } }
+	if d, _ := configDir("windows", dirOf("roaming"), dirOf("local")); d != filepath.Join("local", "termote-desktop") {
+		t.Fatal("windows:", d)
+	}
+	if d, _ := configDir("linux", dirOf("config"), dirOf("cache")); d != filepath.Join("config", "termote-desktop") {
+		t.Fatal("linux:", d)
 	}
 	if got := ListTargets("/x"); len(got) == 0 || got[0].ID != LocalTarget {
 		t.Fatal(got)

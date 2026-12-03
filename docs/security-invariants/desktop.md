@@ -10,7 +10,8 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   `desktop_refused` before anything reaches the server. The token is 32 random bytes (`crypto/rand`, hex),
   new at each launch, held in memory only (never in a file, a URL, argv or a log line). Go puts it into the
   main frame only, once its Wails runtime is ready (`WindowRuntimeReady`, `window.__termoteDesktopToken`
-  then the `termote-desktop-token` event); the page takes it off the window at once and adds it to its own
+  then the `termote-desktop-token` event), and only when that document's scheme and host are the app's
+  (Wails reports the runtime ready for any main-frame document that says so); the page takes it off the window at once and adds it to its own
   fetch and XMLHttpRequest calls to the app's origin only. A sandboxed frame (the Mermaid page) never gets
   it. The proxy compares it with `crypto/subtle.ConstantTimeCompare` and deletes the header before the
   request is forwarded, so the server never sees it.
@@ -26,7 +27,7 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   Origin, so the sandbox frame's `null` gets 403 without resting on Wails' own checks. A failure to reach
   the server answers 502 `desktop_unreachable` and logs only the path and Go's error. `/desktop/offline`
   and `/desktop/retry` take no token, GET only, and show only the target's label and the CLI's first
-  line, HTML-escaped. Every other path is the embedded PWA; a path without an extension (`/login`,
+  line, HTML-escaped; `/desktop/retry` starts the target's process at most once every 2 s. Every other path is the embedded PWA; a path without an extension (`/login`,
   `/pair`) gets `index.html`, where the PWA shows its own sign-in screen. No Wails service is bound: the
   page reaches Go only through these routes, Streams, and the clipboard and browser-open calls.
 - **Desktop device cookie** (`desktop/internal/core/pairing.go`): the app signs in through the server's
@@ -35,7 +36,8 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   stored. Every `Set-Cookie` the server answers, there or through the proxy, is taken by Go and removed
   from the response, so the webview never holds a session or device cookie; the proxy also strips any
   cookie the page sends. The cookies are kept per target in `<user config dir>/termote-desktop/
-  cookies-<target>.json`: mode 0600 in a 0700 dir, written through a temp file and a rename, at most 16,
+  cookies-<target>.json` (on Windows `%LocalAppData%`, never the roaming `%AppData%`, and the file takes
+  that folder's per-user ACL: Go's modes are not ACLs there): mode 0600 in a 0700 dir, written through a temp file and a rename, at most 16,
   names `^[A-Za-z0-9_.-]{1,64}$`, a past expiry or a negative Max-Age deletes. Signing out or revoking
   the device on the server makes the next request 401, and the page shows the sign-in screen again.
 - **Desktop Content-Security-Policy** (`desktop/internal/core/csp.go`): the app sets the server's
@@ -54,10 +56,13 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   status. Frames are relayed as they are, at most 32 MiB each; either side closing closes the other.
 - **Desktop save** (`desktop/internal/core/save.go`): `POST /desktop/save` (token required) asks where
   with the system's save dialog, then writes the request's body, or the server's answer at `url`, to the
-  path the user chose, through a temp file beside it and a rename. `url` must be a relative `/api/` path
+  path the user chose (a link written through to its file), through a temp file beside it and a rename; a
+  file replaced keeps its permissions, a new one is 0644. `url` must be a relative `/api/` path
   (no scheme, host, user, fragment, backslash or `..` segment, never `/api/mux/desktop`), read with the
   app's cookies like any proxied request. The name the page offers is cut to its last element, without
-  control or reserved characters; the page never names the path written.
+  control, reserved, invisible or direction characters (the notifications' rule, so a name cannot show
+  another extension than it has), at most 200 characters with its extension kept; the page never names the
+  path written.
 - **Desktop notifications** (`desktop/internal/core/notify.go`): Go reads `GET /api/mux/desktop/events`
   with the app's cookie and shows a native notification per event, with the service worker's words and
   name rules (control, format and invisible characters removed, 64 characters, a workspace hidden on

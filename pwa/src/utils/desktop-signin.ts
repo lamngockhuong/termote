@@ -65,10 +65,14 @@ export async function desktopSignIn(
 // (never another host, nor a sign-in page again), else its start
 export function signInNext(search: string): string {
   const next = new URLSearchParams(search).get('next') ?? ''
+  // The URL parser drops tabs and line breaks, so '/\t/host' is '//host':
+  // the check is on what the URL parser makes of it
+  const base = 'http://app.invalid'
   if (
     !next.startsWith('/') ||
     next.startsWith('//') ||
-    next.startsWith('/\\')
+    next.startsWith('/\\') ||
+    new URL(next, base).origin !== base
   ) {
     return '/'
   }

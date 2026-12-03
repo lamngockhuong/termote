@@ -124,11 +124,14 @@ func (d *desktop) run(files fs.FS) {
 		UseApplicationMenu: true,
 	})
 	// The token goes to the main frame only, each time a page has loaded
-	// the runtime: a sandboxed frame never gets it.
+	// the runtime: a sandboxed frame never gets it, nor a page of another
+	// origin (Wails reports the runtime ready for whatever document the main
+	// frame holds). Compared by scheme and host: the URL spec makes the
+	// origin of a custom scheme (wails://) opaque.
 	token := d.proxy.Token()
 	d.win.OnWindowEvent(events.Common.WindowRuntimeReady, func(*application.WindowEvent) {
-		d.win.ExecJS("window.__termoteDesktopToken=" + jsString(token) +
-			";window.dispatchEvent(new Event('termote-desktop-token'))")
+		d.win.ExecJS("if(location.protocol+'//'+location.host===" + jsString(core.AppOrigin()) + "){window.__termoteDesktopToken=" + jsString(token) +
+			";window.dispatchEvent(new Event('termote-desktop-token'))}")
 	})
 	d.win.OnWindowEvent(events.Common.WindowFocus, func(*application.WindowEvent) { d.focused.Store(true) })
 	d.win.OnWindowEvent(events.Common.WindowLostFocus, func(*application.WindowEvent) { d.focused.Store(false) })

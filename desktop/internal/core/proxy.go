@@ -14,6 +14,7 @@ import (
 	"runtime"
 	"strings"
 	"sync/atomic"
+	"time"
 )
 
 // The app's asset middleware (Wails AssetOptions.Middleware) runs before
@@ -75,7 +76,14 @@ type Proxy struct {
 	Offline func() OfflineInfo
 	// Retry tries to reach the target again; nil when it is reached.
 	Retry func(r *http.Request) error
+	// lastRetry is when Retry last ran (unix nanoseconds).
+	lastRetry atomic.Int64
 }
+
+// retryEvery is the least time between two starts of the target that the
+// offline page asks for: any page of the window can load /desktop/retry,
+// which starts a process.
+const retryEvery = 2 * time.Second
 
 // NewProxy returns the middleware for a page of origin that sends token,
 // serving the files whose headers policies holds.
@@ -265,7 +273,7 @@ func (p *Proxy) servePage(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	if r.URL.Path == "/desktop/retry" && p.Retry != nil {
+	if r.URL.Path == "/desktop/retry" && p.Retry != nil && p.retryDue() {
 		if err := p.Retry(r); err == nil {
 			http.Redirect(w, r, "/", http.StatusSeeOther)
 			return
@@ -282,6 +290,13 @@ func (p *Proxy) servePage(w http.ResponseWriter, r *http.Request) {
 	h.Set("Cache-Control", "no-store")
 	h.Set("Content-Type", "text/html; charset=utf-8")
 	_, _ = w.Write([]byte(offlinePage(info)))
+}
+
+// retryDue reports whether Retry may run now, and marks it run.
+func (p *Proxy) retryDue() bool {
+	now := time.Now().UnixNano()
+	last := p.lastRetry.Load()
+	return now-last >= int64(retryEvery) && p.lastRetry.CompareAndSwap(last, now)
 }
 
 // offlinePage tells how to start termote on the target. Everything put in

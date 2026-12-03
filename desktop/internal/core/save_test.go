@@ -14,15 +14,19 @@ import (
 
 func TestSaveName(t *testing.T) {
 	for in, want := range map[string]string{
-		"report.pdf":       "report.pdf",
-		"../../etc/passwd": "passwd",
-		`C:\Users\x\a.txt`: "a.txt",
-		"a\x00b\nc.txt":    "abc.txt",
-		`we<ird>:"|?*.txt`: "weird.txt",
-		"  ..  ":           "download",
-		"":                 "download",
-		"dir/":             "download",
-		".hidden":          "hidden",
+		"report.pdf":                         "report.pdf",
+		"../../etc/passwd":                   "passwd",
+		`C:\Users\x\a.txt`:                   "a.txt",
+		"a\x00b\nc.txt":                      "abc.txt",
+		`we<ird>:"|?*.txt`:                   "weird.txt",
+		"  ..  ":                             "download",
+		"":                                   "download",
+		"dir/":                               "download",
+		".hidden":                            "hidden",
+		"report\u202efdp.exe":                "reportfdp.exe",
+		"a\u200bb\u2066.txt":                 "ab.txt",
+		strings.Repeat("x", 300) + ".tar.gz": strings.Repeat("x", 197) + ".gz",
+		strings.Repeat("y", 300) + "." + strings.Repeat("z", 20): strings.Repeat("y", 200),
 	} {
 		if got := saveName(in); got != want {
 			t.Errorf("saveName(%q) = %q, want %q", in, got, want)
@@ -139,9 +143,31 @@ func TestWriteFileAtomic(t *testing.T) {
 	if err := writeFileAtomic(path, strings.NewReader("new")); err != nil {
 		t.Fatal(err)
 	}
+	// The file replaced keeps its own permissions; a new one is 0644.
 	st, _ := os.Stat(path)
-	if got, _ := os.ReadFile(path); string(got) != "new" || (runtime.GOOS != "windows" && st.Mode().Perm() != 0o644) {
+	if got, _ := os.ReadFile(path); string(got) != "new" || (runtime.GOOS != "windows" && st.Mode().Perm() != 0o600) {
 		t.Fatalf("file %q %v", got, st.Mode())
+	}
+	fresh := filepath.Join(dir, "fresh")
+	if err := writeFileAtomic(fresh, strings.NewReader("n")); err != nil {
+		t.Fatal(err)
+	}
+	if st, _ := os.Stat(fresh); runtime.GOOS != "windows" && st.Mode().Perm() != 0o644 {
+		t.Fatalf("fresh %v", st.Mode())
+	}
+	// A link the user picked is written through, and stays a link.
+	if runtime.GOOS != "windows" {
+		link := filepath.Join(dir, "link")
+		if err := os.Symlink(path, link); err != nil {
+			t.Fatal(err)
+		}
+		if err := writeFileAtomic(link, strings.NewReader("via")); err != nil {
+			t.Fatal(err)
+		}
+		fi, _ := os.Lstat(link)
+		if got, _ := os.ReadFile(path); string(got) != "via" || fi.Mode()&os.ModeSymlink == 0 {
+			t.Fatalf("link: %q %v", got, fi.Mode())
+		}
 	}
 	// A dir in the way.
 	sub := filepath.Join(dir, "sub")

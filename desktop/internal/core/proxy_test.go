@@ -239,6 +239,12 @@ func TestProxyOfflinePages(t *testing.T) {
 	if w := do(h, http.MethodGet, "/desktop/retry", nil, nil); w.Code != 200 || !strings.Contains(w.Body.String(), "Try again") {
 		t.Fatalf("retry failed: %d", w.Code)
 	}
+	// Right after a start, the page is answered without starting again.
+	p.Retry = func(*http.Request) error { t.Fatal("retried too soon"); return nil }
+	if w := do(h, http.MethodGet, "/desktop/retry", nil, nil); w.Code != 200 {
+		t.Fatalf("retry too soon: %d", w.Code)
+	}
+	p.lastRetry.Store(0)
 	p.Retry = func(*http.Request) error { return nil }
 	if w := do(h, http.MethodGet, "/desktop/retry", nil, nil); w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/" {
 		t.Fatalf("retry ok: %d %v", w.Code, w.Header())

@@ -125,9 +125,20 @@ type Settings struct {
 	Target string `json:"target"`
 }
 
-// ConfigDir is the app's own dir: <user config dir>/termote-desktop.
+// ConfigDir is the app's own dir: <user config dir>/termote-desktop, on
+// Windows under %LocalAppData% (os.UserCacheDir), not the roaming
+// %AppData%: the device cookie kept there must not follow a roaming profile
+// to a profile server or another machine.
 func ConfigDir() (string, error) {
-	dir, err := os.UserConfigDir()
+	return configDir(runtime.GOOS, os.UserConfigDir, os.UserCacheDir)
+}
+
+func configDir(goos string, config, local func() (string, error)) (string, error) {
+	base := config
+	if goos == "windows" {
+		base = local
+	}
+	dir, err := base()
 	if err != nil {
 		return "", err
 	}
