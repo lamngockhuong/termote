@@ -1,10 +1,16 @@
-import { ChevronsDown, ChevronsUp, Link2, SquareStack } from 'lucide-react'
+import {
+  ChevronsDown,
+  ChevronsUp,
+  Link2,
+  LockOpen,
+  SquareStack,
+} from 'lucide-react'
 import { useId } from 'react'
 import type { Job, JobLiveStatus, JobState } from '../hooks/use-mux-api'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import type { Translate } from '../i18n/translate'
-import { activeGrants, jobPaneRef } from '../utils/jobs'
+import { activeGrants, jobNames, jobPaneRef, jobUnlocks } from '../utils/jobs'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { JobPRChip } from './job-pr-chip'
 import { FOCUS_RING } from './ui/button'
@@ -76,12 +82,26 @@ export function JobPriorityMark({ job }: { job: Job }) {
   )
 }
 
+const NO_JOBS: readonly Job[] = []
+const NO_IDS: ReadonlySet<string> = new Set()
+
 // What a job still waits on: "Waits on 2 jobs", flagged when one of them
 // failed or was abandoned while the job is still to do. On a job already
-// started or finished it only informs (it never holds a state back).
-export function JobWaitsChip({ job }: { job: Job }) {
+// started or finished it only informs (it never holds a state back). Their
+// names (from jobs, those of a hidden workspace by a common label) go to a
+// screen reader and the chip's tooltip, so the card grows no longer.
+export function JobWaitsChip({
+  job,
+  jobs = NO_JOBS,
+  hidden = NO_IDS,
+}: {
+  job: Job
+  jobs?: readonly Job[]
+  hidden?: ReadonlySet<string>
+}) {
   const { t } = useT()
-  const count = job.waitsOn?.length ?? 0
+  const waits = job.waitsOn ?? []
+  const count = waits.length
   if (count === 0) return null
   const failed = job.waitsOnFailed?.length ?? 0
   const todo = job.state === 'todo'
@@ -90,14 +110,57 @@ export function JobWaitsChip({ job }: { job: Job }) {
     : failed > 0
       ? 'border-danger/50 text-danger'
       : 'border-border-strong text-fg'
+  const names = t('jobs.card.waitsOnNames', {
+    names: jobNames(waits, jobs, hidden, t('shell.hidden.label')).join(', '),
+  })
   return (
     <span
       data-testid="job-waits"
+      title={names}
       className={`inline-flex items-center gap-1 rounded-full border px-2 text-[11px] ${tone}`}
     >
       <Link2 size={12} aria-hidden="true" />
-      {t('jobs.card.waitsOn', { count })}
+      <span aria-hidden="true">{t('jobs.card.waitsOn', { count })}</span>
       {failed > 0 && ` · ${t('jobs.card.waitsOnFailed', { count: failed })}`}
+      <span className="sr-only">{names}</span>
+    </span>
+  )
+}
+
+// The unfinished jobs waiting on a job not done yet: "Unlocks 2 jobs", named
+// as JobWaitsChip names its own
+export function JobUnlocksChip({
+  job,
+  jobs,
+  hidden = NO_IDS,
+}: {
+  job: Job
+  jobs: readonly Job[]
+  hidden?: ReadonlySet<string>
+}) {
+  const { t } = useT()
+  if (job.state === 'done') return null
+  const unlocks = jobUnlocks(job, jobs)
+  if (unlocks.length === 0) return null
+  const names = t('jobs.card.unlocksNames', {
+    names: jobNames(
+      unlocks.map((j) => j.id),
+      jobs,
+      hidden,
+      t('shell.hidden.label'),
+    ).join(', '),
+  })
+  return (
+    <span
+      data-testid="job-unlocks"
+      title={names}
+      className="inline-flex items-center gap-1 rounded-full border border-border px-2 text-[11px] text-fg-muted"
+    >
+      <LockOpen size={12} aria-hidden="true" />
+      <span aria-hidden="true">
+        {t('jobs.card.unlocks', { count: unlocks.length })}
+      </span>
+      <span className="sr-only">{names}</span>
     </span>
   )
 }
@@ -114,12 +177,25 @@ interface Props {
   onSelect?: (job: Job) => void
   // Its details are the ones open
   selected?: boolean
+  // Every job the Plan keeps, those of hidden workspaces too: the names of
+  // the jobs this one waits on and of those waiting on it
+  jobs?: readonly Job[]
+  // The workspaces hidden on this browser: their jobs are never named
+  hidden?: ReadonlySet<string>
 }
 
 // One job of the Plan: its title and state, what its agent does, its pane
 // and branch, and (a full client) its last diff and grants in force. A full
 // client's card is one button opening the job's details.
-export function JobCard({ job, now, onSelect, selected, workspace }: Props) {
+export function JobCard({
+  job,
+  now,
+  onSelect,
+  selected,
+  workspace,
+  jobs = NO_JOBS,
+  hidden = NO_IDS,
+}: Props) {
   const { t } = useT()
   const detailsId = useId()
   const title = visibleUnsafe(job.title)
@@ -143,6 +219,7 @@ export function JobCard({ job, now, onSelect, selected, workspace }: Props) {
     job.priority === 'high' ||
     job.priority === 'low' ||
     (job.waitsOn?.length ?? 0) > 0 ||
+    (job.state !== 'done' && jobUnlocks(job, jobs).length > 0) ||
     !!workspace
 
   const body = (
@@ -159,7 +236,8 @@ export function JobCard({ job, now, onSelect, selected, workspace }: Props) {
         {marks && (
           <span className="flex min-w-0 max-w-full flex-wrap items-center gap-x-2.5 gap-y-1">
             <JobPriorityMark job={job} />
-            <JobWaitsChip job={job} />
+            <JobWaitsChip job={job} jobs={jobs} hidden={hidden} />
+            <JobUnlocksChip job={job} jobs={jobs} hidden={hidden} />
             {workspace && (
               <span className="inline-flex min-w-0 items-center gap-1 text-[11px] text-fg-muted">
                 <SquareStack size={12} aria-hidden="true" />

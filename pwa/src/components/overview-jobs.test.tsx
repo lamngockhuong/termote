@@ -867,6 +867,7 @@ describe('OverviewJobs', () => {
       expect(JSON.parse(localStorage.getItem('termote-plan-view:')!)).toEqual({
         filter: 'all',
         grouped: true,
+        layout: 'columns',
       })
     })
 
@@ -914,6 +915,7 @@ describe('OverviewJobs', () => {
       expect(JSON.parse(localStorage.getItem('termote-plan-view:')!)).toEqual({
         filter: 'ws:w1',
         grouped: false,
+        layout: 'columns',
       })
       fireEvent.click(screen.getByRole('button', { name: 'Clear the search' }))
       expect(titles('To do · 1')).toEqual(['job a'])
@@ -986,6 +988,135 @@ describe('OverviewJobs', () => {
       expect(
         within(editor).getByRole('combobox', { name: 'Workspace' }),
       ).toHaveValue('w1')
+    })
+  })
+
+  describe('graph layout', () => {
+    const GROUPS = [
+      { id: 'w1', name: 'acme-api' },
+      { id: 'w2', name: 'web' },
+    ]
+    const CHAINED = [
+      job('a', { state: 'active', workspace: 'w1' }),
+      job('b', { after: ['a'], waitsOn: ['a'], workspace: 'w1' }),
+      job('c', { after: ['b'], waitsOn: ['b'], workspace: 'w2' }),
+      job('s', { title: 'Secret', after: ['a'], workspace: 'h' }),
+      job('lone', { workspace: 'w1' }),
+      job('d', { state: 'done' }),
+    ]
+    const chained = (readOnly = false, over: Partial<JobsState> = {}) =>
+      show(
+        { jobs: CHAINED, jobFields: ['after', 'workspace'], ...over },
+        readOnly,
+        undefined,
+        { groups: GROUPS, hiddenGroupIds: new Set(['h']) },
+      )
+    const layoutButton = (name: string) =>
+      within(screen.getByRole('group', { name: 'Plan layout' })).getByRole(
+        'button',
+        { name },
+      )
+    const stored = () =>
+      JSON.parse(localStorage.getItem('termote-plan-view:') ?? 'null')
+
+    it('switches the open jobs to the graph and back, remembered', () => {
+      chained()
+      expect(layoutButton('Columns')).toHaveAttribute('aria-pressed', 'true')
+      expect(screen.queryByTestId('job-graph')).toBeNull()
+      fireEvent.click(layoutButton('Graph'))
+      expect(layoutButton('Graph')).toHaveAttribute('aria-pressed', 'true')
+      expect(stored()).toEqual({
+        filter: 'all',
+        grouped: false,
+        layout: 'graph',
+      })
+      // The columns give way; the finished table stays
+      expect(screen.queryByRole('heading', { name: /^To do/ })).toBeNull()
+      expect(finished()).toBeVisible()
+      const graph = screen.getByRole('region', {
+        name: 'Jobs that wait on other jobs',
+      })
+      expect(
+        within(graph)
+          .getAllByRole('button')
+          .map((b) => b.getAttribute('aria-label') ?? b.textContent),
+      ).toEqual(['job a', 'job b', 'job c', 'Columns'])
+      // The hidden workspace's job is drawn, never named
+      expect(within(graph).getByText('Hidden')).toBeVisible()
+      expect(screen.queryByText(/Secret/)).toBeNull()
+      expect(within(graph).getByText(/1 other job/)).toBeVisible()
+      // A node opens the job's details as its card would
+      fireEvent.click(within(graph).getByRole('button', { name: 'job b' }))
+      expect(screen.getByRole('dialog', { name: 'job b' })).toBeVisible()
+      expect(
+        within(graph).getByRole('button', { name: 'job b' }),
+      ).toHaveAttribute('aria-pressed', 'true')
+      fireEvent.click(within(graph).getByRole('button', { name: 'Columns' }))
+      expect(layoutButton('Columns')).toHaveAttribute('aria-pressed', 'true')
+      expect(stored().layout).toBe('columns')
+      expect(screen.getByRole('heading', { name: 'To do · 3' })).toBeVisible()
+    })
+
+    it('opens on the graph saved, filtered by workspace', () => {
+      localStorage.setItem(
+        'termote-plan-view:',
+        JSON.stringify({ filter: 'ws:w2', grouped: true, layout: 'graph' }),
+      )
+      chained()
+      const graph = screen.getByTestId('job-graph')
+      // c is shown, b is outside the filter, dimmed
+      expect(within(graph).getByRole('button', { name: 'job b' })).toHaveClass(
+        'opacity-60',
+      )
+      expect(within(graph).queryByRole('button', { name: 'job a' })).toBeNull()
+      // Choosing another workspace keeps the graph
+      fireEvent.change(
+        screen.getByRole('combobox', { name: 'Workspace shown' }),
+        { target: { value: 'all' } },
+      )
+      expect(stored()).toEqual({
+        filter: 'all',
+        grouped: true,
+        layout: 'graph',
+      })
+      expect(screen.getByTestId('job-graph')).toBeVisible()
+      // The search narrows the graph as it does the columns
+      fireEvent.change(screen.getByRole('searchbox', { name: 'Find a job' }), {
+        target: { value: 'job c' },
+      })
+      const found = screen.getByTestId('job-graph')
+      expect(within(found).getByRole('button', { name: 'job b' })).toHaveClass(
+        'opacity-60',
+      )
+      expect(
+        within(found).getByRole('button', { name: 'job c' }),
+      ).not.toHaveClass('opacity-60')
+      expect(within(found).queryByRole('button', { name: 'job a' })).toBeNull()
+    })
+
+    it('offers the layouts on a server without workspaces, and to a view-only device', () => {
+      chained(true, { jobFields: [] })
+      expect(
+        screen.queryByRole('combobox', { name: 'Workspace shown' }),
+      ).toBeNull()
+      fireEvent.click(layoutButton('Graph'))
+      const graph = screen.getByTestId('job-graph')
+      expect(
+        within(graph).getByRole('article', { name: 'job a' }),
+      ).toBeVisible()
+      expect(within(graph).queryByRole('button', { name: /^job/ })).toBeNull()
+    })
+
+    it('offers no layout without a job, and draws no graph without an open one', () => {
+      show({ jobs: [] })
+      expect(screen.queryByRole('group', { name: 'Plan layout' })).toBeNull()
+      localStorage.setItem(
+        'termote-plan-view:',
+        JSON.stringify({ filter: 'all', grouped: false, layout: 'graph' }),
+      )
+      show({ jobs: [job('d', { state: 'done' })] })
+      expect(screen.queryByTestId('job-graph')).toBeNull()
+      expect(screen.getByText('Every job is finished')).toBeVisible()
     })
   })
 })

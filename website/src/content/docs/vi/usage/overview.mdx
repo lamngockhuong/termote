@@ -87,13 +87,25 @@ và ghi tên những nhóm chưa có việc nào. Trên điện thoại, các c�
 chưa làm, những việc không còn chờ gì đứng trước. Thẻ của mỗi việc hiện tiêu đề
 và trạng thái, agent của nó đang làm gì, pane và branch, số liệu diff gần nhất và các ủy quyền còn
 hiệu lực. Thẻ còn có dấu ưu tiên cao hoặc thấp, **Chờ** kèm số việc nó còn chờ (màu đỏ khi một trong số đó thất
-bại hoặc bị bỏ, màu nhạt khi việc đã chạy, lúc ấy chỉ để ghi thứ tự) và workspace của việc. Phía
+bại hoặc bị bỏ, màu nhạt khi việc đã chạy, lúc ấy chỉ để ghi thứ tự), **Mở khóa** kèm số việc chưa
+xong đang chờ nó, và workspace của việc. Di chuột lên hai chip này để xem tên các việc đó. Phía
 trên các cột có bộ lọc chỉ hiện việc của một workspace (hoặc việc không thuộc workspace nào), và
 **Nhóm theo workspace** chia mỗi cột theo workspace; trình duyệt này nhớ cả hai lựa chọn. Bên cạnh
 bộ lọc, ô **Tìm việc** chỉ giữ lại những việc của workspace ấy có tiêu đề hoặc id chứa chữ bạn gõ
 (nhấn Esc để xóa); khi ô có chữ, các việc đã kết thúc khớp với nó cũng hiện ra, và ô tìm không được
 ghi nhớ. **Đã kết thúc** mở ra một bảng các việc đã kết thúc: việc, trạng thái, worktree, thay đổi
 và lần cập nhật cuối.
+
+Nút **Cột / Đồ thị** cạnh bộ lọc chuyển các việc đang mở sang dạng đồ thị việc nào chờ việc nào;
+trình duyệt này nhớ lựa chọn cùng với bộ lọc. Mỗi nhóm việc nối với nhau nằm trong một khung riêng,
+đọc từ trái sang phải bắt đầu từ những việc không chờ gì, trong mỗi cột xếp theo ưu tiên rồi theo
+thời gian tạo. Chỉ những việc chờ việc khác hoặc có việc khác chờ mới hiện; việc đã kết thúc chỉ hiện
+khi còn việc đang mở chờ nó. Đường nối từ việc đã xong có màu nhạt, từ việc thất bại hoặc bị bỏ có màu
+đỏ; việc có agent đang ở một hộp thoại được ghi rõ. Việc bị bộ lọc hoặc ô tìm bỏ ra hiện mờ nếu nối với một việc
+đang hiện, việc của workspace bị ẩn chỉ ghi **Đã ẩn**. Dòng bên dưới đếm số việc không phụ thuộc việc
+nào, trong đó bao nhiêu việc đang chờ bạn, kèm liên kết về dạng cột. Trên điện thoại, đồ thị thành dàn
+ý thụt lề: việc chờ hai việc chỉ hiện một lần, chỗ còn lại ghi *xem ở trên*. Đồ thị chỉ để đọc; muốn
+đổi việc nào chờ việc nào thì vào **Sửa**.
 
 Việc đã kết thúc không được giữ mãi. Việc nào không đổi trong 30 ngày sẽ bị xóa ở lần kế hoạch thay
 đổi tiếp theo (bất kỳ việc hay câu hỏi nào); sửa việc ấy thì nó được giữ lại. Khi kế hoạch đã đủ 200

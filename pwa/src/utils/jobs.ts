@@ -110,6 +110,28 @@ export function jobsNeeding(job: Job, jobs: readonly Job[]): Job[] {
   return jobs.filter((j) => j.after?.includes(job.id))
 }
 
+// The unfinished jobs whose after names job: those its being done lets go
+// on (a finished one waits on nothing any more)
+export function jobUnlocks(job: Job, jobs: readonly Job[]): Job[] {
+  return jobsNeeding(job, jobs).filter((j) => !jobFinished(j.state))
+}
+
+// What the jobs ids name are called, for a list in words: a job's title,
+// hiddenLabel for one of a hidden workspace (its title may name the
+// project), the bare id of one no longer in jobs
+export function jobNames(
+  ids: readonly string[],
+  jobs: readonly Job[],
+  hidden: ReadonlySet<string>,
+  hiddenLabel: string,
+): string[] {
+  return ids.map((id) => {
+    const j = jobs.find((x) => x.id === id)
+    if (!j) return visibleUnsafe(id)
+    return hidden.has(jobWorkspace(j)) ? hiddenLabel : visibleUnsafe(j.title)
+  })
+}
+
 // The ids of the jobs that wait on id, however far round: picking one of
 // them for id to wait on would make a cycle
 export function jobDependents(id: string, jobs: readonly Job[]): Set<string> {

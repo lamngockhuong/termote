@@ -126,8 +126,10 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `pwa/src/components/overview-screen.tsx`          | Agent overview: Agents and Plan tabs, sections by status       |
 | `pwa/src/components/overview-tabs.tsx`            | Overview tabs with counts; the last tab kept on the device     |
 | `pwa/src/components/overview-usage-button.tsx`    | Overview header: today's tokens, opening totals and limits     |
-| `pwa/src/components/overview-jobs.tsx`            | Plan tab: job columns, Finished table, details aside or sheet  |
-| `pwa/src/components/job-workspace-filter.tsx`     | Plan tab: the workspace filter and grouping, kept per browser  |
+| `pwa/src/components/overview-jobs.tsx`            | Plan tab: job columns or graph, Finished table, details        |
+| `pwa/src/components/job-graph.tsx`                | Plan tab's graph view: chains of jobs, a phone's outline       |
+| `pwa/src/utils/job-graph.ts`                      | Lays the jobs' dependencies out in layers and as an outline    |
+| `pwa/src/components/job-workspace-filter.tsx`     | Plan tab: workspace filter, grouping, layout; per browser      |
 | `pwa/src/components/job-card.tsx`                 | One job's compact card; a full client's opens its details      |
 | `pwa/src/components/job-detail.tsx`               | A job's details: pane, Grants, Edit, every field it has        |
 | `pwa/src/components/job-edit-sheet.tsx`           | Add or change a job: title, prompt, priority, after, workspace |
