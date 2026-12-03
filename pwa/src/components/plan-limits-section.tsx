@@ -79,6 +79,8 @@ export function PlanLimitsSection({ machine }: { machine?: string } = {}) {
 
   if (!status) return null
   const full = status.full
+  // A full client that is not a signed-in browser turns things off only.
+  const offOnly = !full && !!status.browserOnly
   const os = OS_NAME[status.os] ?? status.os
   const machineName = machine ? visibleUnsafe(machine) : ''
   const statuslineOn = status.statusline.installed.length > 0
@@ -107,13 +109,25 @@ export function PlanLimitsSection({ machine }: { machine?: string } = {}) {
           <p className="m-0 text-[12px] text-fg-muted">
             {t('settings.planLimitsReadDesc')}
             {!full &&
-              ` ${t(machineName ? 'settings.planLimitsFullOnlyMachine' : 'settings.planLimitsFullOnly')}`}
+              ` ${t(
+                offOnly
+                  ? machineName
+                    ? 'settings.planLimitsSignInOnlyMachine'
+                    : 'settings.planLimitsSignInOnly'
+                  : machineName
+                    ? 'settings.planLimitsFullOnlyMachine'
+                    : 'settings.planLimitsFullOnly',
+              )}`}
           </p>
         </div>
         <Switch
           label={t('settings.planLimitsRead')}
           checked={status.consent.enabled}
-          disabled={!full || busy || !status.consent.available}
+          disabled={
+            busy ||
+            !status.consent.available ||
+            (!full && !(offOnly && status.consent.enabled))
+          }
           onChange={(on) =>
             on ? setAsking('consent') : void setConsent(false)
           }
@@ -139,7 +153,9 @@ export function PlanLimitsSection({ machine }: { machine?: string } = {}) {
           label={t('settings.planLimitsStatusline')}
           checked={statuslineOn}
           disabled={
-            !full || busy || (!status.statusline.available && !statuslineOn)
+            busy ||
+            (!status.statusline.available && !statuslineOn) ||
+            (!full && !(offOnly && statuslineOn))
           }
           onChange={(on) =>
             on ? setAsking('statusline') : void setStatusline(false)

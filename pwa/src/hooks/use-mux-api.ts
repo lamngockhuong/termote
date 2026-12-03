@@ -432,10 +432,14 @@ export interface PlanLimitsPlace {
   fields: string
 }
 
-// GET /api/mux/plan-limits: what is on. full: this client may change it.
+// GET /api/mux/plan-limits: what is on. full: this client may change it;
+// browserOnly: it has full access, but turning things on takes a browser
+// signed in with the password or a paired device (a server without sign-in):
+// it turns them off only.
 export interface PlanLimitsStatus {
   os: string
   full: boolean
+  browserOnly?: boolean
   consent: {
     available: boolean
     enabled: boolean

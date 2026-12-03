@@ -224,7 +224,9 @@ Thiết bị chỉ có quyền xem thấy các thanh, không bao giờ thấy em
 - Trên macOS, chọn **Always Allow** khi Keychain hỏi sẽ cho mọi chương trình của bạn đọc token mà không
   hỏi lại. Hãy chọn **Allow**, hoặc dùng status line.
 
-Muốn thu hồi, tắt các công tắc trong Cài đặt. `termote uninstall` thu hồi sự đồng ý và trả lại status
+Chỉ trình duyệt đăng nhập bằng mật khẩu hoặc thiết bị đã ghép có toàn quyền mới bật được hai công tắc
+này: lệnh `termote` thì không, nên agent trong một pane cũng không, và server chạy với `--no-auth` cũng
+không. Thiết bị nào có toàn quyền cũng tắt được. Muốn thu hồi, tắt các công tắc trong Cài đặt. `termote uninstall` thu hồi sự đồng ý và trả lại status
 line của bạn (status line bạn đã tự đổi sau đó thì được giữ nguyên); hãy tắt status line trước khi
 `brew uninstall`, vì lệnh đó không chạy bước này. Khi đang mở [một máy khác](/vi/usage/machines/),
 giới hạn gói là của máy đó: thông tin đăng nhập, status line và sự đồng ý của nó, do một trình duyệt

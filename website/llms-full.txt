@@ -3498,7 +3498,7 @@ Termote sends a token only to its provider’s usage API (`api.anthropic.com`, `
 * These usage APIs are not public: they can change at any time, and calling them may go against a provider’s terms.
 * On macOS, choosing **Always Allow** when Keychain asks lets every program of yours read the token without asking. Choose **Allow**, or use the status line instead.
 
-To take it back, turn the switches off in Settings. `termote uninstall` takes the consent back and puts your status line back (one you changed since is left alone); turn the status line off before `brew uninstall`, which does not run it. With [another machine](/usage/machines/) open, plan limits are that machine’s: its sign-ins, its status line and its consent, which a browser signed in here with the password or a paired device with full access turns on or off.
+Only a browser signed in with the password or a paired device with full access turns either switch on: never the `termote` command, so never an agent in a pane, nor a server started with `--no-auth`. Any device with full access turns them off. To take it back, turn the switches off in Settings. `termote uninstall` takes the consent back and puts your status line back (one you changed since is left alone); turn the status line off before `brew uninstall`, which does not run it. With [another machine](/usage/machines/) open, plan limits are that machine’s: its sign-ins, its status line and its consent, which a browser signed in here with the password or a paired device with full access turns on or off.
 
 ## Tokens and cost
 

@@ -47,7 +47,7 @@ func machineRest(p string) string {
 // the machine's local socket's) and a repository's worktree setup (never an
 // agent's proposal of one, for the machine's own browsers): the machine
 // takes a change of either from a browser signed in here only (canGrant,
-// planFromBrowser).
+// planMayChange).
 var machineRouteRe = regexp.MustCompile(`^(?:snapshot|overview|activity|system|stream-token|stream|health|uploads|files/places|usage|` +
 	`jobs(?:/[^/]+(?:/ci)?)?|asks(?:/[^/]+/(?:answer|dismiss))?|` +
 	`plan-limits(?:/(?:refresh|consent|statusline))?|worktree-setup(?:/(?:suggest|rerun|runs/[^/]+(?:/log)?))?|` +

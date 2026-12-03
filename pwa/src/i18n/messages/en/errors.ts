@@ -336,5 +336,5 @@ export default {
   'errors.plan_limits_too_large': 'The request is too large',
   'errors.plan_limits_failed': 'Plan limits could not be changed',
   'errors.plan_limits_browser_only':
-    'On another machine, plan limits are changed from a browser signed in with the password or a paired device',
+    'Plan limits are turned on only from a browser signed in with the password or a paired device',
 } as const

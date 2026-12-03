@@ -45,7 +45,7 @@ func TestPlanLimitsRoutes(t *testing.T) {
 		if rec := serve(h, cross); rec.Code != http.StatusForbidden {
 			t.Errorf("cross-site POST %s = %d", p, rec.Code)
 		}
-		if rec := serve(h, apiRequest(http.MethodPost, p, `{"enabled":true,"dirs":["`+strings.Repeat("x", planLimitsBody)+`"]}`)); rec.Code != http.StatusRequestEntityTooLarge {
+		if rec := serve(h, asSession(apiRequest(http.MethodPost, p, `{"enabled":true,"dirs":["`+strings.Repeat("x", planLimitsBody)+`"]}`))); rec.Code != http.StatusRequestEntityTooLarge {
 			t.Errorf("large POST %s = %d", p, rec.Code)
 		}
 	}
@@ -53,12 +53,12 @@ func TestPlanLimitsRoutes(t *testing.T) {
 	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "plan_limits_off") {
 		t.Fatalf("refresh off = %d %s", rec.Code, rec.Body)
 	}
-	if rec := serve(h, apiRequest(http.MethodPost, "/api/mux/plan-limits/consent", `{}`)); rec.Code != http.StatusBadRequest {
+	if rec := serve(h, asSession(apiRequest(http.MethodPost, "/api/mux/plan-limits/consent", `{}`))); rec.Code != http.StatusBadRequest {
 		t.Fatalf("consent without enabled = %d", rec.Code)
 	}
 
 	logs := captureLogs(t)
-	rec = serve(h, apiRequest(http.MethodPost, "/api/mux/plan-limits/consent", `{"enabled":true}`))
+	rec = serve(h, asSession(apiRequest(http.MethodPost, "/api/mux/plan-limits/consent", `{"enabled":true}`)))
 	if rec.Code != http.StatusOK || !strings.Contains(logs.String(), "audit: plan_limits_consent") {
 		t.Fatalf("consent = %d %s", rec.Code, rec.Body)
 	}
@@ -87,7 +87,7 @@ func TestPlanLimitsRoutes(t *testing.T) {
 func TestPlanLimitsStatuslineRoute(t *testing.T) {
 	f := newPlanFixture(t)
 	h := planRoutes(t, f)
-	rec := serve(h, apiRequest(http.MethodPost, "/api/mux/plan-limits/statusline", `{"enabled":true}`))
+	rec := serve(h, asSession(apiRequest(http.MethodPost, "/api/mux/plan-limits/statusline", `{"enabled":true}`)))
 	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "plan_limits_statusline_native_only") {
 		t.Fatalf("without a local socket = %d %s", rec.Code, rec.Body)
 	}
@@ -100,7 +100,7 @@ func TestPlanLimitsStatuslineRoute(t *testing.T) {
 	}
 	f.p.seen("claude", alias)
 	key := claudeAccountKey(canonicalDir(alias))
-	rec = serve(h, apiRequest(http.MethodPost, "/api/mux/plan-limits/statusline", `{"enabled":true,"dirs":["`+key+`"]}`))
+	rec = serve(h, asSession(apiRequest(http.MethodPost, "/api/mux/plan-limits/statusline", `{"enabled":true,"dirs":["`+key+`"]}`)))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("install = %d %s", rec.Code, rec.Body)
 	}
@@ -124,7 +124,7 @@ func TestPlanLimitsStatuslineRoute(t *testing.T) {
 	if c, ok := accountOf(f.p.accountsFor(nil, false, true), "claude"); !ok || c.Source != "statusline" {
 		t.Fatalf("account = %+v", c)
 	}
-	rec = serve(h, apiRequest(http.MethodPost, "/api/mux/plan-limits/statusline", `{"enabled":false}`))
+	rec = serve(h, asSession(apiRequest(http.MethodPost, "/api/mux/plan-limits/statusline", `{"enabled":false}`)))
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"outcome":"restored"`) {
 		t.Fatalf("remove = %d %s", rec.Code, rec.Body)
 	}
@@ -162,12 +162,102 @@ func TestPlanLimitsStatuslineSkipsUnconfirmedDirs(t *testing.T) {
 	os.MkdirAll(pane, 0o700)
 	f.p.seen("claude", pane)
 	key := claudeAccountKey(canonicalDir(pane))
-	rec := serve(h, apiRequest(http.MethodPost, "/api/mux/plan-limits/statusline", `{"enabled":true,"dirs":["`+key+`"]}`))
+	rec := serve(h, asSession(apiRequest(http.MethodPost, "/api/mux/plan-limits/statusline", `{"enabled":true,"dirs":["`+key+`"]}`)))
 	if rec.Code != http.StatusOK || len(f.p.statusline.installedDirs()) != 1 {
 		t.Fatalf("= %d %v", rec.Code, f.p.statusline.installedDirs())
 	}
 	if _, err := os.Stat(filepath.Join(pane, "settings.json")); err == nil {
 		t.Fatal("wrote an unconfirmed pane dir's settings.json")
+	}
+}
+
+// asSession makes req a browser's signed in with the password.
+func asSession(req *http.Request) *http.Request {
+	return req.WithContext(withAuth(req.Context(), authInfo{Kind: authSession, Role: roleFull, SessionID: "s1"}))
+}
+
+// The consent and the status line are turned on from a full browser signed
+// in here only: never the CLI over the local socket (an agent in a pane) or
+// Basic auth, nor a server without sign-in. Any full client turns them off;
+// a view-only device does neither. Each full client sees the paths, and the
+// GET says which of them may only turn things off.
+func TestPlanLimitsOnTakesASignedInBrowser(t *testing.T) {
+	socket := func(req *http.Request) *http.Request {
+		req = onLocalSocket(req)
+		return req.WithContext(withAuth(req.Context(), authInfo{Kind: authLocal, Role: roleFull}))
+	}
+	for _, c := range []struct {
+		name   string
+		as     func(*http.Request) *http.Request
+		on     bool // may turn on
+		off    bool // may turn off
+		see    bool
+		onCode string
+	}{
+		{"session", asSession, true, true, true, ""},
+		{"device", func(r *http.Request) *http.Request {
+			return r.WithContext(withAuth(r.Context(), authInfo{Kind: authDevice, Role: roleFull, DeviceID: "d1"}))
+		}, true, true, true, ""},
+		{"view device", asView, false, false, false, "view_only"},
+		{"basic", func(r *http.Request) *http.Request {
+			return r.WithContext(withAuth(r.Context(), authInfo{Kind: authBasic, Role: roleFull}))
+		}, false, true, true, "plan_limits_browser_only"},
+		{"socket", socket, false, true, true, "plan_limits_browser_only"},
+		{"none", func(r *http.Request) *http.Request { return r }, false, true, true, "plan_limits_browser_only"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			f := newPlanFixture(t)
+			f.p.statusline = newStatuslineInstaller(filepath.Join(f.p.stateDir, "pl"), "/opt/termote/bin/termote", "release")
+			f.p.statusline.managed = nil
+			h := planRoutes(t, f)
+			rec := serve(h, c.as(apiRequest(http.MethodGet, "/api/mux/plan-limits", "")))
+			var v planLimitsView
+			json.Unmarshal(rec.Body.Bytes(), &v)
+			if rec.Code != http.StatusOK || v.Full != c.on || v.BrowserOnly != (c.off && !c.on) ||
+				(len(v.Places) > 0) != c.see || (v.Consent.Dirs[0].Name != "") != c.see {
+				t.Fatalf("GET = %d full %v browserOnly %v %s", rec.Code, v.Full, v.BrowserOnly, rec.Body)
+			}
+			settings := filepath.Join(f.home, ".claude", "settings.json")
+			_, statErr := os.Stat(settings)
+			hadSettings := statErr == nil
+			// On.
+			for _, p := range []string{"/api/mux/plan-limits/consent", "/api/mux/plan-limits/statusline"} {
+				rec := serve(h, c.as(apiRequest(http.MethodPost, p, `{"enabled":true}`)))
+				if c.on != (rec.Code == http.StatusOK) || (!c.on && (rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), c.onCode))) {
+					t.Errorf("POST %s on = %d %s", p, rec.Code, rec.Body)
+				}
+			}
+			if !c.on {
+				if f.p.consent.Enabled || len(f.p.statusline.installedDirs()) != 0 {
+					t.Fatalf("turned on: consent %v, status line %v", f.p.consent.Enabled, f.p.statusline.installedDirs())
+				}
+				if _, err := os.Stat(settings); (err == nil) != hadSettings {
+					t.Fatal("wrote settings.json")
+				}
+				// What a browser turned on, to turn off below.
+				if _, err := f.p.setConsent(true, nil); err != nil {
+					t.Fatal(err)
+				}
+				if err := f.p.statusline.install(f.p.defaultDirs()[0].path); err != nil {
+					t.Fatal(err)
+				}
+			}
+			// Off.
+			for _, p := range []string{"/api/mux/plan-limits/consent", "/api/mux/plan-limits/statusline"} {
+				rec := serve(h, c.as(apiRequest(http.MethodPost, p, `{"enabled":false}`)))
+				if c.off != (rec.Code == http.StatusOK) || (!c.off && !strings.Contains(rec.Body.String(), "view_only")) {
+					t.Errorf("POST %s off = %d %s", p, rec.Code, rec.Body)
+				}
+			}
+			if on := f.p.consent.Enabled || len(f.p.statusline.installedDirs()) != 0; on == c.off {
+				t.Fatalf("after off: consent %v, status line %v", f.p.consent.Enabled, f.p.statusline.installedDirs())
+			}
+			// A refresh stays any full client's: never a refusal of who asks.
+			rec = serve(h, c.as(apiRequest(http.MethodPost, "/api/mux/plan-limits/refresh", `{}`)))
+			if strings.Contains(rec.Body.String(), "browser_only") {
+				t.Errorf("refresh = %d %s", rec.Code, rec.Body)
+			}
+		})
 	}
 }
 
@@ -201,9 +291,10 @@ func TestOverviewEmailOverTheBridge(t *testing.T) {
 	}
 }
 
-// Through another termote the GET and a refresh are a full client's; a
-// consent or status line change takes a browser signed in there, never its
-// CLI, Basic auth or a server without sign-in there, nor its view role.
+// Through another termote the GET, a refresh and turning things off are a
+// full client's; turning the consent or the status line on takes a browser
+// signed in there, never its CLI, Basic auth or a server without sign-in
+// there, nor its view role.
 func TestPlanLimitsOverTheBridge(t *testing.T) {
 	f := newPlanFixture(t)
 	h := planRoutes(t, f)
@@ -216,7 +307,7 @@ func TestPlanLimitsOverTheBridge(t *testing.T) {
 		rec := serve(h, asBridge(apiRequest(http.MethodGet, "/api/mux/plan-limits", ""), c.r, c.origin))
 		var v planLimitsView
 		json.Unmarshal(rec.Body.Bytes(), &v)
-		if rec.Code != http.StatusOK || v.Full != c.full || (len(v.Places) > 0) != c.full ||
+		if rec.Code != http.StatusOK || v.Full != c.full || v.BrowserOnly != (!c.full && c.r == roleFull) || (len(v.Places) > 0) != c.full ||
 			len(v.Consent.Dirs) == 0 || (v.Consent.Dirs[0].Name != "") != c.full {
 			t.Errorf("GET as %s:%s = %d full %v %s", c.r, c.origin, rec.Code, v.Full, rec.Body)
 		}
@@ -227,13 +318,14 @@ func TestPlanLimitsOverTheBridge(t *testing.T) {
 				if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "view_only") {
 					t.Errorf("view POST %s = %d %s", p, rec.Code, rec.Body)
 				}
-			case c.full:
-				if strings.Contains(rec.Body.String(), "plan_limits_browser_only") || rec.Code == http.StatusForbidden {
-					t.Errorf("POST %s as %s:%s = %d %s", p, c.r, c.origin, rec.Code, rec.Body)
-				}
 			default:
-				if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "plan_limits_browser_only") {
-					t.Errorf("POST %s as %s:%s = %d %s", p, c.r, c.origin, rec.Code, rec.Body)
+				// Off is any full client's.
+				if rec.Code == http.StatusForbidden {
+					t.Errorf("POST %s off as %s:%s = %d %s", p, c.r, c.origin, rec.Code, rec.Body)
+				}
+				on := serve(h, asBridge(apiRequest(http.MethodPost, p, `{"enabled":true}`), c.r, c.origin))
+				if refused := on.Code == http.StatusForbidden && strings.Contains(on.Body.String(), "plan_limits_browser_only"); refused == c.full {
+					t.Errorf("POST %s on as %s:%s = %d %s", p, c.r, c.origin, on.Code, on.Body)
 				}
 			}
 		}

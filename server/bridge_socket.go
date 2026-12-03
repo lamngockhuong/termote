@@ -86,7 +86,7 @@ var errMachineForbidden = &codedError{code: "machine_forbidden", msg: "not avail
 // finish of the job ledger (finish/env included). Plan limits and the
 // worktree setup are reached: a full client could type the same in a
 // terminal here, and their changes take a signed-in browser there
-// (canGrant, planFromBrowser).
+// (canGrant, planMayChange).
 func machineForbiddenPath(p string) bool {
 	switch p {
 	case loginPath, pairPath, loginLinkPath, logoutPath, loginLinksRoute:
