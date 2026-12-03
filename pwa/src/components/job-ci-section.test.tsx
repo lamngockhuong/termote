@@ -196,6 +196,18 @@ describe('JobCISection', () => {
       'send_review',
     )
     expect(screen.getByRole('status')).toHaveTextContent('Sent to the agent')
+    // A busy agent queues them
+    mockRun.mockResolvedValueOnce({ job: reviewed, queued: true })
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: 'Send the new reviews to the agent',
+        }),
+      )
+    })
+    expect(screen.getByRole('status').textContent).toContain(
+      'it reads them when it is done',
+    )
   })
 
   it('offers no review send once every review was sent, or without one', () => {

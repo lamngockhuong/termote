@@ -330,7 +330,11 @@ describe('JobGrantSheet', () => {
     const box = screen.getByRole('textbox', {
       name: 'A review bot’s GitHub login',
     })
+    // Only Enter adds: another key types
     fireEvent.change(box, { target: { value: 'bad login' } })
+    fireEvent.keyDown(box, { key: 'a' })
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(box).toHaveValue('bad login')
     fireEvent.click(screen.getByRole('button', { name: 'Add' }))
     expect(screen.getByRole('alert')).toHaveTextContent(
       'That is not a GitHub login',

@@ -210,6 +210,12 @@ describe('JobDetail', () => {
           prefix: undefined,
           uses: [{ at: ago(3), command: '12@abc,15@def' }, { at: ago(4) }],
         }),
+        grant({
+          id: 'g-review',
+          kind: 'review',
+          prefix: undefined,
+          uses: [{ at: ago(2), command: '12,15' }, { at: ago(5) }],
+        }),
       ],
       events: [{ at: ago(3), kind: 'ci_sent', text: 'sent CI failure of #12' }],
     })
@@ -220,6 +226,14 @@ describe('JobDetail', () => {
     expect(
       screen.getAllByText(/^Sent on their own:/).map((e) => e.textContent),
     ).toEqual(['Sent on their own: #12, #15', 'Sent on their own: '])
+    expect(
+      screen
+        .getAllByText(/^Reviews sent on their own:/)
+        .map((e) => e.textContent),
+    ).toEqual([
+      'Reviews sent on their own: #12, #15',
+      'Reviews sent on their own: ',
+    ])
     expect(screen.getByText('Failed checks sent to the agent')).toBeVisible()
     rerender(<JobDetail job={j} now={NOW} ciAvailable />)
     expect(screen.getByTestId('job-ci')).toBeVisible()
