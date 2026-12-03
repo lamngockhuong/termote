@@ -28,6 +28,11 @@ const (
 	desktopFeedMaxReaders = 8
 )
 
+// desktopFeedWriteTimeout bounds writing one line: a reader that stopped
+// reading would otherwise hold the handler in a write, out of reach of the
+// shutdown, until the server's whole shutdown budget is spent.
+var desktopFeedWriteTimeout = 10 * time.Second
+
 var errDesktopFeedBusy = &codedError{code: "desktop_feed_busy", msg: "too many desktop event readers", status: http.StatusTooManyRequests}
 
 // desktopEvent is one line of the feed.
@@ -162,6 +167,7 @@ func (f *desktopFeed) serveHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/x-ndjson")
 	enc := json.NewEncoder(w)
 	send := func(e desktopEvent) bool {
+		_ = rc.SetWriteDeadline(time.Now().Add(desktopFeedWriteTimeout))
 		return enc.Encode(e) == nil && rc.Flush() == nil
 	}
 	if !send(desktopEvent{Seq: last, Kind: "hello"}) {

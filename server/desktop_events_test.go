@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 )
@@ -243,6 +244,37 @@ func TestDesktopFeedShutdown(t *testing.T) {
 	}
 	if f.active() {
 		t.Error("a reader is left")
+	}
+}
+
+// A reader that stops reading is dropped once a write cannot finish within
+// desktopFeedWriteTimeout, so it never holds the handler past shutdown.
+func TestDesktopFeedStuckReader(t *testing.T) {
+	old := desktopFeedWriteTimeout
+	desktopFeedWriteTimeout = 100 * time.Millisecond
+	t.Cleanup(func() { desktopFeedWriteTimeout = old })
+	f := newDesktopFeed()
+	srv := desktopFeedServer(t, f, nil)
+	conn, err := net.Dial("tcp", srv.Listener.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	conn.(*net.TCPConn).SetReadBuffer(4096)
+	conn.Write([]byte("GET " + desktopEventsRoute + " HTTP/1.1\r\nHost: x\r\n\r\n"))
+	for !f.active() {
+		time.Sleep(time.Millisecond)
+	}
+	// Never read: the buffers fill, a write times out, the reader goes.
+	deadline := time.Now().Add(10 * time.Second)
+	for f.active() {
+		if time.Now().After(deadline) {
+			t.Fatal("a reader that never reads is still connected")
+		}
+		for range 200 {
+			f.publish(pushEvent{Kind: "blocked", GroupID: "group", TabID: "tab", PaneID: strings.Repeat("p", 200)})
+		}
+		time.Sleep(time.Millisecond)
 	}
 }
 

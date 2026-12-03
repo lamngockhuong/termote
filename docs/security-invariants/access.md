@@ -343,8 +343,9 @@ Part of the [security invariants](README.md): who gets in and as what: config, s
   then one line per push watcher event (`kind`, ids, `workedMs`; never a name or screen text, as a
   Web Push carries), numbered so the app reads the snapshot again after a gap or a reconnect. Each
   reader has its own buffer (64, oldest dropped), apart from the Web Push queue; at most 8 readers
-  (429 `desktop_feed_busy`). The handler clears the 60 s read deadline and ends when shutdown starts
-  (`RegisterOnShutdown`), so it never holds `srv.Shutdown`. A connected reader makes the push watcher
+  (429 `desktop_feed_busy`). The handler clears the 60 s read deadline, gives each line a 10 s write
+  deadline (a reader that stopped reading is dropped rather than holding the handler in a write) and
+  ends when shutdown starts (`RegisterOnShutdown`), so it never holds `srv.Shutdown`. A connected reader makes the push watcher
   read the panes as a Web Push subscription does; it starts with a feed and no push store
 - **Signed-in browsers** (`server/sessions.go`, `server/signin_routes.go`, `caps.signins`): each
   password session (memory, 24 h, 256, LRU) keeps id (16 hex of the token's SHA-256), created,
