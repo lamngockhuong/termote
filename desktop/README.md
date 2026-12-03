@@ -30,6 +30,26 @@ make test-desktop    # go test ./... in desktop/
 make desktop-syso    # after changing winres/ or the icon: regenerate rsrc_windows_*.syso
 ```
 
+## Packages
+
+`scripts/package-desktop.sh <goos> <goarch> <version> <out-dir>` builds one platform after
+`make build-desktop` and packages it as a release ships it, with its `.sha256`:
+
+| Platform | Package                                     | Built on                                    |
+| -------- | ------------------------------------------- | ------------------------------------------- |
+| Linux    | `termote-desktop-<v>-linux-<arch>.AppImage` | Linux of that arch (cgo); nothing bundled   |
+| macOS    | `termote-desktop-<v>-darwin-<arch>.zip`     | macOS (cgo, both arches), signed ad hoc     |
+| Windows  | `termote-desktop-<v>-windows-<arch>.zip`    | any OS (no cgo), `-H windowsgui`, needs zip |
+
+The AppImage holds the binary, its `.desktop` entry and icon; GTK 4 and WebKitGTK 6.0 come from the
+system. appimagetool and its runtime are downloaded at a pinned version and sha256. CI builds every
+package on a pull request that touches `desktop/` (`.github/workflows/desktop.yml`); the release signs
+them into `checksums.txt`.
+
+Before a release that ships a new Wails version, check its advisories (see `docs/release-guide.md`).
+
+## Windows resources
+
 The Windows resources (icon, manifest, version) are committed as `rsrc_windows_amd64.syso` and
 `rsrc_windows_arm64.syso`, so a plain `go build` for Windows links them. The manifest asks for Common Controls
 6: without it, Windows shows Yes and No on the app's dialogs instead of their own buttons.
@@ -43,21 +63,21 @@ where the installer or Homebrew puts it).
 
 ## Layout
 
-| Path                         | What                                                                                    |
-| ---------------------------- | --------------------------------------------------------------------------------------- |
-| `main.go`                    | Wails wiring: window, menu (target, web access, server version), dialogs, notifications |
-| `internal/core/transport.go` | The `desktop-link` process and its yamux session                                        |
-| `internal/core/proxy.go`     | The asset middleware: token, Origin checks, forwarding, offline page                    |
-| `internal/core/pairing.go`   | Sign-in through the server's `/pair` and `/login`, the app's own cookie store           |
-| `internal/core/streams.go`   | The terminal over Wails Streams, relayed to the server's WebSocket                      |
-| `internal/core/csp.go`       | The server's security headers on the files the app serves                               |
-| `internal/core/save.go`      | Downloads written where the save dialog says                                            |
-| `internal/core/prefs.go`     | The page's notification choices                                                         |
-| `internal/core/notify.go`    | The server's event feed turned into native notifications                                |
-| `internal/core/targets*.go`  | This computer and WSL distros                                                           |
-| `internal/core/webtoggle.go` | Web access on or off through `termote start --web[=false]`                              |
-| `build/`                     | The app icon and the identity the packaging reads (bundle id `app.ohnice.termote`)      |
-| `winres/`                    | The Windows manifest and version info, built into `rsrc_windows_*.syso`                 |
+| Path                         | What                                                                                                 |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `main.go`                    | Wails wiring: window, menu (target, web access, server version), dialogs, notifications              |
+| `internal/core/transport.go` | The `desktop-link` process and its yamux session                                                     |
+| `internal/core/proxy.go`     | The asset middleware: token, Origin checks, forwarding, offline page                                 |
+| `internal/core/pairing.go`   | Sign-in through the server's `/pair` and `/login`, the app's own cookie store                        |
+| `internal/core/streams.go`   | The terminal over Wails Streams, relayed to the server's WebSocket                                   |
+| `internal/core/csp.go`       | The server's security headers on the files the app serves                                            |
+| `internal/core/save.go`      | Downloads written where the save dialog says                                                         |
+| `internal/core/prefs.go`     | The page's notification choices                                                                      |
+| `internal/core/notify.go`    | The server's event feed turned into native notifications                                             |
+| `internal/core/targets*.go`  | This computer and WSL distros                                                                        |
+| `internal/core/webtoggle.go` | Web access on or off through `termote start --web[=false]`                                           |
+| `build/`                     | The app icon, macOS `Info.plist` and `icons.icns` (bundle id `app.ohnice.termote`), Linux `.desktop` |
+| `winres/`                    | The Windows manifest and version info, built into `rsrc_windows_*.syso`                              |
 
 What each part must keep true: [Desktop app](../docs/security-invariants/desktop.md) in the security
 invariants.

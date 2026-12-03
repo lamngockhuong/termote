@@ -99,6 +99,13 @@ server over its local socket, and browsers cannot. It is refused while `--lan`, 
 `termote start --web` turns the port on again. With web off, `termote url` and sign-in links
 exit with a "web off" message, and `termote pair` prints the code without a link.
 
+Desktop app: a separate download (`termote-desktop-<version>-<os>-<arch>` on the release page,
+listed in the signed `checksums.txt`), not installed by the installers or `termote update`. It runs
+`termote desktop-link` itself and signs in as a paired device: the user types the code of
+`termote pair --role full --name Desktop --expires never` into it. It is not code signed, so let
+the user accept the macOS or Windows first-launch warning; never remove a quarantine flag for them.
+Install page: https://termote.ohnice.app/installation/desktop/
+
 ## Verify
 
 ```bash

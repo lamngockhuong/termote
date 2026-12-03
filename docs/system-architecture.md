@@ -1958,6 +1958,38 @@ desktop app ── spawns ──► termote desktop-link (natively, or wsl.exe -
 Every invariant: [`security-invariants/access.md`](security-invariants/access.md) (Desktop socket) and
 [`security-invariants/machines.md`](security-invariants/machines.md) (Desktop link).
 
+## Desktop app
+
+The app (`desktop/`, its own Go module on Wails v3) shows the PWA's desktop build (`pnpm build:desktop`,
+embedded) in the system webview: WebView2 on Windows, WKWebView on macOS, WebKitGTK 6.0 on Linux. It never
+opens a TCP port and runs no server of its own; it signs in as a paired full device.
+
+```
+webview (wails://localhost, the embedded PWA)
+   │ fetch /api/* + X-Termote-Desktop (per-launch token, main frame only)
+   ▼
+asset middleware (internal/core/proxy.go) ── checks the token, Origin, Sec-Fetch-Site
+   │ Host termote.desktop, the device cookie the app keeps; page cookies removed
+   │                                    terminal: Wails Streams (internal/core/streams.go)
+   │                                       └─► WebSocket /api/mux/stream over the same link
+   ▼
+yamux stream ──► termote desktop-link (natively, or through wsl.exe -d <distro> in a login shell)
+                     └─► <port>.desktop.sock ──► the server, as in "Desktop socket" above
+Go side alone: GET /api/mux/desktop/events ──► native notifications (internal/core/notify.go)
+```
+
+- **Targets** (`internal/core/targets*.go`): "This computer" and, on Windows, each WSL distro; the choice
+  and each target's device cookie are saved apart in the app's config dir (0600).
+- **Web access** (`internal/core/webtoggle.go`): the menu runs the target's `termote start --web[=false]`
+  after a confirmation, and starts the previous mode again when health fails after it.
+- **Packaging** (`scripts/package-desktop.sh`, `.github/workflows/desktop.yml`): a Linux AppImage (GTK and
+  WebKitGTK from the system), a macOS zip of `Termote.app` (signed ad hoc), a Windows zip; CI builds them on
+  pull requests that touch the app, the release signs them into `checksums.txt`. Not code signed or
+  notarized yet.
+
+Every invariant: [`security-invariants/desktop.md`](security-invariants/desktop.md) and, for the release,
+[`security-invariants/release.md`](security-invariants/release.md) (Desktop app release).
+
 ## Paired devices and the view-only role
 
 The code is `server/auth_role.go` (roles, the default refusal), `server/device_store.go` (store),
