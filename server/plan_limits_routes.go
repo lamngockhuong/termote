@@ -24,7 +24,9 @@ import (
 //   - POST /api/mux/plan-limits/report: the status line hook's report, over
 //     the local socket only.
 //
-// None is reachable through another termote (machineForbiddenPath).
+// Another termote reaches all but the report (the local socket's only); a
+// consent or a status line change it forwards must come from a browser
+// signed in there (planFromBrowser), as a full client's here does.
 
 const (
 	planLimitsBody   = 4 << 10
@@ -33,6 +35,34 @@ const (
 )
 
 var errPlanTooLarge = &codedError{"plan_limits_too_large", "the request body is too large", http.StatusRequestEntityTooLarge}
+
+// errPlanBrowserOnly: another termote forwarded a consent or a status line
+// change from its CLI, Basic auth or a server without sign-in.
+var errPlanBrowserOnly = &codedError{"plan_limits_browser_only",
+	"another termote changes plan limits from a browser signed in there only", http.StatusForbidden}
+
+// planFromBrowser refuses a change over the bridge from anything but a
+// browser signed in on the other termote: turning the reads of this
+// machine's logins on, or its status line, is the user's say, never an
+// agent's there.
+func planFromBrowser(w http.ResponseWriter, r *http.Request) bool {
+	a, _ := authFrom(r.Context())
+	if (a.Kind == authMachine || isBridge(r.Context())) && !signedInBrowserOrigin(a.OriginAuth) {
+		writeCoded(w, errPlanBrowserOnly)
+		return false
+	}
+	return true
+}
+
+// planMayChange: the client may turn plan limits on or off, and sees the
+// paths: a full one, and through another termote a signed-in browser there.
+func planMayChange(r *http.Request) bool {
+	if isViewOnly(r) {
+		return false
+	}
+	a, _ := authFrom(r.Context())
+	return (a.Kind != authMachine && !isBridge(r.Context())) || signedInBrowserOrigin(a.OriginAuth)
+}
 
 func (a *agentAPI) registerPlanLimitsRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/mux/plan-limits", a.handlePlanLimits)
@@ -82,7 +112,7 @@ func (a *agentAPI) handlePlanLimits(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	jsonOK(w, a.planLimits.view(!isViewOnly(r)))
+	jsonOK(w, a.planLimits.view(planMayChange(r)))
 }
 
 // view is the state the PWA shows; full adds the paths.
@@ -183,7 +213,7 @@ type planToggleInput struct {
 }
 
 func (a *agentAPI) handlePlanLimitsConsent(w http.ResponseWriter, r *http.Request) {
-	if !requireMethod(w, r, http.MethodPost) || !requireWriteRole(w, r) {
+	if !requireMethod(w, r, http.MethodPost) || !requireWriteRole(w, r) || !planFromBrowser(w, r) {
 		return
 	}
 	var in planToggleInput
@@ -219,7 +249,7 @@ type planStatuslineResult struct {
 }
 
 func (a *agentAPI) handlePlanLimitsStatusline(w http.ResponseWriter, r *http.Request) {
-	if !requireMethod(w, r, http.MethodPost) || !requireWriteRole(w, r) {
+	if !requireMethod(w, r, http.MethodPost) || !requireWriteRole(w, r) || !planFromBrowser(w, r) {
 		return
 	}
 	var in planToggleInput

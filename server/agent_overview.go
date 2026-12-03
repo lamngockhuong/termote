@@ -165,8 +165,9 @@ func (a *agentAPI) handleOverview(w http.ResponseWriter, r *http.Request) {
 		read = overviewRead{panes: []overviewPane{}}
 	}
 	viewOnly := isViewOnly(r)
-	// Another termote's clients never get this machine's emails.
-	noEmail := viewOnly || isBridge(r.Context())
+	// A view-only client never gets an account's email, here or through
+	// another termote; a full one there gets it as one here does.
+	noEmail := viewOnly
 	// ?limits=1: the client shows plan limits, so the reads that are due
 	// may start; any other read gets only what is kept.
 	ask := r.URL.Query().Get("limits") == "1"

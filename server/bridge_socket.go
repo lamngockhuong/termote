@@ -82,10 +82,11 @@ var errMachineForbidden = &codedError{code: "machine_forbidden", msg: "not avail
 // machineForbiddenPath reports whether p (cleaned) is a route a bridge
 // request never reaches: signing in or out, pairing a device, sign-in links,
 // the devices and sign-ins lists with their revokes, Web Push, settings
-// proposals (a machine's are for its own browsers), plan limits (the consent
-// to read this machine's logins, its status line; the overview leaves out
-// its accounts' emails for a bridge request), and
-// the grants and the finish of the job ledger.
+// proposals (a machine's are for its own browsers), and the grants and the
+// finish of the job ledger (finish/env included). Plan limits and the
+// worktree setup are reached: a full client could type the same in a
+// terminal here, and their changes take a signed-in browser there
+// (canGrant, planFromBrowser).
 func machineForbiddenPath(p string) bool {
 	switch p {
 	case loginPath, pairPath, loginLinkPath, logoutPath, loginLinksRoute:
@@ -94,16 +95,17 @@ func machineForbiddenPath(p string) bool {
 	// An agent's proposal, of PWA settings or of a worktree setup, is for
 	// this machine's own browsers (the snapshot names neither to another
 	// termote).
-	for _, prefix := range []string{"/api/mux/devices", "/api/mux/signins", "/api/mux/push", "/api/mux/settings", "/api/mux/plan-limits", worktreeSetupProposalRoute} {
+	for _, prefix := range []string{"/api/mux/devices", "/api/mux/signins", "/api/mux/push", "/api/mux/settings", worktreeSetupProposalRoute} {
 		if p == prefix || strings.HasPrefix(p, prefix+"/") {
 			return true
 		}
 	}
 	// A grant to answer dialogs is the user's own, given from this server's
 	// PWA (job_grants.go); a finish closes this machine's tabs and removes
-	// its worktrees, for its own orchestrator only (job_finish.go).
+	// its worktrees, for its own orchestrator only (job_finish.go), and its
+	// env confirm with it (job_finish_env.go).
 	if rest, ok := strings.CutPrefix(p, "/api/mux/jobs/"); ok {
-		if _, tail, ok := strings.Cut(rest, "/"); ok && (tail == "grants" || strings.HasPrefix(tail, "grants/") || tail == "finish") {
+		if _, tail, ok := strings.Cut(rest, "/"); ok && (tail == "grants" || strings.HasPrefix(tail, "grants/") || tail == "finish" || strings.HasPrefix(tail, "finish/")) {
 			return true
 		}
 	}

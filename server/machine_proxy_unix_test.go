@@ -346,3 +346,59 @@ func TestMachineProxyAsks(t *testing.T) {
 		t.Errorf("view asks through the proxy: %d %s", rec.Code, rec.Body)
 	}
 }
+
+// The usage of every session, plan limits and the worktree setup reach the
+// machine; a change of either takes a browser signed in here (Basic auth
+// is not one), and the status line's report and a setup proposal never
+// leave this server.
+func TestMachineProxySetupLimitsUsage(t *testing.T) {
+	h, _, id := mainWithMachine(t)
+	base := "/api/machines/" + id + "/mux/"
+	for _, p := range []string{"usage", "plan-limits", "worktree-setup?groupId=x", "worktree-setup/suggest?groupId=x",
+		"worktree-setup/runs/0123456789abcdef", "worktree-setup/runs/0123456789abcdef/log"} {
+		if rec := serve(h, apiRequest("GET", base+p, "")); strings.Contains(rec.Body.String(), "machine_route_forbidden") {
+			t.Errorf("GET %s through the proxy: %d %s", p, rec.Code, rec.Body)
+		}
+	}
+	rec := serve(h, apiRequest("GET", base+"plan-limits", ""))
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"consent"`) {
+		t.Errorf("plan-limits through the proxy: %d %s", rec.Code, rec.Body)
+	}
+	// Basic auth here is not a browser: the machine refuses its changes.
+	for _, p := range []string{"plan-limits/consent", "plan-limits/statusline"} {
+		if rec := serve(h, apiRequest("POST", base+p, `{"enabled":false}`)); rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "plan_limits_browser_only") {
+			t.Errorf("POST %s as Basic through the proxy: %d %s", p, rec.Code, rec.Body)
+		}
+	}
+	if rec := serve(h, apiRequest("PUT", base+"worktree-setup", `{"groupId":"x","entry":{}}`)); rec.Code != http.StatusForbidden ||
+		!strings.Contains(rec.Body.String(), "worktree_setup_pwa_only") && !strings.Contains(rec.Body.String(), "worktree_setup_unavailable") {
+		t.Errorf("PUT worktree-setup as Basic through the proxy: %d %s", rec.Code, rec.Body)
+	}
+	// A full paired device is a browser signed in here.
+	full := pairDevice(t, h, "full")
+	for _, p := range []string{"plan-limits/consent", "plan-limits/statusline"} {
+		if rec := serve(h, asDevice("POST", base+p, `{"enabled":false}`, full)); strings.Contains(rec.Body.String(), "browser_only") || strings.Contains(rec.Body.String(), "machine_") {
+			t.Errorf("POST %s as a device through the proxy: %d %s", p, rec.Code, rec.Body)
+		}
+	}
+	if rec := serve(h, asDevice("PUT", base+"worktree-setup", `{"groupId":"x","entry":{}}`, full)); strings.Contains(rec.Body.String(), "pwa_only") || strings.Contains(rec.Body.String(), "machine_") {
+		t.Errorf("PUT worktree-setup as a device through the proxy: %d %s", rec.Code, rec.Body)
+	}
+	// A view-only device reads, never changes.
+	view := pairDevice(t, h, "view")
+	if rec := serve(h, asDevice("GET", base+"plan-limits", "", view)); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"full":false`) {
+		t.Errorf("view plan-limits through the proxy: %d %s", rec.Code, rec.Body)
+	}
+	for _, p := range []string{"plan-limits/consent", "plan-limits/refresh", "worktree-setup/rerun"} {
+		if rec := serve(h, asDevice("POST", base+p, `{"enabled":true}`, view)); rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "view_only") {
+			t.Errorf("view POST %s through the proxy: %d %s", p, rec.Code, rec.Body)
+		}
+	}
+	for _, rt := range []struct{ method, path string }{{"POST", "plan-limits/report"}, {"POST", "plan-limits/x"}, {"GET", "plan-limitsx"},
+		{"GET", "worktree-setup/proposal"}, {"POST", "worktree-setup/proposal/apply"}, {"DELETE", "worktree-setup/proposal"},
+		{"GET", "worktree-setup/runs"}, {"GET", "worktree-setup/runs/x/log/y"}, {"GET", "usage/x"}, {"GET", "usagex"}} {
+		if rec := serve(h, apiRequest(rt.method, base+rt.path, `{}`)); rec.Code != http.StatusNotFound || !strings.Contains(rec.Body.String(), "machine_route_forbidden") {
+			t.Errorf("%s %s through the proxy: %d %s", rt.method, rt.path, rec.Code, rec.Body)
+		}
+	}
+}

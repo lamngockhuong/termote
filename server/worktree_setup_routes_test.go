@@ -60,8 +60,10 @@ func newSetupHarness(t *testing.T) *setupHarness {
 }
 
 // do sends a request as: "full" (a browser signed in with the password),
-// "device" (a full paired device), "view", "socket" (the CLI), "bridge",
-// "basic", "none" (no sign-in) or "cross" (full, from another site).
+// "device" (a full paired device), "view", "socket" (the CLI), "bridge"
+// (another termote naming no origin), "bridge-<role>:<origin>" (another
+// termote's request of that role and origin), "basic", "none" (no sign-in)
+// or "cross" (full, from another site).
 func (h *setupHarness) do(as, method, path string, body any) (int, map[string]any, *httptest.ResponseRecorder) {
 	h.t.Helper()
 	var rd *bytes.Reader
@@ -93,6 +95,12 @@ func (h *setupHarness) do(as, method, path string, body any) (int, map[string]an
 		req = req.WithContext(withAuth(req.Context(), authInfo{Kind: authMachine, Role: roleFull}))
 	case "basic":
 		req = req.WithContext(withAuth(req.Context(), authInfo{Kind: authBasic, Role: roleFull}))
+	default:
+		if rest, ok := strings.CutPrefix(as, "bridge-"); ok {
+			r, origin, _ := strings.Cut(rest, ":")
+			req = onBridge(req)
+			req = req.WithContext(withAuth(req.Context(), authInfo{Kind: authMachine, Role: role(r), OriginAuth: origin}))
+		}
 	}
 	rec := httptest.NewRecorder()
 	h.mux.ServeHTTP(rec, req)
@@ -199,6 +207,14 @@ func TestWorktreeSetupRoutesGuards(t *testing.T) {
 		{"view", 403, "view_only"},
 		{"socket", 403, "worktree_setup_pwa_only"},
 		{"bridge", 403, "worktree_setup_pwa_only"},
+		// Another termote's browser signed in there changes it as one here
+		// does; its CLI, Basic auth or no sign-in there never does.
+		{"bridge-full:password", 200, ""},
+		{"bridge-full:device", 200, ""},
+		{"bridge-view:password", 403, "view_only"},
+		{"bridge-full:none", 403, "worktree_setup_pwa_only"},
+		{"bridge-full:basic", 403, "worktree_setup_pwa_only"},
+		{"bridge-full:socket", 403, "worktree_setup_pwa_only"},
 		{"basic", 403, "worktree_setup_pwa_only"},
 		{"none", 403, "worktree_setup_pwa_only"},
 	} {
@@ -222,7 +238,7 @@ func TestWorktreeSetupRoutesGuards(t *testing.T) {
 			t.Errorf("cross-site GET %s = %d", path, code)
 		}
 	}
-	for _, as := range []string{"socket", "view", "bridge", "basic"} {
+	for _, as := range []string{"socket", "view", "bridge", "basic", "bridge-full:none", "bridge-full:socket", "bridge-view:device"} {
 		code, out, _ := h.do(as, http.MethodPost, "/api/mux/worktree-setup/rerun", map[string]any{"groupId": "wR", "path": h.wt, "branch": "feat/x"})
 		if code != 403 {
 			t.Errorf("rerun as %s = %d %v", as, code, out)
@@ -403,13 +419,21 @@ func TestWorktreeSetupProposalRoutes(t *testing.T) {
 		{http.MethodGet, worktreeSetupProposalRoute}, {http.MethodPost, worktreeSetupProposalRoute},
 		{http.MethodDelete, worktreeSetupProposalRoute}, {http.MethodPost, worktreeSetupProposalRoute + "/apply"},
 	} {
-		if code, out, _ := h.do("bridge", c.method, c.path, prop); code != 403 || out["code"] != "machine_forbidden" {
-			t.Errorf("%s %s over the bridge = %d %v", c.method, c.path, code, out)
+		// Not even from a browser signed in there, which may change the
+		// setup itself.
+		for _, as := range []string{"bridge", "bridge-full:password", "bridge-full:device"} {
+			if code, out, _ := h.do(as, c.method, c.path, prop); code != 403 || out["code"] != "machine_forbidden" {
+				t.Errorf("%s %s over the bridge as %s = %d %v", c.method, c.path, as, code, out)
+			}
 		}
 	}
-	// The setup itself stays a full client's, the bridge's too.
-	if code, _, _ := h.do("bridge", http.MethodGet, "/api/mux/worktree-setup?groupId=wR", nil); code != 200 {
-		t.Errorf("setup over the bridge = %d", code)
+	// The setup itself stays a full client's, the bridge's too; only a
+	// browser signed in there may change it (canGrant).
+	if code, out, _ := h.do("bridge", http.MethodGet, "/api/mux/worktree-setup?groupId=wR", nil); code != 200 || out["canGrant"] != false {
+		t.Errorf("setup over the bridge = %d %v", code, out)
+	}
+	if code, out, _ := h.do("bridge-full:device", http.MethodGet, "/api/mux/worktree-setup?groupId=wR", nil); code != 200 || out["canGrant"] != true {
+		t.Errorf("setup over the bridge from a device = %d %v", code, out)
 	}
 	for _, as := range []string{"full", "device", "view", "none"} {
 		if code, out, _ := h.do(as, http.MethodPost, worktreeSetupProposalRoute, prop); code != 403 || out["code"] != "cli_only" {
