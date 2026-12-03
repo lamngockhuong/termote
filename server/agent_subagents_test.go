@@ -841,3 +841,94 @@ func TestSubagentEndStatus(t *testing.T) {
 		}
 	}
 }
+
+// interruptRowText is the user row Claude Code (2.1.333) writes as the last row
+// of a foreground subagent's file when the user interrupts it (Esc).
+func interruptRowText(id, ts, content string) string {
+	return `{"parentUuid":"z","isSidechain":true,"agentId":"` + id + `","type":"user","timestamp":"` + ts +
+		`","message":{"role":"user","content":` + content + `}}` + "\n"
+}
+
+func TestSubagentInterrupted(t *testing.T) {
+	dir, subs := subagentsFixture(t)
+	mux, a := subagentsServer(t, claudeSession(dir))
+	key := testSessionID + "\x00" + dir
+	// aaa2 and aaa4 run in the foreground and were interrupted: no
+	// task-notification, no meta rewrite, only the interruption row last.
+	appendFile(t, filepath.Join(subs, "agent-aaa2.jsonl"),
+		interruptRowText("aaa2", "2026-10-13T10:07:00.000Z", `[{"type":"text","text":"[Request interrupted by user]"}]`))
+	appendFile(t, filepath.Join(subs, "agent-aaa4.jsonl"),
+		interruptRowText("aaa4", "2026-10-13T10:08:00.000Z", `"[Request interrupted by user for tool use]"`))
+	res, _ := getSubagents(t, mux)
+	for id, ts := range map[string]string{"aaa2": "2026-10-13T10:07:00.000Z", "aaa4": "2026-10-13T10:08:00.000Z"} {
+		if n := nodeByID(res.Nodes, id); n.Status != "stopped" || n.EndTS != normalizeTS(ts) || n.StatusGuessed {
+			t.Errorf("%s = %+v", id, n)
+		}
+	}
+	if last, err := a.subagentState.lastWrite(key, claudeSession(dir)); err != nil || !last.IsZero() {
+		t.Errorf("lastWrite with every subagent ended or interrupted = %v, %v", last, err)
+	}
+
+	// aaa2 went on after the interruption: running again.
+	appendFile(t, filepath.Join(subs, "agent-aaa2.jsonl"),
+		`{"parentUuid":"w","isSidechain":true,"agentId":"aaa2","type":"assistant","timestamp":"2026-10-13T10:09:00.000Z","message":{"role":"assistant","content":[{"type":"text","text":"Going on."}]}}`+"\n")
+	later := time.Now().Add(time.Minute).Truncate(time.Second)
+	os.Chtimes(filepath.Join(subs, "agent-aaa2.jsonl"), later, later)
+	res, _ = getSubagents(t, mux)
+	if n := nodeByID(res.Nodes, "aaa2"); n.Status != "running" || n.EndTS != "" {
+		t.Errorf("continued aaa2 = %+v", n)
+	}
+	if n := nodeByID(res.Nodes, "aaa4"); n.Status != "stopped" {
+		t.Errorf("aaa4 = %+v", n)
+	}
+	if last, err := a.subagentState.lastWrite(key, claudeSession(dir)); err != nil || !last.Equal(later) {
+		t.Errorf("lastWrite = %v, %v", last, err)
+	}
+}
+
+func TestSubagentInterruptRow(t *testing.T) {
+	for _, c := range []struct {
+		line string
+		want bool
+		ts   string
+	}{
+		{interruptRowText("a", "2026-10-13T10:07:00Z", `"[Request interrupted by user]"`), true, "2026-10-13T10:07:00.000Z"},
+		{interruptRowText("a", "bad", `[{"type":"text","text":"[Request interrupted by user for tool use]"}]`), true, ""},
+		// The user's own words quoting it, a tool result or an assistant row are not one.
+		{interruptRowText("a", "2026-10-13T10:07:00Z", `"why [Request interrupted by user]?"`), false, ""},
+		{interruptRowText("a", "2026-10-13T10:07:00Z", `[{"type":"text","text":"[Request interrupted by user]"},{"type":"text","text":"more"}]`), false, ""},
+		{interruptRowText("a", "2026-10-13T10:07:00Z", `[{"type":"tool_result","content":"[Request interrupted by user]"}]`), false, ""},
+		{`{"type":"assistant","message":{"content":"[Request interrupted by user]"}}`, false, ""},
+		{`{"type":"user","message":{"content":"[Request interrupted by user]"`, false, ""},
+		{interruptRowText("a", "2026-10-13T10:07:00Z", `"hello"`), false, ""},
+	} {
+		if got, ts := interruptRow([]byte(c.line)); got != c.want || ts != c.ts {
+			t.Errorf("interruptRow(%s) = %v %q", c.line, got, ts)
+		}
+	}
+}
+
+func TestSubagentQueuedPromptStillGuesses(t *testing.T) {
+	dir, subs := subagentsFixture(t)
+	// A prompt typed while the agent works is queued (enqueue, then
+	// dequeue) with no task-notification: it says nothing of subagents, so
+	// a quiet one is still guessed done.
+	typed := `{"type":"queue-operation","operation":"enqueue","timestamp":"2026-10-13T10:01:00.000Z","sessionId":"` + testSessionID + `","content":"also check the tests"}` + "\n" +
+		`{"type":"queue-operation","operation":"dequeue","timestamp":"2026-10-13T10:01:05.000Z","sessionId":"` + testSessionID + `"}` + "\n"
+	if err := os.WriteFile(filepath.Join(filepath.Dir(filepath.Dir(subs)), testSessionID+".jsonl"), []byte(lines(0, 2)+typed+lines(2, 3)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	mux, a := subagentsServer(t, claudeSession(dir))
+	res, _ := getSubagents(t, mux)
+	if n := nodeByID(res.Nodes, "aaa2"); n.Status != "running" || n.StatusGuessed {
+		t.Errorf("a recent subagent = %+v", n)
+	}
+	if ss := a.subagentState.session(testSessionID + "\x00" + dir); ss.sawQueue {
+		t.Error("a typed prompt's queue rows counted as subagent ends")
+	}
+	setMtime(t, subs, subagentGuessIdle+time.Minute)
+	res, _ = getSubagents(t, mux)
+	if n := nodeByID(res.Nodes, "aaa2"); n.Status != "done" || !n.StatusGuessed {
+		t.Errorf("aaa2 = %+v", n)
+	}
+}

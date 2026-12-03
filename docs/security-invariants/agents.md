@@ -201,13 +201,17 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   `agentForwardMax` behind), so the whole file is never read again; only the first 64 KiB of a line is
   kept, matched by pattern, never decoded. A subagent's own file is read for its first line (1 MiB at
   most) and its last 256 KiB, and a meta file is read, again only when its size or mtime changed;
-  every file is opened nonblocking. The overview reads only the new transcript rows, the listing and
-  the meta files of subagents with no end (the same checks and cache). A meta file's
+  every file is opened nonblocking. The overview reads only the new transcript rows, the listing, and
+  the meta files and file tails of subagents with no end (the same checks and cache). A meta file's
   `stoppedByUser: true` (Claude Code's stop of background agents, which writes no end row) ends the
   subagent at the meta file's mtime unless an end row comes later or its file is written more than
   30 s after it. Its `finished: true` (Claude Code's end of any subagent, a foreground one included,
   which writes no end row) marks it done at that mtime unless an end row says otherwise or its file
-  is written more than 30 s after it.
+  is written more than 30 s after it. A last complete line of its own file that is a user row whose
+  only text starts with `[Request interrupted by user` (Claude Code's interruption of a foreground
+  subagent, which writes neither an end row nor a meta file) stops it at that row's timestamp until a
+  later line comes. Only a `queue-operation` row with a `<task-notification>` counts as the transcript
+  reporting ends; without one in a read from its start, a subagent quiet 10 min is guessed done.
   OpenCode (`server/agent_opencode_subagents.go`): only through the service (see OpenCode service
   client), never a file: the children of the pane's own session (`GET /api/session?parentID=<id>`,
   the id checked as the pane's session is, at most 200 in all) and their children, no deeper; a

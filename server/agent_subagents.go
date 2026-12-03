@@ -38,7 +38,11 @@ import (
 // meta file with "stoppedByUser": true instead. A subagent run in the
 // foreground (requestShape "foreground") writes no task-notification
 // either: Claude Code (2.1.332) rewrites its meta file with "finished": true
-// when it ends, as it does a background one's.
+// when it ends, as it does a background one's. When the user interrupts a
+// foreground subagent (Esc), Claude Code (2.1.333) rewrites nothing: the
+// last row of its own file is then a user row whose text is
+// "[Request interrupted by user]" (or "... for tool use]"), which stops it
+// at that row's time unless a later row says it went on.
 
 const (
 	// subagentsTTL: every client polling a tree shares one read.
@@ -51,8 +55,8 @@ const (
 	// or tool name are sent.
 	subagentDescMax = 200
 	subagentNameMax = 64
-	// subagentGuessIdle: when the transcript cannot tell (no queue-operation
-	// row in what was read), a subagent whose file has not changed for this
+	// subagentGuessIdle: when the transcript cannot tell (no
+	// task-notification row in what was read), a subagent whose file has not changed for this
 	// long is taken as done.
 	subagentGuessIdle = 10 * time.Minute
 	// subagentMetaMax bytes of a meta file are read; subagentHeadMax of a
@@ -80,8 +84,8 @@ var (
 
 // subagentNode is one subagent. Status is running until the transcript
 // reports its end: done when that status is completed, stopped when it is
-// killed or stopped (or the user stopped it, see userStopped), error
-// otherwise; or until its meta file says it finished (metaFinished): done.
+// killed or stopped (or the user stopped it, see userStopped, or
+// interrupted it, see subagentTail.interrupted), error otherwise; or until its meta file says it finished (metaFinished): done.
 // StatusGuessed: done is a guess from the file's age (subagentGuessIdle).
 // Tokens is the size of its last request: the prompt and the reply, as
 // Claude Code counts a subagent's tokens. Depth is 1 for a subagent of the
@@ -175,7 +179,9 @@ type subagentSession struct {
 	mu    sync.Mutex
 	asked time.Time
 	// file is the identity of the transcript read up to offset; covered:
-	// that read began at its start. sawQueue: a queue-operation row was in it.
+	// that read began at its start. sawQueue: a queue-operation row carrying
+	// a task-notification was in it (a prompt typed while the agent works is
+	// queued too, and says nothing of subagents).
 	file     string
 	offset   int64
 	covered  bool
@@ -196,10 +202,13 @@ type subagentFile struct {
 }
 
 // subagentTail is what the end of a subagent's file says: the last tool it
-// called and the tokens of its last request.
+// called and the tokens of its last request; interrupted: its last row is the
+// user's interruption, at interruptedTS ("" when that row has no time).
 type subagentTail struct {
-	lastTool string
-	tokens   int64
+	lastTool      string
+	tokens        int64
+	interrupted   bool
+	interruptedTS string
 }
 
 func newSubagentStore(now func() time.Time) *subagentStore {
@@ -295,8 +304,8 @@ func claudeSessionDir(s AgentSession) (root, proj, path string, err error) {
 }
 
 // runningWrite is the newest mtime, as listed, of the subagent files whose
-// subagent has not ended (and is not guessed to have, nor stopped by the
-// user, nor marked finished in its meta file).
+// subagent has not ended (and is not guessed to have, nor stopped or
+// interrupted by the user, nor marked finished in its meta file).
 func (ss *subagentSession) runningWrite(dir *os.Root, now time.Time) time.Time {
 	var last time.Time
 	listed := map[string]bool{}
@@ -328,6 +337,9 @@ func (ss *subagentSession) runningWrite(dir *os.Root, now time.Time) time.Time {
 				continue
 			}
 		}
+		if sf, ok := ss.readFile(dir, id, e); ok && sf.interrupted {
+			continue
+		}
 		if fi.ModTime().After(last) {
 			last = fi.ModTime()
 		}
@@ -343,11 +355,16 @@ func (ss *subagentSession) runningWrite(dir *os.Root, now time.Time) time.Time {
 			delete(ss.metas, id)
 		}
 	}
+	for id := range ss.files {
+		if logs[id] == nil {
+			delete(ss.files, id)
+		}
+	}
 	return last
 }
 
-// guessDone: the transcript cannot tell (no queue-operation row in what was
-// read, or the read did not start at its beginning), and a subagent whose
+// guessDone: the transcript cannot tell (no task-notification row in what
+// was read, or the read did not start at its beginning), and a subagent whose
 // file last changed at changed has been quiet for subagentGuessIdle.
 func (ss *subagentSession) guessDone(changed, now time.Time) bool {
 	return (!ss.covered || !ss.sawQueue) && !changed.IsZero() && now.Sub(changed) >= subagentGuessIdle
@@ -480,7 +497,8 @@ func (ss *subagentSession) scanRange(f *os.File, start, end int64) int64 {
 			partial = false
 			continue
 		}
-		if bytes.Contains(line, []byte(`"type":"queue-operation"`)) {
+		if bytes.Contains(line, []byte(`"type":"queue-operation"`)) &&
+			bytes.Contains(line, []byte("<task-notification>")) {
 			ss.sawQueue = true
 			ss.addEnd(line)
 		}
@@ -625,6 +643,8 @@ func (ss *subagentSession) tree(dir *os.Root, now time.Time) subagentsResponse {
 			n.Status, n.EndTS = "stopped", f.metaTime.UTC().Format(activityTimeFormat)
 		case ok:
 			n.Status, n.EndTS = endStatus(end.status), end.ts
+		case f.hasFile && f.file.interrupted:
+			n.Status, n.EndTS = "stopped", f.file.interruptedTS
 		case f.metaOK && metaFinished(f.m, f.metaTime, changed):
 			n.Status, n.EndTS = "done", f.metaTime.UTC().Format(activityTimeFormat)
 		case ss.guessDone(changed, now):
@@ -719,7 +739,8 @@ func (ss *subagentSession) readMeta(dir *os.Root, id string, e fs.DirEntry) (sub
 
 // readFile returns what is known of a subagent's file, read again only
 // when its size or mtime changed: its start (the first line's time, read
-// once), the last tool it called and its tokens.
+// once), the last tool it called, its tokens and whether the user
+// interrupted it.
 func (ss *subagentSession) readFile(dir *os.Root, id string, e fs.DirEntry) (subagentFile, bool) {
 	f, fi, ok := openPlainFile(dir, e)
 	if !ok {
@@ -742,6 +763,7 @@ func (ss *subagentSession) readFile(dir *os.Root, id string, e fs.DirEntry) (sub
 	if tail.tokens > 0 {
 		v.tokens = tail.tokens
 	}
+	v.interrupted, v.interruptedTS = tail.interrupted, tail.interruptedTS
 	ss.files[id] = v
 	return v, true
 }
@@ -802,7 +824,8 @@ func firstLineTime(f *os.File) time.Time {
 // subagentTailRead bytes for the name of the last tool called and the tokens
 // of the last request: its whole prompt (input, cache read and cache write)
 // and its reply. Claude Code writes an error or an interruption as a row of
-// model <synthetic> with zero usage, which is no request.
+// model <synthetic> with zero usage, which is no request. Whether the last
+// complete line is the user's interruption is read too.
 func readSubagentTail(f *os.File, size int64) subagentTail {
 	var tail subagentTail
 	start := max(0, size-subagentTailRead)
@@ -818,7 +841,11 @@ func readSubagentTail(f *os.File, size int64) subagentTail {
 		b = b[i+1:]
 	}
 	for line := range bytes.Lines(b) {
-		if !bytes.HasSuffix(line, []byte("\n")) || !bytes.Contains(line, []byte(`"assistant"`)) {
+		if !bytes.HasSuffix(line, []byte("\n")) {
+			continue
+		}
+		tail.interrupted, tail.interruptedTS = interruptRow(line)
+		if !bytes.Contains(line, []byte(`"assistant"`)) {
 			continue
 		}
 		var row struct {
@@ -850,6 +877,44 @@ func readSubagentTail(f *os.File, size int64) subagentTail {
 		}
 	}
 	return tail
+}
+
+// subagentInterrupt starts the text Claude Code writes as a user row when the
+// user interrupts the agent: "[Request interrupted by user]", or
+// "[Request interrupted by user for tool use]" during a tool call.
+const subagentInterrupt = "[Request interrupted by user"
+
+// interruptRow says whether line is a user row whose only text is the
+// user's interruption, and its time ("" when it has none).
+func interruptRow(line []byte) (bool, string) {
+	if !bytes.Contains(line, []byte(subagentInterrupt)) {
+		return false, ""
+	}
+	var row struct {
+		Type      string `json:"type"`
+		Timestamp string `json:"timestamp"`
+		Message   struct {
+			Content json.RawMessage `json:"content"`
+		} `json:"message"`
+	}
+	if json.Unmarshal(line, &row) != nil || row.Type != "user" {
+		return false, ""
+	}
+	var text string
+	if json.Unmarshal(row.Message.Content, &text) != nil {
+		var parts []struct {
+			Type string `json:"type"`
+			Text string `json:"text"`
+		}
+		if json.Unmarshal(row.Message.Content, &parts) != nil || len(parts) != 1 || parts[0].Type != "text" {
+			return false, ""
+		}
+		text = parts[0].Text
+	}
+	if !strings.HasPrefix(text, subagentInterrupt) {
+		return false, ""
+	}
+	return true, normalizeTS(row.Timestamp)
 }
 
 // collapseSpace is s with every run of white space made one space.

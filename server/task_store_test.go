@@ -417,6 +417,13 @@ func TestTaskStoreWriteFails(t *testing.T) {
 
 // Two processes writing at once lose nothing.
 func TestTaskStoreConcurrentWrites(t *testing.T) {
+	// The lock is polled, so one store can take it again and again while the
+	// other sleeps between tries: on a slow runner its wait can pass the 2 s
+	// a write normally allows (errTasksBusy, by design). This test is about
+	// losing nothing, not about how long a write waits.
+	old := tasksLockWait
+	tasksLockWait = time.Minute
+	t.Cleanup(func() { tasksLockWait = old })
 	dir := t.TempDir()
 	stores := []*taskStore{newTestTaskStore(t, dir), newTestTaskStore(t, dir)}
 	var wg sync.WaitGroup
