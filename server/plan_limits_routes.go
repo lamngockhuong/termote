@@ -55,7 +55,8 @@ func planFromBrowser(w http.ResponseWriter, r *http.Request) bool {
 }
 
 // planMayChange: the client may turn plan limits on or off, and sees the
-// paths: a full one, and through another termote a signed-in browser there.
+// paths and the accounts' emails: a full one, and through another termote a
+// browser signed in there.
 func planMayChange(r *http.Request) bool {
 	if isViewOnly(r) {
 		return false

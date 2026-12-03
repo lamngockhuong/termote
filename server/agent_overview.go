@@ -166,8 +166,9 @@ func (a *agentAPI) handleOverview(w http.ResponseWriter, r *http.Request) {
 	}
 	viewOnly := isViewOnly(r)
 	// A view-only client never gets an account's email, here or through
-	// another termote; a full one there gets it as one here does.
-	noEmail := viewOnly
+	// another termote; through another termote a full one gets it only from
+	// a browser signed in there, as plan limits' changes take (planMayChange).
+	noEmail := viewOnly || !planMayChange(r)
 	// ?limits=1: the client shows plan limits, so the reads that are due
 	// may start; any other read gets only what is kept.
 	ask := r.URL.Query().Get("limits") == "1"

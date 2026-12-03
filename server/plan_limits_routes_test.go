@@ -177,8 +177,9 @@ func asBridge(req *http.Request, r role, origin string) *http.Request {
 	return req.WithContext(withAuth(req.Context(), authInfo{Kind: authMachine, Role: r, OriginAuth: origin}))
 }
 
-// Another termote's full client gets the emails as one here does; its
-// view-only one never does.
+// Another termote's full client gets the emails only from a browser signed
+// in there; its view role, its CLI, Basic auth, a server without sign-in
+// there and an older termote naming no origin never do.
 func TestOverviewEmailOverTheBridge(t *testing.T) {
 	f := newPlanFixture(t)
 	f.p.setConsent(true, nil)
@@ -191,7 +192,8 @@ func TestOverviewEmailOverTheBridge(t *testing.T) {
 		r      role
 		origin string
 		want   bool
-	}{{roleView, "password", false}, {roleView, "device", false}, {roleFull, "password", true}, {roleFull, "device", true}, {roleFull, "socket", true}} {
+	}{{roleView, "password", false}, {roleView, "device", false}, {roleFull, "password", true}, {roleFull, "device", true},
+		{roleFull, "socket", false}, {roleFull, "basic", false}, {roleFull, "none", false}, {roleFull, "", false}} {
 		rec := serve(http.HandlerFunc(a.handleOverview), asBridge(apiRequest(http.MethodGet, "/api/mux/overview", ""), c.r, c.origin))
 		if got := strings.Contains(rec.Body.String(), "@example.test"); got != c.want {
 			t.Errorf("%s:%s over the bridge: email %v: %s", c.r, c.origin, got, rec.Body)
