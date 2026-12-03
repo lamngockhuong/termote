@@ -246,8 +246,11 @@ export function OverviewJobs({
     setSelectedId(job.id)
     if (wide) onCloseActivity?.()
   }
+  // scroll-mt-7: a card scrolled to, or its button focused, stops below its
+  // column's sticky heading (h-7), never under it. On the button too: a
+  // margin counts only on the element brought into view
   const card = (job: Job) => (
-    <li key={job.id}>
+    <li key={job.id} className="scroll-mt-7 **:scroll-mt-7">
       <JobCard
         job={job}
         now={now}
@@ -273,7 +276,11 @@ export function OverviewJobs({
     empty?: string,
   ) => (
     <div key={group} className="flex min-w-0 flex-col gap-2">
-      <h4 className="m-0 flex items-center gap-1.5 text-[12px] font-semibold text-fg-muted">
+      {/* Stays at the top of the overview's scroller while its column is on
+        screen. -top-3 cancels that scroller's py-3 (overview-screen.tsx),
+        which a sticky box keeps clear of: the cards would show through the
+        gap above it. bg-bg is the overview's own, in every theme */}
+      <h4 className="sticky -top-3 z-10 m-0 flex h-7 shrink-0 items-center gap-1.5 bg-bg text-[12px] font-semibold text-fg-muted">
         <span
           aria-hidden="true"
           className={`size-2 shrink-0 rounded-full ${GROUP_DOT[group]}`}
@@ -459,7 +466,9 @@ export function OverviewJobs({
         )}
         {open > 0 && (
           <>
-            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] items-start gap-3.5">
+            {/* Columns stretch to their row: side by side, each heading stays
+              while the row's longest column scrolls by */}
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] gap-3.5">
               {column(
                 'waiting',
                 t('jobs.group.waiting', { count: jobGroups.waiting.length }),
