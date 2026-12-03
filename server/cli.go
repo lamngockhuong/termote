@@ -524,7 +524,7 @@ Commands:
                        in the PWA under Worktrees > Setup)
   agents <cmd>         The coding agents in the panes, for an agent that coordinates them
                        (native only): list, read, send, wait, answer, stop, diff, start,
-                       jobs [--ready], job add|show|set [--pr <n>]|ci [--refresh] [--send],
+                       jobs [--ready], job add|show|set [--pr <n>]|ci [--refresh] [--send] [--send-review],
                        job add|set [--priority] [--after <job>] [--no-after <job>]
                        [--workspace] [--no-workspace] (the order and workspace of a job),
                        job finish <id> [--close] [--remove-worktree] [--close-tabs <key>,...]

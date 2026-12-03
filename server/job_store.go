@@ -400,6 +400,7 @@ func (j job) clone() job {
 	j.Grants = slices.Clone(j.Grants)
 	for i := range j.Grants {
 		j.Grants[i].Uses = slices.Clone(j.Grants[i].Uses)
+		j.Grants[i].Bots = slices.Clone(j.Grants[i].Bots)
 	}
 	return j
 }

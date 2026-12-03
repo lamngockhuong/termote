@@ -213,6 +213,7 @@ termote agents job finish <id> --close --remove-worktree --close-tabs <key>,<key
 termote agents answer <pane> --delegated       # Yes, this once, under the user's grant; 9: no grant covers it
 termote agents job ci <id> [--refresh]          # the job's pull requests and their checks, as the server's gh read them
 termote agents job ci <id> --send               # after the user says so: the failed checks to its agent; 10: none failed, 11: agent gone
+termote agents job ci <id> --send-review        # after the user says so: the new reviews' count to its agent; 10: none, 11: agent gone
 termote agents job set <id> --pr <number>       # attach a pull request of another branch (--no-pr <number> detaches)
 termote agents ask add --text 'Merge PR #12 now?' --choice Yes --choice Later --job <id>   # prints Q3 (needs self)
 termote agents ask list                        # your questions still open, by id (--all: answered ones too)
@@ -279,8 +280,15 @@ container): those of the job's branch, and any you attach with `job set <id> --p
 `job ci <id>` lists them, their failed checks and when they were read; `--refresh` reads them again
 first. termote never opens, merges or closes a pull request: the agent pushes and opens it.
 `job ci <id> --send` sends the agent the numbers and the failed checks' names only (it reads the
-logs with `gh pr checks` and `gh run view --log-failed` itself); ask the user before you send. When
-every pull request is merged or closed, tell the user, who sets the job `done`.
+logs with `gh pr checks` and `gh run view --log-failed` itself); ask the user before you send.
+`job ci <id>` also shows how many reviews each pull request has on its latest commit (those asking
+for changes or commenting) and how many count: their author has a say in the repository, or is a
+review bot the user picked. It never prints who wrote one. `job ci <id> --send-review` sends the
+agent the pull requests' numbers, how many reviews each and the `gh` commands to read them, never a
+review's text (the agent reads them with `gh pr view <n> --comments` itself); ask the user before you
+send. The user may instead let the server send failed checks or new reviews on its own, with a grant
+given in the PWA only. When every pull request is merged or closed, tell the user, who sets the job
+`done`.
 
 Keep a mark for each pane you wait on: `send` and `start` print the pane with its own
 (`<pane>@<seq>`), `wait` prints a `next:` line with each pane it did not report and its mark, and

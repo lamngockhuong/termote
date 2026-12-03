@@ -46,7 +46,9 @@ type pushEvent struct {
 	// the machine poll); empty for this server's own.
 	MachineID string `json:"machineId,omitempty"`
 	// JobID: the job of kind "job_review" (its agent's work is ready for
-	// the user to look at); the service worker reads its title itself.
+	// the user to look at), "job_ci_failed", "job_merged" or
+	// "job_pr_review" (a pull request of the job has a new review); the
+	// service worker reads its title itself.
 	JobID string `json:"jobId,omitempty"`
 	// Worked: for kind "done", how long the agent worked (ms) before the
 	// turn ended, nil when unknown (workedMs). It picks the subscriptions
@@ -201,6 +203,15 @@ func (w *pushWatcher) notifyJobCIFailed(id string) {
 		return
 	}
 	w.enqueue(pushEvent{Kind: "job_ci_failed", JobID: id})
+}
+
+// notifyJobPRReview queues the push saying a pull request of job id has a
+// new review: its id only, never a login or a review's text.
+func (w *pushWatcher) notifyJobPRReview(id string) {
+	if !w.store.anySendable() {
+		return
+	}
+	w.enqueue(pushEvent{Kind: "job_pr_review", JobID: id})
 }
 
 // notifyJobMerged queues the push saying every pull request of job id

@@ -43,7 +43,7 @@ const (
 	jobAddUsage    = "usage: termote agents job add --title <title> [--pane <pane>] [--note <text | ->] [--priority high|normal|low] [--after <job>]... [--workspace <id | name>] [--json]"
 	jobShowUsage   = "usage: termote agents job show <id> [--json]"
 	jobSetUsage    = "usage: termote agents job set <id> [--state active|review|done|failed|abandoned] [--title <title>] [--note <text | ->] [--pane <pane>] [--pr <number>]... [--no-pr <number>]... [--priority high|normal|low] [--after <job>]... [--no-after <job>]... [--workspace <id | name> | --no-workspace]"
-	jobCIUsage     = "usage: termote agents job ci <id> [--refresh] [--send] [--json]"
+	jobCIUsage     = "usage: termote agents job ci <id> [--refresh] [--send | --send-review] [--json]"
 	jobRemoveUsage = "usage: termote agents job remove <id>"
 	jobsPruneUsage = "usage: termote agents jobs prune [--older-than <duration>] [--dry-run] [--json]"
 	waitJobUsage   = "usage: termote agents wait --job <id>... [--timeout <duration>]"
@@ -360,6 +360,9 @@ func (c *cli) agentsJobs(args []string) error {
 		if list == nil {
 			list = []jobView{}
 		}
+		for i := range list {
+			list[i] = list[i].withoutLogins()
+		}
 		return writeJSON(c.out, map[string]any{"jobs": list})
 	}
 	filter := "unfinished jobs"
@@ -544,7 +547,7 @@ func (c *cli) agentsJobAdd(args []string) error {
 		return err
 	}
 	if asJSON {
-		return writeJSON(c.out, j)
+		return writeJSON(c.out, j.withoutLogins())
 	}
 	c.infof("Added job %s: %s (%s)", plainText(j.ID), plainText(j.Title), jobOrderText(j))
 	return nil
@@ -591,7 +594,7 @@ func (c *cli) agentsJobShow(args []string) error {
 		return fmt.Errorf("no job %s; see: termote agents jobs --all", plainText(pos[0]))
 	}
 	if asJSON {
-		return writeJSON(c.out, j)
+		return writeJSON(c.out, j.withoutLogins())
 	}
 	fmt.Fprintf(c.out, "Job %s: %s\n", plainText(j.ID), plainText(j.Title))
 	fmt.Fprintf(c.out, "State: %s; made by %s %s\n", plainText(j.State), plainText(j.CreatedBy), sinceText(j.Created.Format(time.RFC3339)))

@@ -257,3 +257,274 @@ func TestJobCISendOverBridge(t *testing.T) {
 		t.Errorf("pasted %q, audit\n%s", jt.f.pasted, logs)
 	}
 }
+
+func TestReviewMessage(t *testing.T) {
+	prs := []jobPR{
+		{Number: 15, Repo: "github.com/up/r", State: prOpen, Reviews: []jobReview{{ID: "c", Author: "evil-login"}}},
+		{Number: 12, Repo: "github.com/o/r", State: prOpen, Reviews: []jobReview{{ID: "a", Trusted: true, Author: "alice"}, {ID: "b", Trusted: true, Author: "bob"}}},
+	}
+	want := `New review on PR #15 (1 review); PR #12 (2 reviews). Read them with gh pr view 15 --repo github.com/up/r --comments and ` +
+		`gh api repos/up/r/pulls/15/comments; gh pr view 12 --comments and gh api repos/o/r/pulls/12/comments. Address them and push.`
+	got := reviewMessage(prs, reviewKey(prs, nil, true), "github.com/o/r")
+	if got != want {
+		t.Errorf("message\n got %s\nwant %s", got, want)
+	}
+	for _, s := range []string{"alice", "bob", "evil", "@a", "@c"} {
+		if strings.Contains(got, s) {
+			t.Errorf("message names %q", s)
+		}
+	}
+	// Another repository's pull request of the same number is not named.
+	same := append(prs, jobPR{Number: 12, Repo: "github.com/x/r", State: prOpen, Foreign: true})
+	if got := reviewMessage(same, reviewKey(prs, nil, true), "github.com/o/r"); got != want {
+		t.Errorf("same number\n got %s", got)
+	}
+	// Another host: gh api is told it.
+	ghe := []jobPR{{Number: 3, Repo: "ghe.example.com/o/r", State: prOpen, Reviews: []jobReview{{ID: "a", Trusted: true}}}}
+	if got := reviewMessage(ghe, reviewKey(ghe, nil, false), "ghe.example.com/o/r"); !strings.Contains(got, "gh api --hostname ghe.example.com repos/o/r/pulls/3/comments") {
+		t.Errorf("ghe %s", got)
+	}
+	// Up to ciMessagePRs pull requests are named.
+	var many []jobPR
+	for n := 1; n <= 5; n++ {
+		many = append(many, jobPR{Number: n, Repo: "github.com/o/r", State: prOpen, Reviews: []jobReview{{ID: "x", Trusted: true}}})
+	}
+	if got := reviewMessage(many, reviewKey(many, nil, false), "github.com/o/r"); !strings.Contains(got, "PR #3 (1 review); 2 more pull requests.") {
+		t.Errorf("many %s", got)
+	}
+	if reviewMessage(prs, "", "github.com/o/r") != "" {
+		t.Error("message without a review")
+	}
+}
+
+// setReviews gives the job's pull request #12 these reviews.
+func setReviews(t *testing.T, jt *jobsTest, id string, reviews ...jobReview) {
+	t.Helper()
+	_, _, err := jt.agent.jobs.setJobCI(id, func(j *job) bool {
+		j.CI.PRs[0].Checks, j.CI.PRs[0].Failing, j.CI.PRs[0].Reviews = ciPass, nil, reviews
+		return true
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestJobReviewGrant(t *testing.T) {
+	jt, id := newCISendTest(t)
+	gpath := "/api/mux/jobs/" + id + "/grants"
+	logs := captureLog(t)
+	for _, c := range []struct {
+		in   map[string]any
+		code int
+	}{
+		{map[string]any{"kind": "review", "bots": []string{"bad login"}}, http.StatusBadRequest},
+		{map[string]any{"kind": "review", "bots": []string{"x[bot]x"}}, http.StatusBadRequest},
+		{map[string]any{"kind": "review", "bots": []string{strings.Repeat("a", 40)}}, http.StatusBadRequest},
+		{map[string]any{"kind": "review", "prefix": "git"}, http.StatusBadRequest},
+		{map[string]any{"kind": "ci", "bots": []string{"a"}}, http.StatusBadRequest},
+		{map[string]any{"kind": "bash", "prefix": "git status", "bots": []string{"a"}}, http.StatusBadRequest},
+		{map[string]any{"kind": "review", "bots": []string{"b1", "b2", "b3", "b4", "b5", "b6", "b7", "b8", "b9", "b10", "b11"}}, http.StatusBadRequest},
+	} {
+		if code, out := jt.do("full", http.MethodPost, gpath, c.in); code != c.code || out["code"] != "grant_invalid" {
+			t.Errorf("%v = %d %v", c.in, code, out)
+		}
+	}
+	if code, out := jt.do("socket", http.MethodPost, gpath, map[string]any{"kind": "review"}); code != http.StatusForbidden || out["code"] != "grant_pwa_only" {
+		t.Errorf("review grant from the CLI = %d %v", code, out)
+	}
+	code, out := jt.do("full", http.MethodPost, gpath, map[string]any{"kind": "review",
+		"bots": []string{"copilot-pull-request-reviewer", "Copilot-Pull-Request-Reviewer", " coderabbitai[bot] "}})
+	if code != http.StatusCreated {
+		t.Fatalf("grant = %d %v", code, out)
+	}
+	j, _ := jt.agent.jobs.job(id)
+	g := reviewGrant(&j, time.Now())
+	if g == nil || len(g.Bots) != 2 || g.Bots[1] != "coderabbitai[bot]" || j.Events[len(j.Events)-1].Text != "send new reviews to the agent (up to 3 times)" {
+		t.Fatalf("grant %+v, event %+v", g, j.Events[len(j.Events)-1])
+	}
+	if !strings.Contains(logs.String(), `kind="review" bots="2"`) || strings.Contains(logs.String(), "coderabbit") {
+		t.Errorf("audit\n%s", logs)
+	}
+	// A ci grant beside it stays; a new review grant replaces the old one.
+	jt.do("full", http.MethodPost, gpath, map[string]any{"kind": "ci"})
+	jt.do("full", http.MethodPost, gpath, map[string]any{"kind": "review"})
+	j, _ = jt.agent.jobs.job(id)
+	if g2 := reviewGrant(&j, time.Now()); g2 == nil || g2.ID == g.ID || len(g2.Bots) != 0 || ciGrant(&j, time.Now()) == nil {
+		t.Errorf("after a new grant %+v", j.Grants)
+	}
+	if !strings.Contains(logs.String(), `audit: grant_revoked grant="`+g.ID+`" job="`+id+`" reason="replaced"`) {
+		t.Errorf("replaced audit\n%s", logs)
+	}
+	// The review grant answers no dialog.
+	for _, kind := range []string{"bash", "edit"} {
+		if got := jt.agent.grantsFor(snapPane{}, AgentSession{}, kind); len(got) != 0 {
+			t.Errorf("review grant used for a dialog: %+v", got)
+		}
+	}
+}
+
+func TestJobReviewAutoSend(t *testing.T) {
+	jt, id := newCISendTest(t)
+	ctx := context.Background()
+	p := jt.agent.ci
+	logs := captureLog(t)
+	auto := func() {
+		j, _ := jt.agent.jobs.job(id)
+		p.autoSend(ctx, j)
+	}
+	setReviews(t, jt, id, jobReview{ID: "R1", State: reviewChanges, Trusted: true, Author: "alice"})
+	// No grant: nothing is sent on its own.
+	auto()
+	if len(jt.f.pasted) != 0 {
+		t.Fatal("sent without a grant")
+	}
+	if code, out := jt.do("full", http.MethodPost, "/api/mux/jobs/"+id+"/grants", map[string]any{"kind": "review", "bots": []string{"copilot-pull-request-reviewer"}}); code != http.StatusCreated {
+		t.Fatalf("grant = %d %v", code, out)
+	}
+	auto()
+	auto() // the same review: once
+	want := "New review on PR #12 (1 review). Read them with gh pr view 12 --comments and gh api repos/o/r/pulls/12/comments. Address them and push."
+	if len(jt.f.pasted) != 1 || jt.f.pasted[0] != want {
+		t.Fatalf("sent %q", jt.f.pasted)
+	}
+	j, _ := jt.agent.jobs.job(id)
+	if j.CI.ReviewSent != "review:12@R1" || j.Events[len(j.Events)-1].Text != "sent the reviews of #12 (auto)" ||
+		!strings.Contains(logs.String(), `audit: review_sent job="`+id+`" prs="#12" by="grant" grant="`) {
+		t.Errorf("recorded %+v %+v\n%s", j.CI, j.Events[len(j.Events)-1], logs)
+	}
+	// A restart (a new store) sends it no more.
+	store, err := newJobStore(jt.dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	jt.agent.jobs = store
+	auto()
+	// A contributor not among the bots: nothing; a bot of the grant: sent.
+	setReviews(t, jt, id, jobReview{ID: "R1", State: reviewChanges, Trusted: true, Author: "alice"},
+		jobReview{ID: "R2", State: reviewCommented, Author: "someone"})
+	auto()
+	if len(jt.f.pasted) != 1 {
+		t.Fatalf("sent a contributor's review: %q", jt.f.pasted)
+	}
+	setReviews(t, jt, id, jobReview{ID: "R3", State: reviewCommented, Author: "Copilot-Pull-Request-Reviewer"})
+	// A working agent waits, no round spent.
+	setPaneStatus(jt.f, "working")
+	jt.snapshot()
+	auto()
+	if j, _ = jt.agent.jobs.job(id); len(jt.f.pasted) != 1 || len(reviewGrant(&j, time.Now()).Uses) != 1 || reviewGrant(&j, time.Now()).Uses[0].Command != "12" {
+		t.Fatalf("sent to a working agent: %d", len(jt.f.pasted))
+	}
+	setPaneStatus(jt.f, "idle")
+	jt.snapshot()
+	auto()
+	if len(jt.f.pasted) != 2 {
+		t.Fatalf("bot review not sent: %q", jt.f.pasted)
+	}
+	// A foreign pull request is never sent; three rounds, then no more.
+	_, _, _ = jt.agent.jobs.setJobCI(id, func(j *job) bool {
+		j.CI.PRs = append(j.CI.PRs, jobPR{Number: 30, State: prOpen, Foreign: true, Reviews: []jobReview{{ID: "F", Trusted: true, Author: "x"}}})
+		return true
+	})
+	auto()
+	if len(jt.f.pasted) != 2 {
+		t.Fatalf("foreign review sent: %q", jt.f.pasted)
+	}
+	setReviews(t, jt, id, jobReview{ID: "R4", State: reviewChanges, Trusted: true, Author: "alice"})
+	auto()
+	setReviews(t, jt, id, jobReview{ID: "R5", State: reviewChanges, Trusted: true, Author: "alice"})
+	auto()
+	j, _ = jt.agent.jobs.job(id)
+	if g := reviewGrant(&j, time.Now()); len(jt.f.pasted) != 3 || g == nil || len(g.Uses) != maxCIRounds {
+		t.Errorf("rounds: sent %d, grant %+v", len(jt.f.pasted), g)
+	}
+	for _, s := range jt.f.pasted {
+		for _, bad := range []string{"alice", "opilot", "someone", "R1", "R3", "#30"} {
+			if strings.Contains(s, bad) {
+				t.Errorf("message names %q: %s", bad, s)
+			}
+		}
+	}
+}
+
+func TestJobReviewSendByHand(t *testing.T) {
+	jt, id := newCISendTest(t)
+	path := "/api/mux/jobs/" + id + "/ci"
+	logs := captureLog(t)
+	setReviews(t, jt, id)
+	if code, out := jt.do("full", http.MethodPost, path, map[string]any{"action": "send_review"}); code != http.StatusConflict || out["code"] != "review_nothing_new" {
+		t.Errorf("no review = %d %v", code, out)
+	}
+	setReviews(t, jt, id, jobReview{ID: "R1", State: reviewCommented, Author: "someone"})
+	for _, as := range []string{"view", "bridge-view:password"} {
+		if code, out := jt.do(as, http.MethodPost, path, map[string]any{"action": "send_review"}); code != http.StatusForbidden || out["code"] != "view_only" {
+			t.Errorf("%s send_review = %d %v", as, code, out)
+		}
+	}
+	// No grant needed, every review counts, no round spent.
+	code, out := jt.do("full", http.MethodPost, path, map[string]any{"action": "send_review"})
+	if code != http.StatusOK || out["queued"] != false || len(jt.f.pasted) != 1 || strings.Contains(jt.f.pasted[0], "someone") {
+		t.Fatalf("send_review = %d %v %q", code, out, jt.f.pasted)
+	}
+	j, _ := jt.agent.jobs.job(id)
+	if j.CI.ReviewSent != "review:12@R1" || j.Events[len(j.Events)-1].Text != "sent the reviews of #12" ||
+		!strings.Contains(logs.String(), `audit: review_sent job="`+id+`" prs="#12" by="session:s" via="session"`) {
+		t.Errorf("recorded %+v %+v\n%s", j.CI, j.Events[len(j.Events)-1], logs)
+	}
+	// From the CLI, under a review grant: still no round spent.
+	jt.do("full", http.MethodPost, "/api/mux/jobs/"+id+"/grants", map[string]any{"kind": "review"})
+	if code, out := jt.do("socket", http.MethodPost, path, map[string]any{"action": "send_review"}); code != http.StatusOK {
+		t.Fatalf("socket send_review = %d %v", code, out)
+	}
+	if j, _ = jt.agent.jobs.job(id); len(reviewGrant(&j, time.Now()).Uses) != 0 {
+		t.Errorf("a send by hand spent a round")
+	}
+	// A draft in the box: refused, and the mark is given back.
+	jt.agent.jobs.setJobCI(id, func(j *job) bool { j.CI.ReviewSent = ""; return true })
+	jt.f.mu.Lock()
+	jt.f.screen = boxScreen("half typed")
+	jt.f.mu.Unlock()
+	if _, _, err := jt.agent.sendJob(context.Background(), reviewSend, id, "u", "", false); err == nil {
+		t.Fatal("sent over a draft")
+	}
+	if j, _ = jt.agent.jobs.job(id); j.CI.ReviewSent != "" || j.Events[len(j.Events)-1].Kind != "review_failed_send" {
+		t.Errorf("after a refused send %+v %+v", j.CI, j.Events[len(j.Events)-1])
+	}
+}
+
+// Another termote's browser sends the reviews over the bridge, as it sends
+// the failed checks.
+func TestJobReviewSendOverBridge(t *testing.T) {
+	jt, id := newCISendTest(t)
+	setReviews(t, jt, id, jobReview{ID: "R1", State: reviewChanges, Trusted: true, Author: "alice"})
+	logs := captureLog(t)
+	if code, out := jt.do("bridge-full:device", http.MethodPost, "/api/mux/jobs/"+id+"/ci", map[string]any{"action": "send_review"}); code != http.StatusOK {
+		t.Fatalf("bridge send_review = %d %v", code, out)
+	}
+	if len(jt.f.pasted) != 1 || !strings.Contains(logs.String(), `audit: review_sent job="`+id+`" prs="#12" by="machine" via="machine:device"`) {
+		t.Errorf("pasted %q, audit\n%s", jt.f.pasted, logs)
+	}
+}
+
+// Failed checks and reviews new at once: the checks go first, the reviews
+// at a later read, the agent working on the checks.
+func TestJobReviewAfterCISend(t *testing.T) {
+	jt, id := newCISendTest(t)
+	ctx := context.Background()
+	gpath := "/api/mux/jobs/" + id + "/grants"
+	jt.do("full", http.MethodPost, gpath, map[string]any{"kind": "ci"})
+	jt.do("full", http.MethodPost, gpath, map[string]any{"kind": "review"})
+	jt.agent.jobs.setJobCI(id, func(j *job) bool {
+		j.CI.PRs[0].Reviews = []jobReview{{ID: "R1", State: reviewChanges, Trusted: true, Author: "alice"}}
+		return true
+	})
+	j, _ := jt.agent.jobs.job(id)
+	jt.agent.ci.autoSend(ctx, j)
+	if len(jt.f.pasted) != 1 || !strings.HasPrefix(jt.f.pasted[0], "CI failed") {
+		t.Fatalf("first pass %q", jt.f.pasted)
+	}
+	j, _ = jt.agent.jobs.job(id)
+	jt.agent.ci.autoSend(ctx, j)
+	if len(jt.f.pasted) != 2 || !strings.HasPrefix(jt.f.pasted[1], "New review") {
+		t.Errorf("second pass %q", jt.f.pasted)
+	}
+}

@@ -63,6 +63,9 @@ type ciPoller struct {
 	// or whose pull requests all merged or closed, after the write.
 	onFailed func(id string)
 	onMerged func(id string)
+	// onReviewed is told the id of a job whose pull requests have a review
+	// not pushed before, after the write.
+	onReviewed func(id string)
 	// afterRead runs after a read was written (the CI grant, job_ci_send.go).
 	afterRead func(ctx context.Context, j job)
 
@@ -85,6 +88,10 @@ type ciJobState struct {
 	sendKey   string
 	sendTries int
 	sendNext  time.Time
+	// reviewSendKey, reviewTries, reviewNext: the same for the reviews.
+	reviewSendKey string
+	reviewTries   int
+	reviewNext    time.Time
 	// sending: an automatic send of the job runs
 	sending bool
 }
@@ -310,7 +317,7 @@ func (p *ciPoller) read(ctx context.Context, id string) (job, error) {
 	if err == nil {
 		prs, err = p.pullRequests(ctx, j, t)
 	}
-	var pushFail, pushMerged bool
+	var pushFail, pushMerged, pushReview bool
 	saved, wrote, werr := p.a.jobs.setJobCI(id, func(j *job) bool {
 		before := j.CI.clone()
 		c := j.CI.clone()
@@ -340,6 +347,7 @@ func (p *ciPoller) read(ctx context.Context, id string) (job, error) {
 		// A pull request detached while gh ran stays detached.
 		c.PRs = slices.DeleteFunc(slices.Clone(prs), func(pr jobPR) bool { return pr.Pinned && !slices.Contains(c.Pins, pr.Number) })
 		pushFail, pushMerged = ciTransition(c, p.a.jobs, j)
+		pushReview = reviewTransition(c, p.a.jobs, j)
 		if reflect.DeepEqual(before, c) {
 			return false
 		}
@@ -361,6 +369,9 @@ func (p *ciPoller) read(ctx context.Context, id string) (job, error) {
 	}
 	if pushMerged && p.onMerged != nil {
 		p.onMerged(id)
+	}
+	if pushReview && p.onReviewed != nil {
+		p.onReviewed(id)
 	}
 	if err == nil && p.afterRead != nil {
 		p.sendAfter(ctx, saved)
@@ -418,6 +429,40 @@ func ciTransition(c *jobCI, s *jobStore, j *job) (fail, merged bool) {
 		c.Notified = ciNoneKey
 	}
 	return fail, merged
+}
+
+// reviewTransition moves c.ReviewNotified to the reviews c's pull requests
+// have now, whoever wrote them, and adds the job's history line; it says
+// whether to push. As with ciTransition, the first read only sets the mark.
+func reviewTransition(c *jobCI, s *jobStore, j *job) bool {
+	key := reviewKey(c.PRs, nil, true)
+	first := c.ReviewNotified == ""
+	if key == "" {
+		c.ReviewNotified = ciNoneKey
+		return false
+	}
+	gains := !first && reviewKeyGains(key, c.ReviewNotified)
+	if gains {
+		prs, _ := reviewKeyPRs(newReviews(key, c.ReviewNotified))
+		s.addEvent(j, "review", "new review on "+prs)
+	}
+	c.ReviewNotified = key
+	return gains
+}
+
+// newReviews is the part of key that before does not name, a key too.
+func newReviews(key, before string) string {
+	had := map[string]bool{}
+	for _, p := range strings.Split(strings.TrimPrefix(before, "review:"), ",") {
+		had[p] = true
+	}
+	var parts []string
+	for _, p := range strings.Split(strings.TrimPrefix(key, "review:"), ",") {
+		if !had[p] {
+			parts = append(parts, p)
+		}
+	}
+	return "review:" + strings.Join(parts, ",")
 }
 
 // ciFailText is "CI failed on #12: lint, e2e; #15: build".

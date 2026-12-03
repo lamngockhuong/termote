@@ -74,7 +74,9 @@ func TestAgentsJobFinish(t *testing.T) {
 		}
 	}
 
-	// A tab closed already, --json: the answer only on stdout.
+	// A tab closed already, --json: the answer only on stdout, without a
+	// reviewer's login.
+	done.CI = &jobCI{PRs: []jobPR{{Number: 12, State: prMerged, Reviews: []jobReview{{ID: "R1", State: reviewCommented, Author: "alice"}}}}}
 	s.set("POST /api/mux/jobs/j1/finish", jsonAnswer(jobFinishReply{Job: done, AlreadyClosed: true, JobUpdated: true}))
 	if err := finishRun(tc, "j1", "--close"); err != nil || !strings.Contains(tc.stdout.String(), "its tab was closed already; the job is done") {
 		t.Errorf("already: %v %s", err, tc.stdout)
@@ -83,7 +85,7 @@ func TestAgentsJobFinish(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out jobFinishReply
-	if err := json.Unmarshal(tc.stdout.Bytes(), &out); err != nil || !out.AlreadyClosed || out.Job.ID != "j1" {
+	if err := json.Unmarshal(tc.stdout.Bytes(), &out); err != nil || !out.AlreadyClosed || out.Job.ID != "j1" || strings.Contains(tc.stdout.String(), "alice") {
 		t.Errorf("json: %v %s", err, tc.stdout)
 	}
 	s.set("POST /api/mux/jobs/j1/finish", answer(http.StatusOK, `{"job":`))

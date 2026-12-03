@@ -25,6 +25,8 @@ const (
 	maxCIName = 100
 	// maxPRNumber bounds the number a client may attach.
 	maxPRNumber = 1_000_000_000
+	// maxJobReviews reviews are kept on a pull request, the newest first.
+	maxJobReviews = 20
 )
 
 // jobPR is one pull request of a job, as gh read it last.
@@ -50,7 +52,29 @@ type jobPR struct {
 	// Foreign: its head is not the job's pushed repo: shown, never sent to
 	// the agent without the user (its check names are someone else's).
 	Foreign bool `json:"foreign,omitempty"`
+	// Reviews: the reviews made at Head that ask for changes or comment,
+	// newest first (toJobReviews); never a review's text.
+	Reviews []jobReview `json:"reviews,omitempty"`
 }
+
+// jobReview is one review of a pull request, as the ledger keeps it.
+type jobReview struct {
+	// ID: GitHub's id of the review, in a narrow charset.
+	ID    string `json:"id"`
+	State string `json:"state"`
+	// Trusted: its author is the repository's owner, a member of its
+	// organization or a collaborator.
+	Trusted bool `json:"trusted"`
+	// Author: the author's login, in a narrow charset: shown in the PWA and
+	// matched against a review grant's bots, never sent to the agent.
+	Author string `json:"author"`
+}
+
+// The review states kept.
+const (
+	reviewChanges   = "changes_requested"
+	reviewCommented = "commented"
+)
 
 // The PR states and check results.
 const (
@@ -84,6 +108,11 @@ type jobCI struct {
 	Notified string `json:"notified,omitempty"`
 	// Sent: the failing set last sent to the agent (ciFailKey).
 	Sent string `json:"sent,omitempty"`
+	// ReviewNotified: the reviews last pushed (reviewKey of every author),
+	// so a restart never pushes them again.
+	ReviewNotified string `json:"reviewNotified,omitempty"`
+	// ReviewSent: the reviews last sent to the agent (reviewKey).
+	ReviewSent string `json:"reviewSent,omitempty"`
 }
 
 const ciMergedKey = "merged"
@@ -97,6 +126,7 @@ func (c *jobCI) clone() *jobCI {
 	n.PRs = slices.Clone(c.PRs)
 	for i := range n.PRs {
 		n.PRs[i].Failing = slices.Clone(c.PRs[i].Failing)
+		n.PRs[i].Reviews = slices.Clone(c.PRs[i].Reviews)
 	}
 	return &n
 }
@@ -121,21 +151,92 @@ func ciFailKey(prs []jobPR, foreign bool) string {
 // ciKeyGains: key names a failing pull request that before does not: the
 // failure is new (a subset, or the same set, is not).
 func ciKeyGains(key, before string) bool {
+	return keyGains(key, before, "fail:")
+}
+
+// keyGains: key, a list after prefix, names an item that before does not.
+func keyGains(key, before, prefix string) bool {
 	if key == "" {
 		return false
 	}
 	had := map[string]bool{}
-	if rest, ok := strings.CutPrefix(before, "fail:"); ok {
+	if rest, ok := strings.CutPrefix(before, prefix); ok {
 		for _, p := range strings.Split(rest, ",") {
 			had[p] = true
 		}
 	}
-	for _, p := range strings.Split(strings.TrimPrefix(key, "fail:"), ",") {
+	for _, p := range strings.Split(strings.TrimPrefix(key, prefix), ",") {
 		if !had[p] {
 			return true
 		}
 	}
 	return false
+}
+
+// reviewCounts: r is a review whose author has a say in the repository,
+// or one of bots (logins, any case).
+func reviewCounts(r jobReview, bots []string) bool {
+	return r.Trusted || slices.ContainsFunc(bots, func(b string) bool { return sameLogin(b, r.Author) })
+}
+
+// reviewKey names the reviews of the open pull requests of prs whose head
+// is the job's, "review:12@<id>,15@<id>", or "" when there is none: those
+// reviewCounts counts, or every one when all.
+func reviewKey(prs []jobPR, bots []string, all bool) string {
+	var parts []string
+	for _, p := range prs {
+		if p.State != prOpen || p.Foreign {
+			continue
+		}
+		for _, r := range p.Reviews {
+			if all || reviewCounts(r, bots) {
+				parts = append(parts, strconv.Itoa(p.Number)+"@"+r.ID)
+			}
+		}
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	slices.Sort(parts)
+	return "review:" + strings.Join(parts, ",")
+}
+
+// reviewKeyGains: key names a review that before does not.
+func reviewKeyGains(key, before string) bool {
+	return keyGains(key, before, "review:")
+}
+
+// reviewKeyPRs is "#12, #15" for the key "review:12@a,12@b,15@c", and how
+// many reviews each of them has, in that order.
+func reviewKeyPRs(key string) (string, []int) {
+	nums, counts := reviewKeyCounts(key)
+	var out []string
+	for _, n := range nums {
+		out = append(out, "#"+strconv.Itoa(n))
+	}
+	return strings.Join(out, ", "), counts
+}
+
+// reviewKeyCounts is the pull requests a review key names, and how many
+// reviews each.
+func reviewKeyCounts(key string) (nums, counts []int) {
+	rest, ok := strings.CutPrefix(key, "review:")
+	if !ok || rest == "" {
+		return nil, nil
+	}
+	for _, p := range strings.Split(rest, ",") {
+		s, _, _ := strings.Cut(p, "@")
+		n, err := strconv.Atoi(s)
+		if err != nil {
+			continue
+		}
+		if i := slices.Index(nums, n); i >= 0 {
+			counts[i]++
+			continue
+		}
+		nums, counts = append(nums, n), append(counts, 1)
+	}
+	return nums, counts
 }
 
 // jobCISummary is what a card shows, worked out by the server for every

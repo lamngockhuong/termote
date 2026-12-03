@@ -138,6 +138,7 @@ func (c *cli) agentsJobFinish(args []string) error {
 		fmt.Fprintf(c.errOut, "%s the job ledger was not updated: termote agents job set %s --state done\n", c.paint(ansiYellow, "[WARN]"), id)
 	}
 	if asJSON {
+		out.Job = out.Job.withoutLogins()
 		return writeJSON(c.out, out)
 	}
 	c.infof("Finished job %s: %s", id, finishedLine(out, j))

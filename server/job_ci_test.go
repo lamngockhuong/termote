@@ -64,7 +64,19 @@ func (ct *ciTest) worktreeJob(branch string) string {
 
 func ghPRJSON(n int, state, head, owner, created string, checks ...string) string {
 	return fmt.Sprintf(`{"number":%d,"state":%q,"url":"https://github.com/o/r/pull/%d","headRefOid":%q,"headRepository":{"name":"r"},`+
-		`"headRepositoryOwner":{"login":%q},"createdAt":%q,"statusCheckRollup":[%s]}`, n, state, n, strings.Repeat(head, 40), owner, created, strings.Join(checks, ","))
+		`"headRepositoryOwner":{"login":%q},"author":{"login":"pr-author"},"createdAt":%q,"statusCheckRollup":[%s]}`, n, state, n, strings.Repeat(head, 40), owner, created, strings.Join(checks, ","))
+}
+
+// withReviews adds reviews (ghReviewJSON) to a ghPRJSON pull request.
+func withReviews(pr string, reviews ...string) string {
+	return strings.TrimSuffix(pr, "}") + `,"reviews":[` + strings.Join(reviews, ",") + "]}"
+}
+
+// ghReviewJSON is a review as the --jq filter leaves it, made at the commit
+// whose hex digits are all head.
+func ghReviewJSON(id, state, assoc, login, head string) string {
+	return fmt.Sprintf(`{"id":%q,"state":%q,"authorAssociation":%q,"author":{"login":%q},"commit":{"oid":%q}}`,
+		id, state, assoc, login, strings.Repeat(head, 40))
 }
 
 func failCheck(name string) string {
@@ -187,13 +199,13 @@ func TestCIPollerDefaultBranchAndPins(t *testing.T) {
 	}
 	// A pull request attached by number is read on its own.
 	ct.agent.jobs.update(id, "", func(j *job) error { return applyPRPins(ct.agent.jobs, j, []int{7}, nil) })
-	ct.gh.reply("pr view 7 --repo=github.com/o/r --json="+ghPRFields, fakeGhReply{Out: ghPRJSON(7, "OPEN", "e", "x", ct.now(), failCheck("lint"))})
+	ct.gh.reply("pr view 7 --repo=github.com/o/r --json="+ghPRFields+" --jq="+ghPRViewJq, fakeGhReply{Out: ghPRJSON(7, "OPEN", "e", "x", ct.now(), failCheck("lint"))})
 	j := ct.read(id)
 	if len(j.CI.PRs) != 1 || !j.CI.PRs[0].Pinned || !j.CI.PRs[0].Foreign {
 		t.Errorf("pinned %+v", j.CI.PRs)
 	}
 	// Detached while gh runs: it stays detached.
-	ct.gh.reply("pr view 7 --repo=github.com/o/r --json="+ghPRFields, fakeGhReply{Out: ghPRJSON(7, "OPEN", "f", "x", ct.now()), SleepMS: 600})
+	ct.gh.reply("pr view 7 --repo=github.com/o/r --json="+ghPRFields+" --jq="+ghPRViewJq, fakeGhReply{Out: ghPRJSON(7, "OPEN", "f", "x", ct.now()), SleepMS: 600})
 	done := make(chan job)
 	go func() { j, _ := ct.p.read(context.Background(), id); done <- j }()
 	time.Sleep(200 * time.Millisecond)
@@ -305,7 +317,9 @@ func TestCIPollerPinReadFails(t *testing.T) {
 	ct := newCITest(t, "feat", "origin", "https://github.com/o/r.git")
 	id := ct.worktreeJob("feat")
 	ct.agent.jobs.update(id, "", func(j *job) error { return applyPRPins(ct.agent.jobs, j, []int{12, 99}, nil) })
-	view := func(n int) string { return fmt.Sprintf("pr view %d --repo=github.com/o/r --json=%s", n, ghPRFields) }
+	view := func(n int) string {
+		return fmt.Sprintf("pr view %d --repo=github.com/o/r --json=%s --jq=%s", n, ghPRFields, ghPRViewJq)
+	}
 	ct.list("feat")
 	ct.gh.reply(view(99), fakeGhReply{Err: "GraphQL: Could not resolve to a PullRequest with the number of 99.", Code: 1})
 	ct.gh.reply(view(12), fakeGhReply{Out: ghPRJSON(12, "OPEN", "a", "o", ct.now(), passCheck)})
@@ -455,5 +469,51 @@ func TestCIPollerSSHConfigHost(t *testing.T) {
 				t.Errorf("ssh asked %d times, want %d", asked, c.asked)
 			}
 		})
+	}
+}
+
+// A new review of a job's pull request, whoever wrote it, is pushed once:
+// not at the first read, not again after a restart, and with no more gh
+// calls per read than without reviews.
+func TestCIPollerReviewPush(t *testing.T) {
+	ct := newCITest(t, "feat", "origin", "https://github.com/o/r.git")
+	reviewed := atomic.Int32{}
+	ct.p.onReviewed = func(string) { reviewed.Add(1) }
+	id := ct.worktreeJob("feat")
+	pr := ghPRJSON(12, "OPEN", "a", "o", ct.now(), passCheck)
+	// A review already there at the first read: the mark only.
+	ct.list("feat", withReviews(pr, ghReviewJSON("R1", "COMMENTED", "CONTRIBUTOR", "someone", "a")))
+	j := ct.read(id)
+	if reviewed.Load() != 0 || j.CI.ReviewNotified != "review:12@R1" || len(j.CI.PRs[0].Reviews) != 1 {
+		t.Fatalf("first read pushed %d, %+v", reviewed.Load(), j.CI)
+	}
+	calls := ct.gh.callsOf("pr list")
+	ct.list("feat", withReviews(pr, ghReviewJSON("R1", "COMMENTED", "CONTRIBUTOR", "someone", "a"),
+		ghReviewJSON("R2", "CHANGES_REQUESTED", "COLLABORATOR", "alice", "a")))
+	for range 3 {
+		j = ct.read(id)
+	}
+	if reviewed.Load() != 1 || countEvents(j, "review") != 1 || j.Events[len(j.Events)-1].Text != "new review on #12" {
+		t.Errorf("pushes %d, events %+v", reviewed.Load(), j.Events)
+	}
+	if n := ct.gh.callsOf("pr list") - calls; n != 3 {
+		t.Errorf("gh pr list ran %d times for 3 reads", n)
+	}
+	// An approval and a review of an older commit are no new review.
+	ct.list("feat", withReviews(pr, ghReviewJSON("R1", "COMMENTED", "CONTRIBUTOR", "someone", "a"),
+		ghReviewJSON("R2", "CHANGES_REQUESTED", "COLLABORATOR", "alice", "a"),
+		ghReviewJSON("R3", "APPROVED", "OWNER", "bob", "a"), ghReviewJSON("R4", "COMMENTED", "OWNER", "bob", "b")))
+	ct.read(id)
+	if reviewed.Load() != 1 {
+		t.Errorf("approval pushed: %d", reviewed.Load())
+	}
+	store, err := newJobStore(ct.dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ct.agent.jobs = store
+	ct.read(id)
+	if reviewed.Load() != 1 {
+		t.Errorf("after restart = %d", reviewed.Load())
 	}
 }
