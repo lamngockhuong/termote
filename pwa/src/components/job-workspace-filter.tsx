@@ -9,12 +9,18 @@ import { Switch } from './ui/switch'
 // Which jobs the Plan shows: every workspace's ('all'), those of none
 // ('none'), or those of one ('ws:<group id>', prefixed so no group id can
 // pass for the other two); grouped splits each column by workspace.
+// layout: the open jobs in columns, or as the graph of what waits on what.
 export interface PlanView {
   filter: string
   grouped: boolean
+  layout: 'columns' | 'graph'
 }
 
-export const DEFAULT_PLAN_VIEW: PlanView = { filter: 'all', grouped: false }
+export const DEFAULT_PLAN_VIEW: PlanView = {
+  filter: 'all',
+  grouped: false,
+  layout: 'columns',
+}
 
 // A convenience of this browser only, one per machine open in it
 const VIEW_KEY = 'termote-plan-view'
@@ -24,7 +30,7 @@ export function readPlanView(): PlanView {
   try {
     const raw: unknown = JSON.parse(localStorage.getItem(viewKey()) ?? 'null')
     if (!raw || typeof raw !== 'object') return DEFAULT_PLAN_VIEW
-    const { filter, grouped } = raw as Record<string, unknown>
+    const { filter, grouped, layout } = raw as Record<string, unknown>
     return {
       filter:
         filter === 'none' ||
@@ -32,6 +38,8 @@ export function readPlanView(): PlanView {
           ? filter
           : 'all',
       grouped: grouped === true,
+      // A view saved before the graph has none: the columns
+      layout: layout === 'graph' ? 'graph' : 'columns',
     }
   } catch {
     return DEFAULT_PLAN_VIEW

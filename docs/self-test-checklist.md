@@ -506,6 +506,14 @@ orchestrator.
 - [ ] `job add --priority high --after <job>`: the card shows the high mark and **Waits on 1**; `jobs
       --ready` leaves it out until that job is done; making the first job wait on the second is
       refused (`job_cycle`)
+- [ ] Hovering the waiting job's **Waits on 1** chip names the first job; the first job's card shows
+      **Unlocks 1 job** naming the waiting one
+- [ ] **Graph** above the Plan draws the two jobs as a chain, left to right, with an edge between;
+      a job with no dependency is only counted below, with a **Columns** link back. Tapping a node opens
+      its details; after a reload the Plan is still on **Graph**
+- [ ] At 390px wide the graph is an indented outline; a job waiting on two jobs shows once, then
+      _see above_; the page scrolls normally over it
+- [ ] A job of a hidden workspace in a chain shows as **Hidden**, never its title
 - [ ] An agent of a job on a permission dialog: its job moves to **Waiting for you**
 - [ ] **Copy ID** in a job's details copies its id
 - [ ] `ask add --text 'Merge now?' --choice Yes --choice Later --job <id>` prints `Q1`: the overview

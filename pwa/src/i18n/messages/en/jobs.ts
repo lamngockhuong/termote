@@ -61,6 +61,28 @@ export default {
   'jobs.search.finishedHint_one': 'One finished job matches, in the list below',
   'jobs.search.finishedHint_other':
     '{count} finished jobs match, in the list below',
+  // How the Plan lays its open jobs out: in columns by what they need from
+  // the user, or as the graph of which job waits on which
+  'jobs.layout.label': 'Plan layout',
+  'jobs.layout.columns': 'Columns',
+  'jobs.layout.graph': 'Graph',
+  // The graph view (components/job-graph.tsx)
+  'jobs.graph.label': 'Jobs that wait on other jobs',
+  'jobs.graph.empty': 'No job waits on another yet',
+  // {title}: a job drawn higher up the outline already
+  'jobs.graph.seeAbove': '→ {title}, see above',
+  // A job the workspace filter or the search leaves out, drawn because a
+  // shown one is connected to it
+  'jobs.graph.outside': 'Not among the jobs shown',
+  // A job to do that waits on nothing (any more)
+  'jobs.graph.ready': 'Ready to start',
+  // Below the graph; <link> switches to the columns
+  'jobs.graph.isolated_one':
+    '{count} other job has no dependency: see it in <link>Columns</link>',
+  'jobs.graph.isolated_other':
+    '{count} other jobs have no dependency: see them in <link>Columns</link>',
+  'jobs.graph.dialogWaiting_one': '{count} of them is waiting for you',
+  'jobs.graph.dialogWaiting_other': '{count} of them are waiting for you',
   // A job's priority; normal is not marked on a card
   'jobs.priority.high': 'High priority',
   'jobs.priority.normal': 'Normal priority',
@@ -126,6 +148,12 @@ export default {
   'jobs.card.waitsOn_other': 'Waits on {count} jobs',
   'jobs.card.waitsOnFailed_one': '{count} failed or abandoned',
   'jobs.card.waitsOnFailed_other': '{count} failed or abandoned',
+  // For a screen reader and as the chip's tooltip; {names}: "Fix login, Hidden"
+  'jobs.card.waitsOnNames': 'Waits on: {names}',
+  // The unfinished jobs that wait on this one, which its being done lets go on
+  'jobs.card.unlocks_one': 'Unlocks {count} job',
+  'jobs.card.unlocks_other': 'Unlocks {count} jobs',
+  'jobs.card.unlocksNames': 'Unlocks: {names}',
   // For a screen reader, before the workspace's name the card shows
   'jobs.card.workspace': 'In workspace {name}',
   // A job's details (components/job-detail.tsx); {ago}: "3 min ago"

@@ -9,9 +9,11 @@ import {
   jobDependents,
   jobExpiry,
   jobFinished,
+  jobNames,
   jobPaneRef,
   jobsByWorkspace,
   jobsNeeding,
+  jobUnlocks,
   jobWaits,
   jobWorkspace,
   safePRUrl,
@@ -255,6 +257,33 @@ describe('priority and dependencies', () => {
     expect([...jobDependents('a', jobs)].sort()).toEqual(['b', 'c', 'e', 'f'])
     expect(jobDependents('d', jobs).size).toBe(0)
     expect(ids(jobsNeeding(jobs[0], jobs))).toEqual(['b', 'e'])
+  })
+
+  it('finds the unfinished jobs waiting on one', () => {
+    const jobs = [
+      job('a', { state: 'active' }),
+      job('b', { after: ['a'] }),
+      job('c', { after: ['a'], state: 'done' }),
+      job('d', { after: ['a'], state: 'failed' }),
+      job('e', { after: ['a'], state: 'review' }),
+    ]
+    expect(ids(jobUnlocks(jobs[0], jobs))).toEqual(['b', 'e'])
+  })
+
+  it('names jobs by title, hidden ones by a label, gone ones by id', () => {
+    const jobs = [
+      job('a', { title: 'Fix\u200b login' }),
+      job('b', { title: 'Secret', workspace: 'w2' }),
+      job('c', { title: 'Moved', workspace: 'w2', workspaceNow: 'w1' }),
+    ]
+    expect(
+      jobNames(['a', 'b', 'c', 'x\u200b'], jobs, new Set(['w2']), 'Hidden'),
+    ).toEqual([
+      visibleUnsafe('Fix\u200b login'),
+      'Hidden',
+      'Moved',
+      visibleUnsafe('x\u200b'),
+    ])
   })
 })
 

@@ -32,6 +32,7 @@ import { JOB_STATE_WORDS, JobCard, jobBranch } from './job-card'
 import { JobDetail } from './job-detail'
 import { type JobAgentChoice, JobEditSheet } from './job-edit-sheet'
 import { JobGrantSheet } from './job-grant-sheet'
+import { JobGraph } from './job-graph'
 import { JobSearchField, jobNeedle, searchJobs } from './job-search-field'
 import {
   effectiveFilter,
@@ -184,6 +185,7 @@ export function OverviewJobs({
   // The text the jobs shown hold in their title or id: this page's only
   const [query, setQuery] = useState('')
   const searching = jobNeedle(query) !== ''
+  const graphView = view.layout === 'graph'
 
   useEffect(() => {
     if (!focus || !shown) return
@@ -261,6 +263,8 @@ export function OverviewJobs({
         now={now}
         onSelect={canWrite ? choose : undefined}
         selected={job.id === selected?.id}
+        jobs={store.jobs}
+        hidden={hiddenGroupIds}
         workspace={
           jobWorkspace(job)
             ? workspaceName(jobWorkspace(job), named)
@@ -426,11 +430,35 @@ export function OverviewJobs({
         {jobs.length > 0 && (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <JobSearchField value={query} onChange={setQuery} />
+            {/* A view-only device has both too: only how this browser shows
+              the plan */}
+            <fieldset className="m-0 flex rounded-control border border-border p-0.5">
+              <legend className="sr-only">{t('jobs.layout.label')}</legend>
+              {(['columns', 'graph'] as const).map((layout) => (
+                <button
+                  key={layout}
+                  type="button"
+                  aria-pressed={view.layout === layout}
+                  onClick={() => setView({ ...view, layout })}
+                  className={`h-7 rounded-control px-2.5 text-[12px] pointer-coarse:h-touch ${
+                    view.layout === layout
+                      ? 'bg-surface-raised font-medium text-fg'
+                      : 'text-fg-muted hover:text-fg'
+                  } ${FOCUS_RING}`}
+                >
+                  {t(
+                    layout === 'graph'
+                      ? 'jobs.layout.graph'
+                      : 'jobs.layout.columns',
+                  )}
+                </button>
+              ))}
+            </fieldset>
             {byWorkspace && (
               <JobWorkspaceFilter
                 jobs={jobs}
                 groups={named}
-                view={{ filter, grouped }}
+                view={{ ...view, filter, grouped }}
                 onChange={setView}
               />
             )}
@@ -496,7 +524,18 @@ export function OverviewJobs({
             </p>
           </div>
         )}
-        {open > 0 && (
+        {open > 0 && graphView && (
+          <JobGraph
+            jobs={store.jobs}
+            filter={filter}
+            hidden={hiddenGroupIds}
+            search={query}
+            selectedId={selected?.id}
+            onSelect={canWrite ? choose : undefined}
+            onShowColumns={() => setView({ ...view, layout: 'columns' })}
+          />
+        )}
+        {open > 0 && !graphView && (
           <>
             {/* Columns stretch to their row: side by side, each heading stays
               while the row's longest column scrolls by */}

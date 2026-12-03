@@ -90,14 +90,29 @@ describe('job workspace filter', () => {
       'termote-plan-view:',
       JSON.stringify({ filter: 'none', grouped: true }),
     )
-    expect(readPlanView()).toEqual({ filter: 'none', grouped: true })
+    expect(readPlanView()).toEqual({
+      filter: 'none',
+      grouped: true,
+      layout: 'columns',
+    })
+    localStorage.setItem(
+      'termote-plan-view:',
+      JSON.stringify({ filter: 'all', grouped: false, layout: 'graph' }),
+    )
+    expect(readPlanView().layout).toBe('graph')
+    localStorage.setItem(
+      'termote-plan-view:',
+      JSON.stringify({ filter: 'all', grouped: false, layout: 'tree' }),
+    )
+    expect(readPlanView().layout).toBe('columns')
   })
 
   it('remembers the view per machine', () => {
     const { result } = renderHook(() => usePlanView())
-    act(() => result.current[1]({ filter: 'ws:w1', grouped: true }))
-    expect(result.current[0]).toEqual({ filter: 'ws:w1', grouped: true })
-    expect(readPlanView()).toEqual({ filter: 'ws:w1', grouped: true })
+    const view: PlanView = { filter: 'ws:w1', grouped: true, layout: 'graph' }
+    act(() => result.current[1](view))
+    expect(result.current[0]).toEqual(view)
+    expect(readPlanView()).toEqual(view)
     setCurrentMachineForTest('0123456789abcdef')
     expect(readPlanView()).toEqual(DEFAULT_PLAN_VIEW)
     expect(
@@ -114,13 +129,14 @@ describe('job workspace filter', () => {
     })
     const { result } = renderHook(() => usePlanView())
     expect(result.current[0]).toEqual(DEFAULT_PLAN_VIEW)
-    act(() => result.current[1]({ filter: 'none', grouped: false }))
-    expect(result.current[0]).toEqual({ filter: 'none', grouped: false })
+    const view: PlanView = { ...DEFAULT_PLAN_VIEW, filter: 'none' }
+    act(() => result.current[1](view))
+    expect(result.current[0]).toEqual(view)
   })
 
   it('changes the workspace shown and the grouping', () => {
     const onChange = vi.fn()
-    const view: PlanView = { filter: 'ws:w1', grouped: false }
+    const view: PlanView = { ...DEFAULT_PLAN_VIEW, filter: 'ws:w1' }
     render(
       <JobWorkspaceFilter
         jobs={JOBS}
@@ -135,12 +151,9 @@ describe('job workspace filter', () => {
       Array.from(select.querySelectorAll('option')).map((o) => o.textContent),
     ).toEqual(['All workspaces', 'acme-api', 'web', 'gone', 'No workspace'])
     fireEvent.change(select, { target: { value: 'none' } })
-    expect(onChange).toHaveBeenCalledWith({ filter: 'none', grouped: false })
+    expect(onChange).toHaveBeenCalledWith({ ...view, filter: 'none' })
     fireEvent.click(screen.getByRole('switch', { name: 'Group by workspace' }))
-    expect(onChange).toHaveBeenLastCalledWith({
-      filter: 'ws:w1',
-      grouped: true,
-    })
+    expect(onChange).toHaveBeenLastCalledWith({ ...view, grouped: true })
   })
 
   it('shows all for a workspace no job is in, and speaks Vietnamese', () => {
@@ -148,7 +161,7 @@ describe('job workspace filter', () => {
       <JobWorkspaceFilter
         jobs={JOBS}
         groups={GROUPS}
-        view={{ filter: 'ws:w7', grouped: false }}
+        view={{ ...DEFAULT_PLAN_VIEW, filter: 'ws:w7' }}
         onChange={vi.fn()}
       />,
       'vi',

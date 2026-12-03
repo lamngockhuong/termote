@@ -155,6 +155,46 @@ test.describe('the Plan, on the server', () => {
     await expect(plan(page).getByRole('article', { name: other })).toHaveCount(0)
   })
 
+  test('draws the jobs waiting on each other as a graph', async ({ page, request }) => {
+    test.skip((await listJobs(request)) === null, 'the server keeps no job ledger')
+    const add = async (title: string, after: string[] = []) => {
+      const res = await request.post('/api/mux/jobs', { data: { title, after } })
+      expect(res.status()).toBe(201)
+      return ((await res.json()) as { job: ListedJob }).job
+    }
+    const a = await add(`e2e graph first ${tag}`)
+    const b = await add(`e2e graph second ${tag}`, [a.id])
+    const c = await add(`e2e graph third ${tag}`, [b.id])
+    await open(page)
+    const layout = plan(page).getByRole('group', { name: 'Plan layout' })
+    await layout.getByRole('button', { name: 'Graph' }).click()
+    const graph = plan(page).getByRole('region', { name: 'Jobs that wait on other jobs' })
+    await expect(graph).toBeVisible()
+    // One column per layer, left to right; only this test's jobs
+    const layers = () =>
+      graph.getByTestId('job-graph-layer').evaluateAll((els, t) =>
+        els
+          .map((l) => [...l.querySelectorAll('[data-node]')].map((n) => n.getAttribute('aria-label') ?? ''))
+          .map((l) => l.filter((x) => x.endsWith(t)))
+          .filter((l) => l.length > 0), tag)
+    await expect.poll(layers).toEqual([[a.title], [b.title], [c.title]])
+    // The edges are drawn between them, once measured
+    await expect(graph.getByTestId('job-graph-edges').locator('path').first()).toBeAttached()
+    await expect(graph.getByRole('button', { name: b.title })).toHaveAccessibleDescription(
+      new RegExp(`Waits on: ${a.title}.*Unlocks: ${c.title}`),
+    )
+    // A node opens the job's details
+    await graph.getByRole('button', { name: b.title }).click()
+    await expect(page.getByRole('complementary', { name: b.title }).or(page.getByRole('dialog', { name: b.title })))
+      .toBeVisible()
+    // Remembered by this browser
+    await page.reload()
+    await page.getByRole('tab', { name: /^Plan/ }).click()
+    await expect(plan(page).getByRole('group', { name: 'Plan layout' }).getByRole('button', { name: 'Graph' }))
+      .toHaveAttribute('aria-pressed', 'true')
+    await expect(plan(page).getByRole('region', { name: 'Jobs that wait on other jobs' })).toBeVisible()
+  })
+
   test('tells how long a finished job is kept', async ({ page, request }) => {
     test.skip((await listJobs(request)) === null, 'the server keeps no job ledger')
     const res = await request.get('/api/mux/jobs?all=1')

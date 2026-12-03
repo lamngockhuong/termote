@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { Job, JobGrant } from '../hooks/use-mux-api'
+import { visibleUnsafe } from '../utils/unsafe-chars'
 import { JobCard } from './job-card'
 
 const NOW = Date.parse('2026-11-23T10:00:00Z')
@@ -224,6 +225,88 @@ describe('JobCard', () => {
         expect(waits()).not.toHaveClass('text-danger')
       },
     )
+
+    it('names the jobs it waits on for a screen reader and as a tooltip', () => {
+      const jobs = [
+        job({ id: 'b', title: 'Build\u200b API', state: 'todo' }),
+        job({ id: 'c', title: 'Secret', state: 'todo', workspace: 'w2' }),
+      ]
+      render(
+        <JobCard
+          job={job({ state: 'todo', waitsOn: ['b', 'c', 'gone'] })}
+          now={NOW}
+          jobs={jobs}
+          hidden={new Set(['w2'])}
+          onSelect={vi.fn()}
+        />,
+      )
+      const names = `Waits on: ${visibleUnsafe('Build\u200b API')}, Hidden, gone`
+      expect(waits()).toHaveAttribute('title', names)
+      // Only the count shows: the card grows no longer
+      expect(within(waits()).getByText(names)).toHaveClass('sr-only')
+      expect(within(waits()).getByText('Waits on 3 jobs')).toHaveAttribute(
+        'aria-hidden',
+        'true',
+      )
+      expect(
+        screen.getByRole('button', { name: 'Fix login' }),
+      ).toHaveAccessibleDescription(/Waits on: Build.* API, Hidden, gone/)
+      expect(screen.queryByText(/Secret/)).toBeNull()
+    })
+
+    it('names the waits by id without the list of jobs', () => {
+      render(<JobCard job={job({ state: 'todo', waitsOn: ['b'] })} now={NOW} />)
+      expect(waits()).toHaveAttribute('title', 'Waits on: b')
+    })
+
+    it('counts and names the unfinished jobs waiting on it', () => {
+      const unlocks = () => screen.getByTestId('job-unlocks')
+      const jobs = [
+        job({ id: 'a', state: 'active' }),
+        job({ id: 'b', title: 'Deploy', state: 'todo', after: ['a'] }),
+        job({
+          id: 'c',
+          title: 'Secret',
+          state: 'review',
+          after: ['a'],
+          workspace: 'w2',
+        }),
+        job({ id: 'd', title: 'Old', state: 'done', after: ['a'] }),
+        job({ id: 'e', title: 'Other', state: 'todo', after: ['x'] }),
+      ]
+      const { rerender } = render(
+        <JobCard
+          job={jobs[0]}
+          now={NOW}
+          jobs={jobs}
+          hidden={new Set(['w2'])}
+          onSelect={vi.fn()}
+        />,
+      )
+      expect(unlocks()).toHaveAttribute('title', 'Unlocks: Deploy, Hidden')
+      expect(within(unlocks()).getByText('Unlocks 2 jobs')).toHaveAttribute(
+        'aria-hidden',
+        'true',
+      )
+      expect(
+        screen.getByRole('button', { name: 'Fix login' }),
+      ).toHaveAccessibleDescription(/Unlocks: Deploy, Hidden/)
+      // Not without a hidden set: every title shows
+      rerender(<JobCard job={jobs[0]} now={NOW} jobs={jobs.slice(0, 2)} />)
+      expect(unlocks()).toHaveAttribute('title', 'Unlocks: Deploy')
+      expect(within(unlocks()).getByText('Unlocks 1 job')).toBeVisible()
+      // A done job lets them go on already
+      rerender(
+        <JobCard job={{ ...jobs[0], state: 'done' }} now={NOW} jobs={jobs} />,
+      )
+      expect(screen.queryByTestId('job-unlocks')).toBeNull()
+      // Every job waiting on it finished: nothing to unlock
+      rerender(
+        <JobCard job={jobs[0]} now={NOW} jobs={[jobs[0], jobs[3], jobs[4]]} />,
+      )
+      expect(screen.queryByTestId('job-unlocks')).toBeNull()
+      expect(card().textContent).toBe('Fix loginActiveWorkingweb:claude')
+    })
 
     it('names the workspace for a screen reader and shows it', () => {
       render(<JobCard job={job()} now={NOW} workspace="acme-api" />)
