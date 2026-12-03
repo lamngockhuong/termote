@@ -533,6 +533,19 @@ interface RemoveProps {
   setup?: boolean
 }
 
+// How long the worktree may take to read before the dialog says it is reading
+const READING_DELAY_MS = 150
+
+// True once ms have passed since the first render
+function useAfter(ms: number) {
+  const [passed, setPassed] = useState(false)
+  useEffect(() => {
+    const id = setTimeout(() => setPassed(true), ms)
+    return () => clearTimeout(id)
+  }, [ms])
+  return passed
+}
+
 // Asks before removing a worktree workspace, naming the checkout Herdr
 // reports for it (with unsafe characters shown), which the request then
 // carries: the server removes nothing else. With force, asks the second time.
@@ -596,45 +609,70 @@ function RemoveConfirm({
       ? MAX_TEARDOWN_MS
       : 0
   const entry = list?.worktrees.find((w) => w.groupId === groupId && w.linked)
-  if (!entry) {
-    return (
-      <Sheet isOpen onClose={onCancel} title={t('files.worktree.removeTitle')}>
-        <div className="flex flex-col gap-4 p-4">
-          <p
-            role={problem || list ? 'alert' : undefined}
-            className="m-0 text-sm text-fg-muted"
-          >
-            {problem ??
-              (list
-                ? worktreeProblem('not_linked', t)
-                : t('files.worktree.readingOne'))}
-          </p>
-          <div className="flex justify-end">
-            <Button onClick={onCancel}>{t('common.cancel')}</Button>
-          </div>
-        </div>
-      </Sheet>
-    )
-  }
-  const branch = entry.branch ?? ''
+  // Shown only when the read is slow, so a quick one goes straight to the
+  // question rather than through a line that flashes by
+  const slow = useAfter(READING_DELAY_MS)
+  const branch = entry?.branch ?? ''
+  // One dialog from the click to the answer: swapping a reading box for the
+  // question would close one dialog and open another, which flashes
   return (
     <ConfirmDialog
       isOpen
-      title={t('files.worktree.ask', {
-        name: visibleUnsafe(branch || lastPart(entry.path)),
-      })}
+      title={
+        entry
+          ? t('files.worktree.ask', {
+              name: visibleUnsafe(branch || lastPart(entry.path)),
+            })
+          : t('files.worktree.removeTitle')
+      }
       confirmLabel={t('files.worktree.remove')}
       destructive
-      onConfirm={() =>
+      confirmDisabled={!entry}
+      onConfirm={() => {
+        if (!entry) return
         onConfirm({
           force: false,
           path: entry.path,
           branch,
           ...(allowance ? { teardownMs: allowance } : {}),
         })
-      }
+      }}
       onCancel={onCancel}
     >
+      {entry ? (
+        <RemoveDetails
+          path={entry.path}
+          branch={branch}
+          teardown={teardown}
+          t={t}
+        />
+      ) : problem || list ? (
+        <p role="alert" className="m-0">
+          {problem ?? worktreeProblem('not_linked', t)}
+        </p>
+      ) : (
+        <p className={`m-0 ${slow ? '' : 'invisible'}`}>
+          {t('files.worktree.readingOne')}
+        </p>
+      )}
+      {entry && children}
+    </ConfirmDialog>
+  )
+}
+
+function RemoveDetails({
+  path,
+  branch,
+  teardown,
+  t,
+}: {
+  path: string
+  branch: string
+  teardown: number
+  t: Translate<MessageKey>
+}) {
+  return (
+    <>
       {branch && (
         <p className="m-0 mb-2">
           <Trans
@@ -655,7 +693,7 @@ function RemoveConfirm({
           tags={{
             name: () => (
               <span className="break-all font-term text-fg">
-                {visibleUnsafe(entry.path)}
+                {visibleUnsafe(path)}
               </span>
             ),
           }}
@@ -666,7 +704,6 @@ function RemoveConfirm({
           {t('worktree.remove.teardown', { count: teardown / 60_000 })}
         </p>
       )}
-      {children}
-    </ConfirmDialog>
+    </>
   )
 }

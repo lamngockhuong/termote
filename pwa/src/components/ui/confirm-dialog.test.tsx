@@ -154,4 +154,81 @@ describe('ConfirmDialog', () => {
     rerender(<ConfirmDialog isOpen={false} {...props} />)
     expect(opener).toHaveFocus()
   })
+  it('a disabled confirm button does not confirm', () => {
+    const { onConfirm } = renderDialog({ confirmDisabled: true })
+    const button = screen.getByRole('button', { name: 'Close session' })
+    expect(button).toBeDisabled()
+    fireEvent.click(button)
+    expect(onConfirm).not.toHaveBeenCalled()
+  })
+
+  it('focuses the confirm button once it is enabled', () => {
+    const { rerender } = render(
+      <ConfirmDialog
+        isOpen
+        title="Close session?"
+        confirmLabel="Close session"
+        confirmDisabled
+        onConfirm={vi.fn()}
+        onCancel={vi.fn()}
+      >
+        <p>Shell will be closed.</p>
+      </ConfirmDialog>,
+    )
+    const button = screen.getByRole('button', { name: 'Close session' })
+    expect(button).not.toHaveFocus()
+    rerender(
+      <ConfirmDialog
+        isOpen
+        title="Close session?"
+        confirmLabel="Close session"
+        onConfirm={vi.fn()}
+        onCancel={vi.fn()}
+      >
+        <p>Shell will be closed.</p>
+      </ConfirmDialog>,
+    )
+    expect(button).toHaveFocus()
+  })
+
+  it('leaves the focus where the user moved it while disabled', () => {
+    const dialog = (disabled: boolean) => (
+      <ConfirmDialog
+        isOpen
+        title="Close session?"
+        confirmLabel="Close session"
+        confirmDisabled={disabled}
+        onConfirm={vi.fn()}
+        onCancel={vi.fn()}
+      >
+        <p>Shell will be closed.</p>
+      </ConfirmDialog>
+    )
+    const { rerender } = render(dialog(true))
+    const cancel = screen.getByRole('button', { name: 'Cancel' })
+    cancel.focus()
+    rerender(dialog(false))
+    expect(cancel).toHaveFocus()
+  })
+
+  it('focuses nothing on a phone once enabled', () => {
+    media.mobile = true
+    const dialog = (disabled: boolean) => (
+      <ConfirmDialog
+        isOpen
+        title="Close session?"
+        confirmLabel="Close session"
+        confirmDisabled={disabled}
+        onConfirm={vi.fn()}
+        onCancel={vi.fn()}
+      >
+        <p>Shell will be closed.</p>
+      </ConfirmDialog>
+    )
+    const { rerender } = render(dialog(true))
+    rerender(dialog(false))
+    expect(
+      screen.getByRole('button', { name: 'Close session' }),
+    ).not.toHaveFocus()
+  })
 })

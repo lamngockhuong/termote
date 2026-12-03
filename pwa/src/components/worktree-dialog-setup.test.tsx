@@ -1,4 +1,11 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   RequestError,
@@ -168,10 +175,12 @@ describe('WorktreeRemoveDialog teardown', () => {
     )
     return onConfirm
   }
-  const confirm = async () =>
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Remove worktree' }),
-    )
+  // The button shows at once, disabled until the worktree is read
+  const confirm = async () => {
+    const button = screen.getByRole('button', { name: 'Remove worktree' })
+    await waitFor(() => expect(button).toBeEnabled())
+    fireEvent.click(button)
+  }
 
   it('says the teardown runs first, and gives the request its time', async () => {
     api.setup.mockResolvedValue(INFO)

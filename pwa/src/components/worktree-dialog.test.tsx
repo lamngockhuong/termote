@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { RequestError, type WorktreeList } from '../hooks/use-mux-api'
 import { tFor } from '../i18n/i18n-context'
@@ -351,6 +351,13 @@ describe('WorktreeRemoveDialog', () => {
     return props
   }
 
+  // The button shows at once, disabled until the worktree is read
+  const enabledRemove = async () => {
+    const button = screen.getByRole('button', { name: 'Remove worktree' })
+    await waitFor(() => expect(button).toBeEnabled())
+    return button
+  }
+
   it('names the checkout Herdr reports and sends it', async () => {
     const p = renderRemove()
     expect(
@@ -362,10 +369,7 @@ describe('WorktreeRemoveDialog', () => {
     )
     // In full, where the title may be cut short
     expect(screen.getByText('feat/x', { selector: 'span' })).toBeInTheDocument()
-    // Waits for the dialog to be open (showModal runs in an effect)
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Remove worktree' }),
-    )
+    fireEvent.click(await enabledRemove())
     expect(p.onConfirm).toHaveBeenCalledWith({
       force: false,
       path: '/wt/repo/feat-x',
@@ -403,10 +407,7 @@ describe('WorktreeRemoveDialog', () => {
     expect(
       await screen.findByText('Remove worktree "detached"?'),
     ).toBeInTheDocument()
-    // Waits for the dialog to be open (showModal runs in an effect)
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Remove worktree' }),
-    )
+    fireEvent.click(await enabledRemove())
     expect(p.onConfirm).toHaveBeenCalledWith({
       force: false,
       path: '/wt/repo/detached/',
@@ -427,9 +428,7 @@ describe('WorktreeRemoveDialog', () => {
       await screen.findByText('Remove worktree "detached"?'),
     ).toBeInTheDocument()
     expect(screen.getByText(path)).toBeInTheDocument()
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Remove worktree' }),
-    )
+    fireEvent.click(await enabledRemove())
     expect(p.onConfirm).toHaveBeenCalledWith({ force: false, path, branch: '' })
   })
 
@@ -451,7 +450,57 @@ describe('WorktreeRemoveDialog', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Herdr does not manage this worktree',
     )
-    expect(screen.queryByRole('button', { name: 'Remove worktree' })).toBeNull()
+    expect(
+      screen.getByRole('button', { name: 'Remove worktree' }),
+    ).toBeDisabled()
+  })
+
+  it('keeps one dialog open from the read to the question', async () => {
+    let resolve!: (l: WorktreeList) => void
+    const p = renderRemove({
+      load: vi.fn(() => new Promise<WorktreeList>((r) => (resolve = r))),
+    })
+    const reading = screen.getByRole('dialog', { name: 'Remove worktree' })
+    // Nothing to remove yet: the button shows, but cannot be pressed
+    const remove = screen.getByRole('button', { name: 'Remove worktree' })
+    expect(remove).toBeDisabled()
+    fireEvent.click(remove)
+    expect(p.onConfirm).not.toHaveBeenCalled()
+    await act(async () => resolve(LIST))
+    // The same dialog, not a new one that opens again
+    expect(
+      screen.getByRole('dialog', { name: 'Remove worktree "feat/x"?' }),
+    ).toBe(reading)
+    expect(remove).toBeEnabled()
+    // Enter answers it, as when the list was there on open
+    expect(remove).toHaveFocus()
+  })
+
+  it('says it is reading only once the read is slow', () => {
+    vi.useFakeTimers()
+    try {
+      renderRemove({ load: vi.fn(() => new Promise<WorktreeList>(() => {})) })
+      const line = screen.getByText('Reading the worktree…')
+      expect(line).toHaveClass('invisible')
+      act(() => vi.advanceTimersByTime(150))
+      expect(line).not.toHaveClass('invisible')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('says why when the list cannot be read', async () => {
+    renderRemove({
+      load: vi.fn(async () => {
+        throw new RequestError(409, 'busy', 'x')
+      }),
+    })
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Another worktree change is still running; try again',
+    )
+    expect(
+      screen.getByRole('button', { name: 'Remove worktree' }),
+    ).toBeDisabled()
   })
 
   it('asks a second time with force, for the same checkout', () => {
