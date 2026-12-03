@@ -16,6 +16,12 @@ import {
   type PrefixProblem,
 } from '../utils/grant-prefix'
 import {
+  botSuggestions,
+  MAX_GRANT_BOTS,
+  sameLogin,
+  validLogin,
+} from '../utils/job-ci'
+import {
   activeGrants,
   CI_ROUNDS,
   grantLabel,
@@ -35,7 +41,8 @@ interface Props {
   job: Job
   // This browser may give and end grants (JobList.canGrant)
   canGrant: boolean
-  // The server follows the jobs' pull requests: a ci grant can be given
+  // The server follows the jobs' pull requests: a ci or review grant can
+  // be given
   ciAvailable?: boolean
   // Server time (ms)
   now: number
@@ -80,6 +87,10 @@ export function JobGrantSheet({
   const [done, setDone] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [revoking, setRevoking] = useState<JobGrant | null>(null)
+  // A review grant's bots: those picked from the suggestions or typed
+  const [bots, setBots] = useState<string[]>([])
+  const [botText, setBotText] = useState('')
+  const [botProblem, setBotProblem] = useState<MessageKey | null>(null)
 
   const grants = activeGrants(job, now)
   const ref = jobPaneRef(job)
@@ -93,6 +104,33 @@ export function JobGrantSheet({
   const editBlocked = kind === 'edit' && (!dir || outside)
 
   const left = (expires: string) => grantLeft(expires, now, t)
+  // The bots offered: those seen on the job's pull requests, then those
+  // typed, each once
+  const botChoices = [...botSuggestions(job.ci?.prs ?? [])]
+  for (const b of bots)
+    if (!botChoices.some((c) => sameLogin(c, b))) botChoices.push(b)
+  const picked = (b: string) => bots.some((x) => sameLogin(x, b))
+  // false: refused, the limit reached
+  const toggleBot = (b: string) => {
+    setBotProblem(null)
+    if (picked(b)) {
+      setBots(bots.filter((x) => !sameLogin(x, b)))
+    } else if (bots.length >= MAX_GRANT_BOTS) {
+      setBotProblem('jobs.grant.botTooMany')
+      return false
+    } else {
+      setBots([...bots, b])
+    }
+    return true
+  }
+  const addBot = () => {
+    const b = botText.trim()
+    if (!validLogin(b)) {
+      setBotProblem('jobs.grant.botInvalid')
+      return
+    }
+    if (picked(b) || toggleBot(b)) setBotText('')
+  }
 
   const refused = (err: unknown) =>
     setProblem(
@@ -116,8 +154,10 @@ export function JobGrantSheet({
         kind,
         prefix: kind === 'bash' ? prefix.trim() : undefined,
         minutes,
+        bots: kind === 'review' && bots.length > 0 ? bots : undefined,
       })
       setPrefix('')
+      setBots([])
       setTried(false)
       setDone(t('jobs.grant.given'))
     } catch (err) {
@@ -184,6 +224,15 @@ export function JobGrantSheet({
                           ref: visibleUnsafe(g.agent.ref || g.agent.paneId),
                         })}
                       </p>
+                      {g.bots && g.bots.length > 0 && (
+                        <p className="m-0 break-all text-[12px] text-fg-muted">
+                          {t('jobs.grant.botsOf', {
+                            bots: g.bots
+                              .map((b) => visibleUnsafe(b))
+                              .join(', '),
+                          })}
+                        </p>
+                      )}
                       {g.dir && (
                         <p className="m-0 break-all text-[12px] text-fg-muted">
                           {t('jobs.grant.pinnedDir', {
@@ -239,7 +288,13 @@ export function JobGrantSheet({
                 { value: 'bash', content: t('jobs.grant.kindBash') },
                 { value: 'edit', content: t('jobs.grant.kindEdit') },
                 ...(ciAvailable
-                  ? [{ value: 'ci' as const, content: t('jobs.grant.kindCI') }]
+                  ? [
+                      { value: 'ci' as const, content: t('jobs.grant.kindCI') },
+                      {
+                        value: 'review' as const,
+                        content: t('jobs.grant.kindReview'),
+                      },
+                    ]
                   : []),
               ]}
             />
@@ -247,6 +302,73 @@ export function JobGrantSheet({
               <p className="m-0 text-[12px] text-fg-muted">
                 {t('jobs.grant.ciHint', { count: CI_ROUNDS })}
               </p>
+            ) : kind === 'review' ? (
+              <>
+                <p className="m-0 text-[12px] text-fg-muted">
+                  {t('jobs.grant.reviewHint', { count: CI_ROUNDS })}
+                </p>
+                <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0">
+                  <legend className="mb-1 p-0 text-sm text-fg-muted">
+                    {t('jobs.grant.bots')}
+                  </legend>
+                  {botChoices.length === 0 && (
+                    <p className="m-0 text-[12px] text-fg-muted">
+                      {t('jobs.grant.botsNone')}
+                    </p>
+                  )}
+                  {botChoices.map((b) => (
+                    <label
+                      key={b}
+                      className="flex items-center gap-2 font-term text-[13px]"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={picked(b)}
+                        onChange={() => toggleBot(b)}
+                      />
+                      {visibleUnsafe(b)}
+                    </label>
+                  ))}
+                  <div className="flex items-center gap-2">
+                    <input
+                      id={`${ids}-bot`}
+                      type="text"
+                      value={botText}
+                      maxLength={50}
+                      spellCheck={false}
+                      autoComplete="off"
+                      autoCapitalize="off"
+                      aria-label={t('jobs.grant.botAdd')}
+                      aria-invalid={botProblem ? true : undefined}
+                      // i18n-ignore: a login's form, not a word
+                      placeholder="coderabbitai"
+                      onChange={(e) => {
+                        setBotText(e.target.value)
+                        setBotProblem(null)
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault()
+                          addBot()
+                        }
+                      }}
+                      className={`${FIELD} font-term text-[13px]`}
+                    />
+                    <Button
+                      size="sm"
+                      onClick={addBot}
+                      disabled={!botText.trim()}
+                    >
+                      {t('jobs.grant.botAddButton')}
+                    </Button>
+                  </div>
+                  {botProblem && (
+                    <p role="alert" className="m-0 text-[12px] text-danger">
+                      {t(botProblem, { count: MAX_GRANT_BOTS })}
+                    </p>
+                  )}
+                </fieldset>
+              </>
             ) : kind === 'bash' ? (
               <>
                 <label

@@ -8,6 +8,12 @@ import type {
   JobPriority,
 } from '../hooks/use-mux-api'
 import { grantPrefixProblem } from '../utils/grant-prefix'
+import {
+  MAX_GRANT_BOTS,
+  reviewKey,
+  reviewKeyGains,
+  validLogin,
+} from '../utils/job-ci'
 import { jobFinished } from '../utils/jobs'
 import type { DemoJob } from './fixtures/jobs'
 import { type DemoRequest, fail, type Handler, json } from './http'
@@ -377,10 +383,18 @@ const grant: Handler = (req) => {
   const j = find(req)
   if (!j) return notFound()
   const kind = req.body?.kind
-  if (kind !== 'bash' && kind !== 'edit' && kind !== 'ci')
+  if (kind !== 'bash' && kind !== 'edit' && kind !== 'ci' && kind !== 'review')
     return invalid(
-      'a grant is to run a command (bash), edit files (edit) or send failed checks (ci)',
+      'a grant is to run a command (bash), edit files (edit), send failed checks (ci) or send new reviews (review)',
     )
+  const bots: unknown = req.body?.bots ?? []
+  if (
+    !Array.isArray(bots) ||
+    (kind !== 'review' && bots.length > 0) ||
+    bots.length > MAX_GRANT_BOTS ||
+    !bots.every((b) => typeof b === 'string' && validLogin(b))
+  )
+    return fail(400, 'grant_invalid', 'the bots are refused')
   const prefix = typeof req.body?.prefix === 'string' ? req.body.prefix : ''
   const problem = kind === 'bash' ? grantPrefixProblem(prefix) : null
   if (problem || (kind !== 'bash' && prefix))
@@ -400,12 +414,13 @@ const grant: Handler = (req) => {
     kind,
     prefix: kind === 'bash' ? prefix.trim() : undefined,
     dir: kind === 'edit' ? j.worktree?.dir : undefined,
+    bots: kind === 'review' && bots.length > 0 ? bots : undefined,
     created: iso(req.state),
     expires: iso(req.state, minutes * 60_000),
   }
-  if (kind === 'ci')
+  if (kind === 'ci' || kind === 'review')
     for (const old of j.grants ?? [])
-      if (old.kind === 'ci') old.revoked ??= iso(req.state)
+      if (old.kind === kind) old.revoked ??= iso(req.state)
   j.grants = [...(j.grants ?? []), g]
   event(
     req,
@@ -415,7 +430,9 @@ const grant: Handler = (req) => {
       ? `run ${g.prefix}`
       : kind === 'ci'
         ? 'send failed checks to the agent (up to 3 times)'
-        : 'edit files',
+        : kind === 'review'
+          ? 'send new reviews to the agent (up to 3 times)'
+          : 'edit files',
   )
   return json({ job: view(req.state, j), grant: g.id }, 201)
 }
@@ -432,14 +449,16 @@ const revoke: Handler = (req) => {
   return json({ job: view(req.state, j) })
 }
 
-// The job's pull requests read again, or its failed checks sent to its
-// agent, as server/job_ci_send.go's handleJobCI
+// The job's pull requests read again, or its failed checks or reviews sent
+// to its agent, as server/job_ci_send.go's handleJobCI
 const ci: Handler = (req) => {
   const j = find(req)
   if (!j) return notFound()
   const action = req.body?.action
   if (action === 'refresh') return json({ job: view(req.state, j) })
-  if (action !== 'send') return invalid('action is refresh or send')
+  if (action === 'send_review') return sendReview(req, j)
+  if (action !== 'send')
+    return invalid('action is refresh, send or send_review')
   const key = ciFailKey(j.ci?.prs ?? [])
   if (!j.ci || !key)
     return fail(
@@ -456,6 +475,30 @@ const ci: Handler = (req) => {
     .map((p) => `#${p.split('@')[0]}`)
     .join(', ')
   event(req, j, 'ci_sent', `sent CI failure of ${prs}`)
+  return json({ job: view(req.state, j), queued: false })
+}
+
+// The reviews of the job's pull requests sent to its agent by hand
+function sendReview(req: DemoRequest, j: DemoJob) {
+  const key = reviewKey(j.ci?.prs ?? [])
+  if (!j.ci || !reviewKeyGains(key))
+    return fail(
+      409,
+      'review_nothing_new',
+      'no pull request of the job has a review to send',
+    )
+  if (!j.agent || liveOf(req.state, j).status === 'gone')
+    return fail(409, 'job_no_agent', "the job's agent does not run")
+  j.ci.reviewSent = key
+  const prs = [
+    ...new Set(
+      key
+        .slice(7)
+        .split(',')
+        .map((p) => `#${p.split('@')[0]}`),
+    ),
+  ].join(', ')
+  event(req, j, 'review_sent', `sent the reviews of ${prs}`)
   return json({ job: view(req.state, j), queued: false })
 }
 

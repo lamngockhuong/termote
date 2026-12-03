@@ -110,6 +110,8 @@ export default {
   'errors.full_needs_password':
     'Chỉ làm được khi đăng nhập bằng mật khẩu hoặc dùng CLI',
   'errors.grant_invalid': 'Không thể ủy quyền cho tiền tố lệnh này',
+  'errors.review_nothing_new':
+    'Pull request của việc chưa có review nào để gửi',
   'errors.grant_not_found': 'Ủy quyền này không còn tồn tại',
   'errors.grant_outside_worktree':
     'Agent của việc này đang làm ở ngoài worktree của việc, nên không cấp được ủy quyền sửa file',

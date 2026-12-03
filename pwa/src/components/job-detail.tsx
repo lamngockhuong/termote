@@ -63,6 +63,9 @@ const EVENT_WORDS: Record<string, MessageKey> = {
   ci: 'jobs.event.ci',
   ci_sent: 'jobs.event.ci_sent',
   ci_failed_send: 'jobs.event.ci_failed_send',
+  review: 'jobs.event.review',
+  review_sent: 'jobs.event.review_sent',
+  review_failed_send: 'jobs.event.review_failed_send',
   priority: 'jobs.event.priority',
   after: 'jobs.event.after',
   workspace: 'jobs.event.workspace',
@@ -477,7 +480,11 @@ export function JobDetail({
                     ? t('jobs.ci.autoSent', {
                         prs: ciSetNumbers(u.command ?? ''),
                       })
-                    : visibleUnsafe(u.command ?? u.path ?? '')}
+                    : u.kind === 'review'
+                      ? t('jobs.review.autoSent', {
+                          prs: ciSetNumbers(u.command ?? ''),
+                        })
+                      : visibleUnsafe(u.command ?? u.path ?? '')}
                 </span>
                 <span className="shrink-0 text-fg-muted">{ago(u.at)}</span>
               </li>

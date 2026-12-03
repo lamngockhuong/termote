@@ -3735,7 +3735,7 @@ export interface GrantUse {
   path?: string
 }
 
-export type GrantKind = 'bash' | 'edit' | 'ci'
+export type GrantKind = 'bash' | 'edit' | 'ci' | 'review'
 
 // The user's leave for the orchestrator to answer one narrow kind of
 // permission dialog of the job's agent: a command that starts with prefix
@@ -3751,6 +3751,18 @@ export interface JobGrant {
   expires: string
   revoked?: string
   uses?: GrantUse[]
+  // A review grant's review apps (GitHub logins) whose reviews count
+  bots?: string[]
+}
+
+// One review of a pull request, made at its head commit, that asks for
+// changes or comments. trusted: its author has a say in the repository.
+// author: a GitHub login in a narrow charset, never sent to the agent
+export interface JobReview {
+  id: string
+  state: 'changes_requested' | 'commented'
+  trusted: boolean
+  author: string
 }
 
 // One pull request of a job, as the server's gh read it last
@@ -3770,6 +3782,8 @@ export interface JobPR {
   pinned?: boolean
   // Its head is not the job's pushed repo: never sent on its own
   foreign?: boolean
+  // Its reviews at the head commit, newest first
+  reviews?: JobReview[]
 }
 
 // The ci_* code of the last failed read
@@ -3790,6 +3804,9 @@ export interface JobCI {
   notified?: string
   // The failing set last sent to the agent
   sent?: string
+  // The reviews last pushed and last sent to the agent (keys)
+  reviewNotified?: string
+  reviewSent?: string
 }
 
 // What a card shows of the pull requests, worked out by the server for
@@ -4050,12 +4067,15 @@ export async function createGrant(
 
 // Reads the job's pull requests again (refresh), answered once that read
 // ended, its ci_* error on the job; or sends their failed checks to the
-// job's agent (send), queued when the agent was working. Throws
-// RequestError (ci_nothing_failed, job_no_agent, ci_unavailable, ci_busy,
+// job's agent (send), or the number of their reviews (send_review), queued
+// when the agent was working. Throws RequestError (ci_nothing_failed,
+// review_nothing_new, job_no_agent, ci_unavailable, ci_busy,
 // input_has_draft...).
+export type JobCIAction = 'refresh' | 'send' | 'send_review'
+
 export async function jobCI(
   id: string,
-  action: 'refresh' | 'send',
+  action: JobCIAction,
 ): Promise<{ job: Job; queued: boolean }> {
   const res = await fetch(`${apiBase()}/jobs/${encodeURIComponent(id)}/ci`, {
     method: 'POST',

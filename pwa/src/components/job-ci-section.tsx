@@ -10,9 +10,12 @@ import {
   parsePRNumber,
   prChecksTone,
   prChecksWords,
+  prReviewCounts,
   prStateWords,
+  reviewKey,
+  reviewKeyGains,
 } from '../utils/job-ci'
-import { jobFinished, safePRUrl } from '../utils/jobs'
+import { activeGrants, jobFinished, safePRUrl } from '../utils/jobs'
 import { serverErrorText } from '../utils/server-error'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { Button } from './ui/button'
@@ -30,14 +33,15 @@ const FIELD =
 // follows them): each one's state and failed checks with a link to it, the
 // ones attached by number with a way to detach them, a field to attach one,
 // when they were read with a way to read them again, sending the failed
-// checks to the job's agent, and once every one is merged or closed, a way
-// to set the job done. termote never opens or merges a pull request.
+// checks or the new reviews to the job's agent, and once every one is
+// merged or closed, a way to set the job done. termote never opens or
+// merges a pull request.
 export function JobCISection({ job, now }: Props) {
   const { t } = useT()
   const ids = useId()
-  const [busy, setBusy] = useState<'refresh' | 'send' | 'pin' | 'done' | null>(
-    null,
-  )
+  const [busy, setBusy] = useState<
+    'refresh' | 'send' | 'send_review' | 'pin' | 'done' | null
+  >(null)
   const [problem, setProblem] = useState<string | null>(null)
   const [status, setStatus] = useState<string | null>(null)
   const [number, setNumber] = useState('')
@@ -52,10 +56,16 @@ export function JobCISection({ job, now }: Props) {
   const failKey = ciFailKey(prs)
   const finished = jobFinished(job.state)
   const canSend = !!failKey && !!job.agent && !finished
+  // Reviews not sent yet: a send by hand takes every author's
+  const canSendReview =
+    reviewKeyGains(reviewKey(prs), ci?.reviewSent) && !!job.agent && !finished
+  // The bots of the review grant in force count too
+  const bots =
+    activeGrants(job, now).find((g) => g.kind === 'review')?.bots ?? []
   const allMerged = !!job.ciSummary?.allMerged
 
   const run = async (
-    what: 'refresh' | 'send' | 'pin' | 'done',
+    what: 'refresh' | 'send' | 'send_review' | 'pin' | 'done',
     fn: () => Promise<string | null>,
   ) => {
     setBusy(what)
@@ -77,6 +87,11 @@ export function JobCISection({ job, now }: Props) {
   const send = () =>
     run('send', async () => {
       const r = await runJobCI(job, 'send')
+      return r.queued ? t('jobs.ci.queued') : t('jobs.ci.sent')
+    })
+  const sendReview = () =>
+    run('send_review', async () => {
+      const r = await runJobCI(job, 'send_review')
       return r.queued ? t('jobs.ci.queued') : t('jobs.ci.sent')
     })
   const refresh = () =>
@@ -152,6 +167,10 @@ export function JobCISection({ job, now }: Props) {
           {prs.map((pr) => {
             const checks = prChecksWords(pr)
             const href = safePRUrl(pr.url, pr.number, pr.repo)
+            const reviews = prReviewCounts(pr, bots)
+            const authors = [
+              ...new Set((pr.reviews ?? []).map((r) => r.author)),
+            ]
             return (
               <li
                 key={`${pr.repo}#${pr.number}`}
@@ -181,6 +200,22 @@ export function JobCISection({ job, now }: Props) {
                   {pr.foreign && (
                     <span className="text-[11px] text-fg-muted">
                       {t('jobs.ci.foreign')}
+                    </span>
+                  )}
+                  {reviews.count > 0 && (
+                    <span
+                      data-testid="job-pr-reviews"
+                      className="text-[11px] text-fg-muted"
+                    >
+                      {t('jobs.review.count', { count: reviews.count })}
+                      {reviews.counted < reviews.count &&
+                        ` · ${t('jobs.review.notCounted', {
+                          count: reviews.count - reviews.counted,
+                        })}`}
+                      {' · '}
+                      <span className="break-all font-term">
+                        {authors.map((a) => visibleUnsafe(a)).join(', ')}
+                      </span>
                     </span>
                   )}
                 </span>
@@ -243,6 +278,13 @@ export function JobCISection({ job, now }: Props) {
               : ci?.sent === failKey
                 ? t('jobs.ci.sendAgain')
                 : t('jobs.ci.send')}
+          </Button>
+        )}
+        {canSendReview && (
+          <Button onClick={() => void sendReview()} disabled={busy !== null}>
+            {busy === 'send_review'
+              ? t('jobs.ci.sending')
+              : t('jobs.review.send')}
           </Button>
         )}
         <Button onClick={() => void refresh()} disabled={busy !== null}>

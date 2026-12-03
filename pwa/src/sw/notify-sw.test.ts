@@ -1188,6 +1188,7 @@ describe('notify-sw.js job reviews', () => {
       for (const [kind, head] of [
         ['job_ci_failed', t('dialogs.notify.jobCIFailed')],
         ['job_merged', t('dialogs.notify.jobMerged')],
+        ['job_pr_review', t('dialogs.notify.jobPRReview')],
       ]) {
         stubFetch({
           [JOBS_URL]: { body: { jobs: [{ id: ID, title: 'Fix' }] } },

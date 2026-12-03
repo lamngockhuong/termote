@@ -187,19 +187,21 @@ export function grantLeft(
 export function grantLabel(g: JobGrant, t: Translate<MessageKey>): string {
   if (g.kind === 'bash')
     return t('jobs.grant.runLabel', { prefix: visibleUnsafe(g.prefix ?? '') })
+  if (g.kind === 'review') return t('jobs.grant.reviewLabel')
   return g.kind === 'ci' ? t('jobs.grant.ciLabel') : t('jobs.grant.editLabel')
 }
 
-// How much of a grant was used: "used 2 times", or for a ci grant "sent 1
-// of 3 times"
+// How much of a grant was used: "used 2 times", or for a ci or review
+// grant "sent 1 of 3 times"
 export function grantUsed(g: JobGrant, t: Translate<MessageKey>): string {
   const used = g.uses?.length ?? 0
-  return g.kind === 'ci'
+  return g.kind === 'ci' || g.kind === 'review'
     ? t('jobs.grant.rounds', { used, most: CI_ROUNDS })
     : t('jobs.grant.uses', { count: used })
 }
 
-// How many times a ci grant sends (server/job_ci_send.go's maxCIRounds)
+// How many times a ci or review grant sends (server/job_ci_send.go's
+// maxCIRounds)
 export const CI_ROUNDS = 3
 
 // The pane a job's agent runs in, as the card names it

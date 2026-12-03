@@ -15,6 +15,7 @@ import {
   fetchJobs,
   type GrantKind,
   type Job,
+  type JobCIAction,
   type JobField,
   type JobOrderChange,
   type JobState,
@@ -387,11 +388,12 @@ export function pinJobPRs(
   )
 }
 
-// Reads job's pull requests again (refresh) or sends their failed checks
-// to its agent (send); queued: the agent was working. Throws RequestError.
+// Reads job's pull requests again (refresh), sends their failed checks
+// (send) or their reviews (send_review) to its agent; queued: the agent was
+// working. Throws RequestError.
 export function runJobCI(
   job: Job,
-  action: 'refresh' | 'send',
+  action: JobCIAction,
 ): Promise<{ job: Job; queued: boolean }> {
   return write(async () => {
     const r = await jobCI(job.id, action)
@@ -403,7 +405,7 @@ export function runJobCI(
 // Gives job's agent a grant. Throws RequestError.
 export function grantJob(
   job: Job,
-  g: { kind: GrantKind; prefix?: string; minutes?: number },
+  g: { kind: GrantKind; prefix?: string; minutes?: number; bots?: string[] },
 ): Promise<Job> {
   return write(() => saved(createGrant(job.id, g)))
 }

@@ -110,5 +110,6 @@ export default {
   'dialogs.notify.jobFallback': 'A job is ready for you to review',
   'dialogs.notify.jobCIFailed': 'Checks failed',
   'dialogs.notify.jobMerged': 'Pull requests merged',
+  'dialogs.notify.jobPRReview': 'New review on a pull request',
   'dialogs.notify.jobOther': 'A job of the plan needs a look',
 } as const
