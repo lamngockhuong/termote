@@ -115,16 +115,20 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   rate limit windows of the Claude and Codex accounts of the server's machine, sent in the overview's
   `accounts`. Another termote reaches every route but the report (the Machine proxy forwards the GET,
   `refresh`, `consent` and `statusline`): its full client could read the same files in a terminal of
-  this machine. A consent or status line change, on or off, must come from a full browser signed in
+  this machine. Turning the consent or the status line on must come from a full browser signed in
   (`planMayChange`, which is `canGrant`): here a password session or a paired device; over the bridge
   `X-Termote-Origin-Auth` `password` or `device`. Anything else is 403 `plan_limits_browser_only`:
   the CLI over the local socket (so an agent in a pane) or Basic auth, a server without sign-in, and
   through another termote its CLI, Basic auth, a server without sign-in there or an older termote naming
-  no origin. The CLI never needs these routes: `start --fresh` and `uninstall` remove the consent file
+  no origin. Turning either off is any full client's, those included (`requireWriteRole`; a view-only
+  one never): it only narrows what is read and puts settings.json back. This is the user's say given in
+  the PWA, not a wall against a process of the same OS user, which can read the password
+  (`show-password`) or pair a device and sign in as a browser, as with job grants; such a process can
+  read the sign-in files directly anyway. The CLI never needs these routes: `start --fresh` and `uninstall` remove the consent file
   (`revokePlanLimitsConsent`) and `uninstall` puts the status lines back (`restoreStatuslines`) on
   disk, and `termote statusline` only posts the report. The GET's `full` is `planMayChange`;
-  `browserOnly` marks a full client here that is not a signed-in browser (a server without sign-in, the
-  CLI), for the PWA to say why. The paths, and the overview's emails, go to a full client here (the CLI
+  `browserOnly` marks a full client that is not a signed-in browser (a server without sign-in, the CLI,
+  or through another termote one of those there): the PWA lets it turn things off only, and says why. The paths, and the overview's emails, go to a full client here (the CLI
   included) and through another termote to a browser signed in there only (`planMaySee`); a refresh is
   any full role's. The GET is `requireMethod(GET)`, `crossSiteRejection`, `Cache-Control: no-store`;
   every POST is `writeGuard`, `requireWriteRole`, a body limit (4 KiB, the report 16 KiB), errors as

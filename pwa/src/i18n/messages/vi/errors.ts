@@ -334,5 +334,5 @@ export default {
   'errors.plan_limits_too_large': 'Yêu cầu quá lớn',
   'errors.plan_limits_failed': 'Không đổi được giới hạn gói',
   'errors.plan_limits_browser_only':
-    'Giới hạn gói chỉ đổi được từ trình duyệt đăng nhập bằng mật khẩu hoặc thiết bị đã ghép nối',
+    'Giới hạn gói chỉ bật được từ trình duyệt đăng nhập bằng mật khẩu hoặc thiết bị đã ghép nối',
 } satisfies Translation<typeof en>

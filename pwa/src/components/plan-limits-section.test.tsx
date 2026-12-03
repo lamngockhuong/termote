@@ -280,7 +280,7 @@ describe('PlanLimitsSection', () => {
     ).toBeInTheDocument()
   })
 
-  it('tells a server without sign-in that a signed-in browser changes them', async () => {
+  it('tells a server without sign-in that a signed-in browser turns them on', async () => {
     mockFetch.mockResolvedValue(status({ full: false, browserOnly: true }))
     render(<PlanLimitsSection />)
     expect(
@@ -288,6 +288,30 @@ describe('PlanLimitsSection', () => {
     ).toBeInTheDocument()
     expect(readSwitch()).toBeDisabled()
     expect(statuslineSwitch()).toBeDisabled()
+  })
+
+  it('lets a server without sign-in turn them off', async () => {
+    const on = status({ full: false, browserOnly: true })
+    on.consent.enabled = true
+    on.statusline.installed = [{ key: 'claude-dir:x', agent: 'claude' }]
+    mockFetch.mockResolvedValue(on)
+    mockConsent.mockResolvedValue(on)
+    render(<PlanLimitsSection />)
+    expect(
+      await screen.findByText(/can only be turned off here/),
+    ).toBeInTheDocument()
+    expect(readSwitch()).toBeEnabled()
+    expect(statuslineSwitch()).toBeEnabled()
+    await clickSwitch('Read the sign-ins for plan limits')
+    expect(mockConsent).toHaveBeenCalledWith(false)
+  })
+
+  it('tells another machine reached from a server without sign-in that it only turns them off', async () => {
+    mockFetch.mockResolvedValue(status({ full: false, browserOnly: true }))
+    render(<PlanLimitsSection machine="pi" />)
+    expect(
+      await screen.findByText(/here it can only be turned off/),
+    ).toBeInTheDocument()
   })
 
   it('tells a client that may not change them on another machine who may', async () => {
@@ -314,7 +338,7 @@ describe('PlanLimitsSection', () => {
       ),
     )
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Plan limits are changed only from a browser signed in',
+      'Plan limits are turned on only from a browser signed in',
     )
   })
 

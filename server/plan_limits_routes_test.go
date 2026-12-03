@@ -176,32 +176,34 @@ func asSession(req *http.Request) *http.Request {
 	return req.WithContext(withAuth(req.Context(), authInfo{Kind: authSession, Role: roleFull, SessionID: "s1"}))
 }
 
-// The consent and the status line change from a full browser signed in here
-// only: never the CLI over the local socket (an agent in a pane) or Basic
-// auth, a server without sign-in, nor a view-only device. Each of those that
-// has full access still sees the paths, and the GET says why it cannot change.
-func TestPlanLimitsChangeTakesASignedInBrowser(t *testing.T) {
+// The consent and the status line are turned on from a full browser signed
+// in here only: never the CLI over the local socket (an agent in a pane) or
+// Basic auth, nor a server without sign-in. Any full client turns them off;
+// a view-only device does neither. Each full client sees the paths, and the
+// GET says which of them may only turn things off.
+func TestPlanLimitsOnTakesASignedInBrowser(t *testing.T) {
 	socket := func(req *http.Request) *http.Request {
 		req = onLocalSocket(req)
 		return req.WithContext(withAuth(req.Context(), authInfo{Kind: authLocal, Role: roleFull}))
 	}
 	for _, c := range []struct {
-		name    string
-		as      func(*http.Request) *http.Request
-		change  bool
-		see     bool
-		errCode string
+		name   string
+		as     func(*http.Request) *http.Request
+		on     bool // may turn on
+		off    bool // may turn off
+		see    bool
+		onCode string
 	}{
-		{"session", asSession, true, true, ""},
+		{"session", asSession, true, true, true, ""},
 		{"device", func(r *http.Request) *http.Request {
 			return r.WithContext(withAuth(r.Context(), authInfo{Kind: authDevice, Role: roleFull, DeviceID: "d1"}))
-		}, true, true, ""},
-		{"view device", asView, false, false, "view_only"},
+		}, true, true, true, ""},
+		{"view device", asView, false, false, false, "view_only"},
 		{"basic", func(r *http.Request) *http.Request {
 			return r.WithContext(withAuth(r.Context(), authInfo{Kind: authBasic, Role: roleFull}))
-		}, false, true, "plan_limits_browser_only"},
-		{"socket", socket, false, true, "plan_limits_browser_only"},
-		{"none", func(r *http.Request) *http.Request { return r }, false, true, "plan_limits_browser_only"},
+		}, false, true, true, "plan_limits_browser_only"},
+		{"socket", socket, false, true, true, "plan_limits_browser_only"},
+		{"none", func(r *http.Request) *http.Request { return r }, false, true, true, "plan_limits_browser_only"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			f := newPlanFixture(t)
@@ -211,37 +213,48 @@ func TestPlanLimitsChangeTakesASignedInBrowser(t *testing.T) {
 			rec := serve(h, c.as(apiRequest(http.MethodGet, "/api/mux/plan-limits", "")))
 			var v planLimitsView
 			json.Unmarshal(rec.Body.Bytes(), &v)
-			browserOnly := !c.change && c.see
-			if rec.Code != http.StatusOK || v.Full != c.change || v.BrowserOnly != browserOnly ||
+			if rec.Code != http.StatusOK || v.Full != c.on || v.BrowserOnly != (c.off && !c.on) ||
 				(len(v.Places) > 0) != c.see || (v.Consent.Dirs[0].Name != "") != c.see {
 				t.Fatalf("GET = %d full %v browserOnly %v %s", rec.Code, v.Full, v.BrowserOnly, rec.Body)
 			}
+			settings := filepath.Join(f.home, ".claude", "settings.json")
+			_, statErr := os.Stat(settings)
+			hadSettings := statErr == nil
+			// On.
 			for _, p := range []string{"/api/mux/plan-limits/consent", "/api/mux/plan-limits/statusline"} {
-				for _, body := range []string{`{"enabled":true}`, `{"enabled":false}`} {
-					rec := serve(h, c.as(apiRequest(http.MethodPost, p, body)))
-					if c.change {
-						if rec.Code != http.StatusOK {
-							t.Errorf("POST %s %s = %d %s", p, body, rec.Code, rec.Body)
-						}
-						continue
-					}
-					if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), c.errCode) {
-						t.Errorf("POST %s %s = %d %s", p, body, rec.Code, rec.Body)
-					}
+				rec := serve(h, c.as(apiRequest(http.MethodPost, p, `{"enabled":true}`)))
+				if c.on != (rec.Code == http.StatusOK) || (!c.on && (rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), c.onCode))) {
+					t.Errorf("POST %s on = %d %s", p, rec.Code, rec.Body)
 				}
 			}
-			if !c.change {
+			if !c.on {
 				if f.p.consent.Enabled || len(f.p.statusline.installedDirs()) != 0 {
-					t.Fatalf("changed: consent %v, status line %v", f.p.consent.Enabled, f.p.statusline.installedDirs())
+					t.Fatalf("turned on: consent %v, status line %v", f.p.consent.Enabled, f.p.statusline.installedDirs())
 				}
-				if _, err := os.Stat(filepath.Join(f.home, ".claude", "settings.json")); err == nil {
+				if _, err := os.Stat(settings); (err == nil) != hadSettings {
 					t.Fatal("wrote settings.json")
 				}
+				// What a browser turned on, to turn off below.
+				if _, err := f.p.setConsent(true, nil); err != nil {
+					t.Fatal(err)
+				}
+				if err := f.p.statusline.install(f.p.defaultDirs()[0].path); err != nil {
+					t.Fatal(err)
+				}
 			}
-			// A refresh stays any full client's: plan_limits_off, never a
-			// refusal of who asks.
+			// Off.
+			for _, p := range []string{"/api/mux/plan-limits/consent", "/api/mux/plan-limits/statusline"} {
+				rec := serve(h, c.as(apiRequest(http.MethodPost, p, `{"enabled":false}`)))
+				if c.off != (rec.Code == http.StatusOK) || (!c.off && !strings.Contains(rec.Body.String(), "view_only")) {
+					t.Errorf("POST %s off = %d %s", p, rec.Code, rec.Body)
+				}
+			}
+			if on := f.p.consent.Enabled || len(f.p.statusline.installedDirs()) != 0; on == c.off {
+				t.Fatalf("after off: consent %v, status line %v", f.p.consent.Enabled, f.p.statusline.installedDirs())
+			}
+			// A refresh stays any full client's: never a refusal of who asks.
 			rec = serve(h, c.as(apiRequest(http.MethodPost, "/api/mux/plan-limits/refresh", `{}`)))
-			if c.see && strings.Contains(rec.Body.String(), "browser_only") {
+			if strings.Contains(rec.Body.String(), "browser_only") {
 				t.Errorf("refresh = %d %s", rec.Code, rec.Body)
 			}
 		})
@@ -278,9 +291,10 @@ func TestOverviewEmailOverTheBridge(t *testing.T) {
 	}
 }
 
-// Through another termote the GET and a refresh are a full client's; a
-// consent or status line change takes a browser signed in there, never its
-// CLI, Basic auth or a server without sign-in there, nor its view role.
+// Through another termote the GET, a refresh and turning things off are a
+// full client's; turning the consent or the status line on takes a browser
+// signed in there, never its CLI, Basic auth or a server without sign-in
+// there, nor its view role.
 func TestPlanLimitsOverTheBridge(t *testing.T) {
 	f := newPlanFixture(t)
 	h := planRoutes(t, f)
@@ -293,7 +307,7 @@ func TestPlanLimitsOverTheBridge(t *testing.T) {
 		rec := serve(h, asBridge(apiRequest(http.MethodGet, "/api/mux/plan-limits", ""), c.r, c.origin))
 		var v planLimitsView
 		json.Unmarshal(rec.Body.Bytes(), &v)
-		if rec.Code != http.StatusOK || v.Full != c.full || (len(v.Places) > 0) != c.full ||
+		if rec.Code != http.StatusOK || v.Full != c.full || v.BrowserOnly != (!c.full && c.r == roleFull) || (len(v.Places) > 0) != c.full ||
 			len(v.Consent.Dirs) == 0 || (v.Consent.Dirs[0].Name != "") != c.full {
 			t.Errorf("GET as %s:%s = %d full %v %s", c.r, c.origin, rec.Code, v.Full, rec.Body)
 		}
@@ -304,13 +318,14 @@ func TestPlanLimitsOverTheBridge(t *testing.T) {
 				if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "view_only") {
 					t.Errorf("view POST %s = %d %s", p, rec.Code, rec.Body)
 				}
-			case c.full:
-				if strings.Contains(rec.Body.String(), "plan_limits_browser_only") || rec.Code == http.StatusForbidden {
-					t.Errorf("POST %s as %s:%s = %d %s", p, c.r, c.origin, rec.Code, rec.Body)
-				}
 			default:
-				if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "plan_limits_browser_only") {
-					t.Errorf("POST %s as %s:%s = %d %s", p, c.r, c.origin, rec.Code, rec.Body)
+				// Off is any full client's.
+				if rec.Code == http.StatusForbidden {
+					t.Errorf("POST %s off as %s:%s = %d %s", p, c.r, c.origin, rec.Code, rec.Body)
+				}
+				on := serve(h, asBridge(apiRequest(http.MethodPost, p, `{"enabled":true}`), c.r, c.origin))
+				if refused := on.Code == http.StatusForbidden && strings.Contains(on.Body.String(), "plan_limits_browser_only"); refused == c.full {
+					t.Errorf("POST %s on as %s:%s = %d %s", p, c.r, c.origin, on.Code, on.Body)
 				}
 			}
 		}

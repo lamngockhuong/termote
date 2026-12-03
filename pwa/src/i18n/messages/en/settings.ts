@@ -143,7 +143,9 @@ export default {
   'settings.planLimitsFullOnly':
     'Only a device with full access can change this',
   'settings.planLimitsSignInOnly':
-    'Only a browser signed in with the password or a paired device with full access can change this; this server runs without sign-in',
+    'Only a browser signed in with the password or a paired device with full access can turn this on; this server runs without sign-in, so it can only be turned off here',
+  'settings.planLimitsSignInOnlyMachine':
+    'On another machine, only a browser signed in with the password or a paired device with full access can turn this on; here it can only be turned off',
   'settings.planLimitsFullOnlyMachine':
     'On another machine, only a browser signed in with the password or a paired device with full access can change this',
   'settings.planLimitsMachine':

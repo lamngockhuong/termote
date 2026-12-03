@@ -364,10 +364,14 @@ func TestMachineProxySetupLimitsUsage(t *testing.T) {
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"consent"`) {
 		t.Errorf("plan-limits through the proxy: %d %s", rec.Code, rec.Body)
 	}
-	// Basic auth here is not a browser: the machine refuses its changes.
+	// Basic auth here is not a browser: the machine refuses to turn things
+	// on for it, and lets it turn them off.
 	for _, p := range []string{"plan-limits/consent", "plan-limits/statusline"} {
-		if rec := serve(h, apiRequest("POST", base+p, `{"enabled":false}`)); rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "plan_limits_browser_only") {
-			t.Errorf("POST %s as Basic through the proxy: %d %s", p, rec.Code, rec.Body)
+		if rec := serve(h, apiRequest("POST", base+p, `{"enabled":true}`)); rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "plan_limits_browser_only") {
+			t.Errorf("POST %s on as Basic through the proxy: %d %s", p, rec.Code, rec.Body)
+		}
+		if rec := serve(h, apiRequest("POST", base+p, `{"enabled":false}`)); strings.Contains(rec.Body.String(), "browser_only") {
+			t.Errorf("POST %s off as Basic through the proxy: %d %s", p, rec.Code, rec.Body)
 		}
 	}
 	if rec := serve(h, apiRequest("PUT", base+"worktree-setup", `{"groupId":"x","entry":{}}`)); rec.Code != http.StatusForbidden ||

@@ -143,7 +143,9 @@ export default {
   'settings.planLimitsFullOnly':
     'Chỉ thiết bị có toàn quyền mới đổi được mục này',
   'settings.planLimitsSignInOnly':
-    'Chỉ trình duyệt đăng nhập bằng mật khẩu hoặc thiết bị đã ghép nối có toàn quyền mới đổi được mục này; server này đang chạy không cần đăng nhập',
+    'Chỉ trình duyệt đăng nhập bằng mật khẩu hoặc thiết bị đã ghép nối có toàn quyền mới bật được mục này; server này chạy không cần đăng nhập nên ở đây chỉ tắt được',
+  'settings.planLimitsSignInOnlyMachine':
+    'Trên máy khác, chỉ trình duyệt đăng nhập bằng mật khẩu hoặc thiết bị đã ghép nối có toàn quyền mới bật được mục này; ở đây chỉ tắt được',
   'settings.planLimitsFullOnlyMachine':
     'Trên máy khác, chỉ trình duyệt đăng nhập bằng mật khẩu hoặc thiết bị đã ghép nối có toàn quyền mới đổi được mục này',
   'settings.planLimitsMachine':
