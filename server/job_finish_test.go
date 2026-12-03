@@ -314,6 +314,22 @@ func TestJobFinishCloseTab(t *testing.T) {
 	}
 }
 
+// A job the PWA made and this pane started (agents start --job) is this
+// pane's to finish; once another pane started it again, it is that one's.
+func TestJobFinishStartedHere(t *testing.T) {
+	ft := newFinishTest(t, false)
+	ft.set(func(j *job) { j.CreatedBy, j.StartedBy = "pwa", "w1:other" })
+	ft.refused("started elsewhere", map[string]any{"close": true}, http.StatusForbidden, "finish_not_mine")
+	ft.set(func(j *job) { j.StartedBy = "w1:self" })
+	code, out := ft.finish(map[string]any{"close": true})
+	if code != http.StatusOK || out["closed"] != true {
+		t.Fatalf("finish = %d %v", code, out)
+	}
+	if j := ft.job(); j.State != "done" || j.CreatedBy != "pwa" {
+		t.Errorf("job %+v", j)
+	}
+}
+
 func TestJobFinishRequestRefused(t *testing.T) {
 	ft := newFinishTest(t, false)
 	path := "/api/mux/jobs/" + ft.id + "/finish"

@@ -104,6 +104,13 @@ type job struct {
 	Note      string `json:"note,omitempty"`
 	State     string `json:"state"`
 	CreatedBy string `json:"createdBy"`
+	// StartedBy: the activity key of the pane whose termote agents start
+	// started the job last (a job the PWA made, taken up with --job, too);
+	// the CLI on this machine writes it only, at each start, with or without
+	// the agent the server sees by then. Empty when the
+	// last start could not tell its pane, and in a file written before it
+	// was kept.
+	StartedBy string `json:"startedBy,omitempty"`
 	// Priority: high, low, or empty for normal (job_deps.go).
 	Priority string `json:"priority,omitempty"`
 	// After: the jobs this one waits on, in the order added.
@@ -591,9 +598,16 @@ func (s *jobStore) remove(id, updated string, finishedOnly bool) (job, error) {
 	return gone, err
 }
 
+// ownedBy: the pane with the activity key key made the job or started it
+// last, so it may finish it, wait on it with --mine and ask about it.
+func (j job) ownedBy(key string) bool {
+	return key != "" && (j.CreatedBy == key || j.StartedBy == key)
+}
+
 // renameGroup follows a Zellij group renamed from from to to, as the
 // activity tracker does: every id the jobs and the asks keep that starts
-// with the group's moves with it, the orchestrator's key too (CreatedBy),
+// with the group's moves with it, the orchestrator's key too (CreatedBy,
+// StartedBy),
 // so jobs --mine and the asks still find their pane.
 func (s *jobStore) renameGroup(from, to string) {
 	err := s.changeFile(func(f *jobFile) error {
@@ -608,6 +622,7 @@ func (s *jobStore) renameGroup(from, to string) {
 		for i := range list {
 			j := &list[i]
 			j.CreatedBy = renamedGroupID(j.CreatedBy, from, to)
+			j.StartedBy = renamedGroupID(j.StartedBy, from, to)
 			j.Workspace = renamedGroupID(j.Workspace, from, to)
 			if j.Agent != nil {
 				j.Agent.Key = renamedGroupID(j.Agent.Key, from, to)

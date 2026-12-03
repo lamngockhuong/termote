@@ -37,7 +37,7 @@ func (c *cli) agentsWaitMine(args []string) error {
 		return usageError("wait --mine=false waits for nothing; name the jobs or panes instead\n%s\n%s", waitMineUsage, waitJobUsage)
 	case job || len(pos) != 0 || fs.Lookup("after").Value.String() != "":
 		// A pane in two waits would have its turn reported to one only.
-		return usageError("--mine already waits on every job made from this pane; it takes no job ids, panes or --after\n%s", waitMineUsage)
+		return usageError("--mine already waits on every job made or started from this pane; it takes no job ids, panes or --after\n%s", waitMineUsage)
 	case timeout <= 0:
 		return usageError("--timeout must be more than 0\n%s", waitMineUsage)
 	}

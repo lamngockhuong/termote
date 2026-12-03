@@ -127,6 +127,11 @@ type jobInput struct {
 	State     *string `json:"state"`
 	Pane      *string `json:"pane"`
 	CreatedBy string  `json:"createdBy"`
+	// StartedBy: the pane of the termote agents start that sends it, ""
+	// when the start could not tell its pane (which clears it); absent in
+	// any other request. Taken from the local socket only, with or without
+	// Pane (a start whose agent the server does not see yet sends none).
+	StartedBy *string `json:"startedBy"`
 	Priority  *string `json:"priority"`
 	// After replaces the jobs the job waits on (the CLI computes the list
 	// from the one it read, sending its updated).
@@ -316,6 +321,9 @@ func (a *agentAPI) handleJob(w http.ResponseWriter, r *http.Request) {
 		}
 		if agent != nil {
 			ended["agent_changed"] = a.giveJob(j, *agent, base)
+		}
+		if by, ok := startedBy(r, in); ok {
+			j.StartedBy = by
 		}
 		if tree != nil {
 			// A start going on in the worktree it made keeps it the job's.
@@ -511,6 +519,7 @@ func (a *agentAPI) newJob(r *http.Request, in jobInput) (job, error) {
 		return job{}, err
 	}
 	j.Workspace = ws.name
+	j.StartedBy, _ = startedBy(r, in)
 	if agent != nil {
 		base := a.readMark(agent)
 		j.Agent = agent
@@ -524,6 +533,21 @@ func (a *agentAPI) newJob(r *http.Request, in jobInput) (job, error) {
 	snap, repos := a.jobAnchors()
 	a.anchorJob(&j, "", snap, repos)
 	return j, nil
+}
+
+// startedBy is the pane a start names for the job it starts or takes up,
+// and whether the request is a start: only the CLI here sends the key (a
+// browser's, or another termote's over the bridge, is ignored), so a start
+// taking up a job the PWA made lets that pane finish it at once, even
+// before the server sees its agent (the start writes the job without its
+// pane then). A start that could not tell its pane sends "", which clears
+// the one before: the newest start holds the job. A request without the
+// key (job set --pane, job add) keeps it.
+func startedBy(r *http.Request, in jobInput) (string, bool) {
+	if !isLocalSocket(r.Context()) || in.StartedBy == nil {
+		return "", false
+	}
+	return clipJobText(*in.StartedBy, 128), true
 }
 
 // jobOrder is a request's priority and after, checked as far as they can be

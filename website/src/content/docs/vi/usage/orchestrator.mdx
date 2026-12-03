@@ -101,7 +101,7 @@ termote agents job remove <id>               # xóa một việc đã xong, th�
 termote agents job finish <id> --close --remove-worktree   # khi bạn đồng ý: đóng tab, xóa worktree của việc
 termote agents jobs prune --older-than 7d    # xóa mọi việc đã kết thúc không đổi trong 7 ngày (--dry-run chỉ liệt kê)
 termote agents wait --job <id>...            # tới khi agent của một việc cần orchestrator
-termote agents wait --mine                   # như trên, với mọi việc chưa xong do pane của nó tạo
+termote agents wait --mine                   # như trên, với mọi việc chưa xong do pane của nó tạo hoặc khởi chạy
 termote agents answer <pane> --delegated     # chọn Yes một lần, theo ủy quyền bạn đã cho trên PWA
 ```
 
@@ -172,7 +172,9 @@ thông báo đẩy; nó không bao giờ tự đánh dấu việc là `done` tha
 
 Khi Termote biết pane của chính orchestrator (`self`), orchestrator chờ bằng `wait --mine` chứ không
 kê tên từng việc: lệnh chờ mọi việc chưa xong do pane đó tạo, kể cả việc đang ở `review`, và đọc lại
-sổ việc ở mỗi lần kiểm tra. Nhờ vậy, việc orchestrator vừa `start` trong lúc `wait` đang chạy, hay
+sổ việc ở mỗi lần kiểm tra. Việc bạn thêm trong PWA cũng được tính là của pane đó khi orchestrator đã
+nhận nó bằng `start --job`, nên nó hỏi được về việc ấy và dọn được việc ấy; nếu sau đó một pane khác, hoặc
+một pane Termote không xác định được, khởi chạy lại việc thì pane cũ không còn nắm việc nữa. Nhờ vậy, việc orchestrator vừa `start` trong lúc `wait` đang chạy, hay
 việc nó giao thêm sau khi đã chuyển sang `review`, đều được theo dõi mà nó không phải nhớ; sau mỗi lần
 được báo, nó đọc pane rồi chạy lại `wait --mine`. Việc chưa có agent, hoặc việc có agent đã mất và đã
 được báo một lần, không bao giờ cản các việc khác, và lệnh chỉ báo không còn gì để chờ khi không việc

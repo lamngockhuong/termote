@@ -314,6 +314,19 @@ func TestAgentsStartRecordsJob(t *testing.T) {
 	todo := addJob(t, tc, "--title", "From the phone")
 	// Its prompt, set in the PWA, is the start's.
 	setJobPrompt(t, tc, todo.ID, "prompt from the phone")
+	// Started from %2 of this tmux: that pane started the job, which it did
+	// not make, and finds it with --mine.
+	tc.env["TMUX"], tc.env["TMUX_PANE"] = "/tmp/tmux-1000/default,1,0", "%2"
+	tc.runner.outputs["tmux display-message -p -t %2 #{window_id}\t#{session_name}"] = "\tweb\n"
+	port, _ := tc.agentsPort()
+	snap, err := tc.agentsSnapshot(port)
+	if err != nil {
+		t.Fatal(err)
+	}
+	self := tc.selfKey(snap)
+	if self == "" {
+		t.Fatal("no self key for %2")
+	}
 	tc.stdout.Reset()
 	if err := tc.dispatch("agents", []string{"start", "--workspace", "web", "--kind", "claude", "--job", todo.ID}); err != nil {
 		t.Fatalf("--job: %v (%s)", err, tc.stderr)
@@ -322,8 +335,35 @@ func TestAgentsStartRecordsJob(t *testing.T) {
 		t.Errorf("prompt %q", f.promptText)
 	}
 	for _, j := range jobsOf(t, tc) {
-		if j.ID == todo.ID && (j.State != "active" || j.Agent == nil) {
+		if j.ID == todo.ID && (j.State != "active" || j.Agent == nil || j.StartedBy != self || j.CreatedBy != "cli") {
 			t.Errorf("taken up: %+v", j)
+		}
+	}
+	if mine := jobsOf(t, tc, "--mine"); len(mine) != 1 || mine[0].ID != todo.ID {
+		t.Errorf("--mine: %+v", mine)
+	}
+	tc.stdout.Reset()
+	if err := tc.dispatch("agents", []string{"job", "show", todo.ID}); err != nil || !strings.Contains(tc.stdout.String(), "Started by: "+self) {
+		t.Errorf("show: %v %s", err, tc.stdout)
+	}
+	delete(tc.env, "TMUX")
+	delete(tc.env, "TMUX_PANE")
+	// The job started again from a pane termote cannot tell: the newest
+	// start holds it, so %2 holds it no more.
+	var taken jobView
+	for _, j := range jobsOf(t, tc) {
+		if j.ID == todo.ID {
+			taken = j
+		}
+	}
+	if taken.Agent == nil {
+		t.Fatalf("no agent: %+v", taken)
+	}
+	snap, _ = tc.agentsSnapshot(port)
+	tc.recordStart(port, startTarget{paneID: taken.Agent.PaneID}, startRecord{snap: snap, group: Group{ID: "web", Name: "web"}, kind: "claude", todo: &taken})
+	for _, j := range jobsOf(t, tc) {
+		if j.ID == todo.ID && (j.StartedBy != "" || j.CreatedBy != "cli") {
+			t.Errorf("started from an unknown pane: %+v", j)
 		}
 	}
 	// Only a todo job is taken up.
@@ -450,10 +490,37 @@ func TestAgentsStartJobAgentLate(t *testing.T) {
 		!strings.Contains(out, "termote agents job set "+j.ID+" --pane %t") || strings.Contains(out, "was not updated") {
 		t.Errorf("never, --title: %+v\n%s", j, out)
 	}
+	// Run from %2: the job is that pane's at once, agent seen or not, and
+	// giving it the pane afterwards (job set --pane) keeps it so.
+	tc.env["TMUX"], tc.env["TMUX_PANE"] = "/tmp/tmux-1000/default,1,0", "%2"
+	tc.runner.outputs["tmux display-message -p -t %2 #{window_id}\t#{session_name}"] = "\tweb\n"
+	port, _ := tc.agentsPort()
+	snap, err := tc.agentsSnapshot(port)
+	if err != nil {
+		t.Fatal(err)
+	}
+	self := tc.selfKey(snap)
+	if self == "" {
+		t.Fatal("no self key for %2")
+	}
 	todo = addJob(t, tc, "--title", "Never todo")
 	out = start("--job", todo.ID, "go")
-	if j := byTitle("Never todo"); j.Agent != nil || j.State != "todo" || !strings.Contains(out, "termote agents job set "+j.ID+" --pane") {
+	j := byTitle("Never todo")
+	if j.Agent != nil || j.State != "todo" || j.StartedBy != self || !strings.Contains(out, "termote agents job set "+j.ID+" --pane") {
 		t.Errorf("never, --job: %+v\n%s", j, out)
+	}
+	if mine := jobsOf(t, tc, "--mine"); !slices.ContainsFunc(mine, func(m jobView) bool { return m.ID == j.ID }) {
+		t.Errorf("--mine without the agent: %+v", mine)
+	}
+	f.mu.Lock()
+	f.found = true
+	f.mu.Unlock()
+	time.Sleep(agentCacheTTL + 50*time.Millisecond)
+	if err := tc.dispatch("agents", []string{"job", "set", j.ID, "--pane", "%1", "--state", "active"}); err != nil {
+		t.Fatalf("job set --pane: %v (%s)", err, tc.stderr)
+	}
+	if j := byTitle("Never todo"); j.Agent == nil || j.StartedBy != self {
+		t.Errorf("after job set --pane: %+v", j)
 	}
 }
 

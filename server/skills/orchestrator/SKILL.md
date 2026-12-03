@@ -53,7 +53,7 @@ termote agents job remove <id>                # a done, failed or abandoned job 
 termote agents job finish <id> --close [--remove-worktree]   # after the user's yes: close its tab, remove its worktree
 termote agents job finish <id> --close --remove-worktree --close-tabs <key>,...   # also the idle shell tabs the user agreed to close
 termote agents jobs prune [--older-than 7d] [--dry-run]   # every finished job, or those not changed for 7d
-termote agents wait --mine [--timeout 20m]          # until the agent of a job you made needs you
+termote agents wait --mine [--timeout 20m]          # until the agent of a job you made or started needs you
 termote agents wait --job <id>... [--timeout 20m]   # the same for the jobs named (without self)
 termote agents answer <pane> --delegated      # answer a permission dialog under the user's grant
 termote agents job ci <id> [--refresh]        # the job's pull requests and their checks
@@ -112,7 +112,7 @@ workspace>", never the prompt, because the user's view-only devices see titles).
   PWA is taken up with `start --job <id>` (its prompt is used when you give none), after the
   user's yes as for any start.
 - When termote knows your pane (`self` in `list --json`), always wait with `wait --mine`, in the
-  background where you can: it waits on every unfinished job made from your pane, `review` ones
+  background where you can: it waits on every unfinished job made or started from your pane, `review` ones
   included (an agent you `send` more work after you set `review` is still followed), and reads
   the ledger again at each poll, so you never put the list together yourself and never miss a
   job you forgot. After each report, `read` each pane it named, then run exactly `wait --mine`
@@ -180,7 +180,9 @@ workspace>", never the prompt, because the user's view-only devices see titles).
   the new list and ask again. The user may instead confirm in the PWA (the job's details, Review
   tabs), which closes them and cleans the job up there; when they choose that, `ask close` the
   question about it, if you recorded one, with their answer, so no question of yours stays open on a finished job.
-- `jobs --mine` lists the jobs made from your pane; it needs termote to know your pane (not on
+- `jobs --mine` lists the jobs made or started from your pane (a job from the PWA you took up with
+  `start --job` too, until a start from another pane, or from one termote cannot tell, takes it over;
+  then `job finish` and `ask add --job` are no longer yours); it needs termote to know your pane (not on
   herdr-core, psmux or Windows), and says so instead of an empty list.
 
 ## Questions for the user

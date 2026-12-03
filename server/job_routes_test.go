@@ -147,6 +147,75 @@ func (jt *jobsTest) appendTranscript(line string) {
 	f.WriteString(line + "\n")
 }
 
+// startedBy names the pane of the start that gives a job its agent: only the
+// CLI here names it, with a pane; a later start from another pane replaces
+// it, and createdBy never changes.
+func TestJobStartedBy(t *testing.T) {
+	jt := newJobsTest(t)
+	j := jt.create(map[string]any{"title": "New", "pane": "w1:pa", "createdBy": "w1:orch", "startedBy": "w1:orch"})
+	if j["createdBy"] != "w1:orch" || j["startedBy"] != "w1:orch" {
+		t.Errorf("new %v", j)
+	}
+	// A start whose agent the server does not see yet writes the job
+	// without its pane: the start's pane holds it all the same.
+	if j := jt.create(map[string]any{"title": "No pane", "createdBy": "w1:orch", "startedBy": "w1:orch"}); j["startedBy"] != "w1:orch" {
+		t.Errorf("without a pane %v", j)
+	}
+	if j := jt.create(map[string]any{"title": "Added", "createdBy": "w1:orch"}); j["startedBy"] != nil {
+		t.Errorf("job add %v", j)
+	}
+	code, out := jt.do("full", http.MethodPost, "/api/mux/jobs", map[string]any{"title": "Phone"})
+	if code != http.StatusCreated {
+		t.Fatalf("browser create = %d %v", code, out)
+	}
+	id := out["job"].(map[string]any)["id"].(string)
+	path := "/api/mux/jobs/" + id
+	patch := func(as string, body map[string]any) map[string]any {
+		t.Helper()
+		var cur map[string]any
+		for _, l := range jt.list() {
+			if l["id"] == id {
+				cur = l
+			}
+		}
+		body["updated"] = cur["updated"]
+		code, out := jt.do(as, http.MethodPatch, path, body)
+		if code != http.StatusOK {
+			t.Fatalf("%s patch = %d %v", as, code, out)
+		}
+		return out["job"].(map[string]any)
+	}
+	if j := patch("socket", map[string]any{"pane": "w1:pa", "state": "active", "startedBy": "w1:one"}); j["startedBy"] != "w1:one" || j["createdBy"] != "pwa" {
+		t.Errorf("taken up %v", j)
+	}
+	if j := patch("full", map[string]any{"pane": "w1:pa", "startedBy": "w1:evil"}); j["startedBy"] != "w1:one" {
+		t.Errorf("a browser named it %v", j)
+	}
+	if j := patch("full", map[string]any{"note": "y", "startedBy": "w1:evil"}); j["startedBy"] != "w1:one" {
+		t.Errorf("a browser named it without a pane %v", j)
+	}
+	if j := patch("bridge-full:socket", map[string]any{"note": "z", "startedBy": "w1:evil"}); j["startedBy"] != "w1:one" {
+		t.Errorf("the bridge named it %v", j)
+	}
+	// A start whose agent the server does not see yet sends no pane: it
+	// takes the job all the same.
+	if j := patch("socket", map[string]any{"prompt": "x", "startedBy": "w1:late"}); j["startedBy"] != "w1:late" {
+		t.Errorf("without a pane %v", j)
+	}
+	if j := patch("socket", map[string]any{"pane": "w1:pa", "startedBy": "w1:two"}); j["startedBy"] != "w1:two" || j["createdBy"] != "pwa" {
+		t.Errorf("started again %v", j)
+	}
+	// Moving the job to a pane (job set --pane) is no start: it keeps it.
+	if j := patch("socket", map[string]any{"pane": "w1:pa"}); j["startedBy"] != "w1:two" {
+		t.Errorf("job set --pane %v", j)
+	}
+	// A start from a pane termote cannot tell clears it: the newest start
+	// holds the job, and only its creator may finish it now.
+	if j := patch("socket", map[string]any{"pane": "w1:pa", "startedBy": ""}); j["startedBy"] != nil || j["createdBy"] != "pwa" {
+		t.Errorf("started from an unknown pane %v", j)
+	}
+}
+
 func TestJobCreateAndRoles(t *testing.T) {
 	jt := newJobsTest(t)
 	j := jt.create(map[string]any{"title": "Fix\x1b[2J the parser​", "prompt": "Tidy the parser", "pane": "w1:pa", "createdBy": "w1:orch"})

@@ -115,7 +115,8 @@ func TestAgentsJobFinishRefusedHere(t *testing.T) {
 		args   []string
 		want   string
 	}{
-		{"not mine", func(j *jobView) { j.CreatedBy = "pwa" }, []string{"--close"}, "was not made from this pane"},
+		{"not mine", func(j *jobView) { j.CreatedBy = "pwa" }, []string{"--close"}, "was not made or started from this pane"},
+		{"started elsewhere", func(j *jobView) { j.CreatedBy, j.StartedBy = "pwa", "w1:pA" }, []string{"--close"}, "was not made or started from this pane"},
 		{"active", func(j *jobView) { j.State = "active" }, []string{"--close"}, "job j1 is active; after the user's yes: termote agents job set j1 --state review"},
 		{"no worktree", func(j *jobView) { j.Worktree = nil }, []string{"--remove-worktree"}, "has no worktree"},
 		{"not made", func(j *jobView) { j.Worktree.Made = false }, []string{"--close", "--remove-worktree"}, "was not made by it"},
@@ -313,5 +314,18 @@ func TestAgentsJobFinishTabsRefused(t *testing.T) {
 	// Tabs closed before a failure are named.
 	if e := refuse(`{"error":"busy","code":"finish_tab_busy",` + tab + `,"reason":"running","tabsClosed":[{"id":"w1:t4","key":"@7","name":"logs"}]}`); !strings.Contains(e, `closed already: tab "logs" (key @7)`) {
 		t.Errorf("tabs closed: %s", e)
+	}
+}
+
+// A job the PWA made that this pane started (agents start --job) is
+// finished here.
+func TestAgentsJobFinishStartedHere(t *testing.T) {
+	tc, s, j := finishCLI(t)
+	j.CreatedBy, j.StartedBy = "pwa", "w1:pO"
+	done := *j
+	done.State = "done"
+	s.set("POST /api/mux/jobs/j1/finish", jsonAnswer(jobFinishReply{Job: done, Closed: true, JobUpdated: true}))
+	if err := finishRun(tc, "j1", "--close"); err != nil || !strings.Contains(lastPost(s, "/api/mux/jobs/j1/finish"), `"by":"w1:pO"`) {
+		t.Errorf("started here: %v (%s)", err, tc.stderr)
 	}
 }

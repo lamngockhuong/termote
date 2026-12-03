@@ -300,7 +300,10 @@ func TestJobStorePruneAfter(t *testing.T) {
 		t.Fatal(err)
 	}
 	data, _ := os.ReadFile(filepath.Join(dir, jobsFile))
-	for _, k := range []string{`"priority"`, `"after"`, `"deps"`} {
+	if j, _ := s.job(jid(1)); j.StartedBy != "" || j.ownedBy("") || !j.ownedBy("cli") {
+		t.Errorf("old job %+v", j)
+	}
+	for _, k := range []string{`"priority"`, `"after"`, `"deps"`, `"startedBy"`} {
 		if bytes.Contains(data, []byte(k)) {
 			t.Errorf("old file gained %s: %s", k, data)
 		}

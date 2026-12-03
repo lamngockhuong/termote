@@ -120,7 +120,7 @@ func askNum(id string) int {
 func validAskID(id string) bool { return askIDRe.MatchString(id) }
 
 // pruneAsks drops the asks a write leaves with nothing to wait for. Once
-// every job of an orchestrator is finished (one with no job yet is left
+// every job of an orchestrator (made or started by it) is finished (one with no job yet is left
 // alone), its answered and dismissed asks go, but an answer or a dismissal
 // from the PWA that wait --mine has not reported yet, and its open asks of a job; an open ask of no job
 // stays ("what next?" asked after the last job). An ask not changed since
@@ -132,10 +132,16 @@ func pruneAsks(f *jobFile, cutoff time.Time) {
 	done := map[string]bool{}
 	for _, j := range f.Jobs {
 		fin := jobFinished(j.State)
-		if prev, ok := done[j.CreatedBy]; ok {
-			fin = prev && fin
+		for _, by := range []string{j.CreatedBy, j.StartedBy} {
+			if by == "" {
+				continue
+			}
+			if prev, ok := done[by]; ok {
+				done[by] = prev && fin
+			} else {
+				done[by] = fin
+			}
 		}
-		done[j.CreatedBy] = fin
 	}
 	f.Asks = slices.DeleteFunc(f.Asks, func(q ask) bool {
 		switch {
@@ -172,7 +178,8 @@ func (s *jobStore) askByID(id string) (ask, bool) {
 }
 
 // addAsk adds q, open, with the next id. Its job, if any, must be an
-// unfinished job of the same orchestrator, checked under the lock.
+// unfinished job the same orchestrator made or started, checked under the
+// lock.
 func (s *jobStore) addAsk(q ask) (ask, error) {
 	err := s.changeFile(func(f *jobFile) error {
 		open := 0
@@ -185,7 +192,7 @@ func (s *jobStore) addAsk(q ask) (ask, error) {
 			return errTooManyAsks
 		}
 		if q.Job != "" && !slices.ContainsFunc(f.Jobs, func(j job) bool {
-			return j.ID == q.Job && j.CreatedBy == q.CreatedBy && !jobFinished(j.State)
+			return j.ID == q.Job && j.ownedBy(q.CreatedBy) && !jobFinished(j.State)
 		}) {
 			return invalidAsk("no unfinished job of this pane has that id")
 		}
