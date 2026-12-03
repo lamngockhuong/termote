@@ -207,8 +207,10 @@ agent để chỉ đúng việc ấy, khỏi phải gọi theo tiêu đề.
 
 ## Câu hỏi chờ bạn
 
-Trước khi hỏi bạn điều gì, orchestrator ghi câu hỏi bằng `termote agents ask add` rồi hỏi bằng đúng
-ID lệnh đó in ra (`Q3`). Danh sách do Termote giữ, nên ID không đổi khi cuộc trò chuyện bị compact
+Mỗi câu hỏi, orchestrator chỉ hỏi theo một cách. Nếu agent của nó có hộp thoại hỏi riêng (như
+`AskUserQuestion` của Claude Code), nó hỏi trong hộp thoại đó: bạn trả lời ngay trong hộp thoại, ở
+chat hay terminal của nó, và câu hỏi không vào danh sách bên dưới. Nếu không, trước khi hỏi nó ghi
+câu hỏi bằng `termote agents ask add` rồi hỏi bằng đúng ID lệnh đó in ra (`Q3`). Danh sách do Termote giữ, nên ID không đổi khi cuộc trò chuyện bị compact
 hay server khởi động lại, câu đã được trả lời không bị hỏi lại, và cuối mỗi câu trả lời chỉ còn các
 câu đang mở (`termote agents ask list`).
 
@@ -216,7 +218,8 @@ Không cần mở Tổng quan mới biết có câu hỏi đang chờ: nút Tổ
 (trên điện thoại là một chấm trên menu chế độ xem, và con số ngay cạnh mục **Tổng quan agent** trong
 menu đó). Khi đó Tổng quan mở thẳng tab Kế hoạch, nhãn của tab này cũng đếm các câu hỏi. Chat của
 orchestrator đã hỏi cũng liệt kê các câu còn mở của chính nó phía trên ô nhập tin nhắn, với đủ nút
-như trong Kế hoạch, để bạn trả lời mà không phải rời chat. Hộp này chỉ hiện câu cũ nhất; nút **Xem
+như trong Kế hoạch, để bạn trả lời mà không phải rời chat. Khi agent đó đang mở một hộp thoại, hộp
+câu hỏi tạm ẩn, vì câu trả lời chỉ tới được agent sau khi hộp thoại đóng. Hộp này chỉ hiện câu cũ nhất; nút **Xem
 thêm N câu khác** cạnh tiêu đề mở các câu còn lại, và mũi tên ở đáy hộp cuộn xuống các câu bên dưới.
 Nút **Ẩn tạm** thu hộp lại chỉ còn tiêu đề và số câu, để màn hình điện thoại dành chỗ cho cuộc trò
 chuyện; bấm **Hiện N câu** để mở lại, và hộp cũng tự mở lại khi có câu hỏi mới.

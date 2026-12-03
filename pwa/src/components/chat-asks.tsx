@@ -12,6 +12,10 @@ interface Props {
   // Workspaces hidden from what is drawn: the asks about their jobs are left
   // out
   hiddenGroupIds?: ReadonlySet<string>
+  // The agent in this pane has a dialog open: its own question (Claude
+  // Code's AskUserQuestion) is answered there, and an answer from a card
+  // would be refused while it is open, so the cards wait until it closes
+  dialogOpen?: boolean
 }
 
 // How far from the end still counts as the end (px)
@@ -20,7 +24,8 @@ const END_SLACK = 4
 // The questions the orchestrator in this pane asked that wait for the user,
 // above the composer of its chat: answered here as in the overview's Plan.
 // Only the asks whose orchestrator still runs in this pane; a view-only
-// device reads no pane of an ask, and shows none. The box stays mounted
+// device reads no pane of an ask, and shows none. None while the agent has a
+// dialog open: the Plan still lists them. The box stays mounted
 // while its pane's asks come and go (hidden while empty), so the note that
 // an answer went out outlives the ask it answered. Only the oldest ask shows
 // until the user unfolds the others, so the conversation keeps its height.
@@ -29,16 +34,22 @@ const END_SLACK = 4
 // itself is positioned: an absolute descendant (a card's sr-only label) would
 // otherwise belong to the chat's root, escape this box's clip and make the
 // whole chat scroll by the height of the cards hidden below.
-export function ChatAsks({ paneId, clockOffset, hiddenGroupIds }: Props) {
+export function ChatAsks({
+  paneId,
+  clockOffset,
+  hiddenGroupIds,
+  dialogOpen = false,
+}: Props) {
   const { t } = useT()
   const { open, readOnly } = useOpenAsks(hiddenGroupIds)
   const box = useRef<HTMLDivElement>(null)
   const [below, setBelow] = useState(false)
-  const mine = readOnly
-    ? []
-    : open.filter(
-        (a) => a.live?.status === 'running' && a.live.paneId === paneId,
-      )
+  const mine =
+    readOnly || dialogOpen
+      ? []
+      : open.filter(
+          (a) => a.live?.status === 'running' && a.live.paneId === paneId,
+        )
 
   const measure = useCallback((el: HTMLElement) => {
     setBelow(el.scrollHeight - el.scrollTop - el.clientHeight > END_SLACK)

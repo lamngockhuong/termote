@@ -273,8 +273,10 @@ another workspace in the worktree `(finish_worktree_shared)`: the user closes it
 its answer is not done, though `wait` exits 0: `wait` says `ends with a question`, and `read` marks
 it (`read --json`: `endsWithQuestion`); ask the user and `send` their answer instead.
 
-Record every question you ask the user with `ask add` first (`--job <id>` when it is about a job,
-`--choice` for each option) and ask it by the id it prints; `ask list` is what still waits on the
+Ask each question one way only. When you have a tool that asks the user in a dialog and waits
+(Claude Code's `AskUserQuestion`), ask with it and never `ask add` the same question. Otherwise
+record the question with `ask add` (`--job <id>` when it is about a job, `--choice` for each
+option) and ask it in plain text by the id it prints; `ask list` is what still waits on the
 user, kept by the server across a compacted conversation, so never number questions yourself. The
 user may answer in the PWA's Plan (Waiting on you): the answer arrives in your input box as
 `Answer to Q3: ...` or `Answer to Q3 (choice 2): ...`, and `wait --mine` reports it once; whatever
