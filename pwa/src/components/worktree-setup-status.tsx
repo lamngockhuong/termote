@@ -1,4 +1,4 @@
-import { LoaderCircle } from 'lucide-react'
+import { LoaderCircle, RotateCw, ScrollText } from 'lucide-react'
 import { useState } from 'react'
 import {
   RequestError,
@@ -121,9 +121,10 @@ interface RowProps {
   onLog?: (run: SetupRunRef, kind: SetupRunKind, name: string) => void
 }
 
-// One linked worktree's setup in the worktree list: its state (read again
-// while it runs), its log, and Rerun setup for a browser that may change it.
-// No teardown is ever run again from here.
+// One linked worktree's setup in the worktree list, below its open button in
+// the same card: its state (read again while it runs), its log, and Rerun
+// setup for a browser that may change it. The list says once what a rerun
+// does (worktree.run.rerunNote). No teardown is ever run again from here.
 export function WorktreeSetupRow({
   groupId,
   worktree,
@@ -159,35 +160,35 @@ export function WorktreeSetupRow({
     }
   }
   return (
-    <div className="flex flex-col gap-1 px-1 pb-1">
-      <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-col gap-1 border-t border-border py-1.5 pr-1 pl-3">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         {run && <SetupRunChip run={run} kind="setup" />}
-        {run && onLog && (
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => onLog(run, 'setup', name)}
-            aria-label={t('worktree.run.setupLogFor', { name })}
-          >
-            {t('worktree.run.log')}
-          </Button>
-        )}
-        {canRerun && branch && (
-          <Button
-            size="sm"
-            disabled={busy || runRunning(run)}
-            onClick={() => void rerun()}
-            aria-label={t('worktree.run.rerunFor', { name })}
-          >
-            {t('worktree.run.rerun')}
-          </Button>
-        )}
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-1">
+          {run && onLog && (
+            <Button
+              size="sm"
+              variant="onSurface"
+              onClick={() => onLog(run, 'setup', name)}
+              aria-label={t('worktree.run.setupLogFor', { name })}
+            >
+              <ScrollText size={14} aria-hidden="true" />
+              {t('worktree.run.log')}
+            </Button>
+          )}
+          {canRerun && branch && (
+            <Button
+              size="sm"
+              variant="onSurface"
+              disabled={busy || runRunning(run)}
+              onClick={() => void rerun()}
+              aria-label={t('worktree.run.rerunFor', { name })}
+            >
+              <RotateCw size={14} aria-hidden="true" />
+              {t('worktree.run.rerun')}
+            </Button>
+          )}
+        </div>
       </div>
-      {canRerun && branch && (
-        <p className="m-0 text-[11px] text-fg-subtle">
-          {t('worktree.run.rerunNote')}
-        </p>
-      )}
       {problem && (
         <p role="alert" className="m-0 text-[12px] text-danger">
           {problem}

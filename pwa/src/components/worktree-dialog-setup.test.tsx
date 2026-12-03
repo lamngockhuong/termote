@@ -120,6 +120,8 @@ describe('WorktreeDialog worktree setup', () => {
     )
     // One Rerun per linked worktree on a branch, run or not
     expect(screen.getAllByText(t('worktree.run.rerun'))).toHaveLength(2)
+    // What a rerun does is said once, under the list
+    expect(screen.getAllByText(t('worktree.run.rerunNote'))).toHaveLength(1)
     await act(async () =>
       fireEvent.click(
         screen.getByRole('button', {
@@ -141,12 +143,14 @@ describe('WorktreeDialog worktree setup', () => {
     const { unmount } = dialog('open', true)
     await act(async () => {})
     expect(screen.queryByText(t('worktree.run.rerun'))).toBeNull()
+    expect(screen.queryByText(t('worktree.run.rerunNote'))).toBeNull()
     expect(screen.getByTestId('setup-chip-setup')).toBeInTheDocument()
     unmount()
     api.setup.mockResolvedValueOnce({ ...INFO, entry: null })
     dialog('open', true)
     await act(async () => {})
     expect(screen.queryByText(t('worktree.run.rerun'))).toBeNull()
+    expect(screen.queryByText(t('worktree.run.rerunNote'))).toBeNull()
   })
 })
 
