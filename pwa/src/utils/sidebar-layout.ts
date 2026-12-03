@@ -4,7 +4,7 @@
 export const SIDEBAR_LAYOUTS = ['detailed', 'compact'] as const
 export type SidebarLayout = (typeof SIDEBAR_LAYOUTS)[number]
 
-export const DEFAULT_SIDEBAR_LAYOUT: SidebarLayout = 'detailed'
+export const DEFAULT_SIDEBAR_LAYOUT: SidebarLayout = 'compact'
 
 // An edited or future config may hold a layout this version does not know.
 export function resolveSidebarLayout(value: unknown): SidebarLayout {

@@ -149,7 +149,7 @@ There is no bottom navigation: the terminal takes that height.
   have room for the labels plus 24px, so a width near the edge does not flip them.
 - The command palette and fullscreen are items of the More menu (with their keys), not header
   buttons; the tour's palette step lights that menu.
-- Settings → Sessions → "Toolbar position" → Right bar (desktop only) moves the view switcher, the
+- Settings → Sessions → "Toolbar position" → Right bar (desktop only, the default) moves the view switcher, the
   side panel toggles and the Pane menu (top), fullscreen and the palette (foot) to a 40px bar
   (`ToolbarRail`, `<nav>` "Toolbar") down the right edge; the header keeps the tabs, the chips, font
   size, the connection and More. The bar sits beside the views' isolated row, not in it: a maximized

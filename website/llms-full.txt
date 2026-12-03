@@ -3792,7 +3792,7 @@ Fresh installs start with a single **Shell** session (group). Create additional 
 
 [Section titled “Compact Layout”](#compact-layout)
 
-With many workspaces open, the sidebar’s list of every tab gets long. The compact layout gives each workspace one line and moves its tabs to the header. Turn it on in Settings → Sessions → **Sidebar layout** → **Compact** (desktop only; a phone keeps its sessions sheet).
+With many workspaces open, the sidebar’s list of every tab gets long. The compact layout gives each workspace one line and moves its tabs to the header. It is the default on desktop (a phone keeps its sessions sheet); Settings → Sessions → **Sidebar layout** → **Detailed** brings the full list back.
 
 * **A workspace’s line**: a coloured letter, its name, the first chip of its [metadata](#naming-a-pane) (then **+N**), its branch on the right when known, and the badge of its agents. Its tab count and its menu (rename, move, worktrees, close) show on hover or focus; double-click the line to rename it.
 * **Picking a workspace** opens the tab you last looked at in it on this device, or else the tab the backend has current. Its tabs are in the header’s tab bar, which the compact layout always shows, with the [tab menu](#desktop) for everything the sidebar’s tabs offer in the detailed layout. The “+” there asks for the new tab’s name and icon.
@@ -4310,8 +4310,8 @@ How the desktop sidebar lists your sessions. Settings → Sessions → **Sidebar
 
 | Option   | Behavior                                                                      | Default |
 | -------- | ----------------------------------------------------------------------------- | ------- |
-| Detailed | Each workspace with its tabs under it, the agent filter above the list        | ✓       |
-| Compact  | One line per workspace, its tabs in the header, the running agents underneath |         |
+| Detailed | Each workspace with its tabs under it, the agent filter above the list        |         |
+| Compact  | One line per workspace, its tabs in the header, the running agents underneath | ✓       |
 
 The compact layout always shows the session tabs in the header, since that is where a workspace’s tabs are: **Show session tabs** is then on and locked. The agent filter is hidden while it is compact; the filter you saved comes back with the detailed layout. A phone keeps its sessions sheet whichever you pick. See [Compact Layout](/usage/sessions/#compact-layout).
 
@@ -4338,8 +4338,8 @@ Where the buttons that change what the pane shows go. Settings → Sessions → 
 
 | Option    | Behavior                                                                                     | Default |
 | --------- | -------------------------------------------------------------------------------------------- | ------- |
-| Header    | View and panel buttons and the Pane menu in the header; palette and fullscreen in the ⋯ menu | ✓       |
-| Right bar | Those buttons, fullscreen and the palette on a narrow bar down the right edge                |         |
+| Header    | View and panel buttons and the Pane menu in the header; palette and fullscreen in the ⋯ menu |         |
+| Right bar | Those buttons, fullscreen and the palette on a narrow bar down the right edge                | ✓       |
 
 With the right bar the header keeps the session tabs, the usage chips, the font size, the connection and the ⋯ menu, so more tabs fit. The bar stays in reach when the Files or Changes panel is maximized, and the terminal narrows to fit beside it. Up and Down switch between the views on the bar. A phone keeps its own header whichever you pick.
 

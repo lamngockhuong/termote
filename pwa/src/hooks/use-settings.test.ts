@@ -284,47 +284,54 @@ describe('useSettings', () => {
     expect(result.current.settings.sidebarFilter).toBe('working')
   })
 
-  it('reads a config without sidebarLayout as detailed', () => {
+  it('reads a config without sidebarLayout as compact', () => {
     localStorage.setItem(
       'termote-settings',
       JSON.stringify({ sidebarFilter: 'working' }),
     )
     const { result } = renderHook(() => useSettings())
-    expect(result.current.settings.sidebarLayout).toBe('detailed')
+    expect(result.current.settings.sidebarLayout).toBe('compact')
   })
 
-  it('replaces an unknown saved sidebarLayout with detailed', () => {
+  it('keeps a saved detailed layout and replaces an unknown one with compact', () => {
+    localStorage.setItem(
+      'termote-settings',
+      JSON.stringify({ sidebarLayout: 'detailed' }),
+    )
+    const { result, unmount } = renderHook(() => useSettings())
+    expect(result.current.settings.sidebarLayout).toBe('detailed')
+    unmount()
     localStorage.setItem(
       'termote-settings',
       JSON.stringify({ sidebarLayout: 'grid' }),
     )
-    const { result } = renderHook(() => useSettings())
-    expect(result.current.settings.sidebarLayout).toBe('detailed')
+    const again = renderHook(() => useSettings())
+    expect(again.result.current.settings.sidebarLayout).toBe('compact')
   })
 
-  it('reads a config without toolbarPosition as the header', () => {
+  it('reads a config without toolbarPosition as the right bar', () => {
     localStorage.setItem(
       'termote-settings',
       JSON.stringify({ sidebarFilter: 'working' }),
     )
     const { result } = renderHook(() => useSettings())
-    expect(result.current.settings.toolbarPosition).toBe('header')
+    expect(result.current.settings.toolbarPosition).toBe('right')
   })
 
-  it('keeps a saved right bar and replaces an unknown position', () => {
+  it('keeps a saved header and replaces an unknown position', () => {
     localStorage.setItem(
       'termote-settings',
-      JSON.stringify({ toolbarPosition: 'right' }),
+      JSON.stringify({ toolbarPosition: 'header' }),
     )
     const { result, unmount } = renderHook(() => useSettings())
-    expect(result.current.settings.toolbarPosition).toBe('right')
+    expect(result.current.settings.toolbarPosition).toBe('header')
     unmount()
     localStorage.setItem(
       'termote-settings',
       JSON.stringify({ toolbarPosition: 'left' }),
     )
     const again = renderHook(() => useSettings())
-    expect(again.result.current.settings.toolbarPosition).toBe('header')
+    expect(again.result.current.settings.toolbarPosition).toBe('right')
   })
 
   it('updates sidebarLayout and persists', () => {

@@ -119,7 +119,13 @@ export const test = base.extend<{
   gpuRenderer: [false, { option: true }],
   welcomeSeen: [
     async ({ page, firstRunSeen, gpuRenderer }, use) => {
-      const defaults: Record<string, unknown> = {}
+      // The app opens with the compact sidebar and the right bar; specs were
+      // written against the detailed sidebar and the header's buttons, and
+      // keep them unless their own settings name another.
+      const defaults: Record<string, unknown> = {
+        sidebarLayout: 'detailed',
+        toolbarPosition: 'header',
+      }
       if (firstRunSeen) defaults.welcomeSeenVersion = WELCOME_VERSION
       if (!gpuRenderer) defaults.gpuRenderer = false
       if (Object.keys(defaults).length) {
