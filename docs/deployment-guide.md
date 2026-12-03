@@ -533,6 +533,10 @@ and a config saved before 2.38.0 keeps the port on.
 - If the CLI's or the desktop app's socket cannot be opened (a socket path longer than 103 bytes,
   another server on the same port), the server exits instead of running unreachable; `termote logs`
   says why.
+- With web off nothing holds the port. On a machine with several users, another user can listen on it
+  and serve a page that looks like termote's sign-in to an old bookmark or an installed PWA: while web
+  is off, that address is not termote. When you turn web on again on a shared machine, make a new
+  password with it: `termote start --web --fresh`.
 - `termote status` prints `Web: off`, and `status --json` has `"web": false` with `urls.local` as `""`.
   `termote url` (and `--open`, `--copy`, `--qr`), the Herdr plugin's open action and sign-in links exit
   with a "web port is off" message; `termote pair` prints the code without a link, for the desktop app.
