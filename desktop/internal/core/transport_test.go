@@ -1,0 +1,215 @@
+package core
+
+import (
+	"context"
+	"errors"
+	"io"
+	"net/http"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestLinkServesAndReportsVersion(t *testing.T) {
+	b := newFakeBackend(t, "serve")
+	if v := b.Link.Version(); v != "" {
+		t.Fatalf("version before the start: %q", v)
+	}
+	var got map[string]string
+	code, err := b.GetJSON(context.Background(), "/api/echo?x=1", &got)
+	if err != nil || code != http.StatusOK {
+		t.Fatalf("GetJSON: %d %v", code, err)
+	}
+	if got["host"] != serverHost || got["query"] != "x=1" || got["site"] != "same-origin" || got["origin"] != "" {
+		t.Fatalf("server saw %v", got)
+	}
+	if v := b.Link.Version(); v != "9.9.9" {
+		t.Fatalf("version %q", v)
+	}
+	if err := b.Link.Check(context.Background()); err != nil {
+		t.Fatalf("Check on a running link: %v", err)
+	}
+	// Several connections share the one process.
+	for range 3 {
+		if code, err := b.GetJSON(context.Background(), "/api/mux/health", &got); err != nil || code != 200 {
+			t.Fatalf("health: %d %v", code, err)
+		}
+	}
+}
+
+func TestLinkStartsAgainAfterExit(t *testing.T) {
+	link := NewLink(fakeLinkArgv(t), fakeLinkEnvFor("once"))
+	t.Cleanup(link.Close)
+	for i := range 2 {
+		c, err := link.DialContext(context.Background(), "", "")
+		if err != nil {
+			t.Fatalf("start %d: %v", i, err)
+		}
+		c.Close()
+		link.mu.Lock()
+		s := link.sess
+		link.mu.Unlock()
+		select {
+		case <-s.CloseChan():
+		case <-time.After(10 * time.Second):
+			t.Fatalf("the fake link %d did not end", i)
+		}
+	}
+	// A dial after the end starts it once more.
+	c, err := link.DialContext(context.Background(), "tcp", "x")
+	if err != nil {
+		t.Fatalf("dial after the end: %v", err)
+	}
+	c.Close()
+}
+
+func TestLinkErrors(t *testing.T) {
+	ctx := context.Background()
+	for _, tc := range []struct {
+		name, mode string
+		argv       []string
+		missing    bool
+		want       string
+	}{
+		{name: "server not running", mode: "fail", want: "the termote server is not running here"},
+		{name: "no greeting", mode: "nogreet", want: "termote desktop-link did not start"},
+		{name: "silent failure", mode: "quiet-fail", want: "termote desktop-link did not start"},
+		{name: "missing", argv: []string{filepath.Join(t.TempDir(), "no-termote")}, missing: true},
+		{name: "no command", argv: []string{}, missing: true, want: "no termote command"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			argv := tc.argv
+			if argv == nil {
+				argv = fakeLinkArgv(t)
+			}
+			link := NewLink(argv, fakeLinkEnvFor(tc.mode))
+			defer link.Close()
+			err := link.Check(ctx)
+			var le *LinkError
+			if !errors.As(err, &le) {
+				t.Fatalf("error %v (%T)", err, err)
+			}
+			if le.Missing != tc.missing || !strings.Contains(le.Message, tc.want) {
+				t.Fatalf("got %+v", le)
+			}
+			if tc.missing && !strings.HasPrefix(le.Error(), "termote is not installed: ") {
+				t.Fatalf("Error() %q", le.Error())
+			}
+			if !tc.missing && le.Error() != le.Message {
+				t.Fatalf("Error() %q", le.Error())
+			}
+		})
+	}
+}
+
+func TestLinkRetryAfterFailure(t *testing.T) {
+	link := NewLink(fakeLinkArgv(t), fakeLinkEnvFor("fail"))
+	defer link.Close()
+	link.retryAfter = time.Hour
+	first := link.Check(context.Background())
+	if first == nil {
+		t.Fatal("no error")
+	}
+	// A dial within retryAfter gives the same error without a new start.
+	link.argv = []string{"/nonexistent/termote"}
+	if _, err := link.DialContext(context.Background(), "", ""); err != first {
+		t.Fatalf("dial within retryAfter: %v", err)
+	}
+	// Check starts it anyway.
+	var le *LinkError
+	if err := link.Check(context.Background()); !errors.As(err, &le) || !le.Missing {
+		t.Fatalf("forced start: %v", err)
+	}
+}
+
+func TestLinkGreetingTimeoutAndCancel(t *testing.T) {
+	link := NewLink(fakeLinkArgv(t), fakeLinkEnvFor("silent"))
+	defer link.Close()
+	link.greetTimeout = 200 * time.Millisecond
+	if err := link.Check(context.Background()); err == nil || !strings.Contains(err.Error(), "did not answer") {
+		t.Fatalf("timeout: %v", err)
+	}
+	link.greetTimeout = time.Minute
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+	if err := link.Check(ctx); err == nil || !strings.Contains(err.Error(), "deadline") {
+		t.Fatalf("cancel: %v", err)
+	}
+}
+
+func TestLinkClosed(t *testing.T) {
+	link := NewLink(fakeLinkArgv(t), fakeLinkEnvFor("serve"))
+	if err := link.Check(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	link.Close()
+	if _, err := link.DialContext(context.Background(), "", ""); !errors.Is(err, ErrLinkClosed) {
+		t.Fatalf("dial after Close: %v", err)
+	}
+	// Closed while it started: the new session is not kept.
+	l2 := NewLink(fakeLinkArgv(t), fakeLinkEnvFor("slow"))
+	go func() {
+		time.Sleep(150 * time.Millisecond)
+		l2.Close()
+	}()
+	if err := l2.Check(context.Background()); !errors.Is(err, ErrLinkClosed) {
+		t.Fatalf("closed during the start: %v", err)
+	}
+}
+
+func TestTailBuffer(t *testing.T) {
+	tb := &tailBuffer{max: 8}
+	in := []byte("\n  \n[ERROR] abcdefgh")
+	if n, _ := tb.Write(in); n != len(in) {
+		t.Fatal("short write")
+	}
+	if got := tb.firstLine(); got != "[ERR" {
+		t.Fatalf("first 8 bytes only: %q", got)
+	}
+	tb = &tailBuffer{max: 100}
+	_, _ = tb.Write([]byte("\n[ERROR] no server\nmore"))
+	_, _ = tb.Write([]byte("x"))
+	if got := tb.firstLine(); got != "no server" {
+		t.Fatalf("firstLine %q", got)
+	}
+}
+
+func TestStdioConnClose(t *testing.T) {
+	pr, pw := io.Pipe()
+	c := &stdioConn{r: strings.NewReader("hi"), w: pw}
+	go func() { _, _ = io.ReadAll(pr) }()
+	if _, err := c.Write([]byte("x")); err != nil {
+		t.Fatal(err)
+	}
+	b := make([]byte, 2)
+	if n, _ := c.Read(b); string(b[:n]) != "hi" {
+		t.Fatalf("read %q", b[:n])
+	}
+	if err := c.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Write([]byte("x")); err == nil {
+		t.Fatal("write after close")
+	}
+}
+
+func TestLinkKillsAProcessThatStays(t *testing.T) {
+	link := NewLink(fakeLinkArgv(t), fakeLinkEnvFor("hang"))
+	link.stopWait = 100 * time.Millisecond
+	if err := link.Check(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	link.mu.Lock()
+	s := link.sess
+	link.mu.Unlock()
+	start := time.Now()
+	link.Close()
+	<-s.CloseChan()
+	// The kill is not observable from here beyond the test ending quickly:
+	// the process would otherwise live for a minute.
+	if time.Since(start) > 5*time.Second {
+		t.Fatal("slow close")
+	}
+	time.Sleep(300 * time.Millisecond)
+}

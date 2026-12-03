@@ -2740,7 +2740,9 @@ export default function App({
                 setSettingsGroup(undefined)
                 setSettingsOpen(true)
               },
-              onCopyLink: shownLink ? copyLink : undefined,
+              // The desktop app's page has a wails:// address, which opens
+              // nowhere else
+              onCopyLink: shownLink && !isDesktop() ? copyLink : undefined,
               onOpenWindow: openShownWindow,
               onLogout: mux.caps.auth ? handleLogout : undefined,
               updateVersion: notifyUpdate ? updateVersion : null,

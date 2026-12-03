@@ -1,0 +1,101 @@
+package core
+
+import (
+	"encoding/json"
+	"net/http"
+	"slices"
+	"sync"
+)
+
+// The page keeps its notification choices where the web build's service
+// worker reads them (Cache Storage); the app's Go side cannot, so in the
+// desktop build the page also posts them to /desktop/prefs, on load and on
+// each change (pwa/src/utils/desktop-prefs.ts): the app's language, the
+// workspaces hidden on this device (notified without their names), and which
+// finished turns notify.
+
+// maxPrefsBody bounds the preferences the page posts.
+const maxPrefsBody = 64 << 10
+
+// maxHidden bounds the hidden workspaces kept.
+const maxHidden = 1024
+
+// Prefs is what the page told of its choices; the zero value is English,
+// every finished turn, nothing hidden.
+type Prefs struct {
+	mu         sync.Mutex
+	locale     string
+	notifyDone string
+	hidden     map[string]bool
+}
+
+// prefsUpdate is a POST body: each field present replaces the choice.
+type prefsUpdate struct {
+	Locale     *string   `json:"locale"`
+	NotifyDone *string   `json:"notifyDone"`
+	Hidden     *[]string `json:"hidden"`
+}
+
+var (
+	locales     = []string{"en", "vi"}
+	notifyModes = []string{"off", "long", "always"}
+)
+
+func (p *Prefs) serveHTTP(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		w.Header().Set("Allow", http.MethodPost)
+		writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	var in prefsUpdate
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxPrefsBody)).Decode(&in); err != nil {
+		writeJSONError(w, http.StatusBadRequest, "bad request")
+		return
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if in.Locale != nil && slices.Contains(locales, *in.Locale) {
+		p.locale = *in.Locale
+	}
+	if in.NotifyDone != nil && slices.Contains(notifyModes, *in.NotifyDone) {
+		p.notifyDone = *in.NotifyDone
+	}
+	if in.Hidden != nil {
+		p.hidden = map[string]bool{}
+		for _, k := range *in.Hidden {
+			if len(p.hidden) >= maxHidden {
+				break
+			}
+			p.hidden[k] = true
+		}
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// Locale is the app's language: "en" until the page said.
+func (p *Prefs) Locale() string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.locale == "" {
+		return "en"
+	}
+	return p.locale
+}
+
+// NotifyDone is which finished turns notify: "always" until the page said.
+func (p *Prefs) NotifyDone() string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.notifyDone == "" {
+		return "always"
+	}
+	return p.notifyDone
+}
+
+// Hidden reports a workspace hidden on this device, by its key (the
+// machine's id, NUL, its name: hiddenKey in pwa/src/utils/hidden-workspaces.ts).
+func (p *Prefs) Hidden(key string) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.hidden[key]
+}

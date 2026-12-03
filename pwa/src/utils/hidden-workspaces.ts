@@ -1,5 +1,6 @@
 import type { Session, SessionGroup } from '../types/session'
 import { parseDeepLink } from './deep-link'
+import { postDesktopPrefs } from './desktop-prefs'
 import { LOCALE_CACHE } from './notify-locale'
 
 // Workspaces the user hid on this browser, kept as keys: the machine's id
@@ -74,11 +75,13 @@ export function renameHiddenKey(
 // Equal to HIDDEN_URL in public/notify-sw.js.
 export const HIDDEN_URL = '/__hidden'
 
-// Keeps keys for the worker. Nothing happens where Cache Storage is missing
-// or refused: the worker then hides nothing, as before this list existed.
+// Keeps keys for the worker (for the app's Go side in the desktop app).
+// Nothing happens where Cache Storage is missing or refused: the worker then
+// hides nothing, as before this list existed.
 export async function writeHiddenForWorker(
   keys: readonly string[],
 ): Promise<void> {
+  if (postDesktopPrefs({ hidden: keys })) return
   if (typeof caches === 'undefined') return
   try {
     const cache = await caches.open(LOCALE_CACHE)

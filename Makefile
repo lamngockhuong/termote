@@ -1,7 +1,7 @@
 # Termote Makefile
 # Usage: make <target>
 
-.PHONY: help build build-pwa build-api test test-go test-hc test-cli test-install test-homebrew-formula test-termote-plugins test-entrypoints test-herdr-plugin test-git-hooks test-site-installs start container-up container-down uninstall health clean release release-dry fmt fmt-check brand-assets llms claude-chat-tags codex-chat-items
+.PHONY: help build build-pwa build-api build-desktop desktop-syso test test-desktop test-go test-hc test-cli test-install test-homebrew-formula test-termote-plugins test-entrypoints test-herdr-plugin test-git-hooks test-site-installs start container-up container-down uninstall health clean release release-dry fmt fmt-check brand-assets llms claude-chat-tags codex-chat-items
 
 # Default target
 help:
@@ -11,6 +11,8 @@ help:
 	@echo "  make build          Build PWA and server"
 	@echo "  make build-pwa      Build PWA only"
 	@echo "  make build-api      Build server (embeds the PWA)"
+	@echo "  make build-desktop  Build the desktop app (embeds the PWA's desktop build; see desktop/README.md)"
+	@echo "  make desktop-syso   Regenerate the desktop app's Windows resources (icon, manifest)"
 	@echo ""
 	@echo "Run:"
 	@echo "  make start          Start the server as a service (native)"
@@ -27,6 +29,7 @@ help:
 	@echo "  make test-entrypoints  Test entrypoint scripts"
 	@echo "  make test-herdr-plugin Test the Herdr plugin launcher"
 	@echo "  make test-git-hooks    Test the git hooks installer (prepare)"
+	@echo "  make test-desktop      Test desktop/ (not part of make test: needs the desktop app's system libraries)"
 	@echo ""
 	@echo "Release:"
 	@echo "  make release        Tag and push new release (VERSION=x.y.z)"
@@ -63,6 +66,27 @@ build-api: build-pwa
 	cp -R pwa/dist/. server/webui/dist/
 	cd server && CGO_ENABLED=0 go build -ldflags="-s -w" -o termote .
 
+# Not part of `make build`: needs the system libraries in desktop/README.md.
+# The PWA's desktop build is embedded (desktop/frontend/pwa), replaced whole.
+build-desktop:
+	@echo "Building the desktop app..."
+	pnpm install --frozen-lockfile --filter termote...
+	pnpm --filter termote build:desktop
+	find desktop/frontend/pwa -mindepth 1 ! -name .gitkeep -delete
+	cp -R pwa/dist-desktop/. desktop/frontend/pwa/
+	cd desktop && go build -ldflags="-s -w" -o termote-desktop .
+
+# The Windows resources linked into the desktop app (icon, manifest, version),
+# committed as desktop/rsrc_windows_*.syso so a plain `go build` has them. Run
+# after changing desktop/winres or the icon.
+WAILS3 = go run github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
+desktop-syso:
+	cd desktop && for arch in amd64 arm64; do \
+		$(WAILS3) generate syso -arch $$arch -icon build/windows/icon.ico \
+			-manifest winres/termote-desktop.exe.manifest -info winres/info.json \
+			-out rsrc_windows_$$arch.syso || exit 1; \
+	done
+
 # Run targets (through the checkout shim)
 start:
 	./scripts/termote.sh start
@@ -80,6 +104,12 @@ test: test-go test-cli test-install test-homebrew-formula test-termote-plugins t
 
 test-go:
 	cd server && go test ./...
+
+# Not part of `make test`: the app's package needs the desktop app's system
+# libraries. TERMOTE_DESKTOP_TEST_BIN=<a termote binary> adds the test against
+# a real server, started in temporary dirs of its own.
+test-desktop:
+	cd desktop && go test ./...
 
 # Not part of `make test`: needs hc on PATH. Each test starts a core of its
 # own in a temporary directory and stops it; your own core is never reached.

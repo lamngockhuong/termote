@@ -410,3 +410,26 @@ describe('PairDeviceSheet', () => {
     expect(screen.getByText("Can't outlast this device")).toBeInTheDocument()
   })
 })
+
+describe('PairDeviceSheet in the desktop app', () => {
+  afterEach(() => vi.unstubAllEnvs())
+
+  it('shows the code alone: its link names a host no other device reaches', async () => {
+    vi.stubEnv('MODE', 'desktop')
+    renderSheet(
+      vi.fn(async () =>
+        made({ url: 'http://termote.desktop/pair?code=ABCDE-FGHIJ' }),
+      ),
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Make code' }))
+    expect(await screen.findByLabelText('Pairing code')).toHaveTextContent(
+      'ABCDE-FGHIJ',
+    )
+    expect(
+      screen.getByText(/use “Have a pairing code\?” with this code/),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('img')).toBeNull()
+    expect(screen.queryByText(/termote\.desktop/)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Copy link' })).toBeNull()
+  })
+})

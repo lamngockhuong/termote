@@ -36,7 +36,7 @@ export function isAppURL(
 
 // What the system browser may be asked to open: a web page or a mail, never
 // a file or another app's scheme
-const EXTERNAL = new Set(['http:', 'https:', 'mailto:'])
+export const EXTERNAL_SCHEMES = new Set(['http:', 'https:', 'mailto:'])
 
 // Opens url in the system browser when it is a web page of another host:
 // true when it was handed over.
@@ -44,7 +44,7 @@ export function openExternal(
   url: URL,
   loc: Pick<Location, 'protocol' | 'host'> = window.location,
 ): boolean {
-  if (isAppURL(url, loc) || !EXTERNAL.has(url.protocol)) return false
+  if (isAppURL(url, loc) || !EXTERNAL_SCHEMES.has(url.protocol)) return false
   wailsRuntime()
     .then((rt) => rt.Browser.OpenURL(url.href))
     .catch(() => {})

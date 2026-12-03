@@ -1,0 +1,101 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  desktopSignIn,
+  isSignInPage,
+  SIGNIN_PATH,
+  signInNext,
+} from './desktop-signin'
+
+afterEach(() => vi.unstubAllGlobals())
+
+function answer(res: Response | Error) {
+  const fetchMock = vi.fn(async () => {
+    if (res instanceof Error) throw res
+    return res
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  return fetchMock
+}
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  })
+
+describe('desktopSignIn', () => {
+  it('posts the code to the app and reads its answer', async () => {
+    const fetchMock = answer(json({ ok: true }))
+    expect(await desktopSignIn({ code: 'ABCDE-FGHIJ' })).toBeNull()
+    expect(fetchMock).toHaveBeenCalledWith(SIGNIN_PATH, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{"code":"ABCDE-FGHIJ"}',
+    })
+  })
+
+  it('posts the password the same way', async () => {
+    const fetchMock = answer(json({ ok: true }))
+    await desktopSignIn({ username: 'admin', password: 'pw' })
+    expect(fetchMock.mock.calls[0]).toEqual([
+      SIGNIN_PATH,
+      expect.objectContaining({
+        body: '{"username":"admin","password":"pw"}',
+      }),
+    ])
+  })
+
+  it.each([
+    'wrong',
+    'busy',
+    'conflict',
+    'unavailable',
+    'unreachable',
+    'failed',
+  ] as const)('passes on %s', async (error) => {
+    answer(json({ ok: false, error }))
+    expect(await desktopSignIn({ code: 'x' })).toBe(error)
+  })
+
+  it('reads anything else as failed', async () => {
+    answer(json({ ok: false, error: 'strange' }))
+    expect(await desktopSignIn({ code: 'x' })).toBe('failed')
+    answer(new Response('not json'))
+    expect(await desktopSignIn({ code: 'x' })).toBe('failed')
+    answer(json({ error: 'bad request' }, 400))
+    expect(await desktopSignIn({ code: 'x' })).toBe('failed')
+  })
+
+  it('says unreachable when the request fails', async () => {
+    answer(new TypeError('network'))
+    expect(await desktopSignIn({ code: 'x' })).toBe('unreachable')
+  })
+})
+
+describe('signInNext', () => {
+  it.each([
+    ['?next=%2Fs%2Fa%23%2Fs%2F1', '/s/a#/s/1'],
+    ['?next=%2F%3Fmachine%3Dx', '/?machine=x'],
+    ['', '/'],
+    ['?next=https%3A%2F%2Fevil', '/'],
+    ['?next=%2F%2Fevil', '/'],
+    ['?next=%2F%5Cevil', '/'],
+    ['?next=%2Flogin%3Fnext%3D%2F', '/'],
+    ['?next=%2Fpair', '/'],
+    ['?next=relative', '/'],
+    ['?next=%2F%09%2Fevil.com', '/'],
+    ['?next=%2F%0A%2Fevil.com', '/'],
+    ['?next=%2F%0D%2F%2Fevil.com', '/'],
+  ])('%s goes to %s', (search, want) => {
+    expect(signInNext(search)).toBe(want)
+  })
+})
+
+describe('isSignInPage', () => {
+  it('is /login and /pair only', () => {
+    expect(isSignInPage('/login')).toBe(true)
+    expect(isSignInPage('/pair')).toBe(true)
+    expect(isSignInPage('/')).toBe(false)
+    expect(isSignInPage('/login/x')).toBe(false)
+  })
+})

@@ -19,6 +19,15 @@ describe('loopbackAddress', () => {
     expect(loopbackAddress({ hostname, href })).toBeNull()
   })
 
+  it("leaves the desktop app's page alone: no network address serves it", () => {
+    expect(
+      loopbackAddress({
+        hostname: 'localhost',
+        href: 'wails://localhost/#/s/main/0',
+      }),
+    ).toBeNull()
+  })
+
   it('reads the current page by default', () => {
     // jsdom serves the tests from http://localhost:3000
     expect(loopbackAddress()).toBe('http://127.0.0.1:3000/')

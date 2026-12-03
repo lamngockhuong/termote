@@ -1,0 +1,92 @@
+# Security invariants: desktop app
+
+Part of the [security invariants](README.md): the desktop app (`desktop/`, Wails v3), its proxy between the
+webview and the server's desktop socket, and the PWA's desktop build. The server's side is Desktop socket in
+[access](access.md) and Desktop link in [machines](machines.md).
+
+- **Desktop proxy token** (`desktop/internal/core/proxy.go`, `desktop/main.go`,
+  `pwa/src/utils/desktop-net.ts`): every request of the webview to `/api/*` and to the app's own
+  `/desktop/*` routes must carry `X-Termote-Desktop` with the launch's token, or the proxy answers 403
+  `desktop_refused` before anything reaches the server. The token is 32 random bytes (`crypto/rand`, hex),
+  new at each launch, held in memory only (never in a file, a URL, argv or a log line). Go puts it into the
+  main frame only, once its Wails runtime is ready (`WindowRuntimeReady`, `window.__termoteDesktopToken`
+  then the `termote-desktop-token` event), and only when that document's scheme and host are the app's
+  (Wails reports the runtime ready for any main-frame document that says so); the page takes it off the window at once and adds it to its own
+  fetch and XMLHttpRequest calls to the app's origin only. A sandboxed frame (the Mermaid page) never gets
+  it. The proxy compares it with `crypto/subtle.ConstantTimeCompare` and deletes the header before the
+  request is forwarded, so the server never sees it.
+- **Desktop proxy** (`desktop/internal/core/proxy.go`): the Wails asset middleware routes by path.
+  `/api/*` needs the token, an Origin equal to the page's own (`wails://localhost`, Windows
+  `http://wails.localhost`) or none, and a `Sec-Fetch-Site` of `same-origin` or none; `/api/mux/desktop`
+  and below answer 404 (the event feed is read by Go only); a request with `Upgrade` answers 501 (the
+  terminal goes over Streams). It is forwarded to `http://termote.desktop` over the link
+  (`httputil.ReverseProxy` with `Rewrite`, no redirect followed): Host `termote.desktop`, the page's
+  cookies and `Referer` removed, the app's cookies attached, `Origin: http://termote.desktop` on a write
+  (or when the page sent one) and `Sec-Fetch-Site: same-origin`, so the server's `writeGuard` and
+  `crossSiteRejection` run unchanged. `/wails/*` (runtime calls and Streams) is refused to another
+  Origin, so the sandbox frame's `null` gets 403 without resting on Wails' own checks. A failure to reach
+  the server answers 502 `desktop_unreachable` and logs only the path and Go's error. `/desktop/offline`
+  and `/desktop/retry` take no token, GET only, and show only the target's label and the CLI's first
+  line, HTML-escaped; `/desktop/retry` starts the target's process at most once every 2 s. Every other path is the embedded PWA; a path without an extension (`/login`,
+  `/pair`) gets `index.html`, where the PWA shows its own sign-in screen. No Wails service is bound: the
+  page reaches Go only through these routes, Streams, and the clipboard and browser-open calls.
+- **Desktop windows and device permissions** (`desktop/main.go`, `pwa/src/utils/desktop-net.ts`): the
+  app has one window. The page's `window.open` answers null, and a click on a link of the app with a
+  target that opens a new window, or on a link of a scheme other than http, https or mailto, is stopped
+  in the capture phase (a handler stopping the click cannot let it through): WebView2 would open a window
+  of its own that the app does not serve, whose requests to `wails.localhost` go to whatever listens on
+  the loopback's port 80. A link to another host goes to the system browser. The window denies the
+  camera, the microphone and the location without asking, on every OS (Wails would grant every kind on
+  Windows, and media capture on Linux, to any document of the window); clipboard reads and notifications
+  are allowed as before; any other kind asks.
+- **Desktop device cookie** (`desktop/internal/core/pairing.go`): the app signs in through the server's
+  own `/pair` (a code from `termote pair --role full --name Desktop --expires never`) or `/login`, posted by
+  Go from `POST /desktop/signin` (JSON, 4 KB limit, token required); the password is never logged or
+  stored. Every `Set-Cookie` the server answers, there or through the proxy, is taken by Go and removed
+  from the response, so the webview never holds a session or device cookie; the proxy also strips any
+  cookie the page sends. The cookies are kept per target in `<user config dir>/termote-desktop/
+  cookies-<target>.json` (on Windows `%LocalAppData%`, never the roaming `%AppData%`, and the file takes
+  that folder's per-user ACL: Go's modes are not ACLs there): mode 0600 in a 0700 dir, written through a temp file and a rename, at most 16,
+  names `^[A-Za-z0-9_.-]{1,64}$`, a past expiry or a negative Max-Age deletes. Signing out or revoking
+  the device on the server makes the next request 401, and the page shows the sign-in screen again.
+- **Desktop Content-Security-Policy** (`desktop/internal/core/csp.go`): the app sets the server's
+  headers on the files it serves itself, worked out once from the embedded files. The app page's policy is
+  the server's with `connect-src 'self'` (no WebSocket, no other host), `frame-src` naming each
+  `assets/mermaid-sandbox-*.html` by full URL (`'none'` without one), `manifest-src 'none'`,
+  `frame-ancestors 'none'`, and its inline scripts by SHA-256 only; the sandbox page keeps the server's
+  sandbox policy (`sandbox allow-scripts`, its own script by hash, `X-Frame-Options: SAMEORIGIN`).
+  Every file also gets `nosniff`, `Referrer-Policy: no-referrer`, COOP and CORP `same-origin` and the
+  server's `Permissions-Policy`. The offline page has a policy of its own: inline styles, nothing else.
+- **Desktop terminal relay** (`desktop/internal/core/streams.go`): the Wails stream `termote-term` takes
+  one opening frame naming a path and query; only `^/api/(mux|machines/[0-9a-f]{16}/mux)/stream$` without
+  a scheme, host, user, fragment or escaped path is relayed (else close 4403). Go opens the WebSocket
+  itself over the link with the app's cookies and the server's same-origin headers, so the server's
+  stream token and Origin checks run as for the web build; a refusal reaches the page as 4000 + the
+  status. Frames are relayed as they are, at most 32 MiB each; either side closing closes the other.
+- **Desktop save** (`desktop/internal/core/save.go`): `POST /desktop/save` (token required) asks where
+  with the system's save dialog, then writes the request's body, or the server's answer at `url`, to the
+  path the user chose (a link written through to its file), through a temp file beside it and a rename; a
+  file replaced keeps its permissions, a new one is 0644. A body the page sends is capped at the server's
+  `files/upload` cap (100 MiB, a test compares the two): 413 `too_large` before the dialog when its length
+  says so, else when it passes the cap, with no file left. `url` must be a relative `/api/` path
+  (no scheme, host, user, fragment, backslash or `..` segment, never `/api/mux/desktop`), read with the
+  app's cookies like any proxied request. The name the page offers is cut to its last element, without
+  control, reserved, invisible or direction characters (the notifications' rule, so a name cannot show
+  another extension than it has), at most 200 characters with its extension kept; the page never names the
+  path written.
+- **Desktop notifications** (`desktop/internal/core/notify.go`): Go reads `GET /api/mux/desktop/events`
+  with the app's cookie and shows a native notification per event, with the service worker's words and
+  name rules (control, format and invisible characters removed, 64 characters, a workspace hidden on
+  this device named nowhere, names read from `snapshot?peek=1`, job titles from `jobs?all=1`). The page
+  tells Go its language, hidden workspaces and finished-turn choice through `POST /desktop/prefs` (token
+  required, 64 KB limit, unknown values ignored, at most 1024 hidden keys). A click opens only a link Go
+  built itself and that matches `ValidLink` (a pane of this server or a machine, or the Plan). On Windows,
+  Wails registers the toast activator for the current user only (`HKCU\Software\Classes\CLSID\<app
+  GUID>\LocalServer32`, naming the running exe); the manifest runs the app `asInvoker`, never elevated.
+- **Desktop targets and web access** (`desktop/internal/core/targets.go`, `webtoggle.go`,
+  `transport.go`): the app runs only the target's `termote` (found on PATH or where the installer or
+  Homebrew puts it; inside WSL through `wsl.exe -d <distro> --exec /bin/sh -lc 'exec termote "$@"'`, the
+  arguments passed as `$@`, never through the shell's parsing). Distro names come from the registry or
+  `wsl.exe -l -q` and must match `[A-Za-z0-9._-]{1,64}` without a leading `-`. It runs `desktop-link`,
+  `status --json` and `start --web`/`--web=false` only, without a console window; a refusal of the CLI
+  changes nothing and is shown as the CLI wrote it. The app never opens a listening socket of its own.

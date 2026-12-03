@@ -1,0 +1,198 @@
+package core
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestCookieStoreKeepsAndExpires(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "sub", "cookies.json")
+	s := OpenCookieStore(path)
+	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	s.now = func() time.Time { return now }
+	if err := s.Update(nil); err != nil || s.Header() != "" {
+		t.Fatal("empty update")
+	}
+	err := s.Update([]*http.Cookie{
+		{Name: "b", Value: "2", MaxAge: 60},
+		{Name: "a", Value: "1"},
+		{Name: "c", Value: "3", Expires: now.Add(time.Hour)},
+		{Name: "old", Value: "x", Expires: now.Add(-time.Hour)},
+		{Name: "bad name", Value: "x"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := s.Header(); got != "a=1; b=2; c=3" {
+		t.Fatalf("header %q", got)
+	}
+	if runtime.GOOS != "windows" {
+		st, _ := os.Stat(path)
+		dir, _ := os.Stat(filepath.Dir(path))
+		if st.Mode().Perm() != 0o600 || dir.Mode().Perm() != 0o700 {
+			t.Fatalf("modes %v %v", st.Mode(), dir.Mode())
+		}
+	}
+	// b expires after its Max-Age.
+	now = now.Add(2 * time.Minute)
+	if got := s.Header(); got != "a=1; c=3" {
+		t.Fatalf("after b expired %q", got)
+	}
+	// A past expiry or a negative Max-Age deletes.
+	_ = s.Update([]*http.Cookie{{Name: "a", MaxAge: -1}, {Name: "c", Expires: now.Add(-time.Second)}})
+	if got := s.Header(); got != "" {
+		t.Fatalf("after deletes %q", got)
+	}
+	_ = s.Update([]*http.Cookie{{Name: "termote_dev", Value: "d"}})
+	// It reads back what it wrote.
+	r := OpenCookieStore(path)
+	if got := r.Header(); got != "termote_dev=d" {
+		t.Fatalf("read back %q", got)
+	}
+}
+
+func TestCookieStoreBounds(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "cookies.json")
+	s := OpenCookieStore(path)
+	var cs []*http.Cookie
+	for i := range maxCookies + 4 {
+		cs = append(cs, &http.Cookie{Name: "c" + string(rune('a'+i)), Value: "v"})
+	}
+	_ = s.Update(cs)
+	if n := strings.Count(s.Header(), "="); n != maxCookies {
+		t.Fatalf("kept %d", n)
+	}
+	// A kept one is still replaced when full.
+	_ = s.Update([]*http.Cookie{{Name: "ca", Value: "new"}})
+	if !strings.Contains(s.Header(), "ca=new") {
+		t.Fatal("not replaced")
+	}
+	// A file with bad names and too many is read within bounds.
+	var list []storedCookie
+	for i := range maxCookies + 4 {
+		list = append(list, storedCookie{Name: "n" + string(rune('a'+i)), Value: "v"})
+	}
+	list = append(list, storedCookie{Name: "bad;name", Value: "v"})
+	b, _ := json.Marshal(list)
+	_ = os.WriteFile(path, b, 0o600)
+	if n := strings.Count(OpenCookieStore(path).Header(), "="); n != maxCookies {
+		t.Fatalf("read %d", n)
+	}
+	_ = os.WriteFile(path, []byte("not json"), 0o600)
+	if OpenCookieStore(path).Header() != "" {
+		t.Fatal("bad file")
+	}
+}
+
+func TestWritePrivateErrors(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "file")
+	_ = os.WriteFile(file, nil, 0o600)
+	if err := writePrivate(filepath.Join(file, "x", "y"), nil); err == nil {
+		t.Fatal("dir under a file")
+	}
+	// A dir where the file goes cannot be replaced.
+	target := filepath.Join(dir, "target")
+	_ = os.Mkdir(target, 0o700)
+	_ = os.WriteFile(filepath.Join(target, "keep"), nil, 0o600)
+	if err := writePrivate(target, []byte("x")); err == nil {
+		t.Fatal("rename over a dir")
+	}
+	if runtime.GOOS != "windows" && os.Getuid() != 0 {
+		ro := filepath.Join(dir, "ro")
+		_ = os.Mkdir(ro, 0o500)
+		if err := writePrivate(filepath.Join(ro, "f"), nil); err == nil {
+			t.Fatal("read-only dir")
+		}
+	}
+}
+
+func TestSignin(t *testing.T) {
+	b := newFakeBackend(t, "serve")
+	ctx := context.Background()
+	for _, tc := range []struct {
+		in   signinRequest
+		want signinAnswer
+	}{
+		{signinRequest{Code: "WRONG"}, signinAnswer{Error: "wrong"}},
+		{signinRequest{Code: "BUSY"}, signinAnswer{Error: "busy"}},
+		{signinRequest{Code: "CONFLICT"}, signinAnswer{Error: "conflict"}},
+		{signinRequest{Code: "NA"}, signinAnswer{Error: "unavailable"}},
+		{signinRequest{Code: "ERR"}, signinAnswer{Error: "failed"}},
+		{signinRequest{Username: "admin", Password: "bad"}, signinAnswer{Error: "wrong"}},
+		{signinRequest{Code: "GOOD"}, signinAnswer{OK: true}},
+		{signinRequest{Username: "admin", Password: "pw"}, signinAnswer{OK: true}},
+	} {
+		if got := b.signin(ctx, tc.in); got != tc.want {
+			t.Errorf("%+v: got %+v", tc.in, got)
+		}
+	}
+	if got := b.Cookies.Header(); got != "termote_dev=dev1; termote_session=s1" {
+		t.Fatalf("cookies %q", got)
+	}
+	// An unreachable server.
+	dead := NewBackend(NativeTarget(""), NewLink([]string{"/nonexistent/termote"}, nil), OpenCookieStore(filepath.Join(t.TempDir(), "c")))
+	defer dead.Close()
+	if got := dead.signin(ctx, signinRequest{Code: "GOOD"}); got.Error != "unreachable" {
+		t.Fatalf("dead: %+v", got)
+	}
+	// A request that cannot be built.
+	var nilCtx context.Context
+	if got := b.signin(nilCtx, signinRequest{Code: "GOOD"}); got.Error != "failed" {
+		t.Fatalf("nil ctx: %+v", got)
+	}
+	if _, err := b.GetJSON(nilCtx, "/api/echo", nil); err == nil {
+		t.Fatal("GetJSON nil ctx")
+	}
+	if _, err := dead.GetJSON(ctx, "/api/echo", nil); err == nil {
+		t.Fatal("GetJSON dead")
+	}
+	if code, err := b.GetJSON(ctx, "/api/nope", nil); err != nil || code != 404 {
+		t.Fatalf("GetJSON 404: %d %v", code, err)
+	}
+}
+
+func TestServeSignin(t *testing.T) {
+	signedIn := 0
+	p, h := newTestProxy(t, nil)
+	p.OnSignedIn = func() { signedIn++ }
+	post := func(body string) (int, signinAnswer, string) {
+		w := do(h, http.MethodPost, "/desktop/signin", strings.NewReader(body), withToken())
+		var a signinAnswer
+		_ = json.Unmarshal(w.Body.Bytes(), &a)
+		return w.Code, a, code(t, w)
+	}
+	if w := do(h, http.MethodGet, "/desktop/signin", nil, withToken()); w.Code != 405 {
+		t.Fatalf("GET: %d", w.Code)
+	}
+	if st, _, c := post("{"); st != 400 || c != "bad_request" {
+		t.Fatalf("bad json: %d", st)
+	}
+	if st, _, _ := post(`{}`); st != 400 {
+		t.Fatalf("empty: %d", st)
+	}
+	if st, _, _ := post(`{"code":"` + strings.Repeat("x", maxSigninBody) + `"}`); st != 400 {
+		t.Fatalf("too big: %d", st)
+	}
+	if _, a, _ := post(`{"code":"GOOD"}`); a.Error != "unreachable" {
+		t.Fatalf("no backend: %+v", a)
+	}
+	p.SetBackend(newFakeBackend(t, "serve"))
+	if _, a, _ := post(`{"code":"WRONG"}`); a.Error != "wrong" || signedIn != 0 {
+		t.Fatalf("wrong: %+v", a)
+	}
+	if _, a, _ := post(`{"code":"GOOD","name":"Laptop"}`); !a.OK || signedIn != 1 {
+		t.Fatalf("good: %+v %d", a, signedIn)
+	}
+	p.OnSignedIn = nil
+	if _, a, _ := post(`{"username":"admin","password":"pw"}`); !a.OK {
+		t.Fatalf("password: %+v", a)
+	}
+}

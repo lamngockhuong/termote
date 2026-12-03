@@ -1,0 +1,345 @@
+package core
+
+import (
+	"crypto/rand"
+	"crypto/subtle"
+	"encoding/hex"
+	"encoding/json"
+	"html"
+	"log"
+	"net/http"
+	"net/http/httputil"
+	"net/url"
+	"path"
+	"runtime"
+	"strings"
+	"sync/atomic"
+	"time"
+)
+
+// The app's asset middleware (Wails AssetOptions.Middleware) runs before
+// Wails' own handlers for every request of the webview:
+//
+//   - /api/*: forwarded to the target's server over the link, only with the
+//     per-launch token the app put into the main frame (TokenHeader),
+//     compared in constant time and removed before forwarding, and never with
+//     an Origin or Sec-Fetch-Site of another page. /api/mux/desktop/* (the
+//     app's own event feed) is refused to the webview.
+//   - /desktop/*: the app's own routes (save, sign-in, preferences), with
+//     the token too; /desktop/offline and /desktop/retry are pages the window
+//     is sent to when the target cannot be reached, and take nothing.
+//   - /wails/*: Wails' runtime and Streams, refused to a page of another
+//     origin (the Mermaid sandbox frame's is "null").
+//   - anything else: the PWA's files, with the server's security headers; a
+//     page route of the app (/login, /pair) gets index.html.
+
+// TokenHeader carries the per-launch token (TOKEN_HEADER in
+// pwa/src/utils/desktop-net.ts).
+const TokenHeader = "X-Termote-Desktop"
+
+// NewToken returns a new per-launch token: 32 random bytes, hex.
+func NewToken() string {
+	b := make([]byte, 32)
+	if _, err := rand.Read(b); err != nil {
+		panic(err)
+	}
+	return hex.EncodeToString(b)
+}
+
+// AppOrigin is the page's origin on this OS (Wails' asset server).
+func AppOrigin() string { return appOrigin(runtime.GOOS) }
+
+func appOrigin(goos string) string {
+	if goos == "windows" {
+		return "http://wails.localhost"
+	}
+	return "wails://localhost"
+}
+
+// Proxy is the app's asset middleware.
+type Proxy struct {
+	token    string
+	origin   string
+	policies *Policies
+	current  atomic.Pointer[Backend]
+	rp       *httputil.ReverseProxy
+	// Save asks where to save a file (the system's save dialog); "" when
+	// cancelled.
+	Save func(name string) (string, error)
+	// Prefs keeps what the page tells of its notification choices.
+	Prefs *Prefs
+	// OnSignedIn runs after the app signed in (the event feed starts
+	// again with the new cookie).
+	OnSignedIn func()
+	// Offline describes the target that cannot be reached, for the offline
+	// page.
+	Offline func() OfflineInfo
+	// Retry tries to reach the target again; nil when it is reached.
+	Retry func(r *http.Request) error
+	// lastRetry is when Retry last ran (unix nanoseconds).
+	lastRetry atomic.Int64
+}
+
+// retryEvery is the least time between two starts of the target that the
+// offline page asks for: any page of the window can load /desktop/retry,
+// which starts a process.
+const retryEvery = 2 * time.Second
+
+// NewProxy returns the middleware for a page of origin that sends token,
+// serving the files whose headers policies holds.
+func NewProxy(token, origin string, policies *Policies) *Proxy {
+	p := &Proxy{token: token, origin: origin, policies: policies, Prefs: &Prefs{}}
+	p.rp = &httputil.ReverseProxy{
+		Rewrite:        p.rewrite,
+		ModifyResponse: p.modifyResponse,
+		Transport:      backendTransport{p},
+		// The event-like answers (an agent's progress) go out as they come.
+		FlushInterval: -1,
+		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
+			log.Printf("proxy %s: %v", r.URL.Path, err)
+			writeJSONCode(w, http.StatusBadGateway, "desktop_unreachable", "the termote server cannot be reached")
+		},
+	}
+	return p
+}
+
+// Token is the launch's token, which the app puts into the main frame.
+func (p *Proxy) Token() string { return p.token }
+
+// SetBackend makes b the target the proxy reaches; nil reaches none.
+func (p *Proxy) SetBackend(b *Backend) { p.current.Store(b) }
+
+func (p *Proxy) backend() *Backend { return p.current.Load() }
+
+// backendTransport sends a forwarded request over the current backend's
+// link.
+type backendTransport struct{ p *Proxy }
+
+func (t backendTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	b := t.p.backend()
+	if b == nil {
+		return nil, errNoBackend
+	}
+	return b.transport.RoundTrip(r)
+}
+
+// rewrite turns the webview's request into a same-origin request of the
+// server's own page: its Host, the app's cookies, none of the page's.
+func (p *Proxy) rewrite(pr *httputil.ProxyRequest) {
+	pr.SetURL(&url.URL{Scheme: "http", Host: serverHost})
+	pr.Out.Host = serverHost
+	write := pr.In.Method != http.MethodGet && pr.In.Method != http.MethodHead
+	if b := p.backend(); b != nil {
+		b.setServerHeaders(pr.Out.Header, write)
+	} else {
+		pr.Out.Header.Del("Cookie")
+	}
+}
+
+// modifyResponse keeps the cookies the server sets and gives the page none,
+// and keeps WebView2 from caching an answer that says nothing of it.
+func (p *Proxy) modifyResponse(res *http.Response) error {
+	if b := p.backend(); b != nil {
+		if err := b.Cookies.Update(res.Cookies()); err != nil {
+			log.Printf("proxy: cannot keep the cookies: %v", err)
+		}
+	}
+	res.Header.Del("Set-Cookie")
+	if res.Header.Get("Cache-Control") == "" {
+		res.Header.Set("Cache-Control", "no-store")
+	}
+	if loc := res.Header.Get("Location"); strings.HasPrefix(loc, serverOrigin+"/") {
+		res.Header.Set("Location", strings.TrimPrefix(loc, serverOrigin))
+	}
+	return nil
+}
+
+// sameOrigin reports whether r's Origin and Sec-Fetch-Site, when present,
+// name the app's own page. Their absence is normal: no engine sends
+// Sec-Fetch-Site on the app's scheme, and Origin only on some requests.
+func (p *Proxy) sameOrigin(r *http.Request) bool {
+	if o := r.Header.Get("Origin"); o != "" && o != p.origin {
+		return false
+	}
+	site := r.Header.Get("Sec-Fetch-Site")
+	return site == "" || site == "same-origin"
+}
+
+// tokenOK reports whether r carries the launch's token, and removes it.
+func (p *Proxy) tokenOK(r *http.Request) bool {
+	got := r.Header.Get(TokenHeader)
+	r.Header.Del(TokenHeader)
+	return got != "" && subtle.ConstantTimeCompare([]byte(got), []byte(p.token)) == 1
+}
+
+// Middleware wraps next, Wails' own handler.
+func (p *Proxy) Middleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		pth := r.URL.Path
+		switch {
+		case strings.HasPrefix(pth, "/wails/"):
+			if !p.sameOrigin(r) {
+				refuse(w)
+				return
+			}
+			next.ServeHTTP(w, r)
+		case strings.HasPrefix(pth, "/api/"):
+			p.serveAPI(w, r)
+		case pth == "/desktop/offline" || pth == "/desktop/retry":
+			p.servePage(w, r)
+		case strings.HasPrefix(pth, "/desktop/"):
+			p.serveOwn(w, r)
+		default:
+			p.serveFile(next, w, r)
+		}
+	})
+}
+
+func refuse(w http.ResponseWriter) {
+	writeJSONCode(w, http.StatusForbidden, "desktop_refused", "refused by the desktop app")
+}
+
+func (p *Proxy) serveAPI(w http.ResponseWriter, r *http.Request) {
+	if !p.tokenOK(r) || !p.sameOrigin(r) {
+		refuse(w)
+		return
+	}
+	// The app's own feed: its Go side reads it, never the page.
+	if r.URL.Path == "/api/mux/desktop" || strings.HasPrefix(r.URL.Path, "/api/mux/desktop/") {
+		writeJSONCode(w, http.StatusNotFound, "not_found", "not found")
+		return
+	}
+	// The terminal goes over Streams: the asset server cannot upgrade.
+	if r.Header.Get("Upgrade") != "" {
+		writeJSONCode(w, http.StatusNotImplemented, "unsupported", "no WebSocket here")
+		return
+	}
+	p.rp.ServeHTTP(w, r)
+}
+
+func (p *Proxy) serveOwn(w http.ResponseWriter, r *http.Request) {
+	if !p.tokenOK(r) || !p.sameOrigin(r) {
+		refuse(w)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	switch r.URL.Path {
+	case "/desktop/save":
+		p.serveSave(w, r)
+	case "/desktop/signin":
+		p.serveSignin(w, r)
+	case "/desktop/prefs":
+		p.Prefs.serveHTTP(w, r)
+	default:
+		writeJSONCode(w, http.StatusNotFound, "not_found", "not found")
+	}
+}
+
+// serveFile serves the PWA's files with their security headers. A page
+// route of the app (a path without an extension: /login, /pair) gets
+// index.html: the PWA shows its sign-in screen there.
+func (p *Proxy) serveFile(next http.Handler, w http.ResponseWriter, r *http.Request) {
+	if (r.Method == http.MethodGet || r.Method == http.MethodHead) && isPageRoute(r.URL.Path) {
+		r2 := r.Clone(r.Context())
+		r2.URL.Path, r2.URL.RawPath = "/", ""
+		r = r2
+	}
+	p.policies.Apply(w.Header(), r.URL.Path)
+	next.ServeHTTP(w, r)
+}
+
+// isPageRoute reports a path the PWA routes itself: not the root, and
+// without a file extension.
+func isPageRoute(p string) bool {
+	if p == "/" || p == "" || strings.HasSuffix(p, "/") {
+		return false
+	}
+	return !strings.Contains(path.Base(p), ".")
+}
+
+// OfflineInfo is what the offline page tells: the target, and why it cannot
+// be reached.
+type OfflineInfo struct {
+	Target  string
+	Missing bool
+	Message string
+}
+
+// servePage answers the offline page and its retry: GET only, and neither
+// carries anything of the target.
+func (p *Proxy) servePage(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		w.Header().Set("Allow", "GET, HEAD")
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	if r.URL.Path == "/desktop/retry" && p.Retry != nil && p.retryDue() {
+		if err := p.Retry(r); err == nil {
+			http.Redirect(w, r, "/", http.StatusSeeOther)
+			return
+		}
+	}
+	var info OfflineInfo
+	if p.Offline != nil {
+		info = p.Offline()
+	}
+	h := w.Header()
+	h.Set("Content-Security-Policy", pagePolicy)
+	h.Set("X-Frame-Options", "DENY")
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("Cache-Control", "no-store")
+	h.Set("Content-Type", "text/html; charset=utf-8")
+	_, _ = w.Write([]byte(offlinePage(info)))
+}
+
+// retryDue reports whether Retry may run now, and marks it run.
+func (p *Proxy) retryDue() bool {
+	now := time.Now().UnixNano()
+	last := p.lastRetry.Load()
+	return now-last >= int64(retryEvery) && p.lastRetry.CompareAndSwap(last, now)
+}
+
+// offlinePage tells how to start termote on the target. Everything put in
+// it is escaped.
+func offlinePage(info OfflineInfo) string {
+	what := "Termote is not running on " + info.Target + "."
+	if info.Missing {
+		what = "Termote is not installed on " + info.Target + "."
+	}
+	var b strings.Builder
+	b.WriteString(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Termote</title>`)
+	b.WriteString(`<style>body{font:15px/1.5 system-ui,sans-serif;margin:0;display:grid;place-items:center;min-height:100vh;background:#111;color:#ddd}` +
+		`main{max-width:36rem;padding:2rem}code{background:#222;padding:.15rem .4rem;border-radius:4px;color:#fff}` +
+		`pre{background:#222;padding:.75rem 1rem;border-radius:6px;white-space:pre-wrap}a{color:#7cc4ff}` +
+		`@media (prefers-color-scheme:light){body{background:#fafafa;color:#222}code,pre{background:#eee;color:#111}a{color:#0a58ca}}</style>`)
+	b.WriteString(`</head><body><main><h1>` + html.EscapeString(what) + `</h1>`)
+	if info.Missing {
+		b.WriteString(`<p>Install it, then start it without a web port:</p><pre>curl -fsSL https://termote.ohnice.app/install.sh | sh` +
+			"\ntermote start --web=false</pre>")
+	} else {
+		b.WriteString(`<p>Start it there (without a web port, the desktop app needs none):</p><pre>termote start --web=false</pre>`)
+	}
+	if info.Message != "" {
+		b.WriteString(`<p>termote said: <code>` + html.EscapeString(info.Message) + `</code></p>`)
+	}
+	b.WriteString(`<p><a href="/desktop/retry">Try again</a></p></main></body></html>`)
+	return b.String()
+}
+
+func writeJSON(w http.ResponseWriter, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+// writeJSONCode answers an error as the server does: {"error", "code"}.
+func writeJSONCode(w http.ResponseWriter, status int, code, msg string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(map[string]string{"error": msg, "code": code})
+}
+
+func writeJSONError(w http.ResponseWriter, status int, msg string) {
+	writeJSONCode(w, status, "bad_request", msg)
+}

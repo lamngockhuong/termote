@@ -9,7 +9,12 @@
 // it is not there yet. A link or window.open to another host opens in the
 // system browser; the app opens no window of its own.
 
-import { isAppURL, openExternal, wailsRuntime } from './desktop'
+import {
+  EXTERNAL_SCHEMES,
+  isAppURL,
+  openExternal,
+  wailsRuntime,
+} from './desktop'
 
 export const TOKEN_HEADER = 'X-Termote-Desktop'
 export const TOKEN_EVENT = 'termote-desktop-token'
@@ -87,8 +92,32 @@ function installXHR(win: Window & typeof globalThis) {
   }
 }
 
+// Targets that keep a link in this window
+const SAME_WINDOW = new Set(['', '_self', '_top', '_parent'])
+
+// A link the webview must not follow itself, whatever handles the click
+// later: one of another scheme than a web page or a mail (the window would
+// leave the app), or one of the app opening a new window (WebView2 would open
+// a window of its own that the app does not serve). The app opens no window:
+// window.open answers null too.
+function blockedLink(a: HTMLAnchorElement, loc: Location): boolean {
+  const url = new URL(a.href, loc.href)
+  if (!isAppURL(url, loc)) return !EXTERNAL_SCHEMES.has(url.protocol)
+  return !SAME_WINDOW.has(a.target.toLowerCase()) && !a.hasAttribute('download')
+}
+
 // A click on a link to another host: the system browser opens it
 function installLinks(win: Window & typeof globalThis) {
+  // In the capture phase, so that a handler stopping the click on its way
+  // up cannot let the webview follow such a link
+  const onCapture = (e: MouseEvent) => {
+    if (e.button > 1) return
+    const a = (e.target as Element | null)?.closest?.('a[href]')
+    if (a instanceof win.HTMLAnchorElement && blockedLink(a, win.location))
+      e.preventDefault()
+  }
+  win.addEventListener('click', onCapture, true)
+  win.addEventListener('auxclick', onCapture, true)
   const onClick = (e: MouseEvent) => {
     // The main and the middle button: the right one opens a menu
     if (e.defaultPrevented || e.button > 1) return

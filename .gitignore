@@ -42,6 +42,10 @@ server/termote-windows-*
 # PWA build copied in before `go build` (server/webui embeds it)
 server/webui/dist/*
 !server/webui/dist/.gitkeep
+desktop/frontend/pwa/*
+!desktop/frontend/pwa/.gitkeep
+desktop/termote-desktop
+desktop/termote-desktop.exe
 
 # Claude Code
 .claude/settings.local.json

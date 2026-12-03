@@ -1,0 +1,285 @@
+package core
+
+import (
+	"bufio"
+	"context"
+	"errors"
+	"io"
+	"io/fs"
+	"net"
+	"os/exec"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/hashicorp/yamux"
+)
+
+// The app reaches its target's server through one long-lived
+// `termote desktop-link` (natively, or through wsl.exe for a server inside
+// WSL): after a greeting line, the process's stdio carries a yamux session,
+// and every connection the app makes is a stream on it, which the link
+// joins to the server's desktop socket. Starting a process per connection
+// costs about 300 ms on Windows. The CLI finds the port and the socket dir
+// and checks who holds the socket's server end, so the app repeats none of
+// it.
+
+// linkGreeting starts the line desktop-link writes first, followed by its
+// version (desktopGreeting in server/desktop_socket.go).
+const linkGreeting = "TERMOTE-DESKTOP 1 "
+
+// ErrLinkClosed: the link was closed for good (the app quits, or switched
+// to another target).
+var ErrLinkClosed = errors.New("the link to termote was closed")
+
+// LinkError tells why the link could not start: Missing when no termote
+// command could be run, else Message, the first line the command wrote to
+// stderr (it names what is wrong: no termote set up there, or no server
+// running), or what went wrong reading its greeting.
+type LinkError struct {
+	Missing bool
+	Message string
+}
+
+func (e *LinkError) Error() string {
+	if e.Missing {
+		return "termote is not installed: " + e.Message
+	}
+	return e.Message
+}
+
+// Link is the desktop-link process of one target, started on the first
+// connection and again on the first one after it exited.
+type Link struct {
+	argv []string
+	env  []string
+	// greetTimeout bounds the wait for the greeting: wsl.exe may first
+	// have to start the WSL VM.
+	greetTimeout time.Duration
+	// retryAfter: a start that failed less than this ago is not tried again
+	// for a connection, so a page polling a stopped server does not start
+	// a process for each request.
+	retryAfter time.Duration
+	// stopWait bounds the wait for the process to end once its session
+	// closed, before it is killed.
+	stopWait time.Duration
+
+	startMu sync.Mutex // one start at a time
+
+	mu       sync.Mutex
+	sess     *yamux.Session
+	version  string
+	closed   bool
+	failedAt time.Time
+	failErr  error
+}
+
+// NewLink returns the link that runs argv (the target's
+// `termote desktop-link`). env, when not nil, is the process's environment.
+func NewLink(argv, env []string) *Link {
+	return &Link{argv: argv, env: env, greetTimeout: 45 * time.Second, retryAfter: time.Second, stopWait: 3 * time.Second}
+}
+
+// DialContext opens a connection to the server: a new stream on the link's
+// session, starting the link when it is not running.
+func (l *Link) DialContext(ctx context.Context, _, _ string) (net.Conn, error) {
+	var err error
+	for range 2 {
+		var s *yamux.Session
+		if s, err = l.session(ctx, false); err != nil {
+			return nil, err
+		}
+		var st *yamux.Stream
+		if st, err = s.OpenStream(); err == nil {
+			return st, nil
+		}
+		// The process ended under the session: start it again.
+		s.Close()
+	}
+	return nil, err
+}
+
+// Check starts the link now if it is not running, even right after a start
+// that failed, and reports why it cannot.
+func (l *Link) Check(ctx context.Context) error {
+	_, err := l.session(ctx, true)
+	return err
+}
+
+// Version is the version of the termote the link runs, from its greeting;
+// "" before it started.
+func (l *Link) Version() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.version
+}
+
+// Close ends the session and the process with it; the link starts no more.
+func (l *Link) Close() {
+	l.mu.Lock()
+	l.closed = true
+	s := l.sess
+	l.mu.Unlock()
+	if s != nil {
+		s.Close()
+	}
+}
+
+func (l *Link) session(ctx context.Context, force bool) (*yamux.Session, error) {
+	l.startMu.Lock()
+	defer l.startMu.Unlock()
+	l.mu.Lock()
+	s, closed, failedAt, failErr := l.sess, l.closed, l.failedAt, l.failErr
+	l.mu.Unlock()
+	switch {
+	case closed:
+		return nil, ErrLinkClosed
+	case s != nil && !s.IsClosed():
+		return s, nil
+	case !force && failErr != nil && time.Since(failedAt) < l.retryAfter:
+		return nil, failErr
+	}
+	s, version, err := l.spawn(ctx)
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if err != nil {
+		l.failedAt, l.failErr = time.Now(), err
+		return nil, err
+	}
+	if l.closed {
+		s.Close()
+		return nil, ErrLinkClosed
+	}
+	l.sess, l.version, l.failErr = s, version, nil
+	return s, nil
+}
+
+// spawn starts the process, reads its greeting and opens the yamux session
+// on its stdio. The process is stopped once the session closes, and the
+// session closes once the process ends.
+func (l *Link) spawn(ctx context.Context) (*yamux.Session, string, error) {
+	if len(l.argv) == 0 {
+		return nil, "", &LinkError{Missing: true, Message: "no termote command"}
+	}
+	cmd := exec.Command(l.argv[0], l.argv[1:]...)
+	hideWindow(cmd)
+	cmd.Env = l.env
+	stdin, err := cmd.StdinPipe()
+	if err != nil {
+		return nil, "", err
+	}
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		return nil, "", err
+	}
+	stderr := &tailBuffer{max: 4096}
+	cmd.Stderr = stderr
+	if err := cmd.Start(); err != nil {
+		missing := errors.Is(err, exec.ErrNotFound) || errors.Is(err, fs.ErrNotExist)
+		return nil, "", &LinkError{Missing: missing, Message: err.Error()}
+	}
+	br := bufio.NewReaderSize(stdout, 64<<10)
+	type greeting struct {
+		line string
+		err  error
+	}
+	got := make(chan greeting, 1)
+	go func() {
+		line, err := br.ReadString('\n')
+		got <- greeting{line, err}
+	}()
+	fail := func(reason string) (*yamux.Session, string, error) {
+		_ = cmd.Process.Kill()
+		_ = cmd.Wait()
+		if msg := stderr.firstLine(); msg != "" {
+			reason = msg
+		}
+		return nil, "", &LinkError{Message: reason}
+	}
+	timer := time.NewTimer(l.greetTimeout)
+	defer timer.Stop()
+	var g greeting
+	select {
+	case g = <-got:
+	case <-timer.C:
+		return fail("termote did not answer")
+	case <-ctx.Done():
+		return fail(ctx.Err().Error())
+	}
+	if g.err != nil || !strings.HasPrefix(g.line, linkGreeting) {
+		return fail("termote desktop-link did not start")
+	}
+	version := strings.TrimSpace(strings.TrimPrefix(g.line, linkGreeting))
+	conn := &stdioConn{r: br, w: stdin}
+	sess, err := yamux.Client(conn, linkConfig())
+	if err != nil {
+		return fail(err.Error())
+	}
+	stopWait := l.stopWait
+	go func() {
+		// Closing stdin ends the link's session and with it the process;
+		// one that does not go is stopped.
+		<-sess.CloseChan()
+		stdin.Close()
+		done := make(chan struct{})
+		go func() {
+			_ = cmd.Wait()
+			close(done)
+		}()
+		select {
+		case <-done:
+		case <-time.After(stopWait):
+			_ = cmd.Process.Kill()
+			<-done
+		}
+	}()
+	return sess, version, nil
+}
+
+// linkConfig is yamux's default with its log silenced: a session that ends
+// is no error to report.
+func linkConfig() *yamux.Config {
+	cfg := yamux.DefaultConfig()
+	cfg.LogOutput = io.Discard
+	return cfg
+}
+
+// stdioConn is the process's stdout and stdin as the one connection yamux
+// runs on.
+type stdioConn struct {
+	r io.Reader
+	w io.WriteCloser
+}
+
+func (c *stdioConn) Read(p []byte) (int, error)  { return c.r.Read(p) }
+func (c *stdioConn) Write(p []byte) (int, error) { return c.w.Write(p) }
+func (c *stdioConn) Close() error                { return c.w.Close() }
+
+// tailBuffer keeps the first max bytes written to it.
+type tailBuffer struct {
+	mu  sync.Mutex
+	b   []byte
+	max int
+}
+
+func (t *tailBuffer) Write(p []byte) (int, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if room := t.max - len(t.b); room > 0 {
+		t.b = append(t.b, p[:min(room, len(p))]...)
+	}
+	return len(p), nil
+}
+
+// firstLine is the first line written that is not blank, without the
+// "[ERROR] " the CLI puts before it.
+func (t *tailBuffer) firstLine() string {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for line := range strings.SplitSeq(string(t.b), "\n") {
+		if line = strings.TrimSpace(line); line != "" {
+			return strings.TrimPrefix(line, "[ERROR] ")
+		}
+	}
+	return ""
+}

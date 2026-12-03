@@ -1,0 +1,209 @@
+//go:build !windows
+
+package core
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+	"time"
+)
+
+// TestRealServer runs the app's side against a real termote, started with
+// --web=false in dirs of its own (HOME, XDG dirs, tmux socket dir), with a
+// PATH without systemctl so the CLI supervises it itself. It needs the
+// binary in TERMOTE_DESKTOP_TEST_BIN and tmux; it never touches a termote
+// already running for the user.
+func TestRealServer(t *testing.T) {
+	bin := os.Getenv("TERMOTE_DESKTOP_TEST_BIN")
+	if bin == "" || testing.Short() {
+		t.Skip("set TERMOTE_DESKTOP_TEST_BIN to a termote binary")
+	}
+	if _, err := exec.LookPath("tmux"); err != nil {
+		t.Skip("no tmux")
+	}
+	// Short: the unix sockets live under it.
+	root, err := os.MkdirTemp("", "tdk")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(root) })
+	env := isolatedEnv(t, root)
+	run := func(args ...string) (string, error) {
+		ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+		defer cancel()
+		cmd := exec.CommandContext(ctx, bin, args...)
+		cmd.Env = env
+		out, err := cmd.CombinedOutput()
+		return string(out), err
+	}
+	if out, err := run("start", "--web=false", "--port", "7797", "--mux", "tmux"); err != nil {
+		t.Fatalf("start: %v\n%s", err, out)
+	}
+	t.Cleanup(func() {
+		_, _ = run("stop")
+		kill := exec.Command("tmux", "kill-server")
+		kill.Env = env
+		_ = kill.Run()
+	})
+	out, err := run("pair", "--role", "full", "--name", "Desktop", "--expires", "never")
+	if err != nil {
+		t.Fatalf("pair: %v\n%s", err, out)
+	}
+	m := regexp.MustCompile(`Code: (\S+)`).FindStringSubmatch(out)
+	if m == nil {
+		t.Fatalf("no code in %s", out)
+	}
+
+	link := NewLink(NativeTarget(bin).Command("desktop-link"), env)
+	b := NewBackend(NativeTarget(bin), link, OpenCookieStore(filepath.Join(root, "app", "cookies.json")))
+	defer b.Close()
+	p, h := newTestProxy(t, b)
+	ctx := context.Background()
+
+	// Signed out.
+	if w := do(h, http.MethodGet, "/api/mux/health", nil, withToken()); w.Code != http.StatusUnauthorized {
+		t.Fatalf("health signed out: %d %s", w.Code, w.Body)
+	}
+	if v := link.Version(); v == "" {
+		t.Fatal("no version from the greeting")
+	}
+	// Another page's requests never reach it.
+	if w := do(h, http.MethodGet, "/api/mux/health", nil, withToken("Origin", "null")); w.Code != http.StatusForbidden {
+		t.Fatalf("null origin: %d", w.Code)
+	}
+	if w := do(h, http.MethodGet, "/api/mux/health", nil, nil); w.Code != http.StatusForbidden {
+		t.Fatalf("no token: %d", w.Code)
+	}
+	// Sign in with a wrong code, then the real one.
+	if a := b.signin(ctx, signinRequest{Code: "AAAAA-AAAAA"}); a.OK || a.Error != "wrong" {
+		t.Fatalf("wrong code: %+v", a)
+	}
+	if a := b.signin(ctx, signinRequest{Code: m[1]}); !a.OK {
+		t.Fatalf("pair: %+v", a)
+	}
+	if !strings.Contains(b.Cookies.Header(), "=") {
+		t.Fatal("no cookie kept")
+	}
+	w := do(h, http.MethodGet, "/api/mux/health", nil, withToken())
+	if w.Code != http.StatusOK || w.Header().Get("Set-Cookie") != "" {
+		t.Fatalf("health: %d %s", w.Code, w.Body)
+	}
+	// A session of its own, for the snapshot and a terminal.
+	tmuxCmd := exec.Command("tmux", "new-session", "-d", "-s", "desk", "-x", "80", "-y", "24", "sh")
+	tmuxCmd.Env = env
+	if out, err := tmuxCmd.CombinedOutput(); err != nil {
+		t.Fatalf("tmux: %v %s", err, out)
+	}
+	var snap snapshot
+	if code, err := b.GetJSON(ctx, "/api/mux/snapshot?peek=1", &snap); err != nil || code != 200 {
+		t.Fatalf("snapshot: %d %v", code, err)
+	}
+	// The page cannot read the app's feed; the app can.
+	if w := do(h, http.MethodGet, feedPath, nil, withToken()); w.Code != http.StatusNotFound {
+		t.Fatalf("feed through the proxy: %d", w.Code)
+	}
+	f := NewFeed(p, func(Notification) error { return nil }, nil)
+	fctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	connected, _ := f.read(fctx, b)
+	cancel()
+	if !connected {
+		t.Fatal("the feed gave no hello")
+	}
+
+	// A terminal over the relay.
+	var pane string
+	deadline := time.Now().Add(15 * time.Second)
+	for pane == "" && time.Now().Before(deadline) {
+		var s snapshot
+		_, _ = b.GetJSON(ctx, "/api/mux/snapshot", &s)
+		for _, g := range s.Groups {
+			if g.Name == "desk" && len(g.Tabs) > 0 && len(g.Tabs[0].Panes) > 0 {
+				pane = g.Tabs[0].Panes[0].ID
+			}
+		}
+		if pane == "" {
+			time.Sleep(200 * time.Millisecond)
+		}
+	}
+	if pane == "" {
+		t.Fatal("the session never showed")
+	}
+	w = do(h, http.MethodGet, "/api/mux/stream-token", nil, withToken())
+	var tok struct{ Token string }
+	if err := json.Unmarshal(w.Body.Bytes(), &tok); err != nil || tok.Token == "" {
+		t.Fatalf("stream-token: %d %s", w.Code, w.Body)
+	}
+	q := url.Values{"token": {tok.Token}, "pane": {pane}, "cols": {"80"}, "rows": {"24"}}
+	s := newFakeStream()
+	done := make(chan struct{})
+	go func() { p.ServeStream(s); close(done) }()
+	s.put(openFrame("/api/mux/stream?" + q.Encode()))
+	if f := s.next(t); len(f) != 1 || f[0] != kindReady {
+		t.Fatalf("ready: %q", f)
+	}
+	s.put(append([]byte{kindBinary}, "echo desk-$((40+2))\r"...))
+	var seen strings.Builder
+	deadline = time.Now().Add(15 * time.Second)
+	for !strings.Contains(seen.String(), "desk-42") {
+		if time.Now().After(deadline) {
+			t.Fatalf("no echo in %q", seen.String())
+		}
+		f := s.next(t)
+		if f[0] == kindClose {
+			c, r := closeCode(f)
+			t.Fatalf("closed %d %q", c, r)
+		}
+		seen.Write(f[1:])
+	}
+	s.Close()
+	select {
+	case <-done:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the relay did not end")
+	}
+	// A used token is refused: the page reads 4000 + the status.
+	s = newFakeStream()
+	go p.ServeStream(s)
+	s.put(openFrame("/api/mux/stream?" + q.Encode()))
+	if c, _ := closeCode(s.next(t)); c < 4400 || c > 4499 {
+		t.Fatalf("reused token: %d", c)
+	}
+}
+
+// isolatedEnv is an environment whose HOME, XDG dirs and tmux socket dir
+// are under root, with a PATH of links to every command on the current one
+// but systemctl and loginctl.
+func isolatedEnv(t *testing.T, root string) []string {
+	t.Helper()
+	farm := filepath.Join(root, "path")
+	dirs := map[string]string{}
+	for _, d := range []string{"home", "config", "state", "cache", "data", "tmux", "path"} {
+		dirs[d] = filepath.Join(root, d)
+		if err := os.MkdirAll(dirs[d], 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, dir := range filepath.SplitList(os.Getenv("PATH")) {
+		entries, _ := os.ReadDir(dir)
+		for _, e := range entries {
+			name := e.Name()
+			if name == "systemctl" || name == "loginctl" || name == "launchctl" {
+				continue
+			}
+			_ = os.Symlink(filepath.Join(dir, name), filepath.Join(farm, name))
+		}
+	}
+	return []string{
+		"HOME=" + dirs["home"], "XDG_CONFIG_HOME=" + dirs["config"], "XDG_STATE_HOME=" + dirs["state"],
+		"XDG_CACHE_HOME=" + dirs["cache"], "XDG_DATA_HOME=" + dirs["data"], "TMUX_TMPDIR=" + dirs["tmux"],
+		"PATH=" + farm, "SHELL=/bin/sh", "LANG=C.UTF-8", "TERM=xterm-256color",
+	}
+}

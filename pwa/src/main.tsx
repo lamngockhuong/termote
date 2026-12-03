@@ -10,6 +10,7 @@ import { APP_INFO } from './utils/app-info'
 import { markStale, onChunkLoadError } from './utils/app-update'
 import { markClassicScrollbars } from './utils/classic-scrollbars'
 import { guardContextMenu } from './utils/context-menu-guard'
+import { isSignInPage } from './utils/desktop-signin'
 import { registerInstallPrompt } from './utils/install-prompt'
 import './index.css'
 import { watchIPadWindow } from './utils/ipad-window'
@@ -51,7 +52,15 @@ if (import.meta.env.MODE === 'demo') {
     )
   }, onChunkLoadError)
 } else if (import.meta.env.MODE === 'desktop') {
-  render(<App />)
+  // /login and /pair come to the app's own sign-in screen: a navigation
+  // carries no token, so the server's pages could not post their form.
+  if (isSignInPage(window.location.pathname)) {
+    import('./components/desktop-sign-in').then(({ DesktopSignIn }) => {
+      render(<DesktopSignIn />)
+    }, onChunkLoadError)
+  } else {
+    render(<App />)
+  }
 } else {
   // A new service worker waits; the update banner offers the reload. When
   // another tab lets it take over, onNeedReload replaces Workbox's reload of
