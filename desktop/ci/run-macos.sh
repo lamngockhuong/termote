@@ -60,7 +60,7 @@ LINK="cmd:$R/termote desktop-spike-link --socket-dir $R/s/termote/run --port 779
 run_app() { # $1 name, $2 policy, $3 smoke
   SPIKE_LINK="$LINK" SPIKE_PWA_DIR=$R/web SPIKE_REPORT=$OUT/$1.json SPIKE_LOGFILE=$OUT/$1.log \
     SPIKE_PAIR_CODE=$(code Desktop) SPIKE_MACHINE=0d7929b76319cec3 SPIKE_LABEL=$1 SPIKE_POLICY=$2 SPIKE_SMOKE=$3 \
-    timeout 900 "$APP/Contents/MacOS/termote-spike-desktop" || echo "$1 exit $?"
+    gtimeout 900 "$APP/Contents/MacOS/termote-spike-desktop" || echo "$1 exit $?"
 }
 run_app macos-strict strict 0
 run_app macos-token token 1

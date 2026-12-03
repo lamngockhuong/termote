@@ -33,7 +33,7 @@ jobs:
       - name: Install
         run: |
           pnpm install --frozen-lockfile --filter termote...
-          brew install tmux
+          brew install tmux coreutils
       - name: Run the spike
         run: desktop/ci/run-macos.sh
       - name: Upload results
