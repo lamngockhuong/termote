@@ -154,12 +154,9 @@ describe('ConfirmDialog', () => {
     rerender(<ConfirmDialog isOpen={false} {...props} />)
     expect(opener).toHaveFocus()
   })
-  it('a disabled confirm button does not confirm', () => {
-    const { onConfirm } = renderDialog({ confirmDisabled: true })
-    const button = screen.getByRole('button', { name: 'Close session' })
-    expect(button).toBeDisabled()
-    fireEvent.click(button)
-    expect(onConfirm).not.toHaveBeenCalled()
+  it('shows the confirm button disabled without onConfirm', () => {
+    renderDialog({ onConfirm: undefined })
+    expect(screen.getByRole('button', { name: 'Close session' })).toBeDisabled()
   })
 
   it('focuses the confirm button once it is enabled', () => {
@@ -168,8 +165,7 @@ describe('ConfirmDialog', () => {
         isOpen
         title="Close session?"
         confirmLabel="Close session"
-        confirmDisabled
-        onConfirm={vi.fn()}
+        onConfirm={undefined}
         onCancel={vi.fn()}
       >
         <p>Shell will be closed.</p>
@@ -197,8 +193,7 @@ describe('ConfirmDialog', () => {
         isOpen
         title="Close session?"
         confirmLabel="Close session"
-        confirmDisabled={disabled}
-        onConfirm={vi.fn()}
+        onConfirm={disabled ? undefined : vi.fn()}
         onCancel={vi.fn()}
       >
         <p>Shell will be closed.</p>
@@ -218,8 +213,7 @@ describe('ConfirmDialog', () => {
         isOpen
         title="Close session?"
         confirmLabel="Close session"
-        confirmDisabled={disabled}
-        onConfirm={vi.fn()}
+        onConfirm={disabled ? undefined : vi.fn()}
         onCancel={vi.fn()}
       >
         <p>Shell will be closed.</p>

@@ -627,16 +627,18 @@ function RemoveConfirm({
       }
       confirmLabel={t('files.worktree.remove')}
       destructive
-      confirmDisabled={!entry}
-      onConfirm={() => {
-        if (!entry) return
-        onConfirm({
-          force: false,
-          path: entry.path,
-          branch,
-          ...(allowance ? { teardownMs: allowance } : {}),
-        })
-      }}
+      // Nothing to remove until the worktree is read: Remove stays disabled
+      onConfirm={
+        entry
+          ? () =>
+              onConfirm({
+                force: false,
+                path: entry.path,
+                branch,
+                ...(allowance ? { teardownMs: allowance } : {}),
+              })
+          : undefined
+      }
       onCancel={onCancel}
     >
       {entry ? (

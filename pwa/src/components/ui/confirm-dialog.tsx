@@ -16,10 +16,10 @@ interface Props {
   // The button focused on desktop, so Enter presses it. A second ask that
   // exists to make the user stop and read again passes 'cancel'.
   defaultAction?: 'confirm' | 'cancel'
-  // The confirm button shows but cannot be pressed, such as while what it
-  // acts on is still being read: the dialog stays open as the content changes
-  confirmDisabled?: boolean
-  onConfirm: () => void
+  // Without it the confirm button shows but cannot be pressed, such as while
+  // what it acts on is still being read: the dialog stays open as the
+  // content changes
+  onConfirm: (() => void) | undefined
   onCancel: () => void
 }
 
@@ -34,7 +34,6 @@ export function ConfirmDialog({
   cancelLabel,
   destructive = false,
   defaultAction = 'confirm',
-  confirmDisabled = false,
   onConfirm,
   onCancel,
 }: Props) {
@@ -44,6 +43,7 @@ export function ConfirmDialog({
   const cancelRef = useRef<HTMLButtonElement>(null)
   // A held Enter that opened the dialog auto-repeats into the focused button
   // and would click it; block the repeats, a real press is a fresh keydown.
+  const confirmDisabled = !onConfirm
   const blockRepeat = (e: KeyboardEvent) => {
     if (e.key === 'Enter' && e.repeat) e.preventDefault()
   }
