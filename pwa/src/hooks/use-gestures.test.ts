@@ -23,8 +23,11 @@ const { mockHammerInstance, mockSwipe, mockPinch, mockPress, mockPan } =
     return { mockHammerInstance, mockSwipe, mockPinch, mockPress, mockPan }
   })
 
+const mockHammerTargets = vi.hoisted(() => [] as HTMLElement[])
+
 vi.mock('hammerjs', () => {
-  function MockHammer() {
+  function MockHammer(el: HTMLElement) {
+    mockHammerTargets.push(el)
     return mockHammerInstance
   }
   MockHammer.DIRECTION_ALL = 31
@@ -38,10 +41,10 @@ import { useGestures } from './use-gestures'
 
 describe('useGestures', () => {
   let element: HTMLDivElement
-  let elementRef: { current: HTMLDivElement }
 
   beforeEach(() => {
     vi.clearAllMocks()
+    mockHammerTargets.length = 0
     // Restore get implementation after clearAllMocks
     mockHammerInstance.get.mockImplementation((name: string) => {
       if (name === 'swipe') return mockSwipe
@@ -51,7 +54,6 @@ describe('useGestures', () => {
       return { set: vi.fn() }
     })
     element = document.createElement('div')
-    elementRef = { current: element }
   })
 
   function getHandler(eventName: string): HammerHandler {
@@ -62,7 +64,7 @@ describe('useGestures', () => {
   }
 
   it('creates Hammer instance and registers event handlers', () => {
-    renderHook(() => useGestures(elementRef, {}))
+    renderHook(() => useGestures(element, {}))
     expect(mockHammerInstance.on).toHaveBeenCalledWith(
       'tap',
       expect.any(Function),
@@ -74,78 +76,78 @@ describe('useGestures', () => {
   })
 
   it('configures swipe direction to DIRECTION_ALL', () => {
-    renderHook(() => useGestures(elementRef, {}))
+    renderHook(() => useGestures(element, {}))
     expect(mockSwipe.set).toHaveBeenCalledWith({ direction: 31 })
   })
 
   it('configures pinch to be enabled', () => {
-    renderHook(() => useGestures(elementRef, {}))
+    renderHook(() => useGestures(element, {}))
     expect(mockPinch.set).toHaveBeenCalledWith({ enable: true })
   })
 
   it('configures press time to 500ms', () => {
-    renderHook(() => useGestures(elementRef, {}))
+    renderHook(() => useGestures(element, {}))
     expect(mockPress.set).toHaveBeenCalledWith({ time: 500 })
   })
 
   it('calls onTap when tap fires', () => {
     const onTap = vi.fn()
-    renderHook(() => useGestures(elementRef, { onTap }))
+    renderHook(() => useGestures(element, { onTap }))
     getHandler('tap')()
     expect(onTap).toHaveBeenCalledTimes(1)
   })
 
   it('calls onSwipeLeft when swipeleft fires', () => {
     const onSwipeLeft = vi.fn()
-    renderHook(() => useGestures(elementRef, { onSwipeLeft }))
+    renderHook(() => useGestures(element, { onSwipeLeft }))
     getHandler('swipeleft')()
     expect(onSwipeLeft).toHaveBeenCalledTimes(1)
   })
 
   it('calls onSwipeRight when swiperight fires', () => {
     const onSwipeRight = vi.fn()
-    renderHook(() => useGestures(elementRef, { onSwipeRight }))
+    renderHook(() => useGestures(element, { onSwipeRight }))
     getHandler('swiperight')()
     expect(onSwipeRight).toHaveBeenCalledTimes(1)
   })
 
   it('calls onSwipeUp when swipeup fires', () => {
     const onSwipeUp = vi.fn()
-    renderHook(() => useGestures(elementRef, { onSwipeUp }))
+    renderHook(() => useGestures(element, { onSwipeUp }))
     getHandler('swipeup')()
     expect(onSwipeUp).toHaveBeenCalledTimes(1)
   })
 
   it('calls onSwipeDown when swipedown fires', () => {
     const onSwipeDown = vi.fn()
-    renderHook(() => useGestures(elementRef, { onSwipeDown }))
+    renderHook(() => useGestures(element, { onSwipeDown }))
     getHandler('swipedown')()
     expect(onSwipeDown).toHaveBeenCalledTimes(1)
   })
 
   it('calls onLongPress when press fires', () => {
     const onLongPress = vi.fn()
-    renderHook(() => useGestures(elementRef, { onLongPress }))
+    renderHook(() => useGestures(element, { onLongPress }))
     getHandler('press')()
     expect(onLongPress).toHaveBeenCalledTimes(1)
   })
 
   it('calls onPinchIn when pinchin fires', () => {
     const onPinchIn = vi.fn()
-    renderHook(() => useGestures(elementRef, { onPinchIn }))
+    renderHook(() => useGestures(element, { onPinchIn }))
     getHandler('pinchin')()
     expect(onPinchIn).toHaveBeenCalledTimes(1)
   })
 
   it('calls onPinchOut when pinchout fires', () => {
     const onPinchOut = vi.fn()
-    renderHook(() => useGestures(elementRef, { onPinchOut }))
+    renderHook(() => useGestures(element, { onPinchOut }))
     getHandler('pinchout')()
     expect(onPinchOut).toHaveBeenCalledTimes(1)
   })
 
   it('does not throw when handlers are not provided', () => {
-    renderHook(() => useGestures(elementRef, {}))
+    renderHook(() => useGestures(element, {}))
     expect(() => getHandler('tap')()).not.toThrow()
     expect(() => getHandler('swipeleft')()).not.toThrow()
     expect(() => getHandler('swiperight')()).not.toThrow()
@@ -159,11 +161,11 @@ describe('useGestures', () => {
   it('uses latest handlers via ref — rerender does not re-register events', () => {
     const onTap1 = vi.fn()
     const onTap2 = vi.fn()
-    const { rerender } = renderHook(({ h }) => useGestures(elementRef, h), {
+    const { rerender } = renderHook(({ h }) => useGestures(element, h), {
       initialProps: { h: { onTap: onTap1 } },
     })
     rerender({ h: { onTap: onTap2 } })
-    // handlers registered once (elementRef didn't change), latest ref is used
+    // handlers registered once (the element didn't change), latest ref is used
     getHandler('tap')()
     expect(onTap2).toHaveBeenCalledTimes(1)
     expect(onTap1).not.toHaveBeenCalled()
@@ -200,14 +202,14 @@ describe('useGestures', () => {
     })
 
     it('drags in any direction, and still pinches with a drag started', () => {
-      renderHook(() => useGestures(elementRef, {}))
+      renderHook(() => useGestures(element, {}))
       expect(mockPan.set).toHaveBeenCalledWith({ direction: 31 })
       expect(mockPinch.recognizeWith).toHaveBeenCalledWith(mockPan)
     })
 
     it('reports each step of a drag along its axis, from where it started', () => {
       const onPan = vi.fn()
-      renderHook(() => useGestures(elementRef, { onPan }))
+      renderHook(() => useGestures(element, { onPan }))
       // Recognised after 12px down: that part is not a step
       getHandler('panstart')(move(2, 12))
       getHandler('panmove')(move(3, 20))
@@ -227,7 +229,7 @@ describe('useGestures', () => {
 
     it('glides after a flick, slowing down until it stops', () => {
       const onPan = vi.fn()
-      renderHook(() => useGestures(elementRef, { onPan }))
+      renderHook(() => useGestures(element, { onPan }))
       getHandler('panstart')(move(0, 10))
       getHandler('panend')(move(2, 40, { velocityX: 0.5, velocityY: 1 }))
       onPan.mockClear()
@@ -245,7 +247,7 @@ describe('useGestures', () => {
 
     it('a new touch stops the glide', () => {
       const onPan = vi.fn()
-      const { unmount } = renderHook(() => useGestures(elementRef, { onPan }))
+      const { unmount } = renderHook(() => useGestures(element, { onPan }))
       getHandler('panstart')(move(-10, 0))
       getHandler('panend')(move(-40, 0, { velocityX: -1 }))
       runFrame()
@@ -265,15 +267,27 @@ describe('useGestures', () => {
   })
 
   it('destroys Hammer on unmount', () => {
-    const { unmount } = renderHook(() => useGestures(elementRef, {}))
+    const { unmount } = renderHook(() => useGestures(element, {}))
     unmount()
     expect(mockHammerInstance.destroy).toHaveBeenCalledTimes(1)
   })
 
-  it('does nothing when elementRef.current is null', () => {
-    const nullRef = { current: null }
-    const { unmount } = renderHook(() => useGestures(nullRef, {}))
+  it('does nothing without an element', () => {
+    const { unmount } = renderHook(() => useGestures(null, {}))
     unmount()
     expect(mockHammerInstance.destroy).not.toHaveBeenCalled()
+  })
+
+  it('moves to an element that replaces the first one', () => {
+    const { rerender } = renderHook(({ el }) => useGestures(el, {}), {
+      initialProps: { el: element as HTMLElement | null },
+    })
+    expect(mockHammerTargets).toEqual([element])
+    // The overlay leaves the page (a wide screen), then a new one comes back
+    rerender({ el: null })
+    expect(mockHammerInstance.destroy).toHaveBeenCalledTimes(1)
+    const next = document.createElement('div')
+    rerender({ el: next })
+    expect(mockHammerTargets).toEqual([element, next])
   })
 })

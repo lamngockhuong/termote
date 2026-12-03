@@ -337,7 +337,10 @@ export default function App({
   // Stable, so the handlers that depend on it are not rebuilt every render;
   // it reads the ref at call time.
   const getTerminal = useCallback(() => terminalRef.current, [])
-  const gestureRef = useRef<HTMLDivElement>(null)
+  // State, not a ref: the overlay leaves the page on a wide screen and comes
+  // back as a new element (a phone turned sideways and back), which the
+  // gestures have to follow.
+  const [gestureEl, setGestureEl] = useState<HTMLDivElement | null>(null)
   const ctrlInputRef = useRef<HTMLInputElement>(null)
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const { isCollapsed: sidebarCollapsed, toggle: toggleSidebarCollapsed } =
@@ -1531,7 +1534,7 @@ export default function App({
     setWelcomeRequest((n) => n + 1)
   }, [])
 
-  useGestures(gestureRef, gestureHandlers)
+  useGestures(gestureEl, gestureHandlers)
 
   const handleKey = useCallback(
     (key: string) => {
@@ -2891,7 +2894,10 @@ export default function App({
                     className={`relative h-full ${isTerminalView ? '' : 'invisible'}`}
                     onContextMenu={(e) => e.preventDefault()}
                   >
-                    <div className="h-full">
+                    {/* isolate: xterm.js's own layers keep their z-index in
+                      here (the WebGL renderer's link layer is z-index 2 and
+                      takes touches), under the gesture overlay below */}
+                    <div className="isolate h-full">
                       <TerminalStack
                         terminalRef={terminalRef}
                         panes={activeSession.panes ?? []}
@@ -2979,7 +2985,8 @@ export default function App({
                     {/* Gesture overlay - captures touch gestures (mobile only) */}
                     {isMobile && (
                       <div
-                        ref={gestureRef}
+                        ref={setGestureEl}
+                        data-testid="gesture-overlay"
                         className="absolute inset-0 touch-none"
                       />
                     )}

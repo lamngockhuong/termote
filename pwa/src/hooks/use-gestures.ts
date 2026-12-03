@@ -1,5 +1,5 @@
 import Hammer from 'hammerjs'
-import { type RefObject, useEffect, useRef } from 'react'
+import { useEffect, useRef } from 'react'
 
 export interface GestureHandlers {
   onTap?: () => void // Focus terminal
@@ -22,8 +22,13 @@ const GLIDE_FRICTION = 0.95
 const GLIDE_MIN_VELOCITY = 0.05
 const GLIDE_START_VELOCITY = 0.3
 
+// Takes the element itself, not a ref to it: an element rendered only some
+// of the time (the terminal's overlay on a narrow screen) is a new element
+// each time it comes back, and Hammer has to move to it. A ref object never
+// changes, so the gestures would stay on the first element, removed from the
+// page, and the new one would take touches without acting on them.
 export function useGestures(
-  elementRef: RefObject<HTMLElement | null>,
+  element: HTMLElement | null,
   handlers: GestureHandlers,
 ) {
   const hammerRef = useRef<HammerManager | null>(null)
@@ -35,7 +40,6 @@ export function useGestures(
   }, [handlers])
 
   useEffect(() => {
-    const element = elementRef.current
     if (!element) return
 
     const hammer = new Hammer(element)
@@ -121,5 +125,5 @@ export function useGestures(
       stopGlide()
       hammer.destroy()
     }
-  }, [elementRef])
+  }, [element])
 }
