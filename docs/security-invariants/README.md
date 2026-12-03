@@ -168,6 +168,7 @@ Covers Homebrew, release integrity, the website build, git hooks and the agent g
 
 - Homebrew install
 - Release integrity
+- Desktop app release
 - Git hooks
 - Agent guide
 - Orchestrator skill

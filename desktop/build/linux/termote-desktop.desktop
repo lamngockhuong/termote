@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Termote
+Comment=Your terminals and coding agents, without a web port
+Exec=termote-desktop
+Icon=termote-desktop
+Terminal=false
+Categories=Development;System;TerminalEmulator;
+StartupWMClass=termote-desktop
