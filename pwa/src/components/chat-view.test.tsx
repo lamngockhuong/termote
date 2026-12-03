@@ -62,13 +62,15 @@ vi.mock('./chat-asks', () => ({
     paneId,
     clockOffset,
     hiddenGroupIds,
+    dialogOpen,
   }: {
     paneId: string
     clockOffset: number
     hiddenGroupIds?: ReadonlySet<string>
+    dialogOpen?: boolean
   }) => (
     <p data-testid="chat-asks">
-      {`${paneId} ${clockOffset} ${[...(hiddenGroupIds ?? [])].join(',')}`}
+      {`${paneId} ${clockOffset} ${[...(hiddenGroupIds ?? [])].join(',')}${dialogOpen ? ' dialog' : ''}`}
     </p>
   ),
 }))
@@ -192,6 +194,16 @@ describe('ChatView', () => {
     expect(screen.getByTestId('chat-asks')).toHaveTextContent('0 0 w2')
     rerender(<ChatView {...props} readOnly />)
     expect(screen.queryByTestId('chat-asks')).toBeNull()
+  })
+
+  it("tells the questions when the pane's agent has a dialog open", () => {
+    set({ entries: [entry(0)] })
+    const { rerender } = render(<ChatView {...props} />)
+    expect(promptStore.pane).toBe('0')
+    expect(screen.getByTestId('chat-asks')).not.toHaveTextContent('dialog')
+    promptStore.prompt = { kind: 'select', title: 'Windows' }
+    rerender(<ChatView {...props} />)
+    expect(screen.getByTestId('chat-asks')).toHaveTextContent('0 0 dialog')
   })
 
   it('fades in only a message that came after the conversation showed', () => {
@@ -1144,7 +1156,7 @@ describe('ChatView agent state', () => {
     ).toBeInTheDocument()
   })
 
-  it('only view-only reads the dialog here, and shows it without buttons', () => {
+  it('only view-only shows the dialog here, without buttons', () => {
     const dialog: AgentPrompt = {
       promptId: 'id1',
       kind: 'permission',
@@ -1154,9 +1166,11 @@ describe('ChatView agent state', () => {
     promptStore.prompt = dialog
     set({ entries: entries(1) })
     const { rerender } = render(<ChatView {...props} />)
-    // The composer shows the card; the view does not poll the dialog
-    expect(promptStore.pane).toBeUndefined()
+    // The composer shows the card; the view reads the dialog (one poll
+    // with the composer's) only for the questions above it
+    expect(promptStore.pane).toBe('0')
     expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Bash command' })).toBeNull()
     rerender(<ChatView {...props} readOnly />)
     expect(promptStore.pane).toBe('0')
     expect(

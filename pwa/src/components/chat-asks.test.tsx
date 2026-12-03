@@ -60,6 +60,17 @@ describe('ChatAsks', () => {
     expect(screen.queryByRole('article', { name: 'Q4' })).toBeNull()
   })
 
+  it("waits while the pane's agent has a dialog open, and shows again once it closes", async () => {
+    api.fetchAsks.mockResolvedValue({ asks: [ask('Q1')], readOnly: false })
+    const { rerender } = render(
+      <ChatAsks paneId="%1" clockOffset={0} dialogOpen />,
+    )
+    await settle()
+    expect(screen.queryByRole('article', { name: 'Q1' })).toBeNull()
+    rerender(<ChatAsks paneId="%1" clockOffset={0} dialogOpen={false} />)
+    expect(screen.getByRole('article', { name: 'Q1' })).toBeInTheDocument()
+  })
+
   it('hides its questions for now, and names its own pane without a link', async () => {
     api.fetchAsks.mockResolvedValue({ asks: [ask('Q1')], readOnly: false })
     render(<ChatAsks paneId="%1" clockOffset={0} />)

@@ -262,13 +262,12 @@ function AgentChat({
   const status = toAgentStatus(t.status)
   // View-only has no composer: the dialog is shown here, without buttons.
   // An agent without input has no dialog reader on the server. One with no
-  // session yet can only show its trust dialog at start: read here too (one
-  // poll shared with the composer, at its pace).
+  // session yet can only show its trust dialog at start. A full client reads
+  // it too, for the questions above the composer, which wait while a dialog
+  // is open. One poll shared with the composer, at its pace.
   const noSession = t.error === 'no-session' && t.entries.length === 0
   const p = useAgentPrompt(
-    (readOnly || noSession) && chatInputAgent(session.agentName)
-      ? session.paneId
-      : undefined,
+    chatInputAgent(session.agentName) ? session.paneId : undefined,
     status,
   )
   const agent = agentLabel(session.agentName)
@@ -761,6 +760,7 @@ function AgentChat({
           paneId={paneId}
           clockOffset={clockOffset ?? 0}
           hiddenGroupIds={hiddenGroupIds}
+          dialogOpen={p.prompt !== null}
         />
       )}
       <SubagentTranscriptSheet
