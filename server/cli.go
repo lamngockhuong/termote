@@ -545,6 +545,9 @@ Commands:
 Options of start (saved; a flag not given keeps its saved value):
   --port <port>              Port (default: %d)
   --lan[=false]              Listen on every interface, not only this machine
+  --web[=false]              Serve on the port (default); =false opens no TCP port, only the
+                             local sockets the CLI and the desktop app use (refused while
+                             --lan, --tailscale, --cloudflare or --proxy-client-header is set)
   --tailscale <host[:port]>  Publish over Tailscale HTTPS (default port 443)
   --no-tailscale             Stop publishing over Tailscale
   --cloudflare <host>        Allow the public hostname of a Cloudflare Tunnel you run

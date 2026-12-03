@@ -38,6 +38,7 @@ func serveConfigFromSaved(s savedConfig, defaultPort int) serveConfig {
 		User:             s.authUser(),
 		Pass:             s.Password,
 		NoAuth:           s.NoAuth,
+		NoWeb:            s.NoWeb,
 		Bind:             bind,
 		AllowedHosts:     strings.Join(hosts, ","),
 		AllowLocalAddr:   s.LAN,

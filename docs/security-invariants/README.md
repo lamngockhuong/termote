@@ -25,6 +25,7 @@ Covers who gets in and as what: config, sign-in, cookies, guards, devices, roles
 - Connections from other local users
 - CLI local socket
 - Desktop socket
+- Web off
 - Signed-in browsers
 - Sign-in link
 - CLI and the saved password

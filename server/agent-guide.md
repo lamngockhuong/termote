@@ -79,6 +79,7 @@ and let them run the package manager when it needs `sudo`.
 | Herdr workspaces instead of tmux   | `termote start --mux herdr`         |
 | Zellij sessions (Linux, macOS)     | `termote start --mux zellij`        |
 | Another port                       | `termote start --port <port>`       |
+| Only the desktop app, no TCP port  | `termote start --web=false`         |
 
 `start` saves its options, registers a service (systemd user unit, launchd agent or Scheduled
 Task) and starts it. A flag not given keeps its saved value, and a boolean is turned off with
@@ -92,6 +93,12 @@ prints the exact command when that is missing. Let the user run it, it needs `su
 Cloudflare: Termote never starts `cloudflared`. The user runs the tunnel, pointed at
 `http://127.0.0.1:<port>`, with Cloudflare Access in front of it.
 
+Web off: `termote start --web=false` opens no TCP port; the CLI and the desktop app reach the
+server over its local socket, and browsers cannot. It is refused while `--lan`, `--tailscale`,
+`--cloudflare` or `--proxy-client-header` is set: the message names the flags that clear them.
+`termote start --web` turns the port on again. With web off, `termote url` and sign-in links
+exit with a "web off" message, and `termote pair` prints the code without a link.
+
 ## Verify
 
 ```bash
@@ -103,6 +110,8 @@ It exits 0 when the server answers. Read:
 - `running`: `true` when the server answers;
 - `status`: `"ok"` when healthy;
 - `lan`, `auth`, `backend`, `port`, `version`;
+- `web`: `false` when the port is off (`--web=false`); `urls.local` is then `""` and
+  `urls.lan` empty;
 - `urls.local`, `urls.lan` (a list), `urls.tailscale`, `urls.cloudflare`;
 - `cloudflareAccess`: `"on"` is what you want; `"off"` means anyone on the Internet reaches the
   sign-in page, so tell the user.

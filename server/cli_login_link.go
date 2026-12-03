@@ -61,6 +61,10 @@ var loginFilePage = template.Must(template.New("login-file").Parse(`<!doctype ht
 // sign-in on: through a sign-in link file, else (no saved password, an
 // older server) the plain link, with unsigned saying why.
 func (c *cli) openApp(info linkInfo) (unsigned string, err error) {
+	// No link: the port is off (resolveLink).
+	if info.url == "" {
+		return "", errWebOff
+	}
 	path, err := c.loginLinkFile(info)
 	if err != nil {
 		if !errors.Is(err, errNoSignIn) {
@@ -81,6 +85,10 @@ var errNoSignIn = errors.New("sign-in is off")
 // loginLinkFile asks the server for a sign-in link token and writes the file
 // that redeems it on info's link, returning the file's path.
 func (c *cli) loginLinkFile(info linkInfo) (string, error) {
+	if info.url == "" {
+		// Web off: the token would be posted to a port nobody holds.
+		return "", errWebOff
+	}
 	if !info.report.Auth {
 		return "", errNoSignIn
 	}
