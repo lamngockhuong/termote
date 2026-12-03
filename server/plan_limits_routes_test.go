@@ -216,7 +216,8 @@ func TestPlanLimitsOverTheBridge(t *testing.T) {
 		rec := serve(h, asBridge(apiRequest(http.MethodGet, "/api/mux/plan-limits", ""), c.r, c.origin))
 		var v planLimitsView
 		json.Unmarshal(rec.Body.Bytes(), &v)
-		if rec.Code != http.StatusOK || v.Full != c.full || (len(v.Places) > 0) != c.full || strings.Contains(rec.Body.String(), f.home) != c.full {
+		if rec.Code != http.StatusOK || v.Full != c.full || (len(v.Places) > 0) != c.full ||
+			len(v.Consent.Dirs) == 0 || (v.Consent.Dirs[0].Name != "") != c.full {
 			t.Errorf("GET as %s:%s = %d full %v %s", c.r, c.origin, rec.Code, v.Full, rec.Body)
 		}
 		for _, p := range []string{"/api/mux/plan-limits/consent", "/api/mux/plan-limits/statusline"} {
