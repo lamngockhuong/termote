@@ -5,6 +5,7 @@ import {
   CircleHelp,
   ListTodo,
   Plus,
+  SearchX,
   X,
 } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
@@ -31,6 +32,7 @@ import { JOB_STATE_WORDS, JobCard, jobBranch } from './job-card'
 import { JobDetail } from './job-detail'
 import { type JobAgentChoice, JobEditSheet } from './job-edit-sheet'
 import { JobGrantSheet } from './job-grant-sheet'
+import { JobSearchField, jobNeedle, searchJobs } from './job-search-field'
 import {
   effectiveFilter,
   filterJobs,
@@ -179,6 +181,9 @@ export function OverviewJobs({
   // a list read before its repository was known)
   const filter = byWorkspace ? effectiveFilter(view.filter, jobs, named) : 'all'
   const grouped = byWorkspace && view.grouped
+  // The text the jobs shown hold in their title or id: this page's only
+  const [query, setQuery] = useState('')
+  const searching = jobNeedle(query) !== ''
 
   useEffect(() => {
     if (!focus || !shown) return
@@ -230,7 +235,7 @@ export function OverviewJobs({
       </section>
     )
   if (store.unavailable || (!store.loaded && !store.error)) return null
-  const shownJobs = filterJobs(jobs, filter)
+  const shownJobs = searchJobs(filterJobs(jobs, filter), query)
   const jobGroups = groupJobs(shownJobs)
   const groupIds = groups.map((g) => g.id)
   // An ask's job opens as its card would, never closed by it
@@ -359,6 +364,8 @@ export function OverviewJobs({
     />
   )
   const selectedTitle = selected ? visibleUnsafe(selected.title) : ''
+  // A search shows every finished job it matches, as the open ones
+  const finishedOpen = showFinished || searching
 
   return (
     <section aria-labelledby={titleId} className="flex h-full gap-5">
@@ -416,15 +423,40 @@ export function OverviewJobs({
           onOpenPane={canWrite ? onOpenPane : undefined}
           openablePanes={new Set(agents.map((a) => a.paneId))}
         />
-        {byWorkspace && jobs.length > 0 && (
-          <JobWorkspaceFilter
-            jobs={jobs}
-            groups={named}
-            view={{ filter, grouped }}
-            onChange={setView}
-          />
+        {jobs.length > 0 && (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <JobSearchField value={query} onChange={setQuery} />
+            {byWorkspace && (
+              <JobWorkspaceFilter
+                jobs={jobs}
+                groups={named}
+                view={{ filter, grouped }}
+                onChange={setView}
+              />
+            )}
+          </div>
         )}
-        {store.loaded && open === 0 && (
+        {/* A search with no open job to show: whether a finished one holds
+          it, below, rather than every job being finished */}
+        {searching && open === 0 && (
+          <div
+            role="status"
+            className="flex flex-col items-center gap-1.5 rounded-panel border border-dashed border-border-strong px-4 py-8 text-center"
+          >
+            <SearchX size={22} aria-hidden="true" className="text-fg-subtle" />
+            <p className="m-0 mt-1 font-medium text-fg">
+              {t('jobs.search.none', { query: query.trim() })}
+            </p>
+            <p className="m-0 text-[12px] text-fg-muted">
+              {jobGroups.finished.length > 0
+                ? t('jobs.search.finishedHint', {
+                    count: jobGroups.finished.length,
+                  })
+                : t('jobs.search.noneHint')}
+            </p>
+          </div>
+        )}
+        {store.loaded && !searching && open === 0 && (
           <div className="flex flex-col items-center gap-1.5 rounded-panel border border-dashed border-border-strong px-4 py-8 text-center">
             {jobs.length === 0 ? (
               <ListTodo
@@ -493,14 +525,15 @@ export function OverviewJobs({
               size="sm"
               variant="ghost"
               className="self-start"
-              aria-expanded={showFinished}
+              aria-expanded={finishedOpen}
               aria-controls={finishedId}
+              disabled={searching}
               onClick={() => setShowFinished((v) => !v)}
             >
               <ChevronDown
                 size={14}
                 aria-hidden="true"
-                className={showFinished ? 'rotate-180' : ''}
+                className={finishedOpen ? 'rotate-180' : ''}
               />
               {expiring > 0
                 ? t('jobs.group.finishedExpiring', {
@@ -511,14 +544,14 @@ export function OverviewJobs({
                     count: jobGroups.finished.length,
                   })}
             </Button>
-            {showFinished && store.finishedKeepMs !== null && (
+            {finishedOpen && store.finishedKeepMs !== null && (
               <p className="m-0 text-[12px] text-fg-subtle">
                 {t('jobs.finishedKeep', { count: keepDays })}
                 {store.jobsMax !== null &&
                   ` ${t('jobs.finishedCap', { max: store.jobsMax })}`}
               </p>
             )}
-            {showFinished && (
+            {finishedOpen && (
               <div
                 id={finishedId}
                 className="overflow-x-auto rounded-panel border border-border bg-surface ui-terminal:bg-bg"
