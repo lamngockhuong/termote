@@ -738,6 +738,11 @@ export default function App({
     groupId: string
     force?: Omit<WorktreeRemoval, 'force'>
   } | null>(null)
+  // The worktree groups whose removal is under way: the sidebar shows each
+  // as being removed until the list drops it or the removal fails
+  const [removingWorktrees, setRemovingWorktrees] = useState<
+    ReadonlySet<string>
+  >(() => new Set())
   // The setup a new worktree runs: told when it ends, unless it went well
   // at once
   const toldRun = (run: SetupRunRef) => {
@@ -757,6 +762,7 @@ export default function App({
         onOpenWorktree: (groupId: string) =>
           setWorktreeDialog({ mode: 'open', groupId }),
         onRemoveWorktree: (groupId: string) => setWorktreeRemove({ groupId }),
+        removingIds: removingWorktrees,
       }
     : {}
   // Moving tabs and groups, where the server offers it; a refusal is told
@@ -1712,37 +1718,50 @@ export default function App({
     setWorktreeRemove(null)
     const name = visibleUnsafe(w.branch)
     if (w.teardownMs) showToast(t('worktree.remove.running', { name }), 'info')
-    removeWorktree(groupId, w, w.teardownMs ?? 0).then(
-      (teardown) => {
-        if (teardown && setupRunTone(teardown) !== 'ok') {
-          showToast(
-            t('worktree.remove.done', {
-              name,
-              run: setupRunText(teardown, 'teardown', t),
-            }),
-            'warning',
-          )
-        }
-      },
-      (err) => {
-        const code = err instanceof RequestError ? err.code : ''
-        if (code === 'dirty' && !w.force) {
-          setWorktreeRemove({
-            groupId,
-            force: { path: w.path, branch: w.branch, teardownMs: w.teardownMs },
-          })
-          return
-        }
-        const variant =
-          code === 'changed'
-            ? 'info'
-            : code === 'unknown'
-              ? 'warning'
-              : 'danger'
-        showToast(worktreeProblem(code, t), variant)
-        if (code !== 'unknown') void refreshSessions()
-      },
-    )
+    setRemovingWorktrees((ids) => new Set(ids).add(groupId))
+    const settled = () =>
+      setRemovingWorktrees((ids) => {
+        const next = new Set(ids)
+        next.delete(groupId)
+        return next
+      })
+    removeWorktree(groupId, w, w.teardownMs ?? 0)
+      .then(
+        (teardown) => {
+          if (teardown && setupRunTone(teardown) !== 'ok') {
+            showToast(
+              t('worktree.remove.done', {
+                name,
+                run: setupRunText(teardown, 'teardown', t),
+              }),
+              'warning',
+            )
+          }
+        },
+        (err) => {
+          const code = err instanceof RequestError ? err.code : ''
+          if (code === 'dirty' && !w.force) {
+            setWorktreeRemove({
+              groupId,
+              force: {
+                path: w.path,
+                branch: w.branch,
+                teardownMs: w.teardownMs,
+              },
+            })
+            return
+          }
+          const variant =
+            code === 'changed'
+              ? 'info'
+              : code === 'unknown'
+                ? 'warning'
+                : 'danger'
+          showToast(worktreeProblem(code, t), variant)
+          if (code !== 'unknown') void refreshSessions()
+        },
+      )
+      .finally(settled)
   }
 
   // A refusal the user can act on (Zellij: no client attached to the

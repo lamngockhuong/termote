@@ -2210,6 +2210,123 @@ describe('SessionSidebar — worktree actions', () => {
     expect(w.onOpenWorktree).toHaveBeenCalledWith('w1')
   })
 
+  it('shows a worktree being removed, with no menu and its tabs out of reach', () => {
+    const w = worktrees()
+    renderWith(actions({ ...w, removingIds: new Set(['w2']) }))
+    const section = screen.getByRole('region', { name: 'feature' })
+    expect(section).toHaveAttribute('aria-busy', 'true')
+    expect(within(section).getByRole('status')).toHaveTextContent('Removing…')
+    expect(
+      screen.queryByRole('button', { name: 'Actions for workspace feature' }),
+    ).toBeNull()
+    // No menu at the pointer either
+    const header = within(section).getByRole('button', { name: /^feature/ })
+    expect(fireEvent.contextMenu(header)).toBe(true)
+    expect(screen.queryByRole('menu')).toBeNull()
+    // The tabs fade, inert
+    const tabs = section.querySelector('[inert]')!
+    expect(tabs).toHaveClass('opacity-50')
+    expect(tabs).toHaveTextContent('shell')
+    // The checkout beside it is untouched
+    const repo = screen.getByRole('region', { name: 'repo' })
+    expect(repo).not.toHaveAttribute('aria-busy')
+    expect(repo.querySelector('[inert]')).toBeNull()
+    expect(
+      screen.getByRole('button', { name: 'Actions for workspace repo' }),
+    ).toBeInTheDocument()
+  })
+
+  it('closes the menu of a worktree once its removal starts', () => {
+    const w = worktrees()
+    const p = {
+      sessions: [REPO, WT],
+      groups: [
+        { id: 'w1', name: 'repo' },
+        { id: 'w2', name: 'feature', worktree: { linked: true } },
+      ],
+      activeId: 'w1:t1',
+      onSelect: vi.fn(),
+      onAdd: vi.fn(),
+      onRemove: vi.fn(),
+    }
+    const { rerender } = render(
+      <SessionSidebar {...p} groupActions={actions(w)} />,
+    )
+    const header = within(
+      screen.getByRole('region', { name: 'feature' }),
+    ).getByRole('button', { name: /^feature/ })
+    fireEvent.contextMenu(header, { clientX: 5, clientY: 5 })
+    expect(screen.getByRole('menu')).toBeInTheDocument()
+    rerender(
+      <SessionSidebar
+        {...p}
+        groupActions={actions({ ...w, removingIds: new Set(['w2']) })}
+      />,
+    )
+    expect(screen.queryByRole('menu')).toBeNull()
+  })
+
+  it('shows a worktree being removed in the compact layout', () => {
+    const w = worktrees()
+    render(
+      <SessionSidebar
+        sessions={[REPO, WT]}
+        groups={[
+          { id: 'w1', name: 'repo' },
+          { id: 'w2', name: 'feature', worktree: { linked: true } },
+        ]}
+        activeId="w1:t1"
+        layout="compact"
+        onSelect={vi.fn()}
+        onAdd={vi.fn()}
+        onRemove={vi.fn()}
+        groupActions={actions({ ...w, removingIds: new Set(['w2']) })}
+      />,
+    )
+    const row = screen.getByRole('button', { name: /^feature, .*Removing…/ })
+    expect(row.closest('[aria-busy="true"]')).not.toBeNull()
+    // Nothing to rename it to while it goes
+    fireEvent.doubleClick(row)
+    expect(screen.queryByRole('textbox')).toBeNull()
+    expect(
+      screen.queryByRole('button', { name: 'Actions for workspace feature' }),
+    ).toBeNull()
+  })
+
+  it('shows a worktree being removed in the collapsed rail', () => {
+    const w = worktrees()
+    render(
+      <SessionSidebar
+        sessions={[REPO, WT]}
+        groups={[
+          { id: 'w1', name: 'repo' },
+          {
+            id: 'w2',
+            name: 'feature',
+            worktree: { linked: true, branch: 'feat/x' },
+          },
+        ]}
+        activeId="w1:t1"
+        isCollapsed
+        onSelect={vi.fn()}
+        onAdd={vi.fn()}
+        onRemove={vi.fn()}
+        groupActions={actions({ ...w, removingIds: new Set(['w2']) })}
+      />,
+    )
+    const section = screen.getByRole('region', { name: 'feature' })
+    expect(section).toHaveAttribute('aria-busy', 'true')
+    expect(within(section).getByRole('status')).toHaveTextContent('Removing…')
+    expect(within(section).getByText('feature')).toHaveAttribute(
+      'title',
+      'feature\nfeat/x\nRemoving…',
+    )
+    expect(section.querySelector('[inert]')).toHaveClass('opacity-50')
+    const repo = screen.getByRole('region', { name: 'repo' })
+    expect(repo).not.toHaveAttribute('aria-busy')
+    expect(within(repo).getByText('repo')).toHaveAttribute('title', 'repo')
+  })
+
   it("opens a group's session history from its menu", () => {
     const onOpenHistory = vi.fn()
     renderWith(actions({ onOpenHistory }))

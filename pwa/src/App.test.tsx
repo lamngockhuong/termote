@@ -666,6 +666,7 @@ vi.mock('./components/session-sidebar', () => ({
       onNewWorktree?: (id: string) => void
       onOpenWorktree?: (id: string) => void
       onRemoveWorktree?: (id: string) => void
+      removingIds?: ReadonlySet<string>
       onOpenHistory?: (id: string) => void
     }
     onAdd?: (name: string, icon?: string) => void
@@ -685,6 +686,12 @@ vi.mock('./components/session-sidebar', () => ({
       data-width={width === undefined ? undefined : String(width)}
     >
       {machines}
+      {groupActions?.removingIds && (
+        <span
+          data-testid="sb-removing"
+          data-ids={[...groupActions.removingIds].join(',')}
+        />
+      )}
       {hideActions && (
         <span
           data-testid="sb-hidden"
@@ -7769,6 +7776,28 @@ describe('App — group actions', () => {
         expect(el).toHaveAttribute('data-open', 'false')
       }
       mockIsMobile.mockReturnValue(false)
+    })
+
+    it('marks the worktree as being removed until the removal settles', async () => {
+      withWorktrees(true)
+      let finish!: () => void
+      removeWorktree.mockImplementationOnce(
+        () => new Promise<void>((resolve) => (finish = resolve)),
+      )
+      render(<App />)
+      const removing = () =>
+        screen.getAllByTestId('sb-removing')[0].getAttribute('data-ids')
+      expect(removing()).toBe('')
+      fireEvent.click(await screen.findByText('WorktreeRemove'))
+      await act(async () => fireEvent.click(screen.getByText('RemoveYes')))
+      expect(removing()).toBe('$3')
+      await act(async () => finish())
+      expect(removing()).toBe('')
+      // A failure ends it as well
+      removeWorktree.mockRejectedValueOnce(new TypeError('fetch'))
+      fireEvent.click(screen.getByText('WorktreeRemove'))
+      await act(async () => fireEvent.click(screen.getByText('RemoveYes')))
+      expect(removing()).toBe('')
     })
 
     it('cancels a removal, and words a failure without a code', async () => {
