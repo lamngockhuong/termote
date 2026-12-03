@@ -268,6 +268,8 @@ func (c *cli) dispatch(cmd string, args []string) error {
 		return c.cmdShowPassword()
 	case "bridge":
 		return c.cmdBridge(args)
+	case "desktop-link":
+		return c.cmdDesktopLink(args)
 	case "statusline":
 		return c.cmdStatusline(args)
 	case "machine", "machines":
@@ -535,6 +537,7 @@ Commands:
   help agent           A guide for coding agents that install and run termote
   serve                Run the server in the foreground (what the service runs)
   bridge               What another termote's key runs here over SSH (never by hand)
+  desktop-link         What the desktop app runs to reach this server (never by hand)
   statusline           What Claude Code's status line runs once the PWA turned it on
                        (never by hand; uninstall puts the original back)
   (no command)         Interactive menu

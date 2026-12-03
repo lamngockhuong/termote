@@ -177,6 +177,8 @@ link / unlink        Create or remove the 'termote' command in ~/.local/bin
 show-password        Show the saved username and passwords (native, container)
 machine <cmd>        Machines reached over SSH: add <alias> [--label --print-key --remote-exe --no-check --yes], list, remove, status, import --herdr
 bridge               The forced command another termote's key runs here (never by hand)
+desktop-link         What the desktop app runs to reach the desktop socket (never by hand; one long-lived process,
+                     a yamux session over stdio, server/cli_desktop_link.go)
 statusline           What Claude Code's status line runs once the PWA turned plan limits' status line source on (never by
                      hand; runs the user's own line, reports the limits over the local socket, server/cli_statusline.go)
 settings <cmd>       PWA settings an agent may propose: schema [--json], propose <json|-> (native only, the user applies it per browser)

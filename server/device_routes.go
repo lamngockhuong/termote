@@ -323,13 +323,18 @@ func deviceViews(recs []deviceRecord, current string, now time.Time) []deviceVie
 
 // requestIP is the address a request came from, without its port. Behind a
 // proxy (tailscale serve) it is the proxy's, loopback; over the local socket
-// it is "local", over the machine bridge "machine".
+// it is "local", over the machine bridge "machine", over the desktop socket
+// "desktop".
 func requestIP(r *http.Request) string {
 	if isLocalSocket(r.Context()) {
 		return "local"
 	}
 	if isBridge(r.Context()) {
 		return "machine"
+	}
+	// The desktop app: one client of its own for the login rate limit.
+	if isDesktopSocket(r.Context()) {
+		return "desktop"
 	}
 	ip, _, _ := net.SplitHostPort(r.RemoteAddr)
 	if ip == "" {

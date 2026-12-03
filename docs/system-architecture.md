@@ -1820,9 +1820,11 @@ Agent status (Herdr event / Claude session file)
   ├── PWA open: each snapshot poll → transitions → notifyDone (done only) → no confirmed push
   │     on this device: on screen → banner (not the pane open; a banner that cannot show
   │     notifies), not on screen → notify through the service worker
-  └── server watcher, every 5 s, only with ≥1 sendable subscription → peekSnapshot (never creates)
-        → transitions → queue (64, oldest dropped) → sender (4 at a time, 5 s each)
-        → push service (allowlist, IP check after DNS, no proxy, no redirects)
+  └── server watcher, every 5 s, only with ≥1 sendable subscription or ≥1 desktop feed reader
+        → peekSnapshot (never creates) → transitions
+        ├── desktop feed (each reader: 64, oldest dropped, numbered; see Desktop socket)
+        └── queue (64, oldest dropped) → sender (4 at a time, 5 s each)
+              → push service (allowlist, IP check after DNS, no proxy, no redirects)
   notify-sw.js: push → /api/mux/snapshot?peek=1 (3 s) → app badge, names → focused window?
                 → termote-banner (1 s): shown or quiet → no notification (Apple: shown anyway)
                 → otherwise showNotification
@@ -1925,6 +1927,36 @@ PWA ──► main termote ── /api/machines/{id}/mux/* ──► ssh -S <mas
 
 Every invariant: [`security-invariants/machines.md`](security-invariants/machines.md) (Machine bridge, Machines CLI,
 Machine transport, Machine proxy, Machines list).
+
+## Desktop socket
+
+The desktop app reaches the server without a TCP port, through a third socket beside the CLI's and the
+bridge's (`server/desktop_socket.go`, `server/cli_desktop_link.go`, `server/desktop_events.go`).
+
+```
+desktop app ── spawns ──► termote desktop-link (natively, or wsl.exe -- termote desktop-link)
+     │                         │ TERMOTE-DESKTOP 1 <version>, then one yamux session over stdio
+     └── one stream per ──────►│ each stream: dialSocketOS (owner check) ──► <port>.desktop.sock
+         HTTP connection                                                    │ signs in as over TCP
+                                                                            ▼
+                                                                      /api/mux/* here
+```
+
+- **Socket** (`server/desktop_socket.go`): `<stateDir>/run/<port>.desktop.sock` or the pipe
+  `termote-<SID>-<port>-desktop`, opened by `serveLocalSocket` with the CLI's and the bridge's. A transport
+  only: a request there signs in as over TCP (the app pairs once as a full device), never as the CLI or
+  another termote. Host `termote.desktop`, accepted there only; audit and rate limit `ip=desktop`.
+- **Link** (`server/cli_desktop_link.go`): one long-lived process per app, since starting one per
+  connection costs about 300 ms on Windows. It checks the server end's owner before its greeting and for
+  every stream, and joins each stream to a new connection to the socket (`joinConn`, shared with
+  `termote bridge`).
+- **Notifications** (`server/desktop_events.go`): `GET /api/mux/desktop/events`, on the desktop socket
+  only, streams the push watcher's events as NDJSON (a `hello` line, then one numbered event per line).
+  The watcher reads the panes while a reader is connected even without a Web Push subscription; each
+  reader has its own bounded buffer, and the feed ends when shutdown starts.
+
+Every invariant: [`security-invariants/access.md`](security-invariants/access.md) (Desktop socket) and
+[`security-invariants/machines.md`](security-invariants/machines.md) (Desktop link).
 
 ## Paired devices and the view-only role
 

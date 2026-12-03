@@ -23,6 +23,12 @@ import (
 // bridge in a short dir, and returns that dir and its port.
 func bridgeTestServer(t *testing.T) (string, int) {
 	t.Helper()
+	return socketTestServer(t, nil)
+}
+
+// socketTestServer is bridgeTestServer with edit applied to its config.
+func socketTestServer(t *testing.T, edit func(*serveConfig)) (string, int) {
+	t.Helper()
 	dir := filepath.Join(shortDir(t), "run")
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -31,6 +37,9 @@ func bridgeTestServer(t *testing.T) (string, int) {
 	cfg := testConfig(t)
 	cfg.LocalSocketDir = dir
 	cfg.JobsDir = filepath.Join(t.TempDir(), "jobs")
+	if edit != nil {
+		edit(&cfg)
+	}
 	// A backend that can watch a pane: the stream of a view role.
 	m := &viewMux{fakeMux: &fakeMux{snap: oneTabSnapshot()}, canView: true, attached: make(chan string, 16)}
 	m.attach = func(string, Size) (TermStream, error) { return newFakeTerm(), nil }

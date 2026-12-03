@@ -199,7 +199,7 @@ func TestPushWatcherSettingsEvent(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	if startPushWatcher(ctx, &fakeMux{}, w.store, nil, nil) == nil {
+	if startPushWatcher(ctx, &fakeMux{}, w.store, nil, nil, nil) == nil {
 		t.Error("no watcher with a store")
 	}
 }

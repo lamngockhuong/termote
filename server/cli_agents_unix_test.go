@@ -173,7 +173,7 @@ func startAgentsServer(t *testing.T, tc *testCLI, dir string, m Mux) {
 	}
 	srv := &http.Server{Handler: h, ConnContext: localSocketConnContext}
 	go srv.Serve(ln)
-	cleanup := serveLocalSocket(srv, cfg, ln)
+	cleanup := serveLocalSocket(srv, cfg, strconv.Itoa(port))
 	t.Cleanup(func() { srv.Close(); cleanup(); hub.shutdown(context.Background()) })
 	sock := filepath.Join(dir, strconv.Itoa(port)+".sock")
 	for deadline := time.Now().Add(5 * time.Second); ; {

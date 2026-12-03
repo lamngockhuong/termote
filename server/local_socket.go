@@ -62,7 +62,7 @@ func (l localSocketListener) Accept() (net.Conn, error) {
 }
 
 // localSocketConnContext is the server's ConnContext: it marks connections
-// of the local socket and of the machine bridge.
+// of the local socket, of the machine bridge and of the desktop socket.
 func localSocketConnContext(ctx context.Context, c net.Conn) context.Context {
 	switch c := c.(type) {
 	case *localSocketConn:
@@ -73,6 +73,8 @@ func localSocketConnContext(ctx context.Context, c net.Conn) context.Context {
 		return ctx
 	case *bridgeConn:
 		return context.WithValue(ctx, bridgeKey{}, true)
+	case *desktopConn:
+		return context.WithValue(ctx, desktopKey{}, true)
 	}
 	return ctx
 }

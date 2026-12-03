@@ -728,6 +728,9 @@ func buildServerWith(cfg serveConfig, m Mux) (http.Handler, *streamHub, *pushSto
 	fwd.alive, fwd.sessionAlive = hub.alive, hub.sessionAlive
 	hub.linked = append(hub.linked, fwd)
 	registerMachineRoutes(mux, agent, agent.machinePoll, fwd, allowed, cfg.ProxyClientHeader)
+	// The desktop app's notifications, on the desktop socket only.
+	agent.desktopFeed = newDesktopFeed()
+	mux.HandleFunc(desktopEventsRoute, agent.desktopFeed.serveHTTP)
 	// Unknown /api/ paths get JSON 404 instead of the SPA fallback.
 	mux.HandleFunc("/api/", apiNotFound)
 
@@ -886,7 +889,7 @@ func runServer(ctx context.Context, cfg serveConfig, m Mux, ln net.Listener) err
 	if agent.machinePoll != nil {
 		go agent.machinePoll.run(ctx)
 	}
-	if w := startPushWatcher(ctx, m, push, agent.activity, agent.machinePoll); w != nil {
+	if w := startPushWatcher(ctx, m, push, agent.desktopFeed, agent.activity, agent.machinePoll); w != nil {
 		agent.settings.setNotify(w.notifySettings)
 		agent.setupProposals.setNotify(w.notifyWorktreeSetup)
 		if agent.jobs != nil {
@@ -915,9 +918,16 @@ func runServer(ctx context.Context, cfg serveConfig, m Mux, ln net.Listener) err
 		IdleTimeout:       120 * time.Second,
 		ConnContext:       localSocketConnContext,
 	}
+	// A feed reader's request never ends by itself: ended when shutdown
+	// starts, it does not hold Shutdown for its whole budget.
+	srv.RegisterOnShutdown(agent.desktopFeed.close)
 	errCh := make(chan error, 1)
 	go func() { errCh <- srv.Serve(ln) }()
-	cleanupSocket := serveLocalSocket(srv, cfg, ln)
+	port := cfg.Port
+	if a, ok := ln.Addr().(*net.TCPAddr); ok {
+		port = strconv.Itoa(a.Port)
+	}
+	cleanupSocket := serveLocalSocket(srv, cfg, port)
 	select {
 	case err := <-errCh:
 		srv.Close()
@@ -943,26 +953,26 @@ func runServer(ctx context.Context, cfg serveConfig, m Mux, ln net.Listener) err
 	return nil
 }
 
-// serveLocalSocket serves srv on the local socket and the machine bridge
-// too when cfg names a socket dir, and returns what removes them once srv is
-// shut down. Without the socket the server runs all the same: the CLI then
-// uses TCP and the password; without the bridge, no other termote reaches
-// this one.
-func serveLocalSocket(srv *http.Server, cfg serveConfig, ln net.Listener) func() {
+// serveLocalSocket serves srv on the local socket, the machine bridge and
+// the desktop socket of port when cfg names a socket dir, and returns what
+// removes them once srv is shut down. Without the socket the server runs all
+// the same: the CLI then uses TCP and the password; without the bridge, no
+// other termote reaches this one; without the desktop socket, the desktop app
+// cannot connect.
+func serveLocalSocket(srv *http.Server, cfg serveConfig, port string) func() {
 	if cfg.LocalSocketDir == "" {
 		return func() {}
-	}
-	port := cfg.Port
-	if a, ok := ln.Addr().(*net.TCPAddr); ok {
-		port = strconv.Itoa(a.Port)
 	}
 	cleanCLI := serveSocket(srv, cfg.LocalSocketDir, port, "local socket for the CLI",
 		"the CLI uses TCP and the password", func(l net.Listener) net.Listener { return localSocketListener{l} })
 	cleanBridge := serveSocket(srv, cfg.LocalSocketDir, bridgeSocketName(port), "machine bridge",
 		"no other termote can reach this one", func(l net.Listener) net.Listener { return bridgeListener{l} })
+	cleanDesktop := serveSocket(srv, cfg.LocalSocketDir, desktopSocketName(port), "desktop socket",
+		"the desktop app cannot connect", func(l net.Listener) net.Listener { return desktopListener{l} })
 	return func() {
 		cleanCLI()
 		cleanBridge()
+		cleanDesktop()
 	}
 }
 
@@ -1073,6 +1083,10 @@ var envInContainer = runningInContainer
 // would pass a client's header through), Tailscale-User-Login is ignored.
 func rateKey(r *http.Request, o authOpts) string {
 	ip := requestIP(r)
+	// The desktop app is one client: no header it sends names another.
+	if isDesktopSocket(r.Context()) {
+		return ip
+	}
 	if client := proxyClientIP(r, o); client != "" {
 		return authProxyPrefix + client
 	}

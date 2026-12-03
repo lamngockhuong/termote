@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"io"
+	"net"
 	"path/filepath"
 	"strings"
 )
@@ -25,17 +26,9 @@ func (c *cli) cmdBridge(args []string) error {
 	if len(pos) > 0 {
 		return usageError("bridge takes no arguments but --socket-dir")
 	}
-	dir := c.localSocketDir()
-	if socketDir != "" {
-		// The forced command writes the dir in this machine's own form.
-		abs := strings.HasPrefix(socketDir, "/")
-		if c.goos == "windows" {
-			abs = filepath.IsAbs(socketDir)
-		}
-		if !abs {
-			return usageError("--socket-dir must be an absolute path")
-		}
-		dir = socketDir
+	dir, err := c.socketDirArg(socketDir)
+	if err != nil {
+		return err
 	}
 	saved, err := c.loadConfig()
 	if err != nil {
@@ -56,25 +49,52 @@ func (c *cli) cmdBridge(args []string) error {
 	// stdin ending (the other termote closed its SSH session, or a client
 	// sent its last request) closes only the way to the server: what the
 	// server still answers is copied out before the bridge ends.
+	joinConn(conn, c.in, c.out)
+	return nil
+}
+
+// socketDirArg is the socket dir a forced or spawned command names with
+// --socket-dir (absolute, in this machine's own form), or the CLI's own when
+// it names none: sshd and wsl.exe may not give the command the
+// XDG_STATE_HOME the service runs with.
+func (c *cli) socketDirArg(socketDir string) (string, error) {
+	if socketDir == "" {
+		return c.localSocketDir(), nil
+	}
+	abs := strings.HasPrefix(socketDir, "/")
+	if c.goos == "windows" {
+		abs = filepath.IsAbs(socketDir)
+	}
+	if !abs {
+		return "", usageError("--socket-dir must be an absolute path")
+	}
+	return socketDir, nil
+}
+
+// joinConn copies in to conn and conn to out until conn's side ends. in
+// ending closes only the way to conn (CloseWrite, where conn has one): what
+// conn still sends is copied to out before joinConn returns. Otherwise it
+// returns at once, and the caller's close of conn and in ends the copy still
+// running.
+func joinConn(conn net.Conn, in io.Reader, out io.Writer) {
 	fromServer := make(chan struct{})
 	toServer := make(chan struct{})
 	go func() {
 		defer close(toServer)
-		_, _ = io.Copy(conn, c.in)
+		_, _ = io.Copy(conn, in)
 	}()
 	go func() {
 		defer close(fromServer)
-		_, _ = io.Copy(c.out, conn)
+		_, _ = io.Copy(out, conn)
 	}()
 	select {
 	case <-fromServer:
-		return nil
+		return
 	case <-toServer:
 	}
 	cw, ok := conn.(interface{ CloseWrite() error })
 	if !ok || cw.CloseWrite() != nil {
-		return nil
+		return
 	}
 	<-fromServer
-	return nil
 }
