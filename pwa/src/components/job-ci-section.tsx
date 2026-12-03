@@ -15,7 +15,7 @@ import {
   reviewKey,
   reviewKeyGains,
 } from '../utils/job-ci'
-import { activeGrants, jobFinished, safePRUrl } from '../utils/jobs'
+import { activeGrants, jobFinished, prRef, safePRUrl } from '../utils/jobs'
 import { serverErrorText } from '../utils/server-error'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { Button } from './ui/button'
@@ -179,8 +179,8 @@ export function JobCISection({ job, now }: Props) {
               >
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span className="flex flex-wrap items-baseline gap-x-2">
-                    <span className="font-term font-semibold">
-                      #{pr.number}
+                    <span className="break-all font-term font-semibold">
+                      {visibleUnsafe(prRef(pr))}
                     </span>
                     <span>{t(prStateWords(pr))}</span>
                     {checks && (
@@ -224,7 +224,9 @@ export function JobCISection({ job, now }: Props) {
                     href={href}
                     target="_blank"
                     rel="noopener noreferrer"
-                    aria-label={t('jobs.ci.open', { n: pr.number })}
+                    aria-label={t('jobs.ci.open', {
+                      pr: visibleUnsafe(prRef(pr)),
+                    })}
                     className="inline-flex size-8 shrink-0 items-center justify-center rounded-control text-fg-muted hover:text-fg pointer-coarse:size-touch"
                   >
                     <ExternalLink aria-hidden="true" className="size-4" />

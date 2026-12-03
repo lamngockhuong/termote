@@ -179,3 +179,35 @@ export function demoJobs(now: number): DemoJob[] {
     },
   ]
 }
+
+// The open issues every workspace's repository has in the demo, the newest
+// first: two from the repository's members, one from a stranger
+export const DEMO_ISSUE_REPO = 'github.com/acme/api'
+export function demoIssues(now: number) {
+  const at = (minutes: number) => new Date(now - minutes * 60_000).toISOString()
+  return [
+    {
+      number: 214,
+      // i18n-ignore: demo data, as its author wrote it
+      title: 'Rate limit the login endpoint',
+      author: 'mira',
+      trusted: true,
+      updated: at(90),
+    },
+    {
+      number: 209,
+      // i18n-ignore: demo data, as its author wrote it
+      title: 'Search returns stale results after an edit',
+      author: 'drive-by-user',
+      updated: at(2 * DAY),
+    },
+    {
+      number: 197,
+      // i18n-ignore: demo data, as its author wrote it
+      title: 'Document the v2 pagination',
+      author: 'tomas',
+      trusted: true,
+      updated: at(5 * DAY),
+    },
+  ]
+}

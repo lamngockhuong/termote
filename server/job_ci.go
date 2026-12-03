@@ -75,6 +75,12 @@ type ciPoller struct {
 	targets   map[string]ciTargetAt
 	refreshes []time.Time
 	off       bool
+	// issueLists: the open issues of each repository (job_issue.go);
+	// searchBy, searches: the issue searches each client and the server
+	// made lately.
+	issueLists *ttlCache[[]jobIssueItem]
+	searchBy   map[string]time.Time
+	searches   []time.Time
 }
 
 type ciJobState struct {

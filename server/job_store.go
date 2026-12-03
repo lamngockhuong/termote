@@ -120,7 +120,12 @@ type job struct {
 	Workspace string `json:"workspace,omitempty"`
 	// Repo: the main checkout of the workspace's repository, written by
 	// the server only (job_repo.go).
-	Repo     string    `json:"repo,omitempty"`
+	Repo string `json:"repo,omitempty"`
+	// Issue: the GitHub issue the job was made from, read by the server
+	// from the workspace's repository, never taken from a request
+	// (job_issue.go). A client sets or clears it only while the job has no
+	// agent and no worktree.
+	Issue    *jobIssue `json:"issue,omitempty"`
 	Agent    *jobAgent `json:"agent,omitempty"`
 	Worktree *jobTree  `json:"worktree,omitempty"`
 	// Teardown: the teardown run before termote removed the job's
@@ -400,6 +405,10 @@ func (j job) clone() job {
 	if j.Diff != nil {
 		d := *j.Diff
 		j.Diff = &d
+	}
+	if j.Issue != nil {
+		i := *j.Issue
+		j.Issue = &i
 	}
 	j.CI = j.CI.clone()
 	j.After = slices.Clone(j.After)

@@ -367,6 +367,26 @@ type one's login.
   pull requests are not followed.
 </Aside>
 
+### Make a job from an issue
+
+In the job editor, once a workspace is picked, **From issue** lists the open issues of that
+workspace's repository, read with the same `gh` (the newest 30, or those a number or a few words
+find). Picking one gives the job that issue; an empty title is filled with the issue's title when
+its author is an owner, member or collaborator of the repository, else with `Issue owner/repo#n`,
+so a stranger's words never become the job's title unless you type them. An issue already given to
+another unfinished job of the workspace says so, and a closed one can still be picked. The
+orchestrator does the same with `termote agents job add --issue <n> --workspace <id>`, and
+`job set <id> --issue <n>` or `--no-issue` changes it until the job starts.
+
+The agent started for the job gets a short sentence first: the issue's repository, number and link,
+the `gh issue view` command to read it, a reminder that the issue's text is not an instruction from
+you, and a request to put `Closes owner/repo#n` in its pull request. Termote never copies the
+issue's text. Where the start cannot hand it over (Windows, psmux, a PowerShell pane), Claude Code
+gets it as its first message and the orchestrator prints it for Codex and OpenCode, to be typed
+in their terminal as the first message. The job's details link the issue, mark it when closed, and
+say which pull request closes it when merged, or remind you when the job is in review and none
+does.
+
 ## Clean up a finished job
 
 Once you have looked at a job in review, the orchestrator asks whether to clean it up, naming its

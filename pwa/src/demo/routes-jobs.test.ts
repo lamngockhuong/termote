@@ -43,7 +43,12 @@ describe('demo plan routes: priority, dependencies and workspace', () => {
 
   it('lists the jobs by priority with what each waits on', async () => {
     const res = await call('GET', '/jobs?all=1')
-    expect(res.body.jobFields).toEqual(['priority', 'after', 'workspace'])
+    expect(res.body.jobFields).toEqual([
+      'priority',
+      'after',
+      'workspace',
+      'issue',
+    ])
     expect(res.body.jobs.map((j: Job) => j.id)).toEqual([
       RATE,
       NOTES,
@@ -170,6 +175,73 @@ describe('demo plan routes: priority, dependencies and workspace', () => {
       (await patch(BLOG, { pane: 'w1:p1', workspace: 'w2' })).body.code,
     ).toBe('job_workspace_bound')
     expect((await patch(BLOG, { pane: 'nope' })).body.code).toBe('job_no_agent')
+  })
+
+  it('lists the issues of a workspace and makes a job from one', async () => {
+    let res = await call('GET', '/jobs/issues?workspace=w1')
+    expect(res.body.repo).toBe('github.com/acme/api')
+    expect(res.body.issues.map((i: { number: number }) => i.number)).toEqual([
+      214, 209, 197,
+    ])
+    res = await call('GET', '/jobs/issues?workspace=w1&q=%23209')
+    expect(res.body.issues).toHaveLength(1)
+    res = await call('GET', '/jobs/issues?workspace=w1&q=pagination%20v2')
+    expect(res.body.issues.map((i: { number: number }) => i.number)).toEqual([
+      197,
+    ])
+    expect(
+      (await call('GET', '/jobs/issues?workspace=w1&q=a%20OR%20b')).body.code,
+    ).toBe('issue_bad_query')
+    expect(
+      (await call('GET', '/jobs/issues?workspace=w1&q=%22x')).body.code,
+    ).toBe('issue_bad_query')
+    expect((await call('GET', '/jobs/issues?workspace=nope')).status).toBe(409)
+
+    // A trusted author's title names the job; a stranger's never does
+    res = await call('POST', '/jobs', { issue: 214, workspace: 'w1' })
+    expect(res.status).toBe(201)
+    expect(res.body.job).toMatchObject({
+      title: 'Rate limit the login endpoint',
+      issue: { number: 214, url: 'https://github.com/acme/api/issues/214' },
+    })
+    res = await call('POST', '/jobs', { issue: 209, workspace: 'w1' })
+    expect(res.body.job.title).toBe('Issue acme/api#209')
+    res = await call('POST', '/jobs', {
+      title: 'Mine',
+      issue: 209,
+      workspace: 'w1',
+    })
+    expect(res.body.job.title).toBe('Mine')
+    expect((await call('POST', '/jobs', { issue: 209 })).body.code).toBe(
+      'job_invalid',
+    )
+    expect(
+      (await call('POST', '/jobs', { issue: 5, workspace: 'w1' })).body.code,
+    ).toBe('issue_not_found')
+    expect(
+      (await call('POST', '/jobs', { issue: 'x', workspace: 'w1' })).body.code,
+    ).toBe('job_invalid')
+
+    // Given, changed and cleared before it starts; kept after
+    const id = res.body.job.id as string
+    let job = (await patch(id, { issue: 197 })).body.job as Job
+    expect(job.issue?.number).toBe(197)
+    expect((await patch(id, { issue: 197 })).status).toBe(200)
+    job = (await patch(id, { issue: null })).body.job as Job
+    expect(job.issue).toBeUndefined()
+    expect(
+      job.events?.filter((e) => e.kind === 'issue').map((e) => e.text),
+    ).toEqual(['acme/api#197', '-acme/api#197'])
+    await patch(id, { issue: 214 })
+    // Another workspace drops it
+    job = (await patch(id, { workspace: 'w2' })).body.job as Job
+    expect(job.issue).toBeUndefined()
+    expect((await patch(RATE, { issue: 214 })).body.code).toBe(
+      'job_issue_bound',
+    )
+    expect((await patch(id, { issue: 214, pane: 'w1:p1' })).body.code).toBe(
+      'job_issue_bound',
+    )
   })
 })
 

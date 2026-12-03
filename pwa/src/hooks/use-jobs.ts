@@ -342,9 +342,10 @@ const saved = async (job: Promise<Job>) => {
 // Adds a todo job. Throws RequestError.
 export function addJob(
   j: {
-    title: string
+    title?: string
     prompt?: string
     note?: string
+    issue?: number
   } & JobOrderChange,
 ): Promise<Job> {
   return write(() => saved(createJob(j)))
@@ -355,6 +356,7 @@ export function addJob(
 export function changeJob(
   job: Job,
   change: JobOrderChange & {
+    issue?: number | null
     title?: string
     prompt?: string
     note?: string

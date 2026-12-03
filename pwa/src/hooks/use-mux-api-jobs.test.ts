@@ -10,6 +10,7 @@ import {
   fetchAsks,
   fetchJobs,
   jobCI,
+  listJobIssues,
   RequestError,
   revokeGrant,
   updateJob,
@@ -142,10 +143,10 @@ describe('job requests', () => {
     }
     mockFetch({
       jobs: [planned],
-      jobFields: ['after', 'later', 3, 'workspace'],
+      jobFields: ['after', 'later', 3, 'workspace', 'issue'],
     })
     const list = await fetchJobs()
-    expect(list.jobFields).toEqual(['after', 'workspace'])
+    expect(list.jobFields).toEqual(['after', 'workspace', 'issue'])
     expect(list.jobs[0]).toEqual(planned)
   })
 
@@ -174,6 +175,39 @@ describe('job requests', () => {
       url: '/api/mux/jobs/a1',
       method: 'PATCH',
       body: { priority: 'normal', after: [], workspace: '', updated: 'u1' },
+    })
+  })
+
+  it('makes a job from an issue, and gives or clears one', async () => {
+    let sent = mockFetch({ job: JOB }, 201)
+    await createJob({ issue: 42, workspace: 'w1' })
+    expect(sent[0].body).toEqual({ issue: 42, workspace: 'w1' })
+    sent = mockFetch({ job: JOB })
+    await updateJob('a1', { issue: null, updated: 'u1' })
+    expect(sent[0].body).toEqual({ issue: null, updated: 'u1' })
+  })
+
+  it('lists the open issues of a workspace, or those a query finds', async () => {
+    const issue = { number: 7, title: 'Crash', author: 'm', trusted: true }
+    let sent = mockFetch({
+      repo: 'github.com/o/r',
+      issues: [issue, { number: 0, title: 'x' }, { number: 3 }, null, 'x'],
+    })
+    expect(await listJobIssues('w 1')).toEqual({
+      repo: 'github.com/o/r',
+      issues: [issue],
+    })
+    expect(sent[0].url).toBe('/api/mux/jobs/issues?workspace=w+1')
+    const ctl = new AbortController()
+    sent = mockFetch({})
+    expect(await listJobIssues('w', 'login bug', ctl.signal)).toEqual({
+      repo: '',
+      issues: [],
+    })
+    expect(sent[0].url).toBe('/api/mux/jobs/issues?workspace=w&q=login+bug')
+    mockFetch({ code: 'issue_bad_query', error: 'x' }, 400)
+    await expect(listJobIssues('w', '"')).rejects.toMatchObject({
+      code: 'issue_bad_query',
     })
   })
 

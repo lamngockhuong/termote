@@ -3,6 +3,7 @@ import type {
   JobCI,
   JobCISummary,
   JobGrant,
+  JobIssue,
   JobLive,
   JobPR,
   JobPriority,
@@ -15,7 +16,7 @@ import {
   validLogin,
 } from '../utils/job-ci'
 import { jobFinished } from '../utils/jobs'
-import type { DemoJob } from './fixtures/jobs'
+import { DEMO_ISSUE_REPO, type DemoJob, demoIssues } from './fixtures/jobs'
 import { type DemoRequest, fail, type Handler, json } from './http'
 import { type DemoState, findPane, iso, newId } from './state'
 
@@ -30,7 +31,10 @@ const MOST_MINUTES = 1440
 const MAX_AFTER = 20
 const JOB_ID = /^[0-9a-f]{16}$/
 const PRIORITIES = ['high', 'normal', 'low']
-const JOB_FIELDS = ['priority', 'after', 'workspace']
+const JOB_FIELDS = ['priority', 'after', 'workspace', 'issue']
+// What a search may hold, as server/job_issue.go's issueQuery
+const ISSUE_WORDS = /^[A-Za-z0-9 ._-]{2,100}$/
+const ISSUE_NUMBER = /^#?[0-9]{1,10}$/
 
 const conflict = (job: DemoJob) =>
   fail(409, 'job_conflict', 'the job was changed elsewhere', { job })
@@ -262,17 +266,86 @@ function applyOrder(req: DemoRequest, j: DemoJob, order: Order) {
   }
 }
 
+// The open issues of a workspace's repository, or those q finds, as
+// server/job_issue.go's handleJobIssues answers (every demo workspace has
+// the same repository)
+const issues: Handler = (req) => {
+  const ws = req.query.get('workspace') ?? ''
+  if (!req.state.groups.some((g) => g.id === ws))
+    return fail(409, 'job_workspace_unknown', 'no such workspace is open')
+  const q = (req.query.get('q') ?? '').trim()
+  let list = demoIssues(Date.parse(iso(req.state)))
+  if (ISSUE_NUMBER.test(q)) {
+    list = list.filter((i) => i.number === Number(q.replace('#', '')))
+  } else if (q) {
+    if (!ISSUE_WORDS.test(q) || /\b(OR|AND|NOT)\b/.test(q))
+      return fail(400, 'issue_bad_query', 'search with letters and digits')
+    const words = q.toLowerCase().split(/\s+/)
+    list = list.filter((i) =>
+      words.every((w) => i.title.toLowerCase().includes(w)),
+    )
+  }
+  return json({ repo: DEMO_ISSUE_REPO, issues: list })
+}
+
+// The issue a request names, read for a job of a workspace: the refusal or
+// the issue
+function readIssue(
+  req: DemoRequest,
+  n: unknown,
+  workspace: string,
+): { refused: Response } | { issue: JobIssue } {
+  if (!Number.isInteger(n) || (n as number) < 1 || (n as number) > 2 ** 30)
+    return { refused: invalid('issue is an issue number') }
+  if (!workspace)
+    return { refused: invalid('a job made from an issue needs a workspace') }
+  const found = demoIssues(Date.parse(iso(req.state))).find(
+    (i) => i.number === n,
+  )
+  if (!found)
+    return {
+      refused: fail(404, 'issue_not_found', 'the repository has no such issue'),
+    }
+  return {
+    issue: {
+      repo: DEMO_ISSUE_REPO,
+      number: found.number,
+      url: `https://${DEMO_ISSUE_REPO}/issues/${found.number}`,
+      author: found.author,
+      trusted: found.trusted,
+      state: 'open',
+      title: found.title,
+    },
+  }
+}
+
+// A job made from an issue is named after it when given no title: the
+// issue's own when its author is trusted, never a stranger's words
+const issueShort = (i: JobIssue) =>
+  `${i.repo.split('/').slice(1).join('/')}#${i.number}`
+const issueTitle = (i: JobIssue) =>
+  i.trusted && i.title ? i.title : `Issue ${issueShort(i)}`
+
 const create: Handler = (req) => {
-  const title = text(req.body?.title, 200)?.trim()
-  if (!title) return invalid('the title is empty')
+  let title = text(req.body?.title, 200)?.trim()
+  const named = req.body?.issue !== undefined && req.body?.issue !== null
+  if (!title && !named) return invalid('the title is empty')
   if (req.state.jobs.length >= MAX_JOBS)
     return fail(409, 'too_many_jobs', 'too many jobs')
   const checked = checkOrder(req, '')
   if ('refused' in checked) return checked.refused
+  let issue: JobIssue | undefined
+  if (named) {
+    const read = readIssue(req, req.body.issue, checked.order.workspace ?? '')
+    if ('refused' in read) return read.refused
+    issue = read.issue
+    title ||= issueTitle(issue)
+  }
   const at = iso(req.state)
   const j: DemoJob = {
     id: newId(req.state),
-    title,
+    title: title as string,
+    issue,
     prompt: text(req.body?.prompt, 16384) ?? undefined,
     note: text(req.body?.note, 4096) ?? undefined,
     state: 'todo',
@@ -301,6 +374,22 @@ const update: Handler = (req) => {
   const checked = checkOrder(req, j.id)
   if ('refused' in checked) return checked.refused
   const { order } = checked
+  // An issue is given or cleared (null) only before the job started
+  let issue: JobIssue | null | undefined
+  if (b.issue !== undefined) {
+    if (j.agent || j.worktree || b.pane !== undefined)
+      return fail(
+        409,
+        'job_issue_bound',
+        'the job has an agent or a worktree: its issue stays',
+      )
+    if (b.issue === null) issue = null
+    else {
+      const read = readIssue(req, b.issue, order.workspace ?? j.workspace ?? '')
+      if ('refused' in read) return read.refused
+      issue = read.issue
+    }
+  }
   const ref = b.pane !== undefined ? findPane(req.state, String(b.pane)) : null
   if (b.pane !== undefined && !ref?.pane.agent)
     return fail(409, 'job_no_agent', 'the pane runs no agent')
@@ -334,6 +423,17 @@ const update: Handler = (req) => {
     event(req, j, 'agent', j.agent.ref)
   }
   applyOrder(req, j, order)
+  if (issue && issue.number !== j.issue?.number) {
+    j.issue = issue
+    event(req, j, 'issue', issueShort(issue))
+  } else if (
+    j.issue &&
+    (issue === null || (issue === undefined && order.workspace !== undefined))
+  ) {
+    // Cleared, or another workspace: the issue was of the one it leaves
+    event(req, j, 'issue', `-${issueShort(j.issue)}`)
+    j.issue = undefined
+  }
   const add: unknown[] = Array.isArray(b.addPrs) ? b.addPrs : []
   const drop: unknown[] = Array.isArray(b.removePrs) ? b.removePrs : []
   if (
@@ -627,6 +727,7 @@ export const JOB_ROUTES: Record<string, Handler> = {
   'POST /asks/{id}/answer': answerAsk,
   'POST /asks/{id}/dismiss': dismissAsk,
   'GET /jobs': list,
+  'GET /jobs/issues': issues,
   'POST /jobs': create,
   'PATCH /jobs/{id}': update,
   'DELETE /jobs/{id}': remove,

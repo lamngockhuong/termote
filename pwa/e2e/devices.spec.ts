@@ -105,6 +105,10 @@ test.describe('paired devices and the view-only role', () => {
     const recent = await page.request.get('/api/mux/recent-groups')
     expect(recent.status()).toBe(403)
     expect((await recent.json()).code).toBe('view_only')
+    // So are the issues a job can be made from (read with the user's gh)
+    const issues = await page.request.get('/api/mux/jobs/issues?workspace=x')
+    expect(issues.status()).toBe(403)
+    expect((await issues.json()).code).toBe('view_only')
 
     // Revoked from a full client: the next poll sends the device to sign in.
     const del = await request.delete(`/api/mux/devices/${await deviceId(request, name)}`, {

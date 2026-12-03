@@ -163,12 +163,20 @@ export default {
   'errors.invalid_validity': 'Thời hạn không hợp lệ',
   'errors.invalid_worktree_setup':
     'Có mục trong thiết lập worktree không lưu được',
+  'errors.issue_bad_query':
+    'Chỉ tìm bằng chữ cái, chữ số, dấu cách, dấu chấm, gạch ngang hoặc gạch dưới',
+  'errors.issue_is_pr': 'Số này là một pull request, không phải issue',
+  'errors.issue_not_found':
+    'Repo của workspace không có issue này, hoặc gh không thấy nó',
   'errors.job_after_missing': 'Một việc mà việc này chờ không còn tồn tại',
   'errors.job_conflict': 'Việc này vừa được thay đổi ở nơi khác',
   'errors.job_cycle': 'Các việc này sẽ chờ lẫn nhau',
   'errors.job_invalid': 'Việc này không nhận thay đổi đó',
+  'errors.job_issue_bound':
+    'Việc này đã có agent hoặc worktree nên giữ nguyên issue',
   'errors.job_no_agent': 'Không có agent nào chạy trong pane đó',
   'errors.job_not_found': 'Việc này không còn tồn tại',
+  'errors.job_not_todo': 'Việc này đã được bắt đầu rồi',
   'errors.job_unfinished': 'Chỉ xóa được việc đã xong, thất bại hoặc bị bỏ',
   'errors.job_workspace_bound':
     'Việc này đã có agent hoặc worktree nên không đổi được workspace',

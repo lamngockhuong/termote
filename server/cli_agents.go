@@ -36,9 +36,9 @@ const agentsUsage = `usage: termote agents list [--json]
        termote agents start --workspace <id | name> --kind <claude | codex | opencode> [--name <tab name>]
                             [--worktree <new branch> [--base <branch>]] [--title <title> | --job <id>] [<prompt> | -]
        termote agents jobs [--workspace <id | name>] [--mine] [--ready] [--all] [--json]
-       termote agents job add --title <title> [--pane <pane>] [--note <text | ->] [--priority high|normal|low] [--after <job>]... [--workspace <id | name>] [--json]
+       termote agents job add [--title <title>] [--issue <number>] [--pane <pane>] [--note <text | ->] [--priority high|normal|low] [--after <job>]... [--workspace <id | name>] [--json]
        termote agents job show <id> [--json]
-       termote agents job set <id> [--state active|review|done|failed|abandoned] [--title <title>] [--note <text | ->] [--pane <pane>] [--pr <number>]... [--no-pr <number>]... [--priority high|normal|low] [--after <job>]... [--no-after <job>]... [--workspace <id | name> | --no-workspace]
+       termote agents job set <id> [--state active|review|done|failed|abandoned] [--title <title>] [--note <text | ->] [--pane <pane>] [--pr <number>]... [--no-pr <number>]... [--priority high|normal|low] [--after <job>]... [--no-after <job>]... [--workspace <id | name> | --no-workspace] [--issue <number> | --no-issue]
        termote agents job ci <id> [--refresh] [--send | --send-review] [--json]
        termote agents job remove <id>
        termote agents job finish <id> [--close] [--remove-worktree] [--close-tabs <key>[,<key>...]] [--json]
@@ -1661,6 +1661,17 @@ func (c *cli) agentsStart(args []string) error {
 		if prompt == "" {
 			prompt = j.Prompt
 		}
+		// A job made from an issue starts in the workspace whose repository
+		// the issue is of: given an agent elsewhere, it would keep its
+		// workspace and its agent would work in another repository.
+		if j.Issue != nil && j.Workspace != g.ID {
+			return fmt.Errorf("job %s is issue %s of workspace %s; start it there: --workspace %s",
+				plainText(jobID), plainText(j.Issue.short()), plainText(j.Workspace), plainText(j.Workspace))
+		}
+		// The server puts the sentence about the issue first.
+		if most := agentMaxText - len(j.IssueLine) - 2; j.IssueLine != "" && len(prompt) > most {
+			return fmt.Errorf("the prompt is longer than %d bytes, the room left by the sentence about the job's issue", most)
+		}
 	}
 	// A prompt the server refuses for sure is refused before a worktree or
 	// a tab is made for it: on Windows every shell is refused one
@@ -1684,7 +1695,7 @@ func (c *cli) agentsStart(args []string) error {
 	if t.running != nil {
 		return c.continueInWorktree(port, t, rec)
 	}
-	err = c.startInPane(port, t, kind, prompt)
+	err = c.startInPane(port, t, kind, prompt, todo)
 	var ee *exitError
 	if err == nil || errors.As(err, &ee) && ee.code == agentsExitDialog {
 		c.recordStart(port, t, rec)
@@ -1781,8 +1792,8 @@ func (c *cli) tabTarget(port int, g Group, name string) (startTarget, error) {
 }
 
 // startInPane starts kind in t's pane, a shell opened just now, and follows
-// the start until it is final.
-func (c *cli) startInPane(port int, t startTarget, kind, prompt string) error {
+// the start until it is final. todo is the job it starts for, nil for none.
+func (c *cli) startInPane(port int, t startTarget, kind, prompt string, todo *jobView) error {
 	paneID := t.paneID
 	// newTab: the shell was opened just now (a new tab, or a new worktree's
 	// workspace), so it gets no C-c: its rc files may still run, and the
@@ -1791,6 +1802,11 @@ func (c *cli) startInPane(port int, t startTarget, kind, prompt string) error {
 	start := map[string]any{"kind": kind, "newTab": !t.used}
 	if prompt != "" {
 		start["prompt"] = prompt
+	}
+	issue := ""
+	if todo != nil {
+		start["job"] = todo.ID
+		issue = todo.IssueLine
 	}
 	hint := c.afterHint(port, paneID)
 	r, err := c.agentsCall(port, http.MethodPost, panePath(paneID, "/agent/start"), start, agentsStartTimeout)
@@ -1818,9 +1834,13 @@ func (c *cli) startInPane(port int, t startTarget, kind, prompt string) error {
 		return t.note(fmt.Errorf("the running server is older than this command: %s runs in pane %s without the prompt; restart the server (termote restart), then give it the task there (Claude Code: termote agents send %s -)",
 			kind, plainText(paneID), plainText(paneID)))
 	}
-	state, err := c.followAgentStart(port, paneID)
+	st, err := c.followAgentStartState(port, paneID, agentStartTimeout+agentStartGrace+10*time.Second)
 	if err != nil {
 		return t.note(err)
+	}
+	state := st.State
+	if issue != "" && !st.IssueDelivered && (state == startReady || state == startBlocked) {
+		defer c.giveIssueLine(port, paneID, kind, state, issue)
 	}
 	dir := dash(plainText(t.dir))
 	withPrompt := ""
@@ -1868,22 +1888,64 @@ func (c *cli) followAgentStart(port int, paneID string) (string, error) {
 
 // followAgentStartWithin is followAgentStart giving up after limit.
 func (c *cli) followAgentStartWithin(port int, paneID string, limit time.Duration) (string, error) {
+	st, err := c.followAgentStartState(port, paneID, limit)
+	return st.State, err
+}
+
+// startFollow is a start's state as the server reports it, and for a job
+// with an issue, whether the line typed handed its agent the sentence.
+type startFollow struct {
+	State          string `json:"state"`
+	IssueLine      string `json:"issueLine"`
+	IssueDelivered bool   `json:"issueDelivered"`
+}
+
+// followAgentStartState is followAgentStartWithin with the whole state.
+func (c *cli) followAgentStartState(port int, paneID string, limit time.Duration) (startFollow, error) {
 	deadline := time.Now().Add(limit)
 	for {
-		var st struct {
-			State string `json:"state"`
-		}
+		var st startFollow
 		if err := c.agentsGet(port, panePath(paneID, "/agent/start"), &st); err != nil {
-			return "", err
+			return startFollow{}, err
 		}
 		if startFinal(st.State) {
-			return st.State, nil
+			return st, nil
 		}
 		if time.Now().After(deadline) {
-			return startTimeout, nil
+			st.State = startTimeout
+			return st, nil
 		}
 		time.Sleep(agentsStartEvery)
 	}
+}
+
+// agentsIssueSendTries: a Claude Code just started may have no session to
+// send to yet; its first message is tried this often, agentsStartEvery
+// apart.
+var agentsIssueSendTries = 5
+
+// giveIssueLine hands an agent whose start could not carry the sentence
+// about its job's issue that sentence: as its first message for Claude Code
+// once ready, else printed with a warning, never left out in silence.
+// Codex and OpenCode take no message before their first one is typed in
+// their terminal.
+func (c *cli) giveIssueLine(port int, paneID, kind, state, line string) {
+	if kind == "claude" && state == startReady {
+		var err error
+		for try := 0; try < agentsIssueSendTries; try++ {
+			if try > 0 {
+				time.Sleep(agentsStartEvery)
+			}
+			if _, err = c.sendToAgent(port, paneID, line); err == nil {
+				c.infof("Sent the sentence about the job's issue to pane %s as its first message", plainText(paneID))
+				return
+			}
+		}
+		c.warnf("the sentence about the job's issue could not be sent to pane %s (%v); send it: termote agents send %s -", plainText(paneID), err, plainText(paneID))
+	} else {
+		c.warnf("%s in pane %s did not get the sentence about the job's issue at its start; type it in that pane's terminal as its first message:", kind, plainText(paneID))
+	}
+	fmt.Fprintln(c.out, line)
 }
 
 // resolveGroup finds the workspace name names: its id, else the only one

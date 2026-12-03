@@ -192,6 +192,8 @@ agents <cmd>         The agents in the panes, for an orchestrator agent (native 
                      (the job ledger, server/job_store.go; remove and prune: finished jobs only),
                      job add|set [--priority] [--after <job>] [--no-after <job>] [--workspace] [--no-workspace]
                      (its order and workspace, server/job_deps.go),
+                     job add|set [--issue <n>] [--no-issue] (a GitHub issue of the workspace's repository, read with
+                     the user's gh, server/job_issue.go),
                      job ci <id> [--refresh] [--send] (its pull requests via the user's gh, server/job_ci.go),
                      job finish <id> [--close] [--remove-worktree] (after the user's yes, server/job_finish.go)
                      ask add --text [--choice]... [--job <id>], ask list [--all], ask close <Qn> [--answer]

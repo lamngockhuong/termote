@@ -543,3 +543,36 @@ func TestClashingBranch(t *testing.T) {
 		}
 	}
 }
+
+// A start run again for a job made from an issue, whose worktree's agent
+// runs idle: it gets the sentence about the issue first, then the prompt,
+// in one message; without a prompt, the sentence alone.
+func TestAgentsStartWorktreeIssue(t *testing.T) {
+	shortWorktreeWaits(t)
+	tc, s := scriptedCLI(t)
+	ws := newWorktreeScript(t, s, worktreeCaps)
+	ws.make()
+	ws.agent = true
+	iss := jobIssue{Repo: "github.com/o/r", Number: 42, URL: "https://github.com/o/r/issues/42", State: "open"}
+	line := issueLine(iss)
+	todo := jobView{job: job{ID: "j1", Title: "Issue o/r#42", State: "todo", Workspace: "w", Issue: &iss}, IssueLine: line}
+	s.set("GET /api/mux/jobs", jsonAnswer(map[string]any{"jobs": []jobView{todo}, "jobFields": jobFields}))
+	s.set("POST /api/mux/worktrees/open", answer(http.StatusOK, `{"ok":true,"id":"w2","alreadyOpen":true}`))
+	s.set("GET /api/mux/panes/%7/agent/transcript", jsonAnswer(transcriptResponse{Cursor: "c7"}))
+	s.set("POST /api/mux/panes/%7/agent/message", answer(http.StatusNoContent, ""))
+	s.set("PATCH /api/mux/jobs/j1", jsonAnswer(map[string]any{"job": todo}))
+	for _, c := range []struct{ prompt, text string }{{"again", line + "\n\nagain"}, {"", line}} {
+		args := []string{"start", "--workspace", "repo", "--kind", "claude", "--job", "j1", "--worktree", "feat"}
+		if c.prompt != "" {
+			args = append(args, c.prompt)
+		}
+		tc.stdout.Reset()
+		if err := tc.dispatch("agents", args); err != nil {
+			t.Fatalf("%q: %v (%s)", c.prompt, err, tc.stdout)
+		}
+		msg := `/api/mux/panes/%7/agent/message {"cursor":"c7","text":` + string(mustJSON(c.text)) + `}`
+		if countPosts(s, msg) != 1 || !strings.Contains(tc.stdout.String(), "Continued job j1 in pane %7") {
+			t.Errorf("%q: %v %s", c.prompt, s.posts, tc.stdout)
+		}
+	}
+}

@@ -6,6 +6,9 @@ import {
   grantLabel,
   grantUsed,
   groupJobs,
+  issueLink,
+  issueRef,
+  issueShort,
   jobDependents,
   jobExpiry,
   jobFinished,
@@ -16,6 +19,8 @@ import {
   jobUnlocks,
   jobWaits,
   jobWorkspace,
+  prRef,
+  safeIssueUrl,
   safePRUrl,
   sortByPriority,
   sortTodo,
@@ -403,5 +408,103 @@ describe('jobExpiry', () => {
       jobExpiry(job('u', { state: 'done', updated: '' }), KEEP, left(0)),
     ).toBeNull()
     expect(jobExpiry(done, null, left(0))).toBeNull()
+  })
+})
+
+describe('job issues', () => {
+  const issue = {
+    repo: 'github.com/o/r',
+    number: 42,
+    url: 'https://github.com/o/r/issues/42',
+    state: 'open' as const,
+  }
+
+  it('links an issue only to that issue of its repo', () => {
+    expect(safeIssueUrl(issue)).toBe(issue.url)
+    for (const url of [
+      'https://github.com/o/r/pull/42',
+      'https://github.com/o/x/issues/42',
+      'https://github.com/o/r/issues/43',
+      'https://evil.example/o/r/issues/42',
+      'http://github.com/o/r/issues/42',
+      '',
+    ])
+      expect(safeIssueUrl({ ...issue, url })).toBeUndefined()
+    expect(safePRUrl(issue.url, 42, issue.repo)).toBeUndefined()
+  })
+
+  it('names an issue by its owner, repo and number', () => {
+    expect(issueShort(issue)).toBe('o/r#42')
+    expect(issueShort({ repo: 'odd', number: 3 })).toBe('#3')
+  })
+
+  it('names a pull request by its number, its repository too off github.com', () => {
+    expect(prRef({ repo: 'github.com/o/r', number: 7 })).toBe('#7')
+    expect(prRef({ repo: 'GitHub.com/o/r', number: 7 })).toBe('#7')
+    expect(prRef({ repo: 'ghe.example/o/r', number: 7 })).toBe(
+      'ghe.example/o/r#7',
+    )
+    expect(prRef({ repo: 'odd', number: 7 })).toBe('#7')
+  })
+
+  it('puts a host other than github.com before the reference', () => {
+    expect(issueRef(issue)).toBe('o/r#42')
+    expect(issueRef({ repo: 'GitHub.com/o/r', number: 1 })).toBe('o/r#1')
+    expect(issueRef({ repo: 'evil.example/o/r', number: 1 })).toBe(
+      'evil.example/o/r#1',
+    )
+    expect(issueRef({ repo: 'odd', number: 3 })).toBe('#3')
+  })
+
+  it('tells which pull requests close the issue, or that none does', () => {
+    const pr = (
+      number: number,
+      state: 'open' | 'merged' | 'closed',
+      repo: string,
+      closes?: number[],
+    ) => ({ number, state, repo, closes })
+    expect(
+      issueLink(job('a', { ci: { prs: [pr(1, 'open', issue.repo, [42])] } })),
+    ).toEqual({ closing: [], missing: false })
+    expect(issueLink(job('a', { issue }))).toEqual({
+      closing: [],
+      missing: false,
+    })
+    expect(
+      issueLink(
+        job('a', {
+          issue,
+          state: 'review',
+          ci: {
+            prs: [
+              pr(1, 'merged', 'github.com/O/R', [42]),
+              pr(2, 'open', issue.repo, [42]),
+              pr(3, 'closed', issue.repo, [42]),
+              pr(4, 'open', 'github.com/x/r', [42]),
+            ],
+          },
+        }),
+      ),
+    ).toEqual({ closing: [1, 2], missing: false })
+    const other = {
+      ci: { prs: [pr(5, 'open', issue.repo, [7]), pr(6, 'open', issue.repo)] },
+    }
+    expect(issueLink(job('a', { issue, state: 'review', ...other }))).toEqual({
+      closing: [],
+      missing: true,
+    })
+    expect(issueLink(job('a', { issue, state: 'active', ...other }))).toEqual({
+      closing: [],
+      missing: false,
+    })
+    expect(
+      issueLink(
+        job('a', {
+          issue,
+          state: 'review',
+          ci: { prs: [pr(5, 'closed', issue.repo)] },
+        }),
+      ),
+    ).toEqual({ closing: [], missing: false })
   })
 })

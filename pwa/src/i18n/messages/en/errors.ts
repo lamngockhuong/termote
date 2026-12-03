@@ -165,12 +165,20 @@ export default {
   'errors.invalid_validity': 'The time limit is not valid',
   'errors.invalid_worktree_setup':
     'Some items of the worktree setup cannot be saved',
+  'errors.issue_bad_query':
+    'Search with letters, digits, spaces, dots, dashes or underscores only',
+  'errors.issue_is_pr': 'That number is a pull request, not an issue',
+  'errors.issue_not_found':
+    "No such issue in the workspace's repository, or gh cannot see it",
   'errors.job_after_missing': 'A job it waits on no longer exists',
   'errors.job_conflict': 'The job was changed elsewhere meanwhile',
   'errors.job_cycle': 'These jobs would wait on each other',
   'errors.job_invalid': 'The job cannot take this change',
+  'errors.job_issue_bound':
+    'This job has an agent or a worktree: its issue stays',
   'errors.job_no_agent': 'No agent runs in that pane',
   'errors.job_not_found': 'This job no longer exists',
+  'errors.job_not_todo': 'This job was started already',
   'errors.job_unfinished':
     'Only a done, failed or abandoned job can be removed',
   'errors.job_workspace_bound':

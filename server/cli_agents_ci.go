@@ -190,6 +190,12 @@ func ciWithoutLogins(c *jobCI, bots []string) (*jobCI, []prReviews) {
 // which name their authors, left out.
 func (v jobView) withoutLogins() jobView {
 	v.CI, _ = ciWithoutLogins(v.CI, nil)
+	// An issue's title may be a stranger's words: never printed by the CLI.
+	if v.Issue != nil {
+		i := *v.Issue
+		i.Title = ""
+		v.Issue = &i
+	}
 	return v
 }
 

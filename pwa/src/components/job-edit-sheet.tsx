@@ -1,3 +1,4 @@
+import { X } from 'lucide-react'
 import { type FormEvent, useId, useRef, useState } from 'react'
 import { addJob, changeJob, removeJob } from '../hooks/use-jobs'
 import {
@@ -5,6 +6,8 @@ import {
   JOB_STATES,
   type Job,
   type JobField,
+  type JobIssue,
+  type JobIssueItem,
   type JobPriorityChoice,
   type JobState,
   RequestError,
@@ -13,6 +16,8 @@ import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import type { SessionGroup } from '../types/session'
 import {
+  issueRef,
+  issueShort,
   jobDependents,
   jobFinished,
   jobWorkspace,
@@ -21,7 +26,8 @@ import {
 import { serverErrorText } from '../utils/server-error'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { JOB_STATE_WORDS } from './job-card'
-import { Button } from './ui/button'
+import { JobIssuePicker } from './job-issue-picker'
+import { Button, IconButton } from './ui/button'
 import { ConfirmDialog } from './ui/confirm-dialog'
 import { SegmentedControl } from './ui/segmented-control'
 import { Sheet } from './ui/sheet'
@@ -45,6 +51,14 @@ interface Props {
   // The fields beyond the first ones the server takes: the editors of the
   // others are hidden (an older server)
   fields?: readonly JobField[]
+  // The server reads GitHub with the user's gh: a job can be made from an
+  // issue
+  ciAvailable?: boolean
+}
+
+// The issue picked or held: as the job has it, or as the list showed it
+type IssuePick = Pick<JobIssue, 'repo' | 'number' | 'title' | 'trusted'> & {
+  state?: JobIssue['state']
 }
 
 // The server's limit on a title, in characters (maxJobTitle)
@@ -80,6 +94,7 @@ export function JobEditSheet({
   jobs = [],
   groups = [],
   fields = [],
+  ciAvailable = false,
 }: Props) {
   const { t } = useT()
   const ids = useId()
@@ -96,6 +111,11 @@ export function JobEditSheet({
   )
   const [after, setAfter] = useState<string[]>(job?.after ?? [])
   const [workspace, setWorkspace] = useState(job ? jobWorkspace(job) : '')
+  const [issue, setIssue] = useState<IssuePick | null>(job?.issue ?? null)
+  // The title an issue filled in, not the user's: never sent, the server
+  // names the job after the issue the same way
+  const [autoTitle, setAutoTitle] = useState<string | null>(null)
+  const [picking, setPicking] = useState(false)
   const [query, setQuery] = useState('')
   const [problem, setProblem] = useState<string | null>(null)
   const [gone, setGone] = useState(false)
@@ -112,6 +132,43 @@ export function JobEditSheet({
     setPriority(j.priority ?? 'normal')
     setAfter(j.after ?? [])
     setWorkspace(jobWorkspace(j))
+    setIssue(j.issue ?? null)
+    setAutoTitle(null)
+    setPicking(false)
+  }
+
+  // A trusted author's title fills an empty title; a stranger's never
+  // does, the issue is named instead
+  const pickIssue = (item: JobIssueItem, repo: string) => {
+    const next: IssuePick = {
+      repo,
+      number: item.number,
+      title: item.title,
+      trusted: item.trusted,
+    }
+    setIssue(next)
+    setPicking(false)
+    if (!title.trim() || title === autoTitle) {
+      const auto =
+        item.trusted && item.title.trim()
+          ? item.title.trim()
+          : `Issue ${issueShort(next)}`
+      setTitle(auto)
+      setAutoTitle(auto)
+    }
+  }
+
+  const dropIssue = () => {
+    setIssue(null)
+    setPicking(false)
+    if (autoTitle !== null && title === autoTitle) setTitle('')
+    setAutoTitle(null)
+  }
+
+  // An issue is of the workspace's repository: another workspace drops it
+  const pickWorkspace = (id: string) => {
+    if (id !== workspace && issue) dropIssue()
+    setWorkspace(id)
   }
 
   const refused = (err: unknown) => {
@@ -130,12 +187,14 @@ export function JobEditSheet({
 
   const save = async () => {
     const clean = title.trim()
-    if (!clean) {
+    // The title an issue filled in is the server's to set
+    const ownTitle = !(issue && (!clean || title === autoTitle))
+    if (!clean && ownTitle) {
       setProblem(t('jobs.edit.titleEmpty'))
       titleRef.current?.focus()
       return
     }
-    if ([...clean].length > MAX_JOB_TITLE) {
+    if (ownTitle && [...clean].length > MAX_JOB_TITLE) {
       setProblem(t('jobs.edit.titleLong', { max: MAX_JOB_TITLE }))
       titleRef.current?.focus()
       return
@@ -145,17 +204,18 @@ export function JobEditSheet({
     try {
       if (!base) {
         const order: Parameters<typeof addJob>[0] = {
-          title: clean,
           prompt: prompt.trim() ? prompt : undefined,
           note: note.trim() ? note : undefined,
         }
+        if (ownTitle) order.title = clean
+        if (issue) order.issue = issue.number
         if (has('priority') && priority !== 'normal') order.priority = priority
         if (has('after') && after.length > 0) order.after = after
         if (has('workspace') && workspace) order.workspace = workspace
         await addJob(order)
       } else {
         const change: Parameters<typeof changeJob>[1] = {}
-        if (clean !== base.title) change.title = clean
+        if (ownTitle && clean !== base.title) change.title = clean
         if (prompt !== (base.prompt ?? '')) change.prompt = prompt
         if (note !== (base.note ?? '')) change.note = note
         if (state !== base.state) change.state = state
@@ -166,6 +226,13 @@ export function JobEditSheet({
           change.after = after
         if (has('workspace') && !bound && workspace !== jobWorkspace(base))
           change.workspace = workspace
+        if (
+          has('issue') &&
+          !bound &&
+          (issue?.number !== base.issue?.number ||
+            issue?.repo !== base.issue?.repo)
+        )
+          change.issue = issue ? issue.number : null
         if (Object.keys(change).length > 0) await changeJob(base, change)
       }
       onClose()
@@ -191,8 +258,11 @@ export function JobEditSheet({
     void save()
   }
 
-  // A job started (an agent or a worktree) keeps its workspace
+  // A job started (an agent or a worktree) keeps its workspace and issue
   const bound = !!(base?.agent || base?.worktree)
+  // An issue is picked from the workspace's repository, read with gh, by
+  // a server that keeps it (an older one would drop it)
+  const canIssue = has('issue') && ciAvailable && !!workspace && !bound
   // The jobs it can wait on: the others not finished, and those it waits
   // on already; those waiting on it would make a cycle
   const dependents = base ? jobDependents(base.id, jobs) : new Set<string>()
@@ -295,7 +365,7 @@ export function JobEditSheet({
               value={workspace}
               disabled={bound}
               aria-describedby={bound ? `${ids}-workspace-hint` : undefined}
-              onChange={(e) => setWorkspace(e.target.value)}
+              onChange={(e) => pickWorkspace(e.target.value)}
               className={`${LINE} disabled:opacity-60`}
             >
               <option value="">{t('jobs.edit.workspaceNone')}</option>
@@ -314,6 +384,60 @@ export function JobEditSheet({
               </p>
             )}
           </>
+        )}
+        {has('issue') && (issue || canIssue) && (
+          <div className="flex flex-col gap-2">
+            <span className="text-sm text-fg-muted">
+              {t('jobs.edit.issueLabel')}
+            </span>
+            {issue && (
+              <span className="flex min-w-0 flex-wrap items-center gap-1.5 text-sm">
+                <span className="rounded-control border border-border px-2 py-0.5 font-term text-[12px]">
+                  {visibleUnsafe(issueRef(issue))}
+                </span>
+                {issue.state === 'closed' && (
+                  <span className="text-[12px] text-warning">
+                    {t('jobs.issue.closed')}
+                  </span>
+                )}
+                {canIssue && (
+                  <IconButton
+                    size="sm"
+                    onClick={dropIssue}
+                    aria-label={t('jobs.edit.issueRemove', {
+                      issue: visibleUnsafe(issueRef(issue)),
+                    })}
+                    className="text-fg-subtle"
+                  >
+                    <X size={14} aria-hidden="true" />
+                  </IconButton>
+                )}
+              </span>
+            )}
+            <p className="m-0 text-[12px] text-fg-muted">
+              {bound ? t('jobs.edit.issueBound') : t('jobs.edit.issueHint')}
+            </p>
+            {canIssue &&
+              (picking ? (
+                <JobIssuePicker
+                  workspace={workspace}
+                  jobs={jobs}
+                  selfId={base?.id}
+                  onPick={pickIssue}
+                  onClose={() => setPicking(false)}
+                />
+              ) : (
+                <Button
+                  size="sm"
+                  onClick={() => setPicking(true)}
+                  className="self-start"
+                >
+                  {issue
+                    ? t('jobs.edit.issueChange')
+                    : t('jobs.edit.issueFrom')}
+                </Button>
+              ))}
+          </div>
         )}
         {has('after') && (
           <fieldset

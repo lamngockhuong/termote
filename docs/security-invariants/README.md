@@ -88,6 +88,7 @@ Covers agent status, overview, subagents, starting and resuming agents, usage, p
 - Orchestrator asks
 - Dialog delegation
 - Job pull requests
+- Job issues
 - Finishing a job
 
 ## [Files: reading and previews](files-read.md)

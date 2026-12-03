@@ -64,6 +64,9 @@ var (
 	// errPRNotFound: the repository has no pull request of that number (a
 	// number attached by mistake); never a failed call.
 	errPRNotFound = errors.New("no such pull request")
+	// errGhNotFound: gh api answered 404 or 410 (no such issue, or a
+	// repository gh cannot see).
+	errGhNotFound = errors.New("not found")
 )
 
 // ciErrorCode is the code a failed read leaves on the job; "" for a call
@@ -115,7 +118,13 @@ type ghRunner struct {
 	lookedAt time.Time
 	calls    []time.Time
 	paused   time.Time
-	auth     map[string]ghAuth
+	// searchPaused: GitHub's search rate limit, far smaller than the rest
+	// of the API's, was reached; only searches wait for it.
+	searchPaused time.Time
+	// noClosing: this gh does not know closingIssuesReferences (an older
+	// one refuses every read that asks for it): read without it.
+	noClosing bool
+	auth      map[string]ghAuth
 	// hosts: the hosts gh has a login for, kept ghAuthTTL when one has
 	hosts   []string
 	hostsAt time.Time
@@ -185,12 +194,12 @@ func (g *ghRunner) path() string {
 }
 
 // spend takes one call of the budget, refusing while GitHub's rate limit
-// pause lasts or the hour's calls are spent.
-func (g *ghRunner) spend() bool {
+// pause lasts (for a search, the search one) or the hour's calls are spent.
+func (g *ghRunner) spend(search bool) bool {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	now := g.now()
-	if now.Before(g.paused) {
+	if now.Before(g.paused) || search && now.Before(g.searchPaused) {
 		return false
 	}
 	cut := now.Add(-time.Hour)
@@ -205,16 +214,27 @@ func (g *ghRunner) spend() bool {
 var ghRateLimitRe = regexp.MustCompile(`(?i)rate limit|abuse detection`)
 var ghAuthRe = regexp.MustCompile(`(?i)gh auth login|not logged in|authentication|HTTP 401|bad credentials`)
 var ghNoPRRe = regexp.MustCompile(`(?i)could not resolve to a pullrequest|no pull requests? found`)
+var ghNotFoundRe = regexp.MustCompile(`(?i)HTTP 404|HTTP 410|\bnot found\b`)
+var ghUnknownFieldRe = regexp.MustCompile(`(?i)unknown JSON field`)
+
+// errGhUnknownField: gh refused a --json field it does not know.
+var errGhUnknownField = errors.New("gh does not know a field")
 
 // run runs gh with args and returns its stdout.
 func (g *ghRunner) run(ctx context.Context, args ...string) ([]byte, error) {
+	return g.runAs(ctx, false, args...)
+}
+
+// runAs is run; a search's rate limit pauses the searches only, so the
+// pull requests and checks of the jobs are still read meanwhile.
+func (g *ghRunner) runAs(ctx context.Context, search bool, args ...string) ([]byte, error) {
 	key := strings.Join(args, "\x00")
 	return g.same.do(key, func() ([]byte, error) {
 		bin := g.path()
 		if bin == "" {
 			return nil, errGhMissing
 		}
-		if !g.spend() {
+		if !g.spend(search) {
 			return nil, errCIBusy
 		}
 		select {
@@ -247,13 +267,21 @@ func (g *ghRunner) run(ctx context.Context, args ...string) ([]byte, error) {
 			switch {
 			case ghRateLimitRe.MatchString(msg):
 				g.mu.Lock()
-				g.paused = g.now().Add(ghRateLimitPause)
+				if search {
+					g.searchPaused = g.now().Add(ghRateLimitPause)
+				} else {
+					g.paused = g.now().Add(ghRateLimitPause)
+				}
 				g.mu.Unlock()
 				return nil, errCIBusy
 			case ghAuthRe.MatchString(msg):
 				return nil, errGhAuth
 			case ghNoPRRe.MatchString(msg):
 				return nil, errPRNotFound
+			case args[0] == "api" && ghNotFoundRe.MatchString(msg):
+				return nil, errGhNotFound
+			case ghUnknownFieldRe.MatchString(msg):
+				return nil, errGhUnknownField
 			}
 			return nil, errGhFailed
 		}
@@ -390,8 +418,10 @@ func parseRemoteURL(raw string) (ghRepo, bool) {
 		host = "github.com"
 	}
 	parts := strings.Split(strings.Trim(strings.TrimSuffix(strings.Trim(path, "/"), ".git"), "/"), "/")
+	// An owner or a name . or .. would climb out of a REST path
+	// (repos/<owner>/<name>/issues).
 	if len(parts) != 2 || !ghHostRe.MatchString(host) || !ghNameRe.MatchString(parts[0]) || !ghNameRe.MatchString(parts[1]) ||
-		parts[1] == "." || parts[1] == ".." {
+		parts[0] == "." || parts[0] == ".." || parts[1] == "." || parts[1] == ".." {
 		return ghRepo{}, false
 	}
 	return ghRepo{Host: host, Owner: parts[0], Name: parts[1]}, true
@@ -428,6 +458,15 @@ type ghPR struct {
 	} `json:"statusCheckRollup"`
 	// Reviews: as ghPRListJq/ghPRViewJq cut them down, never a body.
 	Reviews []ghReview `json:"reviews"`
+	// Closes: the issues the pull request closes when merged, as the
+	// filters cut them down (a number and owner/name).
+	Closes []ghClosing `json:"closingIssuesReferences"`
+}
+
+// ghClosing is an issue a pull request closes.
+type ghClosing struct {
+	Number     int    `json:"number"`
+	Repository string `json:"repository"`
 }
 
 // ghReview is a review of a pull request, as the --jq filter keeps it.
@@ -443,15 +482,19 @@ type ghReview struct {
 	} `json:"commit"`
 }
 
-const ghPRFields = "number,state,isDraft,url,headRefOid,headRepository,headRepositoryOwner,createdAt,statusCheckRollup,reviews,author"
+const (
+	ghPRFieldsOld = "number,state,isDraft,url,headRefOid,headRepository,headRepositoryOwner,createdAt,statusCheckRollup,reviews,author"
+	ghPRFields    = ghPRFieldsOld + ",closingIssuesReferences"
+)
 
 // The fixed --jq filters cut each review down to what toJobPR reads: never
 // its body or its comments, so the output stays far below ghRunner's limit
 // and no review text is ever read.
 const (
-	ghReviewJq = `{id, state, authorAssociation, author: {login: .author.login}, commit: {oid: .commit.oid}}`
-	ghPRListJq = `map(.reviews |= ((. // []) | map(` + ghReviewJq + `)))`
-	ghPRViewJq = `.reviews |= ((. // []) | map(` + ghReviewJq + `))`
+	ghReviewJq  = `{id, state, authorAssociation, author: {login: .author.login}, commit: {oid: .commit.oid}}`
+	ghClosingJq = `.closingIssuesReferences |= ((. // []) | map({number, repository: ((.repository.owner.login // "") + "/" + (.repository.name // ""))}))`
+	ghPRViewJq  = `(.reviews |= ((. // []) | map(` + ghReviewJq + `))) | ` + ghClosingJq
+	ghPRListJq  = `map(` + ghPRViewJq + `)`
 )
 
 var (
@@ -460,9 +503,32 @@ var (
 	ghRunRe           = regexp.MustCompile(`/actions/runs/([0-9]{1,19})(/|$)`)
 )
 
+// prRun runs a pull request read, the fields put before its own last
+// arguments; a gh that does not know closingIssuesReferences is asked again
+// without it, and from then on.
+func (g *ghRunner) prRun(ctx context.Context, args []string, jq string) ([]byte, error) {
+	g.mu.Lock()
+	fields := ghPRFields
+	if g.noClosing {
+		fields = ghPRFieldsOld
+	}
+	g.mu.Unlock()
+	out, err := g.run(ctx, append(slices.Clone(args), "--json="+fields, "--jq="+jq)...)
+	if errors.Is(err, errGhUnknownField) && fields == ghPRFields {
+		g.mu.Lock()
+		g.noClosing = true
+		g.mu.Unlock()
+		out, err = g.run(ctx, append(slices.Clone(args), "--json="+ghPRFieldsOld, "--jq="+jq)...)
+	}
+	if errors.Is(err, errGhUnknownField) {
+		err = errGhFailed
+	}
+	return out, err
+}
+
 // listPRs reads the pull requests of repo whose head branch is branch.
 func (g *ghRunner) listPRs(ctx context.Context, repo ghRepo, branch string) ([]ghPR, error) {
-	out, err := g.run(ctx, "pr", "list", "--repo="+repo.String(), "--head="+branch, "--state=all", "--limit=20", "--json="+ghPRFields, "--jq="+ghPRListJq)
+	out, err := g.prRun(ctx, []string{"pr", "list", "--repo=" + repo.String(), "--head=" + branch, "--state=all", "--limit=20"}, ghPRListJq)
 	if err != nil {
 		return nil, err
 	}
@@ -476,7 +542,7 @@ func (g *ghRunner) listPRs(ctx context.Context, repo ghRepo, branch string) ([]g
 
 // viewPR reads one pull request of repo.
 func (g *ghRunner) viewPR(ctx context.Context, repo ghRepo, n int) (ghPR, error) {
-	out, err := g.run(ctx, "pr", "view", strconv.Itoa(n), "--repo="+repo.String(), "--json="+ghPRFields, "--jq="+ghPRViewJq)
+	out, err := g.prRun(ctx, []string{"pr", "view", strconv.Itoa(n), "--repo=" + repo.String()}, ghPRViewJq)
 	if err != nil {
 		return ghPR{}, err
 	}
@@ -534,6 +600,7 @@ func toJobPR(p ghPR, repo, push ghRepo) (jobPR, bool) {
 		!strings.EqualFold(p.HeadRepositoryOwner.Login, push.Owner) || !strings.EqualFold(p.HeadRepository.Name, push.Name) ||
 		repo.Host != push.Host
 	out.Reviews = toJobReviews(p)
+	out.Closes = toCloses(p, repo)
 	out.Checks = ciNone
 	pending := false
 	for _, c := range p.StatusCheckRollup {
@@ -569,6 +636,24 @@ func toJobPR(p ghPR, repo, push ghRepo) (jobPR, bool) {
 		out.Checks = ciPass
 	}
 	return out, true
+}
+
+// maxPRCloses bounds the issues kept that one pull request closes.
+const maxPRCloses = 10
+
+// toCloses is the numbers of the issues p closes that are repo's own: an
+// issue of another repository is never one of a job's.
+func toCloses(p ghPR, repo ghRepo) []int {
+	var out []int
+	for _, c := range p.Closes {
+		if len(out) >= maxPRCloses {
+			break
+		}
+		if c.Number > 0 && c.Number <= issueNumberMax && strings.EqualFold(c.Repository, repo.Owner+"/"+repo.Name) && !slices.Contains(out, c.Number) {
+			out = append(out, c.Number)
+		}
+	}
+	return out
 }
 
 var (

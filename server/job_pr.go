@@ -55,6 +55,9 @@ type jobPR struct {
 	// Reviews: the reviews made at Head that ask for changes or comment,
 	// newest first (toJobReviews); never a review's text.
 	Reviews []jobReview `json:"reviews,omitempty"`
+	// Closes: the issues of Repo the pull request closes when merged
+	// (toCloses), by number.
+	Closes []int `json:"closes,omitempty"`
 }
 
 // jobReview is one review of a pull request, as the ledger keeps it.
@@ -127,6 +130,7 @@ func (c *jobCI) clone() *jobCI {
 	for i := range n.PRs {
 		n.PRs[i].Failing = slices.Clone(c.PRs[i].Failing)
 		n.PRs[i].Reviews = slices.Clone(c.PRs[i].Reviews)
+		n.PRs[i].Closes = slices.Clone(c.PRs[i].Closes)
 	}
 	return &n
 }
