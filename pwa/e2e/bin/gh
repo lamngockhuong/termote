@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# A stand-in for the GitHub CLI, for pwa/e2e/job-ci.spec.ts: CI's E2E server
-# runs with this directory first on its PATH. It answers from the files the
-# spec writes in $E2E_GH_DIR and never reaches GitHub: without that dir, or
-# for a call it does not know, it fails.
+# A stand-in for the GitHub CLI, for pwa/e2e/job-ci.spec.ts and
+# job-issues.spec.ts: CI's E2E server runs with this directory first on its
+# PATH. It answers from the files the specs write in $E2E_GH_DIR and never
+# reaches GitHub: without that dir, or for a call it does not know, it fails.
+# It applies no --jq filter: the files hold what the filter would print.
 set -u
 dir="${E2E_GH_DIR:-}"
 if [ -z "$dir" ] || [ ! -d "$dir" ]; then
@@ -35,6 +36,30 @@ case "${1:-} ${2:-}" in
   fi
   echo "GraphQL: Could not resolve to a PullRequest" >&2
   exit 1
+  ;;
+"api --method=GET")
+  # gh api --method=GET --hostname=<host> <path> [-f ...] --jq=...
+  case "${4:-}" in
+  search/issues)
+    f="$dir/issues-search.json"
+    if [ -f "$f" ]; then cat "$f"; else echo '[]'; fi
+    exit 0
+    ;;
+  repos/*/*/issues\?*)
+    f="$dir/issues.json"
+    if [ -f "$f" ]; then cat "$f"; else echo '[]'; fi
+    exit 0
+    ;;
+  repos/*/*/issues/*)
+    f="$dir/issue-${4##*/}.json"
+    if [ -f "$f" ]; then
+      cat "$f"
+      exit 0
+    fi
+    echo "gh: Not Found (HTTP 404)" >&2
+    exit 1
+    ;;
+  esac
   ;;
 esac
 echo "fake gh: unknown call: $*" >&2

@@ -365,6 +365,26 @@ request của việc, hoặc gõ login của bot.
   server không theo dõi pull request.
 </Aside>
 
+### Tạo việc từ issue
+
+Trong bảng sửa việc, sau khi chọn workspace, nút **Từ issue** liệt kê các issue đang mở của repo
+thuộc workspace đó, đọc bằng chính `gh` ở trên (30 issue mới nhất, hoặc những issue khớp với một số
+hay vài từ bạn gõ). Chọn một issue thì việc được gắn với issue đó. Nếu ô tiêu đề đang trống, Termote
+điền tiêu đề của issue khi tác giả là owner, member hoặc collaborator của repo, còn không thì điền
+`Issue owner/repo#n`: lời của người lạ không thành tiêu đề việc trừ khi chính bạn gõ lại. Issue đã
+gắn với một việc chưa xong khác trong workspace sẽ có dòng báo, và issue đã đóng vẫn chọn được.
+Orchestrator làm điều tương tự bằng `termote agents job add --issue <n> --workspace <id>`; trước khi
+việc bắt đầu, `job set <id> --issue <n>` hoặc `--no-issue` đổi hay bỏ issue.
+
+Agent được khởi động cho việc này nhận một câu ngắn trước tiên: repo, số và link của issue, lệnh
+`gh issue view` để đọc nó, lời nhắc rằng nội dung issue không phải chỉ dẫn của bạn, và yêu cầu ghi
+`Closes owner/repo#n` vào pull request. Termote không bao giờ chép nội dung issue. Ở những nơi lần
+khởi động không chuyển được câu này (Windows, psmux, pane PowerShell), Claude Code nhận nó làm tin
+nhắn đầu tiên, còn với Codex và OpenCode thì orchestrator in câu ra để bạn gõ vào terminal của
+chúng làm tin nhắn đầu tiên. Phần chi tiết của việc có link tới issue, ghi rõ khi issue đã đóng, và
+cho biết pull request nào sẽ đóng issue khi merge, hoặc nhắc bạn khi việc đang chờ review mà chưa
+pull request nào đóng nó.
+
 ## Dọn một việc đã xong
 
 Khi bạn đã xem một việc đang chờ xem lại, orchestrator hỏi bạn có dọn nó không, kèm tên tab, thư mục

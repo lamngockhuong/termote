@@ -90,6 +90,7 @@ var (
 	// Herdr holds it until its deadline and would refuse a new one.
 	errStartPending = &codedError{code: "start_pending", msg: "Herdr still holds the last start in this pane", status: http.StatusConflict}
 	errNoStart      = &codedError{code: "no_start", msg: "no agent was started in this pane", status: http.StatusNotFound}
+	errJobNotTodo   = &codedError{code: "job_not_todo", msg: "the job was started already", status: http.StatusConflict}
 )
 
 // agentStarter is a backend that can start an agent in an idle pane.
@@ -134,6 +135,10 @@ type pendingStart struct {
 	// shell: the server typed the line itself (shellStarter), on a backend
 	// that also has an agentStarter of its own (Herdr, for a prompt).
 	shell bool
+	// issueLine: the start is a job's with an issue (issueLine);
+	// issueDelivered: the line typed handed the agent that sentence first.
+	issueLine      string
+	issueDelivered bool
 }
 
 // agentStarts holds each pane's latest start.
@@ -231,10 +236,14 @@ func (a *agentAPI) startAgent(w http.ResponseWriter, r *http.Request) {
 	// before (termote agents start), so there is nothing to clear and the
 	// C-c is left out; it lets a client skip only that C-c, and one that
 	// can start an agent can type into the pane anyway.
+	// job: the job the agent starts for (termote agents start --job); a
+	// job made from an issue has the server's sentence about it put first
+	// (issueLine), never one of the client's.
 	var body struct {
 		Kind   string `json:"kind"`
 		Prompt string `json:"prompt"`
 		NewTab bool   `json:"newTab"`
+		Job    string `json:"job"`
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, agentMessageBody)
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
@@ -264,6 +273,15 @@ func (a *agentAPI) startAgent(w http.ResponseWriter, r *http.Request) {
 		jsonErrorCode(w, "invalid_request", "prompt is empty", http.StatusBadRequest)
 		return
 	}
+	line, err := a.startIssueLine(body.Job)
+	if err != nil {
+		a.startError(w, err)
+		return
+	}
+	if line != "" && len(withIssueLine(line, prompt)) > agentMaxText {
+		jsonErrorCode(w, errTextTooLong.code, errTextTooLong.msg, errTextTooLong.status)
+		return
+	}
 	viaShell := prompt != ""
 	st, ok := a.starter(w, viaShell)
 	if !ok {
@@ -273,11 +291,19 @@ func (a *agentAPI) startAgent(w http.ResponseWriter, r *http.Request) {
 		jsonErrorCode(w, errStartKind.code, errStartKind.msg, errStartKind.status)
 		return
 	}
+	// The sentence goes in a prompt, which only the line typed by the
+	// server can hand over, and never on Windows (startShellOK): tried there
+	// first, and a shell that refuses a prompt gets the start it would have
+	// had without the sentence.
+	withLine, tryLine := shellStarter{}, false
+	if line != "" && startPromptGOOS != "windows" {
+		withLine, tryLine = shellStarterOf(a.m)
+	}
 	paneID := r.PathValue("id")
 	// The pane is resolved before its lock, so the locks map only ever
 	// holds panes that exist.
 	rctx, cancel := context.WithTimeout(r.Context(), muxTimeout)
-	_, err := st.requirePane(rctx, paneID)
+	_, err = st.requirePane(rctx, paneID)
 	cancel()
 	if err != nil {
 		a.startError(w, err)
@@ -288,6 +314,10 @@ func (a *agentAPI) startAgent(w http.ResponseWriter, r *http.Request) {
 	work := 2*agentStartIdleWait + agentStartClearWait + 4*agentStartCallTimeout
 	if body.NewTab {
 		work += taskNewShellWait // the wait for a new shell's prompt
+	}
+	if tryLine {
+		// the start without the sentence after a refusal
+		work += work
 	}
 	holdForLock(w)
 	unlock, err := a.input.lockWithin(r.Context(), paneID, agentRequestMost-work)
@@ -311,11 +341,26 @@ func (a *agentAPI) startAgent(w http.ResponseWriter, r *http.Request) {
 	prev, hadPrev := a.starts.get(paneID, time.Now())
 	// Recorded before Herdr is asked, so a GET while the POST runs (which
 	// can take seconds) reports it starting rather than no_start.
-	a.starts.put(paneID, pendingStart{kind: body.Kind, started: time.Now(), state: startStarting, shell: viaShell})
-	name, err := st.StartAgent(ctx, paneID, body.Kind, args, prompt, body.NewTab)
+	a.starts.put(paneID, pendingStart{kind: body.Kind, started: time.Now(), state: startStarting, shell: viaShell || tryLine, issueLine: line})
+	shell, delivered := viaShell, false
+	var name string
+	if tryLine {
+		name, err = withLine.StartAgent(ctx, paneID, body.Kind, args, withIssueLine(line, prompt), body.NewTab)
+		// A shell that cannot take a prompt refuses before anything is typed
+		// but the C-c that clears the line.
+		if refused := errors.Is(err, errStartPromptShell) || errors.Is(err, errTaskShell); !refused {
+			shell, delivered = true, err == nil || errors.Is(err, errStartUnknown)
+		} else {
+			tryLine = false
+		}
+	}
+	if !tryLine {
+		name, err = st.StartAgent(ctx, paneID, body.Kind, args, prompt, body.NewTab)
+	}
 	switch {
 	case err == nil || errors.Is(err, errStartUnknown):
-		a.starts.put(paneID, pendingStart{kind: body.Kind, name: name, started: time.Now(), state: startStarting, shell: viaShell})
+		a.starts.put(paneID, pendingStart{kind: body.Kind, name: name, started: time.Now(), state: startStarting, shell: shell,
+			issueLine: line, issueDelivered: delivered})
 	case hadPrev:
 		a.starts.put(paneID, prev)
 	default:
@@ -328,7 +373,36 @@ func (a *agentAPI) startAgent(w http.ResponseWriter, r *http.Request) {
 	a.follower.follow(paneID)
 	// prompt tells a client that the prompt was taken (an older server
 	// starts the agent without it).
-	jsonOK(w, map[string]any{"ok": true, "state": startStarting, "prompt": prompt != ""})
+	out := map[string]any{"ok": true, "state": startStarting, "prompt": prompt != ""}
+	if line != "" {
+		out["issueLine"], out["issueDelivered"] = line, delivered
+	}
+	jsonOK(w, out)
+}
+
+// startIssueLine checks the job a start names: it exists and waits for its
+// first agent (todo). The sentence about its issue, "" for a job without
+// one or a start that names none.
+func (a *agentAPI) startIssueLine(id string) (string, error) {
+	if id == "" {
+		return "", nil
+	}
+	if a.jobs == nil {
+		return "", errJobsUnavailable
+	}
+	if !validTemplateID(id) {
+		return "", errJobNotFound
+	}
+	j, ok := a.jobs.job(id)
+	switch {
+	case !ok:
+		return "", errJobNotFound
+	case j.State != "todo" || j.Agent != nil:
+		return "", errJobNotTodo
+	case j.Issue == nil:
+		return "", nil
+	}
+	return issueLine(*j.Issue), nil
 }
 
 // startState answers GET: the state of this server's latest start in the
@@ -359,7 +433,11 @@ func (a *agentAPI) startState(w http.ResponseWriter, r *http.Request) {
 		defer cancel()
 		state = a.followStart(ctx, paneID, p)
 	}
-	jsonOK(w, map[string]any{"kind": p.kind, "state": state})
+	out := map[string]any{"kind": p.kind, "state": state}
+	if p.issueLine != "" {
+		out["issueLine"], out["issueDelivered"] = p.issueLine, p.issueDelivered
+	}
+	jsonOK(w, out)
 }
 
 // followStart reads a followed start's state, through the starter that

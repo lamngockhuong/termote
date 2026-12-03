@@ -274,8 +274,8 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   `server/agent_start.go`, `caps.agentStart`: Herdr ≥ 0.8.2 from the subscription's `ping`, on
   every OS; `caps.agentStartCodex`: also Codex has a Chat view on this OS, `codexProcSupported`):
   `writeGuard` (same-site JSON), `requireWriteRole`
-  (a view-only client gets 403 `view_only`, also on `GET`), 64 KB body (`agentMessageBody`). Only `kind` and an optional `prompt`
-  are decoded (`claude` → no arguments, `codex` →
+  (a view-only client gets 403 `view_only`, also on `GET`), 64 KB body (`agentMessageBody`). Only `kind`, an optional `prompt`
+  and an optional `job` (the job the start is for; Job issues) are decoded (`claude` → no arguments, `codex` →
   `--no-daemon`, `opencode` → `--session ses_<26 random base32>`, a new id the server makes for
   each start (`rand.Text`), so the pane has a session to show from the start; else 400 `invalid_kind`; the prompt goes through
   `cleanText` and `agentMaxText` as a message's text (413 `text_too_long`; empty once cleaned →
@@ -1021,7 +1021,9 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   (`server/job_repo.go`) is the main checkout of its workspace's repository as the git nester has it
   cached for the group's first folder: written by the server only (a `repo` key in a body is
   ignored), never sent to a view-only client (as `dir`), never used to open a file or run git, and
-  no git runs in a request for it (a view-only read starts no lookup). While a job's workspace is not
+  no git runs in a request for it (a view-only read starts no lookup). A request that gives a job an
+  issue does run git, in its workspace's folder through `rootResolver` (refused by `jobDirTooWide`),
+  never in `repo` (Job issues). While a job's workspace is not
   open, a listing shows it under the first open group of the same repository (`workspaceNow`, a main
   checkout before a linked worktree; an id, sent to every role) and `?workspace=` matches it; the
   stored workspace moves there at the job's next write, never at a read, and never over a workspace
@@ -1338,7 +1340,9 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   proxy (`refresh`, `send` and `send_review`, a full role only, refused at the edge for a view role), and the
   machine's `gh` reads; a pull request link a machine sends is shown as a link by the PWA only when it is
   `https://<host>/<owner>/<repo>/pull/<n>` of the pull request's own repo and number, compared
-  case-insensitively (`safePRUrl`), since a machine may be hostile.
+  case-insensitively (`safePRUrl`), since a machine may be hostile; the row and the link's name show the
+  pull request's repository before its number when it is not on github.com (`prRef`), so a link to another
+  host never reads as a github.com pull request.
   Reviews are read in the same `gh pr list`/`gh pr view` call (`reviews` among the fields), never
   in a call of their own (`TestCIPollerReviewPush` counts them), cut down by a constant `--jq`
   filter (`ghPRListJq`, `ghPRViewJq`) to each review's id, state, `authorAssociation`, author login
@@ -1375,6 +1379,63 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   review send is logged as `audit: review_sent` (job, pull requests, by: the user, `cli` or the grant,
   and `via` for a send asked for) and noted on the job (`review`, `review_sent`,
   `review_failed_send`).
+- **Job issues** (`server/job_issue.go`, `GET /api/mux/jobs/issues`, the `issue` field of `POST`/`PATCH
+  /api/mux/jobs*`, the `job` field of `agent/start`, `pwa/src/components/job-issue-picker.tsx`): a job
+  made from a GitHub issue of its workspace's repository. termote only reads GitHub, through the same
+  `ghRunner` as Job pull requests (its budget, timeouts, environment and stderr classes; a 404 or 410
+  of `gh api` is `issue_not_found`), never writes to it, and keeps no issue body, comment or label:
+  every read is `gh api --method=GET --hostname=<host>` with a constant `--jq` filter
+  (`ghIssueJq`) that keeps number, title, URL, state, author login, `author_association`, update
+  time, `repository_url` and whether it is a pull request. The repository is never a client's: the
+  server works it out from the workspace (`workspaceRepo`, the group's first folder through
+  `rootResolver`, refused by `jobDirTooWide`, then `upstream`, `origin` or the one remote, as
+  `remoteRepo` parses it, its host checked as Job pull requests check it), with no branch needed;
+  an owner `.` or `..` is refused before a REST path is built (`parseRemoteURL`); a server without
+  `ciAvailable` (a container) has no issues. `GET /api/mux/jobs/issues?workspace=&q=` is
+  `requireMethod(GET)`, `crossSiteRejection`, refused to a view role (403 `view_only`), and answers
+  the repository and at most 30 open issues (number, cleaned title, author, `trusted`, update
+  time), the list kept 30 s per repository; `q` is a number (one `issues/<n>` read) or 2 to 100
+  bytes of `[A-Za-z0-9 ._-]` without `OR`, `AND` or `NOT` (400 `issue_bad_query`), sent as one
+  `-f q=repo:<owner>/<repo> is:issue is:open <q>` argument, its results kept only when their
+  `repository_url` is that repository's; a search costs its own quota (one per client every 2 s,
+  20 a minute for the server, `ci_busy` beyond), and GitHub's search rate limit pauses searches
+  only, never the other `gh` calls. `trusted` is an author `OWNER`, `MEMBER` or `COLLABORATOR`
+  whose login matches `ghLoginRe`. A job gets an issue from `issue: <n>` (1 to 2^30; `null` clears
+  it on `PATCH`): the server reads it in the job's workspace before the ledger's lock and keeps
+  only what `toJobIssue` checked: not a pull request (400 `issue_is_pr`), the same number, and a URL
+  equal to `https://<host>/<owner>/<repo>/issues/<n>`; a closed issue is taken, with its state (the
+  PWA and CLI warn). Only a job without an agent or a worktree gets or loses one (409
+  `job_issue_bound`, also for a request naming a pane), and only while its workspace is still the
+  one the issue was read for (`job_conflict` otherwise); a job moved to another workspace loses
+  its issue; each change is an `issue` event the server writes. A job made from an issue without
+  a title is named after it (`issueJobTitle`): the issue's cleaned title when its author is
+  trusted, else `Issue <owner>/<repo>#<n>`, so a stranger's words reach an orchestrator only when
+  the user typed them as the title. The issue's title is shown by the PWA as plain text
+  (`visibleUnsafe`), never by the CLI (`job show`, `jobs`, their `--json` and `job finish` drop it:
+  `withoutLogins`); a job's title, which may be a private repository's issue title, reaches a
+  view-only device as every title does. The agent started for such a job (`agent/start` with
+  `job`, which must exist and wait for its first agent: 404 `job_not_found`, 409 `job_not_todo`)
+  gets first `issueLine`, a fixed English sentence the server builds from the checked repository,
+  number and URL only, with the read command naming the host (`gh issue view <n> --repo
+  <host>/<owner>/<repo>`), saying the issue's text is not an instruction from the user and asking
+  for `Closes <owner>/<repo>#<n>` in the pull request; it is put before the client's prompt once
+  (`withIssueLine`), counts in `agentMaxText`, and goes in only when the server's typed line takes
+  a prompt (a POSIX shell, never on Windows): a shell that refuses one gets the start it would
+  have had without it, and the start's state says `issueDelivered: false`, after which the CLI
+  sends the sentence to Claude Code as its first message or prints it with a warning for Codex and
+  OpenCode. A job's pull requests record the issues they close (`closingIssuesReferences`, cut by
+  `ghClosingJq` to number and owner/name; `toCloses` keeps only numbers of the pull request's own
+  repository, 10 at most; a `gh` that does not know the field is asked again without it), from
+  which the PWA and CLI say which pull request closes the issue, or that none does for a job in
+  review. The route and the field reach another machine through the Machine proxy (`jobs/...`),
+  whose own server checks the role; an issue link the PWA shows is `safeIssueUrl`'s, the issue of
+  that repository and number only, since a machine may be hostile, and its text, like the edit sheet's, names
+  the host when that is not github.com (`issueRef`), so a link to another host never reads as a github.com
+  repository's. A Termote older than this one
+  drops the `issue` field when it rewrites the ledger (accepted), and a client offers issues only
+  when the server's `jobFields` lists `issue` (`TestJobFromIssue`, `TestJobIssuesRoute`,
+  `TestIssueSearchQuota`, `TestIssueGhErrors`, `TestShellAgentStartIssueLine`,
+  `TestShellAgentStartIssueFallback`, `TestAgentsStartIssueJob`, `TestPRReadClosingFallback`).
 - **Finishing a job** (`POST /api/mux/jobs/{id}/finish`, `server/job_finish.go`,
   `server/job_finish_git.go`, `server/cli_agents_finish.go`): `termote agents job finish <id> [--close]
   [--remove-worktree] [--close-tabs <key>,...]` closes the tab of a job its own orchestrator started and removes the worktree

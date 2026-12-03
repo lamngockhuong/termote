@@ -734,6 +734,7 @@ export function OverviewJobs({
           jobs={store.jobs}
           groups={pickable}
           fields={store.jobFields}
+          ciAvailable={store.ciAvailable}
           onClose={() => setEditing(undefined)}
         />
       )}

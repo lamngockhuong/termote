@@ -133,6 +133,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `pwa/src/components/job-card.tsx`                 | One job's compact card; a full client's opens its details      |
 | `pwa/src/components/job-detail.tsx`               | A job's details: pane, Grants, Edit, every field it has        |
 | `pwa/src/components/job-edit-sheet.tsx`           | Add or change a job: title, prompt, priority, after, workspace |
+| `pwa/src/components/job-issue-picker.tsx`         | Pick an open issue of the workspace's repository for a job     |
 | `pwa/src/components/job-grant-sheet.tsx`          | A job's grants: those in force, end one, give one more         |
 | `pwa/src/utils/grant-prefix.ts`                   | A grant's prefix checked as the server does, a table copy      |
 | `pwa/src/utils/job-ci.ts`                         | A job's pull requests: names and colours of the server's worst |
@@ -534,6 +535,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/job_ci.go`                                | Poller of the jobs' pull requests, where they are asked, push  |
 | `server/job_ci_send.go`                           | Checks and reviews to the agent: messages, grants, `/ci`       |
 | `server/cli_agents_ci.go`                         | `termote agents job ci`, `job set --pr`                        |
+| `server/job_issue.go`                             | A job's GitHub issue: reads, `/jobs/issues`, the agent's line  |
 | `pwa/src/components/job-ci-section.tsx`           | A job's pull requests in its details: send, attach, done       |
 | `pwa/src/components/job-pr-chip.tsx`              | The pull request chip on a job's card                          |
 | `server/agent_delegate.go`                        | `answer --delegated`: dialog vs waiting tool call, grant check |

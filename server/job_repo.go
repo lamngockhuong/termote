@@ -6,11 +6,12 @@ import "cmp"
 // workspace works in, so a job outlives its workspace being closed and
 // opened again under a new id (Herdr, a tmux session made again). Only the
 // server writes it, from the repositories the nester has cached for the
-// groups' folders (no git runs in a request); it never comes from a
+// groups' folders (no git runs in a request for it); it never comes from a
 // request, never reaches a view-only client, and nothing opens a file or
-// runs git with it. A job whose workspace is gone is shown under the first
-// open group of the same repository (workspaceNow), and moved there at its
-// next write.
+// runs git with it. A request that gives a job an issue does run git, in
+// the workspace's folder (job_issue.go), never in Repo. A job whose
+// workspace is gone is shown under the first open group of the same
+// repository (workspaceNow), and moved there at its next write.
 
 // groupRepo is a group's repository as cached.
 type groupRepo struct {

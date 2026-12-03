@@ -81,6 +81,9 @@ type jobView struct {
 	// EnvConfirm: a finish refused over ignored .env files waits for the
 	// user's confirm (in memory, job_finish_env.go).
 	EnvConfirm *jobEnvConfirm `json:"envConfirm,omitempty"`
+	// IssueLine: the sentence an agent started for the job gets first
+	// (issueLine), derived from Issue, never kept.
+	IssueLine string `json:"issueLine,omitempty"`
 }
 
 // jobBrief is a job as a view-only client sees it: never the prompt, the
@@ -135,9 +138,12 @@ type jobInput struct {
 	Workspace *string           `json:"workspace"`
 	Worktree  *jobWorktreeInput `json:"worktree"`
 	// AddPRs, RemovePRs: pull requests attached and detached by number.
-	AddPRs    []int  `json:"addPrs"`
-	RemovePRs []int  `json:"removePrs"`
-	Updated   string `json:"updated"`
+	AddPRs    []int `json:"addPrs"`
+	RemovePRs []int `json:"removePrs"`
+	// Issue: absent keeps it, null clears it, a number makes the job that
+	// issue of its workspace's repository (job_issue.go).
+	Issue   json.RawMessage `json:"issue"`
+	Updated string          `json:"updated"`
 }
 
 // jobEventInput is one history line the CLI adds. read carries the
@@ -158,6 +164,7 @@ var jobEventKinds = map[string]bool{"sent": true, "read": true, "answered": true
 
 func (a *agentAPI) registerJobRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/mux/jobs", a.handleJobs)
+	mux.HandleFunc("/api/mux/jobs/issues", a.handleJobIssues)
 	mux.HandleFunc("/api/mux/jobs/{id}", a.handleJob)
 	mux.HandleFunc("/api/mux/jobs/{id}/event", a.handleJobEvent)
 	mux.HandleFunc("/api/mux/jobs/{id}/ci", a.handleJobCI)
@@ -267,6 +274,12 @@ func (a *agentAPI) handleJob(w http.ResponseWriter, r *http.Request) {
 		writeJobError(w, err)
 		return
 	}
+	// A job's issue changes only before it has an agent or a worktree, so
+	// never in the request that gives it one.
+	if len(in.Issue) > 0 && (in.Pane != nil || in.Worktree != nil) {
+		writeJobError(w, errJobIssueBound)
+		return
+	}
 	// Resolved before the store's lock: the pane's agent, the worktree and
 	// the workspace named.
 	var agent *jobAgent
@@ -288,6 +301,11 @@ func (a *agentAPI) handleJob(w http.ResponseWriter, r *http.Request) {
 		writeJobError(w, err)
 		return
 	}
+	issue, issueWS, clearIssue, err := a.jobIssueFor(r, id, in, ws)
+	if err != nil {
+		writeJobError(w, err)
+		return
+	}
 	base := a.readMark(agent)
 	snap, repos := a.jobAnchors()
 	// The grants this change ends, by reason, logged once it is written.
@@ -295,6 +313,7 @@ func (a *agentAPI) handleJob(w http.ResponseWriter, r *http.Request) {
 	j, err := a.jobs.updateWith(id, in.Updated, func(list []job, j *job) error {
 		ended = map[string][]string{}
 		before := j.Workspace
+		orig := j.clone()
 		defer func() { a.anchorJob(j, before, snap, repos) }()
 		if err := applyJobInput(j, in); err != nil {
 			return err
@@ -303,6 +322,9 @@ func (a *agentAPI) handleJob(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		if err := a.applyJobWorkspace(j, agent, ws); err != nil {
+			return err
+		}
+		if err := a.applyJobIssue(j, orig, before, ws.set, issue, clearIssue, issueWS); err != nil {
 			return err
 		}
 		if err := applyPRPins(a.jobs, j, in.AddPRs, in.RemovePRs); err != nil {
@@ -341,6 +363,35 @@ func (a *agentAPI) handleJob(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	jsonOK(w, map[string]any{"job": a.viewJob(j)})
+}
+
+// jobIssueFor reads the issue a PATCH of job id names, before the store's
+// lock, from the workspace the job will have: the one the request names,
+// else its own. issueWS is that workspace, checked again under the lock.
+func (a *agentAPI) jobIssueFor(r *http.Request, id string, in jobInput, ws jobWorkspace) (issue *jobIssue, issueWS string, clear bool, err error) {
+	n, set, clear, err := issueRequest(in.Issue)
+	if err != nil || (!set && !clear) {
+		return nil, "", false, err
+	}
+	if !set {
+		return nil, "", true, nil
+	}
+	cur, ok := a.jobs.job(id)
+	if !ok {
+		return nil, "", false, errJobNotFound
+	}
+	if cur.Agent != nil || cur.Worktree != nil {
+		return nil, "", false, errJobIssueBound
+	}
+	issueWS = cur.Workspace
+	if ws.set {
+		issueWS = ws.name
+	}
+	got, err := a.readJobIssue(r.Context(), issueWS, n)
+	if err != nil {
+		return nil, "", false, err
+	}
+	return &got, issueWS, false, nil
 }
 
 // giveJob makes ag the agent of j: every grant of j ends with the agent it
@@ -482,7 +533,11 @@ func (a *agentAPI) newJob(r *http.Request, in jobInput) (job, error) {
 			j.CreatedBy = by
 		}
 	}
-	if in.Title == nil {
+	n, withIssue, _, err := issueRequest(in.Issue)
+	if err != nil {
+		return job{}, err
+	}
+	if in.Title == nil && !withIssue {
 		return job{}, invalidJob("the title is empty")
 	}
 	if err := applyJobInput(&j, in); err != nil {
@@ -521,6 +576,21 @@ func (a *agentAPI) newJob(r *http.Request, in jobInput) (job, error) {
 		j.Workspace = ws.bound
 	}
 	j.Worktree = tree
+	if withIssue {
+		// Read before the job is written: an issue that cannot be read
+		// makes no job.
+		if j.Agent != nil || j.Worktree != nil {
+			return job{}, errJobIssueBound
+		}
+		issue, err := a.readJobIssue(r.Context(), j.Workspace, n)
+		if err != nil {
+			return job{}, err
+		}
+		j.Issue = &issue
+		if in.Title == nil {
+			j.Title = issueJobTitle(issue)
+		}
+	}
 	snap, repos := a.jobAnchors()
 	a.anchorJob(&j, "", snap, repos)
 	return j, nil
@@ -622,7 +692,9 @@ func (a *agentAPI) applyJobWorkspace(j *job, agent *jobAgent, ws jobWorkspace) e
 	next := j.Workspace
 	switch {
 	case agent != nil:
-		if j.Agent == nil {
+		// A job made from an issue keeps the workspace whose repository
+		// the issue is of.
+		if j.Agent == nil && j.Issue == nil {
 			next = ws.bound
 		}
 	case ws.set && ws.name != j.Workspace:
@@ -792,7 +864,7 @@ func jobDirTooWide(dir, home string) bool {
 
 // jobFields are the job fields this server reads from a client beyond the
 // first ones: a client hides the editors of those an older server lacks.
-var jobFields = []string{"priority", "after", "workspace"}
+var jobFields = []string{"priority", "after", "workspace", "issue"}
 
 // listJobs answers the ledger: unfinished jobs, or every one with all=1,
 // of one workspace with workspace=<id>, only those ready to start with
@@ -896,6 +968,9 @@ func (a *agentAPI) jobViewOf(list []job, j job, live jobLive) jobView {
 		v.CIChecked = t.UTC().Format(activityTimeFormat)
 	}
 	v.EnvConfirm = a.finishEnv.view(j.ID)
+	if j.Issue != nil {
+		v.IssueLine = issueLine(*j.Issue)
+	}
 	return v
 }
 

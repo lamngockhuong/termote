@@ -490,6 +490,12 @@ trong số đó là orchestrator.
 - [ ] `job add --priority high --after <job>`: thẻ có dấu ưu tiên cao và **Waits on 1**; `jobs
       --ready` bỏ nó ra cho tới khi job kia xong; bắt job đầu chờ job thứ hai thì bị từ chối
       (`job_cycle`)
+- [ ] Trong một repo đã đăng nhập `gh`, **New job**, chọn workspace của nó, **From issue**: danh sách
+      issue đang mở hiện ra; chọn issue do người ngoài viết thì tiêu đề thành `Issue owner/repo#n`,
+      do thành viên viết thì lấy tiêu đề của issue; chi tiết job có link tới issue
+- [ ] `job add --issue <n> --workspace <id>`, rồi `agents start --workspace <id> --kind claude --job
+      <id>`: tin nhắn đầu tiên của agent là câu về issue (`gh issue view`, `Closes owner/repo#n`);
+      khi pull request của nó có `Closes`, chi tiết job ghi pull request đó sẽ đóng issue
 - [ ] Agent của một job đứng ở hộp thoại xin quyền: job đó chuyển sang **Waiting for you**
 - [ ] **Copy ID** trong chi tiết job sao chép id của nó
 - [ ] `ask add --text 'Merge now?' --choice Yes --choice Later --job <id>` in ra `Q1`: nút tổng quan

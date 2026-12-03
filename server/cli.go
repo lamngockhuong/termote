@@ -527,6 +527,8 @@ Commands:
                        jobs [--ready], job add|show|set [--pr <n>]|ci [--refresh] [--send] [--send-review],
                        job add|set [--priority] [--after <job>] [--no-after <job>]
                        [--workspace] [--no-workspace] (the order and workspace of a job),
+                       job add|set [--issue <n>] [--no-issue] (a GitHub issue of the
+                       workspace's repository, read with the user's gh),
                        job finish <id> [--close] [--remove-worktree] [--close-tabs <key>,...]
                        (after the user's yes),
                        ask add --text [--choice]... [--job], ask list [--all],

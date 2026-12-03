@@ -142,6 +142,9 @@ func (c *cli) agentsJobFinish(args []string) error {
 		return writeJSON(c.out, out)
 	}
 	c.infof("Finished job %s: %s", id, finishedLine(out, j))
+	if line := issueLinkText(out.Job.job); line != "" {
+		c.infof("%s", line)
+	}
 	return nil
 }
 

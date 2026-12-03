@@ -114,6 +114,36 @@ describe('JobCISection', () => {
     )
   })
 
+  it('names the repository of a pull request that is not on github.com', () => {
+    render(
+      <JobCISection
+        job={job({
+          ci: {
+            repo: 'evil.example/o/r',
+            prs: [
+              {
+                number: 12,
+                repo: 'evil.example/o/r',
+                state: 'open',
+                checks: 'pass',
+                url: 'https://evil.example/o/r/pull/12',
+              },
+            ],
+          },
+        })}
+        now={NOW}
+      />,
+    )
+    expect(screen.getByTestId('job-pr').textContent).toContain(
+      'evil.example/o/r#12',
+    )
+    expect(
+      screen.getByRole('link', {
+        name: 'Open pull request evil.example/o/r#12',
+      }),
+    ).toHaveAttribute('href', 'https://evil.example/o/r/pull/12')
+  })
+
   it('sends the failed checks and says whether the agent queued them', async () => {
     mockRun.mockResolvedValue({ job: job(), queued: true })
     render(<JobCISection job={job()} now={NOW} />)

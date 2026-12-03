@@ -175,6 +175,7 @@ export default {
   'jobs.detail.grantsCount': 'Grants · {count}',
   'jobs.detail.priority': 'Priority',
   'jobs.detail.workspace': 'Workspace',
+  'jobs.detail.issue': 'Issue',
   // The jobs it waits on, and those that wait on it
   'jobs.detail.waitsOn': 'Waits on',
   'jobs.detail.neededBy': 'Needed by',
@@ -206,6 +207,8 @@ export default {
   'jobs.event.priority': 'Priority changed',
   'jobs.event.after': 'Jobs it waits on changed',
   'jobs.event.workspace': 'Workspace changed',
+  // Its text: the issue given, or after a minus the one taken away
+  'jobs.event.issue': 'Issue changed',
   'jobs.event.deps': 'A job it waited on left the plan',
   // The editor
   'jobs.edit.title': 'Edit {title}',
@@ -237,6 +240,28 @@ export default {
   'jobs.edit.workspaceNone': 'No workspace',
   // A job with an agent or a worktree keeps its workspace
   'jobs.edit.workspaceBound': 'Set when the job started',
+  // A GitHub issue of the workspace's repository the job is made from
+  'jobs.edit.issueLabel': 'Issue',
+  'jobs.edit.issueFrom': 'From issue',
+  'jobs.edit.issueChange': 'Other issue',
+  'jobs.edit.issueRemove': 'Remove issue {issue}',
+  'jobs.edit.issueHint': "The job's agent is told to read this issue first",
+  'jobs.edit.issueBound': 'Kept once the job started',
+  'jobs.issue.search': 'Search open issues',
+  'jobs.issue.loading': 'Reading the issues…',
+  'jobs.issue.none': 'No open issue',
+  'jobs.issue.noMatch': 'No issue matches',
+  'jobs.issue.failed': 'The issues could not be read',
+  'jobs.issue.close': 'Close the list',
+  // Its author is not an owner, member or collaborator of the repository
+  'jobs.issue.stranger': 'outside the repo',
+  // Another unfinished job of the workspace has this issue
+  'jobs.issue.linked': 'Linked to job {title}',
+  'jobs.issue.closed': 'closed',
+  // prs: the pull requests that close it, "#7, #8"
+  'jobs.issue.closes': 'Closed by {prs} when merged',
+  'jobs.issue.missing':
+    'No pull request closes issue #{number}: ask the agent to put "Closes {issue}" in its body',
   'jobs.edit.titleEmpty': 'Give the job a title',
   'jobs.edit.titleLong': 'The title is longer than {max} characters',
   'jobs.edit.conflict':
@@ -392,7 +417,7 @@ export default {
   'jobs.ci.attached': 'attached',
   'jobs.ci.notFound': 'attached, but no pull request of that number was found',
   'jobs.ci.foreign': 'from another repository: never sent on its own',
-  'jobs.ci.open': 'Open pull request #{n}',
+  'jobs.ci.open': 'Open pull request {pr}',
   'jobs.ci.detach': 'Detach',
   'jobs.ci.detachName': 'Detach pull request #{n}',
   'jobs.ci.attach': 'Attach',

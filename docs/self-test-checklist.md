@@ -514,6 +514,12 @@ orchestrator.
 - [ ] At 390px wide the graph is an indented outline; a job waiting on two jobs shows once, then
       _see above_; the page scrolls normally over it
 - [ ] A job of a hidden workspace in a chain shows as **Hidden**, never its title
+- [ ] In a repository with `gh` signed in, **New job**, pick its workspace, **From issue**: the open
+      issues list; picking one an outsider wrote fills the title with `Issue owner/repo#n`, one a
+      member wrote with its title; the job's details link the issue
+- [ ] `job add --issue <n> --workspace <id>`, then `agents start --workspace <id> --kind claude --job
+      <id>`: the agent's first message is the sentence about the issue (`gh issue view`, `Closes
+      owner/repo#n`); once its pull request says `Closes`, the details say it closes the issue
 - [ ] An agent of a job on a permission dialog: its job moves to **Waiting for you**
 - [ ] **Copy ID** in a job's details copies its id
 - [ ] `ask add --text 'Merge now?' --choice Yes --choice Later --job <id>` prints `Q1`: the overview

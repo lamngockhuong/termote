@@ -663,4 +663,100 @@ describe('JobDetail setup and teardown', () => {
     expect(screen.queryByText('Setup', { selector: 'dt' })).toBeNull()
     vi.unstubAllGlobals()
   })
+
+  describe('its GitHub issue', () => {
+    const ISSUE = {
+      repo: 'github.com/o/r',
+      number: 42,
+      url: 'https://github.com/o/r/issues/42',
+      state: 'open' as const,
+      title: '<img src=x onerror=alert(1)> Crash',
+    }
+    const pr = (n: number, closes?: number[]) => ({
+      number: n,
+      repo: 'github.com/o/r',
+      state: 'open' as const,
+      closes,
+    })
+
+    it('links the issue, its title as plain text', () => {
+      render(<JobDetail job={job({ issue: ISSUE })} now={NOW} />)
+      const link = within(value('Issue')).getByRole('link', { name: 'o/r#42' })
+      expect(link).toHaveAttribute('href', ISSUE.url)
+      expect(link).toHaveAttribute('target', '_blank')
+      expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+      expect(value('Issue')).toHaveTextContent(ISSUE.title)
+      expect(document.querySelector('img')).toBeNull()
+      expect(within(value('Issue')).queryByText('closed')).toBeNull()
+    })
+
+    it('never links to another repo, and marks a closed issue', () => {
+      render(
+        <JobDetail
+          job={job({
+            issue: {
+              ...ISSUE,
+              url: 'https://evil.example/o/r/issues/42',
+              state: 'closed',
+            },
+          })}
+          now={NOW}
+        />,
+      )
+      expect(within(value('Issue')).queryByRole('link')).toBeNull()
+      expect(value('Issue')).toHaveTextContent('o/r#42')
+      expect(within(value('Issue')).getByText('closed')).toBeVisible()
+    })
+
+    it('names the host of an issue that is not on github.com', () => {
+      render(
+        <JobDetail
+          job={job({
+            issue: {
+              ...ISSUE,
+              repo: 'evil.example/o/r',
+              url: 'https://evil.example/o/r/issues/42',
+            },
+          })}
+          now={NOW}
+        />,
+      )
+      expect(
+        within(value('Issue')).getByRole('link', {
+          name: 'evil.example/o/r#42',
+        }),
+      ).toHaveAttribute('href', 'https://evil.example/o/r/issues/42')
+    })
+
+    it('says which pull request closes it, or that none does', () => {
+      const { rerender } = render(
+        <JobDetail
+          job={job({ issue: ISSUE, ci: { prs: [pr(7, [42]), pr(8, [42])] } })}
+          now={NOW}
+        />,
+      )
+      expect(value('Issue')).toHaveTextContent('Closed by #7, #8 when merged')
+      rerender(
+        <JobDetail
+          job={job({ issue: ISSUE, state: 'review', ci: { prs: [pr(7)] } })}
+          now={NOW}
+        />,
+      )
+      expect(value('Issue')).toHaveTextContent(
+        'No pull request closes issue #42: ask the agent to put "Closes o/r#42" in its body',
+      )
+      rerender(<JobDetail job={job()} now={NOW} />)
+      expect(screen.queryByText('Issue', { selector: 'dt' })).toBeNull()
+    })
+
+    it('tells the issue changes in the history', () => {
+      render(
+        <JobDetail
+          job={job({ events: [{ at: ago(1), kind: 'issue', text: 'o/r#42' }] })}
+          now={NOW}
+        />,
+      )
+      expect(screen.getByText('Issue changed')).toBeInTheDocument()
+    })
+  })
 })
