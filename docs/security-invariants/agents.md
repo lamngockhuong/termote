@@ -118,8 +118,8 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   this machine. A consent or status line change over the bridge must come from a browser signed in
   there (`planFromBrowser`: a full role with `X-Termote-Origin-Auth` `password` or `device`, else 403
   `plan_limits_browser_only`, so never its CLI, Basic auth, a server without sign-in there or an older
-  termote naming no origin); the GET says `full` (and sends the paths) to that client only
-  (`planMayChange`), a refresh is any full role's. The GET is `requireMethod(GET)`, `crossSiteRejection`, `Cache-Control: no-store`;
+  termote naming no origin); the GET says `full` (and sends the paths) to that client only, and the
+  overview sends it alone the accounts' emails (`planMayChange`); a refresh is any full role's. The GET is `requireMethod(GET)`, `crossSiteRejection`, `Cache-Control: no-store`;
   every POST is `writeGuard`, `requireWriteRole`, a body limit (4 KiB, the report 16 KiB), errors as
   `codedError` codes (`plan_limits_off`, `plan_limits_throttled`, `plan_limits_statusline_*`,
   `plan_limits_too_large`, `plan_limits_failed`, `plan_limits_browser_only`); an OS, HTTP or provider text is logged only.
@@ -167,8 +167,10 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     is not started twice), and shows a loading frame only for an agent with no account yet. Turning the consent on starts the first reads; a refresh reads each account once a minute at most.
     A read scheduled before the consent was taken back reads nothing (`mayRead`). Account keys are
     HMACs with the process-lifetime key, never a path; no response carries a token or an account id;
-    the email goes to a full client only, of this server or through the machine bridge (a full role
-    there), never to a view-only one, here or there. A model or label a report names is shown through `visibleUnsafe`. `start`
+    the email goes to a full client of this server, and through the machine bridge only to a full role
+    whose origin is a browser signed in there (`password` or `device`, `planMayChange`, as for a consent
+    or status line change), never to a view-only one, nor to the other termote's CLI (`socket`), Basic
+    auth, a server without sign-in there (`none`) or an older termote naming no origin. A model or label a report names is shown through `visibleUnsafe`. `start`
     keeps the saved default directories when its shell sets neither variable.
   - Status line: a Claude dir whose status line reported within 30 minutes is not read through the API.
     The PWA (full client, native server only, an install `installKind` calls release or homebrew)

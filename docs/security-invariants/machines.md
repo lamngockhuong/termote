@@ -16,8 +16,8 @@ Part of the [security invariants](README.md): other termote servers reached over
   `password`, `device` or `none` (a browser there) may pick any option, every other origin (its CLI, or
   an older termote that names none) is held to `cliMayChoose`; and a full role with `password` or
   `device` (a browser signed in there, `signedInBrowserOrigin`) passes `canGrant` (a repository's
-  worktree setup, see Worktree setup) and changes plan limits' consent and status line (see Plan
-  limits), never `none`, `basic`, `socket` or no origin. The forwarding termote already holds the
+  worktree setup, see Worktree setup), changes plan limits' consent and status line and gets the
+  accounts' emails in the overview (see Plan limits), never `none`, `basic`, `socket` or no origin. The forwarding termote already holds the
   role and can type any key into the pane, and so run whatever a worktree setup or plan limits would,
   so the header gives it nothing it lacks; the origin keeps those decisions with a person in a
   browser, not an agent there. `isCLI` is false for `authMachine`. On the bridge, sign-in and sign-out
