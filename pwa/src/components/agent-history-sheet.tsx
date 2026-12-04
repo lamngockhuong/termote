@@ -42,7 +42,10 @@ const HISTORY_AGENTS: HistoryAgent[] = ['claude', 'codex', 'opencode']
 export interface HistoryTarget {
   paneId: string
   // Resume here is offered: the page stands on this pane, an idle shell
+  // or an agent waiting at its prompt
   here: boolean
+  // That agent: Resume here opens only a session of its kind
+  hereAgent?: HistoryAgent
   open?: HistorySession
 }
 
@@ -192,7 +195,10 @@ function HistoryContent({
           ) : canResume ? (
             <ResumeBar
               session={s}
-              here={target.here}
+              here={
+                target.here &&
+                (!target.hereAgent || target.hereAgent === s.agent)
+              }
               pending={pending === s.id}
               onResume={(where, fork) => resume(target.paneId, s, where, fork)}
               onOpenLive={(live) => {
@@ -396,7 +402,8 @@ function SessionScreen({
 }
 
 // What can be done with a session read: resume a stopped one (a new tab,
-// or this pane when it is an idle shell), or open or fork a running one.
+// or this pane when it is an idle shell or an agent of the session's kind
+// waiting at its prompt), or open or fork a running one.
 function ResumeBar({
   session,
   here,

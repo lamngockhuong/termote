@@ -23,6 +23,8 @@ import (
 var (
 	errSessionNotFound = &codedError{"session_not_found", "no such session in this pane's directory", http.StatusNotFound}
 	errSessionLive     = &codedError{"session_live", "this session is running in another tab", http.StatusConflict}
+	errResumeAgentKind = &codedError{"resume_agent_kind", "the agent in this pane cannot open this session", http.StatusConflict}
+	errResumeAgentDir  = &codedError{"resume_agent_dir", "this session ran in another directory than the agent in this pane", http.StatusConflict}
 )
 
 // resumeRequest is the body of POST .../agent/resume.
@@ -264,7 +266,11 @@ func (a *agentAPI) handleResume(w http.ResponseWriter, r *http.Request) {
 	} else {
 		holdForLock(w)
 		tab = taskTab{TabID: t.ID, PaneID: pane.ID, Target: pane.ID}
-		err = a.resumeHere(ctx, tm, pane.ID, root.Dir, s, body.Fork, dir)
+		var inAgent bool
+		inAgent, err = a.resumeInAgent(ctx, pane.ID, root.Dir, s, body.Fork, dir)
+		if !inAgent && err == nil {
+			err = a.resumeHere(ctx, tm, pane.ID, root.Dir, s, body.Fork, dir)
+		}
 	}
 	if err != nil {
 		var ce *codedError
@@ -342,6 +348,60 @@ func (a *agentAPI) resumeInTab(ctx context.Context, tm taskMux, groupID string, 
 		return taskTab{}, err
 	}
 	return tab, tm.TypeLine(ctx, tab.Target, resumeCommand(resumeShellKind(shell), s.Agent, s.ID, fork, ""))
+}
+
+// resumeInAgent opens s in the agent the pane runs, by that agent's own
+// command (Claude Code's /resume <id>) sent as a message is: into its empty
+// input box while it waits at its prompt, under the pane's lock. handled is
+// false when the pane runs no agent, for its shell to take the resume line.
+// Only Claude Code opening a Claude Code session of its own directory: its
+// /resume finds no session of another one, and forks nothing.
+func (a *agentAPI) resumeInAgent(ctx context.Context, paneID, paneDir string, s historySession, fork bool, dir string) (handled bool, err error) {
+	wr, ok := a.m.(agentWriter)
+	if !ok || a.loc == nil {
+		return false, nil
+	}
+	cur, ok, err := wr.AgentSessionNow(ctx, paneID)
+	if err != nil {
+		if paneMissing(err) {
+			return true, errUnknownPane
+		}
+		return true, err
+	}
+	if !ok {
+		return false, nil
+	}
+	if cur.Agent != "claude" || s.Agent != "claude" || fork {
+		return true, errResumeAgentKind
+	}
+	if !samePath(dir, paneDir) {
+		return true, errResumeAgentDir
+	}
+	// Idle, not working: a /resume queued behind a turn would switch the
+	// conversation under the user once the turn ends.
+	if err := agentReady(cur, false); err != nil {
+		return true, err
+	}
+	unlock, err := a.lockPane(ctx, paneID, messageBudget(0, pasteGrowMost(claudeResumeCommand(s.ID))))
+	if err != nil {
+		return true, err
+	}
+	defer unlock()
+	err = a.sendMessage(ctx, wr, paneID, cur.ID, []string{claudeResumeCommand(s.ID)}, nil, false)
+	if errors.Is(err, errQueued) {
+		// It started a turn since the check: the command waits in its queue
+		err = nil
+	}
+	if err == nil {
+		a.follower.follow(paneID)
+	}
+	return true, err
+}
+
+// claudeResumeCommand is the line Claude Code's own /resume opens session
+// id with (a canonical UUID, findHistorySession checked).
+func claudeResumeCommand(id string) string {
+	return "/resume " + id
 }
 
 // resumeHere types the resume line into target's own shell, when it waits

@@ -156,7 +156,7 @@ import { Trans } from './i18n/trans'
 import type { Translate } from './i18n/translate'
 import type { Session, SessionPane } from './types/session'
 import { applyUiAccent, applyUiStyle, syncThemeColor } from './ui-style'
-import { canResumeHere } from './utils/agent-start'
+import { canResumeHere, resumeHereAgent } from './utils/agent-start'
 import { currentMachine, switchMachine } from './utils/api-base'
 import { badgeCount } from './utils/app-badge'
 import { buildAppCommands, type PaletteMode } from './utils/app-commands'
@@ -1107,17 +1107,20 @@ export default function App({
     [getTerminal, isTerminalView, showView, isMobile],
   )
   // The session history of a pane: Resume here only on the pane on screen
-  // when it shows its idle shell
+  // when it shows its idle shell, or Claude Code waiting at its prompt
   const openHistory = useCallback(
-    (paneId: string, open?: HistorySession) =>
+    (paneId: string, open?: HistorySession) => {
+      const here =
+        !readOnly &&
+        paneId === activeSession.paneId &&
+        canResumeHere(mux, activeSession)
       setHistoryTarget({
         paneId,
-        here:
-          !readOnly &&
-          paneId === activeSession.paneId &&
-          canResumeHere(mux, activeSession),
+        here,
+        hereAgent: here ? resumeHereAgent(activeSession) : undefined,
         open,
-      }),
+      })
+    },
     [readOnly, activeSession, mux],
   )
   // A resumed session: its new tab's Chat view, once the tabs read again
