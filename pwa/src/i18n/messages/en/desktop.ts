@@ -20,4 +20,23 @@ export default {
     'This termote cannot pair devices: sign in with the password.',
   'desktop.signIn.error.unreachable': 'termote cannot be reached right now.',
   'desktop.signIn.error.failed': 'Signing in failed. Try again.',
+  'desktop.signIn.auto.running': 'Pairing this app with termote…',
+  'desktop.signIn.auto.button': 'Pair automatically',
+  'desktop.signIn.auto.manual': 'Or sign in yourself:',
+  'desktop.signIn.auto.error.auto_signed_out':
+    'This app was signed out of termote on {target}.',
+  'desktop.signIn.auto.error.auto_old':
+    'termote on {target} is too old to pair this app by itself. Update it (termote update), or sign in below.',
+  'desktop.signIn.auto.error.auto_refused':
+    'termote on {target} could not make a pairing code: {message}',
+  'desktop.signIn.auto.error.auto_container':
+    'termote on {target} would pair its container, not the server this app reaches. Sign in below.',
+  'desktop.signIn.auto.error.auto_wait':
+    'Pairing was tried a moment ago. Wait a little and try again, or sign in below.',
+  'desktop.signIn.auto.error.auto_limit':
+    'This app has paired itself as often as it may until it restarts. Restart it to try again, or sign in below.',
+  'desktop.signIn.auto.error.auto_too_many_devices':
+    'termote on {target} has too many paired devices. Revoke one (termote devices), then try again.',
+  'desktop.signIn.auto.error.auto_too_many_codes':
+    'Too many pairing codes are waiting on {target}. Wait 5 minutes, or sign in below.',
 } as const

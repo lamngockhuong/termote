@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -48,25 +49,48 @@ func TestRealServer(t *testing.T) {
 		t.Fatalf("start: %v\n%s", err, out)
 	}
 	t.Cleanup(func() {
+		// Without systemctl no service is installed, so stop finds none:
+		// the server is ended by its pid.
+		var st struct {
+			PID int `json:"pid"`
+		}
+		out, _ := run("status", "--json")
 		_, _ = run("stop")
+		if json.Unmarshal([]byte(out), &st) == nil && st.PID > 0 {
+			if proc, err := os.FindProcess(st.PID); err == nil {
+				_ = proc.Signal(syscall.SIGTERM)
+			}
+		}
 		kill := exec.Command("tmux", "kill-server")
 		kill.Env = env
 		_ = kill.Run()
 	})
-	out, err := run("pair", "--role", "full", "--name", "Desktop", "--expires", "never")
-	if err != nil {
-		t.Fatalf("pair: %v\n%s", err, out)
-	}
-	m := regexp.MustCompile(`Code: (\S+)`).FindStringSubmatch(out)
-	if m == nil {
-		t.Fatalf("no code in %s", out)
-	}
-
 	link := NewLink(NativeTarget(bin).Command("desktop-link"), env)
 	b := NewBackend(NativeTarget(bin), link, OpenCookieStore(filepath.Join(root, "app", "cookies.json")))
 	defer b.Close()
 	p, h := newTestProxy(t, b)
 	ctx := context.Background()
+	// The app pairs itself with the target's CLI, in the same dirs.
+	runner := &fakeRunner{on: func(argv []string) ([]byte, error) {
+		cmd := exec.Command(argv[0], argv[1:]...)
+		cmd.Env = env
+		var stderr strings.Builder
+		cmd.Stderr = &stderr
+		out, err := cmd.Output()
+		if err != nil {
+			return out, &CommandError{Message: commandMessage(stderr.String(), err)}
+		}
+		return out, nil
+	}}
+	p.AutoPair = NewAutoPairer(runner.run)
+	p.AutoPair.gap, p.AutoPair.try = 0, 0
+	p.Settings = NewSettingsStore(filepath.Join(root, "app"))
+	autoSignin := func(body string) signinAnswer {
+		w := do(h, http.MethodPost, "/desktop/signin", strings.NewReader(body), withToken())
+		var a signinAnswer
+		_ = json.Unmarshal(w.Body.Bytes(), &a)
+		return a
+	}
 
 	// Signed out.
 	if w := do(h, http.MethodGet, "/api/mux/health", nil, withToken()); w.Code != http.StatusUnauthorized {
@@ -82,12 +106,12 @@ func TestRealServer(t *testing.T) {
 	if w := do(h, http.MethodGet, "/api/mux/health", nil, nil); w.Code != http.StatusForbidden {
 		t.Fatalf("no token: %d", w.Code)
 	}
-	// Sign in with a wrong code, then the real one.
+	// A wrong code, then the app pairs itself on its first run.
 	if a := b.signin(ctx, signinRequest{Code: "AAAAA-AAAAA"}); a.OK || a.Error != "wrong" {
 		t.Fatalf("wrong code: %+v", a)
 	}
-	if a := b.signin(ctx, signinRequest{Code: m[1]}); !a.OK {
-		t.Fatalf("pair: %+v", a)
+	if a := autoSignin(`{"auto":true}`); !a.OK {
+		t.Fatalf("automatic pairing: %+v", a)
 	}
 	if !strings.Contains(b.Cookies.Header(), "=") {
 		t.Fatal("no cookie kept")
@@ -175,6 +199,29 @@ func TestRealServer(t *testing.T) {
 	s.put(openFrame("/api/mux/stream?" + q.Encode()))
 	if c, _ := closeCode(s.next(t)); c < 4400 || c > 4499 {
 		t.Fatalf("reused token: %d", c)
+	}
+
+	// The device is listed; revoked, the app is signed out and does not
+	// pair again on its own, only on the user's press.
+	out, err := run("devices")
+	id := regexp.MustCompile(`(?m)^\s+([0-9a-f]{16})\s+Desktop\s+full access`).FindStringSubmatch(out)
+	if err != nil || id == nil || strings.Count(out, "Desktop") != 1 {
+		t.Fatalf("devices: %v\n%s", err, out)
+	}
+	if out, err := run("devices", "revoke", id[1]); err != nil {
+		t.Fatalf("revoke: %v\n%s", err, out)
+	}
+	if w := do(h, http.MethodGet, "/api/mux/health", nil, withToken()); w.Code != http.StatusUnauthorized {
+		t.Fatalf("health after the revoke: %d", w.Code)
+	}
+	if a := autoSignin(`{"auto":true}`); a.Error != "auto_signed_out" {
+		t.Fatalf("mount after the revoke: %+v", a)
+	}
+	if a := autoSignin(`{"auto":true,"user":true}`); !a.OK {
+		t.Fatalf("the user's press: %+v", a)
+	}
+	if w := do(h, http.MethodGet, "/api/mux/health", nil, withToken()); w.Code != http.StatusOK {
+		t.Fatalf("health signed in again: %d", w.Code)
 	}
 }
 

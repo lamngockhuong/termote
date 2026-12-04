@@ -107,7 +107,11 @@ Part of the [security invariants](README.md): who gets in and as what: config, s
   memory only, at most 5 waiting (409 `too_many_codes`); a revoked device's waiting codes go with
   it. `termote pair` calls the same route over the local socket (else with the saved password through
   the listener-owner check)
-  and builds the link and QR as `url` does; `--role` defaults to `view`. `GET /pair[?code=]` only
+  and builds the link and QR as `url` does; `--role` defaults to `view`. `pair --json` prints one JSON
+  object on stdout only (`code`, `role`, `name`, `expiresAt`, `validFor`, `target`: `native` or
+  `container`, the server that made the code), no link, QR or ANSI; errors go to stderr as before and
+  never carry the code. It is what the desktop app runs to pair itself: listed in `termote help`, never in
+  the agent guide (`TestAgentGuideHasNoPairJSON`). `GET /pair[?code=]` only
   shows a script-free form; `POST /pair` (urlencoded, 8 KB) is checked like `/login`
   (`isCrossSiteLogin`, `writeGuard`'s `loginPath || pairPath`), with no code waiting → 401 at once
   and not counted, wrong codes counted by a limiter of its own (5/min per IP, 20/min per /64, so a
@@ -332,7 +336,10 @@ Part of the [security invariants](README.md): who gets in and as what: config, s
   `authMachine`. Any process of the same OS user can open it, so signing it in by connection would let
   an agent approve its own grants, proposals and dialogs; the app instead pairs once as a full device
   (`termote pair --role full --name Desktop --expires never`, redeemed on the pair page over the
-  socket), which `canGrant` takes as it takes any full device (`TestDesktopSocketRouteTable`).
+  socket), which `canGrant` takes as it takes any full device (`TestDesktopSocketRouteTable`). The app
+  runs that command itself (`--json`), as the same OS user, on a target's first run (Desktop device
+  cookie in [desktop](desktop.md)): nothing signs in by connection, and the code goes through `/pair`
+  like a typed one.
   `hostGuard` takes `termote.desktop` there only (TCP, the CLI's socket and the bridge refuse it, even
   when `--allow-host` names it) and refuses `termote.local-socket` there; `writeGuard`,
   `crossSiteRejection` and the stream checks are unchanged, so the app's proxy sends what a

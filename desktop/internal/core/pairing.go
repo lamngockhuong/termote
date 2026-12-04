@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log"
 	"net/http"
 	"net/url"
 	"os"
@@ -259,20 +260,27 @@ func (b *Backend) GetJSON(ctx context.Context, path string, v any) (int, error) 
 	return res.StatusCode, json.NewDecoder(io.LimitReader(res.Body, 32<<20)).Decode(v)
 }
 
-// signinRequest is what the PWA's sign-in screen posts: a pairing code, or
-// a username and password.
+// signinRequest is what the PWA's sign-in screen posts: a pairing code, a
+// username and password, or auto (pair automatically; user marks a press
+// of the user's).
 type signinRequest struct {
 	Code     string `json:"code"`
 	Name     string `json:"name"`
 	Username string `json:"username"`
 	Password string `json:"password"`
+	Auto     bool   `json:"auto"`
+	User     bool   `json:"user"`
 }
 
 // signinAnswer: ok, or why not (wrong, busy, conflict, unavailable,
-// unreachable, failed).
+// unreachable, failed, and the auto_* reasons of automatic pairing), with
+// the CLI's refusal for auto_refused, and the target's name for a failed
+// automatic attempt.
 type signinAnswer struct {
-	OK    bool   `json:"ok"`
-	Error string `json:"error,omitempty"`
+	OK      bool   `json:"ok"`
+	Error   string `json:"error,omitempty"`
+	Message string `json:"message,omitempty"`
+	Target  string `json:"target,omitempty"`
 }
 
 // maxSigninBody bounds the sign-in request (the server's maxLoginBody).
@@ -337,7 +345,8 @@ func (p *Proxy) serveSignin(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusBadRequest, "bad request")
 		return
 	}
-	if in.Code == "" && in.Username == "" {
+	manual := in.Code != "" || in.Username != ""
+	if in.Auto == manual || in.User && !in.Auto {
 		writeJSONError(w, http.StatusBadRequest, "bad request")
 		return
 	}
@@ -346,11 +355,40 @@ func (p *Proxy) serveSignin(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, signinAnswer{Error: "unreachable"})
 		return
 	}
-	ans := b.signin(r.Context(), in)
-	if ans.OK && p.OnSignedIn != nil {
-		p.OnSignedIn()
+	var ans signinAnswer
+	if in.Auto {
+		ans = p.autoSignin(r, b, in.User)
+		if !ans.OK {
+			ans.Target = b.Target.Label
+		}
+	} else {
+		ans = b.signin(r.Context(), in)
+	}
+	if ans.OK {
+		if p.Settings != nil {
+			if err := p.Settings.MarkSignedIn(b.Target); err != nil {
+				log.Printf("cannot keep that the app signed in: %v", err)
+			}
+		}
+		if p.OnSignedIn != nil {
+			p.OnSignedIn()
+		}
 	}
 	writeJSON(w, ans)
+}
+
+// autoSignin pairs the app automatically: on a target it never signed in
+// to, or when the user asked (user). Once it signed in there, a page that
+// shows the sign-in screen again gets auto_signed_out: a sign-out or a
+// revoke keeps its effect until the user presses "Pair automatically".
+func (p *Proxy) autoSignin(r *http.Request, b *Backend, user bool) signinAnswer {
+	if p.AutoPair == nil {
+		return signinAnswer{Error: "failed"}
+	}
+	if !user && p.Settings != nil && p.Settings.SignedIn(b.Target) {
+		return signinAnswer{Error: "auto_signed_out"}
+	}
+	return p.AutoPair.Pair(r.Context(), b, user)
 }
 
 // errNoBackend: no target is chosen yet.

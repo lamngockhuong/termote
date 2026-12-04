@@ -9,8 +9,14 @@ The server runs as usual, best without a TCP port at all:
 
 ```sh
 termote start --web=false
-termote pair --role full --name Desktop --expires never   # type the code into the app
 ```
+
+On its first run against a server the app pairs itself as a full device: it runs that server's own
+`termote pair --json --role full --name Desktop --expires never` and redeems the code, so no code is typed.
+After a sign-out or a revoke it does not pair again on its own: its sign-in page offers "Pair automatically",
+above the manual form (a code from `termote pair --role full --name Desktop --expires never`, or the
+password). A termote older than 2.38.0 has no `desktop-link`: the app names it as too old and says how to
+update it.
 
 ## System libraries
 

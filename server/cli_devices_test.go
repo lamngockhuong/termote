@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"net"
 	"net/http"
@@ -88,6 +89,51 @@ func TestPairAndDevices(t *testing.T) {
 	}
 	if _, out, _ = runDevCLI(tc, "devices"); strings.Contains(out, "Phone") || !strings.Contains(out, "Laptop") {
 		t.Errorf("list after revoke:\n%s", out)
+	}
+}
+
+// pair --json prints one JSON object and nothing else: the code, the role,
+// the name, when the code expires, how long the device stays, and which
+// server made it; nothing goes to stderr, and the code pairs.
+func TestPairJSON(t *testing.T) {
+	h, _, _, _ := newDeviceServer(t)
+	port := listen(t, h)
+	tc := newTestCLI(t, "linux")
+	tc.saveConfig(savedConfig{Port: port, Password: "secret"})
+	code, out, errOut := runDevCLI(tc, "pair", "--json", "--role", "full", "--name", "Desktop", "--expires", "never")
+	if code != 0 || errOut != "" {
+		t.Fatalf("pair --json: %d\n%s", code, errOut)
+	}
+	if strings.Count(out, "\n") != 1 || strings.ContainsAny(out, "\x1b█") || strings.Contains(out, "http") {
+		t.Fatalf("pair --json printed more than one JSON line:\n%s", out)
+	}
+	var got pairJSON
+	if err := json.Unmarshal([]byte(out), &got); err != nil {
+		t.Fatalf("not JSON: %v\n%s", err, out)
+	}
+	if !shownPairCodeRe.MatchString(got.Code) || got.Role != "full" || got.Name != "Desktop" || got.ValidFor != 0 ||
+		got.Target != "native" || got.ExpiresAt.IsZero() {
+		t.Fatalf("pair --json answer: %+v", got)
+	}
+	if rec := postPair(h, url.Values{"code": {got.Code}}, nil); deviceCookieOf(rec) == nil {
+		t.Fatalf("the code did not pair: %d %s", rec.Code, rec.Body)
+	}
+	// The default validity is told in seconds.
+	if code, out, _ = runDevCLI(tc, "pair", "--json"); code != 0 || json.Unmarshal([]byte(out), &got) != nil ||
+		got.Role != "view" || got.ValidFor != 30*24*3600 {
+		t.Fatalf("pair --json with defaults: %d %+v", code, got)
+	}
+
+	// The container's code says so: it works only on the container.
+	tc.saveConfig(savedConfig{Port: 1, Password: "native-pass", Container: &containerConfig{Port: port, Password: "secret"}})
+	if code, out, errOut = runDevCLI(tc, "pair", "--json"); code != 0 || json.Unmarshal([]byte(out), &got) != nil || got.Target != "container" {
+		t.Fatalf("pair --json on the container: %d %s %s", code, out, errOut)
+	}
+
+	// A failure says why on stderr and prints nothing on stdout.
+	tc.saveConfig(savedConfig{Port: port, NoAuth: true})
+	if code, out, errOut = runDevCLI(tc, "pair", "--json"); code != 1 || out != "" || !strings.Contains(errOut, "--no-auth") {
+		t.Errorf("pair --json without auth: %d %q %q", code, out, errOut)
 	}
 }
 

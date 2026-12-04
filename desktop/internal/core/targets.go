@@ -6,7 +6,9 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
+	"sync"
 	"unicode/utf16"
 )
 
@@ -120,9 +122,61 @@ func validDistro(name string) bool {
 	return true
 }
 
-// Settings is what the app keeps in its config dir: the chosen target.
+// Settings is what the app keeps in its config dir: the chosen target, and
+// the targets the app has signed in to once (automatic pairing runs on a
+// target's first run only, so a sign-out or a revoke keeps its effect).
 type Settings struct {
-	Target string `json:"target"`
+	Target   string   `json:"target"`
+	SignedIn []string `json:"signedIn,omitempty"`
+}
+
+// SettingsStore reads and writes the settings in dir, one change at a time.
+type SettingsStore struct {
+	mu  sync.Mutex
+	dir string
+}
+
+// NewSettingsStore returns the store of the settings in dir.
+func NewSettingsStore(dir string) *SettingsStore { return &SettingsStore{dir: dir} }
+
+// Load reads the settings.
+func (s *SettingsStore) Load() Settings {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return LoadSettings(s.dir)
+}
+
+// SetTarget saves id as the chosen target.
+func (s *SettingsStore) SetTarget(id string) error {
+	return s.change(func(st *Settings) { st.Target = id })
+}
+
+// MarkSignedIn keeps that the app signed in to t; it is never cleared.
+func (s *SettingsStore) MarkSignedIn(t Target) error {
+	return s.change(func(st *Settings) {
+		if !slices.Contains(st.SignedIn, t.ID) {
+			st.SignedIn = append(st.SignedIn, t.ID)
+		}
+	})
+}
+
+// SignedIn reports whether the app signed in to t before: kept in the
+// settings, or, from a version before they kept it, a cookie file of t's
+// (written only when the server set or cleared a cookie of a sign-in).
+func (s *SettingsStore) SignedIn(t Target) bool {
+	if slices.Contains(s.Load().SignedIn, t.ID) {
+		return true
+	}
+	_, err := os.Stat(CookiePath(s.dir, t))
+	return err == nil
+}
+
+func (s *SettingsStore) change(fn func(*Settings)) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	st := LoadSettings(s.dir)
+	fn(&st)
+	return SaveSettings(s.dir, st)
 }
 
 // ConfigDir is the app's own dir: <user config dir>/termote-desktop, on
@@ -157,7 +211,7 @@ func LoadSettings(dir string) Settings {
 
 // SaveSettings writes s in dir.
 func SaveSettings(dir string, s Settings) error {
-	b, _ := json.Marshal(s) // a string: it cannot fail
+	b, _ := json.Marshal(s) // strings: it cannot fail
 	return writePrivate(filepath.Join(dir, "settings.json"), b)
 }
 

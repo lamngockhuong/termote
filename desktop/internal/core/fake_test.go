@@ -54,6 +54,17 @@ func runFakeLink(mode string) {
 		os.Exit(0)
 	case "quiet-fail":
 		os.Exit(3)
+	case "old", "old-newer":
+		// A termote without desktop-link: its whole help on stdout (about
+		// 11 KB, more than a Windows pipe holds), then the refusal on
+		// stderr, as server/cli.go does.
+		v := map[string]string{"old": "2.37.0", "old-newer": "2.39.0"}[mode]
+		fmt.Println("Termote v" + v + " - Terminal + Remote")
+		for range 200 {
+			fmt.Println("  start [options]      Save the options, register the service and start it")
+		}
+		fmt.Fprintln(os.Stderr, "[ERROR] unknown command: desktop-link")
+		os.Exit(2)
 	case "hang":
 		// Serves, and does not end when its session does.
 		fmt.Print(linkGreeting + "9.9.9\n")
@@ -69,7 +80,11 @@ func runFakeLink(mode string) {
 		time.Sleep(time.Minute)
 		os.Exit(0)
 	}
-	fmt.Print(linkGreeting + "9.9.9\n")
+	version := "9.9.9"
+	if mode == "v2.38" {
+		version = "2.38.0"
+	}
+	fmt.Print(linkGreeting + version + "\n")
 	cfg := yamux.DefaultConfig()
 	cfg.LogOutput = io.Discard
 	sess, err := yamux.Server(stdio{}, cfg)
@@ -198,6 +213,11 @@ func fakeServer() http.Handler {
 			}
 			http.SetCookie(w, &http.Cookie{Name: "termote_dev", Value: "dev1", Path: "/", MaxAge: 3600, HttpOnly: true})
 			http.Redirect(w, r, "/", http.StatusSeeOther)
+		case "AAAAA-11111":
+			http.SetCookie(w, &http.Cookie{Name: "termote_dev", Value: "auto1", Path: "/", MaxAge: 3600, HttpOnly: true})
+			http.Redirect(w, r, "/", http.StatusSeeOther)
+		case "CCCCC-11111":
+			w.WriteHeader(http.StatusConflict)
 		case "BUSY":
 			w.WriteHeader(http.StatusTooManyRequests)
 		case "CONFLICT":

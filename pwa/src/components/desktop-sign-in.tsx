@@ -1,7 +1,17 @@
-import { type FormEvent, useId, useState } from 'react'
+import {
+  type FormEvent,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react'
 import { useT } from '../i18n/i18n-context'
 import {
+  type AutoSignInFailure,
+  desktopAutoSignIn,
   desktopSignIn,
+  isSignInError,
   PAIR_COMMAND,
   type SignInError,
   signInNext,
@@ -11,8 +21,11 @@ import { Button } from './ui/button'
 const INPUT =
   'h-9 w-full min-w-0 rounded-control border border-border bg-bg px-2.5 text-sm text-fg outline-none placeholder:text-fg-subtle focus:border-accent pointer-coarse:h-touch'
 
-// The desktop app's sign-in screen, at /login and /pair (utils/desktop-signin.ts):
-// a pairing code from the target, or the password.
+// The desktop app's sign-in screen, at /login and /pair (utils/desktop-signin.ts).
+// It first has the app pair itself (Go runs the target's own CLI, on a
+// target's first run only); when that fails, or the app was signed out, it
+// says why and offers "Pair automatically" above the manual form: a pairing
+// code from the target, or the password.
 export function DesktopSignIn({
   go = (url: string) => window.location.assign(url),
 }: {
@@ -26,6 +39,8 @@ export function DesktopSignIn({
   const [secret, setSecret] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<SignInError | null>(null)
+  const [pairing, setPairing] = useState(true)
+  const [autoFail, setAutoFail] = useState<AutoSignInFailure | null>(null)
   const errorId = useId()
   const codeId = useId()
   const userId = useId()
@@ -49,6 +64,38 @@ export function DesktopSignIn({
     go(signInNext(window.location.search))
   }
 
+  // The latest go, so pairAuto stays the same across renders (the default
+  // go is a new function each time)
+  const goRef = useRef(go)
+  goRef.current = go
+  const pairAuto = useCallback(async (user: boolean) => {
+    setPairing(true)
+    setError(null)
+    const fail = await desktopAutoSignIn(user)
+    if (!fail) {
+      goRef.current(signInNext(window.location.search))
+      return
+    }
+    setAutoFail(fail)
+    setPairing(false)
+  }, [])
+
+  // Once, when the screen opens: Go decides whether it may pair now
+  const started = useRef(false)
+  useEffect(() => {
+    if (started.current) return
+    started.current = true
+    void pairAuto(false)
+  }, [pairAuto])
+
+  const autoReason = (f: AutoSignInFailure) =>
+    isSignInError(f.error)
+      ? t(`desktop.signIn.error.${f.error}`)
+      : t(`desktop.signIn.auto.error.${f.error}`, {
+          target: f.target ?? '',
+          message: f.message ?? '',
+        })
+
   const switchMode = () => {
     setPassword((p) => !p)
     setError(null)
@@ -64,6 +111,40 @@ export function DesktopSignIn({
         <h1 className="m-0 text-lg font-semibold">
           {t('desktop.signIn.title')}
         </h1>
+        {pairing && !autoFail ? (
+          <p role="status" className="m-0 text-sm text-fg-muted">
+            {t('desktop.signIn.auto.running')}
+          </p>
+        ) : (
+          <>
+            {autoFail && (
+              <p role="status" className="m-0 text-sm text-fg">
+                {autoReason(autoFail)}
+              </p>
+            )}
+            <Button
+              type="button"
+              variant="primary"
+              disabled={pairing}
+              onClick={() => void pairAuto(true)}
+            >
+              {pairing
+                ? t('desktop.signIn.auto.running')
+                : t('desktop.signIn.auto.button')}
+            </Button>
+            <p className="m-0 text-sm text-fg-muted">
+              {t('desktop.signIn.auto.manual')}
+            </p>
+            {manualForm()}
+          </>
+        )}
+      </form>
+    </main>
+  )
+
+  function manualForm() {
+    return (
+      <>
         {password ? (
           <>
             <p className="m-0 text-sm text-fg-muted">
@@ -132,11 +213,11 @@ export function DesktopSignIn({
               ? t('desktop.signIn.useCode')
               : t('desktop.signIn.usePassword')}
           </button>
-          <Button type="submit" variant="primary" disabled={busy}>
+          <Button type="submit" disabled={busy}>
             {busy ? t('desktop.signIn.busy') : t('desktop.signIn.submit')}
           </Button>
         </div>
-      </form>
-    </main>
-  )
+      </>
+    )
+  }
 }

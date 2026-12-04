@@ -55,9 +55,10 @@ func main() {
 	}
 	origin := core.AppOrigin()
 	d := &desktop{
-		dir:     dir,
-		targets: core.ListTargets(os.Getenv(binEnv)),
-		proxy:   core.NewProxy(core.NewToken(), origin, core.NewPolicies(files, origin)),
+		dir:      dir,
+		settings: core.NewSettingsStore(dir),
+		targets:  core.ListTargets(os.Getenv(binEnv)),
+		proxy:    core.NewProxy(core.NewToken(), origin, core.NewPolicies(files, origin)),
 	}
 	d.run(files)
 }
@@ -70,6 +71,7 @@ type desktop struct {
 	notifier *notifications.NotificationService
 	toasts   *osThread
 	dir      string
+	settings *core.SettingsStore
 	targets  []core.Target
 
 	mu      sync.Mutex
@@ -91,6 +93,8 @@ type desktop struct {
 
 func (d *desktop) run(files fs.FS) {
 	d.proxy.Save = d.askSavePath
+	d.proxy.Settings = d.settings
+	d.proxy.AutoPair = core.NewAutoPairer(core.RunCommand)
 	d.proxy.OnSignedIn = func() {
 		d.feed.Wake()
 		go d.refresh()
@@ -117,7 +121,7 @@ func (d *desktop) run(files fs.FS) {
 	})
 	d.app.HandleStream(core.StreamName, func(c *application.StreamConn) { d.proxy.ServeStream(c) })
 
-	saved := core.LoadSettings(d.dir)
+	saved := d.settings.Load()
 	pick := saved.Target == "" && len(d.targets) > 1
 	tray := useTray(runtime.GOOS, statusNotifierHost)
 	d.menuBar = d.menu(tray)
@@ -187,7 +191,7 @@ func (d *desktop) current() *core.Backend {
 // setTarget makes t the target: its own link and cookies, saved as the
 // choice. reload sends the window to the app's start again.
 func (d *desktop) setTarget(t core.Target, reload bool) {
-	if err := core.SaveSettings(d.dir, core.Settings{Target: t.ID}); err != nil {
+	if err := d.settings.SetTarget(t.ID); err != nil {
 		log.Printf("cannot save the target: %v", err)
 	}
 	b := core.NewBackend(t, core.NewLink(t.Command("desktop-link"), nil), core.OpenCookieStore(core.CookiePath(d.dir, t)))
@@ -242,7 +246,7 @@ func (d *desktop) check(ctx context.Context) error {
 	info := core.OfflineInfo{Target: b.Target.Label}
 	var le *core.LinkError
 	if errors.As(err, &le) {
-		info.Missing, info.Message = le.Missing, le.Message
+		info.Missing, info.Old, info.Version, info.Message = le.Missing, le.Old, le.Version, le.Message
 	} else if err != nil {
 		info.Message = err.Error()
 	}

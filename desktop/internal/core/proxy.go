@@ -68,6 +68,10 @@ type Proxy struct {
 	Save func(name string) (string, error)
 	// Prefs keeps what the page tells of its notification choices.
 	Prefs *Prefs
+	// AutoPair pairs the app automatically (nil: never).
+	AutoPair *AutoPairer
+	// Settings keeps the targets the app signed in to (nil: none kept).
+	Settings *SettingsStore
 	// OnSignedIn runs after the app signed in (the event feed starts
 	// again with the new cookie).
 	OnSignedIn func()
@@ -262,8 +266,15 @@ func isPageRoute(p string) bool {
 type OfflineInfo struct {
 	Target  string
 	Missing bool
+	// Old: the target's termote (Version) predates desktop-link.
+	Old     bool
+	Version string
 	Message string
 }
+
+// signedUpdateVersion is the first termote whose update checks the
+// release's signature: an older one is told to run the installer instead.
+const signedUpdateVersion = "1.10.0"
 
 // servePage answers the offline page and its retry: GET only, and neither
 // carries anything of the target.
@@ -303,8 +314,11 @@ func (p *Proxy) retryDue() bool {
 // it is escaped.
 func offlinePage(info OfflineInfo) string {
 	what := "Termote is not running on " + info.Target + "."
-	if info.Missing {
+	switch {
+	case info.Missing:
 		what = "Termote is not installed on " + info.Target + "."
+	case info.Old:
+		what = "Termote on " + info.Target + " (v" + info.Version + ") is older than " + linkFirstVersion + ", which the desktop app needs."
 	}
 	var b strings.Builder
 	b.WriteString(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Termote</title>`)
@@ -313,10 +327,18 @@ func offlinePage(info OfflineInfo) string {
 		`pre{background:#222;padding:.75rem 1rem;border-radius:6px;white-space:pre-wrap}a{color:#7cc4ff}` +
 		`@media (prefers-color-scheme:light){body{background:#fafafa;color:#222}code,pre{background:#eee;color:#111}a{color:#0a58ca}}</style>`)
 	b.WriteString(`</head><body><main><h1>` + html.EscapeString(what) + `</h1>`)
-	if info.Missing {
+	switch {
+	case info.Missing:
 		b.WriteString(`<p>Install it, then start it without a web port:</p><pre>curl -fsSL https://termote.ohnice.app/install.sh | sh` +
 			"\ntermote start --web=false</pre>")
-	} else {
+	case info.Old && versionBefore(info.Version, signedUpdateVersion):
+		// Its own update checks no release signature: the installer does.
+		b.WriteString(`<p>Update it with the installer, then start it again:</p><pre>curl -fsSL https://termote.ohnice.app/install.sh | sh` +
+			"\ntermote restart</pre>")
+	case info.Old:
+		b.WriteString(`<p>Update it there:</p><pre>termote update</pre>` +
+			`<p>Installed with Homebrew:</p><pre>brew upgrade termote &amp;&amp; termote restart</pre>`)
+	default:
 		b.WriteString(`<p>Start it there (without a web port, the desktop app needs none):</p><pre>termote start --web=false</pre>`)
 	}
 	if info.Message != "" {

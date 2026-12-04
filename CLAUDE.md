@@ -201,7 +201,8 @@ agents <cmd>         The agents in the panes, for an orchestrator agent (native 
                      (its questions for the user, answered or dismissed in the PWA, server/ask_store.go)
 skills <cmd>         The embedded orchestrator skill for Claude Code and Codex: install, uninstall [--agent], status
                      (the same skill ships as the termote-plugins marketplace, scripts/termote-plugins.sh)
-pair [options]       Make a one-time code (5 min) that signs a new device in; --role <view|full> (default view), --name <name>, --expires <12h|7d|2w|never> (default 30d)
+pair [options]       Make a one-time code (5 min) that signs a new device in; --role <view|full> (default view), --name <name>, --expires <12h|7d|2w|never> (default 30d),
+                     --json (one JSON object, what the desktop app runs to pair itself; never by hand)
 devices              List the paired devices; `devices revoke <id>` signs one out with every device it paired
 signins              List the browsers signed in with the password; `signins revoke <id>|--all` signs them out
 version              Show version

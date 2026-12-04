@@ -554,8 +554,15 @@ listed in the signed `checksums.txt`; the installers and `termote update` do not
 
 ```bash
 termote start --web=false                                  # optional: no TCP port
-termote pair --role full --name Desktop --expires never    # type the code into the app
 ```
+
+- On its first run against a server, the app pairs itself as a full device: it runs that server's
+  `termote pair --json --role full --name Desktop --expires never` (one JSON object on stdout: `code`,
+  `role`, `name`, `expiresAt`, `validFor`, `target`) and redeems the code. After a sign-out or a revoke it
+  waits for its "Pair automatically" button; the manual form (a code from
+  `termote pair --role full --name Desktop --expires never`, or the password) stays as the fallback.
+- A termote older than 2.38.0 has no `desktop-link`: the app names it as too old, with its version, and
+  shows `termote update` (below 1.10.0, the installer).
 
 - It runs the `termote` on `PATH` (then where the installer or Homebrew puts it); `TERMOTE_DESKTOP_TERMOTE`
   names another. On Windows its target picker also lists WSL distros (`wsl.exe -d <distro>`, in a login shell), each paired on its own.

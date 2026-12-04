@@ -75,6 +75,9 @@ type ServerStatus struct {
 	LAN        bool   `json:"lan"`
 	Tailscale  string `json:"tailscale"`
 	Cloudflare string `json:"cloudflare"`
+	// Supervisor names the service installed for the native server, ""
+	// without one.
+	Supervisor string `json:"supervisor"`
 }
 
 // healthy reports a server that answers its health check.
