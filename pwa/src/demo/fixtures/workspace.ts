@@ -40,6 +40,7 @@ export const DEMO_CAPS: MuxSnapshot['caps'] = {
   recentGroups: true,
   tasks: true,
   userTasks: true,
+  muxUpdate: true,
 }
 
 // The size a pane's terminal is drawn at: the recorded Claude Code screens

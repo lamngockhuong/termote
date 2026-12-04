@@ -326,6 +326,18 @@ describe('router', () => {
     }
   })
 
+  it("answers the backend's update as a current Herdr, nothing to run", async () => {
+    const { status, body } = await call('GET', '/mux-update')
+    expect(status).toBe(200)
+    expect(body).toMatchObject({
+      backend: 'herdr',
+      newer: false,
+      action: 'none',
+      warnings: [],
+    })
+    expect(body.version).toBe(body.latest)
+  })
+
   it('reports an unhandled request and answers 501', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     const { status } = await call('GET', '/nothing-here')
