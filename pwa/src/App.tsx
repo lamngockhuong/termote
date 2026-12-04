@@ -179,6 +179,7 @@ import {
   parseScreenLink,
 } from './utils/deep-link'
 import { isDesktop } from './utils/desktop'
+import { APP_UPDATE_CODES, startAppUpdate } from './utils/desktop-update'
 import { signOutPage } from './utils/files-persist'
 import { isFocusWindow } from './utils/focus-mode'
 import { visibleGroups, visibleSessions } from './utils/hidden-workspaces'
@@ -2512,6 +2513,13 @@ export default function App({
               name: 'task:termote:update',
             })
           } catch (err) {
+            // The desktop app runs it itself where no tab can type it
+            if (
+              err instanceof RequestError &&
+              APP_UPDATE_CODES.has(err.code) &&
+              (await startAppUpdate())
+            )
+              return undefined
             // The update already runs: its tab, as a new one would be
             if (!(err instanceof RequestError && err.code === 'task_running'))
               // Said in Settings, over which a toast would not show

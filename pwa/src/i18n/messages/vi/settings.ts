@@ -346,6 +346,10 @@ export default {
   'settings.updates.howUnknown': 'Hãy cập nhật theo đúng cách bạn đã cài.',
   'settings.updates.failed':
     'Không kết nối được GitHub để kiểm tra bản cập nhật.',
+  'settings.updates.failedDesktop':
+    'termote không kiểm tra được bản cập nhật. Hãy thử lại sau.',
+  'settings.updates.tooOld':
+    'Bản termote này quá cũ để kiểm tra cập nhật từ ứng dụng. Cứ cập nhật: lệnh cập nhật sẽ báo nếu đã là bản mới nhất.',
   'settings.updates.checkingFor': 'Đang kiểm tra bản cập nhật…',
   'settings.updates.available': 'Đã có phiên bản {version}.',
   'settings.updates.newest': 'Bạn đang dùng phiên bản mới nhất.',

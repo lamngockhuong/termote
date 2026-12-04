@@ -9,6 +9,7 @@ let mockState: {
   latest: LatestRelease | null
   checking: boolean
   failed: boolean
+  tooOld: boolean
 }
 
 vi.mock('../hooks/use-update-check', async (importOriginal) => {
@@ -48,7 +49,7 @@ describe('UpdatesSection', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     localStorage.clear()
-    mockState = { latest: null, checking: false, failed: false }
+    mockState = { latest: null, checking: false, failed: false, tooOld: false }
   })
 
   it('checks when shown, and again (forced) from the button', () => {
@@ -243,6 +244,30 @@ describe('UpdatesSection', () => {
     expect(screen.getByRole('status')).toHaveTextContent(
       'Could not reach GitHub to check for updates.',
     )
+  })
+
+  it('says the desktop app could not check', () => {
+    vi.stubEnv('MODE', 'desktop')
+    mockState.failed = true
+    renderSection()
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'termote could not check for updates.',
+    )
+    vi.unstubAllEnvs()
+  })
+
+  // A 2.38.x termote has no update --check: it is updated all the same
+  it('offers the update to a termote too old for the check', () => {
+    mockState.tooOld = true
+    const onRunUpdate = vi.fn(() => Promise.resolve(undefined))
+    renderSection({ onRunUpdate })
+    expect(
+      screen.getByText(/This termote is too old to check for updates/),
+    ).toBeInTheDocument()
+    expect(screen.getByText('termote update')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Run in a new tab/ }))
+    expect(onRunUpdate).toHaveBeenCalledTimes(1)
+    expect(screen.queryByText(/Release notes/)).not.toBeInTheDocument()
   })
 
   it('offers the reload when this page is older than the server', () => {

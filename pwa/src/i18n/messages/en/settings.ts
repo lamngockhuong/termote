@@ -348,6 +348,10 @@ export default {
     'This server runs from a git checkout: pull, rebuild and restart it there.',
   'settings.updates.howUnknown': 'Update it the way it was installed.',
   'settings.updates.failed': 'Could not reach GitHub to check for updates.',
+  'settings.updates.failedDesktop':
+    'termote could not check for updates. Check again later.',
+  'settings.updates.tooOld':
+    'This termote is too old to check for updates from the app. Update it: the update says when it is already on the newest release.',
   'settings.updates.checkingFor': 'Checking for updates…',
   'settings.updates.available': 'Version {version} is available.',
   'settings.updates.newest': 'You are on the newest version.',

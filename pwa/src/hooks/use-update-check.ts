@@ -13,6 +13,20 @@ export const RETRY_GAP = 10 * 60 * 1000
 
 const STABLE_TAG = /^v\d+\.\d+\.\d+$/
 
+// The desktop app's check: its Go side runs `termote update --check --json`
+// on its target (desktop/internal/core/release.go), which applies update's
+// own rules; the page reaches only the app.
+export const DESKTOP_CHECK_PATH = '/desktop/update-check'
+const RELEASE_PAGE = 'https://github.com/lamngockhuong/termote/releases/tag/v'
+const VERSION = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/
+
+interface DesktopCheck {
+  latest?: string
+  checkedAt?: number
+  tooOld?: boolean
+  failed?: boolean
+}
+
 // The newest stable release on GitHub. Whether it is an update is decided
 // against the server's version at each read, never cached: the server may
 // have been updated since (to that very release).
@@ -103,6 +117,9 @@ interface UpdateCheckState {
   latest: LatestRelease | null
   checking: boolean
   failed: boolean
+  // The desktop app's target runs a termote without `update --check`
+  // (2.38.x): it is updated without knowing the newest release
+  tooOld: boolean
 }
 
 // One state for every user of the hook (the header's menu, Settings), read
@@ -113,7 +130,12 @@ let failedAt = 0
 const listeners = new Set<() => void>()
 
 function snapshot(): UpdateCheckState {
-  state ??= { latest: readCache(), checking: false, failed: false }
+  state ??= {
+    latest: isDesktop() ? null : readCache(),
+    checking: false,
+    failed: false,
+    tooOld: false,
+  }
   return state
 }
 
@@ -158,12 +180,47 @@ async function fetchLatest() {
   }
 }
 
+// Asks the desktop app, which keeps its answer (an hour, ten minutes after
+// a failure; a forced check at most every 30 s)
+async function fetchDesktop(force: boolean) {
+  setState({ checking: true })
+  try {
+    const res = await fetch(DESKTOP_CHECK_PATH + (force ? '?force=1' : ''))
+    if (!res.ok) throw new Error(`desktop check: ${res.status}`)
+    const data = (await res.json()) as DesktopCheck
+    if (data.tooOld) {
+      setState({ latest: null, checking: false, failed: false, tooOld: true })
+      return
+    }
+    if (data.failed || !data.latest || !VERSION.test(data.latest))
+      throw new Error('no answer')
+    setState({
+      latest: {
+        version: data.latest,
+        url: RELEASE_PAGE + data.latest,
+        checkedAt: data.checkedAt ?? Date.now(),
+      },
+      checking: false,
+      failed: false,
+      tooOld: false,
+    })
+  } catch {
+    setState({ checking: false, failed: true, tooOld: false })
+  } finally {
+    inflight = null
+  }
+}
+
 // Asks GitHub unless a result younger than an hour is kept, or the last ask
 // failed within RETRY_GAP (force: always). A check already running is shared.
-// The desktop app never asks: its page may reach only the app.
+// The desktop app's page may reach only the app: it asks the app, which
+// keeps the answer itself.
 async function check(force = false): Promise<void> {
-  if (isDesktop()) return
   if (inflight) return inflight
+  if (isDesktop()) {
+    inflight = fetchDesktop(force)
+    return inflight
+  }
   if (!force) {
     const cached = readCache()
     if (cached) {

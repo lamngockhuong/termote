@@ -7,6 +7,7 @@ import type { MessageKey } from '../i18n/messages/en'
 import { APP_INFO } from '../utils/app-info'
 import type { ServerInfo } from '../utils/app-update'
 import { writeClipboard } from '../utils/copy-text'
+import { isDesktop } from '../utils/desktop'
 import { formatAgo } from '../utils/format-ago'
 import { StarPromptCard } from './star-prompt-card'
 import { Button, FOCUS_RING } from './ui/button'
@@ -60,7 +61,7 @@ export function UpdatesSection({
   onRunUpdate,
 }: Props) {
   const { t } = useT()
-  const { latest, checking, failed, check } = useUpdateCheck()
+  const { latest, checking, failed, tooOld, check } = useUpdateCheck()
   const [copied, setCopied] = useState(false)
   const [starting, setStarting] = useState(false)
   const [runError, setRunError] = useState('')
@@ -109,8 +110,16 @@ export function UpdatesSection({
     }
   }
 
+  // A termote too old for the desktop app's check is still updated: the
+  // update itself says when it is already on the newest release
+  const showHow = hasUpdate || tooOld
+
   let status: string
-  if (failed) status = t('settings.updates.failed')
+  if (failed)
+    status = isDesktop()
+      ? t('settings.updates.failedDesktop')
+      : t('settings.updates.failed')
+  else if (tooOld) status = t('settings.updates.tooOld')
   else if (!latest) status = checking ? t('settings.updates.checkingFor') : ''
   else if (hasUpdate)
     status = t('settings.updates.available', { version: latest.version })
@@ -179,7 +188,7 @@ export function UpdatesSection({
         {status}
       </p>
 
-      {hasUpdate && latest && (
+      {showHow && (
         <div className="flex flex-col gap-2">
           <p className="m-0 text-[12px] text-fg-muted">{t(how.where)}</p>
           {command && (
@@ -221,14 +230,16 @@ export function UpdatesSection({
               )}
             </>
           )}
-          <a
-            href={latest.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={`self-start text-[13px] text-accent hover:underline ${FOCUS_RING}`}
-          >
-            {t('settings.updates.notes', { version: latest.version })}
-          </a>
+          {hasUpdate && latest && (
+            <a
+              href={latest.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`self-start text-[13px] text-accent hover:underline ${FOCUS_RING}`}
+            >
+              {t('settings.updates.notes', { version: latest.version })}
+            </a>
+          )}
         </div>
       )}
     </div>
