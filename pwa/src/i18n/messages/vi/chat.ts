@@ -54,6 +54,7 @@ export default {
   'chat.message.copyCode': 'Sao chép code',
   'chat.message.copyAnswer': 'Sao chép câu trả lời',
   'chat.message.copyMessage': 'Sao chép tin nhắn',
+  'chat.message.showMore': 'Xem thêm',
   'chat.message.shortened': '(đã rút gọn)',
   'chat.message.thinking': 'Suy nghĩ',
   'chat.message.compacted': 'Đã tóm tắt cuộc trò chuyện',

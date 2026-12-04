@@ -65,6 +65,7 @@ export default {
   'chat.message.copyCode': 'Copy code',
   'chat.message.copyAnswer': 'Copy answer',
   'chat.message.copyMessage': 'Copy message',
+  'chat.message.showMore': 'Show more',
   'chat.message.shortened': '(shortened)',
   'chat.message.thinking': 'Thinking',
   'chat.message.compacted': 'Conversation compacted',
