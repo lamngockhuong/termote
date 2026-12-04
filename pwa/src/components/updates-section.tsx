@@ -9,6 +9,7 @@ import type { ServerInfo } from '../utils/app-update'
 import { writeClipboard } from '../utils/copy-text'
 import { isDesktop } from '../utils/desktop'
 import { formatAgo } from '../utils/format-ago'
+import { MuxUpdateBlock } from './mux-update-block'
 import { StarPromptCard } from './star-prompt-card'
 import { Button, FOCUS_RING } from './ui/button'
 
@@ -54,6 +55,10 @@ interface Props {
   // onRunUpdate asks the desktop app to update its Termote (its native
   // dialog first) rather than opening a tab
   runInApp?: boolean
+  // The terminal backend's block (a full client of a server that reads its
+  // backend's install); onRun runs its update in a new tab, where a tab can
+  // run tasks
+  backend?: { onRun?: (name: string) => Promise<string | undefined> }
 }
 
 export function UpdatesSection({
@@ -63,6 +68,7 @@ export function UpdatesSection({
   onReload,
   onRunUpdate,
   runInApp = false,
+  backend,
 }: Props) {
   const { t } = useT()
   const { latest, checking, failed, tooOld, check } = useUpdateCheck()
@@ -253,6 +259,21 @@ export function UpdatesSection({
             </a>
           )}
         </div>
+      )}
+
+      {backend && (
+        <section
+          aria-labelledby="updates-backend-title"
+          className="flex flex-col gap-2 border-t border-border pt-3"
+        >
+          <h3
+            id="updates-backend-title"
+            className="m-0 text-[12px] font-medium text-fg-muted uppercase tracking-wide"
+          >
+            {t('settings.backend.title')}
+          </h3>
+          <MuxUpdateBlock onRun={backend.onRun} />
+        </section>
       )}
     </div>
   )

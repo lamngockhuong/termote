@@ -78,6 +78,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `pwa/src/hooks/use-update-check.ts`               | Newest stable release on GitHub (rule of `termote update`)     |
 | `pwa/src/utils/app-update.ts`                     | Server version vs this page, reload banner, SW skip waiting    |
 | `pwa/src/components/updates-section.tsx`          | Settings > Updates: running/newest version, update command     |
+| `pwa/src/components/mux-update-block.tsx`         | Settings > Updates: the terminal backend's version and update  |
 | `pwa/src/utils/star-prompt.ts`                    | Version this browser last ran; star prompt after an update     |
 | `pwa/src/components/star-prompt-card.tsx`         | Settings > Updates: the one-time Star on GitHub card           |
 | `pwa/src/hooks/use-gestures.ts`                   | Hammer.js gesture handling                                     |
@@ -522,6 +523,9 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/tasks_tools.go`                           | Other tools' tasks (Gradle, Cargo, just, ...) and their runner |
 | `server/tasks_tools_toml.go`                      | TOML size cap, pre-scan, typed decode, decode slots            |
 | `server/tasks_run.go`                             | `.../tasks/run`: per-task lock, tab reuse, the typed line      |
+| `server/mux_update.go`                            | The backend binary's install kind, its update argv or command  |
+| `server/mux_update_latest.go`                     | The backend's newer version (manifests, GitHub, brew), cached  |
+| `server/mux_update_route.go`                      | `GET /api/mux/mux-update`, guards, the `mux-update` task line  |
 | `server/tasks_run_state.go`                       | `/api/mux/tasks/runs/{id}`: running, exited, ended, gone       |
 | `server/tasks_shell.go`                           | `taskMux`, shells, quoting, the run's markers                  |
 | `server/mux_{tmux,herdr,zellij}_tasks.go`         | Each backend's task tab, idle shell, typing, text              |

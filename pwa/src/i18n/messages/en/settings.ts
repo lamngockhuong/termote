@@ -375,6 +375,59 @@ export default {
   'settings.updates.runAlready': 'An update is already running',
   'settings.updates.runFailed': 'Could not start the update: {message}',
   'settings.updates.notes': 'Release notes for v{version}',
+  // The terminal backend's update (components/mux-update-block.tsx)
+  'settings.backend.title': 'Terminal backend',
+  'settings.backend.version': '{name} {version}',
+  'settings.backend.noVersion': '{name}, version unknown',
+  'settings.backend.checking': 'Reading the terminal backend…',
+  'settings.backend.failed': 'Could not read the terminal backend.',
+  'settings.backend.newer': 'Version {version} is available.',
+  'settings.backend.current': 'This is the newest version.',
+  'settings.backend.how': 'Run in a terminal on the host:',
+  'settings.backend.release': 'Release page',
+  'settings.backend.run': 'Update {name} in a new tab',
+  'settings.backend.runStarted': 'Updating {name} in tab {tab}.',
+  'settings.backend.shellCannot':
+    "This tab's shell cannot run it: run the command above in a terminal.",
+  'settings.backend.kind.homebrew': 'Installed with Homebrew.',
+  'settings.backend.kind.herdr-installer': "Installed with Herdr's installer.",
+  'settings.backend.kind.hc-installer':
+    "Installed with herdr-core's installer.",
+  'settings.backend.kind.cargo': 'Installed with cargo.',
+  'settings.backend.kind.winget': 'Installed with winget.',
+  'settings.backend.kind.winget-machine':
+    'Installed with winget for every user.',
+  'settings.backend.kind.scoop': 'Installed with Scoop.',
+  'settings.backend.kind.scoop-global': 'Installed with Scoop for every user.',
+  'settings.backend.kind.choco': 'Installed with Chocolatey.',
+  'settings.backend.kind.psmux-setup': "Installed with psmux's setup.",
+  'settings.backend.kind.nix': 'Installed with Nix.',
+  'settings.backend.kind.mise': 'Installed with mise.',
+  'settings.backend.kind.snap': 'Installed as a snap.',
+  'settings.backend.kind.macports': 'Installed with MacPorts.',
+  'settings.backend.kind.apt': 'Installed with apt.',
+  'settings.backend.kind.dnf': 'Installed with dnf.',
+  'settings.backend.kind.zypper': 'Installed with zypper.',
+  'settings.backend.kind.pacman': 'Installed with pacman.',
+  'settings.backend.kind.apk': 'Installed with apk.',
+  'settings.backend.kind.container':
+    "It comes with the container's image: updating Termote and making the container again updates it.",
+  'settings.backend.kind.manual': 'Installed by hand.',
+  'settings.backend.kind.not-found': 'Not found on this machine.',
+  'settings.backend.warn.below_minimum':
+    'The newer release is older than Termote supports: keep this one.',
+  'settings.backend.warn.protocol_mismatch':
+    'Termote cannot reach the newer release yet: update Termote first.',
+  'settings.backend.warn.check_failed': 'Could not check for a newer version.',
+  'settings.backend.warn.pinned':
+    'Homebrew keeps this formula pinned: unpin it to update.',
+  'settings.backend.warn.brew_not_writable':
+    "Homebrew's folder is not this user's to change: run the command as its owner.",
+  'settings.backend.warn.elevated': "Run it in an administrator's terminal.",
+  'settings.backend.warn.ends_sessions':
+    "Stop psmux first: this ends every session, Termote's too.",
+  'settings.backend.warn.restart_backend':
+    'The running server is still {version}: it uses the new version once you restart it, which ends its sessions. Termote never restarts it.',
   'settings.star.prompt':
     'Updated to v{version}. If Termote helps you, a star on GitHub helps others find it.',
   'settings.star.link': 'Star on GitHub',

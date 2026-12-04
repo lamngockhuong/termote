@@ -133,6 +133,7 @@ import {
   onViewOnlyRefusal,
   RequestError,
   type ResumeWhere,
+  runMuxUpdate,
   runTermoteUpdate,
   type SetupRunRef,
   selectTab,
@@ -2547,6 +2548,60 @@ export default function App({
         }
       : undefined
 
+  // Settings' terminal backend: read by a full client of this server (a
+  // machine's backend is that machine's), and its update run like Termote's
+  // in a new tab where a tab runs tasks. A shell the task cannot type into
+  // leaves the command shown above the button to run by hand: the desktop
+  // app has no updater of its own for a backend.
+  const backendUpdate =
+    !readOnly && !currentMachine() && mux.caps.muxUpdate
+      ? {
+          onRun:
+            mux.caps.tasks && updatePaneId
+              ? async (name: string): Promise<string | undefined> => {
+                  let tabId: string | undefined
+                  let paneId: string | undefined
+                  let message: string
+                  try {
+                    ;({ tabId, paneId } = await runMuxUpdate(updatePaneId))
+                    message = t('settings.backend.runStarted', {
+                      name,
+                      tab: 'task:termote:mux-update',
+                    })
+                  } catch (err) {
+                    if (
+                      err instanceof RequestError &&
+                      APP_UPDATE_CODES.has(err.code)
+                    )
+                      return t('settings.backend.shellCannot')
+                    // An update (the backend's or Termote's) already runs:
+                    // its tab
+                    if (
+                      !(
+                        err instanceof RequestError &&
+                        err.code === 'task_running'
+                      )
+                    )
+                      return t('settings.updates.runFailed', {
+                        message:
+                          err instanceof RequestError
+                            ? serverErrorText(err, t)
+                            : t('tasks.runFailed'),
+                      })
+                    tabId = err.tabId
+                    message = t('settings.updates.runAlready')
+                  }
+                  setSettingsOpen(false)
+                  if (tabId)
+                    setUpdateTab({ tabId, paneId: paneId || undefined })
+                  void refreshSessions()
+                  notify(message, { variant: 'success' })
+                  return undefined
+                }
+              : undefined,
+        }
+      : undefined
+
   return (
     <div
       // A size container: the history list caps its height at a share of
@@ -3401,6 +3456,7 @@ export default function App({
           onReload: () => reloadToNewVersion(),
           onRunUpdate: runUpdate,
           runInApp: updateInApp,
+          backend: backendUpdate,
         }}
         onClearHistory={clearHistory}
         historyCount={history.length}

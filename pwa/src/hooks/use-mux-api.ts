@@ -169,6 +169,10 @@ export interface MuxSnapshot {
     tasks?: boolean
     // The user's tasks can be listed and changed (/api/mux/tasks*).
     userTasks?: boolean
+    // How the terminal backend is updated can be read
+    // (GET /api/mux/mux-update), and with tasks its update run in a tab: a
+    // full client.
+    muxUpdate?: boolean
     // View-only role: the backend can stream a pane to it (tmux 3.2 or
     // later, Herdr); off, the stream is refused.
     viewStream?: boolean
@@ -3610,6 +3614,73 @@ export async function runTask(
 // with runId and tabId, unsupported_shell, shell_busy, no_client).
 export function runTermoteUpdate(paneId: string): Promise<TaskRunStart> {
   return runTask(paneId, { kind: 'termote', name: 'update', root: '' })
+}
+
+// How the terminal backend is updated, as the server found it: its install
+// kind, its version and the newer one when known, and either a button (the
+// mux-update task runs command), the command or release page to use by
+// hand, or nothing. warnings are codes, each a sentence in Settings.
+export interface MuxUpdate {
+  backend: string
+  kind: string
+  version?: string
+  serverVersion?: string
+  latest?: string
+  newer: boolean
+  action: 'button' | 'command' | 'none'
+  command?: string
+  url?: string
+  warnings: string[]
+}
+
+// The server reads the backend's version and a newer one (each source with
+// its own 10 s limit) before it answers
+export const MUX_UPDATE_TIMEOUT_MS = 35_000
+
+const MUX_UPDATE_ACTIONS = new Set(['button', 'command', 'none'])
+
+// Reads how the terminal backend is updated, given up after
+// MUX_UPDATE_TIMEOUT_MS or when signal aborts. Throws RequestError.
+export async function fetchMuxUpdate(signal?: AbortSignal): Promise<MuxUpdate> {
+  const ac = new AbortController()
+  const stop = () => ac.abort()
+  const timer = setTimeout(stop, MUX_UPDATE_TIMEOUT_MS)
+  if (signal?.aborted) stop()
+  signal?.addEventListener('abort', stop)
+  let res: Response
+  try {
+    res = await fetch(`${apiBase()}/mux-update`, { signal: ac.signal })
+  } finally {
+    clearTimeout(timer)
+    signal?.removeEventListener('abort', stop)
+  }
+  if (!res.ok) throw await requestError(res, true)
+  const b = await res.json()
+  const text = (v: unknown) => (typeof v === 'string' && v ? v : undefined)
+  // Only an https link is offered: the server names fixed release pages
+  const url = text(b.url)
+  return {
+    backend: text(b.backend) ?? '',
+    kind: text(b.kind) ?? '',
+    version: text(b.version),
+    serverVersion: text(b.serverVersion),
+    latest: text(b.latest),
+    newer: b.newer === true,
+    action: MUX_UPDATE_ACTIONS.has(b.action) ? b.action : 'none',
+    command: text(b.command),
+    url: url?.startsWith('https://') ? url : undefined,
+    warnings: Array.isArray(b.warnings)
+      ? b.warnings.filter((w: unknown): w is string => typeof w === 'string')
+      : [],
+  }
+}
+
+// Runs the terminal backend's update in a new tab of the pane's group: the
+// server builds the line again from a fresh read, the client only names
+// it. Throws RequestError (update_unsupported, task_running with runId and
+// tabId, unsupported_shell, shell_busy, no_client).
+export function runMuxUpdate(paneId: string): Promise<TaskRunStart> {
+  return runTask(paneId, { kind: 'termote', name: 'mux-update', root: '' })
 }
 
 // A run's state now. Throws RequestError run_not_found once the server

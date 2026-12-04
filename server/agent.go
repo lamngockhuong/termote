@@ -500,6 +500,9 @@ type agentAPI struct {
 	// snapshot's caps.tasks, with caps.files). Set by buildServer.
 	userTasks bool
 	tasks     bool
+	// muxUpdate: GET /api/mux/mux-update answers (the backend has an
+	// updater).
+	muxUpdate bool
 	// jobs is the job ledger, nil when it cannot be kept; wm makes and
 	// lists worktrees, for the directory of a job's. Set by buildServer.
 	jobs *jobStore

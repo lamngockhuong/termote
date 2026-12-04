@@ -55,6 +55,7 @@ Covers tmux, psmux, Herdr, Zellij and herdr-core, panes, groups and worktrees. C
 - tmux sessions
 - tmux panes
 - Recent groups
+- Mux backend update
 
 ## [Agent chat](agent-chat.md)
 

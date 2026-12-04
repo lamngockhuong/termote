@@ -478,6 +478,30 @@ opens the tab, types nothing and says **This shell is not supported**. Pressing 
 same tab and is refused the same way. Copy the command and run it in a terminal instead, or start
 `pwsh` in that tab and paste it there.
 
+### Terminal backend
+
+Under Termote's own version, **Terminal backend** shows the backend the server runs (tmux, psmux,
+Herdr, Zellij or herdr-core), its version, how it was installed, and a newer version when one can
+be known (from a full device, on this server). The server finds the binary it runs and reads its
+path; the newer version is read only while Settings is open, at most once an hour.
+
+For an install you can update without admin rights, **Update Herdr in a new tab** (with the backend's name) runs the
+update as a task in a new tab, like Termote's own update, and only one of the two runs at a time:
+
+| Backend    | One click                                                         |
+| ---------- | ----------------------------------------------------------------- |
+| tmux       | Homebrew                                                          |
+| Zellij     | Homebrew, `cargo`                                                 |
+| Herdr      | Herdr's installer (`herdr update`), Homebrew                      |
+| herdr-core | its installer (`hc update`, which restarts its core and keeps its terminals) |
+
+Every other install shows its command with a **Copy** button (`sudo apt install --only-upgrade tmux`,
+`winget upgrade --id marlocarlo.psmux --exact`, ...) or a link to the release page. psmux never gets
+the button: Windows will not replace a running `tmux.exe`, so psmux has to be stopped first, which
+ends every session. The button also stays away when the newer release is one Termote cannot drive
+yet (Settings says to update Termote first). Termote never restarts a tmux, Zellij or Herdr server:
+after an update it keeps running the old version until you restart it, and Settings says so.
+
 ### Reloading after an update
 
 The page comes from the server, so once the server runs a new version a banner reads

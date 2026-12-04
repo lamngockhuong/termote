@@ -21,6 +21,12 @@ vi.mock('../hooks/use-update-check', async (importOriginal) => {
   }
 })
 
+vi.mock('./mux-update-block', () => ({
+  MuxUpdateBlock: ({ onRun }: { onRun?: unknown }) => (
+    <p data-testid="mux-block" data-run={String(!!onRun)} />
+  ),
+}))
+
 // A fixed page version, so the comparisons do not change with each release
 vi.mock('../utils/app-info', () => ({ APP_INFO: { version: '1.13.0' } }))
 
@@ -322,5 +328,15 @@ describe('UpdatesSection', () => {
     localStorage.setItem('termote-star-prompt', 'pending')
     renderSection()
     expect(screen.getByText(/Updated to v1\.13\.0/)).toBeInTheDocument()
+  })
+
+  it("shows the terminal backend's block under its own heading", () => {
+    renderSection()
+    expect(screen.queryByTestId('mux-block')).toBeNull()
+    renderSection({ backend: { onRun: vi.fn() } })
+    expect(
+      screen.getByRole('region', { name: 'Terminal backend' }),
+    ).toContainElement(screen.getByTestId('mux-block'))
+    expect(screen.getByTestId('mux-block').dataset.run).toBe('true')
   })
 })

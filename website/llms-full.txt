@@ -754,6 +754,8 @@ Reload is `Ctrl+Shift+R` (`Cmd+Shift+R` on macOS) and Quit is `Ctrl+Shift+Q`: `C
 
 A Termote 2.38.x cannot check from the app: Settings says so and still offers the update button, which tells when it is already on the newest release. When the server is much newer than the app, the app shows a page asking you to update the app itself.
 
+The terminal backend’s update is the server’s own as well: **Terminal backend** in the same group runs it in a new tab where a tab can run tasks, and otherwise shows its command; the app adds no updater of its own for it.
+
 ## WSL target (Windows)
 
 [Section titled “WSL target (Windows)”](#wsl-target-windows)
@@ -4741,6 +4743,23 @@ A git checkout gets a hint instead of a command (pull, rebuild and restart it; t
 For an `install.sh`/`install.ps1` or Homebrew install, **Run in a new tab** types that command into a new tab (in your home folder) of the open pane’s tab group, the way [Tasks](/usage/tasks/) runs a script, and shows the tab (on this server only, from a full device, with a backend that runs tasks). The server builds the line from how it was installed, with each program’s full path; the page only asks for the update. The connection drops while the server restarts and comes back on the new version; the tab keeps the output. Pressing it again while the update runs shows that tab instead of opening another.
 
 The new tab’s shell must be one [Tasks](/usage/tasks/) can type into (`bash`, `zsh`, `sh`, `fish`, PowerShell 7 `pwsh`, …). On Windows with Herdr, a new tab runs Windows PowerShell 5.1 (`powershell.exe`, Herdr’s default) unless Herdr is set to start another shell: the button then opens the tab, types nothing and says **This shell is not supported**. Pressing it again uses that same tab and is refused the same way. Copy the command and run it in a terminal instead, or start `pwsh` in that tab and paste it there.
+
+### Terminal backend
+
+[Section titled “Terminal backend”](#terminal-backend)
+
+Under Termote’s own version, **Terminal backend** shows the backend the server runs (tmux, psmux, Herdr, Zellij or herdr-core), its version, how it was installed, and a newer version when one can be known (from a full device, on this server). The server finds the binary it runs and reads its path; the newer version is read only while Settings is open, at most once an hour.
+
+For an install you can update without admin rights, **Update Herdr in a new tab** (with the backend’s name) runs the update as a task in a new tab, like Termote’s own update, and only one of the two runs at a time:
+
+| Backend    | One click                                                                    |
+| ---------- | ---------------------------------------------------------------------------- |
+| tmux       | Homebrew                                                                     |
+| Zellij     | Homebrew, `cargo`                                                            |
+| Herdr      | Herdr’s installer (`herdr update`), Homebrew                                 |
+| herdr-core | its installer (`hc update`, which restarts its core and keeps its terminals) |
+
+Every other install shows its command with a **Copy** button (`sudo apt install --only-upgrade tmux`, `winget upgrade --id marlocarlo.psmux --exact`, …) or a link to the release page. psmux never gets the button: Windows will not replace a running `tmux.exe`, so psmux has to be stopped first, which ends every session. The button also stays away when the newer release is one Termote cannot drive yet (Settings says to update Termote first). Termote never restarts a tmux, Zellij or Herdr server: after an update it keeps running the old version until you restart it, and Settings says so.
 
 ### Reloading after an update
 

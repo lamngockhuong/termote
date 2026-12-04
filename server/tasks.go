@@ -16,6 +16,14 @@ type tasksAPI struct {
 	runs  *taskRuns
 	// input is the agent routes' per-pane lock: a task is typed under it.
 	input *agentInput
+	// muxUpdate builds the mux-update task's line; nil when the backend
+	// has no updater.
+	muxUpdate muxStepper
+}
+
+// muxStepper builds the terminal backend's update, nil when none runs now.
+type muxStepper interface {
+	steps(ctx context.Context) [][]string
 }
 
 // registerTaskRoutes mounts the pane tasks routes on top of the files
@@ -25,6 +33,11 @@ func registerTaskRoutes(mux *http.ServeMux, files *filesAPI, store *taskStore, i
 	mux.HandleFunc("/api/mux/panes/{id}/tasks", t.handleList)
 	mux.HandleFunc("/api/mux/panes/{id}/tasks/run", t.handleRun)
 	mux.HandleFunc("/api/mux/tasks/runs/{runId}", t.handleRunState)
+	if u := muxUpdaterFor(files.m); u != nil {
+		t.muxUpdate = u
+		rt := &muxUpdateRoute{u: u, allowed: files.allowed}
+		mux.HandleFunc("/api/mux/mux-update", rt.handle)
+	}
 	return t
 }
 
