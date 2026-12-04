@@ -79,6 +79,7 @@
 - **PWA**: ホーム画面にインストール可能、オフライン対応
 - **永続セッション**: tmuxがセッションを維持
 - **折りたたみ可能なサイドバー**: トグル式セッションサイドバー付きデスクトップUI
+- **デスクトップアプリ**（Windows、macOS、Linux。コード署名はまだありません）: Webポートを必要としない専用ウィンドウでTermoteを開きます（`termote start --web=false`）。OSのネイティブ通知に対応し、WindowsではWSL内のtermoteも接続先にできます。詳しくは[デスクトップアプリ](https://termote.ohnice.app/installation/desktop/)
 - **フルスクリーンモード**: 没入型ターミナル体験
 - **サービスとして動作**: `termote start`がログイン時に起動するユーザーサービス（systemd、launchd、スケジュールタスク）を登録
 - **設定の永続化**: `termote start`がオプションを保存し、パスワードは暗号化して保存
@@ -260,6 +261,17 @@ docker run -d --name termote -p 7680:7680 \
 | `TERMOTE_PASS` | Basic認証のパスワード（デフォルト: 自動生成、`/home/termote/.config/termote/password`に保存） |
 | `NO_AUTH`      | `true`で認証を無効化                                                                          |
 
+### デスクトップアプリ
+
+デスクトップアプリ（Windows、macOS、Linux）は[リリースページ](https://github.com/lamngockhuong/termote/releases)から別途ダウンロードします。インストーラーや`termote update`がインストールや更新をすることはありません。同じコンピューター上のネイティブサーバーが必要で、ネットワークではなく`termote desktop-link`を通じて接続するため、Webポートはオフのままにできます。
+
+```bash
+termote start --web=false                                # No TCP port: only the CLI and the desktop app reach the server
+termote pair --role full --name Desktop --expires never  # A code for the app's sign-in page
+```
+
+まだコード署名がないため、初回起動時にmacOSのGatekeeperとWindowsのSmartScreenが警告を出します。先にファイルを`.sha256`で確認してから、システム設定 → プライバシーとセキュリティで`Open Anyway`を、またはWindowsで`More info` → `Run anyway`をクリックしてください。WindowsではWSLディストリビューション内のtermoteにも接続できます（`Termote → Target → WSL: <distro>`）。詳しくは[デスクトップアプリ](https://termote.ohnice.app/installation/desktop/)を参照してください。
+
 ### ソースからビルド
 
 ```bash
@@ -370,6 +382,7 @@ termote/
 ├── entrypoint.sh           # Container entrypoint
 ├── docs/                   # Documentation
 │   └── images/screenshots/ # App screenshots
+├── desktop/                # Desktop app (Wails v3), reaches the server through `termote desktop-link`
 ├── pwa/                    # React PWA
 │   └── src/
 │       ├── components/
@@ -397,7 +410,8 @@ termote/
 │   ├── install.ps1         # Windows online installer (irm | iex)
 │   ├── termote.sh          # Unix shim: builds and runs a checkout
 │   ├── termote.ps1         # Windows PowerShell shim: builds and runs a checkout
-│   └── termote-plugins.sh  # Writes the termote-plugins marketplace at each stable release
+│   ├── termote-plugins.sh  # Writes the termote-plugins marketplace at each stable release
+│   └── package-desktop.sh  # Builds and packages the desktop app for one platform
 ├── tests/                  # Test suite
 │   ├── test-termote.sh     # Unix shim tests
 │   ├── test-termote.ps1    # Windows shim tests
@@ -417,6 +431,8 @@ make build          # Build the PWA and embed it in server/termote
 make test           # Run all tests
 make health         # Check service health
 make clean          # Stop containers
+make build-desktop  # The desktop app (needs the system libraries in desktop/README.md)
+make test-desktop   # Its tests (not part of make test, same libraries)
 
 # E2E tests (requires running server)
 ./scripts/termote.sh start           # Start server first

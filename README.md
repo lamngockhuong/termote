@@ -263,6 +263,17 @@ docker run -d --name termote -p 7680:7680 \
 | `TERMOTE_PASS`       | Basic auth password (default: auto-generated, saved in `/home/termote/.config/termote/password`) |
 | `NO_AUTH`            | Set to `true` to disable authentication                                                          |
 
+### Desktop app
+
+The desktop app (Windows, macOS, Linux) is a separate download from the [releases page](https://github.com/lamngockhuong/termote/releases): the installers and `termote update` never install or update it. It needs the native server on the same computer and reaches it through `termote desktop-link` rather than the network, so the web port can stay off:
+
+```bash
+termote start --web=false                                # No TCP port: only the CLI and the desktop app reach the server
+termote pair --role full --name Desktop --expires never  # A code for the app's sign-in page
+```
+
+It is not code signed yet, so macOS Gatekeeper and Windows SmartScreen warn the first time it opens: check the file against its `.sha256` first, then click `Open Anyway` in `System Settings → Privacy & Security`, or `More info` → `Run anyway`. On Windows it can also reach a termote inside a WSL distro (`Termote → Target → WSL: <distro>`). See [Desktop app](https://termote.ohnice.app/installation/desktop/) for the details.
+
 ### Build from source
 
 ```bash

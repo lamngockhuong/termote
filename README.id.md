@@ -81,6 +81,7 @@ Kendalikan alat CLI (Claude Code, Codex, OpenCode, terminal apa pun) dari jarak 
 - **PWA**: Dapat dipasang di homescreen, tersedia offline
 - **Session persisten**: tmux menjaga session tetap hidup
 - **Sidebar dapat dilipat**: UI desktop dengan sidebar session yang bisa ditampilkan/disembunyikan
+- **Aplikasi desktop** (Windows, macOS, Linux; belum ditandatangani): Termote di jendelanya sendiri tanpa port web (`termote start --web=false`), dengan notifikasi native, dan di Windows termote di dalam WSL sebagai target — lihat [Aplikasi desktop](https://termote.ohnice.app/installation/desktop/)
 - **Mode layar penuh**: Pengalaman terminal secara layar penuh
 - **Berjalan sebagai service**: `termote start` mendaftarkan service pengguna (systemd, launchd, Scheduled Task) yang berjalan saat login
 - **Penyimpanan konfigurasi**: `termote start` menyimpan opsinya, dengan password tersimpan terenkripsi
@@ -262,6 +263,17 @@ docker run -d --name termote -p 7680:7680 \
 | `TERMOTE_PASS`      | Password basic auth (default: dibuat otomatis, disimpan di `/home/termote/.config/termote/password`) |
 | `NO_AUTH`           | Isi dengan `true` untuk menonaktifkan autentikasi                                                    |
 
+### Aplikasi desktop
+
+Aplikasi desktop (Windows, macOS, Linux) diunduh terpisah dari [halaman rilis](https://github.com/lamngockhuong/termote/releases): installer dan `termote update` tidak pernah memasang atau memperbaruinya. Aplikasi ini membutuhkan server native di komputer yang sama dan menjangkaunya lewat `termote desktop-link`, bukan lewat jaringan, sehingga port web bisa tetap mati:
+
+```bash
+termote start --web=false                                # No TCP port: only the CLI and the desktop app reach the server
+termote pair --role full --name Desktop --expires never  # A code for the app's sign-in page
+```
+
+Aplikasi ini belum ditandatangani, jadi macOS Gatekeeper dan Windows SmartScreen memberi peringatan saat pertama kali dibuka: periksa dulu file dengan `.sha256`-nya, lalu klik `Open Anyway` di `System Settings → Privacy & Security`, atau `More info` → `Run anyway`. Di Windows, aplikasi ini juga bisa menjangkau termote di dalam distro WSL (`Termote → Target → WSL: <distro>`). Detailnya di [Aplikasi desktop](https://termote.ohnice.app/installation/desktop/).
+
 ### Build dari source
 
 ```bash
@@ -372,6 +384,7 @@ termote/
 ├── entrypoint.sh           # Container entrypoint
 ├── docs/                   # Documentation
 │   └── images/screenshots/ # App screenshots
+├── desktop/                # Desktop app (Wails v3), reaches the server through `termote desktop-link`
 ├── pwa/                    # React PWA
 │   └── src/
 │       ├── components/
@@ -399,7 +412,8 @@ termote/
 │   ├── install.ps1         # Windows online installer (irm | iex)
 │   ├── termote.sh          # Unix shim: builds and runs a checkout
 │   ├── termote.ps1         # Windows PowerShell shim: builds and runs a checkout
-│   └── termote-plugins.sh  # Writes the termote-plugins marketplace at each stable release
+│   ├── termote-plugins.sh  # Writes the termote-plugins marketplace at each stable release
+│   └── package-desktop.sh  # Builds and packages the desktop app for one platform
 ├── tests/                  # Test suite
 │   ├── test-termote.sh     # Unix shim tests
 │   ├── test-termote.ps1    # Windows shim tests
@@ -419,6 +433,8 @@ make build          # Build the PWA and embed it in server/termote
 make test           # Run all tests
 make health         # Check service health
 make clean          # Stop containers
+make build-desktop  # The desktop app (needs the system libraries in desktop/README.md)
+make test-desktop   # Its tests (not part of make test, same libraries)
 
 # E2E tests (requires running server)
 ./scripts/termote.sh start           # Start server first
