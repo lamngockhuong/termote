@@ -65,7 +65,7 @@ where the installer or Homebrew puts it).
 
 | Path                         | What                                                                                                 |
 | ---------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `main.go`                    | Wails wiring: window, menu (target, web access, server version), dialogs, notifications              |
+| `main.go`                    | Wails wiring: window, tray or menu bar (target, web access, server version), dialogs, notifications  |
 | `internal/core/transport.go` | The `desktop-link` process and its yamux session                                                     |
 | `internal/core/proxy.go`     | The asset middleware: token, Origin checks, forwarding, offline page                                 |
 | `internal/core/pairing.go`   | Sign-in through the server's `/pair` and `/login`, the app's own cookie store                        |
