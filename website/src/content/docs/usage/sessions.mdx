@@ -119,8 +119,13 @@ tabs without that part, underlined in the group's colour; the tabs in no group s
   and groups make room. Or press **Alt+←** and **Alt+→** with its name focused.
 - **The group's menu** (right click on its name, or **Shift+F10** with it focused): **New tab in this
   group** (**N**), **Rename tab group** (**F2**, renames each of its tabs), **Collapse** or
-  **Expand**, and **Ungroup**, which takes its tabs out and keeps their names without the group's.
-  The arrow keys reach a group's name like a tab.
+  **Expand**, **Sort tabs by name**, and **Ungroup**, which takes its tabs out and keeps their names
+  without the group's. The arrow keys reach a group's name like a tab.
+- **Sort a group's tabs**: **Sort tabs by name** (the group's menu, or the menu of one of its tabs,
+  in either layout) moves the group's tabs together, ordered by name (numbers by their value), on
+  the server itself, so the multiplexer and every device show that order. A tab added later goes at
+  the end again: sort once more, or turn on **Sort tabs in a group by name** to always show them
+  sorted in this browser.
 - **Move a tab with the keys**: **Alt+←** and **Alt+→** move a tab past the next one in its group;
   at the group's edge they take it out of the group, and a tab in no group steps past a whole
   group.
@@ -135,7 +140,12 @@ Every move in or out renames the tab, so a backend that cannot rename tabs offer
 belongs to one workspace and exists while a tab is named with it, so every device shows the same
 groups, in the same colours; the sidebar, the mobile sessions sheet and the backend's own tab bar
 show the whole name (`review/PR 1`). A name that starts with `/`, `~/`, `./` or `../` is a plain
-name.
+name. Settings → Sessions → **Tab groups** turns the groups off: every tab then shows by its whole
+name. **Tab groups layout** → **Row above** puts the groups on a line above the tab bar instead,
+which then shows the tabs of the picked group only (see
+[Settings](/usage/settings/#tab-groups-layout-desktop-only)). **Sort tabs in a group by name** shows
+each group's tabs in the order of their names (see
+[Settings](/usage/settings/#sort-tabs-in-a-group-by-name-desktop-only)).
 
 ### What runs in a session
 

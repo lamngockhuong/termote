@@ -122,8 +122,13 @@ của nhóm (không kèm tên nhóm) có gạch chân cùng màu; tab không thu
   dạt ra nhường chỗ. Hoặc nhấn **Alt+←** và **Alt+→** khi tên nhóm đang được chọn.
 - **Menu của nhóm** (nhấp chuột phải vào tên nhóm, hoặc **Shift+F10** khi tên nhóm đang được chọn):
   **New tab in this group** (**N**), **Rename tab group** (**F2**, đổi tên từng tab trong nhóm),
-  **Collapse** hoặc **Expand**, và **Ungroup**: đưa các tab ra khỏi nhóm, giữ tên tab và bỏ phần tên
-  nhóm. Phím mũi tên di chuyển tới tên nhóm như tới một tab.
+  **Collapse** hoặc **Expand**, **Sort tabs by name**, và **Ungroup**: đưa các tab ra khỏi nhóm, giữ
+  tên tab và bỏ phần tên nhóm. Phím mũi tên di chuyển tới tên nhóm như tới một tab.
+- **Sắp xếp tab trong nhóm**: **Sort tabs by name** (trong menu của nhóm, hoặc menu của một tab trong
+  nhóm, ở cả hai kiểu bố cục) gom các tab của nhóm lại và xếp theo tên (số so theo giá trị) ngay trên
+  server, nên trình quản lý terminal và mọi thiết bị đều thấy thứ tự đó. Tab tạo sau sẽ lại nằm ở
+  cuối: sắp xếp lại lần nữa, hoặc bật **Sort tabs in a group by name** để trình duyệt này luôn hiển
+  thị theo tên.
 - **Di chuyển tab bằng phím**: **Alt+←** và **Alt+→** đưa tab qua tab kế bên trong cùng nhóm; ở mép
   nhóm thì đưa tab ra khỏi nhóm, còn tab không thuộc nhóm nào thì nhảy qua cả một nhóm.
 - **Thêm tab**: tab mới tạo từ thanh tab thuộc nhóm của tab đang mở. Form tạo phiên mới điền sẵn
@@ -137,7 +142,12 @@ Mỗi lần đưa tab vào hoặc ra khỏi nhóm là một lần đổi tên ta
 thì không có các thao tác này. Một nhóm thuộc về một workspace và tồn tại khi còn tab mang tên nó,
 nên thiết bị nào cũng thấy cùng các nhóm với cùng màu; sidebar, danh sách phiên trên mobile và thanh
 tab của chính backend hiện tên đầy đủ (`review/PR 1`). Tên bắt đầu bằng `/`, `~/`, `./` hoặc `../`
-là tên thường.
+là tên thường. Settings → Sessions → **Tab groups** tắt các nhóm: mọi tab khi đó hiện tên đầy đủ.
+**Tab groups layout** → **Row above** đưa các nhóm lên một hàng phía trên thanh tab, và thanh tab
+chỉ còn hiện tab của nhóm đang chọn (xem
+[Cài đặt](/vi/usage/settings/#bố-cục-nhóm-tab-chỉ-desktop)). **Sort tabs in a group by name** hiện
+tab của từng nhóm theo thứ tự tên (xem
+[Cài đặt](/vi/usage/settings/#sắp-xếp-tab-trong-nhóm-theo-tên-chỉ-desktop)).
 
 ### Phiên đang chạy gì
 

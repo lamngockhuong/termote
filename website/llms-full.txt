@@ -3951,13 +3951,14 @@ A tab group gathers tabs of one workspace under a coloured name in the tab bar, 
 * **Make one**: pick **New tab group…** in a tab’s menu (right click) and type its name on the tab (Enter moves the tab, Escape cancels), rename a tab (**F2**) to `review/PR 1`, or fill the **Tab group** field of the new session form.
 * **Collapse and expand**: click the group’s name. A collapsed group shows its name with how many tabs it has, in a small counter, and the heaviest agent status among them, and the tab on screen if it is one of them. Each browser keeps which groups it shows collapsed.
 * **Move a group**: drag its name along the tab bar; the group’s tabs go with it and the other tabs and groups make room. Or press **Alt+←** and **Alt+→** with its name focused.
-* **The group’s menu** (right click on its name, or **Shift+F10** with it focused): **New tab in this group** (**N**), **Rename tab group** (**F2**, renames each of its tabs), **Collapse** or **Expand**, and **Ungroup**, which takes its tabs out and keeps their names without the group’s. The arrow keys reach a group’s name like a tab.
+* **The group’s menu** (right click on its name, or **Shift+F10** with it focused): **New tab in this group** (**N**), **Rename tab group** (**F2**, renames each of its tabs), **Collapse** or **Expand**, **Sort tabs by name**, and **Ungroup**, which takes its tabs out and keeps their names without the group’s. The arrow keys reach a group’s name like a tab.
+* **Sort a group’s tabs**: **Sort tabs by name** (the group’s menu, or the menu of one of its tabs, in either layout) moves the group’s tabs together, ordered by name (numbers by their value), on the server itself, so the multiplexer and every device show that order. A tab added later goes at the end again: sort once more, or turn on **Sort tabs in a group by name** to always show them sorted in this browser.
 * **Move a tab with the keys**: **Alt+←** and **Alt+→** move a tab past the next one in its group; at the group’s edge they take it out of the group, and a tab in no group steps past a whole group.
 * **Add a tab**: a new tab from the tab bar joins the group of the tab on screen. The new session form starts with that group; change it, or clear it for a tab in none.
 * **Move a tab in or out**: drag it after a group’s name or between two of its tabs to add it to that group, or away from its group to take it out. Or use **Add to tab group** in the tab’s menu: another group, **New tab group…** or **Remove from tab group**.
 * **Rename a tab**: **F2** edits its name without the group’s.
 
-Every move in or out renames the tab, so a backend that cannot rename tabs offers none. A group belongs to one workspace and exists while a tab is named with it, so every device shows the same groups, in the same colours; the sidebar, the mobile sessions sheet and the backend’s own tab bar show the whole name (`review/PR 1`). A name that starts with `/`, `~/`, `./` or `../` is a plain name.
+Every move in or out renames the tab, so a backend that cannot rename tabs offers none. A group belongs to one workspace and exists while a tab is named with it, so every device shows the same groups, in the same colours; the sidebar, the mobile sessions sheet and the backend’s own tab bar show the whole name (`review/PR 1`). A name that starts with `/`, `~/`, `./` or `../` is a plain name. Settings → Sessions → **Tab groups** turns the groups off: every tab then shows by its whole name. **Tab groups layout** → **Row above** puts the groups on a line above the tab bar instead, which then shows the tabs of the picked group only (see [Settings](/usage/settings/#tab-groups-layout-desktop-only)). **Sort tabs in a group by name** shows each group’s tabs in the order of their names (see [Settings](/usage/settings/#sort-tabs-in-a-group-by-name-desktop-only)).
 
 ### What runs in a session
 
@@ -4468,6 +4469,45 @@ Displays browser-like session tabs in the header row for quick session switching
 | Off    | Hide tabs, use sidebar only |         |
 
 This setting only appears on desktop devices. With the compact [sidebar layout](#sidebar-layout-desktop-only) the tabs are always shown and the switch is locked.
+
+## Tab Groups (Desktop Only)
+
+[Section titled “Tab Groups (Desktop Only)”](#tab-groups-desktop-only)
+
+Gathers the session tabs named with a group first (`review/PR 1`) under that group’s coloured name in the tab bar. See [Tab groups](/usage/sessions/#tab-groups).
+
+| Option | Behavior                                                                | Default |
+| ------ | ----------------------------------------------------------------------- | ------- |
+| On     | A group’s tabs follow its coloured name, shown without the group’s part | ✓       |
+| Off    | Every tab by its whole name; no tab group in a menu or the new tab form |         |
+
+Turning it off renames nothing: the tabs keep their names, and the groups are back when it is on again. As JSON the key is `tabGroups` (`true` or `false`).
+
+## Tab Groups Layout (Desktop Only)
+
+[Section titled “Tab Groups Layout (Desktop Only)”](#tab-groups-layout-desktop-only)
+
+Where the groups’ names go. Shown while **Tab groups** is on.
+
+| Option    | Behavior                                                                         | Default |
+| --------- | -------------------------------------------------------------------------------- | ------- |
+| Inline    | One tab bar: each group’s coloured name, then its tabs                           | ✓       |
+| Row above | The groups on a line above the tab bar, which shows the tabs of the picked group |         |
+
+With **Row above**, the tabs in no group are under **No group**, a group opens on the tab last shown in it, and **+** at the end of the row asks for a new group and its first tab. A tab still moves between groups from its menu (**Add to tab group**). A group moves along the row by a drag (a mouse or a pen) or **Alt+←** / **Alt+→** on it, where the backend can move tabs: its tabs move together on the server, so every device shows the groups in that order. Collapsing a group, renaming or ungrouping a whole group and dragging a tab into a group belong to the inline layout. As JSON the key is `tabGroupsLayout` (`"inline"` or `"row"`). See [Tab groups](/usage/sessions/#tab-groups).
+
+## Sort Tabs in a Group by Name (Desktop Only)
+
+[Section titled “Sort Tabs in a Group by Name (Desktop Only)”](#sort-tabs-in-a-group-by-name-desktop-only)
+
+Shows the tabs of a tab group in the order of their names, in either layout. Shown while **Tab groups** is on.
+
+| Option | Behavior                                                         | Default |
+| ------ | ---------------------------------------------------------------- | ------- |
+| On     | A group’s tabs by name, numbers by value (`PR 2` before `PR 10`) |         |
+| Off    | A group’s tabs in the order of the server                        | ✓       |
+
+Only what this browser draws changes: no tab moves on the server, so the sidebar and other devices keep their order. While it is on, a tab cannot be moved within its group (a drop there puts it back), and a tab that joins a group takes the place of its name. Tabs in no group, and the groups themselves, keep their order and still move. As JSON the key is `tabGroupsSort` (`true` or `false`).
 
 When the tabs no longer fit, the view and panel buttons beside them drop their labels and show their icons only (hover one for its name); the labels come back once the tabs have room again.
 

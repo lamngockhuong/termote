@@ -22,6 +22,9 @@ export const SETTING_LABEL: Record<string, MessageKey> = {
   toolbarPosition: 'settings.toolbarPosition',
   showKeyToolbar: 'settings.keyToolbar',
   showSessionTabs: 'settings.tabs',
+  tabGroups: 'settings.tabGroups',
+  tabGroupsLayout: 'settings.tabGroupsLayout',
+  tabGroupsSort: 'settings.tabGroupsSort',
   showUsageChip: 'settings.usage',
   showCost: 'settings.cost',
   planLimitsMode: 'settings.planLimits',
@@ -146,6 +149,10 @@ export const VALUE_LABEL: Record<string, Record<string, MessageKey>> = {
   sidebarLayout: {
     detailed: 'settings.sidebarLayout.detailed',
     compact: 'settings.sidebarLayout.compact',
+  },
+  tabGroupsLayout: {
+    inline: 'settings.tabGroupsLayout.inline',
+    row: 'settings.tabGroupsLayout.row',
   },
   toolbarPosition: {
     header: 'settings.toolbarPosition.header',

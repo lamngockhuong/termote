@@ -10,8 +10,12 @@ import {
   nearestMove,
   newTabName,
   readCollapsed,
+  rowMoveSteps,
   type StripItem,
   solveTabMove,
+  sortGroupOrder,
+  sortStripTabs,
+  sortTabsByName,
   splitTabGroup,
   stepWant,
   stripItems,
@@ -19,6 +23,7 @@ import {
   tabGroupFill,
   tabGroupLine,
   tabGroupNewName,
+  tabGroupRows,
   validGroupName,
   writeCollapsed,
 } from './tab-group'
@@ -420,6 +425,43 @@ describe('validGroupName', () => {
   })
 })
 
+describe('tabGroupRows', () => {
+  it('is empty when no tab is in a group', () => {
+    expect(tabGroupRows([])).toEqual([])
+    expect(tabGroupRows([tab('1', 'Shell'), tab('2', 'Code')])).toEqual([])
+  })
+
+  it('gathers tabs where the first of each is, those in none as one more', () => {
+    const rows = tabGroupRows([
+      tab('1', 'review/PR 1'),
+      tab('2', 'Shell'),
+      tab('3', 'coding/api'),
+      tab('4', 'review/PR 2'),
+    ])
+    expect(rows.map((r) => r.name)).toEqual(['review', undefined, 'coding'])
+    expect(rows.map((r) => r.sessions.map((s) => s.id))).toEqual([
+      ['1', '4'],
+      ['2'],
+      ['3'],
+    ])
+  })
+
+  it('has no line for tabs in none when every tab is in a group', () => {
+    expect(tabGroupRows([tab('1', 'review/PR 1')]).map((r) => r.name)).toEqual([
+      'review',
+    ])
+  })
+
+  it('shows the heaviest agent status of its tabs', () => {
+    const rows = tabGroupRows([
+      tab('1', 'review/PR 1', { agentStatus: 'working' }),
+      tab('2', 'review/PR 2', { agentStatus: 'blocked' }),
+      tab('3', 'coding/api'),
+    ])
+    expect(rows.map((r) => r.agentStatus)).toEqual(['blocked', undefined])
+  })
+})
+
 describe('tabGroupNewName', () => {
   it('puts a new tab in the group of the tab on screen', () => {
     expect(tabGroupNewName('review/PR 1', 'PR 2')).toBe('review/PR 2')
@@ -472,5 +514,188 @@ describe('collapsed groups', () => {
       })
     expect(() => writeCollapsed(new Set(['a']))).not.toThrow()
     set.mockRestore()
+  })
+})
+
+describe('sortTabsByName', () => {
+  it('orders by the name within the group, numbers by their value, any case', () => {
+    const list = [
+      tab('1', 'review/PR 10'),
+      tab('2', 'review/pr 2'),
+      tab('3', 'review/Alpha'),
+      tab('4', 'review/PR 1'),
+    ]
+    expect(sortTabsByName(list).map((s) => s.id)).toEqual(['3', '4', '2', '1'])
+    // The list itself is left as it was
+    expect(list.map((s) => s.id)).toEqual(['1', '2', '3', '4'])
+  })
+
+  it('keeps the order of tabs of one name', () => {
+    const list = [tab('1', 'a/x'), tab('2', 'a/X'), tab('3', 'a/x')]
+    expect(sortTabsByName(list).map((s) => s.id)).toEqual(['1', '2', '3'])
+  })
+})
+
+describe('stripItems sorted', () => {
+  it("shows each group's tabs by name, the tabs in none where they are", () => {
+    const items = stripItems(
+      [
+        tab('1', 'review/PR 2'),
+        tab('2', 'zeta'),
+        tab('3', 'review/PR 1'),
+        tab('4', 'alpha'),
+      ],
+      () => false,
+      '1',
+      true,
+    )
+    expect(
+      items.map((it) => (it.kind === 'tab' ? it.session.id : it.group.name)),
+    ).toEqual(['review', '3', '1', '2', '4'])
+    const group = items[0] as Extract<StripItem, { kind: 'group' }>
+    expect(group.group.sessions.map((s) => s.id)).toEqual(['3', '1'])
+  })
+})
+
+describe('sortStripTabs', () => {
+  const item = (id: string, name: string, group?: string): StripItem => ({
+    kind: 'tab',
+    key: id,
+    session: tab(id, name),
+    group,
+  })
+  const head = (name: string): StripItem => ({
+    kind: 'group',
+    key: `\0${name}`,
+    group: { name, sessions: [], collapsed: false },
+  })
+  const ids = (items: StripItem[]) =>
+    items.map((it) => (it.kind === 'tab' ? it.session.id : it.group.name))
+
+  it('sorts the tabs of one group that follow each other, the rest in place', () => {
+    const items = [
+      item('1', 'zeta'),
+      head('a'),
+      item('2', 'a/y', 'a'),
+      item('3', 'a/x', 'a'),
+      item('4', 'alpha'),
+      head('b'),
+      item('5', 'b/2', 'b'),
+      item('6', 'b/1', 'b'),
+    ]
+    expect(ids(sortStripTabs(items, (t) => t.group))).toEqual([
+      '1',
+      'a',
+      '3',
+      '2',
+      '4',
+      'b',
+      '6',
+      '5',
+    ])
+  })
+
+  it('sorts two groups side by side each on its own', () => {
+    const items = [
+      item('1', 'a/y', 'a'),
+      item('2', 'a/x', 'a'),
+      item('3', 'b/y', 'b'),
+      item('4', 'b/x', 'b'),
+    ]
+    expect(ids(sortStripTabs(items, (t) => t.group))).toEqual([
+      '2',
+      '1',
+      '4',
+      '3',
+    ])
+  })
+
+  it('takes the group it is told: a bar of one group sorts whole', () => {
+    const items = [item('1', 'a/y'), item('2', 'a/x')]
+    expect(ids(sortStripTabs(items, () => 'a'))).toEqual(['2', '1'])
+    expect(ids(sortStripTabs(items, () => undefined))).toEqual(['1', '2'])
+  })
+})
+
+describe('groupMoveOrder without a group', () => {
+  it('gathers the tabs in none before the tab named', () => {
+    const all = [
+      tab('1', 'Shell'),
+      tab('2', 'review/PR 1'),
+      tab('3', 'Logs'),
+      tab('4', 'coding/api'),
+    ]
+    expect(
+      groupMoveOrder(all, undefined, {
+        kind: 'tab',
+        key: '4',
+        session: all[3],
+      }).map((s) => s.id),
+    ).toEqual(['2', '1', '3', '4'])
+  })
+})
+
+describe('sortGroupOrder', () => {
+  const all = [
+    tab('1', 'Shell'),
+    tab('2', 'review/PR 10'),
+    tab('3', 'coding/api'),
+    tab('4', 'review/PR 2'),
+    tab('5', 'review/check'),
+  ]
+  it("sorts a group's tabs by name, together where its first tab is", () => {
+    expect(sortGroupOrder(all, 'review').map((s) => s.id)).toEqual([
+      '1',
+      '5',
+      '4',
+      '2',
+      '3',
+    ])
+  })
+  it('keeps the order without such a group', () => {
+    expect(sortGroupOrder(all, 'docs').map((s) => s.id)).toEqual([
+      '1',
+      '2',
+      '3',
+      '4',
+      '5',
+    ])
+  })
+})
+
+describe('rowMoveSteps', () => {
+  // Rows: review (1, 4), none (2), coding (3)
+  const all = [
+    tab('1', 'review/PR 1'),
+    tab('2', 'Shell'),
+    tab('3', 'coding/api'),
+    tab('4', 'review/PR 2'),
+  ]
+  const rows = tabGroupRows(all)
+  const applied = (steps: { key: string; index: number }[]) => {
+    const cur = [...all]
+    for (const { key, index } of steps) {
+      const at = cur.findIndex((s) => s.id === key)
+      cur.splice(index, 0, ...cur.splice(at, 1))
+    }
+    return cur
+  }
+  const names = (list: Session[]) => tabGroupRows(list).map((r) => r.name)
+
+  it('moves a group to the end, its tabs together', () => {
+    const list = applied(rowMoveSteps(all, rows, 0, 2))
+    expect(list.map((s) => s.id)).toEqual(['2', '3', '1', '4'])
+    expect(names(list)).toEqual([undefined, 'coding', 'review'])
+  })
+
+  it('moves a group before another row', () => {
+    const list = applied(rowMoveSteps(all, rows, 2, 0))
+    expect(list.map((s) => s.id)).toEqual(['3', '1', '2', '4'])
+    expect(names(list)).toEqual(['coding', 'review', undefined])
+  })
+
+  it('moves the tabs in no group as a row too', () => {
+    const list = applied(rowMoveSteps(all, rows, 1, 0))
+    expect(names(list)).toEqual([undefined, 'review', 'coding'])
   })
 })

@@ -2653,13 +2653,20 @@ export default function App({
                 ? undefined
                 : (name?: string, icon?: string) =>
                     // Without a name: into the tab group of the tab on
-                    // screen (the form says the group itself), named by
-                    // the backend or numbered (newTabName)
+                    // screen (the form says the group itself) where tabs
+                    // are grouped, named by the backend or numbered
+                    // (newTabName)
                     addTab(
-                      name ?? tabGroupNewName(activeSession.name, ''),
+                      name ??
+                        (settings.tabGroups
+                          ? tabGroupNewName(activeSession.name, '')
+                          : ''),
                       icon,
                     )
             }
+            tabGroups={settings.tabGroups}
+            tabGroupsLayout={settings.tabGroupsLayout}
+            tabGroupsSort={settings.tabGroupsSort}
             addTabAsksName={compactSidebar}
             onUpdateTab={readOnly ? undefined : updateSession}
             renameTab={mux.caps.renameTab !== false}

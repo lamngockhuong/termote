@@ -648,6 +648,25 @@ describe('SessionTabs', () => {
         )
       })
 
+      it('puts back a tab dropped within a group whose tabs show by name', async () => {
+        const props = renderGrouped({ sortGroups: true })
+        await drag('PR 1', 250, 350)
+        expect(props.onUpdate).not.toHaveBeenCalled()
+        expect(props.onMove).not.toHaveBeenCalled()
+        expect(slide('PR 1')).toBe('')
+      })
+
+      it('joins such a group where its name puts it, wherever it lands', async () => {
+        const props = renderGrouped({ sortGroups: true })
+        // Shell between PR 1 and PR 2: shown after both, as its tabs are
+        // on the server once it is renamed
+        await drag('Shell', 50, 250)
+        expect(props.onUpdate).toHaveBeenCalledWith('shell', {
+          name: 'review/Shell',
+        })
+        expect(props.onMove).not.toHaveBeenCalled()
+      })
+
       it('only renames a tab already in its place among all of the tabs', async () => {
         const props = renderGrouped()
         // Logs, between PR 1 and PR 2 among all of the tabs already
@@ -971,6 +990,168 @@ describe('SessionTabs tab groups', () => {
     expect(bar()).toEqual(['review/PR 1', 'Shell', 'coding/api', 'review/PR 2'])
   })
 
+  describe('with the groups in a row of their own (onlyGroup)', () => {
+    it("shows that group's tabs only, without its name or its colour", () => {
+      render(
+        <SessionTabs
+          {...props()}
+          activeId="pr1"
+          onlyGroup={{ name: 'review' }}
+        />,
+      )
+      expect(bar()).toEqual(['PR 1', 'PR 2'])
+      expect(
+        screen.getByRole('tab', { name: /PR 1/ }).parentElement!.className,
+      ).not.toMatch(/after:bg-avatar/)
+    })
+
+    it('shows the tabs in no group for a group without a name', () => {
+      render(<SessionTabs {...props()} onlyGroup={{}} />)
+      expect(bar()).toEqual(['Shell'])
+    })
+
+    it('shows a folded group whole: folding is the tab bar own names', () => {
+      localStorage.setItem(
+        'termote-tab-groups-collapsed',
+        JSON.stringify(['w\nreview']),
+      )
+      render(
+        <SessionTabs
+          {...props()}
+          activeId="pr1"
+          onlyGroup={{ name: 'review' }}
+        />,
+      )
+      expect(bar()).toEqual(['PR 1', 'PR 2'])
+    })
+
+    it('shows every tab whole without tab groups', () => {
+      render(
+        <SessionTabs
+          {...props()}
+          tabGroups={false}
+          onlyGroup={{ name: 'review' }}
+        />,
+      )
+      expect(bar()).toEqual([
+        'review/PR 1',
+        'Shell',
+        'coding/api',
+        'review/PR 2',
+      ])
+    })
+
+    it("offers every other group in a tab's menu, shown or not", () => {
+      const p = props()
+      render(
+        <SessionTabs {...p} activeId="pr1" onlyGroup={{ name: 'review' }} />,
+      )
+      fireEvent.contextMenu(screen.getByRole('tab', { name: /PR 1/ }))
+      const group = screen.getByRole('group', { name: 'Add to tab group' })
+      expect(
+        within(group)
+          .getAllByRole('menuitem')
+          .map((i) => i.textContent),
+      ).toEqual(['coding', 'New tab group…', 'Remove from tab group'])
+      fireEvent.click(within(group).getByRole('menuitem', { name: 'coding' }))
+      expect(p.onUpdate).toHaveBeenCalledWith('pr1', { name: 'coding/PR 1' })
+    })
+
+    it('moves a tab past its neighbour to its place among all the tabs', () => {
+      const onMove = vi.fn()
+      render(
+        <SessionTabs
+          {...props()}
+          activeId="pr1"
+          onMove={onMove}
+          onlyGroup={{ name: 'review' }}
+        />,
+      )
+      const pr1 = screen.getByRole('tab', { name: /PR 1/ })
+      pr1.focus()
+      fireEvent.keyDown(pr1, { key: 'ArrowRight', altKey: true })
+      // After PR 2, the last of the workspace's tabs
+      expect(onMove).toHaveBeenCalledWith('pr1', 3)
+    })
+  })
+
+  describe("with a group's tabs by name (sortGroups)", () => {
+    // PR 10 before PR 2 on the server; zeta before alpha, in no group
+    const UNSORTED: Session[] = [
+      { id: 'pr10', name: 'review/PR 10', icon: '', description: '' },
+      { id: 'zeta', name: 'zeta', icon: '', description: '' },
+      { id: 'pr2', name: 'review/PR 2', icon: '', description: '' },
+      { id: 'alpha', name: 'alpha', icon: '', description: '' },
+    ]
+    const sorted = () => ({ ...props(), sessions: UNSORTED, sortGroups: true })
+
+    it("shows a group's tabs by name, the tabs in none where they are", () => {
+      render(<SessionTabs {...sorted()} />)
+      expect(bar()).toEqual(['[review]', 'PR 2', 'PR 10', 'zeta', 'alpha'])
+    })
+
+    it('keeps the order of the server without it, and without tab groups', () => {
+      const { unmount } = render(
+        <SessionTabs {...sorted()} sortGroups={false} />,
+      )
+      expect(bar()).toEqual(['[review]', 'PR 10', 'PR 2', 'zeta', 'alpha'])
+      unmount()
+      render(<SessionTabs {...sorted()} tabGroups={false} />)
+      expect(bar()).toEqual(['review/PR 10', 'zeta', 'review/PR 2', 'alpha'])
+    })
+
+    it('sorts the tabs of the group picked in the row layout, not those in none', () => {
+      const { unmount } = render(
+        <SessionTabs
+          {...sorted()}
+          activeId="pr2"
+          onlyGroup={{ name: 'review' }}
+        />,
+      )
+      expect(bar()).toEqual(['PR 2', 'PR 10'])
+      unmount()
+      render(<SessionTabs {...sorted()} activeId="zeta" onlyGroup={{}} />)
+      expect(bar()).toEqual(['zeta', 'alpha'])
+    })
+
+    it('does not step a tab within its group, in either layout', () => {
+      const onMove = vi.fn()
+      const { unmount } = render(
+        <SessionTabs {...sorted()} activeId="pr2" onMove={onMove} />,
+      )
+      const pr2 = screen.getByRole('tab', { name: /PR 2/ })
+      pr2.focus()
+      fireEvent.keyDown(pr2, { key: 'ArrowRight', altKey: true })
+      expect(onMove).not.toHaveBeenCalled()
+      fireEvent.contextMenu(pr2)
+      expect(
+        screen.getByRole('menuitem', { name: 'Move right' }),
+      ).toBeDisabled()
+      unmount()
+      render(
+        <SessionTabs
+          {...sorted()}
+          activeId="pr2"
+          onMove={onMove}
+          onlyGroup={{ name: 'review' }}
+        />,
+      )
+      const only = screen.getByRole('tab', { name: /PR 2/ })
+      only.focus()
+      fireEvent.keyDown(only, { key: 'ArrowRight', altKey: true })
+      expect(onMove).not.toHaveBeenCalled()
+    })
+
+    it('still steps a tab out of its group at its edge', () => {
+      const p = { ...sorted(), onMove: vi.fn() }
+      render(<SessionTabs {...p} activeId="pr10" />)
+      const pr10 = screen.getByRole('tab', { name: /PR 10/ })
+      pr10.focus()
+      fireEvent.keyDown(pr10, { key: 'ArrowRight', altKey: true })
+      expect(p.onUpdate).toHaveBeenCalledWith('pr10', { name: 'PR 10' })
+    })
+  })
+
   it('collapses and expands a group, which this browser keeps', () => {
     const { unmount } = render(<SessionTabs {...props()} />)
     fireEvent.click(chip('review'))
@@ -1027,6 +1208,54 @@ describe('SessionTabs tab groups', () => {
         'Collapse',
         'Ungroup',
       ])
+    })
+
+    describe('Sort tabs by name', () => {
+      // The review tabs together and by name
+      const SORTED = [TABS[0], TABS[3], TABS[1], TABS[2]]
+
+      it("moves the group's tabs on the server, from its menu", async () => {
+        const onMove = vi.fn()
+        const p = { ...props(), onMove }
+        const { rerender } = render(<SessionTabs {...p} />)
+        fireEvent.contextMenu(chip('review'))
+        expect(items()).toContain('Sort tabs by name')
+        fireEvent.click(
+          screen.getByRole('menuitem', { name: 'Sort tabs by name' }),
+        )
+        expect(onMove).toHaveBeenCalledWith('pr2', 1)
+        rerender(<SessionTabs {...p} sessions={SORTED} />)
+        await waitFor(() => expect(onMove).toHaveBeenCalledTimes(1))
+      })
+
+      it('is there from a tab of the group, and off once sorted', () => {
+        const onMove = vi.fn()
+        render(<SessionTabs {...props()} sessions={SORTED} onMove={onMove} />)
+        fireEvent.contextMenu(screen.getByRole('tab', { name: /PR 2/ }))
+        expect(
+          screen.getByRole('menuitem', { name: 'Sort tabs by name' }),
+        ).toBeDisabled()
+        fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+        fireEvent.contextMenu(chip('review'))
+        expect(
+          screen.getByRole('menuitem', { name: 'Sort tabs by name' }),
+        ).toBeDisabled()
+      })
+
+      it("sorts from a tab's menu, not a tab in no group", () => {
+        const onMove = vi.fn()
+        render(<SessionTabs {...props()} onMove={onMove} />)
+        fireEvent.contextMenu(screen.getByRole('tab', { name: /Shell/ }))
+        expect(
+          screen.queryByRole('menuitem', { name: 'Sort tabs by name' }),
+        ).toBeNull()
+        fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+        fireEvent.contextMenu(screen.getByRole('tab', { name: /PR 1/ }))
+        fireEvent.click(
+          screen.getByRole('menuitem', { name: 'Sort tabs by name' }),
+        )
+        expect(onMove).toHaveBeenCalledWith('pr2', 1)
+      })
     })
 
     it('offers only collapse to a view-only role', () => {

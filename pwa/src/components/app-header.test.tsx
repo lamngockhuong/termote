@@ -340,6 +340,215 @@ describe('AppHeader — tab groups', () => {
     expect(bar()).toEqual(['💻Shell', '🤖Code'])
   })
 
+  it('shows every tab by its whole name with the setting off', () => {
+    renderHeader({
+      session: TABS[1],
+      groupSessions: TABS,
+      tabGroups: false,
+      onUpdateTab: vi.fn(),
+      addTabAsksName: true,
+    })
+    expect(bar()).toEqual(['review/PR 1', 'Shell', 'review/PR 2', 'coding/api'])
+    // A tab's menu and the new session form say nothing of tab groups
+    fireEvent.contextMenu(screen.getByRole('tab', { name: /PR 1/ }))
+    expect(screen.getByRole('menuitem', { name: 'Rename' })).toBeVisible()
+    expect(screen.queryByRole('group', { name: 'Add to tab group' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Add session' }))
+    expect(screen.queryByRole('combobox')).toBeNull()
+  })
+
+  describe('in a row above the tab bar (tabGroupsLayout row)', () => {
+    const header = (p: Props) => (
+      <ThemeProvider>
+        <AppHeader {...p} />
+      </ThemeProvider>
+    )
+    const rowNames = () =>
+      within(screen.getByRole('tablist', { name: 'Tab groups' }))
+        .getAllByRole('tab')
+        .map((t) => t.getAttribute('data-tab-group-row'))
+    const row = (name: RegExp) =>
+      within(screen.getByRole('tablist', { name: 'Tab groups' })).getByRole(
+        'tab',
+        { name },
+      )
+
+    it('lists the groups above the bar, which shows the tabs of the one on screen', () => {
+      renderHeader({
+        session: TABS[0],
+        groupSessions: TABS,
+        tabGroupsLayout: 'row',
+      })
+      expect(rowNames()).toEqual(['review', '', 'coding'])
+      expect(row(/review/)).toHaveAttribute('aria-selected', 'true')
+      expect(bar()).toEqual(['PR 1', 'PR 2'])
+      expect(screen.getByRole('banner')).toHaveClass('flex-wrap')
+    })
+
+    it('shows the tabs in no group under No group', () => {
+      renderHeader({
+        session: TABS[1],
+        groupSessions: TABS,
+        tabGroupsLayout: 'row',
+      })
+      expect(row(/No group/)).toHaveAttribute('aria-selected', 'true')
+      expect(bar()).toEqual(['Shell'])
+    })
+
+    it('opens a group on its first tab, then on the one last shown in it', () => {
+      const props = headerProps({
+        session: TABS[0],
+        groupSessions: TABS,
+        tabGroupsLayout: 'row',
+      })
+      const { rerender } = render(header(props))
+      fireEvent.click(row(/coding/))
+      expect(props.onSelectTab).toHaveBeenLastCalledWith('4')
+      // PR 2 shown, then coding: review opens on PR 2 again
+      rerender(header({ ...props, session: TABS[2] }))
+      rerender(header({ ...props, session: TABS[3] }))
+      fireEvent.click(row(/review/))
+      expect(props.onSelectTab).toHaveBeenLastCalledWith('3')
+    })
+
+    it('adds a new group from the row', () => {
+      const props = renderHeader({
+        session: TABS[0],
+        groupSessions: TABS,
+        tabGroupsLayout: 'row',
+      })
+      fireEvent.click(screen.getByRole('button', { name: 'New tab group' }))
+      const form = screen.getByRole('form', { name: 'New session' })
+      fireEvent.change(within(form).getByRole('combobox'), {
+        target: { value: 'specs' },
+      })
+      fireEvent.change(within(form).getByRole('textbox'), {
+        target: { value: 'auth' },
+      })
+      fireEvent.submit(form)
+      expect(props.onAddTab).toHaveBeenLastCalledWith('specs/auth', undefined)
+    })
+
+    it('moves a group along the row by moving its tabs on the server', async () => {
+      const props = headerProps({
+        session: TABS[0],
+        groupSessions: TABS,
+        tabGroupsLayout: 'row',
+        onMoveTab: vi.fn(),
+      })
+      const { rerender } = render(header(props))
+      expect(row(/review/)).toHaveAttribute('data-movable', 'true')
+      row(/review/).focus()
+      fireEvent.keyDown(row(/review/), { key: 'ArrowRight', altKey: true })
+      // Shell before PR 1: review then follows the tabs in no group
+      await vi.waitFor(() =>
+        expect(props.onMoveTab).toHaveBeenCalledWith('2', 0),
+      )
+      rerender(
+        header({
+          ...props,
+          groupSessions: [TABS[1], TABS[0], TABS[2], TABS[3]],
+        }),
+      )
+      expect(rowNames()).toEqual(['', 'review', 'coding'])
+      await act(async () => {})
+      expect(props.onMoveTab).toHaveBeenCalledTimes(1)
+    })
+
+    it('moves no group while a move is under way', async () => {
+      const props = headerProps({
+        session: TABS[0],
+        groupSessions: TABS,
+        tabGroupsLayout: 'row',
+        onMoveTab: vi.fn(() => new Promise(() => {})),
+      })
+      const { rerender } = render(header(props))
+      row(/review/).focus()
+      fireEvent.keyDown(row(/review/), { key: 'ArrowRight', altKey: true })
+      fireEvent.keyDown(row(/review/), { key: 'ArrowRight', altKey: true })
+      expect(props.onMoveTab).toHaveBeenCalledTimes(1)
+      // Nor while a tab's own move is
+      const other = { ...props, onMoveTab: vi.fn(), movingTab: true }
+      rerender(header(other))
+      fireEvent.keyDown(row(/coding/), { key: 'ArrowLeft', altKey: true })
+      expect(other.onMoveTab).not.toHaveBeenCalled()
+    })
+
+    it('keeps the row as it is where tabs cannot be moved', () => {
+      renderHeader({
+        session: TABS[0],
+        groupSessions: TABS,
+        tabGroupsLayout: 'row',
+      })
+      expect(row(/review/)).not.toHaveAttribute('data-movable')
+    })
+
+    it("shows a group's tabs by name and opens it on the first of them (tabGroupsSort)", () => {
+      const unsorted = [TABS[2], TABS[1], TABS[0], TABS[3]]
+      const props = headerProps({
+        session: TABS[3],
+        groupSessions: unsorted,
+        tabGroupsLayout: 'row',
+        tabGroupsSort: true,
+      })
+      const { rerender } = render(header(props))
+      fireEvent.click(row(/review/))
+      expect(props.onSelectTab).toHaveBeenLastCalledWith('1')
+      // The tabs in no group stay as they are
+      fireEvent.click(row(/No group/))
+      expect(props.onSelectTab).toHaveBeenLastCalledWith('2')
+      rerender(header({ ...props, session: TABS[0] }))
+      expect(bar()).toEqual(['PR 1', 'PR 2'])
+    })
+
+    it('has no row while no tab is in a group', () => {
+      renderHeader({ tabGroupsLayout: 'row' })
+      expect(screen.getAllByRole('tablist')).toHaveLength(1)
+      expect(bar()).toEqual(['💻Shell', '🤖Code'])
+      expect(screen.getByRole('banner')).not.toHaveClass('flex-wrap')
+    })
+
+    it('has no row with tab groups off, nor where the tabs are not shown', () => {
+      const { unmount } = render(
+        header(
+          headerProps({
+            session: TABS[0],
+            groupSessions: TABS,
+            tabGroupsLayout: 'row',
+            tabGroups: false,
+          }),
+        ),
+      )
+      expect(screen.getAllByRole('tablist')).toHaveLength(1)
+      expect(bar()).toHaveLength(4)
+      unmount()
+      renderHeader({
+        session: TABS[0],
+        groupSessions: TABS,
+        tabGroupsLayout: 'row',
+        showSessionTabs: false,
+      })
+      expect(screen.queryByRole('tablist')).toBeNull()
+    })
+
+    it('keeps the groups in the bar for a tab that is not among them', () => {
+      const away: Session = {
+        id: '9',
+        name: 'specs/auth',
+        icon: '',
+        description: '',
+        groupId: 'g2',
+      }
+      renderHeader({
+        session: away,
+        groupSessions: TABS,
+        tabGroupsLayout: 'row',
+      })
+      expect(screen.getAllByRole('tablist')).toHaveLength(1)
+      expect(bar()).toContain('[review]')
+    })
+  })
+
   it("shows every tab of the workspace in one bar, each group's after its name", () => {
     renderHeader({ session: TABS[1], groupSessions: TABS })
     expect(bar()).toEqual([
