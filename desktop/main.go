@@ -282,11 +282,22 @@ func (d *desktop) refreshWeb(ctx context.Context) {
 	d.updateMenu()
 }
 
+// updateMenu shows the menu's changes. Menu.Update rebuilds the native menu
+// on the goroutine that calls it (on Linux, GMenu changes that GTK applies to
+// the menu bar at once), and refresh calls this from a goroutine of its own:
+// GTK touched from another thread than the main loop's corrupts its state
+// and crashes the app, so the update runs on the main thread.
 func (d *desktop) updateMenu() {
-	if m := d.app.Menu.GetApplicationMenu(); m != nil {
-		m.Update()
-	}
+	onMainThread(func() {
+		if m := d.app.Menu.GetApplicationMenu(); m != nil {
+			m.Update()
+		}
+	})
 }
+
+// onMainThread runs fn on the main thread and waits for it (at once when
+// called there); a test replaces it.
+var onMainThread = application.InvokeSync
 
 // toggleWeb turns the target's web port on or off, after the user agreed to
 // what changes.
