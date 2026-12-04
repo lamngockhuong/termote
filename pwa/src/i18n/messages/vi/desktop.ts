@@ -25,6 +25,7 @@ export default {
   'desktop.signIn.auto.running': 'Đang ghép cặp ứng dụng này với Termote…',
   'desktop.signIn.auto.button': 'Ghép cặp tự động',
   'desktop.signIn.auto.manual': 'Hoặc tự đăng nhập:',
+  'desktop.signIn.auto.other': 'Đăng nhập cách khác',
   'desktop.signIn.auto.error.auto_signed_out':
     'Ứng dụng này đã bị đăng xuất khỏi Termote trên {target}.',
   'desktop.signIn.auto.error.auto_old':

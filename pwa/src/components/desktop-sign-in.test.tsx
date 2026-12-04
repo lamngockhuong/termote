@@ -165,11 +165,7 @@ describe('DesktopSignIn', () => {
   })
 
   it('asks once when it opens, however often it renders', async () => {
-    const fetchMock = answer({
-      ok: false,
-      error: 'auto_signed_out',
-      target: 'This computer',
-    })
+    const fetchMock = answer(AUTO_FAILED)
     // As main.tsx renders it: no go, so a new default each render
     render(
       <I18nProvider>
@@ -226,8 +222,12 @@ describe('DesktopSignIn', () => {
         'This app was signed out of Termote on WSL: Ubuntu.',
       ),
     ).toBeInTheDocument()
-    // The manual form is there too
-    expect(screen.getByLabelText('Pairing code')).toBeInTheDocument()
+    // Only the button, the manual form behind a link
+    expect(screen.queryByLabelText('Pairing code')).toBeNull()
+    expect(screen.queryByText(PAIR_COMMAND)).toBeNull()
+    expect(
+      screen.getByRole('button', { name: 'Sign in another way' }),
+    ).toBeInTheDocument()
     expect(go).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Pair automatically' }))
     expect(
@@ -236,8 +236,42 @@ describe('DesktopSignIn', () => {
       ),
     ).toBeInTheDocument()
     expect(body(fetchMock, 1)).toEqual({ auto: true, user: true })
+    // Pairing failed: the manual form shows, without the link
+    expect(screen.getByLabelText('Pairing code')).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Sign in another way' }),
+    ).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Pair automatically' }))
     await waitFor(() => expect(go).toHaveBeenCalledWith('/'))
+  })
+
+  it('after a sign-out, shows the manual form on the link and keeps it', async () => {
+    const fetchMock = answer(
+      { ok: false, error: 'auto_signed_out', target: 'This computer' },
+      { ok: false, error: 'auto_wait', target: 'This computer' },
+      { ok: true },
+    )
+    const go = renderScreen()
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Sign in another way' }),
+    )
+    expect(screen.getByText('Or sign in yourself:')).toBeInTheDocument()
+    expect(screen.getByText(PAIR_COMMAND)).toBeInTheDocument()
+    expect(screen.getByLabelText('Pairing code')).toHaveFocus()
+    // A press that fails says why, the form still open
+    fireEvent.click(screen.getByRole('button', { name: 'Pair automatically' }))
+    expect(
+      await screen.findByText(
+        'Pairing was tried a moment ago. Wait a little and try again, or sign in below.',
+      ),
+    ).toBeInTheDocument()
+    expect(body(fetchMock, 1)).toEqual({ auto: true, user: true })
+    fireEvent.change(await screen.findByLabelText('Pairing code'), {
+      target: { value: 'ABCDE-FGHIJ' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    await waitFor(() => expect(go).toHaveBeenCalledWith('/'))
+    expect(body(fetchMock, 2)).toEqual({ code: 'ABCDE-FGHIJ' })
   })
 
   it('shows what the CLI said, or a sign-in reason', async () => {

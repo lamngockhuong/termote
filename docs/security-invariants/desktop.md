@@ -69,8 +69,9 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   to the devices that one paired; `termote devices` lists each `Desktop` record. Failures answer a fixed
   reason (`auto_signed_out`, `auto_old`, `auto_refused` with the CLI's first stderr line, control
   characters removed, at most 200 characters, `auto_container`, `auto_wait`, `auto_limit`, `auto_too_many_devices`,
-  `auto_too_many_codes`, `unreachable`, `failed`) and the target's label; the page shows it as text above
-  the manual form. Every `Set-Cookie` the server answers, there or through the proxy, is taken by Go and removed
+  `auto_too_many_codes`, `unreachable`, `failed`) and the target's label; the page shows it as text. After
+  `auto_signed_out` it shows only that reason and the button, the manual form behind a "Sign in another way"
+  link (hiding it changes nothing Go allows); after any other reason the manual form shows at once. Every `Set-Cookie` the server answers, there or through the proxy, is taken by Go and removed
   from the response, so the webview never holds a session or device cookie; the proxy also strips any
   cookie the page sends. The cookies are kept per target in `<user config dir>/termote-desktop/
   cookies-<target>.json` (on Windows `%LocalAppData%`, never the roaming `%AppData%`, and the file takes

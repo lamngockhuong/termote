@@ -67,6 +67,13 @@ export function isSignInError(e: AutoSignInError): e is SignInError {
   return ERRORS.includes(e as SignInError)
 }
 
+// Whether the app may still pair itself on the user's press, so the screen
+// offers that alone and keeps the manual form behind a link: only after a
+// sign-out (any other reason means pairing failed or cannot run there)
+export function autoPairOffered(f: AutoSignInFailure | null): boolean {
+  return f?.error === 'auto_signed_out'
+}
+
 export interface AutoSignInFailure {
   error: AutoSignInError
   // What the target's Termote said (auto_refused)

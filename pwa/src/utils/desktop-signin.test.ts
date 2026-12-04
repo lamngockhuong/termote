@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  autoPairOffered,
   desktopAutoSignIn,
   desktopSignIn,
   isSignInError,
@@ -118,6 +119,13 @@ describe('desktopAutoSignIn', () => {
   it('tells sign-in reasons from automatic ones', () => {
     expect(isSignInError('wrong')).toBe(true)
     expect(isSignInError('auto_limit')).toBe(false)
+  })
+
+  it('offers pairing alone only after a sign-out', () => {
+    expect(autoPairOffered({ error: 'auto_signed_out' })).toBe(true)
+    expect(autoPairOffered({ error: 'auto_wait' })).toBe(false)
+    expect(autoPairOffered({ error: 'unreachable' })).toBe(false)
+    expect(autoPairOffered(null)).toBe(false)
   })
 })
 
