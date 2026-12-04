@@ -418,7 +418,8 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   shell output included: `viewHistoryTitles`), branch and cwd; titles are one line of at most 200 bytes
   without control or invisible characters. The reply holds the cwd relative to the root, never an
   absolute path; pages of 30 continue through a MAC'd cursor (`historyCursor`, the transcript
-  cursors' key, a prefix of its own), a forged one is 400. Reads (list and transcript):
+  cursors' key, a prefix of its own), a forged one is 400; `?agent=` lists one agent's, and every page
+  names the agents with a session in the root (`agents`, no more than its pages list). Reads (list and transcript):
   `crossSiteRejection`, `requireAgentRead`; a view-only client is refused (403 `view_only`) where
   Files refuses it the root (no git repo, a home dir) and gets transcripts through
   `viewTranscript`, as the Chat view's (text only: no tool part, no note). A transcript is read only for a session the listing finds in that root

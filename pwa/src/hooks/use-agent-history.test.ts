@@ -75,6 +75,57 @@ describe('useAgentHistory', () => {
     expect(result.current.sessions[0].live).toBeUndefined()
   })
 
+  it("reads one agent's pages, keeping the agents the root has", async () => {
+    replies.push(() =>
+      json(200, {
+        sessions: [session('a')],
+        agents: ['claude', 'codex'],
+        truncated: false,
+      }),
+    )
+    const { result, rerender } = renderHook(
+      ({ pane, agent }: { pane: string; agent?: 'codex' }) =>
+        useAgentHistory(pane, agent),
+      { initialProps: { pane: 'p1' } as { pane: string; agent?: 'codex' } },
+    )
+    await waitFor(() => expect(result.current.loaded).toBe(true))
+    expect(result.current.agents).toEqual(['claude', 'codex'])
+
+    replies.push(() =>
+      json(200, {
+        sessions: [session('x', { agent: 'codex' })],
+        next: 'c1',
+        truncated: false,
+      }),
+    )
+    rerender({ pane: 'p1', agent: 'codex' })
+    // Loading another agent's: the agents and the rows on screen stay
+    expect(result.current.loaded).toBe(false)
+    expect(result.current.agents).toEqual(['claude', 'codex'])
+    expect(result.current.sessions.map((s) => s.id)).toEqual(['a'])
+    await waitFor(() => expect(result.current.loaded).toBe(true))
+    expect(urls[1]).toContain('agent=codex')
+    expect(result.current.sessions.map((s) => s.id)).toEqual(['x'])
+    // A server naming no agents: those read so far, and the one asked
+    expect(result.current.agents).toEqual(['claude', 'codex'])
+    replies.push(() =>
+      json(200, {
+        sessions: [session('y', { agent: 'codex' })],
+        truncated: false,
+      }),
+    )
+    act(() => result.current.loadMore())
+    await waitFor(() => expect(result.current.sessions).toHaveLength(2))
+    expect(urls[2]).toContain('agent=codex&cursor=c1')
+
+    // Another pane knows no agent yet
+    replies.push(() => json(200, { sessions: [], truncated: false }))
+    rerender({ pane: 'p2', agent: 'codex' })
+    expect(result.current.agents).toEqual([])
+    await waitFor(() => expect(result.current.loaded).toBe(true))
+    expect(result.current.agents).toEqual(['codex'])
+  })
+
   it('tells a view-only refusal from a failure, and retries', async () => {
     replies.push(() => json(403, { code: 'view_only' }))
     const { result } = renderHook(() => useAgentHistory('p1'))
