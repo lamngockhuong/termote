@@ -1,0 +1,213 @@
+name: Desktop app
+
+# Builds and packages the desktop app (desktop/) for every platform, one
+# format per OS (scripts/package-desktop.sh): a Linux AppImage, a macOS zip
+# of Termote.app, a Windows zip. Called by ci.yml on a pull request that
+# touches the app, so the packaging is tried before any release, and by
+# release.yml, which signs the files into checksums.txt. It holds no secret
+# and gets none: the caller passes no `secrets:` and names no environment, so
+# a dependency built here (cgo, Wails) never comes near the release key. It
+# runs no test either (ci.yml's desktop-test does): nothing of a dependency
+# runs here but its build, so nothing left running can change another leg's
+# outputs. Each leg names its artifact's id under its own key, which the
+# release downloads by.
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: "The commit to build (empty: the caller's)"
+        required: false
+        type: string
+        default: ""
+      version:
+        description: "X.Y.Z[-pre], in the file names and the macOS bundle"
+        required: true
+        type: string
+      macos:
+        description: "Build the macOS legs too"
+        required: false
+        type: boolean
+        default: true
+      retention-days:
+        required: false
+        type: number
+        default: 1
+      allow-failure:
+        description: "A failed leg does not fail the caller (the release); `complete` says whether all passed"
+        required: false
+        type: boolean
+        default: false
+    outputs:
+      complete:
+        description: "true when every leg asked for uploaded its package"
+        value: ${{ jobs.done.outputs.complete }}
+      linux_amd64:
+        value: ${{ jobs.package.outputs.linux_amd64 }}
+      linux_arm64:
+        value: ${{ jobs.package.outputs.linux_arm64 }}
+      windows_amd64:
+        value: ${{ jobs.package.outputs.windows_amd64 }}
+      windows_arm64:
+        value: ${{ jobs.package.outputs.windows_arm64 }}
+      darwin_amd64:
+        value: ${{ jobs.package.outputs.darwin_amd64 }}
+      darwin_arm64:
+        value: ${{ jobs.package.outputs.darwin_arm64 }}
+
+permissions:
+  contents: read
+
+jobs:
+  # The PWA's desktop build (--mode desktop), which every leg embeds, and the
+  # legs to run: the macOS ones only when asked (their runners cost the most).
+  pwa:
+    name: Build the PWA (desktop)
+    runs-on: ubuntu-24.04
+    continue-on-error: ${{ inputs.allow-failure }}
+    outputs:
+      platforms: ${{ steps.platforms.outputs.platforms }}
+    steps:
+      - name: Check the version and list the platforms
+        id: platforms
+        env:
+          VERSION: ${{ inputs.version }}
+          MACOS: ${{ inputs.macos }}
+        run: |
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::version '$VERSION' is not X.Y.Z[-pre]"
+            exit 1
+          fi
+          p='{"goos":"linux","goarch":"amd64","runner":"ubuntu-24.04"}'
+          p="$p"',{"goos":"linux","goarch":"arm64","runner":"ubuntu-24.04-arm"}'
+          p="$p"',{"goos":"windows","goarch":"amd64","runner":"ubuntu-24.04"}'
+          p="$p"',{"goos":"windows","goarch":"arm64","runner":"ubuntu-24.04"}'
+          if [ "$MACOS" = true ]; then
+            p="$p"',{"goos":"darwin","goarch":"arm64","runner":"macos-15"}'
+            p="$p"',{"goos":"darwin","goarch":"amd64","runner":"macos-15"}'
+          fi
+          echo "platforms=[$p]" >>"$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.22.0
+
+      # No cache: release.yml calls this in the main ref, where any CI job
+      # on main can write the cache entries it would restore.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --filter termote...
+
+      - name: Build
+        working-directory: pwa
+        run: pnpm build:desktop
+
+      - name: Upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pwa-dist-desktop
+          path: pwa/dist-desktop
+          retention-days: 1
+
+  package:
+    name: Package ${{ matrix.goos }}-${{ matrix.goarch }}
+    needs: pwa
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    continue-on-error: ${{ inputs.allow-failure }}
+    outputs:
+      linux_amd64: ${{ steps.artifact.outputs.linux_amd64 }}
+      linux_arm64: ${{ steps.artifact.outputs.linux_arm64 }}
+      windows_amd64: ${{ steps.artifact.outputs.windows_amd64 }}
+      windows_arm64: ${{ steps.artifact.outputs.windows_arm64 }}
+      darwin_amd64: ${{ steps.artifact.outputs.darwin_amd64 }}
+      darwin_arm64: ${{ steps.artifact.outputs.darwin_arm64 }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.pwa.outputs.platforms) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27"
+          check-latest: true
+          cache: false
+
+      # Wails on Linux: GTK 4 and WebKitGTK 6.0, with cgo.
+      - name: Install GTK 4 and WebKitGTK
+        if: matrix.goos == 'linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgtk-4-dev libwebkitgtk-6.0-dev
+
+      - name: Download the PWA build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pwa-dist-desktop
+          path: desktop/frontend/pwa
+
+      - name: Package
+        env:
+          GOOS_T: ${{ matrix.goos }}
+          GOARCH_T: ${{ matrix.goarch }}
+          VERSION: ${{ inputs.version }}
+        run: sh scripts/package-desktop.sh "$GOOS_T" "$GOARCH_T" "$VERSION" out
+
+      - name: Upload
+        id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: termote-desktop-${{ matrix.goos }}-${{ matrix.goarch }}
+          path: out/*
+          if-no-files-found: error
+          retention-days: ${{ inputs.retention-days }}
+
+      - name: Name the artifact's id
+        id: artifact
+        env:
+          KEY: ${{ matrix.goos }}_${{ matrix.goarch }}
+          ID: ${{ steps.upload.outputs.artifact-id }}
+        run: |
+          case "$ID" in ''|*[!0-9]*) echo "::error::no artifact id from the upload"; exit 1 ;; esac
+          echo "$KEY=$ID" >> "$GITHUB_OUTPUT"
+
+  # Whether every leg uploaded its package: a failed leg, with allow-failure,
+  # leaves its id empty and the job still passing.
+  done:
+    name: Check every package
+    needs: [pwa, package]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    outputs:
+      complete: ${{ steps.check.outputs.complete }}
+    steps:
+      - name: Check
+        id: check
+        env:
+          MACOS: ${{ inputs.macos }}
+          LINUX_AMD64: ${{ needs.package.outputs.linux_amd64 }}
+          LINUX_ARM64: ${{ needs.package.outputs.linux_arm64 }}
+          WINDOWS_AMD64: ${{ needs.package.outputs.windows_amd64 }}
+          WINDOWS_ARM64: ${{ needs.package.outputs.windows_arm64 }}
+          DARWIN_AMD64: ${{ needs.package.outputs.darwin_amd64 }}
+          DARWIN_ARM64: ${{ needs.package.outputs.darwin_arm64 }}
+        run: |
+          ids="$LINUX_AMD64 $LINUX_ARM64 $WINDOWS_AMD64 $WINDOWS_ARM64"
+          want=4
+          if [ "$MACOS" = true ]; then ids="$ids $DARWIN_AMD64 $DARWIN_ARM64"; want=6; fi
+          got=$(printf '%s\n' $ids | grep -c '^[0-9][0-9]*$' || true)
+          complete=false
+          [ "$got" -eq "$want" ] && complete=true
+          echo "$got of $want packages uploaded"
+          echo "complete=$complete" >>"$GITHUB_OUTPUT"

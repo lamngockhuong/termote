@@ -41,7 +41,7 @@ Part of the [security invariants](README.md): Homebrew, release integrity, the w
   the key is only ever handed to openssl) and checks that with `ssh-keygen -Y verify` against the
   allowed-signers line `install.sh` pins (`RELEASE_SIGNER`; `install.ps1` pins the same line, and
   `TestReleaseSignerMatchesInstallers` keeps both equal to the CLI's key); the release needs 14
-  assets. `update` and `install.sh` (OpenSSL 3) refuse a 1.10.0+ release whose signature does
+  assets, plus the desktop app's (Desktop app release). `update` and `install.sh` (OpenSSL 3) refuse a 1.10.0+ release whose signature does
   not verify. Without OpenSSL 3, `install.sh`, and `install.ps1` always, check the `.sshsig`
   with an `ssh-keygen` that has `-Y` (OpenSSH 8.1+; one that answers "option -- Y" counts as
   absent), refuse a bad one, and refuse a release from `FIRST_SSHSIG_VERSION` (2.14.0) without
@@ -218,6 +218,27 @@ Part of the [security invariants](README.md): Homebrew, release integrity, the w
   whose outputs nothing reads, before `release`), since a process one left behind could write
   another leg's key into the outputs the release signs from; an id no longer
   found is only a warning to `download-artifact`, so `release` fails on its count of 5 archives.
+- **Desktop app release** (`.github/workflows/desktop.yml`, `scripts/package-desktop.sh`): the desktop
+  app (`desktop/`) is built and packaged by a called workflow that gets no secret (its callers pass no
+  `secrets:`), names no environment and reads only (`contents: read`), so cgo and the Wails dependency
+  never run near `RELEASE_SIGNING_KEY`; it runs no test (CI's `desktop-test` does), checks out the
+  commit `prepare` resolved, uses no cache, downloads every module and runs `go mod verify` against `go.sum`, and pins its runner images
+  (`ubuntu-24.04`, `ubuntu-24.04-arm`, `macos-15`) and the AppImage tools (appimagetool and the type 2
+  runtime) by version and sha256 in the script. The macOS bundle is signed ad hoc only (no identity,
+  no key); nothing is notarized. Each leg names its artifact's id under its own key, and the release
+  job downloads them by id into a folder of their own, so the CLI's archive checks never see them. It
+  takes only the exact names `termote-desktop-<version>-<os>-<arch>.AppImage|.zip` (a prefix no CLI
+  lookup matches: `update`, the installers, `listsVersion` and the formula ask for
+  `termote-<version>-...` by exact name), makes their `.sha256` itself from the files, and lists them
+  in `checksums.txt` before it is signed, so the release signature covers them. With
+  `allow-failure`, a failed leg leaves the called job passing and its `complete` output `false`: the
+  release then ships the CLI without any desktop file, never a partial set, and so it does when a
+  package is missing (an artifact expired while the release waited for approval). A run that ships no
+  desktop file deletes any `termote-desktop-*` asset an earlier run left on the draft, so nothing public
+  sits outside the signed `checksums.txt`. The asset count (14, plus each desktop file and its
+  `.sha256`) follows what it shipped. A release with no open Wails
+  advisory affecting the version pinned in `desktop/go.mod` is checked by hand before it is cut
+  (`desktop/README.md`)
 - **Git hooks** (`scripts/install-git-hooks.mjs`, `lefthook.yml`): `pnpm install` writes the
   `pre-commit` and `pre-push` hooks itself (`lefthook install` is never run, and `lefthook run` gets
   `--no-auto-install`, so lefthook never rewrites them; `lefthook.yml` sets `no_auto_install: true`

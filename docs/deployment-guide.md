@@ -544,6 +544,28 @@ and a config saved before 2.38.0 keeps the port on.
   again): turn the port on first.
 - Native only: `termote container up` refuses `--web`.
 
+### The desktop app
+
+The desktop app (Windows, macOS, Linux) shows termote in a window of its own and reaches the server
+through `termote desktop-link` over the desktop socket, so it works with the port on or off; with
+`--web=false` it is the only way in besides the CLI. It is a separate download from the release page
+(`termote-desktop-<version>-<os>-<arch>`: a Linux AppImage, a macOS zip of `Termote.app`, a Windows zip),
+listed in the signed `checksums.txt`; the installers and `termote update` do not install or update it.
+
+```bash
+termote start --web=false                                  # optional: no TCP port
+termote pair --role full --name Desktop --expires never    # type the code into the app
+```
+
+- It runs the `termote` on `PATH` (then where the installer or Homebrew puts it); `TERMOTE_DESKTOP_TERMOTE`
+  names another. On Windows its target picker also lists WSL distros (`wsl.exe -d <distro>`, in a login shell), each paired on its own.
+- Its "Web access" menu item runs the target's `termote start --web` or `--web=false`.
+- The builds are not code signed: macOS Gatekeeper and Windows SmartScreen warn at first launch. Linux needs
+  GTK 4 and WebKitGTK 6.0 from the system (Ubuntu 24.04+, Debian 13+, Fedora 40+).
+
+Install steps and the first-launch warnings: [Desktop app](https://termote.ohnice.app/installation/desktop/).
+Building it from a checkout: [`desktop/README.md`](../desktop/README.md).
+
 ### Signed-in browsers
 
 Every browser signed in with the password (the sign-in form, Basic auth, a CLI link) is listed in

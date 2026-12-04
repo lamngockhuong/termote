@@ -1,0 +1,153 @@
+---
+title: Ứng dụng desktop
+description: "Termote trong cửa sổ riêng trên Windows, macOS và Linux: không cần cổng web, có thông báo của hệ điều hành, và trên Windows còn tới được termote chạy trong WSL."
+head:
+  - tag: title
+    content: "Ứng dụng desktop Termote cho Windows, macOS và Linux | Termote"
+---
+
+import { Aside, Steps, Tabs, TabItem } from "@astrojs/starlight/components";
+
+Ứng dụng desktop mở Termote trong một cửa sổ của riêng nó. Nó không đi qua mạng để tới server: nó chạy
+`termote desktop-link` ngay trên máy đó và nói chuyện với socket desktop của server, thứ chỉ người dùng của
+bạn mở được. Vì thế ứng dụng vẫn chạy khi cổng web đã tắt, và lúc đó không gì trên mạng chạm được tới Termote.
+
+Ứng dụng cần [server native](/vi/installation/native/) trên cùng máy (trên Windows thì có thể là server chạy
+trong một bản WSL). Nó không thay server, và không dùng được với container.
+
+## Tải về
+
+Mỗi bản phát hành có ứng dụng trong danh sách file, mỗi hệ điều hành một file:
+
+| Hệ điều hành | File                                                                                        |
+| ------------ | ------------------------------------------------------------------------------------------- |
+| Linux        | `termote-desktop-<version>-linux-amd64.AppImage` (hoặc `arm64`)                             |
+| macOS        | `termote-desktop-<version>-darwin-arm64.zip` (chip Apple M1 trở lên) hoặc `darwin-amd64.zip` (Intel) |
+| Windows      | `termote-desktop-<version>-windows-amd64.zip` (hoặc `arm64`)                                |
+
+Tải từ [trang các bản phát hành](https://github.com/lamngockhuong/termote/releases). Bộ cài và `termote update` không
+bao giờ cài hay cập nhật ứng dụng: muốn bản mới thì tải lại ở bản phát hành bạn chọn.
+
+Cạnh mỗi file có một file `.sha256`, và file đó cũng nằm trong `checksums.txt` đã ký của bản phát hành. Hãy
+kiểm tra trước khi mở:
+
+<Tabs>
+  <TabItem label="Linux">
+
+    ```bash
+    sha256sum -c termote-desktop-<version>-linux-amd64.AppImage.sha256
+    ```
+  </TabItem>
+  <TabItem label="macOS">
+
+    ```bash
+    shasum -a 256 -c termote-desktop-<version>-darwin-arm64.zip.sha256
+    ```
+  </TabItem>
+  <TabItem label="Windows">
+
+    ```powershell
+    (Get-FileHash termote-desktop-<version>-windows-amd64.zip -Algorithm SHA256).Hash.ToLower()
+    Get-Content termote-desktop-<version>-windows-amd64.zip.sha256   # phải ra cùng một mã băm
+    ```
+  </TabItem>
+</Tabs>
+
+## Mở lần đầu
+
+<Aside type="caution" title="Chưa ký mã">
+  Ứng dụng chưa được ký bằng chứng chỉ của Apple hay Microsoft, nên lần đầu mở, macOS và Windows sẽ cảnh báo.
+  Các bước dưới đây mở nó dù có cảnh báo. Chỉ làm vậy với file bạn đã kiểm tra mã băm ở trên.
+</Aside>
+
+<Tabs>
+  <TabItem label="Linux">
+
+    AppImage dùng GTK 4 và WebKitGTK 6.0 có sẵn trên hệ thống (Ubuntu 24.04 trở lên, Debian 13, Fedora 40 trở
+    lên):
+
+    ```bash
+    # Debian, Ubuntu
+    sudo apt install libgtk-4-1 libwebkitgtk-6.0-4
+    # Fedora
+    sudo dnf install gtk4 webkitgtk6.0
+
+    chmod +x termote-desktop-<version>-linux-amd64.AppImage
+    ./termote-desktop-<version>-linux-amd64.AppImage
+    ```
+
+    Máy không có FUSE (`fusermount`) thì chạy kèm `--appimage-extract-and-run`. Thông báo cần một dịch vụ
+    thông báo đang chạy; môi trường desktop nào cũng có sẵn.
+  </TabItem>
+  <TabItem label="macOS">
+
+    Giải nén rồi kéo **Termote.app** vào Applications. Cần macOS 12 trở lên.
+
+    <Steps>
+    1. Mở Termote. macOS báo không xác minh được ứng dụng có sạch mã độc hay không; bấm **Done**.
+    2. Vào **System Settings → Privacy & Security**, kéo xuống phần Security, bấm **Open Anyway** ở dòng nói
+       về Termote.
+    3. Nhập mật khẩu để xác nhận. Từ lần sau ứng dụng mở thẳng, không hỏi nữa.
+    </Steps>
+
+    <Aside>
+      CI của dự án build và kiểm thử bản macOS, nhưng người bảo trì chưa chạy nó trên máy Mac thật. Nếu ứng
+      dụng không mở được, hãy [báo lỗi](https://github.com/lamngockhuong/termote/issues).
+    </Aside>
+  </TabItem>
+  <TabItem label="Windows">
+
+    Giải nén vào đâu cũng được (ví dụ `%LOCALAPPDATA%\Programs\Termote`) rồi mở `termote-desktop.exe`. Ứng
+    dụng dùng WebView2, có sẵn trong Windows 10 và 11.
+
+    <Steps>
+    1. SmartScreen hiện `Windows protected your PC`. Bấm **More info**.
+    2. Bấm `Run anyway`. Từ lần sau ứng dụng mở thẳng, không hỏi nữa.
+    </Steps>
+  </TabItem>
+</Tabs>
+
+## Đăng nhập
+
+Ứng dụng đăng nhập như một [thiết bị đã ghép](/vi/usage/devices/), mỗi server một lần:
+
+<Steps>
+1. Khởi động server, bật hay tắt cổng web đều được (xem [Truy cập web](#truy-cập-web)), ví dụ
+   `termote start --web=false`.
+2. Tạo mã cho ứng dụng: `termote pair --role full --name Desktop --expires never`.
+
+3. Gõ mã vào trang đăng nhập của ứng dụng (hoặc đăng nhập bằng mật khẩu). Ứng dụng giữ thiết bị này trong
+   thư mục cấu hình của nó, chỉ người dùng của bạn đọc được. Muốn đăng xuất nó thì chạy
+   `termote devices revoke <id>`.
+</Steps>
+
+Ứng dụng tìm `termote` trên `PATH`, sau đó ở chỗ bộ cài hoặc Homebrew đặt nó. Muốn dùng một tệp chạy khác, đặt
+đường dẫn của nó vào `TERMOTE_DESKTOP_TERMOTE` trước khi mở ứng dụng. Khi server chưa chạy, ứng dụng chỉ
+cách khởi động nó rồi thử lại.
+
+## Đích WSL (Windows)
+
+Trên Windows, ứng dụng còn tới được Termote chạy trong một bản WSL. Cài Termote trong bản WSL đó bằng
+[bộ cài Linux](/vi/installation/native/), khởi động nó ngay trong đó (`termote start --web=false`), rồi chọn bản
+WSL trong menu của ứng dụng: `Termote → Target → WSL: <distro>`. Mục `This computer` là server trên Windows.
+
+Ứng dụng chạy `termote desktop-link` trong bản WSL qua `wsl.exe` với một shell đăng nhập, nhờ vậy tìm thấy
+`~/.local/bin`. Mỗi đích ghép riêng: muốn dùng đích WSL thì chạy `termote pair` bên trong bản WSL đó.
+
+## Truy cập web
+
+Mục **Termote → Web access** cho biết cổng web của server đang bật hay tắt, và sau khi hỏi bạn, nó bật hoặc tắt
+cổng bằng cách chạy `termote start --web` hay `termote start --web=false` trên đích. Khi cổng tắt:
+
+- termote không mở cổng TCP nào; chỉ CLI và ứng dụng desktop tới được server;
+- trình duyệt và điện thoại không vào được, còn `termote url` và các đường dẫn đăng nhập báo cổng web đang tắt;
+- `--web=false` bị từ chối khi cấu hình đã lưu còn LAN, Tailscale, Cloudflare hay header IP client của proxy:
+  ứng dụng hiện thông báo đó và không đổi gì. Hãy tắt chúng trước (ví dụ `termote start --lan=false`).
+
+Nếu server không trả lời sau khi đổi, ứng dụng khởi động lại nó ở chế độ cũ.
+
+## Chưa có
+
+- Ký mã và gửi Apple kiểm duyệt (khi đó các cảnh báo ở trên sẽ hết).
+- Tự cập nhật ứng dụng.
+- Container: ứng dụng chỉ tới được server native.

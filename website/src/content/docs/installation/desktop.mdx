@@ -1,0 +1,152 @@
+---
+title: Desktop App
+description: "Termote in a window of its own on Windows, macOS and Linux: it needs no web port, shows native notifications, and on Windows also reaches a termote inside WSL."
+head:
+  - tag: title
+    content: "Termote Desktop App for Windows, macOS and Linux | Termote"
+---
+
+import { Aside, Steps, Tabs, TabItem } from "@astrojs/starlight/components";
+
+The desktop app shows Termote in a window of its own. It does not reach the server over the network: it runs
+`termote desktop-link` on the same computer and talks to the server's desktop socket, which only your user can
+open. So it works with the web port turned off, and nothing on the network can reach Termote at all.
+
+It needs the [native server](/installation/native/) on the same computer (or, on Windows, inside a WSL distro).
+It is not a replacement for it, and it does not work with the container.
+
+## Download
+
+Each release lists the app among its files, one per system:
+
+| System  | File                                                  |
+| ------- | ----------------------------------------------------- |
+| Linux   | `termote-desktop-<version>-linux-amd64.AppImage` (or `arm64`) |
+| macOS   | `termote-desktop-<version>-darwin-arm64.zip` (Apple silicon) or `darwin-amd64.zip` (Intel) |
+| Windows | `termote-desktop-<version>-windows-amd64.zip` (or `arm64`) |
+
+Download it from the [releases page](https://github.com/lamngockhuong/termote/releases). The installers and
+`termote update` never install or update the app: download a new one with each release you want.
+
+Each file has a `.sha256` beside it, and is listed in the release's signed `checksums.txt`. Check it before
+opening it:
+
+<Tabs>
+  <TabItem label="Linux">
+
+    ```bash
+    sha256sum -c termote-desktop-<version>-linux-amd64.AppImage.sha256
+    ```
+  </TabItem>
+  <TabItem label="macOS">
+
+    ```bash
+    shasum -a 256 -c termote-desktop-<version>-darwin-arm64.zip.sha256
+    ```
+  </TabItem>
+  <TabItem label="Windows">
+
+    ```powershell
+    (Get-FileHash termote-desktop-<version>-windows-amd64.zip -Algorithm SHA256).Hash.ToLower()
+    Get-Content termote-desktop-<version>-windows-amd64.zip.sha256   # the same hash
+    ```
+  </TabItem>
+</Tabs>
+
+## First launch
+
+<Aside type="caution" title="Not code signed yet">
+  The app is not signed with an Apple or Microsoft certificate yet, so macOS and Windows warn the first time you
+  open it. The steps below open it anyway. Only do that for a file whose checksum you checked above.
+</Aside>
+
+<Tabs>
+  <TabItem label="Linux">
+
+    The AppImage uses GTK 4 and WebKitGTK 6.0 from your system (Ubuntu 24.04 and later, Debian 13, Fedora 40
+    and later):
+
+    ```bash
+    # Debian, Ubuntu
+    sudo apt install libgtk-4-1 libwebkitgtk-6.0-4
+    # Fedora
+    sudo dnf install gtk4 webkitgtk6.0
+
+    chmod +x termote-desktop-<version>-linux-amd64.AppImage
+    ./termote-desktop-<version>-linux-amd64.AppImage
+    ```
+
+    Without FUSE (`fusermount`), start it with `--appimage-extract-and-run`. Notifications need a notification
+    daemon, which every desktop environment runs.
+  </TabItem>
+  <TabItem label="macOS">
+
+    Unzip it and move **Termote.app** to Applications. macOS 12 or later.
+
+    <Steps>
+    1. Open Termote. macOS says it cannot verify that the app is free of malware; click **Done**.
+    2. Open **System Settings → Privacy & Security**, scroll to Security, and click **Open Anyway** next to
+       the line about Termote.
+    3. Confirm with your password. Later launches open without asking.
+    </Steps>
+
+    <Aside>
+      The macOS build is made and tested by the project's CI, but has not been run on a Mac by the maintainers
+      yet. If it does not start, please [open an issue](https://github.com/lamngockhuong/termote/issues).
+    </Aside>
+  </TabItem>
+  <TabItem label="Windows">
+
+    Unzip it anywhere (for example `%LOCALAPPDATA%\Programs\Termote`) and open `termote-desktop.exe`. It uses
+    WebView2, part of Windows 10 and 11.
+
+    <Steps>
+    1. SmartScreen shows `Windows protected your PC`. Click **More info**.
+    2. Click `Run anyway`. Later launches open without asking.
+    </Steps>
+  </TabItem>
+</Tabs>
+
+## Sign in
+
+The app signs in as a [paired device](/usage/devices/), once per server:
+
+<Steps>
+1. Start the server, with or without its web port (see [Web access](#web-access)), for example
+   `termote start --web=false`.
+2. Make a code for the app: `termote pair --role full --name Desktop --expires never`.
+
+3. Type the code into the app's sign-in page (or sign in with the password). The app keeps the device in its own
+   config folder, readable by your user only. `termote devices revoke <id>` signs it out.
+</Steps>
+
+The app finds `termote` on your `PATH`, then where the installer or Homebrew puts it. To use another binary, set
+`TERMOTE_DESKTOP_TERMOTE` to its path before starting the app. If the server is not running, the app shows how to
+start it and tries again.
+
+## WSL target (Windows)
+
+On Windows the app can also reach a Termote that runs inside a WSL distro. Install Termote inside the distro
+with the [Linux installer](/installation/native/), start it there (`termote start --web=false`), then pick the
+distro in the app's menu: `Termote → Target → WSL: <distro>`. `This computer` is the Windows server.
+
+The app runs `termote desktop-link` inside the distro through `wsl.exe` and a login shell, so `~/.local/bin` is
+found. Each target is paired on its own: run `termote pair` inside the distro for it.
+
+## Web access
+
+**Termote → Web access** shows whether the server's web port is on, and turns it on or off by running
+`termote start --web` or `termote start --web=false` on the target, after asking you. With the port off:
+
+- no termote TCP listener exists; only the CLI and the desktop app can reach the server;
+- browsers and phones cannot, and `termote url` and sign-in links say the web port is off;
+- `--web=false` is refused while LAN, Tailscale, Cloudflare or a proxy client header is saved: the app shows
+  the message and changes nothing. Turn those off first (for example `termote start --lan=false`).
+
+If the server does not answer after the change, the app starts it again in the previous mode.
+
+## Not there yet
+
+- Code signing and notarization (the warnings above go away then).
+- Automatic updates of the app itself.
+- The container: the app reaches only a native server.

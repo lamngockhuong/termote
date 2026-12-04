@@ -81,6 +81,7 @@
 - **PWA**: Устанавливается на домашний экран, работает офлайн
 - **Постоянные сессии**: tmux сохраняет сессии активными
 - **Сворачиваемая боковая панель**: Десктопный интерфейс с переключаемой боковой панелью сессий
+- **Десктопное приложение** (Windows, macOS, Linux; пока без подписи кода): Termote в отдельном окне без веб-порта (`termote start --web=false`), с системными уведомлениями, а в Windows ещё и termote внутри WSL как цель — см. [Десктопное приложение](https://termote.ohnice.app/installation/desktop/)
 - **Полноэкранный режим**: Погружение в терминал на весь экран
 - **Работа как служба**: `termote start` регистрирует пользовательскую службу (systemd, launchd, Scheduled Task), которая запускается при входе в систему
 - **Сохранение конфигурации**: `termote start` сохраняет свои параметры, пароль хранится в зашифрованном виде
@@ -262,6 +263,17 @@ docker run -d --name termote -p 7680:7680 \
 | `TERMOTE_PASS`       | Пароль для базовой аутентификации (по умолчанию: генерируется автоматически и сохраняется в `/home/termote/.config/termote/password`) |
 | `NO_AUTH`            | Установите `true`, чтобы отключить аутентификацию                                                                                     |
 
+### Десктопное приложение
+
+Десктопное приложение (Windows, macOS, Linux) скачивается отдельно со [страницы релизов](https://github.com/lamngockhuong/termote/releases): установщики и `termote update` никогда его не устанавливают и не обновляют. Ему нужен нативный сервер на том же компьютере, и оно связывается с ним через `termote desktop-link`, а не по сети, поэтому веб-порт можно держать выключенным:
+
+```bash
+termote start --web=false                                # No TCP port: only the CLI and the desktop app reach the server
+termote pair --role full --name Desktop --expires never  # A code for the app's sign-in page
+```
+
+Подписи кода пока нет, поэтому при первом запуске macOS Gatekeeper и Windows SmartScreen показывают предупреждение: сначала сверьте файл с его `.sha256`, затем нажмите `Open Anyway` в «Системных настройках» → «Конфиденциальность и безопасность» или `More info` → `Run anyway`. В Windows приложение также подключается к termote внутри дистрибутива WSL (`Termote → Target → WSL: <distro>`). Подробности — на странице [Десктопное приложение](https://termote.ohnice.app/installation/desktop/).
+
 ### Сборка из исходного кода
 
 ```bash
@@ -372,6 +384,7 @@ termote/
 ├── entrypoint.sh           # Container entrypoint
 ├── docs/                   # Documentation
 │   └── images/screenshots/ # App screenshots
+├── desktop/                # Desktop app (Wails v3), reaches the server through `termote desktop-link`
 ├── pwa/                    # React PWA
 │   └── src/
 │       ├── components/
@@ -399,7 +412,8 @@ termote/
 │   ├── install.ps1         # Windows online installer (irm | iex)
 │   ├── termote.sh          # Unix shim: builds and runs a checkout
 │   ├── termote.ps1         # Windows PowerShell shim: builds and runs a checkout
-│   └── termote-plugins.sh  # Writes the termote-plugins marketplace at each stable release
+│   ├── termote-plugins.sh  # Writes the termote-plugins marketplace at each stable release
+│   └── package-desktop.sh  # Builds and packages the desktop app for one platform
 ├── tests/                  # Test suite
 │   ├── test-termote.sh     # Unix shim tests
 │   ├── test-termote.ps1    # Windows shim tests
@@ -419,6 +433,8 @@ make build          # Build the PWA and embed it in server/termote
 make test           # Run all tests
 make health         # Check service health
 make clean          # Stop containers
+make build-desktop  # The desktop app (needs the system libraries in desktop/README.md)
+make test-desktop   # Its tests (not part of make test, same libraries)
 
 # E2E tests (requires running server)
 ./scripts/termote.sh start           # Start server first

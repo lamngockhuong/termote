@@ -91,6 +91,12 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `pwa/src/utils/desktop-net.ts`                    | Desktop: proxy token on every request, links to the browser    |
 | `pwa/src/desktop-init.ts`                         | main.tsx's first import: installs desktop-net.ts in that build |
 | `pwa/src/utils/desktop-save.ts`                   | Desktop: downloads saved through the app's save dialog         |
+| `desktop/main.go`                                 | Desktop app: Wails window, menu, dialogs, notifications        |
+| `desktop/internal/core/proxy.go`                  | Desktop: token and Origin checks, `/api/*` to the server       |
+| `desktop/internal/core/transport.go`              | Desktop: the `termote desktop-link` process and its yamux      |
+| `desktop/internal/core/streams.go`                | Desktop: the terminal over Wails Streams                       |
+| `scripts/package-desktop.sh`                      | Desktop: build and package one platform as a release ships it  |
+| `.github/workflows/desktop.yml`                   | Desktop: packages for every platform (CI and release)          |
 | `pwa/src/utils/terminal-probe.ts`                 | E2E only: a terminal's rows read from its buffer               |
 | `pwa/src/components/chat-view.tsx`                | Chat view of a pane running Claude Code (lazy-loaded)          |
 | `pwa/src/components/chat-composer.tsx`            | Chat view message box                                          |

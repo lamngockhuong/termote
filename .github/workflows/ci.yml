@@ -30,6 +30,8 @@ jobs:
       docker: ${{ steps.filter.outputs.docker }}
       website: ${{ steps.filter.outputs.website }}
       docs: ${{ steps.filter.outputs.docs }}
+      desktop: ${{ steps.filter.outputs.desktop }}
+      desktop_app: ${{ steps.filter.outputs.desktop_app }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -87,6 +89,21 @@ jobs:
               - *ci
               - 'docs/**'
               - 'dprint.json'
+            # The desktop app embeds the PWA's desktop build, and its
+            # real-server test runs the server's start, pair and desktop-link.
+            desktop:
+              - *ci
+              - *workspace
+              - 'desktop/**'
+              - 'pwa/**'
+              - 'server/**'
+              - 'scripts/package-desktop.sh'
+            # The app's own code: the macOS legs (the dearest runners) run
+            # only for it
+            desktop_app:
+              - *ci
+              - 'desktop/**'
+              - 'scripts/package-desktop.sh'
 
   build-pwa:
     name: Build PWA
@@ -248,6 +265,78 @@ jobs:
         if: matrix.os == 'ubuntu-latest'
         working-directory: server
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.8.0 ./...
+
+  # The desktop app (desktop/, its own Go module) on the three systems: vet
+  # and test, with Linux's GTK 4 and WebKitGTK for cgo. On Linux the test
+  # also runs against a real server (TestRealServer: a termote built here,
+  # started with --web=false in temporary dirs of its own, and tmux).
+  desktop-test:
+    name: Desktop Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    needs: changes
+    if: needs.changes.outputs.desktop == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(needs.changes.outputs.desktop_app == 'true' && '["ubuntu-24.04","windows-2025","macos-15"]' || '["ubuntu-24.04","windows-2025"]') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27"
+          check-latest: true
+          cache-dependency-path: |
+            desktop/go.sum
+            server/go.sum
+
+      - name: Install GTK 4, WebKitGTK and tmux
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgtk-4-dev libwebkitgtk-6.0-dev tmux
+
+      - name: Build the server for the real-server test
+        if: runner.os == 'Linux'
+        working-directory: server
+        run: |
+          go build -o "$RUNNER_TEMP/termote" .
+          echo "TERMOTE_DESKTOP_TEST_BIN=$RUNNER_TEMP/termote" >> "$GITHUB_ENV"
+
+      # Windows builds without cgo, as the release does.
+      - name: Vet
+        working-directory: desktop
+        shell: bash
+        run: |
+          [ "$RUNNER_OS" = Windows ] && export CGO_ENABLED=0
+          go vet ./...
+
+      - name: Test
+        working-directory: desktop
+        shell: bash
+        run: |
+          [ "$RUNNER_OS" = Windows ] && export CGO_ENABLED=0
+          go test -count=1 ./...
+
+      - name: Vulnerability check
+        if: runner.os == 'Linux'
+        working-directory: desktop
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.8.0 ./...
+
+  # The packages a release ships, built the same way (desktop.yml) with a
+  # version of their own, so the packaging is tried on the pull request,
+  # without a tag or a release. Kept 7 days to download and try.
+  desktop-package:
+    name: Desktop package
+    needs: changes
+    if: needs.changes.outputs.desktop == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/desktop.yml
+    with:
+      version: 0.0.0-ci.${{ github.run_number }}
+      macos: ${{ needs.changes.outputs.desktop_app == 'true' }}
+      retention-days: 7
 
   # Playwright against a real server and tmux. The Chat view specs drive a
   # stand-in Claude Code (tests/fixtures/fake-claude.sh) and a stand-in Codex

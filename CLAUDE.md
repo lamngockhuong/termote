@@ -22,7 +22,8 @@ A PWA for remotely controlling CLI tools (Claude Code, GitHub Copilot, any termi
 ## Project Structure
 
 pnpm workspace: `pwa/` (React PWA), `server/` (Go server + CLI, one binary embedding the built PWA from
-`server/webui/`), `website/` (Astro Starlight docs, EN + VI), `video/` (Remotion), `scripts/` (release
+`server/webui/`), `desktop/` (the desktop app: Wails v3, its own Go module, reaching the server through
+`termote desktop-link`; [`desktop/README.md`](desktop/README.md)), `website/` (Astro Starlight docs, EN + VI), `video/` (Remotion), `scripts/` (release
 installers, dev shims, hooks), `tests/` (shell/PowerShell tests), `herdr-plugin/`. Directory map:
 [`docs/codebase-summary.md`](docs/codebase-summary.md); where each feature lives:
 [`docs/key-files.md`](docs/key-files.md).
@@ -326,6 +327,10 @@ make test-install     # Test install.sh (fake curl)
 make test-termote-plugins # Test the termote-plugins marketplace generator
 make test-entrypoints # Test Docker entrypoints
 make test-git-hooks   # Test the git hooks installer (prepare)
+make test-desktop     # The desktop app's tests (not in make test: needs GTK 4 + WebKitGTK 6.0 on Linux,
+                      # Xcode tools on macOS; TERMOTE_DESKTOP_TEST_BIN=<termote> adds a real-server test)
+make build-desktop    # The desktop app (desktop/termote-desktop); scripts/package-desktop.sh <os> <arch>
+                      # <version> <out> builds and packages one platform as the release does
 
 # Manual checks
 pnpm --filter termote exec tsc --noEmit     # Type check

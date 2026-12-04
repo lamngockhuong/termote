@@ -81,6 +81,7 @@ CLI-Tools (Claude Code, Codex, OpenCode, jedes Terminal) per PWA von Mobilgerät
 - **PWA**: Auf dem Homescreen installierbar, offline-fähig
 - **Persistente Sessions**: tmux hält Sessions am Leben
 - **Einklappbare Seitenleiste**: Desktop-Oberfläche mit ein-/ausschaltbarer Session-Seitenleiste
+- **Desktop-App** (Windows, macOS, Linux; noch nicht codesigniert): Termote in einem eigenen Fenster, das keinen Web-Port braucht (`termote start --web=false`), mit nativen Benachrichtigungen und unter Windows einem termote in WSL als Ziel — siehe [Desktop-App](https://termote.ohnice.app/installation/desktop/)
 - **Vollbildmodus**: Immersives Terminal-Erlebnis
 - **Läuft als Dienst**: `termote start` registriert einen Benutzerdienst (systemd, launchd, geplante Aufgabe), der bei der Anmeldung startet
 - **Konfigurationsspeicherung**: `termote start` speichert seine Optionen, das Passwort wird verschlüsselt abgelegt
@@ -262,6 +263,17 @@ docker run -d --name termote -p 7680:7680 \
 | `TERMOTE_PASS`    | Passwort für Basic Auth (Standard: automatisch erzeugt, gespeichert in `/home/termote/.config/termote/password`) |
 | `NO_AUTH`         | Auf `true` setzen, um die Authentifizierung abzuschalten                                                         |
 
+### Desktop-App
+
+Die Desktop-App (Windows, macOS, Linux) wird separat von der [Release-Seite](https://github.com/lamngockhuong/termote/releases) heruntergeladen: Die Installer und `termote update` installieren oder aktualisieren sie nie. Sie braucht den nativen Server auf demselben Rechner und erreicht ihn über `termote desktop-link` statt über das Netzwerk, sodass der Web-Port aus bleiben kann:
+
+```bash
+termote start --web=false                                # No TCP port: only the CLI and the desktop app reach the server
+termote pair --role full --name Desktop --expires never  # A code for the app's sign-in page
+```
+
+Sie ist noch nicht codesigniert, daher warnen macOS Gatekeeper und Windows SmartScreen beim ersten Öffnen: Prüfen Sie die Datei zuerst mit ihrer `.sha256`, dann klicken Sie in Systemeinstellungen → Datenschutz & Sicherheit auf `Open Anyway` bzw. auf `More info` → `Run anyway`. Unter Windows erreicht sie auch ein termote in einer WSL-Distribution (`Termote → Target → WSL: <distro>`). Details unter [Desktop-App](https://termote.ohnice.app/installation/desktop/).
+
 ### Aus dem Quellcode bauen
 
 ```bash
@@ -372,6 +384,7 @@ termote/
 ├── entrypoint.sh           # Container entrypoint
 ├── docs/                   # Documentation
 │   └── images/screenshots/ # App screenshots
+├── desktop/                # Desktop app (Wails v3), reaches the server through `termote desktop-link`
 ├── pwa/                    # React PWA
 │   └── src/
 │       ├── components/
@@ -399,7 +412,8 @@ termote/
 │   ├── install.ps1         # Windows online installer (irm | iex)
 │   ├── termote.sh          # Unix shim: builds and runs a checkout
 │   ├── termote.ps1         # Windows PowerShell shim: builds and runs a checkout
-│   └── termote-plugins.sh  # Writes the termote-plugins marketplace at each stable release
+│   ├── termote-plugins.sh  # Writes the termote-plugins marketplace at each stable release
+│   └── package-desktop.sh  # Builds and packages the desktop app for one platform
 ├── tests/                  # Test suite
 │   ├── test-termote.sh     # Unix shim tests
 │   ├── test-termote.ps1    # Windows shim tests
@@ -419,6 +433,8 @@ make build          # Build the PWA and embed it in server/termote
 make test           # Run all tests
 make health         # Check service health
 make clean          # Stop containers
+make build-desktop  # The desktop app (needs the system libraries in desktop/README.md)
+make test-desktop   # Its tests (not part of make test, same libraries)
 
 # E2E tests (requires running server)
 ./scripts/termote.sh start           # Start server first

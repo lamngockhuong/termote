@@ -104,9 +104,11 @@ Tag on main, release.yml run on main for its version
 ├──────────────────────────────────────────────────────────────────────┤
 │ build-pwa ──────┐                                                    │
 │ build (5 OS/arch) ──→ docker ──→ release ──→ docker-tags ──→ publish │
+│ desktop (6 OS/arch, no secret) ───────↗                              │
 └──────────────────────────────────────────────────────────────────────┘
     ↓
 docker:      image pushed to GHCR by digest (no tag), before the approval
+desktop:     the desktop app packaged (desktop.yml); a failed leg leaves it out of the release
 release:     waits for the approval, signs checksums.txt, uploads to the draft
 docker-tags: x.y.z, x.y, latest (GHCR + Docker Hub) moved to the signed digest
 publish:     the draft goes public, then the website deploys
@@ -114,6 +116,21 @@ homebrew:    after publish, a stable release only: the formula in the Homebrew t
              then homebrew-verify installs it on macOS and Linux
 termote-plugins: after publish, a stable release only: the plugin marketplace
 ```
+
+The `desktop` job calls `.github/workflows/desktop.yml`, which packages the desktop app with
+`scripts/package-desktop.sh` in jobs that get no secret. The `release` job adds its files, by exact
+name, to `checksums.txt` before signing it. When any leg fails (`complete` is `false`) or a package is
+missing, the release ships without the desktop app and with a warning (deleting desktop files an earlier
+run left on the draft), never holds the CLI back: run the release again
+once it is fixed, or ship the next version. CI runs the same workflow on a pull request that touches
+`desktop/` or the script (version `0.0.0-ci.<run>`, artifacts kept 7 days), which is how to try the
+packages before a release: download them from the run's summary.
+
+Before releasing a version that changes `desktop/go.mod`'s Wails version, or at least once per minor
+release, check that no Wails advisory affects the pinned version:
+`gh api /repos/wailsapp/wails/security-advisories --jq '.[] | [.ghsa_id, .state, (.vulnerabilities | map(.package.name + " " + .vulnerable_version_range) | join("; "))] | @tsv'`
+(GHSA-2p5f-2gx8-mh8m, the Linux child-frame issue fixed in v3.0.0, was still unpublished on
+2026-12-03). CI's `desktop-test` also runs `govulncheck` on `desktop/`.
 
 The `homebrew` job downloads the release's `checksums.txt` and `checksums.txt.sig`, checks the
 signature with the key `install.sh` pins (brew itself only checks the hash a formula names), writes
@@ -179,6 +196,16 @@ Each release produces, per platform (`linux`/`darwin` × `amd64`/`arm64`, plus
 | `checksums.txt`                         | All checksums concatenated                        |
 | `checksums.txt.sig`                     | Ed25519 signature of `checksums.txt` (1.10.0+)    |
 | `checksums.txt.sshsig`                  | Same key, SSHSIG for `ssh-keygen -Y` (2.14.0+)    |
+
+The desktop app, one format per OS, each with its `.sha256` and listed in `checksums.txt`; the
+installers and `termote update` never download it (it is a separate download, see
+[Desktop app](https://termote.ohnice.app/installation/desktop/)):
+
+| Artifact                                    | Holds                                                                  |
+| ------------------------------------------- | ---------------------------------------------------------------------- |
+| `termote-desktop-<v>-linux-<arch>.AppImage` | The app; GTK 4 and WebKitGTK 6.0 come from the system                  |
+| `termote-desktop-<v>-darwin-<arch>.zip`     | `Termote.app`, signed ad hoc only (not notarized)                      |
+| `termote-desktop-<v>-windows-<arch>.zip`    | `termote-desktop-<v>-windows-<arch>/termote-desktop.exe` and `LICENSE` |
 
 `scripts/install.sh`/`install.ps1` verify the per-archive `.sha256`; there is no separate
 "full tarball" or PWA-only zip artifact in 1.0.

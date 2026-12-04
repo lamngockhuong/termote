@@ -153,6 +153,7 @@ export default defineConfig({
           items: [
             { label: "Container", link: "/installation/docker/" },
             { label: "Native", link: "/installation/native/" },
+            { label: "Desktop App", link: "/installation/desktop/", translations: { vi: "Ứng dụng desktop" } },
             { label: "Install with an agent", link: "/installation/agent/", translations: { vi: "Cài bằng agent" } },
             { label: "Tailscale", link: "/installation/tailscale/" },
             { label: "Cloudflare Tunnel", link: "/installation/cloudflare/" },
