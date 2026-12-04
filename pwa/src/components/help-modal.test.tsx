@@ -130,6 +130,32 @@ describe('HelpModal', () => {
     expect(screen.getByText('Touch Gestures')).toBeInTheDocument()
   })
 
+  it('hides the Gestures tab and opens on Toolbar without the touch layout', () => {
+    render(
+      <HelpModal isOpen={true} onClose={vi.fn()} gesturesSupported={false} />,
+    )
+    expect(
+      screen.queryByRole('radio', { name: 'Gestures' }),
+    ).not.toBeInTheDocument()
+    expect(screen.queryByText('Touch Gestures')).not.toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'Toolbar' })).toBeChecked()
+    expect(screen.getByRole('radio', { name: 'tmux' })).toBeInTheDocument()
+  })
+
+  it('falls back to Toolbar when the open tabs go away without gestures', () => {
+    const { rerender } = render(<HelpModal isOpen={true} onClose={vi.fn()} />)
+    rerender(
+      <HelpModal
+        isOpen={true}
+        onClose={vi.fn()}
+        gesturesSupported={false}
+        copyModeSupported={false}
+      />,
+    )
+    expect(screen.getByRole('radio', { name: 'Toolbar' })).toBeChecked()
+    expect(screen.queryByText('Touch Gestures')).not.toBeInTheDocument()
+  })
+
   it('describes the More key and the expanded rows', () => {
     render(<HelpModal isOpen={true} onClose={vi.fn()} />)
     fireEvent.click(screen.getByText('Toolbar'))

@@ -65,7 +65,7 @@ React SPA with:
 - **Agent Status Badge**: Per-pane coding-agent status (idle/working/blocked/done) shown next to the pane. Herdr and hc report it; tmux and Zellij read it from the agent's session file (`claudeStatus`, Codex) as idle, working or blocked, and the activity tracker shows a turn no one saw as done (see Agent notifications)
 - **App icon badge** (`use-app-badge.ts`, setting `appBadge`): the installed app's icon counts the panes whose agent is blocked or done (Windows, macOS, ChromeOS, iOS 16.4+; not Android or Linux Chromium)
 - **Keyboard Toolbar**: Virtual keys, Ctrl combos, scroll controls (respects default expanded setting)
-- **More Menu**: Font size (mobile), Settings, Help & gestures, About, Copy link, Clear cache & reload
+- **More Menu**: Font size (mobile), Settings, Help (Help & gestures on a phone), About, Copy link, Clear cache & reload
 - **Interface Styles**: Neutral, Terminal, Native; semantic tokens in `pwa/src/index.css`, selected by `data-ui-style` on `<html>` (see [design-guidelines.md](design-guidelines.md))
 - **Settings**: grouped sheet/dialog; IME behavior, interface style, toolbar expanded, context menu control, session tabs visibility, poll interval, welcome screen and tour (and their language), update check (inline toast), history clear
 - **Session Poll Interval**: Configurable sync frequency (3s-5m, default 5s) to control snapshot polling rate

@@ -133,7 +133,7 @@ for (const device of ['phone', 'desktop'] as const) {
       await page.keyboard.press('Escape')
       await expect(settings).toBeHidden()
 
-      await openMenu(page, V['shell.menu.help'])
+      await openMenu(page, V[device === 'phone' ? 'shell.menu.helpGestures' : 'shell.menu.help'])
       const guide = page.getByRole('dialog', { name: V['help.title'] })
       await expect(guide).toBeVisible()
       for (const tab of await guide.getByRole('radio').all()) {

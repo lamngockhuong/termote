@@ -86,6 +86,24 @@ describe('AppHeader — usage chip', () => {
   })
 })
 
+describe('AppHeader — help item', () => {
+  it('names the touch gestures only in the phone layout', () => {
+    for (const [isMobile, name] of [
+      [false, 'Help'],
+      [true, 'Help & gestures'],
+    ] as const) {
+      const { unmount } = render(
+        <ThemeProvider>
+          <AppHeader {...headerProps({ isMobile })} />
+        </ThemeProvider>,
+      )
+      fireEvent.click(screen.getByRole('button', { name: 'More' }))
+      expect(screen.getByRole('menuitem', { name })).toBeInTheDocument()
+      unmount()
+    }
+  })
+})
+
 describe('AppHeader — pane menu', () => {
   it('shows the Pane menu it is given, on desktop and mobile, and none without', () => {
     for (const isMobile of [false, true]) {

@@ -628,17 +628,19 @@ test.describe('help sheet', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/')
     await waitForTerminal(page)
-    await openFromMenu(page, 'Help & gestures')
+    await openFromMenu(page, 'Help')
   })
 
   test('opens the usage guide from the menu', async ({ page }) => {
     await expect(page.getByRole('dialog', { name: 'Usage Guide' })).toBeVisible()
   })
 
-  test('contains gesture and shortcut docs', async ({ page }) => {
+  test('opens on the toolbar keys, with no touch gestures on a desktop layout', async ({ page }) => {
     const dialog = page.getByRole('dialog')
-    await expect(dialog).toContainText('Swipe')
+    await expect(dialog.getByRole('radio', { name: 'Toolbar' })).toBeChecked()
+    await expect(dialog.getByRole('radio', { name: 'Gestures' })).toHaveCount(0)
     await expect(dialog).toContainText('Ctrl')
+    await expect(dialog).not.toContainText('Swipe')
   })
 
   test('closes on the close button', async ({ page }) => {
