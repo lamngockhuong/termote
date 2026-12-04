@@ -248,7 +248,7 @@ describe('DesktopSignIn', () => {
   it('after a sign-out, shows the manual form on the link and keeps it', async () => {
     const fetchMock = answer(
       { ok: false, error: 'auto_signed_out', target: 'This computer' },
-      { ok: false, error: 'auto_signed_out', target: 'This computer' },
+      { ok: false, error: 'auto_wait', target: 'This computer' },
       { ok: true },
     )
     const go = renderScreen()
@@ -258,9 +258,14 @@ describe('DesktopSignIn', () => {
     expect(screen.getByText('Or sign in yourself:')).toBeInTheDocument()
     expect(screen.getByText(PAIR_COMMAND)).toBeInTheDocument()
     expect(screen.getByLabelText('Pairing code')).toHaveFocus()
-    // Another press that ends signed out keeps the form open
+    // A press that fails says why, the form still open
     fireEvent.click(screen.getByRole('button', { name: 'Pair automatically' }))
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
+    expect(
+      await screen.findByText(
+        'Pairing was tried a moment ago. Wait a little and try again, or sign in below.',
+      ),
+    ).toBeInTheDocument()
+    expect(body(fetchMock, 1)).toEqual({ auto: true, user: true })
     fireEvent.change(await screen.findByLabelText('Pairing code'), {
       target: { value: 'ABCDE-FGHIJ' },
     })
