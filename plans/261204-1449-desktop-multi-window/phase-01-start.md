@@ -1,6 +1,6 @@
 ---
 title: "Phase 1: Spike hành vi Wails trên ba OS"
-status: todo
+status: completed
 priority: P1
 effort: "4h"
 dependencies: []

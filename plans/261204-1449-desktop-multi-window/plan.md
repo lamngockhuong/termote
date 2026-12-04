@@ -1,7 +1,7 @@
 ---
 title: "Desktop app: Mở trong cửa sổ mới"
 description: "App desktop (Wails v3) mở một Máy, một file/diff, một tab/pane hoặc overview trong cửa sổ riêng do Go tạo, như PWA trên trình duyệt."
-status: pending
+status: in-progress
 priority: P2
 effort: "4.5d"
 tags: [desktop, wails, pwa, security]
@@ -61,11 +61,15 @@ Chi tiết đã kiểm chứng trong Wails v3.1.0 (module cache):
 
 | # | Phase | Status |
 |---|-------|--------|
-| 1 | [Phase 1: Spike hành vi Wails trên ba OS](./phase-01-start.md) | Pending |
-| 2 | [Phase 2: Route /desktop/window, /desktop/title, kiểm tra link và lọc runtime Wails](./phase-02-window-route.md) | Pending |
-| 3 | [Phase 3: Go quản lý nhiều cửa sổ](./phase-03-go-windows.md) | Pending |
-| 4 | [Phase 4: PWA bản desktop mở cửa sổ qua Go](./phase-04-pwa-desktop-windows.md) | Pending |
-| 5 | [Phase 5: Invariant, tài liệu và kiểm tra trên ba OS](./phase-05-docs-and-verification.md) | Pending |
+| 1 | [Phase 1: Spike hành vi Wails trên ba OS](./phase-01-start.md) | Done |
+| 2 | [Phase 2: Route /desktop/window, /desktop/title, kiểm tra link và lọc runtime Wails](./phase-02-window-route.md) | Done |
+| 3 | [Phase 3: Go quản lý nhiều cửa sổ](./phase-03-go-windows.md) | Done |
+| 4 | [Phase 4: PWA bản desktop mở cửa sổ qua Go](./phase-04-pwa-desktop-windows.md) | Done |
+| 5 | [Phase 5: Invariant, tài liệu và kiểm tra trên ba OS](./phase-05-docs-and-verification.md) | Đang làm (checklist thủ công trên ba OS) |
+
+Spike (Phase 1) điều chỉnh hai chi tiết mà không đổi quyết định nào: thân `/wails/runtime` không chia tối đa
+2 MiB thay vì 1 MiB, và proxy tự ghép các phần của một lời gọi chia phần rồi kiểm cả thân. Xem
+[spike-report.md](./spike-report.md); macOS chưa kiểm (issue #1143).
 
 Thứ tự: 1 → 2 → 3 → 4 → 5. Phase 2 và 4 chạm các file khác nhau (Go `desktop/internal/core` và `pwa/src`), có thể
 làm song song sau khi Phase 2 chốt hình dạng request/response.

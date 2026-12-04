@@ -1457,6 +1457,41 @@ curl http://127.0.0.1:7680/api/mux/stream-token
 
 ---
 
+## Desktop App Windows
+
+Run on Windows, Linux (GNOME without a tray, and a desktop with one) and macOS (macOS not yet checked: issue #1143).
+
+- [ ] A machine in the sidebar opens a new window on that machine; the main window stays as it was
+- [ ] A file in Files and a diff in Changes open a `solo` window; "Open in main window" sends the main window
+      there and closes this one
+- [ ] Tab/pane and overview from the header, Mod+Enter in the palette; Shift+Click opens a 1100×800 window
+- [ ] The 9th window shows the "too many windows" toast; a double click on "Open in new window" opens one window
+      and no toast
+- [ ] A window for this server and for another machine both open; the diff of a renamed file under a deep
+      Vietnamese path opens in a window
+- [ ] The terminal in a second window types and receives; the main window's terminal keeps running
+- [ ] DevTools (debug build) in a second window: `window.__termoteDesktopToken` is gone once the page took it,
+      `window.open('/')` answers `null`, `getUserMedia({video:true})` is refused
+- [ ] Saving a file from a second window: the dialog sits on that window
+- [ ] Changing the target (Windows with WSL): the other windows close before the main window loads the new one
+- [ ] Stop the server, then Reload in the main window: it shows the offline page, the other windows close, the
+      title falls back; start the server, "Try again": "Open in new window" works at once
+- [ ] Closing the main window while others are open quits the app
+- [ ] A notification while a second window has focus: no native notification (the page shows its banner);
+      clicking one while the app is behind brings the main window forward
+- [ ] Reload in a second window reloads only that window, in tray mode and in menu bar mode; Reload in the main
+      window takes it back to `/`
+- [ ] "Open in main window" from a focused second window, then switch to another app: native notifications show
+- [ ] Titles: changing tab or opening a file changes that window's title within a second (title bar, taskbar or
+      Dock); `●` while an agent waits; the target's label at the end with two targets
+- [ ] A pane title with a bidi control (`printf '\033]2;A\u202eB\a'`): the window title has none
+- [ ] A 200-character pane title of `U+2800` and letters: the window title still ends with `— Termote`; the
+      server version is only in the menu
+- [ ] DevTools: `Window.SetTitle('x')`, `Window.Close()`, `Window.Hide()` of `@wailsio/runtime` are refused in
+      every window; copying and pasting more than 512 KB still works; "Open link" still opens the system browser
+
+---
+
 ## Build & CI/CD
 
 ```bash

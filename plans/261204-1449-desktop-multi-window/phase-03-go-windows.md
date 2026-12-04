@@ -1,6 +1,6 @@
 ---
 title: "Phase 3: Go quản lý nhiều cửa sổ"
-status: todo
+status: completed
 priority: P1
 effort: "1.5d"
 dependencies: [1, 2]

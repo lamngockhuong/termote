@@ -1,6 +1,6 @@
 ---
 title: "Phase 2: Route /desktop/window, /desktop/title, kiểm tra link và lọc runtime Wails"
-status: todo
+status: completed
 priority: P1
 effort: "1d"
 dependencies: [1]

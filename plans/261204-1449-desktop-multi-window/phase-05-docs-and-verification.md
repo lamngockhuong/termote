@@ -1,6 +1,6 @@
 ---
 title: "Phase 5: Invariant, tài liệu và kiểm tra trên ba OS"
-status: todo
+status: in-progress
 priority: P1
 effort: "6h"
 dependencies: [3, 4]

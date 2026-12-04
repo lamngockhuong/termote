@@ -1,6 +1,6 @@
 ---
 title: "Phase 4: PWA bản desktop mở cửa sổ qua Go"
-status: todo
+status: completed
 priority: P1
 effort: "6h"
 dependencies: [2]
