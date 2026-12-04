@@ -67,7 +67,7 @@ describe('useSwipeToClose', () => {
       changedTouches: at(100, 170),
     })
     // Measured from where the pull was recognised, not from the touch
-    expect(sheet.style.translate).toBe('0 60px')
+    expect(sheet.style.translate).toBe('0px 60px')
     expect(sheet.style.transition).toBe('none')
     fireEvent.touchMove(header, {
       touches: at(100, 260),
@@ -76,7 +76,7 @@ describe('useSwipeToClose', () => {
     fireEvent.touchEnd(header, { touches: [], changedTouches: at(100, 260) })
     expect(onClose).toHaveBeenCalledTimes(1)
     // Carries on down while it fades
-    expect(sheet.style.translate).toBe('0 800px')
+    expect(sheet.style.translate).toBe('0px 800px')
   })
 
   it('springs back from a short pull', () => {
@@ -176,7 +176,7 @@ describe('useSwipeToClose', () => {
       touches: at(100, 150),
       changedTouches: at(100, 150),
     })
-    expect(sheet.style.translate).toBe('0 40px')
+    expect(sheet.style.translate).toBe('0px 40px')
   })
 
   it('springs back when a second finger lands mid-pull', () => {

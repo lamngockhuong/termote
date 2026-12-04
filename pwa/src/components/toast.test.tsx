@@ -230,7 +230,8 @@ describe('Toast', () => {
       move(status, 30, -10)
       expect(status.style.translate).toBe('30px -10px')
       move(status, 0, 50)
-      expect(status.style.translate).toBe('0px 0px')
+      // A translate whose y is 0 reads back without it, as in browsers
+      expect(status.style.translate).toBe('0px')
     })
 
     it('waits while held and starts its time again on release', () => {
@@ -270,7 +271,7 @@ describe('Toast', () => {
       move(status, 30, 0)
       press(status, 2)
       move(status, 90, 0, 2)
-      expect(status.style.translate).toBe('30px 0px')
+      expect(status.style.translate).toBe('30px')
     })
 
     it('ignores a press on the action and a secondary button', () => {

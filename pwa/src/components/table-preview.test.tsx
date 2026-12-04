@@ -36,6 +36,12 @@ vi.mock('../hooks/use-media-query', () => ({
     query === '(pointer: fine)' ? coarse.fine : coarse.value,
 }))
 
+// A CSS length reads back with 6 significant digits, as in browsers, so a
+// spacer near MAX_SCROLL_HEIGHT reads up to 5px off: 10px for the two
+function expectScrollCap(total: number) {
+  expect(Math.abs(total - MAX_SCROLL_HEIGHT)).toBeLessThanOrEqual(10)
+}
+
 function show(text: string, over: Record<string, unknown> = {}) {
   const props = {
     text,
@@ -329,20 +335,20 @@ describe('TablePreview', () => {
       }
       const numbers = () =>
         screen.getAllByRole('rowheader').map((h) => Number(h.textContent))
-      expect(spacers()).toBe(MAX_SCROLL_HEIGHT)
+      expectScrollCap(spacers())
       // The end of the scroll range shows the last row
       grid.scrollTop = MAX_SCROLL_HEIGHT - 600
       fireEvent.scroll(grid)
       act(() => vi.advanceTimersToNextFrame())
       expect(numbers()).toContain(count + 1)
-      expect(spacers()).toBe(MAX_SCROLL_HEIGHT)
+      expectScrollCap(spacers())
       // Halfway shows rows from halfway through
       grid.scrollTop = (MAX_SCROLL_HEIGHT - 600) / 2
       fireEvent.scroll(grid)
       act(() => vi.advanceTimersToNextFrame())
       const mid = numbers()
       expect(Math.abs(mid[0] - count / 2)).toBeLessThan(100)
-      expect(spacers()).toBe(MAX_SCROLL_HEIGHT)
+      expectScrollCap(spacers())
     } finally {
       vi.useRealTimers()
     }
@@ -2002,12 +2008,12 @@ describe('TablePreview wrapped columns', () => {
       }
       const numbers = () =>
         screen.getAllByRole('rowheader').map((h) => Number(h.textContent))
-      expect(spacers()).toBe(MAX_SCROLL_HEIGHT)
+      expectScrollCap(spacers())
       grid.scrollTop = MAX_SCROLL_HEIGHT - 600
       fireEvent.scroll(grid)
       act(() => vi.advanceTimersToNextFrame())
       expect(numbers()).toContain(count + 1)
-      expect(spacers()).toBe(MAX_SCROLL_HEIGHT)
+      expectScrollCap(spacers())
     } finally {
       vi.useRealTimers()
     }

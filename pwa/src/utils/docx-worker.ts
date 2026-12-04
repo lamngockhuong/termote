@@ -52,8 +52,9 @@ async function convert(buf: ArrayBuffer): Promise<DocxReply> {
     }),
   })
   // mammoth escapes text as XML does: its HTML is well-formed XML
-  // Quiet: what xmldom cannot parse is left out, never logged
-  const doc = new DOMParser({ errorHandler: {} }).parseFromString(
+  // Quiet: warnings and errors are never logged; a fatal one throws, and the
+  // file fails like one mammoth cannot read
+  const doc = new DOMParser({ onError: () => {} }).parseFromString(
     `<root>${result.value}</root>`,
     'text/xml',
   )

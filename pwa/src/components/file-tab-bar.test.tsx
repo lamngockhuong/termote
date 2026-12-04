@@ -180,6 +180,7 @@ describe('FileTabBar', () => {
     const A = /^a\.md/
     const B = /^b\.md/
     const C = /^c\.md/
+    // A translate along x only reads back without its y, as in browsers
     const slide = (name: RegExp) => box(name).style.translate
     // jsdom lays nothing out: Files spans 0-80, then a 100 px tab each,
     // the bar ending at 400
@@ -224,14 +225,14 @@ describe('FileTabBar', () => {
       // focus ring does not follow it
       moveTo(-100)
       expect(box(C)).toHaveAttribute('data-dragging', 'true')
-      expect(slide(C)).toBe('-200px 0')
+      expect(slide(C)).toBe('-200px')
       expect(document.activeElement).toBe(document.body)
-      expect(slide(A)).toBe('100px 0')
-      expect(slide(B)).toBe('100px 0')
+      expect(slide(A)).toBe('100px')
+      expect(slide(B)).toBe('100px')
       // Back past b's middle only
       moveTo(250)
       expect(slide(A)).toBe('')
-      expect(slide(B)).toBe('100px 0')
+      expect(slide(B)).toBe('100px')
       release()
       expect(p.onMove).toHaveBeenCalledWith('c', 1)
       expect(box(C)).not.toHaveAttribute('data-dragging')
@@ -276,7 +277,7 @@ describe('FileTabBar', () => {
       layOut()
       press(box(A), 100)
       moveTo(900)
-      expect(slide(A)).toBe('220px 0')
+      expect(slide(A)).toBe('220px')
       moveTo(110)
       release()
       expect(p.onMove).not.toHaveBeenCalled()

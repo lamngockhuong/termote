@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import {
   COMPACT_LABEL_ATTR,
   LABEL_SLACK,
@@ -8,9 +8,17 @@ import {
   useCompactLabels,
 } from './use-compact-labels'
 
-// A row of buttons, each with a label of the given width; gap on each button
+// A row of buttons, each with a label of the given width; gap on each button.
+// In the document: a detached element has no computed style
+const rows: HTMLElement[] = []
+afterEach(() => {
+  for (const row of rows.splice(0)) row.remove()
+})
+
 function controls(widths: number[], gap = '6px') {
   const row = document.createElement('div')
+  document.body.append(row)
+  rows.push(row)
   for (const width of widths) {
     const button = document.createElement('button')
     button.style.columnGap = gap

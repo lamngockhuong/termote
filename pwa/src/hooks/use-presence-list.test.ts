@@ -104,6 +104,7 @@ describe('usePresenceList', () => {
           if (!el) {
             el = document.createElement('div')
             el.style.transitionDuration = '150ms'
+            document.body.append(el)
             els.set(e.key, el)
           }
           list.ref(e.key)(el)

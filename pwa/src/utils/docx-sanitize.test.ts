@@ -80,7 +80,7 @@ describe('sanitizeTree', () => {
     ['<img src="x" onerror="alert(1)" />', '[image omitted]'],
     ['<a href="javascript:alert(1)">x</a>', 'x'],
     ['<a href=" JaVaScript:alert(1)">x</a>', 'x'],
-    ['<a href="data:text/html,<b>x</b>">x</a>', 'x'],
+    ['<a href="data:text/html,&lt;b&gt;x&lt;/b&gt;">x</a>', 'x'],
     ['<a href="#root">to the root</a>', 'to the root'],
     ['<a href="/relative">rel</a>', 'rel'],
     ['<a>none</a>', 'none'],

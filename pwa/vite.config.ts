@@ -501,6 +501,9 @@ export default defineConfig(({ mode }) => {
     ],
     build: {
       rolldownOptions: {
+        // Merging common chunks into the entry (on by default since Rolldown
+        // 1.3) loads at startup what only the lazy views share
+        experimental: { chunkOptimization: { avoidRedundantChunkLoads: false } },
         output: { chunkFileNames: chunkFileName, assetFileNames: assetFileName },
       },
     },

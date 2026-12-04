@@ -17,6 +17,7 @@ export function lazyRetry<P extends object>(
       throw error
     })
   let current = lazy(tracked)
+  // biome-ignore lint/correctness/noComponentHookFactories: one component per lazyRetry() call, made once at module level
   function Component(props: P) {
     const Current = current as ComponentType<P>
     return <Current {...props} />
