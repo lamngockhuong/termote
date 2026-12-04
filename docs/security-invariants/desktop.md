@@ -88,5 +88,7 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   Homebrew puts it; inside WSL through `wsl.exe -d <distro> --exec /bin/sh -lc 'exec termote "$@"'`, the
   arguments passed as `$@`, never through the shell's parsing). Distro names come from the registry or
   `wsl.exe -l -q` and must match `[A-Za-z0-9._-]{1,64}` without a leading `-`. It runs `desktop-link`,
-  `status --json` and `start --web`/`--web=false` only, without a console window; a refusal of the CLI
+  `status --json` and `restart --web`/`--web=false` only (never `start`, which would register the service
+  again with the app's environment: a login shell or `wsl.exe` lacks the user's PATH), without a console
+  window; a server without `restart --web` gets a message to update termote; a refusal of the CLI
   changes nothing and is shown as the CLI wrote it. The app never opens a listening socket of its own.

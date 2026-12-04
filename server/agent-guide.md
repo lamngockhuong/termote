@@ -96,7 +96,9 @@ Cloudflare: Termote never starts `cloudflared`. The user runs the tunnel, pointe
 Web off: `termote start --web=false` opens no TCP port; the CLI and the desktop app reach the
 server over its local socket, and browsers cannot. It is refused while `--lan`, `--tailscale`,
 `--cloudflare` or `--proxy-client-header` is set: the message names the flags that clear them.
-`termote start --web` turns the port on again. With web off, `termote url` and sign-in links
+`termote start --web` turns the port on again. `termote restart --web=false` (or `--web`) changes
+only that, with the same refusals, and keeps the registered service as it is: its PATH stays the
+one of the shell that ran `start`, and the backend is not looked up again. With web off, `termote url` and sign-in links
 exit with a "web off" message, and `termote pair` prints the code without a link.
 
 Desktop app: a separate download (`termote-desktop-<version>-<os>-<arch>` on the release page,

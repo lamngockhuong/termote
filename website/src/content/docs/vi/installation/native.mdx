@@ -328,6 +328,7 @@ termote status          # what the running server reports (version, backend, pid
 termote signins         # browsers signed in with the password; signins revoke <id>|--all
 termote stop            # stop it; it starts again at the next login
 termote restart         # stop and start with the saved options
+termote restart --web=false  # the same with the web port off (--web: on again)
 termote logs            # recent lines of every log
 termote logs server     # server log only
 termote logs follow     # tail live (Ctrl+C to stop)

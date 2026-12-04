@@ -150,7 +150,9 @@ WSL trong menu của ứng dụng: `Termote → Target → WSL: <distro>`. Mục
 ## Truy cập web
 
 Mục **Termote → Web access** cho biết cổng web của server đang bật hay tắt, và sau khi hỏi bạn, nó bật hoặc tắt
-cổng bằng cách chạy `termote start --web` hay `termote start --web=false` trên đích. Khi cổng tắt:
+cổng bằng cách chạy `termote restart --web` hay `termote restart --web=false` trên đích. `restart` giữ nguyên
+service mà `termote start` đã cài, cùng `PATH` của shell bạn dùng, nên backend (Herdr, Zellij) và các công cụ
+trong terminal vẫn được tìm thấy. Với termote cũ hơn bản này, hãy chạy `termote update` trước. Khi cổng tắt:
 
 - termote không mở cổng TCP nào; chỉ CLI và ứng dụng desktop tới được server;
 - trình duyệt và điện thoại không vào được, còn `termote url` và các đường dẫn đăng nhập báo cổng web đang tắt;

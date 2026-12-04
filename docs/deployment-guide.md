@@ -559,7 +559,8 @@ termote pair --role full --name Desktop --expires never    # type the code into 
 
 - It runs the `termote` on `PATH` (then where the installer or Homebrew puts it); `TERMOTE_DESKTOP_TERMOTE`
   names another. On Windows its target picker also lists WSL distros (`wsl.exe -d <distro>`, in a login shell), each paired on its own.
-- Its "Web access" menu item runs the target's `termote start --web` or `--web=false`.
+- Its "Web access" menu item runs the target's `termote restart --web` or `--web=false`, which keeps the
+  registered service and its `PATH` (never `start`, which would register it again with the app's environment).
 - The builds are not code signed: macOS Gatekeeper and Windows SmartScreen warn at first launch. Linux needs
   GTK 4 and WebKitGTK 6.0 from the system (Ubuntu 24.04+, Debian 13+, Fedora 40+).
 

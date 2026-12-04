@@ -282,3 +282,30 @@ func TestUpdateRefusesBelowNoWebVersion(t *testing.T) {
 		t.Fatalf("update went ahead: calls %v, current %s", svc.calls, tc.currentVersion())
 	}
 }
+
+// restart --web=false refuses a saved LAN, Tailscale, Cloudflare or proxy
+// header, and a password it cannot read, before the server stops.
+func TestRestartWebOffRefusals(t *testing.T) {
+	for _, c := range []struct {
+		cfg  savedConfig
+		want string
+	}{
+		{savedConfig{Port: 7700, LAN: true, Password: "p", Mux: "tmux"}, "--lan=false"},
+		{savedConfig{Port: 7700, Tailscale: "box.ts.net", Password: "p", Mux: "tmux"}, "--no-tailscale"},
+		{savedConfig{Port: 7700, Cloudflare: "t.example.com", ProxyClientHeader: "CF-Connecting-IP", Password: "p", Mux: "tmux"}, "--no-cloudflare --no-proxy-client-header"},
+	} {
+		tc := newTestCLI(t, "linux")
+		tc.saveConfig(c.cfg)
+		svc := &fakeService{c: tc.cli}
+		tc.testSupervisors = []supervisor{svc}
+		if code := tc.main([]string{"restart", "--web=false"}); code != 2 || !strings.Contains(tc.stderr.String(), c.want) {
+			t.Errorf("%+v: code %d stderr %q", c.cfg, code, tc.stderr.String())
+		}
+		if cfg, _ := tc.loadConfig(); cfg.NoWeb {
+			t.Errorf("%+v: config changed by a refused restart", c.cfg)
+		}
+		if len(svc.calls) != 0 {
+			t.Errorf("%+v: service touched: %v", c.cfg, svc.calls)
+		}
+	}
+}

@@ -149,7 +149,10 @@ found. Each target is paired on its own: run `termote pair` inside the distro fo
 ## Web access
 
 **Termote → Web access** shows whether the server's web port is on, and turns it on or off by running
-`termote start --web` or `termote start --web=false` on the target, after asking you. With the port off:
+`termote restart --web` or `termote restart --web=false` on the target, after asking you. `restart` keeps the
+service as `termote start` set it up, with the `PATH` of your own shell, so the backend (Herdr, Zellij) and the
+tools your terminals use are still found. A termote older than this needs `termote update` first. With the
+port off:
 
 - no termote TCP listener exists; only the CLI and the desktop app can reach the server;
 - browsers and phones cannot, and `termote url` and sign-in links say the web port is off;

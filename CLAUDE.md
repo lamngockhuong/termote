@@ -166,7 +166,7 @@ from a checkout):
 ```
 start [options]      Save the options, register the service and start it
 stop                 Stop the server (it starts again at the next login)
-restart              Stop and start with the saved options
+restart [--web]      Stop and start with the saved options; --web[=false] turns the port on or off
 status [--json]      Show what the running server reports (alias: health)
 url [options]        Print the link to open, or a deep link to one session
 panel                Status, links and a QR code, with keys to open, copy, start, stop
