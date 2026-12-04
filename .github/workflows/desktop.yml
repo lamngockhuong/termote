@@ -62,7 +62,7 @@ jobs:
   # legs to run: the macOS ones only when asked (their runners cost the most).
   pwa:
     name: Build the PWA (desktop)
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     continue-on-error: ${{ inputs.allow-failure }}
     outputs:
       platforms: ${{ steps.platforms.outputs.platforms }}
@@ -188,7 +188,7 @@ jobs:
     name: Check every package
     needs: [pwa, package]
     if: ${{ !cancelled() }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     outputs:
       complete: ${{ steps.check.outputs.complete }}
     steps:
