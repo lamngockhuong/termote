@@ -99,9 +99,10 @@ describe('useAgentHistory', () => {
       }),
     )
     rerender({ pane: 'p1', agent: 'codex' })
-    // Loading another agent's: the agents stay
+    // Loading another agent's: the agents and the rows on screen stay
     expect(result.current.loaded).toBe(false)
     expect(result.current.agents).toEqual(['claude', 'codex'])
+    expect(result.current.sessions.map((s) => s.id)).toEqual(['a'])
     await waitFor(() => expect(result.current.loaded).toBe(true))
     expect(urls[1]).toContain('agent=codex')
     expect(result.current.sessions.map((s) => s.id)).toEqual(['x'])

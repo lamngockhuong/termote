@@ -1,10 +1,9 @@
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, ChevronDown } from 'lucide-react'
 import {
   type KeyboardEvent,
   type ReactNode,
   useCallback,
   useEffect,
-  useId,
   useMemo,
   useRef,
   useState,
@@ -27,12 +26,14 @@ import { useSessionUsage } from '../hooks/use-session-usage'
 import { useUsageSummary } from '../hooks/use-usage-summary'
 import { useT } from '../i18n/i18n-context'
 import { AgentHistoryRow, HistoryTitle } from './agent-history-row'
+import { AgentLogo } from './agent-logo'
 import { HistoryTranscriptView } from './history-transcript-view'
 import { ReadOnlyBar } from './read-only-bar'
 import { SessionSearchField } from './session-search-field'
 import { SessionUsageLine } from './session-usage-line'
 import { TouchedFilesSection, type TouchedTarget } from './touched-files-list'
 import { Button, IconButton } from './ui/button'
+import { Menu, MenuItemRadio } from './ui/menu'
 import { Sheet } from './ui/sheet'
 import { UsageTotalsStrip } from './usage-totals-strip'
 
@@ -116,7 +117,6 @@ function HistoryContent({
   openTouched,
 }: Omit<AgentHistorySheetProps, 'target'> & { target: HistoryTarget }) {
   const { t } = useT()
-  const ids = useId()
   // One agent's sessions are read from the server, page by page: a filter
   // of the pages read would hide an agent's behind another's newer ones
   const [agent, setAgent] = useState<HistoryAgent>()
@@ -245,60 +245,84 @@ function HistoryContent({
   )
   return (
     <div className="flex flex-col">
-      <div className="sticky top-0 z-10 space-y-2 border-b border-border bg-bg px-4 py-3 ui-native:bg-surface">
-        <SessionSearchField
-          id="history-search"
-          label={t('chat.history.search')}
-          value={query}
-          onChange={setQuery}
-          onClose={() => setQuery('')}
-          onSubmit={() => shown[0] && open(shown[0])}
-          onArrowDown={() =>
-            listRef.current
-              ?.querySelector<HTMLElement>('[data-history-id]')
-              ?.focus()
-          }
-          autoFocus={false}
-        />
-        {filters.length > 1 && (
-          <div>
-            <label htmlFor={`${ids}-agent`} className="sr-only">
-              {t('chat.history.agent')}
-            </label>
-            <select
-              id={`${ids}-agent`}
-              value={agent ?? ''}
-              onChange={(e) =>
-                setAgent((e.target.value || undefined) as HistoryAgent)
+      <div className="sticky top-0 z-10 border-b border-border bg-bg px-4 py-3 ui-native:bg-surface">
+        <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <SessionSearchField
+              id="history-search"
+              label={t('chat.history.search')}
+              value={query}
+              onChange={setQuery}
+              onClose={() => setQuery('')}
+              onSubmit={() => shown[0] && open(shown[0])}
+              onArrowDown={() =>
+                listRef.current
+                  ?.querySelector<HTMLElement>('[data-history-id]')
+                  ?.focus()
               }
-              className="h-8 max-w-60 min-w-0 rounded-control border border-border bg-bg px-2 text-[13px] text-fg outline-none focus:border-accent pointer-coarse:h-touch"
-            >
-              <option value="">{t('chat.history.all')}</option>
-              {filters.map((a) => (
-                <option key={a} value={a}>
-                  {agentLabel(a)}
-                </option>
-              ))}
-            </select>
+              autoFocus={false}
+            />
           </div>
-        )}
+          {filters.length > 1 && (
+            <Menu
+              label={t('chat.history.agentChoice', {
+                agent: agent ? agentLabel(agent) : t('chat.history.all'),
+              })}
+              menuLabel={t('chat.history.agent')}
+              align="end"
+              textTrigger="inline-flex h-8 max-w-44 shrink-0 items-center gap-1.5 rounded-control border border-border bg-bg px-2.5 text-[13px] text-fg hover:bg-surface aria-expanded:border-accent pointer-coarse:h-touch"
+              trigger={
+                <>
+                  {agent && <AgentLogo agent={agent} className="text-[14px]" />}
+                  <span className="truncate">
+                    {agent ? agentLabel(agent) : t('chat.history.all')}
+                  </span>
+                  <ChevronDown
+                    size={14}
+                    aria-hidden="true"
+                    className="shrink-0 text-fg-subtle"
+                  />
+                </>
+              }
+            >
+              <MenuItemRadio
+                checked={!agent}
+                onSelect={() => setAgent(undefined)}
+              >
+                {t('chat.history.all')}
+              </MenuItemRadio>
+              {filters.map((a) => (
+                <MenuItemRadio
+                  key={a}
+                  checked={a === agent}
+                  icon={<AgentLogo agent={a} className="text-[16px]" />}
+                  onSelect={() => setAgent(a)}
+                >
+                  {agentLabel(a)}
+                </MenuItemRadio>
+              ))}
+            </Menu>
+          )}
+        </div>
       </div>
       <UsageTotalsStrip
         summary={usage.summary}
         now={now}
         className="mx-4 mt-3"
       />
-      {!history.loaded ? (
+      {!history.loaded && history.sessions.length === 0 ? (
         loading
       ) : history.error && history.sessions.length === 0 ? (
         failed
       ) : (
         <>
-          {/* Arrow keys move between the row buttons */}
+          {/* Arrow keys move between the row buttons; another agent's
+              rows stay, dimmed, until its first page replaces them */}
           <div
             ref={listRef}
             onKeyDown={onListKey}
-            className="divide-y divide-border"
+            aria-busy={!history.loaded || undefined}
+            className={`divide-y divide-border transition-opacity duration-(--duration-fast) ${history.loaded ? '' : 'pointer-events-none opacity-50'}`}
           >
             {shown.map((s) => (
               <AgentHistoryRow key={s.id} session={s} now={now} onOpen={open} />

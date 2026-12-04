@@ -133,6 +133,24 @@ const listOf =
   () =>
     json(200, { sessions, truncated: false, ...extra })
 
+// The agent menu's items (opened from its trigger, named by the agent
+// shown), closed again
+function pickable(shown: string) {
+  const trigger = screen.getByRole('button', { name: `Agent: ${shown}` })
+  fireEvent.click(trigger)
+  const names = screen
+    .getAllByRole('menuitemradio')
+    .map((i) => i.textContent ?? '')
+  fireEvent.click(trigger)
+  return names
+}
+
+// Picks an agent from the menu
+function pick(shown: string, agent: string) {
+  fireEvent.click(screen.getByRole('button', { name: `Agent: ${shown}` }))
+  fireEvent.click(screen.getByRole('menuitemradio', { name: agent }))
+}
+
 describe('AgentHistorySheet', () => {
   it('shows nothing when closed', () => {
     setup(null)
@@ -158,18 +176,19 @@ describe('AgentHistorySheet', () => {
         .mocked(fetch)
         .mock.calls.map(([u]) => String(u))
         .filter((u) => u.includes('/agent/history'))
-    // Both agents: an option for each; one is read from the server, its
+    // Both agents: an item for each; one is read from the server, its
     // own pages after
-    const filter = screen.getByRole('combobox', { name: 'Agent' })
-    expect(
-      [...(filter as HTMLSelectElement).options].map((o) => o.text),
-    ).toEqual(['All', 'Claude Code', 'Codex'])
+    expect(pickable('All')).toEqual(['All', 'Claude Code', 'Codex'])
     let answer: (r: Response) => void = () => {}
     lists.push(() => new Promise<Response>((r) => (answer = r)))
-    fireEvent.change(filter, { target: { value: 'codex' } })
-    // The search and the filter stay while it loads
-    expect(screen.getByRole('status').textContent).toBe('Loading sessions…')
-    expect(screen.getByRole('combobox', { name: 'Agent' })).toBeTruthy()
+    pick('All', 'Codex')
+    // The rows on screen stay, dimmed, while it loads: no empty flash
+    expect(screen.queryByRole('status')).toBeNull()
+    expect(screen.getByText('Title a')).toBeTruthy()
+    expect(document.querySelector('[aria-busy="true"]')?.className).toContain(
+      'opacity-50',
+    )
+    expect(screen.getByRole('button', { name: 'Agent: Codex' })).toBeTruthy()
     expect(screen.getByRole('searchbox')).toBeTruthy()
     expect(historyUrls().at(-1)).toContain('agent=codex')
     expect(historyUrls().at(-1)).not.toContain('cursor')
@@ -188,6 +207,7 @@ describe('AgentHistorySheet', () => {
     )
     expect(screen.queryByText('Title a')).toBeNull()
     expect(screen.getByText('Older codex')).toBeTruthy()
+    expect(document.querySelector('[aria-busy]')).toBeNull()
     lists.push(listOf([], { agents: ['claude', 'codex'] }))
     fireEvent.click(screen.getByRole('button', { name: 'Load more' }))
     await waitFor(() =>
@@ -204,7 +224,7 @@ describe('AgentHistorySheet', () => {
         { agents: ['claude', 'codex'] },
       ),
     )
-    fireEvent.change(filter, { target: { value: '' } })
+    pick('Codex', 'All')
     await screen.findByText('Title a')
     expect(historyUrls().at(-1)).not.toContain('agent=')
     // By title or branch
@@ -234,38 +254,29 @@ describe('AgentHistorySheet', () => {
     )
     setup()
     await screen.findByText('OpenCode work')
-    const filter = screen.getByRole('combobox', { name: 'Agent' })
-    // No Codex session: no Codex option
-    expect(
-      [...(filter as HTMLSelectElement).options].map((o) => o.value),
-    ).toEqual(['', 'claude', 'opencode'])
+    // No Codex session: no Codex item
+    expect(pickable('All')).toEqual(['All', 'Claude Code', 'OpenCode'])
     lists.push(
       listOf([session('o', { agent: 'opencode', title: 'OpenCode work' })]),
     )
-    fireEvent.change(filter, { target: { value: 'opencode' } })
-    await screen.findByText('OpenCode work')
-    expect(screen.queryByText('Title a')).toBeNull()
+    pick('All', 'OpenCode')
+    await waitFor(() => expect(screen.queryByText('Title a')).toBeNull())
+    expect(screen.getByText('OpenCode work')).toBeTruthy()
     // The other agents are kept: Claude Code stays offered
-    expect(
-      [
-        ...(
-          screen.getByRole('combobox', { name: 'Agent' }) as HTMLSelectElement
-        ).options,
-      ].map((o) => o.value),
-    ).toEqual(['', 'claude', 'opencode'])
+    expect(pickable('OpenCode')).toEqual(['All', 'Claude Code', 'OpenCode'])
   })
 
   it("shows a failed agent's read under the filter", async () => {
     lists.push(listOf([session('a')], { agents: ['claude', 'codex'] }))
     setup()
     await screen.findByText('Title a')
-    fireEvent.change(screen.getByRole('combobox', { name: 'Agent' }), {
-      target: { value: 'codex' },
-    })
+    pick('All', 'Codex')
+    // Claude Code's rows are not left as Codex's
     expect((await screen.findByRole('alert')).textContent).toBe(
       'Could not read the session history.',
     )
-    expect(screen.getByRole('combobox', { name: 'Agent' })).toBeTruthy()
+    expect(screen.queryByText('Title a')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Agent: Codex' })).toBeTruthy()
     lists.push(
       listOf([session('x', { agent: 'codex', title: 'Codex x' })], {
         agents: ['claude', 'codex'],

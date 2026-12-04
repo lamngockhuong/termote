@@ -17,6 +17,8 @@ import {
 export type AgentHistoryError = 'view-only' | 'failed'
 
 export interface AgentHistory {
+  // While another agent's first page loads (loaded false), the rows of the
+  // one before
   sessions: HistorySession[]
   // The agents with a session in the pane's root, whichever one is read:
   // kept while another agent's sessions load
@@ -68,14 +70,18 @@ export function useAgentHistory(
   // The read in flight belongs to this pane and attempt; a later one wins
   const generation = useRef(0)
 
-  // Another pane, or a retry, knows no agent yet; another agent keeps them
+  // Another pane, or a retry, starts empty; another agent keeps the agents
+  // and the rows on screen until its first page replaces them (no flash of
+  // an empty list)
   // biome-ignore lint/correctness/useExhaustiveDependencies: attempt asks for a new read
-  useEffect(() => setAgents([]), [paneId, attempt])
+  useEffect(() => {
+    setSessions([])
+    setAgents([])
+  }, [paneId, attempt])
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: attempt asks for a new read
   useEffect(() => {
     const gen = ++generation.current
-    setSessions([])
     setLoaded(false)
     setLoadingMore(false)
     setError(undefined)
@@ -93,6 +99,8 @@ export function useAgentHistory(
       },
       (err) => {
         if (gen !== generation.current) return
+        // The rows kept are another agent's: not this one's to show
+        setSessions([])
         setError(errorOf(err))
         setLoaded(true)
       },
