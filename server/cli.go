@@ -598,6 +598,8 @@ Options of pair (the code works once, for 5 minutes):
   --name <name>              The device's name (default: asked on it, else its browser)
   --expires <12h|7d|2w|never>  How long the device stays signed in once paired
                              (1h to 400d, default: 30d)
+  --json                     Print only the code and what it makes, as JSON (the desktop
+                             app reads it to pair itself)
 
 Options of machine add (asks to install a key that can only run 'termote bridge';
 on Linux and macOS, to install termote there when it is missing, or update it when older):
