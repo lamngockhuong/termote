@@ -207,7 +207,15 @@ func fakeServer() http.Handler {
 		}
 		switch r.PostForm.Get("code") {
 		case "GOOD":
-			if r.PostForm.Get("name") == "" {
+			// A typed code names the device as automatic pairing does
+			// (fakePairNameEnv: the name the test stubbed in the app's
+			// process; else this process's, the same computer), unless
+			// the page named it.
+			want := os.Getenv(fakePairNameEnv)
+			if want == "" {
+				want = appDeviceName()
+			}
+			if n := r.PostForm.Get("name"); n != want && n != "Laptop" {
 				http.Error(w, "no name", http.StatusBadRequest)
 				return
 			}
@@ -282,6 +290,10 @@ func fakeLinkArgv(t *testing.T) []string {
 	}
 	return []string{exe, "-test.run=^$"}
 }
+
+// fakePairNameEnv tells the fake the device name a typed code must come
+// with, when the test stubbed the app's hostname.
+const fakePairNameEnv = "TERMOTE_FAKE_PAIR_NAME"
 
 func fakeLinkEnvFor(mode string) []string {
 	return append(os.Environ(), fakeLinkEnv+"="+mode)

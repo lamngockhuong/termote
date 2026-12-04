@@ -30,6 +30,8 @@ func TestRealServer(t *testing.T) {
 	if _, err := exec.LookPath("tmux"); err != nil {
 		t.Skip("no tmux")
 	}
+	// The device the app pairs is named after the computer.
+	stubHostname(t, "studio", nil)
 	// Short: the unix sockets live under it.
 	root, err := os.MkdirTemp("", "tdk")
 	if err != nil {
@@ -204,7 +206,7 @@ func TestRealServer(t *testing.T) {
 	// The device is listed; revoked, the app is signed out and does not
 	// pair again on its own, only on the user's press.
 	out, err := run("devices")
-	id := regexp.MustCompile(`(?m)^\s+([0-9a-f]{16})\s+Desktop\s+full access`).FindStringSubmatch(out)
+	id := regexp.MustCompile(`(?m)^\s+([0-9a-f]{16})\s+Desktop \(studio\)\s+full access`).FindStringSubmatch(out)
 	if err != nil || id == nil || strings.Count(out, "Desktop") != 1 {
 		t.Fatalf("devices: %v\n%s", err, out)
 	}

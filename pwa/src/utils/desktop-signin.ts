@@ -8,9 +8,9 @@
 export const SIGNIN_PATH = '/desktop/signin'
 
 // What the user runs on the target to get a code for the app, when it
-// cannot pair itself
-export const PAIR_COMMAND =
-  'termote pair --role full --name Desktop --expires never'
+// cannot pair itself. It names no device: the app then names it as it does
+// when it pairs itself, after the computer it runs on
+export const PAIR_COMMAND = 'termote pair --role full --expires never'
 
 export type SignInError =
   | 'wrong'

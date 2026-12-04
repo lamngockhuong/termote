@@ -724,9 +724,11 @@ The app is not signed with an Apple or Microsoft certificate yet, so macOS and W
 The app signs in as a [paired device](/usage/devices/), once per server, by itself:
 
 1. Start the server, with or without its web port (see [Web access](#web-access)), for example `termote start --web=false`.
-2. Open the app. On its first run against that server it runs the server’s own `termote pair` and signs in, with no code to type. The app keeps the device in its own config folder, readable by your user only; `termote devices` lists it as `Desktop`, and `termote devices revoke <id>` signs it out.
+2. Open the app. On its first run against that server it runs the server’s own `termote pair` and signs in, with no code to type. The app keeps the device in its own config folder, readable by your user only; `termote devices` lists it after the computer the app runs on, for example `Desktop (studio)` (plain `Desktop` when that name gives nothing usable), and `termote devices revoke <id>` signs it out.
 
-After you log out or revoke the device, the app does not pair again on its own: its sign-in page says so and offers **Pair automatically**, the manual form behind a small **Sign in another way** link. When pairing by itself fails, the page says why and shows the manual form: type a code from `termote pair --role full --name Desktop --expires never`, or sign in with the password.
+A second copy of the app on the same computer (after a reinstall, or with a fresh config folder) pairs as a new device with the same name. When each was paired and last used tells them apart (the `PAIRED` and `LAST USED` columns of `termote devices`), and Settings > Devices in the app marks its own as **This device**: revoke the other.
+
+After you log out or revoke the device, the app does not pair again on its own: its sign-in page says so and offers **Pair automatically**, the manual form behind a small **Sign in another way** link. When pairing by itself fails, the page says why and shows the manual form: type a code from `termote pair --role full --expires never` (the app names the device the same way), or sign in with the password.
 
 A Termote older than 2.38.0 cannot serve the app: the app names its version and offers **Update Termote**, which updates it after you agree in a dialog (from 1.10.0; an older one shows the installer line). **Cancel** leaves you where you were. The commands are shown too: `termote update`, or `brew upgrade termote && termote restart` for a Homebrew install.
 
