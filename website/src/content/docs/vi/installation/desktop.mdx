@@ -150,12 +150,12 @@ terminal.
 **Settings → Updates** cho biết khi có bản Termote mới hơn: ứng dụng hỏi chính server qua
 `termote update --check`, không hỏi GitHub, nhiều nhất mỗi giờ một lần. **Run in a new tab** cập nhật server như
 trên trình duyệt; terminal tự kết nối lại sau khi server khởi động lại, và ứng dụng mở lại kết nối của nó khi bản
-mới đã trả lời. Khi tab đó không chạy được lệnh cập nhật (Windows PowerShell 5.1, một session Zellij không có
-client), ứng dụng tự chạy sau khi hỏi bạn và hiện tiến trình; bản cài bằng Homebrew thì cập nhật qua brew. Ứng
+mới đã trả lời. Khi không tab nào chạy được lệnh cập nhật (psmux trên Windows, Windows PowerShell 5.1, một session
+Zellij không có client), nút đổi thành **Update termote** và ứng dụng tự chạy sau khi hỏi bạn, rồi hiện tiến trình; bản cài bằng Homebrew thì cập nhật qua brew. Ứng
 dụng không bao giờ dừng một lần cập nhật đang chạy: lần nào thất bại sẽ tự quay về bản cũ, và trang hiện những gì
 lệnh đã in ra.
 
-Termote 2.38.x không kiểm tra được từ ứng dụng: Settings báo điều đó nhưng vẫn cho cập nhật, và lệnh cập nhật sẽ
+Termote 2.38.x không kiểm tra được từ ứng dụng: Settings báo điều đó nhưng vẫn có nút cập nhật, và lệnh cập nhật sẽ
 báo nếu đã là bản mới nhất. Khi server mới hơn ứng dụng quá nhiều, ứng dụng hiện một trang nhắc bạn cập nhật chính
 ứng dụng.
 

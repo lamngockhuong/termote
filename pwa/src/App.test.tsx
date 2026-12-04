@@ -865,6 +865,7 @@ vi.mock('./components/settings-modal', () => ({
     updates?: {
       onReload: () => void
       onRunUpdate?: () => Promise<string | undefined>
+      runInApp?: boolean
     }
     onShowWelcome?: () => void
     onStartTour?: () => void
@@ -890,6 +891,7 @@ vi.mock('./components/settings-modal', () => ({
         )}
         {updates?.onRunUpdate && (
           <button
+            data-run-in-app={String(!!updates.runInApp)}
             onClick={async (e) => {
               const button = e.currentTarget
               const why = await updates.onRunUpdate?.()
@@ -3642,6 +3644,30 @@ describe('App', () => {
       fireEvent.click(button)
       await waitFor(() => expect(button.dataset.refused).toBeTruthy())
       expect(mockStartAppUpdate).toHaveBeenCalledTimes(2)
+    })
+
+    // psmux runs no tasks: in the desktop app the button asks the app
+    it('asks the desktop app to update where no tab can run it', async () => {
+      vi.stubEnv('MODE', 'desktop')
+      mockStartAppUpdate
+        .mockResolvedValueOnce(true)
+        .mockResolvedValueOnce(false)
+      render(<App />)
+      await openSettings()
+      const button = screen.getByRole('button', { name: 'RunUpdate' })
+      expect(button.dataset.runInApp).toBe('true')
+      fireEvent.click(button)
+      await waitFor(() => expect(button.dataset.refused).toBe(''))
+      expect(mockRunTermoteUpdate).not.toHaveBeenCalled()
+      // The app refused: said in Settings
+      fireEvent.click(button)
+      await waitFor(() =>
+        expect(button.dataset.refused).toBe(
+          'Could not start the update: the desktop app could not start it',
+        ),
+      )
+      expect(mockStartAppUpdate).toHaveBeenCalledTimes(2)
+      vi.unstubAllEnvs()
     })
   })
 

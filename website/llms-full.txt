@@ -748,9 +748,9 @@ Reload is `Ctrl+Shift+R` (`Cmd+Shift+R` on macOS) and Quit is `Ctrl+Shift+Q`: `C
 
 [Section titled “Updating Termote”](#updating-termote)
 
-**Settings → Updates** shows when a newer Termote release exists: the app asks the server’s own `termote update --check`, never GitHub, at most once an hour. **Run in a new tab** updates the server as in the browser; the terminals reconnect after its restart, and the app starts its link again once the new version answers. Where that tab cannot run the update (Windows PowerShell 5.1, a Zellij session without a client), the app runs it itself after asking, and shows its progress; a Homebrew install updates with brew. The app never stops an update that is still running: a failed one rolls itself back and the page shows what it said.
+**Settings → Updates** shows when a newer Termote release exists: the app asks the server’s own `termote update --check`, never GitHub, at most once an hour. **Run in a new tab** updates the server as in the browser; the terminals reconnect after its restart, and the app starts its link again once the new version answers. Where no tab can run the update (psmux on Windows, Windows PowerShell 5.1, a Zellij session without a client), the button is **Update termote** and the app runs it itself after asking, and shows its progress; a Homebrew install updates with brew. The app never stops an update that is still running: a failed one rolls itself back and the page shows what it said.
 
-A Termote 2.38.x cannot check from the app: Settings says so and still offers the update, which tells when it is already on the newest release. When the server is much newer than the app, the app shows a page asking you to update the app itself.
+A Termote 2.38.x cannot check from the app: Settings says so and still offers the update button, which tells when it is already on the newest release. When the server is much newer than the app, the app shows a page asking you to update the app itself.
 
 ## WSL target (Windows)
 

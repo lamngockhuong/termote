@@ -20,7 +20,8 @@ update it.
 
 Settings > Updates learns of a newer termote from the target's own `termote update --check --json`
 (`internal/core/release.go`; the app never asks GitHub) and updates it as the browser does, a task in a new
-tab. Where no PWA loads (the old-termote page) or the task cannot type, the app runs `termote update` itself
+tab. Where no PWA loads (the old-termote page), no tab runs tasks (psmux) or the task cannot type, the app runs
+`termote update` itself
 (`internal/core/updater.go`) after a native dialog, never kills it, and shows its progress on
 `/desktop/update`; a Homebrew install updates with brew by absolute path. When the server comes back on
 another version, the link starts again (`version_watch.go`).

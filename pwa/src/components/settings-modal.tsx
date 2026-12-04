@@ -97,6 +97,7 @@ interface Props {
     reloading: boolean
     onReload: () => void
     onRunUpdate?: () => Promise<string | undefined>
+    runInApp?: boolean
   }
   onClearHistory?: () => void
   historyCount?: number

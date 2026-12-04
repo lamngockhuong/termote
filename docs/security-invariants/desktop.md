@@ -141,7 +141,8 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   defined: -check` answers `tooOld`. The app's own updater runs only where the PWA's task cannot: the
   old-termote page (`GET /desktop/update?start=1`, a link with no token, taken only on GET while the
   target's offline state is `Old` from 1.10.0 on, whose `update` checks signatures, else 303 to `/`), and
-  `POST /desktop/update` (token) when the task answered `unsupported_shell` or `no_client`. Either only
+  `POST /desktop/update` (token) when the task answered `unsupported_shell` or `no_client`, or Settings' button
+  where the backend runs no tasks (psmux). Either only
   asks: nothing runs before Yes in a native dialog a page cannot click; a pending dialog counts as a run
   (one per target, compare-and-swap) for 10 min at most (a dialog never shown must not block the target),
   starts are at least 2 s apart, and the `start=1` answer is 303 to

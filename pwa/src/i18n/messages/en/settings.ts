@@ -367,6 +367,9 @@ export default {
   'settings.updates.commandCopied': 'Command copied',
   'settings.updates.runInTab': 'Run in a new tab',
   'settings.updates.startingRun': 'Opening a tab…',
+  'settings.updates.runInApp': 'Update termote',
+  'settings.updates.startingApp': 'Asking the app…',
+  'settings.updates.appRefused': 'the desktop app could not start it',
   'settings.updates.runStarted':
     'Updating in tab {name}. The connection drops while the server restarts.',
   'settings.updates.runAlready': 'An update is already running',

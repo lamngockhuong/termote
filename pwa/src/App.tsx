@@ -2494,16 +2494,23 @@ export default function App({
   // Settings' Run in a new tab: this server's own update typed into a new
   // tab of the open pane's group, then that tab shown. Only on this server
   // (a machine's update is its own), for a full client, an install that
-  // updates itself and a backend that runs tasks.
+  // updates itself and a backend that runs tasks. In the desktop app, where
+  // no tab can run it (psmux runs no tasks), the app updates it itself.
   const updatePaneId = activeSession.paneId
   const install = appUpdate.server?.install
+  const updateInApp = isDesktop() && !(mux.caps.tasks && updatePaneId)
   const runUpdate =
     !readOnly &&
-    mux.caps.tasks &&
     !currentMachine() &&
-    updatePaneId &&
+    (updateInApp || (mux.caps.tasks && updatePaneId)) &&
     (install === 'release' || install === 'homebrew')
       ? async (): Promise<string | undefined> => {
+          if (updateInApp || !updatePaneId)
+            return (await startAppUpdate())
+              ? undefined
+              : t('settings.updates.runFailed', {
+                  message: t('settings.updates.appRefused'),
+                })
           let tabId: string | undefined
           let paneId: string | undefined
           let message: string
@@ -3392,6 +3399,7 @@ export default function App({
           reloading: appUpdate.reloading,
           onReload: () => reloadToNewVersion(),
           onRunUpdate: runUpdate,
+          runInApp: updateInApp,
         }}
         onClearHistory={clearHistory}
         historyCount={history.length}

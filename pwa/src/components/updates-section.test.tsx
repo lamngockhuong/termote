@@ -191,6 +191,28 @@ describe('UpdatesSection', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
+  // The desktop app updates its termote itself where no tab can run it
+  it('names the update the desktop app runs itself', async () => {
+    mockState.tooOld = true
+    let settle = (_: string | undefined) => {}
+    const onRunUpdate = vi.fn(
+      () =>
+        new Promise<string | undefined>((resolve) => {
+          settle = resolve
+        }),
+    )
+    renderSection({ onRunUpdate, runInApp: true })
+    expect(
+      screen.queryByRole('button', { name: /Run in a new tab/ }),
+    ).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Update termote/ }))
+    expect(
+      screen.getByRole('button', { name: /Asking the app/ }),
+    ).toBeDisabled()
+    await act(async () => settle(undefined))
+    expect(onRunUpdate).toHaveBeenCalledTimes(1)
+  })
+
   it('says why the run was refused, until the next try', async () => {
     mockState.latest = LATEST
     const onRunUpdate = vi

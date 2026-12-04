@@ -51,6 +51,9 @@ interface Props {
   // install that updates itself, a backend that runs tasks); settles when
   // the tab is open (Settings then closes) or with why it was refused
   onRunUpdate?: () => Promise<string | undefined>
+  // onRunUpdate asks the desktop app to update its termote (its native
+  // dialog first) rather than opening a tab
+  runInApp?: boolean
 }
 
 export function UpdatesSection({
@@ -59,6 +62,7 @@ export function UpdatesSection({
   reloading = false,
   onReload,
   onRunUpdate,
+  runInApp = false,
 }: Props) {
   const { t } = useT()
   const { latest, checking, failed, tooOld, check } = useUpdateCheck()
@@ -219,8 +223,16 @@ export function UpdatesSection({
                 >
                   <Play size={16} aria-hidden="true" />
                   {starting
-                    ? t('settings.updates.startingRun')
-                    : t('settings.updates.runInTab')}
+                    ? t(
+                        runInApp
+                          ? 'settings.updates.startingApp'
+                          : 'settings.updates.startingRun',
+                      )
+                    : t(
+                        runInApp
+                          ? 'settings.updates.runInApp'
+                          : 'settings.updates.runInTab',
+                      )}
                 </Button>
               )}
               {runError && (

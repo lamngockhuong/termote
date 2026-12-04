@@ -365,6 +365,9 @@ export default {
   'settings.updates.commandCopied': 'Đã sao chép lệnh',
   'settings.updates.runInTab': 'Chạy trong tab mới',
   'settings.updates.startingRun': 'Đang mở tab…',
+  'settings.updates.runInApp': 'Cập nhật termote',
+  'settings.updates.startingApp': 'Đang hỏi app…',
+  'settings.updates.appRefused': 'app desktop không bắt đầu được',
   'settings.updates.runStarted':
     'Đang cập nhật trong tab {name}. Kết nối sẽ ngắt trong lúc server khởi động lại.',
   'settings.updates.runAlready': 'Đã có một lượt cập nhật đang chạy',
