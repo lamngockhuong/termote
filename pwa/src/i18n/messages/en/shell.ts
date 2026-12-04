@@ -387,6 +387,8 @@ export default {
   'shell.logoutFailed': 'Could not log out. Try again',
   'shell.tabChanged': 'The tab changed; try again',
   'shell.popupBlocked': 'Pop-up blocked',
+  'shell.tooManyWindows': 'Too many windows are open. Close one and try again.',
+  'shell.windowFailed': 'Could not open the window. Try again.',
   'shell.packetLoss':
     'This network seems to drop large replies, so the terminal cannot load. Lowering the Tailscale MTU on the server fixes it',
   'shell.packetLoss.fix': 'How to fix',

@@ -36,6 +36,8 @@ const (
 	maxPageTitle = 80
 	// pageTitleSuffix is what pageTitle() of the PWA ends a title with.
 	pageTitleSuffix = " · Termote"
+	// waitingMark is WAITING_MARK of the PWA: an agent waits.
+	waitingMark = "●"
 )
 
 // appWindow is what windowSet needs of a window (an
@@ -275,6 +277,18 @@ func composeTitle(page, label string) string {
 	page = strings.TrimSpace(strings.TrimSuffix(page, pageTitleSuffix))
 	if utf8.RuneCountInString(page) > maxPageTitle {
 		page = strings.TrimSpace(string([]rune(page)[:maxPageTitle]))
+	}
+	// The page's title without a name ("Termote", "● Termote") keeps only
+	// its waiting mark.
+	if rest, ok := strings.CutSuffix(page, "Termote"); ok && (strings.TrimSpace(rest) == "" || strings.TrimSpace(rest) == waitingMark) {
+		page = ""
+		if strings.TrimSpace(rest) != "" {
+			page = waitingMark + " "
+		}
+		if label != "" {
+			return page + "Termote — " + label
+		}
+		return page + "Termote"
 	}
 	if page == "" {
 		if label != "" {
