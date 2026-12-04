@@ -166,6 +166,11 @@ func TestRunCommand(t *testing.T) {
 	if err == nil || err.Error() != "exit status 3" {
 		t.Fatalf("%v", err)
 	}
+	// Only the first commandOutMax bytes are kept; the command still ends.
+	out, err = RunCommand(ctx, []string{"sh", "-c", "head -c 2000000 /dev/zero"})
+	if err != nil || len(out) != commandOutMax {
+		t.Fatalf("%d %v", len(out), err)
+	}
 }
 
 // A Termote without restart --web is told to update; nothing else runs.

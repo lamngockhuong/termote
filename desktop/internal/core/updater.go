@@ -7,10 +7,12 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
 	"unicode"
+	"unicode/utf8"
 )
 
 // The app's own updater runs `termote update` on a target where the PWA
@@ -32,6 +34,10 @@ const (
 	updateSlow = 10 * time.Minute
 	// updateGap is the least time between two starts (a dialog each).
 	updateGap = 2 * time.Second
+	// updateAskWait is how long a dialog left unanswered keeps the target
+	// asked: a dialog the platform never showed must not block it until
+	// the app restarts.
+	updateAskWait = 10 * time.Minute
 	// statusTimeout bounds the status read after a run.
 	statusTimeout = 30 * time.Second
 )
@@ -65,15 +71,67 @@ type UpdateStatus struct {
 // returns what waits for its end. Nothing it starts is ever killed.
 type Spawner func(argv []string, out io.Writer) (wait func() error, err error)
 
-// SpawnCommand starts argv without a console window.
+// spawnPoll is how often SpawnCommand reads what the run wrote.
+const spawnPoll = 200 * time.Millisecond
+
+// spawnOpen opens the run's file for reading (a test makes it fail).
+var spawnOpen = os.Open
+
+// SpawnCommand starts argv without a console window. Its stdout and stderr
+// go to a temporary file, never a pipe: a pipe's read end would be the
+// app's, so quitting the app would end the run with SIGPIPE (or EPIPE) at
+// its next write, which may be just before update's rollback. The file is
+// read as it grows into out, and removed once the run ended; a run that
+// outlives the app keeps writing to it.
 func SpawnCommand(argv []string, out io.Writer) (func() error, error) {
-	cmd := exec.Command(argv[0], argv[1:]...)
-	hideWindow(cmd)
-	cmd.Stdout, cmd.Stderr = out, out
-	if err := cmd.Start(); err != nil {
+	f, err := os.CreateTemp("", "termote-update-*.log")
+	if err != nil {
 		return nil, err
 	}
-	return cmd.Wait, nil
+	name := f.Name()
+	// A reader of its own: the child shares f's offset.
+	rd, err := spawnOpen(name)
+	if err != nil {
+		f.Close()
+		os.Remove(name)
+		return nil, err
+	}
+	cmd := exec.Command(argv[0], argv[1:]...)
+	hideWindow(cmd)
+	cmd.Stdout, cmd.Stderr = f, f
+	err = cmd.Start()
+	f.Close() // the child holds its own copy
+	if err != nil {
+		rd.Close()
+		os.Remove(name)
+		return nil, err
+	}
+	ended := make(chan struct{})
+	copied := make(chan struct{})
+	go func() {
+		defer close(copied)
+		buf := make([]byte, 32<<10)
+		for {
+			if n, _ := rd.Read(buf); n > 0 {
+				out.Write(buf[:n])
+				continue
+			}
+			select {
+			case <-ended:
+				_, _ = io.CopyBuffer(out, rd, buf)
+				return
+			case <-time.After(spawnPoll):
+			}
+		}
+	}()
+	return func() error {
+		err := cmd.Wait()
+		close(ended)
+		<-copied
+		rd.Close()
+		os.Remove(name)
+		return err
+	}, nil
 }
 
 // Updater runs the app's updates.
@@ -117,16 +175,24 @@ func NewUpdater(spawn Spawner, run Runner) *Updater {
 func (u *Updater) Begin(t Target, from string) bool {
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	if r := u.runs[t.ID]; r != nil && (r.state == UpdateConfirming || r.state == UpdateRunning) {
+	now := u.now()
+	if u.active(u.runs[t.ID], now) {
 		return false
 	}
-	now := u.now()
 	if !u.lastBegin.IsZero() && now.Sub(u.lastBegin) < updateGap {
 		return false
 	}
 	u.lastBegin = now
-	u.runs[t.ID] = &updateRun{state: UpdateConfirming, label: t.Label, from: from, out: &lineTail{}}
+	u.runs[t.ID] = &updateRun{state: UpdateConfirming, label: t.Label, from: from, started: now, out: &lineTail{}}
 	return true
+}
+
+// active reports r asked (within updateAskWait) or running; u.mu held.
+func (u *Updater) active(r *updateRun, now time.Time) bool {
+	if r == nil {
+		return false
+	}
+	return r.state == UpdateRunning || r.state == UpdateConfirming && now.Sub(r.started) < updateAskWait
 }
 
 // Cancel drops t's update the user said no to.
@@ -156,8 +222,7 @@ func (u *Updater) Start(t Target, homebrew bool) {
 func (u *Updater) Busy(t Target) bool {
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	r := u.runs[t.ID]
-	return r != nil && (r.state == UpdateConfirming || r.state == UpdateRunning)
+	return u.active(u.runs[t.ID], u.now())
 }
 
 // Status is t's last update, as the page shows it.
@@ -165,7 +230,7 @@ func (u *Updater) Status(t Target) UpdateStatus {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	r := u.runs[t.ID]
-	if r == nil {
+	if r == nil || r.state == UpdateConfirming && !u.active(r, u.now()) {
 		return UpdateStatus{Target: t.Label}
 	}
 	return UpdateStatus{
@@ -244,6 +309,9 @@ func (u *Updater) finish(t Target, r *updateRun, ok bool, message string) {
 		var st ServerStatus
 		if json.Unmarshal(out, &st) == nil && releaseVersionRe.MatchString(st.Version) {
 			message = "termote on " + t.Label + " now runs v" + st.Version + "."
+			if st.Version == r.from {
+				message = "termote on " + t.Label + " still runs v" + st.Version + ": it was already the newest release."
+			}
 		}
 	}
 	u.mu.Lock()
@@ -310,12 +378,32 @@ type lineTail struct {
 	mu   sync.Mutex
 	done []string
 	cur  []rune
+	// pend is the end of the last write that may go on in the next: an
+	// escape or a UTF-8 character cut between two reads.
+	pend []byte
 }
+
+// ansiOpenRe is the start of an escape that has not ended yet.
+var ansiOpenRe = regexp.MustCompile(`\x1b(\[[0-9;?]*)?$`)
 
 func (l *lineTail) Write(p []byte) (int, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	for _, r := range ansiRe.ReplaceAllString(string(p), "") {
+	data := append(l.pend, p...)
+	cut := len(data)
+	if loc := ansiOpenRe.FindIndex(data); loc != nil && cut-loc[0] <= 32 {
+		cut = loc[0]
+	}
+	for k := 1; k <= 3 && k <= cut; k++ {
+		if utf8.RuneStart(data[cut-k]) {
+			if !utf8.FullRune(data[cut-k : cut]) {
+				cut -= k
+			}
+			break
+		}
+	}
+	l.pend = append([]byte(nil), data[cut:]...)
+	for _, r := range ansiRe.ReplaceAllString(string(data[:cut]), "") {
 		switch {
 		case r == '\n':
 			l.done = append(l.done, string(l.cur))

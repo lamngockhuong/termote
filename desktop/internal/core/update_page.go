@@ -21,7 +21,7 @@ import (
 //     another. Nothing runs before the user's yes in the native dialog; one
 //     run at a time, starts at least updateGap apart (Updater.Begin).
 //   - GET /desktop/app-old: the page shown instead of the PWA when the
-//     server's API is newer than the app's page.
+//     server's API is newer than the app's page (?termote=older: older).
 
 // releasesURL is where a newer desktop app is found (shown as text: the
 // app's own pages have no script to open the system browser).
@@ -90,7 +90,7 @@ func (p *Proxy) serveAppOld(w http.ResponseWriter, r *http.Request) {
 	if b := p.backend(); b != nil {
 		target = b.Target.Label
 	}
-	writePage(w, appOldPage(target))
+	writePage(w, appOldPage(target, r.URL.Query().Get("termote") == "older"))
 }
 
 // pageHead starts one of the app's pages, refresh naming the page it
@@ -150,14 +150,22 @@ func updatePage(st UpdateStatus, old bool) string {
 	return b.String()
 }
 
-// appOldPage tells that the app's page is older than termote on target.
-func appOldPage(target string) string {
+// appOldPage tells that the app's page and termote on target speak two
+// versions of the API: the app is older, or termote is (termoteOlder).
+func appOldPage(target string, termoteOlder bool) string {
 	var b strings.Builder
 	b.WriteString(pageHead(""))
-	b.WriteString(`<h1>This app is older than termote on ` + html.EscapeString(target) + `.</h1>` +
-		`<p>termote there speaks a newer version of its API than the page this app carries. Update the desktop app; ` +
-		`its releases are at <code>` + releasesURL + `</code>.</p>` +
-		`<p><a href="/">Try again</a></p></main></body></html>`)
+	t := html.EscapeString(target)
+	if termoteOlder {
+		b.WriteString(`<h1>termote on ` + t + ` is older than this app.</h1>` +
+			`<p>termote there speaks an older version of its API than the page this app carries. Update termote there: ` +
+			`<code>termote update</code> (installed with Homebrew: <code>brew upgrade termote &amp;&amp; termote restart</code>).</p>`)
+	} else {
+		b.WriteString(`<h1>This app is older than termote on ` + t + `.</h1>` +
+			`<p>termote there speaks a newer version of its API than the page this app carries. Update the desktop app; ` +
+			`its releases are at <code>` + releasesURL + `</code>.</p>`)
+	}
+	b.WriteString(`<p><a href="/">Try again</a></p></main></body></html>`)
 	return b.String()
 }
 

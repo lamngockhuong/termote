@@ -195,6 +195,11 @@ func TestProxyAppOldPage(t *testing.T) {
 	if body := do(h, http.MethodGet, "/desktop/app-old", nil, nil).Body.String(); !strings.Contains(body, "WSL: &lt;x&gt;") {
 		t.Fatal(body)
 	}
+	// The server's API is the older one: termote needs the update
+	if body := do(h, http.MethodGet, "/desktop/app-old?termote=older", nil, nil).Body.String(); !strings.Contains(body, "termote on WSL: &lt;x&gt; is older than this app") ||
+		!strings.Contains(body, "<code>termote update</code>") || strings.Contains(body, releasesURL) {
+		t.Fatal(body)
+	}
 	if w := do(h, http.MethodPost, "/desktop/app-old", nil, nil); w.Code != 405 {
 		t.Fatalf("POST: %d", w.Code)
 	}

@@ -182,7 +182,7 @@ func TestReleaseCheckShared(t *testing.T) {
 	if got := rc.Check(gone, tg, false); !got.Failed {
 		t.Fatalf("gone: %+v", got)
 	}
-	rc.Forget(tg) // in flight: kept
+	rc.Forget(tg) // in flight: answers its waiters, not kept
 	close(r.block)
 	wg.Wait()
 	for _, got := range results {
@@ -192,6 +192,13 @@ func TestReleaseCheckShared(t *testing.T) {
 	}
 	if n := r.count(); n != 1 {
 		t.Fatalf("%d runs", n)
+	}
+	if _, ok := rc.Kept(tg); ok {
+		t.Fatal("kept an answer read before the update")
+	}
+	r.block = nil
+	if got := rc.Check(context.Background(), tg, false); got.Latest != "2.40.0" || r.count() != 2 {
+		t.Fatalf("after: %+v %d", got, r.count())
 	}
 	if _, ok := rc.Kept(tg); !ok {
 		t.Fatal("not kept")

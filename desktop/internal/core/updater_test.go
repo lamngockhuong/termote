@@ -120,6 +120,36 @@ func TestUpdaterRunsUpdate(t *testing.T) {
 	}
 }
 
+// A dialog left unanswered (or never shown) stops blocking the target.
+func TestUpdaterAskExpires(t *testing.T) {
+	u, _, clock, _ := testUpdater(t, "2.40.0")
+	tg := NativeTarget("/x/termote")
+	u.Begin(tg, "2.37.0")
+	clock.add(updateAskWait - time.Second)
+	if !u.Busy(tg) || u.Begin(tg, "2.37.0") || u.Status(tg).State != UpdateConfirming {
+		t.Fatal("asked")
+	}
+	clock.add(2 * time.Second)
+	if u.Busy(tg) || u.Status(tg).State != UpdateIdle {
+		t.Fatal("still asked")
+	}
+	if !u.Begin(tg, "2.37.0") {
+		t.Fatal("not asked again")
+	}
+}
+
+// A run that left the version as it was says so (brew had nothing newer).
+func TestUpdaterDoneSameVersion(t *testing.T) {
+	u, _, _, done := testUpdater(t, "2.40.0")
+	tg := NativeTarget("/x/termote")
+	u.Begin(tg, "2.40.0")
+	u.Start(tg, false)
+	waitDone(t, done)
+	if st := u.Status(tg); st.State != UpdateDone || st.Message != "termote on This computer still runs v2.40.0: it was already the newest release." {
+		t.Fatalf("%+v", st)
+	}
+}
+
 // A status without a version still ends as updated.
 func TestUpdaterDoneWithoutVersion(t *testing.T) {
 	u, _, _, done := testUpdater(t, "")
@@ -323,6 +353,14 @@ func TestLineTail(t *testing.T) {
 	if !many.contains("line 249") || many.contains("line 0\n") {
 		t.Fatal("contains")
 	}
+	// An escape and a UTF-8 character cut between two reads
+	var cut lineTail
+	for _, part := range []string{"a\x1b[3", "2mb\x1b", "[0mc \xe2\x9c", "\x93\n", "\x1b(B ok\n"} {
+		cut.Write([]byte(part))
+	}
+	if got := cut.lines(); !reflect.DeepEqual(got, []string{"abc ✓", "(B ok"}) {
+		t.Fatalf("cut: %q", got)
+	}
 }
 
 // The prefix is found from a real Homebrew layout, symlinks and all; brew
@@ -414,6 +452,7 @@ func TestSpawnCommand(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Setenv("TERMOTE_TEST_SPAWN", "1")
 	var l lineTail
 	wait, err := SpawnCommand([]string{exe, "-test.run=^TestHelperPrints$"}, &l)
 	if err != nil {
@@ -422,14 +461,54 @@ func TestSpawnCommand(t *testing.T) {
 	if err := wait(); err != nil {
 		t.Fatalf("wait: %v", err)
 	}
-	if !l.contains("PASS") {
+	// Written before and after a pause longer than a poll, then PASS.
+	if !l.contains("stdout is a file") || !l.contains("stderr is a file") || !l.contains("after the pause") || !l.contains("PASS") {
 		t.Fatalf("%q", l.lines())
+	}
+	if left, _ := filepath.Glob(filepath.Join(os.TempDir(), "termote-update-*.log")); len(left) > 0 {
+		for _, name := range left {
+			if st, err := os.Stat(name); err == nil && time.Since(st.ModTime()) < time.Minute {
+				t.Fatalf("left behind: %s", name)
+			}
+		}
 	}
 	if _, err := SpawnCommand([]string{filepath.Join(t.TempDir(), "none")}, &l); err == nil {
 		t.Fatal("started nothing")
 	}
+	// The file cannot be read back: nothing starts, nothing is left
+	tmp := t.TempDir()
+	t.Setenv("TMPDIR", tmp)
+	t.Setenv("TMP", tmp)
+	t.Setenv("TEMP", tmp)
+	spawnOpen = func(string) (*os.File, error) { return nil, os.ErrPermission }
+	_, err = SpawnCommand([]string{exe, "-test.run=^TestHelperPrints$"}, &l)
+	spawnOpen = os.Open
+	if left, _ := os.ReadDir(tmp); err == nil || len(left) != 0 {
+		t.Fatalf("%v %v", err, left)
+	}
+	// No temporary directory to write to
+	t.Setenv("TMPDIR", filepath.Join(tmp, "none"))
+	t.Setenv("TMP", filepath.Join(tmp, "none"))
+	t.Setenv("TEMP", filepath.Join(tmp, "none"))
+	if _, err := SpawnCommand([]string{exe}, &l); err == nil {
+		t.Fatal("no temporary file")
+	}
 }
 
-// TestHelperPrints is what TestSpawnCommand runs: the test binary prints
-// PASS for it.
-func TestHelperPrints(t *testing.T) {}
+// TestHelperPrints is what TestSpawnCommand runs: it says whether its
+// stdout and stderr are files (no pipe the app could close), and the test
+// binary prints PASS for it.
+func TestHelperPrints(t *testing.T) {
+	if os.Getenv("TERMOTE_TEST_SPAWN") != "1" {
+		return
+	}
+	for name, f := range map[string]*os.File{"stdout": os.Stdout, "stderr": os.Stderr} {
+		if st, err := f.Stat(); err == nil && st.Mode().IsRegular() {
+			fmt.Fprintf(f, "%s is a file\n", name)
+		} else {
+			fmt.Fprintf(f, "%s is not a file\n", name)
+		}
+	}
+	time.Sleep(2 * spawnPoll)
+	fmt.Println("after the pause")
+}

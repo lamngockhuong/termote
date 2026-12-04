@@ -134,7 +134,7 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
 - **Desktop update** (`desktop/internal/core/release.go`, `updater.go`, `update_page.go`,
   `version_watch.go`, `desktop/main.go`, `pwa/src/hooks/use-update-check.ts`,
   `pwa/src/utils/desktop-update.ts`): the app never asks GitHub: `GET /desktop/update-check` (token) runs
-  the target's `termote update --check --json` (60 s, stdout capped at 16 KB), at most once an hour per
+  the target's `termote update --check --json` (60 s; stdout kept to 1 MB while read, refused over 16 KB), at most once an hour per
   target (10 min after a failure; `?force=1` at most every 30 s), one at a time; it keeps only versions
   matching `X.Y.Z[-pre]`, a known install kind, and a command equal to `termote update` or
   `brew upgrade termote && termote restart` (any other is dropped). A 2.38.x CLI's `flag provided but not
@@ -143,16 +143,19 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   target's offline state is `Old` from 1.10.0 on, whose `update` checks signatures, else 303 to `/`), and
   `POST /desktop/update` (token) when the task answered `unsupported_shell` or `no_client`. Either only
   asks: nothing runs before Yes in a native dialog a page cannot click; a pending dialog counts as a run
-  (one per target, compare-and-swap), starts are at least 2 s apart, and the `start=1` answer is 303 to
+  (one per target, compare-and-swap) for 10 min at most (a dialog never shown must not block the target),
+  starts are at least 2 s apart, and the `start=1` answer is 303 to
   `/desktop/update`, whose own reload (`1;url=/desktop/update`) starts nothing. It runs the target's
   `termote update`; on its Homebrew refusal a second native dialog, then `brew upgrade termote` and
   `termote restart` by absolute path from the prefix of the termote it runs (`<prefix>/Cellar/termote/<v>/
   bin/termote` or `<prefix>/opt/termote/bin/termote`, `<prefix>/bin/brew` must exist; inside WSL by name
   through the login shell). It never kills what it runs (killing `update` after it switched `current`
-  would skip its rollback): past 10 min the page says it is still running. The page shows the run's last
+  would skip its rollback): past 10 min the page says it is still running. The run's stdout and stderr are
+  a temporary file the app reads as it grows, never a pipe the app holds, so quitting the app does not end
+  the run by SIGPIPE; a check in flight when the run ends is not kept. The page shows the run's last
   200 lines, escape sequences and control characters removed, HTML-escaped, only for a run the app
   started. After a successful run, and when the event feed connects again and the server reports another
   version that holds for two reads 5 s apart (an update that rolls back changes it twice), the app starts
   its link again under the link's start lock. A server whose `apiVersion` differs from the page's makes the
-  desktop page open `/desktop/app-old` (the app is older than termote there) instead of reloading the same
-  embedded page.
+  desktop page open `/desktop/app-old` (the app is older than termote there; `?termote=older` when the
+  server's is the older API: termote needs the update) instead of reloading the same embedded page.

@@ -75,6 +75,10 @@ type releaseEntry struct {
 	at     time.Time // when the last check ended
 	ok     bool      // it gave an answer (not Failed)
 	flight chan struct{}
+	// stale: Forget ran while the check was in flight, so its answer,
+	// read before the update, goes to the requests waiting for it and is
+	// not kept.
+	stale bool
 }
 
 // NewReleaseChecker returns the checker that runs the target's CLI with run.
@@ -125,17 +129,25 @@ func (r *ReleaseChecker) Check(ctx context.Context, t Target, force bool) Releas
 
 	r.mu.Lock()
 	e.info, e.at, e.ok, e.flight = info, r.now(), !info.Failed, nil
+	if e.stale {
+		e.at, e.ok, e.stale = time.Time{}, false, false
+	}
 	r.mu.Unlock()
 	close(flight)
 	return info
 }
 
-// Forget drops the kept answer of t: its termote was just updated.
+// Forget drops the kept answer of t: its termote was just updated. A check
+// in flight still answers the requests waiting for it, and is not kept.
 func (r *ReleaseChecker) Forget(t Target) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if e := r.entries[t.ID]; e != nil && e.flight == nil {
-		delete(r.entries, t.ID)
+	if e := r.entries[t.ID]; e != nil {
+		if e.flight == nil {
+			delete(r.entries, t.ID)
+		} else {
+			e.stale = true
+		}
 	}
 }
 
