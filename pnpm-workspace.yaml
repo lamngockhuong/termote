@@ -23,7 +23,7 @@ overrides:
   lodash-es@<4.17.24: ^4.18.1
   minimatch@>=7.0.0 <11.0.1: ^11.0.1
   nanoid@<3.3.18: ^3.3.18
-  nanoid@>=4.0.0 <5.1.16: ^5.1.16
+  nanoid@>=4.0.0 <5.1.16: ^6.0.0
   postcss-selector-parser@<6.1.5: ^7.0.0
 
 # picomatch has no patched release for this ReDoS. In production dependencies it
