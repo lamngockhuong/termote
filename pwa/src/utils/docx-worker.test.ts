@@ -1,3 +1,4 @@
+import { DOMParser } from '@xmldom/xmldom'
 import { describe, expect, it, vi } from 'vitest'
 import * as XLSX from 'xlsx'
 import { docx, image, PNG, p } from '../../e2e/fixtures/docs/office'
@@ -96,6 +97,33 @@ ${image('rImg0')}${image('rImg1')}`,
     )
     expect(r).toMatchObject({ type: 'doc', imagesOmitted: 1 })
   }, 30000)
+
+  it('keeps quiet about what xmldom reports, the document kept', async () => {
+    const parse = DOMParser.prototype.parseFromString
+    const spy = vi
+      .spyOn(DOMParser.prototype, 'parseFromString')
+      .mockImplementation(function (this: DOMParser, source, mimeType) {
+        const report = (
+          this as unknown as { onError: (...a: unknown[]) => void }
+        ).onError
+        report('warning', 'odd', null)
+        report('error', 'worse', null)
+        return parse.call(this, source, mimeType)
+      })
+    const warn = vi.spyOn(console, 'warn')
+    const error = vi.spyOn(console, 'error')
+    try {
+      const r = await convert(docx(p('kept')))
+      if (r.type !== 'doc') throw new Error(JSON.stringify(r))
+      expect(text(r.tree)).toBe('kept')
+      expect(warn).not.toHaveBeenCalled()
+      expect(error).not.toHaveBeenCalled()
+    } finally {
+      spy.mockRestore()
+      warn.mockRestore()
+      error.mockRestore()
+    }
+  })
 
   it('fails a zip that is no Word document, without its error', async () => {
     const cfb = XLSX.CFB.utils.cfb_new({ fileType: 'zip' } as never)
