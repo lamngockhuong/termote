@@ -766,6 +766,8 @@ func partText(p TranscriptPart) string {
 			mark := "→"
 			if p.IsError {
 				mark = "→ error:"
+			} else if p.Declined {
+				mark = "→ declined:"
 			}
 			s += "\n  " + mark + " " + clipLine(p.Result, 300)
 		}

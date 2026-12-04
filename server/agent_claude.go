@@ -3,10 +3,12 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -39,6 +41,11 @@ const (
 	// A tool card's command, and all the old and new text of one edit call
 	claudeMaxCommand = 8 * 1024
 	claudeMaxEdits   = 16 * 1024
+	// An AskUserQuestion card: each question, option and answer text, and
+	// all of a call's questions with their options
+	claudeMaxAskText = 1024
+	claudeMaxAsk     = 16 * 1024
+	claudeMaxAskList = 8 // questions of a call, options of a question, answers
 )
 
 var claudeSessionIDRe = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
@@ -149,10 +156,15 @@ type claudeRow struct {
 	IsMeta           bool   `json:"isMeta"`
 	IsCompactSummary bool   `json:"isCompactSummary"`
 	// ToolUseResult: Claude Code's structured record of the row's tool
-	// result; read only for an Artifact publish (claudeArtifactRef)
-	ToolUseResult json.RawMessage   `json:"toolUseResult"`
-	Message       *claudeMessage    `json:"message"`
-	Attachment    *claudeAttachment `json:"attachment"`
+	// result; read for an Artifact publish (claudeArtifactRef), the
+	// answers to AskUserQuestion (claudeAskAnswers) and a call the user
+	// declined (claudeDeclined)
+	ToolUseResult json.RawMessage `json:"toolUseResult"`
+	// ToolDenialKind: why the row's tool call did not run (user-rejected,
+	// permission-rule, automode-blocked, ...), written since 2.1.3xx
+	ToolDenialKind string            `json:"toolDenialKind"`
+	Message        *claudeMessage    `json:"message"`
+	Attachment     *claudeAttachment `json:"attachment"`
 }
 
 type claudeMessage struct {
@@ -421,8 +433,12 @@ func parseClaudeRowAs(line []byte, off int64, sidechain bool) (TranscriptEntry, 
 				}
 				// The record describes the row's result: only read when the
 				// row holds one
+				if isErr && claudeDeclined(result, row.ToolDenialKind, row.ToolUseResult, toolResults == 1) {
+					p.IsError, p.Declined = false, true
+				}
 				if !isErr && toolResults == 1 {
 					p.Artifact = claudeArtifactRef(row.ToolUseResult)
+					p.Answers = claudeAskAnswers(row.ToolUseResult)
 				}
 				e.Parts = append(e.Parts, p)
 			}
@@ -709,6 +725,113 @@ func claudeArtifactRef(raw json.RawMessage) *ArtifactRef {
 	return ref
 }
 
+// claudeRejectedText begins the result Claude Code gives the model for a
+// call the user declined in its dialog (Esc, or No), whatever the tool.
+const claudeRejectedText = "The user doesn't want to proceed with this tool use."
+
+// claudeDeclined tells a call the user declined from one that failed: the
+// row's toolDenialKind (user-rejected) or toolUseResult ("User rejected tool
+// use") when the row holds this one result, else the fixed start of the
+// result, which rows written before those fields also carry. A call a
+// permission rule, a hook or auto mode refused stays an error.
+func claudeDeclined(result, kind string, record json.RawMessage, single bool) bool {
+	if single {
+		if kind != "" {
+			return kind == "user-rejected"
+		}
+		var s string
+		if json.Unmarshal(record, &s) == nil && s == "User rejected tool use" {
+			return true
+		}
+	}
+	return strings.HasPrefix(result, claudeRejectedText)
+}
+
+// claudeAskAnswers reads the answers AskUserQuestion's record holds, a
+// question's text to the answer the user picked or typed, sorted by
+// question, each capped; nil for any other record.
+func claudeAskAnswers(raw json.RawMessage) []ToolAnswer {
+	if len(raw) == 0 || raw[0] != '{' {
+		return nil
+	}
+	var r struct {
+		Questions []any          `json:"questions"`
+		Answers   map[string]any `json:"answers"`
+	}
+	if json.Unmarshal(raw, &r) != nil || r.Questions == nil || len(r.Answers) == 0 {
+		return nil
+	}
+	keys := slices.Sorted(maps.Keys(r.Answers))
+	var out []ToolAnswer
+	for _, q := range keys {
+		a, ok := r.Answers[q].(string)
+		if !ok || strings.TrimSpace(q) == "" || strings.TrimSpace(a) == "" {
+			continue
+		}
+		if len(out) == claudeMaxAskList {
+			break
+		}
+		out = append(out, ToolAnswer{Question: askText(q), Answer: askText(a)})
+	}
+	return out
+}
+
+// askText is one text of an AskUserQuestion card: its question cut the same
+// way in the call and in the answers, so the card can match them.
+func askText(s string) string {
+	s, _ = clampText(strings.TrimSpace(stripANSI(s)), claudeMaxAskText)
+	return s
+}
+
+// claudeAskQuestions reads AskUserQuestion's questions for its card: each
+// header, question and option, the list and every text capped; the second
+// result says some were left out or cut.
+func claudeAskQuestions(in map[string]any) ([]ToolQuestion, bool) {
+	list, _ := in["questions"].([]any)
+	budget, clipped := claudeMaxAsk, false
+	var out []ToolQuestion
+	take := func(s string) (string, bool) {
+		t := askText(s)
+		if len(t) > budget {
+			return "", false
+		}
+		budget -= len(t)
+		clipped = clipped || len(t) < len(strings.TrimSpace(stripANSI(s)))
+		return t, true
+	}
+	for _, x := range list {
+		m, _ := x.(map[string]any)
+		text, ok := take(jsonStr(m["question"]))
+		if !ok || len(out) == claudeMaxAskList {
+			return out, true
+		}
+		if text == "" {
+			continue
+		}
+		header, ok := take(oneLine(jsonStr(m["header"])))
+		if !ok {
+			return out, true
+		}
+		multi, _ := m["multiSelect"].(bool)
+		q := ToolQuestion{Header: header, Question: text, MultiSelect: multi}
+		opts, _ := m["options"].([]any)
+		for _, o := range opts {
+			om, _ := o.(map[string]any)
+			label, ok1 := take(jsonStr(om["label"]))
+			desc, ok2 := take(jsonStr(om["description"]))
+			if !ok1 || !ok2 || len(q.Options) == claudeMaxAskList {
+				clipped = true
+				break
+			}
+			if label != "" {
+				q.Options = append(q.Options, ToolOption{Label: label, Description: desc})
+			}
+		}
+		out = append(out, q)
+	}
+	return out, clipped
+}
+
 // toolResultText flattens a tool output: a string, or a list of blocks of
 // which those carrying text are kept (Claude Code's text blocks, Codex's
 // input_text and inputText content items).
@@ -732,6 +855,17 @@ func toolResultText(content any) string {
 // claudeToolInput is a Claude Code call's input in one line: for its Skill
 // tool the skill that ran (its args, sorted first, say only what for).
 func claudeToolInput(name string, in map[string]any) string {
+	// AskUserQuestion: its first question (its header if it has none)
+	if name == "AskUserQuestion" {
+		list, _ := in["questions"].([]any)
+		if len(list) > 0 {
+			m, _ := list[0].(map[string]any)
+			if s := cmp.Or(strings.TrimSpace(jsonStr(m["question"])), strings.TrimSpace(jsonStr(m["header"]))); s != "" {
+				return oneLine(s)
+			}
+		}
+		return ""
+	}
 	if name == "Skill" {
 		if s := strings.TrimSpace(jsonStr(in["skill"])); s != "" {
 			return oneLine(s)
@@ -798,6 +932,11 @@ func claudeToolDetail(tool string, in map[string]any) *ToolDetail {
 			d.Command, d.Clipped = clampText(stripANSI(s), claudeMaxCommand)
 		}
 	}
+	if tool == "AskUserQuestion" {
+		var clipped bool
+		d.Questions, clipped = claudeAskQuestions(in)
+		d.Clipped = d.Clipped || clipped
+	}
 	var edits []ToolEdit
 	switch tool {
 	case "Edit":
@@ -820,7 +959,7 @@ func claudeToolDetail(tool string, in map[string]any) *ToolDetail {
 			d.Clipped = d.Clipped || clipped
 		}
 	}
-	if d.Description == "" && d.Command == "" && len(d.Edits) == 0 && !d.Hidden {
+	if d.Description == "" && d.Command == "" && len(d.Edits) == 0 && len(d.Questions) == 0 && !d.Hidden {
 		return nil
 	}
 	return d

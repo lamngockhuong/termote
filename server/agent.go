@@ -165,6 +165,12 @@ type TranscriptPart struct {
 	Input   string `json:"input,omitempty"` // one-line summary of the tool input
 	Result  string `json:"result,omitempty"`
 	IsError bool   `json:"isError,omitempty"`
+	// Declined: the user declined the call in the agent's dialog; not an
+	// error (IsError is false)
+	Declined bool `json:"declined,omitempty"`
+	// Answers: what the user answered a question tool (Claude Code's
+	// AskUserQuestion), from the result's record
+	Answers []ToolAnswer `json:"answers,omitempty"`
 	// Orphan: a tool result whose call is not in this read (older, or in an
 	// earlier poll); the client attaches it by ToolID when it has the call.
 	Orphan  bool `json:"orphan,omitempty"`
@@ -195,6 +201,8 @@ type ToolDetail struct {
 	Description string     `json:"description,omitempty"`
 	Command     string     `json:"command,omitempty"`
 	Edits       []ToolEdit `json:"edits,omitempty"`
+	// Questions: what a question tool (Claude Code's AskUserQuestion) asked
+	Questions []ToolQuestion `json:"questions,omitempty"`
 	// Some of the above was cut, or edits of a sensitive file were left out
 	Clipped bool `json:"clipped,omitempty"`
 	Hidden  bool `json:"hidden,omitempty"`
@@ -206,6 +214,28 @@ type ArtifactRef struct {
 	URL     string `json:"url"`
 	Action  string `json:"action"` // created | updated
 	Version int    `json:"version,omitempty"`
+}
+
+// ToolQuestion is one question a question tool asked: its short header,
+// its text, whether several options could be picked, and the options.
+type ToolQuestion struct {
+	Header      string       `json:"header,omitempty"`
+	Question    string       `json:"question"`
+	MultiSelect bool         `json:"multiSelect,omitempty"`
+	Options     []ToolOption `json:"options,omitempty"`
+}
+
+// ToolOption is one option of a ToolQuestion.
+type ToolOption struct {
+	Label       string `json:"label"`
+	Description string `json:"description,omitempty"`
+}
+
+// ToolAnswer is the user's answer to one question, by the question's text
+// (several picked options are one answer, as the agent got it).
+type ToolAnswer struct {
+	Question string `json:"question"`
+	Answer   string `json:"answer"`
 }
 
 // ToolEdit is one replacement of an edit; a new file has only New.
@@ -926,6 +956,7 @@ func foldToolResults(entries []TranscriptEntry) []TranscriptEntry {
 			}
 			call := &parts[r.part]
 			call.Result, call.IsError, call.Clipped = p.Result, p.IsError, call.Clipped || p.Clipped
+			call.Declined, call.Answers = p.Declined, p.Answers
 			call.Artifact = p.Artifact
 		}
 		if len(kept) > 0 {

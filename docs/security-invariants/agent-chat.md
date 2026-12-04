@@ -182,7 +182,15 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   A tool call carries `detail` for its card: the model's description (a Claude Code Skill call's
   `args`, one line of 200 bytes), a Bash/Codex command whole
   (8 KiB) and an Edit/MultiEdit/Write's old and new text (16 KiB per call); the edits of a file
-  `isSensitive` names are left out (`hidden`), as its diff is in Changes. A Claude Code tool result
+  `isSensitive` names are left out (`hidden`), as its diff is in Changes. A Claude Code
+  AskUserQuestion call carries its `questions` (`claudeAskQuestions`: at most 8 questions of 8
+  options, each text 1 KiB, 16 KiB per call), and its result the user's `answers` only from its
+  row's `toolUseResult` record (`claudeAskAnswers`: a record with `questions`, in a row of one
+  successful result, at most 8 answers of 1 KiB each); the card renders all of it as text. A
+  result the user declined in Claude Code's dialog is `declined`, not `isError`
+  (`claudeDeclined`: the row's `toolDenialKind` `user-rejected` or record `User rejected tool use`
+  when the row holds that one result, else the result's fixed opening sentence); a refusal by a
+  permission rule, a hook or auto mode stays an error. A Claude Code tool result
   carries `artifact` (`claudeArtifactRef`, `server/agent_claude.go`) only from its row's
   `toolUseResult` publish record (`updated` or `created_from_type`), in a row of one successful
   result, and only for a `url` matching `https://claude.ai/[code/]artifact/<id>` whole; the card

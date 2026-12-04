@@ -83,6 +83,7 @@ export default {
   'chat.tool.showLast': 'Show last {count} lines',
   'chat.tool.orphan': 'The call is in an earlier part of the conversation.',
   'chat.tool.hiddenEdit': 'The edit of a sensitive file is not shown.',
+  'chat.tool.answer': 'Answer: {answer}',
   'chat.tool.artifactCreated': 'Created',
   'chat.tool.artifactUpdated': 'Updated',
   'chat.tool.artifactVersion': 'Version {version}',
@@ -115,6 +116,7 @@ export default {
   'chat.run.worked': 'Worked',
   'chat.step.ran': 'Ran {command}',
   'chat.step.failed': 'failed',
+  'chat.step.declined': 'declined',
 
   // A Claude session's subagents (components/subagent-tree.tsx)
   'chat.subagent.running': 'running',

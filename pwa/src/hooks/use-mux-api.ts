@@ -1557,6 +1557,10 @@ export interface TranscriptPart {
   input?: string
   result?: string
   isError?: boolean
+  // The user declined the call in the agent's dialog: not an error
+  declined?: boolean
+  // What the user answered a question tool (Claude Code's AskUserQuestion)
+  answers?: ToolAnswer[]
   // A tool result whose call is not in this read; attached by toolId when
   // the call is known.
   orphan?: boolean
@@ -1577,6 +1581,20 @@ export interface ArtifactRef {
   version?: number
 }
 
+export interface ToolQuestion {
+  header?: string
+  question: string
+  multiSelect?: boolean
+  options?: { label: string; description?: string }[]
+}
+
+// The user's answer to one question, by the question's text; several
+// options picked are one answer, joined by ", "
+export interface ToolAnswer {
+  question: string
+  answer: string
+}
+
 export interface ToolDetail {
   // The description the model gave the call
   description?: string
@@ -1584,6 +1602,8 @@ export interface ToolDetail {
   command?: string
   // Replacements of an edit; a new file (Write) has only new
   edits?: { old?: string; new?: string }[]
+  // What a question tool (Claude Code's AskUserQuestion) asked
+  questions?: ToolQuestion[]
   clipped?: boolean
   // The edits of a sensitive file were left out
   hidden?: boolean

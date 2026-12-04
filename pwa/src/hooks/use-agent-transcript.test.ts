@@ -221,6 +221,45 @@ describe('foldToolResults', () => {
     })
   })
 
+  it('a result brings its call whether the user declined it and the answers', () => {
+    const answers = [{ question: 'Which?', answer: 'A' }]
+    const out = foldToolResults([
+      {
+        id: 'a',
+        role: 'assistant',
+        parts: [
+          { kind: 'tool', tool: 'AskUserQuestion', toolId: 't1' },
+          { kind: 'tool', tool: 'Bash', toolId: 't2' },
+        ],
+      },
+      {
+        id: 'b',
+        role: 'user',
+        parts: [
+          {
+            kind: 'tool',
+            toolId: 't1',
+            result: 'answered',
+            answers,
+            orphan: true,
+          },
+          {
+            kind: 'tool',
+            toolId: 't2',
+            result: 'no',
+            declined: true,
+            orphan: true,
+          },
+        ],
+      },
+    ])
+    expect(out).toHaveLength(1)
+    expect(out[0].parts[0]).toMatchObject({ answers, result: 'answered' })
+    expect(out[0].parts[0].declined).toBeUndefined()
+    expect(out[0].parts[1]).toMatchObject({ declined: true, result: 'no' })
+    expect(out[0].parts[1].isError).toBeUndefined()
+  })
+
   it('a hidden result marks its call hidden, keeping its detail', () => {
     const out = foldToolResults([
       {

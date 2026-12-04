@@ -84,6 +84,8 @@ export function foldToolResults(entries: TranscriptEntry[]): TranscriptEntry[] {
         ...call,
         result: p.result,
         isError: p.isError,
+        declined: p.declined,
+        answers: p.answers,
         clipped: call.clipped || p.clipped,
         ...(p.artifact && { artifact: p.artifact }),
         // A result the server hid (a sensitive file, view only) hides it

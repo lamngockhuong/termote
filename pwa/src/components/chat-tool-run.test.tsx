@@ -301,6 +301,26 @@ describe('toolRunRows', () => {
     expect(screen.queryByText('Ran ls')).toBeNull()
   })
 
+  it('a declined step is no failure: neutral, not counted', () => {
+    const declined = bash('2', 'rm -rf build', {
+      declined: true,
+      result: "The user doesn't want to proceed with this tool use.",
+    })
+    const { container } = render(
+      <Run entries={[bash('1', 'ls'), declined]} live={false} />,
+    )
+    expect(header()).toHaveAccessibleName('Worked · 2 commands')
+    expect(container.querySelector('span.rounded-full')).not.toHaveClass(
+      'bg-danger',
+    )
+    fireEvent.click(header())
+    const row = screen.getByRole('button', {
+      name: 'Ran rm -rf build declined',
+    })
+    expect(row.lastChild).toHaveClass('text-fg-subtle')
+    expect(row.querySelector('.text-danger')).toBeNull()
+  })
+
   it('open, one place on the timeline: its lines flush, with no dot of their own', () => {
     const think: TranscriptEntry = {
       id: 'th',
