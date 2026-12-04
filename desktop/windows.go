@@ -66,6 +66,9 @@ type windowSet struct {
 	// epoch changes when the windows Go opened must close: another target,
 	// the offline page, an update, the main window closing.
 	epoch uint64
+	// switching: the target is changing (beginSwitch to endSwitch), no
+	// window may open: it would load the next target on a link of the last.
+	switching bool
 	// mainOffline: the main window shows the offline page (its title only).
 	mainOffline bool
 	// pageTitles are the titles the pages told, the main window's too.
@@ -118,7 +121,7 @@ func (s *windowSet) reserve() (uint64, error) {
 	defer s.mu.Unlock()
 	now := s.now()
 	switch {
-	case s.mainClosed || s.main == nil:
+	case s.mainClosed || s.main == nil || s.switching:
 		return 0, core.ErrNotReady
 	case len(s.secondaries)+s.pending >= maxWindows:
 		return 0, core.ErrTooManyWindows
@@ -178,6 +181,23 @@ func (s *windowSet) bumpEpoch() []appWindow {
 	return s.secondariesLocked()
 }
 
+// beginSwitch is bumpEpoch for a change of target: no window opens until
+// endSwitch.
+func (s *windowSet) beginSwitch() []appWindow {
+	s.mu.Lock()
+	s.switching = true
+	s.mu.Unlock()
+	return s.bumpEpoch()
+}
+
+// endSwitch lets windows open again, once the main window was sent to the
+// next target.
+func (s *windowSet) endSwitch() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.switching = false
+}
+
 // closeMain marks the main window closed: the windows to close with it.
 func (s *windowSet) closeMain() []appWindow {
 	s.mu.Lock()
@@ -206,13 +226,13 @@ func (s *windowSet) all() []appWindow {
 	return ws
 }
 
-// waitClosed waits until no window Go opened is left, at most d: false when
-// some are.
+// waitClosed waits until no window Go opened is left, nor one being opened
+// (add closes it), at most d: false when some are.
 func (s *windowSet) waitClosed(d time.Duration) bool {
 	deadline := time.Now().Add(d)
 	for {
 		s.mu.Lock()
-		n := len(s.secondaries)
+		n := len(s.secondaries) + s.pending
 		s.mu.Unlock()
 		if n == 0 {
 			return true
@@ -370,8 +390,10 @@ func (d *desktop) windowClosing(id uint) {
 
 // closeWindows closes the windows Go opened: they belong to what the main
 // window showed.
-func (d *desktop) closeWindows() {
-	for _, w := range d.wins.bumpEpoch() {
+func (d *desktop) closeWindows() { d.closeAll(d.wins.bumpEpoch()) }
+
+func (d *desktop) closeAll(ws []appWindow) {
+	for _, w := range ws {
 		w.Close()
 	}
 	d.applyTitle(d.mainID())

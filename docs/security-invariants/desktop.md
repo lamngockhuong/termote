@@ -25,8 +25,7 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   (or when the page sent one) and `Sec-Fetch-Site: same-origin`, so the server's `writeGuard` and
   `crossSiteRejection` run unchanged. `/wails/*` (runtime calls and Streams) is refused to another
   Origin, so the sandbox frame's `null` gets 403 without resting on Wails' own checks. `/wails/runtime`
-  takes no token, so it reaches Wails only for the calls the PWA makes (`runtime_filter.go`): Clipboard
-  `SetText` and `Text`, Browser `OpenURL`; any other object or method (a window's title, closing or hiding
+  takes no token, so it reaches Wails only for the calls the PWA makes (`runtime_filter.go`): Clipboard `SetText` and `Text`, Browser `OpenURL` for an http, https or mailto link only (its `args` read as Wails reads them, a map's `url` key); any other object or method (a window's title, closing or hiding
   it, events, dialogs, bound calls), any method but POST, and anything the proxy cannot read answer 403
   `desktop_refused`, closed by default, logging the object and method numbers only. The call is read as
   Wails reads it: `json.Unmarshal` of the whole body (a key given twice keeps its last value, as for
@@ -72,11 +71,9 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   token hook and closing hook are set in `Window.OnCreate`, which Wails runs before the window does, so a
   page that loads at once still gets its token, under the same main-frame and origin check. The window that
   sent a request is the ID in `x-wails-window-id`, which Wails sets on every request from the native window
-  it came from, over whatever the page sent (`x-wails-window-name` is not overwritten when a window has no
-  name, and is never read). `POST /desktop/window/main` (same checks) sends the main window to a
+  it came from, over whatever the page sent (`x-wails-window-name` is set the same way; this code never reads it). `POST /desktop/window/main` (same checks) sends the main window to a
   `ValidWindowLink` and closes only the window that sent it, and only when that is a window Go opened (403
-  `not_a_window` from the main window or an unknown ID). The windows Go opened close, and the proxy waits
-  for them (2 s at most) **before** it reaches another target; they close too when the main window shows
+  `not_a_window` from the main window or an unknown ID). The windows Go opened close, and the proxy waits for them and for any being opened (2 s at most) **before** it reaches another target; from then until the main window was sent to the new target no window opens (409 `not_ready`), so none loads the new target on a link of the old; they close too when the main window shows
   the offline page and after the app's update; closing the main window closes all of them, and a window
   being opened then closes as soon as it is made (an epoch counter), so the app quits as before. A link,
   like a title, is never logged.
@@ -90,8 +87,7 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   control, format, private-use, surrogate and unassigned character, variation selectors and blank fillers
   (`U+034F`, `U+115F`, `U+1160`, `U+3164`, `U+FFA0`, `U+2800`), turns every kind of space into one plain
   space, trims, and keeps 128 characters. Go then cuts the page's part to 80 characters and always adds its
-  own `" — Termote"` after it (and the target's label from its own list when there are several), so no
-  text can push the app's name out of the title; the offline page, and a page that told nothing yet, show
+  own `" — Termote"` after it (and the target's label from its own list when there are several), so no text can remove the app's name from the title string (a wide page title can still push it past what the OS shows of a narrow window); the offline page, and a page that told nothing yet, show
   `Termote` (with the target's label). The title goes only to the native title API, on the main thread,
   for a window Go finds by ID then, never into JS or HTML, and is never logged. This is the only way a page
   changes a window's title: the runtime filter refuses `Window.SetTitle` (Desktop proxy), and Wails'

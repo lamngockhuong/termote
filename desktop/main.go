@@ -227,6 +227,7 @@ func (d *desktop) setTarget(t core.Target, reload bool) {
 		if w := d.mainWebview(); w != nil {
 			w.SetURL("/")
 		}
+		d.wins.endSwitch()
 		go d.refresh()
 	}
 }
@@ -236,7 +237,9 @@ func (d *desktop) setTarget(t core.Target, reload bool) {
 // so none sends the new one anything.
 func (d *desktop) useBackend(b *core.Backend, reload bool) *core.Backend {
 	if reload {
-		d.closeWindows()
+		// Until setTarget has sent the main window to b, no window opens
+		// (endSwitch).
+		d.closeAll(d.wins.beginSwitch())
 		if !d.wins.waitClosed(closeWait) {
 			log.Printf("windows: some had not closed before the target changed")
 		}

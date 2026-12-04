@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 )
@@ -27,6 +28,9 @@ import (
 //     proxy keeps the parts itself, checks the call on the whole body once
 //     every part came, and hands Wails one request with that body. Wails
 //     never sees a part, so no part it would join can name another call.
+//
+// Browser OpenURL is let through only for an http, https or mailto link, as
+// the page's own openExternal sends (Wails refuses only a few schemes).
 //
 // The object and method numbers are Wails' own constants: a test fails when
 // Wails or @wailsio/runtime is not 3.1.0, to check them again.
@@ -84,28 +88,53 @@ type runtimeCall struct {
 	Args   json.RawMessage `json:"args"`
 }
 
-// readRuntimeCall is the object and method Wails will call for body and
-// query; false when Wails would not call one, or the query names another
-// than the body.
-func readRuntimeCall(body []byte, query url.Values) (obj, method int, ok bool) {
+// readRuntimeCall is the object, method and arguments Wails will call for
+// body and query; false when Wails would not call one, or the query names
+// another than the body.
+func readRuntimeCall(body []byte, query url.Values) (obj, method int, args json.RawMessage, ok bool) {
 	var c runtimeCall
 	if len(body) > 0 {
 		if json.Unmarshal(body, &c) != nil || c.Object == nil || c.Method == nil {
-			return 0, 0, false
+			return 0, 0, nil, false
 		}
 		for k, v := range map[string]int{"object": *c.Object, "method": *c.Method} {
 			if s := query.Get(k); s != "" && s != strconv.Itoa(v) {
-				return 0, 0, false
+				return 0, 0, nil, false
 			}
 		}
-		return *c.Object, *c.Method, true
+		return *c.Object, *c.Method, c.Args, true
 	}
 	o, err1 := strconv.Atoi(query.Get("object"))
 	m, err2 := strconv.Atoi(query.Get("method"))
 	if err1 != nil || err2 != nil {
-		return 0, 0, false
+		return 0, 0, nil, false
 	}
-	return o, m, true
+	if a := query.Get("args"); a != "" && json.Valid([]byte(a)) {
+		args = json.RawMessage(a)
+	}
+	return o, m, args, true
+}
+
+// openURLAllowed reports whether Browser OpenURL's args name an http, https
+// or mailto link, read as Wails reads them (a map, its "url" key).
+func openURLAllowed(args json.RawMessage) bool {
+	var m map[string]any
+	if json.Unmarshal(args, &m) != nil {
+		return false
+	}
+	link, ok := m["url"].(string)
+	if !ok {
+		return false
+	}
+	u, err := url.Parse(link)
+	if err != nil {
+		return false
+	}
+	switch strings.ToLower(u.Scheme) {
+	case "http", "https", "mailto":
+		return true
+	}
+	return false
 }
 
 // serveRuntime lets an allowed runtime call through to next, Wails' handler.
@@ -132,13 +161,13 @@ func (p *Proxy) serveRuntime(next http.Handler, w http.ResponseWriter, r *http.R
 
 // forwardRuntime hands r with body to next when its call is allowed.
 func forwardRuntime(next http.Handler, w http.ResponseWriter, r *http.Request, body []byte) {
-	obj, method, ok := readRuntimeCall(body, r.URL.Query())
+	obj, method, args, ok := readRuntimeCall(body, r.URL.Query())
 	if !ok {
 		log.Printf("runtime: refused a call it cannot read")
 		refuse(w)
 		return
 	}
-	if !runtimeAllowed[obj][method] {
+	if !runtimeAllowed[obj][method] || (obj == 9 && method == 0 && !openURLAllowed(args)) {
 		log.Printf("runtime: refused object %d method %d", obj, method)
 		refuse(w)
 		return

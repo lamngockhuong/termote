@@ -46,23 +46,24 @@ func TestRuntimeFilterAllows(t *testing.T) {
 		callBody(1, 0, map[string]string{"text": "hi"}),
 		callBody(1, 1, nil),
 		callBody(9, 0, map[string]string{"url": "https://example.com"}),
+		callBody(9, 0, map[string]string{"url": "mailto:someone@example.com"}),
 	} {
 		w := do(h, "POST", "/wails/runtime", strings.NewReader(body), map[string]string{"Content-Type": "application/json"})
 		if w.Code != 200 || w.Body.String() != "wails" {
 			t.Fatalf("%s: %d %s", body, w.Code, w.Body)
 		}
 	}
-	if len(*got) != 3 || (*got)[0] != "|"+callBody(1, 0, map[string]string{"text": "hi"}) {
+	if len(*got) != 4 || (*got)[0] != "|"+callBody(1, 0, map[string]string{"text": "hi"}) {
 		t.Fatalf("Wails got %q", *got)
 	}
 	// WebKitGTK's fallback: no body, the call in the query.
 	w := do(h, "POST", "/wails/runtime?object=1&method=0&args=%7B%7D", nil, nil)
-	if w.Code != 200 || len(*got) != 4 {
+	if w.Code != 200 || len(*got) != 5 {
 		t.Fatalf("query: %d", w.Code)
 	}
 	// Other /wails paths (Streams, files) are not filtered.
 	w = do(h, "GET", "/wails/custom.js", nil, nil)
-	if w.Code != 200 || len(*got) != 5 {
+	if w.Code != 200 || len(*got) != 6 {
 		t.Fatalf("other path: %d", w.Code)
 	}
 }
@@ -81,6 +82,12 @@ func TestRuntimeFilterRefuses(t *testing.T) {
 		"CancelCall":            {"POST", "/wails/runtime", callBody(10, 0, nil)},
 		"Clipboard, other":      {"POST", "/wails/runtime", callBody(1, 2, nil)},
 		"Browser, other":        {"POST", "/wails/runtime", callBody(9, 1, nil)},
+		"OpenURL, other scheme": {"POST", "/wails/runtime", callBody(9, 0, map[string]string{"url": "search-ms:query=x"})},
+		"OpenURL, file":         {"POST", "/wails/runtime", callBody(9, 0, map[string]string{"url": "FILE:///etc/passwd"})},
+		"OpenURL, no url":       {"POST", "/wails/runtime", callBody(9, 0, nil)},
+		"OpenURL, url a number": {"POST", "/wails/runtime", callBody(9, 0, map[string]int{"url": 1})},
+		"OpenURL, url twice":    {"POST", "/wails/runtime", `{"object":9,"method":0,"args":{"url":"https://a.example","url":"vscode://x"}}`},
+		"OpenURL, query scheme": {"POST", "/wails/runtime?object=9&method=0&args=%7B%22url%22%3A%22vscode%3A%2F%2Fx%22%7D", ""},
 		"key twice, last wins":  {"POST", "/wails/runtime", `{"object":1,"method":0,"args":{},"object":6}`},
 		"key in other case":     {"POST", "/wails/runtime", `{"object":1,"method":0,"OBJECT":6}`},
 		"query object":          {"POST", "/wails/runtime?object=6&method=0", ""},

@@ -397,10 +397,13 @@ func TestUseBackendClosesWindowsFirst(t *testing.T) {
 		}
 	}
 	var seen []*core.Backend
+	var opened []error
 	for _, id := range []uint{2, 3} {
 		w := td.windows[id]
 		w.onClose = func() {
 			seen = append(seen, td.current())
+			// A page asking for a window while the target changes.
+			opened = append(opened, td.openWindow("/", false))
 			td.windowClosing(w.id)
 		}
 	}
@@ -413,5 +416,38 @@ func TestUseBackendClosesWindowsFirst(t *testing.T) {
 	}
 	if td.current() != next || len(td.wins.all()) != 1 {
 		t.Fatal("the target did not change, or windows are left")
+	}
+	for _, err := range opened {
+		if !errors.Is(err, core.ErrNotReady) {
+			t.Fatalf("a window opened while the target changed: %v", err)
+		}
+	}
+	// Until the main window was sent to the next target.
+	if err := td.openWindow("/", false); !errors.Is(err, core.ErrNotReady) {
+		t.Fatalf("before endSwitch: %v", err)
+	}
+	td.wins.endSwitch()
+	if err := td.openWindow("/", false); err != nil {
+		t.Fatalf("after endSwitch: %v", err)
+	}
+}
+
+// A window being opened counts as open until add takes it back.
+func TestWaitClosedCountsPending(t *testing.T) {
+	s := newWindowSet()
+	s.setMain(&fakeWindow{id: 1})
+	epoch, err := s.reserve()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.waitClosed(30 * time.Millisecond) {
+		t.Fatal("waitClosed did not wait for the window being opened")
+	}
+	s.bumpEpoch()
+	if s.add(epoch, &fakeWindow{id: 2}) {
+		t.Fatal("a window of the last epoch was kept")
+	}
+	if !s.waitClosed(30 * time.Millisecond) {
+		t.Fatal("waitClosed still waits")
 	}
 }
