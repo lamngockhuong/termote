@@ -130,3 +130,14 @@ test('the neighbour follows the tab bar, tab groups gathered', async ({ page, re
   await close(page, request, 'g/x', 'x')
   await expect.poll(() => selected(page)).toEqual(['y'])
 })
+
+test("a tab group's last tab gives way to the one before it in the group", async ({ page, request }) => {
+  // The bar shows [g] x, y, then plain: plain is after y, outside g
+  await makeTabs(request, ['g/x', 'g/y', 'plain'])
+  await open(page, request)
+  await tab(page, 'y').click()
+  await expect.poll(() => selected(page)).toEqual(['y'])
+
+  await close(page, request, 'g/y', 'y')
+  await expect.poll(() => selected(page)).toEqual(['x'])
+})
