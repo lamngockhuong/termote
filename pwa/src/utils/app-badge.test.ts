@@ -191,6 +191,22 @@ describe('applyBadge in the desktop app', () => {
     applyBadge(5)
     expect(sent(fetchMock)).toEqual([5, 5, 5])
   })
+
+  it('keeps a newer count when an older post fails late', async () => {
+    let failOld: (e: Error) => void = () => {}
+    const fetchMock = setup(async () => new Response(null, { status: 204 }))
+    fetchMock.mockImplementationOnce(
+      () => new Promise<Response>((_, reject) => (failOld = reject)),
+    )
+    applyBadge(5)
+    applyBadge(6)
+    await settle()
+    failOld(new TypeError('gone'))
+    await settle()
+    // 6 is still the count the app was sent: not sent again
+    applyBadge(6)
+    expect(sent(fetchMock)).toEqual([5, 6])
+  })
 })
 
 describe('writeBadgePref', () => {
