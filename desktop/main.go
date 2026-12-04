@@ -91,14 +91,21 @@ type desktop struct {
 	versionItem *application.MenuItem
 	targetItems map[string]*application.MenuItem
 
-	focused       atomic.Bool
+	// wins are the app's windows (windows.go); trayMode: the menu is on a
+	// tray icon.
+	wins      *windowSet
+	trayMode  bool
+	windowSeq atomic.Uint64
+
 	warnedNotify  atomic.Bool
 	togglingWeb   atomic.Bool
 	notifyStarted chan struct{}
 }
 
 func (d *desktop) run(files fs.FS) {
+	d.wins = newWindowSet()
 	d.proxy.Save = d.askSavePath
+	d.proxy.OpenWindow, d.proxy.OpenInMain, d.proxy.SetTitle = d.openWindow, d.openInMain, d.setTitle
 	d.proxy.Settings = d.settings
 	d.proxy.AutoPair = core.NewAutoPairer(core.RunCommand)
 	d.proxy.OnSignedIn = func() {
@@ -106,7 +113,15 @@ func (d *desktop) run(files fs.FS) {
 		go d.refresh()
 	}
 	d.proxy.Offline = d.offlineInfo
-	d.proxy.Retry = func(*http.Request) error { return d.check(context.Background()) }
+	d.proxy.Retry = func(*http.Request) error {
+		err := d.check(context.Background())
+		if err == nil {
+			// /desktop/retry sends the window back to "/" itself.
+			d.wins.setOffline(false)
+			d.applyTitle(d.mainID())
+		}
+		return err
+	}
 	d.releases = core.NewReleaseChecker(core.RunCommand)
 	d.updater = core.NewUpdater(core.SpawnCommand, core.RunCommand)
 	d.updater.Confirm = d.confirmBrew
@@ -139,51 +154,21 @@ func (d *desktop) run(files fs.FS) {
 
 	saved := d.settings.Load()
 	pick := saved.Target == "" && len(d.targets) > 1
-	tray := useTray(runtime.GOOS, statusNotifierHost)
-	d.menuBar = d.menu(tray)
-	opts := application.WebviewWindowOptions{
-		Title:       "Termote",
-		Width:       1280,
-		Height:      820,
-		MinWidth:    480,
-		MinHeight:   360,
-		URL:         "/",
-		Hidden:      pick,
-		Permissions: windowPermissions(),
-	}
-	if tray {
-		// The menu lives on a tray icon, so the window keeps no menu bar of a
-		// single item; its shortcuts become the window's key bindings.
-		opts.KeyBindings = map[string]func(application.Window){
-			reloadShortcut: func(application.Window) { d.reload() },
-			quitShortcut:   func(application.Window) { d.app.Quit() },
-		}
+	d.trayMode = useTray(runtime.GOOS, statusNotifierHost)
+	d.menuBar = d.menu(d.trayMode)
+	if d.trayMode {
 		d.tray = d.app.SystemTray.New().SetIcon(appIcon).SetMenu(d.menuBar).OnClick(d.showWindow)
 		d.tray.SetTooltip("Termote")
 	} else {
 		d.app.Menu.Set(d.menuBar)
-		opts.UseApplicationMenu = true
 	}
+	// Every window gets its token and closing hook before it runs, so a
+	// page that loads at once still finds them.
+	d.app.Window.OnCreate(d.onWindowCreated)
+	opts := d.windowOptions("/", false)
+	opts.Hidden = pick
 	d.win = d.app.Window.NewWithOptions(opts)
-	// The token goes to the main frame only, each time a page has loaded
-	// the runtime: a sandboxed frame never gets it, nor a page of another
-	// origin (Wails reports the runtime ready for whatever document the main
-	// frame holds). Compared by scheme and host: the URL spec makes the
-	// origin of a custom scheme (wails://) opaque.
-	token := d.proxy.Token()
-	d.win.OnWindowEvent(events.Common.WindowRuntimeReady, func(*application.WindowEvent) {
-		d.win.ExecJS("if(location.protocol+'//'+location.host===" + jsString(core.AppOrigin()) + "){window.__termoteDesktopToken=" + jsString(token) +
-			";window.dispatchEvent(new Event('termote-desktop-token'))}")
-	})
-	d.win.OnWindowEvent(events.Common.WindowFocus, func(*application.WindowEvent) {
-		d.focused.Store(true)
-		// Windows' overlay goes to the window it last saw focused: a count
-		// sent before the first focus reached none.
-		if runtime.GOOS == "windows" {
-			go d.badge.Reapply()
-		}
-	})
-	d.win.OnWindowEvent(events.Common.WindowLostFocus, func(*application.WindowEvent) { d.focused.Store(false) })
+	d.wins.setMain(d.win)
 
 	if !pick {
 		d.setTarget(core.PickTarget(d.targets, saved.Target), false)
@@ -222,12 +207,10 @@ func (d *desktop) setTarget(t core.Target, reload bool) {
 	// move the install's current version (on Windows, its own exe).
 	link := core.NewLinkFunc(func() []string { return t.Command("desktop-link") }, nil)
 	b := core.NewBackend(t, link, core.OpenCookieStore(core.CookiePath(d.dir, t)))
-	d.mu.Lock()
-	old := d.backend
-	d.backend, d.version = b, ""
-	d.mu.Unlock()
-	d.watch.Set("")
-	d.proxy.SetBackend(b)
+	if len(d.targets) > 1 {
+		d.wins.setLabel(t.Label)
+	}
+	old := d.useBackend(b, reload)
 	if old != nil {
 		old.Close()
 	}
@@ -239,9 +222,32 @@ func (d *desktop) setTarget(t core.Target, reload bool) {
 	}
 	d.feed.Wake()
 	if reload {
-		d.win.SetURL("/")
+		d.wins.setOffline(false)
+		d.applyTitle(d.mainID())
+		if w := d.mainWebview(); w != nil {
+			w.SetURL("/")
+		}
 		go d.refresh()
 	}
+}
+
+// useBackend makes b the backend the app and its proxy reach: the old one.
+// With reload, the windows Go opened (they show the old target) close first,
+// so none sends the new one anything.
+func (d *desktop) useBackend(b *core.Backend, reload bool) *core.Backend {
+	if reload {
+		d.closeWindows()
+		if !d.wins.waitClosed(closeWait) {
+			log.Printf("windows: some had not closed before the target changed")
+		}
+	}
+	d.mu.Lock()
+	old := d.backend
+	d.backend, d.version = b, ""
+	d.mu.Unlock()
+	d.watch.Set("")
+	d.proxy.SetBackend(b)
+	return old
 }
 
 // pickTarget asks which Termote to use: on the first run with WSL distros,
@@ -252,12 +258,16 @@ func (d *desktop) pickTarget(first bool) {
 		SetMessage("Which Termote should the app open? The choice is kept; change it later in the Termote menu (the tray icon on Windows and Linux).")
 	for _, t := range d.targets {
 		dlg.AddButton(t.Label).OnClick(func() {
-			if b := d.current(); b == nil || b.Target.ID != t.ID {
-				d.setTarget(t, true)
-			}
-			if first {
-				d.win.Show()
-			}
+			// Off the main thread: changing the target waits for the
+			// windows Go opened to close.
+			go func() {
+				if b := d.current(); b == nil || b.Target.ID != t.ID {
+					d.setTarget(t, true)
+				}
+				if w := d.mainWebview(); first && w != nil {
+					w.Show()
+				}
+			}()
 		})
 	}
 	dlg.Show()
@@ -299,7 +309,13 @@ func (d *desktop) refresh() bool {
 	if err := d.check(ctx); err != nil {
 		// No page counts there: the count shown would be stale.
 		go d.badge.Set(0)
-		d.win.SetURL("/desktop/offline")
+		// The windows Go opened show what cannot be reached now.
+		d.closeWindows()
+		d.wins.setOffline(true)
+		d.applyTitle(d.mainID())
+		if w := d.mainWebview(); w != nil {
+			w.SetURL("/desktop/offline")
+		}
 		return false
 	}
 	b := d.current()
@@ -314,16 +330,14 @@ func (d *desktop) refresh() bool {
 	d.version = version
 	d.mu.Unlock()
 	d.watch.Set(version)
-	title := "Termote"
-	if len(d.targets) > 1 {
-		title += " — " + b.Target.Label
-	}
+	// The title is the page's (windows.go); the server's version is in the
+	// menu only.
 	if version != "" {
-		title += " (server " + version + ")"
 		d.versionItem.SetLabel("Server version " + version)
 		d.updateMenu()
 	}
-	d.win.SetTitle(title)
+	d.wins.setOffline(false)
+	d.applyTitle(d.mainID())
 	d.refreshWeb(ctx)
 	return true
 }
@@ -428,7 +442,10 @@ func (d *desktop) updateDone(t core.Target, ok bool) {
 	b.Link.Restart()
 	d.watch.Set("")
 	if d.refresh() {
-		d.win.SetURL("/")
+		d.closeWindows()
+		if w := d.mainWebview(); w != nil {
+			w.SetURL("/")
+		}
 	}
 }
 
@@ -544,18 +561,24 @@ func statusNotifierHost() bool {
 	return err == nil && has
 }
 
-// reload sends the window to the app's start again.
+// reload sends the main window to the app's start again.
 func (d *desktop) reload() {
-	d.win.SetURL("/")
+	if w := d.mainWebview(); w != nil {
+		w.SetURL("/")
+	}
 	go d.refresh()
 }
 
-// showWindow brings the window forward: a click on the tray icon.
+// showWindow brings the main window forward: a click on the tray icon.
 func (d *desktop) showWindow() {
-	if d.win.IsMinimised() {
-		d.win.UnMinimise()
+	w := d.mainWebview()
+	if w == nil {
+		return
 	}
-	d.win.Show().Focus()
+	if w.IsMinimised() {
+		w.UnMinimise()
+	}
+	w.Show().Focus()
 }
 
 // menu builds the Termote menu: the window's menu bar, or with tray the tray
@@ -585,7 +608,9 @@ func (d *desktop) menu(tray bool) *application.Menu {
 	d.versionItem = t.Add("Server version unknown")
 	d.versionItem.SetEnabled(false)
 	t.AddSeparator()
-	t.Add("Reload").SetAccelerator(reloadShortcut).OnClick(func(*application.Context) { d.reload() })
+	// The window in front reloads: the menu bar's accelerator works in any
+	// window.
+	t.Add("Reload").SetAccelerator(reloadShortcut).OnClick(func(*application.Context) { d.reloadWindow(d.app.Window.Current()) })
 	if runtime.GOOS != "darwin" {
 		t.AddSeparator()
 		t.Add("Quit").SetAccelerator(quitShortcut).OnClick(func(*application.Context) { d.app.Quit() })
@@ -597,14 +622,24 @@ func (d *desktop) menu(tray bool) *application.Menu {
 	return m
 }
 
-// askSavePath asks where to save name with the system's save dialog: "" when
+// askSavePath asks where to save name with the system's save dialog, on the
+// window that asked (the main one when it is not one of the app's): "" when
 // cancelled.
-func (d *desktop) askSavePath(name string) (string, error) {
-	return d.app.Dialog.SaveFile().
-		SetFilename(name).
-		CanCreateDirectories(true).
-		AttachToWindow(d.win).
-		PromptForSingleSelection()
+func (d *desktop) askSavePath(sender uint, name string) (string, error) {
+	dlg := d.app.Dialog.SaveFile().SetFilename(name).CanCreateDirectories(true)
+	var on application.Window
+	if d.wins.isSecondary(sender) {
+		on, _ = d.app.Window.GetByID(sender)
+	}
+	if on == nil {
+		if w := d.mainWebview(); w != nil {
+			on = w
+		}
+	}
+	if on != nil {
+		dlg.AttachToWindow(on)
+	}
+	return dlg.PromptForSingleSelection()
 }
 
 // startNotifications starts the notification service by hand: registered
@@ -674,24 +709,24 @@ func (d *desktop) warnNotify(err error) {
 	d.app.Dialog.Warning().SetTitle("Notifications").SetMessage(msg).Show()
 }
 
-// quiet reports the window on screen and focused: the page shows its own
-// banner then.
-func (d *desktop) quiet() bool {
-	return d.focused.Load() && application.InvokeSyncWithResult(func() bool {
-		return d.win.IsVisible() && !d.win.IsMinimised()
-	})
-}
+// quiet reports a window of the app on screen and focused: the page shows
+// its own banner then.
+func (d *desktop) quiet() bool { return d.anyWindowInFront() }
 
-// open brings the window forward on link, a notification's.
+// open brings the main window forward on link, a notification's.
 func (d *desktop) open(link string) {
 	if !core.ValidLink(link) {
 		link = "/"
 	}
+	w := d.mainWebview()
+	if w == nil {
+		return
+	}
 	application.InvokeAsync(func() {
-		d.win.Show()
-		d.win.UnMinimise()
-		d.win.Focus()
-		d.win.ExecJS("location.assign(" + jsString(link) + ")")
+		w.Show()
+		w.UnMinimise()
+		w.Focus()
+		w.ExecJS("location.assign(" + jsString(link) + ")")
 	})
 }
 

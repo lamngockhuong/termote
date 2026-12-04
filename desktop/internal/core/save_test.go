@@ -76,7 +76,7 @@ func TestServeSave(t *testing.T) {
 	p, h := newTestProxy(t, nil)
 	var asked string
 	dest := filepath.Join(dir, "out.txt")
-	p.Save = func(name string) (string, error) { asked = name; return dest, nil }
+	p.Save = func(_ uint, name string) (string, error) { asked = name; return dest, nil }
 	post := func(target, body string) (int, map[string]any) {
 		w := do(h, http.MethodPost, target, strings.NewReader(body), withToken())
 		var out map[string]any
@@ -111,15 +111,15 @@ func TestServeSave(t *testing.T) {
 		t.Fatalf("404 %d %v", st, out)
 	}
 	// Cancelled, failed dialog, no dialog.
-	p.Save = func(string) (string, error) { return "", nil }
+	p.Save = func(uint, string) (string, error) { return "", nil }
 	if st, out := post("/desktop/save?name=x", "y"); st != 200 || out["saved"] != false {
 		t.Fatalf("cancel %d %v", st, out)
 	}
-	p.Save = func(string) (string, error) { return "", errors.New("no dialog") }
+	p.Save = func(uint, string) (string, error) { return "", errors.New("no dialog") }
 	if st, out := post("/desktop/save?name=x", "y"); st != 500 || out["code"] != "save_failed" {
 		t.Fatalf("dialog error %d %v", st, out)
 	}
-	p.Save = func(string) (string, error) { return filepath.Join(dir, "missing", "f"), nil }
+	p.Save = func(uint, string) (string, error) { return filepath.Join(dir, "missing", "f"), nil }
 	if st, out := post("/desktop/save?name=x", "y"); st != 500 || out["code"] != "save_failed" {
 		t.Fatalf("write error %d %v", st, out)
 	}
@@ -132,19 +132,19 @@ func TestServeSave(t *testing.T) {
 	old := maxSaveBody
 	maxSaveBody = 4
 	t.Cleanup(func() { maxSaveBody = old })
-	p.Save = func(string) (string, error) { t.Fatal("asked where"); return "", nil }
+	p.Save = func(uint, string) (string, error) { t.Fatal("asked where"); return "", nil }
 	if st, out := post("/desktop/save?name=x", "12345"); st != 413 || out["code"] != "too_large" {
 		t.Fatalf("too large %d %v", st, out)
 	}
 	big := filepath.Join(dir, "big")
-	p.Save = func(string) (string, error) { return big, nil }
+	p.Save = func(uint, string) (string, error) { return big, nil }
 	w := do(h, http.MethodPost, "/desktop/save?name=x", io.MultiReader(strings.NewReader("12"), strings.NewReader("345")), withToken())
 	if _, err := os.Stat(big); w.Code != 413 || err == nil {
 		t.Fatalf("streamed too large %d %v", w.Code, err)
 	}
 	maxSaveBody = old
 	// An unreachable server.
-	p.Save = func(string) (string, error) { return dest, nil }
+	p.Save = func(uint, string) (string, error) { return dest, nil }
 	dead := NewBackend(NativeTarget(""), NewLink([]string{"/nonexistent/termote"}, nil), OpenCookieStore(filepath.Join(dir, "c")))
 	defer dead.Close()
 	p.SetBackend(dead)
