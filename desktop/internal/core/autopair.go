@@ -12,8 +12,9 @@ import (
 )
 
 // Automatic pairing: the app signs itself in by running the target's own
-// `termote pair --json --role full --name Desktop --expires never`, as the
-// same OS user (who can pair a device or read the password anyway), and
+// `termote pair --json --role full --name "Desktop (<computer>)" --expires
+// never` (appDeviceName; plain "Desktop" when a Termote refuses that name),
+// as the same OS user (who can pair a device or read the password anyway), and
 // redeeming the code through the server's /pair like a typed one. The code
 // stays in Go's memory: it is never logged, never put in an argv, never sent
 // to the webview and never written to disk.
@@ -43,12 +44,15 @@ const (
 	autoMessageMax = 200
 )
 
-// pairArgs is the command that mints the app's code; pairTextArgs, the
-// same for a 2.38.x CLI, without --json.
-var (
-	pairArgs     = []string{"pair", "--json", "--role", "full", "--name", deviceName, "--expires", "never"}
-	pairTextArgs = []string{"pair", "--role", "full", "--name", deviceName, "--expires", "never"}
-)
+// pairArgs is the command that mints the app's code for a device named
+// name; pairTextArgs, the same for a 2.38.x CLI, without --json.
+func pairArgs(name string) []string {
+	return []string{"pair", "--json", "--role", "full", "--name", name, "--expires", "never"}
+}
+
+func pairTextArgs(name string) []string {
+	return []string{"pair", "--role", "full", "--name", name, "--expires", "never"}
+}
 
 var (
 	pairCodeRe     = regexp.MustCompile(`^[0-9A-Z]{5}-[0-9A-Z]{5}$`)
@@ -150,7 +154,7 @@ func autoPair(ctx context.Context, run Runner, b *Backend) (ans signinAnswer, mi
 	if err := b.Link.Check(ctx); err != nil {
 		return signinAnswer{Error: "unreachable"}, false
 	}
-	out, err := runPair(ctx, run, b.Target.Command(pairArgs...))
+	out, err := runPairNamed(ctx, run, b, pairArgs)
 	var code string
 	switch {
 	case err == nil:
@@ -184,6 +188,24 @@ func runPair(ctx context.Context, run Runner, argv []string) ([]byte, error) {
 	return out, err
 }
 
+// runPairNamed runs the pair command args makes for the app's device name,
+// and once more for plain "Desktop" when the CLI refuses that name: the
+// computer's name must never keep the app from pairing.
+func runPairNamed(ctx context.Context, run Runner, b *Backend, args func(string) []string) ([]byte, error) {
+	name := appDeviceName()
+	out, err := runPair(ctx, run, b.Target.Command(args(name)...))
+	if err != nil && name != plainDeviceName && nameRefused(err) {
+		out, err = runPair(ctx, run, b.Target.Command(args(plainDeviceName)...))
+	}
+	return out, err
+}
+
+// nameRefused reports the CLI refusing the value of --name.
+func nameRefused(err error) bool {
+	var ce *CommandError
+	return errors.As(err, &ce) && strings.Contains(ce.Message, "--name")
+}
+
 // parsePairJSON reads `termote pair --json`: the code, when it is a full
 // device's code minted by the native server, the one desktop-link reaches.
 func parsePairJSON(out []byte) (string, signinAnswer) {
@@ -214,7 +236,7 @@ func pairText(ctx context.Context, run Runner, b *Backend) (string, signinAnswer
 	if json.Unmarshal(out, &st) != nil || st.Supervisor == "" {
 		return "", signinAnswer{Error: "auto_container"}, false
 	}
-	out, err = runPair(ctx, run, b.Target.Command(pairTextArgs...))
+	out, err = runPairNamed(ctx, run, b, pairTextArgs)
 	if err != nil {
 		return "", pairRefusal(err), false
 	}

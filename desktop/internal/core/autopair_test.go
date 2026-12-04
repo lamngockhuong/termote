@@ -44,6 +44,7 @@ func has(argv []string, arg string) bool { return slices.Contains(argv, arg) }
 func refused(msg string) error { return &CommandError{Message: msg} }
 
 func TestAutoPairJSON(t *testing.T) {
+	stubHostname(t, "studio.local", nil)
 	var logs bytes.Buffer
 	log.SetOutput(&logs)
 	t.Cleanup(func() { log.SetOutput(io.Discard) })
@@ -56,7 +57,7 @@ func TestAutoPairJSON(t *testing.T) {
 	if got := b.Cookies.Header(); got != "termote_dev=auto1" {
 		t.Fatalf("cookie %q", got)
 	}
-	want := b.Target.Command("pair", "--json", "--role", "full", "--name", "Desktop", "--expires", "never")
+	want := b.Target.Command("pair", "--json", "--role", "full", "--name", "Desktop (studio)", "--expires", "never")
 	if len(f.ran) != 1 || !slices.Equal(f.ran[0], want) {
 		t.Fatalf("ran %q", f.ran)
 	}
@@ -156,7 +157,7 @@ func TestAutoPairText238(t *testing.T) {
 	if !ans.OK || !minted || b.Cookies.Header() != "termote_dev=auto1" {
 		t.Fatalf("2.38 text: %+v %v", ans, minted)
 	}
-	if want := b.Target.Command(pairTextArgs...); len(f.ran) != 3 || !slices.Equal(f.ran[2], want) {
+	if want := b.Target.Command(pairTextArgs(appDeviceName())...); len(f.ran) != 3 || !slices.Equal(f.ran[2], want) {
 		t.Fatalf("ran %q", f.ran)
 	}
 	for _, tc := range []struct {

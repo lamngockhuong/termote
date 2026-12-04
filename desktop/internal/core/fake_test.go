@@ -207,7 +207,10 @@ func fakeServer() http.Handler {
 		}
 		switch r.PostForm.Get("code") {
 		case "GOOD":
-			if r.PostForm.Get("name") == "" {
+			// A typed code names the device as automatic pairing does
+			// (this process is the test binary too: the same computer),
+			// unless the page named it.
+			if n := r.PostForm.Get("name"); n != appDeviceName() && n != "Laptop" {
 				http.Error(w, "no name", http.StatusBadRequest)
 				return
 			}

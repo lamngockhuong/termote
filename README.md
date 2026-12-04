@@ -268,8 +268,8 @@ docker run -d --name termote -p 7680:7680 \
 The desktop app (Windows, macOS, Linux) is a separate download from the [releases page](https://github.com/lamngockhuong/termote/releases): the installers and `termote update` never install or update it. It needs the native server on the same computer and reaches it through `termote desktop-link` rather than the network, so the web port can stay off:
 
 ```bash
-termote start --web=false                                # No TCP port: only the CLI and the desktop app reach the server
-termote pair --role full --name Desktop --expires never  # A code for the app's sign-in page
+termote start --web=false                  # No TCP port: only the CLI and the desktop app reach the server
+termote pair --role full --expires never   # A code for the app's sign-in page (it names the device after the computer)
 ```
 
 It is not code signed yet, so macOS Gatekeeper and Windows SmartScreen warn the first time it opens: check the file against its `.sha256` first, then click `Open Anyway` in `System Settings → Privacy & Security`, or `More info` → `Run anyway`. On Windows it can also reach a Termote inside a WSL distro (`Termote → Target → WSL: <distro>`). See [Desktop app](https://termote.ohnice.app/installation/desktop/) for the details.

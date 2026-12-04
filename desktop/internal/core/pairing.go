@@ -286,9 +286,6 @@ type signinAnswer struct {
 // maxSigninBody bounds the sign-in request (the server's maxLoginBody).
 const maxSigninBody = 4 << 10
 
-// deviceName names the app's device when the code does not.
-const deviceName = "Desktop"
-
 // signin posts the pairing code or the password to the server's form and
 // keeps the cookie it sets. The password never goes to a log.
 func (b *Backend) signin(ctx context.Context, in signinRequest) signinAnswer {
@@ -297,9 +294,12 @@ func (b *Backend) signin(ctx context.Context, in signinRequest) signinAnswer {
 	if in.Code != "" {
 		path = "/pair"
 		form.Set("code", in.Code)
+		// The server keeps this name only when the code has none: the
+		// manual hint's command names no device, so a typed code names it
+		// as automatic pairing does.
 		name := in.Name
 		if name == "" {
-			name = deviceName
+			name = appDeviceName()
 		}
 		form.Set("name", name)
 	} else {

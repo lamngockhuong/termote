@@ -43,13 +43,19 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   camera, the microphone and the location without asking, on every OS (Wails would grant every kind on
   Windows, and media capture on Linux, to any document of the window); clipboard reads and notifications
   are allowed as before; any other kind asks.
-- **Desktop device cookie** (`desktop/internal/core/pairing.go`, `autopair.go`, `targets.go`): the app signs
-  in through the server's own `/pair` (a code from `termote pair --role full --name Desktop --expires never`)
-  or `/login`, posted by Go from `POST /desktop/signin` (JSON, 4 KB limit, token required); the password is
-  never logged or stored. `{"auto": true}` (with neither `code` nor `username`, else 400; `user` only with
-  `auto`) has Go pair the app itself: it runs the target's `termote pair --json --role full --name Desktop
-  --expires never` (60 s, an answer over 4 KB refused) and redeems the code on `/pair` like a typed one,
-  only when the answer parses, the code is `^[0-9A-Z]{5}-[0-9A-Z]{5}$`, `role` is `full` and `target` is
+- **Desktop device cookie** (`desktop/internal/core/pairing.go`, `autopair.go`, `device_name.go`,
+  `targets.go`): the app signs in through the server's own `/pair` (a code from
+  `termote pair --role full --expires never`; the form's `name`, kept only when the code has none, is the
+  app's device name below) or `/login`, posted by Go from `POST /desktop/signin` (JSON, 4 KB limit, token
+  required); the password is never logged or stored. `{"auto": true}` (with neither `code` nor `username`, else 400; `user` only with
+  `auto`) has Go pair the app itself: it runs the target's `termote pair --json --role full --name <name>
+  --expires never` (60 s, an answer over 4 KB refused), where `<name>` is `Desktop (<computer>)`
+  (`device_name.go`): the computer's host name is untrusted, cut at its first dot, stripped of invalid
+  UTF-8, control and format characters, trimmed and bounded so the whole name stays within the server's 64
+  bytes, plain `Desktop` when nothing is left; it is one argv element (never a shell; inside WSL the
+  script's `"$@"`), not secret, and a CLI refusing it (a refusal naming `--name`) gets the same command once
+  more with plain `Desktop`, so the name never keeps the app from pairing; nothing else of the argv
+  changes. It redeems the code on `/pair` like a typed one, only when the answer parses, the code is `^[0-9A-Z]{5}-[0-9A-Z]{5}$`, `role` is `full` and `target` is
   `native` (a container's code never redeems on the server `desktop-link` reaches). On 2.38.x only, whose
   CLI refuses `--json`, it runs the same command without it, only when `status --json` names a service
   (`supervisor`, so `pair` does not pick the container), and takes the one code on the one `Code:` line
@@ -121,8 +127,9 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   `$()` and spaces). The link's command is computed again at each start (`NewLinkFunc`), so after an
   update it runs the install's new current version (on Windows `versions\<v>\bin\termote.exe`). Distro names come from the registry or
   `wsl.exe -l -q` and must match `[A-Za-z0-9._-]{1,64}` without a leading `-`. It runs `desktop-link`,
-  `status --json`, `restart --web`/`--web=false`, `pair --json --role full --name Desktop --expires
-  never` (on 2.38.x the same without `--json`; see Desktop device cookie), `update --check --json`,
+  `status --json`, `restart --web`/`--web=false`, `pair --json --role full --name <name> --expires
+  never` (on 2.38.x the same without `--json`; once more with plain `Desktop` when the CLI refuses the
+  computer's name; see Desktop device cookie), `update --check --json`,
   `update`, and for a Homebrew install `brew upgrade termote` then `termote restart` (Desktop update) only (never `start`, which would
   register the service again with the app's environment: a login shell or `wsl.exe` lacks the user's PATH),
   without a console window; a server without `restart --web` gets a message to update Termote; a refusal of
