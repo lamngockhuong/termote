@@ -449,8 +449,10 @@ then its own (`server/agent_codex_fork.go`). `/agent/resume` types
 (`codex fork --no-daemon <id>` with `fork`) or `opencode --session <id>` (a fork's new id, made
 by the service, with `fork`) into a
 new tab of the pane's group, or into the pane's own idle shell, as Tasks types a task
-(`taskMux`; not on psmux); in a pane where Claude Code waits at its prompt, a Claude Code session
-of its own dir is opened by sending it `/resume <id>` as a message (`resumeInAgent`); a session running in a pane is never opened twice (409
+(`taskMux`; not on psmux); in a pane where Claude Code or Codex waits at its prompt, a session of
+that agent and of its own dir is opened by sending it `/resume <id>` as a message (`resumeInAgent`;
+Codex's TUI takes an id, `SlashCommand::Resume` with inline args, read in 0.130.0 and 0.172.0; the Chat view
+follows the rollout it opens as below); a session running in a pane is never opened twice (409
 `session_live`). The rules are in `docs/security-invariants/agents.md` (Tasks).
 
 `/agent/start` (`caps.agentStart`: Herdr 0.8.2 or later, on Linux, macOS and Windows; tmux,
@@ -910,7 +912,9 @@ placeholder counts as empty), with status idle, done or working. While Codex wor
 or, since the rollout lags, a working line `• Working (… esc to interrupt)` in the rows above the
 composer, read right before the key and above the "Queued follow-up inputs" block) the message
 is submitted with Tab, which queues it for after the turn; Enter would steer the running turn.
-A `/` command is refused while Codex works: Tab would take the popup's pick instead. The paste must show in the composer before Enter:
+A `/` command is refused while Codex works: Tab would take the popup's pick instead; one that
+Codex started working on between the first check and the key stays in the composer, unsent
+(`delivered_not_submitted`). The paste must show in the composer before Enter:
 for a paste over 1000 characters Codex shows `[Pasted Content N chars]` instead of the text,
 and that token is matched against the text's length. A dialog-like text the model printed above
 the composer is never a dialog: an approval dialog is recognised only with its footer ("Press

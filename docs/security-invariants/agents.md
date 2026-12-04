@@ -465,12 +465,14 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   sent), then `C-c`, 200 ms, idle again, then the line, after `cd '<dir>' &&` (fish `; and`, pwsh
   `Set-Location -LiteralPath ...;`, `shellQuote`d) when the session's dir is not the pane's. A
   pane that runs an agent (`AgentSessionNow`, `agentWriter` only) never gets that line, its prompt
-  never a `C-c` (`resumeInAgent`): only Claude Code opening a Claude Code session of the dir it runs
-  in, not forked (else 409 `resume_agent_kind` or `resume_agent_dir`, nothing sent), idle or done
-  (`agentReady` without the queue: 409 `input_not_ready`), under the pane's agent lock
-  (`lockPane`), gets `/resume <id>` through `sendMessage` with all of its checks (same session,
-  empty box or 409 `input_has_draft`, no dialog, paste confirmed before Enter); the id is the
-  canonical UUID the listing found. An
+  never a `C-c` (`resumeInAgent`): only Claude Code or Codex opening a session of its own kind and
+  of the dir it runs in, not forked (else 409 `resume_agent_kind` or `resume_agent_dir`, nothing
+  sent), idle or done (`agentReady` without the queue: 409 `input_not_ready`), under the pane's
+  agent lock (`lockPane`), gets `/resume <id>` through `sendMessage` with all of its checks (same
+  session, empty box or 409 `input_has_draft`, no dialog, paste confirmed before Enter); the id is
+  the canonical UUID the listing found. A command for Codex (`agentQueueing` `commands` false) is
+  never queued with Tab: Codex working at the first check is 409 `input_not_ready`, and working by
+  the time of the submit key leaves it in the box, unsent (502 `delivered_not_submitted`). An
   OpenCode `fork` (allowed for a running session too) is `POST /api/session/{id}/fork` `{}` to the
   service for the session the listing found, made after the shell checks and right before the line
   (a new tab is closed again when it fails); the reply is decoded up to 1 MB for its `id` only,

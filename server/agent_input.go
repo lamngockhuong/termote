@@ -936,6 +936,11 @@ func (a *agentAPI) sendMessage(ctx context.Context, wr agentWriter, paneID, sess
 	}
 	key, queued := "Enter", agentWorking(now, shown)
 	if queued {
+		// A turn started since the first check: a command for an agent that
+		// takes none while it works stays in the box, for the user to see
+		if !agentQueueing[s.Agent].commands && strings.HasPrefix(strings.TrimSpace(parts[0]), "/") {
+			return fail(http.StatusBadGateway, "delivered_not_submitted", "the agent started working; the command is in the input box but was not submitted")
+		}
 		key = agentQueueing[s.Agent].key
 	}
 	if err := wr.SendKeySequence(ctx, s.Target, []string{key}); err != nil {

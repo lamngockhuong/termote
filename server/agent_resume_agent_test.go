@@ -9,8 +9,8 @@ import (
 	"time"
 )
 
-// resumeAgentMux is a resumeMux whose pane "0" runs Claude Code at its
-// prompt: what is pasted shows in its box, Enter submits it.
+// resumeAgentMux is a resumeMux whose pane "0" runs Claude Code (or Codex)
+// at its prompt: what is pasted shows in its box, Enter submits it.
 type resumeAgentMux struct {
 	*resumeMux
 	amu     sync.Mutex
@@ -44,7 +44,7 @@ func (m *resumeAgentMux) Paste(_ context.Context, _ string, text string) error {
 	m.amu.Lock()
 	defer m.amu.Unlock()
 	m.pasted = append(m.pasted, text)
-	m.screen = boxScreen(text)
+	m.screen = m.box(text)
 	if m.workOnPaste {
 		m.agent.Status = "working"
 	}
@@ -56,9 +56,17 @@ func (m *resumeAgentMux) SendKeySequence(_ context.Context, _ string, keys []str
 	defer m.amu.Unlock()
 	m.keys = append(m.keys, keys...)
 	if slices.Equal(keys, []string{"Enter"}) {
-		m.screen = boxScreen("")
+		m.screen = m.box("")
 	}
 	return nil
+}
+
+// box is the screen of the pane's agent with draft in its input box.
+func (m *resumeAgentMux) box(draft string) string {
+	if m.agent.Agent == "codex" {
+		return codexBox(draft)
+	}
+	return boxScreen(draft)
 }
 
 func newResumeAgentFixture(t *testing.T) (*resumeFixture, *resumeAgentMux) {
@@ -202,5 +210,90 @@ func TestResumeHereInClaudeLocked(t *testing.T) {
 	unlock()
 	if code != 409 || body["code"] != "input_busy" || len(m.pasted) != 0 {
 		t.Errorf("locked = %d %v, pasted %q", code, body, m.pasted)
+	}
+}
+
+// newResumeCodexFixture: pane "0" runs Codex idle at its prompt, in the
+// root, where a Codex session (histID3) ran too.
+func newResumeCodexFixture(t *testing.T) (*resumeFixture, *resumeAgentMux) {
+	t.Helper()
+	fx, m := newResumeAgentFixture(t)
+	writeHistoryRollout(t, fx.codex, histID3, fx.root, "root codex prompt", time.Now())
+	m.agent = AgentSession{Agent: "codex", ID: testCodexID, Status: "idle", Target: "0"}
+	m.screen = codexBox("")
+	return fx, m
+}
+
+func TestResumeHereInCodex(t *testing.T) {
+	fx, m := newResumeCodexFixture(t)
+	code, body := fx.resume(t, map[string]any{"agent": "codex", "session": histID3, "where": "here"})
+	if code != 200 || body["tabId"] != "0" || body["paneId"] != "0" {
+		t.Fatalf("here = %d %v", code, body)
+	}
+	// Codex's own /resume <id>, never codex resume typed into a shell
+	if want := []string{"/resume " + histID3}; !slices.Equal(m.pasted, want) {
+		t.Errorf("pasted %q, want %q", m.pasted, want)
+	}
+	if !slices.Equal(m.keys, []string{"Enter"}) {
+		t.Errorf("keys %q", m.keys)
+	}
+	if len(fx.m.typedLines()) != 0 || len(fx.m.interrupts) != 0 {
+		t.Errorf("typed %q, interrupts %v", fx.m.typedLines(), fx.m.interrupts)
+	}
+}
+
+func TestResumeHereInCodexRefuses(t *testing.T) {
+	fx, m := newResumeCodexFixture(t)
+	codex := map[string]any{"agent": "codex", "session": histID3, "where": "here"}
+	cases := []struct {
+		name string
+		req  map[string]any
+		set  func()
+		code int
+		want string
+	}{
+		// Claude Code's session: Codex cannot open it
+		{"other kind", map[string]any{"agent": "claude", "session": histID1, "where": "here"}, func() {}, 409, "resume_agent_kind"},
+		// Codex's /resume forks nothing (its /fork opens a picker)
+		{"fork", map[string]any{"agent": "codex", "session": histID3, "where": "here", "fork": true}, func() {}, 409, "resume_agent_kind"},
+		// A session of the "sub" dir: not the dir Codex runs in
+		{"other dir", map[string]any{"agent": "codex", "session": histID2, "where": "here"}, func() {}, 409, "resume_agent_dir"},
+		// Codex takes no command while it works
+		{"working", codex, func() { m.agent.Status = "working" }, 409, "input_not_ready"},
+		{"dialog", codex, func() { m.agent.Status = "blocked" }, 409, "input_not_ready"},
+		{"draft", codex, func() { m.screen = codexBox("my draft") }, 409, "input_has_draft"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			m.amu.Lock()
+			m.agent = AgentSession{Agent: "codex", ID: testCodexID, Status: "idle", Target: "0"}
+			m.screen = codexBox("")
+			c.set()
+			m.amu.Unlock()
+			if code, body := fx.resume(t, c.req); code != c.code || body["code"] != c.want {
+				t.Errorf("= %d %v, want %d %s", code, body, c.code, c.want)
+			}
+		})
+	}
+	if len(m.pasted) != 0 || len(m.keys) != 0 || len(fx.m.typedLines()) != 0 {
+		t.Errorf("pasted %q, keys %q, typed %q", m.pasted, m.keys, fx.m.typedLines())
+	}
+}
+
+// A turn started once the check passed: Codex would queue the command with
+// Tab and switch the conversation when the turn ends, so it stays in the
+// box unsubmitted.
+func TestResumeHereInCodexStartedWorking(t *testing.T) {
+	fx, m := newResumeCodexFixture(t)
+	m.workOnPaste = true
+	code, body := fx.resume(t, map[string]any{"agent": "codex", "session": histID3, "where": "here"})
+	if code != 502 || body["code"] != "delivered_not_submitted" {
+		t.Errorf("= %d %v", code, body)
+	}
+	if want := []string{"/resume " + histID3}; !slices.Equal(m.pasted, want) {
+		t.Errorf("pasted %q, want %q", m.pasted, want)
+	}
+	if len(m.keys) != 0 {
+		t.Errorf("keys %q", m.keys)
 	}
 }
