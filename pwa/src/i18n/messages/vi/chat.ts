@@ -411,6 +411,7 @@ export default {
   // (components/agent-history-sheet.tsx, components/recent-sessions.tsx)
   'chat.history.title': 'Lịch sử phiên',
   'chat.history.search': 'Tìm phiên',
+  'chat.history.agent': 'Agent',
   'chat.history.all': 'Tất cả',
   'chat.history.loading': 'Đang tải các phiên…',
   'chat.history.empty': 'Chưa có phiên nào chạy trong thư mục này.',

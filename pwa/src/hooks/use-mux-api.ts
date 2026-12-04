@@ -1806,6 +1806,9 @@ export interface HistoryPage {
   next?: string
   // Codex's rollouts past the newest 2000 were not read
   truncated: boolean
+  // The agents with a session in the root, whichever one the page is for;
+  // absent from a server older than this field
+  agents?: HistoryAgent[]
 }
 
 // A page of the pane's session history, newest first.

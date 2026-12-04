@@ -430,6 +430,7 @@ export default {
   // (components/agent-history-sheet.tsx, components/recent-sessions.tsx)
   'chat.history.title': 'Session history',
   'chat.history.search': 'Search sessions',
+  'chat.history.agent': 'Agent',
   'chat.history.all': 'All',
   'chat.history.loading': 'Loading sessions…',
   'chat.history.empty': 'No session ran in this folder yet.',

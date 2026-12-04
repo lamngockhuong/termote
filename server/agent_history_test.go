@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -442,6 +443,13 @@ func TestHistoryPageOf(t *testing.T) {
 	page := historyPageOf(scan, "codex", nil)
 	if len(page.Sessions) != 30 || page.Sessions[0].ID != "id-01" || page.Next == "" {
 		t.Errorf("codex page = %d %+v", len(page.Sessions), page.Sessions[0])
+	}
+	// The agents of the whole root, whichever one the page is for.
+	if !slices.Equal(page.Agents, []string{"claude", "codex"}) {
+		t.Errorf("agents = %v", page.Agents)
+	}
+	if page := historyPageOf(historyScan{}, "", nil); page.Agents == nil || len(page.Agents) != 0 {
+		t.Errorf("empty agents = %#v", page.Agents)
 	}
 }
 

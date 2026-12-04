@@ -99,7 +99,14 @@ type historyResponse struct {
 	Sessions  []historySession `json:"sessions"`
 	Next      string           `json:"next,omitempty"`
 	Truncated bool             `json:"truncated"`
+	// Agents are the agents with a session in the root, whichever one the
+	// page is for, in historyAgents' order: the filter a client offers.
+	Agents []string `json:"agents"`
 }
+
+// historyAgents are the agents the history lists, in the order a client's
+// filter shows them.
+var historyAgents = []string{"claude", "codex", "opencode"}
 
 // historyScan is every session of one root, newest first.
 type historyScan struct {
@@ -296,7 +303,7 @@ func viewHistoryTitles(sessions []historySession) {
 
 // historyAgent: the history lists agent's sessions.
 func historyAgent(agent string) bool {
-	return agent == "claude" || agent == "codex" || agent == "opencode"
+	return slices.Contains(historyAgents, agent)
 }
 
 // historySessionID: id has the form of agent's session ids (a lowercase
@@ -359,7 +366,16 @@ func historyOrder(a, b historySession) int {
 // historyPageOf is the page of scan after the cursor, for one agent or
 // both.
 func historyPageOf(scan historyScan, agent string, after *historyCursor) historyResponse {
-	res := historyResponse{Sessions: []historySession{}, Truncated: scan.truncated}
+	res := historyResponse{Sessions: []historySession{}, Truncated: scan.truncated, Agents: []string{}}
+	seen := map[string]bool{}
+	for _, s := range scan.sessions {
+		seen[s.Agent] = true
+	}
+	for _, a := range historyAgents {
+		if seen[a] {
+			res.Agents = append(res.Agents, a)
+		}
+	}
 	for _, s := range scan.sessions {
 		if agent != "" && s.Agent != agent {
 			continue

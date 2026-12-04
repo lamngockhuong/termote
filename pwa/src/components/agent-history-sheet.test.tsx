@@ -141,24 +141,72 @@ describe('AgentHistorySheet', () => {
 
   it('lists, filters and searches the sessions', async () => {
     lists.push(
-      listOf([
-        session('a', { branch: 'feat/login' }),
-        session('b', { agent: 'codex', title: 'Fix tests' }),
-      ]),
+      listOf(
+        [
+          session('a', { branch: 'feat/login' }),
+          session('b', { agent: 'codex', title: 'Fix tests' }),
+        ],
+        { agents: ['claude', 'codex'], next: 'c1' },
+      ),
     )
     setup()
     expect(screen.getByRole('status').textContent).toBe('Loading sessions…')
     await screen.findByText('Title a')
     expect(screen.getByText('Fix tests')).toBeTruthy()
-    // Both agents: a filter for each
-    fireEvent.click(screen.getByRole('button', { name: 'Codex' }))
-    expect(screen.queryByText('Title a')).toBeNull()
+    const historyUrls = () =>
+      vi
+        .mocked(fetch)
+        .mock.calls.map(([u]) => String(u))
+        .filter((u) => u.includes('/agent/history'))
+    // Both agents: an option for each; one is read from the server, its
+    // own pages after
+    const filter = screen.getByRole('combobox', { name: 'Agent' })
     expect(
-      screen
-        .getByRole('button', { name: 'Codex' })
-        .getAttribute('aria-pressed'),
-    ).toBe('true')
-    fireEvent.click(screen.getByRole('button', { name: 'All' }))
+      [...(filter as HTMLSelectElement).options].map((o) => o.text),
+    ).toEqual(['All', 'Claude Code', 'Codex'])
+    let answer: (r: Response) => void = () => {}
+    lists.push(() => new Promise<Response>((r) => (answer = r)))
+    fireEvent.change(filter, { target: { value: 'codex' } })
+    // The search and the filter stay while it loads
+    expect(screen.getByRole('status').textContent).toBe('Loading sessions…')
+    expect(screen.getByRole('combobox', { name: 'Agent' })).toBeTruthy()
+    expect(screen.getByRole('searchbox')).toBeTruthy()
+    expect(historyUrls().at(-1)).toContain('agent=codex')
+    expect(historyUrls().at(-1)).not.toContain('cursor')
+    await act(async () =>
+      answer(
+        json(200, {
+          sessions: [
+            session('b', { agent: 'codex', title: 'Fix tests' }),
+            session('c', { agent: 'codex', title: 'Older codex' }),
+          ],
+          agents: ['claude', 'codex'],
+          truncated: false,
+          next: 'c2',
+        }),
+      ),
+    )
+    expect(screen.queryByText('Title a')).toBeNull()
+    expect(screen.getByText('Older codex')).toBeTruthy()
+    lists.push(listOf([], { agents: ['claude', 'codex'] }))
+    fireEvent.click(screen.getByRole('button', { name: 'Load more' }))
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull(),
+    )
+    expect(historyUrls().at(-1)).toContain('agent=codex&cursor=c2')
+    // All reads every agent's again
+    lists.push(
+      listOf(
+        [
+          session('a', { branch: 'feat/login' }),
+          session('b', { agent: 'codex', title: 'Fix tests' }),
+        ],
+        { agents: ['claude', 'codex'] },
+      ),
+    )
+    fireEvent.change(filter, { target: { value: '' } })
+    await screen.findByText('Title a')
+    expect(historyUrls().at(-1)).not.toContain('agent=')
     // By title or branch
     const search = screen.getByRole('searchbox')
     fireEvent.change(search, { target: { value: 'LOGIN' } })
@@ -177,7 +225,7 @@ describe('AgentHistorySheet', () => {
     expect(screen.getByText('transcript of a')).toBeTruthy()
   })
 
-  it('filters by the agents listed, OpenCode among them', async () => {
+  it('offers the agents of the sessions read from a server that names none', async () => {
     lists.push(
       listOf([
         session('a'),
@@ -186,11 +234,45 @@ describe('AgentHistorySheet', () => {
     )
     setup()
     await screen.findByText('OpenCode work')
-    // No Codex session: no Codex filter
-    expect(screen.queryByRole('button', { name: 'Codex' })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'OpenCode' }))
+    const filter = screen.getByRole('combobox', { name: 'Agent' })
+    // No Codex session: no Codex option
+    expect(
+      [...(filter as HTMLSelectElement).options].map((o) => o.value),
+    ).toEqual(['', 'claude', 'opencode'])
+    lists.push(
+      listOf([session('o', { agent: 'opencode', title: 'OpenCode work' })]),
+    )
+    fireEvent.change(filter, { target: { value: 'opencode' } })
+    await screen.findByText('OpenCode work')
     expect(screen.queryByText('Title a')).toBeNull()
-    expect(screen.getByText('OpenCode work')).toBeTruthy()
+    // The other agents are kept: Claude Code stays offered
+    expect(
+      [
+        ...(
+          screen.getByRole('combobox', { name: 'Agent' }) as HTMLSelectElement
+        ).options,
+      ].map((o) => o.value),
+    ).toEqual(['', 'claude', 'opencode'])
+  })
+
+  it("shows a failed agent's read under the filter", async () => {
+    lists.push(listOf([session('a')], { agents: ['claude', 'codex'] }))
+    setup()
+    await screen.findByText('Title a')
+    fireEvent.change(screen.getByRole('combobox', { name: 'Agent' }), {
+      target: { value: 'codex' },
+    })
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Could not read the session history.',
+    )
+    expect(screen.getByRole('combobox', { name: 'Agent' })).toBeTruthy()
+    lists.push(
+      listOf([session('x', { agent: 'codex', title: 'Codex x' })], {
+        agents: ['claude', 'codex'],
+      }),
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await screen.findByText('Codex x')
   })
 
   it("reads an OpenCode session's tokens, its changed files when asked", async () => {
