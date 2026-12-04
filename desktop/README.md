@@ -2,7 +2,9 @@
 
 A window onto a Termote server that needs no web port: the app reaches the server through
 `termote desktop-link` (the server's desktop socket, over the CLI's stdio), shows the PWA's desktop build
-in a system webview (Wails v3), and shows native notifications. On Windows it can also reach a Termote
+in a system webview (Wails v3), and shows native notifications and the count of agents waiting on its icon
+(the dock on macOS, the taskbar button on Windows, the launcher on Linux docks that read a Unity
+LauncherEntry, such as KDE Plasma's and Ubuntu's). On Windows it can also reach a Termote
 inside a WSL distro.
 
 The server runs as usual, best without a TCP port at all:
@@ -88,6 +90,8 @@ where the installer or Homebrew puts it).
 | `internal/core/csp.go`       | The server's security headers on the files the app serves                                            |
 | `internal/core/save.go`      | Downloads written where the save dialog says                                                         |
 | `internal/core/prefs.go`     | The page's notification choices                                                                      |
+| `internal/core/badge.go`     | The icon's count the page posts to `/desktop/badge`; `launcher_entry.go` shows it on Linux           |
+| `badge.go`                   | That count on the dock (macOS) or the taskbar button (Windows), through Wails' dock service          |
 | `internal/core/notify.go`    | The server's event feed turned into native notifications                                             |
 | `internal/core/targets*.go`  | This computer and WSL distros                                                                        |
 | `internal/core/webtoggle.go` | Web access on or off through `termote start --web[=false]`                                           |

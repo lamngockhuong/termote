@@ -213,6 +213,24 @@ func TestProxyOwnRoutes(t *testing.T) {
 	if w.Code != http.StatusNoContent || p.Prefs.Locale() != "vi" || w.Header().Get("Cache-Control") != "no-store" {
 		t.Fatalf("prefs: %d %s", w.Code, p.Prefs.Locale())
 	}
+	if w := do(h, http.MethodPost, "/desktop/badge", strings.NewReader(`{"count":1}`), withToken()); w.Code != 404 {
+		t.Fatalf("badge without a way to show it: %d", w.Code)
+	}
+	var shown []int
+	p.Badge = NewBadge(func(n int) error {
+		shown = append(shown, n)
+		return nil
+	})
+	if w := do(h, http.MethodPost, "/desktop/badge", strings.NewReader(`{"count":1}`), nil); w.Code != 403 || shown != nil {
+		t.Fatalf("badge without token: %d %v", w.Code, shown)
+	}
+	if w := do(h, http.MethodPost, "/desktop/badge", strings.NewReader(`{"count":1}`), withToken("Origin", "https://evil.example")); w.Code != 403 || shown != nil {
+		t.Fatalf("badge from another origin: %d %v", w.Code, shown)
+	}
+	w = do(h, http.MethodPost, "/desktop/badge", strings.NewReader(`{"count":3}`), withToken())
+	if w.Code != http.StatusNoContent || len(shown) != 1 || shown[0] != 3 || w.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("badge: %d %v", w.Code, shown)
+	}
 }
 
 func TestProxyOfflinePages(t *testing.T) {
