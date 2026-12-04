@@ -31,6 +31,9 @@ tiếp.
 - [ ] Wails Streams (`termote-term`) chạy được đồng thời ở hai cửa sổ: hai terminal cùng nhận dữ liệu.
 - [ ] Đóng cửa sổ chính khi còn cửa sổ phụ: app có thoát không trên từng OS (dự kiến: không, trên Windows và
       Linux; macOS theo `ApplicationShouldTerminateAfterLastWindowClosed`).
+- [ ] `SetTitle` gọi qua `InvokeAsync` cho từng cửa sổ đổi đúng tiêu đề của cửa sổ đó trên thanh tiêu đề, thanh tác
+      vụ (Windows), Dock và menu Window (macOS), danh sách cửa sổ (Linux); tiêu đề có dấu tiếng Việt và `●` hiện
+      đúng.
 - [ ] Phím tắt trong `KeyBindings` của cửa sổ phụ hoạt động ở chế độ tray (Windows, Linux có tray) và chế độ menu
       bar (macOS, GNOME không tray): trên macOS accelerator của menu tác động lên cửa sổ đang focus hay luôn lên cửa
       sổ chính.

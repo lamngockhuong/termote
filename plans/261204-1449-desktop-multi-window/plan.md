@@ -21,7 +21,8 @@ có token proxy).
 
 Plan này cho phép app mở các cửa sổ đó, nhưng **chỉ Go tạo cửa sổ**: trang gọi `POST /desktop/window` (cần token,
 Origin như các route `/desktop/*` khác), Go kiểm tra link rồi tạo `WebviewWindow` của Wails với cùng quyền thiết
-bị, phím tắt và cách cấp token như cửa sổ chính. Webview vẫn không tự mở cửa sổ nào.
+bị, phím tắt và cách cấp token như cửa sổ chính. Webview vẫn không tự mở cửa sổ nào. Tiêu đề của mọi cửa sổ
+theo `document.title` của trang, báo cho Go qua `POST /desktop/title`.
 
 ## Kết quả mong muốn, ràng buộc, ngoài phạm vi
 
@@ -60,7 +61,7 @@ Chi tiết đã kiểm chứng trong Wails v3.1.0 (module cache):
 | # | Phase | Status |
 |---|-------|--------|
 | 1 | [Phase 1: Spike hành vi Wails trên ba OS](./phase-01-start.md) | Pending |
-| 2 | [Phase 2: Route /desktop/window và kiểm tra link](./phase-02-window-route.md) | Pending |
+| 2 | [Phase 2: Route /desktop/window, /desktop/title và kiểm tra link](./phase-02-window-route.md) | Pending |
 | 3 | [Phase 3: Go quản lý nhiều cửa sổ](./phase-03-go-windows.md) | Pending |
 | 4 | [Phase 4: PWA bản desktop mở cửa sổ qua Go](./phase-04-pwa-desktop-windows.md) | Pending |
 | 5 | [Phase 5: Invariant, tài liệu và kiểm tra trên ba OS](./phase-05-docs-and-verification.md) | Pending |
@@ -88,10 +89,15 @@ làm song song sau khi Phase 2 chốt hình dạng request/response.
    Đóng cửa sổ chính đóng mọi cửa sổ phụ và app thoát như trước.
 8. Click thông báo vẫn đưa **cửa sổ chính** lên và mở link; `quiet()` coi app là đang được nhìn khi **bất kỳ** cửa
    sổ nào hiện và có focus.
-9. Hộp thoại lưu file (`/desktop/save`) gắn vào cửa sổ đã gửi request.
-10. Bản web của PWA: `openInWindow`, `openMachineInWindow`, `openInMain` vẫn dùng `window.open`/`window.opener` như
+9. Tiêu đề của mỗi cửa sổ (chính và phụ) theo `document.title` của trang trong cửa sổ đó, có nhãn đích ở cuối khi
+   có hơn một đích; đổi tab hoặc file thì tiêu đề đổi theo trong khoảng 1 giây. `POST /desktop/title` từ chối
+   thiếu token, Origin khác, không phải JSON, thân quá 2 KB, ID cửa sổ lạ; tiêu đề có ký tự điều khiển, định dạng,
+   vô hình hoặc đổi chiều được lọc, dài hơn 128 ký tự bị cắt.
+10. Hộp thoại lưu file (`/desktop/save`) gắn vào cửa sổ đã gửi request.
+11. Bản web của PWA: `openInWindow`, `openMachineInWindow`, `openInMain` vẫn dùng `window.open`/`window.opener` như
     cũ (test vitest hiện có không đổi).
-11. `docs/security-invariants/desktop.md` cập nhật mục "Desktop windows and device permissions" và "Desktop proxy"
+12. `docs/security-invariants/desktop.md` cập nhật mục "Desktop windows and device permissions" và "Desktop proxy",
+    thêm mục "Desktop window titles"
     trong cùng thay đổi; `go test ./...` trong `desktop/`, vitest các file chạm tới, `tsc --noEmit`, `go vet` và
     biome đều qua.
 
@@ -101,28 +107,32 @@ làm song song sau khi Phase 2 chốt hình dạng request/response.
 |---|---|
 | Trang (hoặc script lọt vào main frame) mở cửa sổ tới trang ngoài app rồi trang đó nhận token | Go chỉ ghép URL từ `core.AppOrigin()` cộng một link tương đối khớp ngữ pháp chặt; token chỉ cấp khi tài liệu có scheme và host của app (giữ nguyên kiểm tra hiện có cho mỗi cửa sổ) |
 | Chèn ký tự vào link để thoát khỏi chuỗi JS khi Go điều hướng | Điều hướng bằng `SetURL` với URL đã ghép, hoặc `ExecJS` chỉ qua `jsString`; ngữ pháp link chỉ cho ký tự an toàn trong URL |
-| Script lặp mở cửa sổ làm treo máy | Giới hạn số cửa sổ phụ (đề xuất 8) và nhịp tạo (một cửa sổ mỗi 250 ms) |
+| Script lặp mở cửa sổ làm treo máy | Giới hạn 8 cửa sổ phụ và nhịp tạo một cửa sổ mỗi 250 ms |
 | Cửa sổ phụ giả làm cửa sổ chính để đóng cửa sổ khác | Go xác định cửa sổ gửi qua `x-wails-window-id` do Wails ghi đè; route "về cửa sổ chính" chỉ đóng chính cửa sổ gửi, chỉ khi nó là cửa sổ phụ Go đã tạo |
 | Cửa sổ phụ thiếu quyền hoặc phím tắt như cửa sổ chính (Wails cấp mọi quyền mặc định trên Windows) | Một hàm dựng `WebviewWindowOptions` chung cho mọi cửa sổ; test kiểm tra cửa sổ phụ có `windowPermissions()` |
 | Cửa sổ WebView2 tự mở vẫn xuất hiện | Không bỏ chặn nào ở `desktop-net.ts`; `window.open` vẫn trả `null` |
+| Tiêu đề chứa văn bản không tin cậy (tiêu đề pane do chương trình trong terminal hoặc agent đặt, tên file) giả dạng giao diện hệ thống hoặc chứa ký tự đổi chiều | Go lọc bằng đúng quy tắc của tên trong thông báo (`unsafeRune` trong `desktop/internal/core/notify.go`), cắt còn 128 ký tự, rỗng thì dùng tiêu đề dự phòng; tiêu đề chỉ đi vào API tiêu đề native, không vào JS hay HTML |
+| Một cửa sổ đổi tiêu đề của cửa sổ khác | Go chỉ đổi tiêu đề của cửa sổ có ID trong `x-wails-window-id` (Wails ghi đè, trang không đặt được), và chỉ khi đó là cửa sổ chính hoặc cửa sổ phụ Go đã tạo |
+| Script có token gọi `/desktop/title` liên tục | Chấp nhận: chỉ làm đổi tiêu đề của chính cửa sổ đó; Go bỏ qua tiêu đề trùng với tiêu đề hiện tại; trang chỉ gửi khi tiêu đề đổi, sau 250 ms không đổi thêm |
 | Một script ở main frame đã có token gọi route này | Chấp nhận, như các route `/desktop/*` khác: script đó đã dùng được proxy; route chỉ mở thêm trang của chính app |
 
-## Quyết định cần người dùng chọn
+## Quyết định đã chốt (2026-12-04)
 
-Xem `## Câu hỏi còn mở` ở cuối; mỗi câu có phương án đề xuất, plan viết theo phương án đề xuất.
+| # | Câu hỏi | Quyết định |
+|---|---|---|
+| 1 | Đóng cửa sổ chính khi còn cửa sổ phụ | Đóng hết cửa sổ phụ và thoát app (giữ hành vi "đóng là thoát" hiện tại) |
+| 2 | Đổi Termote đích, hoặc trang offline hiện | Đóng mọi cửa sổ phụ; link của chúng thuộc đích cũ |
+| 3 | Giới hạn | Tối đa 8 cửa sổ phụ, tạo nhiều nhất một cửa sổ mỗi 250 ms |
+| 4 | Tiêu đề cửa sổ | **Theo `document.title` của trang** (tab, file đang mở), qua route có token `POST /desktop/title`: cùng kiểm tra token, Origin, `Sec-Fetch-Site`; giới hạn độ dài; loại ký tự điều khiển, định dạng, vô hình và đổi chiều; chỉ đổi tiêu đề của chính cửa sổ gửi (`x-wails-window-id`). Cửa sổ chính dùng chung cơ chế (xem dưới) |
+| 5 | Click thông báo | Luôn mở ở cửa sổ chính |
+| 6 | Reload (Ctrl/Cmd+Shift+R) | Chỉ tải lại cửa sổ đang dùng; ở cửa sổ chính vẫn đưa về `/` và kiểm tra lại đích như hiện nay |
 
-## Câu hỏi còn mở
-
-1. Đóng cửa sổ chính khi còn cửa sổ phụ: đóng hết và thoát app (đề xuất, giữ hành vi "đóng là thoát" hiện tại),
-   hay giữ cửa sổ phụ và chỉ thoát khi cửa sổ cuối đóng?
-2. Đổi Termote đích hoặc trang offline: đóng cửa sổ phụ (đề xuất; link của chúng thuộc đích cũ), hay đưa chúng về
-   `/` của đích mới?
-3. Giới hạn số cửa sổ phụ: 8 (đề xuất), số khác, hay không giới hạn?
-4. Tiêu đề cửa sổ phụ: cố định "Termote — <nhãn đích>" (đề xuất, không thêm route), hay theo `document.title` của
-   trang (cần thêm một route có token để trang báo tiêu đề)?
-5. Click thông báo khi đã có cửa sổ phụ đang mở đúng pane đó: vẫn mở ở cửa sổ chính (đề xuất, đơn giản và đoán
-   trước được), hay đưa cửa sổ phụ đó lên?
-6. Reload (Ctrl/Cmd+Shift+R) trong cửa sổ phụ: tải lại chính trang của cửa sổ đó (đề xuất), hay đưa cửa sổ chính về
-   `/` như hiện nay?
+**Cửa sổ chính dùng chung cơ chế tiêu đề.** Hiện Go đặt tiêu đề cửa sổ chính là "Termote — <nhãn đích> (server
+<phiên bản>)" (`refresh()` trong `desktop/main.go`), còn `document.title` mà PWA đã tính sẵn (`pageTitle()` trong
+`pwa/src/utils/page-title.ts`: tab hoặc file đang mở, Máy, dấu ● khi có agent chờ) bị bỏ qua. Dùng một cơ chế
+cho mọi cửa sổ thì không còn hai nguồn tiêu đề, và người dùng phân biệt được các cửa sổ trong thanh tác vụ.
+Hệ quả, đã ghi vào Phase 3: phiên bản server không còn trong tiêu đề, chỉ còn ở mục "Server version …" của menu
+(đã có sẵn); nhãn đích vẫn được Go nối vào cuối khi có hơn một đích; trang offline và lúc trang chưa báo tiêu đề
+dùng tiêu đề dự phòng "Termote — <nhãn đích>" do Go đặt.
 
 <!-- slug: desktop-multi-window -->

@@ -16,7 +16,7 @@ trên từng OS theo một checklist.
 ## Files
 
 - Modify: `docs/security-invariants/desktop.md`
-- Modify: `docs/security-invariants/README.md` (chỉ khi tên mục đổi hoặc có mục mới)
+- Modify: `docs/security-invariants/README.md` (thêm "Desktop window titles" vào danh sách của mục desktop)
 - Modify: `desktop/README.md` (bảng file: `windows.go`)
 - Modify: `docs/key-files.md` (`desktop/windows.go`, `pwa/src/utils/desktop-windows.ts`)
 - Modify: `docs/system-architecture.md` (nếu đoạn về app desktop nói "một cửa sổ")
@@ -38,7 +38,13 @@ trên từng OS theo một checklist.
       - `POST /desktop/window/main` chỉ đóng chính cửa sổ gửi, xác định bằng `x-wails-window-id` mà Wails ghi đè
         (trang không đặt được), và chỉ khi đó là cửa sổ phụ Go đã tạo;
       - đổi đích, trang offline, cập nhật app đóng cửa sổ phụ; đóng cửa sổ chính đóng tất cả.
-- [ ] `desktop.md`, mục **Desktop proxy**: thêm `window` và `window/main` vào danh sách route `/desktop/*` cần token.
+- [ ] `desktop.md`, mục mới **Desktop window titles** (thêm tên vào danh sách của `README.md`): trang báo
+      `document.title` qua `POST /desktop/title` (token, Origin, `Sec-Fetch-Site`, JSON, 2 KB); Go lọc bằng quy tắc
+      tên của thông báo (ký tự điều khiển, định dạng, vô hình, đổi chiều bị bỏ), cắt 128 ký tự, chỉ đặt tiêu đề của
+      cửa sổ có ID trong `x-wails-window-id` (Wails ghi đè, trang không đặt được) khi đó là cửa sổ chính hoặc cửa sổ
+      phụ Go đã tạo; nhãn đích do Go nối từ danh sách đích của nó; tiêu đề chỉ đi vào API tiêu đề native, không vào
+      JS hay HTML; trang offline và đổi đích đặt lại tiêu đề dự phòng; không log tiêu đề.
+- [ ] `desktop.md`, mục **Desktop proxy**: thêm `window`, `window/main` và `title` vào danh sách route `/desktop/*` cần token.
 - [ ] `desktop.md`, mục **Desktop notifications**: click mở ở cửa sổ chính (ghi rõ khi có nhiều cửa sổ).
 - [ ] `desktop.md`, mục **Desktop save**: hộp thoại gắn vào cửa sổ gửi request.
 - [ ] Checklist thủ công, chạy trên Windows, Linux (GNOME không tray và một desktop có tray) và macOS (hoặc ghi
@@ -57,7 +63,12 @@ trên từng OS theo một checklist.
       - [ ] Đóng cửa sổ chính khi còn cửa sổ phụ: app thoát hết.
       - [ ] Thông báo khi cửa sổ phụ đang focus: không có thông báo native (trang hiện banner); click thông báo khi
             app ở nền đưa cửa sổ chính lên.
-      - [ ] Reload trong cửa sổ phụ chỉ tải lại cửa sổ đó.
+      - [ ] Reload trong cửa sổ phụ chỉ tải lại cửa sổ đó; Reload ở cửa sổ chính đưa nó về `/` như trước.
+      - [ ] Tiêu đề: đổi tab hoặc mở file trong cửa sổ chính và cửa sổ phụ, tiêu đề mỗi cửa sổ đổi theo trong khoảng
+            1 giây (thanh tiêu đề, thanh tác vụ hoặc Dock); có agent chờ thì có `●`; hai đích thì có nhãn đích ở cuối.
+      - [ ] Tiêu đề có ký tự lạ: trong một pane chạy `printf '\033]2;A\u202eB\a'` (tiêu đề pane có ký tự đổi chiều)
+            rồi mở pane đó: tiêu đề cửa sổ không có ký tự đổi chiều.
+      - [ ] Dừng server: tiêu đề cửa sổ chính về tiêu đề dự phòng; phiên bản server chỉ còn ở menu.
 - [ ] Bản web: E2E hiện có về "Open in new window" vẫn qua trên CI (không chạy cả bộ E2E trên máy này).
 
 ## Implementation Steps
@@ -70,7 +81,7 @@ trên từng OS theo một checklist.
 
 ## Todo
 
-- [ ] `desktop.md` và README của invariant
+- [ ] `desktop.md` (kể cả mục Desktop window titles) và README của invariant
 - [ ] Tài liệu desktop, key-files, kiến trúc, website (EN + VI) và `make llms`
 - [ ] Checklist ba OS
 - [ ] Review bảo mật bằng `atk:security`
