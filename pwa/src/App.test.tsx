@@ -3646,6 +3646,36 @@ describe('App', () => {
       expect(mockStartAppUpdate).toHaveBeenCalledTimes(2)
     })
 
+    // In the desktop app a backend that runs tasks still types the update
+    // into a tab; with no open pane, the app runs it itself
+    it('types the update into a tab in the desktop app where tasks run', async () => {
+      vi.stubEnv('MODE', 'desktop')
+      withTasks()
+      render(<App />)
+      await openSettings()
+      const button = screen.getByRole('button', { name: 'RunUpdate' })
+      expect(button.dataset.runInApp).toBe('false')
+      fireEvent.click(button)
+      await waitFor(() => expect(mockRunTermoteUpdate).toHaveBeenCalled())
+      expect(mockStartAppUpdate).not.toHaveBeenCalled()
+      vi.unstubAllEnvs()
+    })
+
+    it('asks the desktop app to update where tasks run but no pane is open', async () => {
+      vi.stubEnv('MODE', 'desktop')
+      const base = mockUseLocalSessions()
+      withTasks({ activeSession: { ...base.activeSession, paneId: '' } })
+      mockStartAppUpdate.mockResolvedValueOnce(true)
+      render(<App />)
+      await openSettings()
+      const button = screen.getByRole('button', { name: 'RunUpdate' })
+      expect(button.dataset.runInApp).toBe('true')
+      fireEvent.click(button)
+      await waitFor(() => expect(mockStartAppUpdate).toHaveBeenCalledTimes(1))
+      expect(mockRunTermoteUpdate).not.toHaveBeenCalled()
+      vi.unstubAllEnvs()
+    })
+
     // psmux runs no tasks: in the desktop app the button asks the app
     it('asks the desktop app to update where no tab can run it', async () => {
       vi.stubEnv('MODE', 'desktop')
