@@ -284,6 +284,75 @@ describe('ChatMessage', () => {
     ])
   })
 
+  it('a long user message is folded, with a button that opens and closes it', () => {
+    const text = Array.from({ length: 20 }, (_, i) => `line ${i + 1}`).join(
+      '\n',
+    )
+    const { container } = render(
+      <ChatMessage
+        entry={{ id: 'u', role: 'user', parts: [{ kind: 'text', text }] }}
+      />,
+    )
+    const fold = container.querySelector('[data-quote-clip]')
+    expect(fold).toHaveAttribute('data-user-fold')
+    expect(fold).toHaveAttribute('data-quote-clip', '12')
+    expect(fold).toHaveClass('max-h-[18em]', 'overflow-hidden')
+    // The whole text is there, only cut by the box
+    expect(container).toHaveTextContent('line 20')
+    const more = screen.getByRole('button', { name: 'Show more' })
+    expect(more).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(more)
+    expect(container.querySelector('[data-user-fold]')).toBeNull()
+    expect(container.querySelector('[data-quote-clip]')).toBeNull()
+    const less = screen.getByRole('button', { name: 'Show less' })
+    expect(less).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.click(less)
+    expect(container.querySelector('[data-user-fold]')).not.toBeNull()
+  })
+
+  it('a user message whose wrapped lines overflow the cut is folded too', () => {
+    const heights = [
+      vi
+        .spyOn(HTMLElement.prototype, 'scrollHeight', 'get')
+        .mockReturnValue(600),
+      vi
+        .spyOn(HTMLElement.prototype, 'clientHeight', 'get')
+        .mockReturnValue(300),
+    ]
+    try {
+      const { container } = render(
+        <ChatMessage
+          entry={{
+            id: 'u',
+            role: 'user',
+            parts: [{ kind: 'text', text: 'one very long line '.repeat(200) }],
+          }}
+        />,
+      )
+      expect(container.querySelector('[data-user-fold]')).not.toBeNull()
+      expect(
+        screen.getByRole('button', { name: 'Show more' }),
+      ).toBeInTheDocument()
+    } finally {
+      for (const h of heights) h.mockRestore()
+    }
+  })
+
+  it('a short user message has no fold and no button', () => {
+    const { container } = render(
+      <ChatMessage
+        entry={{
+          id: 'u',
+          role: 'user',
+          parts: [{ kind: 'text', text: 'short\nmessage' }],
+        }}
+      />,
+    )
+    expect(container.querySelector('[data-user-fold]')).toBeNull()
+    expect(container.querySelector('[data-quote-clip]')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull()
+  })
+
   it('user text is plain, in a framed box, with an image chip and its time', () => {
     const { container } = render(
       <ChatMessage
