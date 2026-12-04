@@ -254,6 +254,8 @@ describe('the conversation in Vietnamese', () => {
     expect(tVi('chat.run.worked')).toBe('Đã làm việc')
     expect(tVi('chat.run.needsYou')).toBe('Cần bạn')
     expect(tVi('chat.step.failed')).toBe('lỗi')
+    expect(tVi('chat.step.declined')).toBe('đã từ chối')
+    expect(tVi('chat.tool.answer', { answer: 'Có' })).toBe('Trả lời: Có')
     expect(diffSummary(diffLines('a', 'a\nb'), tVi)).toBe('Thêm 1 dòng')
     expect(diffSummary(diffLines('a\nb\nc', 'a'), tVi)).toBe('Xóa 2 dòng')
   })

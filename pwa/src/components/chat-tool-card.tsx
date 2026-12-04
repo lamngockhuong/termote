@@ -1,7 +1,7 @@
-import { BookOpen, ChevronRight } from 'lucide-react'
+import { BookOpen, Check, ChevronRight } from 'lucide-react'
 import { type ReactNode, useLayoutEffect, useRef, useState } from 'react'
 import { EDIT_TOOLS } from '../hooks/use-agent-transcript'
-import type { TranscriptPart } from '../hooks/use-mux-api'
+import type { ToolQuestion, TranscriptPart } from '../hooks/use-mux-api'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import type { Translate } from '../i18n/translate'
@@ -292,6 +292,106 @@ function editHunks(part: TranscriptPart): DiffRow[][] | null {
   return null
 }
 
+// The options of q the answer names: the whole answer when it is one
+// label, else the labels its ", "-joined parts make (several picked), the
+// longest run of parts first, as a label may hold ", " itself; the rest is
+// what the user typed in.
+export function answeredOptions(q: ToolQuestion, answer: string) {
+  const labels = new Set((q.options ?? []).map((o) => o.label))
+  const parts = answer.split(', ')
+  const picked = new Set<string>()
+  const rest: string[] = []
+  for (let i = 0; i < parts.length; ) {
+    let j = parts.length
+    while (j > i && !labels.has(parts.slice(i, j).join(', '))) j--
+    if (j > i) {
+      picked.add(parts.slice(i, j).join(', '))
+      i = j
+    } else {
+      rest.push(parts[i++])
+    }
+  }
+  return { picked, other: rest.join(', ') }
+}
+
+// What a question tool asked: each question under its header, with its
+// options; once answered the picked ones are marked and an answer typed in
+// shown under them.
+function QuestionsBlock({
+  part,
+  questions,
+}: {
+  part: TranscriptPart
+  questions: ToolQuestion[]
+}) {
+  const { t } = useT()
+  const answers = new Map(part.answers?.map((a) => [a.question, a.answer]))
+  return (
+    <div className="mt-1 space-y-2 text-[12px]" data-questions>
+      {questions.map((q, i) => {
+        const answer = answers.get(q.question)
+        const { picked, other } =
+          answer === undefined
+            ? { picked: new Set<string>(), other: '' }
+            : answeredOptions(q, answer)
+        return (
+          // biome-ignore lint/suspicious/noArrayIndexKey: questions never reorder
+          <div key={i} data-question className="min-w-0 break-words">
+            <p className="whitespace-pre-wrap text-fg">
+              {q.header && (
+                <span className="mr-1.5 rounded-control border border-border px-1 text-[11px] text-fg-muted">
+                  {q.header}
+                </span>
+              )}
+              {q.question}
+            </p>
+            {!!q.options?.length && (
+              <ul className="mt-0.5 space-y-0.5 pl-1">
+                {q.options.map((o, j) => {
+                  const on = picked.has(o.label)
+                  return (
+                    <li
+                      // biome-ignore lint/suspicious/noArrayIndexKey: options never reorder
+                      key={j}
+                      data-picked={on || undefined}
+                      className={`flex gap-1.5 ${on ? 'font-medium text-fg' : 'text-fg-muted'}`}
+                    >
+                      <span className="flex w-3.5 shrink-0 justify-center pt-0.5">
+                        {on ? (
+                          <Check size={12} aria-hidden="true" />
+                        ) : (
+                          <span aria-hidden="true">·</span>
+                        )}
+                      </span>
+                      <span className="min-w-0">
+                        {o.label}
+                        {o.description && (
+                          <span className="font-normal text-fg-subtle">
+                            {' '}
+                            — {o.description}
+                          </span>
+                        )}
+                      </span>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+            {other && (
+              <p
+                data-answer
+                className="mt-0.5 whitespace-pre-wrap pl-1 font-medium text-fg"
+              >
+                {t('chat.tool.answer', { answer: other })}
+              </p>
+            )}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
 export function ToolCard({ part }: { part: TranscriptPart }) {
   const { t } = useT()
   const d = part.detail
@@ -300,13 +400,23 @@ export function ToolCard({ part }: { part: TranscriptPart }) {
   const hunks = edit ? editHunks(part) : null
   const command = d?.command
   const artifact = !part.orphan && part.tool === 'Artifact'
+  const questions = d?.questions?.length ? d.questions : undefined
+  // The questions shown whole, the line does not repeat the first
   const about =
     d?.description ||
-    (artifact && part.input ? scratchpadPath(part.input) : part.input)
+    (questions
+      ? undefined
+      : artifact && part.input
+        ? scratchpadPath(part.input)
+        : part.input)
   const file = toolFile(part)
   const clipped = part.clipped || d?.clipped
-  // An edit's result only repeats the file; shown when the edit failed
-  const out = !hunks && (!edit || part.isError) ? part.result : undefined
+  // An edit's result only repeats the file; shown when the edit failed.
+  // Answers shown by their questions say what the result says.
+  const out =
+    !hunks && (!edit || part.isError) && !(questions && part.answers?.length)
+      ? part.result
+      : undefined
   return (
     <div
       className="min-w-0 text-[13px]"
@@ -319,6 +429,7 @@ export function ToolCard({ part }: { part: TranscriptPart }) {
         >
           {name}
         </span>
+        {part.declined && <Declined />}
         {edit && part.input ? (
           <FileRef
             path={file}
@@ -350,6 +461,7 @@ export function ToolCard({ part }: { part: TranscriptPart }) {
         <p className="text-[12px] text-fg-subtle">{t('chat.tool.orphan')}</p>
       )}
       {artifact && <ArtifactLine part={part} />}
+      {questions && <QuestionsBlock part={part} questions={questions} />}
       {hunks && (
         <>
           <p className="text-[12px] text-fg-subtle">
@@ -378,10 +490,22 @@ export function ToolCard({ part }: { part: TranscriptPart }) {
   )
 }
 
+// A call the user declined in the agent's dialog: said plainly, not as
+// an error
+function Declined() {
+  const { t } = useT()
+  return (
+    <span data-declined className="shrink-0 text-[12px] text-fg-subtle">
+      {t('chat.step.declined')}
+    </span>
+  )
+}
+
 // The colour of a part's dot on the timeline: a tool by how it ended, a
 // call still without a result hollow.
 export function toolDot(part: TranscriptPart) {
   if (part.isError) return 'bg-danger'
+  if (part.declined) return 'bg-fg-subtle'
   if (part.result || part.orphan) return 'bg-success'
 
   return 'border border-fg-subtle bg-transparent'
@@ -434,6 +558,7 @@ export function SkillChip({ part }: { part: TranscriptPart }) {
       {part.isError && (
         <span className="shrink-0 text-danger">{t('chat.step.failed')}</span>
       )}
+      {part.declined && <Declined />}
     </>
   )
   const chip =
@@ -521,6 +646,12 @@ export function ToolStep({
               <span className="shrink-0 text-danger">
                 {t('chat.step.failed')}
               </span>
+            </>
+          )}
+          {part.declined && (
+            <>
+              {' '}
+              <Declined />
             </>
           )}
         </button>

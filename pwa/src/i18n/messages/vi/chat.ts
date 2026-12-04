@@ -71,6 +71,7 @@ export default {
   'chat.tool.showLast': 'Chỉ hiện {count} dòng cuối',
   'chat.tool.orphan': 'Lệnh gọi tool này nằm ở đoạn trước của cuộc trò chuyện.',
   'chat.tool.hiddenEdit': 'Ẩn phần sửa vì đây là file nhạy cảm.',
+  'chat.tool.answer': 'Trả lời: {answer}',
   'chat.tool.artifactCreated': 'Đã tạo',
   'chat.tool.artifactUpdated': 'Đã cập nhật',
   'chat.tool.artifactVersion': 'Phiên bản {version}',
@@ -102,6 +103,7 @@ export default {
   'chat.run.worked': 'Đã làm việc',
   'chat.step.ran': 'Đã chạy {command}',
   'chat.step.failed': 'lỗi',
+  'chat.step.declined': 'đã từ chối',
 
   'chat.subagent.running': 'đang chạy',
   'chat.subagent.done': 'xong',

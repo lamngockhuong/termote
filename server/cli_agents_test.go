@@ -96,6 +96,7 @@ func TestPartText(t *testing.T) {
 		{TranscriptPart{Kind: "thinking", Text: "hmm\n  ok"}, "(thinking) hmm ok"},
 		{TranscriptPart{Kind: "tool", Tool: "Bash", Input: "ls", Result: "x"}, "[Bash] ls\n  → x"},
 		{TranscriptPart{Kind: "tool", Tool: "Bash", IsError: true, Result: "no"}, "[Bash]\n  → error: no"},
+		{TranscriptPart{Kind: "tool", Tool: "Bash", Declined: true, Result: "no"}, "[Bash]\n  → declined: no"},
 		{TranscriptPart{Kind: "image"}, "[image]"},
 		{TranscriptPart{Kind: "other"}, "[other]"},
 	} {
