@@ -1107,7 +1107,8 @@ export default function App({
     [getTerminal, isTerminalView, showView, isMobile],
   )
   // The session history of a pane: Resume here only on the pane on screen
-  // when it shows its idle shell, or Claude Code waiting at its prompt
+  // when it shows its idle shell, or Claude Code or Codex waiting at its
+  // prompt
   const openHistory = useCallback(
     (paneId: string, open?: HistorySession) => {
       const here =

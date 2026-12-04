@@ -351,11 +351,12 @@ func (a *agentAPI) resumeInTab(ctx context.Context, tm taskMux, groupID string, 
 }
 
 // resumeInAgent opens s in the agent the pane runs, by that agent's own
-// command (Claude Code's /resume <id>) sent as a message is: into its empty
-// input box while it waits at its prompt, under the pane's lock. handled is
-// false when the pane runs no agent, for its shell to take the resume line.
-// Only Claude Code opening a Claude Code session of its own directory: its
-// /resume finds no session of another one, and forks nothing.
+// command (/resume <id> in Claude Code and in Codex) sent as a message is:
+// into its empty input box while it waits at its prompt, under the pane's
+// lock. handled is false when the pane runs no agent, for its shell to take
+// the resume line. Only an agent opening a session of its own kind and of
+// its own directory: Claude Code's /resume finds no session of another one,
+// and neither /resume forks (Codex's /fork opens a picker).
 func (a *agentAPI) resumeInAgent(ctx context.Context, paneID, paneDir string, s historySession, fork bool, dir string) (handled bool, err error) {
 	wr, ok := a.m.(agentWriter)
 	if !ok || a.loc == nil {
@@ -371,7 +372,7 @@ func (a *agentAPI) resumeInAgent(ctx context.Context, paneID, paneDir string, s 
 	if !ok {
 		return false, nil
 	}
-	if cur.Agent != "claude" || s.Agent != "claude" || fork {
+	if !resumesInAgent(cur.Agent) || cur.Agent != s.Agent || fork {
 		return true, errResumeAgentKind
 	}
 	if !samePath(dir, paneDir) {
@@ -382,14 +383,15 @@ func (a *agentAPI) resumeInAgent(ctx context.Context, paneID, paneDir string, s 
 	if err := agentReady(cur, false); err != nil {
 		return true, err
 	}
-	unlock, err := a.lockPane(ctx, paneID, messageBudget(0, pasteGrowMost(claudeResumeCommand(s.ID))))
+	unlock, err := a.lockPane(ctx, paneID, messageBudget(0, pasteGrowMost(agentResumeCommand(s.ID))))
 	if err != nil {
 		return true, err
 	}
 	defer unlock()
-	err = a.sendMessage(ctx, wr, paneID, cur.ID, []string{claudeResumeCommand(s.ID)}, nil, false)
+	err = a.sendMessage(ctx, wr, paneID, cur.ID, []string{agentResumeCommand(s.ID)}, nil, false)
 	if errors.Is(err, errQueued) {
-		// It started a turn since the check: the command waits in its queue
+		// Claude Code started a turn since the check: the command waits in
+		// its queue (Codex refuses a command while it works instead)
 		err = nil
 	}
 	if err == nil {
@@ -398,9 +400,17 @@ func (a *agentAPI) resumeInAgent(ctx context.Context, paneID, paneDir string, s 
 	return true, err
 }
 
-// claudeResumeCommand is the line Claude Code's own /resume opens session
-// id with (a canonical UUID, findHistorySession checked).
-func claudeResumeCommand(id string) string {
+// resumesInAgent: the agents whose own /resume <id> opens a session in
+// place. Codex's takes a session id or name (SlashCommand::Resume with
+// inline args, AppEvent::ResumeSessionByIdOrName; read in 0.130.0 and
+// 0.172.0).
+func resumesInAgent(agent string) bool {
+	return agent == "claude" || agent == "codex"
+}
+
+// agentResumeCommand is the line Claude Code's and Codex's own /resume
+// opens session id with (a canonical UUID, findHistorySession checked).
+func agentResumeCommand(id string) string {
 	return "/resume " + id
 }
 

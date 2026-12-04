@@ -539,9 +539,11 @@ các file phiên đó đã sửa, chạm vào thì mở diff hoặc chính file 
   lại hội thoại cũ, tin bạn gửi tiếp được ghi vào cùng phiên.
 - **Tiếp tục ở đây**: gõ dòng lệnh đó ngay trong pane này, chỉ có khi pane đang ở shell và không
   chạy gì khác. Giống Tasks, Termote bấm Ctrl+C trước, và không gõ gì nếu pane đang bận.
-  Nếu pane đang chạy Claude Code và nó chờ ở prompt, nút **Tiếp tục ở đây** vẫn có cho phiên Claude
-  Code: Termote gửi `/resume <id>` cho Claude Code đó như một tin nhắn. Ô nhập của nó phải trống, và
-  phiên phải từng chạy ở cùng thư mục.
+  Nếu pane đang chạy Claude Code hoặc Codex và agent chờ ở prompt, nút **Tiếp tục ở đây** vẫn có
+  cho phiên của chính agent đó: Termote gửi `/resume <id>` cho agent như một tin nhắn, và agent tự
+  mở lại phiên. Ô nhập của nó phải trống, và phiên phải từng chạy ở cùng thư mục. Phiên tách nhánh
+  luôn mở trong tab mới. Nếu Codex bắt đầu làm việc trước khi lệnh được gửi, lệnh nằm lại trong ô
+  nhập, vì Codex không nhận lệnh khi đang làm việc. View Chat chuyển ngay sang hội thoại vừa mở lại.
 - Phiên đang chạy ở một pane được gắn nhãn **Đang chạy** và không bao giờ được mở lần hai (hai
   tiến trình cùng ghi một transcript sẽ làm hỏng nó). **Mở tab đang chạy** đưa bạn tới tab đó, còn
   **Tách nhánh** tạo một phiên mới có id riêng từ hội thoại ấy

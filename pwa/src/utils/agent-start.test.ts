@@ -99,16 +99,18 @@ describe('canResumeHere', () => {
     expect(canResumeHere(mux, session)).toBe(false)
   })
 
-  it('offers it in Claude Code waiting at its prompt', () => {
-    for (const status of ['idle', 'done']) {
-      const { mux, session } = tabOf([
-        { ...shellPane('claude'), agent: { name: 'claude', status } },
-      ])
-      expect(canResumeHere(withTasks(mux), session)).toBe(true)
-      expect(resumeHereAgent(session)).toBe('claude')
-      // The server cannot write to an agent's pane
-      const noChat = { ...mux, caps: { ...mux.caps, agentChat: false } }
-      expect(canResumeHere(withTasks(noChat), session)).toBe(false)
+  it('offers it in Claude Code or Codex waiting at its prompt', () => {
+    for (const name of ['claude', 'codex'] as const) {
+      for (const status of ['idle', 'done']) {
+        const { mux, session } = tabOf([
+          { ...shellPane(name), agent: { name, status } },
+        ])
+        expect(canResumeHere(withTasks(mux), session)).toBe(true)
+        expect(resumeHereAgent(session)).toBe(name)
+        // The server cannot write to an agent's pane
+        const noChat = { ...mux, caps: { ...mux.caps, agentChat: false } }
+        expect(canResumeHere(withTasks(noChat), session)).toBe(false)
+      }
     }
   })
 
@@ -116,7 +118,9 @@ describe('canResumeHere', () => {
     for (const agent of [
       { name: 'claude', status: 'working' },
       { name: 'claude', status: 'blocked' },
-      { name: 'codex', status: 'idle' },
+      { name: 'codex', status: 'working' },
+      { name: 'codex', status: 'blocked' },
+      { name: 'opencode', status: 'idle' },
     ]) {
       const tab = tabOf([{ ...shellPane('bash'), agent }])
       expect(canResumeHere(withTasks(tab.mux), tab.session)).toBe(false)

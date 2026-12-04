@@ -300,6 +300,19 @@ describe('AgentHistorySheet', () => {
     expect(posts[0]).toEqual({ agent: 'claude', session: 'a', where: 'here' })
   })
 
+  it('offers Resume here in Codex for a Codex session only', async () => {
+    lists.push(listOf([session('a'), session('x', { agent: 'codex' })]))
+    setup({ here: true, hereAgent: 'codex' })
+    fireEvent.click(await screen.findByText('Title a'))
+    expect(screen.queryByRole('button', { name: 'Resume here' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Back to the list' }))
+    fireEvent.click(await screen.findByText('Title x'))
+    resumes.push(() => json(200, { tabId: 't1', paneId: 'p1' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Resume here' }))
+    await waitFor(() => expect(posts).toHaveLength(1))
+    expect(posts[0]).toEqual({ agent: 'codex', session: 'x', where: 'here' })
+  })
+
   it('shows the resume in progress and a refusal marks the session running', async () => {
     lists.push(listOf([session('a')]))
     const { notify, onOpenLive, onClose } = setup()
