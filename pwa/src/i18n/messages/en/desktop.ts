@@ -23,6 +23,7 @@ export default {
   'desktop.signIn.auto.running': 'Pairing this app with Termote…',
   'desktop.signIn.auto.button': 'Pair automatically',
   'desktop.signIn.auto.manual': 'Or sign in yourself:',
+  'desktop.signIn.auto.other': 'Sign in another way',
   'desktop.signIn.auto.error.auto_signed_out':
     'This app was signed out of Termote on {target}.',
   'desktop.signIn.auto.error.auto_old':

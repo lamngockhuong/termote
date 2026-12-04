@@ -9,6 +9,7 @@ import {
 import { useT } from '../i18n/i18n-context'
 import {
   type AutoSignInFailure,
+  autoPairOffered,
   desktopAutoSignIn,
   desktopSignIn,
   isSignInError,
@@ -24,8 +25,9 @@ const INPUT =
 // The desktop app's sign-in screen, at /login and /pair (utils/desktop-signin.ts).
 // It first has the app pair itself (Go runs the target's own CLI, on a
 // target's first run only); when that fails, or the app was signed out, it
-// says why and offers "Pair automatically" above the manual form: a pairing
-// code from the target, or the password.
+// says why and offers "Pair automatically". After a sign-out that button is
+// all it shows, the manual form (a pairing code from the target, or the
+// password) behind a quiet link; after any other failure the form shows too.
 export function DesktopSignIn({
   go = (url: string) => window.location.assign(url),
 }: {
@@ -41,6 +43,8 @@ export function DesktopSignIn({
   const [error, setError] = useState<SignInError | null>(null)
   const [pairing, setPairing] = useState(true)
   const [autoFail, setAutoFail] = useState<AutoSignInFailure | null>(null)
+  // The user asked for the manual form while automatic pairing was offered
+  const [manual, setManual] = useState(false)
   const errorId = useId()
   const codeId = useId()
   const userId = useId()
@@ -132,10 +136,22 @@ export function DesktopSignIn({
                 ? t('desktop.signIn.auto.running')
                 : t('desktop.signIn.auto.button')}
             </Button>
-            <p className="m-0 text-sm text-fg-muted">
-              {t('desktop.signIn.auto.manual')}
-            </p>
-            {manualForm()}
+            {manual || !autoPairOffered(autoFail) ? (
+              <>
+                <p className="m-0 text-sm text-fg-muted">
+                  {t('desktop.signIn.auto.manual')}
+                </p>
+                {manualForm()}
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setManual(true)}
+                className="self-center text-xs text-fg-muted hover:text-fg hover:underline"
+              >
+                {t('desktop.signIn.auto.other')}
+              </button>
+            )}
           </>
         )}
       </form>

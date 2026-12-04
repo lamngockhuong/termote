@@ -559,8 +559,9 @@ termote start --web=false                                  # optional: no TCP po
 - On its first run against a server, the app pairs itself as a full device: it runs that server's
   `termote pair --json --role full --name Desktop --expires never` (one JSON object on stdout: `code`,
   `role`, `name`, `expiresAt`, `validFor`, `target`) and redeems the code. After a sign-out or a revoke it
-  waits for its "Pair automatically" button; the manual form (a code from
-  `termote pair --role full --name Desktop --expires never`, or the password) stays as the fallback.
+  waits for its "Pair automatically" button, with the manual form (a code from
+  `termote pair --role full --name Desktop --expires never`, or the password) behind a "Sign in another
+  way" link; when pairing by itself fails, the page says why and shows that form at once.
 - A Termote older than 2.38.0 has no `desktop-link`: the app names it as too old, with its version, and
   offers to update it (`termote update` run by the app after a native dialog; below 1.10.0 only the
   installer line).
