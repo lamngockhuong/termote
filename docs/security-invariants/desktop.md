@@ -30,10 +30,11 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   target's label, the CLI's first line, or the app's own update's output, HTML-escaped, under `pagePolicy`
   (no script, no frame); `/desktop/retry` starts the target's process at most once every 2 s, and
   `/desktop/update?start=1` only asks for the app's update (see Desktop update). Every other `/desktop/*`
-  route (`save`, `signin`, `prefs`, `update-check`, `POST /desktop/update`) needs the token and the same
+  route (`save`, `signin`, `prefs`, `badge`, `update-check`, `POST /desktop/update`) needs the token and the same
   Origin checks as `/api/*`. Every other path is the embedded PWA; a path without an extension (`/login`,
-  `/pair`) gets `index.html`, where the PWA shows its own sign-in screen. No Wails service is bound: the
-  page reaches Go only through these routes, Streams, and the clipboard and browser-open calls.
+  `/pair`) gets `index.html`, where the PWA shows its own sign-in screen. No Wails service is bound (the
+  notification and dock services are started by hand): the page reaches Go only through these routes,
+  Streams, and the clipboard and browser-open calls.
 - **Desktop windows and device permissions** (`desktop/main.go`, `pwa/src/utils/desktop-net.ts`): the
   app has one window. The page's `window.open` answers null, and a click on a link of the app with a
   target that opens a new window, or on a link of a scheme other than http, https or mailto, is stopped
@@ -119,6 +120,16 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   built itself and that matches `ValidLink` (a pane of this server or a machine, or the Plan). On Windows,
   Wails registers the toast activator for the current user only (`HKCU\Software\Classes\CLSID\<app
   GUID>\LocalServer32`, naming the running exe); the manifest runs the app `asInvoker`, never elevated.
+- **Desktop icon badge** (`desktop/internal/core/badge.go`, `launcher_entry.go`, `desktop/badge.go`,
+  `pwa/src/utils/app-badge.ts`): `POST /desktop/badge` (token and Origin checks as above, 1 KB limit,
+  `no-store`) takes only `{"count": n}` with n a JSON number written as a whole number from 0 to 9999 (no
+  string, fraction, exponent or `null`; else 400 and nothing changes); other fields are ignored. Go shows
+  only that number, never text from the page: `BadgeLabel` makes the dock's or the overlay's label (`99+`
+  past 99), the Linux LauncherEntry signal carries the count as an int64 and a boolean, for the fixed app
+  URI `application://termote-desktop.desktop` on the session bus. 0 clears the badge. The same count is
+  applied once (a failure is retried at the next post); a failure is logged as Go's error only and the page
+  still gets 204. Wails' dock service is started by hand on the main thread, never registered, so the page
+  cannot call its methods (hiding the dock icon among them).
 - **Desktop targets and web access** (`desktop/internal/core/targets.go`, `webtoggle.go`,
   `transport.go`): the app runs only the target's `termote` (found on PATH or where the installer or
   Homebrew puts it), and `brew` to update a Homebrew install (Desktop update), through `Target.Tool`: the

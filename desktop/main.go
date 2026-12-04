@@ -70,6 +70,8 @@ type desktop struct {
 	proxy    *core.Proxy
 	feed     *core.Feed
 	notifier *notifications.NotificationService
+	icon     *iconBadge
+	badge    *core.Badge
 	toasts   *osThread
 	dir      string
 	settings *core.SettingsStore
@@ -116,6 +118,9 @@ func (d *desktop) run(files fs.FS) {
 		d.toasts = newOSThread()
 	}
 	d.notifyStarted = make(chan struct{})
+	d.icon = newIconBadge()
+	d.badge = core.NewBadge(d.icon.show)
+	d.proxy.Badge = d.badge
 	d.feed = core.NewFeed(d.proxy, d.notify, d.quiet)
 	d.feed.OnConnect = func() { go d.watchVersion() }
 
@@ -170,7 +175,14 @@ func (d *desktop) run(files fs.FS) {
 		d.win.ExecJS("if(location.protocol+'//'+location.host===" + jsString(core.AppOrigin()) + "){window.__termoteDesktopToken=" + jsString(token) +
 			";window.dispatchEvent(new Event('termote-desktop-token'))}")
 	})
-	d.win.OnWindowEvent(events.Common.WindowFocus, func(*application.WindowEvent) { d.focused.Store(true) })
+	d.win.OnWindowEvent(events.Common.WindowFocus, func(*application.WindowEvent) {
+		d.focused.Store(true)
+		// Windows' overlay goes to the window it last saw focused: a count
+		// sent before the first focus reached none.
+		if runtime.GOOS == "windows" {
+			go d.badge.Reapply()
+		}
+	})
 	d.win.OnWindowEvent(events.Common.WindowLostFocus, func(*application.WindowEvent) { d.focused.Store(false) })
 
 	if !pick {
@@ -178,6 +190,7 @@ func (d *desktop) run(files fs.FS) {
 	}
 	d.app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
 		go d.startNotifications()
+		go d.icon.start()
 		go d.feed.Run(context.Background())
 		if pick {
 			d.pickTarget(true)
@@ -284,6 +297,8 @@ func (d *desktop) refresh() bool {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 	if err := d.check(ctx); err != nil {
+		// No page counts there: the count shown would be stale.
+		go d.badge.Set(0)
 		d.win.SetURL("/desktop/offline")
 		return false
 	}

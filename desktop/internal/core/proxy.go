@@ -26,7 +26,8 @@ import (
 //     an Origin or Sec-Fetch-Site of another page. /api/mux/desktop/* (the
 //     app's own event feed) is refused to the webview.
 //   - /desktop/*: the app's own routes (save, sign-in, preferences, the
-//     update check, starting the app's update), with the token too;
+//     icon's badge, the update check, starting the app's update), with the
+//     token too;
 //     /desktop/offline and /desktop/retry are pages the window is sent to
 //     when the target cannot be reached, /desktop/app-old the one when the
 //     server's API is newer than the app's page, and GET /desktop/update the
@@ -72,6 +73,9 @@ type Proxy struct {
 	Save func(name string) (string, error)
 	// Prefs keeps what the page tells of its notification choices.
 	Prefs *Prefs
+	// Badge shows the page's count on the app's icon (nil: the route
+	// answers 404).
+	Badge *Badge
 	// AutoPair pairs the app automatically (nil: never).
 	AutoPair *AutoPairer
 	// Settings keeps the targets the app signed in to (nil: none kept).
@@ -250,6 +254,12 @@ func (p *Proxy) serveOwn(w http.ResponseWriter, r *http.Request) {
 		p.serveSignin(w, r)
 	case "/desktop/prefs":
 		p.Prefs.serveHTTP(w, r)
+	case "/desktop/badge":
+		if p.Badge == nil {
+			writeJSONCode(w, http.StatusNotFound, "not_found", "not found")
+			return
+		}
+		p.Badge.serveHTTP(w, r)
 	case "/desktop/update-check":
 		p.serveUpdateCheck(w, r)
 	case "/desktop/update":

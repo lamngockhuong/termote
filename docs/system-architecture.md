@@ -63,7 +63,7 @@ React SPA with:
 - **Pane Menu**: Header menu (`pane-layout-menu.tsx`) and palette category `Panes` to split, zoom, swap, resize and close the pane shown, and to pick the previous or next pane (no default key); hidden on a view-only device and without `caps.paneLayout` (the palette keeps the commands, disabled with the reason); with `caps.paneStream` (Herdr, whose stream is one pane) it offers split and close alone in the pane strip, since zoom, swap and resize would change only the desktop, and all of them in the layout view. While the tab is zoomed, Zoom ends the zoom on the zoomed pane
 - **Herdr layout view** (`terminal-stack.tsx`, `utils/layout-view.ts`): on a desktop with full rights, a Herdr tab of 2 to 4 panes (`MAX_LAYOUT_PANES`) shows as the desktop arranges them, from the snapshot's `tab.layout` (`{cols, rows, zoomed, zoomedPaneId?, panes:[{id,x,y,cols,rows}]}`, cells from the top left of the tab's area): a terminal per pane, each its own `observe` stream, placed at its rect, all at the font the area fits at (measured from the terminal font's cell, rows rounded up as xterm.js draws them). Picking a pane (a click, the strip, the palette) changes only the page's pane, never Herdr's focus. No pane drives the size. A zoom on the desktop shows the zoomed pane alone and the page works on it. The pane strip stays in use on a phone, view-only, with more than 4 panes (a toast says so once per tab and page load, also on opening a tab already past it, and again after the tab has been back under the limit, a snapshot without its layout aside; `layoutPanesOverLimit`), without `caps.paneLayout`/`caps.paneStream`, with the setting off (`herdrLayoutView`, on by default), or when the font would fall below `MIN_FONT_SIZE` (it comes back a pixel above it). Strip and layout are one React tree, so picking a pane, a zoom, or switching between them opens no stream for the active pane
 - **Agent Status Badge**: Per-pane coding-agent status (idle/working/blocked/done) shown next to the pane. Herdr and hc report it; tmux and Zellij read it from the agent's session file (`claudeStatus`, Codex) as idle, working or blocked, and the activity tracker shows a turn no one saw as done (see Agent notifications)
-- **App icon badge** (`use-app-badge.ts`, setting `appBadge`): the installed app's icon counts the panes whose agent is blocked or done (Windows, macOS, ChromeOS, iOS 16.4+; not Android or Linux Chromium)
+- **App icon badge** (`use-app-badge.ts`, setting `appBadge`): the installed app's icon counts the panes whose agent is blocked or done (Windows, macOS, ChromeOS, iOS 16.4+; not Android or Linux Chromium). In the desktop app the page posts the count to `/desktop/badge` instead (see Desktop app)
 - **Keyboard Toolbar**: Virtual keys, Ctrl combos, scroll controls (respects default expanded setting)
 - **More Menu**: Font size (mobile), Settings, Help (Help & gestures on a phone), About, Copy link, Clear cache & reload
 - **Interface Styles**: Neutral, Terminal, Native; semantic tokens in `pwa/src/index.css`, selected by `data-ui-style` on `<html>` (see [design-guidelines.md](design-guidelines.md))
@@ -1982,6 +1982,15 @@ yamux stream ──► termote desktop-link (natively, or through wsl.exe -d <di
                      └─► <port>.desktop.sock ──► the server, as in "Desktop socket" above
 Go side alone: GET /api/mux/desktop/events ──► native notifications (internal/core/notify.go)
 ```
+
+- **Icon badge** (`internal/core/badge.go`, `desktop/badge.go`): the webview has no Badging API, so the
+  page posts its count (`applyBadge` in `pwa/src/utils/app-badge.ts`, only when it changes) to
+  `POST /desktop/badge` (token, `{"count": 0..9999}`). Go shows it through Wails' dock service, started by
+  hand and never bound to the page: the dock's badge on macOS, an overlay on the taskbar button on Windows
+  (`99+` past 99; applied again when the window gets the focus, since the overlay needs the window Windows
+  last focused), and on Linux a Unity LauncherEntry signal on the session bus for `termote-desktop.desktop`,
+  which the docks of KDE Plasma and Ubuntu show (others ignore it). 0 clears it, and so does the offline page
+  (no page counts there); after a target switch the new page sends its own count.
 
 - **Targets** (`internal/core/targets*.go`): "This computer" and, on Windows, each WSL distro; the choice
   and each target's device cookie are saved apart in the app's config dir (0600).

@@ -9,6 +9,9 @@ import {
   badgeCount,
   badgeSupported,
   clearBadge,
+  DESKTOP_BADGE_MAX,
+  DESKTOP_BADGE_PATH,
+  resetDesktopBadgeForTest,
   writeBadgePref,
 } from './app-badge'
 
@@ -105,6 +108,104 @@ describe('applyBadge', () => {
     await Promise.resolve()
     expect(set).toHaveBeenCalled()
     expect(clear).toHaveBeenCalled()
+  })
+})
+
+describe('applyBadge in the desktop app', () => {
+  afterEach(() => {
+    unstubBadge()
+    resetDesktopBadgeForTest()
+    vi.unstubAllEnvs()
+    vi.unstubAllGlobals()
+  })
+
+  function setup(answer: () => Promise<Response>) {
+    vi.stubEnv('MODE', 'desktop')
+    const fetchMock = vi.fn(answer)
+    vi.stubGlobal('fetch', fetchMock)
+    return fetchMock
+  }
+
+  const sent = (fetchMock: ReturnType<typeof vi.fn>) =>
+    fetchMock.mock.calls.map(
+      ([, init]) => JSON.parse((init as RequestInit).body as string).count,
+    )
+
+  // Lets the fetch's then/catch run
+  const settle = () => new Promise((r) => setTimeout(r, 0))
+
+  it('posts the count to the app instead of the Badging API', async () => {
+    const { set, clear } = stubBadge()
+    const fetchMock = setup(async () => new Response(null, { status: 204 }))
+    expect(badgeSupported()).toBe(true)
+    applyBadge(3)
+    expect(fetchMock).toHaveBeenCalledWith(DESKTOP_BADGE_PATH, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{"count":3}',
+    })
+    clearBadge()
+    await settle()
+    expect(sent(fetchMock)).toEqual([3, 0])
+    expect(set).not.toHaveBeenCalled()
+    expect(clear).not.toHaveBeenCalled()
+  })
+
+  it('shows the setting without the Badging API', () => {
+    unstubBadge()
+    vi.stubEnv('MODE', 'desktop')
+    expect(badgeSupported()).toBe(true)
+  })
+
+  it('sends only a change', async () => {
+    const fetchMock = setup(async () => new Response(null, { status: 204 }))
+    applyBadge(2)
+    await settle()
+    applyBadge(2)
+    applyBadge(2)
+    applyBadge(0)
+    await settle()
+    applyBadge(0)
+    expect(sent(fetchMock)).toEqual([2, 0])
+  })
+
+  it('sends a whole count within the range the app takes', () => {
+    const fetchMock = setup(async () => new Response(null, { status: 204 }))
+    applyBadge(-4)
+    applyBadge(2.7)
+    applyBadge(DESKTOP_BADGE_MAX + 50)
+    applyBadge(Number.NaN)
+    expect(sent(fetchMock)).toEqual([0, 2, DESKTOP_BADGE_MAX, 0])
+  })
+
+  it('sends the count again after a failure or a refusal', async () => {
+    const fetchMock = setup(async () => new Response(null, { status: 204 }))
+    fetchMock.mockRejectedValueOnce(new TypeError('gone'))
+    applyBadge(5)
+    await settle()
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 403 }))
+    applyBadge(5)
+    await settle()
+    applyBadge(5)
+    await settle()
+    applyBadge(5)
+    expect(sent(fetchMock)).toEqual([5, 5, 5])
+  })
+
+  it('keeps a newer count when an older post fails late', async () => {
+    let failOld: (e: Error) => void = () => {}
+    const fetchMock = setup(async () => new Response(null, { status: 204 }))
+    fetchMock.mockImplementationOnce(
+      () => new Promise<Response>((_, reject) => (failOld = reject)),
+    )
+    applyBadge(5)
+    applyBadge(6)
+    await settle()
+    failOld(new TypeError('gone'))
+    await settle()
+    // 6 is still the count the app was sent: not sent again
+    applyBadge(6)
+    expect(sent(fetchMock)).toEqual([5, 6])
   })
 })
 
