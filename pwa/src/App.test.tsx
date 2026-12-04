@@ -115,6 +115,11 @@ const mockRunTermoteUpdate = vi.fn(
     reused: false,
   }),
 )
+const mockStartAppUpdate = vi.fn(async () => false)
+vi.mock('./utils/desktop-update', async (orig) => ({
+  ...(await orig<typeof import('./utils/desktop-update')>()),
+  startAppUpdate: () => mockStartAppUpdate(),
+}))
 vi.mock('./hooks/use-mux-api', async (orig) => ({
   ...(await orig<typeof import('./hooks/use-mux-api')>()),
   runTermoteUpdate: (paneId: string) => mockRunTermoteUpdate(paneId),
@@ -3617,6 +3622,26 @@ describe('App', () => {
       )
       expect(screen.getByTestId('settings-modal')).toBeInTheDocument()
       expect(screen.queryByTestId('toast')).toBeNull()
+    })
+
+    // A shell the task cannot type into: the desktop app runs the update
+    it('hands the update to the desktop app where no tab can type it', async () => {
+      withTasks()
+      const refusal = new RequestError(409, 'unsupported_shell', 'cannot type')
+      mockRunTermoteUpdate
+        .mockRejectedValueOnce(refusal)
+        .mockRejectedValueOnce(refusal)
+      mockStartAppUpdate.mockResolvedValueOnce(true)
+      render(<App />)
+      await openSettings()
+      const button = screen.getByRole('button', { name: 'RunUpdate' })
+      fireEvent.click(button)
+      await waitFor(() => expect(button.dataset.refused).toBe(''))
+      expect(mockStartAppUpdate).toHaveBeenCalledTimes(1)
+      // Not in the app (or it refused): the refusal is said as before
+      fireEvent.click(button)
+      await waitFor(() => expect(button.dataset.refused).toBeTruthy())
+      expect(mockStartAppUpdate).toHaveBeenCalledTimes(2)
     })
   })
 
