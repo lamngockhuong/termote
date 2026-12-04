@@ -1,12 +1,12 @@
 ---
-title: "Phase 2: Route /desktop/window, /desktop/title và kiểm tra link"
+title: "Phase 2: Route /desktop/window, /desktop/title, kiểm tra link và lọc runtime Wails"
 status: todo
 priority: P1
-effort: "6h"
+effort: "1d"
 dependencies: [1]
 ---
 
-# Phase 2: Route /desktop/window, /desktop/title và kiểm tra link
+# Phase 2: Route /desktop/window, /desktop/title, kiểm tra link và lọc runtime Wails
 
 ## Overview
 
@@ -14,7 +14,9 @@ Thêm vào proxy của app ba route có token: `POST /desktop/window` (mở mộ
 `POST /desktop/window/main` (cửa sổ phụ giao link cho cửa sổ chính rồi đóng) và `POST /desktop/title` (trang báo
 `document.title` để Go đặt tiêu đề cho chính cửa sổ của nó; quyết định số 4 trong plan.md). Proxy chỉ kiểm tra và chuyển yêu cầu
 cho Go qua ba hàm gắn vào `Proxy` (cùng kiểu `Save`, `Retry`, `StartUpdate`); việc tạo cửa sổ thuộc Phase 3.
-Toàn bộ logic nằm trong `desktop/internal/core`, để test không cần Wails.
+Ngoài ra, proxy chỉ cho `POST /wails/runtime` đi tiếp khi lời gọi nằm trong danh sách cho phép (quyết định số 7
+trong plan.md, đóng RT-15): trang không còn tự gọi `Window.SetTitle`, `Close`, `Hide` hay bất kỳ phương thức runtime
+nào PWA không dùng. Toàn bộ logic nằm trong `desktop/internal/core`, để test không cần Wails.
 
 ## Files
 
@@ -24,6 +26,8 @@ Toàn bộ logic nằm trong `desktop/internal/core`, để test không cần Wa
 - Modify: `desktop/internal/core/proxy_test.go` (token, Origin, `Sec-Fetch-Site` cho ba route mới)
 - Modify: `desktop/internal/core/notify.go` (chỉ nếu cần xuất `unsafeRune` cho file mới; cùng package nên có thể
   dùng thẳng)
+- Create: `desktop/internal/core/runtime_filter.go` và `runtime_filter_test.go` (lọc `/wails/runtime`)
+- Modify: `desktop/internal/core/proxy.go` (nhánh `/wails/` của `Middleware`, `desktop/internal/core/proxy.go:196-201`)
 
 ## Requirements
 
@@ -73,6 +77,40 @@ Toàn bộ logic nằm trong `desktop/internal/core`, để test không cần Wa
       dùng tiêu đề dự phòng (Phase 3).
 - [ ] Ba trường mới của `Proxy` để nil thì ba route trả 404 `not_found` (như route chưa có), để test cũ và bản
       build không gắn chúng vẫn đúng.
+- [ ] **Lọc runtime Wails** (`/wails/runtime`, đúng đường dẫn đó; mọi đường dẫn `/wails/*` khác như Streams giữ kiểm
+      tra `sameOrigin` như hiện nay). Lời gọi runtime là `POST /wails/runtime` với thân JSON `{object, method, args}`
+      (`@wailsio/runtime` 3.1.0, `src/runtime.ts:140-163`; Go đọc ở `pkg/application/transport_http.go:156-345`).
+      Sau `sameOrigin`, proxy xác định cặp (object, method) **đúng như Wails sẽ đọc** rồi so với danh sách cho phép:
+      - thân không rỗng: đọc toàn bộ thân (tối đa 1 MiB; runtime tự chia thân trên 512 KB thành nhiều phần, nên một
+        thân lớn hơn mà không chia là bất thường, trả 413), giải mã JSON chỉ lấy `object` và `method` (số nguyên), rồi
+        trả lại thân nguyên vẹn cho Wails (`io.NopCloser(bytes.NewReader(buf))`); JSON lỗi, thiếu `object` hay
+        `method` thì từ chối;
+      - thân rỗng: Wails đọc `object` và `method` từ query (đường dự phòng cho WebKitGTK 6.0,
+        `transport_http.go:291-310`); proxy đọc đúng hai tham số đó;
+      - thân và query cùng nêu `object` hoặc `method` mà khác nhau thì từ chối (không để proxy và Wails hiểu khác
+        nhau);
+      - gửi chia phần (header `x-wails-chunk-id`, `x-wails-chunk-index`, `x-wails-chunk-total`): runtime gửi tuần tự,
+        phần 0 trước, và `JSON.stringify` ghi `object`, `method` trước `args` (`runtime.ts:142-145`). Proxy đọc phần 0
+        bằng `json.Decoder` theo từng token cho tới khi có cả `object` và `method` ở cấp ngoài cùng (phần 0 bị cắt giữa
+        `args` là bình thường); cho phép thì ghi nhớ chunk-id (tối đa 16 cùng lúc, hết hạn sau 60 s); các phần sau
+        chỉ đi tiếp khi chunk-id đã được ghi nhớ; phần 0 đến sau phần khác, chunk-id lạ, hoặc không tìm thấy hai
+        khóa trong phần 0 thì từ chối và quên chunk-id;
+      - từ chối: 403 `desktop_refused` (như `/api/*`), không chuyển cho Wails, log object và method (số), không log
+        thân.
+      Danh sách cho phép (Phase 1 xác nhận bằng log thật, không thêm gì ngoài những gì PWA dùng):
+      | Object (ID trong Wails 3.1.0) | Method | PWA dùng ở |
+      |---|---|---|
+      | Clipboard (1) | `SetText` (0), `Text` (1) | `pwa/src/utils/copy-text.ts:7,12` |
+      | Browser (9) | `OpenURL` (0) | `pwa/src/utils/desktop.ts:48` (`openExternal`) |
+      Mọi object khác bị từ chối, kể cả Window (6), Application (2), Events (3), Dialog (5), System (8), Call (0) và
+      CancelCall (10) (app không bind service nào). Streams (`/wails/stream/…`) và tín hiệu `wails:runtime:ready`
+      không qua `/wails/runtime` (tín hiệu này đi qua kênh native `System.invoke`, `src/index.ts:101-103`), nên không
+      bị ảnh hưởng. Kênh native đó chỉ nhận kéo, đổi cỡ, vùng tiêu đề, runtime-ready và phát sự kiện
+      (`pkg/application/webview_window.go:848-910`), không đổi tiêu đề hay đóng cửa sổ.
+- [ ] **Ghim phiên bản**: ID object và method là hằng số nội bộ của Wails, có thể đổi giữa các bản. Test đọc
+      `desktop/go.mod` (`github.com/wailsapp/wails/v3`) và `pwa/package.json` (`@wailsio/runtime`) và thất bại khi một
+      trong hai khác `3.1.0`, với thông báo yêu cầu kiểm lại danh sách cho phép theo `messageprocessor.go` và
+      `messageprocessor_clipboard.go`/`messageprocessor_browser.go` của bản mới.
 - [ ] Không log link hay tiêu đề (có thể chứa đường dẫn file, tên tab, tiêu đề agent của người dùng); chỉ log mã
       lỗi.
 
@@ -105,19 +143,40 @@ Toàn bộ logic nằm trong `desktop/internal/core`, để test không cần Wa
 9. Test `/desktop/window/main` (danh sách riêng) [RT-9]: các kiểm tra token, Origin, phương thức, thân như trên;
    opener trả `ErrNotAWindow` khi ID là cửa sổ chính hoặc ID lạ thì 403 `not_a_window`; ID cửa sổ phụ thì 200.
 
+10. Test lọc runtime (`runtime_filter_test.go`), với một handler Wails giả ghi lại thân nhận được:
+    - Clipboard `SetText`/`Text` và Browser `OpenURL` đi tiếp; thân Wails nhận giống hệt thân gửi;
+    - Window `SetTitle` (object 6), `Close`, `Hide`; Application; Events; Call (0); CancelCall (10); object hay method
+      lạ: 403, handler giả không được gọi;
+    - thân rỗng với query `object=1&method=0` đi tiếp; query `object=6`: 403;
+    - thân nói Clipboard, query nói Window: 403;
+    - JSON lỗi, thiếu `method`, `object` là chuỗi: 403; thân 2 MiB không chia: 413;
+    - chia phần: phần 0 Clipboard `SetText` với `args` bị cắt giữa chừng rồi phần 1, 2 cùng chunk-id: đi tiếp; phần 0
+      Window: 403 và phần 1 cùng chunk-id cũng 403; phần 1 với chunk-id chưa từng thấy: 403; 17 chunk-id cùng lúc:
+      cái thứ 17 bị từ chối; chunk-id quá 60 s bị quên;
+    - một `copyText` 600 KB thật (tạo thân bằng đúng cách `runtime.ts` chia) đi qua đủ;
+    - Origin khác vẫn 403 trước mọi bước trên (thứ tự kiểm tra không đổi);
+    - test ghim phiên bản ở trên.
+
 ## Todo
 
 - [ ] `ValidWindowLink` và test bảng
 - [ ] `cleanTitle`, route `/desktop/title` và test
 - [ ] Hai route cửa sổ và test
+- [ ] Lọc `/wails/runtime`, xử lý chia phần, test và test ghim phiên bản
 - [ ] `go vet ./...` và `go test ./internal/core/...` trong `desktop/`
 
 ## Success Criteria
 
 Mọi test trên qua; không route nào mở cửa sổ hay đổi tiêu đề khi kiểm tra thất bại (opener và setter giả đếm số lần
-gọi bằng 0).
+gọi bằng 0); không lời gọi runtime nào ngoài danh sách cho phép tới được handler của Wails.
 
 ## Risk
+
+- Lọc runtime làm hỏng một tính năng desktop đang dùng một lời gọi runtime mà danh sách bỏ sót (ví dụ thư viện bên
+  thứ ba gọi `Events`). Giảm: Phase 1 ghi log mọi cặp (object, method) trong một phiên dùng đủ tính năng; proxy log
+  mỗi lần từ chối (chỉ số), nên lỗi hiện ra ngay khi chạy checklist Phase 5.
+- Wails đổi cách mã hóa lời gọi (thứ tự khóa, đường dự phòng query, chia phần). Giảm: test ghim phiên bản; proxy từ
+  chối mọi thứ không hiểu (mặc định đóng), nên một thay đổi làm hỏng tính năng chứ không mở lỗ.
 
 - Ngữ pháp quá chặt làm hỏng một link hợp lệ trong tương lai (ví dụ view mới thêm tham số). Giảm: tập ký tự lấy
   từ những gì `encodeURIComponent` để nguyên, không liệt kê tên tham số; test dùng link do chính hàm của PWA tạo

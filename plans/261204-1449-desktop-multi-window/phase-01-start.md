@@ -36,13 +36,15 @@ không tốn máy thật cho chúng:
       kể cả khi PWA đã có trong cache và nạp rất nhanh; đóng cửa sổ ngay sau khi mở vẫn gỡ nó khỏi tập.
 - [ ] `SetURL` tới một URL chỉ khác fragment (cửa sổ chính từ `/#/s/a/b` sang `/#/s/c/d` qua "Open in main window")
       nạp lại cả trang hay chỉ đổi hash; ghi lại để Phase 4 biết trang có cần tự xử lý `hashchange` không.
-- [ ] Runtime Wails [RT-15]: từ trang của cửa sổ phụ, gọi các phương thức `Window` của `@wailsio/runtime`
-      (`SetTitle`, `Close`, `Hide`) qua `/wails/runtime`: chúng có chạy không (dự kiến có, vì `/wails/*` chỉ kiểm
-      `sameOrigin`, `desktop/internal/core/proxy.go:196-201`, và `transport_http.go:325-343` nhận ID cửa sổ từ
-      header); liệt kê những object runtime mà PWA và chính runtime thực sự dùng (`Clipboard`, `Browser`, sự kiện
-      runtime-ready, Streams), để người dùng quyết định có chặn các object khác không (câu hỏi mở trong `plan.md`).
-- [ ] Trên Linux GTK 4, một cửa sổ đang đóng (đã gỡ khỏi Wails) gửi request runtime kèm `x-wails-window-name` do
-      trang tự đặt: request đó có nhắm được cửa sổ khác không (`messageprocessor.go:147-160` xét tên trước ID).
+- [ ] Danh sách cho phép của runtime Wails (quyết định số 7, Phase 2): trong bản build thử, log mọi lời gọi
+      `/wails/runtime` (object, method, có chia phần không; không log thân) trong một phiên dùng đủ tính năng trên cả
+      ba OS: sao chép và dán ở terminal, chat, file, diff; mở link ngoài; terminal; thông báo; lưu file; cửa sổ phụ;
+      Settings. Kết quả dự kiến chỉ gồm Clipboard `SetText`/`Text` và Browser `OpenURL`; mọi cặp khác phải được giải
+      thích (ai gọi, vì sao) trước khi thêm vào danh sách. Ghi luôn các đường dẫn `/wails/*` khác xuất hiện (Streams,
+      tệp runtime) để Phase 2 biết chỉ lọc đúng `/wails/runtime`.
+- [ ] Chia phần: sao chép một văn bản 600 KB (vượt ngưỡng 512 KB của runtime) và xác nhận runtime gửi phần 0 trước,
+      tuần tự, với `object` và `method` đứng trước `args` trong phần 0, trên cả ba OS (WebKitGTK có thể gửi thân rỗng
+      và đặt tham số vào query).
 - [ ] `WindowRuntimeReady` bắn cho cửa sổ phụ sau mỗi lần tải trang, và `ExecJS` vào cửa sổ đó chỉ chạy ở main
       frame của nó.
 - [ ] `SetURL` với URL tuyệt đối `wails://localhost/?machine=…#/s/…` (Windows `http://wails.localhost/…`) điều hướng

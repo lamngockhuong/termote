@@ -3,7 +3,7 @@ title: "Desktop app: Mở trong cửa sổ mới"
 description: "App desktop (Wails v3) mở một Máy, một file/diff, một tab/pane hoặc overview trong cửa sổ riêng do Go tạo, như PWA trên trình duyệt."
 status: pending
 priority: P2
-effort: "4d"
+effort: "4.5d"
 tags: [desktop, wails, pwa, security]
 created: 2026-12-04
 ---
@@ -22,7 +22,8 @@ có token proxy).
 Plan này cho phép app mở các cửa sổ đó, nhưng **chỉ Go tạo cửa sổ**: trang gọi `POST /desktop/window` (cần token,
 Origin như các route `/desktop/*` khác), Go kiểm tra link rồi tạo `WebviewWindow` của Wails với cùng quyền thiết
 bị, phím tắt và cách cấp token như cửa sổ chính. Webview vẫn không tự mở cửa sổ nào. Tiêu đề của mọi cửa sổ
-theo `document.title` của trang, báo cho Go qua `POST /desktop/title`.
+theo `document.title` của trang, báo cho Go qua `POST /desktop/title`. Proxy chỉ cho trang gọi những phương thức
+runtime Wails mà PWA dùng (Clipboard, Browser), nên trang không tự đổi tiêu đề hay đóng cửa sổ qua runtime.
 
 ## Kết quả mong muốn, ràng buộc, ngoài phạm vi
 
@@ -61,7 +62,7 @@ Chi tiết đã kiểm chứng trong Wails v3.1.0 (module cache):
 | # | Phase | Status |
 |---|-------|--------|
 | 1 | [Phase 1: Spike hành vi Wails trên ba OS](./phase-01-start.md) | Pending |
-| 2 | [Phase 2: Route /desktop/window, /desktop/title và kiểm tra link](./phase-02-window-route.md) | Pending |
+| 2 | [Phase 2: Route /desktop/window, /desktop/title, kiểm tra link và lọc runtime Wails](./phase-02-window-route.md) | Pending |
 | 3 | [Phase 3: Go quản lý nhiều cửa sổ](./phase-03-go-windows.md) | Pending |
 | 4 | [Phase 4: PWA bản desktop mở cửa sổ qua Go](./phase-04-pwa-desktop-windows.md) | Pending |
 | 5 | [Phase 5: Invariant, tài liệu và kiểm tra trên ba OS](./phase-05-docs-and-verification.md) | Pending |
@@ -103,7 +104,10 @@ làm song song sau khi Phase 2 chốt hình dạng request/response.
 10. Hộp thoại lưu file (`/desktop/save`) gắn vào cửa sổ đã gửi request.
 11. Bản web của PWA: `openInWindow`, `openMachineInWindow`, `openInMain` vẫn dùng `window.open`/`window.opener` như
     cũ (test vitest hiện có không đổi).
-12. `docs/security-invariants/desktop.md` cập nhật mục "Desktop windows and device permissions" và "Desktop proxy",
+12. `POST /wails/runtime` chỉ tới được Wails với Clipboard `SetText`/`Text`, Browser `OpenURL` (cộng những gì Phase 1
+    chứng minh là cần); `Window.SetTitle`, `Close`, `Hide` và mọi object khác nhận 403 `desktop_refused` ở mọi cửa sổ,
+    kể cả khi gửi qua query hay chia phần; sao chép văn bản lớn hơn 512 KB và mở link ngoài vẫn chạy.
+13. `docs/security-invariants/desktop.md` cập nhật mục "Desktop windows and device permissions" và "Desktop proxy",
     thêm mục "Desktop window titles", trong cùng thay đổi; `go test ./...` trong `desktop/`, vitest các file chạm tới, `tsc --noEmit`, `go vet` và
     biome đều qua.
 
@@ -120,12 +124,13 @@ làm song song sau khi Phase 2 chốt hình dạng request/response.
 | Cửa sổ phụ thiếu quyền hoặc phím tắt như cửa sổ chính (Wails cấp mọi quyền mặc định trên Windows) | Một hàm dựng `WebviewWindowOptions` chung cho mọi cửa sổ; test kiểm tra cửa sổ phụ có `windowPermissions()` |
 | Cửa sổ WebView2 tự mở vẫn xuất hiện | Không bỏ chặn nào ở `desktop-net.ts`; `window.open` vẫn trả `null` |
 | Tiêu đề chứa văn bản không tin cậy (tiêu đề pane do chương trình trong terminal hoặc agent đặt, tên file, tên tab của một Máy khác qua SSH) giả dạng giao diện hệ thống, chứa ký tự đổi chiều, hoặc dùng ký tự trống để đẩy tên app ra khỏi tiêu đề | Go lọc chặt hơn quy tắc tên của thông báo (thêm nhóm `Cf`, bộ chọn biến thể, ký tự trống, gộp dấu cách), cắt phần trang còn 80 ký tự và luôn tự thêm đuôi `" — Termote"`; tiêu đề chỉ đi vào API tiêu đề native, không vào JS hay HTML |
-| Trang đổi tiêu đề, đóng hoặc ẩn chính cửa sổ của nó qua runtime Wails (`/wails/runtime`, không cần token), bỏ qua bộ lọc tiêu đề | Đã có từ trước với cửa sổ chính; invariant ghi rõ; chặn hay không là câu hỏi mở số 1 |
+| Trang đổi tiêu đề, đóng hoặc ẩn chính cửa sổ của nó qua runtime Wails (`/wails/runtime`, không cần token), bỏ qua bộ lọc tiêu đề | Proxy chỉ cho `/wails/runtime` đi tiếp với cặp (object, method) trong danh sách cho phép, đọc đúng như Wails đọc (thân JSON, query khi thân rỗng, phần 0 của gửi chia phần), mặc định từ chối; danh sách ghim theo Wails 3.1.0 (quyết định số 7, Phase 2) |
+| Danh sách cho phép thiếu một lời gọi runtime mà app thật sự cần, làm hỏng một tính năng desktop | Phase 1 log mọi lời gọi trong một phiên dùng đủ tính năng trên ba OS; checklist Phase 5 thử sao chép lớn hơn 512 KB và mở link ngoài |
 | Một cửa sổ đổi tiêu đề của cửa sổ khác | Go chỉ đổi tiêu đề của cửa sổ có ID trong `x-wails-window-id` (Wails ghi đè, trang không đặt được), và chỉ khi đó là cửa sổ chính hoặc cửa sổ phụ Go đã tạo |
 | Script có token gọi `/desktop/title` liên tục | Chấp nhận: chỉ làm đổi tiêu đề của chính cửa sổ đó; Go bỏ qua tiêu đề trùng với tiêu đề hiện tại; trang chỉ gửi khi tiêu đề đổi, sau 250 ms không đổi thêm |
 | Một script ở main frame đã có token gọi route này | Chấp nhận, như các route `/desktop/*` khác: script đó đã dùng được proxy; route chỉ mở thêm trang của chính app |
 
-## Quyết định đã chốt (2026-12-04)
+## Quyết định đã chốt (2026-12-04; số 7 chốt sau red team)
 
 | # | Câu hỏi | Quyết định |
 |---|---|---|
@@ -135,6 +140,7 @@ làm song song sau khi Phase 2 chốt hình dạng request/response.
 | 4 | Tiêu đề cửa sổ | **Theo `document.title` của trang** (tab, file đang mở), qua route có token `POST /desktop/title`: cùng kiểm tra token, Origin, `Sec-Fetch-Site`; giới hạn độ dài; loại ký tự điều khiển, định dạng, vô hình và đổi chiều; chỉ đổi tiêu đề của chính cửa sổ gửi (`x-wails-window-id`). Cửa sổ chính dùng chung cơ chế (xem dưới) |
 | 5 | Click thông báo | Luôn mở ở cửa sổ chính |
 | 6 | Reload (Ctrl/Cmd+Shift+R) | Chỉ tải lại cửa sổ đang dùng; ở cửa sổ chính vẫn đưa về `/` và kiểm tra lại đích như hiện nay |
+| 7 | Runtime Wails (`/wails/runtime`) | **Chặn ở proxy ngay trong plan này** (sau red team, RT-15): chỉ để lại Clipboard `SetText`/`Text`, Browser `OpenURL`, Streams và những gì runtime cần; Phase 1 liệt kê chính xác; mọi lời gọi khác, kể cả object `Window`, nhận 403 |
 
 **Cửa sổ chính dùng chung cơ chế tiêu đề.** Hiện Go đặt tiêu đề cửa sổ chính là "Termote — <nhãn đích> (server
 <phiên bản>)" (`refresh()` trong `desktop/main.go`), còn `document.title` mà PWA đã tính sẵn (`pageTitle()` trong
@@ -171,7 +177,7 @@ trong mã nguồn repo và Wails v3.1.0 trước khi áp dụng.
 | RT-12 | Nhịp 250 ms trả `too_many_windows`: nhấp đúp hiện toast sai | Medium | Accept: mã `too_fast`, trang im lặng | Phase 2, 3, 4, 5 |
 | RT-13 | Giới hạn 2048 byte từ chối diff file đổi tên có đường dẫn dài | Medium | Accept: 3584 byte cho cả link | Phase 2, 5 |
 | RT-14 | Văn bản không tin cậy chiếm trọn tiêu đề (cắt mất "Termote"); `unsafeRune` bỏ sót ký tự trống | High | Accept: đuôi do Go thêm, lọc chặt hơn | Phase 2, 3, 5 |
-| RT-15 | Runtime Wails cho trang gọi `Window.SetTitle`/`Close`/`Hide` không cần token, bỏ qua bộ lọc | Medium | Accept phần invariant và spike; việc chặn ở proxy để người dùng chọn | Phase 1, 5, câu hỏi mở |
+| RT-15 | Runtime Wails cho trang gọi `Window.SetTitle`/`Close`/`Hide` không cần token, bỏ qua bộ lọc | Medium | Accept: chặn ở proxy bằng danh sách cho phép (quyết định số 7) | Phase 1, 2, 5 |
 
 ### Whole-Plan Consistency Sweep
 
@@ -184,11 +190,18 @@ trong mã nguồn repo và Wails v3.1.0 trước khi áp dụng.
   trong checklist, `main.go:166-169`, `windowSet` kèm tiêu đề, test 403 của `/desktop/window`, grep `pwa/dist`
 - Unresolved contradictions: 0
 
+### Cập nhật sau quyết định số 7 (2026-12-04)
+
+- Files reread: plan.md, cả năm phase
+- Decision deltas checked: 1 (chặn object không dùng của runtime Wails ở proxy, thay cho "ghi rõ giới hạn")
+- Reconciled stale references: 4 (câu hỏi mở số 1 đóng; dòng rủi ro runtime; RT-15 từ "để người dùng chọn" thành
+  Accept; Phase 1 bỏ mục kiểm `x-wails-window-name` trên cửa sổ đang đóng, vì object `Window` bị chặn nên mục đó
+  không còn ý nghĩa, thay bằng mục liệt kê lời gọi runtime và mục chia phần; Phase 5 bỏ câu "không phải đường duy
+  nhất" ở mục tiêu đề)
+- Unresolved contradictions: 0
+
 ## Câu hỏi còn mở
 
-1. Runtime Wails (RT-15): chặn ở proxy mọi lời gọi `/wails/runtime` tới object `Window` (và các object PWA không
-   dùng), chỉ để lại `Clipboard`, `Browser`, Streams và những gì runtime cần (Phase 1 liệt kê chính xác)? Đề xuất:
-   **có**, vì PWA không dùng các phương thức cửa sổ và chặn chúng làm cho invariant tiêu đề đúng hoàn toàn. Đây là
-   thay đổi ngoài phạm vi ban đầu (lỗ này đã có với cửa sổ chính từ trước), nên cần người dùng đồng ý.
+Không còn. Câu hỏi về runtime Wails đã chốt thành quyết định số 7 (chặn ở proxy).
 
 <!-- slug: desktop-multi-window -->

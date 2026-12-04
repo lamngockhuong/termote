@@ -41,9 +41,8 @@ trên từng OS theo một checklist.
         (trang không đặt được), và chỉ khi đó là cửa sổ phụ Go đã tạo;
       - đổi đích (cửa sổ phụ đóng **trước** khi proxy chuyển sang đích mới), trang offline, cập nhật app đóng cửa sổ
         phụ; đóng cửa sổ chính đóng tất cả, và một cửa sổ đang tạo dở khi đó tự đóng (bộ đếm `epoch`);
-      - cửa sổ phụ dùng chung token và quyền với cửa sổ chính; runtime Wails (`/wails/*`, chỉ kiểm `sameOrigin`, không
-        cần token) vẫn cho script trong main frame gọi các phương thức `Window` của chính cửa sổ nó (`SetTitle`,
-        `Close`, `Hide`…) [RT-15]: ghi rõ điều này, trừ khi người dùng chọn chặn chúng ở proxy (câu hỏi mở).
+      - cửa sổ phụ dùng chung token và quyền với cửa sổ chính; trang không đổi tiêu đề, đóng hay ẩn cửa sổ qua runtime
+        Wails, vì proxy chặn object `Window` ở `/wails/runtime` (mục Desktop proxy).
 - [ ] `desktop.md`, mục mới **Desktop window titles** (thêm tên vào danh sách của `README.md`): trang báo
       `document.title` qua `POST /desktop/title` (token, Origin, `Sec-Fetch-Site`, JSON, 2 KB); Go lọc chặt hơn quy tắc
       tên của thông báo (ký tự điều khiển, định dạng, vô hình, đổi chiều, bộ chọn biến thể, ký tự trống bị bỏ; mọi
@@ -51,10 +50,17 @@ trên từng OS theo một checklist.
       của phần trang, nên văn bản do trang, pane hay Máy khác đặt không đẩy được tên app ra khỏi tiêu đề [RT-14]; chỉ đặt tiêu đề của
       cửa sổ có ID trong `x-wails-window-id` (Wails ghi đè, trang không đặt được) khi đó là cửa sổ chính hoặc cửa sổ
       phụ Go đã tạo; nhãn đích do Go nối từ danh sách đích của nó; tiêu đề chỉ đi vào API tiêu đề native, không vào
-      JS hay HTML; trang offline và đổi đích đặt lại tiêu đề dự phòng; không log tiêu đề. Ghi rõ: đây là đường của
-      PWA, không phải đường duy nhất, vì runtime Wails cho trang gọi `Window.SetTitle` không qua bộ lọc (xem mục trên)
-      [RT-15].
-- [ ] `desktop.md`, mục **Desktop proxy**: thêm `window`, `window/main` và `title` vào danh sách route `/desktop/*` cần token.
+      JS hay HTML; trang offline và đổi đích đặt lại tiêu đề dự phòng; không log tiêu đề. Đây là đường **duy nhất**
+      trang đổi được tiêu đề: `Window.SetTitle` của runtime Wails bị proxy từ chối (mục Desktop proxy), và kênh native
+      `System.invoke` không có lệnh đổi tiêu đề.
+- [ ] `desktop.md`, mục **Desktop proxy**: thêm `window`, `window/main` và `title` vào danh sách route `/desktop/*` cần
+      token. Viết lại câu về `/wails/*`: ngoài `sameOrigin`, `POST /wails/runtime` chỉ đi tới Wails khi cặp (object,
+      method) nằm trong danh sách cho phép (Clipboard `SetText`/`Text`, Browser `OpenURL`, cộng những gì Phase 1 chứng
+      minh là cần), đọc đúng như Wails đọc: thân JSON, hoặc query khi thân rỗng, hai nguồn phải khớp; gửi chia phần
+      chỉ đi tiếp khi phần 0 được cho phép và chunk-id đã được ghi nhớ (tối đa 16, 60 s); mọi thứ khác 403
+      `desktop_refused`, mặc định đóng; danh sách ghim theo Wails và `@wailsio/runtime` 3.1.0 (test thất bại khi nâng
+      bản). Câu "No Wails service is bound: the page reaches Go only through these routes, Streams, and the clipboard and
+      browser-open calls" giữ nguyên và giờ được proxy bảo đảm thay vì chỉ dựa vào việc không bind service.
 - [ ] `desktop.md`, mục **Desktop notifications**: click mở ở cửa sổ chính (ghi rõ khi có nhiều cửa sổ).
 - [ ] `desktop.md`, mục **Desktop save**: hộp thoại gắn vào cửa sổ gửi request.
 - [ ] Checklist thủ công, chạy trên Windows, Linux (GNOME không tray và một desktop có tray) và macOS (hoặc ghi
@@ -89,6 +95,9 @@ trên từng OS theo một checklist.
             1 giây (thanh tiêu đề, thanh tác vụ hoặc Dock); có agent chờ thì có `●`; hai đích thì có nhãn đích ở cuối.
       - [ ] Tiêu đề có ký tự lạ: trong một pane chạy `printf '\033]2;A\u202eB\a'` (tiêu đề pane có ký tự đổi chiều)
             rồi mở pane đó: tiêu đề cửa sổ không có ký tự đổi chiều.
+      - [ ] Runtime Wails: trong DevTools (bản debug) của cửa sổ phụ và cửa sổ chính, gọi `Window.SetTitle('x')`,
+            `Window.Close()`, `Window.Hide()` của `@wailsio/runtime`: cả ba bị từ chối, cửa sổ không đổi. Sao chép một
+            đoạn lớn hơn 512 KB và dán lại: vẫn được. "Open link" ra trình duyệt hệ thống vẫn được.
       - [ ] Tiêu đề pane dài 200 ký tự toàn ký tự trống `U+2800` và chữ: tiêu đề cửa sổ vẫn kết thúc bằng
             `— Termote` [RT-14]. Phiên bản server chỉ còn ở menu.
 - [ ] Bản web: E2E hiện có về "Open in new window" vẫn qua trên CI (không chạy cả bộ E2E trên máy này).
