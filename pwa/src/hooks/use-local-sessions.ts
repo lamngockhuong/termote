@@ -37,7 +37,7 @@ import { setSelectionServer } from '../utils/pane-selection'
 import { adoptReviewDrafts, remapReviewDrafts } from '../utils/review-draft'
 import { uniqueNames } from '../utils/running-commands'
 import { autoTabName } from '../utils/tab-auto-name'
-import { newTabName, stripItems } from '../utils/tab-group'
+import { newTabName, splitTabGroup, stripItems } from '../utils/tab-group'
 import { zellijGroupId } from '../utils/zellij-group'
 import { renameActivityGroup } from './use-activity-log'
 import { hydrateDrafts } from './use-files'
@@ -237,7 +237,9 @@ function shiftSelection(sel: Selection, shift: PaneShift): Selection {
 
 // The tab shown once the tab on screen is closed, as a browser does: the
 // one after it in its group's tab bar (tab groups gathered, none collapsed),
-// else the one before it. None when it is its group's only tab.
+// else the one before it; a tab of a tab group keeps to it while it has
+// another tab, the one before its last one rather than the tab after the
+// group. None when it is its group's only tab.
 export function closeNeighbour(
   sessions: readonly Session[],
   closing: Session,
@@ -248,7 +250,14 @@ export function closeNeighbour(
     closing.id,
   ).flatMap((it) => (it.kind === 'tab' ? [it.session] : []))
   const at = tabs.indexOf(closing)
-  return tabs[at + 1] ?? tabs[at - 1]
+  const after = tabs[at + 1]
+  const before = tabs[at - 1]
+  const group = splitTabGroup(closing.name).group
+  // Gathered: the group's other tabs are next to it
+  const inGroup = (s: Session | undefined) =>
+    s !== undefined && splitTabGroup(s.name).group === group
+  if (group !== undefined && !inGroup(after) && inGroup(before)) return before
+  return after ?? before
 }
 
 // Point a tab at one of its panes.

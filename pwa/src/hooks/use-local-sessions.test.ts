@@ -3046,8 +3046,23 @@ describe('closeNeighbour', () => {
     // The bar shows a/x, a/y, b: the group where its first tab is
     const tabs = [s('1', 'a/x'), s('2', 'b'), s('3', 'a/y'), s('4', 'c', 'h')]
     expect(closeNeighbour(tabs, tabs[0])?.id).toBe('3')
-    expect(closeNeighbour(tabs, tabs[2])?.id).toBe('2')
+    // a/y, its group's last tab: a/x before it, not b after the group
+    expect(closeNeighbour(tabs, tabs[2])?.id).toBe('1')
     expect(closeNeighbour(tabs, tabs[1])?.id).toBe('3')
     expect(closeNeighbour(tabs, tabs[3])).toBeUndefined()
+  })
+
+  it('leaves a tab group only once it has no other tab', () => {
+    // The bar shows p, a/x, b/y, b/z
+    const tabs = [s('1', 'p'), s('2', 'a/x'), s('3', 'b/y'), s('4', 'b/z')]
+    // a's only tab: the tab after it, in the next group
+    expect(closeNeighbour(tabs, tabs[1])?.id).toBe('3')
+    // b's last tab, the bar's last: b/y before it
+    expect(closeNeighbour(tabs, tabs[3])?.id).toBe('3')
+    // A tab in no group: the tab after it, a group's or not
+    expect(closeNeighbour(tabs, tabs[0])?.id).toBe('2')
+    const mixed = [s('1', 'a/x'), s('2', 'a/y'), s('3', 'p'), s('4', 'q')]
+    expect(closeNeighbour(mixed, mixed[1])?.id).toBe('1')
+    expect(closeNeighbour(mixed, mixed[3])?.id).toBe('3')
   })
 })
