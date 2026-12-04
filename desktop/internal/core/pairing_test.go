@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -194,5 +195,86 @@ func TestServeSignin(t *testing.T) {
 	p.OnSignedIn = nil
 	if _, a, _ := post(`{"username":"admin","password":"pw"}`); !a.OK {
 		t.Fatalf("password: %+v", a)
+	}
+}
+
+// Automatic pairing from the sign-in screen: on a target's first run when
+// the page mounts, then only on the user's press; every success is kept.
+func TestServeSigninAuto(t *testing.T) {
+	p, h := newTestProxy(t, nil)
+	signedIn := 0
+	p.OnSignedIn = func() { signedIn++ }
+	post := func(body string) (int, signinAnswer) {
+		w := do(h, http.MethodPost, "/desktop/signin", strings.NewReader(body), withToken())
+		var a signinAnswer
+		_ = json.Unmarshal(w.Body.Bytes(), &a)
+		return w.Code, a
+	}
+	for _, body := range []string{`{"auto":true,"code":"X"}`, `{"auto":true,"username":"admin"}`, `{"user":true,"code":"X"}`, `{"user":true}`} {
+		if st, _ := post(body); st != 400 {
+			t.Fatalf("%s: %d", body, st)
+		}
+	}
+	if _, a := post(`{"auto":true}`); a.Error != "unreachable" {
+		t.Fatalf("no backend: %+v", a)
+	}
+	b := newFakeBackend(t, "serve")
+	p.SetBackend(b)
+	if _, a := post(`{"auto":true}`); a.Error != "failed" {
+		t.Fatalf("no pairer: %+v", a)
+	}
+	f := &fakeRunner{on: func([]string) ([]byte, error) { return pairAnswer(goodCode, "full", "native"), nil }}
+	p.AutoPair = NewAutoPairer(f.run)
+	p.AutoPair.gap, p.AutoPair.try = 0, 0
+	dir := t.TempDir()
+	p.Settings = NewSettingsStore(dir)
+	if st, a := post(`{"auto":true}`); st != 200 || !a.OK || signedIn != 1 || !p.Settings.SignedIn(b.Target) {
+		t.Fatalf("first run: %d %+v %d", st, a, signedIn)
+	}
+	// Signed in once: a mount no longer pairs, the user's press does.
+	if _, a := post(`{"auto":true}`); a.Error != "auto_signed_out" || a.Target != "This computer" || f.runs.Load() != 1 {
+		t.Fatalf("after a sign-out: %+v", a)
+	}
+	if _, a := post(`{"auto":true,"user":true}`); !a.OK || f.runs.Load() != 2 || signedIn != 2 {
+		t.Fatalf("the user's press: %+v", a)
+	}
+	// A manual sign-in is kept too; a store that cannot write is logged.
+	p2, h2 := newTestProxy(t, newFakeBackend(t, "serve"))
+	p2.Settings = NewSettingsStore(filepath.Join(dir, "settings.json", "x"))
+	w := do(h2, http.MethodPost, "/desktop/signin", strings.NewReader(`{"code":"GOOD"}`), withToken())
+	if !strings.Contains(w.Body.String(), `"ok":true`) {
+		t.Fatalf("manual: %s", w.Body)
+	}
+}
+
+func TestSettingsStore(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "cfg")
+	s := NewSettingsStore(dir)
+	local, wsl := NativeTarget(""), WSLTarget("Ubuntu")
+	if s.SignedIn(local) || s.Load().Target != "" {
+		t.Fatal("fresh")
+	}
+	if err := s.SetTarget(wsl.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.MarkSignedIn(wsl); err != nil || s.MarkSignedIn(wsl) != nil {
+		t.Fatal(err)
+	}
+	if got := s.Load(); got.Target != wsl.ID || !slices.Equal(got.SignedIn, []string{wsl.ID}) {
+		t.Fatalf("%+v", got)
+	}
+	// Choosing a target keeps what was signed in to.
+	_ = s.SetTarget(local.ID)
+	if !s.SignedIn(wsl) || s.SignedIn(local) {
+		t.Fatal("kept")
+	}
+	// A cookie file of an earlier version counts as signed in; a sign-in
+	// still keeps it in the settings (the cookie file may go).
+	_ = os.WriteFile(CookiePath(dir, local), []byte("[]"), 0o600)
+	if !s.SignedIn(local) {
+		t.Fatal("cookie file")
+	}
+	if err := s.MarkSignedIn(local); err != nil || !slices.Equal(s.Load().SignedIn, []string{wsl.ID, local.ID}) {
+		t.Fatalf("kept with a cookie file: %v %+v", err, s.Load())
 	}
 }

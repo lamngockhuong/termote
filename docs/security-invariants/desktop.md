@@ -39,10 +39,34 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   camera, the microphone and the location without asking, on every OS (Wails would grant every kind on
   Windows, and media capture on Linux, to any document of the window); clipboard reads and notifications
   are allowed as before; any other kind asks.
-- **Desktop device cookie** (`desktop/internal/core/pairing.go`): the app signs in through the server's
-  own `/pair` (a code from `termote pair --role full --name Desktop --expires never`) or `/login`, posted by
-  Go from `POST /desktop/signin` (JSON, 4 KB limit, token required); the password is never logged or
-  stored. Every `Set-Cookie` the server answers, there or through the proxy, is taken by Go and removed
+- **Desktop device cookie** (`desktop/internal/core/pairing.go`, `autopair.go`, `targets.go`): the app signs
+  in through the server's own `/pair` (a code from `termote pair --role full --name Desktop --expires never`)
+  or `/login`, posted by Go from `POST /desktop/signin` (JSON, 4 KB limit, token required); the password is
+  never logged or stored. `{"auto": true}` (with neither `code` nor `username`, else 400; `user` only with
+  `auto`) has Go pair the app itself: it runs the target's `termote pair --json --role full --name Desktop
+  --expires never` (60 s, an answer over 4 KB refused) and redeems the code on `/pair` like a typed one,
+  only when the answer parses, the code is `^[0-9A-Z]{5}-[0-9A-Z]{5}$`, `role` is `full` and `target` is
+  `native` (a container's code never redeems on the server `desktop-link` reaches). On 2.38.x only, whose
+  CLI refuses `--json`, it runs the same command without it, only when `status --json` names a service
+  (`supervisor`, so `pair` does not pick the container), and takes the one code on the one `Code:` line
+  saying `full access` (ANSI stripped). The code lives in Go's memory only: never logged, never in an argv,
+  never sent to the webview, never written. It runs on a target's **first run only**: once the app signed
+  in there (kept as `signedIn` in `settings.json` after any success, never cleared; a cookie file of the
+  target from an earlier version counts too), a page's `{"auto": true}` answers `auto_signed_out` and runs
+  nothing, and only `{"auto": true, "user": true}`, the page's "Pair automatically" button, pairs again,
+  so Log out, a revoke or a new password keeps its effect until the user asks. A script of the main frame
+  holds the token and could send `user: true` too; accepted, since it can already use the proxy, and any
+  process of the user can run `termote pair` (see agents.md). Per target and launch: one attempt in
+  flight (a second request waits for its answer), a code minted at most once per 30 s and 3 times (the
+  user's press restarts the count once; a failure that minted nothing does not count), an attempt started at most once per 2 s, minted or
+  not (a CLI that fails fast must not start a process per request): within a gap `auto_wait`, past
+  the count `auto_limit` (until the app restarts). A request of another backend of the same target (switched
+  away and back during an attempt) gets `auto_wait` rather than the previous backend's answer. The app never revokes a device itself: a code carries no device id, and a revoke cascades
+  to the devices that one paired; `termote devices` lists each `Desktop` record. Failures answer a fixed
+  reason (`auto_signed_out`, `auto_old`, `auto_refused` with the CLI's first stderr line, control
+  characters removed, at most 200 characters, `auto_container`, `auto_wait`, `auto_limit`, `auto_too_many_devices`,
+  `auto_too_many_codes`, `unreachable`, `failed`) and the target's label; the page shows it as text above
+  the manual form. Every `Set-Cookie` the server answers, there or through the proxy, is taken by Go and removed
   from the response, so the webview never holds a session or device cookie; the proxy also strips any
   cookie the page sends. The cookies are kept per target in `<user config dir>/termote-desktop/
   cookies-<target>.json` (on Windows `%LocalAppData%`, never the roaming `%AppData%`, and the file takes
@@ -88,7 +112,13 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   Homebrew puts it; inside WSL through `wsl.exe -d <distro> --exec /bin/sh -lc 'exec termote "$@"'`, the
   arguments passed as `$@`, never through the shell's parsing). Distro names come from the registry or
   `wsl.exe -l -q` and must match `[A-Za-z0-9._-]{1,64}` without a leading `-`. It runs `desktop-link`,
-  `status --json` and `restart --web`/`--web=false` only (never `start`, which would register the service
-  again with the app's environment: a login shell or `wsl.exe` lacks the user's PATH), without a console
-  window; a server without `restart --web` gets a message to update termote; a refusal of the CLI
-  changes nothing and is shown as the CLI wrote it. The app never opens a listening socket of its own.
+  `status --json`, `restart --web`/`--web=false` and `pair --json --role full --name Desktop --expires
+  never` (on 2.38.x the same without `--json`; see Desktop device cookie) only (never `start`, which would
+  register the service again with the app's environment: a login shell or `wsl.exe` lacks the user's PATH),
+  without a console window; a server without `restart --web` gets a message to update termote; a refusal of
+  the CLI changes nothing and is shown as the CLI wrote it. A termote older than 2.38.0 prints its help on
+  stdout before refusing `desktop-link`: the link reads the first stdout line, and `Termote vX.Y.Z -` below
+  2.38.0 makes the offline page name it as too old with its version (the process reads to its end and exits
+  on its own; after 3 s it is killed and the pipe closed), telling `termote update` (and
+  `brew upgrade termote && termote restart`), or below 1.10.0, whose `update` checks no signature, the
+  installer; every value in the page is HTML-escaped. The app never opens a listening socket of its own.

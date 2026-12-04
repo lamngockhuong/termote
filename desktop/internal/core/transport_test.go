@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -212,4 +213,63 @@ func TestLinkKillsAProcessThatStays(t *testing.T) {
 		t.Fatal("slow close")
 	}
 	time.Sleep(300 * time.Millisecond)
+}
+
+// A termote without desktop-link prints its help on stdout, then refuses:
+// the link names it as too old, with its version, and lets it end.
+func TestLinkOldTermote(t *testing.T) {
+	link := NewLink(fakeLinkArgv(t), fakeLinkEnvFor("old"))
+	defer link.Close()
+	err := link.Check(context.Background())
+	var le *LinkError
+	if !errors.As(err, &le) || !le.Old || le.Version != "2.37.0" || le.Missing {
+		t.Fatalf("old: %v %+v", err, le)
+	}
+	if !strings.Contains(le.Error(), "2.37.0 is older than 2.38.0") {
+		t.Fatalf("Error() %q", le.Error())
+	}
+	// A newer termote whose link did not start is not called old (its
+	// stderr may come after the kill, so the message is not checked).
+	link2 := NewLink(fakeLinkArgv(t), fakeLinkEnvFor("old-newer"))
+	defer link2.Close()
+	if err := link2.Check(context.Background()); !errors.As(err, &le) || le.Old {
+		t.Fatalf("newer: %v %+v", err, le)
+	}
+}
+
+// letEnd kills a process that does not end on its own.
+func TestLinkLetEndKills(t *testing.T) {
+	cmd := exec.Command(fakeLinkArgv(t)[0], fakeLinkArgv(t)[1:]...)
+	cmd.Env = fakeLinkEnvFor("silent")
+	out, _ := cmd.StdoutPipe()
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	l := &Link{stopWait: 50 * time.Millisecond}
+	start := time.Now()
+	l.letEnd(cmd, out, out)
+	if cmd.ProcessState == nil || time.Since(start) > 10*time.Second {
+		t.Fatal("not ended")
+	}
+}
+
+func TestOldTermote(t *testing.T) {
+	for line, want := range map[string]string{
+		"Termote v2.37.0 - Terminal + Remote\n":    "2.37.0",
+		"Termote v1.0.0 - Terminal + Remote":       "1.0.0",
+		"Termote v2.38.0-rc.1 - Terminal + Remote": "2.38.0-rc.1",
+		"Termote v2.38.0 - Terminal + Remote":      "",
+		"Termote v10.0.0 - Terminal + Remote":      "",
+		"Termote v2.3 - Terminal + Remote":         "",
+		"termote v2.0.0 - x":                       "",
+		"hello":                                    "",
+	} {
+		got, ok := oldTermote(line)
+		if got != want || ok != (want != "") {
+			t.Errorf("oldTermote(%q) = %q %v", line, got, ok)
+		}
+	}
+	if !versionBefore("1.9.9", "1.10.0") || versionBefore("1.10.0", "1.10.0") || !versionBefore("1.10.0-beta", "1.10.0") || versionBefore("2.0.0", "1.10.0") {
+		t.Fatal("versionBefore")
+	}
 }

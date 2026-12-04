@@ -8,6 +8,8 @@ import (
 	"io/fs"
 	"net"
 	"os/exec"
+	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -32,20 +34,58 @@ const linkGreeting = "TERMOTE-DESKTOP 1 "
 // to another target).
 var ErrLinkClosed = errors.New("the link to termote was closed")
 
+// linkFirstVersion is the first termote with desktop-link.
+const linkFirstVersion = "2.38.0"
+
+// helpLineRe is the first line of termote's help, which a termote without
+// desktop-link prints on stdout before refusing the unknown command.
+var helpLineRe = regexp.MustCompile(`^Termote v([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?) - `)
+
 // LinkError tells why the link could not start: Missing when no termote
-// command could be run, else Message, the first line the command wrote to
-// stderr (it names what is wrong: no termote set up there, or no server
-// running), or what went wrong reading its greeting.
+// command could be run, Old (with its Version) when that termote predates
+// desktop-link, else Message, the first line the command wrote to stderr
+// (it names what is wrong: no termote set up there, or no server running),
+// or what went wrong reading its greeting.
 type LinkError struct {
 	Missing bool
+	Old     bool
+	Version string
 	Message string
 }
 
 func (e *LinkError) Error() string {
-	if e.Missing {
+	switch {
+	case e.Missing:
 		return "termote is not installed: " + e.Message
+	case e.Old:
+		return "termote " + e.Version + " is older than " + linkFirstVersion + ", which the desktop app needs"
 	}
 	return e.Message
+}
+
+// oldTermote is the version named by line, termote's help heading, when it
+// is older than linkFirstVersion.
+func oldTermote(line string) (string, bool) {
+	m := helpLineRe.FindStringSubmatch(line)
+	if m == nil || !versionBefore(m[1], linkFirstVersion) {
+		return "", false
+	}
+	return m[1], true
+}
+
+// versionBefore reports whether version a comes before release b (both
+// X.Y.Z; a pre-release of b comes before it).
+func versionBefore(a, b string) bool {
+	core, pre, _ := strings.Cut(a, "-")
+	x, y := strings.Split(core, "."), strings.Split(b, ".")
+	for i := range 3 {
+		n, _ := strconv.Atoi(x[i])
+		m, _ := strconv.Atoi(y[i])
+		if n != m {
+			return n < m
+		}
+	}
+	return pre != ""
 }
 
 // Link is the desktop-link process of one target, started on the first
@@ -207,6 +247,10 @@ func (l *Link) spawn(ctx context.Context) (*yamux.Session, string, error) {
 		return fail(ctx.Err().Error())
 	}
 	if g.err != nil || !strings.HasPrefix(g.line, linkGreeting) {
+		if v, ok := oldTermote(g.line); ok {
+			l.letEnd(cmd, stdout, br)
+			return nil, "", &LinkError{Old: true, Version: v}
+		}
 		return fail("termote desktop-link did not start")
 	}
 	version := strings.TrimSpace(strings.TrimPrefix(g.line, linkGreeting))
@@ -234,6 +278,32 @@ func (l *Link) spawn(ctx context.Context) (*yamux.Session, string, error) {
 		}
 	}()
 	return sess, version, nil
+}
+
+// letEnd lets a termote that refused desktop-link end on its own: what it
+// still prints is read and dropped, so it never blocks on a full pipe, and it
+// is killed only when it has not ended within stopWait.
+func (l *Link) letEnd(cmd *exec.Cmd, stdout io.ReadCloser, br io.Reader) {
+	drained := make(chan struct{})
+	go func() {
+		_, _ = io.Copy(io.Discard, io.LimitReader(br, 1<<20))
+		close(drained)
+	}()
+	exited := make(chan struct{})
+	go func() {
+		<-drained
+		_ = cmd.Wait()
+		close(exited)
+	}()
+	select {
+	case <-exited:
+	case <-time.After(l.stopWait):
+		_ = cmd.Process.Kill()
+		// A process it started may still hold the pipe open: closing
+		// our end ends the read.
+		stdout.Close()
+		<-exited
+	}
 }
 
 // linkConfig is yamux's default with its log silenced: a session that ends

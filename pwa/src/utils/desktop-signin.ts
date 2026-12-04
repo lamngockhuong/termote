@@ -7,7 +7,8 @@
 
 export const SIGNIN_PATH = '/desktop/signin'
 
-// What the user runs on the target to get a code for the app
+// What the user runs on the target to get a code for the app, when it
+// cannot pair itself
 export const PAIR_COMMAND =
   'termote pair --role full --name Desktop --expires never'
 
@@ -32,6 +33,86 @@ export type SignInRequest =
   | { code: string }
   | { username: string; password: string }
 
+// Why the app could not pair itself: it was signed out of a target it had
+// signed in to (only the user's press pairs it again), the target's termote
+// is too old or refused (message: what it said), the code would be the
+// container's, a moment to wait (auto_wait) or no tries left in this launch
+// (auto_limit), the server's lists are full,
+// or any reason of a typed code
+export type AutoSignInError =
+  | 'auto_signed_out'
+  | 'auto_old'
+  | 'auto_refused'
+  | 'auto_container'
+  | 'auto_wait'
+  | 'auto_limit'
+  | 'auto_too_many_devices'
+  | 'auto_too_many_codes'
+  | SignInError
+
+const AUTO_ERRORS: readonly AutoSignInError[] = [
+  'auto_signed_out',
+  'auto_old',
+  'auto_refused',
+  'auto_container',
+  'auto_wait',
+  'auto_limit',
+  'auto_too_many_devices',
+  'auto_too_many_codes',
+  ...ERRORS,
+]
+
+// Whether e is a reason a typed code or password gets too
+export function isSignInError(e: AutoSignInError): e is SignInError {
+  return ERRORS.includes(e as SignInError)
+}
+
+export interface AutoSignInFailure {
+  error: AutoSignInError
+  // What the target's termote said (auto_refused)
+  message?: string
+  // The target's name
+  target?: string
+}
+
+// The answer of SIGNIN_PATH, unchecked
+interface SignInAnswer {
+  ok?: unknown
+  error?: unknown
+  message?: unknown
+  target?: unknown
+}
+
+async function postSignIn(body: unknown): Promise<SignInAnswer | null> {
+  const res = await fetch(SIGNIN_PATH, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  if (!res.ok) return null
+  return res.json().catch(() => null)
+}
+
+// Has the app pair itself with the target: null when it is signed in, else
+// why not. user marks the user's press of "Pair automatically"
+export async function desktopAutoSignIn(
+  user: boolean,
+): Promise<AutoSignInFailure | null> {
+  let data: SignInAnswer | null
+  try {
+    data = await postSignIn(user ? { auto: true, user: true } : { auto: true })
+  } catch {
+    return { error: 'unreachable' }
+  }
+  if (data?.ok === true) return null
+  const err = data?.error as AutoSignInError
+  return {
+    error: AUTO_ERRORS.includes(err) ? err : 'failed',
+    message: typeof data?.message === 'string' ? data.message : undefined,
+    target: typeof data?.target === 'string' ? data.target : undefined,
+  }
+}
+
 // Whether path is a page the app shows its sign-in screen on
 export function isSignInPage(path: string): boolean {
   return path === '/login' || path === '/pair'
@@ -41,21 +122,12 @@ export function isSignInPage(path: string): boolean {
 export async function desktopSignIn(
   req: SignInRequest,
 ): Promise<SignInError | null> {
-  let res: Response
+  let data: SignInAnswer | null
   try {
-    res = await fetch(SIGNIN_PATH, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(req),
-    })
+    data = await postSignIn(req)
   } catch {
     return 'unreachable'
   }
-  if (!res.ok) return 'failed'
-  const data = (await res.json().catch(() => null)) as {
-    ok?: unknown
-    error?: unknown
-  } | null
   if (data?.ok === true) return null
   const err = data?.error
   return ERRORS.includes(err as SignInError) ? (err as SignInError) : 'failed'

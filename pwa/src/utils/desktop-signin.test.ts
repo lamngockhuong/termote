@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  desktopAutoSignIn,
   desktopSignIn,
+  isSignInError,
   isSignInPage,
   SIGNIN_PATH,
   signInNext,
@@ -69,6 +71,53 @@ describe('desktopSignIn', () => {
   it('says unreachable when the request fails', async () => {
     answer(new TypeError('network'))
     expect(await desktopSignIn({ code: 'x' })).toBe('unreachable')
+  })
+})
+
+describe('desktopAutoSignIn', () => {
+  it("asks the app to pair itself, marking the user's press", async () => {
+    const fetchMock = answer(json({ ok: true }))
+    expect(await desktopAutoSignIn(false)).toBeNull()
+    expect((fetchMock.mock.calls[0] as unknown[])[1]).toEqual(
+      expect.objectContaining({ body: '{"auto":true}' }),
+    )
+    answer(json({ ok: true }))
+    await desktopAutoSignIn(true)
+    expect((vi.mocked(fetch).mock.calls[0][1] as RequestInit).body).toBe(
+      '{"auto":true,"user":true}',
+    )
+  })
+
+  it('passes on why, with what the CLI said and the target', async () => {
+    answer(
+      json({
+        ok: false,
+        error: 'auto_refused',
+        message: 'no server',
+        target: 'This computer',
+      }),
+    )
+    expect(await desktopAutoSignIn(false)).toEqual({
+      error: 'auto_refused',
+      message: 'no server',
+      target: 'This computer',
+    })
+    answer(json({ ok: false, error: 'wrong', message: 1 }))
+    expect(await desktopAutoSignIn(false)).toEqual({ error: 'wrong' })
+  })
+
+  it('reads anything else as failed, and a failed request as unreachable', async () => {
+    answer(json({ ok: false, error: 'strange' }))
+    expect(await desktopAutoSignIn(false)).toEqual({ error: 'failed' })
+    answer(json({ error: 'bad request' }, 400))
+    expect(await desktopAutoSignIn(false)).toEqual({ error: 'failed' })
+    answer(new TypeError('network'))
+    expect(await desktopAutoSignIn(true)).toEqual({ error: 'unreachable' })
+  })
+
+  it('tells sign-in reasons from automatic ones', () => {
+    expect(isSignInError('wrong')).toBe(true)
+    expect(isSignInError('auto_limit')).toBe(false)
   })
 })
 

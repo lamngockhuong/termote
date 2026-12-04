@@ -232,6 +232,18 @@ func TestProxyOfflinePages(t *testing.T) {
 		!strings.Contains(body, "install.sh") || strings.Contains(body, "termote said") {
 		t.Fatalf("missing: %s", body)
 	}
+	p.Offline = func() OfflineInfo { return OfflineInfo{Target: "This computer", Old: true, Version: "2.37.0"} }
+	if body := do(h, http.MethodGet, "/desktop/offline", nil, nil).Body.String(); !strings.Contains(body, "(v2.37.0) is older than 2.38.0") ||
+		!strings.Contains(body, "<pre>termote update</pre>") || !strings.Contains(body, "brew upgrade termote &amp;&amp; termote restart") ||
+		strings.Contains(body, "install.sh") || strings.Contains(body, "not running") {
+		t.Fatalf("old: %s", body)
+	}
+	// Before 1.10.0, its own update checks no signature: the installer.
+	p.Offline = func() OfflineInfo { return OfflineInfo{Target: "This computer", Old: true, Version: "1.9.0"} }
+	if body := do(h, http.MethodGet, "/desktop/offline", nil, nil).Body.String(); !strings.Contains(body, "install.sh") ||
+		strings.Contains(body, "termote update") {
+		t.Fatalf("old before 1.10.0: %s", body)
+	}
 	if w := do(h, http.MethodPost, "/desktop/offline", nil, nil); w.Code != 405 {
 		t.Fatalf("POST: %d", w.Code)
 	}

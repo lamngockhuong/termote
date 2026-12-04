@@ -109,17 +109,22 @@ kiểm tra trước khi mở:
 
 ## Đăng nhập
 
-Ứng dụng đăng nhập như một [thiết bị đã ghép](/vi/usage/devices/), mỗi server một lần:
+Ứng dụng tự đăng nhập như một [thiết bị đã ghép](/vi/usage/devices/), mỗi server một lần:
 
 <Steps>
 1. Khởi động server, bật hay tắt cổng web đều được (xem [Truy cập web](#truy-cập-web)), ví dụ
    `termote start --web=false`.
-2. Tạo mã cho ứng dụng: `termote pair --role full --name Desktop --expires never`.
-
-3. Gõ mã vào trang đăng nhập của ứng dụng (hoặc đăng nhập bằng mật khẩu). Ứng dụng giữ thiết bị này trong
-   thư mục cấu hình của nó, chỉ người dùng của bạn đọc được. Muốn đăng xuất nó thì chạy
-   `termote devices revoke <id>`.
+2. Mở ứng dụng. Lần đầu chạy với server đó, ứng dụng tự chạy `termote pair` của chính server rồi đăng nhập,
+   không cần gõ mã. Ứng dụng giữ thiết bị này trong thư mục cấu hình của nó, chỉ người dùng của bạn đọc được;
+   `termote devices` liệt kê nó với tên `Desktop`, còn `termote devices revoke <id>` đăng xuất nó.
 </Steps>
+
+Sau khi bạn đăng xuất hoặc thu hồi thiết bị, ứng dụng không tự ghép cặp lại: trang đăng nhập báo điều đó và có
+nút **Ghép cặp tự động**. Khi tự ghép cặp không được, trang nói lý do và hiện biểu mẫu thủ công: gõ mã từ
+`termote pair --role full --name Desktop --expires never`, hoặc đăng nhập bằng mật khẩu.
+
+Termote cũ hơn 2.38.0 không phục vụ được ứng dụng: ứng dụng báo phiên bản của nó và chỉ cách cập nhật
+(`termote update`, hoặc `brew upgrade termote && termote restart` nếu cài bằng Homebrew).
 
 Ứng dụng tìm `termote` trên `PATH`, sau đó ở chỗ bộ cài hoặc Homebrew đặt nó. Muốn dùng một tệp chạy khác, đặt
 đường dẫn của nó vào `TERMOTE_DESKTOP_TERMOTE` trước khi mở ứng dụng. Khi server chưa chạy, ứng dụng chỉ
