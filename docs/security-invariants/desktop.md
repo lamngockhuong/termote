@@ -53,10 +53,11 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   (`device_name.go`): the computer's host name is untrusted, cut at its first dot, stripped of invalid
   UTF-8, control and format characters, trimmed and bounded so the whole name stays within the server's 64
   bytes, plain `Desktop` when nothing is left; it is one argv element (never a shell; inside WSL the
-  script's `"$@"`), not secret, and a CLI refusing it (a refusal naming `--name`) gets the same command once
-  more with plain `Desktop`, so the name never keeps the app from pairing; nothing else of the argv
-  changes. It redeems the code on `/pair` like a typed one, only when the answer parses, the code is `^[0-9A-Z]{5}-[0-9A-Z]{5}$`, `role` is `full` and `target` is
-  `native` (a container's code never redeems on the server `desktop-link` reaches). On 2.38.x only, whose
+  script's `"$@"`), not secret, and a CLI refusing it (`--name must be ...`, or `pair takes no
+  arguments` should the name ever be split) gets the same command once more with plain `Desktop`, so the
+  name never keeps the app from pairing; nothing else of the argv changes. It redeems the code on `/pair`
+  like a typed one, only when the answer parses, the code is `^[0-9A-Z]{5}-[0-9A-Z]{5}$`, `role` is
+  `full` and `target` is `native` (a container's code never redeems on the server `desktop-link` reaches). On 2.38.x only, whose
   CLI refuses `--json`, it runs the same command without it, only when `status --json` names a service
   (`supervisor`, so `pair` does not pick the container), and takes the one code on the one `Code:` line
   saying `full access` (ANSI stripped). The code lives in Go's memory only: never logged, never in an argv,

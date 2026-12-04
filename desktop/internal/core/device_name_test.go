@@ -82,6 +82,17 @@ func TestAutoPairNameFallback(t *testing.T) {
 		t.Fatalf("both refused: %+v ran %q", ans, f.ran)
 	}
 
+	// The name split into arguments by whatever ran the CLI: the same.
+	f = &fakeRunner{on: func(argv []string) ([]byte, error) {
+		if has(argv, "Desktop (studio)") {
+			return nil, refused("pair takes no arguments (name the device with --name)")
+		}
+		return pairAnswer(goodCode, "full", "native"), nil
+	}}
+	if ans, _ := autoPair(context.Background(), f.run, b); !ans.OK || len(f.ran) != 2 {
+		t.Fatalf("split name: %+v ran %q", ans, f.ran)
+	}
+
 	// Another refusal is not about the name: one run.
 	f = &fakeRunner{on: func([]string) ([]byte, error) { return nil, refused("too many pairing codes waiting") }}
 	if ans, _ := autoPair(context.Background(), f.run, b); ans.Error != "auto_too_many_codes" || len(f.ran) != 1 {

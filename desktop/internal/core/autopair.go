@@ -200,10 +200,12 @@ func runPairNamed(ctx context.Context, run Runner, b *Backend, args func(string)
 	return out, err
 }
 
-// nameRefused reports the CLI refusing the value of --name.
+// nameRefused reports the CLI refusing the value of --name (its message
+// since 1.20.0), or the name split into arguments ("pair takes no
+// arguments (name the device with --name)"), should an argv ever be.
 func nameRefused(err error) bool {
 	var ce *CommandError
-	return errors.As(err, &ce) && strings.Contains(ce.Message, "--name")
+	return errors.As(err, &ce) && (strings.HasPrefix(ce.Message, "--name must be") || strings.Contains(ce.Message, "name the device with --name"))
 }
 
 // parsePairJSON reads `termote pair --json`: the code, when it is a full

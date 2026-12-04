@@ -116,8 +116,10 @@ func TestWritePrivateErrors(t *testing.T) {
 }
 
 func TestSignin(t *testing.T) {
-	// The fake server (another process) refuses a code without this
-	// computer's device name.
+	// The fake server (another process) refuses a code without the app's
+	// device name, named after the computer.
+	stubHostname(t, "studio.local", nil)
+	t.Setenv(fakePairNameEnv, "Desktop (studio)")
 	b := newFakeBackend(t, "serve")
 	ctx := context.Background()
 	for _, tc := range []struct {
