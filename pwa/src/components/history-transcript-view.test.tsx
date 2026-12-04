@@ -78,8 +78,18 @@ describe('HistoryTranscriptView', () => {
     HTMLDialogElement.prototype.close = vi.fn()
     replies.push(() => json(200, { entries: [withImage()], reset: true }))
     const { unmount } = view('opencode', 'ses_old')
-    fireEvent.click(await screen.findByRole('button', { name: '[image]' }))
-    expect((await screen.findByAltText('Image')).getAttribute('src')).toContain(
+    const chip = await screen.findByRole('button', { name: '[image]' })
+    // The viewer reads the image with fetch and shows it as a blob: URL
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+    replies.push(() => new Response(png))
+    URL.createObjectURL = vi.fn(() => 'blob:read')
+    URL.revokeObjectURL = vi.fn()
+    fireEvent.click(chip)
+    expect(await screen.findByAltText('Image')).toHaveAttribute(
+      'src',
+      'blob:read',
+    )
+    expect(vi.mocked(fetch).mock.calls.at(-1)?.[0]).toContain(
       '/agent/image?src=ref.sig',
     )
     unmount()
