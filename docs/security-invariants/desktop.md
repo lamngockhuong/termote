@@ -150,7 +150,7 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   `/desktop/update`, whose own reload (`1;url=/desktop/update`) starts nothing; after Cancel, `POST` is 200
   `{"started":false}` (the PWA stays where it was) and `start=1` is 303 to `/`. The wait changes no state. It runs the target's
   `termote update`; on its Homebrew refusal a second native dialog, then `brew upgrade termote` and
-  `termote restart` by absolute path from the prefix of the termote it runs (`<prefix>/Cellar/termote/<v>/
+  `termote restart` by absolute path from the prefix of the Termote it runs (`<prefix>/Cellar/termote/<v>/
   bin/termote` or `<prefix>/opt/termote/bin/termote`, `<prefix>/bin/brew` must exist; inside WSL by name
   through the login shell). It never kills what it runs (killing `update` after it switched `current`
   would skip its rollback): past 10 min the page says it is still running. The run's stdout and stderr are
@@ -160,5 +160,5 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   started. After a successful run, and when the event feed connects again and the server reports another
   version that holds for two reads 5 s apart (an update that rolls back changes it twice), the app starts
   its link again under the link's start lock. A server whose `apiVersion` differs from the page's makes the
-  desktop page open `/desktop/app-old` (the app is older than termote there; `?termote=older` when the
-  server's is the older API: termote needs the update) instead of reloading the same embedded page.
+  desktop page open `/desktop/app-old` (the app is older than Termote there; `?termote=older` when the
+  server's is the older API: Termote needs the update) instead of reloading the same embedded page.

@@ -10,11 +10,11 @@ import (
 	"time"
 )
 
-// The app learns of a newer termote release from the target itself:
+// The app learns of a newer Termote release from the target itself:
 // `termote update --check --json` there, which applies update's own rules
 // (the newest published stable release, never an older or unsigned one
 // without a pin) and names how that install updates. The app never asks
-// GitHub. A termote from before the flag (2.38.x) is reported as too old to
+// GitHub. A Termote from before the flag (2.38.x) is reported as too old to
 // check; one before 2.38.0 never gets here (the old-termote page).
 
 const (
@@ -46,7 +46,7 @@ var updateCommands = map[string]bool{
 
 // ReleaseInfo is what /desktop/update-check answers: the target's version,
 // the newest release it would update to, its install kind and the command
-// that updates it; TooOld for a termote without the check, Failed when it
+// that updates it; TooOld for a Termote without the check, Failed when it
 // could not tell.
 type ReleaseInfo struct {
 	Current         string `json:"current,omitempty"`
@@ -137,7 +137,7 @@ func (r *ReleaseChecker) Check(ctx context.Context, t Target, force bool) Releas
 	return info
 }
 
-// Forget drops the kept answer of t: its termote was just updated. A check
+// Forget drops the kept answer of t: its Termote was just updated. A check
 // in flight still answers the requests waiting for it, and is not kept.
 func (r *ReleaseChecker) Forget(t Target) {
 	r.mu.Lock()

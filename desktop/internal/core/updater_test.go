@@ -108,7 +108,7 @@ func TestUpdaterRunsUpdate(t *testing.T) {
 		t.Fatal("not ok")
 	}
 	st := u.Status(tg)
-	if st.State != UpdateDone || st.Message != "termote on This computer now runs v2.40.0." ||
+	if st.State != UpdateDone || st.Message != "Termote on This computer now runs v2.40.0." ||
 		!reflect.DeepEqual(st.Lines, []string{"[INFO] Checking for updates...", "[INFO] Updating v2.37.0 -> v2.40.0"}) {
 		t.Fatalf("done: %+v", st)
 	}
@@ -145,7 +145,7 @@ func TestUpdaterDoneSameVersion(t *testing.T) {
 	u.Begin(tg, "2.40.0")
 	u.Start(tg, false)
 	waitDone(t, done)
-	if st := u.Status(tg); st.State != UpdateDone || st.Message != "termote on This computer still runs v2.40.0: it was already the newest release." {
+	if st := u.Status(tg); st.State != UpdateDone || st.Message != "Termote on This computer still runs v2.40.0: it was already the newest release." {
 		t.Fatalf("%+v", st)
 	}
 }
@@ -157,7 +157,7 @@ func TestUpdaterDoneWithoutVersion(t *testing.T) {
 	u.Begin(tg, "")
 	u.Start(tg, false)
 	waitDone(t, done)
-	if st := u.Status(tg); st.Message != "termote on This computer was updated." {
+	if st := u.Status(tg); st.Message != "Termote on This computer was updated." {
 		t.Fatalf("%+v", st)
 	}
 }
@@ -176,7 +176,7 @@ func TestUpdaterFailures(t *testing.T) {
 	}
 	st := u.Status(tg)
 	if st.State != UpdateFailed || st.Retry || !strings.Contains(strings.Join(st.Lines, "\n"), "git checkout") ||
-		st.Message != "The update did not complete. termote said:" {
+		st.Message != "The update did not complete. Termote said:" {
 		t.Fatalf("refusal: %+v", st)
 	}
 
@@ -207,7 +207,7 @@ func TestUpdaterHomebrewFromRefusal(t *testing.T) {
 	u, sp, clock, done := testUpdater(t, "2.40.0")
 	tg := NativeTarget("/x/termote")
 	sp.fail["/x/termote update"] = true
-	sp.out["/x/termote update"] = "[ERROR] termote was installed with Homebrew; update it with: brew upgrade termote && termote restart\n"
+	sp.out["/x/termote update"] = "[ERROR] Termote was installed with Homebrew; update it with: brew upgrade termote && termote restart\n"
 	steps := [][]string{{"/p/bin/brew", "upgrade", "termote"}, {"/p/bin/termote", "restart"}}
 	u.Homebrew = func(Target) ([][]string, bool) { return steps, true }
 	var asked int

@@ -349,9 +349,9 @@ export default {
   'settings.updates.howUnknown': 'Update it the way it was installed.',
   'settings.updates.failed': 'Could not reach GitHub to check for updates.',
   'settings.updates.failedDesktop':
-    'termote could not check for updates. Check again later.',
+    'Termote could not check for updates. Check again later.',
   'settings.updates.tooOld':
-    'This termote is too old to check for updates from the app. Update it: the update says when it is already on the newest release.',
+    'This Termote is too old to check for updates from the app. Update it: the update says when it is already on the newest release.',
   'settings.updates.checkingFor': 'Checking for updates…',
   'settings.updates.available': 'Version {version} is available.',
   'settings.updates.newest': 'You are on the newest version.',
@@ -367,7 +367,7 @@ export default {
   'settings.updates.commandCopied': 'Command copied',
   'settings.updates.runInTab': 'Run in a new tab',
   'settings.updates.startingRun': 'Opening a tab…',
-  'settings.updates.runInApp': 'Update termote',
+  'settings.updates.runInApp': 'Update Termote',
   'settings.updates.startingApp': 'Asking the app…',
   'settings.updates.appRefused': 'the desktop app could not start it',
   'settings.updates.runStarted':

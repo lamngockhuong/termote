@@ -51,7 +51,7 @@ interface Props {
   // install that updates itself, a backend that runs tasks); settles when
   // the tab is open (Settings then closes) or with why it was refused
   onRunUpdate?: () => Promise<string | undefined>
-  // onRunUpdate asks the desktop app to update its termote (its native
+  // onRunUpdate asks the desktop app to update its Termote (its native
   // dialog first) rather than opening a tab
   runInApp?: boolean
 }
@@ -114,7 +114,7 @@ export function UpdatesSection({
     }
   }
 
-  // A termote too old for the desktop app's check is still updated: the
+  // A Termote too old for the desktop app's check is still updated: the
   // update itself says when it is already on the newest release
   const showHow = hasUpdate || tooOld
 

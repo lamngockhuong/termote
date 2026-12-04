@@ -191,7 +191,7 @@ describe('UpdatesSection', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
-  // The desktop app updates its termote itself where no tab can run it
+  // The desktop app updates its Termote itself where no tab can run it
   it('names the update the desktop app runs itself', async () => {
     mockState.tooOld = true
     let settle = (_: string | undefined) => {}
@@ -205,7 +205,7 @@ describe('UpdatesSection', () => {
     expect(
       screen.queryByRole('button', { name: /Run in a new tab/ }),
     ).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: /Update termote/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Update Termote/ }))
     expect(
       screen.getByRole('button', { name: /Asking the app/ }),
     ).toBeDisabled()
@@ -273,18 +273,18 @@ describe('UpdatesSection', () => {
     mockState.failed = true
     renderSection()
     expect(screen.getByRole('status')).toHaveTextContent(
-      'termote could not check for updates.',
+      'Termote could not check for updates.',
     )
     vi.unstubAllEnvs()
   })
 
-  // A 2.38.x termote has no update --check: it is updated all the same
-  it('offers the update to a termote too old for the check', () => {
+  // A 2.38.x Termote has no update --check: it is updated all the same
+  it('offers the update to a Termote too old for the check', () => {
     mockState.tooOld = true
     const onRunUpdate = vi.fn(() => Promise.resolve(undefined))
     renderSection({ onRunUpdate })
     expect(
-      screen.getByText(/This termote is too old to check for updates/),
+      screen.getByText(/This Termote is too old to check for updates/),
     ).toBeInTheDocument()
     expect(screen.getByText('termote update')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /Run in a new tab/ }))

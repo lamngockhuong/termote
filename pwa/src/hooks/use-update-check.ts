@@ -117,7 +117,7 @@ interface UpdateCheckState {
   latest: LatestRelease | null
   checking: boolean
   failed: boolean
-  // The desktop app's target runs a termote without `update --check`
+  // The desktop app's target runs a Termote without `update --check`
   // (2.38.x): it is updated without knowing the newest release
   tooOld: boolean
 }

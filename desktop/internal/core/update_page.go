@@ -18,7 +18,7 @@ import (
 //     reloads itself while the run goes on. With ?start=1 (the old-termote
 //     page's button, a link: no token there) it first asks the app to start
 //     one, taken only while the target is reachable by no other way (its
-//     termote is older than desktop-link, from a release that checks
+//     Termote is older than desktop-link, from a release that checks
 //     signatures), then, once the user answered, 303 to itself after yes
 //     (its reload never starts another) or to / after no. Nothing runs before the user's yes in the native dialog; one
 //     run at a time, starts at least updateGap apart (Updater.Begin).
@@ -144,16 +144,16 @@ func updatePage(st UpdateStatus, old bool) string {
 	case UpdateIdle:
 		b.WriteString(`<h1>No update is running.</h1><p><a href="/">Back to Termote</a></p>`)
 	case UpdateConfirming:
-		b.WriteString(`<h1>Update termote on ` + target + `?</h1><p>Answer the app's dialog to go on.</p>`)
+		b.WriteString(`<h1>Update Termote on ` + target + `?</h1><p>Answer the app's dialog to go on.</p>`)
 	case UpdateRunning:
-		b.WriteString(`<h1>Updating termote on ` + target + `…</h1>`)
+		b.WriteString(`<h1>Updating Termote on ` + target + `…</h1>`)
 		if st.Slow {
 			b.WriteString(`<p>This is taking long. The app keeps waiting: it never stops an update, which rolls itself back when it fails.</p>`)
 		}
 	case UpdateDone:
 		b.WriteString(`<h1>` + html.EscapeString(st.Message) + `</h1><p><a class="button" href="/">Open Termote</a></p>`)
 	case UpdateFailed:
-		b.WriteString(`<h1>termote on ` + target + ` was not updated.</h1><p>` + html.EscapeString(st.Message) + `</p>`)
+		b.WriteString(`<h1>Termote on ` + target + ` was not updated.</h1><p>` + html.EscapeString(st.Message) + `</p>`)
 	}
 	if len(st.Lines) > 0 && st.State != UpdateConfirming {
 		b.WriteString(`<pre>` + html.EscapeString(strings.Join(st.Lines, "\n")) + `</pre>`)
@@ -168,19 +168,19 @@ func updatePage(st UpdateStatus, old bool) string {
 	return b.String()
 }
 
-// appOldPage tells that the app's page and termote on target speak two
-// versions of the API: the app is older, or termote is (termoteOlder).
+// appOldPage tells that the app's page and Termote on target speak two
+// versions of the API: the app is older, or Termote is (termoteOlder).
 func appOldPage(target string, termoteOlder bool) string {
 	var b strings.Builder
 	b.WriteString(pageHead(""))
 	t := html.EscapeString(target)
 	if termoteOlder {
-		b.WriteString(`<h1>termote on ` + t + ` is older than this app.</h1>` +
-			`<p>termote there speaks an older version of its API than the page this app carries. Update termote there: ` +
+		b.WriteString(`<h1>Termote on ` + t + ` is older than this app.</h1>` +
+			`<p>Termote there speaks an older version of its API than the page this app carries. Update Termote there: ` +
 			`<code>termote update</code> (installed with Homebrew: <code>brew upgrade termote &amp;&amp; termote restart</code>).</p>`)
 	} else {
-		b.WriteString(`<h1>This app is older than termote on ` + t + `.</h1>` +
-			`<p>termote there speaks a newer version of its API than the page this app carries. Update the desktop app; ` +
+		b.WriteString(`<h1>This app is older than Termote on ` + t + `.</h1>` +
+			`<p>Termote there speaks a newer version of its API than the page this app carries. Update the desktop app; ` +
 			`its releases are at <code>` + releasesURL + `</code>.</p>`)
 	}
 	b.WriteString(`<p><a href="/">Try again</a></p></main></body></html>`)
@@ -188,9 +188,9 @@ func appOldPage(target string, termoteOlder bool) string {
 }
 
 // UpdateConfirmText is the question the app asks before it updates
-// termote on target (from: its version, when known).
+// Termote on target (from: its version, when known).
 func UpdateConfirmText(target, from string, homebrew bool) string {
-	what := "Update termote on " + target
+	what := "Update Termote on " + target
 	if from != "" {
 		what += " from v" + from
 	}
@@ -198,12 +198,12 @@ func UpdateConfirmText(target, from string, homebrew bool) string {
 	if homebrew {
 		what += " with Homebrew (brew upgrade termote, then termote restart)"
 	}
-	return what + "? The server restarts; open terminals reconnect. When the new termote is much newer, " +
+	return what + "? The server restarts; open terminals reconnect. When the new Termote is much newer, " +
 		"the desktop app may need an update too."
 }
 
 // BrewConfirmText is the question the app asks when update said the
 // install is Homebrew's.
 func BrewConfirmText(target string) string {
-	return "termote on " + target + " was installed with Homebrew. Update it with brew upgrade termote, then termote restart?"
+	return "Termote on " + target + " was installed with Homebrew. Update it with brew upgrade termote, then termote restart?"
 }

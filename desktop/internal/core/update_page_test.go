@@ -188,7 +188,7 @@ func TestProxyUpdatePage(t *testing.T) {
 		t.Fatalf("idle: %s", body)
 	}
 	u.Begin(b.Target, "2.37.0")
-	if body := page(); !strings.Contains(body, "Update termote on WSL: &lt;x&gt;?") || !strings.Contains(body, `content="1;url=/desktop/update"`) {
+	if body := page(); !strings.Contains(body, "Update Termote on WSL: &lt;x&gt;?") || !strings.Contains(body, `content="1;url=/desktop/update"`) {
 		t.Fatalf("confirming: %s", body)
 	}
 	release := make(chan struct{})
@@ -199,7 +199,7 @@ func TestProxyUpdatePage(t *testing.T) {
 		time.Sleep(time.Millisecond)
 	}
 	body := page()
-	if !strings.Contains(body, "Updating termote on WSL: &lt;x&gt;") || !strings.Contains(body, "&lt;b&gt;Updating v2.37.0&lt;/b&gt;") ||
+	if !strings.Contains(body, "Updating Termote on WSL: &lt;x&gt;") || !strings.Contains(body, "&lt;b&gt;Updating v2.37.0&lt;/b&gt;") ||
 		!strings.Contains(body, `http-equiv="refresh"`) || strings.Contains(body, "taking long") {
 		t.Fatalf("running: %s", body)
 	}
@@ -215,7 +215,7 @@ func TestProxyUpdatePage(t *testing.T) {
 }
 
 func TestUpdatePageFailed(t *testing.T) {
-	st := UpdateStatus{State: UpdateFailed, Target: "This computer", Message: "The update did not complete. termote said:", Lines: []string{"rolled back"}, Retry: true}
+	st := UpdateStatus{State: UpdateFailed, Target: "This computer", Message: "The update did not complete. Termote said:", Lines: []string{"rolled back"}, Retry: true}
 	if body := updatePage(st, true); !strings.Contains(body, "was not updated") || !strings.Contains(body, `href="/desktop/update?start=1"`) ||
 		!strings.Contains(body, "<pre>rolled back</pre>") {
 		t.Fatalf("old: %s", body)
@@ -232,7 +232,7 @@ func TestUpdatePageFailed(t *testing.T) {
 func TestProxyAppOldPage(t *testing.T) {
 	p, h := newTestProxy(t, nil)
 	w := do(h, http.MethodGet, "/desktop/app-old", nil, nil)
-	if w.Code != 200 || w.Header().Get("Content-Security-Policy") != pagePolicy || !strings.Contains(w.Body.String(), "older than termote on this computer") ||
+	if w.Code != 200 || w.Header().Get("Content-Security-Policy") != pagePolicy || !strings.Contains(w.Body.String(), "older than Termote on this computer") ||
 		!strings.Contains(w.Body.String(), releasesURL) {
 		t.Fatalf("%d %s", w.Code, w.Body)
 	}
@@ -242,8 +242,8 @@ func TestProxyAppOldPage(t *testing.T) {
 	if body := do(h, http.MethodGet, "/desktop/app-old", nil, nil).Body.String(); !strings.Contains(body, "WSL: &lt;x&gt;") {
 		t.Fatal(body)
 	}
-	// The server's API is the older one: termote needs the update
-	if body := do(h, http.MethodGet, "/desktop/app-old?termote=older", nil, nil).Body.String(); !strings.Contains(body, "termote on WSL: &lt;x&gt; is older than this app") ||
+	// The server's API is the older one: Termote needs the update
+	if body := do(h, http.MethodGet, "/desktop/app-old?termote=older", nil, nil).Body.String(); !strings.Contains(body, "Termote on WSL: &lt;x&gt; is older than this app") ||
 		!strings.Contains(body, "<code>termote update</code>") || strings.Contains(body, releasesURL) {
 		t.Fatal(body)
 	}
@@ -268,11 +268,11 @@ func TestOfflinePageUpdateButton(t *testing.T) {
 }
 
 func TestUpdateConfirmText(t *testing.T) {
-	if got := UpdateConfirmText("WSL: Ubuntu", "2.37.0", false); !strings.HasPrefix(got, "Update termote on WSL: Ubuntu from v2.37.0 to the newest release?") ||
+	if got := UpdateConfirmText("WSL: Ubuntu", "2.37.0", false); !strings.HasPrefix(got, "Update Termote on WSL: Ubuntu from v2.37.0 to the newest release?") ||
 		!strings.Contains(got, "desktop app may need an update") {
 		t.Fatal(got)
 	}
-	if got := UpdateConfirmText("This computer", "", true); !strings.HasPrefix(got, "Update termote on This computer to the newest release with Homebrew") {
+	if got := UpdateConfirmText("This computer", "", true); !strings.HasPrefix(got, "Update Termote on This computer to the newest release with Homebrew") {
 		t.Fatal(got)
 	}
 	if got := BrewConfirmText("This computer"); !strings.Contains(got, "installed with Homebrew") {

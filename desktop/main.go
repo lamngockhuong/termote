@@ -366,7 +366,7 @@ func (d *desktop) startUpdate() bool {
 	info, _ := d.releases.Kept(b.Target)
 	homebrew := info.Install == "homebrew"
 	t := b.Target
-	dlg := d.app.Dialog.Question().SetTitle("Update termote").SetMessage(core.UpdateConfirmText(t.Label, from, homebrew))
+	dlg := d.app.Dialog.Question().SetTitle("Update Termote").SetMessage(core.UpdateConfirmText(t.Label, from, homebrew))
 	yes := dlg.AddButton("Update")
 	no := dlg.AddButton("Cancel")
 	dlg.SetDefaultButton(no).SetCancelButton(no)

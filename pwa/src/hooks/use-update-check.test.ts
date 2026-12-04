@@ -123,7 +123,7 @@ describe('useUpdateCheck', () => {
       )
     })
 
-    it('marks a termote too old for the check', async () => {
+    it('marks a Termote too old for the check', async () => {
       respond({ tooOld: true })
       const { result } = renderHook(() => useUpdateCheck())
       await act(() => result.current.check())

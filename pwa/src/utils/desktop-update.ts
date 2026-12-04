@@ -1,7 +1,7 @@
 import { isDesktop } from './desktop'
 
 // Where the desktop app's own updater lives: POST asks the app to update
-// its target's termote (it asks the user first, in a native dialog), GET is
+// its target's Termote (it asks the user first, in a native dialog), GET is
 // its progress page (desktop/internal/core/update_page.go).
 export const APP_UPDATE_PATH = '/desktop/update'
 

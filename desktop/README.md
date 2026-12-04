@@ -18,7 +18,7 @@ above the manual form (a code from `termote pair --role full --name Desktop --ex
 password). A Termote older than 2.38.0 has no `desktop-link`: the app names it as too old and offers to
 update it.
 
-Settings > Updates learns of a newer termote from the target's own `termote update --check --json`
+Settings > Updates learns of a newer Termote from the target's own `termote update --check --json`
 (`internal/core/release.go`; the app never asks GitHub) and updates it as the browser does, a task in a new
 tab. Where no PWA loads (the old-termote page), no tab runs tasks (psmux) or the task cannot type, the app runs
 `termote update` itself

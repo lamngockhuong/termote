@@ -728,7 +728,7 @@ The app signs in as a [paired device](/usage/devices/), once per server, by itse
 
 After you log out or revoke the device, the app does not pair again on its own: its sign-in page says so and offers **Pair automatically**. When pairing by itself fails, the page says why and shows the manual form: type a code from `termote pair --role full --name Desktop --expires never`, or sign in with the password.
 
-A Termote older than 2.38.0 cannot serve the app: the app names its version and offers **Update termote**, which updates it after you agree in a dialog (from 1.10.0; an older one shows the installer line). **Cancel** leaves you where you were. The commands are shown too: `termote update`, or `brew upgrade termote && termote restart` for a Homebrew install.
+A Termote older than 2.38.0 cannot serve the app: the app names its version and offers **Update Termote**, which updates it after you agree in a dialog (from 1.10.0; an older one shows the installer line). **Cancel** leaves you where you were. The commands are shown too: `termote update`, or `brew upgrade termote && termote restart` for a Homebrew install.
 
 The app finds `termote` on your `PATH`, then where the installer or Homebrew puts it. To use another binary, set `TERMOTE_DESKTOP_TERMOTE` to its path before starting the app. If the server is not running, the app shows how to start it and tries again.
 
@@ -748,7 +748,7 @@ Reload is `Ctrl+Shift+R` (`Cmd+Shift+R` on macOS) and Quit is `Ctrl+Shift+Q`: `C
 
 [Section titled “Updating Termote”](#updating-termote)
 
-**Settings → Updates** shows when a newer Termote release exists: the app asks the server’s own `termote update --check`, never GitHub, at most once an hour. **Run in a new tab** updates the server as in the browser; the terminals reconnect after its restart, and the app starts its link again once the new version answers. Where no tab can run the update (psmux on Windows, Windows PowerShell 5.1, a Zellij session without a client), the button is **Update termote** and the app runs it itself after asking, and shows its progress; a Homebrew install updates with brew. The app never stops an update that is still running: a failed one rolls itself back and the page shows what it said.
+**Settings → Updates** shows when a newer Termote release exists: the app asks the server’s own `termote update --check`, never GitHub, at most once an hour. **Run in a new tab** updates the server as in the browser; the terminals reconnect after its restart, and the app starts its link again once the new version answers. Where no tab can run the update (psmux on Windows, Windows PowerShell 5.1, a Zellij session without a client), the button is **Update Termote** and the app runs it itself after asking, and shows its progress; a Homebrew install updates with brew. The app never stops an update that is still running: a failed one rolls itself back and the page shows what it said.
 
 A Termote 2.38.x cannot check from the app: Settings says so and still offers the update button, which tells when it is already on the newest release. When the server is much newer than the app, the app shows a page asking you to update the app itself.
 

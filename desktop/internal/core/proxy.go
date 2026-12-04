@@ -86,7 +86,7 @@ type Proxy struct {
 	Retry func(r *http.Request) error
 	// lastRetry is when Retry last ran (unix nanoseconds).
 	lastRetry atomic.Int64
-	// Releases checks the target for a newer termote (nil: never).
+	// Releases checks the target for a newer Termote (nil: never).
 	Releases *ReleaseChecker
 	// Updates holds the app's own updates (nil: none).
 	Updates *Updater
@@ -362,7 +362,7 @@ func offlinePage(info OfflineInfo, canUpdate bool) string {
 			"\ntermote restart</pre>")
 	case info.Old:
 		if canUpdate {
-			b.WriteString(`<p><a class="button" href="/desktop/update?start=1">Update termote</a> (the app asks first)</p><p>Or update it there:</p>`)
+			b.WriteString(`<p><a class="button" href="/desktop/update?start=1">Update Termote</a> (the app asks first)</p><p>Or update it there:</p>`)
 		} else {
 			b.WriteString(`<p>Update it there:</p>`)
 		}

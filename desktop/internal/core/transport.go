@@ -162,7 +162,7 @@ func (l *Link) Version() string {
 }
 
 // Restart ends the running process, if any, so the next connection starts
-// the command again (computed anew): after the target's termote was
+// the command again (computed anew): after the target's Termote was
 // updated. Under the start lock, so no start runs meanwhile; the open
 // streams end with the process.
 func (l *Link) Restart() {

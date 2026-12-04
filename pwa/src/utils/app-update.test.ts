@@ -130,7 +130,7 @@ describe('app-update', () => {
       setLeaveForTest()
       await act(() => checkServerVersion(mockReload))
       expect(assign).toHaveBeenCalledWith(APP_OLD_PATH)
-      // A server whose API is older: the page says termote needs the update
+      // A server whose API is older: the page says Termote needs the update
       mockFetchHealth.mockResolvedValue({ apiVersion: 0, version: '0.9.0' })
       await act(() => checkServerVersion(mockReload))
       expect(assign).toHaveBeenLastCalledWith(`${APP_OLD_PATH}?termote=older`)

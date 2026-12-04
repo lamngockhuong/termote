@@ -256,7 +256,7 @@ export async function checkServerVersion(
   if (api === undefined || api === MUX_API_VERSION) return false
   // The desktop app's page comes with the app: a reload would bring this
   // page back, which cannot talk to that server. The app's own page says
-  // which side needs an update: the app, or termote when its API is older.
+  // which side needs an update: the app, or Termote when its API is older.
   if (isDesktop()) {
     leave(
       api < MUX_API_VERSION ? `${APP_OLD_PATH}?termote=older` : APP_OLD_PATH,

@@ -290,7 +290,7 @@ func (u *Updater) run(t Target, r *updateRun, homebrew bool) {
 			u.mu.Lock()
 			r.retry = r.out.contains(attempted)
 			u.mu.Unlock()
-			u.finish(t, r, false, "The update did not complete. termote said:")
+			u.finish(t, r, false, "The update did not complete. Termote said:")
 			return
 		}
 		if u.Confirm == nil || !u.Confirm(t) {
@@ -300,7 +300,7 @@ func (u *Updater) run(t Target, r *updateRun, homebrew bool) {
 	}
 	steps, ok := u.Homebrew(t)
 	if !ok {
-		u.finish(t, r, false, "Homebrew's brew was not found beside termote on "+t.Label+". Update it there: brew upgrade termote && termote restart")
+		u.finish(t, r, false, "Homebrew's brew was not found beside Termote on "+t.Label+". Update it there: brew upgrade termote && termote restart")
 		return
 	}
 	for _, s := range steps {
@@ -331,15 +331,15 @@ func (u *Updater) step(r *updateRun, argv []string) error {
 // finish ends the run: on success it reads the version the target now runs.
 func (u *Updater) finish(t Target, r *updateRun, ok bool, message string) {
 	if ok {
-		message = "termote on " + t.Label + " was updated."
+		message = "Termote on " + t.Label + " was updated."
 		ctx, cancel := context.WithTimeout(context.Background(), statusTimeout)
 		out, _ := u.Run(ctx, t.Command("status", "--json"))
 		cancel()
 		var st ServerStatus
 		if json.Unmarshal(out, &st) == nil && releaseVersionRe.MatchString(st.Version) {
-			message = "termote on " + t.Label + " now runs v" + st.Version + "."
+			message = "Termote on " + t.Label + " now runs v" + st.Version + "."
 			if st.Version == r.from {
-				message = "termote on " + t.Label + " still runs v" + st.Version + ": it was already the newest release."
+				message = "Termote on " + t.Label + " still runs v" + st.Version + ": it was already the newest release."
 			}
 		}
 	}
@@ -356,8 +356,8 @@ func (u *Updater) finish(t Target, r *updateRun, ok bool, message string) {
 
 // HomebrewSteps is how t's Homebrew install updates: brew's upgrade, then
 // termote's restart. Inside WSL by name through the login shell's PATH (as
-// termote itself is found there); on this computer by absolute path from
-// the Homebrew prefix of the termote the app runs, found as the server
+// Termote itself is found there); on this computer by absolute path from
+// the Homebrew prefix of the Termote the app runs, found as the server
 // finds it (homebrewOpt in server/install_layout.go).
 func HomebrewSteps(t Target) ([][]string, bool) {
 	if t.Distro != "" {
