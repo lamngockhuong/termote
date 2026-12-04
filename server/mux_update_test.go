@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"runtime"
 	"slices"
 	"strings"
@@ -45,11 +46,13 @@ func (m muxTestEnv) env() muxUpdateEnv {
 		},
 		writable: func(d string) bool { return m.writable[d] },
 		owner:    func(_ context.Context, p string) string { return m.owners[p] },
+		// The machine's own resolution for a real directory (a test's
+		// temporary one sits under a symlink on macOS).
 		real: func(d string) string {
 			if r, ok := m.real[d]; ok {
 				return r
 			}
-			return d
+			return muxRealDir(d)
 		},
 	}
 }
@@ -381,7 +384,13 @@ func TestMuxUpdateCheckHomebrew(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("no Homebrew on Windows (and its symlinks)")
 	}
-	dir := t.TempDir()
+	// The prefix is reached through a symlink, as macOS's temporary dirs
+	// (/var is /private/var) and Fedora Atomic's /home are: the binary's
+	// path is resolved, the prefix as Homebrew names it is not.
+	dir := filepath.Join(t.TempDir(), "prefix")
+	if err := os.Symlink(t.TempDir(), dir); err != nil {
+		t.Fatal(err)
+	}
 	cellar := dir + "/Cellar/tmux/3.6a/bin"
 	if err := os.MkdirAll(cellar, 0o755); err != nil {
 		t.Fatal(err)
@@ -690,6 +699,10 @@ func TestNewMuxUpdater(t *testing.T) {
 	// Windows needs a privilege for symlinks.
 	if err := os.Symlink(dir, dir+"/link"); err == nil && muxRealDir(dir+"/link") != muxRealDir(dir) {
 		t.Errorf("muxRealDir = %q", muxRealDir(dir+"/link"))
+	}
+	// An env without its own resolution resolves as the machine does.
+	if r := (muxUpdateEnv{}).realDir(dir + "/missing"); r != dir+"/missing" {
+		t.Errorf("realDir = %q", r)
 	}
 	if e := defaultMuxUpdateEnv(); e.real == nil || e.getenv == nil || e.stat == nil || e.readFile == nil || e.writable == nil || e.owner == nil {
 		t.Error("defaultMuxUpdateEnv leaves a field empty")

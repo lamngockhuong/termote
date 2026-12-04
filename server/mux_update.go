@@ -80,9 +80,19 @@ type muxUpdateEnv struct {
 	// owner names the system package manager that installed path (apt,
 	// dnf, zypper, pacman, apk) or "".
 	owner func(ctx context.Context, path string) string
-	// real resolves a directory's symlinks (Fedora Atomic's /home is
-	// /var/home), or returns it as it is.
+	// real resolves a directory's symlinks (macOS's /var is /private/var,
+	// Fedora Atomic's /home is /var/home), or returns it as it is; nil is
+	// muxRealDir.
 	real func(dir string) string
+}
+
+// realDir is dir resolved as the binary's path is: both sides of a
+// comparison resolved, never one.
+func (e muxUpdateEnv) realDir(dir string) string {
+	if e.real == nil {
+		return muxRealDir(dir)
+	}
+	return e.real(dir)
 }
 
 // under is muxUnder against dir as written, then against dir resolved:
@@ -91,13 +101,13 @@ func (e muxUpdateEnv) under(p, dir string) (string, bool) {
 	if rest, ok := muxUnder(e.goos, p, dir); ok {
 		return rest, true
 	}
-	return muxUnder(e.goos, p, e.real(dir))
+	return muxUnder(e.goos, p, e.realDir(dir))
 }
 
 // inDir: p sits directly in dir, as written or resolved.
 func (e muxUpdateEnv) inDir(p, dir string) bool {
 	d := path.Dir(p)
-	return d == path.Clean(dir) || d == e.real(dir)
+	return d == path.Clean(dir) || d == e.realDir(dir)
 }
 
 // muxInstall is a classified binary.
