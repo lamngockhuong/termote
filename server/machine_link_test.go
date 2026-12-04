@@ -117,7 +117,7 @@ func TestMachineLinkStatusAndBackoff(t *testing.T) {
 		t.Errorf("backoff %v, %v, %v", first, second, l.backoff)
 	}
 
-	// Back online once retried; an older termote there is incompatible.
+	// Back online once retried; an older Termote there is incompatible.
 	d.set(nil, apiVersion+1)
 	l.retryNow()
 	if _, err := l.dial(context.Background()); !errors.Is(err, errMachineIncompatible) {

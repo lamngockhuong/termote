@@ -11,8 +11,8 @@ import (
 )
 
 // worktreeSetup ties the setup store and the run registry to the worktree
-// routes and job finish: a worktree termote makes gets its copies, links
-// and setup commands; one termote removes runs its teardown commands first.
+// routes and job finish: a worktree Termote makes gets its copies, links
+// and setup commands; one Termote removes runs its teardown commands first.
 type worktreeSetup struct {
 	store *worktreeSetupStore
 	runs  *worktreeSetupRuns

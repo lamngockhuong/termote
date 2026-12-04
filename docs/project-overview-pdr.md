@@ -12,7 +12,7 @@
 
 ## Solution
 
-PWA whose Go server (termote) streams a real terminal (PTY on Unix, ConPTY on Windows)
+PWA whose Go server (Termote) streams a real terminal (PTY on Unix, ConPTY on Windows)
 straight into an xterm.js terminal in the page, with:
 
 - Touch gestures mapped to common shortcuts (swipe → Ctrl+C, Tab, arrows)
@@ -85,9 +85,9 @@ straight into an xterm.js terminal in the page, with:
 | Decision     | Rationale                                                                                                                                   |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | React + Vite | Fast dev, good PWA support                                                                                                                  |
-| xterm.js     | Standard terminal emulator; termote streams to it directly, no ttyd                                                                         |
+| xterm.js     | Standard terminal emulator; Termote streams to it directly, no ttyd                                                                         |
 | Mux backend  | Interface over tmux/psmux, Herdr, Zellij and herdr-core: persistent sessions, tab/pane management, a backend added without changing the API |
-| Go (termote) | Unified server: PWA, auth, terminal WebSocket, API, CLI                                                                                     |
+| Go (Termote) | Unified server: PWA, auth, terminal WebSocket, API, CLI                                                                                     |
 | TailwindCSS  | Rapid styling, responsive utilities                                                                                                         |
 
 ## Success Metrics

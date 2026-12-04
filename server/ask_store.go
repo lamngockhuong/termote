@@ -15,7 +15,7 @@ import (
 // The orchestrator's questions for the user (asks), kept in the job ledger's
 // file under its lock (job_store.go), so a question outlives a compacted
 // conversation and keeps its id: Q1, Q2... from a counter that only grows.
-// The orchestrator adds and closes them over the local socket (termote
+// The orchestrator adds and closes them over the local socket (Termote
 // agents ask); the user answers one in the PWA's Plan, and the server types
 // the answer into the input box of the orchestrator that asked
 // (ask_routes.go), or dismisses it: nothing is typed then, and wait --mine

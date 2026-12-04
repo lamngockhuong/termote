@@ -12,7 +12,7 @@ import { StarPromptCard } from './star-prompt-card'
 import { Button, FOCUS_RING } from './ui/button'
 
 // How to update each kind of install. The container's image comes from the
-// host's termote, so it is updated there and the container made again. A
+// host's Termote, so it is updated there and the container made again. A
 // checkout's commands differ by OS (make, termote.sh or termote.ps1), and an
 // unknown install has none: those get a hint and the release notes only.
 // A kind this page does not know (a newer server) reads as unknown.

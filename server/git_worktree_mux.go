@@ -13,7 +13,7 @@ import (
 )
 
 // gitWorktreeMux is the worktree routes' backend for tmux, Zellij and
-// herdr-core: termote runs git itself (git_worktrees.go) and opens or closes
+// herdr-core: Termote runs git itself (git_worktrees.go) and opens or closes
 // the group through the backend's own NewGroup and CloseGroup. A group's
 // worktree is the one its first pane works in.
 type gitWorktreeMux struct {

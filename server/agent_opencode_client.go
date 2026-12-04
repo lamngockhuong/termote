@@ -19,16 +19,16 @@ import (
 
 // OpenCode 2.x runs one background service per user (`opencode serve
 // --service`) that every TUI of that user connects to; it owns the sessions,
-// their messages and their pending permissions and forms. termote reads them
+// their messages and their pending permissions and forms. Termote reads them
 // through the service's HTTP API, never through opencode.db or the TUI's
 // screen, and never runs the opencode CLI: `opencode api` and the TUI start
-// the service when none runs, and termote must not.
+// the service when none runs, and Termote must not.
 //
 // The service records where it listens in $XDG_STATE_HOME/opencode/service.json
 // (else ~/.local/state/opencode/service.json, mode 0600): its url, pid,
 // version and the password every /api route asks for as HTTP Basic auth with
 // the user name "opencode" (checked on OpenCode 2.3.0). The file read is the
-// one of the user running termote; the password only ever goes into the
+// one of the user running Termote; the password only ever goes into the
 // Authorization header of a request to the loopback address that file names.
 
 const (
@@ -165,7 +165,7 @@ var opencodeHTTP = &http.Client{
 }
 
 // opencodeConnCheck is untrustedConn, the check the CLI makes before it
-// sends termote's own password; tests replace it.
+// sends Termote's own password; tests replace it.
 var opencodeConnCheck = untrustedConn
 
 // errOpencodeForeign: the port service.json names is held by another user's

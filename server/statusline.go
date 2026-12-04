@@ -24,7 +24,7 @@ import (
 // the user's own command unchanged and reports the limits over the local
 // socket. What it replaced is kept in a manifest,
 // <stateDir>/plan-limits/statusline.json (writeStateFile), written before
-// settings.json is touched; removing it, from the PWA or `termote
+// settings.json is touched; removing it, from the PWA or `Termote
 // uninstall`, puts the original back only while settings.json still runs
 // the wrapper this install wrote, so a status line the user changed since is
 // never overwritten. Only the statusLine key of settings.json changes: the
@@ -49,7 +49,7 @@ var (
 	errStatuslineBusy = &codedError{"plan_limits_statusline_busy",
 		"settings.json kept changing while it was written", http.StatusConflict}
 	errStatuslineUnstable = &codedError{"plan_limits_statusline_unstable_install",
-		"this termote is not installed where an update keeps it", http.StatusConflict}
+		"this Termote is not installed where an update keeps it", http.StatusConflict}
 )
 
 // statuslineEntry is one Claude config dir the wrapper was installed in.
@@ -122,8 +122,8 @@ func (s *statuslineInstaller) command() string {
 	return "'" + strings.ReplaceAll(s.exe, "'", `'\''`) + "' statusline"
 }
 
-// isStatuslineWrapper reports whether a statusLine command runs termote's
-// hook (any install's): its argv ends in `termote… statusline`.
+// isStatuslineWrapper reports whether a statusLine command runs Termote's
+// hook (any install's): its argv ends in `Termote… statusline`.
 func isStatuslineWrapper(cmd string) bool {
 	cmd = strings.TrimSpace(cmd)
 	prog, ok := strings.CutSuffix(cmd, " statusline")
@@ -533,7 +533,7 @@ func readSettings(path string) ([]byte, fs.FileInfo, error) {
 	return b, fi, nil
 }
 
-// backupSettings keeps the first settings.json termote ever changed as
+// backupSettings keeps the first settings.json Termote ever changed as
 // settings.json.termote-bak (created once, never used to restore).
 // removeSettingsBackup deletes the copy backupSettings kept beside
 // settings.json's target.
@@ -603,7 +603,7 @@ func (c *cli) restoreStatuslines() {
 		case statuslineRestored:
 			c.infof("Put back Claude Code's status line in %s", d)
 		case statuslineChanged:
-			c.infof("Left Claude Code's status line in %s alone: it was changed after termote's was set", d)
+			c.infof("Left Claude Code's status line in %s alone: it was changed after Termote's was set", d)
 		case statuslineMissing:
 		default:
 			c.warnf("Could not put back Claude Code's status line in %s (a copy of settings.json is kept beside it, or beside its symlink's target, as %s)", d, claudeSettingsFile+statuslineBackupSuffix)

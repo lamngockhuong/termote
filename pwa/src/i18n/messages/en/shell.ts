@@ -167,7 +167,7 @@ export default {
   'shell.usage.label': 'Agent usage: {usage}',
   'shell.usage.openLabel': 'Agent usage: {usage}. Open the agent overview',
   'shell.usage.openTitle': 'Agent usage: open the overview',
-  // The machine running termote (components/host-chip.tsx, host-sheet.tsx)
+  // The machine running Termote (components/host-chip.tsx, host-sheet.tsx)
   'shell.host.min': '{m} min',
   'shell.host.h': '{h} h',
   'shell.host.hMin': '{h} h {m} min',
@@ -480,6 +480,6 @@ export default {
   'shell.planLimits.confirm': 'Confirm',
   'shell.planLimits.confirmDir.title': 'Read the sign-in in {name}?',
   'shell.planLimits.confirmDir.body':
-    "An agent in a pane runs with this directory, and any program in a pane can name one. Confirm only a directory you know: termote then reads the sign-in in it as it reads your default one's.",
+    "An agent in a pane runs with this directory, and any program in a pane can name one. Confirm only a directory you know: Termote then reads the sign-in in it as it reads your default one's.",
   'shell.planLimits.confirmDir.confirm': 'Read this directory',
 } as const

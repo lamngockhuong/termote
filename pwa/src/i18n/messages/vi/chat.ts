@@ -130,7 +130,7 @@ export default {
   'chat.subagent.gone':
     'Hội thoại của subagent này không còn nữa. Phần đã đọc vẫn được giữ lại.',
   'chat.subagent.unsupported':
-    'Server này chưa hiện được hội thoại của subagent. Hãy cập nhật termote trên máy đó.',
+    'Server này chưa hiện được hội thoại của subagent. Hãy cập nhật Termote trên máy đó.',
 
   'chat.slash.noSkill': 'Không có skill nào khớp',
   'chat.slash.noCommand': 'Không có lệnh nào khớp',

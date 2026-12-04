@@ -15,7 +15,7 @@ import (
 // The other tabs of the worktree's workspace, which a finish with
 // --remove-worktree closes before the remove once the user confirmed them
 // (closeTabs). Only a tab whose every pane is a shell waiting at an empty
-// prompt is offered: a program, an agent, a pane termote cannot read, or a
+// prompt is offered: a program, an agent, a pane Termote cannot read, or a
 // command that may be typed at the prompt refuses the whole finish. The
 // confirmed keys must be the tabs found now, under the locks too, so a tab
 // opened or replaced after the user said yes is never closed with them.

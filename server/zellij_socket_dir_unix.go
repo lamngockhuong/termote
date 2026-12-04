@@ -21,7 +21,7 @@ import (
 // user's that nobody else can enter (Zellij makes it 0700) when it is there.
 // A socket dir that is missing is made 0700 first, so no other user makes
 // it before zellij does. Otherwise another user who made the dir in a shared
-// /tmp could serve a session termote would list, attach to and type into.
+// /tmp could serve a session Termote would list, attach to and type into.
 // Zellij makes $XDG_RUNTIME_DIR/zellij group-writable under umask 002 (on
 // macOS the socket dir is $TMPDIR/zellij-<uid>, which Zellij sets to 0700
 // each time it runs): its group write is taken away before the contract dir

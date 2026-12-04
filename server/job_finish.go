@@ -42,7 +42,7 @@ var (
 var jobFinishRefresh = (*ciPoller).refresh
 
 var (
-	errFinishSelfUnknown     = &codedError{"finish_self_unknown", "termote cannot tell which pane the command runs in: finish the job in the PWA", http.StatusConflict}
+	errFinishSelfUnknown     = &codedError{"finish_self_unknown", "Termote cannot tell which pane the command runs in: finish the job in the PWA", http.StatusConflict}
 	errFinishNotMine         = &codedError{"finish_not_mine", "only a job started from this pane is finished here", http.StatusForbidden}
 	errFinishJobActive       = &codedError{"finish_job_active", "only a job in review, or finished, is finished", http.StatusConflict}
 	errFinishAgentChanged    = &codedError{"finish_agent_changed", "the job's pane runs another agent now", http.StatusConflict}
@@ -441,7 +441,7 @@ func (a *agentAPI) finishSnapshot(ctx context.Context) (Snapshot, error) {
 // folder is in it; named, those the list names. A backend with worktrees of
 // its own (Herdr) is the only one to know which workspace shows it, so a
 // list it cannot answer, or one without the job's worktree, is an error
-// there; termote's git list (tmux, Zellij, herdr-core) is the panes'
+// there; Termote's git list (tmux, Zellij, herdr-core) is the panes'
 // folders already.
 func (a *agentAPI) worktreeGroups(ctx context.Context, snap Snapshot, j job) (groups, named []string, err error) {
 	exists := func(id string) bool { return groupIndex(snap.Groups, id) >= 0 }

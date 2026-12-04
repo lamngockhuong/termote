@@ -40,7 +40,7 @@ test.describe('several tmux sessions', () => {
     await expect(group).toBeVisible({ timeout: 10000 })
     await group.getByText('first-win').click()
 
-    // The address bar names the session by its id, and termote's client is
+    // The address bar names the session by its id, and Termote's client is
     // attached to it.
     await expect(page).toHaveURL(new RegExp(`#/s/${encodeURIComponent(sid)}/${encodeURIComponent(`${sid}:0`)}$`))
     await expect

@@ -197,7 +197,7 @@ func TestDevicesErrors(t *testing.T) {
 		port int
 		pass string
 		want string
-	}{"not running", free(), "secret", "termote is not running on port"})
+	}{"not running", free(), "secret", "Termote is not running on port"})
 	for _, c := range cases {
 		tc := newTestCLI(t, "linux")
 		tc.saveConfig(savedConfig{Port: c.port, Password: c.pass})

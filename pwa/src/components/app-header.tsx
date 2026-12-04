@@ -109,7 +109,7 @@ interface Props {
   // How full the open pane's agent is (HeaderUsageChip); renders nothing
   // when it has nothing to show
   usageChip?: ReactNode
-  // How busy the machine running termote is (HeaderHostChip), with the Host
+  // How busy the machine running Termote is (HeaderHostChip), with the Host
   // sheet it opens
   hostChip?: ReactNode
   // The Pane menu (split, zoom, swap, resize, close); unset: no button

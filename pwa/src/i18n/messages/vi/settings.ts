@@ -150,7 +150,7 @@ export default {
   'settings.planLimitsWindow.session': 'Phiên',
   'settings.planLimitsRead': 'Đọc thông tin đăng nhập để lấy giới hạn',
   'settings.planLimitsReadDesc':
-    'termote đọc token đăng nhập của Claude Code và Codex trên máy chạy server rồi hỏi API usage của từng nhà cung cấp. Mặc định tắt, chỉ chạy khi bạn bật.',
+    'Termote đọc token đăng nhập của Claude Code và Codex trên máy chạy server rồi hỏi API usage của từng nhà cung cấp. Mặc định tắt, chỉ chạy khi bạn bật.',
   'settings.planLimitsFullOnly':
     'Chỉ thiết bị có toàn quyền mới đổi được mục này',
   'settings.planLimitsSignInOnly':
@@ -163,27 +163,27 @@ export default {
     'Giới hạn gói của {machine}, máy đang mở: thay đổi ở đây sẽ áp dụng trên máy đó',
   'settings.planLimitsStatusline': 'Đọc giới hạn của Claude từ status line',
   'settings.planLimitsStatuslineDesc':
-    'Không đọc thông tin đăng nhập nào: termote đóng vai status line của Claude Code, vẫn chạy status line của bạn như cũ và lấy giới hạn mà Claude Code truyền vào.',
+    'Không đọc thông tin đăng nhập nào: Termote đóng vai status line của Claude Code, vẫn chạy status line của bạn như cũ và lấy giới hạn mà Claude Code truyền vào.',
   'settings.planLimitsStatusline.native_only':
     'Chỉ server chạy native mới nhận được status line, container thì không',
   'settings.planLimitsStatusline.unstable_install':
-    'Chỉ termote cài bằng trình cài đặt hoặc Homebrew mới làm status line được, bản checkout thì không',
+    'Chỉ Termote cài bằng trình cài đặt hoặc Homebrew mới làm status line được, bản checkout thì không',
   'settings.planLimitsStatusline.unavailable': 'Server này không hỗ trợ',
   'settings.planLimitsStatusline.changed':
-    'Chưa khôi phục ở {name}: status line đã bị sửa sau khi termote đặt',
+    'Chưa khôi phục ở {name}: status line đã bị sửa sau khi Termote đặt',
   'settings.planLimitsStatusline.lastAt': 'Lần báo gần nhất {ago}',
-  'settings.planLimitsDocs': 'termote đọc những gì, và rủi ro',
+  'settings.planLimitsDocs': 'Termote đọc những gì, và rủi ro',
   'settings.planLimitsConsent.title':
     'Đọc thông tin đăng nhập của Claude Code và Codex?',
   'settings.planLimitsConsent.intro':
-    'termote sẽ đọc token đăng nhập trên máy chạy server ({os}), chỉ ở những nơi sau:',
+    'Termote sẽ đọc token đăng nhập trên máy chạy server ({os}), chỉ ở những nơi sau:',
   'settings.planLimitsConsent.introMachine':
-    'termote sẽ đọc token đăng nhập trên {machine} ({os}), máy đang mở, chỉ ở những nơi sau:',
+    'Termote sẽ đọc token đăng nhập trên {machine} ({os}), máy đang mở, chỉ ở những nơi sau:',
   'settings.planLimitsConsent.send':
-    'Token chỉ được gửi tới API usage của chính nhà cung cấp (api.anthropic.com, chatgpt.com). termote không lưu, không ghi log, không làm mới token và không ghi file đăng nhập nào.',
+    'Token chỉ được gửi tới API usage của chính nhà cung cấp (api.anthropic.com, chatgpt.com). Termote không lưu, không ghi log, không làm mới token và không ghi file đăng nhập nào.',
   'settings.planLimitsConsent.risks': 'Rủi ro:',
   'settings.planLimitsConsent.risk.server':
-    'Ai chiếm được server termote, hoặc tài khoản đang chạy nó, cũng dùng được các token này.',
+    'Ai chiếm được server Termote, hoặc tài khoản đang chạy nó, cũng dùng được các token này.',
   'settings.planLimitsConsent.risk.api':
     'Các API này không công khai: chúng có thể đổi bất kỳ lúc nào, và việc dùng chúng có thể trái điều khoản của nhà cung cấp.',
   'settings.planLimitsConsent.risk.keychain':
@@ -192,9 +192,9 @@ export default {
     'Thư mục do agent trong pane khai báo chỉ được đọc sau khi bạn đồng ý riêng cho nó.',
   'settings.planLimitsConsent.confirm': 'Cho phép đọc',
   'settings.planLimitsStatuslineConfirm.title':
-    'Đặt termote làm status line của Claude Code?',
+    'Đặt Termote làm status line của Claude Code?',
   'settings.planLimitsStatuslineConfirm.body':
-    'termote sẽ sửa statusLine trong settings.json của Claude Code ở {dirs}, giữ một bản sao là settings.json.termote-bak. Status line của bạn vẫn hiện như cũ. termote uninstall sẽ khôi phục; trước khi brew uninstall, hãy tắt mục này.',
+    'Termote sẽ sửa statusLine trong settings.json của Claude Code ở {dirs}, giữ một bản sao là settings.json.termote-bak. Status line của bạn vẫn hiện như cũ. termote uninstall sẽ khôi phục; trước khi brew uninstall, hãy tắt mục này.',
   'settings.planLimitsStatuslineConfirm.machine':
     'Các file này nằm trên {machine}, máy đang mở.',
   'settings.planLimitsStatuslineConfirm.confirm': 'Sửa settings.json',
@@ -508,7 +508,7 @@ export default {
   'settings.pair.howTo':
     'Trên thiết bị mới, quét mã hoặc mở link. Trong app đã cài, dùng “Have a pairing code?” ở trang đăng nhập.',
   'settings.pair.howToDesktop':
-    'Trên thiết bị mới, mở trang đăng nhập của termote, chọn “Have a pairing code?” rồi nhập mã này.',
+    'Trên thiết bị mới, mở trang đăng nhập của Termote, chọn “Have a pairing code?” rồi nhập mã này.',
   'settings.pair.code': 'Mã ghép',
   'settings.pair.qr': 'Mã QR của link ghép',
   'settings.pair.expires': 'Hết hạn sau {left} · dùng một lần',
@@ -551,9 +551,9 @@ export default {
   'settings.transfer.review': 'Xem trước',
   'settings.transfer.readFailed': 'Không đọc được file',
   'settings.transfer.error.json': 'Đây không phải JSON',
-  'settings.transfer.error.format': 'Đây không phải cài đặt termote đã xuất',
+  'settings.transfer.error.format': 'Đây không phải cài đặt Termote đã xuất',
   'settings.transfer.error.version':
-    'Cài đặt này đến từ bản termote mới hơn: hãy cập nhật bản này trước',
+    'Cài đặt này đến từ bản Termote mới hơn: hãy cập nhật bản này trước',
   'settings.transfer.error.tooLarge': 'Nội dung lớn hơn {size} KB',
   'settings.transfer.applied_other': 'Đã áp dụng {count} thay đổi',
   'settings.key.terminalFontSize': 'Cỡ chữ terminal',

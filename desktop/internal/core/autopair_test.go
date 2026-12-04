@@ -85,7 +85,7 @@ func TestAutoPairRefusals(t *testing.T) {
 		{"wrong code", pairAnswer("BBBBB-11111", "full", "native"), nil, "wrong", true},
 		{"no --json", nil, refused("flag provided but not defined: -json\nsee: termote help"), "auto_old", false},
 		{"too many codes", nil, refused("the server refused: too many pairing codes waiting; use one or wait 5 minutes"), "auto_too_many_codes", false},
-		{"not running", nil, refused("termote is not running on port 7680; start it: termote start\nmore"), "auto_refused", false},
+		{"not running", nil, refused("Termote is not running on port 7680; start it: termote start\nmore"), "auto_refused", false},
 		{"not installed", nil, errors.New("exec: \"termote\": executable file not found in $PATH"), "auto_refused", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -233,7 +233,7 @@ func TestAutoPairerLimits(t *testing.T) {
 	// does not count, but attempts start at most once per autoTryGap.
 	other := newFakeBackend(t, "serve")
 	other.Target = WSLTarget("Ubuntu")
-	answer, answerErr = nil, refused("termote is not running")
+	answer, answerErr = nil, refused("Termote is not running")
 	for range autoMintMax + 2 {
 		if ans := a.Pair(ctx, other, false); ans.Error != "auto_refused" {
 			t.Fatalf("not minted: %+v", ans)

@@ -1,4 +1,4 @@
-// termote listens on 127.0.0.1 only, never on ::1 (another user of the host
+// Termote listens on 127.0.0.1 only, never on ::1 (another user of the host
 // could hold that port). A page opened through "localhost" makes the browser
 // try ::1 first on every new connection: refused at once on most hosts, but
 // on Windows with WSL's mirrored network the attempt hangs until the browser

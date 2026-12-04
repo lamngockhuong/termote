@@ -13,10 +13,10 @@ import (
 // A native server opens a second socket beside the CLI's: the machine bridge,
 // <stateDir>/run/<port>.bridge.sock (Windows: the pipe
 // \\.\pipe\termote-<SID>-<port>-bridge), with the same permissions. Another
-// termote reaches it over SSH: the key it installed here may only run
+// Termote reaches it over SSH: the key it installed here may only run
 // `termote bridge` (a forced command), which joins its stdin and stdout to
 // this socket. A request arriving there signs in as authMachine, never as
-// the CLI: it carries the role the other termote sends (view when it sends
+// the CLI: it carries the role the other Termote sends (view when it sends
 // none), and pairs, revokes or subscribes nothing here.
 
 // bridgeGreeting starts the line `termote bridge` writes before any HTTP
@@ -25,9 +25,9 @@ import (
 // command).
 const bridgeGreeting = "TERMOTE-BRIDGE 1 "
 
-// bridgeRoleHeader carries the role of the request the other termote
+// bridgeRoleHeader carries the role of the request the other Termote
 // forwards; bridgeOriginAuthHeader how that request signed in there (the
-// audit log, and browserOrigin). The other termote is trusted with its role
+// audit log, and browserOrigin). The other Termote is trusted with its role
 // already: one it calls a browser gains nothing it could not type itself.
 const (
 	bridgeRoleHeader       = "X-Termote-Role"
@@ -75,9 +75,9 @@ func (l bridgeListener) Accept() (net.Conn, error) {
 	return &bridgeConn{c}, nil
 }
 
-// errMachineForbidden refuses another termote what only someone holding this
+// errMachineForbidden refuses another Termote what only someone holding this
 // machine's password, or its CLI, may do.
-var errMachineForbidden = &codedError{code: "machine_forbidden", msg: "not available through another termote", status: http.StatusForbidden}
+var errMachineForbidden = &codedError{code: "machine_forbidden", msg: "not available through another Termote", status: http.StatusForbidden}
 
 // machineForbiddenPath reports whether p (cleaned) is a route a bridge
 // request never reaches: signing in or out, pairing a device, sign-in links,
@@ -94,7 +94,7 @@ func machineForbiddenPath(p string) bool {
 	}
 	// An agent's proposal, of PWA settings or of a worktree setup, is for
 	// this machine's own browsers (the snapshot names neither to another
-	// termote).
+	// Termote).
 	for _, prefix := range []string{"/api/mux/devices", "/api/mux/signins", "/api/mux/push", "/api/mux/settings", worktreeSetupProposalRoute} {
 		if p == prefix || strings.HasPrefix(p, prefix+"/") {
 			return true

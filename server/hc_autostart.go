@@ -14,7 +14,7 @@ import (
 )
 
 var (
-	// errHcStarting answers a full client's snapshot while termote starts
+	// errHcStarting answers a full client's snapshot while Termote starts
 	// the core: the PWA keeps polling.
 	errHcStarting = errors.New("hc core is starting")
 	// errHcNotRunning: the core does not run, and this read may not start
@@ -31,7 +31,7 @@ var (
 	hcDialBackoff = 2 * time.Second
 )
 
-// hcEnv is what termote passes on of the user's hc environment: saved in
+// hcEnv is what Termote passes on of the user's hc environment: saved in
 // the config by start, so the service talks to the core the user's shell
 // does.
 type hcEnv struct {
@@ -41,7 +41,7 @@ type hcEnv struct {
 
 // hcChildEnv is the environment of hc connect, and through it of a core it
 // starts: the terminals' (no TERMOTE_*), without any HC_* (a pane's
-// HC_TERMINAL_ID would make termote that terminal's caller), plus the saved
+// HC_TERMINAL_ID would make Termote that terminal's caller), plus the saved
 // HC_SESSION and HC_SOCKET.
 func hcChildEnv(saved hcEnv) []string {
 	var env []string
@@ -109,7 +109,7 @@ func hcSession(env []string) string {
 // first, the Windows pipe name every user shares or HC_SOCKET in a shared
 // directory, would get every key typed in the PWA and answer with a screen of
 // its own. It is returned as a *herdrPipeUserError, never as "not running",
-// so termote never starts hc connect for it.
+// so Termote never starts hc connect for it.
 var hcCoreRunning = hcCoreRunningDefault
 
 // errHcGoneAfterConnect: no core answers the probe once hc connect said
@@ -316,7 +316,7 @@ func (c *hcClient) close() {
 	}
 }
 
-// hcStarter starts the core the way termote starts Herdr (herdr_autostart.go):
+// hcStarter starts the core the way Termote starts Herdr (herdr_autostart.go):
 // only for a full client's snapshot, never within herdrStartGrace of serve
 // starting, one start at a time, backing off after a failure, and a core
 // that dies within herdrStableAfter counts as a failure.
@@ -364,7 +364,7 @@ func (s *hcStarter) failed(format string, args ...any) {
 	log.Printf("hc autostart: "+format+" (next try in %s)", append(args, delay)...)
 }
 
-// answered resets the backoff once a core termote started has stayed up.
+// answered resets the backoff once a core Termote started has stayed up.
 func (s *hcStarter) answered() {
 	s.mu.Lock()
 	if time.Since(s.lastStart) >= s.stable {

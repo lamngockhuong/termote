@@ -1,6 +1,6 @@
 # Security invariants: Machines
 
-Part of the [security invariants](README.md): other termote servers reached over SSH.
+Part of the [security invariants](README.md): other Termote servers reached over SSH.
 
 - **Machine bridge** (`server/bridge_socket.go`, `server/cli_bridge.go`): beside the CLI's socket the
   native server opens `<stateDir>/run/<port>.bridge.sock` or the pipe `termote-<SID>-<port>-bridge`
@@ -10,14 +10,14 @@ Part of the [security invariants](README.md): other termote servers reached over
   `bridgeAuth` sits outside `basicAuth` (applies with `--no-auth` too) and signs every bridge request in
   as `authMachine` with the role of `X-Termote-Role` (`full|view`; missing → `view`; anything else
   400); the header is ignored on every other connection. `X-Termote-Origin-Auth` (`password|device|none|basic|socket`,
-  anything else dropped; the forwarding termote sends `socket` for its local socket whatever its sign-in,
+  anything else dropped; the forwarding Termote sends `socket` for its local socket whatever its sign-in,
   `none` for a client of a server without sign-in, `originAuth`) reaches the audit `via`
   (`machine:<origin>`), never a job's grant, and decides: an answer to a permission dialog from
   `password`, `device` or `none` (a browser there) may pick any option, every other origin (its CLI, or
-  an older termote that names none) is held to `cliMayChoose`; and a full role with `password` or
+  an older Termote that names none) is held to `cliMayChoose`; and a full role with `password` or
   `device` (a browser signed in there, `signedInBrowserOrigin`) passes `canGrant` (a repository's
   worktree setup, see Worktree setup), changes plan limits' consent and status line and gets the
-  accounts' emails in the overview (see Plan limits), never `none`, `basic`, `socket` or no origin. The forwarding termote already holds the
+  accounts' emails in the overview (see Plan limits), never `none`, `basic`, `socket` or no origin. The forwarding Termote already holds the
   role and can type any key into the pane, and so run whatever a worktree setup or plan limits would,
   so the header gives it nothing it lacks; the origin keeps those decisions with a person in a
   browser, not an agent there. `isCLI` is false for `authMachine`. On the bridge, sign-in and sign-out
@@ -34,9 +34,9 @@ Part of the [security invariants](README.md): other termote servers reached over
   is 403 `socket_only`, and an answer to one, or its dismissal, is taken from a browser origin only (403
   `ask_browser_only` otherwise, see Orchestrator asks); a snapshot read over the
   bridge carries no `settingsProposal` and `caps.settingsProposals` false, so a machine's settings
-  proposal never reaches a browser open on it through another termote. `hostGuard` takes
+  proposal never reaches a browser open on it through another Termote. `hostGuard` takes
   `termote.local-socket` on the bridge as on the CLI's socket; audit `ip=machine by=machine`. A
-  permission dialog answered over the bridge by another termote's CLI never takes an option that stops
+  permission dialog answered over the bridge by another Termote's CLI never takes an option that stops
   it asking (`answer_always_refused`), and every answer to one over the bridge is an `audit:
   dialog_answer` line.
   `termote bridge` (the forced command of the key `machine add` installs) takes only
@@ -46,7 +46,7 @@ Part of the [security invariants](README.md): other termote servers reached over
   the server, where the connection can, so its last answer still goes out); it never reads `SSH_ORIGINAL_COMMAND` or
   runs anything else. A process of the same user can open the bridge: it already has the CLI's
   socket (accepted). Every other route stays open on the bridge, the machine proxy
-  (`/api/machines/<id>/mux/*`) included: a termote that reaches this one over the bridge also reaches
+  (`/api/machines/<id>/mux/*`) included: a Termote that reaches this one over the bridge also reaches
   the machines this one added, with the role it was signed in with here, so a view role stays view
   (`server/machine_proxy.go`). A full role here can already run commands as this user and use this
   server's SSH key, so it gains no access it did not have (accepted)
@@ -73,11 +73,11 @@ Part of the [security invariants](README.md): other termote servers reached over
   alias's config block (`ClearAllForwardings`, `ForwardAgent=no`, `ForwardX11=no`,
   `PermitLocalCommand=no`, `RemoteCommand=none`, `RequestTTY=no`, `Tunnel=no`, `ControlMaster=no`,
   `ControlPath=none`, `UpdateHostKeys=no`, `CheckHostIP=no`) and keys the host as
-  `HostKeyAlias=termote-<id>` in termote's own `ssh/known_hosts`. termote's key (`ssh/id_ed25519`, dir
+  `HostKeyAlias=termote-<id>` in Termote's own `ssh/known_hosts`. Termote's key (`ssh/id_ed25519`, dir
   0700, no passphrase) is made by `ssh-keygen` and never printed. Before its first ssh, `add` copies
   what the user's own known_hosts files (`ssh -G`'s `userknownhostsfile` and `globalknownhostsfile`)
   hold for the host (`ssh-keygen -F` on its `HostKeyAlias`, else its host, `[host]:port` off port 22)
-  into termote's, as `termote-<id>`, a `@revoked` marker kept and `@cert-authority` lines left out (a
+  into Termote's, as `termote-<id>`, a `@revoked` marker kept and `@cert-authority` lines left out (a
   certificate never names `termote-<id>`) (`seedHostKeys`), so a host whose key the user already
   trusts is checked against that key and a changed one refused. `add` runs the user's ssh at the
   terminal (`StrictHostKeyChecking=ask`: the only TOFU, for a host none of those files knows), asks `termote machine whereami` there for its
@@ -90,7 +90,7 @@ Part of the [security invariants](README.md): other termote servers reached over
   runs the online installer there over the same ssh, downloaded to a `mktemp` file first (a failed
   download fails the step) and pinned with `TERMOTE_VERSION` to this release when that matches
   `versionRe`, then `'<exe>' start` without stdin when it has no saved config; where whereami's version is older than this release,
-  or the script says `TERMOTE-OLD` (exit 4: a termote without `machine whereami`, its `exe=` path checked
+  or the script says `TERMOTE-OLD` (exit 4: a Termote without `machine whereami`, its `exe=` path checked
   by `validRemotePath` and its `Termote v<X>` line by `versionRe`; `add` stops unless it is updated),
   after a yes `'<exe>' update --version <this>`. `<exe>` is whereami's path, passed as `$0` to `sh -c`
   after `validRemotePath`, and the only arguments are fixed words and a `versionRe` version; their output,
@@ -133,7 +133,7 @@ Part of the [security invariants](README.md): other termote servers reached over
   (counted while each runs), unless a device has a Web Push subscription the watcher would send to
   (`pushStore.anySendable`: not one of an ended sign-in or device; every machine is then polled).
   Removing a machine closes every connection open to it, a forwarded stream too, then stops its master.
-  stdout is read from a pipe of termote's own, so `Wait` never drops what ssh wrote last; `WaitDelay`
+  stdout is read from a pipe of Termote's own, so `Wait` never drops what ssh wrote last; `WaitDelay`
   bounds a child holding stderr, and an exited ssh's pid is never signalled again. `TERMOTE_E2E_MACHINE_BRIDGE` (`<label>=<port>@<dir>`, comma-separated)
   joins bridge sockets of this machine instead of ssh: read only without a saved config, like every
   `TERMOTE_*`, and scrubbed from the environment
@@ -169,7 +169,7 @@ Part of the [security invariants](README.md): other termote servers reached over
   deny list kept missing could act on this origin (`Set-Cookie`, `Service-Worker-Allowed`,
   `Clear-Site-Data`, `NEL`/`Report-To` sending later requests' URLs to the machine's collector,
   `WWW-Authenticate` asking for a password in this origin's name) or navigate the tab (`Refresh`,
-  `Location`: termote redirects on no route a machine serves); no trailer either (`resp.Trailer`
+  `Location`: Termote redirects on no route a machine serves); no trailer either (`resp.Trailer`
   emptied before `ReverseProxy` announces it and again when the body closes,
   `machineTrailerDrop`: a proxy in front may pass a trailer on as a header); no interim answer (a 1xx but 101, such as 103 Early
   Hints) is passed on (`machineInterimDrop`: `httputil.ReverseProxy` would send one with every header

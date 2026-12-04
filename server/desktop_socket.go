@@ -15,7 +15,7 @@ import (
 //
 // It is a transport only: a request arriving there signs in exactly as one
 // over TCP does (a password session, a paired device, or nothing with
-// --no-auth), never as the CLI (authLocal) and never as another termote
+// --no-auth), never as the CLI (authLocal) and never as another Termote
 // (authMachine). The app pairs once as a full device. Any process of the
 // same OS user can open the socket, so signing it in by connection would let
 // an agent approve its own grants, proposals and dialogs, which the server

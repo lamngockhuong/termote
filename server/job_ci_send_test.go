@@ -245,7 +245,7 @@ func TestJobCIAutoSendBacksOff(t *testing.T) {
 	}
 }
 
-// Another termote's browser sends the failures over the bridge; the audit
+// Another Termote's browser sends the failures over the bridge; the audit
 // line names the bridge and how that browser signed in there.
 func TestJobCISendOverBridge(t *testing.T) {
 	jt, id := newCISendTest(t)
@@ -491,7 +491,7 @@ func TestJobReviewSendByHand(t *testing.T) {
 	}
 }
 
-// Another termote's browser sends the reviews over the bridge, as it sends
+// Another Termote's browser sends the reviews over the bridge, as it sends
 // the failed checks.
 func TestJobReviewSendOverBridge(t *testing.T) {
 	jt, id := newCISendTest(t)

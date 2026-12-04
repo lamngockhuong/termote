@@ -384,7 +384,7 @@ func (d *machineInterimDrop) Unwrap() http.ResponseWriter { return d.ResponseWri
 // worker's scope, Clear-Site-Data, NEL and Report-To sending later requests'
 // URLs elsewhere, WWW-Authenticate asking for a password in this origin's
 // name) or send the browser elsewhere (Refresh, Location), and a list of
-// those kept missing some. termote answers no route a machine serves with
+// those kept missing some. Termote answers no route a machine serves with
 // a redirect or a challenge. The machine's own Content-Security-Policy is
 // dropped too: its report-uri or report-to would send this origin's
 // violation reports, with their URLs, to a host the machine names, and the

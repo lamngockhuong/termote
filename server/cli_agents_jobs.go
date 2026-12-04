@@ -612,7 +612,7 @@ func (c *cli) issueJobs(port int) ([]jobView, error) {
 		return nil, err
 	}
 	if !slices.Contains(l.JobFields, "issue") {
-		return nil, fmt.Errorf("the server does not make jobs from issues yet: update termote (termote update) and restart it")
+		return nil, fmt.Errorf("the server does not make jobs from issues yet: update Termote (termote update) and restart it")
 	}
 	return l.Jobs, nil
 }
@@ -1500,7 +1500,7 @@ func (c *cli) recordStart(port int, t startTarget, r startRecord) {
 		bound bool
 		err   error
 	)
-	// startedBy goes even when empty: a start from a pane termote cannot
+	// startedBy goes even when empty: a start from a pane Termote cannot
 	// tell takes the job from the pane that started it before.
 	by := c.selfKey(r.snap)
 	body := map[string]any{"pane": t.paneID, "state": "active", "startedBy": by}

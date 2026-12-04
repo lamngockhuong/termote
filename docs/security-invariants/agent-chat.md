@@ -195,7 +195,7 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   input, result or `detail`, whatever file, command or argument shape (an object, a JSON string, an
   array of paths, a symlink under an innocent name) it involves, and no result read apart from its
   call; no note either (the output of a command the user ran with `!`, of a slash command,
-  a hook's text, an envelope Claude Code wraps whole in a tag termote does not know yet, and a
+  a hook's text, an envelope Claude Code wraps whole in a tag Termote does not know yet, and a
   Codex user message or block wrapped whole in a tag, as Codex writes a `!` command's output:
   `wholeEnvelope`; the command line the user typed is their words and stays), neither a `note` entry
   nor a text part classified as one beside the user's words in a row of several blocks (the part's
@@ -272,7 +272,7 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   `server/agent_submit_draft.go`): the Chat composer's **Send it** on an `input_has_draft` refusal,
   which submits the user's own draft from the terminal's box as it is. `requireMethod(POST)`,
   `requireWriteRole` before anything is read, a CLI request (`cliRequest`: the local socket, Basic
-  auth or another termote's CLI) refused 403 `draft_cli_refused` (an orchestrator agent never
+  auth or another Termote's CLI) refused 403 `draft_cli_refused` (an orchestrator agent never
   submits what the user typed), a 4 KB body, refusals through `fail()`/`writeFailure` only. The
   cursor must verify (`decodeCursor`, else `session_changed`) and name the pane's session, read
   bypassing every cache (`sessionNow`); under the pane's lock (`lockPane`) exactly one `Enter` goes,
@@ -436,9 +436,9 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   delegation grant never answers a `trust` card (only `permission`). The view-only role gets no
   `promptId` and is refused by `requireWriteRole`. Every answer to a `trust` card, from any client,
   writes an `audit: dialog_answer` line with the option chosen
-- **OpenCode service client** (`server/agent_opencode_client.go`): termote reads OpenCode 2.x
+- **OpenCode service client** (`server/agent_opencode_client.go`): Termote reads OpenCode 2.x
   only through the user's own background service, never `opencode.db`, the TUI's screen or the
-  `opencode` CLI (`opencode api` and the TUI start the service when none runs; termote never
+  `opencode` CLI (`opencode api` and the TUI start the service when none runs; Termote never
   starts one). Where it listens is read from `$XDG_STATE_HOME/opencode/service.json` of the server
   user (else `~/.local/state/opencode/service.json`), at most 64 KB; its `url` must be
   `http://<loopback IP>:<port>` with no user, path, query or fragment (a name such as `localhost`
@@ -463,7 +463,7 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   `/api/info`'s hostname, `/api/model`'s provider settings with their API keys) never reaches a
   client or a log. The usage reads (see Agent usage and cost in [`agents.md`](agents.md)) and the files a session touched (see
   Files a session touched in [`agents.md`](agents.md)) go the same way. Writes (a message, a command, a permission or form reply, a form's cancel, a fork) go the same
-  way, with the same header and checks, a JSON body termote builds itself and at most 15 s; their
+  way, with the same header and checks, a JSON body Termote builds itself and at most 15 s; their
   reply is drained up to 64 KB, never decoded or logged, except a fork's, read up to 1 MB for the
   new session's `id` only. Errors reach the client as `transcript not
   found`, `no agent session`, or for a write a code only (`agent_unavailable` 502,
@@ -473,7 +473,7 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   found under the pane's shell (executable named `opencode`, argv not a subcommand, not
   `--standalone` or `--server`), or on Herdr the id Herdr's OpenCode integration reported for the
   pane, else that TUI's `--session` found under the pane's shell through `pane.process_info` (as
-  for Codex; a TUI termote starts or resumes always has one); never one a client names. The id must match `^ses[A-Za-z0-9_]{1,64}$` and goes into a
+  for Codex; a TUI Termote starts or resumes always has one); never one a client names. The id must match `^ses[A-Za-z0-9_]{1,64}$` and goes into a
   service URL path only after that check; message, permission and form ids are kept only when
   they match `msg_`/`per_`/`frm_` plus up to 64 alphanumerics (a message id `_` too: a fork's copies end in `_<n>`), and a pending request only when its
   `sessionID` is the pane's session. A TUI without such an id, or with no usable service, is

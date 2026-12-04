@@ -12,7 +12,7 @@ import (
 )
 
 // allowPathCLI is a test CLI with its config, state and data dirs created,
-// as an installed termote has them.
+// as an installed Termote has them.
 func allowPathCLI(t *testing.T, goos string) *testCLI {
 	t.Helper()
 	tc := newTestCLI(t, goos)
@@ -72,7 +72,7 @@ func TestValidateAllowPath(t *testing.T) {
 		filepath.Join(home, "missing"):      "not a directory",
 		filepath.Join(home, "file.txt"):     "not a directory",
 	}
-	// Windows keeps termote's dirs under AppData instead
+	// Windows keeps Termote's dirs under AppData instead
 	if runtime.GOOS == "windows" {
 		delete(refused, filepath.Join(home, ".local"))
 		delete(refused, filepath.Join(home, ".config"))

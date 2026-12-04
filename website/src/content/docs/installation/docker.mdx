@@ -8,7 +8,7 @@ head:
 
 import { Aside, Steps } from "@astrojs/starlight/components";
 
-`termote container up` runs the server in a container instead of on the host: termote (PWA + terminal stream +
+`termote container up` runs the server in a container instead of on the host: Termote (PWA + terminal stream +
 API) and a terminal backend (tmux, Herdr or Zellij) in one image, with a workspace directory mounted from the host. Use
 it when the terminals do not need your host tools (like `claude` or `git` as installed on the host).
 
@@ -183,7 +183,7 @@ pkill caffeinate
 ```bash
 docker exec -it termote /bin/sh
 # Inside container:
-ps aux                        # Check processes (termote, tmux)
+ps aux                        # Check processes (Termote, tmux)
 ```
 
 Replace `docker` with `podman` if that is your runtime.

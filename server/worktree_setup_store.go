@@ -19,8 +19,8 @@ import (
 )
 
 // The worktree setup of each repository (worktree_setup_*.go): files copied
-// from the main checkout into a worktree termote makes, symlinks made there,
-// commands run there after it is made, and commands run there before termote
+// from the main checkout into a worktree Termote makes, symlinks made there,
+// commands run there after it is made, and commands run there before Termote
 // removes it. Kept in the state dir, by the main checkout's real path: no
 // file in the repository is ever read or written for it. See the Worktree
 // setup entry of docs/security-invariants/mux.md.

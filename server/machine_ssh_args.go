@@ -8,14 +8,14 @@ import (
 	"strings"
 )
 
-// Every ssh termote runs for a machine is OpenSSH's own client with argv
+// Every ssh Termote runs for a machine is OpenSSH's own client with argv
 // built here: the destination always follows "--", and no option ever comes
-// from data (the alias is checked by validAlias, the paths are termote's).
+// from data (the alias is checked by validAlias, the paths are Termote's).
 // The options below override whatever the alias's ~/.ssh/config block says
 // (the command line wins over the config file): no forwarding, no agent, no
 // local or remote command, no TTY, no master the user's config would share.
 
-// sshPaths are termote's own SSH files: its key and its known_hosts.
+// sshPaths are Termote's own SSH files: its key and its known_hosts.
 type sshPaths struct {
 	Key        string
 	KnownHosts string
@@ -28,7 +28,7 @@ func sshOptValue(p string) string {
 
 // sshHardenOpts are the options every machine ssh takes: what the alias's
 // config block may switch on, switched off, and the host key looked up under
-// the machine's own name in termote's known_hosts.
+// the machine's own name in Termote's known_hosts.
 func sshHardenOpts(kh, id string) []string {
 	return []string{
 		"-o", "UserKnownHostsFile=" + sshOptValue(kh),
@@ -48,7 +48,7 @@ func sshHardenOpts(kh, id string) []string {
 }
 
 // sshServiceOpts are the options of the ssh the server runs: no prompt, a
-// host key it already knows, termote's key only.
+// host key it already knows, Termote's key only.
 func sshServiceOpts(p sshPaths, id string) []string {
 	return append([]string{
 		"-o", "BatchMode=yes",
@@ -91,26 +91,26 @@ func sshMasterExitArgv(p sshPaths, m machineRecord, ctl string) []string {
 
 // sshUserArgv is an ssh of the user's own, at the terminal, for adding and
 // removing a machine: their keys and agent, OpenSSH asking about a host key
-// it does not know (saved in termote's known_hosts), and command run there.
+// it does not know (saved in Termote's known_hosts), and command run there.
 func sshUserArgv(kh string, m machineRecord, command string) []string {
 	argv := []string{"ssh", "-o", "StrictHostKeyChecking=ask"}
 	argv = append(argv, sshHardenOpts(kh, m.ID)...)
 	return append(argv, "--", m.Alias, command)
 }
 
-// sshKeygenArgv makes termote's key, without a passphrase (the service runs
+// sshKeygenArgv makes Termote's key, without a passphrase (the service runs
 // unattended).
 func sshKeygenArgv(key, comment string) []string {
 	return []string{"ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", comment, "-f", key}
 }
 
-// sshForgetHostArgv removes a machine's host key from termote's known_hosts.
+// sshForgetHostArgv removes a machine's host key from Termote's known_hosts.
 func sshForgetHostArgv(kh, id string) []string {
 	return []string{"ssh-keygen", "-R", "termote-" + id, "-f", kh}
 }
 
-// whereamiScript finds termote on a Unix machine, even when the shell ssh
-// runs there reads no profile, and asks it where it lives. A termote too old
+// whereamiScript finds Termote on a Unix machine, even when the shell ssh
+// runs there reads no profile, and asks it where it lives. A Termote too old
 // to know machine whereami gets TERMOTE-OLD, its path and its version line.
 const whereamiScript = `sh -c 'PATH="$PATH:$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/home/linuxbrew/.linuxbrew/bin"; ` +
 	`t=$(command -v termote) || { echo TERMOTE-NOT-FOUND; exit 3; }; ` +
@@ -134,7 +134,7 @@ func remoteInstallScript(version string) string {
 		`f=$(mktemp) || exit 1; curl -fsSL ` + installScriptURL + ` -o "$f" && ` + env + `sh "$f" >&2 </dev/null; rc=$?; rm -f "$f"; exit $rc'`
 }
 
-// remoteExeScript runs termote at exe (a path validRemotePath accepted, so
+// remoteExeScript runs Termote at exe (a path validRemotePath accepted, so
 // it holds no quote) with args (fixed words or a checked version) on a Unix
 // machine, without a terminal, so start makes a password and asks nothing.
 // Its output goes to the user's terminal, as when run there by hand.
@@ -156,7 +156,7 @@ const installKeyScript = `sh -c 'umask 077; f="$HOME/.ssh/authorized_keys"; mkdi
 const removeKeyScript = `sh -c 'f="$HOME/.ssh/authorized_keys"; t="$f.termote"; key=$(cat); [ -n "$key" ] && [ -f "$f" ] || exit 0; ` +
 	`umask 077; : > "$t" || exit 1; grep -vF "$key" "$f" > "$t"; rc=$?; if [ "$rc" -le 1 ] && [ -f "$t" ]; then cat "$t" > "$f" || exit 1; fi; rm -f "$t"; [ "$rc" -le 1 ]'`
 
-// whereami is what `termote machine whereami` prints: where termote runs on a
+// whereami is what `termote machine whereami` prints: where Termote runs on a
 // machine, for the forced command of its key.
 type whereami struct {
 	Exe        string `json:"exe"`
@@ -192,15 +192,15 @@ func validRemotePath(p, goos string) error {
 	return nil
 }
 
-// errTermoteNotFound is the machine's answer when no termote is on its PATH
+// errTermoteNotFound is the machine's answer when no Termote is on its PATH
 // (nor in ~/.local/bin or Homebrew's bin).
-var errTermoteNotFound = errors.New("termote was not found on the machine: install it there first (https://termote.ohnice.app), " +
+var errTermoteNotFound = errors.New("Termote was not found on the machine: install it there first (https://termote.ohnice.app), " +
 	"run 'termote link' there, or add it with --remote-exe <path of termote>")
 
-// errTermoteTooOld is the machine's answer when its termote predates
+// errTermoteTooOld is the machine's answer when its Termote predates
 // machine whereami (and the bridge): whereami then holds only its path and,
 // when it said, its version.
-var errTermoteTooOld = errors.New("termote on the machine is too old to be reached: update it there (termote update)")
+var errTermoteTooOld = errors.New("Termote on the machine is too old to be reached: update it there (termote update)")
 
 var oldVersionRe = regexp.MustCompile(`(?m)^Termote v(\S+)$`)
 
@@ -227,7 +227,7 @@ func parseWhereami(out []byte) (whereami, error) {
 	}
 	var w whereami
 	if err := json.Unmarshal([]byte(s), &w); err != nil || w.Exe == "" {
-		return whereami{}, errors.New("the machine's termote did not say where it lives (too old? update it there)")
+		return whereami{}, errors.New("the machine's Termote did not say where it lives (too old? update it there)")
 	}
 	if w.OS == "windows" {
 		w.Exe = strings.ReplaceAll(w.Exe, `\`, "/")
@@ -244,7 +244,7 @@ func parseWhereami(out []byte) (whereami, error) {
 	return w, nil
 }
 
-// forcedCommand is the command the machine's key may run: its termote's
+// forcedCommand is the command the machine's key may run: its Termote's
 // bridge, the socket dir fixed (sshd's environment may differ from the
 // service's). Paths were checked by validRemotePath.
 func forcedCommand(m machineRecord) string {

@@ -115,7 +115,7 @@ func TestZellijRealPaneShellAndChat(t *testing.T) {
 	if err != nil || !ok || s.Agent != "claude" || s.Target != paneID {
 		t.Fatalf("AgentSessionNow = %+v %v %v", s, ok, err)
 	}
-	if err := m.Paste(ctx, paneID, "hello from termote"); err != nil {
+	if err := m.Paste(ctx, paneID, "hello from Termote"); err != nil {
 		t.Fatal(err)
 	}
 	if err := m.SendKeySequence(ctx, paneID, []string{"Enter"}); err != nil {
@@ -124,7 +124,7 @@ func TestZellijRealPaneShellAndChat(t *testing.T) {
 	zellijWaitFor(t, "the message in the transcript", func() bool {
 		files, _ := filepath.Glob(filepath.Join(claudeDir, "projects", "*", "*.jsonl"))
 		for _, f := range files {
-			if b, _ := os.ReadFile(f); strings.Contains(string(b), "hello from termote") {
+			if b, _ := os.ReadFile(f); strings.Contains(string(b), "hello from Termote") {
 				return true
 			}
 		}

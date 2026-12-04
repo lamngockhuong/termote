@@ -81,7 +81,7 @@
 - **PWA**: Устанавливается на домашний экран, работает офлайн
 - **Постоянные сессии**: tmux сохраняет сессии активными
 - **Сворачиваемая боковая панель**: Десктопный интерфейс с переключаемой боковой панелью сессий
-- **Десктопное приложение** (Windows, macOS, Linux; пока без подписи кода): Termote в отдельном окне без веб-порта (`termote start --web=false`), с системными уведомлениями, а в Windows ещё и termote внутри WSL как цель — см. [Десктопное приложение](https://termote.ohnice.app/installation/desktop/)
+- **Десктопное приложение** (Windows, macOS, Linux; пока без подписи кода): Termote в отдельном окне без веб-порта (`termote start --web=false`), с системными уведомлениями, а в Windows ещё и Termote внутри WSL как цель — см. [Десктопное приложение](https://termote.ohnice.app/installation/desktop/)
 - **Полноэкранный режим**: Погружение в терминал на весь экран
 - **Работа как служба**: `termote start` регистрирует пользовательскую службу (systemd, launchd, Scheduled Task), которая запускается при входе в систему
 - **Сохранение конфигурации**: `termote start` сохраняет свои параметры, пароль хранится в зашифрованном виде
@@ -116,7 +116,7 @@ flowchart TB
         Keyboard["Виртуальная клавиатура"]
     end
 
-    subgraph Server["termote Server :7680"]
+    subgraph Server["Termote Server :7680"]
         Static["Static Files"]
         Stream["Терминальный WebSocket /api/mux/stream"]
         API["REST API /api/mux/*"]
@@ -147,7 +147,7 @@ flowchart TB
     tmux --> Shell --> Tools
 ```
 
-termote сам передаёт поток терминала (PTY в Unix, ConPTY в Windows) в xterm.js внутри PWA, поэтому отдельного терминального процесса, к которому нужно проксировать, больше нет. Полная модель защиты запросов описана в [`docs/system-architecture.md`](docs/system-architecture.md).
+Termote сам передаёт поток терминала (PTY в Unix, ConPTY в Windows) в xterm.js внутри PWA, поэтому отдельного терминального процесса, к которому нужно проксировать, больше нет. Полная модель защиты запросов описана в [`docs/system-architecture.md`](docs/system-architecture.md).
 
 ## Быстрый старт
 
@@ -272,7 +272,7 @@ termote start --web=false                                # No TCP port: only the
 termote pair --role full --name Desktop --expires never  # A code for the app's sign-in page
 ```
 
-Подписи кода пока нет, поэтому при первом запуске macOS Gatekeeper и Windows SmartScreen показывают предупреждение: сначала сверьте файл с его `.sha256`, затем нажмите `Open Anyway` в «Системных настройках» → «Конфиденциальность и безопасность» или `More info` → `Run anyway`. В Windows приложение также подключается к termote внутри дистрибутива WSL (`Termote → Target → WSL: <distro>`). Подробности — на странице [Десктопное приложение](https://termote.ohnice.app/installation/desktop/).
+Подписи кода пока нет, поэтому при первом запуске macOS Gatekeeper и Windows SmartScreen показывают предупреждение: сначала сверьте файл с его `.sha256`, затем нажмите `Open Anyway` в «Системных настройках» → «Конфиденциальность и безопасность» или `More info` → `Run anyway`. В Windows приложение также подключается к Termote внутри дистрибутива WSL (`Termote → Target → WSL: <distro>`). Подробности — на странице [Десктопное приложение](https://termote.ohnice.app/installation/desktop/).
 
 ### Сборка из исходного кода
 
@@ -295,12 +295,12 @@ make build
 flowchart LR
     subgraph Container["Контейнерный режим"]
         direction TB
-        C1["Docker/Podman"] --> C2["termote :7680 (сам передаёт терминал)"] --> C3["tmux / Herdr / Zellij"]
+        C1["Docker/Podman"] --> C2["Termote :7680 (сам передаёт терминал)"] --> C3["tmux / Herdr / Zellij"]
     end
 
     subgraph Native["Нативный режим"]
         direction TB
-        N1["Хост-система"] --> N2["termote :7680 (сам передаёт терминал)"] --> N3["tmux/psmux, Herdr, Zellij или herdr-core + Инструменты хоста"]
+        N1["Хост-система"] --> N2["Termote :7680 (сам передаёт терминал)"] --> N3["tmux/psmux, Herdr, Zellij или herdr-core + Инструменты хоста"]
     end
 
     User["Пользователь"] --> Container & Native
@@ -346,7 +346,7 @@ flowchart LR
 termote start --tailscale myhost.ts.net                # Default port 443
 termote start --tailscale myhost.ts.net:8765           # Custom port
 termote container up --tailscale myhost.ts.net         # Container mode
-sudo tailscale set --operator=$USER                    # Linux, once: let termote run tailscale serve
+sudo tailscale set --operator=$USER                    # Linux, once: let Termote run tailscale serve
 ```
 
 Сопоставление применяется при каждом запуске сервера. `stop`, `start --no-tailscale` и `uninstall` удаляют только собственное сопоставление Termote.
@@ -379,7 +379,7 @@ sudo tailscale set --operator=$USER                    # Linux, once: let termot
 ```
 termote/
 ├── Makefile                # Build/test/run commands
-├── Dockerfile              # Container image (termote + tmux + herdr + zellij)
+├── Dockerfile              # Container image (Termote + tmux + herdr + zellij)
 ├── docker-compose.yml      # Development from a checkout only
 ├── entrypoint.sh           # Container entrypoint
 ├── docs/                   # Documentation
@@ -449,12 +449,12 @@ pnpm --filter termote test:e2e:ui    # Run with UI debugger
 ### Сессия не сохраняется
 
 - Проверьте tmux: `tmux ls`
-- termote подключается через `tmux new-session -A` (attach-or-create)
+- Termote подключается через `tmux new-session -A` (attach-or-create)
 
 ### Ошибки WebSocket
 
-- Проверьте логи termote: `termote container logs` (контейнер) или `termote logs server` (нативный режим)
-- Терминальный WebSocket — это `/api/mux/stream`, его обслуживает сам termote; отдельного терминального процесса, который нужно проверять, нет
+- Проверьте логи Termote: `termote container logs` (контейнер) или `termote logs server` (нативный режим)
+- Терминальный WebSocket — это `/api/mux/stream`, его обслуживает сам Termote; отдельного терминального процесса, который нужно проверять, нет
 
 ### Проблемы с мобильной клавиатурой
 

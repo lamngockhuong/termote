@@ -3,7 +3,7 @@
 #
 # Herdr starts plugin commands with its server's PATH, which often lacks
 # ~/.local/bin (where `termote link` puts the command), so the install's own
-# paths are tried too. When termote is missing, too old for the plugin, or a
+# paths are tried too. When Termote is missing, too old for the plugin, or a
 # command fails in the popup, the message stays on screen until a key is
 # pressed instead of the popup closing at once.
 #
@@ -22,7 +22,7 @@ if [ "$1" = open-panel ]; then
 	exec "${HERDR_BIN_PATH:-herdr}" plugin pane open --plugin "${HERDR_PLUGIN_ID:-lamngockhuong.termote}" --entrypoint panel
 fi
 
-# candidates lists every termote found, PATH first. The first one that has
+# candidates lists every Termote found, PATH first. The first one that has
 # the plugin's commands runs, so an old copy on PATH does not hide a current
 # install.
 candidates() {
@@ -60,12 +60,12 @@ unset IFS
 
 if [ -z "$bin" ]; then
 	if [ -n "$broken" ]; then
-		printf 'termote failed to run:\n%s\n' "$broken" >&2
+		printf 'Termote failed to run:\n%s\n' "$broken" >&2
 	elif [ -n "$old" ]; then
 		echo "$old is too old for the Herdr plugin (it needs 1.5.0 or later)." >&2
 		echo "Update it: termote update" >&2
 	else
-		echo "termote was not found (looked on PATH, in ~/.local/bin and in the install)." >&2
+		echo "Termote was not found (looked on PATH, in ~/.local/bin and in the install)." >&2
 		echo "Install it: curl -fsSL https://termote.ohnice.app/install.sh | sh" >&2
 		hold
 		exit 127

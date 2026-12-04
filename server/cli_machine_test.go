@@ -212,7 +212,7 @@ func TestMachineAddDiscoveryFailures(t *testing.T) {
 	}
 	// No terminal and no --yes: nothing is installed there.
 	if err := tc.cmdMachine([]string{"add", "box"}); err == nil || !strings.Contains(err.Error(), "not found") {
-		t.Errorf("termote missing there: %v", err)
+		t.Errorf("Termote missing there: %v", err)
 	}
 	// The real script exits 3 after saying so: still "not found", not the
 	// Windows hint for an ssh that failed.
@@ -220,11 +220,11 @@ func TestMachineAddDiscoveryFailures(t *testing.T) {
 	tc.run = notFoundInteract{tc.runner}
 	err := tc.cmdMachine([]string{"add", "box"})
 	tc.run = old
-	if err == nil || !strings.Contains(err.Error(), "box: termote was not found") || strings.Contains(err.Error(), "Windows") {
-		t.Errorf("termote missing there, exit 3: %v", err)
+	if err == nil || !strings.Contains(err.Error(), "box: Termote was not found") || strings.Contains(err.Error(), "Windows") {
+		t.Errorf("Termote missing there, exit 3: %v", err)
 	}
 	if tc.runner.called("ssh") && slices.ContainsFunc(tc.runner.calls, func(c string) bool { return strings.Contains(c, "install.sh") }) {
-		t.Error("installed termote without a yes")
+		t.Error("installed Termote without a yes")
 	}
 	// ssh itself failed and printed nothing useful.
 	tc.runner.onOutput = func(argv, _ []string) (string, bool) {
@@ -241,7 +241,7 @@ func TestMachineAddDiscoveryFailures(t *testing.T) {
 }
 
 // notFoundInteract answers every Interact call as whereamiScript does on a
-// machine without termote: the marker, then exit status 3.
+// machine without Termote: the marker, then exit status 3.
 type notFoundInteract struct{ *fakeRunner }
 
 func (f notFoundInteract) Interact(string, string, ...string) ([]byte, error) {
@@ -278,7 +278,7 @@ func (f *scriptedInteract) Interact(input string, name string, args ...string) (
 
 const testWhereamiNoConfig = `{"exe":"/home/u/.local/share/termote/current/bin/termote","socketDir":"/home/u/.local/state/termote/run","os":"linux","version":"1.0.0","apiVersion":2,"native":false}`
 
-// Without termote there, add installs this release, starts it and adds it.
+// Without Termote there, add installs this release, starts it and adds it.
 func TestMachineAddInstallsTermote(t *testing.T) {
 	tc := machineCLI(t, "y\ny\n", nil)
 	var cmds []string
@@ -325,9 +325,9 @@ func TestMachineAddInstallFailures(t *testing.T) {
 		failOn    string
 		want      string
 	}{
-		{"install", []string{"TERMOTE-NOT-FOUND"}, "install.sh", "installing termote on box failed"},
-		{"still missing", []string{"TERMOTE-NOT-FOUND", "TERMOTE-NOT-FOUND"}, "", "box: termote was not found"},
-		{"start", []string{"TERMOTE-NOT-FOUND", testWhereamiNoConfig}, "' start", "starting termote on box failed"},
+		{"install", []string{"TERMOTE-NOT-FOUND"}, "install.sh", "installing Termote on box failed"},
+		{"still missing", []string{"TERMOTE-NOT-FOUND", "TERMOTE-NOT-FOUND"}, "", "box: Termote was not found"},
+		{"start", []string{"TERMOTE-NOT-FOUND", testWhereamiNoConfig}, "' start", "starting Termote on box failed"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			tc := machineCLI(t, "", nil)
@@ -344,7 +344,7 @@ func TestMachineAddInstallFailures(t *testing.T) {
 	}
 }
 
-// An older termote there is updated to this release after a yes.
+// An older Termote there is updated to this release after a yes.
 func TestMachineAddUpdatesOlderTermote(t *testing.T) {
 	newer := strings.Replace(testWhereami, `"2.0.0"`, `"3.0.0"`, 1)
 	exe := "/home/u/.local/share/termote/current/bin/termote"
@@ -377,7 +377,7 @@ func TestMachineAddUpdatesOlderTermote(t *testing.T) {
 			if got := slices.Contains(cmds, remoteExeScript(exe, "update", "--version", "3.0.0")); got != tt.updated {
 				t.Errorf("updated %v, commands %q", got, cmds)
 			}
-			if tt.fail && !strings.Contains(tc.stderr.String()+tc.stdout.String(), "updating termote on box failed") {
+			if tt.fail && !strings.Contains(tc.stderr.String()+tc.stdout.String(), "updating Termote on box failed") {
 				t.Errorf("no warning:\n%s%s", tc.stdout, tc.stderr)
 			}
 		})
@@ -393,7 +393,7 @@ func TestMachineAddUpdatesOlderTermote(t *testing.T) {
 	if err := tc.cmdMachine([]string{"add", "box", "--yes"}); err != nil {
 		t.Fatal(err)
 	}
-	if len(cmds) != 1 || cmds[0] != installKeyScript || !strings.Contains(tc.stdout.String()+tc.stderr.String(), "termote on box is 2.0.0, this one 3.0.0 (update it there)") {
+	if len(cmds) != 1 || cmds[0] != installKeyScript || !strings.Contains(tc.stdout.String()+tc.stderr.String(), "Termote on box is 2.0.0, this one 3.0.0 (update it there)") {
 		t.Errorf("commands: %q\n%s%s", cmds, tc.stdout, tc.stderr)
 	}
 	// Same or newer there: nothing to update.
@@ -411,7 +411,7 @@ func TestMachineAddUpdatesOlderTermote(t *testing.T) {
 
 const testWhereamiOld = "TERMOTE-OLD\nexe=/home/u/.local/bin/termote\nTermote v2.22.0"
 
-// A termote too old for whereami (and the bridge) is updated to this release
+// A Termote too old for whereami (and the bridge) is updated to this release
 // after a yes, then asked again; otherwise add stops and says why.
 func TestMachineAddUpdatesTooOldTermote(t *testing.T) {
 	update := remoteExeScript("/home/u/.local/bin/termote", "update", "--version", "3.0.0")
@@ -425,11 +425,11 @@ func TestMachineAddUpdatesTooOldTermote(t *testing.T) {
 	}{
 		{"yes", "y\ny\n", "3.0.0", nil, []string{testWhereamiOld, testWhereami}, false, "", true},
 		{"--yes", "", "3.0.0", []string{"--yes"}, []string{testWhereamiOld, testWhereami}, false, "", true},
-		{"declined", "n\n", "3.0.0", nil, []string{testWhereamiOld}, false, "box: termote there is 2.22.0, too old", false},
+		{"declined", "n\n", "3.0.0", nil, []string{testWhereamiOld}, false, "box: Termote there is 2.22.0, too old", false},
 		{"no version said", "n\n", "3.0.0", nil, []string{"TERMOTE-OLD\nexe=/home/u/.local/bin/termote"}, false, "an older version, too old", false},
 		{"checkout", "", "dev", []string{"--yes"}, []string{testWhereamiOld}, false, "too old to be reached: update it there", false},
-		{"update fails", "", "3.0.0", []string{"--yes"}, []string{testWhereamiOld}, true, "updating termote on box failed", true},
-		{"still old", "", "3.0.0", []string{"--yes"}, []string{testWhereamiOld, testWhereamiOld}, false, "box: termote on the machine is too old", true},
+		{"update fails", "", "3.0.0", []string{"--yes"}, []string{testWhereamiOld}, true, "updating Termote on box failed", true},
+		{"still old", "", "3.0.0", []string{"--yes"}, []string{testWhereamiOld, testWhereamiOld}, false, "box: Termote on the machine is too old", true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			tc := machineCLI(t, tt.input, nil)
@@ -447,7 +447,7 @@ func TestMachineAddUpdatesTooOldTermote(t *testing.T) {
 				t.Errorf("got %v, want %q", err, tt.want)
 			}
 			if err != nil && strings.Contains(err.Error(), "Windows") {
-				t.Errorf("Windows hint for an old termote: %v", err)
+				t.Errorf("Windows hint for an old Termote: %v", err)
 			}
 			if got := slices.Contains(cmds, update); got != tt.updated {
 				t.Errorf("updated %v, commands %q", got, cmds)
@@ -523,7 +523,7 @@ func TestMachineAddSeedsKnownHostKeys(t *testing.T) {
 			err := tc.cmdMachine([]string{"add", "box"})
 			name := "termote-" + id
 			if want := name + " ssh-ed25519 AAAAhost\n@revoked " + name + " ssh-rsa AAAAold\n\x00"; atFirstSSH != want {
-				t.Errorf("termote's known_hosts at the first ssh = %q, want %q", atFirstSSH, want)
+				t.Errorf("Termote's known_hosts at the first ssh = %q, want %q", atFirstSSH, want)
 			}
 			list, _ := loadMachines(tc.machinesFile())
 			if check == nil {
@@ -694,7 +694,7 @@ func TestMachineWhereami(t *testing.T) {
 }
 
 // A service registered from a checkout while an install is on PATH runs the
-// checkout's binary: that one answers whereami, so another termote compares
+// checkout's binary: that one answers whereami, so another Termote compares
 // against the server that runs and never offers to update the idle install.
 // One too old to answer leaves the answer to this binary.
 func TestMachineWhereamiAsksTheRegisteredBinary(t *testing.T) {

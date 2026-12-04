@@ -25,7 +25,7 @@ const (
 	// authLocal: the CLI over the native server's local socket, which only
 	// the server's own OS user can open (see local_socket.go).
 	authLocal
-	// authMachine: another termote over the machine bridge (bridge_socket.go),
+	// authMachine: another Termote over the machine bridge (bridge_socket.go),
 	// with the role it sends. Never the CLI.
 	authMachine
 )
@@ -42,7 +42,7 @@ type authInfo struct {
 	DeviceID string
 	// SessionID: the password session's id (authSession only).
 	SessionID string
-	// OriginAuth: how the request signed in on the other termote
+	// OriginAuth: how the request signed in on the other Termote
 	// (authMachine only, "password" or "device"); written to the audit log,
 	// never used to grant anything.
 	OriginAuth string

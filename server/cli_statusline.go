@@ -31,7 +31,7 @@ import (
 // The send never loads the config (that decrypts the password) and never
 // falls back to TCP. The user's command runs with TERMOTE_STATUSLINE=1; a
 // hook that finds it set prints an empty line, so a status line pointing
-// back at termote cannot recurse.
+// back at Termote cannot recurse.
 
 const (
 	statuslineStdinMax   = 256 << 10

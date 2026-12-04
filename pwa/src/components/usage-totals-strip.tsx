@@ -21,7 +21,7 @@ const AGENTS: HistoryAgent[] = ['claude', 'codex', 'opencode']
 
 // Today's tokens and the last 7 days', one line per agent (Claude Code,
 // Codex, OpenCode), with their cost unless Settings turns it off: estimated
-// from termote's price table, or as OpenCode recorded it (a cost of 0 shows
+// from Termote's price table, or as OpenCode recorded it (a cost of 0 shows
 // the tokens alone). Nothing before the first read, nor without tokens in
 // the 7 days.
 export function UsageTotalsStrip({ summary, now, className = '' }: Props) {

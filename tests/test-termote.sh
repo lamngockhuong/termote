@@ -123,7 +123,7 @@ test_checkout() {
     rm -f "$dir/server/termote-dev"
     out=$("$dir/scripts/termote.sh" start --mux herdr 2>"$TMP/build.err")
     check "builds termote-dev on first run" "start --mux herdr" "$(args_of "$out")"
-    if grep -q "Building termote" "$TMP/build.err" && [[ -x "$dir/server/termote-dev" ]]; then
+    if grep -q "Building Termote" "$TMP/build.err" && [[ -x "$dir/server/termote-dev" ]]; then
         pass "build message on stderr, binary in server/"
     else
         fail "first build" "server/termote-dev" "$(cat "$TMP/build.err")"
@@ -167,7 +167,7 @@ test_checkout() {
     sleep 1
     touch "$dir/pwa/dist/index.html"
     "$dir/scripts/termote.sh" version >/dev/null 2>"$TMP/build.err"
-    if grep -q "Building termote" "$TMP/build.err" && [[ -f "$embed/assets/app.js" && -f "$embed/.gitkeep" && ! -e "$embed/old-asset.js" ]]; then
+    if grep -q "Building Termote" "$TMP/build.err" && [[ -f "$embed/assets/app.js" && -f "$embed/.gitkeep" && ! -e "$embed/old-asset.js" ]]; then
         pass "rebuilds with a newer PWA build copied into webui/dist"
     else
         fail "PWA copy" "webui/dist synced" "$(ls -A "$embed" | paste -sd' ' -)"

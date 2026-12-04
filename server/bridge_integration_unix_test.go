@@ -77,7 +77,7 @@ type bufConn struct {
 func (c *bufConn) Read(p []byte) (int, error) { return c.r.Read(p) }
 
 // runBridge runs `termote bridge --socket-dir dir` for a CLI whose saved
-// config names port, on a pipe, and returns the other termote's end once it
+// config names port, on a pipe, and returns the other Termote's end once it
 // read the greeting.
 func runBridge(t *testing.T, dir string, port int) net.Conn {
 	t.Helper()
@@ -139,7 +139,7 @@ func bridgeDo(t *testing.T, cl *http.Client, method, path, role, body string) (i
 	return resp.StatusCode, out
 }
 
-// Through `termote bridge`, another termote reads the snapshot, is held to
+// Through `termote bridge`, another Termote reads the snapshot, is held to
 // the role it sends, never reaches the CLI's routes, and opens a terminal
 // stream with a token it fetched the same way.
 func TestBridgeEndToEnd(t *testing.T) {

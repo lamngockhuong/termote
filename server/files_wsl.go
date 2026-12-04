@@ -487,7 +487,7 @@ type openWindowsRequest struct {
 // handleOpenWindows serves POST files/open-windows?root=: Windows opens a
 // file or folder under the root with its default program (a page in the
 // browser, a folder in Explorer), on the machine the server runs on: never
-// for another termote over the machine bridge, whose user sits elsewhere.
+// for another Termote over the machine bridge, whose user sits elsewhere.
 // writeGuard has refused a cross-site or non-JSON POST already.
 func (f *filesAPI) handleOpenWindows(w http.ResponseWriter, r *http.Request) {
 	var in openWindowsRequest
@@ -645,7 +645,7 @@ func checkReaches(reaches bool, err error) error {
 
 // wslTreeFields fills what the tree answer says about Windows: the root as
 // Windows names it, and whether this client may open a file there. Nothing
-// for another termote over the machine bridge: the path names a file of
+// for another Termote over the machine bridge: the path names a file of
 // this machine, not of the device its user holds.
 func (f *filesAPI) wslTreeFields(res *treeResponse, root string, viewOnly, bridged bool) {
 	if bridged {

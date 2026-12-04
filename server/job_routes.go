@@ -252,7 +252,7 @@ func (a *agentAPI) handleJob(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		// The CLI and an agent on this machine remove a finished job only;
-		// a browser or another termote's bridge, any job it read.
+		// a browser or another Termote's bridge, any job it read.
 		gone, err := a.jobs.remove(id, updated, socket)
 		if err != nil {
 			writeJobError(w, err)
@@ -526,8 +526,8 @@ func tsAfter(a, b string) bool {
 }
 
 // newJob is a job as in asks for it. A browser's is the user's ("pwa"), and
-// so is one another termote's browser made over the bridge; another
-// termote's CLI or Basic auth there makes a "machine" one. Only the CLI here
+// so is one another Termote's browser made over the bridge; another
+// Termote's CLI or Basic auth there makes a "machine" one. Only the CLI here
 // names who made it, or a worktree.
 func (a *agentAPI) newJob(r *http.Request, in jobInput) (job, error) {
 	socket := isLocalSocket(r.Context())
@@ -607,7 +607,7 @@ func (a *agentAPI) newJob(r *http.Request, in jobInput) (job, error) {
 
 // startedBy is the pane a start names for the job it starts or takes up,
 // and whether the request is a start: only the CLI here sends the key (a
-// browser's, or another termote's over the bridge, is ignored), so a start
+// browser's, or another Termote's over the bridge, is ignored), so a start
 // taking up a job the PWA made lets that pane finish it at once, even
 // before the server sees its agent (the start writes the job without its
 // pane then). A start that could not tell its pane sends "", which clears
@@ -963,7 +963,7 @@ func (a *agentAPI) listJobs(w http.ResponseWriter, r *http.Request) {
 	}
 	// How long a finished job is kept and how many jobs fit: server
 	// constants, no job's data, so a view-only client gets them too. A ledger
-	// a newer termote wrote is never written here, so nothing is dropped from
+	// a newer Termote wrote is never written here, so nothing is dropped from
 	// it and the PWA is told nothing.
 	if !readOnly {
 		out["finishedKeepSeconds"] = int64(jobsDoneKeep / time.Second)

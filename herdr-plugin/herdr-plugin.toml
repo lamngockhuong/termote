@@ -3,9 +3,9 @@
 # reaches the plugin log, so what the user has to read is shown in the
 # `panel` popup.
 #
-# Linux and macOS go through bin/termote.sh, which finds termote even when
+# Linux and macOS go through bin/termote.sh, which finds Termote even when
 # Herdr's PATH lacks ~/.local/bin and keeps a popup open on an error. Herdr
-# allows each id once, so Windows, where the installer puts termote on the
+# allows each id once, so Windows, where the installer puts Termote on the
 # user PATH, has its own entries with a `-windows` suffix.
 id = "lamngockhuong.termote"
 name = "Termote"

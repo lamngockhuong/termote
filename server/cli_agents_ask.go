@@ -298,7 +298,7 @@ func (c *cli) askHints(port int, j jobView, entries []TranscriptEntry) (open, wr
 	if err := c.agentsGet(port, "/api/mux/asks", &l); err != nil {
 		return nil, nil
 	}
-	// What termote or the orchestrator typed into the pane is a message of
+	// What Termote or the orchestrator typed into the pane is a message of
 	// the user in the agent's transcript too: a send, a start's prompt, a
 	// continued worktree, the failed checks sent.
 	typed := map[string]bool{"sent": true, "started": true, "continued": true, "ci_sent": true}

@@ -25,7 +25,7 @@ const usageBucket = 15 * time.Minute
 // usageRecord is one request's tokens. input leaves cached input out,
 // output counts reasoning in (reasoning is shown, never priced apart).
 // reported: cost is what the agent itself recorded (OpenCode, at the prices
-// of the user's provider), not priced from termote's table.
+// of the user's provider), not priced from Termote's table.
 type usageRecord struct {
 	at                         time.Time
 	model                      string

@@ -187,7 +187,7 @@ func (h *historyAPI) opencodeList() opencodeHistoryList {
 func opencodeHistoryEntry(root string, s opencodeSessionInfo) (historySession, bool) {
 	// An absolute path; one starting with "/" is taken on Windows too (the
 	// tests' recorded paths have no drive letter). A relative one would be
-	// resolved against termote's own directory.
+	// resolved against Termote's own directory.
 	dir := s.Location.Directory
 	if !filepath.IsAbs(dir) && !strings.HasPrefix(dir, "/") {
 		return historySession{}, false
@@ -337,7 +337,7 @@ func opencodeForkSession(ctx context.Context, s historySession) (historySession,
 
 // newOpencodeSessionID is the id a started OpenCode gets with --session:
 // OpenCode makes the session with that id at its first message, so the
-// pane has a session termote can name from the start.
+// pane has a session Termote can name from the start.
 func newOpencodeSessionID() string {
 	return "ses_" + rand.Text()
 }

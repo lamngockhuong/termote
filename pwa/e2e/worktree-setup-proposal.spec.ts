@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from './fixtures'
 
-// An agent proposes a repository's worktree setup with the CLI (termote
+// An agent proposes a repository's worktree setup with the CLI (Termote
 // worktree-setup propose), which reaches only a native server's local
 // socket: the CI job's settings server, without sign-in, in its own HOME and
 // XDG dirs (TERMOTE_E2E_SETTINGS_CLI, TERMOTE_E2E_SETTINGS_ROOT). The page

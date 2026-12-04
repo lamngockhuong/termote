@@ -25,10 +25,10 @@ import (
 //     the local socket only.
 //
 // The consent and the status line are turned on only from a browser signed
-// in, here or through another termote (planMayChange): never the CLI over the
+// in, here or through another Termote (planMayChange): never the CLI over the
 // local socket or Basic auth (so never an agent in a pane), nor a server
 // without sign-in. Any full client turns them off, which only narrows what is
-// read. Another termote reaches all but the report (the local socket's only).
+// read. Another Termote reaches all but the report (the local socket's only).
 
 const (
 	planLimitsBody   = 4 << 10
@@ -39,13 +39,13 @@ const (
 var errPlanTooLarge = &codedError{"plan_limits_too_large", "the request body is too large", http.StatusRequestEntityTooLarge}
 
 // errPlanBrowserOnly: the consent or the status line turned on from the CLI,
-// Basic auth or a server without sign-in, here or on another termote.
+// Basic auth or a server without sign-in, here or on another Termote.
 var errPlanBrowserOnly = &codedError{"plan_limits_browser_only",
 	"plan limits are turned on from a browser signed in with the password or a paired device only", http.StatusForbidden}
 
 // planMayChange: the client may turn the consent or the status line on: a
 // full browser signed in here (a password session or a paired device), or
-// through another termote one signed in there (canGrant). Reading this
+// through another Termote one signed in there (canGrant). Reading this
 // machine's logins, or changing Claude's settings.json, is the user's say in
 // the PWA, never an agent's: the CLI over the local socket or Basic auth,
 // which any process of the user's can reach, and a server without sign-in
@@ -55,7 +55,7 @@ func planMayChange(r *http.Request) bool { return canGrant(r) }
 
 // planMaySee: the client sees the paths and the accounts' emails: a full one
 // here (the CLI included, whose user can read the same files), and through
-// another termote a browser signed in there.
+// another Termote a browser signed in there.
 func planMaySee(r *http.Request) bool {
 	if isViewOnly(r) {
 		return false
@@ -100,7 +100,7 @@ type planLimitsView struct {
 	// Full: the client may turn things on or off (planMayChange).
 	Full bool `json:"full"`
 	// BrowserOnly: a full client that is not a browser signed in (a
-	// server without sign-in, the CLI, or through another termote one of
+	// server without sign-in, the CLI, or through another Termote one of
 	// those there): it turns things off, never on.
 	BrowserOnly bool `json:"browserOnly,omitempty"`
 	Consent     struct {

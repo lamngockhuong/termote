@@ -13,7 +13,7 @@ import (
 	"unicode/utf8"
 )
 
-// Git worktree workspaces (/api/mux/worktrees*: Herdr's own, or termote's
+// Git worktree workspaces (/api/mux/worktrees*: Herdr's own, or Termote's
 // git implementation for tmux, Zellij and herdr-core, git_worktree_mux.go): list a
 // workspace's worktrees and its local branches, create a worktree (a new
 // branch, or an existing one checked out as it is), open an existing

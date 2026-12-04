@@ -468,7 +468,7 @@ func TestZellijRealViewStream(t *testing.T) {
 	}
 }
 
-// A real Zellij: a pane named through termote shows its name in the
+// A real Zellij: a pane named through Termote shows its name in the
 // snapshot, its title is that name, and clearing gives the title back.
 func TestZellijRealRenamePane(t *testing.T) {
 	m := realZellij(t)

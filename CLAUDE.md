@@ -14,7 +14,7 @@ A PWA for remotely controlling CLI tools (Claude Code, GitHub Copilot, any termi
 | --------------- | ------------------------------------------------------------------------ |
 | Frontend        | React 19 + TypeScript + Vite + TailwindCSS                               |
 | PWA             | vite-plugin-pwa + Workbox                                                |
-| Terminal        | xterm.js over WebSocket (termote streams the PTY/ConPTY itself, no ttyd) |
+| Terminal        | xterm.js over WebSocket (Termote streams the PTY/ConPTY itself, no ttyd) |
 | Server          | Go (termote serve mode)                                                  |
 | Sessions        | tmux/psmux, Herdr workspaces, Zellij sessions or herdr-core (native)     |
 | Package Manager | pnpm                                                                     |
@@ -58,7 +58,7 @@ termote container up --mux herdr           # container, Herdr inside it instead 
 termote container up --mux zellij          # container, Zellij inside it (any host)
 termote start --user alice                 # native, log in as alice instead of admin
 termote show-password                      # print the saved username and password
-termote machine add pi                     # reach another termote over SSH (Machines in the sidebar)
+termote machine add pi                     # reach another Termote over SSH (Machines in the sidebar)
 termote link / unlink                      # create/remove the 'termote' global command
 termote update                             # update to the latest release
 termote update --version 1.0.0 --force     # pin/reinstall a specific version
@@ -88,7 +88,7 @@ root — no need to `cd` into each package.
 
 ```bash
 # Using Makefile (recommended)
-make build          # Build PWA + termote
+make build          # Build PWA + Termote
 make test           # Run all tests
 make start          # Start the server as a native service (through the dev shim)
 make container-up   # Run the server in a container (podman/docker, through the dev shim)
@@ -124,7 +124,7 @@ cd server && CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -ldflags="-s -w" -o 
 
 ## Architecture
 
-termote is the single server in every mode (PWA + terminal stream + API + auth). It opens the terminal itself
+Termote is the single server in every mode (PWA + terminal stream + API + auth). It opens the terminal itself
 (PTY on Unix, ConPTY on Windows) and streams it to xterm.js over `/api/mux/stream`; there is no ttyd or proxy.
 Default port 7680 (Windows 7690). Mux backend: tmux (psmux on Windows), Herdr (`--mux herdr`; a named pipe on
 Windows), Zellij (`--mux zellij`; Linux and macOS natively, any host in the container) or herdr-core
@@ -134,6 +134,9 @@ stream-token checks: [`docs/system-architecture.md`](docs/system-architecture.md
 ## Code Conventions
 
 - **File naming**: kebab-case for all files (e.g., `keyboard-toolbar.tsx`)
+- **Product name**: write **Termote** (capitalized) wherever it names the product: UI and CLI messages, logs,
+  docs, comments and tests. Keep `termote` lowercase only where it is the command (`termote start`), a path,
+  file, package, container or identifier, or test data that stands for one
 - **Components**: Function components with TypeScript
 - **Hooks**: Prefix with `use-` (e.g., `use-session.ts`)
 - **State**: React hooks (useState, useCallback, useMemo)
@@ -206,7 +209,7 @@ pair [options]       Make a one-time code (5 min) that signs a new device in; --
 devices              List the paired devices; `devices revoke <id>` signs one out with every device it paired
 signins              List the browsers signed in with the password; `signins revoke <id>|--all` signs them out
 version              Show version
-help agent           A guide for coding agents that install and run termote (server/agent-guide.md)
+help agent           A guide for coding agents that install and run Termote (server/agent-guide.md)
 serve                Run the server in the foreground (what the service runs)
 (no command)         Interactive menu
 ```
@@ -230,7 +233,7 @@ runs; refused with `--no-auth`, and in `container up` with `--lan`),
 `--allow-host <name>` (repeatable), `--remove-host <name>` (repeatable),
 `--allow-local-user <name>`/`--remove-local-user <name>` (repeatable; native Linux and Windows),
 `--allow-path <dir>`/`--remove-path <dir>` (repeatable; a Place in Files, refused at or above home,
-`~/.ssh`, `~/.gnupg`, termote's dirs or a git dir; `container up` keeps its own list and mounts it),
+`~/.ssh`, `~/.gnupg`, Termote's dirs or a git dir; `container up` keeps its own list and mounts it),
 `--allow-herdr-no-auth`, `--allow-hc-no-auth`, `--user <name>` (default `admin`, shared with the container; the
 password is not: each has its own), `--fresh` (a new password for that side only). `update` takes `--version <X.Y.Z>` and `--force`.
 `container up` additionally takes `--workspace <dir>` and `--build`. `url` prints `http://127.0.0.1:<port>` for this machine (never `localhost`, whose `::1` another

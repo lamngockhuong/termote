@@ -7,9 +7,9 @@ export default {
   'worktree.sheet.repo': 'Repo <name></name>',
   'worktree.sheet.reading': 'Đang đọc thiết lập worktree…',
   'worktree.sheet.intro':
-    'Áp dụng cho mọi worktree termote tạo trong repo này: chép và tạo symlink cho các file trước, rồi chạy các lệnh thiết lập trong worktree. Các lệnh dọn dẹp chạy trước khi termote xóa worktree.',
+    'Áp dụng cho mọi worktree Termote tạo trong repo này: chép và tạo symlink cho các file trước, rồi chạy các lệnh thiết lập trong worktree. Các lệnh dọn dẹp chạy trước khi Termote xóa worktree.',
   'worktree.sheet.readOnly':
-    'Thiết lập này được lưu bởi một bản termote mới hơn. Hãy cập nhật termote trên máy này để sửa.',
+    'Thiết lập này được lưu bởi một bản Termote mới hơn. Hãy cập nhật Termote trên máy này để sửa.',
   'worktree.sheet.noGrant':
     'Chỉ trình duyệt đăng nhập bằng mật khẩu hoặc thiết bị đã ghép có toàn quyền mới sửa được thiết lập này.',
   'worktree.sheet.herdrPlugin':
@@ -50,7 +50,7 @@ export default {
     'Chạy lần lượt trong worktree mới, qua shell. Các lệnh phải chạy lại được an toàn, vì nút Chạy lại thiết lập sẽ chạy chúng thêm lần nữa.',
   'worktree.field.teardown': 'Lệnh dọn dẹp',
   'worktree.field.teardownHelp':
-    'Chạy trong worktree trước khi termote xóa nó. Hãy viết sao cho chạy hai lần vẫn an toàn; lệnh dọn dẹp lỗi không bao giờ chặn việc xóa.',
+    'Chạy trong worktree trước khi Termote xóa nó. Hãy viết sao cho chạy hai lần vẫn an toàn; lệnh dọn dẹp lỗi không bao giờ chặn việc xóa.',
   'worktree.field.commandsWarning':
     'Lệnh chạy mã của nhánh với quyền của bạn. Với nhánh không rõ nguồn gốc, nên thêm cờ như --ignore-scripts (npm ci --ignore-scripts).',
   'worktree.field.setupTimeout': 'Giới hạn thời gian thiết lập (phút, 1–60)',

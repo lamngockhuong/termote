@@ -138,7 +138,7 @@ func (c *cli) agentsPort() (int, error) {
 	saved, _ := c.loadConfig()
 	if saved != nil && saved.Container != nil && c.installedSupervisor() == nil {
 		return 0, errors.New("termote agents is not supported in container mode (the container has no local socket); " +
-			"run termote natively (termote start) to coordinate agents from the command line")
+			"run Termote natively (termote start) to coordinate agents from the command line")
 	}
 	return c.savedPort(saved), nil
 }
@@ -175,7 +175,7 @@ func (c *cli) agentsCall(port int, method, path string, body any, timeout time.D
 	resp, out := c.socketRequestWithin(port, method, path, data, timeout)
 	switch out {
 	case socketUnused:
-		return agentsReply{}, fmt.Errorf("termote did not answer on port %d over its local socket: it is not running natively (start it: termote start), or it did not answer in time (check: termote status)", port)
+		return agentsReply{}, fmt.Errorf("Termote did not answer on port %d over its local socket: it is not running natively (start it: termote start), or it did not answer in time (check: termote status)", port)
 	case socketMaybeSent:
 		return agentsReply{}, errAgentsMaybeSent
 	}
@@ -1406,7 +1406,7 @@ func (c *cli) agentsAnswer(args []string) error {
 	if pr.Prompt.PromptID == "" {
 		c.printPrompt(*pr.Prompt, p.pane.ID)
 		if pr.Prompt.Kind == "unsupported" {
-			return errors.New("this dialog cannot be answered from termote; ask the user to answer it in the terminal")
+			return errors.New("this dialog cannot be answered from Termote; ask the user to answer it in the terminal")
 		}
 		return errors.New("the dialog cannot be answered right now (it was just answered, or the agent does not show it waiting yet); check again in a moment")
 	}
@@ -1566,7 +1566,7 @@ func (c *cli) printPrompt(p AgentPrompt, paneID string) {
 		fmt.Fprintf(c.out, "  %d. %s (answer with --text)\n", p.FreeText.Index, plainText(p.FreeText.Label))
 	}
 	if p.Kind == "unsupported" {
-		fmt.Fprintln(c.out, "This dialog cannot be answered from termote: the user answers it in the terminal.")
+		fmt.Fprintln(c.out, "This dialog cannot be answered from Termote: the user answers it in the terminal.")
 		return
 	}
 	if p.PromptID == "" {

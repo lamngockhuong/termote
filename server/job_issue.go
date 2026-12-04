@@ -18,11 +18,11 @@ import (
 // A job made from a GitHub issue keeps a checked reference to it
 // (jobIssue): the repository, the number, the URL, the author's login,
 // whether the author has a say in the repository, the state, and a cleaned
-// title only the PWA shows. termote reads the issue with the user's gh
+// title only the PWA shows. Termote reads the issue with the user's gh
 // (gh_runner.go) and never keeps or prints its body, comments or labels: the
 // --jq filters below never ask for them. The repository is always the one
 // the job's workspace works in, found with git in the workspace's folder,
-// never taken from a request. termote writes nothing to GitHub: the agent is
+// never taken from a request. Termote writes nothing to GitHub: the agent is
 // told to put "Closes owner/repo#n" in its pull request (issueLine), and the
 // pull requests read for the job say which issues they close.
 

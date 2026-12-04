@@ -17,7 +17,7 @@ var hcDocRetry = 250 * time.Millisecond
 // hcTopCacheMax bounds the folders whose git checkout is kept.
 const hcTopCacheMax = 256
 
-// hcMux is the herdr-core backend (--mux hc): termote is one more client of
+// hcMux is the herdr-core backend (--mux hc): Termote is one more client of
 // the core herdr-app talks to. It shows the spaces, tabs and panes herdr-app
 // shows, from herdr-app's document (read only) and the terminals' labels.
 type hcMux struct {
@@ -341,5 +341,5 @@ func (m *hcMux) conn(ctx context.Context) (*hcConn, error) {
 var errHcUnavailable = &codedError{"unavailable", "herdr-core is not running", 503}
 
 // errHcRefused: herdr-core's socket or pipe is served by another OS user, so
-// termote neither uses it nor starts the core (hcCoreRunning).
+// Termote neither uses it nor starts the core (hcCoreRunning).
 var errHcRefused = &codedError{"unavailable", "herdr-core's socket is served by another user", 503}

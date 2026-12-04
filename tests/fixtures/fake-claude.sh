@@ -2,7 +2,7 @@
 # Stands in for Claude Code in the chat view E2E (Linux only: it records its
 # start time from /proc, as Claude Code does).
 #
-# It writes what termote reads from a real Claude Code: a session file
+# It writes what Termote reads from a real Claude Code: a session file
 # <CLAUDE_CONFIG_DIR>/sessions/<pid>.json (sessionId, status, procStart,
 # pidDomain) and a transcript <CLAUDE_CONFIG_DIR>/projects/<cwd>/<id>.jsonl.
 # The screens it draws are the recordings the server's detector is tested
@@ -51,12 +51,12 @@
 #   ←/→         move between the tabs of a wizard
 #
 #   /exit       quits as Claude Code does: the session ends (here its file
-#               goes, so termote no longer reports the agent), then the
+#               goes, so Termote no longer reports the agent), then the
 #               process takes FAKE_CLAUDE_EXIT_DELAY seconds (default 0) to end
 #
 # Environment: CLAUDE_CONFIG_DIR (required), FAKE_CLAUDE_SESSION (session id,
 # default a fixed UUID), FAKE_CLAUDE_REGISTER_DELAY (seconds before the
-# session file is first written, default 0: termote sees the process before
+# session file is first written, default 0: Termote sees the process before
 # it sees the agent), FAKE_CLAUDE_TITLE (the terminal title it sets once
 # registered, as Claude Code names the conversation: "✳ <topic>").
 #

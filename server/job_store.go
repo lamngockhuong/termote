@@ -128,7 +128,7 @@ type job struct {
 	Issue    *jobIssue `json:"issue,omitempty"`
 	Agent    *jobAgent `json:"agent,omitempty"`
 	Worktree *jobTree  `json:"worktree,omitempty"`
-	// Teardown: the teardown run before termote removed the job's
+	// Teardown: the teardown run before Termote removed the job's
 	// worktree, its state only, written by the server only.
 	Teardown *setupRunRef `json:"teardown,omitempty"`
 	// ReadTS, ReadConv: the last entry time and conversation of the turn

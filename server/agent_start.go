@@ -18,7 +18,7 @@ import (
 // path). Herdr types the agent's command line into the shell and answers at
 // once; readiness is read afterwards from agent.get, so the POST never waits
 // for the agent and the PWA polls the GET. tmux, Zellij and herdr-core have
-// no agent.start: termote types the line itself and reads readiness from the
+// no agent.start: Termote types the line itself and reads readiness from the
 // pane (shellStarter, agent_start_shell.go). A start with a prompt takes
 // that path on Herdr too: Herdr would type the prompt into the shell itself,
 // and its quoting is not safe for every shell it starts agents in (fish,

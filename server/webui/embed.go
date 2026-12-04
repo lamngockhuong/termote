@@ -1,4 +1,4 @@
-// Package webui holds the PWA build embedded in the termote binary.
+// Package webui holds the PWA build embedded in the Termote binary.
 //
 // The build step (make build, the shims, CI) copies pwa's Vite output into
 // dist/ before `go build`. In git, dist/ only holds .gitkeep, so the embed

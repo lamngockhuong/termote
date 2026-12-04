@@ -76,7 +76,7 @@ func jobsAs(t *testing.T, h http.Handler, req *http.Request) (int, any) {
 // bridge and the desktop socket, with no credentials, a password session and
 // a full device paired over the desktop socket, each request signs in as it
 // would over TCP, except on the CLI's socket (always the CLI) and the bridge
-// (another termote). Only a signed-in browser or device can grant.
+// (another Termote). Only a signed-in browser or device can grant.
 func TestDesktopSocketRouteTable(t *testing.T) {
 	for _, noAuth := range []bool{false, true} {
 		h := newDesktopServer(t, noAuth)

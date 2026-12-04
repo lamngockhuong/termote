@@ -8,7 +8,7 @@ head:
 
 import { Aside, Steps } from "@astrojs/starlight/components";
 
-`termote container up` chạy server trong container thay vì trên máy: termote (PWA + luồng terminal + API) và một
+`termote container up` chạy server trong container thay vì trên máy: Termote (PWA + luồng terminal + API) và một
 backend terminal (tmux, Herdr hoặc Zellij) được đóng gói chung, kèm một thư mục workspace được mount từ máy. Hãy dùng cách
 này khi các terminal không cần công cụ trên máy (như `claude` hay `git` đã cài trên máy).
 
@@ -183,7 +183,7 @@ pkill caffeinate
 ```bash
 docker exec -it termote /bin/sh
 # Inside container:
-ps aux                        # Check processes (termote, tmux)
+ps aux                        # Check processes (Termote, tmux)
 ```
 
 Nếu bạn dùng Podman, thay `docker` bằng `podman`.

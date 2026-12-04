@@ -81,7 +81,7 @@ Remote control CLI tools (Claude Code, Codex, OpenCode, any terminal) from mobil
 - **PWA**: Installable to homescreen, offline-capable
 - **Persistent sessions**: tmux keeps sessions alive
 - **Collapsible sidebar**: Desktop UI with toggleable session sidebar
-- **Desktop app** (Windows, macOS, Linux; not code signed yet): Termote in a window of its own that needs no web port (`termote start --web=false`), with native notifications, and on Windows a termote inside WSL as a target — see [Desktop app](https://termote.ohnice.app/installation/desktop/)
+- **Desktop app** (Windows, macOS, Linux; not code signed yet): Termote in a window of its own that needs no web port (`termote start --web=false`), with native notifications, and on Windows a Termote inside WSL as a target — see [Desktop app](https://termote.ohnice.app/installation/desktop/)
 - **Fullscreen mode**: Immersive terminal experience
 - **Runs as a service**: `termote start` registers a user service (systemd, launchd, Scheduled Task) that starts at login
 - **Config persistence**: `termote start` saves its options, with the password stored encrypted
@@ -116,7 +116,7 @@ flowchart TB
         Keyboard["Virtual Keyboard"]
     end
 
-    subgraph Server["termote Server :7680"]
+    subgraph Server["Termote Server :7680"]
         Static["Static Files"]
         Stream["Terminal WebSocket /api/mux/stream"]
         API["REST API /api/mux/*"]
@@ -147,7 +147,7 @@ flowchart TB
     tmux --> Shell --> Tools
 ```
 
-termote streams the terminal itself (PTY on Unix, ConPTY on Windows) into xterm.js in the PWA; there is no separate terminal process to proxy to. See [`docs/system-architecture.md`](docs/system-architecture.md) for the full request-guard model.
+Termote streams the terminal itself (PTY on Unix, ConPTY on Windows) into xterm.js in the PWA; there is no separate terminal process to proxy to. See [`docs/system-architecture.md`](docs/system-architecture.md) for the full request-guard model.
 
 ## Quick Start
 
@@ -272,7 +272,7 @@ termote start --web=false                                # No TCP port: only the
 termote pair --role full --name Desktop --expires never  # A code for the app's sign-in page
 ```
 
-It is not code signed yet, so macOS Gatekeeper and Windows SmartScreen warn the first time it opens: check the file against its `.sha256` first, then click `Open Anyway` in `System Settings → Privacy & Security`, or `More info` → `Run anyway`. On Windows it can also reach a termote inside a WSL distro (`Termote → Target → WSL: <distro>`). See [Desktop app](https://termote.ohnice.app/installation/desktop/) for the details.
+It is not code signed yet, so macOS Gatekeeper and Windows SmartScreen warn the first time it opens: check the file against its `.sha256` first, then click `Open Anyway` in `System Settings → Privacy & Security`, or `More info` → `Run anyway`. On Windows it can also reach a Termote inside a WSL distro (`Termote → Target → WSL: <distro>`). See [Desktop app](https://termote.ohnice.app/installation/desktop/) for the details.
 
 ### Build from source
 
@@ -295,12 +295,12 @@ There is no upgrade from 0.x: 1.0 installs in a new place and does not read the 
 flowchart LR
     subgraph Container["Container Mode"]
         direction TB
-        C1["Docker/Podman"] --> C2["termote :7680 (streams terminal itself)"] --> C3["tmux / Herdr / Zellij"]
+        C1["Docker/Podman"] --> C2["Termote :7680 (streams terminal itself)"] --> C3["tmux / Herdr / Zellij"]
     end
 
     subgraph Native["Native Mode"]
         direction TB
-        N1["Host System"] --> N2["termote :7680 (streams terminal itself)"] --> N3["tmux/psmux, Herdr, Zellij or herdr-core + Host Tools"]
+        N1["Host System"] --> N2["Termote :7680 (streams terminal itself)"] --> N3["tmux/psmux, Herdr, Zellij or herdr-core + Host Tools"]
     end
 
     User["User"] --> Container & Native
@@ -346,7 +346,7 @@ Uses `tailscale serve` for automatic HTTPS (no manual cert management):
 termote start --tailscale myhost.ts.net                # Default port 443
 termote start --tailscale myhost.ts.net:8765           # Custom port
 termote container up --tailscale myhost.ts.net         # Container mode
-sudo tailscale set --operator=$USER                    # Linux, once: let termote run tailscale serve
+sudo tailscale set --operator=$USER                    # Linux, once: let Termote run tailscale serve
 ```
 
 The mapping is applied each time the server starts. `stop`, `start --no-tailscale` and `uninstall` remove only Termote's own mapping.
@@ -379,7 +379,7 @@ Virtual toolbar provides: Tab, Esc, Ctrl, Shift, Arrow keys, and common key comb
 ```
 termote/
 ├── Makefile                # Build/test/run commands
-├── Dockerfile              # Container image (termote + tmux + herdr + zellij)
+├── Dockerfile              # Container image (Termote + tmux + herdr + zellij)
 ├── docker-compose.yml      # Development from a checkout only
 ├── entrypoint.sh           # Container entrypoint
 ├── docs/                   # Documentation
@@ -449,12 +449,12 @@ pnpm --filter termote test:e2e:ui    # Run with UI debugger
 ### Session not persisting
 
 - Check tmux: `tmux ls`
-- termote attaches with `tmux new-session -A` (attach-or-create)
+- Termote attaches with `tmux new-session -A` (attach-or-create)
 
 ### WebSocket errors
 
 - Check termote logs: `termote container logs` (container) or `termote logs server` (native)
-- The terminal WebSocket is `/api/mux/stream`, served by termote itself — there is no separate terminal process to check
+- The terminal WebSocket is `/api/mux/stream`, served by Termote itself — there is no separate terminal process to check
 
 ### Mobile keyboard issues
 

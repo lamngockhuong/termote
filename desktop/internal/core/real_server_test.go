@@ -17,15 +17,15 @@ import (
 	"time"
 )
 
-// TestRealServer runs the app's side against a real termote, started with
+// TestRealServer runs the app's side against a real Termote, started with
 // --web=false in dirs of its own (HOME, XDG dirs, tmux socket dir), with a
 // PATH without systemctl so the CLI supervises it itself. It needs the
-// binary in TERMOTE_DESKTOP_TEST_BIN and tmux; it never touches a termote
+// binary in TERMOTE_DESKTOP_TEST_BIN and tmux; it never touches a Termote
 // already running for the user.
 func TestRealServer(t *testing.T) {
 	bin := os.Getenv("TERMOTE_DESKTOP_TEST_BIN")
 	if bin == "" || testing.Short() {
-		t.Skip("set TERMOTE_DESKTOP_TEST_BIN to a termote binary")
+		t.Skip("set TERMOTE_DESKTOP_TEST_BIN to a Termote binary")
 	}
 	if _, err := exec.LookPath("tmux"); err != nil {
 		t.Skip("no tmux")

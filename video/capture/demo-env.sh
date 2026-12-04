@@ -488,7 +488,7 @@ if [ "$mux" = herdr ]; then
   h tab rename "$infra:t1" deploy >/dev/null
   run "$infra_pane" "clear && printf 'staging: 3/3 healthy\nproduction: 6/6 healthy\n'"
   # Workspace mobile: OpenCode on session ses_demo_mobile. The stand-in TUI
-  # runs under a copy of bash named opencode, which is how termote and Herdr
+  # runs under a copy of bash named opencode, which is how Termote and Herdr
   # take the process for OpenCode; its conversation comes from the stand-in
   # service the capture spec starts (pwa/e2e/fake-opencode.ts), which writes
   # its service.json into the demo's XDG_STATE_HOME

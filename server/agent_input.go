@@ -1260,7 +1260,7 @@ var errShellFromCLI = fail(http.StatusForbidden, "shell_refused", "a message sen
 
 // cliRequest: r comes from the CLI rather than a browser: over the local
 // socket, with Basic auth (the CLI's sign-in over TCP; a browser has a
-// session by then), or from another termote forwarding its own CLI's
+// session by then), or from another Termote forwarding its own CLI's
 // request over the bridge.
 func cliRequest(r *http.Request) bool {
 	auth, _ := authFrom(r.Context())
@@ -1417,17 +1417,17 @@ func (a *agentAPI) handleAnswer(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// browserOrigin: a request another termote forwards came from a browser
+// browserOrigin: a request another Termote forwards came from a browser
 // there (signed in with the password or a paired device, or with no sign-in
-// at all), not from its CLI; an older termote names no CLI origin, so it
+// at all), not from its CLI; an older Termote names no CLI origin, so it
 // counts as one.
 func browserOrigin(origin string) bool {
 	return origin == "password" || origin == "device" || origin == "none"
 }
 
-// signedInBrowserOrigin: a request another termote forwards came from a
+// signedInBrowserOrigin: a request another Termote forwards came from a
 // browser signed in there with the password or a paired device; never its
-// CLI, Basic auth, a server without sign-in or an older termote that names
+// CLI, Basic auth, a server without sign-in or an older Termote that names
 // no origin.
 func signedInBrowserOrigin(origin string) bool {
 	return origin == "password" || origin == "device"
@@ -1436,12 +1436,12 @@ func signedInBrowserOrigin(origin string) bool {
 // errDialogOpen: a dialog is on the screen where a message would go.
 var errDialogOpen = fail(http.StatusConflict, "input_not_ready", "a dialog is open")
 
-// errAnswerAlwaysRefused: the CLI, or another termote's CLI, chose an option
+// errAnswerAlwaysRefused: the CLI, or another Termote's CLI, chose an option
 // of a permission dialog that would stop it from asking again.
 var errAnswerAlwaysRefused = fail(http.StatusForbidden, "answer_always_refused",
 	"an option that stops a permission dialog from asking again is never chosen from the command line; ask the user")
 
-// errAnswerTrustRefused: the CLI, or another termote's CLI, chose an option
+// errAnswerTrustRefused: the CLI, or another Termote's CLI, chose an option
 // of a trust dialog that trusts the folder or the hooks.
 var errAnswerTrustRefused = fail(http.StatusForbidden, "answer_always_refused",
 	"an option that trusts a folder or hooks is never chosen from the command line; ask the user")
@@ -1513,14 +1513,14 @@ func optionLabel(p AgentPrompt, choice json.RawMessage) string {
 
 // answer answers the dialog promptID names with choice; out, when not nil,
 // gets the dialog's record once it is taken. cli: the answer comes from the
-// CLI or another termote (cliMayChoose).
+// CLI or another Termote (cliMayChoose).
 func (a *agentAPI) answer(ctx context.Context, wr agentWriter, paneID, promptID string, choice json.RawMessage, cli bool, out **promptRecord) error {
 	var key, text, decision string
 	var answer map[string]any
 	step := -1
 	typed := false
 	rec, err := a.input.consumePrompt(paneID, promptID, func(r *promptRecord) error {
-		// The CLI (and another termote over the bridge) never picks an
+		// The CLI (and another Termote over the bridge) never picks an
 		// option that stops a permission dialog from asking again.
 		if cli && r.prompt.Kind == "permission" && !cliMayChoose(r.prompt, choice) {
 			return errAnswerAlwaysRefused

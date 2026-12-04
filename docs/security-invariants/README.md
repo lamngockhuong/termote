@@ -153,7 +153,7 @@ Covers the desktop app and its proxy between the webview and the desktop socket.
 
 ## [Machines](machines.md)
 
-Covers other termote servers reached over SSH. Code: `server/machine*.go`, `server/bridge*.go`, `server/cli_machine*.go`, `server/cli_bridge.go`, `server/cli_desktop_link.go`.
+Covers other Termote servers reached over SSH. Code: `server/machine*.go`, `server/bridge*.go`, `server/cli_machine*.go`, `server/cli_bridge.go`, `server/cli_desktop_link.go`.
 
 - Machine bridge
 - Desktop link

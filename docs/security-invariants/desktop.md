@@ -115,8 +115,8 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   `status --json`, `restart --web`/`--web=false` and `pair --json --role full --name Desktop --expires
   never` (on 2.38.x the same without `--json`; see Desktop device cookie) only (never `start`, which would
   register the service again with the app's environment: a login shell or `wsl.exe` lacks the user's PATH),
-  without a console window; a server without `restart --web` gets a message to update termote; a refusal of
-  the CLI changes nothing and is shown as the CLI wrote it. A termote older than 2.38.0 prints its help on
+  without a console window; a server without `restart --web` gets a message to update Termote; a refusal of
+  the CLI changes nothing and is shown as the CLI wrote it. A Termote older than 2.38.0 prints its help on
   stdout before refusing `desktop-link`: the link reads the first stdout line, and `Termote vX.Y.Z -` below
   2.38.0 makes the offline page name it as too old with its version (the process reads to its end and exits
   on its own; after 3 s it is killed and the pipe closed), telling `termote update` (and

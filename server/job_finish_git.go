@@ -150,7 +150,7 @@ func refIfExists(ctx context.Context, git *gitRunner, c gitCall, ref string) (st
 }
 
 // onRemoteRef reports whether head is on a ref of remote here, read
-// locally (termote never fetches). A ref of another remote whose name starts
+// locally (Termote never fetches). A ref of another remote whose name starts
 // with remote's and a slash (origin/fork) is that remote's, not remote's.
 func onRemoteRef(ctx context.Context, git *gitRunner, c gitCall, head, remote string, remotes []string) (bool, error) {
 	out, _, err := git.output(ctx, c, "for-each-ref", "--contains", head, "--format=%(refname)", "refs/remotes/"+remote)

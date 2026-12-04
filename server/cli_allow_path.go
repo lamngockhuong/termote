@@ -16,13 +16,13 @@ import (
 type allowPathEnv struct {
 	home string
 	// deny are directories a Place may not be, lie in or contain: the
-	// user's keys, termote's own dirs and the system ones.
+	// user's keys, Termote's own dirs and the system ones.
 	deny []string
 	// isGitDir reports a git directory or a bare repository; nil skips it.
 	isGitDir func(dir string) bool
 }
 
-// newAllowPathEnv builds the env for home and termote's own dirs; ~/.ssh,
+// newAllowPathEnv builds the env for home and Termote's own dirs; ~/.ssh,
 // ~/.gnupg, systemDenyDirs and the dirs holding sockets that control the host
 // (allowPathSocketDirs, from getenv) are always added.
 func newAllowPathEnv(home string, getenv func(string) string, termoteDirs ...string) allowPathEnv {
@@ -36,7 +36,7 @@ func newAllowPathEnv(home string, getenv func(string) string, termoteDirs ...str
 	return allowPathEnv{home: home, deny: filesDenyDirs(dirs...), isGitDir: gitDirProbe(checkedGitRunner())}
 }
 
-// allowPathEnv is the env of the CLI's user: termote's config, state, data
+// allowPathEnv is the env of the CLI's user: Termote's config, state, data
 // and cache (trash, uploads) dirs.
 func (c *cli) allowPathEnv() allowPathEnv {
 	return newAllowPathEnv(c.home, c.getenv, c.configDir(), c.stateDir(), c.dataDir(),
@@ -173,7 +173,7 @@ func validateAllowPath(p string, env allowPathEnv) error {
 		}
 		for _, d := range env.deny {
 			if underDir(d, f) || underDir(f, d) {
-				return fmt.Errorf("is, is inside, or contains %s, which termote never serves", d)
+				return fmt.Errorf("is, is inside, or contains %s, which Termote never serves", d)
 			}
 		}
 		rest := strings.TrimPrefix(f, filepath.VolumeName(f))

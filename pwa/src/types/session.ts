@@ -24,7 +24,7 @@ export function worstAgentStatus(
 }
 
 // A metadata token a Herdr plugin or tool reported: plain text from outside
-// termote, shown as text only.
+// Termote, shown as text only.
 export interface MetaToken {
   key: string
   value: string

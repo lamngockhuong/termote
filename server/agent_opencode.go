@@ -14,7 +14,7 @@ import (
 // Herdr's OpenCode integration reports on Herdr: the service tells no client
 // which session it shows (checked on OpenCode 2.3.0), so a TUI started
 // without --session, or one moved to another session from inside, has no
-// session termote can name (argv keeps the first). Such a pane, and one
+// session Termote can name (argv keeps the first). Such a pane, and one
 // whose service does not run, shows the agent's logo only.
 
 const opencodeExeName = "opencode"

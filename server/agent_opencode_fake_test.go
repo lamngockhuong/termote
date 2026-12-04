@@ -16,7 +16,7 @@ import (
 	"testing"
 )
 
-// fakeOpencode is an OpenCode 2.3.0 service: the routes termote reads, with
+// fakeOpencode is an OpenCode 2.3.0 service: the routes Termote reads, with
 // the shapes recorded from a real one (testdata/opencode), Basic auth and
 // paging of messages by an opaque cursor.
 type fakeOpencode struct {

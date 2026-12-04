@@ -44,7 +44,7 @@ type groupAPI struct {
 }
 
 // registerGroupRoutes mounts the group routes. deny is the files routes'
-// deny list (system dirs, termote's own dirs, both as given and resolved): a
+// deny list (system dirs, Termote's own dirs, both as given and resolved): a
 // new group never starts in one of them. recent, when not nil, is told of
 // each group created with a directory. Patterns carry no method so a wrong
 // one gets a JSON 405.

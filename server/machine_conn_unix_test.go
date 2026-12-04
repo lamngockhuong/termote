@@ -49,7 +49,7 @@ func TestDialMachineSSHFailures(t *testing.T) {
 	cases := map[string]error{
 		`echo 'user@box: Permission denied (publickey).' >&2; exit 255`:             errMachineUnauthorized,
 		`echo 'Host key verification failed.' >&2; exit 255`:                        errMachineHostKey,
-		`echo '[ERROR] the termote server is not running here: x' >&2; exit 1`:      errMachineNoServer,
+		`echo '[ERROR] the Termote server is not running here: x' >&2; exit 1`:      errMachineNoServer,
 		`echo 'ssh: connect to host box port 22: Connection refused' >&2; exit 255`: errMachineOffline,
 		`echo 'sh: 1: bridge: command not found' >&2; exit 127`:                     errMachineIncompatible,
 		`echo 'Welcome to Ubuntu'; exec cat`:                                        errMachineIncompatible,

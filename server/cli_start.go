@@ -328,7 +328,7 @@ func (c *cli) findHc() (string, error) {
 		return "", errors.New("could not read the hc version; " + hcInstall)
 	}
 	if compareVersions(v, hcMinVersion) < 0 {
-		return "", fmt.Errorf("hc %s is too old; run: hc update (termote needs %s or later)", v, hcMinVersion)
+		return "", fmt.Errorf("hc %s is too old; run: hc update (Termote needs %s or later)", v, hcMinVersion)
 	}
 	return bin, nil
 }
@@ -947,13 +947,13 @@ func checkedRequest(port int, user, pass, method, path string, body []byte, chec
 var degradedGrace = 3 * time.Second
 
 // degradedBackendMsg is the warning for a server whose backend does not
-// answer: termote starts herdr itself once a page opens.
+// answer: Termote starts herdr itself once a page opens.
 func degradedBackendMsg(backend string) string {
 	if backend == "herdr" {
-		return "The server runs, but herdr does not answer yet; termote starts it when you open the page (see: termote logs)"
+		return "The server runs, but herdr does not answer yet; Termote starts it when you open the page (see: termote logs)"
 	}
 	if backend == "hc" {
-		return "The server runs, but herdr-core does not answer yet; termote starts it when you open the page (see: termote logs)"
+		return "The server runs, but herdr-core does not answer yet; Termote starts it when you open the page (see: termote logs)"
 	}
 	return fmt.Sprintf("The server runs, but its %s backend does not answer yet; it connects once that runs (see: termote logs)", backend)
 }
@@ -1299,7 +1299,7 @@ func (c *cli) cmdUninstall(args []string) error {
 			c.infof("Kept the directories of the groups created last in %s; --purge removes them", dir)
 		}
 		if fileExists(c.machinesFile()) || isDir(c.machineSSHDir()) {
-			c.infof("Kept the machines and termote's SSH key in %s; --purge removes them (their key lines stay on the machines)", c.configDir())
+			c.infof("Kept the machines and Termote's SSH key in %s; --purge removes them (their key lines stay on the machines)", c.configDir())
 		}
 	}
 	return nil

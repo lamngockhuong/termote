@@ -436,7 +436,7 @@ func TestHistorySessionID(t *testing.T) {
 	}
 }
 
-// A TUI started or resumed by termote (always with --session) has a session
+// A TUI started or resumed by Termote (always with --session) has a session
 // on Herdr even when no integration of Herdr reports one: its argv's.
 func TestHerdrOpencodeSessionFromProcess(t *testing.T) {
 	newFakeOpencode(t)

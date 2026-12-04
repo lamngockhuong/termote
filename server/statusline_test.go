@@ -266,7 +266,7 @@ func TestStatuslineHook(t *testing.T) {
 	if got := tc.stdout.String(); got != "mine:hello:1\n" {
 		t.Fatalf("stdout = %q", got)
 	}
-	// Run by itself (a status line pointing back at termote): an empty line.
+	// Run by itself (a status line pointing back at Termote): an empty line.
 	tc.stdout.Reset()
 	tc.env[statuslineEnvGuard] = "1"
 	if err := tc.cmdStatusline(nil); err != nil || tc.stdout.String() != "\n" {

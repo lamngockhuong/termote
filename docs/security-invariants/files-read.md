@@ -5,7 +5,7 @@ Part of the [security invariants](README.md): Files/Changes, Places, previews, t
 - **Files/Changes** (`/api/mux/panes/{id}/files/*`): GETs that also check
   `Sec-Fetch-Site`/`Origin` (and the writes below; none is read-only any more, Changes included: `POST files/changes/apply` writes the index); every path is opened through `os.Root` under the pane's root (its
   git toplevel when a `.git` sits at it, else its directory) or a Place's (see Places); the server
-  user's `~/.ssh` and `~/.gnupg` (in every root, a pane at `~` included), termote's config/state dirs, the
+  user's `~/.ssh` and `~/.gnupg` (in every root, a pane at `~` included), Termote's config/state dirs, the
   upload store and the trash (a pane in the home dir would otherwise serve a deleted `.env` under
   its random name),
   `/proc`, `/sys`, `/dev`, `.git` and the repo's git dir (`--separate-git-dir`) are never served
@@ -96,10 +96,10 @@ Part of the [security invariants](README.md): Files/Changes, Places, previews, t
   repository's config, includes and all, as it starts). So on Windows, before any git command, in
   every directory git runs in and not only one `resolve` returned (`gitRunner.output` calls
   `checkRepoRoot`: blame through a link into another work tree, `worktree add` in the git dir, Find
-  in a linked folder; the answer kept 2 s per directory, and forgotten as soon as termote writes
+  in a linked folder; the answer kept 2 s per directory, and forgotten as soon as Termote writes
   under it, so a config include a discard restores is read by the next git, and every answer
   forgotten after a new worktree's checkout, which may write a file a repository's config includes),
-  termote reads the
+  Termote reads the
   repository git would find there (walking up, stopping only
   at a git dir git takes too, and trying a directory itself as a bare repository when its `.git`
   is no repository git takes, as git does) as text (`repoConfigRefused`, `server/git_repo_config.go`) and refuses
@@ -167,7 +167,7 @@ Part of the [security invariants](README.md): Files/Changes, Places, previews, t
   checked before git runs with `safe.directory` (`trustGitEntry`), the git dir git names right
   after; anything else is browsed as a plain directory. git runs
   without a shell, with `GIT_*`/`TERMOTE_*` stripped, hooks (`core.hooksPath` to an empty
-  directory termote owns, `<user cache dir>/termote/no-hooks` (`noHooksDir`: absolute, a real directory,
+  directory Termote owns, `<user cache dir>/termote/no-hooks` (`noHooksDir`: absolute, a real directory,
   empty, and on Unix 0700 and owned by the server user (`checkPrivateDir`), else no git runs at all,
   `errNoHooksDir`: Files browses the folder as a plain directory, as with no git, and the allow-path
   probe counts it as a git dir). Never the null device: Windows' `NUL` is relative, and git resolves a
@@ -286,7 +286,7 @@ Part of the [security invariants](README.md): Files/Changes, Places, previews, t
   (the first 16 hex of the sha256 of the host path; the container passes the host ids), and an id
   not in the list is 404 `unknown_place`, never a path lookup. `validateAllowPath` refuses, on the
   path as typed and on its `EvalSymlinks` form: not a directory; a volume root, the home dir or one
-  above it; a path at, inside or above `~/.ssh`, `~/.gnupg`, termote's config, state, data and cache
+  above it; a path at, inside or above `~/.ssh`, `~/.gnupg`, Termote's config, state, data and cache
   dirs (the cache holds the trash and uploads), `/proc` `/sys` `/dev`, and on Unix the dirs holding
   the host's control sockets (`/tmp`, `/run`, `/var/run`, `$TMPDIR`, `$XDG_RUNTIME_DIR`: mounted in
   the container they would let a terminal drive the host's tmux or docker), and the user's own mux
@@ -577,7 +577,7 @@ Part of the [security invariants](README.md): Files/Changes, Places, previews, t
   (`systemScope() == "wsl"`), with WSL interop on (`WSLInterop` or `WSLInterop-late` reads
   `enabled`) and `explorer.exe` found under the drives' mount (`wslpath -u C:\` at startup, never
   `WSL_DISTRO_NAME` or `PATH`), and never over the machine bridge (`isBridge`: the user of another
-  termote sits at another device); otherwise 501 `unavailable`. `startJSONWrite` (POST, `root`
+  Termote sits at another device); otherwise 501 `unavailable`. `startJSONWrite` (POST, `root`
   required, `writeGuard`, `requireWriteRole`: a view-only client gets 403 `view_only`), one of the 4
   `files/raw` slots (429 `busy`, no wait). The path: `cleanRelPath` (`.` is the root, opened as a
   folder); then the absolute Linux path (root and `rel`) must name the same file to Windows
@@ -649,7 +649,7 @@ Part of the [security invariants](README.md): Files/Changes, Places, previews, t
   to the open Explorer window is not looked at, nor is a folder above the root but for a shell
   object on the way. Windows
   asks before running a file only when its zone says so (on the machine checked, a `.cmd` under
-  `\\wsl.localhost` was asked about, one under `/mnt/c` ran at once), so termote asks itself. The Windows path is built from the absolute
+  `\\wsl.localhost` was asked about, one under `/mnt/c` ran at once), so Termote asks itself. The Windows path is built from the absolute
   path (`/mnt/<x>/…` → `X:\…`, else the distribution's share from `wslpath -w /`) and refused (400
   `not_file`) when it is empty or holds NUL, a line break or `"`; `explorer.exe` runs with it as its only argv entry (never a shell, `cmd.exe` or
   `start`), cwd `/`, a 10 s timeout, its exit status ignored (it exits 1 on success); a program that

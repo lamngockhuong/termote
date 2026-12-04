@@ -45,9 +45,9 @@ type jobFinishReply struct {
 // branchKeptWhy says why a finish kept the job's branch.
 var branchKeptWhy = map[string]string{
 	"no_merged_pr":     "no merged pull request at its head is known",
-	"ci_busy":          "termote could not read its pull requests now",
-	"ci_timeout":       "termote could not read its pull requests in time",
-	"ci_failed":        "termote could not read its pull requests",
+	"ci_busy":          "Termote could not read its pull requests now",
+	"ci_timeout":       "Termote could not read its pull requests in time",
+	"ci_failed":        "Termote could not read its pull requests",
 	"ci_unavailable":   "this server does not follow pull requests",
 	"job_finished":     "the job was finished already, so its pull requests were not read",
 	branchMoved:        "it moved since it was checked",
@@ -98,7 +98,7 @@ func (c *cli) agentsJobFinish(args []string) error {
 	self := c.selfKey(snap)
 	switch {
 	case self == "":
-		return fmt.Errorf("termote cannot tell which pane this command runs in (herdr-core, psmux); finish the job in the PWA: close its tab, then remove its worktree under Worktrees")
+		return fmt.Errorf("Termote cannot tell which pane this command runs in (herdr-core, psmux); finish the job in the PWA: close its tab, then remove its worktree under Worktrees")
 	case !j.ownedBy(self):
 		return fmt.Errorf("job %s was not made or started from this pane; only a job you made or started is finished here", id)
 	case j.State != "review" && !jobFinished(j.State):
@@ -106,7 +106,7 @@ func (c *cli) agentsJobFinish(args []string) error {
 	case removeTree && j.Worktree == nil:
 		return fmt.Errorf("job %s has no worktree; finish it with --close alone", id)
 	case removeTree && !j.Worktree.Made:
-		return fmt.Errorf("the worktree of job %s was not made by it (or was made before termote kept track); the user decides about it in the PWA", id)
+		return fmt.Errorf("the worktree of job %s was not made by it (or was made before Termote kept track); the user decides about it in the PWA", id)
 	}
 	body := map[string]any{"updated": j.Updated.Format(time.RFC3339Nano), "by": self, "close": closeTab, "removeWorktree": removeTree}
 	if len(closeTabs) > 0 {
@@ -169,7 +169,7 @@ func finishedLine(out jobFinishReply, j jobView) string {
 		case "kept":
 			why := branchKeptWhy[out.BranchReason]
 			if why == "" {
-				why = "termote did not delete it"
+				why = "Termote did not delete it"
 			}
 			parts = append(parts, fmt.Sprintf("branch %s kept (%s: %s)", b, plainText(out.BranchReason), why))
 		}
@@ -284,9 +284,9 @@ func finishRefusal(r agentsReply, j jobView) error {
 		case extra.Tab == nil:
 			hint = "; another pane of the job's tab runs a program: ask the user to close it first"
 		case extra.Reason == "typed":
-			hint = "; a command may be typed at its prompt, so termote keeps it: ask the user to clear or close that tab"
+			hint = "; a command may be typed at its prompt, so Termote keeps it: ask the user to clear or close that tab"
 		default:
-			hint = "; it runs a program or an agent, so termote keeps it: ask the user to finish or close that tab"
+			hint = "; it runs a program or an agent, so Termote keeps it: ask the user to finish or close that tab"
 		}
 	case "finish_worktree_shared":
 		hint = "; another workspace works in the worktree (or its workspace has too many tabs): ask the user to close it first"

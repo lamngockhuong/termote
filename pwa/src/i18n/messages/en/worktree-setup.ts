@@ -8,9 +8,9 @@ export default {
   'worktree.sheet.repo': 'Repository <name></name>',
   'worktree.sheet.reading': 'Reading the worktree setup…',
   'worktree.sheet.intro':
-    'Runs in each worktree termote makes for this repository: files are copied and linked first, then the setup commands run there. The teardown commands run before termote removes it.',
+    'Runs in each worktree Termote makes for this repository: files are copied and linked first, then the setup commands run there. The teardown commands run before Termote removes it.',
   'worktree.sheet.readOnly':
-    'A newer Termote saved this setup. Update termote on this machine to change it.',
+    'A newer Termote saved this setup. Update Termote on this machine to change it.',
   'worktree.sheet.noGrant':
     'Only a browser signed in with the password, or a full paired device, can change this setup.',
   'worktree.sheet.herdrPlugin':
@@ -54,7 +54,7 @@ export default {
     'Run in order in the new worktree, with a shell. They must be safe to run again: Rerun setup runs them again.',
   'worktree.field.teardown': 'Teardown commands',
   'worktree.field.teardownHelp':
-    'Run in the worktree before termote removes it. Make them safe to run twice: a failed teardown never stops the remove.',
+    'Run in the worktree before Termote removes it. Make them safe to run twice: a failed teardown never stops the remove.',
   'worktree.field.commandsWarning':
     "Commands run the branch's code with your rights. For a branch you do not know, prefer flags such as --ignore-scripts (npm ci --ignore-scripts).",
   'worktree.field.setupTimeout': 'Setup timeout (minutes, 1–60)',

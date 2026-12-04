@@ -156,7 +156,7 @@ func TestJobFinishAcceptRefused(t *testing.T) {
 	if j := fa.job(t); j.State != "review" {
 		t.Errorf("state %s", j.State)
 	}
-	// Where termote cannot tell its pane: refused before any request.
+	// Where Termote cannot tell its pane: refused before any request.
 	delete(fa.tc.env, "HERDR_PANE_ID")
 	if err := fa.run("--close"); err == nil || !strings.Contains(err.Error(), "finish the job in the PWA") {
 		t.Errorf("self unknown: %v", err)

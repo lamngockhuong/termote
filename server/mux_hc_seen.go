@@ -7,7 +7,7 @@ import (
 )
 
 // herdr.seen, shared by every Herdr client (herdr-app docs/labels.md): the
-// last turn a person looked at. termote writes it while a full client has a
+// last turn a person looked at. Termote writes it while a full client has a
 // terminal on screen, so an agent read on the phone stops being "done" on
 // the desktop.
 

@@ -448,7 +448,7 @@ func TestCLINeverChoosesAlways(t *testing.T) {
 		if rec := serve(dt.mux, req); rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "answer_always_refused") {
 			t.Errorf("basic %v = %d %s", choice, rec.Code, rec.Body)
 		}
-		// Another termote's CLI (or one that names no origin) over the bridge.
+		// Another Termote's CLI (or one that names no origin) over the bridge.
 		for _, origin := range []string{"socket", "basic", ""} {
 			req := map[string]any{"promptId": dt.promptID(), "choice": choice}
 			if code, _ := dt.doMachine(req, origin); code != http.StatusForbidden {
@@ -466,7 +466,7 @@ func TestCLINeverChoosesAlways(t *testing.T) {
 	if code, out := dt.do("full", http.MethodPost, "/api/mux/panes/w1:pa/agent/answer", map[string]any{"promptId": dt.promptID(), "choice": 2}); code != http.StatusNoContent {
 		t.Errorf("browser 2 = %d %v", code, out)
 	}
-	// A browser on another termote, through Machines, as on this one.
+	// A browser on another Termote, through Machines, as on this one.
 	for _, origin := range []string{"password", "device", "none"} {
 		dt := setup(t)
 		if code, out := dt.doMachine(map[string]any{"promptId": dt.promptID(), "choice": 2}, origin); code != http.StatusNoContent {
@@ -517,7 +517,7 @@ func TestGrantRoutes(t *testing.T) {
 	dt := newDelegateTest(t, delegateScreen(t, "bash"), "")
 	path := "/api/mux/jobs/" + dt.job + "/grants"
 	body := map[string]any{"kind": "bash", "prefix": "pnpm test"}
-	// Never the CLI, another termote, Basic auth or a server without
+	// Never the CLI, another Termote, Basic auth or a server without
 	// sign-in: only a browser signed in.
 	for name, ctx := range map[string]authInfo{
 		"basic":   {Kind: authBasic, Role: roleFull},

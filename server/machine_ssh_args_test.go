@@ -10,7 +10,7 @@ import (
 var testSSHPaths = sshPaths{Key: "/cfg/ssh/id_ed25519", KnownHosts: "/cfg/my ssh/known_hosts"}
 
 // argvTail checks the destination ends argv after "--", and that nothing
-// before it but termote's own options can be an option.
+// before it but Termote's own options can be an option.
 func checkSSHArgv(t *testing.T, name string, argv []string, m machineRecord, tail ...string) {
 	t.Helper()
 	i := slices.Index(argv, "--")

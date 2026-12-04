@@ -113,13 +113,13 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
 - **Plan limits** (`server/plan_limits*.go`, `server/statusline.go`, `server/cli_statusline.go`,
   `GET /api/mux/plan-limits`, `POST /api/mux/plan-limits/{refresh,consent,statusline,report}`): the
   rate limit windows of the Claude and Codex accounts of the server's machine, sent in the overview's
-  `accounts`. Another termote reaches every route but the report (the Machine proxy forwards the GET,
+  `accounts`. Another Termote reaches every route but the report (the Machine proxy forwards the GET,
   `refresh`, `consent` and `statusline`): its full client could read the same files in a terminal of
   this machine. Turning the consent or the status line on must come from a full browser signed in
   (`planMayChange`, which is `canGrant`): here a password session or a paired device; over the bridge
   `X-Termote-Origin-Auth` `password` or `device`. Anything else is 403 `plan_limits_browser_only`:
   the CLI over the local socket (so an agent in a pane) or Basic auth, a server without sign-in, and
-  through another termote its CLI, Basic auth, a server without sign-in there or an older termote naming
+  through another Termote its CLI, Basic auth, a server without sign-in there or an older Termote naming
   no origin. Turning either off is any full client's, those included (`requireWriteRole`; a view-only
   one never): it only narrows what is read and puts settings.json back. This is the user's say given in
   the PWA, not a wall against a process of the same OS user, which can read the password
@@ -128,8 +128,8 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   (`revokePlanLimitsConsent`) and `uninstall` puts the status lines back (`restoreStatuslines`) on
   disk, and `termote statusline` only posts the report. The GET's `full` is `planMayChange`;
   `browserOnly` marks a full client that is not a signed-in browser (a server without sign-in, the CLI,
-  or through another termote one of those there): the PWA lets it turn things off only, and says why. The paths, and the overview's emails, go to a full client here (the CLI
-  included) and through another termote to a browser signed in there only (`planMaySee`); a refresh is
+  or through another Termote one of those there): the PWA lets it turn things off only, and says why. The paths, and the overview's emails, go to a full client here (the CLI
+  included) and through another Termote to a browser signed in there only (`planMaySee`); a refresh is
   any full role's. The GET is `requireMethod(GET)`, `crossSiteRejection`, `Cache-Control: no-store`;
   every POST is `writeGuard`, `requireWriteRole`, a body limit (4 KiB, the report 16 KiB), errors as
   `codedError` codes (`plan_limits_off`, `plan_limits_throttled`, `plan_limits_statusline_*`,
@@ -165,7 +165,7 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   - The token is read again for each request and dropped after it: it goes in `Authorization` to
     `https://api.anthropic.com/api/oauth/usage` or `https://chatgpt.com/backend-api/wham/usage`
     (fixed in the code), with a client of its own: 10 s timeout, no redirect followed, 64 KiB answer
-    at most, the default TLS; never into a log, an `audit:` line, argv or a response. termote never
+    at most, the default TLS; never into a log, an `audit:` line, argv or a response. Termote never
     renews a token and never writes a login file: an expired `expiresAt` sends nothing; a 401/403 reads
     as `expired` and sends nothing again until the login file's mtime changes or a client refreshes;
     a 429 waits `Retry-After`, 5 minutes at least. A provider is asked only when a client that shows the
@@ -180,8 +180,8 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     HMACs with the process-lifetime key, never a path; no response carries a token or an account id;
     the email goes to a full client of this server, and through the machine bridge only to a full role
     whose origin is a browser signed in there (`password` or `device`, `planMayChange`, as for a consent
-    or status line change), never to a view-only one, nor to the other termote's CLI (`socket`), Basic
-    auth, a server without sign-in there (`none`) or an older termote naming no origin. A model or label a report names is shown through `visibleUnsafe`. `start`
+    or status line change), never to a view-only one, nor to the other Termote's CLI (`socket`), Basic
+    auth, a server without sign-in there (`none`) or an older Termote naming no origin. A model or label a report names is shown through `visibleUnsafe`. `start`
     keeps the saved default directories when its shell sets neither variable.
   - Status line: a Claude dir whose status line reported within 30 minutes is not read through the API.
     The PWA (full client, native server only, an install `installKind` calls release or homebrew)
@@ -196,7 +196,7 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     original without HTML escaping, so it comes back as written; an unreadable file or a
     `statusLine` in an administrator's `managed-settings.json` is refused. Removing it (the PWA,
     `termote uninstall`) puts the original back only while `statusLine.command` is still the one
-    installed; one the user changed since is left alone. A command that already runs a termote hook
+    installed; one the user changed since is left alone. A command that already runs a Termote hook
     is never saved as the original. The hook runs the user's command from the manifest with the same
     stdin through `/bin/sh -c` (Windows: Git Bash, else `cmd /c`) with `TERMOTE_STATUSLINE=1` (a
     hook seeing it prints an empty line), keeps its output and exit status, and sends only the
@@ -480,7 +480,7 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   which must pass `isOpencodeSessionID`, and that new session is the one the line opens. The
   service's 404 → 404 `session_not_found`, any other failure or no service → 502
   `agent_unavailable`, logged without its body; nothing is typed. The TUI that line opens starts
-  the service itself when none runs (OpenCode's own behaviour, documented; termote never does). The
+  the service itself when none runs (OpenCode's own behaviour, documented; Termote never does). The
   typing runs without the request's cancellation once begun. Each resume logs `audit:
   agent-resume` with the agent, the id's first 8 characters (`shortSessionID`: a shorter
   OpenCode id whole; for a fork, the session forked), `where`, `fork` and who; never a title
@@ -872,12 +872,12 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   `startTarget.note`): its branch with its directory, or, before the directory is read again, its
   branch and the PWA's worktrees, whatever failed (an open refused, a 200 it cannot read, the list
   read after it); a refusal before anything is made says nothing stays. On the Herdr backend
-  `worktree.create` is Herdr's own: Herdr runs git, outside termote's `gitRunner`, so a hook the user
+  `worktree.create` is Herdr's own: Herdr runs git, outside Termote's `gitRunner`, so a hook the user
   installed in the repository (`post-checkout`, say) runs as when the user types `git worktree add`;
   an accepted risk, since git copies no hook when it clones, so only the user puts one there.
   `send` reads the transcript's cursor and sends once more only on `session_changed`, as the PWA's
   `sendToAgent`; an answer that may have been applied (`socketMaybeSent`) is never sent again. The
-  server refuses a message from the CLI (the socket, Basic auth, or another termote's CLI over the
+  server refuses a message from the CLI (the socket, Basic auth, or another Termote's CLI over the
   bridge, `cliRequest`) whose first text, after any blank, starts with `!` (403 `shell_refused`,
   before anything is typed): Claude Code, Codex and OpenCode run such a line as a shell command,
   past every permission dialog and grant, so an orchestrator the user lets run `termote agents`
@@ -967,17 +967,17 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   `job_conflict`); a `DELETE` over the local socket removes only a finished job (`done`, `failed`,
   `abandoned`; else 409 `job_unfinished`, checked under the store's lock, so no write slips between
   reading the state and removing it), while a browser removes any job with `updated`; another
-  termote's bridge is not the local socket (`TestBridgeConnContext`) and is held like a browser
+  Termote's bridge is not the local socket (`TestBridgeConnContext`) and is held like a browser
   (`TestJobDeleteFinishedOnlyOnSocket`). `termote agents job remove` and `jobs prune` refuse an
   unfinished job before sending anything and send the `updated` they read; `/event` is the local socket's alone (403 `socket_only`), takes a fixed list of
   kinds, and `read` moves the read mark only forward (`tsAfter`, or another conversation) and only
   with a cursor that verifies (`decodeCursor`) and a `lastTs` that is empty or an RFC 3339 time of 64
   bytes at most. `PATCH` takes `addPrs`/`removePrs` (numbers 1 to
   10^9, 10 attached at most, one change). A browser's job is always `createdBy: "pwa"`, as is one
-  another termote's browser makes through Machines (`X-Termote-Origin-Auth` `password`, `device` or
-  `none`); any other origin over the bridge (that termote's CLI, Basic auth, or an older termote that
+  another Termote's browser makes through Machines (`X-Termote-Origin-Auth` `password`, `device` or
+  `none`); any other origin over the bridge (that Termote's CLI, Basic auth, or an older Termote that
   names none) makes a `createdBy: "machine"` job, so a job the PWA shows as the user's was made, as
-  far as the other termote can tell, by a user (the same limit as Orchestrator asks: a termote
+  far as the other Termote can tell, by a user (the same limit as Orchestrator asks: a Termote
   without sign-in, or its own OS user, can name a browser origin); `createdBy` never changes after
   that. `startedBy` (the pane of the `termote agents start` that gave the job its agent, `start --job`
   on a job the PWA made too) is taken only from the local socket and only from a request that sends
@@ -985,7 +985,7 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   the server does not see in time writes the job without its pane, and the start's pane holds it at
   once all the same. A browser's or a bridge's key is ignored, with a pane or without. Every start
   sends the key: a later start from another pane replaces it, and one from a
-  pane termote cannot tell (herdr-core, psmux, Windows) sends `""`, which clears it, so the newest
+  pane Termote cannot tell (herdr-core, psmux, Windows) sends `""`, which clears it, so the newest
   start always holds the job and the pane before it no longer finishes it; a request without the key
   (`job set --pane`, `job add`) keeps it. A file written before it was kept reads without it (`omitempty`,
   `TestJobStartedBy`); the Machine proxy forwards `jobs`, `jobs/{id}` and `jobs/{id}/ci` and nothing else of the
@@ -1114,15 +1114,15 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   (`machineRouteRe`; a
   method other than `GET`/`HEAD` on `asks` is 404 `machine_route_forbidden` at the edge,
   `machineAsksAdd`, as are `close`, `reported` and anything longer, `TestMachineProxyAsks`), so
-  another termote's PWA lists a machine's questions (the brief for a view role, cut by the machine)
+  another Termote's PWA lists a machine's questions (the brief for a view role, cut by the machine)
   and answers them with a full role. Over the bridge an answer is taken only from a browser origin
-  (`X-Termote-Origin-Auth` `password`, `device` or `none`, `browserOrigin`); another termote's CLI
-  (`socket`), Basic auth (`basic`) or an older termote that names none get 403 `ask_browser_only`
+  (`X-Termote-Origin-Auth` `password`, `device` or `none`, `browserOrigin`); another Termote's CLI
+  (`socket`), Basic auth (`basic`) or an older Termote that names none get 403 `ask_browser_only`
   before the question is reserved, read or typed (`TestAskAnswerOverBridge`): the answer is the
   user's words, as a permission dialog's choices are held for a non-browser origin (`cliMayChoose`).
-  As there, it is not a wall: the origin is what the other termote says, so on a termote without
+  As there, it is not a wall: the origin is what the other Termote says, so on a Termote without
   sign-in every client of its port (a script on that host, or on the LAN with `--lan`) is `none`,
-  and a process of that termote's OS user that can use its SSH key can name any origin (accepted).
+  and a process of that Termote's OS user that can use its SSH key can name any origin (accepted).
   Otherwise `answer` needs the write role only, not a browser: a process on the local socket (`by`
   socket) can answer too, as it can already send to the orchestrator's pane; the record says
   `answeredBy: pwa` then. Dismissing (`POST /api/mux/asks/{id}/dismiss`, body `{updated}`): the
@@ -1142,18 +1142,18 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   with `ask close`), never the text. A dismissed ask no longer counts as waiting anywhere (a
   view-only client's list has open asks only) and no longer holds `job finish` (`finish_open_ask`).
   The PWA shows Dismiss on a full client only, and asks for confirmation on the card first. The
-  machine proxy forwards `asks/{id}/dismiss` as it does `answer`. A downgrade: an older termote
+  machine proxy forwards `asks/{id}/dismiss` as it does `answer`. A downgrade: an older Termote
   reads `dismissed` as neither open nor answered, and its `wait --mine` prints the dismissal once as
   an empty answer from the PWA (accepted). In
   container mode the routes exist but nothing adds an ask (`termote agents` does not run there).
 - **Dialog delegation** (`server/job_grants.go`, `server/agent_delegate*.go`, `handleAnswer`):
   a grant is made and revoked (`POST /api/mux/jobs/{id}/grants`, `DELETE .../grants/{gid}`) only by
   a browser signed in with the password or as a full paired device of this server (`canGrantJob`:
-  `canGrant` with no `authMachine` and not the bridge, so not another termote's signed-in browser
+  `canGrant` with no `authMachine` and not the bridge, so not another Termote's signed-in browser
   either); the CLI, Basic auth and a server without sign-in get
   403 `grant_pwa_only`, and the bridge 403 `machine_forbidden` before any handler (`machineForbiddenPath`), and there is no CLI command that
   makes one; the Machine proxy does not forward `jobs/{id}/grants*` either (404
-  `machine_route_forbidden`), so another termote's PWA shows a machine's grants read only and says they
+  `machine_route_forbidden`), so another Termote's PWA shows a machine's grants read only and says they
   are given on that machine. This is the user's say given where the user reads the job, not a wall against a process
   of the same OS user (which can read the password). A grant is pinned when made to the job's agent
   as recorded (`jobAgent`) and, to edit, to the job's worktree directory, refused with 409
@@ -1165,7 +1165,7 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   grant_revoked` with a `reason` (`agent_changed`, `job_finished`, `job_removed` for an unfinished job
   a browser removes, `replaced` for a `ci` grant a newer one ends, `rules_changed` for a bash grant whose
   prefix the table no longer takes, `by=server` with no `via`), `by` and `via` (`auditWho`:
-  `machine:<origin>` for another termote's bridge, whose `PATCH` and `DELETE` of a job end grants; it
+  `machine:<origin>` for another Termote's bridge, whose `PATCH` and `DELETE` of a job end grants; it
   never reaches the grant routes), once the change is
   written; a `PATCH` or `DELETE` over the bridge ends grants as a browser's would: it can only take
   power away; expiry and a pane that no longer runs the agent change nothing stored (checked at each use,
@@ -1294,11 +1294,11 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   CLI's sign-in over TCP, a browser has a session by then, as `isCLI` and a forwarded `basic` origin
   hold) and over the bridge, `answer` refuses (403 `answer_always_refused`, checked when the `promptId` is taken,
   before any key) every option of a permission dialog of any agent, also when another
-  termote forwards its own CLI's answer over the bridge (an origin other than `password`, `device`
+  Termote forwards its own CLI's answer over the bridge (an origin other than `password`, `device`
   or `none`, `browserOrigin`), except cancel, one whose label
   is `No` or starts with `No` and a comma or a space, and the first option when it reads exactly `Yes`, `Yes, proceed` or
   `Yes, once` (`cliMayChoose`): what is not known for sure is refused; a browser's answers, here
-  or through another termote's Machines, are unchanged. A grant revoked in the milliseconds between the grant check
+  or through another Termote's Machines, are unchanged. A grant revoked in the milliseconds between the grant check
   and the key still lets that one answer through. Every answer to a permission dialog over the socket, Basic auth or the bridge is logged as
   `audit: dialog_answer` (pane, agent, dialog title, option label, delegated, grant, confirmed, by,
   peer_pid)
@@ -1307,7 +1307,7 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   A grant of kind `ci` or `review` (Job pull requests) answers no dialog: `grantsFor` takes a grant of the
   dialog's own kind only.
 - **Job pull requests** (`server/gh_runner.go`, `server/job_ci.go`, `server/job_ci_send.go`,
-  `server/job_pr.go`, `POST /api/mux/jobs/{id}/ci`): termote only reads GitHub, with the `gh` of
+  `server/job_pr.go`, `POST /api/mux/jobs/{id}/ci`): Termote only reads GitHub, with the `gh` of
   the OS user the server runs as, and keeps no token (the service passes `GH_CONFIG_DIR`, never
   `GH_TOKEN`). `ghRunner` is the only place `gh` runs: found on the service's `PATH` or in
   package managers' dirs (a regular executable file, not world-writable on Unix), argv only, no
@@ -1358,7 +1358,7 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   work), for a set of failures not sent before, with the pull requests' numbers and the `gh` commands but no check name, never a `foreign` pull request, at most 3 times per
   grant, backing off while the agent refuses (5 tries a set); one `ci` grant per job, a new one
   ends the last. Every send is logged as `audit: ci_sent` (job, pull requests, by: the user, `cli`
-  or the grant; a send asked for also `via`, `machine:<origin>` when another termote forwards it)
+  or the grant; a send asked for also `via`, `machine:<origin>` when another Termote forwards it)
   and noted on the job (`ci_sent`, `ci_failed_send`). The route reaches a machine through the Machine
   proxy (`refresh`, `send` and `send_review`, a full role only, refused at the edge for a view role), and the
   machine's `gh` reads; a pull request link a machine sends is shown as a link by the PWA only when it is
@@ -1404,7 +1404,7 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   `review_failed_send`).
 - **Job issues** (`server/job_issue.go`, `GET /api/mux/jobs/issues`, the `issue` field of `POST`/`PATCH
   /api/mux/jobs*`, the `job` field of `agent/start`, `pwa/src/components/job-issue-picker.tsx`): a job
-  made from a GitHub issue of its workspace's repository. termote only reads GitHub, through the same
+  made from a GitHub issue of its workspace's repository. Termote only reads GitHub, through the same
   `ghRunner` as Job pull requests (its budget, timeouts, environment and stderr classes; a 404 or 410
   of `gh api` is `issue_not_found`), never writes to it, and keeps no issue body, comment or label:
   every read is `gh api --method=GET --hostname=<host>` with a constant `--jq` filter
@@ -1471,14 +1471,14 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   `finish_tabs_open` or `finish_tabs_changed` refusal prints the tabs (name and key through `plainText`) and
   the command to run with the user's yes, its keys shell-quoted unless they are letters, digits and `@:/_.,-`,
   and no command when a key is empty, holds a comma or a character `plainText` drops. `requireWriteRole` first, then the local socket only (403
-  `socket_only`: a browser, a paired device and another termote's bridge never reach it, and the
+  `socket_only`: a browser, a paired device and another Termote's bridge never reach it, and the
   bridge is refused before by `machineForbiddenPath` with `machine_forbidden`); an 8 KB body
   `{updated, by, close, removeWorktree, closeTabs}` (413 `too_large`), at least one of the two and `updated`,
   `closeTabs` only with `removeWorktree`, at most 32 keys of 128 bytes, each printable (no control or
   hidden character) and given once (400 `invalid_request`). Before anything closes: `by` given (409 `finish_self_unknown`), the job
   found and `updated` its own (404 `job_not_found`, 409 `job_conflict` with the job), `createdBy`
   or `startedBy` equal to `by` (403 `finish_not_mine`; a job made in the PWA is `pwa`, and is that
-  pane's once its `start --job` ran there, until a start from another pane or from one termote
+  pane's once its `start --job` ran there, until a start from another pane or from one Termote
   cannot tell), the job in `review` or
   finished (409 `finish_job_active`). A new snapshot, past Herdr's cache (`invalidate`), finds the
   job's pane by its agent's activity key whatever runs there: an agent that is not the job's
@@ -1505,7 +1505,7 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   each must be a shell at an empty prompt (a pane gone since the snapshot counts as one): an agent in one,
   a program (`IdleShell`), a backend without it, a tab listing more processes than panes, or a pane whose
   last lines (`ReadTaskText`) cannot be read or do not end with an empty prompt is 409 `finish_tab_busy`
-  naming that tab (`tab`, `reason`: `running` or `typed`). The prompt is not known to termote, so "empty" is a guess: the last
+  naming that tab (`tab`, `reason`: `running` or `typed`). The prompt is not known to Termote, so "empty" is a guess: the last
   non-blank line must end with a prompt mark (`$ % # > ❯ ➜ λ » ›`, or `─` on a line that starts with a
   box corner `╰ └ ├`, the input line of a two-line prompt such as Powerlevel10k's, so a rule a program
   prints never counts; a right prompt three spaces away allowed), with no mark followed by a space and more text before it and not a continuation prompt (`>`,
@@ -1544,7 +1544,7 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   that push remote (`for-each-ref --contains` on `refs/remotes/<remote>`, its `HEAD` and default
   branch included, a ref of another remote whose name starts with `<remote>/` not counted: a branch
   with no commit of its own, never pushed, sits on the default branch), the refs read locally
-  (termote never fetches, so a stale ref refuses), or is the head of a merged pull request of the
+  (Termote never fetches, so a stale ref refuses), or is the head of a merged pull request of the
   job's that is not `foreign` (409 `worktree_not_pushed`); an ignored `.env*` file anywhere in it
   (`ls-files --others --ignored` on a `**/.env*` pathspec) is 409 `finish_worktree_env` unless the
   repository's main checkout (`gitRepoInfo.Main`, not the worktree itself) holds a file at the same
@@ -1583,7 +1583,7 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   context of their own (`worktreeTimeout` + `muxTimeout`) made once the locks are held: a tab
   outside the worktree through `Mux.CloseTab` with its key; the worktree through
   `worktreeMux.RemoveWorktree(group, false)`, which closes the job's tab with its workspace (git
-  still removes with `--force` after termote's dirty check, so ignored files go with it: the skill
+  still removes with `--force` after Termote's dirty check, so ignored files go with it: the skill
   tells the user before asking); a worktree no group shows any more (a finish whose remove failed
   after its workspace closed) is removed with git alone (`removeUnopenedWorktree`: git's own list
   names it linked and unlocked), never opened again. The local branch goes only with a merged pull

@@ -169,7 +169,7 @@ export default {
   'jobs.detail.copyId': 'Copy ID',
   'jobs.detail.copyIdFor': 'Copy the ID of {title}',
   'jobs.detail.idLine':
-    'termote job {id} ("{title}"); see: termote agents job show {id}',
+    'Termote job {id} ("{title}"); see: termote agents job show {id}',
   'jobs.detail.idCopied': 'Copied',
   'jobs.detail.idCopyFailed': 'Could not copy',
   'jobs.detail.grantsCount': 'Grants · {count}',

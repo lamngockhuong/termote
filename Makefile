@@ -106,7 +106,7 @@ test-go:
 	cd server && go test ./...
 
 # Not part of `make test`: the app's package needs the desktop app's system
-# libraries. TERMOTE_DESKTOP_TEST_BIN=<a termote binary> adds the test against
+# libraries. TERMOTE_DESKTOP_TEST_BIN=<a Termote binary> adds the test against
 # a real server, started in temporary dirs of its own.
 test-desktop:
 	cd desktop && go test ./...

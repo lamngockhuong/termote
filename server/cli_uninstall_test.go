@@ -58,7 +58,7 @@ func TestUninstallRemovesUploadsKeepsConfig(t *testing.T) {
 			writeFile(t, filepath.Join(tc.uploadsDir(), "0123.png"), "png")
 			tc.main([]string{"uninstall"})
 			if goos != "windows" && isDir(filepath.Dir(tc.uploadsDir())) {
-				t.Fatal("empty termote cache dir stayed")
+				t.Fatal("empty Termote cache dir stayed")
 			}
 			if strings.Contains(tc.stdout.String(), "Kept the files deleted") {
 				t.Fatalf("output without a trash:\n%s", tc.stdout.String())
@@ -371,9 +371,9 @@ func TestUninstallRemovesStartPrompts(t *testing.T) {
 				t.Fatal("start prompts stayed")
 			}
 			// With the uploads and the prompts gone, nothing keeps the
-			// termote cache dir (on Windows it is the install root).
+			// Termote cache dir (on Windows it is the install root).
 			if goos != "windows" && isDir(filepath.Dir(tc.startPromptsDir())) {
-				t.Fatal("empty termote cache dir stayed")
+				t.Fatal("empty Termote cache dir stayed")
 			}
 		})
 	}
@@ -396,17 +396,17 @@ func TestUninstallRemovesInstalledSkills(t *testing.T) {
 	if err := tc.dispatch("skills", []string{"install", "--agent", "claude"}); err != nil {
 		t.Fatal(err)
 	}
-	// Codex holds a directory of the skill's name termote did not write.
+	// Codex holds a directory of the skill's name Termote did not write.
 	writeFile(t, filepath.Join(codexSkillDir(tc), "SKILL.md"), "mine")
 	tc.stdout.Reset()
 	if code := tc.main([]string{"uninstall"}); code != 0 {
 		t.Fatal(tc.stderr.String())
 	}
 	if isDir(claudeSkillDir(tc)) {
-		t.Fatal("the skill termote wrote stayed")
+		t.Fatal("the skill Termote wrote stayed")
 	}
 	if !fileExists(filepath.Join(codexSkillDir(tc), "SKILL.md")) {
-		t.Fatal("removed a skill directory termote did not write")
+		t.Fatal("removed a skill directory Termote did not write")
 	}
 	if !strings.Contains(tc.stdout.String(), "Removed the termote-orchestrator skill for Claude Code") {
 		t.Fatalf("output:\n%s", tc.stdout.String())

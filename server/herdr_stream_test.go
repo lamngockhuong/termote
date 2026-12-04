@@ -156,7 +156,7 @@ func TestHerdrStreamDriveLifecycle(t *testing.T) {
 	}
 }
 
-// Control ending for a reason termote does not know, with the pane still
+// Control ending for a reason Termote does not know, with the pane still
 // there, falls back to observe instead of ending the stream.
 func TestHerdrStreamControlFailsBackToObserve(t *testing.T) {
 	_, flag := useFakeControl(t)

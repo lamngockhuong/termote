@@ -27,7 +27,7 @@ func TestCmdDesktopLinkErrors(t *testing.T) {
 	if err := tc.cmdDesktopLink([]string{"--bogus"}); err == nil {
 		t.Error("an unknown flag was taken")
 	}
-	if err := tc.cmdDesktopLink(nil); err == nil || !strings.Contains(err.Error(), "no native termote here") {
+	if err := tc.cmdDesktopLink(nil); err == nil || !strings.Contains(err.Error(), "no native Termote here") {
 		t.Errorf("without a saved config: %v", err)
 	}
 	tc.saveConfig(savedConfig{Port: 7680, Password: "secret"})
@@ -58,7 +58,7 @@ func TestCmdDesktopLinkErrors(t *testing.T) {
 func TestCmdDesktopLinkUnreadableConfig(t *testing.T) {
 	tc := newTestCLI(t, "linux")
 	writeFile(t, tc.configFile(), "port=\"x")
-	if err := tc.cmdDesktopLink(nil); err == nil || strings.Contains(err.Error(), "no native termote") {
+	if err := tc.cmdDesktopLink(nil); err == nil || strings.Contains(err.Error(), "no native Termote") {
 		t.Errorf("unreadable config: %v", err)
 	}
 }

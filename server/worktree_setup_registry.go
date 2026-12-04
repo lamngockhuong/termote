@@ -227,7 +227,7 @@ func (s *worktreeSetupRuns) start(spec setupRunSpec) (setupRunMeta, error) {
 		return setupRunMeta{}, err
 	}
 	env := setupEnv(s.env(), setupVars{Branch: spec.Branch, Path: spec.Worktree, RepoPath: spec.Main})
-	fmt.Fprintf(lg, "termote worktree %s, %s\n", spec.Kind, r.meta.Started.Local().Format(time.RFC3339))
+	fmt.Fprintf(lg, "Termote worktree %s, %s\n", spec.Kind, r.meta.Started.Local().Format(time.RFC3339))
 	fmt.Fprintf(lg, "branch: %s\nworktree: %s\nPATH: %s\n", plainText(spec.Branch), plainText(spec.Worktree), plainText(setupEnvPath(env)))
 	for _, h := range spec.Header {
 		fmt.Fprintf(lg, "%s\n", h)

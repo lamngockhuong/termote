@@ -44,7 +44,7 @@ func TestLogsTailAndClean(t *testing.T) {
 	}
 }
 
-// The output of a herdr server termote starts is one more log: shown by
+// The output of a herdr server Termote starts is one more log: shown by
 // "logs all", not by "logs server", and removed by "logs clean".
 func TestLogsHerdrAutostart(t *testing.T) {
 	tc := newTestCLI(t, "linux")
@@ -66,7 +66,7 @@ func TestLogsHerdrAutostart(t *testing.T) {
 }
 
 func TestDegradedBackendMsg(t *testing.T) {
-	if msg := degradedBackendMsg("herdr"); !strings.Contains(msg, "termote starts it when you open the page") {
+	if msg := degradedBackendMsg("herdr"); !strings.Contains(msg, "Termote starts it when you open the page") {
 		t.Error(msg)
 	}
 	if msg := degradedBackendMsg("zellij"); !strings.Contains(msg, "its zellij backend does not answer yet; it connects once that runs") {

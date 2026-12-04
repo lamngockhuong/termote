@@ -21,7 +21,7 @@ export const sessionFilesAgent = (name?: string) =>
   !!name && SESSION_FILES_AGENTS.includes(name)
 
 // These agents record a session's cost themselves, at the prices of the
-// user's provider; termote's price table prices the others.
+// user's provider; Termote's price table prices the others.
 const REPORTED_COST_AGENTS = ['opencode']
 
 export const reportedCostAgent = (name?: string) =>

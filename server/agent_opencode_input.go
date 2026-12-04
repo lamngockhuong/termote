@@ -122,7 +122,7 @@ type opencodeAttachment struct {
 }
 
 // prompt sends a message to session id. "queue" is asked for, as Claude Code
-// on termote does: OpenCode's own default ("steer") would put it into the
+// on Termote does: OpenCode's own default ("steer") would put it into the
 // turn running now.
 func (c *opencodeClient) prompt(ctx context.Context, id, text string, files []opencodeAttachment, skills []opencodeSkillAttachment) error {
 	if !isOpencodeSessionID(id) {
@@ -625,7 +625,7 @@ func opencodeChoice(p AgentPrompt, choice json.RawMessage) (decision string, ans
 
 // opencodeFieldValue checks one answer against its field: its type, an
 // option when the field takes no other text, the field's number bounds and
-// item count, and termote's own limits on text (agentMaxFreeText, no
+// item count, and Termote's own limits on text (agentMaxFreeText, no
 // control character). OpenCode checks the rest (lengths, formats).
 func opencodeFieldValue(f PromptField, raw json.RawMessage) (any, error) {
 	wrong := fail(http.StatusBadRequest, "invalid_choice", "a field's answer is not of its type")

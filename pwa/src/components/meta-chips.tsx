@@ -13,8 +13,8 @@ interface Props {
 }
 
 // The metadata a Herdr plugin or tool reported for a workspace or a pane:
-// text from outside termote, so only ever text (never markup, never a
-// link), drawn faint with a dashed border unlike termote's own badges, and
+// text from outside Termote, so only ever text (never markup, never a
+// link), drawn faint with a dashed border unlike Termote's own badges, and
 // titled with where it comes from.
 export function MetaChips({
   tokens,

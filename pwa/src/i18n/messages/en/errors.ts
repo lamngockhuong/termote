@@ -43,7 +43,7 @@ export default {
     "The job's branch is not on a GitHub repository gh is signed in to",
   'errors.ci_nothing_failed': "No check of the job's pull requests failed",
   'errors.ci_unavailable': 'This server does not follow pull requests',
-  'errors.cli_only': 'Only the termote CLI on that machine can do this',
+  'errors.cli_only': 'Only the Termote CLI on that machine can do this',
   'errors.conflict': 'It was changed somewhere else',
   'errors.create_failed': 'Git could not create the worktree',
   'errors.creator_gone': 'This code is no longer valid',
@@ -94,7 +94,7 @@ export default {
   'errors.finish_self':
     "The job's tab or worktree holds the agent cleaning it up",
   'errors.finish_self_unknown':
-    'termote cannot tell which pane this runs in. Clean up in the app',
+    'Termote cannot tell which pane this runs in. Clean up in the app',
   'errors.finish_tab_busy':
     'A tab to close runs a program, or may have a command typed at its prompt',
   'errors.finish_tabs_changed':
@@ -192,7 +192,7 @@ export default {
   'errors.linked_source': 'The source workspace is a linked worktree',
   'errors.linked_worktree':
     "A linked worktree moves with its repository's workspace",
-  'errors.machine_forbidden': 'Not available through another termote',
+  'errors.machine_forbidden': 'Not available through another Termote',
   'errors.machine_incompatible':
     'This machine runs another Termote release. Update both to the same one',
   'errors.machine_offline':
@@ -346,9 +346,9 @@ export default {
   'errors.plan_limits_statusline_managed':
     "An administrator's policy sets the status line",
   'errors.plan_limits_statusline_busy':
-    'settings.json kept changing while termote wrote it; try again',
+    'settings.json kept changing while Termote wrote it; try again',
   'errors.plan_limits_statusline_unstable_install':
-    'Only termote installed with the installer or Homebrew can be the status line',
+    'Only Termote installed with the installer or Homebrew can be the status line',
   'errors.plan_limits_too_large': 'The request is too large',
   'errors.plan_limits_failed': 'Plan limits could not be changed',
   'errors.plan_limits_browser_only':

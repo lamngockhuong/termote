@@ -233,7 +233,7 @@ installers and `termote update` never download it (it is a separate download, se
 
 | Image     | Description                          |
 | --------- | ------------------------------------ |
-| `termote` | All-in-one (termote + tmux, no ttyd) |
+| `termote` | All-in-one (Termote + tmux, no ttyd) |
 
 ## Website Deploys
 

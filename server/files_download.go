@@ -18,7 +18,7 @@ const (
 	// downloadChunk is sent per write deadline.
 	downloadChunk = 256 << 10
 	// downloadPolicy is added to the page's own CSP: a download opened
-	// directly runs nothing under termote's origin.
+	// directly runs nothing under Termote's origin.
 	downloadPolicy = "sandbox; default-src 'none'"
 )
 

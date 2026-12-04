@@ -274,7 +274,7 @@ func startTmuxTerminal(argv []string, size Size) (TermStream, error) {
 // tmuxAttachArgv is the command a terminal stream runs for one session
 // (its exact target). -E keeps the client's environment (the server's, less
 // TERMOTE_*) out of the session's update-environment, which suits a session
-// the user may also attach to, and marks the command as termote's, so the
+// the user may also attach to, and marks the command as Termote's, so the
 // reaper never mistakes a user's own "tmux attach -t x" for an orphan.
 func tmuxAttachArgv(session string) []string {
 	return tmuxArgv("attach", "-E", "-t", session)

@@ -34,7 +34,7 @@ const FIELD =
 // ones attached by number with a way to detach them, a field to attach one,
 // when they were read with a way to read them again, sending the failed
 // checks or the new reviews to the job's agent, and once every one is
-// merged or closed, a way to set the job done. termote never opens or
+// merged or closed, a way to set the job done. Termote never opens or
 // merges a pull request.
 export function JobCISection({ job, now }: Props) {
   const { t } = useT()

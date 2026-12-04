@@ -11,7 +11,7 @@ import (
 	"testing"
 )
 
-// onBridge makes req look as if another termote sent it over the machine
+// onBridge makes req look as if another Termote sent it over the machine
 // bridge: the context mark localSocketConnContext sets, the socket's fixed
 // Host, no credentials and none of a browser's headers.
 func onBridge(req *http.Request) *http.Request {
@@ -22,7 +22,7 @@ func onBridge(req *http.Request) *http.Request {
 	return req.WithContext(context.WithValue(req.Context(), bridgeKey{}, true))
 }
 
-// withBridgeRole sets the role header the other termote sends.
+// withBridgeRole sets the role header the other Termote sends.
 func withBridgeRole(req *http.Request, r string) *http.Request {
 	req.Header.Set(bridgeRoleHeader, r)
 	return req
@@ -44,7 +44,7 @@ func newBridgeServer(t *testing.T, noAuth bool) http.Handler {
 	return h
 }
 
-// Another termote never pairs, revokes, signs in or out, makes a sign-in
+// Another Termote never pairs, revokes, signs in or out, makes a sign-in
 // link or subscribes to Web Push here, whatever role it sends and whether
 // this server signs in or not.
 func TestBridgeForbidsPasswordOnlyRoutes(t *testing.T) {
@@ -156,7 +156,7 @@ func TestBridgeHostGuard(t *testing.T) {
 	}
 }
 
-// Audit lines name another termote: ip=machine, by=machine, and how the
+// Audit lines name another Termote: ip=machine, by=machine, and how the
 // request signed in there.
 func TestBridgeAuditNames(t *testing.T) {
 	req := onBridge(apiRequest("GET", "/", ""))
@@ -177,7 +177,7 @@ func TestBridgeAuditNames(t *testing.T) {
 	}
 }
 
-// Only the origin values the other termote may send are kept.
+// Only the origin values the other Termote may send are kept.
 func TestBridgeOriginAuthHeader(t *testing.T) {
 	var got authInfo
 	h := bridgeAuth(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -271,10 +271,10 @@ func TestMachineForbiddenPath(t *testing.T) {
 	}
 }
 
-// canGrant takes another termote's full browser signed in there, never its
+// canGrant takes another Termote's full browser signed in there, never its
 // view role, its CLI, Basic auth, a server without sign-in there or an
-// older termote naming no origin; canGrantJob, for the job ledger's grants
-// and finish, takes no request of another termote at all.
+// older Termote naming no origin; canGrantJob, for the job ledger's grants
+// and finish, takes no request of another Termote at all.
 func TestCanGrantOverTheBridge(t *testing.T) {
 	for _, c := range []struct {
 		role, origin string
@@ -311,7 +311,7 @@ func TestCanGrantOverTheBridge(t *testing.T) {
 }
 
 // The grants and a finish's env confirm are refused by their handlers too,
-// to another termote's signed-in browser, without machineForbiddenPath.
+// to another Termote's signed-in browser, without machineForbiddenPath.
 func TestJobGrantsRefusedOverTheBridgeByHandler(t *testing.T) {
 	jt := newJobsTest(t)
 	id := jt.create(map[string]any{"title": "Parser"})["id"].(string)

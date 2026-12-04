@@ -7,7 +7,7 @@ import (
 	"syscall"
 )
 
-// createNoWindow keeps a console child of this GUI app (termote, wsl.exe)
+// createNoWindow keeps a console child of this GUI app (Termote, wsl.exe)
 // from opening a console window of its own.
 const createNoWindow = 0x08000000
 

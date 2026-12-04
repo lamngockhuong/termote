@@ -13,18 +13,18 @@ import (
 
 // Writing herdr-app's layout document (hc). herdr-app keeps a machine's
 // spaces and tabs in the core's "herdr-app" document, and its window follows
-// every write. termote changes only what the PWA can: a space's or a tab's
+// every write. Termote changes only what the PWA can: a space's or a tab's
 // name, and the order of the spaces and of a space's tabs. The document is
-// edited as generic JSON, so every field termote does not know (looks,
+// edited as generic JSON, so every field Termote does not know (looks,
 // sizes, floating blocks) is written back as it was read, and each write
 // goes over the version it was read at: a write herdr-app beat is read and
 // made again.
 
 var (
 	// errHcNoLayout: herdr-app has not written this machine's layout (it
-	// never ran here), or wrote one termote does not understand.
+	// never ran here), or wrote one Termote does not understand.
 	errHcNoLayout = &codedError{"no_layout", "herdr-app has no layout for this machine; open herdr-app", http.StatusConflict}
-	// errHcDocBusy: herdr-app kept changing the layout while termote wrote.
+	// errHcDocBusy: herdr-app kept changing the layout while Termote wrote.
 	errHcDocBusy = &codedError{"layout_busy", "herdr-app changed the layout meanwhile; try again", http.StatusServiceUnavailable}
 	// errHcDocSame: the edit changes nothing, so nothing is written.
 	errHcDocSame = errors.New("hc document unchanged")
@@ -166,7 +166,7 @@ func setHcDocName(o map[string]any, name string) error {
 	return nil
 }
 
-// RenameTab names a tab of herdr-app's document. A tab termote placed by its
+// RenameTab names a tab of herdr-app's document. A tab Termote placed by its
 // labels (herdr-app has not taken it in yet) is not in it: unknown.
 func (m *hcMux) RenameTab(ctx context.Context, tabID, name, key string) error {
 	if key != "" && key != tabID {

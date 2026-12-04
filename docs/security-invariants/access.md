@@ -33,13 +33,13 @@ Part of the [security invariants](README.md): who gets in and as what: config, s
   the same session cookie; `next` is kept only as a path on this server. The PWA opens `/login`
   when the snapshot or health read answers 401, and the service worker never serves its shell
   for `/login`
-- termote binds to `127.0.0.1` by default; only `--lan` makes it listen on `0.0.0.0`
+- Termote binds to `127.0.0.1` by default; only `--lan` makes it listen on `0.0.0.0`
 - **Host allowlist** (`hostGuard`): requests with an unrecognised `Host` header get a 403; the
   allowed set is loopback + (with `--lan`) the address the request arrived on, so it keeps
   working as the LAN IP changes + the Tailscale name + the Cloudflare hostname (`--cloudflare`) +
   `--allow-host` entries, with no wildcard to disable the check. The 403 never names the
   `--allow-host` command: a DNS-rebinding page receives it in the victim's own browser, from loopback
-  or the LAN like the user, and would get termote to vouch for the command that lets it in. The
+  or the LAN like the user, and would get Termote to vouch for the command that lets it in. The
   command goes to the server log only (`rejected request for host`, at most one line per 10 s),
   and only for a name of letters, digits, `-`, `.` and `:` that does not start with `-`, so a
   Host header cannot put shell syntax into a line the user may paste
@@ -154,7 +154,7 @@ Part of the [security invariants](README.md): who gets in and as what: config, s
   What this does and does not protect: `docs/security-model.md`
 - **View-only role** (`server/auth_role.go`, `caps.role` = `full|view`, `caps.viewStream`): Basic,
   session and `--no-auth` are always `full`; a device carries its role, and a role other than
-  `full` (empty, unknown) reads as `view`. Another termote over the machine bridge (`authMachine`) carries the role
+  `full` (empty, unknown) reads as `view`. Another Termote over the machine bridge (`authMachine`) carries the role
   its `X-Termote-Role` names, `view` without one; the main server sends the role of the request it
   forwards, so a view-only device is view-only on every machine. `basicAuth` refuses every
   non-GET/HEAD/OPTIONS method of a view-only client on any path (403 `{"error", "code":

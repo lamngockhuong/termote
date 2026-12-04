@@ -77,7 +77,7 @@ func TestOrchestratorSkillContent(t *testing.T) {
 	}
 }
 
-// Every termote command and flag the skill runs exists, as for the agent
+// Every Termote command and flag the skill runs exists, as for the agent
 // guide.
 func TestOrchestratorSkillCommandsExist(t *testing.T) {
 	tc := newTestCLI(t, runtime.GOOS)
@@ -149,14 +149,14 @@ func TestSkillsLeaveTheUsersDirectory(t *testing.T) {
 	mine := filepath.Join(claudeSkillDir(tc), "SKILL.md")
 	writeFile(t, mine, "my own")
 	err := tc.dispatch("skills", []string{"install"})
-	if exitCode(err) != 1 || !strings.Contains(tc.stderr.String(), "termote did not write it") {
+	if exitCode(err) != 1 || !strings.Contains(tc.stderr.String(), "Termote did not write it") {
 		t.Errorf("install: %v %s", err, tc.stderr)
 	}
 	if string(mustRead(t, mine)) != "my own" || !fileExists(filepath.Join(codexSkillDir(tc), "SKILL.md")) {
 		t.Error("install wrote over the user's skill, or skipped Codex")
 	}
 	tc.stdout.Reset()
-	if err := tc.dispatch("skills", []string{"status"}); err != nil || !strings.Contains(tc.stdout.String(), "exists but termote did not write it") {
+	if err := tc.dispatch("skills", []string{"status"}); err != nil || !strings.Contains(tc.stdout.String(), "exists but Termote did not write it") {
 		t.Errorf("status: %v %s", err, tc.stdout)
 	}
 	if err := tc.dispatch("skills", []string{"uninstall"}); exitCode(err) != 1 || string(mustRead(t, mine)) != "my own" {
@@ -214,7 +214,7 @@ func TestSkillsStatus(t *testing.T) {
 		writeFile(t, skillFile, text)
 		tc.stdout.Reset()
 		tc.dispatch("skills", []string{"status"})
-		if out := tc.stdout.String(); !strings.Contains(out, "Claude Code: v1.0.0 installed, but its SKILL.md is not the one this termote carries; update it: termote skills install --agent claude") {
+		if out := tc.stdout.String(); !strings.Contains(out, "Claude Code: v1.0.0 installed, but its SKILL.md is not the one this Termote carries; update it: termote skills install --agent claude") {
 			t.Errorf("same version, other text %q:\n%s", text[:8], out)
 		}
 	}
@@ -274,7 +274,7 @@ func TestSkillsStatus(t *testing.T) {
 	}
 	tc.stdout.Reset()
 	tc.dispatch("skills", []string{"status"})
-	if !strings.Contains(tc.stdout.String(), "this termote is v1.2.0; update it: termote skills install --agent claude") {
+	if !strings.Contains(tc.stdout.String(), "this Termote is v1.2.0; update it: termote skills install --agent claude") {
 		t.Errorf("stale: %s", tc.stdout)
 	}
 	none := skillsCLI(t)
@@ -288,12 +288,12 @@ func TestSkillsStatus(t *testing.T) {
 func TestSkillsInstallWarnsAboutPlugin(t *testing.T) {
 	tc := skillsCLI(t, "claude")
 	writeFile(t, filepath.Join(tc.home, ".claude", "plugins", "installed_plugins.json"), `{"plugins":{"termote@termote":[{}]}}`)
-	if err := tc.dispatch("skills", []string{"install"}); err != nil || !strings.Contains(tc.stdout.String(), "also has the termote plugin installed") {
+	if err := tc.dispatch("skills", []string{"install"}); err != nil || !strings.Contains(tc.stdout.String(), "also has the Termote plugin installed") {
 		t.Errorf("%v %s", err, tc.stdout)
 	}
 }
 
-// update names a skill termote installed for another version, and says
+// update names a skill Termote installed for another version, and says
 // nothing on a machine where none was installed.
 func TestSkillUpdateHint(t *testing.T) {
 	tc := skillsCLI(t, "claude", "codex")

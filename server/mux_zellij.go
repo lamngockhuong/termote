@@ -36,7 +36,7 @@ type zellijMux struct {
 	// clientErrs: sessions whose list-clients fails, logged once until it
 	// works again (made on first use).
 	clientErrs map[string]bool
-	// names: the name termote gave each pane (zellijPaneKey), which
+	// names: the name Termote gave each pane (zellijPaneKey), which
 	// list-panes shows only as the pane's title, until that title changes.
 	names map[string]zellijPaneName
 
@@ -47,7 +47,7 @@ type zellijMux struct {
 	onRename func(from, to string)
 }
 
-// zellijPaneName is a name termote gave a pane, and when.
+// zellijPaneName is a name Termote gave a pane, and when.
 type zellijPaneName struct {
 	name string
 	at   time.Time
@@ -340,9 +340,9 @@ func (m *zellijMux) buildGroup(session string, r zellijRead) Group {
 	return g
 }
 
-// paneName is the name termote gave the pane key while its title still is
+// paneName is the name Termote gave the pane key while its title still is
 // that name. A different title read zellijRenameSettle after the rename
-// (the pane's program set one, or the name was cleared outside termote)
+// (the pane's program set one, or the name was cleared outside Termote)
 // forgets it; one read earlier can predate the rename, and keeps it.
 func (m *zellijMux) paneName(key, title string, readAt time.Time) string {
 	m.mu.Lock()

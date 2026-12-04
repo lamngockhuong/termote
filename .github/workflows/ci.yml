@@ -268,7 +268,7 @@ jobs:
 
   # The desktop app (desktop/, its own Go module) on the three systems: vet
   # and test, with Linux's GTK 4 and WebKitGTK for cgo. On Linux the test
-  # also runs against a real server (TestRealServer: a termote built here,
+  # also runs against a real server (TestRealServer: a Termote built here,
   # started with --web=false in temporary dirs of its own, and tmux).
   desktop-test:
     name: Desktop Test (${{ matrix.os }})
@@ -537,7 +537,7 @@ jobs:
           TERMOTE_E2E_PLACES: ${{ env.E2E_PLACE_DIR }}
         run: TMUX_SOCKET="$RUNNER_TEMP/tmux-places.sock" pnpm exec playwright test e2e/acceptance-walk places --workers=1
 
-      # Worktrees on tmux (termote's own git implementation): a fourth server
+      # Worktrees on tmux (Termote's own git implementation): a fourth server
       # on its own port, tmux socket and session, with its own HOME (where
       # new checkouts go, ~/.termote/worktrees) and XDG dirs, and a throwaway
       # repo with a branch e2e-base. worktrees.spec.ts makes the e2e-repo
@@ -804,7 +804,7 @@ jobs:
           TERMOTE_E2E_SETUP_STATE: ${{ runner.temp }}/herdr/state
         run: pnpm exec playwright test worktrees worktree-setup.spec terminal-copy tasks pane-layout pane-rename --workers=1
 
-      # Stops the job's Herdr and opens the page: termote starts Herdr again
+      # Stops the job's Herdr and opens the page: Termote starts Herdr again
       # (HOME and XDG of the server's own environment) and it restores the
       # e2e-repo workspace.
       - name: Run Playwright (Herdr autostart)

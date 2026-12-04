@@ -199,9 +199,9 @@ func (c *cli) serverCall(t deviceTarget, method, path string, body, out any, err
 		}
 		return nil
 	case code == 0 && t.webOff:
-		return fmt.Errorf("termote did not answer on its local socket for port %d (the web port is off, so nothing else reaches it); start it: termote start", t.port)
+		return fmt.Errorf("Termote did not answer on its local socket for port %d (the web port is off, so nothing else reaches it); start it: termote start", t.port)
 	case code == 0:
-		return fmt.Errorf("termote is not running on port %d; start it: termote start", t.port)
+		return fmt.Errorf("Termote is not running on port %d; start it: termote start", t.port)
 	case code == healthUntrusted:
 		return errors.New(untrustedListenerMsg)
 	case code == healthUnverified:

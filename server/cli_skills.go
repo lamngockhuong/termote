@@ -15,9 +15,9 @@ import (
 
 // termote skills: the orchestrator skill embedded in the binary, written for
 // Claude Code and Codex only when the user runs skills install. Nothing else
-// in termote writes to an agent's directory: start, update and the server
+// in Termote writes to an agent's directory: start, update and the server
 // never do. The skill goes in a directory of its own, with a marker file
-// that says termote wrote it; a directory of that name without the marker
+// that says Termote wrote it; a directory of that name without the marker
 // is the user's and is never written to or removed.
 
 //go:embed skills/orchestrator/SKILL.md
@@ -26,7 +26,7 @@ var orchestratorSkill string
 const (
 	// skillDirName is the skill's directory under an agent's skills dir.
 	skillDirName = "termote-orchestrator"
-	// skillMarkerName marks a skill directory termote wrote, with the
+	// skillMarkerName marks a skill directory Termote wrote, with the
 	// version that wrote it.
 	skillMarkerName = ".termote-skill.json"
 )
@@ -62,7 +62,7 @@ type skillMarker struct {
 	Version string `json:"version"`
 }
 
-// installedSkill reads the marker of a's skill: ok when termote wrote the
+// installedSkill reads the marker of a's skill: ok when Termote wrote the
 // directory, exists when anything is at its path.
 func installedSkill(a skillAgent) (m skillMarker, ok, exists bool) {
 	dir := a.skillDir()
@@ -141,7 +141,7 @@ func (c *cli) skillsInstall(args []string) error {
 		}
 		c.infof("Installed the termote-orchestrator skill v%s for %s: %s", c.version, a.label, a.skillDir())
 		if c.termotePluginInstalled(a) {
-			c.warnf("%s also has the termote plugin installed, which brings the same skill: keep one of the two (termote skills uninstall --agent %s, or remove the plugin)", a.label, a.id)
+			c.warnf("%s also has the Termote plugin installed, which brings the same skill: keep one of the two (termote skills uninstall --agent %s, or remove the plugin)", a.label, a.id)
 		}
 	}
 	if failed {
@@ -151,16 +151,16 @@ func (c *cli) skillsInstall(args []string) error {
 	return nil
 }
 
-// installSkill writes a's skill, refusing a directory termote did not write.
+// installSkill writes a's skill, refusing a directory Termote did not write.
 func (c *cli) installSkill(a skillAgent) error {
 	dir := a.skillDir()
 	if _, ok, exists := installedSkill(a); exists && !ok && !emptyDir(dir) {
-		return fmt.Errorf("%s exists and termote did not write it; it is left as it is (rename or remove it to install)", dir)
+		return fmt.Errorf("%s exists and Termote did not write it; it is left as it is (rename or remove it to install)", dir)
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
-	// The marker first: an install cut short leaves a directory termote
+	// The marker first: an install cut short leaves a directory Termote
 	// still knows as its own, which the next install or uninstall finishes.
 	marker, _ := json.Marshal(skillMarker{Version: c.version})
 	if err := writeFileReplace(filepath.Join(dir, skillMarkerName), append(marker, '\n')); err != nil {
@@ -170,7 +170,7 @@ func (c *cli) installSkill(a skillAgent) error {
 }
 
 // emptyDir reports whether dir is a directory (not a link) with nothing in
-// it: one termote made and an install left before writing anything.
+// it: one Termote made and an install left before writing anything.
 func emptyDir(dir string) bool {
 	st, err := os.Lstat(dir)
 	if err != nil || !st.IsDir() {
@@ -207,7 +207,7 @@ func writeFileReplace(path string, data []byte) error {
 	return werr
 }
 
-// termotePluginInstalled reports whether a has the termote plugin of the
+// termotePluginInstalled reports whether a has the Termote plugin of the
 // termote-plugins marketplace installed, which carries the same skill.
 func (c *cli) termotePluginInstalled(a skillAgent) bool {
 	var file, needle string
@@ -234,7 +234,7 @@ func (c *cli) skillsUninstall(args []string) error {
 			c.infof("%s: the termote-orchestrator skill is not installed", a.label)
 			continue
 		case !ok:
-			c.errorf("%s: %s was not written by termote; it is left as it is", a.label, a.skillDir())
+			c.errorf("%s: %s was not written by Termote; it is left as it is", a.label, a.skillDir())
 			failed = true
 			continue
 		}
@@ -251,8 +251,8 @@ func (c *cli) skillsUninstall(args []string) error {
 	return nil
 }
 
-// removeSkill removes dir, which termote wrote, when it holds only the files
-// termote writes there; otherwise it removes nothing, so the directory keeps
+// removeSkill removes dir, which Termote wrote, when it holds only the files
+// Termote writes there; otherwise it removes nothing, so the directory keeps
 // its marker and a later install or uninstall still knows it.
 func removeSkill(dir string) error {
 	entries, err := os.ReadDir(dir)
@@ -261,10 +261,10 @@ func removeSkill(dir string) error {
 	}
 	for _, e := range entries {
 		if n := e.Name(); n != "SKILL.md" && n != skillMarkerName && !strings.HasPrefix(n, skillTempPrefix) {
-			return fmt.Errorf("%s holds files termote did not write (%s); it is left as it is", dir, n)
+			return fmt.Errorf("%s holds files Termote did not write (%s); it is left as it is", dir, n)
 		}
 	}
-	// The marker last, so a removal cut short is still termote's to finish.
+	// The marker last, so a removal cut short is still Termote's to finish.
 	for _, e := range entries {
 		if n := e.Name(); n != skillMarkerName {
 			if err := os.Remove(filepath.Join(dir, n)); err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -283,20 +283,20 @@ type skillStatus struct {
 	Agent      string `json:"agent"`
 	Configured bool   `json:"configured"`
 	Installed  bool   `json:"installed"`
-	// Foreign: a directory of the skill's name that termote did not write.
+	// Foreign: a directory of the skill's name that Termote did not write.
 	Foreign bool   `json:"foreign,omitempty"`
 	Path    string `json:"path"`
 	Version string `json:"version,omitempty"`
-	// Current: the installed SKILL.md is this termote's, the same version
+	// Current: the installed SKILL.md is this Termote's, the same version
 	// and the same text (a checkout's build keeps the version of its last
 	// release while the skill changes).
 	Current bool `json:"current"`
-	// Differs: the version is this termote's but the text is not.
+	// Differs: the version is this Termote's but the text is not.
 	Differs bool `json:"differs,omitempty"`
 	Plugin  bool `json:"plugin"`
 	// SHA256: the hex SHA-256 of the installed SKILL.md (a regular file
-	// termote wrote), to compare with the top level sha256, the one this
-	// termote carries.
+	// Termote wrote), to compare with the top level sha256, the one this
+	// Termote carries.
 	SHA256 string `json:"sha256,omitempty"`
 }
 
@@ -335,25 +335,25 @@ func (c *cli) skillsStatus(args []string) error {
 		case !r.Configured:
 			fmt.Fprintf(c.out, "%s: not set up on this machine\n", label)
 		case r.Foreign:
-			fmt.Fprintf(c.out, "%s: %s exists but termote did not write it\n", label, r.Path)
+			fmt.Fprintf(c.out, "%s: %s exists but Termote did not write it\n", label, r.Path)
 		case !r.Installed:
 			fmt.Fprintf(c.out, "%s: not installed (termote skills install --agent %s)\n", label, r.Agent)
 		case r.Current:
-			fmt.Fprintf(c.out, "%s: v%s installed, matches this termote (%s)\n", label, r.Version, r.Path)
+			fmt.Fprintf(c.out, "%s: v%s installed, matches this Termote (%s)\n", label, r.Version, r.Path)
 		case r.Differs:
-			fmt.Fprintf(c.out, "%s: v%s installed, but its SKILL.md is not the one this termote carries; update it: termote skills install --agent %s\n", label, r.Version, r.Agent)
+			fmt.Fprintf(c.out, "%s: v%s installed, but its SKILL.md is not the one this Termote carries; update it: termote skills install --agent %s\n", label, r.Version, r.Agent)
 		default:
-			fmt.Fprintf(c.out, "%s: v%s installed, this termote is v%s; update it: termote skills install --agent %s\n", label, r.Version, c.version, r.Agent)
+			fmt.Fprintf(c.out, "%s: v%s installed, this Termote is v%s; update it: termote skills install --agent %s\n", label, r.Version, c.version, r.Agent)
 		}
 		if r.Plugin {
-			fmt.Fprintf(c.out, "  the termote plugin is installed for %s too\n", label)
+			fmt.Fprintf(c.out, "  the Termote plugin is installed for %s too\n", label)
 		}
 	}
 	return nil
 }
 
 // skillTextMax bounds the installed SKILL.md status reads: far above the
-// embedded one, so a larger file is not termote's and is not read whole.
+// embedded one, so a larger file is not Termote's and is not read whole.
 const skillTextMax = 1 << 20
 
 // installedSkillText is a's installed SKILL.md: a regular file only, never
@@ -384,7 +384,7 @@ func skillSHA256(b []byte) string {
 }
 
 // skillUpdateHint, after an update to version, names each agent whose
-// installed skill termote wrote for another version. It prints nothing when
+// installed skill Termote wrote for another version. It prints nothing when
 // no skill was installed.
 func (c *cli) skillUpdateHint(version string) {
 	for _, a := range c.skillAgents() {

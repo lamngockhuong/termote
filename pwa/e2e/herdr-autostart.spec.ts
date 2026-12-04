@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { expect, test } from './fixtures'
 
-// termote starts Herdr when a page opens and nothing answers its socket.
+// Termote starts Herdr when a page opens and nothing answers its socket.
 // Runs only in the e2e-herdr CI job (TERMOTE_E2E_HERDR=1), against the
 // job's own Herdr on its own socket (HERDR_SOCKET_PATH), never a
 // developer's: it stops that Herdr. The server there has run for longer

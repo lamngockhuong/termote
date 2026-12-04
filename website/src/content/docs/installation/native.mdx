@@ -8,13 +8,13 @@ head:
 
 import { Steps, Tabs, TabItem, Aside } from "@astrojs/starlight/components";
 
-The native server runs on the host, so its terminals see your tools: `claude`, `git`, `gh` and the rest. termote
+The native server runs on the host, so its terminals see your tools: `claude`, `git`, `gh` and the rest. Termote
 streams the terminal itself (PTY on Unix, ConPTY on Windows) into xterm.js in the PWA; there is no separate
 terminal process to install.
 
 ## Prerequisites
 
-termote needs one terminal backend: **tmux** (on Windows, **psmux**) or a running
+Termote needs one terminal backend: **tmux** (on Windows, **psmux**) or a running
 **[Herdr](https://herdr.dev/#install)** server (see [Herdr Backend](#herdr-backend)); you do not need both. On Linux and macOS,
 **[Zellij](https://zellij.dev/documentation/installation)** 0.45.0 or later is a third choice (see
 [Zellij Backend](#zellij-backend)). **[herdr-core](https://herdr.dev/core/)** (`hc`) 0.1.16 or later, the core the
@@ -109,7 +109,7 @@ install per machine: the installer's and brew's register the same service.
 Then open http://127.0.0.1:7680 (Windows: http://127.0.0.1:7690). Pinning a version and the file locations are
 covered in [Getting Started](/getting-started/).
 
-Use `127.0.0.1` rather than `localhost`: termote does not listen on IPv6 `::1`, which a browser tries first for
+Use `127.0.0.1` rather than `localhost`: Termote does not listen on IPv6 `::1`, which a browser tries first for
 `localhost`. Where that attempt hangs instead of failing (Windows with WSL set to `networkingMode=mirrored`), every new connection
 waits for it, about 300 ms on each tab switch. A page opened through `localhost` shows a notice with a link to the
 same page at `127.0.0.1`. That is another address to the browser: you sign in again there, settings and

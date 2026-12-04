@@ -220,7 +220,7 @@ func registerMachineRoutes(mux *http.ServeMux, agent *agentAPI, poller *machineP
 		// The CLI over the local socket only: with or without sign-in,
 		// nobody else changes which machines this server reaches.
 		if !isLocalSocket(r.Context()) {
-			jsonErrorCode(w, "cli_only", "only the termote CLI on this machine can reload machines", http.StatusForbidden)
+			jsonErrorCode(w, "cli_only", "only the Termote CLI on this machine can reload machines", http.StatusForbidden)
 			return
 		}
 		if agent.machines == nil {

@@ -1,6 +1,6 @@
 ---
 title: Desktop App
-description: "Termote in a window of its own on Windows, macOS and Linux: it needs no web port, shows native notifications, and on Windows also reaches a termote inside WSL."
+description: "Termote in a window of its own on Windows, macOS and Linux: it needs no web port, shows native notifications, and on Windows also reaches a Termote inside WSL."
 head:
   - tag: title
     content: "Termote Desktop App for Windows, macOS and Linux | Termote"
@@ -157,10 +157,10 @@ found. Each target is paired on its own: run `termote pair` inside the distro fo
 **Termote → Web access** shows whether the server's web port is on, and turns it on or off by running
 `termote restart --web` or `termote restart --web=false` on the target, after asking you. `restart` keeps the
 service as `termote start` set it up, with the `PATH` of your own shell, so the backend (Herdr, Zellij) and the
-tools your terminals use are still found. A termote older than this needs `termote update` first. With the
+tools your terminals use are still found. A Termote older than this needs `termote update` first. With the
 port off:
 
-- no termote TCP listener exists; only the CLI and the desktop app can reach the server;
+- no Termote TCP listener exists; only the CLI and the desktop app can reach the server;
 - browsers and phones cannot, and `termote url` and sign-in links say the web port is off;
 - `--web=false` is refused while LAN, Tailscale, Cloudflare or a proxy client header is saved: the app shows
   the message and changes nothing. Turn those off first (for example `termote start --lan=false`).

@@ -46,7 +46,7 @@ type setupVars struct {
 
 // setupPort is 10000 plus the branch's 32-bit FNV-1a hash mod 10000: the
 // herdr-worktree-setup plugin's WORKTREE_PORT, so a port does not change
-// when a user moves from the plugin to termote.
+// when a user moves from the plugin to Termote.
 func setupPort(branch string) int {
 	h := fnv.New32a()
 	h.Write([]byte(branch))

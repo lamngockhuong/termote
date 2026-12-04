@@ -17,7 +17,7 @@ import (
 	"unicode"
 )
 
-// Git worktrees managed by termote itself, for the backends that have no
+// Git worktrees managed by Termote itself, for the backends that have no
 // worktree support of their own (tmux, Zellij, herdr-core): what repository
 // a folder belongs to, the repository's worktrees, where a new checkout goes,
 // and the add and remove calls. Every git call goes through gitRunner (hooks,

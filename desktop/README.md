@@ -1,8 +1,8 @@
 # Termote desktop app
 
-A window onto a termote server that needs no web port: the app reaches the server through
+A window onto a Termote server that needs no web port: the app reaches the server through
 `termote desktop-link` (the server's desktop socket, over the CLI's stdio), shows the PWA's desktop build
-in a system webview (Wails v3), and shows native notifications. On Windows it can also reach a termote
+in a system webview (Wails v3), and shows native notifications. On Windows it can also reach a Termote
 inside a WSL distro.
 
 The server runs as usual, best without a TCP port at all:
@@ -15,7 +15,7 @@ On its first run against a server the app pairs itself as a full device: it runs
 `termote pair --json --role full --name Desktop --expires never` and redeems the code, so no code is typed.
 After a sign-out or a revoke it does not pair again on its own: its sign-in page offers "Pair automatically",
 above the manual form (a code from `termote pair --role full --name Desktop --expires never`, or the
-password). A termote older than 2.38.0 has no `desktop-link`: the app names it as too old and says how to
+password). A Termote older than 2.38.0 has no `desktop-link`: the app names it as too old and says how to
 update it.
 
 ## System libraries
@@ -60,11 +60,11 @@ The Windows resources (icon, manifest, version) are committed as `rsrc_windows_a
 `rsrc_windows_arm64.syso`, so a plain `go build` for Windows links them. The manifest asks for Common Controls
 6: without it, Windows shows Yes and No on the app's dialogs instead of their own buttons.
 
-`make test-desktop` runs the test against a real server when `TERMOTE_DESKTOP_TEST_BIN` names a termote
+`make test-desktop` runs the test against a real server when `TERMOTE_DESKTOP_TEST_BIN` names a Termote
 binary: it starts that binary with `--web=false` in temporary HOME, XDG and tmux dirs of its own, pairs, and
-stops it. Your own termote is never reached.
+stops it. Your own Termote is never reached.
 
-`TERMOTE_DESKTOP_TERMOTE=<path>` makes the app run that termote instead of the one it finds (on PATH, then
+`TERMOTE_DESKTOP_TERMOTE=<path>` makes the app run that Termote instead of the one it finds (on PATH, then
 where the installer or Homebrew puts it).
 
 ## Layout

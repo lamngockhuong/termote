@@ -41,7 +41,7 @@ Kiểm tra thủ công các tính năng Termote trước khi release.
 
 - [ ] `termote start` hoàn thành không lỗi
 - [ ] Scheduled Task `Termote` được đăng ký, chạy ẩn qua `wscript` (không hỏi quyền quản trị)
-- [ ] `psmux` + termote đang chạy
+- [ ] `psmux` + Termote đang chạy
 - [ ] PWA truy cập được tại <http://127.0.0.1:7690>
 
 ### Chế Độ Native + Herdr (Linux)
@@ -368,7 +368,7 @@ hoặc trên một repo có thể bỏ đi.
 
 - [ ] Menu ⋯ của workspace có New worktree và Open worktree, kể cả trên Windows (Herdr, psmux,
       herdr-core); Herdr 0.9.1 không có cả hai (`caps.worktrees` là false)
-- [ ] Windows, psmux hoặc herdr-core: Remove worktree khi một trình soạn thảo ngoài termote đang
+- [ ] Windows, psmux hoặc herdr-core: Remove worktree khi một trình soạn thảo ngoài Termote đang
       giữ file trong đó thì báo còn chương trình mở file, không xoá gì (`git worktree list` vẫn
       còn); đóng trình soạn thảo rồi xoá lại thì thư mục bị xoá
 - [ ] New worktree từ Current HEAD và từ một base khác: workspace hiện ra, được chọn, và header của
@@ -1392,7 +1392,7 @@ curl http://127.0.0.1:7680/api/mux/stream-token
 ### Windows
 
 - [ ] Chế độ container hoạt động (Docker Desktop)
-- [ ] Chế độ native hoạt động (`psmux` + termote)
+- [ ] Chế độ native hoạt động (`psmux` + Termote)
 - [ ] Mã hóa DPAPI cho mật khẩu hoạt động
 - [ ] Link/Unlink tạo lệnh `termote` dùng được ở mọi nơi
 - [ ] Các cờ của `termote` dùng chung cú pháp Go như trên Unix (`--lan`, `--no-auth`,

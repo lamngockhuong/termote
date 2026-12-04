@@ -335,7 +335,7 @@ func TestAgentsAnswerScripted(t *testing.T) {
 	if err := tc.dispatch("agents", []string{"answer", "%1", "1"}); err == nil || !strings.Contains(err.Error(), "may have been made") {
 		t.Errorf("hang up: %v", err)
 	}
-	// A dialog termote cannot answer.
+	// A dialog Termote cannot answer.
 	s.set("GET /api/mux/panes/%1/agent/prompt", jsonAnswer(promptResponse{Prompt: &AgentPrompt{Kind: "unsupported", Title: "Trust this folder?"}}))
 	tc.stdout.Reset()
 	if err := tc.dispatch("agents", []string{"answer", "%1", "1"}); err == nil || !strings.Contains(err.Error(), "ask the user to answer it in the terminal") ||

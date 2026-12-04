@@ -139,7 +139,7 @@ test.describe('chat view of a Codex pane', () => {
       path.join(plugin, 'skills', 'deploy-check', 'SKILL.md'),
       '---\nname: deploy-check\ndescription: Plugin skill from fixture\n---\n',
     )
-    // termote takes a process for Codex by its executable's name
+    // Termote takes a process for Codex by its executable's name
     const bin = path.join(tmp, 'bin')
     mkdirSync(bin)
     const exe = path.join(bin, 'codex')

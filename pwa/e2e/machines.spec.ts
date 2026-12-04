@@ -4,7 +4,7 @@ import type { APIRequestContext } from '@playwright/test'
 import { expect, type Page, test } from './fixtures'
 import { deviceId, makeCode, pairStranger } from './pairing'
 
-// Machines: this server reaching another termote over its bridge. The
+// Machines: this server reaching another Termote over its bridge. The
 // e2e-machines CI job starts a second, native server (a saved config, its
 // own HOME and XDG dirs, tmux on its own socket) and this one with
 // TERMOTE_E2E_MACHINE_BRIDGE naming that server's bridge socket, so no sshd

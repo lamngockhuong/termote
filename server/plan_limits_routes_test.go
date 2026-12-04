@@ -261,15 +261,15 @@ func TestPlanLimitsOnTakesASignedInBrowser(t *testing.T) {
 	}
 }
 
-// asBridge makes req another termote's, of role r and origin there.
+// asBridge makes req another Termote's, of role r and origin there.
 func asBridge(req *http.Request, r role, origin string) *http.Request {
 	req = req.WithContext(context.WithValue(req.Context(), bridgeKey{}, true))
 	return req.WithContext(withAuth(req.Context(), authInfo{Kind: authMachine, Role: r, OriginAuth: origin}))
 }
 
-// Another termote's full client gets the emails only from a browser signed
+// Another Termote's full client gets the emails only from a browser signed
 // in there; its view role, its CLI, Basic auth, a server without sign-in
-// there and an older termote naming no origin never do.
+// there and an older Termote naming no origin never do.
 func TestOverviewEmailOverTheBridge(t *testing.T) {
 	f := newPlanFixture(t)
 	f.p.setConsent(true, nil)
@@ -291,7 +291,7 @@ func TestOverviewEmailOverTheBridge(t *testing.T) {
 	}
 }
 
-// Through another termote the GET, a refresh and turning things off are a
+// Through another Termote the GET, a refresh and turning things off are a
 // full client's; turning the consent or the status line on takes a browser
 // signed in there, never its CLI, Basic auth or a server without sign-in
 // there, nor its view role.

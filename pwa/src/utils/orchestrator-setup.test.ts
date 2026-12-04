@@ -16,7 +16,7 @@ const DOCS = import.meta.glob<string>(
 const docsPage = (path: string) =>
   DOCS[`../../../website/src/content/docs${path.replace(/\/$/, '')}.mdx`]
 
-// The setup sheet copies these lines: the plugin ones are not termote's, so
+// The setup sheet copies these lines: the plugin ones are not Termote's, so
 // the Go test cannot check them, and they must say what the guide says.
 describe('the orchestrator setup', () => {
   it.each([

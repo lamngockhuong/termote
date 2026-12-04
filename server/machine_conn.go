@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-// A connection to another termote is an ssh process: its stdin and stdout
+// A connection to another Termote is an ssh process: its stdin and stdout
 // are the bytes of `termote bridge` there, after the greeting line. Closing
 // the connection stops the process and anything in its group (Unix) or job
 // (Windows); on Linux it also dies with the server (Pdeathsig).
@@ -26,7 +26,7 @@ var (
 	errMachineUnauthorized = errors.New("unauthorized")
 	errMachineHostKey      = errors.New("host key changed")
 	errMachineIncompatible = errors.New("incompatible")
-	errMachineNoServer     = errors.New("no termote server")
+	errMachineNoServer     = errors.New("no Termote server")
 )
 
 // machineStatus names err as a status of GET /api/mux/machines.
@@ -159,12 +159,12 @@ func classifySSHError(stderr string) error {
 		strings.Contains(stderr, "REMOTE HOST IDENTIFICATION HAS CHANGED"),
 		strings.Contains(stderr, "host key is known"):
 		return errMachineHostKey
-	case strings.Contains(stderr, "not running here"), strings.Contains(stderr, "no native termote here"):
+	case strings.Contains(stderr, "not running here"), strings.Contains(stderr, "no native Termote here"):
 		return errMachineNoServer
 	case strings.Contains(stderr, "command not found"), strings.Contains(stderr, "not recognized"),
 		strings.Contains(stderr, "unknown command: bridge"):
 		// A key without the forced command (the shell ran "bridge"), or a
-		// termote too old to bridge.
+		// Termote too old to bridge.
 		return errMachineIncompatible
 	}
 	return errMachineOffline
@@ -233,7 +233,7 @@ func dialMachineSSH(ctx context.Context, argv []string) (net.Conn, string, error
 	}
 	if !strings.HasPrefix(r.line, bridgeGreeting) {
 		// A shell answered: a key installed without the forced command,
-		// or a termote too old to bridge.
+		// or a Termote too old to bridge.
 		p.stop()
 		return nil, "unexpected first line from the machine", errMachineIncompatible
 	}

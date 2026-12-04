@@ -430,6 +430,6 @@ export default {
   'shell.planLimits.confirm': 'Xác nhận',
   'shell.planLimits.confirmDir.title': 'Đọc thông tin đăng nhập trong {name}?',
   'shell.planLimits.confirmDir.body':
-    'Agent trong một pane đang chạy với thư mục này, và bất kỳ chương trình nào trong pane cũng tự khai báo được thư mục. Chỉ đồng ý với thư mục bạn biết: sau đó termote đọc thông tin đăng nhập trong đó như với thư mục mặc định.',
+    'Agent trong một pane đang chạy với thư mục này, và bất kỳ chương trình nào trong pane cũng tự khai báo được thư mục. Chỉ đồng ý với thư mục bạn biết: sau đó Termote đọc thông tin đăng nhập trong đó như với thư mục mặc định.',
   'shell.planLimits.confirmDir.confirm': 'Đọc thư mục này',
 } satisfies Translation<typeof en>

@@ -144,7 +144,7 @@ export default {
   'chat.subagent.gone':
     "This subagent's conversation is no longer there. What was read stays.",
   'chat.subagent.unsupported':
-    "This server cannot show a subagent's conversation yet. Update termote on it.",
+    "This server cannot show a subagent's conversation yet. Update Termote on it.",
 
   // The list shown while a command or a skill is typed
   // (components/slash-command-list.tsx)

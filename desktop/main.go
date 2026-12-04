@@ -1,5 +1,5 @@
 // Command termote-desktop is the Termote desktop app: the PWA in a Wails
-// webview, reaching the termote server of this computer (or, on Windows, of
+// webview, reaching the Termote server of this computer (or, on Windows, of
 // a WSL distro) through `termote desktop-link`, so it needs no TCP port. It
 // serves the PWA's desktop build itself, forwards the page's /api requests
 // over the link with the cookie of its paired device, carries the terminal
@@ -37,7 +37,7 @@ var assets embed.FS
 //go:embed build/appicon.png
 var appIcon []byte
 
-// binEnv names a termote binary to run instead of the one installed (a
+// binEnv names a Termote binary to run instead of the one installed (a
 // checkout's build, for development).
 const binEnv = "TERMOTE_DESKTOP_TERMOTE"
 
@@ -216,12 +216,12 @@ func (d *desktop) setTarget(t core.Target, reload bool) {
 	}
 }
 
-// pickTarget asks which termote to use: on the first run with WSL distros,
+// pickTarget asks which Termote to use: on the first run with WSL distros,
 // and from the menu.
 func (d *desktop) pickTarget(first bool) {
 	dlg := d.app.Dialog.Question().
-		SetTitle("Choose a termote").
-		SetMessage("Which termote should the app open? The choice is kept; change it later in the Termote menu (the tray icon on Windows and Linux).")
+		SetTitle("Choose a Termote").
+		SetMessage("Which Termote should the app open? The choice is kept; change it later in the Termote menu (the tray icon on Windows and Linux).")
 	for _, t := range d.targets {
 		dlg.AddButton(t.Label).OnClick(func() {
 			if b := d.current(); b == nil || b.Target.ID != t.ID {
@@ -346,7 +346,7 @@ func (d *desktop) toggleWeb() {
 	if err != nil || !s.Running {
 		release()
 		d.refreshWeb(context.Background())
-		d.app.Dialog.Error().SetTitle("Web access").SetMessage("The termote server is not running.").Show()
+		d.app.Dialog.Error().SetTitle("Web access").SetMessage("The Termote server is not running.").Show()
 		return
 	}
 	on := !s.Web

@@ -69,7 +69,7 @@ export type FilesError =
   // The backend cannot report the pane's directory
   | 'unsupported'
   | 'not-found'
-  // A directory termote never serves, or one the server cannot read
+  // A directory Termote never serves, or one the server cannot read
   | 'not-allowed'
   // A view-only device reads files in a git repository only
   | 'view-only'

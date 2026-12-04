@@ -41,7 +41,7 @@ Manual testing checklist for Termote features before release.
 
 - [ ] `termote start` completes without error
 - [ ] Scheduled Task `Termote` registered, running hidden through wscript (no admin prompt)
-- [ ] psmux + termote running
+- [ ] psmux + Termote running
 - [ ] PWA accessible at <http://127.0.0.1:7690>
 
 ### Native Mode + Herdr (Linux)
@@ -385,7 +385,7 @@ Windows 11 (26200) with Herdr 0.9.4 (#395).
 
 - [ ] A workspace's ⋯ menu has New worktree and Open worktree, Windows included (Herdr, psmux,
       herdr-core); Herdr 0.9.1 has neither (`caps.worktrees` false)
-- [ ] Windows, psmux or herdr-core: Remove worktree while an editor outside termote holds a file
+- [ ] Windows, psmux or herdr-core: Remove worktree while an editor outside Termote holds a file
       in it says a program still has a file open, deletes nothing (`git worktree list` still has
       it); closing the editor and removing again deletes the folder
 - [ ] New worktree from Current HEAD and from another base: the workspace appears, is selected and
@@ -1449,7 +1449,7 @@ curl http://127.0.0.1:7680/api/mux/stream-token
 ### Windows
 
 - [ ] Container mode works (Docker Desktop)
-- [ ] Native mode works (psmux + termote)
+- [ ] Native mode works (psmux + Termote)
 - [ ] DPAPI password encryption works
 - [ ] Link/Unlink creates the global `termote` command
 - [ ] `termote` flags use the same Go syntax as Unix (`--lan`, `--no-auth`, `--port`,

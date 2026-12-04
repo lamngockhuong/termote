@@ -32,7 +32,7 @@ func registerSettingsProposalRoutes(mux *http.ServeMux, store *settingsProposals
 // nothing to add; TCP and the machine bridge get 403 whoever signed in.
 func postSettingsProposal(w http.ResponseWriter, r *http.Request, store *settingsProposals) {
 	if !isLocalSocket(r.Context()) {
-		jsonErrorCode(w, "cli_only", "only the termote CLI on this machine can propose settings", http.StatusForbidden)
+		jsonErrorCode(w, "cli_only", "only the Termote CLI on this machine can propose settings", http.StatusForbidden)
 		return
 	}
 	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxSettingsProposal))

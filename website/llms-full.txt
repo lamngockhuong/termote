@@ -632,7 +632,7 @@ On Linux and Windows the server refuses connections from other local users. `clo
 
 # Desktop App
 
-> Termote in a window of its own on Windows, macOS and Linux: it needs no web port, shows native notifications, and on Windows also reaches a termote inside WSL.
+> Termote in a window of its own on Windows, macOS and Linux: it needs no web port, shows native notifications, and on Windows also reaches a Termote inside WSL.
 
 The desktop app shows Termote in a window of its own. It does not reach the server over the network: it runs `termote desktop-link` on the same computer and talks to the server’s desktop socket, which only your user can open. So it works with the web port turned off, and nothing on the network can reach Termote at all.
 
@@ -756,9 +756,9 @@ The app runs `termote desktop-link` inside the distro through `wsl.exe` and a lo
 
 [Section titled “Web access”](#web-access)
 
-**Termote → Web access** shows whether the server’s web port is on, and turns it on or off by running `termote restart --web` or `termote restart --web=false` on the target, after asking you. `restart` keeps the service as `termote start` set it up, with the `PATH` of your own shell, so the backend (Herdr, Zellij) and the tools your terminals use are still found. A termote older than this needs `termote update` first. With the port off:
+**Termote → Web access** shows whether the server’s web port is on, and turns it on or off by running `termote restart --web` or `termote restart --web=false` on the target, after asking you. `restart` keeps the service as `termote start` set it up, with the `PATH` of your own shell, so the backend (Herdr, Zellij) and the tools your terminals use are still found. A Termote older than this needs `termote update` first. With the port off:
 
-* no termote TCP listener exists; only the CLI and the desktop app can reach the server;
+* no Termote TCP listener exists; only the CLI and the desktop app can reach the server;
 * browsers and phones cannot, and `termote url` and sign-in links say the web port is off;
 * `--web=false` is refused while LAN, Tailscale, Cloudflare or a proxy client header is saved: the app shows the message and changes nothing. Turn those off first (for example `termote start --lan=false`).
 
@@ -776,7 +776,7 @@ If the server does not answer after the change, the app starts it again in the p
 
 > Run the Termote server in Podman or Docker with termote container up: options, the terminal backend, updating, troubleshooting and uninstalling.
 
-`termote container up` runs the server in a container instead of on the host: termote (PWA + terminal stream + API) and a terminal backend (tmux, Herdr or Zellij) in one image, with a workspace directory mounted from the host. Use it when the terminals do not need your host tools (like `claude` or `git` as installed on the host).
+`termote container up` runs the server in a container instead of on the host: Termote (PWA + terminal stream + API) and a terminal backend (tmux, Herdr or Zellij) in one image, with a workspace directory mounted from the host. Use it when the terminals do not need your host tools (like `claude` or `git` as installed on the host).
 
 ## Prerequisites
 
@@ -936,7 +936,7 @@ Use `caffeinate -s` (system sleep only) instead of `-d` (display sleep) — you 
 ```bash
 docker exec -it termote /bin/sh
 # Inside container:
-ps aux                        # Check processes (termote, tmux)
+ps aux                        # Check processes (Termote, tmux)
 ```
 
 Replace `docker` with `podman` if that is your runtime.
@@ -983,13 +983,13 @@ This removes the container; the workspace directory and the saved settings stay.
 
 > Run Termote as a service of your user on Linux, macOS or Windows, with access to Claude Code, git and every other tool installed on the host.
 
-The native server runs on the host, so its terminals see your tools: `claude`, `git`, `gh` and the rest. termote streams the terminal itself (PTY on Unix, ConPTY on Windows) into xterm.js in the PWA; there is no separate terminal process to install.
+The native server runs on the host, so its terminals see your tools: `claude`, `git`, `gh` and the rest. Termote streams the terminal itself (PTY on Unix, ConPTY on Windows) into xterm.js in the PWA; there is no separate terminal process to install.
 
 ## Prerequisites
 
 [Section titled “Prerequisites”](#prerequisites)
 
-termote needs one terminal backend: **tmux** (on Windows, **psmux**) or a running **[Herdr](https://herdr.dev/#install)** server (see [Herdr Backend](#herdr-backend)); you do not need both. On Linux and macOS, **[Zellij](https://zellij.dev/documentation/installation)** 0.45.0 or later is a third choice (see [Zellij Backend](#zellij-backend)). **[herdr-core](https://herdr.dev/core/)** (`hc`) 0.1.16 or later, the core the herdr app talks to, is a fourth, on every OS (see [herdr-core Backend](#herdr-core-backend)).
+Termote needs one terminal backend: **tmux** (on Windows, **psmux**) or a running **[Herdr](https://herdr.dev/#install)** server (see [Herdr Backend](#herdr-backend)); you do not need both. On Linux and macOS, **[Zellij](https://zellij.dev/documentation/installation)** 0.45.0 or later is a third choice (see [Zellij Backend](#zellij-backend)). **[herdr-core](https://herdr.dev/core/)** (`hc`) 0.1.16 or later, the core the herdr app talks to, is a fourth, on every OS (see [herdr-core Backend](#herdr-core-backend)).
 
 Files and Changes use your **git**; following a link into another work tree of the same repository needs git 2.36 or later (Ubuntu 22.04 ships 2.34). With an older git such links are not followed.
 
@@ -1076,7 +1076,7 @@ A Homebrew install updates with `brew upgrade termote && termote restart` instea
 
 Then open <http://127.0.0.1:7680> (Windows: <http://127.0.0.1:7690>). Pinning a version and the file locations are covered in [Getting Started](/getting-started/).
 
-Use `127.0.0.1` rather than `localhost`: termote does not listen on IPv6 `::1`, which a browser tries first for `localhost`. Where that attempt hangs instead of failing (Windows with WSL set to `networkingMode=mirrored`), every new connection waits for it, about 300 ms on each tab switch. A page opened through `localhost` shows a notice with a link to the same page at `127.0.0.1`. That is another address to the browser: you sign in again there, settings and unsaved drafts stay with `localhost`, and an installed app has to be installed again.
+Use `127.0.0.1` rather than `localhost`: Termote does not listen on IPv6 `::1`, which a browser tries first for `localhost`. Where that attempt hangs instead of failing (Windows with WSL set to `networkingMode=mirrored`), every new connection waits for it, about 300 ms on each tab switch. A page opened through `localhost` shows a notice with a link to the same page at `127.0.0.1`. That is another address to the browser: you sign in again there, settings and unsaved drafts stay with `localhost`, and an installed app has to be installed again.
 
 ## What `termote start` Does
 
@@ -1443,7 +1443,7 @@ Tailscale is the recommended way to expose Termote securely over the internet (s
 [Section titled “How It Works”](#how-it-works)
 
 ```plaintext
-Tailnet device → Tailscale (HTTPS) → 127.0.0.1:7680 → termote (terminal stream + API)
+Tailnet device → Tailscale (HTTPS) → 127.0.0.1:7680 → Termote (terminal stream + API)
 ```
 
 * **Native:** the service’s `termote serve` applies `tailscale serve --bg --https=<port> http://127.0.0.1:<port>` every time it starts, at boot, on restart and after an update, so the mapping always follows the saved config. It removes the mapping again when it stops, so while the server is not running (you logged out, it was stopped) the Tailscale name leads nowhere, rather than to a free port another user of the machine could listen on.
@@ -2318,7 +2318,7 @@ A new image shows only the after side (`Added`), a deleted one only the before s
 | `Larger than 10 MiB`                                        | Images over 10 MiB are not shown                                             |
 | `Too many pixels to show (over 40 megapixels)`              | An image (or a GIF frame) over 40 million pixels, which a phone may not hold |
 | `Not previewable (not a PNG, JPEG, GIF, WebP or SVG image)` | The contents are not one of these types (or an SVG without an `<svg>`)       |
-| `Stored in Git LFS: only the pointer is in git`             | git holds a Git LFS pointer, not the image; termote does not fetch it        |
+| `Stored in Git LFS: only the pointer is in git`             | git holds a Git LFS pointer, not the image; Termote does not fetch it        |
 | `The image could not be decoded`                            | The browser could not read the file (damaged, or a format it lacks)          |
 | `Busy, try again`                                           | Several images are being read at once; the **Retry** button reads it again   |
 
@@ -2366,7 +2366,7 @@ You draw straight away. The first change keeps the tab open and puts Cancel and 
 
 The **Preview** button switches between the drawing and the file’s source; the choice is remembered on this device. Shown as its source, an `.excalidraw.svg` has the **Image** button of any SVG, and an `.excalidraw.png` shows as the picture.
 
-Excalidraw’s own Open, Save to file, Export and Save as image are not offered (**Download** in the file’s menu saves the file), nor its AI features, nor its links to Excalidraw’s own sites (its menu’s, the top of Help, browsing and publishing libraries). An embedded web page shows as its link. Excalidraw’s fonts come from termote itself, so nothing is fetched from another site, and the editor is downloaded the first time a drawing is opened. An `.excalidraw.svg` saved here keeps its background (or none) and dark mode, but names Excalidraw’s fonts without carrying them: in another app its text shows in that app’s fallback font. Images of an Obsidian drawing that are files of the vault are not shown. A file that holds no drawing says so, with **Try again**.
+Excalidraw’s own Open, Save to file, Export and Save as image are not offered (**Download** in the file’s menu saves the file), nor its AI features, nor its links to Excalidraw’s own sites (its menu’s, the top of Help, browsing and publishing libraries). An embedded web page shows as its link. Excalidraw’s fonts come from Termote itself, so nothing is fetched from another site, and the editor is downloaded the first time a drawing is opened. An `.excalidraw.svg` saved here keeps its background (or none) and dark mode, but names Excalidraw’s fonts without carrying them: in another app its text shows in that app’s fallback font. Images of an Obsidian drawing that are files of the vault are not shown. A file that holds no drawing says so, with **Try again**.
 
 # The Files View
 
@@ -2441,7 +2441,7 @@ Termote refuses your home folder itself and any folder above it, `~/.ssh`, `~/.g
 | Text with colours                                             | A text file of up to 256 KiB, up to 5000 lines, no line over 2000 characters                                 |
 | Plain text, no colours                                        | A larger text file (up to 4 MiB), a language not covered, or highlighting that took over 3 seconds           |
 | `Not previewable (binary, special file or larger than 4 MiB)` | A binary file that is not an image or a document, a file over 4 MiB, or something that is not a regular file |
-| `This file can't be shown`                                    | A path termote never serves (see below)                                                                      |
+| `This file can't be shown`                                    | A path Termote never serves (see below)                                                                      |
 
 ## Right-Click Menus
 
@@ -3195,7 +3195,7 @@ termote machine status                  # what the running server sees: online, 
 | Host key changed        | The computer’s host key is not the one saved          | If you expected it, `remove`, remove the old key from your own `known_hosts` (`ssh-keygen -R <host>`), and `add` again |
 | Another Termote release | The two Termotes speak different API versions         | Update both to the same release                                                                                        |
 
-After a failure the server waits before trying again (5 seconds, doubling up to 5 minutes); `termote machine status` and the sidebar show why.
+After a failure the server waits before trying again (5 seconds, doubling up to 5 minutes); `Termote machine status` and the sidebar show why.
 
 ## Remove a machine
 
@@ -3260,11 +3260,11 @@ Pick one of the two ways, not both: with both, the agent sees the skill twice.
 ```bash
 termote skills install                 # for Claude Code and Codex, where each is set up
 termote skills install --agent claude  # or only one of them
-termote skills status                  # installed, and does it match this termote?
+termote skills status                  # installed, and does it match this Termote?
 termote skills uninstall
 ```
 
-It writes `~/.claude/skills/termote-orchestrator/` (or under `CLAUDE_CONFIG_DIR`) and `~/.codex/skills/termote-orchestrator/` (or under `CODEX_HOME`), and only for an agent whose directory exists. A folder of that name you made yourself is left alone. After `termote update`, Termote tells you when the installed skill is from another version; run `termote skills install` again. `termote skills status` compares the installed file with the one in the binary too, so a skill left from an earlier build of the same version is reported as out of date; `--json` gives the SHA-256 of the skill this termote carries (`sha256`) and of each installed one.
+It writes `~/.claude/skills/termote-orchestrator/` (or under `CLAUDE_CONFIG_DIR`) and `~/.codex/skills/termote-orchestrator/` (or under `CODEX_HOME`), and only for an agent whose directory exists. A folder of that name you made yourself is left alone. After `termote update`, Termote tells you when the installed skill is from another version; run `termote skills install` again. `termote skills status` compares the installed file with the one in the binary too, so a skill left from an earlier build of the same version is reported as out of date; `--json` gives the SHA-256 of the skill this Termote carries (`sha256`) and of each installed one.
 
 **As a plugin**, from the small `termote-plugins` marketplace (it never downloads the Termote repository):
 
@@ -3278,7 +3278,7 @@ codex plugin marketplace add lamngockhuong/termote-plugins
 codex plugin add termote@termote
 ```
 
-The first block is for Claude Code, the second for Codex. The [termote-plugins](https://github.com/lamngockhuong/termote-plugins) repository is generated from Termote at each stable release, so the plugin carries the skill of the newest release; the skill needs Termote running natively, and says when this termote is too old for it. `termote skills status` notes when the plugin is installed too, and `termote skills install` warns about it.
+The first block is for Claude Code, the second for Codex. The [termote-plugins](https://github.com/lamngockhuong/termote-plugins) repository is generated from Termote at each stable release, so the plugin carries the skill of the newest release; the skill needs Termote running natively, and says when this Termote is too old for it. `termote skills status` notes when the plugin is installed too, and `termote skills install` warns about it.
 
 ## Set up the orchestrator
 
@@ -3457,7 +3457,7 @@ It closes the job’s tab and removes the worktree, through the same calls as th
 * the job’s start made the worktree (one you had before is left to you);
 * the worktree has no uncommitted or untracked change (a symlink its worktree setup made does not count), its commits are on the remote (the pushed branch or any other branch of that remote, so a branch with no commit of its own passes) or are the head of a merged pull request, and every `.env` file git ignores there is the same, byte for byte, as the one at the same path in the repository’s main checkout.
 
-When the worktree’s workspace has other tabs, the command is refused and names them. Termote offers to close a tab only when every pane in it is a shell waiting at an empty prompt; a tab that runs a program or an agent, or whose prompt holds a typed command (or one termote cannot read as empty, such as a prompt that starts with its mark), refuses the cleanup and is yours to close. The orchestrator asks you about the tabs it named and, with your yes, runs the command again with exactly those:
+When the worktree’s workspace has other tabs, the command is refused and names them. Termote offers to close a tab only when every pane in it is a shell waiting at an empty prompt; a tab that runs a program or an agent, or whose prompt holds a typed command (or one Termote cannot read as empty, such as a prompt that starts with its mark), refuses the cleanup and is yours to close. The orchestrator asks you about the tabs it named and, with your yes, runs the command again with exactly those:
 
 ```bash
 termote agents job finish <id> --close --remove-worktree --close-tabs <key>,<key>
@@ -3467,7 +3467,7 @@ A tab opened or replaced after your yes refuses the cleanup and nothing closes, 
 
 When a `.env` file is only in the worktree, or differs from the main checkout’s, the command is refused and names the files (never their contents). The job’s details in the PWA then show them: with **Review files** you confirm that they are deleted, and the job is cleaned up there as the orchestrator asked (**Review tabs and files** when tabs wait too, answering both at once); **Dismiss** drops the request. Only a browser signed in with the password or a paired device can confirm; the orchestrator’s own command has no way to skip the check.
 
-Files git ignores in the worktree (local databases, `node_modules`, build output) are removed with it. The branch is deleted only when a merged pull request of the job has the worktree’s head; otherwise it stays and the command says why. A remove that fails after the tab closed says so; the same command run again removes the rest. On psmux and herdr-core termote cannot tell which pane the command runs in, so it refuses: close the tab and remove the worktree in the PWA.
+Files git ignores in the worktree (local databases, `node_modules`, build output) are removed with it. The branch is deleted only when a merged pull request of the job has the worktree’s head; otherwise it stays and the command says why. A remove that fails after the tab closed says so; the same command run again removes the rest. On psmux and herdr-core Termote cannot tell which pane the command runs in, so it refuses: close the tab and remove the worktree in the PWA.
 
 Termote also removes finished jobs on its own: one not changed for 30 days goes at the next change to the ledger (changing it keeps it), and when the ledger holds 200 jobs, adding one removes the oldest finished job first. `job remove` and `jobs prune` remove them sooner.
 
@@ -4258,11 +4258,11 @@ A group in a git repository can open git worktrees as groups of their own, from 
 
 * **Open worktree** lists the repository’s other worktrees: one already open is shown, a closed one is opened.
 
-* **Remove worktree**, on a worktree’s own group, names its branch and folder and asks first. It ends the group’s terminals, closes the group and deletes the folder, files git ignores (`.env`, `node_modules`) included; the branch is kept. A worktree with uncommitted or untracked changes is asked about a second time: removing it then loses those changes. On tmux, Zellij and herdr-core the group closes first; if git still refuses then, the checkout stays and the group stays closed. On Windows (psmux, herdr-core) a folder cannot be deleted while a program still has a file in it open: termote waits up to 10 seconds for the closed group’s programs to end, and if one still holds a file (an editor, a dev server started elsewhere), it says so and deletes nothing. Close that program and remove again.
+* **Remove worktree**, on a worktree’s own group, names its branch and folder and asks first. It ends the group’s terminals, closes the group and deletes the folder, files git ignores (`.env`, `node_modules`) included; the branch is kept. A worktree with uncommitted or untracked changes is asked about a second time: removing it then loses those changes. On tmux, Zellij and herdr-core the group closes first; if git still refuses then, the checkout stays and the group stays closed. On Windows (psmux, herdr-core) a folder cannot be deleted while a program still has a file in it open: Termote waits up to 10 seconds for the closed group’s programs to end, and if one still holds a file (an editor, a dev server started elsewhere), it says so and deletes nothing. Close that program and remove again.
 
 A worktree’s group shows its branch next to its name, indented under its repository’s group as in Herdr; collapsing the repository’s group hides its worktrees too, and its status badge then shows theirs as well. On tmux, Zellij and herdr-core a group counts as a worktree when its first pane (first tab) works in one; a group just opened or moved with `cd` can take a few seconds to show under its repository.
 
-With Herdr, creating and removing run git with your own config, hooks included, as typing the command would. On tmux, Zellij and herdr-core termote runs git itself with hooks off (no `post-checkout`) and filters off for the checkout: a Git LFS repository gets pointer files, so run `git lfs pull` in the new worktree’s terminal. Branch names with spaces, control or invisible characters are refused.
+With Herdr, creating and removing run git with your own config, hooks included, as typing the command would. On tmux, Zellij and herdr-core Termote runs git itself with hooks off (no `post-checkout`) and filters off for the checkout: a Git LFS repository gets pointer files, so run `git lfs pull` in the new worktree’s terminal. Branch names with spaces, control or invisible characters are refused.
 
 #### Setup and teardown
 
@@ -4288,7 +4288,7 @@ An agent can read a repository’s setup and propose one (`termote worktree-setu
 
 [Section titled “API Endpoints”](#api-endpoints)
 
-Sessions are managed via termote’s `/api/mux/*` endpoints:
+Sessions are managed via Termote’s `/api/mux/*` endpoints:
 
 | Endpoint                      | Method | Description                                                                            |
 | ----------------------------- | ------ | -------------------------------------------------------------------------------------- |
@@ -4328,7 +4328,7 @@ Sessions are managed via termote’s `/api/mux/*` endpoints:
 [Section titled “WebSocket / terminal errors”](#websocket--terminal-errors)
 
 1. Check termote logs: `termote container logs` or `termote logs server`
-2. The terminal WebSocket is `/api/mux/stream`, served by termote itself
+2. The terminal WebSocket is `/api/mux/stream`, served by Termote itself
 3. Check server health: `termote status` (container: `termote container status`)
 
 # Settings

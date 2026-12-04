@@ -3,13 +3,13 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import path from 'node:path'
 
 // A stand-in for the OpenCode 2.x background service (`opencode serve
-// --service`), for the E2E specs of an OpenCode pane: the routes termote
+// --service`), for the E2E specs of an OpenCode pane: the routes Termote
 // reads and writes, with the shapes recorded from a real OpenCode 2.3.0
 // (server/testdata/opencode, the fixtures of the server's own tests), HTTP
 // Basic auth with the user name "opencode", and paging of messages by an
 // opaque cursor. It runs in the Playwright worker, on a loopback port this
-// user holds, and writes the service.json termote reads into the state dir
-// of the server under test: termote checks the service as it checks a real
+// user holds, and writes the service.json Termote reads into the state dir
+// of the server under test: Termote checks the service as it checks a real
 // one (the file, /api/info naming the same pid and version, the password,
 // the owner of the port), with no shortcut of its own.
 //
