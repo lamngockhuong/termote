@@ -15,28 +15,51 @@ macOS (WKWebView) và Linux (WebKitGTK 6.0, GTK 4). Kết quả ghi vào
 `plans/reports/261204-1449-spike-desktop-multi-window.md`; một giả định sai thì sửa phase liên quan trước khi làm
 tiếp.
 
+## Đã kiểm chứng bằng mã nguồn, không cần spike [RT-5]
+
+Red team đã đọc mã nguồn Wails v3.1.0 và xác nhận các điểm sau trên cả ba OS; spike chỉ quan sát lại chúng khi tiện,
+không tốn máy thật cho chúng:
+
+- `x-wails-window-id` được ghi đè bằng ID của webview native (`pkg/application/application.go:391-403`); request
+  Windows dựng từ cửa sổ native với bộ lọc `"*"` và `COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL`
+  (`webview_window_windows.go:2541-2545`, `:2817`, gồm fetch, điều hướng và tài nguyên con); macOS
+  (`application_darwin_shared.go:244-256`); Linux GTK 4 (`linux_cgo.go:1666-1680`). ID cửa sổ tăng dần, không dùng
+  lại (`webview_window.go:278-283`).
+- `NewWithOptions` gọi từ goroutine bất kỳ tự chuyển việc tạo sang main thread (`webview_window.go:513`).
+- `SetURL` điều hướng bằng API native trên cả ba OS, không qua `ExecJS` (`linux_cgo.go:1382`,
+  `webview_window_darwin.go:1437`, `webview_window_windows.go:424`).
+- Callback `Window.OnCreate` chạy trong `addAndRun` trước khi cửa sổ chạy (`window_manager.go:60-71`).
+
 ## Requirements
 
-- [ ] `x-wails-window-id` có trong mọi request tài nguyên (`/api/*`, `/desktop/*`) của cả ba OS, và đúng ID của
-      webview gửi, kể cả khi trang tự đặt header đó trong `fetch`.
-- [ ] `d.app.Window.NewWithOptions` gọi từ goroutine của asset handler (không phải main thread) tạo cửa sổ an toàn
-      trên GTK 4 và macOS; nếu không, phải bọc trong `application.InvokeSync`.
+- [ ] Thứ tự hook [RT-5]: với callback `OnCreate` (Phase 3), cửa sổ phụ tạo sau `app.Run` nhận token ở lần nạp đầu,
+      kể cả khi PWA đã có trong cache và nạp rất nhanh; đóng cửa sổ ngay sau khi mở vẫn gỡ nó khỏi tập.
+- [ ] `SetURL` tới một URL chỉ khác fragment (cửa sổ chính từ `/#/s/a/b` sang `/#/s/c/d` qua "Open in main window")
+      nạp lại cả trang hay chỉ đổi hash; ghi lại để Phase 4 biết trang có cần tự xử lý `hashchange` không.
+- [ ] Runtime Wails [RT-15]: từ trang của cửa sổ phụ, gọi các phương thức `Window` của `@wailsio/runtime`
+      (`SetTitle`, `Close`, `Hide`) qua `/wails/runtime`: chúng có chạy không (dự kiến có, vì `/wails/*` chỉ kiểm
+      `sameOrigin`, `desktop/internal/core/proxy.go:196-201`, và `transport_http.go:325-343` nhận ID cửa sổ từ
+      header); liệt kê những object runtime mà PWA và chính runtime thực sự dùng (`Clipboard`, `Browser`, sự kiện
+      runtime-ready, Streams), để người dùng quyết định có chặn các object khác không (câu hỏi mở trong `plan.md`).
+- [ ] Trên Linux GTK 4, một cửa sổ đang đóng (đã gỡ khỏi Wails) gửi request runtime kèm `x-wails-window-name` do
+      trang tự đặt: request đó có nhắm được cửa sổ khác không (`messageprocessor.go:147-160` xét tên trước ID).
 - [ ] `WindowRuntimeReady` bắn cho cửa sổ phụ sau mỗi lần tải trang, và `ExecJS` vào cửa sổ đó chỉ chạy ở main
       frame của nó.
 - [ ] `SetURL` với URL tuyệt đối `wails://localhost/?machine=…#/s/…` (Windows `http://wails.localhost/…`) điều hướng
-      đúng, giữ fragment; ghi lại SetURL dùng API điều hướng native hay `ExecJS` trên từng OS.
+      đúng, giữ fragment.
 - [ ] `localStorage` và cookie của webview dùng chung giữa các cửa sổ (WebView2 cùng user data folder, WKWebView
       cùng `websiteDataStore`, WebKitGTK cùng `WebKitNetworkSession`): cài đặt PWA đổi ở cửa sổ này có ở cửa sổ kia
       sau khi tải lại.
 - [ ] Wails Streams (`termote-term`) chạy được đồng thời ở hai cửa sổ: hai terminal cùng nhận dữ liệu.
-- [ ] Đóng cửa sổ chính khi còn cửa sổ phụ: app có thoát không trên từng OS (dự kiến: không, trên Windows và
-      Linux; macOS theo `ApplicationShouldTerminateAfterLastWindowClosed`).
+- [ ] Đóng cửa sổ chính khi còn cửa sổ phụ, với hook `WindowClosing` gọi `closeAll` (Phase 3): app thoát trên cả
+      ba OS (không có hook thì Windows và Linux không thoát, `application_windows.go:360`,
+      `application_linux_gtk4_shared.go:115`).
 - [ ] `SetTitle` gọi qua `InvokeAsync` cho từng cửa sổ đổi đúng tiêu đề của cửa sổ đó trên thanh tiêu đề, thanh tác
       vụ (Windows), Dock và menu Window (macOS), danh sách cửa sổ (Linux); tiêu đề có dấu tiếng Việt và `●` hiện
       đúng.
 - [ ] Phím tắt trong `KeyBindings` của cửa sổ phụ hoạt động ở chế độ tray (Windows, Linux có tray) và chế độ menu
-      bar (macOS, GNOME không tray): trên macOS accelerator của menu tác động lên cửa sổ đang focus hay luôn lên cửa
-      sổ chính.
+      bar (macOS, GNOME không tray): ở chế độ menu bar, mục Reload tra `d.app.Window.Current()` [RT-6]; xác nhận
+      `Current()` trả đúng cửa sổ đang focus khi accelerator được nhấn trong cửa sổ phụ.
 
 ## Implementation Steps
 
@@ -57,8 +80,8 @@ tiếp.
 ## Success Criteria
 
 Báo cáo có kết quả cho từng mục trên cả ba OS. Mục nào không đạt có phương án thay thế ghi trong phase liên quan
-(ví dụ: nếu `x-wails-window-id` thiếu trên một OS thì mỗi cửa sổ nhận một ID ngẫu nhiên riêng cùng token, trang
-gửi lại ID đó trong thân request của `/desktop/window/main`).
+(ví dụ: nếu cửa sổ phụ vẫn lỡ `WindowRuntimeReady` dù đã dùng `OnCreate`, thì tạo cửa sổ với URL `about:blank`,
+gắn hook, rồi `SetURL` tới link).
 
 ## Risk
 
