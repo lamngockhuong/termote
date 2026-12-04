@@ -21,6 +21,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/godbus/dbus/v5"
 	"github.com/lamngockhuong/termote/desktop/internal/core"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
@@ -76,6 +77,8 @@ type desktop struct {
 	offline core.OfflineInfo
 	version string
 
+	menuBar     *application.Menu
+	tray        *application.SystemTray
 	webItem     *application.MenuItem
 	versionItem *application.MenuItem
 	targetItems map[string]*application.MenuItem
@@ -116,18 +119,32 @@ func (d *desktop) run(files fs.FS) {
 
 	saved := core.LoadSettings(d.dir)
 	pick := saved.Target == "" && len(d.targets) > 1
-	d.app.Menu.Set(d.menu())
-	d.win = d.app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Title:              "Termote",
-		Width:              1280,
-		Height:             820,
-		MinWidth:           480,
-		MinHeight:          360,
-		URL:                "/",
-		Hidden:             pick,
-		UseApplicationMenu: true,
-		Permissions:        windowPermissions(),
-	})
+	tray := useTray(runtime.GOOS, statusNotifierHost)
+	d.menuBar = d.menu(tray)
+	opts := application.WebviewWindowOptions{
+		Title:       "Termote",
+		Width:       1280,
+		Height:      820,
+		MinWidth:    480,
+		MinHeight:   360,
+		URL:         "/",
+		Hidden:      pick,
+		Permissions: windowPermissions(),
+	}
+	if tray {
+		// The menu lives on a tray icon, so the window keeps no menu bar of a
+		// single item; its shortcuts become the window's key bindings.
+		opts.KeyBindings = map[string]func(application.Window){
+			reloadShortcut: func(application.Window) { d.reload() },
+			quitShortcut:   func(application.Window) { d.app.Quit() },
+		}
+		d.tray = d.app.SystemTray.New().SetIcon(appIcon).SetMenu(d.menuBar).OnClick(d.showWindow)
+		d.tray.SetTooltip("Termote")
+	} else {
+		d.app.Menu.Set(d.menuBar)
+		opts.UseApplicationMenu = true
+	}
+	d.win = d.app.Window.NewWithOptions(opts)
 	// The token goes to the main frame only, each time a page has loaded
 	// the runtime: a sandboxed frame never gets it, nor a page of another
 	// origin (Wails reports the runtime ready for whatever document the main
@@ -200,7 +217,7 @@ func (d *desktop) setTarget(t core.Target, reload bool) {
 func (d *desktop) pickTarget(first bool) {
 	dlg := d.app.Dialog.Question().
 		SetTitle("Choose a termote").
-		SetMessage("Which termote should the app open? The choice is kept; change it later in the Termote menu.")
+		SetMessage("Which termote should the app open? The choice is kept; change it later in the Termote menu (the tray icon on Windows and Linux).")
 	for _, t := range d.targets {
 		dlg.AddButton(t.Label).OnClick(func() {
 			if b := d.current(); b == nil || b.Target.ID != t.ID {
@@ -286,15 +303,20 @@ func (d *desktop) refreshWeb(ctx context.Context) {
 	d.updateMenu()
 }
 
-// updateMenu shows the menu's changes. Menu.Update rebuilds the native menu
-// on the goroutine that calls it (on Linux, GMenu changes that GTK applies to
-// the menu bar at once), and refresh calls this from a goroutine of its own:
-// GTK touched from another thread than the main loop's corrupts its state
-// and crashes the app, so the update runs on the main thread.
+// updateMenu shows the menu's changes, in the menu bar or on the tray icon.
+// Menu.Update rebuilds the native menu on the goroutine that calls it (on
+// Linux, GMenu changes that GTK applies to the menu bar at once), and refresh
+// calls this from a goroutine of its own: GTK touched from another thread
+// than the main loop's corrupts its state and crashes the app, so the update
+// runs on the main thread. A tray icon's menu is set again: on Linux,
+// Menu.Update rebuilds only the GTK menu, never the tray's D-Bus one.
 func (d *desktop) updateMenu() {
 	onMainThread(func() {
-		if m := d.app.Menu.GetApplicationMenu(); m != nil {
-			m.Update()
+		switch {
+		case d.tray != nil:
+			d.tray.SetMenu(d.menuBar)
+		case d.menuBar != nil:
+			d.menuBar.Update()
 		}
 	})
 }
@@ -345,12 +367,67 @@ func (d *desktop) toggleWeb() {
 	dlg.Show()
 }
 
-func (d *desktop) menu() *application.Menu {
+// The shortcuts of Reload and Quit. Ctrl+R and Ctrl+Q belong to the
+// terminal (reverse search, XON), so they take Shift as well.
+const (
+	reloadShortcut = "CmdOrCtrl+Shift+R"
+	quitShortcut   = "CmdOrCtrl+Shift+Q"
+)
+
+// useTray reports whether the menu goes on a tray icon instead of the
+// window's menu bar: on Windows, and on Linux when a tray host runs (GNOME
+// shows none without an extension, and the menu bar stays there). macOS
+// keeps its menu in the system's menu bar.
+func useTray(goos string, hostRunning func() bool) bool {
+	switch goos {
+	case "windows":
+		return true
+	case "linux":
+		return hostRunning()
+	}
+	return false
+}
+
+// statusNotifierHost reports whether the session bus has a
+// StatusNotifierWatcher, the service a Linux tray icon registers with.
+func statusNotifierHost() bool {
+	conn, err := dbus.ConnectSessionBus()
+	if err != nil {
+		return false
+	}
+	defer conn.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	var has bool
+	err = conn.BusObject().CallWithContext(ctx, "org.freedesktop.DBus.NameHasOwner", 0, "org.kde.StatusNotifierWatcher").Store(&has)
+	return err == nil && has
+}
+
+// reload sends the window to the app's start again.
+func (d *desktop) reload() {
+	d.win.SetURL("/")
+	go d.refresh()
+}
+
+// showWindow brings the window forward: a click on the tray icon.
+func (d *desktop) showWindow() {
+	if d.win.IsMinimised() {
+		d.win.UnMinimise()
+	}
+	d.win.Show().Focus()
+}
+
+// menu builds the Termote menu: the window's menu bar, or with tray the tray
+// icon's menu, whose items sit at its top level.
+func (d *desktop) menu(tray bool) *application.Menu {
 	m := d.app.NewMenu()
 	if runtime.GOOS == "darwin" {
 		m.AddRole(application.AppMenu)
 	}
-	t := m.AddSubmenu("Termote")
+	t := m
+	if !tray {
+		t = m.AddSubmenu("Termote")
+	}
 	if len(d.targets) > 1 {
 		d.targetItems = map[string]*application.MenuItem{}
 		sub := t.AddSubmenu("Target")
@@ -367,13 +444,10 @@ func (d *desktop) menu() *application.Menu {
 	d.versionItem = t.Add("Server version unknown")
 	d.versionItem.SetEnabled(false)
 	t.AddSeparator()
-	t.Add("Reload").SetAccelerator("CmdOrCtrl+R").OnClick(func(*application.Context) {
-		d.win.SetURL("/")
-		go d.refresh()
-	})
+	t.Add("Reload").SetAccelerator(reloadShortcut).OnClick(func(*application.Context) { d.reload() })
 	if runtime.GOOS != "darwin" {
 		t.AddSeparator()
-		t.Add("Quit").SetAccelerator("CmdOrCtrl+Q").OnClick(func(*application.Context) { d.app.Quit() })
+		t.Add("Quit").SetAccelerator(quitShortcut).OnClick(func(*application.Context) { d.app.Quit() })
 	}
 	if runtime.GOOS == "darwin" {
 		m.AddRole(application.EditMenu)

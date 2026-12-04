@@ -75,3 +75,36 @@ func TestOSThreadRunsInOrderOnOneThread(t *testing.T) {
 		t.Errorf("after a panic: %v", err)
 	}
 }
+
+// The menu goes on a tray icon on Windows, on Linux only when a tray host
+// runs, and never on macOS, whose menu bar is the system's.
+func TestUseTray(t *testing.T) {
+	for _, c := range []struct {
+		goos string
+		host bool
+		want bool
+	}{
+		{"windows", false, true},
+		{"linux", true, true},
+		{"linux", false, false},
+		{"darwin", true, false},
+	} {
+		asked := false
+		got := useTray(c.goos, func() bool { asked = true; return c.host })
+		if got != c.want {
+			t.Errorf("%s, host %v: %v, want %v", c.goos, c.host, got, c.want)
+		}
+		if asked != (c.goos == "linux") {
+			t.Errorf("%s: asked for a tray host %v", c.goos, asked)
+		}
+	}
+}
+
+// Reload and Quit leave Ctrl+R and Ctrl+Q to the terminal.
+func TestShortcutsTakeShift(t *testing.T) {
+	for _, k := range []string{reloadShortcut, quitShortcut} {
+		if !strings.Contains(k, "Shift+") {
+			t.Errorf("%s: want Shift, Ctrl+R and Ctrl+Q are the terminal's", k)
+		}
+	}
+}
