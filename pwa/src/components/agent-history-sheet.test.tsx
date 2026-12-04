@@ -277,6 +277,18 @@ describe('AgentHistorySheet', () => {
     )
     expect(screen.queryByText('Title a')).toBeNull()
     expect(screen.getByRole('button', { name: 'Agent: Codex' })).toBeTruthy()
+    // No row left to keep: another agent loads under the menu
+    let answer: (r: Response) => void = () => {}
+    lists.push(() => new Promise<Response>((r) => (answer = r)))
+    pick('Codex', 'Claude Code')
+    expect(screen.getByRole('status').textContent).toBe('Loading sessions…')
+    expect(
+      screen.getByRole('button', { name: 'Agent: Claude Code' }),
+    ).toBeTruthy()
+    await act(async () => answer(json(500, {})))
+    expect(screen.getByRole('alert')).toBeTruthy()
+    pick('Claude Code', 'Codex')
+    await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy())
     lists.push(
       listOf([session('x', { agent: 'codex', title: 'Codex x' })], {
         agents: ['claude', 'codex'],
