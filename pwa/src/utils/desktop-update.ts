@@ -7,14 +7,17 @@ export const APP_UPDATE_PATH = '/desktop/update'
 
 // The task that types the update into a new tab cannot run here (a shell it
 // cannot type into, a Zellij session without a client): the desktop app
-// runs the update itself. Opens its progress page once it was asked (or
-// one already runs); false outside the desktop app or when it refused.
+// runs the update itself. The app answers once the user did in its dialog:
+// after Update (or when one already runs) this opens its progress page,
+// after Cancel (200) the page stays where it was. False outside the desktop
+// app or when it refused.
 export async function startAppUpdate(
   go: (url: string) => void = (url) => window.location.assign(url),
 ): Promise<boolean> {
   if (!isDesktop()) return false
   try {
     const res = await fetch(APP_UPDATE_PATH, { method: 'POST' })
+    if (res.status === 200) return true
     if (!res.ok && res.status !== 409) return false
   } catch {
     return false

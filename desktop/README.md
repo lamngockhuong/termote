@@ -23,7 +23,7 @@ Settings > Updates learns of a newer termote from the target's own `termote upda
 tab. Where no PWA loads (the old-termote page), no tab runs tasks (psmux) or the task cannot type, the app runs
 `termote update` itself
 (`internal/core/updater.go`) after a native dialog, never kills it, and shows its progress on
-`/desktop/update`; a Homebrew install updates with brew by absolute path. When the server comes back on
+`/desktop/update` (after Cancel the page stays where it was); a Homebrew install updates with brew by absolute path. When the server comes back on
 another version, the link starts again (`version_watch.go`).
 
 ## System libraries

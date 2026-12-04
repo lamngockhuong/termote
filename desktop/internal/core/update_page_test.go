@@ -76,6 +76,32 @@ func TestProxyUpdateStart(t *testing.T) {
 	if n := starts.Load(); n != 2 {
 		t.Fatalf("%d starts", n)
 	}
+	// With the app's updater, it answers once the user did: Cancel leaves
+	// the asking page where it was, Update sends it to the progress.
+	u, _, clock, done := testUpdater(t, "2.40.0")
+	p.Updates = u
+	tg := p.backend().Target
+	p.StartUpdate = func() bool {
+		clock.add(updateGap)
+		if !u.Begin(tg, "2.39.0") {
+			return false
+		}
+		go func() { time.Sleep(20 * time.Millisecond); u.Cancel(tg) }()
+		return true
+	}
+	if w := do(h, http.MethodPost, "/desktop/update", nil, withToken()); w.Code != 200 || w.Body.String() != "{\"started\":false}\n" {
+		t.Fatalf("cancel: %d %s", w.Code, w.Body)
+	}
+	p.StartUpdate = func() bool {
+		clock.add(updateGap)
+		u.Begin(tg, "2.39.0")
+		go func() { time.Sleep(20 * time.Millisecond); u.Start(tg, false) }()
+		return true
+	}
+	if w := do(h, http.MethodPost, "/desktop/update", nil, withToken()); w.Code != 202 || w.Body.String() != "{\"started\":true}\n" {
+		t.Fatalf("update: %d %s", w.Code, w.Body)
+	}
+	waitDone(t, done)
 }
 
 // The old-termote page's button starts only while the target is too old
@@ -114,6 +140,27 @@ func TestProxyUpdatePageStart(t *testing.T) {
 	if w := do(h, http.MethodPost, "/desktop/update?start=1", nil, nil); w.Code != 403 || starts.Load() != 1 {
 		t.Fatalf("POST: %d", w.Code)
 	}
+	// With a target and the app's updater: Cancel goes back to the
+	// old-termote page, Update on to the progress.
+	p.SetBackend(newFakeBackend(t, "serve"))
+	u, _, clock, done := testUpdater(t, "2.40.0")
+	p.Updates = u
+	tg := p.backend().Target
+	answer := func(say func(Target)) {
+		p.StartUpdate = func() bool {
+			clock.add(updateGap)
+			u.Begin(tg, "2.37.0")
+			go func() { time.Sleep(20 * time.Millisecond); say(tg) }()
+			return true
+		}
+	}
+	answer(u.Cancel)
+	see(http.MethodGet, "/desktop/update?start=1", "/")
+	answer(func(tg Target) { u.Start(tg, false) })
+	see(http.MethodGet, "/desktop/update?start=1", "/desktop/update")
+	waitDone(t, done)
+	p.StartUpdate = func() bool { return false }
+	see(http.MethodGet, "/desktop/update?start=1", "/desktop/update")
 	p.StartUpdate = nil
 	see(http.MethodGet, "/desktop/update?start=1", "/")
 }

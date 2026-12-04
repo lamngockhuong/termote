@@ -159,9 +159,11 @@ type updateRun struct {
 	label   string
 	from    string
 	started time.Time
-	out     *lineTail
-	message string
-	retry   bool
+	// answered closes once the user said yes or no.
+	answered chan struct{}
+	out      *lineTail
+	message  string
+	retry    bool
 }
 
 // NewUpdater returns the updater that starts processes with spawn and reads
@@ -183,8 +185,33 @@ func (u *Updater) Begin(t Target, from string) bool {
 		return false
 	}
 	u.lastBegin = now
-	u.runs[t.ID] = &updateRun{state: UpdateConfirming, label: t.Label, from: from, started: now, out: &lineTail{}}
+	u.runs[t.ID] = &updateRun{state: UpdateConfirming, label: t.Label, from: from, started: now, out: &lineTail{}, answered: make(chan struct{})}
 	return true
+}
+
+// Answered waits for the user's answer to t's dialog: true once they said
+// yes (or a run already went past it), false after no, after updateAskWait
+// without an answer, or when ctx ends first. The page that asked moves to
+// the progress page only after yes, so a no leaves it where it was.
+func (u *Updater) Answered(ctx context.Context, t Target) bool {
+	u.mu.Lock()
+	r := u.runs[t.ID]
+	if r == nil || r.state != UpdateConfirming {
+		u.mu.Unlock()
+		return r != nil
+	}
+	left := updateAskWait - u.now().Sub(r.started)
+	u.mu.Unlock()
+	timer := time.NewTimer(left)
+	defer timer.Stop()
+	select {
+	case <-r.answered:
+	case <-timer.C:
+	case <-ctx.Done():
+	}
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	return u.runs[t.ID] == r && r.state != UpdateConfirming
 }
 
 // active reports r asked (within updateAskWait) or running; u.mu held.
@@ -201,6 +228,7 @@ func (u *Updater) Cancel(t Target) {
 	defer u.mu.Unlock()
 	if r := u.runs[t.ID]; r != nil && r.state == UpdateConfirming {
 		delete(u.runs, t.ID)
+		close(r.answered)
 	}
 }
 
@@ -214,6 +242,7 @@ func (u *Updater) Start(t Target, homebrew bool) {
 		return
 	}
 	r.state, r.started = UpdateRunning, u.now()
+	close(r.answered)
 	u.mu.Unlock()
 	go u.run(t, r, homebrew)
 }

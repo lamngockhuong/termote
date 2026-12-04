@@ -311,6 +311,49 @@ func TestUpdaterNeverKills(t *testing.T) {
 
 // Starts are updateGap apart, a no drops the run, and Start without a
 // question asked does nothing.
+// Answered waits for the dialog: yes, no, an ask that ran out, the asking
+// page gone, and no dialog at all.
+func TestUpdaterAnswered(t *testing.T) {
+	u, _, clock, done := testUpdater(t, "2.40.0")
+	tg := NativeTarget("/x/termote")
+	ctx := context.Background()
+	if u.Answered(ctx, tg) {
+		t.Fatal("none asked")
+	}
+	answer := func(say func()) bool {
+		t.Helper()
+		clock.add(updateGap)
+		if !u.Begin(tg, "2.37.0") {
+			t.Fatal("begin")
+		}
+		go func() { time.Sleep(20 * time.Millisecond); say() }()
+		return u.Answered(ctx, tg)
+	}
+	if answer(func() { u.Cancel(tg) }) {
+		t.Fatal("no read as yes")
+	}
+	if !answer(func() { u.Start(tg, false) }) {
+		t.Fatal("yes read as no")
+	}
+	waitDone(t, done)
+	if !u.Answered(ctx, tg) {
+		t.Fatal("a run past its dialog")
+	}
+	clock.add(updateGap)
+	u.Begin(tg, "2.37.0")
+	clock.add(updateAskWait)
+	if u.Answered(ctx, tg) {
+		t.Fatal("an ask that ran out")
+	}
+	clock.add(updateGap)
+	u.Begin(tg, "2.37.0")
+	gone, cancel := context.WithCancel(ctx)
+	cancel()
+	if u.Answered(gone, tg) || u.Status(tg).State != UpdateConfirming {
+		t.Fatal("the page gone")
+	}
+}
+
 func TestUpdaterBeginCancelStart(t *testing.T) {
 	u, sp, clock, _ := testUpdater(t, "")
 	a, b := NativeTarget("/x/termote"), WSLTarget("Ubuntu")

@@ -34,6 +34,16 @@ describe('startAppUpdate', () => {
     expect(go).toHaveBeenCalledWith(APP_UPDATE_PATH)
   })
 
+  // The user said no in the app's dialog: nothing to show
+  it('stays on the page after Cancel', async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      new Response('{"started":false}', { status: 200 }),
+    )
+    const go = vi.fn()
+    expect(await startAppUpdate(go)).toBe(true)
+    expect(go).not.toHaveBeenCalled()
+  })
+
   it('stays on the page when the app refused or cannot be reached', async () => {
     const go = vi.fn()
     vi.mocked(fetch).mockResolvedValue(new Response(null, { status: 503 }))

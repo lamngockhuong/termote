@@ -145,8 +145,10 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   where the backend runs no tasks (psmux). Either only
   asks: nothing runs before Yes in a native dialog a page cannot click; a pending dialog counts as a run
   (one per target, compare-and-swap) for 10 min at most (a dialog never shown must not block the target),
-  starts are at least 2 s apart, and the `start=1` answer is 303 to
-  `/desktop/update`, whose own reload (`1;url=/desktop/update`) starts nothing. It runs the target's
+  starts are at least 2 s apart. Both answer only once the user did (`Updater.Answered`, bounded by those
+  10 min and the request's context): after Yes, `POST` is 202 `{"started":true}` and `start=1` is 303 to
+  `/desktop/update`, whose own reload (`1;url=/desktop/update`) starts nothing; after Cancel, `POST` is 200
+  `{"started":false}` (the PWA stays where it was) and `start=1` is 303 to `/`. The wait changes no state. It runs the target's
   `termote update`; on its Homebrew refusal a second native dialog, then `brew upgrade termote` and
   `termote restart` by absolute path from the prefix of the termote it runs (`<prefix>/Cellar/termote/<v>/
   bin/termote` or `<prefix>/opt/termote/bin/termote`, `<prefix>/bin/brew` must exist; inside WSL by name

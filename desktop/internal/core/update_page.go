@@ -11,14 +11,16 @@ import (
 //   - GET /desktop/update-check (token): the target's check (release.go).
 //   - POST /desktop/update (token): the page asks the app to update the
 //     target itself, when its own task cannot run (a shell it cannot type
-//     into); the app asks the user first.
+//     into); the app asks the user first. It answers once the user did:
+//     202 {"started":true} after yes, 200 {"started":false} after no (the
+//     page then stays where it was).
 //   - GET /desktop/update: the run's progress, a page without script that
 //     reloads itself while the run goes on. With ?start=1 (the old-termote
 //     page's button, a link: no token there) it first asks the app to start
 //     one, taken only while the target is reachable by no other way (its
 //     termote is older than desktop-link, from a release that checks
-//     signatures), then answers 303 to itself, so its reload never starts
-//     another. Nothing runs before the user's yes in the native dialog; one
+//     signatures), then, once the user answered, 303 to itself after yes
+//     (its reload never starts another) or to / after no. Nothing runs before the user's yes in the native dialog; one
 //     run at a time, starts at least updateGap apart (Updater.Begin).
 //   - GET /desktop/app-old: the page shown instead of the PWA when the
 //     server's API is newer than the app's page (?termote=older: older).
@@ -47,7 +49,8 @@ func (p *Proxy) serveUpdateStart(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
-	if p.StartUpdate == nil || p.backend() == nil {
+	b := p.backend()
+	if p.StartUpdate == nil || b == nil {
 		writeJSONCode(w, http.StatusServiceUnavailable, "update_unsupported", "the app cannot update this termote")
 		return
 	}
@@ -56,8 +59,18 @@ func (p *Proxy) serveUpdateStart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
+	if !p.answered(r, b.Target) {
+		_, _ = w.Write([]byte(`{"started":false}` + "\n"))
+		return
+	}
 	w.WriteHeader(http.StatusAccepted)
 	_, _ = w.Write([]byte(`{"started":true}` + "\n"))
+}
+
+// answered waits for the user's answer to the dialog just shown for t: true
+// after yes (or when the app keeps no updates to wait on).
+func (p *Proxy) answered(r *http.Request, t Target) bool {
+	return p.Updates == nil || p.Updates.Answered(r.Context(), t)
 }
 
 func (p *Proxy) serveUpdatePage(w http.ResponseWriter, r *http.Request) {
@@ -68,8 +81,13 @@ func (p *Proxy) serveUpdatePage(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		// A start refused (already asked, running, or just asked) shows
-		// that run's page all the same.
-		p.StartUpdate()
+		// that run's page all the same; a no goes back to the old-termote
+		// page it was asked from.
+		b := p.backend()
+		if p.StartUpdate() && b != nil && !p.answered(r, b.Target) {
+			http.Redirect(w, r, "/", http.StatusSeeOther)
+			return
+		}
 		http.Redirect(w, r, "/desktop/update", http.StatusSeeOther)
 		return
 	}
