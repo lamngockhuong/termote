@@ -1164,6 +1164,9 @@ type promptResponse struct {
 	Activity *AgentActivity `json:"activity"`
 	// Suggestion: the message Claude Code proposes in its empty input box
 	Suggestion string `json:"suggestion,omitempty"`
+	// SuggestionCut: Suggestion is only the start Claude Code could fit in a
+	// narrow pane, to show but not to take as the message
+	SuggestionCut bool `json:"suggestionCut,omitempty"`
 	// Queued: the messages the agent holds in its queue, oldest first
 	Queued []string `json:"queued,omitempty"`
 }
@@ -1219,10 +1222,10 @@ func (a *agentAPI) handlePrompt(w http.ResponseWriter, r *http.Request) {
 	}
 	sc := readAgentScreen(s.Agent, screen)
 	if isViewOnly(r) {
-		jsonOK(w, promptResponse{Prompt: viewPrompt(sc), Activity: sc.activity, Suggestion: sc.suggestion, Queued: sc.queued})
+		jsonOK(w, promptResponse{Prompt: viewPrompt(sc), Activity: sc.activity, Suggestion: sc.suggestion, SuggestionCut: sc.suggestionCut, Queued: sc.queued})
 		return
 	}
-	jsonOK(w, promptResponse{Prompt: a.promptOf(paneID, s, sc), Activity: sc.activity, Suggestion: sc.suggestion, Queued: sc.queued})
+	jsonOK(w, promptResponse{Prompt: a.promptOf(paneID, s, sc), Activity: sc.activity, Suggestion: sc.suggestion, SuggestionCut: sc.suggestionCut, Queued: sc.queued})
 }
 
 // startingPrompt answers the prompt route for an agent still starting: only

@@ -1297,7 +1297,8 @@ describe('agent API client', () => {
         body: {
           prompt: null,
           activity,
-          suggestion: 'Run it',
+          suggestion: 'Run i…',
+          suggestionCut: true,
           queued: ['next', 3, 'last'],
         },
       },
@@ -1307,13 +1308,15 @@ describe('agent API client', () => {
       prompt,
       activity: null,
       suggestion: '',
+      suggestionCut: false,
       queued: [],
     })
     // Only strings in the queue
     expect(await fetchAgentPrompt('%3')).toEqual({
       prompt: null,
       activity,
-      suggestion: 'Run it',
+      suggestion: 'Run i…',
+      suggestionCut: true,
       queued: ['next', 'last'],
     })
     // An older server sends none of them
@@ -1321,6 +1324,7 @@ describe('agent API client', () => {
       prompt: null,
       activity: null,
       suggestion: '',
+      suggestionCut: false,
       queued: [],
     })
     expect(calls[0].url).toBe('/api/mux/panes/%253/agent/prompt')

@@ -6,7 +6,10 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"unicode"
 	"unicode/utf8"
+
+	"golang.org/x/text/width"
 )
 
 // Reading a Claude Code screen: whether its input box is at the bottom and
@@ -204,6 +207,10 @@ type agentScreen struct {
 	// suggestion: the next message Claude Code proposes, painted faint in
 	// the empty box (Tab takes it there); "" when it shows none
 	suggestion string
+	// suggestionCut: Claude Code cut the suggestion to the box's one row
+	// ("…" at the right edge): too narrow a pane shows only its start, and
+	// the rest is on no screen nor in the transcript
+	suggestionCut bool
 	// queued: the messages waiting in the agent's queue, oldest first
 	queued []string
 }
@@ -455,6 +462,9 @@ func boxAbove(lines []screenLine, b int) (agentScreen, bool) {
 			break
 		}
 		sc := readInputBox(lines[p:b])
+		if sc.suggestion != "" {
+			sc.suggestionCut = suggestionCut(lines[p].text, lines[b].text)
+		}
 		sc.activity = claudeActivity(lines[:p-1])
 		sc.queued = claudeQueued(lines[:p-1])
 		if sc.activity == nil {
@@ -472,6 +482,33 @@ func boxAbove(lines []screenLine, b int) (agentScreen, bool) {
 		return sc, true
 	}
 	return agentScreen{}, false
+}
+
+// suggestionCut: the suggestion's row ends in "…" at the box's right edge,
+// where Claude Code cuts a suggestion wider than the pane (it never wraps
+// one). The edge is the bottom border's width; a suggestion that merely ends
+// in "…" stops short of it.
+func suggestionCut(row, border string) bool {
+	row = strings.TrimRight(row, " ")
+	return strings.HasSuffix(row, "…") &&
+		cellWidth(row) >= cellWidth(strings.TrimRight(border, " "))-1
+}
+
+// cellWidth is the columns s takes in a terminal: two for a wide (CJK,
+// fullwidth) rune, none for a combining mark.
+func cellWidth(s string) int {
+	n := 0
+	for _, r := range s {
+		k := width.LookupRune(r).Kind()
+		switch {
+		case unicode.Is(unicode.Mn, r) || unicode.Is(unicode.Me, r):
+		case k == width.EastAsianWide || k == width.EastAsianFullwidth:
+			n += 2
+		default:
+			n++
+		}
+	}
+	return n
 }
 
 func readInputBox(rows []screenLine) agentScreen {

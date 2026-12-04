@@ -390,7 +390,7 @@ func TestPromptRouteSuggestion(t *testing.T) {
 	get := func() *http.Request {
 		return httptest.NewRequest(http.MethodGet, "/api/mux/panes/0/agent/prompt", nil)
 	}
-	if b := read(get()); b["suggestion"] != "Run the tests again" || b["prompt"] != nil {
+	if b := read(get()); b["suggestion"] != "Run the tests again" || b["prompt"] != nil || b["suggestionCut"] != nil {
 		t.Errorf("body = %v", b)
 	}
 	// A view-only client reads it too.
@@ -398,6 +398,17 @@ func TestPromptRouteSuggestion(t *testing.T) {
 	r = r.WithContext(withAuth(r.Context(), authInfo{Kind: authDevice, Role: roleView, DeviceID: "d"}))
 	if b := read(r); b["suggestion"] != "Run the tests again" {
 		t.Errorf("view-only body = %v", b)
+	}
+	// Cut to fit a narrow pane: flagged, for both roles.
+	f.setScreen(fixtureScreen(t, "2.1.336-idle-suggestion-cut"))
+	time.Sleep(agentCacheTTL)
+	if b := read(get()); b["suggestion"] != "commit th…" || b["suggestionCut"] != true {
+		t.Errorf("cut body = %v", b)
+	}
+	r = get()
+	r = r.WithContext(withAuth(r.Context(), authInfo{Kind: authDevice, Role: roleView, DeviceID: "d"}))
+	if b := read(r); b["suggestionCut"] != true {
+		t.Errorf("view-only cut body = %v", b)
 	}
 	// No suggestion: the field is left out.
 	f.setScreen(boxScreen(""))

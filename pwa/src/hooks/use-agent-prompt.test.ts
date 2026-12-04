@@ -15,6 +15,7 @@ import type { AgentPrompt } from './use-mux-api'
 const mockFetchPrompt = vi.fn()
 const mockActivity = vi.fn()
 const mockSuggestion = vi.fn()
+const mockSuggestionCut = vi.fn()
 const mockQueued = vi.fn()
 vi.mock('./use-mux-api', async (orig) => ({
   ...(await orig<typeof import('./use-mux-api')>()),
@@ -22,6 +23,7 @@ vi.mock('./use-mux-api', async (orig) => ({
     prompt: await mockFetchPrompt(...a),
     activity: mockActivity() ?? null,
     suggestion: mockSuggestion() ?? '',
+    suggestionCut: mockSuggestionCut() ?? false,
     queued: mockQueued() ?? [],
   }),
 }))
@@ -42,6 +44,7 @@ beforeEach(() => {
   mockFetchPrompt.mockResolvedValue(null)
   mockActivity.mockReset()
   mockSuggestion.mockReset()
+  mockSuggestionCut.mockReset()
   visibility = 'visible'
   Object.defineProperty(document, 'visibilityState', {
     configurable: true,
@@ -346,5 +349,22 @@ describe('useAgentPrompt suggestion', () => {
     mockFetchPrompt.mockRejectedValueOnce(new Error('gone'))
     await tick(SLOW_POLL)
     expect(result.current.suggestion).toBe('')
+  })
+
+  it('carries whether the agent cut the suggestion, never under a dialog', async () => {
+    mockSuggestion.mockReturnValue('Run i…')
+    mockSuggestionCut.mockReturnValue(true)
+    const { result } = renderHook(() => useAgentPrompt('%1', 'idle'))
+    await tick()
+    expect(result.current.suggestion).toBe('Run i…')
+    expect(result.current.suggestionCut).toBe(true)
+    act(() => result.current.show(dialog))
+    expect(result.current.suggestionCut).toBe(false)
+    // The pane widened: the whole suggestion, no longer cut
+    mockSuggestion.mockReturnValue('Run it')
+    mockSuggestionCut.mockReturnValue(false)
+    await tick(SLOW_POLL)
+    expect(result.current.suggestion).toBe('Run it')
+    expect(result.current.suggestionCut).toBe(false)
   })
 })

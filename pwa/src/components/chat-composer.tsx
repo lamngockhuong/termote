@@ -749,8 +749,10 @@ export function ChatComposer({
     })
   }
 
-  // The suggestion is offered while the box is empty
+  // The suggestion is offered while the box is empty; one the agent cut to
+  // fit a narrow pane only shows, as taking it would send its "…"
   const suggestionShown = !!suggestion && text === ''
+  const suggestionTaken = suggestionShown && !p.suggestionCut
   const takeSuggestion = () => {
     textRef.current = suggestion
     update(suggestion)
@@ -782,7 +784,7 @@ export function ChatComposer({
     // Tab in an empty box takes the agent's suggestion, as in the terminal
     if (
       e.key === 'Tab' &&
-      suggestionShown &&
+      suggestionTaken &&
       !e.shiftKey &&
       !e.ctrlKey &&
       !e.metaKey &&
@@ -885,7 +887,7 @@ export function ChatComposer({
         </IconButton>
       )}
       {/* The Tab key's twin, for a phone keyboard that has none */}
-      {suggestionShown && (
+      {suggestionTaken && (
         <IconButton
           aria-label={translate('chat.composer.useSuggestion')}
           title={translate('chat.composer.useSuggestion')}
@@ -1102,7 +1104,7 @@ export function ChatComposer({
                 className="whitespace-nowrap text-[12px] text-fg-subtle"
               >
                 {translate(
-                  suggestionShown
+                  suggestionTaken
                     ? 'chat.composer.hintSuggestion'
                     : enterSends
                       ? 'chat.composer.hintEnter'
