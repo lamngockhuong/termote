@@ -55,7 +55,7 @@ if (-not (Get-Command go -ErrorAction SilentlyContinue)) {
 }
 
 $Tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("termote-test-" + [guid]::NewGuid().ToString("N"))
-# Fake termote: prints DIR=<TERMOTE_PROJECT_DIR>, then one argument per line
+# Fake Termote: prints DIR=<TERMOTE_PROJECT_DIR>, then one argument per line
 $EchoSrc = @'
 package main
 

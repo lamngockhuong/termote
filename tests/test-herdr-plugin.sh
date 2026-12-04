@@ -60,7 +60,7 @@ test_syntax() {
 
 test_finds_termote() {
     echo ""
-    echo "=== Finding termote ==="
+    echo "=== Finding Termote ==="
     mkdir -p "$WORK/sysbin"
 
     # ~/.local/bin, which Herdr's PATH lacks
@@ -90,7 +90,7 @@ test_finds_termote() {
     fake_termote "$WORK/sysbin/termote" yes
     run_launcher "$h3" stop
     if [ "$(cat "$WORK/args" 2>/dev/null)" = "stop" ]; then
-        pass "termote on PATH wins"
+        pass "Termote on PATH wins"
     else
         fail "PATH first" "stop" "$(cat "$WORK/args" 2>/dev/null) $(cat "$WORK/err")"
     fi
@@ -102,7 +102,7 @@ test_finds_termote() {
     fake_termote "$h5/.local/share/termote/current/bin/termote" yes
     run_launcher "$h5" copy-check
     if [ "$(cat "$WORK/args" 2>/dev/null)" = "copy-check" ] && [ ! -s "$WORK/err" ]; then
-        pass "old termote on PATH skipped for a current install"
+        pass "old Termote on PATH skipped for a current install"
     else
         fail "old on PATH" "install used" "$(cat "$WORK/args" 2>/dev/null) $(cat "$WORK/err")"
     fi
@@ -124,8 +124,8 @@ test_errors() {
     echo "=== Errors ==="
     run_launcher "$WORK/empty" panel
     local code=$?
-    if [ "$code" = 127 ] && grep -q "termote was not found" "$WORK/err" && grep -q "install.sh" "$WORK/err"; then
-        pass "missing termote: exit 127 with install hint"
+    if [ "$code" = 127 ] && grep -q "Termote was not found" "$WORK/err" && grep -q "install.sh" "$WORK/err"; then
+        pass "missing Termote: exit 127 with install hint"
     else
         fail "missing" "127 + hint" "$code $(cat "$WORK/err")"
     fi
@@ -135,7 +135,7 @@ test_errors() {
     run_launcher "$old" panel
     code=$?
     if [ "$code" = 1 ] && grep -q "Termote v1.3.0 is too old" "$WORK/err" && [ ! -f "$WORK/args" ]; then
-        pass "old termote: refused with update hint, not run"
+        pass "old Termote: refused with update hint, not run"
     else
         fail "too old" "exit 1, not run" "$code $(cat "$WORK/err")"
     fi
@@ -144,7 +144,7 @@ test_errors() {
     fake_termote "$dev/.local/bin/termote" broken
     run_launcher "$dev" panel
     code=$?
-    if [ "$code" = 1 ] && grep -q "termote failed to run" "$WORK/err" && grep -q "Go is required" "$WORK/err" &&
+    if [ "$code" = 1 ] && grep -q "Termote failed to run" "$WORK/err" && grep -q "Go is required" "$WORK/err" &&
         ! grep -q "too old" "$WORK/err"; then
         pass "a dev shim that cannot build shows its own error, not 'too old'"
     else

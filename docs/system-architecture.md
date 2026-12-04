@@ -18,7 +18,7 @@
                     │                    │
                     ▼                    ▼
 ┌─────────────────────────────────────────────────────────────────┐
-│              termote (Built-in Server) :7680                    │
+│              Termote (Built-in Server) :7680                    │
 │  - Basic Auth + Host allowlist + Origin/CSRF guard              │
 │  - Terminal WebSocket (/api/mux/stream, xterm.js stream)        │
 │  - Static file serving (PWA)                                    │
@@ -28,7 +28,7 @@
                          ▼
 ┌─────────────────────────────────────────────────────────────────┐
 │        Mux backend (tmux/psmux, Herdr, Zellij or herdr-core)    │
-│  termote opens the terminal itself: a PTY on Unix, ConPTY on     │
+│  Termote opens the terminal itself: a PTY on Unix, ConPTY on     │
 │  Windows, attached to `tmux attach` (or, with Herdr, an          │
 │  `observe`/`pane.send_text` session over Herdr's socket, or,    │
 │  with Zellij, a `zellij attach` client of Termote's own, or,    │
@@ -44,7 +44,7 @@
 └─────────────────────────────────────────────────────────────────┘
 ```
 
-There is no separate terminal server or WebSocket proxy: termote owns the PTY/ConPTY and
+There is no separate terminal server or WebSocket proxy: Termote owns the PTY/ConPTY and
 streams its bytes straight to xterm.js. ttyd was removed in 1.0.0.
 
 ## Components
@@ -200,7 +200,7 @@ attach a terminal, health) with three implementations:
   variable (its panes inherit it; Zellij cannot unset it), and every process it starts drops
   `ZELLIJ`, `ZELLIJ_SESSION_NAME` and `ZELLIJ_PANE_ID` (keeping `ZELLIJ_SOCKET_DIR`).
 - **`mux_hc*.go`** (`TERMOTE_MUX=hc`, native on Linux, macOS and Windows, never in a container;
-  hc 0.1.16 or later; never auto-detected): termote is one more client of herdr-core, the core
+  hc 0.1.16 or later; never auto-detected): Termote is one more client of herdr-core, the core
   herdr-app talks to, and shows the spaces, tabs and panes herdr-app shows. `hc_conn.go` runs one
   `hc connect` child in framed mode (hc finds the core's socket or named pipe itself): typed RPCs,
   the events stream and each attach share it on credit-counted channels. `hc_autostart.go` starts
@@ -462,7 +462,7 @@ has a Chat view, `caps.agentStartCodex`, else 501 `unsupported`) or OpenCode (`"
 as `opencode --session <id>` with a new id the server makes)
 in a pane that shows only its shell, through Herdr's `agent.start`. Only `kind` and an optional `prompt` are read: the
 arguments come from a fixed table, and a prompt (the agent's first message) is never typed: it is
-written to a private file that the line termote types itself reads back (on Herdr too, instead of
+written to a private file that the line Termote types itself reads back (on Herdr too, instead of
 `agent.start`; bash, zsh, sh and fish, not on Windows, see `docs/security-invariants/agents.md`). The alias Herdr tracks the agent by is the server's (`termote-<kind>-<8 hex>`, one
 retry on `agent_name_taken`). The pane is resolved before the pane lock (the one `message` and
 `answer` take; a write waits for it at most `agentRequestMost` less its own bound, else 409
@@ -488,7 +488,7 @@ older Herdr's `invalid_request` naming the method), 504 `start_unknown` (the `ag
 call timed out; the start is followed as if typed) and 500 `start_failed`. The Chat view is
 offered on such a pane on every backend with `caps.agentStart` and holds the start composer: the first
 message starts the agent with it as `prompt` (`pwa/src/components/start-composer.tsx`).
-tmux, Zellij and hc have no `agent.start`: termote types the line itself (`shellStarter`,
+tmux, Zellij and hc have no `agent.start`: Termote types the line itself (`shellStarter`,
 `server/agent_start_shell.go`), with the same checks as a resume in the pane (`IdleShell`, `C-c`,
 `IdleShell` again, a supported shell, `TypeLine` with the arguments quoted for it), and follows
 the start by pane id from what the Chat view reads: `ready` once the agent's process runs in the
@@ -497,7 +497,7 @@ again 4 s after the start.
 
 `/worktrees` (`caps.worktrees`: Herdr 0.9.2 or later; tmux and psmux; Zellij; hc) is driven
 from a group's menu. On Herdr it calls Herdr's `worktree.*`; on tmux, Zellij
-and hc termote runs git itself (`gitWorktreeMux`, `server/git_worktree_mux.go`) and opens or
+and hc Termote runs git itself (`gitWorktreeMux`, `server/git_worktree_mux.go`) and opens or
 closes the group through the backend's own `NewGroup`/`CloseGroup`: a group's worktree is the one
 its first pane works in, a new checkout goes to `~/.herdr/worktrees/<repo>/<slug>` (hc, where
 herdr-app keeps its own) or `~/.termote/worktrees/<repo>/<slug>` (tmux, Zellij; under
@@ -513,7 +513,7 @@ worktree (by its branch), never a branch without one. The DELETE carries the pat
 user confirmed and removes nothing unless the workspace still shows that linked checkout (409
 `changed`); without `force` a worktree with changes answers 409 `dirty`, which the PWA asks
 about a second time. Removing deletes the checkout (ignored files too; the panes end first with
-`force`, and on Windows always, where Herdr also checks for changes itself) and closes the workspace; the branch is kept. With termote's own git on Windows the delete waits for the closed groups' programs to let go of the folder and answers 409 `in_use`, nothing deleted, when one still holds a file there. Changes run one at a time (503
+`force`, and on Windows always, where Herdr also checks for changes itself) and closes the workspace; the branch is kept. With Termote's own git on Windows the delete waits for the closed groups' programs to let go of the folder and answers 409 `in_use`, nothing deleted, when one still holds a file there. Changes run one at a time (503
 `busy` after a 5 s wait) and outlive the client for up to 60 s; past that the answer is 504
 `unknown` (the change may still finish). On tmux, Zellij and hc the group closes before `git
 worktree remove`, so a remove git refuses then leaves the checkout and the group closed. The
@@ -531,7 +531,7 @@ nested view, so a linked worktree alone is 409 `linked_worktree`). See Security 
 The worktree setup (`server/worktree_setup_*.go`) is kept per repository in the state dir, keyed by
 the main checkout's real path, and changed only from the PWA by a browser that may give a grant; an
 agent reads it or proposes one (`termote worktree-setup show|propose`, over the local socket). After
-a create, still in the worktree slot, termote copies the chosen files from the main checkout through
+a create, still in the worktree slot, Termote copies the chosen files from the main checkout through
 `os.Root` (never overwriting) and makes the symlinks, then runs the setup commands in the background
 (`/bin/sh -c`, or Windows PowerShell; the worktree's variables, no `TERMOTE_*` or `GIT_*`; one
 timeout for the block, which ends the whole process tree). `agents start --worktree` waits for them
@@ -1137,7 +1137,7 @@ a warning, not a boundary; the deny list above is the boundary.
 `truncated`). An untracked or conflicted file has no diff: it is read whole through `os.Root`
 with the content route's checks. git is run as an argument array (no shell), with `GIT_*` and
 `TERMOTE_*` removed from its environment and overrides a repository cannot undo:
-`core.fsmonitor=false`, `core.hooksPath` set to an empty directory termote owns, by absolute path
+`core.fsmonitor=false`, `core.hooksPath` set to an empty directory Termote owns, by absolute path
 (`<user cache dir>/termote/no-hooks`; no hook file runs, even the `post-index-change` an index refresh
 would trigger; not the null device, since Windows' `NUL` is relative to the worktree), `hook.<name>.enabled=false` for every hook
 its config defines (git 2.54 and later run those whatever `core.hooksPath` says),
@@ -1173,7 +1173,7 @@ and a WebP's first chunk (VP8, VP8L, or the VP8X canvas) (413 `too_many_pixels`)
 `Cache-Control: no-store` and `Cross-Origin-Resource-Policy: same-origin` (another site's
 `<img>` cannot probe for files); an SVG also gets a second CSP,
 `sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:`, and
-`Content-Disposition: attachment`, so opening its URL runs no script under termote's origin.
+`Content-Disposition: attachment`, so opening its URL runs no script under Termote's origin.
 
 **Saving a file (`PUT content`).** Replaces the whole text of an existing file (no delete or
 rename; a new file comes from `POST create`, below) in `server/files_write.go`. A signed-in user already has a shell in the
@@ -1525,7 +1525,7 @@ An image (`.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`) opens through `raw` instead:
 (`image-compare.tsx`), reading nothing for a side without a version. An SVG shows as text or a
 diff until the user picks "Image" (setting `svgPreview`). `use-image-blob.ts` turns each read
 into a `blob:` URL (an SVG into a `data:` URL: opened in a tab of its own, a `blob:` SVG would be
-a document of termote's origin without the server's `sandbox` policy, while a `data:` one has an
+a document of Termote's origin without the server's `sandbox` policy, while a `data:` one has an
 opaque origin), keeps the previous image while reading again, and revokes every `blob:` URL once
 replaced or unmounted; Changes reads again on a refresh or a new status, not on every poll.
 
@@ -1624,7 +1624,7 @@ kept, and a refresh asks at once (once a minute at most). The token is read for 
 dropped. The status line source (`statusline.go`, `cli_statusline.go`): the PWA puts
 `<stableExe> statusline` in Claude Code's `statusLine`, keeping the original in
 `<stateDir>/plan-limits/statusline.json`; the hook runs the original and posts the normalized
-`rate_limits` to `POST /api/mux/plan-limits/report` over the local socket within 150 ms; `termote
+`rate_limits` to `POST /api/mux/plan-limits/report` over the local socket within 150 ms; `Termote
 uninstall` puts the original back. Routes: `GET /api/mux/plan-limits` (state),
 `POST /api/mux/plan-limits/{refresh,consent,statusline,report}`. The PWA shows them in the sidebar's
 footer (`plan-limits-chip.tsx`), its popover, the overview's Accounts strip and the header chip, as
@@ -1683,7 +1683,7 @@ those of an `upstream` remote for a fork, and any attached by number, every 20 s
 and keeps a summary on the job. A new set of failed checks or every pull request merged is
 pushed by the job's id. `POST /api/mux/jobs/{id}/ci` reads them again or sends the failed checks'
 names to the job's agent (`server/job_ci_send.go`); a `ci` grant given in the PWA lets the server
-send them on its own, at most three times, without the checks' names. termote never writes to GitHub. The checks are the Job
+send them on its own, at most three times, without the checks' names. Termote never writes to GitHub. The checks are the Job
 pull requests entry of [`security-invariants/agents.md`](security-invariants/agents.md).
 
 `termote agents job finish <id>` (`POST /api/mux/jobs/{id}/finish`, local socket only,
@@ -1712,7 +1712,7 @@ message (`Answer to Q3 (choice 2): ...`) into the orchestrator's input box, chec
 lock as a job's failed checks are, and records the answer; or dismisses one, typing nothing, and
 `wait --mine` tells the orchestrator once. A view-only client sees how many wait and their ids, never
 their text. The machine proxy forwards the list, an answer and a dismissal only, so another
-termote's browser answers through its Machines, never its CLI. The PWA reads them with the ledger
+Termote's browser answers through its Machines, never its CLI. The PWA reads them with the ledger
 after each overview read (`use-jobs.ts`) and shows them in the Plan, in the chat of the orchestrator
 that asked and as a count on the overview button. The checks are the Orchestrator asks entry of
 [`security-invariants/agents.md`](security-invariants/agents.md).
@@ -1906,7 +1906,7 @@ Notifications and the app badge are never proposed, exported or imported.
 The main server reaches the Termote of other computers (`termote machine add`, `server/cli_machine.go`).
 
 ```
-PWA ──► main termote ── /api/machines/{id}/mux/* ──► ssh -S <master> ... -- <alias> bridge
+PWA ──► main Termote ── /api/machines/{id}/mux/* ──► ssh -S <master> ... -- <alias> bridge
                                                        │ (key: command="termote bridge",restrict)
                                                        ▼
                                           machine: termote bridge ──► <port>.bridge.sock
@@ -1950,7 +1950,7 @@ desktop app ── spawns ──► termote desktop-link (natively, or wsl.exe -
 - **Socket** (`server/desktop_socket.go`): `<stateDir>/run/<port>.desktop.sock` or the pipe
   `termote-<SID>-<port>-desktop`, opened by `serveLocalSocket` with the CLI's and the bridge's. A transport
   only: a request there signs in as over TCP (the app pairs once as a full device), never as the CLI or
-  another termote. Host `termote.desktop`, accepted there only; audit and rate limit `ip=desktop`.
+  another Termote. Host `termote.desktop`, accepted there only; audit and rate limit `ip=desktop`.
 - **Link** (`server/cli_desktop_link.go`): one long-lived process per app, since starting one per
   connection costs about 300 ms on Windows. It checks the server end's owner before its greeting and for
   every stream, and joins each stream to a new connection to the socket (`joinConn`, shared with
@@ -1986,7 +1986,7 @@ Go side alone: GET /api/mux/desktop/events ──► native notifications (inter
 - **Targets** (`internal/core/targets*.go`): "This computer" and, on Windows, each WSL distro; the choice
   and each target's device cookie are saved apart in the app's config dir (0600).
 - **Web access** (`internal/core/webtoggle.go`): the menu runs the target's `termote restart --web[=false]`
-  after a confirmation (restart keeps the registered service and the `PATH` start gave it; a termote without
+  after a confirmation (restart keeps the registered service and the `PATH` start gave it; a Termote without
   it is told to update), and restarts in the previous mode when health fails after it.
 - **Packaging** (`scripts/package-desktop.sh`, `.github/workflows/desktop.yml`): a Linux AppImage (GTK and
   WebKitGTK from the system), a macOS zip of `Termote.app` (signed ad hoc), a Windows zip; CI builds them on
@@ -2051,7 +2051,7 @@ The code is `server/auth_role.go` (roles, the default refusal), `server/device_s
   untracked files;
   no `reveal=1`, no `content?hash=1`, no `find?ignored=1`; `agent/prompt` carries no `promptId`.
 - **Revoke**: removes the record, drops its stream tokens, closes its open streams and the codes it
-  made; a running request finishes. `DELETE /api/mux/devices/{id}` (Settings > Devices, `termote
+  made; a running request finishes. `DELETE /api/mux/devices/{id}` (Settings > Devices, `Termote
   devices revoke`) also removes every live record whose `pairedBy` is the id, in the same write, and
   answers their ids; Log out and a view device paired again revoke only the device itself. A second
   process sharing the state dir refuses the revoked devices once it reads the file again (at most
@@ -2065,7 +2065,7 @@ The code is `server/auth_role.go` (roles, the default refusal), `server/device_s
 termote container up
 ```
 
-Single container with termote + tmux, Herdr or Zellij (no ttyd).
+Single container with Termote + tmux, Herdr or Zellij (no ttyd).
 Uses `Dockerfile` (`debian:stable-slim`, pinned by digest, `tini -s` as PID 1) and `entrypoint.sh`.
 Runs `ghcr.io/lamngockhuong/termote:<version>` (from 1.10.0 by the digest in the release's
 signed `image-digest.txt`) with podman (preferred) or docker; from a git
@@ -2103,7 +2103,7 @@ termote start --mux zellij  # Zellij backend (Linux, macOS)
 termote start --mux hc      # herdr-core: the terminals herdr-app shows
 ```
 
-All services run natively (no container): termote on port 7680 (7690 on Windows) serving the
+All services run natively (no container): Termote on port 7680 (7690 on Windows) serving the
 PWA, the terminal stream and the API. `start` detects the backend the first time (herdr if its
 socket answers, else tmux; Zellij only with `--mux zellij` or the menu, after checking `zellij` is
 on `PATH` and 0.45.0 or later), registers the server with the OS supervisor (systemd user unit,
@@ -2155,7 +2155,7 @@ termote uninstall [--purge]
 
 Removes the service registration, Termote's Tailscale mapping, the `termote` command, the
 install root, the upload store and the `agents start` prompt files (caches, `removeUploads` and
-`removeStartPrompts`) and the orchestrator skill termote wrote (`removeInstalledSkills`, the same
+`removeStartPrompts`) and the orchestrator skill Termote wrote (`removeInstalledSkills`, the same
 checks as `skills uninstall`; not from a checkout while a release is installed); the saved config and logs stay unless `--purge` is
 given (the command prints both paths). The trash of the Files view's deletes
 (`<cache dir>/termote/trash`) stays too, since those are the user's files and not a cache; the
@@ -2291,7 +2291,7 @@ termote update --force           # Force reinstall current version
     dialled must be public (no loopback, private, link-local, CGNAT, ULA, multicast or
     IPv4-mapped), with no proxy and no redirects. Payloads carry ids only; the names are read
     by the service worker from the snapshot and stripped of control, bidi and zero-width space characters
-15. **Worktrees** (Herdr; termote's git for tmux, Zellij and hc): writes go through the write guard and `requireWriteRole`; the GET
+15. **Worktrees** (Herdr; Termote's git for tmux, Zellij and hc): writes go through the write guard and `requireWriteRole`; the GET
     refuses any cross-site or `Sec-Fetch-Site: none` read. Branch and base names are checked
     against git's ref rules and more (no leading `-`, which Herdr would pass to git as an option,
     no `HEAD`, no control, format or space character, so a name cannot pose as another in the

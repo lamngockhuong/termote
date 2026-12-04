@@ -70,8 +70,8 @@ func (jt *jobsTest) snapshot() {
 }
 
 // as: "socket" (the CLI), "full" (a browser signed in), "view" (a
-// view-only device), "bridge" (another termote with the full role), or
-// "bridge-<role>:<origin>" (another termote with that role, for a client
+// view-only device), "bridge" (another Termote with the full role), or
+// "bridge-<role>:<origin>" (another Termote with that role, for a client
 // there that signed in as origin).
 func (jt *jobsTest) do(as, method, path string, body any) (int, map[string]any) {
 	jt.t.Helper()
@@ -209,7 +209,7 @@ func TestJobStartedBy(t *testing.T) {
 	if j := patch("socket", map[string]any{"pane": "w1:pa"}); j["startedBy"] != "w1:two" {
 		t.Errorf("job set --pane %v", j)
 	}
-	// A start from a pane termote cannot tell clears it: the newest start
+	// A start from a pane Termote cannot tell clears it: the newest start
 	// holds the job, and only its creator may finish it now.
 	if j := patch("socket", map[string]any{"pane": "w1:pa", "startedBy": ""}); j["startedBy"] != nil || j["createdBy"] != "pwa" {
 		t.Errorf("started from an unknown pane %v", j)
@@ -532,7 +532,7 @@ func TestJobPatchAndDelete(t *testing.T) {
 }
 
 // Over the local socket a DELETE removes a finished job only, checked under
-// the store's lock; a browser, and another termote's bridge (not the local
+// the store's lock; a browser, and another Termote's bridge (not the local
 // socket), remove any job they read.
 func TestJobDeleteFinishedOnlyOnSocket(t *testing.T) {
 	jt := newJobsTest(t)
@@ -943,7 +943,7 @@ func TestJobListReadsAgentsSideBySide(t *testing.T) {
 	}
 }
 
-// Another termote's bridge reads and changes the ledger as a browser here
+// Another Termote's bridge reads and changes the ledger as a browser here
 // does: a view role gets the brief, a job it makes is the user's only when a
 // browser there made it, a change names the updated it read, the history
 // and the grants stay with this server, and an audit line names the bridge.
@@ -977,7 +977,7 @@ func TestJobLedgerOverBridge(t *testing.T) {
 	}
 
 	// A browser there makes the user's job; its CLI or Basic auth there, or
-	// an older termote that names no origin, a machine's.
+	// an older Termote that names no origin, a machine's.
 	for as, want := range map[string]string{"bridge-full:password": "pwa", "bridge-full:device": "pwa", "bridge-full:none": "pwa",
 		"bridge-full:socket": "machine", "bridge-full:basic": "machine", "bridge-full:": "machine"} {
 		code, out := jt.do(as, http.MethodPost, "/api/mux/jobs", map[string]any{"title": as, "createdBy": "x",
@@ -1021,7 +1021,7 @@ func TestJobLedgerOverBridge(t *testing.T) {
 }
 
 // The list tells every client how long a finished job is kept and how many
-// jobs fit, except over a ledger a newer termote wrote: nothing is dropped
+// jobs fit, except over a ledger a newer Termote wrote: nothing is dropped
 // from that one.
 func TestJobListKeepAndMax(t *testing.T) {
 	jt := newJobsTest(t)

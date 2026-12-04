@@ -5,7 +5,7 @@ import { type APIRequestContext, expect } from '@playwright/test'
 
 // What the OpenCode specs share: the server's tmux, and a pane running the
 // stand-in TUI (tests/fixtures/fake-opencode-tui.sh) under an executable
-// named opencode, on a session given with --session, as termote reads it.
+// named opencode, on a session given with --session, as Termote reads it.
 export const socket = process.env.TMUX_SOCKET
 export const tmuxSession = process.env.TMUX_SESSION || 'main'
 // The XDG_STATE_HOME of the server under test, where it looks for the

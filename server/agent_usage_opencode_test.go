@@ -94,7 +94,7 @@ func TestOpencodeUsageRecord(t *testing.T) {
 	ok := opencodeUsageMessage{ID: "msg_A1", Type: "assistant", Model: opencodeModelRef{ID: "m", ProviderID: "p"}, Cost: 0.25, Tokens: tok}
 	ok.Time.Created = 1794754595336
 	r, got := opencodeUsageRecord(ok)
-	// Reasoning goes into output, as termote counts it; the total is
+	// Reasoning goes into output, as Termote counts it; the total is
 	// OpenCode's own.
 	if !got || r.input != 10 || r.output != 8 || r.reasoning != 3 || r.cacheRead != 7 || r.cacheWrite5m != 2 ||
 		r.model != "p/m" || r.key != "msg_A1" || r.cost != 0.25 || !r.reported {

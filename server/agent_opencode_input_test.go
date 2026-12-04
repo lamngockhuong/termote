@@ -284,7 +284,7 @@ func TestOpencodePermissionCancelRejects(t *testing.T) {
 }
 
 // A request answered elsewhere (the terminal) meanwhile, or a pane moved to
-// another session, gets no reply from termote.
+// another session, gets no reply from Termote.
 func TestOpencodeAnswerChecks(t *testing.T) {
 	oc, f := opencodePane(t, "sesFixP1", "blocked")
 	perms := testOpencodeFixture(t, "permission-list.json")

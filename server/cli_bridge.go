@@ -9,7 +9,7 @@ import (
 )
 
 // cmdBridge joins stdin and stdout to the machine bridge of the server
-// running here. It is the forced command of the key another termote
+// running here. It is the forced command of the key another Termote
 // installed (`termote machine add`), never typed by hand: it reads no
 // SSH_ORIGINAL_COMMAND and runs nothing else. --socket-dir is fixed in that
 // command, since sshd's environment may not give the XDG_STATE_HOME the
@@ -35,18 +35,18 @@ func (c *cli) cmdBridge(args []string) error {
 		return err
 	}
 	if saved == nil {
-		return fmt.Errorf("no native termote here: run 'termote start' on this machine first")
+		return fmt.Errorf("no native Termote here: run 'termote start' on this machine first")
 	}
 	conn, err := dialBridgeServer(dir, c.savedPort(saved))
 	if err != nil {
-		return fmt.Errorf("the termote server is not running here: %v", err)
+		return fmt.Errorf("the Termote server is not running here: %v", err)
 	}
 	defer conn.Close()
 	if _, err := fmt.Fprintf(c.out, "%s%s\n", bridgeGreeting, c.version); err != nil {
 		return err
 	}
 	// The server's side ending (an idle connection closed) ends the bridge.
-	// stdin ending (the other termote closed its SSH session, or a client
+	// stdin ending (the other Termote closed its SSH session, or a client
 	// sent its last request) closes only the way to the server: what the
 	// server still answers is copied out before the bridge ends.
 	joinConn(conn, c.in, c.out)

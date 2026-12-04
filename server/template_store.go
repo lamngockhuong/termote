@@ -23,7 +23,7 @@ const (
 	templatesFile = "templates.json"
 	templatesLock = "templates.lock"
 	// templatesFormat is the file's v. A file with a higher one was written
-	// by a newer Termote: it is read, never written (a rollback of `termote
+	// by a newer Termote: it is read, never written (a rollback of `Termote
 	// update` keeps the newer one's templates).
 	templatesFormat = 1
 	maxTemplates    = 100

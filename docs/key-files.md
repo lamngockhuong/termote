@@ -173,7 +173,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `pwa/src/utils/usage-cost.ts`                     | Folds buckets into local days; token and cost formats          |
 | `pwa/src/components/usage-meter.tsx`              | Thin usage bar (`role="meter"`), coloured by level             |
 | `pwa/src/components/usage-chip.tsx`               | Header chip: the open pane's context share and Codex limit     |
-| `pwa/src/components/host-chip.tsx`                | Header chip: CPU, RAM, battery of termote's machine            |
+| `pwa/src/components/host-chip.tsx`                | Header chip: CPU, RAM, battery of Termote's machine            |
 | `pwa/src/components/host-sheet.tsx`               | Host sheet: scope, CPU/RAM lines, load, meters                 |
 | `pwa/src/components/sparkline.tsx`                | Inline SVG line of the last values, gaps for nulls             |
 | `pwa/src/hooks/use-host-stats.ts`                 | Polls `/api/mux/system` (10 s) while visible and on            |
@@ -451,7 +451,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/cloudflare.go`                            | `--cloudflare`/`--proxy-client-header` flags, Access probe     |
 | `server/release_tags.go`                          | Picks the newest published stable release (1.0 or later)       |
 | `server/cli_start.go`                             | `start`/`stop`/`restart`: options, service registration        |
-| `server/cli_allow_path.go`                        | `--allow-path` checks: deny lists, home, termote's dirs, git   |
+| `server/cli_allow_path.go`                        | `--allow-path` checks: deny lists, home, Termote's dirs, git   |
 | `server/cli_service*.go`                          | OS supervisor registration (systemd/launchd/Scheduled Task)    |
 | `server/cli_container.go`                         | `container up/down/logs/status`                                |
 | `server/cli_url.go`                               | `status --json`, `url` (deep link, open, copy, QR), Host line  |
@@ -461,7 +461,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/peer_user_listener.go`                    | Refuses connections from other local OS users (`peer_user_*`)  |
 | `server/local_socket*.go`                         | CLI ↔ native server over a Unix socket / named pipe            |
 | `server/bridge_socket.go`                         | Machine bridge socket, `bridgeAuth` (`authMachine`)            |
-| `server/cli_bridge.go`                            | `bridge`: the forced command another termote's key runs        |
+| `server/cli_bridge.go`                            | `bridge`: the forced command another Termote's key runs        |
 | `server/cli_machine.go`                           | `machine add/list/remove/status/import/whereami`               |
 | `server/machine_store.go`                         | `machines.json`: records, checks, atomic save                  |
 | `server/machine_ssh_args.go`                      | Every ssh/ssh-keygen argv, forced command, key line            |

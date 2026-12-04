@@ -81,7 +81,7 @@ Contrôlez à distance des outils CLI (Claude Code, Codex, OpenCode, n'importe q
 - **PWA** : Installable sur l'écran d'accueil, utilisable hors ligne
 - **Sessions persistantes** : tmux maintient les sessions actives
 - **Barre latérale repliable** : Interface desktop avec barre latérale de sessions activable
-- **Application desktop** (Windows, macOS, Linux ; pas encore signée) : Termote dans sa propre fenêtre, sans port web (`termote start --web=false`), avec des notifications natives et, sous Windows, un termote dans WSL comme cible — voir [Application desktop](https://termote.ohnice.app/installation/desktop/)
+- **Application desktop** (Windows, macOS, Linux ; pas encore signée) : Termote dans sa propre fenêtre, sans port web (`termote start --web=false`), avec des notifications natives et, sous Windows, un Termote dans WSL comme cible — voir [Application desktop](https://termote.ohnice.app/installation/desktop/)
 - **Mode plein écran** : Expérience terminal immersive
 - **Fonctionne comme un service** : `termote start` enregistre un service utilisateur (systemd, launchd, tâche planifiée) qui démarre à l'ouverture de session
 - **Persistance de la configuration** : `termote start` enregistre ses options, avec le mot de passe stocké chiffré
@@ -116,7 +116,7 @@ flowchart TB
         Keyboard["Clavier Virtuel"]
     end
 
-    subgraph Server["termote Server :7680"]
+    subgraph Server["Termote Server :7680"]
         Static["Static Files"]
         Stream["WebSocket du terminal /api/mux/stream"]
         API["REST API /api/mux/*"]
@@ -147,7 +147,7 @@ flowchart TB
     tmux --> Shell --> Tools
 ```
 
-termote diffuse lui-même le terminal (PTY sous Unix, ConPTY sous Windows) vers xterm.js dans la PWA ; il n'y a plus de processus terminal séparé vers lequel relayer. Le modèle complet de protection des requêtes est décrit dans [`docs/system-architecture.md`](docs/system-architecture.md).
+Termote diffuse lui-même le terminal (PTY sous Unix, ConPTY sous Windows) vers xterm.js dans la PWA ; il n'y a plus de processus terminal séparé vers lequel relayer. Le modèle complet de protection des requêtes est décrit dans [`docs/system-architecture.md`](docs/system-architecture.md).
 
 ## Démarrage Rapide
 
@@ -272,7 +272,7 @@ termote start --web=false                                # No TCP port: only the
 termote pair --role full --name Desktop --expires never  # A code for the app's sign-in page
 ```
 
-Elle n'est pas encore signée, donc macOS Gatekeeper et Windows SmartScreen avertissent à la première ouverture : vérifiez d'abord le fichier avec son `.sha256`, puis cliquez sur `Open Anyway` dans Réglages Système → Confidentialité et sécurité, ou sur `More info` → `Run anyway`. Sous Windows, elle atteint aussi un termote dans une distribution WSL (`Termote → Target → WSL: <distro>`). Détails sur [Application desktop](https://termote.ohnice.app/installation/desktop/).
+Elle n'est pas encore signée, donc macOS Gatekeeper et Windows SmartScreen avertissent à la première ouverture : vérifiez d'abord le fichier avec son `.sha256`, puis cliquez sur `Open Anyway` dans Réglages Système → Confidentialité et sécurité, ou sur `More info` → `Run anyway`. Sous Windows, elle atteint aussi un Termote dans une distribution WSL (`Termote → Target → WSL: <distro>`). Détails sur [Application desktop](https://termote.ohnice.app/installation/desktop/).
 
 ### Compiler depuis les sources
 
@@ -295,12 +295,12 @@ Il n'y a pas de mise à niveau depuis 0.x : 1.0 s'installe à un autre endroit e
 flowchart LR
     subgraph Container["Mode Conteneur"]
         direction TB
-        C1["Docker/Podman"] --> C2["termote :7680 (diffuse lui-même le terminal)"] --> C3["tmux / Herdr / Zellij"]
+        C1["Docker/Podman"] --> C2["Termote :7680 (diffuse lui-même le terminal)"] --> C3["tmux / Herdr / Zellij"]
     end
 
     subgraph Native["Mode Natif"]
         direction TB
-        N1["Système Hôte"] --> N2["termote :7680 (diffuse lui-même le terminal)"] --> N3["tmux/psmux, Herdr, Zellij ou herdr-core + Outils Hôte"]
+        N1["Système Hôte"] --> N2["Termote :7680 (diffuse lui-même le terminal)"] --> N3["tmux/psmux, Herdr, Zellij ou herdr-core + Outils Hôte"]
     end
 
     User["Utilisateur"] --> Container & Native
@@ -346,7 +346,7 @@ Utilise `tailscale serve` pour le HTTPS automatique (pas de gestion manuelle des
 termote start --tailscale myhost.ts.net                # Default port 443
 termote start --tailscale myhost.ts.net:8765           # Custom port
 termote container up --tailscale myhost.ts.net         # Container mode
-sudo tailscale set --operator=$USER                    # Linux, once: let termote run tailscale serve
+sudo tailscale set --operator=$USER                    # Linux, once: let Termote run tailscale serve
 ```
 
 Le mappage est appliqué à chaque démarrage du serveur. `stop`, `start --no-tailscale` et `uninstall` ne retirent que le mappage propre à Termote.
@@ -379,7 +379,7 @@ La barre d'outils virtuelle fournit : Tab, Esc, Ctrl, Shift, touches fléchées 
 ```
 termote/
 ├── Makefile                # Build/test/run commands
-├── Dockerfile              # Container image (termote + tmux + herdr + zellij)
+├── Dockerfile              # Container image (Termote + tmux + herdr + zellij)
 ├── docker-compose.yml      # Development from a checkout only
 ├── entrypoint.sh           # Container entrypoint
 ├── docs/                   # Documentation
@@ -449,12 +449,12 @@ pnpm --filter termote test:e2e:ui    # Run with UI debugger
 ### La session ne persiste pas
 
 - Vérifier tmux : `tmux ls`
-- termote s'attache avec `tmux new-session -A` (attach-or-create)
+- Termote s'attache avec `tmux new-session -A` (attach-or-create)
 
 ### Erreurs WebSocket
 
-- Vérifier les logs de termote : `termote container logs` (conteneur) ou `termote logs server` (natif)
-- Le WebSocket du terminal est `/api/mux/stream`, servi par termote lui-même : il n'y a pas de processus terminal séparé à vérifier
+- Vérifier les logs de Termote : `termote container logs` (conteneur) ou `termote logs server` (natif)
+- Le WebSocket du terminal est `/api/mux/stream`, servi par Termote lui-même : il n'y a pas de processus terminal séparé à vérifier
 
 ### Problèmes de clavier mobile
 

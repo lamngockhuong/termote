@@ -1,6 +1,6 @@
 ---
 title: Ứng dụng desktop
-description: "Termote trong cửa sổ riêng trên Windows, macOS và Linux: không cần cổng web, có thông báo của hệ điều hành, và trên Windows còn tới được termote chạy trong WSL."
+description: "Termote trong cửa sổ riêng trên Windows, macOS và Linux: không cần cổng web, có thông báo của hệ điều hành, và trên Windows còn tới được Termote chạy trong WSL."
 head:
   - tag: title
     content: "Ứng dụng desktop Termote cho Windows, macOS và Linux | Termote"
@@ -157,9 +157,9 @@ WSL trong menu của ứng dụng: `Termote → Target → WSL: <distro>`. Mục
 Mục **Termote → Web access** cho biết cổng web của server đang bật hay tắt, và sau khi hỏi bạn, nó bật hoặc tắt
 cổng bằng cách chạy `termote restart --web` hay `termote restart --web=false` trên đích. `restart` giữ nguyên
 service mà `termote start` đã cài, cùng `PATH` của shell bạn dùng, nên backend (Herdr, Zellij) và các công cụ
-trong terminal vẫn được tìm thấy. Với termote cũ hơn bản này, hãy chạy `termote update` trước. Khi cổng tắt:
+trong terminal vẫn được tìm thấy. Với Termote cũ hơn bản này, hãy chạy `termote update` trước. Khi cổng tắt:
 
-- termote không mở cổng TCP nào; chỉ CLI và ứng dụng desktop tới được server;
+- Termote không mở cổng TCP nào; chỉ CLI và ứng dụng desktop tới được server;
 - trình duyệt và điện thoại không vào được, còn `termote url` và các đường dẫn đăng nhập báo cổng web đang tắt;
 - `--web=false` bị từ chối khi cấu hình đã lưu còn LAN, Tailscale, Cloudflare hay header IP client của proxy:
   ứng dụng hiện thông báo đó và không đổi gì. Hãy tắt chúng trước (ví dụ `termote start --lan=false`).

@@ -37,7 +37,7 @@ const (
 
 	svgType = "image/svg+xml"
 	// svgPolicy is added to the page's own CSP for an SVG: opened directly,
-	// it runs no script and loads nothing under termote's origin.
+	// it runs no script and loads nothing under Termote's origin.
 	svgPolicy        = "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:"
 	lfsPointerPrefix = "version https://git-lfs.github.com/spec/v1"
 )

@@ -55,7 +55,7 @@ const zellijNoSession = "There is no active session!"
 
 // errZellijWindows refuses the Zellij backend on Windows, natively; the
 // container runs it on any host.
-var errZellijWindows = errors.New("zellij is not supported on Windows by termote yet; use --mux tmux (psmux) or herdr, or termote container up --mux zellij")
+var errZellijWindows = errors.New("zellij is not supported on Windows by Termote yet; use --mux tmux (psmux) or herdr, or termote container up --mux zellij")
 
 // errZellijNoSession: the session named is not running (or is EXITED).
 var errZellijNoSession = errors.New("zellij session not running")
@@ -601,7 +601,7 @@ func zellijCheckVersion(ctx context.Context) ([3]int, error) {
 	}
 	if !versionAtLeast(v, zellijMinVersion) {
 		zellijVersion.ok = false
-		return v, fmt.Errorf("zellij %d.%d.%d is too old: termote needs %d.%d.%d or later",
+		return v, fmt.Errorf("zellij %d.%d.%d is too old: Termote needs %d.%d.%d or later",
 			v[0], v[1], v[2], zellijMinVersion[0], zellijMinVersion[1], zellijMinVersion[2])
 	}
 	zellijVersion.key, zellijVersion.checked, zellijVersion.version, zellijVersion.ok = key, now, v, true

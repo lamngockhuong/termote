@@ -15,7 +15,7 @@ import (
 	"unicode"
 )
 
-// The machines another termote reaches over SSH (`termote machine add`) are
+// The machines another Termote reaches over SSH (`termote machine add`) are
 // kept in machines.json beside the config, 0600: the config's key="value"
 // lines hold no nested records. Only the CLI writes it; the server reads it
 // at start and on machines/reload. Neither the alias nor the paths ever
@@ -25,8 +25,8 @@ import (
 const maxMachines = 32
 
 // machineRecord is one machine: Alias is the ssh destination (a Host of
-// ~/.ssh/config or a host name, never an option), RemoteExe the termote
-// its key's forced command runs and SocketDir that termote's socket dir
+// ~/.ssh/config or a host name, never an option), RemoteExe the Termote
+// its key's forced command runs and SocketDir that Termote's socket dir
 // ("" for a Windows machine, whose bridge is a pipe).
 type machineRecord struct {
 	ID        string    `json:"id"`
@@ -122,7 +122,7 @@ func checkMachineRecord(m machineRecord) error {
 		return err
 	}
 	if err := validRemotePath(m.RemoteExe, m.RemoteOS); err != nil {
-		return fmt.Errorf("remote termote: %w", err)
+		return fmt.Errorf("remote Termote: %w", err)
 	}
 	if m.SocketDir != "" {
 		if err := validRemotePath(m.SocketDir, m.RemoteOS); err != nil {

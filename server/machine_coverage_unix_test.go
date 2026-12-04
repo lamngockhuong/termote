@@ -266,7 +266,7 @@ func TestCheckMachineHealthAnswers(t *testing.T) {
 
 // remoteInstallScript and remoteExeScript run under a real sh: the
 // installer gets the pinned version, a failed download fails the step, and
-// termote gets its arguments with its output on stderr.
+// Termote gets its arguments with its output on stderr.
 func TestRemoteScriptsRun(t *testing.T) {
 	requireUnixShell(t)
 	// Only the tools the scripts use: never a real curl.
@@ -304,7 +304,7 @@ func TestRemoteScriptsRun(t *testing.T) {
 		t.Errorf("no curl: %v %q", err, errOut)
 	}
 
-	// whereamiScript finds termote in ~/.local/bin: a current one answers,
+	// whereamiScript finds Termote in ~/.local/bin: a current one answers,
 	// an old one (unknown command) gets its path and version reported.
 	home := t.TempDir()
 	os.MkdirAll(filepath.Join(home, ".local", "bin"), 0o755)

@@ -13,7 +13,7 @@ import (
 
 // The tokens and cost of OpenCode sessions, from the user's own service
 // (never opencode.db), with the cost OpenCode itself recorded at the prices
-// of the user's provider: termote's price table is not used. Checked on
+// of the user's provider: Termote's price table is not used. Checked on
 // OpenCode 2.3.0:
 //
 //   - A session's tokens and cost (session.get) add up its own requests,

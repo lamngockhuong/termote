@@ -79,7 +79,7 @@
 - **PWA**: ホーム画面にインストール可能、オフライン対応
 - **永続セッション**: tmuxがセッションを維持
 - **折りたたみ可能なサイドバー**: トグル式セッションサイドバー付きデスクトップUI
-- **デスクトップアプリ**（Windows、macOS、Linux。コード署名はまだありません）: Webポートを必要としない専用ウィンドウでTermoteを開きます（`termote start --web=false`）。OSのネイティブ通知に対応し、WindowsではWSL内のtermoteも接続先にできます。詳しくは[デスクトップアプリ](https://termote.ohnice.app/installation/desktop/)
+- **デスクトップアプリ**（Windows、macOS、Linux。コード署名はまだありません）: Webポートを必要としない専用ウィンドウでTermoteを開きます（`termote start --web=false`）。OSのネイティブ通知に対応し、WindowsではWSL内のTermoteも接続先にできます。詳しくは[デスクトップアプリ](https://termote.ohnice.app/installation/desktop/)
 - **フルスクリーンモード**: 没入型ターミナル体験
 - **サービスとして動作**: `termote start`がログイン時に起動するユーザーサービス（systemd、launchd、スケジュールタスク）を登録
 - **設定の永続化**: `termote start`がオプションを保存し、パスワードは暗号化して保存
@@ -114,7 +114,7 @@ flowchart TB
         Keyboard["仮想キーボード"]
     end
 
-    subgraph Server["termote サーバー :7680"]
+    subgraph Server["Termote サーバー :7680"]
         Static["静的ファイル"]
         Stream["ターミナル WebSocket /api/mux/stream"]
         API["REST API /api/mux/*"]
@@ -145,7 +145,7 @@ flowchart TB
     tmux --> Shell --> Tools
 ```
 
-termoteはターミナル自体を（UnixではPTY、WindowsではConPTYで）PWA内のxterm.jsへストリーミングします。プロキシ先となる別のターミナルプロセスはありません。リクエストガードの全体像は[`docs/system-architecture.md`](docs/system-architecture.md)を参照してください。
+Termoteはターミナル自体を（UnixではPTY、WindowsではConPTYで）PWA内のxterm.jsへストリーミングします。プロキシ先となる別のターミナルプロセスはありません。リクエストガードの全体像は[`docs/system-architecture.md`](docs/system-architecture.md)を参照してください。
 
 ## クイックスタート
 
@@ -270,7 +270,7 @@ termote start --web=false                                # No TCP port: only the
 termote pair --role full --name Desktop --expires never  # A code for the app's sign-in page
 ```
 
-まだコード署名がないため、初回起動時にmacOSのGatekeeperとWindowsのSmartScreenが警告を出します。先にファイルを`.sha256`で確認してから、システム設定 → プライバシーとセキュリティで`Open Anyway`を、またはWindowsで`More info` → `Run anyway`をクリックしてください。WindowsではWSLディストリビューション内のtermoteにも接続できます（`Termote → Target → WSL: <distro>`）。詳しくは[デスクトップアプリ](https://termote.ohnice.app/installation/desktop/)を参照してください。
+まだコード署名がないため、初回起動時にmacOSのGatekeeperとWindowsのSmartScreenが警告を出します。先にファイルを`.sha256`で確認してから、システム設定 → プライバシーとセキュリティで`Open Anyway`を、またはWindowsで`More info` → `Run anyway`をクリックしてください。WindowsではWSLディストリビューション内のTermoteにも接続できます（`Termote → Target → WSL: <distro>`）。詳しくは[デスクトップアプリ](https://termote.ohnice.app/installation/desktop/)を参照してください。
 
 ### ソースからビルド
 
@@ -293,12 +293,12 @@ make build
 flowchart LR
     subgraph Container["コンテナモード"]
         direction TB
-        C1["Docker/Podman"] --> C2["termote :7680 (ターミナルを直接ストリーミング)"] --> C3["tmux / Herdr / Zellij"]
+        C1["Docker/Podman"] --> C2["Termote :7680 (ターミナルを直接ストリーミング)"] --> C3["tmux / Herdr / Zellij"]
     end
 
     subgraph Native["ネイティブモード"]
         direction TB
-        N1["ホストシステム"] --> N2["termote :7680 (ターミナルを直接ストリーミング)"] --> N3["tmux/psmux、Herdr、Zellij または herdr-core + ホストツール"]
+        N1["ホストシステム"] --> N2["Termote :7680 (ターミナルを直接ストリーミング)"] --> N3["tmux/psmux、Herdr、Zellij または herdr-core + ホストツール"]
     end
 
     User["ユーザー"] --> Container & Native
@@ -344,7 +344,7 @@ flowchart LR
 termote start --tailscale myhost.ts.net                # Default port 443
 termote start --tailscale myhost.ts.net:8765           # Custom port
 termote container up --tailscale myhost.ts.net         # Container mode
-sudo tailscale set --operator=$USER                    # Linux, once: let termote run tailscale serve
+sudo tailscale set --operator=$USER                    # Linux, once: let Termote run tailscale serve
 ```
 
 マッピングはサーバーが起動するたびに適用されます。`stop`、`start --no-tailscale`、`uninstall`はTermote自身のマッピングだけを削除します。
@@ -377,7 +377,7 @@ sudo tailscale set --operator=$USER                    # Linux, once: let termot
 ```
 termote/
 ├── Makefile                # Build/test/run commands
-├── Dockerfile              # Container image (termote + tmux + herdr + zellij)
+├── Dockerfile              # Container image (Termote + tmux + herdr + zellij)
 ├── docker-compose.yml      # Development from a checkout only
 ├── entrypoint.sh           # Container entrypoint
 ├── docs/                   # Documentation
@@ -447,12 +447,12 @@ pnpm --filter termote test:e2e:ui    # Run with UI debugger
 ### セッションが永続化されない
 
 - tmuxを確認: `tmux ls`
-- termoteは`tmux new-session -A`（attach-or-create）でアタッチします
+- Termoteは`tmux new-session -A`（attach-or-create）でアタッチします
 
 ### WebSocketエラー
 
-- termoteのログを確認: `termote container logs`（コンテナ）または`termote logs server`（ネイティブ）
-- ターミナルのWebSocketは`/api/mux/stream`で、termote自身が提供します。別途確認すべきターミナルプロセスはありません
+- Termoteのログを確認: `termote container logs`（コンテナ）または`termote logs server`（ネイティブ）
+- ターミナルのWebSocketは`/api/mux/stream`で、Termote自身が提供します。別途確認すべきターミナルプロセスはありません
 
 ### モバイルキーボードの問題
 

@@ -603,7 +603,7 @@ func TestZellijRenamePane(t *testing.T) {
 	}
 }
 
-// A Zellij pane's name is the one termote gave it while its title still is
+// A Zellij pane's name is the one Termote gave it while its title still is
 // that name; a listing read around the rename keeps it; a pane gone forgets
 // it.
 func TestZellijPaneNameFromTitle(t *testing.T) {

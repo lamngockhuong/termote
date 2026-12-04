@@ -60,9 +60,9 @@ ttyd, no `/terminal/` iframe).
 
 ### Network Binding
 
-- [ ] termote binds to `127.0.0.1` unless `--lan` (CLI sets `TERMOTE_BIND`; the binary's own default is `0.0.0.0`)
+- [ ] Termote binds to `127.0.0.1` unless `--lan` (CLI sets `TERMOTE_BIND`; the binary's own default is `0.0.0.0`)
 - [ ] Container: port published as `127.0.0.1:<port>:7680` unless `--lan`; Windows LAN only via netsh portproxy
-- [ ] No second listener: the terminal runs inside termote, nothing else binds a port
+- [ ] No second listener: the terminal runs inside Termote, nothing else binds a port
 
 ### `/api/mux/stream` (`stream.go`)
 
@@ -84,7 +84,7 @@ ttyd, no `/terminal/` iframe).
 - [ ] Closing a stream ends the whole process tree, within 5s + kill
 - [ ] Linux: `Pdeathsig: SIGKILL` on the child; the group (`Setsid` / `Setpgid`) is killed via `-pid`, only while the pid is not yet reaped
 - [ ] macOS: startup reaps only clients re-parented to PID 1 whose command line matches (`isTmuxAttachCmdline` exact, `isHerdrObserveCmdline` prefix)
-- [ ] Windows: child (never termote itself) in a `KILL_ON_JOB_CLOSE` Job Object; job terminated before `ClosePseudoConsole`
+- [ ] Windows: child (never Termote itself) in a `KILL_ON_JOB_CLOSE` Job Object; job terminated before `ClosePseudoConsole`
 - [ ] SIGTERM/SIGINT: `srv.Shutdown`, then the stream hub closes every stream and waits
 
 ### HTTP Server

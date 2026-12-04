@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-// What termote changes in herdr-core goes through labels, the way herdr-app
+// What Termote changes in herdr-core goes through labels, the way herdr-app
 // adopts a terminal (herdr-app defaults/AGENTS.md): a terminal started with
 // herdr.space and herdr.tab shows up in that space and tab, an id herdr-app
 // does not know becomes a new space or tab, a second terminal of a tab

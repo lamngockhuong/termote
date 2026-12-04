@@ -64,8 +64,8 @@ func TestGitRefusesRepoConfigOffDriveAtAnyRoot(t *testing.T) {
 }
 
 // A config include missing when the repository was checked, then written
-// by termote (a discard restores it from the index), is read by the next
-// git there: the check is not kept across termote's own write.
+// by Termote (a discard restores it from the index), is read by the next
+// git there: the check is not kept across Termote's own write.
 func TestRepoCheckForgottenAfterWrite(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("the temp dir stands in for a drive only off Windows")
@@ -88,7 +88,7 @@ func TestRepoCheckForgottenAfterWrite(t *testing.T) {
 	writeFile(t, filepath.Join(repo, "inc.cfg"), "[include]\n\tpath = //termote-test.invalid/s/x\n")
 	f.forgetRoot(repo)
 	if err := git(); !errors.Is(err, errDirNotAvailable) {
-		t.Fatalf("include written by termote: err = %v", err)
+		t.Fatalf("include written by Termote: err = %v", err)
 	}
 }
 
@@ -340,7 +340,7 @@ func TestGitfileOffDrive(t *testing.T) {
 }
 
 // On Windows the repository's core.excludesFile and core.attributesFile
-// are never opened by the git termote runs: its status lists a file such an
+// are never opened by the git Termote runs: its status lists a file such an
 // excludes file would hide.
 func TestGitIgnoresRepoExcludesFile(t *testing.T) {
 	repo := tempDirReal(t)

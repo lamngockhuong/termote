@@ -166,7 +166,7 @@ func (a *agentAPI) handleOverview(w http.ResponseWriter, r *http.Request) {
 	}
 	viewOnly := isViewOnly(r)
 	// A view-only client never gets an account's email, here or through
-	// another termote; through another termote a full one gets it only from
+	// another Termote; through another Termote a full one gets it only from
 	// a browser signed in there, as plan limits' paths take (planMaySee).
 	noEmail := viewOnly || !planMaySee(r)
 	// ?limits=1: the client shows plan limits, so the reads that are due

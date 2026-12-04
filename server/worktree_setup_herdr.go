@@ -13,7 +13,7 @@ import (
 )
 
 // On Herdr, the herdr-worktree-setup plugin may set worktrees up too: it
-// runs on every worktree.created. termote says so (in the form and at the
+// runs on every worktree.created. Termote says so (in the form and at the
 // head of each log) and never stops or changes it.
 
 const (
@@ -146,7 +146,7 @@ func (st *herdrPluginState) logLines() []string {
 	}
 	out := []string{"note: the Herdr plugin " + herdrSetupPluginID + " is on; it sets up every new worktree too"}
 	if st.RepoConfig {
-		out = append(out, "note: this repository has "+herdrRepoSetupFile+", so its commands may run twice (the plugin's and termote's)")
+		out = append(out, "note: this repository has "+herdrRepoSetupFile+", so its commands may run twice (the plugin's and Termote's)")
 	}
 	return out
 }

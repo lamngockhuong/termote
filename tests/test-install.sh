@@ -1,7 +1,7 @@
 #!/bin/bash
 # Tests for scripts/install.sh, run end to end against a fake curl that
 # serves the release list and release archives from a local directory, with a
-# fake termote binary that logs its calls.
+# fake Termote binary that logs its calls.
 # Usage: make test-install
 
 TEST_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -280,7 +280,7 @@ EOF
 # current, and the installed command runs.
 test_real_binary() {
     echo ""
-    echo "=== Real termote binary ==="
+    echo "=== Real Termote binary ==="
     if ! command -v go >/dev/null 2>&1; then
         echo "SKIP: go not installed"
         return

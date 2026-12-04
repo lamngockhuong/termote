@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-// errHerdrStarting answers a snapshot while termote starts herdr or herdr
+// errHerdrStarting answers a snapshot while Termote starts herdr or herdr
 // restores its session: the PWA keeps polling, and an empty snapshot now
 // would make it create a tab next to the workspaces being restored.
 var errHerdrStarting = errors.New("herdr is starting")
@@ -45,7 +45,7 @@ const (
 // herdr.
 var herdrStartServer = startHerdrServer
 
-// herdrServerProc is a herdr server termote started.
+// herdrServerProc is a herdr server Termote started.
 type herdrServerProc struct {
 	exited <-chan struct{} // closed when it exits
 	stop   func()          // kills it
@@ -68,7 +68,7 @@ type herdrStarter struct {
 	startedAt time.Time // when serve started: herdrStartGrace counts from it
 	nextTry   time.Time // no start before this, after a failed one
 	delay     time.Duration
-	lastStart time.Time // when the last herdr termote started answered
+	lastStart time.Time // when the last herdr Termote started answered
 	lastAudit string    // the last refused pipe audited, so polls do not repeat it
 }
 
@@ -92,7 +92,7 @@ func (s *herdrStarter) kick() {
 }
 
 // answered resets the backoff: herdr answers again, and has run for
-// herdrStableAfter if termote started it.
+// herdrStableAfter if Termote started it.
 func (s *herdrStarter) answered() {
 	s.mu.Lock()
 	if time.Since(s.lastStart) >= herdrStableAfter {
@@ -258,7 +258,7 @@ func (s *herdrStarter) observe(err error) {
 	}
 }
 
-// herdrServerEnv is the environment of a herdr server termote starts: the
+// herdrServerEnv is the environment of a herdr server Termote starts: the
 // terminals' (no TERMOTE_*), without herdr's own variables of a pane serve
 // may run in, and with the socket serve dials, so both use the same one.
 func herdrServerEnv(socket string) []string {
@@ -283,7 +283,7 @@ func herdrResolveBin(name string) (string, error) {
 		return "", err
 	}
 	if !herdrRunnable(p) {
-		return "", fmt.Errorf("%s is not an executable termote runs", p)
+		return "", fmt.Errorf("%s is not an executable Termote runs", p)
 	}
 	return p, nil
 }
@@ -306,7 +306,7 @@ func startHerdrServer(bin string, env []string, logPath string) (herdrServerProc
 		return herdrServerProc{}, err
 	}
 	defer f.Close()
-	fmt.Fprintf(f, "%s termote: starting %s server\n", time.Now().Format(time.RFC3339), bin)
+	fmt.Fprintf(f, "%s Termote: starting %s server\n", time.Now().Format(time.RFC3339), bin)
 	var cmd *exec.Cmd
 	for _, attr := range herdrServerSysProcAttrs() {
 		cmd = exec.Command(bin, "server")
@@ -324,7 +324,7 @@ func startHerdrServer(bin string, env []string, logPath string) (herdrServerProc
 	go func() {
 		err := cmd.Wait()
 		if lf, ferr := openHerdrLog(out); ferr == nil {
-			fmt.Fprintf(lf, "%s termote: herdr server exited: %v\n", time.Now().Format(time.RFC3339), exitStatus(err))
+			fmt.Fprintf(lf, "%s Termote: herdr server exited: %v\n", time.Now().Format(time.RFC3339), exitStatus(err))
 			lf.Close()
 		}
 		log.Printf("herdr autostart: herdr server exited: %v", exitStatus(err))

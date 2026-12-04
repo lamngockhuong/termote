@@ -685,7 +685,7 @@ func TestHcRealDocumentLayout(t *testing.T) {
 	})
 }
 
-// termote writes names and order into herdr-app's document on a real core:
+// Termote writes names and order into herdr-app's document on a real core:
 // the version it read is accepted, the fields it does not know stay.
 func TestHcRealDocumentWrite(t *testing.T) {
 	c := newHcRealCore(t)
@@ -753,7 +753,7 @@ func TestHcRealDocumentWrite(t *testing.T) {
 	}
 }
 
-// Typing opens an attach of its own that termote only writes to: a burst of
+// Typing opens an attach of its own that Termote only writes to: a burst of
 // output past its credit window must not hold the terminal's output back
 // from the other viewers while that attach stays open.
 func TestHcRealTypingDoesNotStallViewers(t *testing.T) {

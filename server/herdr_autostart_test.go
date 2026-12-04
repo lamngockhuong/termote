@@ -492,7 +492,7 @@ func TestStartHerdrServer(t *testing.T) {
 		t.Fatal("the helper did not exit")
 	}
 	b, _ := os.ReadFile(logPath)
-	for _, want := range []string{"termote: starting " + self + " server", "herdr-server [server]", "termote: herdr server exited: exit status 3"} {
+	for _, want := range []string{"Termote: starting " + self + " server", "herdr-server [server]", "Termote: herdr server exited: exit status 3"} {
 		if !bytes.Contains(b, []byte(want)) {
 			t.Errorf("log lacks %q:\n%s", want, b)
 		}

@@ -34,7 +34,7 @@ export type SignInRequest =
   | { username: string; password: string }
 
 // Why the app could not pair itself: it was signed out of a target it had
-// signed in to (only the user's press pairs it again), the target's termote
+// signed in to (only the user's press pairs it again), the target's Termote
 // is too old or refused (message: what it said), the code would be the
 // container's, a moment to wait (auto_wait) or no tries left in this launch
 // (auto_limit), the server's lists are full,
@@ -69,7 +69,7 @@ export function isSignInError(e: AutoSignInError): e is SignInError {
 
 export interface AutoSignInFailure {
   error: AutoSignInError
-  // What the target's termote said (auto_refused)
+  // What the target's Termote said (auto_refused)
   message?: string
   // The target's name
   target?: string

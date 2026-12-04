@@ -277,7 +277,7 @@ export interface Settings {
   showCost: boolean // overview, history: the estimated cost beside tokens
   planLimitsMode: PlanLimitsMode // every limit shown: used, left, or none
   planLimitsWindow: PlanLimitsWindow // the sidebar's chip: weekly or session
-  showHostChip: boolean // header: CPU, memory and battery of termote's machine
+  showHostChip: boolean // header: CPU, memory and battery of Termote's machine
   editorFontSize: number // desktop editor (CodeMirror): px, EDITOR_FONT_SIZES
   editorTabSize: EditorTabSize // desktop editor: columns of a tab, one indent
   editorWrap: boolean // Files/Changes on desktop: lines wrapped by default

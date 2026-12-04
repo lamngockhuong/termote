@@ -1,4 +1,4 @@
-# All-in-one: tmux, herdr or zellij + termote (serve mode, streams the terminal itself)
+# All-in-one: tmux, herdr or zellij + Termote (serve mode, streams the terminal itself)
 # Debian, not Alpine: entrypoint.sh needs bash and locales. Pinned by digest.
 FROM debian:stable-slim@sha256:a64d9dbf633e2a2503afac76be521dc25d9b5765150b30d31a3914d4ae969cab
 
@@ -27,7 +27,7 @@ RUN chmod 644 /etc/passwd /etc/group
 
 # Create directories. The container runs as the host uid, which cannot create
 # dirs in the root-owned home: .cache, .config and .local/state are open to it
-# (sticky, like /tmp) for termote's upload dir, the generated password's file
+# (sticky, like /tmp) for Termote's upload dir, the generated password's file
 # and the Web Push key, which it then creates 0700 for itself, so the password
 # never goes to the log.
 RUN mkdir -p /home/termote/.local/share/nano /home/termote/.local/state /home/termote/.cache /home/termote/.config && \
@@ -35,7 +35,7 @@ RUN mkdir -p /home/termote/.local/share/nano /home/termote/.local/state /home/te
     chmod 1777 /home/termote/.cache /home/termote/.config /home/termote/.local/state
 
 # herdr, the other terminal backend (TERMOTE_MUX=herdr). Pinned with the
-# checksum of each arch: termote speaks herdr's protocol of this release.
+# checksum of each arch: Termote speaks herdr's protocol of this release.
 # A builder without BuildKit leaves TARGETARCH empty; the image's own arch
 # picks the binary then.
 ARG TARGETARCH
@@ -70,7 +70,7 @@ RUN arch="${TARGETARCH:-$(dpkg --print-architecture)}" && \
     install -m 755 /tmp/zellij /usr/local/bin/zellij && rm -f /tmp/zellij /tmp/zellij.tar.gz && \
     zellij --version
 
-# The termote binary, built with the PWA embedded, for the image's arch:
+# The Termote binary, built with the PWA embedded, for the image's arch:
 # server/termote-linux-<arch> (`container up --build` in a checkout, CI, release)
 COPY server/termote-linux-* /tmp/
 RUN arch="${TARGETARCH:-$(dpkg --print-architecture)}" && \

@@ -515,7 +515,7 @@ Commands:
   logs [service]       View logs (server, all, follow, clean)
   link / unlink        Create or remove the 'termote' command in ~/.local/bin
   show-password        Show the saved username and passwords (native, container)
-  machine <cmd>        Machines this termote reaches over SSH: add <ssh alias>, list,
+  machine <cmd>        Machines this Termote reaches over SSH: add <ssh alias>, list,
                        remove <id|label>, status, import --herdr
   settings <cmd>       PWA settings an agent may propose: schema [--json] lists them,
                        propose <json|-> shows a change the user applies in the PWA
@@ -536,9 +536,9 @@ Commands:
   skills <cmd>         The orchestrator skill for Claude Code and Codex, embedded here:
                        install, uninstall [--agent claude|codex|all], status [--json]
   version              Show version
-  help agent           A guide for coding agents that install and run termote
+  help agent           A guide for coding agents that install and run Termote
   serve                Run the server in the foreground (what the service runs)
-  bridge               What another termote's key runs here over SSH (never by hand)
+  bridge               What another Termote's key runs here over SSH (never by hand)
   desktop-link         What the desktop app runs to reach this server (never by hand)
   statusline           What Claude Code's status line runs once the PWA turned it on
                        (never by hand; uninstall puts the original back)
@@ -569,7 +569,7 @@ Options of start (saved; a flag not given keeps its saved value):
                              a reverse proxy (repeatable; Linux and Windows)
   --remove-local-user <name> Stop serving that user's connections (repeatable)
   --allow-path <dir>         Offer a folder as a Place in Files (repeatable; not your
-                             home, ~/.ssh, ~/.gnupg, termote's own dirs or a .git)
+                             home, ~/.ssh, ~/.gnupg, Termote's own dirs or a .git)
   --remove-path <dir>        Remove an allowed folder (repeatable)
   --allow-herdr-no-auth      Allow herdr without auth
   --allow-hc-no-auth         Allow hc without auth
@@ -602,13 +602,13 @@ Options of pair (the code works once, for 5 minutes):
                              app reads it to pair itself)
 
 Options of machine add (asks to install a key that can only run 'termote bridge';
-on Linux and macOS, to install termote there when it is missing, or update it when older):
+on Linux and macOS, to install Termote there when it is missing, or update it when older):
   --label <name>             The name the app shows (default: the alias)
   --print-key                Print the key line to install yourself (a Windows machine)
-  --remote-exe <path>        termote's path on the machine, instead of finding it
+  --remote-exe <path>        Termote's path on the machine, instead of finding it
   --no-check                 Add it without checking that it answers
   --yes                      Install the key without asking, and on Linux and macOS install,
-                             start or update termote there to this release
+                             start or update Termote there to this release
 
 Options of agents (a <pane> is its id or a name only one pane has):
   list [--json]              Every agent with its workspace, status and directory (--json: the

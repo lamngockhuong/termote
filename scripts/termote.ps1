@@ -53,7 +53,7 @@ if (-not $stale) {
 }
 if ($stale) {
     if (Get-Command go -ErrorAction SilentlyContinue) {
-        Write-Host "[INFO] Building termote..." -ForegroundColor Green
+        Write-Host "[INFO] Building Termote..." -ForegroundColor Green
         if (Test-Path $pwaIndex) {
             $embed = Join-Path $api 'webui\dist'
             New-Item -ItemType Directory -Path $embed -Force | Out-Null
@@ -65,9 +65,9 @@ if ($stale) {
         try { & go build -ldflags="-s -w" -o termote-dev.exe . } finally { Pop-Location }
         if ($LASTEXITCODE -ne 0) { Stop-WithError "Build failed" }
     } elseif (Test-Path $bin) {
-        Write-Host "[WARN] Go not found; running the existing (older) termote build" -ForegroundColor Yellow
+        Write-Host "[WARN] Go not found; running the existing (older) Termote build" -ForegroundColor Yellow
     } else {
-        Stop-WithError "Go is required to build termote in a checkout: https://go.dev/dl/"
+        Stop-WithError "Go is required to build Termote in a checkout: https://go.dev/dl/"
     }
 }
 

@@ -73,11 +73,11 @@ func TestLinkErrors(t *testing.T) {
 		missing    bool
 		want       string
 	}{
-		{name: "server not running", mode: "fail", want: "the termote server is not running here"},
+		{name: "server not running", mode: "fail", want: "the Termote server is not running here"},
 		{name: "no greeting", mode: "nogreet", want: "termote desktop-link did not start"},
 		{name: "silent failure", mode: "quiet-fail", want: "termote desktop-link did not start"},
 		{name: "missing", argv: []string{filepath.Join(t.TempDir(), "no-termote")}, missing: true},
-		{name: "no command", argv: []string{}, missing: true, want: "no termote command"},
+		{name: "no command", argv: []string{}, missing: true, want: "no Termote command"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			argv := tc.argv
@@ -94,7 +94,7 @@ func TestLinkErrors(t *testing.T) {
 			if le.Missing != tc.missing || !strings.Contains(le.Message, tc.want) {
 				t.Fatalf("got %+v", le)
 			}
-			if tc.missing && !strings.HasPrefix(le.Error(), "termote is not installed: ") {
+			if tc.missing && !strings.HasPrefix(le.Error(), "Termote is not installed: ") {
 				t.Fatalf("Error() %q", le.Error())
 			}
 			if !tc.missing && le.Error() != le.Message {
@@ -215,7 +215,7 @@ func TestLinkKillsAProcessThatStays(t *testing.T) {
 	time.Sleep(300 * time.Millisecond)
 }
 
-// A termote without desktop-link prints its help on stdout, then refuses:
+// A Termote without desktop-link prints its help on stdout, then refuses:
 // the link names it as too old, with its version, and lets it end.
 func TestLinkOldTermote(t *testing.T) {
 	link := NewLink(fakeLinkArgv(t), fakeLinkEnvFor("old"))
@@ -228,7 +228,7 @@ func TestLinkOldTermote(t *testing.T) {
 	if !strings.Contains(le.Error(), "2.37.0 is older than 2.38.0") {
 		t.Fatalf("Error() %q", le.Error())
 	}
-	// A newer termote whose link did not start is not called old (its
+	// A newer Termote whose link did not start is not called old (its
 	// stderr may come after the kill, so the message is not checked).
 	link2 := NewLink(fakeLinkArgv(t), fakeLinkEnvFor("old-newer"))
 	defer link2.Close()

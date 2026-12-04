@@ -12,33 +12,33 @@ import (
 	"unicode/utf16"
 )
 
-// A target is the termote the app talks to: the one on this computer, or on
+// A target is the Termote the app talks to: the one on this computer, or on
 // Windows the one inside a WSL distro, reached through wsl.exe. The choice
 // and each target's cookies are kept apart in the app's config dir.
 
-// LocalTarget is the id of this computer's termote.
+// LocalTarget is the id of this computer's Termote.
 const LocalTarget = "local"
 
-// Target is one termote the app can reach.
+// Target is one Termote the app can reach.
 type Target struct {
 	ID     string // LocalTarget or "wsl:<distro>"
 	Label  string
 	Distro string // the WSL distro, "" for this computer
-	// bin is the termote of this computer (Command finds it when "").
+	// bin is the Termote of this computer (Command finds it when "").
 	bin string
 }
 
-// WSLTarget is the target of termote inside distro.
+// WSLTarget is the target of Termote inside distro.
 func WSLTarget(distro string) Target {
 	return Target{ID: "wsl:" + distro, Label: "WSL: " + distro, Distro: distro}
 }
 
-// NativeTarget is this computer's termote, run as bin ("" finds it).
+// NativeTarget is this computer's Termote, run as bin ("" finds it).
 func NativeTarget(bin string) Target {
 	return Target{ID: LocalTarget, Label: "This computer", bin: bin}
 }
 
-// Command is the argv that runs termote with args on the target. Inside
+// Command is the argv that runs Termote with args on the target. Inside
 // WSL a login shell runs it, so ~/.local/bin and Homebrew are on its PATH;
 // the arguments go to it as "$@", never through the shell's parsing.
 func (t Target) Command(args ...string) []string {
@@ -52,7 +52,7 @@ func (t Target) Command(args ...string) []string {
 	return append([]string{bin}, args...)
 }
 
-// findTermote is this computer's termote: the command on PATH, else where
+// findTermote is this computer's Termote: the command on PATH, else where
 // the installer or Homebrew puts it (an app started from a desktop menu may
 // not have the user's shell PATH), else "termote" (the start then fails as
 // not installed).

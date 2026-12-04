@@ -10,13 +10,13 @@ import (
 	"time"
 )
 
-// fakeCLI answers status and restart as a termote whose web port is web.
+// fakeCLI answers status and restart as a Termote whose web port is web.
 type fakeCLI struct {
 	web      bool
 	running  bool
 	starts   []string // the restarts run
 	refuse   string   // a restart --web=false refusal
-	old      bool     // a termote before restart --web
+	old      bool     // a Termote before restart --web
 	noReturn bool     // the server does not come back after a restart
 	failBack bool     // starting it again fails
 	statusOK bool     // status answers nothing
@@ -168,7 +168,7 @@ func TestRunCommand(t *testing.T) {
 	}
 }
 
-// A termote without restart --web is told to update; nothing else runs.
+// A Termote without restart --web is told to update; nothing else runs.
 func TestWebToggleOldServer(t *testing.T) {
 	f := &fakeCLI{running: true, web: true, old: true}
 	if err := newToggle(f).Set(context.Background(), false); !errors.Is(err, errOldServer) || len(f.starts) != 1 || !f.web {

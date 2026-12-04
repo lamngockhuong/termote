@@ -58,9 +58,9 @@ var errGrantOutsideWorktree = &codedError{"grant_outside_worktree",
 	"the job's agent works outside the job's worktree: a grant to edit files covers only the worktree", http.StatusConflict}
 
 // canGrant: r comes from a browser signed in with the password or as a full
-// paired device, here or on another termote that forwards it over the
+// paired device, here or on another Termote that forwards it over the
 // bridge (its full client could type the same in a terminal of this
-// machine). Never the CLI (the local socket, or another termote's), Basic
+// machine). Never the CLI (the local socket, or another Termote's), Basic
 // auth or a server without sign-in, here or there: a change it guards is the
 // user's own say, given where the user reads it. It is not a wall against a
 // process of the same OS user, which can read the password anyway.
@@ -83,7 +83,7 @@ func canGrant(r *http.Request) bool {
 
 // canGrantJob is canGrant for the job ledger: a grant to answer dialogs and
 // a finish's confirm are given from this server's own PWA only, never
-// through another termote (machineForbiddenPath refuses the routes first;
+// through another Termote (machineForbiddenPath refuses the routes first;
 // this holds without it).
 func canGrantJob(r *http.Request) bool {
 	a, _ := authFrom(r.Context())

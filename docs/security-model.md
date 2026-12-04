@@ -91,7 +91,7 @@ what Termote can reach, run it as another user with less access.
   host's namespace and is checked.
 - **Machines added to this Termote.** Whoever controls this Termote controls every machine added with
   `termote machine add`, with the role they have here. The key installed on each machine runs only
-  `termote bridge` (forced command, `restrict`) and signs in there as another termote, never as its CLI:
+  `termote bridge` (forced command, `restrict`) and signs in there as another Termote, never as its CLI:
   it cannot pair, revoke, sign in or out or subscribe to Web Push there. A full device here can still
   type into that machine's terminals.
 - **Plain HTTP.** Without HTTPS (Tailscale, a Cloudflare Tunnel, or a proxy with a certificate), the

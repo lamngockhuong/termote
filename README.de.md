@@ -81,7 +81,7 @@ CLI-Tools (Claude Code, Codex, OpenCode, jedes Terminal) per PWA von Mobilgerät
 - **PWA**: Auf dem Homescreen installierbar, offline-fähig
 - **Persistente Sessions**: tmux hält Sessions am Leben
 - **Einklappbare Seitenleiste**: Desktop-Oberfläche mit ein-/ausschaltbarer Session-Seitenleiste
-- **Desktop-App** (Windows, macOS, Linux; noch nicht codesigniert): Termote in einem eigenen Fenster, das keinen Web-Port braucht (`termote start --web=false`), mit nativen Benachrichtigungen und unter Windows einem termote in WSL als Ziel — siehe [Desktop-App](https://termote.ohnice.app/installation/desktop/)
+- **Desktop-App** (Windows, macOS, Linux; noch nicht codesigniert): Termote in einem eigenen Fenster, das keinen Web-Port braucht (`termote start --web=false`), mit nativen Benachrichtigungen und unter Windows einem Termote in WSL als Ziel — siehe [Desktop-App](https://termote.ohnice.app/installation/desktop/)
 - **Vollbildmodus**: Immersives Terminal-Erlebnis
 - **Läuft als Dienst**: `termote start` registriert einen Benutzerdienst (systemd, launchd, geplante Aufgabe), der bei der Anmeldung startet
 - **Konfigurationsspeicherung**: `termote start` speichert seine Optionen, das Passwort wird verschlüsselt abgelegt
@@ -116,7 +116,7 @@ flowchart TB
         Keyboard["Virtuelle Tastatur"]
     end
 
-    subgraph Server["termote Server :7680"]
+    subgraph Server["Termote Server :7680"]
         Static["Statische Dateien"]
         Stream["Terminal-WebSocket /api/mux/stream"]
         API["REST API /api/mux/*"]
@@ -147,7 +147,7 @@ flowchart TB
     tmux --> Shell --> Tools
 ```
 
-termote streamt das Terminal selbst (PTY unter Unix, ConPTY unter Windows) an xterm.js in der PWA; einen separaten Terminalprozess, an den weitergeleitet werden müsste, gibt es nicht mehr. Das vollständige Schutzmodell für Anfragen beschreibt [`docs/system-architecture.md`](docs/system-architecture.md).
+Termote streamt das Terminal selbst (PTY unter Unix, ConPTY unter Windows) an xterm.js in der PWA; einen separaten Terminalprozess, an den weitergeleitet werden müsste, gibt es nicht mehr. Das vollständige Schutzmodell für Anfragen beschreibt [`docs/system-architecture.md`](docs/system-architecture.md).
 
 ## Schnellstart
 
@@ -272,7 +272,7 @@ termote start --web=false                                # No TCP port: only the
 termote pair --role full --name Desktop --expires never  # A code for the app's sign-in page
 ```
 
-Sie ist noch nicht codesigniert, daher warnen macOS Gatekeeper und Windows SmartScreen beim ersten Öffnen: Prüfen Sie die Datei zuerst mit ihrer `.sha256`, dann klicken Sie in Systemeinstellungen → Datenschutz & Sicherheit auf `Open Anyway` bzw. auf `More info` → `Run anyway`. Unter Windows erreicht sie auch ein termote in einer WSL-Distribution (`Termote → Target → WSL: <distro>`). Details unter [Desktop-App](https://termote.ohnice.app/installation/desktop/).
+Sie ist noch nicht codesigniert, daher warnen macOS Gatekeeper und Windows SmartScreen beim ersten Öffnen: Prüfen Sie die Datei zuerst mit ihrer `.sha256`, dann klicken Sie in Systemeinstellungen → Datenschutz & Sicherheit auf `Open Anyway` bzw. auf `More info` → `Run anyway`. Unter Windows erreicht sie auch ein Termote in einer WSL-Distribution (`Termote → Target → WSL: <distro>`). Details unter [Desktop-App](https://termote.ohnice.app/installation/desktop/).
 
 ### Aus dem Quellcode bauen
 
@@ -295,12 +295,12 @@ Ein Upgrade von 0.x gibt es nicht: 1.0 wird an einem neuen Ort installiert und l
 flowchart LR
     subgraph Container["Container-Modus"]
         direction TB
-        C1["Docker/Podman"] --> C2["termote :7680 (streamt das Terminal selbst)"] --> C3["tmux / Herdr / Zellij"]
+        C1["Docker/Podman"] --> C2["Termote :7680 (streamt das Terminal selbst)"] --> C3["tmux / Herdr / Zellij"]
     end
 
     subgraph Native["Native-Modus"]
         direction TB
-        N1["Hostsystem"] --> N2["termote :7680 (streamt das Terminal selbst)"] --> N3["tmux/psmux, Herdr, Zellij oder herdr-core + Host-Tools"]
+        N1["Hostsystem"] --> N2["Termote :7680 (streamt das Terminal selbst)"] --> N3["tmux/psmux, Herdr, Zellij oder herdr-core + Host-Tools"]
     end
 
     User["Benutzer"] --> Container & Native
@@ -346,7 +346,7 @@ Nutzt `tailscale serve` für automatisches HTTPS (keine manuelle Zertifikatsverw
 termote start --tailscale myhost.ts.net                # Default port 443
 termote start --tailscale myhost.ts.net:8765           # Custom port
 termote container up --tailscale myhost.ts.net         # Container mode
-sudo tailscale set --operator=$USER                    # Linux, once: let termote run tailscale serve
+sudo tailscale set --operator=$USER                    # Linux, once: let Termote run tailscale serve
 ```
 
 Die Zuordnung wird bei jedem Start des Servers angewendet. `stop`, `start --no-tailscale` und `uninstall` entfernen nur die eigene Zuordnung von Termote.
@@ -379,7 +379,7 @@ Die virtuelle Toolbar bietet: Tab, Esc, Ctrl, Shift, Pfeiltasten und gängige Ta
 ```
 termote/
 ├── Makefile                # Build/test/run commands
-├── Dockerfile              # Container image (termote + tmux + herdr + zellij)
+├── Dockerfile              # Container image (Termote + tmux + herdr + zellij)
 ├── docker-compose.yml      # Development from a checkout only
 ├── entrypoint.sh           # Container entrypoint
 ├── docs/                   # Documentation
@@ -449,12 +449,12 @@ pnpm --filter termote test:e2e:ui    # Run with UI debugger
 ### Session bleibt nicht erhalten
 
 - tmux prüfen: `tmux ls`
-- termote verbindet sich über `tmux new-session -A` (attach-or-create)
+- Termote verbindet sich über `tmux new-session -A` (attach-or-create)
 
 ### WebSocket-Fehler
 
 - termote-Logs prüfen: `termote container logs` (Container) oder `termote logs server` (nativ)
-- Der Terminal-WebSocket ist `/api/mux/stream` und wird von termote selbst bereitgestellt – einen separaten Terminalprozess zum Prüfen gibt es nicht
+- Der Terminal-WebSocket ist `/api/mux/stream` und wird von Termote selbst bereitgestellt – einen separaten Terminalprozess zum Prüfen gibt es nicht
 
 ### Probleme mit der mobilen Tastatur
 

@@ -19,7 +19,7 @@ import (
 // listens there. While a server is gone and its .port file stays, another
 // user on the machine can listen on that port and be taken for it: the
 // sessions it lists, and every key the user types into them, would be its.
-// So before termote runs psmux, every port psmux has recorded must be free or
+// So before Termote runs psmux, every port psmux has recorded must be free or
 // held by the current user (or SYSTEM), and the listeners must be readable:
 // while they cannot be, psmux does not run.
 

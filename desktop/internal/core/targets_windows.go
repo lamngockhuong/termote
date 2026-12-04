@@ -13,7 +13,7 @@ import (
 // lxssKey holds a subkey per WSL distro of this user, with its name.
 const lxssKey = `Software\Microsoft\Windows\CurrentVersion\Lxss`
 
-// ListTargets is this computer's termote, then one per WSL distro.
+// ListTargets is this computer's Termote, then one per WSL distro.
 func ListTargets(bin string) []Target {
 	out := []Target{NativeTarget(bin)}
 	for _, d := range wslDistros() {

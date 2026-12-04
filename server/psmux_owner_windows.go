@@ -16,7 +16,7 @@ func psmuxPortOwner(port int) (listenerOwner, error) {
 }
 
 // psmuxDataDir is where psmux keeps its .port files, found as psmux finds it
-// (src/paths.rs): PSMUX_DATA_DIR when set, which psmux run by termote
+// (src/paths.rs): PSMUX_DATA_DIR when set, which psmux run by Termote
 // inherits, else .psmux in the profile directory of the process's user. A
 // profile directory that cannot be read is an error, never "no dir": psmux
 // may still find one, and its ports would then go unchecked.

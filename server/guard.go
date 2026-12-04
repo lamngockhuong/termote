@@ -117,7 +117,7 @@ func (l *rateLimitedLog) printf(format string, a ...any) {
 // hostGuard rejects requests whose Host header is not in the allowlist, which
 // blocks DNS rebinding from a malicious page. The command that allows a host
 // goes to the server log only: a rebinding page reaches this answer from the
-// victim's own browser, and must not get termote to show the victim the
+// victim's own browser, and must not get Termote to show the victim the
 // command that lets it in.
 func hostGuard(allowed hostAllowlist, next http.Handler) http.Handler {
 	rejects := &rateLimitedLog{every: rejectLogEvery}

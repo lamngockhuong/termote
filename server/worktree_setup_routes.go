@@ -98,8 +98,8 @@ func (a *worktreeSetupAPI) readGuard(w http.ResponseWriter, r *http.Request) boo
 }
 
 // changeGuard: a change from a full browser that may give a grant, here or
-// signed in on another termote that forwards it (canGrant); never the local
-// socket, Basic auth, a server without sign-in or another termote's CLI.
+// signed in on another Termote that forwards it (canGrant); never the local
+// socket, Basic auth, a server without sign-in or another Termote's CLI.
 func (a *worktreeSetupAPI) changeGuard(w http.ResponseWriter, r *http.Request) bool {
 	if !requireWriteRole(w, r) {
 		return false

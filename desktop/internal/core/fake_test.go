@@ -47,7 +47,7 @@ func runFakeLink(mode string) {
 	switch mode {
 	case "fail":
 		fmt.Fprintln(os.Stderr, "")
-		fmt.Fprintln(os.Stderr, "[ERROR] the termote server is not running here: dial unix: no such file")
+		fmt.Fprintln(os.Stderr, "[ERROR] the Termote server is not running here: dial unix: no such file")
 		os.Exit(1)
 	case "nogreet":
 		fmt.Println("hello")
@@ -55,7 +55,7 @@ func runFakeLink(mode string) {
 	case "quiet-fail":
 		os.Exit(3)
 	case "old", "old-newer":
-		// A termote without desktop-link: its whole help on stdout (about
+		// A Termote without desktop-link: its whole help on stdout (about
 		// 11 KB, more than a Windows pipe holds), then the refusal on
 		// stderr, as server/cli.go does.
 		v := map[string]string{"old": "2.37.0", "old-newer": "2.39.0"}[mode]

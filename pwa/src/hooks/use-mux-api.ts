@@ -29,7 +29,7 @@ export interface MuxProcess {
 }
 
 // A metadata token a Herdr plugin or tool reported for a pane or workspace:
-// plain text from outside termote, cleaned and capped by the server, never
+// plain text from outside Termote, cleaned and capped by the server, never
 // sent to a view-only client.
 export interface MuxMetaToken {
   key: string
@@ -579,7 +579,7 @@ export async function fetchOverview(
   return res.json()
 }
 
-// The machine running termote (GET /api/mux/system). scope: whose numbers
+// The machine running Termote (GET /api/mux/system). scope: whose numbers
 // they are ('wsl': the WSL VM's, 'container': the container's). A value the
 // OS does not give is null. Bytes are bytes; percents 0 to 100.
 export type HostScope = 'host' | 'wsl' | 'container'
@@ -1015,7 +1015,7 @@ export async function removeWorktree(
 }
 
 // The worktree setup of a repository (/api/mux/worktree-setup*): files
-// copied from the main checkout into a worktree termote makes, symlinks made
+// copied from the main checkout into a worktree Termote makes, symlinks made
 // there, commands run there after it is made and before it is removed.
 // Minutes for the timeouts, as the server keeps them.
 export interface WorktreeSetupConfig {

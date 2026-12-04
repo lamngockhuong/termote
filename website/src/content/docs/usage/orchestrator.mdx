@@ -34,7 +34,7 @@ Pick one of the two ways, not both: with both, the agent sees the skill twice.
 ```bash
 termote skills install                 # for Claude Code and Codex, where each is set up
 termote skills install --agent claude  # or only one of them
-termote skills status                  # installed, and does it match this termote?
+termote skills status                  # installed, and does it match this Termote?
 termote skills uninstall
 ```
 
@@ -44,7 +44,7 @@ directory exists. A folder of that name you made yourself is left alone. After `
 Termote tells you when the installed skill is from another version; run `termote skills install`
 again. `termote skills status` compares the installed file with the one in the binary too, so a
 skill left from an earlier build of the same version is reported as out of date; `--json` gives the
-SHA-256 of the skill this termote carries (`sha256`) and of each installed one.
+SHA-256 of the skill this Termote carries (`sha256`) and of each installed one.
 
 **As a plugin**, from the small `termote-plugins` marketplace (it never downloads the Termote
 repository):
@@ -62,7 +62,7 @@ codex plugin add termote@termote
 The first block is for Claude Code, the second for Codex. The
 [termote-plugins](https://github.com/lamngockhuong/termote-plugins) repository is generated from
 Termote at each stable release, so the plugin carries the skill of the newest release; the skill
-needs Termote running natively, and says when this termote is too old for it. `termote skills status`
+needs Termote running natively, and says when this Termote is too old for it. `termote skills status`
 notes when the plugin is installed too, and `termote skills install` warns about it.
 
 ## Set up the orchestrator
@@ -414,7 +414,7 @@ when one check fails:
 
 When the worktree's workspace has other tabs, the command is refused and names them. Termote offers
 to close a tab only when every pane in it is a shell waiting at an empty prompt; a tab that runs a
-program or an agent, or whose prompt holds a typed command (or one termote cannot read as empty, such
+program or an agent, or whose prompt holds a typed command (or one Termote cannot read as empty, such
 as a prompt that starts with its mark), refuses the cleanup and is yours to close. The orchestrator
 asks you about the tabs it named and, with your yes, runs the command again with exactly those:
 
@@ -438,7 +438,7 @@ paired device can confirm; the orchestrator's own command has no way to skip the
 Files git ignores in the worktree (local databases, `node_modules`, build output) are removed with
 it. The branch is deleted only when a merged pull request of the job has the worktree's head;
 otherwise it stays and the command says why. A remove that fails after the tab closed says so; the
-same command run again removes the rest. On psmux and herdr-core termote cannot tell which pane the
+same command run again removes the rest. On psmux and herdr-core Termote cannot tell which pane the
 command runs in, so it refuses: close the tab and remove the worktree in the PWA.
 
 Termote also removes finished jobs on its own: one not changed for 30 days goes at the next change

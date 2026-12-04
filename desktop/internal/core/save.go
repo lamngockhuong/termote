@@ -114,7 +114,7 @@ func (p *Proxy) serveSave(w http.ResponseWriter, r *http.Request) {
 		}
 		res, err := b.do(req)
 		if err != nil {
-			writeJSONCode(w, http.StatusBadGateway, "desktop_unreachable", "the termote server cannot be reached")
+			writeJSONCode(w, http.StatusBadGateway, "desktop_unreachable", "the Termote server cannot be reached")
 			return
 		}
 		defer res.Body.Close()

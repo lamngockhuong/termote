@@ -211,7 +211,7 @@ func TestHcRefusedCallsNeverReachTheCore(t *testing.T) {
 }
 
 // The params types are the allowlist: only these methods exist, and the
-// free-form ones (labels, run) marshal only the fields termote may send.
+// free-form ones (labels, run) marshal only the fields Termote may send.
 func TestHcAllowlist(t *testing.T) {
 	allowed := map[string]bool{
 		"server.status": true, "terminal.list": true, "terminal.get": true, "terminal.run": true,

@@ -238,13 +238,13 @@ func pairText(ctx context.Context, run Runner, b *Backend) (string, signinAnswer
 	return codes[0], signinAnswer{}, true
 }
 
-// flagRefused reports the CLI refusing --json: a termote without it.
+// flagRefused reports the CLI refusing --json: a Termote without it.
 func flagRefused(err error) bool {
 	var ce *CommandError
 	return errors.As(err, &ce) && strings.Contains(ce.Message, "flag provided but not defined: -json")
 }
 
-// pairRefusal is why the pair command failed: a termote too old for
+// pairRefusal is why the pair command failed: a Termote too old for
 // --json, too many codes waiting, else the CLI's first line, cleaned.
 func pairRefusal(err error) signinAnswer {
 	var ce *CommandError

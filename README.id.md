@@ -81,7 +81,7 @@ Kendalikan alat CLI (Claude Code, Codex, OpenCode, terminal apa pun) dari jarak 
 - **PWA**: Dapat dipasang di homescreen, tersedia offline
 - **Session persisten**: tmux menjaga session tetap hidup
 - **Sidebar dapat dilipat**: UI desktop dengan sidebar session yang bisa ditampilkan/disembunyikan
-- **Aplikasi desktop** (Windows, macOS, Linux; belum ditandatangani): Termote di jendelanya sendiri tanpa port web (`termote start --web=false`), dengan notifikasi native, dan di Windows termote di dalam WSL sebagai target — lihat [Aplikasi desktop](https://termote.ohnice.app/installation/desktop/)
+- **Aplikasi desktop** (Windows, macOS, Linux; belum ditandatangani): Termote di jendelanya sendiri tanpa port web (`termote start --web=false`), dengan notifikasi native, dan di Windows Termote di dalam WSL sebagai target — lihat [Aplikasi desktop](https://termote.ohnice.app/installation/desktop/)
 - **Mode layar penuh**: Pengalaman terminal secara layar penuh
 - **Berjalan sebagai service**: `termote start` mendaftarkan service pengguna (systemd, launchd, Scheduled Task) yang berjalan saat login
 - **Penyimpanan konfigurasi**: `termote start` menyimpan opsinya, dengan password tersimpan terenkripsi
@@ -116,7 +116,7 @@ flowchart TB
         Keyboard["Keyboard Virtual"]
     end
 
-    subgraph Server["termote Server :7680"]
+    subgraph Server["Termote Server :7680"]
         Static["Static Files"]
         Stream["WebSocket terminal /api/mux/stream"]
         API["REST API /api/mux/*"]
@@ -147,7 +147,7 @@ flowchart TB
     tmux --> Shell --> Tools
 ```
 
-termote mengalirkan terminal sendiri (PTY di Unix, ConPTY di Windows) ke xterm.js di PWA; tidak ada lagi proses terminal terpisah yang perlu di-proxy. Model lengkap penjagaan request ada di [`docs/system-architecture.md`](docs/system-architecture.md).
+Termote mengalirkan terminal sendiri (PTY di Unix, ConPTY di Windows) ke xterm.js di PWA; tidak ada lagi proses terminal terpisah yang perlu di-proxy. Model lengkap penjagaan request ada di [`docs/system-architecture.md`](docs/system-architecture.md).
 
 ## Mulai Cepat
 
@@ -272,7 +272,7 @@ termote start --web=false                                # No TCP port: only the
 termote pair --role full --name Desktop --expires never  # A code for the app's sign-in page
 ```
 
-Aplikasi ini belum ditandatangani, jadi macOS Gatekeeper dan Windows SmartScreen memberi peringatan saat pertama kali dibuka: periksa dulu file dengan `.sha256`-nya, lalu klik `Open Anyway` di `System Settings → Privacy & Security`, atau `More info` → `Run anyway`. Di Windows, aplikasi ini juga bisa menjangkau termote di dalam distro WSL (`Termote → Target → WSL: <distro>`). Detailnya di [Aplikasi desktop](https://termote.ohnice.app/installation/desktop/).
+Aplikasi ini belum ditandatangani, jadi macOS Gatekeeper dan Windows SmartScreen memberi peringatan saat pertama kali dibuka: periksa dulu file dengan `.sha256`-nya, lalu klik `Open Anyway` di `System Settings → Privacy & Security`, atau `More info` → `Run anyway`. Di Windows, aplikasi ini juga bisa menjangkau Termote di dalam distro WSL (`Termote → Target → WSL: <distro>`). Detailnya di [Aplikasi desktop](https://termote.ohnice.app/installation/desktop/).
 
 ### Build dari source
 
@@ -295,12 +295,12 @@ Tidak ada upgrade dari 0.x: 1.0 terpasang di lokasi baru dan tidak membaca konfi
 flowchart LR
     subgraph Container["Mode Container"]
         direction TB
-        C1["Docker/Podman"] --> C2["termote :7680 (mengalirkan terminal sendiri)"] --> C3["tmux / Herdr / Zellij"]
+        C1["Docker/Podman"] --> C2["Termote :7680 (mengalirkan terminal sendiri)"] --> C3["tmux / Herdr / Zellij"]
     end
 
     subgraph Native["Mode Native"]
         direction TB
-        N1["Sistem Host"] --> N2["termote :7680 (mengalirkan terminal sendiri)"] --> N3["tmux/psmux, Herdr, Zellij atau herdr-core + Alat Host"]
+        N1["Sistem Host"] --> N2["Termote :7680 (mengalirkan terminal sendiri)"] --> N3["tmux/psmux, Herdr, Zellij atau herdr-core + Alat Host"]
     end
 
     User["Pengguna"] --> Container & Native
@@ -346,7 +346,7 @@ Menggunakan `tailscale serve` untuk HTTPS otomatis (tanpa mengelola sertifikat s
 termote start --tailscale myhost.ts.net                # Default port 443
 termote start --tailscale myhost.ts.net:8765           # Custom port
 termote container up --tailscale myhost.ts.net         # Container mode
-sudo tailscale set --operator=$USER                    # Linux, once: let termote run tailscale serve
+sudo tailscale set --operator=$USER                    # Linux, once: let Termote run tailscale serve
 ```
 
 Pemetaan diterapkan setiap kali server dijalankan. `stop`, `start --no-tailscale` dan `uninstall` hanya menghapus pemetaan milik Termote sendiri.
@@ -379,7 +379,7 @@ Toolbar virtual menyediakan: Tab, Esc, Ctrl, Shift, tombol panah, dan kombinasi 
 ```
 termote/
 ├── Makefile                # Build/test/run commands
-├── Dockerfile              # Container image (termote + tmux + herdr + zellij)
+├── Dockerfile              # Container image (Termote + tmux + herdr + zellij)
 ├── docker-compose.yml      # Development from a checkout only
 ├── entrypoint.sh           # Container entrypoint
 ├── docs/                   # Documentation
@@ -449,12 +449,12 @@ pnpm --filter termote test:e2e:ui    # Run with UI debugger
 ### Session tidak tersimpan
 
 - Periksa tmux: `tmux ls`
-- termote melakukan attach dengan `tmux new-session -A` (attach-or-create)
+- Termote melakukan attach dengan `tmux new-session -A` (attach-or-create)
 
 ### Error WebSocket
 
-- Periksa log termote: `termote container logs` (container) atau `termote logs server` (native)
-- WebSocket terminal adalah `/api/mux/stream`, dilayani langsung oleh termote — tidak ada proses terminal terpisah yang perlu diperiksa
+- Periksa log Termote: `termote container logs` (container) atau `termote logs server` (native)
+- WebSocket terminal adalah `/api/mux/stream`, dilayani langsung oleh Termote — tidak ada proses terminal terpisah yang perlu diperiksa
 
 ### Masalah keyboard mobile
 

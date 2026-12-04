@@ -8,7 +8,7 @@ here.
 
 ```bash
 termote/
-├── Dockerfile, entrypoint.sh   # Container image (termote + tmux + herdr + zellij) and its entrypoint
+├── Dockerfile, entrypoint.sh   # Container image (Termote + tmux + herdr + zellij) and its entrypoint
 ├── docker-compose.yml          # Development-only container run from a checkout
 ├── pwa/                        # React PWA (pnpm workspace package `termote`)
 │   ├── src/
@@ -43,7 +43,7 @@ termote/
 │   ├── cli*.go                 # CLI subcommands (start/stop, service, container, update, url, panel, ...)
 │   ├── listener_owner*.go      # CLI sends the saved password only to the current user's listener
 │   ├── local_socket*.go        # CLI ↔ native server over a Unix socket / named pipe, no password
-│   ├── bridge_socket.go, cli_bridge.go # Another termote over SSH: bridge socket, `termote bridge`
+│   ├── bridge_socket.go, cli_bridge.go # Another Termote over SSH: bridge socket, `termote bridge`
 │   ├── machine_*.go, cli_machine.go # Machines: store, ssh argv/master/transport, list, proxy
 │   ├── peer_user_*.go          # Refuses connections from other local OS users (Linux, Windows)
 │   ├── sessions.go, signin_routes.go, login_link.go # Password sessions list/revoke, CLI sign-in link
@@ -56,7 +56,7 @@ termote/
 │   ├── internal/core/          # Proxy, transport, Streams relay, pairing, targets, web toggle, notifications
 │   ├── build/                  # App icon, macOS Info.plist and icons.icns, Linux .desktop entry
 │   └── winres/                 # Windows manifest and version info (built into rsrc_windows_*.syso)
-├── herdr-plugin/               # Herdr plugin manifest (every command runs `termote ...`)
+├── herdr-plugin/               # Herdr plugin manifest (every command runs `Termote ...`)
 ├── scripts/                    # Release installers (install.sh/.ps1), checkout-only dev shims (termote.sh/.ps1),
 │                               #   termote-plugins.sh (the plugin marketplace at each stable release),
 │                               #   package-desktop.sh (the desktop app's release packages)
@@ -126,7 +126,7 @@ Gesture/Toolbar → sendKeyToTerminal()
     ↓
 WebSocket binary frame → /api/mux/stream
     ↓
-termote → PTY/ConPTY → tmux/psmux, Herdr or Zellij pane (herdr-core: a channel of `hc connect`)
+Termote → PTY/ConPTY → tmux/psmux, Herdr or Zellij pane (herdr-core: a channel of `hc connect`)
     ↓
 Terminal output → WebSocket binary frame → xterm.js → display
 ```
@@ -158,7 +158,7 @@ nothing re-execs the running process.
 ### Release installers (`scripts/install.sh` / `install.ps1`)
 
 Downloads the newest stable release (1.0 or later) (or `TERMOTE_VERSION`) for the OS/arch, verifies its
-`.sha256` (mandatory), lays it out under the versioned install root, and prints `termote
+`.sha256` (mandatory), lays it out under the versioned install root, and prints `Termote
 start` — they never start the server or touch any saved config.
 
 ## External Dependencies

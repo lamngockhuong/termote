@@ -110,11 +110,11 @@ func (w *WebToggle) Status(ctx context.Context) (ServerStatus, error) {
 	return s, err
 }
 
-// errOldServer: the target's termote has no restart --web.
-var errOldServer = errors.New("this termote is too old to change web access from the app; update it (termote update, or brew upgrade termote), then try again")
+// errOldServer: the target's Termote has no restart --web.
+var errOldServer = errors.New("this Termote is too old to change web access from the app; update it (termote update, or brew upgrade termote), then try again")
 
 // errNotRunning: the toggle needs a running server to read its mode.
-var errNotRunning = errors.New("the termote server is not running")
+var errNotRunning = errors.New("the Termote server is not running")
 
 // Set turns the web port on or off. A refusal of the CLI is returned as a
 // *CommandError and changes nothing; a server that does not come back is
@@ -133,7 +133,7 @@ func (w *WebToggle) Set(ctx context.Context, on bool) error {
 	_, startErr := w.Run(ctx, w.Target.Command("restart", webFlag(on)))
 	var ce *CommandError
 	if errors.As(startErr, &ce) && strings.Contains(ce.Message, "not defined: -web") {
-		// A termote before restart --web: refused while parsing, nothing changed.
+		// A Termote before restart --web: refused while parsing, nothing changed.
 		return errOldServer
 	}
 	if startErr != nil {
@@ -185,6 +185,6 @@ func WebConfirmText(s ServerStatus, on bool) string {
 			"Open terminals reconnect; anyone signed in with the password, this app too, has to sign in again (a paired device stays signed in).", s.Port)
 	}
 	return fmt.Sprintf("Turn web access off?\n\ntermote restarts without a TCP port (%d): no browser, on this computer or "+
-		"another, can reach it any more. This app and the termote command keep working. Open terminals reconnect; "+
+		"another, can reach it any more. This app and the Termote command keep working. Open terminals reconnect; "+
 		"anyone signed in with the password, this app too, has to sign in again (a paired device stays signed in).", s.Port)
 }

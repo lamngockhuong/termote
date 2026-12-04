@@ -348,7 +348,7 @@ func TestAgentsStartRecordsJob(t *testing.T) {
 	}
 	delete(tc.env, "TMUX")
 	delete(tc.env, "TMUX_PANE")
-	// The job started again from a pane termote cannot tell: the newest
+	// The job started again from a pane Termote cannot tell: the newest
 	// start holds it, so %2 holds it no more.
 	var taken jobView
 	for _, j := range jobsOf(t, tc) {
@@ -794,7 +794,7 @@ func TestAgentsJobRemoveFailures(t *testing.T) {
 }
 
 // The orchestrator's own pane is refused as a job's pane and as the pane a
-// message goes to, when termote knows it for sure (here Herdr's
+// message goes to, when Termote knows it for sure (here Herdr's
 // variables); where it cannot tell, the pane is not refused.
 func TestAgentsRefuseOwnPane(t *testing.T) {
 	tc, s := scriptedCLI(t)

@@ -206,7 +206,7 @@ describe('DesktopSignIn', () => {
     const fetchMock = answer({ ok: true })
     const go = renderScreen()
     expect(
-      screen.getByText('Pairing this app with termote…'),
+      screen.getByText('Pairing this app with Termote…'),
     ).toBeInTheDocument()
     expect(screen.queryByLabelText('Pairing code')).toBeNull()
     await waitFor(() => expect(go).toHaveBeenCalledWith('/s/a'))
@@ -223,7 +223,7 @@ describe('DesktopSignIn', () => {
     const go = renderScreen()
     expect(
       await screen.findByText(
-        'This app was signed out of termote on WSL: Ubuntu.',
+        'This app was signed out of Termote on WSL: Ubuntu.',
       ),
     ).toBeInTheDocument()
     // The manual form is there too
@@ -245,7 +245,7 @@ describe('DesktopSignIn', () => {
       {
         ok: false,
         error: 'auto_refused',
-        message: 'termote is not running',
+        message: 'Termote is not running',
         target: 'This computer',
       },
       { ok: false, error: 'unreachable' },
@@ -253,12 +253,12 @@ describe('DesktopSignIn', () => {
     renderScreen()
     expect(
       await screen.findByText(
-        'termote on This computer could not make a pairing code: termote is not running',
+        'Termote on This computer could not make a pairing code: Termote is not running',
       ),
     ).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Pair automatically' }))
     expect(
-      await screen.findByText('termote cannot be reached right now.'),
+      await screen.findByText('Termote cannot be reached right now.'),
     ).toBeInTheDocument()
   })
 })

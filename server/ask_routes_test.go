@@ -424,8 +424,8 @@ func TestAskRoutesCrossSite(t *testing.T) {
 	}
 }
 
-// Another termote's Machines lists the questions and answers one from a
-// browser there only: its CLI, Basic auth or an older termote that names
+// Another Termote's Machines lists the questions and answers one from a
+// browser there only: its CLI, Basic auth or an older Termote that names
 // no origin is refused before the question is touched.
 func TestAskAnswerOverBridge(t *testing.T) {
 	jt := newAsksTest(t)
@@ -569,7 +569,7 @@ func TestAskDismissFromPWA(t *testing.T) {
 	}
 }
 
-// Over the bridge only a browser of the other termote dismisses one.
+// Over the bridge only a browser of the other Termote dismisses one.
 func TestAskDismissOverBridge(t *testing.T) {
 	jt := newAsksTest(t)
 	logs := captureLog(t)

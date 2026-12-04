@@ -292,10 +292,10 @@ Part of the [security invariants](README.md): Homebrew, release integrity, the w
   only names a skill it finds installed for another version). It writes `SKILL.md` and the marker
   `.termote-skill.json` into `<agent dir>/skills/termote-orchestrator` (`CLAUDE_CONFIG_DIR` or
   `~/.claude`, `CODEX_HOME` or `~/.codex`), only for an agent whose dir exists, the marker first,
-  each file through a temporary file renamed over it, so a run cut short leaves a directory termote
+  each file through a temporary file renamed over it, so a run cut short leaves a directory Termote
   still knows. A path of that name without the marker (the user's directory, a file, a symlink) is
   never written to or removed, an empty directory excepted; `uninstall` removes the directory only
-  when it holds nothing but those two files and termote's temporary files, else nothing at all, the
+  when it holds nothing but those two files and Termote's temporary files, else nothing at all, the
   marker last. `termote uninstall` runs the same removal (`removeInstalledSkills`, a failure only warned)
   for every agent whose skill has the marker, never from a checkout while a release is installed (that
   install's skill). `status` calls it current only when the marker's version is this binary's and its `SKILL.md` (a

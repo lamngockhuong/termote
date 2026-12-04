@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Stands in for an OpenCode 2.x TUI in the E2E specs of an OpenCode pane
-# (Linux only). termote takes a process for OpenCode when its executable is
+# (Linux only). Termote takes a process for OpenCode when its executable is
 # named opencode and reads the session it shows from its argv (--session
 # <id>), so run it under a copy of bash with that name:
 #

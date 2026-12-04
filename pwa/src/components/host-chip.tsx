@@ -46,7 +46,7 @@ interface Props {
   onOpen: () => void
 }
 
-// A small chip of how busy the machine running termote is: one value behind
+// A small chip of how busy the machine running Termote is: one value behind
 // an icon, the worst part (a gauge with the higher of CPU and RAM, else the
 // battery), coloured by its level. It stays this narrow on every screen: the
 // header's session tabs need the room. Every value is in its tooltip and

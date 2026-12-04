@@ -41,7 +41,7 @@ interface SocketReply {
   body: { ask?: { id: string }; asks?: { id: string; state: string; answeredBy?: string }[]; code?: string }
 }
 
-// A POST (a GET without body) over the server's local socket, as termote
+// A POST (a GET without body) over the server's local socket, as Termote
 // agents makes it.
 function overSocket(port: string, route: string, body?: unknown): Promise<SocketReply> {
   const data = body === undefined ? '' : JSON.stringify(body)

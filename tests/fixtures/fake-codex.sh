@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Stands in for a Codex TUI run with --no-daemon in the chat view E2E (Linux
-# only). termote takes a process for Codex when its executable is named
+# only). Termote takes a process for Codex when its executable is named
 # codex, so run it under a copy of bash with that name:
 #
 #   cp "$(command -v bash)" "$tmp/codex"; "$tmp/codex" fake-codex.sh
 #
-# It writes what termote reads from a real Codex: a rollout
+# It writes what Termote reads from a real Codex: a rollout
 # <CODEX_HOME>/sessions/YYYY/MM/DD/rollout-<time>-<id>.jsonl shaped like
 # server/testdata/codex, of a thread started by the user, and keeps it open
 # for writing (fd 3) as the TUI does. The screens it draws are the

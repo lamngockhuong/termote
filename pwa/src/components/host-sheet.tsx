@@ -36,7 +36,7 @@ interface Props {
   stats: HostStats | undefined
 }
 
-// The machine running termote in full: whose numbers they are, CPU and
+// The machine running Termote in full: whose numbers they are, CPU and
 // memory over the last 15 minutes, the load average, and meters for
 // memory, swap, each disk and the battery. A part the server could not
 // read is left out.

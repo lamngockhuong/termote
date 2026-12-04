@@ -122,7 +122,7 @@ describe('SettingsTransferSection', () => {
     await pickFile('{')
     expect(screen.getByRole('alert')).toHaveTextContent('This is not JSON')
     await pickFile('{"termote":"settings","v":9,"values":{}}')
-    expect(screen.getByRole('alert')).toHaveTextContent('from a newer termote')
+    expect(screen.getByRole('alert')).toHaveTextContent('from a newer Termote')
     await pickFile('{}')
     expect(screen.getByRole('alert')).toHaveTextContent(
       'This is not an export of termote settings',

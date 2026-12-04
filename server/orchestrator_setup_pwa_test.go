@@ -12,7 +12,7 @@ import (
 // A string in single quotes, as biome writes the PWA's TypeScript
 var tsStringRe = regexp.MustCompile(`'([^'\n]*)'`)
 
-// The termote commands the Plan's setup sheet tells the user to copy
+// The Termote commands the Plan's setup sheet tells the user to copy
 // (pwa/src/utils/orchestrator-setup.ts) must exist, with their flags and
 // subcommands: the sheet is static, so nothing else notices a rename.
 func TestOrchestratorSetupCommandsExist(t *testing.T) {

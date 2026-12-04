@@ -41,7 +41,7 @@ var (
 	// terminal.
 	errHcLost = errors.New("hc connection lost")
 	// errHcUnsupported: the core speaks another protocol generation.
-	errHcUnsupported = errors.New("hc speaks another protocol generation than termote (1); update termote or hc")
+	errHcUnsupported = errors.New("hc speaks another protocol generation than Termote (1); update Termote or hc")
 	// errHcTooOld: the core is older than hcMinVersion.
 	errHcTooOld = errors.New("hc is older than " + hcMinVersion + "; run hc update")
 	// errHcAddress: a terminal address that is not a local id (t7): a name,
@@ -146,7 +146,7 @@ func (p hcReadParams) hcCheck() error {
 	return checkHcTerminal(p.Terminal)
 }
 
-// hcLabelParams sets herdr.seen, the only label termote writes on a
+// hcLabelParams sets herdr.seen, the only label Termote writes on a
 // terminal it did not start (herdr-app docs/labels.md).
 type hcLabelParams struct {
 	Terminal string
@@ -170,7 +170,7 @@ const (
 	hcLabelSeen  = "herdr.seen"
 )
 
-// hcMaxLabelValue bounds a herdr.space or herdr.tab value termote passes on.
+// hcMaxLabelValue bounds a herdr.space or herdr.tab value Termote passes on.
 const hcMaxLabelValue = 128
 
 // hcRunParams starts this machine's shell (no argv, line, env, template or
@@ -231,7 +231,7 @@ type hcSubscribeParams struct{}
 func (hcSubscribeParams) hcMethod() string { return "events.subscribe" }
 func (hcSubscribeParams) hcCheck() error   { return nil }
 
-// hcAppDoc is the document herdr-app keeps its layout in. termote reads it,
+// hcAppDoc is the document herdr-app keeps its layout in. Termote reads it,
 // and writes back only the names and order of spaces and tabs (mux_hc_doc.go).
 const hcAppDoc = "herdr-app"
 
@@ -270,7 +270,7 @@ func (p hcDocSetParams) MarshalJSON() ([]byte, error) {
 // hcUnsafeRune is a control or format character (C0, C1, bidi, zero-width).
 func hcUnsafeRune(r rune) bool { return unicode.IsControl(r) || unicode.Is(unicode.Cf, r) }
 
-// hcTerminal is the part of an hc Terminal record termote uses. Its argv
+// hcTerminal is the part of an hc Terminal record Termote uses. Its argv
 // and environment are never decoded: they can hold secrets and are never
 // shown.
 type hcTerminal struct {

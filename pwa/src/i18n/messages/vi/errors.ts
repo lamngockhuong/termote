@@ -39,7 +39,7 @@ export default {
     'Nhánh của việc không nằm trên repo GitHub nào mà gh đã đăng nhập',
   'errors.ci_nothing_failed': 'Không pull request nào có check không đạt',
   'errors.ci_unavailable': 'Server này không theo dõi pull request',
-  'errors.cli_only': 'Chỉ CLI termote trên máy đó làm được việc này',
+  'errors.cli_only': 'Chỉ CLI Termote trên máy đó làm được việc này',
   'errors.conflict': 'Đã bị sửa ở nơi khác',
   'errors.create_failed': 'Git không tạo được worktree',
   'errors.creator_gone': 'Mã này không còn dùng được',
@@ -91,7 +91,7 @@ export default {
   'errors.finish_self':
     'Tab hoặc worktree của việc này chứa chính agent đang dọn nó',
   'errors.finish_self_unknown':
-    'termote không biết lệnh này chạy trong pane nào. Hãy dọn trong ứng dụng',
+    'Termote không biết lệnh này chạy trong pane nào. Hãy dọn trong ứng dụng',
   'errors.finish_tab_busy':
     'Một tab cần đóng đang chạy chương trình, hoặc có thể có lệnh gõ dở ở dấu nhắc',
   'errors.finish_tabs_changed':
@@ -189,7 +189,7 @@ export default {
   'errors.linked_source': 'Workspace nguồn là một worktree liên kết',
   'errors.linked_worktree':
     'Worktree liên kết di chuyển cùng workspace của repository',
-  'errors.machine_forbidden': 'Không dùng được qua một termote khác',
+  'errors.machine_forbidden': 'Không dùng được qua một Termote khác',
   'errors.machine_incompatible':
     'Máy này chạy bản Termote khác. Hãy cập nhật cả hai lên cùng một bản',
   'errors.machine_offline':
@@ -345,9 +345,9 @@ export default {
   'errors.plan_limits_statusline_managed':
     'Status line đang do chính sách của quản trị viên đặt',
   'errors.plan_limits_statusline_busy':
-    'settings.json liên tục thay đổi trong lúc termote ghi; hãy thử lại',
+    'settings.json liên tục thay đổi trong lúc Termote ghi; hãy thử lại',
   'errors.plan_limits_statusline_unstable_install':
-    'Chỉ termote cài bằng trình cài đặt hoặc Homebrew mới dùng làm status line được',
+    'Chỉ Termote cài bằng trình cài đặt hoặc Homebrew mới dùng làm status line được',
   'errors.plan_limits_too_large': 'Yêu cầu quá lớn',
   'errors.plan_limits_failed': 'Không đổi được giới hạn gói',
   'errors.plan_limits_browser_only':

@@ -167,7 +167,7 @@ func (a *agentAPI) projectView(r *http.Request, pr filesRoot) (filesRoot, func(d
 }
 
 // commandSkip refuses a file the files routes would not show either: under
-// a denied dir (termote's own config and state, /proc, .git) or with a name
+// a denied dir (Termote's own config and state, /proc, .git) or with a name
 // that usually holds secrets.
 func (a *agentAPI) commandSkip(dir, rel string) bool {
 	if a.files != nil && a.files.denied(dir, rel) {

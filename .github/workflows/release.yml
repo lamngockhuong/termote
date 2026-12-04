@@ -310,7 +310,7 @@ jobs:
 
       - name: Prepare build context
         run: |
-          # termote binaries with the PWA embedded (both architectures)
+          # Termote binaries with the PWA embedded (both architectures)
           cp artifacts/termote-linux-amd64/termote-linux-amd64 server/termote-linux-amd64
           cp artifacts/termote-linux-arm64/termote-linux-arm64 server/termote-linux-arm64
           chmod +x server/termote-linux-*
@@ -686,7 +686,7 @@ jobs:
           current=$(sed -n 's|.*/releases/download/v\([0-9.]*\)/.*|\1|p' Formula/termote.rb 2>/dev/null | head -1)
           if [ -n "$current" ] && [ "$current" != "$VERSION" ] &&
             [ "$(printf '%s\n%s\n' "$current" "$VERSION" | sort -V | tail -1)" = "$current" ]; then
-            echo "::notice::the tap already holds termote $current, newer than $VERSION; left as it is"
+            echo "::notice::the tap already holds Termote $current, newer than $VERSION; left as it is"
             echo "version=$current" >>"$GITHUB_OUTPUT"
             exit 0
           fi
@@ -697,7 +697,7 @@ jobs:
             echo "The tap already holds this formula"
           else
             git -c user.name="github-actions[bot]" -c user.email="github-actions[bot]@users.noreply.github.com" \
-              commit -m "termote $VERSION"
+              commit -m "Termote $VERSION"
             git push origin HEAD:main
           fi
           echo "version=$VERSION" >>"$GITHUB_OUTPUT"
@@ -749,7 +749,7 @@ jobs:
           current=$(sed -n 's/^  "version": "\([0-9.]*\)",$/\1/p' "$RUNNER_TEMP/plugins/plugins/termote/.claude-plugin/plugin.json" 2>/dev/null | head -1)
           if [ -n "$current" ] && [ "$current" != "$VERSION" ] &&
             [ "$(printf '%s\n%s\n' "$current" "$VERSION" | sort -V | tail -1)" = "$current" ]; then
-            echo "::notice::the marketplace already holds termote $current, newer than $VERSION; left as it is"
+            echo "::notice::the marketplace already holds Termote $current, newer than $VERSION; left as it is"
             exit 0
           fi
           sh scripts/termote-plugins.sh "$VERSION" server/skills/orchestrator/SKILL.md "$RUNNER_TEMP/plugins"
@@ -759,7 +759,7 @@ jobs:
             echo "The marketplace already holds this version"
           else
             git -c user.name="github-actions[bot]" -c user.email="github-actions[bot]@users.noreply.github.com" \
-              commit -m "termote $VERSION"
+              commit -m "Termote $VERSION"
             git push origin HEAD:main
           fi
 

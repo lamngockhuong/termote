@@ -269,7 +269,7 @@ func TestFilesOpenWindows(t *testing.T) {
 		<-fx.f.rawSlots
 	}
 
-	// Another termote over the machine bridge: 501, nothing run
+	// Another Termote over the machine bridge: 501, nothing run
 	b, _ := json.Marshal(openWindowsRequest{Path: "site"})
 	req := apiRequest("POST", "/api/mux/panes/0/files/open-windows?"+url.Values{"root": {fx.root}}.Encode(), string(b))
 	req.Header.Del("Origin")
@@ -336,7 +336,7 @@ func TestFilesTreeWindowsRoot(t *testing.T) {
 	if res.WindowsRoot != want || res.WindowsOpen {
 		t.Errorf("view-only = %+v", res)
 	}
-	// Another termote over the machine bridge: neither
+	// Another Termote over the machine bridge: neither
 	req := apiRequest("GET", "/api/mux/panes/0/files/tree", "")
 	req = req.WithContext(context.WithValue(withAuth(req.Context(), full), bridgeKey{}, true))
 	if b := decodeBody(t, serve(fx.mux, req)); b["windowsRoot"] != nil || b["windowsOpen"] != nil {

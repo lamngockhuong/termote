@@ -325,7 +325,7 @@ describe('PlanLimitsSection', () => {
     expect(readSwitch()).toBeDisabled()
   })
 
-  it('shows a refusal of another termote by its code', async () => {
+  it('shows a refusal of another Termote by its code', async () => {
     mockFetch.mockResolvedValue(status())
     mockConsent.mockRejectedValue(
       new PlanLimitsError('plan_limits_browser_only'),

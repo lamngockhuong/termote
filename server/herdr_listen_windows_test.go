@@ -26,7 +26,7 @@ func listenHerdrTest(t *testing.T, path string) net.Listener {
 // handle (makeConnectedServerPipe in go-winio's pipe.go): its routine loops
 // again, the pipe stays open and Close waits forever. A second request, sent
 // once the fake server's accept loop is waiting again, is taken. Only the
-// test's fake server listens; termote itself only dials.
+// test's fake server listens; Termote itself only dials.
 type retryCloseListener struct{ net.Listener }
 
 func (l retryCloseListener) Close() error {

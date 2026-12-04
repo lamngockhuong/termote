@@ -101,7 +101,7 @@ func NewProxy(token, origin string, policies *Policies) *Proxy {
 		FlushInterval: -1,
 		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
 			log.Printf("proxy %s: %v", r.URL.Path, err)
-			writeJSONCode(w, http.StatusBadGateway, "desktop_unreachable", "the termote server cannot be reached")
+			writeJSONCode(w, http.StatusBadGateway, "desktop_unreachable", "the Termote server cannot be reached")
 		},
 	}
 	return p
@@ -266,13 +266,13 @@ func isPageRoute(p string) bool {
 type OfflineInfo struct {
 	Target  string
 	Missing bool
-	// Old: the target's termote (Version) predates desktop-link.
+	// Old: the target's Termote (Version) predates desktop-link.
 	Old     bool
 	Version string
 	Message string
 }
 
-// signedUpdateVersion is the first termote whose update checks the
+// signedUpdateVersion is the first Termote whose update checks the
 // release's signature: an older one is told to run the installer instead.
 const signedUpdateVersion = "1.10.0"
 
@@ -310,7 +310,7 @@ func (p *Proxy) retryDue() bool {
 	return now-last >= int64(retryEvery) && p.lastRetry.CompareAndSwap(last, now)
 }
 
-// offlinePage tells how to start termote on the target. Everything put in
+// offlinePage tells how to start Termote on the target. Everything put in
 // it is escaped.
 func offlinePage(info OfflineInfo) string {
 	what := "Termote is not running on " + info.Target + "."
@@ -342,7 +342,7 @@ func offlinePage(info OfflineInfo) string {
 		b.WriteString(`<p>Start it there (without a web port, the desktop app needs none):</p><pre>termote start --web=false</pre>`)
 	}
 	if info.Message != "" {
-		b.WriteString(`<p>termote said: <code>` + html.EscapeString(info.Message) + `</code></p>`)
+		b.WriteString(`<p>Termote said: <code>` + html.EscapeString(info.Message) + `</code></p>`)
 	}
 	b.WriteString(`<p><a href="/desktop/retry">Try again</a></p></main></body></html>`)
 	return b.String()

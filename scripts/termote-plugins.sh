@@ -1,7 +1,7 @@
 #!/bin/sh
 # Writes the lamngockhuong/termote-plugins marketplace for a stable release
 # into a directory (a clone of that repository): the Claude Code and Codex
-# marketplace files, the termote plugin's manifests at that version, and the
+# marketplace files, the Termote plugin's manifests at that version, and the
 # orchestrator skill copied from server/skills/orchestrator/SKILL.md, which is
 # the only copy anyone edits. Every file it writes is generated; a file of the
 # repository it does not write (a LICENSE, the git history) is left alone.
@@ -27,7 +27,7 @@ esac
 head -n 2 "$SKILL" | grep -qx 'name: termote-orchestrator' || die "$SKILL does not name the termote-orchestrator skill"
 [ -d "$DIR" ] || die "no directory $DIR"
 
-DESCRIPTION="Coordinate the coding agents in your termote panes from one Claude Code or Codex session: their status, a task for one of them, its answer, its dialogs, and a new agent. Needs termote (https://termote.ohnice.app) running natively."
+DESCRIPTION="Coordinate the coding agents in your Termote panes from one Claude Code or Codex session: their status, a task for one of them, its answer, its dialogs, and a new agent. Needs Termote (https://termote.ohnice.app) running natively."
 REPO="https://github.com/lamngockhuong/termote-plugins"
 HOME_URL="https://termote.ohnice.app"
 KEYWORDS='["termote", "orchestrator", "agents", "tmux", "herdr", "zellij"]'
@@ -107,7 +107,7 @@ cat >"$DIR/plugins/termote/.codex-plugin/plugin.json" <<EOF
   "skills": "./skills/",
   "interface": {
     "displayName": "Termote",
-    "shortDescription": "Coordinate the coding agents in your termote panes",
+    "shortDescription": "Coordinate the coding agents in your Termote panes",
     "developerName": "Lam Ngoc Khuong",
     "category": "Productivity",
     "capabilities": ["Read"],
@@ -124,8 +124,8 @@ cp "$SKILL" "$DIR/plugins/termote/skills/termote-orchestrator/SKILL.md"
 cat >"$DIR/README.md" <<EOF
 # Termote plugins
 
-The termote plugin for Claude Code and Codex: a skill that coordinates the coding agents running
-in your [termote]($HOME_URL) panes from one session. It needs termote installed and running
+The Termote plugin for Claude Code and Codex: a skill that coordinates the coding agents running
+in your [Termote]($HOME_URL) panes from one session. It needs Termote installed and running
 natively (\`termote start\`), at a release that has \`termote agents\`; the skill says when to update.
 
 Generated from [lamngockhuong/termote](https://github.com/lamngockhuong/termote) at each release;
@@ -147,6 +147,6 @@ codex plugin marketplace add lamngockhuong/termote-plugins
 codex plugin add termote@termote
 \`\`\`
 
-The same skill also comes with termote itself: \`termote skills install\`. Use one of the two,
+The same skill also comes with Termote itself: \`termote skills install\`. Use one of the two,
 not both, or the agent sees the skill twice.
 EOF

@@ -9,12 +9,12 @@ head:
 import { Steps, Tabs, TabItem, Aside } from "@astrojs/starlight/components";
 
 Server native chạy thẳng trên máy, nên các terminal của nó thấy được công cụ của bạn: `claude`, `git`, `gh` và
-những lệnh khác. Chính termote truyền luồng terminal (PTY trên Unix, ConPTY trên Windows) tới xterm.js trong PWA,
+những lệnh khác. Chính Termote truyền luồng terminal (PTY trên Unix, ConPTY trên Windows) tới xterm.js trong PWA,
 nên không phải cài thêm tiến trình terminal nào khác.
 
 ## Yêu cầu
 
-termote cần một backend terminal: **tmux** (trên Windows là **psmux**) hoặc một server
+Termote cần một backend terminal: **tmux** (trên Windows là **psmux**) hoặc một server
 **[Herdr](https://herdr.dev/#install)** đang chạy (xem [Backend Herdr](#backend-herdr)); chỉ cần một trong hai. Trên Linux và macOS,
 **[Zellij](https://zellij.dev/documentation/installation)** 0.45.0 trở lên là lựa chọn thứ ba (xem
 [Backend Zellij](#backend-zellij)). Lựa chọn thứ tư, có trên mọi hệ điều hành, là **[herdr-core](https://herdr.dev/core/)**
@@ -109,7 +109,7 @@ chỉ nên giữ một bản cài: bản của trình cài đặt và bản củ
 Sau đó mở http://127.0.0.1:7680 (Windows: http://127.0.0.1:7690). Cách cố định phiên bản và vị trí các file nằm ở
 trang [Bắt đầu](/vi/getting-started/).
 
-Hãy dùng `127.0.0.1` thay cho `localhost`. Với `localhost`, trình duyệt thử địa chỉ IPv6 `::1` trước, nhưng termote
+Hãy dùng `127.0.0.1` thay cho `localhost`. Với `localhost`, trình duyệt thử địa chỉ IPv6 `::1` trước, nhưng Termote
 không lắng nghe ở đó. Nơi lần thử này bị treo thay vì báo lỗi ngay (Windows với WSL đặt `networkingMode=mirrored`), mỗi kết nối
 mới đều phải chờ nó, khoảng 300 ms cho mỗi lần chuyển tab. Trang mở qua `localhost` sẽ hiện một thông báo kèm liên kết
 tới đúng trang đó ở `127.0.0.1`. Với trình duyệt, đây là một địa chỉ khác: bạn phải đăng nhập lại, các thiết lập và bản

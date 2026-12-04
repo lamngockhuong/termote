@@ -61,8 +61,8 @@ func newSetupHarness(t *testing.T) *setupHarness {
 
 // do sends a request as: "full" (a browser signed in with the password),
 // "device" (a full paired device), "view", "socket" (the CLI), "bridge"
-// (another termote naming no origin), "bridge-<role>:<origin>" (another
-// termote's request of that role and origin), "basic", "none" (no sign-in)
+// (another Termote naming no origin), "bridge-<role>:<origin>" (another
+// Termote's request of that role and origin), "basic", "none" (no sign-in)
 // or "cross" (full, from another site).
 func (h *setupHarness) do(as, method, path string, body any) (int, map[string]any, *httptest.ResponseRecorder) {
 	h.t.Helper()
@@ -207,7 +207,7 @@ func TestWorktreeSetupRoutesGuards(t *testing.T) {
 		{"view", 403, "view_only"},
 		{"socket", 403, "worktree_setup_pwa_only"},
 		{"bridge", 403, "worktree_setup_pwa_only"},
-		// Another termote's browser signed in there changes it as one here
+		// Another Termote's browser signed in there changes it as one here
 		// does; its CLI, Basic auth or no sign-in there never does.
 		{"bridge-full:password", 200, ""},
 		{"bridge-full:device", 200, ""},
@@ -414,7 +414,7 @@ func TestWorktreeSetupProposalRoutes(t *testing.T) {
 	h.api.proposals.setNotify(func() { notified++ })
 	logs := captureLogs(t)
 	prop := map[string]any{"groupId": "wR", "entry": worktreeSetupConfig{Copy: []string{".env.local"}, Setup: []string{"pnpm install"}}}
-	// Another termote never reads or acts on this machine's proposal.
+	// Another Termote never reads or acts on this machine's proposal.
 	for _, c := range []struct{ method, path string }{
 		{http.MethodGet, worktreeSetupProposalRoute}, {http.MethodPost, worktreeSetupProposalRoute},
 		{http.MethodDelete, worktreeSetupProposalRoute}, {http.MethodPost, worktreeSetupProposalRoute + "/apply"},

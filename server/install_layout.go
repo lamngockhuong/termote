@@ -46,7 +46,7 @@ var containerMarkers = []string{"/.dockerenv", "/run/.containerenv"}
 // update it: "release" (the installer's layout, `termote update`),
 // "homebrew" (a Homebrew keg, `brew upgrade`), "checkout" (a git checkout,
 // pull and rebuild), "container" (the image, run again by the host's
-// termote) or "unknown" (a binary copied by hand).
+// Termote) or "unknown" (a binary copied by hand).
 func (c *cli) installKind() string {
 	switch {
 	case c.isInstalledRelease():
@@ -236,7 +236,7 @@ const windowsLauncher = "@echo off\r\n" +
 	"setlocal\r\n" +
 	"set \"_termote_version=\"\r\n" +
 	"set /p _termote_version=<\"%~dp0..\\current.txt\"\r\n" +
-	"if not defined _termote_version (echo termote: %~dp0..\\current.txt names no version; reinstall Termote 1>&2 & exit /b 1)\r\n" +
+	"if not defined _termote_version (echo Termote: %~dp0..\\current.txt names no version; reinstall Termote 1>&2 & exit /b 1)\r\n" +
 	"(goto) 2>nul & \"%~dp0..\\versions\\%_termote_version%\\bin\\termote.exe\" %*\r\n"
 
 func (c *cli) ensureWindowsLauncher() error {
@@ -358,9 +358,9 @@ func (c *cli) removeStartPrompts() []string {
 	return c.removeCacheDir(c.startPromptsDir(), "Removed the agent start prompts in %s")
 }
 
-// removeInstalledSkills removes the orchestrator skill termote wrote for
-// each agent, as skills uninstall does: it only drives this termote. A
-// directory termote did not write stays untouched; one it wrote that now
+// removeInstalledSkills removes the orchestrator skill Termote wrote for
+// each agent, as skills uninstall does: it only drives this Termote. A
+// directory Termote did not write stays untouched; one it wrote that now
 // holds other files stays and is named.
 func (c *cli) removeInstalledSkills() {
 	for _, a := range c.skillAgents() {
@@ -382,7 +382,7 @@ func (c *cli) removeTrash() []string {
 	return c.removeCacheDir(c.trashDir(), "Removed the files deleted from the Files view in %s")
 }
 
-// removeCacheDir deletes dir, then its termote parent when that leaves it
+// removeCacheDir deletes dir, then its Termote parent when that leaves it
 // empty. It returns dir when it could not be removed yet.
 func (c *cli) removeCacheDir(dir, done string) []string {
 	if !isDir(dir) {

@@ -127,7 +127,7 @@ Part of the [security invariants](README.md): notifications, settings proposals 
   server sees it, and one Dismiss there is enough
 - **Interactive demo** (`pwa/src/demo/`, `pnpm --filter termote build:demo`, published at `/demo/`
   of the website by `deploy-website.yml`): the PWA built with `--mode demo` answers its own
-  requests in the browser from fixtures. It talks to no termote server and holds no credential.
+  requests in the browser from fixtures. It talks to no Termote server and holds no credential.
   Vite replaces `import.meta.env.MODE` at build time, so the release build drops the branch that
   loads it (`pwa/src/main.tsx`) and its chunk; CI's build (`ci.yml`) fails when the non-demo
   build holds its marker (`DEMO_MARKER`, `termote-demo-mode`); `release.yml` does not repeat that

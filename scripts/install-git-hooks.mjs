@@ -42,7 +42,7 @@ if (hooksPath) {
 }
 
 const hookScript = (hook) => `#!/bin/sh
-# termote: installed by scripts/install-git-hooks.mjs (pnpm install); edit that file, not this one.
+# Termote: installed by scripts/install-git-hooks.mjs (pnpm install); edit that file, not this one.
 # Runs lefthook only while the files that decide what it runs match the trusted branch.
 if [ "$LEFTHOOK" = "0" ] || [ "$LEFTHOOK" = "false" ]; then
   exit 0

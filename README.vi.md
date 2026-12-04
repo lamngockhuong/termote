@@ -81,7 +81,7 @@
 - **PWA**: Cài được ra màn hình chính, hoạt động offline
 - **Sessions bền vững**: tmux giữ sessions sống
 - **Sidebar thu gọn**: Giao diện desktop với thanh sidebar bật/tắt
-- **Ứng dụng desktop** (Windows, macOS, Linux; chưa ký mã): Termote trong cửa sổ riêng, không cần cổng web (`termote start --web=false`), có thông báo của hệ điều hành, và trên Windows còn chọn được termote trong WSL làm đích — xem [Ứng dụng desktop](https://termote.ohnice.app/vi/installation/desktop/)
+- **Ứng dụng desktop** (Windows, macOS, Linux; chưa ký mã): Termote trong cửa sổ riêng, không cần cổng web (`termote start --web=false`), có thông báo của hệ điều hành, và trên Windows còn chọn được Termote trong WSL làm đích — xem [Ứng dụng desktop](https://termote.ohnice.app/vi/installation/desktop/)
 - **Chế độ toàn màn hình**: Trải nghiệm terminal toàn màn hình
 - **Chạy như một service**: `termote start` đăng ký một service của người dùng (systemd, launchd, Scheduled Task) tự khởi động khi đăng nhập
 - **Lưu cấu hình**: `termote start` lưu các tùy chọn của nó, mật khẩu được lưu ở dạng mã hóa
@@ -116,7 +116,7 @@ flowchart TB
         Keyboard["Bàn Phím Ảo"]
     end
 
-    subgraph Server["termote Server :7680"]
+    subgraph Server["Termote Server :7680"]
         Static["Static Files"]
         Stream["Terminal WebSocket /api/mux/stream"]
         API["REST API /api/mux/*"]
@@ -147,7 +147,7 @@ flowchart TB
     tmux --> Shell --> Tools
 ```
 
-Chính termote truyền luồng terminal (PTY trên Unix, ConPTY trên Windows) tới xterm.js trong PWA; không có tiến trình terminal riêng nào đứng sau để proxy tới. Mô hình chặn request đầy đủ nằm ở [`docs/system-architecture.md`](docs/system-architecture.md).
+Chính Termote truyền luồng terminal (PTY trên Unix, ConPTY trên Windows) tới xterm.js trong PWA; không có tiến trình terminal riêng nào đứng sau để proxy tới. Mô hình chặn request đầy đủ nằm ở [`docs/system-architecture.md`](docs/system-architecture.md).
 
 ## Bắt Đầu Nhanh
 
@@ -272,7 +272,7 @@ termote start --web=false                                # No TCP port: only the
 termote pair --role full --name Desktop --expires never  # A code for the app's sign-in page
 ```
 
-Ứng dụng chưa được ký mã, nên lần đầu mở, macOS Gatekeeper và Windows SmartScreen sẽ cảnh báo: hãy kiểm tra file với `.sha256` của nó trước, rồi bấm `Open Anyway` trong `System Settings → Privacy & Security`, hoặc `More info` → `Run anyway`. Trên Windows, ứng dụng còn tới được termote chạy trong một bản WSL (`Termote → Target → WSL: <distro>`). Chi tiết ở trang [Ứng dụng desktop](https://termote.ohnice.app/vi/installation/desktop/).
+Ứng dụng chưa được ký mã, nên lần đầu mở, macOS Gatekeeper và Windows SmartScreen sẽ cảnh báo: hãy kiểm tra file với `.sha256` của nó trước, rồi bấm `Open Anyway` trong `System Settings → Privacy & Security`, hoặc `More info` → `Run anyway`. Trên Windows, ứng dụng còn tới được Termote chạy trong một bản WSL (`Termote → Target → WSL: <distro>`). Chi tiết ở trang [Ứng dụng desktop](https://termote.ohnice.app/vi/installation/desktop/).
 
 ### Biên dịch từ mã nguồn
 
@@ -295,12 +295,12 @@ Không có đường nâng cấp từ 0.x: bản 1.0 cài vào chỗ khác và k
 flowchart LR
     subgraph Container["Chế Độ Container"]
         direction TB
-        C1["Docker/Podman"] --> C2["termote :7680 (tự truyền luồng terminal)"] --> C3["tmux / Herdr / Zellij"]
+        C1["Docker/Podman"] --> C2["Termote :7680 (tự truyền luồng terminal)"] --> C3["tmux / Herdr / Zellij"]
     end
 
     subgraph Native["Chế Độ Native"]
         direction TB
-        N1["Hệ Thống Host"] --> N2["termote :7680 (tự truyền luồng terminal)"] --> N3["tmux/psmux, Herdr, Zellij hoặc herdr-core + Công Cụ Host"]
+        N1["Hệ Thống Host"] --> N2["Termote :7680 (tự truyền luồng terminal)"] --> N3["tmux/psmux, Herdr, Zellij hoặc herdr-core + Công Cụ Host"]
     end
 
     User["Người Dùng"] --> Container & Native
@@ -346,7 +346,7 @@ Dùng `tailscale serve` để có HTTPS tự động (không cần tự quản l
 termote start --tailscale myhost.ts.net                # Default port 443
 termote start --tailscale myhost.ts.net:8765           # Custom port
 termote container up --tailscale myhost.ts.net         # Container mode
-sudo tailscale set --operator=$USER                    # Linux, once: let termote run tailscale serve
+sudo tailscale set --operator=$USER                    # Linux, once: let Termote run tailscale serve
 ```
 
 Ánh xạ được áp dụng lại mỗi lần server khởi động. `stop`, `start --no-tailscale` và `uninstall` chỉ gỡ ánh xạ của riêng Termote.
@@ -379,7 +379,7 @@ Thanh công cụ ảo cung cấp: Tab, Esc, Ctrl, Shift, phím mũi tên, và c�
 ```
 termote/
 ├── Makefile                # Build/test/run commands
-├── Dockerfile              # Container image (termote + tmux + herdr + zellij)
+├── Dockerfile              # Container image (Termote + tmux + herdr + zellij)
 ├── docker-compose.yml      # Development from a checkout only
 ├── entrypoint.sh           # Container entrypoint
 ├── docs/                   # Documentation
@@ -449,12 +449,12 @@ pnpm --filter termote test:e2e:ui    # Run with UI debugger
 ### Session không lưu được
 
 - Kiểm tra tmux: `tmux ls`
-- termote gắn vào session bằng `tmux new-session -A` (có session thì gắn vào, chưa có thì tạo mới)
+- Termote gắn vào session bằng `tmux new-session -A` (có session thì gắn vào, chưa có thì tạo mới)
 
 ### Lỗi WebSocket
 
 - Kiểm tra logs server: `termote container logs` (container) hoặc `termote logs server` (native)
-- WebSocket của terminal là `/api/mux/stream`, do chính termote phục vụ — không có tiến trình terminal riêng nào cần kiểm tra
+- WebSocket của terminal là `/api/mux/stream`, do chính Termote phục vụ — không có tiến trình terminal riêng nào cần kiểm tra
 
 ### Vấn đề bàn phím mobile
 

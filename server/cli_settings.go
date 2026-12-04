@@ -119,7 +119,7 @@ func (c *cli) settingsPropose(args []string) error {
 	resp, out := c.socketRequest(port, http.MethodPost, settingsProposalRoute, raw)
 	switch out {
 	case socketUnused:
-		return fmt.Errorf("termote is not running on port %d (or not natively, with its local socket); start it: termote start", port)
+		return fmt.Errorf("Termote is not running on port %d (or not natively, with its local socket); start it: termote start", port)
 	case socketMaybeSent:
 		return errors.New(socketNoAnswerMsg)
 	}
@@ -132,7 +132,7 @@ func (c *cli) settingsPropose(args []string) error {
 		c.printSettingsProblems(ans.Problems)
 		return &exitError{code: 1}
 	case ans.Code == "cli_only":
-		return errors.New("the server takes a proposal only from the termote CLI over its local socket")
+		return errors.New("the server takes a proposal only from the Termote CLI over its local socket")
 	case resp.StatusCode == http.StatusNotFound:
 		return errors.New("the running server cannot take settings proposals; update it: termote update")
 	case ans.Error != "":
@@ -145,7 +145,7 @@ func (c *cli) settingsPropose(args []string) error {
 		expires = t.Local().Format("15:04")
 	}
 	c.infof("Proposed %s (id %s), waiting until %s", plural(ans.Count, "change"), ans.ID, expires)
-	fmt.Fprintln(c.out, "Ask the user to open termote: each device shows the proposal and applies it there.")
+	fmt.Fprintln(c.out, "Ask the user to open Termote: each device shows the proposal and applies it there.")
 	return nil
 }
 

@@ -39,7 +39,7 @@ func (c *cli) cmdDesktopLink(args []string) error {
 		return err
 	}
 	if saved == nil {
-		return fmt.Errorf("no native termote here: run 'termote start' on this machine first")
+		return fmt.Errorf("no native Termote here: run 'termote start' on this machine first")
 	}
 	port := c.savedPort(saved)
 	// Once before the greeting, so a server that is not running, or a
@@ -47,7 +47,7 @@ func (c *cli) cmdDesktopLink(args []string) error {
 	// that closes at once.
 	probe, err := dialDesktopServer(dir, port)
 	if err != nil {
-		return fmt.Errorf("the termote server is not running here: %v", err)
+		return fmt.Errorf("the Termote server is not running here: %v", err)
 	}
 	probe.Close()
 	if _, err := fmt.Fprintf(c.out, "%s%s\n", desktopGreeting, c.version); err != nil {

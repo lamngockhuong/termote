@@ -5,7 +5,7 @@ import { fetchHostStats, type HostStats } from './use-mux-api'
 // samples every 5 s).
 export const HOST_POLL = 10_000
 
-// The machine running termote (/api/mux/system), read at once and every
+// The machine running Termote (/api/mux/system), read at once and every
 // HOST_POLL while enabled and the page is visible; a hidden page reads
 // nothing until shown again. A failed read clears it: the chip then shows
 // nothing rather than old numbers.

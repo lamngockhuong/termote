@@ -65,7 +65,7 @@ func TestSettingsProposeOverLocalSocket(t *testing.T) {
 			t.Fatalf("noAuth=%v: kept %+v", noAuth, p)
 		}
 		out := tc.stdout.String()
-		if !strings.Contains(out, "Proposed 2 changes (id "+p.ID+")") || !strings.Contains(out, "open termote") {
+		if !strings.Contains(out, "Proposed 2 changes (id "+p.ID+")") || !strings.Contains(out, "open Termote") {
 			t.Errorf("noAuth=%v: stdout %s", noAuth, out)
 		}
 	}
@@ -109,7 +109,7 @@ func TestSettingsProposeAnswers(t *testing.T) {
 		want   string
 		exit1  bool
 	}{
-		{403, `{"code":"cli_only","error":"x"}`, "only from the termote CLI", false},
+		{403, `{"code":"cli_only","error":"x"}`, "only from the Termote CLI", false},
 		{404, `{"error":"not found"}`, "termote update", false},
 		{400, `{"code":"invalid_settings","problems":[{"key":"theme","reason":"bad‮"},{"key":"","reason":"all of it"}]}`, "theme: bad", true},
 		{500, `{"error":"mux command failed\u001b[2J"}`, "the server refused: mux command failed[2J", false},

@@ -211,7 +211,7 @@ describe('SubagentTranscriptSheet', () => {
     [
       404,
       { error: 'not found' },
-      "This server cannot show a subagent's conversation yet. Update termote on it.",
+      "This server cannot show a subagent's conversation yet. Update Termote on it.",
     ],
     [
       403,

@@ -1,6 +1,6 @@
 #!/bin/bash
 # All-in-one entrypoint: a tmux session or a herdr server (TERMOTE_MUX) +
-# termote (serve mode). tini runs as PID 1 (see Dockerfile) and reaps the
+# Termote (serve mode). tini runs as PID 1 (see Dockerfile) and reaps the
 # daemonized tmux or herdr server.
 
 # Add current user/group to passwd/group if not exists
@@ -24,7 +24,7 @@ export TERMOTE_USER="${TERMOTE_USER:-admin}"
 if [[ "$NO_AUTH" != "true" ]]; then
     if [[ -z "$TERMOTE_PASS" ]]; then
         # Auto-generate password if not provided. It goes to a file only this
-        # user reads (termote's config dir, which the Files view never
+        # user reads (Termote's config dir, which the Files view never
         # serves), not to the log anyone with access to the logs can read.
         export TERMOTE_PASS=$(openssl rand -base64 16 | tr -dc 'a-zA-Z0-9' | head -c 12)
         pass_file="$HOME/.config/termote/password"
@@ -35,8 +35,8 @@ if [[ "$NO_AUTH" != "true" ]]; then
         if ! (umask 077 && mkdir -p "${pass_file%/*}" && printf '%s\n' "$TERMOTE_PASS" > "$pass_file") 2>/dev/null; then
             # Nowhere to keep it, and the log is no place for it: stop.
             echo "============================================"
-            echo "termote: cannot save the generated password to $pass_file (is the home read-only?)." >&2
-            echo "termote: set TERMOTE_PASS, or give the container a writable $HOME/.config." >&2
+            echo "Termote: cannot save the generated password to $pass_file (is the home read-only?)." >&2
+            echo "Termote: set TERMOTE_PASS, or give the container a writable $HOME/.config." >&2
             exit 1
         fi
         echo "  Password: in $pass_file"
@@ -63,7 +63,7 @@ export TERMOTE_BIND="${TERMOTE_BIND:-0.0.0.0}"
 # (the tmux backend would create it on first use too; doing it here keeps it
 # alive from container start). The tmux, herdr or zellij server keeps this
 # environment for every shell, so no TERMOTE_* variable (the password above
-# all) goes in; the termote server reads them and removes them from its own env.
+# all) goes in; the Termote server reads them and removes them from its own env.
 unset_termote=()
 for v in $(compgen -e); do
     [[ "$v" == TERMOTE_* ]] && unset_termote+=(-u "$v")
@@ -82,7 +82,7 @@ herdr)
     herdr() { XDG_CONFIG_HOME=/tmp command herdr "$@"; }
     mkdir -p /tmp/herdr
     # The subshell exits at once, so herdr becomes an orphan that tini (-s)
-    # reaps, not a child of termote.
+    # reaps, not a child of Termote.
     (env "${unset_termote[@]}" XDG_CONFIG_HOME=/tmp herdr server >/tmp/herdr/server.out 2>&1 &)
     up=false
     for _ in $(seq 1 50); do
@@ -104,7 +104,7 @@ herdr)
     ;;
 zellij)
     # A short socket dir under /tmp, as for herdr: any uid can write it and
-    # a session's socket path must fit in sun_path. Exported, so termote
+    # a session's socket path must fit in sun_path. Exported, so Termote
     # serve finds the sessions there.
     export ZELLIJ_SOCKET_DIR=/tmp/zellij
     mkdir -p "$ZELLIJ_SOCKET_DIR" && chmod 700 "$ZELLIJ_SOCKET_DIR"

@@ -85,7 +85,7 @@ function serverReason(c: WorktreeSetupConfig, p: SetupProblem) {
 }
 
 // The repository's worktree setup: what is copied and linked into each
-// worktree termote makes, the commands run there after it is made and before
+// worktree Termote makes, the commands run there after it is made and before
 // it is removed, and their timeouts. Only a browser that may give a grant
 // changes it (the server says so); any other full client reads it. Every
 // item is checked here as the server would, to say early what it refuses.

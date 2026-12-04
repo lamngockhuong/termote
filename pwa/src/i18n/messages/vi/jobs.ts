@@ -114,7 +114,7 @@ export default {
   'jobs.detail.copyId': 'Sao chép mã',
   'jobs.detail.copyIdFor': 'Sao chép mã của {title}',
   'jobs.detail.idLine':
-    'termote job {id} ("{title}"); xem: termote agents job show {id}',
+    'Termote job {id} ("{title}"); xem: termote agents job show {id}',
   'jobs.detail.idCopied': 'Đã sao chép',
   'jobs.detail.idCopyFailed': 'Không sao chép được',
   'jobs.detail.grantsCount': 'Ủy quyền · {count}',

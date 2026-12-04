@@ -23,13 +23,13 @@ import (
 // view-only client sees how many wait and their ids, never their text.
 //
 // The machine proxy forwards the list, an answer and a dismissal only
-// (machine_proxy.go): another termote's browser answers or dismisses
+// (machine_proxy.go): another Termote's browser answers or dismisses
 // through its Machines, never its CLI.
 
 var (
 	errAskBusy        = &codedError{"ask_busy", "an answer to the question is being sent", http.StatusConflict}
 	errAskNoAgent     = &codedError{"ask_no_agent", "the orchestrator that asked no longer runs in its pane", http.StatusConflict}
-	errAskBrowserOnly = &codedError{"ask_browser_only", "another termote answers a question from a browser only", http.StatusForbidden}
+	errAskBrowserOnly = &codedError{"ask_browser_only", "another Termote answers a question from a browser only", http.StatusForbidden}
 )
 
 // askReservations holds the ids of the asks a write is in flight for: an
@@ -417,8 +417,8 @@ func (a *agentAPI) handleAskAnswer(w http.ResponseWriter, r *http.Request) {
 }
 
 // askFromBrowser refuses an answer or a dismissal over the bridge from
-// anything but a browser of the other termote. Both are the user's: never
-// its CLI or an older termote that names no origin, as a permission
+// anything but a browser of the other Termote. Both are the user's: never
+// its CLI or an older Termote that names no origin, as a permission
 // dialog's choices are held (cliMayChoose).
 func askFromBrowser(w http.ResponseWriter, r *http.Request) bool {
 	if auth, ok := authFrom(r.Context()); ok && auth.Kind == authMachine && !browserOrigin(auth.OriginAuth) {

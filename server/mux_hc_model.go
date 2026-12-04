@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-// The state of herdr-core as termote keeps it: terminals from the events
+// The state of herdr-core as Termote keeps it: terminals from the events
 // stream, herdr-app's layout document (read only), and the snapshot built
 // from both. Every string from the core is untrusted: names and titles are
 // cleaned, argv and pids never reach a snapshot.
@@ -256,7 +256,7 @@ var hcAgentNames = map[string]string{
 	"amp": "amp", "gemini": "gemini", "grok": "grok", "grok-build": "grok",
 }
 
-// hcAgentName is a reported app as a name termote shows: one Herdr ships,
+// hcAgentName is a reported app as a name Termote shows: one Herdr ships,
 // else "other" ("unknown" when it named none), never the program's own words.
 func hcAgentName(app string) string {
 	app = strings.ToLower(strings.TrimSpace(app))
@@ -269,7 +269,7 @@ func hcAgentName(app string) string {
 	return "other"
 }
 
-// hcAgentStatuses are the 7501 words termote shows as they are.
+// hcAgentStatuses are the 7501 words Termote shows as they are.
 var hcAgentStatuses = map[string]bool{"idle": true, "working": true, "blocked": true, "done": true}
 
 // hcAgent is a terminal's agent as the snapshot shows it, nil when its
@@ -540,7 +540,7 @@ type hcState struct {
 	docBad    uint64 // the last version that failed to parse, logged once
 
 	// herdr.seen (mux_hc_seen.go), per terminal: the full clients looking at
-	// it, when the last one left, and the turn termote last wrote.
+	// it, when the last one left, and the turn Termote last wrote.
 	viewers map[string]int
 	left    map[string]time.Time
 	wrote   map[string]uint64
@@ -564,7 +564,7 @@ func (s *hcState) reset(seq uint64, terminals []hcTerminal) {
 	}
 	s.mu.Lock()
 	s.seq, s.terminals = seq, m
-	// Terminals gone while termote was away: their address may come back
+	// Terminals gone while Termote was away: their address may come back
 	// for another terminal at a lower turn.
 	for a := range s.wrote {
 		if m[a] == nil {
@@ -574,7 +574,7 @@ func (s *hcState) reset(seq uint64, terminals []hcTerminal) {
 	s.mu.Unlock()
 }
 
-// upsert adds or replaces a terminal record termote got from a reply (run),
+// upsert adds or replaces a terminal record Termote got from a reply (run),
 // so its tab shows before the created event arrives.
 func (s *hcState) upsert(t hcTerminal) {
 	s.mu.Lock()

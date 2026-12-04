@@ -273,7 +273,7 @@ func (c *cli) worktreeSetupPropose(args []string) error {
 		c.printSetupProblems(ans.Problems)
 		return &exitError{code: 1}
 	case ans.Code == "cli_only":
-		return errors.New("the server takes a proposal only from the termote CLI over its local socket")
+		return errors.New("the server takes a proposal only from the Termote CLI over its local socket")
 	default:
 		return agentsRefusal(r)
 	}
@@ -282,7 +282,7 @@ func (c *cli) worktreeSetupPropose(args []string) error {
 		expires = t.Local().Format("15:04")
 	}
 	c.infof("Proposed a worktree setup for %s (id %s), waiting until %s; it replaces any earlier proposal", plainText(ans.RepoName), plainText(ans.ID), expires)
-	fmt.Fprintln(c.out, "Ask the user to open termote and apply it under Worktrees > Setup.")
+	fmt.Fprintln(c.out, "Ask the user to open Termote and apply it under Worktrees > Setup.")
 	return nil
 }
 
@@ -326,7 +326,7 @@ func (c *cli) waitWorktreeSetup(port int, run createdSetup) {
 			break
 		}
 		if time.Now().After(until) {
-			fmt.Fprintf(c.errOut, "%s the worktree setup did not end in time; the agent starts anyway (log: termote PWA > Worktrees, run %s)\n",
+			fmt.Fprintf(c.errOut, "%s the worktree setup did not end in time; the agent starts anyway (log: Termote PWA > Worktrees, run %s)\n",
 				c.paint(ansiYellow, "[WARN]"), plainText(run.RunID))
 			return
 		}
@@ -345,14 +345,14 @@ func (c *cli) waitWorktreeSetup(port int, run createdSetup) {
 	case setupOK:
 		c.infof("Worktree setup done (run %s%s)", plainText(run.RunID), warn)
 		if warn != "" {
-			c.infof("See its log: termote PWA > Worktrees, run %s", plainText(run.RunID))
+			c.infof("See its log: Termote PWA > Worktrees, run %s", plainText(run.RunID))
 		}
 	default:
 		state := plainText(meta.State)
 		if meta.State == setupFailed {
 			state = fmt.Sprintf("failed (exit %d)", meta.Exit)
 		}
-		fmt.Fprintf(c.errOut, "%s the worktree setup %s%s; the agent starts anyway (log: termote PWA > Worktrees, run %s)\n",
+		fmt.Fprintf(c.errOut, "%s the worktree setup %s%s; the agent starts anyway (log: Termote PWA > Worktrees, run %s)\n",
 			c.paint(ansiYellow, "[WARN]"), state, warn, plainText(run.RunID))
 	}
 }

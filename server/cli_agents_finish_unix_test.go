@@ -60,7 +60,7 @@ func TestAgentsJobFinish(t *testing.T) {
 
 	// The branch kept, with why; the ledger not updated, with what to run.
 	for reason, why := range map[string]string{"no_merged_pr": "no merged pull request at its head is known",
-		"ci_timeout": "termote could not read its pull requests in time", "branch_moved": "it moved", "odd": "termote did not delete it"} {
+		"ci_timeout": "Termote could not read its pull requests in time", "branch_moved": "it moved", "odd": "Termote did not delete it"} {
 		s.set("POST /api/mux/jobs/j1/finish", jsonAnswer(jobFinishReply{Job: *j, Closed: true, WorktreeRemoved: true,
 			Branch: "kept", BranchReason: reason}))
 		if err := finishRun(tc, "j1", "--close", "--remove-worktree"); err != nil {
@@ -131,7 +131,7 @@ func TestAgentsJobFinishRefusedHere(t *testing.T) {
 		}
 		*j = saved
 	}
-	// Where termote cannot tell its pane (psmux, herdr-core).
+	// Where Termote cannot tell its pane (psmux, herdr-core).
 	delete(tc.env, "HERDR_PANE_ID")
 	if err := finishRun(tc, "j1", "--close"); err == nil || !strings.Contains(err.Error(), "finish the job in the PWA") {
 		t.Errorf("self unknown: %v", err)

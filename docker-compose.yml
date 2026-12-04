@@ -2,7 +2,7 @@
 #   make build-api && cp server/termote server/termote-linux-$(go env GOARCH)
 #   docker compose --profile docker up --build
 # Installed releases run the published image with: termote container up
-# All-in-one container (tmux or herdr + termote); tini is PID 1 in the image.
+# All-in-one container (tmux or herdr + Termote); tini is PID 1 in the image.
 # TERMOTE_MUX=herdr docker compose --profile docker up picks the herdr backend.
 
 services:

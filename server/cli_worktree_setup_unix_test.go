@@ -99,7 +99,7 @@ func TestAgentsStartWorktreeWaitsForTheSetup(t *testing.T) {
 	if err := tc.dispatch("agents", []string{"start", "--workspace", "repo", "--kind", "claude", "--worktree", "feat", "go"}); err != nil {
 		t.Fatalf("%v (%s %s)", err, tc.stdout, tc.stderr)
 	}
-	if out := tc.stderr.String(); !strings.Contains(out, "the worktree setup failed (exit 3); the agent starts anyway (log: termote PWA > Worktrees, run "+id+")") {
+	if out := tc.stderr.String(); !strings.Contains(out, "the worktree setup failed (exit 3); the agent starts anyway (log: Termote PWA > Worktrees, run "+id+")") {
 		t.Errorf("failed setup: %s / %s", out, tc.stdout)
 	}
 }

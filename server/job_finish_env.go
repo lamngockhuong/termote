@@ -27,7 +27,7 @@ import (
 // worktree's workspace (finish_tabs_open, job_finish_tabs.go) waits the
 // same way, with the env files it would lose too, so one confirm answers
 // both. Only a browser that may give a grant confirms (canGrantJob): never
-// the local socket an agent uses, nor another termote. A file's contents never leave this file:
+// the local socket an agent uses, nor another Termote. A file's contents never leave this file:
 // no log, answer, error or ledger line.
 
 const (

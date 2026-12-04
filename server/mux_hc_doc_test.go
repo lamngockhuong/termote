@@ -26,7 +26,7 @@ type hcSimDoc struct {
 	sets   int
 }
 
-// The fields herdr-app writes that termote does not know must survive a write.
+// The fields herdr-app writes that Termote does not know must survive a write.
 const hcSimDocValue = `{"spaces":[
  {"id":"sp1","name":"","folder":"/w","look":{"theme":"dusk","font_size":13.5},"tabs":[
   {"id":"tb1","name":"","root":{"id":"r1","type":"row","children":[
@@ -315,7 +315,7 @@ func TestHcDocSetParams(t *testing.T) {
 	}
 }
 
-// herdr-app moved tabs between termote's read and its write: the move is
+// herdr-app moved tabs between Termote's read and its write: the move is
 // made again on the order herdr-app left, not on the snapshot's.
 func TestHcDocMoveKeepsAConcurrentMove(t *testing.T) {
 	s := newHcSim(t)
@@ -341,7 +341,7 @@ func TestHcDocMoveKeepsAConcurrentMove(t *testing.T) {
 		snap, _ := s.m.Snapshot(ctx5s(t))
 		return len(snap.Groups) == 2 && len(snap.Groups[0].Tabs) == 3
 	})
-	// herdr-app puts tb5 first while termote moves tb2 first.
+	// herdr-app puts tb5 first while Termote moves tb2 first.
 	d.mu.Lock()
 	d.conflicts = 1
 	d.mutate = func(v map[string]any) {
@@ -439,7 +439,7 @@ func TestHcDocLabelOnlyTab(t *testing.T) {
 	}
 }
 
-// hcSimAdopt does what herdr-app does with a tab termote started by its
+// hcSimAdopt does what herdr-app does with a tab Termote started by its
 // labels: it takes the tab into its document, unnamed.
 func (s *hcSim) hcSimAdopt(t *testing.T, d *hcSimDoc, space, tab string) {
 	t.Helper()

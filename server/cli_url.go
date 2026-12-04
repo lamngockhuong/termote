@@ -372,7 +372,7 @@ func (c *cli) cmdURL(args []string) error {
 	}
 	info := c.resolveLink(sel, fromHerdr)
 	if !info.report.Running {
-		return errors.New("termote is not running; start it: termote start")
+		return errors.New("Termote is not running; start it: termote start")
 	}
 	if !info.report.Web {
 		return errWebOff

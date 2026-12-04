@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// An agent's proposal of a repository's worktree setup (termote
+// An agent's proposal of a repository's worktree setup (Termote
 // worktree-setup propose), shaped on the settings proposal: taken over the
 // local socket only, the newest one only for the whole server, in memory,
 // for settingsProposalTTL. Unlike a settings proposal the server applies
@@ -108,7 +108,7 @@ func (s *worktreeSetupProposals) setNotify(fn func()) {
 }
 
 // refuseBridge: a proposal is for this machine's own browsers, never
-// another termote's (machineForbiddenPath refuses the bridge first; this
+// another Termote's (machineForbiddenPath refuses the bridge first; this
 // holds without it).
 func refuseBridge(w http.ResponseWriter, r *http.Request) bool {
 	if isBridge(r.Context()) {
@@ -140,7 +140,7 @@ func (a *worktreeSetupAPI) handleProposal(w http.ResponseWriter, r *http.Request
 // names a group, never a path.
 func (a *worktreeSetupAPI) postProposal(w http.ResponseWriter, r *http.Request) {
 	if !isLocalSocket(r.Context()) {
-		jsonErrorCode(w, "cli_only", "only the termote CLI on this machine can propose a worktree setup", http.StatusForbidden)
+		jsonErrorCode(w, "cli_only", "only the Termote CLI on this machine can propose a worktree setup", http.StatusForbidden)
 		return
 	}
 	if !a.supported() || a.proposals == nil {

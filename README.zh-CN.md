@@ -79,7 +79,7 @@
 - **PWA**：可安装到主屏幕，支持离线使用
 - **持久会话**：tmux 保持会话存活
 - **可折叠侧边栏**：桌面端 UI 带可切换的会话侧边栏
-- **桌面应用**（Windows、macOS、Linux；尚未代码签名）：在独立窗口中打开 Termote，无需 Web 端口（`termote start --web=false`），支持系统原生通知，在 Windows 上还能连接 WSL 中的 termote——参见[桌面应用](https://termote.ohnice.app/installation/desktop/)
+- **桌面应用**（Windows、macOS、Linux；尚未代码签名）：在独立窗口中打开 Termote，无需 Web 端口（`termote start --web=false`），支持系统原生通知，在 Windows 上还能连接 WSL 中的 Termote——参见[桌面应用](https://termote.ohnice.app/installation/desktop/)
 - **全屏模式**：沉浸式终端体验
 - **作为服务运行**：`termote start` 会注册一个在登录时启动的用户服务（systemd、launchd、计划任务）
 - **配置持久化**：`termote start` 会保存其选项，密码加密存储
@@ -114,7 +114,7 @@ flowchart TB
         Keyboard["虚拟键盘"]
     end
 
-    subgraph Server["termote Server :7680"]
+    subgraph Server["Termote Server :7680"]
         Static["静态文件"]
         Stream["终端 WebSocket /api/mux/stream"]
         API["REST API /api/mux/*"]
@@ -145,7 +145,7 @@ flowchart TB
     tmux --> Shell --> Tools
 ```
 
-termote 自己负责终端流（Unix 上用 PTY，Windows 上用 ConPTY），直接传给 PWA 中的 xterm.js，不再有需要代理的独立终端进程。完整的请求防护模型见 [`docs/system-architecture.md`](docs/system-architecture.md)。
+Termote 自己负责终端流（Unix 上用 PTY，Windows 上用 ConPTY），直接传给 PWA 中的 xterm.js，不再有需要代理的独立终端进程。完整的请求防护模型见 [`docs/system-architecture.md`](docs/system-architecture.md)。
 
 ## 快速开始
 
@@ -270,7 +270,7 @@ termote start --web=false                                # No TCP port: only the
 termote pair --role full --name Desktop --expires never  # A code for the app's sign-in page
 ```
 
-它尚未进行代码签名，所以首次打开时 macOS Gatekeeper 和 Windows SmartScreen 会发出警告：请先用对应的 `.sha256` 校验文件，然后在“系统设置 → 隐私与安全性”中点击 `Open Anyway`，或在 Windows 上点击 `More info` → `Run anyway`。在 Windows 上，它还能连接 WSL 发行版中的 termote（`Termote → Target → WSL: <distro>`）。详情参见[桌面应用](https://termote.ohnice.app/installation/desktop/)。
+它尚未进行代码签名，所以首次打开时 macOS Gatekeeper 和 Windows SmartScreen 会发出警告：请先用对应的 `.sha256` 校验文件，然后在“系统设置 → 隐私与安全性”中点击 `Open Anyway`，或在 Windows 上点击 `More info` → `Run anyway`。在 Windows 上，它还能连接 WSL 发行版中的 Termote（`Termote → Target → WSL: <distro>`）。详情参见[桌面应用](https://termote.ohnice.app/installation/desktop/)。
 
 ### 从源码构建
 
@@ -293,12 +293,12 @@ make build
 flowchart LR
     subgraph Container["容器模式"]
         direction TB
-        C1["Docker/Podman"] --> C2["termote :7680 (自行传输终端流)"] --> C3["tmux / Herdr / Zellij"]
+        C1["Docker/Podman"] --> C2["Termote :7680 (自行传输终端流)"] --> C3["tmux / Herdr / Zellij"]
     end
 
     subgraph Native["原生模式"]
         direction TB
-        N1["主机系统"] --> N2["termote :7680 (自行传输终端流)"] --> N3["tmux/psmux、Herdr、Zellij 或 herdr-core + 主机工具"]
+        N1["主机系统"] --> N2["Termote :7680 (自行传输终端流)"] --> N3["tmux/psmux、Herdr、Zellij 或 herdr-core + 主机工具"]
     end
 
     User["用户"] --> Container & Native
@@ -344,7 +344,7 @@ flowchart LR
 termote start --tailscale myhost.ts.net                # Default port 443
 termote start --tailscale myhost.ts.net:8765           # Custom port
 termote container up --tailscale myhost.ts.net         # Container mode
-sudo tailscale set --operator=$USER                    # Linux, once: let termote run tailscale serve
+sudo tailscale set --operator=$USER                    # Linux, once: let Termote run tailscale serve
 ```
 
 每次服务器启动时都会应用该映射。`stop`、`start --no-tailscale` 和 `uninstall` 只移除 Termote 自己的映射。
@@ -377,7 +377,7 @@ sudo tailscale set --operator=$USER                    # Linux, once: let termot
 ```
 termote/
 ├── Makefile                # Build/test/run commands
-├── Dockerfile              # Container image (termote + tmux + herdr + zellij)
+├── Dockerfile              # Container image (Termote + tmux + herdr + zellij)
 ├── docker-compose.yml      # Development from a checkout only
 ├── entrypoint.sh           # Container entrypoint
 ├── docs/                   # Documentation
@@ -447,12 +447,12 @@ pnpm --filter termote test:e2e:ui    # Run with UI debugger
 ### 会话未持久化
 
 - 检查 tmux：`tmux ls`
-- termote 通过 `tmux new-session -A` 连接会话（attach-or-create）
+- Termote 通过 `tmux new-session -A` 连接会话（attach-or-create）
 
 ### WebSocket 错误
 
-- 检查 termote 日志：`termote container logs`（容器模式）或 `termote logs server`（原生模式）
-- 终端 WebSocket 是 `/api/mux/stream`，由 termote 自己提供，没有需要另外检查的终端进程
+- 检查 Termote 日志：`termote container logs`（容器模式）或 `termote logs server`（原生模式）
+- 终端 WebSocket 是 `/api/mux/stream`，由 Termote 自己提供，没有需要另外检查的终端进程
 
 ### 移动端键盘问题
 

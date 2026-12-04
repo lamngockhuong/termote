@@ -26,7 +26,7 @@ func (c *cli) cmdLink() error {
 		return c.linkWindows()
 	}
 	if opt, ok := c.homebrewOpt(); ok {
-		c.infof("Homebrew already put the termote command on PATH (%s); nothing to link", homebrewBin(opt))
+		c.infof("Homebrew already put the Termote command on PATH (%s); nothing to link", homebrewBin(opt))
 		return nil
 	}
 	source := c.linkSource()
@@ -47,7 +47,7 @@ func (c *cli) cmdLink() error {
 	return nil
 }
 
-// symlink points target at source, replacing an older termote symlink but
+// symlink points target at source, replacing an older Termote symlink but
 // never a regular file. It reports created=false with no error when target
 // already pointed at source.
 func (c *cli) symlink(source, target string) (bool, error) {

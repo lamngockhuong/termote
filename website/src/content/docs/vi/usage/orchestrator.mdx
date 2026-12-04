@@ -34,7 +34,7 @@ Chọn một trong hai cách, đừng dùng cả hai: dùng cả hai thì agent 
 ```bash
 termote skills install                 # cho Claude Code và Codex, agent nào có trên máy
 termote skills install --agent claude  # hoặc chỉ một trong hai
-termote skills status                  # đã cài chưa, có khớp termote này không?
+termote skills status                  # đã cài chưa, có khớp Termote này không?
 termote skills uninstall
 ```
 
@@ -42,9 +42,9 @@ Lệnh này ghi vào `~/.claude/skills/termote-orchestrator/` (hoặc dưới `C
 `~/.codex/skills/termote-orchestrator/` (hoặc dưới `CODEX_HOME`), và chỉ cho agent đã có thư mục
 trên máy. Thư mục cùng tên do bạn tự tạo thì được giữ nguyên. Sau `termote update`, Termote báo khi
 skill đã cài thuộc phiên bản khác; chạy lại `termote skills install` để cập nhật. `termote skills
-status` còn so file đã cài với bản đi kèm chương trình `termote`, nên skill còn sót lại từ một bản build cũ hơn
+status` còn so file đã cài với bản đi kèm chương trình `Termote`, nên skill còn sót lại từ một bản build cũ hơn
 của cùng phiên bản cũng được báo là cần cập nhật; `--json` có thêm mã SHA-256 của skill đi kèm
-termote này (`sha256`) và của từng bản đã cài.
+Termote này (`sha256`) và của từng bản đã cài.
 
 **Dưới dạng plugin**, từ marketplace nhỏ `termote-plugins` (không tải repo Termote về):
 
@@ -61,7 +61,7 @@ codex plugin add termote@termote
 Khối đầu dành cho Claude Code, khối sau dành cho Codex. Repo
 [termote-plugins](https://github.com/lamngockhuong/termote-plugins) được sinh ra từ Termote ở mỗi bản
 phát hành ổn định, nên plugin mang skill của bản mới nhất; skill cần Termote chạy native, và sẽ báo
-khi termote đang chạy quá cũ so với nó. `termote skills status` có ghi chú khi plugin cũng đã được
+khi Termote đang chạy quá cũ so với nó. `termote skills status` có ghi chú khi plugin cũng đã được
 cài, và `termote skills install` sẽ cảnh báo trường hợp đó.
 
 ## Dựng orchestrator
@@ -414,7 +414,7 @@ là không đóng gì:
 
 Khi workspace của worktree còn tab khác, lệnh bị từ chối và nêu tên các tab đó. Termote chỉ đề nghị
 đóng một tab khi mọi pane trong tab là shell đang chờ ở dấu nhắc trống; tab đang chạy chương trình
-hay agent, hoặc có lệnh gõ dở ở dấu nhắc (hay dấu nhắc mà termote không nhận ra là trống, chẳng hạn
+hay agent, hoặc có lệnh gõ dở ở dấu nhắc (hay dấu nhắc mà Termote không nhận ra là trống, chẳng hạn
 dấu nhắc bắt đầu bằng ký hiệu của nó), sẽ chặn việc dọn và bạn tự đóng tab đó. Orchestrator hỏi bạn về
 các tab nó vừa nêu, và khi bạn đồng ý thì chạy lại lệnh với đúng các tab ấy:
 
@@ -438,7 +438,7 @@ hủy yêu cầu. Chỉ trình duyệt đã đăng nhập bằng mật khẩu ho
 Các file git bỏ qua trong worktree (cơ sở dữ liệu cục bộ, `node_modules`, kết quả build) bị xóa theo.
 Nhánh chỉ bị xóa khi một pull request đã merge của việc có head trùng với head của worktree; nếu
 không, nhánh được giữ và lệnh nói rõ lý do. Nếu tab đã đóng mà xóa worktree không thành, lệnh báo
-điều đó; chạy lại đúng lệnh ấy sẽ xóa nốt. Trên psmux và herdr-core, termote không biết lệnh chạy
+điều đó; chạy lại đúng lệnh ấy sẽ xóa nốt. Trên psmux và herdr-core, Termote không biết lệnh chạy
 trong pane nào nên từ chối: hãy đóng tab và xóa worktree trong PWA.
 
 Termote cũng tự xóa việc đã kết thúc: việc không đổi trong 30 ngày bị xóa ở lần sổ việc thay đổi tiếp

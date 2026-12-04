@@ -5,7 +5,7 @@ import (
 	"fmt"
 )
 
-// agentGuide is the guide for coding agents that install and run termote.
+// agentGuide is the guide for coding agents that install and run Termote.
 // The website publishes the same file as /agents.md.
 //
 //go:embed agent-guide.md

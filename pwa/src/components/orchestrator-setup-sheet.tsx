@@ -35,7 +35,7 @@ function Commands({ lines }: { lines: readonly string[] }) {
 }
 
 // How the Plan fills itself: install the termote-orchestrator skill, from
-// termote or as a plugin, and ask an agent. Static: the server cannot see
+// Termote or as a plugin, and ask an agent. Static: the server cannot see
 // a skill installed as a plugin, so the sheet never says what is there.
 export function OrchestratorSetupSheet({
   isOpen,

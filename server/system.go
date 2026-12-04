@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// Host system stats: what the machine running termote has left (CPU, load,
+// Host system stats: what the machine running Termote has left (CPU, load,
 // memory, swap, disk, battery), for the PWA's Host chip and sheet and for
 // `termote status`. Each OS reads its own sources (system_<os>.go); the
 // parsers are pure and live in system_parse.go so every OS tests them. A

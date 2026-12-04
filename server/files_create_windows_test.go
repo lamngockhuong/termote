@@ -90,7 +90,7 @@ func shortName(t *testing.T, p string) string {
 }
 
 // A junction on the path is never walked through, wherever it leads: inside
-// the root, out of it, or into termote's own data or upload dir. Go reports
+// the root, out of it, or into Termote's own data or upload dir. Go reports
 // a junction as irregular, neither a symlink nor a directory: 403 symlink.
 func TestFilesCreateJunction(t *testing.T) {
 	base, _ := filepath.EvalSymlinks(t.TempDir())

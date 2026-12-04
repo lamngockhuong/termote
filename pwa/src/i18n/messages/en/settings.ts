@@ -150,7 +150,7 @@ export default {
   'settings.planLimitsWindow.session': 'Session',
   'settings.planLimitsRead': 'Read the sign-ins for plan limits',
   'settings.planLimitsReadDesc':
-    "termote reads the sign-in tokens of Claude Code and Codex on the server's machine and asks each provider's usage API. Off until you turn it on.",
+    "Termote reads the sign-in tokens of Claude Code and Codex on the server's machine and asks each provider's usage API. Off until you turn it on.",
   'settings.planLimitsFullOnly':
     'Only a device with full access can change this',
   'settings.planLimitsSignInOnly':
@@ -163,27 +163,27 @@ export default {
     'The plan limits of {machine}, the machine open now: a change here is made there',
   'settings.planLimitsStatusline': "Read Claude's limits from its status line",
   'settings.planLimitsStatuslineDesc':
-    "No sign-in is read: termote becomes Claude Code's status line, runs yours as before and takes the limits Claude Code passes it.",
+    "No sign-in is read: Termote becomes Claude Code's status line, runs yours as before and takes the limits Claude Code passes it.",
   'settings.planLimitsStatusline.native_only':
     'Only a native server can take the status line, not the container',
   'settings.planLimitsStatusline.unstable_install':
-    'Only termote installed with the installer or Homebrew can be the status line, not a checkout',
+    'Only Termote installed with the installer or Homebrew can be the status line, not a checkout',
   'settings.planLimitsStatusline.unavailable': 'Not available on this server',
   'settings.planLimitsStatusline.changed':
-    'Not put back in {name}: the status line was changed after termote set it',
+    'Not put back in {name}: the status line was changed after Termote set it',
   'settings.planLimitsStatusline.lastAt': 'Last report {ago}',
   'settings.planLimitsDocs': 'What is read, and the risks',
   'settings.planLimitsConsent.title':
     'Read the sign-ins of Claude Code and Codex?',
   'settings.planLimitsConsent.intro':
-    'termote will read the sign-in tokens on the machine that runs the server ({os}), here and nowhere else:',
+    'Termote will read the sign-in tokens on the machine that runs the server ({os}), here and nowhere else:',
   'settings.planLimitsConsent.introMachine':
-    'termote will read the sign-in tokens on {machine} ({os}), the machine open now, here and nowhere else:',
+    'Termote will read the sign-in tokens on {machine} ({os}), the machine open now, here and nowhere else:',
   'settings.planLimitsConsent.send':
-    "The tokens go only to each provider's own usage API (api.anthropic.com, chatgpt.com). termote does not save, log or renew them, and writes no sign-in file.",
+    "The tokens go only to each provider's own usage API (api.anthropic.com, chatgpt.com). Termote does not save, log or renew them, and writes no sign-in file.",
   'settings.planLimitsConsent.risks': 'Risks:',
   'settings.planLimitsConsent.risk.server':
-    'Whoever takes over the termote server, or the account that runs it, can use the tokens too.',
+    'Whoever takes over the Termote server, or the account that runs it, can use the tokens too.',
   'settings.planLimitsConsent.risk.api':
     "These APIs are not public: they can change at any time, or go against the provider's terms.",
   'settings.planLimitsConsent.risk.keychain':
@@ -192,9 +192,9 @@ export default {
     'A directory an agent in a pane names is read only after you confirm it on its own.',
   'settings.planLimitsConsent.confirm': 'Read the sign-ins',
   'settings.planLimitsStatuslineConfirm.title':
-    "Make termote Claude Code's status line?",
+    "Make Termote Claude Code's status line?",
   'settings.planLimitsStatuslineConfirm.body':
-    "termote will change statusLine in Claude Code's settings.json in {dirs}, keeping a copy as settings.json.termote-bak. Your status line still shows as before. termote uninstall puts it back; before brew uninstall, turn this off.",
+    "Termote will change statusLine in Claude Code's settings.json in {dirs}, keeping a copy as settings.json.termote-bak. Your status line still shows as before. termote uninstall puts it back; before brew uninstall, turn this off.",
   'settings.planLimitsStatuslineConfirm.machine':
     'This changes the files on {machine}, the machine open now.',
   'settings.planLimitsStatuslineConfirm.confirm': 'Change settings.json',
@@ -528,7 +528,7 @@ export default {
   // The desktop app shows no link or QR code: its server's address opens
   // nowhere else
   'settings.pair.howToDesktop':
-    'On the new device, open termote’s sign-in page and use “Have a pairing code?” with this code.',
+    'On the new device, open Termote’s sign-in page and use “Have a pairing code?” with this code.',
   'settings.pair.code': 'Pairing code',
   'settings.pair.qr': 'QR code of the pairing link',
   'settings.pair.expires': 'Expires in {left} · works once',
@@ -574,7 +574,7 @@ export default {
   'settings.transfer.error.json': 'This is not JSON',
   'settings.transfer.error.format': 'This is not an export of termote settings',
   'settings.transfer.error.version':
-    'These settings come from a newer termote: update this one first',
+    'These settings come from a newer Termote: update this one first',
   'settings.transfer.error.tooLarge': 'This is larger than {size} KB',
   'settings.transfer.applied_one': 'Applied {count} change',
   'settings.transfer.applied_other': 'Applied {count} changes',

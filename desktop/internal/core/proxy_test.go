@@ -229,7 +229,7 @@ func TestProxyOfflinePages(t *testing.T) {
 	}
 	p.Offline = func() OfflineInfo { return OfflineInfo{Target: "This computer", Missing: true} }
 	if body := do(h, http.MethodGet, "/desktop/offline", nil, nil).Body.String(); !strings.Contains(body, "not installed") ||
-		!strings.Contains(body, "install.sh") || strings.Contains(body, "termote said") {
+		!strings.Contains(body, "install.sh") || strings.Contains(body, "Termote said") {
 		t.Fatalf("missing: %s", body)
 	}
 	p.Offline = func() OfflineInfo { return OfflineInfo{Target: "This computer", Old: true, Version: "2.37.0"} }

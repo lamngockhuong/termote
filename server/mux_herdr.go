@@ -103,7 +103,7 @@ type herdrMux struct {
 	version atomic.Value // string: the Herdr version the last ping reported
 
 	starter *herdrStarter // starts herdr when a full client opens the page
-	// woken ends subscribeLoop's backoff once termote has started herdr.
+	// woken ends subscribeLoop's backoff once Termote has started herdr.
 	woken chan struct{}
 }
 
@@ -140,7 +140,7 @@ func newHerdrMux(ctx context.Context, socket string) (*herdrMux, error) {
 
 func (*herdrMux) Name() string { return "herdr" }
 
-// setAutostart sends the output of a herdr server termote starts to logPath,
+// setAutostart sends the output of a herdr server Termote starts to logPath,
 // or turns starting herdr off. Called before the server serves any request.
 func (m *herdrMux) setAutostart(logPath string, enabled bool) {
 	m.starter.logPath, m.starter.disabled = logPath, !enabled
@@ -330,7 +330,7 @@ func herdrOpencodeSession(agent string, ref *herdrSessionRef, status, paneID str
 }
 
 // paneOpencodeSession is the --session id of the OpenCode TUI under the
-// pane's shell: the session of a TUI termote
+// pane's shell: the session of a TUI Termote
 // started or resumed (always with --session) when no integration of Herdr
 // reported one.
 func (m *herdrMux) paneOpencodeSession(ctx context.Context, paneID string) string {
@@ -404,7 +404,7 @@ func (m *herdrMux) Health(ctx context.Context) error {
 		return err
 	}
 	if p.Protocol != herdrProtocol {
-		return fmt.Errorf("herdr %s speaks protocol %d, termote supports %d", p.Version, p.Protocol, herdrProtocol)
+		return fmt.Errorf("herdr %s speaks protocol %d, Termote supports %d", p.Version, p.Protocol, herdrProtocol)
 	}
 	return nil
 }
@@ -872,7 +872,7 @@ func (m *herdrMux) subscribeOnce(ctx context.Context) (live bool, err error) {
 		return false, err
 	}
 	if p.Protocol != herdrProtocol {
-		log.Printf("herdr %s speaks protocol %d, termote supports %d; continuing", p.Version, p.Protocol, herdrProtocol)
+		log.Printf("herdr %s speaks protocol %d, Termote supports %d; continuing", p.Version, p.Protocol, herdrProtocol)
 	}
 	m.version.Store(p.Version)
 
@@ -1956,7 +1956,7 @@ func (m *herdrMux) requirePane(ctx context.Context, id string) (Size, error) {
 
 // herdrNotFound is the client's text for each "not found" code herdr
 // replies with; any other such code reads "not found". The text is
-// termote's own: none of herdr's reaches a client.
+// Termote's own: none of herdr's reaches a client.
 var herdrNotFound = map[string]string{
 	"tab_not_found":       "tab not found",
 	"workspace_not_found": "workspace not found",

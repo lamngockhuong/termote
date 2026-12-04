@@ -134,7 +134,7 @@ type serveConfig struct {
 	// pipe and ignores it); empty opens none (the container, tests).
 	LocalSocketDir string
 	// MachinesFile lists the machines reached over SSH (machines.json),
-	// MachineSSHDir holds termote's key and known_hosts for them and
+	// MachineSSHDir holds Termote's key and known_hosts for them and
 	// MachineCtlDir their masters' sockets; empty: no machines (the
 	// container, tests).
 	MachinesFile  string
@@ -758,7 +758,7 @@ func buildServerWith(cfg serveConfig, m Mux) (http.Handler, *streamHub, *pushSto
 			ProxyAnySource: cfg.ProxyClientAnySource,
 		}, handler)
 	}
-	// Outside basicAuth, so another termote over the machine bridge signs in
+	// Outside basicAuth, so another Termote over the machine bridge signs in
 	// as authMachine with --no-auth too.
 	handler = bridgeAuth(mux, handler)
 	handler = writeGuard(allowed, handler)
@@ -1032,7 +1032,7 @@ type openedSocket struct {
 // desktop socket of port when cfg names a socket dir. With the port on, a
 // socket that does not open is logged and the server runs all the same:
 // without the CLI's, the CLI uses TCP and the password; without the bridge,
-// no other termote reaches this one; without the desktop socket, the desktop
+// no other Termote reaches this one; without the desktop socket, the desktop
 // app cannot connect. With web off (cfg.NoWeb) the CLI's and the desktop
 // app's are the only way in, so either failing is an error, the sockets
 // already opened closed again: a second server on the port finds the CLI
@@ -1054,7 +1054,7 @@ func serveSockets(srv *http.Server, cfg serveConfig, port string, onOpen func())
 	specs := []localSocketSpec{
 		{port, "local socket for the CLI", "the CLI uses TCP and the password", true,
 			func(l net.Listener) net.Listener { return localSocketListener{l} }},
-		{bridgeSocketName(port), "machine bridge", "no other termote can reach this one", false,
+		{bridgeSocketName(port), "machine bridge", "no other Termote can reach this one", false,
 			func(l net.Listener) net.Listener { return bridgeListener{l} }},
 		{desktopSocketName(port), "desktop socket", "the desktop app cannot connect", true,
 			func(l net.Listener) net.Listener { return desktopListener{l} }},

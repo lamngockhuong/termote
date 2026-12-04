@@ -21,7 +21,7 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   within `herdrStartGrace` (15 s) after serve starts; a failed start (not started, no ping within
   `herdrStartWait` (10 s), exited before answering, exited within `herdrStableAfter` (1 min) after
   answering) backs the next one off 30 s, doubling to 10 minutes, reset by an answer only once the
-  Herdr termote started has run `herdrStableAfter`; a Herdr that never answers is killed before the
+  Herdr Termote started has run `herdrStableAfter`; a Herdr that never answers is killed before the
   backoff, so tries never pile up; a Herdr that exits because another took the socket is not a
   failure. If `<herdr config dir>/session.json` existed before the start, snapshots answer
   "starting" until a workspace is back or `herdrStartWait` passes; the server creates no
@@ -140,7 +140,7 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   is 503 `busy`. Zellij 0.45.1 ignores `new-pane --cwd`, so the new pane starts in the pane's
   directory and another `cwd` is 501. A failed action with the pane gone is 404 `unknown_pane`
 - **herdr-core** (`--mux hc`; `server/hc_*.go`, `server/mux_hc*.go`; hc 0.1.16 or later,
-  protocol generation 1): termote is one more client of the core herdr-app talks to. **hc has no
+  protocol generation 1): Termote is one more client of the core herdr-app talks to. **hc has no
   auth of its own**: whoever reaches its socket or pipe drives every terminal, so the trust
   boundary is this machine's user. `--mux hc --no-auth` is refused unless `--allow-hc-no-auth` is
   given (`validateMux`), and serve refuses `TERMOTE_NO_AUTH=true` with `TERMOTE_MUX=hc` without
@@ -154,7 +154,7 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     with `hc --version` against `hcMinVersion`, and saved in the config (`TERMOTE_HC_BIN`, Windows
     `HcBin`); `hello` with another generation or an older version refuses the backend. Its
     environment is `terminalEnv()` (no `TERMOTE_*`) without any `HC_*` variable (a pane's
-    `HC_TERMINAL_ID` would make termote that terminal's caller), plus `HC_SESSION` and
+    `HC_TERMINAL_ID` would make Termote that terminal's caller), plus `HC_SESSION` and
     `HC_SOCKET` as saved in the config by `start` from its shell (`TERMOTE_HC_SESSION`,
     `TERMOTE_HC_SOCKET`; a shell without one keeps the saved value), never the service's own
     while a saved config exists. Only `serve` with no config file (`newServeConfigFromEnv`, a
@@ -167,7 +167,7 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     format character) or the order of `spaces` or of one space's `tabs`: the document is read
     with `doc.get`, must parse within the snapshot's depth and node limits (else 409 `no_layout`,
     nothing written; an unwritten one too), is edited as generic JSON (numbers kept as read, every
-    field termote does not know written back unchanged), and is written over the version read
+    field Termote does not know written back unchanged), and is written over the version read
     (`hcCheck`: a JSON object of at most 1 MiB, version above 0). A `conflict` (herdr-app wrote in
     between) reads and changes again, at most 3 times, then 503 `layout_busy`; an edit that
     changes nothing (the same name, a move to the place it holds) writes nothing. A list with an
@@ -184,7 +184,7 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     panes started that carry no `herdr.space` label, and theirs, 17 generations deep (`children`),
     as herdr-app does, so its sub-agents do not run on alone. They are found through the core's
     `parent` field, never through an id the client sent.
-  - Autostart (the only place termote starts the core): `hc connect` starts a core that does not
+  - Autostart (the only place Termote starts the core): `hc connect` starts a core that does not
     run (`connect_or_start`), so it is spawned only when the core answers, or for a full client's
     page snapshot (`startingSnapshot`), never for a peek, a view-only device, the stream,
     `/health` or the push watcher. "Runs" is `HC_SOCKET`, else the endpoint the core wrote in
@@ -202,14 +202,14 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     `unavailable` (`errHcRefused`, no OS text) and serve writes an `audit: hc socket refused` line
     (once per reason). hc connect dials the endpoint itself, so once it answers its hello the probe
     runs again before the connection is used; a refusal then closes it (ending `hc connect`)
-    before termote sends anything through it. Left open: an endpoint swapped between hc's own dial
+    before Termote sends anything through it. Left open: an endpoint swapped between hc's own dial
     and that second probe so that the two land on different servers (a pipe instance of another
     user under the same name, or a socket file replaced in a directory both users write), since
-    termote cannot see whom hc connect reached. The second probe finding no core at all (an
+    Termote cannot see whom hc connect reached. The second probe finding no core at all (an
     endpoint that answered hc connect's hello, then stopped listening) is a refusal too
     (`errHcGoneAfterConnect`): the core hc connect reached must still answer there. A
     core that stops between the probe and the spawn is started by `hc connect`: an accepted gap.
-    A failed start backs off like Herdr's. A core termote starts inherits the service's
+    A failed start backs off like Herdr's. A core Termote starts inherits the service's
     environment, and the terminals herdr-app opens later inherit it from the core;
     `termote stop` and `uninstall` never stop it.
   - Snapshot: built from the events stream and herdr-app's document (parsed with depth and node
@@ -351,7 +351,7 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   whose `list-panes` title is the one a program in the pane set, `TestZellijPaneTitleCapped`). The
   PWA shows an agent pane's title only as text: the pane's label and the page's `document.title`. So is every tab and group name (tmux window and session, Herdr tab
   and workspace label, Zellij tab), which a pane's output can set through a terminal title, but
-  not trimmed (`cleanLabel`). Metadata is read only, never written by termote: Herdr's
+  not trimmed (`cleanLabel`). Metadata is read only, never written by Termote: Herdr's
   `panes[].tokens` and `workspaces[].tokens`, which any process that reaches Herdr's socket
   can report, go through `cleanMeta`: keys outside `^[A-Za-z0-9_-]{1,32}$` dropped, values
   `stripUnsafeRunes`, trimmed, cut to 64 runes, empty ones dropped, at most 8 per pane or
@@ -361,7 +361,7 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   metadata (`viewSnapshot` returns a copy through `withoutMeta`, never changing the backend's
   cached snapshot) and `caps.renamePane` false. The PWA shows names and tokens as text only
   (`visibleUnsafe`, never markup or a link); a token is a chip with a dashed border, unlike
-  termote's own badges, titled "Reported by a Herdr plugin", three at most and `+N`. Existing
+  Termote's own badges, titled "Reported by a Herdr plugin", three at most and `+N`. Existing
   limit, not addressed here: a token of several MB still makes `session.snapshot` exceed
   `herdrMaxReply` (16 MiB), which fails the read as before
 - **Groups** (`POST /api/mux/groups` `{name, cwd}` → `{ok, id}`, `PATCH /api/mux/groups/{id}`
@@ -438,7 +438,7 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   key its snapshot read. Herdr's `confirmation_required` for `tab.close` (the last tab of a workspace
   with `ui.confirm_close` on; its API takes no confirmation) is 409 `tab_confirm_required`, the user
   closing it in Herdr; the other replies map as before (`herdrInputError`: `pane_not_found` →
-  `unknown_pane`, any other `*_not_found` → 400 with a text of termote's own from a fixed table,
+  `unknown_pane`, any other `*_not_found` → 400 with a text of Termote's own from a fixed table,
   "not found" for a code it does not know, never Herdr's code or text). hc renames a tab by writing its `name` into herdr-app's
   document (`doc.set`, above; `caps.renameTab` only once a document is read; a tab placed by its
   labels alone → 404 `unknown_tab`). Accepted gaps: deep links and saved selections to a shifted
@@ -450,7 +450,7 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   /api/mux/worktrees/open` `{groupId, branch}` → `{ok, id, alreadyOpen}`, `DELETE
   /api/mux/worktrees/{id}` `{force, path, branch}` → `{ok, teardown?}`; `server/mux_worktrees.go`, two
   implementations behind `worktreeMux`, picked by `worktreeMuxFor`). `caps.worktrees`: Herdr ≥
-  0.9.2 from the `ping` version, on every OS; tmux and psmux, Zellij and hc through termote's own
+  0.9.2 from the `ping` version, on every OS; tmux and psmux, Zellij and hc through Termote's own
   git (`gitWorktreeBackend`), on every OS they run on; any other backend 501 `unsupported`.
   Shared route rules: writes go through `writeGuard` (same-site JSON), `requireWriteRole` first (a
   view-only client gets 403 `view_only`), the 8 KB body; the GET through `crossSiteRejection` (so
@@ -547,13 +547,13 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     --verify`, `symbolic-ref -q --short HEAD`, and `rev-parse --show-toplevel --absolute-git-dir`
     (the resolver). Remove re-derives the path from git's own list for the group's work tree,
     never from the body; the main checkout is `not_linked`; without `force` a dirty one is 409
-    `dirty` and nothing changes (the check is termote's own, since git's is skipped by `--force`); a
+    `dirty` and nothing changes (the check is Termote's own, since git's is skipped by `--force`); a
     locked one is refused (500) before anything closes, and one `--force` still refuses a lock. Every group
     whose first pane works in that worktree (the remove may name any of them) is closed, its
     processes ended, before `git worktree remove`, so nothing runs in a deleted folder; a remove
     git refuses after that leaves the checkout and the groups closed. On Windows (psmux, hc) git
     deletes file by file and stops at the first one a process holds, the `.git` file usually gone
-    by then, which leaves a checkout git no longer removes: so after the close termote waits up to
+    by then, which leaves a checkout git no longer removes: so after the close Termote waits up to
     10 s for the folder to be free (`waitWorktreeFree`: renaming it to a random sibling and back,
     which Windows refuses while a file in it is open or a process works there; the move back is
     retried for 30 s, past a scanner's look, and failing that the log names where the whole
@@ -579,8 +579,8 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   /api/mux/worktree-setup/rerun`, `GET /api/mux/worktree-setup/runs/{runId}[/log]`, `GET|POST|DELETE
   /api/mux/worktree-setup/proposal`, `POST /api/mux/worktree-setup/proposal/apply`; `caps.worktreeSetup`
   for a full client on a backend with worktrees). Files copied from the main checkout into a
-  worktree termote makes, symlinks made there, setup commands run after the create and teardown
-  commands run before termote removes it.
+  worktree Termote makes, symlinks made there, setup commands run after the create and teardown
+  commands run before Termote removes it.
   - _No path from a client_: every route names a repository by `groupId` only, the run by its 16-hex
     `runId`; the key is the real path (`EvalSymlinks`, `worktreeSetupKey`, compared without case on
     Windows and macOS) of the entry `Linked == false` in `ListWorktrees(groupId)`, else the list's
@@ -605,9 +605,9 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   - _Who changes it_: `PUT`/`DELETE` (64 KiB body), the proposal's `apply` and dismiss, and the rerun
     go through `writeGuard`, `requireWriteRole`, then `canGrant` (403 `worktree_setup_pwa_only`: never
     the local socket, Basic auth or a server without sign-in). Over the machine bridge `canGrant` takes
-    a full role from a browser signed in on the other termote (`X-Termote-Origin-Auth` `password` or
+    a full role from a browser signed in on the other Termote (`X-Termote-Origin-Auth` `password` or
     `device`, `signedInBrowserOrigin`), never its CLI (`socket`), Basic auth, a server without sign-in
-    there (`none`) or an older termote that names no origin; the Machine proxy forwards the setup, the
+    there (`none`) or an older Termote that names no origin; the Machine proxy forwards the setup, the
     suggestions, the rerun and the runs, never `proposal*`, which the bridge refuses with
     `machine_forbidden` whatever the origin (`refuseBridge` too). Its client could already type the
     commands in a terminal of that machine, so the setup gives it nothing new. A stale `updated`
@@ -653,7 +653,7 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     worktree) with `-NoProfile -NonInteractive -Command`; the folder is the worktree, stdin
     `os.DevNull`; the environment is `terminalEnv()` without any `TERMOTE_*` or `GIT_*` (any case)
     and with `WORKTREE_BRANCH`, `WORKTREE_PATH`, `WORKTREE_NAME`, `WORKTREE_SLUG`, `REPO_PATH`,
-    `REPO_NAME`, `WORKTREE_PORT` (10000 + FNV-1a of the branch mod 10000); termote puts nothing into a
+    `REPO_NAME`, `WORKTREE_PORT` (10000 + FNV-1a of the branch mod 10000); Termote puts nothing into a
     command's text. One after another, the first failure ends the block; one timeout for the block,
     past which, or on a stop, the command's process group gets SIGTERM, then SIGKILL after 5 s
     (Windows: a kill-on-close Job Object, terminated); what a command leaves running is ended the same
@@ -685,7 +685,7 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     lamngockhuong.worktree-setup` through `herdrResolveBin`, argv only, the server's socket
     (`herdrServerEnv`), `muxTimeout`, 64 KiB, remembered 60 s; an answer it cannot read counts as off,
     logged once. `.herdr-worktree.toml` at the main checkout is only `Lstat`ed through a root, never
-    read. termote warns (form, log head) and never changes the plugin.
+    read. Termote warns (form, log head) and never changes the plugin.
   - _Accepted_: the commands run the branch's code with the user's rights (no sandbox); an agent of the
     same OS user can edit `worktree-setup.json` directly (the routes and the CLI add no way to); a
     secret file copied in is readable by every agent working in that worktree.

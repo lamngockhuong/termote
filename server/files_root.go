@@ -98,7 +98,7 @@ func longTreeReads(ctx context.Context) bool {
 }
 
 // noHooksDir is the core.hooksPath every Files git command runs with: an
-// empty directory termote owns, by absolute path. Not the null device: on
+// empty directory Termote owns, by absolute path. Not the null device: on
 // Windows that is NUL, a relative path git resolves against the worktree,
 // where a repository can ship NUL/post-index-change. Made at first use
 // under the user's cache dir; tests point it at a temporary one.
@@ -614,7 +614,7 @@ type rootResolver struct {
 	git      *gitRunner
 	resolved *ttlCache[filesRoot] // directory → root
 	// repoChecks: what checkRepoRoot found for a root, forgotten when
-	// termote writes under it (forgetRepoChecks).
+	// Termote writes under it (forgetRepoChecks).
 	repoChecks *ttlCache[struct{}]
 	// inContainer and ownedByServer are replaced by tests.
 	inContainer   func() bool
@@ -674,7 +674,7 @@ func newRootResolver(git *gitRunner) *rootResolver {
 
 // checkRepoRoot is errDirNotAvailable when, on Windows, the repository of
 // root must not be handed to git (repoConfigRefused); root is resolved
-// first, as resolve does. The answer is kept filesRootTTL, or until termote
+// first, as resolve does. The answer is kept filesRootTTL, or until Termote
 // writes under root.
 func (rr *rootResolver) checkRepoRoot(root string) error {
 	if !rr.windows {

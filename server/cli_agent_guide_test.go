@@ -150,7 +150,7 @@ func checkTermoteInvocations(t *testing.T, source string, found map[string][]str
 func TestAgentGuideCommandsAndFlagsExist(t *testing.T) {
 	found := guideInvocations(agentGuide)
 	if len(found) < 5 {
-		t.Fatalf("found too few termote commands in the guide: %v", found)
+		t.Fatalf("found too few Termote commands in the guide: %v", found)
 	}
 	checkTermoteInvocations(t, "the guide", found)
 }
