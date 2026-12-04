@@ -94,7 +94,9 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   faint, never a fresh session's `Try "…"` example, a known placeholder or text while a working
   line shows). It adds no capture and no write and takes nothing from the client; the PWA only
   shows it as the box's placeholder and puts it in the draft on Tab or its **Use the suggestion**
-  button, never sends it by itself.
+  button, never sends it by itself. `suggestionCut` marks one Claude Code cut to its box's one row in a
+  narrow pane (`suggestionCut`: the row ends in `…` at the bottom border's width, in columns): the
+  PWA still shows it but neither Tab nor the button takes it, since its `…` would be sent.
   View-only clients get it as they get the screen's other text; their composer ignores it.
   `GET agent/prompt` also returns `queued`, the messages waiting in the agent's queue, read off the
   same capture (`server/agent_queued.go`: Claude Code's `❯` blocks drawn on a background between

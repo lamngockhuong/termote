@@ -18,6 +18,8 @@ import (
 // capture-pane -p -e) and "2.1.333-herdr-*" through herdr pane.read ansi
 // (120x40); "2.1.333-herdr-agents-panel-stale" is the bottom of a user's
 // Herdr pane whose grid kept rows of earlier frames.
+// "2.1.336-idle-suggestion" and "-cut" are one suggestion of Claude Code
+// 2.1.336 in tmux (capture-pane -p -e), 80 and 12 columns wide.
 func readScreen(t *testing.T, name string) agentScreen {
 	t.Helper()
 	b, err := os.ReadFile(filepath.Join("testdata", "claude", "screens", name+".txt"))
@@ -150,6 +152,9 @@ func TestReadClaudeScreenSuggestion(t *testing.T) {
 		{"2.1.310-working-queued", ""},
 		// The turn is done with a shell left running: the suggestion shows.
 		{"2.1.332-done-background-suggestion", "Check the server log"},
+		{"2.1.336-idle-suggestion", "commit this"},
+		// Too narrow a pane: only its start, which is shown, flagged as cut.
+		{"2.1.336-idle-suggestion-cut", "commit th…"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.screen, func(t *testing.T) {
@@ -160,7 +165,35 @@ func TestReadClaudeScreenSuggestion(t *testing.T) {
 			if sc.suggestion != tt.want {
 				t.Errorf("suggestion=%q, want %q", sc.suggestion, tt.want)
 			}
+			if cut := strings.HasSuffix(tt.screen, "-cut"); sc.suggestionCut != cut {
+				t.Errorf("suggestionCut=%v, want %v", sc.suggestionCut, cut)
+			}
 		})
+	}
+}
+
+// TestSuggestionCut: cut only with "…" at the box's right edge, measured in
+// columns (a wide rune takes two, a combining mark none).
+func TestSuggestionCut(t *testing.T) {
+	border := strings.Repeat("─", 12)
+	tests := []struct {
+		row  string
+		want bool
+	}{
+		{"❯ commit th…", true},
+		{"❯ commit th… ", true},
+		// One column short of the edge still counts: the row may keep one
+		{"❯ commit t…", true},
+		{"❯ commit…", false},     // ends in "…" well short of the edge
+		{"❯ commit this", false}, // fits
+		{"❯ 日本語の…", true},        // four wide runes: 11 columns
+		{"❯ 日本…", false},
+		{"❯ ééééé…", false}, // marks take no column
+	}
+	for _, tt := range tests {
+		if got := suggestionCut(tt.row, border); got != tt.want {
+			t.Errorf("suggestionCut(%q) = %v, want %v", tt.row, got, tt.want)
+		}
 	}
 }
 

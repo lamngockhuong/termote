@@ -38,6 +38,7 @@ const promptStore = {
   status: undefined as unknown,
   background: undefined as string | undefined,
   suggestion: '',
+  suggestionCut: false,
 }
 vi.mock('../hooks/use-agent-prompt', () => ({
   useAgentActivity: () => ({
@@ -53,6 +54,7 @@ vi.mock('../hooks/use-agent-prompt', () => ({
       prompt: promptStore.prompt,
       loaded: promptStore.loaded,
       suggestion: promptStore.suggestion,
+      suggestionCut: promptStore.suggestionCut,
       refresh: promptStore.refresh,
       show: promptStore.show,
     }
@@ -166,6 +168,7 @@ beforeEach(() => {
   promptStore.loaded = true
   promptStore.background = undefined
   promptStore.suggestion = ''
+  promptStore.suggestionCut = false
   mockAnswerPrompt.mockResolvedValue(undefined)
   mockSend.mockResolvedValue({ queued: false })
   mockInterrupt.mockResolvedValue(undefined)
@@ -2401,6 +2404,20 @@ describe('ChatComposer suggestion', () => {
     expect(
       screen.queryByRole('button', { name: 'Use the suggestion' }),
     ).not.toBeInTheDocument()
+  })
+
+  it('shows a suggestion the agent cut but never takes it', () => {
+    promptStore.suggestion = 'Check the server l…'
+    promptStore.suggestionCut = true
+    render(<ChatComposer {...props()} />)
+    expect(box()).toHaveAttribute('placeholder', 'Check the server l…')
+    expect(screen.queryByText('Tab to use the suggestion')).toBeNull()
+    expect(screen.getByText('Ctrl+Enter to send')).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Use the suggestion' }),
+    ).not.toBeInTheDocument()
+    expect(fireEvent.keyDown(box(), { key: 'Tab' })).toBe(true)
+    expect(box()).toHaveValue('')
   })
 
   it('keeps the usual placeholder without one or for a view-only device', () => {

@@ -26,9 +26,17 @@ export interface PromptState {
   // The message the agent proposes in its empty input box ("" when none);
   // Tab in the composer takes it, as in the terminal
   suggestion: string
+  // Only the suggestion's start: the agent cut it to fit a narrow pane, so
+  // it is shown but never taken
+  suggestionCut: boolean
 }
 
-const INITIAL: PromptState = { prompt: null, loaded: false, suggestion: '' }
+const INITIAL: PromptState = {
+  prompt: null,
+  loaded: false,
+  suggestion: '',
+  suggestionCut: false,
+}
 
 // The agent's working line, read with the dialog. Its own readers: the time
 // in it changes every read while the agent works, and only the row that
@@ -71,6 +79,7 @@ function createStore(paneId: string): Store {
     if (
       next.loaded === state.loaded &&
       next.suggestion === state.suggestion &&
+      next.suggestionCut === state.suggestionCut &&
       JSON.stringify(next.prompt) === JSON.stringify(state.prompt)
     ) {
       return
@@ -108,11 +117,12 @@ function createStore(paneId: string): Store {
         prompt: read.prompt,
         loaded: true,
         suggestion: read.prompt ? '' : read.suggestion,
+        suggestionCut: !read.prompt && read.suggestionCut,
       })
       setLive(read.activity, read.queued)
     } catch {
       // No session, network: no card. The transcript view reports why.
-      set({ prompt: null, loaded: true, suggestion: '' })
+      set({ prompt: null, loaded: true, suggestion: '', suggestionCut: false })
       setLive(null, [])
     } finally {
       inFlight = false
@@ -156,7 +166,12 @@ function createStore(paneId: string): Store {
       else schedule(0)
     },
     show(prompt) {
-      set({ prompt, loaded: true, suggestion: prompt ? '' : state.suggestion })
+      set({
+        prompt,
+        loaded: true,
+        suggestion: prompt ? '' : state.suggestion,
+        suggestionCut: !prompt && state.suggestionCut,
+      })
       setLive(live.activity, live.queued)
     },
     setStatus(next) {
