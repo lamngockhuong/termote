@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { StrictMode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { I18nProvider } from '../i18n/i18n-context'
 import { PAIR_COMMAND, SIGNIN_PATH } from '../utils/desktop-signin'
@@ -179,6 +180,24 @@ describe('DesktopSignIn', () => {
     fireEvent.change(field, { target: { value: 'A' } })
     fireEvent.change(field, { target: { value: 'AB' } })
     await new Promise((r) => setTimeout(r, 50))
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('asks once under StrictMode, and shows a reason without a target', async () => {
+    const fetchMock = answer({ ok: false, error: 'auto_wait' })
+    // StrictMode runs the opening effect twice
+    render(
+      <StrictMode>
+        <I18nProvider>
+          <DesktopSignIn go={vi.fn()} />
+        </I18nProvider>
+      </StrictMode>,
+    )
+    expect(
+      await screen.findByText(
+        'Pairing was tried a moment ago. Wait a little and try again, or sign in below.',
+      ),
+    ).toBeInTheDocument()
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
