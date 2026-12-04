@@ -2714,7 +2714,7 @@ describe('App', () => {
     render(<App />)
     await waitFor(() => screen.getByRole('button', { name: 'STAdd' }))
     fireEvent.click(screen.getByRole('button', { name: 'STAdd' }))
-    expect(mockAddSession).toHaveBeenCalledWith('review/New', undefined)
+    expect(mockAddSession).toHaveBeenCalledWith('review/', undefined)
   })
 
   it('hidden ctrl input blurs ctrl on blur', async () => {

@@ -113,7 +113,7 @@ describe('TabGroupRows', () => {
     // Under the row's start, where there is always room
     expect(form).toHaveClass('left-0')
     const group = within(form).getByRole('combobox', {
-      name: 'Tab group (optional)',
+      name: 'Tab group',
     })
     expect(group).toHaveFocus()
     expect(group).toHaveValue('')

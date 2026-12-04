@@ -279,7 +279,7 @@ for (const { size, viewport, hasTouch, sidebarCollapsed } of WIDE) {
       // then adds into it
       await page.getByRole('button', { name: 'New tab group' }).click()
       const form = page.getByRole('form', { name: 'New session' })
-      await expect(form.getByRole('combobox', { name: 'Tab group (optional)' })).toBeFocused()
+      await expect(form.getByRole('combobox', { name: 'Tab group' })).toBeFocused()
       await form.getByRole('combobox').fill('specs')
       await form.getByRole('textbox', { name: 'Session name' }).fill('auth')
       await form.getByRole('button', { name: 'Add' }).click()
@@ -288,8 +288,8 @@ for (const { size, viewport, hasTouch, sidebarCollapsed } of WIDE) {
       await page.getByRole('button', { name: 'Add session' }).click()
       await expect
         .poll(() => namesOf(request))
-        .toEqual(['review/one', 'review/two', 'coding/api', 'coding/notes', 'specs/auth', 'specs/New'])
-      await expect.poll(() => shown(page)).toEqual(['auth', 'New'])
+        .toEqual(['review/one', 'review/two', 'coding/api', 'coding/notes', 'specs/auth', 'specs/1'])
+      await expect.poll(() => shown(page)).toEqual(['auth', '1'])
 
       // The row is above the tab bar and has the header's width: every
       // group is in view
@@ -412,7 +412,7 @@ for (const { size, viewport, hasTouch, sidebarCollapsed } of WIDE) {
       await expect(page.getByRole('group', { name: 'Add to tab group' })).toHaveCount(0)
       await page.keyboard.press('Escape')
       await page.getByRole('button', { name: 'Add session' }).click()
-      await expect.poll(() => namesOf(request)).toEqual(['review/one', 'coding/api', 'New'])
+      await expect.poll(() => namesOf(request)).toEqual(['review/one', 'coding/api', '1'])
       await expectFits(page)
     })
 
