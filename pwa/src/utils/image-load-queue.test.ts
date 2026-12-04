@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   CACHE_BYTES,
   holdThumbnails,
+  loadImage,
   loadThumbnail,
   RETRY_DELAYS,
   resetThumbnails,
@@ -230,5 +231,38 @@ describe('loadThumbnail', () => {
     void loadThumbnail('/b', new AbortController().signal)
     await settle()
     expect(pending.map((p) => p.url)).toEqual(['/b'])
+  })
+})
+
+describe('loadImage', () => {
+  it('reads at once while the thumbnails are held, and keeps the read', async () => {
+    holdThumbnails()
+    void loadThumbnail('/a', new AbortController().signal)
+    const read = loadImage('/b', new AbortController().signal)
+    await settle()
+    // The thumbnail waits; the viewer's read does not
+    expect(pending.map((p) => p.url)).toEqual(['/b'])
+    pending[0].answer(new Response(png()))
+    const blob = await read
+    expect(blob.type).toBe('image/png')
+    // Kept: neither the viewer nor a thumbnail reads it again
+    expect(await loadImage('/b', new AbortController().signal)).toBe(blob)
+    expect(await loadThumbnail('/b', new AbortController().signal)).toBe(blob)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('takes a thumbnail read, and fails on an answer that is no image', async () => {
+    const thumb = loadThumbnail('/a', new AbortController().signal)
+    pending[0].answer(new Response(png()))
+    const blob = await thumb
+    expect(await loadImage('/a', new AbortController().signal)).toBe(blob)
+    const busy = loadImage('/c', new AbortController().signal)
+    await settle()
+    pending[1].answer(new Response('busy', { status: 429 }))
+    await expect(busy).rejects.toEqual(new ThumbnailError(429))
+    const svg = loadImage('/d', new AbortController().signal)
+    await settle()
+    pending[2].answer(new Response('<svg/>'))
+    await expect(svg).rejects.toEqual(new ThumbnailError(0))
   })
 })

@@ -49,6 +49,7 @@ export default {
   'chat.image.ofCount': 'Ảnh {index}/{count}',
   'chat.image.openTab': 'Mở trong tab mới',
   'chat.image.download': 'Tải về',
+  'chat.image.saveFailed': 'Không lưu được ảnh.',
   'chat.image.failed':
     'Không tải được ảnh: có thể nó không còn trong transcript, hoặc phiên agent đã đổi.',
   'chat.message.copyCode': 'Sao chép code',

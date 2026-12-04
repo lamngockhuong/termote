@@ -60,6 +60,7 @@ export default {
   'chat.image.ofCount': 'Image {index} of {count}',
   'chat.image.openTab': 'Open in new tab',
   'chat.image.download': 'Download',
+  'chat.image.saveFailed': 'The image could not be saved.',
   'chat.image.failed':
     'The image could not be loaded: it may be gone from the transcript, or the agent session changed.',
   'chat.message.copyCode': 'Copy code',

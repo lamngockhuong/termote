@@ -432,6 +432,24 @@ describe('ImageViewer: actions and messages', () => {
     expect(screen.getByText('Could not load the image')).toBeInTheDocument()
   })
 
+  it('shows nothing while the caller reads the image, then it or why not', () => {
+    const props = {
+      isOpen: true,
+      alt: 'Image',
+      isSvg: false,
+      errorText: 'Gone from the transcript',
+      onClose: () => {},
+    }
+    const { rerender } = render(<ImageViewer {...props} src="" />)
+    expect(screen.getByRole('dialog', { hidden: true })).toBeInTheDocument()
+    expect(screen.queryByAltText('Image')).toBeNull()
+    expect(screen.queryByText('Gone from the transcript')).toBeNull()
+    rerender(<ImageViewer {...props} src="" failed />)
+    expect(screen.getByText('Gone from the transcript')).toBeInTheDocument()
+    rerender(<ImageViewer {...props} src="blob:read" />)
+    expect(screen.getByAltText('Image')).toHaveAttribute('src', 'blob:read')
+  })
+
   it('takes focus on the dialog, not its first button, so a key shows no ring there', () => {
     const { dialog } = show()
     expect(document.activeElement).toBe(dialog)

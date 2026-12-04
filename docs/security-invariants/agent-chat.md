@@ -125,7 +125,11 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   (`pwa/src/utils/image-load-queue.ts`), only once one nears the screen and none while the viewer
   is open, so the viewer keeps the other slot; a 429 is tried again after a pause, never shown.
   Each read becomes a `blob:` URL only for raster bytes (`imageSource`; never one of an SVG),
-  revoked when the thumbnail goes. `src` is a reference
+  revoked when the thumbnail goes. The viewer shows such a `blob:` URL too (`loadImage`: the
+  thumbnail's kept read, else one read at once outside the queue), never an `<img>` on the route:
+  the desktop app's proxy refuses a request without its per-launch token, which `fetch` carries
+  and an `<img>` cannot. There its download saves those bytes through `saveMadeFile` and it
+  offers no tab. `src` is a reference
   the transcript read gave the part, HMAC-signed with the cursor key under its own `image\x00`
   domain (a cursor never passes for one): session id, file identity, row offset and the image's
   place in the row; nothing else is taken from the client. The server re-locates the pane's own
