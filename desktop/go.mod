@@ -4,7 +4,7 @@ go 1.26.11
 
 require (
 	github.com/coder/websocket v1.8.15
-	github.com/godbus/dbus/v5 v5.2.2
+	github.com/godbus/dbus/v5 v5.2.4
 	github.com/hashicorp/yamux v0.1.2
 	github.com/wailsapp/wails/v3 v3.1.0
 	golang.org/x/sys v0.50.0
