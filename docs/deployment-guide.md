@@ -562,7 +562,15 @@ termote start --web=false                                  # optional: no TCP po
   waits for its "Pair automatically" button; the manual form (a code from
   `termote pair --role full --name Desktop --expires never`, or the password) stays as the fallback.
 - A Termote older than 2.38.0 has no `desktop-link`: the app names it as too old, with its version, and
-  shows `termote update` (below 1.10.0, the installer).
+  offers to update it (`termote update` run by the app after a native dialog; below 1.10.0 only the
+  installer line).
+- Settings > Updates reads the target's `termote update --check --json` through the app (at most once an
+  hour; the app never asks GitHub) and runs the update as a task in a new tab, as in a browser; where the
+  task cannot type (`unsupported_shell`, `no_client`) the app runs `termote update` itself after a native
+  dialog (a Homebrew install: `brew upgrade termote` then `termote restart`), never killing it. A 2.38.x
+  Termote has no `--check`: Settings says so and still offers the update. After the server comes back on
+  another version, the app starts its link again. A server whose API is newer than the app's page shows a
+  page asking to update the app.
 
 - It runs the `termote` on `PATH` (then where the installer or Homebrew puts it); `TERMOTE_DESKTOP_TERMOTE`
   names another. On Windows its target picker also lists WSL distros (`wsl.exe -d <distro>`, in a login shell), each paired on its own.
@@ -946,6 +954,9 @@ termote update                   # Update to the latest stable release (1.0 or l
 termote update --version 1.0.1   # Pin to a specific version
 termote update --version 1.13.0-rc.1  # A pre-release (never picked without --version)
 termote update --force           # Force reinstall current version
+termote update --check           # Only say whether a newer release exists (changes nothing)
+termote update --check --json    # The same as one JSON object: current, latest, install,
+                                 # updateAvailable, command, reason
 ```
 
 `update` downloads the archive and its checksum (mandatory) and, for 1.10.0 and later, the

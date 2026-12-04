@@ -15,8 +15,15 @@ On its first run against a server the app pairs itself as a full device: it runs
 `termote pair --json --role full --name Desktop --expires never` and redeems the code, so no code is typed.
 After a sign-out or a revoke it does not pair again on its own: its sign-in page offers "Pair automatically",
 above the manual form (a code from `termote pair --role full --name Desktop --expires never`, or the
-password). A Termote older than 2.38.0 has no `desktop-link`: the app names it as too old and says how to
+password). A Termote older than 2.38.0 has no `desktop-link`: the app names it as too old and offers to
 update it.
+
+Settings > Updates learns of a newer termote from the target's own `termote update --check --json`
+(`internal/core/release.go`; the app never asks GitHub) and updates it as the browser does, a task in a new
+tab. Where no PWA loads (the old-termote page) or the task cannot type, the app runs `termote update` itself
+(`internal/core/updater.go`) after a native dialog, never kills it, and shows its progress on
+`/desktop/update`; a Homebrew install updates with brew by absolute path. When the server comes back on
+another version, the link starts again (`version_watch.go`).
 
 ## System libraries
 

@@ -150,6 +150,7 @@ Covers the desktop app and its proxy between the webview and the desktop socket.
 - Desktop save
 - Desktop notifications
 - Desktop targets and web access
+- Desktop update
 
 ## [Machines](machines.md)
 
@@ -168,6 +169,7 @@ Covers Homebrew, release integrity, the website build, git hooks and the agent g
 
 - Homebrew install
 - Release integrity
+- Update check and lock
 - Desktop app release
 - Git hooks
 - Agent guide

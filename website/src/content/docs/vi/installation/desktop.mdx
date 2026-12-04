@@ -123,8 +123,10 @@ Sau khi bạn đăng xuất hoặc thu hồi thiết bị, ứng dụng không t
 nút **Ghép cặp tự động**. Khi tự ghép cặp không được, trang nói lý do và hiện biểu mẫu thủ công: gõ mã từ
 `termote pair --role full --name Desktop --expires never`, hoặc đăng nhập bằng mật khẩu.
 
-Termote cũ hơn 2.38.0 không phục vụ được ứng dụng: ứng dụng báo phiên bản của nó và chỉ cách cập nhật
-(`termote update`, hoặc `brew upgrade termote && termote restart` nếu cài bằng Homebrew).
+Termote cũ hơn 2.38.0 không phục vụ được ứng dụng: ứng dụng báo phiên bản của nó và có nút **Update termote**,
+bấm vào thì ứng dụng hỏi lại trong một hộp thoại rồi mới cập nhật (từ 1.10.0; bản cũ hơn chỉ hiện dòng lệnh của
+bộ cài). Các lệnh cũng được hiện ra: `termote update`, hoặc `brew upgrade termote && termote restart` nếu cài
+bằng Homebrew.
 
 Ứng dụng tìm `termote` trên `PATH`, sau đó ở chỗ bộ cài hoặc Homebrew đặt nó. Muốn dùng một tệp chạy khác, đặt
 đường dẫn của nó vào `TERMOTE_DESKTOP_TERMOTE` trước khi mở ứng dụng. Khi server chưa chạy, ứng dụng chỉ
@@ -142,6 +144,20 @@ Menu **Termote** chứa Target, Web access, phiên bản của server, Reload v�
 
 Reload là `Ctrl+Shift+R` (`Cmd+Shift+R` trên macOS), Quit là `Ctrl+Shift+Q`: `Ctrl+R` và `Ctrl+Q` để lại cho
 terminal.
+
+## Cập nhật Termote
+
+**Settings → Updates** cho biết khi có bản Termote mới hơn: ứng dụng hỏi chính server qua
+`termote update --check`, không hỏi GitHub, nhiều nhất mỗi giờ một lần. **Run in a new tab** cập nhật server như
+trên trình duyệt; terminal tự kết nối lại sau khi server khởi động lại, và ứng dụng mở lại kết nối của nó khi bản
+mới đã trả lời. Khi tab đó không chạy được lệnh cập nhật (Windows PowerShell 5.1, một session Zellij không có
+client), ứng dụng tự chạy sau khi hỏi bạn và hiện tiến trình; bản cài bằng Homebrew thì cập nhật qua brew. Ứng
+dụng không bao giờ dừng một lần cập nhật đang chạy: lần nào thất bại sẽ tự quay về bản cũ, và trang hiện những gì
+lệnh đã in ra.
+
+Termote 2.38.x không kiểm tra được từ ứng dụng: Settings báo điều đó nhưng vẫn cho cập nhật, và lệnh cập nhật sẽ
+báo nếu đã là bản mới nhất. Khi server mới hơn ứng dụng quá nhiều, ứng dụng hiện một trang nhắc bạn cập nhật chính
+ứng dụng.
 
 ## Đích WSL (Windows)
 
