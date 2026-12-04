@@ -510,7 +510,8 @@ describe('CodeBlock blame', () => {
     shown(text, blameOf(lines, [{ start: 1, count: lines, commit: H1 }]))
     const inner = screen.getByTestId('code-block')
       .firstElementChild as HTMLElement
-    expect(inner.style.minWidth).toContain('11.5rem')
+    // The column's 11.5rem and the 2rem margin, which the calc() folds
+    expect(inner.style.minWidth).toContain('13.5rem')
     expect(cellOf(1)).toHaveTextContent('Alice')
   })
 })

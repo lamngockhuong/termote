@@ -336,6 +336,7 @@ describe('SessionTabs', () => {
     const tab = (name: string) =>
       screen.getByRole('tab', { name: new RegExp(name) })
         .parentElement as HTMLElement
+    // A translate along x only reads back without its y, as in browsers
     const slide = (name: string) => tab(name).style.translate
     // jsdom lays nothing out: the strip spans 0-300 and each tab 100 px,
     // Shell, Code, Logs (a slide is drawn over the layout, never in it)
@@ -386,22 +387,22 @@ describe('SessionTabs', () => {
       // across, never down; its focus ring does not follow it
       moveTo(-100)
       expect(tab('Logs')).toHaveAttribute('data-dragging', 'true')
-      expect(slide('Logs')).toBe('-200px 0')
+      expect(slide('Logs')).toBe('-200px')
       expect(document.activeElement).toBe(document.body)
       // Its middle past Shell's and Code's: both make room
-      expect(slide('Shell')).toBe('100px 0')
-      expect(slide('Code')).toBe('100px 0')
+      expect(slide('Shell')).toBe('100px')
+      expect(slide('Code')).toBe('100px')
       // Back past Shell's middle only: Shell goes back
       moveTo(120)
       expect(slide('Shell')).toBe('')
-      expect(slide('Code')).toBe('100px 0')
+      expect(slide('Code')).toBe('100px')
       moveTo(30)
       release()
       expect(onMove).toHaveBeenCalledWith('logs', 0)
       expect(tab('Logs')).not.toHaveAttribute('data-dragging')
       // It waits in its slot, the others aside, for the new order
-      expect(slide('Logs')).toBe('-200px 0')
-      expect(slide('Shell')).toBe('100px 0')
+      expect(slide('Logs')).toBe('-200px')
+      expect(slide('Shell')).toBe('100px')
       // The click that ends the drag does not select the tab
       fireEvent.click(screen.getByRole('tab', { name: /Logs/ }))
       expect(onSelect).not.toHaveBeenCalled()
@@ -420,12 +421,12 @@ describe('SessionTabs', () => {
       layOut(['Logs', 'Shell', 'Code'])
       press(tab('Logs'), 50)
       moveTo(900)
-      expect(slide('Logs')).toBe('200px 0')
-      expect(slide('Shell')).toBe('-100px 0')
-      expect(slide('Code')).toBe('-100px 0')
+      expect(slide('Logs')).toBe('200px')
+      expect(slide('Shell')).toBe('-100px')
+      expect(slide('Code')).toBe('-100px')
       release()
       expect(onMove).toHaveBeenLastCalledWith('logs', 2)
-      expect(slide('Logs')).toBe('200px 0')
+      expect(slide('Logs')).toBe('200px')
     })
 
     it('lets the tabs slide back when the move ends without a new order', () => {
@@ -438,7 +439,7 @@ describe('SessionTabs', () => {
       moveTo(30)
       release()
       rerender(<SessionTabs {...props} moving />)
-      expect(slide('Logs')).toBe('-200px 0')
+      expect(slide('Logs')).toBe('-200px')
       rerender(<SessionTabs {...props} moving={false} />)
       expect(slide('Logs')).toBe('')
       expect(slide('Shell')).toBe('')
@@ -449,7 +450,7 @@ describe('SessionTabs', () => {
       act(() => {
         vi.advanceTimersByTime(4999)
       })
-      expect(slide('Logs')).toBe('-200px 0')
+      expect(slide('Logs')).toBe('-200px')
       act(() => {
         vi.advanceTimersByTime(1)
       })
@@ -506,7 +507,7 @@ describe('SessionTabs', () => {
       fireEvent.keyDown(window, { key: 'Escape' })
       moveTo(30)
       fireEvent.keyDown(window, { key: 'Enter' })
-      expect(slide('Shell')).toBe('100px 0')
+      expect(slide('Shell')).toBe('100px')
       fireEvent.keyDown(window, { key: 'Escape' })
       expect(tab('Code')).not.toHaveAttribute('data-dragging')
       expect(slide('Code')).toBe('')
@@ -732,9 +733,9 @@ describe('SessionTabs', () => {
         // Its name and its tabs slide as one, held at the strip's end; Logs
         // makes room
         expect(chipBox).toHaveAttribute('data-dragging', 'true')
-        expect(chipBox.style.translate).toBe('100px 0')
-        expect(slide('PR 1')).toBe('100px 0')
-        expect(slide('Logs')).toBe('-300px 0')
+        expect(chipBox.style.translate).toBe('100px')
+        expect(slide('PR 1')).toBe('100px')
+        expect(slide('Logs')).toBe('-300px')
         release()
         await act(async () => {})
         // One move is enough: PR 1, which leads the group, after Logs

@@ -162,6 +162,7 @@ describe('TabGroupRows', () => {
         />,
       )
     const onSelect = vi.fn()
+    // A translate along x only reads back without its y, as in browsers
     const slide = (name: RegExp) => row(name).style.translate
     // jsdom lays nothing out: the row spans 0-300 and each group 100 px
     const layOut = () => {
@@ -248,19 +249,19 @@ describe('TabGroupRows', () => {
       expect(slide(/review/)).toBe('')
       moveTo(160)
       expect(row(/review/)).toHaveAttribute('data-dragging', 'true')
-      expect(slide(/review/)).toBe('110px 0')
-      expect(slide(/No group/)).toBe('-100px 0')
+      expect(slide(/review/)).toBe('110px')
+      expect(slide(/No group/)).toBe('-100px')
       expect(slide(/coding/)).toBe('')
       // Held inside the row
       moveTo(900)
-      expect(slide(/review/)).toBe('200px 0')
+      expect(slide(/review/)).toBe('200px')
       moveTo(160)
       release()
       expect(row(/review/)).not.toHaveAttribute('data-dragging')
       expect(onMove).toHaveBeenCalledWith(0, 1)
       // In its slot until the new order
-      expect(slide(/review/)).toBe('100px 0')
-      expect(slide(/No group/)).toBe('-100px 0')
+      expect(slide(/review/)).toBe('100px')
+      expect(slide(/No group/)).toBe('-100px')
       // The click that ends the drag picks nothing
       fireEvent.click(row(/review/))
       expect(onSelect).not.toHaveBeenCalled()
@@ -277,11 +278,11 @@ describe('TabGroupRows', () => {
       layOut()
       press(row(/coding/), 250)
       moveTo(20)
-      expect(slide(/coding/)).toBe('-200px 0')
-      expect(slide(/review/)).toBe('100px 0')
+      expect(slide(/coding/)).toBe('-200px')
+      expect(slide(/review/)).toBe('100px')
       release()
       expect(onMove).toHaveBeenCalledWith(2, 0)
-      expect(slide(/coding/)).toBe('-200px 0')
+      expect(slide(/coding/)).toBe('-200px')
     })
 
     it('slides the groups back when the move ends without a new order', async () => {
@@ -291,13 +292,13 @@ describe('TabGroupRows', () => {
       press(row(/review/), 50)
       moveTo(160)
       release()
-      expect(slide(/review/)).toBe('100px 0')
+      expect(slide(/review/)).toBe('100px')
       await vi.waitFor(() => expect(slide(/review/)).toBe(''))
       expect(slide(/No group/)).toBe('')
       // Another drag may start
       press(row(/review/), 50)
       moveTo(160)
-      expect(slide(/review/)).toBe('110px 0')
+      expect(slide(/review/)).toBe('110px')
       fireEvent.pointerCancel(window)
       expect(slide(/review/)).toBe('')
     })
@@ -336,7 +337,7 @@ describe('TabGroupRows', () => {
       fireEvent.keyDown(window, { key: 'Escape' })
       moveTo(160)
       fireEvent.keyDown(window, { key: 'a' })
-      expect(slide(/review/)).toBe('110px 0')
+      expect(slide(/review/)).toBe('110px')
       fireEvent.keyDown(window, { key: 'Escape' })
       expect(slide(/review/)).toBe('')
       expect(slide(/No group/)).toBe('')
