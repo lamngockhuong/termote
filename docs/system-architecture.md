@@ -1985,8 +1985,9 @@ Go side alone: GET /api/mux/desktop/events ──► native notifications (inter
 
 - **Targets** (`internal/core/targets*.go`): "This computer" and, on Windows, each WSL distro; the choice
   and each target's device cookie are saved apart in the app's config dir (0600).
-- **Web access** (`internal/core/webtoggle.go`): the menu runs the target's `termote start --web[=false]`
-  after a confirmation, and starts the previous mode again when health fails after it.
+- **Web access** (`internal/core/webtoggle.go`): the menu runs the target's `termote restart --web[=false]`
+  after a confirmation (restart keeps the registered service and the `PATH` start gave it; a termote without
+  it is told to update), and restarts in the previous mode when health fails after it.
 - **Packaging** (`scripts/package-desktop.sh`, `.github/workflows/desktop.yml`): a Linux AppImage (GTK and
   WebKitGTK from the system), a macOS zip of `Termote.app` (signed ad hoc), a Windows zip; CI builds them on
   pull requests that touch the app, the release signs them into `checksums.txt`. Not code signed or

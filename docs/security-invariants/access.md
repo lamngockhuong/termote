@@ -357,8 +357,12 @@ Part of the [security invariants](README.md): who gets in and as what: config, s
   again), so no server runs that nothing can reach; the live CLI socket (`errLocalSocketBusy`, the
   Windows pipe's exclusive first instance) keeps a second server from starting in place of the port;
   the PID file and `OnListen` come after the sockets open; serve ends when every socket stopped
-  serving. Only the CLI, as this user, turns the port on again (`start --web`): no route or socket
-  request can. `--web=false` is refused while `--lan`, `--tailscale`, `--cloudflare` or
+  serving. Only the CLI, as this user, turns the port on again (`start --web` or `restart --web`): no
+  route or socket request can. `restart --web[=false]` saves only `NoWeb` and starts the registered
+  service again without registering it (the service keeps the environment `start` gave it, and the
+  backend is not looked up in the caller's PATH); it checks the port is free before stopping when it
+  turns web on, refuses when a saved password cannot be read (saving again would drop it), and
+  starts the server again as it ran when the config cannot be saved. `--web=false` is refused while `--lan`, `--tailscale`, `--cloudflare` or
   `--proxy-client-header` remains, given or saved (the message names `--lan=false`, `--no-tailscale`,
   `--no-cloudflare`, `--no-proxy-client-header`), and `validateConfig` refuses such a config written by
   hand, so no mapping or tunnel leads to a port nobody holds (another user could listen there); turning
@@ -369,7 +373,7 @@ Part of the [security invariants](README.md): who gets in and as what: config, s
   `portFree`, and `url`, `url --open/--copy/--qr` and sign-in links refuse (`errWebOff`: no token is
   posted to a port nobody holds); `pair` prints the code without a link. `update` refuses a release
   below `firstNoWebVersion` while web is off: it would ignore `NoWeb` and open the port
-  (`TestStartWebTransitions`, `TestRunServerWebOff`, `TestStartWebOffEndToEnd`).
+  (`TestStartWebTransitions`, `TestRestartWebTransitions`, `TestRunServerWebOff`, `TestStartWebOffEndToEnd`).
 - **Signed-in browsers** (`server/sessions.go`, `server/signin_routes.go`, `caps.signins`): each
   password session (memory, 24 h, 256, LRU) keeps id (16 hex of the token's SHA-256), created,
   last used (1 min), `via` (`form|basic|link`), IP and a cleaned User-Agent (200 B). Basic auth

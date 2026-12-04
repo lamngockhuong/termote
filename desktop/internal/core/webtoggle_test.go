@@ -10,15 +10,16 @@ import (
 	"time"
 )
 
-// fakeCLI answers status and start as a termote whose web port is web.
+// fakeCLI answers status and restart as a termote whose web port is web.
 type fakeCLI struct {
 	web      bool
 	running  bool
-	starts   []string
-	refuse   string // a start --web=false refusal
-	noReturn bool   // the server does not come back after a start
-	failBack bool   // starting it again fails
-	statusOK bool   // status answers nothing
+	starts   []string // the restarts run
+	refuse   string   // a restart --web=false refusal
+	old      bool     // a termote before restart --web
+	noReturn bool     // the server does not come back after a restart
+	failBack bool     // starting it again fails
+	statusOK bool     // status answers nothing
 }
 
 func (f *fakeCLI) run(_ context.Context, argv []string) ([]byte, error) {
@@ -33,12 +34,15 @@ func (f *fakeCLI) run(_ context.Context, argv []string) ([]byte, error) {
 			return []byte(`{"running":false}`), &CommandError{Message: "not running"}
 		}
 		return fmt.Appendf(nil, `{"running":true,"status":%q,"web":%v,"port":7795}`, status, f.web), nil
-	case strings.HasPrefix(args, "start "):
+	case strings.HasPrefix(args, "restart "):
 		f.starts = append(f.starts, args)
+		if f.old {
+			return nil, &CommandError{Message: "flag provided but not defined: -web"}
+		}
 		if f.failBack && len(f.starts) > 1 {
 			return nil, &CommandError{Message: "cannot start"}
 		}
-		if f.refuse != "" && args == "start --web=false" {
+		if f.refuse != "" && args == "restart --web=false" {
 			return nil, &CommandError{Message: f.refuse}
 		}
 		if f.noReturn && len(f.starts) == 1 {
@@ -46,7 +50,7 @@ func (f *fakeCLI) run(_ context.Context, argv []string) ([]byte, error) {
 			return nil, nil
 		}
 		f.running = true
-		f.web = args == "start --web"
+		f.web = args == "restart --web"
 		return nil, nil
 	}
 	return nil, errors.New("unknown " + args)
@@ -65,7 +69,7 @@ func TestWebToggle(t *testing.T) {
 	if err := w.Set(ctx, true); err != nil || len(f.starts) != 0 {
 		t.Fatalf("no-op: %v %v", err, f.starts)
 	}
-	if err := w.Set(ctx, false); err != nil || f.web || f.starts[0] != "start --web=false" {
+	if err := w.Set(ctx, false); err != nil || f.web || f.starts[0] != "restart --web=false" {
 		t.Fatalf("off: %v %+v", err, f)
 	}
 	if err := w.Set(ctx, true); err != nil || !f.web {
@@ -87,7 +91,7 @@ func TestWebToggle(t *testing.T) {
 	// It does not come back: started again as before.
 	f = &fakeCLI{running: true, web: true, noReturn: true}
 	if err := newToggle(f).Set(ctx, false); err == nil || !strings.Contains(err.Error(), "started again as before") ||
-		f.starts[1] != "start --web" || !f.web {
+		f.starts[1] != "restart --web" || !f.web {
 		t.Fatalf("rollback: %v %v", err, f.starts)
 	}
 	f = &fakeCLI{running: true, web: true, noReturn: true, failBack: true}
@@ -100,7 +104,7 @@ func TestWebToggle(t *testing.T) {
 	run := tg.Run
 	tg.Run = func(ctx context.Context, argv []string) ([]byte, error) {
 		out, err := run(ctx, argv)
-		if strings.Join(argv[1:], " ") == "start --web=false" {
+		if strings.Join(argv[1:], " ") == "restart --web=false" {
 			f.running = false
 		}
 		return out, err
@@ -161,5 +165,13 @@ func TestRunCommand(t *testing.T) {
 	_, err = RunCommand(ctx, []string{"sh", "-c", "exit 3"})
 	if err == nil || err.Error() != "exit status 3" {
 		t.Fatalf("%v", err)
+	}
+}
+
+// A termote without restart --web is told to update; nothing else runs.
+func TestWebToggleOldServer(t *testing.T) {
+	f := &fakeCLI{running: true, web: true, old: true}
+	if err := newToggle(f).Set(context.Background(), false); !errors.Is(err, errOldServer) || len(f.starts) != 1 || !f.web {
+		t.Fatalf("old server: %v %v", err, f.starts)
 	}
 }

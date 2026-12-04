@@ -1036,12 +1036,24 @@ func (c *cli) cmdStop(args []string) error {
 }
 
 // cmdRestart stops and starts the server with the saved config unchanged.
+// cmdRestart stops the registered service and starts it again with the
+// saved options. --web[=false] changes the saved web mode first: unlike
+// start, it never registers the service again, so the service keeps the
+// environment (PATH) of the shell that ran start, and the backend is not
+// looked up in this caller's PATH (the desktop app runs it from a login
+// shell, or wsl.exe, without the user's PATH).
 func (c *cli) cmdRestart(args []string) error {
-	if pos, err := parseArgs(c.newFlagSet("restart"), args); err != nil {
+	fs := c.newFlagSet("restart")
+	var web bool
+	fs.BoolVar(&web, "web", true, "")
+	pos, err := parseArgs(fs, args)
+	if err != nil {
 		return flagErr(err)
 	} else if len(pos) > 0 {
 		return usageError("restart takes no arguments (the container has its own: termote container down)")
 	}
+	setWeb := false
+	fs.Visit(func(f *flag.Flag) { setWeb = setWeb || f.Name == "web" })
 	saved, err := c.loadConfig()
 	if err != nil {
 		return err
@@ -1054,11 +1066,43 @@ func (c *cli) cmdRestart(args []string) error {
 		return errZellijWindows
 	}
 	port := c.savedPort(saved)
+	wasOff := saved.webOff()
+	if setWeb && (saved.PasswordUnreadable || saved.Container != nil && saved.Container.PasswordUnreadable) {
+		// Saving again would drop the password that cannot be read.
+		return errors.New("the saved password cannot be read; change web access with: termote start --web or --web=false")
+	}
+	if setWeb && !web {
+		o := startOptions{noWeb: true, lan: saved.LAN, tailscale: saved.Tailscale}
+		o.proxy.cloudflare, o.proxy.proxyHeader = saved.Cloudflare, saved.ProxyClientHeader
+		if clear := webOffConflicts(o); len(clear) > 0 {
+			return usageError("--web=false turns the port off, so nothing could reach it from another machine; drop what would first with: termote start %s", strings.Join(clear, " "))
+		}
+	}
+	bind := "127.0.0.1"
+	if saved.LAN {
+		bind = "0.0.0.0"
+	}
+	if setWeb && web && wasOff {
+		// Checked before the server stops; with web off it holds no port.
+		if err := portFree(bind, port); err != nil {
+			return fmt.Errorf("port %d is in use by another program (%v); stop it or choose another with: termote start --web --port <port>", port, err)
+		}
+	}
 	if err := sup.Stop(); err != nil {
 		return err
 	}
-	if err := c.waitStopped(port, saved.webOff(), processKillWait+2*time.Second); err != nil {
+	if err := c.waitStopped(port, wasOff, processKillWait+2*time.Second); err != nil {
 		return err
+	}
+	if setWeb && saved.NoWeb != !web {
+		saved.NoWeb = !web
+		if err := c.saveConfig(*saved); err != nil {
+			// Not changed: the server starts again as it ran.
+			if startErr := sup.Start(); startErr != nil {
+				c.warnf("Could not start the server again: %v", startErr)
+			}
+			return fmt.Errorf("save config: %w", err)
+		}
 	}
 	if err := sup.Start(); err != nil {
 		return err
@@ -1067,6 +1111,16 @@ func (c *cli) cmdRestart(args []string) error {
 		return fmt.Errorf("%v; last log lines:\n%s", err, tailFile(c.serverLog(), 15))
 	}
 	c.infof("Termote restarted (%s)", sup.Name())
+	if setWeb {
+		if saved.webOff() {
+			c.infof("Web: %s", webOffLine)
+			if !wasOff {
+				c.infof("Port %d is off now: stop any tunnel or reverse proxy you run that points at it (cloudflared, ngrok, a web server)", port)
+			}
+		} else {
+			c.infof("Web: on, port %d", port)
+		}
+	}
 	return nil
 }
 

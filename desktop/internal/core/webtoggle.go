@@ -12,11 +12,15 @@ import (
 )
 
 // The menu item "Web access" turns the target's web port on or off by
-// running its CLI, `termote start --web` or `--web=false`: no route of the
-// server can open the port. The CLI refuses --web=false while LAN,
-// Tailscale, Cloudflare or a proxy header is saved, and changes nothing
-// then; the app shows its message. When the server does not come back after
-// the restart, the app runs start again with the mode it had.
+// running its CLI, `termote restart --web` or `--web=false`: no route of the
+// server can open the port. restart, unlike start, keeps the registered
+// service: start would register it again with the app's environment, whose
+// PATH (a login shell, or wsl.exe) lacks the user's own, so the backend
+// would not be found and the panes would lose the user's tools. The CLI
+// refuses --web=false while LAN, Tailscale, Cloudflare or a proxy header is
+// saved, and changes nothing then; the app shows its message. When the
+// server does not come back after the restart, the app runs restart again
+// with the mode it had.
 
 // Runner runs argv and returns what it wrote to stdout; a failure's error
 // carries what it wrote to stderr.
@@ -103,6 +107,9 @@ func (w *WebToggle) Status(ctx context.Context) (ServerStatus, error) {
 	return s, err
 }
 
+// errOldServer: the target's termote has no restart --web.
+var errOldServer = errors.New("this termote is too old to change web access from the app; update it (termote update, or brew upgrade termote), then try again")
+
 // errNotRunning: the toggle needs a running server to read its mode.
 var errNotRunning = errors.New("the termote server is not running")
 
@@ -120,7 +127,12 @@ func (w *WebToggle) Set(ctx context.Context, on bool) error {
 	if prev.Web == on {
 		return nil
 	}
-	_, startErr := w.Run(ctx, w.Target.Command("start", webFlag(on)))
+	_, startErr := w.Run(ctx, w.Target.Command("restart", webFlag(on)))
+	var ce *CommandError
+	if errors.As(startErr, &ce) && strings.Contains(ce.Message, "not defined: -web") {
+		// A termote before restart --web: refused while parsing, nothing changed.
+		return errOldServer
+	}
 	if startErr != nil {
 		// Refused before anything changed: the server runs as before.
 		if now, err := w.Status(ctx); err == nil && now.healthy() && now.Web == prev.Web {
@@ -129,7 +141,7 @@ func (w *WebToggle) Set(ctx context.Context, on bool) error {
 	} else if w.waitFor(ctx, on) {
 		return nil
 	}
-	if _, err := w.Run(ctx, w.Target.Command("start", webFlag(prev.Web))); err != nil {
+	if _, err := w.Run(ctx, w.Target.Command("restart", webFlag(prev.Web))); err != nil {
 		return fmt.Errorf("the server did not come back after the change, and starting it again as before failed: %w", err)
 	}
 	return errors.New("the server did not come back after the change: it was started again as before")
