@@ -1,5 +1,45 @@
 # Changelog
 
+## [2.38.0](https://github.com/lamngockhuong/termote/compare/v2.37.0...v2.38.0) (2026-12-04)
+
+
+### Features
+
+* **desktop:** add a desktop app that needs no web port ([#1138](https://github.com/lamngockhuong/termote/issues/1138)) ([274fd50](https://github.com/lamngockhuong/termote/commit/274fd5089cef1e50baa7fb3ea75aaed10ecd4458))
+* **desktop:** build, test and release the desktop app ([#1139](https://github.com/lamngockhuong/termote/issues/1139)) ([f082020](https://github.com/lamngockhuong/termote/commit/f0820203ebb8f5862bc8ae84b98f84e40308dbaf))
+* follow a job's pull request reviews and send them to its agent ([#1125](https://github.com/lamngockhuong/termote/issues/1125)) ([b007432](https://github.com/lamngockhuong/termote/commit/b007432131b567dd9f36dbf9908d822ddb17ba45))
+* make a job from a GitHub issue of its workspace's repository ([#1136](https://github.com/lamngockhuong/termote/issues/1136)) ([ef085a2](https://github.com/lamngockhuong/termote/commit/ef085a299b24f1843c357f00aa49419ebf0bdc94))
+* pick one agent's sessions in the session history from a menu ([#1142](https://github.com/lamngockhuong/termote/issues/1142)) ([e1de772](https://github.com/lamngockhuong/termote/commit/e1de772e44b02817c35b7ebc6b1b9062e53502c8))
+* **pwa:** add a desktop build mode for the Wails app ([#1123](https://github.com/lamngockhuong/termote/issues/1123)) ([d466a1f](https://github.com/lamngockhuong/termote/commit/d466a1f14e6f2ab520f1ba86ab205e64583b1050))
+* **pwa:** find a job in the Plan by its title or id ([#1133](https://github.com/lamngockhuong/termote/issues/1133)) ([684d27c](https://github.com/lamngockhuong/termote/commit/684d27c24d9bfdea6edc88285bd8ca7840b44c5c))
+* **pwa:** fold a long user message in the Chat view behind Show more ([#1145](https://github.com/lamngockhuong/termote/issues/1145)) ([ff5b8de](https://github.com/lamngockhuong/termote/commit/ff5b8de5e8f2922e6d5004d7e7cae4869fda8223))
+* **pwa:** open with the compact sidebar and the right toolbar ([#1126](https://github.com/lamngockhuong/termote/issues/1126)) ([195c82b](https://github.com/lamngockhuong/termote/commit/195c82b3348d2f118f17d5cff447f3eb1bef74b8))
+* **pwa:** show the Plan's job dependencies as a graph ([#1134](https://github.com/lamngockhuong/termote/issues/1134)) ([edf9d6a](https://github.com/lamngockhuong/termote/commit/edf9d6ae45ea871625e74acae9747d8639c9c129))
+* **pwa:** tab groups settings: turn them off, a row layout, and sorting by name ([#1146](https://github.com/lamngockhuong/termote/issues/1146)) ([5a655e6](https://github.com/lamngockhuong/termote/commit/5a655e6c4241ffe59598498f18330267876213c2))
+* resume a Claude Code session in the tab's own Claude Code ([#1140](https://github.com/lamngockhuong/termote/issues/1140)) ([b527e34](https://github.com/lamngockhuong/termote/commit/b527e347fbe0438971424d35c2d1f7e03ade6ab3))
+* resume a Codex session in the tab's own Codex ([#1144](https://github.com/lamngockhuong/termote/issues/1144)) ([0f8e871](https://github.com/lamngockhuong/termote/commit/0f8e871fafce95c1f5016705d37592cb84ed939d))
+* **server:** add a desktop socket, desktop-link and an event feed ([#1122](https://github.com/lamngockhuong/termote/issues/1122)) ([b611c36](https://github.com/lamngockhuong/termote/commit/b611c363164dcb36a8ffdff9a64650a726cf3d1c))
+* **server:** let the pane that started a job own it (startedBy) ([#1135](https://github.com/lamngockhuong/termote/issues/1135)) ([08c2fca](https://github.com/lamngockhuong/termote/commit/08c2fcae64d6b358e26446334716240651f5800e))
+* **server:** turn the web port off with start --web=false ([#1128](https://github.com/lamngockhuong/termote/issues/1128)) ([4ade603](https://github.com/lamngockhuong/termote/commit/4ade603b9ba93981ad6ab09ddc597996e1d5d678))
+* worktree setup, plan limits and usage on another machine ([#1119](https://github.com/lamngockhuong/termote/issues/1119)) ([0701809](https://github.com/lamngockhuong/termote/commit/07018097a3117d05bfd1cf31b223b0d34f342e21))
+
+
+### Bug Fixes
+
+* ask the user each question one way, and hold the chat's questions under a dialog ([#1130](https://github.com/lamngockhuong/termote/issues/1130)) ([5ba253f](https://github.com/lamngockhuong/termote/commit/5ba253ffe34a4e2003220a748d520a31bc65422a))
+* **chat:** never take a suggestion Claude Code cut to fit a narrow pane ([#1148](https://github.com/lamngockhuong/termote/issues/1148)) ([58b2ab3](https://github.com/lamngockhuong/termote/commit/58b2ab398b965895a83bb8963b390e1725c01f25))
+* **desktop:** rebuild the menu on the main thread ([#1141](https://github.com/lamngockhuong/termote/issues/1141)) ([3638764](https://github.com/lamngockhuong/termote/commit/36387646a0402e496bac6c768fc64bb36caa8d2e))
+* let a worktree setup's symlinks pass the remove's dirty check ([#1114](https://github.com/lamngockhuong/termote/issues/1114)) ([e93f8ea](https://github.com/lamngockhuong/termote/commit/e93f8ea8a156aac5ddbd18fb3ab720b9340ff463))
+* **pwa:** closing a tab group's last tab stays in its group ([#1147](https://github.com/lamngockhuong/termote/issues/1147)) ([0db59b1](https://github.com/lamngockhuong/termote/commit/0db59b1ca23b885f17f4d3c1e07a3c366cc24b2e))
+* **pwa:** group each worktree's setup row with it in the open dialog ([#1118](https://github.com/lamngockhuong/termote/issues/1118)) ([b4800c2](https://github.com/lamngockhuong/termote/commit/b4800c2b8e7b58ee582f9e0ae8a85c974db267be))
+* **pwa:** keep one dialog open while the worktree to remove is read ([#1124](https://github.com/lamngockhuong/termote/issues/1124)) ([c30fa30](https://github.com/lamngockhuong/termote/commit/c30fa3034cd8dda756bdc7d91936cc2e94b61f23))
+* **pwa:** keep the Plan's column headings in view while the board scrolls ([#1129](https://github.com/lamngockhuong/termote/issues/1129)) ([2010ded](https://github.com/lamngockhuong/termote/commit/2010ded8f118232d9698231b8b954ce33757e582))
+* **pwa:** let the phone's terminal gestures through with the GPU renderer and after a rotation ([#1137](https://github.com/lamngockhuong/termote/issues/1137)) ([6061ee7](https://github.com/lamngockhuong/termote/commit/6061ee794889570a49e678b0c6c7b82b6678cab3))
+* **pwa:** make the newer Vietnamese strings read naturally ([#1116](https://github.com/lamngockhuong/termote/issues/1116)) ([c32466d](https://github.com/lamngockhuong/termote/commit/c32466d4e2326569c45ab26947743e48bc6ef893))
+* **pwa:** show a worktree as being removed until it is gone ([#1121](https://github.com/lamngockhuong/termote/issues/1121)) ([74ea299](https://github.com/lamngockhuong/termote/commit/74ea29952050281cabbc5651db2770589e130465))
+* **server:** stop an interrupted foreground subagent showing as running ([#1117](https://github.com/lamngockhuong/termote/issues/1117)) ([592db9b](https://github.com/lamngockhuong/termote/commit/592db9b4fe2dc4b87f898f54e1044cc46b05b940))
+* **server:** take a signed-in browser to turn plan limits on ([#1120](https://github.com/lamngockhuong/termote/issues/1120)) ([dcc7ede](https://github.com/lamngockhuong/termote/commit/dcc7edeef9f269817ade3d39640bcb2c96c9c925))
+
 ## [2.37.0](https://github.com/lamngockhuong/termote/compare/v2.36.0...v2.37.0) (2026-12-01)
 
 
