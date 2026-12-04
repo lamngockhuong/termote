@@ -30,6 +30,9 @@ interface Props {
   onClose: () => void
   // Backend has tmux copy mode and prefix keys; false hides the tmux help.
   copyModeSupported?: boolean
+  // The touch gestures exist only in the phone layout (the gesture overlay);
+  // false hides their tab, as on a desktop browser or the desktop app.
+  gesturesSupported?: boolean
 }
 
 type TabId = 'gestures' | 'tmux' | 'toolbar'
@@ -257,15 +260,20 @@ export function HelpModal({
   isOpen,
   onClose,
   copyModeSupported = true,
+  gesturesSupported = true,
 }: Props) {
   const { t } = useT()
-  const [activeTab, setActiveTab] = useState<TabId>('gestures')
-  const tabs = copyModeSupported
-    ? TABS
-    : TABS.filter((tab) => tab.id !== 'tmux')
-  // The tmux tab disappears when the backend has no copy mode
-  const shownTab =
-    !copyModeSupported && activeTab === 'tmux' ? 'gestures' : activeTab
+  const firstTab: TabId = gesturesSupported ? 'gestures' : 'toolbar'
+  const [activeTab, setActiveTab] = useState<TabId>(firstTab)
+  const tabs = TABS.filter(
+    (tab) =>
+      (copyModeSupported || tab.id !== 'tmux') &&
+      (gesturesSupported || tab.id !== 'gestures'),
+  )
+  // A tab that disappears (no copy mode, no touch layout) falls back to the first
+  const shownTab = tabs.some((tab) => tab.id === activeTab)
+    ? activeTab
+    : firstTab
 
   const getGuide = (): GuideSection[] => {
     switch (shownTab) {

@@ -55,6 +55,9 @@ interface Props {
   fullscreen?: FullscreenControls
   // Names the trigger for the tour (data-tour)
   tourAnchor?: string
+  // The phone layout, where the guide has the touch gestures: the help item
+  // names them
+  gestures?: boolean
 }
 
 // Each step runs whatever the one before did: a browser that refuses the
@@ -99,6 +102,7 @@ export function SettingsMenu({
   paletteKey,
   fullscreen,
   tourAnchor,
+  gestures = false,
 }: Props) {
   const { t } = useT()
   const update = updateVersion && onOpenUpdates
@@ -196,7 +200,7 @@ export function SettingsMenu({
         {t('common.settings')}
       </MenuItem>
       <MenuItem icon={<LifeBuoy size={17} />} onSelect={onOpenHelp}>
-        {t('shell.menu.help')}
+        {t(gestures ? 'shell.menu.helpGestures' : 'shell.menu.help')}
       </MenuItem>
       <MenuItem icon={<Info size={17} />} onSelect={onOpenAbout}>
         {t('shell.menu.about')}

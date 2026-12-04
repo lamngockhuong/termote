@@ -3364,6 +3364,7 @@ export default function App({
         isOpen={helpOpen}
         onClose={() => setHelpOpen(false)}
         copyModeSupported={copyModeSupported}
+        gesturesSupported={isMobile}
       />
       <SettingsModal
         isOpen={settingsOpen}

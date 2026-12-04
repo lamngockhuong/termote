@@ -128,8 +128,8 @@ There is no bottom navigation: the terminal takes that height.
   current session on one line (Edit, Move up/down and Delete in its ⋯ menu) and the agent filter
   (All, Needs you, Working, Agents); the other rows keep swipe.
   Creating a session closes the sheet.
-- The "More" menu holds font size, theme, Settings, Help & gestures, About, Copy link and Clear
-  cache & reload.
+- The "More" menu holds font size, theme, Settings, Help (Help & gestures on a phone, the only
+  layout with touch gestures), About, Copy link and Clear cache & reload.
 
 ### Desktop
 

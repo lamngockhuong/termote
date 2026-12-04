@@ -78,11 +78,20 @@ describe('SettingsMenu', () => {
     renderWithTheme()
     open()
     expect(item('Settings')).toBeInTheDocument()
-    expect(item('Help & gestures')).toBeInTheDocument()
+    expect(item('Help')).toBeInTheDocument()
     expect(item('About')).toBeInTheDocument()
     // The theme is picked in Settings and the palette
     expect(screen.queryByRole('group', { name: 'Theme' })).toBeNull()
     expect(screen.queryByRole('menuitemradio')).toBeNull()
+  })
+
+  it('names the touch gestures in the help item only in the phone layout', () => {
+    renderWithTheme({ gestures: true })
+    open()
+    expect(item('Help & gestures')).toBeInTheDocument()
+    expect(
+      screen.queryByRole('menuitem', { name: 'Help' }),
+    ).not.toBeInTheDocument()
   })
 
   it('sets aria-expanded correctly', () => {
@@ -102,7 +111,7 @@ describe('SettingsMenu', () => {
 
   it.each([
     ['Settings', 'onOpenSettings'],
-    ['Help & gestures', 'onOpenHelp'],
+    ['Help', 'onOpenHelp'],
     ['About', 'onOpenAbout'],
   ] as const)('%s calls %s and closes the menu', (name, callback) => {
     const { props } = renderWithTheme()

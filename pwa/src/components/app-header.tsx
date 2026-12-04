@@ -201,6 +201,7 @@ function MobileHeader(p: Props) {
       />
       <SettingsMenu
         {...p.menu}
+        gestures
         fontSize={
           p.showFontSize
             ? {
