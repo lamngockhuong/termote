@@ -57,6 +57,10 @@ const (
 	// most runtimeChunkTTL.
 	maxRuntimePending = 16
 	runtimeChunkTTL   = 60 * time.Second
+	// maxRuntimeInFlight bounds the runtime requests served at once, each
+	// reading up to maxRuntimeBody (a part, maxRuntimeChunk): the runtime
+	// sends a split body's parts one after another.
+	maxRuntimeInFlight = 4
 )
 
 // The runtime's split-body headers.
@@ -71,7 +75,9 @@ type runtimeFilter struct {
 	mu      sync.Mutex
 	pending map[string]*runtimeParts
 	size    int
-	now     func() time.Time
+	// inFlight counts the runtime requests being served.
+	inFlight int
+	now      func() time.Time
 }
 
 type runtimeParts struct {
@@ -143,6 +149,12 @@ func (p *Proxy) serveRuntime(next http.Handler, w http.ResponseWriter, r *http.R
 		refuse(w)
 		return
 	}
+	if !p.runtime.enter() {
+		log.Printf("runtime: refused a call, %d served already", maxRuntimeInFlight)
+		writeJSONCode(w, http.StatusTooManyRequests, "too_busy", "too many runtime calls at once")
+		return
+	}
+	defer p.runtime.leave()
 	if r.Header.Get(chunkIDHeader) != "" {
 		p.runtime.serveChunk(next, w, r)
 		return
@@ -214,6 +226,24 @@ func (f *runtimeFilter) serveChunk(next http.Handler, w http.ResponseWriter, r *
 	default:
 		refuse(w)
 	}
+}
+
+// enter holds a place for a request: false when maxRuntimeInFlight are
+// served already.
+func (f *runtimeFilter) enter() bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.inFlight >= maxRuntimeInFlight {
+		return false
+	}
+	f.inFlight++
+	return true
+}
+
+func (f *runtimeFilter) leave() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.inFlight--
 }
 
 // keep adds part to the body id: the whole body once every part came (nil

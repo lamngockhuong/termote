@@ -33,7 +33,7 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   the body is refused. A body sent whole is capped at 2 MiB (the runtime splits above 512 Ki UTF-16 units,
   up to 1.5 MiB of UTF-8), 413 above. A body the runtime split (`x-wails-chunk-*`) is kept by the proxy
   itself, never by Wails: within Wails' own limits on a part (1 MiB), the parts (1024) and the whole
-  (64 MiB, also the sum of every kept part), at most 16 bodies at once for 60 s each; a bad index, a total
+  (64 MiB, also the sum of every kept part), at most 16 bodies at once for 60 s each, and at most 4 runtime requests served at once, whole or a part (429 `too_busy`, before the body is read); a bad index, a total
   that changed or a part sent twice drops the body. Once every part came, the whole body is checked as
   above and handed to Wails as one request, so no later part can name another call than the one checked.
   The object and method numbers are Wails' constants: a test fails when Wails or `@wailsio/runtime` is not
@@ -87,8 +87,7 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   control, format, private-use, surrogate and unassigned character, variation selectors and blank fillers
   (`U+034F`, `U+115F`, `U+1160`, `U+3164`, `U+FFA0`, `U+2800`), turns every kind of space into one plain
   space, trims, and keeps 128 characters. Go then cuts the page's part to 80 characters and always adds its
-  own `" — Termote"` after it (and the target's label from its own list when there are several), so no text can remove the app's name from the title string (a wide page title can still push it past what the OS shows of a narrow window); the offline page, and a page that told nothing yet, show
-  `Termote` (with the target's label). The title goes only to the native title API, on the main thread,
+  own `" — Termote"` after it (and the target's label from its own list when there are several), so no text can remove the app's name from the title string (a wide page title can still push it past what the OS shows of a narrow window); the offline page, and a page that told nothing yet, show `Termote` (with the target's label); while the main window shows the offline page a title it sends (a late request of the page before) is dropped, until Go sends that window back to the PWA. The title goes only to the native title API, on the main thread,
   for a window Go finds by ID then, never into JS or HTML, and is never logged. This is the only way a page
   changes a window's title: the runtime filter refuses `Window.SetTitle` (Desktop proxy), and Wails'
   native message channel has no title command.

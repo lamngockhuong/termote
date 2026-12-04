@@ -253,10 +253,11 @@ func (s *windowSet) setPageTitle(id uint, title string) (changed bool, err error
 	if _, ok := s.secondaries[id]; !ok && !isMain {
 		return false, core.ErrNotAWindow
 	}
-	if isMain {
-		// The offline page has no token: a title from the main window is
-		// the PWA's.
-		s.mainOffline = false
+	if isMain && s.mainOffline {
+		// The offline page sends none: this is a late title of the page
+		// before it. Go clears mainOffline when it sends the main window
+		// back to the PWA, which then tells its title again.
+		return false, nil
 	}
 	if old, ok := s.pageTitles[id]; ok && old == title {
 		return false, nil
@@ -441,6 +442,7 @@ func (d *desktop) openInMain(sender uint, link string) error {
 // showMainAt brings the main window forward on url.
 func (d *desktop) showMainAt(url string) {
 	if w := d.mainWebview(); w != nil {
+		d.wins.setOffline(false)
 		w.SetURL(url)
 		w.UnMinimise()
 		w.Show()

@@ -253,3 +253,32 @@ func TestRuntimeFilterPinnedToWails(t *testing.T) {
 		t.Error("@wailsio/runtime is no longer 3.1.0: check runtimeAllowed and how runtime.ts sends a call, then update this test")
 	}
 }
+
+// The runtime requests served at once are bounded: a body is read only
+// once a place is held.
+func TestRuntimeFilterInFlight(t *testing.T) {
+	p, h, got := runtimeProxy(t)
+	for range maxRuntimeInFlight {
+		if !p.runtime.enter() {
+			t.Fatal("no place before the limit")
+		}
+	}
+	body := callBody(1, 0, map[string]string{"text": "hi"})
+	headers := map[string]string{"Content-Type": "application/json"}
+	w := do(h, "POST", "/wails/runtime", strings.NewReader(body), headers)
+	if w.Code != 429 || code(t, w) != "too_busy" || len(*got) != 0 {
+		t.Fatalf("over the limit: %d %s %q", w.Code, w.Body, *got)
+	}
+	w = do(h, "POST", "/wails/runtime", strings.NewReader("x"), map[string]string{chunkIDHeader: "a", chunkIndexHeader: "0", chunkTotalHeader: "2"})
+	if w.Code != 429 || len(p.runtime.pending) != 0 {
+		t.Fatalf("a part over the limit: %d, %d kept", w.Code, len(p.runtime.pending))
+	}
+	p.runtime.leave()
+	w = do(h, "POST", "/wails/runtime", strings.NewReader(body), headers)
+	if w.Code != 200 || len(*got) != 1 {
+		t.Fatalf("after a place came free: %d", w.Code)
+	}
+	if p.runtime.inFlight != maxRuntimeInFlight-1 {
+		t.Fatalf("a served request kept its place: %d", p.runtime.inFlight)
+	}
+}

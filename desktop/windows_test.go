@@ -362,14 +362,22 @@ func TestSetTitle(t *testing.T) {
 			t.Fatalf("window %d titles %q", id, got)
 		}
 	}
-	// The offline page: the main window's fallback title, a late title of
-	// the old page not shown; the PWA's next title clears it.
+	// The offline page: the main window's fallback title, which a late
+	// title of the page before it does not replace.
 	td.wins.setOffline(true)
 	td.closeWindows()
 	if td.lastTitle(1) != "Termote" {
 		t.Fatalf("offline title %q", td.lastTitle(1))
 	}
 	td.wins.setLabel("WSL: Debian")
+	if err := td.setTitle(1, "late · Termote"); err != nil {
+		t.Fatal(err)
+	}
+	if got := td.lastTitle(1); got != "Termote" {
+		t.Fatalf("a late title replaced the offline one: %q", got)
+	}
+	// Go sends the main window back to the PWA, whose title then shows.
+	td.wins.setOffline(false)
 	if err := td.setTitle(1, "new · Termote"); err != nil {
 		t.Fatal(err)
 	}

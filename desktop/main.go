@@ -567,6 +567,9 @@ func statusNotifierHost() bool {
 // reload sends the main window to the app's start again.
 func (d *desktop) reload() {
 	if w := d.mainWebview(); w != nil {
+		// refresh shows the offline page again when the target is still
+		// unreachable.
+		d.wins.setOffline(false)
 		w.SetURL("/")
 	}
 	go d.refresh()
