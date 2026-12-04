@@ -89,15 +89,14 @@ jobs:
               - *ci
               - 'docs/**'
               - 'dprint.json'
-            # The desktop app embeds the PWA's desktop build and reaches the
-            # server's desktop socket through `termote desktop-link`.
+            # The desktop app embeds the PWA's desktop build, and its
+            # real-server test runs the server's start, pair and desktop-link.
             desktop:
               - *ci
               - *workspace
               - 'desktop/**'
               - 'pwa/**'
-              - 'server/desktop_*.go'
-              - 'server/cli_desktop_link.go'
+              - 'server/**'
               - 'scripts/package-desktop.sh'
             # The app's own code: the macOS legs (the dearest runners) run
             # only for it

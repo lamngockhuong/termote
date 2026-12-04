@@ -17,7 +17,7 @@ termote pair --role full --name Desktop --expires never   # type the code into t
 | OS      | Needs                                                                                                                                                                                                                                 |
 | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Linux   | GTK 4 and WebKitGTK 6.0 (Debian/Ubuntu: `libgtk-4-dev libwebkitgtk-6.0-dev`; Fedora: `gtk4-devel webkitgtk6.0-devel`), a C compiler, and a notification daemon (`org.freedesktop.Notifications` on the session bus) for notifications |
-| macOS   | Xcode command line tools (`xcode-select --install`); macOS 11 or later                                                                                                                                                                |
+| macOS   | Xcode command line tools (`xcode-select --install`); macOS 12 or later (Go's own minimum)                                                                                                                                             |
 | Windows | WebView2 (part of Windows 10 and 11); no C compiler                                                                                                                                                                                   |
 
 ## Build and test

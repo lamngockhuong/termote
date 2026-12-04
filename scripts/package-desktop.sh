@@ -55,8 +55,8 @@ OUT=$(cd "$OUT" && pwd)
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 
-# The modules in the module cache must match go.sum before they are built in.
-(cd desktop && go mod verify >/dev/null)
+# Every module downloaded, then checked against go.sum, before it is built in.
+(cd desktop && go mod download && go mod verify >/dev/null)
 
 case "$GOOS_T" in
 linux)
@@ -90,7 +90,7 @@ linux)
 darwin)
   [ "$(uname -s)" = Darwin ] || die "the macOS app builds on macOS (cgo, WebKit)"
   # cgo cross-builds the other architecture on macOS: Go passes -arch to clang.
-  (cd desktop && CGO_ENABLED=1 GOOS=darwin GOARCH="$GOARCH_T" MACOSX_DEPLOYMENT_TARGET=11.0 \
+  (cd desktop && CGO_ENABLED=1 GOOS=darwin GOARCH="$GOARCH_T" MACOSX_DEPLOYMENT_TARGET=12.0 \
     go build -trimpath -ldflags="-s -w" -o "$TMP/termote-desktop" .)
 
   app="$TMP/Termote.app"

@@ -408,18 +408,24 @@ jobs:
           done
           # The desktop app, by its exact names only, its .sha256 made here
           # from the file itself; checksums.txt then lists it, so the
-          # signature covers it. When a leg failed the release ships
-          # without any of it.
+          # signature covers it. When a leg failed, or a package is missing
+          # (its artifact expired while the release waited for approval),
+          # the release ships without any of it, never a partial set.
+          want="linux-amd64.AppImage linux-arm64.AppImage windows-amd64.zip windows-arm64.zip darwin-amd64.zip darwin-arm64.zip"
+          missing=
           if [ "$DESKTOP" = true ]; then
-            for p in linux-amd64.AppImage linux-arm64.AppImage windows-amd64.zip windows-arm64.zip darwin-amd64.zip darwin-arm64.zip; do
+            for p in $want; do
+              [ -n "$(find desktop-artifacts -type f -name "termote-desktop-$VERSION-$p" | head -n 1)" ] || missing="$missing $p"
+            done
+          fi
+          if [ "$DESKTOP" = true ] && [ -z "$missing" ]; then
+            for p in $want; do
               f="termote-desktop-$VERSION-$p"
-              src=$(find desktop-artifacts -type f -name "$f" | head -n 1)
-              [ -n "$src" ] || { echo "::error::the desktop job reported every package, but $f is missing"; exit 1; }
-              cp "$src" "release/$f"
+              cp "$(find desktop-artifacts -type f -name "$f" | head -n 1)" "release/$f"
               (cd release && sha256sum "$f" >"$f.sha256")
             done
           else
-            echo "::warning::not every desktop package was built; the release ships without the desktop app"
+            echo "::warning::the desktop app is not complete (missing:${missing:- a failed leg}); the release ships without it"
           fi
           (cd release && cat *.sha256 > checksums.txt)
 
@@ -474,6 +480,13 @@ jobs:
           fi
           shopt -s nullglob
           desktop=(release/termote-desktop-*)
+          # A draft a previous run filled may hold desktop files this run
+          # does not ship: they would be public yet outside the signed
+          # checksums.txt, so they go.
+          if [ "${#desktop[@]}" -eq 0 ]; then
+            gh release view "$tag" --json assets --jq '.assets[].name | select(startswith("termote-desktop-"))' |
+              while read -r a; do gh release delete-asset "$tag" "$a" --yes; done
+          fi
           gh release upload "$tag" release/termote-*.tar.gz release/termote-*.zip release/*.AppImage release/*.sha256 release/checksums.txt \
             release/checksums.txt.sig release/checksums.txt.sshsig release/image-digest.txt --clobber
           # 14 for the CLI, plus each desktop file and its .sha256

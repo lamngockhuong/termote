@@ -119,8 +119,9 @@ termote-plugins: after publish, a stable release only: the plugin marketplace
 
 The `desktop` job calls `.github/workflows/desktop.yml`, which packages the desktop app with
 `scripts/package-desktop.sh` in jobs that get no secret. The `release` job adds its files, by exact
-name, to `checksums.txt` before signing it. When any leg fails (`complete` is `false`), the release
-ships without the desktop app and with a warning, never holds the CLI back: run the release again
+name, to `checksums.txt` before signing it. When any leg fails (`complete` is `false`) or a package is
+missing, the release ships without the desktop app and with a warning (deleting desktop files an earlier
+run left on the draft), never holds the CLI back: run the release again
 once it is fixed, or ship the next version. CI runs the same workflow on a pull request that touches
 `desktop/` or the script (version `0.0.0-ci.<run>`, artifacts kept 7 days), which is how to try the
 packages before a release: download them from the run's summary.

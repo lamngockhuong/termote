@@ -700,7 +700,7 @@ The app is not signed with an Apple or Microsoft certificate yet, so macOS and W
 
 * macOS
 
-  Unzip it and move **Termote.app** to Applications. macOS 11 or later.
+  Unzip it and move **Termote.app** to Applications. macOS 12 or later.
 
   1. Open Termote. macOS says it cannot verify that the app is free of malware; click **Done**.
   2. Open **System Settings → Privacy & Security**, scroll to Security, and click **Open Anyway** next to the line about Termote.
