@@ -463,7 +463,14 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   409 `shell_busy`), an unsupported one has its tab closed again. `here`: under the pane's input
   lock (409 `input_busy` past the wait), the pane's shell must be idle (409 `pane_busy`, nothing
   sent), then `C-c`, 200 ms, idle again, then the line, after `cd '<dir>' &&` (fish `; and`, pwsh
-  `Set-Location -LiteralPath ...;`, `shellQuote`d) when the session's dir is not the pane's. An
+  `Set-Location -LiteralPath ...;`, `shellQuote`d) when the session's dir is not the pane's. A
+  pane that runs an agent (`AgentSessionNow`, `agentWriter` only) never gets that line, its prompt
+  never a `C-c` (`resumeInAgent`): only Claude Code opening a Claude Code session of the dir it runs
+  in, not forked (else 409 `resume_agent_kind` or `resume_agent_dir`, nothing sent), idle or done
+  (`agentReady` without the queue: 409 `input_not_ready`), under the pane's agent lock
+  (`lockPane`), gets `/resume <id>` through `sendMessage` with all of its checks (same session,
+  empty box or 409 `input_has_draft`, no dialog, paste confirmed before Enter); the id is the
+  canonical UUID the listing found. An
   OpenCode `fork` (allowed for a running session too) is `POST /api/session/{id}/fork` `{}` to the
   service for the session the listing found, made after the shell checks and right before the line
   (a new tab is closed again when it fails); the reply is decoded up to 1 MB for its `id` only,

@@ -255,6 +255,10 @@ export default {
     'Windows may run this file as a program. Confirm to run it',
   'errors.sensitive': 'This file may hold secrets. Reveal it first',
   'errors.session_changed': 'The pane runs another session now',
+  'errors.resume_agent_kind':
+    'The agent in this tab cannot open this session: resume it in a new tab',
+  'errors.resume_agent_dir':
+    'This session ran in another folder than the agent in this tab: resume it in a new tab',
   'errors.session_live': 'This session is running in another tab',
   'errors.session_not_found': 'This session is no longer in this folder',
   'errors.setup_running': 'The setup is still running in this worktree',

@@ -449,7 +449,8 @@ then its own (`server/agent_codex_fork.go`). `/agent/resume` types
 (`codex fork --no-daemon <id>` with `fork`) or `opencode --session <id>` (a fork's new id, made
 by the service, with `fork`) into a
 new tab of the pane's group, or into the pane's own idle shell, as Tasks types a task
-(`taskMux`; not on psmux); a session running in a pane is never opened twice (409
+(`taskMux`; not on psmux); in a pane where Claude Code waits at its prompt, a Claude Code session
+of its own dir is opened by sending it `/resume <id>` as a message (`resumeInAgent`); a session running in a pane is never opened twice (409
 `session_live`). The rules are in `docs/security-invariants/agents.md` (Tasks).
 
 `/agent/start` (`caps.agentStart`: Herdr 0.8.2 or later, on Linux, macOS and Windows; tmux,

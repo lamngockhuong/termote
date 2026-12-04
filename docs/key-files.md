@@ -395,7 +395,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/agent_touched_opencode.go`                | Files an OpenCode session changed: its edit/write/patch calls  |
 | `server/agent_pricing.go`                         | API list prices of Claude and OpenAI models, per request       |
 | `server/agent_overview_usage.go`                  | Overview: a session's totals, read in the background           |
-| `server/agent_resume.go`                          | Old session transcript, `agent/resume` (new tab or idle pane)  |
+| `server/agent_resume.go`                          | Old session transcript, `agent/resume` (tab, shell, Claude)    |
 | `server/agent_codex.go`                           | Codex rollout (JSONL): locate, parse, turn status              |
 | `server/agent_codex_prompt.go`                    | Reads a Codex screen: composer, approval dialogs               |
 | `server/agent_proc_codex.go`                      | Finds the Codex process holding a rollout (tmux, Herdr)        |
