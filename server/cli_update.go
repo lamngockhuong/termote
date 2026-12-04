@@ -33,16 +33,24 @@ var updateStable = 1500 * time.Millisecond
 // the server it replaces: the service stops only the server process.
 func (c *cli) cmdUpdate(args []string) error {
 	var pin string
-	var force bool
+	var force, check, asJSON bool
 	fs := c.newFlagSet("update")
 	fs.StringVar(&pin, "version", "", "")
 	fs.BoolVar(&force, "force", false, "")
+	fs.BoolVar(&check, "check", false, "")
+	fs.BoolVar(&asJSON, "json", false, "")
 	pos, err := parseArgs(fs, args)
 	if err != nil {
 		return flagErr(err)
 	}
-	if len(pos) > 0 {
-		return usageError("usage: termote update [--version X.Y.Z] [--force]")
+	const usage = "usage: termote update [--version X.Y.Z] [--force] | termote update --check [--json]"
+	if len(pos) > 0 || asJSON && !check || check && (pin != "" || force) {
+		return usageError(usage)
+	}
+	if check {
+		// Changes nothing and runs on every install kind, which it reports.
+		c.printUpdateCheck(c.checkUpdate(), asJSON)
+		return nil
 	}
 	pin = strings.TrimPrefix(pin, "v")
 	if pin != "" && !versionRe.MatchString(pin) {
@@ -66,6 +74,11 @@ func (c *cli) cmdUpdate(args []string) error {
 			return fmt.Errorf("the service runs %s, not this install (%s); register this install first with: %s start", exe, c.currentExe(), c.currentExe())
 		}
 	}
+	unlock, err := c.lockUpdate()
+	if err != nil {
+		return err
+	}
+	defer unlock()
 
 	target := pin
 	if target == "" {
@@ -83,19 +96,12 @@ func (c *cli) cmdUpdate(args []string) error {
 		c.infof("Already on v%s. Use --force to reinstall.", current)
 		return nil
 	}
-	// Whoever can publish a release picks the unpinned target: never let it
-	// lead a signed install back to a release with no signature to check.
-	if pin == "" && releaseSigned(current) && !releaseSigned(target) {
-		return fmt.Errorf("the newest release on GitHub, v%s, predates signed releases and this install is on v%s; refusing to go back without a pin. If you mean it: termote update --version %s", target, current, target)
-	}
-	// Nor back to an older release: whoever can mark the newer ones as
-	// pre-releases or drafts would pick one with a fixed flaw. A pre-release
-	// install still goes back to the newest stable, as the docs tell its
-	// user to (a pre-release sorts above the release before it).
-	if compareVersions(target, current) < 0 {
-		if pin == "" && !strings.Contains(current, "-") {
-			return fmt.Errorf("the newest release on GitHub, v%s, is older than this install's v%s; refusing to go back without a pin. If you mean it: termote update --version %s", target, current, target)
+	if pin == "" {
+		if _, err := unpinnedRefusal(current, target); err != nil {
+			return err
 		}
+	}
+	if compareVersions(target, current) < 0 {
 		c.warnf("Downgrading from v%s to v%s", current, target)
 	}
 	saved, _ := c.loadConfig()

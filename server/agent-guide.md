@@ -394,6 +394,7 @@ termote update
 termote uninstall
 ```
 
+`termote update --check` only says whether a newer release exists, and changes nothing.
 Homebrew installs update with `brew upgrade termote && termote restart`. `uninstall` keeps the
 config and the logs; `termote uninstall --purge` removes them too. Both remove the orchestrator
 skill Termote installed, take back the consent to read the agents' sign-ins for plan limits, put

@@ -34,6 +34,16 @@ func newestStable(tags []string) string {
 	return best
 }
 
+// releaseListError is why latestRelease found no version: reason names it
+// for `update --check --json` (rate_limited, unreachable, no_release), msg
+// for a person.
+type releaseListError struct {
+	reason string
+	msg    string
+}
+
+func (e *releaseListError) Error() string { return e.msg }
+
 // latestRelease asks GitHub for the releases and returns the newest stable
 // version among the published ones. The tag list is not enough: release-please
 // pushes the tag while the release is still a draft waiting for the release
@@ -53,9 +63,9 @@ func (c *cli) latestRelease() (string, error) {
 	var he *httpError
 	switch {
 	case errors.As(err, &he) && (he.code == http.StatusForbidden || he.code == http.StatusTooManyRequests):
-		return "", fmt.Errorf("GitHub's API rate limit says no (HTTP %d); set GH_TOKEN to a token with no scopes, wait an hour, or name the version: termote update --version X.Y.Z", he.code)
+		return "", &releaseListError{"rate_limited", fmt.Sprintf("GitHub's API rate limit says no (HTTP %d); set GH_TOKEN to a token with no scopes, wait an hour, or name the version: termote update --version X.Y.Z", he.code)}
 	case err != nil:
-		return "", fmt.Errorf("cannot list the releases on GitHub (%v); name the version instead: termote update --version X.Y.Z", err)
+		return "", &releaseListError{"unreachable", fmt.Sprintf("cannot list the releases on GitHub (%v); name the version instead: termote update --version X.Y.Z", err)}
 	}
 	defer resp.Body.Close()
 	// Newest first; 30 releases with their notes are well under the limit.
@@ -65,7 +75,7 @@ func (c *cli) latestRelease() (string, error) {
 		Prerelease bool   `json:"prerelease"`
 	}
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 8<<20)).Decode(&releases); err != nil {
-		return "", fmt.Errorf("read the release list: %w", err)
+		return "", &releaseListError{"unreachable", "read the release list: " + err.Error()}
 	}
 	var names []string
 	for _, r := range releases {
@@ -75,7 +85,7 @@ func (c *cli) latestRelease() (string, error) {
 	}
 	v := newestStable(names)
 	if v == "" {
-		return "", errors.New("no 1.x release found on GitHub; name one with: termote update --version X.Y.Z")
+		return "", &releaseListError{"no_release", "no 1.x release found on GitHub; name one with: termote update --version X.Y.Z"}
 	}
 	return v, nil
 }

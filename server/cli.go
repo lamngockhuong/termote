@@ -681,5 +681,8 @@ Options of agents (a <pane> is its id or a name only one pane has):
 Options of update:
   --version <X.Y.Z>          Update to a specific version
   --force                    Reinstall the current version
+  --check [--json]           Only say whether a newer release exists and how this install
+                             updates; changes nothing (--json: one object, what the desktop
+                             app reads)
 `, c.version, c.defaultPort())
 }
