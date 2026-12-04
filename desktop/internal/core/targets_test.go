@@ -3,8 +3,10 @@ package core
 import (
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"testing"
 	"unicode/utf16"
 )
@@ -14,7 +16,7 @@ func TestTargetCommand(t *testing.T) {
 	if w.ID != "wsl:Ubuntu-24.04" || w.Label != "WSL: Ubuntu-24.04" {
 		t.Fatalf("%+v", w)
 	}
-	want := []string{"wsl.exe", "-d", "Ubuntu-24.04", "--exec", "/bin/sh", "-lc", `exec termote "$@"`, "termote", "desktop-link"}
+	want := []string{"wsl.exe", "-d", "Ubuntu-24.04", "--exec", "/bin/sh", "-lc", `exec "$0" "$@"`, "termote", "desktop-link"}
 	if got := w.Command("desktop-link"); !reflect.DeepEqual(got, want) {
 		t.Fatalf("%q", got)
 	}
@@ -24,6 +26,44 @@ func TestTargetCommand(t *testing.T) {
 	}
 	if got := NativeTarget("").Command("x"); len(got) != 2 || got[0] == "" {
 		t.Fatalf("%q", got)
+	}
+}
+
+// Tool runs only termote or brew (bare, or by a clean absolute path), and
+// passes the name and the arguments as the shell's $0 and "$@".
+func TestTargetTool(t *testing.T) {
+	w := WSLTarget("Debian")
+	want := []string{"wsl.exe", "-d", "Debian", "--exec", "/bin/sh", "-lc", `exec "$0" "$@"`,
+		"/home/linuxbrew/.linuxbrew/bin/brew", "upgrade", "a b;c", "$(id)"}
+	if got := w.Tool("/home/linuxbrew/.linuxbrew/bin/brew", "upgrade", "a b;c", "$(id)"); !reflect.DeepEqual(got, want) {
+		t.Fatalf("%q", got)
+	}
+	for _, name := range []string{"sh", "termote;id", "$(id)", "brew ", "../brew", "/opt/../bin/brew", "bin/brew", "/usr/bin/curl", "", "-brew"} {
+		if got := w.Tool(name); got != nil {
+			t.Errorf("%q: %q", name, got)
+		}
+		if got := NativeTarget("/x/termote").Tool(name); got != nil {
+			t.Errorf("native %q: %q", name, got)
+		}
+	}
+	n := NativeTarget("/x/termote")
+	if got := n.Tool("/opt/homebrew/bin/brew", "upgrade", "termote"); !reflect.DeepEqual(got, []string{"/opt/homebrew/bin/brew", "upgrade", "termote"}) {
+		t.Fatalf("%q", got)
+	}
+	if got := n.Tool("brew"); !reflect.DeepEqual(got, []string{"brew"}) {
+		t.Fatalf("%q", got)
+	}
+}
+
+// The script never parses what it runs: run by a real shell, ;, $() and
+// spaces reach the command as they are.
+func TestToolScriptKeepsArguments(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("no /bin/sh")
+	}
+	out, err := exec.Command("/bin/sh", "-c", toolScript, "printf", `%s|`, "a b;c", "$(echo x)", "`id`").Output()
+	if err != nil || string(out) != "a b;c|$(echo x)|`id`|" {
+		t.Fatalf("%q %v", out, err)
 	}
 }
 

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -38,18 +39,46 @@ func NativeTarget(bin string) Target {
 	return Target{ID: LocalTarget, Label: "This computer", bin: bin}
 }
 
-// Command is the argv that runs Termote with args on the target. Inside
-// WSL a login shell runs it, so ~/.local/bin and Homebrew are on its PATH;
-// the arguments go to it as "$@", never through the shell's parsing.
-func (t Target) Command(args ...string) []string {
-	if t.Distro != "" {
-		return append([]string{"wsl.exe", "-d", t.Distro, "--exec", "/bin/sh", "-lc", `exec termote "$@"`, "termote"}, args...)
+// Command is the argv that runs Termote with args on the target.
+func (t Target) Command(args ...string) []string { return t.Tool("termote", args...) }
+
+// toolNames are the commands Tool runs: termote, and brew to update a
+// Homebrew install of it.
+var toolNames = map[string]bool{"termote": true, "brew": true}
+
+// toolScript is the code of the shell Tool runs inside WSL: the command is
+// its $0 and the arguments its "$@", so neither is ever parsed as code.
+const toolScript = `exec "$0" "$@"`
+
+// Tool is the argv that runs the command name with args on the target. name
+// is one of toolNames, or an absolute path to one of them (a Homebrew
+// prefix's bin); anything else is refused (nil, which runs nothing). Inside
+// WSL a login shell runs it, so ~/.local/bin and Homebrew are on its PATH.
+// On this computer a bare termote is found by findTermote.
+func (t Target) Tool(name string, args ...string) []string {
+	if !validTool(name) {
+		return nil
 	}
-	bin := t.bin
-	if bin == "" {
-		bin = findTermote(exec.LookPath, os.Getenv, runtime.GOOS)
+	if t.Distro != "" {
+		return append([]string{"wsl.exe", "-d", t.Distro, "--exec", "/bin/sh", "-lc", toolScript, name}, args...)
+	}
+	bin := name
+	if name == "termote" {
+		if bin = t.bin; bin == "" {
+			bin = findTermote(exec.LookPath, os.Getenv, runtime.GOOS)
+		}
 	}
 	return append([]string{bin}, args...)
+}
+
+// validTool reports a name Tool runs: a bare name of toolNames, or a clean
+// absolute path ending in one.
+func validTool(name string) bool {
+	if toolNames[name] {
+		return true
+	}
+	slash := filepath.ToSlash(name)
+	return path.IsAbs(slash) && path.Clean(slash) == slash && toolNames[path.Base(slash)]
 }
 
 // findTermote is this computer's Termote: the command on PATH, else where

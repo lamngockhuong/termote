@@ -91,7 +91,9 @@ func versionBefore(a, b string) bool {
 // Link is the desktop-link process of one target, started on the first
 // connection and again on the first one after it exited.
 type Link struct {
-	argv []string
+	// argv is the command, computed at each start: on Windows it names the
+	// install's current version, which an update changes.
+	argv func() []string
 	env  []string
 	// greetTimeout bounds the wait for the greeting: wsl.exe may first
 	// have to start the WSL VM.
@@ -117,6 +119,11 @@ type Link struct {
 // NewLink returns the link that runs argv (the target's
 // `termote desktop-link`). env, when not nil, is the process's environment.
 func NewLink(argv, env []string) *Link {
+	return NewLinkFunc(func() []string { return argv }, env)
+}
+
+// NewLinkFunc returns the link that runs what argv returns at each start.
+func NewLinkFunc(argv func() []string, env []string) *Link {
 	return &Link{argv: argv, env: env, greetTimeout: 45 * time.Second, retryAfter: time.Second, stopWait: 3 * time.Second}
 }
 
@@ -152,6 +159,22 @@ func (l *Link) Version() string {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return l.version
+}
+
+// Restart ends the running process, if any, so the next connection starts
+// the command again (computed anew): after the target's termote was
+// updated. Under the start lock, so no start runs meanwhile; the open
+// streams end with the process.
+func (l *Link) Restart() {
+	l.startMu.Lock()
+	defer l.startMu.Unlock()
+	l.mu.Lock()
+	s := l.sess
+	l.sess, l.version, l.failErr = nil, "", nil
+	l.mu.Unlock()
+	if s != nil {
+		s.Close()
+	}
 }
 
 // Close ends the session and the process with it; the link starts no more.
@@ -198,10 +221,11 @@ func (l *Link) session(ctx context.Context, force bool) (*yamux.Session, error) 
 // on its stdio. The process is stopped once the session closes, and the
 // session closes once the process ends.
 func (l *Link) spawn(ctx context.Context) (*yamux.Session, string, error) {
-	if len(l.argv) == 0 {
+	argv := l.argv()
+	if len(argv) == 0 {
 		return nil, "", &LinkError{Missing: true, Message: "no Termote command"}
 	}
-	cmd := exec.Command(l.argv[0], l.argv[1:]...)
+	cmd := exec.Command(argv[0], argv[1:]...)
 	hideWindow(cmd)
 	cmd.Env = l.env
 	stdin, err := cmd.StdinPipe()

@@ -55,6 +55,9 @@ type Feed struct {
 	// quiet reports the window on screen and focused.
 	quiet func() bool
 	wake  chan struct{}
+	// OnConnect, when set, runs each time the feed was read again (the
+	// server may have restarted: an update).
+	OnConnect func()
 	// retry and retryMax bound the wait before connecting again.
 	retry, retryMax time.Duration
 }
@@ -135,6 +138,9 @@ func (f *Feed) read(ctx context.Context, b *Backend) (connected bool, err error)
 		var ev feedEvent
 		if json.Unmarshal(sc.Bytes(), &ev) != nil {
 			continue
+		}
+		if !connected && f.OnConnect != nil {
+			f.OnConnect()
 		}
 		connected = true
 		// hello carries the last number published; a gap after it only

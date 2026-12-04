@@ -1,0 +1,183 @@
+package core
+
+import (
+	"html"
+	"net/http"
+	"strings"
+)
+
+// The routes of the app's update:
+//
+//   - GET /desktop/update-check (token): the target's check (release.go).
+//   - POST /desktop/update (token): the page asks the app to update the
+//     target itself, when its own task cannot run (a shell it cannot type
+//     into); the app asks the user first.
+//   - GET /desktop/update: the run's progress, a page without script that
+//     reloads itself while the run goes on. With ?start=1 (the old-termote
+//     page's button, a link: no token there) it first asks the app to start
+//     one, taken only while the target is reachable by no other way (its
+//     termote is older than desktop-link, from a release that checks
+//     signatures), then answers 303 to itself, so its reload never starts
+//     another. Nothing runs before the user's yes in the native dialog; one
+//     run at a time, starts at least updateGap apart (Updater.Begin).
+//   - GET /desktop/app-old: the page shown instead of the PWA when the
+//     server's API is newer than the app's page.
+
+// releasesURL is where a newer desktop app is found (shown as text: the
+// app's own pages have no script to open the system browser).
+const releasesURL = "https://github.com/lamngockhuong/termote/releases"
+
+func (p *Proxy) serveUpdateCheck(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		w.Header().Set("Allow", http.MethodGet)
+		writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	b := p.backend()
+	if b == nil || p.Releases == nil {
+		writeJSON(w, ReleaseInfo{Failed: true})
+		return
+	}
+	writeJSON(w, p.Releases.Check(r.Context(), b.Target, r.URL.Query().Get("force") == "1"))
+}
+
+func (p *Proxy) serveUpdateStart(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		w.Header().Set("Allow", http.MethodPost)
+		writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	if p.StartUpdate == nil || p.backend() == nil {
+		writeJSONCode(w, http.StatusServiceUnavailable, "update_unsupported", "the app cannot update this termote")
+		return
+	}
+	if !p.StartUpdate() {
+		writeJSONCode(w, http.StatusConflict, "update_busy", "an update is already asked or running")
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusAccepted)
+	_, _ = w.Write([]byte(`{"started":true}` + "\n"))
+}
+
+func (p *Proxy) serveUpdatePage(w http.ResponseWriter, r *http.Request) {
+	if r.URL.RawQuery != "" {
+		info := p.offlineInfo()
+		if r.Method != http.MethodGet || r.URL.Query().Get("start") != "1" || !info.Old || versionBefore(info.Version, signedUpdateVersion) || p.StartUpdate == nil {
+			http.Redirect(w, r, "/", http.StatusSeeOther)
+			return
+		}
+		// A start refused (already asked, running, or just asked) shows
+		// that run's page all the same.
+		p.StartUpdate()
+		http.Redirect(w, r, "/desktop/update", http.StatusSeeOther)
+		return
+	}
+	st := UpdateStatus{}
+	if b := p.backend(); b != nil && p.Updates != nil {
+		st = p.Updates.Status(b.Target)
+	}
+	writePage(w, updatePage(st, p.offlineInfo().Old))
+}
+
+func (p *Proxy) serveAppOld(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		w.Header().Set("Allow", "GET, HEAD")
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	target := "this computer"
+	if b := p.backend(); b != nil {
+		target = b.Target.Label
+	}
+	writePage(w, appOldPage(target))
+}
+
+// pageHead starts one of the app's pages, refresh naming the page it
+// reloads to after a second ("" for none).
+func pageHead(refresh string) string {
+	var b strings.Builder
+	b.WriteString(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Termote</title>`)
+	if refresh != "" {
+		b.WriteString(`<meta http-equiv="refresh" content="1;url=` + html.EscapeString(refresh) + `">`)
+	}
+	b.WriteString(`<style>body{font:15px/1.5 system-ui,sans-serif;margin:0;display:grid;place-items:center;min-height:100vh;background:#111;color:#ddd}` +
+		`main{max-width:40rem;padding:2rem}code{background:#222;padding:.15rem .4rem;border-radius:4px;color:#fff}` +
+		`pre{background:#222;padding:.75rem 1rem;border-radius:6px;white-space:pre-wrap;max-height:50vh;overflow:auto}a{color:#7cc4ff}` +
+		`a.button{display:inline-block;padding:.4rem .9rem;border-radius:6px;background:#2563eb;color:#fff;text-decoration:none}` +
+		`@media (prefers-color-scheme:light){body{background:#fafafa;color:#222}code,pre{background:#eee;color:#111}a{color:#0a58ca}a.button{color:#fff}}</style>`)
+	b.WriteString(`</head><body><main>`)
+	return b.String()
+}
+
+// updatePage shows the app's update of the target; old: the target is still
+// too old for the app, so a new try starts from here. Everything put in it
+// is escaped.
+func updatePage(st UpdateStatus, old bool) string {
+	var b strings.Builder
+	switch st.State {
+	case UpdateConfirming, UpdateRunning:
+		b.WriteString(pageHead("/desktop/update"))
+	default:
+		b.WriteString(pageHead(""))
+	}
+	target := html.EscapeString(st.Target)
+	switch st.State {
+	case UpdateIdle:
+		b.WriteString(`<h1>No update is running.</h1><p><a href="/">Back to Termote</a></p>`)
+	case UpdateConfirming:
+		b.WriteString(`<h1>Update termote on ` + target + `?</h1><p>Answer the app's dialog to go on.</p>`)
+	case UpdateRunning:
+		b.WriteString(`<h1>Updating termote on ` + target + `…</h1>`)
+		if st.Slow {
+			b.WriteString(`<p>This is taking long. The app keeps waiting: it never stops an update, which rolls itself back when it fails.</p>`)
+		}
+	case UpdateDone:
+		b.WriteString(`<h1>` + html.EscapeString(st.Message) + `</h1><p><a class="button" href="/">Open Termote</a></p>`)
+	case UpdateFailed:
+		b.WriteString(`<h1>termote on ` + target + ` was not updated.</h1><p>` + html.EscapeString(st.Message) + `</p>`)
+	}
+	if len(st.Lines) > 0 && st.State != UpdateConfirming {
+		b.WriteString(`<pre>` + html.EscapeString(strings.Join(st.Lines, "\n")) + `</pre>`)
+	}
+	if st.State == UpdateFailed {
+		if st.Retry && old {
+			b.WriteString(`<p><a class="button" href="/desktop/update?start=1">Try again</a> (the app asks first)</p>`)
+		}
+		b.WriteString(`<p><a href="/">Back to Termote</a></p>`)
+	}
+	b.WriteString(`</main></body></html>`)
+	return b.String()
+}
+
+// appOldPage tells that the app's page is older than termote on target.
+func appOldPage(target string) string {
+	var b strings.Builder
+	b.WriteString(pageHead(""))
+	b.WriteString(`<h1>This app is older than termote on ` + html.EscapeString(target) + `.</h1>` +
+		`<p>termote there speaks a newer version of its API than the page this app carries. Update the desktop app; ` +
+		`its releases are at <code>` + releasesURL + `</code>.</p>` +
+		`<p><a href="/">Try again</a></p></main></body></html>`)
+	return b.String()
+}
+
+// UpdateConfirmText is the question the app asks before it updates
+// termote on target (from: its version, when known).
+func UpdateConfirmText(target, from string, homebrew bool) string {
+	what := "Update termote on " + target
+	if from != "" {
+		what += " from v" + from
+	}
+	what += " to the newest release"
+	if homebrew {
+		what += " with Homebrew (brew upgrade termote, then termote restart)"
+	}
+	return what + "? The server restarts; open terminals reconnect. When the new termote is much newer, " +
+		"the desktop app may need an update too."
+}
+
+// BrewConfirmText is the question the app asks when update said the
+// install is Homebrew's.
+func BrewConfirmText(target string) string {
+	return "termote on " + target + " was installed with Homebrew. Update it with brew upgrade termote, then termote restart?"
+}

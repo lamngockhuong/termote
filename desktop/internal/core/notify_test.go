@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -167,6 +168,8 @@ func TestFeedRunNotifies(t *testing.T) {
 		mu.Unlock()
 		return errors.New("logged only")
 	}
+	var connects atomic.Int32
+	f.OnConnect = func() { connects.Add(1) }
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	go func() { f.Run(ctx); close(done) }()
@@ -196,6 +199,10 @@ func TestFeedRunNotifies(t *testing.T) {
 	f.Wake()
 	f.Wake()
 	waitFor(6)
+	// Once per read of the feed, not per event.
+	if n := connects.Load(); n < 2 || n > 3 {
+		t.Fatalf("%d connects", n)
+	}
 	cancel()
 	select {
 	case <-done:

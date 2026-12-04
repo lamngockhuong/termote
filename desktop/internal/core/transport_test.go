@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -113,7 +114,7 @@ func TestLinkRetryAfterFailure(t *testing.T) {
 		t.Fatal("no error")
 	}
 	// A dial within retryAfter gives the same error without a new start.
-	link.argv = []string{"/nonexistent/termote"}
+	link.argv = func() []string { return []string{"/nonexistent/termote"} }
 	if _, err := link.DialContext(context.Background(), "", ""); err != first {
 		t.Fatalf("dial within retryAfter: %v", err)
 	}
@@ -271,5 +272,57 @@ func TestOldTermote(t *testing.T) {
 	}
 	if !versionBefore("1.9.9", "1.10.0") || versionBefore("1.10.0", "1.10.0") || !versionBefore("1.10.0-beta", "1.10.0") || versionBefore("2.0.0", "1.10.0") {
 		t.Fatal("versionBefore")
+	}
+}
+
+// The command is computed at each start, so an update that moved the
+// install's current version is run on the next start; Restart ends the
+// running process so the next connection starts it again.
+func TestLinkArgvPerStartAndRestart(t *testing.T) {
+	var mu sync.Mutex
+	calls := 0
+	argv := []string{"/nonexistent/old/termote"}
+	link := NewLinkFunc(func() []string {
+		mu.Lock()
+		defer mu.Unlock()
+		calls++
+		return argv
+	}, fakeLinkEnvFor("serve"))
+	defer link.Close()
+	if err := link.Check(context.Background()); err == nil {
+		t.Fatal("the old path started")
+	}
+	mu.Lock()
+	argv = fakeLinkArgv(t)
+	mu.Unlock()
+	if err := link.Check(context.Background()); err != nil {
+		t.Fatalf("the new path: %v", err)
+	}
+	if link.Version() != "9.9.9" {
+		t.Fatalf("version %q", link.Version())
+	}
+	// Running: no new start.
+	if err := link.Check(context.Background()); err != nil || calls != 2 {
+		t.Fatalf("running: %v, %d starts", err, calls)
+	}
+	link.Restart()
+	if link.Version() != "" {
+		t.Fatalf("version after restart %q", link.Version())
+	}
+	c, err := link.DialContext(context.Background(), "", "")
+	if err != nil {
+		t.Fatalf("dial after restart: %v", err)
+	}
+	c.Close()
+	if calls != 3 || link.Version() != "9.9.9" {
+		t.Fatalf("after restart: %d starts, version %q", calls, link.Version())
+	}
+	// Restart of a link that never started, and after Close, is harmless.
+	idle := NewLink([]string{"/nonexistent/termote"}, nil)
+	idle.Restart()
+	link.Close()
+	link.Restart()
+	if err := link.Check(context.Background()); !errors.Is(err, ErrLinkClosed) {
+		t.Fatalf("closed: %v", err)
 	}
 }
