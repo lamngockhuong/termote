@@ -75,7 +75,7 @@ const shownFrom = (href: string) => `blob:${href}`
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
 // The server's answer to each image URL; none for the others (pending)
-let answers: Record<string, () => Response>
+let answers: Record<string, () => Response | Promise<Response>>
 let revoked: string[]
 
 const popped = () =>
@@ -224,6 +224,33 @@ describe('ChatImageViewer', () => {
     )
   })
 
+  it('drops a read that fails after another image shows', async () => {
+    const fails: (() => void)[] = []
+    answers[url('p1', 'a.sig')] = () =>
+      new Promise((_, reject) => fails.push(() => reject(new Error('down'))))
+    render(
+      <ChatImageViewer paneId="p1" notify={vi.fn()}>
+        {withImages}
+      </ChatImageViewer>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Image #3' }))
+    expect(await screen.findByText('Image 1 of 3')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Next image' }))
+    await waitFor(() =>
+      expect(screen.getByAltText('Image')).toHaveAttribute(
+        'src',
+        shownFrom(url('p1', 'b.sig')),
+      ),
+    )
+    for (const fail of fails) fail()
+    await new Promise((r) => setTimeout(r, 0))
+    expect(screen.getByAltText('Image')).toHaveAttribute(
+      'src',
+      shownFrom(url('p1', 'b.sig')),
+    )
+    expect(screen.queryByText(/could not be loaded/)).toBeNull()
+  })
+
   it('saves the image through the desktop app, which opens no tab', async () => {
     vi.stubEnv('MODE', 'desktop')
     render(
@@ -238,8 +265,20 @@ describe('ChatImageViewer', () => {
     const file = vi.mocked(saveMadeFile).mock.calls[0][0]
     expect(file.name).toBe('image-2.png')
     expect(file.type).toBe('image/png')
+    // A JPEG keeps the extension a browser's download gives it
+    answers[url('p1', 'c.sig')] = () =>
+      new Response(new Uint8Array([0xff, 0xd8, 0xff, 0xe0]))
+    fireEvent.click(screen.getByRole('button', { name: 'Next image' }))
+    await waitFor(() =>
+      expect(screen.getByAltText('Image')).toHaveAttribute(
+        'src',
+        shownFrom(url('p1', 'c.sig')),
+      ),
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Download' }))
+    expect(vi.mocked(saveMadeFile).mock.calls[1][0].name).toBe('image-3.jpg')
     vi.mocked(saveMadeFile).mockRejectedValueOnce(new Error('no'))
-    fireEvent.click(save)
+    fireEvent.click(screen.getByRole('button', { name: 'Download' }))
     expect(
       await screen.findByText('The image could not be saved.'),
     ).toBeInTheDocument()
