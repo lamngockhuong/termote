@@ -51,8 +51,11 @@ export interface ViewerNav {
 interface Props {
   // False once closed: it fades out, then leaves
   isOpen: boolean
-  // The URL already on screen (data: or blob:): never read again
+  // The URL already on screen (data: or blob:): never read again. '' while
+  // the caller still reads it: nothing shows until it gives the URL
   src: string
+  // The caller could not read it: errorText shows in its place
+  failed?: boolean
   // The image's name, from the app (never text inside the image)
   alt: string
   // Its own size, when the caller knows it; else read once it loads
@@ -93,6 +96,7 @@ function OpenViewer({
   width,
   height,
   isSvg,
+  failed = false,
   stale = false,
   returnFocus,
   actions,
@@ -238,7 +242,7 @@ function OpenViewer({
           data-testid="viewer-stage"
           className={`relative min-h-0 flex-1 cursor-grab touch-none overflow-hidden select-none active:cursor-grabbing ${actions ? '' : 'pb-safe'}`}
         >
-          {broken === src ? (
+          {!src && !failed ? null : failed || broken === src ? (
             <p className="absolute inset-0 flex items-center justify-center p-6 text-center text-fg-muted">
               {errorText ?? t('files.imagePreview.failed')}
             </p>

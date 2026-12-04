@@ -82,6 +82,24 @@ function retry(job: Job, error: unknown) {
   job.tries++
 }
 
+// The image res answers for url, as a blob of its raster type, kept for the
+// next read. Throws a ThumbnailError for an answer to give up on (a 429
+// included: the caller decides whether to try again).
+async function readImage(res: Response, url: string): Promise<Blob> {
+  if (!res.ok) {
+    // Nothing to read in it: let the request end now
+    void res.body?.cancel()
+    throw new ThumbnailError(res.status)
+  }
+  // The server sends only PNG, JPEG, GIF or WebP; anything else (an SVG
+  // above all, which imageSource never makes a blob of) is no image here
+  const src = await imageSource(await res.blob(), '')
+  if (!('blob' in src) || !src.type.startsWith('image/'))
+    throw new ThumbnailError(0)
+  remember(url, src.blob)
+  return src.blob
+}
+
 async function read(job: Job) {
   let res: Response
   try {
@@ -91,25 +109,12 @@ async function read(job: Job) {
     else retry(job, error)
     return
   }
-  if (!res.ok) {
-    // Nothing to read in it: let the request end now
-    void res.body?.cancel()
-    if (res.status === 429) retry(job, new ThumbnailError(429))
-    else job.reject(new ThumbnailError(res.status))
-    return
-  }
   try {
-    // The server sends only PNG, JPEG, GIF or WebP; anything else (an SVG
-    // above all, which imageSource never makes a blob of) is no thumbnail
-    const src = await imageSource(await res.blob(), '')
-    if (!('blob' in src) || !src.type.startsWith('image/')) {
-      job.reject(new ThumbnailError(0))
-      return
-    }
-    remember(job.url, src.blob)
-    job.resolve(src.blob)
+    job.resolve(await readImage(res, job.url))
   } catch (error) {
-    job.reject(error)
+    if (error instanceof ThumbnailError && error.status === 429)
+      retry(job, error)
+    else job.reject(error)
   }
 }
 
@@ -133,6 +138,17 @@ export function loadThumbnail(url: string, signal: AbortSignal): Promise<Blob> {
     waiting.push(job)
     pump()
   })
+}
+
+// The image the full-screen viewer shows: the thumbnail's own read when
+// kept, else read at once, outside the queue (it takes the server's other
+// slot, which the queue leaves free). The viewer never points an <img> at
+// the server: the desktop app's proxy takes only requests that carry its
+// token, which fetch adds and an <img> cannot.
+export function loadImage(url: string, signal: AbortSignal): Promise<Blob> {
+  const kept = recall(url)
+  if (kept) return Promise.resolve(kept)
+  return fetch(url, { signal }).then((res) => readImage(res, url))
 }
 
 // Holds the reads back while a full-screen viewer is open: its own read

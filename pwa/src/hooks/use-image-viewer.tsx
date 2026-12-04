@@ -27,8 +27,11 @@ type ViewerProps = ViewerImage & {
 }
 
 export interface ViewerImage {
-  // The URL already on screen: the viewer never reads the image again
+  // The URL already on screen: the viewer never reads the image again. ''
+  // while the caller still reads it (show then gives the URL, or failed)
   src: string
+  // The caller could not read it: errorText shows in its place
+  failed?: boolean
   alt: string
   width?: number
   height?: number
