@@ -24,6 +24,24 @@ func TestWindowPermissions(t *testing.T) {
 	}
 }
 
+// The menu is rebuilt on the main thread: refresh calls updateMenu from a
+// goroutine, and Wails' Menu.Update touches GTK on the caller's.
+func TestUpdateMenuOnMainThread(t *testing.T) {
+	orig := onMainThread
+	t.Cleanup(func() { onMainThread = orig })
+	var calls int
+	onMainThread = func(fn func()) {
+		calls++
+		// Not run: there is no application here, and what matters is that
+		// the update goes through the main thread's dispatch.
+	}
+	d := &desktop{}
+	d.updateMenu()
+	if calls != 1 {
+		t.Fatalf("updateMenu dispatched %d times to the main thread, want 1", calls)
+	}
+}
+
 func TestJSString(t *testing.T) {
 	in := "a\"</script>"
 	got := jsString(in)
