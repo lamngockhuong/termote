@@ -2,6 +2,8 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -48,5 +50,28 @@ func TestJSString(t *testing.T) {
 	var back string
 	if strings.Contains(got, "</") || json.Unmarshal([]byte(got), &back) != nil || back != in {
 		t.Fatal(got)
+	}
+}
+
+func TestOSThreadRunsInOrderOnOneThread(t *testing.T) {
+	th := newOSThread()
+	var got []int
+	for i := range 3 {
+		if err := th.run(func() error { got = append(got, i); return nil }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if fmt.Sprint(got) != "[0 1 2]" {
+		t.Errorf("calls ran as %v", got)
+	}
+	want := errors.New("no toast")
+	if err := th.run(func() error { return want }); err != want {
+		t.Errorf("error %v, want %v", err, want)
+	}
+	if err := th.run(func() error { panic("boom") }); err == nil || !strings.Contains(err.Error(), "boom") {
+		t.Errorf("panic gave %v", err)
+	}
+	if err := th.run(func() error { return nil }); err != nil {
+		t.Errorf("after a panic: %v", err)
 	}
 }

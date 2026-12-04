@@ -67,6 +67,7 @@ type desktop struct {
 	proxy    *core.Proxy
 	feed     *core.Feed
 	notifier *notifications.NotificationService
+	toasts   *osThread
 	dir      string
 	targets  []core.Target
 
@@ -94,6 +95,9 @@ func (d *desktop) run(files fs.FS) {
 	d.proxy.Offline = d.offlineInfo
 	d.proxy.Retry = func(*http.Request) error { return d.check(context.Background()) }
 	d.notifier = notifications.New()
+	if runtime.GOOS == "windows" {
+		d.toasts = newOSThread()
+	}
 	d.notifyStarted = make(chan struct{})
 	d.feed = core.NewFeed(d.proxy, d.notify, d.quiet)
 
@@ -389,10 +393,10 @@ func (d *desktop) askSavePath(name string) (string, error) {
 }
 
 // startNotifications starts the notification service by hand: registered
-// as a service, it would be bound for the page to call. Its startup and each
-// notification run on the main thread, as a registered service's would: on
-// Windows the toast activator and WinRT need the COM apartment Wails sets up
-// there.
+// as a service, it would be bound for the page to call. Its startup runs on
+// the main thread, as a registered service's would: on Windows the toast
+// activator is registered in the COM apartment Wails sets up there, whose
+// message loop delivers a click on a toast.
 func (d *desktop) startNotifications() {
 	defer close(d.notifyStarted)
 	err := application.InvokeSyncWithError(func() error {
@@ -417,17 +421,24 @@ func (d *desktop) startNotifications() {
 	}
 }
 
-// notify shows n natively.
+// notify shows n natively: on Windows on the toast thread (see osThread),
+// elsewhere on the main thread.
 func (d *desktop) notify(n core.Notification) error {
 	<-d.notifyStarted
-	err := application.InvokeSyncWithError(func() error {
+	send := func() error {
 		return d.notifier.SendNotification(notifications.NotificationOptions{
 			ID:    n.ID,
 			Title: n.Title,
 			Body:  n.Body,
 			Data:  map[string]any{"link": n.Link},
 		})
-	})
+	}
+	var err error
+	if d.toasts != nil {
+		err = d.toasts.run(send)
+	} else {
+		err = application.InvokeSyncWithError(send)
+	}
 	if err != nil {
 		d.warnNotify(err)
 	}
