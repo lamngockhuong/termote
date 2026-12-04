@@ -2,6 +2,7 @@ import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   API_RELOAD_KEY,
+  APP_OLD_PATH,
   checkOnShow,
   checkServerVersion,
   markStale,
@@ -11,6 +12,7 @@ import {
   resetAppUpdate,
   SHOW_CHECK_GAP_MS,
   SW_ACTIVATE_TIMEOUT_MS,
+  setLeaveForTest,
   useAppUpdate,
   VERSION_RELOAD_KEY,
 } from './app-update'
@@ -107,6 +109,32 @@ describe('app-update', () => {
       })
       expect(result.current.server?.version).toBe('1.14.0')
       expect(result.current.stale).toBe(false)
+      vi.unstubAllEnvs()
+    })
+
+    // Its page cannot talk to that server, and a reload brings it back
+    it('opens the app-old page in the desktop app for another /api/mux version', async () => {
+      vi.stubEnv('MODE', 'desktop')
+      const leave = vi.fn()
+      setLeaveForTest(leave)
+      mockFetchHealth.mockResolvedValue({ apiVersion: 2, version: '2.0.0' })
+      await act(async () => {
+        expect(await checkServerVersion(mockReload)).toBe(true)
+      })
+      expect(leave).toHaveBeenCalledWith(APP_OLD_PATH)
+      expect(mockReload).not.toHaveBeenCalled()
+      expect(sessionStorage.getItem(API_RELOAD_KEY)).toBeNull()
+      // By default it navigates the window
+      const assign = vi.fn()
+      vi.stubGlobal('location', { assign })
+      setLeaveForTest()
+      await act(() => checkServerVersion(mockReload))
+      expect(assign).toHaveBeenCalledWith(APP_OLD_PATH)
+      // A server whose API is older: the page says Termote needs the update
+      mockFetchHealth.mockResolvedValue({ apiVersion: 0, version: '0.9.0' })
+      await act(() => checkServerVersion(mockReload))
+      expect(assign).toHaveBeenLastCalledWith(`${APP_OLD_PATH}?termote=older`)
+      vi.unstubAllGlobals()
       vi.unstubAllEnvs()
     })
 

@@ -62,6 +62,7 @@ termote machine add pi                     # reach another Termote over SSH (Mac
 termote link / unlink                      # create/remove the 'termote' global command
 termote update                             # update to the latest release
 termote update --version 1.0.0 --force     # pin/reinstall a specific version
+termote update --check [--json]            # only say whether a newer release exists
 ```
 
 ```powershell
@@ -174,7 +175,7 @@ status [--json]      Show what the running server reports (alias: health)
 url [options]        Print the link to open, or a deep link to one session
 panel                Status, links and a QR code, with keys to open, copy, start, stop
 container <cmd>      Run the server in a container: up, down, logs [-f], status
-update               Update to the latest release
+update               Update to the latest release (--check [--json]: only say whether one exists)
 uninstall [--purge]  Remove the service, the command, the install, caches and the skill, take back the plan limits consent and
                      put Claude's status line back (--purge: config, logs and the trash too; ~/.termote/worktrees is only named)
 logs [service]       View logs (server, all, follow, clean)
@@ -244,6 +245,9 @@ and no PowerShell `-Flag` variants in 1.0.
 
 The `update` command:
 
+- `--check [--json]` only reports: the version, the newest release update would take without a pin, the
+  install kind and its command, or a reason (`server/cli_update_check.go`); it changes nothing and takes no lock
+- Holds `<dataDir>/update.lock` while it runs: a second `update` refuses
 - Fetches the newest published stable release (1.0 or later) from GitHub (the releases list, never the
   tags: a draft waiting for approval already has its tag), or uses `--version` to pin
 - Downloads the archive + its checksum (mandatory) into `versions/<v>`, switches `current` atomically;

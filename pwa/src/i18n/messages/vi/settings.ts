@@ -346,6 +346,10 @@ export default {
   'settings.updates.howUnknown': 'Hãy cập nhật theo đúng cách bạn đã cài.',
   'settings.updates.failed':
     'Không kết nối được GitHub để kiểm tra bản cập nhật.',
+  'settings.updates.failedDesktop':
+    'Termote không kiểm tra được bản cập nhật. Hãy thử lại sau.',
+  'settings.updates.tooOld':
+    'Bản Termote này quá cũ để kiểm tra cập nhật từ ứng dụng. Cứ cập nhật: lệnh cập nhật sẽ báo nếu đã là bản mới nhất.',
   'settings.updates.checkingFor': 'Đang kiểm tra bản cập nhật…',
   'settings.updates.available': 'Đã có phiên bản {version}.',
   'settings.updates.newest': 'Bạn đang dùng phiên bản mới nhất.',
@@ -361,6 +365,9 @@ export default {
   'settings.updates.commandCopied': 'Đã sao chép lệnh',
   'settings.updates.runInTab': 'Chạy trong tab mới',
   'settings.updates.startingRun': 'Đang mở tab…',
+  'settings.updates.runInApp': 'Cập nhật Termote',
+  'settings.updates.startingApp': 'Đang hỏi app…',
+  'settings.updates.appRefused': 'app desktop không bắt đầu được',
   'settings.updates.runStarted':
     'Đang cập nhật trong tab {name}. Kết nối sẽ ngắt trong lúc server khởi động lại.',
   'settings.updates.runAlready': 'Đã có một lượt cập nhật đang chạy',

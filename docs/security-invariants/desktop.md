@@ -25,9 +25,13 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   (or when the page sent one) and `Sec-Fetch-Site: same-origin`, so the server's `writeGuard` and
   `crossSiteRejection` run unchanged. `/wails/*` (runtime calls and Streams) is refused to another
   Origin, so the sandbox frame's `null` gets 403 without resting on Wails' own checks. A failure to reach
-  the server answers 502 `desktop_unreachable` and logs only the path and Go's error. `/desktop/offline`
-  and `/desktop/retry` take no token, GET only, and show only the target's label and the CLI's first
-  line, HTML-escaped; `/desktop/retry` starts the target's process at most once every 2 s. Every other path is the embedded PWA; a path without an extension (`/login`,
+  the server answers 502 `desktop_unreachable` and logs only the path and Go's error. `/desktop/offline`,
+  `/desktop/retry`, `/desktop/app-old` and `GET`/`HEAD /desktop/update` take no token and show only the
+  target's label, the CLI's first line, or the app's own update's output, HTML-escaped, under `pagePolicy`
+  (no script, no frame); `/desktop/retry` starts the target's process at most once every 2 s, and
+  `/desktop/update?start=1` only asks for the app's update (see Desktop update). Every other `/desktop/*`
+  route (`save`, `signin`, `prefs`, `update-check`, `POST /desktop/update`) needs the token and the same
+  Origin checks as `/api/*`. Every other path is the embedded PWA; a path without an extension (`/login`,
   `/pair`) gets `index.html`, where the PWA shows its own sign-in screen. No Wails service is bound: the
   page reaches Go only through these routes, Streams, and the clipboard and browser-open calls.
 - **Desktop windows and device permissions** (`desktop/main.go`, `pwa/src/utils/desktop-net.ts`): the
@@ -109,11 +113,16 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   GUID>\LocalServer32`, naming the running exe); the manifest runs the app `asInvoker`, never elevated.
 - **Desktop targets and web access** (`desktop/internal/core/targets.go`, `webtoggle.go`,
   `transport.go`): the app runs only the target's `termote` (found on PATH or where the installer or
-  Homebrew puts it; inside WSL through `wsl.exe -d <distro> --exec /bin/sh -lc 'exec termote "$@"'`, the
-  arguments passed as `$@`, never through the shell's parsing). Distro names come from the registry or
+  Homebrew puts it), and `brew` to update a Homebrew install (Desktop update), through `Target.Tool`: the
+  name must be `termote` or `brew`, bare or a clean absolute path ending in one, else nothing runs; inside
+  WSL through `wsl.exe -d <distro> --exec /bin/sh -lc 'exec "$0" "$@"' <name> <args>`, the name and the
+  arguments passed as `$0` and `$@`, never through the shell's parsing (a test runs the script with `;`,
+  `$()` and spaces). The link's command is computed again at each start (`NewLinkFunc`), so after an
+  update it runs the install's new current version (on Windows `versions\<v>\bin\termote.exe`). Distro names come from the registry or
   `wsl.exe -l -q` and must match `[A-Za-z0-9._-]{1,64}` without a leading `-`. It runs `desktop-link`,
-  `status --json`, `restart --web`/`--web=false` and `pair --json --role full --name Desktop --expires
-  never` (on 2.38.x the same without `--json`; see Desktop device cookie) only (never `start`, which would
+  `status --json`, `restart --web`/`--web=false`, `pair --json --role full --name Desktop --expires
+  never` (on 2.38.x the same without `--json`; see Desktop device cookie), `update --check --json`,
+  `update`, and for a Homebrew install `brew upgrade termote` then `termote restart` (Desktop update) only (never `start`, which would
   register the service again with the app's environment: a login shell or `wsl.exe` lacks the user's PATH),
   without a console window; a server without `restart --web` gets a message to update Termote; a refusal of
   the CLI changes nothing and is shown as the CLI wrote it. A Termote older than 2.38.0 prints its help on
@@ -122,3 +131,34 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   on its own; after 3 s it is killed and the pipe closed), telling `termote update` (and
   `brew upgrade termote && termote restart`), or below 1.10.0, whose `update` checks no signature, the
   installer; every value in the page is HTML-escaped. The app never opens a listening socket of its own.
+- **Desktop update** (`desktop/internal/core/release.go`, `updater.go`, `update_page.go`,
+  `version_watch.go`, `desktop/main.go`, `pwa/src/hooks/use-update-check.ts`,
+  `pwa/src/utils/desktop-update.ts`): the app never asks GitHub: `GET /desktop/update-check` (token) runs
+  the target's `termote update --check --json` (60 s; stdout kept to 1 MB while read, refused over 16 KB), at most once an hour per
+  target (10 min after a failure; `?force=1` at most every 30 s), one at a time; it keeps only versions
+  matching `X.Y.Z[-pre]`, a known install kind, and a command equal to `termote update` or
+  `brew upgrade termote && termote restart` (any other is dropped). A 2.38.x CLI's `flag provided but not
+  defined: -check` answers `tooOld`. The app's own updater runs only where the PWA's task cannot: the
+  old-termote page (`GET /desktop/update?start=1`, a link with no token, taken only on GET while the
+  target's offline state is `Old` from 1.10.0 on, whose `update` checks signatures, else 303 to `/`), and
+  `POST /desktop/update` (token) when the task answered `unsupported_shell` or `no_client`, or Settings' button
+  where the backend runs no tasks (psmux). Either only
+  asks: nothing runs before Yes in a native dialog a page cannot click; a pending dialog counts as a run
+  (one per target, compare-and-swap) for 10 min at most (a dialog never shown must not block the target),
+  starts are at least 2 s apart. Both answer only once the user did (`Updater.Answered`, bounded by those
+  10 min and the request's context): after Yes, `POST` is 202 `{"started":true}` and `start=1` is 303 to
+  `/desktop/update`, whose own reload (`1;url=/desktop/update`) starts nothing; after Cancel, `POST` is 200
+  `{"started":false}` (the PWA stays where it was) and `start=1` is 303 to `/`. The wait changes no state. It runs the target's
+  `termote update`; on its Homebrew refusal a second native dialog, then `brew upgrade termote` and
+  `termote restart` by absolute path from the prefix of the Termote it runs (`<prefix>/Cellar/termote/<v>/
+  bin/termote` or `<prefix>/opt/termote/bin/termote`, `<prefix>/bin/brew` must exist; inside WSL by name
+  through the login shell). It never kills what it runs (killing `update` after it switched `current`
+  would skip its rollback): past 10 min the page says it is still running. The run's stdout and stderr are
+  a temporary file the app reads as it grows, never a pipe the app holds, so quitting the app does not end
+  the run by SIGPIPE; a check in flight when the run ends is not kept. The page shows the run's last
+  200 lines, escape sequences and control characters removed, HTML-escaped, only for a run the app
+  started. After a successful run, and when the event feed connects again and the server reports another
+  version that holds for two reads 5 s apart (an update that rolls back changes it twice), the app starts
+  its link again under the link's start lock. A server whose `apiVersion` differs from the page's makes the
+  desktop page open `/desktop/app-old` (the app is older than Termote there; `?termote=older` when the
+  server's is the older API: Termote needs the update) instead of reloading the same embedded page.

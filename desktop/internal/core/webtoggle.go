@@ -33,6 +33,26 @@ type CommandError struct {
 
 func (e *CommandError) Error() string { return e.Message }
 
+// commandOutMax bounds what RunCommand keeps of stdout and of stderr: the
+// CLI's answers are a few KB, and a reader (the update check) refuses one
+// over its own, smaller limit.
+const commandOutMax = 1 << 20
+
+// cappedBuffer keeps the first max bytes written to it and drops the rest,
+// so the command never blocks on a full pipe. The buffer is a named field:
+// an embedded one would lend its ReadFrom, which io.Copy uses past Write.
+type cappedBuffer struct {
+	buf bytes.Buffer
+	max int
+}
+
+func (c *cappedBuffer) Write(p []byte) (int, error) {
+	if room := c.max - c.buf.Len(); room > 0 {
+		c.buf.Write(p[:min(len(p), room)])
+	}
+	return len(p), nil
+}
+
 // RunCommand runs argv without a console window.
 func RunCommand(ctx context.Context, argv []string) ([]byte, error) {
 	if len(argv) == 0 {
@@ -40,12 +60,12 @@ func RunCommand(ctx context.Context, argv []string) ([]byte, error) {
 	}
 	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
 	hideWindow(cmd)
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	stdout, stderr := &cappedBuffer{max: commandOutMax}, &cappedBuffer{max: commandOutMax}
+	cmd.Stdout, cmd.Stderr = stdout, stderr
 	if err := cmd.Run(); err != nil {
-		return stdout.Bytes(), &CommandError{Message: commandMessage(stderr.String(), err)}
+		return stdout.buf.Bytes(), &CommandError{Message: commandMessage(stderr.buf.String(), err)}
 	}
-	return stdout.Bytes(), nil
+	return stdout.buf.Bytes(), nil
 }
 
 // commandMessage is what the CLI said on stderr, without its "[ERROR] "

@@ -1,8 +1,9 @@
 import { act, renderHook } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   availableUpdate,
   compareVersions,
+  DESKTOP_CHECK_PATH,
   newestStable,
   RETRY_GAP,
   resetUpdateCheck,
@@ -91,13 +92,72 @@ describe('useUpdateCheck', () => {
     expect(JSON.parse(localStorage.getItem(CACHE_KEY)!).version).toBe('1.14.0')
   })
 
-  it('never asks GitHub in the desktop app', async () => {
-    vi.stubEnv('MODE', 'desktop')
-    const { result } = renderHook(() => useUpdateCheck())
-    await act(() => result.current.check(true))
-    expect(fetch).not.toHaveBeenCalled()
-    expect(result.current.latest).toBeNull()
-    vi.unstubAllEnvs()
+  describe('in the desktop app', () => {
+    beforeEach(() => {
+      vi.stubEnv('MODE', 'desktop')
+    })
+    afterEach(() => {
+      vi.unstubAllEnvs()
+    })
+
+    // Its page reaches only the app, which runs the target's own check
+    it('asks the app, never GitHub', async () => {
+      localStorage.setItem(
+        CACHE_KEY,
+        JSON.stringify({ version: '9.9.9', url: 'u', checkedAt: Date.now() }),
+      )
+      respond({ current: '1.13.0', latest: '1.14.0', checkedAt: 1234 })
+      const { result } = renderHook(() => useUpdateCheck())
+      expect(result.current.latest).toBeNull()
+      await act(() => result.current.check())
+      expect(vi.mocked(fetch).mock.calls[0][0]).toBe(DESKTOP_CHECK_PATH)
+      expect(result.current.latest).toEqual({
+        version: '1.14.0',
+        url: 'https://github.com/lamngockhuong/termote/releases/tag/v1.14.0',
+        checkedAt: 1234,
+      })
+      expect(localStorage.getItem(CACHE_KEY)).toContain('9.9.9')
+      await act(() => result.current.check(true))
+      expect(vi.mocked(fetch).mock.calls[1][0]).toBe(
+        `${DESKTOP_CHECK_PATH}?force=1`,
+      )
+    })
+
+    it('marks a Termote too old for the check', async () => {
+      respond({ tooOld: true })
+      const { result } = renderHook(() => useUpdateCheck())
+      await act(() => result.current.check())
+      expect(result.current.tooOld).toBe(true)
+      expect(result.current.failed).toBe(false)
+      expect(result.current.latest).toBeNull()
+    })
+
+    it.each([
+      ['a failure', { failed: true }, true],
+      ['no version', { current: '1.13.0' }, true],
+      ['a bad version', { latest: '1.14.0<x>' }, true],
+      ['an error status', {}, false],
+    ])('fails on %s', async (_, data, ok) => {
+      respond(data, ok, ok ? 200 : 403)
+      const { result } = renderHook(() => useUpdateCheck())
+      await act(() => result.current.check())
+      expect(result.current.failed).toBe(true)
+      expect(result.current.tooOld).toBe(false)
+    })
+
+    it('takes now when the app gave no time', async () => {
+      respond({ latest: '1.14.0' })
+      const { result } = renderHook(() => useUpdateCheck())
+      await act(() => result.current.check())
+      expect(result.current.latest?.checkedAt).toBeGreaterThan(0)
+    })
+
+    it('fails when the app cannot be reached', async () => {
+      vi.mocked(fetch).mockRejectedValue(new Error('gone'))
+      const { result } = renderHook(() => useUpdateCheck())
+      await act(() => result.current.check())
+      expect(result.current.failed).toBe(true)
+    })
   })
 
   it('uses a result younger than an hour without asking GitHub', async () => {

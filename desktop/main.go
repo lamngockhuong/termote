@@ -17,6 +17,7 @@ import (
 	"net/http"
 	"os"
 	"runtime"
+	"strconv"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -73,6 +74,9 @@ type desktop struct {
 	dir      string
 	settings *core.SettingsStore
 	targets  []core.Target
+	releases *core.ReleaseChecker
+	updater  *core.Updater
+	watch    *core.VersionWatch
 
 	mu      sync.Mutex
 	backend *core.Backend
@@ -101,12 +105,19 @@ func (d *desktop) run(files fs.FS) {
 	}
 	d.proxy.Offline = d.offlineInfo
 	d.proxy.Retry = func(*http.Request) error { return d.check(context.Background()) }
+	d.releases = core.NewReleaseChecker(core.RunCommand)
+	d.updater = core.NewUpdater(core.SpawnCommand, core.RunCommand)
+	d.updater.Confirm = d.confirmBrew
+	d.updater.Done = d.updateDone
+	d.proxy.Releases, d.proxy.Updates, d.proxy.StartUpdate = d.releases, d.updater, d.startUpdate
+	d.watch = core.NewVersionWatch(d.serverVersion)
 	d.notifier = notifications.New()
 	if runtime.GOOS == "windows" {
 		d.toasts = newOSThread()
 	}
 	d.notifyStarted = make(chan struct{})
 	d.feed = core.NewFeed(d.proxy, d.notify, d.quiet)
+	d.feed.OnConnect = func() { go d.watchVersion() }
 
 	d.app = application.New(application.Options{
 		Name:        "Termote",
@@ -194,11 +205,15 @@ func (d *desktop) setTarget(t core.Target, reload bool) {
 	if err := d.settings.SetTarget(t.ID); err != nil {
 		log.Printf("cannot save the target: %v", err)
 	}
-	b := core.NewBackend(t, core.NewLink(t.Command("desktop-link"), nil), core.OpenCookieStore(core.CookiePath(d.dir, t)))
+	// The command is computed at each start of the link: an update may
+	// move the install's current version (on Windows, its own exe).
+	link := core.NewLinkFunc(func() []string { return t.Command("desktop-link") }, nil)
+	b := core.NewBackend(t, link, core.OpenCookieStore(core.CookiePath(d.dir, t)))
 	d.mu.Lock()
 	old := d.backend
 	d.backend, d.version = b, ""
 	d.mu.Unlock()
+	d.watch.Set("")
 	d.proxy.SetBackend(b)
 	if old != nil {
 		old.Close()
@@ -263,13 +278,14 @@ func (d *desktop) offlineInfo() core.OfflineInfo {
 }
 
 // refresh reaches the target: the offline page when it cannot, else the
-// server's version and its web mode in the menu.
-func (d *desktop) refresh() {
+// server's version and its web mode in the menu. It reports whether the
+// target was reached.
+func (d *desktop) refresh() bool {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 	if err := d.check(ctx); err != nil {
 		d.win.SetURL("/desktop/offline")
-		return
+		return false
 	}
 	b := d.current()
 	version := b.Link.Version()
@@ -282,6 +298,7 @@ func (d *desktop) refresh() {
 	d.mu.Lock()
 	d.version = version
 	d.mu.Unlock()
+	d.watch.Set(version)
 	title := "Termote"
 	if len(d.targets) > 1 {
 		title += " — " + b.Target.Label
@@ -293,6 +310,111 @@ func (d *desktop) refresh() {
 	}
 	d.win.SetTitle(title)
 	d.refreshWeb(ctx)
+	return true
+}
+
+// serverVersion is the version the target's server reports now.
+func (d *desktop) serverVersion(ctx context.Context) (string, error) {
+	b := d.current()
+	if b == nil {
+		return "", errors.New("no target")
+	}
+	var health struct {
+		Version string `json:"version"`
+	}
+	code, err := b.GetJSON(ctx, "/api/mux/health", &health)
+	if err == nil && code != 200 {
+		err = errors.New("health answered " + strconv.Itoa(code))
+	}
+	return health.Version, err
+}
+
+// watchVersion runs when the event feed connected again: when the server
+// now runs another version for good (updated, from the PWA's task or by
+// hand), the link starts again, so the new install's desktop-link runs, and
+// the title and the menu show the new version.
+func (d *desktop) watchVersion() {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	if _, ok := d.watch.Changed(ctx); !ok {
+		return
+	}
+	if b := d.current(); b != nil {
+		b.Link.Restart()
+		d.releases.Forget(b.Target)
+	}
+	d.refresh()
+}
+
+// startUpdate asks the user to update the current target with the app's own
+// updater (the old-termote page, or the PWA when its task cannot run), and
+// runs it after yes. False when one is asked or running, or was just asked.
+func (d *desktop) startUpdate() bool {
+	b := d.current()
+	if b == nil {
+		return false
+	}
+	d.mu.Lock()
+	from := d.version
+	if from == "" {
+		from = d.offline.Version
+	}
+	d.mu.Unlock()
+	if !d.updater.Begin(b.Target, from) {
+		return false
+	}
+	info, _ := d.releases.Kept(b.Target)
+	homebrew := info.Install == "homebrew"
+	t := b.Target
+	dlg := d.app.Dialog.Question().SetTitle("Update Termote").SetMessage(core.UpdateConfirmText(t.Label, from, homebrew))
+	yes := dlg.AddButton("Update")
+	no := dlg.AddButton("Cancel")
+	dlg.SetDefaultButton(no).SetCancelButton(no)
+	yes.OnClick(func() { d.updater.Start(t, homebrew) })
+	no.OnClick(func() { d.updater.Cancel(t) })
+	dlg.Show()
+	return true
+}
+
+// brewAnswerWait bounds the wait for the brew dialog's answer: none counts
+// as no, so the run ends.
+const brewAnswerWait = 10 * time.Minute
+
+// confirmBrew asks to go on with brew once update said the install is
+// Homebrew's, which the first dialog did not name.
+func (d *desktop) confirmBrew(t core.Target) bool {
+	answer := make(chan bool, 1)
+	dlg := d.app.Dialog.Question().SetTitle("Update with Homebrew").SetMessage(core.BrewConfirmText(t.Label))
+	yes := dlg.AddButton("Update with Homebrew")
+	no := dlg.AddButton("Cancel")
+	dlg.SetDefaultButton(no).SetCancelButton(no)
+	yes.OnClick(func() { answer <- true })
+	no.OnClick(func() { answer <- false })
+	dlg.Show()
+	select {
+	case ok := <-answer:
+		return ok
+	case <-time.After(brewAnswerWait):
+		return false
+	}
+}
+
+// updateDone runs after the app's own update: on success the link starts
+// again (the new version's desktop-link) and the window opens Termote.
+func (d *desktop) updateDone(t core.Target, ok bool) {
+	if !ok {
+		return
+	}
+	d.releases.Forget(t)
+	b := d.current()
+	if b == nil || b.Target.ID != t.ID {
+		return
+	}
+	b.Link.Restart()
+	d.watch.Set("")
+	if d.refresh() {
+		d.win.SetURL("/")
+	}
 }
 
 // refreshWeb shows the target's web mode on the menu item.

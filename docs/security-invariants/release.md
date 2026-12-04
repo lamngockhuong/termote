@@ -218,6 +218,16 @@ Part of the [security invariants](README.md): Homebrew, release integrity, the w
   whose outputs nothing reads, before `release`), since a process one left behind could write
   another leg's key into the outputs the release signs from; an id no longer
   found is only a warning to `download-artifact`, so `release` fails on its count of 5 archives.
+- **Update check and lock** (`server/cli_update_check.go`, `server/cli_update.go`,
+  `server/release_tags.go`): `termote update --check [--json]` reads the releases list only (no
+  download, no change on disk, no lock) and applies `update`'s unpinned rules (`unpinnedRefusal`: never
+  older than the install unless it is a pre-release, never from a signed release to an unsigned one); its
+  JSON names a reason (`rate_limited`, `unreachable`, `no_release`, `older_than_current`, `unsigned`),
+  never GitHub's text, and exits 0 once printed. It runs on a checkout and a Homebrew install too and
+  reports them. `update` takes `<dataDir>/update.lock` (exclusive, 0600, never through a symlink,
+  `lockStateFile`) after its refusals and before it asks GitHub, held until it exits, so a second `update`
+  refuses with "an update is already running" instead of switching `current` under the first one's
+  rollback. Releases before this one take no lock: an update racing one of theirs is not stopped.
 - **Desktop app release** (`.github/workflows/desktop.yml`, `scripts/package-desktop.sh`): the desktop
   app (`desktop/`) is built and packaged by a called workflow that gets no secret (its callers pass no
   `secrets:`), names no environment and reads only (`contents: read`), so cgo and the Wails dependency

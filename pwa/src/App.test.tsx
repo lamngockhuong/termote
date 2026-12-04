@@ -115,6 +115,11 @@ const mockRunTermoteUpdate = vi.fn(
     reused: false,
   }),
 )
+const mockStartAppUpdate = vi.fn(async () => false)
+vi.mock('./utils/desktop-update', async (orig) => ({
+  ...(await orig<typeof import('./utils/desktop-update')>()),
+  startAppUpdate: () => mockStartAppUpdate(),
+}))
 vi.mock('./hooks/use-mux-api', async (orig) => ({
   ...(await orig<typeof import('./hooks/use-mux-api')>()),
   runTermoteUpdate: (paneId: string) => mockRunTermoteUpdate(paneId),
@@ -860,6 +865,7 @@ vi.mock('./components/settings-modal', () => ({
     updates?: {
       onReload: () => void
       onRunUpdate?: () => Promise<string | undefined>
+      runInApp?: boolean
     }
     onShowWelcome?: () => void
     onStartTour?: () => void
@@ -885,6 +891,7 @@ vi.mock('./components/settings-modal', () => ({
         )}
         {updates?.onRunUpdate && (
           <button
+            data-run-in-app={String(!!updates.runInApp)}
             onClick={async (e) => {
               const button = e.currentTarget
               const why = await updates.onRunUpdate?.()
@@ -3617,6 +3624,80 @@ describe('App', () => {
       )
       expect(screen.getByTestId('settings-modal')).toBeInTheDocument()
       expect(screen.queryByTestId('toast')).toBeNull()
+    })
+
+    // A shell the task cannot type into: the desktop app runs the update
+    it('hands the update to the desktop app where no tab can type it', async () => {
+      withTasks()
+      const refusal = new RequestError(409, 'unsupported_shell', 'cannot type')
+      mockRunTermoteUpdate
+        .mockRejectedValueOnce(refusal)
+        .mockRejectedValueOnce(refusal)
+      mockStartAppUpdate.mockResolvedValueOnce(true)
+      render(<App />)
+      await openSettings()
+      const button = screen.getByRole('button', { name: 'RunUpdate' })
+      fireEvent.click(button)
+      await waitFor(() => expect(button.dataset.refused).toBe(''))
+      expect(mockStartAppUpdate).toHaveBeenCalledTimes(1)
+      // Not in the app (or it refused): the refusal is said as before
+      fireEvent.click(button)
+      await waitFor(() => expect(button.dataset.refused).toBeTruthy())
+      expect(mockStartAppUpdate).toHaveBeenCalledTimes(2)
+    })
+
+    // In the desktop app a backend that runs tasks still types the update
+    // into a tab; with no open pane, the app runs it itself
+    it('types the update into a tab in the desktop app where tasks run', async () => {
+      vi.stubEnv('MODE', 'desktop')
+      withTasks()
+      render(<App />)
+      await openSettings()
+      const button = screen.getByRole('button', { name: 'RunUpdate' })
+      expect(button.dataset.runInApp).toBe('false')
+      fireEvent.click(button)
+      await waitFor(() => expect(mockRunTermoteUpdate).toHaveBeenCalled())
+      expect(mockStartAppUpdate).not.toHaveBeenCalled()
+      vi.unstubAllEnvs()
+    })
+
+    it('asks the desktop app to update where tasks run but no pane is open', async () => {
+      vi.stubEnv('MODE', 'desktop')
+      const base = mockUseLocalSessions()
+      withTasks({ activeSession: { ...base.activeSession, paneId: '' } })
+      mockStartAppUpdate.mockResolvedValueOnce(true)
+      render(<App />)
+      await openSettings()
+      const button = screen.getByRole('button', { name: 'RunUpdate' })
+      expect(button.dataset.runInApp).toBe('true')
+      fireEvent.click(button)
+      await waitFor(() => expect(mockStartAppUpdate).toHaveBeenCalledTimes(1))
+      expect(mockRunTermoteUpdate).not.toHaveBeenCalled()
+      vi.unstubAllEnvs()
+    })
+
+    // psmux runs no tasks: in the desktop app the button asks the app
+    it('asks the desktop app to update where no tab can run it', async () => {
+      vi.stubEnv('MODE', 'desktop')
+      mockStartAppUpdate
+        .mockResolvedValueOnce(true)
+        .mockResolvedValueOnce(false)
+      render(<App />)
+      await openSettings()
+      const button = screen.getByRole('button', { name: 'RunUpdate' })
+      expect(button.dataset.runInApp).toBe('true')
+      fireEvent.click(button)
+      await waitFor(() => expect(button.dataset.refused).toBe(''))
+      expect(mockRunTermoteUpdate).not.toHaveBeenCalled()
+      // The app refused: said in Settings
+      fireEvent.click(button)
+      await waitFor(() =>
+        expect(button.dataset.refused).toBe(
+          'Could not start the update: the desktop app could not start it',
+        ),
+      )
+      expect(mockStartAppUpdate).toHaveBeenCalledTimes(2)
+      vi.unstubAllEnvs()
     })
   })
 

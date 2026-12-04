@@ -16,6 +16,17 @@ export const API_RELOAD_KEY = 'termote-api-reload'
 // another version (one made by hand) offers the reload once, not forever.
 export const VERSION_RELOAD_KEY = 'termote-version-reload'
 
+// The desktop app's page for a server whose API is newer than the app's page
+export const APP_OLD_PATH = '/desktop/app-old'
+
+// Leaves this page for url (a test replaces it)
+const defaultLeave = (url: string) => window.location.assign(url)
+let leave = defaultLeave
+
+export function setLeaveForTest(fn: (url: string) => void = defaultLeave) {
+  leave = fn
+}
+
 // Shortest gap between two health reads made because the app was shown again
 export const SHOW_CHECK_GAP_MS = 30_000
 
@@ -213,8 +224,10 @@ export function markStale() {
 /**
  * Reads the server's health. Another /api/mux version reloads at once, since
  * this page cannot talk to it; another server version only marks the page
- * stale, so the user reloads when nothing unsaved is lost. Returns whether a
- * reload was started.
+ * stale, so the user reloads when nothing unsaved is lost. In the desktop
+ * app, another /api/mux version opens the app's page that says the app is
+ * older than the server instead. Returns whether a reload (or that page) was
+ * started.
  */
 export async function checkServerVersion(
   reload?: () => void,
@@ -241,6 +254,15 @@ export async function checkServerVersion(
 
   const api = health.apiVersion
   if (api === undefined || api === MUX_API_VERSION) return false
+  // The desktop app's page comes with the app: a reload would bring this
+  // page back, which cannot talk to that server. The app's own page says
+  // which side needs an update: the app, or Termote when its API is older.
+  if (isDesktop()) {
+    leave(
+      api < MUX_API_VERSION ? `${APP_OLD_PATH}?termote=older` : APP_OLD_PATH,
+    )
+    return true
+  }
   if (readKey(API_RELOAD_KEY) === String(api)) return false
   writeKey(API_RELOAD_KEY, String(api))
   await reloadToNewVersion(reload)
