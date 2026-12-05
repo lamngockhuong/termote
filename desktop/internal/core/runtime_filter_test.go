@@ -241,7 +241,7 @@ func TestRuntimeFilterPinnedToWails(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !regexp.MustCompile(`(?m)^\s*github\.com/wailsapp/wails/v3 v3\.1\.0$`).Match(mod) {
+	if !regexp.MustCompile(`(?m)^\s*github\.com/wailsapp/wails/v3 v3\.1\.0\r?$`).Match(mod) {
 		t.Error("Wails is no longer v3.1.0: check runtimeAllowed against messageprocessor.go, messageprocessor_clipboard.go " +
 			"and messageprocessor_browser.go, and the body reading of transport_http.go, then update this test")
 	}
