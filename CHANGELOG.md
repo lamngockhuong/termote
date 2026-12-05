@@ -1,5 +1,22 @@
 # Changelog
 
+## [2.41.0](https://github.com/lamngockhuong/termote/compare/v2.40.0...v2.41.0) (2026-12-05)
+
+
+### Features
+
+* **desktop:** add machines, read logs and install the skill from the app ([#1199](https://github.com/lamngockhuong/termote/issues/1199)) ([42df3cb](https://github.com/lamngockhuong/termote/commit/42df3cbf4bf37a9142b542cfd703206c223bd60e))
+* **desktop:** card layout for start options, pair phones from Devices ([#1202](https://github.com/lamngockhuong/termote/issues/1202)) ([436a907](https://github.com/lamngockhuong/termote/commit/436a9074ab5a658c8c313216560aa44198281e9b))
+* **desktop:** change Termote's start options from the app ([#1196](https://github.com/lamngockhuong/termote/issues/1196)) ([e0af686](https://github.com/lamngockhuong/termote/commit/e0af686a4cb6fa93faa04ec3c9c00953a12a5233))
+* **desktop:** open Termote on a phone from the app ([#1198](https://github.com/lamngockhuong/termote/issues/1198)) ([9022694](https://github.com/lamngockhuong/termote/commit/9022694c4f42abddc54a9f74128e8b5ed1742a32))
+* **desktop:** show native dialogs, menu, pages and titles in the chosen language ([#1203](https://github.com/lamngockhuong/termote/issues/1203)) ([a8477e5](https://github.com/lamngockhuong/termote/commit/a8477e5ec006a38a49f155a8bf8778c416b7cafe))
+* **desktop:** update the app itself on macOS ([#1200](https://github.com/lamngockhuong/termote/issues/1200)) ([e65d51e](https://github.com/lamngockhuong/termote/commit/e65d51eeaffd63653a6657d007e52232c0d636d0))
+
+
+### Bug Fixes
+
+* **update:** wait for launchd to unload the job before starting it again ([#1201](https://github.com/lamngockhuong/termote/issues/1201)) ([e2307ab](https://github.com/lamngockhuong/termote/commit/e2307ab0fdc5cb8f41c9671ca72793dc3f51a4dc))
+
 ## [2.40.0](https://github.com/lamngockhuong/termote/compare/v2.39.0...v2.40.0) (2026-12-05)
 
 
