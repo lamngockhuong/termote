@@ -318,6 +318,7 @@ describe('Tasks in Vietnamese', () => {
             hooks: ['predev'],
           }}
           run={{ ...RUN, state: 'running' }}
+          onCopy={vi.fn()}
           starting={false}
           sending={false}
           canSend

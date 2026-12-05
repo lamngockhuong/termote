@@ -146,6 +146,39 @@ test.describe('tasks', () => {
     expect(sent[0]).not.toContain('termote-task')
     expect(sent[0]).not.toContain('printf')
   })
+
+  // The row's menu: a script saved as the user's task with its invocation,
+  // then deleted from its own row's menu
+  test('saves a script as my task from its menu, then deletes it', async ({ page, request }) => {
+    const name = `mine-${tag}`
+    try {
+      await page.goto('/')
+      const view = await openTasks(page, repoWindow)
+      const mine = view.getByRole('region', { name: 'My tasks' })
+      await expect(mine.getByRole('button', { name: 'Add a task of your own' })).toBeVisible()
+      await row(view, 'ok').click({ button: 'right' })
+      await page.getByRole('menuitem', { name: 'Save as my task' }).click()
+      const editor = page.getByRole('dialog', { name: 'New task' })
+      await expect(editor.getByRole('textbox', { name: 'Command' })).toHaveValue('npm run ok')
+      await editor.getByRole('textbox', { name: 'Name' }).fill(name)
+      await editor.getByRole('button', { name: 'Save' }).click()
+      await expect(row(mine, name)).toContainText('npm run ok')
+
+      await row(mine, name).click({ button: 'right' })
+      await page.getByRole('menuitem', { name: 'Delete' }).click()
+      await page.getByRole('dialog', { name: `Delete ${name}?` }).getByRole('button', { name: 'Delete' }).click()
+      await expect(page.getByText(`Deleted ${name}`)).toBeVisible()
+      await expect(row(mine, name)).toHaveCount(0)
+    } finally {
+      const { tasks } = (await (await request.get('/api/mux/tasks')).json()) as {
+        tasks: { id: string; name: string; updated: string }[]
+      }
+      for (const task of tasks.filter((x) => x.name === name))
+        await request.delete(`/api/mux/tasks/${task.id}?updated=${encodeURIComponent(task.updated)}`, {
+          headers: { 'Content-Type': 'application/json' },
+        })
+    }
+  })
 })
 
 // Other tools' tasks, read from a root of their own (the repo above has a

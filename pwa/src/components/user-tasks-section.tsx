@@ -1,16 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { RequestError, type UserTask } from '../hooks/use-mux-api'
+import type { UserTask } from '../hooks/use-mux-api'
 import { useUserTasks } from '../hooks/use-user-tasks'
 import { useT } from '../i18n/i18n-context'
 import { visibleUnsafe } from '../utils/unsafe-chars'
-import { userTaskErrorText } from '../utils/user-tasks'
 import { Button } from './ui/button'
-import { ConfirmDialog } from './ui/confirm-dialog'
+import { useUserTaskDelete } from './user-task-delete'
 import { UserTaskEditor } from './user-task-editor'
-
-// A delete waiting to be confirmed; again: the task changed on another
-// device since it was shown, asked a second time with it as it is now
-type Deleting = { task: UserTask; again?: boolean }
 
 // Settings > Tasks: the tasks of the user, shared by every device of this
 // server and offered in every pane's Tasks view. Read again when shown.
@@ -21,7 +16,6 @@ export function UserTasksSection() {
   const canWrite = !store.readOnly
   // undefined: no editor; null: a new task
   const [editing, setEditing] = useState<UserTask | null | undefined>()
-  const [deleting, setDeleting] = useState<Deleting | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
   const [done, setDone] = useState<string | null>(null)
   const newRef = useRef<HTMLButtonElement>(null)
@@ -35,22 +29,14 @@ export function UserTasksSection() {
     setDone(d)
   }
 
-  const remove = async ({ task }: Deleting) => {
-    setDeleting(null)
-    try {
-      await store.remove(task)
+  const deleter = useUserTaskDelete(store.remove, {
+    onDeleted: (task, gone) => {
       tell(null, t('settings.deleted', { name: visibleUnsafe(task.name) }))
-    } catch (err) {
-      if (err instanceof RequestError && err.code === 'conflict' && err.task)
-        setDeleting({ task: err.task, again: true })
-      else if (err instanceof RequestError && err.code === 'not_found') {
-        tell(null, t('settings.deleted', { name: visibleUnsafe(task.name) }))
-        void refresh()
-      } else tell(userTaskErrorText(err, t))
-    } finally {
-      newRef.current?.focus()
-    }
-  }
+      if (gone) void refresh()
+    },
+    onFailed: (text) => tell(text),
+    onSettled: () => newRef.current?.focus(),
+  })
 
   return (
     <div className="flex flex-col gap-2 px-4 py-2.5 ui-native:bg-surface-raised">
@@ -108,7 +94,7 @@ export function UserTasksSection() {
                     <Button
                       size="sm"
                       variant="danger"
-                      onClick={() => setDeleting({ task })}
+                      onClick={() => deleter.ask(task)}
                       aria-label={t('settings.deleteName', { name })}
                     >
                       {t('settings.delete')}
@@ -136,27 +122,7 @@ export function UserTasksSection() {
       {editing !== undefined && (
         <UserTaskEditor task={editing} onClose={() => setEditing(undefined)} />
       )}
-      <ConfirmDialog
-        isOpen={!!deleting}
-        title={
-          deleting?.again
-            ? t('settings.deleteAgain')
-            : t('settings.deleteTitle', {
-                name: visibleUnsafe(deleting?.task.name ?? ''),
-              })
-        }
-        confirmLabel={t('settings.delete')}
-        destructive
-        defaultAction={deleting?.again ? 'cancel' : 'confirm'}
-        onConfirm={() => remove(deleting as Deleting)}
-        onCancel={() => setDeleting(null)}
-      >
-        <p className="m-0">
-          {t('settings.deleteBody', {
-            name: visibleUnsafe(deleting?.task.name ?? ''),
-          })}
-        </p>
-      </ConfirmDialog>
+      {deleter.dialog}
     </div>
   )
 }

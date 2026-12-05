@@ -14,6 +14,7 @@ import {
   type TaskRun,
   type TaskRunStart,
 } from '../hooks/use-mux-api'
+import { resetUserTasks, setUserTasksServer } from '../hooks/use-user-tasks'
 import type { Session } from '../types/session'
 import TasksView from './tasks-view'
 
@@ -23,6 +24,15 @@ const mockRunState = vi.fn()
 const mockText = vi.fn()
 const mockTranscript = vi.fn()
 const mockSend = vi.fn()
+const mockUserTasks = vi.fn()
+const mockCreate = vi.fn()
+const mockUpdate = vi.fn()
+const mockDelete = vi.fn()
+const mockCopy = vi.fn()
+
+vi.mock('../utils/copy-text', () => ({
+  copyText: (...a: unknown[]) => mockCopy(...a),
+}))
 
 vi.mock('../hooks/use-mux-api', async (orig) => ({
   ...(await orig<typeof import('../hooks/use-mux-api')>()),
@@ -32,6 +42,10 @@ vi.mock('../hooks/use-mux-api', async (orig) => ({
   fetchPaneText: (...a: unknown[]) => mockText(...a),
   fetchTranscript: (...a: unknown[]) => mockTranscript(...a),
   sendAgentMessage: (...a: unknown[]) => mockSend(...a),
+  fetchUserTasks: (...a: unknown[]) => mockUserTasks(...a),
+  createUserTask: (...a: unknown[]) => mockCreate(...a),
+  updateUserTask: (...a: unknown[]) => mockUpdate(...a),
+  deleteUserTask: (...a: unknown[]) => mockDelete(...a),
 }))
 
 const NONCE = '0123456789abcdef'
@@ -155,8 +169,15 @@ beforeEach(() => {
     mockText,
     mockTranscript,
     mockSend,
+    mockUserTasks,
+    mockCreate,
+    mockUpdate,
+    mockDelete,
+    mockCopy,
   ])
     m.mockReset()
+  resetUserTasks()
+  mockUserTasks.mockResolvedValue({ tasks: [], readOnly: false })
   mockRunState.mockResolvedValue({ state: 'running' })
   mockText.mockResolvedValue({ text: OUTPUT_TEXT })
   mockTranscript.mockResolvedValue({ cursor: 'c1' })
@@ -209,6 +230,9 @@ describe('TasksView listing', () => {
     expect(screen.getByText('No task found in this folder')).toBeInTheDocument()
     expect(screen.queryByLabelText('Filter tasks')).toBeNull()
     expect(screen.queryByTestId('task-row')).toBeNull()
+    // The user's section stays, to add one
+    const mine = screen.getByRole('region', { name: 'My tasks' })
+    expect(within(mine).getByText('No tasks of your own yet.')).toBeVisible()
   })
 
   it('groups scripts, make targets and user tasks under their titles', async () => {
@@ -232,7 +256,8 @@ describe('TasksView listing', () => {
       screen.getByRole('region', { name: 'Scripts (npm)' }),
     ).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: /Make/ })).toBeNull()
-    expect(screen.queryByRole('region', { name: 'My tasks' })).toBeNull()
+    // The user's section always shows
+    expect(screen.getByRole('region', { name: 'My tasks' })).toBeInTheDocument()
   })
 
   it('warns about files too large to read, and counts what was left out', async () => {
@@ -749,5 +774,248 @@ describe('TasksView Send to agent', () => {
     expect(options?.variant).toBe('danger')
     options?.action?.onClick()
     expect(p.openTab).toHaveBeenCalledWith('agent-tab', '%agent', 'chat')
+  })
+})
+
+describe('TasksView my tasks', () => {
+  const WRITE: Partial<ViewProps> = {
+    mux: {
+      backend: 'zellij',
+      caps: {
+        clientSideSelect: false,
+        copyMode: false,
+        paneText: true,
+        agentChat: true,
+        userTasks: true,
+      },
+    },
+  }
+  const DEPLOY = {
+    id: 'aaaaaaaaaaaaaaaa',
+    name: 'Deploy',
+    command: './deploy.sh',
+    updated: 'u1',
+  }
+  const mine = () => screen.getByRole('region', { name: 'My tasks' })
+  const addButton = () =>
+    screen.queryByRole('button', { name: 'Add a task of your own' })
+  const menuOf = (name: string) => fireEvent.contextMenu(rowOf(name))
+  const choose = (name: string) =>
+    act(async () => {
+      fireEvent.click(screen.getByRole('menuitem', { name }))
+    })
+  const itemNames = () =>
+    screen.getAllByRole('menuitem').map((el) => el.textContent)
+  const editor = (name: string) => screen.getByRole('dialog', { name })
+  const saveEditor = () =>
+    act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    })
+  const confirmDelete = () =>
+    act(async () => {
+      fireEvent.click(
+        within(screen.getByRole('dialog')).getByRole('button', {
+          name: 'Delete',
+        }),
+      )
+    })
+
+  it('+ beside the header (not in it) adds a task, then reads the list again', async () => {
+    await show(tasks({ userTasks: [] }), WRITE)
+    const add = addButton() as HTMLElement
+    expect(add.closest('h3')).toBeNull()
+    expect(
+      within(mine()).getByText(/No tasks of your own yet\. Add one with \+/),
+    ).toBeVisible()
+    mockCreate.mockResolvedValue(DEPLOY)
+    fireEvent.click(add)
+    expect(editor('New task')).toBeVisible()
+    fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), {
+      target: { value: 'Deploy' },
+    })
+    fireEvent.change(screen.getByRole('textbox', { name: 'Command' }), {
+      target: { value: './deploy.sh' },
+    })
+    const reads = mockTasks.mock.calls.length
+    await saveEditor()
+    expect(mockCreate).toHaveBeenCalledWith({
+      name: 'Deploy',
+      command: './deploy.sh',
+    })
+    await waitFor(() =>
+      expect(mockTasks.mock.calls.length).toBeGreaterThan(reads),
+    )
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('a cancelled editor reads nothing again', async () => {
+    await show(tasks(), WRITE)
+    fireEvent.click(addButton() as HTMLElement)
+    const reads = mockTasks.mock.calls.length
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(mockTasks.mock.calls.length).toBe(reads)
+  })
+
+  it('a folded section hides its empty line, + stays', async () => {
+    await show(tasks({ userTasks: [] }), WRITE)
+    fireEvent.click(within(mine()).getByRole('button', { name: /My tasks/ }))
+    expect(within(mine()).queryByText(/No tasks of your own/)).toBeNull()
+    expect(addButton()).toBeInTheDocument()
+    fireEvent.click(within(mine()).getByRole('button', { name: /My tasks/ }))
+  })
+
+  it('the section stays while a filter matches none of the user tasks', async () => {
+    await show(tasks(), WRITE)
+    fireEvent.change(screen.getByLabelText('Filter tasks'), {
+      target: { value: 'vitest' },
+    })
+    expect(within(mine()).queryByTestId('task-row')).toBeNull()
+    expect(within(mine()).queryByText(/No tasks of your own/)).toBeNull()
+  })
+
+  it.each([
+    ['without user tasks on the server', {}],
+    ['for a view-only device', { ...WRITE, readOnly: true }],
+  ] as [string, Partial<ViewProps>][])(
+    'offers no writes %s',
+    async (_, over) => {
+      await show(tasks(), over)
+      expect(addButton()).toBeNull()
+      menuOf('test')
+      expect(itemNames()).toEqual(['Copy command', 'Copy pnpm run test'])
+      fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
+      menuOf('Deploy')
+      expect(itemNames()).toEqual(['Copy command'])
+    },
+  )
+
+  it('offers no writes when a newer Termote saved the tasks', async () => {
+    setUserTasksServer('s1', true)
+    mockUserTasks.mockResolvedValue({ tasks: [DEPLOY], readOnly: true })
+    await show(tasks(), WRITE)
+    await waitFor(() => expect(addButton()).toBeNull())
+    expect(mockUserTasks).toHaveBeenCalled()
+    menuOf('Deploy')
+    expect(itemNames()).toEqual(['Copy command'])
+  })
+
+  it('copies a command and says so', async () => {
+    const p = await show(tasks(), WRITE)
+    mockCopy.mockResolvedValue('ok')
+    menuOf('test')
+    await choose('Copy command')
+    expect(mockCopy).toHaveBeenCalledWith('vitest run')
+    expect(notifyCall(p)).toEqual({
+      message: 'Copied',
+      options: { variant: 'success' },
+    })
+  })
+
+  it('tells a copy that failed', async () => {
+    const p = await show(tasks(), WRITE)
+    mockCopy.mockResolvedValue('failed')
+    menuOf('test')
+    await choose('Copy pnpm run test')
+    expect(mockCopy).toHaveBeenCalledWith('pnpm run test')
+    expect(notifyCall(p)).toEqual({
+      message: 'Could not copy',
+      options: { variant: 'danger' },
+    })
+  })
+
+  it('saves a script as my task with its invocation', async () => {
+    await show(tasks(), WRITE)
+    menuOf('test')
+    await choose('Save as my task')
+    expect(editor('New task')).toBeVisible()
+    expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('test')
+    expect(screen.getByRole('textbox', { name: 'Command' })).toHaveValue(
+      'pnpm run test',
+    )
+  })
+
+  it('edits a user task as listed', async () => {
+    await show(tasks({ userTasks: [DEPLOY] }), WRITE)
+    mockUpdate.mockResolvedValue(DEPLOY)
+    menuOf('Deploy')
+    await choose('Edit')
+    expect(editor('Edit Deploy')).toBeVisible()
+    expect(screen.getByRole('textbox', { name: 'Command' })).toHaveValue(
+      './deploy.sh',
+    )
+    await saveEditor()
+    expect(mockUpdate).toHaveBeenCalledWith(DEPLOY.id, {
+      name: 'Deploy',
+      command: './deploy.sh',
+      updated: 'u1',
+    })
+  })
+
+  it('deletes a user task after asking, then reads the list again', async () => {
+    const p = await show(tasks({ userTasks: [DEPLOY] }), WRITE)
+    mockDelete.mockResolvedValue(undefined)
+    menuOf('Deploy')
+    await choose('Delete')
+    expect(screen.getByRole('dialog', { name: 'Delete Deploy?' })).toBeVisible()
+    const reads = mockTasks.mock.calls.length
+    await confirmDelete()
+    expect(mockDelete).toHaveBeenCalledWith(DEPLOY.id, 'u1')
+    expect(notifyCall(p)).toEqual({
+      message: 'Deleted Deploy',
+      options: { variant: 'success' },
+    })
+    await waitFor(() =>
+      expect(mockTasks.mock.calls.length).toBeGreaterThan(reads),
+    )
+  })
+
+  it('a task deleted elsewhere counts as deleted', async () => {
+    const p = await show(tasks({ userTasks: [DEPLOY] }), WRITE)
+    mockDelete.mockRejectedValue(new RequestError(404, 'not_found', 'x'))
+    menuOf('Deploy')
+    await choose('Delete')
+    await confirmDelete()
+    expect(notifyCall(p).message).toBe('Deleted Deploy')
+  })
+
+  it('a task changed elsewhere is asked about again as it is now', async () => {
+    await show(tasks({ userTasks: [DEPLOY] }), WRITE)
+    const now = { ...DEPLOY, updated: 'u2' }
+    mockDelete.mockRejectedValueOnce(
+      new RequestError(409, 'conflict', 'x', { task: now }),
+    )
+    menuOf('Deploy')
+    await choose('Delete')
+    await confirmDelete()
+    expect(
+      screen.getByRole('dialog', {
+        name: 'Changed on another device: delete anyway?',
+      }),
+    ).toBeVisible()
+    mockDelete.mockResolvedValue(undefined)
+    await confirmDelete()
+    expect(mockDelete).toHaveBeenLastCalledWith(DEPLOY.id, 'u2')
+  })
+
+  it('tells a refused delete', async () => {
+    const p = await show(tasks({ userTasks: [DEPLOY] }), WRITE)
+    mockDelete.mockRejectedValue(new RequestError(500, 'x', 'boom'))
+    menuOf('Deploy')
+    await choose('Delete')
+    await confirmDelete()
+    expect(notifyCall(p).options).toEqual({ variant: 'danger' })
+  })
+
+  it('a cancelled delete deletes nothing', async () => {
+    await show(tasks({ userTasks: [DEPLOY] }), WRITE)
+    menuOf('Deploy')
+    await choose('Delete')
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Cancel',
+      }),
+    )
+    expect(mockDelete).not.toHaveBeenCalled()
   })
 })

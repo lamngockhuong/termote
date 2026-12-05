@@ -117,12 +117,29 @@ Nếu tab không còn hiện phần kết thúc của lần chạy, không có g
 Nếu agent đang bận hoặc phiên của nó đã đổi, tin nhắn không được gửi, và nút **Open chat** đưa bạn tới
 đó.
 
+## Menu của một task
+
+Trên màn hình cảm ứng, nhấn giữ một task để mở menu của nó; với bàn phím và chuột thì bấm chuột phải
+(hoặc phím menu, hoặc Shift+F10). Khi dùng chuột, nút **⋯** hiện trên dòng của task cũng mở menu này.
+
+- **Copy command** sao chép lệnh mà dòng đó hiển thị. Mục này không có khi lệnh quá dài nên không được
+  liệt kê trọn (nó kết thúc bằng `…`): lệnh bị cắt sẽ không chạy được.
+- **Copy `pnpm run dev`** (cách gọi task) với script hoặc task của công cụ khác, khi cách gọi khác với
+  lệnh.
+- **Save as my task** mở trình soạn với tên task và cách gọi nó, để nó thành một trong
+  [task của riêng bạn](#task-của-riêng-bạn). Termote lấy cách gọi chứ không lấy nội dung script: gõ thẳng
+  vào shell, nội dung script sẽ thiếu `node_modules/.bin` và các script `pre`/`post`.
+- **Edit** và **Delete**, với task của riêng bạn.
+
+Trên thiết bị mở Termote qua HTTP thường, Termote sao chép bằng lệnh copy cũ của trình duyệt; một
+thông báo ngắn cho biết sao chép được hay không.
+
 ## Task của riêng bạn
 
-**Settings > Tasks** giữ những lệnh bạn hay chạy: một tên (tối đa 64 ký tự, không trùng với tên khác
+Nút **+** cạnh **My tasks** trong view Tasks, hoặc **Settings > Tasks**, giữ những lệnh bạn hay chạy: một tên (tối đa 64 ký tự, không trùng với tên khác
 dù khác chữ hoa chữ thường) và một lệnh trên một dòng (tối đa 4 KB, không có ký tự điều khiển hay ký tự
 ẩn). Chúng được lưu trên server, dùng chung cho mọi thiết bị đăng nhập vào server đó, và có mặt trong
-view Tasks của mọi pane. Lệnh chạy trong shell của tab task đúng như bạn viết, nên `&&`, pipe và dấu `&`
+view Tasks của mọi pane, dù pane nằm trong repository nào: task chạy ở thư mục của pane mà bạn chạy nó. Lệnh chạy trong shell của tab task đúng như bạn viết, nên `&&`, pipe và dấu `&`
 ở cuối hoạt động như khi gõ ở đó.
 
 Cũng trong mục này, bạn chỉnh số dòng của tab task được đọc để tìm đầu ra cho Send to agent (mặc định

@@ -49,6 +49,16 @@ export default {
   'tasks.send': 'Gửi cho agent',
   'tasks.runName': 'Chạy {name}',
   'tasks.run': 'Chạy',
+  'tasks.menu': 'Thao tác với {name}',
+  'tasks.copyCommand': 'Sao chép lệnh',
+  'tasks.copyLabel': 'Sao chép {label}',
+  'tasks.saveAsMine': 'Lưu thành tác vụ của tôi',
+  'tasks.copied': 'Đã sao chép',
+  'tasks.copyFailed': 'Không sao chép được',
+  'tasks.user.add': 'Thêm tác vụ của bạn',
+  'tasks.user.empty': 'Bạn chưa có tác vụ nào.',
+  'tasks.user.emptyAdd':
+    'Bạn chưa có tác vụ nào. Bấm + để thêm: tác vụ sẽ có mặt ở mọi repository trên server này.',
 
   'tasks.agent': 'Agent',
   'tasks.status.blocked': 'Chờ bạn',
