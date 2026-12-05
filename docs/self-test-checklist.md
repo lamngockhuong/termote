@@ -1470,7 +1470,7 @@ Run on Windows, Linux (GNOME without a tray, and a desktop with one) and macOS (
 - [ ] A window for this server and for another machine both open; the diff of a renamed file under a deep
       Vietnamese path opens in a window
 - [ ] The terminal in a second window types and receives; the main window's terminal keeps running
-- [ ] DevTools (debug build) in a second window: `window.__termoteDesktopToken` is gone once the page took it,
+- [ ] DevTools (`make build-desktop`; a release package has none) in a second window: `window.__termoteDesktopToken` is gone once the page took it,
       `window.open('/')` answers `null`, `getUserMedia({video:true})` is refused
 - [ ] Saving a file from a second window: the dialog sits on that window
 - [ ] Changing the target (Windows with WSL): the other windows close before the main window loads the new one
@@ -1487,7 +1487,10 @@ Run on Windows, Linux (GNOME without a tray, and a desktop with one) and macOS (
 - [ ] A pane title with a bidi control (`printf '\033]2;A\u202eB\a'`): the window title has none
 - [ ] A 200-character pane title of `U+2800` and letters: the window title still ends with `— Termote`; the
       server version is only in the menu
-- [ ] DevTools: `Window.SetTitle('x')`, `Window.Close()`, `Window.Hide()` of `@wailsio/runtime` are refused in
+- [ ] A release package (`scripts/package-desktop.sh`) cannot be inspected: on macOS Safari's Develop menu does
+      not list it under this Mac (a `make build-desktop` build is listed as `termote-desktop`); on Windows F12
+      and the context menu's Inspect do nothing; on Linux the context menu has no Inspect Element
+- [ ] DevTools (`make build-desktop`): `Window.SetTitle('x')`, `Window.Close()`, `Window.Hide()` of `@wailsio/runtime` are refused in
       every window; copying and pasting more than 512 KB still works; "Open link" still opens the system browser
 
 ---

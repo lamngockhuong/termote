@@ -15,6 +15,11 @@
 # The app's own version goes into the binary (-X main.versionStamp): only a
 # packaged build updates itself; `make build-desktop` keeps "dev".
 #
+# Every package is built with the `production` tag: without it Wails turns
+# DevTools on in every window (the Web Inspector on macOS, WebView2's DevTools
+# on Windows, WebKitGTK's inspector on Linux) whatever the window's options
+# say. `make build-desktop` and `go test` keep them, for development.
+#
 # Run from the repository root after the PWA's desktop build is in
 # desktop/frontend/pwa (`make build-desktop` copies it there). Linux and
 # macOS build with cgo on their own OS (macOS builds both architectures);
@@ -52,12 +57,16 @@ fetch() {
   [ "$got" = "$3" ] || die "$1: sha256 $got, expected $3"
 }
 
-# has_version <binary>: the build carries the release's version, which its
+# check_build <binary>: the build carries the release's version, which its
 # own update compares with the server's (go version -m shows no -ldflags
-# under -trimpath, so the stamp itself is looked for).
-has_version() {
+# under -trimpath, so the stamp itself is looked for), and was built with
+# the production tag, so no window of it can be inspected (go version -m
+# keeps the tags under -trimpath).
+check_build() {
   LC_ALL=C grep -a -F -q "termote-desktop-version=$VERSION" "$1" ||
     die "$1 does not carry termote-desktop-version=$VERSION"
+  go version -m "$1" | grep -Eq "^[[:space:]]+build[[:space:]]+-tags=(.*,)?production(,.*)?\$" ||
+    die "$1 was not built with -tags production (DevTools would be on)"
 }
 
 name="termote-desktop-$VERSION-$GOOS_T-$GOARCH_T"
@@ -75,8 +84,8 @@ linux)
   case "$GOARCH_T" in amd64) a=x86_64 ;; arm64) a=aarch64 ;; esac
   [ "$(uname -m)" = "$a" ] || die "build linux-$GOARCH_T on a $a machine (cgo)"
   (cd desktop && CGO_ENABLED=1 GOOS=linux GOARCH="$GOARCH_T" \
-    go build -trimpath -ldflags="-s -w -X main.versionStamp=termote-desktop-version=$VERSION" -o "$TMP/termote-desktop" .)
-  has_version "$TMP/termote-desktop"
+    go build -trimpath -tags production -ldflags="-s -w -X main.versionStamp=termote-desktop-version=$VERSION" -o "$TMP/termote-desktop" .)
+  check_build "$TMP/termote-desktop"
 
   app="$TMP/Termote.AppDir"
   mkdir -p "$app/usr/bin"
@@ -103,8 +112,8 @@ darwin)
   [ "$(uname -s)" = Darwin ] || die "the macOS app builds on macOS (cgo, WebKit)"
   # cgo cross-builds the other architecture on macOS: Go passes -arch to clang.
   (cd desktop && CGO_ENABLED=1 GOOS=darwin GOARCH="$GOARCH_T" MACOSX_DEPLOYMENT_TARGET=12.0 \
-    go build -trimpath -ldflags="-s -w -X main.versionStamp=termote-desktop-version=$VERSION" -o "$TMP/termote-desktop" .)
-  has_version "$TMP/termote-desktop"
+    go build -trimpath -tags production -ldflags="-s -w -X main.versionStamp=termote-desktop-version=$VERSION" -o "$TMP/termote-desktop" .)
+  check_build "$TMP/termote-desktop"
 
   app="$TMP/Termote.app"
   mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
@@ -126,8 +135,8 @@ windows)
   # committed rsrc_windows_<arch>.syso brings the icon, manifest and version.
   mkdir -p "$TMP/$name"
   (cd desktop && CGO_ENABLED=0 GOOS=windows GOARCH="$GOARCH_T" \
-    go build -trimpath -ldflags="-s -w -H windowsgui -X main.versionStamp=termote-desktop-version=$VERSION" -o "$TMP/$name/termote-desktop.exe" .)
-  has_version "$TMP/$name/termote-desktop.exe"
+    go build -trimpath -tags production -ldflags="-s -w -H windowsgui -X main.versionStamp=termote-desktop-version=$VERSION" -o "$TMP/$name/termote-desktop.exe" .)
+  check_build "$TMP/$name/termote-desktop.exe"
   cp LICENSE "$TMP/$name/"
   (cd "$TMP" && zip -qr "$OUT/$name.zip" "$name")
   file="$name.zip"

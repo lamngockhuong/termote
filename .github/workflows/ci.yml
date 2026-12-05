@@ -322,6 +322,9 @@ jobs:
         run: |
           [ "$RUNNER_OS" = Windows ] && export CGO_ENABLED=0
           go test -count=1 ./...
+          # A release build (-tags production, scripts/package-desktop.sh)
+          # links Wails without DevTools.
+          go test -count=1 -tags production -run 'TestReleaseBuild' .
 
       - name: Vulnerability check
         if: runner.os == 'Linux'
