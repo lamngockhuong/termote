@@ -15,6 +15,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -539,9 +540,10 @@ func compareDotted(a, b string, numericOnly bool) int {
 }
 
 // sameFile reports whether a and b name one file: the same path, or two
-// paths to it (a symlinked home).
+// paths to it (a symlinked home; on Windows also a short 8.3 name or
+// another case, which a path no longer there is compared by).
 func sameFile(a, b string) bool {
-	if a == b {
+	if a == b || runtime.GOOS == "windows" && strings.EqualFold(a, b) {
 		return true
 	}
 	fa, errA := os.Stat(a)

@@ -56,15 +56,16 @@ func (c *cli) supervisors() []supervisor {
 	return append(out, &detachedSupervisor{c: c})
 }
 
-// installedSupervisor is the one Termote registered with, or nil. The choice
-// is not saved: asking each one follows reality (systemd enabled in WSL
-// later, a task removed by hand).
 // exeRegistrar is a supervisor that can tell the binary its registration
-// runs (systemd's ExecStart, launchd's ProgramArguments).
+// runs (systemd's ExecStart, launchd's ProgramArguments, the binary in the
+// launcher of this user's Windows task).
 type exeRegistrar interface {
 	RegisteredExe() (string, bool)
 }
 
+// installedSupervisor is the one Termote registered with, or nil. The choice
+// is not saved: asking each one follows reality (systemd enabled in WSL
+// later, a task removed by hand).
 func (c *cli) installedSupervisor() supervisor {
 	for _, s := range c.supervisors() {
 		if s.Installed() {

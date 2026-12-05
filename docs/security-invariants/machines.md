@@ -83,7 +83,8 @@ Part of the [security invariants](README.md): other Termote servers reached over
   terminal (`StrictHostKeyChecking=ask`: the only TOFU, for a host none of those files knows), asks `termote machine whereami` there for its
   stable path (Windows: `termote.exe`, never the `.cmd` shim) and socket dir; whereami from a binary the registered
   service does not run (an install on PATH while a checkout's dev shim registered the service) runs the registered
-  one's `machine whereami` (no shell, fixed words) and passes on its JSON answer, its own only when that one gives
+  one's `machine whereami` (no shell, fixed words; on Windows only the binary of a `Termote` task whose principal
+  is this user, `taskSupervisor.RegisteredExe`, since task names are machine-wide) and passes on its JSON answer, its own only when that one gives
   none, and says `noUpdate` for a binary `update` refuses (a checkout, Homebrew), which is told, never offered an
   update. Where that Unix script says
   `TERMOTE-NOT-FOUND` (exit 3, reported as such, never as ssh failing), only after a yes (or `--yes`) it

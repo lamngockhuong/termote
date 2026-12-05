@@ -1088,3 +1088,87 @@ func TestWaitForServerDegraded(t *testing.T) {
 		t.Error("a degraded server of another version was taken for the new one")
 	}
 }
+
+// takeOverWarning is what start prints when it takes the registration from
+// another binary.
+func takeOverWarning(other string) string { return "The service ran " + other + ", another install" }
+
+// Every install of a Windows user shares the task named Termote: start from
+// another install still registers it, and says whose it was. The same
+// install, no task, or a task it cannot read says nothing.
+func TestStartTakesTheTaskOfAnotherInstall(t *testing.T) {
+	other := `C:\Users\u\AppData\Local\termote\bin\termote.cmd`
+	for _, owner := range []string{"other", "this", "unreadable", "none"} {
+		tc := newTestCLI(t, "windows")
+		tc.runner.paths["schtasks"] = true
+		created := false
+		tc.runner.onOutput = func(argv, _ []string) (string, bool) {
+			if len(argv) > 1 && argv[0] == "schtasks" && argv[1] == "/Create" {
+				created = true
+				return "SUCCESS", true
+			}
+			return "", false
+		}
+		switch owner {
+		case "other":
+			writeTask(t, tc, other, true)
+		case "this":
+			writeTask(t, tc, tc.stableExe(), true)
+		case "unreadable":
+			tc.runner.outputs["schtasks /Query /TN Termote"] = "Termote"
+		}
+		sup, err := tc.registerService()
+		if err != nil || sup.Name() != "scheduled task" || !created {
+			t.Fatalf("%s: %v %v created %v", owner, sup, err, created)
+		}
+		launcher := string(mustRead(t, (&taskSupervisor{c: tc.cli}).launcherPath()))
+		if got, _ := launcherExe(launcher); got != tc.stableExe() {
+			t.Fatalf("%s: launcher runs %q", owner, got)
+		}
+		warned := strings.Contains(tc.stdout.String(), takeOverWarning(other)+"; it runs this install ("+tc.stableExe()+")")
+		if warned != (owner == "other") {
+			t.Errorf("%s: warned %v:\n%s", owner, warned, tc.stdout.String())
+		}
+	}
+}
+
+// systemd and launchd keep one unit or plist per user too: start takes it
+// from another binary the same way.
+func TestStartTakesTheServiceOfAnotherInstall(t *testing.T) {
+	other := "/opt/other/termote"
+	for _, goos := range []string{"linux", "darwin"} {
+		for _, fromOther := range []bool{true, false} {
+			var tc *testCLI
+			var path string
+			if goos == "linux" {
+				tc = newSystemdCLI(t)
+				path = (&systemdSupervisor{c: tc.cli}).unitPath()
+			} else {
+				tc = newTestCLI(t, "darwin")
+				tc.runner.paths["launchctl"] = true
+				path = (&launchdSupervisor{c: tc.cli}).plistPath()
+			}
+			tc.exe = "/opt/termote/bin/termote"
+			registered := tc.exe
+			if fromOther {
+				registered = other
+			}
+			if goos == "linux" {
+				writeFile(t, path, systemdUnitFile(registered, "/l.log", nil))
+			} else {
+				writeFile(t, path, launchdPlist(registered, "/l.log", nil))
+			}
+			if _, err := tc.registerService(); err != nil {
+				t.Fatalf("%s: %v", goos, err)
+			}
+			if sup, ok := tc.installedSupervisor().(exeRegistrar); !ok {
+				t.Fatalf("%s: not registered", goos)
+			} else if got, _ := sup.RegisteredExe(); got != tc.exe {
+				t.Fatalf("%s: registered %q", goos, got)
+			}
+			if warned := strings.Contains(tc.stdout.String(), takeOverWarning(other)); warned != fromOther {
+				t.Errorf("%s from other %v: warned %v:\n%s", goos, fromOther, warned, tc.stdout.String())
+			}
+		}
+	}
+}

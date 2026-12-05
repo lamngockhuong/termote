@@ -181,7 +181,9 @@ termote start --mux hc      # the herdr app's terminals, through herdr-core
 `start` registers the server with the OS supervisor so it survives logins: a systemd user unit
 on Linux (falls back to a detached process + PID file where there is no user systemd, e.g.
 WSL2), a launchd agent on macOS, a Scheduled Task on Windows (no admin needed). `stop` keeps
-the registration — it starts again at the next login; `uninstall` removes it.
+the registration — it starts again at the next login; `uninstall` removes it. Each user has one
+registration, shared by every install (a second install, a checkout's dev shim): `start` from
+another install takes it over and warns with the binary it ran before.
 
 **When to use:** need host tool access (claude, git, node), no container overhead, or the
 Herdr, Zellij or herdr-core backend.
@@ -973,7 +975,10 @@ can publish a release on GitHub decides which one is newest. It then unpacks it 
 `versions/<v>`, switches the `current` pointer atomically, restarts the service and waits for
 health to report the new version. It refuses in a git checkout, for a binary not installed
 by the installer, and when the service runs another binary (registered from a checkout with
-`./scripts/termote.sh start`: run `termote start` from the install first); the saved config and service registration are untouched, and only the
+`./scripts/termote.sh start`, or on Windows by another install: the Scheduled Task is named
+`Termote` for the whole machine, and only a task of the current user, whose launcher names the
+binary it runs, is checked; run
+`termote start` from the install first); the saved config and service registration are untouched, and only the
 current and previous version are kept on disk.
 
 ### Updating the terminal backend

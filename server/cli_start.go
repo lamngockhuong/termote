@@ -577,6 +577,10 @@ func (c *cli) registerService() (supervisor, error) {
 	if err := c.ensureStateDir(); err != nil {
 		return nil, err
 	}
+	// Every install of this user shares one registration (the systemd unit,
+	// the launchd plist, the Windows task): start takes it from another
+	// binary, and says so. Read before Install rewrites it.
+	previous := c.registeredOtherExe(exe)
 	sup := c.preferredSupervisor()
 	if err := sup.Install(exe, env); err != nil {
 		if _, ok := sup.(*taskSupervisor); !ok {
@@ -595,7 +599,21 @@ func (c *cli) registerService() (supervisor, error) {
 			}
 		}
 	}
+	if previous != "" {
+		c.warnf("The service ran %s, another install; it runs this install (%s) from now on", previous, exe)
+	}
 	return sup, nil
+}
+
+// registeredOtherExe is the binary the current registration runs when it is
+// not exe, or "" (none, the same file, or unreadable: never an error).
+func (c *cli) registeredOtherExe(exe string) string {
+	if sup, ok := c.installedSupervisor().(exeRegistrar); ok {
+		if other, ok := sup.RegisteredExe(); ok && !sameFile(other, exe) {
+			return other
+		}
+	}
+	return ""
 }
 
 // authSide is the saved password of one server, the native one or the

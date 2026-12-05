@@ -4,10 +4,12 @@ import (
 	"encoding/xml"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"unicode/utf16"
+	"unicode/utf8"
 )
 
 // The Windows supervisors live in a file without a _windows suffix: they only run
@@ -139,6 +141,130 @@ func (t *taskSupervisor) Stop() error {
 func (t *taskSupervisor) Status() (bool, int, error) {
 	p, ok := t.c.serverProcess()
 	return ok, p.PID, nil
+}
+
+// RegisteredExe reads the binary the task runs, so update refuses a task
+// another install registered: every install of this user shares the one
+// task name. The task's action runs wscript on a launcher, whose path names
+// the install's state dir, and the launcher names the binary. Task names are
+// machine-wide and an elevated token reads every user's task, so a task
+// whose principal is another account is never trusted: machine whereami
+// runs the binary this returns.
+func (t *taskSupervisor) RegisteredExe() (string, bool) {
+	principal, command, args, ok := t.registeredAction()
+	if !ok || !t.isCurrentUser(principal) {
+		return "", false
+	}
+	if !strings.EqualFold(strings.TrimSuffix(windowsBase(command), ".exe"), "wscript") {
+		// Not a launcher: the task runs the binary itself.
+		return unquoteWindowsArg(command), command != ""
+	}
+	b, err := os.ReadFile(unquoteWindowsArg(args))
+	if err != nil {
+		return "", false
+	}
+	return launcherExe(string(b))
+}
+
+// isCurrentUser reports whether a task's principal is the user running this
+// command: the task file names it as whoami prints it (start registers it
+// so), schtasks /Query /XML by its SID.
+func (t *taskSupervisor) isCurrentUser(id string) bool {
+	if id == "" {
+		return false
+	}
+	if strings.HasPrefix(strings.ToUpper(id), "S-1-") {
+		// "domain\user","S-1-5-21-..."
+		_, sid, ok := strings.Cut(t.c.commandLine("whoami", "/user", "/fo", "csv", "/nh"), `","`)
+		return ok && strings.EqualFold(strings.TrimSuffix(sid, `"`), id)
+	}
+	return strings.EqualFold(t.c.commandLine("whoami"), id)
+}
+
+// registeredAction returns the principal of the task and the Command and
+// Arguments of its action.
+// The task file under %SystemRoot%\System32\Tasks is UTF-16 and readable
+// by the user who registered it; schtasks /Query /XML is the fallback, but
+// it prints in the console's code page while declaring UTF-16, so a path
+// that is not valid UTF-8 there is not trusted.
+func (t *taskSupervisor) registeredAction() (principal, command, args string, ok bool) {
+	if b, err := os.ReadFile(t.taskFile()); err == nil {
+		if text, ok := decodeUTF16(b); ok {
+			return parseTaskAction(text)
+		}
+	}
+	out, err := t.schtasks("/Query", "/TN", windowsTaskName, "/XML")
+	if err != nil || !utf8.Valid(out) {
+		return "", "", "", false
+	}
+	return parseTaskAction(string(out))
+}
+
+// taskFile is where Windows stores the task's definition.
+func (t *taskSupervisor) taskFile() string {
+	return filepath.Join(t.c.envDir("SystemRoot", `C:\Windows`), "System32", "Tasks", windowsTaskName)
+}
+
+// decodeUTF16 decodes UTF-16LE text that starts with its BOM.
+func decodeUTF16(b []byte) (string, bool) {
+	if len(b) < 2 || b[0] != 0xFF || b[1] != 0xFE || len(b)%2 != 0 {
+		return "", false
+	}
+	u := make([]uint16, 0, len(b)/2-1)
+	for i := 2; i < len(b); i += 2 {
+		u = append(u, uint16(b[i])|uint16(b[i+1])<<8)
+	}
+	return string(utf16.Decode(u)), true
+}
+
+// parseTaskAction reads the first principal and the first Exec action of a
+// task definition. The text is already decoded, whatever encoding its
+// declaration names.
+func parseTaskAction(text string) (principal, command, args string, ok bool) {
+	var task struct {
+		Principals []struct {
+			UserID string `xml:"UserId"`
+		} `xml:"Principals>Principal"`
+		Exec []struct {
+			Command   string `xml:"Command"`
+			Arguments string `xml:"Arguments"`
+		} `xml:"Actions>Exec"`
+	}
+	d := xml.NewDecoder(strings.NewReader(text))
+	d.CharsetReader = func(_ string, r io.Reader) (io.Reader, error) { return r, nil }
+	if d.Decode(&task) != nil || len(task.Exec) == 0 || len(task.Principals) == 0 {
+		return "", "", "", false
+	}
+	e := task.Exec[0]
+	return strings.TrimSpace(task.Principals[0].UserID), strings.TrimSpace(e.Command), strings.TrimSpace(e.Arguments), true
+}
+
+// windowsBase is the last element of a Windows path, quotes removed.
+func windowsBase(p string) string {
+	p = unquoteWindowsArg(p)
+	return p[strings.LastIndexAny(p, `\/`)+1:]
+}
+
+// unquoteWindowsArg removes the quotes around one command-line argument.
+func unquoteWindowsArg(s string) string {
+	if len(s) >= 2 && s[0] == '"' && s[len(s)-1] == '"' {
+		return s[1 : len(s)-1]
+	}
+	return s
+}
+
+// launcherExe reads the binary out of a hiddenLauncher script, undoing its
+// doubled quotes.
+func launcherExe(vbs string) (string, bool) {
+	_, rest, ok := strings.Cut(vbs, `"""`)
+	if !ok {
+		return "", false
+	}
+	quoted, _, ok := strings.Cut(rest, `"" serve --service"`)
+	if !ok || quoted == "" {
+		return "", false
+	}
+	return strings.ReplaceAll(quoted, `""`, `"`), true
 }
 
 // launcherPath is the hidden launcher the task runs.
