@@ -42,7 +42,10 @@ new copy does not come up within 180 s the old one puts itself back. Only one co
 can write without Smart App Control (Windows), `Termote.app` in a folder the user can write and not run from App
 Translocation (macOS: `ditto` unpacks it, `codesign --verify` checks it is whole, `open -n` starts it, and the new
 copy is found by its nonce with `pgrep`). The new bundle is written by the app, so it carries no quarantine and
-opens without a Gatekeeper prompt. `TestSelfSwapDarwinReal` runs the whole macOS update on a copy of a real
+opens without a Gatekeeper prompt. A copy run from its mounted DMG (`/Volumes/`) is told to drag it out, and the
+`.deb`/`.rpm` install (exactly `/usr/bin/termote-desktop`) to download the new package; the Windows installer's
+copy updates itself like the zip's, then writes its version into its Apps & features entry
+(`uninstall_entry_windows.go`) once its start is final. `TestSelfSwapDarwinReal` runs the whole macOS update on a copy of a real
 release when asked (its comment lists the variables).
 Elsewhere, and in a development build, Settings names the version to download. A release build gets its version
 from `scripts/package-desktop.sh` (`-X main.versionStamp=termote-desktop-version=<v>`); `make build-desktop`
@@ -87,6 +90,29 @@ The AppImage holds the binary, its `.desktop` entry and icon; GTK 4 and WebKitGT
 system. appimagetool and its runtime are downloaded at a pinned version and sha256. CI builds every
 package on a pull request that touches `desktop/` (`.github/workflows/desktop.yml`); the release signs
 them into `checksums.txt`.
+
+### Installers
+
+`scripts/package-desktop-installer.sh <goos> <goarch> <version> <package> <out-dir>` builds the first-install
+packages from a package above (checked by its `.sha256`), so both hold the same binary, and checks each one:
+
+| Platform | Installer                                         | Built on                                                     |
+| -------- | ------------------------------------------------- | ------------------------------------------------------------ |
+| macOS    | `termote-desktop-<v>-darwin-<arch>.dmg`           | macOS: `Termote.app` and an `Applications` link (`hdiutil`)  |
+| Windows  | `termote-desktop-<v>-windows-<arch>-setup.exe`    | x86_64 Linux: NSIS 3.09 (Ubuntu 24.04's, pinned), needs 7z   |
+| Linux    | `termote-desktop-<v>-linux-<arch>.deb` and `.rpm` | Linux of that arch: nfpm (pinned), needs dpkg-deb, rpm, cpio |
+
+The Windows setup ([`build/windows/installer.nsi`](build/windows/installer.nsi), English and Vietnamese)
+installs per user into `%LOCALAPPDATA%\Programs\Termote` with no directory page, adds a Start Menu shortcut,
+an optional Desktop one (`/DESKTOPSHORTCUT` when silent) and the Apps & features entry `TermoteDesktop`, and
+refuses while a copy of the app holds `running.lock` or `self-update.lock` (or an update marker is left). Its
+uninstaller keeps `%LOCALAPPDATA%\termote-desktop` and `%AppData%\termote-desktop.exe` unless asked
+(`/S /PURGE` when silent). Self-update replaces only the exe: a file added to the Windows zip must be added to
+the installer and its uninstaller, or the script refuses the zip. The `.deb`/`.rpm`
+([`build/linux/nfpm.yaml`](build/linux/nfpm.yaml)) install `/usr/bin/termote-desktop`, the same desktop entry
+and the icon, and depend on GTK 4 and WebKitGTK 6.0. CI uploads them as a second artifact per leg
+(`termote-desktop-installers-<os>-<arch>`), installs the Windows setup and the Linux packages on a pull request,
+and the release ships them only when every leg made them, beside the packages above.
 
 Before a release that ships a new Wails version, check its advisories (see `docs/release-guide.md`).
 

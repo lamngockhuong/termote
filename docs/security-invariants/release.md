@@ -250,7 +250,8 @@ Part of the [security invariants](README.md): Homebrew, release integrity, the w
   rewrites it (`registeredOtherExe`, `server/cli_start.go`) and, when it ran another binary, still registers
   this install and warns with the old binary's path; it never refuses, so `update`'s advice (`<current> start`)
   keeps working, and nothing it cannot read fails `start` or prints a warning.
-- **Desktop app release** (`.github/workflows/desktop.yml`, `scripts/package-desktop.sh`): the desktop
+- **Desktop app release** (`.github/workflows/desktop.yml`, `scripts/package-desktop.sh`,
+  `scripts/package-desktop-installer.sh`): the desktop
   app (`desktop/`) is built and packaged by a called workflow that gets no secret (its callers pass no
   `secrets:`), names no environment and reads only (`contents: read`), so cgo and the Wails dependency
   never run near `RELEASE_SIGNING_KEY`; it runs no test (CI's `desktop-test` does), checks out the
@@ -260,16 +261,27 @@ Part of the [security invariants](README.md): Homebrew, release integrity, the w
   runtime) by version and sha256 in the script. The macOS bundle is signed ad hoc only (no identity,
   no key); nothing is notarized. Each leg names its artifact's id under its own key, and the release
   job downloads them by id into a folder of their own, so the CLI's archive checks never see them. It
-  takes only the exact names `termote-desktop-<version>-<os>-<arch>.AppImage|.zip` (a prefix no CLI
-  lookup matches: `update`, the installers, `listsVersion` and the formula ask for
-  `termote-<version>-...` by exact name), makes their `.sha256` itself from the files, and lists them
-  in `checksums.txt` before it is signed, so the release signature covers them. With
+  takes only exact names, in two groups, each shipped whole or not at all: the self-update packages
+  `termote-desktop-<version>-<os>-<arch>.AppImage|.zip` (six), and the installers
+  `termote-desktop-<version>-darwin-<arch>.dmg`, `-windows-<arch>-setup.exe`, `-linux-<arch>.deb|.rpm`
+  (eight), shipped only beside the whole first group, never instead of it (a prefix no CLI lookup
+  matches: `update`, the installers, `listsVersion` and the formula ask for `termote-<version>-...` by
+  exact name). It makes their `.sha256` itself from the files and lists them in `checksums.txt` before
+  it is signed, so the release signature covers them. The installers are built from each leg's
+  self-update package by a separate script and step, into an artifact of their own
+  (`termote-desktop-installers-<os>-<arch>`), so an installer failure never stops the self-update package
+  of that leg; `installers_complete` is true only when `complete` is. Their tools are pinned: NSIS 3.09
+  (Ubuntu 24.04's `nsis`/`nsis-common` 3.09-4ubuntu1, which carries the CVE-2023-37378 fix) and nfpm
+  2.49.0, by version and sha256 in the script; 7z, dpkg-deb and rpm only read the results. With
   `allow-failure`, a failed leg leaves the called job passing and its `complete` output `false`: the
   release then ships the CLI without any desktop file, never a partial set, and so it does when a
-  package is missing (an artifact expired while the release waited for approval). A run that ships no
-  desktop file deletes any `termote-desktop-*` asset an earlier run left on the draft, so nothing public
-  sits outside the signed `checksums.txt`. The asset count (14, plus each desktop file and its
-  `.sha256`) follows what it shipped. A release with no open Wails
+  package is missing (an artifact expired while the release waited for approval); a missing installer
+  leaves out only the installers. Every run deletes each `termote-desktop-*` asset on the draft that is
+  not in what it ships (an earlier run's, a group missing now), so nothing public sits outside the
+  signed `checksums.txt`, and the asset count must equal exactly 14 plus each desktop file and its
+  `.sha256`. CI installs the Windows setup and the `.deb`/`.rpm` on every pull request that builds the
+  packages, the `.rpm` in a supported Fedora image pinned by digest (bumped before its end of life).
+  A release with no open Wails
   advisory affecting the version pinned in `desktop/go.mod` is checked by hand before it is cut
   (`desktop/README.md`)
 - **Git hooks** (`scripts/install-git-hooks.mjs`, `lefthook.yml`): `pnpm install` writes the

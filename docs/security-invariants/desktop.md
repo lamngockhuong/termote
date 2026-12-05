@@ -508,6 +508,35 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   result (the old copy died) tries the new version once more, then puts the old one back. The settings,
   sign-ins and cookies stay: they live in the config dir, not beside the exe. Manual rollback: rename
   `<it>.old` back over `<it>` (`termote-desktop.exe.old`, `Termote.app.old`, `<name>.AppImage.old`).
+- **Desktop installers** (`scripts/package-desktop-installer.sh`, `desktop/build/windows/installer.nsi`,
+  `desktop/build/linux/nfpm.yaml`, `desktop/internal/core/uninstall_entry*.go`, `self_swap_darwin.go`,
+  `self_swap_linux.go`): every installer is built from the release's own self-update package, checked
+  against its `.sha256` first, and the script checks each holds that package's binary byte for byte (the
+  DMG's bundle also passes `codesign --verify`); the app never updates itself from an installer. The
+  Windows setup is per user (`RequestExecutionLevel user`) into the fixed `%LOCALAPPDATA%\Programs\Termote`,
+  with no directory page, so its files never share a folder with another program's. Setup and uninstaller
+  refuse (Retry/Cancel, a silent run cancels) while any copy of the app, installed or portable, holds
+  `running.lock` or `self-update.lock` in `%LOCALAPPDATA%\termote-desktop` (opened with no sharing, which a
+  held lock fails; a missing file is free, any other error counts as held); setup also refuses while
+  `update-pending.json` is left. It never opens the exe to probe it. Each refuses another architecture (the
+  amd64 setup takes x64 and Arm Windows, the arm64 one Arm only). Inside `$INSTDIR` only, by exact name or
+  exact prefix, setup and uninstaller delete what self-update leaves (`termote-desktop.exe.old`, `.failed`,
+  `.termote-desktop-update-*` folders, `.termote-desktop-write-*` files); the uninstaller deletes only the
+  names it installed, its two shortcuts (the Desktop one only when it made it), its key
+  `HKCU\...\Uninstall\TermoteDesktop`, then `RMDir` (never `/r`) `$INSTDIR`, and the update marker and
+  results, which name files now gone. The app's data, shared by every copy (`%LOCALAPPDATA%\termote-desktop`
+  and WebView2's `%AppData%\termote-desktop.exe`, fixed paths in the script), goes only on the user's tick
+  (unticked by default) or `/S /PURGE`, and only after the running check passed; the CLI's
+  `%LOCALAPPDATA%\termote` is never touched. Self-update replaces only `termote-desktop.exe`, so a file added
+  beside it in the zip needs an installer and uninstaller change in the same change: the script refuses a
+  zip entry the uninstaller does not delete. A release build writes its version into that key's
+  `DisplayVersion` only once its start is final (`ConfirmStart`: no update pending, or the update
+  confirmed), and only when the key's `InstallLocation` equals its own exe's folder (case-insensitive,
+  cleaned); errors are logged only. The `.deb`/`.rpm` run no maintainer script.
+  A copy whose exe is exactly `/usr/bin/termote-desktop` is the package's, decided before `$APPIMAGE` (which
+  may be inherited) and without running `dpkg` or `rpm`, and is told to download the new package; a macOS
+  bundle in an unwritable folder under `/Volumes/` (its mounted DMG) is told to drag it out. None of the
+  installers is signed (as the packages)
 - **Desktop release build** (`scripts/package-desktop.sh`, `desktop/devtools_release_test.go`): no window of
   a release package can be inspected (no Web Inspector on macOS, so Safari's Develop menu does not list it;
   no WebView2 DevTools on Windows; no WebKitGTK inspector on Linux). Wails 3.1.0 decides this by build tag,

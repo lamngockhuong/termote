@@ -559,8 +559,8 @@ and a config saved before 2.38.0 keeps the port on.
 The desktop app (Windows, macOS, Linux) shows Termote in a window of its own and reaches the server
 through `termote desktop-link` over the desktop socket, so it works with the port on or off; with
 `--web=false` it is the only way in besides the CLI. It is a separate download from the release page
-(`termote-desktop-<version>-<os>-<arch>`: a Linux AppImage, a macOS zip of `Termote.app`, a Windows zip),
-listed in the signed `checksums.txt`; the installers and `termote update` do not install or update it.
+(`termote-desktop-<version>-<os>-<arch>`: a Linux AppImage, `.deb` and `.rpm`, a macOS DMG and zip of
+`Termote.app`, a Windows setup and zip), listed in the signed `checksums.txt`; the installers and `termote update` do not install or update it.
 
 ```bash
 termote start --web=false                                  # optional: no TCP port
@@ -600,7 +600,8 @@ termote start --web=false                                  # optional: no TCP po
   After a change that signs every device out, the app pairs itself again. A Termote without `--dry-run`
   asks to be updated first.
 - The builds are not code signed: macOS Gatekeeper and Windows SmartScreen warn at first launch. Linux needs
-  GTK 4 and WebKitGTK 6.0 from the system (Ubuntu 24.04+, Debian 13+, Fedora 40+).
+  GTK 4 and WebKitGTK 6.0 from the system (Ubuntu 24.04+, Debian 13+, a supported Fedora; CI tests Fedora 45),
+  which the `.deb` and `.rpm` install as dependencies. A `.deb`/`.rpm` install does not update itself.
 
 Install steps and the first-launch warnings: [Desktop app](https://termote.ohnice.app/installation/desktop/).
 Building it from a checkout: [`desktop/README.md`](../desktop/README.md).
