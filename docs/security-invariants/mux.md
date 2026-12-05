@@ -28,8 +28,8 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   workspace. The process is detached (Unix `Setsid`; Windows `CREATE_NO_WINDOW |
   CREATE_NEW_PROCESS_GROUP`, first with `CREATE_BREAKAWAY_FROM_JOB`, again without it on
   `ERROR_ACCESS_DENIED`), so it outlives `stop`, `restart` and `update`. Its output goes to
-  `<stateDir>/herdr-autostart.log` (0600; on Windows opened with `FILE_SHARE_DELETE`, so `logs clean`
-  and `uninstall --purge` delete it while Herdr runs; a log that cannot be opened discards the output,
+  `<stateDir>/herdr-autostart.log` (0600, append mode; on Windows opened with `FILE_SHARE_WRITE` and
+  `FILE_SHARE_DELETE`, so `logs clean` empties it and `uninstall --purge` deletes it while Herdr runs; a log that cannot be opened discards the output,
   Herdr still starts); errors are logged only, never returned. Windows flags are
   not yet verified on a real machine
 - **Zellij sessions** (`server/mux_zellij*.go`, `server/zellij_*.go`; Zellij 0.45 or later,

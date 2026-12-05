@@ -53,6 +53,25 @@ in dòng khoá để bạn tự cài.
 Muốn lấy các máy Herdr đã biết thì dùng `termote machine import --herdr`: lệnh hỏi từng máy rồi chạy `add`
 cho máy đó.
 
+### Không cần terminal
+
+[Ứng dụng desktop](/vi/installation/desktop/#máy-log-và-skill) thêm máy bằng các lệnh dưới đây; script nào muốn
+thấy hết các câu hỏi trước khi có gì thay đổi cũng dùng được:
+
+```bash
+termote machine add pi --scan-host-key --json      # host key máy đưa ra; không đăng nhập, không ghi gì
+termote machine add pi --host-key=SHA256:... --dry-run --json   # đăng nhập, liệt kê các câu hỏi; không ghi gì
+termote machine add pi --host-key=SHA256:... --allow-install=2.40.0 --allow-key
+termote machine user-key [--create] [--json]       # public key của bạn, cho máy chỉ nhận mật khẩu
+```
+
+Có `--host-key` thì khoá máy đưa ra phải đúng khoá đó (lệnh đọc lại), mọi lệnh ssh của lần thêm chạy không hỏi gì,
+và lệnh cũng không hỏi gì: mỗi câu cần cờ riêng của nó (`--allow-key`, `--allow-install=<phiên bản>`,
+`--allow-update=<phiên bản>`, đúng như `--dry-run` liệt kê). Gặp một câu chưa có cờ, hoặc cờ mang phiên bản khác,
+lệnh thêm dừng lại. Không dùng được `--yes` cùng nó. Khoá của bạn phải đăng nhập được trước: `machine user-key`
+in khoá ra (hoặc tạo một khoá không có cụm mật khẩu bảo vệ với `--create`) để bạn thêm vào `~/.ssh/authorized_keys` trên máy
+đó.
+
 ## Dùng một máy
 
 Trong sidebar, mục **Máy** liệt kê **Máy này** trước, rồi tới từng máy với một chấm màu và số agent đang
@@ -110,7 +129,7 @@ termote machine remove pi               # theo nhãn hoặc id
 ```
 
 Lệnh quên máy và host key của nó, rồi hỏi có gỡ luôn dòng khoá của Termote trên máy đó không (qua tài
-khoản SSH của bạn). `termote uninstall --purge` xoá danh sách máy và khoá của Termote khỏi máy này; các
+khoản SSH của bạn); `--yes` gỡ luôn, `--keep-remote-key` để nguyên, đều không hỏi. `termote uninstall --purge` xoá danh sách máy và khoá của Termote khỏi máy này; các
 dòng khoá trên những máy kia vẫn còn cho tới khi bạn tự gỡ.
 
 ## Máy chạy Windows

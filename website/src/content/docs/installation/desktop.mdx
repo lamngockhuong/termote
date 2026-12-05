@@ -226,6 +226,44 @@ reaches the distro: set `networkingMode=mirrored` under `[wsl2]` in `%USERPROFIL
 In **Settings → Devices**, a code made in the app shows **Open on your phone** in place of its link: the app
 reaches Termote by a name no other device opens.
 
+## Machines, logs and skills
+
+Three more groups of **Settings** exist only in the app, each run with the target's own CLI.
+
+**Machines** lists the [machines](/usage/machines/) this Termote reaches and their status, and adds or removes
+one. **Add a machine** takes a `Host` of your `~/.ssh/config` or a host name, then goes step by step, each step
+in a dialog of the app that a page cannot answer:
+
+1. **Connect**: nothing reaches the network before you say yes. Your own ssh (your config, a jump host too) reads
+   the host key the machine offers, without logging in (`termote machine add <alias> --scan-host-key --json`).
+2. **The host key**: the dialog shows its fingerprint. Compare it with the machine's own (`ssh-keygen -lf` on the
+   matching `/etc/ssh/ssh_host_*_key.pub` there) unless your ssh already trusts it. Termote then trusts only that
+   key for the machine: one that offers another key is refused.
+3. **The check**: your ssh logs in with your key and asks Termote there where it lives (`--dry-run --json`). The
+   section shows what was found and the questions the add will ask.
+4. **Add it**: each question (install Termote there, update it, put Termote's key on it) gets a dialog of its own,
+   and only a yes agrees to it. If the machine changed since the check, the add stops and asks you to check it
+   again.
+
+A machine that takes only a password: the app never types an SSH password. **Show my public key** shows your own
+key (`termote machine user-key --json`), with a command that adds it to `~/.ssh/authorized_keys` there (on
+Windows OpenSSH, `%USERPROFILE%\.ssh\authorized_keys`, or `C:\ProgramData\ssh\administrators_authorized_keys`
+for an administrator). Log in there with the password as usual, add it, then press **Try again**. With no key yet,
+**Make a key** creates `~/.ssh/id_ed25519` after a dialog: it has no passphrase, so make one yourself with
+`ssh-keygen` if you want one. A Windows machine (`--remote-exe`, `--print-key`) is still added in a terminal.
+
+**Remove** asks whether Termote's key leaves the machine too (`termote machine remove --yes`) or stays there
+(`--keep-remote-key`). The sidebar shows the change at once.
+
+**Logs** shows the end of the server log (or all logs), 200 to 2000 lines, at most 256 KB of each file. **Follow**
+reads them again every 3 seconds while the window shows, and less often (up to 15 seconds) while nothing changes.
+**Save as a file** uses the save dialog; **Empty the logs** asks first, then empties them (`termote logs clean`),
+while the server keeps writing to them. The logs stay in the app unless you save them.
+
+**Skills** installs, updates or removes the [orchestrator skill](/usage/orchestrator/) for Claude Code and Codex
+(`termote skills install --agent=claude`, ...). An agent not set up on the computer cannot get it, and a folder of
+the skill's name that Termote did not write is left alone.
+
 ## The Termote menu
 
 The **Termote** menu holds Target, Web access, the server's version, Reload and Quit.
