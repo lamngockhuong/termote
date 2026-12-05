@@ -1,0 +1,48 @@
+# The desktop app's .deb and .rpm, built by scripts/package-desktop-installer.sh from the
+# release's AppImage (its own binary, entry and icon), with nfpm. The script fills in every
+# variable below before nfpm reads it. The packages bundle nothing: they name GTK 4 and
+# WebKitGTK 6.0, which the package manager installs. No maintainer scripts. A package install
+# runs from /usr/bin and never updates itself: its users download the new package.
+name: termote-desktop
+arch: ${TERMOTE_ARCH}
+platform: linux
+version: ${TERMOTE_VERSION}
+prerelease: ${TERMOTE_PRERELEASE}
+version_schema: none
+section: utils
+priority: optional
+maintainer: Lam Ngoc Khuong <hi@khuong.dev>
+description: |
+  Termote desktop app: your terminals and coding agents, without a web port.
+  It reaches the Termote server of this computer through `termote desktop-link`.
+homepage: https://termote.ohnice.app
+license: MIT
+
+contents:
+  - src: ${TERMOTE_ROOT}/usr/bin/termote-desktop
+    dst: /usr/bin/termote-desktop
+    file_info:
+      mode: 0755
+  # The same file name as the AppImage's: the badge finds the app by this desktop ID.
+  - src: ${TERMOTE_ROOT}/termote-desktop.desktop
+    dst: /usr/share/applications/termote-desktop.desktop
+    file_info:
+      mode: 0644
+  - src: ${TERMOTE_ROOT}/termote-desktop.png
+    dst: /usr/share/icons/hicolor/${TERMOTE_ICON_DIR}/apps/termote-desktop.png
+    file_info:
+      mode: 0644
+  - src: ${TERMOTE_LICENSE}
+    dst: /usr/share/doc/termote-desktop/copyright
+    file_info:
+      mode: 0644
+
+overrides:
+  deb:
+    depends:
+      - libgtk-4-1
+      - libwebkitgtk-6.0-4
+  rpm:
+    depends:
+      - gtk4
+      - webkitgtk6.0
