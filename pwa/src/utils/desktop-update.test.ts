@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   APP_UPDATE_CODES,
   APP_UPDATE_PATH,
+  askAppUpdate,
+  openAppUpdatePage,
   startAppUpdate,
 } from './desktop-update'
 
@@ -65,5 +67,68 @@ describe('startAppUpdate', () => {
     expect(APP_UPDATE_CODES.has('unsupported_shell')).toBe(true)
     expect(APP_UPDATE_CODES.has('no_client')).toBe(true)
     expect(APP_UPDATE_CODES.has('shell_busy')).toBe(false)
+  })
+
+  // The page tells whether it runs the task; the answer says how the
+  // server's part runs
+  it('sends what the page can do and reads the answer', async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      new Response('{"started":true,"choice":"both","serverStep":"task"}', {
+        status: 202,
+      }),
+    )
+    expect(await askAppUpdate({ task: true })).toEqual({
+      started: true,
+      choice: 'both',
+      serverStep: 'task',
+    })
+    expect(fetch).toHaveBeenCalledWith(APP_UPDATE_PATH, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{"task":true}',
+    })
+    const go = vi.fn()
+    expect(await startAppUpdate(go, { fallback: true })).toBe(true)
+    expect(go).toHaveBeenCalledWith(APP_UPDATE_PATH)
+  })
+
+  it('reads an odd or missing step as the app updating it itself', async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      new Response('{"started":true,"serverStep":"x","choice":3}', {
+        status: 202,
+      }),
+    )
+    expect(await askAppUpdate()).toEqual({
+      started: true,
+      choice: undefined,
+      serverStep: 'updater',
+    })
+    vi.mocked(fetch).mockResolvedValue(new Response('no json', { status: 202 }))
+    expect(await askAppUpdate()).toEqual({
+      started: true,
+      choice: undefined,
+      serverStep: 'updater',
+    })
+    vi.mocked(fetch).mockResolvedValue(new Response(null, { status: 409 }))
+    expect(await askAppUpdate()).toEqual({
+      started: true,
+      serverStep: 'updater',
+    })
+    vi.mocked(fetch).mockResolvedValue(
+      new Response('{"started":false}', { status: 200 }),
+    )
+    expect(await askAppUpdate({ task: true })).toEqual({ started: false })
+  })
+
+  it('asks nothing outside the desktop app', async () => {
+    vi.stubEnv('MODE', 'production')
+    expect(await askAppUpdate({ task: true })).toBeNull()
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('opens the progress page', () => {
+    const go = vi.fn()
+    openAppUpdatePage(go)
+    expect(go).toHaveBeenCalledWith(APP_UPDATE_PATH)
   })
 })

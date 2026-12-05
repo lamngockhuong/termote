@@ -152,6 +152,37 @@ describe('useUpdateCheck', () => {
       expect(result.current.latest?.checkedAt).toBeGreaterThan(0)
     })
 
+    // The app's own part, read with every answer, kept only when valid
+    it('reads the app itself', async () => {
+      respond({
+        latest: '1.14.0',
+        app: { version: '1.13.0', canUpdate: true },
+      })
+      const { result } = renderHook(() => useUpdateCheck())
+      await act(() => result.current.check())
+      expect(result.current.app).toEqual({
+        version: '1.13.0',
+        canUpdate: true,
+        reason: undefined,
+      })
+      respond({
+        failed: true,
+        app: { version: 'dev', canUpdate: true, reason: 'from source' },
+      })
+      await act(() => result.current.check(true))
+      expect(result.current.failed).toBe(true)
+      expect(result.current.app).toEqual({
+        version: 'dev',
+        canUpdate: false,
+        reason: 'from source',
+      })
+      for (const app of [{ version: '1.0<x>' }, { canUpdate: true }, null]) {
+        respond({ latest: '1.14.0', app })
+        await act(() => result.current.check(true))
+        expect(result.current.app).toBeNull()
+      }
+    })
+
     it('fails when the app cannot be reached', async () => {
       vi.mocked(fetch).mockRejectedValue(new Error('gone'))
       const { result } = renderHook(() => useUpdateCheck())

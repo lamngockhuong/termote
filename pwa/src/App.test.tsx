@@ -126,10 +126,18 @@ const mockRunMuxUpdate = vi.fn(
     reused: false,
   }),
 )
-const mockStartAppUpdate = vi.fn(async () => false)
+const mockStartAppUpdate = vi.fn(async (..._args: unknown[]) => false)
+const mockAskAppUpdate = vi.fn(
+  async (
+    _body?: unknown,
+  ): Promise<import('./utils/desktop-update').AppUpdateAnswer | null> => null,
+)
+const mockOpenAppUpdatePage = vi.fn()
 vi.mock('./utils/desktop-update', async (orig) => ({
   ...(await orig<typeof import('./utils/desktop-update')>()),
-  startAppUpdate: () => mockStartAppUpdate(),
+  startAppUpdate: (...args: unknown[]) => mockStartAppUpdate(...args),
+  askAppUpdate: (body?: unknown) => mockAskAppUpdate(body),
+  openAppUpdatePage: () => mockOpenAppUpdatePage(),
 }))
 vi.mock('./hooks/use-mux-api', async (orig) => ({
   ...(await orig<typeof import('./hooks/use-mux-api')>()),
@@ -428,12 +436,14 @@ let mockLatestRelease: {
   checkedAt: number
 } | null = null
 const mockCheckRelease = vi.fn()
+let mockDesktopApp: import('./hooks/use-update-check').DesktopApp | null = null
 vi.mock('./hooks/use-update-check', async (orig) => ({
   ...(await orig<typeof import('./hooks/use-update-check')>()),
   useUpdateCheck: () => ({
     latest: mockLatestRelease,
     checking: false,
     failed: false,
+    app: mockDesktopApp,
     check: mockCheckRelease,
   }),
 }))
@@ -878,6 +888,7 @@ vi.mock('./components/settings-modal', () => ({
       onReload: () => void
       onRunUpdate?: () => Promise<string | undefined>
       runInApp?: boolean
+      onUpdateApp?: () => Promise<string | undefined>
       backend?: { onRun?: (name: string) => Promise<string | undefined> }
     }
     onShowWelcome?: () => void
@@ -912,6 +923,17 @@ vi.mock('./components/settings-modal', () => ({
             }}
           >
             RunUpdate
+          </button>
+        )}
+        {updates?.onUpdateApp && (
+          <button
+            onClick={async (e) => {
+              const button = e.currentTarget
+              const why = await updates.onUpdateApp?.()
+              button.dataset.refused = why ?? ''
+            }}
+          >
+            UpdateApp
           </button>
         )}
         {updates?.backend && (
@@ -3702,6 +3724,146 @@ describe('App', () => {
       await waitFor(() => expect(mockStartAppUpdate).toHaveBeenCalledTimes(1))
       expect(mockRunTermoteUpdate).not.toHaveBeenCalled()
       vi.unstubAllEnvs()
+    })
+
+    // A desktop app that updates itself asks first, then the server's part
+    // runs as the answer says
+    describe('with a desktop app that updates itself', () => {
+      beforeEach(() => {
+        vi.stubEnv('MODE', 'desktop')
+        mockDesktopApp = { version: '1.13.0', canUpdate: true }
+      })
+      afterEach(() => {
+        mockDesktopApp = null
+        vi.unstubAllEnvs()
+      })
+
+      it('types the server part into a tab when the app says so', async () => {
+        withTasks()
+        mockAskAppUpdate.mockResolvedValueOnce({
+          started: true,
+          choice: 'both',
+          serverStep: 'task',
+        })
+        render(<App />)
+        await openSettings()
+        const button = screen.getByRole('button', { name: 'RunUpdate' })
+        expect(button.dataset.runInApp).toBe('true')
+        fireEvent.click(button)
+        await waitFor(() => expect(mockRunTermoteUpdate).toHaveBeenCalled())
+        expect(mockAskAppUpdate).toHaveBeenCalledWith({ task: true })
+        expect(mockOpenAppUpdatePage).not.toHaveBeenCalled()
+      })
+
+      // The tab cannot type it: the app takes over without asking again
+      it('hands the server part to the app when the task cannot run', async () => {
+        withTasks()
+        mockAskAppUpdate.mockResolvedValueOnce({
+          started: true,
+          serverStep: 'task',
+        })
+        mockRunTermoteUpdate.mockRejectedValueOnce(
+          new RequestError(409, 'unsupported_shell', 'cannot type'),
+        )
+        mockStartAppUpdate.mockResolvedValueOnce(true)
+        render(<App />)
+        await openSettings()
+        const button = screen.getByRole('button', { name: 'RunUpdate' })
+        fireEvent.click(button)
+        await waitFor(() => expect(button.dataset.refused).toBe(''))
+        expect(mockStartAppUpdate).toHaveBeenCalledWith(undefined, {
+          fallback: true,
+        })
+      })
+
+      // Any other reason the tab cannot run it: the app runs it, never
+      // waiting for a task that will not come
+      it('hands the server part to the app whatever kept the tab from it', async () => {
+        withTasks()
+        mockAskAppUpdate.mockResolvedValueOnce({
+          started: true,
+          serverStep: 'task',
+        })
+        mockRunTermoteUpdate.mockRejectedValueOnce(new Error('network'))
+        mockStartAppUpdate.mockResolvedValueOnce(true)
+        render(<App />)
+        await openSettings()
+        const button = screen.getByRole('button', { name: 'RunUpdate' })
+        fireEvent.click(button)
+        await waitFor(() => expect(button.dataset.refused).toBe(''))
+        expect(mockStartAppUpdate).toHaveBeenCalledWith(undefined, {
+          fallback: true,
+        })
+      })
+
+      // The update already runs in a tab: that is the task the app waits for
+      it('keeps the running update when the app follows', async () => {
+        withTasks()
+        mockAskAppUpdate.mockResolvedValueOnce({
+          started: true,
+          serverStep: 'task',
+        })
+        mockRunTermoteUpdate.mockRejectedValueOnce(
+          new RequestError(409, 'task_running', 'the task is running', {
+            tabId: 't1',
+          }),
+        )
+        render(<App />)
+        await openSettings()
+        fireEvent.click(screen.getByRole('button', { name: 'RunUpdate' }))
+        await waitFor(() => expect(mockRunTermoteUpdate).toHaveBeenCalled())
+        expect(mockStartAppUpdate).not.toHaveBeenCalled()
+      })
+
+      it('opens the app page when it runs the update itself', async () => {
+        mockAskAppUpdate
+          .mockResolvedValueOnce({ started: true, serverStep: 'updater' })
+          .mockResolvedValueOnce({ started: false })
+          .mockResolvedValueOnce(null)
+        render(<App />)
+        await openSettings()
+        const button = screen.getByRole('button', { name: 'RunUpdate' })
+        fireEvent.click(button)
+        await waitFor(() => expect(mockOpenAppUpdatePage).toHaveBeenCalled())
+        expect(mockAskAppUpdate).toHaveBeenCalledWith({ task: false })
+        // Cancel: nothing said
+        fireEvent.click(button)
+        await waitFor(() => expect(mockAskAppUpdate).toHaveBeenCalledTimes(2))
+        expect(button.dataset.refused).toBe('')
+        // Refused
+        fireEvent.click(button)
+        await waitFor(() =>
+          expect(button.dataset.refused).toBe(
+            'Could not start the update: the desktop app could not start it',
+          ),
+        )
+        expect(mockRunTermoteUpdate).not.toHaveBeenCalled()
+        expect(mockOpenAppUpdatePage).toHaveBeenCalledTimes(1)
+      })
+
+      it('offers the app alone', async () => {
+        mockStartAppUpdate
+          .mockResolvedValueOnce(true)
+          .mockResolvedValueOnce(false)
+        render(<App />)
+        await openSettings()
+        const button = screen.getByRole('button', { name: 'UpdateApp' })
+        fireEvent.click(button)
+        await waitFor(() => expect(mockStartAppUpdate).toHaveBeenCalledTimes(1))
+        expect(button.dataset.refused).toBe('')
+        fireEvent.click(button)
+        await waitFor(() =>
+          expect(button.dataset.refused).toBe(
+            'Could not start the update: the desktop app could not start it',
+          ),
+        )
+      })
+    })
+
+    it('offers no app update outside a desktop app that updates itself', async () => {
+      render(<App />)
+      await openSettings()
+      expect(screen.queryByRole('button', { name: 'UpdateApp' })).toBeNull()
     })
 
     // psmux runs no tasks: in the desktop app the button asks the app

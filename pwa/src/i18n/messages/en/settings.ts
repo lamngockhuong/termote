@@ -370,6 +370,12 @@ export default {
   'settings.updates.runInApp': 'Update Termote',
   'settings.updates.startingApp': 'Asking the app…',
   'settings.updates.appRefused': 'the desktop app could not start it',
+  'settings.updates.versions': 'App v{app} · Server v{server}',
+  'settings.updates.runWithApp': 'Update Termote and the app',
+  'settings.updates.appOlder':
+    'This app (v{app}) is older than Termote (v{server}).',
+  'settings.updates.updateApp': 'Update the app to v{version}',
+  'settings.updates.appManual': 'Download the new app from its release page.',
   'settings.updates.runStarted':
     'Updating in tab {name}. The connection drops while the server restarts.',
   'settings.updates.runAlready': 'An update is already running',

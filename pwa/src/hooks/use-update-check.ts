@@ -25,6 +25,26 @@ interface DesktopCheck {
   checkedAt?: number
   tooOld?: boolean
   failed?: boolean
+  app?: Partial<DesktopApp>
+}
+
+// The desktop app itself, as its check tells: its version ('dev' for a
+// build from source), whether it can update itself here, and why not (the
+// app's own words).
+export interface DesktopApp {
+  version: string
+  canUpdate: boolean
+  reason?: string
+}
+
+function parseApp(app: DesktopCheck['app']): DesktopApp | null {
+  if (!app || typeof app.version !== 'string') return null
+  if (app.version !== 'dev' && !VERSION.test(app.version)) return null
+  return {
+    version: app.version,
+    canUpdate: app.canUpdate === true && app.version !== 'dev',
+    reason: typeof app.reason === 'string' ? app.reason : undefined,
+  }
 }
 
 // The newest stable release on GitHub. Whether it is an update is decided
@@ -120,6 +140,8 @@ interface UpdateCheckState {
   // The desktop app's target runs a Termote without `update --check`
   // (2.38.x): it is updated without knowing the newest release
   tooOld: boolean
+  // The desktop app's own version and update (null outside it)
+  app: DesktopApp | null
 }
 
 // One state for every user of the hook (the header's menu, Settings), read
@@ -135,6 +157,7 @@ function snapshot(): UpdateCheckState {
     checking: false,
     failed: false,
     tooOld: false,
+    app: null,
   }
   return state
 }
@@ -188,6 +211,8 @@ async function fetchDesktop(force: boolean) {
     const res = await fetch(DESKTOP_CHECK_PATH + (force ? '?force=1' : ''))
     if (!res.ok) throw new Error(`desktop check: ${res.status}`)
     const data = (await res.json()) as DesktopCheck
+    // Told even when the target's check failed
+    setState({ app: parseApp(data.app) })
     if (data.tooOld) {
       setState({ latest: null, checking: false, failed: false, tooOld: true })
       return
