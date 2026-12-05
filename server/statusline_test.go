@@ -386,3 +386,19 @@ func TestStatuslineRestoreRemovesTheCopy(t *testing.T) {
 		t.Fatalf("restored %s", readTestFile(t, path))
 	}
 }
+
+// helperStatuslineHook is `termote statusline` with the real process
+// environment (HOME, XDG_*, CLAUDE_CONFIG_DIR set by the test).
+func helperStatuslineHook() {
+	c := &cli{
+		out:    os.Stdout,
+		errOut: os.Stderr,
+		in:     bufio.NewReader(os.Stdin),
+		home:   os.Getenv("HOME"),
+		goos:   runtime.GOOS,
+		getenv: os.Getenv,
+	}
+	if err := c.cmdStatusline(nil); err != nil {
+		os.Exit(1)
+	}
+}

@@ -172,7 +172,8 @@ describe('DiffViewer', () => {
       expect(
         screen.getByRole('button', { name: 'Wrap lines' }),
       ).toBeInTheDocument()
-      expect(last.current).toBe(false)
+      // Kept by an effect, which may run after the diff is drawn
+      await waitFor(() => expect(last.current).toBe(false))
     } finally {
       viewer.width = 0
     }

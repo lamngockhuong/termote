@@ -88,6 +88,8 @@ func TestMain(m *testing.M) {
 		helperServeHerdr()
 	case "codex-rollout":
 		helperCodexRollout()
+	case "statusline-hook":
+		helperStatuslineHook()
 	case "exit-stderr":
 		// A container runtime refusing a mount source it cannot see.
 		fmt.Fprintln(os.Stderr, "Error: statfs /users/a: no such file or directory")

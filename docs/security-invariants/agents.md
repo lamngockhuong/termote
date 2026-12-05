@@ -199,7 +199,10 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     installed; one the user changed since is left alone. A command that already runs a Termote hook
     is never saved as the original. The hook runs the user's command from the manifest with the same
     stdin through `/bin/sh -c` (Windows: Git Bash, else `cmd /c`) with `TERMOTE_STATUSLINE=1` (a
-    hook seeing it prints an empty line), keeps its output and exit status, and sends only the
+    hook seeing it prints an empty line), keeps its output and exit status, ends the command and what it
+    started when the command returns or the hook ends, killed included (Unix: it runs in the group of a
+    `/bin/sh` guard that kills that group at end of file on a pipe only the hook writes; Windows: a
+    kill-on-close Job Object, the command started suspended until it is in the job), and sends only the
     normalized windows over the local socket within 150 ms, never loading the config (no password
     decrypted) and never over TCP. `POST /api/mux/plan-limits/report` answers 404 off the local socket,
     and keeps a report only for a directory the manifest lists: no account comes from it alone.
