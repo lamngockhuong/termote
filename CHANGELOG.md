@@ -1,5 +1,23 @@
 # Changelog
 
+## [2.40.0](https://github.com/lamngockhuong/termote/compare/v2.39.0...v2.40.0) (2026-12-05)
+
+
+### Features
+
+* **desktop:** install Termote from the app ([#1192](https://github.com/lamngockhuong/termote/issues/1192)) ([0ed0763](https://github.com/lamngockhuong/termote/commit/0ed076349aa59100821bb0736138cec17bbaa7eb))
+* **desktop:** start, stop and restart Termote from the app ([#1185](https://github.com/lamngockhuong/termote/issues/1185)) ([680c32d](https://github.com/lamngockhuong/termote/commit/680c32d8edd08cec64d5104e7f7a39e3edecd326))
+
+
+### Bug Fixes
+
+* **desktop:** build release packages without DevTools ([#1190](https://github.com/lamngockhuong/termote/issues/1190)) ([05fb7f8](https://github.com/lamngockhuong/termote/commit/05fb7f8abeef127a9a67f9eb79ac813112a298c5))
+* **desktop:** change only the hash when Open in main window differs by its fragment ([#1189](https://github.com/lamngockhuong/termote/issues/1189)) ([d472cb2](https://github.com/lamngockhuong/termote/commit/d472cb21a86e074234d12c475fcba10493f57801))
+* **pwa:** keep the sidebar header buttons inside its narrowest width ([#1195](https://github.com/lamngockhuong/termote/issues/1195)) ([704bada](https://github.com/lamngockhuong/termote/commit/704bada7e297e3b6568f1f8b3c0bd4ccbcae5b0d))
+* **pwa:** scroll the settings group list apart from the open group ([#1194](https://github.com/lamngockhuong/termote/issues/1194)) ([2e26a66](https://github.com/lamngockhuong/termote/commit/2e26a6667bd70199505f1020d0cd5f30e9017bd3))
+* **statusline:** end the user's status line command when the hook ends ([#1186](https://github.com/lamngockhuong/termote/issues/1186)) ([c314348](https://github.com/lamngockhuong/termote/commit/c3143483d7e6a0b3fa33b744eddf55b53589bbef))
+* **zellij:** find a pane's shell on macOS 27 by spawn order ([#1193](https://github.com/lamngockhuong/termote/issues/1193)) ([aef2ac8](https://github.com/lamngockhuong/termote/commit/aef2ac89db115332c2d562b358bc86de7f4236a0))
+
 ## [2.39.0](https://github.com/lamngockhuong/termote/compare/v2.38.0...v2.39.0) (2026-12-05)
 
 
