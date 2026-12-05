@@ -629,6 +629,9 @@ describe('SettingsModal', () => {
     expect(nav).toHaveClass('overflow-y-auto')
     expect(nav).not.toHaveClass('sticky')
     expect(groups).toHaveClass('md:overflow-y-auto')
+    // Their scrollbars show only under the pointer
+    expect(nav).toHaveClass('scrollbar-hover')
+    expect(groups).toHaveClass('scrollbar-hover')
     // A group picked in the rail opens at its top
     groups.scrollTop = 300
     nav.scrollTop = 120

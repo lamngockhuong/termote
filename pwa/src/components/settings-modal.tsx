@@ -1593,7 +1593,7 @@ export function SettingsModal({
             className={
               isMobile
                 ? `mt-3 flex flex-col ${ITEM_LIST}`
-                : 'flex w-48 shrink-0 flex-col gap-0.5 overflow-y-auto overscroll-contain border-r border-border p-2'
+                : 'flex w-48 shrink-0 flex-col gap-0.5 overflow-y-auto overscroll-contain border-r border-border p-2 scrollbar-hover'
             }
           >
             {groups.map((g) =>
@@ -1657,7 +1657,10 @@ export function SettingsModal({
         {showGroups && (
           <div
             ref={groupsRef}
-            className="min-w-0 flex-1 md:overflow-y-auto md:overscroll-contain"
+            // Its scrollbar shows only under the pointer, as the rail's
+            className={`min-w-0 flex-1 md:overflow-y-auto md:overscroll-contain ${
+              isMobile ? '' : 'scrollbar-hover'
+            }`}
           >
             {/* Desktop keeps every group mounted (a draft in one survives
                 switching); a phone draws only the one open */}
