@@ -1,5 +1,5 @@
 import { ChevronDown, Plus } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import type { ViewProps } from '../app-views'
 import { agentLabel } from '../chat-agents'
 import {
@@ -88,6 +88,8 @@ export function TasksView({
   const { data, error, loading, runs, reload, run } = useTasks(session.paneId)
   const [filter, setFilter] = useState('')
   const { isCollapsed, toggle } = useTaskGroupsCollapsed()
+  // Each header's count describes its collapse button
+  const countId = useId()
   const [starting, setStarting] = useState<string | null>(null)
   const [sending, setSending] = useState<string | null>(null)
   const [picking, setPicking] = useState<{
@@ -307,14 +309,17 @@ export function TasksView({
             const user = id === 'user'
             return (
               <section key={id} aria-label={title}>
-                <div className="flex items-center bg-surface">
+                {/* The count ends every header at the rows' right edge (their
+                    px-3), in line with their Run; My tasks' + sits before it */}
+                <div className="flex items-center gap-1 bg-surface pr-3 text-[11px] font-medium text-fg-muted">
                   <h3 className="min-w-0 flex-1">
                     <button
                       type="button"
                       aria-expanded={open}
+                      aria-describedby={`${countId}-${id}`}
                       disabled={!!needle}
                       onClick={() => toggle(id)}
-                      className="flex w-full items-center gap-1.5 bg-surface px-3 py-1 text-left text-[11px] font-medium uppercase tracking-wide text-fg-muted hover:text-fg pointer-coarse:min-h-touch"
+                      className="flex w-full items-center gap-1.5 bg-surface py-1 pl-3 text-left uppercase tracking-wide hover:text-fg pointer-coarse:min-h-touch"
                     >
                       <ChevronDown
                         size={12}
@@ -322,15 +327,11 @@ export function TasksView({
                         className={`shrink-0 transition-transform duration-(--duration-fast) ease-standard ${open ? '' : '-rotate-90'}`}
                       />
                       <span className="min-w-0 flex-1 truncate">{title}</span>
-                      <span className="shrink-0 tabular-nums">
-                        {list.length}
-                      </span>
                     </button>
                   </h3>
                   {user && canWrite && (
                     <IconButton
                       size="sm"
-                      className="mr-1"
                       aria-label={t('tasks.user.add')}
                       title={t('tasks.user.add')}
                       onClick={() => setEditing({ task: null })}
@@ -338,6 +339,13 @@ export function TasksView({
                       <Plus size={15} aria-hidden="true" />
                     </IconButton>
                   )}
+                  <span
+                    id={`${countId}-${id}`}
+                    className="shrink-0 tabular-nums"
+                    data-testid="task-group-count"
+                  >
+                    {list.length}
+                  </span>
                 </div>
                 {open && user && items.user.length === 0 && (
                   <p className="border-b border-border px-3 py-2 text-[12px] text-fg-muted">

@@ -109,6 +109,23 @@ describe('TaskRow', () => {
     expect(screen.getByTestId('task-run-state')).toHaveTextContent('exit 1')
   })
 
+  it('keeps Run last, after the … button and the other actions', () => {
+    show({ run: run({ state: 'exited', code: 1 }) })
+    const names = screen
+      .getAllByRole('button')
+      .map((b) => b.getAttribute('aria-label'))
+    expect(names).toEqual([
+      'Actions for test',
+      'Open the tab of test',
+      'Send the output of test to an agent',
+      'Run test',
+    ])
+    const row = screen.getByTestId('task-row')
+    expect(row.lastElementChild).toBe(
+      screen.getByRole('button', { name: 'Run test' }),
+    )
+  })
+
   it('ended: Open and Send are offered', () => {
     show({ run: run({ state: 'ended' }) })
     expect(screen.getByTestId('task-run-state')).toHaveTextContent('ended')

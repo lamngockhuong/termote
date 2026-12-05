@@ -338,7 +338,13 @@ describe('TasksView listing', () => {
     const view = await show(tasks({ toolGroups: [GO] }))
     const header = screen.getByRole('button', { name: /Go \(go\.mod\)/ })
     expect(header).toHaveAttribute('aria-expanded', 'true')
-    expect(header).toHaveTextContent('2')
+    // The count sits beside the button, at the header's end, and describes it
+    expect(header).not.toHaveTextContent('2')
+    expect(header).toHaveAccessibleDescription('2')
+    const count = within(header.closest('section') as HTMLElement).getByTestId(
+      'task-group-count',
+    )
+    expect(count.parentElement?.lastElementChild).toBe(count)
     fireEvent.click(header)
     expect(header).toHaveAttribute('aria-expanded', 'false')
     const go = screen.getByRole('region', { name: 'Go (go.mod)' })
@@ -824,6 +830,10 @@ describe('TasksView my tasks', () => {
     await show(tasks({ userTasks: [] }), WRITE)
     const add = addButton() as HTMLElement
     expect(add.closest('h3')).toBeNull()
+    // Before the count, which ends the header as in every other section
+    const count = within(mine()).getByTestId('task-group-count')
+    expect(add.nextElementSibling).toBe(count)
+    expect(count.parentElement?.lastElementChild).toBe(count)
     expect(
       within(mine()).getByText(/No tasks of your own yet\. Add one with \+/),
     ).toBeVisible()
