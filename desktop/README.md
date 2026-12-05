@@ -93,6 +93,14 @@ stops it. Your own Termote is never reached.
 `TERMOTE_DESKTOP_TERMOTE=<path>` makes the app run that Termote instead of the one it finds (on PATH, then
 where the installer or Homebrew puts it).
 
+Settings > Termote on this computer (`pwa/src/components/server-section.tsx`, the desktop build only) and the
+offline page's "Start Termote" start, stop and restart the target's server through its own CLI
+(`internal/core/server_control.go`, routes in `server_page.go`): stop and restart after a native dialog; start
+runs `restart` when a service is registered, else `start --web=false` (or `start` with the saved options) with
+the `PATH` read once from the user's own shell (`userpath.go`), so the service keeps the user's tools. One
+change of a target runs at a time (`opgate.go`: web access, updates, server actions), and the CLI's `start`,
+`stop` and `restart` refuse while `termote update` holds `update.lock`.
+
 ## Layout
 
 | Path                              | What                                                                                                     |
@@ -112,7 +120,11 @@ where the installer or Homebrew puts it).
 | `badge.go`                        | That count on the dock (macOS) or the taskbar button (Windows), through Wails' dock service              |
 | `internal/core/notify.go`         | The server's event feed turned into native notifications                                                 |
 | `internal/core/targets*.go`       | This computer and WSL distros                                                                            |
-| `internal/core/webtoggle.go`      | Web access on or off through `termote start --web[=false]`                                               |
+| `internal/core/webtoggle.go`      | Web access on or off through `termote restart --web[=false]`                                             |
+| `internal/core/opgate.go`         | One change of a target at a time: web access, updates, server actions                                    |
+| `internal/core/server_control.go` | Start, stop, restart and the status read (`server_page.go`: its routes and pages)                        |
+| `internal/core/userpath.go`       | The user's shell `PATH`, read before the first `termote start`                                           |
+| `server.go`                       | Server control's native dialogs and what the window shows after an action                                |
 | `build/`                          | The app icon, macOS `Info.plist` and `icons.icns` (bundle id `app.ohnice.termote`), Linux `.desktop`     |
 | `winres/`                         | The Windows manifest and version info, built into `rsrc_windows_*.syso`                                  |
 

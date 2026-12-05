@@ -25,7 +25,7 @@ type fakeCLI struct {
 func (f *fakeCLI) run(_ context.Context, argv []string) ([]byte, error) {
 	args := strings.Join(argv[1:], " ")
 	switch {
-	case args == "status --json":
+	case args == "status --json" || args == "status --json --no-probe":
 		if f.statusOK {
 			return nil, &CommandError{Message: "no status"}
 		}

@@ -18,6 +18,27 @@ export default {
   'settings.group.signins': 'Signed-in browsers',
   'settings.group.templates': 'Prompt templates',
   'settings.group.updates': 'Updates',
+  'settings.group.server': 'Termote on this computer',
+  // Settings > Termote on this computer (components/server-section.tsx),
+  // the desktop app only
+  'settings.server.intro':
+    'The Termote this app reaches. Stop and Restart ask first: every device connected to it loses its terminals for a moment.',
+  'settings.server.running': 'Running · v{version} · {backend}',
+  'settings.server.notRunning': 'Not running',
+  'settings.server.unknown': 'The app cannot read the state of this Termote.',
+  'settings.server.webOn': 'Web access on, port {port}',
+  'settings.server.webOff': 'Web access off: no TCP port',
+  'settings.server.start': 'Start',
+  'settings.server.stop': 'Stop',
+  'settings.server.restart': 'Restart',
+  'settings.server.working': 'Working…',
+  'settings.server.busy':
+    'Another change of this Termote is in progress. Try again once it ends.',
+  'settings.server.failed': 'It did not work: {message}',
+  'settings.server.failedPlain': 'It did not work.',
+  'settings.server.done.start': 'Termote started.',
+  'settings.server.done.stop': 'Termote stopped.',
+  'settings.server.done.restart': 'Termote restarted.',
   'settings.group.data': 'Data & help',
   // Appearance
   'settings.style': 'Interface style',

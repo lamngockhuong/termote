@@ -29,9 +29,13 @@ type Runner func(ctx context.Context, argv []string) ([]byte, error)
 // CommandError is a command that failed, with what it said.
 type CommandError struct {
 	Message string
+	// Err is how it failed (an exit status, exec.ErrWaitDelay), when known.
+	Err error
 }
 
 func (e *CommandError) Error() string { return e.Message }
+
+func (e *CommandError) Unwrap() error { return e.Err }
 
 // commandOutMax bounds what RunCommand keeps of stdout and of stderr: the
 // CLI's answers are a few KB, and a reader (the update check) refuses one
@@ -55,15 +59,23 @@ func (c *cappedBuffer) Write(p []byte) (int, error) {
 
 // RunCommand runs argv without a console window.
 func RunCommand(ctx context.Context, argv []string) ([]byte, error) {
+	return runCommand(ctx, argv, nil, 0)
+}
+
+// runCommand runs argv with env (nil: the app's own); waitDelay, when set,
+// bounds the wait for its output to close after it ended (exec.Cmd's
+// WaitDelay).
+func runCommand(ctx context.Context, argv, env []string, waitDelay time.Duration) ([]byte, error) {
 	if len(argv) == 0 {
 		return nil, errors.New("no command")
 	}
 	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
 	hideWindow(cmd)
+	cmd.Env, cmd.WaitDelay = env, waitDelay
 	stdout, stderr := &cappedBuffer{max: commandOutMax}, &cappedBuffer{max: commandOutMax}
 	cmd.Stdout, cmd.Stderr = stdout, stderr
 	if err := cmd.Run(); err != nil {
-		return stdout.buf.Bytes(), &CommandError{Message: commandMessage(stderr.buf.String(), err)}
+		return stdout.buf.Bytes(), &CommandError{Message: commandMessage(stderr.buf.String(), err), Err: err}
 	}
 	return stdout.buf.Bytes(), nil
 }
@@ -98,6 +110,18 @@ type ServerStatus struct {
 	// Supervisor names the service installed for the native server, ""
 	// without one.
 	Supervisor string `json:"supervisor"`
+	Backend    string `json:"backend"`
+	// Configured: start saved options there (from 2.40.0; false before).
+	Configured bool       `json:"configured"`
+	URLs       ServerURLs `json:"urls"`
+}
+
+// ServerURLs is where the server is reached from (status --json's urls).
+type ServerURLs struct {
+	Local      string   `json:"local"`
+	LAN        []string `json:"lan"`
+	Tailscale  string   `json:"tailscale"`
+	Cloudflare string   `json:"cloudflare"`
 }
 
 // healthy reports a server that answers its health check.
@@ -119,8 +143,20 @@ func NewWebToggle(t Target) *WebToggle {
 
 // Status reads `termote status --json` on the target.
 func (w *WebToggle) Status(ctx context.Context) (ServerStatus, error) {
+	return ReadStatus(ctx, w.Run, w.Target)
+}
+
+// ReadStatus reads `termote status --json --no-probe` on t: without the
+// probe of Cloudflare Access, which waits on the Internet. A Termote before
+// --no-probe refuses the flag while parsing, so it is read again without.
+// The answer counts whatever the exit code (1 when not running).
+func ReadStatus(ctx context.Context, run Runner, t Target) (ServerStatus, error) {
 	var s ServerStatus
-	out, err := w.Run(ctx, w.Target.Command("status", "--json"))
+	out, err := run(ctx, t.Command("status", "--json", "--no-probe"))
+	var ce *CommandError
+	if len(out) == 0 && errors.As(err, &ce) && strings.Contains(ce.Message, "not defined: -no-probe") {
+		out, err = run(ctx, t.Command("status", "--json"))
+	}
 	if len(out) > 0 && json.Unmarshal(out, &s) == nil {
 		return s, nil
 	}

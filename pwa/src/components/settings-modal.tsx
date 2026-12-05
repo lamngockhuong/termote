@@ -38,6 +38,7 @@ import { STUCK_MINUTES_OPTIONS } from '../utils/agent-stuck'
 import { badgeSupported } from '../utils/app-badge'
 import type { AppCommand } from '../utils/app-commands'
 import type { ServerInfo } from '../utils/app-update'
+import { isDesktop } from '../utils/desktop'
 import {
   needsHomeScreenApp,
   notificationSupport,
@@ -62,6 +63,7 @@ import {
 import { DevicesSection } from './devices-section'
 import { PlanLimitsSection } from './plan-limits-section'
 import { PromptTemplatesSection } from './prompt-templates-section'
+import { ServerSection } from './server-section'
 import { SettingsTransferSection } from './settings-transfer-section'
 import { ShortcutsSection } from './shortcuts-section'
 import { SigninsSection } from './signins-section'
@@ -1500,6 +1502,14 @@ export function SettingsModal({
     title: t('settings.group.transfer'),
     rows: <SettingsTransferSection />,
   })
+
+  if (isDesktop()) {
+    groups.push({
+      id: 'server',
+      title: t('settings.group.server'),
+      rows: <ServerSection />,
+    })
+  }
 
   if (updates) {
     groups.push({

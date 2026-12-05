@@ -154,6 +154,7 @@ Covers the desktop app and its proxy between the webview and the desktop socket.
 - Desktop notifications
 - Desktop icon badge
 - Desktop targets and web access
+- Desktop server control
 - Desktop update
 - Desktop self-update
 
