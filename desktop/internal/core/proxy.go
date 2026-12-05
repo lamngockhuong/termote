@@ -29,7 +29,8 @@ import (
 //   - /desktop/*: the app's own routes (save, sign-in, preferences, the
 //     icon's badge, the update check, starting the update of the target and
 //     the app, the target's server and start options, opening it on a
-//     phone and its password, opening a window, a page's title;
+//     phone and its password, its machines, logs and skill
+//     (tools_page.go), opening a window, a page's title;
 //     windows.go), with the token
 //     too; /desktop/offline and /desktop/retry are pages the window is sent
 //     to when the target cannot be reached, /desktop/app-old the one when
@@ -140,6 +141,10 @@ type Proxy struct {
 	// pairing code and shows the password (phone_page.go); nil answers its
 	// routes 503.
 	Phone *PhoneAPI
+	// Tools lists, adds and removes the current target's machines, reads
+	// and empties its logs and installs its skill (tools_page.go); nil
+	// answers their routes 503.
+	Tools *ToolsAPI
 	// Releases checks the target for a newer Termote (nil: never).
 	Releases *ReleaseChecker
 	// Updates holds the app's own updates of a target (nil: none).
@@ -349,6 +354,9 @@ func (p *Proxy) serveOwn(w http.ResponseWriter, r *http.Request) {
 		p.serveStartOptions(w, r)
 	case "/desktop/phone/addresses", "/desktop/phone/pair", "/desktop/password":
 		p.servePhone(w, r)
+	case "/desktop/machines", "/desktop/machines/scan", "/desktop/machines/check", "/desktop/machines/add",
+		"/desktop/machines/remove", "/desktop/machines/user-key", "/desktop/logs", "/desktop/logs/clean", "/desktop/skills":
+		p.serveTools(w, r)
 	case "/desktop/window":
 		p.serveWindow(w, r)
 	case "/desktop/window/main":

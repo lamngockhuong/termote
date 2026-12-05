@@ -25,7 +25,7 @@ import {
 import { FOCUS_RING } from './ui/button'
 import { Menu, MenuItem } from './ui/menu'
 
-const STATUS_LABEL: Record<MachineStatus, MessageKey> = {
+export const STATUS_LABEL: Record<MachineStatus, MessageKey> = {
   online: 'shell.machines.status.online',
   offline: 'shell.machines.status.offline',
   connecting: 'shell.machines.status.connecting',
@@ -34,7 +34,7 @@ const STATUS_LABEL: Record<MachineStatus, MessageKey> = {
   hostkey: 'shell.machines.status.hostkey',
 }
 
-const STATUS_DOT: Record<MachineStatus, string> = {
+export const STATUS_DOT: Record<MachineStatus, string> = {
   online: 'bg-success',
   offline: 'bg-fg-subtle',
   connecting: 'bg-warning',

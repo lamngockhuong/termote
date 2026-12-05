@@ -53,9 +53,10 @@ func herdrExeName(name string) string {
 func herdrRunnable(path string) bool { return strings.EqualFold(filepath.Ext(path), ".exe") }
 
 // openHerdrLog opens herdr's log to append to. The herdr server keeps it open
-// for as long as it runs, which outlives Termote: FILE_SHARE_DELETE lets
-// `termote logs clean` and `uninstall --purge` delete it meanwhile, which a
-// file opened by os.OpenFile would refuse.
+// for as long as it runs, which outlives Termote: FILE_SHARE_WRITE lets
+// `termote logs clean` empty it meanwhile, and FILE_SHARE_DELETE lets
+// `uninstall --purge` delete it, which a file opened by os.OpenFile would
+// refuse. FILE_APPEND_DATA alone writes at the end, also after it is emptied.
 func openHerdrLog(path string) (*os.File, error) {
 	p, err := windows.UTF16PtrFromString(path)
 	if err != nil {

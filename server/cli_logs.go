@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -15,8 +16,12 @@ import (
 
 func (c *cli) cmdLogs(args []string) error {
 	lines := defaultLogLines
+	var maxBytes int64
+	asJSON := false
 	fs := c.newFlagSet("logs")
 	fs.IntVar(&lines, "lines", defaultLogLines, "")
+	fs.Int64Var(&maxBytes, "max-bytes", 0, "")
+	fs.BoolVar(&asJSON, "json", false, "")
 	pos, err := parseArgs(fs, args)
 	if err != nil {
 		return flagErr(err)
@@ -31,17 +36,23 @@ func (c *cli) cmdLogs(args []string) error {
 			lines = n
 		}
 	}
+	if lines < 1 || maxBytes < 0 {
+		return usageError("--lines is at least 1, --max-bytes at least 0 (0: no limit)")
+	}
+	if asJSON && service != "clean" {
+		return usageError("--json goes with logs clean")
+	}
 	switch service {
 	case "server", "api":
-		return c.printLogs("termote*.log", lines, "No server logs")
+		return c.printLogs("termote*.log", lines, maxBytes, "No server logs")
 	case "all", "":
-		return c.printLogs("*.log", lines, "")
+		return c.printLogs("*.log", lines, maxBytes, "")
 	case "follow", "tail", "-f":
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 		defer stop()
 		return c.followLogs(ctx, lines, 300*time.Millisecond)
 	case "clean":
-		return c.cleanLogs()
+		return c.cleanLogs(asJSON)
 	}
 	return usageError("unknown log service: %s (use: server, all, follow, clean)", service)
 }
@@ -52,7 +63,9 @@ func (c *cli) logFiles(pattern string) []string {
 	return files
 }
 
-func (c *cli) printLogs(pattern string, lines int, emptyWarn string) error {
+// printLogs prints the last lines of each log matching pattern, at most
+// maxBytes of each (0: no limit), read from its end.
+func (c *cli) printLogs(pattern string, lines int, maxBytes int64, emptyWarn string) error {
 	files := c.logFiles(pattern)
 	if len(files) == 0 {
 		if emptyWarn != "" {
@@ -64,7 +77,7 @@ func (c *cli) printLogs(pattern string, lines int, emptyWarn string) error {
 	}
 	for _, f := range files {
 		fmt.Fprintln(c.out, c.paint(ansiBold, "=== "+strings.TrimSuffix(filepath.Base(f), ".log")+" ==="))
-		if t := tailFile(f, lines); t != "" {
+		if t := tailFileMax(f, lines, maxBytes); t != "" {
 			fmt.Fprintln(c.out, t)
 		} else {
 			fmt.Fprintln(c.out, "(empty)")
@@ -136,21 +149,51 @@ func (c *cli) followLogs(ctx context.Context, lines int, every time.Duration) er
 	}
 }
 
-func (c *cli) cleanLogs() error {
+// cleanedLog is one log of logs clean --json.
+type cleanedLog struct {
+	Name  string `json:"name"`
+	Bytes int64  `json:"bytes"`
+	Error string `json:"error,omitempty"`
+}
+
+// cleanLogs empties every log. Each is truncated, not removed: the server
+// (and a herdr it started) keeps its log open for appending, and would go on
+// writing to a removed file nobody can read. Any log it could not empty
+// fails the command.
+func (c *cli) cleanLogs(asJSON bool) error {
 	files := c.logFiles("*.log")
-	if len(files) == 0 {
-		c.infof("No logs to clean")
-		return nil
-	}
-	var total int64
+	res := struct {
+		Files []cleanedLog `json:"files"`
+		Bytes int64        `json:"bytes"`
+	}{Files: []cleanedLog{}}
+	failed := false
 	for _, f := range files {
+		l := cleanedLog{Name: filepath.Base(f)}
 		if st, err := os.Stat(f); err == nil {
-			total += st.Size()
+			l.Bytes = st.Size()
 		}
-		if err := removeFile(f); err != nil {
-			c.warnf("Could not remove %s: %v", f, err)
+		if err := os.Truncate(f, 0); err != nil && !errors.Is(err, os.ErrNotExist) {
+			l.Error, failed = err.Error(), true
+			if !asJSON {
+				c.warnf("Could not empty %s: %v", f, err)
+			}
+		} else {
+			res.Bytes += l.Bytes
 		}
+		res.Files = append(res.Files, l)
 	}
-	c.infof("Logs cleaned (was: %.1f KB)", float64(total)/1024)
+	switch {
+	case asJSON:
+		if err := writeJSON(c.out, res); err != nil {
+			return err
+		}
+	case len(files) == 0:
+		c.infof("No logs to clean")
+	default:
+		c.infof("Logs cleaned (was: %.1f KB)", float64(res.Bytes)/1024)
+	}
+	if failed {
+		return &exitError{code: 1}
+	}
 	return nil
 }

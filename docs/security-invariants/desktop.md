@@ -334,6 +334,39 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   without `--json` answers 426 `old`); the container's is dropped. The password is never logged, never kept
   after the answer, never in an argv or a file; the page asks only when the user presses "Show the password",
   and forgets it on Hide or when the section closes, and recommends pairing instead.
+- **Desktop machines, logs and skills** (`desktop/internal/core/machines.go`, `logs.go`, `skills.go`,
+  `tools_page.go`, `desktop/tools.go`, `pwa/src/utils/desktop-tools.ts`, `pwa/src/components/machines-section.tsx`,
+  `logs-section.tsx`, `skills-section.tsx`): Settings > Machines, Logs and Skills run the target's own CLI, argv
+  only, each value one argument `--flag=value` after the subcommand's fixed words. Every route needs the token and
+  the Origin checks of `/api/*`, answers `no-store`, and a POST body is one JSON object of at most 4 KB with only
+  that route's fields (`alias`, `label`, `id`, `cancel`, `agent`, `action`; unknown fields, a second value: 400).
+  Each change holds the target in the operation gate (another change: 409 `busy`) and asks in a native dialog a
+  page cannot click. The page sends an alias, a label, a machine id or an agent, never a command, a flag or a host
+  key. _Add_: the alias must match the CLI's `^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$` (never a leading `-`) before
+  the first dialog, which asks to connect before anything reaches the network; then `machine add <alias>
+  --scan-host-key --json`, every fingerprint checked against `SHA256:` and 43 base64 characters, and a second
+  dialog shows them (Cancel the default unless the user's known_hosts already hold the key). Only after its yes
+  does Go keep the alias and fingerprints itself, per target, at most 30 minutes; check and add read them from
+  there (`--host-key=` each), so a page can neither name another key nor skip the dialogs. The check
+  (`--dry-run --json`) and the add re-run the questions; only `allow-key` (no value), `allow-install` (`latest`
+  or a version) and `allow-update` (a version) are taken (else the check fails), each asked in its own dialog
+  whose words are the CLI's (one paragraph, control characters dropped, bounded), and only a yes adds its flag;
+  `--yes`, `--no-check`, `--print-key` and `--remote-exe` are never sent. A machine that takes only a password
+  is never sent a password: the app shows the user's own public key (`machine user-key --json`) with the steps
+  to add it themselves, and makes one (`--create`, no passphrase) only after a dialog that says so (Cancel the
+  default). _Remove_: the id must be one `machine status --json` lists; a dialog picks `--yes` (its key leaves
+  the machine) or `--keep-remote-key`, Cancel the default. The list shows ids, labels and status, never an
+  alias. _Logs_: `GET /desktop/logs?which=server|all&lines=50..2000` runs `logs <which> --lines=N
+  --max-bytes=262144` (each log read from its end), keeps the last 2 MiB of the answer, drops a cut first line,
+  ANSI sequences and invalid UTF-8; nothing of it is logged or written, only what the user saves through
+  Desktop save. The page reads again every 3 s only while following and visible, one read at a time, slowing
+  to 15 s while nothing changed. `POST /desktop/logs/clean` asks first, then `logs clean --json`, which empties
+  each log (truncate, never remove: the server keeps appending to its open file); any file it names as not
+  emptied fails it. _Skills_: `agent` is `claude` or `codex` and `action` `install` or `uninstall` (else 400),
+  then `skills <action> --agent=<agent>` and the status again; no dialog, since the skill goes only into a
+  directory Termote writes and marks as its own, and uninstall removes nothing else. A Termote without these
+  flags answers 426 `old`. The three groups exist only in the desktop build (`isDesktop()`); after an add or a
+  removal the sidebar's list (`use-machines.ts`) is read again at once.
 - **Desktop install** (`desktop/internal/core/install.go`, `install_page.go`, `installer/`,
   `desktop/install.go`, `desktop/main.go`): the app installs Termote on a target whose offline state is
   `Missing` by running the release installer it carries, never one fetched: `installer/install.sh` and

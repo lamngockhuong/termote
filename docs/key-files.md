@@ -105,6 +105,14 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `desktop/internal/core/server_page.go`            | Desktop: `/desktop/server*` routes, offline Start, its page    |
 | `desktop/internal/core/userpath.go`               | Desktop: the user's shell PATH read before the first start     |
 | `pwa/src/components/server-section.tsx`           | Settings > Termote on this computer (desktop app only)         |
+| `desktop/internal/core/machines.go`               | Desktop: add and remove machines through the target's CLI      |
+| `desktop/internal/core/logs.go`                   | Desktop: the target's logs read from their end, emptied        |
+| `desktop/internal/core/skills.go`                 | Desktop: the orchestrator skill installed per agent            |
+| `desktop/internal/core/tools_page.go`             | Desktop: `/desktop/machines*`, `/logs*`, `/skills` routes      |
+| `pwa/src/components/machines-section.tsx`         | Settings > Machines: the add, step by step (desktop only)      |
+| `pwa/src/components/logs-section.tsx`             | Settings > Logs: read, follow, save, empty (desktop only)      |
+| `pwa/src/components/skills-section.tsx`           | Settings > Skills: install for Claude Code, Codex (desktop)    |
+| `server/cli_machine_consent.go`                   | `machine add` without a terminal: scan, pinned key, user-key   |
 | `desktop/internal/core/transport.go`              | Desktop: the `termote desktop-link` process and its yamux      |
 | `desktop/internal/core/streams.go`                | Desktop: the terminal over Wails Streams                       |
 | `scripts/package-desktop.sh`                      | Desktop: build and package one platform as a release ships it  |

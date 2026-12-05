@@ -106,7 +106,28 @@ Part of the [security invariants](README.md): other Termote servers reached over
   never empties it) and drops the host key (`forgetMachineHost`: `ssh-keygen -R`, then the `@revoked` lines
   it keeps, the file rewritten from a whole copy), as a failed `add` does for the lines it copied or learnt. The running
   server is told over the local socket only (`machines/reload`). `uninstall --purge` removes the store
-  and key with the config dir; the lines on the machines stay
+  and key with the config dir; the lines on the machines stay. Without a terminal
+  (`server/cli_machine_consent.go`, what the desktop app runs): `add <alias> --scan-host-key [--json]` takes no
+  other flag and runs the user's ssh once with every way to authenticate off (`BatchMode`,
+  `StrictHostKeyChecking=accept-new`, publickey, password, keyboard-interactive, GSSAPI and hostbased off), the
+  hardening above and `HostKeyAlias=termote-scan` into an empty known_hosts of its own (a dir of its own, 0700,
+  `os.MkdirTemp`, removed after; `GlobalKnownHostsFile` and `UserKnownHostsFile` both point there), so it never logs in and writes
+  nothing of Termote's; one connection only, since OpenSSH 9.8+ penalises an address that connects without
+  authenticating. It prints the key's type and `SHA256:` fingerprint, whether the user's own known_hosts already
+  hold it, and refuses a key they mark `@revoked`. `--host-key=<SHA256:43 base64>` (repeatable, checked by
+  `fingerprintRe`) pins the add: the key the machine offers is read again and must be one of them, else nothing is
+  written (`errHostKeyChanged`); every later ssh of that add (`sshPinnedUserArgv`, the service's own included)
+  uses `BatchMode`, `StrictHostKeyChecking=yes` and a known_hosts holding only that key, under `termote-<id>`, which
+  is the only name written to Termote's known_hosts. A pinned add never asks: `--yes`, `--print-key`, `--no-check`,
+  `--remote-exe` are refused with it (a Windows machine is added at a terminal), and each question takes its own
+  flag: `--allow-key` (the key's line), `--allow-install=<version|latest>`, `--allow-update=<version>` (`versionRe`);
+  a question reached without its flag, or with another version (the machine changed since it was checked), stops
+  the add before that step. `--dry-run --json` with `--host-key` pins the same way, logs in with the user's key and
+  asks whereami, then prints `{hostKey, login, version, os, questions[{flag, value, text}], message}` and writes
+  nothing (`login:false` for a refused login, never a password prompt). `machine user-key [--create] [--json]`
+  prints the user's own public key (`~/.ssh/id_ed25519.pub`, then `id_ecdsa`, `id_rsa`), never a private one;
+  `--create` runs `ssh-keygen -q -t ed25519 -N "" -f ~/.ssh/id_ed25519` only when no key is found and that path
+  is free (a private key without its `.pub` is refused, never overwritten)
 - **Machine transport** (`server/machine_link.go`, `server/machine_conn.go`, `server/machine_serve.go`,
   `server/machine_proc_*.go`): the server reads `machines.json` only with a saved config (never in the
   container). Each machine gets one master `ssh -M -N -S <ctl> -o ControlPersist=no` (Unix) at

@@ -125,6 +125,18 @@ Settings > Open on your phone (`pwa/src/components/phone-section.tsx`) lists whe
 password (`show-password --json`) each need the app's own session to be a full device and a native dialog;
 the app draws the QR code itself (`rsc.io/qr`).
 
+Settings > Machines, Logs and Skills (`pwa/src/components/machines-section.tsx`, `logs-section.tsx`,
+`skills-section.tsx`; routes in `internal/core/tools_page.go`) run the target's CLI too. Adding a machine asks
+before it connects, then `machine add <alias> --scan-host-key --json` reads its host key with the user's ssh,
+which a second dialog shows; Go keeps the accepted fingerprints itself and passes them as `--host-key=` to the
+check (`--dry-run --json`) and the add, which asks each question in a dialog of its own and agrees with its flag
+(`--allow-key`, `--allow-install=<v>`, `--allow-update=<v>`), never `--yes` (`internal/core/machines.go`). A
+machine that takes only a password gets the user's own public key (`machine user-key --json`, `--create` after a
+dialog) with the steps to add it; the app never types an SSH password. Windows machines, `--remote-exe` and
+`--print-key` stay in a terminal. Logs reads `logs <server|all> --lines=N --max-bytes=262144` and empties them
+with `logs clean --json` after a dialog (`internal/core/logs.go`); Skills runs `skills status --json` and
+`skills install|uninstall --agent=<claude|codex>` (`internal/core/skills.go`).
+
 ## Layout
 
 | Path                              | What                                                                                                     |
@@ -145,11 +157,16 @@ the app draws the QR code itself (`rsc.io/qr`).
 | `internal/core/notify.go`         | The server's event feed turned into native notifications                                                 |
 | `internal/core/targets*.go`       | This computer and WSL distros                                                                            |
 | `internal/core/webtoggle.go`      | Web access on or off through `termote restart --web[=false]`                                             |
-| `internal/core/opgate.go`         | One change of a target at a time: web access, updates, server actions                                    |
+| `internal/core/opgate.go`         | One change of a target at a time: web access, updates, server actions, machines, logs, skills            |
 | `internal/core/server_control.go` | Start, stop, restart and the status read (`server_page.go`: its routes and pages)                        |
 | `internal/core/userpath.go`       | The user's shell `PATH`, read before the first `termote start`                                           |
 | `internal/core/install.go`        | Installing Termote with the installer the app carries (`installer/`; `install_page.go`: routes, page)    |
 | `internal/core/phone.go`          | Open on your phone: addresses, pairing codes and their QR codes, the password (`phone_page.go`: routes)  |
+| `internal/core/machines.go`       | Machines: the add step by step with its dialogs, the removal, the user's public key                      |
+| `internal/core/logs.go`           | Logs: their end read with the target's CLI, emptied after a dialog                                       |
+| `internal/core/skills.go`         | Skills: the orchestrator skill's status, installed or removed per agent                                  |
+| `internal/core/tools_page.go`     | The routes of Machines, Logs and Skills                                                                  |
+| `tools.go`                        | Their native dialogs and the operation gate                                                              |
 | `server.go`                       | Server control's native dialogs and what the window shows after an action                                |
 | `install.go`                      | The install's dialog, then the new install's first start                                                 |
 | `build/`                          | The app icon, macOS `Info.plist` and `icons.icns` (bundle id `app.ohnice.termote`), Linux `.desktop`     |

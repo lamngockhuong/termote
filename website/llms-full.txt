@@ -781,6 +781,27 @@ Both need the app to be signed in with full access: a view-only app cannot make 
 
 In **Settings → Devices**, a code made in the app shows **Open on your phone** in place of its link: the app reaches Termote by a name no other device opens.
 
+## Machines, logs and skills
+
+[Section titled “Machines, logs and skills”](#machines-logs-and-skills)
+
+Three more groups of **Settings** exist only in the app, each run with the target’s own CLI.
+
+**Machines** lists the [machines](/usage/machines/) this Termote reaches and their status, and adds or removes one. **Add a machine** takes a `Host` of your `~/.ssh/config` or a host name, then goes step by step, each step in a dialog of the app that a page cannot answer:
+
+1. **Connect**: nothing reaches the network before you say yes. Your own ssh (your config, a jump host too) reads the host key the machine offers, without logging in (`termote machine add <alias> --scan-host-key --json`).
+2. **The host key**: the dialog shows its fingerprint. Compare it with the machine’s own (`ssh-keygen -lf` on the matching `/etc/ssh/ssh_host_*_key.pub` there) unless your ssh already trusts it. Termote then trusts only that key for the machine: one that offers another key is refused.
+3. **The check**: your ssh logs in with your key and asks Termote there where it lives (`--dry-run --json`). The section shows what was found and the questions the add will ask.
+4. **Add it**: each question (install Termote there, update it, put Termote’s key on it) gets a dialog of its own, and only a yes agrees to it. If the machine changed since the check, the add stops and asks you to check it again.
+
+A machine that takes only a password: the app never types an SSH password. **Show my public key** shows your own key (`termote machine user-key --json`), with a command that adds it to `~/.ssh/authorized_keys` there (on Windows OpenSSH, `%USERPROFILE%\.ssh\authorized_keys`, or `C:\ProgramData\ssh\administrators_authorized_keys` for an administrator). Log in there with the password as usual, add it, then press **Try again**. With no key yet, **Make a key** creates `~/.ssh/id_ed25519` after a dialog: it has no passphrase, so make one yourself with `ssh-keygen` if you want one. A Windows machine (`--remote-exe`, `--print-key`) is still added in a terminal.
+
+**Remove** asks whether Termote’s key leaves the machine too (`termote machine remove --yes`) or stays there (`--keep-remote-key`). The sidebar shows the change at once.
+
+**Logs** shows the end of the server log (or all logs), 200 to 2000 lines, at most 256 KB of each file. **Follow** reads them again every 3 seconds while the window shows, and less often (up to 15 seconds) while nothing changes. **Save as a file** uses the save dialog; **Empty the logs** asks first, then empties them (`termote logs clean`), while the server keeps writing to them. The logs stay in the app unless you save them.
+
+**Skills** installs, updates or removes the [orchestrator skill](/usage/orchestrator/) for Claude Code and Codex (`termote skills install --agent=claude`, …). An agent not set up on the computer cannot get it, and a folder of the skill’s name that Termote did not write is left alone.
+
 ## The Termote menu
 
 [Section titled “The Termote menu”](#the-termote-menu)
@@ -3251,6 +3272,21 @@ It then connects the way the server will (Termote’s key, no prompts) and saves
 
 Import the machines Herdr knows with `termote machine import --herdr`: it asks about each one, then runs `add` for it.
 
+### Without a terminal
+
+[Section titled “Without a terminal”](#without-a-terminal)
+
+The [desktop app](/installation/desktop/#machines-logs-and-skills) adds a machine with these, and so can a script that wants to see every question before anything changes:
+
+```bash
+termote machine add pi --scan-host-key --json      # the host key it offers; logs in nowhere, writes nothing
+termote machine add pi --host-key=SHA256:... --dry-run --json   # logs in, lists the questions; writes nothing
+termote machine add pi --host-key=SHA256:... --allow-install=2.40.0 --allow-key
+termote machine user-key [--create] [--json]       # your own public key, for a machine that takes a password
+```
+
+With `--host-key`, the key the machine offers must be that one (it is read again), every ssh of the add runs without a prompt, and nothing is asked: each question needs its own flag (`--allow-key`, `--allow-install=<version>`, `--allow-update=<version>`, as `--dry-run` names them). A question reached without its flag, or with another version, stops the add. `--yes` is refused with it. Your key must already log in: `machine user-key` prints it (or makes one, without a passphrase, with `--create`) to add to `~/.ssh/authorized_keys` there.
+
 ## Use a machine
 
 [Section titled “Use a machine”](#use-a-machine)
@@ -3293,7 +3329,7 @@ After a failure the server waits before trying again (5 seconds, doubling up to 
 termote machine remove pi               # by label or id
 ```
 
-It forgets the machine and its host key, and asks whether to remove Termote’s key line from that computer too (over your SSH login). `termote uninstall --purge` removes the machine list and Termote’s key from this computer; the key lines on the other computers stay until you remove them.
+It forgets the machine and its host key, and asks whether to remove Termote’s key line from that computer too (over your SSH login); `--yes` removes it, `--keep-remote-key` leaves it there, without asking. `termote uninstall --purge` removes the machine list and Termote’s key from this computer; the key lines on the other computers stay until you remove them.
 
 ## A Windows machine
 
