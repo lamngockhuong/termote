@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // testBundle makes dir/Termote.app, ad-hoc signed, at version short.
@@ -79,11 +80,12 @@ func TestSelfSwapDarwinLocate(t *testing.T) {
 	d := darwinSwap{}
 	app := testBundle(t, t.TempDir(), bundleID, "2.39.0")
 	exe := filepath.Join(app, "Contents", "MacOS", "termote-desktop")
+	darwinSwapEnabled = false
+	t.Cleanup(func() { darwinSwapEnabled = true })
 	if _, err := d.locate(exe); err == nil || !strings.Contains(err.Error(), "macOS yet") {
 		t.Fatalf("off: %v", err)
 	}
 	darwinSwapEnabled = true
-	t.Cleanup(func() { darwinSwapEnabled = false })
 	if cur, err := d.locate(exe); err != nil || cur != app {
 		t.Fatal(cur, err)
 	}
@@ -122,5 +124,37 @@ func TestSelfSwapDarwinBundleSwap(t *testing.T) {
 	}
 	if plistValue(app, "CFBundleShortVersionString") != "2.39.0" || plistValue(app+".failed", "CFBundleShortVersionString") != "2.40.0" {
 		t.Fatal("not put back")
+	}
+}
+
+// The copy open started is found, and ended, by its nonce alone.
+func TestSelfSwapDarwinNonceProcs(t *testing.T) {
+	d := darwinSwap{}
+	nonce, other := newNonce(), newNonce()
+	cmd := exec.Command("/bin/sh", "-c", "sleep 60; :", "sh", nonceFlag+nonce)
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = cmd.Process.Kill(); _ = cmd.Wait() })
+	if !d.running(nonce) {
+		t.Fatal("not found by its nonce")
+	}
+	if d.running(other) {
+		t.Fatal("found by another nonce")
+	}
+	d.kill(other)
+	if !d.running(nonce) {
+		t.Fatal("ended by another nonce")
+	}
+	exited := make(chan error, 1)
+	go func() { exited <- cmd.Wait() }()
+	d.kill(nonce)
+	select {
+	case <-exited:
+	case <-time.After(10 * time.Second):
+		t.Fatal("not ended")
+	}
+	if d.running(nonce) {
+		t.Fatal("still found")
 	}
 }

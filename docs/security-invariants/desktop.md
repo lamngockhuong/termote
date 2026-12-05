@@ -481,9 +481,9 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   AppImage keeps its name); Windows only for an exe named `termote-desktop.exe` (WebView2 keeps the app's
   data under that name) in a folder the user can write, and not while Smart App Control is on or
   evaluating (the zip's one exe extracted with no `..`, absolute or backslash path, its size bounded);
-  macOS off (`darwinSwapEnabled`) until the whole update was tried on a real Mac, and then only outside App
-  Translocation, in a writable folder, with the same bundle id and the new bundle's version, `codesign
-  --verify` and `ditto`; elsewhere the app only says a newer version exists. The running copy is renamed to
+  macOS only outside App Translocation, in a writable folder, with the same bundle id and the new bundle's
+  version, `codesign --verify` and `ditto` (tried on a Mac with the release's bundles, in `/Applications`
+  too; `darwinSwapEnabled` stays as the switch); elsewhere the app only says a newer version exists. The running copy is renamed to
   `<it>.old` and the new one, prepared beside it in a `.termote-desktop-update-*` directory, takes its name; a
   failed second rename puts the old one back at once. Every running copy holds `running.lock` shared
   (flock, `LockFileEx` on Windows); an update needs `self-update.lock` and `running.lock` exclusively
@@ -493,7 +493,9 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   dir; the new copy gets the nonce (`TERMOTE_DESKTOP_UPDATE_NONCE`, on macOS `--termote-update-nonce=`) and
   once its main window exists creates `update-<nonce>.result` with `ok`; the old copy, after 180 s or when
   the new one exits, creates it with `abandoned`, renames the new copy to `<it>.failed`, puts itself back and
-  starts again, after killing a new copy that still runs (hung), so the two never share the data. The result
+  starts again, after killing a new copy that still runs (hung), so the two never share the data. On macOS,
+  where `open -n` gives no process, that copy is found by the nonce on its command line (`pgrep`/`pkill -f`,
+  this user's processes only; the nonce is hex), which also tells the old copy that it ended early. The result
   file is created with `O_EXCL`: whichever side creates it decides, never both. A marker whose path is not
   this copy's is never acted on, and kept (that copy may be handing over) unless its deadline passed and
   its path no longer exists; the new copy removes the nonce's variable once read. A new copy that finds

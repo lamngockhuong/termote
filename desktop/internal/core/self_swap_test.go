@@ -763,3 +763,89 @@ func TestNewSelfInstaller(t *testing.T) {
 		t.Fatalf("%+v", s)
 	}
 }
+
+// nonceSwap is an OS whose launch gives no process, its copies found by
+// nonce: alive says which runs.
+type nonceSwap struct {
+	*fakeSwap
+	mu     sync.Mutex
+	alive  map[string]bool
+	killed []string
+}
+
+func (n *nonceSwap) running(nonce string) bool {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	return n.alive[nonce]
+}
+
+func (n *nonceSwap) kill(nonce string) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	n.killed = append(n.killed, nonce)
+	delete(n.alive, nonce)
+}
+
+func (n *nonceSwap) set(nonce string, on bool) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	n.alive[nonce] = on
+}
+
+// Without a process, a new copy that ends early is seen by its nonce: the
+// old version comes back long before the wait runs out.
+func TestSelfSwapNonceExitsEarly(t *testing.T) {
+	old := nonceWatchPoll
+	nonceWatchPoll = 10 * time.Millisecond
+	t.Cleanup(func() { nonceWatchPoll = old })
+	h := newSwapHarness(t)
+	ns := &nonceSwap{fakeSwap: h.plat, alive: map[string]bool{}}
+	h.inst.plat = ns
+	ho := h.apply()
+	h.inst.wait = time.Minute
+	h.plat.onLaunch = func(path, nonce string) (*os.Process, error) {
+		if nonce != "" {
+			ns.set(nonce, true)
+			go func() {
+				time.Sleep(100 * time.Millisecond)
+				ns.set(nonce, false)
+			}()
+		}
+		return nil, nil
+	}
+	start := time.Now()
+	ho.Run()
+	if time.Since(start) > 10*time.Second {
+		t.Fatalf("waited %s", time.Since(start))
+	}
+	if h.read(h.cur) != oldApp || readResult(h.dir, ho.marker.Nonce) != resultAbandoned {
+		t.Fatalf("%q %q", h.read(h.cur), readResult(h.dir, ho.marker.Nonce))
+	}
+}
+
+// A new copy that never says it came up is ended, by its nonce, before
+// the old version starts again: the two never run side by side.
+func TestSelfSwapNonceHungKilled(t *testing.T) {
+	old := nonceWatchPoll
+	nonceWatchPoll = 10 * time.Millisecond
+	t.Cleanup(func() { nonceWatchPoll = old })
+	h := newSwapHarness(t)
+	ns := &nonceSwap{fakeSwap: h.plat, alive: map[string]bool{}}
+	h.inst.plat = ns
+	ho := h.apply()
+	h.plat.onLaunch = func(path, nonce string) (*os.Process, error) {
+		if nonce != "" {
+			ns.set(nonce, true)
+		} else if ns.running(ho.marker.Nonce) {
+			t.Error("the old version started while the new one runs")
+		}
+		return nil, nil
+	}
+	ho.Run()
+	if h.read(h.cur) != oldApp || len(ns.killed) != 1 || ns.killed[0] != ho.marker.Nonce {
+		t.Fatalf("%q killed %v", h.read(h.cur), ns.killed)
+	}
+	if s := h.plat.starts(); len(s) != 2 || s[1] != "" {
+		t.Fatalf("starts %v", s)
+	}
+}
