@@ -200,6 +200,37 @@ export function TaskRow({
           </span>
         )}
       </div>
+      {hasMenu && (
+        // With a mouse only (no hover on a touch screen, where a long press
+        // opens it); shown on the row's hover or focus, and while open. Its
+        // place stays reserved, before the actions, so Run keeps the row's
+        // end and nothing moves on hover
+        <span className="hidden [@media(hover:hover)]:flex">
+          <IconButton
+            ref={dotsRef}
+            size="sm"
+            aria-label={t('tasks.menu', { name: item.name })}
+            aria-haspopup="menu"
+            aria-expanded={!!menu}
+            className={
+              menu
+                ? ''
+                : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100'
+            }
+            onPointerDown={() => {
+              openAtPress.current = !!menu
+            }}
+            onClick={(e) => {
+              const wasOpen = e.detail === 0 ? !!menu : openAtPress.current
+              openAtPress.current = false
+              if (wasOpen) setMenu(null)
+              else open(null, e.detail === 0)
+            }}
+          >
+            <Ellipsis size={15} aria-hidden="true" />
+          </IconButton>
+        </span>
+      )}
       {run && run.state !== 'gone' && run.state !== 'unknown' && (
         <IconButton
           size="sm"
@@ -231,35 +262,6 @@ export function TaskRow({
         <Play size={14} aria-hidden="true" />
         {t('tasks.run')}
       </Button>
-      {hasMenu && (
-        // With a mouse only (no hover on a touch screen, where a long press
-        // opens it); shown on the row's hover or focus, and while open
-        <span className="hidden [@media(hover:hover)]:flex">
-          <IconButton
-            ref={dotsRef}
-            size="sm"
-            aria-label={t('tasks.menu', { name: item.name })}
-            aria-haspopup="menu"
-            aria-expanded={!!menu}
-            className={
-              menu
-                ? ''
-                : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100'
-            }
-            onPointerDown={() => {
-              openAtPress.current = !!menu
-            }}
-            onClick={(e) => {
-              const wasOpen = e.detail === 0 ? !!menu : openAtPress.current
-              openAtPress.current = false
-              if (wasOpen) setMenu(null)
-              else open(null, e.detail === 0)
-            }}
-          >
-            <Ellipsis size={15} aria-hidden="true" />
-          </IconButton>
-        </span>
-      )}
       {menu && (
         <Menu
           label={t('tasks.menu', { name: item.name })}
