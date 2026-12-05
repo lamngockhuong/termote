@@ -973,7 +973,9 @@ can publish a release on GitHub decides which one is newest. It then unpacks it 
 `versions/<v>`, switches the `current` pointer atomically, restarts the service and waits for
 health to report the new version. It refuses in a git checkout, for a binary not installed
 by the installer, and when the service runs another binary (registered from a checkout with
-`./scripts/termote.sh start`: run `termote start` from the install first); the saved config and service registration are untouched, and only the
+`./scripts/termote.sh start`, or on Windows by another install: every install of a Windows user
+shares the one Scheduled Task named `Termote`, whose launcher names the binary it runs; run
+`termote start` from the install first); the saved config and service registration are untouched, and only the
 current and previous version are kept on disk.
 
 ### Updating the terminal backend

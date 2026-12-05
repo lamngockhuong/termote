@@ -149,7 +149,9 @@ func newTestCLI(t *testing.T, goos string) *testCLI {
 		herdrRunning: func() bool { return false },
 		pid:          os.Getpid(),
 	}
-	tc.env = map[string]string{"PATH": "/usr/bin:/bin"}
+	// SystemRoot is a temp dir: the scheduled task supervisor reads the
+	// task file under it, never the real task's on a Windows test run.
+	tc.env = map[string]string{"PATH": "/usr/bin:/bin", "SystemRoot": filepath.Join(root, "windows")}
 	tc.cli.getenv = func(k string) string { return tc.env[k] }
 	tc.cli.terminate = func(pid int, _ time.Duration) error {
 		tc.killed = append(tc.killed, pid)

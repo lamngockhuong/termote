@@ -228,6 +228,16 @@ Part of the [security invariants](README.md): Homebrew, release integrity, the w
   `lockStateFile`) after its refusals and before it asks GitHub, held until it exits, so a second `update`
   refuses with "an update is already running" instead of switching `current` under the first one's
   rollback. Releases before this one take no lock: an update racing one of theirs is not stopped.
+  Before the lock, `update` refuses when the registered service runs another binary than this install's
+  `current` one (`exeRegistrar`): systemd's `ExecStart`, launchd's `ProgramArguments`, and on Windows the
+  binary named in the launcher the `Termote` task's action runs (`taskSupervisor.RegisteredExe`,
+  `server/cli_service_schtasks.go`). Every install of a Windows user shares that one task name, so without
+  it an `update` from a second install restarted the first one's task. The task is only read: its file
+  under `%SystemRoot%\System32\Tasks` (UTF-16, readable by the user who registered it), else
+  `schtasks /Query /XML`, whose output is in the console's code page and is trusted only as valid UTF-8.
+  An unreadable task skips the check, as a missing unit or plist does. Paths compare as one file
+  (`os.SameFile`), and on Windows also case-insensitively. Tests read a task file under a temporary
+  `SystemRoot` and a fake `schtasks`, never the real task.
 - **Desktop app release** (`.github/workflows/desktop.yml`, `scripts/package-desktop.sh`): the desktop
   app (`desktop/`) is built and packaged by a called workflow that gets no secret (its callers pass no
   `secrets:`), names no environment and reads only (`contents: read`), so cgo and the Wails dependency
