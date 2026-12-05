@@ -231,16 +231,16 @@ func TestSpawnInstaller(t *testing.T) {
 }
 
 func TestInstallConfirmText(t *testing.T) {
-	if s := installConfirmText(NativeTarget(""), "windows"); !strings.Contains(s, "install.ps1") || !strings.Contains(s, `%LOCALAPPDATA%\termote`) {
+	if s := installConfirmText("en", NativeTarget(""), "windows"); !strings.Contains(s, "install.ps1") || !strings.Contains(s, `%LOCALAPPDATA%\termote`) {
 		t.Fatal(s)
 	}
-	for _, s := range []string{installConfirmText(WSLTarget("Ubuntu"), "windows"), installConfirmText(NativeTarget(""), "darwin")} {
+	for _, s := range []string{installConfirmText("en", WSLTarget("Ubuntu"), "windows"), installConfirmText("en", NativeTarget(""), "darwin")} {
 		if !strings.Contains(s, "install.sh") || !strings.Contains(s, "~/.local/share/termote") || !strings.Contains(s, "without a web port") {
 			t.Fatal(s)
 		}
 	}
-	if !strings.HasPrefix(InstallConfirmText(WSLTarget("Ubuntu")), "Install Termote on WSL: Ubuntu?") {
-		t.Fatal(InstallConfirmText(WSLTarget("Ubuntu")))
+	if !strings.HasPrefix(InstallConfirmText("en", WSLTarget("Ubuntu")), "Install Termote on WSL: Ubuntu?") {
+		t.Fatal(InstallConfirmText("en", WSLTarget("Ubuntu")))
 	}
 }
 

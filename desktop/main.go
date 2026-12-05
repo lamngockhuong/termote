@@ -146,6 +146,11 @@ type desktop struct {
 	webItem     *application.MenuItem
 	versionItem *application.MenuItem
 	targetItems map[string]*application.MenuItem
+	// targetMenu, reloadItem and quitItem take the page's language again
+	// with the items above (relabelMenu); nil when the menu has none.
+	targetMenu *application.MenuItem
+	reloadItem *application.MenuItem
+	quitItem   *application.MenuItem
 
 	// wins are the app's windows (windows.go); trayMode: the menu is on a
 	// tray icon.
@@ -168,6 +173,7 @@ func (d *desktop) run(files fs.FS) {
 		go d.refresh()
 	}
 	d.proxy.Offline = d.offlineInfo
+	d.proxy.Prefs.OnLocale = func() { go d.relabelMenu() }
 	d.gate = core.NewOpGate()
 	d.servers = core.NewServerControl()
 	d.proxy.ServerInfo, d.proxy.ServerAction = d.serverInfo, d.serverAction
@@ -349,8 +355,8 @@ func (d *desktop) useBackend(b *core.Backend, reload bool) *core.Backend {
 // and from the menu.
 func (d *desktop) pickTarget(first bool) {
 	dlg := d.app.Dialog.Question().
-		SetTitle("Choose a Termote").
-		SetMessage("Which Termote should the app open? The choice is kept; change it later in the Termote menu (the tray icon on Windows and Linux).")
+		SetTitle(d.tr("pick.title")).
+		SetMessage(d.tr("pick.message"))
 	for _, t := range d.targets {
 		dlg.AddButton(t.Label).OnClick(func() {
 			// Off the main thread: changing the target waits for the
@@ -429,7 +435,7 @@ func (d *desktop) refresh() bool {
 	// The title is the page's (windows.go); the server's version is in the
 	// menu only.
 	if version != "" {
-		d.versionItem.SetLabel("Server version " + version)
+		d.versionItem.SetLabel(d.tr("menu.version", version))
 		d.updateMenu()
 	}
 	d.wins.setOffline(false)
@@ -530,9 +536,9 @@ func (d *desktop) startUpdate(ctx context.Context, req core.UpdateRequest) (core
 	if req.Task {
 		step = core.StepTask
 	}
-	dlg := d.app.Dialog.Question().SetTitle("Update Termote").SetMessage(core.SelfConfirmText(t.Label, appVersion, from, opts))
+	dlg := d.app.Dialog.Question().SetTitle(d.tr("update.title")).SetMessage(core.SelfConfirmText(d.lang(), t.Label, appVersion, from, opts))
 	if opts.Both {
-		dlg.AddButton("Update server and app").OnClick(func() {
+		dlg.AddButton(d.tr("update.yesBoth")).OnClick(func() {
 			// A click of a dialog nobody waits for any more does nothing.
 			if !d.self.AnswerRun(id, core.ChoiceBoth, step) || step != core.StepUpdater {
 				return
@@ -545,9 +551,9 @@ func (d *desktop) startUpdate(ctx context.Context, req core.UpdateRequest) (core
 		})
 	}
 	if opts.AppOnly {
-		dlg.AddButton("App only").OnClick(func() { d.self.AnswerRun(id, core.ChoiceApp, "") })
+		dlg.AddButton(d.tr("update.yesAppOnly")).OnClick(func() { d.self.AnswerRun(id, core.ChoiceApp, "") })
 	}
-	no := dlg.AddButton("Cancel")
+	no := dlg.AddButton(d.tr("cancel"))
 	no.OnClick(func() { d.self.AnswerRun(id, "", "") })
 	dlg.SetDefaultButton(no).SetCancelButton(no)
 	dlg.Show()
@@ -567,9 +573,9 @@ func (d *desktop) startServerUpdate(ctx context.Context, t core.Target, from str
 	d.self.Clear()
 	if task {
 		answer := make(chan bool, 1)
-		dlg := d.app.Dialog.Question().SetTitle("Update Termote").SetMessage(core.UpdateConfirmText(t.Label, from, homebrew))
-		yes := dlg.AddButton("Update")
-		no := dlg.AddButton("Cancel")
+		dlg := d.app.Dialog.Question().SetTitle(d.tr("update.title")).SetMessage(core.UpdateConfirmText(d.lang(), t.Label, from, homebrew))
+		yes := dlg.AddButton(d.tr("update.yes"))
+		no := dlg.AddButton(d.tr("cancel"))
 		dlg.SetDefaultButton(no).SetCancelButton(no)
 		yes.OnClick(func() { answer <- true })
 		no.OnClick(func() { answer <- false })
@@ -586,9 +592,9 @@ func (d *desktop) startServerUpdate(ctx context.Context, t core.Target, from str
 	if !d.updater.Begin(t, from) {
 		return core.UpdateAnswer{}, false
 	}
-	dlg := d.app.Dialog.Question().SetTitle("Update Termote").SetMessage(core.UpdateConfirmText(t.Label, from, homebrew))
-	yes := dlg.AddButton("Update")
-	no := dlg.AddButton("Cancel")
+	dlg := d.app.Dialog.Question().SetTitle(d.tr("update.title")).SetMessage(core.UpdateConfirmText(d.lang(), t.Label, from, homebrew))
+	yes := dlg.AddButton(d.tr("update.yes"))
+	no := dlg.AddButton(d.tr("cancel"))
 	dlg.SetDefaultButton(no).SetCancelButton(no)
 	yes.OnClick(func() { d.updater.Start(t, homebrew) })
 	no.OnClick(func() { d.updater.Cancel(t) })
@@ -623,9 +629,9 @@ func (d *desktop) startAppUpdate(ctx context.Context) bool {
 		return false
 	}
 	id := d.self.Asking()
-	dlg := d.app.Dialog.Question().SetTitle("Update the app").SetMessage(core.SelfConfirmText(t.Label, appVersion, v, opts))
-	dlg.AddButton("App only").OnClick(func() { d.self.AnswerRun(id, core.ChoiceApp, "") })
-	no := dlg.AddButton("Cancel")
+	dlg := d.app.Dialog.Question().SetTitle(d.tr("update.titleApp")).SetMessage(core.SelfConfirmText(d.lang(), t.Label, appVersion, v, opts))
+	dlg.AddButton(d.tr("update.yesAppOnly")).OnClick(func() { d.self.AnswerRun(id, core.ChoiceApp, "") })
+	no := dlg.AddButton(d.tr("cancel"))
 	no.OnClick(func() { d.self.AnswerRun(id, "", "") })
 	dlg.SetDefaultButton(no).SetCancelButton(no)
 	dlg.Show()
@@ -716,9 +722,9 @@ const brewAnswerWait = 10 * time.Minute
 // Homebrew's, which the first dialog did not name.
 func (d *desktop) confirmBrew(t core.Target) bool {
 	answer := make(chan bool, 1)
-	dlg := d.app.Dialog.Question().SetTitle("Update with Homebrew").SetMessage(core.BrewConfirmText(t.Label))
-	yes := dlg.AddButton("Update with Homebrew")
-	no := dlg.AddButton("Cancel")
+	dlg := d.app.Dialog.Question().SetTitle(d.tr("update.brewTitle")).SetMessage(core.BrewConfirmText(d.lang(), t.Label))
+	yes := dlg.AddButton(d.tr("update.brewYes"))
+	no := dlg.AddButton(d.tr("cancel"))
 	dlg.SetDefaultButton(no).SetCancelButton(no)
 	yes.OnClick(func() { answer <- true })
 	no.OnClick(func() { answer <- false })
@@ -811,7 +817,7 @@ func (d *desktop) toggleWeb() {
 	// unanswered lets go after askWait.
 	hold, err := d.gate.Hold(b.Target.ID, core.OpWeb, askWait)
 	if err != nil {
-		d.app.Dialog.Error().SetTitle("Web access").SetMessage(err.Error()).Show()
+		d.app.Dialog.Error().SetTitle(d.tr("web.title")).SetMessage(err.Error()).Show()
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
@@ -824,13 +830,13 @@ func (d *desktop) toggleWeb() {
 	if err != nil || !s.Running {
 		release()
 		d.refreshWeb(context.Background())
-		d.app.Dialog.Error().SetTitle("Web access").SetMessage("The Termote server is not running.").Show()
+		d.app.Dialog.Error().SetTitle(d.tr("web.title")).SetMessage(d.tr("web.notRunning")).Show()
 		return
 	}
 	on := !s.Web
-	dlg := d.app.Dialog.Question().SetTitle("Web access").SetMessage(core.WebConfirmText(s, on))
-	yes := dlg.AddButton(map[bool]string{true: "Turn on", false: "Turn off"}[on])
-	no := dlg.AddButton("Cancel")
+	dlg := d.app.Dialog.Question().SetTitle(d.tr("web.title")).SetMessage(core.WebConfirmText(d.lang(), s, on))
+	yes := dlg.AddButton(d.tr(map[bool]string{true: "web.yes.on", false: "web.yes.off"}[on]))
+	no := dlg.AddButton(d.tr("cancel"))
 	dlg.SetDefaultButton(no).SetCancelButton(no)
 	no.OnClick(func() {
 		release()
@@ -843,7 +849,7 @@ func (d *desktop) toggleWeb() {
 			err := toggle.Set(ctx, on)
 			d.refreshWeb(context.Background())
 			if err != nil {
-				d.app.Dialog.Error().SetTitle("Web access").SetMessage(err.Error()).Show()
+				d.app.Dialog.Error().SetTitle(d.tr("web.title")).SetMessage(err.Error()).Show()
 			}
 		}()
 	})
@@ -922,7 +928,8 @@ func (d *desktop) menu(tray bool) *application.Menu {
 	}
 	if len(d.targets) > 1 {
 		d.targetItems = map[string]*application.MenuItem{}
-		sub := t.AddSubmenu("Target")
+		sub := t.AddSubmenu(d.tr("menu.target"))
+		d.targetMenu = t.FindByLabel(d.tr("menu.target"))
 		for _, tg := range d.targets {
 			d.targetItems[tg.ID] = sub.AddRadio(tg.Label, false).OnClick(func(*application.Context) {
 				if b := d.current(); b == nil || b.Target.ID != tg.ID {
@@ -931,23 +938,55 @@ func (d *desktop) menu(tray bool) *application.Menu {
 			})
 		}
 	}
-	d.webItem = t.AddCheckbox("Web access", false).OnClick(func(*application.Context) { go d.toggleWeb() })
+	d.webItem = t.AddCheckbox(d.tr("menu.web"), false).OnClick(func(*application.Context) { go d.toggleWeb() })
 	d.webItem.SetEnabled(false)
-	d.versionItem = t.Add("Server version unknown")
+	d.versionItem = t.Add(d.tr("menu.versionUnknown"))
 	d.versionItem.SetEnabled(false)
 	t.AddSeparator()
 	// The window in front reloads: the menu bar's accelerator works in any
 	// window.
-	t.Add("Reload").SetAccelerator(reloadShortcut).OnClick(func(*application.Context) { d.reloadWindow(d.app.Window.Current()) })
+	d.reloadItem = t.Add(d.tr("menu.reload")).SetAccelerator(reloadShortcut).OnClick(func(*application.Context) { d.reloadWindow(d.app.Window.Current()) })
 	if runtime.GOOS != "darwin" {
 		t.AddSeparator()
-		t.Add("Quit").SetAccelerator(quitShortcut).OnClick(func(*application.Context) { d.app.Quit() })
+		d.quitItem = t.Add(d.tr("menu.quit")).SetAccelerator(quitShortcut).OnClick(func(*application.Context) { d.app.Quit() })
 	}
 	if runtime.GOOS == "darwin" {
 		m.AddRole(application.EditMenu)
 		m.AddRole(application.WindowMenu)
 	}
 	return m
+}
+
+// relabelMenu gives the menu's items the words of the page's language, once
+// the page changed it.
+func (d *desktop) relabelMenu() {
+	d.mu.Lock()
+	version := d.version
+	d.mu.Unlock()
+	versionLabel := d.tr("menu.versionUnknown")
+	if version != "" {
+		versionLabel = d.tr("menu.version", version)
+	}
+	labels := []struct {
+		item  *application.MenuItem
+		label string
+	}{
+		{d.targetMenu, d.tr("menu.target")},
+		{d.webItem, d.tr("menu.web")},
+		{d.versionItem, versionLabel},
+		{d.reloadItem, d.tr("menu.reload")},
+		{d.quitItem, d.tr("menu.quit")},
+	}
+	// A native item's label is GTK's on Linux: set on the main thread, as
+	// updateMenu does.
+	onMainThread(func() {
+		for _, l := range labels {
+			if l.item != nil {
+				l.item.SetLabel(l.label)
+			}
+		}
+	})
+	d.updateMenu()
 }
 
 // askSavePath asks where to save name with the system's save dialog, on the
@@ -1029,12 +1068,11 @@ func (d *desktop) warnNotify(err error) {
 	if !d.warnedNotify.CompareAndSwap(false, true) {
 		return
 	}
-	msg := "Termote cannot show notifications: " + err.Error()
+	msg := d.tr("notify.cannot", err.Error())
 	if runtime.GOOS == "linux" {
-		msg = "Termote cannot show notifications: no notification service answers on this desktop's session bus " +
-			"(org.freedesktop.Notifications). Start one (your desktop's, or dunst or mako), then restart the app."
+		msg = d.tr("notify.noService")
 	}
-	d.app.Dialog.Warning().SetTitle("Notifications").SetMessage(msg).Show()
+	d.app.Dialog.Warning().SetTitle(d.tr("notify.title")).SetMessage(msg).Show()
 }
 
 // quiet reports a window of the app on screen and focused: the page shows

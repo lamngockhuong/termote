@@ -283,18 +283,14 @@ func (s *ServerControl) waitHealthy(ctx context.Context, t Target) error {
 	}
 }
 
-// ServerConfirmText is the question the app asks before action on target.
-func ServerConfirmText(target, action string) string {
+// ServerConfirmText is the question the app asks, in lang, before action
+// on target.
+func ServerConfirmText(lang, target, action string) string {
 	switch action {
-	case ActionStop:
-		return "Stop Termote on " + target + "?\n\nEvery device connected to it (browsers, phones, this app) loses its terminals until it starts again. " +
-			"The programs running in the terminals keep running."
-	case ActionRestart:
-		return "Restart Termote on " + target + "?\n\nEvery device connected to it reconnects after a moment. " +
-			"The programs running in the terminals keep running."
+	case ActionStop, ActionRestart:
+		return NativeText(lang, "server.confirm."+action, target)
 	}
-	return "Start Termote on " + target + "?\n\nThe first start registers it as a service of your account, without a web port: " +
-		"it starts again at each login. Turn web access on later from the Termote menu."
+	return NativeText(lang, "server.confirm.start", target)
 }
 
 // goosIsWindows is runtime.GOOS == "windows".

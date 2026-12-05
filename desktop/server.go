@@ -113,8 +113,20 @@ func (d *desktop) afterServerAction(t core.Target, action string, err error) {
 // askServer asks the user, in a native dialog, to take action on t; false
 // after Cancel, after askWait without an answer, or when ctx ends first.
 func (d *desktop) askServer(ctx context.Context, t core.Target, action string) bool {
-	label := map[string]string{core.ActionStart: "Start", core.ActionStop: "Stop", core.ActionRestart: "Restart"}[action]
-	return d.ask(ctx, label+" Termote", core.ServerConfirmText(t.Label, action), label)
+	return d.ask(ctx, d.tr("server.title."+action), core.ServerConfirmText(d.lang(), t.Label, action), d.tr("server.yes."+action))
+}
+
+// lang is the language the page chose for the native dialogs and menu.
+func (d *desktop) lang() string {
+	if d.proxy == nil {
+		return "en"
+	}
+	return d.proxy.Prefs.Locale()
+}
+
+// tr is the native text key in the page's language (core.NativeText).
+func (d *desktop) tr(key string, a ...any) string {
+	return core.NativeText(d.lang(), key, a...)
 }
 
 // ask asks the user message in a native dialog whose button yes goes on;
@@ -129,7 +141,7 @@ func (d *desktop) askDefault(ctx context.Context, title, message, yesLabel strin
 	answer := make(chan bool, 1)
 	dlg := d.app.Dialog.Question().SetTitle(title).SetMessage(message)
 	yes := dlg.AddButton(yesLabel)
-	no := dlg.AddButton("Cancel")
+	no := dlg.AddButton(d.tr("cancel"))
 	dlg.SetCancelButton(no)
 	if defaultYes {
 		dlg.SetDefaultButton(yes)
@@ -191,8 +203,8 @@ func (d *desktop) applyStartOptions(ctx context.Context, c core.StartChange) (co
 		return core.StartOptionsAnswer{}, err
 	}
 	done, err := d.startOpts.Apply(ctx, t, p, func(p core.StartPreview) bool {
-		q := core.StartConfirmText(t.Label, p)
-		if !d.askDefault(ctx, "Termote options", q.Message, "Apply", !q.Risky) {
+		q := core.StartConfirmText(d.lang(), t.Label, p)
+		if !d.askDefault(ctx, d.tr("options.title"), q.Message, d.tr("options.yes"), !q.Risky) {
 			return false
 		}
 		hold.Keep()
@@ -246,7 +258,7 @@ func (d *desktop) phonePair(ctx context.Context, r core.PhonePairRequest) (core.
 	}
 	full := func(ctx context.Context) error { return core.SessionFull(ctx, b) }
 	return d.phone.Pair(ctx, b.Target, full, r, func(q core.PhoneConfirm) bool {
-		return d.askDefault(ctx, "Pair a device", q.Message, "Make the code", !q.Risky)
+		return d.askDefault(ctx, d.tr("phone.title"), q.Message, d.tr("phone.yes"), !q.Risky)
 	})
 }
 
@@ -259,6 +271,6 @@ func (d *desktop) phonePassword(ctx context.Context) (core.PhonePassword, error)
 	}
 	full := func(ctx context.Context) error { return core.SessionFull(ctx, b) }
 	return d.phone.Password(ctx, b.Target, full, func() bool {
-		return d.ask(ctx, "Show the password", core.PasswordConfirmText(b.Target.Label), "Show")
+		return d.ask(ctx, d.tr("password.title"), core.PasswordConfirmText(d.lang(), b.Target.Label), d.tr("password.yes"))
 	})
 }

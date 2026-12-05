@@ -133,14 +133,14 @@ func TestStatusWithoutAnswer(t *testing.T) {
 
 func TestWebConfirmText(t *testing.T) {
 	s := ServerStatus{Port: 7680}
-	if on := WebConfirmText(s, true); !strings.Contains(on, "on?") || !strings.Contains(on, "7680") {
+	if on := WebConfirmText("en", s, true); !strings.Contains(on, "on?") || !strings.Contains(on, "7680") {
 		t.Fatal(on)
 	}
-	if off := WebConfirmText(s, false); !strings.Contains(off, "off?") || !strings.Contains(off, "7680") {
+	if off := WebConfirmText("en", s, false); !strings.Contains(off, "off?") || !strings.Contains(off, "7680") {
 		t.Fatal(off)
 	}
 	for _, on := range []bool{true, false} {
-		if text := WebConfirmText(s, on); !strings.Contains(text, "signed in with the password") {
+		if text := WebConfirmText("en", s, on); !strings.Contains(text, "signed in with the password") {
 			t.Fatal(text)
 		}
 	}

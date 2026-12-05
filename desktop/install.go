@@ -30,7 +30,7 @@ func (d *desktop) startInstallFromPage(ctx context.Context) bool {
 		hold.Release()
 		return false
 	}
-	if !d.ask(ctx, "Install Termote", core.InstallConfirmText(t), "Install") {
+	if !d.ask(ctx, d.tr("install.title"), core.InstallConfirmText(d.lang(), t), d.tr("install.yes")) {
 		d.installs.Cancel(t)
 		hold.Release()
 		return false

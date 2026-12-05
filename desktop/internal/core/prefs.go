@@ -27,6 +27,9 @@ type Prefs struct {
 	locale     string
 	notifyDone string
 	hidden     map[string]bool
+	// OnLocale, when set, runs after the page changed the language (the
+	// app's menu takes its words again).
+	OnLocale func()
 }
 
 // prefsUpdate is a POST body: each field present replaces the choice.
@@ -53,8 +56,10 @@ func (p *Prefs) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p.mu.Lock()
-	defer p.mu.Unlock()
-	if in.Locale != nil && slices.Contains(locales, *in.Locale) {
+	changed := false
+	if in.Locale != nil && slices.Contains(locales, *in.Locale) && *in.Locale != p.locale {
+		// "en" is the zero value's language already.
+		changed = p.locale != "" || *in.Locale != "en"
 		p.locale = *in.Locale
 	}
 	if in.NotifyDone != nil && slices.Contains(notifyModes, *in.NotifyDone) {
@@ -68,6 +73,11 @@ func (p *Prefs) serveHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 			p.hidden[k] = true
 		}
+	}
+	onLocale := p.OnLocale
+	p.mu.Unlock()
+	if changed && onLocale != nil {
+		onLocale()
 	}
 	w.WriteHeader(http.StatusNoContent)
 }

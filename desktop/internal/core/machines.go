@@ -167,6 +167,8 @@ type MachineConfirm struct {
 // machine too, 1 keeps it there, -1 cancels.
 type MachineRemoveChoice struct {
 	Title, Message string
+	// Choices are the buttons, in that order: with the key, keeping it.
+	Choices []string
 }
 
 // machinePending is an add between its host key and its end.
@@ -179,7 +181,9 @@ type machinePending struct {
 // Machines runs the machine commands of the targets.
 type Machines struct {
 	Run Runner
-	now func() time.Time
+	// Lang is the language of the dialogs (English when nil).
+	Lang func() string
+	now  func() time.Time
 
 	mu      sync.Mutex
 	asking  map[string]bool
@@ -274,67 +278,69 @@ func (m *Machines) List(ctx context.Context, t Target) (MachineList, error) {
 	return l, nil
 }
 
-// MachineConnectText is the dialog before anything reaches alias.
-func MachineConnectText(target, alias string) MachineConfirm {
-	return MachineConfirm{Title: "Add a machine", Yes: "Connect", Message: fmt.Sprintf(
-		"Connect to %s to add it to Termote on %s?\n\nTermote runs your own ssh (your ~/.ssh/config, a jump host too) to read the machine's host key. "+
-			"It does not log in yet, and changes nothing there.", alias, target)}
+// MachineConnectText is the dialog, in lang, before anything reaches alias.
+func MachineConnectText(lang, target, alias string) MachineConfirm {
+	return MachineConfirm{Title: NativeText(lang, "machine.connectTitle"), Yes: NativeText(lang, "machine.connectYes"),
+		Message: NativeText(lang, "machine.connect", alias, target)}
 }
 
-// MachineHostKeyText is the dialog that shows the keys a scan read.
-func MachineHostKeyText(s MachineScan) MachineConfirm {
+// MachineHostKeyText is the dialog, in lang, that shows the keys a scan read.
+func MachineHostKeyText(lang string, s MachineScan) MachineConfirm {
 	var b strings.Builder
-	fmt.Fprintf(&b, "Is this machine %s?\n\nThe host key it offers:\n", s.Alias)
+	b.WriteString(NativeText(lang, "machine.keyHead", s.Alias) + "\n")
 	known := false
 	for _, k := range s.Keys {
 		fmt.Fprintf(&b, "  %s %s", k.Type, k.Fingerprint)
 		if k.Known {
-			b.WriteString("  (in your known_hosts)")
+			b.WriteString("  " + NativeText(lang, "machine.keyKnown"))
 			known = true
 		}
 		b.WriteString("\n")
 	}
 	if s.Via != "" {
-		fmt.Fprintf(&b, "\nIt is reached through %s.\n", s.Via)
+		b.WriteString("\n" + NativeText(lang, "machine.keyVia", s.Via) + "\n")
 	}
 	if known {
-		b.WriteString("\nYour ssh already trusts it for this host.")
+		b.WriteString("\n" + NativeText(lang, "machine.keyTrusted"))
 	} else {
-		b.WriteString("\nCompare it with the machine's own (on it: ssh-keygen -lf on the matching /etc/ssh/ssh_host_*_key.pub).")
+		b.WriteString("\n" + NativeText(lang, "machine.keyCompare"))
 	}
-	b.WriteString(" Termote trusts only this key for it: a machine that offers another one is refused.")
-	return MachineConfirm{Title: "Host key of " + s.Alias, Yes: "It is " + s.Alias, Message: b.String(), Risky: !known}
+	b.WriteString(" " + NativeText(lang, "machine.keyOnly"))
+	return MachineConfirm{Title: NativeText(lang, "machine.keyTitle", s.Alias), Yes: NativeText(lang, "machine.keyYes", s.Alias),
+		Message: b.String(), Risky: !known}
 }
 
-// MachineQuestionText is the dialog of one of the add's questions.
-func MachineQuestionText(alias string, q MachineQuestion) MachineConfirm {
-	c := MachineConfirm{Title: "Add " + alias, Message: q.Text, Yes: "Yes"}
-	switch q.Flag {
-	case "allow-key":
-		c.Yes = "Install the key"
-		c.Message += "\n\nYour ssh adds one line to ~/.ssh/authorized_keys there: Termote's key, which can only run 'termote bridge' (no shell, no forwarding)."
-	case "allow-install":
-		c.Yes = "Install"
-		c.Message += "\n\nYour ssh runs the online installer there (it checks the release's checksum and signature), then starts Termote."
-	case "allow-update":
-		c.Yes = "Update"
-		c.Message += "\n\nEvery terminal connected to that Termote reconnects."
+// machineFlagTexts are the yes button and the note, in nativeTexts, of each
+// question of the add.
+var machineFlagTexts = map[string][2]string{
+	"allow-key":     {"machine.allowKeyYes", "machine.allowKey"},
+	"allow-install": {"machine.allowInstallYes", "machine.allowInstall"},
+	"allow-update":  {"machine.allowUpdateYes", "machine.allowUpdate"},
+}
+
+// MachineQuestionText is the dialog, in lang, of one of the add's questions;
+// the question itself stays as the CLI wrote it.
+func MachineQuestionText(lang, alias string, q MachineQuestion) MachineConfirm {
+	c := MachineConfirm{Title: NativeText(lang, "machine.addTitle", alias), Message: q.Text, Yes: NativeText(lang, "machine.yes")}
+	if t, ok := machineFlagTexts[q.Flag]; ok {
+		c.Yes = NativeText(lang, t[0])
+		c.Message += "\n\n" + NativeText(lang, t[1])
 	}
 	return c
 }
 
-// MachineRemoveText is the removal's dialog.
-func MachineRemoveText(target, label string) MachineRemoveChoice {
-	return MachineRemoveChoice{Title: "Remove " + label, Message: fmt.Sprintf(
-		"Remove %s from Termote on %s?\n\nTermote's key can also be taken off the machine (your ssh removes its line from ~/.ssh/authorized_keys there), "+
-			"or stay there for when you add it again.", label, target)}
+// MachineRemoveText is the removal's dialog, in lang.
+func MachineRemoveText(lang, target, label string) MachineRemoveChoice {
+	return MachineRemoveChoice{Title: NativeText(lang, "machine.removeTitle", label),
+		Message: NativeText(lang, "machine.remove", label, target),
+		Choices: []string{NativeText(lang, "machine.removeWithKey"), NativeText(lang, "machine.removeKeepKey")}}
 }
 
-// UserKeyCreateText is the dialog before ssh-keygen makes the user a key.
-func UserKeyCreateText(target string) MachineConfirm {
-	return MachineConfirm{Title: "Create an SSH key", Yes: "Create the key", Risky: true, Message: fmt.Sprintf(
-		"Create an SSH key for you on %s?\n\nssh-keygen makes ~/.ssh/id_ed25519 without a passphrase: anyone who can read your files can use it to log in "+
-			"wherever you add it. To protect it with a passphrase, make it yourself (ssh-keygen -t ed25519) and load it into your ssh-agent, then check again.", target)}
+// UserKeyCreateText is the dialog, in lang, before ssh-keygen makes the user
+// a key.
+func UserKeyCreateText(lang, target string) MachineConfirm {
+	return MachineConfirm{Title: NativeText(lang, "machine.userKeyTitle"), Yes: NativeText(lang, "machine.userKeyYes"), Risky: true,
+		Message: NativeText(lang, "machine.userKey", target)}
 }
 
 // cleanText is s for a dialog: one paragraph, no control characters,
@@ -400,7 +406,7 @@ func (m *Machines) Scan(ctx context.Context, t Target, alias string, confirm fun
 	}
 	defer m.end(t)
 	m.setPending(t, nil)
-	if !confirm(MachineConnectText(t.Label, alias)) {
+	if !confirm(MachineConnectText(langOf(m.Lang), t.Label, alias)) {
 		return MachineCheck{}, nil
 	}
 	ctx = context.WithoutCancel(ctx)
@@ -424,7 +430,7 @@ func (m *Machines) Scan(ctx context.Context, t Target, alias string, confirm fun
 	if len(fps) == 0 {
 		return MachineCheck{}, errMachineNoKey
 	}
-	if !confirm(MachineHostKeyText(s)) {
+	if !confirm(MachineHostKeyText(langOf(m.Lang), s)) {
 		return MachineCheck{}, nil
 	}
 	m.setPending(t, &machinePending{alias: alias, fps: fps, at: m.clock()})
@@ -512,7 +518,7 @@ func (m *Machines) Add(ctx context.Context, t Target, label string, confirm func
 		args = append(args, "--host-key="+fp)
 	}
 	for _, q := range c.Questions {
-		if !confirm(MachineQuestionText(p.alias, q)) {
+		if !confirm(MachineQuestionText(langOf(m.Lang), p.alias, q)) {
 			return MachineAdded{}, nil
 		}
 		args = append(args, q.arg())
@@ -548,7 +554,7 @@ func (m *Machines) Remove(ctx context.Context, t Target, id string, choose func(
 		return MachineRemoved{}, errMachineUnknown
 	}
 	flag := ""
-	switch choose(MachineRemoveText(t.Label, label)) {
+	switch choose(MachineRemoveText(langOf(m.Lang), t.Label, label)) {
 	case 0:
 		flag = "--yes"
 	case 1:
@@ -585,7 +591,7 @@ func (m *Machines) UserKey(ctx context.Context, t Target, create bool, confirm f
 		return UserKey{}, err
 	}
 	defer m.end(t)
-	if !confirm(UserKeyCreateText(t.Label)) {
+	if !confirm(UserKeyCreateText(langOf(m.Lang), t.Label)) {
 		return UserKey{Path: k.Path}, nil
 	}
 	return read("--create")

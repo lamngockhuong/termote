@@ -38,7 +38,7 @@ func (d *desktop) toolsAPI() *core.ToolsAPI {
 		RemoveMachine: func(ctx context.Context, id string) (core.MachineRemoved, error) {
 			return held(d, core.OpMachines, func(t core.Target, h *core.OpHold) (core.MachineRemoved, error) {
 				return d.machines.Remove(ctx, t, id, func(c core.MachineRemoveChoice) int {
-					n := d.askChoice(ctx, c.Title, c.Message, []string{"Remove, and its key there", "Remove, keep its key there"})
+					n := d.askChoice(ctx, c.Title, c.Message, c.Choices)
 					if n >= 0 {
 						h.Keep()
 					}
@@ -116,7 +116,7 @@ func (d *desktop) askChoice(ctx context.Context, title, message string, choices 
 	for i, c := range choices {
 		dlg.AddButton(c).OnClick(func() { answer <- i })
 	}
-	no := dlg.AddButton("Cancel")
+	no := dlg.AddButton(d.tr("cancel"))
 	dlg.SetCancelButton(no)
 	dlg.SetDefaultButton(no)
 	no.OnClick(func() { answer <- -1 })

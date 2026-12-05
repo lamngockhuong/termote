@@ -1,0 +1,321 @@
+package core
+
+import "fmt"
+
+// The app's native dialogs and menu speak the language the page chose
+// (Prefs.Locale), as its notifications do (texts in notify.go). What a CLI
+// or a server answers (an error, a question of machine add) stays as it was
+// written.
+
+// nativeTexts are the words of the native dialogs and menu, in each
+// language of the app. A text with verbs takes the same arguments, in the
+// same order, in every language.
+var nativeTexts = map[string]map[string]string{
+	"en": {
+		// Buttons every dialog shares.
+		"cancel": "Cancel",
+
+		// The Termote menu (the menu bar, or the tray icon's).
+		"menu.target":         "Target",
+		"menu.web":            "Web access",
+		"menu.version":        "Server version %s",
+		"menu.versionUnknown": "Server version unknown",
+		"menu.reload":         "Reload",
+		"menu.quit":           "Quit",
+
+		// The choice of target.
+		"pick.title":   "Choose a Termote",
+		"pick.message": "Which Termote should the app open? The choice is kept; change it later in the Termote menu (the tray icon on Windows and Linux).",
+
+		// Server control.
+		"server.title.start":   "Start Termote",
+		"server.title.stop":    "Stop Termote",
+		"server.title.restart": "Restart Termote",
+		"server.yes.start":     "Start",
+		"server.yes.stop":      "Stop",
+		"server.yes.restart":   "Restart",
+		"server.confirm.start": "Start Termote on %s?\n\nThe first start registers it as a service of your account, without a web port: " +
+			"it starts again at each login. Turn web access on later from the Termote menu.",
+		"server.confirm.stop": "Stop Termote on %s?\n\nEvery device connected to it (browsers, phones, this app) loses its terminals until it starts again. " +
+			"The programs running in the terminals keep running.",
+		"server.confirm.restart": "Restart Termote on %s?\n\nEvery device connected to it reconnects after a moment. " +
+			"The programs running in the terminals keep running.",
+
+		// Install.
+		"install.title": "Install Termote",
+		"install.yes":   "Install",
+		"install.confirm": "Install Termote on %s?\n\nThe app runs Termote's installer, the copy it carries of " +
+			"https://termote.ohnice.app/%s: it downloads the newest release from GitHub, checks its checksum and " +
+			"signature, and puts it in %s, without administrator rights. Then it starts Termote as a service of " +
+			"your account, without a web port: it starts again at each login.",
+
+		// Web access.
+		"web.title":      "Web access",
+		"web.notRunning": "The Termote server is not running.",
+		"web.yes.on":     "Turn on",
+		"web.yes.off":    "Turn off",
+		"web.confirm.on": "Turn web access on?\n\ntermote restarts and listens on port %d again, on this computer only " +
+			"unless LAN, Tailscale or Cloudflare is set: a browser can then open it with the password or a paired device. " +
+			"Open terminals reconnect; anyone signed in with the password, this app too, has to sign in again (a paired device stays signed in).",
+		"web.confirm.off": "Turn web access off?\n\ntermote restarts without a TCP port (%d): no browser, on this computer or " +
+			"another, can reach it any more. This app and the Termote command keep working. Open terminals reconnect; " +
+			"anyone signed in with the password, this app too, has to sign in again (a paired device stays signed in).",
+
+		// Updates.
+		"update.title":       "Update Termote",
+		"update.titleApp":    "Update the app",
+		"update.yes":         "Update",
+		"update.yesBoth":     "Update server and app",
+		"update.yesAppOnly":  "App only",
+		"update.from":        " from v%s",
+		"update.withBrew":    " with Homebrew (brew upgrade termote, then termote restart)",
+		"update.confirm":     "Update Termote on %s%s to the newest release%s? The server restarts; open terminals reconnect. When the new Termote is much newer, the desktop app may need an update too.",
+		"update.brewTitle":   "Update with Homebrew",
+		"update.brewYes":     "Update with Homebrew",
+		"update.brewConfirm": "Termote on %s was installed with Homebrew. Update it with brew upgrade termote, then termote restart?",
+		"update.selfBoth":    "Update Termote on %s%s to the newest release, then this app (v%s) to the same version? The server restarts first: open terminals, browsers and phones connected to it reconnect after a moment.",
+		"update.selfApp":     "Update this app from v%s to v%s, the version of Termote on %s?",
+		"update.selfAfter":   "The app then closes its windows and opens again as the new version; close its other windows first. Your settings and sign-ins stay.",
+
+		// Start options.
+		"options.title":        "Termote options",
+		"options.yes":          "Apply",
+		"options.confirm":      "Change the options of Termote on %s?",
+		"options.noAuth":       "Sign-in turns off: anyone who can reach port %d controls your terminals without a password.",
+		"options.webNoAuth":    "The web port opens without sign-in: anyone who can reach port %d controls your terminals without a password.",
+		"options.lan":          "Every device on your network can open Termote at this computer's address, port %d.",
+		"options.tailscale":    "Every device of your tailnet can open Termote at https://%s.",
+		"options.cloudflare":   "The Internet can reach Termote through your Cloudflare Tunnel at https://%s: put Cloudflare Access in front of it.",
+		"options.host":         "A browser that opens Termote as %s is let in.",
+		"options.localUser":    "The account %s on this computer gets a shell with your rights.",
+		"options.socketNoAuth": "Every program of yours can control the terminals through the backend's socket, without a password.",
+		"options.proxyHeader":  "Termote takes the client's address from %s: right only when Termote sits behind that proxy; otherwise anyone can fake their address.",
+		"options.signOut":      "Every phone, other computer and this app has to pair again; the app pairs itself again.",
+		"options.path":         "%s shows in Files for every paired device.",
+		"options.mux":          "The open tabs belong to %s: they keep running, but show again only once you switch back to it.",
+		"options.port":         "Links to port %d stop working; Termote answers on port %d.",
+		"options.fresh":        "A new password is set; see it with termote show-password.",
+		"options.warning":      "Termote says: %s",
+		"options.restarts":     "Termote on %s restarts: other devices lose their connection for a few seconds.",
+		"options.starts":       "Termote on %s starts with these options.",
+
+		// Pairing a device, and the password.
+		"phone.title":       "Pair a device",
+		"phone.yes":         "Make the code",
+		"phone.accessView":  "view only: it sees your terminals but cannot type in them",
+		"phone.accessFull":  "full access",
+		"phone.lasts":       "for %s",
+		"phone.lastsNever":  "with no time limit",
+		"phone.expires.1d":  "1 day",
+		"phone.expires.7d":  "7 days",
+		"phone.expires.30d": "30 days",
+		"phone.expires.90d": "90 days",
+		"phone.confirm":     "Make a pairing code for a device named %q, with %s, signed in %s?\n\nThe QR code opens %s on Termote on %s. It works once, within 5 minutes.",
+		"phone.fullWarn":    "⚠ Whoever scans it can type in every terminal and change your files, as you can. Show it only to your own phone.",
+		"password.title":    "Show the password",
+		"password.yes":      "Show",
+		"password.confirm": "Show the password of Termote on %s?\n\n" +
+			"It shows in the app's window until you leave the section. Whoever has it controls your terminals from any browser that reaches Termote. " +
+			"Pairing your phone with a QR code is safer: a paired device can be signed out alone.",
+
+		// Logs.
+		"logs.cleanTitle":   "Empty the logs",
+		"logs.cleanYes":     "Empty them",
+		"logs.cleanConfirm": "Empty the logs of Termote on %s?\n\nWhat they hold now is gone for good: save them first if you may need them. Termote keeps logging into them.",
+
+		// Machines.
+		"machine.connectTitle": "Add a machine",
+		"machine.connectYes":   "Connect",
+		"machine.connect": "Connect to %s to add it to Termote on %s?\n\nTermote runs your own ssh (your ~/.ssh/config, a jump host too) to read the machine's host key. " +
+			"It does not log in yet, and changes nothing there.",
+		"machine.keyTitle":        "Host key of %s",
+		"machine.keyYes":          "It is %s",
+		"machine.keyHead":         "Is this machine %s?\n\nThe host key it offers:",
+		"machine.keyKnown":        "(in your known_hosts)",
+		"machine.keyVia":          "It is reached through %s.",
+		"machine.keyTrusted":      "Your ssh already trusts it for this host.",
+		"machine.keyCompare":      "Compare it with the machine's own (on it: ssh-keygen -lf on the matching /etc/ssh/ssh_host_*_key.pub).",
+		"machine.keyOnly":         "Termote trusts only this key for it: a machine that offers another one is refused.",
+		"machine.addTitle":        "Add %s",
+		"machine.yes":             "Yes",
+		"machine.allowKeyYes":     "Install the key",
+		"machine.allowKey":        "Your ssh adds one line to ~/.ssh/authorized_keys there: Termote's key, which can only run 'termote bridge' (no shell, no forwarding).",
+		"machine.allowInstallYes": "Install",
+		"machine.allowInstall":    "Your ssh runs the online installer there (it checks the release's checksum and signature), then starts Termote.",
+		"machine.allowUpdateYes":  "Update",
+		"machine.allowUpdate":     "Every terminal connected to that Termote reconnects.",
+		"machine.removeTitle":     "Remove %s",
+		"machine.remove": "Remove %s from Termote on %s?\n\nTermote's key can also be taken off the machine (your ssh removes its line from ~/.ssh/authorized_keys there), " +
+			"or stay there for when you add it again.",
+		"machine.removeWithKey": "Remove, and its key there",
+		"machine.removeKeepKey": "Remove, keep its key there",
+		"machine.userKeyTitle":  "Create an SSH key",
+		"machine.userKeyYes":    "Create the key",
+		"machine.userKey": "Create an SSH key for you on %s?\n\nssh-keygen makes ~/.ssh/id_ed25519 without a passphrase: anyone who can read your files can use it to log in " +
+			"wherever you add it. To protect it with a passphrase, make it yourself (ssh-keygen -t ed25519) and load it into your ssh-agent, then check again.",
+
+		// Notifications.
+		"notify.title":  "Notifications",
+		"notify.cannot": "Termote cannot show notifications: %s",
+		"notify.noService": "Termote cannot show notifications: no notification service answers on this desktop's session bus " +
+			"(org.freedesktop.Notifications). Start one (your desktop's, or dunst or mako), then restart the app.",
+	},
+	"vi": {
+		"cancel": "Hủy",
+
+		"menu.target":         "Chọn Termote",
+		"menu.web":            "Truy cập web",
+		"menu.version":        "Phiên bản server %s",
+		"menu.versionUnknown": "Chưa rõ phiên bản server",
+		"menu.reload":         "Tải lại",
+		"menu.quit":           "Thoát",
+
+		"pick.title":   "Chọn Termote",
+		"pick.message": "Ứng dụng nên mở Termote nào? Lựa chọn này được lưu lại; muốn đổi thì vào menu Termote (biểu tượng ở khay hệ thống trên Windows và Linux).",
+
+		"server.title.start":   "Khởi động Termote",
+		"server.title.stop":    "Dừng Termote",
+		"server.title.restart": "Khởi động lại Termote",
+		"server.yes.start":     "Khởi động",
+		"server.yes.stop":      "Dừng",
+		"server.yes.restart":   "Khởi động lại",
+		"server.confirm.start": "Khởi động Termote trên %s?\n\nLần khởi động đầu tiên đăng ký Termote thành dịch vụ của tài khoản bạn, không mở cổng web: " +
+			"mỗi lần bạn đăng nhập, Termote tự chạy lại. Muốn bật truy cập web thì vào menu Termote.",
+		"server.confirm.stop": "Dừng Termote trên %s?\n\nMọi thiết bị đang kết nối (trình duyệt, điện thoại, ứng dụng này) sẽ mất terminal cho tới khi Termote chạy lại. " +
+			"Các chương trình trong terminal vẫn tiếp tục chạy.",
+		"server.confirm.restart": "Khởi động lại Termote trên %s?\n\nMọi thiết bị đang kết nối sẽ kết nối lại sau giây lát. " +
+			"Các chương trình trong terminal vẫn tiếp tục chạy.",
+
+		"install.title": "Cài Termote",
+		"install.yes":   "Cài đặt",
+		"install.confirm": "Cài Termote trên %s?\n\nỨng dụng chạy trình cài đặt của Termote (bản sao của " +
+			"https://termote.ohnice.app/%s đi kèm ứng dụng): trình cài đặt tải bản phát hành mới nhất từ GitHub, kiểm tra checksum và " +
+			"chữ ký, rồi đặt vào %s mà không cần quyền quản trị. Sau đó ứng dụng khởi động Termote thành dịch vụ của " +
+			"tài khoản bạn, không mở cổng web: mỗi lần bạn đăng nhập, Termote tự chạy lại.",
+
+		"web.title":      "Truy cập web",
+		"web.notRunning": "Server Termote chưa chạy.",
+		"web.yes.on":     "Bật",
+		"web.yes.off":    "Tắt",
+		"web.confirm.on": "Bật truy cập web?\n\nTermote khởi động lại và nhận kết nối lại ở cổng %d, chỉ trên máy này trừ khi đã đặt " +
+			"LAN, Tailscale hoặc Cloudflare: khi đó trình duyệt mở được Termote bằng mật khẩu hoặc từ thiết bị đã ghép. " +
+			"Các terminal đang mở sẽ kết nối lại; ai đăng nhập bằng mật khẩu, kể cả ứng dụng này, phải đăng nhập lại (thiết bị đã ghép vẫn giữ đăng nhập).",
+		"web.confirm.off": "Tắt truy cập web?\n\nTermote khởi động lại mà không mở cổng TCP (%d): không trình duyệt nào, trên máy này hay " +
+			"máy khác, vào được nữa. Ứng dụng này và lệnh termote vẫn hoạt động. Các terminal đang mở sẽ kết nối lại; " +
+			"ai đăng nhập bằng mật khẩu, kể cả ứng dụng này, phải đăng nhập lại (thiết bị đã ghép vẫn giữ đăng nhập).",
+
+		"update.title":       "Cập nhật Termote",
+		"update.titleApp":    "Cập nhật ứng dụng",
+		"update.yes":         "Cập nhật",
+		"update.yesBoth":     "Cập nhật server và ứng dụng",
+		"update.yesAppOnly":  "Chỉ ứng dụng",
+		"update.from":        " từ v%s",
+		"update.withBrew":    " bằng Homebrew (brew upgrade termote, rồi termote restart)",
+		"update.confirm":     "Cập nhật Termote trên %s%s lên bản phát hành mới nhất%s? Server sẽ khởi động lại; các terminal đang mở sẽ kết nối lại. Nếu Termote mới hơn nhiều, có thể ứng dụng desktop cũng cần cập nhật.",
+		"update.brewTitle":   "Cập nhật bằng Homebrew",
+		"update.brewYes":     "Cập nhật bằng Homebrew",
+		"update.brewConfirm": "Termote trên %s được cài bằng Homebrew. Cập nhật bằng brew upgrade termote, rồi termote restart?",
+		"update.selfBoth":    "Cập nhật Termote trên %s%s lên bản phát hành mới nhất, rồi cập nhật ứng dụng này (v%s) lên cùng phiên bản? Server khởi động lại trước: các terminal, trình duyệt và điện thoại đang kết nối sẽ kết nối lại sau giây lát.",
+		"update.selfApp":     "Cập nhật ứng dụng này từ v%s lên v%s, phiên bản của Termote trên %s?",
+		"update.selfAfter":   "Sau đó ứng dụng đóng các cửa sổ và mở lại ở phiên bản mới; hãy đóng các cửa sổ khác của nó trước. Cài đặt và thông tin đăng nhập vẫn được giữ.",
+
+		"options.title":        "Tuỳ chọn Termote",
+		"options.yes":          "Áp dụng",
+		"options.confirm":      "Đổi tuỳ chọn của Termote trên %s?",
+		"options.noAuth":       "Đăng nhập sẽ tắt: ai vào được cổng %d đều điều khiển terminal của bạn mà không cần mật khẩu.",
+		"options.webNoAuth":    "Cổng web mở mà không cần đăng nhập: ai vào được cổng %d đều điều khiển terminal của bạn mà không cần mật khẩu.",
+		"options.lan":          "Mọi thiết bị trong mạng của bạn đều mở được Termote qua địa chỉ của máy này, cổng %d.",
+		"options.tailscale":    "Mọi thiết bị trong tailnet của bạn đều mở được Termote tại https://%s.",
+		"options.cloudflare":   "Từ Internet có thể vào Termote qua Cloudflare Tunnel của bạn tại https://%s: hãy đặt Cloudflare Access phía trước.",
+		"options.host":         "Trình duyệt mở Termote bằng tên %s sẽ được cho vào.",
+		"options.localUser":    "Tài khoản %s trên máy này được dùng shell với quyền của bạn.",
+		"options.socketNoAuth": "Mọi chương trình của bạn đều điều khiển được terminal qua socket của backend mà không cần mật khẩu.",
+		"options.proxyHeader":  "Termote lấy địa chỉ client từ %s: chỉ đúng khi Termote đứng sau proxy đó; nếu không, ai cũng giả được địa chỉ của mình.",
+		"options.signOut":      "Mọi điện thoại, máy tính khác và ứng dụng này phải ghép cặp lại; ứng dụng sẽ tự ghép lại.",
+		"options.path":         "%s sẽ hiện trong Files cho mọi thiết bị đã ghép.",
+		"options.mux":          "Các tab đang mở thuộc về %s: chúng vẫn chạy, nhưng chỉ hiện lại khi bạn chuyển về backend đó.",
+		"options.port":         "Các link tới cổng %d sẽ không dùng được nữa; Termote nhận kết nối ở cổng %d.",
+		"options.fresh":        "Mật khẩu mới sẽ được đặt; xem bằng termote show-password.",
+		"options.warning":      "Termote báo: %s",
+		"options.restarts":     "Termote trên %s sẽ khởi động lại: các thiết bị khác mất kết nối vài giây.",
+		"options.starts":       "Termote trên %s sẽ khởi động với các tuỳ chọn này.",
+
+		"phone.title":       "Ghép cặp thiết bị",
+		"phone.yes":         "Tạo mã",
+		"phone.accessView":  "chỉ được xem: thấy terminal của bạn nhưng không gõ vào được",
+		"phone.accessFull":  "có toàn quyền",
+		"phone.lasts":       "trong %s",
+		"phone.lastsNever":  "không giới hạn thời gian",
+		"phone.expires.1d":  "1 ngày",
+		"phone.expires.7d":  "7 ngày",
+		"phone.expires.30d": "30 ngày",
+		"phone.expires.90d": "90 ngày",
+		"phone.confirm":     "Tạo mã ghép cặp cho thiết bị tên %q, %s, giữ đăng nhập %s?\n\nMã QR mở địa chỉ %s của Termote trên %s. Mã chỉ dùng được một lần, trong vòng 5 phút.",
+		"phone.fullWarn":    "⚠ Ai quét được mã này sẽ gõ được vào mọi terminal và sửa được file của bạn như chính bạn. Chỉ cho điện thoại của chính bạn quét.",
+		"password.title":    "Hiện mật khẩu",
+		"password.yes":      "Hiện",
+		"password.confirm": "Hiện mật khẩu của Termote trên %s?\n\n" +
+			"Mật khẩu hiện trong cửa sổ ứng dụng cho tới khi bạn rời mục này. Ai có mật khẩu sẽ điều khiển được terminal của bạn từ bất kỳ trình duyệt nào vào được Termote. " +
+			"Ghép cặp điện thoại bằng mã QR an toàn hơn: có thể đăng xuất riêng một thiết bị đã ghép.",
+
+		"logs.cleanTitle":   "Làm trống log",
+		"logs.cleanYes":     "Làm trống",
+		"logs.cleanConfirm": "Làm trống log của Termote trên %s?\n\nNội dung hiện có sẽ mất hẳn: nếu có thể cần đến, hãy lưu lại trước. Termote vẫn tiếp tục ghi log vào đó.",
+
+		"machine.connectTitle": "Thêm máy",
+		"machine.connectYes":   "Kết nối",
+		"machine.connect": "Kết nối tới %s để thêm máy này vào Termote trên %s?\n\nTermote chạy chính ssh của bạn (theo ~/.ssh/config, kể cả jump host) để đọc host key của máy. " +
+			"Termote chưa đăng nhập và không thay đổi gì trên máy đó.",
+		"machine.keyTitle":        "Host key của %s",
+		"machine.keyYes":          "Đúng là %s",
+		"machine.keyHead":         "Đây có đúng là máy %s?\n\nHost key máy này đưa ra:",
+		"machine.keyKnown":        "(có trong known_hosts của bạn)",
+		"machine.keyVia":          "Máy được kết nối qua %s.",
+		"machine.keyTrusted":      "ssh của bạn đã tin key này cho host này.",
+		"machine.keyCompare":      "Hãy so với key của chính máy đó (trên máy đó: ssh-keygen -lf với file /etc/ssh/ssh_host_*_key.pub tương ứng).",
+		"machine.keyOnly":         "Termote chỉ tin key này cho máy đó: máy nào đưa ra key khác sẽ bị từ chối.",
+		"machine.addTitle":        "Thêm %s",
+		"machine.yes":             "Đồng ý",
+		"machine.allowKeyYes":     "Cài khoá",
+		"machine.allowKey":        "ssh của bạn thêm một dòng vào ~/.ssh/authorized_keys trên máy đó: khoá của Termote, chỉ chạy được 'termote bridge' (không có shell, không chuyển tiếp cổng).",
+		"machine.allowInstallYes": "Cài đặt",
+		"machine.allowInstall":    "ssh của bạn chạy trình cài đặt trực tuyến trên máy đó (trình cài đặt kiểm tra checksum và chữ ký của bản phát hành), rồi khởi động Termote.",
+		"machine.allowUpdateYes":  "Cập nhật",
+		"machine.allowUpdate":     "Mọi terminal đang kết nối với Termote đó sẽ kết nối lại.",
+		"machine.removeTitle":     "Xoá %s",
+		"machine.remove": "Xoá %s khỏi Termote trên %s?\n\nCó thể gỡ luôn khoá của Termote khỏi máy đó (ssh của bạn xoá dòng tương ứng trong ~/.ssh/authorized_keys), " +
+			"hoặc để lại cho lần thêm máy sau.",
+		"machine.removeWithKey": "Xoá, gỡ cả khoá trên máy đó",
+		"machine.removeKeepKey": "Xoá, giữ khoá trên máy đó",
+		"machine.userKeyTitle":  "Tạo khoá SSH",
+		"machine.userKeyYes":    "Tạo khoá",
+		"machine.userKey": "Tạo khoá SSH cho bạn trên %s?\n\nssh-keygen tạo ~/.ssh/id_ed25519 không có passphrase: ai đọc được file của bạn cũng dùng được khoá này để đăng nhập " +
+			"vào mọi nơi bạn thêm nó. Muốn bảo vệ bằng passphrase thì hãy tự tạo khoá (ssh-keygen -t ed25519), nạp vào ssh-agent, rồi kiểm tra lại.",
+
+		"notify.title":  "Thông báo",
+		"notify.cannot": "Termote không hiện được thông báo: %s",
+		"notify.noService": "Termote không hiện được thông báo: không có dịch vụ thông báo nào trả lời trên session bus của desktop này " +
+			"(org.freedesktop.Notifications). Hãy khởi động một dịch vụ (của môi trường desktop, hoặc dunst hay mako), rồi khởi động lại ứng dụng.",
+	},
+}
+
+// NativeText is the text key of the native dialogs and menu in lang
+// (English when lang has none), formatted with a when given.
+func NativeText(lang, key string, a ...any) string {
+	s, ok := nativeTexts[lang][key]
+	if !ok {
+		s = nativeTexts["en"][key]
+	}
+	if len(a) == 0 {
+		return s
+	}
+	return fmt.Sprintf(s, a...)
+}
+
+// langOf is the language lang reports; English when nil.
+func langOf(lang func() string) string {
+	if lang == nil {
+		return "en"
+	}
+	return lang()
+}

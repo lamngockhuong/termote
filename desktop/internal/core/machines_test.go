@@ -334,20 +334,20 @@ func TestMachineUserKey(t *testing.T) {
 }
 
 func TestMachineTexts(t *testing.T) {
-	c := MachineConnectText("this computer", "box")
+	c := MachineConnectText("en", "this computer", "box")
 	if !strings.Contains(c.Message, "Connect to box to add it to Termote on this computer?") || c.Risky {
 		t.Errorf("connect %+v", c)
 	}
-	k := MachineHostKeyText(MachineScan{Alias: "box", Keys: []MachineHostKey{{Type: "ssh-ed25519", Fingerprint: fpEd}}})
+	k := MachineHostKeyText("en", MachineScan{Alias: "box", Keys: []MachineHostKey{{Type: "ssh-ed25519", Fingerprint: fpEd}}})
 	if !k.Risky || !strings.Contains(k.Message, "ssh-keygen -lf") || strings.Contains(k.Message, "reached through") {
 		t.Errorf("unknown key %+v", k)
 	}
-	k = MachineHostKeyText(MachineScan{Alias: "box", Keys: []MachineHostKey{{Type: "ssh-ed25519", Fingerprint: fpEd, Known: true}}})
+	k = MachineHostKeyText("en", MachineScan{Alias: "box", Keys: []MachineHostKey{{Type: "ssh-ed25519", Fingerprint: fpEd, Known: true}}})
 	if k.Risky || !strings.Contains(k.Message, "(in your known_hosts)") {
 		t.Errorf("known key %+v", k)
 	}
 	for flag, yes := range map[string]string{"allow-key": "Install the key", "allow-install": "Install", "allow-update": "Update", "other": "Yes"} {
-		if q := MachineQuestionText("box", MachineQuestion{Flag: flag, Text: "Q?"}); q.Yes != yes || !strings.HasPrefix(q.Message, "Q?") {
+		if q := MachineQuestionText("en", "box", MachineQuestion{Flag: flag, Text: "Q?"}); q.Yes != yes || !strings.HasPrefix(q.Message, "Q?") {
 			t.Errorf("%s: %+v", flag, q)
 		}
 	}

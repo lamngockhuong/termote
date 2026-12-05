@@ -423,11 +423,11 @@ func TestSelfUpdatePage(t *testing.T) {
 }
 
 func TestSelfConfirmText(t *testing.T) {
-	if got := SelfConfirmText("This computer", "2.39.0", "2.39.0", SelfOptions{Both: true}); !strings.HasPrefix(got, "Update Termote on This computer from v2.39.0 to the newest release, then this app (v2.39.0)") ||
+	if got := SelfConfirmText("en", "This computer", "2.39.0", "2.39.0", SelfOptions{Both: true}); !strings.HasPrefix(got, "Update Termote on This computer from v2.39.0 to the newest release, then this app (v2.39.0)") ||
 		!strings.Contains(got, "reconnect") || !strings.Contains(got, "settings and sign-ins stay") {
 		t.Fatal(got)
 	}
-	if got := SelfConfirmText("x", "2.39.0", "2.40.0", SelfOptions{AppOnly: true, AppTo: "2.40.0"}); !strings.HasPrefix(got, "Update this app from v2.39.0 to v2.40.0") {
+	if got := SelfConfirmText("en", "x", "2.39.0", "2.40.0", SelfOptions{AppOnly: true, AppTo: "2.40.0"}); !strings.HasPrefix(got, "Update this app from v2.39.0 to v2.40.0") {
 		t.Fatal(got)
 	}
 }
@@ -448,14 +448,14 @@ func TestOfflinePageUpdateButton(t *testing.T) {
 }
 
 func TestUpdateConfirmText(t *testing.T) {
-	if got := UpdateConfirmText("WSL: Ubuntu", "2.37.0", false); !strings.HasPrefix(got, "Update Termote on WSL: Ubuntu from v2.37.0 to the newest release?") ||
+	if got := UpdateConfirmText("en", "WSL: Ubuntu", "2.37.0", false); !strings.HasPrefix(got, "Update Termote on WSL: Ubuntu from v2.37.0 to the newest release?") ||
 		!strings.Contains(got, "desktop app may need an update") {
 		t.Fatal(got)
 	}
-	if got := UpdateConfirmText("This computer", "", true); !strings.HasPrefix(got, "Update Termote on This computer to the newest release with Homebrew") {
+	if got := UpdateConfirmText("en", "This computer", "", true); !strings.HasPrefix(got, "Update Termote on This computer to the newest release with Homebrew") {
 		t.Fatal(got)
 	}
-	if got := BrewConfirmText("This computer"); !strings.Contains(got, "installed with Homebrew") {
+	if got := BrewConfirmText("en", "This computer"); !strings.Contains(got, "installed with Homebrew") {
 		t.Fatal(got)
 	}
 }

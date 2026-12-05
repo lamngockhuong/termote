@@ -314,25 +314,28 @@ func appOldPage(target string, termoteOlder bool, key string) string {
 	return b.String()
 }
 
-// UpdateConfirmText is the question the app asks before it updates
-// Termote on target (from: its version, when known).
-func UpdateConfirmText(target, from string, homebrew bool) string {
-	what := "Update Termote on " + target
-	if from != "" {
-		what += " from v" + from
-	}
-	what += " to the newest release"
+// UpdateConfirmText is the question the app asks, in lang, before it
+// updates Termote on target (from: its version, when known).
+func UpdateConfirmText(lang, target, from string, homebrew bool) string {
+	brew := ""
 	if homebrew {
-		what += " with Homebrew (brew upgrade termote, then termote restart)"
+		brew = NativeText(lang, "update.withBrew")
 	}
-	return what + "? The server restarts; open terminals reconnect. When the new Termote is much newer, " +
-		"the desktop app may need an update too."
+	return NativeText(lang, "update.confirm", target, fromText(lang, from), brew)
 }
 
-// BrewConfirmText is the question the app asks when update said the
-// install is Homebrew's.
-func BrewConfirmText(target string) string {
-	return "Termote on " + target + " was installed with Homebrew. Update it with brew upgrade termote, then termote restart?"
+// fromText names the version an update starts from; "" when unknown.
+func fromText(lang, from string) string {
+	if from == "" {
+		return ""
+	}
+	return NativeText(lang, "update.from", from)
+}
+
+// BrewConfirmText is the question the app asks, in lang, when update said
+// the install is Homebrew's.
+func BrewConfirmText(lang, target string) string {
+	return NativeText(lang, "update.brewConfirm", target)
 }
 
 // selfUpdatePage shows the update of the app with its target's server;
@@ -381,22 +384,13 @@ func selfUpdatePage(st SelfStatus, server UpdateStatus) string {
 	return b.String()
 }
 
-// SelfConfirmText is the question the app asks before it updates itself
-// with Termote on target: its own version app, the server's from, and the
-// choices o offers.
-func SelfConfirmText(target, app, from string, o SelfOptions) string {
-	var b strings.Builder
+// SelfConfirmText is the question the app asks, in lang, before it updates
+// itself with Termote on target: its own version app, the server's from, and
+// the choices o offers.
+func SelfConfirmText(lang, target, app, from string, o SelfOptions) string {
+	q := NativeText(lang, "update.selfApp", app, o.AppTo, target)
 	if o.Both {
-		b.WriteString("Update Termote on " + target)
-		if from != "" {
-			b.WriteString(" from v" + from)
-		}
-		b.WriteString(" to the newest release, then this app (v" + app + ") to the same version? " +
-			"The server restarts first: open terminals, browsers and phones connected to it reconnect after a moment. ")
-	} else {
-		b.WriteString("Update this app from v" + app + " to v" + o.AppTo + ", the version of Termote on " + target + "? ")
+		q = NativeText(lang, "update.selfBoth", target, fromText(lang, from), app)
 	}
-	b.WriteString("The app then closes its windows and opens again as the new version; close its other windows first. " +
-		"Your settings and sign-ins stay.")
-	return b.String()
+	return q + " " + NativeText(lang, "update.selfAfter")
 }

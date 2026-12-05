@@ -303,7 +303,7 @@ func TestServerConfirmText(t *testing.T) {
 		ActionStop:    "Stop Termote on WSL: Ubuntu?",
 		ActionRestart: "Restart Termote on WSL: Ubuntu?",
 	} {
-		if got := ServerConfirmText("WSL: Ubuntu", action); !strings.HasPrefix(got, want) {
+		if got := ServerConfirmText("en", "WSL: Ubuntu", action); !strings.HasPrefix(got, want) {
 			t.Errorf("%s: %q", action, got)
 		}
 	}
