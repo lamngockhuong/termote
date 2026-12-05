@@ -232,7 +232,17 @@ func registerMachineRoutes(mux *http.ServeMux, agent *agentAPI, poller *machineP
 			jsonErrorCode(w, "machines_unreadable", "the machines file cannot be read", http.StatusInternalServerError)
 			return
 		}
-		jsonOK(w, map[string]any{"machines": len(agent.machines.all())})
+		// The jobs and the open asks of a machine removed go with it.
+		keep := map[string]bool{}
+		for _, l := range agent.machines.all() {
+			keep[l.rec.ID] = true
+		}
+		if agent.jobs != nil {
+			if err := agent.jobs.forgetMachines(keep); err != nil {
+				log.Printf("machines reload: the jobs of removed machines: %v", err)
+			}
+		}
+		jsonOK(w, map[string]any{"machines": len(keep)})
 	})
 	registerMachineProxy(mux, agent, fwd, allowed, proxyHeader)
 }

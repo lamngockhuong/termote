@@ -155,3 +155,105 @@ func TestMachineProxySlowBody(t *testing.T) {
 		t.Errorf("body past the most = %d bytes, %v; want it cut", n, err)
 	}
 }
+
+// muteDialer is a machine that answers health, and reads every other
+// request whole without ever answering it.
+type muteDialer struct{ fakeDialer }
+
+func (d *muteDialer) dial(context.Context, machineRecord) (net.Conn, string, error) {
+	mine, theirs := net.Pipe()
+	go func() {
+		defer theirs.Close()
+		rd := bufio.NewReader(theirs)
+		first, err := rd.ReadString('\n')
+		if err != nil {
+			return
+		}
+		if strings.Contains(first, "/api/mux/health ") {
+			for {
+				if line, err := rd.ReadString('\n'); err != nil || line == "\r\n" {
+					break
+				}
+			}
+			body := `{"status":"ok","apiVersion":` + itoa(apiVersion) + `}`
+			theirs.Write([]byte("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close\r\nContent-Length: " + itoa(len(body)) + "\r\n\r\n" + body))
+			return
+		}
+		io.Copy(io.Discard, rd)
+	}()
+	return mine, "", nil
+}
+
+// A machine that took a request and never answers frees the connection
+// after machineResponseHeaderWait, a finish after machineFinishWait (its
+// teardown runs first); a write it took whole may have gone through, which
+// the client is told apart from a machine that is offline.
+func TestMachineProxyHeaderWaitAndMaybeSent(t *testing.T) {
+	oldWait, oldFinish := machineResponseHeaderWait, machineFinishWait
+	machineResponseHeaderWait, machineFinishWait = 50*time.Millisecond, 600*time.Millisecond
+	t.Cleanup(func() { machineResponseHeaderWait, machineFinishWait = oldWait, oldFinish })
+	path := filepath.Join(t.TempDir(), "machines.json")
+	id := "0123456789abcdef"
+	saveMachines(path, []machineRecord{testMachine(id, "Box", "box")})
+	mm := newMachineManager(path, &muteDialer{fakeDialer{t: t}})
+	t.Cleanup(mm.stop)
+	mux := http.NewServeMux()
+	hub := newStreamHub(4)
+	t.Cleanup(func() { hub.shutdown(context.Background()) })
+	registerMachineProxy(mux, &agentAPI{machines: mm}, hub, hostAllowlist{}, "")
+	base := "/api/machines/" + id + "/mux/"
+	for _, c := range []struct {
+		method, path, code string
+		least              time.Duration
+	}{
+		{"GET", "snapshot", "machine_offline", 0},
+		{"POST", "jobs/4723c86c728c9838/event", "machine_maybe_sent", 0},
+		{"POST", "jobs/4723c86c728c9838/finish", "machine_maybe_sent", 500 * time.Millisecond},
+	} {
+		start := time.Now()
+		req := onLocalSocket(apiRequest(c.method, base+c.path, `{"kind":"sent"}`))
+		req.Header.Del("Origin")
+		rec := serve(mux, req)
+		took := time.Since(start)
+		if rec.Code != http.StatusBadGateway || !strings.Contains(rec.Body.String(), c.code) {
+			t.Errorf("%s %s = %d %s", c.method, c.path, rec.Code, rec.Body)
+		}
+		if took < c.least || took > c.least+3*time.Second {
+			t.Errorf("%s %s answered after %v", c.method, c.path, took)
+		}
+	}
+}
+
+// An open question to the user about a machine's job holds its finish here,
+// before anything reaches the machine; another job's finish goes through.
+func TestMachineProxyFinishOpenAsk(t *testing.T) {
+	oldWait, oldFinish := machineResponseHeaderWait, machineFinishWait
+	machineResponseHeaderWait, machineFinishWait = 50*time.Millisecond, 100*time.Millisecond
+	t.Cleanup(func() { machineResponseHeaderWait, machineFinishWait = oldWait, oldFinish })
+	path := filepath.Join(t.TempDir(), "machines.json")
+	id := "0123456789abcdef"
+	saveMachines(path, []machineRecord{testMachine(id, "Box", "box")})
+	mm := newMachineManager(path, &muteDialer{fakeDialer{t: t}})
+	t.Cleanup(mm.stop)
+	jobs, _ := newTestJobStore(t)
+	jobs.addRemoteJob(remoteJob{Machine: id, Job: "4723c86c728c9838", Owner: askKey})
+	q := testAsk("merge it?")
+	q.Job, q.Machine = "4723c86c728c9838", id
+	mustAddAsk(t, jobs, q)
+	mux := http.NewServeMux()
+	hub := newStreamHub(4)
+	t.Cleanup(func() { hub.shutdown(context.Background()) })
+	registerMachineProxy(mux, &agentAPI{machines: mm, jobs: jobs}, hub, hostAllowlist{}, "")
+	base := "/api/machines/" + id + "/mux/jobs/"
+	for _, c := range []struct {
+		job    string
+		status int
+		code   string
+	}{{"4723c86c728c9838", http.StatusConflict, "finish_open_ask"}, {"5723c86c728c9838", http.StatusBadGateway, "machine_maybe_sent"}} {
+		req := onLocalSocket(apiRequest("POST", base+c.job+"/finish", `{"close":true}`))
+		req.Header.Del("Origin")
+		if rec := serve(mux, req); rec.Code != c.status || !strings.Contains(rec.Body.String(), c.code) {
+			t.Errorf("finish %s = %d %s", c.job, rec.Code, rec.Body)
+		}
+	}
+}

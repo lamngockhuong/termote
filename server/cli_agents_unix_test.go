@@ -159,6 +159,13 @@ func twoAgentSnapshot() Snapshot {
 // socket in dir, and saves that port for tc.
 func startAgentsServer(t *testing.T, tc *testCLI, dir string, m Mux) {
 	t.Helper()
+	startAgentsServerWith(t, tc, dir, m, nil)
+}
+
+// startAgentsServerWith is startAgentsServer with edit applied to the
+// server's config.
+func startAgentsServerWith(t *testing.T, tc *testCLI, dir string, m Mux, edit func(*serveConfig)) {
+	t.Helper()
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -167,9 +174,15 @@ func startAgentsServer(t *testing.T, tc *testCLI, dir string, m Mux) {
 	cfg := testConfig(t)
 	cfg.LocalSocketDir = dir
 	cfg.JobsDir = filepath.Join(dir, "jobs")
-	h, hub, _, _, err := buildServerWith(cfg, m)
+	if edit != nil {
+		edit(&cfg)
+	}
+	h, hub, _, agent, err := buildServerWith(cfg, m)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if agent.machines != nil {
+		t.Cleanup(agent.machines.stop)
 	}
 	srv := &http.Server{Handler: h, ConnContext: localSocketConnContext}
 	go srv.Serve(ln)

@@ -20,7 +20,7 @@ import (
 // /clear); a pane the environment does not name for sure is refused.
 
 const (
-	askAddUsage   = "usage: termote agents ask add --text <question | -> [--choice <choice>]... [--job <id>] [--json]"
+	askAddUsage   = "usage: termote agents ask add --text <question | -> [--choice <choice>]... [--job <id> | <machine>::<id>] [--json]"
 	askListUsage  = "usage: termote agents ask list [--all] [--json]"
 	askCloseUsage = "usage: termote agents ask close <Qn> [--answer <answer>]"
 )
@@ -94,11 +94,18 @@ func (c *cli) agentsAskAdd(args []string) error {
 	if strings.TrimSpace(text) == "" {
 		return usageError("ask add needs --text <question>\n%s", askAddUsage)
 	}
-	port, pane, _, err := c.askSelf()
+	port, pane, key, err := c.askSelf()
 	if err != nil {
 		return err
 	}
 	body := map[string]any{"pane": pane, "text": text, "choices": choices, "job": job}
+	if m, id, named := strings.Cut(job, machineSep); named {
+		machine, err := c.askMachineJob(port, key, m, id)
+		if err != nil {
+			return err
+		}
+		body["job"], body["machine"] = id, machine
+	}
 	r, err := c.agentsCall(port, http.MethodPost, "/api/mux/asks", body, agentsReadTimeout)
 	if err != nil {
 		return err
@@ -115,6 +122,36 @@ func (c *cli) agentsAskAdd(args []string) error {
 	}
 	fmt.Fprintln(c.out, plainText(q.ID))
 	return nil
+}
+
+// askMachineJob checks that job id on machine key is one this pane (key)
+// made or started there, by this server's index, and still unfinished on
+// the machine; it returns the machine's id.
+func (c *cli) askMachineJob(port int, key, machine, id string) (string, error) {
+	if machine == "" || id == "" {
+		return "", usageError("--job <machine>%s<id> names a machine and one of its jobs\n%s", machineSep, askAddUsage)
+	}
+	list, err := c.machinesGet(port)
+	if err != nil {
+		return "", err
+	}
+	m, err := findMachineInfo(list, machine)
+	if err != nil {
+		return "", err
+	}
+	c.machine = agentsTarget{id: m.ID, label: m.Label, port: port}
+	defer func() { c.machine = agentsTarget{} }()
+	if key == "" || remoteOwner(c.remoteIndex(), m.ID, id) != key {
+		return "", fmt.Errorf("no job %s was made or started from this pane on machine %s; see: termote agents --machine %s jobs --mine", plainText(id), plainText(m.Label), machineRefFor(list, m))
+	}
+	jobs, err := c.jobsGet(port, true)
+	if err != nil {
+		return "", err
+	}
+	if j, ok := findJob(jobs, id); !ok || jobFinished(j.State) {
+		return "", fmt.Errorf("job %s on machine %s is finished or gone; ask without --job, or about another job", plainText(id), plainText(m.Label))
+	}
+	return m.ID, nil
 }
 
 // askReply reads the ask of a write's answer.
@@ -309,7 +346,7 @@ func (c *cli) askHints(port int, j jobView, entries []TranscriptEntry) (open, wr
 		}
 	}
 	for _, q := range l.Asks {
-		if q.Job != j.ID || q.State != askOpen {
+		if q.Job != j.ID || q.Machine != c.machine.id || q.State != askOpen {
 			continue
 		}
 		open = append(open, q.ID)

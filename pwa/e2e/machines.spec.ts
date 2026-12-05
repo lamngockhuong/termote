@@ -212,7 +212,14 @@ test.describe('machines', () => {
       await expect.poll(async () => (await ledger(request, machineURL)).some((j) => j.title === title)).toBe(false)
     })
 
-    test('grants, history and adding a question stay on the machine', async ({ page, request }) => {
+    // A signed-in browser here gives a machine's job its grants (a machine
+    // run with --web=false has no page of its own): the machine takes the
+    // request, and refuses it only because this job has no agent yet. Its
+    // history stays the orchestrators', adding a question this server's.
+    test('grants reach the machine from a browser here; history and adding a question do not', async ({
+      page,
+      request,
+    }) => {
       const title = `machine-kept-${tag}`
       const made = await request.post(`${machineURL}/api/mux/jobs`, {
         headers: { ...SAME, 'Content-Type': 'application/json' },
@@ -239,8 +246,8 @@ test.describe('machines', () => {
           asks: { status: asks.status, body: await asks.json() },
         }
       }, job.id)
-      expect(answers.grants).toEqual({ status: 404, code: 'machine_route_forbidden' })
-      expect(answers.event).toEqual({ status: 404, code: 'machine_route_forbidden' })
+      expect(answers.grants).toEqual({ status: 400, code: 'job_invalid' })
+      expect(answers.event).toEqual({ status: 403, code: 'socket_only' })
       expect(answers.addAsk).toEqual({ status: 404, code: 'machine_route_forbidden' })
       expect(answers.asks.status).toBe(200)
       expect(Array.isArray(answers.asks.body.asks)).toBe(true)

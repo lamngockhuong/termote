@@ -79,15 +79,34 @@ func (l bridgeListener) Accept() (net.Conn, error) {
 // machine's password, or its CLI, may do.
 var errMachineForbidden = &codedError{code: "machine_forbidden", msg: "not available through another Termote", status: http.StatusForbidden}
 
-// machineForbiddenPath reports whether p (cleaned) is a route a bridge
-// request never reaches: signing in or out, pairing a device, sign-in links,
-// the devices and sign-ins lists with their revokes, Web Push, settings
-// proposals (a machine's are for its own browsers), and the grants and the
-// finish of the job ledger (finish/env included). Plan limits and the
-// worktree setup are reached: a full client could type the same in a
+// originCLIAuth: a bridge request of a full role that another Termote's CLI
+// sent, over its local socket (termote agents --machine there): the
+// orchestrator on that machine, which may do here what this machine's own
+// CLI does with its jobs (their history, worktree, finish, removal once
+// finished, an answer under a grant). A browser there never qualifies.
+func originCLIAuth(a authInfo) bool {
+	return a.Kind == authMachine && a.Role == roleFull && a.OriginAuth == "socket"
+}
+
+// originCLI: r arrived on the bridge from another Termote's CLI
+// (originCLIAuth).
+func originCLI(r *http.Request) bool {
+	a, _ := authFrom(r.Context())
+	return isBridge(r.Context()) && originCLIAuth(a)
+}
+
+// machineForbidden reports whether p (cleaned) is a route a bridge request
+// signed in as a never reaches: signing in or out, pairing a device,
+// sign-in links, the devices and sign-ins lists with their revokes, Web
+// Push and settings proposals (a machine's are for its own browsers), for
+// any role and origin. Of the job ledger: a finish only from the other
+// Termote's CLI (originCLIAuth), its env confirm and the grants only from a
+// browser signed in there with a full role (signedInBrowserOrigin): the
+// user's own decisions, made in a browser, there as here. Plan limits and
+// the worktree setup are reached: a full client could type the same in a
 // terminal here, and their changes take a signed-in browser there
 // (canGrant, planMayChange).
-func machineForbiddenPath(p string) bool {
+func machineForbidden(p string, a authInfo) bool {
 	switch p {
 	case loginPath, pairPath, loginLinkPath, logoutPath, loginLinksRoute:
 		return true
@@ -100,14 +119,22 @@ func machineForbiddenPath(p string) bool {
 			return true
 		}
 	}
-	// A grant to answer dialogs is the user's own, given from this server's
-	// PWA (job_grants.go); a finish closes this machine's tabs and removes
-	// its worktrees, for its own orchestrator only (job_finish.go), and its
-	// env confirm with it (job_finish_env.go).
-	if rest, ok := strings.CutPrefix(p, "/api/mux/jobs/"); ok {
-		if _, tail, ok := strings.Cut(rest, "/"); ok && (tail == "grants" || strings.HasPrefix(tail, "grants/") || tail == "finish" || strings.HasPrefix(tail, "finish/")) {
-			return true
-		}
+	rest, ok := strings.CutPrefix(p, "/api/mux/jobs/")
+	if !ok {
+		return false
+	}
+	_, tail, ok := strings.Cut(rest, "/")
+	if !ok {
+		return false
+	}
+	browser := a.Role == roleFull && signedInBrowserOrigin(a.OriginAuth)
+	switch {
+	case tail == "finish":
+		return !originCLIAuth(a)
+	case tail == "finish/env", tail == "grants", strings.HasPrefix(tail, "grants/"):
+		return !browser
+	case strings.HasPrefix(tail, "finish/"):
+		return true
 	}
 	return false
 }
@@ -123,10 +150,6 @@ func bridgeAuth(inner, next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		if machineForbiddenPath(path.Clean("/" + r.URL.Path)) {
-			jsonErrorCode(w, errMachineForbidden.code, errMachineForbidden.msg, errMachineForbidden.status)
-			return
-		}
 		a := authInfo{Kind: authMachine, Role: roleView}
 		switch v := r.Header.Get(bridgeRoleHeader); v {
 		case "", string(roleView):
@@ -139,6 +162,10 @@ func bridgeAuth(inner, next http.Handler) http.Handler {
 		switch v := r.Header.Get(bridgeOriginAuthHeader); v {
 		case "password", "device", "none", "basic", "socket":
 			a.OriginAuth = v
+		}
+		if machineForbidden(path.Clean("/"+r.URL.Path), a) {
+			jsonErrorCode(w, errMachineForbidden.code, errMachineForbidden.msg, errMachineForbidden.status)
+			return
 		}
 		serveAs(inner, w, r, a)
 	})

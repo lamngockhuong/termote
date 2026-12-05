@@ -314,6 +314,30 @@ func TestJobFinishCloseTab(t *testing.T) {
 	}
 }
 
+// The orchestrator of the Termote that reaches this machine finishes a job
+// it started here, naming its origin key, as a pane here does.
+func TestJobFinishFromOriginCLI(t *testing.T) {
+	ft := newFinishTest(t, false)
+	logs := captureLog(t)
+	ft.set(func(j *job) { j.CreatedBy, j.StartedBy = "pwa", testOrigin })
+	body := map[string]any{"updated": ft.job().Updated.Format(time.RFC3339Nano), "by": testOrigin, "close": true}
+	code, out := ft.do("bridge-full:socket", http.MethodPost, "/api/mux/jobs/"+ft.id+"/finish", body)
+	if code != http.StatusOK || out["closed"] != true {
+		t.Fatalf("finish = %d %v", code, out)
+	}
+	if j := ft.job(); j.State != "done" {
+		t.Errorf("job %+v", j)
+	}
+	for _, want := range []string{
+		`audit: machine_job job="` + ft.id + `" action="finish" by="` + testOrigin + `" via="machine:socket"`,
+		`audit: job_tab_closed job="` + ft.id + `" tab="w1:t1" pane="w1:pa" agent="claude" by="` + testOrigin + `"`,
+	} {
+		if !strings.Contains(logs.String(), want) {
+			t.Errorf("no %q in\n%s", want, logs)
+		}
+	}
+}
+
 // A job the PWA made and this pane started (agents start --job) is this
 // pane's to finish; once another pane started it again, it is that one's.
 func TestJobFinishStartedHere(t *testing.T) {
@@ -344,6 +368,10 @@ func TestJobFinishRequestRefused(t *testing.T) {
 		{"browser", "full", http.MethodPost, ok, http.StatusForbidden, "socket_only"},
 		{"view-only", "view", http.MethodPost, ok, http.StatusForbidden, "view_only"},
 		{"bridge", "bridge", http.MethodPost, ok, http.StatusForbidden, "socket_only"},
+		{"browser there", "bridge-full:password", http.MethodPost, ok, http.StatusForbidden, "socket_only"},
+		{"CLI there, a pane's key", "bridge-full:socket", http.MethodPost, ok, http.StatusForbidden, "finish_not_mine"},
+		{"CLI there, not the owner", "bridge-full:socket", http.MethodPost, map[string]any{"updated": updated, "by": testOrigin, "close": true}, http.StatusForbidden, "finish_not_mine"},
+		{"an origin key here", "socket", http.MethodPost, map[string]any{"updated": updated, "by": testOrigin, "close": true}, http.StatusForbidden, "finish_not_mine"},
 		{"bad json", "socket", http.MethodPost, "{", http.StatusBadRequest, "invalid_request"},
 		{"too large", "socket", http.MethodPost, `{"by":"` + strings.Repeat("x", jobFinishBody) + `"}`, http.StatusRequestEntityTooLarge, "too_large"},
 		{"nothing to do", "socket", http.MethodPost, map[string]any{"updated": updated, "by": "w1:self"}, http.StatusBadRequest, "invalid_request"},
@@ -377,8 +405,9 @@ func TestJobFinishRequestRefused(t *testing.T) {
 	if code, out := ft.do("socket", http.MethodPost, path, ok); code != http.StatusServiceUnavailable || out["code"] != "jobs_unavailable" {
 		t.Errorf("no ledger = %d %v", code, out)
 	}
-	if !machineForbiddenPath("/api/mux/jobs/x/finish") || machineForbiddenPath("/api/mux/jobs/x/finished") {
-		t.Error("the bridge reaches finish")
+	browser := authInfo{Kind: authMachine, Role: roleFull, OriginAuth: "password"}
+	if !machineForbidden("/api/mux/jobs/x/finish", browser) || machineForbidden("/api/mux/jobs/x/finished", browser) {
+		t.Error("a browser there reaches finish")
 	}
 }
 

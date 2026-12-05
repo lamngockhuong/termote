@@ -7,11 +7,14 @@ import (
 	"log"
 	"mime"
 	"net/http"
+	"net/http/httptrace"
 	"net/http/httputil"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -38,9 +41,11 @@ func machineRest(p string) string {
 }
 
 // machineRouteRe is the allowlist of routes forwarded to a machine. Of the
-// job ledger only the list, one job and its ci route: never a job's history
-// (event, the orchestrator's on the machine's local socket) or its grants,
-// which the user gives on the machine's own PWA. Of the orchestrator's
+// job ledger the list, one job, its ci route, and what the machine takes
+// from this server's orchestrator (termote agents --machine) or browser
+// only (machineForbidden there): a job's history and its finish, the CLI's;
+// its grants and a finish's confirm, a signed-in browser's. Never this
+// server's index of those jobs (remote-jobs). Of the orchestrator's
 // questions the list, an answer and a dismissal: adding, closing and reporting one are
 // the machine's local socket's (and asks takes a GET only, machineAsksAdd).
 // The usage of every session, plan limits (never the status line's report,
@@ -49,7 +54,7 @@ func machineRest(p string) string {
 // takes a change of either from a browser signed in here only (canGrant,
 // planMayChange).
 var machineRouteRe = regexp.MustCompile(`^(?:snapshot|overview|activity|system|stream-token|stream|health|uploads|files/places|usage|` +
-	`jobs(?:/[^/]+(?:/ci)?)?|asks(?:/[^/]+/(?:answer|dismiss))?|` +
+	`jobs(?:/[^/]+(?:/(?:ci|event|finish(?:/env)?|grants(?:/[^/]+)?))?)?|asks(?:/[^/]+/(?:answer|dismiss))?|` +
 	`plan-limits(?:/(?:refresh|consent|statusline))?|worktree-setup(?:/(?:suggest|rerun|runs/[^/]+(?:/log)?))?|` +
 	`(?:tabs|panes|groups|worktrees|tasks|templates|recent-groups)(?:/.*)?)$`)
 
@@ -87,7 +92,18 @@ const maxForwardedStreams = 32
 // or session is still signed in (a revoke in another process, an expiry).
 var forwardedStreamRecheck = 15 * time.Second
 
+// machineFinishRe is a job's finish, or its confirm, among the routes;
+// machineFinishJobRe the finish only, with the job's id.
 var (
+	machineFinishRe    = regexp.MustCompile(`^jobs/[^/]+/finish(?:/env)?$`)
+	machineFinishJobRe = regexp.MustCompile(`^jobs/([^/]+)/finish$`)
+)
+
+var (
+	// errMachineMaybeSent: a write reached the machine, then its answer did
+	// not come back: it may have taken effect, so it is checked before it is
+	// sent again.
+	errMachineMaybeSent      = &codedError{code: "machine_maybe_sent", msg: "the machine did not answer; the request may have gone through", status: http.StatusBadGateway}
 	errMachineUnknown        = &codedError{code: "machine_unknown", msg: "no such machine", status: http.StatusNotFound}
 	errMachineRouteForbidden = &codedError{code: "machine_route_forbidden", msg: "not available on another machine", status: http.StatusNotFound}
 )
@@ -227,6 +243,17 @@ func registerMachineProxy(mux *http.ServeMux, agent *agentAPI, fwd *streamHub, a
 		if isWriteMethod(r.Method) && !requireWriteRole(w, r) {
 			return
 		}
+		// A question to the user about a job of the machine's waits here,
+		// in this server's asks: its finish waits for the answer, as a
+		// finish of a job of this server's does.
+		if m := machineFinishJobRe.FindStringSubmatch(rest); m != nil && r.Method == http.MethodPost && agent.jobs != nil {
+			if asks, _ := agent.jobs.asksList(); slices.ContainsFunc(asks, func(q ask) bool {
+				return q.State == askOpen && q.Machine == id && q.Job == m[1]
+			}) {
+				writeCoded(w, errFinishOpenAsk)
+				return
+			}
+		}
 		a, signedIn := authFrom(r.Context())
 		if rest == "stream-token" {
 			max := machineTokenMax
@@ -238,20 +265,33 @@ func registerMachineProxy(mux *http.ServeMux, agent *agentAPI, fwd *streamHub, a
 				return
 			}
 		}
+		// Ending the request's context makes the transport close the
+		// connection (and its ssh), which frees the slot.
+		ctx, cancel := context.WithCancel(r.Context())
+		defer cancel()
 		if isWriteMethod(r.Method) {
 			auditf("machine-request", "id", id, "method", r.Method, "path", machinePathClass(rest), "by", auditBy(a))
 			limit := machineBodyLimit("/api/mux/" + rest)
 			r.Body = http.MaxBytesReader(w, r.Body, limit)
 			wait := uploadReadTimeout
-			if isFilesUploadPath("/api/mux/" + rest) {
+			switch {
+			case isFilesUploadPath("/api/mux/" + rest):
 				wait = uploadMaxDuration
+			case machineFinishRe.MatchString(rest):
+				// A finish waits out the repository's teardown there.
+				wait = machineFinishWait
+				ctx = withHeaderWait(ctx, machineFinishWait)
 			}
 			_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(wait))
 		}
-		// Ending the request's context makes the transport close the
-		// connection (and its ssh), which frees the slot.
-		ctx, cancel := context.WithCancel(r.Context())
-		defer cancel()
+		// Whether the whole request reached the machine: a write that
+		// failed after it may have taken effect there.
+		var wrote atomic.Bool
+		ctx = httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{WroteRequest: func(info httptrace.WroteRequestInfo) {
+			if info.Err == nil {
+				wrote.Store(true)
+			}
+		}})
 		r = r.WithContext(ctx)
 		var idle, most *time.Timer
 		defer func() {
@@ -289,6 +329,10 @@ func registerMachineProxy(mux *http.ServeMux, agent *agentAPI, fwd *streamHub, a
 					lerr = err
 				}
 				log.Printf("machine %s: %s %s: %v (%s)", l.rec.Label, r.Method, machinePathClass(rest), err, st)
+				if isWriteMethod(r.Method) && wrote.Load() {
+					writeCoded(w, errMachineMaybeSent)
+					return
+				}
 				writeCoded(w, machineErrorCode(lerr))
 			},
 			FlushInterval: -1,

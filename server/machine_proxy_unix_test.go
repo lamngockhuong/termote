@@ -292,8 +292,17 @@ func TestMachineProxyJobs(t *testing.T) {
 	if rec := serve(h, apiRequest("POST", job+"/ci", `{"action":"refresh"}`)); strings.Contains(rec.Body.String(), "machine_route_forbidden") || rec.Code/100 == 5 && !strings.Contains(rec.Body.String(), "ci_unavailable") {
 		t.Errorf("ci through the proxy: %d %s", rec.Code, rec.Body)
 	}
-	for _, rt := range []struct{ method, path string }{{"POST", job + "/event"}, {"POST", job + "/grants"}, {"DELETE", job + "/grants/g1"},
-		{"POST", job + "/ci/x"}, {"GET", base + "jobs/"}, {"GET", base + "jobsx"}} {
+	// Forwarded, and refused there: a job's history and finish are the
+	// CLI's, its grants and a finish's confirm a signed-in browser's, and
+	// Basic auth here is neither.
+	for _, rt := range []struct{ method, path, code string }{{"POST", job + "/event", "socket_only"}, {"POST", job + "/finish", "machine_forbidden"},
+		{"POST", job + "/finish/env", "machine_forbidden"}, {"POST", job + "/grants", "machine_forbidden"}, {"DELETE", job + "/grants/g1", "machine_forbidden"}} {
+		if rec := serve(h, apiRequest(rt.method, rt.path, `{}`)); rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), rt.code) {
+			t.Errorf("%s %s through the proxy: %d %s", rt.method, rt.path, rec.Code, rec.Body)
+		}
+	}
+	for _, rt := range []struct{ method, path string }{{"POST", job + "/ci/x"}, {"POST", job + "/finish/x"}, {"POST", job + "/event/x"},
+		{"GET", base + "jobs/"}, {"GET", base + "jobsx"}, {"GET", base + "remote-jobs"}} {
 		if rec := serve(h, apiRequest(rt.method, rt.path, `{}`)); rec.Code != http.StatusNotFound || !strings.Contains(rec.Body.String(), "machine_route_forbidden") {
 			t.Errorf("%s %s through the proxy: %d %s", rt.method, rt.path, rec.Code, rec.Body)
 		}

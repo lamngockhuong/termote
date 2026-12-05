@@ -12,9 +12,11 @@ import {
   useRef,
   useState,
 } from 'react'
+import { openLink } from '../hooks/use-agent-notifications'
 import { answerQuestion, dismissQuestion } from '../hooks/use-jobs'
 import { type Ask, RequestError } from '../hooks/use-mux-api'
 import { useT } from '../i18n/i18n-context'
+import { OVERVIEW_PLAN_HASH } from '../utils/deep-link'
 import { serverErrorText } from '../utils/server-error'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { statusAge } from './agent-card'
@@ -200,7 +202,9 @@ export function OverviewAsks({
                     ask={a}
                     now={now}
                     onOpenJob={
-                      a.job && openableJobs?.has(a.job) ? onOpenJob : undefined
+                      a.job && !a.machine && openableJobs?.has(a.job)
+                        ? onOpenJob
+                        : undefined
                     }
                     onOpenPane={
                       a.live?.status === 'running' &&
@@ -331,7 +335,19 @@ function AskCard({ ask, now, onOpenJob, onOpenPane, onDone }: CardProps) {
             </span>
           ))}
         {age && <span>{age}</span>}
-        {jobId && jobTitle && (
+        {jobId && ask.machine && (
+          <button
+            type="button"
+            onClick={() => openLink(OVERVIEW_PLAN_HASH, ask.machine)}
+            className={`min-w-0 break-words rounded-control text-left text-accent hover:underline ${FOCUS_RING}`}
+          >
+            {t('jobs.asks.aboutMachine', {
+              job: visibleUnsafe(jobId),
+              machine: visibleUnsafe(ask.machineLabel || ask.machine),
+            })}
+          </button>
+        )}
+        {jobId && !ask.machine && jobTitle && (
           <span className="min-w-0 break-words">
             {t('jobs.asks.about')}{' '}
             {onOpenJob ? (
