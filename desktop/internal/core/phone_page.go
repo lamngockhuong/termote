@@ -9,7 +9,7 @@ import (
 	"net/http"
 )
 
-// The routes of Open on your phone (phone.go), each with the token and the
+// The routes of pairing a phone (phone.go), each with the token and the
 // page's own Origin, answered no-store:
 //
 //   - GET /desktop/phone/addresses: where a phone reaches the current

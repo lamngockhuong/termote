@@ -246,7 +246,7 @@ func (d *desktop) phonePair(ctx context.Context, r core.PhonePairRequest) (core.
 	}
 	full := func(ctx context.Context) error { return core.SessionFull(ctx, b) }
 	return d.phone.Pair(ctx, b.Target, full, r, func(q core.PhoneConfirm) bool {
-		return d.askDefault(ctx, "Open on your phone", q.Message, "Make the code", !q.Risky)
+		return d.askDefault(ctx, "Pair a device", q.Message, "Make the code", !q.Risky)
 	})
 }
 

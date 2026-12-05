@@ -42,7 +42,7 @@ export default {
   // Settings > Termote on this computer, its options
   // (components/start-options-section.tsx), the desktop app only
   'settings.options.intro':
-    'The options this Termote runs with. Apply has Termote check them first, then the app asks you, and restarts Termote with them; if it does not come back, the app puts the old options back.',
+    'The options this Termote runs with. Changes apply together, with one restart; if Termote does not come back up, the app puts the old options back.',
   'settings.options.access': 'Access',
   'settings.options.port': 'Port',
   'settings.options.web': 'Web access (a TCP port)',
@@ -74,7 +74,20 @@ export default {
   'settings.options.localUsersHint':
     'Their programs may connect from this computer, such as a reverse proxy. One per line.',
   'settings.options.fresh': 'Set a new password',
-  'settings.options.apply': 'Apply',
+  'settings.options.apply': 'Apply and restart',
+  'settings.options.pending_one': '{count} change not applied yet',
+  'settings.options.pending_other': '{count} changes not applied yet',
+  'settings.options.revert': 'Put back: {label}',
+  'settings.options.webHeld':
+    'Turn off the LAN, Tailscale, Cloudflare and the client address header first.',
+  'settings.options.webOff':
+    'Off: only this computer reaches Termote, so the LAN, Tailscale and Cloudflare cannot be turned on.',
+  'settings.options.cloudflareHeld': 'Not available while sign-in is off.',
+  'settings.options.noAuthHeld': 'Remove the Cloudflare Tunnel hostname first.',
+  'settings.options.herdrNoAuthNeeded':
+    'Turn this on to run herdr with sign-in off.',
+  'settings.options.hcNoAuthNeeded':
+    'Turn this on to run herdr-core with sign-in off.',
   'settings.options.reset': 'Reset',
   'settings.options.badPort': 'The port must be a number from 1 to 65535.',
   'settings.options.applied': 'Termote runs with the new options.',
@@ -85,16 +98,14 @@ export default {
   'settings.options.old':
     'This Termote is too old to change its options from the app. Update it first.',
   'settings.options.openUpdates': 'Open Updates',
-  // Settings > Open on your phone (components/phone-section.tsx), the
-  // desktop app only
-  'settings.group.phone': 'Open on your phone',
+  // Settings > Devices > Pair a device in the desktop app
+  // (components/phone-section.tsx)
   'settings.phone.intro':
-    'Open this Termote on your phone: pick an address the phone reaches, then scan a QR code that pairs it. The app asks before it makes a code or shows the password.',
+    'Pick an address the other device reaches, then scan a QR code that pairs it. The app asks before it makes a code or shows the password.',
   'settings.phone.notRunning': 'Termote is not running: start it first.',
   'settings.phone.noAddress':
-    'Your phone cannot reach this Termote yet: it answers only on this computer.',
-  'settings.phone.turnOnLAN': 'Turn on access from your network (LAN)',
-  'settings.phone.lanOn': 'Termote is reachable from your network now.',
+    'No other device can reach this Termote yet: it answers only on this computer. Publish it with Tailscale, or a Cloudflare Tunnel, in Termote on this computer.',
+  'settings.phone.openOptions': 'Open Termote on this computer',
   'settings.phone.wslNat':
     'Termote runs in WSL in NAT mode, which no phone reaches. Set WSL to mirrored mode (networkingMode=mirrored in .wslconfig), restart WSL, then come back.',
   'settings.phone.wslNatLink': 'How to turn on mirrored mode',
@@ -720,9 +731,6 @@ export default {
     'Pick how long the new device stays signed in',
   'settings.pair.failed': 'Could not make a pairing code. Try again',
   'settings.pair.nameTooLong': 'Use a name of at most {max} characters',
-  'settings.pair.openOnPhone': 'Open on your phone',
-  'settings.pair.openOnPhoneHint':
-    'This app reaches Termote by a name no other device opens: pick an address a phone reaches and scan its QR code there.',
   'settings.pair.expired': 'This code expired. Make a new one.',
   'settings.pair.howTo':
     'On the new device, scan the code or open the link. In the installed app, use “Have a pairing code?” on the sign-in page.',

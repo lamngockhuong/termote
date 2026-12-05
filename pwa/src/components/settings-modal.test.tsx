@@ -60,19 +60,15 @@ vi.mock('./updates-section', () => ({
 
 // The Devices group's own behaviour is tested in devices-section.test.tsx.
 vi.mock('./devices-section', () => ({
-  DevicesSection: (p: { onOpenPhone?: () => void }) => (
+  DevicesSection: (p: { onOpenOptions?: () => void }) => (
     <div data-testid="devices-section">
-      {p.onOpenPhone && (
-        <button type="button" onClick={p.onOpenPhone}>
-          Go to the phone
+      {p.onOpenOptions && (
+        <button type="button" onClick={p.onOpenOptions}>
+          Go to the options
         </button>
       )}
     </div>
   ),
-}))
-// And Open on your phone's in phone-section.test.tsx.
-vi.mock('./phone-section', () => ({
-  PhoneSection: () => <div data-testid="phone-section" />,
 }))
 // And Machines', Logs' and Skills' in their own tests.
 vi.mock('./machines-section', () => ({
@@ -1399,19 +1395,24 @@ describe('SettingsModal for a view-only device or with devices', () => {
     renderWith({ devices: true })
     fireEvent.click(screen.getByRole('button', { name: 'Devices' }))
     expect(screen.getByTestId('devices-section')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Go to the phone' })).toBeNull()
     expect(
-      screen.queryByRole('button', { name: 'Open on your phone' }),
+      screen.queryByRole('button', { name: 'Go to the options' }),
     ).toBeNull()
   })
 
-  it('in the desktop app, the pair sheet opens Open on your phone', () => {
+  it('in the desktop app, pairing points to Termote on this computer', () => {
     desktop.isDesktop.mockReturnValue(true)
     try {
       renderWith({ devices: true })
+      // Pairing a phone lives in Devices: no group of its own
+      expect(
+        screen.queryByRole('button', { name: 'Open on your phone' }),
+      ).toBeNull()
       fireEvent.click(screen.getByRole('button', { name: 'Devices' }))
-      fireEvent.click(screen.getByRole('button', { name: 'Go to the phone' }))
-      expect(screen.getByTestId('phone-section')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Go to the options' }))
+      expect(
+        screen.getByRole('button', { name: 'Termote on this computer' }),
+      ).toHaveAttribute('aria-current', 'true')
     } finally {
       desktop.isDesktop.mockReturnValue(false)
     }

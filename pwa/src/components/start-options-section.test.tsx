@@ -118,14 +118,16 @@ describe('muxChoices', () => {
 })
 
 describe('StartOptionsSection', () => {
-  it('shows the options; Apply and Reset wait for a change', async () => {
+  it('shows the options; the bar waits for a change', async () => {
     mock.read.mockResolvedValue(ok({ warnings: ['LAN note'] }))
     render(<StartOptionsSection />)
     expect(await screen.findByDisplayValue('7680')).toBeTruthy()
     expect(field('Other names browsers open Termote as').value).toBe('a.lan')
     expect(screen.getByText('LAN note')).toBeTruthy()
-    expect(button('Apply').disabled).toBe(true)
-    expect(button('Reset').disabled).toBe(true)
+    expect(
+      screen.queryByRole('button', { name: 'Apply and restart' }),
+    ).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Reset' })).toBeNull()
     // Linux offers zellij and the other accounts; no backend switch for tmux
     expect(screen.getByRole('option', { name: 'zellij' })).toBeTruthy()
     expect(field('Other accounts of this computer')).toBeTruthy()
@@ -156,14 +158,12 @@ describe('StartOptionsSection', () => {
       fireEvent.change(field(label), { target: { value: v } })
     type('Port', '7700')
     type('Tailscale name', 'box.ts.net')
-    type('Cloudflare Tunnel hostname', 'term.example.com')
     type('Client address header', 'X-Real-IP')
     type('Folders offered in Files', '/n')
     type('Other names browsers open Termote as', 'b.lan')
     type('Username', 'bob')
     type('Other accounts of this computer', 'caddy')
     for (const name of [
-      'Web access (a TCP port)',
       'Reachable from your network (LAN)',
       'Set a new password',
     ]) {
@@ -176,18 +176,96 @@ describe('StartOptionsSection', () => {
       ),
     ).toBeTruthy()
     type('Terminal backend', 'herdr')
+    expect(
+      screen.getByText('Turn this on to run herdr with sign-in off.'),
+    ).toBeTruthy()
     fireEvent.click(
       screen.getByRole('switch', { name: 'Allow herdr without sign-in' }),
     )
+    expect(
+      screen.queryByText('Turn this on to run herdr with sign-in off.'),
+    ).toBeNull()
     type('Terminal backend', 'hc')
+    expect(
+      screen.getByText('Turn this on to run herdr-core with sign-in off.'),
+    ).toBeTruthy()
     fireEvent.click(
       screen.getByRole('switch', { name: 'Allow herdr-core without sign-in' }),
     )
-    expect(button('Apply').disabled).toBe(false)
+    // port, LAN, Tailscale, header, sign-in, backend, the two herdr switches,
+    // folders, hosts, user, accounts, new password
+    expect(screen.getByText('13 changes not applied yet')).toBeTruthy()
+    expect(button('Apply and restart').disabled).toBe(false)
     fireEvent.click(button('Reset'))
     expect(field('Port').value).toBe('7680')
     expect(field('Username').value).toBe('admin')
-    expect(button('Apply').disabled).toBe(true)
+    expect(
+      screen.queryByRole('button', { name: 'Apply and restart' }),
+    ).toBeNull()
+  })
+
+  it('marks a changed row, and puts that one back', async () => {
+    mock.read.mockResolvedValue(ok())
+    render(<StartOptionsSection />)
+    await screen.findByDisplayValue('7680')
+    expect(screen.queryByRole('button', { name: 'Put back: Port' })).toBeNull()
+    fireEvent.change(field('Port'), { target: { value: '7700' } })
+    fireEvent.change(field('Username'), { target: { value: 'bob' } })
+    expect(screen.getByText('2 changes not applied yet')).toBeTruthy()
+    // Spaces and blank lines only are no change
+    fireEvent.change(field('Other names browsers open Termote as'), {
+      target: { value: ' a.lan \n\n' },
+    })
+    expect(screen.getByText('2 changes not applied yet')).toBeTruthy()
+    const row = field('Port').closest('[data-changed]')
+    expect(row).toBeTruthy()
+    fireEvent.click(button('Put back: Port'))
+    expect(field('Port').value).toBe('7680')
+    expect(field('Port').closest('[data-changed]')).toBeNull()
+    expect(field('Username').value).toBe('bob')
+    expect(screen.getByText('1 change not applied yet')).toBeTruthy()
+    fireEvent.click(button('Put back: Username'))
+    expect(screen.queryByText(/not applied yet/)).toBeNull()
+  })
+
+  it('holds what Termote would refuse together, with the reason', async () => {
+    mock.read.mockResolvedValue(ok())
+    render(<StartOptionsSection />)
+    await screen.findByDisplayValue('7680')
+    const sw = (name: string) =>
+      screen.getByRole('switch', { name }) as HTMLButtonElement
+    // Web off: nothing that reaches the port from elsewhere can be turned on
+    fireEvent.click(sw('Web access (a TCP port)'))
+    expect(screen.getByText(/only this computer reaches Termote/)).toBeTruthy()
+    expect(sw('Reachable from your network (LAN)').disabled).toBe(true)
+    expect(field('Tailscale name').disabled).toBe(true)
+    expect(field('Cloudflare Tunnel hostname').disabled).toBe(true)
+    expect(field('Client address header').disabled).toBe(true)
+    fireEvent.click(sw('Web access (a TCP port)'))
+    // Something reaching the port: web cannot be turned off
+    fireEvent.click(sw('Reachable from your network (LAN)'))
+    expect(sw('Web access (a TCP port)').disabled).toBe(true)
+    expect(
+      screen.getByText(
+        'Turn off the LAN, Tailscale, Cloudflare and the client address header first.',
+      ),
+    ).toBeTruthy()
+    fireEvent.click(sw('Reachable from your network (LAN)'))
+    expect(sw('Web access (a TCP port)').disabled).toBe(false)
+    // A Cloudflare Tunnel holds sign-in on, and sign-in off holds the tunnel
+    fireEvent.change(field('Cloudflare Tunnel hostname'), {
+      target: { value: 'term.example.com' },
+    })
+    expect(sw('Turn sign-in off').disabled).toBe(true)
+    expect(
+      screen.getByText('Remove the Cloudflare Tunnel hostname first.'),
+    ).toBeTruthy()
+    fireEvent.change(field('Cloudflare Tunnel hostname'), {
+      target: { value: '' },
+    })
+    fireEvent.click(sw('Turn sign-in off'))
+    expect(field('Cloudflare Tunnel hostname').disabled).toBe(true)
+    expect(screen.getByText('Not available while sign-in is off.')).toBeTruthy()
   })
 
   it('checks the port before asking anything', async () => {
@@ -195,10 +273,12 @@ describe('StartOptionsSection', () => {
     render(<StartOptionsSection />)
     await screen.findByDisplayValue('7680')
     fireEvent.change(field('Port'), { target: { value: 'x' } })
-    fireEvent.click(button('Apply'))
-    expect(screen.getByRole('alert').textContent).toBe(
-      'The port must be a number from 1 to 65535.',
-    )
+    expect(
+      screen.getByText('The port must be a number from 1 to 65535.'),
+    ).toBeTruthy()
+    expect(field('Port').getAttribute('aria-invalid')).toBe('true')
+    expect(button('Apply and restart').disabled).toBe(true)
+    fireEvent.click(button('Apply and restart'))
     expect(mock.preview).not.toHaveBeenCalled()
   })
 
@@ -226,7 +306,7 @@ describe('StartOptionsSection', () => {
     ]
     for (const [res, text] of cases) {
       mock.preview.mockResolvedValueOnce(res)
-      fireEvent.click(button('Apply'))
+      fireEvent.click(button('Apply and restart'))
       await waitFor(() =>
         expect(screen.getByRole('alert').textContent).toBe(text),
       )
@@ -277,7 +357,7 @@ describe('StartOptionsSection', () => {
       fireEvent.change(field('Username'), { target: { value: 'bob' } })
       mock.apply.mockResolvedValueOnce(res)
       mock.read.mockResolvedValueOnce(ok())
-      fireEvent.click(button('Apply'))
+      fireEvent.click(button('Apply and restart'))
       await waitFor(() =>
         expect(mock.apply).toHaveBeenCalledTimes(
           cases.findIndex((c) => c[0] === res) + 1,
@@ -288,7 +368,11 @@ describe('StartOptionsSection', () => {
           expect(screen.getByRole(role).textContent).toBe(text),
         )
       } else {
-        await waitFor(() => expect(button('Apply').textContent).toBe('Apply'))
+        await waitFor(() =>
+          expect(button('Apply and restart').textContent).toBe(
+            'Apply and restart',
+          ),
+        )
         expect(screen.queryByRole('alert')).toBeNull()
       }
     }
@@ -307,13 +391,20 @@ describe('StartOptionsSection', () => {
     await screen.findByDisplayValue('7680')
     fireEvent.change(field('Port'), { target: { value: '7700' } })
     mock.read.mockResolvedValueOnce({ kind: 'failed' })
-    fireEvent.click(button('Apply'))
+    fireEvent.click(button('Apply and restart'))
     await screen.findByText('Termote runs with the new options.')
     expect(field('Port').value).toBe('7700')
     mock.read.mockResolvedValueOnce(ok({ port: 7700 }))
-    fireEvent.click(button('Apply'))
+    fireEvent.click(button('Apply and restart'))
     await waitFor(() => expect(field('Port').value).toBe('7700'))
-    await waitFor(() => expect(button('Apply').disabled).toBe(true))
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: 'Apply and restart' }),
+      ).toBeNull(),
+    )
+    // The result stays in the bar until it is closed
+    fireEvent.click(button('Close'))
+    expect(screen.queryByText('Termote runs with the new options.')).toBeNull()
   })
 
   it('holds the form while another change runs', async () => {
@@ -321,7 +412,9 @@ describe('StartOptionsSection', () => {
     render(<StartOptionsSection />)
     await screen.findByDisplayValue('7680')
     expect(field('Port').disabled).toBe(true)
-    expect(button('Apply').disabled).toBe(true)
+    expect(
+      screen.queryByRole('button', { name: 'Apply and restart' }),
+    ).toBeNull()
   })
 
   it('offers the update for a Termote too old', async () => {

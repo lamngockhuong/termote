@@ -296,8 +296,8 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   build (`isDesktop()`).
 - **Desktop phone access** (`desktop/internal/core/phone.go`, `phone_page.go`, `autopair.go` `pairArgsFor`
   `parsePairJSONRole`, `desktop/server.go`, `pwa/src/utils/desktop-phone.ts`, `pwa/src/components/phone-section.tsx`):
-  Settings > Open on your phone lists where a phone reaches the target and makes a pairing code for one of
-  those addresses. `GET /desktop/phone/addresses` and `POST /desktop/phone/pair` need the token and the Origin
+  Settings > Devices > Pair a device lists where a phone reaches the target, Tailscale first, and makes a
+  pairing code for one of those addresses. `GET /desktop/phone/addresses` and `POST /desktop/phone/pair` need the token and the Origin
   checks of `/api/*`, answer `no-store`, and a POST body is one JSON object of at most 1 KB with only
   `address`, `role`, `name` and `expires` (unknown fields, a second value: 400). The addresses come only from
   the target's own `status --json --no-probe` `urls`: a LAN entry must be `http://<IPv4>:<port>`, Tailscale and

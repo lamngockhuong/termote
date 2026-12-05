@@ -38,6 +38,19 @@ vi.mock('./pair-device-sheet', async (orig) => ({
   },
 }))
 
+// The desktop app's pairing, in phone-section.test.tsx
+vi.mock('./phone-section', () => ({
+  PhoneSection: (p: { onOpenOptions?: () => void }) => (
+    <div data-testid="phone-section">
+      {p.onOpenOptions && (
+        <button type="button" onClick={p.onOpenOptions}>
+          ToOptions
+        </button>
+      )}
+    </div>
+  ),
+}))
+
 const ago = (ms: number) => new Date(Date.now() - ms).toISOString()
 
 const device = (over: Partial<PairedDevice> = {}): PairedDevice => ({
@@ -311,6 +324,32 @@ describe('DevicesSection', () => {
     fireEvent.click(screen.getByRole('button', { name: 'ClosePair' }))
     expect(screen.queryByTestId('pair-sheet')).toBeNull()
     expect(refresh).toHaveBeenCalledTimes(1)
+  })
+
+  it('in the desktop app, pairs through an address another device reaches', () => {
+    vi.stubEnv('MODE', 'desktop')
+    try {
+      const refresh = vi.fn(async () => {})
+      setState({ refresh })
+      const onOpenOptions = vi.fn()
+      const { unmount } = render(
+        <DevicesSection onOpenOptions={onOpenOptions} />,
+      )
+      fireEvent.click(screen.getByRole('button', { name: 'Pair a device' }))
+      expect(screen.getByTestId('phone-section')).toBeInTheDocument()
+      expect(screen.queryByTestId('pair-sheet')).toBeNull()
+      // Its way to Tailscale closes the sheet first
+      fireEvent.click(screen.getByRole('button', { name: 'ToOptions' }))
+      expect(onOpenOptions).toHaveBeenCalled()
+      expect(refresh).toHaveBeenCalledTimes(1)
+      unmount()
+      // Without a way there, none is offered
+      render(<DevicesSection />)
+      fireEvent.click(screen.getByRole('button', { name: 'Pair a device' }))
+      expect(screen.queryByRole('button', { name: 'ToOptions' })).toBeNull()
+    } finally {
+      vi.unstubAllEnvs()
+    }
   })
 
   it('a password sign-in may pair a full device with no limit', () => {

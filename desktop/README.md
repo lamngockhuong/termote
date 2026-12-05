@@ -118,7 +118,7 @@ test keeps equal byte for byte, so after changing either script copy it there to
 `/bin/sh -s` (inside WSL through `wsl.exe`) or PowerShell's `-File`, without `TERMOTE_*`, `GH_TOKEN` or
 `GITHUB_TOKEN` in its environment, then starts the new install as "Start Termote" does.
 
-Settings > Open on your phone (`pwa/src/components/phone-section.tsx`) lists where a phone reaches the target
+Settings > Devices > Pair a device (`pwa/src/components/phone-section.tsx`) lists where a phone reaches the target
 (`internal/core/phone.go`, routes in `phone_page.go`): the addresses come from the target's own `status --json
 --no-probe`, without loopback and virtual interfaces; a WSL target counts as NAT, which no phone reaches, unless
 `.wslconfig` sets mirrored mode. A pairing code (`pair --json --role=<r> --name=<n> --expires=<e>`) and the
@@ -161,7 +161,7 @@ with `logs clean --json` after a dialog (`internal/core/logs.go`); Skills runs `
 | `internal/core/server_control.go` | Start, stop, restart and the status read (`server_page.go`: its routes and pages)                        |
 | `internal/core/userpath.go`       | The user's shell `PATH`, read before the first `termote start`                                           |
 | `internal/core/install.go`        | Installing Termote with the installer the app carries (`installer/`; `install_page.go`: routes, page)    |
-| `internal/core/phone.go`          | Open on your phone: addresses, pairing codes and their QR codes, the password (`phone_page.go`: routes)  |
+| `internal/core/phone.go`          | Pairing a phone: addresses, pairing codes and their QR codes, the password (`phone_page.go`: routes)     |
 | `internal/core/machines.go`       | Machines: the add step by step with its dialogs, the removal, the user's public key                      |
 | `internal/core/logs.go`           | Logs: their end read with the target's CLI, emptied after a dialog                                       |
 | `internal/core/skills.go`         | Skills: the orchestrator skill's status, installed or removed per agent                                  |
