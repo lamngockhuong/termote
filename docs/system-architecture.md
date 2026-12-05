@@ -1987,11 +1987,17 @@ Go side alone: GET /api/mux/desktop/events ──► native notifications (inter
   page posts its count (`applyBadge` in `pwa/src/utils/app-badge.ts`, only when it changes) to
   `POST /desktop/badge` (token, `{"count": 0..9999}`). Go shows it through Wails' dock service, started by
   hand and never bound to the page: the dock's badge on macOS, an overlay on the taskbar button on Windows
-  (`99+` past 99; applied again when the window gets the focus, since the overlay needs the window Windows
-  last focused), and on Linux a Unity LauncherEntry signal on the session bus for `termote-desktop.desktop`,
+  (`99+` past 99; applied again when a window of the app gets the focus, since the overlay goes to the window
+  Windows last focused), and on Linux a Unity LauncherEntry signal on the session bus for `termote-desktop.desktop`,
   which the docks of KDE Plasma and Ubuntu show (others ignore it). 0 clears it, and so does the offline page
   (no page counts there); after a target switch the new page sends its own count.
 
+- **Windows** (`windows.go`, `internal/core/windows.go`): the webview opens no window itself; "Open in new
+  window" asks Go (`POST /desktop/window`), which opens a Wails window on a link of the app, built from the
+  same options as the main one (device permissions, shortcuts, token). Each window's title follows its
+  page's `document.title` (`POST /desktop/title`), with Go's own " — Termote" after it. Changing the
+  target, the offline page and closing the main window close them. The proxy lets the page call only the
+  Wails runtime's clipboard and browser-open methods (`internal/core/runtime_filter.go`).
 - **Targets** (`internal/core/targets*.go`): "This computer" and, on Windows, each WSL distro; the choice
   and each target's device cookie are saved apart in the app's config dir (0600).
 - **Web access** (`internal/core/webtoggle.go`): the menu runs the target's `termote restart --web[=false]`

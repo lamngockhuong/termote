@@ -8,8 +8,8 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   `pwa/src/utils/desktop-net.ts`): every request of the webview to `/api/*` and to the app's own
   `/desktop/*` routes must carry `X-Termote-Desktop` with the launch's token, or the proxy answers 403
   `desktop_refused` before anything reaches the server. The token is 32 random bytes (`crypto/rand`, hex),
-  new at each launch, held in memory only (never in a file, a URL, argv or a log line). Go puts it into the
-  main frame only, once its Wails runtime is ready (`WindowRuntimeReady`, `window.__termoteDesktopToken`
+  new at each launch, held in memory only (never in a file, a URL, argv or a log line), one for every window
+  of the app. Go puts it into each window's main frame only, once its Wails runtime is ready (`WindowRuntimeReady`, `window.__termoteDesktopToken`
   then the `termote-desktop-token` event), and only when that document's scheme and host are the app's
   (Wails reports the runtime ready for any main-frame document that says so); the page takes it off the window at once and adds it to its own
   fetch and XMLHttpRequest calls to the app's origin only. A sandboxed frame (the Mermaid page) never gets
@@ -24,26 +24,73 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   cookies and `Referer` removed, the app's cookies attached, `Origin: http://termote.desktop` on a write
   (or when the page sent one) and `Sec-Fetch-Site: same-origin`, so the server's `writeGuard` and
   `crossSiteRejection` run unchanged. `/wails/*` (runtime calls and Streams) is refused to another
-  Origin, so the sandbox frame's `null` gets 403 without resting on Wails' own checks. A failure to reach
+  Origin, so the sandbox frame's `null` gets 403 without resting on Wails' own checks. `/wails/runtime`
+  takes no token, so it reaches Wails only for the calls the PWA makes (`runtime_filter.go`): Clipboard `SetText` and `Text`, Browser `OpenURL` for an http, https or mailto link only (its `args` read as Wails reads them, a map's `url` key); any other object or method (a window's title, closing or hiding
+  it, events, dialogs, bound calls), any method but POST, and anything the proxy cannot read answer 403
+  `desktop_refused`, closed by default, logging the object and method numbers only. The call is read as
+  Wails reads it: `json.Unmarshal` of the whole body (a key given twice keeps its last value, as for
+  Wails), or the query's `object` and `method` when the body is empty; a query naming another call than
+  the body is refused. A body sent whole is capped at 2 MiB (the runtime splits above 512 Ki UTF-16 units,
+  up to 1.5 MiB of UTF-8), 413 above. A body the runtime split (`x-wails-chunk-*`) is kept by the proxy
+  itself, never by Wails: within Wails' own limits on a part (1 MiB), the parts (1024) and the whole
+  (64 MiB, also the sum of every kept part), at most 16 bodies at once for 60 s each, and at most 4 runtime requests served at once, whole or a part (429 `too_busy`, before the body is read); a bad index, a total
+  that changed or a part sent twice drops the body. Once every part came, the whole body is checked as
+  above and handed to Wails as one request, so no later part can name another call than the one checked.
+  The object and method numbers are Wails' constants: a test fails when Wails or `@wailsio/runtime` is not
+  3.1.0. A failure to reach
   the server answers 502 `desktop_unreachable` and logs only the path and Go's error. `/desktop/offline`,
   `/desktop/retry`, `/desktop/app-old` and `GET`/`HEAD /desktop/update` take no token and show only the
   target's label, the CLI's first line, or the app's own update's output, HTML-escaped, under `pagePolicy`
   (no script, no frame); `/desktop/retry` starts the target's process at most once every 2 s, and
   `/desktop/update?start=1` only asks for the app's update (see Desktop update). Every other `/desktop/*`
-  route (`save`, `signin`, `prefs`, `badge`, `update-check`, `POST /desktop/update`) needs the token and the same
-  Origin checks as `/api/*`. Every other path is the embedded PWA; a path without an extension (`/login`,
+  route (`save`, `signin`, `prefs`, `badge`, `update-check`, `POST /desktop/update`, `window`, `window/main`,
+  `title`) needs the token and the same Origin checks as `/api/*`. Every other path is the embedded PWA; a path without an extension (`/login`,
   `/pair`) gets `index.html`, where the PWA shows its own sign-in screen. No Wails service is bound (the
-  notification and dock services are started by hand): the page reaches Go only through these routes,
-  Streams, and the clipboard and browser-open calls.
-- **Desktop windows and device permissions** (`desktop/main.go`, `pwa/src/utils/desktop-net.ts`): the
-  app has one window. The page's `window.open` answers null, and a click on a link of the app with a
-  target that opens a new window, or on a link of a scheme other than http, https or mailto, is stopped
-  in the capture phase (a handler stopping the click cannot let it through): WebView2 would open a window
-  of its own that the app does not serve, whose requests to `wails.localhost` go to whatever listens on
-  the loopback's port 80. A link to another host goes to the system browser. The window denies the
-  camera, the microphone and the location without asking, on every OS (Wails would grant every kind on
-  Windows, and media capture on Linux, to any document of the window); clipboard reads and notifications
-  are allowed as before; any other kind asks.
+  notification and dock services are started by hand): the page reaches Go only through these routes, Streams, and the clipboard and browser-open calls, which the
+  runtime filter above now holds it to.
+- **Desktop windows and device permissions** (`desktop/windows.go`, `desktop/main.go`,
+  `desktop/internal/core/windows.go`, `pwa/src/utils/desktop-net.ts`, `pwa/src/utils/desktop-windows.ts`):
+  the webview never opens a window itself. The page's `window.open` answers null, and a click on a link of
+  the app with a target that opens a new window, or on a link of a scheme other than http, https or mailto,
+  is stopped in the capture phase (a handler stopping the click cannot let it through): WebView2 would
+  open a window of its own that the app does not serve, whose requests to `wails.localhost` go to whatever
+  listens on the loopback's port 80. A link to another host goes to the system browser. Only Go opens a
+  window, when the page asks `POST /desktop/window` (token, Origin and `Sec-Fetch-Site` as every
+  `/desktop/*` route, POST only, `application/json`, 4 KB, no unknown field), and only on a link of the app
+  (`ValidWindowLink`, matched on the raw string): `/`, an optional `?machine=` and 16 lowercase hex digits,
+  then nothing, or a fragment `#/s/` or `#/overview` of `[A-Za-z0-9%-_.!~*'()/?=&]` only (what
+  `encodeURIComponent` leaves, and the fragment's separators), the whole link at most 3584 bytes; else 400
+  `bad_link`. Go joins it to the app's own origin and opens a Wails window there; the page never names an
+  origin. At most 8 such windows (the main one not counted), a place held under the lock before the window
+  is made so concurrent requests cannot pass the limit (429 `too_many_windows`), one every 250 ms (429
+  `too_fast`, which the page leaves silent); none without a target or after the main window closed (409
+  `not_ready`). Every window, the main one too, is built from the same options (`windowOptions`): the
+  camera, the microphone and the location denied without asking on every OS (Wails would grant every kind
+  on Windows, and media capture on Linux, to any document of the window), clipboard reads and
+  notifications allowed as before, any other kind asks; the same Reload and Quit shortcuts. Each window's
+  token hook and closing hook are set in `Window.OnCreate`, which Wails runs before the window does, so a
+  page that loads at once still gets its token, under the same main-frame and origin check. The window that
+  sent a request is the ID in `x-wails-window-id`, which Wails sets on every request from the native window
+  it came from, over whatever the page sent (`x-wails-window-name` is set the same way; this code never reads it). `POST /desktop/window/main` (same checks) sends the main window to a
+  `ValidWindowLink` and closes only the window that sent it, and only when that is a window Go opened (403
+  `not_a_window` from the main window or an unknown ID). The windows Go opened close, and the proxy waits for them and for any being opened (2 s at most) **before** it reaches another target; from then until the main window was sent to the new target no window opens (409 `not_ready`), so none loads the new target on a link of the old; they close too when the main window shows
+  the offline page and after the app's update; closing the main window closes all of them, and a window
+  being opened then closes as soon as it is made (an epoch counter), so the app quits as before. A link,
+  like a title, is never logged.
+- **Desktop window titles** (`desktop/windows.go`, `desktop/internal/core/windows.go`,
+  `pwa/src/utils/desktop-net.ts`): each window's title follows its page's `document.title`, which the page
+  sends with `POST /desktop/title` (token, Origin and `Sec-Fetch-Site` as every `/desktop/*` route, POST
+  only, `application/json`, 2 KB, no unknown field; 204). Go sets the title only of the window in
+  `x-wails-window-id` (Wails' value, not the page's), and only when it is the main window or one Go opened
+  (403 `not_a_window`). The title is untrusted (a tab named by a program in a pane, an agent's title, a file
+  name, a tab of another machine): `cleanTitle` removes what the notifications' rule removes plus every
+  control, format, private-use, surrogate and unassigned character, variation selectors and blank fillers
+  (`U+034F`, `U+115F`, `U+1160`, `U+3164`, `U+FFA0`, `U+2800`), turns every kind of space into one plain
+  space, trims, and keeps 128 characters. Go then cuts the page's part to 80 characters and always adds its
+  own `" — Termote"` after it (and the target's label from its own list when there are several), so no text can remove the app's name from the title string (a wide page title can still push it past what the OS shows of a narrow window); the offline page, and a page that told nothing yet, show `Termote` (with the target's label); while the main window shows the offline page a title it sends (a late request of the page before) is dropped, until Go sends that window back to the PWA. The title goes only to the native title API, on the main thread,
+  for a window Go finds by ID then, never into JS or HTML, and is never logged. This is the only way a page
+  changes a window's title: the runtime filter refuses `Window.SetTitle` (Desktop proxy), and Wails'
+  native message channel has no title command.
 - **Desktop device cookie** (`desktop/internal/core/pairing.go`, `autopair.go`, `device_name.go`,
   `targets.go`): the app signs in through the server's own `/pair` (a code from
   `termote pair --role full --expires never`; the form's `name`, kept only when the code has none, is the
@@ -101,7 +148,8 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   stream token and Origin checks run as for the web build; a refusal reaches the page as 4000 + the
   status. Frames are relayed as they are, at most 32 MiB each; either side closing closes the other.
 - **Desktop save** (`desktop/internal/core/save.go`): `POST /desktop/save` (token required) asks where
-  with the system's save dialog, then writes the request's body, or the server's answer at `url`, to the
+  with the system's save dialog, on the window that sent the request (`x-wails-window-id`) when Go opened
+  it, else on the main window, then writes the request's body, or the server's answer at `url`, to the
   path the user chose (a link written through to its file), through a temp file beside it and a rename; a
   file replaced keeps its permissions, a new one is 0644. A body the page sends is capped at the server's
   `files/upload` cap (100 MiB, a test compares the two): 413 `too_large` before the dialog when its length
@@ -117,7 +165,9 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   this device named nowhere, names read from `snapshot?peek=1`, job titles from `jobs?all=1`). The page
   tells Go its language, hidden workspaces and finished-turn choice through `POST /desktop/prefs` (token
   required, 64 KB limit, unknown values ignored, at most 1024 hidden keys). A click opens only a link Go
-  built itself and that matches `ValidLink` (a pane of this server or a machine, or the Plan). On Windows,
+  built itself and that matches `ValidLink` (a pane of this server or a machine, or the Plan), always in
+  the main window. No native notification shows while any window of the app is on screen and focused, asked
+  of each window as it is at that moment (the page shows its own banner). On Windows,
   Wails registers the toast activator for the current user only (`HKCU\Software\Classes\CLSID\<app
   GUID>\LocalServer32`, naming the running exe); the manifest runs the app `asInvoker`, never elevated.
 - **Desktop icon badge** (`desktop/internal/core/badge.go`, `launcher_entry.go`, `desktop/badge.go`,
@@ -129,7 +179,8 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   URI `application://termote-desktop.desktop` on the session bus. 0 clears the badge. The same count is
   applied once (a failure is retried at the next post); a failure is logged as Go's error only and the page
   still gets 204. Wails' dock service is started by hand on the main thread, never registered, so the page
-  cannot call its methods (hiding the dock icon among them).
+  cannot call its methods (hiding the dock icon among them). Every window's page posts the same count (the
+  server's); the last post wins.
 - **Desktop targets and web access** (`desktop/internal/core/targets.go`, `webtoggle.go`,
   `transport.go`): the app runs only the target's `termote` (found on PATH or where the installer or
   Homebrew puts it), and `brew` to update a Homebrew install (Desktop update), through `Target.Tool`: the

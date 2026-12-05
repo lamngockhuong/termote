@@ -83,23 +83,26 @@ where the installer or Homebrew puts it).
 
 ## Layout
 
-| Path                         | What                                                                                                 |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `main.go`                    | Wails wiring: window, tray or menu bar (target, web access, server version), dialogs, notifications  |
-| `internal/core/transport.go` | The `desktop-link` process and its yamux session                                                     |
-| `internal/core/proxy.go`     | The asset middleware: token, Origin checks, forwarding, offline page                                 |
-| `internal/core/pairing.go`   | Sign-in through the server's `/pair` and `/login`, the app's own cookie store                        |
-| `internal/core/streams.go`   | The terminal over Wails Streams, relayed to the server's WebSocket                                   |
-| `internal/core/csp.go`       | The server's security headers on the files the app serves                                            |
-| `internal/core/save.go`      | Downloads written where the save dialog says                                                         |
-| `internal/core/prefs.go`     | The page's notification choices                                                                      |
-| `internal/core/badge.go`     | The icon's count the page posts to `/desktop/badge`; `launcher_entry.go` shows it on Linux           |
-| `badge.go`                   | That count on the dock (macOS) or the taskbar button (Windows), through Wails' dock service          |
-| `internal/core/notify.go`    | The server's event feed turned into native notifications                                             |
-| `internal/core/targets*.go`  | This computer and WSL distros                                                                        |
-| `internal/core/webtoggle.go` | Web access on or off through `termote start --web[=false]`                                           |
-| `build/`                     | The app icon, macOS `Info.plist` and `icons.icns` (bundle id `app.ohnice.termote`), Linux `.desktop` |
-| `winres/`                    | The Windows manifest and version info, built into `rsrc_windows_*.syso`                              |
+| Path                              | What                                                                                                     |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `main.go`                         | Wails wiring: main window, tray or menu bar (target, web access, server version), dialogs, notifications |
+| `windows.go`                      | The windows Go opens for the page, their shared options, token, titles, closing                          |
+| `internal/core/transport.go`      | The `desktop-link` process and its yamux session                                                         |
+| `internal/core/proxy.go`          | The asset middleware: token, Origin checks, forwarding, offline page                                     |
+| `internal/core/windows.go`        | `/desktop/window`, `/desktop/window/main`, `/desktop/title`: the link grammar, the title filter          |
+| `internal/core/runtime_filter.go` | The Wails runtime calls the page may make (clipboard, browser), split calls joined first                 |
+| `internal/core/pairing.go`        | Sign-in through the server's `/pair` and `/login`, the app's own cookie store                            |
+| `internal/core/streams.go`        | The terminal over Wails Streams, relayed to the server's WebSocket                                       |
+| `internal/core/csp.go`            | The server's security headers on the files the app serves                                                |
+| `internal/core/save.go`           | Downloads written where the save dialog says                                                             |
+| `internal/core/prefs.go`          | The page's notification choices                                                                          |
+| `internal/core/badge.go`          | The icon's count the page posts to `/desktop/badge`; `launcher_entry.go` shows it on Linux               |
+| `badge.go`                        | That count on the dock (macOS) or the taskbar button (Windows), through Wails' dock service              |
+| `internal/core/notify.go`         | The server's event feed turned into native notifications                                                 |
+| `internal/core/targets*.go`       | This computer and WSL distros                                                                            |
+| `internal/core/webtoggle.go`      | Web access on or off through `termote start --web[=false]`                                               |
+| `build/`                          | The app icon, macOS `Info.plist` and `icons.icns` (bundle id `app.ohnice.termote`), Linux `.desktop`     |
+| `winres/`                         | The Windows manifest and version info, built into `rsrc_windows_*.syso`                                  |
 
 What each part must keep true: [Desktop app](../docs/security-invariants/desktop.md) in the security
 invariants.

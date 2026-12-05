@@ -158,7 +158,7 @@ import type { Translate } from './i18n/translate'
 import type { Session, SessionPane } from './types/session'
 import { applyUiAccent, applyUiStyle, syncThemeColor } from './ui-style'
 import { canResumeHere, resumeHereAgent } from './utils/agent-start'
-import { currentMachine, switchMachine } from './utils/api-base'
+import { currentMachine, machineURL, switchMachine } from './utils/api-base'
 import { badgeCount } from './utils/app-badge'
 import { buildAppCommands, type PaletteMode } from './utils/app-commands'
 import { APP_INFO } from './utils/app-info'
@@ -181,6 +181,10 @@ import {
 } from './utils/deep-link'
 import { isDesktop } from './utils/desktop'
 import { APP_UPDATE_CODES, startAppUpdate } from './utils/desktop-update'
+import {
+  type DesktopWindowResult,
+  openInMainDesktop,
+} from './utils/desktop-windows'
 import { signOutPage } from './utils/files-persist'
 import { isFocusWindow } from './utils/focus-mode'
 import { visibleGroups, visibleSessions } from './utils/hidden-workspaces'
@@ -305,16 +309,20 @@ function showOverviewAddress() {
 type FocusFile = Required<Pick<DeepLink, 'view' | 'file'>> &
   Pick<DeepLink, 'staged' | 'orig' | 'place'>
 
-// The address of the main window for link: the same target, without solo
-function mainWindowURL(link: string | null) {
-  const { origin, pathname, search } = window.location
+// The hash of the main window for link: the same target, without solo
+function mainWindowHash(link: string | null) {
   const parsed = link && parseDeepLink(link)
-  const hash = parsed
+  return parsed
     ? formatDeepLink({ ...parsed, solo: undefined })
     : link
       ? OVERVIEW_HASH
       : ''
-  return `${origin}${pathname}${search}${hash}`
+}
+
+// The address of the main window for link
+function mainWindowURL(link: string | null) {
+  const { origin, pathname, search } = window.location
+  return `${origin}${pathname}${search}${mainWindowHash(link)}`
 }
 
 // The window that opened this one, when it is this app's
@@ -420,16 +428,25 @@ export default function App({
   // Desktop only: the command palette, app shortcuts and other windows
   const finePointer = useMediaQuery('(pointer: fine)')
   const desktop = finePointer && !isMobile
-  // Windows of their own: the desktop app opens none
-  const otherWindows = desktop && !isDesktop()
+  // Windows of their own (the desktop app's Go side opens them there)
+  const otherWindows = desktop
+  // What the desktop app said of a window it was asked to open: a double
+  // click's second ask says nothing, the first window is opening
+  const reportWindow = useCallback(
+    (r: DesktopWindowResult) => {
+      if (r === 'too_many') showToast(t('shell.tooManyWindows'), 'warning')
+      else if (r === 'failed') showToast(t('shell.windowFailed'), 'danger')
+    },
+    [showToast, t],
+  )
   // Desktop: a machine also opens in a window of its own, so the one open
   // here stays on screen; a phone has no second window to open
   const openMachineWindow = useCallback(
     (id: string, e: OpenWindowEvent) => {
-      if (!openMachineInWindow(id, e.shiftKey))
+      if (!openMachineInWindow(id, e.shiftKey, reportWindow))
         showToast(t('shell.popupBlocked'), 'warning')
     },
-    [showToast, t],
+    [showToast, t, reportWindow],
   )
   const machinesSection = (
     <>
@@ -1047,10 +1064,10 @@ export default function App({
   // own; a phone has no second window to open
   const openLinkWindow = useCallback(
     (hash: string, popup: boolean) => {
-      if (!openInWindow(hash, popup))
+      if (!openInWindow(hash, popup, reportWindow))
         showToast(t('shell.popupBlocked'), 'warning')
     },
-    [showToast, t],
+    [showToast, t, reportWindow],
   )
   // The link of a tab (and pane) of this server, in a focus window
   const soloLink = useCallback(
@@ -2080,7 +2097,16 @@ export default function App({
   }, [title])
   // A focus window hands its target (its file too) to the window that opened
   // it, or a new one when that is gone, without solo, then closes.
+  // In the desktop app, Go sends its main window there and closes this one.
   const openInMain = useCallback(() => {
+    if (isDesktop()) {
+      openInMainDesktop(
+        machineURL(currentMachine(), mainWindowHash(shownLink)),
+      ).then((ok) => {
+        if (!ok) showToast(t('shell.windowFailed'), 'danger')
+      })
+      return
+    }
     const url = mainWindowURL(shownLink)
     const main = openerWindow()
     if (main) {

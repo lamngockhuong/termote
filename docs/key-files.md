@@ -94,7 +94,11 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `pwa/src/utils/desktop-net.ts`                    | Desktop: proxy token on every request, links to the browser    |
 | `pwa/src/desktop-init.ts`                         | main.tsx's first import: installs desktop-net.ts in that build |
 | `pwa/src/utils/desktop-save.ts`                   | Desktop: downloads saved through the app's save dialog         |
+| `pwa/src/utils/desktop-windows.ts`                | Desktop: Open in new / main window through the app's Go side   |
 | `desktop/main.go`                                 | Desktop app: Wails window, menu, dialogs, notifications        |
+| `desktop/windows.go`                              | Desktop: windows Go opens for the page, their titles           |
+| `desktop/internal/core/windows.go`                | Desktop: window and title routes, link grammar, title filter   |
+| `desktop/internal/core/runtime_filter.go`         | Desktop: the Wails runtime calls the page may make             |
 | `desktop/internal/core/proxy.go`                  | Desktop: token and Origin checks, `/api/*` to the server       |
 | `desktop/internal/core/transport.go`              | Desktop: the `termote desktop-link` process and its yamux      |
 | `desktop/internal/core/streams.go`                | Desktop: the terminal over Wails Streams                       |

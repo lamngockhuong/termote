@@ -26,15 +26,16 @@ import (
 //     an Origin or Sec-Fetch-Site of another page. /api/mux/desktop/* (the
 //     app's own event feed) is refused to the webview.
 //   - /desktop/*: the app's own routes (save, sign-in, preferences, the
-//     icon's badge, the update check, starting the app's update), with the
-//     token too;
+//     icon's badge, the update check, starting the app's update, opening a
+//     window, a page's title; windows.go), with the token too;
 //     /desktop/offline and /desktop/retry are pages the window is sent to
 //     when the target cannot be reached, /desktop/app-old the one when the
 //     server's API is newer than the app's page, and GET /desktop/update the
 //     app's update's progress: GET only, and they take nothing but the
 //     update's start from the old-termote page (see serveUpdatePage).
 //   - /wails/*: Wails' runtime and Streams, refused to a page of another
-//     origin (the Mermaid sandbox frame's is "null").
+//     origin (the Mermaid sandbox frame's is "null"); /wails/runtime only for
+//     the calls the PWA makes (runtime_filter.go).
 //   - anything else: the PWA's files, with the server's security headers; a
 //     page route of the app (/login, /pair) gets index.html.
 
@@ -68,9 +69,9 @@ type Proxy struct {
 	policies *Policies
 	current  atomic.Pointer[Backend]
 	rp       *httputil.ReverseProxy
-	// Save asks where to save a file (the system's save dialog); "" when
-	// cancelled.
-	Save func(name string) (string, error)
+	// Save asks where to save a file (the system's save dialog, on window
+	// sender, 0 when unknown); "" when cancelled.
+	Save func(sender uint, name string) (string, error)
 	// Prefs keeps what the page tells of its notification choices.
 	Prefs *Prefs
 	// Badge shows the page's count on the app's icon (nil: the route
@@ -98,6 +99,13 @@ type Proxy struct {
 	// target and runs the update after yes; false when one is already asked
 	// or running, or one was asked just now.
 	StartUpdate func() bool
+	// OpenWindow, OpenInMain and SetTitle serve the window routes
+	// (windows.go); nil answers them 404.
+	OpenWindow WindowOpener
+	OpenInMain MainOpener
+	SetTitle   TitleSetter
+	// runtime keeps the parts of split runtime calls.
+	runtime runtimeFilter
 }
 
 // retryEvery is the least time between two starts of the target that the
@@ -202,6 +210,10 @@ func (p *Proxy) Middleware(next http.Handler) http.Handler {
 				refuse(w)
 				return
 			}
+			if pth == "/wails/runtime" {
+				p.serveRuntime(next, w, r)
+				return
+			}
 			next.ServeHTTP(w, r)
 		case strings.HasPrefix(pth, "/api/"):
 			p.serveAPI(w, r)
@@ -264,6 +276,12 @@ func (p *Proxy) serveOwn(w http.ResponseWriter, r *http.Request) {
 		p.serveUpdateCheck(w, r)
 	case "/desktop/update":
 		p.serveUpdateStart(w, r)
+	case "/desktop/window":
+		p.serveWindow(w, r)
+	case "/desktop/window/main":
+		p.serveWindowMain(w, r)
+	case "/desktop/title":
+		p.serveTitle(w, r)
 	default:
 		writeJSONCode(w, http.StatusNotFound, "not_found", "not found")
 	}

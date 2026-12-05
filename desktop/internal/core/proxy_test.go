@@ -164,10 +164,11 @@ func TestProxyAPIWithoutBackend(t *testing.T) {
 
 func TestProxyWailsRoutes(t *testing.T) {
 	_, h := newTestProxy(t, nil)
-	if w := do(h, http.MethodPost, "/wails/runtime", nil, nil); w.Body.String() != "file:/wails/runtime" {
+	call := `{"object":1,"method":1}`
+	if w := do(h, http.MethodPost, "/wails/runtime", strings.NewReader(call), nil); w.Body.String() != "file:/wails/runtime" {
 		t.Fatalf("runtime: %s", w.Body)
 	}
-	if w := do(h, http.MethodPost, "/wails/runtime", nil, map[string]string{"Origin": "wails://localhost"}); w.Code != 200 {
+	if w := do(h, http.MethodPost, "/wails/runtime", strings.NewReader(call), map[string]string{"Origin": "wails://localhost"}); w.Code != 200 {
 		t.Fatalf("own origin: %d", w.Code)
 	}
 	if w := do(h, http.MethodPost, "/wails/stream/x", nil, map[string]string{"Origin": "null"}); w.Code != 403 {

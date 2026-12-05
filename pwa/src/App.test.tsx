@@ -6974,6 +6974,70 @@ describe('App views, view-only and deep links', () => {
       expect(close).toHaveBeenCalledTimes(1)
     })
 
+    it('in the desktop app, asks Go to send the main window there', async () => {
+      vi.stubEnv('MODE', 'desktop')
+      const close = vi.spyOn(window, 'close').mockImplementation(() => {})
+      const open = vi.spyOn(window, 'open')
+      const fetchSpy = vi
+        .spyOn(globalThis, 'fetch')
+        .mockResolvedValue(new Response('{"ok":true}'))
+      try {
+        openFocus(`${P1}?view=files&solo=1&file=a.ts`)
+        await screen.findByTestId('files-panel')
+        await act(async () => {})
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Open in main window' }),
+        )
+        await waitFor(() =>
+          expect(fetchSpy).toHaveBeenCalledWith(
+            '/desktop/window/main',
+            expect.objectContaining({ method: 'POST' }),
+          ),
+        )
+        const call = fetchSpy.mock.calls.find(
+          ([u]) => u === '/desktop/window/main',
+        )!
+        expect(JSON.parse(String(call[1]?.body))).toEqual({
+          link: `/${P1}?view=files&file=a.ts`,
+        })
+        // Go closes this window: the page does not
+        expect(close).not.toHaveBeenCalled()
+        expect(open).not.toHaveBeenCalled()
+        fetchSpy.mockResolvedValue(new Response('{}', { status: 403 }))
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Open in main window' }),
+        )
+        expect(await toast()).toHaveTextContent('Could not open the window')
+      } finally {
+        fetchSpy.mockRestore()
+        vi.unstubAllEnvs()
+      }
+    })
+
+    it('on the web, never asks the desktop routes', async () => {
+      vi.stubGlobal('opener', {
+        closed: false,
+        location: { origin: window.location.origin, href: '' },
+        focus: vi.fn(),
+      })
+      vi.spyOn(window, 'close').mockImplementation(() => {})
+      const fetchSpy = vi.spyOn(globalThis, 'fetch')
+      try {
+        openFocus(`${P1}?solo=1`)
+        fireEvent.click(
+          await screen.findByRole('button', { name: 'Open in main window' }),
+        )
+        await act(async () => {})
+        expect(
+          fetchSpy.mock.calls.filter(([u]) =>
+            String(u).startsWith('/desktop/'),
+          ),
+        ).toEqual([])
+      } finally {
+        fetchSpy.mockRestore()
+      }
+    })
+
     it("another origin's opener is never driven", async () => {
       vi.stubGlobal('opener', {
         closed: false,
@@ -7219,6 +7283,57 @@ describe('App views, view-only and deep links', () => {
         '_blank',
         undefined,
       )
+    })
+
+    it('the desktop app asks Go for the window, and tells when too many are open', async () => {
+      vi.stubEnv('MODE', 'desktop')
+      const open = vi.spyOn(window, 'open')
+      const fetchSpy = vi
+        .spyOn(globalThis, 'fetch')
+        .mockResolvedValue(new Response('{"ok":true}'))
+      try {
+        render(<App views={[...APP_VIEWS, WINDOWED]} />)
+        await screen.findByTestId('terminal-view')
+        fireEvent.click(screen.getByRole('button', { name: 'Command palette' }))
+        await screen.findByTestId('command-palette')
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Open in new window' }),
+        )
+        await waitFor(() =>
+          expect(
+            fetchSpy.mock.calls.filter(([u]) => u === '/desktop/window'),
+          ).toHaveLength(1),
+        )
+        const call = fetchSpy.mock.calls.find(([u]) => u === '/desktop/window')!
+        expect(JSON.parse(String(call[1]?.body))).toEqual({
+          link: `/${P1}?solo=1`,
+          popup: false,
+        })
+        expect(open).not.toHaveBeenCalled()
+        fetchSpy.mockResolvedValue(
+          new Response('{"code":"too_many_windows"}', { status: 429 }),
+        )
+        fireEvent.click(screen.getByRole('button', { name: 'Command palette' }))
+        fireEvent.click(
+          await screen.findByRole('button', { name: 'Open in new window' }),
+        )
+        expect(await screen.findByTestId('toast')).toHaveTextContent(
+          'Too many windows are open',
+        )
+        fetchSpy.mockResolvedValue(
+          new Response('{"code":"window_failed"}', { status: 500 }),
+        )
+        fireEvent.click(screen.getByRole('button', { name: 'Command palette' }))
+        fireEvent.click(
+          await screen.findByRole('button', { name: 'Open in new window' }),
+        )
+        expect(
+          await screen.findByText('Could not open the window. Try again.'),
+        ).toBeInTheDocument()
+      } finally {
+        fetchSpy.mockRestore()
+        vi.unstubAllEnvs()
+      }
     })
 
     it('a focus window offers none of these, its files neither', async () => {

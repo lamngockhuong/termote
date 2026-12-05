@@ -7,7 +7,9 @@
 // page. A sandboxed frame never gets it. Every request to the app itself
 // (fetch, XMLHttpRequest) carries it as TOKEN_HEADER, waiting for it when
 // it is not there yet. A link or window.open to another host opens in the
-// system browser; the app opens no window of its own.
+// system browser. The webview opens no window of the app itself: the app's
+// Go side does, when the page asks (desktop-windows.ts). The page's title
+// goes to Go as well, which shows it on the window (installTitle).
 
 import {
   EXTERNAL_SCHEMES,
@@ -136,6 +138,41 @@ function installLinks(win: Window & typeof globalThis) {
   }
 }
 
+export const TITLE_PATH = '/desktop/title'
+// How long the title stays the same before it is sent: the waiting mark and
+// count change fast
+const TITLE_SETTLE_MS = 250
+// The title Go keeps at most, in characters
+const MAX_TITLE = 128
+
+// Tells the app's Go side the page's title, each time it settles on another
+// one, wherever the app set document.title: Go shows it on this window.
+// A failure is dropped; the next change sends again.
+function installTitle(win: Window & typeof globalThis) {
+  const doc = win.document
+  if (!doc?.head || typeof win.MutationObserver !== 'function') return
+  let sent: string | undefined
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const send = () => {
+    timer = undefined
+    const title = Array.from(doc.title).slice(0, MAX_TITLE).join('')
+    if (title === sent) return
+    sent = title
+    win
+      .fetch(TITLE_PATH, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title }),
+      })
+      .catch(() => {})
+  }
+  new win.MutationObserver(() => {
+    if (timer !== undefined) clearTimeout(timer)
+    timer = setTimeout(send, TITLE_SETTLE_MS)
+  }).observe(doc.head, { childList: true, subtree: true, characterData: true })
+  send()
+}
+
 export function installDesktop(win: Window & typeof globalThis) {
   const tokenWin = win as TokenWindow & typeof globalThis
   win.addEventListener(TOKEN_EVENT, () => takeToken(tokenWin))
@@ -143,6 +180,7 @@ export function installDesktop(win: Window & typeof globalThis) {
   installFetch(win)
   installXHR(win)
   installLinks(win)
+  installTitle(win)
   // The app's Go side sends the token once the runtime is ready
   wailsRuntime().catch(() => {})
 }

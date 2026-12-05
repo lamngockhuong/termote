@@ -145,6 +145,8 @@ Covers the desktop app and its proxy between the webview and the desktop socket.
 
 - Desktop proxy token
 - Desktop proxy
+- Desktop windows and device permissions
+- Desktop window titles
 - Desktop device cookie
 - Desktop Content-Security-Policy
 - Desktop terminal relay

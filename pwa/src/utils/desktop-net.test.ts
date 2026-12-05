@@ -3,6 +3,7 @@ import { resetWailsRuntimeForTest } from './desktop'
 import {
   installDesktop,
   resetDesktopNetForTest,
+  TITLE_PATH,
   TOKEN_EVENT,
   TOKEN_HEADER,
 } from './desktop-net'
@@ -318,4 +319,95 @@ it('loads the runtime, so that the app sends the token', async () => {
   // Outside the desktop app the runtime is refused, and nothing throws
   expect(() => fakeWindow()).not.toThrow()
   await Promise.resolve()
+})
+
+// The page's title goes to Go, which shows it on the window
+describe('the title', () => {
+  function titleWindow() {
+    const fetch = vi.fn(
+      async (_input: RequestInfo | URL, _init?: RequestInit) =>
+        new Response(null, { status: 204 }),
+    )
+    const win = {
+      location: {
+        href: 'wails://localhost/',
+        protocol: 'wails:',
+        host: 'localhost',
+      },
+      document,
+      MutationObserver: window.MutationObserver,
+      fetch,
+      XMLHttpRequest: class extends FakeXHR {},
+      HTMLAnchorElement: window.HTMLAnchorElement,
+      addEventListener() {},
+      __termoteDesktopToken: 'secret',
+    }
+    installDesktop(win as unknown as Window & typeof globalThis)
+    const titles = () =>
+      fetch.mock.calls
+        .filter(([u]) => u === TITLE_PATH)
+        .map(([, init]) => {
+          expect(new Headers(init?.headers).get('Content-Type')).toBe(
+            'application/json',
+          )
+          expect(new Headers(init?.headers).get(TOKEN_HEADER)).toBe('secret')
+          return (JSON.parse(String(init?.body)) as { title: string }).title
+        })
+    return { titles, fetch }
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    document.title = 'Termote'
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    document.title = ''
+  })
+
+  it('is sent once settled, again only when it changes', async () => {
+    const { titles } = titleWindow()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(titles()).toEqual(['Termote'])
+    document.title = 'a · Termote'
+    await vi.advanceTimersByTimeAsync(50)
+    document.title = 'b · Termote'
+    await vi.advanceTimersByTimeAsync(50)
+    document.title = '● c · Termote'
+    await vi.advanceTimersByTimeAsync(249)
+    expect(titles()).toEqual(['Termote'])
+    await vi.advanceTimersByTimeAsync(1)
+    expect(titles()).toEqual(['Termote', '● c · Termote'])
+    document.title = '● c · Termote'
+    await vi.advanceTimersByTimeAsync(300)
+    expect(titles()).toHaveLength(2)
+  })
+
+  it('drops a failed send; the next title is sent again', async () => {
+    const { titles, fetch } = titleWindow()
+    await vi.advanceTimersByTimeAsync(0)
+    fetch.mockRejectedValueOnce(new TypeError('offline'))
+    document.title = 'a · Termote'
+    await vi.advanceTimersByTimeAsync(300)
+    document.title = 'b · Termote'
+    await vi.advanceTimersByTimeAsync(300)
+    expect(titles()).toEqual(['Termote', 'a · Termote', 'b · Termote'])
+  })
+
+  it('is cut to what Go keeps', async () => {
+    const { titles } = titleWindow()
+    document.title = 'ắ'.repeat(300)
+    await vi.advanceTimersByTimeAsync(300)
+    expect(titles().at(-1)).toBe('ắ'.repeat(128))
+  })
+
+  it('is never sent on the web', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    document.title = 'web · Termote'
+    await vi.advanceTimersByTimeAsync(300)
+    expect(
+      fetchSpy.mock.calls.filter(([u]) => String(u).startsWith('/desktop/')),
+    ).toEqual([])
+    fetchSpy.mockRestore()
+  })
 })

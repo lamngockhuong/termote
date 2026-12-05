@@ -95,7 +95,8 @@ func (p *Proxy) serveSave(w http.ResponseWriter, r *http.Request) {
 		writeJSONCode(w, http.StatusServiceUnavailable, "unavailable", "cannot save now")
 		return
 	}
-	dest, err := p.Save(saveName(q.Get("name")))
+	sender, _ := senderID(r)
+	dest, err := p.Save(sender, saveName(q.Get("name")))
 	if err != nil {
 		log.Printf("save: dialog: %v", err)
 		writeJSONCode(w, http.StatusInternalServerError, "save_failed", "cannot ask where to save")

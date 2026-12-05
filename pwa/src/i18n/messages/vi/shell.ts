@@ -346,6 +346,9 @@ export default {
   'shell.logoutFailed': 'Không đăng xuất được. Hãy thử lại',
   'shell.tabChanged': 'Tab vừa thay đổi; hãy thử lại',
   'shell.popupBlocked': 'Trình duyệt đã chặn cửa sổ popup',
+  'shell.tooManyWindows':
+    'Đang mở quá nhiều cửa sổ. Đóng bớt một cửa sổ rồi thử lại.',
+  'shell.windowFailed': 'Không mở được cửa sổ. Hãy thử lại.',
   'shell.packetLoss':
     'Mạng này có vẻ làm rớt các gói phản hồi lớn nên terminal không tải được. Hãy hạ MTU của Tailscale trên server để khắc phục',
   'shell.packetLoss.fix': 'Cách khắc phục',

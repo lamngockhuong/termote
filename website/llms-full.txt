@@ -746,6 +746,12 @@ The **Termote** menu holds Target, Web access, the server’s version, Reload an
 
 Reload is `Ctrl+Shift+R` (`Cmd+Shift+R` on macOS) and Quit is `Ctrl+Shift+Q`: `Ctrl+R` and `Ctrl+Q` stay with the terminal.
 
+## More windows
+
+[Section titled “More windows”](#more-windows)
+
+**Open in new window** (and Shift+Click for a smaller one) opens a session, the overview or another machine in a window of the app, as in the browser; at most 8 open at once. Each window’s title follows its page. Reload reloads the window in front only. Closing the main window quits the app; changing the target, or the server going offline, closes the other windows. A notification opens its session in the main window.
+
 ## Updating Termote
 
 [Section titled “Updating Termote”](#updating-termote)
