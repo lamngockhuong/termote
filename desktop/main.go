@@ -208,6 +208,10 @@ func (d *desktop) run(files fs.FS) {
 		},
 		Mac:   application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
 		Linux: application.LinuxOptions{ProgramName: "termote-desktop"},
+		// A release build (-tags production, no DevTools) gets a Wails logger
+		// that discards everything: its errors go to the app's own log, in
+		// every build alike.
+		ErrorHandler: func(err error) { log.Printf("wails: %v", err) },
 		// After the windows and the tray icon are gone: the app's own update
 		// starts its new copy there and waits for it (on macOS the process
 		// ends right after, Run never returns).

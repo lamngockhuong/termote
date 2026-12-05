@@ -73,6 +73,12 @@ make desktop-syso    # after changing winres/ or the icon: regenerate rsrc_windo
 | macOS    | `termote-desktop-<v>-darwin-<arch>.zip`     | macOS (cgo, both arches), signed ad hoc     |
 | Windows  | `termote-desktop-<v>-windows-<arch>.zip`    | any OS (no cgo), `-H windowsgui`, needs zip |
 
+Every package is built with `-tags production`, and the script refuses a binary without it: Wails 3.1.0
+enables DevTools (the Web Inspector on macOS, WebView2's DevTools on Windows, WebKitGTK's inspector on Linux)
+in every window of a build without that tag, whatever the window's options say, so a release window cannot be
+inspected while `make build-desktop` and `go test` keep DevTools for development. The tag also makes Wails
+discard its own log; the app writes Wails errors to its own log instead.
+
 The AppImage holds the binary, its `.desktop` entry and icon; GTK 4 and WebKitGTK 6.0 come from the
 system. appimagetool and its runtime are downloaded at a pinned version and sha256. CI builds every
 package on a pull request that touches `desktop/` (`.github/workflows/desktop.yml`); the release signs

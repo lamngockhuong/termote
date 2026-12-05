@@ -394,3 +394,17 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   result (the old copy died) tries the new version once more, then puts the old one back. The settings,
   sign-ins and cookies stay: they live in the config dir, not beside the exe. Manual rollback: rename
   `<it>.old` back over `<it>` (`termote-desktop.exe.old`, `Termote.app.old`, `<name>.AppImage.old`).
+- **Desktop release build** (`scripts/package-desktop.sh`, `desktop/devtools_release_test.go`): no window of
+  a release package can be inspected (no Web Inspector on macOS, so Safari's Develop menu does not list it;
+  no WebView2 DevTools on Windows; no WebKitGTK inspector on Linux). Wails 3.1.0 decides this by build tag,
+  not by window: without `production` it enables DevTools in every window on macOS and Windows whatever
+  `DevToolsEnabled` says, and on Linux whenever it runs in debug mode. So the script builds every platform
+  with `-tags production` and refuses a binary whose `go version -m` does not show `-tags=production`
+  (`check_build`, beside the version stamp check); one tag covers every window the app opens, the main
+  window and each one `POST /desktop/window` opens, with no per-window option to forget. The tag also drops
+  the "Open Developer Tools" menu item and Wails' `FRONTEND_DEVSERVER_URL` dev proxy (a debug build would
+  serve its pages from whatever URL that variable names) and makes Wails discard its own log, so the app
+  sends Wails errors to its own log (`ErrorHandler`). `TestReleaseBuildHasNoDevTools` (run with
+  `-tags production` by `make test-desktop` and CI's `desktop-test`) checks the linked Wails drops DevTools
+  under the tag, `TestDevBuildHasDevTools` that a development build keeps them; `make build-desktop` and
+  `go test` keep DevTools for development

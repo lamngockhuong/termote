@@ -158,6 +158,7 @@ Covers the desktop app and its proxy between the webview and the desktop socket.
 - Desktop install
 - Desktop update
 - Desktop self-update
+- Desktop release build
 
 ## [Machines](machines.md)
 

@@ -109,9 +109,11 @@ test-go:
 
 # Not part of `make test`: the app's package needs the desktop app's system
 # libraries. TERMOTE_DESKTOP_TEST_BIN=<a Termote binary> adds the test against
-# a real server, started in temporary dirs of its own.
+# a real server, started in temporary dirs of its own. The second run checks
+# that a release build (-tags production) links Wails without DevTools.
 test-desktop:
 	cd desktop && go test ./...
+	cd desktop && go test -tags production -run 'TestReleaseBuild' .
 
 # Not part of `make test`: needs hc on PATH. Each test starts a core of its
 # own in a temporary directory and stops it; your own core is never reached.

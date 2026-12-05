@@ -254,7 +254,8 @@ Part of the [security invariants](README.md): Homebrew, release integrity, the w
   app (`desktop/`) is built and packaged by a called workflow that gets no secret (its callers pass no
   `secrets:`), names no environment and reads only (`contents: read`), so cgo and the Wails dependency
   never run near `RELEASE_SIGNING_KEY`; it runs no test (CI's `desktop-test` does), checks out the
-  commit `prepare` resolved, uses no cache, downloads every module and runs `go mod verify` against `go.sum`, and pins its runner images
+  commit `prepare` resolved, uses no cache, downloads every module and runs `go mod verify` against `go.sum`, builds with `-tags production` (no DevTools, see Desktop release build in
+  [desktop](desktop.md)), and pins its runner images
   (`ubuntu-24.04`, `ubuntu-24.04-arm`, `macos-15`) and the AppImage tools (appimagetool and the type 2
   runtime) by version and sha256 in the script. The macOS bundle is signed ad hoc only (no identity,
   no key); nothing is notarized. Each leg names its artifact's id under its own key, and the release
