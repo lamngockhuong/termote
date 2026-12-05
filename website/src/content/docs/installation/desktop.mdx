@@ -199,6 +199,33 @@ so. A new password or a new username signs every paired device out: the app pair
 **Pair automatically** would, and the other devices need `termote pair` again. A Termote too old for this form
 says so and offers **Updates**.
 
+## Opening Termote on your phone
+
+**Settings → Open on your phone** (only in the app) lists the addresses a phone can open the server at, read
+from the target's own `termote status --json --no-probe`: your network (named by the interface that holds the
+address), a Tailscale address, Tailscale HTTPS and a Cloudflare Tunnel. Addresses of virtual networks (Docker, a
+VM, a VPN) are left out. Pick one, then:
+
+- **Pair it**: choose the access (full by default; view only watches without typing), how long the phone stays
+  signed in (30 days by default) and a name, and press **Make the QR code**. The app asks first in a dialog; for
+  full access the dialog warns that whoever scans the code can type in every terminal, and Cancel is the
+  default. It then runs `termote pair --json` on the target and shows the code's QR code and link
+  (`<address>/pair?code=<code>`) until it expires, 5 minutes later. At most 5 codes per 10 minutes.
+- **Link only**: the QR code of the address alone; the phone then signs in with the password.
+
+**Show the password** shows the username and password (from `termote show-password --json`) after a dialog, until
+you press **Hide** or leave the section. Pairing is safer: a paired device can be signed out alone.
+
+Both need the app to be signed in with full access: a view-only app cannot make a code or see the password.
+When no address is reachable (web port off, or LAN off), the section offers **Turn on access from your network
+(LAN)**, which changes the start options as above, with the same dialog. The phone has to be on the same network,
+and the computer's firewall may ask for or block the port. For a WSL target in NAT mode (WSL's default) no phone
+reaches the distro: set `networkingMode=mirrored` under `[wsl2]` in `%USERPROFILE%\.wslconfig`, run
+`wsl --shutdown`, and come back. The app never changes `.wslconfig` itself.
+
+In **Settings → Devices**, a code made in the app shows **Open on your phone** in place of its link: the app
+reaches Termote by a name no other device opens.
+
 ## The Termote menu
 
 The **Termote** menu holds Target, Web access, the server's version, Reload and Quit.

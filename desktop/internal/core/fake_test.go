@@ -187,6 +187,22 @@ func fakeServer() http.Handler {
 	mux.HandleFunc("/api/machines/0123456789abcdef/mux/snapshot", func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, fakeSnapshot)
 	})
+	// The device list answers only a full session: the role the app's
+	// cookie stands for.
+	mux.HandleFunc("/api/mux/devices", func(w http.ResponseWriter, r *http.Request) {
+		switch cookie := r.Header.Get("Cookie"); {
+		case strings.Contains(cookie, "termote_dev=view"):
+			http.Error(w, "view only", http.StatusForbidden)
+		case strings.Contains(cookie, "termote_dev=noauth"):
+			http.Error(w, "unsupported", http.StatusNotImplemented)
+		case strings.Contains(cookie, "termote_dev=teapot"):
+			http.Error(w, "teapot", http.StatusTeapot)
+		case strings.Contains(cookie, "termote_dev="):
+			_, _ = io.WriteString(w, `{"devices":[]}`)
+		default:
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+		}
+	})
 	mux.HandleFunc("/api/mux/jobs", func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, `{"jobs":[{"id":"aaaaaaaaaaaaaaaa","title":"Fix the\u200b login"}]}`)
 	})

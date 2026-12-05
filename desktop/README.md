@@ -114,6 +114,13 @@ test keeps equal byte for byte, so after changing either script copy it there to
 `/bin/sh -s` (inside WSL through `wsl.exe`) or PowerShell's `-File`, without `TERMOTE_*`, `GH_TOKEN` or
 `GITHUB_TOKEN` in its environment, then starts the new install as "Start Termote" does.
 
+Settings > Open on your phone (`pwa/src/components/phone-section.tsx`) lists where a phone reaches the target
+(`internal/core/phone.go`, routes in `phone_page.go`): the addresses come from the target's own `status --json
+--no-probe`, without loopback and virtual interfaces; a WSL target counts as NAT, which no phone reaches, unless
+`.wslconfig` sets mirrored mode. A pairing code (`pair --json --role=<r> --name=<n> --expires=<e>`) and the
+password (`show-password --json`) each need the app's own session to be a full device and a native dialog;
+the app draws the QR code itself (`rsc.io/qr`).
+
 ## Layout
 
 | Path                              | What                                                                                                     |
@@ -138,6 +145,7 @@ test keeps equal byte for byte, so after changing either script copy it there to
 | `internal/core/server_control.go` | Start, stop, restart and the status read (`server_page.go`: its routes and pages)                        |
 | `internal/core/userpath.go`       | The user's shell `PATH`, read before the first `termote start`                                           |
 | `internal/core/install.go`        | Installing Termote with the installer the app carries (`installer/`; `install_page.go`: routes, page)    |
+| `internal/core/phone.go`          | Open on your phone: addresses, pairing codes and their QR codes, the password (`phone_page.go`: routes)  |
 | `server.go`                       | Server control's native dialogs and what the window shows after an action                                |
 | `install.go`                      | The install's dialog, then the new install's first start                                                 |
 | `build/`                          | The app icon, macOS `Info.plist` and `icons.icns` (bundle id `app.ohnice.termote`), Linux `.desktop`     |

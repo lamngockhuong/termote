@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"os"
 	"os/exec"
@@ -397,6 +398,42 @@ func TestShowPassword(t *testing.T) {
 	tc.stdout.Reset()
 	if code := tc.main([]string{"show-password"}); code != 0 || !strings.Contains(tc.stdout.String(), "disabled") {
 		t.Fatalf("no-auth: code %d out %q", code, tc.stdout.String())
+	}
+}
+
+func TestShowPasswordJSON(t *testing.T) {
+	tc := newTestCLI(t, "linux")
+	if code := tc.main([]string{"show-password", "--json"}); code != 1 {
+		t.Fatalf("no config: code %d", code)
+	}
+	read := func(args ...string) showPasswordJSON {
+		t.Helper()
+		tc.stdout.Reset()
+		if code := tc.main(append([]string{"show-password"}, args...)); code != 0 {
+			t.Fatalf("%v: code %d", args, code)
+		}
+		var got showPasswordJSON
+		if err := json.Unmarshal(tc.stdout.Bytes(), &got); err != nil {
+			t.Fatalf("%v: %v in %q", args, err, tc.stdout.String())
+		}
+		return got
+	}
+	tc.saveConfig(savedConfig{User: "bob", Port: 7690, Password: "Shown-01", Container: &containerConfig{Port: 7680, Password: "Shown-02"}})
+	if got := read("--json"); got != (showPasswordJSON{User: "bob", Native: "Shown-01", Container: "Shown-02"}) {
+		t.Fatalf("both: %+v", got)
+	}
+	tc.saveConfig(savedConfig{NoAuth: true, Password: "Shown-01", Container: &containerConfig{Port: 7680, NoAuth: true, Password: "x"}})
+	if got := read("--json"); got != (showPasswordJSON{User: "admin"}) {
+		t.Fatalf("no-auth: %+v", got)
+	}
+	tc.saveConfig(savedConfig{Password: "Shown-01"})
+	if got := read("--json=true"); got.Native != "Shown-01" || got.Container != "" {
+		t.Fatalf("native only: %+v", got)
+	}
+	for _, bad := range [][]string{{"--json", "extra"}, {"--nope"}} {
+		if code := tc.main(append([]string{"show-password"}, bad...)); code == 0 {
+			t.Errorf("%v accepted", bad)
+		}
 	}
 }
 

@@ -226,3 +226,39 @@ func (d *desktop) pairAgain(ctx context.Context, t core.Target) (bool, string) {
 	d.proxy.OnSignedIn()
 	return true, ""
 }
+
+// phoneAddresses lists where a phone reaches the current target's Termote.
+func (d *desktop) phoneAddresses(ctx context.Context) (core.PhoneAddresses, error) {
+	b := d.current()
+	if b == nil {
+		return core.PhoneAddresses{}, errNoTarget
+	}
+	return d.phone.Addresses(ctx, b.Target)
+}
+
+// phonePair makes a pairing code for a phone, once the app's own session
+// is a full device and the user said yes in a native dialog (Cancel is the
+// default for a full device's code).
+func (d *desktop) phonePair(ctx context.Context, r core.PhonePairRequest) (core.PhonePairAnswer, error) {
+	b := d.current()
+	if b == nil {
+		return core.PhonePairAnswer{}, errNoTarget
+	}
+	full := func(ctx context.Context) error { return core.SessionFull(ctx, b) }
+	return d.phone.Pair(ctx, b.Target, full, r, func(q core.PhoneConfirm) bool {
+		return d.askDefault(ctx, "Open on your phone", q.Message, "Make the code", !q.Risky)
+	})
+}
+
+// phonePassword shows the current target's password, once the app's own
+// session is a full device and the user said yes in a native dialog.
+func (d *desktop) phonePassword(ctx context.Context) (core.PhonePassword, error) {
+	b := d.current()
+	if b == nil {
+		return core.PhonePassword{}, errNoTarget
+	}
+	full := func(ctx context.Context) error { return core.SessionFull(ctx, b) }
+	return d.phone.Password(ctx, b.Target, full, func() bool {
+		return d.ask(ctx, "Show the password", core.PasswordConfirmText(b.Target.Label), "Show")
+	})
+}

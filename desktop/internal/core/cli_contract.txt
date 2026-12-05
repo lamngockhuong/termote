@@ -8,6 +8,7 @@ stop
 restart --web
 start --web
 pair --json --role --name --expires
+show-password --json
 update --check --json
 start --dry-run --json --port --web --lan --no-auth --mux --tailscale --no-tailscale --cloudflare --no-cloudflare --proxy-client-header --no-proxy-client-header --allow-herdr-no-auth --allow-hc-no-auth --user --allow-host --remove-host --allow-path --remove-path --allow-local-user --remove-local-user --fresh
 restart --dry-run --json --port --web --lan --no-auth --mux --tailscale --no-tailscale --cloudflare --no-cloudflare --proxy-client-header --no-proxy-client-header --allow-herdr-no-auth --allow-hc-no-auth --user --allow-host --remove-host --allow-path --remove-path --allow-local-user --remove-local-user --fresh

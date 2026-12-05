@@ -508,7 +508,9 @@ Part of the [security invariants](README.md): who gets in and as what: config, s
   chmod 600. One that does not decrypt is unreadable and replaced by a new one at that side's next
   `start` or `container up`. The password is never written to the systemd unit, launchd plist,
   Scheduled Task or any process command line; print it again with `termote show-password` (the
-  username, then each saved password labelled native or container). `start` and `container up`
+  username, then each saved password labelled native or container; `--json` prints `{user, native,
+  container}`, `""` for a side with `--no-auth` or an unreadable password, which the desktop app reads only
+  after its own native dialog and a full-session check, see Desktop password in `desktop.md`). `start` and `container up`
   print a new password (`showAccessInfo`) only when stdout is a terminal and no Herdr plugin runs
   them (`HERDR_PLUGIN_ID`); otherwise only the username and `termote show-password`, since a coding
   agent's output, a pipe or a log can end up in a transcript or a file. The container never gets

@@ -85,6 +85,69 @@ export default {
   'settings.options.old':
     'This Termote is too old to change its options from the app. Update it first.',
   'settings.options.openUpdates': 'Open Updates',
+  // Settings > Open on your phone (components/phone-section.tsx), the
+  // desktop app only
+  'settings.group.phone': 'Open on your phone',
+  'settings.phone.intro':
+    'Open this Termote on your phone: pick an address the phone reaches, then scan a QR code that pairs it. The app asks before it makes a code or shows the password.',
+  'settings.phone.notRunning': 'Termote is not running: start it first.',
+  'settings.phone.noAddress':
+    'Your phone cannot reach this Termote yet: it answers only on this computer.',
+  'settings.phone.turnOnLAN': 'Turn on access from your network (LAN)',
+  'settings.phone.lanOn': 'Termote is reachable from your network now.',
+  'settings.phone.wslNat':
+    'Termote runs in WSL in NAT mode, which no phone reaches. Set WSL to mirrored mode (networkingMode=mirrored in .wslconfig), restart WSL, then come back.',
+  'settings.phone.wslNatLink': 'How to turn on mirrored mode',
+  'settings.phone.wslNatSome':
+    'Its network addresses are left out: WSL runs in NAT mode, which no phone reaches.',
+  'settings.phone.hidden_one':
+    '{count} address of a virtual network (Docker, a VM, a VPN) is left out.',
+  'settings.phone.hidden_other':
+    '{count} addresses of virtual networks (Docker, a VM, a VPN) are left out.',
+  'settings.phone.address': 'Address',
+  'settings.phone.firewall':
+    'The phone has to be on the same network. If it cannot open it, the firewall of this computer may block the port.',
+  'settings.phone.kind.lan': 'Your network',
+  'settings.phone.kind.lanOn': 'Your network · {iface}',
+  'settings.phone.kind.tailnet': 'Tailscale address',
+  'settings.phone.kind.tailnetOn': 'Tailscale address · {iface}',
+  'settings.phone.kind.tailscale': 'Tailscale',
+  'settings.phone.kind.cloudflare': 'Cloudflare Tunnel',
+  'settings.phone.how': 'How the phone signs in',
+  'settings.phone.howPair': 'Pair it',
+  'settings.phone.howPlain': 'Link only',
+  'settings.phone.noAuth':
+    'Sign-in is off: the link opens Termote without a password.',
+  'settings.phone.plainQr': 'QR code of the address',
+  'settings.phone.plainHint':
+    'The phone then signs in with the password. Pairing is safer: a paired device can be signed out alone.',
+  'settings.phone.scan': 'Scan it with the phone, or open the link there.',
+  'settings.phone.fullWarn':
+    'Whoever scans it can type in every terminal and change your files, as you can. Show it only to your own phone.',
+  'settings.phone.namePlaceholder': 'Phone',
+  'settings.phone.make': 'Make the QR code',
+  'settings.phone.password': 'Password',
+  'settings.phone.passwordHint':
+    'To sign in without pairing. It stays on screen until you hide it or leave this section.',
+  'settings.phone.user': 'Username:',
+  'settings.phone.passwordLabel': 'Password:',
+  'settings.phone.show': 'Show the password',
+  'settings.phone.hide': 'Hide',
+  'settings.phone.error.not_full':
+    'This app is signed in as a view-only device, which may not make codes or see the password. Pair it with full access first.',
+  'settings.phone.error.signed_out':
+    'This app is not signed in to Termote. Sign in first.',
+  'settings.phone.error.signin_off':
+    'Sign-in is off: there is no code to make nor password to show.',
+  'settings.phone.error.busy':
+    'The app is already asking. Answer its dialog first.',
+  'settings.phone.error.limit':
+    'Too many codes were made just now. Wait a few minutes and try again.',
+  'settings.phone.error.container':
+    'Termote runs in a container there: make the code in a terminal with termote pair.',
+  'settings.phone.error.no_password': 'No password is saved for this Termote.',
+  'settings.phone.error.old':
+    'This Termote is too old to show its password to the app. Update it first.',
   'settings.group.data': 'Data & help',
   // Appearance
   'settings.style': 'Interface style',
@@ -657,6 +720,9 @@ export default {
     'Pick how long the new device stays signed in',
   'settings.pair.failed': 'Could not make a pairing code. Try again',
   'settings.pair.nameTooLong': 'Use a name of at most {max} characters',
+  'settings.pair.openOnPhone': 'Open on your phone',
+  'settings.pair.openOnPhoneHint':
+    'This app reaches Termote by a name no other device opens: pick an address a phone reaches and scan its QR code there.',
   'settings.pair.expired': 'This code expired. Make a new one.',
   'settings.pair.howTo':
     'On the new device, scan the code or open the link. In the installed app, use “Have a pairing code?” on the sign-in page.',

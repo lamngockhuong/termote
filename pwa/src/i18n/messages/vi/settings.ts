@@ -81,6 +81,69 @@ export default {
   'settings.options.old':
     'Termote này quá cũ nên không đổi được tuỳ chọn từ app. Hãy cập nhật trước.',
   'settings.options.openUpdates': 'Mở Cập nhật',
+  // Settings > Open on your phone (components/phone-section.tsx), the
+  // desktop app only
+  'settings.group.phone': 'Mở trên điện thoại',
+  'settings.phone.intro':
+    'Mở Termote này trên điện thoại: chọn một địa chỉ mà điện thoại vào được, rồi quét mã QR để ghép điện thoại. App sẽ hỏi trước khi tạo mã hoặc hiện mật khẩu.',
+  'settings.phone.notRunning': 'Termote chưa chạy: hãy khởi động nó trước.',
+  'settings.phone.noAddress':
+    'Điện thoại chưa vào được Termote này: nó chỉ trả lời trên chính máy tính này.',
+  'settings.phone.turnOnLAN': 'Bật truy cập trong mạng LAN',
+  'settings.phone.lanOn': 'Giờ các thiết bị trong mạng đã vào được Termote.',
+  'settings.phone.wslNat':
+    'Termote chạy trong WSL ở chế độ NAT, điện thoại không vào được. Hãy chuyển WSL sang chế độ mirrored (networkingMode=mirrored trong .wslconfig), khởi động lại WSL rồi quay lại đây.',
+  'settings.phone.wslNatLink': 'Cách bật chế độ mirrored',
+  'settings.phone.wslNatSome':
+    'Các địa chỉ trong mạng bị bỏ qua: WSL đang ở chế độ NAT, điện thoại không vào được.',
+  'settings.phone.hidden_one':
+    'Đã ẩn {count} địa chỉ của mạng ảo (Docker, máy ảo, VPN).',
+  'settings.phone.hidden_other':
+    'Đã ẩn {count} địa chỉ của mạng ảo (Docker, máy ảo, VPN).',
+  'settings.phone.address': 'Địa chỉ',
+  'settings.phone.firewall':
+    'Điện thoại phải ở cùng mạng. Nếu điện thoại không mở được, có thể tường lửa của máy tính này đang chặn cổng.',
+  'settings.phone.kind.lan': 'Mạng của bạn',
+  'settings.phone.kind.lanOn': 'Mạng của bạn · {iface}',
+  'settings.phone.kind.tailnet': 'Địa chỉ Tailscale',
+  'settings.phone.kind.tailnetOn': 'Địa chỉ Tailscale · {iface}',
+  'settings.phone.kind.tailscale': 'Tailscale',
+  'settings.phone.kind.cloudflare': 'Cloudflare Tunnel',
+  'settings.phone.how': 'Cách điện thoại đăng nhập',
+  'settings.phone.howPair': 'Ghép thiết bị',
+  'settings.phone.howPlain': 'Chỉ link',
+  'settings.phone.noAuth':
+    'Đăng nhập đang tắt: link mở Termote mà không cần mật khẩu.',
+  'settings.phone.plainQr': 'Mã QR của địa chỉ',
+  'settings.phone.plainHint':
+    'Khi đó điện thoại đăng nhập bằng mật khẩu. Ghép thiết bị an toàn hơn: có thể đăng xuất riêng từng thiết bị đã ghép.',
+  'settings.phone.scan': 'Quét bằng điện thoại, hoặc mở link trên điện thoại.',
+  'settings.phone.fullWarn':
+    'Ai quét được mã này sẽ gõ được vào mọi terminal và sửa được file của bạn như chính bạn. Chỉ đưa cho điện thoại của bạn.',
+  'settings.phone.namePlaceholder': 'Điện thoại',
+  'settings.phone.make': 'Tạo mã QR',
+  'settings.phone.password': 'Mật khẩu',
+  'settings.phone.passwordHint':
+    'Dùng để đăng nhập mà không cần ghép. Mật khẩu ở trên màn hình cho tới khi bạn ẩn nó hoặc rời mục này.',
+  'settings.phone.user': 'Tên đăng nhập:',
+  'settings.phone.passwordLabel': 'Mật khẩu:',
+  'settings.phone.show': 'Hiện mật khẩu',
+  'settings.phone.hide': 'Ẩn',
+  'settings.phone.error.not_full':
+    'App này đang đăng nhập như một thiết bị chỉ xem, nên không được tạo mã hay xem mật khẩu. Hãy ghép nó với toàn quyền trước.',
+  'settings.phone.error.signed_out':
+    'App này chưa đăng nhập vào Termote. Hãy đăng nhập trước.',
+  'settings.phone.error.signin_off':
+    'Đăng nhập đang tắt: không có mã nào để tạo, cũng không có mật khẩu để hiện.',
+  'settings.phone.error.busy':
+    'App đang hỏi bạn rồi. Hãy trả lời hộp thoại đó trước.',
+  'settings.phone.error.limit':
+    'Vừa tạo quá nhiều mã. Đợi vài phút rồi thử lại.',
+  'settings.phone.error.container':
+    'Ở máy đó Termote chạy trong container: hãy tạo mã trong terminal bằng termote pair.',
+  'settings.phone.error.no_password': 'Termote này chưa lưu mật khẩu nào.',
+  'settings.phone.error.old':
+    'Termote này quá cũ nên không đưa mật khẩu cho app được. Hãy cập nhật trước.',
   'settings.group.data': 'Dữ liệu & trợ giúp',
 
   'settings.style': 'Kiểu giao diện',
@@ -636,6 +699,9 @@ export default {
     'Hãy chọn thời hạn đăng nhập cho thiết bị mới',
   'settings.pair.failed': 'Không tạo được mã ghép. Hãy thử lại',
   'settings.pair.nameTooLong': 'Tên tối đa {max} ký tự',
+  'settings.pair.openOnPhone': 'Mở trên điện thoại',
+  'settings.pair.openOnPhoneHint':
+    'App này gọi Termote bằng một tên mà thiết bị khác không mở được: hãy sang đó chọn địa chỉ điện thoại vào được và quét mã QR của nó.',
   'settings.pair.expired': 'Mã này đã hết hạn. Hãy tạo mã mới.',
   'settings.pair.howTo':
     'Trên thiết bị mới, quét mã hoặc mở link. Trong app đã cài, dùng “Have a pairing code?” ở trang đăng nhập.',

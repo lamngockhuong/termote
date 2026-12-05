@@ -107,8 +107,8 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   `termote pair --role full --expires never`; the form's `name`, kept only when the code has none, is the
   app's device name below) or `/login`, posted by Go from `POST /desktop/signin` (JSON, 4 KB limit, token
   required); the password is never logged or stored. `{"auto": true}` (with neither `code` nor `username`, else 400; `user` only with
-  `auto`) has Go pair the app itself: it runs the target's `termote pair --json --role full --name <name>
-  --expires never` (60 s, an answer over 4 KB refused), where `<name>` is `Desktop (<computer>)`
+  `auto`) has Go pair the app itself: it runs the target's `termote pair --json --role=full --name=<name>
+  --expires=never` (60 s, an answer over 4 KB refused), where `<name>` is `Desktop (<computer>)`
   (`device_name.go`): the computer's host name is untrusted, cut at its first dot, stripped of invalid
   UTF-8, control and format characters, trimmed and bounded so the whole name stays within the server's 64
   bytes, plain `Desktop` when nothing is left; it is one argv element (never a shell; inside WSL the
@@ -207,9 +207,10 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   (`Link.Shell`, set for a WSL target only). The link's command is computed again at each start (`NewLinkFunc`), so after an
   update it runs the install's new current version (on Windows `versions\<v>\bin\termote.exe`). Distro names come from the registry or
   `wsl.exe -l -q` and must match `[A-Za-z0-9._-]{1,64}` without a leading `-`. It runs `desktop-link`,
-  `status --json`, `restart --web`/`--web=false`, `pair --json --role full --name <name> --expires
-  never` (on 2.38.x the same without `--json`; once more with plain `Desktop` when the CLI refuses the
-  computer's name; see Desktop device cookie), `update --check --json`,
+  `status --json`, `restart --web`/`--web=false`, `pair --json --role=full --name=<name>
+  --expires=never` (on 2.38.x the same without `--json`; once more with plain `Desktop` when the CLI refuses the
+  computer's name; see Desktop device cookie), `pair --json --role=<view|full> --name=<name>
+  --expires=<1d|7d|30d|90d|never>` (Desktop phone access), `show-password --json` (Desktop password), `update --check --json`,
   `update`, and for a Homebrew install `brew upgrade termote` then `termote restart` (Desktop update),
   `status --json --no-probe` (again without `--no-probe` when a CLI before it refuses the flag while
   parsing), `stop`, `restart`, and `start` or `start --web=false` (Desktop server control) only, without a
@@ -293,6 +294,46 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   runs; `server/cli_desktop_contract_test.go` checks each against `termote help` and the command's parser,
   `TestCLIContract` in the app that it builds no other. The Settings section exists only in the desktop
   build (`isDesktop()`).
+- **Desktop phone access** (`desktop/internal/core/phone.go`, `phone_page.go`, `autopair.go` `pairArgsFor`
+  `parsePairJSONRole`, `desktop/server.go`, `pwa/src/utils/desktop-phone.ts`, `pwa/src/components/phone-section.tsx`):
+  Settings > Open on your phone lists where a phone reaches the target and makes a pairing code for one of
+  those addresses. `GET /desktop/phone/addresses` and `POST /desktop/phone/pair` need the token and the Origin
+  checks of `/api/*`, answer `no-store`, and a POST body is one JSON object of at most 1 KB with only
+  `address`, `role`, `name` and `expires` (unknown fields, a second value: 400). The addresses come only from
+  the target's own `status --json --no-probe` `urls`: a LAN entry must be `http://<IPv4>:<port>`, Tailscale and
+  Cloudflare `https://<host>`, nothing after the port, no user info; loopback, unspecified and link-local
+  addresses and `localhost` are dropped. A LAN address held here by an interface whose name marks it virtual
+  (Docker, bridges, VMs' host-only networks, VPN tunnels, `vEthernet`) is left out and counted; one in
+  100.64.0.0/10 is labelled a Tailscale address. A WSL target counts as NAT unless `[wsl2] networkingMode` in
+  the user's `.wslconfig` is `mirrored`, and then every LAN address is left out (the page tells how to turn
+  mirrored mode on; the app never edits `.wslconfig`). The page sends an index into that list, never a URL:
+  Go reads the list again, refuses an index outside it (400) before any dialog or command, and builds the
+  link `<address>/pair?code=<code>` and its QR code (`rsc.io/qr`, a PNG data URL) itself. `role` is `view` or
+  `full`, `expires` one of `1d`, `7d`, `30d`, `90d`, `never`, `name` 1-64 bytes of valid UTF-8 without
+  control characters or spaces around it (empty: `Phone`); each is one argument `--flag=value`. Before the
+  dialog the app's own session must be a full device or the password: `GET /api/mux/devices` through its
+  cookie must answer 200 (403 `not_full`, 401 `signed_out`, 501 `signin_off`), and sign-in must be on
+  (`status`'s `auth`). Then a native dialog a page cannot click names the device (quoted, `%q`: the page
+  chose the name, which must not read as the dialog's own words), its access, how long it stays signed in and
+  the address; a full device's code adds a ⚠ line and makes Cancel the default. Only one
+  dialog of this feature is open per target at a time (else 409 `busy`), and at most 5 codes per 10 minutes
+  per target are made, counted after Yes and apart from automatic pairing's limits (past them 429 `limit`,
+  no dialog). The code is redeemed only when the answer parses, the code matches
+  `^[0-9A-Z]{5}-[0-9A-Z]{5}$`, `role` is the one asked and `target` is `native` (else `container`, no code).
+  The code, its link and QR go only to the page that asked; they are never logged, never in an argv, never
+  written. The bare address's QR code carries no secret. The page's "Turn on access from your network"
+  goes through Desktop start options (`lan` and `web` true) with its own dialog. The Settings group exists
+  only in the desktop build (`isDesktop()`); the pair sheet links to it in place of the link it hides there.
+- **Desktop password** (`desktop/internal/core/phone.go` `Password`, `phone_page.go`, `server/cli_menu.go`
+  `cmdShowPassword`): `POST /desktop/password` (token, Origin, body `{}` only, at most 1 KB, `no-store`) shows
+  the native server's username and password. The page's token never stands in for the password or the
+  user's consent: the app's session must pass the same full-session check as Desktop phone access, then a
+  native dialog (Cancel the default) must say yes, one dialog per target at a time, before Go runs the
+  target's `show-password --json` (`{user, native, container}`; a side with `--no-auth` or an unreadable
+  password is `""`). Only `native` and the username are answered (`no_password`, 404, when it is empty; a CLI
+  without `--json` answers 426 `old`); the container's is dropped. The password is never logged, never kept
+  after the answer, never in an argv or a file; the page asks only when the user presses "Show the password",
+  and forgets it on Hide or when the section closes, and recommends pairing instead.
 - **Desktop install** (`desktop/internal/core/install.go`, `install_page.go`, `installer/`,
   `desktop/install.go`, `desktop/main.go`): the app installs Termote on a target whose offline state is
   `Missing` by running the release installer it carries, never one fetched: `installer/install.sh` and

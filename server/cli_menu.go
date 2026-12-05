@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strconv"
@@ -34,7 +35,7 @@ func (c *cli) cmdMenu() error {
 	case "Clean logs":
 		return c.cmdLogs([]string{"clean"})
 	case "Show password":
-		return c.cmdShowPassword()
+		return c.cmdShowPassword(nil)
 	case "Container up":
 		return c.cmdContainer([]string{"up"})
 	case "Container down":
@@ -161,10 +162,29 @@ func (c *cli) menuStart() error {
 	return c.cmdStart(args)
 }
 
+// showPasswordJSON is what `show-password --json` prints: the username and
+// each side's password, "" for a side without one (never set up, --no-auth,
+// unreadable). The desktop app reads it, after the user's yes in its own
+// dialog, to show the native password in its window.
+type showPasswordJSON struct {
+	User      string `json:"user"`
+	Native    string `json:"native"`
+	Container string `json:"container"`
+}
+
 // cmdShowPassword prints the username and the saved passwords, the native
 // server's and the container's, each labelled; a side without one (never
-// set up, --no-auth, unreadable) is named instead.
-func (c *cli) cmdShowPassword() error {
+// set up, --no-auth, unreadable) is named instead. --json prints them as
+// one object instead.
+func (c *cli) cmdShowPassword(args []string) error {
+	var asJSON bool
+	fs := c.newFlagSet("show-password")
+	fs.BoolVar(&asJSON, "json", false, "")
+	if pos, err := parseArgs(fs, args); err != nil {
+		return flagErr(err)
+	} else if len(pos) > 0 {
+		return usageError("show-password takes no arguments")
+	}
 	cfg, err := c.loadConfig()
 	if err != nil {
 		return err
@@ -175,6 +195,16 @@ func (c *cli) cmdShowPassword() error {
 	type side struct {
 		label, pass, fresh string
 		noAuth, unreadable bool
+	}
+	if asJSON {
+		out := showPasswordJSON{User: cfg.authUser()}
+		if !cfg.NoAuth && !cfg.PasswordUnreadable {
+			out.Native = cfg.Password
+		}
+		if cc := cfg.Container; cc != nil && !cc.NoAuth && !cc.PasswordUnreadable {
+			out.Container = cc.Password
+		}
+		return json.NewEncoder(c.out).Encode(out)
 	}
 	var sides []side
 	// A config only container up saved has no native server to name.

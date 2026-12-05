@@ -68,12 +68,17 @@ export function validityLabel(
 interface Props {
   // Revoking the device this page runs on signs it out, like Log out
   onSignedOut?: () => void
+  // Opens Settings > Open on your phone (the desktop app only)
+  onOpenPhone?: () => void
 }
 
 // Settings > Devices: the devices paired with this server, revoked one at a
 // time, and the pairing of a new one. Shown to a full client only; the
 // server refuses every route here to a view-only one.
-export function DevicesSection({ onSignedOut = signOutPage }: Props) {
+export function DevicesSection({
+  onSignedOut = signOutPage,
+  onOpenPhone,
+}: Props) {
   const { t, locale } = useT()
   const { devices, error, refresh, revoke, pair } = useDevices(true)
   const [pairing, setPairing] = useState(false)
@@ -214,6 +219,7 @@ export function DevicesSection({ onSignedOut = signOutPage }: Props) {
         onPair={pair}
         canPairFull={!current}
         validityLeft={left}
+        onOpenPhone={onOpenPhone}
       />
       <ConfirmDialog
         isOpen={!!pending}

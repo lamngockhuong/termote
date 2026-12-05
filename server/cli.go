@@ -265,7 +265,7 @@ func (c *cli) dispatch(cmd string, args []string) error {
 	case "unlink":
 		return c.cmdUnlink()
 	case "show-password":
-		return c.cmdShowPassword()
+		return c.cmdShowPassword(args)
 	case "bridge":
 		return c.cmdBridge(args)
 	case "desktop-link":
@@ -516,7 +516,8 @@ Commands:
                        --purge removes them too)
   logs [service]       View logs (server, all, follow, clean)
   link / unlink        Create or remove the 'termote' command in ~/.local/bin
-  show-password        Show the saved username and passwords (native, container)
+  show-password        Show the saved username and passwords (native, container); --json prints
+                       {user, native, container} (what the desktop app reads; "" for a side without one)
   machine <cmd>        Machines this Termote reaches over SSH: add <ssh alias>, list,
                        remove <id|label>, status, import --herdr
   settings <cmd>       PWA settings an agent may propose: schema [--json] lists them,

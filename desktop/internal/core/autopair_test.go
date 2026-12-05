@@ -57,7 +57,7 @@ func TestAutoPairJSON(t *testing.T) {
 	if got := b.Cookies.Header(); got != "termote_dev=auto1" {
 		t.Fatalf("cookie %q", got)
 	}
-	want := b.Target.Command("pair", "--json", "--role", "full", "--name", "Desktop (studio)", "--expires", "never")
+	want := b.Target.Command("pair", "--json", "--role=full", "--name=Desktop (studio)", "--expires=never")
 	if len(f.ran) != 1 || !slices.Equal(f.ran[0], want) {
 		t.Fatalf("ran %q", f.ran)
 	}
