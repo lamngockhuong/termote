@@ -718,6 +718,7 @@ export function SettingsModal({
   const [phoneList, setPhoneList] = useState(true)
   const navId = useId()
   const contentRef = useRef<HTMLDivElement>(null)
+  const groupsRef = useRef<HTMLDivElement>(null)
   // The group a phone just left, to focus in the list again
   const leftGroup = useRef<string | null>(null)
 
@@ -818,6 +819,8 @@ export function SettingsModal({
     // The sheet's scrolling body holds this content
     const body = contentRef.current?.parentElement
     if (body && isMobile) body.scrollTop = 0
+    // Desktop scrolls the groups' column instead
+    if (groupsRef.current && !isMobile) groupsRef.current.scrollTop = 0
     // Into a group from the list: its way back has focus, so a keyboard or
     // screen reader does not start over from the top of the page
     if (isMobile && !phoneList && enteredGroup.current) {
@@ -1581,14 +1584,16 @@ export function SettingsModal({
       // pushed below it.
       className="max-md:h-(--app-height) max-md:max-h-(--app-height) max-md:pt-[env(safe-area-inset-top)] md:h-[34rem] md:max-w-3xl"
     >
-      <div ref={contentRef} className="md:flex md:min-h-full">
+      {/* Desktop: the list and the open group scroll on their own, so a long
+          list never moves with the group beside it */}
+      <div ref={contentRef} className="md:flex md:h-full">
         {showList && (
           <nav
             aria-label={t('settings.groups')}
             className={
               isMobile
                 ? `mt-3 flex flex-col ${ITEM_LIST}`
-                : 'sticky top-0 flex w-48 shrink-0 flex-col gap-0.5 self-start border-r border-border p-2'
+                : 'flex w-48 shrink-0 flex-col gap-0.5 overflow-y-auto overscroll-contain border-r border-border p-2 scrollbar-hover'
             }
           >
             {groups.map((g) =>
@@ -1637,7 +1642,7 @@ export function SettingsModal({
                   onClick={() => openGroup(g.id)}
                   // Grows with its label: a long one wraps to a second line
                   // rather than spilling onto the next button
-                  className={`min-h-9 rounded-control px-3 py-1.5 text-left leading-snug pointer-coarse:min-h-touch text-[14px] ui-terminal:font-label ui-terminal:text-[13px] ${FOCUS_RING} ${
+                  className={`min-h-9 shrink-0 rounded-control px-3 py-1.5 text-left leading-snug pointer-coarse:min-h-touch text-[14px] ui-terminal:font-label ui-terminal:text-[13px] ${FOCUS_RING} ${
                     g.id === shownGroup
                       ? 'bg-accent-soft font-semibold text-fg ui-terminal:shadow-[inset_2px_0_0_var(--color-accent)]'
                       : 'text-fg-muted hover:bg-surface hover:text-fg'
@@ -1650,7 +1655,13 @@ export function SettingsModal({
           </nav>
         )}
         {showGroups && (
-          <div className="min-w-0 flex-1">
+          <div
+            ref={groupsRef}
+            // Its scrollbar shows only under the pointer, as the rail's
+            className={`min-w-0 flex-1 md:overflow-y-auto md:overscroll-contain ${
+              isMobile ? '' : 'scrollbar-hover'
+            }`}
+          >
             {/* Desktop keeps every group mounted (a draft in one survives
                 switching); a phone draws only the one open */}
             {(isMobile && shown ? [shown] : groups).map((g) => (
