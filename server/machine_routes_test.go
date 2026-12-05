@@ -63,8 +63,9 @@ func TestMachineProxyHelpers(t *testing.T) {
 	}
 	for p, ok := range map[string]bool{"snapshot": true, "panes/x/files": true, "tabs": true, "recent-groups/1": true, "files/places": true,
 		"devices": false, "files/other": false, "snapshot/x": false, "panesx": false, "push/key": false,
-		"jobs": true, "jobs/abc": true, "jobs/abc/ci": true, "jobs/": false, "jobs/abc/event": false, "jobs/abc/grants": false,
-		"jobs/abc/grants/g1": false, "jobs/abc/ci/x": false, "jobsx": false,
+		"jobs": true, "jobs/abc": true, "jobs/abc/ci": true, "jobs/": false, "jobs/abc/event": true, "jobs/abc/grants": true,
+		"jobs/abc/grants/g1": true, "jobs/abc/finish": true, "jobs/abc/finish/env": true, "jobs/abc/finish/x": false,
+		"jobs/abc/grants/g1/x": false, "jobs/abc/event/x": false, "jobs/abc/ci/x": false, "jobsx": false, "remote-jobs": false,
 		"asks": true, "asks/Q1/answer": true, "asks/": false, "asks/Q1": false, "asks/Q1/close": false, "asks/Q1/reported": false,
 		"asks/Q1/answer/x": false} {
 		if machineRouteRe.MatchString(p) != ok {

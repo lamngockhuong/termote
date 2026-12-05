@@ -972,14 +972,15 @@ func TestJobLedgerOverBridge(t *testing.T) {
 			}
 		}
 	}
-	if code, out := jt.do("bridge-full:password", http.MethodGet, "/api/mux/jobs?all=1", nil); code != http.StatusOK || out["canGrant"] != false || out["readOnly"] != false {
+	if code, out := jt.do("bridge-full:password", http.MethodGet, "/api/mux/jobs?all=1", nil); code != http.StatusOK || out["canGrant"] != true || out["readOnly"] != false {
 		t.Errorf("full list = %d %v", code, out)
 	}
 
 	// A browser there makes the user's job; its CLI or Basic auth there, or
-	// an older Termote that names no origin, a machine's.
+	// an older Termote that names no origin, a machine's. Only the CLI
+	// names a worktree (TestJobsFromOriginCLI).
 	for as, want := range map[string]string{"bridge-full:password": "pwa", "bridge-full:device": "pwa", "bridge-full:none": "pwa",
-		"bridge-full:socket": "machine", "bridge-full:basic": "machine", "bridge-full:": "machine"} {
+		"bridge-full:basic": "machine", "bridge-full:": "machine"} {
 		code, out := jt.do(as, http.MethodPost, "/api/mux/jobs", map[string]any{"title": as, "createdBy": "x",
 			"worktree": map[string]string{"source": "w1", "branch": "b"}})
 		if code != http.StatusCreated {

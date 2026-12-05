@@ -346,6 +346,11 @@ func TestMachineResponseHeaderWaitBound(t *testing.T) {
 	if machineResponseHeaderWait <= agentRequestMost+muxTimeout || machineResponseHeaderWait <= worktreeLockWait+worktreeTimeout {
 		t.Errorf("machineResponseHeaderWait %v, an agent write takes up to %v", machineResponseHeaderWait, agentRequestMost+muxTimeout)
 	}
+	// A finish runs the repository's teardown, then the finish itself: the
+	// CLI waits for both (agentsFinishTimeout plus the teardown's).
+	if teardown := time.Duration(maxTeardownTimeout) * time.Minute; machineFinishWait <= teardown+agentsFinishTimeout || machineFinishWait <= machineResponseHeaderWait {
+		t.Errorf("machineFinishWait %v, a finish takes up to %v", machineFinishWait, teardown+agentsFinishTimeout)
+	}
 }
 
 // A machine that never answers its health check or a request frees the

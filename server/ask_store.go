@@ -77,7 +77,10 @@ type ask struct {
 	Text    string   `json:"text"`
 	Choices []string `json:"choices,omitempty"`
 	// Job: a job of the same orchestrator, unfinished when the ask was added.
-	Job       string   `json:"job,omitempty"`
+	Job string `json:"job,omitempty"`
+	// Machine: the id of the machine Job is on (remote_jobs.go); "" for a
+	// job of this server's ledger.
+	Machine   string   `json:"machine,omitempty"`
 	CreatedBy string   `json:"createdBy"`
 	Agent     jobAgent `json:"agent"`
 	State     string   `json:"state"`
@@ -123,8 +126,8 @@ func validAskID(id string) bool { return askIDRe.MatchString(id) }
 // every job of an orchestrator (made or started by it) is finished (one with no job yet is left
 // alone), its answered and dismissed asks go, but an answer or a dismissal
 // from the PWA that wait --mine has not reported yet, and its open asks of a job; an open ask of no job
-// stays ("what next?" asked after the last job). An ask not changed since
-// cutoff goes in any case.
+// stays ("what next?" asked after the last job), as does an open ask of a
+// machine's job. An ask not changed since cutoff goes in any case.
 func pruneAsks(f *jobFile, cutoff time.Time) {
 	if len(f.Asks) == 0 {
 		return
@@ -147,6 +150,10 @@ func pruneAsks(f *jobFile, cutoff time.Time) {
 		switch {
 		case q.Updated.Before(cutoff):
 			return true
+		case q.Machine != "" && q.State == askOpen:
+			// Of a machine's job, which this ledger does not hold: only
+			// the cutoff (or the machine's removal) ends it.
+			return false
 		case !done[q.CreatedBy]:
 			return false
 		case q.State == askAnswered || q.State == askDismissed:
@@ -191,9 +198,17 @@ func (s *jobStore) addAsk(q ask) (ask, error) {
 		if open >= maxOpenAsksPerPane {
 			return errTooManyAsks
 		}
-		if q.Job != "" && !slices.ContainsFunc(f.Jobs, func(j job) bool {
+		switch {
+		case q.Machine != "":
+			// A machine's job: one this pane made or started there, by
+			// this server's index (the machine's ledger is read by the
+			// CLI before it asks).
+			if q.Job == "" || remoteOwner(f.Remote, q.Machine, q.Job) != q.CreatedBy {
+				return invalidAsk("no job this pane made or started on that machine has that id")
+			}
+		case q.Job != "" && !slices.ContainsFunc(f.Jobs, func(j job) bool {
 			return j.ID == q.Job && j.ownedBy(q.CreatedBy) && !jobFinished(j.State)
-		}) {
+		}):
 			return invalidAsk("no unfinished job of this pane has that id")
 		}
 		if len(f.Asks) >= maxAsks {

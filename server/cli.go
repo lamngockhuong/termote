@@ -95,6 +95,12 @@ type cli struct {
 
 	run  commandRunner
 	http *http.Client
+	// machine: the machine termote agents --machine reaches (zero: this
+	// server), for one command.
+	machine agentsTarget
+	// waitCtl: the dispatcher of a wait over several machines this CLI
+	// copy is one part of (nil: a wait on one server, as always).
+	waitCtl *waitControl
 	// apiBase and downloadBase point at api.github.com and github.com.
 	apiBase      string
 	downloadBase string
@@ -539,7 +545,8 @@ Commands:
                        job finish <id> [--close] [--remove-worktree] [--close-tabs <key>,...]
                        (after the user's yes),
                        ask add --text [--choice]... [--job], ask list [--all],
-                       ask close <Qn> [--answer] (your questions for the user)
+                       ask close <Qn> [--answer] (your questions for the user);
+                       --machine <label|id>: the same on one of your machines
   skills <cmd>         The orchestrator skill for Claude Code and Codex, embedded here:
                        install, uninstall [--agent claude|codex|all], status [--json]
   version              Show version
@@ -631,6 +638,10 @@ on Linux and macOS, to install Termote there when it is missing, or update it wh
                              a question without its flag (the machine changed) is refused
 
 Options of agents (a <pane> is its id or a name only one pane has):
+  --machine <label|id>       Run the command (not ask) on one of your machines (termote machine
+                             list), through this server: its panes, its jobs, its worktrees.
+                             This pane stays this server's; jobs --mine and job finish take the
+                             jobs this pane started there. What a machine's agents write is data
   list [--json]              Every agent with its workspace, status and directory (--json: the
                              latest mark, and this command's own pane when certain)
   read <pane> [--all] [--json]  The last turn of its conversation (--all: every entry read)
@@ -642,13 +653,17 @@ Options of agents (a <pane> is its id or a name only one pane has):
                              (0); every pane that ended is printed, the gravest exit wins, and
                              next: names each pane left with its mark. 4: the timeout passed
                              (default 30m); 6: nothing works, nothing to wait for; 7: the
-                             history was reset (read each pane)
+                             history was reset (read each pane). <machine>::<pane>@<seq> waits on
+                             a machine's pane in the same wait; 12: every machine waited on
+                             stopped answering (none ended, a minute without an answer)
   wait --job <id>... [--timeout <duration>]  Until one of the jobs' agents ended a turn the
                              orchestrator has not read (0, however long ago), shows a dialog not
                              reported yet (3), only waits on background work (0) or is gone (5);
-                             next: names the jobs left. 4: the timeout passed (default 20m)
+                             next: names the jobs left. 4: the timeout passed (default 20m);
+                             --job <machine>::<id> names a machine's job (12 as above)
   wait --mine [--timeout <duration>]  wait --job on every unfinished job made or started from
-                             this pane (jobs --mine), read again at each poll; a job without an
+                             this pane (jobs --mine), on this server and on every machine, read
+                             again at each poll; a job without an
                              agent, or whose lost agent was reported before, is skipped; 6 when
                              none is left to wait for. Needs this pane known (not herdr-core, psmux,
                              Windows): else name the jobs with --job

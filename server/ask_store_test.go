@@ -525,3 +525,39 @@ func TestAskStoreDismissPruneAndRoom(t *testing.T) {
 		t.Error("the unreported dismissal stayed with nothing else to drop")
 	}
 }
+
+// An ask about a machine's job needs this pane's row in the index, never a
+// job of this ledger; once added it stays open whatever this ledger holds,
+// until the machine is removed.
+func TestAskStoreMachineJob(t *testing.T) {
+	s, _ := newTestJobStore(t)
+	const m = "0123456789abcdef"
+	q := testAsk("about the machine's job")
+	q.Job, q.Machine = "j1", m
+	if _, err := s.addAsk(q); err == nil || !strings.Contains(err.Error(), "on that machine") {
+		t.Errorf("without the index: %v", err)
+	}
+	s.addRemoteJob(remoteJob{Machine: m, Job: "j1", Owner: "%O"})
+	if _, err := s.addAsk(q); err == nil {
+		t.Error("another pane's job")
+	}
+	s.addRemoteJob(remoteJob{Machine: m, Job: "j1", Owner: askKey})
+	got := mustAddAsk(t, s, q)
+	if got.Machine != m || got.Job != "j1" {
+		t.Errorf("ask %+v", got)
+	}
+	// Every job of this ledger finished: the open ask of a machine's job
+	// is not one of them, and stays.
+	s.create(job{Title: "mine done", State: "done", CreatedBy: askKey})
+	mustAddAsk(t, s, testAsk("a write"))
+	if list, _ := s.asksList(); !slices.ContainsFunc(list, func(a ask) bool { return a.ID == got.ID && a.State == askOpen }) {
+		t.Errorf("pruned: %+v", list)
+	}
+	if err := s.forgetMachines(map[string]bool{}); err != nil {
+		t.Fatal(err)
+	}
+	// Dismissed, and with every job of this pane finished, pruned too.
+	if q, ok := s.askByID(got.ID); ok && q.State != askDismissed {
+		t.Errorf("after the machine went: %+v", q)
+	}
+}

@@ -63,7 +63,10 @@ var errGrantOutsideWorktree = &codedError{"grant_outside_worktree",
 // machine). Never the CLI (the local socket, or another Termote's), Basic
 // auth or a server without sign-in, here or there: a change it guards is the
 // user's own say, given where the user reads it. It is not a wall against a
-// process of the same OS user, which can read the password anyway.
+// process of the same OS user, which can read the password anyway. The job
+// ledger's grants and a finish's confirm take it too: a machine without a
+// PWA of its own (--web=false) gets them from the browser of the Termote
+// that reaches it (machineForbidden lets nothing else through).
 func canGrant(r *http.Request) bool {
 	if isLocalSocket(r.Context()) {
 		return false
@@ -79,15 +82,6 @@ func canGrant(r *http.Request) bool {
 		return signedInBrowserOrigin(a.OriginAuth)
 	}
 	return false
-}
-
-// canGrantJob is canGrant for the job ledger: a grant to answer dialogs and
-// a finish's confirm are given from this server's own PWA only, never
-// through another Termote (machineForbiddenPath refuses the routes first;
-// this holds without it).
-func canGrantJob(r *http.Request) bool {
-	a, _ := authFrom(r.Context())
-	return canGrant(r) && a.Kind != authMachine && !isBridge(r.Context())
 }
 
 type grantInput struct {
@@ -109,7 +103,7 @@ func (a *agentAPI) handleGrants(w http.ResponseWriter, r *http.Request) {
 	if !requireWriteRole(w, r) {
 		return
 	}
-	if !canGrantJob(r) {
+	if !canGrant(r) {
 		writeJobError(w, errGrantPWAOnly)
 		return
 	}

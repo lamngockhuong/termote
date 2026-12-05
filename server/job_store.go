@@ -208,6 +208,9 @@ type jobFile struct {
 	Jobs   []job `json:"jobs"`
 	Asks   []ask `json:"asks,omitempty"`
 	AskSeq int   `json:"askSeq,omitempty"`
+	// Remote: the jobs this server's orchestrators own on its machines
+	// (remote_jobs.go).
+	Remote []remoteJob `json:"remote,omitempty"`
 }
 
 // jobStore keeps the ledger as taskStore keeps the tasks: a file that
@@ -226,6 +229,7 @@ type jobStore struct {
 	list    []job
 	asks    []ask
 	askSeq  int
+	remote  []remoteJob
 	// readOnly: the file is a newer version's
 	readOnly bool
 	modTime  time.Time
@@ -338,7 +342,7 @@ func (s *jobStore) reloadLocked() error {
 		return err
 	}
 	s.list = f.Jobs
-	s.asks, s.askSeq = f.Asks, f.AskSeq
+	s.asks, s.askSeq, s.remote = f.Asks, f.AskSeq, f.Remote
 	s.readOnly = f.V > jobsFormat
 	s.modTime, s.size = time.Time{}, 0
 	if fi != nil {
@@ -458,7 +462,7 @@ func (s *jobStore) changeFile(op func(f *jobFile) error) error {
 	if s.readOnly {
 		return errJobsNewer
 	}
-	f := jobFile{V: jobsFormat, Jobs: make([]job, len(s.list)), Asks: cloneAsks(s.asks), AskSeq: s.askSeq}
+	f := jobFile{V: jobsFormat, Jobs: make([]job, len(s.list)), Asks: cloneAsks(s.asks), AskSeq: s.askSeq, Remote: slices.Clone(s.remote)}
 	for i, j := range s.list {
 		f.Jobs[i] = j.clone()
 	}
@@ -480,7 +484,7 @@ func (s *jobStore) changeFile(op func(f *jobFile) error) error {
 	if err := writeStateFile("jobs", s.dir, "jobs", s.path(), data, false); err != nil {
 		return fmt.Errorf("write %s: %w", jobsFile, err)
 	}
-	s.list, s.asks, s.askSeq = f.Jobs, f.Asks, f.AskSeq
+	s.list, s.asks, s.askSeq, s.remote = f.Jobs, f.Asks, f.AskSeq, f.Remote
 	s.modTime, s.size = time.Time{}, 0
 	if fi, err := os.Lstat(s.path()); err == nil {
 		s.modTime, s.size = fi.ModTime(), fi.Size()
@@ -616,11 +620,14 @@ func (j job) ownedBy(key string) bool {
 // renameGroup follows a Zellij group renamed from from to to, as the
 // activity tracker does: every id the jobs and the asks keep that starts
 // with the group's moves with it, the orchestrator's key too (CreatedBy,
-// StartedBy),
+// StartedBy, and the owner of its jobs on the machines),
 // so jobs --mine and the asks still find their pane.
 func (s *jobStore) renameGroup(from, to string) {
 	err := s.changeFile(func(f *jobFile) error {
 		list := f.Jobs
+		for i := range f.Remote {
+			f.Remote[i].Owner = renamedGroupID(f.Remote[i].Owner, from, to)
+		}
 		for i := range f.Asks {
 			q := &f.Asks[i]
 			q.CreatedBy = renamedGroupID(q.CreatedBy, from, to)

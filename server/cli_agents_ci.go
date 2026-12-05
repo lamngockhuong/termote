@@ -135,7 +135,7 @@ func (c *cli) agentsJobCI(args []string) error {
 	}
 	if asJSON {
 		ci, reviews := ciWithoutLogins(j.CI, reviewBots(j.job))
-		return writeJSON(c.out, map[string]any{"id": j.ID, "ci": ci, "ciSummary": j.CISummary, "ciChecked": j.CIChecked, "reviews": reviews})
+		return c.agentsJSON(map[string]any{"id": j.ID, "ci": ci, "ciSummary": j.CISummary, "ciChecked": j.CIChecked, "reviews": reviews})
 	}
 	c.printCI(j)
 	return nil

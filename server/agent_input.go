@@ -1268,12 +1268,16 @@ func cliRequest(r *http.Request) bool {
 }
 
 // cliAuditBy names who sent a CLI request in an audit line: the socket
-// (its peer pid goes beside it), else how it signed in.
+// (its peer pid goes beside it), else how it signed in; another Termote
+// with how the request signed in there (machine:socket, its CLI).
 func cliAuditBy(r *http.Request) string {
 	if isLocalSocket(r.Context()) {
 		return "socket"
 	}
 	auth, _ := authFrom(r.Context())
+	if auth.Kind == authMachine && auth.OriginAuth != "" {
+		return "machine:" + auth.OriginAuth
+	}
 	return auditBy(auth)
 }
 
@@ -1352,7 +1356,8 @@ func (a *agentAPI) handleAnswer(w http.ResponseWriter, r *http.Request) {
 		PromptID string          `json:"promptId"`
 		Choice   json.RawMessage `json:"choice"`
 		// Delegated: answer under a grant the user gave (agent_delegate.go);
-		// the server picks the option. The CLI's alone.
+		// the server picks the option. The CLI's alone: this machine's, or
+		// that of the Termote that reaches it (originCLI).
 		Delegated bool `json:"delegated"`
 	}
 	// An OpenCode form's answer holds every field at once.
@@ -1361,7 +1366,7 @@ func (a *agentAPI) handleAnswer(w http.ResponseWriter, r *http.Request) {
 	}
 	socket := isLocalSocket(r.Context())
 	cli := cliRequest(r)
-	if body.Delegated && (!socket || (len(body.Choice) > 0 && string(body.Choice) != "null")) {
+	if body.Delegated && ((!socket && !originCLI(r)) || (len(body.Choice) > 0 && string(body.Choice) != "null")) {
 		jsonErrorCode(w, "invalid_request", "only termote agents answers under a grant, and names no option", http.StatusBadRequest)
 		return
 	}

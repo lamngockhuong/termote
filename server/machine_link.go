@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"net"
 	"net/http"
@@ -57,11 +58,86 @@ const machineMaxConns = 16
 // both.
 var machineResponseHeaderWait = 8 * time.Minute
 
+// machineFinishWait is machineResponseHeaderWait for a job's finish (and
+// its confirm from the PWA): the repository's teardown runs first, up to
+// maxTeardownTimeout, then the finish itself (agentsFinishTimeout). A test
+// checks it.
+var machineFinishWait = time.Duration(maxTeardownTimeout)*time.Minute + machineResponseHeaderWait
+
+// headerWaitKey carries, in a request's context, how long its link waits
+// for the machine's answer, when not machineResponseHeaderWait.
+type headerWaitKey struct{}
+
+func withHeaderWait(ctx context.Context, d time.Duration) context.Context {
+	return context.WithValue(ctx, headerWaitKey{}, d)
+}
+
+// errMachineHeaderWait: the machine sent no answer in time.
+var errMachineHeaderWait = errors.New("the machine did not answer in time")
+
+// linkTransport bounds the wait for a machine's answer per request
+// (http.Transport's ResponseHeaderTimeout is one for all), so a finish can
+// wait out a teardown while any other request still frees its connection
+// after machineResponseHeaderWait.
+type linkTransport struct{ *http.Transport }
+
+func (t linkTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	wait := machineResponseHeaderWait
+	if d, ok := req.Context().Value(headerWaitKey{}).(time.Duration); ok {
+		wait = d
+	}
+	ctx, cancel := context.WithCancelCause(req.Context())
+	timer := time.AfterFunc(wait, func() { cancel(errMachineHeaderWait) })
+	resp, err := t.Transport.RoundTrip(req.WithContext(ctx))
+	if !timer.Stop() {
+		if resp != nil {
+			resp.Body.Close()
+		}
+		cancel(nil)
+		return nil, errMachineHeaderWait
+	}
+	if err != nil {
+		cancel(nil)
+		return nil, err
+	}
+	// The context lives as long as the body: closing it frees both.
+	if rw, ok := resp.Body.(io.ReadWriteCloser); ok && resp.StatusCode == http.StatusSwitchingProtocols {
+		resp.Body = &cancelRWBody{ReadWriteCloser: rw, cancel: cancel}
+	} else {
+		resp.Body = &cancelBody{ReadCloser: resp.Body, cancel: cancel}
+	}
+	return resp, nil
+}
+
+type cancelBody struct {
+	io.ReadCloser
+	cancel context.CancelCauseFunc
+}
+
+func (b *cancelBody) Close() error {
+	err := b.ReadCloser.Close()
+	b.cancel(nil)
+	return err
+}
+
+// cancelRWBody is cancelBody for a WebSocket upgrade, whose body the proxy
+// also writes to.
+type cancelRWBody struct {
+	io.ReadWriteCloser
+	cancel context.CancelCauseFunc
+}
+
+func (b *cancelRWBody) Close() error {
+	err := b.ReadWriteCloser.Close()
+	b.cancel(nil)
+	return err
+}
+
 // machineLink is one machine: its record, status and HTTP transport.
 type machineLink struct {
 	rec       machineRecord
 	dialer    machineDialer
-	transport *http.Transport
+	transport linkTransport
 
 	mu       sync.Mutex
 	status   string
@@ -126,14 +202,13 @@ func (l *machineLink) end() {
 
 func newMachineLink(rec machineRecord, d machineDialer) *machineLink {
 	l := &machineLink{rec: rec, dialer: d, status: machineConnecting, conns: map[*linkConn]struct{}{}}
-	l.transport = &http.Transport{
-		DialContext:           func(ctx context.Context, _, _ string) (net.Conn, error) { return l.dial(ctx) },
-		MaxConnsPerHost:       machineMaxConns,
-		MaxIdleConnsPerHost:   4,
-		IdleConnTimeout:       90 * time.Second,
-		ResponseHeaderTimeout: machineResponseHeaderWait,
-		DisableCompression:    true,
-	}
+	l.transport = linkTransport{&http.Transport{
+		DialContext:         func(ctx context.Context, _, _ string) (net.Conn, error) { return l.dial(ctx) },
+		MaxConnsPerHost:     machineMaxConns,
+		MaxIdleConnsPerHost: 4,
+		IdleConnTimeout:     90 * time.Second,
+		DisableCompression:  true,
+	}}
 	return l
 }
 

@@ -21,7 +21,18 @@ import (
 //
 // herdr-core is not named: its terminals carry no variable that a CLI can
 // compare with the snapshot's addresses.
+//
+// Under --machine it is "": the pane this command runs in is this server's,
+// never one of the machine's (originSelfInfo).
 func (c *cli) selfPaneID(s Snapshot) string {
+	if c.machine.id != "" {
+		return ""
+	}
+	return c.selfPaneIn(s)
+}
+
+// selfPaneIn is selfPaneID in s, a snapshot of this server.
+func (c *cli) selfPaneIn(s Snapshot) string {
 	panes := snapshotPanes(s)
 	var found []snapPane
 	switch s.Backend {
