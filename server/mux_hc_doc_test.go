@@ -515,6 +515,33 @@ func TestHcNewTabNamedOnceAdopted(t *testing.T) {
 	}
 }
 
+// A task's tab takes the task's name once herdr-app has taken it in, as a
+// tab made with a name does; a name the document refuses leaves it unnamed.
+func TestHcNewTaskTabNamedOnceAdopted(t *testing.T) {
+	s := newHcSim(t)
+	d := s.withDoc(t)
+	ctx := ctx5s(t)
+	tt, err := s.m.NewTaskTab(ctx, "sp1", "task:termote:mux-update", "/w")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.hcSimAdopt(t, d, "sp1", tt.TabID)
+	waitFor(t, func() bool {
+		tb := hcDocFind(hcDocList(hcDocFind(hcDocList(d.doc(t), "spaces"), "sp1"), "tabs"), tt.TabID)
+		return tb != nil && tb["name"] == "task:termote:mux-update"
+	})
+	n := d.setCount()
+	bad, err := s.m.NewTaskTab(ctx, "sp1", "a\x1bb", "/w")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.hcSimAdopt(t, d, "sp1", bad.TabID)
+	waitFor(t, func() bool { return s.m.state.docVersion() == d.version })
+	if d.setCount() != n {
+		t.Errorf("refused name written: %d", d.setCount()-n)
+	}
+}
+
 // herdr-app never takes the tab in: the wait ends, nothing is written.
 func TestHcNewTabNameGivesUp(t *testing.T) {
 	s := newHcSim(t)

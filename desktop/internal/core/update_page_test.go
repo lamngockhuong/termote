@@ -105,8 +105,11 @@ func TestProxyUpdateStart(t *testing.T) {
 }
 
 // The old-termote page's button starts only while the target is too old
-// for the app (and from a signed release), only on GET, and answers 303 to
-// the progress page, whose reload starts nothing.
+// for the app (and from a signed release), only on GET, and sends the window
+// on to the progress page, whose reload starts nothing, with a page that
+// reloads there (no 3xx: the webviews do not follow one from the app's
+// scheme); anything else goes back to the old-termote page while the target
+// is too old.
 func TestProxyUpdatePageStart(t *testing.T) {
 	p, h := newTestProxy(t, nil)
 	var starts atomic.Int32
@@ -116,16 +119,17 @@ func TestProxyUpdatePageStart(t *testing.T) {
 	see := func(method, target, where string) {
 		t.Helper()
 		w := do(h, method, target, nil, nil)
-		if w.Code != http.StatusSeeOther || w.Header().Get("Location") != where {
-			t.Fatalf("%s %s: %d %v", method, target, w.Code, w.Header())
+		if w.Code != 200 || w.Header().Get("Location") != "" || w.Header().Get("Content-Security-Policy") != pagePolicy ||
+			!strings.Contains(w.Body.String(), `content="0;url=`+where+`"`) || !strings.Contains(w.Body.String(), `<a href="`+where+`">`) {
+			t.Fatalf("%s %s: %d %v %s", method, target, w.Code, w.Header(), w.Body)
 		}
 	}
 	see(http.MethodGet, "/desktop/update?start=1", "/")
 	info = OfflineInfo{Target: "This computer", Old: true, Version: "1.9.0"}
-	see(http.MethodGet, "/desktop/update?start=1", "/")
+	see(http.MethodGet, "/desktop/update?start=1", "/desktop/offline")
 	info.Version = "2.37.0"
-	see(http.MethodHead, "/desktop/update?start=1", "/")
-	see(http.MethodGet, "/desktop/update?start=2", "/")
+	see(http.MethodHead, "/desktop/update?start=1", "/desktop/offline")
+	see(http.MethodGet, "/desktop/update?start=2", "/desktop/offline")
 	if n := starts.Load(); n != 0 {
 		t.Fatalf("%d starts", n)
 	}
@@ -155,14 +159,26 @@ func TestProxyUpdatePageStart(t *testing.T) {
 		}
 	}
 	answer(u.Cancel)
+	see(http.MethodGet, "/desktop/update?start=1", "/desktop/offline")
+	// Updated another way while the dialog waited: Cancel goes on to
+	// Termote, read after the answer.
+	var updated atomic.Bool
+	p.Offline = func() OfflineInfo {
+		if updated.Load() {
+			return OfflineInfo{Target: "This computer"}
+		}
+		return info
+	}
+	answer(func(tg Target) { updated.Store(true); u.Cancel(tg) })
 	see(http.MethodGet, "/desktop/update?start=1", "/")
+	updated.Store(false)
 	answer(func(tg Target) { u.Start(tg, false) })
 	see(http.MethodGet, "/desktop/update?start=1", "/desktop/update")
 	waitDone(t, done)
 	p.StartUpdate = func() bool { return false }
 	see(http.MethodGet, "/desktop/update?start=1", "/desktop/update")
 	p.StartUpdate = nil
-	see(http.MethodGet, "/desktop/update?start=1", "/")
+	see(http.MethodGet, "/desktop/update?start=1", "/desktop/offline")
 }
 
 func TestProxyUpdatePage(t *testing.T) {

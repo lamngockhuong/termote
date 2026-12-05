@@ -50,6 +50,7 @@ const { FakeTerminal, FakeFit } = vi.hoisted(() => {
       active: {
         type: 'normal',
         viewportY: 0,
+        cursorY: 0,
         getLine: (y: number) =>
           y === 0 ? { translateToString: () => 'top row' } : undefined,
       },
@@ -1053,16 +1054,99 @@ describe('TerminalView', () => {
     expect(term.write).not.toHaveBeenCalled()
   })
 
-  it('herdr: a grid taller than the view keeps its bottom rows in view', () => {
+  it("herdr: a grid taller than the view keeps the cursor's row in view once the redraw is parsed", () => {
     vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
       cb(0)
       return 0
     })
-    renderView({ backend: 'herdr', fontSize: 6 })
+    const { term } = renderView({ backend: 'herdr', fontSize: 6 })
     const scroller = screen.getByTestId('terminal-view').parentElement!
-    Object.defineProperty(scroller, 'scrollHeight', { value: 900 })
-    act(() => socketOpts.onControl({ type: 'size', cols: 152, rows: 41 }))
-    expect(scroller.scrollTop).toBe(900)
+    Object.defineProperty(scroller, 'scrollHeight', { value: 840 })
+    Object.defineProperty(scroller, 'clientHeight', { value: 390 })
+    // The parsed output moves the cursor where the next screen puts it
+    let cursorAfter = 0
+    term.write.mockImplementation((_data: unknown, done?: () => void) => {
+      term.buffer.active.cursorY = cursorAfter
+      done?.()
+    })
+    const out = new Uint8Array([104, 105])
+    act(() => socketOpts.onOpen())
+    // The size frame comes before the redraw at that size: the cursor is
+    // still on the cleared screen's first row.
+    act(() => socketOpts.onControl({ type: 'size', cols: 200, rows: 120 }))
+    expect(scroller.scrollTop).toBe(0)
+    // A full screen (a TUI, its prompt on the last row): its bottom rows.
+    cursorAfter = 119
+    socketOpts.onOutput(out)
+    expect(scroller.scrollTop).toBe(450)
+    // Only the first output after a layout scrolls: later output leaves
+    // where the user scrolled.
+    scroller.scrollTop = 100
+    cursorAfter = 79
+    socketOpts.onOutput(out)
+    expect(term.write).toHaveBeenLastCalledWith(out)
+    expect(scroller.scrollTop).toBe(100)
+    // A shell that wrote a few lines in a 120-row terminal: its top, not
+    // the empty rows below the prompt.
+    act(() => socketOpts.onControl({ type: 'size', cols: 200, rows: 120 }))
+    cursorAfter = 8
+    socketOpts.onOutput(out)
+    expect(scroller.scrollTop).toBe(0)
+    // The cursor half way down: at the view's bottom.
+    act(() => socketOpts.onControl({ type: 'size', cols: 200, rows: 120 }))
+    cursorAfter = 79
+    socketOpts.onOutput(out)
+    expect(scroller.scrollTop).toBe(170)
+  })
+
+  it('herdr: the redraw held for the same stream scrolls to the cursor once parsed', () => {
+    vi.useFakeTimers()
+    try {
+      vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+        cb(0)
+        return 0
+      })
+      const { term } = renderView({
+        backend: 'herdr',
+        fontSize: 6,
+        paneId: '%1',
+        streamKey: 's1',
+      })
+      const scroller = screen.getByTestId('terminal-view').parentElement!
+      Object.defineProperty(scroller, 'scrollHeight', { value: 840 })
+      Object.defineProperty(scroller, 'clientHeight', { value: 390 })
+      const out = new Uint8Array([104, 105])
+      act(() => socketOpts.onOpen())
+      socketOpts.onOutput(out)
+      act(() => socketOpts.onOpen())
+      term.write.mockImplementation((data: unknown, done?: () => void) => {
+        if (data !== '\x1bc') term.buffer.active.cursorY = 119
+        done?.()
+      })
+      act(() => socketOpts.onControl({ type: 'size', cols: 200, rows: 120 }))
+      socketOpts.onOutput(out)
+      vi.advanceTimersByTime(REDRAW_HOLD_MS)
+      expect(scroller.scrollTop).toBe(450)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('a layout without a fixed grid or a view does not scroll', () => {
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+      cb(0)
+      return 0
+    })
+    const { term, unmount } = renderView({ backend: 'herdr', fontSize: 6 })
+    act(() => socketOpts.onOpen())
+    act(() => socketOpts.onControl({ type: 'size', cols: 200, rows: 120 }))
+    term.write.mockImplementation((_data: unknown, done?: () => void) =>
+      done?.(),
+    )
+    // The stream opens again (no fixed grid yet) before the output comes
+    act(() => socketOpts.onOpen())
+    expect(() => socketOpts.onOutput(new Uint8Array([104]))).not.toThrow()
+    unmount()
   })
 
   it('herdr: the font zooms the fixed grid from the size it fits at 14px', () => {

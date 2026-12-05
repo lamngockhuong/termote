@@ -211,15 +211,19 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   `brew upgrade termote && termote restart` (any other is dropped). A 2.38.x CLI's `flag provided but not
   defined: -check` answers `tooOld`. The app's own updater runs only where the PWA's task cannot: the
   old-termote page (`GET /desktop/update?start=1`, a link with no token, taken only on GET while the
-  target's offline state is `Old` from 1.10.0 on, whose `update` checks signatures, else 303 to `/`), and
+  target's offline state is `Old` from 1.10.0 on, whose `update` checks signatures, else back to the
+  old-termote page `/desktop/offline` while `Old`, `/` otherwise), and
   `POST /desktop/update` (token) when the task answered `unsupported_shell` or `no_client`, or Settings' button
   where the backend runs no tasks (psmux). Either only
   asks: nothing runs before Yes in a native dialog a page cannot click; a pending dialog counts as a run
   (one per target, compare-and-swap) for 10 min at most (a dialog never shown must not block the target),
   starts are at least 2 s apart. Both answer only once the user did (`Updater.Answered`, bounded by those
-  10 min and the request's context): after Yes, `POST` is 202 `{"started":true}` and `start=1` is 303 to
+  10 min and the request's context): after Yes, `POST` is 202 `{"started":true}` and `start=1` goes on to
   `/desktop/update`, whose own reload (`1;url=/desktop/update`) starts nothing; after Cancel, `POST` is 200
-  `{"started":false}` (the PWA stays where it was) and `start=1` is 303 to `/`. The wait changes no state. It runs the target's
+  `{"started":false}` (the PWA stays where it was) and `start=1` goes back to `/desktop/offline`. `start=1`
+  and a reached `/desktop/retry` never answer a 3xx, which WebKitGTK does not follow from the
+  app's scheme handler: a 200 page under `pagePolicy` whose `0;url=` meta refresh names a fixed path of the
+  app (`writeGoTo`), so nothing of the request picks where it goes. The wait changes no state. It runs the target's
   `termote update`; on its Homebrew refusal a second native dialog, then `brew upgrade termote` and
   `termote restart` by absolute path from the prefix of the Termote it runs (`<prefix>/Cellar/termote/<v>/
   bin/termote` or `<prefix>/opt/termote/bin/termote`, `<prefix>/bin/brew` must exist; inside WSL by name

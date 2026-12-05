@@ -19,8 +19,11 @@ import (
 //     page's button, a link: no token there) it first asks the app to start
 //     one, taken only while the target is reachable by no other way (its
 //     Termote is older than desktop-link, from a release that checks
-//     signatures), then, once the user answered, 303 to itself after yes
-//     (its reload never starts another) or to / after no. Nothing runs before the user's yes in the native dialog; one
+//     signatures), then, once the user answered, sends the window to itself
+//     after yes (its reload never starts another) or back to the
+//     old-termote page (/desktop/offline) after no: a page that reloads
+//     there at once (writeGoTo), never a 3xx, which the webviews do not
+//     follow from the app's scheme handler. Nothing runs before the user's yes in the native dialog; one
 //     run at a time, starts at least updateGap apart (Updater.Begin).
 //   - GET /desktop/app-old: the page shown instead of the PWA when the
 //     server's API is newer than the app's page (?termote=older: older).
@@ -77,7 +80,7 @@ func (p *Proxy) serveUpdatePage(w http.ResponseWriter, r *http.Request) {
 	if r.URL.RawQuery != "" {
 		info := p.offlineInfo()
 		if r.Method != http.MethodGet || r.URL.Query().Get("start") != "1" || !info.Old || versionBefore(info.Version, signedUpdateVersion) || p.StartUpdate == nil {
-			http.Redirect(w, r, "/", http.StatusSeeOther)
+			writeGoTo(w, backFrom(info))
 			return
 		}
 		// A start refused (already asked, running, or just asked) shows
@@ -85,10 +88,11 @@ func (p *Proxy) serveUpdatePage(w http.ResponseWriter, r *http.Request) {
 		// page it was asked from.
 		b := p.backend()
 		if p.StartUpdate() && b != nil && !p.answered(r, b.Target) {
-			http.Redirect(w, r, "/", http.StatusSeeOther)
+			// Read again: the answer can come minutes later.
+			writeGoTo(w, backFrom(p.offlineInfo()))
 			return
 		}
-		http.Redirect(w, r, "/desktop/update", http.StatusSeeOther)
+		writeGoTo(w, "/desktop/update")
 		return
 	}
 	st := UpdateStatus{}
@@ -96,6 +100,16 @@ func (p *Proxy) serveUpdatePage(w http.ResponseWriter, r *http.Request) {
 		st = p.Updates.Status(b.Target)
 	}
 	writePage(w, updatePage(st, p.offlineInfo().Old))
+}
+
+// backFrom is where the old-termote page's button goes back to: that page
+// while the target is still too old for the app (/ shows the PWA, which
+// cannot reach it), else Termote.
+func backFrom(info OfflineInfo) string {
+	if info.Old {
+		return "/desktop/offline"
+	}
+	return "/"
 }
 
 func (p *Proxy) serveAppOld(w http.ResponseWriter, r *http.Request) {
@@ -113,11 +127,14 @@ func (p *Proxy) serveAppOld(w http.ResponseWriter, r *http.Request) {
 
 // pageHead starts one of the app's pages, refresh naming the page it
 // reloads to after a second ("" for none).
-func pageHead(refresh string) string {
+func pageHead(refresh string) string { return pageHeadAfter(refresh, "1") }
+
+// pageHeadAfter is pageHead reloading after seconds.
+func pageHeadAfter(refresh, seconds string) string {
 	var b strings.Builder
 	b.WriteString(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Termote</title>`)
 	if refresh != "" {
-		b.WriteString(`<meta http-equiv="refresh" content="1;url=` + html.EscapeString(refresh) + `">`)
+		b.WriteString(`<meta http-equiv="refresh" content="` + seconds + `;url=` + html.EscapeString(refresh) + `">`)
 	}
 	b.WriteString(`<style>body{font:15px/1.5 system-ui,sans-serif;margin:0;display:grid;place-items:center;min-height:100vh;background:#111;color:#ddd}` +
 		`main{max-width:40rem;padding:2rem}code{background:#222;padding:.15rem .4rem;border-radius:4px;color:#fff}` +

@@ -141,9 +141,10 @@ func (m *hcMux) SendKeySequence(ctx context.Context, target string, keys []strin
 	return m.typeInput(ctx, target, b)
 }
 
-// NewTaskTab opens a tab in groupID whose shell starts in dir. A tab's name
-// is herdr-app's to give.
-func (m *hcMux) NewTaskTab(ctx context.Context, groupID, _, dir string) (taskTab, error) {
+// NewTaskTab opens a tab in groupID whose shell starts in dir, named name
+// once herdr-app's document holds it (as NewTab: without herdr-app it shows
+// its number). A name the document would refuse leaves the tab unnamed.
+func (m *hcMux) NewTaskTab(ctx context.Context, groupID, name, dir string) (taskTab, error) {
 	g, err := m.group(ctx, groupID)
 	if err != nil {
 		return taskTab{}, err
@@ -152,6 +153,9 @@ func (m *hcMux) NewTaskTab(ctx context.Context, groupID, _, dir string) (taskTab
 	addr, err := m.run(ctx, g.ID, tab, dir)
 	if err != nil {
 		return taskTab{}, err
+	}
+	if validHcName(name) {
+		go m.nameOnceAdopted(tab, name)
 	}
 	return taskTab{TabID: tab, PaneID: addr, Target: addr}, nil
 }
