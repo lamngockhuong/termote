@@ -225,7 +225,7 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
 - **Desktop server control** (`desktop/internal/core/opgate.go`, `server_control.go`, `server_page.go`,
   `userpath.go`, `desktop/server.go`, `desktop/main.go`, `pwa/src/utils/desktop-server.ts`,
   `pwa/src/components/server-section.tsx`): each target has one operation gate (`OpGate`) shared by the web
-  access toggle, the Updater and the update of the app, and server actions: one kind holds a target at a
+  access toggle, the Updater and the update of the app, server actions and start options: one kind holds a target at a
   time (holds of one kind may overlap, each kind keeping its own one-at-a-time rule), a second kind is
   refused with `ErrBusy` (`{"code":"busy"}`, 409) before anything is asked or run. A hold that waits on a
   native dialog ends after 10 min unanswered; after Yes it holds until the action ended. The CLI keeps the
@@ -258,6 +258,41 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   output HTML-escaped. Each target runs one status read at a time, its answer kept 2 s. The action is bound
   to the target it started on: once the user picked another target, the refresh and navigation after it
   are skipped. The Settings section exists only in the desktop build (`isDesktop()`).
+- **Desktop start options** (`desktop/internal/core/start_options.go`, `start_options_confirm.go`,
+  `start_options_page.go`, `cli_contract.txt`, `autopair.go` `PairAgain`, `desktop/server.go`,
+  `pwa/src/utils/desktop-start-options.ts`, `pwa/src/components/start-options-section.tsx`): Settings reads
+  and changes the target's start options by running its own CLI as the same OS user. `GET
+  /desktop/start-options`, `POST /desktop/start-options/preview` and `POST /desktop/start-options` need the
+  token and the Origin checks of `/api/*`; a POST body is one JSON object of at most 8 KB with only
+  `StartChange`'s fields (unknown fields, a second value, a wrong type: 400). The page sends typed values,
+  never an argv: Go checks each one (port 1-65535; the backend among those the target's OS runs, no zellij on
+  Windows; host names by a strict pattern with an optional port, at most 253 bytes; a header name; the
+  username and the local user names by the CLI's own patterns; folders absolute on the target's OS, at most
+  4 KB, without a control character; at most 64 entries a list) and builds each flag as one argument
+  `--flag=value`, or `--no-x` to clear, so no value becomes another flag; the lists become `--allow-x` and
+  `--remove-x` against what was read. Read runs `restart --dry-run --json` (without a service `start
+  --dry-run --json`), Preview the same dry run with the flags; both and Apply run with the user's PATH read
+  as for server control (kept 5 min). The dry run's JSON never holds a password. Apply holds the target in
+  the operation gate as its own kind (`options`), runs the dry run again, then asks in a native dialog a page
+  cannot click, naming what the change lets in: sign-in off, the web port opened while sign-in is off, the LAN, Tailscale, Cloudflare, an added host,
+  an added local user, herdr or hc without auth, a proxy client header and devices that must pair again are
+  marked ⚠, and with any of them Cancel is the default button; an added folder, a backend change, a port
+  change and the restart are said plainly. After Yes it runs `restart <flags>` when a service is registered
+  (never registering it again, so the service keeps its PATH), else `start <flags>` with the user's PATH
+  (either writes the `audit: start_options` line of Config persistence in `access.md`),
+  and waits up to 45 s for a healthy server on the new port and web mode. A refusal before anything changed
+  (the options read again equal the ones before and the server answers) is the CLI's last `[ERROR]` line
+  (else its last stderr line), without control characters, at most 200 runes, `cli_refused` (502); a
+  failure after that, or a server that does not come back, runs `restart` with every option read before and
+  the reverse of the lists' changes, never `--fresh`, and the error says so (with the rollback's own line
+  when it failed too, and `termote logs server`). Nothing it runs is killed, and the page leaving does not
+  cancel it. When the dry run said `devicesWillSignOut`, the app pairs itself again once it ended, as a
+  press of "Pair automatically" (the per-launch limits of Desktop device cookie hold; `auto_limit` is shown),
+  only while the same target is still chosen. A Termote without `--dry-run` answers 426 `old`: the page
+  offers Settings > Updates. `desktop/internal/core/cli_contract.txt` lists every command and flag the app
+  runs; `server/cli_desktop_contract_test.go` checks each against `termote help` and the command's parser,
+  `TestCLIContract` in the app that it builds no other. The Settings section exists only in the desktop
+  build (`isDesktop()`).
 - **Desktop install** (`desktop/internal/core/install.go`, `install_page.go`, `installer/`,
   `desktop/install.go`, `desktop/main.go`): the app installs Termote on a target whose offline state is
   `Missing` by running the release installer it carries, never one fetched: `installer/install.sh` and

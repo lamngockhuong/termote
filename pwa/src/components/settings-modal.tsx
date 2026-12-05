@@ -67,6 +67,7 @@ import { ServerSection } from './server-section'
 import { SettingsTransferSection } from './settings-transfer-section'
 import { ShortcutsSection } from './shortcuts-section'
 import { SigninsSection } from './signins-section'
+import { StartOptionsSection } from './start-options-section'
 import { Button, FOCUS_RING, IconButton } from './ui/button'
 import { SegmentedControl } from './ui/segmented-control'
 import { Sheet } from './ui/sheet'
@@ -1510,7 +1511,14 @@ export function SettingsModal({
     groups.push({
       id: 'server',
       title: t('settings.group.server'),
-      rows: <ServerSection />,
+      rows: (
+        <>
+          <ServerSection />
+          <StartOptionsSection
+            onOpenUpdates={updates ? () => openGroup('updates') : undefined}
+          />
+        </>
+      ),
     })
   }
 

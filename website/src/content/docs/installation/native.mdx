@@ -328,12 +328,20 @@ termote signins         # browsers signed in with the password; signins revoke <
 termote stop            # stop it; it starts again at the next login
 termote restart         # stop and start with the saved options
 termote restart --web=false  # the same with the web port off (--web: on again)
+termote restart --lan --port 7700  # change saved options, without registering the service again
+termote start --dry-run --json      # only check; print the options it would run with
 termote logs            # recent lines of every log
 termote logs server     # server log only
 termote logs follow     # tail live (Ctrl+C to stop)
 termote logs clean      # delete the log files
 termote show-password   # print the saved username and password
 ```
+
+`termote restart` takes the same options as `start` and saves them the same way, but never registers the
+service again, so the service keeps the `PATH` it had. `--dry-run` runs every check `start` or `restart` would
+run before stopping the server and changes nothing; with `--json` it prints the options as one JSON object
+(never the password), with `hasService` and `devicesWillSignOut` (a new password or username signs every paired
+device out).
 
 The CLI talks to the server over a socket only your user can open (`~/.local/state/termote/run/<port>.sock`,
 a named pipe on Windows), without sending the password; `termote status` shows `Via: socket`. Against the

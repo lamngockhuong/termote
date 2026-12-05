@@ -523,4 +523,19 @@ Part of the [security invariants](README.md): who gets in and as what: config, s
   replaces only the container's password, `start --fresh` only the native one; `--no-auth` on
   either side keeps that side's saved password. A password typed at the prompt that equals the
   other side's is refused (a generated one is used), and a generated one never equals it. Neither
-  command writes the other side's password.
+  command writes the other side's password. `restart` with options of `start` (`--fresh` included)
+  runs the same checks and saves the same way (`planStart`, `stopAndSave` in `server/cli_start.go`),
+  but starts the registered service again without registering it, so its environment stays the one
+  of the shell that ran `start`; it refuses without a saved config and a service ("not set up yet")
+  and while a saved password cannot be read (saving again would drop it). `start --dry-run` and
+  `restart --dry-run` (`dryRunStart`) run every check up to where the running server would stop,
+  Tailscale's without publishing, asking nothing; they write no config, secret or service, and their
+  JSON (`--json`) holds the options, `hasSavedConfig`, `hasService`, `devicesWillSignOut` and the
+  checks' warnings, never a password or a secret (a test checks); a refusal exits as the command
+  would, its `[ERROR]` line on stderr and nothing on stdout, and they write no audit line. Once
+  `start`, `restart` with options or `restart --web[=false]` saved the config, the CLI appends one
+  `audit: start_options command= changed=<option names> [devicesSignedOut] by="cli"` line to the
+  server log (`termote.log`, `server/start_audit.go`), or `first="true" options=<names given>` on a
+  first start; only option names, never a value (no password, username, host, folder or local user),
+  and no line when nothing changed (tests check). It is the user's own log: it helps notice a change,
+  it proves nothing.

@@ -52,6 +52,8 @@ termote start --mux zellij                 # native, Zellij backend (Linux, macO
 termote start --mux hc                     # native, herdr-core: the terminals herdr-app shows
 termote start --allow-host box.local       # native, add a Host allowlist entry
 termote start --allow-path ~/notes         # native, offer a folder as a Place in Files
+termote restart --lan --port 7700          # change saved options without registering the service again
+termote start --dry-run --json             # only check; print the options it would run with (no password)
 termote container up                       # container mode (podman/docker)
 termote container up --lan --port 7681     # container, LAN + custom port
 termote container up --mux herdr           # container, Herdr inside it instead of tmux
@@ -170,7 +172,8 @@ from a checkout):
 ```
 start [options]      Save the options, register the service and start it
 stop                 Stop the server (it starts again at the next login)
-restart [--web]      Stop and start with the saved options; --web[=false] turns the port on or off
+restart [options]    Stop and start with the saved options; start's options (--fresh too) change them
+                     first, without registering the service again (the service keeps its PATH)
 status [--json]      Show what the running server reports (alias: health; --no-probe skips the Cloudflare Access check)
 url [options]        Print the link to open, or a deep link to one session
 panel                Status, links and a QR code, with keys to open, copy, start, stop
@@ -236,7 +239,11 @@ runs; refused with `--no-auth`, and in `container up` with `--lan`),
 `--allow-path <dir>`/`--remove-path <dir>` (repeatable; a Place in Files, refused at or above home,
 `~/.ssh`, `~/.gnupg`, Termote's dirs or a git dir; `container up` keeps its own list and mounts it),
 `--allow-herdr-no-auth`, `--allow-hc-no-auth`, `--user <name>` (default `admin`, shared with the container; the
-password is not: each has its own), `--fresh` (a new password for that side only). `update` takes `--version <X.Y.Z>` and `--force`.
+password is not: each has its own), `--fresh` (a new password for that side only), `--dry-run [--json]` (every check up to where
+the running server would stop, Tailscale's without publishing; prints the options, `hasService` and `devicesWillSignOut`, never a
+password, saves nothing; `restart --dry-run` too). `restart` takes the same options and saves them the same way, but never registers
+the service again (`planStart`/`stopAndSave` in `server/cli_start.go`); the desktop app changes options only through it.
+`update` takes `--version <X.Y.Z>` and `--force`.
 `container up` additionally takes `--workspace <dir>` and `--build`. `url` prints `http://127.0.0.1:<port>` for this machine (never `localhost`, whose `::1` another
 user could hold), and takes `--herdr` (ids from
 the Herdr plugin context) or `--group/--tab/--pane`, `--view`, and `--open`/`--copy`/`--qr`; only

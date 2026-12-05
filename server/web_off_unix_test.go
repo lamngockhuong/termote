@@ -578,6 +578,12 @@ func TestRestartWebTransitions(t *testing.T) {
 			t.Errorf("%v: socket present %v with NoWeb %v", step.args, err == nil, step.noWeb)
 		}
 	}
+	// Each change of the web mode left one audit line; the restart that
+	// changed nothing left none.
+	logged, _ := os.ReadFile(tc.serverLog())
+	if n := strings.Count(string(logged), `audit: start_options command="restart" changed="web" by="cli"`); n != 2 {
+		t.Errorf("%d audit lines of a web change, want 2:\n%s", n, logged)
+	}
 	if got := strings.Join(svc.calls, ","); got != "start web,stop,start socket,stop,start socket,stop,start socket,stop,start web" {
 		t.Errorf("service calls: %s", got)
 	}

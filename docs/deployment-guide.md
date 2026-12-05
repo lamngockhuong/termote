@@ -330,6 +330,14 @@ deleted permanently.
   `termote show-password` instead
 - The username is kept unless `--user <name>` is given: 1 to 64 letters, digits, `.`, `_`, `-`
   or `@`, starting with a letter or digit (no `:`, which separates it from the password)
+- `termote restart` takes the same options as `start` (`termote restart --lan --port 7700`) and
+  saves them after the same checks, but starts the registered service again without registering
+  it: the service keeps the `PATH` of the shell that ran `start`. It refuses without a service
+  ("not set up yet": run `start`)
+- `termote start --dry-run --json` (or `restart --dry-run --json`) runs every check up to where the
+  running server would stop and prints the options it would run with as one JSON object, with
+  `hasService` and `devicesWillSignOut` (a new username or password makes every paired device pair
+  again); it saves nothing, publishes nothing on Tailscale and never prints the password
 
 ```bash
 # First start (saves config)
@@ -583,6 +591,14 @@ termote start --web=false                                  # optional: no TCP po
   names another. On Windows its target picker also lists WSL distros (`wsl.exe -d <distro>`, in a login shell), each paired on its own.
 - Its "Web access" menu item runs the target's `termote restart --web` or `--web=false`, which keeps the
   registered service and its `PATH` (never `start`, which would register it again with the app's environment).
+- Settings > Termote on this computer also changes the start options (port, web, LAN, Tailscale, Cloudflare,
+  proxy header, sign-in, backend, folders, hosts, username, local users, a new password). Apply has the
+  target's CLI check the change (`--dry-run --json`), asks in a native dialog what it lets in (Cancel is the
+  default for sign-in off and every change that opens Termote to more people, or signs the devices out), then
+  runs `termote restart <options>` (`start <options>` with the user's `PATH` when no service is registered).
+  When Termote does not come back, the app runs `restart` with the options it had, never with `--fresh`.
+  After a change that signs every device out, the app pairs itself again. A Termote without `--dry-run`
+  asks to be updated first.
 - The builds are not code signed: macOS Gatekeeper and Windows SmartScreen warn at first launch. Linux needs
   GTK 4 and WebKitGTK 6.0 from the system (Ubuntu 24.04+, Debian 13+, Fedora 40+).
 

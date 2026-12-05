@@ -154,13 +154,19 @@ func (c *cli) tailscaleStatus() []byte {
 	return out
 }
 
-// setupTailscale is start's (and container up's) check that the port can be
-// published: it applies the mapping itself and reports a refusal. An HTTPS
-// port already serving something other than this server (at port, or at
-// prevPort before a port change) is refused rather than taken over.
-func (c *cli) setupTailscale(ts string, port, prevPort int) error {
+// checkTailscale is setupTailscale without publishing: what start
+// --dry-run checks.
+func (c *cli) checkTailscale(ts string, port, prevPort int) error {
+	_, err := c.tailscaleCheck(ts, port, prevPort)
+	return err
+}
+
+// tailscaleCheck refuses what setupTailscale cannot publish: no tailscale
+// in PATH, or the HTTPS port already serving another target. published:
+// it serves port already.
+func (c *cli) tailscaleCheck(ts string, port, prevPort int) (published bool, err error) {
 	if _, err := c.run.LookPath("tailscale"); err != nil {
-		return errors.New("tailscale not found in PATH (https://tailscale.com/download), or drop --tailscale")
+		return false, errors.New("tailscale not found in PATH (https://tailscale.com/download), or drop --tailscale")
 	}
 	host, tsPort := splitTailscale(ts)
 	switch other := tailscaleTarget(c.tailscaleStatus(), tsPort); {
@@ -170,10 +176,23 @@ func (c *cli) setupTailscale(ts string, port, prevPort int) error {
 		if state := c.tailscaleBackendState(); state != "" && state != "Running" {
 			c.warnf("Tailscale is %s: https://%s:%s answers once you run: tailscale up", strings.ToLower(state), host, tsPort)
 		}
-		return nil
+		return true, nil
 	case other != "" && (prevPort == 0 || other != localTarget(prevPort)):
-		return fmt.Errorf("https:%s on Tailscale already serves %s; publish on another HTTPS port, e.g. --tailscale %s:8443", tsPort, other, host)
+		return false, fmt.Errorf("https:%s on Tailscale already serves %s; publish on another HTTPS port, e.g. --tailscale %s:8443", tsPort, other, host)
 	}
+	return false, nil
+}
+
+// setupTailscale is start's (and container up's) check that the port can be
+// published: it applies the mapping itself and reports a refusal. An HTTPS
+// port already serving something other than this server (at port, or at
+// prevPort before a port change) is refused rather than taken over.
+func (c *cli) setupTailscale(ts string, port, prevPort int) error {
+	published, err := c.tailscaleCheck(ts, port, prevPort)
+	if err != nil || published {
+		return err
+	}
+	_, tsPort := splitTailscale(ts)
 	if _, err := c.run.Output("", nil, "tailscale", tailscaleServeArgs(tsPort, port)...); err != nil {
 		return fmt.Errorf("tailscale serve failed (%s)%s", tailscaleErrText(err), c.tailscaleServeHint(err))
 	}

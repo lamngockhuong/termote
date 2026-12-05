@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"log"
 	"time"
 
 	"github.com/lamngockhuong/termote/desktop/internal/core"
@@ -118,13 +119,23 @@ func (d *desktop) askServer(ctx context.Context, t core.Target, action string) b
 
 // ask asks the user message in a native dialog whose button yes goes on;
 // false after Cancel, after askWait without an answer, or when ctx ends
-// first.
+// first. Cancel is the default button.
 func (d *desktop) ask(ctx context.Context, title, message, yesLabel string) bool {
+	return d.askDefault(ctx, title, message, yesLabel, false)
+}
+
+// askDefault is ask with yes as the default button when defaultYes.
+func (d *desktop) askDefault(ctx context.Context, title, message, yesLabel string, defaultYes bool) bool {
 	answer := make(chan bool, 1)
 	dlg := d.app.Dialog.Question().SetTitle(title).SetMessage(message)
 	yes := dlg.AddButton(yesLabel)
 	no := dlg.AddButton("Cancel")
-	dlg.SetDefaultButton(no).SetCancelButton(no)
+	dlg.SetCancelButton(no)
+	if defaultYes {
+		dlg.SetDefaultButton(yes)
+	} else {
+		dlg.SetDefaultButton(no)
+	}
 	yes.OnClick(func() { answer <- true })
 	no.OnClick(func() { answer <- false })
 	dlg.Show()
@@ -137,4 +148,81 @@ func (d *desktop) ask(ctx context.Context, title, message, yesLabel string) bool
 	case <-ctx.Done():
 	}
 	return false
+}
+
+// readStartOptions reads the current target's start options for the page.
+func (d *desktop) readStartOptions(ctx context.Context) (core.StartOptionsState, error) {
+	b := d.current()
+	if b == nil {
+		return core.StartOptionsState{}, errNoTarget
+	}
+	info, err := d.startOpts.Read(ctx, b.Target)
+	return core.StartOptionsState{Options: info, GOOS: d.startOpts.TargetGOOS(b.Target), Busy: d.gate.Busy(b.Target.ID)}, err
+}
+
+// previewStartOptions checks a change with the current target's CLI.
+func (d *desktop) previewStartOptions(ctx context.Context, c core.StartChange) (core.StartPreview, error) {
+	b := d.current()
+	if b == nil {
+		return core.StartPreview{}, errNoTarget
+	}
+	return d.startOpts.Preview(ctx, b.Target, c)
+}
+
+// applyStartOptions changes the current target's start options for the
+// page: the CLI checks the change first, then the user agrees to what it
+// does in a native dialog (Cancel is the default when it lets more people
+// in or signs the devices out). When the devices had to pair again, the app
+// pairs itself again, as a press of "Pair automatically" would. It answers
+// once it ended; nothing it starts is cut short by the page going away.
+func (d *desktop) applyStartOptions(ctx context.Context, c core.StartChange) (core.StartOptionsAnswer, error) {
+	b := d.current()
+	if b == nil {
+		return core.StartOptionsAnswer{}, errNoTarget
+	}
+	t := b.Target
+	hold, err := d.gate.Hold(t.ID, core.OpOptions, askWait)
+	if err != nil {
+		return core.StartOptionsAnswer{}, err
+	}
+	defer hold.Release()
+	p, err := d.startOpts.Preview(ctx, t, c)
+	if err != nil {
+		return core.StartOptionsAnswer{}, err
+	}
+	done, err := d.startOpts.Apply(ctx, t, p, func(p core.StartPreview) bool {
+		q := core.StartConfirmText(t.Label, p)
+		if !d.askDefault(ctx, "Termote options", q.Message, "Apply", !q.Risky) {
+			return false
+		}
+		hold.Keep()
+		return true
+	})
+	ans := core.StartOptionsAnswer{StartApplied: done}
+	if done.Applied {
+		d.servers.ClearOp(t)
+		go d.refresh()
+	}
+	if done.DevicesSignedOut {
+		ans.Paired, ans.PairError = d.pairAgain(context.WithoutCancel(ctx), t)
+	}
+	return ans, err
+}
+
+// pairAgain pairs the app with t again after its devices signed out, unless
+// the user moved to another target meanwhile.
+func (d *desktop) pairAgain(ctx context.Context, t core.Target) (bool, string) {
+	b := d.current()
+	if b == nil || b.Target.ID != t.ID || d.proxy.AutoPair == nil {
+		return false, ""
+	}
+	ok, code := core.PairAgain(ctx, d.proxy.AutoPair, b)
+	if !ok {
+		return false, code
+	}
+	if err := d.settings.MarkSignedIn(t); err != nil {
+		log.Printf("cannot keep that the app signed in: %v", err)
+	}
+	d.proxy.OnSignedIn()
+	return true, ""
 }

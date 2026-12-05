@@ -180,6 +180,25 @@ One change runs at a time on a target: while Web access, an update or a start is
 (Settings says so). `termote start`, `stop` and `restart` also refuse while `termote update` runs, in a
 terminal or from the app.
 
+## Changing the start options
+
+**Settings → Termote on this computer** also lists the options the server runs with, as `termote start` saved
+them: access (port, web port, LAN, Tailscale, Cloudflare, proxy client header, sign-in), the terminal backend,
+Places in Files, allowed hosts, local users and the account. Change them and press **Apply**:
+
+1. The app has the target's own CLI check the change first (`termote restart <options> --dry-run --json`, which
+   changes nothing), and shows what it refused.
+2. A dialog lists what the change does. Cancel is the default button when it lets more people in (sign-in off,
+   LAN, Tailscale, Cloudflare, a new allowed host or local user, a proxy client header) or signs the devices out.
+3. The app runs `termote restart <options>` (or `termote start <options>` when no service is set up yet).
+   `restart` saves the options and starts the server again without registering its service again, so it keeps
+   the `PATH` of your own shell.
+
+When the server does not answer with the new options, the app starts it again with the previous ones and says
+so. A new password or a new username signs every paired device out: the app pairs itself again, as
+**Pair automatically** would, and the other devices need `termote pair` again. A Termote too old for this form
+says so and offers **Updates**.
+
 ## The Termote menu
 
 The **Termote** menu holds Target, Web access, the server's version, Reload and Quit.

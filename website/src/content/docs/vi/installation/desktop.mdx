@@ -181,6 +181,26 @@ Mỗi target chỉ chạy một thay đổi một lúc: khi Web access, một l�
 thao tác khác phải chờ (Settings sẽ báo). `termote start`, `stop` và `restart` cũng từ chối chạy khi
 `termote update` đang chạy, dù từ terminal hay từ ứng dụng.
 
+## Đổi tuỳ chọn khởi động
+
+**Settings → Termote on this computer** còn liệt kê các tuỳ chọn server đang chạy, đúng như `termote start` đã
+lưu: truy cập (cổng, cổng web, LAN, Tailscale, Cloudflare, header IP client của proxy, đăng nhập), backend
+terminal, các Place trong Files, các host được phép, người dùng cục bộ và tài khoản. Sửa rồi bấm **Apply**:
+
+1. Ứng dụng nhờ chính CLI của target kiểm thay đổi trước (`termote restart <tuỳ chọn> --dry-run --json`, lệnh
+   này không đổi gì), và hiện điều nó từ chối.
+2. Một hộp thoại liệt kê những gì thay đổi sẽ làm. Nút mặc định là Cancel khi thay đổi cho thêm người vào (tắt
+   đăng nhập, LAN, Tailscale, Cloudflare, thêm host hay người dùng cục bộ, header IP client của proxy) hoặc đăng
+   xuất các thiết bị.
+3. Ứng dụng chạy `termote restart <tuỳ chọn>` (hoặc `termote start <tuỳ chọn>` khi service chưa được thiết lập).
+   `restart` lưu tuỳ chọn rồi khởi động lại server mà không đăng ký lại service, nên service vẫn giữ `PATH` của
+   shell của bạn.
+
+Nếu server không trả lời với tuỳ chọn mới, ứng dụng khởi động lại nó với tuỳ chọn cũ và báo cho bạn. Mật khẩu
+mới hay tên đăng nhập mới đăng xuất mọi thiết bị đã ghép: ứng dụng tự ghép lại như khi bấm
+**Pair automatically**, còn các thiết bị khác cần `termote pair` lại. Với Termote quá cũ cho biểu mẫu này, ứng
+dụng báo như vậy và đưa nút **Updates**.
+
 ## Menu Termote
 
 Menu **Termote** chứa Target, Web access, phiên bản của server, Reload và Quit.

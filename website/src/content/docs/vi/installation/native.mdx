@@ -329,12 +329,20 @@ termote signins         # browsers signed in with the password; signins revoke <
 termote stop            # stop it; it starts again at the next login
 termote restart         # stop and start with the saved options
 termote restart --web=false  # the same with the web port off (--web: on again)
+termote restart --lan --port 7700  # change saved options, without registering the service again
+termote start --dry-run --json      # only check; print the options it would run with
 termote logs            # recent lines of every log
 termote logs server     # server log only
 termote logs follow     # tail live (Ctrl+C to stop)
 termote logs clean      # delete the log files
 termote show-password   # print the saved username and password
 ```
+
+`termote restart` nhận cùng tuỳ chọn với `start` và lưu chúng giống hệt, nhưng không bao giờ đăng ký lại
+service, nên service giữ nguyên `PATH` vốn có. `--dry-run` chạy mọi bước kiểm tra mà `start` hay `restart` chạy
+trước khi dừng server, và không đổi gì; thêm `--json` thì nó in các tuỳ chọn thành một đối tượng JSON (không bao
+giờ có mật khẩu), kèm `hasService` và `devicesWillSignOut` (mật khẩu hay tên đăng nhập mới sẽ đăng xuất mọi
+thiết bị đã ghép).
 
 CLI nói chuyện với server qua một socket chỉ user của bạn mở được (`~/.local/state/termote/run/<port>.sock`,
 trên Windows là named pipe) và không gửi mật khẩu; `termote status` ghi `Via: socket`. Với container hoặc server

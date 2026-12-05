@@ -60,20 +60,32 @@ type startOptions struct {
 	// the only ones checked to exist: a saved user deleted from the OS
 	// since must not stop a plain start (the server skips it).
 	newLocalUsers []string
+	// dryRun: only check and print what would run (--dry-run), as JSON
+	// with jsonOut (--json).
+	dryRun  bool
+	jsonOut bool
 }
 
 // serverStartWait bounds the wait for a started server to answer.
 var serverStartWait = 15 * time.Second
 
 func (c *cli) parseStartArgs(args []string) (startOptions, map[string]bool, error) {
+	return c.parseOptionArgs("start", args)
+}
+
+// parseOptionArgs parses the options of start, or of restart (cmd), which
+// takes the same. Both take --dry-run and --json.
+func (c *cli) parseOptionArgs(cmd string, args []string) (startOptions, map[string]bool, error) {
 	var o startOptions
 	var hosts, remove, localUsers, removeLocalUsers, paths, removePaths stringList
 	web := true
-	fs := c.newFlagSet("start")
+	fs := c.newFlagSet(cmd)
 	fs.BoolVar(&o.lan, "lan", false, "")
 	fs.BoolVar(&web, "web", true, "")
 	fs.BoolVar(&o.noAuth, "no-auth", false, "")
 	fs.BoolVar(&o.fresh, "fresh", false, "")
+	fs.BoolVar(&o.dryRun, "dry-run", false, "")
+	fs.BoolVar(&o.jsonOut, "json", false, "")
 	fs.BoolVar(&o.herdrNoAuth, "allow-herdr-no-auth", false, "")
 	fs.BoolVar(&o.hcNoAuth, "allow-hc-no-auth", false, "")
 	fs.IntVar(&o.port, "port", 0, "")
@@ -93,10 +105,13 @@ func (c *cli) parseStartArgs(args []string) (startOptions, map[string]bool, erro
 		return o, nil, flagErr(err)
 	}
 	if len(pos) > 0 {
-		return o, nil, usageError("start takes no arguments, only options (see: termote help)")
+		return o, nil, usageError("%s takes no arguments, only options (see: termote help)", cmd)
 	}
 	set := map[string]bool{}
 	fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+	if o.jsonOut && !o.dryRun {
+		return o, nil, usageError("--json goes with --dry-run")
+	}
 	o.noWeb = !web
 	if set["tailscale"] && o.noTailscale {
 		return o, nil, usageError("--tailscale and --no-tailscale cannot be combined")
@@ -403,112 +418,164 @@ func (c *cli) preflight(mux string) error {
 	return nil
 }
 
-func (c *cli) cmdStart(args []string) error {
-	o, set, err := c.parseStartArgs(args)
-	if err != nil {
-		return err
-	}
-	unlock, err := c.holdLifecycleLock()
-	if err != nil {
-		return err
-	}
-	defer unlock()
+// startPlan is what the checks of start, and of restart with options,
+// settled before anything stops: the options to save and run with, the
+// password, and the server running now.
+type startPlan struct {
+	o      startOptions
+	saved  *savedConfig
+	pass   string
+	reused bool
+	// running are the supervisors with the server registered now.
+	running []supervisor
+	// prevTS, prevPort and prevNoWeb are the running server's (saved)
+	// Tailscale name, port and web mode.
+	prevTS    string
+	prevPort  int
+	prevNoWeb bool
+	bind      string
+	// devicesWillSignOut: every paired device (phones, the desktop app)
+	// has to pair again, since their sign-in is bound to the username and
+	// the password (device_store.go) and one of them changes.
+	devicesWillSignOut bool
+	// cmd is start or restart, and given the options its command line
+	// named, for the audit line.
+	cmd   string
+	given map[string]bool
+}
+
+// errNotSetUp is restart's refusal without a saved config or a service; the
+// desktop app reads its words ("not set up yet") to run start instead.
+var errNotSetUp = errors.New("Termote is not set up yet; run: termote start")
+
+// planStart runs every check of start (restart: of restart with options)
+// that comes before the running server stops: the user may be connected
+// through it, so nothing that can fail is left for later. dryRun checks
+// Tailscale without publishing anything; nothing else here writes.
+func (c *cli) planStart(o startOptions, set map[string]bool, restart, dryRun bool) (*startPlan, error) {
 	saved, err := c.loadConfig()
 	if err != nil {
-		return fmt.Errorf("cannot read %s (%v); fix or delete it, then start again", c.configFile(), err)
+		return nil, fmt.Errorf("cannot read %s (%v); fix or delete it, then start again", c.configFile(), err)
+	}
+	if restart {
+		if saved == nil || c.installedSupervisor() == nil {
+			return nil, errNotSetUp
+		}
+		if saved.PasswordUnreadable || saved.Container != nil && saved.Container.PasswordUnreadable {
+			// Saving again would drop the password that cannot be read.
+			return nil, errors.New("the saved password cannot be read; change the options with: termote start <options> (it sets a new password)")
+		}
 	}
 	mergeSaved(&o, set, saved)
 	if err := c.validateStart(&o); err != nil {
-		return err
+		return nil, err
 	}
 	if o.mux == "" {
 		if o.mux, err = c.detectMux(); err != nil {
-			return err
+			return nil, err
 		}
 	}
 	if err := c.validateStart(&o); err != nil {
-		return err
+		return nil, err
 	}
-	if o.mux == "hc" {
+	// restart keeps the registered service, and its PATH: the backend it
+	// already runs is not looked up in this caller's PATH (the desktop app
+	// runs restart without the user's own); a new one is.
+	switch {
+	case restart && o.mux == saved.Mux:
+		o.hcBin = saved.HcBin
+		if o.mux == "hc" {
+			o.hcEnv = c.shellHcEnv(o.hcEnv)
+		}
+	case o.mux == "hc":
 		if o.hcBin, err = c.findHc(); err != nil {
-			return err
+			return nil, err
 		}
 		o.hcEnv = c.shellHcEnv(o.hcEnv)
-	} else if err := c.preflight(o.mux); err != nil {
-		return err
+	default:
+		if err := c.preflight(o.mux); err != nil {
+			return nil, err
+		}
 	}
 	if err := c.startAllowPaths(o, saved); err != nil {
-		return err
+		return nil, err
 	}
-	pass, reused, err := c.setupAuth(o, nativeAuth(saved))
-	if err != nil {
-		return err
+	p := &startPlan{o: o, saved: saved, prevPort: c.defaultPort(), bind: "127.0.0.1", cmd: "start", given: set}
+	if restart {
+		p.cmd = "restart"
 	}
-
-	c.heading("Termote Start")
-	prevTS := ""
-	prevPort := c.defaultPort()
-	// prevNoWeb is the running server's mode: what stopping it waits for.
-	prevNoWeb := false
+	if p.pass, p.reused, err = c.setupAuth(o, nativeAuth(saved)); err != nil {
+		return nil, err
+	}
 	if saved != nil {
-		prevTS = saved.Tailscale
-		prevNoWeb = saved.NoWeb
+		p.prevTS = saved.Tailscale
+		p.prevNoWeb = saved.NoWeb
 		if saved.Port != 0 {
-			prevPort = saved.Port
+			p.prevPort = saved.Port
 		}
+		p.devicesWillSignOut = !o.noAuth && (p.pass != "" && !p.reused || o.user != saved.authUser())
 	}
-	bind := "127.0.0.1"
 	if o.lan {
-		bind = "0.0.0.0"
+		p.bind = "0.0.0.0"
 	}
-	portErr := func(err error) error {
-		return fmt.Errorf("port %d is in use by another program (%v); stop it or choose --port", o.port, err)
-	}
-	var running []supervisor
 	for _, s := range c.supervisors() {
 		if s.Installed() {
-			running = append(running, s)
+			p.running = append(p.running, s)
 		}
 	}
-	// Everything that can fail is checked before the running server stops:
-	// the user may be connected through it. A port other than the running
-	// server's is checked now; the same port only once that server is gone
-	// (a server with web off holds none). With web off nothing binds it.
-	if !o.noWeb && (len(running) == 0 || o.port != prevPort || prevNoWeb) {
-		if err := portFree(bind, o.port); err != nil {
-			return portErr(err)
+	// A port other than the running server's is checked now; the same port
+	// only once that server is gone (a server with web off holds none).
+	// With web off nothing binds it.
+	if !o.noWeb && (len(p.running) == 0 || o.port != p.prevPort || p.prevNoWeb) {
+		if err := portFree(p.bind, o.port); err != nil {
+			return nil, p.portErr(err)
 		}
 	}
 	if o.tailscale != "" {
 		ownPort := 0
-		if len(running) > 0 {
-			ownPort = prevPort
+		if len(p.running) > 0 {
+			ownPort = p.prevPort
 		}
-		if err := c.setupTailscale(o.tailscale, o.port, ownPort); err != nil {
-			return err
+		check := c.setupTailscale
+		if dryRun {
+			check = c.checkTailscale
+		}
+		if err := check(o.tailscale, o.port, ownPort); err != nil {
+			return nil, err
 		}
 	}
+	return p, nil
+}
 
+func (p *startPlan) portErr(err error) error {
+	return fmt.Errorf("port %d is in use by another program (%v); stop it or choose --port", p.o.port, err)
+}
+
+// stopAndSave stops the running server, waits until its port is free, and
+// saves the plan's options; with a new password, the devices paired with
+// the old one go.
+func (c *cli) stopAndSave(p *startPlan) error {
+	o, saved := p.o, p.saved
 	// Stop what runs now, under any supervisor, so the port is free and a
 	// registration left from another one (detached before systemd was
 	// enabled) does not linger.
-	for _, s := range running {
+	for _, s := range p.running {
 		if err := s.Stop(); err != nil {
 			c.warnf("Could not stop the server (%s): %v", s.Name(), err)
 		}
 	}
-	if len(running) > 0 {
-		if err := c.waitStopped(prevPort, prevNoWeb, processKillWait+2*time.Second); err != nil {
+	if len(p.running) > 0 {
+		if err := c.waitStopped(p.prevPort, p.prevNoWeb, processKillWait+2*time.Second); err != nil {
 			return err
 		}
-		if !o.noWeb && !prevNoWeb && o.port == prevPort {
-			if err := portFree(bind, o.port); err != nil {
-				return portErr(err)
+		if !o.noWeb && !p.prevNoWeb && o.port == p.prevPort {
+			if err := portFree(p.bind, o.port); err != nil {
+				return p.portErr(err)
 			}
 		}
 	}
-	if prevTS != "" && prevTS != o.tailscale {
-		c.removeTailscale(prevTS, prevPort)
+	if p.prevTS != "" && p.prevTS != o.tailscale {
+		c.removeTailscale(p.prevTS, p.prevPort)
 	}
 	if err := c.saveConfig(savedConfig{
 		LAN:               o.lan,
@@ -529,37 +596,32 @@ func (c *cli) cmdStart(args []string) error {
 		ClaudeConfigDir:   cmp.Or(c.shellAgentDir("CLAUDE_CONFIG_DIR"), savedAgentDir(saved, true)),
 		CodexHome:         cmp.Or(c.shellAgentDir("CODEX_HOME"), savedAgentDir(saved, false)),
 		User:              o.user,
-		Password:          keptPassword(pass, nativeAuth(saved).pass),
+		Password:          keptPassword(p.pass, nativeAuth(saved).pass),
 		Container:         c.savedContainer(saved),
 	}); err != nil {
 		return fmt.Errorf("save config: %w", err)
 	}
+	c.auditToServerLog(c.startOptionsAudit(p.cmd, saved, o, p.given, p.devicesWillSignOut))
 	if o.fresh {
 		// A new password takes back the consent to read the agents'
 		// logins: whoever had the old one gave it.
 		c.revokePlanLimits()
 	}
-	if pass != "" && !reused {
-		c.pruneDevices(o.user, pass)
+	if p.pass != "" && !p.reused {
+		c.pruneDevices(o.user, p.pass)
 	}
+	return nil
+}
 
-	sup, err := c.registerService()
-	if err != nil {
-		return err
-	}
-	if err := sup.Start(); err != nil {
-		return err
-	}
-	if err := c.waitForServer(o.port, o.user, pass, c.version, serverStartWait, c.detachedExited); err != nil {
-		return fmt.Errorf("%v; last log lines:\n%s", err, tailFile(c.serverLog(), 15))
-	}
-	c.infof("Server running under %s (backend: %s)", sup.Name(), o.mux)
+// reportStarted says how the started server is reached.
+func (c *cli) reportStarted(p *startPlan, sup supervisor) {
+	o, saved := p.o, p.saved
 	if !sup.AutoStart() {
 		c.warnf("No service manager found: the server will not start again after a reboot or crash; run 'termote start' then")
 	}
 	c.lanLingerWarning(o.lan, o.port, sup)
-	c.showAccessInfo(o, pass, reused)
-	if o.noWeb && saved != nil && !prevNoWeb {
+	c.showAccessInfo(o, p.pass, p.reused)
+	if o.noWeb && saved != nil && !p.prevNoWeb {
 		c.infof("Port %d is off now: stop any tunnel or reverse proxy you run that points at it (cloudflared, ngrok, a web server)", o.port)
 	}
 	if o.proxy.cloudflare != "" {
@@ -569,7 +631,180 @@ func (c *cli) cmdStart(args []string) error {
 	if saved != nil && saved.Container != nil && o.user != saved.authUser() {
 		c.infof("The container shares this username; it takes it at its next 'termote container up'")
 	}
+}
+
+func (c *cli) cmdStart(args []string) error {
+	o, set, err := c.parseOptionArgs("start", args)
+	if err != nil {
+		return err
+	}
+	if o.dryRun {
+		return c.dryRunStart(o, set, false)
+	}
+	unlock, err := c.holdLifecycleLock()
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	p, err := c.planStart(o, set, false, false)
+	if err != nil {
+		return err
+	}
+	c.heading("Termote Start")
+	if err := c.stopAndSave(p); err != nil {
+		return err
+	}
+	sup, err := c.registerService()
+	if err != nil {
+		return err
+	}
+	if err := sup.Start(); err != nil {
+		return err
+	}
+	if err := c.waitForServer(p.o.port, p.o.user, p.pass, c.version, serverStartWait, c.detachedExited); err != nil {
+		return fmt.Errorf("%v; last log lines:\n%s", err, tailFile(c.serverLog(), 15))
+	}
+	c.infof("Server running under %s (backend: %s)", sup.Name(), p.o.mux)
+	c.reportStarted(p, sup)
 	return nil
+}
+
+// restartWithOptions is restart given options of start: the same checks and
+// the same saved config as start, then the registered service starts again
+// without being registered again, so it keeps the environment (PATH) of the
+// shell that ran start.
+func (c *cli) restartWithOptions(o startOptions, set map[string]bool) error {
+	unlock, err := c.holdLifecycleLock()
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	p, err := c.planStart(o, set, true, false)
+	if err != nil {
+		return err
+	}
+	sup := c.installedSupervisor()
+	c.heading("Termote Restart")
+	if err := c.stopAndSave(p); err != nil {
+		return err
+	}
+	if err := sup.Start(); err != nil {
+		return err
+	}
+	if err := c.waitForServer(p.o.port, p.o.user, p.pass, c.version, serverStartWait, c.detachedExited); err != nil {
+		return fmt.Errorf("%v; last log lines:\n%s", err, tailFile(c.serverLog(), 15))
+	}
+	c.infof("Termote restarted (%s, backend: %s)", sup.Name(), p.o.mux)
+	c.reportStarted(p, sup)
+	return nil
+}
+
+// dryRunResult is what start --dry-run and restart --dry-run print: the
+// options the command would run with, never a password or a secret.
+type dryRunResult struct {
+	Command            string   `json:"command"`
+	User               string   `json:"user"`
+	Port               int      `json:"port"`
+	Web                bool     `json:"web"`
+	LAN                bool     `json:"lan"`
+	NoAuth             bool     `json:"noAuth"`
+	Mux                string   `json:"mux"`
+	Tailscale          string   `json:"tailscale"`
+	Cloudflare         string   `json:"cloudflare"`
+	ProxyClientHeader  string   `json:"proxyClientHeader"`
+	AllowHosts         []string `json:"allowHosts"`
+	AllowPaths         []string `json:"allowPaths"`
+	AllowLocalUsers    []string `json:"allowLocalUsers"`
+	AllowHerdrNoAuth   bool     `json:"allowHerdrNoAuth"`
+	AllowHcNoAuth      bool     `json:"allowHcNoAuth"`
+	HasSavedConfig     bool     `json:"hasSavedConfig"`
+	HasService         bool     `json:"hasService"`
+	DevicesWillSignOut bool     `json:"devicesWillSignOut"`
+	// Warnings are what the checks warned about, without the mark.
+	Warnings []string `json:"warnings"`
+}
+
+// dryRunStart runs the checks of start (restart: of restart with options)
+// up to where the running server would stop, and prints what it would run
+// with. It saves nothing, touches no service, asks nothing and publishes
+// nothing on Tailscale; a refusal exits as the command would.
+func (c *cli) dryRunStart(o startOptions, set map[string]bool, restart bool) error {
+	out, interactive := c.out, c.interactive
+	var notes bytes.Buffer
+	// What the checks print goes aside: stdout carries only the answer.
+	c.out, c.interactive = &notes, false
+	p, err := c.planStart(o, set, restart, true)
+	c.out, c.interactive = out, interactive
+	if err != nil {
+		return err
+	}
+	r := dryRunResult{
+		Command:            "start",
+		User:               p.o.user,
+		Port:               p.o.port,
+		Web:                !p.o.noWeb,
+		LAN:                p.o.lan,
+		NoAuth:             p.o.noAuth,
+		Mux:                p.o.mux,
+		Tailscale:          p.o.tailscale,
+		Cloudflare:         p.o.proxy.cloudflare,
+		ProxyClientHeader:  p.o.proxy.proxyHeader,
+		AllowHosts:         nonNil(p.o.allowHosts),
+		AllowPaths:         nonNil(p.o.allowPaths),
+		AllowLocalUsers:    nonNil(p.o.allowLocalUsers),
+		AllowHerdrNoAuth:   p.o.herdrNoAuth,
+		AllowHcNoAuth:      p.o.hcNoAuth,
+		HasSavedConfig:     p.saved != nil,
+		HasService:         len(p.running) > 0,
+		DevicesWillSignOut: p.devicesWillSignOut,
+		Warnings:           warnLines(notes.String()),
+	}
+	if restart {
+		r.Command = "restart"
+	}
+	if o.jsonOut {
+		b, err := json.Marshal(r)
+		if err != nil {
+			return err
+		}
+		fmt.Fprintf(c.out, "%s\n", b)
+		return nil
+	}
+	c.infof("Every check of %s passed; nothing was changed. It would run with:", r.Command)
+	fmt.Fprintf(c.out, "  Port: %d (web %s, LAN %s)\n  Backend: %s\n  User: %s (auth %s)\n", r.Port, onOff(r.Web), onOff(r.LAN), r.Mux, r.User, onOff(!r.NoAuth))
+	for _, w := range r.Warnings {
+		c.warnf("%s", w)
+	}
+	if r.DevicesWillSignOut {
+		c.warnf("Every paired device would have to pair again (the username or the password changes)")
+	}
+	return nil
+}
+
+func onOff(on bool) string {
+	if on {
+		return "on"
+	}
+	return "off"
+}
+
+// warnLines are the [WARN] lines of out, without the mark and colors.
+func warnLines(out string) []string {
+	lines := []string{}
+	for line := range strings.SplitSeq(stripANSI(out), "\n") {
+		if w, ok := strings.CutPrefix(strings.TrimSpace(line), "[WARN] "); ok && w != "" {
+			lines = append(lines, w)
+		}
+	}
+	return lines
+}
+
+// nonNil is s, or an empty list for nil (JSON [] rather than null).
+func nonNil(s []string) []string {
+	if s == nil {
+		return []string{}
+	}
+	return s
 }
 
 // registerService installs the server with the preferred supervisor and
@@ -1063,25 +1298,31 @@ func (c *cli) cmdStop(args []string) error {
 	return nil
 }
 
-// cmdRestart stops and starts the server with the saved config unchanged.
 // cmdRestart stops the registered service and starts it again with the
-// saved options. --web[=false] changes the saved web mode first: unlike
-// start, it never registers the service again, so the service keeps the
-// environment (PATH) of the shell that ran start, and the backend is not
-// looked up in this caller's PATH (the desktop app runs it from a login
-// shell, or wsl.exe, without the user's PATH).
+// saved options. Given options of start, it saves them
+// first after the same checks as start (restartWithOptions); --web[=false]
+// alone changes only the saved web mode. Unlike start, it never registers
+// the service again, so the service keeps the environment (PATH) of the
+// shell that ran start, and the backend it runs is not looked up in this
+// caller's PATH (the desktop app runs it from a login shell, or wsl.exe,
+// without the user's PATH). --dry-run [--json] only checks.
 func (c *cli) cmdRestart(args []string) error {
-	fs := c.newFlagSet("restart")
-	var web bool
-	fs.BoolVar(&web, "web", true, "")
-	pos, err := parseArgs(fs, args)
-	if err != nil {
-		return flagErr(err)
-	} else if len(pos) > 0 {
+	if pos, err := parseArgs(c.newFlagSet("restart"), args); err == nil && len(pos) > 0 {
 		return usageError("restart takes no arguments (the container has its own: termote container down)")
 	}
-	setWeb := false
-	fs.Visit(func(f *flag.Flag) { setWeb = setWeb || f.Name == "web" })
+	o, set, err := c.parseOptionArgs("restart", args)
+	if err != nil {
+		return err
+	}
+	if o.dryRun {
+		return c.dryRunStart(o, set, true)
+	}
+	for name := range set {
+		if name != "web" {
+			return c.restartWithOptions(o, set)
+		}
+	}
+	web, setWeb := !o.noWeb, set["web"]
 	unlock, err := c.holdLifecycleLock()
 	if err != nil {
 		return err
@@ -1093,7 +1334,7 @@ func (c *cli) cmdRestart(args []string) error {
 	}
 	sup := c.installedSupervisor()
 	if saved == nil || sup == nil {
-		return errors.New("Termote is not set up yet; run: termote start")
+		return errNotSetUp
 	}
 	if saved.Mux == "zellij" && c.goos == "windows" {
 		return errZellijWindows
@@ -1136,6 +1377,7 @@ func (c *cli) cmdRestart(args []string) error {
 			}
 			return fmt.Errorf("save config: %w", err)
 		}
+		c.auditToServerLog(auditLine("start_options", "command", "restart", "changed", []string{"web"}, "by", "cli"))
 	}
 	if err := sup.Start(); err != nil {
 		return err

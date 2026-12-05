@@ -86,6 +86,15 @@ Task) and starts it. A flag not given keeps its saved value, and a boolean is tu
 `=false` (`termote start --lan=false`). After that, `termote restart` starts it again with the
 same options. `start` asks nothing, so it is safe to run without a terminal.
 
+To change options once it runs, prefer `termote restart` with the same flags
+(`termote restart --lan`, `termote restart --port 7700 --allow-host box.local`): it runs the same
+checks and saves the same way, but starts the registered service again without registering it, so
+the service keeps the PATH of the shell that ran `start`.
+`termote start --dry-run --json` (or `termote restart --dry-run --json`) runs every check up to
+where the server would stop and prints the options it would run with as one JSON object, with
+`devicesWillSignOut` when the username or the password changes; it changes nothing and never
+prints the password.
+
 Tailscale needs Tailscale installed and signed in, with HTTPS certificates on for the tailnet.
 On Linux the user must once allow their account to change `tailscale serve`; `termote start`
 prints the exact command when that is missing. Let the user run it, it needs `sudo`.

@@ -29,6 +29,8 @@ type Runner func(ctx context.Context, argv []string) ([]byte, error)
 // CommandError is a command that failed, with what it said.
 type CommandError struct {
 	Message string
+	// Stderr is what it wrote on stderr, as written.
+	Stderr string
 	// Err is how it failed (an exit status, exec.ErrWaitDelay), when known.
 	Err error
 }
@@ -75,7 +77,7 @@ func runCommand(ctx context.Context, argv, env []string, waitDelay time.Duration
 	stdout, stderr := &cappedBuffer{max: commandOutMax}, &cappedBuffer{max: commandOutMax}
 	cmd.Stdout, cmd.Stderr = stdout, stderr
 	if err := cmd.Run(); err != nil {
-		return stdout.buf.Bytes(), &CommandError{Message: commandMessage(stderr.buf.String(), err), Err: err}
+		return stdout.buf.Bytes(), &CommandError{Message: commandMessage(stderr.buf.String(), err), Stderr: stderr.buf.String(), Err: err}
 	}
 	return stdout.buf.Bytes(), nil
 }
