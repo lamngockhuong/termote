@@ -491,14 +491,31 @@ describe('JobGrantSheet', () => {
     expect(screen.queryByRole('textbox')).toBeNull()
   })
 
-  it("says a machine's grants are given on that machine, offering nothing", () => {
+  it("gives a machine's grants from this browser, as its own", async () => {
+    // A machine without a PWA of its own (--web=false): the server there
+    // takes a grant from a browser signed in here
+    setCurrentMachineForTest('0123456789abcdef')
+    try {
+      open(job({ grants: [grant()] }), true)
+      expect(screen.queryByRole('note')).toBeNull()
+      typePrefix('pnpm test')
+      await give()
+      expect(store.grant).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'a' }),
+        expect.objectContaining({ kind: 'bash', prefix: 'pnpm test' }),
+      )
+    } finally {
+      setCurrentMachineForTest('')
+    }
+  })
+
+  it('explains, on a machine, why this browser gives none of its grants', () => {
     setCurrentMachineForTest('0123456789abcdef')
     try {
       open(job({ grants: [grant()] }), false)
       expect(screen.getByRole('note')).toHaveTextContent(
-        /given on its own Termote/,
+        /Only a browser signed in with the password/,
       )
-      expect(screen.getByText('Run: pnpm test')).toBeVisible()
       expect(screen.queryByRole('button', { name: /End|Give/ })).toBeNull()
       expect(screen.queryByRole('textbox')).toBeNull()
     } finally {

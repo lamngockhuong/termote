@@ -110,6 +110,7 @@ export default {
   'errors.full_needs_password':
     'Chỉ làm được khi đăng nhập bằng mật khẩu hoặc dùng CLI',
   'errors.grant_invalid': 'Không thể ủy quyền cho tiền tố lệnh này',
+  'errors.job_not_mine': 'Việc này không do Termote này tạo hay khởi động',
   'errors.review_nothing_new':
     'Pull request của việc chưa có review nào để gửi',
   'errors.grant_not_found': 'Ủy quyền này không còn tồn tại',
@@ -192,6 +193,8 @@ export default {
   'errors.machine_forbidden': 'Không dùng được qua một Termote khác',
   'errors.machine_incompatible':
     'Máy này chạy bản Termote khác. Hãy cập nhật cả hai lên cùng một bản',
+  'errors.machine_maybe_sent':
+    'Máy này không phản hồi; thay đổi có thể đã được thực hiện. Hãy kiểm tra trước khi thử lại',
   'errors.machine_offline':
     'Máy này không phản hồi. Kiểm tra bằng: termote machine status',
   'errors.machine_route_forbidden': 'Không dùng được trên máy khác',

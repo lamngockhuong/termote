@@ -113,6 +113,7 @@ export default {
   'errors.full_needs_password':
     'Only a password sign-in or the CLI can do this',
   'errors.grant_invalid': 'This command prefix cannot be granted',
+  'errors.job_not_mine': 'This job was not made or started from this Termote',
   'errors.review_nothing_new':
     'No pull request of the job has a review to send',
   'errors.grant_not_found': 'This grant no longer exists',
@@ -195,6 +196,8 @@ export default {
   'errors.machine_forbidden': 'Not available through another Termote',
   'errors.machine_incompatible':
     'This machine runs another Termote release. Update both to the same one',
+  'errors.machine_maybe_sent':
+    'This machine did not answer; the change may have gone through. Check before trying again',
   'errors.machine_offline':
     'This machine does not answer. Check it with: termote machine status',
   'errors.machine_route_forbidden': 'Not available on another machine',

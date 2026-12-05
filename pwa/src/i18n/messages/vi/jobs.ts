@@ -212,8 +212,6 @@ export default {
     'Ủy quyền cho phép orchestrator thay bạn trả lời một loại hộp thoại xin quyền của agent làm việc này, cho tới khi hết hạn',
   'jobs.grant.cannot':
     'Chỉ trình duyệt đăng nhập bằng mật khẩu hoặc thiết bị ghép cặp toàn quyền mới cấp hay thu hồi được ủy quyền. Trình duyệt này không thuộc loại nào (server không yêu cầu đăng nhập, hoặc dùng Basic auth)',
-  'jobs.grant.machine':
-    'Ủy quyền của máy này phải cấp trên chính Termote của máy đó, khi đã đăng nhập ở đó. Ở đây chỉ xem được',
   'jobs.grant.active': 'Còn hiệu lực',
   'jobs.grant.none': 'Không có ủy quyền nào còn hiệu lực',
   'jobs.grant.runLabel': 'Chạy: {prefix}',
@@ -357,6 +355,7 @@ export default {
   'jobs.asks.outdated':
     'Termote trên máy này quá cũ nên chưa lưu được câu hỏi của orchestrator. Hãy cập nhật để trả lời ở đây',
   'jobs.asks.about': 'Về việc',
+  'jobs.asks.aboutMachine': 'Về việc {job} trên {machine}',
   'jobs.asks.choices': 'Các lựa chọn cho {id}',
   'jobs.asks.answerLabel': 'Câu trả lời của bạn cho {id}',
   'jobs.asks.send': 'Gửi',
