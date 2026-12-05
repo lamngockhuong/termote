@@ -26,7 +26,8 @@ Each release lists the app among its files, one per system:
 | Windows | `termote-desktop-<version>-windows-amd64.zip` (or `arm64`) |
 
 Download it from the [releases page](https://github.com/lamngockhuong/termote/releases). The installers and
-`termote update` never install or update the app: download a new one with each release you want.
+`termote update` never install the app. Once it runs, the app can update itself together with the server (see
+[Updating Termote](#updating-termote)); where it cannot, download the new one from the same page.
 
 Each file has a `.sha256` beside it, and is listed in the release's signed `checksums.txt`. Check it before
 opening it:
@@ -172,6 +173,33 @@ A Termote 2.38.x cannot check from the app: Settings says so and still offers th
 already on the newest release. When the server is much newer than the app, the app shows a page asking you to
 update the app itself.
 
+### Updating the app itself
+
+Settings → Updates shows the app's version next to the server's. When either is behind, the update button asks
+in one dialog:
+
+- **Update server and app**: the server updates first (in a new tab, or by the app), then the app moves to the
+  version the server now runs. A Homebrew server updates with brew; the app waits for it.
+- **App only**: offered when the server already runs a newer release than the app.
+- **Cancel**: nothing changes.
+
+The app downloads its new version from the release, checks the signature of `checksums.txt` and the file's
+sha256, then closes its windows and opens again as the new version. Close its other windows first: while another copy of the app
+runs, the update stops and says so. Your settings, targets and sign-ins stay. The app never goes back to
+an older version, never goes past the server's, and never takes an unsigned release. If the new version does
+not start within three minutes, the old one puts itself back.
+
+It updates itself where it can replace its own file:
+
+- **Linux**: the AppImage, run as one (not extracted, not a distribution's package).
+- **Windows**: `termote-desktop.exe` under that name, in a folder you can write (not Program Files), and with
+  Smart App Control off.
+- **macOS**: not yet; the app says a newer version exists and you download it.
+
+Elsewhere Settings names the version to download. If the computer stops in the middle of an update, rename the
+copy left beside the app back to its name: `termote-desktop.exe.old` to `termote-desktop.exe`, or
+`<name>.AppImage.old` to `<name>.AppImage` (`Termote.app.old` to `Termote.app` once macOS updates itself).
+
 The terminal backend's update is the server's own as well: **Terminal backend** in the same group runs it in a
 new tab where a tab can run tasks, and otherwise shows its command; the app adds no updater of its own for it.
 
@@ -202,5 +230,5 @@ If the server does not answer after the change, the app starts it again in the p
 ## Not there yet
 
 - Code signing and notarization (the warnings above go away then).
-- Automatic updates of the app itself.
+- The app updating itself on macOS.
 - The container: the app reaches only a native server.
