@@ -118,6 +118,8 @@ type desktop struct {
 	// server control); servers starts, stops and reads its server.
 	gate    *core.OpGate
 	servers *core.ServerControl
+	// installs installs Termote on a target that has none.
+	installs *core.Installs
 	// self and installer update the app itself; confirm tells an update
 	// that this new copy came up (nil when it was not started by one), and
 	// handoff runs once the windows closed for the new copy.
@@ -162,6 +164,8 @@ func (d *desktop) run(files fs.FS) {
 	d.servers = core.NewServerControl()
 	d.proxy.ServerInfo, d.proxy.ServerAction = d.serverInfo, d.serverAction
 	d.proxy.StartServer, d.proxy.ServerOp = d.startServerFromPage, d.serverOp
+	d.installs = core.NewInstalls()
+	d.proxy.StartInstall, d.proxy.InstallStatus = d.startInstallFromPage, d.installStatus
 	d.proxy.Retry = func(*http.Request) error {
 		err := d.check(context.Background())
 		if err == nil {
@@ -272,6 +276,8 @@ func (d *desktop) setTarget(t core.Target, reload bool) {
 	// The command is computed at each start of the link: an update may
 	// move the install's current version (on Windows, its own exe).
 	link := core.NewLinkFunc(func() []string { return t.Command("desktop-link") }, nil)
+	// Inside WSL a shell runs termote: its 127 tells none is installed.
+	link.Shell = t.Distro != ""
 	b := core.NewBackend(t, link, core.OpenCookieStore(core.CookiePath(d.dir, t)))
 	if len(d.targets) > 1 {
 		d.wins.setLabel(t.Label)

@@ -13,7 +13,8 @@ import { Aside, Steps, Tabs, TabItem } from "@astrojs/starlight/components";
 bạn mở được. Vì thế ứng dụng vẫn chạy khi cổng web đã tắt, và lúc đó không gì trên mạng chạm được tới Termote.
 
 Ứng dụng cần [server native](/vi/installation/native/) trên cùng máy (trên Windows thì có thể là server chạy
-trong một bản WSL). Nó không thay server, và không dùng được với container.
+trong một bản WSL); ứng dụng tự cài được server này cho bạn (xem [Cài Termote từ ứng dụng](#cài-termote-từ-ứng-dụng)).
+Nó không thay server, và không dùng được với container.
 
 ## Tải về
 
@@ -136,10 +137,26 @@ bấm vào thì ứng dụng hỏi lại trong một hộp thoại rồi mới c
 bộ cài). Bấm **Cancel** thì bạn vẫn ở nguyên trang đang xem. Các lệnh cũng được hiện ra: `termote update`, hoặc `brew upgrade termote && termote restart` nếu cài
 bằng Homebrew.
 
-Ứng dụng tìm `termote` trên `PATH`, sau đó ở chỗ bộ cài hoặc Homebrew đặt nó. Muốn dùng một tệp chạy khác, đặt
+Ứng dụng tìm `termote` trên `PATH`, sau đó ở chỗ bộ cài hoặc Homebrew đặt nó (kể cả
+`~/.local/share/termote/current/bin/termote` của bộ cài khi `termote link` chưa chạy). Muốn dùng một tệp chạy khác, đặt
 đường dẫn của nó vào `TERMOTE_DESKTOP_TERMOTE` trước khi mở ứng dụng. Khi server chưa chạy, ứng dụng có nút
 **Start Termote** (xem [Khởi động và dừng server](#khởi-động-và-dừng-server)), kèm cả lệnh để gõ tay, rồi thử
 lại.
+
+## Cài Termote từ ứng dụng
+
+Khi đích chưa có Termote, trang ứng dụng hiện ra có nút **Install Termote**. Ứng dụng hỏi lại bằng một hộp thoại
+trước, rồi chạy bộ cài của Termote: bản sao đi kèm ứng dụng của
+[`install.sh`](https://termote.ohnice.app/install.sh) (Linux, macOS và bên trong một bản WSL) hoặc
+[`install.ps1`](https://termote.ohnice.app/install.ps1) (Windows), cũng là script mà
+[cách cài native](/vi/installation/native/) chạy. Bộ cài tải bản phát hành mới nhất từ GitHub, kiểm checksum và
+chữ ký, rồi cài cho riêng người dùng của bạn, không cần quyền quản trị. Ứng dụng không chuyển `TERMOTE_*` hay
+`GH_TOKEN` trong môi trường của nó sang bộ cài, nên bộ cài luôn lấy bản mới nhất và luôn kiểm chữ ký; nếu máy
+không kiểm được chữ ký, bộ cài dừng lại và nói cần cài thêm gì.
+
+Trang hiện những gì bộ cài in ra. Cài xong, ứng dụng khởi động server mới không có cổng web, giống nút
+**Start Termote**, rồi tự đăng nhập. Khi bộ cài dừng giữa chừng (mất mạng, checksum không khớp), không gì được
+khởi động và trang hiện nguyên văn lời bộ cài. Ứng dụng không bao giờ tự ngắt bộ cài khi nó đang chạy.
 
 ## Khởi động và dừng server
 
@@ -230,12 +247,14 @@ khi tab chạy được tác vụ, còn không thì hiện lệnh để bạn t�
 
 ## Đích WSL (Windows)
 
-Trên Windows, ứng dụng còn tới được Termote chạy trong một bản WSL. Cài Termote trong bản WSL đó bằng
-[bộ cài Linux](/vi/installation/native/), khởi động nó ngay trong đó (`termote start --web=false`), rồi chọn bản
-WSL trong menu của ứng dụng: `Termote → Target → WSL: <distro>`. Mục `This computer` là server trên Windows.
+Trên Windows, ứng dụng còn tới được Termote chạy trong một bản WSL. Chọn bản WSL trong menu của ứng dụng:
+`Termote → Target → WSL: <distro>`, rồi bấm **Install Termote** nếu trong đó chưa có Termote (xem
+[Cài Termote từ ứng dụng](#cài-termote-từ-ứng-dụng)), hoặc tự cài trong đó bằng
+[bộ cài Linux](/vi/installation/native/) rồi khởi động nó (`termote start --web=false`). Mục `This computer` là
+server trên Windows.
 
 Ứng dụng chạy `termote desktop-link` trong bản WSL qua `wsl.exe` với một shell đăng nhập, nhờ vậy tìm thấy
-`~/.local/bin`. Mỗi đích ghép riêng: muốn dùng đích WSL thì chạy `termote pair` bên trong bản WSL đó.
+`~/.local/bin` (và `current/bin` của bản cài khi thư mục đó không có trên `PATH` của shell ấy). Mỗi đích ghép riêng: muốn dùng đích WSL thì chạy `termote pair` bên trong bản WSL đó.
 
 ## Truy cập web
 

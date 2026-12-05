@@ -46,7 +46,9 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   version again) and `GET /desktop/app-old?start=app&key=<k>` (asks to update the app itself) share the retry's 2 s
   (see Desktop update and Desktop self-update). `GET`/`HEAD /desktop/server` takes no token either: the
   progress page of a server action, and with `?start=1&key=<k>` only the offline page's Start, which asks
-  the app (see Desktop server control). Every other `/desktop/*`
+  the app (see Desktop server control). `GET`/`HEAD /desktop/install` likewise: the progress page of an
+  install, and with `?start=1&key=<k>` only the offline page's Install, which asks the app (see Desktop
+  install). Every other `/desktop/*`
   route (`save`, `signin`, `prefs`, `badge`, `update-check`, `POST /desktop/update`, `server-status`,
   `POST /desktop/server`, `window`, `window/main`, `title`) needs the token and the same Origin checks as `/api/*`. Every other path is the embedded PWA; a path without an extension (`/login`,
   `/pair`) gets `index.html`, where the PWA shows its own sign-in screen. No Wails service is bound (the
@@ -187,11 +189,17 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   server's); the last post wins.
 - **Desktop targets and web access** (`desktop/internal/core/targets.go`, `webtoggle.go`,
   `transport.go`): the app runs only the target's `termote` (found on PATH or where the installer or
-  Homebrew puts it), and `brew` to update a Homebrew install (Desktop update), through `Target.Tool`: the
+  Homebrew puts it), and `brew` to update a Homebrew install (Desktop update), through `Target.Tool` (and
+  the installer it carries, through `Target.Installer`: Desktop install): the
   name must be `termote` or `brew`, bare or a clean absolute path ending in one, else nothing runs; inside
-  WSL through `wsl.exe -d <distro> --exec /bin/sh -lc 'exec "$0" "$@"' <name> <args>`, the name and the
+  WSL through `wsl.exe -d <distro> --exec /bin/sh -lc <script> <name> <args>`, the name and the
   arguments passed as `$0` and `$@`, never through the shell's parsing (a test runs the script with `;`,
-  `$()` and spaces). The link's command is computed again at each start (`NewLinkFunc`), so after an
+  `$()` and spaces); the fixed script runs `exec "$0" "$@"`, and only for `termote` not on the login
+  shell's PATH it runs `${XDG_DATA_HOME:-$HOME/.local/share}/termote/current/bin/termote` when that is
+  executable. On this computer the candidates after PATH are `~/.local/bin`, the installer's
+  `current/bin` under `XDG_DATA_HOME` (absolute) or `~/.local/share`, then Homebrew's. Inside WSL `wsl.exe`
+  always runs, so the link reads the shell's exit 127 or a last `termote: not found` as not installed
+  (`Link.Shell`, set for a WSL target only). The link's command is computed again at each start (`NewLinkFunc`), so after an
   update it runs the install's new current version (on Windows `versions\<v>\bin\termote.exe`). Distro names come from the registry or
   `wsl.exe -l -q` and must match `[A-Za-z0-9._-]{1,64}` without a leading `-`. It runs `desktop-link`,
   `status --json`, `restart --web`/`--web=false`, `pair --json --role full --name <name> --expires
@@ -230,8 +238,9 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   `printenv PATH` between two marks, else `/bin/sh -lc`; 10 s each, its output kept to 1 MB, the line taken
   only bounded (16 KB), without a control character and with an absolute dir. `start` then runs with that
   PATH and without any `TERMOTE_*` (this computer), or inside WSL through `wsl.exe -d <distro> --exec
-  /bin/sh -lc 'p=$(command -v "$0") || exit 127; PATH=$1; export PATH; shift; exec "$p" "$@"' termote
-  <PATH> start ...`, the PATH an argument, never parsed as code. Without the user's own PATH the page says
+  /bin/sh -lc <script> termote <PATH> start ...`, whose fixed script finds termote as above (`command -v`,
+  else the install's `current/bin` for `termote` only, else exit 127), sets PATH from `$1` and runs it,
+  the PATH an argument, never parsed as code. Without the user's own PATH the page says
   the terminals may miss tools and how to start by hand. Nothing started, stopped or restarted is ever
   killed: the CLI bounds its own waits, the page leaving does not cancel it. The answer is the CLI's first
   line (300 runes), `server_failed` (502). `GET /desktop/server?start=1&key=<k>` (no token: the offline
@@ -244,6 +253,35 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   output HTML-escaped. Each target runs one status read at a time, its answer kept 2 s. The action is bound
   to the target it started on: once the user picked another target, the refresh and navigation after it
   are skipped. The Settings section exists only in the desktop build (`isDesktop()`).
+- **Desktop install** (`desktop/internal/core/install.go`, `install_page.go`, `installer/`,
+  `desktop/install.go`, `desktop/main.go`): the app installs Termote on a target whose offline state is
+  `Missing` by running the release installer it carries, never one fetched: `installer/install.sh` and
+  `install.ps1` are embedded copies of `scripts/`, which `TestCopiesMatchScripts` keeps equal byte for byte
+  (CI runs the desktop tests when either script changes). The script is written to a new file of the
+  user's temporary dir (`os.CreateTemp`, mode 0600) and removed once the run ended; it runs as `/bin/sh -s`
+  with that file on stdin (Linux, macOS), `wsl.exe -d <distro> --exec /bin/sh -s` likewise, or on Windows
+  `powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File <file>` (whose `throw` ends the
+  run with exit 1: a Windows test runs the copy so against a local server with a wrong sha256 and checks it
+  stops, with no `current.txt` and no version written). Its environment is the app's without any `TERMOTE_*`
+  (no pinned version, no skipped signature check) and without `GH_TOKEN` or `GITHUB_TOKEN`, names compared
+  without case, so it lists the releases itself and takes the newest stable one, checking its sha256 and
+  signature as the script always does; a machine where the signature cannot be checked is refused as the
+  script says, with no way around it from the app. No value of a page reaches the argv or the environment.
+  Nothing installed is ever killed; its output goes through a temporary file (not a pipe), so quitting the
+  app does not stop it. `GET /desktop/install?start=1&key=<k>` (no token: the offline page's Install, a
+  link) is taken only on GET while the offline page tells Termote is not installed (`Missing`, not reached,
+  a target named), with the one-time 128-bit key of the offline page Go served last (compared in constant
+  time, used up; serving the offline page in any state replaces or clears it), at most once per 2 s; it
+  only asks the app, which holds the target in the operation gate (kind `install`, 10 min while the dialog
+  waits) and asks in a native dialog a page cannot click, naming the script, what it downloads and where
+  it installs; after Yes the window goes to `/desktop/install`, after No back to `/desktop/offline`. One
+  install per target is asked or runs at a time. After the installer ended well the app checks the target
+  again (the link computes its command anew and finds the new install), then starts it as the offline
+  page's Start does (Desktop server control: `start --web=false` with the user's PATH when no service
+  exists), all under the same hold. `GET /desktop/install` is the progress page under `pagePolicy`: the
+  target's label and the installer's output HTML-escaped, the output kept as the update's (200 lines of
+  500 runes, escapes and control characters removed). A failure shows what the installer or the start
+  said; the app never retries on its own.
 - **Desktop update** (`desktop/internal/core/release.go`, `updater.go`, `update_page.go`,
   `version_watch.go`, `opgate.go`, `desktop/main.go`, `pwa/src/hooks/use-update-check.ts`,
   `pwa/src/utils/desktop-update.ts`): which release is newest the app never asks GitHub (its own update

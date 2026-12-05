@@ -105,6 +105,10 @@ type Link struct {
 	// stopWait bounds the wait for the process to end once its session
 	// closed, before it is killed.
 	stopWait time.Duration
+	// Shell: the command runs termote through a shell (inside WSL, where
+	// argv[0] is wsl.exe and always runs), so the shell's exit 127 or its
+	// "not found" tells that no Termote is installed there.
+	Shell bool
 
 	startMu sync.Mutex // one start at a time
 
@@ -254,11 +258,12 @@ func (l *Link) spawn(ctx context.Context) (*yamux.Session, string, error) {
 	}()
 	fail := func(reason string) (*yamux.Session, string, error) {
 		_ = cmd.Process.Kill()
-		_ = cmd.Wait()
-		if msg := stderr.firstLine(); msg != "" {
+		werr := cmd.Wait()
+		msg := stderr.firstLine()
+		if msg != "" {
 			reason = msg
 		}
-		return nil, "", &LinkError{Message: reason}
+		return nil, "", &LinkError{Message: reason, Missing: l.Shell && shellMissing(werr, msg)}
 	}
 	timer := time.NewTimer(l.greetTimeout)
 	defer timer.Stop()
@@ -302,6 +307,17 @@ func (l *Link) spawn(ctx context.Context) (*yamux.Session, string, error) {
 		}
 	}()
 	return sess, version, nil
+}
+
+// shellMissing reports a shell that found no termote to run: it exited
+// with 127, or said "termote: not found" (wsl.exe may not pass the code on
+// when it was stopped).
+func shellMissing(err error, msg string) bool {
+	var ee *exec.ExitError
+	if errors.As(err, &ee) && ee.ExitCode() == 127 {
+		return true
+	}
+	return strings.HasSuffix(msg, "termote: not found")
 }
 
 // letEnd lets a Termote that refused desktop-link end on its own: what it

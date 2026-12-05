@@ -101,6 +101,13 @@ the `PATH` read once from the user's own shell (`userpath.go`), so the service k
 change of a target runs at a time (`opgate.go`: web access, updates, server actions), and the CLI's `start`,
 `stop` and `restart` refuse while `termote update` holds `update.lock`.
 
+Where Termote is not installed (for a WSL distro, its shell's exit 127), the offline page's "Install Termote"
+runs the release installer the app carries after a native dialog (`internal/core/install.go`, routes in
+`install_page.go`): `internal/core/installer/` holds copies of `scripts/install.sh` and `install.ps1`, which a
+test keeps equal byte for byte, so after changing either script copy it there too. The app runs it with
+`/bin/sh -s` (inside WSL through `wsl.exe`) or PowerShell's `-File`, without `TERMOTE_*`, `GH_TOKEN` or
+`GITHUB_TOKEN` in its environment, then starts the new install as "Start Termote" does.
+
 ## Layout
 
 | Path                              | What                                                                                                     |
@@ -124,7 +131,9 @@ change of a target runs at a time (`opgate.go`: web access, updates, server acti
 | `internal/core/opgate.go`         | One change of a target at a time: web access, updates, server actions                                    |
 | `internal/core/server_control.go` | Start, stop, restart and the status read (`server_page.go`: its routes and pages)                        |
 | `internal/core/userpath.go`       | The user's shell `PATH`, read before the first `termote start`                                           |
+| `internal/core/install.go`        | Installing Termote with the installer the app carries (`installer/`; `install_page.go`: routes, page)    |
 | `server.go`                       | Server control's native dialogs and what the window shows after an action                                |
+| `install.go`                      | The install's dialog, then the new install's first start                                                 |
 | `build/`                          | The app icon, macOS `Info.plist` and `icons.icns` (bundle id `app.ohnice.termote`), Linux `.desktop`     |
 | `winres/`                         | The Windows manifest and version info, built into `rsrc_windows_*.syso`                                  |
 

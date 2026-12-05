@@ -38,7 +38,9 @@ import (
 //     (update_page.go). GET /desktop/server is the progress page of
 //     starting, stopping or restarting the target's server, and takes
 //     nothing but the offline page's Start (?start=1 with its one-time
-//     key, server_page.go).
+//     key, server_page.go). GET /desktop/install is the progress page of
+//     installing Termote on the target, and takes nothing but the offline
+//     page's Install (?start=1 with its one-time key, install_page.go).
 //   - /wails/*: Wails' runtime and Streams, refused to a page of another
 //     origin (the Mermaid sandbox frame's is "null"); /wails/runtime only for
 //     the calls the PWA makes (runtime_filter.go).
@@ -106,6 +108,16 @@ type Proxy struct {
 	// lastServerStart is when that link was last taken.
 	serverKey       atomic.Pointer[string]
 	lastServerStart atomic.Int64
+	// installKey is the offline page's "Install Termote" link's, likewise;
+	// lastInstall is when that link was last taken.
+	installKey  atomic.Pointer[string]
+	lastInstall atomic.Int64
+	// StartInstall asks the user, in a native dialog, to install Termote on
+	// the current target (the offline page's button): true once they said
+	// yes and it started (it runs on, InstallStatus tells how it goes).
+	StartInstall func(ctx context.Context) bool
+	// InstallStatus is the current target's last install.
+	InstallStatus func() InstallStatus
 	// ServerInfo reads the current target's status (server_page.go); nil
 	// answers the server routes 503.
 	ServerInfo func(ctx context.Context) (ServerInfo, error)
@@ -265,6 +277,8 @@ func (p *Proxy) Middleware(next http.Handler) http.Handler {
 			p.serveUpdatePage(w, r)
 		case pth == "/desktop/server" && (r.Method == http.MethodGet || r.Method == http.MethodHead):
 			p.serveServerPage(w, r)
+		case pth == "/desktop/install" && (r.Method == http.MethodGet || r.Method == http.MethodHead):
+			p.serveInstallPage(w, r)
 		case strings.HasPrefix(pth, "/desktop/"):
 			p.serveOwn(w, r)
 		default:
@@ -387,7 +401,7 @@ func (p *Proxy) servePage(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	info := p.offlineInfo()
-	writePage(w, offlinePageWith(info, p.StartUpdate != nil, p.startServerButton(info)))
+	writePage(w, offlinePageWith(info, p.StartUpdate != nil, p.offlineButton(info)))
 }
 
 func (p *Proxy) offlineInfo() OfflineInfo {
@@ -434,9 +448,9 @@ func offlinePage(info OfflineInfo, canUpdate bool) string {
 	return offlinePageWith(info, canUpdate, "")
 }
 
-// offlinePageWith is offlinePage with start, the button that starts a
-// Termote not running (startServerButton; "" for none).
-func offlinePageWith(info OfflineInfo, canUpdate bool, start string) string {
+// offlinePageWith is offlinePage with button, the one that installs a
+// Termote missing or starts one not running (offlineButton; "" for none).
+func offlinePageWith(info OfflineInfo, canUpdate bool, button string) string {
 	what := "Termote is not running on " + info.Target + "."
 	switch {
 	case info.Missing:
@@ -449,8 +463,12 @@ func offlinePageWith(info OfflineInfo, canUpdate bool, start string) string {
 	b.WriteString(`<h1>` + html.EscapeString(what) + `</h1>`)
 	switch {
 	case info.Missing:
-		b.WriteString(`<p>Install it, then start it without a web port:</p><pre>curl -fsSL https://termote.ohnice.app/install.sh | sh` +
-			"\ntermote start --web=false</pre>")
+		if button != "" {
+			b.WriteString(button + `<p>Or install it there, then start it without a web port:</p>`)
+		} else {
+			b.WriteString(`<p>Install it, then start it without a web port:</p>`)
+		}
+		b.WriteString(`<pre>curl -fsSL https://termote.ohnice.app/install.sh | sh` + "\ntermote start --web=false</pre>")
 	case info.Old && versionBefore(info.Version, signedUpdateVersion):
 		// Its own update checks no release signature: the installer does.
 		b.WriteString(`<p>Update it with the installer, then start it again:</p><pre>curl -fsSL https://termote.ohnice.app/install.sh | sh` +
@@ -463,8 +481,8 @@ func offlinePageWith(info OfflineInfo, canUpdate bool, start string) string {
 		}
 		b.WriteString(`<pre>termote update</pre>` +
 			`<p>Installed with Homebrew:</p><pre>brew upgrade termote &amp;&amp; termote restart</pre>`)
-	case start != "":
-		b.WriteString(start + `<p>Or start it there (without a web port, the desktop app needs none):</p><pre>termote start --web=false</pre>`)
+	case button != "":
+		b.WriteString(button + `<p>Or start it there (without a web port, the desktop app needs none):</p><pre>termote start --web=false</pre>`)
 	default:
 		b.WriteString(`<p>Start it there (without a web port, the desktop app needs none):</p><pre>termote start --web=false</pre>`)
 	}
