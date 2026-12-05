@@ -75,7 +75,12 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   sent a request is the ID in `x-wails-window-id`, which Wails sets on every request from the native window
   it came from, over whatever the page sent (`x-wails-window-name` is set the same way; this code never reads it). `POST /desktop/window/main` (same checks) sends the main window to a
   `ValidWindowLink` and closes only the window that sent it, and only when that is a window Go opened (403
-  `not_a_window` from the main window or an unknown ID). The windows Go opened close, and the proxy waits for them and for any being opened (2 s at most) **before** it reaches another target; from then until the main window was sent to the new target no window opens (409 `not_ready`), so none loads the new target on a link of the old; they close too when the main window shows
+  `not_a_window` from the main window or an unknown ID). Go sends it there with a fixed script
+  (`mainLinkScript`) that gets the link only as JSON data (the app's origin, the link's path and query, its
+  fragment, the whole URL), never as code, and acts only when the main window's document has the app's
+  scheme and host (as the token): when the link has a fragment and the document shows the same path and
+  query, it sets `location.hash` (WKWebView would load the page again on any URL Go sets, dropping the
+  terminal streams), otherwise it loads the app's origin joined to the link. The windows Go opened close, and the proxy waits for them and for any being opened (2 s at most) **before** it reaches another target; from then until the main window was sent to the new target no window opens (409 `not_ready`), so none loads the new target on a link of the old; they close too when the main window shows
   the offline page and after the app's update; closing the main window closes all of them, and a window
   being opened then closes as soon as it is made (an epoch counter), so the app quits as before. A link,
   like a title, is never logged.

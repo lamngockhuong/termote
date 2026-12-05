@@ -1,8 +1,11 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
+	"fmt"
 	"maps"
+	"os/exec"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -458,5 +461,105 @@ func TestWaitClosedCountsPending(t *testing.T) {
 	}
 	if !s.waitClosed(30 * time.Millisecond) {
 		t.Fatal("waitClosed still waits")
+	}
+}
+
+// mainLinkData is the JSON data mainLinkScript passes its page.
+func mainLinkData(t *testing.T, script string) map[string]string {
+	t.Helper()
+	const head = "(function(d){"
+	i := strings.LastIndex(script, "})(")
+	if !strings.HasPrefix(script, head) || i < 0 || !strings.HasSuffix(script, ")") {
+		t.Fatalf("script shape: %s", script)
+	}
+	var data map[string]string
+	if err := json.Unmarshal([]byte(script[i+3:len(script)-1]), &data); err != nil {
+		t.Fatalf("data is not JSON: %v: %s", err, script)
+	}
+	return data
+}
+
+func TestMainLinkScriptData(t *testing.T) {
+	const origin = "wails://localhost"
+	for _, tc := range []struct{ link, base, hash string }{
+		{"/", "/", ""},
+		{"/?machine=0123456789abcdef", "/?machine=0123456789abcdef", ""},
+		{"/#/s/a/b/c", "/", "#/s/a/b/c"},
+		{"/?machine=0123456789abcdef#/overview", "/?machine=0123456789abcdef", "#/overview"},
+		{"/#/s/a'b/(c)?x=1&y=%23#", "/", "#/s/a'b/(c)?x=1&y=%23#"},
+		{"/#/s/*~!.-_", "/", "#/s/*~!.-_"},
+	} {
+		script := mainLinkScript(origin, tc.link)
+		d := mainLinkData(t, script)
+		if d["origin"] != origin || d["base"] != tc.base || d["hash"] != tc.hash || d["url"] != origin+tc.link {
+			t.Errorf("%q: %v", tc.link, d)
+		}
+		// The code around the data is the same for every link: nothing of
+		// the link is code.
+		code := strings.Replace(script, script[strings.LastIndex(script, "})(")+3:len(script)-1], "", 1)
+		if code != strings.Replace(mainLinkScript(origin, "/"), `{"origin":"wails://localhost","base":"/","hash":"","url":"wails://localhost/"}`, "", 1) {
+			t.Errorf("%q: code changed: %s", tc.link, code)
+		}
+	}
+	// What the grammar never lets through is still data.
+	odd := "/#/s/\"</script> ');alert(1)//"
+	if d := mainLinkData(t, mainLinkScript(origin, odd)); d["hash"] != "#/s/\"</script> ');alert(1)//" {
+		t.Errorf("odd link: %v", d)
+	}
+	if s := mainLinkScript(origin, odd); strings.Contains(s, "</") || strings.Contains(s, " ") {
+		t.Errorf("unescaped: %s", s)
+	}
+}
+
+// TestMainLinkScriptDecision runs the script against a stand-in location:
+// the hash changes only when the page shows the link's path and query, else
+// the page loads the link, and a page of another origin is left alone.
+func TestMainLinkScriptDecision(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("node is not on PATH")
+	}
+	const origin = "wails://localhost"
+	cases := []struct {
+		name, protocol, host, path, search, hash, link, want string
+	}{
+		{"other pane", "wails:", "localhost", "/", "", "#/s/a", "/#/s/b", "hash #/s/b"},
+		{"no hash yet", "wails:", "localhost", "/", "", "", "/#/s/b", "hash #/s/b"},
+		{"same hash", "wails:", "localhost", "/", "", "#/s/b", "/#/s/b", "hash #/s/b"},
+		{"overview", "wails:", "localhost", "/", "", "#/s/a", "/#/overview", "hash #/overview"},
+		{"same machine", "wails:", "localhost", "/", "?machine=0123456789abcdef", "#/s/a", "/?machine=0123456789abcdef#/s/b", "hash #/s/b"},
+		{"odd fragment", "wails:", "localhost", "/", "", "#/s/a", "/#/s/a'b/(c)?x=1&y=%23#", "hash #/s/a'b/(c)?x=1&y=%23#"},
+		{"other machine", "wails:", "localhost", "/", "", "#/s/a", "/?machine=0123456789abcdef#/s/a", "assign wails://localhost/?machine=0123456789abcdef#/s/a"},
+		{"back to this server", "wails:", "localhost", "/", "?machine=0123456789abcdef", "#/s/a", "/#/s/a", "assign wails://localhost/#/s/a"},
+		{"extra query", "wails:", "localhost", "/", "?x=1", "#/s/a", "/#/s/b", "assign wails://localhost/#/s/b"},
+		{"offline page", "wails:", "localhost", "/desktop/offline", "", "", "/#/s/b", "assign wails://localhost/#/s/b"},
+		{"no fragment", "wails:", "localhost", "/", "", "#/s/a", "/", "assign wails://localhost/"},
+		{"other host", "wails:", "evil", "/", "", "#/s/a", "/#/s/b", "none"},
+		{"other scheme", "https:", "localhost", "/", "", "#/s/a", "/#/s/b", "none"},
+	}
+	var b strings.Builder
+	b.WriteString("const out=[];\n")
+	for _, tc := range cases {
+		loc, _ := json.Marshal(map[string]string{"protocol": tc.protocol, "host": tc.host, "pathname": tc.path, "search": tc.search, "hash": tc.hash})
+		fmt.Fprintf(&b, "{const l=Object.assign(%s,{assign(u){this.did='assign '+u}});let did='none';"+
+			"Object.defineProperty(l,'did',{set(v){did=v}});"+
+			"Object.defineProperty(l,'hash',{get(){return %s},set(v){did='hash '+v}});"+
+			"(function(location){%s})(l);out.push(did)}\n", loc, jsString(tc.hash), mainLinkScript(origin, tc.link))
+	}
+	b.WriteString("console.log(JSON.stringify(out))\n")
+	cmd := exec.Command(node, "-")
+	cmd.Stdin = strings.NewReader(b.String())
+	got, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("node: %v", err)
+	}
+	var results []string
+	if err := json.Unmarshal(got, &results); err != nil || len(results) != len(cases) {
+		t.Fatalf("node said %s (%v)", got, err)
+	}
+	for i, tc := range cases {
+		if results[i] != tc.want {
+			t.Errorf("%s: %q, want %q", tc.name, results[i], tc.want)
+		}
 	}
 }
