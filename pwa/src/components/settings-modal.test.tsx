@@ -74,6 +74,16 @@ vi.mock('./devices-section', () => ({
 vi.mock('./phone-section', () => ({
   PhoneSection: () => <div data-testid="phone-section" />,
 }))
+// And Machines', Logs' and Skills' in their own tests.
+vi.mock('./machines-section', () => ({
+  MachinesSection: () => <div data-testid="machines-section" />,
+}))
+vi.mock('./logs-section', () => ({
+  LogsSection: () => <div data-testid="logs-section" />,
+}))
+vi.mock('./skills-section', () => ({
+  SkillsSection: () => <div data-testid="skills-section" />,
+}))
 // And Prompt templates' in prompt-templates-section.test.tsx.
 vi.mock('./prompt-templates-section', () => ({
   PromptTemplatesSection: ({ readOnly }: { readOnly?: boolean }) => (
@@ -938,6 +948,14 @@ describe('SettingsModal', () => {
       expect(
         screen.getByRole('button', { name: 'Termote on this computer' }),
       ).toBeInTheDocument()
+      for (const [name, id] of [
+        ['Machines', 'machines-section'],
+        ['Logs', 'logs-section'],
+        ['Skills', 'skills-section'],
+      ]) {
+        fireEvent.click(screen.getByRole('button', { name }))
+        expect(screen.getByTestId(id)).toBeInTheDocument()
+      }
     } finally {
       desktop.isDesktop.mockReturnValue(false)
     }

@@ -181,11 +181,14 @@ container <cmd>      Run the server in a container: up, down, logs [-f], status
 update               Update to the latest release (--check [--json]: only say whether one exists)
 uninstall [--purge]  Remove the service, the command, the install, caches and the skill, take back the plan limits consent and
                      put Claude's status line back (--purge: config, logs and the trash too; ~/.termote/worktrees is only named)
-logs [service]       View logs (server, all, follow, clean)
+logs [service]       View logs (server, all, follow, clean [--json]: empties them); --lines, --max-bytes read each log's end
 link / unlink        Create or remove the 'termote' command in ~/.local/bin
 show-password        Show the saved username and passwords (native, container); --json: {user, native, container},
                      what the desktop app reads after its own dialog
-machine <cmd>        Machines reached over SSH: add <alias> [--label --print-key --remote-exe --no-check --yes], list, remove, status, import --herdr
+machine <cmd>        Machines reached over SSH: add <alias> [--label --print-key --remote-exe --no-check --yes], list, remove [--yes |
+                     --keep-remote-key], status [--json], import --herdr, user-key [--create] [--json] (the user's own public key);
+                     without a terminal (the desktop app): add --scan-host-key --json, then --host-key=<fp> [--dry-run --json]
+                     with --allow-key, --allow-install=<v>, --allow-update=<v>, one flag per question (server/cli_machine_consent.go)
 bridge               The forced command another termote's key runs here (never by hand)
 desktop-link         What the desktop app runs to reach the desktop socket (never by hand; one long-lived process,
                      a yamux session over stdio, server/cli_desktop_link.go)
@@ -207,7 +210,7 @@ agents <cmd>         The agents in the panes, for an orchestrator agent (native 
                      job finish <id> [--close] [--remove-worktree] (after the user's yes, server/job_finish.go)
                      ask add --text [--choice]... [--job <id>], ask list [--all], ask close <Qn> [--answer]
                      (its questions for the user, answered or dismissed in the PWA, server/ask_store.go)
-skills <cmd>         The embedded orchestrator skill for Claude Code and Codex: install, uninstall [--agent], status
+skills <cmd>         The embedded orchestrator skill for Claude Code and Codex: install, uninstall [--agent], status [--json]
                      (the same skill ships as the termote-plugins marketplace, scripts/termote-plugins.sh)
 pair [options]       Make a one-time code (5 min) that signs a new device in; --role <view|full> (default view), --name <name>, --expires <12h|7d|2w|never> (default 30d),
                      --json (one JSON object, what the desktop app runs to pair itself; never by hand)

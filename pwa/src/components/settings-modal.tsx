@@ -61,6 +61,8 @@ import {
   type ToolbarPosition,
 } from '../utils/toolbar-position'
 import { DevicesSection } from './devices-section'
+import { LogsSection } from './logs-section'
+import { MachinesSection } from './machines-section'
 import { PhoneSection } from './phone-section'
 import { PlanLimitsSection } from './plan-limits-section'
 import { PromptTemplatesSection } from './prompt-templates-section'
@@ -68,6 +70,7 @@ import { ServerSection } from './server-section'
 import { SettingsTransferSection } from './settings-transfer-section'
 import { ShortcutsSection } from './shortcuts-section'
 import { SigninsSection } from './signins-section'
+import { SkillsSection } from './skills-section'
 import { StartOptionsSection } from './start-options-section'
 import { Button, FOCUS_RING, IconButton } from './ui/button'
 import { SegmentedControl } from './ui/segmented-control'
@@ -1529,6 +1532,21 @@ export function SettingsModal({
       id: 'phone',
       title: t('settings.group.phone'),
       rows: <PhoneSection />,
+    })
+    groups.push({
+      id: 'machines',
+      title: t('settings.group.machines'),
+      rows: <MachinesSection />,
+    })
+    groups.push({
+      id: 'logs',
+      title: t('settings.group.logs'),
+      rows: <LogsSection />,
+    })
+    groups.push({
+      id: 'skills',
+      title: t('settings.group.skills'),
+      rows: <SkillsSection />,
     })
   }
 

@@ -818,4 +818,104 @@ export default {
   'settings.diff.skip.invalid': 'Skipped: not a value it can take',
   'settings.diff.skip.device': 'Skipped: not usable on this device',
   'settings.diff.skip.deviceOnly': 'Skipped: set on each device',
+  // Settings > Machines, Logs and Skills (components/machines-section.tsx,
+  // logs-section.tsx, skills-section.tsx), the desktop app only
+  'settings.tools.error.unreachable': 'The app cannot reach this Termote.',
+  'settings.group.machines': 'Machines',
+  'settings.machines.intro':
+    'Other computers this Termote reaches over SSH, listed in the sidebar. Adding one runs your own ssh (your ~/.ssh/config, a jump host too); the app asks before it connects, shows the host key the machine offers, and asks again before it installs anything there.',
+  'settings.machines.none': 'No machine yet.',
+  'settings.machines.remove': 'Remove',
+  'settings.machines.removeNamed': 'Remove {name}',
+  'settings.machines.removed': '{name} removed, and Termote’s key with it.',
+  'settings.machines.removedKeyKept':
+    '{name} removed. Termote’s key stays on that machine.',
+  'settings.machines.add': 'Add a machine',
+  'settings.machines.alias': 'SSH alias or host name',
+  'settings.machines.aliasPlaceholder': 'pi',
+  'settings.machines.aliasHint':
+    'A Host of your ~/.ssh/config, or a host name: letters, digits, dots, dashes and underscores.',
+  'settings.machines.connect': 'Connect',
+  'settings.machines.pending':
+    'Adding {alias} was left halfway: go on from its check, or cancel it.',
+  'settings.machines.continue': 'Go on',
+  'settings.machines.checked': 'Checked {alias}.',
+  'settings.machines.found': 'Termote {version} runs there.',
+  'settings.machines.notFound': 'Termote is not on that machine yet.',
+  'settings.machines.questions':
+    'Adding it asks each of these in a dialog of the app:',
+  'settings.machines.label': 'Name in the sidebar (optional)',
+  'settings.machines.addIt': 'Add it',
+  'settings.machines.added': '{name} added: it shows in the sidebar.',
+  'settings.machines.noLogin':
+    'Your ssh cannot log in to that machine without a password. The app never types an SSH password: put your own public key on the machine, then try again.',
+  'settings.machines.showKey': 'Show my public key',
+  'settings.machines.noKey':
+    'You have no SSH key yet. The app can make one (ed25519) in ~/.ssh, after it asks you.',
+  'settings.machines.makeKey': 'Make a key',
+  'settings.machines.keyCreated': 'Key made: {path}',
+  'settings.machines.keyIs': 'Your public key ({path}, {fingerprint}):',
+  'settings.machines.copyKey': 'Copy the key',
+  'settings.machines.step.login':
+    'Log in to the machine as you always do (with its password).',
+  'settings.machines.step.unix':
+    'On Linux or macOS, run this there: it adds the key to ~/.ssh/authorized_keys.',
+  'settings.machines.step.unixByHand':
+    'On Linux or macOS, add the key as one line at the end of ~/.ssh/authorized_keys (chmod 700 ~/.ssh, chmod 600 the file).',
+  'settings.machines.step.windows':
+    'On Windows (OpenSSH), the same file is %USERPROFILE%\\.ssh\\authorized_keys; for an administrator account it is C:\\ProgramData\\ssh\\administrators_authorized_keys.',
+  'settings.machines.step.again': 'Then press Try again.',
+  'settings.machines.tryAgain': 'Try again',
+  'settings.machines.error.bad_alias':
+    'Not an alias: use a Host of ~/.ssh/config or a host name (letters, digits, ., _, -), at most 64 characters.',
+  'settings.machines.error.bad_label':
+    'The name is 1 to 64 characters, without spaces around it.',
+  'settings.machines.error.no_pending':
+    'No machine is being added any more: start again.',
+  'settings.machines.error.no_login':
+    'Your ssh still cannot log in to that machine without a password.',
+  'settings.machines.error.no_host_key': 'The machine offered no host key.',
+  'settings.machines.error.not_found':
+    'That machine is not in the list any more.',
+  'settings.machines.error.old':
+    'This Termote is too old to add machines from the app. Update it first.',
+  'settings.group.logs': 'Logs',
+  'settings.logs.intro':
+    'The end of the logs of this Termote. They stay in the app unless you save them.',
+  'settings.logs.which': 'Which logs',
+  'settings.logs.server': 'Server',
+  'settings.logs.all': 'All',
+  'settings.logs.lines': 'Lines',
+  'settings.logs.lastLines': 'Last {n} lines',
+  'settings.logs.follow': 'Follow',
+  'settings.logs.text': 'Logs',
+  'settings.logs.empty': 'The logs are empty.',
+  'settings.logs.cut': 'Only their end is shown.',
+  'settings.logs.refresh': 'Read again',
+  'settings.logs.save': 'Save as a file',
+  'settings.logs.saved': 'Logs saved.',
+  'settings.logs.saveFailed': 'The logs could not be saved.',
+  'settings.logs.clean': 'Empty the logs',
+  'settings.logs.cleaned': 'Logs emptied.',
+  'settings.logs.old':
+    'This Termote is too old to empty its logs from the app. Update it first.',
+  'settings.group.skills': 'Skills',
+  'settings.skills.intro':
+    'The orchestrator skill Termote carries lets Claude Code and Codex follow and drive the agents in your other panes. It goes only into a folder of its own; removing it removes nothing else.',
+  'settings.skills.installed': 'Installed · v{version}',
+  'settings.skills.outdated': 'Installed, an older version · v{version}',
+  'settings.skills.notInstalled': 'Not installed',
+  'settings.skills.notConfigured':
+    'Not set up on this computer: install the agent first.',
+  'settings.skills.foreign':
+    'A skill of that name Termote did not write is there: Termote leaves it alone.',
+  'settings.skills.plugin':
+    'The Termote plugin, which carries the same skill, is installed too.',
+  'settings.skills.install': 'Install',
+  'settings.skills.installFor': 'Install for {name}',
+  'settings.skills.update': 'Update',
+  'settings.skills.uninstall': 'Remove',
+  'settings.skills.uninstallFor': 'Remove for {name}',
+  'settings.skills.old':
+    'This Termote is too old to install its skill from the app. Update it first.',
 } as const

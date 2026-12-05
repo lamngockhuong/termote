@@ -132,6 +132,18 @@ func TestCLIContract(t *testing.T) {
 	check(phonePairArgs(PhonePairRequest{Role: "view", Name: "Phone", Expires: "30d"}))
 	check([]string{"show-password", "--json"})
 	check([]string{"update", "--check", "--json"})
+	check([]string{"machine", "status", "--json"})
+	check([]string{"machine", "add", "box", "--scan-host-key", "--json"})
+	q := MachineQuestion{Flag: "allow-install", Value: "2.0.0"}
+	check([]string{"machine", "add", "box", "--label=Box", "--host-key=SHA256:x", "--dry-run", "--json", q.arg(),
+		MachineQuestion{Flag: "allow-key"}.arg(), MachineQuestion{Flag: "allow-update", Value: "2.0.0"}.arg()})
+	check([]string{"machine", "remove", "0123456789abcdef", "--yes"})
+	check([]string{"machine", "remove", "0123456789abcdef", "--keep-remote-key"})
+	check([]string{"machine", "user-key", "--json", "--create"})
+	check([]string{"logs", "server", "--lines=200", "--max-bytes=1"})
+	check([]string{"logs", "clean", "--json"})
+	check([]string{"skills", "status", "--json"})
+	check([]string{"skills", "install", "--agent=claude"})
 	every := StartChange{
 		Port: ptr(1), Web: ptr(false), LAN: ptr(true), NoAuth: ptr(true), Mux: ptr("hc"), Tailscale: ptr(""), Cloudflare: ptr(""),
 		ProxyClientHeader: ptr(""), AllowHerdrNoAuth: ptr(true), AllowHcNoAuth: ptr(true), User: ptr("u"),

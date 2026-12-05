@@ -98,7 +98,7 @@ export function phoneProblem(e: PhoneError, t: Translate<MessageKey>): string {
 
 type Notice = { tone: 'status' | 'alert'; text: string } | null
 
-function CopyButton({ text, label }: { text: string; label: string }) {
+export function CopyButton({ text, label }: { text: string; label: string }) {
   const { t } = useT()
   const [copied, setCopied] = useState(false)
   return (

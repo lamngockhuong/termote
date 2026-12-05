@@ -12,3 +12,11 @@ show-password --json
 update --check --json
 start --dry-run --json --port --web --lan --no-auth --mux --tailscale --no-tailscale --cloudflare --no-cloudflare --proxy-client-header --no-proxy-client-header --allow-herdr-no-auth --allow-hc-no-auth --user --allow-host --remove-host --allow-path --remove-path --allow-local-user --remove-local-user --fresh
 restart --dry-run --json --port --web --lan --no-auth --mux --tailscale --no-tailscale --cloudflare --no-cloudflare --proxy-client-header --no-proxy-client-header --allow-herdr-no-auth --allow-hc-no-auth --user --allow-host --remove-host --allow-path --remove-path --allow-local-user --remove-local-user --fresh
+machine status --json
+machine add --scan-host-key --json --host-key --dry-run --label --allow-key --allow-install --allow-update
+machine remove --yes --keep-remote-key
+machine user-key --json --create
+logs server all --lines --max-bytes
+logs clean --json
+skills status --json
+skills install uninstall --agent

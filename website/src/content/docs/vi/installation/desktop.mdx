@@ -229,6 +229,44 @@ mạng, và tường lửa của máy tính có thể hỏi quyền hoặc chặ
 Trong **Settings → Devices**, mã tạo trong ứng dụng hiện nút **Open on your phone** thay cho link: ứng dụng gọi
 Termote bằng một tên mà thiết bị khác không mở được.
 
+## Máy, log và skill
+
+**Settings** còn ba nhóm chỉ có trong ứng dụng, nhóm nào cũng chạy bằng chính CLI của target.
+
+**Machines** liệt kê các [máy](/vi/usage/machines/) mà Termote này kết nối tới cùng trạng thái của chúng, và cho
+thêm hoặc gỡ máy. **Add a machine** nhận một `Host` trong `~/.ssh/config` hoặc tên máy, rồi đi từng bước; bước
+nào cũng có hộp thoại riêng của ứng dụng mà trang web không trả lời thay được:
+
+1. **Connect**: chưa có gì ra mạng cho tới khi bạn đồng ý. Chính ssh của bạn (theo config của bạn, kể cả máy
+   trung gian) đọc host key máy đó đưa ra, không đăng nhập (`termote machine add <alias> --scan-host-key --json`).
+2. **Host key**: hộp thoại hiện dấu vân tay của khoá. Nếu ssh của bạn chưa tin khoá này, hãy so nó với khoá
+   thật của máy (chạy `ssh-keygen -lf` với file `/etc/ssh/ssh_host_*_key.pub` tương ứng trên máy đó). Từ đó
+   Termote chỉ tin đúng khoá này cho máy: máy nào đưa khoá khác sẽ bị từ chối.
+3. **Kiểm tra**: ssh của bạn đăng nhập bằng khoá của bạn và hỏi Termote trên máy đó nằm ở đâu (`--dry-run
+   --json`). Mục này hiện kết quả và các câu sẽ hỏi khi thêm.
+4. **Add it**: mỗi câu (cài Termote lên đó, cập nhật nó, đặt khoá của Termote lên đó) có hộp thoại riêng, và chỉ
+   câu nào bạn đồng ý mới được làm. Nếu máy đã đổi từ lúc kiểm tra, lệnh thêm dừng lại và bảo bạn kiểm tra lại.
+
+Với máy chỉ cho đăng nhập bằng mật khẩu, ứng dụng không bao giờ nhập mật khẩu SSH. **Show my public key** hiện
+khoá của chính bạn (`termote machine user-key --json`), kèm lệnh thêm khoá vào `~/.ssh/authorized_keys` trên máy
+đó (với OpenSSH trên Windows là `%USERPROFILE%\.ssh\authorized_keys`, hoặc
+`C:\ProgramData\ssh\administrators_authorized_keys` cho tài khoản quản trị). Đăng nhập vào máy đó bằng mật khẩu
+như mọi khi, thêm khoá, rồi bấm **Try again**. Nếu chưa có khoá, **Make a key** tạo `~/.ssh/id_ed25519` sau một
+hộp thoại: khoá này không có cụm mật khẩu bảo vệ, nên muốn có thì bạn tự tạo bằng `ssh-keygen`. Máy Windows
+(`--remote-exe`, `--print-key`) vẫn phải thêm trong terminal.
+
+**Remove** hỏi có gỡ luôn khoá của Termote trên máy đó không (`termote machine remove --yes`) hay để nguyên
+(`--keep-remote-key`). Sidebar cập nhật ngay.
+
+**Logs** hiện phần cuối log của server (hoặc mọi log), từ 200 tới 2000 dòng, mỗi file tối đa 256 KB. **Follow**
+đọc lại mỗi 3 giây khi cửa sổ đang hiện, và thưa dần (tới 15 giây) khi không có gì mới. **Save as a file** dùng
+hộp thoại lưu file; **Empty the logs** hỏi trước rồi làm trống log (`termote logs clean`), server vẫn tiếp tục ghi
+vào đó. Log chỉ ở trong ứng dụng, trừ khi bạn lưu ra file.
+
+**Skills** cài, cập nhật hoặc gỡ [skill điều phối](/vi/usage/orchestrator/) cho Claude Code và Codex (`termote
+skills install --agent=claude`, ...). Agent chưa được cài trên máy thì không cài được skill, và thư mục cùng tên
+skill mà Termote không tạo ra sẽ được để nguyên.
+
 ## Menu Termote
 
 Menu **Termote** chứa Target, Web access, phiên bản của server, Reload và Quit.

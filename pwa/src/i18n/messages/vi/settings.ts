@@ -793,4 +793,102 @@ export default {
   'settings.diff.skip.invalid': 'Bỏ qua: giá trị không hợp lệ',
   'settings.diff.skip.device': 'Bỏ qua: không dùng được trên thiết bị này',
   'settings.diff.skip.deviceOnly': 'Bỏ qua: chỉ đặt trên từng thiết bị',
+  // Cài đặt > Máy, Log và Skill (components/machines-section.tsx,
+  // logs-section.tsx, skills-section.tsx), chỉ trong app desktop
+  'settings.tools.error.unreachable': 'App không kết nối được tới Termote này.',
+  'settings.group.machines': 'Máy',
+  'settings.machines.intro':
+    'Các máy khác mà Termote này nối tới qua SSH, hiện trong thanh bên. Thêm máy sẽ chạy chính ssh của bạn (theo ~/.ssh/config, kể cả jump host); app hỏi trước khi kết nối, cho xem host key máy đưa ra, và hỏi lại trước khi cài gì lên đó.',
+  'settings.machines.none': 'Chưa có máy nào.',
+  'settings.machines.remove': 'Xoá',
+  'settings.machines.removeNamed': 'Xoá {name}',
+  'settings.machines.removed': 'Đã xoá {name}, cùng khoá của Termote trên đó.',
+  'settings.machines.removedKeyKept':
+    'Đã xoá {name}. Khoá của Termote vẫn nằm trên máy đó.',
+  'settings.machines.add': 'Thêm máy',
+  'settings.machines.alias': 'Alias SSH hoặc tên máy',
+  'settings.machines.aliasPlaceholder': 'pi',
+  'settings.machines.aliasHint':
+    'Một Host trong ~/.ssh/config, hoặc tên máy: chữ, số, dấu chấm, gạch ngang và gạch dưới.',
+  'settings.machines.connect': 'Kết nối',
+  'settings.machines.pending':
+    'Đang thêm dở {alias}: làm tiếp từ bước kiểm tra, hoặc huỷ.',
+  'settings.machines.continue': 'Làm tiếp',
+  'settings.machines.checked': 'Đã kiểm tra {alias}.',
+  'settings.machines.found': 'Trên đó đang chạy Termote {version}.',
+  'settings.machines.notFound': 'Máy đó chưa có Termote.',
+  'settings.machines.questions':
+    'Khi thêm, app sẽ hỏi từng câu dưới đây trong hộp thoại riêng:',
+  'settings.machines.label': 'Tên hiện trong thanh bên (không bắt buộc)',
+  'settings.machines.addIt': 'Thêm',
+  'settings.machines.added': 'Đã thêm {name}: máy hiện trong thanh bên.',
+  'settings.machines.noLogin':
+    'ssh của bạn chưa đăng nhập được vào máy đó mà không cần mật khẩu. App không bao giờ nhập mật khẩu SSH: hãy đặt public key của bạn lên máy đó rồi thử lại.',
+  'settings.machines.showKey': 'Xem public key của tôi',
+  'settings.machines.noKey':
+    'Bạn chưa có khoá SSH. App có thể tạo một khoá (ed25519) trong ~/.ssh, sau khi hỏi bạn.',
+  'settings.machines.makeKey': 'Tạo khoá',
+  'settings.machines.keyCreated': 'Đã tạo khoá: {path}',
+  'settings.machines.keyIs': 'Public key của bạn ({path}, {fingerprint}):',
+  'settings.machines.copyKey': 'Sao chép khoá',
+  'settings.machines.step.login':
+    'Đăng nhập vào máy đó như mọi khi (bằng mật khẩu của nó).',
+  'settings.machines.step.unix':
+    'Trên Linux hay macOS, chạy lệnh này ở đó: lệnh thêm khoá vào ~/.ssh/authorized_keys.',
+  'settings.machines.step.unixByHand':
+    'Trên Linux hay macOS, thêm khoá thành một dòng ở cuối ~/.ssh/authorized_keys (chmod 700 ~/.ssh, chmod 600 cho file).',
+  'settings.machines.step.windows':
+    'Trên Windows (OpenSSH), file tương ứng là %USERPROFILE%\\.ssh\\authorized_keys; với tài khoản quản trị thì là C:\\ProgramData\\ssh\\administrators_authorized_keys.',
+  'settings.machines.step.again': 'Rồi bấm Thử lại.',
+  'settings.machines.tryAgain': 'Thử lại',
+  'settings.machines.error.bad_alias':
+    'Alias không hợp lệ: dùng một Host trong ~/.ssh/config hoặc tên máy (chữ, số, ., _, -), tối đa 64 ký tự.',
+  'settings.machines.error.bad_label':
+    'Tên dài từ 1 đến 64 ký tự, không có khoảng trắng ở hai đầu.',
+  'settings.machines.error.no_pending':
+    'Không còn máy nào đang được thêm: hãy làm lại từ đầu.',
+  'settings.machines.error.no_login':
+    'ssh của bạn vẫn chưa đăng nhập được vào máy đó mà không cần mật khẩu.',
+  'settings.machines.error.no_host_key': 'Máy đó không đưa ra host key nào.',
+  'settings.machines.error.not_found': 'Máy đó không còn trong danh sách.',
+  'settings.machines.error.old':
+    'Termote này quá cũ để thêm máy từ app. Hãy cập nhật nó trước.',
+  'settings.group.logs': 'Log',
+  'settings.logs.intro':
+    'Phần cuối log của Termote này. Log chỉ ở trong app, trừ khi bạn lưu ra file.',
+  'settings.logs.which': 'Log nào',
+  'settings.logs.server': 'Server',
+  'settings.logs.all': 'Tất cả',
+  'settings.logs.lines': 'Số dòng',
+  'settings.logs.lastLines': '{n} dòng cuối',
+  'settings.logs.follow': 'Theo dõi',
+  'settings.logs.text': 'Log',
+  'settings.logs.empty': 'Log đang trống.',
+  'settings.logs.cut': 'Chỉ hiện phần cuối.',
+  'settings.logs.refresh': 'Đọc lại',
+  'settings.logs.save': 'Lưu thành file',
+  'settings.logs.saved': 'Đã lưu log.',
+  'settings.logs.saveFailed': 'Không lưu được log.',
+  'settings.logs.clean': 'Làm trống log',
+  'settings.logs.cleaned': 'Đã làm trống log.',
+  'settings.logs.old':
+    'Termote này quá cũ để làm trống log từ app. Hãy cập nhật nó trước.',
+  'settings.group.skills': 'Skill',
+  'settings.skills.intro':
+    'Skill điều phối đi kèm Termote giúp Claude Code và Codex theo dõi và điều khiển các agent trong những pane khác. Skill chỉ nằm trong thư mục riêng của nó; gỡ skill không xoá gì khác.',
+  'settings.skills.installed': 'Đã cài · v{version}',
+  'settings.skills.outdated': 'Đã cài, bản cũ hơn · v{version}',
+  'settings.skills.notInstalled': 'Chưa cài',
+  'settings.skills.notConfigured': 'Chưa có trên máy này: hãy cài agent trước.',
+  'settings.skills.foreign':
+    'Ở đó đã có một skill cùng tên không do Termote tạo: Termote để nguyên nó.',
+  'settings.skills.plugin':
+    'Plugin Termote, mang cùng skill này, cũng đã được cài.',
+  'settings.skills.install': 'Cài',
+  'settings.skills.installFor': 'Cài cho {name}',
+  'settings.skills.update': 'Cập nhật',
+  'settings.skills.uninstall': 'Gỡ',
+  'settings.skills.uninstallFor': 'Gỡ cho {name}',
+  'settings.skills.old':
+    'Termote này quá cũ để cài skill từ app. Hãy cập nhật nó trước.',
 } satisfies Translation<typeof en>

@@ -8,6 +8,7 @@ vi.mock('./use-mux-api', async (orig) => ({
   fetchMachines: () => mockFetch(),
 }))
 
+import { machinesChanged } from '../utils/desktop-tools'
 import { MACHINES_IDLE_POLL, MACHINES_POLL, useMachines } from './use-machines'
 import { RequestError } from './use-mux-api'
 
@@ -123,5 +124,14 @@ describe('useMachines', () => {
       document.dispatchEvent(new Event('visibilitychange'))
     })
     expect(mockFetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('reads at once when Settings added or removed a machine', async () => {
+    mockFetch.mockResolvedValue([])
+    renderHook(() => useMachines())
+    await act(async () => {})
+    expect(mockFetch).toHaveBeenCalledTimes(1)
+    await act(async () => machinesChanged())
+    expect(mockFetch).toHaveBeenCalledTimes(2)
   })
 })
