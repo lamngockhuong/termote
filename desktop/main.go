@@ -122,6 +122,10 @@ type desktop struct {
 	startOpts *core.StartOptions
 	// phone opens it on a phone: addresses, pairing codes, the password.
 	phone *core.Phone
+	// machines, logs and skills: its machines, logs and skill (tools.go).
+	machines *core.Machines
+	logs     *core.Logs
+	skills   *core.Skills
 	// installs installs Termote on a target that has none.
 	installs *core.Installs
 	// self and installer update the app itself; confirm tells an update
@@ -172,6 +176,8 @@ func (d *desktop) run(files fs.FS) {
 	d.proxy.StartOptions = &core.StartOptionsAPI{Read: d.readStartOptions, Preview: d.previewStartOptions, Apply: d.applyStartOptions}
 	d.phone = core.NewPhone()
 	d.proxy.Phone = &core.PhoneAPI{Addresses: d.phoneAddresses, Pair: d.phonePair, Password: d.phonePassword}
+	d.machines, d.logs, d.skills = core.NewMachines(), core.NewLogs(), core.NewSkills()
+	d.proxy.Tools = d.toolsAPI()
 	d.installs = core.NewInstalls()
 	d.proxy.StartInstall, d.proxy.InstallStatus = d.startInstallFromPage, d.installStatus
 	d.proxy.Retry = func(*http.Request) error {

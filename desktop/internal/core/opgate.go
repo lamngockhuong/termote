@@ -9,8 +9,11 @@ import (
 // The operation gate keeps the app's operations on one target's server
 // apart: turning web access on or off, the update of its Termote (the app's
 // Updater, and the update of the app that goes with it), starting,
-// stopping or restarting it, changing its start options. Each restarts or replaces the server, so two
-// at once would undo each other (a restart under an update's rollback). One
+// stopping or restarting it, changing its start options, adding or
+// removing a machine, emptying its logs, installing its skill. Most restart
+// or replace the server, so two at once would undo each other (a restart
+// under an update's rollback); the others run its CLI against files the
+// server, an update or another of them changes too. One
 // kind of operation holds a target at a time: a second kind is refused with
 // ErrBusy (the page reads it as {"code":"busy"}). Holds of the same kind
 // may overlap, because each kind keeps its own one-at-a-time rule (the
@@ -27,6 +30,12 @@ const (
 	OpInstall = "install"
 	// OpOptions: changing the target's start options (a restart).
 	OpOptions = "options"
+	// OpMachines: adding or removing one of the target's machines.
+	OpMachines = "machines"
+	// OpLogs: emptying the target's logs.
+	OpLogs = "logs"
+	// OpSkills: installing or removing the target's skill.
+	OpSkills = "skills"
 )
 
 // ErrBusy is an operation refused because another kind holds the target.
