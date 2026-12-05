@@ -410,6 +410,10 @@ export const TerminalView = forwardRef<TerminalHandle, Props>(
     const drawnStreamRef = useRef<string | null>(null)
     // That first output starts with a reset of the screen
     const pendingResetRef = useRef(false)
+    // A fixed grid was laid out: the first output parsed after it scrolls
+    // the cursor's row into view again (the size frame comes before the
+    // redraw at that size, so the cursor is not known when it is laid out)
+    const cursorScrollRef = useRef(false)
     // The output held meanwhile (REDRAW_HOLD_MS), and its timer
     const heldRef = useRef<Uint8Array[]>([])
     const heldTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(
@@ -514,6 +518,36 @@ export const TerminalView = forwardRef<TerminalHandle, Props>(
       }
     }, [backendScrolls, scrollHistory])
 
+    // Keeps the cursor's row, where the prompt is, at the bottom of the view
+    // while a fixed grid is taller than it: the bottom rows of a full
+    // screen, the top of one whose shell has written only a few lines (a
+    // 200x120 terminal no viewer sized). The scroll clamps to 0 when it fits.
+    const scrollToCursor = useCallback(() => {
+      const term = termRef.current
+      const el = scrollerRef.current
+      const fixed = serverSizeRef.current
+      if (!term || !el || !fixed) return
+      const below = term.buffer.active.cursorY + 1
+      el.scrollTop = Math.max(
+        0,
+        (el.scrollHeight * below) / fixed.rows - el.clientHeight,
+      )
+    }, [])
+
+    // Writes output, scrolling to the cursor once it is parsed when a
+    // fixed grid was laid out since the last output
+    const writeOutput = useCallback(
+      (term: Terminal, data: Uint8Array) => {
+        if (!cursorScrollRef.current) {
+          term.write(data)
+          return
+        }
+        cursorScrollRef.current = false
+        term.write(data, scrollToCursor)
+      },
+      [scrollToCursor],
+    )
+
     const layout = useCallback(() => {
       const term = termRef.current
       const fit = fitRef.current
@@ -551,13 +585,11 @@ export const TerminalView = forwardRef<TerminalHandle, Props>(
       }
       term.resize(fixed.cols, fixed.rows)
       // A grid still taller than the view (the font is at its minimum, e.g.
-      // with the keyboard open) keeps its bottom rows, where the prompt is,
-      // in view; the scroll clamps to 0 when the grid fits.
-      requestAnimationFrame(() => {
-        const el = scrollerRef.current
-        if (el) el.scrollTop = el.scrollHeight
-      })
-    }, [])
+      // with the keyboard open) keeps the cursor's row in view: now, with
+      // the screen shown, and again once the next output is parsed.
+      cursorScrollRef.current = true
+      requestAnimationFrame(scrollToCursor)
+    }, [scrollToCursor])
 
     // Drops what is held for the stream that showed last
     const dropHeld = useCallback(() => {
@@ -576,9 +608,9 @@ export const TerminalView = forwardRef<TerminalHandle, Props>(
         const held = heldRef.current
         dropHeld()
         term.write('\x1bc')
-        for (const data of held) term.write(data)
+        for (const data of held) writeOutput(term, data)
       },
-      [dropHeld],
+      [dropHeld, writeOutput],
     )
 
     const onControl = useCallback(
@@ -674,7 +706,7 @@ export const TerminalView = forwardRef<TerminalHandle, Props>(
           heldRef.current.push(data)
           return
         }
-        term.write(data)
+        writeOutput(term, data)
       },
       onControl,
       onOpen: () => {
