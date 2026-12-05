@@ -108,3 +108,21 @@ func TestShortcutsTakeShift(t *testing.T) {
 		}
 	}
 }
+
+// Only a release build's stamp names a version; any other build is dev.
+func TestVersionOf(t *testing.T) {
+	for stamp, want := range map[string]string{
+		"":                                    "dev",
+		"termote-desktop-version=2.40.0":      "2.40.0",
+		"termote-desktop-version=2.41.0-rc.1": "2.41.0-rc.1",
+		"termote-desktop-version=":            "dev",
+		"2.40.0":                              "dev",
+	} {
+		if got := versionOf(stamp); got != want {
+			t.Errorf("versionOf(%q) = %q, want %q", stamp, got, want)
+		}
+	}
+	if appVersion != "dev" {
+		t.Fatalf("a test build is %q", appVersion)
+	}
+}

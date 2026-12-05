@@ -1,7 +1,11 @@
-import { Check, Copy, Play, RefreshCw } from 'lucide-react'
+import { Check, Copy, Download, Play, RefreshCw } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { InstallKind } from '../hooks/use-mux-api'
-import { availableUpdate, useUpdateCheck } from '../hooks/use-update-check'
+import {
+  availableUpdate,
+  compareVersions,
+  useUpdateCheck,
+} from '../hooks/use-update-check'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import { APP_INFO } from '../utils/app-info'
@@ -40,6 +44,9 @@ const UPDATE_HOW: Record<InstallKind, { where: MessageKey; command?: string }> =
     },
   }
 
+// A release's page, for the desktop app that cannot update itself
+const RELEASES = 'https://github.com/lamngockhuong/termote/releases/tag/v'
+
 interface Props {
   // What the server reported; null until its health was read
   server: ServerInfo | null
@@ -55,6 +62,9 @@ interface Props {
   // onRunUpdate asks the desktop app to update its Termote (its native
   // dialog first) rather than opening a tab
   runInApp?: boolean
+  // Asks the desktop app to update itself to the server's version (its
+  // native dialog first); settles with why it was refused
+  onUpdateApp?: () => Promise<string | undefined>
   // The terminal backend's block (a full client of a server that reads its
   // backend's install); onRun runs its update in a new tab, where a tab can
   // run tasks
@@ -68,10 +78,11 @@ export function UpdatesSection({
   onReload,
   onRunUpdate,
   runInApp = false,
+  onUpdateApp,
   backend,
 }: Props) {
   const { t } = useT()
-  const { latest, checking, failed, tooOld, check } = useUpdateCheck()
+  const { latest, checking, failed, tooOld, app, check } = useUpdateCheck()
   const [copied, setCopied] = useState(false)
   const [starting, setStarting] = useState(false)
   const [runError, setRunError] = useState('')
@@ -123,6 +134,17 @@ export function UpdatesSection({
   // A Termote too old for the desktop app's check is still updated: the
   // update itself says when it is already on the newest release
   const showHow = hasUpdate || tooOld
+  // The desktop app is a release older than its server, which is on the
+  // newest release: the app alone follows (with an update of the server,
+  // the server's button updates both)
+  const desktopApp = isDesktop() ? app : null
+  const appOlder =
+    !!desktopApp &&
+    !!server &&
+    desktopApp.version !== 'dev' &&
+    compareVersions(desktopApp.version, server.version) < 0 &&
+    !showHow
+  const withApp = runInApp && !!desktopApp?.canUpdate
 
   let status: string
   if (failed)
@@ -140,7 +162,12 @@ export function UpdatesSection({
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <div className="min-w-0 flex-1 basis-40">
           <p className="m-0 text-[15px] text-fg ui-terminal:font-label ui-terminal:text-[13px]">
-            {t('settings.updates.running', { version: running })}
+            {desktopApp
+              ? t('settings.updates.versions', {
+                  app: desktopApp.version,
+                  server: running,
+                })
+              : t('settings.updates.running', { version: running })}
           </p>
           <p className="m-0 text-[12px] text-fg-muted">
             {latest
@@ -235,9 +262,11 @@ export function UpdatesSection({
                           : 'settings.updates.startingRun',
                       )
                     : t(
-                        runInApp
-                          ? 'settings.updates.runInApp'
-                          : 'settings.updates.runInTab',
+                        withApp
+                          ? 'settings.updates.runWithApp'
+                          : runInApp
+                            ? 'settings.updates.runInApp'
+                            : 'settings.updates.runInTab',
                       )}
                 </Button>
               )}
@@ -257,6 +286,51 @@ export function UpdatesSection({
             >
               {t('settings.updates.notes', { version: latest.version })}
             </a>
+          )}
+        </div>
+      )}
+
+      {appOlder && desktopApp && server && (
+        <div className="flex flex-col gap-2">
+          <p className="m-0 text-[13px] text-fg">
+            {t('settings.updates.appOlder', {
+              app: desktopApp.version,
+              server: server.version,
+            })}
+          </p>
+          {desktopApp.canUpdate && onUpdateApp ? (
+            <Button
+              variant="primary"
+              size="sm"
+              className="self-start"
+              disabled={starting}
+              onClick={() => void runUpdate(onUpdateApp)}
+            >
+              <Download size={16} aria-hidden="true" />
+              {starting
+                ? t('settings.updates.startingApp')
+                : t('settings.updates.updateApp', { version: server.version })}
+            </Button>
+          ) : (
+            <>
+              <p className="m-0 text-[12px] text-fg-muted">
+                {t('settings.updates.appManual')}
+                {desktopApp.reason ? ` ${desktopApp.reason}` : ''}
+              </p>
+              <a
+                href={RELEASES + server.version}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={`self-start text-[13px] text-accent hover:underline ${FOCUS_RING}`}
+              >
+                {t('settings.updates.notes', { version: server.version })}
+              </a>
+            </>
+          )}
+          {runError && (
+            <p role="alert" className="m-0 text-[13px] text-danger">
+              {runError}
+            </p>
           )}
         </div>
       )}

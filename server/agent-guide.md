@@ -102,7 +102,9 @@ one of the shell that ran `start`, and the backend is not looked up again. With 
 exit with a "web off" message, and `termote pair` prints the code without a link.
 
 Desktop app: a separate download (`termote-desktop-<version>-<os>-<arch>` on the release page,
-listed in the signed `checksums.txt`), not installed by the installers or `termote update`. It runs
+listed in the signed `checksums.txt`), not installed by the installers or `termote update`; once it
+runs it offers to update itself with its server, after the user's click in its own dialog (never
+click it for them, nor replace its file by hand). It runs
 `termote desktop-link` itself and, on its first run, pairs itself as a full device by running the
 server's own CLI; after a sign-out the user presses "Pair automatically" in it (never pair it for them). It is not code signed, so let
 the user accept the macOS or Windows first-launch warning; never remove a quarantine flag for them.

@@ -368,6 +368,12 @@ export default {
   'settings.updates.runInApp': 'Cập nhật Termote',
   'settings.updates.startingApp': 'Đang hỏi app…',
   'settings.updates.appRefused': 'app desktop không bắt đầu được',
+  'settings.updates.versions': 'Ứng dụng v{app} · Server v{server}',
+  'settings.updates.runWithApp': 'Cập nhật Termote và ứng dụng',
+  'settings.updates.appOlder':
+    'Ứng dụng này (v{app}) cũ hơn Termote (v{server}).',
+  'settings.updates.updateApp': 'Cập nhật ứng dụng lên v{version}',
+  'settings.updates.appManual': 'Tải ứng dụng mới từ trang phát hành.',
   'settings.updates.runStarted':
     'Đang cập nhật trong tab {name}. Kết nối sẽ ngắt trong lúc server khởi động lại.',
   'settings.updates.runAlready': 'Đã có một lượt cập nhật đang chạy',

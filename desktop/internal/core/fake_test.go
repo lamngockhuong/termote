@@ -54,6 +54,15 @@ func runFakeLink(mode string) {
 		os.Exit(0)
 	case "quiet-fail":
 		os.Exit(3)
+	case "hold":
+		// A running copy of the app, whose file the update renames.
+		time.Sleep(30 * time.Second)
+		os.Exit(0)
+	case "self-app":
+		// A new copy of the app that comes up: its word, then it stays.
+		decide(os.Getenv("CORE_FAKE_APP_DIR"), os.Getenv(NonceEnv), resultOK)
+		time.Sleep(2 * time.Second)
+		os.Exit(0)
 	case "old", "old-newer":
 		// A Termote without desktop-link: its whole help on stdout (about
 		// 11 KB, more than a Windows pipe holds), then the refusal on

@@ -1,0 +1,218 @@
+package core
+
+import (
+	"context"
+	"crypto/ed25519"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+)
+
+// fakeRelease serves a release's assets over TLS, as GitHub's download
+// addresses do, signed with a test key.
+type fakeRelease struct {
+	srv   *httptest.Server
+	priv  ed25519.PrivateKey
+	mu    sync.Mutex
+	files map[string][]byte // "v2.40.0/checksums.txt" -> body
+	hits  map[string]int
+}
+
+func newFakeRelease(t *testing.T) *fakeRelease {
+	t.Helper()
+	r := &fakeRelease{priv: testReleaseKey(t), files: map[string][]byte{}, hits: map[string]int{}}
+	r.srv = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		p := strings.TrimPrefix(req.URL.Path, "/dl/")
+		r.mu.Lock()
+		r.hits[p]++
+		b, ok := r.files[p]
+		r.mu.Unlock()
+		if strings.HasPrefix(req.URL.Path, "/hop/") {
+			// /hop/<n>/<path>: n redirects before the asset.
+			var n int
+			var rest string
+			fmt.Sscanf(strings.TrimPrefix(req.URL.Path, "/hop/"), "%d", &n)
+			_, rest, _ = strings.Cut(strings.TrimPrefix(req.URL.Path, "/hop/"), "/")
+			if n > 0 {
+				http.Redirect(w, req, fmt.Sprintf("/hop/%d/%s", n-1, rest), http.StatusFound)
+				return
+			}
+			http.Redirect(w, req, "/dl/"+rest, http.StatusFound)
+			return
+		}
+		if strings.HasPrefix(req.URL.Path, "/plain/") {
+			http.Redirect(w, req, "http://"+req.Host+"/dl/"+strings.TrimPrefix(req.URL.Path, "/plain/"), http.StatusFound)
+			return
+		}
+		if !ok {
+			http.NotFound(w, req)
+			return
+		}
+		_, _ = w.Write(b)
+	}))
+	t.Cleanup(r.srv.Close)
+	return r
+}
+
+// fetcher reads this release from path ("/dl/" by default).
+func (r *fakeRelease) fetcher(path string) *releaseFetcher {
+	c := r.srv.Client()
+	c.CheckRedirect = httpsRedirect
+	return &releaseFetcher{client: c, base: r.srv.URL + path}
+}
+
+func (r *fakeRelease) put(name string, b []byte) {
+	r.mu.Lock()
+	r.files[name] = b
+	r.mu.Unlock()
+}
+
+// publish puts release v with files (name -> body), its checksums listing
+// them all and the signature.
+func (r *fakeRelease) publish(v string, files map[string][]byte) {
+	var listing strings.Builder
+	for name, b := range files {
+		sum := sha256.Sum256(b)
+		fmt.Fprintf(&listing, "%s  %s\n", hex.EncodeToString(sum[:]), name)
+		r.put("v"+v+"/"+name, b)
+	}
+	r.put("v"+v+"/"+checksumsName, []byte(listing.String()))
+	r.put("v"+v+"/"+checksumsSigName, ed25519.Sign(r.priv, []byte(listing.String())))
+}
+
+func TestSelfDownloadChecksums(t *testing.T) {
+	r := newFakeRelease(t)
+	r.publish("2.40.0", map[string][]byte{"a": []byte("x")})
+	f := r.fetcher("/dl/")
+	ctx := context.Background()
+	if l, err := f.Checksums(ctx, "2.40.0"); err != nil || checksumOf(l, "a") == "" {
+		t.Fatalf("%s %v", l, err)
+	}
+	// Through redirects on HTTPS, five requests at most (the server's
+	// rule): four redirects go, a fifth does not.
+	if _, err := r.fetcher("/hop/3/").Checksums(ctx, "2.40.0"); err != nil {
+		t.Fatalf("4 redirects: %v", err)
+	}
+	if _, err := r.fetcher("/hop/4/").Checksums(ctx, "2.40.0"); err == nil || !strings.Contains(err.Error(), "redirect refused") {
+		t.Fatalf("5 redirects: %v", err)
+	}
+	if _, err := r.fetcher("/plain/").Checksums(ctx, "2.40.0"); err == nil || !strings.Contains(err.Error(), "redirect refused") {
+		t.Fatalf("to HTTP: %v", err)
+	}
+	if _, err := (&releaseFetcher{client: http.DefaultClient, base: "http://127.0.0.1:1/"}).Checksums(ctx, "2.40.0"); err == nil || !strings.Contains(err.Error(), "not an HTTPS") {
+		t.Fatalf("HTTP base: %v", err)
+	}
+	// A bad signature, a missing one, an old or odd version.
+	r.put("v2.40.0/"+checksumsName, []byte("tampered"))
+	if _, err := f.Checksums(ctx, "2.40.0"); !errors.Is(err, errBadSignature) {
+		t.Fatalf("tampered: %v", err)
+	}
+	if _, err := f.Checksums(ctx, "2.41.0"); err == nil || !strings.Contains(err.Error(), "cannot download checksums.txt") {
+		t.Fatalf("missing: %v", err)
+	}
+	r.put("v2.42.0/"+checksumsName, []byte("x"))
+	if _, err := f.Checksums(ctx, "2.42.0"); err == nil || !strings.Contains(err.Error(), "checksums.txt.sig") {
+		t.Fatalf("no signature: %v", err)
+	}
+	r.put("v2.43.0/"+checksumsName, make([]byte, maxChecksumsSize+1))
+	if _, err := f.Checksums(ctx, "2.43.0"); err == nil || !strings.Contains(err.Error(), "larger than") {
+		t.Fatalf("too large: %v", err)
+	}
+	for _, v := range []string{"1.9.0", "2.40", "../2.40.0"} {
+		if _, err := f.Checksums(ctx, v); err == nil || !strings.Contains(err.Error(), "not a signed release") {
+			t.Fatalf("%s: %v", v, err)
+		}
+	}
+}
+
+func TestSelfDownloadPackage(t *testing.T) {
+	r := newFakeRelease(t)
+	body := []byte("the new app")
+	r.put("v2.40.0/pkg", body)
+	f := r.fetcher("/dl/")
+	sum := sha256.Sum256(body)
+	want := hex.EncodeToString(sum[:])
+	dir := t.TempDir()
+	ctx := context.Background()
+	dst := filepath.Join(dir, "pkg")
+	if err := f.Download(ctx, f.assetURL("2.40.0", "pkg"), dst, strings.ToUpper(want), 100); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(dst); string(b) != string(body) {
+		t.Fatalf("%q", b)
+	}
+	// Never over an existing file.
+	if err := f.Download(ctx, f.assetURL("2.40.0", "pkg"), dst, want, 100); err == nil {
+		t.Fatal("wrote over a file")
+	}
+	for _, c := range []struct {
+		name, want string
+		limit      int64
+		err        string
+	}{
+		{"bad", strings.Repeat("0", 64), 100, "sha256"},
+		{"big", want, 5, "larger than"},
+	} {
+		p := filepath.Join(dir, c.name)
+		if err := f.Download(ctx, f.assetURL("2.40.0", "pkg"), p, c.want, c.limit); err == nil || !strings.Contains(err.Error(), c.err) {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if _, err := os.Stat(p); !os.IsNotExist(err) {
+			t.Fatalf("%s left behind", c.name)
+		}
+	}
+	if err := f.Download(ctx, f.assetURL("2.40.0", "none"), filepath.Join(dir, "none"), want, 100); !errors.Is(err, errNotFound) {
+		t.Fatal(err)
+	}
+	if got, err := fileSHA256(dst); err != nil || got != want {
+		t.Fatal(got, err)
+	}
+	if _, err := fileSHA256(filepath.Join(dir, "missing")); err == nil {
+		t.Fatal("no error")
+	}
+}
+
+func TestPackageName(t *testing.T) {
+	for _, c := range [][4]string{
+		{"linux", "amd64", "2.40.0", "termote-desktop-2.40.0-linux-amd64.AppImage"},
+		{"windows", "arm64", "2.40.0-rc.1", "termote-desktop-2.40.0-rc.1-windows-arm64.zip"},
+		{"darwin", "arm64", "2.40.0", "termote-desktop-2.40.0-darwin-arm64.zip"},
+	} {
+		if got := packageName(c[0], c[1], c[2]); got != c[3] {
+			t.Errorf("%v: %s", c, got)
+		}
+	}
+	// The names the packaging script gives.
+	b, err := os.ReadFile(filepath.Join("..", "..", "..", "scripts", "package-desktop.sh"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range []string{`name="termote-desktop-$VERSION-$GOOS_T-$GOARCH_T"`, `file="$name.AppImage"`, `file="$name.zip"`, `"$TMP/$name/termote-desktop.exe"`} {
+		if !strings.Contains(string(b), s) {
+			t.Errorf("package-desktop.sh has no %s", s)
+		}
+	}
+}
+
+// Any answer but 200 is refused; 404 is told apart.
+func TestSelfDownloadStatus(t *testing.T) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "down", http.StatusBadGateway)
+	}))
+	defer srv.Close()
+	f := &releaseFetcher{client: srv.Client(), base: srv.URL + "/"}
+	if _, err := f.Checksums(context.Background(), "2.40.0"); err == nil || !strings.Contains(err.Error(), "answered 502") {
+		t.Fatal(err)
+	}
+	if _, err := f.get(context.Background(), "https://bad host/"); err == nil {
+		t.Fatal("bad URL")
+	}
+}

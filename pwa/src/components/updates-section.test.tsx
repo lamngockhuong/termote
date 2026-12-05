@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { InstallKind } from '../hooks/use-mux-api'
-import type { LatestRelease } from '../hooks/use-update-check'
+import type { DesktopApp, LatestRelease } from '../hooks/use-update-check'
 import { UpdatesSection } from './updates-section'
 
 const mockCheck = vi.fn()
@@ -10,6 +10,7 @@ let mockState: {
   checking: boolean
   failed: boolean
   tooOld: boolean
+  app?: DesktopApp | null
 }
 
 vi.mock('../hooks/use-update-check', async (importOriginal) => {
@@ -272,6 +273,96 @@ describe('UpdatesSection', () => {
     expect(screen.getByRole('status')).toHaveTextContent(
       'Could not reach GitHub to check for updates.',
     )
+  })
+
+  describe('in the desktop app', () => {
+    beforeEach(() => vi.stubEnv('MODE', 'desktop'))
+    afterEach(() => vi.unstubAllEnvs())
+
+    it('names both versions', () => {
+      mockState.app = { version: '1.13.0', canUpdate: true }
+      mockState.latest = { ...LATEST, version: '1.13.0' }
+      renderSection()
+      expect(
+        screen.getByText('App v1.13.0 · Server v1.13.0'),
+      ).toBeInTheDocument()
+      expect(screen.queryByText(/older than Termote/)).not.toBeInTheDocument()
+    })
+
+    // The server's button updates the app with it
+    it('names the update of both', () => {
+      mockState.app = { version: '1.13.0', canUpdate: true }
+      mockState.latest = LATEST
+      renderSection({
+        onRunUpdate: vi.fn(async () => undefined),
+        runInApp: true,
+      })
+      expect(
+        screen.getByRole('button', { name: /Update Termote and the app/ }),
+      ).toBeInTheDocument()
+      expect(screen.queryByText(/older than Termote/)).not.toBeInTheDocument()
+    })
+
+    // The server is on the newest release: the app alone follows it
+    it('offers the app alone when it is older than the server', async () => {
+      mockState.app = { version: '1.12.0', canUpdate: true }
+      mockState.latest = { ...LATEST, version: '1.13.0' }
+      const onUpdateApp = vi
+        .fn<() => Promise<string | undefined>>()
+        .mockResolvedValue('Could not start the update: no')
+      renderSection({ onUpdateApp })
+      expect(
+        screen.getByText('This app (v1.12.0) is older than Termote (v1.13.0).'),
+      ).toBeInTheDocument()
+      await act(async () =>
+        fireEvent.click(
+          screen.getByRole('button', { name: /Update the app to v1.13.0/ }),
+        ),
+      )
+      expect(onUpdateApp).toHaveBeenCalledTimes(1)
+      expect(screen.getByRole('alert')).toHaveTextContent('no')
+    })
+
+    it('links the release when the app cannot update itself', () => {
+      mockState.app = {
+        version: '1.12.0',
+        canUpdate: false,
+        reason: 'Not from its AppImage.',
+      }
+      mockState.latest = { ...LATEST, version: '1.13.0' }
+      renderSection({ onUpdateApp: vi.fn(async () => undefined) })
+      expect(
+        screen.queryByRole('button', { name: /Update the app/ }),
+      ).not.toBeInTheDocument()
+      expect(
+        screen.getByText(
+          'Download the new app from its release page. Not from its AppImage.',
+        ),
+      ).toBeInTheDocument()
+      expect(
+        screen.getByRole('link', { name: 'Release notes for v1.13.0' }),
+      ).toHaveAttribute(
+        'href',
+        'https://github.com/lamngockhuong/termote/releases/tag/v1.13.0',
+      )
+    })
+
+    it('names no reason the app did not give', () => {
+      mockState.app = { version: '1.12.0', canUpdate: false }
+      mockState.latest = { ...LATEST, version: '1.13.0' }
+      renderSection()
+      expect(
+        screen.getByText('Download the new app from its release page.'),
+      ).toBeInTheDocument()
+    })
+
+    it('says nothing of a build from source', () => {
+      mockState.app = { version: 'dev', canUpdate: false }
+      mockState.latest = { ...LATEST, version: '1.13.0' }
+      renderSection()
+      expect(screen.getByText('App vdev · Server v1.13.0')).toBeInTheDocument()
+      expect(screen.queryByText(/older than Termote/)).not.toBeInTheDocument()
+    })
   })
 
   it('says the desktop app could not check', () => {

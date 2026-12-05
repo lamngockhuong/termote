@@ -26,7 +26,8 @@ Mỗi bản phát hành có ứng dụng trong danh sách file, mỗi hệ đi�
 | Windows      | `termote-desktop-<version>-windows-amd64.zip` (hoặc `arm64`)                                |
 
 Tải từ [trang các bản phát hành](https://github.com/lamngockhuong/termote/releases). Bộ cài và `termote update` không
-bao giờ cài hay cập nhật ứng dụng: muốn bản mới thì tải lại ở bản phát hành bạn chọn.
+bao giờ cài ứng dụng. Khi đã chạy, ứng dụng có thể tự cập nhật cùng server (xem
+[Cập nhật Termote](#cập-nhật-termote)); ở nơi nó không tự cập nhật được, hãy tải bản mới từ cùng trang đó.
 
 Cạnh mỗi file có một file `.sha256`, và file đó cũng nằm trong `checksums.txt` đã ký của bản phát hành. Hãy
 kiểm tra trước khi mở:
@@ -173,6 +174,33 @@ Termote 2.38.x không kiểm tra được từ ứng dụng: Settings báo đi�
 báo nếu đã là bản mới nhất. Khi server mới hơn ứng dụng quá nhiều, ứng dụng hiện một trang nhắc bạn cập nhật chính
 ứng dụng.
 
+### Tự cập nhật ứng dụng
+
+Settings → Updates hiện phiên bản của ứng dụng bên cạnh phiên bản của server. Khi một trong hai đã cũ, nút cập nhật
+hỏi bạn trong một hộp thoại duy nhất:
+
+- **Update server and app**: server cập nhật trước (trong một tab mới, hoặc do ứng dụng chạy), sau đó ứng dụng lên
+  đúng phiên bản server đang chạy. Server cài bằng Homebrew thì cập nhật qua brew, và ứng dụng chờ nó xong.
+- **App only**: chỉ có khi server đã chạy bản phát hành mới hơn ứng dụng.
+- **Cancel**: không có gì thay đổi.
+
+Ứng dụng tải bản mới từ trang phát hành, kiểm tra chữ ký của `checksums.txt` và sha256 của file, rồi đóng các cửa
+sổ và mở lại bằng bản mới. Hãy đóng các cửa sổ khác của ứng dụng trước: nếu còn một bản khác của ứng dụng đang
+chạy, lần cập nhật dừng lại và báo cho bạn. Cài đặt, các đích và phiên đăng nhập được giữ nguyên. Ứng dụng không
+bao giờ lùi về bản cũ hơn, không vượt qua phiên bản của server, và không nhận bản phát hành chưa ký. Nếu bản mới
+không khởi động được trong vòng ba phút, bản cũ tự đặt mình về chỗ cũ.
+
+Ứng dụng chỉ tự cập nhật khi thay được chính file của nó:
+
+- **Linux**: file AppImage, chạy đúng dạng AppImage (không giải nén ra, không phải gói của bản phân phối).
+- **Windows**: `termote-desktop.exe` giữ nguyên tên đó, nằm trong thư mục bạn ghi được (không phải Program Files),
+  và Smart App Control đang tắt.
+- **macOS**: chưa có; ứng dụng báo có bản mới để bạn tự tải.
+
+Ở những nơi còn lại, Settings cho biết phiên bản cần tải. Nếu máy tắt giữa lúc cập nhật, hãy đổi bản sao còn nằm
+cạnh ứng dụng về tên cũ: `termote-desktop.exe.old` thành `termote-desktop.exe`, hoặc `<name>.AppImage.old` thành
+`<name>.AppImage` (`Termote.app.old` thành `Termote.app` khi macOS đã tự cập nhật được).
+
 Bản cập nhật backend terminal cũng do server làm: mục **Terminal backend** trong cùng nhóm chạy nó trong tab mới
 khi tab chạy được tác vụ, còn không thì hiện lệnh để bạn tự chạy; ứng dụng không có trình cập nhật riêng cho backend.
 
@@ -202,5 +230,5 @@ Nếu server không trả lời sau khi đổi, ứng dụng khởi động lạ
 ## Chưa có
 
 - Ký mã và gửi Apple kiểm duyệt (khi đó các cảnh báo ở trên sẽ hết).
-- Tự cập nhật ứng dụng.
+- Ứng dụng tự cập nhật trên macOS.
 - Container: ứng dụng chỉ tới được server native.

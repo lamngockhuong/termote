@@ -180,7 +180,12 @@ import {
   parseScreenLink,
 } from './utils/deep-link'
 import { isDesktop } from './utils/desktop'
-import { APP_UPDATE_CODES, startAppUpdate } from './utils/desktop-update'
+import {
+  APP_UPDATE_CODES,
+  askAppUpdate,
+  openAppUpdatePage,
+  startAppUpdate,
+} from './utils/desktop-update'
 import {
   type DesktopWindowResult,
   openInMainDesktop,
@@ -1300,7 +1305,11 @@ export default function App({
   // The newest release on GitHub (asked at most once an hour), named in About
   // while the server runs an older one. The header's menu marks it only for
   // whoever can act on it: not a viewer, nor a checkout (pulled by hand).
-  const { latest: latestRelease, check: checkRelease } = useUpdateCheck()
+  const {
+    latest: latestRelease,
+    check: checkRelease,
+    app: desktopApp,
+  } = useUpdateCheck()
   const updateVersion = availableUpdate(
     appUpdate.server?.version ?? APP_INFO.version,
     latestRelease,
@@ -2522,22 +2531,34 @@ export default function App({
   // tab of the open pane's group, then that tab shown. Only on this server
   // (a machine's update is its own), for a full client, an install that
   // updates itself and a backend that runs tasks. In the desktop app, where
-  // no tab can run it (psmux runs no tasks), the app updates it itself.
+  // no tab can run it (psmux runs no tasks), the app updates it itself; a
+  // desktop app that updates itself asks first (its native dialog), then
+  // follows the server to its new version.
   const updatePaneId = activeSession.paneId
   const install = appUpdate.server?.install
-  const updateInApp = isDesktop() && !(mux.caps.tasks && updatePaneId)
+  const canTask = !!(mux.caps.tasks && updatePaneId)
+  const appFollows = isDesktop() && !!desktopApp?.canUpdate
+  const updateInApp = isDesktop() && (!canTask || appFollows)
+  const appRefused = () =>
+    t('settings.updates.runFailed', {
+      message: t('settings.updates.appRefused'),
+    })
   const runUpdate =
     !readOnly &&
     !currentMachine() &&
-    (updateInApp || (mux.caps.tasks && updatePaneId)) &&
+    (updateInApp || canTask) &&
     (install === 'release' || install === 'homebrew')
       ? async (): Promise<string | undefined> => {
-          if (updateInApp || !updatePaneId)
-            return (await startAppUpdate())
-              ? undefined
-              : t('settings.updates.runFailed', {
-                  message: t('settings.updates.appRefused'),
-                })
+          if (appFollows) {
+            const answer = await askAppUpdate({ task: canTask })
+            if (!answer) return appRefused()
+            if (!answer.started) return undefined
+            if (answer.serverStep !== 'task' || !updatePaneId) {
+              openAppUpdatePage()
+              return undefined
+            }
+          } else if (updateInApp || !updatePaneId)
+            return (await startAppUpdate()) ? undefined : appRefused()
           let tabId: string | undefined
           let paneId: string | undefined
           let message: string
@@ -2547,15 +2568,26 @@ export default function App({
               name: 'task:termote:update',
             })
           } catch (err) {
-            // The desktop app runs it itself where no tab can type it
+            // The desktop app runs it itself where no tab can type it (an
+            // update it just asked for moves on without asking again). An
+            // update of the server and the app the user said yes to goes on
+            // the same way whatever kept the tab from running it: the app
+            // would otherwise wait for a task that never runs. One already
+            // running is that task.
+            const running =
+              err instanceof RequestError && err.code === 'task_running'
             if (
-              err instanceof RequestError &&
-              APP_UPDATE_CODES.has(err.code) &&
-              (await startAppUpdate())
+              ((err instanceof RequestError &&
+                APP_UPDATE_CODES.has(err.code)) ||
+                (appFollows && !running)) &&
+              (await startAppUpdate(
+                undefined,
+                appFollows ? { fallback: true } : undefined,
+              ))
             )
               return undefined
             // The update already runs: its tab, as a new one would be
-            if (!(err instanceof RequestError && err.code === 'task_running'))
+            if (!running || !(err instanceof RequestError))
               // Said in Settings, over which a toast would not show
               return t('settings.updates.runFailed', {
                 message:
@@ -3482,6 +3514,11 @@ export default function App({
           onReload: () => reloadToNewVersion(),
           onRunUpdate: runUpdate,
           runInApp: updateInApp,
+          onUpdateApp:
+            !readOnly && !currentMachine() && desktopApp?.canUpdate
+              ? async () =>
+                  (await startAppUpdate()) ? undefined : appRefused()
+              : undefined,
           backend: backendUpdate,
         }}
         onClearHistory={clearHistory}
