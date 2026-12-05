@@ -41,8 +41,10 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   the server answers 502 `desktop_unreachable` and logs only the path and Go's error. `/desktop/offline`,
   `/desktop/retry`, `/desktop/app-old` and `GET`/`HEAD /desktop/update` take no token and show only the
   target's label, the CLI's first line, or the app's own update's output, HTML-escaped, under `pagePolicy`
-  (no script, no frame); `/desktop/retry` starts the target's process at most once every 2 s, and
-  `/desktop/update?start=1` only asks for the app's update (see Desktop update). Every other `/desktop/*`
+  (no script, no frame); `/desktop/retry` starts the target's process at most once every 2 s,
+  `/desktop/update?start=1` only asks for the app's update, and `/desktop/update?check=1` (reads the server's
+  version again) and `GET /desktop/app-old?start=app&key=<k>` (asks to update the app itself) share the retry's 2 s
+  (see Desktop update and Desktop self-update). Every other `/desktop/*`
   route (`save`, `signin`, `prefs`, `badge`, `update-check`, `POST /desktop/update`, `window`, `window/main`,
   `title`) needs the token and the same Origin checks as `/api/*`. Every other path is the embedded PWA; a path without an extension (`/login`,
   `/pair`) gets `index.html`, where the PWA shows its own sign-in screen. No Wails service is bound (the
@@ -204,17 +206,25 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   installer; every value in the page is HTML-escaped. The app never opens a listening socket of its own.
 - **Desktop update** (`desktop/internal/core/release.go`, `updater.go`, `update_page.go`,
   `version_watch.go`, `desktop/main.go`, `pwa/src/hooks/use-update-check.ts`,
-  `pwa/src/utils/desktop-update.ts`): the app never asks GitHub: `GET /desktop/update-check` (token) runs
+  `pwa/src/utils/desktop-update.ts`): which release is newest the app never asks GitHub (its own update
+  downloads from fixed release addresses only, see Desktop self-update): `GET /desktop/update-check` (token) runs
   the target's `termote update --check --json` (60 s; stdout kept to 1 MB while read, refused over 16 KB), at most once an hour per
   target (10 min after a failure; `?force=1` at most every 30 s), one at a time; it keeps only versions
   matching `X.Y.Z[-pre]`, a known install kind, and a command equal to `termote update` or
   `brew upgrade termote && termote restart` (any other is dropped). A 2.38.x CLI's `flag provided but not
-  defined: -check` answers `tooOld`. The app's own updater runs only where the PWA's task cannot: the
+  defined: -check` answers `tooOld`. The answer adds the app's own part (`app`: its version, whether it can
+  update itself and why not), computed at each answer and never kept with the target's. The app's own updater
+  runs only where the PWA's task cannot: the
   old-termote page (`GET /desktop/update?start=1`, a link with no token, taken only on GET while the
   target's offline state is `Old` from 1.10.0 on, whose `update` checks signatures, else back to the
   old-termote page `/desktop/offline` while `Old`, `/` otherwise), and
-  `POST /desktop/update` (token) when the task answered `unsupported_shell` or `no_client`, or Settings' button
-  where the backend runs no tasks (psmux). Either only
+  `POST /desktop/update` (token) when the task answered `unsupported_shell` or `no_client` (body
+  `{"fallback":true}`), or Settings' button where the backend runs no tasks (psmux). The body is optional
+  JSON of at most 1 KB (400 otherwise), `{"task":true}` when the page can run the task itself; where the app
+  can update itself the same request asks in the dialog of Desktop self-update instead, and the answer adds
+  `choice` and `serverStep` (`task`: the page runs the task, `updater`: the app runs `termote update`,
+  `none`: only the app updates); a body names nothing that runs, only which of the user's choices the page
+  can carry out. Either only
   asks: nothing runs before Yes in a native dialog a page cannot click; a pending dialog counts as a run
   (one per target, compare-and-swap) for 10 min at most (a dialog never shown must not block the target),
   starts are at least 2 s apart. Both answer only once the user did (`Updater.Answered`, bounded by those
@@ -240,3 +250,62 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   adds no runner for the terminal backend: its update is the PWA's `mux-update` task on the target's
   server (Mux backend update in [mux.md](mux.md)), and where no tab can run it (`unsupported_shell`,
   `no_client`, psmux) Settings shows the command, never `POST /desktop/update`.
+- **Desktop self-update** (`desktop/internal/core/self_update.go`, `self_download.go`, `release_key.go`,
+  `self_swap.go`, `self_swap_<os>.go`, `instance_lock*.go`, `version_compare.go`, `desktop/main.go`,
+  `scripts/package-desktop.sh`): the app replaces itself only after the user's click in a native dialog a
+  page cannot click: "Update server and app" (the target's check says a newer release exists, or could not
+  tell), "App only" (the server already runs a release newer than the app, 1.10.0 or later), or Cancel, the
+  default. Each dialog answers only the update it was shown for (an id): once the request that asked gave up
+  (Cancel, its context, 10 min), that update is dropped and a later click of the dialog does nothing. The
+  server goes first (the PWA's task or the Updater above; a task the PWA could not make hands it to the
+  Updater, so the app never waits for a task that will not run); the app then moves to exactly the version
+  the server reports through its health, read twice 5 s apart (an update that rolls back changes it twice),
+  or, when the Updater ran it, as its run's end found it (its run already checks the new version holds; not
+  reached, the page offers to read it again), never past it and never back (`compareVersions`, the server's own, a test compares the bodies), and waits for it at most 15 min (a
+  Homebrew server updates by `brew`, the app waits for it the same way); a failed or rolled back server
+  update leaves the app as it is. `GET /desktop/app-old?start=app&key=<k>` (no token, a link) takes only a
+  one-time key: 32 hex digits Go made for the app-old page it served last (a new one each time, none when the
+  page offers no button), compared in constant time and used up, so content of the window that loads a
+  link (an image in a message) cannot raise the dialog. Nothing else of the request counts: it goes on only
+  when the app reads the target's health itself at that moment and finds a newer
+  server, the app is a release build, 2 s passed and no update runs, then asks the same dialog with "App
+  only" and Cancel; a 200 `writeGoTo` page, never a 3xx. A development build (version `dev`) never updates
+  itself. The version is stamped by `scripts/package-desktop.sh` (`-X main.versionStamp=termote-desktop-version=<v>`,
+  which the script checks in each binary it built). The app downloads only
+  `https://github.com/lamngockhuong/termote/releases/download/v<V>/` plus `checksums.txt`,
+  `checksums.txt.sig` and its own package's fixed name (`termote-desktop-<V>-<os>-<arch>.AppImage` or
+  `.zip`); `<V>` must match `X.Y.Z[-pre]` and be 1.10.0 or later. Redirects stay on HTTPS, at most four
+  (five requests), no cookie or credential is sent; the listing is capped at 64 KiB, its signature at 1 KiB,
+  the package at 200 MiB. The listing's Ed25519 signature is checked with the pinned `releasePublicKey`
+  (equal to the server's, a test compares) before anything is read from it, and the package's sha256 is
+  computed as it is written (a new file, `O_EXCL`, 0600) and must equal the signed listing's, else the file is
+  removed. Just before the swap the app reads the server's version again and stops when it is not that
+  version any more. Every path renamed or removed comes from `os.Executable` and its OS rule, never from the page, the
+  server or the marker (the one exception, the update's temporary directory named in the marker, is removed
+  only when it sits beside that path and its name starts with `.termote-desktop-update-`): Linux only when the exe is `$APPDIR/usr/bin/termote-desktop`, `$APPDIR` is a FUSE
+  mount and `$APPIMAGE` a regular file whose sha256 is the running version's in its signed listing (the
+  AppImage keeps its name); Windows only for an exe named `termote-desktop.exe` (WebView2 keeps the app's
+  data under that name) in a folder the user can write, and not while Smart App Control is on or
+  evaluating (the zip's one exe extracted with no `..`, absolute or backslash path, its size bounded);
+  macOS off (`darwinSwapEnabled`) until the whole update was tried on a real Mac, and then only outside App
+  Translocation, in a writable folder, with the same bundle id and the new bundle's version, `codesign
+  --verify` and `ditto`; elsewhere the app only says a newer version exists. The running copy is renamed to
+  `<it>.old` and the new one, prepared beside it in a `.termote-desktop-update-*` directory, takes its name; a
+  failed second rename puts the old one back at once. Every running copy holds `running.lock` shared
+  (flock, `LockFileEx` on Windows); an update needs `self-update.lock` and `running.lock` exclusively
+  (another copy running refuses it: close the other windows first), lets go of `running.lock` only to start
+  the new copy, and keeps `self-update.lock` until it ends. Before the first rename it writes
+  `update-pending.json` (the paths, both versions, a random 128-bit nonce, a deadline) in the app's config
+  dir; the new copy gets the nonce (`TERMOTE_DESKTOP_UPDATE_NONCE`, on macOS `--termote-update-nonce=`) and
+  once its main window exists creates `update-<nonce>.result` with `ok`; the old copy, after 180 s or when
+  the new one exits, creates it with `abandoned`, renames the new copy to `<it>.failed`, puts itself back and
+  starts again, after killing a new copy that still runs (hung), so the two never share the data. The result
+  file is created with `O_EXCL`: whichever side creates it decides, never both. A marker whose path is not
+  this copy's is never acted on, and kept (that copy may be handing over) unless its deadline passed and
+  its path no longer exists; the new copy removes the nonce's variable once read. A new copy that finds
+  `abandoned` ends while the old copy runs (it holds the update lock); alone, it puts the old version back
+  and starts it itself, or, with nothing to go back to, removes the marker and runs on, so the app never
+  ends at every start. Putting the old version back never leaves no file at `<it>`. A start after the deadline with no
+  result (the old copy died) tries the new version once more, then puts the old one back. The settings,
+  sign-ins and cookies stay: they live in the config dir, not beside the exe. Manual rollback: rename
+  `<it>.old` back over `<it>` (`termote-desktop.exe.old`, `Termote.app.old`, `<name>.AppImage.old`).

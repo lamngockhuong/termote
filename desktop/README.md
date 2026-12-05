@@ -32,6 +32,18 @@ tab. Where no PWA loads (the old-termote page), no tab runs tasks (psmux) or the
 `/desktop/update` (after Cancel the page stays where it was); a Homebrew install updates with brew by absolute path. When the server comes back on
 another version, the link starts again (`version_watch.go`).
 
+The app updates itself with its server (`internal/core/self_update.go`): one native dialog offers "Update server
+and app", "App only" (the server already runs a newer release) or Cancel. The server goes first, then the app
+downloads exactly the server's version from the release (`self_download.go`: fixed addresses, `checksums.txt`
+checked with the pinned Ed25519 key in `release_key.go`, the package's sha256 checked as it is written), renames
+itself to `<it>.old`, puts the new one in its place, quits and lets the new copy start (`self_swap*.go`). If the
+new copy does not come up within 180 s the old one puts itself back. Only one copy of the app may run during it
+(`instance_lock*.go`). Where it can: an AppImage run as one (Linux), `termote-desktop.exe` in a folder the user
+can write without Smart App Control (Windows); macOS stays off (`darwinSwapEnabled`) until tried on a real Mac.
+Elsewhere, and in a development build, Settings names the version to download. A release build gets its version
+from `scripts/package-desktop.sh` (`-X main.versionStamp=termote-desktop-version=<v>`); `make build-desktop`
+builds `dev`, which never updates itself.
+
 ## System libraries
 
 | OS      | Needs                                                                                                                                                                                                                                 |

@@ -68,6 +68,8 @@ build-api: build-pwa
 
 # Not part of `make build`: needs the system libraries in desktop/README.md.
 # The PWA's desktop build is embedded (desktop/frontend/pwa), replaced whole.
+# Its version stays "dev" (no -X main.versionStamp): a build from source
+# never updates itself; scripts/package-desktop.sh sets the release's.
 build-desktop:
 	@echo "Building the desktop app..."
 	pnpm install --frozen-lockfile --filter termote...

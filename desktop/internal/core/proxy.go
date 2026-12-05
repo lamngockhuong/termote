@@ -1,6 +1,7 @@
 package core
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/hex"
@@ -26,13 +27,15 @@ import (
 //     an Origin or Sec-Fetch-Site of another page. /api/mux/desktop/* (the
 //     app's own event feed) is refused to the webview.
 //   - /desktop/*: the app's own routes (save, sign-in, preferences, the
-//     icon's badge, the update check, starting the app's update, opening a
-//     window, a page's title; windows.go), with the token too;
-//     /desktop/offline and /desktop/retry are pages the window is sent to
-//     when the target cannot be reached, /desktop/app-old the one when the
-//     server's API is newer than the app's page, and GET /desktop/update the
-//     app's update's progress: GET only, and they take nothing but the
-//     update's start from the old-termote page (see serveUpdatePage).
+//     icon's badge, the update check, starting the update of the target and
+//     the app, opening a window, a page's title; windows.go), with the token
+//     too; /desktop/offline and /desktop/retry are pages the window is sent
+//     to when the target cannot be reached, /desktop/app-old the one when
+//     the server's API is newer than the app's page, and GET /desktop/update
+//     the update's progress: GET only, and they take nothing but the
+//     update's start from the old-termote page, the app's own from the
+//     app-old page (?start=app) and the progress page's "Check again"
+//     (update_page.go).
 //   - /wails/*: Wails' runtime and Streams, refused to a page of another
 //     origin (the Mermaid sandbox frame's is "null"); /wails/runtime only for
 //     the calls the PWA makes (runtime_filter.go).
@@ -89,16 +92,33 @@ type Proxy struct {
 	Offline func() OfflineInfo
 	// Retry tries to reach the target again; nil when it is reached.
 	Retry func(r *http.Request) error
-	// lastRetry is when Retry last ran (unix nanoseconds).
+	// lastRetry is when Retry, RecheckUpdate or StartAppUpdate last ran
+	// (unix nanoseconds), each from a link any page of the window can load.
 	lastRetry atomic.Int64
+	// appOldKey is the one-time key of the app-old page's "Update the app"
+	// link: only the page Go served last can start it, not a link any
+	// content of the window loads (an image).
+	appOldKey atomic.Pointer[string]
 	// Releases checks the target for a newer Termote (nil: never).
 	Releases *ReleaseChecker
-	// Updates holds the app's own updates (nil: none).
+	// Updates holds the app's own updates of a target (nil: none).
 	Updates *Updater
+	// Self holds the update of the app itself (nil: none).
+	Self *SelfUpdater
+	// AppInfo is the app's part of the update check (nil: none).
+	AppInfo func() AppUpdateInfo
 	// StartUpdate asks the user, in a native dialog, to update the current
-	// target and runs the update after yes; false when one is already asked
-	// or running, or one was asked just now.
-	StartUpdate func() bool
+	// target (and the app with it), starts what they chose and answers
+	// once they did; false when one is already asked or running, or one
+	// was asked just now.
+	StartUpdate func(ctx context.Context, req UpdateRequest) (UpdateAnswer, bool)
+	// StartAppUpdate asks the user to update the app alone to the current
+	// target's version, after reading that version itself: true once they
+	// said yes and it started.
+	StartAppUpdate func(ctx context.Context) bool
+	// RecheckUpdate reads the target's version again for an update whose
+	// wait for the server ran out.
+	RecheckUpdate func()
 	// OpenWindow, OpenInMain and SetTitle serve the window routes
 	// (windows.go); nil answers them 404.
 	OpenWindow WindowOpener

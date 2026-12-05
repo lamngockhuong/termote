@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"regexp"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -59,50 +60,62 @@ func TestProxyUpdateStart(t *testing.T) {
 		t.Fatalf("none: %d", w.Code)
 	}
 	p.SetBackend(newFakeBackend(t, "serve"))
-	var starts atomic.Int32
-	ok := true
-	p.StartUpdate = func() bool { starts.Add(1); return ok }
-	if w := do(h, http.MethodPost, "/desktop/update", nil, withToken()); w.Code != 202 || w.Body.String() != "{\"started\":true}\n" ||
+	var got []UpdateRequest
+	ans, ok := UpdateAnswer{Started: true, Choice: ChoiceBoth, ServerStep: StepTask}, true
+	p.StartUpdate = func(_ context.Context, req UpdateRequest) (UpdateAnswer, bool) {
+		got = append(got, req)
+		return ans, ok
+	}
+	w := do(h, http.MethodPost, "/desktop/update", strings.NewReader(`{"task":true}`), withToken())
+	if w.Code != 202 || w.Body.String() != `{"started":true,"choice":"both","serverStep":"task"}`+"\n" ||
 		w.Header().Get("Content-Type") != "application/json" {
 		t.Fatalf("start: %d %s", w.Code, w.Body)
+	}
+	// No body is the old page's: neither task nor fallback.
+	ans = UpdateAnswer{Started: true}
+	if w := do(h, http.MethodPost, "/desktop/update", nil, withToken()); w.Code != 202 || w.Body.String() != "{\"started\":true}\n" {
+		t.Fatalf("no body: %d %s", w.Code, w.Body)
+	}
+	ans = UpdateAnswer{Choice: "both"}
+	if w := do(h, http.MethodPost, "/desktop/update", strings.NewReader(`{"fallback":true}`), withToken()); w.Code != 200 || w.Body.String() != "{\"started\":false}\n" {
+		t.Fatalf("cancel: %d %s", w.Code, w.Body)
 	}
 	ok = false
 	if w := do(h, http.MethodPost, "/desktop/update", nil, withToken()); w.Code != 409 || code(t, w) != "update_busy" {
 		t.Fatalf("busy: %d", w.Code)
 	}
+	for _, body := range []string{"{", `{"task":"yes"}`, strings.Repeat(" ", updateBodyMax+1)} {
+		if w := do(h, http.MethodPost, "/desktop/update", strings.NewReader(body), withToken()); w.Code != 400 {
+			t.Fatalf("body %.20q: %d", body, w.Code)
+		}
+	}
 	if w := do(h, http.MethodPut, "/desktop/update", nil, withToken()); w.Code != 405 {
 		t.Fatalf("PUT: %d", w.Code)
 	}
-	if n := starts.Load(); n != 2 {
-		t.Fatalf("%d starts", n)
+	want := []UpdateRequest{{Task: true}, {}, {Fallback: true}, {}}
+	if len(got) != len(want) {
+		t.Fatalf("%+v", got)
 	}
-	// With the app's updater, it answers once the user did: Cancel leaves
-	// the asking page where it was, Update sends it to the progress.
-	u, _, clock, done := testUpdater(t, "2.40.0")
-	p.Updates = u
-	tg := p.backend().Target
-	p.StartUpdate = func() bool {
-		clock.add(updateGap)
-		if !u.Begin(tg, "2.39.0") {
-			return false
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("%d: %+v", i, got[i])
 		}
-		go func() { time.Sleep(20 * time.Millisecond); u.Cancel(tg) }()
-		return true
 	}
-	if w := do(h, http.MethodPost, "/desktop/update", nil, withToken()); w.Code != 200 || w.Body.String() != "{\"started\":false}\n" {
-		t.Fatalf("cancel: %d %s", w.Code, w.Body)
-	}
-	p.StartUpdate = func() bool {
-		clock.add(updateGap)
-		u.Begin(tg, "2.39.0")
-		go func() { time.Sleep(20 * time.Millisecond); u.Start(tg, false) }()
-		return true
-	}
-	if w := do(h, http.MethodPost, "/desktop/update", nil, withToken()); w.Code != 202 || w.Body.String() != "{\"started\":true}\n" {
-		t.Fatalf("update: %d %s", w.Code, w.Body)
-	}
-	waitDone(t, done)
 }
+
+// startAnswer is a StartUpdate that answers started after yes, and counts.
+func startAnswer(n *atomic.Int32, started, ok func() bool) func(context.Context, UpdateRequest) (UpdateAnswer, bool) {
+	return func(context.Context, UpdateRequest) (UpdateAnswer, bool) {
+		n.Add(1)
+		if !ok() {
+			return UpdateAnswer{}, false
+		}
+		return UpdateAnswer{Started: started()}, true
+	}
+}
+
+func yes() bool { return true }
+func no() bool  { return false }
 
 // The old-termote page's button starts only while the target is too old
 // for the app (and from a signed release), only on GET, and sends the window
@@ -113,7 +126,7 @@ func TestProxyUpdateStart(t *testing.T) {
 func TestProxyUpdatePageStart(t *testing.T) {
 	p, h := newTestProxy(t, nil)
 	var starts atomic.Int32
-	p.StartUpdate = func() bool { starts.Add(1); return true }
+	p.StartUpdate = startAnswer(&starts, yes, yes)
 	info := OfflineInfo{Target: "This computer"}
 	p.Offline = func() OfflineInfo { return info }
 	see := func(method, target, where string) {
@@ -144,24 +157,10 @@ func TestProxyUpdatePageStart(t *testing.T) {
 	if w := do(h, http.MethodPost, "/desktop/update?start=1", nil, nil); w.Code != 403 || starts.Load() != 1 {
 		t.Fatalf("POST: %d", w.Code)
 	}
-	// With a target and the app's updater: Cancel goes back to the
-	// old-termote page, Update on to the progress.
-	p.SetBackend(newFakeBackend(t, "serve"))
-	u, _, clock, done := testUpdater(t, "2.40.0")
-	p.Updates = u
-	tg := p.backend().Target
-	answer := func(say func(Target)) {
-		p.StartUpdate = func() bool {
-			clock.add(updateGap)
-			u.Begin(tg, "2.37.0")
-			go func() { time.Sleep(20 * time.Millisecond); say(tg) }()
-			return true
-		}
-	}
-	answer(u.Cancel)
+	// Cancel goes back to the old-termote page, read after the answer:
+	// updated another way meanwhile, on to Termote.
+	p.StartUpdate = startAnswer(&starts, no, yes)
 	see(http.MethodGet, "/desktop/update?start=1", "/desktop/offline")
-	// Updated another way while the dialog waited: Cancel goes on to
-	// Termote, read after the answer.
 	var updated atomic.Bool
 	p.Offline = func() OfflineInfo {
 		if updated.Load() {
@@ -169,13 +168,11 @@ func TestProxyUpdatePageStart(t *testing.T) {
 		}
 		return info
 	}
-	answer(func(tg Target) { updated.Store(true); u.Cancel(tg) })
+	p.StartUpdate = startAnswer(&starts, func() bool { updated.Store(true); return false }, yes)
 	see(http.MethodGet, "/desktop/update?start=1", "/")
 	updated.Store(false)
-	answer(func(tg Target) { u.Start(tg, false) })
-	see(http.MethodGet, "/desktop/update?start=1", "/desktop/update")
-	waitDone(t, done)
-	p.StartUpdate = func() bool { return false }
+	// Refused (one is asked or runs): that run's page.
+	p.StartUpdate = startAnswer(&starts, yes, no)
 	see(http.MethodGet, "/desktop/update?start=1", "/desktop/update")
 	p.StartUpdate = nil
 	see(http.MethodGet, "/desktop/update?start=1", "/desktop/offline")
@@ -265,6 +262,173 @@ func TestProxyAppOldPage(t *testing.T) {
 	}
 	if w := do(h, http.MethodPost, "/desktop/app-old", nil, nil); w.Code != 405 {
 		t.Fatalf("POST: %d", w.Code)
+	}
+}
+
+// The app-old page offers the app's own update when it can, and its link
+// starts only what StartAppUpdate takes (it reads the server itself), on GET,
+// at most once per retryEvery; refused or cancelled, back to Termote.
+func TestProxyAppOldStart(t *testing.T) {
+	p, h := newTestProxy(t, nil)
+	p.SetBackend(newFakeBackend(t, "serve"))
+	if body := do(h, http.MethodGet, "/desktop/app-old", nil, nil).Body.String(); strings.Contains(body, "start=app") {
+		t.Fatalf("no self update: %s", body)
+	}
+	can := AppUpdateInfo{Version: "2.39.0", CanUpdate: true}
+	p.AppInfo = func() AppUpdateInfo { return can }
+	var starts atomic.Int32
+	take := true
+	p.StartAppUpdate = func(context.Context) bool { starts.Add(1); return take }
+	keyRe := regexp.MustCompile(`href="/desktop/app-old\?start=app&amp;key=([0-9a-f]{32})"`)
+	page := func() string {
+		t.Helper()
+		body := do(h, http.MethodGet, "/desktop/app-old", nil, nil).Body.String()
+		m := keyRe.FindStringSubmatch(body)
+		if m == nil {
+			t.Fatalf("button: %s", body)
+		}
+		return m[1]
+	}
+	stale := page()
+	key := page()
+	if key == stale {
+		t.Fatal("the key is not new")
+	}
+	if body := do(h, http.MethodGet, "/desktop/app-old?termote=older", nil, nil).Body.String(); strings.Contains(body, "start=app") {
+		t.Fatalf("termote older: %s", body)
+	}
+	can.CanUpdate = false
+	if body := do(h, http.MethodGet, "/desktop/app-old", nil, nil).Body.String(); strings.Contains(body, "start=app") {
+		t.Fatalf("cannot: %s", body)
+	}
+	can.CanUpdate = true
+	key = page()
+	goes := func(method, where string) {
+		t.Helper()
+		w := do(h, method, "/desktop/app-old?start=app&key="+key, nil, nil)
+		if w.Code != 200 || !strings.Contains(w.Body.String(), `content="0;url=`+where+`"`) {
+			t.Fatalf("%s: %d %s", method, w.Code, w.Body)
+		}
+	}
+	// No key, an old one, another: never asked.
+	for _, q := range []string{"", "&key=" + stale, "&key=" + strings.Repeat("0", 32), "&key=" + key[:31]} {
+		if w := do(h, http.MethodGet, "/desktop/app-old?start=app"+q, nil, nil); !strings.Contains(w.Body.String(), `content="0;url=/"`) {
+			t.Fatalf("%q: %s", q, w.Body)
+		}
+	}
+	if n := starts.Load(); n != 0 {
+		t.Fatalf("%d starts without the key", n)
+	}
+	goes(http.MethodHead, "/")
+	goes(http.MethodGet, "/desktop/update")
+	goes(http.MethodGet, "/") // used up
+	if n := starts.Load(); n != 1 {
+		t.Fatalf("%d starts", n)
+	}
+	key = page()
+	goes(http.MethodGet, "/") // within retryEvery: not asked
+	p.lastRetry.Store(0)
+	key = page()
+	take = false
+	goes(http.MethodGet, "/")
+	if n := starts.Load(); n != 2 {
+		t.Fatalf("%d starts", n)
+	}
+}
+
+// "Check again" reads the server again, at most once per retryEvery, and
+// goes back to the progress page; it takes no other query.
+func TestProxyUpdatePageRecheck(t *testing.T) {
+	p, h := newTestProxy(t, nil)
+	var n atomic.Int32
+	p.RecheckUpdate = func() { n.Add(1) }
+	for range 2 {
+		w := do(h, http.MethodGet, "/desktop/update?check=1", nil, nil)
+		if w.Code != 200 || !strings.Contains(w.Body.String(), `content="0;url=/desktop/update"`) {
+			t.Fatalf("%d %s", w.Code, w.Body)
+		}
+	}
+	if n.Load() != 1 {
+		t.Fatalf("%d rechecks", n.Load())
+	}
+	p.lastRetry.Store(0)
+	do(h, http.MethodGet, "/desktop/update?check=1&x=1", nil, nil)
+	do(h, http.MethodHead, "/desktop/update?check=1", nil, nil)
+	if n.Load() != 1 {
+		t.Fatalf("%d rechecks", n.Load())
+	}
+}
+
+// The check carries the app's part, computed at each answer.
+func TestProxyUpdateCheckApp(t *testing.T) {
+	p, h := newTestProxy(t, nil)
+	calls := 0
+	p.AppInfo = func() AppUpdateInfo { calls++; return AppUpdateInfo{Version: "2.39.0", Reason: "dev"} }
+	for range 2 {
+		w := do(h, http.MethodGet, "/desktop/update-check", nil, withToken())
+		var got struct {
+			Failed bool          `json:"failed"`
+			App    AppUpdateInfo `json:"app"`
+		}
+		if json.Unmarshal(w.Body.Bytes(), &got) != nil || !got.Failed || got.App.Version != "2.39.0" || got.App.CanUpdate || got.App.Reason != "dev" {
+			t.Fatalf("%s", w.Body)
+		}
+	}
+	if calls != 2 {
+		t.Fatalf("%d", calls)
+	}
+}
+
+// The combined update's page: each state, escaped, reloading while it goes
+// on, the Updater's lines on its way, "Check again" after the wait ran out.
+func TestSelfUpdatePage(t *testing.T) {
+	server := UpdateStatus{Lines: []string{"<b>Updating v2.39.0</b>"}}
+	cases := []struct {
+		st     SelfStatus
+		want   []string
+		reload bool
+	}{
+		{SelfStatus{State: SelfConfirming}, []string{"Answer the app"}, true},
+		{SelfStatus{State: SelfServer, Target: "WSL: <x>", App: "2.39.0", Step: StepTask}, []string{"WSL: &lt;x&gt;", "new tab"}, true},
+		{SelfStatus{State: SelfServer, Target: "x", App: "2.39.0", Step: StepUpdater}, []string{"&lt;b&gt;Updating v2.39.0"}, true},
+		{SelfStatus{State: SelfApp, App: "2.39.0", To: "2.40.0", Doing: "Downloading"}, []string{"from v2.39.0 to v2.40.0", "Downloading…"}, true},
+		{SelfStatus{State: SelfRestarting, To: "2.40.0"}, []string{"restarts as v2.40.0"}, true},
+		{SelfStatus{State: SelfDone, Message: "a <done>"}, []string{"a &lt;done&gt;", `href="/"`}, false},
+		{SelfStatus{State: SelfFailed, Message: "m", Recheck: true}, []string{"did not complete", `href="/desktop/update?check=1"`, "Back to Termote"}, false},
+	}
+	for _, c := range cases {
+		body := selfUpdatePage(c.st, server)
+		for _, w := range c.want {
+			if !strings.Contains(body, w) {
+				t.Errorf("%s: no %q in %s", c.st.State, w, body)
+			}
+		}
+		if strings.Contains(body, `http-equiv="refresh"`) != c.reload || strings.Contains(body, "<b>") {
+			t.Errorf("%s: %s", c.st.State, body)
+		}
+	}
+	if body := selfUpdatePage(SelfStatus{State: SelfFailed, Message: "m"}, server); strings.Contains(body, "check=1") {
+		t.Fatal(body)
+	}
+	// Served instead of the Updater's page while the app's update shows.
+	p, h := newTestProxy(t, nil)
+	p.Self = NewSelfUpdater("2.39.0")
+	if body := do(h, http.MethodGet, "/desktop/update", nil, nil).Body.String(); !strings.Contains(body, "No update is running") {
+		t.Fatal(body)
+	}
+	p.Self.Begin(tgA, "2.39.0", "")
+	if body := do(h, http.MethodGet, "/desktop/update", nil, nil).Body.String(); !strings.Contains(body, "Update Termote and the app?") {
+		t.Fatal(body)
+	}
+}
+
+func TestSelfConfirmText(t *testing.T) {
+	if got := SelfConfirmText("This computer", "2.39.0", "2.39.0", SelfOptions{Both: true}); !strings.HasPrefix(got, "Update Termote on This computer from v2.39.0 to the newest release, then this app (v2.39.0)") ||
+		!strings.Contains(got, "reconnect") || !strings.Contains(got, "settings and sign-ins stay") {
+		t.Fatal(got)
+	}
+	if got := SelfConfirmText("x", "2.39.0", "2.40.0", SelfOptions{AppOnly: true, AppTo: "2.40.0"}); !strings.HasPrefix(got, "Update this app from v2.39.0 to v2.40.0") {
+		t.Fatal(got)
 	}
 }
 

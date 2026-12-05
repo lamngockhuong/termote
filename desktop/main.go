@@ -12,12 +12,14 @@ import (
 	"embed"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"log"
 	"net/http"
 	"os"
 	"runtime"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -42,6 +44,23 @@ var appIcon []byte
 // checkout's build, for development).
 const binEnv = "TERMOTE_DESKTOP_TERMOTE"
 
+// versionStamp is set only by a release build (scripts/package-desktop.sh,
+// -X main.versionStamp=termote-desktop-version=<v>): the script finds the
+// whole string in the binary, which -trimpath keeps out of go version -m.
+var versionStamp = ""
+
+// appVersion is the app's own version, from versionStamp. A build from
+// source stays "dev", which never updates itself.
+var appVersion = versionOf(versionStamp)
+
+// versionOf is the version a stamp names; "dev" for none.
+func versionOf(stamp string) string {
+	if v, ok := strings.CutPrefix(stamp, "termote-desktop-version="); ok && v != "" {
+		return v
+	}
+	return core.DevVersion
+}
+
 func main() {
 	files, err := fs.Sub(assets, "frontend/pwa")
 	if err == nil {
@@ -54,14 +73,30 @@ func main() {
 	if err != nil {
 		log.Fatalf("no config dir: %v", err)
 	}
+	// Before any window: what an update of the app left, and this copy's
+	// hold on the instance lock.
+	lock, err := core.OpenInstanceLock(dir)
+	if err != nil {
+		log.Fatal(err)
+	}
+	installer := core.NewSelfInstaller(dir, appVersion, lock)
+	start := installer.AtStart(core.UpdateNonce())
+	if start.Exit {
+		lock.Close()
+		return
+	}
 	origin := core.AppOrigin()
 	d := &desktop{
-		dir:      dir,
-		settings: core.NewSettingsStore(dir),
-		targets:  core.ListTargets(os.Getenv(binEnv)),
-		proxy:    core.NewProxy(core.NewToken(), origin, core.NewPolicies(files, origin)),
+		dir:       dir,
+		settings:  core.NewSettingsStore(dir),
+		targets:   core.ListTargets(os.Getenv(binEnv)),
+		proxy:     core.NewProxy(core.NewToken(), origin, core.NewPolicies(files, origin)),
+		installer: installer,
+		confirm:   start.Confirm,
 	}
+	installer.BeforeSwap = d.serverRuns
 	d.run(files)
+	lock.Close()
 }
 
 type desktop struct {
@@ -79,6 +114,13 @@ type desktop struct {
 	releases *core.ReleaseChecker
 	updater  *core.Updater
 	watch    *core.VersionWatch
+	// self and installer update the app itself; confirm tells an update
+	// that this new copy came up (nil when it was not started by one), and
+	// handoff runs once the windows closed for the new copy.
+	self      *core.SelfUpdater
+	installer *core.SelfInstaller
+	confirm   func() bool
+	handoff   atomic.Pointer[core.Handoff]
 
 	mu      sync.Mutex
 	backend *core.Backend
@@ -127,6 +169,11 @@ func (d *desktop) run(files fs.FS) {
 	d.updater.Confirm = d.confirmBrew
 	d.updater.Done = d.updateDone
 	d.proxy.Releases, d.proxy.Updates, d.proxy.StartUpdate = d.releases, d.updater, d.startUpdate
+	d.self = core.NewSelfUpdater(appVersion)
+	d.self.Apply = d.applySelf
+	d.self.OnApp = func() { d.showMainAt("/desktop/update") }
+	d.proxy.Self, d.proxy.AppInfo = d.self, d.appInfo
+	d.proxy.StartAppUpdate, d.proxy.RecheckUpdate = d.startAppUpdate, d.recheckUpdate
 	d.watch = core.NewVersionWatch(d.serverVersion)
 	d.notifier = notifications.New()
 	if runtime.GOOS == "windows" {
@@ -149,6 +196,10 @@ func (d *desktop) run(files fs.FS) {
 		},
 		Mac:   application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
 		Linux: application.LinuxOptions{ProgramName: "termote-desktop"},
+		// After the windows and the tray icon are gone: the app's own update
+		// starts its new copy there and waits for it (on macOS the process
+		// ends right after, Run never returns).
+		PostShutdown: d.afterShutdown,
 	})
 	d.app.HandleStream(core.StreamName, func(c *application.StreamConn) { d.proxy.ServeStream(c) })
 
@@ -174,6 +225,13 @@ func (d *desktop) run(files fs.FS) {
 		d.setTarget(core.PickTarget(d.targets, saved.Target), false)
 	}
 	d.app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
+		// The main window exists: a new copy an update started says so,
+		// and ends when the old copy gave up on it meanwhile.
+		if d.confirm != nil && !d.confirm() {
+			log.Printf("update: the old version took over again")
+			go d.app.Quit()
+			return
+		}
 		go d.startNotifications()
 		go d.icon.start()
 		go d.feed.Run(context.Background())
@@ -250,6 +308,8 @@ func (d *desktop) useBackend(b *core.Backend, reload bool) *core.Backend {
 	d.mu.Unlock()
 	d.watch.Set("")
 	d.proxy.SetBackend(b)
+	// An update of the app waits on one target's server only.
+	d.self.TargetChanged(b.Target.ID)
 	return old
 }
 
@@ -333,6 +393,7 @@ func (d *desktop) refresh() bool {
 	d.version = version
 	d.mu.Unlock()
 	d.watch.Set(version)
+	d.self.SeenOnce(b.Target.ID, version, d.serverVersion)
 	// The title is the page's (windows.go); the server's version is in the
 	// menu only.
 	if version != "" {
@@ -368,36 +429,123 @@ func (d *desktop) serverVersion(ctx context.Context) (string, error) {
 func (d *desktop) watchVersion() {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
-	if _, ok := d.watch.Changed(ctx); !ok {
+	v, ok := d.watch.Changed(ctx)
+	if !ok {
 		return
 	}
-	if b := d.current(); b != nil {
+	b := d.current()
+	if b != nil {
 		b.Link.Restart()
 		d.releases.Forget(b.Target)
 	}
 	d.refresh()
+	if b != nil {
+		d.self.Seen(b.Target.ID, v)
+	}
 }
 
-// startUpdate asks the user to update the current target with the app's own
-// updater (the old-termote page, or the PWA when its task cannot run), and
-// runs it after yes. False when one is asked or running, or was just asked.
-func (d *desktop) startUpdate() bool {
+// startUpdate asks the user, in a native dialog, to update the current
+// target, and with it the app when the app can update itself; it answers
+// once they did. The PWA runs the server's part as its task when it said
+// it can (req.Task), else the app's Updater does; req.Fallback moves an
+// answered update's server part from the task to the Updater without
+// asking again. False when one is asked or running, or was just asked.
+func (d *desktop) startUpdate(ctx context.Context, req core.UpdateRequest) (core.UpdateAnswer, bool) {
 	b := d.current()
 	if b == nil {
-		return false
+		return core.UpdateAnswer{}, false
 	}
+	t := b.Target
 	d.mu.Lock()
-	from := d.version
+	from, old := d.version, d.offline.Old
 	if from == "" {
 		from = d.offline.Version
 	}
 	d.mu.Unlock()
-	if !d.updater.Begin(b.Target, from) {
-		return false
-	}
-	info, _ := d.releases.Kept(b.Target)
+	info, kept := d.releases.Kept(t)
 	homebrew := info.Install == "homebrew"
-	t := b.Target
+	if req.Fallback && d.self.UseUpdater(t.ID) {
+		if d.updater.Begin(t, from) {
+			d.updater.Start(t, homebrew)
+		} else {
+			d.self.Settled(t.ID, "", false)
+		}
+		return core.UpdateAnswer{Started: true, Choice: core.ChoiceBoth, ServerStep: core.StepUpdater}, true
+	}
+	behind := !kept || info.TooOld || info.Failed || info.UpdateAvailable
+	opts := core.SelfUpdatePlan(appVersion, from, behind)
+	canSelf, _ := d.installer.Supported()
+	if old || !canSelf || !opts.Any() || req.Fallback {
+		return d.startServerUpdate(ctx, t, from, homebrew, req.Task && !req.Fallback)
+	}
+	latest := ""
+	if kept && !info.Failed {
+		latest = info.Latest
+	}
+	if !d.self.Begin(t, from, latest) {
+		return core.UpdateAnswer{}, false
+	}
+	id := d.self.Asking()
+	step := core.StepUpdater
+	if req.Task {
+		step = core.StepTask
+	}
+	dlg := d.app.Dialog.Question().SetTitle("Update Termote").SetMessage(core.SelfConfirmText(t.Label, appVersion, from, opts))
+	if opts.Both {
+		dlg.AddButton("Update server and app").OnClick(func() {
+			// A click of a dialog nobody waits for any more does nothing.
+			if !d.self.AnswerRun(id, core.ChoiceBoth, step) || step != core.StepUpdater {
+				return
+			}
+			if d.updater.Begin(t, from) {
+				d.updater.Start(t, homebrew)
+			} else {
+				d.self.Settled(t.ID, "", false)
+			}
+		})
+	}
+	if opts.AppOnly {
+		dlg.AddButton("App only").OnClick(func() { d.self.AnswerRun(id, core.ChoiceApp, "") })
+	}
+	no := dlg.AddButton("Cancel")
+	no.OnClick(func() { d.self.AnswerRun(id, "", "") })
+	dlg.SetDefaultButton(no).SetCancelButton(no)
+	dlg.Show()
+	choice, serverStep, ok := d.self.Answered(ctx)
+	return core.UpdateAnswer{Started: ok, Choice: choice, ServerStep: serverStep}, true
+}
+
+// startServerUpdate asks to update the target's server alone (the app
+// cannot follow, or need not): its task when the page runs it, else the
+// app's Updater.
+func (d *desktop) startServerUpdate(ctx context.Context, t core.Target, from string, homebrew, task bool) (core.UpdateAnswer, bool) {
+	// The app's own update that ended before shows no more: this run's
+	// page does.
+	if d.self.Busy() {
+		return core.UpdateAnswer{}, false
+	}
+	d.self.Clear()
+	if task {
+		answer := make(chan bool, 1)
+		dlg := d.app.Dialog.Question().SetTitle("Update Termote").SetMessage(core.UpdateConfirmText(t.Label, from, homebrew))
+		yes := dlg.AddButton("Update")
+		no := dlg.AddButton("Cancel")
+		dlg.SetDefaultButton(no).SetCancelButton(no)
+		yes.OnClick(func() { answer <- true })
+		no.OnClick(func() { answer <- false })
+		dlg.Show()
+		select {
+		case ok := <-answer:
+			if ok {
+				return core.UpdateAnswer{Started: true, Choice: core.ChoiceServer, ServerStep: core.StepTask}, true
+			}
+		case <-ctx.Done():
+		}
+		return core.UpdateAnswer{}, true
+	}
+	if !d.updater.Begin(t, from) {
+		return core.UpdateAnswer{}, false
+	}
 	dlg := d.app.Dialog.Question().SetTitle("Update Termote").SetMessage(core.UpdateConfirmText(t.Label, from, homebrew))
 	yes := dlg.AddButton("Update")
 	no := dlg.AddButton("Cancel")
@@ -405,7 +553,119 @@ func (d *desktop) startUpdate() bool {
 	yes.OnClick(func() { d.updater.Start(t, homebrew) })
 	no.OnClick(func() { d.updater.Cancel(t) })
 	dlg.Show()
-	return true
+	if !d.updater.Answered(ctx, t) {
+		return core.UpdateAnswer{}, true
+	}
+	return core.UpdateAnswer{Started: true, Choice: core.ChoiceServer, ServerStep: core.StepUpdater}, true
+}
+
+// startAppUpdate asks to update the app alone to the current target's
+// version (the app-old page's link): only when the app reads the target's
+// health now and finds a server newer than itself, from a signed release,
+// and can update itself. True once the user said yes and it started.
+func (d *desktop) startAppUpdate(ctx context.Context) bool {
+	b := d.current()
+	if b == nil {
+		return false
+	}
+	rctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	v, err := d.serverVersion(rctx)
+	cancel()
+	if err != nil {
+		return false
+	}
+	opts := core.SelfUpdatePlan(appVersion, v, false)
+	if ok, _ := d.installer.Supported(); !ok || !opts.AppOnly {
+		return false
+	}
+	t := b.Target
+	if !d.self.Begin(t, v, "") {
+		return false
+	}
+	id := d.self.Asking()
+	dlg := d.app.Dialog.Question().SetTitle("Update the app").SetMessage(core.SelfConfirmText(t.Label, appVersion, v, opts))
+	dlg.AddButton("App only").OnClick(func() { d.self.AnswerRun(id, core.ChoiceApp, "") })
+	no := dlg.AddButton("Cancel")
+	no.OnClick(func() { d.self.AnswerRun(id, "", "") })
+	dlg.SetDefaultButton(no).SetCancelButton(no)
+	dlg.Show()
+	_, _, ok := d.self.Answered(ctx)
+	return ok
+}
+
+// recheckUpdate reads the current target's version again for an update
+// whose wait for the server ran out (the page's "Check again").
+func (d *desktop) recheckUpdate() {
+	b := d.current()
+	if b == nil || !d.self.Recheck(b.Target.ID) {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	if v, err := d.serverVersion(ctx); err == nil {
+		d.self.SeenOnce(b.Target.ID, v, d.serverVersion)
+	}
+}
+
+// serverRuns refuses to put the app's version in place when the target's
+// server no longer runs that version (its update rolled back meanwhile):
+// the app follows the server, never goes past it.
+func (d *desktop) serverRuns(ctx context.Context, version string) error {
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	v, err := d.serverVersion(ctx)
+	if err != nil {
+		return fmt.Errorf("cannot read the server's version before replacing the app: %w", err)
+	}
+	if v != version {
+		return fmt.Errorf("the server now runs v%s, not v%s", v, version)
+	}
+	return nil
+}
+
+// appInfo is the app's part of the update check.
+func (d *desktop) appInfo() core.AppUpdateInfo {
+	ok, why := d.installer.Supported()
+	return core.AppUpdateInfo{Version: appVersion, CanUpdate: ok, Reason: why}
+}
+
+// applySelf updates the app to version: downloaded, checked and swapped in,
+// then the app quits, and its handoff starts the new copy.
+func (d *desktop) applySelf(ctx context.Context, version string, step func(string)) error {
+	h, err := d.installer.Apply(ctx, version, step)
+	if err != nil {
+		return err
+	}
+	d.handoff.Store(h)
+	go func() {
+		// The page shows the restart for a moment first.
+		time.Sleep(2 * time.Second)
+		d.quitForUpdate()
+	}()
+	return nil
+}
+
+// quitForUpdate stops what writes the app's data (the event feed's
+// backend, its cookie store), then quits: the windows and the tray icon
+// go, and afterShutdown starts the new copy.
+func (d *desktop) quitForUpdate() {
+	d.proxy.SetBackend(nil)
+	d.mu.Lock()
+	b := d.backend
+	d.backend = nil
+	d.mu.Unlock()
+	if b != nil {
+		b.Close()
+	}
+	d.app.Quit()
+}
+
+// afterShutdown runs once the app's windows and tray icon are gone: an
+// update's handoff starts the new copy and waits for it.
+func (d *desktop) afterShutdown() {
+	if h := d.handoff.Swap(nil); h != nil {
+		h.Run()
+	}
 }
 
 // brewAnswerWait bounds the wait for the brew dialog's answer: none counts
@@ -435,6 +695,7 @@ func (d *desktop) confirmBrew(t core.Target) bool {
 // again (the new version's desktop-link) and the window opens Termote.
 func (d *desktop) updateDone(t core.Target, ok bool) {
 	if !ok {
+		d.self.Settled(t.ID, "", false)
 		return
 	}
 	d.releases.Forget(t)
@@ -444,7 +705,20 @@ func (d *desktop) updateDone(t core.Target, ok bool) {
 	}
 	b.Link.Restart()
 	d.watch.Set("")
-	if d.refresh() {
+	reached := d.refresh()
+	d.mu.Lock()
+	v := d.version
+	d.mu.Unlock()
+	// The Updater's end is final (its run checked the new version holds):
+	// the app follows the version now run, or says why not, even when it
+	// did not change; its page stays shown. Not reached: the page offers to
+	// read the version again.
+	if reached {
+		d.self.Settled(t.ID, v, true)
+	} else {
+		d.self.Unreached(t.ID)
+	}
+	if reached && d.self.Status().State == core.SelfIdle {
 		d.closeWindows()
 		if w := d.mainWebview(); w != nil {
 			w.SetURL("/")
