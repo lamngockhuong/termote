@@ -232,6 +232,19 @@ describe('SessionSidebar — desktop expanded (default)', () => {
     expect(mark).toHaveClass('owl-blink-hover')
   })
 
+  it('keeps the header buttons inside a narrow sidebar, dropping the name', () => {
+    renderDesktop()
+    const name = screen.getByTestId('brand-mark').nextElementSibling
+    // Too narrow for the name and every button: the name goes, the mark stays
+    expect(name).toHaveTextContent(/^Termote$/)
+    expect(name).toHaveClass('truncate', '@max-[15rem]:hidden')
+    expect(name?.parentElement).toHaveClass('min-w-0')
+    expect(name?.closest('[data-titlebar]')).toHaveClass('@container')
+    // The buttons never shrink, so collapse stays left of the resize line
+    const collapse = screen.getByRole('button', { name: 'Collapse sidebar' })
+    expect(collapse.parentElement).toHaveClass('shrink-0')
+  })
+
   it('opens the agent overview from its button, pressed while open', () => {
     const onOpenOverview = vi.fn()
     const { rerender } = renderDesktop(SESSIONS, { onOpenOverview })
