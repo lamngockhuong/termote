@@ -122,6 +122,25 @@ func TestRealServer(t *testing.T) {
 	if w.Code != http.StatusOK || w.Header().Get("Set-Cookie") != "" {
 		t.Fatalf("health: %d %s", w.Code, w.Body)
 	}
+	// Open on your phone: with the web port off no address; the app's full
+	// session may see the password (never printed here) and make a view-only
+	// code with the target's own CLI.
+	tgt := NativeTarget(bin)
+	ph := &Phone{Run: runner.run}
+	full := func(c context.Context) error { return SessionFull(c, b) }
+	if a, err := ph.Addresses(ctx, tgt); err != nil || !a.Running || a.Web || !a.Auth || len(a.Addresses) != 0 {
+		t.Fatalf("phone addresses: %+v %v", a, err)
+	}
+	if _, err := ph.Pair(ctx, tgt, full, PhonePairRequest{Role: "view", Expires: "1d"}, func(PhoneConfirm) bool { return true }); err == nil {
+		t.Fatal("a code for an address that does not exist")
+	}
+	if pw, err := ph.Password(ctx, tgt, full, func() bool { return true }); err != nil || !pw.Shown || pw.User != "admin" || len(pw.Password) < 8 {
+		t.Fatalf("password: shown %v user %q length %d: %v", pw.Shown, pw.User, len(pw.Password), err)
+	}
+	codeOut, err := runner.run(ctx, tgt.Command(phonePairArgs(PhonePairRequest{Role: "view", Name: "Phone", Expires: "1d"})...))
+	if made, ans := parsePairJSONRole(codeOut, "view"); err != nil || ans.Error != "" || made.ValidFor != 86400 || made.ExpiresAt.IsZero() {
+		t.Fatalf("view code: %v %+v", err, ans)
+	}
 	// A session of its own, for the snapshot and a terminal.
 	tmuxCmd := exec.Command("tmux", "new-session", "-d", "-s", "desk", "-x", "80", "-y", "24", "sh")
 	tmuxCmd.Env = env

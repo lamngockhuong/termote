@@ -201,6 +201,34 @@ mới hay tên đăng nhập mới đăng xuất mọi thiết bị đã ghép: 
 **Pair automatically**, còn các thiết bị khác cần `termote pair` lại. Với Termote quá cũ cho biểu mẫu này, ứng
 dụng báo như vậy và đưa nút **Updates**.
 
+## Mở trên điện thoại
+
+**Settings → Open on your phone** (chỉ có trong ứng dụng) liệt kê các địa chỉ mà điện thoại mở được server,
+lấy từ chính `termote status --json --no-probe` của target: mạng của bạn (kèm tên interface giữ địa chỉ đó), địa
+chỉ Tailscale, Tailscale HTTPS và Cloudflare Tunnel. Địa chỉ của mạng ảo (Docker, máy ảo, VPN) bị ẩn. Chọn một
+địa chỉ, rồi:
+
+- **Pair it**: chọn quyền (mặc định toàn quyền; chỉ xem thì xem được mà không gõ được), thời gian điện thoại giữ
+  đăng nhập (mặc định 30 ngày) và tên, rồi bấm **Make the QR code**. Ứng dụng hỏi trước bằng một hộp thoại; với
+  toàn quyền, hộp thoại cảnh báo rằng ai quét được mã sẽ gõ được vào mọi terminal, và nút mặc định là Cancel.
+  Sau đó ứng dụng chạy `termote pair --json` trên target và hiện mã QR cùng link của mã
+  (`<địa chỉ>/pair?code=<mã>`) cho tới khi mã hết hạn sau 5 phút. Tối đa 5 mã trong 10 phút.
+- **Link only**: mã QR chỉ chứa địa chỉ; khi đó điện thoại đăng nhập bằng mật khẩu.
+
+**Show the password** hiện tên đăng nhập và mật khẩu (lấy từ `termote show-password --json`) sau một hộp thoại,
+cho tới khi bạn bấm **Hide** hoặc rời mục này. Ghép thiết bị an toàn hơn: có thể đăng xuất riêng từng thiết bị đã
+ghép.
+
+Cả hai đều cần ứng dụng đăng nhập với toàn quyền: ứng dụng chỉ xem thì không tạo được mã và không xem được mật
+khẩu. Khi không có địa chỉ nào điện thoại vào được (cổng web tắt, hoặc LAN tắt), mục này đưa nút **Turn on access
+from your network (LAN)**, nút này đổi tuỳ chọn khởi động như ở trên, cùng hộp thoại đó. Điện thoại phải ở cùng
+mạng, và tường lửa của máy tính có thể hỏi quyền hoặc chặn cổng. Với target WSL ở chế độ NAT (mặc định của WSL),
+điện thoại không vào được distro: hãy đặt `networkingMode=mirrored` trong mục `[wsl2]` của
+`%USERPROFILE%\.wslconfig`, chạy `wsl --shutdown` rồi quay lại. Ứng dụng không bao giờ tự sửa `.wslconfig`.
+
+Trong **Settings → Devices**, mã tạo trong ứng dụng hiện nút **Open on your phone** thay cho link: ứng dụng gọi
+Termote bằng một tên mà thiết bị khác không mở được.
+
 ## Menu Termote
 
 Menu **Termote** chứa Target, Web access, phiên bản của server, Reload và Quit.

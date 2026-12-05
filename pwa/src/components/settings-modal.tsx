@@ -61,6 +61,7 @@ import {
   type ToolbarPosition,
 } from '../utils/toolbar-position'
 import { DevicesSection } from './devices-section'
+import { PhoneSection } from './phone-section'
 import { PlanLimitsSection } from './plan-limits-section'
 import { PromptTemplatesSection } from './prompt-templates-section'
 import { ServerSection } from './server-section'
@@ -1436,7 +1437,11 @@ export function SettingsModal({
     groups.push({
       id: 'devices',
       title: t('settings.group.devices'),
-      rows: <DevicesSection />,
+      rows: (
+        <DevicesSection
+          onOpenPhone={isDesktop() ? () => openGroup('phone') : undefined}
+        />
+      ),
     })
   }
 
@@ -1519,6 +1524,11 @@ export function SettingsModal({
           />
         </>
       ),
+    })
+    groups.push({
+      id: 'phone',
+      title: t('settings.group.phone'),
+      rows: <PhoneSection />,
     })
   }
 

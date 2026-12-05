@@ -156,6 +156,8 @@ Covers the desktop app and its proxy between the webview and the desktop socket.
 - Desktop targets and web access
 - Desktop server control
 - Desktop start options
+- Desktop phone access
+- Desktop password
 - Desktop install
 - Desktop update
 - Desktop self-update

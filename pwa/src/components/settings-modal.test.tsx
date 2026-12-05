@@ -60,7 +60,19 @@ vi.mock('./updates-section', () => ({
 
 // The Devices group's own behaviour is tested in devices-section.test.tsx.
 vi.mock('./devices-section', () => ({
-  DevicesSection: () => <div data-testid="devices-section" />,
+  DevicesSection: (p: { onOpenPhone?: () => void }) => (
+    <div data-testid="devices-section">
+      {p.onOpenPhone && (
+        <button type="button" onClick={p.onOpenPhone}>
+          Go to the phone
+        </button>
+      )}
+    </div>
+  ),
+}))
+// And Open on your phone's in phone-section.test.tsx.
+vi.mock('./phone-section', () => ({
+  PhoneSection: () => <div data-testid="phone-section" />,
 }))
 // And Prompt templates' in prompt-templates-section.test.tsx.
 vi.mock('./prompt-templates-section', () => ({
@@ -1369,6 +1381,22 @@ describe('SettingsModal for a view-only device or with devices', () => {
     renderWith({ devices: true })
     fireEvent.click(screen.getByRole('button', { name: 'Devices' }))
     expect(screen.getByTestId('devices-section')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Go to the phone' })).toBeNull()
+    expect(
+      screen.queryByRole('button', { name: 'Open on your phone' }),
+    ).toBeNull()
+  })
+
+  it('in the desktop app, the pair sheet opens Open on your phone', () => {
+    desktop.isDesktop.mockReturnValue(true)
+    try {
+      renderWith({ devices: true })
+      fireEvent.click(screen.getByRole('button', { name: 'Devices' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Go to the phone' }))
+      expect(screen.getByTestId('phone-section')).toBeInTheDocument()
+    } finally {
+      desktop.isDesktop.mockReturnValue(false)
+    }
   })
 
   it('shows the Signed-in browsers group only when the server offers it', () => {

@@ -129,6 +129,8 @@ func TestCLIContract(t *testing.T) {
 	check([]string{"start", "--web=false"})
 	check(pairArgs("Desktop"))
 	check(pairTextArgs("Desktop"))
+	check(phonePairArgs(PhonePairRequest{Role: "view", Name: "Phone", Expires: "30d"}))
+	check([]string{"show-password", "--json"})
 	check([]string{"update", "--check", "--json"})
 	every := StartChange{
 		Port: ptr(1), Web: ptr(false), LAN: ptr(true), NoAuth: ptr(true), Mux: ptr("hc"), Tailscale: ptr(""), Cloudflare: ptr(""),

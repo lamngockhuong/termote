@@ -12,8 +12,8 @@ import (
 )
 
 // Automatic pairing: the app signs itself in by running the target's own
-// `termote pair --json --role full --name "Desktop (<computer>)" --expires
-// never` (appDeviceName; plain "Desktop" when a Termote refuses that name),
+// `termote pair --json --role=full --name="Desktop (<computer>)"
+// --expires=never` (appDeviceName; plain "Desktop" when a Termote refuses that name),
 // as the same OS user (who can pair a device or read the password anyway), and
 // redeeming the code through the server's /pair like a typed one. The code
 // stays in Go's memory: it is never logged, never put in an argv, never sent
@@ -47,11 +47,18 @@ const (
 // pairArgs is the command that mints the app's code for a device named
 // name; pairTextArgs, the same for a 2.38.x CLI, without --json.
 func pairArgs(name string) []string {
-	return []string{"pair", "--json", "--role", "full", "--name", name, "--expires", "never"}
+	return pairArgsFor("full", name, "never")
+}
+
+// pairArgsFor mints a code for a device of role named name, valid for
+// expires once paired: each value one argument, --flag=value, so none can
+// become another flag.
+func pairArgsFor(role, name, expires string) []string {
+	return []string{"pair", "--json", "--role=" + role, "--name=" + name, "--expires=" + expires}
 }
 
 func pairTextArgs(name string) []string {
-	return []string{"pair", "--role", "full", "--name", name, "--expires", "never"}
+	return []string{"pair", "--role=full", "--name=" + name, "--expires=never"}
 }
 
 var (
@@ -210,19 +217,33 @@ func nameRefused(err error) bool {
 
 // parsePairJSON reads `termote pair --json`: the code, when it is a full
 // device's code minted by the native server, the one desktop-link reaches.
+// Automatic pairing takes no other role.
 func parsePairJSON(out []byte) (string, signinAnswer) {
-	var p struct {
-		Code   string `json:"code"`
-		Role   string `json:"role"`
-		Target string `json:"target"`
-	}
-	if len(out) > autoPairMaxOut || json.Unmarshal(out, &p) != nil || !pairCodeRe.MatchString(p.Code) || p.Role != "full" {
-		return "", signinAnswer{Error: "failed"}
+	p, ans := parsePairJSONRole(out, "full")
+	return p.Code, ans
+}
+
+// pairMade is what `termote pair --json` prints (server/cli_devices.go
+// pairJSON).
+type pairMade struct {
+	Code      string    `json:"code"`
+	Role      string    `json:"role"`
+	ExpiresAt time.Time `json:"expiresAt"`
+	ValidFor  int64     `json:"validFor"`
+	Target    string    `json:"target"`
+}
+
+// parsePairJSONRole reads `termote pair --json`: the code, when it is a
+// code of role minted by the native server.
+func parsePairJSONRole(out []byte, role string) (pairMade, signinAnswer) {
+	var p pairMade
+	if len(out) > autoPairMaxOut || json.Unmarshal(out, &p) != nil || !pairCodeRe.MatchString(p.Code) || p.Role != role {
+		return pairMade{}, signinAnswer{Error: "failed"}
 	}
 	if p.Target != "native" {
-		return "", signinAnswer{Error: "auto_container"}
+		return pairMade{}, signinAnswer{Error: "auto_container"}
 	}
-	return p.Code, signinAnswer{}
+	return p, signinAnswer{}
 }
 
 // pairText pairs with a 2.38.x CLI, which prints the code as text: only

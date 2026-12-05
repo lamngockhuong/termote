@@ -63,7 +63,7 @@ func TestAutoPairNameFallback(t *testing.T) {
 	named := b.Target.Command(pairArgs("Desktop (studio)")...)
 	plain := b.Target.Command(pairArgs(plainDeviceName)...)
 	f := &fakeRunner{on: func(argv []string) ([]byte, error) {
-		if has(argv, "Desktop (studio)") {
+		if has(argv, "--name=Desktop (studio)") {
 			return nil, refused("--name must be 1-64 bytes, without control characters or spaces around it")
 		}
 		return pairAnswer(goodCode, "full", "native"), nil
@@ -84,7 +84,7 @@ func TestAutoPairNameFallback(t *testing.T) {
 
 	// The name split into arguments by whatever ran the CLI: the same.
 	f = &fakeRunner{on: func(argv []string) ([]byte, error) {
-		if has(argv, "Desktop (studio)") {
+		if has(argv, "--name=Desktop (studio)") {
 			return nil, refused("pair takes no arguments (name the device with --name)")
 		}
 		return pairAnswer(goodCode, "full", "native"), nil
@@ -116,7 +116,7 @@ func TestAutoPairNameFallback(t *testing.T) {
 			return []byte(`{"supervisor":"systemd"}`), nil
 		case has(argv, "--json"):
 			return nil, refused("flag provided but not defined: -json")
-		case has(argv, "Desktop (studio)"):
+		case has(argv, "--name=Desktop (studio)"):
 			return nil, refused("--name must be 1-64 bytes")
 		}
 		return []byte(text), nil

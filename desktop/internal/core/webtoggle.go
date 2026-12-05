@@ -101,12 +101,14 @@ func commandMessage(stderr string, err error) string {
 
 // ServerStatus is the part of `termote status --json` the app reads.
 type ServerStatus struct {
-	Running    bool   `json:"running"`
-	Status     string `json:"status"`
-	Version    string `json:"version"`
-	Port       int    `json:"port"`
-	Web        bool   `json:"web"`
-	LAN        bool   `json:"lan"`
+	Running bool   `json:"running"`
+	Status  string `json:"status"`
+	Version string `json:"version"`
+	Port    int    `json:"port"`
+	Web     bool   `json:"web"`
+	LAN     bool   `json:"lan"`
+	// Auth: sign-in is on (nil from a Termote that does not say).
+	Auth       *bool  `json:"auth"`
 	Tailscale  string `json:"tailscale"`
 	Cloudflare string `json:"cloudflare"`
 	// Supervisor names the service installed for the native server, ""

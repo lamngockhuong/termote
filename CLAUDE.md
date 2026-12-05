@@ -183,7 +183,8 @@ uninstall [--purge]  Remove the service, the command, the install, caches and th
                      put Claude's status line back (--purge: config, logs and the trash too; ~/.termote/worktrees is only named)
 logs [service]       View logs (server, all, follow, clean)
 link / unlink        Create or remove the 'termote' command in ~/.local/bin
-show-password        Show the saved username and passwords (native, container)
+show-password        Show the saved username and passwords (native, container); --json: {user, native, container},
+                     what the desktop app reads after its own dialog
 machine <cmd>        Machines reached over SSH: add <alias> [--label --print-key --remote-exe --no-check --yes], list, remove, status, import --herdr
 bridge               The forced command another termote's key runs here (never by hand)
 desktop-link         What the desktop app runs to reach the desktop socket (never by hand; one long-lived process,
