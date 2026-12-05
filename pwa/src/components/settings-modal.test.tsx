@@ -620,6 +620,23 @@ describe('SettingsModal', () => {
     ).toBeNull()
   })
 
+  it('scrolls the rail and the open group apart on desktop', () => {
+    renderModal()
+    const nav = screen.getByRole('navigation', { name: 'Settings groups' })
+    const groups = document.querySelector('[data-group="appearance"]')!
+      .parentElement!
+    // Each column scrolls itself: a long rail never moves with the group
+    expect(nav).toHaveClass('overflow-y-auto')
+    expect(nav).not.toHaveClass('sticky')
+    expect(groups).toHaveClass('md:overflow-y-auto')
+    // A group picked in the rail opens at its top
+    groups.scrollTop = 300
+    nav.scrollTop = 120
+    fireEvent.click(within(nav).getByRole('button', { name: 'Sessions' }))
+    expect(groups.scrollTop).toBe(0)
+    expect(nav.scrollTop).toBe(120)
+  })
+
   it('names each group for a screen reader only: the rail shows it', () => {
     renderModal()
     const appearance = screen.getByRole('region', { name: 'Appearance' })
