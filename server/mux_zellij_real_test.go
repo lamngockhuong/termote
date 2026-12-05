@@ -5,11 +5,13 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -80,6 +82,55 @@ func realZellij(t *testing.T) *zellijMux {
 		resetZellijVersion()
 	})
 	return m
+}
+
+// shellEnvReadable reports whether this process can read the environment
+// of shell running as another process, as zellijPaneShell must to find a
+// pane's shell by its ZELLIJ_PANE_ID. macOS 27 hides it for Apple's own
+// binaries (/bin/zsh, /bin/bash), even from the user who started them.
+func shellEnvReadable(t *testing.T, shell string) bool {
+	t.Helper()
+	cmd := exec.Command(shell, "-c", "sleep 5; :")
+	cmd.Env = append(os.Environ(), "TERMOTE_TEST_ENV_PROBE=1")
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { cmd.Process.Kill(); cmd.Wait() }()
+	pid := cmd.Process.Pid
+	// Until the child has exec'd the shell, it is still a copy of this process.
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		if args := procArgs(pid); len(args) > 0 && args[0] == shell {
+			env, ok := procEnviron(pid)
+			return ok && zellijEnvValue(env, "TERMOTE_TEST_ENV_PROBE") == "1"
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatalf("%s did not start", shell)
+	return false
+}
+
+// paneShell is the shell Zellij starts in a new pane.
+func paneShell() string {
+	if s := os.Getenv("SHELL"); s != "" {
+		return s
+	}
+	return "/bin/sh"
+}
+
+// testProcCwd is pid's working directory, or "".
+func testProcCwd(pid int) string {
+	if runtime.GOOS == "linux" {
+		cwd, _ := os.Readlink(fmt.Sprintf("/proc/%d/cwd", pid))
+		return cwd
+	}
+	out, _ := exec.Command("lsof", "-w", "-a", "-p", strconv.Itoa(pid), "-d", "cwd", "-Fn").Output()
+	for _, line := range strings.Split(string(out), "\n") {
+		if name, ok := strings.CutPrefix(line, "n"); ok {
+			return name
+		}
+	}
+	return ""
 }
 
 // userClient attaches a plain zellij client in a PTY, like the user's own
@@ -265,8 +316,9 @@ func TestZellijRealBackend(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Groups.
-	dir := t.TempDir()
+	// Groups. Zellij reports a pane's directory with its symlinks resolved
+	// (as resolveGroupCwd hands it over); t.TempDir has one on macOS.
+	dir, _ := filepath.EvalSymlinks(t.TempDir())
 	gid, err := m.NewGroup(ctx, "other one", dir)
 	if err != nil {
 		t.Fatal(err)

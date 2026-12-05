@@ -28,7 +28,7 @@ func setupStreamTmux(t *testing.T) {
 	tmuxSession = fmt.Sprintf("termote-stream-%d", os.Getpid())
 	args := []string{"new-session", "-d", "-s", tmuxSession, "-x", "100", "-y", "30"}
 	if runtime.GOOS != "windows" {
-		tmuxSocket = filepath.Join(t.TempDir(), "tmux.sock")
+		tmuxSocket = filepath.Join(shortTempDir(t), "tmux.sock")
 		args = append([]string{"-f", "/dev/null"}, args...)
 	}
 	if out, err := tmuxCmd(context.Background(), args...).CombinedOutput(); err != nil {

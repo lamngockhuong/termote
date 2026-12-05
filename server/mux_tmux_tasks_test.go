@@ -28,7 +28,7 @@ func TestTmuxTaskTabReal(t *testing.T) {
 	}
 	shortStart(t)
 	origSocket, origSession := tmuxSocket, tmuxSession
-	tmuxSocket = filepath.Join(t.TempDir(), "tmux.sock")
+	tmuxSocket = filepath.Join(shortTempDir(t), "tmux.sock")
 	tmuxSession = fmt.Sprintf("termote-task-%d", os.Getpid())
 	t.Cleanup(func() {
 		tmuxCmd(context.Background(), "kill-server").Run()

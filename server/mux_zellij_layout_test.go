@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -303,14 +302,14 @@ func TestZellijRealPaneLayout(t *testing.T) {
 	if err != nil || p2.TabID != src.TabID {
 		t.Fatalf("new pane %s = %+v %v", second, p2, err)
 	}
-	waitUntil(t, "the new pane's shell in the first pane's directory", func() bool {
-		pid, ok := zellijPaneShell("main", n2, true)
-		if !ok {
-			return false
-		}
-		cwd, _ := os.Readlink(fmt.Sprintf("/proc/%d/cwd", pid))
-		return cwd == src.Cwd
-	})
+	if shellEnvReadable(t, paneShell()) {
+		waitUntil(t, "the new pane's shell in the first pane's directory", func() bool {
+			pid, ok := zellijPaneShell("main", n2, true)
+			return ok && testProcCwd(pid) == src.Cwd
+		})
+	} else {
+		t.Logf("%s hides its environment: the new pane's shell is not looked up", paneShell())
+	}
 	if _, err := m.SplitPane(ctx, first, SplitDown, src.Cwd); err != nil {
 		t.Errorf("split in the pane's own directory = %v", err)
 	}

@@ -21,7 +21,7 @@ func useRealTmux(t *testing.T, name string) {
 		t.Skip("needs tmux with a private socket")
 	}
 	origSocket, origSession := tmuxSocket, tmuxSession
-	tmuxSocket = filepath.Join(t.TempDir(), "tmux.sock")
+	tmuxSocket = filepath.Join(shortTempDir(t), "tmux.sock")
 	tmuxSession = name
 	resetTmuxVersion()
 	t.Cleanup(func() {

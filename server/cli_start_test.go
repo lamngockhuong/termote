@@ -895,7 +895,7 @@ func TestStartEndToEnd(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", "")
 	t.Setenv("TERMOTE_NO_AUTH", "true") // must be ignored: the config decides
 	// Keep the server off the user's tmux server.
-	t.Setenv("TMUX_SOCKET", filepath.Join(t.TempDir(), "tmux.sock"))
+	t.Setenv("TMUX_SOCKET", filepath.Join(shortTempDir(t), "tmux.sock"))
 	tc.env["PATH"] = os.Getenv("PATH")
 	tc.runner.paths["tmux"] = true
 	tc.procs = listProcesses

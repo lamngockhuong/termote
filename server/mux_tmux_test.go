@@ -292,7 +292,7 @@ func TestNewTabCreatesMissingSession(t *testing.T) {
 		t.Skip("needs tmux with a private socket")
 	}
 	origSocket, origSession := tmuxSocket, tmuxSession
-	tmuxSocket = filepath.Join(t.TempDir(), "tmux.sock")
+	tmuxSocket = filepath.Join(shortTempDir(t), "tmux.sock")
 	tmuxSession = fmt.Sprintf("termote-newtab-%d", os.Getpid())
 	t.Cleanup(func() {
 		tmuxCmd(context.Background(), "kill-server").Run()
@@ -313,7 +313,7 @@ func TestScrubTmuxSecretsClearsAServerStartedWithThePassword(t *testing.T) {
 		t.Skip("needs tmux with a private socket")
 	}
 	origSocket, origSession := tmuxSocket, tmuxSession
-	tmuxSocket = filepath.Join(t.TempDir(), "tmux.sock")
+	tmuxSocket = filepath.Join(shortTempDir(t), "tmux.sock")
 	tmuxSession = fmt.Sprintf("termote-scrub-%d", os.Getpid())
 	t.Cleanup(func() {
 		tmuxCmd(context.Background(), "kill-server").Run()
@@ -661,7 +661,7 @@ func TestTmuxAgentInRealSession(t *testing.T) {
 		t.Skip("needs tmux on Linux")
 	}
 	origSocket, origSession := tmuxSocket, tmuxSession
-	tmuxSocket = filepath.Join(t.TempDir(), "tmux.sock")
+	tmuxSocket = filepath.Join(shortTempDir(t), "tmux.sock")
 	tmuxSession = fmt.Sprintf("termote-agent-%d", os.Getpid())
 	t.Cleanup(func() {
 		tmuxCmd(context.Background(), "kill-server").Run()
@@ -791,7 +791,7 @@ func TestTmuxPasteConcurrentRealPanes(t *testing.T) {
 		t.Skip("needs tmux with a private socket")
 	}
 	origSocket, origSession := tmuxSocket, tmuxSession
-	tmuxSocket = filepath.Join(t.TempDir(), "tmux.sock")
+	tmuxSocket = filepath.Join(shortTempDir(t), "tmux.sock")
 	tmuxSession = fmt.Sprintf("termote-paste-%d", os.Getpid())
 	t.Cleanup(func() {
 		tmuxCmd(context.Background(), "kill-server").Run()
@@ -845,7 +845,7 @@ func TestTabNameIsNotAFormat(t *testing.T) {
 		t.Skip("needs tmux with a private socket")
 	}
 	origSocket, origSession := tmuxSocket, tmuxSession
-	tmuxSocket = filepath.Join(t.TempDir(), "tmux.sock")
+	tmuxSocket = filepath.Join(shortTempDir(t), "tmux.sock")
 	tmuxSession = fmt.Sprintf("termote-tabname-%d", os.Getpid())
 	t.Cleanup(func() {
 		tmuxCmd(context.Background(), "kill-server").Run()
@@ -1219,7 +1219,7 @@ func TestTmuxProcessesInRealSession(t *testing.T) {
 	}
 	resetTmuxProcs(t)
 	origSocket, origSession := tmuxSocket, tmuxSession
-	tmuxSocket = filepath.Join(t.TempDir(), "tmux.sock")
+	tmuxSocket = filepath.Join(shortTempDir(t), "tmux.sock")
 	tmuxSession = fmt.Sprintf("termote-proc-%d", os.Getpid())
 	t.Cleanup(func() {
 		tmuxCmd(context.Background(), "kill-server").Run()
@@ -1322,7 +1322,7 @@ func TestTmuxAutoNamedTabs(t *testing.T) {
 		t.Skip("needs tmux with a private socket")
 	}
 	origSocket, origSession := tmuxSocket, tmuxSession
-	tmuxSocket = filepath.Join(t.TempDir(), "tmux.sock")
+	tmuxSocket = filepath.Join(shortTempDir(t), "tmux.sock")
 	tmuxSession = fmt.Sprintf("termote-autoname-%d", os.Getpid())
 	t.Cleanup(func() {
 		tmuxCmd(context.Background(), "kill-server").Run()

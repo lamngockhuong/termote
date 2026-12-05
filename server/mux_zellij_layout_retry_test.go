@@ -36,8 +36,7 @@ func useLayoutZellij(t *testing.T, refuse ...string) *layoutZellij {
 			t.Fatal(err)
 		}
 	}
-	body := `#!/bin/sh
-d='` + dir + `'
+	body := `d='` + dir + `'
 printf '%s\n' "$*" >> "$d/args"
 case "$*" in
 --version) echo "zellij 0.45.1"; exit 0 ;;
@@ -83,10 +82,7 @@ fi
 if [ -n "$mode" ]; then echo "There is no active session!" >&2; exit 1; fi
 exit 0
 `
-	script := filepath.Join(dir, "zellij")
-	if err := os.WriteFile(script, []byte(body), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	script := writeScriptAt(t, filepath.Join(dir, "zellij"), body)
 	orig := zellijBin
 	zellijBin = script
 	resetZellijVersion()

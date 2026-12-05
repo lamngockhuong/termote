@@ -52,12 +52,26 @@ func newTestRepo(t *testing.T) string {
 	return dir
 }
 
-// writeScript writes an executable shell script.
+// writeScript writes a shell script and runs it once, before any test
+// times it: macOS checks each new executable on its first run, which can
+// take longer than the short git limits the tests set. That run exits at its
+// first line, so the body's side effects never happen there.
 func writeScript(t *testing.T, body string) string {
 	t.Helper()
-	p := filepath.Join(t.TempDir(), "s.sh")
-	if err := os.WriteFile(p, []byte("#!/bin/sh\n"+body+"\n"), 0o755); err != nil {
+	return writeScriptAt(t, filepath.Join(t.TempDir(), "s.sh"), body)
+}
+
+// writeScriptAt is writeScript at path p.
+func writeScriptAt(t *testing.T, p, body string) string {
+	t.Helper()
+	script := "#!/bin/sh\n[ -n \"$TERMOTE_TEST_WARMUP\" ] && exit 0\n" + body + "\n"
+	if err := os.WriteFile(p, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
+	}
+	warm := exec.Command(p)
+	warm.Env = append(os.Environ(), "TERMOTE_TEST_WARMUP=1")
+	if out, err := warm.CombinedOutput(); err != nil {
+		t.Fatalf("warm up %s: %v %s", p, err, out)
 	}
 	return p
 }
@@ -841,7 +855,7 @@ func TestTmuxPaneDirInRealSession(t *testing.T) {
 		t.Skip("needs tmux with a private socket")
 	}
 	origSocket, origSession := tmuxSocket, tmuxSession
-	tmuxSocket = filepath.Join(t.TempDir(), "tmux.sock")
+	tmuxSocket = filepath.Join(shortTempDir(t), "tmux.sock")
 	tmuxSession = fmt.Sprintf("termote-panedir-%d", os.Getpid())
 	t.Cleanup(func() {
 		tmuxCmd(context.Background(), "kill-server").Run()
@@ -875,7 +889,7 @@ func TestTmuxPaneRootAfterServerRestart(t *testing.T) {
 		t.Skip("needs tmux with a private socket")
 	}
 	origSocket, origSession := tmuxSocket, tmuxSession
-	tmuxSocket = filepath.Join(t.TempDir(), "tmux.sock")
+	tmuxSocket = filepath.Join(shortTempDir(t), "tmux.sock")
 	tmuxSession = fmt.Sprintf("termote-restart-%d", os.Getpid())
 	t.Cleanup(func() {
 		tmuxCmd(context.Background(), "kill-server").Run()
