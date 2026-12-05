@@ -1,5 +1,34 @@
 # Changelog
 
+## [2.39.0](https://github.com/lamngockhuong/termote/compare/v2.38.0...v2.39.0) (2026-12-05)
+
+
+### Features
+
+* **desktop:** check for and run Termote updates from the app ([#1166](https://github.com/lamngockhuong/termote/issues/1166)) ([4f26552](https://github.com/lamngockhuong/termote/commit/4f26552ebefbe34cc49796091cd39ca99e0ccbf5))
+* **desktop:** keep the manual sign-in behind a link while automatic pairing is offered ([#1169](https://github.com/lamngockhuong/termote/issues/1169)) ([bff996d](https://github.com/lamngockhuong/termote/commit/bff996d51a91de4c1d8df867fcec38b3194fa168))
+* **desktop:** move the Termote menu to a tray icon on Windows and Linux ([#1154](https://github.com/lamngockhuong/termote/issues/1154)) ([b268e10](https://github.com/lamngockhuong/termote/commit/b268e102fd22a23b06f628e5d94e1b035b739fff))
+* **desktop:** name the paired device after the computer ([#1170](https://github.com/lamngockhuong/termote/issues/1170)) ([cdb3174](https://github.com/lamngockhuong/termote/commit/cdb31748845895951ae339f96e583a53feae1f9e))
+* **desktop:** open new windows of the app through Go ([#1177](https://github.com/lamngockhuong/termote/issues/1177)) ([c04b742](https://github.com/lamngockhuong/termote/commit/c04b74234c151155594199de2093802fb7cf8a0b))
+* **desktop:** pair the app with its server on first run ([#1158](https://github.com/lamngockhuong/termote/issues/1158)) ([b37699a](https://github.com/lamngockhuong/termote/commit/b37699a0d4774dea708a70e7e0e3cd4990d6a13a))
+* **desktop:** show the count of waiting agents on the app's icon ([#1175](https://github.com/lamngockhuong/termote/issues/1175)) ([557a1da](https://github.com/lamngockhuong/termote/commit/557a1da5ed9fb5a93671fd6abb235f2f388c09f7))
+* **desktop:** update the app itself together with its server ([#1184](https://github.com/lamngockhuong/termote/issues/1184)) ([a3b2cc8](https://github.com/lamngockhuong/termote/commit/a3b2cc8dbddbd25433021a090447f43d32992768))
+* **mux:** update the terminal backend from Settings ([#1176](https://github.com/lamngockhuong/termote/issues/1176)) ([15dd162](https://github.com/lamngockhuong/termote/commit/15dd162dc8d1121faa9d7981d713fea683161b63))
+* **tasks:** add a row menu and manage my tasks from the Tasks view ([#1180](https://github.com/lamngockhuong/termote/issues/1180)) ([4a12e96](https://github.com/lamngockhuong/termote/commit/4a12e966a5320d78cc50fe3bdefcfe7e06aaf1be))
+
+
+### Bug Fixes
+
+* **chat:** open a pasted image full screen in the desktop app ([#1151](https://github.com/lamngockhuong/termote/issues/1151)) ([4aa21e5](https://github.com/lamngockhuong/termote/commit/4aa21e513b798b2a18c402bdac91f45e0d37ed22))
+* **chat:** show AskUserQuestion questions and tell declined calls from errors ([#1171](https://github.com/lamngockhuong/termote/issues/1171)) ([8ac3d93](https://github.com/lamngockhuong/termote/commit/8ac3d93a3ac401f5e49c0eef0f6d761bbe6e1b72))
+* **deps:** update module github.com/godbus/dbus/v5 to v5.2.4 ([#1156](https://github.com/lamngockhuong/termote/issues/1156)) ([c1080c0](https://github.com/lamngockhuong/termote/commit/c1080c07e237e31e73e120a1fd596af00e0e4d26))
+* **desktop:** reach the update page on every webview; show hc task tabs ([#1181](https://github.com/lamngockhuong/termote/issues/1181)) ([0697ed8](https://github.com/lamngockhuong/termote/commit/0697ed822ef90a05db14b5f4466474f547083562))
+* **desktop:** send Windows toasts from a thread of their own ([#1150](https://github.com/lamngockhuong/termote/issues/1150)) ([5560f7a](https://github.com/lamngockhuong/termote/commit/5560f7a9763fd8f11769e0f9cf3fbd805fa62c0f))
+* **desktop:** turn web access on or off without registering the service again ([#1159](https://github.com/lamngockhuong/termote/issues/1159)) ([8e2a226](https://github.com/lamngockhuong/termote/commit/8e2a22610e59ac16188f26ab92c56d7a051da273))
+* **pwa:** hide the touch gestures from help without the phone layout ([#1174](https://github.com/lamngockhuong/termote/issues/1174)) ([34fa605](https://github.com/lamngockhuong/termote/commit/34fa605e000eb1245c0991a532b8751538f7f6e8))
+* **tasks:** keep Run and the section counts at the right edge ([#1182](https://github.com/lamngockhuong/termote/issues/1182)) ([07cbd42](https://github.com/lamngockhuong/termote/commit/07cbd4249042847c19c9009af0f80512ef861acf))
+* **update:** act only on this install's scheduled task on Windows ([#1183](https://github.com/lamngockhuong/termote/issues/1183)) ([d1f9c28](https://github.com/lamngockhuong/termote/commit/d1f9c28304009f52b3a12d0e71ca719a8e4fb1bf))
+
 ## [2.38.0](https://github.com/lamngockhuong/termote/compare/v2.37.0...v2.38.0) (2026-12-04)
 
 
