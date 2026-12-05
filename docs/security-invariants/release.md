@@ -228,6 +228,11 @@ Part of the [security invariants](README.md): Homebrew, release integrity, the w
   `lockStateFile`) after its refusals and before it asks GitHub, held until it exits, so a second `update`
   refuses with "an update is already running" instead of switching `current` under the first one's
   rollback. Releases before this one take no lock: an update racing one of theirs is not stopped.
+  `start`, `stop` and `restart` take the same lock (`holdLifecycleLock`, wait 0) after parsing their
+  arguments and before they read the config or touch the service, held until they exit: while an update
+  holds it they refuse with "an update is running" and change nothing, and an update started meanwhile
+  refuses. Without an install root (`<dataDir>` missing: a checkout, Homebrew) no update can run, so they
+  make nothing and take nothing; a lock that cannot be taken (a dir in its place) is an error, never a pass.
   Before the lock, `update` refuses when the registered service runs another binary than this install's
   `current` one (`exeRegistrar`): systemd's `ExecStart`, launchd's `ProgramArguments`, and on Windows the
   binary named in the launcher the `Termote` task's action runs (`taskSupervisor.RegisteredExe`,

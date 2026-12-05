@@ -91,7 +91,7 @@ func TestStatusJSONViaTCPAndNotRunning(t *testing.T) {
 
 	var r statusReport
 	tc.stdout.Reset()
-	tc.printStatusJSON(port)
+	tc.printStatusJSON(port, true)
 	if err := json.Unmarshal(tc.stdout.Bytes(), &r); err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +105,7 @@ func TestStatusJSONViaTCPAndNotRunning(t *testing.T) {
 	// Nothing listens: no via at all.
 	dead := deadPort(t)
 	tc.stdout.Reset()
-	tc.printStatusJSON(dead)
+	tc.printStatusJSON(dead, true)
 	if strings.Contains(tc.stdout.String(), `"via"`) {
 		t.Errorf("status --json names a transport with no server:\n%s", tc.stdout)
 	}

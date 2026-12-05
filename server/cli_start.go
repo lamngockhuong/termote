@@ -408,6 +408,11 @@ func (c *cli) cmdStart(args []string) error {
 	if err != nil {
 		return err
 	}
+	unlock, err := c.holdLifecycleLock()
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	saved, err := c.loadConfig()
 	if err != nil {
 		return fmt.Errorf("cannot read %s (%v); fix or delete it, then start again", c.configFile(), err)
@@ -1030,6 +1035,11 @@ func (c *cli) cmdStop(args []string) error {
 	} else if len(pos) > 0 {
 		return usageError("stop takes no arguments (the container has its own: termote container down)")
 	}
+	unlock, err := c.holdLifecycleLock()
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	saved, _ := c.loadConfig()
 	sup := c.installedSupervisor()
 	if sup == nil {
@@ -1072,6 +1082,11 @@ func (c *cli) cmdRestart(args []string) error {
 	}
 	setWeb := false
 	fs.Visit(func(f *flag.Flag) { setWeb = setWeb || f.Name == "web" })
+	unlock, err := c.holdLifecycleLock()
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	saved, err := c.loadConfig()
 	if err != nil {
 		return err
@@ -1153,15 +1168,16 @@ func (c *cli) savedPort(saved *savedConfig) int {
 // supervised and reached.
 func (c *cli) cmdStatus(args []string) error {
 	port := 0
-	asJSON := false
+	asJSON, noProbe := false, false
 	fs := c.newFlagSet("status")
 	fs.IntVar(&port, "port", 0, "")
 	fs.BoolVar(&asJSON, "json", false, "")
+	fs.BoolVar(&noProbe, "no-probe", false, "")
 	if _, err := parseArgs(fs, args); err != nil {
 		return flagErr(err)
 	}
 	if asJSON {
-		return c.printStatusJSON(port)
+		return c.printStatusJSON(port, !noProbe)
 	}
 	saved, _ := c.loadConfig()
 	if port == 0 {
@@ -1217,7 +1233,9 @@ func (c *cli) cmdStatus(args []string) error {
 			host, tsPort := splitTailscale(saved.Tailscale)
 			fmt.Fprintf(c.out, "  Tailscale: https://%s:%s\n", host, tsPort)
 		}
-		if saved.Cloudflare != "" {
+		if saved.Cloudflare != "" && noProbe {
+			fmt.Fprintf(c.out, "  Cloudflare: %s\n", cloudflareURL(saved.Cloudflare))
+		} else if saved.Cloudflare != "" {
 			r := cloudflareProbe(context.Background(), saved.Cloudflare)
 			fmt.Fprintf(c.out, "  Cloudflare: %s (Access: %s)\n", cloudflareURL(saved.Cloudflare), describeAccess(r))
 			if r.State == accessOff {
