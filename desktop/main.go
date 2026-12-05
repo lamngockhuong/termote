@@ -264,8 +264,9 @@ func (d *desktop) run(files fs.FS) {
 	}
 	d.app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
 		// The main window exists: a new copy an update started says so,
-		// and ends when the old copy gave up on it meanwhile.
-		if d.confirm != nil && !d.confirm() {
+		// and ends when the old copy gave up on it meanwhile. A final start
+		// brings the Windows installer's entry to this version.
+		if !core.ConfirmStart(d.confirm, appVersion) {
 			log.Printf("update: the old version took over again")
 			go d.app.Quit()
 			return

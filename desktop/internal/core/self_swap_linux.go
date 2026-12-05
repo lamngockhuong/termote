@@ -20,8 +20,9 @@ import (
 // termote-desktop, $APPDIR is a FUSE mount, and $APPIMAGE is a regular file
 // whose sha256 is the one the running version's signed checksums list for
 // its AppImage. A process that only inherited those variables (an editor's
-// terminal started from another AppImage), --appimage-extract-and-run, a
-// distribution's package or a build from source is told to update by hand.
+// terminal started from another AppImage), --appimage-extract-and-run, the
+// release's .deb or .rpm (/usr/bin) or a build from source is told to update
+// by hand.
 // The AppImage keeps the name the user gave it: their launcher points there.
 
 type linuxSwap struct {
@@ -42,7 +43,17 @@ func newSwapPlatform() swapPlatform {
 
 var errNotAppImage = errors.New("the app updates itself only when it runs from its AppImage; download the new version from " + releasesURL)
 
+// packagedExe is where the release's .deb and .rpm put the app. Decided by
+// this exact path alone (no dpkg or rpm is asked), before $APPIMAGE, which a
+// copy may have inherited from another AppImage's terminal.
+const packagedExe = "/usr/bin/termote-desktop"
+
+var errPackaged = errors.New("installed from a .deb/.rpm package: download the new package from " + releasesURL)
+
 func (l *linuxSwap) locate(string) (string, error) {
+	if exe, err := l.selfExe(); err == nil && exe == packagedExe {
+		return "", errPackaged
+	}
 	appdir, appimage := l.getenv("APPDIR"), l.getenv("APPIMAGE")
 	if appdir == "" || appimage == "" || !filepath.IsAbs(appdir) || !filepath.IsAbs(appimage) {
 		return "", errNotAppImage

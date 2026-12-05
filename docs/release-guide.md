@@ -199,15 +199,28 @@ Each release produces, per platform (`linux`/`darwin` × `amd64`/`arm64`, plus
 | `checksums.txt.sig`                     | Ed25519 signature of `checksums.txt` (1.10.0+)    |
 | `checksums.txt.sshsig`                  | Same key, SSHSIG for `ssh-keygen -Y` (2.14.0+)    |
 
-The desktop app, one format per OS, each with its `.sha256` and listed in `checksums.txt`; the
-installers and `termote update` never download it (it is a separate download, see
-[Desktop app](https://termote.ohnice.app/installation/desktop/)):
+The desktop app, each file with its `.sha256` and listed in `checksums.txt`; the installers and
+`termote update` never download it (it is a separate download, see
+[Desktop app](https://termote.ohnice.app/installation/desktop/)). Two groups, each shipped whole or not at
+all: the packages the app updates itself from,
 
 | Artifact                                    | Holds                                                                  |
 | ------------------------------------------- | ---------------------------------------------------------------------- |
 | `termote-desktop-<v>-linux-<arch>.AppImage` | The app; GTK 4 and WebKitGTK 6.0 come from the system                  |
 | `termote-desktop-<v>-darwin-<arch>.zip`     | `Termote.app`, signed ad hoc only (not notarized)                      |
 | `termote-desktop-<v>-windows-<arch>.zip`    | `termote-desktop-<v>-windows-<arch>/termote-desktop.exe` and `LICENSE` |
+
+and the installers, built from those packages (`scripts/package-desktop-installer.sh`), shipped only beside
+the whole first group:
+
+| Artifact                                       | Holds                                                              |
+| ---------------------------------------------- | ------------------------------------------------------------------ |
+| `termote-desktop-<v>-darwin-<arch>.dmg`        | The zip's `Termote.app` and an `Applications` link                 |
+| `termote-desktop-<v>-windows-<arch>-setup.exe` | Per-user NSIS setup of the zip's exe, with its uninstaller         |
+| `termote-desktop-<v>-linux-<arch>.deb`/`.rpm`  | The AppImage's binary in `/usr/bin`, depending on GTK 4, WebKitGTK |
+
+A missing installer only leaves the installers out (a warning); the release then removes every
+`termote-desktop-*` asset of the draft it does not ship, and checks the exact asset count.
 
 `scripts/install.sh`/`install.ps1` verify the per-archive `.sha256`; there is no separate
 "full tarball" or PWA-only zip artifact in 1.0.

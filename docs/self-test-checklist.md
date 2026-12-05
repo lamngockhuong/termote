@@ -1493,6 +1493,24 @@ Run on Windows, Linux (GNOME without a tray, and a desktop with one) and macOS (
 - [ ] DevTools (`make build-desktop`): `Window.SetTitle('x')`, `Window.Close()`, `Window.Hide()` of `@wailsio/runtime` are refused in
       every window; copying and pasting more than 512 KB still works; "Open link" still opens the system browser
 
+## Desktop App Installers
+
+CI installs the Windows setup and the Linux packages (`desktop-installer-windows`, `desktop-packages-linux`);
+these need a person and the real systems.
+
+- [ ] macOS: open the DMG, start Termote from its window: Settings > Updates says to drag it to Applications
+- [ ] macOS, administrator: drag to `/Applications`, open, self-update from an older release works
+- [ ] macOS, standard (non-admin) account: drag to `~/Applications`, open, self-update works
+- [ ] Windows (amd64; arm64 too when there is a machine): install without admin, start from the Start menu,
+      the setup and its pages are in Vietnamese on a Vietnamese Windows
+- [ ] Windows: self-update the installed app from an older release; Installed apps shows the new version
+- [ ] Windows: a newer setup while the app runs is refused; after quitting it upgrades and keeps the Desktop
+      shortcut choice
+- [ ] Windows: uninstall while a portable copy (the zip's exe) runs is refused; after quitting it, uninstall
+      without the box keeps the portable copy's sign-in, with the box the next start asks to pair again
+- [ ] Linux (Ubuntu 24.04): `sudo apt install ./<deb>`, start from the applications menu (icon shown),
+      Settings > Updates names the package download; `sudo apt remove termote-desktop` leaves no file
+
 ---
 
 ## Build & CI/CD
