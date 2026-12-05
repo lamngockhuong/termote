@@ -94,6 +94,9 @@ func TestZellijRealTaskTab(t *testing.T) {
 		t.Skip("needs bash")
 	}
 	m := realZellij(t)
+	if !shellEnvReadable(t, "/bin/bash") {
+		t.Skip("/bin/bash hides its environment: a pane's shell cannot be found")
+	}
 	ctx := t.Context()
 	snap, err := m.Snapshot(ctx)
 	if err != nil {
@@ -101,7 +104,10 @@ func TestZellijRealTaskTab(t *testing.T) {
 	}
 	g := zellijGroupNamed(t, snap, "main")
 	userClient(t, "main")
-	dir := filepath.Join(t.TempDir(), "a b")
+	// Resolved, as Zellij reports a pane's directory (t.TempDir has a
+	// symlink on macOS).
+	tmp, _ := filepath.EvalSymlinks(t.TempDir())
+	dir := filepath.Join(tmp, "a b")
 	os.Mkdir(dir, 0o755)
 	tab, err := m.NewTaskTab(ctx, g.ID, "task:x", dir)
 	if err != nil {
