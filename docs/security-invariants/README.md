@@ -173,6 +173,7 @@ Covers other Termote servers reached over SSH. Code: `server/machine*.go`, `serv
 - Machines CLI
 - Machine transport
 - Machine proxy
+- Remote jobs index
 - Machines list
 
 ## [Release and install](release.md)

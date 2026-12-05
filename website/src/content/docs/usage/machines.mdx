@@ -87,9 +87,14 @@ middle click it. Hold Shift for a popup window instead of a tab.
 
 The Plan tab of the [Overview](/usage/overview/#plan) shows the open machine's jobs and the questions its
 orchestrator asked you: add, change and remove jobs there, and answer a question, as on that machine. A
-grant for a permission dialog is given on the machine's own Termote, signed in there; here its grants are
-only shown. When the machine runs a Termote too old to keep jobs or questions, the Plan tab says to run
-`termote update` there.
+[grant](/usage/orchestrator/#grants-for-permission-dialogs) for a permission dialog of a machine's job, and
+the confirm of its `.env` files when the job is cleaned up, are given here too, from a browser signed in
+here with the password or a paired device with full access: a machine run with `--web=false` has no page of
+its own. A view-only device, an agent and Basic auth never give one. When the machine runs a Termote too
+old to keep jobs or questions, the Plan tab says to run `termote update` there.
+
+An [orchestrator](/usage/orchestrator/#agents-on-your-machines) on this computer can drive the agents of
+your machines too, with `termote agents --machine <machine>`; a machine never drives this computer.
 
 [Plan limits](/usage/overview/#plan-limits) (in Settings and the chip), the token totals of the
 Overview and a repository's [worktree setup](/usage/sessions/#setup-and-teardown) are the open

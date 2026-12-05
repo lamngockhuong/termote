@@ -259,9 +259,10 @@ the orchestrator a message, so the PWA shows which pane asked each question.
 A permission dialog (run a command, edit a file) is yours to answer. To keep a long task moving
 while you are away, you can give one job's agent a grant in the PWA, signed in with your password
 or a paired device: run commands that start with a prefix you type (`pnpm test`), or edit files in
-the job's worktree while its agent works there, for up to a day. Only you give grants: the orchestrator, the command line,
-another Termote and a server without sign-in cannot. For a machine open through
-[Machines](/usage/machines/), give them on that machine's own Termote; here they are only shown.
+the job's worktree while its agent works there, for up to a day. Only you give grants: the orchestrator, the command line
+(here or on another Termote) and a server without sign-in cannot. For a machine open through
+[Machines](/usage/machines/), give them here, signed in, as for this computer's jobs, or on that
+machine's own Termote when it has a page.
 
 A command prefix names a program and the command you allow, as you would type them. Termote takes
 only the programs and commands of one short list:
@@ -513,6 +514,31 @@ earlier one and waits 15 minutes. Open Termote: a bar offers it, and its review 
 and file beside the setup it replaces. Only a browser signed in with the password or a full paired
 device applies it; if the setup changed since the agent proposed, applying it is refused and the
 agent proposes again. No command applies, changes or runs a setup.
+
+## Agents on your machines
+
+When you have added [machines](/usage/machines/) (other computers running Termote, reached over SSH,
+often started with `termote start --web=false` so they open no port), the orchestrator on this computer
+drives their agents too, through this server; a machine never drives this computer:
+
+```bash
+termote agents --machine pi list                      # any command but ask, on machine pi
+termote agents --machine pi start --workspace <id> --kind claude --worktree fix 'Fix the tests'
+termote agents wait %2@40 pi::%1@57                   # panes of this computer and of pi in one wait
+termote agents wait --mine                            # every job you started, here and on every machine
+termote agents --machine pi job finish <id> --close --remove-worktree
+```
+
+Every command a machine's command prints names the machine, and each line of a wait that comes from a
+machine starts with `[pi]`. A machine's job belongs there, in its ledger; this computer records which of
+its panes started it, so `--mine` never takes a job just because a machine says so. When a machine stops
+answering for a minute, the wait reports it, never hiding what another machine reported, and exits `12`
+when nothing else ended. You give the grants of a machine's jobs in this computer's Plan, signed in; the
+orchestrator never does. A question it asks about a machine's job (`ask add --job pi::<id>`) waits here,
+and that job's finish waits for your answer.
+
+All Termotes involved run the same release: after an update, update the machines too
+(`termote machine status` says when one runs another release).
 
 ## What it will not do
 
