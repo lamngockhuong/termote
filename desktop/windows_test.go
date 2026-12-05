@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"os"
 	"os/exec"
 	"strings"
 	"sync"
@@ -517,6 +518,10 @@ func TestMainLinkScriptData(t *testing.T) {
 func TestMainLinkScriptDecision(t *testing.T) {
 	node, err := exec.LookPath("node")
 	if err != nil {
+		// CI must run it: a skip there would go unseen.
+		if os.Getenv("CI") != "" {
+			t.Fatal("node is not on PATH, and CI is set")
+		}
 		t.Skip("node is not on PATH")
 	}
 	const origin = "wails://localhost"
