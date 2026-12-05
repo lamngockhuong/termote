@@ -1727,14 +1727,60 @@ func portFree(bind string, port int) error {
 }
 
 // tailFile returns the last n lines of a file.
-func tailFile(path string, n int) string {
-	b, err := os.ReadFile(path)
+func tailFile(path string, n int) string { return tailFileMax(path, n, 0) }
+
+// tailChunk is how much tailFileMax reads at a time, from the end.
+const tailChunk = 64 << 10
+
+// tailFileMax is the last n lines of path, read from its end: never the
+// whole file, and at most maxBytes of it when maxBytes > 0. A line the limit
+// cuts is left out, unless it is the only one. "(no log)" when it cannot be
+// read.
+func tailFileMax(path string, n int, maxBytes int64) string {
+	f, err := os.Open(path)
 	if err != nil {
 		return "(no log)"
 	}
-	lines := strings.Split(strings.TrimRight(string(b), "\n"), "\n")
+	defer f.Close()
+	st, err := f.Stat()
+	if err != nil {
+		return "(no log)"
+	}
+	size := st.Size()
+	floor := int64(0)
+	if maxBytes > 0 && size > maxBytes {
+		floor = size - maxBytes
+	}
+	var buf []byte
+	off := size
+	for off > floor {
+		step := min(int64(tailChunk), off-floor)
+		off -= step
+		chunk := make([]byte, step)
+		if _, err := f.ReadAt(chunk, off); err != nil && !errors.Is(err, io.EOF) {
+			return "(no log)"
+		}
+		buf = append(chunk, buf...)
+		// n lines and the end of the one before them are in.
+		if bytes.Count(bytes.TrimRight(buf, "\n"), []byte{'\n'}) >= n {
+			break
+		}
+	}
+	text := strings.TrimRight(string(buf), "\n")
+	if text == "" {
+		return ""
+	}
+	lines := strings.Split(text, "\n")
+	cut := false
+	if off > 0 {
+		b := make([]byte, 1)
+		_, err := f.ReadAt(b, off-1)
+		cut = err != nil || b[0] != '\n'
+	}
 	if len(lines) > n {
 		lines = lines[len(lines)-n:]
+	} else if cut && len(lines) > 1 {
+		lines = lines[1:]
 	}
 	return strings.Join(lines, "\n")
 }

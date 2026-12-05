@@ -514,12 +514,16 @@ Commands:
                        take back the plan limits consent and put Claude's status line back
                        (config, logs, recent group directories and deleted files stay;
                        --purge removes them too)
-  logs [service]       View logs (server, all, follow, clean)
+  logs [service]       View logs (server, all, follow, clean); --lines <n> (default 50),
+                       --max-bytes <n> (only the end of each log); clean empties them,
+                       clean --json says how each went
   link / unlink        Create or remove the 'termote' command in ~/.local/bin
   show-password        Show the saved username and passwords (native, container); --json prints
                        {user, native, container} (what the desktop app reads; "" for a side without one)
   machine <cmd>        Machines this Termote reaches over SSH: add <ssh alias>, list,
-                       remove <id|label>, status, import --herdr
+                       remove <id|label> [--yes | --keep-remote-key], status, import --herdr,
+                       user-key [--create] [--json] (your own public SSH key, for a machine
+                       that only takes a password; --create makes one without a passphrase)
   settings <cmd>       PWA settings an agent may propose: schema [--json] lists them,
                        propose <json|-> shows a change the user applies in the PWA
   worktree-setup <cmd> A repository's worktree setup (native only): show [--workspace <id>]
@@ -615,6 +619,16 @@ on Linux and macOS, to install Termote there when it is missing, or update it wh
   --no-check                 Add it without checking that it answers
   --yes                      Install the key without asking, and on Linux and macOS install,
                              start or update Termote there to this release
+  --scan-host-key [--json]   Only read the machine's host key with your ssh (ProxyJump too),
+                             without logging in, and print its fingerprint; writes nothing
+  --host-key <fingerprint>   Pin the host key you checked (repeatable): the add then asks
+                             nothing and refuses a machine offering another key
+  --dry-run [--json]         With --host-key: log in with your key and print the questions the
+                             add would ask, each with its flag; writes nothing
+  --allow-key                With --host-key: agree to install the key
+  --allow-install <version>  With --host-key: agree to install that Termote there (or latest)
+  --allow-update <version>   With --host-key: agree to update Termote there to that version;
+                             a question without its flag (the machine changed) is refused
 
 Options of agents (a <pane> is its id or a name only one pane has):
   list [--json]              Every agent with its workspace, status and directory (--json: the
