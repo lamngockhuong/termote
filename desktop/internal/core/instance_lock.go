@@ -51,18 +51,25 @@ func OpenInstanceLock(dir string) (*InstanceLock, error) {
 }
 
 // OpenInstanceLockWait is OpenInstanceLock waiting at most wait.
+// Opening the file is tried again too: the Windows installer opens it for a
+// moment with no sharing, to see whether a copy holds it.
 func OpenInstanceLockWait(dir string, wait time.Duration) (*InstanceLock, error) {
-	f, err := openLockFile(dir, runningLockName)
-	if err != nil {
-		return nil, err
-	}
 	deadline := time.Now().Add(wait)
+	var f *os.File
 	for {
-		err = lockFile(f, false)
+		var err error
+		if f == nil {
+			f, err = openLockFile(dir, runningLockName)
+		}
 		if err == nil {
-			return &InstanceLock{dir: dir, run: f}, nil
+			if err = lockFile(f, false); err == nil {
+				return &InstanceLock{dir: dir, run: f}, nil
+			}
 		}
 		if time.Now().After(deadline) {
+			if f == nil {
+				return nil, err
+			}
 			f.Close()
 			return nil, errors.New("the app is updating itself: start it again in a moment")
 		}
