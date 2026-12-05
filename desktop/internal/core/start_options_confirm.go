@@ -1,7 +1,6 @@
 package core
 
 import (
-	"fmt"
 	"slices"
 	"strings"
 )
@@ -26,65 +25,65 @@ func added(cur, next []string) []string {
 	return out
 }
 
-// StartConfirmText says what applying p does on target.
-func StartConfirmText(target string, p StartPreview) StartConfirm {
+// StartConfirmText says, in lang, what applying p does on target.
+func StartConfirmText(lang, target string, p StartPreview) StartConfirm {
 	cur, next := p.Current, p.Next
 	var risky, plain []string
-	warn := func(format string, a ...any) { risky = append(risky, "⚠ "+fmt.Sprintf(format, a...)) }
-	note := func(format string, a ...any) { plain = append(plain, fmt.Sprintf(format, a...)) }
+	warn := func(key string, a ...any) { risky = append(risky, "⚠ "+NativeText(lang, "options."+key, a...)) }
+	note := func(key string, a ...any) { plain = append(plain, NativeText(lang, "options."+key, a...)) }
 
 	if next.NoAuth && !cur.NoAuth {
-		warn("Sign-in turns off: anyone who can reach port %d controls your terminals without a password.", next.Port)
+		warn("noAuth", next.Port)
 	}
 	if next.NoAuth && cur.NoAuth && next.Web && !cur.Web {
-		warn("The web port opens without sign-in: anyone who can reach port %d controls your terminals without a password.", next.Port)
+		warn("webNoAuth", next.Port)
 	}
 	if next.LAN && !cur.LAN {
-		warn("Every device on your network can open Termote at this computer's address, port %d.", next.Port)
+		warn("lan", next.Port)
 	}
 	if next.Tailscale != "" && next.Tailscale != cur.Tailscale {
-		warn("Every device of your tailnet can open Termote at https://%s.", next.Tailscale)
+		warn("tailscale", next.Tailscale)
 	}
 	if next.Cloudflare != "" && next.Cloudflare != cur.Cloudflare {
-		warn("The Internet can reach Termote through your Cloudflare Tunnel at https://%s: put Cloudflare Access in front of it.", next.Cloudflare)
+		warn("cloudflare", next.Cloudflare)
 	}
 	for _, h := range added(cur.AllowHosts, next.AllowHosts) {
-		warn("A browser that opens Termote as %s is let in.", h)
+		warn("host", h)
 	}
 	for _, u := range added(cur.AllowLocalUsers, next.AllowLocalUsers) {
-		warn("The account %s on this computer gets a shell with your rights.", u)
+		warn("localUser", u)
 	}
 	if next.AllowHerdrNoAuth && !cur.AllowHerdrNoAuth || next.AllowHcNoAuth && !cur.AllowHcNoAuth {
-		warn("Every program of yours can control the terminals through the backend's socket, without a password.")
+		warn("socketNoAuth")
 	}
 	if next.ProxyClientHeader != "" && next.ProxyClientHeader != cur.ProxyClientHeader {
-		warn("Termote takes the client's address from %s: right only when Termote sits behind that proxy; otherwise anyone can fake their address.", next.ProxyClientHeader)
+		warn("proxyHeader", next.ProxyClientHeader)
 	}
 	if next.DevicesWillSignOut {
-		warn("Every phone, other computer and this app has to pair again; the app pairs itself again.")
+		warn("signOut")
 	}
 	for _, d := range added(cur.AllowPaths, next.AllowPaths) {
-		note("%s shows in Files for every paired device.", d)
+		note("path", d)
 	}
 	if next.Mux != cur.Mux {
-		note("The open tabs belong to %s: they keep running, but show again only once you switch back to it.", cur.Mux)
+		note("mux", cur.Mux)
 	}
 	if next.Web && cur.Web && next.Port != cur.Port {
-		note("Links to port %d stop working; Termote answers on port %d.", cur.Port, next.Port)
+		note("port", cur.Port, next.Port)
 	}
 	if p.Fresh {
-		note("A new password is set; see it with termote show-password.")
+		note("fresh")
 	}
 	for _, w := range next.Warnings {
-		note("Termote says: %s", w)
+		note("warning", w)
 	}
 	if cur.HasService {
-		note("Termote on %s restarts: other devices lose their connection for a few seconds.", target)
+		note("restarts", target)
 	} else {
-		note("Termote on %s starts with these options.", target)
+		note("starts", target)
 	}
 	return StartConfirm{
-		Message: "Change the options of Termote on " + target + "?\n\n" + strings.Join(append(risky, plain...), "\n\n"),
+		Message: NativeText(lang, "options.confirm", target) + "\n\n" + strings.Join(append(risky, plain...), "\n\n"),
 		Risky:   len(risky) > 0,
 	}
 }

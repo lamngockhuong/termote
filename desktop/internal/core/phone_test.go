@@ -234,22 +234,22 @@ func TestPhonePairRequestValidate(t *testing.T) {
 }
 
 func TestPhoneConfirmText(t *testing.T) {
-	full := PhoneConfirmText("this computer", "http://192.168.1.20:7680", PhonePairRequest{Role: "full", Name: "Phone", Expires: "30d"})
+	full := PhoneConfirmText("en", "this computer", "http://192.168.1.20:7680", PhonePairRequest{Role: "full", Name: "Phone", Expires: "30d"})
 	if !full.Risky || !strings.Contains(full.Message, "full access") || !strings.Contains(full.Message, "for 30 days") ||
 		!strings.Contains(full.Message, "http://192.168.1.20:7680") || !strings.Contains(full.Message, "⚠") {
 		t.Fatalf("full: %+v", full)
 	}
-	view := PhoneConfirmText("WSL: Ubuntu", "https://box.ts.net", PhonePairRequest{Role: "view", Name: "Tablet", Expires: "never"})
+	view := PhoneConfirmText("en", "WSL: Ubuntu", "https://box.ts.net", PhonePairRequest{Role: "view", Name: "Tablet", Expires: "never"})
 	if view.Risky || !strings.Contains(view.Message, "view only") || !strings.Contains(view.Message, "no time limit") || strings.Contains(view.Message, "⚠") {
 		t.Fatalf("view: %+v", view)
 	}
 	// The page names the device: the dialog quotes it, so a name cannot pass
 	// for the dialog's own words.
-	spoof := PhoneConfirmText("this computer", "http://192.168.1.20:7680", PhonePairRequest{Role: "full", Name: "Phone) with view only (", Expires: "1d"})
+	spoof := PhoneConfirmText("en", "this computer", "http://192.168.1.20:7680", PhonePairRequest{Role: "full", Name: "Phone) with view only (", Expires: "1d"})
 	if !strings.Contains(spoof.Message, `device named "Phone) with view only (", with full access`) {
 		t.Fatalf("spoof: %q", spoof.Message)
 	}
-	if !strings.Contains(PasswordConfirmText("this computer"), "Show the password of Termote on this computer?") {
+	if !strings.Contains(PasswordConfirmText("en", "this computer"), "Show the password of Termote on this computer?") {
 		t.Fatal("password text")
 	}
 }

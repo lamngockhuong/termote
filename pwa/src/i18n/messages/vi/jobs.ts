@@ -41,9 +41,9 @@ export default {
   'jobs.search.label': 'Tìm việc',
   'jobs.search.placeholder': 'Tìm việc theo tiêu đề hoặc id…',
   'jobs.search.none': 'Không có việc đang mở nào khớp với “{query}”',
-  'jobs.search.noneHint': 'Ô tìm xét tiêu đề và id của những việc đang hiện',
+  'jobs.search.noneHint': 'Chỉ tìm trong tiêu đề và id của các việc đang hiện',
   'jobs.search.finishedHint_other':
-    'Có {count} việc đã kết thúc khớp, nằm ở danh sách bên dưới',
+    '{count} việc đã kết thúc cũng khớp, xem ở danh sách bên dưới',
   'jobs.layout.label': 'Cách xem Kế hoạch',
   'jobs.layout.columns': 'Cột',
   'jobs.layout.graph': 'Đồ thị',
@@ -211,7 +211,7 @@ export default {
   'jobs.grant.intro':
     'Ủy quyền cho phép orchestrator thay bạn trả lời một loại hộp thoại xin quyền của agent làm việc này, cho tới khi hết hạn',
   'jobs.grant.cannot':
-    'Chỉ trình duyệt đăng nhập bằng mật khẩu hoặc thiết bị ghép nối toàn quyền mới cấp hay thu hồi được ủy quyền. Trình duyệt này không thuộc loại nào (server không yêu cầu đăng nhập, hoặc dùng Basic auth)',
+    'Chỉ trình duyệt đăng nhập bằng mật khẩu hoặc thiết bị ghép cặp toàn quyền mới cấp hay thu hồi được ủy quyền. Trình duyệt này không thuộc loại nào (server không yêu cầu đăng nhập, hoặc dùng Basic auth)',
   'jobs.grant.machine':
     'Ủy quyền của máy này phải cấp trên chính Termote của máy đó, khi đã đăng nhập ở đó. Ở đây chỉ xem được',
   'jobs.grant.active': 'Còn hiệu lực',

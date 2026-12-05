@@ -102,6 +102,9 @@ var ErrNoPackage = errors.New("no desktop app in the release")
 
 // SelfUpdater runs the update of the app.
 type SelfUpdater struct {
+	// Lang is the language of the messages the pages show (English when
+	// nil).
+	Lang func() string
 	// AppVersion is the running app's.
 	AppVersion string
 	// Apply updates the app to version, telling each step; nil once the new
@@ -247,7 +250,7 @@ func (s *SelfUpdater) waitServer(r *selfRun) {
 		defer s.mu.Unlock()
 		if s.run == r && r.state == SelfServer {
 			r.state, r.recheck = SelfFailed, true
-			r.message = "Termote on " + r.label + " is not on a new version yet. Its update runs in a tab of its own: see there what it said. The app was not changed."
+			r.message = s.text("self.msg.taskWait", r.label)
 		}
 	})
 }
@@ -329,19 +332,18 @@ func (s *SelfUpdater) Settled(targetID, version string, ok bool) {
 	switch {
 	case !ok:
 		r.state = SelfFailed
-		r.message = "Termote on " + r.label + " was not updated, so the app was not changed either."
+		r.message = s.text("self.msg.serverFailed", r.label)
 	case !releaseVersionRe.MatchString(version):
 		r.state = SelfFailed
-		r.message = "Termote on " + r.label + " did not tell its version, so the app was not changed."
+		r.message = s.text("self.msg.noVersion", r.label)
 	case r.latest != "" && compareVersions(version, r.latest) < 0:
 		// Homebrew without the new release yet: the app waits for the
 		// server, never moves alone.
 		r.state = SelfFailed
-		r.message = "Termote on " + r.label + " still runs v" + version + ", not v" + r.latest +
-			" (installed with Homebrew, it may not have that release yet). The app waits for the server and was not changed."
+		r.message = s.text("self.msg.brewBehind", r.label, version, r.latest)
 	case compareVersions(app, version) >= 0:
 		r.state = SelfDone
-		r.message = "Termote on " + r.label + " now runs v" + version + "; the app (v" + app + ") needs no update."
+		r.message = s.text("self.msg.noNeed", r.label, version, app)
 	default:
 		s.beginApp(r, version)
 		s.mu.Unlock()
@@ -398,7 +400,7 @@ func (s *SelfUpdater) Unreached(targetID string) {
 		return
 	}
 	r.state, r.recheck = SelfFailed, true
-	r.message = "Termote on " + r.label + " was updated, but the app could not read its version yet. The app was not changed."
+	r.message = s.text("self.msg.noRead", r.label)
 }
 
 // TargetChanged ends an update waiting on another target's server: the
@@ -417,8 +419,11 @@ func (s *SelfUpdater) TargetChanged(targetID string) {
 		close(r.answered)
 	}
 	r.state, r.recheck = SelfFailed, false
-	r.message = "The app's target changed while its update waited for Termote on " + r.label + ", so the app was not changed."
+	r.message = s.text("self.msg.targetChanged", r.label)
 }
+
+// text is a message of the pages in the update's language.
+func (s *SelfUpdater) text(key string, a ...any) string { return NativeText(langOf(s.Lang), key, a...) }
 
 // Recheck lets the page ask again after the wait ran out: whether the
 // update waits for targetID's server.
@@ -431,7 +436,7 @@ func (s *SelfUpdater) Recheck(targetID string) bool {
 
 // beginApp marks the app's part to version started; s.mu held.
 func (s *SelfUpdater) beginApp(r *selfRun, version string) {
-	r.state, r.to, r.doing, r.started = SelfApp, version, "Starting", s.now()
+	r.state, r.to, r.doing, r.started = SelfApp, version, s.text("self.doing.starting"), s.now()
 }
 
 // runApp runs the app's part to version, begun by beginApp.
@@ -458,10 +463,10 @@ func (s *SelfUpdater) runApp(r *selfRun, version string) {
 			r.state, r.doing = SelfRestarting, ""
 		case errors.Is(err, ErrNoPackage):
 			r.state = SelfDone
-			r.message = "Release v" + version + " has no desktop app for this computer, so the app stays v" + s.AppVersion + "."
+			r.message = s.text("self.msg.noPackage", version, s.AppVersion)
 		default:
 			r.state = SelfFailed
-			r.message = "The app was not updated: " + err.Error()
+			r.message = s.text("self.msg.failed", err.Error())
 		}
 	}()
 }

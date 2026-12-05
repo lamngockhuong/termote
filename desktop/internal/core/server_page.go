@@ -124,10 +124,10 @@ func (p *Proxy) serveServerPage(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
 		if r.Method == http.MethodGet && q.Get("start") == "1" && offlineNotRunning(p.offlineInfo()) &&
 			takeKey(&p.serverKey, q.Get("key")) && p.StartServer != nil && p.serverDue() && p.StartServer(r.Context()) {
-			writeGoTo(w, "/desktop/server")
+			p.writeGoTo(w, "/desktop/server")
 			return
 		}
-		writeGoTo(w, "/desktop/offline")
+		p.writeGoTo(w, "/desktop/offline")
 		return
 	}
 	op := ServerOpStatus{}
@@ -135,10 +135,10 @@ func (p *Proxy) serveServerPage(w http.ResponseWriter, r *http.Request) {
 		op = p.ServerOp()
 	}
 	if op.State == OpIdle {
-		writeGoTo(w, "/desktop/offline")
+		p.writeGoTo(w, "/desktop/offline")
 		return
 	}
-	writePage(w, serverPage(op))
+	writePage(w, serverPage(p.lang(), op))
 }
 
 // serverDue reports whether a start from the offline page may be asked
@@ -154,33 +154,31 @@ func takeKey(cur *atomic.Pointer[string], key string) bool {
 	return cur.CompareAndSwap(k, nil)
 }
 
-// serverPage shows the target's last action. Everything put in it is
-// escaped.
-func serverPage(op ServerOpStatus) string {
+// serverPage shows the target's last action, in lang. Everything put in it
+// is escaped.
+func serverPage(lang string, op ServerOpStatus) string {
+	tr := func(key string, a ...any) string { return NativeText(lang, key, a...) }
 	var b strings.Builder
 	target := html.EscapeString(op.Target)
+	open := `<p><a class="button" href="/desktop/retry">` + tr("page.open") + `</a></p>`
+	back := `<p><a href="/desktop/offline">` + tr("page.back") + `</a></p>`
 	switch {
 	case op.State == OpRunning:
-		b.WriteString(pageHead("/desktop/server"))
-		b.WriteString(`<h1>` + map[string]string{
-			ActionStart:   "Starting Termote on ",
-			ActionStop:    "Stopping Termote on ",
-			ActionRestart: "Restarting Termote on ",
-		}[op.Action] + target + `…</h1><p>This can take a few seconds.</p>`)
+		b.WriteString(pageHead(lang, "/desktop/server"))
+		b.WriteString(`<h1>` + tr("server.page."+op.Action, target) + `</h1><p>` + tr("server.page.wait") + `</p>`)
 	case op.State == OpDone && op.Action == ActionStop:
-		b.WriteString(pageHead(""))
-		b.WriteString(`<h1>Termote on ` + target + ` was stopped.</h1><p><a href="/desktop/offline">Back</a></p>`)
+		b.WriteString(pageHead(lang, ""))
+		b.WriteString(`<h1>` + tr("server.page.stopped", target) + `</h1>` + back)
 	case op.State == OpDone && op.Warning != "":
-		b.WriteString(pageHead(""))
-		b.WriteString(`<h1>Termote on ` + target + ` is running.</h1><p>` + html.EscapeString(op.Warning) + `</p>` +
-			`<p><a class="button" href="/desktop/retry">Open Termote</a></p>`)
+		b.WriteString(pageHead(lang, ""))
+		b.WriteString(`<h1>` + tr("server.page.running", target) + `</h1><p>` + html.EscapeString(op.Warning) + `</p>` + open)
 	case op.State == OpDone:
-		b.WriteString(pageHead("/desktop/retry"))
-		b.WriteString(`<h1>Termote on ` + target + ` is running.</h1><p><a class="button" href="/desktop/retry">Open Termote</a></p>`)
+		b.WriteString(pageHead(lang, "/desktop/retry"))
+		b.WriteString(`<h1>` + tr("server.page.running", target) + `</h1>` + open)
 	default:
-		b.WriteString(pageHead(""))
-		b.WriteString(`<h1>Termote on ` + target + ` did not ` + html.EscapeString(op.Action) + `.</h1><p>Termote said:</p><pre>` +
-			html.EscapeString(op.Message) + `</pre><p><a href="/desktop/offline">Back</a></p>`)
+		b.WriteString(pageHead(lang, ""))
+		b.WriteString(`<h1>` + tr("server.page.failed."+op.Action, target) + `</h1><p>` + tr("page.termoteSaid") + `</p><pre>` +
+			html.EscapeString(op.Message) + `</pre>` + back)
 	}
 	b.WriteString(`</main></body></html>`)
 	return b.String()

@@ -5,7 +5,7 @@ export default {
   'desktop.signIn.title': 'Đăng nhập ứng dụng này vào Termote',
   'desktop.signIn.codeHint':
     'Chạy lệnh này trên máy đang chạy Termote, rồi nhập mã nó in ra:',
-  'desktop.signIn.code': 'Mã ghép',
+  'desktop.signIn.code': 'Mã ghép cặp',
   'desktop.signIn.passwordHint':
     'Hoặc đăng nhập bằng mật khẩu: lệnh termote show-password trên máy đó sẽ in ra.',
   'desktop.signIn.username': 'Tên đăng nhập',
@@ -35,7 +35,7 @@ export default {
   'desktop.signIn.auto.error.auto_container':
     'Termote trên {target} sẽ ghép cặp với container của nó, không phải server mà ứng dụng này kết nối tới. Hãy đăng nhập bên dưới.',
   'desktop.signIn.auto.error.auto_wait':
-    'Vừa thử ghép cặp xong. Chờ một chút rồi thử lại, hoặc đăng nhập bên dưới.',
+    'Ứng dụng vừa thử ghép cặp. Chờ một chút rồi thử lại, hoặc đăng nhập bên dưới.',
   'desktop.signIn.auto.error.auto_limit':
     'Ứng dụng đã tự ghép cặp đủ số lần cho phép đến khi khởi động lại. Hãy khởi động lại ứng dụng để thử tiếp, hoặc đăng nhập bên dưới.',
   'desktop.signIn.auto.error.auto_too_many_devices':

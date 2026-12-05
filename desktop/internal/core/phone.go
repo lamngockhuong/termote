@@ -62,14 +62,9 @@ const (
 )
 
 // phoneExpires are the device lifetimes the page offers, as `pair
-// --expires` takes them, with the words the dialog uses.
-var phoneExpires = map[string]string{
-	"1d":    "1 day",
-	"7d":    "7 days",
-	"30d":   "30 days",
-	"90d":   "90 days",
-	"never": "no time limit",
-}
+// --expires` takes them (the dialog's words: phone.expires.* in
+// nativeTexts).
+var phoneExpires = map[string]bool{"1d": true, "7d": true, "30d": true, "90d": true, "never": true}
 
 // The kinds of address.
 const (
@@ -173,7 +168,9 @@ type Phone struct {
 	Iface func(ip netip.Addr) string
 	// WSLMode reads the networkingMode of WSL's .wslconfig ("" when unset).
 	WSLMode func() string
-	now     func() time.Time
+	// Lang is the language of the dialogs (English when nil).
+	Lang func() string
+	now  func() time.Time
 
 	mu    sync.Mutex
 	mints map[string][]time.Time
@@ -379,20 +376,20 @@ func phonePairArgs(r PhonePairRequest) []string {
 	return pairArgsFor(r.Role, r.Name, r.Expires)
 }
 
-// PhoneConfirmText is the dialog's question before a code for r at addr.
-func PhoneConfirmText(target, addr string, r PhonePairRequest) PhoneConfirm {
-	access := "view only: it sees your terminals but cannot type in them"
+// PhoneConfirmText is the dialog's question, in lang, before a code for r
+// at addr.
+func PhoneConfirmText(lang, target, addr string, r PhonePairRequest) PhoneConfirm {
+	access := NativeText(lang, "phone.accessView")
 	if r.Role == "full" {
-		access = "full access"
+		access = NativeText(lang, "phone.accessFull")
 	}
-	lasts := "for " + phoneExpires[r.Expires]
+	lasts := NativeText(lang, "phone.lasts", NativeText(lang, "phone.expires."+r.Expires))
 	if r.Expires == "never" {
-		lasts = "with no time limit"
+		lasts = NativeText(lang, "phone.lastsNever")
 	}
-	msg := fmt.Sprintf("Make a pairing code for a device named %q, with %s, signed in %s?\n\nThe QR code opens %s on Termote on %s. It works once, within 5 minutes.",
-		r.Name, access, lasts, addr, target)
+	msg := NativeText(lang, "phone.confirm", r.Name, access, lasts, addr, target)
 	if r.Role == "full" {
-		msg += "\n\n⚠ Whoever scans it can type in every terminal and change your files, as you can. Show it only to your own phone."
+		msg += "\n\n" + NativeText(lang, "phone.fullWarn")
 	}
 	return PhoneConfirm{Message: msg, Risky: r.Role == "full"}
 }
@@ -465,7 +462,7 @@ func (p *Phone) Pair(ctx context.Context, t Target, full func(context.Context) e
 		return PhonePairAnswer{}, err
 	}
 	defer p.end(t)
-	if !confirm(PhoneConfirmText(t.Label, addr, r)) {
+	if !confirm(PhoneConfirmText(langOf(p.Lang), t.Label, addr, r)) {
 		return PhonePairAnswer{}, nil
 	}
 	p.counted(t)
@@ -560,10 +557,8 @@ func SessionFull(ctx context.Context, b *Backend) error {
 	return fmt.Errorf("the server answered HTTP %d", code)
 }
 
-// PasswordConfirmText is the dialog's question before the password of
+// PasswordConfirmText is the dialog's question, in lang, before the password of
 // target shows.
-func PasswordConfirmText(target string) string {
-	return "Show the password of Termote on " + target + "?\n\n" +
-		"It shows in the app's window until you leave the section. Whoever has it controls your terminals from any browser that reaches Termote. " +
-		"Pairing your phone with a QR code is safer: a paired device can be signed out alone."
+func PasswordConfirmText(lang, target string) string {
+	return NativeText(lang, "password.confirm", target)
 }

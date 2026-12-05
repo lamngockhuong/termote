@@ -41,7 +41,8 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   the server answers 502 `desktop_unreachable` and logs only the path and Go's error. `/desktop/offline`,
   `/desktop/retry`, `/desktop/app-old` and `GET`/`HEAD /desktop/update` take no token and show only the
   target's label, the CLI's first line, or the app's own update's output, HTML-escaped, under `pagePolicy`
-  (no script, no frame); `/desktop/retry` starts the target's process at most once every 2 s,
+  (no script, no frame), in the page's language: their words are constants of `nativeTexts`
+  (`native_text.go`, `page_text.go`), and every value put into one is escaped first; `/desktop/retry` starts the target's process at most once every 2 s,
   `/desktop/update?start=1` only asks for the app's update, and `/desktop/update?check=1` (reads the server's
   version again) and `GET /desktop/app-old?start=app&key=<k>` (asks to update the app itself) share the retry's 2 s
   (see Desktop update and Desktop self-update). `GET`/`HEAD /desktop/server` takes no token either: the
@@ -98,7 +99,7 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   control, format, private-use, surrogate and unassigned character, variation selectors and blank fillers
   (`U+034F`, `U+115F`, `U+1160`, `U+3164`, `U+FFA0`, `U+2800`), turns every kind of space into one plain
   space, trims, and keeps 128 characters. Go then cuts the page's part to 80 characters and always adds its
-  own `" — Termote"` after it (and the target's label from its own list when there are several), so no text can remove the app's name from the title string (a wide page title can still push it past what the OS shows of a narrow window); the offline page, and a page that told nothing yet, show `Termote` (with the target's label); while the main window shows the offline page a title it sends (a late request of the page before) is dropped, until Go sends that window back to the PWA. The title goes only to the native title API, on the main thread,
+  own `" — Termote"` after it (and the target's label from its own list when there are several; this computer's label is Go's own word for it in the page's language, never the page's text), so no text can remove the app's name from the title string (a wide page title can still push it past what the OS shows of a narrow window); the offline page, and a page that told nothing yet, show `Termote` (with the target's label); while the main window shows the offline page a title it sends (a late request of the page before) is dropped, until Go sends that window back to the PWA. The title goes only to the native title API, on the main thread,
   for a window Go finds by ID then, never into JS or HTML, and is never logged. This is the only way a page
   changes a window's title: the runtime filter refuses `Window.SetTitle` (Desktop proxy), and Wails'
   native message channel has no title command.
@@ -175,7 +176,9 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   name rules (control, format and invisible characters removed, 64 characters, a workspace hidden on
   this device named nowhere, names read from `snapshot?peek=1`, job titles from `jobs?all=1`). The page
   tells Go its language, hidden workspaces and finished-turn choice through `POST /desktop/prefs` (token
-  required, 64 KB limit, unknown values ignored, at most 1024 hidden keys). A click opens only a link Go
+  required, 64 KB limit, unknown values ignored, at most 1024 hidden keys). The language only picks which of
+  the app's own word tables (en, vi) the dialogs, the menu and the app's pages use: no text of the page
+  reaches them. A click opens only a link Go
   built itself and that matches `ValidLink` (a pane of this server or a machine, or the Plan), always in
   the main window. No native notification shows while any window of the app is on screen and focused, asked
   of each window as it is at that moment (the page shows its own banner). On Windows,

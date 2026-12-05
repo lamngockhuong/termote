@@ -75,7 +75,7 @@ export default {
   'errors.finish_env_none':
     'Không còn lượt dọn dẹp nào chờ xác nhận này. Hãy nhờ orchestrator chạy lại',
   'errors.finish_env_pwa_only':
-    'Chỉ bạn mới xác nhận được việc này, trong app đã đăng nhập bằng mật khẩu hoặc trên thiết bị đã ghép',
+    'Chỉ bạn mới xác nhận được việc này, trong ứng dụng đã đăng nhập bằng mật khẩu hoặc trên thiết bị đã ghép',
   'errors.finish_failed': 'Không dọn được việc này',
   'errors.finish_git_timeout':
     'git đọc worktree quá lâu. Hãy chờ nửa phút rồi thử lại',
@@ -116,7 +116,7 @@ export default {
   'errors.grant_outside_worktree':
     'Agent của việc này đang làm ở ngoài worktree của việc, nên không cấp được ủy quyền sửa file',
   'errors.grant_pwa_only':
-    'Chỉ trình duyệt đăng nhập bằng mật khẩu hoặc thiết bị ghép nối toàn quyền mới cấp được ủy quyền',
+    'Chỉ trình duyệt đăng nhập bằng mật khẩu hoặc thiết bị ghép cặp toàn quyền mới cấp được ủy quyền',
   'errors.hardlink': 'File có nhiều liên kết cứng',
   'errors.has_worktrees': 'Workspace này có worktree liên kết',
   'errors.head_moved': 'HEAD đã đổi từ lúc đọc',
@@ -253,9 +253,9 @@ export default {
     'File này có thể chứa thông tin nhạy cảm. Hãy bấm hiện nội dung trước',
   'errors.session_changed': 'Pane hiện đang chạy một phiên khác',
   'errors.resume_agent_kind':
-    'Agent trong tab này không mở được phiên này, hãy tiếp tục nó trong tab mới',
+    'Agent trong tab này không mở được phiên này: hãy mở lại phiên trong tab mới',
   'errors.resume_agent_dir':
-    'Phiên này chạy ở thư mục khác với agent trong tab này, hãy tiếp tục nó trong tab mới',
+    'Phiên này chạy ở thư mục khác với agent trong tab này: hãy mở lại phiên trong tab mới',
   'errors.session_live': 'Phiên này đang chạy ở một tab khác',
   'errors.session_not_found': 'Phiên này không còn trong thư mục này',
   'errors.setup_running': 'Thiết lập vẫn đang chạy trong worktree này',
@@ -351,5 +351,5 @@ export default {
   'errors.plan_limits_too_large': 'Yêu cầu quá lớn',
   'errors.plan_limits_failed': 'Không đổi được giới hạn gói',
   'errors.plan_limits_browser_only':
-    'Giới hạn gói chỉ bật được từ trình duyệt đăng nhập bằng mật khẩu hoặc thiết bị đã ghép nối',
+    'Giới hạn gói chỉ bật được từ trình duyệt đăng nhập bằng mật khẩu hoặc thiết bị đã ghép cặp',
 } satisfies Translation<typeof en>

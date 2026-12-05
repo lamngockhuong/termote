@@ -531,7 +531,7 @@ export default {
   'files.save.unsure': 'Không chắc file đã được lưu. Lưu lại cũng an toàn.',
   'files.save.unencodable':
     'Dòng {line} có ký tự "{char}" mà bảng mã {encoding} không biểu diễn được. Hãy đổi ký tự đó hoặc lưu thành UTF-8',
-  'files.save.reloadApp': 'Hãy tải lại app để lưu file này',
+  'files.save.reloadApp': 'Hãy tải lại ứng dụng để lưu file này',
   'files.save.sensitive': 'Hãy hiện nội dung file trước khi lưu',
   'files.save.permission': 'Server không có quyền ghi file này',
   'files.save.notEditable': 'Không sửa được file này ở đây',

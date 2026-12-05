@@ -202,14 +202,14 @@ func TestStartConfirmText(t *testing.T) {
 	for _, c := range risky {
 		next := cur
 		c.next(&next)
-		q := StartConfirmText("This computer", StartPreview{Current: cur, Next: next})
+		q := StartConfirmText("en", "This computer", StartPreview{Current: cur, Next: next})
 		if !q.Risky || !strings.Contains(q.Message, c.want) || !strings.Contains(q.Message, "⚠") || !strings.Contains(q.Message, "restarts") {
 			t.Errorf("%s: %+v", c.name, q)
 		}
 	}
 	next := cur
 	next.AllowPaths, next.Mux, next.Port, next.Warnings = []string{"/home/u/notes"}, "herdr", 7700, []string{"LAN access is on"}
-	q := StartConfirmText("This computer", StartPreview{Current: cur, Next: next, Fresh: true})
+	q := StartConfirmText("en", "This computer", StartPreview{Current: cur, Next: next, Fresh: true})
 	for _, want := range []string{"/home/u/notes shows in Files", "belong to tmux", "Links to port 7680", "new password", "Termote says: LAN access is on"} {
 		if !strings.Contains(q.Message, want) {
 			t.Errorf("plain change lacks %q:\n%s", want, q.Message)
@@ -224,11 +224,11 @@ func TestStartConfirmText(t *testing.T) {
 	offNoAuth.NoAuth, offNoAuth.Web = true, false
 	onNoAuth := offNoAuth
 	onNoAuth.Web = true
-	if q := StartConfirmText("This computer", StartPreview{Current: offNoAuth, Next: onNoAuth}); !q.Risky || !strings.Contains(q.Message, "opens without sign-in") {
+	if q := StartConfirmText("en", "This computer", StartPreview{Current: offNoAuth, Next: onNoAuth}); !q.Risky || !strings.Contains(q.Message, "opens without sign-in") {
 		t.Errorf("web on without sign-in: %+v", q)
 	}
 	cur.HasService = false
-	if q := StartConfirmText("WSL: Ubuntu", StartPreview{Current: cur, Next: cur}); !strings.Contains(q.Message, "starts with these options") {
+	if q := StartConfirmText("en", "WSL: Ubuntu", StartPreview{Current: cur, Next: cur}); !strings.Contains(q.Message, "starts with these options") {
 		t.Errorf("first start: %s", q.Message)
 	}
 }

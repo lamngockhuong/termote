@@ -236,15 +236,11 @@ func webFlag(on bool) string {
 	return "--web=false"
 }
 
-// WebConfirmText is the question the app asks before the change, naming
-// what changes.
-func WebConfirmText(s ServerStatus, on bool) string {
+// WebConfirmText is the question the app asks, in lang, before the change,
+// naming what changes.
+func WebConfirmText(lang string, s ServerStatus, on bool) string {
 	if on {
-		return fmt.Sprintf("Turn web access on?\n\ntermote restarts and listens on port %d again, on this computer only "+
-			"unless LAN, Tailscale or Cloudflare is set: a browser can then open it with the password or a paired device. "+
-			"Open terminals reconnect; anyone signed in with the password, this app too, has to sign in again (a paired device stays signed in).", s.Port)
+		return NativeText(lang, "web.confirm.on", s.Port)
 	}
-	return fmt.Sprintf("Turn web access off?\n\ntermote restarts without a TCP port (%d): no browser, on this computer or "+
-		"another, can reach it any more. This app and the Termote command keep working. Open terminals reconnect; "+
-		"anyone signed in with the password, this app too, has to sign in again (a paired device stays signed in).", s.Port)
+	return NativeText(lang, "web.confirm.off", s.Port)
 }

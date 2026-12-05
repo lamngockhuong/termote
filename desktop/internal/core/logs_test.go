@@ -108,7 +108,7 @@ func TestLogsClean(t *testing.T) {
 	if _, err := l.Clean(context.Background(), tgt, answers(&asked, true)); !errors.Is(err, errLogsOld) {
 		t.Errorf("old: %v", err)
 	}
-	if !strings.Contains(LogsCleanText("this computer").Message, "Empty the logs of Termote on this computer?") {
+	if !strings.Contains(LogsCleanText("en", "this computer").Message, "Empty the logs of Termote on this computer?") {
 		t.Error("text")
 	}
 }

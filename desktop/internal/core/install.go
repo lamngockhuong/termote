@@ -118,6 +118,9 @@ type InstallStatus struct {
 
 // Installs runs the app's installs, one per target at a time.
 type Installs struct {
+	// Lang is the language of the messages the pages show (English when
+	// nil).
+	Lang    func() string
 	Spawn   InstallSpawner
 	Environ func() []string
 	now     func() time.Time
@@ -191,7 +194,7 @@ func (in *Installs) Run(t Target) error {
 	in.mu.Lock()
 	defer in.mu.Unlock()
 	if err != nil {
-		r.st.State, r.st.Message = InstallFailed, "The installer stopped; nothing was started. It said:"
+		r.st.State, r.st.Message = InstallFailed, NativeText(langOf(in.Lang), "install.msg.stopped")
 		return err
 	}
 	r.st.State, r.st.Installed = InstallStarting, true
@@ -231,7 +234,7 @@ func (in *Installs) Finish(t Target, warning string, err error) {
 		return
 	}
 	if err != nil {
-		r.st.State, r.st.Message = InstallFailed, "Termote was installed, but it did not start: "+firstLine(err.Error())
+		r.st.State, r.st.Message = InstallFailed, NativeText(langOf(in.Lang), "install.msg.notStarted", firstLine(err.Error()))
 		return
 	}
 	r.st.State, r.st.Warning = InstallDone, warning
@@ -250,17 +253,16 @@ func (in *Installs) Status(t Target) InstallStatus {
 	return st
 }
 
-// InstallConfirmText is the question the app asks before it installs
-// Termote on t.
-func InstallConfirmText(t Target) string { return installConfirmText(t, runtime.GOOS) }
+// InstallConfirmText is the question the app asks, in lang, before it
+// installs Termote on t.
+func InstallConfirmText(lang string, t Target) string {
+	return installConfirmText(lang, t, runtime.GOOS)
+}
 
-func installConfirmText(t Target, goos string) string {
+func installConfirmText(lang string, t Target, goos string) string {
 	script, dir := "install.sh", "~/.local/share/termote"
 	if t.Distro == "" && goos == "windows" {
 		script, dir = "install.ps1", `%LOCALAPPDATA%\termote`
 	}
-	return "Install Termote on " + t.Label + "?\n\nThe app runs Termote's installer, the copy it carries of " +
-		"https://termote.ohnice.app/" + script + ": it downloads the newest release from GitHub, checks its checksum and " +
-		"signature, and puts it in " + dir + ", without administrator rights. Then it starts Termote as a service of " +
-		"your account, without a web port: it starts again at each login."
+	return NativeText(lang, "install.confirm", t.Label, script, dir)
 }

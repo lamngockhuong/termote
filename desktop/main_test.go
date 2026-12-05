@@ -4,9 +4,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
+	"github.com/lamngockhuong/termote/desktop/internal/core"
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
@@ -41,6 +44,64 @@ func TestUpdateMenuOnMainThread(t *testing.T) {
 	d.updateMenu()
 	if calls != 1 {
 		t.Fatalf("updateMenu dispatched %d times to the main thread, want 1", calls)
+	}
+}
+
+// The page's change of language (its POST to /desktop/prefs) relabels the
+// menu's items on the main thread, the server's version kept, then shows
+// the change.
+func TestRelabelMenu(t *testing.T) {
+	orig := onMainThread
+	t.Cleanup(func() { onMainThread = orig })
+	var calls int
+	onMainThread = func(fn func()) {
+		calls++
+		fn()
+	}
+	token := core.NewToken()
+	d := &desktop{proxy: core.NewProxy(token, "wails://localhost", nil), version: "2.40.0", wins: newWindowSet()}
+	m := application.NewMenu()
+	d.webItem = m.AddCheckbox("Web access", false)
+	d.versionItem = m.Add("Server version unknown")
+	d.reloadItem = m.Add("Reload")
+	d.proxy.Prefs.OnLocale = d.relabelMenu
+	r := httptest.NewRequest(http.MethodPost, "/desktop/prefs", strings.NewReader(`{"locale":"vi"}`))
+	r.Header.Set(core.TokenHeader, token)
+	w := httptest.NewRecorder()
+	d.proxy.Middleware(http.NotFoundHandler()).ServeHTTP(w, r)
+	if w.Code != http.StatusNoContent {
+		t.Fatalf("prefs: %d %s", w.Code, w.Body)
+	}
+	for item, want := range map[*application.MenuItem]string{
+		d.webItem: "Truy cập web", d.versionItem: "Phiên bản server 2.40.0", d.reloadItem: "Tải lại",
+	} {
+		if item.Label() != want {
+			t.Errorf("%q, want %q", item.Label(), want)
+		}
+	}
+	// The labels, then the menu's update.
+	if calls != 2 {
+		t.Fatalf("%d dispatches to the main thread, want 2", calls)
+	}
+}
+
+// Every part with dialogs or page messages follows the page's language.
+func TestSpeakPageLanguage(t *testing.T) {
+	token := core.NewToken()
+	d := &desktop{proxy: core.NewProxy(token, "wails://localhost", nil), servers: core.NewServerControl(), phone: core.NewPhone(),
+		machines: core.NewMachines(), logs: core.NewLogs(), installs: core.NewInstalls(), updater: core.NewUpdater(nil, nil),
+		self: core.NewSelfUpdater("2.39.0"), installer: &core.SelfInstaller{}}
+	d.speakPageLanguage()
+	r := httptest.NewRequest(http.MethodPost, "/desktop/prefs", strings.NewReader(`{"locale":"vi"}`))
+	r.Header.Set(core.TokenHeader, token)
+	d.proxy.Middleware(http.NotFoundHandler()).ServeHTTP(httptest.NewRecorder(), r)
+	for name, lang := range map[string]func() string{
+		"servers": d.servers.Lang, "phone": d.phone.Lang, "machines": d.machines.Lang, "logs": d.logs.Lang,
+		"installs": d.installs.Lang, "updater": d.updater.Lang, "self": d.self.Lang, "installer": d.installer.Lang,
+	} {
+		if lang == nil || lang() != "vi" {
+			t.Errorf("%s does not follow the page's language", name)
+		}
 	}
 }
 

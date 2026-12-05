@@ -70,6 +70,9 @@ type ServerOpStatus struct {
 
 // ServerControl starts, stops and reads the targets' servers.
 type ServerControl struct {
+	// Lang is the language of the messages the pages show (English when
+	// nil).
+	Lang   func() string
 	Run    Runner
 	RunEnv EnvRunner
 	// Path reads the user's PATH before a first start (nil: none read).
@@ -256,8 +259,7 @@ func (s *ServerControl) start(ctx context.Context, t Target) (string, error) {
 	}
 	warning := ""
 	if !up.Full && !isWindowsLocal(t) {
-		warning = "Termote started, but the PATH of your shell could not be read: the terminals may miss some of your tools. " +
-			"To start it with your own PATH, run in a terminal there: termote stop, then termote start"
+		warning = NativeText(langOf(s.Lang), "server.msg.path")
 	}
 	return warning, s.waitHealthy(ctx, t)
 }
@@ -283,18 +285,14 @@ func (s *ServerControl) waitHealthy(ctx context.Context, t Target) error {
 	}
 }
 
-// ServerConfirmText is the question the app asks before action on target.
-func ServerConfirmText(target, action string) string {
+// ServerConfirmText is the question the app asks, in lang, before action
+// on target.
+func ServerConfirmText(lang, target, action string) string {
 	switch action {
-	case ActionStop:
-		return "Stop Termote on " + target + "?\n\nEvery device connected to it (browsers, phones, this app) loses its terminals until it starts again. " +
-			"The programs running in the terminals keep running."
-	case ActionRestart:
-		return "Restart Termote on " + target + "?\n\nEvery device connected to it reconnects after a moment. " +
-			"The programs running in the terminals keep running."
+	case ActionStop, ActionRestart:
+		return NativeText(lang, "server.confirm."+action, target)
 	}
-	return "Start Termote on " + target + "?\n\nThe first start registers it as a service of your account, without a web port: " +
-		"it starts again at each login. Turn web access on later from the Termote menu."
+	return NativeText(lang, "server.confirm.start", target)
 }
 
 // goosIsWindows is runtime.GOOS == "windows".

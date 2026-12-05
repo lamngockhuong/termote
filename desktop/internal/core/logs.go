@@ -55,6 +55,8 @@ type Logs struct {
 	// Run runs the commands; RunTail keeps the end of a long answer.
 	Run     Runner
 	RunTail func(ctx context.Context, argv []string) ([]byte, bool, error)
+	// Lang is the language of the dialogs (English when nil).
+	Lang func() string
 }
 
 // NewLogs returns the logs of the targets, run with their CLI.
@@ -133,15 +135,15 @@ func (l *Logs) Read(ctx context.Context, t Target, which string, lines int) (Log
 	return LogsAnswer{Text: strings.ToValidUTF8(ansiRe.ReplaceAllString(text, ""), "�"), Cut: cut}, nil
 }
 
-// LogsCleanText is the dialog before t's logs are emptied.
-func LogsCleanText(target string) MachineConfirm {
-	return MachineConfirm{Title: "Empty the logs", Yes: "Empty them", Message: "Empty the logs of Termote on " + target +
-		"?\n\nWhat they hold now is gone for good: save them first if you may need them. Termote keeps logging into them."}
+// LogsCleanText is the dialog, in lang, before t's logs are emptied.
+func LogsCleanText(lang, target string) MachineConfirm {
+	return MachineConfirm{Title: NativeText(lang, "logs.cleanTitle"), Yes: NativeText(lang, "logs.cleanYes"),
+		Message: NativeText(lang, "logs.cleanConfirm", target)}
 }
 
 // Clean empties t's logs after the user said yes (confirm).
 func (l *Logs) Clean(ctx context.Context, t Target, confirm func(MachineConfirm) bool) (LogsCleaned, error) {
-	if !confirm(LogsCleanText(t.Label)) {
+	if !confirm(LogsCleanText(langOf(l.Lang), t.Label)) {
 		return LogsCleaned{}, nil
 	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), logsTimeout)
