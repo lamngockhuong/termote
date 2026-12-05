@@ -253,9 +253,9 @@ export default {
     'File này có thể chứa thông tin nhạy cảm. Hãy bấm hiện nội dung trước',
   'errors.session_changed': 'Pane hiện đang chạy một phiên khác',
   'errors.resume_agent_kind':
-    'Agent trong tab này không mở được phiên này, hãy tiếp tục nó trong tab mới',
+    'Agent trong tab này không mở được phiên này: hãy mở lại phiên trong tab mới',
   'errors.resume_agent_dir':
-    'Phiên này chạy ở thư mục khác với agent trong tab này, hãy tiếp tục nó trong tab mới',
+    'Phiên này chạy ở thư mục khác với agent trong tab này: hãy mở lại phiên trong tab mới',
   'errors.session_live': 'Phiên này đang chạy ở một tab khác',
   'errors.session_not_found': 'Phiên này không còn trong thư mục này',
   'errors.setup_running': 'Thiết lập vẫn đang chạy trong worktree này',

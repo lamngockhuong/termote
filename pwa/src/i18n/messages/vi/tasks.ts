@@ -58,7 +58,7 @@ export default {
   'tasks.user.add': 'Thêm tác vụ của bạn',
   'tasks.user.empty': 'Bạn chưa có tác vụ nào.',
   'tasks.user.emptyAdd':
-    'Bạn chưa có tác vụ nào. Bấm + để thêm: tác vụ sẽ có mặt ở mọi repository trên server này.',
+    'Bạn chưa có tác vụ nào. Bấm + để thêm: tác vụ sẽ dùng được ở mọi repository trên server này.',
 
   'tasks.agent': 'Agent',
   'tasks.status.blocked': 'Chờ bạn',

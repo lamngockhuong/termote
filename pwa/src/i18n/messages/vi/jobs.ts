@@ -41,9 +41,9 @@ export default {
   'jobs.search.label': 'Tìm việc',
   'jobs.search.placeholder': 'Tìm việc theo tiêu đề hoặc id…',
   'jobs.search.none': 'Không có việc đang mở nào khớp với “{query}”',
-  'jobs.search.noneHint': 'Ô tìm xét tiêu đề và id của những việc đang hiện',
+  'jobs.search.noneHint': 'Chỉ tìm trong tiêu đề và id của các việc đang hiện',
   'jobs.search.finishedHint_other':
-    'Có {count} việc đã kết thúc khớp, nằm ở danh sách bên dưới',
+    '{count} việc đã kết thúc cũng khớp, xem ở danh sách bên dưới',
   'jobs.layout.label': 'Cách xem Kế hoạch',
   'jobs.layout.columns': 'Cột',
   'jobs.layout.graph': 'Đồ thị',

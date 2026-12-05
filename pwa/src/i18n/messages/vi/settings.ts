@@ -37,11 +37,11 @@ export default {
   'settings.server.done.stop': 'Termote đã dừng.',
   'settings.server.done.restart': 'Termote đã khởi động lại.',
   'settings.options.intro':
-    'Các tuỳ chọn Termote này đang chạy. Các thay đổi được áp dụng cùng lúc, chỉ khởi động lại một lần; nếu Termote không lên lại, app trả về tuỳ chọn cũ.',
+    'Các tuỳ chọn mà Termote này đang dùng. Các thay đổi được áp dụng cùng lúc, chỉ khởi động lại một lần; nếu Termote không chạy lại được, app khôi phục tuỳ chọn cũ.',
   'settings.options.access': 'Truy cập',
   'settings.options.port': 'Cổng',
   'settings.options.web': 'Truy cập web (một cổng TCP)',
-  'settings.options.lan': 'Mở cho mạng của bạn (LAN)',
+  'settings.options.lan': 'Truy cập được từ mạng của bạn (LAN)',
   'settings.options.tailscale': 'Tên Tailscale',
   'settings.options.tailscaleHint':
     'Công bố qua HTTPS của Tailscale, ví dụ box.tailnet.ts.net; để trống thì ngừng.',
@@ -58,7 +58,7 @@ export default {
   'settings.options.mux': 'Backend terminal',
   'settings.options.herdrNoAuth': 'Cho herdr chạy khi tắt đăng nhập',
   'settings.options.hcNoAuth': 'Cho herdr-core chạy khi tắt đăng nhập',
-  'settings.options.places': 'Thư mục',
+  'settings.options.places': 'Place',
   'settings.options.paths': 'Thư mục hiện trong Files',
   'settings.options.onePerLine': 'Mỗi dòng một mục.',
   'settings.options.hosts': 'Host được phép',
@@ -68,12 +68,12 @@ export default {
   'settings.options.user': 'Tên đăng nhập',
   'settings.options.localUsers': 'Tài khoản khác trên máy này',
   'settings.options.localUsersHint':
-    'Chương trình của họ được kết nối từ máy này, ví dụ một reverse proxy. Mỗi dòng một mục.',
+    'Chương trình của các tài khoản này được phép kết nối từ máy này, ví dụ một reverse proxy. Mỗi dòng một mục.',
   'settings.options.fresh': 'Đặt mật khẩu mới',
   'settings.options.apply': 'Áp dụng và khởi động lại',
   'settings.options.pending_one': '{count} thay đổi chưa áp dụng',
   'settings.options.pending_other': '{count} thay đổi chưa áp dụng',
-  'settings.options.revert': 'Trả lại: {label}',
+  'settings.options.revert': 'Khôi phục: {label}',
   'settings.options.webHeld':
     'Hãy tắt LAN, Tailscale, Cloudflare và header chứa địa chỉ client trước.',
   'settings.options.webOff':
@@ -100,7 +100,7 @@ export default {
     'Chọn một địa chỉ mà thiết bị kia vào được, rồi quét mã QR để ghép. App sẽ hỏi trước khi tạo mã hoặc hiện mật khẩu.',
   'settings.phone.notRunning': 'Termote chưa chạy: hãy khởi động nó trước.',
   'settings.phone.noAddress':
-    'Chưa thiết bị nào khác vào được Termote này: nó chỉ trả lời trên chính máy tính này. Hãy công bố nó qua Tailscale, hoặc Cloudflare Tunnel, trong mục Termote trên máy này.',
+    'Chưa thiết bị nào khác vào được Termote này: nó chỉ nhận kết nối từ chính máy tính này. Hãy công bố nó qua Tailscale, hoặc Cloudflare Tunnel, trong mục Termote trên máy này.',
   'settings.phone.openOptions': 'Mở Termote trên máy này',
   'settings.phone.wslNat':
     'Termote chạy trong WSL ở chế độ NAT, điện thoại không vào được. Hãy chuyển WSL sang chế độ mirrored (networkingMode=mirrored trong .wslconfig), khởi động lại WSL rồi quay lại đây.',
@@ -130,18 +130,18 @@ export default {
     'Khi đó điện thoại đăng nhập bằng mật khẩu. Ghép thiết bị an toàn hơn: có thể đăng xuất riêng từng thiết bị đã ghép.',
   'settings.phone.scan': 'Quét bằng điện thoại, hoặc mở link trên điện thoại.',
   'settings.phone.fullWarn':
-    'Ai quét được mã này sẽ gõ được vào mọi terminal và sửa được file của bạn như chính bạn. Chỉ đưa cho điện thoại của bạn.',
+    'Ai quét được mã này sẽ gõ được vào mọi terminal và sửa được file của bạn như chính bạn. Chỉ cho điện thoại của chính bạn quét.',
   'settings.phone.namePlaceholder': 'Điện thoại',
   'settings.phone.make': 'Tạo mã QR',
   'settings.phone.password': 'Mật khẩu',
   'settings.phone.passwordHint':
-    'Dùng để đăng nhập mà không cần ghép. Mật khẩu ở trên màn hình cho tới khi bạn ẩn nó hoặc rời mục này.',
+    'Dùng để đăng nhập mà không cần ghép. Mật khẩu hiện trên màn hình cho tới khi bạn ẩn nó hoặc rời mục này.',
   'settings.phone.user': 'Tên đăng nhập:',
   'settings.phone.passwordLabel': 'Mật khẩu:',
   'settings.phone.show': 'Hiện mật khẩu',
   'settings.phone.hide': 'Ẩn',
   'settings.phone.error.not_full':
-    'App này đang đăng nhập như một thiết bị chỉ xem, nên không được tạo mã hay xem mật khẩu. Hãy ghép nó với toàn quyền trước.',
+    'App này đang đăng nhập dưới dạng thiết bị chỉ xem, nên không được tạo mã hay xem mật khẩu. Hãy ghép nó với toàn quyền trước.',
   'settings.phone.error.signed_out':
     'App này chưa đăng nhập vào Termote. Hãy đăng nhập trước.',
   'settings.phone.error.signin_off':
@@ -505,7 +505,8 @@ export default {
   'settings.updates.startingRun': 'Đang mở tab…',
   'settings.updates.runInApp': 'Cập nhật Termote',
   'settings.updates.startingApp': 'Đang hỏi app…',
-  'settings.updates.appRefused': 'app desktop không bắt đầu được',
+  'settings.updates.appRefused':
+    'app desktop không khởi chạy được bản cập nhật',
   'settings.updates.versions': 'Ứng dụng v{app} · Server v{server}',
   'settings.updates.runWithApp': 'Cập nhật Termote và ứng dụng',
   'settings.updates.appOlder':
@@ -552,13 +553,13 @@ export default {
   'settings.backend.kind.pacman': 'Cài bằng pacman.',
   'settings.backend.kind.apk': 'Cài bằng apk.',
   'settings.backend.kind.container':
-    'Đi kèm image của container: cập nhật Termote rồi tạo lại container là cập nhật nó.',
+    'Đi kèm image của container: cập nhật Termote rồi tạo lại container thì nó cũng được cập nhật.',
   'settings.backend.kind.manual': 'Cài thủ công.',
   'settings.backend.kind.not-found': 'Không tìm thấy trên máy này.',
   'settings.backend.warn.below_minimum':
     'Bản phát hành mới cũ hơn mức Termote hỗ trợ: hãy giữ bản này.',
   'settings.backend.warn.protocol_mismatch':
-    'Termote chưa kết nối được với bản phát hành mới: hãy cập nhật Termote trước.',
+    'Termote chưa tương thích với bản phát hành mới: hãy cập nhật Termote trước.',
   'settings.backend.warn.check_failed':
     'Không kiểm tra được phiên bản mới hơn.',
   'settings.backend.warn.pinned':
@@ -569,7 +570,7 @@ export default {
   'settings.backend.warn.ends_sessions':
     'Hãy dừng psmux trước: dừng nó sẽ kết thúc mọi phiên, kể cả phiên của Termote.',
   'settings.backend.warn.restart_backend':
-    'Server đang chạy vẫn là {version}: nó chỉ dùng phiên bản mới sau khi bạn khởi động lại, và khởi động lại sẽ kết thúc các phiên của nó. Termote không bao giờ tự khởi động lại.',
+    'Server đang chạy vẫn là {version}: nó chỉ dùng phiên bản mới sau khi bạn khởi động lại, và khởi động lại sẽ kết thúc các phiên của nó. Termote không bao giờ tự khởi động lại server này.',
   'settings.star.prompt':
     'Đã cập nhật lên v{version}. Nếu Termote có ích với bạn, hãy tặng một sao trên GitHub để nhiều người biết đến hơn.',
   'settings.star.link': 'Gắn sao trên GitHub',
@@ -757,7 +758,8 @@ export default {
   'settings.transfer.review': 'Xem trước',
   'settings.transfer.readFailed': 'Không đọc được file',
   'settings.transfer.error.json': 'Đây không phải JSON',
-  'settings.transfer.error.format': 'Đây không phải cài đặt Termote đã xuất',
+  'settings.transfer.error.format':
+    'Đây không phải file cài đặt xuất từ Termote',
   'settings.transfer.error.version':
     'Cài đặt này đến từ bản Termote mới hơn: hãy cập nhật bản này trước',
   'settings.transfer.error.tooLarge': 'Nội dung lớn hơn {size} KB',
@@ -891,7 +893,7 @@ export default {
   'settings.skills.foreign':
     'Ở đó đã có một skill cùng tên không do Termote tạo: Termote để nguyên nó.',
   'settings.skills.plugin':
-    'Plugin Termote, mang cùng skill này, cũng đã được cài.',
+    'Plugin Termote (có cùng skill này) cũng đã được cài.',
   'settings.skills.install': 'Cài',
   'settings.skills.installFor': 'Cài cho {name}',
   'settings.skills.update': 'Cập nhật',
