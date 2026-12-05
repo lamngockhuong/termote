@@ -823,9 +823,9 @@ It updates itself where it can replace its own file:
 
 * **Linux**: the AppImage, run as one (not extracted, not a distribution’s package).
 * **Windows**: `termote-desktop.exe` under that name, in a folder you can write (not Program Files), and with Smart App Control off.
-* **macOS**: not yet; the app says a newer version exists and you download it.
+* **macOS**: `Termote.app` in a folder you can write (such as Applications), opened from there. A copy macOS runs from where it was downloaded (App Translocation) says to move it to Applications first. The new version opens without a new Gatekeeper prompt.
 
-Elsewhere Settings names the version to download. If the computer stops in the middle of an update, rename the copy left beside the app back to its name: `termote-desktop.exe.old` to `termote-desktop.exe`, or `<name>.AppImage.old` to `<name>.AppImage` (`Termote.app.old` to `Termote.app` once macOS updates itself).
+Elsewhere Settings names the version to download. If the computer stops in the middle of an update, rename the copy left beside the app back to its name: `termote-desktop.exe.old` to `termote-desktop.exe`, or `<name>.AppImage.old` to `<name>.AppImage`, or `Termote.app.old` to `Termote.app`.
 
 The terminal backend’s update is the server’s own as well: **Terminal backend** in the same group runs it in a new tab where a tab can run tasks, and otherwise shows its command; the app adds no updater of its own for it.
 
@@ -854,7 +854,6 @@ If the server does not answer after the change, the app starts it again in the p
 [Section titled “Not there yet”](#not-there-yet)
 
 * Code signing and notarization (the warnings above go away then).
-* The app updating itself on macOS.
 * The container: the app reaches only a native server.
 
 # Container Installation
