@@ -10,7 +10,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -27,14 +26,10 @@ func slowGit(t *testing.T, delay, timeout, long time.Duration) *gitRunner {
 	if err != nil {
 		t.Skip("git not installed")
 	}
-	script := filepath.Join(t.TempDir(), "git")
-	body := "#!/bin/sh\nfor a in \"$@\"; do\n" +
-		"  [ -n \"$FINISH_GIT_SLOW\" ] && [ \"$a\" = \"$FINISH_GIT_SLOW\" ] && sleep " +
-		strconv.FormatFloat(delay.Seconds(), 'f', 3, 64) + "\n" +
-		"done\nexec " + real + " \"$@\"\n"
-	if err := os.WriteFile(script, []byte(body), 0o700); err != nil {
-		t.Fatal(err)
-	}
+	script := writeScript(t, "for a in \"$@\"; do\n"+
+		"  [ -n \"$FINISH_GIT_SLOW\" ] && [ \"$a\" = \"$FINISH_GIT_SLOW\" ] && sleep "+
+		strconv.FormatFloat(delay.Seconds(), 'f', 3, 64)+"\n"+
+		"done\nexec "+real+" \"$@\"")
 	g := newGitRunner()
 	g.bin, g.timeout, g.writeTimeout = script, timeout, long
 	return g

@@ -40,9 +40,7 @@ func useFakeZellij(t *testing.T, replies map[string]string) func() string {
 		}
 	}
 	logPath := filepath.Join(dir, "args")
-	script := filepath.Join(dir, "zellij")
-	body := `#!/bin/sh
-printf '%s\n' "$*" >> '` + logPath + `'
+	body := `printf '%s\n' "$*" >> '` + logPath + `'
 key="$1"
 prev=""
 for a in "$@"; do
@@ -59,9 +57,7 @@ code=$(head -n 1 "$f")
 tail -n +2 "$f"
 exit "$code"
 `
-	if err := os.WriteFile(script, []byte(body), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	script := writeScriptAt(t, filepath.Join(dir, "zellij"), body)
 	orig := zellijBin
 	zellijBin = script
 	resetZellijVersion()
