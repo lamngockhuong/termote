@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"runtime"
 	"strconv"
 	"strings"
@@ -434,9 +435,38 @@ func (d *desktop) openInMain(sender uint, link string) error {
 	if d.wins.mainWindow() == nil || w == nil || !core.ValidWindowLink(link) {
 		return core.ErrNotAWindow
 	}
-	d.showMainAt(core.AppOrigin() + link)
+	if mw := d.mainWebview(); mw != nil {
+		d.wins.setOffline(false)
+		mw.ExecJS(mainLinkScript(core.AppOrigin(), link))
+		bringForward(mw)
+	}
 	w.Close()
 	return nil
+}
+
+// mainLinkScript is what sends the main window to link, a ValidWindowLink.
+// WKWebView loads the page again on any URL Go sets, even one that differs
+// from the page's only by its fragment (WebView2 and WebKitGTK change the
+// hash only), which drops the terminal streams. So the page decides: when
+// link has a fragment and the page shows the same path and query, it changes
+// its hash (hashchange, no reload); otherwise it loads origin+link. Only on
+// the app's own origin, as giveToken. The link goes in as JSON data, never as
+// code.
+func mainLinkScript(origin, link string) string {
+	base, frag, _ := strings.Cut(link, "#")
+	hash := ""
+	if frag != "" {
+		hash = "#" + frag
+	}
+	data, _ := json.Marshal(struct {
+		Origin string `json:"origin"`
+		Base   string `json:"base"`
+		Hash   string `json:"hash"`
+		URL    string `json:"url"`
+	}{origin, base, hash, origin + link})
+	return "(function(d){if(location.protocol+'//'+location.host!==d.origin)return;" +
+		"if(d.hash&&location.pathname+location.search===d.base){location.hash=d.hash}else{location.assign(d.url)}})(" +
+		string(data) + ")"
 }
 
 // showMainAt brings the main window forward on url.
@@ -444,10 +474,15 @@ func (d *desktop) showMainAt(url string) {
 	if w := d.mainWebview(); w != nil {
 		d.wins.setOffline(false)
 		w.SetURL(url)
-		w.UnMinimise()
-		w.Show()
-		w.Focus()
+		bringForward(w)
 	}
+}
+
+// bringForward shows the main window w in front.
+func bringForward(w *application.WebviewWindow) {
+	w.UnMinimise()
+	w.Show()
+	w.Focus()
 }
 
 // setTitle takes title as the page title of window sender (POST
