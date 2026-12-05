@@ -194,7 +194,9 @@ attach a terminal, health) with three implementations:
   subscribe` on one pane: screen renders, no input). `mux_zellij_agent.go` finds the Chat view's
   agent and the Files root; `zellij_pane_pid*.go` finds a pane's shell only among the children of
   the process listening on the session's socket, by an exact `ZELLIJ_PANE_ID` (anything ambiguous:
-  no Chat view). On macOS `lsof` names the socket by the path it was bound to, so a session
+  no Chat view). macOS 27 hides that variable for Apple's shells (`/bin/zsh`, `/bin/bash`), so on
+  macOS a pane no environment names is matched by spawn order, checked against two pane listings and
+  each pane's directory (`zellijMatchByOrder`; a running command pane, or any doubt, finds none). On macOS `lsof` names the socket by the path it was bound to, so a session
   renamed after it started has no Chat view until restarted; Linux follows a rename. At start
   `serve` warns in the log about a running Zellij server whose environment holds a `TERMOTE_*`
   variable (its panes inherit it; Zellij cannot unset it), and every process it starts drops

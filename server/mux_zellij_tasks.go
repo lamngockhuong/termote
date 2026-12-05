@@ -38,7 +38,7 @@ func (m *zellijMux) IdleShell(ctx context.Context, target string) (string, int, 
 	if err != nil {
 		return "", 0, false, err
 	}
-	pid, ok := zellijPaneShell(session, n, true)
+	pid, ok := zellijPaneShell(ctx, session, n, true)
 	if !ok {
 		return "", 0, false, nil
 	}

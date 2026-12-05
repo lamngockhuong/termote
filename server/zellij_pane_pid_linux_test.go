@@ -62,7 +62,7 @@ func TestZellijRealPaneShellAndChat(t *testing.T) {
 		t.Fatal(err)
 	}
 	g := zellijGroupNamed(t, snap, "main")
-	pid, ok := zellijPaneShell("main", 0, true)
+	pid, ok := zellijPaneShell(t.Context(), "main", 0, true)
 	if !ok {
 		t.Fatal("pane 0's shell not found")
 	}
@@ -139,7 +139,7 @@ func TestZellijRealPaneShellAndChat(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	beforePID, ok := zellijPaneShell("before", 0, true)
+	beforePID, ok := zellijPaneShell(t.Context(), "before", 0, true)
 	if !ok {
 		t.Fatal("new session's shell not found")
 	}
@@ -151,14 +151,14 @@ func TestZellijRealPaneShellAndChat(t *testing.T) {
 	// second.
 	var got int
 	zellijWaitFor(t, "the renamed session's shell", func() bool {
-		got, ok = zellijPaneShell("after", 0, true)
+		got, ok = zellijPaneShell(t.Context(), "after", 0, true)
 		return ok
 	})
 	if got != beforePID {
 		t.Fatalf("after a rename: %d, want %d", got, beforePID)
 	}
 	zellijWaitFor(t, "the old name to find nothing", func() bool {
-		_, ok := zellijPaneShell("before", 0, true)
+		_, ok := zellijPaneShell(t.Context(), "before", 0, true)
 		return !ok
 	})
 	_ = g
