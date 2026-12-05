@@ -164,6 +164,7 @@ type desktop struct {
 
 func (d *desktop) run(files fs.FS) {
 	d.wins = newWindowSet()
+	d.wins.lang = d.lang
 	d.proxy.Save = d.askSavePath
 	d.proxy.OpenWindow, d.proxy.OpenInMain, d.proxy.SetTitle = d.openWindow, d.openInMain, d.setTitle
 	d.proxy.Settings = d.settings
@@ -1001,6 +1002,10 @@ func (d *desktop) relabelMenu() {
 		}
 	})
 	d.updateMenu()
+	// The titles name this computer in the new language too.
+	for _, w := range d.wins.all() {
+		d.applyTitle(w.ID())
+	}
 }
 
 // askSavePath asks where to save name with the system's save dialog, on the

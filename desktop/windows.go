@@ -74,8 +74,10 @@ type windowSet struct {
 	mainOffline bool
 	// pageTitles are the titles the pages told, the main window's too.
 	pageTitles map[uint]string
-	// label names the target when there are several, "" otherwise.
+	// label names the target when there are several, "" otherwise; lang,
+	// when set, is the page's language, which this computer's label takes.
 	label string
+	lang  func() string
 	now   func() time.Time
 }
 
@@ -289,7 +291,11 @@ func (s *windowSet) title(id uint) string {
 	if s.main != nil && s.main.ID() == id && s.mainOffline {
 		page = ""
 	}
-	return composeTitle(page, s.label)
+	label := s.label
+	if label != "" && s.lang != nil {
+		label = core.TargetName(s.lang(), label)
+	}
+	return composeTitle(page, label)
 }
 
 // composeTitle is a window's title: the page's part, at most maxPageTitle

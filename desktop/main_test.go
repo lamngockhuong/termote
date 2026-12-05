@@ -59,7 +59,7 @@ func TestRelabelMenu(t *testing.T) {
 		fn()
 	}
 	token := core.NewToken()
-	d := &desktop{proxy: core.NewProxy(token, "wails://localhost", nil), version: "2.40.0"}
+	d := &desktop{proxy: core.NewProxy(token, "wails://localhost", nil), version: "2.40.0", wins: newWindowSet()}
 	m := application.NewMenu()
 	d.webItem = m.AddCheckbox("Web access", false)
 	d.versionItem = m.Add("Server version unknown")

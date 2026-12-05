@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"strings"
@@ -566,5 +568,35 @@ func TestMainLinkScriptDecision(t *testing.T) {
 		if results[i] != tc.want {
 			t.Errorf("%s: %q, want %q", tc.name, results[i], tc.want)
 		}
+	}
+}
+
+// The titles name this computer in the page's language, and take the new
+// words as soon as the page changes language; a WSL distro's name stays.
+func TestTitleLanguage(t *testing.T) {
+	td := newTestDesktop(t)
+	td.wins.lang = td.lang
+	td.proxy.Prefs.OnLocale = td.relabelMenu
+	td.wins.setLabel(core.NativeTarget("").Label)
+	if err := td.setTitle(1, "Termote"); err != nil {
+		t.Fatal(err)
+	}
+	if got := td.lastTitle(1); got != "Termote — This computer" {
+		t.Fatalf("title %q", got)
+	}
+	r := httptest.NewRequest(http.MethodPost, "/desktop/prefs", strings.NewReader(`{"locale":"vi"}`))
+	r.Header.Set(core.TokenHeader, "tok")
+	w := httptest.NewRecorder()
+	td.proxy.Middleware(http.NotFoundHandler()).ServeHTTP(w, r)
+	if w.Code != http.StatusNoContent {
+		t.Fatalf("prefs: %d", w.Code)
+	}
+	if got := td.lastTitle(1); got != "Termote — Máy này" {
+		t.Fatalf("title after the change %q", got)
+	}
+	td.wins.setLabel(core.WSLTarget("Debian").Label)
+	td.applyTitle(1)
+	if got := td.lastTitle(1); got != "Termote — WSL: Debian" {
+		t.Fatalf("title %q", got)
 	}
 }
