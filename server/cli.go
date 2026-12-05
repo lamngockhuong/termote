@@ -498,7 +498,8 @@ Usage: termote [command] [options]
 Commands:
   start [options]      Save the options, register the service and start it
   stop                 Stop the server (it starts again at the next login)
-  restart [--web]      Stop and start with the saved options; --web[=false] turns the port on or off
+  restart [options]    Stop and start with the saved options; the options of start change
+                       them first, without registering the service again
   status [--json]      Show what the running server reports (alias: health);
                        --no-probe skips the Cloudflare Access check
   url [options]        Print the link to open, or to one session (see below)
@@ -576,6 +577,9 @@ Options of start (saved; a flag not given keeps its saved value):
   --allow-hc-no-auth         Allow hc without auth
   --user <name>              Login username (default: admin; shared with the container)
   --fresh                    Set a new password (the native server's only)
+  --dry-run [--json]         Only check, as far as the running server would stop, and print
+                             what would run (no password); saves and starts nothing (also
+                             restart --dry-run)
 
 Options of container up (saved apart from start's, the password too; the username is shared):
   --port --lan --tailscale --no-tailscale --no-auth --allow-host --remove-host --user --fresh

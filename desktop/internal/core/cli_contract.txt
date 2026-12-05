@@ -1,0 +1,13 @@
+# The termote commands and flags the desktop app runs, one command per line:
+# the command, then every flag it may pass. server/cli_desktop_contract_test.go
+# checks each against `termote help` and the command's own parser;
+# cli_contract_test.go checks the app builds no other.
+desktop-link
+status --json --no-probe
+stop
+restart --web
+start --web
+pair --json --role --name --expires
+update --check --json
+start --dry-run --json --port --web --lan --no-auth --mux --tailscale --no-tailscale --cloudflare --no-cloudflare --proxy-client-header --no-proxy-client-header --allow-herdr-no-auth --allow-hc-no-auth --user --allow-host --remove-host --allow-path --remove-path --allow-local-user --remove-local-user --fresh
+restart --dry-run --json --port --web --lan --no-auth --mux --tailscale --no-tailscale --cloudflare --no-cloudflare --proxy-client-header --no-proxy-client-header --allow-herdr-no-auth --allow-hc-no-auth --user --allow-host --remove-host --allow-path --remove-path --allow-local-user --remove-local-user --fresh
