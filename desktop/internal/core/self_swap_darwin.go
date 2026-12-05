@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 )
 
@@ -20,11 +21,14 @@ import (
 // release's Ed25519 signature. A copy run from App Translocation (a
 // read-only copy macOS makes of an app opened where it was downloaded), from
 // a folder the user cannot write, or of another bundle id is told to update
-// by hand.
+// by hand. The new bundle is written by the app itself, so it carries no
+// quarantine: it opens without a Gatekeeper prompt, as the copy the user
+// already let run did. open gives no process: the new copy is found by
+// the nonce on its command line (pgrep), to see it end early or to end it.
 //
-// Off until the whole update has been tried on a real Mac: the app then
-// only says a new version exists.
-var darwinSwapEnabled = false
+// Tried on a Mac (Apple Silicon) with the release's own bundles; a switch
+// so tests can see the refusal.
+var darwinSwapEnabled = true
 
 const bundleID = "app.ohnice.termote"
 
@@ -109,8 +113,25 @@ func (darwinSwap) prepare(pkg, tmp, _, version string) (string, error) {
 func (darwinSwap) launch(path, nonce string) (*os.Process, error) {
 	args := []string{"-n", path}
 	if nonce != "" {
-		// open(1) passes no environment to the app.
+		// On the command line, where the old copy finds it (pgrep);
+		// open(1) passes this environment on as it is.
 		args = append(args, "--args", nonceFlag+nonce)
 	}
 	return nil, exec.Command("/usr/bin/open", args...).Run()
+}
+
+// noncePattern matches the command line of a copy started with nonce (hex
+// only: nothing in it is special to pgrep's regex).
+func noncePattern(nonce string) string { return nonceFlag + nonce }
+
+// running is false only on pgrep's "no match" (1): when pgrep itself fails
+// the copy counts as running, and the wait's deadline decides.
+func (darwinSwap) running(nonce string) bool {
+	err := exec.Command("/usr/bin/pgrep", "-U", strconv.Itoa(os.Getuid()), "-f", "--", noncePattern(nonce)).Run()
+	var exit *exec.ExitError
+	return !errors.As(err, &exit) || exit.ExitCode() != 1
+}
+
+func (darwinSwap) kill(nonce string) {
+	_ = exec.Command("/usr/bin/pkill", "-KILL", "-U", strconv.Itoa(os.Getuid()), "-f", "--", noncePattern(nonce)).Run()
 }

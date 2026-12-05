@@ -68,6 +68,40 @@ type swapPlatform interface {
 	launch(path, nonce string) (*os.Process, error)
 }
 
+// nonceProcs is an OS whose launch gives no process (open(1) on macOS):
+// the copy started with a nonce is found by it instead.
+type nonceProcs interface {
+	// running reports whether a copy started with nonce runs.
+	running(nonce string) bool
+	// kill ends the copies started with nonce.
+	kill(nonce string)
+}
+
+// nonceWatchPoll is how often the old copy looks for a new one it has no
+// process of.
+var nonceWatchPoll = time.Second
+
+// watchNonce closes exited once the copy started with nonce, seen running,
+// is gone; it stops with done.
+func watchNonce(np nonceProcs, nonce string, exited chan<- struct{}, done <-chan struct{}) {
+	tick := time.NewTicker(nonceWatchPoll)
+	defer tick.Stop()
+	seen := false
+	for {
+		select {
+		case <-done:
+			return
+		case <-tick.C:
+		}
+		if np.running(nonce) {
+			seen = true
+		} else if seen {
+			close(exited)
+			return
+		}
+	}
+}
+
 // renameFile renames, retried on Windows while a scanner holds the file.
 var renameFile = os.Rename
 
@@ -333,11 +367,15 @@ func (h *Handoff) Run() {
 		return
 	}
 	exited := make(chan struct{})
+	done := make(chan struct{})
+	defer close(done)
 	if proc != nil {
 		go func() {
 			_, _ = proc.Wait()
 			close(exited)
 		}()
+	} else if np, ok := s.plat.(nonceProcs); ok {
+		go watchNonce(np, m.Nonce, exited, done)
 	}
 	deadline := time.NewTimer(s.wait)
 	defer deadline.Stop()
@@ -373,6 +411,8 @@ func (h *Handoff) giveUp(proc *os.Process) bool {
 	}
 	if proc != nil {
 		_ = proc.Kill()
+	} else if np, ok := s.plat.(nonceProcs); ok {
+		np.kill(m.Nonce)
 	}
 	if err := restoreOld(h.cur); err != nil {
 		log.Printf("update: cannot put v%s back: %v (rename %s.old to %s by hand)", m.From, err, h.cur, h.cur)

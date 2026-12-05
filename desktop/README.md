@@ -39,7 +39,11 @@ checked with the pinned Ed25519 key in `release_key.go`, the package's sha256 ch
 itself to `<it>.old`, puts the new one in its place, quits and lets the new copy start (`self_swap*.go`). If the
 new copy does not come up within 180 s the old one puts itself back. Only one copy of the app may run during it
 (`instance_lock*.go`). Where it can: an AppImage run as one (Linux), `termote-desktop.exe` in a folder the user
-can write without Smart App Control (Windows); macOS stays off (`darwinSwapEnabled`) until tried on a real Mac.
+can write without Smart App Control (Windows), `Termote.app` in a folder the user can write and not run from App
+Translocation (macOS: `ditto` unpacks it, `codesign --verify` checks it is whole, `open -n` starts it, and the new
+copy is found by its nonce with `pgrep`). The new bundle is written by the app, so it carries no quarantine and
+opens without a Gatekeeper prompt. `TestSelfSwapDarwinReal` runs the whole macOS update on a copy of a real
+release when asked (its comment lists the variables).
 Elsewhere, and in a development build, Settings names the version to download. A release build gets its version
 from `scripts/package-desktop.sh` (`-X main.versionStamp=termote-desktop-version=<v>`); `make build-desktop`
 builds `dev`, which never updates itself.

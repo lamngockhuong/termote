@@ -284,11 +284,13 @@ không khởi động được trong vòng ba phút, bản cũ tự đặt mình
 - **Linux**: file AppImage, chạy đúng dạng AppImage (không giải nén ra, không phải gói của bản phân phối).
 - **Windows**: `termote-desktop.exe` giữ nguyên tên đó, nằm trong thư mục bạn ghi được (không phải Program Files),
   và Smart App Control đang tắt.
-- **macOS**: chưa có; ứng dụng báo có bản mới để bạn tự tải.
+- **macOS**: `Termote.app` nằm trong thư mục bạn ghi được (ví dụ Applications) và được mở từ đó. Bản mà macOS
+  chạy ngay tại chỗ tải về (App Translocation) sẽ nhắc bạn chuyển nó vào Applications trước. Bản mới mở lên mà
+  Gatekeeper không hỏi lại.
 
 Ở những nơi còn lại, Settings cho biết phiên bản cần tải. Nếu máy tắt giữa lúc cập nhật, hãy đổi bản sao còn nằm
 cạnh ứng dụng về tên cũ: `termote-desktop.exe.old` thành `termote-desktop.exe`, hoặc `<name>.AppImage.old` thành
-`<name>.AppImage` (`Termote.app.old` thành `Termote.app` khi macOS đã tự cập nhật được).
+`<name>.AppImage`, hoặc `Termote.app.old` thành `Termote.app`.
 
 Bản cập nhật backend terminal cũng do server làm: mục **Terminal backend** trong cùng nhóm chạy nó trong tab mới
 khi tab chạy được tác vụ, còn không thì hiện lệnh để bạn tự chạy; ứng dụng không có trình cập nhật riêng cho backend.
@@ -321,5 +323,4 @@ Nếu server không trả lời sau khi đổi, ứng dụng khởi động lạ
 ## Chưa có
 
 - Ký mã và gửi Apple kiểm duyệt (khi đó các cảnh báo ở trên sẽ hết).
-- Ứng dụng tự cập nhật trên macOS.
 - Container: ứng dụng chỉ tới được server native.
