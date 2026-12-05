@@ -219,9 +219,9 @@ var nativeTexts = map[string]map[string]string{
 		"update.selfApp":     "Cập nhật ứng dụng này từ v%s lên v%s, phiên bản của Termote trên %s?",
 		"update.selfAfter":   "Sau đó ứng dụng đóng các cửa sổ và mở lại ở phiên bản mới; hãy đóng các cửa sổ khác của nó trước. Cài đặt và thông tin đăng nhập vẫn được giữ.",
 
-		"options.title":        "Tuỳ chọn Termote",
+		"options.title":        "Tùy chọn Termote",
 		"options.yes":          "Áp dụng",
-		"options.confirm":      "Đổi tuỳ chọn của Termote trên %s?",
+		"options.confirm":      "Đổi tùy chọn của Termote trên %s?",
 		"options.noAuth":       "Đăng nhập sẽ tắt: ai vào được cổng %d đều điều khiển terminal của bạn mà không cần mật khẩu.",
 		"options.webNoAuth":    "Cổng web mở mà không cần đăng nhập: ai vào được cổng %d đều điều khiển terminal của bạn mà không cần mật khẩu.",
 		"options.lan":          "Mọi thiết bị trong mạng của bạn đều mở được Termote qua địa chỉ của máy này, cổng %d.",
@@ -238,7 +238,7 @@ var nativeTexts = map[string]map[string]string{
 		"options.fresh":        "Mật khẩu mới sẽ được đặt; xem bằng termote show-password.",
 		"options.warning":      "Termote báo: %s",
 		"options.restarts":     "Termote trên %s sẽ khởi động lại: các thiết bị khác mất kết nối vài giây.",
-		"options.starts":       "Termote trên %s sẽ khởi động với các tuỳ chọn này.",
+		"options.starts":       "Termote trên %s sẽ khởi động với các tùy chọn này.",
 
 		"phone.title":       "Ghép cặp thiết bị",
 		"phone.yes":         "Tạo mã",
@@ -276,21 +276,21 @@ var nativeTexts = map[string]map[string]string{
 		"machine.keyOnly":         "Termote chỉ tin key này cho máy đó: máy nào đưa ra key khác sẽ bị từ chối.",
 		"machine.addTitle":        "Thêm %s",
 		"machine.yes":             "Đồng ý",
-		"machine.allowKeyYes":     "Cài khoá",
-		"machine.allowKey":        "ssh của bạn thêm một dòng vào ~/.ssh/authorized_keys trên máy đó: khoá của Termote, chỉ chạy được 'termote bridge' (không có shell, không chuyển tiếp cổng).",
+		"machine.allowKeyYes":     "Cài khóa",
+		"machine.allowKey":        "ssh của bạn thêm một dòng vào ~/.ssh/authorized_keys trên máy đó: khóa của Termote, chỉ chạy được 'termote bridge' (không có shell, không chuyển tiếp cổng).",
 		"machine.allowInstallYes": "Cài đặt",
 		"machine.allowInstall":    "ssh của bạn chạy trình cài đặt trực tuyến trên máy đó (trình cài đặt kiểm tra checksum và chữ ký của bản phát hành), rồi khởi động Termote.",
 		"machine.allowUpdateYes":  "Cập nhật",
 		"machine.allowUpdate":     "Mọi terminal đang kết nối với Termote đó sẽ kết nối lại.",
-		"machine.removeTitle":     "Xoá %s",
-		"machine.remove": "Xoá %s khỏi Termote trên %s?\n\nCó thể gỡ luôn khoá của Termote khỏi máy đó (ssh của bạn xoá dòng tương ứng trong ~/.ssh/authorized_keys), " +
+		"machine.removeTitle":     "Xóa %s",
+		"machine.remove": "Xóa %s khỏi Termote trên %s?\n\nCó thể gỡ luôn khóa của Termote khỏi máy đó (ssh của bạn xóa dòng tương ứng trong ~/.ssh/authorized_keys), " +
 			"hoặc để lại cho lần thêm máy sau.",
-		"machine.removeWithKey": "Xoá, gỡ cả khoá trên máy đó",
-		"machine.removeKeepKey": "Xoá, giữ khoá trên máy đó",
-		"machine.userKeyTitle":  "Tạo khoá SSH",
-		"machine.userKeyYes":    "Tạo khoá",
-		"machine.userKey": "Tạo khoá SSH cho bạn trên %s?\n\nssh-keygen tạo ~/.ssh/id_ed25519 không có passphrase: ai đọc được file của bạn cũng dùng được khoá này để đăng nhập " +
-			"vào mọi nơi bạn thêm nó. Muốn bảo vệ bằng passphrase thì hãy tự tạo khoá (ssh-keygen -t ed25519), nạp vào ssh-agent, rồi kiểm tra lại.",
+		"machine.removeWithKey": "Xóa, gỡ cả khóa trên máy đó",
+		"machine.removeKeepKey": "Xóa, giữ khóa trên máy đó",
+		"machine.userKeyTitle":  "Tạo khóa SSH",
+		"machine.userKeyYes":    "Tạo khóa",
+		"machine.userKey": "Tạo khóa SSH cho bạn trên %s?\n\nssh-keygen tạo ~/.ssh/id_ed25519 không có passphrase: ai đọc được file của bạn cũng dùng được khóa này để đăng nhập " +
+			"vào mọi nơi bạn thêm nó. Muốn bảo vệ bằng passphrase thì hãy tự tạo khóa (ssh-keygen -t ed25519), nạp vào ssh-agent, rồi kiểm tra lại.",
 
 		"notify.title":  "Thông báo",
 		"notify.cannot": "Termote không hiện được thông báo: %s",

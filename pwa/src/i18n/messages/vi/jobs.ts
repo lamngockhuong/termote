@@ -211,7 +211,7 @@ export default {
   'jobs.grant.intro':
     'Ủy quyền cho phép orchestrator thay bạn trả lời một loại hộp thoại xin quyền của agent làm việc này, cho tới khi hết hạn',
   'jobs.grant.cannot':
-    'Chỉ trình duyệt đăng nhập bằng mật khẩu hoặc thiết bị ghép nối toàn quyền mới cấp hay thu hồi được ủy quyền. Trình duyệt này không thuộc loại nào (server không yêu cầu đăng nhập, hoặc dùng Basic auth)',
+    'Chỉ trình duyệt đăng nhập bằng mật khẩu hoặc thiết bị ghép cặp toàn quyền mới cấp hay thu hồi được ủy quyền. Trình duyệt này không thuộc loại nào (server không yêu cầu đăng nhập, hoặc dùng Basic auth)',
   'jobs.grant.machine':
     'Ủy quyền của máy này phải cấp trên chính Termote của máy đó, khi đã đăng nhập ở đó. Ở đây chỉ xem được',
   'jobs.grant.active': 'Còn hiệu lực',

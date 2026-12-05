@@ -38,7 +38,7 @@ export default {
   'settings.server.done.stop': 'Termote đã dừng.',
   'settings.server.done.restart': 'Termote đã khởi động lại.',
   'settings.options.intro':
-    'Các tuỳ chọn mà Termote này đang dùng. Các thay đổi được áp dụng cùng lúc, chỉ khởi động lại một lần; nếu Termote không chạy lại được, ứng dụng khôi phục tuỳ chọn cũ.',
+    'Các tùy chọn mà Termote này đang dùng. Các thay đổi được áp dụng cùng lúc, chỉ khởi động lại một lần; nếu Termote không chạy lại được, ứng dụng khôi phục tùy chọn cũ.',
   'settings.options.access': 'Truy cập',
   'settings.options.port': 'Cổng',
   'settings.options.web': 'Truy cập web (một cổng TCP)',
@@ -87,13 +87,13 @@ export default {
     'Bật mục này để chạy herdr-core khi tắt đăng nhập.',
   'settings.options.reset': 'Hoàn tác',
   'settings.options.badPort': 'Cổng phải là số từ 1 đến 65535.',
-  'settings.options.applied': 'Termote đang chạy với tuỳ chọn mới.',
+  'settings.options.applied': 'Termote đang chạy với tùy chọn mới.',
   'settings.options.appliedPaired':
-    'Termote đang chạy với tuỳ chọn mới. Các thiết bị đã ghép phải ghép lại; ứng dụng này đã tự ghép lại.',
+    'Termote đang chạy với tùy chọn mới. Các thiết bị đã ghép phải ghép lại; ứng dụng này đã tự ghép lại.',
   'settings.options.appliedNotPaired':
-    'Termote đang chạy với tuỳ chọn mới, nhưng ứng dụng này không tự ghép lại được ({code}): hãy ghép từ màn hình đăng nhập.',
+    'Termote đang chạy với tùy chọn mới, nhưng ứng dụng này không tự ghép lại được ({code}): hãy ghép từ màn hình đăng nhập.',
   'settings.options.old':
-    'Termote này quá cũ nên không đổi được tuỳ chọn từ ứng dụng. Hãy cập nhật trước.',
+    'Termote này quá cũ nên không đổi được tùy chọn từ ứng dụng. Hãy cập nhật trước.',
   'settings.options.openUpdates': 'Mở Cập nhật',
   // Settings > Devices > Pair a device in the desktop app
   // (components/phone-section.tsx)
@@ -293,11 +293,11 @@ export default {
   'settings.planLimitsFullOnly':
     'Chỉ thiết bị có toàn quyền mới đổi được mục này',
   'settings.planLimitsSignInOnly':
-    'Chỉ trình duyệt đăng nhập bằng mật khẩu hoặc thiết bị đã ghép nối có toàn quyền mới bật được mục này; server này chạy không cần đăng nhập nên ở đây chỉ tắt được',
+    'Chỉ trình duyệt đăng nhập bằng mật khẩu hoặc thiết bị đã ghép cặp có toàn quyền mới bật được mục này; server này chạy không cần đăng nhập nên ở đây chỉ tắt được',
   'settings.planLimitsSignInOnlyMachine':
-    'Trên máy khác, chỉ trình duyệt đăng nhập bằng mật khẩu hoặc thiết bị đã ghép nối có toàn quyền mới bật được mục này; ở đây chỉ tắt được',
+    'Trên máy khác, chỉ trình duyệt đăng nhập bằng mật khẩu hoặc thiết bị đã ghép cặp có toàn quyền mới bật được mục này; ở đây chỉ tắt được',
   'settings.planLimitsFullOnlyMachine':
-    'Trên máy khác, chỉ trình duyệt đăng nhập bằng mật khẩu hoặc thiết bị đã ghép nối có toàn quyền mới đổi được mục này',
+    'Trên máy khác, chỉ trình duyệt đăng nhập bằng mật khẩu hoặc thiết bị đã ghép cặp có toàn quyền mới đổi được mục này',
   'settings.planLimitsMachine':
     'Giới hạn gói của {machine}, máy đang mở: thay đổi ở đây sẽ áp dụng trên máy đó',
   'settings.planLimitsStatusline': 'Đọc giới hạn của Claude từ status line',
@@ -812,11 +812,11 @@ export default {
   'settings.machines.intro':
     'Các máy khác mà Termote này nối tới qua SSH, hiện trong thanh bên. Thêm máy sẽ chạy chính ssh của bạn (theo ~/.ssh/config, kể cả jump host); ứng dụng hỏi trước khi kết nối, cho xem host key máy đưa ra, và hỏi lại trước khi cài gì lên đó.',
   'settings.machines.none': 'Chưa có máy nào.',
-  'settings.machines.remove': 'Xoá',
-  'settings.machines.removeNamed': 'Xoá {name}',
-  'settings.machines.removed': 'Đã xoá {name}, cùng khoá của Termote trên đó.',
+  'settings.machines.remove': 'Xóa',
+  'settings.machines.removeNamed': 'Xóa {name}',
+  'settings.machines.removed': 'Đã xóa {name}, cùng khóa của Termote trên đó.',
   'settings.machines.removedKeyKept':
-    'Đã xoá {name}. Khoá của Termote vẫn nằm trên máy đó.',
+    'Đã xóa {name}. Khóa của Termote vẫn nằm trên máy đó.',
   'settings.machines.add': 'Thêm máy',
   'settings.machines.alias': 'Alias SSH hoặc tên máy',
   'settings.machines.aliasPlaceholder': 'pi',
@@ -824,7 +824,7 @@ export default {
     'Một Host trong ~/.ssh/config, hoặc tên máy: chữ, số, dấu chấm, gạch ngang và gạch dưới.',
   'settings.machines.connect': 'Kết nối',
   'settings.machines.pending':
-    'Đang thêm dở {alias}: làm tiếp từ bước kiểm tra, hoặc huỷ.',
+    'Đang thêm dở {alias}: làm tiếp từ bước kiểm tra, hoặc hủy.',
   'settings.machines.continue': 'Làm tiếp',
   'settings.machines.checked': 'Đã kiểm tra {alias}.',
   'settings.machines.found': 'Trên đó đang chạy Termote {version}.',
@@ -838,17 +838,17 @@ export default {
     'ssh của bạn chưa đăng nhập được vào máy đó mà không cần mật khẩu. Ứng dụng không bao giờ nhập mật khẩu SSH: hãy đặt public key của bạn lên máy đó rồi thử lại.',
   'settings.machines.showKey': 'Xem public key của tôi',
   'settings.machines.noKey':
-    'Bạn chưa có khoá SSH. Ứng dụng có thể tạo một khoá (ed25519) trong ~/.ssh, sau khi hỏi bạn.',
-  'settings.machines.makeKey': 'Tạo khoá',
-  'settings.machines.keyCreated': 'Đã tạo khoá: {path}',
+    'Bạn chưa có khóa SSH. Ứng dụng có thể tạo một khóa (ed25519) trong ~/.ssh, sau khi hỏi bạn.',
+  'settings.machines.makeKey': 'Tạo khóa',
+  'settings.machines.keyCreated': 'Đã tạo khóa: {path}',
   'settings.machines.keyIs': 'Public key của bạn ({path}, {fingerprint}):',
-  'settings.machines.copyKey': 'Sao chép khoá',
+  'settings.machines.copyKey': 'Sao chép khóa',
   'settings.machines.step.login':
     'Đăng nhập vào máy đó như mọi khi (bằng mật khẩu của nó).',
   'settings.machines.step.unix':
-    'Trên Linux hay macOS, chạy lệnh này ở đó: lệnh thêm khoá vào ~/.ssh/authorized_keys.',
+    'Trên Linux hay macOS, chạy lệnh này ở đó: lệnh thêm khóa vào ~/.ssh/authorized_keys.',
   'settings.machines.step.unixByHand':
-    'Trên Linux hay macOS, thêm khoá thành một dòng ở cuối ~/.ssh/authorized_keys (chmod 700 ~/.ssh, chmod 600 cho file).',
+    'Trên Linux hay macOS, thêm khóa thành một dòng ở cuối ~/.ssh/authorized_keys (chmod 700 ~/.ssh, chmod 600 cho file).',
   'settings.machines.step.windows':
     'Trên Windows (OpenSSH), file tương ứng là %USERPROFILE%\\.ssh\\authorized_keys; với tài khoản quản trị thì là C:\\ProgramData\\ssh\\administrators_authorized_keys.',
   'settings.machines.step.again': 'Rồi bấm Thử lại.',
@@ -887,7 +887,7 @@ export default {
     'Termote này quá cũ để làm trống log từ ứng dụng. Hãy cập nhật nó trước.',
   'settings.group.skills': 'Skill',
   'settings.skills.intro':
-    'Skill điều phối đi kèm Termote giúp Claude Code và Codex theo dõi và điều khiển các agent trong những pane khác. Skill chỉ nằm trong thư mục riêng của nó; gỡ skill không xoá gì khác.',
+    'Skill điều phối đi kèm Termote giúp Claude Code và Codex theo dõi và điều khiển các agent trong những pane khác. Skill chỉ nằm trong thư mục riêng của nó; gỡ skill không xóa gì khác.',
   'settings.skills.installed': 'Đã cài · v{version}',
   'settings.skills.outdated': 'Đã cài, bản cũ hơn · v{version}',
   'settings.skills.notInstalled': 'Chưa cài',

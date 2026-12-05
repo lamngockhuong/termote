@@ -71,18 +71,18 @@ func TestNativeTextsVietnamese(t *testing.T) {
 		t.Fatal(got)
 	}
 	r := MachineRemoveText("vi", "máy này", "pi")
-	if r.Title != "Xoá pi" || len(r.Choices) != 2 || r.Choices[0] != "Xoá, gỡ cả khoá trên máy đó" {
+	if r.Title != "Xóa pi" || len(r.Choices) != 2 || r.Choices[0] != "Xóa, gỡ cả khóa trên máy đó" {
 		t.Fatalf("%+v", r)
 	}
 	if en := MachineRemoveText("en", "x", "pi"); !slices.Equal(en.Choices, []string{"Remove, and its key there", "Remove, keep its key there"}) {
 		t.Fatalf("%+v", en)
 	}
 	q := MachineQuestionText("vi", "pi", MachineQuestion{Flag: "allow-key", Text: "Install Termote's key on pi?"})
-	if q.Yes != "Cài khoá" || !strings.HasPrefix(q.Message, "Install Termote's key on pi?\n\nssh của bạn") {
+	if q.Yes != "Cài khóa" || !strings.HasPrefix(q.Message, "Install Termote's key on pi?\n\nssh của bạn") {
 		t.Fatalf("%+v", q)
 	}
 	s := StartConfirmText("vi", "máy này", StartPreview{Current: StartOptionsInfo{Port: 7680}, Next: StartOptionsInfo{Port: 7680, LAN: true}})
-	if !s.Risky || !strings.HasPrefix(s.Message, "Đổi tuỳ chọn của Termote trên máy này?\n\n⚠ Mọi thiết bị trong mạng") {
+	if !s.Risky || !strings.HasPrefix(s.Message, "Đổi tùy chọn của Termote trên máy này?\n\n⚠ Mọi thiết bị trong mạng") {
 		t.Fatalf("%+v", s)
 	}
 	if got := UpdateConfirmText("vi", "máy này", "2.37.0", true); !strings.HasPrefix(got, "Cập nhật Termote trên máy này từ v2.37.0 lên bản phát hành mới nhất bằng Homebrew") {

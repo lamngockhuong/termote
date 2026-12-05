@@ -116,7 +116,7 @@ export default {
   'errors.grant_outside_worktree':
     'Agent của việc này đang làm ở ngoài worktree của việc, nên không cấp được ủy quyền sửa file',
   'errors.grant_pwa_only':
-    'Chỉ trình duyệt đăng nhập bằng mật khẩu hoặc thiết bị ghép nối toàn quyền mới cấp được ủy quyền',
+    'Chỉ trình duyệt đăng nhập bằng mật khẩu hoặc thiết bị ghép cặp toàn quyền mới cấp được ủy quyền',
   'errors.hardlink': 'File có nhiều liên kết cứng',
   'errors.has_worktrees': 'Workspace này có worktree liên kết',
   'errors.head_moved': 'HEAD đã đổi từ lúc đọc',
@@ -351,5 +351,5 @@ export default {
   'errors.plan_limits_too_large': 'Yêu cầu quá lớn',
   'errors.plan_limits_failed': 'Không đổi được giới hạn gói',
   'errors.plan_limits_browser_only':
-    'Giới hạn gói chỉ bật được từ trình duyệt đăng nhập bằng mật khẩu hoặc thiết bị đã ghép nối',
+    'Giới hạn gói chỉ bật được từ trình duyệt đăng nhập bằng mật khẩu hoặc thiết bị đã ghép cặp',
 } satisfies Translation<typeof en>
