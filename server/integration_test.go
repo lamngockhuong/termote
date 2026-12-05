@@ -23,7 +23,7 @@ func setupTmux(t *testing.T) {
 		t.Skip("tmux not available")
 	}
 	origSocket, origSession := tmuxSocket, tmuxSession
-	tmuxSocket = filepath.Join(t.TempDir(), "tmux.sock")
+	tmuxSocket = filepath.Join(shortTempDir(t), "tmux.sock")
 	tmuxSession = testSession
 	if err := tmuxCmd(context.Background(), "-f", "/dev/null", "new-session", "-d", "-s", testSession).Run(); err != nil {
 		t.Fatalf("failed to create tmux session: %v", err)
@@ -173,7 +173,7 @@ func TestIntegrationSnapshotCreatesSession(t *testing.T) {
 		t.Skip("tmux not available")
 	}
 	origSocket, origSession := tmuxSocket, tmuxSession
-	tmuxSocket = filepath.Join(t.TempDir(), "tmux.sock")
+	tmuxSocket = filepath.Join(shortTempDir(t), "tmux.sock")
 	tmuxSession = testSession
 	t.Cleanup(func() {
 		tmuxCmd(context.Background(), "kill-server").Run()

@@ -841,7 +841,7 @@ func TestTmuxPaneDirInRealSession(t *testing.T) {
 		t.Skip("needs tmux with a private socket")
 	}
 	origSocket, origSession := tmuxSocket, tmuxSession
-	tmuxSocket = filepath.Join(t.TempDir(), "tmux.sock")
+	tmuxSocket = filepath.Join(shortTempDir(t), "tmux.sock")
 	tmuxSession = fmt.Sprintf("termote-panedir-%d", os.Getpid())
 	t.Cleanup(func() {
 		tmuxCmd(context.Background(), "kill-server").Run()
@@ -875,7 +875,7 @@ func TestTmuxPaneRootAfterServerRestart(t *testing.T) {
 		t.Skip("needs tmux with a private socket")
 	}
 	origSocket, origSession := tmuxSocket, tmuxSession
-	tmuxSocket = filepath.Join(t.TempDir(), "tmux.sock")
+	tmuxSocket = filepath.Join(shortTempDir(t), "tmux.sock")
 	tmuxSession = fmt.Sprintf("termote-restart-%d", os.Getpid())
 	t.Cleanup(func() {
 		tmuxCmd(context.Background(), "kill-server").Run()
