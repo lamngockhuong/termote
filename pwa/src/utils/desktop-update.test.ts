@@ -61,6 +61,9 @@ describe('startAppUpdate', () => {
     vi.mocked(fetch).mockResolvedValue(new Response(null, { status: 202 }))
     expect(await startAppUpdate()).toBe(true)
     expect(assign).toHaveBeenCalledWith(APP_UPDATE_PATH)
+    assign.mockClear()
+    openAppUpdatePage()
+    expect(assign).toHaveBeenCalledWith(APP_UPDATE_PATH)
   })
 
   it('stands in for the task where no tab can type', () => {

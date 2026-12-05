@@ -79,6 +79,21 @@ func TestSelfSwapLinuxLocate(t *testing.T) {
 	if fuseMount(filepath.Join(t.TempDir(), "none"), "/x") {
 		t.Fatal("no mountinfo")
 	}
+	// A line mountinfo would never hold is skipped.
+	bad := filepath.Join(t.TempDir(), "mountinfo")
+	os.WriteFile(bad, []byte("garbage\n1 2 3\n"), 0o600)
+	if fuseMount(bad, "/x") {
+		t.Fatal("a broken line read as a mount")
+	}
+	// A folder the user cannot write: told to update by hand.
+	if os.Geteuid() != 0 {
+		l3, _, appimage3 := linuxHarness(t)
+		os.Chmod(filepath.Dir(appimage3), 0o555)
+		t.Cleanup(func() { os.Chmod(filepath.Dir(appimage3), 0o755) })
+		if _, err := l3.locate(""); err == nil || !strings.Contains(err.Error(), "cannot write") {
+			t.Fatalf("read-only folder: %v", err)
+		}
+	}
 }
 
 func TestSelfSwapLinuxCheckCurrent(t *testing.T) {

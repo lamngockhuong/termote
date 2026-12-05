@@ -23,6 +23,8 @@ var compareCases = []struct {
 	{"1.0.0-1", "1.0.0-alpha", -1},
 	{"2.41.0-rc.2", "2.41.0-rc.1", 1},
 	{"2.40.0", "2.41.0-rc.1", -1},
+	{"1.0", "1.0.1", -1},
+	{"1.a.0", "1.b.0", -1},
 }
 
 func TestVersionCompare(t *testing.T) {

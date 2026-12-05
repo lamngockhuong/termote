@@ -347,6 +347,15 @@ describe('UpdatesSection', () => {
       )
     })
 
+    it('names no reason the app did not give', () => {
+      mockState.app = { version: '1.12.0', canUpdate: false }
+      mockState.latest = { ...LATEST, version: '1.13.0' }
+      renderSection()
+      expect(
+        screen.getByText('Download the new app from its release page.'),
+      ).toBeInTheDocument()
+    })
+
     it('says nothing of a build from source', () => {
       mockState.app = { version: 'dev', canUpdate: false }
       mockState.latest = { ...LATEST, version: '1.13.0' }

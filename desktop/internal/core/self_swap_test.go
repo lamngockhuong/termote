@@ -638,3 +638,128 @@ func TestSelfSwapBeforeSwap(t *testing.T) {
 		t.Fatalf("left %v", left)
 	}
 }
+
+// What an update does when a step of the OS fails.
+func TestSelfSwapFailures(t *testing.T) {
+	t.Cleanup(func() { renameFile = os.Rename })
+	failOn := func(from string) {
+		renameFile = func(a, b string) error {
+			if a == from {
+				return errors.New("denied")
+			}
+			return os.Rename(a, b)
+		}
+	}
+	// The first rename fails: nothing moved.
+	dir := t.TempDir()
+	cur, next := filepath.Join(dir, "app"), filepath.Join(dir, "new")
+	os.WriteFile(cur, []byte(oldApp), 0o600)
+	os.WriteFile(next, []byte(newApp), 0o600)
+	failOn(cur)
+	if err := swapIn(cur, next); err == nil || h0read(cur) != oldApp {
+		t.Fatal(err)
+	}
+	// Putting back: cur cannot move aside.
+	os.WriteFile(cur+".old", []byte("older"), 0o600)
+	if err := restoreOld(cur); err == nil || h0read(cur) != oldApp || h0read(cur+".old") != "older" {
+		t.Fatal(err)
+	}
+	renameFile = os.Rename
+
+	// Apply: the swap fails, the marker goes, the app stays.
+	h := newSwapHarness(t)
+	failOn(h.cur)
+	if _, err := h.inst.Apply(context.Background(), "2.40.0", func(string) {}); err == nil || !strings.Contains(err.Error(), "cannot replace") {
+		t.Fatal(err)
+	}
+	renameFile = os.Rename
+	if _, err := readMarker(h.dir); !os.IsNotExist(err) || h.read(h.cur) != oldApp {
+		t.Fatal("marker or app")
+	}
+	// No exe known: refused.
+	h.inst.exe = ""
+	if ok, why := h.inst.Supported(); ok || why == "" {
+		t.Fatal("supported")
+	}
+	if _, err := h.inst.Apply(context.Background(), "2.40.0", func(string) {}); err == nil {
+		t.Fatal("applied")
+	}
+
+	// giveUp once the new copy said it came up: nothing.
+	h2 := newSwapHarness(t)
+	ho := h2.apply()
+	decide(h2.dir, ho.marker.Nonce, resultOK)
+	if ho.giveUp(nil) || h2.read(h2.cur) != newApp {
+		t.Fatal("gave up after ok")
+	}
+	// giveUp with nothing to put back: it still decides, the new stays.
+	h3 := newSwapHarness(t)
+	ho3 := h3.apply()
+	os.Remove(h3.cur + ".old")
+	h3.plat.onLaunch = func(string, string) (*os.Process, error) { return nil, errors.New("no start") }
+	if !ho3.giveUp(nil) || h3.read(h3.cur) != newApp || readResult(h3.dir, ho3.marker.Nonce) != resultAbandoned {
+		t.Fatal("giveUp")
+	}
+	// Put back, but the old version cannot start: logged, still given up.
+	h4 := newSwapHarness(t)
+	ho4 := h4.apply()
+	h4.plat.onLaunch = func(string, string) (*os.Process, error) { return nil, errors.New("no start") }
+	if !ho4.giveUp(nil) || h4.read(h4.cur) != oldApp {
+		t.Fatal("giveUp")
+	}
+	// finish never removes anything but the two copies it names.
+	h4.inst.finish(ho4.marker, h4.cur, h4.cur)
+	if h4.read(h4.cur) != oldApp {
+		t.Fatal("finish removed the app")
+	}
+}
+
+func h0read(p string) string {
+	b, _ := os.ReadFile(p)
+	return string(b)
+}
+
+// A start of the new version with another nonce still confirms; a give up
+// after the start makes its Confirm say so.
+func TestSelfSwapConfirmAfterGiveUp(t *testing.T) {
+	h := newSwapHarness(t)
+	ho := h.apply()
+	h.inst.lock.ReleaseRunning()
+	a := h.installer("2.40.0").AtStart("other")
+	if a.Exit || a.Confirm == nil {
+		t.Fatalf("%+v", a)
+	}
+	decide(h.dir, ho.marker.Nonce, resultAbandoned)
+	if a.Confirm() {
+		t.Fatal("confirmed after the old copy gave up")
+	}
+}
+
+func TestExtractOneTwice(t *testing.T) {
+	dir := t.TempDir()
+	z := filepath.Join(dir, "twice.zip")
+	f, _ := os.Create(z)
+	zw := zip.NewWriter(f)
+	for range 2 {
+		w, _ := zw.Create("a/termote-desktop.exe")
+		w.Write([]byte("exe"))
+	}
+	zw.Close()
+	f.Close()
+	if err := extractOne(z, "a/termote-desktop.exe", filepath.Join(dir, "out"), 0o755, 100); err == nil || !strings.Contains(err.Error(), "twice") {
+		t.Fatal(err)
+	}
+}
+
+// The installer as the app makes it: its own exe, the real release.
+func TestNewSelfInstaller(t *testing.T) {
+	lock, err := OpenInstanceLock(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lock.Close()
+	s := NewSelfInstaller(t.TempDir(), "2.39.0", lock)
+	if s.exe == "" || s.fetch.base != releaseDownloadBase || s.wait != handoffWait || s.plat == nil {
+		t.Fatalf("%+v", s)
+	}
+}

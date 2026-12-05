@@ -201,3 +201,18 @@ func TestPackageName(t *testing.T) {
 		}
 	}
 }
+
+// Any answer but 200 is refused; 404 is told apart.
+func TestSelfDownloadStatus(t *testing.T) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "down", http.StatusBadGateway)
+	}))
+	defer srv.Close()
+	f := &releaseFetcher{client: srv.Client(), base: srv.URL + "/"}
+	if _, err := f.Checksums(context.Background(), "2.40.0"); err == nil || !strings.Contains(err.Error(), "answered 502") {
+		t.Fatal(err)
+	}
+	if _, err := f.get(context.Background(), "https://bad host/"); err == nil {
+		t.Fatal("bad URL")
+	}
+}
