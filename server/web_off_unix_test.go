@@ -104,7 +104,7 @@ func TestNoTCPFallbackWebOff(t *testing.T) {
 }
 
 // waitStopped of a server with web off waits for its socket and process,
-// not for the port.
+// not for the port; with web on, for the port and the process.
 func TestWaitStoppedSocketOnly(t *testing.T) {
 	tc, dir := socketCLI(t)
 	ln, cleanup, err := openLocalSocket(dir, "7700")
@@ -140,6 +140,16 @@ func TestWaitStoppedSocketOnly(t *testing.T) {
 		t.Fatalf("busy port: %v", err)
 	}
 	tcp.Close()
+	// The port closed but the process still runs: serve closes its listener
+	// first and cleans up after, while its supervisor still holds it.
+	writeFile(t, tc.pidFile(), "4242\n")
+	tc.procs = func() ([]procInfo, error) {
+		return []procInfo{{PID: 4242, Cmdline: "/x/termote serve"}}, nil
+	}
+	if err := tc.waitStopped(port, false, 300*time.Millisecond); err == nil || !strings.Contains(err.Error(), "still runs") {
+		t.Fatalf("closed port, live process: %v", err)
+	}
+	tc.procs = func() ([]procInfo, error) { return nil, nil }
 	if err := tc.waitStopped(port, false, time.Second); err != nil {
 		t.Fatalf("free port: %v", err)
 	}

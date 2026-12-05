@@ -376,7 +376,8 @@ Part of the [security invariants](README.md): who gets in and as what: config, s
   web off removes a saved Tailscale mapping as any change of `--tailscale` does, and start says that a
   tunnel or proxy the user runs must be stopped. With web off the CLI never falls back to TCP for that
   port (`localRequest`, `serverCall`: whatever answers there is not this server), waits for the old
-  server's socket and PID instead of the port (`waitStopped` keyed on the old server's mode), skips
+  server's socket and PID instead of the port (`waitStopped` keyed on the old server's mode; with web on it
+  waits for the port and the PID, since serve closes its listener before its cleanup ends), skips
   `portFree`, and `url`, `url --open/--copy/--qr` and sign-in links refuse (`errWebOff`: no token is
   posted to a port nobody holds); `pair` prints the code without a link. `update` refuses a release
   below `firstNoWebVersion` while web is off: it would ignore `NoWeb` and open the port

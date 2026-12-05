@@ -565,7 +565,7 @@ func (c *cli) stopAndSave(p *startPlan) error {
 		}
 	}
 	if len(p.running) > 0 {
-		if err := c.waitStopped(p.prevPort, p.prevNoWeb, processKillWait+2*time.Second); err != nil {
+		if err := c.waitStopped(p.prevPort, p.prevNoWeb, serverStopWait); err != nil {
 			return err
 		}
 		if !o.noWeb && !p.prevNoWeb && o.port == p.prevPort {
@@ -1284,7 +1284,7 @@ func (c *cli) cmdStop(args []string) error {
 	if err := sup.Stop(); err != nil {
 		return err
 	}
-	if err := c.waitStopped(c.savedPort(saved), saved.webOff(), processKillWait+2*time.Second); err != nil {
+	if err := c.waitStopped(c.savedPort(saved), saved.webOff(), serverStopWait); err != nil {
 		return err
 	}
 	if saved != nil {
@@ -1365,7 +1365,7 @@ func (c *cli) cmdRestart(args []string) error {
 	if err := sup.Stop(); err != nil {
 		return err
 	}
-	if err := c.waitStopped(port, wasOff, processKillWait+2*time.Second); err != nil {
+	if err := c.waitStopped(port, wasOff, serverStopWait); err != nil {
 		return err
 	}
 	if setWeb && saved.NoWeb != !web {

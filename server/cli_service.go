@@ -257,30 +257,34 @@ func withoutHerdrPaneEnv(env []string) []string {
 // serverLog is where serve's output goes when a supervisor does not keep it.
 func (c *cli) serverLog() string { return filepath.Join(c.stateDir(), "termote.log") }
 
-// waitStopped waits until nothing answers on the port, so a new server can
-// bind it and an old one cannot answer a health check meant for the new. It
-// connects rather than binds: macOS lets 127.0.0.1 bind while an old server
-// still holds 0.0.0.0. socketOnly is the old server's mode (web off): it
-// holds no port, so the wait is for its local socket to stop answering and
-// its process to go.
+// serverStopWait bounds waitStopped: serve's own shutdown, then what it
+// removes after it (a Tailscale mapping).
+const serverStopWait = shutdownTimeout + 5*time.Second
+
+// waitStopped waits until nothing answers on the port and the server's
+// process is gone, so a new server can bind it, an old one cannot answer a
+// health check meant for the new, and its supervisor has let it go: serve
+// closes its listener first and goes on cleaning up after. It connects
+// rather than binds: macOS lets 127.0.0.1 bind while an old server still
+// holds 0.0.0.0. socketOnly is the old server's mode (web off): it holds no
+// port, so the wait is for its local socket to stop answering instead.
 func (c *cli) waitStopped(port int, socketOnly bool, timeout time.Duration) error {
 	deadline := time.Now().Add(timeout)
 	for {
+		var answers bool
 		if socketOnly {
-			if !c.socketAnswers(port) {
-				if _, ok := c.serverProcess(); !ok {
-					return nil
-				}
-			}
-		} else {
-			conn, err := net.DialTimeout("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)), 200*time.Millisecond)
-			if err != nil {
+			answers = c.socketAnswers(port)
+		} else if conn, err := net.DialTimeout("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)), 200*time.Millisecond); err == nil {
+			conn.Close()
+			answers = true
+		}
+		if !answers {
+			if _, ok := c.serverProcess(); !ok {
 				return nil
 			}
-			conn.Close()
 		}
 		if time.Now().After(deadline) {
-			if socketOnly {
+			if socketOnly || !answers {
 				return errors.New("the server on port " + strconv.Itoa(port) + " still runs after stopping it")
 			}
 			return errors.New("port " + strconv.Itoa(port) + " is still in use after stopping the server")

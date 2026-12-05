@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 // restart with options of start saves them after start's checks and starts
@@ -120,3 +121,40 @@ func TestRestartWithOptionsNotSetUp(t *testing.T) {
 type stoppedService struct{ modeService }
 
 func (stoppedService) Installed() bool { return false }
+
+// restart under launchd, as the desktop app runs it: bootout returns while
+// launchd still has the job (serve closed its port and is cleaning up), so
+// a kickstart then fails with exit 37 and left the service unloaded. Both
+// restart paths wait for the job to go and load it again.
+func TestRestartUnderLaunchdWhileBootingOut(t *testing.T) {
+	tc, _ := socketCLI(t)
+	tc.runner.paths["launchctl"] = true
+	port, next := freePort(t), freePort(t)
+	tc.saveConfig(savedConfig{Port: port, Password: "pw", Mux: "herdr", HerdrAllowNoAuth: true})
+	l := &launchdSupervisor{c: tc.cli}
+	if err := l.Install(tc.exe, tc.serviceEnv()); err != nil {
+		t.Fatal(err)
+	}
+	tc.testSupervisors = []supervisor{l}
+	poll := launchdUnloadPoll
+	launchdUnloadPoll = 5 * time.Millisecond
+	t.Cleanup(func() { launchdUnloadPoll = poll })
+	svc := &modeService{c: tc.cli}
+	if err := svc.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { svc.Stop() })
+	for _, args := range [][]string{{"restart"}, {"restart", "--port=" + strconv.Itoa(next)}} {
+		launchdJob(tc, l, true, 5, svc.Start, svc.Stop)
+		tc.runner.calls = nil
+		if code := tc.main(args); code != 0 {
+			t.Fatalf("%v: code %d\n%s%s\ncalls %v", args, code, tc.stdout.String(), tc.stderr.String(), tc.runner.calls)
+		}
+		if tc.runner.called("launchctl kickstart") || !tc.runner.called("launchctl bootstrap") || !l.loaded() {
+			t.Fatalf("%v: calls %v", args, tc.runner.calls)
+		}
+	}
+	if cfg, _ := tc.loadConfig(); cfg.Port != next {
+		t.Fatalf("saved port %d", cfg.Port)
+	}
+}

@@ -194,7 +194,7 @@ func (c *cli) restartAndCheck(sup supervisor, port int, socketOnly bool, user, p
 	if err := sup.Stop(); err != nil {
 		return err
 	}
-	if err := c.waitStopped(port, socketOnly, processKillWait+2*time.Second); err != nil {
+	if err := c.waitStopped(port, socketOnly, serverStopWait); err != nil {
 		return err
 	}
 	if err := sup.Start(); err != nil {

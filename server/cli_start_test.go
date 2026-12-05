@@ -607,6 +607,114 @@ func TestLaunchdStartBootstrapsOrKickstarts(t *testing.T) {
 	}
 }
 
+// launchdBootingOut answers print for a loaded job and, once bootout ran,
+// for `left` more prints: bootout returns at once, while launchd keeps the
+// job until its process has exited. kickstart and bootstrap fail while it
+// is going (exit 37 and 5 from launchctl).
+func launchdBootingOut(tc *testCLI, l *launchdSupervisor, left int) {
+	launchdJob(tc, l, true, left, nil, nil)
+}
+
+// launchdJob is a fake launchctl for one job. bootstrap runs start and
+// bootout runs stop (the job's process ends, its port closes), but launchd
+// keeps answering print for the next `left` prints; kickstart and bootstrap
+// fail meanwhile, as they do for real (exit 37 and 5).
+func launchdJob(tc *testCLI, l *launchdSupervisor, loaded bool, left int, start, stop func() error) {
+	svc := l.service()
+	booting := false
+	run := func(f func() error) bool { return f == nil || f() == nil }
+	tc.runner.onOutput = func(argv, _ []string) (string, bool) {
+		switch strings.Join(argv, " ") {
+		case "launchctl print " + svc:
+			if booting {
+				if left == 0 {
+					loaded, booting = false, false
+				}
+				left--
+			}
+			return "state = running\npid = 5\n", loaded
+		case "launchctl bootout " + svc:
+			booting = true
+			return "", run(stop)
+		case "launchctl kickstart -k " + svc:
+			if booting || !loaded {
+				return "", false
+			}
+			return "", run(stop) && run(start)
+		case "launchctl bootstrap " + l.domain() + " " + l.plistPath():
+			if booting || loaded {
+				return "", false
+			}
+			loaded = true
+			return "", run(start)
+		}
+		return "", false
+	}
+}
+
+// Stop returns only once launchd has removed the job, so the restart that
+// follows loads it again instead of kickstarting a job on its way out.
+func TestLaunchdStopWaitsUntilUnloaded(t *testing.T) {
+	tc := newTestCLI(t, "darwin")
+	tc.runner.paths["launchctl"] = true
+	l := &launchdSupervisor{c: tc.cli}
+	if err := l.Install(tc.exe, tc.serviceEnv()); err != nil {
+		t.Fatal(err)
+	}
+	poll := launchdUnloadPoll
+	launchdUnloadPoll = time.Millisecond
+	t.Cleanup(func() { launchdUnloadPoll = poll })
+	launchdBootingOut(tc, l, 3)
+	tc.runner.calls = nil
+	if err := l.Stop(); err != nil {
+		t.Fatal(err)
+	}
+	if l.loaded() {
+		t.Fatal("Stop returned while launchd still had the job")
+	}
+	if err := l.Start(); err != nil {
+		t.Fatalf("start after stop: %v %v", err, tc.runner.calls)
+	}
+	if tc.runner.called("launchctl kickstart -k " + l.service()) {
+		t.Fatalf("kickstarted after stop: %v", tc.runner.calls)
+	}
+
+	// A job that never goes is an error, not a silent pass.
+	wait := launchdUnloadWait
+	launchdUnloadWait = 20 * time.Millisecond
+	t.Cleanup(func() { launchdUnloadWait = wait })
+	launchdBootingOut(tc, l, 1<<30)
+	if err := l.Stop(); err == nil || !strings.Contains(err.Error(), "still has") {
+		t.Fatalf("stuck job: %v", err)
+	}
+}
+
+// Start on a job launchd is still booting out (bootout by another command,
+// or a Stop from a release before this one) waits for it to go and loads
+// it again, rather than failing at kickstart and leaving it unloaded.
+func TestLaunchdStartLoadsAJobBeingBootedOut(t *testing.T) {
+	tc := newTestCLI(t, "darwin")
+	tc.runner.paths["launchctl"] = true
+	l := &launchdSupervisor{c: tc.cli}
+	if err := l.Install(tc.exe, tc.serviceEnv()); err != nil {
+		t.Fatal(err)
+	}
+	poll := launchdUnloadPoll
+	launchdUnloadPoll = time.Millisecond
+	t.Cleanup(func() { launchdUnloadPoll = poll })
+	launchdBootingOut(tc, l, 3)
+	if _, err := l.launchctl("bootout", l.service()); err != nil {
+		t.Fatal(err)
+	}
+	tc.runner.calls = nil
+	if err := l.Start(); err != nil {
+		t.Fatalf("start: %v %v", err, tc.runner.calls)
+	}
+	if !tc.runner.called("launchctl kickstart -k "+l.service()) || !tc.runner.called("launchctl bootstrap "+l.domain()+" "+l.plistPath()) || !l.loaded() {
+		t.Fatalf("calls %v", tc.runner.calls)
+	}
+}
+
 func TestWindowsTaskAndStartupFallback(t *testing.T) {
 	xml := windowsTaskXML(`BOX\u`, `C:\Users\u\AppData\Local\termote\state\termote-task.vbs`)
 	for _, want := range []string{"<LogonTrigger>", `<UserId>BOX\u</UserId>`, "<LogonType>InteractiveToken</LogonType>",

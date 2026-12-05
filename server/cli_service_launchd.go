@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 )
 
 const launchdLabel = "app.ohnice.termote"
@@ -107,16 +108,44 @@ func (l *launchdSupervisor) loaded() bool {
 	return err == nil
 }
 
+// launchdUnloadWait bounds the wait for launchd to remove a booted-out job:
+// bootout returns at once, while the job stays loaded until serve has
+// finished its shutdown and exited. launchdUnloadPoll is how often it looks.
+var (
+	launchdUnloadWait = shutdownTimeout + 5*time.Second
+	launchdUnloadPoll = 100 * time.Millisecond
+)
+
+// waitUnloaded waits until launchctl no longer knows the job.
+func (l *launchdSupervisor) waitUnloaded(timeout time.Duration) bool {
+	deadline := time.Now().Add(timeout)
+	for l.loaded() {
+		if time.Now().After(deadline) {
+			return false
+		}
+		time.Sleep(launchdUnloadPoll)
+	}
+	return true
+}
+
+func (l *launchdSupervisor) bootstrap() error {
+	if _, err := l.launchctl("bootstrap", l.domain(), l.plistPath()); err != nil {
+		return fmt.Errorf("launchctl bootstrap %s: %w", l.domain(), err)
+	}
+	return nil
+}
+
 // Start loads the agent (RunAtLoad starts it) or, when already loaded,
-// restarts it.
+// restarts it. A job launchd is still booting out answers print but refuses
+// kickstart (exit 37) and bootstrap: once it is gone, it is loaded again.
 func (l *launchdSupervisor) Start() error {
 	if !l.loaded() {
-		if _, err := l.launchctl("bootstrap", l.domain(), l.plistPath()); err != nil {
-			return fmt.Errorf("launchctl bootstrap %s: %w", l.domain(), err)
-		}
-		return nil
+		return l.bootstrap()
 	}
 	if _, err := l.launchctl("kickstart", "-k", l.service()); err != nil {
+		if l.waitUnloaded(launchdUnloadWait) {
+			return l.bootstrap()
+		}
 		return fmt.Errorf("launchctl kickstart %s: %w", l.service(), err)
 	}
 	return nil
@@ -124,12 +153,17 @@ func (l *launchdSupervisor) Start() error {
 
 // Stop unloads the agent; otherwise KeepAlive would not matter, but a
 // kickstart or the next load would. The plist stays, so it loads at login.
+// It returns once launchd has removed the job, so the next Start loads it
+// rather than kickstarting a job on its way out.
 func (l *launchdSupervisor) Stop() error {
 	if !l.loaded() {
 		return nil
 	}
 	if _, err := l.launchctl("bootout", l.service()); err != nil {
 		return fmt.Errorf("launchctl bootout %s: %w", l.service(), err)
+	}
+	if !l.waitUnloaded(launchdUnloadWait) {
+		return fmt.Errorf("launchd still has %s %s after stopping it", l.service(), launchdUnloadWait)
 	}
 	return nil
 }
