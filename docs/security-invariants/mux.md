@@ -97,7 +97,14 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   view finds a pane's shell only among the children of the one same-uid `zellij --server`
   holding the session socket (Linux: `sock_diag` `UNIX_DIAG_VFS` matches the socket file's
   inode, so a rename keeps it; macOS: `lsof -U` by the bound path, so a session renamed under
-  Zellij 0.45 is not found) with exactly one `ZELLIJ_PANE_ID=<N>`, failing closed. Zellij 0.45 names the socket after
+  Zellij 0.45 is not found) with exactly one `ZELLIJ_PANE_ID=<N>`, failing closed. On macOS, where 27 hides the
+  environment of Apple's programs (`/bin/zsh`, `/bin/bash`), a pane no environment names is matched by spawn order
+  (`zellijMatchByOrder`, Zellij 0.45/0.46 only: a terminal's id comes from a counter that never goes back and its
+  fork follows in the same call): the session's terminal panes listed before and after one `kern.proc.all` read
+  must agree, no running pane may be a command pane, the server's live session leaders on a terminal must be
+  exactly one per running pane with distinct start times, and each pair's `pane_cwd` must equal the process's cwd
+  (`lsof`) and any readable `ZELLIJ_PANE_ID` must name that pane; any doubt fails the whole session, never a
+  guess. Linux and the container use the environment only. Zellij 0.45 names the socket after
   the session; 0.46 after a random 12-hex id (`server/zellij_pane_pid.go`): a name not found at
   its own socket, or shaped like an id, is matched against the `name` in each socket's
   `session_info/<id>/session-metadata.kdl` (a regular file of the current user, no symlink, first

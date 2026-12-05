@@ -99,6 +99,9 @@ type zellijPaneInfo struct {
 	Y       int `json:"pane_y"`
 	Rows    int `json:"pane_rows"`
 	Columns int `json:"pane_columns"`
+	// TerminalCommand is the command a command pane was opened with
+	// (`zellij run`), null for a shell.
+	TerminalCommand string `json:"terminal_command"`
 }
 
 type zellijRead struct {

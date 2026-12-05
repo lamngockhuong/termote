@@ -326,7 +326,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/mux_zellij_layout.go`                     | Zellij pane layout: split (hidden client), zoom, move, resize  |
 | `server/zellij_client.go`                         | Termote's Zellij clients: placed on a pane, input, stream      |
 | `server/zellij_view.go`                           | Zellij view-only stream: `subscribe` renders, size frames      |
-| `server/zellij_pane_pid*.go`                      | A pane's shell: socket owner (sock_diag / lsof), PANE_ID       |
+| `server/zellij_pane_pid*.go`                      | A pane's shell: socket owner, PANE_ID or spawn order (macOS)   |
 | `server/hc_frame.go`, `server/hc_conn.go`         | herdr-core: frames, typed RPC allowlist, channels, events      |
 | `server/hc_autostart.go`, `server/hc_os_*.go`     | `hc connect` client, core-running check, autostart policy      |
 | `server/mux_hc.go`                                | hc backend: follows events, reads herdr-app's document         |

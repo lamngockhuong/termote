@@ -89,14 +89,8 @@ func TestZellijTaskShellListFails(t *testing.T) {
 // A real Zellij: a task tab opens at the directory, its shell is found and
 // reads idle, a typed line runs with its exit status, C-c reaches it.
 func TestZellijRealTaskTab(t *testing.T) {
-	t.Setenv("SHELL", "/bin/bash")
-	if _, err := os.Stat("/bin/bash"); err != nil {
-		t.Skip("needs bash")
-	}
+	shell := useDefaultShell(t)
 	m := realZellij(t)
-	if !shellEnvReadable(t, "/bin/bash") {
-		t.Skip("/bin/bash hides its environment: a pane's shell cannot be found")
-	}
 	ctx := t.Context()
 	snap, err := m.Snapshot(ctx)
 	if err != nil {
@@ -119,8 +113,8 @@ func TestZellijRealTaskTab(t *testing.T) {
 	}
 	shortStart(t)
 	agentStartIdleWait = 5 * time.Second
-	if shell, _, err := waitTaskShell(ctx, m, tab.Target, true); err != nil || shell != "bash" {
-		t.Fatalf("shell = %q %v", shell, err)
+	if got, _, err := waitTaskShell(ctx, m, tab.Target, true); err != nil || got != filepath.Base(shell) {
+		t.Fatalf("shell = %q %v, want %s", got, err, shell)
 	}
 	nonce := "0123456789abcdef"
 	if err := m.TypeLine(ctx, tab.Target, buildTaskLine(shellPOSIX, "eval 'echo hi; (exit 4)'", nonce)); err != nil {

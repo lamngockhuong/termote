@@ -1,12 +1,14 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"io/fs"
 	"log"
 	"os"
 	"path/filepath"
 	"runtime"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -19,6 +21,13 @@ import (
 // pane's ZELLIJ_SESSION_NAME: both keep the old name after a rename), and
 // the shell is the one child of that server whose environment has exactly
 // ZELLIJ_PANE_ID=<N>. Anything ambiguous is not found.
+//
+// macOS 27 hides the environment of Apple's own programs (/bin/zsh, the
+// default shell, and /bin/bash) from every other process of the same user,
+// and Zellij puts nothing else of the pane on the
+// process: no argv, no title, no pid in its CLI. There the shells are
+// matched to the panes by spawn order (zellijMatchByOrder), only where that
+// order is proven and every pair is checked against what Zellij says of it.
 //
 // Zellij 0.45 names a session's socket after the session (a rename renames
 // the file). Zellij 0.46 names it after a random 12-hex session id and
@@ -251,17 +260,18 @@ func parseKDLString(s string) (string, bool) {
 }
 
 // zellijPaneShell returns the pid of terminal_n's shell in session.
-func zellijPaneShell(session string, n int, fresh bool) (int, bool) {
+func zellijPaneShell(ctx context.Context, session string, n int, fresh bool) (int, bool) {
 	children, err := procChildrenFunc()
 	if err != nil {
 		return 0, false
 	}
-	return zellijPaneShellIn(session, n, fresh, children)
+	return zellijPaneShellIn(ctx, session, n, fresh, children)
 }
 
 // zellijPaneShellIn is zellijPaneShell with a process table shared by the
-// panes of one snapshot.
-func zellijPaneShellIn(session string, n int, fresh bool, children func(int) []int) (int, bool) {
+// panes of one snapshot. A shell no environment names is looked up by spawn
+// order where environments can be hidden (zellijPaneOrderLookup).
+func zellijPaneShellIn(ctx context.Context, session string, n int, fresh bool, children func(int) []int) (int, bool) {
 	server, ok := zellijServerPID(session, fresh)
 	if !ok {
 		return 0, false
@@ -278,7 +288,168 @@ func zellijPaneShellIn(session string, n int, fresh bool, children func(int) []i
 		}
 		found = c
 	}
+	if found == 0 && zellijPaneOrderLookup {
+		return zellijPaneShellByOrder(ctx, session, server, n, fresh)
+	}
 	return found, found != 0
+}
+
+// zellijChild is one child of a Zellij server, as the order lookup reads it.
+type zellijChild struct {
+	pid int
+	// start is when it was forked, in microseconds.
+	start int64
+	// leader: a live session leader on a terminal of its own, as every
+	// pane's process starts (Zellij runs login_tty in it). A command a
+	// plugin runs has no terminal.
+	leader bool
+	cwd    string
+}
+
+// zellijPaneOrders caches a session's shells by spawn order, keyed by
+// session and server pid.
+var zellijPaneOrders = newTTLCache[map[int]int](zellijServerTTL)
+
+var errZellijOrder = errors.New("zellij panes not matched by spawn order")
+
+// zellijPaneShellByOrder returns terminal_n's shell from zellijShellsByOrder,
+// cached for zellijServerTTL unless fresh.
+func zellijPaneShellByOrder(ctx context.Context, session string, server, n int, fresh bool) (int, bool) {
+	var shells map[int]int
+	var err error
+	if fresh {
+		shells, err = zellijShellsByOrder(ctx, session, server)
+	} else {
+		// Cached for every caller: not bound to this caller's context.
+		shells, err = zellijPaneOrders.do(session+"\x00"+strconv.Itoa(server), func() (map[int]int, error) {
+			ctx, cancel := context.WithTimeout(context.Background(), muxTimeout)
+			defer cancel()
+			return zellijShellsByOrder(ctx, session, server)
+		})
+	}
+	if err != nil {
+		return 0, false
+	}
+	pid, ok := shells[n]
+	return pid, ok
+}
+
+// zellijOrderVerified reports whether Zellij v spawns panes as
+// zellijMatchByOrder relies on: read in the source of 0.45.1 and 0.46.1.
+func zellijOrderVerified(v [3]int) bool {
+	return v[0] == 0 && (v[1] == 45 || v[1] == 46)
+}
+
+// zellijShellsByOrder lists session's panes, reads its server's children,
+// and lists the panes again, then matches them (zellijMatchByOrder).
+func zellijShellsByOrder(ctx context.Context, session string, server int) (map[int]int, error) {
+	if v, err := zellijCheckVersion(ctx); err != nil || !zellijOrderVerified(v) {
+		return nil, errZellijOrder
+	}
+	before, err := zellijPanes(ctx, session)
+	if err != nil {
+		return nil, err
+	}
+	kids, err := zellijServerChildren(server)
+	if err != nil {
+		return nil, err
+	}
+	after, err := zellijPanes(ctx, session)
+	if err != nil {
+		return nil, err
+	}
+	return zellijMatchByOrder(before, after, kids, procEnviron)
+}
+
+// zellijMatchByOrder matches a session's running terminal panes to its
+// server's children by spawn order, or fails. Zellij (0.45, 0.46) gives a
+// terminal the next id of a counter that never goes back and forks its
+// process in the same call, one spawn at a time on its pty thread: of two
+// panes alive together, the higher id was forked later. Only a command pane
+// breaks that (one started held gets its id first and its process when run;
+// a rerun forks again under the old id), so a running command pane fails
+// the session. Every other doubt fails it too:
+//   - the panes differ between the listing before the process read and the
+//     one after (ids are never reused, so one opened and one closed between
+//     the two listings still differ);
+//   - the server's live session leaders on a terminal are not exactly one per
+//     running pane (a process that died before Zellij noticed, a pane not
+//     listed), or two were forked in the same microsecond;
+//   - a pair's directories differ (Zellij reads pane_cwd from the pane's own
+//     process: a wrong pair, or a cd between the reads), or a process whose
+//     environment can be read names another pane.
+func zellijMatchByOrder(before, after []zellijPaneInfo, kids []zellijChild, environ func(int) ([]string, bool)) (map[int]int, error) {
+	terms := func(panes []zellijPaneInfo) map[int]zellijPaneInfo {
+		m := map[int]zellijPaneInfo{}
+		for _, p := range panes {
+			if !p.IsPlugin {
+				m[p.ID] = p
+			}
+		}
+		return m
+	}
+	was, now := terms(before), terms(after)
+	if len(was) != len(now) {
+		return nil, errZellijOrder
+	}
+	var live []zellijPaneInfo
+	for id, p := range was {
+		q, ok := now[id]
+		if !ok || q.Exited != p.Exited || q.TerminalCommand != p.TerminalCommand {
+			return nil, errZellijOrder
+		}
+		if p.Exited {
+			continue
+		}
+		if p.TerminalCommand != "" {
+			return nil, errZellijOrder
+		}
+		live = append(live, p)
+	}
+	var leaders []zellijChild
+	for _, k := range kids {
+		if k.leader {
+			leaders = append(leaders, k)
+		}
+	}
+	if len(leaders) != len(live) {
+		return nil, errZellijOrder
+	}
+	sort.Slice(live, func(i, j int) bool { return live[i].ID < live[j].ID })
+	sort.Slice(leaders, func(i, j int) bool { return leaders[i].start < leaders[j].start })
+	shells := make(map[int]int, len(live))
+	for i, p := range live {
+		k := leaders[i]
+		if i > 0 && k.start == leaders[i-1].start {
+			return nil, errZellijOrder
+		}
+		if p.Cwd == "" || k.cwd != p.Cwd {
+			return nil, errZellijOrder
+		}
+		if env, ok := environ(k.pid); ok {
+			if id := zellijEnvValue(env, "ZELLIJ_PANE_ID"); id != "" && id != strconv.Itoa(p.ID) {
+				return nil, errZellijOrder
+			}
+		}
+		shells[p.ID] = k.pid
+	}
+	return shells, nil
+}
+
+// parseLsofCwds reads `lsof -d cwd -Fpn` output: each pid's working
+// directory.
+func parseLsofCwds(out string) map[int]string {
+	cwds := map[int]string{}
+	pid := 0
+	for _, line := range strings.Split(out, "\n") {
+		switch {
+		case strings.HasPrefix(line, "p"):
+			pid, _ = strconv.Atoi(line[1:])
+		case strings.HasPrefix(line, "n") && pid > 0:
+			cwds[pid] = line[1:]
+		}
+	}
+	return cwds
 }
 
 // zellijEnvValue returns key's value when env sets it exactly once.

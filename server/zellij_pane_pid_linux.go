@@ -23,6 +23,12 @@ const (
 // procEnviron is pid's environment.
 func procEnviron(pid int) ([]string, bool) { return procNULFields(pid, "environ") }
 
+// zellijPaneOrderLookup: Linux shows every process's environment to its
+// user, so a pane's shell is only ever found by its ZELLIJ_PANE_ID.
+const zellijPaneOrderLookup = false
+
+func zellijServerChildren(int) ([]zellijChild, error) { return nil, errZellijServerNotFound }
+
 // zellijSocketOwner finds the process listening on the socket file at path:
 // the kernel names the listening socket bound to that file (its inode, which
 // a rename keeps), and the one zellij server of this user holding it is the

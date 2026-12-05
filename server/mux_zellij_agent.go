@@ -28,7 +28,7 @@ func (m *zellijMux) fillAgents(ctx context.Context, groups []Group, panes []zell
 		return
 	}
 	for _, p := range panes {
-		pid, ok := zellijPaneShellIn(p.session, p.n, false, children)
+		pid, ok := zellijPaneShellIn(ctx, p.session, p.n, false, children)
 		if !ok {
 			continue
 		}
@@ -86,7 +86,7 @@ func (m *zellijMux) agentSession(ctx context.Context, paneID string, fresh bool)
 	if err != nil {
 		return AgentSession{}, false, err
 	}
-	pid, ok := zellijPaneShell(session, n, fresh)
+	pid, ok := zellijPaneShell(ctx, session, n, fresh)
 	if !ok {
 		return AgentSession{}, false, nil
 	}
