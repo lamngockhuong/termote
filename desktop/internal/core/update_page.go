@@ -2,7 +2,6 @@ package core
 
 import (
 	"context"
-	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"html"
@@ -290,13 +289,7 @@ func updatePage(st UpdateStatus, old bool) string {
 
 // takeAppOldKey reports whether key is the app-old page's current one, and
 // uses it up.
-func (p *Proxy) takeAppOldKey(key string) bool {
-	cur := p.appOldKey.Load()
-	if cur == nil || len(key) != len(*cur) || subtle.ConstantTimeCompare([]byte(key), []byte(*cur)) != 1 {
-		return false
-	}
-	return p.appOldKey.CompareAndSwap(cur, nil)
-}
+func (p *Proxy) takeAppOldKey(key string) bool { return takeKey(&p.appOldKey, key) }
 
 // appOldPage tells that the app's page and Termote on target speak two
 // versions of the API: the app is older, or Termote is (termoteOlder).

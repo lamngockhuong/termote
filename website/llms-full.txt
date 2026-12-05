@@ -732,7 +732,19 @@ After you log out or revoke the device, the app does not pair again on its own: 
 
 A Termote older than 2.38.0 cannot serve the app: the app names its version and offers **Update Termote**, which updates it after you agree in a dialog (from 1.10.0; an older one shows the installer line). **Cancel** leaves you where you were. The commands are shown too: `termote update`, or `brew upgrade termote && termote restart` for a Homebrew install.
 
-The app finds `termote` on your `PATH`, then where the installer or Homebrew puts it. To use another binary, set `TERMOTE_DESKTOP_TERMOTE` to its path before starting the app. If the server is not running, the app shows how to start it and tries again.
+The app finds `termote` on your `PATH`, then where the installer or Homebrew puts it. To use another binary, set `TERMOTE_DESKTOP_TERMOTE` to its path before starting the app. If the server is not running, the app offers **Start Termote** (see [Starting and stopping the server](#starting-and-stopping-the-server)), shows the command too, and tries again.
+
+## Starting and stopping the server
+
+[Section titled “Starting and stopping the server”](#starting-and-stopping-the-server)
+
+**Settings → Termote on this computer** (only in the app) shows whether the server runs, its version, its terminal backend and whether its web port is on, with **Start**, **Restart** and **Stop**. The app runs the target’s own `termote` for each, as you would in a terminal. **Restart** and **Stop** ask first in a dialog: every browser, phone and window connected to that server loses its terminals for a moment (Stop: until it starts again). The programs running in the terminals keep running. After a stop the window shows the page with **Start Termote**.
+
+**Start** runs `termote restart` when the server’s service is already set up, and `termote start --web=false` the first time (or `termote start`, keeping your saved options). Before that first start the app reads the `PATH` of your own shell once (`bash`, `zsh`, `fish`, `dash`, `ksh` or `sh`, as an interactive login shell), so the terminals find the tools you installed (`nvm`, Homebrew, `~/.cargo/bin`). When it cannot read it, the app says so: run `termote stop`, then `termote start` in a terminal to start with your own `PATH`.
+
+The page shown when the server is not running has a **Start Termote** button: the app asks in a dialog, then shows the start’s progress, or what Termote said when it did not start.
+
+One change runs at a time on a target: while Web access, an update or a start is in progress, the others wait (Settings says so). `termote start`, `stop` and `restart` also refuse while `termote update` runs, in a terminal or from the app.
 
 ## The Termote menu
 

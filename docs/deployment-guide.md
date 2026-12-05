@@ -390,8 +390,8 @@ under its address. `--cloudflare` is refused with
 the way the proxy does).
 
 `start`, `container up`, `status` and `panel` check from outside whether Cloudflare Access is in
-front of the hostname (`status --json`: `cloudflareAccess` is `on`, `off` or `unknown`) and
-warn when it is not: without Access anyone on the Internet reaches the sign-in page. Turn
+front of the hostname (`status --json`: `cloudflareAccess` is `on`, `off` or `unknown`; `status
+--no-probe` skips that check, as the desktop app does, and leaves it `""`) and warn when it is not: without Access anyone on the Internet reaches the sign-in page. Turn
 Access on for the hostname. Other proxies: `--proxy-client-header X-Forwarded-For` for ngrok
 (Termote takes the last entry); Dev Tunnels hides the client's address, so use a private tunnel
 there instead. Step by step: [Cloudflare Tunnel](https://termote.ohnice.app/installation/cloudflare/).
@@ -633,6 +633,7 @@ make health
 # Or manually:
 termote status
 termote status --json   # one JSON object for scripts (no password); exit 1 when not running
+                        # ("configured": start saved options here)
 curl http://127.0.0.1:7680/api/mux/health
 curl http://127.0.0.1:7680/api/mux/system   # host stats: CPU, load, memory, swap, disks, battery
 ```

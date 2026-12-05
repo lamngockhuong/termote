@@ -96,6 +96,9 @@ type statusReport struct {
 	CloudflareAccess string     `json:"cloudflareAccess"`
 	URLs             accessURLs `json:"urls"`
 	Supervisor       string     `json:"supervisor"`
+	// Configured: start saved its options here (the config file exists),
+	// so a start with no flag keeps them.
+	Configured bool `json:"configured"`
 	// Via is how the CLI reached the server: "socket" (the local socket,
 	// no password sent) or "tcp"; "" when nothing answered.
 	Via string `json:"via,omitempty"`
@@ -109,6 +112,7 @@ func (c *cli) statusReport(saved *savedConfig, port int) statusReport {
 	r := statusReport{Port: port, Auth: true, Web: !saved.webOffOn(port, c.defaultPort()), URLs: c.accessURLs(saved, port)}
 	if saved != nil {
 		pass = saved.passwordFor(port)
+		r.Configured = true
 		r.LAN, r.Auth, r.Tailscale, r.Cloudflare = saved.LAN, !saved.NoAuth, saved.Tailscale, saved.Cloudflare
 	}
 	h, code, via := c.fetchHealthVia(port, saved.authUser(), pass)
@@ -234,13 +238,17 @@ func formatGB(b uint64, unit bool) string {
 	return s
 }
 
-func (c *cli) printStatusJSON(port int) error {
+// printStatusJSON prints the report; probe: Cloudflare Access is probed
+// (up to cloudflare.go's timeout over the network), which --no-probe skips
+// (the desktop app reads the status often and needs no answer from the
+// Internet), leaving cloudflareAccess "".
+func (c *cli) printStatusJSON(port int, probe bool) error {
 	saved, _ := c.loadConfig()
 	if port == 0 {
 		port = c.savedPort(saved)
 	}
 	r := c.statusReport(saved, port)
-	if r.Cloudflare != "" {
+	if r.Cloudflare != "" && probe {
 		r.CloudflareAccess = string(cloudflareProbe(context.Background(), r.Cloudflare).State)
 	}
 	enc := json.NewEncoder(c.out)

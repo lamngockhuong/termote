@@ -20,6 +20,15 @@ const notify = vi.hoisted(() => ({
   requestNotify: vi.fn(() => Promise.resolve('granted')),
 }))
 vi.mock('../utils/notify-permission', () => notify)
+const desktop = vi.hoisted(() => ({ isDesktop: vi.fn(() => false) }))
+vi.mock('../utils/desktop', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../utils/desktop')>()),
+  isDesktop: desktop.isDesktop,
+}))
+// The Server group's own behaviour is tested in server-section.test.tsx.
+vi.mock('./server-section', () => ({
+  ServerSection: () => <div data-testid="server-section" />,
+}))
 
 // The Updates group's own behaviour is tested in updates-section.test.tsx.
 vi.mock('./updates-section', () => ({
@@ -873,6 +882,21 @@ describe('SettingsModal', () => {
     fireEvent.click(within(section).getByRole('button', { name: 'Reload' }))
     expect(onReload).toHaveBeenCalled()
     expect(screen.getByRole('button', { name: 'Updates' })).toBeInTheDocument()
+  })
+
+  it('shows the Server group only in the desktop app', () => {
+    renderModal()
+    expect(screen.queryByTestId('server-section')).not.toBeInTheDocument()
+    cleanup()
+    desktop.isDesktop.mockReturnValue(true)
+    try {
+      renderModal()
+      expect(
+        screen.getByRole('button', { name: 'Termote on this computer' }),
+      ).toBeInTheDocument()
+    } finally {
+      desktop.isDesktop.mockReturnValue(false)
+    }
   })
 
   it('opens at the group it is given, picked in the rail', () => {

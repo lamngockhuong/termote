@@ -100,6 +100,11 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `desktop/internal/core/windows.go`                | Desktop: window and title routes, link grammar, title filter   |
 | `desktop/internal/core/runtime_filter.go`         | Desktop: the Wails runtime calls the page may make             |
 | `desktop/internal/core/proxy.go`                  | Desktop: token and Origin checks, `/api/*` to the server       |
+| `desktop/internal/core/opgate.go`                 | Desktop: one change per target (web, update, server)           |
+| `desktop/internal/core/server_control.go`         | Desktop: Start, Stop, Restart through the target's CLI         |
+| `desktop/internal/core/server_page.go`            | Desktop: `/desktop/server*` routes, offline Start, its page    |
+| `desktop/internal/core/userpath.go`               | Desktop: the user's shell PATH read before the first start     |
+| `pwa/src/components/server-section.tsx`           | Settings > Termote on this computer (desktop app only)         |
 | `desktop/internal/core/transport.go`              | Desktop: the `termote desktop-link` process and its yamux      |
 | `desktop/internal/core/streams.go`                | Desktop: the terminal over Wails Streams                       |
 | `scripts/package-desktop.sh`                      | Desktop: build and package one platform as a release ships it  |

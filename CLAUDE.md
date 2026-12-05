@@ -171,7 +171,7 @@ from a checkout):
 start [options]      Save the options, register the service and start it
 stop                 Stop the server (it starts again at the next login)
 restart [--web]      Stop and start with the saved options; --web[=false] turns the port on or off
-status [--json]      Show what the running server reports (alias: health)
+status [--json]      Show what the running server reports (alias: health; --no-probe skips the Cloudflare Access check)
 url [options]        Print the link to open, or a deep link to one session
 panel                Status, links and a QR code, with keys to open, copy, start, stop
 container <cmd>      Run the server in a container: up, down, logs [-f], status

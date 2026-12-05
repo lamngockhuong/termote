@@ -147,6 +147,9 @@ type Updater struct {
 	Homebrew func(t Target) ([][]string, bool)
 	// Done runs once a run ended, ok when it updated.
 	Done func(t Target, ok bool)
+	// Gate keeps a run apart from the target's other operations (nil: no
+	// gate); a run holds it from Begin to its end.
+	Gate *OpGate
 	now  func() time.Time
 
 	mu        sync.Mutex
@@ -174,7 +177,27 @@ func NewUpdater(spawn Spawner, run Runner) *Updater {
 
 // Begin marks t's update as waiting for the user's answer. It refuses while
 // one is asked or running for t, and within updateGap of the last Begin.
+// It refuses as well while another kind of operation holds t in u.Gate.
 func (u *Updater) Begin(t Target, from string) bool {
+	var hold *OpHold
+	if u.Gate != nil {
+		h, err := u.Gate.Hold(t.ID, OpUpdate, 0)
+		if err != nil {
+			return false
+		}
+		hold = h
+	}
+	if !u.begin(t, from) {
+		hold.Release()
+		return false
+	}
+	// Held as long as the run is asked or running (Busy), outside u.mu:
+	// the gate calls Busy with its own lock held.
+	hold.While(func() bool { return u.Busy(t) })
+	return true
+}
+
+func (u *Updater) begin(t Target, from string) bool {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	now := u.now()

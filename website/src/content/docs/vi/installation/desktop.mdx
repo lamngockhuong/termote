@@ -137,8 +137,32 @@ bộ cài). Bấm **Cancel** thì bạn vẫn ở nguyên trang đang xem. Các 
 bằng Homebrew.
 
 Ứng dụng tìm `termote` trên `PATH`, sau đó ở chỗ bộ cài hoặc Homebrew đặt nó. Muốn dùng một tệp chạy khác, đặt
-đường dẫn của nó vào `TERMOTE_DESKTOP_TERMOTE` trước khi mở ứng dụng. Khi server chưa chạy, ứng dụng chỉ
-cách khởi động nó rồi thử lại.
+đường dẫn của nó vào `TERMOTE_DESKTOP_TERMOTE` trước khi mở ứng dụng. Khi server chưa chạy, ứng dụng có nút
+**Start Termote** (xem [Khởi động và dừng server](#khởi-động-và-dừng-server)), kèm cả lệnh để gõ tay, rồi thử
+lại.
+
+## Khởi động và dừng server
+
+**Settings → Termote trên máy này** (chỉ có trong ứng dụng) cho biết server có đang chạy không, phiên bản, backend
+terminal và cổng web đang bật hay tắt, kèm ba nút **Khởi động**, **Khởi động lại** và **Dừng**. Mỗi nút chạy chính
+lệnh `termote` của target, như khi bạn gõ trong terminal. **Khởi động lại** và **Dừng** hỏi lại bằng một hộp thoại
+trước, vì mọi trình duyệt, điện thoại và cửa sổ đang kết nối tới server đó sẽ mất terminal trong giây lát (với
+Dừng thì tới khi server chạy lại). Các chương trình đang chạy trong terminal vẫn chạy tiếp. Sau khi dừng, cửa sổ
+chuyển sang trang có nút **Start Termote**.
+
+Nút **Khởi động** chạy `termote restart` khi service của server đã được cài, còn lần đầu thì chạy
+`termote start --web=false` (hoặc `termote start` để giữ các tuỳ chọn bạn đã lưu). Trước lần khởi động đầu tiên
+đó, ứng dụng đọc `PATH` từ shell của bạn một lần (`bash`, `zsh`, `fish`, `dash`, `ksh` hoặc `sh`, chạy như shell
+đăng nhập có tương tác), để terminal tìm thấy các công cụ bạn đã cài (`nvm`, Homebrew, `~/.cargo/bin`). Nếu không đọc được, ứng
+dụng sẽ báo: khi đó hãy chạy `termote stop` rồi `termote start` trong terminal để server dùng đúng `PATH` của
+bạn.
+
+Trang hiện ra khi server chưa chạy có nút **Start Termote**: ứng dụng hỏi bằng hộp thoại, sau đó hiện tiến trình
+khởi động, hoặc nguyên văn lời Termote báo nếu không khởi động được.
+
+Mỗi target chỉ chạy một thay đổi một lúc: khi Web access, một lần cập nhật hay một lần khởi động đang chạy, các
+thao tác khác phải chờ (Settings sẽ báo). `termote start`, `stop` và `restart` cũng từ chối chạy khi
+`termote update` đang chạy, dù từ terminal hay từ ứng dụng.
 
 ## Menu Termote
 

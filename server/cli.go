@@ -499,7 +499,8 @@ Commands:
   start [options]      Save the options, register the service and start it
   stop                 Stop the server (it starts again at the next login)
   restart [--web]      Stop and start with the saved options; --web[=false] turns the port on or off
-  status [--json]      Show what the running server reports (alias: health)
+  status [--json]      Show what the running server reports (alias: health);
+                       --no-probe skips the Cloudflare Access check
   url [options]        Print the link to open, or to one session (see below)
   panel                Status, links and a QR code; keys open, copy, start, stop, restart
   pair [options]       Make a code that signs a new device in without the password

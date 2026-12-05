@@ -44,9 +44,11 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   (no script, no frame); `/desktop/retry` starts the target's process at most once every 2 s,
   `/desktop/update?start=1` only asks for the app's update, and `/desktop/update?check=1` (reads the server's
   version again) and `GET /desktop/app-old?start=app&key=<k>` (asks to update the app itself) share the retry's 2 s
-  (see Desktop update and Desktop self-update). Every other `/desktop/*`
-  route (`save`, `signin`, `prefs`, `badge`, `update-check`, `POST /desktop/update`, `window`, `window/main`,
-  `title`) needs the token and the same Origin checks as `/api/*`. Every other path is the embedded PWA; a path without an extension (`/login`,
+  (see Desktop update and Desktop self-update). `GET`/`HEAD /desktop/server` takes no token either: the
+  progress page of a server action, and with `?start=1&key=<k>` only the offline page's Start, which asks
+  the app (see Desktop server control). Every other `/desktop/*`
+  route (`save`, `signin`, `prefs`, `badge`, `update-check`, `POST /desktop/update`, `server-status`,
+  `POST /desktop/server`, `window`, `window/main`, `title`) needs the token and the same Origin checks as `/api/*`. Every other path is the embedded PWA; a path without an extension (`/login`,
   `/pair`) gets `index.html`, where the PWA shows its own sign-in screen. No Wails service is bound (the
   notification and dock services are started by hand): the page reaches Go only through these routes, Streams, and the clipboard and browser-open calls, which the
   runtime filter above now holds it to.
@@ -195,17 +197,55 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   `status --json`, `restart --web`/`--web=false`, `pair --json --role full --name <name> --expires
   never` (on 2.38.x the same without `--json`; once more with plain `Desktop` when the CLI refuses the
   computer's name; see Desktop device cookie), `update --check --json`,
-  `update`, and for a Homebrew install `brew upgrade termote` then `termote restart` (Desktop update) only (never `start`, which would
-  register the service again with the app's environment: a login shell or `wsl.exe` lacks the user's PATH),
-  without a console window; a server without `restart --web` gets a message to update Termote; a refusal of
+  `update`, and for a Homebrew install `brew upgrade termote` then `termote restart` (Desktop update),
+  `status --json --no-probe` (again without `--no-probe` when a CLI before it refuses the flag while
+  parsing), `stop`, `restart`, and `start` or `start --web=false` (Desktop server control) only, without a
+  console window. `start` runs only when status names no service, with the PATH read from the user's own
+  shell: once a service is registered every change goes through `restart`, so the service keeps the
+  environment it was registered with (a login shell or `wsl.exe` lacks the user's PATH); a server without `restart --web` gets a message to update Termote; a refusal of
   the CLI changes nothing and is shown as the CLI wrote it. A Termote older than 2.38.0 prints its help on
   stdout before refusing `desktop-link`: the link reads the first stdout line, and `Termote vX.Y.Z -` below
   2.38.0 makes the offline page name it as too old with its version (the process reads to its end and exits
   on its own; after 3 s it is killed and the pipe closed), telling `termote update` (and
   `brew upgrade termote && termote restart`), or below 1.10.0, whose `update` checks no signature, the
   installer; every value in the page is HTML-escaped. The app never opens a listening socket of its own.
+- **Desktop server control** (`desktop/internal/core/opgate.go`, `server_control.go`, `server_page.go`,
+  `userpath.go`, `desktop/server.go`, `desktop/main.go`, `pwa/src/utils/desktop-server.ts`,
+  `pwa/src/components/server-section.tsx`): each target has one operation gate (`OpGate`) shared by the web
+  access toggle, the Updater and the update of the app, and server actions: one kind holds a target at a
+  time (holds of one kind may overlap, each kind keeping its own one-at-a-time rule), a second kind is
+  refused with `ErrBusy` (`{"code":"busy"}`, 409) before anything is asked or run. A hold that waits on a
+  native dialog ends after 10 min unanswered; after Yes it holds until the action ended. The CLI keeps the
+  same rule across processes (`update.lock`, Update check and lock in [release.md](release.md)), and its
+  refusal is shown as written. `GET /desktop/server-status` and `POST /desktop/server` need the token and
+  the Origin checks of `/api/*`; the POST body is JSON of at most 1 KB naming `action` `start`, `stop` or
+  `restart`, any other value 400 `bad_action`: the page names a verb, never an argument, so nothing of the
+  page reaches an argv. Stop and restart ask first in a native dialog a page cannot click (every device
+  connected loses its terminals); start from Settings runs at once, and does nothing when status already
+  reads a healthy server. Start runs `restart` when status names a service, else `start` (keeping the saved
+  options when `configured`) or `start --web=false`; restart's "not set up yet" moves on to `start`. Before
+  `start` the app reads the user's PATH once: the login shell (`$SHELL`; on macOS without it `dscl . -read
+  /Users/<user> UserShell`, the name holding no `/`; in WSL `getent passwd`) only when it is a clean absolute
+  path named `sh`, `bash`, `zsh`, `fish`, `dash` or `ksh`, run as `-ilc` with a fixed command that prints
+  `printenv PATH` between two marks, else `/bin/sh -lc`; 10 s each, its output kept to 1 MB, the line taken
+  only bounded (16 KB), without a control character and with an absolute dir. `start` then runs with that
+  PATH and without any `TERMOTE_*` (this computer), or inside WSL through `wsl.exe -d <distro> --exec
+  /bin/sh -lc 'p=$(command -v "$0") || exit 127; PATH=$1; export PATH; shift; exec "$p" "$@"' termote
+  <PATH> start ...`, the PATH an argument, never parsed as code. Without the user's own PATH the page says
+  the terminals may miss tools and how to start by hand. Nothing started, stopped or restarted is ever
+  killed: the CLI bounds its own waits, the page leaving does not cancel it. The answer is the CLI's first
+  line (300 runes), `server_failed` (502). `GET /desktop/server?start=1&key=<k>` (no token: the offline
+  page's Start, a link) is taken only on GET while the offline page tells the target is not running (not
+  `Missing`, not `Old`, not reached), with the one-time 128-bit key of the offline page Go served last
+  (compared in constant time, used up, cleared by any page of another state), at most once per 2 s; it only
+  asks the app, which asks in the native dialog and starts after Yes, then the window goes to
+  `/desktop/server`, after No back to `/desktop/offline` (both through `writeGoTo`). `GET /desktop/server`
+  is the progress page of the target's last action under `pagePolicy`, the target's label and the CLI's
+  output HTML-escaped. Each target runs one status read at a time, its answer kept 2 s. The action is bound
+  to the target it started on: once the user picked another target, the refresh and navigation after it
+  are skipped. The Settings section exists only in the desktop build (`isDesktop()`).
 - **Desktop update** (`desktop/internal/core/release.go`, `updater.go`, `update_page.go`,
-  `version_watch.go`, `desktop/main.go`, `pwa/src/hooks/use-update-check.ts`,
+  `version_watch.go`, `opgate.go`, `desktop/main.go`, `pwa/src/hooks/use-update-check.ts`,
   `pwa/src/utils/desktop-update.ts`): which release is newest the app never asks GitHub (its own update
   downloads from fixed release addresses only, see Desktop self-update): `GET /desktop/update-check` (token) runs
   the target's `termote update --check --json` (60 s; stdout kept to 1 MB while read, refused over 16 KB), at most once an hour per
@@ -224,7 +264,9 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   can update itself the same request asks in the dialog of Desktop self-update instead, and the answer adds
   `choice` and `serverStep` (`task`: the page runs the task, `updater`: the app runs `termote update`,
   `none`: only the app updates); a body names nothing that runs, only which of the user's choices the page
-  can carry out. Either only
+  can carry out. The Updater holds the target in the operation gate (Desktop server control) from its
+  `Begin` until its run ended, and the update of the app holds it while it is asked or runs; while web
+  access or a server action holds the target, `Begin` refuses (409). Either only
   asks: nothing runs before Yes in a native dialog a page cannot click; a pending dialog counts as a run
   (one per target, compare-and-swap) for 10 min at most (a dialog never shown must not block the target),
   starts are at least 2 s apart. Both answer only once the user did (`Updater.Answered`, bounded by those

@@ -35,7 +35,10 @@ import (
 //     the update's progress: GET only, and they take nothing but the
 //     update's start from the old-termote page, the app's own from the
 //     app-old page (?start=app) and the progress page's "Check again"
-//     (update_page.go).
+//     (update_page.go). GET /desktop/server is the progress page of
+//     starting, stopping or restarting the target's server, and takes
+//     nothing but the offline page's Start (?start=1 with its one-time
+//     key, server_page.go).
 //   - /wails/*: Wails' runtime and Streams, refused to a page of another
 //     origin (the Mermaid sandbox frame's is "null"); /wails/runtime only for
 //     the calls the PWA makes (runtime_filter.go).
@@ -99,6 +102,23 @@ type Proxy struct {
 	// link: only the page Go served last can start it, not a link any
 	// content of the window loads (an image).
 	appOldKey atomic.Pointer[string]
+	// serverKey is the offline page's "Start Termote" link's, likewise;
+	// lastServerStart is when that link was last taken.
+	serverKey       atomic.Pointer[string]
+	lastServerStart atomic.Int64
+	// ServerInfo reads the current target's status (server_page.go); nil
+	// answers the server routes 503.
+	ServerInfo func(ctx context.Context) (ServerInfo, error)
+	// ServerAction starts, stops or restarts the current target's server
+	// for the page, asking the user first where it must, and answers once
+	// it ended.
+	ServerAction func(ctx context.Context, action string) (ServerAnswer, error)
+	// StartServer asks the user, in a native dialog, to start the current
+	// target's server (the offline page's button): true once they said yes
+	// and it started (it runs on, ServerOp tells how it goes).
+	StartServer func(ctx context.Context) bool
+	// ServerOp is the current target's last server action.
+	ServerOp func() ServerOpStatus
 	// Releases checks the target for a newer Termote (nil: never).
 	Releases *ReleaseChecker
 	// Updates holds the app's own updates of a target (nil: none).
@@ -243,6 +263,8 @@ func (p *Proxy) Middleware(next http.Handler) http.Handler {
 			p.serveAppOld(w, r)
 		case pth == "/desktop/update" && (r.Method == http.MethodGet || r.Method == http.MethodHead):
 			p.serveUpdatePage(w, r)
+		case pth == "/desktop/server" && (r.Method == http.MethodGet || r.Method == http.MethodHead):
+			p.serveServerPage(w, r)
 		case strings.HasPrefix(pth, "/desktop/"):
 			p.serveOwn(w, r)
 		default:
@@ -296,6 +318,10 @@ func (p *Proxy) serveOwn(w http.ResponseWriter, r *http.Request) {
 		p.serveUpdateCheck(w, r)
 	case "/desktop/update":
 		p.serveUpdateStart(w, r)
+	case "/desktop/server-status":
+		p.serveServerStatus(w, r)
+	case "/desktop/server":
+		p.serveServerAction(w, r)
 	case "/desktop/window":
 		p.serveWindow(w, r)
 	case "/desktop/window/main":
@@ -332,7 +358,9 @@ func isPageRoute(p string) bool {
 // OfflineInfo is what the offline page tells: the target, and why it cannot
 // be reached.
 type OfflineInfo struct {
-	Target  string
+	Target string
+	// Reached: the last check reached the target (no page is offline).
+	Reached bool
 	Missing bool
 	// Old: the target's Termote (Version) predates desktop-link.
 	Old     bool
@@ -358,7 +386,8 @@ func (p *Proxy) servePage(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	writePage(w, offlinePage(p.offlineInfo(), p.StartUpdate != nil))
+	info := p.offlineInfo()
+	writePage(w, offlinePageWith(info, p.StartUpdate != nil, p.startServerButton(info)))
 }
 
 func (p *Proxy) offlineInfo() OfflineInfo {
@@ -388,16 +417,26 @@ func writeGoTo(w http.ResponseWriter, to string) {
 }
 
 // retryDue reports whether Retry may run now, and marks it run.
-func (p *Proxy) retryDue() bool {
+func (p *Proxy) retryDue() bool { return due(&p.lastRetry) }
+
+// due reports whether retryEvery passed since the time last holds (unix
+// nanoseconds), and marks now.
+func due(last *atomic.Int64) bool {
 	now := time.Now().UnixNano()
-	last := p.lastRetry.Load()
-	return now-last >= int64(retryEvery) && p.lastRetry.CompareAndSwap(last, now)
+	prev := last.Load()
+	return now-prev >= int64(retryEvery) && last.CompareAndSwap(prev, now)
 }
 
 // offlinePage tells how to start Termote on the target; canUpdate offers
 // the app's own update to a Termote too old for the app. Everything put in
 // it is escaped.
 func offlinePage(info OfflineInfo, canUpdate bool) string {
+	return offlinePageWith(info, canUpdate, "")
+}
+
+// offlinePageWith is offlinePage with start, the button that starts a
+// Termote not running (startServerButton; "" for none).
+func offlinePageWith(info OfflineInfo, canUpdate bool, start string) string {
 	what := "Termote is not running on " + info.Target + "."
 	switch {
 	case info.Missing:
@@ -424,6 +463,8 @@ func offlinePage(info OfflineInfo, canUpdate bool) string {
 		}
 		b.WriteString(`<pre>termote update</pre>` +
 			`<p>Installed with Homebrew:</p><pre>brew upgrade termote &amp;&amp; termote restart</pre>`)
+	case start != "":
+		b.WriteString(start + `<p>Or start it there (without a web port, the desktop app needs none):</p><pre>termote start --web=false</pre>`)
 	default:
 		b.WriteString(`<p>Start it there (without a web port, the desktop app needs none):</p><pre>termote start --web=false</pre>`)
 	}

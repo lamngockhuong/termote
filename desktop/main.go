@@ -114,6 +114,10 @@ type desktop struct {
 	releases *core.ReleaseChecker
 	updater  *core.Updater
 	watch    *core.VersionWatch
+	// gate keeps each target's operations apart (web access, updates,
+	// server control); servers starts, stops and reads its server.
+	gate    *core.OpGate
+	servers *core.ServerControl
 	// self and installer update the app itself; confirm tells an update
 	// that this new copy came up (nil when it was not started by one), and
 	// handoff runs once the windows closed for the new copy.
@@ -140,7 +144,6 @@ type desktop struct {
 	windowSeq atomic.Uint64
 
 	warnedNotify  atomic.Bool
-	togglingWeb   atomic.Bool
 	notifyStarted chan struct{}
 }
 
@@ -155,6 +158,10 @@ func (d *desktop) run(files fs.FS) {
 		go d.refresh()
 	}
 	d.proxy.Offline = d.offlineInfo
+	d.gate = core.NewOpGate()
+	d.servers = core.NewServerControl()
+	d.proxy.ServerInfo, d.proxy.ServerAction = d.serverInfo, d.serverAction
+	d.proxy.StartServer, d.proxy.ServerOp = d.startServerFromPage, d.serverOp
 	d.proxy.Retry = func(*http.Request) error {
 		err := d.check(context.Background())
 		if err == nil {
@@ -168,6 +175,7 @@ func (d *desktop) run(files fs.FS) {
 	d.updater = core.NewUpdater(core.SpawnCommand, core.RunCommand)
 	d.updater.Confirm = d.confirmBrew
 	d.updater.Done = d.updateDone
+	d.updater.Gate = d.gate
 	d.proxy.Releases, d.proxy.Updates, d.proxy.StartUpdate = d.releases, d.updater, d.startUpdate
 	d.self = core.NewSelfUpdater(appVersion)
 	d.self.Apply = d.applySelf
@@ -344,7 +352,7 @@ func (d *desktop) check(ctx context.Context) error {
 		return errors.New("no target")
 	}
 	err := b.Link.Check(ctx)
-	info := core.OfflineInfo{Target: b.Target.Label}
+	info := core.OfflineInfo{Target: b.Target.Label, Reached: err == nil}
 	var le *core.LinkError
 	if errors.As(err, &le) {
 		info.Missing, info.Old, info.Version, info.Message = le.Missing, le.Old, le.Version, le.Message
@@ -482,9 +490,17 @@ func (d *desktop) startUpdate(ctx context.Context, req core.UpdateRequest) (core
 	if kept && !info.Failed {
 		latest = info.Latest
 	}
-	if !d.self.Begin(t, from, latest) {
+	// The update of the app holds the target while it is asked or runs
+	// (its server part, by the Updater, under the same kind of hold).
+	hold, err := d.gate.Hold(t.ID, core.OpUpdate, 0)
+	if err != nil {
 		return core.UpdateAnswer{}, false
 	}
+	if !d.self.Begin(t, from, latest) {
+		hold.Release()
+		return core.UpdateAnswer{}, false
+	}
+	hold.While(d.self.Busy)
 	id := d.self.Asking()
 	step := core.StepUpdater
 	if req.Task {
@@ -764,13 +780,20 @@ var onMainThread = application.InvokeSync
 // what changes.
 func (d *desktop) toggleWeb() {
 	b := d.current()
-	if b == nil || !d.togglingWeb.CompareAndSwap(false, true) {
+	if b == nil {
+		return
+	}
+	// Held from the question to the end of the change; a dialog left
+	// unanswered lets go after askWait.
+	hold, err := d.gate.Hold(b.Target.ID, core.OpWeb, askWait)
+	if err != nil {
+		d.app.Dialog.Error().SetTitle("Web access").SetMessage(err.Error()).Show()
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	release := func() {
 		cancel()
-		d.togglingWeb.Store(false)
+		hold.Release()
 	}
 	toggle := core.NewWebToggle(b.Target)
 	s, err := toggle.Status(ctx)
@@ -790,6 +813,7 @@ func (d *desktop) toggleWeb() {
 		d.refreshWeb(context.Background())
 	})
 	yes.OnClick(func() {
+		hold.Keep()
 		go func() {
 			defer release()
 			err := toggle.Set(ctx, on)

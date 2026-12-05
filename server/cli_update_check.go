@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 )
@@ -119,6 +120,30 @@ func (c *cli) printUpdateCheck(ans updateCheck, asJSON bool) {
 	default:
 		fmt.Fprintf(c.out, "This install runs v%s, the newest release is v%s.\n", ans.Current, ans.Latest)
 	}
+}
+
+// errUpdateRunning is the refusal of a start, stop or restart while an
+// update holds its lock.
+var errUpdateRunning = errors.New("an update is running; wait for it to finish, then try again")
+
+// holdLifecycleLock takes the update lock for start, stop and restart: none
+// runs while `termote update` switches versions and restarts the service
+// (the desktop app or another terminal), and an update started meanwhile
+// refuses. Without an install root no update can run, so nothing is made
+// and nothing is taken (a checkout, Homebrew). The lock goes with the
+// process.
+func (c *cli) holdLifecycleLock() (func(), error) {
+	if st, err := os.Stat(c.dataDir()); err != nil || !st.IsDir() {
+		return func() {}, nil
+	}
+	unlock, err := lockStateFile(filepath.Join(c.dataDir(), updateLockName), 0)
+	if errors.Is(err, errStateLockTimeout) {
+		return nil, errUpdateRunning
+	}
+	if err != nil {
+		return nil, fmt.Errorf("cannot take the update lock: %w", err)
+	}
+	return unlock, nil
 }
 
 // lockUpdate takes the update lock in the install root, or refuses while

@@ -31,7 +31,7 @@ func TestStatusViaSocket(t *testing.T) {
 	var l headerLog
 	l.serve(t, dir, 7680)
 	tc.stdout.Reset()
-	if err := tc.printStatusJSON(7680); err != nil {
+	if err := tc.printStatusJSON(7680, true); err != nil {
 		t.Fatalf("status --json over the socket: %v", err)
 	}
 	var r statusReport
