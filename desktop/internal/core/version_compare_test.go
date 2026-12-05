@@ -40,6 +40,12 @@ func TestVersionCompare(t *testing.T) {
 
 // The copy stays the server's: its two functions, read from the server's
 // source, are the same text as these.
+func TestFuncBodyCRLF(t *testing.T) {
+	if got := funcBody("x\r\nfunc f() {\r\n\treturn\r\n}\r\n", "func f() {"); got != "\n\treturn" {
+		t.Fatalf("%q", got)
+	}
+}
+
 func TestVersionCompareMatchesServer(t *testing.T) {
 	server, err := os.ReadFile(filepath.Join("..", "..", "..", "server", "cli_update.go"))
 	if err != nil {
@@ -57,8 +63,10 @@ func TestVersionCompareMatchesServer(t *testing.T) {
 }
 
 // funcBody is the text of the function that starts with sig, to its
-// closing brace at the start of a line.
+// closing brace at the start of a line. Line ends are read as \n: a
+// Windows checkout may give the sources \r\n.
 func funcBody(src, sig string) string {
+	src = strings.ReplaceAll(src, "\r\n", "\n")
 	_, rest, ok := strings.Cut(src, sig)
 	if !ok {
 		return ""
