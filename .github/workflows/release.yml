@@ -387,10 +387,21 @@ jobs:
             ${{ needs.desktop.outputs.linux_amd64 }},${{ needs.desktop.outputs.linux_arm64 }},${{ needs.desktop.outputs.windows_amd64 }},${{ needs.desktop.outputs.windows_arm64 }},${{ needs.desktop.outputs.darwin_amd64 }},${{ needs.desktop.outputs.darwin_arm64 }}
           path: desktop-artifacts
 
+      # The installers (DMG, setup, deb, rpm), a second group: only beside
+      # the whole self-update group, and never needed by it.
+      - name: Download the desktop installers
+        if: needs.desktop.outputs.complete == 'true' && needs.desktop.outputs.installers_complete == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: >-
+            ${{ needs.desktop.outputs.linux_amd64_installers }},${{ needs.desktop.outputs.linux_arm64_installers }},${{ needs.desktop.outputs.windows_amd64_installers }},${{ needs.desktop.outputs.windows_arm64_installers }},${{ needs.desktop.outputs.darwin_amd64_installers }},${{ needs.desktop.outputs.darwin_arm64_installers }}
+          path: desktop-installers
+
       - name: Prepare release assets
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
           DESKTOP: ${{ needs.desktop.outputs.complete }}
+          INSTALLERS: ${{ needs.desktop.outputs.installers_complete }}
         run: |
           mkdir -p release
           # One archive per platform with its .sha256; the loose Linux
@@ -408,24 +419,36 @@ jobs:
           done
           # The desktop app, by its exact names only, its .sha256 made here
           # from the file itself; checksums.txt then lists it, so the
-          # signature covers it. When a leg failed, or a package is missing
+          # signature covers it. Two groups, each all or nothing: the
+          # self-update packages, and the installers, which ship only beside
+          # the whole first group. When a leg failed, or a file is missing
           # (its artifact expired while the release waited for approval),
-          # the release ships without any of it, never a partial set.
-          want="linux-amd64.AppImage linux-arm64.AppImage windows-amd64.zip windows-arm64.zip darwin-amd64.zip darwin-arm64.zip"
-          missing=
-          if [ "$DESKTOP" = true ]; then
-            for p in $want; do
-              [ -n "$(find desktop-artifacts -type f -name "termote-desktop-$VERSION-$p" | head -n 1)" ] || missing="$missing $p"
-            done
-          fi
-          if [ "$DESKTOP" = true ] && [ -z "$missing" ]; then
-            for p in $want; do
+          # the release ships without that group, never a partial set.
+          # group <ok> <dir> <label> <suffix...>: copies the group into release/.
+          group() {
+            ok=$1 dir=$2 label=$3
+            shift 3
+            missing=
+            if [ "$ok" = true ]; then
+              for p in "$@"; do
+                [ -n "$(find "$dir" -type f -name "termote-desktop-$VERSION-$p" | head -n 1)" ] || missing="$missing $p"
+              done
+            fi
+            if [ "$ok" != true ] || [ -n "$missing" ]; then
+              echo "::warning::the desktop $label are not complete (missing:${missing:- a failed leg}); the release ships without them"
+              return 1
+            fi
+            for p in "$@"; do
               f="termote-desktop-$VERSION-$p"
-              cp "$(find desktop-artifacts -type f -name "$f" | head -n 1)" "release/$f"
+              cp "$(find "$dir" -type f -name "$f" | head -n 1)" "release/$f"
               (cd release && sha256sum "$f" >"$f.sha256")
             done
-          else
-            echo "::warning::the desktop app is not complete (missing:${missing:- a failed leg}); the release ships without it"
+          }
+          if group "$DESKTOP" desktop-artifacts packages \
+            linux-amd64.AppImage linux-arm64.AppImage windows-amd64.zip windows-arm64.zip darwin-amd64.zip darwin-arm64.zip; then
+            group "$INSTALLERS" desktop-installers installers \
+              darwin-amd64.dmg darwin-arm64.dmg windows-amd64-setup.exe windows-arm64-setup.exe \
+              linux-amd64.deb linux-arm64.deb linux-amd64.rpm linux-arm64.rpm || true
           fi
           (cd release && cat *.sha256 > checksums.txt)
 
@@ -481,18 +504,20 @@ jobs:
           shopt -s nullglob
           desktop=(release/termote-desktop-*)
           # A draft a previous run filled may hold desktop files this run
-          # does not ship: they would be public yet outside the signed
-          # checksums.txt, so they go.
-          if [ "${#desktop[@]}" -eq 0 ]; then
-            gh release view "$tag" --json assets --jq '.assets[].name | select(startswith("termote-desktop-"))' |
-              while read -r a; do gh release delete-asset "$tag" "$a" --yes; done
-          fi
-          gh release upload "$tag" release/termote-*.tar.gz release/termote-*.zip release/*.AppImage release/*.sha256 release/checksums.txt \
+          # does not ship (a group missing now, or another version's): they
+          # would be public yet outside the signed checksums.txt, so every
+          # desktop asset not in release/ goes, whatever this run ships.
+          gh release view "$tag" --json assets --jq '.assets[].name | select(startswith("termote-desktop-"))' |
+            while read -r a; do
+              [ -e "release/$a" ] || gh release delete-asset "$tag" "$a" --yes
+            done
+          gh release upload "$tag" release/termote-*.tar.gz release/termote-*.zip release/*.AppImage \
+            release/*.dmg release/*-setup.exe release/*.deb release/*.rpm release/*.sha256 release/checksums.txt \
             release/checksums.txt.sig release/checksums.txt.sshsig release/image-digest.txt --clobber
-          # 14 for the CLI, plus each desktop file and its .sha256
+          # Exactly 14 for the CLI, plus each desktop file and its .sha256
           want=$((14 + ${#desktop[@]}))
           count=$(gh release view "$tag" --json assets --jq '.assets | length')
-          [ "$count" -ge "$want" ] || { echo "::error::release $tag has $count assets, expected $want"; exit 1; }
+          [ "$count" -eq "$want" ] || { echo "::error::release $tag has $count assets, expected $want"; exit 1; }
 
   # ─────────────────────────────────────────────────────────────
   # Docker tags, once the release is approved and signed

@@ -98,6 +98,7 @@ jobs:
               - 'pwa/**'
               - 'server/**'
               - 'scripts/package-desktop.sh'
+              - 'scripts/package-desktop-installer.sh'
               # The app carries copies of the installers (a test compares them).
               - 'scripts/install.sh'
               - 'scripts/install.ps1'
@@ -107,6 +108,7 @@ jobs:
               - *ci
               - 'desktop/**'
               - 'scripts/package-desktop.sh'
+              - 'scripts/package-desktop-installer.sh'
 
   build-pwa:
     name: Build PWA
@@ -348,6 +350,158 @@ jobs:
       version: 0.0.0-ci.${{ github.run_number }}
       macos: ${{ needs.changes.outputs.desktop_app == 'true' }}
       retention-days: 7
+
+  # The Windows setup and uninstaller desktop.yml built, on a real Windows:
+  # a per-user install, an upgrade, the refusals while a copy of the app
+  # holds its lock or left an update marker, an uninstall that keeps the
+  # app's data and one that deletes it, and the arm64 setup refused on x64.
+  # The app itself never runs. The uninstaller copies itself to %TEMP%
+  # (Au_.exe) and returns at once: each check waits for that copy to end.
+  desktop-installer-windows:
+    name: Desktop installer (Windows)
+    runs-on: windows-2025
+    needs: [changes, desktop-package]
+    if: needs.changes.outputs.desktop == 'true'
+    steps:
+      - name: Download the amd64 installer
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: termote-desktop-installers-windows-amd64
+          path: amd64
+
+      - name: Download the arm64 installer
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: termote-desktop-installers-windows-arm64
+          path: arm64
+
+      - name: Install, upgrade, refuse and uninstall
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $setup = (Get-ChildItem amd64 -Filter '*-setup.exe').FullName
+          $arm = (Get-ChildItem arm64 -Filter '*-setup.exe').FullName
+          $version = (Split-Path -Leaf $setup) -replace '^termote-desktop-(.+)-windows-amd64-setup\.exe$', '$1'
+          $inst = Join-Path $env:LOCALAPPDATA 'Programs\Termote'
+          $data = Join-Path $env:LOCALAPPDATA 'termote-desktop'
+          $webview = Join-Path $env:APPDATA 'termote-desktop.exe'
+          $cli = Join-Path $env:LOCALAPPDATA 'termote'
+          $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\TermoteDesktop'
+          $menu = Join-Path ([Environment]::GetFolderPath('Programs')) 'Termote.lnk'
+          $desk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Termote.lnk'
+          function Fail($m) { Write-Host "::error::$m"; exit 1 }
+          function Check($ok, $m) { if (-not $ok) { Fail $m } }
+          function Run($exe, $argv) { (Start-Process -FilePath $exe -ArgumentList $argv -Wait -PassThru).ExitCode }
+          function Uninstall($argv) {
+            Run (Join-Path $inst 'uninstall.exe') $argv | Out-Null
+            for ($i = 0; $i -lt 240 -and (Get-Process -Name 'Au_' -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Milliseconds 250 }
+            Check (-not (Get-Process -Name 'Au_' -ErrorAction SilentlyContinue)) 'the uninstaller did not end'
+          }
+
+          # Install: the app, its shortcut and its Apps & features entry.
+          Check ((Run $setup '/S') -eq 0) 'setup /S failed'
+          foreach ($f in 'termote-desktop.exe', 'LICENSE', 'uninstall.exe') { Check (Test-Path (Join-Path $inst $f)) "no $f" }
+          Check (Test-Path $menu) 'no Start Menu shortcut'
+          Check (-not (Test-Path $desk)) 'a Desktop shortcut nobody asked for'
+          $entry = Get-ItemProperty $key
+          Check ($entry.DisplayVersion -eq $version) "DisplayVersion $($entry.DisplayVersion), not $version"
+          Check ($entry.InstallLocation -eq $inst) "InstallLocation $($entry.InstallLocation)"
+
+          # What the app and its updates leave, and the CLI's own folder.
+          New-Item -ItemType Directory -Force $data, $webview, $cli, (Join-Path $inst '.termote-desktop-update-x') | Out-Null
+          Set-Content (Join-Path $data 'settings.json') '{}'
+          Set-Content (Join-Path $data 'update-pending.json') '{}'
+          Set-Content (Join-Path $data 'update-x.result') 'ok'
+          Set-Content (Join-Path $webview 'x') 'x'
+          Set-Content (Join-Path $cli 'marker') 'x'
+          Set-Content (Join-Path $inst '.termote-desktop-update-x\p.zip') 'x'
+          Set-Content (Join-Path $inst 'termote-desktop.exe.old') 'x'
+          Set-Content (Join-Path $inst '.termote-desktop-write-1') 'x'
+
+          # Uninstall keeping the data: nothing of the app's is left, the
+          # update marker goes, the settings, WebView2's data and the CLI stay.
+          Uninstall '/S'
+          Check (-not (Test-Path $inst)) "$inst is still there: $(Get-ChildItem -Force -Recurse $inst)"
+          Check (-not (Test-Path $menu)) 'the Start Menu shortcut is still there'
+          Check (-not (Test-Path $key)) 'the uninstall entry is still there'
+          Check (Test-Path (Join-Path $data 'settings.json')) 'the settings went'
+          Check (-not (Test-Path (Join-Path $data 'update-pending.json'))) 'the update marker stayed'
+          Check (-not (Test-Path (Join-Path $data 'update-x.result'))) 'the update result stayed'
+          Check (Test-Path (Join-Path $webview 'x')) "WebView2's data went"
+          Check (Test-Path (Join-Path $cli 'marker')) "the CLI's folder was touched"
+
+          # A Desktop shortcut asked for is kept by an upgrade.
+          Check ((Run $setup '/S /DESKTOPSHORTCUT') -eq 0) 'setup /S /DESKTOPSHORTCUT failed'
+          Check (Test-Path $desk) 'no Desktop shortcut'
+          Check ((Run $setup '/S') -eq 0) 'the upgrade failed'
+          Check (Test-Path $desk) 'the upgrade dropped the Desktop shortcut'
+
+          # A copy of the app holds running.lock (open, shared as the app
+          # opens it): setup and uninstall refuse.
+          $lock = [System.IO.File]::Open((Join-Path $data 'running.lock'), 'OpenOrCreate', 'ReadWrite', 'ReadWrite')
+          Check ((Run $setup '/S') -ne 0) 'setup ran while the app holds its lock'
+          Uninstall '/S /PURGE'
+          Check (Test-Path (Join-Path $inst 'termote-desktop.exe')) 'uninstall ran while the app holds its lock'
+          Check (Test-Path (Join-Path $data 'settings.json')) 'the data went while the app holds its lock'
+          $lock.Close()
+
+          # An update marker left: setup refuses (the app's next start ends that update).
+          Set-Content (Join-Path $data 'update-pending.json') '{}'
+          Check ((Run $setup '/S') -ne 0) 'setup ran over an update marker'
+
+          # Uninstall deleting the data: both of the app's folders go, the CLI's stays.
+          Uninstall '/S /PURGE'
+          Check (-not (Test-Path $inst)) 'the app is still there'
+          Check (-not (Test-Path $desk)) 'the Desktop shortcut is still there'
+          Check (-not (Test-Path $data)) "$data is still there"
+          Check (-not (Test-Path $webview)) "$webview is still there"
+          Check (Test-Path (Join-Path $cli 'marker')) "the CLI's folder was touched"
+
+          # The arm64 setup refuses x64 Windows and installs nothing.
+          Check ((Run $arm '/S') -ne 0) 'the arm64 setup ran on x64'
+          Check (-not (Test-Path $inst)) 'the arm64 setup installed something'
+          Write-Host "install, upgrade, refusals and uninstall of $version passed"
+
+  # The .deb and .rpm desktop.yml built, installed by each package manager,
+  # which must bring every library the app links (ldd), and removed again.
+  # Fedora is a supported release pinned by digest: bump it before that
+  # release's end of life (Fedora 45: 2027-12-08).
+  desktop-packages-linux:
+    name: Desktop packages (Linux)
+    runs-on: ubuntu-24.04
+    needs: [changes, desktop-package]
+    if: needs.changes.outputs.desktop == 'true'
+    steps:
+      - name: Download the packages
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: termote-desktop-installers-linux-amd64
+          path: pkgs
+
+      - name: Ubuntu 24.04 (.deb)
+        run: |
+          deb=$(ls pkgs/*.deb)
+          sudo apt-get update
+          sudo apt-get install -y "./$deb"
+          ldd /usr/bin/termote-desktop >ldd.txt
+          ! grep 'not found' ldd.txt || { echo "::error::a library of the app is missing"; exit 1; }
+          dpkg -L termote-desktop
+          sudo apt-get remove -y termote-desktop
+          for f in /usr/bin/termote-desktop /usr/share/applications/termote-desktop.desktop; do
+            [ ! -e "$f" ] || { echo "::error::$f is left after apt-get remove"; exit 1; }
+          done
+
+      - name: Fedora 45 (.rpm)
+        env:
+          FEDORA: registry.fedoraproject.org/fedora:45@sha256:bf8b6c0544f23a3d17843aad2a5d9d9b5f5be9ace103ff3988adcb90e76d9e9a
+        run: |
+          docker run --rm -v "$PWD/pkgs:/pkgs:ro" "$FEDORA" sh -euc '
+            dnf install -y /pkgs/*.rpm
+            ! ldd /usr/bin/termote-desktop | grep "not found"
+            rpm -ql termote-desktop
+            rpm -e termote-desktop
+            [ ! -e /usr/bin/termote-desktop ]
+          '
 
   # Playwright against a real server and tmux. The Chat view specs drive a
   # stand-in Claude Code (tests/fixtures/fake-claude.sh) and a stand-in Codex
