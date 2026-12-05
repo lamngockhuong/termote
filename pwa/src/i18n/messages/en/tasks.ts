@@ -48,6 +48,19 @@ export default {
   'tasks.send': 'Send to agent',
   'tasks.runName': 'Run {name}',
   'tasks.run': 'Run',
+  // A row's menu (long press, right click, its … button); {label} is how
+  // the task is invoked ("pnpm run dev")
+  'tasks.menu': 'Actions for {name}',
+  'tasks.copyCommand': 'Copy command',
+  'tasks.copyLabel': 'Copy {label}',
+  'tasks.saveAsMine': 'Save as my task',
+  'tasks.copied': 'Copied',
+  'tasks.copyFailed': 'Could not copy',
+  // The My tasks section: its + button, and what it shows when empty
+  'tasks.user.add': 'Add a task of your own',
+  'tasks.user.empty': 'No tasks of your own yet.',
+  'tasks.user.emptyAdd':
+    'No tasks of your own yet. Add one with +: it is offered in every repository on this server.',
 
   // An agent with no name of its own
   'tasks.agent': 'Agent',

@@ -255,4 +255,49 @@ describe('UserTaskEditor', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(onClose).toHaveBeenCalled()
   })
+
+  it('says a task is shared by every repository and runs at the pane root', () => {
+    renderEditor()
+    expect(
+      screen.getByText(/Shared by every repository on this server/),
+    ).toBeInTheDocument()
+  })
+
+  it('starts a new task from what it was given, and tells it saved', async () => {
+    const onClose = vi.fn()
+    const onSaved = vi.fn()
+    render(
+      <UserTaskEditor
+        task={null}
+        initial={{ name: 'dev', command: 'pnpm run dev' }}
+        onClose={onClose}
+        onSaved={onSaved}
+      />,
+    )
+    expect(screen.getByRole('dialog', { name: 'New task' })).toBeVisible()
+    expect(nameBox()).toHaveValue('dev')
+    expect(commandBox()).toHaveValue('pnpm run dev')
+    await save()
+    expect(store.create).toHaveBeenCalledWith({
+      name: 'dev',
+      command: 'pnpm run dev',
+    })
+    expect(onSaved).toHaveBeenCalledOnce()
+    expect(onClose).toHaveBeenCalledOnce()
+  })
+
+  it('does not tell a refused save as saved', async () => {
+    store.create.mockRejectedValue(new RequestError(500, 'x', 'boom'))
+    const onSaved = vi.fn()
+    render(
+      <UserTaskEditor
+        task={null}
+        initial={{ name: 'dev', command: 'pnpm run dev' }}
+        onClose={vi.fn()}
+        onSaved={onSaved}
+      />,
+    )
+    await save()
+    expect(onSaved).not.toHaveBeenCalled()
+  })
 })

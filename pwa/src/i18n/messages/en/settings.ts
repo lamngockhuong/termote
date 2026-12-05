@@ -536,6 +536,8 @@ export default {
   // utils/user-tasks.ts)
   'settings.tasks.intro':
     "Saved on this server, shared by every device. Each runs from a pane's Tasks view, in a tab at the pane's folder.",
+  'settings.tasks.editorIntro':
+    'Shared by every repository on this server, not only this one: it runs in a tab at the root of the pane you run it from.',
   'settings.tasks.newer':
     'Saved by a newer Termote; update it to change tasks.',
   'settings.tasks.readFailed': 'Could not read the tasks',

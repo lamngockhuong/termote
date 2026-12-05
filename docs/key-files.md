@@ -559,7 +559,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/delegate_programs.json`                   | The programs and commands a bash grant may name                |
 | `server/task_routes.go`                           | `/api/mux/tasks*`: list, save, delete                          |
 | `pwa/src/components/tasks-view.tsx`               | Tasks view: list, Run, Send to agent                           |
-| `pwa/src/components/task-row.tsx`                 | One task: command, hooks, last run, buttons                    |
+| `pwa/src/components/task-row.tsx`                 | One task: command, hooks, last run, buttons, its menu          |
 | `pwa/src/components/agent-pane-picker.tsx`        | Which agent pane gets a run's output (kept per group)          |
 | `pwa/src/hooks/use-tasks.ts`                      | A pane's tasks, Run, the runs polled                           |
 | `pwa/src/hooks/use-task-groups-collapsed.ts`      | Folded Tasks sections, kept per device                         |
@@ -579,6 +579,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `pwa/src/utils/user-tasks.ts`                     | User task checks and error texts                               |
 | `pwa/src/components/user-tasks-section.tsx`       | Settings > Tasks: list, delete                                 |
 | `pwa/src/components/user-task-editor.tsx`         | Make or change a user task                                     |
+| `pwa/src/components/user-task-delete.tsx`         | Delete a user task after asking (Settings, Tasks view)         |
 | `server/push_routes.go`                           | `/api/mux/push/key`, `/api/mux/push/subscribe`                 |
 | `server/push_store.go`                            | VAPID key + subscriptions (`<stateDir>/push`, allowlist)       |
 | `server/instance_id.go`                           | The snapshot's `instanceId` (`<stateDir>/instance-id`)         |

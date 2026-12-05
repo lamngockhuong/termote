@@ -116,11 +116,30 @@ run's end, nothing is sent.
 If the agent is busy or its session changed, the message is not sent, and **Open chat** takes you to
 it.
 
+## A Task's Menu
+
+Press and hold a task on a touch screen, or right click it (or press the menu key or Shift+F10) with a
+keyboard and mouse, to open its menu. With a mouse, the **⋯** button that shows on the row opens it
+too.
+
+- **Copy command** copies the command the row shows. It is not offered when the command was too long to
+  list whole (it ends with `…`): a cut command would not run.
+- **Copy `pnpm run dev`** (the way the task is invoked) for a script or another tool's task, when it
+  differs from the command.
+- **Save as my task** opens the editor with the task's name and its invocation, so it becomes one of
+  [your own tasks](#your-own-tasks). The invocation rather than a script's body: typed in a shell, the
+  body would miss `node_modules/.bin` and the `pre`/`post` scripts.
+- **Edit** and **Delete**, on your own tasks.
+
+On a device that copies over plain HTTP, Termote copies through the browser's older copy command; a
+toast says whether the copy worked.
+
 ## Your Own Tasks
 
-**Settings > Tasks** keeps commands you run often: a name (up to 64 characters, unique whatever the
+The **+** beside **My tasks** in the Tasks view, or **Settings > Tasks**, keeps commands you run often: a name (up to 64 characters, unique whatever the
 case) and a command of one line (up to 4 KB, no control or hidden characters). They are saved on the
-server, shared by every device that signs in to it, and listed in every pane's Tasks view. A command
+server, shared by every device that signs in to it, and listed in every pane's Tasks view, whatever
+repository the pane is in: a task runs at the folder of the pane you run it from. A command
 runs in the shell of the task's tab as you wrote it, so `&&`, pipes and a trailing `&` work as they
 would there.
 

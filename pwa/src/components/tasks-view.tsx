@@ -1,8 +1,12 @@
-import { ChevronDown } from 'lucide-react'
-import { useState } from 'react'
+import { ChevronDown, Plus } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import type { ViewProps } from '../app-views'
 import { agentLabel } from '../chat-agents'
-import { fetchPaneText, RequestError } from '../hooks/use-mux-api'
+import {
+  fetchPaneText,
+  RequestError,
+  type UserTask,
+} from '../hooks/use-mux-api'
 import { useSettings } from '../hooks/use-settings'
 import { useTaskGroupsCollapsed } from '../hooks/use-task-groups-collapsed'
 import {
@@ -12,14 +16,17 @@ import {
   taskTabName,
   useTasks,
 } from '../hooks/use-tasks'
+import { useUserTasks } from '../hooks/use-user-tasks'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
+import { copyText } from '../utils/copy-text'
 import { sendToAgent } from '../utils/send-to-agent'
 import { serverErrorText } from '../utils/server-error'
 import {
   taskFailureMessage,
   taskRunOutput,
 } from '../utils/task-failure-message'
+import { visibleUnsafe } from '../utils/unsafe-chars'
 import { CHAT_VIEW_ID } from '../view-ids'
 import {
   type AgentPaneChoice,
@@ -31,7 +38,10 @@ import {
 import { PaneDirHeader, ViewMessage } from './pane-dir-header'
 import { TaskRow } from './task-row'
 import { Banner } from './ui/banner'
+import { IconButton } from './ui/button'
 import { SkeletonLines } from './ui/skeleton'
+import { useUserTaskDelete } from './user-task-delete'
+import { UserTaskEditor } from './user-task-editor'
 
 // What a refused Run tells, by the server's code
 const RUN_ERRORS: Record<string, MessageKey> = {
@@ -45,6 +55,13 @@ const RUN_ERRORS: Record<string, MessageKey> = {
   invalid_root: 'tasks.runError.invalidRoot',
 }
 
+// The editor open: a task to change, or a new one (null), filled from a
+// listed task when saved as the user's
+type Editing = {
+  task: UserTask | null
+  initial?: { name: string; command: string }
+}
+
 const LIST_ERRORS: Record<number, MessageKey> = {
   400: 'tasks.listError.notFound',
   403: 'tasks.listError.forbidden',
@@ -55,9 +72,12 @@ const LIST_ERRORS: Record<number, MessageKey> = {
 // targets, other build tools' and task runners' tasks, the user's tasks),
 // each run in a tab at that root, and the output of a finished run sent to
 // an agent pane. A full client only. Each section folds from its header.
+// A row's menu copies what it runs and saves it as the user's task; the
+// user's own are added, edited and deleted here as in Settings.
 export function TasksView({
   session,
   mux,
+  readOnly,
   notify,
   sessions,
   openTab,
@@ -76,6 +96,26 @@ export function TasksView({
   } | null>(null)
   const canSend = !!mux.caps.paneText && !!mux.caps.agentChat
   const groupId = session.groupId ?? ''
+  // The user's tasks change where the server has them, for a full client,
+  // and not when a newer Termote saved them (as in Settings)
+  const userTasks = useUserTasks()
+  const { refresh: refreshUserTasks } = userTasks
+  const canWrite = !!mux.caps.userTasks && !readOnly && !userTasks.readOnly
+  const [editing, setEditing] = useState<Editing | null>(null)
+  const deleter = useUserTaskDelete(userTasks.remove, {
+    onDeleted: (task) => {
+      notify(t('settings.deleted', { name: visibleUnsafe(task.name) }), {
+        variant: 'success',
+      })
+      void reload()
+    },
+    onFailed: (text) => notify(text, { variant: 'danger' }),
+  })
+
+  // Whether a newer Termote saved them (readOnly) is in the store's read
+  useEffect(() => {
+    void refreshUserTasks()
+  }, [refreshUserTasks])
 
   if (!session.paneId)
     return <SkeletonLines label={t('tasks.loading')} className="flex-1" />
@@ -164,6 +204,13 @@ export function TasksView({
     }
   }
 
+  const onCopy = async (text: string) => {
+    const ok = (await copyText(text)) === 'ok'
+    notify(t(ok ? 'tasks.copied' : 'tasks.copyFailed'), {
+      variant: ok ? 'success' : 'danger',
+    })
+  }
+
   const onSend = (item: TaskItem, r: TaskRunView, root: string) => {
     const choices = agentPanes(sessions ?? [], r.paneId)
     const last = rememberedAgent(groupId)
@@ -209,11 +256,15 @@ export function TasksView({
     ]),
     ['user', t('tasks.group.user'), shown(items.user)],
   ]
-  const total =
+  // The folder's own tasks; the user's section shows even without any
+  const found =
     items.scripts.length +
     items.make.length +
-    items.user.length +
     items.tools.reduce((n, g) => n + g.items.length, 0)
+  const total = found + items.user.length
+  // A listed user task as the store has it (its updated, for a write)
+  const userTask = (item: TaskItem) =>
+    data.userTasks.find((u) => u.id === item.id) as UserTask
 
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-testid="tasks-view">
@@ -244,18 +295,20 @@ export function TasksView({
           />
         </div>
       )}
-      {total === 0 ? (
-        <ViewMessage>{t('tasks.none')}</ViewMessage>
-      ) : (
-        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
-          {groups
-            .filter(([, , list]) => list.length > 0)
-            .map(([id, title, list]) => {
-              // A filter shows every section with a match
-              const open = !!needle || !isCollapsed(id)
-              return (
-                <section key={id} aria-label={title}>
-                  <h3>
+      <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
+        {found === 0 && (
+          <p className="px-3 py-2 text-sm text-fg-muted">{t('tasks.none')}</p>
+        )}
+        {groups
+          // A filter shows every section with a match; the user's always
+          .filter(([id, , list]) => list.length > 0 || id === 'user')
+          .map(([id, title, list]) => {
+            const open = !!needle || !isCollapsed(id)
+            const user = id === 'user'
+            return (
+              <section key={id} aria-label={title}>
+                <div className="flex items-center bg-surface">
+                  <h3 className="min-w-0 flex-1">
                     <button
                       type="button"
                       aria-expanded={open}
@@ -274,36 +327,87 @@ export function TasksView({
                       </span>
                     </button>
                   </h3>
-                  {open && (
-                    <ul>
-                      {list.map((item) => (
-                        <TaskRow
-                          key={item.key}
-                          item={item}
-                          run={runs[item.key]}
-                          starting={starting === item.key}
-                          sending={sending === item.key}
-                          canSend={canSend}
-                          onRun={() => void onRun(item)}
-                          onOpen={() => {
-                            const r = runs[item.key]
-                            openTab?.(r.tabId, r.paneId)
-                          }}
-                          onSend={() => onSend(item, runs[item.key], data.root)}
-                        />
-                      ))}
-                    </ul>
+                  {user && canWrite && (
+                    <IconButton
+                      size="sm"
+                      className="mr-1"
+                      aria-label={t('tasks.user.add')}
+                      title={t('tasks.user.add')}
+                      onClick={() => setEditing({ task: null })}
+                    >
+                      <Plus size={15} aria-hidden="true" />
+                    </IconButton>
                   )}
-                </section>
-              )
-            })}
-          {data.skipped > 0 && (
-            <p className="px-3 py-2 text-[12px] text-fg-muted">
-              {t('tasks.skipped', { count: data.skipped })}
-            </p>
-          )}
-        </div>
+                </div>
+                {open && user && items.user.length === 0 && (
+                  <p className="border-b border-border px-3 py-2 text-[12px] text-fg-muted">
+                    {t(canWrite ? 'tasks.user.emptyAdd' : 'tasks.user.empty')}
+                  </p>
+                )}
+                {open && list.length > 0 && (
+                  <ul>
+                    {list.map((item) => (
+                      <TaskRow
+                        key={item.key}
+                        item={item}
+                        run={runs[item.key]}
+                        starting={starting === item.key}
+                        sending={sending === item.key}
+                        canSend={canSend}
+                        onRun={() => void onRun(item)}
+                        onOpen={() => {
+                          const r = runs[item.key]
+                          openTab?.(r.tabId, r.paneId)
+                        }}
+                        onSend={() => onSend(item, runs[item.key], data.root)}
+                        onCopy={(text) => void onCopy(text)}
+                        // The invocation, not the script's body: run from a
+                        // shell, a body may miss node_modules/.bin and the
+                        // pre/post hooks
+                        onSaveAsMine={
+                          canWrite
+                            ? () =>
+                                setEditing({
+                                  task: null,
+                                  initial: {
+                                    name: item.name,
+                                    command: item.label,
+                                  },
+                                })
+                            : undefined
+                        }
+                        onEdit={
+                          canWrite
+                            ? () => setEditing({ task: userTask(item) })
+                            : undefined
+                        }
+                        onDelete={
+                          canWrite
+                            ? () => deleter.ask(userTask(item))
+                            : undefined
+                        }
+                      />
+                    ))}
+                  </ul>
+                )}
+              </section>
+            )
+          })}
+        {data.skipped > 0 && (
+          <p className="px-3 py-2 text-[12px] text-fg-muted">
+            {t('tasks.skipped', { count: data.skipped })}
+          </p>
+        )}
+      </div>
+      {editing && (
+        <UserTaskEditor
+          task={editing.task}
+          initial={editing.initial}
+          onSaved={() => void reload()}
+          onClose={() => setEditing(null)}
+        />
       )}
+      {deleter.dialog}
       <AgentPanePicker
         isOpen={!!picking}
         choices={picking ? agentPanes(sessions ?? [], picking.run.paneId) : []}

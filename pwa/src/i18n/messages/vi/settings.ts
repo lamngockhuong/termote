@@ -523,6 +523,8 @@ export default {
 
   'settings.tasks.intro':
     'Lưu trên server này, mọi thiết bị dùng chung. Mỗi tác vụ chạy từ phần Tác vụ của một pane, trong một tab mở ở thư mục của pane đó.',
+  'settings.tasks.editorIntro':
+    'Dùng chung cho mọi repository trên server này, không riêng repository hiện tại: tác vụ chạy trong một tab mở ở thư mục gốc của pane nơi bạn chạy nó.',
   'settings.tasks.newer':
     'Chúng được lưu bằng bản Termote mới hơn; hãy cập nhật để sửa tác vụ.',
   'settings.tasks.readFailed': 'Không đọc được các tác vụ',

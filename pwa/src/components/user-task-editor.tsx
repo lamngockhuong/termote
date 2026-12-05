@@ -14,7 +14,11 @@ import { Sheet } from './ui/sheet'
 interface Props {
   // The task to change; null makes a new one
   task: UserTask | null
+  // What a new task's fields start with (a listed task saved as the user's)
+  initial?: { name: string; command: string }
   onClose: () => void
+  // Saved (before onClose): the caller reads its list again
+  onSaved?: () => void
 }
 
 // What a refused save offers: another device changed the task (take theirs,
@@ -30,11 +34,13 @@ const FIELD =
 // Makes or changes a task: a name and one command line, run in the shell of
 // a tab at the pane's root. The limits are checked here first; the
 // server's answer is final.
-export function UserTaskEditor({ task, onClose }: Props) {
+export function UserTaskEditor({ task, initial, onClose, onSaved }: Props) {
   const { t } = useT()
   const [base, setBase] = useState(task)
-  const [name, setName] = useState(task?.name ?? '')
-  const [command, setCommand] = useState(task?.command ?? '')
+  const [name, setName] = useState(task?.name ?? initial?.name ?? '')
+  const [command, setCommand] = useState(
+    task?.command ?? initial?.command ?? '',
+  )
   const [problem, setProblem] = useState<string | null>(null)
   const [refusal, setRefusal] = useState<Refusal | null>(null)
   const [saving, setSaving] = useState(false)
@@ -58,6 +64,7 @@ export function UserTaskEditor({ task, onClose }: Props) {
       if (over)
         await updateTask(over.id, { name, command, updated: over.updated })
       else await createTask({ name, command })
+      onSaved?.()
       onClose()
     } catch (err) {
       setSaving(false)
@@ -92,6 +99,9 @@ export function UserTaskEditor({ task, onClose }: Props) {
       focusOnOpen={() => nameRef.current?.focus()}
     >
       <form onSubmit={submit} className="flex flex-col gap-3 p-4">
+        <p className="m-0 text-[12px] text-fg-muted">
+          {t('settings.tasks.editorIntro')}
+        </p>
         <label htmlFor={`${ids}-name`} className="text-sm text-fg-muted">
           {t('settings.name')}
         </label>
