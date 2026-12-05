@@ -154,18 +154,6 @@ func takeKey(cur *atomic.Pointer[string], key string) bool {
 	return cur.CompareAndSwap(k, nil)
 }
 
-// startServerButton is the offline page's button that asks the app to start
-// the target's server, with a new one-time key; "" when the app cannot.
-func (p *Proxy) startServerButton(info OfflineInfo) string {
-	if !offlineNotRunning(info) || p.StartServer == nil {
-		p.serverKey.Store(nil)
-		return ""
-	}
-	key := NewToken()[:32]
-	p.serverKey.Store(&key)
-	return `<p><a class="button" href="/desktop/server?start=1&amp;key=` + html.EscapeString(key) + `">Start Termote</a> (the app asks first)</p>`
-}
-
 // serverPage shows the target's last action. Everything put in it is
 // escaped.
 func serverPage(op ServerOpStatus) string {

@@ -12,8 +12,9 @@ The desktop app shows Termote in a window of its own. It does not reach the serv
 `termote desktop-link` on the same computer and talks to the server's desktop socket, which only your user can
 open. So it works with the web port turned off, and nothing on the network can reach Termote at all.
 
-It needs the [native server](/installation/native/) on the same computer (or, on Windows, inside a WSL distro).
-It is not a replacement for it, and it does not work with the container.
+It needs the [native server](/installation/native/) on the same computer (or, on Windows, inside a WSL distro),
+which the app can install for you (see [Installing Termote from the app](#installing-termote-from-the-app)). It
+is not a replacement for it, and it does not work with the container.
 
 ## Download
 
@@ -136,10 +137,26 @@ which updates it after you agree in a dialog (from 1.10.0; an older one shows th
 leaves you where you were. The commands
 are shown too: `termote update`, or `brew upgrade termote && termote restart` for a Homebrew install.
 
-The app finds `termote` on your `PATH`, then where the installer or Homebrew puts it. To use another binary, set
+The app finds `termote` on your `PATH`, then where the installer or Homebrew puts it (also the installer's
+`~/.local/share/termote/current/bin/termote` when `termote link` did not run). To use another binary, set
 `TERMOTE_DESKTOP_TERMOTE` to its path before starting the app. If the server is not running, the app offers
 **Start Termote** (see [Starting and stopping the server](#starting-and-stopping-the-server)), shows the command
 too, and tries again.
+
+## Installing Termote from the app
+
+When the target has no Termote, the page the app shows has an **Install Termote** button. The app asks first in
+a dialog, then runs Termote's installer: the copy it carries of
+[`install.sh`](https://termote.ohnice.app/install.sh) (Linux, macOS, and inside a WSL distro) or
+[`install.ps1`](https://termote.ohnice.app/install.ps1) (Windows), the same scripts the
+[native install](/installation/native/) runs. It downloads the newest release from GitHub, checks its checksum
+and signature, and installs it for your user only, without administrator rights. The app does not pass on
+`TERMOTE_*` or `GH_TOKEN` from its environment, so the installer always takes the newest release and checks its
+signature; when that cannot be checked on your machine, it stops and says what to install.
+
+The page shows what the installer writes. Once it is done the app starts the new server without a web port, as
+**Start Termote** does, and signs in to it. When the installer stops (no network, a checksum that does not
+match), nothing is started and the page shows what it said. The app never stops an installer halfway.
 
 ## Starting and stopping the server
 
@@ -228,12 +245,14 @@ new tab where a tab can run tasks, and otherwise shows its command; the app adds
 
 ## WSL target (Windows)
 
-On Windows the app can also reach a Termote that runs inside a WSL distro. Install Termote inside the distro
-with the [Linux installer](/installation/native/), start it there (`termote start --web=false`), then pick the
-distro in the app's menu: `Termote → Target → WSL: <distro>`. `This computer` is the Windows server.
+On Windows the app can also reach a Termote that runs inside a WSL distro. Pick the distro in the app's menu:
+`Termote → Target → WSL: <distro>`, then use **Install Termote** when it has none (see
+[Installing Termote from the app](#installing-termote-from-the-app)), or install it there yourself with the
+[Linux installer](/installation/native/) and start it (`termote start --web=false`). `This computer` is the
+Windows server.
 
 The app runs `termote desktop-link` inside the distro through `wsl.exe` and a login shell, so `~/.local/bin` is
-found. Each target is paired on its own: run `termote pair` inside the distro for it.
+found (and the install's `current/bin` when it is not on that shell's `PATH`). Each target is paired on its own: run `termote pair` inside the distro for it.
 
 ## Web access
 

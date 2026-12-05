@@ -84,6 +84,15 @@ var spawnOpen = os.Open
 // read as it grows into out, and removed once the run ended; a run that
 // outlives the app keeps writing to it.
 func SpawnCommand(argv []string, out io.Writer) (func() error, error) {
+	return spawnWith(argv, nil, nil, out)
+}
+
+// spawnWith is SpawnCommand with env (nil: the app's own) and stdin (nil:
+// none).
+func spawnWith(argv, env []string, stdin *os.File, out io.Writer) (func() error, error) {
+	if len(argv) == 0 {
+		return nil, os.ErrInvalid
+	}
 	f, err := os.CreateTemp("", "termote-update-*.log")
 	if err != nil {
 		return nil, err
@@ -98,6 +107,10 @@ func SpawnCommand(argv []string, out io.Writer) (func() error, error) {
 	}
 	cmd := exec.Command(argv[0], argv[1:]...)
 	hideWindow(cmd)
+	cmd.Env = env
+	if stdin != nil {
+		cmd.Stdin = stdin
+	}
 	cmd.Stdout, cmd.Stderr = f, f
 	err = cmd.Start()
 	f.Close() // the child holds its own copy

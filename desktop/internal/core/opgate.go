@@ -23,6 +23,8 @@ const (
 	OpWeb    = "web"
 	OpUpdate = "update"
 	OpServer = "server"
+	// OpInstall: installing Termote on the target, then its first start.
+	OpInstall = "install"
 )
 
 // ErrBusy is an operation refused because another kind holds the target.

@@ -16,7 +16,7 @@ func TestTargetCommand(t *testing.T) {
 	if w.ID != "wsl:Ubuntu-24.04" || w.Label != "WSL: Ubuntu-24.04" {
 		t.Fatalf("%+v", w)
 	}
-	want := []string{"wsl.exe", "-d", "Ubuntu-24.04", "--exec", "/bin/sh", "-lc", `exec "$0" "$@"`, "termote", "desktop-link"}
+	want := []string{"wsl.exe", "-d", "Ubuntu-24.04", "--exec", "/bin/sh", "-lc", toolScript, "termote", "desktop-link"}
 	if got := w.Command("desktop-link"); !reflect.DeepEqual(got, want) {
 		t.Fatalf("%q", got)
 	}
@@ -33,7 +33,7 @@ func TestTargetCommand(t *testing.T) {
 // passes the name and the arguments as the shell's $0 and "$@".
 func TestTargetTool(t *testing.T) {
 	w := WSLTarget("Debian")
-	want := []string{"wsl.exe", "-d", "Debian", "--exec", "/bin/sh", "-lc", `exec "$0" "$@"`,
+	want := []string{"wsl.exe", "-d", "Debian", "--exec", "/bin/sh", "-lc", toolScript,
 		"/home/linuxbrew/.linuxbrew/bin/brew", "upgrade", "a b;c", "$(id)"}
 	if got := w.Tool("/home/linuxbrew/.linuxbrew/bin/brew", "upgrade", "a b;c", "$(id)"); !reflect.DeepEqual(got, want) {
 		t.Fatalf("%q", got)
@@ -79,6 +79,22 @@ func TestFindTermote(t *testing.T) {
 	_ = os.MkdirAll(filepath.Dir(bin), 0o700)
 	_ = os.WriteFile(bin, nil, 0o700)
 	if got := findTermote(notFound, env(map[string]string{"HOME": home}), "linux"); got != bin {
+		t.Fatal(got)
+	}
+	// The installer's current version when its link did not run, under
+	// XDG_DATA_HOME when set (absolute), else ~/.local/share.
+	home2 := t.TempDir()
+	cur := filepath.Join(home2, ".local", "share", "termote", "current", "bin", "termote")
+	_ = os.MkdirAll(filepath.Dir(cur), 0o700)
+	_ = os.WriteFile(cur, nil, 0o700)
+	if got := findTermote(notFound, env(map[string]string{"HOME": home2, "XDG_DATA_HOME": "rel"}), "darwin"); got != cur {
+		t.Fatal(got)
+	}
+	xdg := t.TempDir()
+	xcur := filepath.Join(xdg, "termote", "current", "bin", "termote")
+	_ = os.MkdirAll(filepath.Dir(xcur), 0o700)
+	_ = os.WriteFile(xcur, nil, 0o700)
+	if got := findTermote(notFound, env(map[string]string{"HOME": t.TempDir(), "XDG_DATA_HOME": xdg}), "linux"); got != xcur {
 		t.Fatal(got)
 	}
 	if got := findTermote(notFound, env(map[string]string{"HOME": t.TempDir()}), "linux"); got != "termote" && got != "/usr/local/bin/termote" &&

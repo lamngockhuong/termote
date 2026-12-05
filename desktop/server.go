@@ -112,10 +112,17 @@ func (d *desktop) afterServerAction(t core.Target, action string, err error) {
 // askServer asks the user, in a native dialog, to take action on t; false
 // after Cancel, after askWait without an answer, or when ctx ends first.
 func (d *desktop) askServer(ctx context.Context, t core.Target, action string) bool {
-	answer := make(chan bool, 1)
 	label := map[string]string{core.ActionStart: "Start", core.ActionStop: "Stop", core.ActionRestart: "Restart"}[action]
-	dlg := d.app.Dialog.Question().SetTitle(label + " Termote").SetMessage(core.ServerConfirmText(t.Label, action))
-	yes := dlg.AddButton(label)
+	return d.ask(ctx, label+" Termote", core.ServerConfirmText(t.Label, action), label)
+}
+
+// ask asks the user message in a native dialog whose button yes goes on;
+// false after Cancel, after askWait without an answer, or when ctx ends
+// first.
+func (d *desktop) ask(ctx context.Context, title, message, yesLabel string) bool {
+	answer := make(chan bool, 1)
+	dlg := d.app.Dialog.Question().SetTitle(title).SetMessage(message)
+	yes := dlg.AddButton(yesLabel)
 	no := dlg.AddButton("Cancel")
 	dlg.SetDefaultButton(no).SetCancelButton(no)
 	yes.OnClick(func() { answer <- true })

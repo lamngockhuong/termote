@@ -59,9 +59,13 @@ if [ -n "$s" ] && [ -x "$s" ]; then exec "$s" -ilc "$0"; fi
 exec /bin/sh -lc "$1"`
 
 // wslStartScript runs the target's Termote with the PATH read before: the
-// login shell finds termote as Tool does ($0), then PATH ($1) is set for
-// what it runs; neither is ever parsed as code.
-const wslStartScript = `p=$(command -v "$0") || exit 127
+// login shell finds termote as Tool does ($0, else the install's current
+// version), then PATH ($1) is set for what it runs; neither is ever parsed
+// as code.
+const wslStartScript = `p=$(command -v "$0") || {
+  p=${XDG_DATA_HOME:-$HOME/.local/share}/termote/current/bin/termote
+  [ "$0" = termote ] && [ -x "$p" ] || exit 127
+}
 PATH=$1
 export PATH
 shift

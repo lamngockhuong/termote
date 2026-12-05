@@ -98,6 +98,9 @@ jobs:
               - 'pwa/**'
               - 'server/**'
               - 'scripts/package-desktop.sh'
+              # The app carries copies of the installers (a test compares them).
+              - 'scripts/install.sh'
+              - 'scripts/install.ps1'
             # The app's own code: the macOS legs (the dearest runners) run
             # only for it
             desktop_app:

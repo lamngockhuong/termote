@@ -47,8 +47,16 @@ func (t Target) Command(args ...string) []string { return t.Tool("termote", args
 var toolNames = map[string]bool{"termote": true, "brew": true}
 
 // toolScript is the code of the shell Tool runs inside WSL: the command is
-// its $0 and the arguments its "$@", so neither is ever parsed as code.
-const toolScript = `exec "$0" "$@"`
+// its $0 and the arguments its "$@", so neither is ever parsed as code. A
+// termote not on the login shell's PATH (the installer's ~/.local/bin is
+// not on every distro's) is run from the install's current version; with
+// neither, exec fails with 127, which the link reads as not installed.
+const toolScript = `c=$0
+if [ "$c" = termote ] && ! command -v termote >/dev/null 2>&1; then
+  f=${XDG_DATA_HOME:-$HOME/.local/share}/termote/current/bin/termote
+  [ -x "$f" ] && c=$f
+fi
+exec "$c" "$@"`
 
 // Tool is the argv that runs the command name with args on the target. name
 // is one of toolNames, or an absolute path to one of them (a Homebrew
@@ -83,8 +91,9 @@ func validTool(name string) bool {
 
 // findTermote is this computer's Termote: the command on PATH, else where
 // the installer or Homebrew puts it (an app started from a desktop menu may
-// not have the user's shell PATH), else "termote" (the start then fails as
-// not installed).
+// not have the user's shell PATH; the installer's current version when its
+// `termote link` did not run), else "termote" (the start then fails as not
+// installed).
 func findTermote(lookPath func(string) (string, error), getenv func(string) string, goos string) string {
 	if p, err := lookPath("termote"); err == nil && !strings.HasSuffix(strings.ToLower(p), ".cmd") {
 		return p
@@ -101,8 +110,13 @@ func findTermote(lookPath func(string) (string, error), getenv func(string) stri
 		}
 	} else {
 		home := getenv("HOME")
+		data := getenv("XDG_DATA_HOME")
+		if !filepath.IsAbs(data) {
+			data = filepath.Join(home, ".local", "share")
+		}
 		candidates = append(candidates,
 			filepath.Join(home, ".local", "bin", "termote"),
+			filepath.Join(data, "termote", "current", "bin", "termote"),
 			"/opt/homebrew/bin/termote",
 			"/usr/local/bin/termote",
 			"/home/linuxbrew/.linuxbrew/bin/termote",
