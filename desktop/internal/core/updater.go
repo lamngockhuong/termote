@@ -149,6 +149,9 @@ func spawnWith(argv, env []string, stdin *os.File, out io.Writer) (func() error,
 
 // Updater runs the app's updates.
 type Updater struct {
+	// Lang is the language of the messages the pages show (English when
+	// nil).
+	Lang  func() string
 	Spawn Spawner
 	// Run reads `termote status --json` after a run.
 	Run Runner
@@ -326,17 +329,17 @@ func (u *Updater) run(t Target, r *updateRun, homebrew bool) {
 			u.mu.Lock()
 			r.retry = r.out.contains(attempted)
 			u.mu.Unlock()
-			u.finish(t, r, false, "The update did not complete. Termote said:")
+			u.finish(t, r, false, NativeText(langOf(u.Lang), "update.msg.failed"))
 			return
 		}
 		if u.Confirm == nil || !u.Confirm(t) {
-			u.finish(t, r, false, "Not updated: the brew update was cancelled.")
+			u.finish(t, r, false, NativeText(langOf(u.Lang), "update.msg.brewCancelled"))
 			return
 		}
 	}
 	steps, ok := u.Homebrew(t)
 	if !ok {
-		u.finish(t, r, false, "Homebrew's brew was not found beside Termote on "+t.Label+". Update it there: brew upgrade termote && termote restart")
+		u.finish(t, r, false, NativeText(langOf(u.Lang), "update.msg.noBrew", t.Label))
 		return
 	}
 	for _, s := range steps {
@@ -344,7 +347,7 @@ func (u *Updater) run(t Target, r *updateRun, homebrew bool) {
 			u.mu.Lock()
 			r.retry = true
 			u.mu.Unlock()
-			u.finish(t, r, false, "The Homebrew update did not complete:")
+			u.finish(t, r, false, NativeText(langOf(u.Lang), "update.msg.brewFailed"))
 			return
 		}
 	}
@@ -367,15 +370,16 @@ func (u *Updater) step(r *updateRun, argv []string) error {
 // finish ends the run: on success it reads the version the target now runs.
 func (u *Updater) finish(t Target, r *updateRun, ok bool, message string) {
 	if ok {
-		message = "Termote on " + t.Label + " was updated."
+		lang := langOf(u.Lang)
+		message = NativeText(lang, "update.msg.updated", t.Label)
 		ctx, cancel := context.WithTimeout(context.Background(), statusTimeout)
 		out, _ := u.Run(ctx, t.Command("status", "--json"))
 		cancel()
 		var st ServerStatus
 		if json.Unmarshal(out, &st) == nil && releaseVersionRe.MatchString(st.Version) {
-			message = "Termote on " + t.Label + " now runs v" + st.Version + "."
+			message = NativeText(lang, "update.msg.now", t.Label, st.Version)
 			if st.Version == r.from {
-				message = "Termote on " + t.Label + " still runs v" + st.Version + ": it was already the newest release."
+				message = NativeText(lang, "update.msg.same", t.Label, st.Version)
 			}
 		}
 	}

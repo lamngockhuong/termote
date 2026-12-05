@@ -23,10 +23,10 @@ func (p *Proxy) serveInstallPage(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
 		if r.Method == http.MethodGet && q.Get("start") == "1" && offlineMissing(p.offlineInfo()) &&
 			takeKey(&p.installKey, q.Get("key")) && p.StartInstall != nil && due(&p.lastInstall) && p.StartInstall(r.Context()) {
-			writeGoTo(w, "/desktop/install")
+			p.writeGoTo(w, "/desktop/install")
 			return
 		}
-		writeGoTo(w, "/desktop/offline")
+		p.writeGoTo(w, "/desktop/offline")
 		return
 	}
 	st := InstallStatus{}
@@ -34,10 +34,10 @@ func (p *Proxy) serveInstallPage(w http.ResponseWriter, r *http.Request) {
 		st = p.InstallStatus()
 	}
 	if st.State == InstallIdle {
-		writeGoTo(w, "/desktop/offline")
+		p.writeGoTo(w, "/desktop/offline")
 		return
 	}
-	writePage(w, installPage(st))
+	writePage(w, installPage(p.lang(), st))
 }
 
 // offlineMissing reports an offline page that tells the target's Termote
@@ -56,45 +56,47 @@ func (p *Proxy) offlineButton(info OfflineInfo) string {
 	case offlineMissing(info) && p.StartInstall != nil:
 		key := NewToken()[:32]
 		p.installKey.Store(&key)
-		return `<p><a class="button" href="/desktop/install?start=1&amp;key=` + html.EscapeString(key) + `">Install Termote</a> (the app asks first)</p>`
+		return `<p><a class="button" href="/desktop/install?start=1&amp;key=` + html.EscapeString(key) + `">` +
+			NativeText(p.lang(), "offline.installButton") + `</a> ` + NativeText(p.lang(), "page.asksFirst") + `</p>`
 	case offlineNotRunning(info) && p.StartServer != nil:
 		key := NewToken()[:32]
 		p.serverKey.Store(&key)
-		return `<p><a class="button" href="/desktop/server?start=1&amp;key=` + html.EscapeString(key) + `">Start Termote</a> (the app asks first)</p>`
+		return `<p><a class="button" href="/desktop/server?start=1&amp;key=` + html.EscapeString(key) + `">` +
+			NativeText(p.lang(), "offline.startButton") + `</a> ` + NativeText(p.lang(), "page.asksFirst") + `</p>`
 	}
 	return ""
 }
 
-// installPage shows the target's last install. Everything put in it is
-// escaped.
-func installPage(st InstallStatus) string {
+// installPage shows the target's last install, in lang. Everything put in
+// it is escaped.
+func installPage(lang string, st InstallStatus) string {
+	tr := func(key string, a ...any) string { return NativeText(lang, key, a...) }
 	var b strings.Builder
 	target := html.EscapeString(st.Target)
+	open := `<p><a class="button" href="/desktop/retry">` + tr("page.open") + `</a></p>`
 	switch st.State {
 	case InstallConfirming:
-		b.WriteString(pageHead("/desktop/install"))
-		b.WriteString(`<h1>Install Termote on ` + target + `?</h1><p>Answer the app's dialog to go on.</p>`)
+		b.WriteString(pageHead(lang, "/desktop/install"))
+		b.WriteString(`<h1>` + tr("install.page.confirming", target) + `</h1><p>` + tr("page.answerDialog") + `</p>`)
 	case InstallRunning:
-		b.WriteString(pageHead("/desktop/install"))
-		b.WriteString(`<h1>Installing Termote on ` + target + `…</h1><p>The installer downloads the newest release and checks it. ` +
-			`The app never stops it.</p>`)
+		b.WriteString(pageHead(lang, "/desktop/install"))
+		b.WriteString(`<h1>` + tr("install.page.running", target) + `</h1><p>` + tr("install.page.runningNote") + `</p>`)
 	case InstallStarting:
-		b.WriteString(pageHead("/desktop/install"))
-		b.WriteString(`<h1>Termote is installed on ` + target + `. Starting it…</h1>`)
+		b.WriteString(pageHead(lang, "/desktop/install"))
+		b.WriteString(`<h1>` + tr("install.page.starting", target) + `</h1>`)
 	case InstallDone:
 		if st.Warning != "" {
-			b.WriteString(pageHead(""))
-			b.WriteString(`<h1>Termote is installed and running on ` + target + `.</h1><p>` + html.EscapeString(st.Warning) + `</p>` +
-				`<p><a class="button" href="/desktop/retry">Open Termote</a></p>`)
+			b.WriteString(pageHead(lang, ""))
+			b.WriteString(`<h1>` + tr("install.page.done", target) + `</h1><p>` + html.EscapeString(st.Warning) + `</p>` + open)
 		} else {
-			b.WriteString(pageHead("/desktop/retry"))
-			b.WriteString(`<h1>Termote is installed and running on ` + target + `.</h1><p><a class="button" href="/desktop/retry">Open Termote</a></p>`)
+			b.WriteString(pageHead(lang, "/desktop/retry"))
+			b.WriteString(`<h1>` + tr("install.page.done", target) + `</h1>` + open)
 		}
 	default:
-		b.WriteString(pageHead(""))
-		what := `Termote was not installed on ` + target + `.`
+		b.WriteString(pageHead(lang, ""))
+		what := tr("install.page.failed", target)
 		if st.Installed {
-			what = `Termote is installed on ` + target + `, but it did not start.`
+			what = tr("install.page.notStarted", target)
 		}
 		b.WriteString(`<h1>` + what + `</h1><p>` + html.EscapeString(st.Message) + `</p>`)
 	}
@@ -102,7 +104,7 @@ func installPage(st InstallStatus) string {
 		b.WriteString(`<pre>` + html.EscapeString(strings.Join(st.Lines, "\n")) + `</pre>`)
 	}
 	if st.State == InstallFailed {
-		b.WriteString(`<p><a href="/desktop/retry">Back</a></p>`)
+		b.WriteString(`<p><a href="/desktop/retry">` + tr("page.back") + `</a></p>`)
 	}
 	b.WriteString(`</main></body></html>`)
 	return b.String()

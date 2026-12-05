@@ -70,6 +70,9 @@ type ServerOpStatus struct {
 
 // ServerControl starts, stops and reads the targets' servers.
 type ServerControl struct {
+	// Lang is the language of the messages the pages show (English when
+	// nil).
+	Lang   func() string
 	Run    Runner
 	RunEnv EnvRunner
 	// Path reads the user's PATH before a first start (nil: none read).
@@ -256,8 +259,7 @@ func (s *ServerControl) start(ctx context.Context, t Target) (string, error) {
 	}
 	warning := ""
 	if !up.Full && !isWindowsLocal(t) {
-		warning = "Termote started, but the PATH of your shell could not be read: the terminals may miss some of your tools. " +
-			"To start it with your own PATH, run in a terminal there: termote stop, then termote start"
+		warning = NativeText(langOf(s.Lang), "server.msg.path")
 	}
 	return warning, s.waitHealthy(ctx, t)
 }

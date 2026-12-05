@@ -15,6 +15,10 @@ var nativeTexts = map[string]map[string]string{
 		// Buttons every dialog shares.
 		"cancel": "Cancel",
 
+		// This computer's target, standing alone and inside a sentence.
+		"target.local":       "This computer",
+		"target.localInText": "This computer",
+
 		// The Termote menu (the menu bar, or the tray icon's).
 		"menu.target":         "Target",
 		"menu.web":            "Web access",
@@ -163,6 +167,9 @@ var nativeTexts = map[string]map[string]string{
 	"vi": {
 		"cancel": "Hủy",
 
+		"target.local":       "Máy này",
+		"target.localInText": "máy này",
+
 		"menu.target":         "Chọn Termote",
 		"menu.web":            "Truy cập web",
 		"menu.version":        "Phiên bản server %s",
@@ -299,8 +306,13 @@ var nativeTexts = map[string]map[string]string{
 	},
 }
 
+// localLabel is this computer's target label (NativeTarget), in English:
+// the app's own words, unlike a WSL distro's name.
+const localLabel = "This computer"
+
 // NativeText is the text key of the native dialogs and menu in lang
-// (English when lang has none), formatted with a when given.
+// (English when lang has none), formatted with a when given. An argument
+// that is this computer's label takes lang's words for it inside a sentence.
 func NativeText(lang, key string, a ...any) string {
 	s, ok := nativeTexts[lang][key]
 	if !ok {
@@ -309,7 +321,21 @@ func NativeText(lang, key string, a ...any) string {
 	if len(a) == 0 {
 		return s
 	}
+	for i, v := range a {
+		if v == localLabel {
+			a[i] = NativeText(lang, "target.localInText")
+		}
+	}
 	return fmt.Sprintf(s, a...)
+}
+
+// TargetName is a target's label in lang standing alone (a menu item, a
+// button): this computer's in lang's words, a WSL distro's as it is.
+func TargetName(lang, label string) string {
+	if label == localLabel {
+		return NativeText(lang, "target.local")
+	}
+	return label
 }
 
 // langOf is the language lang reports; English when nil.

@@ -229,15 +229,15 @@ func TestProxyUpdatePage(t *testing.T) {
 
 func TestUpdatePageFailed(t *testing.T) {
 	st := UpdateStatus{State: UpdateFailed, Target: "This computer", Message: "The update did not complete. Termote said:", Lines: []string{"rolled back"}, Retry: true}
-	if body := updatePage(st, true); !strings.Contains(body, "was not updated") || !strings.Contains(body, `href="/desktop/update?start=1"`) ||
+	if body := updatePage("en", st, true); !strings.Contains(body, "was not updated") || !strings.Contains(body, `href="/desktop/update?start=1"`) ||
 		!strings.Contains(body, "<pre>rolled back</pre>") {
 		t.Fatalf("old: %s", body)
 	}
-	if body := updatePage(st, false); strings.Contains(body, "start=1") || !strings.Contains(body, "Back to Termote") {
+	if body := updatePage("en", st, false); strings.Contains(body, "start=1") || !strings.Contains(body, "Back to Termote") {
 		t.Fatalf("running server: %s", body)
 	}
 	st.Retry = false
-	if body := updatePage(st, true); strings.Contains(body, "start=1") {
+	if body := updatePage("en", st, true); strings.Contains(body, "start=1") {
 		t.Fatalf("refusal: %s", body)
 	}
 }
@@ -245,7 +245,7 @@ func TestUpdatePageFailed(t *testing.T) {
 func TestProxyAppOldPage(t *testing.T) {
 	p, h := newTestProxy(t, nil)
 	w := do(h, http.MethodGet, "/desktop/app-old", nil, nil)
-	if w.Code != 200 || w.Header().Get("Content-Security-Policy") != pagePolicy || !strings.Contains(w.Body.String(), "older than Termote on this computer") ||
+	if w.Code != 200 || w.Header().Get("Content-Security-Policy") != pagePolicy || !strings.Contains(w.Body.String(), "older than Termote on This computer") ||
 		!strings.Contains(w.Body.String(), releasesURL) {
 		t.Fatalf("%d %s", w.Code, w.Body)
 	}
@@ -397,7 +397,7 @@ func TestSelfUpdatePage(t *testing.T) {
 		{SelfStatus{State: SelfFailed, Message: "m", Recheck: true}, []string{"did not complete", `href="/desktop/update?check=1"`, "Back to Termote"}, false},
 	}
 	for _, c := range cases {
-		body := selfUpdatePage(c.st, server)
+		body := selfUpdatePage("en", c.st, server)
 		for _, w := range c.want {
 			if !strings.Contains(body, w) {
 				t.Errorf("%s: no %q in %s", c.st.State, w, body)
@@ -407,7 +407,7 @@ func TestSelfUpdatePage(t *testing.T) {
 			t.Errorf("%s: %s", c.st.State, body)
 		}
 	}
-	if body := selfUpdatePage(SelfStatus{State: SelfFailed, Message: "m"}, server); strings.Contains(body, "check=1") {
+	if body := selfUpdatePage("en", SelfStatus{State: SelfFailed, Message: "m"}, server); strings.Contains(body, "check=1") {
 		t.Fatal(body)
 	}
 	// Served instead of the Updater's page while the app's update shows.
@@ -435,14 +435,14 @@ func TestSelfConfirmText(t *testing.T) {
 // The old-termote page offers the app's update from 1.10.0 on.
 func TestOfflinePageUpdateButton(t *testing.T) {
 	old := OfflineInfo{Target: "This computer", Old: true, Version: "2.37.0"}
-	if body := offlinePage(old, true); !strings.Contains(body, `href="/desktop/update?start=1"`) {
+	if body := offlinePage("en", old, true); !strings.Contains(body, `href="/desktop/update?start=1"`) {
 		t.Fatalf("button: %s", body)
 	}
-	if body := offlinePage(old, false); strings.Contains(body, "start=1") {
+	if body := offlinePage("en", old, false); strings.Contains(body, "start=1") {
 		t.Fatalf("no updater: %s", body)
 	}
 	old.Version = "1.9.0"
-	if body := offlinePage(old, true); strings.Contains(body, "start=1") {
+	if body := offlinePage("en", old, true); strings.Contains(body, "start=1") {
 		t.Fatalf("unsigned: %s", body)
 	}
 }

@@ -123,3 +123,55 @@ func TestPrefsOnLocale(t *testing.T) {
 		t.Fatal(p.Locale())
 	}
 }
+
+// This computer's label takes the language's words, inside a sentence and
+// standing alone; a WSL distro's stays.
+func TestNativeTextLocalLabel(t *testing.T) {
+	if got := NativeText("vi", "server.confirm.stop", NativeTarget("").Label); !strings.HasPrefix(got, "Dừng Termote trên máy này?") {
+		t.Fatal(got)
+	}
+	if got := NativeText("en", "server.confirm.stop", NativeTarget("").Label); !strings.HasPrefix(got, "Stop Termote on This computer?") {
+		t.Fatal(got)
+	}
+	if TargetName("vi", NativeTarget("").Label) != "Máy này" || TargetName("vi", WSLTarget("Ubuntu").Label) != "WSL: Ubuntu" {
+		t.Fatal(TargetName("vi", NativeTarget("").Label))
+	}
+}
+
+// The app's own pages speak the page's language, escape what fills them,
+// and say so in their lang attribute.
+func TestPagesVietnamese(t *testing.T) {
+	for name, page := range map[string]string{
+		"offline": offlinePage("vi", OfflineInfo{Target: "WSL: <b>", Missing: true}, false),
+		"install": installPage("vi", InstallStatus{Target: "WSL: <b>", State: InstallRunning}),
+		"server":  serverPage("vi", ServerOpStatus{Target: "WSL: <b>", Action: ActionRestart, State: OpRunning}),
+		"update":  updatePage("vi", UpdateStatus{Target: "WSL: <b>", State: UpdateFailed, Message: "x", Retry: true}, true),
+		"appOld":  appOldPage("vi", "WSL: <b>", true, ""),
+		"self":    selfUpdatePage("vi", SelfStatus{Target: "WSL: <b>", State: SelfServer, App: "2.39.0"}, UpdateStatus{}),
+	} {
+		if !strings.Contains(page, `<html lang="vi">`) || !strings.Contains(page, "WSL: &lt;b&gt;") || strings.Contains(page, "<b>") {
+			t.Errorf("%s: %s", name, page)
+		}
+		for _, en := range []string{"Termote on", "Try again", "Back", "the app asks first", "Updating", "Installing", "Restarting"} {
+			if strings.Contains(page, en) {
+				t.Errorf("%s: English %q left: %s", name, en, page)
+			}
+		}
+	}
+	if got := serverPage("vi", ServerOpStatus{Target: NativeTarget("").Label, Action: ActionStop, State: OpDone}); !strings.Contains(got, "Termote trên máy này đã dừng.") {
+		t.Fatal(got)
+	}
+}
+
+// A status message takes the language its owner reports when it is made.
+func TestMessagesVietnamese(t *testing.T) {
+	s := NewSelfUpdater("2.39.0")
+	s.Lang = func() string { return "vi" }
+	if got := s.text("self.msg.noNeed", NativeTarget("").Label, "2.39.0", "2.39.0"); got != "Termote trên máy này giờ chạy v2.39.0; ứng dụng (v2.39.0) không cần cập nhật." {
+		t.Fatal(got)
+	}
+	in := &Installs{}
+	if NativeText(langOf(in.Lang), "install.msg.stopped") != "The installer stopped; nothing was started. It said:" {
+		t.Fatal("English when no language is set")
+	}
+}

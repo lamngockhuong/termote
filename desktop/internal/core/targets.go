@@ -36,7 +36,7 @@ func WSLTarget(distro string) Target {
 
 // NativeTarget is this computer's Termote, run as bin ("" finds it).
 func NativeTarget(bin string) Target {
-	return Target{ID: LocalTarget, Label: "This computer", bin: bin}
+	return Target{ID: LocalTarget, Label: localLabel, bin: bin}
 }
 
 // Command is the argv that runs Termote with args on the target.

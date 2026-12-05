@@ -85,6 +85,26 @@ func TestRelabelMenu(t *testing.T) {
 	}
 }
 
+// Every part with dialogs or page messages follows the page's language.
+func TestSpeakPageLanguage(t *testing.T) {
+	token := core.NewToken()
+	d := &desktop{proxy: core.NewProxy(token, "wails://localhost", nil), servers: core.NewServerControl(), phone: core.NewPhone(),
+		machines: core.NewMachines(), logs: core.NewLogs(), installs: core.NewInstalls(), updater: core.NewUpdater(nil, nil),
+		self: core.NewSelfUpdater("2.39.0"), installer: &core.SelfInstaller{}}
+	d.speakPageLanguage()
+	r := httptest.NewRequest(http.MethodPost, "/desktop/prefs", strings.NewReader(`{"locale":"vi"}`))
+	r.Header.Set(core.TokenHeader, token)
+	d.proxy.Middleware(http.NotFoundHandler()).ServeHTTP(httptest.NewRecorder(), r)
+	for name, lang := range map[string]func() string{
+		"servers": d.servers.Lang, "phone": d.phone.Lang, "machines": d.machines.Lang, "logs": d.logs.Lang,
+		"installs": d.installs.Lang, "updater": d.updater.Lang, "self": d.self.Lang, "installer": d.installer.Lang,
+	} {
+		if lang == nil || lang() != "vi" {
+			t.Errorf("%s does not follow the page's language", name)
+		}
+	}
+}
+
 func TestJSString(t *testing.T) {
 	in := "a\"</script>"
 	got := jsString(in)

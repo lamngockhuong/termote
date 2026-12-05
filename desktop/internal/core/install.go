@@ -118,6 +118,9 @@ type InstallStatus struct {
 
 // Installs runs the app's installs, one per target at a time.
 type Installs struct {
+	// Lang is the language of the messages the pages show (English when
+	// nil).
+	Lang    func() string
 	Spawn   InstallSpawner
 	Environ func() []string
 	now     func() time.Time
@@ -191,7 +194,7 @@ func (in *Installs) Run(t Target) error {
 	in.mu.Lock()
 	defer in.mu.Unlock()
 	if err != nil {
-		r.st.State, r.st.Message = InstallFailed, "The installer stopped; nothing was started. It said:"
+		r.st.State, r.st.Message = InstallFailed, NativeText(langOf(in.Lang), "install.msg.stopped")
 		return err
 	}
 	r.st.State, r.st.Installed = InstallStarting, true
@@ -231,7 +234,7 @@ func (in *Installs) Finish(t Target, warning string, err error) {
 		return
 	}
 	if err != nil {
-		r.st.State, r.st.Message = InstallFailed, "Termote was installed, but it did not start: "+firstLine(err.Error())
+		r.st.State, r.st.Message = InstallFailed, NativeText(langOf(in.Lang), "install.msg.notStarted", firstLine(err.Error()))
 		return
 	}
 	r.st.State, r.st.Warning = InstallDone, warning

@@ -417,12 +417,20 @@ func (p *Proxy) servePage(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.URL.Path == "/desktop/retry" && p.Retry != nil && p.retryDue() {
 		if err := p.Retry(r); err == nil {
-			writeGoTo(w, "/")
+			p.writeGoTo(w, "/")
 			return
 		}
 	}
 	info := p.offlineInfo()
-	writePage(w, offlinePageWith(info, p.StartUpdate != nil, p.offlineButton(info)))
+	writePage(w, offlinePageWith(p.lang(), info, p.StartUpdate != nil, p.offlineButton(info)))
+}
+
+// lang is the language the page chose, for the app's own pages.
+func (p *Proxy) lang() string {
+	if p.Prefs == nil {
+		return "en"
+	}
+	return p.Prefs.Locale()
 }
 
 func (p *Proxy) offlineInfo() OfflineInfo {
@@ -447,8 +455,8 @@ func writePage(w http.ResponseWriter, page string) {
 // reloads there at once. Never a redirect: the webviews do not follow a 3xx
 // answered by the app's scheme handler (WebKitGTK shows its body, "See
 // Other.", as the page), and a page with a meta refresh goes on in every one.
-func writeGoTo(w http.ResponseWriter, to string) {
-	writePage(w, pageHeadAfter(to, "0")+`<p><a href="`+html.EscapeString(to)+`">Continue</a></p></main></body></html>`)
+func (p *Proxy) writeGoTo(w http.ResponseWriter, to string) {
+	writePage(w, pageHeadAfter(p.lang(), to, "0")+`<p><a href="`+html.EscapeString(to)+`">`+NativeText(p.lang(), "page.continue")+`</a></p></main></body></html>`)
 }
 
 // retryDue reports whether Retry may run now, and marks it run.
@@ -462,55 +470,57 @@ func due(last *atomic.Int64) bool {
 	return now-prev >= int64(retryEvery) && last.CompareAndSwap(prev, now)
 }
 
-// offlinePage tells how to start Termote on the target; canUpdate offers
-// the app's own update to a Termote too old for the app. Everything put in
-// it is escaped.
-func offlinePage(info OfflineInfo, canUpdate bool) string {
-	return offlinePageWith(info, canUpdate, "")
+// offlinePage tells, in lang, how to start Termote on the target;
+// canUpdate offers the app's own update to a Termote too old for the app.
+// Everything put in it is escaped.
+func offlinePage(lang string, info OfflineInfo, canUpdate bool) string {
+	return offlinePageWith(lang, info, canUpdate, "")
 }
 
 // offlinePageWith is offlinePage with button, the one that installs a
 // Termote missing or starts one not running (offlineButton; "" for none).
-func offlinePageWith(info OfflineInfo, canUpdate bool, button string) string {
-	what := "Termote is not running on " + info.Target + "."
+func offlinePageWith(lang string, info OfflineInfo, canUpdate bool, button string) string {
+	tr := func(key string, a ...any) string { return NativeText(lang, key, a...) }
+	what := tr("offline.notRunning", info.Target)
 	switch {
 	case info.Missing:
-		what = "Termote is not installed on " + info.Target + "."
+		what = tr("offline.missing", info.Target)
 	case info.Old:
-		what = "Termote on " + info.Target + " (v" + info.Version + ") is older than " + linkFirstVersion + ", which the desktop app needs."
+		what = tr("offline.old", info.Target, info.Version, linkFirstVersion)
 	}
 	var b strings.Builder
-	b.WriteString(pageHead(""))
+	b.WriteString(pageHead(lang, ""))
 	b.WriteString(`<h1>` + html.EscapeString(what) + `</h1>`)
 	switch {
 	case info.Missing:
 		if button != "" {
-			b.WriteString(button + `<p>Or install it there, then start it without a web port:</p>`)
+			b.WriteString(button + `<p>` + tr("offline.orInstall") + `</p>`)
 		} else {
-			b.WriteString(`<p>Install it, then start it without a web port:</p>`)
+			b.WriteString(`<p>` + tr("offline.install") + `</p>`)
 		}
 		b.WriteString(`<pre>curl -fsSL https://termote.ohnice.app/install.sh | sh` + "\ntermote start --web=false</pre>")
 	case info.Old && versionBefore(info.Version, signedUpdateVersion):
 		// Its own update checks no release signature: the installer does.
-		b.WriteString(`<p>Update it with the installer, then start it again:</p><pre>curl -fsSL https://termote.ohnice.app/install.sh | sh` +
+		b.WriteString(`<p>` + tr("offline.installer") + `</p><pre>curl -fsSL https://termote.ohnice.app/install.sh | sh` +
 			"\ntermote restart</pre>")
 	case info.Old:
 		if canUpdate {
-			b.WriteString(`<p><a class="button" href="/desktop/update?start=1">Update Termote</a> (the app asks first)</p><p>Or update it there:</p>`)
+			b.WriteString(`<p><a class="button" href="/desktop/update?start=1">` + tr("offline.updateButton") + `</a> ` + tr("page.asksFirst") +
+				`</p><p>` + tr("offline.orUpdate") + `</p>`)
 		} else {
-			b.WriteString(`<p>Update it there:</p>`)
+			b.WriteString(`<p>` + tr("offline.update") + `</p>`)
 		}
 		b.WriteString(`<pre>termote update</pre>` +
-			`<p>Installed with Homebrew:</p><pre>brew upgrade termote &amp;&amp; termote restart</pre>`)
+			`<p>` + tr("offline.homebrew") + `</p><pre>brew upgrade termote &amp;&amp; termote restart</pre>`)
 	case button != "":
-		b.WriteString(button + `<p>Or start it there (without a web port, the desktop app needs none):</p><pre>termote start --web=false</pre>`)
+		b.WriteString(button + `<p>` + tr("offline.orStart") + `</p><pre>termote start --web=false</pre>`)
 	default:
-		b.WriteString(`<p>Start it there (without a web port, the desktop app needs none):</p><pre>termote start --web=false</pre>`)
+		b.WriteString(`<p>` + tr("offline.start") + `</p><pre>termote start --web=false</pre>`)
 	}
 	if info.Message != "" {
-		b.WriteString(`<p>Termote said: <code>` + html.EscapeString(info.Message) + `</code></p>`)
+		b.WriteString(`<p>` + tr("page.termoteSaid") + ` <code>` + html.EscapeString(info.Message) + `</code></p>`)
 	}
-	b.WriteString(`<p><a href="/desktop/retry">Try again</a></p></main></body></html>`)
+	b.WriteString(`<p><a href="/desktop/retry">` + tr("page.retry") + `</a></p></main></body></html>`)
 	return b.String()
 }
 

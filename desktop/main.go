@@ -202,6 +202,7 @@ func (d *desktop) run(files fs.FS) {
 	d.updater.Gate = d.gate
 	d.proxy.Releases, d.proxy.Updates, d.proxy.StartUpdate = d.releases, d.updater, d.startUpdate
 	d.self = core.NewSelfUpdater(appVersion)
+	d.speakPageLanguage()
 	d.self.Apply = d.applySelf
 	d.self.OnApp = func() { d.showMainAt("/desktop/update") }
 	d.proxy.Self, d.proxy.AppInfo = d.self, d.appInfo
@@ -358,7 +359,7 @@ func (d *desktop) pickTarget(first bool) {
 		SetTitle(d.tr("pick.title")).
 		SetMessage(d.tr("pick.message"))
 	for _, t := range d.targets {
-		dlg.AddButton(t.Label).OnClick(func() {
+		dlg.AddButton(core.TargetName(d.lang(), t.Label)).OnClick(func() {
 			// Off the main thread: changing the target waits for the
 			// windows Go opened to close.
 			go func() {
@@ -931,7 +932,7 @@ func (d *desktop) menu(tray bool) *application.Menu {
 		sub := t.AddSubmenu(d.tr("menu.target"))
 		d.targetMenu = t.FindByLabel(d.tr("menu.target"))
 		for _, tg := range d.targets {
-			d.targetItems[tg.ID] = sub.AddRadio(tg.Label, false).OnClick(func(*application.Context) {
+			d.targetItems[tg.ID] = sub.AddRadio(core.TargetName(d.lang(), tg.Label), false).OnClick(func(*application.Context) {
 				if b := d.current(); b == nil || b.Target.ID != tg.ID {
 					d.setTarget(tg, true)
 				}
@@ -957,6 +958,13 @@ func (d *desktop) menu(tray bool) *application.Menu {
 	return m
 }
 
+// speakPageLanguage makes what the parts ask in a dialog and tell on a
+// page speak the page's language.
+func (d *desktop) speakPageLanguage() {
+	d.servers.Lang, d.phone.Lang, d.machines.Lang, d.logs.Lang = d.lang, d.lang, d.lang, d.lang
+	d.installs.Lang, d.updater.Lang, d.self.Lang, d.installer.Lang = d.lang, d.lang, d.lang, d.lang
+}
+
 // relabelMenu gives the menu's items the words of the page's language, once
 // the page changed it.
 func (d *desktop) relabelMenu() {
@@ -976,6 +984,12 @@ func (d *desktop) relabelMenu() {
 		{d.versionItem, versionLabel},
 		{d.reloadItem, d.tr("menu.reload")},
 		{d.quitItem, d.tr("menu.quit")},
+	}
+	for _, tg := range d.targets {
+		labels = append(labels, struct {
+			item  *application.MenuItem
+			label string
+		}{d.targetItems[tg.ID], core.TargetName(d.lang(), tg.Label)})
 	}
 	// A native item's label is GTK's on Linux: set on the main thread, as
 	// updateMenu does.

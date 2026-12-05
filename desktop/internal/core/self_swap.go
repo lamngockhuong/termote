@@ -220,6 +220,9 @@ func newNonce() string {
 
 // SelfInstaller updates the running app.
 type SelfInstaller struct {
+	// Lang is the language of the messages the pages show (English when
+	// nil).
+	Lang    func() string
 	dir     string
 	version string
 	exe     string
@@ -300,7 +303,7 @@ func (s *SelfInstaller) Apply(ctx context.Context, v string, step func(string)) 
 }
 
 func (s *SelfInstaller) apply(ctx context.Context, cur, v string, step func(string)) (*Handoff, error) {
-	step("Checking the release's signature")
+	step(NativeText(langOf(s.Lang), "self.doing.signature"))
 	listing, err := s.fetch.Checksums(ctx, v)
 	if err != nil {
 		return nil, err
@@ -310,7 +313,7 @@ func (s *SelfInstaller) apply(ctx context.Context, cur, v string, step func(stri
 	if sum == "" {
 		return nil, fmt.Errorf("%w: %s/%s", ErrNoPackage, s.goos, s.goarch)
 	}
-	step("Checking this copy of the app")
+	step(NativeText(langOf(s.Lang), "self.doing.current"))
 	if err := s.plat.checkCurrent(ctx, cur, s.version, s.fetch.Checksums); err != nil {
 		return nil, err
 	}
@@ -324,12 +327,12 @@ func (s *SelfInstaller) apply(ctx context.Context, cur, v string, step func(stri
 			os.RemoveAll(tmp)
 		}
 	}()
-	step("Downloading " + name)
+	step(NativeText(langOf(s.Lang), "self.doing.download", name))
 	pkg := filepath.Join(tmp, name)
 	if err := s.fetch.Download(ctx, s.fetch.assetURL(v, name), pkg, sum, packageMax); err != nil {
 		return nil, fmt.Errorf("cannot download %s: %w", name, err)
 	}
-	step("Installing")
+	step(NativeText(langOf(s.Lang), "self.doing.install"))
 	next, err := s.plat.prepare(pkg, tmp, cur, v)
 	if err != nil {
 		return nil, err
