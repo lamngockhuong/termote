@@ -46,6 +46,13 @@ describe('openDesktopWindow', () => {
     expect(await openDesktopWindow('/', false)).toBe(want)
   })
 
+  it('fails on a 429 whose body is not JSON', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response('not json', { status: 429 }),
+    )
+    expect(await openDesktopWindow('/', false)).toBe('failed')
+  })
+
   it('fails when the request does', async () => {
     vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('offline'))
     expect(await openDesktopWindow('/', false)).toBe('failed')

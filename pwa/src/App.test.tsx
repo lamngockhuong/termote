@@ -7320,6 +7320,16 @@ describe('App views, view-only and deep links', () => {
         expect(await screen.findByTestId('toast')).toHaveTextContent(
           'Too many windows are open',
         )
+        fetchSpy.mockResolvedValue(
+          new Response('{"code":"window_failed"}', { status: 500 }),
+        )
+        fireEvent.click(screen.getByRole('button', { name: 'Command palette' }))
+        fireEvent.click(
+          await screen.findByRole('button', { name: 'Open in new window' }),
+        )
+        expect(
+          await screen.findByText('Could not open the window. Try again.'),
+        ).toBeInTheDocument()
       } finally {
         fetchSpy.mockRestore()
         vi.unstubAllEnvs()

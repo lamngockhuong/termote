@@ -353,7 +353,7 @@ describe('the title', () => {
           expect(new Headers(init?.headers).get(TOKEN_HEADER)).toBe('secret')
           return (JSON.parse(String(init?.body)) as { title: string }).title
         })
-    return { titles }
+    return { titles, fetch }
   }
 
   beforeEach(() => {
@@ -381,6 +381,17 @@ describe('the title', () => {
     document.title = '● c · Termote'
     await vi.advanceTimersByTimeAsync(300)
     expect(titles()).toHaveLength(2)
+  })
+
+  it('drops a failed send; the next title is sent again', async () => {
+    const { titles, fetch } = titleWindow()
+    await vi.advanceTimersByTimeAsync(0)
+    fetch.mockRejectedValueOnce(new TypeError('offline'))
+    document.title = 'a · Termote'
+    await vi.advanceTimersByTimeAsync(300)
+    document.title = 'b · Termote'
+    await vi.advanceTimersByTimeAsync(300)
+    expect(titles()).toEqual(['Termote', 'a · Termote', 'b · Termote'])
   })
 
   it('is cut to what Go keeps', async () => {
