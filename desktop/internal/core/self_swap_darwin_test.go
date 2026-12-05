@@ -104,6 +104,21 @@ func TestSelfSwapDarwinLocate(t *testing.T) {
 	}
 }
 
+// A copy opened on the mounted DMG is told to drag the app out; any other
+// folder it cannot write keeps the generic message.
+func TestSelfSwapDarwinUnwritable(t *testing.T) {
+	for _, c := range []struct{ dir, want string }{
+		{"/Volumes/Termote", "drag it to Applications"},
+		{"/Volumes/Termote 1", "drag it to Applications"},
+		{"/Applications", "cannot write in /Applications"},
+		{"/Volumes", "cannot write in /Volumes"},
+	} {
+		if err := unwritableBundleDir(c.dir); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: %v", c.dir, err)
+		}
+	}
+}
+
 // A running bundle is renamed and put back.
 func TestSelfSwapDarwinBundleSwap(t *testing.T) {
 	dir := t.TempDir()

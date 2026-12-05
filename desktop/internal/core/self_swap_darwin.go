@@ -71,9 +71,21 @@ func (darwinSwap) locate(exe string) (string, error) {
 		return "", errors.New("this is not Termote's app bundle; download the new version from " + releasesURL)
 	}
 	if !writableDir(filepath.Dir(app)) {
-		return "", fmt.Errorf("the app cannot write in %s, where it is; download the new version from %s", filepath.Dir(app), releasesURL)
+		return "", unwritableBundleDir(filepath.Dir(app))
 	}
 	return app, nil
+}
+
+// unwritableBundleDir says why a bundle in dir, a folder the app cannot
+// write, does not update itself. A copy opened on its disk image (the DMG
+// carries no quarantine, so it is not translocated) runs from the read-only
+// volume under /Volumes: it is told to drag the app out, where a standard
+// user needs ~/Applications (only admins write /Applications).
+func unwritableBundleDir(dir string) error {
+	if strings.HasPrefix(dir, "/Volumes/") {
+		return errors.New("Termote runs from its disk image: drag it to Applications (or ~/Applications) and open it from there")
+	}
+	return fmt.Errorf("the app cannot write in %s, where it is; download the new version from %s", dir, releasesURL)
 }
 
 func (darwinSwap) checkCurrent(context.Context, string, string, func(context.Context, string) ([]byte, error)) error {

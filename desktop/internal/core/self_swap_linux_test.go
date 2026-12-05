@@ -96,6 +96,38 @@ func TestSelfSwapLinuxLocate(t *testing.T) {
 	}
 }
 
+// The release's .deb/.rpm puts the app at /usr/bin/termote-desktop: that
+// exact path is told to download the new package, whatever $APPIMAGE holds.
+func TestSelfSwapLinuxLocatePackaged(t *testing.T) {
+	for _, c := range []struct {
+		name, exe string
+		inherit   bool
+		want      error
+	}{
+		{"package", "/usr/bin/termote-desktop", false, errPackaged},
+		{"package, inherited APPIMAGE", "/usr/bin/termote-desktop", true, errPackaged},
+		{"elsewhere", "/usr/local/bin/termote-desktop", false, errNotAppImage},
+		{"elsewhere, inherited APPIMAGE", "/usr/local/bin/termote-desktop", true, errNotAppImage},
+		{"another name in /usr/bin", "/usr/bin/termote-desktop2", true, errNotAppImage},
+	} {
+		l, env, _ := linuxHarness(t)
+		if !c.inherit {
+			delete(env, "APPDIR")
+			delete(env, "APPIMAGE")
+		}
+		exe := c.exe
+		l.selfExe = func() (string, error) { return exe, nil }
+		if _, err := l.locate(""); err != c.want {
+			t.Errorf("%s: %v", c.name, err)
+		}
+	}
+	// The AppImage's own exe keeps the AppImage's rules.
+	l, _, appimage := linuxHarness(t)
+	if cur, err := l.locate(""); err != nil || cur != appimage {
+		t.Fatalf("AppImage: %s %v", cur, err)
+	}
+}
+
 func TestSelfSwapLinuxCheckCurrent(t *testing.T) {
 	l, _, appimage := linuxHarness(t)
 	sum := sha256.Sum256([]byte("the AppImage"))
