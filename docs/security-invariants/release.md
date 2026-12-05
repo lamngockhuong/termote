@@ -237,7 +237,10 @@ Part of the [security invariants](README.md): Homebrew, release integrity, the w
   `schtasks /Query /XML`, whose output is in the console's code page and is trusted only as valid UTF-8.
   An unreadable task skips the check, as a missing unit or plist does. Paths compare as one file
   (`os.SameFile`), and on Windows also case-insensitively. Tests read a task file under a temporary
-  `SystemRoot` and a fake `schtasks`, never the real task.
+  `SystemRoot` and a fake `schtasks`, never the real task. `start` reads the same registration before it
+  rewrites it (`registeredOtherExe`, `server/cli_start.go`) and, when it ran another binary, still registers
+  this install and warns with the old binary's path; it never refuses, so `update`'s advice (`<current> start`)
+  keeps working, and nothing it cannot read fails `start` or prints a warning.
 - **Desktop app release** (`.github/workflows/desktop.yml`, `scripts/package-desktop.sh`): the desktop
   app (`desktop/`) is built and packaged by a called workflow that gets no secret (its callers pass no
   `secrets:`), names no environment and reads only (`contents: read`), so cgo and the Wails dependency

@@ -181,7 +181,9 @@ termote start --mux hc      # the herdr app's terminals, through herdr-core
 `start` registers the server with the OS supervisor so it survives logins: a systemd user unit
 on Linux (falls back to a detached process + PID file where there is no user systemd, e.g.
 WSL2), a launchd agent on macOS, a Scheduled Task on Windows (no admin needed). `stop` keeps
-the registration — it starts again at the next login; `uninstall` removes it.
+the registration — it starts again at the next login; `uninstall` removes it. Each user has one
+registration, shared by every install (a second install, a checkout's dev shim): `start` from
+another install takes it over and warns with the binary it ran before.
 
 **When to use:** need host tool access (claude, git, node), no container overhead, or the
 Herdr, Zellij or herdr-core backend.
