@@ -1836,14 +1836,19 @@ export function SessionSidebar({
         {/* The title bar's left part when it is folded into the page (wco:) */}
         <div
           data-titlebar
-          className="flex h-12 shrink-0 items-center justify-between pl-3 pr-1.5 wco:pl-[max(0.75rem,var(--titlebar-left))]"
+          // The buttons never shrink: dragged to its narrowest, the sidebar
+          // drops the name and keeps the mark, so the collapse button stays
+          // inside the edge instead of under the resize line
+          className="@container flex h-12 shrink-0 items-center justify-between gap-1 pl-3 pr-1.5 wco:pl-[max(0.75rem,var(--titlebar-left))]"
         >
-          <span className="flex items-center gap-2 text-[15px] font-semibold text-fg ui-terminal:font-label">
+          <span className="flex min-w-0 items-center gap-2 text-[15px] font-semibold text-fg ui-terminal:font-label">
             <BrandMark className="size-6 shrink-0" blink="hover" />
-            {/* i18n-ignore: the product's name */}
-            Termote
+            <span className="truncate @max-[15rem]:hidden">
+              {/* i18n-ignore: the product's name */}
+              Termote
+            </span>
           </span>
-          <span className="flex items-center">
+          <span className="flex shrink-0 items-center">
             {searchToggle}
             {overviewButton}
             <IconButton
