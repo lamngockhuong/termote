@@ -79,6 +79,8 @@ func (c *cli) cmdStatusline(args []string) error {
 
 // runUserStatusline runs the user's own status line command with stdin,
 // through the shell Claude Code runs it with, and gives its exit status.
+// The command and what it started end when it returns or when the hook
+// ends, killed included (startStatuslineCmd).
 func (c *cli) runUserStatusline(command string, stdin []byte) int {
 	name, args := statuslineShell(c.goos, c.getenv, exec.LookPath, fileExists)
 	cmd := exec.Command(name, append(args, command)...)
@@ -86,7 +88,11 @@ func (c *cli) runUserStatusline(command string, stdin []byte) int {
 	cmd.Stdin = bytes.NewReader(stdin)
 	cmd.Stdout, cmd.Stderr = c.out, c.errOut
 	cmd.Env = append(os.Environ(), statuslineEnvGuard+"=1")
-	err := cmd.Run()
+	end, err := startStatuslineCmd(cmd)
+	if err == nil {
+		err = cmd.Wait()
+		end()
+	}
 	var ee *exec.ExitError
 	switch {
 	case err == nil:
