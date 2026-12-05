@@ -48,7 +48,6 @@ function renderSheet(
   extra: {
     canPairFull?: boolean
     validityLeft?: number
-    onOpenPhone?: () => void
   } = {},
 ) {
   const view = render(
@@ -435,37 +434,5 @@ describe('PairDeviceSheet in the desktop app', () => {
     expect(screen.queryByRole('img')).toBeNull()
     expect(screen.queryByText(/termote\.desktop/)).toBeNull()
     expect(screen.queryByRole('button', { name: 'Copy link' })).toBeNull()
-    expect(
-      screen.queryByRole('button', { name: 'Open on your phone' }),
-    ).toBeNull()
-  })
-
-  it('offers Open on your phone in place of the link', async () => {
-    vi.stubEnv('MODE', 'desktop')
-    const onOpenPhone = vi.fn()
-    const { onClose } = renderSheet(
-      vi.fn(async () =>
-        made({ url: 'http://termote.desktop/pair?code=ABCDE-FGHIJ' }),
-      ),
-      vi.fn(),
-      { onOpenPhone },
-    )
-    fireEvent.click(screen.getByRole('button', { name: 'Make code' }))
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Open on your phone' }),
-    )
-    expect(onClose).toHaveBeenCalled()
-    expect(onOpenPhone).toHaveBeenCalled()
-  })
-
-  it('never offers it in a browser, which shows the link', async () => {
-    renderSheet(undefined, vi.fn(), { onOpenPhone: vi.fn() })
-    fireEvent.click(screen.getByRole('button', { name: 'Make code' }))
-    expect(
-      await screen.findByRole('button', { name: 'Copy link' }),
-    ).toBeVisible()
-    expect(
-      screen.queryByRole('button', { name: 'Open on your phone' }),
-    ).toBeNull()
   })
 })

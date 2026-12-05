@@ -122,7 +122,7 @@ func TestRealServer(t *testing.T) {
 	if w.Code != http.StatusOK || w.Header().Get("Set-Cookie") != "" {
 		t.Fatalf("health: %d %s", w.Code, w.Body)
 	}
-	// Open on your phone: with the web port off no address; the app's full
+	// Pairing a phone: with the web port off no address; the app's full
 	// session may see the password (never printed here) and make a view-only
 	// code with the target's own CLI.
 	tgt := NativeTarget(bin)

@@ -63,10 +63,10 @@ import {
 import { DevicesSection } from './devices-section'
 import { LogsSection } from './logs-section'
 import { MachinesSection } from './machines-section'
-import { PhoneSection } from './phone-section'
 import { PlanLimitsSection } from './plan-limits-section'
 import { PromptTemplatesSection } from './prompt-templates-section'
 import { ServerSection } from './server-section'
+import { ITEM_LIST } from './settings-item-list'
 import { SettingsTransferSection } from './settings-transfer-section'
 import { ShortcutsSection } from './shortcuts-section'
 import { SigninsSection } from './signins-section'
@@ -190,22 +190,20 @@ function SettingsRow({
   )
 }
 
-// The rows of a group, and on a phone the list of groups: a hairline between
-// items, a card in the native and neutral styles
-const ITEM_LIST =
-  'divide-y divide-border border-y border-border ui-native:mx-4 ui-native:overflow-hidden ui-native:rounded-panel ui-native:border-0 ui-neutral:mx-4 ui-neutral:rounded-panel ui-neutral:border'
-
 // A titled block of rows. Only the group picked shows: in the left rail on
 // desktop, from the list of groups on a phone.
 function SettingsGroup({
   id,
   title,
   active,
+  cards = false,
   children,
 }: {
   id: string
   title: string
   active: boolean
+  // cards: the rows draw their own lists (several cards, each titled)
+  cards?: boolean
   children: ReactNode
 }) {
   const headingId = useId()
@@ -224,7 +222,7 @@ function SettingsGroup({
       >
         {title}
       </h3>
-      <div className={ITEM_LIST}>{children}</div>
+      {cards ? children : <div className={ITEM_LIST}>{children}</div>}
     </section>
   )
 }
@@ -677,6 +675,8 @@ interface GroupDef {
   id: string
   title: string
   rows: ReactNode
+  // The rows draw their own cards rather than sit in one list
+  cards?: boolean
   // Under the title in a phone's list: what the group is set to now
   summary?: string
 }
@@ -1442,7 +1442,7 @@ export function SettingsModal({
       title: t('settings.group.devices'),
       rows: (
         <DevicesSection
-          onOpenPhone={isDesktop() ? () => openGroup('phone') : undefined}
+          onOpenOptions={isDesktop() ? () => openGroup('server') : undefined}
         />
       ),
     })
@@ -1519,19 +1519,17 @@ export function SettingsModal({
     groups.push({
       id: 'server',
       title: t('settings.group.server'),
+      cards: true,
       rows: (
         <>
-          <ServerSection />
+          <div className={ITEM_LIST}>
+            <ServerSection />
+          </div>
           <StartOptionsSection
             onOpenUpdates={updates ? () => openGroup('updates') : undefined}
           />
         </>
       ),
-    })
-    groups.push({
-      id: 'phone',
-      title: t('settings.group.phone'),
-      rows: <PhoneSection />,
     })
     groups.push({
       id: 'machines',
@@ -1706,6 +1704,7 @@ export function SettingsModal({
                 id={g.id}
                 title={g.title}
                 active={g.id === shownGroup}
+                cards={g.cards}
               >
                 {g.rows}
               </SettingsGroup>

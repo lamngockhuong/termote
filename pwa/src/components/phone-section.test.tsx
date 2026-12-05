@@ -10,10 +10,6 @@ import type {
   PhonePairRequest,
   PhonePairResult,
 } from '../utils/desktop-phone'
-import type {
-  StartChange,
-  StartOptionsApplied,
-} from '../utils/desktop-start-options'
 import {
   addressLabel,
   PhoneSection,
@@ -25,7 +21,6 @@ const mock = vi.hoisted(() => ({
   read: vi.fn<() => Promise<PhoneAddressesRead>>(),
   pair: vi.fn<(r: PhonePairRequest) => Promise<PhonePairResult>>(),
   password: vi.fn<() => Promise<PasswordResult>>(),
-  apply: vi.fn<(c: StartChange) => Promise<StartOptionsApplied>>(),
   copy: vi.fn<(s: string) => Promise<void>>(),
 }))
 vi.mock('../utils/desktop-phone', async (importOriginal) => ({
@@ -33,9 +28,6 @@ vi.mock('../utils/desktop-phone', async (importOriginal) => ({
   fetchPhoneAddresses: () => mock.read(),
   pairPhone: (r: PhonePairRequest) => mock.pair(r),
   showPassword: () => mock.password(),
-}))
-vi.mock('../utils/desktop-start-options', () => ({
-  applyStartOptions: (c: StartChange) => mock.apply(c),
 }))
 vi.mock('../utils/copy-text', () => ({
   writeClipboard: (s: string) => mock.copy(s),
@@ -168,11 +160,10 @@ describe('PhoneSection', () => {
     ).toBeInTheDocument()
   })
 
-  it('offers to turn on LAN access when no address is reachable', async () => {
-    mock.read.mockResolvedValueOnce(
-      list({ lan: false, addresses: [], hidden: 1 }),
-    )
-    render(<PhoneSection />)
+  it('points to the start options when no address is reachable', async () => {
+    mock.read.mockResolvedValue(list({ lan: false, addresses: [], hidden: 1 }))
+    const onOpenOptions = vi.fn()
+    render(<PhoneSection onOpenOptions={onOpenOptions} />)
     expect(
       await screen.findByText(en['settings.phone.noAddress']),
     ).toBeInTheDocument()
@@ -181,39 +172,10 @@ describe('PhoneSection', () => {
         '1 address of a virtual network (Docker, a VM, a VPN) is left out.',
       ),
     ).toBeInTheDocument()
-
-    // Cancelled in the app's dialog: nothing more.
-    mock.apply.mockResolvedValueOnce({ kind: 'cancelled' })
-    fireEvent.click(button('Turn on access from your network (LAN)'))
-    await waitFor(() =>
-      expect(mock.apply).toHaveBeenCalledWith({ lan: true, web: true }),
-    )
-    expect(mock.read).toHaveBeenCalledTimes(1)
-
-    // Refusals, each in words.
-    for (const [res, text] of [
-      [{ kind: 'busy' }, en['settings.server.busy']],
-      [{ kind: 'old' }, en['settings.options.old']],
-      [{ kind: 'refused', message: 'port taken' }, 'port taken'],
-      [{ kind: 'failed' }, 'It did not work.'],
-    ] as const) {
-      mock.apply.mockResolvedValueOnce(res)
-      fireEvent.click(button('Turn on access from your network (LAN)'))
-      expect(await screen.findByRole('alert')).toHaveTextContent(text)
-    }
-
-    // Done: the list is read again.
-    mock.apply.mockResolvedValueOnce({
-      kind: 'done',
-      devicesSignedOut: false,
-      paired: false,
-    })
-    mock.read.mockResolvedValueOnce(list())
-    fireEvent.click(button('Turn on access from your network (LAN)'))
-    expect(
-      await screen.findByText(en['settings.phone.lanOn']),
-    ).toBeInTheDocument()
-    expect(await screen.findByLabelText('Address')).toBeInTheDocument()
+    // Nothing turns LAN access on from here
+    expect(screen.queryByRole('button', { name: /LAN/ })).toBeNull()
+    fireEvent.click(button('Open Termote on this computer'))
+    expect(onOpenOptions).toHaveBeenCalled()
   })
 
   it('says nothing to turn on when LAN is on but nothing is reachable', async () => {
@@ -259,10 +221,15 @@ describe('PhoneSection', () => {
       'Address',
     )) as HTMLSelectElement
     expect(screen.getByText(/left out\./)).toBeInTheDocument()
-    expect(screen.getByText(en['settings.phone.firewall'])).toBeInTheDocument()
+    // Tailscale first, though the app listed the LAN address first
+    expect(Array.from(address.options).map((o) => o.textContent)).toEqual([
+      'Tailscale · https://box.ts.net',
+      'Your network · wlan0 · http://192.168.1.20:7680',
+    ])
+    expect(screen.queryByText(en['settings.phone.firewall'])).toBeNull()
     expect(screen.getByText(en['settings.phone.fullWarn'])).toBeInTheDocument()
     fireEvent.change(address, { target: { value: '1' } })
-    expect(screen.queryByText(en['settings.phone.firewall'])).toBeNull()
+    expect(screen.getByText(en['settings.phone.firewall'])).toBeInTheDocument()
     fireEvent.click(screen.getByRole('radio', { name: 'View only' }))
     expect(screen.queryByText(en['settings.phone.fullWarn'])).toBeNull()
     fireEvent.change(screen.getByLabelText('Stays signed in for'), {
@@ -276,8 +243,9 @@ describe('PhoneSection', () => {
     mock.pair.mockResolvedValueOnce({ kind: 'cancelled' })
     fireEvent.click(button('Make the QR code'))
     await waitFor(() =>
+      // The LAN address, by its index in the app's list
       expect(mock.pair).toHaveBeenCalledWith({
-        address: 1,
+        address: 0,
         role: 'view',
         name: 'Pixel',
         expires: 'never',
@@ -371,15 +339,17 @@ describe('PhoneSection', () => {
     mock.read.mockResolvedValue(list())
     render(<PhoneSection />)
     fireEvent.click(await screen.findByRole('radio', { name: 'Link only' }))
-    expect(
-      screen.getByRole('img', { name: 'QR code of the address' }),
-    ).toHaveAttribute('src', lan.qr)
-    expect(screen.getByText(lan.url)).toBeInTheDocument()
+    // Tailscale first: its address has no QR code here
+    expect(screen.getByText(ts.url)).toBeInTheDocument()
+    expect(screen.queryByRole('img')).toBeNull()
     expect(screen.getByText(en['settings.phone.plainHint'])).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('Address'), {
       target: { value: '1' },
     })
-    expect(screen.queryByRole('img')).toBeNull()
+    expect(
+      screen.getByRole('img', { name: 'QR code of the address' }),
+    ).toHaveAttribute('src', lan.qr)
+    expect(screen.getByText(lan.url)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('radio', { name: 'Pair it' }))
     expect(button('Make the QR code')).toBeVisible()
   })
@@ -390,7 +360,7 @@ describe('PhoneSection', () => {
     expect(
       await screen.findByText(en['settings.phone.noAuth']),
     ).toBeInTheDocument()
-    expect(screen.getByText(lan.url)).toBeInTheDocument()
+    expect(screen.getByText(ts.url)).toBeInTheDocument()
     expect(screen.queryByText(en['settings.phone.plainHint'])).toBeNull()
     expect(
       screen.queryByRole('button', { name: 'Show the password' }),
@@ -442,11 +412,9 @@ describe('PhoneSection', () => {
       const p = new Promise<T>((r) => (done = r))
       return { p, done }
     }
-    // A pairing, a password and a LAN change whose answers come late.
-    for (const step of ['pair', 'password', 'lan'] as const) {
-      mock.read.mockResolvedValueOnce(
-        step === 'lan' ? list({ lan: false, addresses: [] }) : list(),
-      )
+    // A pairing and a password whose answers come late.
+    for (const step of ['pair', 'password'] as const) {
+      mock.read.mockResolvedValueOnce(list())
       const view = render(<PhoneSection />)
       if (step === 'pair') {
         const d = pending<PhonePairResult>()
@@ -456,7 +424,7 @@ describe('PhoneSection', () => {
         )
         view.unmount()
         await act(async () => d.done(code()))
-      } else if (step === 'password') {
+      } else {
         const d = pending<PasswordResult>()
         mock.password.mockReturnValueOnce(d.p)
         fireEvent.click(
@@ -466,20 +434,8 @@ describe('PhoneSection', () => {
         await act(async () =>
           d.done({ kind: 'ok', user: 'admin', password: 'late' }),
         )
-      } else {
-        const d = pending<StartOptionsApplied>()
-        mock.apply.mockReturnValueOnce(d.p)
-        fireEvent.click(
-          await screen.findByRole('button', {
-            name: 'Turn on access from your network (LAN)',
-          }),
-        )
-        view.unmount()
-        await act(async () =>
-          d.done({ kind: 'done', devicesSignedOut: false, paired: false }),
-        )
       }
     }
-    expect(mock.read).toHaveBeenCalledTimes(4)
+    expect(mock.read).toHaveBeenCalledTimes(3)
   })
 })

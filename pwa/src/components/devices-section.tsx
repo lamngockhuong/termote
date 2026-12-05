@@ -8,11 +8,14 @@ import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import { Trans } from '../i18n/trans'
 import type { Translate } from '../i18n/translate'
+import { isDesktop } from '../utils/desktop'
 import { signOutPage } from '../utils/files-persist'
 import { formatAgo } from '../utils/format-ago'
 import { PairDeviceSheet, SECURITY_MODEL_URL } from './pair-device-sheet'
+import { PhoneSection } from './phone-section'
 import { Button, FOCUS_RING } from './ui/button'
 import { ConfirmDialog } from './ui/confirm-dialog'
+import { Sheet } from './ui/sheet'
 
 // The server keeps names free of control and format characters.
 const ROLE_LABEL: Record<PairedDevice['role'], MessageKey> = {
@@ -68,8 +71,9 @@ export function validityLabel(
 interface Props {
   // Revoking the device this page runs on signs it out, like Log out
   onSignedOut?: () => void
-  // Opens Settings > Open on your phone (the desktop app only)
-  onOpenPhone?: () => void
+  // Opens Settings > Termote on this computer, where Tailscale or a
+  // Cloudflare Tunnel publishes Termote (the desktop app only)
+  onOpenOptions?: () => void
 }
 
 // Settings > Devices: the devices paired with this server, revoked one at a
@@ -77,7 +81,7 @@ interface Props {
 // server refuses every route here to a view-only one.
 export function DevicesSection({
   onSignedOut = signOutPage,
-  onOpenPhone,
+  onOpenOptions,
 }: Props) {
   const { t, locale } = useT()
   const { devices, error, refresh, revoke, pair } = useDevices(true)
@@ -93,6 +97,12 @@ export function DevicesSection({
   // The devices a revoke takes along: the ones the device paired. Asked
   // only of a device picked from the list.
   const pairedBy = (id: string) => devices!.filter((d) => d.pairedBy === id)
+
+  const closePairing = () => {
+    setPairing(false)
+    // The new device may have paired meanwhile
+    void refresh()
+  }
 
   const confirmRevoke = async () => {
     const d = pending!
@@ -209,18 +219,33 @@ export function DevicesSection({
         <Plus size={16} aria-hidden="true" />
         {t('settings.devices.pair')}
       </Button>
-      <PairDeviceSheet
-        isOpen={pairing}
-        onClose={() => {
-          setPairing(false)
-          // The new device may have paired meanwhile
-          void refresh()
-        }}
-        onPair={pair}
-        canPairFull={!current}
-        validityLeft={left}
-        onOpenPhone={onOpenPhone}
-      />
+      {/* The desktop app reaches Termote at an address no other device
+          opens: its sheet picks one that does, for the QR code */}
+      {isDesktop() ? (
+        <Sheet
+          isOpen={pairing}
+          onClose={closePairing}
+          title={t('settings.devices.pair')}
+        >
+          <PhoneSection
+            onOpenOptions={
+              onOpenOptions &&
+              (() => {
+                closePairing()
+                onOpenOptions()
+              })
+            }
+          />
+        </Sheet>
+      ) : (
+        <PairDeviceSheet
+          isOpen={pairing}
+          onClose={closePairing}
+          onPair={pair}
+          canPairFull={!current}
+          validityLeft={left}
+        />
+      )}
       <ConfirmDialog
         isOpen={!!pending}
         title={t('settings.devices.confirmTitle')}

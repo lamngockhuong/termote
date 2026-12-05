@@ -23,7 +23,6 @@ import {
   pairPhone,
   showPassword,
 } from '../utils/desktop-phone'
-import { applyStartOptions } from '../utils/desktop-start-options'
 import {
   formatLeft,
   validityNote,
@@ -85,6 +84,23 @@ export function addressLabel(
   }
 }
 
+// The order addresses are offered in: the encrypted ones that reach only
+// the user's own devices first, the plain LAN last
+const KIND_ORDER: Record<string, number> = {
+  tailscale: 0,
+  cloudflare: 1,
+  tailnet: 2,
+}
+
+// The addresses in that order (a stable sort: the app's own order within a
+// kind), each with its index in the app's list (what a pairing names)
+export function orderAddresses(
+  addrs: PhoneAddress[],
+): { a: PhoneAddress; i: number }[] {
+  const rank = (a: PhoneAddress) => KIND_ORDER[a.kind] ?? 3
+  return addrs.map((a, i) => ({ a, i })).sort((x, y) => rank(x.a) - rank(y.a))
+}
+
 // What a refusal of the app means, in the page's words
 export function phoneProblem(e: PhoneError, t: Translate<MessageKey>): string {
   if (e.kind === 'failed') {
@@ -95,8 +111,6 @@ export function phoneProblem(e: PhoneError, t: Translate<MessageKey>): string {
   const key = Object.hasOwn(PROBLEM, e.code) ? PROBLEM[e.code] : undefined
   return key ? t(key) : e.message || t('settings.server.failedPlain')
 }
-
-type Notice = { tone: 'status' | 'alert'; text: string } | null
 
 export function CopyButton({ text, label }: { text: string; label: string }) {
   const { t } = useT()
@@ -183,12 +197,17 @@ function CodeView({ code, onNew }: { code: PhoneCode; onNew: () => void }) {
   )
 }
 
-// Settings > Open on your phone (the desktop app only): the addresses a phone
-// reaches this Termote at, a QR code that pairs the phone (the app asks in a
-// native dialog first) or opens the address alone, and the password behind a
-// button of its own (asked too). With no address, it offers to turn on LAN
-// access, through the start options' own dialog.
-export function PhoneSection() {
+// Settings > Devices > Pair a device, in the desktop app (whose own address
+// no other device opens): the addresses another device reaches this Termote
+// at, Tailscale first, a QR code that pairs it (the app asks in a native
+// dialog first) or opens the address alone, and the password behind a button
+// of its own (asked too). With no address, it points to the start options,
+// where Tailscale or a Cloudflare Tunnel publishes Termote.
+export function PhoneSection({
+  onOpenOptions,
+}: {
+  onOpenOptions?: () => void
+}) {
   const { t } = useT()
   const id = useId()
   const [list, setList] = useState<PhoneAddresses | null>(null)
@@ -200,7 +219,7 @@ export function PhoneSection() {
   const [plain, setPlain] = useState(false)
   const [code, setCode] = useState<PhoneCode | null>(null)
   const [working, setWorking] = useState(false)
-  const [notice, setNotice] = useState<Notice>(null)
+  const [problem, setProblem] = useState<string | null>(null)
   const [password, setPassword] = useState<{
     user: string
     password: string
@@ -233,77 +252,52 @@ export function PhoneSection() {
     void load()
   }, [load])
 
-  const turnOnLAN = async () => {
-    setWorking(true)
-    setNotice(null)
-    const r = await applyStartOptions({ lan: true, web: true })
-    if (closed.current) return
-    setWorking(false)
-    if (r.kind === 'cancelled') return
-    if (r.kind === 'done') {
-      setNotice({ tone: 'status', text: t('settings.phone.lanOn') })
-      await load()
-      return
-    }
-    setNotice({
-      tone: 'alert',
-      text:
-        r.kind === 'busy'
-          ? t('settings.server.busy')
-          : r.kind === 'old'
-            ? t('settings.options.old')
-            : 'message' in r && r.message
-              ? r.message
-              : t('settings.server.failedPlain'),
-    })
-  }
+  // The list as offered; address indexes it
+  const ordered = orderAddresses(list?.addresses ?? [])
 
   const makeCode = async () => {
     const trimmed = name.trim()
     if (new TextEncoder().encode(trimmed).length > MAX_NAME_BYTES) {
-      setNotice({
-        tone: 'alert',
-        text: t('settings.pair.nameTooLong', { max: MAX_NAME_BYTES }),
-      })
+      setProblem(t('settings.pair.nameTooLong', { max: MAX_NAME_BYTES }))
       return
     }
     setWorking(true)
-    setNotice(null)
-    const r = await pairPhone({ address, role, name: trimmed, expires })
+    setProblem(null)
+    const r = await pairPhone({
+      address: ordered[Math.min(address, ordered.length - 1)].i,
+      role,
+      name: trimmed,
+      expires,
+    })
     if (closed.current) return
     setWorking(false)
     if (r.kind === 'ok') setCode(r.code)
-    else if (r.kind !== 'cancelled')
-      setNotice({ tone: 'alert', text: phoneProblem(r, t) })
+    else if (r.kind !== 'cancelled') setProblem(phoneProblem(r, t))
   }
 
   const reveal = async () => {
     setWorking(true)
-    setNotice(null)
+    setProblem(null)
     const r = await showPassword()
     if (closed.current) return
     setWorking(false)
     if (r.kind === 'ok') setPassword({ user: r.user, password: r.password })
-    else if (r.kind !== 'cancelled')
-      setNotice({ tone: 'alert', text: phoneProblem(r, t) })
+    else if (r.kind !== 'cancelled') setProblem(phoneProblem(r, t))
   }
 
-  const noticeView = notice && (
-    <p
-      role={notice.tone}
-      className={`m-0 text-sm ${notice.tone === 'alert' ? 'text-danger' : 'text-fg-muted'}`}
-    >
-      {notice.text}
+  const problemView = problem && (
+    <p role="alert" className="m-0 text-sm text-danger">
+      {problem}
     </p>
   )
 
   const shell = (children: ReactNode) => (
-    <div className="flex flex-col gap-3 px-4 py-2.5 ui-native:bg-surface-raised">
+    <div className="flex flex-col gap-3 p-4">
       <p className="m-0 text-[12px] text-fg-muted">
         {t('settings.phone.intro')}
       </p>
       {children}
-      {noticeView}
+      {problemView}
     </div>
   )
 
@@ -342,15 +336,10 @@ export function PhoneSection() {
             {t('settings.phone.wslNatLink')}
           </a>
         ) : (
-          !list.lan && (
+          onOpenOptions && (
             <div>
-              <Button
-                size="sm"
-                variant="primary"
-                disabled={working}
-                onClick={turnOnLAN}
-              >
-                {t('settings.phone.turnOnLAN')}
+              <Button size="sm" onClick={onOpenOptions}>
+                {t('settings.phone.openOptions')}
               </Button>
             </div>
           )
@@ -364,7 +353,7 @@ export function PhoneSection() {
     )
   }
 
-  const chosen = addrs[Math.min(address, addrs.length - 1)]
+  const chosen = ordered[Math.min(address, ordered.length - 1)].a
   return shell(
     <>
       <div className="flex min-w-0 flex-col gap-1">
@@ -381,7 +370,7 @@ export function PhoneSection() {
           }}
           className={`${FIELD} min-w-0`}
         >
-          {addrs.map((a, i) => (
+          {ordered.map(({ a }, i) => (
             <option key={a.url} value={i}>
               {addressLabel(a, t)} · {a.url}
             </option>

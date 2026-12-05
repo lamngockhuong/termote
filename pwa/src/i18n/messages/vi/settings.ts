@@ -37,7 +37,7 @@ export default {
   'settings.server.done.stop': 'Termote đã dừng.',
   'settings.server.done.restart': 'Termote đã khởi động lại.',
   'settings.options.intro':
-    'Các tuỳ chọn Termote này đang chạy. Khi bấm Áp dụng, Termote kiểm tra chúng trước, app hỏi bạn rồi khởi động lại Termote với chúng; nếu Termote không lên lại, app trả về tuỳ chọn cũ.',
+    'Các tuỳ chọn Termote này đang chạy. Các thay đổi được áp dụng cùng lúc, chỉ khởi động lại một lần; nếu Termote không lên lại, app trả về tuỳ chọn cũ.',
   'settings.options.access': 'Truy cập',
   'settings.options.port': 'Cổng',
   'settings.options.web': 'Truy cập web (một cổng TCP)',
@@ -70,7 +70,20 @@ export default {
   'settings.options.localUsersHint':
     'Chương trình của họ được kết nối từ máy này, ví dụ một reverse proxy. Mỗi dòng một mục.',
   'settings.options.fresh': 'Đặt mật khẩu mới',
-  'settings.options.apply': 'Áp dụng',
+  'settings.options.apply': 'Áp dụng và khởi động lại',
+  'settings.options.pending_one': '{count} thay đổi chưa áp dụng',
+  'settings.options.pending_other': '{count} thay đổi chưa áp dụng',
+  'settings.options.revert': 'Trả lại: {label}',
+  'settings.options.webHeld':
+    'Hãy tắt LAN, Tailscale, Cloudflare và header chứa địa chỉ client trước.',
+  'settings.options.webOff':
+    'Đang tắt: chỉ máy tính này vào được Termote, nên không bật được LAN, Tailscale hay Cloudflare.',
+  'settings.options.cloudflareHeld': 'Không dùng được khi đã tắt đăng nhập.',
+  'settings.options.noAuthHeld': 'Hãy bỏ tên miền Cloudflare Tunnel trước.',
+  'settings.options.herdrNoAuthNeeded':
+    'Bật mục này để chạy herdr khi tắt đăng nhập.',
+  'settings.options.hcNoAuthNeeded':
+    'Bật mục này để chạy herdr-core khi tắt đăng nhập.',
   'settings.options.reset': 'Hoàn tác',
   'settings.options.badPort': 'Cổng phải là số từ 1 đến 65535.',
   'settings.options.applied': 'Termote đang chạy với tuỳ chọn mới.',
@@ -81,16 +94,14 @@ export default {
   'settings.options.old':
     'Termote này quá cũ nên không đổi được tuỳ chọn từ app. Hãy cập nhật trước.',
   'settings.options.openUpdates': 'Mở Cập nhật',
-  // Settings > Open on your phone (components/phone-section.tsx), the
-  // desktop app only
-  'settings.group.phone': 'Mở trên điện thoại',
+  // Settings > Devices > Pair a device in the desktop app
+  // (components/phone-section.tsx)
   'settings.phone.intro':
-    'Mở Termote này trên điện thoại: chọn một địa chỉ mà điện thoại vào được, rồi quét mã QR để ghép điện thoại. App sẽ hỏi trước khi tạo mã hoặc hiện mật khẩu.',
+    'Chọn một địa chỉ mà thiết bị kia vào được, rồi quét mã QR để ghép. App sẽ hỏi trước khi tạo mã hoặc hiện mật khẩu.',
   'settings.phone.notRunning': 'Termote chưa chạy: hãy khởi động nó trước.',
   'settings.phone.noAddress':
-    'Điện thoại chưa vào được Termote này: nó chỉ trả lời trên chính máy tính này.',
-  'settings.phone.turnOnLAN': 'Bật truy cập trong mạng LAN',
-  'settings.phone.lanOn': 'Giờ các thiết bị trong mạng đã vào được Termote.',
+    'Chưa thiết bị nào khác vào được Termote này: nó chỉ trả lời trên chính máy tính này. Hãy công bố nó qua Tailscale, hoặc Cloudflare Tunnel, trong mục Termote trên máy này.',
+  'settings.phone.openOptions': 'Mở Termote trên máy này',
   'settings.phone.wslNat':
     'Termote chạy trong WSL ở chế độ NAT, điện thoại không vào được. Hãy chuyển WSL sang chế độ mirrored (networkingMode=mirrored trong .wslconfig), khởi động lại WSL rồi quay lại đây.',
   'settings.phone.wslNatLink': 'Cách bật chế độ mirrored',
@@ -699,9 +710,6 @@ export default {
     'Hãy chọn thời hạn đăng nhập cho thiết bị mới',
   'settings.pair.failed': 'Không tạo được mã ghép. Hãy thử lại',
   'settings.pair.nameTooLong': 'Tên tối đa {max} ký tự',
-  'settings.pair.openOnPhone': 'Mở trên điện thoại',
-  'settings.pair.openOnPhoneHint':
-    'App này gọi Termote bằng một tên mà thiết bị khác không mở được: hãy sang đó chọn địa chỉ điện thoại vào được và quét mã QR của nó.',
   'settings.pair.expired': 'Mã này đã hết hạn. Hãy tạo mã mới.',
   'settings.pair.howTo':
     'Trên thiết bị mới, quét mã hoặc mở link. Trong app đã cài, dùng “Have a pairing code?” ở trang đăng nhập.',

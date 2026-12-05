@@ -185,7 +185,11 @@ thao tác khác phải chờ (Settings sẽ báo). `termote start`, `stop` và `
 
 **Settings → Termote on this computer** còn liệt kê các tuỳ chọn server đang chạy, đúng như `termote start` đã
 lưu: truy cập (cổng, cổng web, LAN, Tailscale, Cloudflare, header IP client của proxy, đăng nhập), backend
-terminal, các Place trong Files, các host được phép, người dùng cục bộ và tài khoản. Sửa rồi bấm **Apply**:
+terminal, các Place trong Files, các host được phép, người dùng cục bộ và tài khoản, mỗi nhóm một thẻ. Tuỳ chọn
+đã sửa có một dấu chấm và một nút để trả lại riêng nó; thanh ở đáy đếm số thay đổi và áp dụng tất cả trong một lần
+khởi động lại. Công tắc nào Termote sẽ từ chối khi đi cùng các tuỳ chọn khác thì bị khoá, kèm lý do bên dưới: truy
+cập web phải bật khi còn LAN, Tailscale, Cloudflare hay header IP client của proxy, và đăng nhập phải bật khi dùng
+Cloudflare Tunnel. Bấm **Apply and restart**:
 
 1. Ứng dụng nhờ chính CLI của target kiểm thay đổi trước (`termote restart <tuỳ chọn> --dry-run --json`, lệnh
    này không đổi gì), và hiện điều nó từ chối.
@@ -203,10 +207,12 @@ dụng báo như vậy và đưa nút **Updates**.
 
 ## Mở trên điện thoại
 
-**Settings → Open on your phone** (chỉ có trong ứng dụng) liệt kê các địa chỉ mà điện thoại mở được server,
-lấy từ chính `termote status --json --no-probe` của target: mạng của bạn (kèm tên interface giữ địa chỉ đó), địa
-chỉ Tailscale, Tailscale HTTPS và Cloudflare Tunnel. Địa chỉ của mạng ảo (Docker, máy ảo, VPN) bị ẩn. Chọn một
-địa chỉ, rồi:
+Ứng dụng gọi Termote bằng một tên mà thiết bị khác không mở được, nên trong ứng dụng, **Settings → Devices → Pair
+a device** liệt kê trước các địa chỉ mà điện thoại mở được server, lấy từ chính `termote status --json --no-probe`
+của target: Tailscale HTTPS, Cloudflare Tunnel, địa chỉ Tailscale, rồi mới đến mạng của bạn (kèm tên interface giữ
+địa chỉ đó). Tailscale đứng đầu vì kết nối được mã hoá, chỉ thiết bị của bạn vào được, và vẫn dùng được khi ra
+khỏi nhà; còn địa chỉ LAN là `http` không mã hoá, ai cùng mạng cũng vào được. Địa chỉ của mạng ảo (Docker, máy
+ảo, VPN) bị ẩn. Chọn một địa chỉ, rồi:
 
 - **Pair it**: chọn quyền (mặc định toàn quyền; chỉ xem thì xem được mà không gõ được), thời gian điện thoại giữ
   đăng nhập (mặc định 30 ngày) và tên, rồi bấm **Make the QR code**. Ứng dụng hỏi trước bằng một hộp thoại; với
@@ -216,18 +222,15 @@ chỉ Tailscale, Tailscale HTTPS và Cloudflare Tunnel. Địa chỉ của mạn
 - **Link only**: mã QR chỉ chứa địa chỉ; khi đó điện thoại đăng nhập bằng mật khẩu.
 
 **Show the password** hiện tên đăng nhập và mật khẩu (lấy từ `termote show-password --json`) sau một hộp thoại,
-cho tới khi bạn bấm **Hide** hoặc rời mục này. Ghép thiết bị an toàn hơn: có thể đăng xuất riêng từng thiết bị đã
+cho tới khi bạn bấm **Hide** hoặc đóng bảng này. Ghép thiết bị an toàn hơn: có thể đăng xuất riêng từng thiết bị đã
 ghép.
 
 Cả hai đều cần ứng dụng đăng nhập với toàn quyền: ứng dụng chỉ xem thì không tạo được mã và không xem được mật
-khẩu. Khi không có địa chỉ nào điện thoại vào được (cổng web tắt, hoặc LAN tắt), mục này đưa nút **Turn on access
-from your network (LAN)**, nút này đổi tuỳ chọn khởi động như ở trên, cùng hộp thoại đó. Điện thoại phải ở cùng
-mạng, và tường lửa của máy tính có thể hỏi quyền hoặc chặn cổng. Với target WSL ở chế độ NAT (mặc định của WSL),
+khẩu. Khi không có địa chỉ nào điện thoại vào được, bảng này báo như vậy và đưa nút **Open Termote on this
+computer**, nơi Tailscale hoặc Cloudflare Tunnel công bố server (công tắc LAN cũng ở đó). Với địa chỉ LAN, điện
+thoại phải ở cùng mạng, và tường lửa của máy tính có thể hỏi quyền hoặc chặn cổng. Với target WSL ở chế độ NAT (mặc định của WSL),
 điện thoại không vào được distro: hãy đặt `networkingMode=mirrored` trong mục `[wsl2]` của
 `%USERPROFILE%\.wslconfig`, chạy `wsl --shutdown` rồi quay lại. Ứng dụng không bao giờ tự sửa `.wslconfig`.
-
-Trong **Settings → Devices**, mã tạo trong ứng dụng hiện nút **Open on your phone** thay cho link: ứng dụng gọi
-Termote bằng một tên mà thiết bị khác không mở được.
 
 ## Máy, log và skill
 

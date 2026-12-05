@@ -1,3 +1,4 @@
+import { RotateCcw, X } from 'lucide-react'
 import { type ReactNode, useCallback, useEffect, useId, useState } from 'react'
 import { useT } from '../i18n/i18n-context'
 import {
@@ -9,11 +10,12 @@ import {
   type StartOptionsError,
   type StartOptionsState,
 } from '../utils/desktop-start-options'
-import { Button } from './ui/button'
+import { ITEM_LIST } from './settings-item-list'
+import { Button, FOCUS_RING } from './ui/button'
 import { Switch } from './ui/switch'
 
 const FIELD =
-  'h-9 w-full min-w-0 rounded-control border border-border bg-bg px-2.5 text-sm text-fg outline-none placeholder:text-fg-subtle focus:border-accent disabled:opacity-60 pointer-coarse:h-touch'
+  'h-9 min-w-0 rounded-control border border-border bg-bg px-2.5 text-sm text-fg outline-none placeholder:text-fg-subtle focus:border-accent disabled:opacity-60 pointer-coarse:h-touch'
 const AREA =
   'min-h-16 w-full min-w-0 rounded-control border border-border bg-bg px-2.5 py-1.5 font-term text-sm text-fg outline-none placeholder:text-fg-subtle focus:border-accent disabled:opacity-60'
 
@@ -106,70 +108,168 @@ export function muxChoices(goos: string): string[] {
     : ['tmux', 'herdr', 'zellij', 'hc']
 }
 
+// dirtyFields are the fields of the draft that differ from o, as typed:
+// a port that is not a number yet counts as changed
+export function dirtyFields(o: StartOptions, d: Draft): Set<keyof Draft> {
+  const base = draftOf(o)
+  const out = new Set<keyof Draft>()
+  for (const k of Object.keys(base) as (keyof Draft)[]) {
+    const a = base[k]
+    const b = d[k]
+    const same =
+      typeof a === 'string' && typeof b === 'string'
+        ? LISTS.has(k)
+          ? sameList(lines(a), lines(b))
+          : a.trim() === b.trim()
+        : a === b
+    if (!same) out.add(k)
+  }
+  return out
+}
+
+const LISTS = new Set<keyof Draft>([
+  'allowHosts',
+  'allowPaths',
+  'allowLocalUsers',
+])
+
 type Notice = { tone: 'status' | 'alert'; text: string } | null
 
-function Group({ title, children }: { title: string; children: ReactNode }) {
+// A titled card of rows, as the other settings groups draw theirs
+function Card({ title, children }: { title: string; children: ReactNode }) {
+  const headingId = useId()
   return (
-    <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
-      <legend className="mb-1 p-0 text-[13px] font-medium text-fg">
+    <section aria-labelledby={headingId} className="flex flex-col">
+      <h4
+        id={headingId}
+        className="m-0 px-4 pb-1.5 font-label text-[11px] font-semibold uppercase tracking-wider text-fg-subtle"
+      >
         {title}
-      </legend>
-      {children}
-    </fieldset>
+      </h4>
+      <div className={ITEM_LIST}>{children}</div>
+    </section>
   )
 }
 
-function SwitchRow({
+function RevertButton({
   label,
-  checked,
-  onChange,
+  onClick,
   disabled,
 }: {
   label: string
-  checked: boolean
-  onChange: (v: boolean) => void
+  onClick: () => void
   disabled: boolean
 }) {
   return (
-    <div className="flex items-center justify-between gap-3">
-      <span className="text-sm text-fg">{label}</span>
-      <Switch
-        label={label}
-        checked={checked}
-        onChange={onChange}
-        disabled={disabled}
-      />
-    </div>
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      disabled={disabled}
+      onClick={onClick}
+      className={ICON_BUTTON}
+    >
+      <RotateCcw size={14} aria-hidden="true" />
+    </button>
   )
 }
 
-function TextRow({
-  id,
+const ICON_BUTTON = `inline-flex size-7 shrink-0 items-center justify-center rounded-control text-fg-muted hover:bg-surface hover:text-fg disabled:opacity-50 pointer-coarse:size-touch ${FOCUS_RING}`
+
+// One option: its name and a line under it on the left, its control on the
+// right (under it for a list), a dot while it differs from what Termote runs
+// with, and a button that puts that one back
+function Row({
   label,
-  hint,
+  htmlFor,
+  desc,
+  warn,
+  stack = false,
+  wide = false,
+  changed,
+  onRevert,
+  revertLabel,
+  disabled,
   children,
 }: {
-  id: string
   label: string
-  hint?: string
+  htmlFor?: string
+  desc?: string
+  warn?: string
+  stack?: boolean
+  // wide: a text field, the whole width once it wraps under its name
+  wide?: boolean
+  changed: boolean
+  onRevert: () => void
+  revertLabel: string
+  disabled: boolean
   children: ReactNode
 }) {
+  const title =
+    'text-[15px] text-fg ui-terminal:font-label ui-terminal:text-[13px]'
+  const revertButton = changed && (
+    <RevertButton label={revertLabel} onClick={onRevert} disabled={disabled} />
+  )
   return (
-    <div className="flex min-w-0 flex-col gap-1">
-      <label htmlFor={id} className="text-sm text-fg">
-        {label}
-      </label>
-      {children}
-      {hint && <p className="m-0 text-[12px] text-fg-muted">{hint}</p>}
+    <div
+      data-changed={changed || undefined}
+      className={`flex px-4 py-2.5 ui-native:bg-surface-raised ${
+        stack
+          ? 'flex-col gap-2'
+          : 'min-h-14 flex-wrap items-center gap-x-3 gap-y-2'
+      }`}
+    >
+      <div
+        className={`flex min-w-0 items-start gap-2 ${stack ? '' : 'flex-1 basis-40'}`}
+      >
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1.5">
+            {changed && (
+              <span
+                aria-hidden="true"
+                className="size-1.5 shrink-0 rounded-full bg-accent"
+              />
+            )}
+            {htmlFor ? (
+              <label htmlFor={htmlFor} className={title}>
+                {label}
+              </label>
+            ) : (
+              <span className={title}>{label}</span>
+            )}
+          </div>
+          {desc && <p className="m-0 text-[12px] text-fg-muted">{desc}</p>}
+          {warn && (
+            <p role="note" className="m-0 text-[12px] text-danger">
+              {warn}
+            </p>
+          )}
+        </div>
+        {stack && revertButton}
+      </div>
+      {stack ? (
+        children
+      ) : (
+        <div
+          className={`flex min-w-0 max-w-full items-center gap-2 ${wide ? 'w-full sm:w-auto' : ''}`}
+        >
+          {revertButton}
+          {children}
+        </div>
+      )}
     </div>
   )
 }
 
 // Settings > Termote on this computer, its options (the desktop app only):
-// the options the Termote the app reaches runs with, and a form that changes
-// them. Apply first has Termote check the change, shows a refusal under the
-// form, then the app asks in a native dialog what the change lets in, and
-// restarts Termote with it (back as before when it does not come up).
+// the options the Termote the app reaches runs with, in titled cards. A
+// change only marks its row (a dot, and a button that puts it back); a bar
+// pinned to the bottom counts the changes and applies them all in one
+// restart, since every option needs one. Apply first has Termote check the
+// change, shows a refusal in that bar, then the app asks in a native dialog
+// what the change lets in, and restarts Termote with it (back as before when
+// it does not come up). A row Termote would refuse with the others is held,
+// with the reason under it.
 export function StartOptionsSection({
   onOpenUpdates,
 }: {
@@ -250,13 +350,8 @@ export function StartOptionsSection({
   }
   const busy = working || state.busy !== ''
   const change = changeOf(o, draft)
-  const nothing = change !== null && Object.keys(change).length === 0
 
-  const apply = async () => {
-    if (!change) {
-      setNotice({ tone: 'alert', text: t('settings.options.badPort') })
-      return
-    }
+  const apply = async (change: StartChange) => {
     setWorking(true)
     setNotice(null)
     const pv = await previewStartOptions(change)
@@ -292,99 +387,161 @@ export function StartOptionsSection({
     }
   }
 
+  const dirty = dirtyFields(o, draft)
+  const base = draftOf(o)
+  const revert = (k: keyof Draft) => () => set(k, base[k])
+  const rowProps = (k: keyof Draft, label: string) => ({
+    label,
+    changed: dirty.has(k),
+    onRevert: revert(k),
+    revertLabel: t('settings.options.revert', { label }),
+    disabled: busy,
+  })
+  // What Termote refuses together (server/cli_start.go, cloudflare.go):
+  // the port off while anything reaches it from elsewhere, and sign-in off
+  // behind a Cloudflare Tunnel
+  const reached =
+    draft.lan ||
+    draft.tailscale.trim() !== '' ||
+    draft.cloudflare.trim() !== '' ||
+    draft.proxyClientHeader.trim() !== ''
+  const webHeld = draft.web && reached
+  const noWeb = !draft.web
+  const noAuthHeld = !draft.noAuth && draft.cloudflare.trim() !== ''
+  const badPort = change === null
+
   return (
-    <div className="flex flex-col gap-4 px-4 py-2.5 ui-native:bg-surface-raised">
-      <p className="m-0 text-[12px] text-fg-muted">
-        {t('settings.options.intro')}
-      </p>
-      <Group title={t('settings.options.access')}>
-        <TextRow id={`${id}-port`} label={t('settings.options.port')}>
+    <div className="flex flex-col gap-4 pt-4">
+      <div className="flex flex-col gap-1 px-4">
+        <p className="m-0 text-[12px] text-fg-muted">
+          {t('settings.options.intro')}
+        </p>
+        {o.warnings.map((w) => (
+          <p key={w} className="m-0 text-[12px] text-fg-muted">
+            {w}
+          </p>
+        ))}
+      </div>
+      <Card title={t('settings.options.access')}>
+        <Row
+          {...rowProps('port', t('settings.options.port'))}
+          htmlFor={`${id}-port`}
+          warn={badPort ? t('settings.options.badPort') : undefined}
+        >
           <input
             id={`${id}-port`}
             inputMode="numeric"
             value={draft.port}
             disabled={busy}
+            aria-invalid={badPort || undefined}
             onChange={(e) => set('port', e.target.value)}
-            className={`${FIELD} max-w-32`}
+            className={`${FIELD} w-28`}
           />
-        </TextRow>
-        <SwitchRow
-          label={t('settings.options.web')}
-          checked={draft.web}
-          onChange={(v) => set('web', v)}
-          disabled={busy}
-        />
-        <SwitchRow
-          label={t('settings.options.lan')}
-          checked={draft.lan}
-          onChange={(v) => set('lan', v)}
-          disabled={busy}
-        />
-        <TextRow
-          id={`${id}-ts`}
-          label={t('settings.options.tailscale')}
-          hint={t('settings.options.tailscaleHint')}
+        </Row>
+        <Row
+          {...rowProps('web', t('settings.options.web'))}
+          desc={
+            webHeld
+              ? t('settings.options.webHeld')
+              : noWeb
+                ? t('settings.options.webOff')
+                : undefined
+          }
+        >
+          <Switch
+            label={t('settings.options.web')}
+            checked={draft.web}
+            onChange={(v) => set('web', v)}
+            disabled={busy || webHeld}
+          />
+        </Row>
+        <Row {...rowProps('lan', t('settings.options.lan'))}>
+          <Switch
+            label={t('settings.options.lan')}
+            checked={draft.lan}
+            onChange={(v) => set('lan', v)}
+            disabled={busy || (noWeb && !draft.lan)}
+          />
+        </Row>
+        <Row
+          {...rowProps('tailscale', t('settings.options.tailscale'))}
+          wide
+          htmlFor={`${id}-ts`}
+          desc={t('settings.options.tailscaleHint')}
         >
           <input
             id={`${id}-ts`}
             value={draft.tailscale}
-            disabled={busy}
+            disabled={busy || (noWeb && draft.tailscale.trim() === '')}
             spellCheck={false}
             autoCapitalize="off"
             onChange={(e) => set('tailscale', e.target.value)}
-            className={FIELD}
+            className={`${FIELD} w-full sm:w-64`}
           />
-        </TextRow>
-        <TextRow
-          id={`${id}-cf`}
-          label={t('settings.options.cloudflare')}
-          hint={t('settings.options.cloudflareHint')}
+        </Row>
+        <Row
+          {...rowProps('cloudflare', t('settings.options.cloudflare'))}
+          wide
+          htmlFor={`${id}-cf`}
+          desc={
+            draft.noAuth && draft.cloudflare.trim() === ''
+              ? t('settings.options.cloudflareHeld')
+              : t('settings.options.cloudflareHint')
+          }
         >
           <input
             id={`${id}-cf`}
             value={draft.cloudflare}
-            disabled={busy}
+            disabled={
+              busy ||
+              (draft.cloudflare.trim() === '' && (noWeb || draft.noAuth))
+            }
             spellCheck={false}
             autoCapitalize="off"
             onChange={(e) => set('cloudflare', e.target.value)}
-            className={FIELD}
+            className={`${FIELD} w-full sm:w-64`}
           />
-        </TextRow>
-        <TextRow
-          id={`${id}-ph`}
-          label={t('settings.options.proxyHeader')}
-          hint={t('settings.options.proxyHeaderHint')}
+        </Row>
+        <Row
+          {...rowProps('proxyClientHeader', t('settings.options.proxyHeader'))}
+          wide
+          htmlFor={`${id}-ph`}
+          desc={t('settings.options.proxyHeaderHint')}
         >
           <input
             id={`${id}-ph`}
             value={draft.proxyClientHeader}
-            disabled={busy}
+            disabled={busy || (noWeb && draft.proxyClientHeader.trim() === '')}
             spellCheck={false}
             autoCapitalize="off"
             onChange={(e) => set('proxyClientHeader', e.target.value)}
-            className={FIELD}
+            className={`${FIELD} w-full sm:w-64`}
           />
-        </TextRow>
-        <SwitchRow
-          label={t('settings.options.noAuth')}
-          checked={draft.noAuth}
-          onChange={(v) => set('noAuth', v)}
-          disabled={busy}
-        />
-        {draft.noAuth && (
-          <p role="note" className="m-0 text-[12px] text-danger">
-            {t('settings.options.noAuthWarn')}
-          </p>
-        )}
-      </Group>
-      <Group title={t('settings.options.backend')}>
-        <TextRow id={`${id}-mux`} label={t('settings.options.mux')}>
+        </Row>
+        <Row
+          {...rowProps('noAuth', t('settings.options.noAuth'))}
+          desc={noAuthHeld ? t('settings.options.noAuthHeld') : undefined}
+          warn={draft.noAuth ? t('settings.options.noAuthWarn') : undefined}
+        >
+          <Switch
+            label={t('settings.options.noAuth')}
+            checked={draft.noAuth}
+            onChange={(v) => set('noAuth', v)}
+            disabled={busy || noAuthHeld}
+          />
+        </Row>
+      </Card>
+      <Card title={t('settings.options.backend')}>
+        <Row
+          {...rowProps('mux', t('settings.options.mux'))}
+          htmlFor={`${id}-mux`}
+        >
           <select
             id={`${id}-mux`}
             value={draft.mux}
             disabled={busy}
             onChange={(e) => set('mux', e.target.value)}
-            className={`${FIELD} max-w-48`}
+            className={`${FIELD} w-40 max-w-full`}
           >
             {muxChoices(state.goos).map((m) => (
               <option key={m} value={m}>
@@ -392,29 +549,48 @@ export function StartOptionsSection({
               </option>
             ))}
           </select>
-        </TextRow>
+        </Row>
         {draft.mux === 'herdr' && (
-          <SwitchRow
-            label={t('settings.options.herdrNoAuth')}
-            checked={draft.allowHerdrNoAuth}
-            onChange={(v) => set('allowHerdrNoAuth', v)}
-            disabled={busy}
-          />
+          <Row
+            {...rowProps('allowHerdrNoAuth', t('settings.options.herdrNoAuth'))}
+            warn={
+              draft.noAuth && !draft.allowHerdrNoAuth
+                ? t('settings.options.herdrNoAuthNeeded')
+                : undefined
+            }
+          >
+            <Switch
+              label={t('settings.options.herdrNoAuth')}
+              checked={draft.allowHerdrNoAuth}
+              onChange={(v) => set('allowHerdrNoAuth', v)}
+              disabled={busy}
+            />
+          </Row>
         )}
         {draft.mux === 'hc' && (
-          <SwitchRow
-            label={t('settings.options.hcNoAuth')}
-            checked={draft.allowHcNoAuth}
-            onChange={(v) => set('allowHcNoAuth', v)}
-            disabled={busy}
-          />
+          <Row
+            {...rowProps('allowHcNoAuth', t('settings.options.hcNoAuth'))}
+            warn={
+              draft.noAuth && !draft.allowHcNoAuth
+                ? t('settings.options.hcNoAuthNeeded')
+                : undefined
+            }
+          >
+            <Switch
+              label={t('settings.options.hcNoAuth')}
+              checked={draft.allowHcNoAuth}
+              onChange={(v) => set('allowHcNoAuth', v)}
+              disabled={busy}
+            />
+          </Row>
         )}
-      </Group>
-      <Group title={t('settings.options.places')}>
-        <TextRow
-          id={`${id}-paths`}
-          label={t('settings.options.paths')}
-          hint={t('settings.options.onePerLine')}
+      </Card>
+      <Card title={t('settings.options.places')}>
+        <Row
+          {...rowProps('allowPaths', t('settings.options.paths'))}
+          htmlFor={`${id}-paths`}
+          desc={t('settings.options.onePerLine')}
+          stack
         >
           <textarea
             id={`${id}-paths`}
@@ -424,13 +600,12 @@ export function StartOptionsSection({
             onChange={(e) => set('allowPaths', e.target.value)}
             className={AREA}
           />
-        </TextRow>
-      </Group>
-      <Group title={t('settings.options.hosts')}>
-        <TextRow
-          id={`${id}-hosts`}
-          label={t('settings.options.hostsLabel')}
-          hint={t('settings.options.onePerLine')}
+        </Row>
+        <Row
+          {...rowProps('allowHosts', t('settings.options.hostsLabel'))}
+          htmlFor={`${id}-hosts`}
+          desc={t('settings.options.onePerLine')}
+          stack
         >
           <textarea
             id={`${id}-hosts`}
@@ -440,10 +615,14 @@ export function StartOptionsSection({
             onChange={(e) => set('allowHosts', e.target.value)}
             className={AREA}
           />
-        </TextRow>
-      </Group>
-      <Group title={t('settings.options.account')}>
-        <TextRow id={`${id}-user`} label={t('settings.options.user')}>
+        </Row>
+      </Card>
+      <Card title={t('settings.options.account')}>
+        <Row
+          {...rowProps('user', t('settings.options.user'))}
+          wide
+          htmlFor={`${id}-user`}
+        >
           <input
             id={`${id}-user`}
             value={draft.user}
@@ -451,14 +630,15 @@ export function StartOptionsSection({
             spellCheck={false}
             autoCapitalize="off"
             onChange={(e) => set('user', e.target.value)}
-            className={`${FIELD} max-w-60`}
+            className={`${FIELD} w-full sm:w-64`}
           />
-        </TextRow>
+        </Row>
         {state.goos !== 'darwin' && (
-          <TextRow
-            id={`${id}-lu`}
-            label={t('settings.options.localUsers')}
-            hint={t('settings.options.localUsersHint')}
+          <Row
+            {...rowProps('allowLocalUsers', t('settings.options.localUsers'))}
+            htmlFor={`${id}-lu`}
+            desc={t('settings.options.localUsersHint')}
+            stack
           >
             <textarea
               id={`${id}-lu`}
@@ -468,49 +648,75 @@ export function StartOptionsSection({
               onChange={(e) => set('allowLocalUsers', e.target.value)}
               className={AREA}
             />
-          </TextRow>
+          </Row>
         )}
-        <SwitchRow
-          label={t('settings.options.fresh')}
-          checked={draft.fresh}
-          onChange={(v) => set('fresh', v)}
-          disabled={busy}
-        />
-      </Group>
-      {o.warnings.map((w) => (
-        <p key={w} className="m-0 text-[12px] text-fg-muted">
-          {w}
-        </p>
-      ))}
-      {notice && (
-        <p
-          role={notice.tone}
-          className={`m-0 text-sm ${notice.tone === 'alert' ? 'text-danger' : 'text-fg-muted'}`}
-        >
-          {notice.text}
-        </p>
+        <Row {...rowProps('fresh', t('settings.options.fresh'))}>
+          <Switch
+            label={t('settings.options.fresh')}
+            checked={draft.fresh}
+            onChange={(v) => set('fresh', v)}
+            disabled={busy}
+          />
+        </Row>
+      </Card>
+      {(dirty.size > 0 || working || notice) && (
+        // Pinned to the bottom of the scrolled settings while the form shows,
+        // so Apply is never a scroll away from the row just changed
+        <div className="sticky bottom-3 z-10 mx-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-panel border border-border bg-surface-raised px-3 py-2.5 shadow-lg">
+          <div className="min-w-0 flex-1 basis-48">
+            {notice && (
+              <p
+                role={notice.tone}
+                className={`m-0 text-sm ${notice.tone === 'alert' ? 'text-danger' : 'text-fg'}`}
+              >
+                {notice.text}
+              </p>
+            )}
+            {dirty.size > 0 && (
+              <p className="m-0 text-[12px] text-fg-muted">
+                {t('settings.options.pending', { count: dirty.size })}
+              </p>
+            )}
+          </div>
+          {dirty.size > 0 || working ? (
+            <div className="flex flex-wrap gap-2">
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={busy}
+                onClick={() => {
+                  setDraft(draftOf(o))
+                  setNotice(null)
+                }}
+              >
+                {t('settings.options.reset')}
+              </Button>
+              <Button
+                size="sm"
+                variant="primary"
+                disabled={busy || badPort}
+                // No change to send while the port is not a number (its row
+                // says so)
+                onClick={change ? () => void apply(change) : undefined}
+              >
+                {working
+                  ? t('settings.server.working')
+                  : t('settings.options.apply')}
+              </Button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              aria-label={t('common.close')}
+              title={t('common.close')}
+              onClick={() => setNotice(null)}
+              className={ICON_BUTTON}
+            >
+              <X size={16} aria-hidden="true" />
+            </button>
+          )}
+        </div>
       )}
-      <div className="flex flex-wrap gap-2">
-        <Button
-          size="sm"
-          variant="primary"
-          disabled={busy || nothing}
-          onClick={() => void apply()}
-        >
-          {working ? t('settings.server.working') : t('settings.options.apply')}
-        </Button>
-        <Button
-          size="sm"
-          variant="secondary"
-          disabled={busy || nothing}
-          onClick={() => {
-            setDraft(draftOf(o))
-            setNotice(null)
-          }}
-        >
-          {t('settings.options.reset')}
-        </Button>
-      </div>
     </div>
   )
 }

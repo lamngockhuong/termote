@@ -136,9 +136,6 @@ interface Props {
   canPairFull?: boolean
   // Seconds left of this device's own limit, when it has one
   validityLeft?: number
-  // Opens Settings > Open on your phone instead (the desktop app, whose
-  // link names a host no other device opens)
-  onOpenPhone?: () => void
 }
 
 // Pairing a new device: pick its role (view only unless asked), how long it
@@ -155,7 +152,6 @@ function OpenPairSheet({
   onPair,
   canPairFull = true,
   validityLeft,
-  onOpenPhone,
 }: Omit<Props, 'isOpen'>) {
   const { t } = useT()
   const [role, setRole] = useState<Role>('view')
@@ -273,22 +269,6 @@ function OpenPairSheet({
                 <p className="m-0 w-full break-all font-term text-xs text-fg-subtle select-all">
                   {code.url}
                 </p>
-              )}
-              {!linkShown && onOpenPhone && (
-                <>
-                  <p className="m-0 text-[12px] text-fg-muted">
-                    {t('settings.pair.openOnPhoneHint')}
-                  </p>
-                  <Button
-                    size="sm"
-                    onClick={() => {
-                      onClose()
-                      onOpenPhone()
-                    }}
-                  >
-                    {t('settings.pair.openOnPhone')}
-                  </Button>
-                </>
               )}
             </>
           )}

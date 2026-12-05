@@ -184,7 +184,11 @@ terminal or from the app.
 
 **Settings → Termote on this computer** also lists the options the server runs with, as `termote start` saved
 them: access (port, web port, LAN, Tailscale, Cloudflare, proxy client header, sign-in), the terminal backend,
-Places in Files, allowed hosts, local users and the account. Change them and press **Apply**:
+Places in Files, allowed hosts, local users and the account, in one card per group. A changed option gets a dot
+and a button that puts that one back; a bar at the bottom counts the changes and applies them all with one
+restart. A switch Termote would refuse with the others is held, with the reason under it: web access stays on
+while the LAN, Tailscale, Cloudflare or a proxy client header is set, and sign-in stays on behind a Cloudflare
+Tunnel. Press **Apply and restart**:
 
 1. The app has the target's own CLI check the change first (`termote restart <options> --dry-run --json`, which
    changes nothing), and shows what it refused.
@@ -201,10 +205,12 @@ says so and offers **Updates**.
 
 ## Opening Termote on your phone
 
-**Settings → Open on your phone** (only in the app) lists the addresses a phone can open the server at, read
-from the target's own `termote status --json --no-probe`: your network (named by the interface that holds the
-address), a Tailscale address, Tailscale HTTPS and a Cloudflare Tunnel. Addresses of virtual networks (Docker, a
-VM, a VPN) are left out. Pick one, then:
+The app reaches Termote by a name no other device opens, so in the app **Settings → Devices → Pair a device**
+first lists the addresses a phone can open the server at, read from the target's own
+`termote status --json --no-probe`: Tailscale HTTPS, a Cloudflare Tunnel, a Tailscale address, then your network
+(named by the interface that holds the address). Tailscale comes first: it is encrypted and reaches only your own
+devices, also away from home, where the LAN address is plain `http` that anyone on the same network can reach.
+Addresses of virtual networks (Docker, a VM, a VPN) are left out. Pick one, then:
 
 - **Pair it**: choose the access (full by default; view only watches without typing), how long the phone stays
   signed in (30 days by default) and a name, and press **Make the QR code**. The app asks first in a dialog; for
@@ -214,17 +220,14 @@ VM, a VPN) are left out. Pick one, then:
 - **Link only**: the QR code of the address alone; the phone then signs in with the password.
 
 **Show the password** shows the username and password (from `termote show-password --json`) after a dialog, until
-you press **Hide** or leave the section. Pairing is safer: a paired device can be signed out alone.
+you press **Hide** or close the sheet. Pairing is safer: a paired device can be signed out alone.
 
 Both need the app to be signed in with full access: a view-only app cannot make a code or see the password.
-When no address is reachable (web port off, or LAN off), the section offers **Turn on access from your network
-(LAN)**, which changes the start options as above, with the same dialog. The phone has to be on the same network,
-and the computer's firewall may ask for or block the port. For a WSL target in NAT mode (WSL's default) no phone
+When no address is reachable, the sheet says so and offers **Open Termote on this computer**, where Tailscale or
+a Cloudflare Tunnel publishes the server (the LAN switch is there too). With a LAN address, the phone has to be
+on the same network, and the computer's firewall may ask for or block the port. For a WSL target in NAT mode (WSL's default) no phone
 reaches the distro: set `networkingMode=mirrored` under `[wsl2]` in `%USERPROFILE%\.wslconfig`, run
 `wsl --shutdown`, and come back. The app never changes `.wslconfig` itself.
-
-In **Settings → Devices**, a code made in the app shows **Open on your phone** in place of its link: the app
-reaches Termote by a name no other device opens.
 
 ## Machines, logs and skills
 
