@@ -3,6 +3,7 @@
 package main
 
 import (
+	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -44,6 +45,22 @@ func TestRestartWithOptions(t *testing.T) {
 	cfg, _ = tc.loadConfig()
 	if cfg.Password == "pw" || cfg.Password == "" || strings.Contains(tc.stdout.String(), cfg.Password) || !strings.Contains(tc.stdout.String(), "show-password") {
 		t.Fatalf("--fresh: password %q, output:\n%s", cfg.Password, tc.stdout.String())
+	}
+	// Each restart left one audit line naming the options it changed, never
+	// a value: not the username, the host or either password.
+	logged, _ := os.ReadFile(tc.serverLog())
+	for _, want := range []string{
+		`audit: start_options command="restart" changed="port,user,allow-host,remove-host" devicesSignedOut="true" by="cli"`,
+		`audit: start_options command="restart" changed="fresh" devicesSignedOut="true" by="cli"`,
+	} {
+		if !strings.Contains(string(logged), want) {
+			t.Errorf("server log lacks %s:\n%s", want, logged)
+		}
+	}
+	for _, secret := range []string{"pw", cfg.Password, "bob", "b.lan"} {
+		if strings.Contains(string(logged), secret) {
+			t.Errorf("server log holds %q", secret)
+		}
 	}
 	if got := strings.Join(svc.calls, ","); got != "start web,stop,start web,stop,start web" {
 		t.Errorf("service calls: %s", got)

@@ -532,4 +532,10 @@ Part of the [security invariants](README.md): who gets in and as what: config, s
   Tailscale's without publishing, asking nothing; they write no config, secret or service, and their
   JSON (`--json`) holds the options, `hasSavedConfig`, `hasService`, `devicesWillSignOut` and the
   checks' warnings, never a password or a secret (a test checks); a refusal exits as the command
-  would, its `[ERROR]` line on stderr and nothing on stdout.
+  would, its `[ERROR]` line on stderr and nothing on stdout, and they write no audit line. Once
+  `start`, `restart` with options or `restart --web[=false]` saved the config, the CLI appends one
+  `audit: start_options command= changed=<option names> [devicesSignedOut] by="cli"` line to the
+  server log (`termote.log`, `server/start_audit.go`), or `first="true" options=<names given>` on a
+  first start; only option names, never a value (no password, username, host, folder or local user),
+  and no line when nothing changed (tests check). It is the user's own log: it helps notice a change,
+  it proves nothing.

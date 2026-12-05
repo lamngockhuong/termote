@@ -438,6 +438,10 @@ type startPlan struct {
 	// has to pair again, since their sign-in is bound to the username and
 	// the password (device_store.go) and one of them changes.
 	devicesWillSignOut bool
+	// cmd is start or restart, and given the options its command line
+	// named, for the audit line.
+	cmd   string
+	given map[string]bool
 }
 
 // errNotSetUp is restart's refusal without a saved config or a service; the
@@ -496,7 +500,10 @@ func (c *cli) planStart(o startOptions, set map[string]bool, restart, dryRun boo
 	if err := c.startAllowPaths(o, saved); err != nil {
 		return nil, err
 	}
-	p := &startPlan{o: o, saved: saved, prevPort: c.defaultPort(), bind: "127.0.0.1"}
+	p := &startPlan{o: o, saved: saved, prevPort: c.defaultPort(), bind: "127.0.0.1", cmd: "start", given: set}
+	if restart {
+		p.cmd = "restart"
+	}
 	if p.pass, p.reused, err = c.setupAuth(o, nativeAuth(saved)); err != nil {
 		return nil, err
 	}
@@ -594,6 +601,7 @@ func (c *cli) stopAndSave(p *startPlan) error {
 	}); err != nil {
 		return fmt.Errorf("save config: %w", err)
 	}
+	c.auditToServerLog(c.startOptionsAudit(p.cmd, saved, o, p.given, p.devicesWillSignOut))
 	if o.fresh {
 		// A new password takes back the consent to read the agents'
 		// logins: whoever had the old one gave it.
@@ -1369,6 +1377,7 @@ func (c *cli) cmdRestart(args []string) error {
 			}
 			return fmt.Errorf("save config: %w", err)
 		}
+		c.auditToServerLog(auditLine("start_options", "command", "restart", "changed", []string{"web"}, "by", "cli"))
 	}
 	if err := sup.Start(); err != nil {
 		return err

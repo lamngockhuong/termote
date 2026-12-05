@@ -278,7 +278,8 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   an added local user, herdr or hc without auth, a proxy client header and devices that must pair again are
   marked ⚠, and with any of them Cancel is the default button; an added folder, a backend change, a port
   change and the restart are said plainly. After Yes it runs `restart <flags>` when a service is registered
-  (never registering it again, so the service keeps its PATH), else `start <flags>` with the user's PATH,
+  (never registering it again, so the service keeps its PATH), else `start <flags>` with the user's PATH
+  (either writes the `audit: start_options` line of Config persistence in `access.md`),
   and waits up to 45 s for a healthy server on the new port and web mode. A refusal before anything changed
   (the options read again equal the ones before and the server answers) is the CLI's last `[ERROR]` line
   (else its last stderr line), without control characters, at most 200 runes, `cli_refused` (502); a

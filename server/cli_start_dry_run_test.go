@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -86,6 +87,9 @@ func TestStartDryRunSavedConfig(t *testing.T) {
 	}
 	if !bytes.Equal(before, mustRead(t, tc.configFile())) {
 		t.Fatal("the dry run changed the config")
+	}
+	if _, err := os.Stat(tc.serverLog()); !os.IsNotExist(err) {
+		t.Fatalf("the dry run wrote the server log (an audit line): %v", err)
 	}
 	if len(svc.calls) != 0 {
 		t.Fatalf("the dry run touched the service: %v", svc.calls)
