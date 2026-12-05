@@ -90,7 +90,16 @@ func newTestControl(f *fakeServerCLI, up UserPath) *ServerControl {
 
 // Start picks restart with a service, start with saved options, else
 // start --web=false; start runs with the PATH read from the user's shell.
+// setWindows makes this computer's target Windows or not for one test.
+func setWindows(t *testing.T, on bool) {
+	t.Helper()
+	was := goosIsWindows
+	goosIsWindows = on
+	t.Cleanup(func() { goosIsWindows = was })
+}
+
 func TestServerControlStart(t *testing.T) {
+	setWindows(t, false)
 	ctx := context.Background()
 	tg := NativeTarget("/opt/termote")
 
@@ -130,6 +139,14 @@ func TestServerControlStart(t *testing.T) {
 	if op := s.Op(tg); op.Warning != warning {
 		t.Fatalf("op warning %+v", op)
 	}
+	// On Windows this computer's target reads no PATH: nothing to say.
+	setWindows(t, true)
+	f = &fakeServerCLI{supervisor: "systemd", configured: true, restartFail: "Termote is not set up yet; run: termote start"}
+	s = newTestControl(f, UserPath{Path: "/usr/bin"})
+	if warning, err = s.Do(ctx, tg, ActionStart); err != nil || warning != "" {
+		t.Fatalf("windows: %v %q", err, warning)
+	}
+	setWindows(t, false)
 	// Another refusal is the answer.
 	f = &fakeServerCLI{supervisor: "systemd", restartFail: "port 7680 is in use"}
 	s = newTestControl(f, UserPath{})

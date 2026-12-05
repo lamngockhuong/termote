@@ -61,6 +61,12 @@ describe('ServerSection', () => {
     expect((button('Stop') as HTMLButtonElement).disabled).toBe(true)
   })
 
+  it('shows ? for a version or backend the status does not name', async () => {
+    mock.status.mockResolvedValueOnce({ ...running, version: '', backend: '' })
+    render(<ServerSection />)
+    expect(await screen.findByText('Running · v? · ?')).toBeTruthy()
+  })
+
   it('says when the state cannot be read', async () => {
     mock.status.mockResolvedValue(null)
     render(<ServerSection />)
