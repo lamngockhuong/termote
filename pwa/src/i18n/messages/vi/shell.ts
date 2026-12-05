@@ -67,7 +67,7 @@ export default {
   'shell.localhost.dismiss': 'Bỏ qua',
   'shell.localhost.open': 'Mở 127.0.0.1',
   'shell.localhost.body':
-    'Trang đang mở qua localhost nên lần kết nối nào cũng thử IPv6 trước, chuyển tab có thể bị chậm. Hãy dùng 127.0.0.1. Trình duyệt coi đây là một địa chỉ khác: bạn sẽ phải đăng nhập lại, cài đặt và bản nháp chưa lưu vẫn nằm ở địa chỉ cũ, còn app đã cài thì phải cài lại.',
+    'Trang đang mở qua localhost nên lần kết nối nào cũng thử IPv6 trước, chuyển tab có thể bị chậm. Hãy dùng 127.0.0.1. Trình duyệt coi đây là một địa chỉ khác: bạn sẽ phải đăng nhập lại, cài đặt và bản nháp chưa lưu vẫn nằm ở địa chỉ cũ, còn ứng dụng đã cài thì phải cài lại.',
   'shell.demo.label':
     'Bản demo, dữ liệu giả: không có gì ở đây chạy trên máy thật',
   'shell.demo.install': 'Cài Termote',

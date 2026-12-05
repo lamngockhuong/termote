@@ -75,7 +75,7 @@ export default {
   'errors.finish_env_none':
     'Không còn lượt dọn dẹp nào chờ xác nhận này. Hãy nhờ orchestrator chạy lại',
   'errors.finish_env_pwa_only':
-    'Chỉ bạn mới xác nhận được việc này, trong app đã đăng nhập bằng mật khẩu hoặc trên thiết bị đã ghép',
+    'Chỉ bạn mới xác nhận được việc này, trong ứng dụng đã đăng nhập bằng mật khẩu hoặc trên thiết bị đã ghép',
   'errors.finish_failed': 'Không dọn được việc này',
   'errors.finish_git_timeout':
     'git đọc worktree quá lâu. Hãy chờ nửa phút rồi thử lại',

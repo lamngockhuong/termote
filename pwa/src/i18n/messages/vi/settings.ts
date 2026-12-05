@@ -19,10 +19,11 @@ export default {
   'settings.group.updates': 'Cập nhật',
   'settings.group.server': 'Termote trên máy này',
   'settings.server.intro':
-    'Termote mà app này kết nối tới. Dừng và Khởi động lại sẽ hỏi trước: mọi thiết bị đang kết nối sẽ mất terminal trong giây lát.',
+    'Termote mà ứng dụng này kết nối tới. Dừng và Khởi động lại sẽ hỏi trước: mọi thiết bị đang kết nối sẽ mất terminal trong giây lát.',
   'settings.server.running': 'Đang chạy · v{version} · {backend}',
   'settings.server.notRunning': 'Chưa chạy',
-  'settings.server.unknown': 'App không đọc được trạng thái của Termote này.',
+  'settings.server.unknown':
+    'Ứng dụng không đọc được trạng thái của Termote này.',
   'settings.server.webOn': 'Truy cập web đang bật, cổng {port}',
   'settings.server.webOff': 'Truy cập web đang tắt: không mở cổng TCP',
   'settings.server.start': 'Khởi động',
@@ -37,7 +38,7 @@ export default {
   'settings.server.done.stop': 'Termote đã dừng.',
   'settings.server.done.restart': 'Termote đã khởi động lại.',
   'settings.options.intro':
-    'Các tuỳ chọn mà Termote này đang dùng. Các thay đổi được áp dụng cùng lúc, chỉ khởi động lại một lần; nếu Termote không chạy lại được, app khôi phục tuỳ chọn cũ.',
+    'Các tuỳ chọn mà Termote này đang dùng. Các thay đổi được áp dụng cùng lúc, chỉ khởi động lại một lần; nếu Termote không chạy lại được, ứng dụng khôi phục tuỳ chọn cũ.',
   'settings.options.access': 'Truy cập',
   'settings.options.port': 'Cổng',
   'settings.options.web': 'Truy cập web (một cổng TCP)',
@@ -88,16 +89,16 @@ export default {
   'settings.options.badPort': 'Cổng phải là số từ 1 đến 65535.',
   'settings.options.applied': 'Termote đang chạy với tuỳ chọn mới.',
   'settings.options.appliedPaired':
-    'Termote đang chạy với tuỳ chọn mới. Các thiết bị đã ghép phải ghép lại; app này đã tự ghép lại.',
+    'Termote đang chạy với tuỳ chọn mới. Các thiết bị đã ghép phải ghép lại; ứng dụng này đã tự ghép lại.',
   'settings.options.appliedNotPaired':
-    'Termote đang chạy với tuỳ chọn mới, nhưng app này không tự ghép lại được ({code}): hãy ghép từ màn hình đăng nhập.',
+    'Termote đang chạy với tuỳ chọn mới, nhưng ứng dụng này không tự ghép lại được ({code}): hãy ghép từ màn hình đăng nhập.',
   'settings.options.old':
-    'Termote này quá cũ nên không đổi được tuỳ chọn từ app. Hãy cập nhật trước.',
+    'Termote này quá cũ nên không đổi được tuỳ chọn từ ứng dụng. Hãy cập nhật trước.',
   'settings.options.openUpdates': 'Mở Cập nhật',
   // Settings > Devices > Pair a device in the desktop app
   // (components/phone-section.tsx)
   'settings.phone.intro':
-    'Chọn một địa chỉ mà thiết bị kia vào được, rồi quét mã QR để ghép. App sẽ hỏi trước khi tạo mã hoặc hiện mật khẩu.',
+    'Chọn một địa chỉ mà thiết bị kia vào được, rồi quét mã QR để ghép. Ứng dụng sẽ hỏi trước khi tạo mã hoặc hiện mật khẩu.',
   'settings.phone.notRunning': 'Termote chưa chạy: hãy khởi động nó trước.',
   'settings.phone.noAddress':
     'Chưa thiết bị nào khác vào được Termote này: nó chỉ nhận kết nối từ chính máy tính này. Hãy công bố nó qua Tailscale, hoặc Cloudflare Tunnel, trong mục Termote trên máy này.',
@@ -141,20 +142,20 @@ export default {
   'settings.phone.show': 'Hiện mật khẩu',
   'settings.phone.hide': 'Ẩn',
   'settings.phone.error.not_full':
-    'App này đang đăng nhập dưới dạng thiết bị chỉ xem, nên không được tạo mã hay xem mật khẩu. Hãy ghép nó với toàn quyền trước.',
+    'Ứng dụng này đang đăng nhập dưới dạng thiết bị chỉ xem, nên không được tạo mã hay xem mật khẩu. Hãy ghép nó với toàn quyền trước.',
   'settings.phone.error.signed_out':
-    'App này chưa đăng nhập vào Termote. Hãy đăng nhập trước.',
+    'Ứng dụng này chưa đăng nhập vào Termote. Hãy đăng nhập trước.',
   'settings.phone.error.signin_off':
     'Đăng nhập đang tắt: không có mã nào để tạo, cũng không có mật khẩu để hiện.',
   'settings.phone.error.busy':
-    'App đang hỏi bạn rồi. Hãy trả lời hộp thoại đó trước.',
+    'Ứng dụng đang hỏi bạn rồi. Hãy trả lời hộp thoại đó trước.',
   'settings.phone.error.limit':
     'Vừa tạo quá nhiều mã. Đợi vài phút rồi thử lại.',
   'settings.phone.error.container':
     'Ở máy đó Termote chạy trong container: hãy tạo mã trong terminal bằng termote pair.',
   'settings.phone.error.no_password': 'Termote này chưa lưu mật khẩu nào.',
   'settings.phone.error.old':
-    'Termote này quá cũ nên không đưa mật khẩu cho app được. Hãy cập nhật trước.',
+    'Termote này quá cũ nên không đưa mật khẩu cho ứng dụng được. Hãy cập nhật trước.',
   'settings.group.data': 'Dữ liệu & trợ giúp',
 
   'settings.style': 'Kiểu giao diện',
@@ -244,26 +245,26 @@ export default {
     'Không áp dụng: sidebar gọn không liệt kê phiên',
   'settings.notify': 'Thông báo khi agent cần bạn',
   'settings.notify.homeScreen':
-    'iPhone/iPad: chỉ hoạt động khi mở app từ màn hình chính (iOS 16.4 trở lên)',
+    'iPhone/iPad: chỉ hoạt động khi mở ứng dụng từ màn hình chính (iOS 16.4 trở lên)',
   'settings.notify.denied': 'Đã bị chặn trong cài đặt trình duyệt',
   'settings.notify.reload': 'Tải lại trang để bật',
   'settings.notify.desc':
-    'Khi có hộp thoại đang chờ hoặc agent vừa xong một lượt. Trên điện thoại, cần cài app trước',
-  'settings.inAppAlerts': 'Thông báo trong app',
+    'Khi có hộp thoại đang chờ hoặc agent vừa xong một lượt. Trên điện thoại, cần cài ứng dụng trước',
+  'settings.inAppAlerts': 'Thông báo trong ứng dụng',
   'settings.inAppAlerts.desc':
-    'Hiện banner khi agent ở pane khác cần bạn trong lúc bạn đang dùng app. Nếu tắt, lúc đó sẽ không có thông báo nào',
+    'Hiện banner khi agent ở pane khác cần bạn trong lúc bạn đang dùng ứng dụng. Nếu tắt, lúc đó sẽ không có thông báo nào',
   'settings.notifyDone': 'Khi agent xong một lượt',
   'settings.notifyDone.off': 'Tắt',
   'settings.notifyDone.long': 'Chỉ lượt dài',
   'settings.notifyDone.always': 'Luôn báo',
   'settings.notifyDone.desc':
     'Chỉ lượt dài: agent làm việc từ 1 phút trở lên, không tính thời gian chờ bạn trả lời. Lượt không rõ độ dài vẫn được báo',
-  'settings.appBadge': 'Số đếm trên biểu tượng app',
+  'settings.appBadge': 'Số đếm trên biểu tượng ứng dụng',
   'settings.appBadgeDesc':
-    'App đã cài hiện số agent đang chờ bạn: đang bị chặn, hoặc đã xong một lượt mà chưa ai xem',
+    'Ứng dụng đã cài hiện số agent đang chờ bạn: đang bị chặn, hoặc đã xong một lượt mà chưa ai xem',
   'settings.pageTitle': 'Tên tab trong tiêu đề trang',
   'settings.pageTitleDesc':
-    'Tab trình duyệt và cửa sổ app hiện tên tab đang mở, thêm ● ở đầu khi có agent đang chờ bạn. Nếu tắt, tên tab sẽ không lọt vào lịch sử trình duyệt',
+    'Tab trình duyệt và cửa sổ ứng dụng hiện tên tab đang mở, thêm ● ở đầu khi có agent đang chờ bạn. Nếu tắt, tên tab sẽ không lọt vào lịch sử trình duyệt',
   'settings.stuck': 'Agent bị kẹt',
   'settings.stuckDesc':
     'Trang tổng quan đánh dấu agent đang chạy mà im lặng quá {minutes} phút',
@@ -504,9 +505,9 @@ export default {
   'settings.updates.runInTab': 'Chạy trong tab mới',
   'settings.updates.startingRun': 'Đang mở tab…',
   'settings.updates.runInApp': 'Cập nhật Termote',
-  'settings.updates.startingApp': 'Đang hỏi app…',
+  'settings.updates.startingApp': 'Đang hỏi ứng dụng…',
   'settings.updates.appRefused':
-    'app desktop không khởi chạy được bản cập nhật',
+    'ứng dụng desktop không khởi chạy được bản cập nhật',
   'settings.updates.versions': 'Ứng dụng v{app} · Server v{server}',
   'settings.updates.runWithApp': 'Cập nhật Termote và ứng dụng',
   'settings.updates.appOlder':
@@ -577,7 +578,7 @@ export default {
   'settings.star.decline': 'Không, cảm ơn',
 
   'settings.shortcuts.intro':
-    'Lưu trên thiết bị này. Phím do trình duyệt xử lý trước (như {key}) sẽ không đến được app.',
+    'Lưu trên thiết bị này. Phím do trình duyệt xử lý trước (như {key}) sẽ không đến được ứng dụng.',
   'settings.shortcuts.filter': 'Lọc phím tắt',
   'settings.shortcuts.filterPlaceholder': 'Lọc theo tên hoặc phím',
   'settings.shortcuts.resetAll': 'Đặt lại mọi phím tắt',
@@ -713,7 +714,7 @@ export default {
   'settings.pair.nameTooLong': 'Tên tối đa {max} ký tự',
   'settings.pair.expired': 'Mã này đã hết hạn. Hãy tạo mã mới.',
   'settings.pair.howTo':
-    'Trên thiết bị mới, quét mã hoặc mở link. Trong app đã cài, dùng “Have a pairing code?” ở trang đăng nhập.',
+    'Trên thiết bị mới, quét mã hoặc mở link. Trong ứng dụng đã cài, dùng “Have a pairing code?” ở trang đăng nhập.',
   'settings.pair.howToDesktop':
     'Trên thiết bị mới, mở trang đăng nhập của Termote, chọn “Have a pairing code?” rồi nhập mã này.',
   'settings.pair.code': 'Mã ghép',
@@ -805,10 +806,11 @@ export default {
   'settings.diff.skip.deviceOnly': 'Bỏ qua: chỉ đặt trên từng thiết bị',
   // Cài đặt > Máy, Log và Skill (components/machines-section.tsx,
   // logs-section.tsx, skills-section.tsx), chỉ trong app desktop
-  'settings.tools.error.unreachable': 'App không kết nối được tới Termote này.',
+  'settings.tools.error.unreachable':
+    'Ứng dụng không kết nối được tới Termote này.',
   'settings.group.machines': 'Máy',
   'settings.machines.intro':
-    'Các máy khác mà Termote này nối tới qua SSH, hiện trong thanh bên. Thêm máy sẽ chạy chính ssh của bạn (theo ~/.ssh/config, kể cả jump host); app hỏi trước khi kết nối, cho xem host key máy đưa ra, và hỏi lại trước khi cài gì lên đó.',
+    'Các máy khác mà Termote này nối tới qua SSH, hiện trong thanh bên. Thêm máy sẽ chạy chính ssh của bạn (theo ~/.ssh/config, kể cả jump host); ứng dụng hỏi trước khi kết nối, cho xem host key máy đưa ra, và hỏi lại trước khi cài gì lên đó.',
   'settings.machines.none': 'Chưa có máy nào.',
   'settings.machines.remove': 'Xoá',
   'settings.machines.removeNamed': 'Xoá {name}',
@@ -828,15 +830,15 @@ export default {
   'settings.machines.found': 'Trên đó đang chạy Termote {version}.',
   'settings.machines.notFound': 'Máy đó chưa có Termote.',
   'settings.machines.questions':
-    'Khi thêm, app sẽ hỏi từng câu dưới đây trong hộp thoại riêng:',
+    'Khi thêm, ứng dụng sẽ hỏi từng câu dưới đây trong hộp thoại riêng:',
   'settings.machines.label': 'Tên hiện trong thanh bên (không bắt buộc)',
   'settings.machines.addIt': 'Thêm',
   'settings.machines.added': 'Đã thêm {name}: máy hiện trong thanh bên.',
   'settings.machines.noLogin':
-    'ssh của bạn chưa đăng nhập được vào máy đó mà không cần mật khẩu. App không bao giờ nhập mật khẩu SSH: hãy đặt public key của bạn lên máy đó rồi thử lại.',
+    'ssh của bạn chưa đăng nhập được vào máy đó mà không cần mật khẩu. Ứng dụng không bao giờ nhập mật khẩu SSH: hãy đặt public key của bạn lên máy đó rồi thử lại.',
   'settings.machines.showKey': 'Xem public key của tôi',
   'settings.machines.noKey':
-    'Bạn chưa có khoá SSH. App có thể tạo một khoá (ed25519) trong ~/.ssh, sau khi hỏi bạn.',
+    'Bạn chưa có khoá SSH. Ứng dụng có thể tạo một khoá (ed25519) trong ~/.ssh, sau khi hỏi bạn.',
   'settings.machines.makeKey': 'Tạo khoá',
   'settings.machines.keyCreated': 'Đã tạo khoá: {path}',
   'settings.machines.keyIs': 'Public key của bạn ({path}, {fingerprint}):',
@@ -862,10 +864,10 @@ export default {
   'settings.machines.error.no_host_key': 'Máy đó không đưa ra host key nào.',
   'settings.machines.error.not_found': 'Máy đó không còn trong danh sách.',
   'settings.machines.error.old':
-    'Termote này quá cũ để thêm máy từ app. Hãy cập nhật nó trước.',
+    'Termote này quá cũ để thêm máy từ ứng dụng. Hãy cập nhật nó trước.',
   'settings.group.logs': 'Log',
   'settings.logs.intro':
-    'Phần cuối log của Termote này. Log chỉ ở trong app, trừ khi bạn lưu ra file.',
+    'Phần cuối log của Termote này. Log chỉ ở trong ứng dụng, trừ khi bạn lưu ra file.',
   'settings.logs.which': 'Log nào',
   'settings.logs.server': 'Server',
   'settings.logs.all': 'Tất cả',
@@ -882,7 +884,7 @@ export default {
   'settings.logs.clean': 'Làm trống log',
   'settings.logs.cleaned': 'Đã làm trống log.',
   'settings.logs.old':
-    'Termote này quá cũ để làm trống log từ app. Hãy cập nhật nó trước.',
+    'Termote này quá cũ để làm trống log từ ứng dụng. Hãy cập nhật nó trước.',
   'settings.group.skills': 'Skill',
   'settings.skills.intro':
     'Skill điều phối đi kèm Termote giúp Claude Code và Codex theo dõi và điều khiển các agent trong những pane khác. Skill chỉ nằm trong thư mục riêng của nó; gỡ skill không xoá gì khác.',
@@ -900,5 +902,5 @@ export default {
   'settings.skills.uninstall': 'Gỡ',
   'settings.skills.uninstallFor': 'Gỡ cho {name}',
   'settings.skills.old':
-    'Termote này quá cũ để cài skill từ app. Hãy cập nhật nó trước.',
+    'Termote này quá cũ để cài skill từ ứng dụng. Hãy cập nhật nó trước.',
 } satisfies Translation<typeof en>
