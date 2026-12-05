@@ -28,7 +28,8 @@ import (
 //     app's own event feed) is refused to the webview.
 //   - /desktop/*: the app's own routes (save, sign-in, preferences, the
 //     icon's badge, the update check, starting the update of the target and
-//     the app, opening a window, a page's title; windows.go), with the token
+//     the app, the target's server and start options, opening a window, a
+//     page's title; windows.go), with the token
 //     too; /desktop/offline and /desktop/retry are pages the window is sent
 //     to when the target cannot be reached, /desktop/app-old the one when
 //     the server's API is newer than the app's page, and GET /desktop/update
@@ -131,6 +132,9 @@ type Proxy struct {
 	StartServer func(ctx context.Context) bool
 	// ServerOp is the current target's last server action.
 	ServerOp func() ServerOpStatus
+	// StartOptions reads and changes the current target's start options
+	// (start_options_page.go); nil answers its routes 503.
+	StartOptions *StartOptionsAPI
 	// Releases checks the target for a newer Termote (nil: never).
 	Releases *ReleaseChecker
 	// Updates holds the app's own updates of a target (nil: none).
@@ -336,6 +340,8 @@ func (p *Proxy) serveOwn(w http.ResponseWriter, r *http.Request) {
 		p.serveServerStatus(w, r)
 	case "/desktop/server":
 		p.serveServerAction(w, r)
+	case "/desktop/start-options", "/desktop/start-options/preview":
+		p.serveStartOptions(w, r)
 	case "/desktop/window":
 		p.serveWindow(w, r)
 	case "/desktop/window/main":

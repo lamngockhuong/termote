@@ -9,7 +9,7 @@ import (
 // The operation gate keeps the app's operations on one target's server
 // apart: turning web access on or off, the update of its Termote (the app's
 // Updater, and the update of the app that goes with it), starting,
-// stopping or restarting it. Each restarts or replaces the server, so two
+// stopping or restarting it, changing its start options. Each restarts or replaces the server, so two
 // at once would undo each other (a restart under an update's rollback). One
 // kind of operation holds a target at a time: a second kind is refused with
 // ErrBusy (the page reads it as {"code":"busy"}). Holds of the same kind
@@ -25,6 +25,8 @@ const (
 	OpServer = "server"
 	// OpInstall: installing Termote on the target, then its first start.
 	OpInstall = "install"
+	// OpOptions: changing the target's start options (a restart).
+	OpOptions = "options"
 )
 
 // ErrBusy is an operation refused because another kind holds the target.

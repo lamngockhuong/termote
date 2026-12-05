@@ -36,6 +36,51 @@ export default {
   'settings.server.done.start': 'Termote đã khởi động.',
   'settings.server.done.stop': 'Termote đã dừng.',
   'settings.server.done.restart': 'Termote đã khởi động lại.',
+  'settings.options.intro':
+    'Các tuỳ chọn Termote này đang chạy. Khi bấm Áp dụng, Termote kiểm tra chúng trước, app hỏi bạn rồi khởi động lại Termote với chúng; nếu Termote không lên lại, app trả về tuỳ chọn cũ.',
+  'settings.options.access': 'Truy cập',
+  'settings.options.port': 'Cổng',
+  'settings.options.web': 'Truy cập web (một cổng TCP)',
+  'settings.options.lan': 'Mở cho mạng của bạn (LAN)',
+  'settings.options.tailscale': 'Tên Tailscale',
+  'settings.options.tailscaleHint':
+    'Công bố qua HTTPS của Tailscale, ví dụ box.tailnet.ts.net; để trống thì ngừng.',
+  'settings.options.cloudflare': 'Tên miền của Cloudflare Tunnel',
+  'settings.options.cloudflareHint':
+    'Tên công khai của tunnel bạn chạy, ví dụ term.example.com; để trống thì bỏ.',
+  'settings.options.proxyHeader': 'Header chứa địa chỉ client',
+  'settings.options.proxyHeaderHint':
+    'Chỉ dùng khi đứng sau proxy có đặt header này, ví dụ X-Forwarded-For; để trống thì thôi đọc.',
+  'settings.options.noAuth': 'Tắt đăng nhập',
+  'settings.options.noAuthWarn':
+    'Ai vào được cổng này đều điều khiển terminal của bạn mà không cần mật khẩu.',
+  'settings.options.backend': 'Backend',
+  'settings.options.mux': 'Backend terminal',
+  'settings.options.herdrNoAuth': 'Cho herdr chạy khi tắt đăng nhập',
+  'settings.options.hcNoAuth': 'Cho herdr-core chạy khi tắt đăng nhập',
+  'settings.options.places': 'Thư mục',
+  'settings.options.paths': 'Thư mục hiện trong Files',
+  'settings.options.onePerLine': 'Mỗi dòng một mục.',
+  'settings.options.hosts': 'Host được phép',
+  'settings.options.hostsLabel':
+    'Các tên khác mà trình duyệt dùng để mở Termote',
+  'settings.options.account': 'Tài khoản',
+  'settings.options.user': 'Tên đăng nhập',
+  'settings.options.localUsers': 'Tài khoản khác trên máy này',
+  'settings.options.localUsersHint':
+    'Chương trình của họ được kết nối từ máy này, ví dụ một reverse proxy. Mỗi dòng một mục.',
+  'settings.options.fresh': 'Đặt mật khẩu mới',
+  'settings.options.apply': 'Áp dụng',
+  'settings.options.reset': 'Hoàn tác',
+  'settings.options.badPort': 'Cổng phải là số từ 1 đến 65535.',
+  'settings.options.applied': 'Termote đang chạy với tuỳ chọn mới.',
+  'settings.options.appliedPaired':
+    'Termote đang chạy với tuỳ chọn mới. Các thiết bị đã ghép phải ghép lại; app này đã tự ghép lại.',
+  'settings.options.appliedNotPaired':
+    'Termote đang chạy với tuỳ chọn mới, nhưng app này không tự ghép lại được ({code}): hãy ghép từ màn hình đăng nhập.',
+  'settings.options.old':
+    'Termote này quá cũ nên không đổi được tuỳ chọn từ app. Hãy cập nhật trước.',
+  'settings.options.openUpdates': 'Mở Cập nhật',
   'settings.group.data': 'Dữ liệu & trợ giúp',
 
   'settings.style': 'Kiểu giao diện',

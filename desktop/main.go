@@ -118,6 +118,8 @@ type desktop struct {
 	// server control); servers starts, stops and reads its server.
 	gate    *core.OpGate
 	servers *core.ServerControl
+	// startOpts reads and changes its start options.
+	startOpts *core.StartOptions
 	// installs installs Termote on a target that has none.
 	installs *core.Installs
 	// self and installer update the app itself; confirm tells an update
@@ -164,6 +166,8 @@ func (d *desktop) run(files fs.FS) {
 	d.servers = core.NewServerControl()
 	d.proxy.ServerInfo, d.proxy.ServerAction = d.serverInfo, d.serverAction
 	d.proxy.StartServer, d.proxy.ServerOp = d.startServerFromPage, d.serverOp
+	d.startOpts = core.NewStartOptions()
+	d.proxy.StartOptions = &core.StartOptionsAPI{Read: d.readStartOptions, Preview: d.previewStartOptions, Apply: d.applyStartOptions}
 	d.installs = core.NewInstalls()
 	d.proxy.StartInstall, d.proxy.InstallStatus = d.startInstallFromPage, d.installStatus
 	d.proxy.Retry = func(*http.Request) error {

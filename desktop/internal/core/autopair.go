@@ -298,3 +298,29 @@ func cleanMessage(msg string) string {
 	}
 	return line
 }
+
+// pairAgainTries and pairAgainGap bound PairAgain's attempts while the
+// restarted server cannot be reached yet (the gap keeps them past
+// autoTryGap).
+var (
+	pairAgainTries = 5
+	pairAgainGap   = autoTryGap + 500*time.Millisecond
+)
+
+// PairAgain pairs the app with b's target after a change of its start
+// options signed every device out, as a press of "Pair automatically"
+// would: ok, else the sign-in screen's code (auto_limit, ...). It tries
+// again while the restarted server cannot be reached yet.
+func PairAgain(ctx context.Context, a *AutoPairer, b *Backend) (ok bool, code string) {
+	for i := 0; ; i++ {
+		ans := a.Pair(ctx, b, true)
+		if ans.OK || ans.Error != "unreachable" || i+1 >= pairAgainTries {
+			return ans.OK, ans.Error
+		}
+		select {
+		case <-ctx.Done():
+			return false, "unreachable"
+		case <-time.After(pairAgainGap):
+		}
+	}
+}

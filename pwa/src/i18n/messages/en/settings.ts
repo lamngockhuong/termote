@@ -39,6 +39,52 @@ export default {
   'settings.server.done.start': 'Termote started.',
   'settings.server.done.stop': 'Termote stopped.',
   'settings.server.done.restart': 'Termote restarted.',
+  // Settings > Termote on this computer, its options
+  // (components/start-options-section.tsx), the desktop app only
+  'settings.options.intro':
+    'The options this Termote runs with. Apply has Termote check them first, then the app asks you, and restarts Termote with them; if it does not come back, the app puts the old options back.',
+  'settings.options.access': 'Access',
+  'settings.options.port': 'Port',
+  'settings.options.web': 'Web access (a TCP port)',
+  'settings.options.lan': 'Reachable from your network (LAN)',
+  'settings.options.tailscale': 'Tailscale name',
+  'settings.options.tailscaleHint':
+    'Publish over Tailscale HTTPS, such as box.tailnet.ts.net; empty stops it.',
+  'settings.options.cloudflare': 'Cloudflare Tunnel hostname',
+  'settings.options.cloudflareHint':
+    'The public name of a tunnel you run, such as term.example.com; empty forgets it.',
+  'settings.options.proxyHeader': 'Client address header',
+  'settings.options.proxyHeaderHint':
+    'Only behind a proxy that sets it, such as X-Forwarded-For; empty stops reading it.',
+  'settings.options.noAuth': 'Turn sign-in off',
+  'settings.options.noAuthWarn':
+    'Anyone who can reach this port controls your terminals without a password.',
+  'settings.options.backend': 'Backend',
+  'settings.options.mux': 'Terminal backend',
+  'settings.options.herdrNoAuth': 'Allow herdr without sign-in',
+  'settings.options.hcNoAuth': 'Allow herdr-core without sign-in',
+  'settings.options.places': 'Places',
+  'settings.options.paths': 'Folders offered in Files',
+  'settings.options.onePerLine': 'One per line.',
+  'settings.options.hosts': 'Allowed hosts',
+  'settings.options.hostsLabel': 'Other names browsers open Termote as',
+  'settings.options.account': 'Account',
+  'settings.options.user': 'Username',
+  'settings.options.localUsers': 'Other accounts of this computer',
+  'settings.options.localUsersHint':
+    'Their programs may connect from this computer, such as a reverse proxy. One per line.',
+  'settings.options.fresh': 'Set a new password',
+  'settings.options.apply': 'Apply',
+  'settings.options.reset': 'Reset',
+  'settings.options.badPort': 'The port must be a number from 1 to 65535.',
+  'settings.options.applied': 'Termote runs with the new options.',
+  'settings.options.appliedPaired':
+    'Termote runs with the new options. Paired devices have to pair again; this app paired itself again.',
+  'settings.options.appliedNotPaired':
+    'Termote runs with the new options, but this app could not pair itself again ({code}): pair it from the sign-in screen.',
+  'settings.options.old':
+    'This Termote is too old to change its options from the app. Update it first.',
+  'settings.options.openUpdates': 'Open Updates',
   'settings.group.data': 'Data & help',
   // Appearance
   'settings.style': 'Interface style',

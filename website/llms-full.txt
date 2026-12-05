@@ -754,6 +754,18 @@ The page shown when the server is not running has a **Start Termote** button: th
 
 One change runs at a time on a target: while Web access, an update or a start is in progress, the others wait (Settings says so). `termote start`, `stop` and `restart` also refuse while `termote update` runs, in a terminal or from the app.
 
+## Changing the start options
+
+[Section titled “Changing the start options”](#changing-the-start-options)
+
+**Settings → Termote on this computer** also lists the options the server runs with, as `termote start` saved them: access (port, web port, LAN, Tailscale, Cloudflare, proxy client header, sign-in), the terminal backend, Places in Files, allowed hosts, local users and the account. Change them and press **Apply**:
+
+1. The app has the target’s own CLI check the change first (`termote restart <options> --dry-run --json`, which changes nothing), and shows what it refused.
+2. A dialog lists what the change does. Cancel is the default button when it lets more people in (sign-in off, LAN, Tailscale, Cloudflare, a new allowed host or local user, a proxy client header) or signs the devices out.
+3. The app runs `termote restart <options>` (or `termote start <options>` when no service is set up yet). `restart` saves the options and starts the server again without registering its service again, so it keeps the `PATH` of your own shell.
+
+When the server does not answer with the new options, the app starts it again with the previous ones and says so. A new password or a new username signs every paired device out: the app pairs itself again, as **Pair automatically** would, and the other devices need `termote pair` again. A Termote too old for this form says so and offers **Updates**.
+
 ## The Termote menu
 
 [Section titled “The Termote menu”](#the-termote-menu)
@@ -1295,12 +1307,16 @@ termote signins         # browsers signed in with the password; signins revoke <
 termote stop            # stop it; it starts again at the next login
 termote restart         # stop and start with the saved options
 termote restart --web=false  # the same with the web port off (--web: on again)
+termote restart --lan --port 7700  # change saved options, without registering the service again
+termote start --dry-run --json      # only check; print the options it would run with
 termote logs            # recent lines of every log
 termote logs server     # server log only
 termote logs follow     # tail live (Ctrl+C to stop)
 termote logs clean      # delete the log files
 termote show-password   # print the saved username and password
 ```
+
+`termote restart` takes the same options as `start` and saves them the same way, but never registers the service again, so the service keeps the `PATH` it had. `--dry-run` runs every check `start` or `restart` would run before stopping the server and changes nothing; with `--json` it prints the options as one JSON object (never the password), with `hasService` and `devicesWillSignOut` (a new password or username signs every paired device out).
 
 The CLI talks to the server over a socket only your user can open (`~/.local/state/termote/run/<port>.sock`, a named pipe on Windows), without sending the password; `termote status` shows `Via: socket`. Against the container or an older server it uses `127.0.0.1` and the saved password (`Via: TCP`), except the native server on Windows, which gets the password over its pipe only (`termote status` then says the pipe did not answer).
 

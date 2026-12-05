@@ -29,6 +29,18 @@ vi.mock('../utils/desktop', async (importOriginal) => ({
 vi.mock('./server-section', () => ({
   ServerSection: () => <div data-testid="server-section" />,
 }))
+// So is its options form, in start-options-section.test.tsx.
+vi.mock('./start-options-section', () => ({
+  StartOptionsSection: (p: { onOpenUpdates?: () => void }) => (
+    <div data-testid="start-options-section">
+      {p.onOpenUpdates && (
+        <button type="button" onClick={p.onOpenUpdates}>
+          Go to Updates
+        </button>
+      )}
+    </div>
+  ),
+}))
 
 // The Updates group's own behaviour is tested in updates-section.test.tsx.
 vi.mock('./updates-section', () => ({
@@ -914,6 +926,31 @@ describe('SettingsModal', () => {
       expect(
         screen.getByRole('button', { name: 'Termote on this computer' }),
       ).toBeInTheDocument()
+    } finally {
+      desktop.isDesktop.mockReturnValue(false)
+    }
+  })
+
+  it("the options form's update button opens the Updates group", () => {
+    desktop.isDesktop.mockReturnValue(true)
+    try {
+      renderModal({ initialGroup: 'server' })
+      expect(screen.getByTestId('start-options-section')).toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: 'Go to Updates' }),
+      ).not.toBeInTheDocument()
+      cleanup()
+      renderModal({
+        initialGroup: 'server',
+        updates: {
+          server: null,
+          stale: false,
+          reloading: false,
+          onReload: vi.fn(),
+        },
+      })
+      fireEvent.click(screen.getByRole('button', { name: 'Go to Updates' }))
+      expect(screen.getByTestId('updates-section')).toBeInTheDocument()
     } finally {
       desktop.isDesktop.mockReturnValue(false)
     }
