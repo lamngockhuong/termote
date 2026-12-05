@@ -772,3 +772,36 @@ func TestEnsureMachineKeyErrors(t *testing.T) {
 		t.Error("an ssh dir under a file was made")
 	}
 }
+
+// On Windows the registered binary comes from this user's task: whereami
+// asks it like on Unix, and never a binary another account's task names
+// (task names are machine-wide; an elevated token reads every task).
+func TestMachineWhereamiAsksOnlyThisUsersTask(t *testing.T) {
+	other := filepath.Join(t.TempDir(), "termote.exe")
+	os.WriteFile(other, nil, 0o755)
+	b, _ := json.Marshal(whereami{Exe: "C:/other/termote.exe", OS: "windows", Version: "9.0.0", APIVersion: apiVersion, Native: true})
+	for _, mine := range []bool{true, false} {
+		tc := newTestCLI(t, "windows")
+		tc.runner.paths["schtasks"] = true
+		writeTask(t, tc, other, true)
+		if !mine {
+			tc.runner.outputs["whoami"] = `BOX\admin` + "\n"
+		}
+		asked := false
+		tc.runner.onOutput = func(argv, _ []string) (string, bool) {
+			if argv[0] == other && slices.Equal(argv[1:], []string{"machine", "whereami"}) {
+				asked = true
+				return string(b) + "\n", true
+			}
+			return "", false
+		}
+		if err := tc.cmdMachine([]string{"whereami"}); err != nil {
+			t.Fatal(err)
+		}
+		var w whereami
+		json.Unmarshal(tc.stdout.Bytes(), &w)
+		if asked != mine || mine && w.Version != "9.0.0" || !mine && w.Version != tc.version {
+			t.Errorf("mine %v: asked %v, answer %s", mine, asked, tc.stdout.String())
+		}
+	}
+}

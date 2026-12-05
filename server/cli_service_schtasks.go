@@ -146,10 +146,13 @@ func (t *taskSupervisor) Status() (bool, int, error) {
 // RegisteredExe reads the binary the task runs, so update refuses a task
 // another install registered: every install of this user shares the one
 // task name. The task's action runs wscript on a launcher, whose path names
-// the install's state dir, and the launcher names the binary.
+// the install's state dir, and the launcher names the binary. Task names are
+// machine-wide and an elevated token reads every user's task, so a task
+// whose principal is another account is never trusted: machine whereami
+// runs the binary this returns.
 func (t *taskSupervisor) RegisteredExe() (string, bool) {
-	command, args, ok := t.registeredAction()
-	if !ok {
+	principal, command, args, ok := t.registeredAction()
+	if !ok || !t.isCurrentUser(principal) {
 		return "", false
 	}
 	if !strings.EqualFold(strings.TrimSuffix(windowsBase(command), ".exe"), "wscript") {
@@ -163,12 +166,28 @@ func (t *taskSupervisor) RegisteredExe() (string, bool) {
 	return launcherExe(string(b))
 }
 
-// registeredAction returns the Command and Arguments of the task's action.
+// isCurrentUser reports whether a task's principal is the user running this
+// command: the task file names it as whoami prints it (start registers it
+// so), schtasks /Query /XML by its SID.
+func (t *taskSupervisor) isCurrentUser(id string) bool {
+	if id == "" {
+		return false
+	}
+	if strings.HasPrefix(strings.ToUpper(id), "S-1-") {
+		// "domain\user","S-1-5-21-..."
+		_, sid, ok := strings.Cut(t.c.commandLine("whoami", "/user", "/fo", "csv", "/nh"), `","`)
+		return ok && strings.EqualFold(strings.TrimSuffix(sid, `"`), id)
+	}
+	return strings.EqualFold(t.c.commandLine("whoami"), id)
+}
+
+// registeredAction returns the principal of the task and the Command and
+// Arguments of its action.
 // The task file under %SystemRoot%\System32\Tasks is UTF-16 and readable
 // by the user who registered it; schtasks /Query /XML is the fallback, but
 // it prints in the console's code page while declaring UTF-16, so a path
 // that is not valid UTF-8 there is not trusted.
-func (t *taskSupervisor) registeredAction() (command, args string, ok bool) {
+func (t *taskSupervisor) registeredAction() (principal, command, args string, ok bool) {
 	if b, err := os.ReadFile(t.taskFile()); err == nil {
 		if text, ok := decodeUTF16(b); ok {
 			return parseTaskAction(text)
@@ -176,7 +195,7 @@ func (t *taskSupervisor) registeredAction() (command, args string, ok bool) {
 	}
 	out, err := t.schtasks("/Query", "/TN", windowsTaskName, "/XML")
 	if err != nil || !utf8.Valid(out) {
-		return "", "", false
+		return "", "", "", false
 	}
 	return parseTaskAction(string(out))
 }
@@ -198,10 +217,14 @@ func decodeUTF16(b []byte) (string, bool) {
 	return string(utf16.Decode(u)), true
 }
 
-// parseTaskAction reads the first Exec action of a task definition. The
-// text is already decoded, whatever encoding its declaration names.
-func parseTaskAction(text string) (command, args string, ok bool) {
+// parseTaskAction reads the first principal and the first Exec action of a
+// task definition. The text is already decoded, whatever encoding its
+// declaration names.
+func parseTaskAction(text string) (principal, command, args string, ok bool) {
 	var task struct {
+		Principals []struct {
+			UserID string `xml:"UserId"`
+		} `xml:"Principals>Principal"`
 		Exec []struct {
 			Command   string `xml:"Command"`
 			Arguments string `xml:"Arguments"`
@@ -209,11 +232,11 @@ func parseTaskAction(text string) (command, args string, ok bool) {
 	}
 	d := xml.NewDecoder(strings.NewReader(text))
 	d.CharsetReader = func(_ string, r io.Reader) (io.Reader, error) { return r, nil }
-	if d.Decode(&task) != nil || len(task.Exec) == 0 {
-		return "", "", false
+	if d.Decode(&task) != nil || len(task.Exec) == 0 || len(task.Principals) == 0 {
+		return "", "", "", false
 	}
 	e := task.Exec[0]
-	return strings.TrimSpace(e.Command), strings.TrimSpace(e.Arguments), true
+	return strings.TrimSpace(task.Principals[0].UserID), strings.TrimSpace(e.Command), strings.TrimSpace(e.Arguments), true
 }
 
 // windowsBase is the last element of a Windows path, quotes removed.

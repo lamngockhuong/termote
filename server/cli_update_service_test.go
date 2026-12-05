@@ -91,10 +91,12 @@ func TestLaunchdRegisteredExe(t *testing.T) {
 	}
 }
 
-// writeTask registers, in tc's fake Windows, the task start writes, its
-// launcher running exe. viaFile false leaves only schtasks /Query /XML.
+// writeTask registers, in tc's fake Windows, the task start writes for the
+// user whoami names, its launcher running exe. viaFile false leaves only
+// schtasks /Query /XML.
 func writeTask(t *testing.T, tc *testCLI, exe string, viaFile bool) *taskSupervisor {
 	t.Helper()
+	tc.runner.outputs["whoami"] = `BOX\u` + "\n"
 	ts := &taskSupervisor{c: tc.cli}
 	launcher := filepath.Join(t.TempDir(), "state dir", "termote-task.vbs")
 	writeFile(t, launcher, hiddenLauncher(exe, true))
@@ -126,6 +128,42 @@ func TestTaskRegisteredExe(t *testing.T) {
 		}
 	}
 
+	// Task names are machine-wide and an elevated token reads every user's
+	// task: one whose principal is another account is never trusted.
+	for _, viaFile := range []bool{true, false} {
+		tc := newTestCLI(t, "windows")
+		ts := writeTask(t, tc, exe, viaFile)
+		tc.runner.outputs["whoami"] = `BOX\admin` + "\n"
+		if got, ok := ts.RegisteredExe(); ok {
+			t.Fatalf("viaFile %v: another user's task taken: %q", viaFile, got)
+		}
+		tc.runner.outputs["whoami"] = `box\U` + "\n"
+		if _, ok := ts.RegisteredExe(); !ok {
+			t.Fatalf("viaFile %v: whoami's case differs, yet refused", viaFile)
+		}
+	}
+	// schtasks /Query /XML names the principal by its SID.
+	tc = newTestCLI(t, "windows")
+	ts = writeTask(t, tc, exe, false)
+	sidTask := strings.Replace(tc.runner.outputs["schtasks /Query /TN Termote /XML"], "<UserId>BOX\\u</UserId>\n      <LogonType>", "<UserId>S-1-5-21-1-1001</UserId>\n      <LogonType>", 1)
+	if sidTask == tc.runner.outputs["schtasks /Query /TN Termote /XML"] {
+		t.Fatal("no principal to replace")
+	}
+	tc.runner.outputs["schtasks /Query /TN Termote /XML"] = sidTask
+	for sid, want := range map[string]bool{"S-1-5-21-1-1001": true, "S-1-5-21-1-1002": false, "": false} {
+		delete(tc.runner.outputs, "whoami /user /fo csv /nh")
+		if sid != "" {
+			tc.runner.outputs["whoami /user /fo csv /nh"] = `"box\u","` + sid + `"` + "\r\n"
+		}
+		if _, ok := ts.RegisteredExe(); ok != want {
+			t.Errorf("sid %q: ok %v", sid, ok)
+		}
+	}
+	tc.runner.outputs["schtasks /Query /TN Termote /XML"] = `<Task><Principals><Principal><UserId></UserId></Principal></Principals><Actions><Exec><Command>C:\x.exe</Command></Exec></Actions></Task>`
+	if _, ok := ts.RegisteredExe(); ok {
+		t.Error("a task without a principal taken")
+	}
+
 	// schtasks prints in the console code page while declaring UTF-16: a
 	// path that is not UTF-8 there is not trusted.
 	tc = newTestCLI(t, "windows")
@@ -141,11 +179,13 @@ func TestTaskRegisteredExe(t *testing.T) {
 		t.Fatal("exe from nothing")
 	}
 
+	tc.runner.outputs["whoami"] = `BOX\u` + "\n"
+	const principal = `<Principals><Principal><UserId>BOX\u</UserId></Principal></Principals>`
 	for name, def := range map[string]string{
-		"direct":    `<Task><Actions><Exec><Command>"C:\Tools\termote.exe"</Command><Arguments>serve</Arguments></Exec></Actions></Task>`,
-		"no action": `<Task><Actions></Actions></Task>`,
+		"direct":    `<Task>` + principal + `<Actions><Exec><Command>"C:\Tools\termote.exe"</Command><Arguments>serve</Arguments></Exec></Actions></Task>`,
+		"no action": `<Task>` + principal + `<Actions></Actions></Task>`,
 		"bad xml":   `<Task><Actions>`,
-		"no file":   `<Task><Actions><Exec><Command>C:\Windows\System32\WScript.exe</Command><Arguments>"` + filepath.Join(t.TempDir(), "gone.vbs") + `"</Arguments></Exec></Actions></Task>`,
+		"no file":   `<Task>` + principal + `<Actions><Exec><Command>C:\Windows\System32\WScript.exe</Command><Arguments>"` + filepath.Join(t.TempDir(), "gone.vbs") + `"</Arguments></Exec></Actions></Task>`,
 	} {
 		writeFile(t, ts.taskFile(), string(utf16File(def)))
 		got, ok := ts.RegisteredExe()
@@ -209,5 +249,15 @@ func TestUpdateWithTheTaskOfThisInstall(t *testing.T) {
 	tc.testSupervisors = []supervisor{&taskService{fakeService: svc, task: writeTask(t, tc, tc.currentExe(), true)}}
 	if code := tc.main([]string{"update"}); code != 0 || tc.currentVersion() != "1.0.1" {
 		t.Fatalf("code %d stderr %s", code, tc.stderr.String())
+	}
+}
+
+// A path no longer there (the other install removed) still compares by name
+// on Windows, ignoring case like its file system.
+func TestSameFileIgnoresCaseOnWindows(t *testing.T) {
+	a, b := filepath.Join(t.TempDir(), "Gone", "termote.cmd"), ""
+	b = strings.ToUpper(a)
+	if got := sameFile(a, b); got != (runtime.GOOS == "windows") {
+		t.Fatalf("sameFile(%q, %q) = %v on %s", a, b, got, runtime.GOOS)
 	}
 }
