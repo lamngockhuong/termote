@@ -114,7 +114,10 @@ export function readAddresses(v: unknown): PhoneAddresses {
   }
 }
 
-async function request(
+// desktopRequest sends one request to the app's own route: GET without a
+// body, else POST of body as JSON. A refusal of the app's (a code other than
+// failed) reads as refused, anything else as failed
+export async function desktopRequest(
   path: string,
   body?: object,
 ): Promise<
@@ -153,7 +156,7 @@ async function request(
 
 // Lists where a phone reaches Termote; failed outside the desktop app
 export async function fetchPhoneAddresses(): Promise<PhoneAddressesRead> {
-  const r = await request(PHONE_ADDRESSES_PATH)
+  const r = await desktopRequest(PHONE_ADDRESSES_PATH)
   if (!r.ok) return r.e
   return { kind: 'ok', addresses: readAddresses(r.d) }
 }
@@ -162,7 +165,7 @@ export async function fetchPhoneAddresses(): Promise<PhoneAddressesRead> {
 export async function pairPhone(
   req: PhonePairRequest,
 ): Promise<PhonePairResult> {
-  const r = await request(PHONE_PAIR_PATH, req)
+  const r = await desktopRequest(PHONE_PAIR_PATH, req)
   if (!r.ok) return r.e
   if (r.d.made !== true) return { kind: 'cancelled' }
   const role = r.d.role === 'full' ? 'full' : 'view'
@@ -181,7 +184,7 @@ export async function pairPhone(
 
 // Shows the saved password, once the user agreed
 export async function showPassword(): Promise<PasswordResult> {
-  const r = await request(PASSWORD_PATH, {})
+  const r = await desktopRequest(PASSWORD_PATH, {})
   if (!r.ok) return r.e
   if (r.d.shown !== true) return { kind: 'cancelled' }
   return { kind: 'ok', user: str(r.d.user), password: str(r.d.password) }
