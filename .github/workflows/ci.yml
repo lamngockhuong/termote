@@ -257,9 +257,14 @@ jobs:
         working-directory: server
         run: go vet ./...
 
+      # The server package runs its tests one after another and takes 7-10
+      # minutes on Windows runners (5-8 on macOS and Linux), so go test's
+      # default 10 minute limit failed green runs on a slow runner. 20 minutes
+      # leaves twice the slowest green run and still ends a hang with its
+      # goroutine dump.
       - name: Test
         working-directory: server
-        run: go test ./...
+        run: go test -timeout 20m ./...
 
       - name: Vulnerability check
         if: matrix.os == 'ubuntu-latest'
