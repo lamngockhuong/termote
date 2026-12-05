@@ -334,7 +334,7 @@ func (p *Proxy) servePage(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.URL.Path == "/desktop/retry" && p.Retry != nil && p.retryDue() {
 		if err := p.Retry(r); err == nil {
-			http.Redirect(w, r, "/", http.StatusSeeOther)
+			writeGoTo(w, "/")
 			return
 		}
 	}
@@ -357,6 +357,14 @@ func writePage(w http.ResponseWriter, page string) {
 	h.Set("Cache-Control", "no-store")
 	h.Set("Content-Type", "text/html; charset=utf-8")
 	_, _ = w.Write([]byte(page))
+}
+
+// writeGoTo sends the window on to to (a path of the app) with a page that
+// reloads there at once. Never a redirect: the webviews do not follow a 3xx
+// answered by the app's scheme handler (WebKitGTK shows its body, "See
+// Other.", as the page), and a page with a meta refresh goes on in every one.
+func writeGoTo(w http.ResponseWriter, to string) {
+	writePage(w, pageHeadAfter(to, "0")+`<p><a href="`+html.EscapeString(to)+`">Continue</a></p></main></body></html>`)
 }
 
 // retryDue reports whether Retry may run now, and marks it run.

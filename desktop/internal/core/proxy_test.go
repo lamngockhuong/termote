@@ -277,8 +277,10 @@ func TestProxyOfflinePages(t *testing.T) {
 	}
 	p.lastRetry.Store(0)
 	p.Retry = func(*http.Request) error { return nil }
-	if w := do(h, http.MethodGet, "/desktop/retry", nil, nil); w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/" {
-		t.Fatalf("retry ok: %d %v", w.Code, w.Header())
+	// Reached: on to Termote with a page that reloads there, not a 3xx.
+	if w := do(h, http.MethodGet, "/desktop/retry", nil, nil); w.Code != 200 || w.Header().Get("Location") != "" ||
+		!strings.Contains(w.Body.String(), `content="0;url=/"`) {
+		t.Fatalf("retry ok: %d %v %s", w.Code, w.Header(), w.Body)
 	}
 	p.Offline = nil
 	if w := do(h, http.MethodGet, "/desktop/offline", nil, nil); !strings.Contains(w.Body.String(), "not running") {
