@@ -694,8 +694,9 @@ func buildServerWith(cfg serveConfig, m Mux) (http.Handler, *streamHub, *pushSto
 	if agent.jobs != nil && files != nil && !runningInContainer() {
 		agent.ci = newCIPoller(agent, files, cfg.JobsDir)
 	}
-	registerTaskRoutes(mux, files, userTasks, agent.input)
+	tasks := registerTaskRoutes(mux, files, userTasks, agent.input)
 	agent.tasks = runsTasks(m)
+	agent.muxUpdate = tasks.muxUpdate != nil
 	var recent *recentGroupStore
 	if cfg.RecentGroupsDir != "" {
 		var err error

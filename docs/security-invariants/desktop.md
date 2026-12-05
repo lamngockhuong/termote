@@ -181,4 +181,7 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   version that holds for two reads 5 s apart (an update that rolls back changes it twice), the app starts
   its link again under the link's start lock. A server whose `apiVersion` differs from the page's makes the
   desktop page open `/desktop/app-old` (the app is older than Termote there; `?termote=older` when the
-  server's is the older API: Termote needs the update) instead of reloading the same embedded page.
+  server's is the older API: Termote needs the update) instead of reloading the same embedded page. The app
+  adds no runner for the terminal backend: its update is the PWA's `mux-update` task on the target's
+  server (Mux backend update in [mux.md](mux.md)), and where no tab can run it (`unsupported_shell`,
+  `no_client`, psmux) Settings shows the command, never `POST /desktop/update`.

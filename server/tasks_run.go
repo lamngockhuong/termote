@@ -19,10 +19,12 @@ const (
 	taskKindScript = "script"
 	taskKindMake   = "make"
 	taskKindUser   = "user"
-	// taskKindTermote runs Termote's own update (name "update"), in no
-	// root's list: its line comes from serverUpdateSteps.
-	taskKindTermote = "termote"
-	taskNameUpdate  = "update"
+	// taskKindTermote runs Termote's own update (name "update", its line
+	// from serverUpdateSteps) and the terminal backend's (name "mux-update",
+	// its line from muxUpdateSteps), in no root's list.
+	taskKindTermote   = "termote"
+	taskNameUpdate    = "update"
+	taskNameMuxUpdate = "mux-update"
 
 	// maxTaskRuns caps the runs remembered; taskRunTTL drops older ones.
 	maxTaskRuns = 200
@@ -280,15 +282,27 @@ func (t *tasksAPI) resolve(ctx context.Context, req taskRunRequest, root string)
 			}
 		}
 	case req.Kind == taskKindTermote:
-		if req.Name != taskNameUpdate {
+		var steps [][]string
+		switch req.Name {
+		case taskNameUpdate:
+			steps = serverUpdateSteps
+		case taskNameMuxUpdate:
+			// Built now, from a fresh read: an install changes while the
+			// server runs, and the guards must hold for what runs.
+			if t.muxUpdate == nil {
+				return resolvedTask{}, errUpdateUnsupported
+			}
+			// Its own bound (the run's 30 s), not the files request's.
+			steps = t.muxUpdate.steps(context.WithoutCancel(ctx))
+		default:
 			return resolvedTask{}, errNoSuchTask
 		}
-		if len(serverUpdateSteps) == 0 || slices.ContainsFunc(serverUpdateSteps, func(argv []string) bool {
-			return slices.ContainsFunc(argv, func(w string) bool { return strings.ContainsFunc(w, unicode.IsControl) })
+		if len(steps) == 0 || slices.ContainsFunc(steps, func(argv []string) bool {
+			return len(argv) == 0 || slices.ContainsFunc(argv, func(w string) bool { return strings.ContainsFunc(w, unicode.IsControl) })
 		}) {
 			return resolvedTask{}, errUpdateUnsupported
 		}
-		return resolvedTask{Kind: req.Kind, Name: req.Name, Steps: serverUpdateSteps}, nil
+		return resolvedTask{Kind: req.Kind, Name: req.Name, Steps: steps}, nil
 	case req.Kind == taskKindUser:
 		if t.store != nil && validTemplateID(req.ID) {
 			if u, ok := t.store.task(req.ID); ok {
@@ -382,12 +396,16 @@ func (t *tasksAPI) handleRun(w http.ResponseWriter, r *http.Request) {
 // run types task's line into the tab of its last run, or a new tab, under
 // the task's lock.
 func (t *tasksAPI) run(ctx context.Context, tm taskMux, paneID, root string, task resolvedTask, newTab bool) (taskRunInfo, bool, error) {
-	// One update at a time whatever pane asked for it, and in no root's runs.
+	// One update at a time whatever pane asked for it, and in no root's
+	// runs: Termote's and the backend's share one key, so neither starts
+	// beside the other (a brew upgrade of both would race on brew's lock,
+	// and Termote's restarts the server that follows the backend's).
 	runRoot := root
+	key := taskRunKey(runRoot, task.clientKey())
 	if task.Kind == taskKindTermote {
 		runRoot = ""
+		key = taskRunKey("", taskKindTermote)
 	}
-	key := taskRunKey(runRoot, task.clientKey())
 	unlock := t.runs.lockKey(key)
 	defer unlock()
 	var tab taskTab
@@ -397,7 +415,9 @@ func (t *tasksAPI) run(ctx context.Context, tm taskMux, paneID, root string, tas
 		if state.State == taskStateRunning && !newTab {
 			return taskRunInfo{}, false, &taskRunningError{prev.id, prev.tabID}
 		}
-		if state.State != taskStateRunning && state.State != taskStateGone && !newTab {
+		// Termote's and the backend's update share the key, not a tab: each
+		// keeps its own tab's name.
+		if state.State != taskStateRunning && state.State != taskStateGone && !newTab && prev.clientKey == task.clientKey() {
 			if _, pid, idle, err := tm.IdleShell(ctx, prev.target); err == nil && idle && pid != 0 && pid == prev.shellPID {
 				tab, reused = taskTab{TabID: prev.tabID, PaneID: prev.paneID, Target: prev.target}, true
 			}

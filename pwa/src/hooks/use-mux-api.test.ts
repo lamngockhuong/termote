@@ -40,6 +40,7 @@ import {
   fetchHostStats,
   fetchLastCommit,
   fetchMachines,
+  fetchMuxUpdate,
   fetchOverview,
   fetchPaneText,
   fetchPlanLimits,
@@ -63,6 +64,7 @@ import {
   listRecentGroups,
   listWorktrees,
   logout,
+  MUX_UPDATE_TIMEOUT_MS,
   moveGroup,
   moveTab,
   onViewOnlyRefusal,
@@ -87,6 +89,7 @@ import {
   revokeDevice,
   revokeOtherSignins,
   revokeSignin,
+  runMuxUpdate,
   runTask,
   runTermoteUpdate,
   SAVE_TIMEOUT_MS,
@@ -2683,6 +2686,118 @@ describe('tasks API', () => {
       name: 'update',
       root: '',
     })
+  })
+
+  it("runs the backend's update by its name only, at any root", async () => {
+    const start = {
+      runId: 'r',
+      tabId: 't',
+      paneId: 'p',
+      nonce: 'n',
+      reused: false,
+    }
+    const { calls } = mockFetch({ body: start })
+    expect(await runMuxUpdate('%1')).toEqual(start)
+    expect(calls[0].url).toBe('/api/mux/panes/%251/tasks/run')
+    expect(JSON.parse(calls[0].init?.body as string)).toEqual({
+      kind: 'termote',
+      name: 'mux-update',
+      root: '',
+    })
+  })
+
+  it("reads the backend's update, keeping only what it understands", async () => {
+    const { calls } = mockFetch(
+      {
+        body: {
+          backend: 'herdr',
+          kind: 'herdr-installer',
+          version: '0.9.5',
+          serverVersion: '0.9.4',
+          latest: '0.9.6',
+          newer: true,
+          action: 'button',
+          command: '/h/.local/bin/herdr update',
+          warnings: ['restart_backend', 7],
+        },
+      },
+      {
+        body: {
+          backend: 'zellij',
+          action: 'launch',
+          url: 'javascript:alert(1)',
+          version: '',
+          newer: 'yes',
+        },
+      },
+      { body: { action: 'command', url: 'https://github.com/x/releases' } },
+      { body: { code: 'view_only', error: 'view-only device' }, status: 403 },
+    )
+    expect(await fetchMuxUpdate()).toEqual({
+      backend: 'herdr',
+      kind: 'herdr-installer',
+      version: '0.9.5',
+      serverVersion: '0.9.4',
+      latest: '0.9.6',
+      newer: true,
+      action: 'button',
+      command: '/h/.local/bin/herdr update',
+      url: undefined,
+      warnings: ['restart_backend'],
+    })
+    expect(calls[0].url).toBe('/api/mux/mux-update')
+    expect(await fetchMuxUpdate()).toEqual({
+      backend: 'zellij',
+      kind: '',
+      version: undefined,
+      serverVersion: undefined,
+      latest: undefined,
+      newer: false,
+      action: 'none',
+      command: undefined,
+      url: undefined,
+      warnings: [],
+    })
+    const ac = new AbortController()
+    const third = await fetchMuxUpdate(ac.signal)
+    expect(third.url).toBe('https://github.com/x/releases')
+    expect(third.backend).toBe('')
+    expect(calls[2].init?.signal?.aborted).toBe(false)
+    await expect(fetchMuxUpdate()).rejects.toMatchObject({ code: 'view_only' })
+  })
+
+  it('gives the backend read up when its page closes or it takes too long', async () => {
+    vi.useFakeTimers()
+    try {
+      const seen: AbortSignal[] = []
+      vi.stubGlobal(
+        'fetch',
+        (_url: string, init?: RequestInit) =>
+          new Promise((_, reject) => {
+            const s = init?.signal as AbortSignal
+            seen.push(s)
+            if (s.aborted) reject(new Error('aborted'))
+            s.addEventListener('abort', () => reject(new Error('aborted')))
+          }),
+      )
+      const ac = new AbortController()
+      const closed = fetchMuxUpdate(ac.signal)
+      ac.abort()
+      await expect(closed).rejects.toThrow('aborted')
+      // Aborted before it started: never sent live
+      await expect(fetchMuxUpdate(ac.signal)).rejects.toThrow('aborted')
+      expect(seen[1].aborted).toBe(true)
+      const slow = fetchMuxUpdate(new AbortController().signal)
+      const check = expect(slow).rejects.toThrow('aborted')
+      vi.advanceTimersByTime(MUX_UPDATE_TIMEOUT_MS)
+      await check
+      const plain = fetchMuxUpdate()
+      const plainCheck = expect(plain).rejects.toThrow('aborted')
+      vi.advanceTimersByTime(MUX_UPDATE_TIMEOUT_MS)
+      await plainCheck
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('waits longer for a run than for a read', async () => {

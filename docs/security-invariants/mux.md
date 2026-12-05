@@ -786,3 +786,51 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   as `name-2`, `name-3`… Errors carry their code, anything else is a logged generic 500. Plain
   `uninstall` keeps the list and says where; `--purge` removes it with the state dir. Native and
   container keep separate lists
+- **Mux backend update** (`server/mux_update*.go`, `GET /api/mux/mux-update`; the run is the
+  `mux-update` task in [agents.md](agents.md)): `requireMethod(GET)`, `crossSiteRejection`,
+  `requireWriteRole` (a view-only device is 403 `view_only`: the answer names paths under home),
+  `Cache-Control: no-store`; `caps.muxUpdate` is set for a full client only, when the backend has an
+  updater (tmux, psmux, Herdr, Zellij, herdr-core). One evaluation at a time (the route's and a
+  run's share the lock), bounded at 30 s; it
+  takes nothing from the client (no path, command, version or `fresh` flag: a page cannot make the
+  server ask the sources more often than the cache allows). The binary is the one the backend runs,
+  found as the backend finds it (`tmuxBin`/`zellijBin` by `LookPath`, Herdr `herdrResolveBin`,
+  herdr-core the saved `HcBin`), absolute only (`muxIsAbs`, else `not-found`), then `EvalSymlinks`; it is
+  classified by its path alone (Homebrew's `<prefix>/Cellar/<formula>/` with `<prefix>/bin/brew` beside it,
+  Nix, mise, Herdr's and herdr-core's installer dirs, cargo's bin dir with the crate in `.crates2.json`,
+  winget, scoop, choco, psmux's setup, snap, MacPorts) and, on Linux, by asking the package manager
+  which package owns it (`/usr/bin/dpkg-query -S`, `/usr/bin/rpm -qf`, `/usr/bin/pacman -Qo`,
+  `/sbin/apk info --who-owns`: fixed absolute paths, argv only, 5 s each); a prefix or an install dir
+  is compared as written and with its symlinks resolved (Fedora Atomic's `/home` is `/var/home`);
+  a container is `container`
+  with nothing to run. Its version comes from `<bin> -V`/`--version` (5 s, 4 KiB, a strict pattern,
+  else none); the running tmux server's from `display-message -p '#{version}'`, Herdr's from its
+  last ping; a binary newer than its server says to restart it, which Termote never does. The newer
+  version is read only when the route is asked, never at start, from fixed sources with no cookie
+  or credential, 10 s and 1 MiB each, not cut short by the page leaving (a cancelled read would be
+  kept as a failure), redirects followed on HTTPS only (5 at most), a version taken
+  only as three numbers and a short pre-release part (`muxReleaseVersion`), kept 1 h (10 min after a
+  failure): Herdr's
+  `https://herdr.dev/latest.json`, herdr-core's `https://releases.herdr.dev/core/latest.json` (its
+  releases carry a SHA-256 from that manifest and no signature), GitHub's latest release of Zellij
+  (cargo or a copy by hand) and psmux (drafts and pre-releases refused), and for Homebrew
+  `<prefix>/bin/brew outdated --json=v2 --formula <f>` with `HOMEBREW_NO_AUTO_UPDATE=1` (64 KiB; never
+  run by a root server, which shows brew's command only);
+  a distro's package has no source (its command only). A **button** (`action: button`) only for a
+  kind this user updates without admin rights: Homebrew tmux, Zellij or Herdr when `<prefix>/Cellar`
+  is writable by this user (`access(W_OK)`, never a probe file) and the server is not root; Herdr's
+  installer (`<herdr> update`, never `--handoff`); herdr-core's installer (`<hc> update --version
+  <checked> --json`, never `--force`: the version the guards checked); a cargo Zellij
+  (`<cargo bin dir>/cargo-binstall -y --disable-strategies quick-install zellij`, else
+  `<dir>/cargo install --locked zellij`, both beside the binary, never PATH's). Only for a newer
+  release that is not pinned and passes the guards: at or above Termote's minimum (Zellij 0.45.0,
+  herdr-core `hcMinVersion`), Herdr's manifest `protocol` equal to `herdrProtocol` (also for a brew
+  Herdr, only when the manifest's version is brew's: else the command), herdr-core's `generation` equal to `hcGeneration`; a failed guard shows a warning and no
+  button (a failed read shows the command). Every argv is absolute paths and fixed words, no shell,
+  no sudo; it is typed by the task quoted like Termote's own update. Every other kind (a distro,
+  MacPorts, snap, Nix, mise, a read-only Cellar, winget, scoop, choco, a copy by hand) gets the
+  command to run by hand, `sudo` written out where the manager needs it, or a fixed release page;
+  psmux never gets a button (its running server locks its exe, so updating it ends every session),
+  and always says so. Nothing restarts a backend server: only `hc update` restarts its core, which
+  keeps its terminals (the task's run is followed across that restart: same shell pid, its exit
+  read, `TestHcRealTaskRunSurvivesCoreRestart`). Errors are logged only; the answer carries codes.

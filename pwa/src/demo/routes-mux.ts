@@ -32,6 +32,9 @@ function move<T>(list: T[], from: number, index: number) {
   list.splice(Math.max(0, Math.min(index, list.length)), 0, item)
 }
 
+// The Herdr the demo stands for
+const DEMO_HERDR_VERSION = '0.9.5'
+
 const health: Handler = () =>
   json({
     apiVersion: MUX_API_VERSION,
@@ -422,6 +425,18 @@ export const MUX_ROUTES: Record<string, Handler> = {
   'GET /settings/proposal': () =>
     json({ error: 'no settings proposal', code: 'not_found' }, 404),
   'GET /plan-limits': planLimits,
+  // The backend is a current Herdr from its installer: nothing to update,
+  // so no button and no command
+  'GET /mux-update': () =>
+    json({
+      backend: 'herdr',
+      kind: 'herdr-installer',
+      version: DEMO_HERDR_VERSION,
+      latest: DEMO_HERDR_VERSION,
+      newer: false,
+      action: 'none',
+      warnings: [],
+    }),
   'POST /plan-limits/consent': ({ body }) => {
     demoConsent = !!(body as { enabled?: boolean } | undefined)?.enabled
     return planLimits()

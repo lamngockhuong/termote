@@ -203,6 +203,10 @@ type Caps struct {
 	// UserTasks: the user's tasks can be read and changed by a full client
 	// (/api/mux/tasks*). Set by the snapshot route.
 	UserTasks bool `json:"userTasks"`
+	// MuxUpdate: a full client reads how the terminal backend is updated
+	// (GET /api/mux/mux-update) and, with Tasks, runs its update in a new
+	// tab. Set by the snapshot route.
+	MuxUpdate bool `json:"muxUpdate,omitempty"`
 	// ViewStream: a view-only client can stream a pane here (the backend
 	// attaches a client that changes nothing: Herdr, tmux 3.2 or later).
 	// Set by the snapshot route for that role only: the stream refuses it
@@ -524,6 +528,7 @@ func registerMuxRoutes(mux *http.ServeMux, m Mux, tokens *tokenStore, uploads *u
 		snap.Caps.RecentGroups = agent.recentGroups && snap.Caps.Groups && !isViewOnly(r)
 		snap.Caps.Tasks = agent.tasks && snap.Caps.Files
 		snap.Caps.UserTasks = agent.userTasks
+		snap.Caps.MuxUpdate = agent.muxUpdate && !isViewOnly(r)
 		snap.InstanceID = agent.instanceID
 		if agent.machinePoll != nil {
 			snap.Machines = agent.machinePoll.infos(false)

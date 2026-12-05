@@ -491,6 +491,32 @@ vẫn mở tab nhưng không gõ gì, và báo **Không hỗ trợ shell này**.
 và bị từ chối như cũ. Hãy sao chép lệnh rồi tự chạy trong một terminal, hoặc gõ `pwsh` trong tab đó
 rồi dán lệnh vào.
 
+### Backend terminal
+
+Dưới phiên bản của Termote, mục **Terminal backend** cho biết backend mà server đang chạy (tmux,
+psmux, Herdr, Zellij hoặc herdr-core), phiên bản của nó, cách nó được cài, và phiên bản mới hơn khi
+biết được (từ thiết bị có quyền đầy đủ, trên server này). Server tìm đúng file chạy mà nó dùng rồi
+đọc đường dẫn của file đó; phiên bản mới chỉ được hỏi khi Settings đang mở, nhiều nhất mỗi giờ một lần.
+
+Với bản cài mà bạn cập nhật được không cần quyền quản trị, nút **Update Herdr in a new tab** (mang tên của backend) chạy
+lệnh cập nhật như một tác vụ trong tab mới, giống bản cập nhật của chính Termote, và mỗi lúc chỉ một
+trong hai lượt cập nhật được chạy:
+
+| Backend    | Một cú bấm                                                        |
+| ---------- | ----------------------------------------------------------------- |
+| tmux       | Homebrew                                                          |
+| Zellij     | Homebrew, `cargo`                                                 |
+| Herdr      | trình cài đặt của Herdr (`herdr update`), Homebrew                |
+| herdr-core | trình cài đặt của nó (`hc update`, lệnh này khởi động lại core nhưng giữ các terminal) |
+
+Các kiểu cài khác hiện lệnh kèm nút **Copy** (`sudo apt install --only-upgrade tmux`,
+`winget upgrade --id marlocarlo.psmux --exact`, ...) hoặc liên kết tới trang phát hành. psmux không
+bao giờ có nút này: Windows không cho thay `tmux.exe` khi nó đang chạy, nên phải dừng psmux trước,
+và dừng psmux là kết thúc mọi phiên. Nút cũng không hiện khi bản phát hành mới là bản Termote chưa
+điều khiển được (Settings nhắc cập nhật Termote trước). Termote không bao giờ khởi động lại server
+tmux, Zellij hay Herdr: sau khi cập nhật, server vẫn chạy bản cũ cho tới khi bạn tự khởi động lại, và
+Settings có nhắc điều đó.
+
 ### Tải lại sau khi cập nhật
 
 Giao diện do server phục vụ, nên khi server chạy bản mới, một banner **Termote vX.Y.Z is ready**

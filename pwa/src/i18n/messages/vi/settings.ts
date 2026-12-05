@@ -373,6 +373,59 @@ export default {
   'settings.updates.runAlready': 'Đã có một lượt cập nhật đang chạy',
   'settings.updates.runFailed': 'Không bắt đầu cập nhật được: {message}',
   'settings.updates.notes': 'Ghi chú phát hành v{version}',
+  // The terminal backend's update (components/mux-update-block.tsx)
+  'settings.backend.title': 'Backend terminal',
+  'settings.backend.version': '{name} {version}',
+  'settings.backend.noVersion': '{name}, chưa rõ phiên bản',
+  'settings.backend.checking': 'Đang đọc backend terminal…',
+  'settings.backend.failed': 'Không đọc được backend terminal.',
+  'settings.backend.newer': 'Đã có phiên bản {version}.',
+  'settings.backend.current': 'Đây là phiên bản mới nhất.',
+  'settings.backend.how': 'Chạy trong một terminal trên máy chủ:',
+  'settings.backend.release': 'Trang phát hành',
+  'settings.backend.run': 'Cập nhật {name} trong tab mới',
+  'settings.backend.runStarted': 'Đang cập nhật {name} trong tab {tab}.',
+  'settings.backend.shellCannot':
+    'Shell của tab không chạy được lệnh này: hãy chạy lệnh ở trên trong một terminal.',
+  'settings.backend.kind.homebrew': 'Cài bằng Homebrew.',
+  'settings.backend.kind.herdr-installer': 'Cài bằng trình cài đặt của Herdr.',
+  'settings.backend.kind.hc-installer':
+    'Cài bằng trình cài đặt của herdr-core.',
+  'settings.backend.kind.cargo': 'Cài bằng cargo.',
+  'settings.backend.kind.winget': 'Cài bằng winget.',
+  'settings.backend.kind.winget-machine': 'Cài bằng winget cho mọi người dùng.',
+  'settings.backend.kind.scoop': 'Cài bằng Scoop.',
+  'settings.backend.kind.scoop-global': 'Cài bằng Scoop cho mọi người dùng.',
+  'settings.backend.kind.choco': 'Cài bằng Chocolatey.',
+  'settings.backend.kind.psmux-setup': 'Cài bằng trình cài đặt của psmux.',
+  'settings.backend.kind.nix': 'Cài bằng Nix.',
+  'settings.backend.kind.mise': 'Cài bằng mise.',
+  'settings.backend.kind.snap': 'Cài dạng snap.',
+  'settings.backend.kind.macports': 'Cài bằng MacPorts.',
+  'settings.backend.kind.apt': 'Cài bằng apt.',
+  'settings.backend.kind.dnf': 'Cài bằng dnf.',
+  'settings.backend.kind.zypper': 'Cài bằng zypper.',
+  'settings.backend.kind.pacman': 'Cài bằng pacman.',
+  'settings.backend.kind.apk': 'Cài bằng apk.',
+  'settings.backend.kind.container':
+    'Đi kèm image của container: cập nhật Termote rồi tạo lại container là cập nhật nó.',
+  'settings.backend.kind.manual': 'Cài thủ công.',
+  'settings.backend.kind.not-found': 'Không tìm thấy trên máy này.',
+  'settings.backend.warn.below_minimum':
+    'Bản phát hành mới cũ hơn mức Termote hỗ trợ: hãy giữ bản này.',
+  'settings.backend.warn.protocol_mismatch':
+    'Termote chưa kết nối được với bản phát hành mới: hãy cập nhật Termote trước.',
+  'settings.backend.warn.check_failed':
+    'Không kiểm tra được phiên bản mới hơn.',
+  'settings.backend.warn.pinned':
+    'Homebrew đang ghim formula này: bỏ ghim để cập nhật.',
+  'settings.backend.warn.brew_not_writable':
+    'Người dùng này không có quyền sửa thư mục của Homebrew: hãy chạy lệnh bằng tài khoản sở hữu nó.',
+  'settings.backend.warn.elevated': 'Hãy chạy trong terminal quyền quản trị.',
+  'settings.backend.warn.ends_sessions':
+    'Hãy dừng psmux trước: dừng nó sẽ kết thúc mọi phiên, kể cả phiên của Termote.',
+  'settings.backend.warn.restart_backend':
+    'Server đang chạy vẫn là {version}: nó chỉ dùng phiên bản mới sau khi bạn khởi động lại, và khởi động lại sẽ kết thúc các phiên của nó. Termote không bao giờ tự khởi động lại.',
   'settings.star.prompt':
     'Đã cập nhật lên v{version}. Nếu Termote có ích với bạn, hãy tặng một sao trên GitHub để nhiều người biết đến hơn.',
   'settings.star.link': 'Gắn sao trên GitHub',

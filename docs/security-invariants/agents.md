@@ -734,7 +734,8 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   `invalid_task`: the file can be edited by hand). Zellij without a client is 409 `no_client`; a
   tab closed meanwhile 409 `tab_gone`. pwsh resets `$LASTEXITCODE` before the command and reports
   it first (`Invoke-Expression` leaves `$?` true after a failed native command). **Update** (kind
-  `termote`, name `update` only, else 404 `task_not_found`; Settings' Run in a new tab): listed in
+  `termote`, name `update` or `mux-update` only, else 404 `task_not_found`; Settings' Run in a new
+  tab): listed in
   no root and the root is not compared (any pane of the server can ask, its group gets the tab), but
   `start` and `requireWriteRole` hold as above. The tab opens at home (`updateTabDir`), never at the
   pane's root, whose shell hooks (direnv, mise) could change the HOME or XDG dirs the update finds
@@ -742,10 +743,16 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   the install (`updateSteps`): the installer's `current` binary with `update`, or Homebrew's
   `<prefix>/bin/brew upgrade termote && <prefix>/bin/termote restart`, every word quoted, each
   program by its absolute path (pwsh calls it with `&`); a container, a checkout or a binary
-  copied by hand has none, and a step word holding a control character is refused: both 409
-  `update_unsupported`, nothing opened or typed. Its lock is one per server (key root `""`) and
-  `newTab` is ignored, so a running update is 409 `task_running` and two never race on `current`
-  and the service; its run is in no root's list; its tab is `task:termote:update`. An `audit: task-run` line names the
+  copied by hand has none, and a step word holding a control character (or an empty step) is
+  refused: both 409 `update_unsupported`, nothing opened or typed. `mux-update`'s line is built at
+  the request by the backend's updater (Mux backend update in [mux.md](mux.md)) from a fresh read,
+  never the cache, under its own 30 s bound and the updater's one-evaluation lock (not the request's
+  deadline): one argv, a button kind only, its guards passing now; else 409
+  `update_unsupported`. Both share one lock and one run per server (key root `""`, kind `termote`,
+  whatever the name) and `newTab` is ignored, so a running update of either is 409 `task_running`
+  with its `runId` for both, and two never race on `current`, the service or brew's lock; its run is
+  in no root's list; its tab is `task:termote:update` or `task:termote:mux-update`, and a finished
+  run's tab is reused only by the same update (the other opens its own). An `audit: task-run` line names the
   kind and the name (or the user task's id), never a command. **State** (`GET
   /api/mux/tasks/runs/{runId}`, same-site, `no-store`): runs live in memory only (at most 200, 24
   h; a restart forgets them: 404 `run_not_found`), checked at most every 2 s whoever asks; a

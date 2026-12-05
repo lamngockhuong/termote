@@ -115,6 +115,17 @@ const mockRunTermoteUpdate = vi.fn(
     reused: false,
   }),
 )
+const mockRunMuxUpdate = vi.fn(
+  async (
+    _paneId: string,
+  ): Promise<import('./hooks/use-mux-api').TaskRunStart> => ({
+    runId: 'm',
+    tabId: 'mux',
+    paneId: 'muxp',
+    nonce: 'n',
+    reused: false,
+  }),
+)
 const mockStartAppUpdate = vi.fn(async () => false)
 vi.mock('./utils/desktop-update', async (orig) => ({
   ...(await orig<typeof import('./utils/desktop-update')>()),
@@ -123,6 +134,7 @@ vi.mock('./utils/desktop-update', async (orig) => ({
 vi.mock('./hooks/use-mux-api', async (orig) => ({
   ...(await orig<typeof import('./hooks/use-mux-api')>()),
   runTermoteUpdate: (paneId: string) => mockRunTermoteUpdate(paneId),
+  runMuxUpdate: (paneId: string) => mockRunMuxUpdate(paneId),
   fetchSettingsProposal: () => mockFetchSettingsProposal(),
   getWorktreeSetupProposal: () => mockGetSetupProposal(),
   applyWorktreeSetupProposal: (id: string) => mockApplySetupProposal(id),
@@ -866,6 +878,7 @@ vi.mock('./components/settings-modal', () => ({
       onReload: () => void
       onRunUpdate?: () => Promise<string | undefined>
       runInApp?: boolean
+      backend?: { onRun?: (name: string) => Promise<string | undefined> }
     }
     onShowWelcome?: () => void
     onStartTour?: () => void
@@ -900,6 +913,21 @@ vi.mock('./components/settings-modal', () => ({
           >
             RunUpdate
           </button>
+        )}
+        {updates?.backend && (
+          <span data-testid="backend-block">
+            {updates.backend.onRun && (
+              <button
+                onClick={async (e) => {
+                  const button = e.currentTarget
+                  const why = await updates.backend?.onRun?.('Herdr')
+                  button.dataset.refused = why ?? ''
+                }}
+              >
+                RunBackendUpdate
+              </button>
+            )}
+          </span>
         )}
         {onShowWelcome && <button onClick={onShowWelcome}>ShowWelcome</button>}
         {onStartTour && <button onClick={onStartTour}>StartTour</button>}
@@ -3698,6 +3726,181 @@ describe('App', () => {
       )
       expect(mockStartAppUpdate).toHaveBeenCalledTimes(2)
       vi.unstubAllEnvs()
+    })
+  })
+
+  describe('the terminal backend update', () => {
+    const withCaps = (caps: Record<string, unknown>, extra = {}) => {
+      const base = mockUseLocalSessions()
+      const switchSession = vi.fn()
+      const value = {
+        ...base,
+        switchSession,
+        mux: {
+          ...base.mux,
+          caps: {
+            ...base.mux.caps,
+            role: undefined,
+            tasks: undefined,
+            muxUpdate: undefined,
+            ...caps,
+          },
+        },
+        ...extra,
+      }
+      mockUseLocalSessions.mockReturnValue(value as any)
+      return { base, value, switchSession }
+    }
+    const openSettings = async () => {
+      await waitFor(() => screen.getByRole('button', { name: 'Settings' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+      return screen.findByTestId('settings-modal')
+    }
+    beforeEach(() => mockRunMuxUpdate.mockClear())
+    afterEach(() => setCurrentMachineForTest(''))
+
+    it('shows the block to a full client of this server only', async () => {
+      const cases: [string, () => void, boolean][] = [
+        ['no cap', () => withCaps({ tasks: true }), false],
+        [
+          'view only',
+          () => withCaps({ muxUpdate: true, tasks: true, role: 'view' }),
+          false,
+        ],
+        [
+          'another machine',
+          () => {
+            withCaps({ muxUpdate: true, tasks: true })
+            setCurrentMachineForTest('0123456789abcdef')
+          },
+          false,
+        ],
+        ['read, no tasks', () => withCaps({ muxUpdate: true }), true],
+      ]
+      for (const [name, set, shown] of cases) {
+        set()
+        const { unmount } = render(<App />)
+        await openSettings()
+        expect(!!screen.queryByTestId('backend-block'), name).toBe(shown)
+        // Without tasks no tab runs it: the command only
+        expect(
+          screen.queryByRole('button', { name: 'RunBackendUpdate' }),
+          name,
+        ).toBeNull()
+        unmount()
+        setCurrentMachineForTest('')
+      }
+      withCaps(
+        { muxUpdate: true, tasks: true },
+        {
+          activeSession: {
+            ...mockUseLocalSessions().activeSession,
+            paneId: '',
+          },
+        },
+      )
+      render(<App />)
+      await openSettings()
+      expect(screen.getByTestId('backend-block')).toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: 'RunBackendUpdate' }),
+      ).toBeNull()
+    })
+
+    it('runs the update in a new tab and shows it', async () => {
+      const { value, switchSession } = withCaps({
+        muxUpdate: true,
+        tasks: true,
+      })
+      const { rerender } = render(<App />)
+      await openSettings()
+      fireEvent.click(screen.getByRole('button', { name: 'RunBackendUpdate' }))
+      await waitFor(() =>
+        expect(screen.queryByTestId('settings-modal')).toBeNull(),
+      )
+      expect(mockRunMuxUpdate).toHaveBeenCalledWith('pane1')
+      expect(value.refreshSessions).toHaveBeenCalled()
+      expect(screen.getByTestId('toast')).toHaveTextContent(
+        'Updating Herdr in tab task:termote:mux-update.',
+      )
+      mockUseLocalSessions.mockReturnValue({
+        ...value,
+        sessions: [
+          ...value.sessions,
+          { ...value.sessions[0], id: 'mux', paneId: 'muxp' },
+        ],
+      } as any)
+      rerender(<App />)
+      await waitFor(() =>
+        expect(switchSession.mock.calls.some((c) => c[0] === 'mux')).toBe(true),
+      )
+    })
+
+    it('shows the update already running', async () => {
+      const { switchSession } = withCaps({ muxUpdate: true, tasks: true })
+      mockRunMuxUpdate
+        .mockRejectedValueOnce(
+          new RequestError(409, 'task_running', 'the task is running', {
+            runId: 'r',
+            tabId: '1',
+          }),
+        )
+        .mockRejectedValueOnce(
+          new RequestError(409, 'task_running', 'the task is running'),
+        )
+      render(<App />)
+      await openSettings()
+      fireEvent.click(screen.getByRole('button', { name: 'RunBackendUpdate' }))
+      await waitFor(() =>
+        expect(screen.getByTestId('toast')).toHaveTextContent(
+          'An update is already running',
+        ),
+      )
+      await waitFor(() =>
+        expect(switchSession).toHaveBeenCalledWith('1', undefined),
+      )
+      switchSession.mockClear()
+      await openSettings()
+      fireEvent.click(screen.getByRole('button', { name: 'RunBackendUpdate' }))
+      await waitFor(() =>
+        expect(screen.queryByTestId('settings-modal')).toBeNull(),
+      )
+      expect(switchSession).not.toHaveBeenCalled()
+    })
+
+    // No app updater stands in: the command shown is run by hand
+    it('says in Settings why the run was refused', async () => {
+      withCaps({ muxUpdate: true, tasks: true })
+      mockRunMuxUpdate
+        .mockRejectedValueOnce(
+          new RequestError(409, 'unsupported_shell', 'cannot type'),
+        )
+        .mockRejectedValueOnce(
+          new RequestError(409, 'update_unsupported', 'cannot'),
+        )
+        .mockRejectedValueOnce(new Error('offline'))
+      render(<App />)
+      await openSettings()
+      const button = screen.getByRole('button', { name: 'RunBackendUpdate' })
+      fireEvent.click(button)
+      await waitFor(() =>
+        expect(button.dataset.refused).toBe(
+          "This tab's shell cannot run it: run the command above in a terminal.",
+        ),
+      )
+      fireEvent.click(button)
+      await waitFor(() =>
+        expect(button.dataset.refused).toBe(
+          'Could not start the update: This install cannot update itself from here',
+        ),
+      )
+      fireEvent.click(button)
+      await waitFor(() =>
+        expect(button.dataset.refused).toBe(
+          'Could not start the update: Could not run the task',
+        ),
+      )
+      expect(mockStartAppUpdate).not.toHaveBeenCalled()
     })
   })
 

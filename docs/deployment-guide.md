@@ -976,6 +976,31 @@ by the installer, and when the service runs another binary (registered from a ch
 `./scripts/termote.sh start`: run `termote start` from the install first); the saved config and service registration are untouched, and only the
 current and previous version are kept on disk.
 
+### Updating the terminal backend
+
+Settings > Updates also shows the terminal backend the server runs (tmux, psmux, Herdr, Zellij or
+herdr-core): its version, a newer one when it can be known, and how to update it. The server finds
+the binary it runs and tells how it was installed from its path; the newer version is read only when
+Settings asks, at most once an hour (Herdr's and herdr-core's own manifests, GitHub's latest release for
+Zellij from cargo or by hand and for psmux, `brew outdated` for Homebrew).
+
+| Backend    | Update in a new tab (one click)                                                         | Command shown, run it yourself                                               |
+| ---------- | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| tmux       | Homebrew (`brew upgrade --formula tmux`)                                                | apt, dnf, zypper, pacman, apk, MacPorts, snap, Nix, mise                     |
+| Zellij     | Homebrew; cargo (`cargo-binstall` or `cargo install --locked zellij` beside the binary) | distro packages, MacPorts, Nix, mise; a copy by hand links the release page  |
+| Herdr      | Herdr's installer (`herdr update`, never `--handoff`); Homebrew                         | mise, Nix                                                                    |
+| herdr-core | its installer (`hc update --version <newer> --json`)                                    | anything else (`hc update`)                                                  |
+| psmux      | never                                                                                   | winget, Scoop, cargo, Chocolatey (stop psmux first: this ends every session) |
+
+The button runs as a task in a new tab, like Termote's own update, and only one of the two runs at a
+time. It shows only for an install this user can update without admin rights (Homebrew when its
+`Cellar` is this user's to write and the server is not root), and only for a newer release Termote
+can drive: at or above its minimum (Zellij 0.45.0, herdr-core 0.1.16), Herdr's protocol and
+herdr-core's generation equal to Termote's. Termote never restarts a backend server: a tmux or Herdr
+server keeps running its old binary until you restart it (Settings says so), and `hc update` restarts
+its core itself, keeping its terminals. Where the tab's shell cannot run the task (Windows PowerShell
+5.1, Zellij with no client), run the command shown instead.
+
 ## Uninstall
 
 ```bash
