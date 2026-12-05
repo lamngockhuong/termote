@@ -226,6 +226,7 @@ jobs:
           fi
 
       - name: Package the installers
+        id: package-installers
         continue-on-error: ${{ inputs.allow-failure }}
         env:
           GOOS_T: ${{ matrix.goos }}
@@ -237,8 +238,11 @@ jobs:
           sh scripts/package-desktop-installer.sh "$GOOS_T" "$GOARCH_T" "$VERSION" \
             "out/termote-desktop-$VERSION-$GOOS_T-$GOARCH_T.$ext" out-installers
 
+      # Only after every check of the script passed (it moves nothing into
+      # out-installers otherwise; this is the second guard).
       - name: Upload the installers
         id: upload-installers
+        if: steps.package-installers.outcome == 'success'
         continue-on-error: ${{ inputs.allow-failure }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

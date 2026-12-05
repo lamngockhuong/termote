@@ -270,7 +270,9 @@ Part of the [security invariants](README.md): Homebrew, release integrity, the w
   it is signed, so the release signature covers them. The installers are built from each leg's
   self-update package by a separate script and step, into an artifact of their own
   (`termote-desktop-installers-<os>-<arch>`), so an installer failure never stops the self-update package
-  of that leg; `installers_complete` is true only when `complete` is. Their tools are pinned: NSIS 3.09
+  of that leg; the script builds and checks in a temporary directory and moves an installer to its output
+  only once every check passed, and the upload runs only when that step succeeded, so an installer that
+  failed a check is never uploaded; `installers_complete` is true only when `complete` is. Their tools are pinned: NSIS 3.09
   (Ubuntu 24.04's `nsis`/`nsis-common` 3.09-4ubuntu1, which carries the CVE-2023-37378 fix) and nfpm
   2.49.0, by version and sha256 in the script; 7z, dpkg-deb and rpm only read the results. With
   `allow-failure`, a failed leg leaves the called job passing and its `complete` output `false`: the

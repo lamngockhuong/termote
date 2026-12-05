@@ -424,7 +424,9 @@ jobs:
           # the whole first group. When a leg failed, or a file is missing
           # (its artifact expired while the release waited for approval),
           # the release ships without that group, never a partial set.
-          # group <ok> <dir> <label> <suffix...>: copies the group into release/.
+          # group <ok> <dir> <label> <suffix...>: copies the group into
+          # release/, or none of it (called as a condition, set -e is off
+          # inside: every step checks its own result).
           group() {
             ok=$1 dir=$2 label=$3
             shift 3
@@ -440,8 +442,12 @@ jobs:
             fi
             for p in "$@"; do
               f="termote-desktop-$VERSION-$p"
-              cp "$(find "$dir" -type f -name "$f" | head -n 1)" "release/$f"
-              (cd release && sha256sum "$f" >"$f.sha256")
+              if ! cp "$(find "$dir" -type f -name "$f" | head -n 1)" "release/$f" ||
+                ! (cd release && sha256sum "$f" >"$f.sha256"); then
+                echo "::warning::cannot copy $f; the release ships without the desktop $label"
+                for q in "$@"; do rm -f "release/termote-desktop-$VERSION-$q" "release/termote-desktop-$VERSION-$q.sha256"; done
+                return 1
+              fi
             done
           }
           if group "$DESKTOP" desktop-artifacts packages \

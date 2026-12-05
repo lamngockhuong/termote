@@ -58,6 +58,7 @@ VIAddVersionKey /LANG=1033 "LegalCopyright" "(c) Termote contributors"
 !include MUI2.nsh
 !include LogicLib.nsh
 !include FileFunc.nsh
+!include WordFunc.nsh
 !include nsDialogs.nsh
 
 !define MUI_ICON "${ICON}"
@@ -79,8 +80,8 @@ UninstPage custom un.DataPage un.DataPageLeave
 !insertmacro MUI_LANGUAGE "Vietnamese"
 
 !if "${ARCH}" == "amd64"
-  LangString ArchRefused ${LANG_ENGLISH} "This setup is for 64-bit Windows (x64, or Arm with x64 emulation). This computer runs $0 Windows."
-  LangString ArchRefused ${LANG_VIETNAMESE} "Trình cài đặt này dành cho Windows 64-bit (x64, hoặc Arm có giả lập x64). Máy này chạy Windows $0."
+  LangString ArchRefused ${LANG_ENGLISH} "This setup is for 64-bit Windows: x64, or Arm with Windows 11. This computer runs $0 Windows."
+  LangString ArchRefused ${LANG_VIETNAMESE} "Trình cài đặt này dành cho Windows 64-bit: x64, hoặc Arm chạy Windows 11. Máy này chạy Windows $0."
 !else
   LangString ArchRefused ${LANG_ENGLISH} "This setup is for Windows on Arm. This computer runs $0 Windows: use the amd64 setup."
   LangString ArchRefused ${LANG_VIETNAMESE} "Trình cài đặt này dành cho Windows trên Arm. Máy này chạy Windows $0: hãy dùng bản amd64."
@@ -128,7 +129,8 @@ FunctionEnd
 ; CheckRunning refuses (Retry/Cancel; silent: cancel) while any copy of the
 ; app runs or updates itself: its running.lock or self-update.lock is held.
 ; Setup also refuses while an update marker is left, whose next start of the
-; app finishes or undoes that update; the uninstaller removes it instead.
+; app finishes or undoes that update; the uninstaller removes it instead when
+; it is this install's (un.OwnMarker).
 !macro CHECKRUNNING UN
 Function ${UN}CheckRunning
   retry:
@@ -272,6 +274,25 @@ Function un.onInit
   ${EndIf}
 FunctionEnd
 
+; un.OwnMarker: $R5 1 when the update marker names this install's exe as the
+; copy it updates ("cur", JSON-escaped, case-insensitive), else 0. Another
+; copy's marker (a portable one's) is how that copy recovers: it stays.
+Function un.OwnMarker
+  StrCpy $R5 0
+  ClearErrors
+  FileOpen $0 "${DATADIR}\update-pending.json" r
+  ${IfNot} ${Errors}
+    FileRead $0 $1
+    FileClose $0
+    ${un.WordReplace} "$INSTDIR\${APPEXE}" "\" "\\" "+" $2
+    ClearErrors
+    ${un.WordFind} $1 '"cur":"$2"' "E+1{" $3
+    ${IfNot} ${Errors}
+      StrCpy $R5 1
+    ${EndIf}
+  ${EndIf}
+FunctionEnd
+
 Function un.DataPage
   !insertmacro MUI_HEADER_TEXT "$(UnTitle)" "$(UnSubtitle)"
   nsDialogs::Create 1018
@@ -301,9 +322,12 @@ Section "Uninstall"
   ${EndIf}
   DeleteRegKey HKCU "${UNKEY}"
   RMDir "$INSTDIR"
-  ; The update marker and results name files that are gone now.
-  Delete "${DATADIR}\update-pending.json"
-  Delete "${DATADIR}\update-*.result"
+  ; This install's update marker and results name files that are gone now.
+  Call un.OwnMarker
+  ${If} $R5 = 1
+    Delete "${DATADIR}\update-pending.json"
+    Delete "${DATADIR}\update-*.result"
+  ${EndIf}
   ${If} $Purge = ${BST_CHECKED}
     RMDir /r "${DATADIR}"
     RMDir /r "${WEBVIEWDIR}"

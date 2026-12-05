@@ -524,7 +524,8 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   `.termote-desktop-update-*` folders, `.termote-desktop-write-*` files); the uninstaller deletes only the
   names it installed, its two shortcuts (the Desktop one only when it made it), its key
   `HKCU\...\Uninstall\TermoteDesktop`, then `RMDir` (never `/r`) `$INSTDIR`, and the update marker and
-  results, which name files now gone. The app's data, shared by every copy (`%LOCALAPPDATA%\termote-desktop`
+  results only when the marker's `cur` is this install's exe (they name files now gone; another copy's
+  marker is how that copy recovers, so it stays). The app's data, shared by every copy (`%LOCALAPPDATA%\termote-desktop`
   and WebView2's `%AppData%\termote-desktop.exe`, fixed paths in the script), goes only on the user's tick
   (unticked by default) or `/S /PURGE`, and only after the running check passed; the CLI's
   `%LOCALAPPDATA%\termote` is never touched. Self-update replaces only `termote-desktop.exe`, so a file added

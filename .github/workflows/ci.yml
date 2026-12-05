@@ -355,8 +355,8 @@ jobs:
   # a per-user install, an upgrade, the refusals while a copy of the app
   # holds its lock or left an update marker, an uninstall that keeps the
   # app's data and one that deletes it, and the arm64 setup refused on x64.
-  # The app itself never runs. The uninstaller copies itself to %TEMP%
-  # (Au_.exe) and returns at once: each check waits for that copy to end.
+  # The app itself never runs. The uninstaller copies itself to
+  # %TEMP%\~nsu<n>.tmp\ and returns at once: each check waits for that copy to end.
   desktop-installer-windows:
     name: Desktop installer (Windows)
     runs-on: windows-2025
@@ -392,10 +392,11 @@ jobs:
           function Fail($m) { Write-Host "::error::$m"; exit 1 }
           function Check($ok, $m) { if (-not $ok) { Fail $m } }
           function Run($exe, $argv) { (Start-Process -FilePath $exe -ArgumentList $argv -Wait -PassThru).ExitCode }
+          function UninstallerCopy { Get-Process | Where-Object { $_.Path -like '*\~nsu*.tmp\*' } }
           function Uninstall($argv) {
             Run (Join-Path $inst 'uninstall.exe') $argv | Out-Null
-            for ($i = 0; $i -lt 240 -and (Get-Process -Name 'Au_' -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Milliseconds 250 }
-            Check (-not (Get-Process -Name 'Au_' -ErrorAction SilentlyContinue)) 'the uninstaller did not end'
+            for ($i = 0; $i -lt 240 -and (UninstallerCopy); $i++) { Start-Sleep -Milliseconds 250 }
+            Check (-not (UninstallerCopy)) 'the uninstaller did not end'
           }
 
           # Install: the app, its shortcut and its Apps & features entry.
@@ -410,7 +411,8 @@ jobs:
           # What the app and its updates leave, and the CLI's own folder.
           New-Item -ItemType Directory -Force $data, $webview, $cli, (Join-Path $inst '.termote-desktop-update-x') | Out-Null
           Set-Content (Join-Path $data 'settings.json') '{}'
-          Set-Content (Join-Path $data 'update-pending.json') '{}'
+          # This install's update marker, as the app writes it (JSON-escaped path).
+          Set-Content (Join-Path $data 'update-pending.json') (@{ nonce = 'x'; cur = (Join-Path $inst 'termote-desktop.exe') } | ConvertTo-Json -Compress)
           Set-Content (Join-Path $data 'update-x.result') 'ok'
           Set-Content (Join-Path $webview 'x') 'x'
           Set-Content (Join-Path $cli 'marker') 'x'
@@ -445,9 +447,16 @@ jobs:
           Check (Test-Path (Join-Path $data 'settings.json')) 'the data went while the app holds its lock'
           $lock.Close()
 
-          # An update marker left: setup refuses (the app's next start ends that update).
-          Set-Content (Join-Path $data 'update-pending.json') '{}'
+          # Another copy's update marker left: setup refuses (that copy's next
+          # start ends its update), and the uninstaller keeps it.
+          $other = @{ nonce = 'y'; cur = 'C:\portable\termote-desktop.exe' } | ConvertTo-Json -Compress
+          Set-Content (Join-Path $data 'update-pending.json') $other
           Check ((Run $setup '/S') -ne 0) 'setup ran over an update marker'
+          Uninstall '/S'
+          Check (-not (Test-Path $inst)) 'the app is still there'
+          Check (Test-Path (Join-Path $data 'update-pending.json')) "another copy's update marker went"
+          Remove-Item (Join-Path $data 'update-pending.json')
+          Check ((Run $setup '/S /DESKTOPSHORTCUT') -eq 0) 'setup failed again'
 
           # Uninstall deleting the data: both of the app's folders go, the CLI's stays.
           Uninstall '/S /PURGE'

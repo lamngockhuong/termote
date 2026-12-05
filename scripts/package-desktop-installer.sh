@@ -86,6 +86,10 @@ mkdir -p "$OUT"
 OUT=$(cd "$OUT" && pwd)
 ROOT=$(pwd)
 TMP=$(mktemp -d)
+# Everything is built and checked here, and moved to <out-dir> only once every
+# check passed: a failed run leaves no installer behind to upload.
+BUILD="$TMP/out"
+mkdir "$BUILD"
 MNT=""
 # A disk image still mounted is detached before anything is removed: its
 # mount point is never inside the tree rm -rf removes.
@@ -101,7 +105,7 @@ trap cleanup EXIT
 made=""
 # emit <file>: writes its .sha256 and notes it as made.
 emit() {
-  (cd "$OUT" && printf '%s  %s\n' "$(sha256 "$1")" "$1" >"$1.sha256")
+  (cd "$BUILD" && printf '%s  %s\n' "$(sha256 "$1")" "$1" >"$1.sha256")
   made="$made $1"
 }
 
@@ -115,11 +119,11 @@ darwin)
   codesign --verify --deep --strict "$stage/Termote.app" || die "the zip's bundle does not verify"
   ln -s /Applications "$stage/Applications"
   dmg="$name.dmg"
-  retry hdiutil create -volname Termote -srcfolder "$stage" -fs HFS+ -format UDZO -ov "$OUT/$dmg" >/dev/null ||
+  retry hdiutil create -volname Termote -srcfolder "$stage" -fs HFS+ -format UDZO -ov "$BUILD/$dmg" >/dev/null ||
     die "hdiutil create failed"
-  hdiutil verify "$OUT/$dmg" >/dev/null 2>&1 || die "$dmg does not verify"
+  hdiutil verify "$BUILD/$dmg" >/dev/null 2>&1 || die "$dmg does not verify"
   MNT=$(mktemp -d)
-  retry hdiutil attach -readonly -nobrowse -noautoopen -mountpoint "$MNT" "$OUT/$dmg" >/dev/null ||
+  retry hdiutil attach -readonly -nobrowse -noautoopen -mountpoint "$MNT" "$BUILD/$dmg" >/dev/null ||
     die "cannot mount $dmg"
   codesign --verify --deep --strict "$MNT/Termote.app" || die "the DMG's bundle does not verify"
   [ "$(readlink "$MNT/Applications")" = /Applications ] || die "the DMG has no Applications link"
@@ -169,13 +173,13 @@ windows)
   # VIProductVersion takes four numbers: a pre-release's X.Y.Z, then 0.
   NSISDIR="$nsis/usr/share/nsis" "$nsis/usr/bin/makensis" -V2 -INPUTCHARSET UTF8 \
     "-DVERSION=$VERSION" "-DVIVERSION=${VERSION%%-*}.0" "-DARCH=$GOARCH_T" "-DSRCDIR=$src" \
-    "-DICON=$ROOT/desktop/build/windows/icon.ico" "-DOUTFILE=$OUT/$setup" "$nsi" >"$TMP/makensis.log" 2>&1 ||
+    "-DICON=$ROOT/desktop/build/windows/icon.ico" "-DOUTFILE=$BUILD/$setup" "$nsi" >"$TMP/makensis.log" 2>&1 ||
     { cat "$TMP/makensis.log" >&2; die "makensis failed"; }
 
   # The setup's exe is the zip's, byte for byte.
-  path=$("$sevenzip" l -slt "$OUT/$setup" | sed -n 's/^Path = //p' | grep -E '^(\$INSTDIR[\\/])?termote-desktop\.exe$' || true)
+  path=$("$sevenzip" l -slt "$BUILD/$setup" | sed -n 's/^Path = //p' | grep -E '^(\$INSTDIR[\\/])?termote-desktop\.exe$' || true)
   [ "$(printf '%s\n' "$path" | grep -c .)" = 1 ] || die "$setup does not hold termote-desktop.exe once"
-  "$sevenzip" e -so "$OUT/$setup" "$path" >"$TMP/setup-exe" 2>/dev/null || die "cannot read $path from $setup"
+  "$sevenzip" e -so "$BUILD/$setup" "$path" >"$TMP/setup-exe" 2>/dev/null || die "cannot read $path from $setup"
   [ "$(sha256 "$TMP/setup-exe")" = "$(sha256 "$src/termote-desktop.exe")" ] || die "the setup's exe is not the zip's"
   emit "$setup"
   ;;
@@ -222,7 +226,7 @@ linux)
     desktop/build/linux/nfpm.yaml >"$TMP/nfpm.yaml"
   ! grep -q '\${' "$TMP/nfpm.yaml" || die "nfpm.yaml names a variable this script does not fill in"
   for p in deb rpm; do
-    "$TMP/nfpm/nfpm" package -f "$TMP/nfpm.yaml" -p "$p" -t "$OUT/$name.$p" >"$TMP/nfpm.log" 2>&1 ||
+    "$TMP/nfpm/nfpm" package -f "$TMP/nfpm.yaml" -p "$p" -t "$BUILD/$name.$p" >"$TMP/nfpm.log" 2>&1 ||
       { cat "$TMP/nfpm.log" >&2; die "nfpm $p failed"; }
   done
 
@@ -232,7 +236,7 @@ linux)
 /usr/share/applications/termote-desktop.desktop
 /usr/share/doc/termote-desktop/copyright
 /usr/share/icons/hicolor/$icondir/apps/termote-desktop.png"
-  deb="$OUT/$name.deb"
+  deb="$BUILD/$name.deb"
   [ "$(dpkg-deb --field "$deb" Package)" = termote-desktop ] || die "the .deb is not termote-desktop"
   [ "$(dpkg-deb --field "$deb" Architecture)" = "$GOARCH_T" ] || die "the .deb is not for $GOARCH_T"
   [ "$(dpkg-deb --field "$deb" Depends)" = "libgtk-4-1, libwebkitgtk-6.0-4" ] || die "the .deb's Depends: $(dpkg-deb --field "$deb" Depends)"
@@ -243,7 +247,7 @@ linux)
   [ "$(sha256 "$TMP/deb/usr/bin/termote-desktop")" = "$bin_sha" ] || die "the .deb's binary is not the AppImage's"
   debver=$(dpkg-deb --field "$deb" Version)
 
-  rpmf="$OUT/$name.rpm"
+  rpmf="$BUILD/$name.rpm"
   [ "$(rpm -qp --qf '%{NAME}' "$rpmf" 2>/dev/null)" = termote-desktop ] || die "the .rpm is not termote-desktop"
   [ "$(rpm -qp --requires "$rpmf" 2>/dev/null | grep -v '^rpmlib(' | sort | tr '\n' ' ')" = "gtk4 webkitgtk6.0 " ] ||
     die "the .rpm requires: $(rpm -qp --requires "$rpmf" 2>/dev/null | tr '\n' ' ')"
@@ -266,4 +270,7 @@ linux)
   ;;
 esac
 
-for f in $made; do echo "$OUT/$f"; done
+for f in $made; do
+  mv "$BUILD/$f" "$BUILD/$f.sha256" "$OUT/"
+  echo "$OUT/$f"
+done
