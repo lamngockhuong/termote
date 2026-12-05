@@ -716,7 +716,9 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   ash, ksh, mksh, yash, fish and pwsh are typed into; any other shell (PowerShell 5.1, cmd, nu,
   csh) is 409 `unsupported_shell` with nothing typed. The root goes to the backend as the new
   tab's directory, never into the line (tmux `new-window -d -c` and `-n` through `tmuxLiteral`,
-  Herdr `tab.create` `cwd`, Zellij `new-tab --cwd=`); one holding a control, invisible or invalid
+  Herdr `tab.create` `cwd`, Zellij `new-tab --cwd=`, hc `run` `cwd`; hc's tab name, a task's or a resumed session's, is written into
+  herdr-app's document by `doc.set` once it holds the tab, and a name `validHcName` refuses leaves the
+  tab its number); one holding a control, invisible or invalid
   character is 400 `invalid_root`. The line is typed as keystrokes, never pasted (tmux `send-keys
   -l` then `Enter`, Herdr `pane.send_text`, Zellij through a Termote client), into the pane by its
   own target (tmux `%N`). A lock per task (root, kind, name or id) is held from looking up its last
