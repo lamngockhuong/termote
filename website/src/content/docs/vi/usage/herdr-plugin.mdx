@@ -9,20 +9,20 @@ head:
 import { Aside } from "@astrojs/starlight/components";
 
 Khi Termote chạy [backend Herdr](/vi/usage/sessions/#backend-herdr), plugin Termote cho Herdr
-lấy liên kết ngay trong Herdr: mở Termote đúng workspace, tab và pane bạn đang đứng (một
-[liên kết trực tiếp](/vi/usage/sessions/#liên-kết-trực-tiếp)), hiện liên kết đó thành mã QR để
-quét bằng điện thoại, chép liên kết, và bật, tắt hoặc khởi động lại server.
+đưa bạn liên kết của nó ngay trong Herdr: plugin mở Termote đúng workspace, tab và pane bạn đang ở (một
+[liên kết sâu](/vi/usage/sessions/#liên-kết-trực-tiếp)), hiện liên kết đó thành mã QR để quét bằng
+điện thoại, chép liên kết, và bật, tắt hoặc khởi động lại server.
 
 ## Yêu cầu
 
 - Herdr 0.7.4 trở lên.
-- Termote 1.5.0 trở lên (có `termote url` và `termote panel`; cập nhật bằng `termote update`). Mọi việc plugin làm đều qua lệnh `termote`, nên không cần cài
-  thêm runtime nào khác.
-- Linux và macOS: Herdr chạy lệnh của plugin với `PATH` của Herdr server, mà `PATH` này thường
-  không có `~/.local/bin`. Script khởi chạy của plugin tự tìm thêm ở đó và trong thư mục cài đặt
-  (`~/.local/share/termote/current/bin`, hoặc dưới `$XDG_DATA_HOME`), nên không bắt buộc chạy
-  `termote link`; bản nào quá cũ so với plugin thì bị bỏ qua. Khi không có bản nào dùng được,
-  bảng điều khiển báo lý do và giữ nguyên tới khi bạn bấm Enter.
+- Termote 1.5.0 trở lên (có `termote url` và `termote panel`; cập nhật bằng `termote update`).
+  Plugin làm mọi việc qua lệnh `termote`, nên không cần thêm runtime nào khác.
+- Linux và macOS: Herdr chạy lệnh của plugin với `PATH` của server Herdr, mà `PATH` này thường
+  không có `~/.local/bin`. Script khởi chạy của plugin tìm thêm ở đó và trong thư mục cài đặt
+  (`~/.local/share/termote/current/bin`, hoặc dưới `$XDG_DATA_HOME`), nên bạn không cần chạy
+  `termote link`; script cũng bỏ qua bản nào quá cũ so với plugin. Khi không có bản nào dùng được,
+  bảng điều khiển báo lý do và mở nguyên đó tới khi bạn bấm Enter.
 - Windows: bộ cài đặt đã thêm `termote` vào `PATH` của người dùng; khởi động lại Herdr sau khi cài để
   Herdr nhận `PATH` mới.
 - Server chạy backend Herdr (`termote start --mux herdr`). Với tmux, ID trong liên kết của Herdr
@@ -40,7 +40,7 @@ Trước khi cài, Herdr hiện manifest và các lệnh plugin sẽ chạy. G�
 ## Bảng điều khiển
 
 Bảng điều khiển là một popup hiện trạng thái server, mọi địa chỉ server trả lời (Tailscale,
-LAN, máy này) và mã QR của liên kết tới pane đang được focus lúc mở popup:
+LAN, máy này) và mã QR của liên kết tới pane đang được chọn lúc bạn mở popup:
 
 ```bash
 herdr plugin action invoke lamngockhuong.termote.panel
@@ -55,8 +55,8 @@ herdr plugin action invoke lamngockhuong.termote.panel
 | `r`          | Khởi động lại server                                                  |
 | `q`, `Esc`   | Đóng bảng điều khiển                                                  |
 
-Liên kết dùng địa chỉ mà thiết bị khác dễ truy cập nhất: tên Tailscale, không có thì địa chỉ LAN
-đầu tiên, cuối cùng là `127.0.0.1`. Mật khẩu không bao giờ nằm trong liên kết; thiết bị mở liên kết
+Liên kết dùng địa chỉ đầu tiên mà thiết bị khác nhiều khả năng truy cập được: tên Tailscale, không có thì
+địa chỉ LAN đầu tiên, không có nữa thì `127.0.0.1`. Mật khẩu không bao giờ nằm trong liên kết; thiết bị mở liên kết
 vẫn phải đăng nhập.
 
 ## Action
@@ -76,8 +76,8 @@ thêm hậu tố `-windows` (`lamngockhuong.termote.panel-windows`,
 | `lamngockhuong.termote.restart` | `termote restart`                |
 
 Herdr chỉ ghi kết quả của action vào log của plugin (`herdr plugin log list --plugin
-lamngockhuong.termote`), nên muốn đọc kết quả thì dùng bảng điều khiển. Để mở bảng điều khiển
-bằng một phím, thêm đoạn sau vào `config.toml` của Herdr:
+lamngockhuong.termote`), nên muốn đọc kết quả thì hãy dùng bảng điều khiển. Để mở bảng điều khiển
+bằng một phím, hãy thêm đoạn sau vào `config.toml` của Herdr:
 
 ```toml
 [[keys.command]]
@@ -91,9 +91,9 @@ Trên Windows, hãy gán `lamngockhuong.termote.panel-windows`.
 
 <Aside type="note">
   `copy` dùng lệnh chép vào bộ nhớ tạm của hệ thống (`wl-copy`, `xclip`, `xsel`, `pbcopy`, `clip`). Action
-  không có terminal, nên khi không lệnh nào chạy được (ví dụ `xclip` khi không có màn hình X), hãy
-  bấm `c` trong bảng điều khiển: khi đó liên kết được chép qua bộ nhớ tạm của terminal (OSC 52), cách
-  này chạy được cả qua SSH.
+  không có terminal, nên khi không lệnh nào chạy được (ví dụ `xclip` khi không có display), hãy
+  bấm `c` trong bảng điều khiển: phím này chuyển sang chép qua bộ nhớ tạm của terminal (OSC 52), cách
+  này dùng được cả qua SSH.
 </Aside>
 
 ## Dùng trong script
@@ -106,7 +106,7 @@ Plugin chỉ là lớp mỏng bên trên hai lệnh mà bạn cũng có thể t�
 - `termote url` in liên kết: `--group`, `--tab` và `--pane` chọn phiên (ID trong
   `/api/mux/snapshot`), `--view` chọn view, còn `--herdr` lấy phiên từ ngữ cảnh plugin của
   Herdr. `--open`, `--copy` và `--qr` lần lượt mở, chép hoặc in liên kết thành mã QR. Chỉ
-  có liên kết được ghi ra stdout.
+  liên kết được ghi ra stdout.
 
 ```bash
 termote url --group main --tab 1          # tmux: session "main", window 1

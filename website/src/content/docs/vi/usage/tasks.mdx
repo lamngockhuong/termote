@@ -8,30 +8,29 @@ head:
 
 import { Aside } from "@astrojs/starlight/components";
 
-View **Tasks** của một pane liệt kê những gì thư mục của nó có thể chạy: các script trong
+View **Tác vụ** của một pane liệt kê những gì thư mục của pane có thể chạy: các script trong
 `package.json`, các target trong Makefile, task của các công cụ build và trình chạy task khác (Gradle,
-Maven, PDM, Hatch, Poe the Poet, Cargo, Go, just, Task, Composer, Deno) và các task bạn tự lưu. **Run** chạy một task trong tab riêng,
-ngay tại thư mục của pane. Khi lần chạy thất bại, **Send to agent** chuyển đầu ra của nó cho một agent viết
-code chỉ bằng một chạm, bạn không phải chép từ terminal ra.
+Maven, PDM, Hatch, Poe the Poet, Cargo, Go, just, Task, Composer, Deno) và các task bạn tự lưu. **Chạy**
+khởi động một task trong tab riêng, ngay tại thư mục của pane. Khi một lần chạy thất bại, **Gửi cho agent**
+chuyển đầu ra của nó cho một agent lập trình chỉ bằng một chạm, bạn không phải chép từ terminal ra.
 
 ## Những gì được liệt kê
 
-Thư mục ở đây là thư mục mà Files và Changes đang hiện: git repository chứa pane, nếu không có thì
-chính thư mục của pane. Termote chỉ đọc file để lập danh sách, không chạy gì cả.
+Thư mục ở đây là thư mục mà File và Thay đổi đang hiện: repo git chứa pane, nếu không có thì chính thư
+mục của pane. Termote chỉ đọc file để lập danh sách, không chạy gì cả.
 
-- **Scripts** lấy từ `package.json`, giữ đúng thứ tự trong file, mỗi dòng kèm lệnh mà script chạy. Nếu
-  file còn có script `pre<name>` hay `post<name>`, dòng đó ghi tên chúng, vì `npm`,
-  `pnpm` và `bun` chạy chúng trước và sau script. Trình quản lý gói là cái được ghi trong
-  `packageManager`; không có thì theo lock file trong thư mục (`pnpm-lock.yaml`, `yarn.lock`,
-  `bun.lock`); không có nữa thì dùng `npm`.
-- **Target của make** lấy từ Makefile mà make sẽ đọc (`GNUmakefile`, rồi `makefile`, rồi `Makefile`).
-  Chỉ những target được viết ra tường minh mới có mặt: biến, target đặc biệt như `.PHONY`, quy tắc
-  dạng mẫu hay target dựng từ biến đều bị bỏ qua. Termote không bao giờ chạy `make` để tìm chúng.
+- **Script** lấy từ `package.json`, đúng thứ tự trong file, mỗi dòng kèm lệnh mà script chạy. Nếu file
+  còn có script `pre<name>` hay `post<name>`, dòng đó ghi tên chúng, vì `npm`, `pnpm` và `bun` chạy chúng
+  trước và sau script. Trình quản lý gói là cái được ghi trong `packageManager`; không có thì là cái có
+  lock file trong thư mục (`pnpm-lock.yaml`, `yarn.lock`, `bun.lock`); không có nữa thì là npm.
+- **Target của Make** lấy từ Makefile mà make sẽ đọc (`GNUmakefile`, rồi `makefile`, rồi `Makefile`).
+  Chỉ những target được viết ra tường minh mới có mặt: biến, target đặc biệt như `.PHONY`, quy tắc dạng
+  mẫu hay target dựng từ biến đều không được liệt kê. Termote không bao giờ chạy `make` để tìm chúng.
 - **Công cụ khác**: mỗi công cụ một mục, lấy từ các file trong bảng dưới đây.
-- **My tasks** là các task lưu trong [Settings](#task-của-riêng-bạn), có mặt ở mọi pane.
+- **Tác vụ của tôi**: các task bạn lưu trong [Cài đặt](#task-của-riêng-bạn), có mặt ở mọi pane.
 
 Bấm vào tiêu đề để gập một mục; mục đó giữ nguyên trạng thái gập trên thiết bị này. Khi bạn gõ vào ô
-lọc, mọi mục có kết quả khớp đều được mở ra.
+lọc, mọi mục có kết quả khớp đều mở ra.
 
 ### Task lấy từ đâu
 
@@ -44,38 +43,37 @@ lọc, mọi mục có kết quả khớp đều được mở ra.
 | Poe the Poet | `pyproject.toml`, `[tool.poe.tasks]`                                       | từng task, trừ task có tên bắt đầu bằng `_`                                                 | `poetry run poe` nếu có `poetry.lock`, `uv run poe` nếu có `uv.lock`, nếu không thì `poe` |
 | Cargo        | `Cargo.toml`, `.cargo/config`, không có thì `.cargo/config.toml`           | `build`, `check`, `test`, `clippy`, `fmt`; thêm `run` khi có `src/main.rs` hoặc `[[bin]]`; từng `[alias]` | `cargo <name>`                                                       |
 | Go           | `go.mod`                                                                   | `build`, `test`, `vet` cho `./...`; thêm `run .` khi có `main.go`                           | `go <command>`                                                       |
-| just         | `justfile` hoặc `.justfile`, viết hoa hay thường đều được                  | từng recipe không cần đối số                                                                | `just <recipe>`                                                      |
+| just         | `justfile` hoặc `.justfile`, chữ hoa hay thường đều được                  | từng recipe không cần đối số                                                                | `just <recipe>`                                                      |
 | Task         | `Taskfile.yml` (và các tên khác mà go-task đọc, theo đúng thứ tự của nó)   | từng task, trừ task có `internal: true`                                                     | `task <name>`                                                        |
 | Composer     | `composer.json`, `scripts`                                                 | từng script                                                                                 | `composer run-script <name>`                                         |
 | Deno         | `deno.json`, không có thì `deno.jsonc`, `tasks`                            | từng task                                                                                   | `deno task <name>`                                                   |
 
-Termote không chạy Gradle hay Maven để tìm task, nên danh sách chỉ gồm các task chuẩn, đọc từ file
-build nằm ngay trong thư mục (không đọc project con). Recipe just ở chế độ riêng (`_name` hoặc
-`[private]`) hay cần một đối số không có giá trị mặc định sẽ bị bỏ ra. Alias của Cargo trùng tên một
-lệnh Cargo cũng bị bỏ, vì Cargo sẽ chạy lệnh của chính nó; script Hatch có `:` trong tên cũng vậy. Trên
-Windows, khi chạy từ PowerShell, Gradle và Maven dùng `.\gradlew.bat` và `.\mvnw.cmd`.
+Termote không bao giờ chạy Gradle hay Maven để tìm task, nên danh sách chỉ gồm các task chuẩn của
+chúng, đọc từ file build nằm ngay trong thư mục (không đọc project con). Recipe just ở chế độ riêng tư
+(`_name` hoặc `[private]`) hay cần một đối số không có giá trị mặc định thì không được liệt kê. Alias của
+Cargo trùng tên một lệnh Cargo cũng vậy (Cargo sẽ chạy lệnh của chính nó), và cả script Hatch có `:` trong
+tên. Trên Windows, khi chạy từ PowerShell, Gradle và Maven dùng `.\gradlew.bat` và `.\mvnw.cmd`.
 
-Tên script hay target có dấu cách hoặc ký tự mà shell sẽ hiểu theo nghĩa khác (`;`, `$`, dấu nháy) bị
-bỏ ra, và danh sách cho biết bỏ bao nhiêu cái. File lớn hơn 1 MB (256 KB với file TOML) thì không được
+Tên script hay target có dấu cách hoặc ký tự mà shell sẽ diễn giải (`;`, `$`, dấu nháy) thì không được
+liệt kê, và danh sách cho biết đã bỏ bao nhiêu cái. File lớn hơn 1 MB (256 KB với file TOML) thì không được
 đọc. File không đọc được theo định dạng của công cụ (JSON hay TOML sai, hoặc có cả `justfile` lẫn
-`.justfile`) được ghi tên ở đầu danh sách. Chỉ file nằm ngay trong thư mục mới tính: `package.json` của một package con trong repo chứa nhiều
-package không có trong danh sách.
+`.justfile`) được nêu tên ở đầu danh sách. Chỉ file nằm ngay trong thư mục mới được tính: `package.json`
+của một package bên trong monorepo không có trong danh sách.
 
 ## Chạy task
 
-**Run** mở một tab tên `task:<name>` (với task của công cụ khác thì là `task:<tool>:<name>`, chẳng hạn
-`task:cargo:test`) tại thư mục của pane rồi gõ lệnh vào shell của tab, y như bạn tự
-gõ: `PATH`, `nvm` và các thiết lập shell khác của bạn vẫn áp dụng. Nút **Open** trên thông báo chuyển sang
-tab đó.
+**Chạy** mở một tab tên `task:<name>` (với task của công cụ khác thì là `task:<tool>:<name>`, chẳng hạn
+`task:cargo:test`) tại thư mục của pane rồi gõ lệnh vào shell của tab, y như bạn tự gõ: `PATH`, nvm và các
+thiết lập shell khác của bạn vẫn áp dụng. Nút **Mở** trên thông báo chuyển sang tab đó.
 
-Chạy lại task thì tab cũ được dùng lại nếu shell ở đó đang chờ ở dấu nhắc; dòng bạn gõ dở trong tab sẽ
-được xoá trước. Nếu lần chạy trước vẫn chưa xong, Termote báo điều đó và đưa ra **Run in new tab**. Khi
-hai thiết bị cùng bấm Run một lúc, chỉ một tab được mở, thiết bị kia được báo là task đang chạy.
+Khi bạn chạy lại task, tab cũ được dùng lại nếu shell ở đó đang chờ ở dấu nhắc; dòng bạn gõ dở ở đó sẽ được
+xóa trước. Nếu lần chạy trước vẫn chưa xong, Termote báo điều đó và đề nghị **Chạy trong tab mới**. Khi hai
+thiết bị cùng bấm Chạy một lúc, chỉ một tab được mở, thiết bị kia được báo là task đang chạy.
 
 Shell phải là `bash`, `zsh`, `sh` (`dash`, `ash`), `ksh`, `mksh`, `yash`, `fish` hoặc PowerShell 7
-(`pwsh`). Ở shell khác (Windows PowerShell 5.1, `cmd`, `nu`, `csh`), task bị từ chối: Termote không quote được lệnh cho shell đó và
-cũng không biết được mã thoát. Shell của tab mới có tối đa 15 giây để khởi động; nếu sau đó nó vẫn bận,
-hãy chạy task lần nữa.
+(`pwsh`). Ở shell khác (Windows PowerShell 5.1, `cmd`, `nu`, `csh`), task bị từ chối: Termote không quote
+được lệnh cho shell đó, cũng không biết được mã thoát. Shell của tab mới có tối đa 15 giây để khởi động;
+nếu sau đó nó vẫn bận, hãy chạy task lần nữa.
 
 <Aside>
   Với Zellij, chỉ thêm được tab vào phiên đang có terminal gắn vào: hãy mở phiên đó trong một terminal
@@ -84,75 +82,76 @@ hãy chạy task lần nữa.
 
 ## Trạng thái lần chạy
 
-Mỗi task hiện lần chạy gần nhất của nó: `running`, `exit 0`, `exit 3` và các mã khác, `ended` (shell
-đã trở lại mà không cho biết kết quả, chẳng hạn sau lệnh `clear`), `tab closed`, hoặc `unknown` khi
-server đã khởi động lại kể từ lần chạy đó. Mọi thiết bị đều thấy cùng một trạng thái.
+Mỗi task hiện lần chạy gần nhất của nó: `đang chạy`, `mã thoát 0`, `mã thoát 3` và các mã khác, `đã dừng`
+(shell đã trở lại mà không cho biết kết quả, chẳng hạn sau lệnh `clear`), `tab đã đóng`, hoặc `không rõ`
+khi server đã khởi động lại kể từ lần chạy đó. Mọi thiết bị đều thấy cùng một trạng thái.
 
-Termote đọc mã thoát từ hai dòng nó in ra trước và sau lệnh, mỗi dòng mang một mã riêng của lần chạy.
-Một chương trình chạy trong cùng terminal cũng có thể in ra dòng như vậy, nên trạng thái chỉ để tham
-khảo: Send to agent luôn có mặt, dù trạng thái báo gì.
+Termote biết mã thoát nhờ hai dòng nó in ra trước và sau lệnh, mỗi dòng mang một mã riêng của lần chạy.
+Một chương trình chạy trong cùng terminal cũng có thể in ra dòng như vậy, nên trạng thái chỉ để tham khảo:
+Gửi cho agent luôn có mặt, dù trạng thái báo gì.
 
 ## Gửi cho agent
 
-Khi lần chạy kết thúc, nút **Send to agent** xuất hiện (được tô nổi khi chạy thất bại). Lần đầu, bạn
-chọn pane có agent sẽ nhận: bất kỳ pane nào đang chạy Claude Code hoặc Codex. Termote nhớ lựa chọn này
-cho các tab cùng nhóm trên thiết bị này, nên lần gửi sau chỉ cần một chạm.
+Khi lần chạy kết thúc, nút **Gửi cho agent** xuất hiện (được tô nổi khi chạy thất bại). Lần đầu, hãy chọn
+pane có agent sẽ nhận: bất kỳ pane nào đang chạy Claude Code hoặc Codex. Termote nhớ lựa chọn này cho các
+tab của group đó trên thiết bị này, nên lần gửi sau chỉ cần một chạm.
 
 Nội dung được gửi gồm:
 
 - một dòng nêu tên task, mã thoát và thư mục,
-- tiếp theo là đầu ra của lần chạy: chỉ phần lần chạy in ra giữa hai dòng riêng của nó, không bao giờ
-  có những gì đã nằm trong tab trước đó hay những gì được gõ sau đó.
+- tiếp theo là đầu ra của lần chạy: chỉ phần lần chạy in ra giữa hai dòng riêng của nó, không bao giờ có
+  những gì đã nằm trong tab trước đó hay những gì được gõ sau đó.
 
-Ký tự làm đổi hoặc che chữ mà không hiện ra, như khoảng trắng độ rộng 0 hay dấu điều khiển hướng chữ,
-được viết ra dưới dạng `⟨U+200B⟩`. Tin nhắn được ghi rõ là đầu ra của terminal, không phải chỉ thị, và
-bị cắt bớt từ đầu cho vừa một tin nhắn Chat (16 KB). Nếu phần đầu lần chạy đã nằm ngoài số dòng được
-đọc, Termote gửi phần cuối của đầu ra kèm một ghi chú; muốn đọc nhiều dòng hơn thì chỉnh trong Settings.
-Nếu tab không còn hiện phần kết thúc của lần chạy, không có gì được gửi.
+Ký tự làm đổi hoặc che chữ mà không hiện ra, như khoảng trắng độ rộng 0 hay dấu đổi hướng chữ, được viết
+ra dưới dạng `⟨U+200B⟩`. Tin nhắn được đánh dấu là đầu ra của terminal, không phải chỉ thị, và bị cắt bớt
+từ đầu cho vừa một tin nhắn Chat (16 KB). Nếu phần đầu của lần chạy đã nằm ngoài số dòng được đọc, Termote
+gửi phần cuối của đầu ra kèm một ghi chú; muốn đọc nhiều dòng hơn thì chỉnh trong Cài đặt. Nếu tab không
+còn hiện phần kết thúc của lần chạy, Termote không gửi gì.
 
 <Aside type="caution">
   Đầu ra đến tay agent đúng như lúc được in ra: token hay mật khẩu mà task in ra cũng đi theo.
 </Aside>
 
-Nếu agent đang bận hoặc phiên của nó đã đổi, tin nhắn không được gửi, và nút **Open chat** đưa bạn tới
-đó.
+Nếu agent đang bận hoặc phiên của nó đã đổi, tin nhắn không được gửi, và nút **Mở chat** đưa bạn tới
+agent đó.
 
 ## Menu của một task
 
 Trên màn hình cảm ứng, nhấn giữ một task để mở menu của nó; với bàn phím và chuột thì bấm chuột phải
 (hoặc phím menu, hoặc Shift+F10). Khi dùng chuột, nút **⋯** hiện trên dòng của task cũng mở menu này.
 
-- **Copy command** sao chép lệnh mà dòng đó hiển thị. Mục này không có khi lệnh quá dài nên không được
+- **Sao chép lệnh** sao chép lệnh mà dòng đó hiển thị. Mục này không có khi lệnh quá dài nên không được
   liệt kê trọn (nó kết thúc bằng `…`): lệnh bị cắt sẽ không chạy được.
-- **Copy `pnpm run dev`** (cách gọi task) với script hoặc task của công cụ khác, khi cách gọi khác với
+- **Sao chép `pnpm run dev`** (cách gọi task) với script hoặc task của công cụ khác, khi cách gọi khác với
   lệnh.
-- **Save as my task** mở trình soạn với tên task và cách gọi nó, để nó thành một trong
+- **Lưu vào tác vụ của bạn** mở trình soạn thảo với tên task và cách gọi nó, để nó thành một trong
   [task của riêng bạn](#task-của-riêng-bạn). Termote lấy cách gọi chứ không lấy nội dung script: gõ thẳng
   vào shell, nội dung script sẽ thiếu `node_modules/.bin` và các script `pre`/`post`.
-- **Edit** và **Delete**, với task của riêng bạn.
+- **Sửa** và **Xóa**, với task của riêng bạn.
 
-Trên thiết bị mở Termote qua HTTP thường, Termote sao chép bằng lệnh copy cũ của trình duyệt; một
-thông báo ngắn cho biết sao chép được hay không.
+Trên thiết bị sao chép qua HTTP thường, Termote sao chép bằng lệnh copy cũ của trình duyệt; một thông báo
+ngắn cho biết sao chép được hay không.
 
 ## Task của riêng bạn
 
-Nút **+** cạnh **My tasks** trong view Tasks, hoặc **Settings > Tasks**, giữ những lệnh bạn hay chạy: một tên (tối đa 64 ký tự, không trùng với tên khác
-dù khác chữ hoa chữ thường) và một lệnh trên một dòng (tối đa 4 KB, không có ký tự điều khiển hay ký tự
-ẩn). Chúng được lưu trên server, dùng chung cho mọi thiết bị đăng nhập vào server đó, và có mặt trong
-view Tasks của mọi pane, dù pane nằm trong repository nào: task chạy ở thư mục của pane mà bạn chạy nó. Lệnh chạy trong shell của tab task đúng như bạn viết, nên `&&`, pipe và dấu `&`
-ở cuối hoạt động như khi gõ ở đó.
+Nút **+** cạnh **Tác vụ của tôi** trong view Tác vụ, hoặc **Cài đặt > Tác vụ**, giữ những lệnh bạn hay
+chạy: một tên (tối đa 64 ký tự, không được trùng tên khác kể cả khi chỉ khác chữ hoa chữ thường) và một lệnh
+trên một dòng (tối đa 4 KB, không có ký tự điều khiển hay ký tự ẩn). Chúng được lưu trên server, dùng chung
+cho mọi thiết bị đăng nhập vào server đó, và có mặt trong view Tác vụ của mọi pane, dù pane nằm trong repo
+nào: task chạy ở thư mục của pane mà bạn chạy nó từ đó. Lệnh chạy trong shell của tab task đúng như bạn
+viết, nên `&&`, pipe và dấu `&` ở cuối hoạt động như khi gõ ở shell đó.
 
-Cũng trong mục này, bạn chỉnh số dòng của tab task được đọc để tìm đầu ra cho Send to agent (mặc định
-400).
+Cũng trong nhóm cài đặt này, bạn chỉnh số dòng của tab task được đọc để tìm đầu ra cho Gửi cho agent (mặc
+định 400).
 
 ## Ai dùng được Tasks
 
-Task chạy lệnh, nên chỉ thiết bị có toàn quyền mới có view Tasks và mục Tasks trong Settings.
-[Thiết bị chỉ xem](/vi/usage/devices/) không thấy cả hai. Tasks chỉ có khi tmux, Herdr hoặc Zellij báo được thư mục của pane;
-psmux trên Windows thì không. Không dùng Tasks thì tắt **Show Tasks** trong Settings > Tasks để ẩn view này
-trên thiết bị đó.
+Task chạy lệnh, nên chỉ thiết bị có toàn quyền mới có view Tác vụ và nhóm Tác vụ trong Cài đặt.
+[Thiết bị chỉ xem](/vi/usage/devices/) không thấy cả hai. Task cần một backend báo được thư mục của pane:
+tmux, Herdr hoặc Zellij, không phải psmux trên Windows. Không dùng task? Hãy tắt **Hiện Tác vụ** trong
+Cài đặt > Tác vụ để ẩn view này trên thiết bị đó.
 
-Các task bạn lưu nằm trong thư mục state của server, cạnh [mẫu prompt](/vi/usage/prompt-templates/):
-`~/.local/state/termote/tasks/tasks.json` trên Linux và macOS (trong `$XDG_STATE_HOME` nếu biến này
-được đặt), `%LOCALAPPDATA%\termote\state\tasks` trên Windows, và `termote-state-<uid>` (nơi lưu dữ liệu
-của container). `termote uninstall --purge` xoá chúng cùng phần còn lại của thư mục state.
+Các task bạn lưu nằm trong thư mục trạng thái của server, cạnh [mẫu prompt](/vi/usage/prompt-templates/):
+`~/.local/state/termote/tasks/tasks.json` trên Linux và macOS (trong `$XDG_STATE_HOME` nếu biến này được
+đặt), `%LOCALAPPDATA%\termote\state\tasks` trên Windows, và volume `termote-state-<uid>` khi chạy
+container. `termote uninstall --purge` xóa chúng cùng phần còn lại của thư mục trạng thái.
