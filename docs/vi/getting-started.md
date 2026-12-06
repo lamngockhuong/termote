@@ -132,16 +132,16 @@ Thanh công cụ ở dưới cùng có các phím bổ trợ:
 3. Dùng cử chỉ cảm ứng: vuốt xuống/lên để cuộn output, vuốt phải để tự động hoàn thành bằng Tab
 4. Dùng bàn phím ảo cho các phím đặc biệt (Ctrl+C để ngắt)
 
-### Trả lời agent trong view Chat
+### Trả lời agent trong chế độ xem Chat
 
 Khi một pane chạy Claude Code, Codex (khởi động bằng `codex --no-daemon`) hoặc OpenCode 2, thanh
-tiêu đề có thêm view **Chat**: cuộc hội thoại hiện thành các tin nhắn, có ô để gửi tin tiếp theo
+tiêu đề có thêm chế độ xem **Chat**: cuộc hội thoại hiện thành các tin nhắn, có ô để gửi tin tiếp theo
 (kèm ảnh), lệnh `/`, và các thẻ để trả lời hộp thoại xin quyền của agent. Tin bạn gửi lúc agent
 đang làm sẽ chờ tới khi lượt đó kết thúc. Xem [Agent Chat](https://termote.ohnice.app/vi/usage/agent-chat/).
 
 ### Mở lại một phiên cũ
 
-**Lịch sử phiên** (nút lịch sử trong view Chat, hoặc Bảng lệnh) liệt kê các phiên Claude Code,
+**Lịch sử phiên** (nút lịch sử trong chế độ xem Chat, hoặc Bảng lệnh) liệt kê các phiên Claude Code,
 Codex và OpenCode đã chạy trong thư mục của pane, kèm số token, chi phí ước tính và các file phiên đó
 đã sửa. Bạn có thể đọc một phiên, tiếp tục nó trong tab mới, hoặc rẽ nhánh một phiên còn đang chạy.
 Xem [Tiếp tục phiên cũ](https://termote.ohnice.app/vi/usage/agent-chat/#tiếp-tục-phiên-cũ).

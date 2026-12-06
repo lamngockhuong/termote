@@ -12,7 +12,7 @@ Orchestrator là một phiên Claude Code hoặc Codex mà bạn trò chuyện �
 đang chạy trong những pane Termote khác. Bạn hỏi nó từng agent đang làm gì, nhờ nó giao việc cho
 một agent, báo khi agent xong, agent đã trả lời gì và đã sửa những gì, cho xem hộp thoại mà một agent
 đang chờ, dừng một agent, hay mở agent mới, mỗi agent trong một git worktree của riêng nó. Nó làm mọi việc bằng các lệnh `termote agents`, nên dùng lại đúng
-những gì Termote vẫn làm cho bạn trong [view Chat](/vi/usage/agent-chat/) và
+những gì Termote vẫn làm cho bạn trong [chế độ xem Chat](/vi/usage/agent-chat/) và
 [Tổng quan agent](/vi/usage/overview/), với cả bốn backend tmux, Herdr, Zellij và herdr-core.
 
 Tính năng này không bắt buộc: chưa cài skill thì không có gì thay đổi, và Termote không bao giờ tự
@@ -23,7 +23,7 @@ ghi vào thư mục của Claude Code hay Codex.
 - Termote chạy native (`termote start`). Chế độ container không có socket cục bộ, nên
   `termote agents` báo là không hỗ trợ.
 - Claude Code hoặc Codex cho chính phiên orchestrator. Các agent được điều phối có thể là Claude
-  Code, Codex hoặc OpenCode, như trong view Chat.
+  Code, Codex hoặc OpenCode, như trong chế độ xem Chat.
 
 ## Cài skill
 
@@ -217,7 +217,7 @@ hay server khởi động lại, câu đã được trả lời không bị hỏ
 câu đang mở (`termote agents ask list`).
 
 Không cần mở màn hình tổng quan mới biết có câu hỏi đang chờ: nút của nó ở sidebar hiện số câu hỏi còn mở
-(trên điện thoại là một chấm trên menu view, và con số ngay cạnh mục **Tổng quan agent** trong
+(trên điện thoại là một chấm trên menu chế độ xem, và con số ngay cạnh mục **Tổng quan agent** trong
 menu đó), và khi đó màn hình tổng quan mở thẳng tab Kế hoạch, nhãn của tab này cũng đếm các câu hỏi. Chat của
 orchestrator đã hỏi cũng liệt kê các câu còn mở của chính nó phía trên ô nhập tin nhắn, với đủ nút
 như trong Kế hoạch, để bạn trả lời mà không phải rời chat. Khi agent đó đang mở một hộp thoại, hộp
@@ -455,7 +455,7 @@ nào đang chạy cũng không bị dừng, chẳng hạn khi nó đã viết xo
 subagent chạy nền: Esc không dừng được phần chạy nền ấy, nên `stop` báo lại điều này
 (`agent_no_turn`), và nút Dừng cũng không hiện cho agent đó. Sau khi gửi Esc, `stop` theo dõi agent
 vài giây và thoát với mã 8 nếu nó vẫn đang làm. Bạn cũng dừng được agent từ
-[view Chat](/vi/usage/agent-chat/) của nó hoặc từ thẻ của nó trong [Tổng quan agent](/vi/usage/overview/).
+[chế độ xem Chat](/vi/usage/agent-chat/) của nó hoặc từ thẻ của nó trong [Tổng quan agent](/vi/usage/overview/).
 
 ## Mở agent
 
@@ -566,6 +566,6 @@ Skill để các quyết định cho bạn:
 
 ## Theo dõi trên điện thoại
 
-Mọi tin orchestrator gửi đều hiện trong [view Chat](/vi/usage/agent-chat/) của agent, trong
+Mọi tin orchestrator gửi đều hiện trong [chế độ xem Chat](/vi/usage/agent-chat/) của agent, trong
 [Tổng quan agent](/vi/usage/overview/) và nhật ký hoạt động của nó, như thể bạn gửi từ Termote. Mở Termote trên
 điện thoại, đăng nhập như thường lệ, để theo dõi hoặc can thiệp.

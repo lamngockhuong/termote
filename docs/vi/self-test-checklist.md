@@ -55,11 +55,11 @@ Danh sách kiểm tra thủ công các tính năng của Termote trước khi ph
 - [ ] `--mux herdr --no-auth` bị từ chối nếu không kèm `--allow-herdr-no-auth`
 - [ ] PWA liệt kê đúng các workspace/tab/pane như `herdr pane list`
 - [ ] Chọn tab/pane trên PWA không đổi tab đang focus trong Herdr trên máy tính
-- [ ] Máy tính, một tab có 2 pane cạnh nhau: để pane 2 ở view Chat, quay về terminal ở pane 1,
-      rồi bấm vào pane 2: terminal của pane 2 nhận focus và view Chat vẫn đóng
+- [ ] Máy tính, một tab có 2 pane cạnh nhau: để pane 2 ở chế độ xem Chat, quay về terminal ở pane 1,
+      rồi bấm vào pane 2: terminal của pane 2 nhận focus và chế độ xem Chat vẫn đóng
 - [ ] Nhãn trạng thái agent đổi trong vòng một `pollInterval` sau khi `herdr` báo trạng thái mới
-- [ ] Máy tính, đang ở view Terminal: chạy `claude` trong một pane rồi thoát bằng `/exit`: nút
-      Chat không bao giờ biến mất khỏi thanh tiêu đề; nếu đang đọc ở view Chat, `/exit` vẫn giữ view
+- [ ] Máy tính, đang ở chế độ xem Terminal: chạy `claude` trong một pane rồi thoát bằng `/exit`: nút
+      Chat không bao giờ biến mất khỏi thanh tiêu đề; nếu đang đọc ở chế độ xem Chat, `/exit` vẫn giữ chế độ xem
       Chat và kết thúc ở bảng khởi động
 - [ ] Gõ từ PWA vào pane Herdr giữ đúng thứ tự (không bị xen lẫn)
 - [ ] Nút cỡ chữ khi công tắc co giãn đang tắt: cỡ 14 hiện như trước; mỗi nấc tăng làm chữ to
@@ -69,7 +69,7 @@ Danh sách kiểm tra thủ công các tính năng của Termote trước khi ph
       gõ từ máy tính vẫn được
 - [ ] Ẩn tab PWA thì máy tính lấy lại kích thước của nó trong vòng một giây; hiện tab lại thì PWA
       lấy lại kích thước
-- [ ] Mở view Chat thì máy tính lấy lại kích thước; một hộp thoại cao của Claude Code (câu hỏi
+- [ ] Mở chế độ xem Chat thì máy tính lấy lại kích thước; một hộp thoại cao của Claude Code (câu hỏi
       multiSelect có mô tả) hiện thành một thẻ đứng yên; quay lại terminal thì PWA lấy lại kích thước
 - [ ] Đổi kích thước pane trên máy tính trong lúc PWA đang điều khiển kích thước, rồi ẩn PWA: PWA
       hiện đúng kích thước mới của máy tính
@@ -109,7 +109,7 @@ Danh sách kiểm tra thủ công các tính năng của Termote trước khi ph
 - [ ] Đổi tên và đóng được một phiên không phải mặc định; không đổi tên được `main`
 - [ ] Chọn chữ hiện lịch sử của pane
 - [ ] File mở đúng thư mục của pane
-- [ ] View Chat chạy được với Claude Code trong một pane Zellij
+- [ ] Chế độ xem Chat chạy được với Claude Code trong một pane Zellij
 - [ ] Thiết bị chỉ xem thấy màn hình của pane, không gõ được
 
 ### Chế độ container
@@ -445,7 +445,7 @@ Dùng bản build production (service worker tắt trong `pnpm dev`) và một p
 
 ### Tổng quan agent
 
-Mở từ nút lưới trên thanh bên (máy tính) hoặc mục "Tổng quan agent" trong menu view (điện thoại).
+Mở từ nút lưới trên thanh bên (máy tính) hoặc mục "Tổng quan agent" trong menu chế độ xem (điện thoại).
 
 - [ ] `#/overview` mở màn hình này đè lên các pane; tải lại vẫn giữ; Esc, nút đóng, Back hoặc
       chọn một phiên thì thoát; Sao chép liên kết sao chép `#/overview`
@@ -464,7 +464,7 @@ Mở từ nút lưới trên thanh bên (máy tính) hoặc mục "Tổng quan a
       màu nhấn cho tới khi focus rời đi; tắt Cài đặt →
       "Mức dùng của agent trên thanh tiêu đề" thì chip ẩn
 - [ ] tmux/psmux: có ghi chú "Mỗi cửa sổ chỉ theo dõi được pane đang hiện."; Herdr và Zellij: không có
-- [ ] Thẻ Claude mở view Chat của nó (cả ở group khác); nút terminal của thẻ mở terminal; thẻ
+- [ ] Thẻ Claude mở chế độ xem Chat của nó (cả ở group khác); nút terminal của thẻ mở terminal; thẻ
       của agent không có Chat thì mở terminal
 - [ ] Bộ lọc đếm agent và không đổi bộ lọc của thanh bên
 - [ ] Kính lúp của màn hình tổng quan thu hẹp các thẻ (tab, group, pane, agent, tiến trình) cùng với bộ lọc;
@@ -479,7 +479,7 @@ Mở từ nút lưới trên thanh bên (máy tính) hoặc mục "Tổng quan a
       nguyên kích thước
 - [ ] Agent đang làm mà im lặng quá Cài đặt → "Agent bị kẹt" (mặc định 10 phút) thì có dòng đồng hồ cát;
       dòng này mất khi agent viết tiếp; không bao giờ hiện khi một subagent của nó vẫn đang viết
-- [ ] Mở màn hình tổng quan không làm view Thay đổi chậm hơn trước (20 repo đang mở)
+- [ ] Mở màn hình tổng quan không làm chế độ xem Thay đổi chậm hơn trước (20 repo đang mở)
 - [ ] Lịch sử trên thẻ: dải của giờ vừa qua khớp với nhật ký Hoạt động của agent đó; sau khi
       dời window tmux của nó (hoặc đổi tên phiên Zellij của nó từ Termote), dải vẫn là của nó
 - [ ] Một phiên Claude Code chạy 2-3 subagent nền: Lịch sử liệt kê chúng là `running` cho tới khi từng
@@ -522,7 +522,7 @@ orchestrator.
 - [ ] Agent của một việc đang ở hộp thoại xin quyền: việc đó chuyển sang **Đang chờ bạn**
 - [ ] **Sao chép mã** trong chi tiết của việc sao chép id của nó
 - [ ] `ask add --text 'Merge now?' --choice Yes --choice Later --job <id>` in ra `Q1`: nút tổng quan
-      hiện số câu hỏi (một chấm trên menu view của điện thoại), mục "Chờ bạn" của Kế hoạch và danh sách
+      hiện số câu hỏi (một chấm trên menu chế độ xem của điện thoại), mục "Chờ bạn" của Kế hoạch và danh sách
       chat của orchestrator liệt kê câu hỏi đó
 - [ ] Trả lời bằng một lựa chọn thì gõ `Answer to Q1 (choice 1): ...` vào ô nhập của orchestrator;
       nếu ô đó đang có bản nháp thì câu trả lời bị từ chối cho tới khi bản nháp được gửi hoặc xóa
@@ -600,7 +600,7 @@ orchestrator.
 
 ---
 
-## View Chat (Claude Code, Codex)
+## Chế độ xem Chat (Claude Code, Codex)
 
 Chạy trên tmux (Linux/macOS), psmux (Windows) và Herdr (đã chạy `herdr integration install claude`).
 
@@ -608,8 +608,8 @@ Chạy trên tmux (Linux/macOS), psmux (Windows) và Herdr (đã chạy `herdr i
 
 - [ ] Tab đang chạy `claude` có nút chuyển Terminal/Chat; tab không chạy thì không có
 - [ ] Thoát Claude Code thì nút chuyển ẩn đi và quay về terminal
-- [ ] Điện thoại: thanh tiêu đề hiện một nút view (icon của view hiện tại) thay cho các tab; nút này mở
-      menu các view, view hiện tại có dấu tích, và tên phiên vẫn giữ đủ chỗ
+- [ ] Điện thoại: thanh tiêu đề hiện một nút chế độ xem (icon của chế độ xem hiện tại) thay cho các tab; nút này mở
+      menu các chế độ xem, chế độ xem hiện tại có dấu tích, và tên phiên vẫn giữ đủ chỗ
 - [ ] Window tmux chia đôi: chat đi theo pane đang focus; đổi focus giữa chừng không bao giờ gửi
       tin nhắn vào pane shell
 
@@ -633,7 +633,7 @@ Chạy trên tmux (Linux/macOS), psmux (Windows) và Herdr (đã chạy `herdr i
 
 - [ ] Tin nhắn nhiều dòng (có chữ tiếng Việt) tới Claude Code nguyên văn, thành một lượt
 - [ ] Khi Claude Code đang làm, tin nhắn được xếp hàng (một bong bóng `Đang chờ` viền đứt ở cuối
-      view Chat, "Press up to edit queued messages" trong terminal) và Claude Code đọc nó khi
+      chế độ xem Chat, "Press up to edit queued messages" trong terminal) và Claude Code đọc nó khi
       sẵn sàng; bong bóng biến mất khi tin nhắn hiện trong cuộc hội thoại. Tin nhắn xếp hàng
       từ terminal hoặc `termote agents send` cũng hiện thành bong bóng
 - [ ] Đang có hộp thoại mở hoặc ô nhập đang có bản nháp: việc gửi bị từ chối với `input not ready`
@@ -678,7 +678,7 @@ Chạy trên tmux (Linux/macOS), psmux (Windows) và Herdr (đã chạy `herdr i
 - [ ] Bỏ qua một tab multiSelect bằng một bước thì tab đó vẫn chưa trả lời (Submit cảnh báo)
 - [ ] Câu hỏi có lựa chọn kèm bản xem trước hiện mỗi lựa chọn một nút (nhãn không có chữ
       xem trước, không có nút "Chat about this"); chạm thì chọn lựa chọn đó
-- [ ] Trên điện thoại, thẻ hộp thoại cao vẫn đứng yên (pane không co lại bên dưới view Chat)
+- [ ] Trên điện thoại, thẻ hộp thoại cao vẫn đứng yên (pane không co lại bên dưới chế độ xem Chat)
 - [ ] Hai thiết bị cùng trả lời một hộp thoại: chỉ một câu trả lời tới được pane
 - [ ] "Mở terminal" chuyển sang terminal; stream vẫn kết nối (không kết nối lại)
 
@@ -698,7 +698,7 @@ Trên psmux, tin nhắn Chat chạy được; tin nhắn dài có thể mất v�
 - [ ] Tin nhắn có chữ tiếng Việt tới Codex thành một lượt; tin nhắn trên 1000 ký tự cũng vậy
       (Codex hiện `[Pasted Content N chars]` trước khi Enter)
 - [ ] Khi Codex đang làm, tin nhắn được xếp hàng bằng Tab ("Queued follow-up inputs" dưới
-      lượt đó, một bong bóng `Đang chờ` viền đứt trong view Chat) và chạy sau lượt đó; khi ô soạn tin của Codex
+      lượt đó, một bong bóng `Đang chờ` viền đứt trong chế độ xem Chat) và chạy sau lượt đó; khi ô soạn tin của Codex
       đang có bản nháp, việc gửi bị từ chối (`Chưa gửi: ...`) và pane không nhận phím nào
 - [ ] `/` ở đầu tin nhắn liệt kê lệnh có sẵn của Codex (`/exit` đầu tiên, không có skill);
       `/model` được đánh dấu `sẽ mở trong Terminal` và chuyển sang terminal; `/exit` và `/logout`
@@ -706,39 +706,39 @@ Trên psmux, tin nhắn Chat chạy được; tin nhắn dài có thể mất v�
 - [ ] `$` ở đầu một từ, ở đầu tin nhắn hoặc sau chữ khác, liệt kê các
       skill trong `.codex/skills` (`project`), `~/.codex/skills` và `~/.agents/skills` (`user`)
       và các skill đi kèm Codex (`system`); chọn một mục thì chỉ thay đúng từ đó bằng `$name`
-- [ ] Tin nhắn `use $<skill> to ...` gửi từ view Chat chạy skill đó trong Codex
-- [ ] tmux và psmux: sau `/new` trong terminal và tin nhắn đầu tiên, view Chat hiện
+- [ ] Tin nhắn `use $<skill> to ...` gửi từ chế độ xem Chat chạy skill đó trong Codex
+- [ ] tmux và psmux: sau `/new` trong terminal và tin nhắn đầu tiên, chế độ xem Chat hiện
       cuộc hội thoại mới
-- [ ] tmux và psmux: khi view Chat đang mở, `/resume` một cuộc hội thoại cũ hơn thì cuộc hội thoại
+- [ ] tmux và psmux: khi chế độ xem Chat đang mở, `/resume` một cuộc hội thoại cũ hơn thì cuộc hội thoại
       đó hiện ngay, trước cả tin nhắn nào
-- [ ] Herdr: khi view Chat đang mở, `/resume` hiện cuộc hội thoại vừa tiếp tục trước cả tin nhắn nào
+- [ ] Herdr: khi chế độ xem Chat đang mở, `/resume` hiện cuộc hội thoại vừa tiếp tục trước cả tin nhắn nào
       (bản thân Herdr chỉ báo id của nó ở tin nhắn đầu tiên)
-- [ ] Khởi động lại server khi Codex đang giữ hai cuộc hội thoại: không có view Chat cho tới tin nhắn
+- [ ] Khởi động lại server khi Codex đang giữ hai cuộc hội thoại: không có chế độ xem Chat cho tới tin nhắn
       tiếp theo, rồi hiện cuộc hội thoại đang trên màn hình
 - [ ] tmux: hộp thoại phê duyệt (chạy lệnh, sửa file) hiện thành thẻ chỉ đọc với "Hãy
       trả lời hộp thoại này trong terminal."
 - [ ] Herdr: các nút trên thẻ phê duyệt chọn đúng lựa chọn, "Hủy (Esc)" gửi Escape
 - [ ] Các hộp thoại khác của Codex (bộ chọn model, ...) chỉ đọc trên cả hai backend
-- [ ] Windows: `codex` thường (daemon của nó là tiến trình con `codex.exe app-server`) không có view Chat;
-      `codex --no-daemon` có view Chat sau tin nhắn đầu tiên
-- [ ] Windows: Codex khởi động từ PowerShell chạy quyền quản trị không có view Chat; log chỉ có
+- [ ] Windows: `codex` thường (daemon của nó là tiến trình con `codex.exe app-server`) không có chế độ xem Chat;
+      `codex --no-daemon` có chế độ xem Chat sau tin nhắn đầu tiên
+- [ ] Windows: Codex khởi động từ PowerShell chạy quyền quản trị không có chế độ xem Chat; log chỉ có
       nhiều nhất một dòng "holds no single rollout"
 
 ### Khởi động agent (Herdr)
 
 Linux, Herdr 0.8.2 trở lên, `termote-dev serve --mux herdr` (hoặc `termote start --mux herdr`).
 
-- [ ] Pane đang rảnh có view Chat với ô soạn tin khởi động, chip agent của nó liệt kê "Claude Code",
+- [ ] Pane đang rảnh có chế độ xem Chat với ô soạn tin khởi động, chip agent của nó liệt kê "Claude Code",
       "Codex" và "OpenCode" (menu mở đè lên chip, agent đã chọn có dấu tích); pane
       đang chạy `vim` thì không có; psmux không có và `POST …/agent/start` trả 501
 - [ ] Claude Code: `claude` chạy, trạng thái đi từ `starting` → `ready`, cuộc hội thoại hiện ra; tin
       nhắn đầu tiên gõ trong ô soạn tin khởi động hiện ngay kèm dòng đang làm cho tới khi Herdr
       báo phiên (ghi lại mất bao lâu), rồi hiện trong cuộc hội thoại
-- [ ] Codex: tiến trình chạy dưới dạng `codex --no-daemon` với tin nhắn đầu tiên làm prompt; view
+- [ ] Codex: tiến trình chạy dưới dạng `codex --no-daemon` với tin nhắn đầu tiên làm prompt; chế độ xem
       Chat hiện cuộc hội thoại
 - [ ] Đang gõ dở `echo hi` rồi khởi động: chỉ agent chạy. Tương tự ở dấu nhắc `PS2` (`echo \`
       Enter) và bên trong `cat <<EOF`
-- [ ] Thư mục mới mà Claude Code hỏi có tin cậy thư mục không: view Chat vẫn giữ, thẻ tin cậy
+- [ ] Thư mục mới mà Claude Code hỏi có tin cậy thư mục không: chế độ xem Chat vẫn giữ, thẻ tin cậy
       trả lời câu hỏi đó, rồi tin nhắn đầu tiên tới Claude Code
 - [ ] `PATH` không có `codex`: `exited` trong vài giây, toast cảnh báo kèm Mở terminal;
       khởi động lại ngay thì báo Herdr vẫn đang giữ lần khởi động trước (409 `start_pending`, không gõ
@@ -748,14 +748,14 @@ Linux, Herdr 0.8.2 trở lên, `termote-dev serve --mux herdr` (hoặc `termote 
 - [ ] `curl` `{"kind":"bash"}` → 400 `invalid_kind`; `{"kind":"claude","args":["--help"],"name":"x"}`
       → agent khởi động mà bỏ qua chúng, `herdr agent list` hiện bí danh `termote-claude-…`
 - [ ] Giết một Claude Code đang làm (`C-c C-c`), khởi động cái mới: không có thông báo "Agent đã xong"
-- [ ] `/exit` trong một agent khi view Chat của nó đang mở: view vẫn ở Chat và lại có ô soạn tin
+- [ ] `/exit` trong một agent khi chế độ xem Chat của nó đang mở: vẫn ở chế độ xem Chat và lại có ô soạn tin
       khởi động (không còn quay về Terminal)
 
 Windows, Herdr 0.8.2 trở lên, shell của pane là pwsh, `termote start --mux herdr`.
 
-- [ ] Pane pwsh đang rảnh có view Chat với ô soạn tin khởi động; tin nhắn đầu tiên khởi động Claude
+- [ ] Pane pwsh đang rảnh có chế độ xem Chat với ô soạn tin khởi động; tin nhắn đầu tiên khởi động Claude
       Code mà không dùng nó làm prompt (409 `prompt_unsupported_shell`, gửi lại không kèm prompt), rồi Chat
-      gửi tin nhắn đó khi Claude Code sẵn sàng; lần khởi động tới `ready`, hoặc `blocked` ở hộp thoại tin cậy thư mục (trả lời trong view Chat)
+      gửi tin nhắn đó khi Claude Code sẵn sàng; lần khởi động tới `ready`, hoặc `blocked` ở hộp thoại tin cậy thư mục (trả lời trong chế độ xem Chat)
 - [ ] Đang chạy `ping -t 127.0.0.1`, `nvim` và một `cmd` lồng nhau, rồi
       `curl` POST → 409 `pane_busy` và chương trình vẫn chạy (không có Ctrl+C nào tới nó)
 - [ ] `Read-Host` đang chờ, hoặc chữ gõ dở, rồi khởi động: dấu nhắc được xóa và chỉ
@@ -769,18 +769,18 @@ Windows, Herdr 0.8.2 trở lên, shell của pane là pwsh, `termote start --mux
 Linux/macOS với tmux và với Zellij (`termote start --mux tmux|zellij`); Windows với hc
 (`termote start --mux hc`, shell của pane là pwsh).
 
-- [ ] Pane đang rảnh có view Chat với ô soạn tin khởi động, chip agent của nó liệt kê
-      "Claude Code", "Codex" (nơi Codex có view Chat) và "OpenCode"; pane đang chạy `vim`
+- [ ] Pane đang rảnh có chế độ xem Chat với ô soạn tin khởi động, chip agent của nó liệt kê
+      "Claude Code", "Codex" (nơi Codex có chế độ xem Chat) và "OpenCode"; pane đang chạy `vim`
       thì không có
 - [ ] Claude Code: tin nhắn đầu tiên gõ trong ô soạn tin hiện ngay kèm dòng đang làm; pane
       hiện `claude` được gõ ở dấu nhắc, đọc tin nhắn từ file prompt của nó (không bao giờ gõ
       chính nội dung tin nhắn), trạng thái đi từ `starting` → `ready`, và cuộc hội thoại hiện tin nhắn đó
 - [ ] Codex: `codex '--no-daemon'` được gõ với tin nhắn làm prompt và cuộc hội thoại của nó hiện ra.
-      OpenCode: `opencode '--session' 'ses_…'` được gõ và view Chat của nó hiện ra. Trên hc với pwsh,
-      prompt bị từ chối: Codex và OpenCode khởi động không kèm prompt và view Chat hiện
+      OpenCode: `opencode '--session' 'ses_…'` được gõ và chế độ xem Chat của nó hiện ra. Trên hc với pwsh,
+      prompt bị từ chối: Codex và OpenCode khởi động không kèm prompt và chế độ xem Chat hiện
       tin nhắn kèm nút Sao chép để gửi trong terminal
 - [ ] Đang gõ dở `echo hi` rồi khởi động: chỉ agent chạy (cả ở dấu nhắc `PS2`)
-- [ ] Thư mục mà Claude Code hỏi có tin cậy không: `blocked`, view Chat hiện thẻ tin cậy;
+- [ ] Thư mục mà Claude Code hỏi có tin cậy không: `blocked`, chế độ xem Chat hiện thẻ tin cậy;
       từ chối thì tin nhắn đầu tiên quay lại thành bản nháp trong ô soạn tin
 - [ ] `PATH` không có `claude`: `exited` khoảng 4 s sau khi khởi động, có toast cảnh báo; khởi động
       lại thì chạy ngay (ngoài Herdr không có `start_pending`)
@@ -794,22 +794,22 @@ Linux/macOS với tmux và với Zellij (`termote start --mux tmux|zellij`); Win
 
 Chạy trên tmux (Linux/macOS), psmux (Windows) và Herdr.
 
-- [ ] psmux: thanh tiêu đề trên máy tính có File và Thay đổi, menu view trên điện thoại cũng liệt kê hai mục này; cả hai
+- [ ] psmux: thanh tiêu đề trên máy tính có File và Thay đổi, menu chế độ xem trên điện thoại cũng liệt kê hai mục này; cả hai
       hiện repo của pane và đi theo `cd`, `Set-Location` và `pushd` trong pwsh 7, và `cd /d` trong
       cmd.exe, khi thư mục mới giữ nguyên được 2 s
 - [ ] psmux: hai phiên, mỗi phiên ở một repo khác (cả hai pane đều là `%1` ở đó): File của mỗi pane
-      hiện đúng repo của nó, khi cả hai view đang mở trên hai thiết bị
+      hiện đúng repo của nó, khi cả hai chế độ xem đang mở trên hai thiết bị
 - [ ] psmux: `cmd /c "cd /d C:\Windows && timeout 30"` chuyển thư mục gốc sang `C:\Windows` sau 2 s và
       quay lại khi lệnh kết thúc; Windows PowerShell 5.1 (`powershell.exe`) giữ thư mục lúc khởi động
-      sau `cd`, view không báo lỗi
+      sau `cd`, chế độ xem không báo lỗi
 - [ ] psmux: thư mục có `#`, `%`, dấu cách và ký tự tiếng Việt hoặc tiếng Nhật mở được; thư mục UNC
       (`Set-Location \\localhost\c$\Windows`) hiện "directory not available", và mở được
       khi `termote start --allow-path \\localhost\c$\Windows` biến nó thành một Place
 
 ### File
 
-- [ ] Máy tính: nút "File" và "Thay đổi" trên thanh tiêu đề mở view trong panel bên, bấm
-      lần nữa thì đóng; điện thoại: cả hai nằm trong menu view
+- [ ] Máy tính: nút "File" và "Thay đổi" trên thanh tiêu đề mở chế độ xem tương ứng trong panel bên, bấm
+      lần nữa thì đóng; điện thoại: cả hai nằm trong menu chế độ xem
 - [ ] Cây thư mục hiện thư mục gốc của pane (git toplevel của nó, nếu không có thì thư mục của pane); Làm mới đọc lại
 - [ ] File bị sửa bên ngoài Termote: Làm mới hiện nội dung mới trong tab đang xem, không nháy
       Đang tải; tab khác hiện nội dung mới khi được chọn; file đang sửa vẫn giữ bản nháp
@@ -894,7 +894,7 @@ Chạy trên tmux (Linux/macOS), psmux (Windows) và Herdr.
       thì hỏi "Bỏ thay đổi?"
 - [ ] Sửa, rồi đổi file trong terminal, rồi Lưu: "File trên server đã thay đổi từ lúc bạn mở";
       nội dung vẫn giữ; "Sao chép nội dung của tôi" sao chép nó, "Tải lại" hiện bản trên máy host
-- [ ] Chuyển view (hoặc đóng rồi mở lại panel) trong lúc sửa vẫn giữ nội dung
+- [ ] Chuyển chế độ xem (hoặc đóng rồi mở lại panel) trong lúc sửa vẫn giữ nội dung
 - [ ] Không có "Sửa" với symlink, file trộn nhiều kiểu xuống dòng, ảnh, file trên 1 MiB, hoặc
       file `chmod 444` (lưu vào đó: "Server không có quyền ghi file này")
 - [ ] `.env`: Sửa chỉ xuất hiện sau khi bấm "Hiện"; lưu được mà không bị hỏi lại
@@ -1059,7 +1059,7 @@ Chạy trên tmux (Linux/macOS), psmux (Windows) và Herdr.
 - [ ] Terminal luôn giữ ít nhất 360px cạnh panel
 - [ ] "Phóng to panel" che terminal; "Khôi phục cỡ panel" hoặc Escape đưa terminal trở lại
 - [ ] "Ẩn sidebar và hàng tab" ẩn luôn thanh bên, thanh tiêu đề và dải pane; bấm lần nữa thì chúng hiện lại và panel vẫn phóng to; Escape khôi phục tất cả và thanh bên vẫn đổi độ rộng được
-- [ ] Thu hẹp cửa sổ tới độ rộng điện thoại thì view đang mở chuyển sang vùng chính
+- [ ] Thu hẹp cửa sổ tới độ rộng điện thoại thì chế độ xem đang mở chuyển sang vùng chính
 
 ---
 

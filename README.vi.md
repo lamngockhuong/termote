@@ -47,20 +47,20 @@
 - **Chuyển phiên**: nhiều phiên tmux, tạo, sửa và xóa được
 - **Tab phiên**: thanh tab ngang để chuyển nhanh giữa các window
 - **Backend Herdr** (native hoặc trong container): điều khiển workspace của Herdr thay cho tmux, kèm huy hiệu trạng thái agent lập trình trên từng pane — xem [Cài đặt Native](https://termote.ohnice.app/vi/installation/native/)
-- **View Chat**: đọc và trả lời một pane đang chạy Claude Code, Codex (khởi động với `--no-daemon`) hoặc OpenCode 2 dưới dạng cuộc trò chuyện, có gợi ý slash command, nút trả lời hộp thoại, trích một đoạn trong chat vào câu trả lời và danh sách subagent đang chạy; chạm một lần là mở được hội thoại riêng của từng subagent — xem [Chat với agent](https://termote.ohnice.app/vi/usage/agent-chat/)
+- **Chế độ xem Chat**: đọc và trả lời một pane đang chạy Claude Code, Codex (khởi động với `--no-daemon`) hoặc OpenCode 2 dưới dạng cuộc trò chuyện, có gợi ý slash command, nút trả lời hộp thoại, trích một đoạn trong chat vào câu trả lời và danh sách subagent đang chạy; chạm một lần là mở được hội thoại riêng của từng subagent — xem [Chat với agent](https://termote.ohnice.app/vi/usage/agent-chat/)
 - **Lịch sử phiên**: liệt kê các phiên Claude Code, Codex và OpenCode đã chạy trong thư mục của pane, đọc lại một phiên, mở tiếp phiên đó trong tab mới hoặc fork một phiên đang chạy — xem [Tiếp tục phiên cũ](https://termote.ohnice.app/vi/usage/agent-chat/#tiếp-tục-phiên-cũ)
 - **Token và chi phí**: số token và chi phí ước tính của từng phiên agent, kèm tổng theo ngày — xem [Token và chi phí](https://termote.ohnice.app/vi/usage/overview/#token-và-chi-phí)
 - **File một phiên đã sửa**: các file mà một phiên agent đã sửa, liệt kê trong Thay đổi và trong lịch sử phiên; chạm vào file nào là mở diff của file đó — xem [View Changes](https://termote.ohnice.app/vi/usage/changes/#file-mà-một-session-đã-sửa)
-- **View File và Thay đổi**: duyệt thư mục của pane và các thay đổi git trong đó, có xem trước Markdown, trên mọi backend kể cả psmux trên Windows — xem [View Files](https://termote.ohnice.app/vi/usage/files/)
+- **Chế độ xem File và Thay đổi**: duyệt thư mục của pane và các thay đổi git trong đó, có xem trước Markdown, trên mọi backend kể cả psmux trên Windows — xem [View Files](https://termote.ohnice.app/vi/usage/files/)
 - **Hàng đợi tin nhắn và link file trong Chat**: xếp hàng một tin nhắn trong lúc agent còn đang làm; chạm vào đường dẫn file mà agent đã viết để mở file đó trong File, đúng dòng
 - **Review và stage**: comment trên từng dòng trong Thay đổi và File rồi gửi bản review cho agent; stage, bỏ stage hoặc hủy một thay đổi theo từng file hay từng hunk
 - **Xem trước và sửa trong File**: xem PDF, .xlsx, .docx ở chế độ chỉ đọc; mở và lưu file Shift-JIS, EUC-JP, UTF-16; sửa Markdown ngay cạnh bản xem trước cập nhật trực tiếp
 - **Mở trong Windows** (WSL): khi server chạy trong WSL, sao chép đường dẫn Windows của một file, hoặc mở file hay thư mục bằng chương trình tương ứng của Windows
 - **Place**: đưa một thư mục nằm ngoài pane vào File bằng `termote start --allow-path <dir>` — xem [Places](https://termote.ohnice.app/vi/usage/files/#places)
-- **Tác vụ**: chạy script trong `package.json` và target trong Makefile của pane, gửi lần chạy lỗi cho agent — xem [Task](https://termote.ohnice.app/vi/usage/tasks/)
+- **Task**: chạy script trong `package.json` và target trong Makefile của pane, gửi lần chạy lỗi cho agent — xem [Task](https://termote.ohnice.app/vi/usage/tasks/)
 - **Worktree**: mở một git worktree thành một group riêng, từ nhánh mới hoặc nhánh có sẵn (Herdr, tmux, Zellij, herdr-core, psmux) — xem [Worktree](https://termote.ohnice.app/vi/usage/sessions/#worktree)
 - **Cửa sổ riêng** (desktop): mở một file, diff, tab, pane hoặc trang Tổng quan trong cửa sổ riêng
-- **Đính kèm ảnh**: gửi ảnh từ điện thoại vào terminal hoặc vào tin nhắn trong view Chat để agent đọc ảnh qua đường dẫn; ảnh đã dán vào Claude Code, Codex hay OpenCode mở lại được từ view Chat
+- **Đính kèm ảnh**: gửi ảnh từ điện thoại vào terminal hoặc vào tin nhắn trong chế độ xem Chat để agent đọc ảnh qua đường dẫn; ảnh đã dán vào Claude Code, Codex hay OpenCode mở lại được từ chế độ xem Chat
 - **Backend Zellij** (Linux, macOS hoặc trong container): điều khiển các phiên, tab và pane Zellij của bạn thay cho tmux (Zellij 0.45.0 trở lên), chọn bằng `--mux zellij` — xem [Cài đặt Native](https://termote.ohnice.app/vi/installation/native/)
 - **Backend herdr-core** (native, mọi hệ điều hành): hiện đúng các space, tab và pane mà ứng dụng herdr đang hiện, với Termote là thêm một client của herdr-core (`hc` 0.1.16 trở lên), chọn bằng `--mux hc` — xem [Backend herdr-core](https://termote.ohnice.app/vi/installation/native/#backend-herdr-core)
 - **Máy**: theo dõi và điều khiển agent trên các máy khác của bạn từ một Termote, qua SSH bằng một khóa chỉ dùng được để vào Termote ở máy đó (`termote machine add <alias>`) — xem [Máy](https://termote.ohnice.app/vi/usage/machines/)
@@ -315,7 +315,7 @@ Server native chạy dưới dạng service cấp người dùng: systemd user u
 
 ### Tùy chọn của `start`
 
-| Flag                              | Mô tả                                                                                                             |
+| Cờ                                | Mô tả                                                                                                             |
 | --------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | `--port <port>`                   | Port (mặc định: 7680, Windows: 7690)                                                                              |
 | `--lan[=false]`                   | Lắng nghe trên mọi interface (mặc định: chỉ localhost)                                                            |
