@@ -9,16 +9,16 @@ head:
 import { Aside } from "@astrojs/starlight/components";
 
 Trang này nói Termote bảo vệ được gì, không chặn được gì, và cần làm gì khi mất một thiết bị. Cách ghép
-thiết bị nằm ở trang [Ghép thiết bị](/vi/usage/devices/).
+cặp thiết bị nằm ở trang [Ghép thiết bị](/vi/usage/devices/).
 
 ## Termote là một shell từ xa, theo thiết kế
 
 Ai đăng nhập với toàn quyền thì có mọi quyền của tài khoản hệ điều hành đang chạy server: chạy lệnh, đọc và
 sửa file, đọc mật khẩu đã lưu (`termote show-password`), đổi cấu hình (`termote start --no-auth`) và ghép
-thêm thiết bị, từ giao diện hoặc bằng cách gõ `termote pair` trong terminal. Thiết bị ghép từ terminal
-hiện là **Ghép bằng mật khẩu, vẫn giữ khi một trình duyệt đăng xuất**, giống thiết bị ghép bằng mật khẩu qua CLI. Thiết bị ghép từ một trình
-duyệt đăng nhập bằng mật khẩu hiện là **Ghép từ một trình duyệt đã đăng nhập** (`termote devices`: `a signed-in browser (<id>)`
-).
+cặp thêm thiết bị, từ giao diện hoặc bằng cách gõ `termote pair` trong terminal. Thiết bị ghép cặp từ
+terminal hiện là "Ghép bằng mật khẩu; không bị thu hồi khi trình duyệt đăng xuất", giống thiết bị ghép cặp
+bằng mật khẩu qua CLI. Thiết bị ghép cặp từ một trình duyệt đăng nhập bằng mật khẩu hiện là "Ghép từ một
+trình duyệt đã đăng nhập" (`termote devices`: `a signed-in browser (<id>)`).
 
 Không có cài đặt nào hạ một client toàn quyền xuống thấp hơn. Ranh giới thật là tài khoản hệ điều hành: muốn
 giới hạn những gì Termote chạm tới, hãy chạy nó dưới một tài khoản khác có ít quyền hơn.
@@ -28,218 +28,224 @@ giới hạn những gì Termote chạm tới, hãy chạy nó dưới một tà
 | Đăng nhập bằng             | Được làm                                                                                                                                         |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Mật khẩu                   | Mọi thứ (toàn quyền).                                                                                                                            |
-| Thiết bị toàn quyền        | Mọi thứ mật khẩu làm được, trừ hai việc: ghép thêm thiết bị toàn quyền (nó chỉ ghép được thiết bị chỉ xem) và đăng xuất một trình duyệt dùng mật khẩu (nó chỉ xem được danh sách). |
-| Thiết bị chỉ xem           | Xem terminal, đọc Chat và Files/Changes trong một git repository (không phải thư mục home, chỉ những file git đang theo dõi). Không gõ được, không sửa được gì, nhưng đọc được mọi thứ đã in ra trong terminal; Chat chỉ hiện phần văn bản của hội thoại, không có lần gọi tool hay output của lệnh nào. |
+| Thiết bị toàn quyền        | Mọi thứ mật khẩu làm được, trừ hai việc: ghép cặp thiết bị toàn quyền khác (nó chỉ ghép cặp được thiết bị chỉ xem) và đăng xuất một trình duyệt đăng nhập bằng mật khẩu (nó chỉ xem được danh sách). |
+| Thiết bị chỉ xem           | Xem terminal, đọc chế độ xem Chat và File/Thay đổi trong một repo git (không phải thư mục home, chỉ những file git đang theo dõi). Không gõ được, không sửa được gì, nhưng đọc được mọi thứ đã in ra trong terminal; chế độ xem Chat của nó chỉ hiện phần văn bản của cuộc trò chuyện, không có lần gọi công cụ hay output của lệnh nào. |
 | Bất kỳ ai, với `--no-auth` | Mọi thứ, chỉ cần tới được cổng.                                                                                                                  |
 
 ## Server chặn những gì
 
 - Server chỉ lắng nghe trên `127.0.0.1`, trừ khi chạy với `--lan`.
-- Trên Linux và Windows (native), server kiểm tra mọi kết nối xuất phát từ chính máy này: mọi địa chỉ nội bộ
-  như `127.0.0.1`, `::1`, hoặc địa chỉ LAN của máy khi có `--lan`. Kết nối bị đóng trước khi server đọc byte đầu
-  tiên, trừ khi tiến trình ở đầu bên kia chạy dưới tài khoản của server, root/SYSTEM, hoặc một tài khoản có tên
-  trong `--allow-local-user` (một proxy đứng trước Termote). Không tìm được chủ của kết nối, hoặc kết nối không còn
-  ở trạng thái thiết lập, cũng bị từ chối. Tính năng này bật sẵn; các lần từ chối để lại dòng audit
-  `local-user-refused` (mỗi tài khoản tối đa một dòng trong 10 giây).
-- CLI nói chuyện với server native qua một socket chỉ tài khoản của nó mở được (Unix socket `0600` trong thư
-  mục `0700`, hoặc named pipe có ACL chỉ ghi tài khoản đó và SYSTEM), sau khi đã kiểm tra đầu server chạy dưới
-  chính tài khoản đó hoặc root/SYSTEM (trên Windows: pipe thuộc sở hữu của tài khoản đó hoặc SYSTEM). Qua đường này CLI không gửi mật khẩu; `termote status` ghi `Via: socket`.
-  Khi không có socket (container, server bản cũ), CLI quay về TCP cùng mật khẩu, trừ server native trên
-  Windows: mật khẩu chỉ đi qua pipe của nó.
-- Settings > Signed-in browsers và `termote signins` liệt kê các trình duyệt đăng nhập bằng mật khẩu (trang
-  đăng nhập, Basic auth, link từ CLI); có thể đăng xuất từng trình duyệt, hoặc mọi trình duyệt trừ trình duyệt
-  đang dùng. Đăng xuất một trình duyệt thì đóng luôn các terminal nó đang mở, kể cả terminal đang mở dở, bỏ các
-  mã ghép nó đã tạo, và thu hồi các thiết bị nó đã ghép (cùng các thiết bị mà chúng đã ghép). Log out trên
-  chính trình duyệt đó chỉ bỏ mã ghép. Thiết bị toàn quyền xem được danh sách nhưng không đăng xuất được ai.
-- `termote url --open` (và Herdr panel) mở ứng dụng đã đăng nhập sẵn: CLI xin server một token dùng một lần
-  (30 giây), ghi nó vào một trang HTML chỉ tài khoản đó đọc được (`0600` trong thư mục `0700`; trên Windows là ACL chỉ cho chủ file), rồi mở trang đó; trang tự gửi
-  token đi. Token không bao giờ nằm trong dòng lệnh, URL, đầu ra của lệnh hay lịch sử trình duyệt; chỉ client đăng nhập trực tiếp bằng
-  mật khẩu (Basic auth, như CLI) hoặc qua socket cục bộ mới xin được token, cookie phiên hay thiết bị thì không.
-- Mọi response, kể cả lỗi từ chối tên máy lạ, đều có thêm `Cross-Origin-Opener-Policy`,
-  `Cross-Origin-Resource-Policy` và một `Permissions-Policy` tắt `camera`, `microphone`, `geolocation` cùng các
-  tính năng thiết bị khác mà ứng dụng không dùng.
+- Trên Linux và Windows (native), kết nối xuất phát từ chính máy này (mọi địa chỉ loopback, hoặc địa chỉ
+  LAN của máy khi có `--lan`) bị đóng trước khi server đọc byte đầu tiên, trừ khi tiến trình ở đầu bên kia
+  chạy dưới tài khoản hệ điều hành của server, root/SYSTEM, hoặc một tài khoản có tên trong
+  `--allow-local-user` (một reverse proxy). Kết nối không tìm được chủ, hoặc không còn ở trạng thái đã
+  thiết lập, cũng bị từ chối. Tính năng này bật sẵn; các lần từ chối để lại dòng audit `local-user-refused`
+  (mỗi tài khoản tối đa một dòng trong 10 giây).
+- CLI tới server native qua một socket mà chỉ tài khoản của nó mở được (Unix socket `0600` trong thư mục
+  `0700`, hoặc named pipe có ACL chỉ ghi tài khoản đó và SYSTEM), sau khi đã kiểm tra đầu server chạy dưới
+  chính tài khoản đó hoặc root/SYSTEM (trên Windows: pipe thuộc sở hữu của tài khoản đó hoặc SYSTEM). Qua
+  đường này CLI không gửi mật khẩu; `termote status` ghi `Via: socket`. Khi không có socket (container,
+  server bản cũ), CLI quay về TCP cùng mật khẩu, trừ với server native trên Windows: mật khẩu chỉ đi qua
+  pipe của nó.
+- Cài đặt > Trình duyệt đã đăng nhập và `termote signins` liệt kê các trình duyệt đăng nhập bằng mật khẩu
+  (trang đăng nhập, Basic auth, link từ CLI); bạn đăng xuất được từng trình duyệt, hoặc mọi trình duyệt
+  trừ trình duyệt đang dùng. Đăng xuất một trình duyệt sẽ đóng các terminal nó đang mở, kể cả terminal
+  đang mở dở, bỏ các mã ghép cặp nó đã tạo, và thu hồi các thiết bị nó đã ghép cặp (cùng các thiết bị mà
+  những thiết bị đó đã ghép cặp). Tự đăng xuất trên một trình duyệt thì chỉ bỏ các mã của nó. Thiết bị
+  toàn quyền xem được danh sách nhưng không đăng xuất được ai.
+- `termote url --open` (và panel Herdr) mở ứng dụng đã đăng nhập sẵn: CLI xin server một token dùng một
+  lần (30 giây), ghi nó vào một trang HTML chỉ tài khoản đó đọc được (`0600` trong thư mục `0700`; trên
+  Windows là ACL chỉ cho chủ file), rồi mở trang đó; trang tự gửi token đi. Token không bao giờ nằm trong
+  dòng lệnh, URL, output hay lịch sử; chỉ client đăng nhập trực tiếp bằng mật khẩu (Basic auth, như CLI)
+  hoặc qua socket cục bộ mới xin được token, cookie phiên hay thiết bị thì không bao giờ.
+- Mọi response, kể cả lời từ chối một tên máy lạ, đều có thêm `Cross-Origin-Opener-Policy`,
+  `Cross-Origin-Resource-Policy` và một `Permissions-Policy` tắt camera, micro, vị trí cùng các tính năng
+  thiết bị khác mà ứng dụng không bao giờ dùng.
 - Request ghi tên máy lạ bị từ chối; thao tác ghi và stream terminal phải đến từ chính trang Termote, và
-  stream cần một token chỉ dùng một lần.
-- Đăng nhập sai và mã ghép sai bị giới hạn tần suất.
+  stream cần một token dùng một lần.
+- Đăng nhập sai và mã ghép cặp sai bị giới hạn tần suất.
 - Thiết bị chỉ xem bị server từ chối mọi thao tác ghi, chứ không chỉ bị ẩn nút trong giao diện.
-- Với Zellij (`--mux zellij`), phím bạn gõ và tin nhắn Chat chỉ tới pane qua terminal của một client Zellij
-  của Termote, không bao giờ qua tham số tiến trình, nơi người dùng cục bộ khác đọc được. Thiết bị chỉ
-  xem theo dõi pane Zellij qua `zellij subscribe`, vốn không gõ được.
-- herdr-core (`--mux hc`) không có đăng nhập riêng, nên Termote chỉ chạy nó ở chế độ native, không bao giờ
-  trong container, và `--no-auth` phải kèm `--allow-hc-no-auth`. Termote chỉ dùng một danh sách cố định các
-  lời gọi tới phần lõi, chỉ trên terminal của máy này mà ứng dụng herdr đang hiện. Nó không bao giờ sửa bố cục
-  của ứng dụng, và chỉ ghi đúng một nhãn, nhãn đánh dấu đã xem agent. Thiết bị chỉ xem theo dõi qua một
-  observer, mà phần lõi không cho gõ cũng không cho đổi khổ.
+- Với Zellij (`--mux zellij`), phím bạn gõ và tin nhắn Chat chỉ tới pane qua terminal của một client
+  Zellij của Termote, không bao giờ qua tham số tiến trình, thứ mà người dùng cục bộ khác đọc được. Thiết
+  bị chỉ xem theo dõi pane Zellij qua `zellij subscribe`, vốn không gõ được.
+- Với herdr-core (`--mux hc`), vốn không có đăng nhập riêng, Termote chỉ chạy native, không bao giờ trong
+  container, và `--no-auth` phải kèm `--allow-hc-no-auth`. Termote chỉ gọi một danh sách cố định các
+  method của core, trên những terminal của máy này mà ứng dụng herdr đang hiện, không bao giờ đổi bố cục
+  của ứng dụng, và chỉ ghi nhãn đánh dấu một agent đã được xem. Thiết bị chỉ xem theo dõi qua một
+  observer, mà core không cho gõ cũng không cho đổi kích thước.
 - Content-Security-Policy ngăn trang tải hay chạy code từ nơi khác.
-- Thiết bị đã ghép có thể có hạn dùng (mặc định 30 ngày khi ghép): quá hạn, thiết bị bị từ chối và các
-  terminal đang mở của nó bị đóng. Thiết bị do một thiết bị có hạn ghép ra không bao giờ sống lâu hơn nó.
-- Thu hồi một thiết bị thì thu hồi luôn mọi thiết bị nó đã ghép. Đăng xuất trên một thiết bị chỉ thu hồi
-  chính thiết bị đó.
-- Chỉ mật khẩu (đăng nhập bằng mật khẩu, hoặc `termote pair` trên server) mới ghép được thiết bị toàn
+- Thiết bị đã ghép cặp có thể có hạn dùng (mặc định 30 ngày khi ghép cặp): quá hạn, thiết bị bị từ chối và
+  các terminal đang mở của nó bị đóng. Thiết bị do một thiết bị có hạn ghép cặp không bao giờ dùng được lâu
+  hơn thiết bị đó.
+- Thu hồi một thiết bị thì thu hồi luôn mọi thiết bị nó đã ghép cặp. Đăng xuất trên một thiết bị chỉ thu
+  hồi chính thiết bị đó.
+- Chỉ mật khẩu (đăng nhập bằng mật khẩu, hoặc `termote pair` trên server) mới ghép cặp được thiết bị toàn
   quyền.
-- Ghép thiết bị, thu hồi thiết bị hay phiên đăng nhập, thiết bị tới hạn, đăng nhập bằng trang đăng nhập hoặc
-  bằng link từ CLI, và kết nối cục bộ bị từ chối đều để lại một dòng `audit:` trong log server.
+- Ghép cặp, thu hồi một thiết bị hay một phiên đăng nhập, thiết bị tới hạn, đăng nhập bằng trang đăng nhập
+  hoặc bằng link từ CLI, và kết nối cục bộ bị từ chối đều để lại một dòng `audit:` trong log server.
 
 ## Những gì không chặn được
 
-- **Thiết bị toàn quyền bị dùng có chủ đích.** Nó có shell: đọc được mật khẩu, ghép thiết bị từ terminal,
-  sửa file danh sách thiết bị hoặc tắt đăng nhập. Các giới hạn ở trên chặn nhầm lẫn và thao tác bấm trong
-  giao diện, không chặn được người cố ý.
-- **Bí mật đã in ra terminal.** Thiết bị chỉ xem đọc được mọi thứ agent hay một lệnh đã in trong
-  terminal. Chat của nó chỉ hiện lời của hội thoại, không có lần gọi tool nào và không có output của
-  lệnh, nhưng vẫn có những gì agent viết trong câu trả lời, và thẻ hộp thoại đang mở, hiện đúng những
-  gì terminal hiện. Một máy (Machine) chạy Termote bản cũ vẫn cho nó thấy kết quả tool của máy đó.
-- **Dịch vụ khác cùng tên máy.** Cookie không gắn với cổng: mọi dịch vụ dưới tên máy đó đều nhận cookie của
-  Termote. Hãy cho Termote một tên máy riêng.
-- **Chương trình khác của cùng tài khoản hệ điều hành.** Chúng đọc được đúng những file Termote đọc.
-- **Lệnh setup của worktree.** Lệnh chạy chính mã của branch với quyền của bạn, không có sandbox
-  (script cài đặt chạy theo `pnpm install`), kể cả với branch bạn chỉ đang review. File bí mật mà setup
-  chép vào worktree thì mọi agent làm việc ở đó đều đọc được, và thư mục được symlink cho phép chúng
-  sửa checkout chính. Chỉ PWA sửa được cấu hình setup, nhưng một chương trình chạy dưới tài khoản của
-  bạn vẫn sửa thẳng được file cấu hình trong thư mục state của Termote.
-- **Network namespace khác trên cùng máy, khi dùng `--lan`.** Bước kiểm kết nối từ chính máy này chỉ biết
-  các địa chỉ của network namespace của server. Một process ở namespace khác có địa chỉ riêng trên mạng
-  bridge (chẳng hạn container LXC dùng `lxc-user-nic`) bị coi như một máy khác trong LAN và chỉ phải qua
-  mật khẩu. Podman rootless kết nối từ namespace của máy chủ nên vẫn bị kiểm.
-- **HTTP không mã hoá.** Không có HTTPS (Tailscale, Cloudflare Tunnel, hoặc proxy có chứng chỉ) thì mật
-  khẩu và cookie đi qua mạng ở dạng đọc được.
-- **Dòng audit không phải bằng chứng.** `termote logs clean`, hay bất kỳ thiết bị toàn quyền nào, xoá được
-  chúng. Sau proxy (`tailscale serve`), địa chỉ ghi trong đó là của proxy, tức một địa chỉ nội bộ như `127.0.0.1`.
-- **Tiện ích mở rộng của trình duyệt.** Tiện ích được phép chạy trên trang thì đọc được trang và gõ vào đó thay
-  bạn. Termote không phân biệt được thao tác của nó với của bạn.
-- **Công cụ chuyển tiếp cổng.** VS Code Remote và Dev Tunnels, `ngrok` hay Cloudflare Tunnel chuyển tiếp cổng
-  từ một tiến trình của chính tài khoản bạn: ai tới được địa chỉ mà công cụ đó mở ra là tới được Termote, chỉ còn mật khẩu chặn.
-  Với [`--cloudflare`](/vi/installation/cloudflare/) (hoặc `--proxy-client-header` cho ngrok), số lần đăng nhập
-  sai được đếm theo từng client, nên một người lạ đoán sai không khoá được mọi người khác. Nhưng chỉ Cloudflare Access
-  (hoặc phần đăng nhập riêng của đường hầm) mới giữ người lạ khỏi trang đăng nhập. Termote cảnh báo khi một
-  hostname Cloudflare trả lời mà không có Access đứng trước.
+- **Thiết bị toàn quyền bị dùng có chủ đích.** Nó có shell: đọc được mật khẩu, ghép cặp thiết bị từ
+  terminal, sửa file danh sách thiết bị hoặc tắt đăng nhập. Các giới hạn ở trên chặn nhầm lẫn và thao tác
+  bấm trong giao diện, không chặn được người cố ý.
+- **Bí mật đã in ra terminal.** Thiết bị chỉ xem đọc được mọi thứ agent hay một lệnh đã in trong terminal.
+  Chế độ xem Chat của nó chỉ hiện lời của cuộc trò chuyện, không có lần gọi công cụ nào và không có output
+  của lệnh, nhưng vẫn có những gì agent viết trong câu trả lời, và thẻ của hộp thoại đang mở, vốn hiện đúng
+  những gì terminal hiện. Một máy chạy Termote bản cũ vẫn cho nó thấy kết quả công cụ của máy đó.
+- **Dịch vụ khác cùng tên máy.** Cookie không gắn với cổng: mọi dịch vụ dưới tên máy đó đều nhận cookie
+  của Termote. Hãy cho Termote một tên máy riêng.
+- **Chương trình khác của cùng tài khoản hệ điều hành.** Mọi thứ khác chạy dưới tài khoản đó đều đọc được
+  đúng những file Termote đọc.
+- **Lệnh setup của worktree.** Các lệnh này chạy chính code của nhánh với quyền của bạn, không có sandbox
+  (script cài đặt chạy theo `pnpm install`), kể cả với nhánh bạn chỉ đang review. File bí mật mà setup chép
+  vào worktree thì mọi agent làm việc ở đó đều đọc được, và thư mục được symlink cho phép chúng sửa bản
+  checkout chính. Chỉ PWA đổi được cấu hình setup, nhưng một chương trình chạy dưới tài khoản của bạn vẫn
+  sửa thẳng được file của nó trong thư mục trạng thái của Termote.
+- **Network namespace khác trên cùng máy, khi dùng `--lan`.** Bước kiểm tra kết nối từ chính máy này chỉ
+  biết các địa chỉ của network namespace của server. Một tiến trình ở namespace khác có địa chỉ riêng trên
+  mạng bridge (chẳng hạn container LXC dùng `lxc-user-nic`) bị coi như một máy khác trong LAN và chỉ phải
+  qua mật khẩu. Podman rootless kết nối từ namespace của máy host nên vẫn bị kiểm tra.
+- **HTTP thường.** Không có HTTPS (Tailscale, Cloudflare Tunnel, hoặc proxy có chứng chỉ) thì mật khẩu
+  và cookie đi qua mạng ở dạng không mã hóa.
+- **Dòng audit không phải bằng chứng.** `termote logs clean`, hay bất kỳ thiết bị toàn quyền nào, xóa
+  được chúng. Sau proxy (`tailscale serve`), địa chỉ ghi trong đó là của proxy, tức loopback.
+- **Tiện ích mở rộng của trình duyệt.** Tiện ích được phép chạy trên trang thì đọc được trang và gõ vào đó
+  thay bạn. Termote không phân biệt được thao tác của nó với của bạn.
+- **Công cụ chuyển tiếp cổng.** VS Code Remote và Dev Tunnels, ngrok hay Cloudflare Tunnel chuyển tiếp
+  cổng từ một tiến trình của chính tài khoản bạn: ai tới được đường hầm là tới được Termote, chỉ còn mật
+  khẩu chặn. [`--cloudflare`](/vi/installation/cloudflare/) (hoặc `--proxy-client-header` cho ngrok) khiến
+  số lần đăng nhập sai được đếm theo từng client, nên một người lạ đoán sai không khóa được mọi người khác,
+  nhưng chỉ Cloudflare Access (hoặc phần đăng nhập riêng của đường hầm) mới giữ người lạ khỏi trang đăng
+  nhập. Termote cảnh báo khi một hostname Cloudflare trả lời mà không có Access.
 - **Proxy chạy dưới root hoặc SYSTEM.** `tailscale serve`, `docker-proxy` và các proxy chạy dưới root khác
-  được tin (root vốn đọc được cấu hình đã lưu), nên mọi tài khoản trên máy đều đi qua chúng được. Trên Windows,
-  một dịch vụ đang chạy mà tài khoản chạy server mở được tiến trình nhưng không đọc được token cũng vậy: chỉ
-  tiến trình do Service Control Manager chạy, không phải tiến trình nó khởi động tiếp (proxy chạy dưới NSSM
-  hay WinSW bị từ chối) và không phải dịch vụ theo từng người dùng. Các dịch vụ tải URL cho bất kỳ ai yêu cầu,
-  như BITS và WebClient (WebDAV), nằm trong số đó: mọi tài khoản trên máy đều gửi được request qua chúng.
-  `tailscale serve` thì không: tài khoản thường không mở được tiến trình `tailscaled`, nên kết nối của nó bị từ chối.
+  được tin (root vốn đọc được cấu hình đã lưu), nên mọi tài khoản trên máy đều đi qua chúng được. Trên
+  Windows, điều này cũng đúng với một dịch vụ đang chạy mà tài khoản của server mở được tiến trình nhưng
+  không đọc được token của nó: tiến trình do Service Control Manager chạy, không phải tiến trình nó khởi
+  động tiếp (proxy chạy dưới NSSM hay WinSW bị từ chối) và không phải dịch vụ theo từng người dùng. Các
+  dịch vụ tải URL cho bất kỳ ai yêu cầu, như BITS và WebClient (WebDAV), nằm trong số đó: mọi tài khoản
+  trên máy đều gửi được request qua chúng. `tailscale serve` thì không: tài khoản thường không mở được tiến
+  trình `tailscaled`, nên kết nối của nó bị từ chối.
 - **Socket trên Windows thuộc tiến trình nào.** Trên Windows, chủ của một kết nối loopback, và tiến trình
-  đang listen trên cổng của container trước khi CLI gửi mật khẩu, được đọc từ PID mà bảng TCP của hệ
-  thống ghi, rồi so với thời điểm tiến trình đó khởi động. Microsoft không ghi rõ PID đó là của tiến trình
-  nào khi socket được chuyển từ tiến trình này sang tiến trình khác trước khi bind, nên chưa chứng minh
-  được socket như vậy bị chặn. CLI của server native không bao giờ gửi mật khẩu qua TCP (chỉ qua pipe),
-  nhưng token dùng một lần của link đăng nhập, CLI lấy qua pipe, vẫn tới server qua TCP từ trình duyệt:
-  CLI kiểm tra tiến trình đang listen trên cổng bằng chính PID đó trước khi xin token. Khi server đang
-  listen, Windows không cho tài khoản khác bind cổng của nó trên
-  cùng địa chỉ, hay trên mọi địa chỉ khi dùng `--lan`; phần còn lại là 30 giây token còn hiệu lực,
-  trong đó server phải dừng và một tiến trình của user khác chiếm cổng.
-- **`--no-auth` trên Windows.** Với `--no-auth` ở server native, phép kiểm tra chủ của kết nối loopback ở trên là thứ duy
-  nhất chặn giữa server và một user khác đăng nhập cùng máy. Nếu một kết nối vượt qua được nó, user đó có
-  shell dưới tài khoản của bạn. Hãy giữ mật khẩu trên máy Windows mà người khác cũng đăng nhập.
-- **Đồng hồ hệ thống trên Windows.** Phép kiểm tra đó so hai lần đọc giờ hệ thống: chỉnh giờ lùi (cần
-  quyền quản trị hoặc dịch vụ đồng bộ giờ) đúng lúc có thể khiến nó cho qua.
-- **WSL 2.** Mọi tài khoản Windows đều tới được server chạy trong WSL 2: chế độ NAT đi qua một tiến trình chuyển tiếp
-  chạy dưới root, chế độ `mirrored` đi qua địa chỉ nội bộ dùng chung mà WSL không thấy được đầu client, và loại kết nối này được
-  cho qua.
-- **macOS.** Server không kiểm tra kết nối là của tài khoản nào (mỗi kết nối phải chạy `lsof`): tài khoản
-  khác trên máy macOS chỉ còn bị mật khẩu chặn.
+  đang lắng nghe trên cổng của container trước khi CLI gửi mật khẩu cho nó, được đọc từ PID mà bảng TCP
+  của hệ thống ghi, rồi đối chiếu với thời điểm tiến trình đó khởi động. Microsoft không ghi rõ PID đó là
+  của tiến trình nào khi socket được chuyển từ tiến trình này sang tiến trình khác trước khi bind, nên chưa
+  chứng minh được socket như vậy bị bắt. CLI của server native không bao giờ gửi mật khẩu qua TCP (chỉ qua
+  pipe), nhưng token dùng một lần của link đăng nhập, mà CLI lấy qua pipe, vẫn tới server qua TCP từ trình
+  duyệt: CLI kiểm tra tiến trình đang lắng nghe trên cổng bằng chính PID đó trước khi xin token. Khi server
+  đang lắng nghe, Windows không cho tài khoản khác bind cổng của nó trên cùng địa chỉ, hay trên mọi địa chỉ
+  khi dùng `--lan`; phần còn lại là 30 giây hiệu lực của token, trong đó server phải dừng và một tiến trình
+  của tài khoản khác chiếm lấy cổng.
+- **`--no-auth` trên Windows.** Với `--no-auth` ở server native, phép kiểm tra chủ của kết nối loopback ở
+  trên là thứ duy nhất đứng giữa server và một người khác đăng nhập cùng máy. Nếu một kết nối lọt qua, người
+  đó có shell dưới tài khoản của bạn. Hãy giữ mật khẩu trên máy Windows mà người khác cũng đăng nhập.
+- **Đồng hồ hệ thống trên Windows.** Phép kiểm tra đó so hai lần đọc giờ hệ thống: chỉnh giờ lùi lại (một
+  quản trị viên hoặc dịch vụ đồng bộ giờ) đúng lúc có thể khiến nó cho qua.
+- **WSL 2.** Mọi tài khoản Windows đều tới được server chạy trong WSL 2: ở chế độ NAT thì qua một tiến trình
+  chuyển tiếp chạy dưới root, ở chế độ mirrored thì qua một kết nối loopback mà WSL không thấy được đầu
+  client, và loại kết nối này được cho qua.
+- **macOS.** Server không kiểm tra kết nối là của tài khoản nào (việc đó cần chạy `lsof` cho từng kết nối):
+  tài khoản khác trên máy Mac chỉ còn bị mật khẩu chặn.
 - **Tài khoản cục bộ khác làm chậm server.** Việc tra xem kết nối thuộc tài khoản nào đọc bảng socket của
-  máy một lần cho mọi kết nối đang chờ, nên dồn dập kết nối từ tài khoản khác không nhân công việc đó lên.
-  Nó vẫn làm chậm được server bằng cách khác (vét port, CPU); Termote không hứa chặn mọi kiểu từ chối dịch
-  vụ cục bộ.
-- **Container và `termote serve` cấu hình bằng biến môi trường.** Cả hai không kiểm tra tài khoản cục bộ của
-  kết nối, và container không có socket cho CLI.
+  máy một lần cho mọi kết nối đang chờ, nên dồn dập kết nối từ tài khoản khác không làm công việc đó tăng
+  lên theo. Tài khoản đó vẫn làm chậm được server bằng cách khác (dùng hết cổng, CPU); Termote không hứa
+  chặn được tấn công từ chối dịch vụ cục bộ.
+- **Container và `termote serve` cấu hình bằng biến môi trường.** Cả hai không kiểm tra tài khoản cục bộ
+  của kết nối, và container không có socket cho CLI.
 - **Phiên đăng nhập chỉ nằm trong bộ nhớ.** Khởi động lại server là đăng xuất mọi trình duyệt (thiết bị vẫn
-  giữ nguyên).
-- **Đăng xuất chỉ cắt cookie, không đổi mật khẩu.** Client gửi mật khẩu kèm mọi request (Basic auth) được đăng
-  nhập lại ngay; muốn chặn nó thì phải đổi mật khẩu.
-- **Những gì ứng dụng giữ trên thiết bị.** Để đóng ứng dụng mà không mất gì, ứng dụng giữ trong kho lưu
-  trữ của trình duyệt các file đang mở ở Files và Changes cùng phần chữ chưa lưu của file đang sửa, không
-  bao giờ giữ file đã hiện dưới dạng nhạy cảm. Log out và Clear cache & reload xoá hết, ở mọi tab (cả chữ chưa lưu). Thiết bị bị thu hồi từ nơi khác,
-  hoặc đã hết phiên, vẫn còn giữ chúng cho tới khi ứng dụng được mở lại trên đó hoặc sau 14 ngày: file
-  không bị đánh dấu nhạy cảm vẫn có thể chứa bí mật.
-- **Hai server dùng chung thư mục trạng thái** (dịch vụ và một `termote serve` chạy tay). Thu hồi ở server
-  này không đóng terminal đang mở ở server kia; server kia từ chối thiết bị từ request kế tiếp. Mọi lần ghi
-  danh sách thiết bị đều lấy khóa trước, nên server này không làm sống lại thiết bị server kia đã thu hồi
-  (một bản cũ chạy song song thì không lấy khóa).
+  được giữ ghép cặp).
+- **Đăng xuất chỉ cắt cookie, không đổi mật khẩu.** Client gửi mật khẩu kèm mọi request (Basic auth) được
+  đăng nhập lại ngay; muốn chặn nó thì phải đổi mật khẩu.
+- **Những gì ứng dụng giữ trên thiết bị.** Để đóng ứng dụng mà không mất gì, ứng dụng giữ trong bộ nhớ của
+  trình duyệt các file đang mở ở chế độ xem File và Thay đổi cùng phần chữ chưa lưu của file đang sửa, không
+  bao giờ giữ file đã hiện dưới dạng nhạy cảm. **Đăng xuất** và **Xóa cache và tải lại** xóa hết, ở mọi tab
+  (cả chữ chưa lưu). Thiết bị bị thu hồi từ nơi khác, hoặc đã hết phiên, vẫn còn giữ chúng cho tới khi ứng
+  dụng được mở lại trên đó hoặc sau 14 ngày: file không bị đánh dấu nhạy cảm vẫn có thể chứa bí mật.
+- **Hai server dùng chung thư mục trạng thái** (dịch vụ và một `termote serve` chạy bằng tay). Thu hồi ở
+  server này không đóng terminal đang mở ở server kia; server kia từ chối thiết bị từ request kế tiếp. Mọi
+  lần ghi danh sách thiết bị đã ghép cặp đều lấy khóa trước, nên không server nào làm sống lại thiết bị mà
+  server kia đã thu hồi (một bản cũ chạy song song thì không lấy khóa).
 
-## Files và Changes
+## File và Thay đổi
 
-Những gì view [Files](/vi/usage/files/) và [Changes](/vi/usage/changes/) không bao giờ hiện, và cách chúng chạy git.
+Những gì chế độ xem [File](/vi/usage/files/) và [Thay đổi](/vi/usage/changes/) không bao giờ hiện, và cách
+chúng chạy git.
 
 ### File có thể chứa bí mật
 
-File có tên thường dùng để chứa bí mật được đánh dấu bằng ổ khoá và chữ `Sensitive`: ví dụ
-`.env`, `.env.*`, `*.env` và `.envrc`, khoá riêng (`*.pem`, `*.key`, `*.jks`, `id_rsa*`,
-`id_ed25519*`), `.netrc`, `.npmrc`, `.pgpass`, `.my.cnf`, `.vault-token`, `.git-credentials`,
-`credentials*`, `auth.json`, `secrets.*`, `.dev.vars`, state và biến của Terraform (`*.tfstate`,
-`*.tfvars`) và
-mọi thứ trong `.ssh`, `.gnupg`, `.aws`, `.kube`, `.docker`, `.config/gh` hoặc `.config/gcloud`.
-Link trỏ tới một file như vậy cũng tính, file đổi tên từ hoặc thành một file như vậy cũng tính.
+File có tên thường mang bí mật được liệt kê kèm ổ khóa và chữ `Nhạy cảm`: ví dụ `.env`, `.env.*`,
+`*.env` và `.envrc`, khóa riêng (`*.pem`, `*.key`, `*.jks`, `id_rsa*`, `id_ed25519*`), `.netrc`,
+`.npmrc`, `.pgpass`, `.my.cnf`, `.vault-token`, `.git-credentials`, `credentials*`, `auth.json`,
+`secrets.*`, `.dev.vars`, state và biến của Terraform (`*.tfstate`, `*.tfvars`) và mọi thứ trong
+`.ssh`, `.gnupg`, `.aws`, `.kube`, `.docker`, `.config/gh` hoặc `.config/gcloud`. Link trỏ tới một file
+như vậy cũng tính, việc đổi tên từ hoặc thành một file như vậy cũng tính.
 
-Khi mở, Termote hỏi trước `This file may contain secrets. Show its contents?`, cả với file lẫn
-diff của nó. Câu trả lời không được nhớ: lần sau mở lại, Termote lại hỏi. Server tự kiểm tra lại:
-chưa xác nhận thì server không gửi chút nội dung nào.
+Khi mở một file như vậy, Termote hỏi trước `File này có thể chứa bí mật. Hiện nội dung?`, cả với file lẫn
+diff của nó. Câu trả lời không được nhớ: lần sau, Termote lại hỏi. Server tự kiểm tra điều này: chưa xác
+nhận thì server không gửi chút nội dung nào.
 
 <Aside type="caution">
-  Ổ khoá chỉ là cảnh báo dựa theo tên, không phải bảo đảm. Bí mật nằm trong một file có tên bình
-  thường (`prod-creds.yaml`) vẫn hiện mà không hỏi. Ai đăng nhập được Termote đều đọc được mọi file
-  trong thư mục của pane.
+  Ổ khóa chỉ là cảnh báo dựa theo tên, không phải bảo đảm. Bí mật nằm trong một file có tên bình thường
+  (`prod-creds.yaml`) vẫn hiện mà không hỏi. Ai đăng nhập được Termote đều đọc được mọi file trong thư mục
+  của pane.
 </Aside>
 
 ### Không bao giờ hiện
 
-Một số đường dẫn không bao giờ được trả về (hay được lưu, tạo file trong đó, xoá, hay tìm theo
+Một số đường dẫn không bao giờ được trả về (cũng không được lưu, tạo file trong đó, xóa, hay tìm thấy theo
 tên), kể cả khi đã xác nhận:
 
 - Thư mục cấu hình và trạng thái của chính Termote (mật khẩu đã lưu, log) và thùng rác của nó
 - `/proc`, `/sys` và `/dev` (biến môi trường của tiến trình và thiết bị)
-- Thư mục `.git` của repo, thư mục này cũng không hiện trong Files
+- Thư mục `.git` của repo, thư mục này cũng không hiện trong chế độ xem File
 
-Server kiểm mọi đường dẫn so với gốc: `..`, đường dẫn tuyệt đối và link dẫn ra ngoài gốc đều bị từ
-chối, trừ link vào worktree khác của cùng repo. Nội dung ở đó chỉ đọc được, không bao giờ gửi cho
-thiết bị chỉ xem, và vẫn bị từ chối khi nằm trong `.git` hay một trong các thư mục ở trên.
+Server kiểm tra mọi đường dẫn so với gốc: `..`, đường dẫn tuyệt đối và link dẫn ra ngoài gốc đều bị từ
+chối, trừ link vào worktree khác của cùng repo. Link đó chỉ đọc được, không bao giờ được gửi cho thiết bị
+chỉ xem, và vẫn bị từ chối khi nằm trong `.git` hay một trong các thư mục ở trên.
 
 ### Termote chạy git ra sao
 
-Termote tự chạy `git status` và `git diff` để lấy dữ liệu cho Changes, `git rev-parse`, `git log` và
-`git diff-tree` để đọc commit cuối (chỉ `HEAD`, không bao giờ là commit do trình duyệt chỉ định),
-`git blame` cho cột blame (tính từ `HEAD`, nhận đúng nội dung đang hiện qua đầu vào), và
-`git cat-file` để đọc bản trước và bản sau của ảnh. Stage và Unstage là các lệnh duy nhất có ghi, và chúng chỉ ghi index
-(`git add`, `git restore --staged`, `git reset`, `git apply --cached`); bản vá của một hunk do Termote tự dựng,
-không bao giờ lấy từ trình duyệt. Cấu hình riêng của một repo
-không thể khiến Termote chạy chương trình nào: với các lệnh này, Termote tắt bộ theo dõi hệ thống
-file, filter driver, công cụ diff bên ngoài và bước chuyển đổi văn bản, đồng thời bỏ qua repo con.
-Mỗi lúc chạy tối đa hai lệnh git, mỗi lệnh giới hạn 10 giây (lệnh ghi index thì 30 giây).
+Termote tự chạy `git status` và `git diff` để lấy dữ liệu cho chế độ xem Thay đổi, `git rev-parse`,
+`git log` và `git diff-tree` để đọc commit cuối (chỉ `HEAD`, không bao giờ là commit do trình duyệt chỉ
+định), `git blame` cho cột blame (tính từ `HEAD`, nhận đúng văn bản đang hiện qua đầu vào), và
+`git cat-file` để đọc bản trước và bản sau của ảnh. Stage và Bỏ stage là các lệnh duy nhất có ghi, và
+chúng chỉ ghi index (`git add`, `git restore --staged`, `git reset`, `git apply --cached`); bản vá của
+một hunk do Termote tự dựng, không bao giờ lấy từ trình duyệt. Cấu hình riêng của một repo không thể
+khiến Termote chạy chương trình nào: với các lệnh này, Termote tắt bộ theo dõi hệ thống file, filter
+driver, công cụ diff bên ngoài và bước chuyển đổi văn bản, đồng thời bỏ qua submodule. Mỗi lúc chạy tối
+đa hai lệnh git, mỗi lệnh giới hạn 10 giây (lệnh ghi index thì 30 giây).
 
 ## Khuyến nghị
 
-- Dùng Termote trong một profile trình duyệt không có extension. Cài PWA không tránh được chúng: trên
-  Chrome và Edge bản desktop, extension của profile đã cài PWA vẫn chạy trong cửa sổ của nó.
-- Proxy đứng trước Termote mà chạy dưới tài khoản khác cần `termote start --allow-local-user <name>`; trước đó kết nối của nó
-  bị từ chối và log ghi rõ điều này.
-- Thỉnh thoảng xem Settings > Signed-in browsers (hoặc `termote signins`).
+- Dùng Termote trong một profile trình duyệt không có tiện ích mở rộng. Cài PWA không tránh được chúng:
+  trên Chrome và Edge bản máy tính, tiện ích của profile đã cài PWA vẫn chạy trong cửa sổ của nó.
+- Reverse proxy chạy dưới một tài khoản hệ điều hành khác cần `termote start --allow-local-user <name>`;
+  trước đó, kết nối của nó bị từ chối và log ghi rõ điều này.
+- Thỉnh thoảng xem Cài đặt > Trình duyệt đã đăng nhập (hoặc `termote signins`).
 - Dùng HTTPS: `termote start --tailscale <host>` (xem [Tailscale](/vi/installation/tailscale/)), hoặc
   proxy có chứng chỉ.
 - Cho Termote một tên máy không dịch vụ nào khác dùng.
-- Ghép thiết bị ở chế độ chỉ xem, trừ khi nó cần gõ.
-- Giữ hạn mặc định 30 ngày; chỉ chọn Never cho máy của chính bạn.
+- Ghép cặp thiết bị ở chế độ chỉ xem, trừ khi nó cần gõ.
+- Giữ hạn mặc định 30 ngày; chỉ chọn Không hết hạn cho máy của chính bạn.
 - Thỉnh thoảng xem `termote devices` và thu hồi những thiết bị không còn dùng.
 - Đọc các dòng `audit:` bằng `termote logs` (native) hoặc `termote container logs` (container).
 
 ## Khi mất một thiết bị
 
-- **Trình duyệt đăng nhập bằng mật khẩu:** đăng xuất nó trong Settings > Signed-in browsers, hoặc chạy
-  `termote signins` rồi `termote signins revoke <id>`. Làm vậy sẽ thu hồi luôn mọi thiết bị nó đã ghép. Nếu
-  trình duyệt không còn trong danh sách (server đã khởi động lại, nó đã log out), hãy tìm id của nó trong
-  `termote devices` (`a signed-in browser (<id>)`) hoặc Settings > Devices: `termote signins revoke <id>`
-  vẫn thu hồi các thiết bị đó; nếu có cái toàn quyền, hãy kiểm tra những gì nó có thể để lại như bên dưới.
-  Thiết bị do một trình duyệt ghép trước 2.0.1 hiện là ghép bằng mật khẩu, và đăng xuất trình duyệt đó
-  không thu hồi nó: hãy thu hồi bằng tay trong Settings > Devices hoặc bằng `termote devices revoke`.
-  Nếu bản thân mật khẩu có thể đã lộ (trình duyệt đó lưu nó
-  cho Basic auth, hoặc nó được ghi ra đâu đó), hãy chạy `termote start --fresh`.
-- **Chữ chưa lưu của file.** Thiết bị toàn quyền giữ trong kho lưu trữ của trình duyệt các file đang mở và
-  phần chữ chưa lưu của chúng (không bao giờ giữ file đã hiện dưới dạng nhạy cảm), tới 14 ngày sau lần sửa
-  cuối. Thu hồi thiết bị không xoá chúng: nếu lấy lại được thiết bị, hãy mở ứng dụng trên đó rồi Log out,
-  hoặc xoá dữ liệu của trang trong trình duyệt.
-- **Chỉ xem:** thu hồi nó trong Settings > Devices hoặc bằng `termote devices revoke <id>`.
+- **Trình duyệt đăng nhập bằng mật khẩu:** đăng xuất nó trong Cài đặt > Trình duyệt đã đăng nhập, hoặc
+  chạy `termote signins` rồi `termote signins revoke <id>`. Làm vậy cũng thu hồi mọi thiết bị nó đã ghép
+  cặp. Nếu trình duyệt không còn trong danh sách (server đã khởi động lại, nó đã đăng xuất), hãy tìm id
+  của nó trong `termote devices` (`a signed-in browser (<id>)`) hoặc Cài đặt > Thiết bị, và
+  `termote signins revoke <id>` vẫn thu hồi các thiết bị đó; nếu có thiết bị toàn quyền, hãy kiểm tra
+  những gì nó có thể để lại, như bên dưới. Thiết bị do một trình duyệt ghép cặp trước 2.0.1 thì hiện là
+  ghép bằng mật khẩu, và đăng xuất trình duyệt đó không thu hồi nó: hãy thu hồi bằng tay trong Cài đặt >
+  Thiết bị hoặc bằng `termote devices revoke`. Nếu bản thân mật khẩu có thể đã bị biết (trình duyệt đó lưu
+  nó cho Basic auth, hoặc nó được ghi ra đâu đó), hãy chạy `termote start --fresh` thay vào đó.
+- **Chữ chưa lưu của file.** Thiết bị toàn quyền giữ trong bộ nhớ của trình duyệt các file đang mở và phần
+  chữ chưa lưu của chúng (không bao giờ giữ file đã hiện dưới dạng nhạy cảm), tới 14 ngày sau lần sửa
+  cuối. Thu hồi thiết bị không xóa chúng: nếu lấy lại được thiết bị, hãy mở ứng dụng trên đó rồi bấm
+  **Đăng xuất**, hoặc xóa dữ liệu của trang trong trình duyệt.
+- **Chỉ xem:** thu hồi nó trong Cài đặt > Thiết bị hoặc bằng `termote devices revoke <id>`.
 - **Toàn quyền:** thu hồi nó, rồi chạy `termote start --fresh`: lệnh này đặt mật khẩu mới, đăng xuất mọi
   thiết bị và mọi phiên. Thiết bị toàn quyền từng có shell, nên hãy kiểm tra cả những gì nó có thể để lại:
   `~/.ssh/authorized_keys`, `crontab -l`, các unit dịch vụ và script đăng nhập của tài khoản bạn.
