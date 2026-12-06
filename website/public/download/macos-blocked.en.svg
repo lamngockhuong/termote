@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="320" viewBox="0 0 560 320" role="img" aria-label="macOS says “Termote” Not Opened, with the buttons Move to Trash and Done; Done is marked">
+  <rect width="560" height="320" rx="14" fill="#eef1f5"/>
+  <rect x="140" y="22" width="280" height="236" rx="14" fill="#ffffff" stroke="#c9ced6"/>
+  <rect x="254" y="38" width="52" height="52" rx="12" fill="#1f2933"/>
+  <text x="280" y="72" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="20" font-weight="700" fill="#5eead4" text-anchor="middle">&gt;_</text>
+  <circle cx="302" cy="86" r="11" fill="#f6c343" stroke="#ffffff" stroke-width="2"/>
+  <text x="302" y="91" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="15" font-weight="700" fill="#1f2933" text-anchor="middle">!</text>
+  <text x="280" y="116" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="15" font-weight="700" fill="#1f2933" text-anchor="middle">“Termote” Not Opened</text>
+  <text x="280" y="140" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="12" fill="#4a5361" text-anchor="middle">Apple could not verify “Termote” is free</text>
+  <text x="280" y="156" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="12" fill="#4a5361" text-anchor="middle">of malware that may harm your Mac or</text>
+  <text x="280" y="172" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="12" fill="#4a5361" text-anchor="middle">compromise your privacy.</text>
+  <rect x="160" y="190" width="240" height="26" rx="7" fill="#e4e7eb"/>
+  <text x="280" y="208" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="13" fill="#1f2933" text-anchor="middle">Move to Trash</text>
+  <rect x="160" y="222" width="240" height="26" rx="7" fill="#0a84ff"/>
+  <text x="280" y="240" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">Done</text>
+  <rect x="155" y="217" width="250" height="36" rx="10" fill="none" stroke="#e8590c" stroke-width="3"/>
+  <path d="M372 234 l0 22 l6 -6 l5 11 l4 -2 l-5 -11 l8 0 z" fill="#111" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/>
+  <text x="280" y="302" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="17" font-weight="600" fill="#1f2933" text-anchor="middle">The first time: click Done</text>
+</svg>

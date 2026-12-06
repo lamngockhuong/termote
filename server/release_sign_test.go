@@ -358,6 +358,38 @@ func TestReleaseSignerMatchesInstallers(t *testing.T) {
 	}
 }
 
+// The download page shows how to check checksums.txt by hand, with the key
+// written out (website/src/download-commands.mjs): it must be the one
+// install.sh pins, as an allowed-signers line and as PEM.
+func TestDownloadPageReleaseKeyMatchesInstaller(t *testing.T) {
+	sh, err := os.ReadFile(filepath.Join("..", "scripts", "install.sh"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	page, err := os.ReadFile(filepath.Join("..", "website", "src", "download-commands.mjs"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, rest, _ := strings.Cut(string(sh), "\nRELEASE_SIGNER='")
+	signer, _, _ := strings.Cut(rest, "'")
+	_, rest, _ = strings.Cut(string(sh), "-----BEGIN PUBLIC KEY-----\n")
+	pemBody, _, _ := strings.Cut(rest, "\n")
+	if signer == "" || pemBody == "" {
+		t.Fatalf("install.sh holds no release key: signer %q, PEM %q", signer, pemBody)
+	}
+	for _, want := range []string{"'" + signer + "'", "'" + pemBody + "'"} {
+		if !strings.Contains(string(page), want) {
+			t.Errorf("download-commands.mjs does not hold %s, the key install.sh pins", want)
+		}
+	}
+	// every key line of the page is that key
+	for _, line := range strings.Split(string(page), "\n") {
+		if strings.Contains(line, "ssh-ed25519 ") && !strings.Contains(line, "'"+signer+"'") {
+			t.Errorf("download-commands.mjs has another key: %s", line)
+		}
+	}
+}
+
 func mustDecode(t *testing.T, b64 string) []byte {
 	t.Helper()
 	b, err := base64.StdEncoding.DecodeString(b64)

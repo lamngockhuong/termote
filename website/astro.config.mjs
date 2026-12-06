@@ -9,7 +9,7 @@ import starlightVersions from "starlight-versions";
 import { ARCHIVED, MOVED } from "./src/archived.mjs";
 import { desktopDownloads, parseDesktopReleases } from "./src/desktop-release.mjs";
 
-// Page views and three events (src/scripts/track-events.js), counted by
+// Page views and four events (src/scripts/track-events.js), counted by
 // GoatCounter: no cookie, nothing personal, never on localhost. Not in the
 // demo (/demo/), which is the PWA's own page. The script is pinned by its
 // hash: a new version of count.js is a change here.

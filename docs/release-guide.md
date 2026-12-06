@@ -269,8 +269,15 @@ The deploy also builds the tag's PWA in its demo mode (`pnpm --filter termote bu
 code under `pwa/src/demo/`) and publishes it at `https://termote.ohnice.app/demo/`: the real
 app with no server, answering its own requests from fixtures. A PWA that fails to build
 therefore blocks the docs deploy too. The site counts page views and the `demo-open`,
-`install-copy` and `github-click` events with GoatCounter (site `termote`, no cookies; never on
-localhost nor inside `/demo/`).
+`install-copy`, `desktop-download` and `github-click` events with GoatCounter (site `termote`, no
+cookies; never on localhost nor inside `/demo/`).
+
+The download page (`/download/`) links the desktop app of the tag's release. Before anything else runs,
+the deploy reads the latest 30 releases and passes the build, per stable release up to the tag, which of
+the 14 desktop files it has; the page takes each file from the newest of them that has it and shows its
+version when that is an older one. The tag's own release must have none, the 6 portable files or all 14
+(what `release.yml` publishes), or the deploy stops. A pull request's build links every file of the
+version in `server/cli_version.go`.
 
 ## Maintaining 0.x
 
