@@ -69,8 +69,8 @@ Hai tùy chọn `--tailscale` và `--no-tailscale` cũng dùng được với `t
 
 <Aside type="tip">
   Tailscale là cách được khuyến nghị để công khai Termote an toàn qua internet (xem
-  [mô hình bảo mật](/vi/usage/security/#khuyến-nghị)). Muốn điện thoại đăng nhập mà không phải gõ mật khẩu thì
-  [ghép nó](/vi/usage/devices/) bằng mã dùng một lần.
+  [mô hình bảo mật](/vi/usage/security/#khuyến-nghị)). Muốn đăng nhập trên điện thoại mà không phải gõ mật khẩu, hãy
+  [ghép cặp điện thoại](/vi/usage/devices/) bằng mã dùng một lần.
 </Aside>
 
 ## Cách hoạt động
@@ -79,7 +79,7 @@ Hai tùy chọn `--tailscale` và `--no-tailscale` cũng dùng được với `t
 Tailnet device → Tailscale (HTTPS) → 127.0.0.1:7680 → Termote (terminal stream + API)
 ```
 
-- **Native:** `termote serve` của dịch vụ áp dụng
+- **Native:** `termote serve` của dịch vụ đặt ánh xạ
   `tailscale serve --bg --https=<port> http://127.0.0.1:<port>` mỗi khi nó khởi động, lúc bật máy, khi restart
   và sau khi cập nhật, nên ánh xạ luôn khớp với cấu hình đã lưu. Khi dừng, nó gỡ ánh xạ đi. Nhờ vậy, trong lúc
   server không chạy (bạn đã đăng xuất, hoặc đã dừng nó), tên Tailscale không dẫn tới đâu cả, thay vì dẫn tới một
@@ -99,18 +99,18 @@ Tailscale lo phần:
 - Xác thực (Tailscale ACL)
 - Vượt NAT
 
-## Treo khi dùng dữ liệu di động
+## Bị treo khi dùng dữ liệu di động
 
-Termote chạy bình thường trên Wi-Fi, nhưng khi dùng 4G thì header đứng ở **Loading...** với 0 phiên, hoặc
-terminal trắng trơn, trong khi Chat view có thể vẫn tải được. PWA hiện một thông báo rằng mạng có vẻ đang làm
-rơi các phản hồi lớn.
+Termote chạy bình thường trên Wi-Fi, nhưng khi dùng dữ liệu di động thì header đứng ở **Loading...** với 0 phiên, hoặc
+terminal trắng trơn, trong khi Chat view có thể vẫn tải được. PWA hiện một thông báo rằng mạng có vẻ làm rớt
+các phản hồi lớn.
 
 Đường IPv6 của một số nhà mạng chỉ chở được gói tối đa 1280 byte. Bên trong đường hầm, Tailscale dùng gói 1280
-byte, và WireGuard bọc thêm 80 byte khi đi qua IPv6, nên một gói đầy cỡ nặng 1360 byte trên mạng nhà mạng và bị
+byte, và WireGuard bọc thêm 80 byte khi đi qua IPv6, nên một gói cỡ tối đa thành 1360 byte trên mạng của nhà mạng và bị
 bỏ đi mà không có lỗi nào báo về. Phản hồi nhỏ (health, một lần đọc chat ngắn) vẫn qua được; danh sách phiên,
 màn hình terminal hay ảnh tải lên thì không bao giờ tới nơi.
 
-Kiểm tra từ server khi điện thoại đang dùng 4G (`100.x.y.z` là địa chỉ Tailscale của điện thoại, có trong
+Kiểm tra từ server khi điện thoại đang dùng dữ liệu di động (`100.x.y.z` là địa chỉ Tailscale của điện thoại, có trong
 `tailscale status`):
 
 ```bash
@@ -127,7 +127,7 @@ ip link show tailscale0   # mtu 1200
 ```
 
 `tailscale serve` xử lý kết nối TCP của điện thoại ngay trong `tailscaled`, nên khi MTU ở đó nhỏ lại thì cả hai
-chiều đều vừa, kể cả tải ảnh lên; Termote không cần thay đổi gì.
+chiều đều lọt, kể cả khi tải lên; Termote không cần thay đổi gì.
 
 <Aside type="caution">
   Khi MTU dưới 1280, Linux gỡ địa chỉ IPv6 khỏi `tailscale0`: máy này khi đó chỉ còn truy cập được qua địa chỉ

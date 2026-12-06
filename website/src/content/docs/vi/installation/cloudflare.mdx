@@ -74,7 +74,7 @@ làm được.
 - Hiện `https://term.example.com` trong `termote url`, `termote panel` (kèm mã QR) và `termote status` (các
   trường `cloudflare` và `urls.cloudflare` của `status --json`).
 - Đếm số lần đăng nhập sai theo từng client, dựa vào header `CF-Connecting-IP` do đường hầm đặt. Năm lần sai mật
-  khẩu chỉ khoá client đã gõ sai. Mọi lần thử đi qua proxy vẫn chung một giới hạn 30 lần mỗi phút, nên một
+  khẩu chỉ khóa client đã gõ sai. Mọi lần thử đi qua proxy vẫn chung một giới hạn 30 lần mỗi phút, nên một
   chương trình trên máy bạn tự đặt header cũng không đoán nhanh hơn được theo cách đó; nhiều địa chỉ cùng đoán
   thì vẫn lấp đầy giới hạn đó và chặn mọi người đăng nhập qua proxy trong một phút. Khi chạy native, đăng nhập ngay trên
   máy, không qua proxy, có giới hạn 30 lần riêng. Có Access đứng trước thì người lạ không tới được bước này.
@@ -82,7 +82,7 @@ làm được.
   mở `panel` (trường `cloudflareAccess` của `status --json`: `on`, `off` hoặc `unknown`). `unknown` thường có
   nghĩa là `cloudflared` chưa chạy.
 
-Tuỳ chọn này được lưu lại; `--no-cloudflare` xoá nó. Không dùng được cùng `--no-auth`.
+Tùy chọn này được lưu lại; `--no-cloudflare` xóa nó. Không dùng được cùng `--no-auth`.
 
 ## Container
 
@@ -94,7 +94,7 @@ Chạy `cloudflared` trên máy host, trỏ tới `http://127.0.0.1:<port>`, và
 
 Trên Linux và Windows, server từ chối kết nối từ các tài khoản khác trên cùng máy. `cloudflared` cài thành
 service thì chạy dưới root (SYSTEM trên Windows), và tài khoản này được chấp nhận. Nếu bạn chạy nó dưới một tài
-khoản khác, hãy cho phép tài khoản đó: `termote start --allow-local-user <tên>`.
+khoản khác, hãy cho phép tài khoản đó: `termote start --allow-local-user <name>`.
 
 ## Các loại đường hầm khác
 
