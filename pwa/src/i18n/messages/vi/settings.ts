@@ -19,7 +19,7 @@ export default {
   'settings.group.updates': 'Cập nhật',
   'settings.group.server': 'Termote trên máy này',
   'settings.server.intro':
-    'Termote mà ứng dụng này kết nối tới. Dừng và Khởi động lại sẽ hỏi trước: mọi thiết bị đang kết nối sẽ mất terminal trong giây lát.',
+    'Termote mà ứng dụng này đang kết nối. Ứng dụng sẽ hỏi trước khi Dừng hoặc Khởi động lại, vì mọi thiết bị đang kết nối sẽ mất terminal trong giây lát.',
   'settings.server.running': 'Đang chạy · v{version} · {backend}',
   'settings.server.notRunning': 'Chưa chạy',
   'settings.server.unknown':
@@ -31,27 +31,27 @@ export default {
   'settings.server.restart': 'Khởi động lại',
   'settings.server.working': 'Đang thực hiện…',
   'settings.server.busy':
-    'Termote này đang có một thay đổi khác. Hãy thử lại khi nó xong.',
+    'Termote này đang thực hiện một thay đổi khác. Hãy thử lại khi thay đổi đó xong.',
   'settings.server.failed': 'Không thực hiện được: {message}',
   'settings.server.failedPlain': 'Không thực hiện được.',
   'settings.server.done.start': 'Termote đã khởi động.',
   'settings.server.done.stop': 'Termote đã dừng.',
   'settings.server.done.restart': 'Termote đã khởi động lại.',
   'settings.options.intro':
-    'Các tùy chọn mà Termote này đang dùng. Các thay đổi được áp dụng cùng lúc, chỉ khởi động lại một lần; nếu Termote không chạy lại được, ứng dụng khôi phục tùy chọn cũ.',
+    'Các tùy chọn mà Termote này đang dùng. Mọi thay đổi được áp dụng cùng lúc, chỉ cần khởi động lại một lần; nếu Termote không chạy lại được, ứng dụng sẽ khôi phục tùy chọn cũ.',
   'settings.options.access': 'Truy cập',
   'settings.options.port': 'Cổng',
   'settings.options.web': 'Truy cập web (một cổng TCP)',
   'settings.options.lan': 'Truy cập được từ mạng của bạn (LAN)',
   'settings.options.tailscale': 'Tên Tailscale',
   'settings.options.tailscaleHint':
-    'Công bố qua HTTPS của Tailscale, ví dụ box.tailnet.ts.net; để trống thì ngừng.',
+    'Mở qua HTTPS của Tailscale, ví dụ box.tailnet.ts.net; để trống để ngừng.',
   'settings.options.cloudflare': 'Tên miền của Cloudflare Tunnel',
   'settings.options.cloudflareHint':
-    'Tên công khai của tunnel bạn chạy, ví dụ term.example.com; để trống thì bỏ.',
+    'Tên công khai của tunnel bạn chạy, ví dụ term.example.com; để trống để bỏ.',
   'settings.options.proxyHeader': 'Header chứa địa chỉ client',
   'settings.options.proxyHeaderHint':
-    'Chỉ dùng khi đứng sau proxy có đặt header này, ví dụ X-Forwarded-For; để trống thì thôi đọc.',
+    'Chỉ dùng khi đứng sau proxy có đặt header này, ví dụ X-Forwarded-For; để trống để không đọc header nào.',
   'settings.options.noAuth': 'Tắt đăng nhập',
   'settings.options.noAuthWarn':
     'Ai vào được cổng này đều điều khiển terminal của bạn mà không cần mật khẩu.',
@@ -74,7 +74,7 @@ export default {
   'settings.options.apply': 'Áp dụng và khởi động lại',
   'settings.options.pending_one': '{count} thay đổi chưa áp dụng',
   'settings.options.pending_other': '{count} thay đổi chưa áp dụng',
-  'settings.options.revert': 'Khôi phục: {label}',
+  'settings.options.revert': 'Hoàn tác: {label}',
   'settings.options.webHeld':
     'Hãy tắt LAN, Tailscale, Cloudflare và header chứa địa chỉ client trước.',
   'settings.options.webOff':
@@ -101,13 +101,13 @@ export default {
     'Chọn một địa chỉ mà thiết bị kia vào được, rồi quét mã QR để ghép. Ứng dụng sẽ hỏi trước khi tạo mã hoặc hiện mật khẩu.',
   'settings.phone.notRunning': 'Termote chưa chạy: hãy khởi động nó trước.',
   'settings.phone.noAddress':
-    'Chưa thiết bị nào khác vào được Termote này: nó chỉ nhận kết nối từ chính máy tính này. Hãy công bố nó qua Tailscale, hoặc Cloudflare Tunnel, trong mục Termote trên máy này.',
+    'Chưa thiết bị nào khác vào được Termote này vì nó chỉ nhận kết nối từ chính máy tính này. Hãy mở nó qua Tailscale hoặc Cloudflare Tunnel trong mục Termote trên máy này.',
   'settings.phone.openOptions': 'Mở Termote trên máy này',
   'settings.phone.wslNat':
     'Termote chạy trong WSL ở chế độ NAT, điện thoại không vào được. Hãy chuyển WSL sang chế độ mirrored (networkingMode=mirrored trong .wslconfig), khởi động lại WSL rồi quay lại đây.',
   'settings.phone.wslNatLink': 'Cách bật chế độ mirrored',
   'settings.phone.wslNatSome':
-    'Các địa chỉ trong mạng bị bỏ qua: WSL đang ở chế độ NAT, điện thoại không vào được.',
+    'Đã bỏ qua các địa chỉ mạng LAN: WSL đang ở chế độ NAT, điện thoại không vào được.',
   'settings.phone.hidden_one':
     'Đã ẩn {count} địa chỉ của mạng ảo (Docker, máy ảo, VPN).',
   'settings.phone.hidden_other':
@@ -142,20 +142,20 @@ export default {
   'settings.phone.show': 'Hiện mật khẩu',
   'settings.phone.hide': 'Ẩn',
   'settings.phone.error.not_full':
-    'Ứng dụng này đang đăng nhập dưới dạng thiết bị chỉ xem, nên không được tạo mã hay xem mật khẩu. Hãy ghép nó với toàn quyền trước.',
+    'Ứng dụng này đang đăng nhập dưới dạng thiết bị chỉ xem, nên không được tạo mã hay xem mật khẩu. Hãy ghép lại ứng dụng với toàn quyền trước.',
   'settings.phone.error.signed_out':
     'Ứng dụng này chưa đăng nhập vào Termote. Hãy đăng nhập trước.',
   'settings.phone.error.signin_off':
     'Đăng nhập đang tắt: không có mã nào để tạo, cũng không có mật khẩu để hiện.',
   'settings.phone.error.busy':
-    'Ứng dụng đang hỏi bạn rồi. Hãy trả lời hộp thoại đó trước.',
+    'Ứng dụng đang chờ bạn trả lời một hộp thoại. Hãy trả lời hộp thoại đó trước.',
   'settings.phone.error.limit':
     'Vừa tạo quá nhiều mã. Đợi vài phút rồi thử lại.',
   'settings.phone.error.container':
     'Ở máy đó Termote chạy trong container: hãy tạo mã trong terminal bằng termote pair.',
   'settings.phone.error.no_password': 'Termote này chưa lưu mật khẩu nào.',
   'settings.phone.error.old':
-    'Termote này quá cũ nên không đưa mật khẩu cho ứng dụng được. Hãy cập nhật trước.',
+    'Termote này quá cũ nên không gửi mật khẩu cho ứng dụng được. Hãy cập nhật trước.',
   'settings.group.data': 'Dữ liệu & trợ giúp',
 
   'settings.style': 'Kiểu giao diện',
@@ -225,7 +225,7 @@ export default {
     'Luôn hiện khi sidebar ở bố cục gọn, vì tab nằm ở đó',
   'settings.tabGroups': 'Nhóm tab',
   'settings.tabGroupsDesc':
-    'Gom các tab đặt tên kiểu review/PR 1 dưới một tên có màu trên thanh tab (máy tính)',
+    'Gom các tab có tên dạng review/PR 1 vào một nhóm có tên màu trên thanh tab (máy tính)',
   'settings.tabGroupsLayout': 'Bố cục nhóm tab',
   'settings.tabGroupsLayoutDesc':
     'Cùng hàng: tên nhóm nằm trước các tab của nó trên thanh tab. Hàng phía trên: các nhóm nằm ở một hàng riêng phía trên, thanh tab chỉ hiện tab của nhóm đang chọn (máy tính)',
@@ -233,7 +233,7 @@ export default {
   'settings.tabGroupsLayout.row': 'Hàng phía trên',
   'settings.tabGroupsSort': 'Sắp xếp tab trong nhóm theo tên',
   'settings.tabGroupsSortDesc':
-    'Hiện các tab của một nhóm tab theo thứ tự tên (PR 2 trước PR 10). Khi đó không thể di chuyển tab trong nhóm của nó (máy tính)',
+    'Hiện các tab của một nhóm tab theo thứ tự tên (PR 2 trước PR 10). Khi bật, không thể kéo đổi thứ tự tab trong nhóm (máy tính)',
   'settings.toolbarPosition': 'Vị trí thanh công cụ',
   'settings.toolbarPositionDesc':
     'Thanh bên phải: các nút chuyển kiểu xem, panel, pane, toàn màn hình và bảng lệnh chuyển sang một thanh dọc ở mép phải, header chỉ còn tab (máy tính)',
@@ -289,7 +289,7 @@ export default {
   'settings.planLimitsWindow.session': 'Phiên',
   'settings.planLimitsRead': 'Đọc thông tin đăng nhập để lấy giới hạn',
   'settings.planLimitsReadDesc':
-    'Termote đọc token đăng nhập của Claude Code và Codex trên máy chạy server rồi hỏi API usage của từng nhà cung cấp. Mặc định tắt, chỉ chạy khi bạn bật.',
+    'Termote đọc token đăng nhập của Claude Code và Codex trên máy chạy server rồi gọi API usage của từng nhà cung cấp. Mặc định tắt, chỉ chạy khi bạn bật.',
   'settings.planLimitsFullOnly':
     'Chỉ thiết bị có toàn quyền mới đổi được mục này',
   'settings.planLimitsSignInOnly':
@@ -311,7 +311,7 @@ export default {
   'settings.planLimitsStatusline.changed':
     'Chưa khôi phục ở {name}: status line đã bị sửa sau khi Termote đặt',
   'settings.planLimitsStatusline.lastAt': 'Lần báo gần nhất {ago}',
-  'settings.planLimitsDocs': 'Termote đọc những gì, và rủi ro',
+  'settings.planLimitsDocs': 'Termote đọc những gì và rủi ro ra sao',
   'settings.planLimitsConsent.title':
     'Đọc thông tin đăng nhập của Claude Code và Codex?',
   'settings.planLimitsConsent.intro':
@@ -333,7 +333,7 @@ export default {
   'settings.planLimitsStatuslineConfirm.title':
     'Đặt Termote làm status line của Claude Code?',
   'settings.planLimitsStatuslineConfirm.body':
-    'Termote sẽ sửa statusLine trong settings.json của Claude Code ở {dirs}, giữ một bản sao là settings.json.termote-bak. Status line của bạn vẫn hiện như cũ. termote uninstall sẽ khôi phục; trước khi brew uninstall, hãy tắt mục này.',
+    'Termote sẽ sửa statusLine trong settings.json của Claude Code ở {dirs}, giữ một bản sao là settings.json.termote-bak. Status line của bạn vẫn hiện như cũ. termote uninstall sẽ khôi phục lại; nếu gỡ bằng brew uninstall thì hãy tắt mục này trước.',
   'settings.planLimitsStatuslineConfirm.machine':
     'Các file này nằm trên {machine}, máy đang mở.',
   'settings.planLimitsStatuslineConfirm.confirm': 'Sửa settings.json',
@@ -488,7 +488,7 @@ export default {
   'settings.updates.failedDesktop':
     'Termote không kiểm tra được bản cập nhật. Hãy thử lại sau.',
   'settings.updates.tooOld':
-    'Bản Termote này quá cũ để kiểm tra cập nhật từ ứng dụng. Cứ cập nhật: lệnh cập nhật sẽ báo nếu đã là bản mới nhất.',
+    'Bản Termote này quá cũ để kiểm tra cập nhật từ ứng dụng. Bạn vẫn có thể cập nhật: nếu đã là bản mới nhất, lệnh cập nhật sẽ báo.',
   'settings.updates.checkingFor': 'Đang kiểm tra bản cập nhật…',
   'settings.updates.available': 'Đã có phiên bản {version}.',
   'settings.updates.newest': 'Bạn đang dùng phiên bản mới nhất.',
@@ -513,7 +513,7 @@ export default {
   'settings.updates.appOlder':
     'Ứng dụng này (v{app}) cũ hơn Termote (v{server}).',
   'settings.updates.updateApp': 'Cập nhật ứng dụng lên v{version}',
-  'settings.updates.appManual': 'Tải ứng dụng mới từ trang phát hành.',
+  'settings.updates.appManual': 'Tải bản mới của ứng dụng từ trang phát hành.',
   'settings.updates.runStarted':
     'Đang cập nhật trong tab {name}. Kết nối sẽ ngắt trong lúc server khởi động lại.',
   'settings.updates.runAlready': 'Đã có một lượt cập nhật đang chạy',
@@ -527,7 +527,8 @@ export default {
   'settings.backend.failed': 'Không đọc được backend terminal.',
   'settings.backend.newer': 'Đã có phiên bản {version}.',
   'settings.backend.current': 'Đây là phiên bản mới nhất.',
-  'settings.backend.how': 'Chạy trong một terminal trên máy chủ:',
+  'settings.backend.how':
+    'Chạy lệnh này trong một terminal trên máy chạy server:',
   'settings.backend.release': 'Trang phát hành',
   'settings.backend.run': 'Cập nhật {name} trong tab mới',
   'settings.backend.runStarted': 'Đang cập nhật {name} trong tab {tab}.',
@@ -558,7 +559,7 @@ export default {
   'settings.backend.kind.manual': 'Cài thủ công.',
   'settings.backend.kind.not-found': 'Không tìm thấy trên máy này.',
   'settings.backend.warn.below_minimum':
-    'Bản phát hành mới cũ hơn mức Termote hỗ trợ: hãy giữ bản này.',
+    'Bản phát hành mới thấp hơn phiên bản tối thiểu mà Termote hỗ trợ: hãy giữ bản hiện tại.',
   'settings.backend.warn.protocol_mismatch':
     'Termote chưa tương thích với bản phát hành mới: hãy cập nhật Termote trước.',
   'settings.backend.warn.check_failed':
@@ -569,7 +570,7 @@ export default {
     'Người dùng này không có quyền sửa thư mục của Homebrew: hãy chạy lệnh bằng tài khoản sở hữu nó.',
   'settings.backend.warn.elevated': 'Hãy chạy trong terminal quyền quản trị.',
   'settings.backend.warn.ends_sessions':
-    'Hãy dừng psmux trước: dừng nó sẽ kết thúc mọi phiên, kể cả phiên của Termote.',
+    'Hãy dừng psmux trước. Việc này sẽ kết thúc mọi phiên, kể cả phiên của Termote.',
   'settings.backend.warn.restart_backend':
     'Server đang chạy vẫn là {version}: nó chỉ dùng phiên bản mới sau khi bạn khởi động lại, và khởi động lại sẽ kết thúc các phiên của nó. Termote không bao giờ tự khởi động lại server này.',
   'settings.star.prompt':
@@ -670,7 +671,7 @@ export default {
   'settings.tasks.intro':
     'Lưu trên server này, mọi thiết bị dùng chung. Mỗi tác vụ chạy từ phần Tác vụ của một pane, trong một tab mở ở thư mục của pane đó.',
   'settings.tasks.editorIntro':
-    'Dùng chung cho mọi repository trên server này, không riêng repository hiện tại: tác vụ chạy trong một tab mở ở thư mục gốc của pane nơi bạn chạy nó.',
+    'Dùng chung cho mọi repo trên server này, không chỉ repo hiện tại: tác vụ chạy trong một tab mở ở thư mục gốc của pane nơi bạn chạy nó.',
   'settings.tasks.newer':
     'Chúng được lưu bằng bản Termote mới hơn; hãy cập nhật để sửa tác vụ.',
   'settings.tasks.readFailed': 'Không đọc được các tác vụ',
@@ -810,11 +811,12 @@ export default {
     'Ứng dụng không kết nối được tới Termote này.',
   'settings.group.machines': 'Máy',
   'settings.machines.intro':
-    'Các máy khác mà Termote này nối tới qua SSH, hiện trong thanh bên. Thêm máy sẽ chạy chính ssh của bạn (theo ~/.ssh/config, kể cả jump host); ứng dụng hỏi trước khi kết nối, cho xem host key máy đưa ra, và hỏi lại trước khi cài gì lên đó.',
+    'Các máy khác mà Termote này kết nối qua SSH, hiện ở thanh bên. Thêm máy sẽ dùng chính lệnh ssh của bạn (theo ~/.ssh/config, kể cả jump host); ứng dụng hỏi trước khi kết nối, cho bạn xem host key của máy, và hỏi lại trước khi cài bất cứ thứ gì lên đó.',
   'settings.machines.none': 'Chưa có máy nào.',
   'settings.machines.remove': 'Xóa',
   'settings.machines.removeNamed': 'Xóa {name}',
-  'settings.machines.removed': 'Đã xóa {name}, cùng khóa của Termote trên đó.',
+  'settings.machines.removed':
+    'Đã xóa {name} và gỡ khóa của Termote trên máy đó.',
   'settings.machines.removedKeyKept':
     'Đã xóa {name}. Khóa của Termote vẫn nằm trên máy đó.',
   'settings.machines.add': 'Thêm máy',
@@ -824,8 +826,8 @@ export default {
     'Một Host trong ~/.ssh/config, hoặc tên máy: chữ, số, dấu chấm, gạch ngang và gạch dưới.',
   'settings.machines.connect': 'Kết nối',
   'settings.machines.pending':
-    'Đang thêm dở {alias}: làm tiếp từ bước kiểm tra, hoặc hủy.',
-  'settings.machines.continue': 'Làm tiếp',
+    'Chưa thêm xong {alias}: tiếp tục từ bước kiểm tra, hoặc hủy.',
+  'settings.machines.continue': 'Tiếp tục',
   'settings.machines.checked': 'Đã kiểm tra {alias}.',
   'settings.machines.found': 'Trên đó đang chạy Termote {version}.',
   'settings.machines.notFound': 'Máy đó chưa có Termote.',
@@ -835,7 +837,7 @@ export default {
   'settings.machines.addIt': 'Thêm',
   'settings.machines.added': 'Đã thêm {name}: máy hiện trong thanh bên.',
   'settings.machines.noLogin':
-    'ssh của bạn chưa đăng nhập được vào máy đó mà không cần mật khẩu. Ứng dụng không bao giờ nhập mật khẩu SSH: hãy đặt public key của bạn lên máy đó rồi thử lại.',
+    'Lệnh ssh của bạn chưa đăng nhập được vào máy đó mà không cần mật khẩu. Ứng dụng không bao giờ nhập mật khẩu SSH thay bạn: hãy đặt public key của bạn lên máy đó rồi thử lại.',
   'settings.machines.showKey': 'Xem public key của tôi',
   'settings.machines.noKey':
     'Bạn chưa có khóa SSH. Ứng dụng có thể tạo một khóa (ed25519) trong ~/.ssh, sau khi hỏi bạn.',
@@ -846,7 +848,7 @@ export default {
   'settings.machines.step.login':
     'Đăng nhập vào máy đó như mọi khi (bằng mật khẩu của nó).',
   'settings.machines.step.unix':
-    'Trên Linux hay macOS, chạy lệnh này ở đó: lệnh thêm khóa vào ~/.ssh/authorized_keys.',
+    'Trên Linux hoặc macOS, chạy lệnh sau trên máy đó để thêm khóa vào ~/.ssh/authorized_keys.',
   'settings.machines.step.unixByHand':
     'Trên Linux hay macOS, thêm khóa thành một dòng ở cuối ~/.ssh/authorized_keys (chmod 700 ~/.ssh, chmod 600 cho file).',
   'settings.machines.step.windows':
@@ -856,18 +858,18 @@ export default {
   'settings.machines.error.bad_alias':
     'Alias không hợp lệ: dùng một Host trong ~/.ssh/config hoặc tên máy (chữ, số, ., _, -), tối đa 64 ký tự.',
   'settings.machines.error.bad_label':
-    'Tên dài từ 1 đến 64 ký tự, không có khoảng trắng ở hai đầu.',
+    'Tên phải dài từ 1 đến 64 ký tự, không có khoảng trắng ở đầu hoặc cuối.',
   'settings.machines.error.no_pending':
     'Không còn máy nào đang được thêm: hãy làm lại từ đầu.',
   'settings.machines.error.no_login':
-    'ssh của bạn vẫn chưa đăng nhập được vào máy đó mà không cần mật khẩu.',
+    'Lệnh ssh của bạn vẫn chưa đăng nhập được vào máy đó mà không cần mật khẩu.',
   'settings.machines.error.no_host_key': 'Máy đó không đưa ra host key nào.',
   'settings.machines.error.not_found': 'Máy đó không còn trong danh sách.',
   'settings.machines.error.old':
     'Termote này quá cũ để thêm máy từ ứng dụng. Hãy cập nhật nó trước.',
   'settings.group.logs': 'Log',
   'settings.logs.intro':
-    'Phần cuối log của Termote này. Log chỉ ở trong ứng dụng, trừ khi bạn lưu ra file.',
+    'Phần cuối log của Termote này. Log chỉ hiện trong ứng dụng, trừ khi bạn lưu ra file.',
   'settings.logs.which': 'Log nào',
   'settings.logs.server': 'Server',
   'settings.logs.all': 'Tất cả',
@@ -893,7 +895,7 @@ export default {
   'settings.skills.notInstalled': 'Chưa cài',
   'settings.skills.notConfigured': 'Chưa có trên máy này: hãy cài agent trước.',
   'settings.skills.foreign':
-    'Ở đó đã có một skill cùng tên không do Termote tạo: Termote để nguyên nó.',
+    'Đã có một skill cùng tên không do Termote cài, nên Termote không động tới nó.',
   'settings.skills.plugin':
     'Plugin Termote (có cùng skill này) cũng đã được cài.',
   'settings.skills.install': 'Cài',

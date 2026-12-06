@@ -52,13 +52,13 @@ export default {
   'tasks.menu': 'Thao tác với {name}',
   'tasks.copyCommand': 'Sao chép lệnh',
   'tasks.copyLabel': 'Sao chép {label}',
-  'tasks.saveAsMine': 'Lưu thành tác vụ của tôi',
+  'tasks.saveAsMine': 'Lưu vào tác vụ của bạn',
   'tasks.copied': 'Đã sao chép',
   'tasks.copyFailed': 'Không sao chép được',
   'tasks.user.add': 'Thêm tác vụ của bạn',
   'tasks.user.empty': 'Bạn chưa có tác vụ nào.',
   'tasks.user.emptyAdd':
-    'Bạn chưa có tác vụ nào. Bấm + để thêm: tác vụ sẽ dùng được ở mọi repository trên server này.',
+    'Bạn chưa có tác vụ nào. Bấm + để thêm: tác vụ sẽ dùng được ở mọi repo trên server này.',
 
   'tasks.agent': 'Agent',
   'tasks.status.blocked': 'Chờ bạn',

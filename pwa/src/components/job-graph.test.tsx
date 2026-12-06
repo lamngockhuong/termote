@@ -378,7 +378,7 @@ describe('JobGraph', () => {
       'vi',
     )
     expect(
-      screen.getByRole('region', { name: 'Các việc chờ việc khác' }),
+      screen.getByRole('region', { name: 'Các việc đang chờ việc khác' }),
     ).toBeVisible()
     expect(screen.getByText(`→ ${'job c'}, xem ở trên`)).toBeVisible()
     expect(

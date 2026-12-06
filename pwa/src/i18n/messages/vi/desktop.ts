@@ -2,24 +2,25 @@ import type en from '../en/desktop'
 import type { Translation } from '../types'
 
 export default {
-  'desktop.signIn.title': 'Đăng nhập ứng dụng này vào Termote',
+  'desktop.signIn.title': 'Đăng nhập Termote cho ứng dụng này',
   'desktop.signIn.codeHint':
-    'Chạy lệnh này trên máy đang chạy Termote, rồi nhập mã nó in ra:',
+    'Chạy lệnh này trên máy đang chạy Termote, rồi nhập mã mà lệnh in ra:',
   'desktop.signIn.code': 'Mã ghép cặp',
   'desktop.signIn.passwordHint':
-    'Hoặc đăng nhập bằng mật khẩu: lệnh termote show-password trên máy đó sẽ in ra.',
+    'Hoặc đăng nhập bằng mật khẩu (chạy termote show-password trên máy đó để xem).',
   'desktop.signIn.username': 'Tên đăng nhập',
   'desktop.signIn.password': 'Mật khẩu',
   'desktop.signIn.usePassword': 'Dùng mật khẩu',
-  'desktop.signIn.useCode': 'Dùng mã ghép',
+  'desktop.signIn.useCode': 'Dùng mã ghép cặp',
   'desktop.signIn.submit': 'Đăng nhập',
   'desktop.signIn.busy': 'Đang đăng nhập…',
   'desktop.signIn.error.wrong': 'Mã hoặc mật khẩu không đúng.',
-  'desktop.signIn.error.busy': 'Thử quá nhiều lần. Chờ một phút rồi thử lại.',
+  'desktop.signIn.error.busy':
+    'Bạn đã thử quá nhiều lần. Hãy chờ một phút rồi thử lại.',
   'desktop.signIn.error.conflict':
     'Mã này đã được dùng. Hãy tạo mã mới rồi thử lại.',
   'desktop.signIn.error.unavailable':
-    'Termote này không ghép cặp thiết bị được: hãy đăng nhập bằng mật khẩu.',
+    'Termote này không hỗ trợ ghép cặp thiết bị. Hãy đăng nhập bằng mật khẩu.',
   'desktop.signIn.error.unreachable': 'Hiện không kết nối được tới Termote.',
   'desktop.signIn.error.failed': 'Đăng nhập không thành công. Hãy thử lại.',
   'desktop.signIn.auto.running': 'Đang ghép cặp ứng dụng này với Termote…',
@@ -33,13 +34,13 @@ export default {
   'desktop.signIn.auto.error.auto_refused':
     'Termote trên {target} không tạo được mã ghép: {message}',
   'desktop.signIn.auto.error.auto_container':
-    'Termote trên {target} sẽ ghép cặp với container của nó, không phải server mà ứng dụng này kết nối tới. Hãy đăng nhập bên dưới.',
+    'Mã ghép do Termote trên {target} tạo sẽ dành cho container của nó, không phải server mà ứng dụng này đang kết nối. Hãy đăng nhập bên dưới.',
   'desktop.signIn.auto.error.auto_wait':
     'Ứng dụng vừa thử ghép cặp. Chờ một chút rồi thử lại, hoặc đăng nhập bên dưới.',
   'desktop.signIn.auto.error.auto_limit':
-    'Ứng dụng đã tự ghép cặp đủ số lần cho phép đến khi khởi động lại. Hãy khởi động lại ứng dụng để thử tiếp, hoặc đăng nhập bên dưới.',
+    'Ứng dụng đã hết lượt tự ghép cặp cho lần chạy này. Hãy khởi động lại ứng dụng để thử tiếp, hoặc đăng nhập bên dưới.',
   'desktop.signIn.auto.error.auto_too_many_devices':
     'Termote trên {target} đã có quá nhiều thiết bị ghép cặp. Hãy thu hồi một thiết bị (termote devices) rồi thử lại.',
   'desktop.signIn.auto.error.auto_too_many_codes':
-    'Trên {target} đang có quá nhiều mã ghép chờ dùng. Chờ 5 phút, hoặc đăng nhập bên dưới.',
+    'Termote trên {target} đang có quá nhiều mã ghép chưa dùng. Hãy chờ 5 phút, hoặc đăng nhập bên dưới.',
 } satisfies Translation<typeof en>
