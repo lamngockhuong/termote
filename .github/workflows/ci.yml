@@ -1590,6 +1590,11 @@ jobs:
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
 
+      # The download page's release data (the deploy's fallback to older
+      # releases) and its system detection: node only, no dependency
+      - name: Test the download page's logic
+        run: node --test website/src/desktop-release.test.mjs website/src/detect-platform.test.mjs
+
       # The PWA's too: the site publishes the interactive demo, as deploy does
       - name: Install dependencies
         run: pnpm install --frozen-lockfile --filter @termote/website... --filter termote...
