@@ -126,6 +126,10 @@ func (c *cli) machineAddCheck(alias string, o *machineAddOpts) ([]machineRecord,
 	if err := validLabel(o.label); err != nil {
 		return nil, usageError("%v", err)
 	}
+	// termote agents names a machine's pane or job as <machine>::<pane>.
+	if strings.Contains(o.label, machineSep) {
+		return nil, usageError("invalid label %q: %q separates a machine from a pane in termote agents; choose another (--label)", o.label, machineSep)
+	}
 	list, err := loadMachines(c.machinesFile())
 	if err != nil {
 		return nil, err

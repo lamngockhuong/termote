@@ -5,7 +5,7 @@ import { clearBadge } from '../utils/app-badge'
 
 // /api/mux/* version this bundle speaks; must match apiVersion in
 // server/mux.go. A server reporting another version gets a reload.
-export const MUX_API_VERSION = 2
+export const MUX_API_VERSION = 3
 
 // A read the network swallows (a stalled connection, replies dropped on the
 // way) fails after this long, body included, instead of waiting forever.
@@ -4340,6 +4340,10 @@ export interface Ask {
   // The job it is about, by id, and that job's title
   job?: string
   jobTitle?: string
+  // The machine that job is on, by id and label (termote agents ask add
+  // --job <machine>::<id>); absent for a job of this server
+  machine?: string
+  machineLabel?: string
   text?: string
   choices?: string[]
   createdBy?: string

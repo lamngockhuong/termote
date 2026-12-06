@@ -71,6 +71,8 @@ type askView struct {
 	ask
 	Live     *askLive `json:"live,omitempty"`
 	JobTitle string   `json:"jobTitle,omitempty"`
+	// MachineLabel: the label of the machine its job is on.
+	MachineLabel string `json:"machineLabel,omitempty"`
 }
 
 // askBrief is an open ask as a view-only client reads it: never its text,
@@ -87,7 +89,10 @@ type askInput struct {
 	Text    string   `json:"text"`
 	Choices []string `json:"choices"`
 	Job     string   `json:"job"`
-	Answer  string   `json:"answer"`
+	// Machine: the id of the machine Job is on (termote agents ask add
+	// --job <machine>::<id>).
+	Machine string `json:"machine"`
+	Answer  string `json:"answer"`
 }
 
 type askDismissInput struct {
@@ -179,12 +184,16 @@ func (a *agentAPI) addAskRoute(w http.ResponseWriter, r *http.Request, in askInp
 		writeJobError(w, invalidAsk("no unfinished job of this pane has that id"))
 		return
 	}
+	if in.Machine != "" && (!machineIDRe.MatchString(in.Machine) || in.Job == "") {
+		writeJobError(w, invalidAsk("a machine's job is named by the machine's id and the job's"))
+		return
+	}
 	ag, err := a.askOrchestrator(in.Pane)
 	if err != nil {
 		writeJobError(w, err)
 		return
 	}
-	q, err := a.jobs.addAsk(ask{Text: text, Choices: choices, Job: in.Job, CreatedBy: ag.Key, Agent: ag})
+	q, err := a.jobs.addAsk(ask{Text: text, Choices: choices, Job: in.Job, Machine: in.Machine, CreatedBy: ag.Key, Agent: ag})
 	if err != nil {
 		writeJobError(w, err)
 		return
@@ -248,8 +257,11 @@ func (a *agentAPI) viewAsk(q ask) askView {
 
 func (a *agentAPI) askViewIn(snap Snapshot, jobs []job, q ask) askView {
 	v := askView{ask: q}
-	if i := slices.IndexFunc(jobs, func(j job) bool { return j.ID == q.Job }); q.Job != "" && i >= 0 {
+	if i := slices.IndexFunc(jobs, func(j job) bool { return j.ID == q.Job }); q.Job != "" && q.Machine == "" && i >= 0 {
 		v.JobTitle = jobs[i].Title
+	}
+	if l := a.machines.link(q.Machine); q.Machine != "" && l != nil {
+		v.MachineLabel = l.rec.Label
 	}
 	if q.State != askOpen {
 		return v

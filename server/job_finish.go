@@ -123,7 +123,11 @@ func (a *agentAPI) handleJobFinish(w http.ResponseWriter, r *http.Request) {
 	if !requireMethod(w, r, http.MethodPost) || !requireWriteRole(w, r) {
 		return
 	}
-	if !isLocalSocket(r.Context()) {
+	// termote agents here, or that of the Termote that reaches this
+	// machine (machineForbidden lets no other bridge request through), for
+	// a job it made or started: its origin key, never a pane's here.
+	bridge := originCLI(r)
+	if !isLocalSocket(r.Context()) && !bridge {
 		jsonErrorCode(w, "socket_only", "only termote agents on this machine finishes a job", http.StatusForbidden)
 		return
 	}
@@ -141,6 +145,10 @@ func (a *agentAPI) handleJobFinish(w http.ResponseWriter, r *http.Request) {
 		jsonErrorCode(w, "invalid_request", "close or removeWorktree, and updated, are required", http.StatusBadRequest)
 		return
 	}
+	if (bridge && !originKeyRe.MatchString(in.By)) || (!bridge && strings.HasPrefix(in.By, originKeyPrefix)) {
+		writeJobError(w, errFinishNotMine)
+		return
+	}
 	if (len(in.CloseTabs) > 0 && !in.RemoveWorktree) || !validCloseTabs(in.CloseTabs) {
 		jsonErrorCode(w, "invalid_request", "closeTabs: at most 32 tab keys, with removeWorktree", http.StatusBadRequest)
 		return
@@ -150,6 +158,9 @@ func (a *agentAPI) handleJobFinish(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := r.PathValue("id")
+	if bridge {
+		auditf("machine_job", "job", id, "action", "finish", "by", in.By, "via", cliAuditBy(r))
+	}
 	res, closed, err := a.finishJob(r.Context(), w, id, in)
 	if err != nil {
 		finishError(w, err, closed)
@@ -392,7 +403,7 @@ func (a *agentAPI) finishCheck(ctx context.Context, j job, in jobFinishInput) (f
 			return finishPlan{}, err
 		}
 	}
-	if asks, _ := a.jobs.asksList(); !in.confirmed && slices.ContainsFunc(asks, func(q ask) bool { return q.Job == j.ID && q.State == askOpen }) {
+	if asks, _ := a.jobs.asksList(); !in.confirmed && slices.ContainsFunc(asks, func(q ask) bool { return q.Machine == "" && q.Job == j.ID && q.State == askOpen }) {
 		return finishPlan{}, errFinishOpenAsk
 	}
 	return plan, nil

@@ -200,7 +200,8 @@ func worktreeJob(list []jobView, dir string) (jobView, bool) {
 }
 
 // jobNote adds ev to the history of the active job of paneID, if it has
-// one, and returns its id. Any failure is a warning.
+// one, and returns its id. Any failure is a warning. On a machine, only a
+// job this pane made or started there has its history written from here.
 func (c *cli) jobNote(port int, paneID string, ev jobEventInput) string {
 	list, err := c.jobsGet(port, false)
 	if err != nil {
@@ -208,7 +209,7 @@ func (c *cli) jobNote(port int, paneID string, ev jobEventInput) string {
 		return ""
 	}
 	j, ok := paneJob(list, paneID)
-	if !ok {
+	if !ok || (c.machine.id != "" && !c.mineJob(j, c.originOwner())) {
 		return ""
 	}
 	if err := c.jobEvent(port, j.ID, ev); err != nil {
@@ -223,8 +224,16 @@ func (c *cli) jobWarn(err error) {
 	fmt.Fprintf(c.errOut, "%s the job ledger was not updated: %v\n", c.paint(ansiYellow, "[WARN]"), err)
 }
 
-// jobEvent posts ev to job id's history.
+// jobEvent posts ev to job id's history; on a machine, of a job this pane
+// made or started there only (the machine checks it too), naming this
+// server's origin key.
 func (c *cli) jobEvent(port int, id string, ev jobEventInput) error {
+	if c.machine.id != "" {
+		ev.By = c.originOwner()
+		if ev.By == "" || remoteOwner(c.remoteIndex(), c.machine.id, id) != c.originSelfInfo().key {
+			return nil
+		}
+	}
 	r, err := c.agentsCall(port, http.MethodPost, "/api/mux/jobs/"+url.PathEscape(id)+"/event", ev, agentsReadTimeout)
 	if err != nil {
 		return err
@@ -300,8 +309,12 @@ func jobReply(r agentsReply) (jobView, error) {
 }
 
 // selfKey is the activity key of the pane this command runs in, "" when
-// its environment does not say for sure.
+// its environment does not say for sure. Under --machine it is the owner
+// the machine keeps for this pane's jobs: this server's origin key.
 func (c *cli) selfKey(s Snapshot) string {
+	if c.machine.id != "" {
+		return c.originOwner()
+	}
 	id := c.selfPaneID(s)
 	if id == "" {
 		return ""
@@ -360,7 +373,7 @@ func (c *cli) agentsJobs(args []string) error {
 		return err
 	}
 	list := slices.DeleteFunc(l.Jobs, func(j jobView) bool {
-		return (mine && !j.ownedBy(self)) || (ws != "" && j.Workspace != group.ID && j.WorkspaceNow != group.ID)
+		return (mine && !c.mineJob(j, self)) || (ws != "" && j.Workspace != group.ID && j.WorkspaceNow != group.ID)
 	})
 	if asJSON {
 		if list == nil {
@@ -369,7 +382,7 @@ func (c *cli) agentsJobs(args []string) error {
 		for i := range list {
 			list[i] = list[i].withoutLogins()
 		}
-		return writeJSON(c.out, map[string]any{"jobs": list})
+		return c.agentsJSON(map[string]any{"jobs": list})
 	}
 	filter := "unfinished jobs"
 	if all {
@@ -579,9 +592,10 @@ func (c *cli) agentsJobAdd(args []string) error {
 	if err != nil {
 		return err
 	}
+	c.recordRemoteJob(j.ID)
 	if asJSON {
 		c.issueWarnings(j, others)
-		return writeJSON(c.out, j.withoutLogins())
+		return c.agentsJSON(j.withoutLogins())
 	}
 	c.infof("Added job %s: %s (%s)", plainText(j.ID), plainText(j.Title), jobOrderText(j))
 	if j.Issue != nil {
@@ -690,7 +704,7 @@ func (c *cli) agentsJobShow(args []string) error {
 		return fmt.Errorf("no job %s; see: termote agents jobs --all", plainText(pos[0]))
 	}
 	if asJSON {
-		return writeJSON(c.out, j.withoutLogins())
+		return c.agentsJSON(j.withoutLogins())
 	}
 	fmt.Fprintf(c.out, "Job %s: %s\n", plainText(j.ID), plainText(j.Title))
 	fmt.Fprintf(c.out, "State: %s; made by %s %s\n", plainText(j.State), plainText(j.CreatedBy), sinceText(j.Created.Format(time.RFC3339)))
@@ -975,6 +989,7 @@ func (c *cli) jobDelete(port int, j jobView) (string, error) {
 	if r.status != http.StatusOK {
 		return r.failure().Code, agentsRefusal(r)
 	}
+	c.dropRemoteJob(j.ID)
 	return "", nil
 }
 
@@ -1042,7 +1057,7 @@ func (c *cli) agentsJobsPrune(args []string) error {
 	}
 	if dryRun {
 		if asJSON {
-			return writeJSON(c.out, map[string]any{"wouldRemove": ids(picked)})
+			return c.agentsJSON(map[string]any{"wouldRemove": ids(picked)})
 		}
 		if len(picked) > 0 {
 			tw := tabwriter.NewWriter(c.out, 0, 0, 2, ' ', 0)
@@ -1072,7 +1087,7 @@ func (c *cli) agentsJobsPrune(args []string) error {
 		return fmt.Errorf("removed %d job(s) %v, then: %w", len(removed), ids(removed), err)
 	}
 	if asJSON {
-		return writeJSON(c.out, map[string]any{"removed": ids(removed), "skipped": ids(skipped)})
+		return c.agentsJSON(map[string]any{"removed": ids(removed), "skipped": ids(skipped)})
 	}
 	if len(picked) == 0 {
 		c.infof("No finished job to remove")
@@ -1163,9 +1178,18 @@ type jobWait struct {
 	// pane: the id of the pane of self, which marks the PWA's answers to
 	// its questions reported.
 	pane string
+	// owner, on a machine: whether this server's index gives j to this
+	// pane (the machine keeps only this server's origin key, self).
+	owner func(j jobView) bool
 }
 
 func (w jobWait) mine() bool { return w.self != "" }
+
+// owns: j is one of this wait's with --mine: made or started by self, and
+// on a machine one this server's index gives this pane (owner).
+func (w jobWait) owns(j jobView) bool {
+	return j.ownedBy(w.self) && (w.owner == nil || w.owner(j))
+}
 
 // jobs is the ids of the jobs waited for in list.
 func (w jobWait) jobs(list []jobView) []string {
@@ -1174,7 +1198,7 @@ func (w jobWait) jobs(list []jobView) []string {
 	}
 	var ids []string
 	for _, j := range list {
-		if j.ownedBy(w.self) && !jobFinished(j.State) {
+		if w.owns(j) && !jobFinished(j.State) {
 			ids = append(ids, j.ID)
 		}
 	}
@@ -1208,17 +1232,19 @@ func (c *cli) waitJobs(port int, w jobWait, timeout time.Duration) error {
 	for {
 		list, err := c.jobsGet(port, true)
 		if err != nil {
-			if failures++; failures >= agentsWaitFailures {
+			if c.waitGivesUp(err, &failures) {
 				return err
 			}
 		} else {
 			failures = 0
+			c.waitReadOK()
 			// wait --mine: the user's answers in the PWA to this pane's
 			// questions, and the ones dismissed there, end the wait too,
-			// reported once.
+			// reported once. The questions are this server's: a machine's
+			// part of the wait has none.
 			var answers []askView
 			var open []string
-			if w.mine() {
+			if w.mine() && c.machine.id == "" {
 				answers, open = c.mineAsks(port, w.self)
 			}
 			ids := w.jobs(list)
@@ -1230,20 +1256,23 @@ func (c *cli) waitJobs(port int, w jobWait, timeout time.Duration) error {
 				c.reportAskReplies(port, w.pane, answers)
 				return c.jobsEnded(port, list, ids, ends, rest, w)
 			}
-			if len(rest) == 0 {
+			last, lastIDs, lastOpen = list, rest, open
+			switch {
+			case len(rest) == 0:
 				// wait --mine only: no job, or none whose agent can end a
 				// turn.
-				err := c.jobsNone(list, skipped)
-				c.openAsksLine(open)
-				return err
-			}
-			last, lastIDs, lastOpen = list, rest, open
-			// An agent given work a moment ago may not have started yet:
-			// as wait does for panes, idle ends the wait only after the
-			// grace, or at the timeout.
-			if !jobsAllIdle(list, rest) {
+				if !c.waitIdle(true) {
+					err := c.jobsNone(list, skipped)
+					c.openAsksLine(open)
+					return err
+				}
+			case !jobsAllIdle(list, rest):
+				// An agent given work a moment ago may not have started
+				// yet: as wait does for panes, idle ends the wait only
+				// after the grace, or at the timeout.
 				busyAt = time.Now()
-			} else if time.Since(busyAt) >= agentsWaitGrace || !time.Now().Before(deadline) {
+				c.waitIdle(false)
+			case (time.Since(busyAt) >= agentsWaitGrace || !time.Now().Before(deadline)) && !c.waitIdle(true):
 				err := c.jobsNothing(list, rest, skipped)
 				c.openAsksLine(open)
 				return err
@@ -1254,7 +1283,11 @@ func (c *cli) waitJobs(port int, w jobWait, timeout time.Duration) error {
 			c.openAsksLine(lastOpen)
 			return &exitError{code: agentsExitTimeout}
 		}
-		time.Sleep(agentsWaitEvery)
+		if !c.waitPause() {
+			// Another part of a wait over several machines ended it.
+			c.waitCtl.nextJobs(lastIDs, w.mine())
+			return errWaitStopped
+		}
 	}
 }
 
@@ -1341,9 +1374,13 @@ func (c *cli) jobsStill(list []jobView, ids []string, timeout time.Duration, w j
 		}
 		fmt.Fprintf(c.out, "Job %s (%s): %s (%s) %s\n", plainText(j.ID), plainText(j.Title), plainText(l.Ref), plainText(l.PaneID), what)
 	}
-	if w.mine() && len(ids) == 0 {
+	if w.mine() && len(ids) == 0 && c.waitCtl == nil {
 		// No poll could read the ledger.
 		fmt.Fprintln(c.out, "The ledger could not be read")
+	}
+	if c.waitCtl != nil {
+		c.waitCtl.nextJobs(ids, w.mine())
+		return
 	}
 	fmt.Fprintf(c.out, "wait again: %s\n", w.again(ids))
 }
@@ -1449,7 +1486,10 @@ func (c *cli) jobsEnded(port int, list []jobView, ids []string, ends map[string]
 		}
 		code = max(code, end.exit())
 	}
-	if again {
+	switch {
+	case c.waitCtl != nil:
+		c.waitCtl.nextJobs(rest, w.mine())
+	case again:
 		fmt.Fprintf(c.out, "next: %s\n", w.again(rest))
 	}
 	if code != 0 {
@@ -1520,6 +1560,9 @@ func (c *cli) recordStart(port int, t startTarget, r startRecord) {
 			body["prompt"] = r.prompt
 		}
 		j, bound, err = c.jobWriteAgent(port, http.MethodPatch, "/api/mux/jobs/"+url.PathEscape(prior.ID), body, http.StatusOK)
+		if err == nil {
+			c.recordRemoteJob(j.ID)
+		}
 		if err == nil && r.todo == nil {
 			c.jobEvent(port, j.ID, jobEventInput{Kind: "continued", Text: "agent started again"})
 		}
@@ -1534,6 +1577,9 @@ func (c *cli) recordStart(port int, t startTarget, r startRecord) {
 			body["createdBy"] = by
 		}
 		j, bound, err = c.jobWriteAgent(port, http.MethodPost, "/api/mux/jobs", body, http.StatusCreated)
+		if err == nil {
+			c.recordRemoteJob(j.ID)
+		}
 	}
 	switch {
 	case err != nil:
@@ -1590,6 +1636,7 @@ func (c *cli) continueInWorktree(port int, t startTarget, r startRecord) error {
 		body := map[string]any{"pane": p.pane.ID, "state": "active", "startedBy": c.selfKey(r.snap)}
 		nj, bound, err := c.jobWriteAgent(port, http.MethodPatch, "/api/mux/jobs/"+url.PathEscape(j.ID), body, http.StatusOK)
 		if err == nil {
+			c.recordRemoteJob(nj.ID)
 			c.jobEvent(port, nj.ID, jobEventInput{Kind: "continued", Text: r.prompt})
 			if !bound {
 				c.infof("Continued in pane %s (%s): %s%s", id, t.where, how, hint)

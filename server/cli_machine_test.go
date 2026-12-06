@@ -14,7 +14,7 @@ import (
 	"testing"
 )
 
-const testWhereami = `{"exe":"/home/u/.local/share/termote/current/bin/termote","socketDir":"/home/u/.local/state/termote/run","os":"linux","version":"2.0.0","apiVersion":2,"native":true}`
+const testWhereami = `{"exe":"/home/u/.local/share/termote/current/bin/termote","socketDir":"/home/u/.local/state/termote/run","os":"linux","version":"2.0.0","apiVersion":3,"native":true}`
 
 // machineCLI is a test CLI with ssh and ssh-keygen: ssh-keygen writes a key,
 // ssh -G prints sshG, the user's ssh answers whereami, and the service
@@ -276,7 +276,7 @@ func (f *scriptedInteract) Interact(input string, name string, args ...string) (
 	return []byte(out + "\n"), nil
 }
 
-const testWhereamiNoConfig = `{"exe":"/home/u/.local/share/termote/current/bin/termote","socketDir":"/home/u/.local/state/termote/run","os":"linux","version":"1.0.0","apiVersion":2,"native":false}`
+const testWhereamiNoConfig = `{"exe":"/home/u/.local/share/termote/current/bin/termote","socketDir":"/home/u/.local/state/termote/run","os":"linux","version":"1.0.0","apiVersion":3,"native":false}`
 
 // Without Termote there, add installs this release, starts it and adds it.
 func TestMachineAddInstallsTermote(t *testing.T) {

@@ -259,8 +259,9 @@ Hộp thoại xin quyền (chạy lệnh, sửa file) là việc của bạn. Đ
 vắng mặt, bạn có thể cấp cho agent của một việc một ủy quyền trên PWA, khi đăng nhập bằng mật khẩu
 hoặc bằng thiết bị đã ghép: chạy các lệnh bắt đầu bằng một tiền tố do bạn gõ (`pnpm test`), hoặc
 sửa file trong worktree của việc khi agent đang làm trong đó, tối đa một ngày. Chỉ bạn mới cấp được ủy quyền: orchestrator,
-dòng lệnh, một Termote khác và server không bật đăng nhập đều không cấp được. Với một máy mở qua
-[Machines](/vi/usage/machines/), hãy cấp trên Termote của chính máy đó; ở đây chỉ xem được.
+dòng lệnh (ở đây hay trên một Termote khác) và server không bật đăng nhập đều không cấp được. Với một máy
+mở qua [Machines](/vi/usage/machines/), hãy cấp ngay tại đây khi đã đăng nhập, như với việc của máy tính
+này, hoặc trên Termote của chính máy đó khi nó có trang riêng.
 
 Tiền tố lệnh gồm tên chương trình và lệnh bạn cho phép, gõ như khi bạn tự chạy. Termote chỉ nhận
 các chương trình và lệnh trong một danh sách ngắn:
@@ -512,6 +513,31 @@ xuất mới thay đề xuất trước và chờ 15 phút. Mở Termote: một 
 đủ từng lệnh, từng file cạnh cấu hình sắp bị thay. Chỉ trình duyệt đăng nhập bằng mật khẩu hoặc thiết bị
 có toàn quyền mới áp dụng được; nếu cấu hình đã đổi sau khi agent đề xuất, việc áp dụng bị từ chối và
 agent cần đề xuất lại. Không có lệnh nào áp dụng, sửa hay chạy setup.
+
+## Agent trên các máy của bạn
+
+Khi bạn đã thêm [máy](/vi/usage/machines/) (máy tính khác chạy Termote, nối qua SSH, thường khởi động
+bằng `termote start --web=false` để không mở cổng nào), orchestrator trên máy tính này điều khiển cả agent
+của chúng, qua server này; một máy không bao giờ điều khiển ngược máy tính này:
+
+```bash
+termote agents --machine pi list                      # mọi lệnh trừ ask, trên máy pi
+termote agents --machine pi start --workspace <id> --kind claude --worktree fix 'Fix the tests'
+termote agents wait %2@40 pi::%1@57                   # pane của máy này và của pi trong một lần chờ
+termote agents wait --mine                            # mọi việc bạn đã mở, ở đây và trên mọi máy
+termote agents --machine pi job finish <id> --close --remove-worktree
+```
+
+Mọi lệnh mà lệnh trên một máy in ra đều ghi tên máy, và mỗi dòng của lần chờ đến từ một máy bắt đầu bằng
+`[pi]`. Việc của một máy nằm ở máy đó, trong sổ việc của nó; máy tính này ghi pane nào của nó đã mở việc
+đó, nên `--mine` không bao giờ nhận một việc chỉ vì máy kia nói vậy. Khi một máy không trả lời trong một
+phút, lần chờ báo điều đó, không bao giờ che kết quả của máy khác, và thoát với mã `12` khi không có gì
+khác kết thúc. Bạn cấp ủy quyền cho việc của một máy trong tab Kế hoạch của máy tính này, khi đã đăng nhập;
+orchestrator không bao giờ tự cấp. Câu hỏi nó đặt về việc của một máy (`ask add --job pi::<id>`) chờ ở
+đây, và việc dọn việc đó chờ câu trả lời của bạn.
+
+Mọi Termote liên quan chạy cùng một bản: sau khi cập nhật, hãy cập nhật cả các máy
+(`termote machine status` cho biết khi một máy chạy bản khác).
 
 ## Những việc nó không làm
 

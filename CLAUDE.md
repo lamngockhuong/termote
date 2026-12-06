@@ -198,7 +198,8 @@ settings <cmd>       PWA settings an agent may propose: schema [--json], propose
 worktree-setup <cmd> A repository's worktree setup an agent may read or propose: show [--workspace <id>] [--json],
                      propose [--workspace <id>] <json|-> (native only; the user applies it in the PWA, server/worktree_setup_*.go)
 agents <cmd>         The agents in the panes, for an orchestrator agent (native only, local socket): list, read, send,
-                     wait <pane>@<seq>... | --job <id>... | --mine, answer [--delegated], stop --cursor, diff [--stat] [--base],
+                     wait <pane>@<seq>... | --job <id>... | --mine (<machine>::<pane>@<seq>, --job <machine>::<id>: a
+                     machine's, in the same wait; 12: the machines stopped answering), answer [--delegated], stop --cursor, diff [--stat] [--base],
                      start --workspace <id> --kind <kind> [--worktree <branch> [--base <ref>]] [--title | --job <id>],
                      jobs [--mine] [--ready], jobs prune [--older-than] [--dry-run], job add|show|set [--pr <n>]|remove
                      (the job ledger, server/job_store.go; remove and prune: finished jobs only),
@@ -209,7 +210,9 @@ agents <cmd>         The agents in the panes, for an orchestrator agent (native 
                      job ci <id> [--refresh] [--send] (its pull requests via the user's gh, server/job_ci.go),
                      job finish <id> [--close] [--remove-worktree] (after the user's yes, server/job_finish.go)
                      ask add --text [--choice]... [--job <id>], ask list [--all], ask close <Qn> [--answer]
-                     (its questions for the user, answered or dismissed in the PWA, server/ask_store.go)
+                     (its questions for the user, answered or dismissed in the PWA, server/ask_store.go);
+                     --machine <label|id> <cmd>: any but ask on one of the machines, through this server
+                     (server/cli_agents_machine.go; its jobs' owners here: server/remote_jobs.go)
 skills <cmd>         The embedded orchestrator skill for Claude Code and Codex: install, uninstall [--agent], status [--json]
                      (the same skill ships as the termote-plugins marketplace, scripts/termote-plugins.sh)
 pair [options]       Make a one-time code (5 min) that signs a new device in; --role <view|full> (default view), --name <name>, --expires <12h|7d|2w|never> (default 30d),

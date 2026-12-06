@@ -8,7 +8,6 @@ import (
 	"maps"
 	"net/http"
 	"net/url"
-	"slices"
 	"strconv"
 	"strings"
 	"text/tabwriter"
@@ -45,7 +44,8 @@ const agentsUsage = `usage: termote agents list [--json]
        termote agents jobs prune [--older-than <duration>] [--dry-run] [--json]
        termote agents ask add --text <question | -> [--choice <choice>]... [--job <id>] [--json]
        termote agents ask list [--all] [--json]
-       termote agents ask close <Qn> [--answer <answer>]`
+       termote agents ask close <Qn> [--answer <answer>]
+       termote agents --machine <label | id> <command> (any but ask: on one of your machines)`
 
 // The exit statuses of agents wait besides 0 (a turn ended), 1 (an error)
 // and 2 (usage). With several panes ending at once, the gravest wins. stop
@@ -67,6 +67,8 @@ const (
 	// agentsExitNoAgent: job ci --send or --send-review found the job's
 	// agent gone
 	agentsExitNoAgent = 11
+	// agentsExitOffline (12, cli_agents_wait_multi.go): the machines a
+	// wait was left with stopped answering
 )
 
 // The longest each kind of request may take. A message can wait minutes for
@@ -96,9 +98,21 @@ var (
 var agentsReadMax = 64 << 20
 
 func (c *cli) cmdAgents(args []string) error {
+	machine, args, onMachine, err := splitMachineFlag(args)
+	if err != nil {
+		return err
+	}
 	if len(args) == 0 {
 		return usageError(agentsUsage)
 	}
+	if onMachine {
+		return c.agentsOnMachine(machine, args)
+	}
+	return c.agentsDispatch(args)
+}
+
+// agentsDispatch runs one agents command, on the machine c.machine names.
+func (c *cli) agentsDispatch(args []string) error {
 	switch args[0] {
 	case "list", "ls":
 		return c.agentsList(args[1:])
@@ -107,13 +121,7 @@ func (c *cli) cmdAgents(args []string) error {
 	case "send":
 		return c.agentsSend(args[1:])
 	case "wait":
-		if waitMineArg(args[1:]) {
-			return c.agentsWaitMine(args[1:])
-		}
-		if slices.Contains(args[1:], "--job") || slices.Contains(args[1:], "-job") {
-			return c.agentsWaitJobs(args[1:])
-		}
-		return c.agentsWait(args[1:])
+		return c.agentsWaitRoute(args[1:])
 	case "answer":
 		return c.agentsAnswer(args[1:])
 	case "stop":
@@ -163,8 +171,19 @@ func (r agentsReply) failure() agentsErrorBody {
 }
 
 // agentsCall sends method path with body (JSON when not nil) over the local
-// socket and reads the answer. It never falls back to TCP.
+// socket and reads the answer. It never falls back to TCP. Under --machine,
+// a route of the machine goes through this server's proxy to it.
 func (c *cli) agentsCall(port int, method, path string, body any, timeout time.Duration) (agentsReply, error) {
+	r, err := c.agentsCallOn(port, c.machine.id, method, path, body, timeout)
+	if err == nil {
+		err = c.machineReplyError(r)
+	}
+	return r, err
+}
+
+// agentsCallOn is agentsCall on machine (this server when "").
+func (c *cli) agentsCallOn(port int, machine, method, path string, body any, timeout time.Duration) (agentsReply, error) {
+	path = machineAPIPath(machine, path)
 	var data []byte
 	if body != nil {
 		var err error
@@ -464,7 +483,9 @@ type agentsListing struct {
 	// absent when the server could not say (one older than the activity).
 	Latest *uint64 `json:"latest,omitempty"`
 	// Self: the pane this command runs in, empty when not known for sure.
-	Self       string         `json:"self,omitempty"`
+	Self string `json:"self,omitempty"`
+	// Machine: the machine listed (--machine); absent for this server.
+	Machine    *machineName   `json:"machine,omitempty"`
 	Agents     []agentRow     `json:"agents"`
 	Workspaces []workspaceRow `json:"workspaces"`
 }
@@ -498,6 +519,9 @@ func (c *cli) agentsList(args []string) error {
 	}
 	l := agentsListing{Backend: s.Backend, AgentStart: s.Caps.AgentStart, Self: c.selfPaneID(s),
 		Agents: []agentRow{}, Workspaces: []workspaceRow{}}
+	if c.machine.id != "" {
+		l.Machine = &machineName{ID: c.machine.id, Label: c.machine.label}
+	}
 	if latest, err := c.activityLatest(port); err == nil {
 		l.Latest = &latest
 	}
@@ -523,7 +547,7 @@ func (c *cli) agentsList(args []string) error {
 		l.Agents = append(l.Agents, row)
 	}
 	if asJSON {
-		return writeJSON(c.out, l)
+		return c.agentsJSON(l)
 	}
 	if len(l.Agents) == 0 {
 		fmt.Fprintln(c.out, "No agent runs in any pane.")
@@ -707,7 +731,7 @@ func (c *cli) agentsRead(args []string) error {
 		if len(openAsks) > 0 {
 			out["openAsks"], out["userWroteAfter"] = openAsks, append([]string{}, wroteAfter...)
 		}
-		return writeJSON(c.out, out)
+		return c.agentsJSON(out)
 	}
 	if len(entries) == 0 {
 		fmt.Fprintf(c.out, "%s (%s) has no messages yet.\n", plainText(p.ref()), plainText(p.pane.ID))
@@ -990,8 +1014,8 @@ func (c *cli) agentsWait(args []string) error {
 	if err != nil {
 		return err
 	}
-	s, err := c.agentsSnapshot(port)
-	if err != nil {
+	var s Snapshot
+	if err := c.waitRead(func() (err error) { s, err = c.agentsSnapshot(port); return err }); err != nil {
 		return err
 	}
 	// Every name is resolved before the wait starts, and a pane named twice
@@ -1022,7 +1046,7 @@ func (c *cli) agentsWait(args []string) error {
 	w := waitPanes{keys: keys, seen: seen}
 	// A pane without a mark of its own waits from --after, else from now.
 	if !hasAfter && len(own) < len(keys) {
-		if after, err = c.activityLatest(port); err != nil {
+		if err := c.waitRead(func() (err error) { after, err = c.activityLatest(port); return err }); err != nil {
 			return err
 		}
 	}
@@ -1057,11 +1081,12 @@ func (c *cli) agentsWait(args []string) error {
 	for {
 		var page activityPage
 		if err := c.agentsGet(port, "/api/mux/activity?after="+strconv.FormatUint(from, 10), &page); err != nil {
-			if actFailures++; actFailures >= agentsWaitFailures {
+			if c.waitGivesUp(err, &actFailures) {
 				return err
 			}
 		} else {
 			actFailures = 0
+			c.waitReadOK()
 			// A mark past the newest change is from before the server
 			// restarted (its seqs start again): reset, as for an old one,
 			// rather than skip the pane's changes up to it.
@@ -1088,7 +1113,8 @@ func (c *cli) agentsWait(args []string) error {
 			if time.Since(start) >= agentsWaitGrace {
 				if len(c.busyPanes(port, s, w, keys)) > 0 {
 					busyAt = time.Now()
-				} else if time.Since(busyAt) >= agentsWaitGrace {
+					c.waitIdle(false)
+				} else if time.Since(busyAt) >= agentsWaitGrace && !c.waitIdle(true) {
 					return c.waitNothing(s, w, page.Latest)
 				}
 			}
@@ -1098,17 +1124,22 @@ func (c *cli) agentsWait(args []string) error {
 			c.waitNext(s, w, keys, marks)
 			return &exitError{code: agentsExitTimeout}
 		}
-		time.Sleep(agentsWaitEvery)
+		if !c.waitPause() {
+			// Another part of a wait over several machines ended it.
+			c.waitNext(s, w, keys, marks)
+			return errWaitStopped
+		}
 		// The snapshot first: reading it records the status changes the
 		// activity read then returns, with no page open in a browser.
 		// A server restarting (an update) or a backend slow for a moment
 		// does not end a long wait; a few failed reads in a row do.
 		if now, err := c.agentsSnapshot(port); err != nil {
-			if snapFailures++; snapFailures >= agentsWaitFailures {
+			if c.waitGivesUp(err, &snapFailures) {
 				return err
 			}
 		} else {
 			s, snapFailures = now, 0
+			c.waitReadOK()
 		}
 	}
 }
@@ -1222,14 +1253,19 @@ func (c *cli) paneJobIDs(port int) map[string]string {
 // waitNext prints the wait that follows, always in one form: each of keys
 // by its current id with its own mark (pane@seq), or that none is left.
 func (c *cli) waitNext(s Snapshot, w waitPanes, keys []string, marks map[string]uint64) {
-	if len(keys) == 0 {
-		fmt.Fprintln(c.out, "next: no pane left to wait on (send and start print the pane@seq to wait on for the pane they give work to)")
-		return
-	}
 	out := make([]string, len(keys))
 	for i, key := range keys {
 		_, id := w.name(s, key)
 		out[i] = fmt.Sprintf("%s@%d", id, marks[key])
+	}
+	if c.waitCtl != nil {
+		// A wait over several machines prints one next: line for all.
+		c.waitCtl.nextPanes(out)
+		return
+	}
+	if len(keys) == 0 {
+		fmt.Fprintln(c.out, "next: no pane left to wait on (send and start print the pane@seq to wait on for the pane they give work to)")
+		return
 	}
 	fmt.Fprintf(c.out, "next: termote agents wait %s\n", strings.Join(out, " "))
 }

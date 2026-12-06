@@ -1096,7 +1096,15 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   names a pane gives that pane's open asks its agent now (`repinAsks`, only an agent of the
   same kind), so a `/clear` or resume still gets the answers. An ask's `job` must be an unfinished
   job whose `createdBy` or `startedBy` is that key, checked under the lock (400 `ask_invalid`), so an
-  orchestrator asks about a job of the PWA it took up with `start --job`. The limit: an agent of the same
+  orchestrator asks about a job of the PWA it took up with `start --job`. An ask about a job of one of
+  this server's machines (`ask add --job <machine>::<id>`) carries `machine` (16 hex, with a job id,
+  else 400 `ask_invalid`; from the local socket only, like every add): it needs this pane's row for that
+  machine and job in the Remote jobs index (machines.md), checked under the lock, and never matches a
+  job of this ledger; the CLI also reads the job on the machine through the proxy and refuses one
+  finished or gone. Such an open ask is never pruned with this ledger's jobs (only by the 30 days, or
+  dismissed with the reason when the machine is removed, `TestAskStoreMachineJob`); it holds that
+  job's finish at this server's proxy (409 `finish_open_ask`), not this ledger's finish of a job with
+  the same id. The limit: an agent of the same
   kind that later runs at a reused pane address (tmux restarted) and runs an ask command takes the
   open asks over, as it would read the questions in that pane's scrollback. Any process of the user's can reach the socket and name the
   orchestrator's pane, as it can `agents send` there: asks are not refused by `peer_pid`; the audit
@@ -1160,13 +1168,13 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   container mode the routes exist but nothing adds an ask (`termote agents` does not run there).
 - **Dialog delegation** (`server/job_grants.go`, `server/agent_delegate*.go`, `handleAnswer`):
   a grant is made and revoked (`POST /api/mux/jobs/{id}/grants`, `DELETE .../grants/{gid}`) only by
-  a browser signed in with the password or as a full paired device of this server (`canGrantJob`:
-  `canGrant` with no `authMachine` and not the bridge, so not another Termote's signed-in browser
-  either); the CLI, Basic auth and a server without sign-in get
-  403 `grant_pwa_only`, and the bridge 403 `machine_forbidden` before any handler (`machineForbiddenPath`), and there is no CLI command that
-  makes one; the Machine proxy does not forward `jobs/{id}/grants*` either (404
-  `machine_route_forbidden`), so another Termote's PWA shows a machine's grants read only and says they
-  are given on that machine. This is the user's say given where the user reads the job, not a wall against a process
+  a browser signed in with the password or as a full paired device (`canGrant`), of this server or of
+  the Termote that reaches this machine over the bridge (origin `password` or `device` with a full
+  role: a machine run with `--web=false` has no browser of its own); the CLI (the local socket, or
+  another Termote's), Basic auth and a server without sign-in, here or there, get
+  403 `grant_pwa_only`, every other bridge request 403 `machine_forbidden` before any handler
+  (`machineForbidden`, `TestJobGrantsOverTheBridgeByHandler`), and there is no CLI command that
+  makes one; the Machine proxy forwards `jobs/{id}/grants*` for the machine to decide. This is the user's say given where the user reads the job, not a wall against a process
   of the same OS user (which can read the password). A grant is pinned when made to the job's agent
   as recorded (`jobAgent`) and, to edit, to the job's worktree directory, refused with 409
   `grant_outside_worktree` while the agent's pane is outside it (`live.outsideWorktree`, a job
@@ -1181,7 +1189,8 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   never reaches the grant routes), once the change is
   written; a `PATCH` or `DELETE` over the bridge ends grants as a browser's would: it can only take
   power away; expiry and a pane that no longer runs the agent change nothing stored (checked at each use,
-  `grantInForce`, `jobAgent.matches`) and leave no line. `answer` with `delegated: true` is the socket's alone and names no option (400 otherwise);
+  `grantInForce`, `jobAgent.matches`) and leave no line. `answer` with `delegated: true` is the CLI's alone, the local socket's or that of
+  the Termote that reaches this machine (`originCLI`, `TestDelegatedFromOriginTermote`), and names no option (400 otherwise);
   under the pane's lock it reads the session again (`sessionNow`) and the screen, requires the
   `promptId` to be the dialog on screen now (`promptIs`), then refuses with 409
   `delegation_out_of_scope` and a `reason`, sending no key, unless all hold: the agent is Claude

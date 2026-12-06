@@ -232,7 +232,8 @@ func TestBridgeSocketName(t *testing.T) {
 	}
 }
 
-func TestMachineForbiddenPath(t *testing.T) {
+func TestMachineForbidden(t *testing.T) {
+	cli := authInfo{Kind: authMachine, Role: roleFull, OriginAuth: "socket"}
 	for p, want := range map[string]bool{
 		"/api/mux/devices":      true,
 		"/api/mux/devicesx":     false,
@@ -250,13 +251,16 @@ func TestMachineForbiddenPath(t *testing.T) {
 		"/api/mux/plan-limits/refresh":    false,
 		"/api/mux/plan-limits/report":     false,
 		"/api/mux/usage":                  false,
-		// The job ledger's grants and finish, its env confirm included.
+		// The other Termote's CLI finishes a job, never gives a grant or
+		// confirms a finish.
 		"/api/mux/jobs/abc/grants":     true,
 		"/api/mux/jobs/abc/grants/g1":  true,
-		"/api/mux/jobs/abc/finish":     true,
+		"/api/mux/jobs/abc/finish":     false,
 		"/api/mux/jobs/abc/finish/env": true,
+		"/api/mux/jobs/abc/finish/x":   true,
 		"/api/mux/jobs/abc/finishx":    false,
 		"/api/mux/jobs/abc/ci":         false,
+		"/api/mux/jobs/abc/event":      false,
 		"/api/mux/settings/proposal":   true,
 		// A worktree setup proposal is this machine's browsers' only; the
 		// setup itself and its logs are a full client's.
@@ -265,16 +269,73 @@ func TestMachineForbiddenPath(t *testing.T) {
 		"/api/mux/worktree-setup":                false,
 		"/api/mux/worktree-setup/runs/x/log":     false,
 	} {
-		if got := machineForbiddenPath(p); got != want {
-			t.Errorf("machineForbiddenPath(%q) = %v", p, got)
+		if got := machineForbidden(p, cli); got != want {
+			t.Errorf("machineForbidden(%q) = %v", p, got)
+		}
+	}
+}
+
+// A finish passes only from the other Termote's CLI with a full role; the
+// grants and a finish's confirm only from a full browser signed in there.
+func TestMachineForbiddenJobRoutesByOrigin(t *testing.T) {
+	for _, c := range []struct {
+		role, origin        string
+		finish, grants, env bool // reached
+	}{
+		{"full", "socket", true, false, false},
+		{"view", "socket", false, false, false},
+		{"full", "password", false, true, true},
+		{"full", "device", false, true, true},
+		{"view", "password", false, false, false},
+		{"view", "device", false, false, false},
+		{"full", "none", false, false, false},
+		{"full", "basic", false, false, false},
+		{"full", "", false, false, false},
+	} {
+		a := authInfo{Kind: authMachine, Role: role(c.role), OriginAuth: c.origin}
+		for p, want := range map[string]bool{
+			"/api/mux/jobs/abc/finish":     c.finish,
+			"/api/mux/jobs/abc/grants":     c.grants,
+			"/api/mux/jobs/abc/grants/g1":  c.grants,
+			"/api/mux/jobs/abc/finish/env": c.env,
+			"/api/mux/devices":             false,
+			loginPath:                      false,
+		} {
+			if got := !machineForbidden(p, a); got != want {
+				t.Errorf("%s %q: %s reached = %v", c.role, c.origin, p, got)
+			}
+		}
+	}
+}
+
+// The check runs once the role and the origin are read, before any handler.
+func TestBridgeAuthForbidsByOrigin(t *testing.T) {
+	reached := false
+	h := bridgeAuth(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { reached = true }), http.NotFoundHandler())
+	for _, c := range []struct {
+		role, origin string
+		want         int
+	}{
+		{"full", "socket", http.StatusOK},
+		{"view", "socket", http.StatusForbidden},
+		{"full", "password", http.StatusForbidden},
+		{"", "socket", http.StatusForbidden},
+	} {
+		reached = false
+		req := onBridge(apiRequest(http.MethodPost, "/api/mux/jobs/abc/finish", "{}"))
+		req.Header.Set(bridgeRoleHeader, c.role)
+		req.Header.Set(bridgeOriginAuthHeader, c.origin)
+		rec := serve(h, req)
+		if got := map[bool]int{true: http.StatusOK, false: rec.Code}[reached]; got != c.want {
+			t.Errorf("%q %q: %d %s", c.role, c.origin, rec.Code, rec.Body)
 		}
 	}
 }
 
 // canGrant takes another Termote's full browser signed in there, never its
 // view role, its CLI, Basic auth, a server without sign-in there or an
-// older Termote naming no origin; canGrantJob, for the job ledger's grants
-// and finish, takes no request of another Termote at all.
+// older Termote naming no origin; the job ledger's grants and a finish's
+// confirm take the same.
 func TestCanGrantOverTheBridge(t *testing.T) {
 	for _, c := range []struct {
 		role, origin string
@@ -294,38 +355,49 @@ func TestCanGrantOverTheBridge(t *testing.T) {
 		if got := canGrant(req); got != c.want {
 			t.Errorf("canGrant(%s, %q) = %v", c.role, c.origin, got)
 		}
-		if canGrantJob(req) {
-			t.Errorf("canGrantJob(%s, %q) over the bridge", c.role, c.origin)
-		}
 	}
 	for kind, want := range map[authKind]bool{authSession: true, authDevice: true, authBasic: false, authLocal: false} {
 		req := apiRequest(http.MethodGet, "/api/mux/jobs", "")
 		req = req.WithContext(withAuth(req.Context(), authInfo{Kind: kind, Role: roleFull}))
-		if canGrant(req) != want || canGrantJob(req) != want {
-			t.Errorf("kind %v: canGrant %v, canGrantJob %v", kind, canGrant(req), canGrantJob(req))
+		if canGrant(req) != want {
+			t.Errorf("kind %v: canGrant %v", kind, canGrant(req))
 		}
 	}
-	if req := onLocalSocket(apiRequest(http.MethodGet, "/api/mux/jobs", "")); canGrant(req) || canGrantJob(req) {
+	if req := onLocalSocket(apiRequest(http.MethodGet, "/api/mux/jobs", "")); canGrant(req) {
 		t.Error("the local socket may grant")
 	}
 }
 
 // The grants and a finish's env confirm are refused by their handlers too,
-// to another Termote's signed-in browser, without machineForbiddenPath.
-func TestJobGrantsRefusedOverTheBridgeByHandler(t *testing.T) {
+// without machineForbidden, to any request of another Termote but a full
+// browser signed in there, which the handlers take as one here.
+func TestJobGrantsOverTheBridgeByHandler(t *testing.T) {
 	jt := newJobsTest(t)
 	id := jt.create(map[string]any{"title": "Parser"})["id"].(string)
-	for _, rt := range []struct{ method, path string }{
+	routes := []struct{ method, path string }{
 		{http.MethodPost, "/api/mux/jobs/" + id + "/grants"},
 		{http.MethodDelete, "/api/mux/jobs/" + id + "/grants/g1"},
 		{http.MethodPost, "/api/mux/jobs/" + id + "/finish/env"},
-	} {
-		code, out := jt.do("bridge-full:password", rt.method, rt.path, map[string]any{"kind": "edit", "minutes": 10})
-		if code != http.StatusForbidden || (out["code"] != "grant_pwa_only" && out["code"] != "finish_env_pwa_only") {
-			t.Errorf("%s %s from a browser there = %d %v", rt.method, rt.path, code, out)
+	}
+	for _, as := range []string{"bridge-full:socket", "bridge-full:basic", "bridge-full:none", "bridge-full:"} {
+		for _, rt := range routes {
+			code, out := jt.do(as, rt.method, rt.path, map[string]any{"kind": "edit", "minutes": 10})
+			if code != http.StatusForbidden || (out["code"] != "grant_pwa_only" && out["code"] != "finish_env_pwa_only") {
+				t.Errorf("%s %s from %s = %d %v", rt.method, rt.path, as, code, out)
+			}
 		}
 	}
-	if code, out := jt.do("bridge-full:device", http.MethodGet, "/api/mux/jobs", nil); code != http.StatusOK || out["canGrant"] != false {
-		t.Errorf("list from a device there = %d %v", code, out)
+	for _, as := range []string{"bridge-full:password", "bridge-full:device"} {
+		for _, rt := range routes {
+			if _, out := jt.do(as, rt.method, rt.path, map[string]any{"kind": "edit", "minutes": 10}); out["code"] == "grant_pwa_only" || out["code"] == "finish_env_pwa_only" {
+				t.Errorf("%s %s from %s refused: %v", rt.method, rt.path, as, out)
+			}
+		}
+		if code, out := jt.do(as, http.MethodGet, "/api/mux/jobs", nil); code != http.StatusOK || out["canGrant"] != true {
+			t.Errorf("list from %s = %d %v", as, code, out)
+		}
+	}
+	if code, out := jt.do("bridge-full:socket", http.MethodGet, "/api/mux/jobs", nil); code != http.StatusOK || out["canGrant"] != false {
+		t.Errorf("list from the CLI there = %d %v", code, out)
 	}
 }

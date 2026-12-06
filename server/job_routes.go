@@ -161,6 +161,9 @@ type jobEventInput struct {
 	Cursor string   `json:"cursor"`
 	Sig    string   `json:"sig"`
 	Diff   *jobDiff `json:"diff"`
+	// By: over the bridge, the origin key of the other Termote's CLI
+	// sending it (originKeyRe), which made or started the job.
+	By string `json:"by"`
 }
 
 // jobEventKinds the CLI may add; the others the server writes itself.
@@ -177,6 +180,7 @@ func (a *agentAPI) registerJobRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/mux/jobs/{id}/finish/env", a.handleFinishEnv)
 	mux.HandleFunc("/api/mux/jobs/{id}/grants", a.handleGrants)
 	mux.HandleFunc("/api/mux/jobs/{id}/grants/{gid}", a.handleGrants)
+	mux.HandleFunc(remoteJobsRoute, a.handleRemoteJobs)
 	a.registerAskRoutes(mux)
 }
 
@@ -246,17 +250,22 @@ func (a *agentAPI) handleJob(w http.ResponseWriter, r *http.Request) {
 	}
 	socket := isLocalSocket(r.Context())
 	if r.Method == http.MethodDelete {
+		cli := socket || originCLI(r)
 		updated := r.URL.Query().Get("updated")
-		if updated == "" && !socket {
+		if updated == "" && !cli {
 			writeJobError(w, invalidJob("updated is required"))
 			return
 		}
-		// The CLI and an agent on this machine remove a finished job only;
-		// a browser or another Termote's bridge, any job it read.
-		gone, err := a.jobs.remove(id, updated, socket)
+		// The CLI and an agent, on this machine or on the Termote that
+		// reaches it, remove a finished job only; a browser, here or there,
+		// any job it read.
+		gone, err := a.jobs.remove(id, updated, cli)
 		if err != nil {
 			writeJobError(w, err)
 			return
+		}
+		if !socket && cli {
+			auditf("machine_job", "job", id, "action", "remove", "via", cliAuditBy(r))
 		}
 		// The grants of an unfinished job end with it.
 		auth, _ := authFrom(r.Context())
@@ -270,12 +279,18 @@ func (a *agentAPI) handleJob(w http.ResponseWriter, r *http.Request) {
 		jsonOK(w, map[string]bool{"ok": true})
 		return
 	}
-	if in.Updated == "" && !socket {
+	// The CLI, here or of the Termote that reaches this machine, changes a
+	// job as it is; a browser, as it read it.
+	if in.Updated == "" && !socket && !originCLI(r) {
 		writeJobError(w, invalidJob("updated is required"))
 		return
 	}
 	order, err := validJobOrder(id, in)
 	if err != nil {
+		writeJobError(w, err)
+		return
+	}
+	if err := checkOriginKeys(r, in); err != nil {
 		writeJobError(w, err)
 		return
 	}
@@ -447,13 +462,20 @@ func (a *agentAPI) handleJobEvent(w http.ResponseWriter, r *http.Request) {
 	if !requireWriteRole(w, r) {
 		return
 	}
-	// The history is the orchestrator's: a browser never writes it.
-	if !isLocalSocket(r.Context()) {
+	// The history is the orchestrator's: a browser never writes it. The
+	// orchestrator of the Termote that reaches this machine writes it for
+	// the jobs it made or started only.
+	bridge := originCLI(r)
+	if !isLocalSocket(r.Context()) && !bridge {
 		jsonErrorCode(w, "socket_only", "only termote agents adds to a job's history", http.StatusForbidden)
 		return
 	}
 	var in jobEventInput
 	if !decodeJobBody(w, r, &in) {
+		return
+	}
+	if bridge && !originKeyRe.MatchString(in.By) {
+		writeJobError(w, invalidJob("by names no origin"))
 		return
 	}
 	if a.jobs == nil {
@@ -485,6 +507,9 @@ func (a *agentAPI) handleJobEvent(w http.ResponseWriter, r *http.Request) {
 	}
 	snap, repos := a.jobAnchors()
 	j, err := a.jobs.update(id, "", func(j *job) error {
+		if bridge && !j.ownedBy(in.By) {
+			return errJobNotOrigin
+		}
 		a.anchorJob(j, j.Workspace, snap, repos)
 		switch in.Kind {
 		case "read":
@@ -512,6 +537,9 @@ func (a *agentAPI) handleJobEvent(w http.ResponseWriter, r *http.Request) {
 		writeJobError(w, err)
 		return
 	}
+	if bridge {
+		auditf("machine_job", "job", id, "action", "event", "kind", in.Kind, "by", in.By, "via", cliAuditBy(r))
+	}
 	jsonOK(w, map[string]any{"job": a.viewJob(j)})
 }
 
@@ -527,13 +555,20 @@ func tsAfter(a, b string) bool {
 
 // newJob is a job as in asks for it. A browser's is the user's ("pwa"), and
 // so is one another Termote's browser made over the bridge; another
-// Termote's CLI or Basic auth there makes a "machine" one. Only the CLI here
-// names who made it, or a worktree.
+// Termote's CLI or Basic auth there makes a "machine" one, or, from its
+// orchestrator, one keyed with its origin key. Only the CLI, here or of the
+// Termote that reaches this machine, names who made it, or a worktree.
 func (a *agentAPI) newJob(r *http.Request, in jobInput) (job, error) {
+	if err := checkOriginKeys(r, in); err != nil {
+		return job{}, err
+	}
 	socket := isLocalSocket(r.Context())
 	j := job{State: "todo", CreatedBy: "pwa"}
 	if auth, ok := authFrom(r.Context()); ok && auth.Kind == authMachine && !browserOrigin(auth.OriginAuth) {
 		j.CreatedBy = "machine"
+	}
+	if originCLI(r) && originKeyRe.MatchString(in.CreatedBy) {
+		j.CreatedBy = in.CreatedBy
 	}
 	if socket {
 		j.CreatedBy = "cli"
@@ -612,12 +647,33 @@ func (a *agentAPI) newJob(r *http.Request, in jobInput) (job, error) {
 // before the server sees its agent (the start writes the job without its
 // pane then). A start that could not tell its pane sends "", which clears
 // the one before: the newest start holds the job. A request without the
-// key (job set --pane, job add) keeps it.
+// key (job set --pane, job add) keeps it. The orchestrator of the Termote
+// that reaches this machine sends its origin key (originKeyRe), and
+// nothing else of it is taken.
 func startedBy(r *http.Request, in jobInput) (string, bool) {
-	if !isLocalSocket(r.Context()) || in.StartedBy == nil {
+	switch {
+	case in.StartedBy == nil:
 		return "", false
+	case isLocalSocket(r.Context()):
+		return clipJobText(*in.StartedBy, 128), true
+	case originCLI(r) && originKeyRe.MatchString(*in.StartedBy):
+		return *in.StartedBy, true
 	}
-	return clipJobText(*in.StartedBy, 128), true
+	return "", false
+}
+
+// checkOriginKeys refuses, on the local socket, a createdBy or startedBy
+// that looks like the origin key of another Termote: a pane here never
+// holds one, so the jobs another Termote's orchestrator owns here stay apart
+// from every pane's.
+func checkOriginKeys(r *http.Request, in jobInput) error {
+	if !isLocalSocket(r.Context()) {
+		return nil
+	}
+	if strings.HasPrefix(in.CreatedBy, originKeyPrefix) || (in.StartedBy != nil && strings.HasPrefix(*in.StartedBy, originKeyPrefix)) {
+		return invalidJob("a pane's key never starts with " + originKeyPrefix)
+	}
+	return nil
 }
 
 // jobOrder is a request's priority and after, checked as far as they can be
@@ -832,10 +888,11 @@ func (a *agentAPI) readMark(ag *jobAgent) readMark {
 }
 
 // jobTreeFor finds the worktree in names in the server's own list of its
-// workspace's worktrees: the CLI names it, the directory is the server's.
-// A browser's is ignored. A worktree at or above the home dir is refused.
+// workspace's worktrees: the CLI names it (here, or that of the Termote
+// that reaches this machine), the directory is the server's. A browser's is
+// ignored. A worktree at or above the home dir is refused.
 func (a *agentAPI) jobTreeFor(r *http.Request, in *jobWorktreeInput) (*jobTree, error) {
-	if in == nil || !isLocalSocket(r.Context()) {
+	if in == nil || (!isLocalSocket(r.Context()) && !originCLI(r)) {
 		return nil, nil
 	}
 	if a.wm == nil || !a.wm.ValidGroupID(in.Source) || !validBranchName(in.Branch) {
@@ -958,7 +1015,7 @@ func (a *agentAPI) listJobs(w http.ResponseWriter, r *http.Request) {
 		if full == nil {
 			full = []jobView{}
 		}
-		out = map[string]any{"jobs": full, "readOnly": readOnly, "serverNow": serverNow, "canGrant": canGrantJob(r),
+		out = map[string]any{"jobs": full, "readOnly": readOnly, "serverNow": serverNow, "canGrant": canGrant(r),
 			"ciAvailable": ciOn, "jobFields": jobFields}
 	}
 	// How long a finished job is kept and how many jobs fit: server

@@ -25,6 +25,10 @@ vi.mock('../hooks/use-mux-api', async (orig) => ({
 vi.mock('../hooks/use-agent-overview', () => ({
   followOverview: () => () => {},
 }))
+const nav = vi.hoisted(() => ({ openLink: vi.fn() }))
+vi.mock('../hooks/use-agent-notifications', () => ({
+  openLink: (hash: unknown, machine?: unknown) => nav.openLink(hash, machine),
+}))
 
 const NOW = Date.parse('2026-11-24T10:00:00Z')
 
@@ -130,6 +134,46 @@ describe('OverviewAsks', () => {
       within(card('Q3')).queryByRole('button', { name: 'Gone job' }),
     ).toBeNull()
     expect(within(card('Q3')).getByText('Gone job')).toBeVisible()
+  })
+
+  it("names the machine of a machine's job and opens its plan there", async () => {
+    const onOpenJob = vi.fn()
+    nav.openLink.mockReset()
+    await show(
+      [
+        ask('Q1', {
+          job: 'j1',
+          machine: '0123456789abcdef',
+          machineLabel: 'Box',
+        }),
+      ],
+      {},
+      onOpenJob,
+    )
+    // j1 is a job of this server too: the ask is about the machine's
+    const about = within(card('Q1')).getByRole('button', {
+      name: 'About job j1 on Box',
+    })
+    fireEvent.click(about)
+    expect(nav.openLink).toHaveBeenCalledWith(
+      '#/overview?plan=1',
+      '0123456789abcdef',
+    )
+    expect(onOpenJob).not.toHaveBeenCalled()
+  })
+
+  it('names a machine without a label by its id', async () => {
+    nav.openLink.mockReset()
+    await show([ask('Q1', { job: 'j1', machine: '0123456789abcdef' })])
+    fireEvent.click(
+      within(card('Q1')).getByRole('button', {
+        name: 'About job j1 on 0123456789abcdef',
+      }),
+    )
+    expect(nav.openLink).toHaveBeenCalledWith(
+      '#/overview?plan=1',
+      '0123456789abcdef',
+    )
   })
 
   it('opens the pane an ask came from, while that pane still runs here', async () => {

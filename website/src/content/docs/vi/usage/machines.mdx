@@ -87,9 +87,15 @@ trên macOS) hay bấm chuột giữa. Giữ Shift để mở cửa sổ popup t
 
 Tab Kế hoạch của [Tổng quan](/vi/usage/overview/#kế-hoạch) hiện các việc của máy đang mở và những câu
 hỏi orchestrator ở đó đặt cho bạn: bạn thêm, sửa, xoá việc và trả lời câu hỏi ngay tại đó, như khi ngồi
-trên máy kia. Ủy quyền cho hộp thoại xin quyền được cấp trên Termote của chính máy đó, khi đăng nhập ở
-đó; ở đây chỉ xem được các ủy quyền của nó. Nếu máy chạy bản Termote quá cũ để giữ việc hay câu hỏi, tab
-Kế hoạch nhắc bạn chạy `termote update` trên máy đó.
+trên máy kia. [Ủy quyền](/vi/usage/orchestrator/#ủy-quyền-cho-hộp-thoại-xin-quyền) cho hộp thoại xin
+quyền của một việc trên máy đó, và việc xác nhận các file `.env` khi dọn việc, cũng được cấp ngay tại
+đây, từ trình duyệt đăng nhập ở đây bằng mật khẩu hoặc thiết bị đã ghép có toàn quyền: máy chạy với
+`--web=false` không có trang riêng. Thiết bị chỉ xem, agent và Basic auth không bao giờ cấp được. Nếu máy
+chạy bản Termote quá cũ để giữ việc hay câu hỏi, tab Kế hoạch nhắc bạn chạy `termote update` trên máy đó.
+
+[Orchestrator](/vi/usage/orchestrator/#agent-trên-các-máy-của-bạn) trên máy tính này cũng điều khiển
+được agent trên các máy của bạn, bằng `termote agents --machine <máy>`; một máy không bao giờ điều khiển
+ngược máy tính này.
 
 [Giới hạn gói](/vi/usage/overview/#plan-limits) (trong Cài đặt và chip), tổng token ở Tổng quan và
 [thiết lập worktree](/vi/usage/sessions/#setup-và-teardown) của một repository cũng là của máy đang mở.
