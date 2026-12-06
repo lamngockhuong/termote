@@ -18,22 +18,22 @@ có bảng lệnh, vẫn dùng [thanh công cụ bàn phím](/vi/usage/keyboard/
 | ------------------------------------- | ---------------------------------- |
 | Ctrl+P (Cmd+P trên macOS)             | Danh sách file của pane            |
 | Ctrl+Shift+P (Cmd+Shift+P trên macOS) | Mọi lệnh                           |
-| Ctrl+Shift+F (Cmd+Shift+F trên macOS) | Tìm trong nội dung file (panel Files) |
-| Mục Command palette trong menu ⋯, hoặc nút ⌘ trên thanh bên phải | Mọi lệnh |
+| Ctrl+Shift+F (Cmd+Shift+F trên macOS) | Tìm trong nội dung file (panel File) |
+| Mục **Bảng lệnh** trong menu ⋯, hoặc nút ⌘ trên thanh bên phải | Mọi lệnh |
 
-Ký tự đầu tiên trong ô nhập quyết định bảng lệnh liệt kê gì. Xoá ký tự đó hoặc gõ ký tự khác thì
+Ký tự đầu tiên trong ô nhập quyết định bảng lệnh liệt kê gì. Xóa ký tự đó hoặc gõ ký tự khác thì
 bảng đổi ngay:
 
-| Bắt đầu bằng  | Liệt kê                                                   |
-| ------------- | --------------------------------------------------------- |
-| (không có)    | File của pane đang hiện                                   |
-| `>`           | Các lệnh                                                  |
-| `:`           | Một dòng của file đang mở trong Files, `:120` hoặc `:120:5` |
-| `@`           | Tab của mọi nhóm, và các pane của tab này                 |
+| Bắt đầu bằng | Liệt kê                                                                |
+| ------------ | ---------------------------------------------------------------------- |
+| (không có)   | File của pane đang hiện                                                |
+| `>`          | Các lệnh                                                               |
+| `:`          | Một dòng của file đang mở trong chế độ xem File, `:120` hoặc `:120:5` |
+| `@`          | Tab của mọi group, và các pane của tab này                             |
 
 Phím ↑ và ↓ chuyển giữa các dòng (từ dòng cuối quay lại dòng đầu), Page Up và Page Down nhảy mười
 dòng, Enter chạy dòng đang chọn, Escape đóng bảng. Nhấn lại phím đã mở một chế độ thì dòng chọn đi
-xuống một dòng. Trong danh sách `@`, Ctrl+Enter (Cmd+Enter) mở tab hoặc pane sang
+xuống thêm một dòng. Trong danh sách `@`, Ctrl+Enter (Cmd+Enter) mở tab hoặc pane sang
 [cửa sổ mới](/vi/usage/sessions/#mở-trong-cửa-sổ-mới) thay vì chuyển tới nó.
 
 ## Mở một file
@@ -41,8 +41,8 @@ xuống một dòng. Trong danh sách `@`, Ctrl+Enter (Cmd+Enter) mở tab hoặ
 - Khi ô nhập trống, danh sách gồm những file bạn mở gần đây trong pane này, mới nhất ở trên (bỏ
   file đang hiện), rồi tới các tab đang mở khác. Nhấn **Ctrl+P rồi Enter** là quay về file trước
   đó.
-- Gõ một phần tên: Termote tìm file của pane giống ô tìm trong Files, file mở gần đây xếp trước.
-  Enter mở file trong panel Files; Ctrl+Enter (Cmd+Enter) mở file trong một tab được giữ lại. Nếu
+- Gõ một phần tên: Termote tìm file của pane giống khi tìm trong chế độ xem File, file mở gần đây xếp trước.
+  Enter mở file trong panel File; Ctrl+Enter (Cmd+Enter) mở file trong một tab được giữ lại. Nếu
   bạn nhấn Enter khi danh sách chưa hiện, file đầu tiên tìm được sẽ mở ra.
 - Thêm số dòng, và số cột, sau tên như trình biên dịch hay agent vẫn in ra: `repo.ts:519` hoặc
   `repo.ts:519:7` tìm `repo.ts` rồi mở nó ở dòng 519 (cột 7). Với một khoảng dòng như
@@ -52,26 +52,26 @@ xuống một dòng. Trong danh sách `@`, Ctrl+Enter (Cmd+Enter) mở tab hoặ
   khoảng: `repo.ts:12-20,40`), file mở ở dòng đầu tiên trong danh sách, từng dòng hay khoảng được
   tô sáng, còn các dòng nằm giữa thì không. Chỉ số từ 1 trở lên đứng sau dấu `:` cuối cùng mới được
   tính, nên ổ đĩa Windows (`C:\src\repo.ts`) hay tên file có dấu `:` vẫn được tìm đúng như đã gõ.
-- Danh sách file mở gần đây lưu trên thiết bị này cho từng pane: tối đa 20 file, giữ 14 ngày, bị xoá
+- Danh sách file mở gần đây lưu trên thiết bị này cho từng pane: tối đa 20 file, giữ 14 ngày, bị xóa
   khi bạn đăng xuất. File nhạy cảm mà bạn đã chọn hiện ra không được giữ trong danh sách.
 
 ## Các lệnh
 
-Mỗi lệnh có tên nhóm và phím tắt, nếu đã gán. Lệnh chưa chạy được lúc này (pane không có agent,
+Mỗi lệnh hiện nhóm của nó và phím tắt, nếu có. Lệnh chưa chạy được lúc này (pane không có agent,
 thiết bị chỉ xem, chưa mở gì) vẫn nằm trong danh sách nhưng mờ đi, kèm lý do bên dưới; nhấn Enter
 không có tác dụng.
 
 Lệnh của agent trong pane cũng có mặt: `/tên` với Claude Code, `$tên` với skill của Codex. Khi bạn
-chọn, lệnh được chèn vào trước phần bạn đã gõ trong ô Chat và con trỏ nằm ở đó; chưa có gì được gửi.
+chọn, lệnh được chèn vào trước phần bạn đã gõ trong ô Chat, và con trỏ chuyển vào ô đó; chưa có gì được gửi.
 Nếu agent không có ô Chat mà chạy trong terminal, lệnh được gõ vào terminal, không kèm Enter. Thiết
 bị chỉ xem không dùng được các lệnh này.
 
 ## Phím khi đang ở terminal
 
 Khi terminal đang nhận phím, phím vẫn thuộc về chương trình trong pane: trên Linux và Windows,
-Ctrl+P đi vào pane (với bash là lệnh trước đó). Từ terminal, chỉ Ctrl+Shift+P mở được bảng lệnh;
+Ctrl+P đi vào pane (trong bash là gọi lại lệnh trước đó). Từ terminal, chỉ Ctrl+Shift+P mở được bảng lệnh;
 trên macOS thêm Cmd+P và Cmd+Shift+P, vì terminal không bao giờ dùng hai phím này. Phím bạn tự gán
-chỉ chạy được trong terminal khi terminal không dùng tới nó: Ctrl+Shift kèm một chữ cái khác C và V,
+cũng chỉ chạy được trong terminal khi terminal không dùng tới nó: Ctrl+Shift kèm một chữ cái khác C và V,
 hoặc trên macOS là Cmd kèm một chữ cái, chữ số hay dấu câu.
 
 ## Phím trên thanh tab phiên
@@ -81,29 +81,29 @@ Khi một tab trên thanh tab ở header có focus:
 | Phím                          | Tác dụng                                          |
 | ----------------------------- | ------------------------------------------------- |
 | ← và →, Home và End           | Chuyển focus giữa các tab                         |
-| Enter hoặc Space              | Mở tab đó                                         |
+| Enter hoặc Space              | Chuyển sang tab đó                                |
 | F2                            | Sửa tên ngay trên tab (Enter để lưu, Escape để hủy) |
 | Alt+← và Alt+→                | Đưa tab sang trái hoặc sang phải                  |
 | N                             | Tạo phiên mới, sau khi nhập tên và chọn biểu tượng |
 | Delete                        | Đóng tab, sau khi xác nhận                        |
 | Shift+F10, hoặc phím menu     | Mở menu của tab, như khi nhấp chuột phải          |
 
-Các phím này cố định, không có trong `Settings > Shortcuts`. Thiết bị chỉ xem chỉ dùng được hai
+Các phím này cố định, không có trong **Cài đặt > Phím tắt**. Thiết bị chỉ xem chỉ dùng được hai
 dòng đầu.
 
 ## Đổi phím tắt
 
-`Settings > Shortcuts` liệt kê mọi lệnh cùng phím của nó:
+**Cài đặt > Phím tắt** liệt kê mọi lệnh cùng phím của nó:
 
-- Nhấn `Change` rồi nhấn tổ hợp phím mới; Escape để huỷ. Phím phải có Ctrl (Cmd trên macOS), hoặc
+- Nhấn **Đổi** rồi nhấn tổ hợp phím mới; Escape để hủy. Phím phải có Ctrl (Cmd trên macOS), hoặc
   là một phím từ F1 tới F12, để không bao giờ chặn mất ký tự bạn đang gõ.
-- `Remove` bỏ phím của lệnh; `Reset` trả lại phím mặc định, còn `Reset all shortcuts` trả lại cho
-  mọi lệnh.
-- `Also in the terminal` cho phím chạy cả khi terminal đang nhận phím, với những phím nói ở phần
+- **Bỏ** để lệnh không còn phím nào; **Đặt lại** trả lại phím mặc định, còn **Đặt lại mọi phím tắt**
+  làm vậy cho mọi lệnh.
+- **Chạy cả trong terminal** cho phím chạy cả khi terminal đang nhận phím, với những phím nói ở phần
   trên.
 - Hai lệnh cùng một phím thì cả hai dòng được đánh dấu, và không lệnh nào chạy cho tới khi bạn đổi
-  một trong hai (riêng `Show all commands` vẫn chạy, để bạn luôn mở được bảng lệnh). Phím bạn gán thắng
-  phím mặc định: dòng của lệnh mặc định ghi rõ lệnh nào đã lấy phím đó.
+  một trong hai (riêng **Hiện mọi lệnh** vẫn chạy, để bạn luôn mở được bảng lệnh). Phím bạn tự gán
+  được ưu tiên hơn phím mặc định: dòng của lệnh mặc định ghi rõ lệnh nào đã lấy phím đó.
 - Không gán được: phím trình duyệt giữ (Ctrl+W, Ctrl+T, Ctrl+N, Ctrl+Q, Ctrl+Shift+T,
   Ctrl+Shift+N, Ctrl+Shift+W, Ctrl+Tab), Ctrl+S của trình soạn thảo, Ctrl+Shift+C và Ctrl+Shift+V
   của terminal, và các phím soạn văn bản Ctrl+A, C, V, X, Z.
@@ -114,5 +114,5 @@ bạn đăng xuất.
 <Aside type="caution">
   Trình duyệt có thể giữ một phím trước khi trang nhận được. Trên Firefox, Ctrl+Shift+P mở cửa sổ
   riêng tư nếu Termote chưa được cài như một ứng dụng: hãy dùng nút trên thanh tiêu đề, hoặc gán
-  phím khác cho `Show all commands`.
+  phím khác cho **Hiện mọi lệnh**.
 </Aside>

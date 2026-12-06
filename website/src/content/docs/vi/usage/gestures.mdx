@@ -1,5 +1,5 @@
 ---
-title: Cử chỉ di động
+title: Cử chỉ trên điện thoại
 description: "Cử chỉ vuốt cho terminal trên điện thoại trong Termote: Ctrl+C, Tab, cuộn, cỡ chữ, dán và sao chép, kèm bảng tra đầy đủ mọi cử chỉ."
 head:
   - tag: title
@@ -8,39 +8,40 @@ head:
 
 import { Aside } from '@astrojs/starlight/components';
 
-Termote hỗ trợ cử chỉ cảm ứng cho các thao tác terminal phổ biến.
+Termote có sẵn cử chỉ cảm ứng cho những thao tác terminal hay dùng.
 
 ## Hướng dẫn lần đầu
 
-Lần đầu truy cập, **màn chào** tóm tắt các cử chỉ, và **hướng dẫn nhanh 1 phút** của nó kết thúc ở
-terminal với những cử chỉ chính. Mở lại bất cứ lúc nào từ **Settings → Data & help** (**Show welcome
-screen**, **Take the tour**); danh sách đầy đủ nằm trong **Help & gestures** ở menu **More**.
+Lần đầu bạn mở Termote, **màn hình chào** tóm tắt các cử chỉ, và phần **hướng dẫn nhanh 1 phút** của nó
+kết thúc ở terminal với những cử chỉ chính. Muốn xem lại, mở **Cài đặt → Dữ liệu & trợ giúp** (**Hiện
+màn hình chào**, **Xem hướng dẫn nhanh**); danh sách đầy đủ nằm ở **Trợ giúp và cử chỉ** trong menu
+**Tùy chọn khác**.
 
 ## Tham chiếu cử chỉ
 
-| Cử chỉ    | Hành động              | Lệnh Terminal |
-| --------- | ---------------------- | ------------- |
-| Vuốt trái | Hủy/ngắt               | Ctrl+C        |
-| Vuốt phải | Tự hoàn thành bằng Tab | Tab           |
-| Kéo lên   | Cuộn xuống             | -             |
-| Kéo xuống | Cuộn lên               | -             |
-| Nhấn giữ  | Dán clipboard          | Paste         |
-| Chụm vào  | Giảm font              | -             |
-| Chụm ra   | Tăng font              | -             |
+| Cử chỉ    | Tác dụng            | Lệnh terminal |
+| --------- | ------------------- | ------------- |
+| Vuốt trái | Hủy/ngắt            | Ctrl+C        |
+| Vuốt phải | Hoàn thành bằng Tab | Tab           |
+| Kéo lên   | Cuộn xuống          | -             |
+| Kéo xuống | Cuộn lên            | -             |
+| Nhấn giữ  | Dán từ clipboard    | Dán           |
+| Chụm vào  | Thu nhỏ chữ         | -             |
+| Chụm ra   | Phóng to chữ        | -             |
 
-Kéo lên hoặc xuống thì lịch sử chạy theo ngón tay. Vuốt nhanh rồi thả tay thì lịch sử còn trôi tiếp, chậm dần rồi dừng, hoặc dừng ngay khi bạn chạm lại màn hình. Với backend tmux, lịch sử được cuộn trong chế độ copy của tmux, mỗi lần vuốt một trang.
+Khi bạn kéo lên hoặc xuống, lịch sử chạy theo ngón tay. Vuốt nhanh rồi thả tay thì lịch sử còn trôi tiếp, chậm dần rồi dừng, hoặc dừng ngay khi bạn chạm lại màn hình. Với backend tmux, lịch sử được cuộn trong chế độ copy của tmux, mỗi lần vuốt một trang.
 
 ## Vùng cử chỉ
 
-Cử chỉ hoạt động trong vùng terminal. Header, thanh công cụ bàn phím và các bảng trượt được loại trừ.
+Cử chỉ chỉ có tác dụng trong vùng terminal. Header, thanh công cụ bàn phím và các bảng trượt không nhận cử chỉ.
 
 <Aside>
-Cử chỉ bị tắt trên desktop nơi tương tác chuột được ưu tiên. Trên mobile, dùng cử chỉ để thao tác nhanh hoặc nhấn nút **Extra keys** (⋯) trên thanh công cụ bàn phím: hàng Actions trong đó có sẵn Clear, Cancel, Clear line và Exit.
+Trên máy tính, cử chỉ bị tắt vì ở đó dùng chuột tiện hơn. Trên điện thoại, hãy dùng cử chỉ cho thao tác nhanh, hoặc chạm nút **Phím khác** (⋯) trên thanh công cụ bàn phím: hàng **Thao tác** trong đó có sẵn Xóa màn hình, Ngắt, Xóa dòng và Thoát.
 </Aside>
 
 ## Thông báo
 
-Thông báo ở gần đầu màn hình tự đóng sau vài giây. Muốn đóng sớm hơn thì vuốt nó lên hoặc sang một bên.
+Thông báo gần đầu màn hình tự đóng sau vài giây. Muốn đóng sớm hơn, hãy vuốt nó lên hoặc sang một bên.
 Khi ngón tay còn giữ, thông báo không tự đóng; thả tay ra thì nó đếm lại từ đầu, còn vuốt chưa đủ xa thì
 nó trở về chỗ cũ. Dùng chuột cũng làm được như vậy.
 
@@ -48,31 +49,31 @@ nó trở về chỗ cũ. Dùng chuột cũng làm được như vậy.
 
 - Phạm vi: 6px - 24px
 - Mặc định: 14px
-- Điều chỉnh bằng chụm hoặc nút toolbar
-- Chỉ áp dụng cho terminal: nút chỉnh và thao tác chụm chỉ hiện và hoạt động ở view terminal
+- Chỉnh bằng cách chụm hoặc bằng nút trên thanh công cụ
+- Chỉ áp dụng cho terminal: nút chỉnh và thao tác chụm chỉ hiện và có tác dụng ở chế độ xem terminal
 
-Với backend Herdr, khi [Fit herdr pane to this device](/vi/usage/settings/) đang tắt, pane giữ khổ của desktop. Trên màn hình nhỏ hơn pane, font khi đó là mức phóng: 14 cho pane vừa màn hình, mỗi nấc tăng hoặc giảm làm chữ to hoặc nhỏ đi 1px. Pane to hơn màn hình thì chạy theo ngón tay: sang hai bên, và lên xuống tới mép pane. Tới mép rồi thì kéo tiếp sẽ cuộn lịch sử.
+Với backend Herdr, khi [Co giãn pane herdr theo thiết bị này](/vi/usage/settings/) đang tắt, pane giữ kích thước của máy tính. Trên màn hình nhỏ hơn pane, cỡ chữ khi đó đóng vai trò mức phóng: 14 cho pane vừa màn hình, mỗi nấc tăng hoặc giảm làm chữ to hoặc nhỏ đi 1px. Pane to hơn màn hình thì chạy theo ngón tay: sang hai bên, và lên xuống tới mép pane. Tới mép rồi, kéo tiếp sẽ cuộn lịch sử.
 
-## Dán từ Clipboard
+## Dán từ clipboard
 
-Nhấn giữ để dán có thể không hoạt động trên một số trình duyệt do hạn chế của Clipboard API:
-- **iOS Safari**: Không hỗ trợ nhấn giữ, dùng **nút Paste** thay thế
-- **Chrome di động**: Hoạt động với HTTPS
-- **Trình duyệt khác**: Có thể cần cấp quyền clipboard
+Nhấn giữ để dán có thể không chạy trên mọi trình duyệt, do Clipboard API bị hạn chế:
+- **iOS Safari**: không hỗ trợ nhấn giữ, hãy dùng **nút Dán**
+- **Chrome trên điện thoại**: chạy được qua HTTPS
+- **Trình duyệt khác**: có thể cần cấp quyền clipboard
 
-Nếu dán thất bại, thông báo toast sẽ hướng dẫn bạn dùng nút Paste hoặc nhập text.
+Nếu dán không được, một thông báo sẽ nhắc bạn dùng nút Dán hoặc ô nhập chữ.
 
 ## Sao chép chữ
 
-Mỗi lần chạm vào terminal đều là một cử chỉ, nên không chọn chữ trực tiếp trên terminal được. Hãy nhấn
-**phím chọn chữ** (nhãn **Select text**) trên thanh công cụ: một bảng hiện chữ của pane cùng lịch sử,
-và ở đó nhấn giữ rồi kéo tay nắm để chọn như mọi chỗ khác trên điện thoại. Nhấn **Copy** để chép vùng
-chọn hoặc **Copy all** để chép hết. Xem [Sao chép chữ](/vi/usage/keyboard/#sao-chép-chữ).
+Mỗi lần chạm vào terminal đều là một cử chỉ, nên không chọn chữ ngay trên terminal được. Hãy chạm phím
+**Chọn chữ** trên thanh công cụ: một bảng hiện chữ của pane cùng lịch sử, và ở đó bạn nhấn giữ rồi kéo
+tay nắm để chọn như ở mọi chỗ khác trên điện thoại. Chạm **Sao chép** để chép phần đã chọn, hoặc **Sao
+chép hết**. Xem [Sao chép chữ](/vi/usage/keyboard/#sao-chép-chữ).
 
 ## Mẹo
 
-1. **Hủy nhanh**: Vuốt trái để gửi Ctrl+C khi lệnh bị treo
-2. **Tự hoàn thành bằng Tab**: Vuốt phải để tự hoàn thành tên file/lệnh
-3. **Xem lại output**: Vuốt xuống để xem nội dung cũ hơn, vuốt lên để quay lại (giống các phím cuộn trên thanh công cụ)
-4. **Lỗi dán**: Nếu nhấn giữ không hoạt động, dùng nút Paste trên toolbar
-5. **Sao chép**: Dùng phím chọn chữ; nhấn giữ trên terminal là dán, không phải chọn
+1. **Hủy nhanh**: vuốt trái để gửi Ctrl+C khi lệnh bị treo
+2. **Hoàn thành bằng Tab**: vuốt phải để tự điền tên file/lệnh
+3. **Xem lại output**: vuốt xuống để đọc output cũ hơn, vuốt lên để quay lại (giống các phím cuộn trên thanh công cụ)
+4. **Không dán được**: nếu nhấn giữ không có tác dụng, hãy dùng nút Dán trên thanh công cụ
+5. **Sao chép**: dùng phím Chọn chữ; nhấn giữ trên terminal là dán, không bao giờ là chọn
