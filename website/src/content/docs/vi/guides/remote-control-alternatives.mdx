@@ -9,7 +9,7 @@ head:
 import { Aside } from "@astrojs/starlight/components";
 
 Remote Control của Anthropic là một cách vào Claude Code từ điện thoại, nhưng không phải cách duy nhất. Trang này
-đặt nó cạnh hai lựa chọn tự host: ứng dụng SSH kèm tmux, và Termote, công cụ mà trang web này viết tài liệu.
+đặt nó cạnh hai lựa chọn tự host: ứng dụng SSH kèm tmux, và Termote, công cụ mà trang web này hướng dẫn.
 
 <Aside>
   Đối chiếu với tài liệu của từng dự án vào tháng 11/2026. Mỗi ô chỉ ghi điều tài liệu đó nói. Hãy mở liên kết nguồn
@@ -22,12 +22,12 @@ Remote Control của Anthropic là một cách vào Claude Code từ điện tho
 | --- | --- | --- | --- |
 | Chạy ở đâu | Máy của bạn, kết nối thẳng | Máy của bạn, chuyển tiếp qua API của Anthropic | Máy của bạn, qua SSH |
 | Gói Claude cần có | Không cần (gói trả phí hay API key) | Pro, Max, Ultra, Team hoặc Enterprise; không dùng API key | Không cần |
-| Mở phiên mới từ điện thoại | Có | Có, ở server mode | Có (`tmux new`) |
+| Mở phiên mới từ điện thoại | Có | Có, ở chế độ server | Có (`tmux new`) |
 | Agent | Claude Code và Codex dạng chat; CLI bất kỳ trong terminal | Chỉ Claude Code | CLI bất kỳ, dạng terminal |
-| Phím trên điện thoại | Thanh phím Tab, Esc, Ctrl, mũi tên; cử chỉ | Ứng dụng chat, không có terminal | Tuỳ ứng dụng SSH |
+| Phím trên điện thoại | Thanh phím Tab, Esc, Ctrl, mũi tên; cử chỉ | Ứng dụng chat, không có terminal | Tùy ứng dụng SSH |
 | File và git diff | Duyệt file, xem trước, diff và stage | Gửi ảnh và file vào phiên | Qua lệnh shell |
-| Thông báo | Web Push khi agent làm xong hoặc cần bạn | Đẩy khi một task xong hoặc Claude cần bạn quyết định | Không có |
-| Giấy phép | MIT | Một phần của Claude Code | tmux: ISC; ứng dụng tuỳ loại |
+| Thông báo | Web Push khi agent làm xong hoặc cần bạn | Thông báo đẩy khi Claude làm xong một tác vụ hoặc cần bạn quyết định | Không có |
+| Giấy phép | MIT | Một phần của Claude Code | tmux: ISC; ứng dụng thì tùy loại |
 | Máy phải luôn bật | Có | Có | Có |
 
 Nguồn: [tài liệu Termote](/vi/getting-started/),
@@ -38,7 +38,7 @@ Nguồn: [tài liệu Termote](/vi/getting-started/),
 
 - **Remote Control** hợp khi bạn đã trả tiền cho một gói Claude, không muốn cài gì trên điện thoại ngoài ứng dụng
   Claude, và chỉ cần Claude Code. Máy bạn không mở cổng nào để nghe; đổi lại, transcript của phiên được lưu trên
-  server của Anthropic trong lúc kết nối, và cách dùng bằng API key bị loại ra.
+  server của Anthropic trong lúc kết nối, và không dùng được với API key.
 - **Ứng dụng SSH kèm tmux** hợp khi một terminal trên điện thoại là đủ và bạn vốn đã SSH vào máy được. Máy tính
   không cần cài thêm gì, nhưng không có gì báo cho bạn khi agent đang chờ.
 - **Termote** hợp khi bạn muốn Claude Code và Codex dạng chat, file và git diff của phiên, cùng mọi terminal của máy
@@ -49,7 +49,7 @@ Nguồn: [tài liệu Termote](/vi/getting-started/),
 - Bạn tự cài, tự chạy, và tự chọn cách để điện thoại vào được: mạng LAN, Tailscale, hoặc Cloudflare Tunnel có Access
   đứng trước. Remote Control thì không cần dựng mạng gì.
 - Máy tính phải luôn bật và không ngủ. Điều này đúng với mọi lựa chọn ở đây, kể cả Remote Control.
-- Nó là một shell từ xa: ai đăng nhập với toàn quyền thì làm được mọi thứ người dùng của bạn làm được. Hãy đọc
+- Nó là một shell từ xa: ai đăng nhập với toàn quyền thì làm được mọi thứ tài khoản của bạn làm được. Hãy đọc
   [mô hình bảo mật](/vi/usage/security/) trước khi mở nó ra ngoài máy của bạn.
 - View Chat chỉ dành cho Claude Code và Codex. Agent khác, như GitHub Copilot CLI, chỉ dùng được trong view
   terminal.
