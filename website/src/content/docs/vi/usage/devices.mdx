@@ -1,20 +1,20 @@
 ---
-title: Ghép thiết bị
-description: "Cho điện thoại hoặc trình duyệt của đồng nghiệp đăng nhập Termote bằng mã dùng một lần, tạo từ terminal hay thiết bị đã đăng nhập, chỉ xem hoặc toàn quyền."
+title: Ghép cặp thiết bị
+description: "Cho điện thoại hay trình duyệt của đồng nghiệp đăng nhập Termote bằng mã dùng một lần, tạo từ terminal hoặc thiết bị đã đăng nhập, chỉ xem hay toàn quyền, thu hồi bất cứ lúc nào."
 head:
   - tag: title
-    content: "Ghép điện thoại bằng mã dùng một lần | Termote"
+    content: "Ghép cặp điện thoại bằng mã dùng một lần | Termote"
 ---
 
 import { Aside } from "@astrojs/starlight/components";
 
-Mọi người đăng nhập bằng một mật khẩu đã lưu. Muốn cho thiết bị khác vào mà không đưa mật khẩu đó, hãy
-ghép thiết bị: bạn tạo một mã dùng một lần, thiết bị mới nhập mã, và từ đó nó tự đăng nhập. Mỗi thiết bị
-ghép có tên và vai trò, và bạn đăng xuất riêng từng thiết bị mà không phải đổi mật khẩu. Ghép thiết bị cần
-đăng nhập, nên bị tắt khi chạy với `--no-auth`. Thiết bị đã ghép được tin tới đâu thì xem trang
-[Mô hình bảo mật](/vi/usage/security/).
+Ai cũng đăng nhập bằng cùng một mật khẩu đã lưu. Muốn cho thêm một thiết bị vào mà không phải đưa mật
+khẩu đó, hãy ghép cặp: bạn tạo một mã dùng một lần, thiết bị mới nhập mã, và từ đó thiết bị ấy tự đăng
+nhập. Mỗi thiết bị đã ghép cặp có tên và vai trò riêng, và bạn có thể đăng xuất từng thiết bị mà không
+cần đổi mật khẩu. Ghép cặp cần có đăng nhập, nên không dùng được khi chạy với `--no-auth`. Thiết bị đã
+ghép cặp được tin tới đâu, xem trang [Mô hình bảo mật](/vi/usage/security/).
 
-## Ghép từ terminal
+## Ghép cặp từ terminal
 
 ```bash
 termote pair                      # thiết bị chỉ xem (mặc định), đăng nhập trong 30 ngày
@@ -23,68 +23,72 @@ termote pair --expires 7d         # 12h, 7d, 2w: từ 1 giờ tới 400 ngày
 termote pair --expires never      # không giới hạn thời gian
 ```
 
-Lệnh in ra một mã dạng `ABCDE-FGHJK`, một đường dẫn và một mã QR. Mã chỉ dùng được một lần và hết hạn
-sau 5 phút. Thiết bị được ghép giữ đăng nhập trong 30 ngày, trừ khi `--expires` nói khác; quá hạn thì nó
-bị đăng xuất và phải ghép lại. Trên thiết bị mới, quét mã QR, mở đường dẫn, hoặc mở `/pair` trên địa chỉ Termote rồi gõ mã.
-Nếu bạn không đặt `--name`, thiết bị mới được hỏi tên, không thì tên lấy theo trình duyệt của nó.
+Lệnh in ra một mã dạng `ABCDE-FGHJK`, một liên kết và một mã QR. Mã chỉ dùng được một lần và hết hạn
+sau 5 phút. Thiết bị được ghép cặp giữ đăng nhập trong 30 ngày, trừ khi `--expires` đặt khác; quá hạn,
+nó bị đăng xuất và phải ghép cặp lại. Trên thiết bị mới, hãy quét mã QR, mở liên kết, hoặc mở `/pair`
+trên địa chỉ Termote của bạn rồi gõ mã. Nếu bạn không đặt `--name`, thiết bị mới sẽ được hỏi tên; không
+nhập thì nó lấy tên theo trình duyệt.
 
-## Ghép từ một thiết bị đã đăng nhập
+## Ghép cặp từ một thiết bị đã đăng nhập
 
-Trên thiết bị có toàn quyền, mở **Settings > Devices > Pair a device**, chọn **View only** hoặc toàn
-quyền, chọn thời gian **Stays signed in for** (30 ngày nếu bạn không chọn khác, hoặc **Never**), đặt tên
-nếu muốn, rồi cho thiết bị mới xem mã hoặc mã QR. Cũng trong danh sách đó, mỗi thiết bị đã ghép hiện kèm
-vai trò, lần dùng cuối, ai đã ghép nó, hạn dùng và nút **Revoke**.
+Trên một thiết bị có toàn quyền, mở **Cài đặt > Thiết bị > Ghép thiết bị**, chọn **Chỉ xem** hoặc
+**Toàn quyền**, chọn **Thời hạn đăng nhập** (30 ngày nếu bạn không chọn khác, hoặc **Không hết hạn**),
+đặt tên nếu muốn, rồi đưa mã hoặc mã QR cho thiết bị mới. Cũng danh sách đó hiện từng thiết bị đã ghép
+cặp kèm vai trò, lần dùng gần nhất, ai đã ghép cặp nó, hạn dùng, và nút **Thu hồi**.
 
-Chỉ mật khẩu mới ghép được thiết bị toàn quyền: đăng nhập bằng mật khẩu, hoặc chạy `termote pair` trên
-server. Thiết bị đã ghép chỉ ghép được thiết bị chỉ xem, và thiết bị có hạn không ghép được thiết bị nào
-sống lâu hơn nó (không có **Never**).
+Chỉ mật khẩu mới ghép cặp được thiết bị toàn quyền: đăng nhập bằng mật khẩu, hoặc chạy `termote pair`
+trên server. Thiết bị đã ghép cặp chỉ ghép cặp được thiết bị chỉ xem, và thiết bị có thời hạn không ghép
+cặp được thiết bị nào có thời hạn dài hơn nó (không có **Không hết hạn**).
 
 <Aside>
-  Ứng dụng iOS cài ra màn hình chính không dùng chung cookie với Safari, nên quét QR không đăng nhập được
-  cho nó. Hãy mở trang đăng nhập của ứng dụng và dùng liên kết **Have a pairing code?**.
+  Ứng dụng iOS thêm ra màn hình chính không dùng chung cookie với Safari, nên quét mã QR không đăng nhập
+  được cho ứng dụng đó. Hãy mở trang đăng nhập của ứng dụng và dùng **Have a pairing code?**.
 </Aside>
 
 ## Liệt kê và thu hồi
 
 ```bash
-termote devices                   # id, tên, vai trò, ngày ghép, lần dùng cuối, hạn dùng, ai ghép
-termote devices revoke <id>       # đăng xuất thiết bị và đóng các terminal đang mở của nó
+termote devices                   # id, tên, vai trò, ngày ghép cặp, lần dùng gần nhất, hạn dùng, ai ghép cặp
+termote devices revoke <id>       # đăng xuất thiết bị và đóng các terminal nó đang mở
 ```
 
-Thu hồi có hiệu lực ngay, và thu hồi luôn mọi thiết bị mà thiết bị đó đã ghép. Đăng xuất trên một thiết
-bị đã ghép chỉ thu hồi chính thiết bị đó: các thiết bị nó đã ghép vẫn còn, hiện là do một thiết bị đã gỡ
-ghép. Đăng xuất một trình duyệt trong Settings > Signed-in browsers (hoặc `termote signins revoke`) thu hồi
-các thiết bị nó đã ghép, hiện là do một trình duyệt đã đăng nhập ghép. Thiết bị do một trình duyệt ghép
-trước 2.0.1 hiện là ghép bằng mật khẩu và vẫn còn khi trình duyệt đó đăng xuất: hãy thu hồi nó bằng tay. Mật khẩu mới
-(`termote start --fresh`) đăng xuất mọi thiết bị đã ghép. Sau khi thu hồi một thiết bị
-toàn quyền, hãy chạy thêm `termote start --fresh`: nó từng có shell (xem
+Thu hồi có hiệu lực ngay, và thu hồi luôn mọi thiết bị mà thiết bị đó đã ghép cặp. Đăng xuất trên một
+thiết bị đã ghép cặp chỉ thu hồi chính thiết bị đó: các thiết bị nó đã ghép cặp vẫn còn, hiện là được ghép
+cặp bởi một thiết bị đã bị xóa. Đăng xuất một trình duyệt ở Cài đặt > Trình duyệt đã đăng nhập (hoặc
+`termote signins revoke`) sẽ thu hồi các thiết bị trình duyệt đó đã ghép cặp, hiện là được ghép cặp từ
+một trình duyệt đã đăng nhập. Thiết bị do một trình duyệt ghép cặp trước bản 2.0.1 hiện là được ghép cặp
+bằng mật khẩu, và vẫn còn khi trình duyệt đó đăng xuất: hãy tự thu hồi nó. Đổi mật khẩu mới
+(`termote start --fresh`) sẽ đăng xuất mọi thiết bị đã ghép cặp. Sau khi thu hồi một thiết bị toàn
+quyền, hãy chạy thêm `termote start --fresh`, vì thiết bị đó đã từng có shell (xem
 [Mô hình bảo mật](/vi/usage/security/#khi-mất-một-thiết-bị)).
 
-Thiết bị ghép với **Never** giữ đăng nhập tới khi bạn thu hồi, nên hãy cho Termote một tên máy riêng:
-cookie được mọi dịch vụ cùng tên máy nhận chung.
+Thiết bị ghép cặp với **Không hết hạn** giữ đăng nhập tới khi bạn thu hồi, nên hãy cho Termote một host
+name riêng: mọi dịch vụ trên cùng một host name dùng chung cookie.
 
 ## Chỉ xem
 
-Thiết bị chỉ xem được xem terminal, Chat và Files/Changes, ngoài ra không làm gì: server từ chối mọi thao
-tác ghi, còn giao diện ẩn các nút ghi và hiện biểu ngữ **View only**.
+Thiết bị chỉ xem được xem terminal, chế độ xem Chat và File/Thay đổi, ngoài ra không làm được gì: server
+từ chối mọi thao tác ghi, còn giao diện ẩn các nút có thể ghi và hiện biểu ngữ **Chỉ xem**.
 
-- **Terminal:** không gõ, không đổi kích thước, không cuộn khung nhìn chung. Với tmux, nó theo cửa sổ đang
-  hoạt động của từng session; với Herdr, nó tự chọn tab trên thiết bị của mình nhưng không cuộn được lịch
-  sử.
-- **Cần tmux 3.2 trở lên:** với tmux cũ hơn hoặc psmux, thiết bị chỉ xem không dùng được terminal và biểu
-  ngữ nói rõ điều đó. Chat và Files vẫn dùng được.
-- **Files:** chỉ với pane nằm trong một git repository không phải thư mục home của bạn (hay thư mục chứa
-  nó), chỉ những file git đang theo dõi (không bao giờ file chưa ai `git add`, cũng không file git bỏ qua,
-  như `.env.local` hay log; file vừa thêm hiện chậm tối đa 30 giây), và không bao giờ mở file thuộc loại
-  nhạy cảm (`.env`, khóa, v.v.). Changes chỉ liệt kê thay đổi của file đang được theo dõi.
-- **Chat:** đọc được những gì bạn và agent viết, cùng hộp thoại đang mở, nhưng không trả lời được. Mọi
-  lần gọi tool và output của lệnh đều bị bỏ đi: không có lệnh, file, đầu vào hay kết quả của tool nào,
-  cũng không có output của lệnh `!`. Thẻ hộp thoại đang mở vẫn hiện đúng những gì terminal hiện.
-- **Mọi thứ agent đã in ra đều đọc được.** Chỉ ghép thiết bị chỉ xem cho người bạn chấp nhận để họ nhìn
-  qua vai.
-- Không nhận thông báo đẩy, và mỗi thiết bị chỉ xem mở tối đa 2 terminal.
+- **Terminal:** không gõ, không đổi kích thước, không cuộn được khung nhìn chung. Với tmux, thiết bị theo
+  window đang hoạt động của từng phiên; với Herdr, nó tự chọn tab trên chính thiết bị của mình nhưng không
+  cuộn được lịch sử.
+- **Cần tmux 3.2 trở lên:** với tmux cũ hơn hoặc psmux, thiết bị chỉ xem không dùng được terminal, và
+  biểu ngữ báo rõ điều đó. Chat và File vẫn dùng được.
+- **File:** chỉ với pane nằm trong một repo git không phải thư mục home của bạn (hay thư mục cha của
+  nó), chỉ những file git đang theo dõi (không bao giờ có file chưa ai `git add`, hay file git bỏ qua như
+  `.env.local` hoặc log; file vừa thêm có thể hiện chậm tới 30 giây), và không bao giờ có file bị đánh dấu
+  nhạy cảm (`.env`, khóa, v.v.). Chế độ xem Thay đổi chỉ liệt kê
+  thay đổi của file đang được theo dõi.
+- **Chat:** đọc được những gì bạn và agent đã viết, cùng hộp thoại đang mở, nhưng không trả lời được.
+  Lời gọi tool và output của lệnh bị bỏ hẳn: không có lệnh, file, đầu vào hay kết quả của tool nào, cũng
+  không có output của lệnh `!`. Thẻ của hộp thoại đang mở vẫn hiện đúng những gì terminal hiện.
+- **Mọi thứ agent đã in ra đều đọc được.** Chỉ ghép cặp thiết bị chỉ xem cho người mà bạn sẵn lòng để
+  họ đứng sau nhìn màn hình của mình.
+- Không có thông báo đẩy, và mỗi thiết bị chỉ xem mở được tối đa 2 terminal.
 
 ## Container
 
-`termote container up` giữ các thiết bị đã ghép trong ổ lưu trữ tên `termote-state-<uid>`, nên chúng còn
-sau `container up` và `update`. `termote container down` giữ ổ này; `termote uninstall --purge` xóa nó.
+`termote container up` giữ các thiết bị đã ghép cặp trong một volume tên `termote-state-<uid>`, nên chúng
+vẫn còn sau `container up` và `update`. `termote container down` giữ volume này;
+`termote uninstall --purge` xóa nó.

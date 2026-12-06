@@ -9,17 +9,17 @@ head:
 import { Aside } from "@astrojs/starlight/components";
 
 Một Termote có thể nối tới Termote trên những máy khác của bạn qua SSH. Các máy đó hiện ở mục **Máy**
-trong sidebar, mỗi máy kèm trạng thái và các agent đang chạy trên nó. Mở một máy thì cả app làm việc trên
-máy đó: terminal, [Chat](/vi/usage/agent-chat/), Files và Changes đều đọc ghi ổ đĩa của chính máy ấy. Bạn vẫn dùng một địa chỉ và
+trong sidebar, mỗi máy kèm trạng thái và các agent đang chạy trên nó. Mở một máy thì cả ứng dụng làm việc
+trên máy đó: terminal, [chế độ xem Chat](/vi/usage/agent-chat/), File và Thay đổi đều đọc ghi ổ đĩa của chính máy ấy. Bạn vẫn dùng một địa chỉ và
 một lần đăng nhập; máy kia không cần mở cổng nào, chỉ cần SSH.
 
-Chỉ có thể thêm và gỡ máy từ terminal của máy chạy Termote chính. App chỉ chọn máy, không bao giờ thấy tên
-host, user hay khoá của máy đó.
+Chỉ có thể thêm và gỡ máy từ terminal của máy chạy Termote chính. Ứng dụng chỉ chọn máy, không bao giờ thấy
+tên host, user hay khóa của máy đó.
 
 ## Trước khi bắt đầu
 
 - Trên máy kia: đã cài Termote và chạy ở chế độ native (`termote start`); trên Linux và macOS, `add` đề
-  nghị làm cả hai việc này giúp bạn. Termote chạy trong container thì không nối tới được.
+  nghị làm cả hai việc này giúp bạn. Không nối tới được Termote chạy ở chế độ container.
 - Trên máy này: có OpenSSH client (`ssh` và `ssh-keygen`), và từ terminal của bạn đã SSH được sang máy kia
   (một `Host` trong `~/.ssh/config` hoặc tên host). Hai máy chạy cùng một bản Termote.
 
@@ -32,8 +32,8 @@ termote machine add pi --label "Pi nhà bếp"
 
 `add` làm bốn việc:
 
-1. Lần đầu, tạo một khoá riêng của Termote (`~/.config/termote/ssh/id_ed25519`), không đặt mật khẩu cho
-   khoá vì server dùng nó khi không có ai ngồi trước máy.
+1. Lần đầu, tạo một khóa riêng của Termote (`~/.config/termote/ssh/id_ed25519`), không có cụm mật khẩu
+   bảo vệ, vì server dùng nó mà không có ai ngồi trước máy.
 2. Nối sang bằng chính tài khoản SSH của bạn. Nếu `known_hosts` của bạn đã có host key của máy đó, Termote chép
    nó sang `known_hosts` riêng của Termote (tách khỏi của bạn), nên key đó được kiểm tra và key khác bị từ chối;
    nếu chưa có, OpenSSH hỏi bạn xác nhận host key, và key được lưu ở đó.
@@ -42,13 +42,13 @@ termote machine add pi --label "Pi nhà bếp"
    nó, đồng thời hiện những gì `termote start` in ra ở đó, kể cả mật khẩu mới. Nếu Termote ở đó cũ hơn máy
    này, lệnh đề nghị cập nhật (`termote update --version`, server bên đó sẽ khởi động lại); bản cũ tới mức
    chưa có tính năng máy thì phải cập nhật xong mới thêm được.
-4. Khi bạn đồng ý, thêm một dòng vào `~/.ssh/authorized_keys` trên máy đó: khoá của Termote, chỉ được chạy
+4. Khi bạn đồng ý, thêm một dòng vào `~/.ssh/authorized_keys` trên máy đó: khóa của Termote, chỉ được chạy
    `termote bridge` (lệnh bắt buộc trong `command=` kèm `restrict`: không shell, không chuyển tiếp cổng,
    không TTY).
 
-Sau đó nó nối thử đúng như server sẽ nối (khoá của Termote, không hỏi gì), và chỉ lưu máy khi lần nối này
-thành công. `--yes` cài Termote, cập nhật và cài khoá mà không hỏi, `--no-check` lưu máy mà bỏ qua lần kiểm cuối, `--print-key` chỉ
-in dòng khoá để bạn tự cài.
+Sau đó nó nối thử đúng như server sẽ nối (khóa của Termote, không hỏi gì), và chỉ lưu máy khi lần nối này
+thành công. `--yes` cài Termote, cập nhật và cài khóa mà không hỏi, `--no-check` lưu máy mà bỏ qua lần kiểm tra cuối, `--print-key` chỉ
+in dòng khóa để bạn tự cài.
 
 Muốn lấy các máy Herdr đã biết thì dùng `termote machine import --herdr`: lệnh hỏi từng máy rồi chạy `add`
 cho máy đó.
@@ -65,11 +65,11 @@ termote machine add pi --host-key=SHA256:... --allow-install=2.40.0 --allow-key
 termote machine user-key [--create] [--json]       # public key của bạn, cho máy chỉ nhận mật khẩu
 ```
 
-Có `--host-key` thì khoá máy đưa ra phải đúng khoá đó (lệnh đọc lại), mọi lệnh ssh của lần thêm chạy không hỏi gì,
-và lệnh cũng không hỏi gì: mỗi câu cần cờ riêng của nó (`--allow-key`, `--allow-install=<phiên bản>`,
+Có `--host-key` thì host key máy đưa ra phải đúng key đó (lệnh đọc lại), mọi lệnh ssh của lần thêm đều chạy
+không nhắc nhập gì, và lệnh không hỏi câu nào: mỗi câu cần cờ riêng của nó (`--allow-key`, `--allow-install=<phiên bản>`,
 `--allow-update=<phiên bản>`, đúng như `--dry-run` liệt kê). Gặp một câu chưa có cờ, hoặc cờ mang phiên bản khác,
-lệnh thêm dừng lại. Không dùng được `--yes` cùng nó. Khoá của bạn phải đăng nhập được trước: `machine user-key`
-in khoá ra (hoặc tạo một khoá không có cụm mật khẩu bảo vệ với `--create`) để bạn thêm vào `~/.ssh/authorized_keys` trên máy
+lệnh thêm dừng lại. Không dùng được `--yes` cùng nó. Khóa của bạn phải đăng nhập được trước: `machine user-key`
+in khóa ra (hoặc tạo một khóa không có cụm mật khẩu bảo vệ với `--create`) để bạn thêm vào `~/.ssh/authorized_keys` trên máy
 đó.
 
 ## Dùng một máy
@@ -79,17 +79,17 @@ cần bạn hoặc đang chạy; máy nào không kết nối được thì bên
 Các agent của máy đang mở nằm ở mục **Agent**. Bấm vào một máy để mở: trang tải
 lại trên máy đó (địa chỉ có thêm `?machine=<id>`), tiêu đề hiện tên máy, và mọi thao tác đều diễn ra ở đó.
 Dưới mục **Máy**, một dòng tiêu đề như **Trên Máy này** cho biết danh sách bên dưới thuộc máy nào. Bấm
-**Máy này** để quay về. Trong command palette, **Chuyển sang máy kế tiếp** lần lượt đổi qua từng máy.
+**Máy này** để quay về. Trong bảng lệnh, **Chuyển sang máy kế tiếp** lần lượt đổi qua từng máy.
 
 Trên máy tính, một máy cũng mở được trong cửa sổ mới để máy đang mở vẫn còn trên màn hình: bấm chuột phải
 vào máy đó (hoặc chọn nó rồi nhấn Shift+F10) và chọn **Mở trong cửa sổ mới**, hoặc Ctrl+Click (Cmd+Click
 trên macOS) hay bấm chuột giữa. Giữ Shift để mở cửa sổ popup thay cho một tab.
 
 Tab Kế hoạch của [Tổng quan](/vi/usage/overview/#kế-hoạch) hiện các việc của máy đang mở và những câu
-hỏi orchestrator ở đó đặt cho bạn: bạn thêm, sửa, xoá việc và trả lời câu hỏi ngay tại đó, như khi ngồi
+hỏi orchestrator ở đó đặt cho bạn: bạn thêm, sửa, xóa việc và trả lời câu hỏi ngay tại đó, như khi ngồi
 trên máy kia. [Ủy quyền](/vi/usage/orchestrator/#ủy-quyền-cho-hộp-thoại-xin-quyền) cho hộp thoại xin
 quyền của một việc trên máy đó, và việc xác nhận các file `.env` khi dọn việc, cũng được cấp ngay tại
-đây, từ trình duyệt đăng nhập ở đây bằng mật khẩu hoặc thiết bị đã ghép có toàn quyền: máy chạy với
+đây, từ trình duyệt đăng nhập ở đây bằng mật khẩu hoặc thiết bị đã ghép cặp có toàn quyền: máy chạy với
 `--web=false` không có trang riêng. Thiết bị chỉ xem, agent và Basic auth không bao giờ cấp được. Nếu máy
 chạy bản Termote quá cũ để giữ việc hay câu hỏi, tab Kế hoạch nhắc bạn chạy `termote update` trên máy đó.
 
@@ -98,16 +98,16 @@ chạy bản Termote quá cũ để giữ việc hay câu hỏi, tab Kế hoạc
 ngược máy tính này.
 
 [Giới hạn gói](/vi/usage/overview/#plan-limits) (trong Cài đặt và chip), tổng token ở Tổng quan và
-[thiết lập worktree](/vi/usage/sessions/#setup-và-teardown) của một repository cũng là của máy đang mở.
+[thiết lập worktree](/vi/usage/sessions/#setup-và-teardown) của một repo cũng là của máy đang mở.
 Muốn bật giới hạn gói ở đó, đặt Termote làm status line của nó hay sửa thiết lập worktree, bạn cần một
-trình duyệt đăng nhập ở đây bằng mật khẩu hoặc thiết bị đã ghép có toàn quyền, như khi dùng ngay trên máy
+trình duyệt đăng nhập ở đây bằng mật khẩu hoặc thiết bị đã ghép cặp có toàn quyền, như khi dùng ngay trên máy
 đó, và chỉ trình duyệt hay thiết bị như vậy mới thấy email của các tài khoản; thiết bị chỉ xem thì chỉ
-đọc được. Đề xuất cài đặt hay thiết
-lập worktree mà agent ở đó đưa ra chỉ hiện trên Termote của chính máy đó.
+đọc được. Đề xuất cài đặt hay thiết lập
+worktree mà agent ở đó đưa ra chỉ hiện trên Termote của chính máy đó.
 
-Dù đang mở máy nào, những thứ sau vẫn thuộc máy này: đăng xuất, Web Push, [thiết bị đã pair](/vi/usage/devices/), trình duyệt
-đã đăng nhập, và việc kiểm tra phiên bản của app. Thông báo từ agent trên máy khác sẽ mở app trên đúng máy
-đó.
+Dù đang mở máy nào, những thứ sau vẫn thuộc máy này: đăng xuất, Web Push, [thiết bị đã ghép cặp](/vi/usage/devices/), trình
+duyệt đã đăng nhập, và việc kiểm tra phiên bản của ứng dụng. Thông báo từ agent trên máy khác sẽ mở ứng
+dụng trên đúng máy đó.
 
 ## Trạng thái
 
@@ -120,13 +120,13 @@ termote machine status                  # trạng thái server đang thấy: onl
 | --- | --- | --- |
 | Trực tuyến | Máy đang trả lời | |
 | Đang kết nối | Chưa thử nối | Chờ một chút |
-| Ngoại tuyến | Không nối SSH được, hoặc máy đó không chạy server Termote | Kiểm tra máy đang bật, và chạy `termote start` trên đó |
-| Khoá bị từ chối | Khoá của Termote chưa được cài trên máy đó | `termote machine remove` rồi `add` lại |
-| Host key đã đổi | Host key của máy khác với key đã lưu | Nếu bạn biết lý do, `remove`, xoá key cũ trong `known_hosts` của bạn (`ssh-keygen -R <host>`), rồi `add` lại |
-| Khác bản Termote | Hai Termote dùng hai phiên bản API khác nhau | Cập nhật cả hai lên cùng một bản |
+| Ngoại tuyến | Không nối SSH được, hoặc máy đó không chạy server Termote | Kiểm tra máy có đang bật không, và chạy `termote start` trên đó |
+| Khóa bị từ chối | Khóa của Termote chưa được cài trên máy đó | `termote machine remove` rồi `add` lại |
+| Host key đã đổi | Host key của máy khác với key đã lưu | Nếu bạn biết lý do, `remove`, xóa key cũ trong `known_hosts` của bạn (`ssh-keygen -R <host>`), rồi `add` lại |
+| Khác phiên bản Termote | Hai Termote dùng hai phiên bản API khác nhau | Cập nhật cả hai lên cùng một bản |
 
-Sau mỗi lần lỗi, server chờ rồi mới thử lại (5 giây, mỗi lần gấp đôi, tối đa 5 phút); `termote machine
-status` và sidebar cho biết nguyên nhân.
+Sau mỗi lần lỗi, server chờ rồi mới thử lại (5 giây, mỗi lần gấp đôi, tối đa 5 phút);
+`termote machine status` và sidebar cho biết nguyên nhân.
 
 ## Gỡ máy
 
@@ -134,13 +134,13 @@ status` và sidebar cho biết nguyên nhân.
 termote machine remove pi               # theo nhãn hoặc id
 ```
 
-Lệnh quên máy và host key của nó, rồi hỏi có gỡ luôn dòng khoá của Termote trên máy đó không (qua tài
-khoản SSH của bạn); `--yes` gỡ luôn, `--keep-remote-key` để nguyên, đều không hỏi. `termote uninstall --purge` xoá danh sách máy và khoá của Termote khỏi máy này; các
-dòng khoá trên những máy kia vẫn còn cho tới khi bạn tự gỡ.
+Lệnh quên máy và host key của nó, rồi hỏi có gỡ luôn dòng khóa của Termote trên máy đó không (qua tài
+khoản SSH của bạn); `--yes` gỡ luôn, `--keep-remote-key` để nguyên, đều không hỏi. `termote uninstall --purge` xóa danh sách máy và khóa của Termote khỏi máy này; các
+dòng khóa trên những máy kia vẫn còn cho tới khi bạn tự gỡ.
 
 ## Máy chạy Windows
 
-Termote trên Windows cũng có thể là một máy, với OpenSSH Server. Khoá phải cài bằng tay:
+Termote trên Windows cũng có thể là một máy, nhờ OpenSSH Server. Bạn phải tự cài khóa:
 
 ```powershell
 termote machine add winbox --remote-exe "C:\Users\me\AppData\Local\termote\versions\2.0.0\bin\termote.exe"
@@ -150,7 +150,7 @@ termote machine add winbox --remote-exe "C:\Users\me\AppData\Local\termote\versi
 trị thì vào `C:\ProgramData\ssh\administrators_authorized_keys`. Đường dẫn trỏ vào một phiên bản cụ thể,
 nên sau khi chạy `termote update` trên máy đó, hãy thêm lại máy.
 
-Lệnh bắt buộc `command=` và `restrict` đã được thử với OpenSSH for Windows 10.4: khoá chỉ nhận được dòng
+Lệnh bắt buộc `command=` và `restrict` đã được thử với OpenSSH for Windows 10.4: khóa chỉ nhận được dòng
 đầu của bridge, lệnh gửi kèm bị bỏ qua, chuyển tiếp cổng và TTY đều bị từ chối. Muốn tự kiểm trên máy của
 bạn, `ssh -i ~/.config/termote/ssh/id_ed25519 -o IdentitiesOnly=yes winbox` phải in ra
 `TERMOTE-BRIDGE 1 <phiên bản>` và không gì khác.
@@ -158,19 +158,19 @@ bạn, `ssh -i ~/.config/termote/ssh/id_ed25519 -o IdentitiesOnly=yes winbox` ph
 <Aside type="caution">
   Với tài khoản domain trên một máy Windows không liên lạc được máy chủ quản lý domain (log của `sshd` có
   `lookup_sid() failed: 1789`), `sshd` có thể không nhận ra tài khoản thuộc nhóm `administrators`, nên không
-  đọc `administrators_authorized_keys`: hãy đặt thêm dòng khoá vào `.ssh\authorized_keys` của tài khoản.
-  Kể cả khi đó, service OpenSSH vẫn có thể ngắt mọi phiên đăng nhập bằng khoá ngay sau khi nhận khoá, trước
+  đọc `administrators_authorized_keys`: hãy đặt thêm dòng khóa vào `.ssh\authorized_keys` của tài khoản.
+  Kể cả khi đó, service OpenSSH vẫn có thể ngắt mọi phiên đăng nhập bằng khóa ngay sau khi nhận khóa, trước
   khi chạy bất cứ thứ gì: đó là service không đăng nhập được tài khoản khi không có mật khẩu, không phải lỗi
-  của Termote. Hãy dùng tài khoản local, hoặc nối khi máy liên lạc được domain.
+  của Termote. Hãy dùng tài khoản local, hoặc kết nối khi máy liên lạc được domain.
 </Aside>
 
 ## Giới hạn
 
 - Ai điều khiển Termote này thì điều khiển mọi máy đã thêm vào nó, với đúng vai trò họ có ở đây: [thiết bị
-  chỉ xem](/vi/usage/security/) ở đây thì sang máy kia cũng chỉ xem. Khoá chỉ chạm tới Termote trên máy kia, không bao giờ mở
+  chỉ xem](/vi/usage/security/) ở đây thì sang máy kia cũng chỉ xem. Khóa chỉ chạm tới Termote trên máy kia, không bao giờ mở
   shell.
-- Alias đi qua `ProxyCommand` hoặc `ProxyJump` sẽ bị cảnh báo: máy trung gian phải chấp nhận khoá của
+- Alias đi qua `ProxyCommand` hoặc `ProxyJump` sẽ bị cảnh báo: máy trung gian phải chấp nhận khóa của
   Termote, và SSH agent của bạn không bao giờ được dùng.
 - Termote chạy trong container không thể là một máy.
-- Khi máy chính chạy Windows, mỗi kết nối là một lần đăng nhập SSH mới (không dùng chung kết nối), nên danh
+- Khi máy chính là máy Windows, mỗi kết nối là một lần đăng nhập SSH mới (không dùng chung kết nối), nên danh
   sách máy làm mới chậm hơn.

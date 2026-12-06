@@ -10,153 +10,149 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { Image } from "astro:assets";
 import screenshot from "../../../../assets/screenshots/phone-sessions.vi.webp";
 
-Dù chạy trên tmux, Herdr hay Zellij, Termote cũng tổ chức terminal theo ba cấp: **group → tab → pane**.
-Với tmux (mặc định), mỗi group là một tmux session, mỗi tab là một tmux window và mỗi pane là một
-pane trong window đó.
+Dù dùng backend nào, Termote cũng tổ chức terminal theo ba cấp: **group → tab → pane**. Với backend
+tmux mặc định, mỗi group là một phiên tmux, mỗi tab là một window tmux và mỗi pane là một pane của
+window đó.
 
-Trên tmux, mọi session của tmux server đều hiện thành group, kể cả session bạn tự tạo ngoài
-Termote (`tmux new -s work`): ai đăng nhập Termote cũng chuyển sang và gõ vào được. Session riêng
-của Termote (`main`, trừ khi `TMUX_SESSION` đặt tên khác) luôn đứng đầu danh sách. Mỗi thiết bị
-nhớ session mình đang xem; trong cùng một session, mọi thiết bị đang gắn vào dùng chung window
-hiện tại.
+Với tmux, mọi phiên trên tmux server đều hiện thành group, kể cả phiên bạn tự tạo ngoài Termote
+(`tmux new -s work`): ai đã đăng nhập Termote cũng chuyển sang và gõ vào được. Phiên riêng của Termote
+(`main`, trừ khi `TMUX_SESSION` đặt tên khác) luôn đứng đầu danh sách. Mỗi thiết bị nhớ phiên mình đang
+xem; trong cùng một phiên, mọi thiết bị đang gắn vào dùng chung window hiện tại.
 
-<Image src={screenshot} alt="Bảng Sessions trên điện thoại: các workspace cùng phiên của chúng, trạng thái từng agent và nút New session" width={293} densities={[1, 2]} class="phone-shot" />
+<Image src={screenshot} alt="Bảng Phiên trên điện thoại: các workspace cùng phiên của chúng, trạng thái từng agent và nút Phiên mới" width={293} densities={[1, 2]} class="phone-shot" />
 
 ## Phiên mặc định
 
-Cài đặt mới bắt đầu với một phiên **Shell** (group) duy nhất. Tạo thêm group khi cần cho các
-workflow khác nhau (ví dụ: Claude Code, Copilot, build).
+Bản cài mới bắt đầu với một phiên (group) **Shell** duy nhất. Hãy tạo thêm group khi cần cho các việc
+khác nhau (ví dụ: Claude Code, Copilot, build).
 
 ## Thêm, sửa và chuyển phiên
 
 ### Desktop
 
-- **Chuyển**: Nhấp vào phiên trong sidebar bên trái hoặc trong **thanh tab phiên** nằm chung hàng với header (nếu bật)
-- **Sửa**: Nhấp đúp vào tên phiên, hoặc rê chuột lên phiên rồi nhấp icon bút chì
-- **Xóa**: Rê chuột lên phiên rồi nhấp icon X (cần 2+ phiên), sau đó chọn "Close session" để xác nhận.
-  Đóng phiên đang hiện thì Termote chuyển sang phiên ngay bên phải trên thanh tab phiên, hoặc phiên
-  ngay bên trái nếu phiên vừa đóng là phiên cuối của workspace, giống trình duyệt; đóng một phiên
-  khác thì phiên đang hiện giữ nguyên. Thứ tự là thứ tự trên thanh tab, các tab cùng nhóm tab đứng
-  liền nhau; đóng một tab trong nhóm tab thì Termote chuyển sang tab khác của nhóm đó khi nhóm còn tab
-  (tab bên trái, nếu tab vừa đóng là tab cuối của nhóm)
-- **Màn hình cảm ứng (iPad)**: Không rê chuột được nên các icon không hiện; vuốt phiên trong sidebar sang phải để sửa, sang trái để xóa, giống trên điện thoại
-- **Thêm**: Nhấp "New session" trong sidebar, hoặc dấu "+" sau các tab phiên. Ở
-  [bố cục gọn](#bố-cục-gọn), dấu "+" hỏi tên và biểu tượng trước khi tạo. Có thể để trống tên:
-  Herdr, Zellij và herdr-app tự đặt tên cho tab, còn tmux đánh số (1, 2, ...); trong một nhóm tab,
-  tab nhận số còn trống tiếp theo của nhóm đó (`review/2`)
-- **Menu của tab**: Nhấp chuột phải vào một tab phiên, hoặc nhấn **Shift+F10** (hay phím menu) khi
-  tab có focus. Menu có **Rename** (**F2**, sửa tên ngay trên tab: Enter để lưu, Escape để hủy),
-  **Edit icon**, **Move left** và **Move right** (**Alt+←** và **Alt+→**), **New session…** (**N**, nhập
-  tên và chọn biểu tượng) và **Close** (**Delete**, cũng hỏi xác nhận như nút X). Phím của từng mục hiện
-  ở bên phải. Nếu backend không cho đổi tên tab, mục Rename bị làm mờ kèm lý do; hai mục di chuyển
-  chỉ có khi backend sắp xếp lại được tab. Thiết bị chỉ xem không có menu này
-- **Rê chuột lên tab**: ngoài tên và mô tả, chú thích còn liệt kê các lệnh đang chạy trong tab, và
-  với tab chỉ có một pane thì có thêm tên pane cùng các chip thông tin của nó
-- **Thu gọn sidebar**: Nhấp icon thu gọn (góc trên phải sidebar) để chỉ hiện icon — tối đa hóa diện tích terminal
-- **Độ rộng sidebar**: Kéo mép phải của sidebar để nới rộng khi một tên bị cắt, hoặc thu hẹp lại
-  (**←**, **→**, **Home** và **End** khi mép đang được focus; nhấp đúp để về mặc định). Thiết bị
-  này nhớ độ rộng đó.
-- **Toàn màn hình**: Nhấp nút fullscreen trên header để vào chế độ toàn màn hình (nút không hiện ở nơi trình duyệt không cho toàn màn hình, như iPhone)
-- **Thanh tiêu đề**: Khi Termote được cài làm ứng dụng bằng Chrome hoặc Edge trên máy tính, mũi tên cạnh
-  nút thu nhỏ cửa sổ sẽ gập thanh tiêu đề lại: phần đầu sidebar và header dời lên nằm cạnh các nút cửa
-  sổ, kéo ở chỗ trống của chúng thì cửa sổ di chuyển theo. Bấm lại mũi tên đó để hiện lại thanh tiêu đề.
-  Ứng dụng đã cài từ phiên bản trước có thể phải cài lại mới thấy mũi tên này
-- **Thanh tab phiên**: các tab kiểu trình duyệt nằm chung hàng với header, để chuyển tab nhanh trên desktop. Bật/tắt qua Settings → Sessions → "Show session tabs"
-- **Bố cục gọn**: mỗi workspace chỉ chiếm một dòng thay vì liệt kê mọi tab, hợp khi mở nhiều project cùng lúc. Xem [Bố cục gọn](#bố-cục-gọn)
+- **Chuyển**: bấm vào phiên trong sidebar bên trái, hoặc trong **thanh tab phiên** trên hàng header (nếu bật)
+- **Sửa**: bấm đúp vào tên phiên, hoặc rê chuột lên phiên rồi bấm biểu tượng bút chì
+- **Xóa**: rê chuột lên phiên rồi bấm biểu tượng X (cần có từ 2 phiên trở lên), sau đó xác nhận bằng
+  **Đóng phiên**. Đóng phiên đang hiện thì Termote hiện phiên ngay sau nó trên thanh tab phiên, hoặc
+  phiên ngay trước nó nếu đó là phiên cuối của workspace, giống trình duyệt; đóng một phiên khác thì
+  phiên đang hiện giữ nguyên. Thứ tự là thứ tự trên thanh tab, các tab cùng nhóm tab đứng liền nhau;
+  đóng một tab trong nhóm tab thì Termote hiện tab khác của nhóm đó khi nhóm còn tab (tab ngay trước
+  nó, nếu đó là tab cuối của nhóm)
+- **Màn hình cảm ứng (iPad)**: không rê chuột được nên các biểu tượng không hiện; vuốt phiên trong sidebar sang phải để sửa, sang trái để xóa, giống trên điện thoại
+- **Thêm**: bấm **Phiên mới** trong sidebar, hoặc dấu "+" sau các tab phiên. Ở
+  [bố cục gọn](#bố-cục-gọn), dấu "+" hỏi tên và biểu tượng trước. Có thể để trống tên: Herdr, Zellij
+  và herdr-app tự đặt tên cho tab, còn tmux đánh số (1, 2, ...); trong một nhóm tab, tab nhận số còn
+  trống tiếp theo của nhóm đó (`review/2`)
+- **Menu của tab**: bấm chuột phải vào một tab phiên, hoặc nhấn **Shift+F10** (hay phím menu) khi tab
+  có focus: **Đổi tên** (**F2**, sửa ngay trên tab: Enter để lưu, Escape để hủy), **Đổi biểu tượng**,
+  **Dời sang trái** và **Dời sang phải** (**Alt+←** và **Alt+→**), **Phiên mới…** (**N**, nhập tên và
+  chọn biểu tượng) và **Đóng** (**Delete**, cũng hỏi xác nhận như nút X). Phím của từng mục hiện ở bên
+  phải. Nếu backend giữ tên tab, mục Đổi tên bị làm mờ kèm lý do; hai mục di chuyển chỉ có khi backend
+  sắp xếp lại được tab. Thiết bị chỉ xem không có menu này
+- **Rê chuột lên tab**: ngoài tên và mô tả, chú thích còn liệt kê những gì đang chạy trong tab, và với
+  tab chỉ có một pane thì có thêm tên và thông tin kèm theo của pane đó
+- **Thu gọn sidebar**: bấm biểu tượng thu gọn (góc trên bên phải sidebar) để chỉ hiện biểu tượng, nhường tối đa chiều ngang cho terminal
+- **Độ rộng sidebar**: kéo mép phải của sidebar để nới rộng khi một tên bị cắt, hoặc thu hẹp lại
+  (**←**, **→**, **Home** và **End** khi mép đang có focus; bấm đúp để về mặc định). Độ rộng được nhớ
+  trên thiết bị này.
+- **Toàn màn hình**: bấm nút toàn màn hình trên header (nút không hiện ở nơi trình duyệt không cho toàn màn hình, như iPhone)
+- **Thanh tiêu đề**: khi Termote được cài làm ứng dụng bằng Chrome hoặc Edge trên máy tính, mũi tên cạnh
+  nút thu nhỏ cửa sổ sẽ gập thanh tiêu đề lại: phần đầu sidebar và header dời lên cạnh các nút cửa sổ,
+  và kéo ở chỗ trống của chúng thì cửa sổ di chuyển theo. Cũng mũi tên đó đưa thanh tiêu đề trở lại.
+  Ứng dụng đã cài trước phiên bản này có thể phải cài lại mới thấy mũi tên
+- **Thanh tab phiên**: các tab kiểu trình duyệt nằm chung hàng header, để chuyển tab nhanh trên máy tính. Bật/tắt ở Cài đặt → Phiên → **Hiện tab phiên**
+- **Bố cục gọn**: mỗi workspace một dòng thay vì liệt kê mọi tab, hợp khi mở nhiều project cùng lúc. Xem [Bố cục gọn](#bố-cục-gọn)
 
 ### Mobile
 
-- **Chuyển**: Chạm vào chip phiên trên header ("Open sessions menu") để mở danh sách phiên dưới dạng bảng trượt từ đáy màn hình, rồi chạm vào phiên. Bảng mở ra đã cuộn tới phiên hiện tại
-- **Phiên hiện tại**: Đầu bảng luôn hiện phiên hiện tại kèm hai nút **Edit** và **Delete**, không cần cuộn hay vuốt. Delete vẫn hỏi xác nhận và bị ẩn khi chỉ còn một phiên
-- **Sửa**: Vuốt trái trên phiên, chạm Edit
-- **Xóa**: Vuốt trái trên phiên, chạm Remove, sau đó chọn "Close session" để xác nhận
-- **Thêm**: Chạm "New session" ở đầu bảng danh sách phiên; tạo xong, bảng tự đóng và mở phiên mới
-- **Phiên đang chờ bạn**: Khi một phiên khác có agent đang chờ bạn, chip phiên hiện số phiên
-  đó bằng màu đỏ ở chỗ mũi tên
+- **Chuyển**: chạm chip phiên trên header (**Mở danh sách phiên**) để mở danh sách phiên dạng bảng trượt từ dưới lên, rồi chạm vào một phiên. Bảng mở ra đã cuộn tới phiên hiện tại
+- **Phiên hiện tại**: đầu bảng hiện phiên hiện tại kèm hai nút **Sửa** và **Xóa**, không cần cuộn hay vuốt. Xóa có hỏi xác nhận và bị ẩn khi chỉ còn một phiên
+- **Sửa**: vuốt trái trên phiên, chạm **Sửa**
+- **Xóa**: vuốt trái trên phiên, chạm **Xóa**, rồi xác nhận bằng **Đóng phiên**
+- **Thêm**: chạm **Phiên mới** ở đầu bảng danh sách phiên; tạo xong, bảng đóng lại ở phiên mới
+- **Phiên đang chờ bạn**: khi một phiên khác có agent đang chờ bạn, chip phiên hiện số phiên đó bằng
+  màu đỏ, ở chỗ mũi tên
 
 ### Bố cục gọn
 
-Khi mở nhiều workspace, sidebar liệt kê mọi tab nên rất dài. Bố cục gọn cho mỗi workspace đúng một
-dòng và đưa tab của nó lên header. Desktop dùng bố cục này theo mặc định (điện thoại vẫn dùng bảng
-trượt danh sách phiên); chọn Settings → Sessions → **Sidebar layout** → **Detailed** để xem lại danh
-sách đầy đủ.
+Khi mở nhiều workspace, danh sách mọi tab trong sidebar trở nên rất dài. Bố cục gọn cho mỗi workspace
+một dòng và đưa tab của nó lên header. Đây là bố cục mặc định trên máy tính (điện thoại vẫn dùng bảng
+phiên của nó); Cài đặt → Phiên → **Bố cục sidebar** → **Chi tiết** đưa danh sách đầy đủ trở lại.
 
-- **Dòng của workspace** gồm một chữ cái trên nền màu, tên workspace, chip đầu tiên trong các
-  [chip thông tin](#đặt-tên-pane) của nó (phần còn lại gộp thành **+N**), branch căn phải nếu biết, và
-  badge trạng thái agent. Số tab và menu của workspace (đổi tên, di chuyển, worktree, đóng) hiện
-  khi rê chuột hoặc khi dòng có focus; nhấp đúp vào dòng để đổi tên.
-- **Chọn một workspace** thì mở tab bạn xem lần cuối trong đó trên thiết bị này. Nếu chưa xem tab
-  nào, Termote mở tab mà backend đang để hiện tại. Tab của workspace nằm trên thanh tab ở header,
-  thanh này luôn hiện ở bố cục gọn. Ở bố cục chi tiết, tab trong sidebar làm được gì thì
-  [menu của tab](#desktop) cũng làm được, còn dấu "+" ở đó hỏi tên và biểu tượng của tab mới.
-- **Worktree** nằm thụt vào dưới workspace gốc của repository, mang tên branch của nó. Mũi tên
-  cạnh workspace gốc ẩn hoặc hiện các worktree; khi ẩn, badge của workspace gốc tính luôn trạng
-  thái của chúng, và nếu tab đang mở nằm trong một worktree bị ẩn thì dòng workspace gốc được tô
-  như dòng đang chọn.
-- **Di chuyển**: kéo dòng, hoặc nhấn **Alt+↑** và **Alt+↓** khi dòng có focus, giống bố cục chi
+- **Dòng của một workspace**: một chữ cái trên nền màu, tên workspace, chip đầu tiên trong
+  [thông tin kèm theo](#đặt-tên-pane) của nó (phần còn lại gộp thành **+N**), nhánh của nó ở bên phải
+  nếu biết, và badge của các agent. Số tab và menu của workspace (đổi tên, di chuyển, worktree, đóng)
+  hiện khi rê chuột hoặc khi dòng có focus; bấm đúp vào dòng để đổi tên.
+- **Chọn một workspace** sẽ mở tab bạn xem lần cuối trong đó trên thiết bị này, nếu không thì mở tab
+  mà backend đang để hiện tại. Tab của workspace nằm trên thanh tab ở header, thanh này luôn hiện ở bố
+  cục gọn, với [menu của tab](#desktop) làm được mọi việc mà tab trong sidebar làm được ở bố cục chi
+  tiết. Dấu "+" ở đó hỏi tên và biểu tượng của tab mới.
+- **Worktree** nằm thụt vào dưới bản checkout của repo, mang tên nhánh của nó. Mũi tên cạnh bản
+  checkout ẩn hoặc hiện các worktree; khi ẩn, badge của bản checkout tính luôn cho chúng, và nếu tab
+  đang hiện nằm trong một worktree đó thì dòng của bản checkout được đánh dấu là dòng hiện tại.
+- **Di chuyển**: kéo một dòng, hoặc nhấn **Alt+↑** và **Alt+↓** khi dòng có focus, giống bố cục chi
   tiết.
-- **Tìm kiếm** chỉ giữ lại các workspace có kết quả khớp; **Enter** hoặc nhấp vào dòng sẽ mở kết
-  quả đầu tiên. [Bộ lọc agent](#lọc-theo-trạng-thái-agent) bị ẩn, bộ lọc đã lưu vẫn còn cho bố
-  cục chi tiết.
-- **Phần Agents** nằm dưới danh sách, liệt kê mọi pane đang chạy agent lập trình ở mọi workspace,
-  chia thành **Needs you**, **Working**, **Done** và **Idle**. Mỗi dòng ghi tên workspace, tên tab
-  và agent đã ở trạng thái đó bao lâu; pane đang mở được tô nổi. Nhấp vào dòng thì mở pane đó, ở
-  view Chat nếu agent có, như khi bấm một thẻ trong [overview](/vi/usage/overview/). Kéo đường kẻ
-  phía trên phần này để đổi chiều cao (khi đường kẻ có focus thì dùng **↑**, **↓**, **Home**,
-  **End**; nhấp đúp để về mặc định), và nhấp tiêu đề để thu gọn. Thiết bị này nhớ cả hai. Ô tìm
-  kiếm không thu hẹp phần này, và phần này ẩn khi không có agent nào chạy.
+- **Tìm kiếm** chỉ giữ lại các workspace có kết quả khớp; **Enter** hoặc bấm chuột sẽ mở kết quả đầu
+  tiên. [Bộ lọc agent](#lọc-theo-trạng-thái-agent) bị ẩn; bộ lọc bạn đã lưu vẫn còn cho bố cục chi
+  tiết.
+- **Agent**: dưới danh sách là mọi pane đang chạy agent lập trình, ở mọi workspace, chia thành
+  **Chờ bạn**, **Đang chạy**, **Xong** và **Rảnh**. Mỗi dòng ghi tên workspace, tên tab và agent đã ở
+  trạng thái đó bao lâu; pane đang hiện được đánh dấu. Bấm vào một dòng để mở pane đó, ở chế độ xem
+  Chat nếu agent có, như khi bấm một thẻ của [Tổng quan](/vi/usage/overview/). Kéo đường kẻ phía trên
+  phần này để đổi chiều cao (**↑**, **↓**, **Home** và **End** khi đường kẻ có focus; bấm đúp để về
+  mặc định), và bấm tiêu đề của nó để thu gọn. Cả hai được nhớ trên thiết bị này. Ô tìm kiếm không thu
+  hẹp phần này, và phần này ẩn khi không có agent nào chạy.
 
 ### Nhóm tab
 
 Nhóm tab gom các tab của một workspace dưới một tên có màu ngay trên thanh tab, giống trình duyệt:
 **review**, **coding**, **specs**. Đặt tên tab bắt đầu bằng tên nhóm rồi dấu `/`: `review/PR 1` là
-tab **PR 1** thuộc nhóm **review**. Trên desktop, thanh tab hiện tên từng nhóm, theo sau là các tab
+tab **PR 1** thuộc nhóm **review**. Trên máy tính, thanh tab phiên hiện tên từng nhóm, theo sau là các tab
 của nhóm (không kèm tên nhóm) có gạch chân cùng màu; tab không thuộc nhóm nào nằm xen giữa.
 
-- **Tạo nhóm**: chọn **New tab group…** trong menu của tab (nhấp chuột phải) rồi gõ tên ngay trên
-  tab (Enter để chuyển, Escape để hủy), đổi tên tab (**F2**) thành `review/PR 1`, hoặc điền ô **Tab
-  group** trong form tạo phiên mới.
-- **Thu gọn và mở rộng**: nhấp vào tên nhóm. Nhóm thu gọn hiện tên kèm một ô đếm số tab và trạng
+- **Tạo nhóm**: chọn **Nhóm tab mới…** trong menu của tab (bấm chuột phải) rồi gõ tên ngay trên tab
+  (Enter để chuyển tab vào nhóm, Escape để hủy), đổi tên tab (**F2**) thành `review/PR 1`, hoặc điền ô
+  **Nhóm tab** trong form tạo phiên mới.
+- **Thu gọn và mở rộng**: bấm vào tên nhóm. Nhóm thu gọn hiện tên kèm một ô đếm số tab và trạng
   thái agent nặng nhất trong các tab của nó; tab đang mở vẫn hiện nếu thuộc nhóm đó. Mỗi trình duyệt
   tự nhớ nhóm nào đang thu gọn.
 - **Di chuyển cả nhóm**: kéo tên nhóm dọc thanh tab; các tab của nhóm đi theo, các tab và nhóm khác
-  dạt ra nhường chỗ. Hoặc nhấn **Alt+←** và **Alt+→** khi tên nhóm đang được chọn.
-- **Menu của nhóm** (nhấp chuột phải vào tên nhóm, hoặc **Shift+F10** khi tên nhóm đang được chọn):
-  **New tab in this group** (**N**), **Rename tab group** (**F2**, đổi tên từng tab trong nhóm),
-  **Collapse** hoặc **Expand**, **Sort tabs by name**, và **Ungroup**: đưa các tab ra khỏi nhóm, giữ
+  dạt ra nhường chỗ. Hoặc nhấn **Alt+←** và **Alt+→** khi tên nhóm có focus.
+- **Menu của nhóm** (bấm chuột phải vào tên nhóm, hoặc **Shift+F10** khi tên nhóm có focus):
+  **Tab mới trong nhóm này** (**N**), **Đổi tên nhóm tab** (**F2**, đổi tên từng tab trong nhóm),
+  **Thu gọn** hoặc **Mở rộng**, **Sắp xếp tab theo tên**, và **Bỏ nhóm**: đưa các tab ra khỏi nhóm, giữ
   tên tab và bỏ phần tên nhóm. Phím mũi tên di chuyển tới tên nhóm như tới một tab.
-- **Sắp xếp tab trong nhóm**: **Sort tabs by name** (trong menu của nhóm, hoặc menu của một tab trong
+- **Sắp xếp tab trong nhóm**: **Sắp xếp tab theo tên** (trong menu của nhóm, hoặc menu của một tab trong
   nhóm, ở cả hai kiểu bố cục) gom các tab của nhóm lại và xếp theo tên (số so theo giá trị) ngay trên
-  server, nên trình quản lý terminal và mọi thiết bị đều thấy thứ tự đó. Tab tạo sau sẽ lại nằm ở
-  cuối: sắp xếp lại lần nữa, hoặc bật **Sort tabs in a group by name** để trình duyệt này luôn hiển
-  thị theo tên.
+  server, nên multiplexer và mọi thiết bị đều thấy thứ tự đó. Tab thêm sau sẽ lại nằm ở cuối: hãy sắp
+  xếp lần nữa, hoặc bật **Sắp xếp tab trong nhóm theo tên** để trình duyệt này luôn hiện theo tên.
 - **Di chuyển tab bằng phím**: **Alt+←** và **Alt+→** đưa tab qua tab kế bên trong cùng nhóm; ở mép
   nhóm thì đưa tab ra khỏi nhóm, còn tab không thuộc nhóm nào thì nhảy qua cả một nhóm.
 - **Thêm tab**: tab mới tạo từ thanh tab thuộc nhóm của tab đang mở. Form tạo phiên mới điền sẵn
   nhóm đó; đổi sang nhóm khác, hoặc xóa trống để tab không thuộc nhóm nào.
 - **Đưa tab vào hoặc ra khỏi nhóm**: kéo tab thả ngay sau tên một nhóm hoặc giữa hai tab của nhóm
-  để thêm vào nhóm đó, hoặc kéo ra xa nhóm của nó để bỏ ra. Cũng có thể dùng **Add to tab group**
-  trong menu của tab: một nhóm khác, **New tab group…** hoặc **Remove from tab group**.
+  để thêm vào nhóm đó, hoặc kéo ra xa nhóm của nó để bỏ ra. Cũng có thể dùng **Thêm vào nhóm tab**
+  trong menu của tab: một nhóm khác, **Nhóm tab mới…** hoặc **Bỏ khỏi nhóm tab**.
 - **Đổi tên tab**: **F2** chỉ sửa tên tab, không kèm tên nhóm.
 
 Mỗi lần đưa tab vào hoặc ra khỏi nhóm là một lần đổi tên tab, nên backend không đổi được tên tab
 thì không có các thao tác này. Một nhóm thuộc về một workspace và tồn tại khi còn tab mang tên nó,
-nên thiết bị nào cũng thấy cùng các nhóm với cùng màu; sidebar, danh sách phiên trên mobile và thanh
+nên thiết bị nào cũng thấy cùng các nhóm với cùng màu; sidebar, bảng phiên trên điện thoại và thanh
 tab của chính backend hiện tên đầy đủ (`review/PR 1`). Tên bắt đầu bằng `/`, `~/`, `./` hoặc `../`
-là tên thường. Settings → Sessions → **Tab groups** tắt các nhóm: mọi tab khi đó hiện tên đầy đủ.
-**Tab groups layout** → **Row above** đưa các nhóm lên một hàng phía trên thanh tab, và thanh tab
+là tên thường. Cài đặt → Phiên → **Nhóm tab** tắt các nhóm: mọi tab khi đó hiện tên đầy đủ.
+**Bố cục nhóm tab** → **Hàng phía trên** đưa các nhóm lên một hàng phía trên thanh tab, và thanh tab
 chỉ còn hiện tab của nhóm đang chọn (xem
-[Cài đặt](/vi/usage/settings/#bố-cục-nhóm-tab-chỉ-desktop)). **Sort tabs in a group by name** hiện
+[Cài đặt](/vi/usage/settings/#bố-cục-nhóm-tab-chỉ-desktop)). **Sắp xếp tab trong nhóm theo tên** hiện
 tab của từng nhóm theo thứ tự tên (xem
 [Cài đặt](/vi/usage/settings/#sắp-xếp-tab-trong-nhóm-theo-tên-chỉ-desktop)).
 
 ### Phiên đang chạy gì
 
-Mỗi phiên trong sidebar và trong bảng trên mobile hiện các lệnh đang chạy trong các pane của nó,
+Mỗi phiên trong sidebar và trong bảng phiên trên điện thoại hiện các lệnh đang chạy trong các pane của nó,
 ngay dưới tên phiên (`bash, vim`), và dải pane của Herdr hiện lệnh của từng pane dưới tên pane. Chỉ
 từ đầu tiên trong tên lệnh được hiện (`npm`, không bao giờ là `npm run dev`), không bao giờ có tham
 số. Hộp xác nhận đóng phiên, pane hay group có thêm một dòng nói những gì sẽ bị dừng
-(`Running: bash, vim.`), theo lần đọc gần nhất, nên một lệnh vừa chạy vài giây trước có thể chưa
+(`Đang chạy: bash, vim.`), theo lần kiểm tra gần nhất, nên một lệnh vừa chạy vài giây trước có thể chưa
 có. Pane đang rảnh hiện tên shell của nó (`bash`).
 
 ### Tab mang tên do agent đặt
@@ -164,103 +160,103 @@ có. Pane đang rảnh hiện tên shell của nó (`bash`).
 Tab chưa ai đặt tên sẽ hiện tiêu đề mà Claude Code hay Codex đặt cho cuộc hội thoại ("Fix the
 login bug") thay cho tên backend tự đặt (`claude`, `2`, `Tab #3`), trên thanh tab, sidebar, header
 và nút chuyển tab, cắt còn 32 ký tự. Rê chuột lên tab sẽ thấy tên backend đang dùng, bảng lệnh tìm
-được tab theo cả hai tên, còn Rename bắt đầu từ tên của backend: tab bạn đã đặt tên thì giữ nguyên
-tên đó. tmux, Herdr và Zellij không bị đổi tên gì, nên client của chính chúng vẫn hiện tên cũ. Tab
+được tab theo cả hai tên, còn Đổi tên bắt đầu từ tên của backend: tab bạn đã đặt tên thì giữ nguyên
+tên đó. Không có gì bị đổi tên trong tmux, Herdr hay Zellij, nên client của chính chúng vẫn hiện tên của chúng. Tab
 được coi là chưa có tên khi tmux còn tự đặt tên cho window (`automatic-rename`), khi nhãn Herdr là
 số của tab, khi tab herdr-core không có tên, hoặc khi Zellij gọi nó là `Tab #n`; trên psmux mọi tab
 giữ tên của mình. Tiêu đề lúc rảnh của Claude Code, tên thư mục, đường dẫn hay một từ đơn lẻ không
 bao giờ được dùng làm tên.
 
-### Group: session tmux, workspace Herdr và phiên Zellij
+### Group: phiên tmux, workspace Herdr và phiên Zellij
 
 Khi server quản lý được group, group nào cũng có header kèm menu **⋯**, kể cả khi tmux chỉ có một
-session. Nhấp chuột phải vào header sẽ mở đúng menu đó ngay chỗ con trỏ, còn khi header có focus
+phiên. Bấm chuột phải vào header sẽ mở đúng menu đó ngay chỗ con trỏ, còn khi header có focus
 thì nhấn **Shift+F10** (hoặc phím menu) cũng mở được; trên màn hình cảm ứng, dùng nút **⋯**:
 
-- **Tạo**: **New tmux session** (tmux), **New workspace** (Herdr) hoặc **New Zellij session** (Zellij), nằm dưới **New session** trong
-  sidebar hoặc ở đầu bảng trên mobile, hỏi tên và thư mục: đường dẫn tuyệt đối trên máy chủ, `~/thư-mục` cho một thư mục trong home, hoặc
+- **Tạo**: **Tạo phiên tmux** (tmux), **Tạo workspace** (Herdr) hoặc **Tạo phiên Zellij** (Zellij), nằm dưới **Phiên mới** trong
+  sidebar hoặc ở đầu bảng phiên trên điện thoại, hỏi tên và thư mục: đường dẫn tuyệt đối trên máy chạy server, `~/thư-mục` cho một thư mục trong home, hoặc
   để trống thì dùng thư mục home. Tạo xong, tab đầu của group được mở. Tên đã có, thư mục tương đối
   hoặc không tồn tại, hay một file đều bị từ chối kèm lý do, và nội dung bạn đã gõ được giữ nguyên.
 - **Gần đây**: phía trên ô tên, hộp thoại liệt kê các group vừa tạo kèm thư mục (tối đa 20, hiện 5
   mục cho tới khi bấm **Xem thêm**), mọi thiết bị thấy cùng một danh sách. Chạm một mục thì tên và
   thư mục được điền sẵn; bạn vẫn phải bấm **Tạo**. Tên đang được một group mở dùng sẽ thành
-  `tên-2`, `tên-3`… Nút ✕ cạnh mỗi mục xoá mục đó trên mọi thiết bị. Group tạo ở thư mục home không
+  `tên-2`, `tên-3`… Nút ✕ cạnh mỗi mục xóa mục đó trên mọi thiết bị. Group tạo ở thư mục home không
   được ghi lại, và thiết bị chỉ xem không thấy danh sách này.
-- **Đổi tên**: trong menu **⋯**, sửa tên ngay tại chỗ. Session tmux riêng của Termote (`main`) và
+- **Đổi tên**: trong menu **⋯**, sửa tên ngay tại chỗ. Phiên tmux riêng của Termote (`main`) và
   phiên Zellij `main` không đổi tên được.
 - **herdr-core**: mỗi group là một space của ứng dụng herdr. Ứng dụng đặt tên space theo thư mục,
-  nên **New workspace** chỉ hỏi thư mục. Khi ứng dụng herdr đã chạy trên máy này, có thể đổi tên
+  nên **Tạo workspace** chỉ hỏi thư mục. Khi ứng dụng herdr đã chạy trên máy này, có thể đổi tên
   space trong menu **⋯**, và ứng dụng herdr cũng hiện tên mới.
-- **Đóng**: trong menu **⋯**, hỏi trước và nói bao nhiêu tab sẽ kết thúc theo. Đóng session tmux
-  riêng của Termote thì một session mới, rỗng được tạo ngay, và mọi thiết bị đang xem nó tự kết nối
+- **Đóng**: trong menu **⋯**, hỏi trước và nói bao nhiêu tab sẽ kết thúc theo. Đóng phiên tmux
+  riêng của Termote thì một phiên mới, rỗng được tạo ngay, và mọi thiết bị đang xem nó tự kết nối
   lại vào đó (phiên Zellij `main` cũng vậy). Đóng một phiên Zellij sẽ xóa nó: Zellij không thể khôi
   phục lại. Workspace Herdr có worktree thì đóng trong Herdr, hoặc sau khi đã gỡ hết worktree.
 
-Bước kiểm tra thư mục chỉ để bắt lỗi gõ nhầm: terminal mở ra vẫn `cd` đi đâu cũng được. Trên Windows,
+Bước kiểm tra thư mục chỉ để bắt lỗi nhầm: shell mở ra vẫn `cd` đi đâu cũng được. Trên Windows,
 thư mục phải nằm trên một ổ đĩa (`C:\work`), và tên lẫn thư mục trên psmux không được chứa `#`. Tên phiên Zellij không được chứa `/`, bắt đầu bằng
 `-`, là `help` hay `options`, hoặc dài quá mức đường dẫn socket của Zellij cho phép.
 
 ### Window chia nhiều pane (tmux)
 
 Khi một window tmux được chia thành nhiều pane, bên dưới thanh tab có **dải pane**: mỗi pane một
-nút, kèm lệnh nó đang chạy và huy hiệu agent. Terminal luôn hiện cả window, nên chọn một pane là
-đưa focus của tmux sang pane đó: phím bạn gõ đi vào pane ấy, còn view Chat và Files cũng chuyển
-theo. Focus này là của tmux và mọi client dùng chung: client tmux trên máy desktop cũng đổi theo,
-và khi focus đổi trên desktop thì Termote theo ở lần cập nhật kế tiếp. Trên thiết bị chỉ xem, dải
+nút, kèm lệnh nó đang chạy và badge agent. Terminal luôn hiện cả window, nên chọn một pane là
+đưa focus của tmux sang pane đó: phím bạn gõ đi vào pane ấy, còn chế độ xem Chat và File cũng chuyển
+theo. Focus này là của tmux và mọi client dùng chung: client tmux trên máy tính của bạn cũng đổi theo,
+và khi focus đổi ở đó thì Termote theo ở lần kiểm tra kế tiếp. Trên thiết bị chỉ xem, dải
 pane chỉ để xem. Muốn đóng một pane, bấm dấu X cạnh tên pane rồi xác nhận; pane cuối cùng của
 window chỉ đóng được bằng cách đóng tab. psmux (Windows) mỗi window chỉ hiện một pane.
 
 ### Bố cục pane
 
-Menu **Pane** trên header (biểu tượng khung chia đôi) đổi bố cục của tab đang xem, tính từ pane đang hiện:
+Menu **Pane** trên header (biểu tượng khung chia đôi) đổi bố cục của tab đang hiện, áp lên pane đang hiện:
 
-- **Split right** và **Split down** mở một pane mới bên phải hoặc bên dưới nó, cùng thư mục.
-- **Zoom** cho pane chiếm trọn tab; chọn lần nữa thì các pane khác hiện lại.
-- **Swap with next pane** đổi chỗ với pane kế tiếp trong dải pane.
-- **Resize left/right/up/down** (chỉ trên desktop) dời mép pane 5 ô. Menu vẫn mở sau mỗi lần bấm,
+- **Chia sang phải** và **Chia xuống dưới** mở một pane mới bên phải hoặc bên dưới nó, cùng thư mục.
+- **Phóng to** cho pane chiếm trọn tab; chọn lần nữa thì các pane khác hiện lại.
+- **Đổi chỗ với pane kế tiếp** đổi chỗ với pane kế tiếp trong dải pane.
+- **Đổi kích thước sang trái/sang phải/lên trên/xuống dưới** (chỉ trên máy tính) dời mép pane 5 ô. Menu vẫn mở sau mỗi lần bấm,
   nên bấm tiếp được ngay.
-- **Close pane** đóng pane đang hiện sau khi xác nhận, khi tab còn pane khác.
+- **Đóng pane** đóng pane đang hiện sau khi xác nhận, khi tab còn pane khác.
 
-Split, zoom, swap và resize cũng có trong command palette, nhóm **Panes**, cùng với **Previous
-pane** và **Next pane**; hai lệnh này gán phím được trong Settings → Shortcuts. Thiết bị chỉ xem không
+Chia, phóng to, đổi chỗ và đổi kích thước cũng có trong bảng lệnh, nhóm **Pane**, cùng với **Pane
+trước** và **Pane sau**; hai lệnh này gán phím được ở Cài đặt → Phím tắt. Thiết bị chỉ xem không
 thấy menu này; psmux (Windows), Herdr trước 0.9.3, Herdr trên Windows và Zellij 0.45.0 cũng không có, vì chưa hỗ
-trợ các thao tác này. Ở những chỗ đó palette vẫn liệt kê các lệnh nhưng làm mờ, kèm lý do.
+trợ các thao tác này. Ở những chỗ đó bảng lệnh vẫn liệt kê các lệnh nhưng làm mờ, kèm lý do.
 
-Trên tmux, Herdr và Zellij, các thao tác chạy hơi khác nhau:
+Mỗi backend có vài điểm khác nhau:
 
-- **tmux**: split không dời focus, nên pane đang hiện giữ nguyên. Zoom đưa focus của tmux sang
-  pane được zoom, trên mọi client, kể cả client trên desktop của bạn.
+- **tmux**: chia pane không dời focus, nên pane đang hiện giữ nguyên. Phóng to đưa focus của tmux sang
+  pane được phóng to, trên mọi client, kể cả client trên máy tính của bạn.
 - **Herdr**: trên máy tính, tab có 2 đến 4 pane hiện các pane cạnh nhau như desktop Herdr (xem
   [Backend Herdr](#backend-herdr)), và menu có đủ mọi mục. Khi Termote chỉ hiện từng pane một
-  (dải pane: trên điện thoại, khi tab có nhiều pane hơn, hoặc khi tắt cài đặt), zoom, swap và
-  resize chỉ đổi được giao diện Herdr trên desktop, nên menu chỉ có **Split right**, **Split down**
-  và **Close pane**; trong palette các lệnh còn lại bị làm mờ ("Changes only the Herdr desktop").
-  Khi tab đang zoom, **Zoom** sẽ tắt zoom. Sau khi split, Termote làm việc trên pane mới; focus của
+  (dải pane: trên điện thoại, khi tab có nhiều pane hơn, hoặc khi tắt cài đặt), phóng to, đổi
+  chỗ và đổi kích thước chỉ đổi được Herdr trên desktop, nên menu chỉ có **Chia sang phải**, **Chia
+  xuống dưới** và **Đóng pane**; trong bảng lệnh các lệnh còn lại bị làm mờ ("Chỉ áp dụng cho Herdr
+  desktop"). Khi tab đang phóng to, **Phóng to** sẽ tắt phóng to. Sau khi chia, Termote làm việc trên pane mới; focus của
   chính Herdr không đổi.
-- **Zellij**: sau khi split, Termote hiện pane mới. Swap xoay các pane trong tab đi một vị trí:
-  trên màn hình các pane đổi chỗ, còn dải pane giữ thứ tự cũ. Zoom kéo mọi client đang xem tab đó,
-  kể cả Zellij của bạn, về pane được zoom. Qua API, split vào một thư mục khác thư mục của pane bị
+- **Zellij**: sau khi chia, Termote hiện pane mới. Đổi chỗ xoay các pane trong tab đi một vị trí:
+  trên màn hình các pane đổi chỗ, còn dải pane giữ thứ tự cũ. Phóng to kéo mọi client đang xem tab đó,
+  kể cả Zellij của bạn, về pane được phóng to. Qua API, lệnh chia vào một thư mục khác thư mục của pane bị
   từ chối (Zellij bỏ qua thư mục này).
 - **herdr-core**: như Herdr, trên máy tính một tab có 2 đến 4 pane hiện các pane cạnh nhau, theo bố
-  cục của ứng dụng herdr. Menu chỉ có **Split right**, **Split down** và **Close pane**: ứng dụng đặt
-  pane mới sau pane cuối của tab, còn zoom, swap và resize thì làm trong ứng dụng.
+  cục của ứng dụng herdr. Menu chỉ có **Chia sang phải**, **Chia xuống dưới** và **Đóng pane**: ứng
+  dụng đặt pane mới sau pane cuối của tab, còn phóng to, đổi chỗ và đổi kích thước thì làm trong ứng dụng.
 
 ### Đặt tên pane
 
-Hai pane cùng chạy một agent thì nhìn giống hệt nhau. Chọn **Pane → Rename pane** để đặt cho pane
+Hai pane cùng chạy một agent thì nhìn giống hệt nhau. Chọn **Pane → Đổi tên pane** để đặt cho pane
 đang hiện một cái tên dài tối đa 64 byte; để trống ô nhập thì tên bị xóa. Tên lưu ngay trong tmux,
 Herdr hoặc Zellij chứ không lưu trên thiết bị, nên tải lại trang hay mở từ thiết bị khác vẫn thấy. Tên hiện thay cho tên
 agent hoặc tiêu đề pane ở dải pane, ở dòng dưới tên tab trong sidebar (với tab chỉ có một pane), ở
-tiêu đề Chat và trong thông báo ("api · work / build"), nhờ vậy hai pane Claude Code không còn trùng
+header của chế độ xem Chat và trong thông báo ("api · work / build"), nhờ vậy hai pane Claude Code không còn trùng
 nhau. Tên không được bắt đầu bằng `-`, kết thúc bằng `;` hay chứa ký tự điều khiển.
 
-Mục Rename pane có trên tmux từ 3.0, Herdr từ 0.9.3 và Zellij từ 0.45.1, kể cả nơi không có các thao
+Mục Đổi tên pane có trên tmux từ 3.0, Herdr từ 0.9.3 và Zellij từ 0.45.1, kể cả nơi không có các thao
 tác bố cục (Herdr trên Windows). psmux và thiết bị chỉ xem thì không có mục này. Mỗi bên giữ tên theo
 một cách:
 
 - **tmux**: trong pane option `@termote-name`. Termote không dùng tiêu đề pane vì chương trình chạy
-  trong pane ghi đè nó liên tục. Giao diện tmux trên desktop không hiện tên này.
-- **Herdr**: là label của pane, giao diện Herdr trên desktop cũng hiện.
+  trong pane ghi đè nó liên tục. tmux trên desktop không hiện tên này.
+- **Herdr**: là nhãn của pane, Herdr trên desktop cũng hiện nhãn này.
 - **Zellij**: là tiêu đề của pane, Zellij hiện tiêu đề này. Termote nhớ những tên nó đã đặt trong lúc
   đang chạy; khi Termote khởi động lại, khi phiên được đổi tên, hoặc khi chương trình trong pane tự
   đặt tiêu đề, pane quay về hiện tiêu đề của nó.
@@ -269,33 +265,32 @@ một cách:
 một pane (số PR, môi trường). Termote chỉ đọc và hiện chúng thành chip nhỏ, màu nhạt, viền nét đứt,
 cạnh tên workspace, cạnh pane trong dải pane, hoặc trên dòng của tab một pane. Mỗi chỗ hiện tối đa ba
 chip (dòng workspace ở bố cục gọn chỉ hiện một), phần còn lại gộp thành `+N`; trỏ chuột vào sẽ thấy đủ danh sách, kèm dòng ghi rõ chúng do plugin
-Herdr báo. Chip luôn
-là chữ thường, không bao giờ là link, nên plugin không thể giả làm thông báo của Termote. Server giữ
+Herdr báo. Chip luôn là chữ thuần, không bao giờ là liên kết, nên plugin không thể giả làm thông báo của Termote. Server giữ
 tối đa 8 token, mỗi token dài tối đa 64 ký tự, và không gửi token nào cho thiết bị chỉ xem.
 
 ### Sắp xếp lại tab và workspace
 
-Tab giữ thứ tự lúc được tạo cho tới khi bạn di chuyển nó, và Termote hiển thị đúng thứ tự backend
+Tab giữ thứ tự lúc được tạo cho tới khi bạn di chuyển nó, và Termote hiện đúng thứ tự backend
 đang giữ, nên thanh tab và sidebar của chính Herdr cũng khớp.
 
 - **Desktop**: kéo một tab trong sidebar lên trên hoặc xuống dưới một tab khác cùng group; một vạch
-  cho thấy chỗ nó sẽ nằm. Khi một tab đang được focus, **Alt+↑** và **Alt+↓** di chuyển nó một bậc.
-  Các tab ở hàng tiêu đề cũng kéo được, như trên trình duyệt: tab chỉ trượt dọc theo thanh tab,
+  cho thấy chỗ nó sẽ nằm. Khi một tab có focus, **Alt+↑** và **Alt+↓** di chuyển nó một bậc.
+  Các tab ở hàng header cũng kéo được, như trên trình duyệt: tab chỉ trượt dọc theo thanh tab,
   không bay ra ngoài trang, và các tab nó đi qua tự trượt sang để nhường chỗ; **Esc** trả tab về
   chỗ cũ.
-  Cũng có thể nhấn **Alt+←** và **Alt+→** khi tab có focus, hoặc chọn **Move left** và **Move right** trong
+  Cũng có thể nhấn **Alt+←** và **Alt+→** khi tab có focus, hoặc chọn **Dời sang trái** và **Dời sang phải** trong
   menu chuột phải của tab.
-- **Mobile**: hàng **Current session** trong bảng phiên có nút **↑** và **↓** để di chuyển tab đang
+- **Mobile**: hàng **Phiên đang mở** trong bảng phiên có nút **↑** và **↓** để di chuyển tab đang
   xem trong group của nó.
-- **Workspace Herdr**: **Move up** và **Move down** trong menu **⋯** của workspace, hoặc kéo header
-  của nó trên desktop. Workspace của một repository di chuyển cùng các worktree của nó, như trong
+- **Workspace Herdr**: **Dời lên** và **Dời xuống** trong menu **⋯** của workspace, hoặc kéo header
+  của nó trên desktop. Workspace của một repo di chuyển cùng các worktree của nó, như trong
   Herdr; một linked worktree không di chuyển riêng được.
 - **Space herdr-core**: như workspace Herdr, khi ứng dụng herdr đã chạy trên máy này. Thứ tự được
   ghi vào bố cục của ứng dụng herdr, nên sidebar và thanh tab của nó cũng theo.
 
-Các nút này bị ẩn khi đang tìm kiếm, bật lọc agent hoặc sắp xếp "blocked first", vì lúc đó danh sách trên màn
-hình không phải thứ tự thật; thay vào chỗ của chúng (hàng **Current session**, menu **⋯** của
-workspace) là một dòng cho biết cần tắt gì để các nút hiện lại. Không hỗ trợ: session tmux và phiên Zellij (cả hai đều không có thứ tự phiên), tmux cũ hơn
+Các nút này bị ẩn khi đang tìm kiếm, bật lọc agent hoặc sắp xếp "phiên đang chờ lên đầu", vì lúc đó danh sách trên màn
+hình không phải thứ tự thật; thay vào chỗ của chúng (hàng **Phiên đang mở**, menu **⋯** của
+workspace) là một dòng cho biết cần tắt gì để các nút hiện lại. Không hỗ trợ: phiên tmux và phiên Zellij (cả hai đều không có thứ tự phiên), tmux cũ hơn
 3.2, psmux trên Windows, Herdr cũ hơn 0.8.0, tạm thời Herdr trên Windows, và herdr-core khi ứng
 dụng herdr chưa chạy trên máy.
 
@@ -308,18 +303,18 @@ của chúng, nhưng một liên kết tới tab (hoặc lựa chọn đã lưu 
 
 ### Ẩn workspace
 
-Muốn danh sách gọn hơn, hay không để tên dự án lọt vào ảnh chụp màn hình, hãy chọn **Hide** trong
-menu **⋯** của workspace (session tmux hay Zellij cũng có mục này). Workspace đó biến khỏi sidebar,
-mục **Agents** của bố cục compact, command palette, [overview agent](/vi/usage/overview/) (thẻ agent,
-nhật ký hoạt động, các job của Plan và câu hỏi về các job đó; số đếm trên nút overview và khung chat
-của orchestrator cũng bỏ chúng ra) và danh sách gần đây trong hộp **New workspace**. Các linked worktree của repository
+Muốn danh sách gọn hơn, hay không để tên dự án lọt vào ảnh chụp màn hình, hãy chọn **Ẩn** trong
+menu **⋯** của workspace (phiên tmux hay Zellij cũng có mục này). Workspace đó biến khỏi sidebar,
+phần **Agent** của bố cục gọn, bảng lệnh, [Tổng quan agent](/vi/usage/overview/) (thẻ agent, nhật ký
+hoạt động, các việc của Kế hoạch và câu hỏi về các việc đó; số đếm trên nút của nó và khung chat của
+orchestrator cũng bỏ chúng ra) và danh sách gần đây của **Tạo workspace**. Các linked worktree của repo
 cũng bị ẩn theo.
 
-- Dưới danh sách có một dòng cho biết đang ẩn bao nhiêu workspace. Bấm **Show** thì chúng hiện lại
-  đúng chỗ cũ, mỗi cái kèm biểu tượng con mắt gạch chéo, cho tới khi bạn bấm **Hide again** hoặc tải
-  lại trang. Muốn một workspace hiện hẳn, chọn **Unhide** trong menu của nó lúc đang hiện tạm.
-- Workspace đang xem vẫn mở, chỉ là header ghi **Hidden** thay cho tên.
-- Thiết bị chỉ xem cũng có mục **Hide**. Khi bạn di chuyển các workspace khác, workspace ẩn vẫn nằm
+- Dưới danh sách có một dòng cho biết đang ẩn bao nhiêu workspace. Bấm **Hiện** thì chúng hiện lại
+  đúng chỗ cũ, mỗi cái kèm biểu tượng con mắt gạch chéo, cho tới khi bạn bấm **Ẩn lại** hoặc tải
+  lại trang. Muốn một workspace hiện hẳn, chọn **Bỏ ẩn** trong menu của nó lúc đang hiện tạm.
+- Workspace đang hiện vẫn mở, chỉ là header ghi **Đã ẩn** thay cho tên.
+- Thiết bị chỉ xem cũng có mục **Ẩn**. Khi bạn di chuyển các workspace khác, workspace ẩn vẫn nằm
   yên chỗ của nó.
 - Agent trong workspace ẩn vẫn gửi thông báo, nhưng cả thông báo của trang lẫn Web Push đều không
   ghi tên workspace, kể cả lúc nó đang hiện tạm. Thông báo của workspace đó còn trên màn hình sẽ bị
@@ -336,66 +331,66 @@ workspace. Ngoài ra còn mấy giới hạn sau:
   còn workspace mới đặt trùng tên một workspace đang ẩn thì vẫn hiện.
 - Đổi tên lúc đang có trang Termote mở thì workspace vẫn ẩn dưới tên mới; đổi tên lúc không có trang
   nào mở thì nó hiện lại. Space herdr-core không đặt tên sẽ lấy tên thư mục, nên có thể hiện lại nếu
-  thư mục đổi lúc không có trang nào mở. Session Zellij đổi tên bên ngoài Termote cũng hiện lại, vì
+  thư mục đổi lúc không có trang nào mở. Phiên Zellij đổi tên bên ngoài Termote cũng hiện lại, vì
   id của nó đổi theo tên.
-- Thông báo job vẫn hiện tiêu đề của job.
-- Câu hỏi của orchestrator không gắn với job nào thì luôn hiện.
-- Với Zellij, thanh địa chỉ chứa id của session, tức là tên của nó mã hoá base64.
-- Web Push chỉ bỏ tên sau khi trình duyệt chạy service worker mới: bấm **Reload** khi Termote báo có
-  phiên bản mới.
+- Thông báo của một việc vẫn hiện tiêu đề của việc đó.
+- Câu hỏi của orchestrator không gắn với việc nào thì luôn hiện.
+- Với Zellij, thanh địa chỉ chứa id của phiên, tức là tên của nó mã hóa base64.
+- Web Push chỉ bỏ tên sau khi trình duyệt chạy service worker mới: bấm **Tải lại** khi Termote báo phiên bản
+  mới đã sẵn sàng.
 </Aside>
 
 ### Tìm phiên
 
-Khi có từ hai phiên trở lên, header của sidebar desktop (và header của bảng phiên trên mobile, cạnh
-nút **New session**) có nút kính lúp. Bấm vào là ô tìm hiện ra phía trên danh sách; gõ một phần tên
+Khi có từ hai phiên trở lên, header của sidebar trên máy tính (và header của bảng phiên trên điện thoại,
+cạnh nút **Phiên mới**) có nút kính lúp. Bấm vào là ô tìm hiện ra phía trên danh sách; gõ một phần tên
 thì danh sách chỉ còn những phiên khớp.
 
 - Termote so với tên phiên, mô tả, tên group và nhánh của nó, agent đang chạy, tiến trình và nhãn
   của các pane. Chữ hoa, chữ thường hay dấu tiếng Việt đều không ảnh hưởng; gõ nhiều từ thì phiên
   phải khớp tất cả.
 - Tìm kiếm thu hẹp thêm kết quả của [bộ lọc agent](#lọc-theo-trạng-thái-agent): phiên phải khớp cả
-  hai. Giống khi lọc, nhóm không có phiên khớp bị ẩn, nhóm có phiên khớp luôn mở.
-- **Enter** mở phiên đầu tiên trong danh sách, **↓** chuyển focus xuống phiên đó (desktop). **Esc**
-  xoá chữ trong ô; ô đã trống thì **Esc** đóng ô.
-- Trên desktop, chọn một phiên xong chuỗi tìm vẫn còn, tiện chuyển qua lại giữa các phiên khớp.
-  Bảng phiên trên mobile thì mỗi lần mở lại đều hiện đủ danh sách.
+  hai. Giống khi lọc, group không có phiên khớp bị ẩn, group có phiên khớp hiện ở dạng mở.
+- **Enter** mở phiên đầu tiên trong danh sách, **↓** chuyển focus xuống phiên đó (máy tính). **Esc**
+  xóa chữ trong ô; ô đã trống thì **Esc** đóng ô.
+- Trên máy tính, chọn một phiên xong chuỗi tìm vẫn còn, tiện chuyển qua lại giữa các phiên khớp.
+  Bảng phiên trên điện thoại thì mỗi lần mở đều hiện đủ danh sách.
 - Chuỗi tìm không được lưu, và ô tìm không giành phím của terminal: nó chỉ đọc phím khi đang có
   focus.
 
 ### Lọc theo trạng thái agent
 
-Khi có ít nhất một phiên chạy agent lập trình, phía trên danh sách phiên (sidebar trên desktop, bảng
-phiên trên mobile) có thêm thanh lọc:
+Khi có ít nhất một phiên chạy agent lập trình, phía trên danh sách phiên (sidebar trên máy tính, bảng
+phiên trên điện thoại) có thêm thanh lọc:
 
 | Bộ lọc      | Hiện những phiên                                 |
 | ----------- | ------------------------------------------------ |
-| `All`       | Mọi phiên                                        |
-| `Needs you` | Có pane mà agent đang chờ bạn (blocked)          |
-| `Working`   | Có pane mà agent đang chạy                       |
-| `Agents`    | Có chạy agent lập trình                          |
+| `Tất cả`    | Mọi phiên                                        |
+| `Chờ bạn`   | Có pane mà agent đang chờ bạn                    |
+| `Đang chạy` | Có pane mà agent đang làm việc                   |
+| `Có agent`  | Có chạy agent lập trình nào đó                   |
 
 - Mỗi bộ lọc kèm số phiên nó hiện. Số đếm theo phiên chứ không theo pane; phiên có một pane đang
   chờ và một pane đang chạy được tính ở cả hai.
-- Khi đang lọc, nhóm không còn phiên nào khớp bị ẩn, nhóm có phiên khớp luôn mở. Bỏ lọc thì các
-  nhóm trở lại trạng thái mở hay thu gọn như bạn để trước đó.
-- Không phiên nào khớp thì danh sách báo như vậy và có nút **Show all**.
-- Sidebar desktop khi thu gọn cũng chỉ hiện các phiên khớp; nút mở rộng có một chấm nhỏ để báo
+- Khi đang lọc, group không còn phiên nào khớp bị ẩn, group có phiên khớp hiện ở dạng mở. Bỏ lọc thì
+  các group trở lại trạng thái mở hay thu gọn như bạn để trước đó.
+- Không phiên nào khớp thì danh sách báo như vậy và có nút **Hiện tất cả**.
+- Sidebar trên máy tính khi thu gọn cũng chỉ hiện các phiên khớp; nút mở rộng có một chấm nhỏ để báo
   đang lọc.
 - Bộ lọc được lưu trên thiết bị này. Nếu không phiên nào có agent, thanh lọc ẩn đi và mọi phiên
   đều hiện, dù bộ lọc đã lưu là gì.
-- Muốn giữ phiên đang chờ ở đầu mỗi nhóm thay vì lọc, xem
+- Muốn giữ phiên đang chờ ở đầu mỗi group thay vì lọc, xem
   [Phiên đang chờ lên đầu](/vi/usage/settings/#phiên-đang-chờ-lên-đầu).
 
 ## Tính năng phiên
 
 | Tính năng         | Mô tả                                         |
 | ----------------- | --------------------------------------------- |
-| Icon tùy chỉnh    | Chọn biểu tượng cảm xúc làm icon cho mỗi phiên; khi bạn chưa chọn, phiên đang chạy agent lập trình hiện logo của agent đó (Claude Code, Codex, Gemini CLI, Copilot, Cursor, OpenCode và các agent khác; agent chưa có logo thì hiện 🤖); chọn **Tự động** trong bảng biểu tượng để quay lại cách này |
-| Chat với agent    | Pane chạy Claude Code, Codex hoặc OpenCode có [view Chat](/vi/usage/agent-chat/) để đọc và trả lời agent; OpenCode 2 chỉ đọc được qua dịch vụ nền của nó (không dùng được với `--standalone` hay `--server`, và chế độ container chưa hỗ trợ) |
-| Đổi tên           | Đổi tên phiên bất cứ lúc nào; với herdr-core, khi ứng dụng herdr đã chạy trên máy này (trước đó Edit chỉ đổi biểu tượng) |
+| Icon tùy chỉnh    | Chọn emoji làm biểu tượng cho mỗi phiên; khi bạn chưa chọn, phiên đang chạy agent lập trình hiện logo của agent đó (Claude Code, Codex, Gemini CLI, Copilot, Cursor, OpenCode và các agent khác; agent chưa có logo thì hiện 🤖); chọn **Tự động** trong bảng biểu tượng để quay lại cách này |
+| Chat với agent    | Pane chạy Claude Code, Codex hoặc OpenCode có [chế độ xem Chat](/vi/usage/agent-chat/) để đọc và trả lời agent; OpenCode 2 chỉ đọc được qua dịch vụ nền của nó (không dùng được với `--standalone` hay `--server`, và chế độ container chưa hỗ trợ) |
+| Đổi tên           | Đổi tên phiên bất cứ lúc nào; với herdr-core, khi ứng dụng herdr đã chạy trên máy này (trước đó Sửa chỉ đổi biểu tượng) |
 | Tự động đồng bộ   | Group/tab/pane được đồng bộ từ server (chu kỳ tùy chỉnh được) |
-| Lưu trữ           | Phiên được lưu bởi tmux windows, tab của Herdr hoặc tab của Zellij |
+| Lưu trữ           | Phiên dựa trên window tmux, tab Herdr hoặc tab Zellij |
 | Trạng thái kết nối | Chỉ báo thời gian thực trên header (xem bên dưới) |
 
 ## Liên kết trực tiếp
@@ -407,70 +402,70 @@ Mỗi màn hình có một địa chỉ để bạn sao chép, rồi mở lại 
 <base>/#/overview[?solo=1]
 ```
 
-- `group`, `tab` và `pane` là các ID lấy từ `/api/mux/snapshot`. Với tmux, session riêng của
-  Termote có `group` là tên session và `tab` là chỉ số window (`#/s/main/0`); session khác dùng ID
-  session của tmux, `group` là `$3` và `tab` là `$3:1` (đã mã hoá URI). ID này giữ nguyên khi đổi
-  tên session nhưng đổi khi tmux server khởi động lại. Không có `pane`. Với Herdr, đó là các ID mà Herdr cấp cho workspace,
+- `group`, `tab` và `pane` là các ID lấy từ `/api/mux/snapshot`. Với tmux, phiên riêng của
+  Termote có `group` là tên phiên và `tab` là chỉ số window (`#/s/main/0`); phiên khác dùng ID phiên
+  của tmux, `group` là `$3` và `tab` là `$3:1` (đã mã hóa URI). ID này giữ nguyên khi đổi tên phiên
+  nhưng đổi khi tmux server khởi động lại. Không có `pane`. Với Herdr, đó là các ID mà Herdr cấp cho workspace,
   tab và pane. Với Zellij, ID được tạo từ tên phiên, nên đổi tên phiên bên ngoài Termote sẽ làm ID đổi
   theo (đổi tên ngay trong Termote thì lựa chọn của bạn được giữ).
 - Mở liên kết sẽ chọn đúng group, tab và pane sau khi danh sách phiên tải xong. Nếu ID không tồn
-  tại, phiên hiện tại được giữ nguyên và một toast báo lại.
-- `view` chỉ được dùng khi view đó có sẵn; nếu không thì terminal được mở.
-- `file` mở một file trong view **Files** (`view=files`), hoặc diff của file đó trong **Changes**
-  (`view=changes`; thêm `staged=1` để xem phần đã `git add`, `orig` là đường dẫn cũ của file đổi tên).
-  Đường dẫn tính từ thư mục của pane, đã mã hoá URI, và server mở nó trong thư mục đó như mọi file
+  tại, phiên hiện tại được giữ nguyên và một thông báo ngắn hiện ra.
+- `view` chỉ được dùng khi chế độ xem đó có sẵn; nếu không thì terminal được mở.
+- `file` mở một file trong chế độ xem **File** (`view=files`), hoặc diff của file đó trong **Thay đổi**
+  (`view=changes`; thêm `staged=1` để xem phía đã stage, `orig` là đường dẫn cũ của file đổi tên).
+  Đường dẫn tính từ thư mục của pane, đã mã hóa URI, và server mở nó trong thư mục đó như mọi file
   khác. Đường dẫn đi ra ngoài thư mục, hoặc file không có, chỉ hiện thông báo
-  `File not found or not allowed`, không kèm chi tiết nào khác.
-- `solo=1` mở liên kết trong một cửa sổ focus (xem [Mở trong cửa sổ mới](#mở-trong-cửa-sổ-mới)).
+  "Không tìm thấy file hoặc không được phép mở", không kèm gì khác.
+- `solo=1` mở liên kết trong một cửa sổ tập trung (xem [Mở trong cửa sổ mới](#mở-trong-cửa-sổ-mới)).
 - Liên kết chỉ chọn. Nó không bao giờ gửi phím, tạo hay đóng phiên. Với tmux, việc chọn đổi
-  window hiện tại, và mọi client của session tmux đó dùng chung window này.
+  window hiện tại, và mọi client của phiên tmux đó dùng chung window này.
 - Khi bạn chuyển phiên, tab hoặc pane, thanh địa chỉ tự cập nhật mà không thêm mục vào lịch sử,
-  nên chỉ cần sao chép địa chỉ là đủ. Mục **Copy link** trong menu **More** (⋯) sao chép liên kết
-  vào clipboard.
+  nên chỉ cần sao chép địa chỉ là đủ. Mục **Sao chép liên kết** trong menu **Tùy chọn khác** (⋯)
+  sao chép liên kết vào clipboard.
 - `termote url` in liên kết từ dòng lệnh, còn [plugin Herdr](/vi/usage/herdr-plugin/) mở liên
   kết tới pane Herdr bạn đang dùng.
 
 ### Mở trong cửa sổ mới
 
 Trên máy tính (có chuột và màn hình rộng), bạn có thể mở riêng một file, một diff, một tab, một pane
-hoặc màn hình tổng quan agent sang cửa sổ khác, đặt cạnh cửa sổ đang làm việc:
+hoặc Tổng quan agent sang cửa sổ khác, đặt cạnh cửa sổ đang làm việc:
 
-- **File**: mục **Open in new window** ở thanh đầu của file trong panel Files.
-- **Diff**: nút **Open in new window** cạnh **Copy path** trong panel Changes.
-- **Thứ đang hiện trên màn hình** (pane, tab chứa nó, hoặc màn hình tổng quan): mục **Open in new
-  window** trong menu **More** (⋯), hoặc lệnh **Open in new window** của bảng lệnh.
+- **File**: **Mở trong cửa sổ mới** ở header của file trong panel File.
+- **Diff**: nút **Mở trong cửa sổ mới** cạnh **Sao chép đường dẫn** trong panel Thay đổi.
+- **Thứ đang hiện trên màn hình** (pane, tab chứa nó, hoặc Tổng quan): **Mở trong cửa sổ mới**
+  trong menu **Tùy chọn khác** (⋯), hoặc lệnh **Mở trong cửa sổ mới** của bảng lệnh.
 - **Tab hay pane bất kỳ**: trong danh sách tab của bảng lệnh (`@`), <kbd>Ctrl</kbd>+<kbd>Enter</kbd>
-  (<kbd>⌘</kbd>+<kbd>Enter</kbd> trên macOS) mở dòng đang chọn sang cửa sổ mới thay vì chuyển tới nó.
+  (<kbd>⌘</kbd>+<kbd>Enter</kbd> trên máy Mac) mở dòng đang chọn sang cửa sổ mới thay vì chuyển tới nó.
 
 Khi Termote được cài như ứng dụng (Chrome hoặc Edge), nó mở một cửa sổ ứng dụng mới; trên trình
-duyệt thì mở tab mới. Giữ <kbd>Shift</kbd> khi nhấn để mở một cửa sổ riêng có kích thước cố định.
+duyệt thì mở tab mới. <kbd>Shift</kbd>+bấm chuột thì mở một cửa sổ riêng, có kích thước riêng.
 Trình duyệt chặn cửa sổ bật lên thì Termote báo lại. Điện thoại và máy tính bảng không mở được cửa
 sổ thứ hai, nên không có hành động này.
 
-Cửa sổ mới là **cửa sổ focus** (địa chỉ có `solo=1`): chỉ hiện đúng thứ được mở, không có thanh bên
-liệt kê phiên, thanh tab hay dải pane. File hoặc diff chiếm cả cửa sổ; thu panel lại thì terminal
-hiện bên cạnh. Cửa sổ này không lưu gì trên thiết bị: tab file đang mở, tab đang chọn, view của
-từng pane và bản nháp chưa lưu của cửa sổ chính giữ nguyên, dù bạn mở hay đóng gì trong cửa sổ
-focus. Tuỳ chọn như giao diện sáng tối hay cỡ chữ thuộc về thiết bị nên vẫn được lưu như thường.
-Nút **Open in main window** trên thanh đầu trả thứ đang mở về cửa sổ đã mở ra nó (hoặc một cửa sổ
-mới nếu cửa sổ đó đã đóng), rồi đóng cửa sổ focus. Cửa sổ focus không mở thêm cửa sổ nào và không
+Cửa sổ mới là **cửa sổ tập trung** (địa chỉ có `solo=1`): chỉ hiện đúng thứ được mở, không có sidebar
+phiên, thanh tab hay dải pane. File hoặc diff chiếm cả cửa sổ; thu panel lại thì terminal
+hiện bên cạnh. Cửa sổ này không lưu gì trên thiết bị: tab file đang mở, tab đang chọn, chế độ
+xem của từng pane và bản nháp chưa lưu của cửa sổ chính giữ nguyên, dù bạn mở hay đóng gì trong cửa
+sổ tập trung. Cài đặt như chế độ màu hay cỡ chữ thuộc về thiết bị này và vẫn được lưu như thường.
+Nút **Mở trong cửa sổ chính** trên header trả thứ đang mở về cửa sổ đã mở ra nó (hoặc một cửa sổ
+mới nếu cửa sổ đó đã đóng), rồi đóng cửa sổ tập trung. Cửa sổ tập trung không mở thêm cửa sổ nào và không
 chuyển sang tab hay pane khác; các thao tác đó chỉ có ở cửa sổ chính.
 
 File mở ra vẫn sửa được như ở cửa sổ chính. Nếu cùng một file đang mở ở cả hai nơi, bên nào lưu
-sau sẽ bị từ chối với lỗi "changed on the host", giống như khi file bị sửa ở chỗ khác.
+sau sẽ bị từ chối vì file trên server đã thay đổi, giống như khi file bị sửa ở chỗ khác.
 
 <Aside type="caution">
-  Với tmux, cửa sổ focus mở một tab không phải window hiện tại của session sẽ đổi window của session
+  Với tmux, cửa sổ tập trung mở một tab không phải window hiện tại của phiên sẽ đổi window của phiên
   đó cho mọi client đang gắn vào, kể cả cửa sổ chính và thiết bị khác (xem
   [quy tắc của liên kết](#liên-kết-trực-tiếp) ở trên). Herdr và Zellij chọn pane riêng cho từng cửa
   sổ nên không bị ảnh hưởng.
 </Aside>
 
-Mỗi cửa sổ có terminal giữ một luồng terminal; cửa sổ focus mở file thì không giữ luồng nào khi file
+Mỗi cửa sổ có terminal giữ một luồng terminal; cửa sổ tập trung mở file thì không giữ luồng nào khi file
 đang che terminal. Khi các pane Herdr hiện cạnh nhau, mỗi pane giữ một luồng. Server giữ tối đa 16
 luồng với Herdr, 8 luồng với tmux và Zellij, và đóng luồng cũ nhất khi có luồng mới. Chỉ luồng của
 cửa sổ đó bị đóng, phiên và chương trình đang chạy trong phiên không bị ảnh hưởng. Cửa sổ bị đóng
-luồng hiện nút `Disconnected by a newer window — Reconnect` và không tự kết nối lại, vì nếu tự kết nối
+luồng hiện nút **Bị ngắt vì một cửa sổ khác vừa mở — Kết nối lại** và không tự kết nối lại, vì nếu tự kết nối
 thì hai cửa sổ sẽ lần lượt đẩy nhau ra mãi. Nhấn vào nút đó, hoặc vào chỉ báo kết nối, để kết nối lại.
 
 ## Backend Herdr
@@ -481,18 +476,17 @@ tmux. Mô hình phiên khi đó khác ở hai điểm:
 
 - **Pane**: một tab của Herdr có thể có nhiều pane. Khi đó, một **dải pane** xuất hiện bên dưới
   thanh tab để chuyển qua lại giữa các pane. Trên máy tính, tab có 2 đến 4 pane còn hiện các pane
-  cạnh nhau theo bố cục của desktop Herdr, cùng một cỡ chữ vừa với cửa sổ. Nhấp vào một pane (hoặc
-  chọn nó trên dải pane) để gõ vào pane đó; focus của chính Herdr không đổi. Zoom, split hay resize
-  làm trên desktop hiện ra trong khoảng một giây. Pane bị một cửa sổ mới hơn đẩy ra thì hiện nút
-  **Reconnect** ngay trong ô của nó. Termote chỉ hiện từng pane một khi: dùng điện thoại, thiết bị
+  cạnh nhau theo bố cục của desktop Herdr, cùng một cỡ chữ vừa với cửa sổ. Bấm vào một pane (hoặc
+  chọn nó trên dải pane) để gõ vào pane đó; focus của chính Herdr không đổi. Phóng to, chia hay đổi
+  kích thước làm trên desktop hiện ra trong vòng một giây. Pane bị một cửa sổ mới hơn đẩy ra thì hiện nút
+  **Kết nối lại** ngay trong ô của nó. Termote chỉ hiện từng pane một khi: dùng điện thoại, thiết bị
   chỉ xem, tab có hơn 4 pane, Herdr trước 0.9.3 hoặc trên Windows, chữ sẽ quá nhỏ để đọc, hoặc tắt
-  **Show herdr panes side by side** (Settings → Terminal). Tab có hơn 4 pane sẽ có thông báo khi vừa vượt giới hạn hoặc khi mở tab đó, mỗi tab một lần cho đến khi tải lại trang. Mỗi pane hiện lệnh nó đang chạy dưới tên pane. Muốn đóng một pane, bấm dấu X cạnh tên pane (luôn hiện ở pane đang nhận luồng; các pane
-  khác hiện khi rê chuột qua hoặc trên màn hình cảm ứng), rồi xác nhận bằng "Close pane". Các pane
+  **Hiện các pane herdr cạnh nhau** (Cài đặt → Terminal). Tab có hơn 4 pane sẽ có thông báo khi vừa vượt giới hạn hoặc khi mở tab đó, mỗi tab một lần cho đến khi tải lại trang. Mỗi pane hiện lệnh nó đang chạy dưới tên pane. Muốn đóng một pane, bấm dấu X cạnh tên pane (luôn hiện ở pane đang nhận luồng; các pane
+  khác hiện khi rê chuột qua hoặc trên màn hình cảm ứng), rồi xác nhận bằng **Đóng pane**. Các pane
   còn lại của tab vẫn mở; pane cuối cùng chỉ đóng được bằng cách đóng cả tab.
-- **Huy hiệu trạng thái agent**: mỗi pane có thể hiện một icon nhỏ (`idle`, `working`, `blocked`
-  hoặc `done`) cho biết trạng thái của agent lập trình mà Herdr phát hiện trong pane đó. Huy hiệu
-  được làm mới tối đa một lần trong mỗi khoảng `Session poll interval` đã cấu hình (Settings →
-  Sessions), không cập nhật ngay lập tức.
+- **Badge trạng thái agent**: mỗi pane có thể hiện một biểu tượng nhỏ (rảnh, đang chạy, chờ bạn hoặc
+  xong) theo agent lập trình mà Herdr phát hiện trong pane đó. Badge được làm mới tối đa một lần
+  trong mỗi **Chu kỳ cập nhật danh sách phiên** đã đặt (Cài đặt → Phiên), không cập nhật ngay.
 
 <Aside type="caution">
   Chọn tab hoặc pane trong PWA không bao giờ thay đổi nội dung đang hiện trên desktop của Herdr,
@@ -520,10 +514,10 @@ pane terminal (pane plugin không hiện). Mọi phiên đang chạy của bạn
   (Ctrl g của cấu hình mặc định mở khóa). Bấm vào một pane hay tab khác ngay trong terminal sẽ đóng luồng, và
   Termote mở lại nó trên đúng pane.
 - **Cuộn**: không có cuộn phía server. Con lăn chuột cuộn qua chính Zellij, cho mọi client đang xem pane đó;
-  Select text vẫn hiện lịch sử của pane.
+  Chọn chữ vẫn hiện lịch sử của pane.
 - **Thiết bị chỉ xem** thấy màn hình của pane, không cuộn lịch sử và không gõ được.
-- **Chat view** (Claude Code, Codex, và OpenCode khi cài native) và **Files/Changes** chạy trên Linux và macOS. Trên macOS, một phiên bị đổi
-  tên sau khi đã chạy sẽ không có Chat view cho tới khi được khởi động lại.
+- **Chế độ xem Chat** (Claude Code, Codex, và OpenCode khi cài native) và **File/Thay đổi** chạy trên Linux và macOS. Trên macOS, một phiên bị đổi
+  tên sau khi đã chạy sẽ không có chế độ xem Chat cho tới khi được khởi động lại.
 
 <Aside type="caution">
   Sau khi nâng cấp Zellij, Termote từ chối tạo phiên khi các phiên của bản cũ vẫn đang chạy; hãy khởi động lại
@@ -532,21 +526,21 @@ pane terminal (pane plugin không hiện). Mọi phiên đang chạy của bạn
 
 ## Chỉ báo kết nối
 
-Header hiển thị chỉ báo trạng thái kết nối thời gian thực với server:
+Header có một chỉ báo trạng thái kết nối theo thời gian thực, cho biết kết nối của bạn tới server:
 
 | Trạng thái   | Chỉ báo    | Ý nghĩa                                    |
 | ------------ | ---------- | ------------------------------------------- |
-| Connected    | Chấm xanh  | Server hoạt động, terminal phản hồi         |
-| Connecting   | Chấm xanh dương | Đang kết nối đến server                  |
-| Disconnected | Chấm đỏ    | Mất kết nối (nhấn để thử lại)               |
-| Error        | X đỏ       | Lỗi kết nối                                 |
-| `Disconnected by a newer window` | Chấm đỏ | Cửa sổ mới hơn đã lấy luồng terminal của cửa sổ này (nhấn để kết nối lại) |
+| Đã kết nối   | Chấm xanh lá | Server hoạt động, terminal phản hồi       |
+| Đang kết nối | Chấm xanh dương | Đang kết nối tới server                |
+| Mất kết nối  | Chấm đỏ    | Không có kết nối tới server (bấm để thử lại) |
+| Lỗi kết nối  | X đỏ       | Đã xảy ra lỗi kết nối                       |
+| Bị ngắt vì một cửa sổ khác vừa mở | Chấm đỏ | Một cửa sổ mới hơn đã lấy luồng terminal của cửa sổ này (bấm để kết nối lại) |
 
 Chỉ báo tự động phát hiện mất kết nối ở cả hai kênh: các lần hỏi snapshot định kỳ và WebSocket của
-terminal. Nhấn vào khi mất kết nối để thử lại thủ công.
+terminal. Khi mất kết nối, bấm vào nó để tự thử lại.
 
 <Aside type="tip">
-  Phiên tồn tại qua ngắt kết nối mạng. Kết nối lại để tiếp tục từ chỗ đã dừng.
+  Phiên vẫn còn khi mạng bị ngắt. Kết nối lại là bạn tiếp tục được từ chỗ đã dừng.
 </Aside>
 
 ## Lệnh tmux
@@ -570,10 +564,10 @@ tmux kill-window -t 0
 Một group nằm trong repo git có thể mở các git worktree thành group riêng, từ menu **⋯** của nó.
 Tính năng chạy với Herdr 0.9.2 trở lên, tmux, Zellij và herdr-core, trên Windows thì có cả psmux.
 
-- **New worktree** hỏi branch, base và một tên tuỳ chọn. Branch mới được tạo từ base (mặc định
-  **Current HEAD**, hoặc một branch local của repo); branch đã có thì được checkout nguyên trạng nên
-  phần base bị ẩn. Group mới được mở ngay khi checkout xong. Thư mục được chọn sẵn:
-  - Herdr: Herdr tự chọn (`~/.herdr/worktrees/<repo>/<slug>`, trên Windows là `%USERPROFILE%\.herdr\worktrees\<repo>\<slug>`; slug là tên branch chỉ còn chữ thường, số và `-`).
+- **Tạo worktree** hỏi nhánh, nhánh gốc và một tên (không bắt buộc). Nhánh mới được tạo từ nhánh gốc
+  (mặc định **HEAD hiện tại**, hoặc một nhánh local của repo); nhánh đã có thì được checkout nguyên
+  trạng, nên phần nhánh gốc bị ẩn. Group mới được mở ngay khi checkout xong. Thư mục được chọn sẵn:
+  - Herdr: Herdr tự chọn (`~/.herdr/worktrees/<repo>/<slug>`, trên Windows là `%USERPROFILE%\.herdr\worktrees\<repo>\<slug>`; slug là tên nhánh chỉ còn chữ thường, chữ số và `-`).
   - herdr-core: `~/.herdr/worktrees/<repo>/<slug>`, nơi ứng dụng herdr giữ worktree của chính nó,
     nên ứng dụng cũng liệt kê được chúng.
   - tmux, psmux và Zellij: `~/.termote/worktrees/<repo>/<slug>` (trên Windows là
@@ -585,43 +579,42 @@ Tính năng chạy với Herdr 0.9.2 trở lên, tmux, Zellij và herdr-core, tr
     trỏ thẳng vào repo, `.termote/worktrees` là một thư mục nằm trong chính checkout đó: thêm
     `.termote/` vào `.gitignore` hoặc `.git/info/exclude` của repo.
 
-  Với tmux, Zellij và herdr-core, slug là tên branch trong đó mỗi chuỗi ký tự không phải chữ cái,
+  Với tmux, Zellij và herdr-core, slug là tên nhánh trong đó mỗi chuỗi ký tự không phải chữ cái,
   chữ số, `.`, `_` hay `-` được thay bằng một dấu `-`. Dù theo cách nào, `feat/x` và `feat-x` cũng
   trùng một thư mục và cái thứ hai bị từ chối. Với tmux và Zellij, group mới mang tên theo slug nếu
-  bạn không đặt tên; nếu đã có group trùng tên, checkout vẫn được giữ và **Open worktree** sẽ mở nó.
-- **Open worktree** liệt kê các worktree khác của repo: cái đang mở thì được chọn, cái đã đóng thì
+  bạn không đặt tên; nếu đã có group trùng tên, checkout vẫn được giữ và **Mở worktree** sẽ mở nó.
+- **Mở worktree** liệt kê các worktree khác của repo: cái đang mở thì được hiện, cái đã đóng thì
   được mở lại.
-- **Remove worktree**, trên group của chính worktree đó, nêu branch và thư mục rồi hỏi trước.
-  Thao tác dừng các terminal của group, đóng group và xoá thư mục, kể cả các file git bỏ qua
-  (`.env`, `node_modules`); branch được giữ lại. Worktree còn thay đổi chưa commit hoặc file chưa
-  track sẽ được hỏi thêm lần nữa: xoá tiếp thì mất các thay đổi đó. Với tmux, Zellij và herdr-core,
+- **Xóa worktree**, trên group của chính worktree đó, nêu nhánh và thư mục rồi hỏi trước.
+  Thao tác này dừng các terminal của group, đóng group và xóa thư mục, kể cả các file git bỏ qua
+  (`.env`, `node_modules`); nhánh được giữ lại. Worktree còn thay đổi chưa commit hoặc file chưa
+  track sẽ được hỏi thêm lần nữa: xóa tiếp thì mất các thay đổi đó. Với tmux, Zellij và herdr-core,
   group được đóng trước; nếu sau đó git vẫn từ chối thì checkout còn nguyên và group vẫn đóng.
-  Trên Windows (psmux, herdr-core), thư mục không xoá được khi còn chương trình đang mở file bên
+  Trên Windows (psmux, herdr-core), thư mục không xóa được khi còn chương trình đang mở file bên
   trong: Termote chờ tối đa 10 giây cho các chương trình của group vừa đóng thoát hẳn; nếu vẫn còn
-  chương trình giữ file (trình soạn thảo, dev server chạy từ chỗ khác) thì báo lại và không xoá gì.
-  Hãy đóng chương trình đó rồi xoá lại.
+  chương trình giữ file (trình soạn thảo, dev server chạy từ chỗ khác) thì báo lại và không xóa gì.
+  Hãy đóng chương trình đó rồi xóa lại.
 
-Group của một worktree hiện branch ngay cạnh tên và nằm thụt lề dưới group của repository, giống
-Herdr. Thu gọn group của repository thì các worktree của nó cũng ẩn theo, và huy hiệu trạng thái
-của repository khi đó tính cả trạng thái của chúng. Với tmux, Zellij và herdr-core, một group được
+Group của một worktree hiện nhánh ngay cạnh tên và nằm thụt vào dưới group của repo, giống Herdr. Thu
+gọn group của repo thì các worktree của nó cũng ẩn theo, và badge trạng thái của repo khi đó tính cả trạng thái của chúng. Với tmux, Zellij và herdr-core, một group được
 tính là worktree khi pane đầu tiên của nó (ở tab đầu tiên) làm việc trong một worktree; group vừa
-mở hoặc vừa `cd` sang có thể mất vài giây mới hiện dưới repository của nó.
+mở hoặc vừa `cd` sang có thể mất vài giây mới hiện dưới repo của nó.
 
-Với Herdr, tạo và xoá chạy git với cấu hình của chính bạn, kể cả hook, như khi bạn tự gõ lệnh. Với
+Với Herdr, tạo và xóa chạy git với cấu hình của chính bạn, kể cả hook, như khi bạn tự gõ lệnh. Với
 tmux, Zellij và herdr-core, Termote tự chạy git, tắt hook (không có `post-checkout`) và tắt filter
 khi checkout: repo dùng Git LFS sẽ chỉ có các file pointer, hãy chạy `git lfs pull` trong terminal
-của worktree mới. Tên branch có khoảng trắng, ký tự điều khiển hoặc ký tự vô hình bị từ chối.
+của worktree mới. Tên nhánh có khoảng trắng, ký tự điều khiển hoặc ký tự vô hình bị từ chối.
 
 #### Setup và teardown
 
-Mỗi repository có thể có một cấu hình setup cho worktree. Termote giữ cấu hình này trong thư mục state
-của nó, không bao giờ đặt vào repository, và chỉ sửa được trong PWA, từ trình duyệt đăng nhập bằng mật
-khẩu hoặc thiết bị đã ghép có toàn quyền, ở đây hoặc trên một Termote khác đã thêm máy này vào
-[Máy](/vi/usage/machines/): nút **Setup** trong hộp thoại worktree. Từ lúc lưu, mọi
+Mỗi repo có thể có một thiết lập worktree. Termote giữ thiết lập này trong thư mục trạng thái của nó,
+không bao giờ đặt vào repo, và chỉ sửa được trong PWA, từ trình duyệt đăng nhập bằng mật khẩu hoặc
+thiết bị đã ghép cặp có toàn quyền, ở đây hoặc trên một Termote khác đã thêm máy này làm
+[máy](/vi/usage/machines/): nút **Thiết lập worktree** trong hộp thoại worktree. Từ lúc lưu, mọi
 worktree Termote tạo, dù từ PWA hay từ `termote agents start --worktree`, trên mọi backend, đều theo
-cấu hình đó:
+thiết lập đó:
 
-- **Copy** là danh sách file chép từ checkout chính sang mỗi worktree mới, ví dụ một file
+- **File cần chép** là danh sách file chép từ checkout chính sang mỗi worktree mới, ví dụ một file
   `.env.local` bị git bỏ qua. **Gợi ý file bị git bỏ qua** liệt kê tên các file git bỏ qua ở checkout
   chính (chỉ tên, không đọc nội dung) để bạn tick. Một file chỉ được chép khi nó là file thường, không
   quá 8 MiB, đường đi tới nó không qua symlink nào, và ở worktree chưa có gì tại chỗ đó: Termote không
@@ -635,39 +628,39 @@ cấu hình đó:
   worktree rất nhẹ, nên thường không symlink `node_modules` thì hơn. Khi xóa worktree (từ PWA hay lệnh dọn
   dẹp của orchestrator), liên kết do setup tạo không bị tính là thay đổi chưa theo dõi, và được gỡ (không
   đụng tới đích của nó) trước khi xóa worktree.
-- **Lệnh setup** chạy trong worktree mới, lần lượt từng lệnh, sau khi file đã được chép: Linux và macOS
+- **Lệnh thiết lập** chạy trong worktree mới, lần lượt từng lệnh, sau khi file đã được chép: Linux và macOS
   dùng `/bin/sh -c`, Windows dùng Windows PowerShell. Lệnh đầu tiên lỗi sẽ dừng các lệnh sau. Lệnh nhận
-  các biến `WORKTREE_BRANCH`, `WORKTREE_PATH`, `WORKTREE_NAME`, `WORKTREE_SLUG` (tên branch, `/` đổi
+  các biến `WORKTREE_BRANCH`, `WORKTREE_PATH`, `WORKTREE_NAME`, `WORKTREE_SLUG` (tên nhánh, `/` đổi
   thành `-`), `REPO_PATH`, `REPO_NAME` và `WORKTREE_PORT` (một cổng từ 10000 tới 19999 tính từ tên
-  branch, trùng với cổng plugin herdr-worktree-setup cho), và không nhận biến nào của Termote hay của
+  nhánh, trùng với cổng plugin herdr-worktree-setup cho), và không nhận biến nào của Termote hay của
   git. Termote không chèn chữ nào vào lệnh: hãy dùng các biến trên.
-- **Lệnh teardown** chạy trong worktree trước khi Termote xóa nó (**Remove worktree**, và
-  `termote agents job finish --remove-worktree`). Teardown lỗi hay hết giờ thì worktree vẫn bị xóa;
+- **Lệnh dọn dẹp** chạy trong worktree trước khi Termote xóa nó (**Xóa worktree**, và
+  `termote agents job finish --remove-worktree`). Lệnh dọn dẹp lỗi hay hết giờ cũng không giữ lại worktree;
   trạng thái của nó hiện trên thẻ việc.
-- **Thời gian chờ**: mặc định cả khối lệnh setup có 10 phút (tối đa 60), teardown có 5 phút (tối đa
+- **Thời gian chờ**: mặc định cả khối lệnh thiết lập có 10 phút (tối đa 60), lệnh dọn dẹp có 5 phút (tối đa
   30). Quá thời hạn, mọi tiến trình mà các lệnh đã mở đều bị dừng.
 
-Lệnh setup chạy chính mã của branch với quyền của bạn (script cài đặt chạy theo `pnpm install`): với một
-branch bạn không tin, hãy thêm `--ignore-scripts` hoặc bỏ setup đi. Hãy viết lệnh setup sao cho chạy hai
-lần vẫn ổn, và lệnh teardown sao cho chạy trên một worktree đã dọn dở dang vẫn ổn: nếu git từ chối xóa
-sau teardown (còn thay đổi chưa commit), lần xóa sau teardown sẽ chạy lại. Lệnh chạy với `PATH` của
+Lệnh thiết lập chạy chính mã của nhánh với quyền của bạn (script cài đặt chạy theo `pnpm install`): với
+một nhánh bạn không tin, hãy thêm `--ignore-scripts` hoặc bỏ thiết lập đi. Hãy viết lệnh thiết lập sao
+cho chạy hai lần vẫn ổn, và lệnh dọn dẹp sao cho chạy trên một worktree đã dọn dở dang vẫn ổn: nếu sau đó git từ chối
+xóa (còn thay đổi chưa commit), lần xóa sau sẽ chạy lại lệnh dọn dẹp. Lệnh chạy với `PATH` của
 server, hiện ngay trong form: server khởi động lúc đăng nhập thường có `PATH` hẹp hơn terminal của bạn,
 nên lệnh không tìm thấy thì cần ghi đường dẫn đầy đủ.
 
-Danh sách worktree hiện lần setup gần nhất của từng worktree (đang chạy, xong, xong có cảnh báo, lỗi,
+Danh sách worktree hiện lần thiết lập gần nhất của từng worktree (đang chạy, xong, xong có cảnh báo, lỗi,
 hết giờ, bị dừng, hoặc bị ngắt do server khởi động lại), và nút **Log** hiện output của nó. **Chạy lại
-setup** chạy lại setup trong một worktree đã có, kể cả worktree không do Termote tạo: chỉ chép những file
-còn thiếu và chạy lại các lệnh; nút bị từ chối khi setup của worktree đó vẫn đang chạy. Chỉ trình duyệt
-đăng nhập bằng mật khẩu hoặc thiết bị có toàn quyền mới sửa được cấu hình hay chạy lại setup; thiết bị
+thiết lập** chạy lại trong một worktree đã có, kể cả worktree không do Termote tạo: chỉ chép những file
+còn thiếu và chạy lại các lệnh; nút bị từ chối khi lần thiết lập của worktree đó vẫn đang chạy. Chỉ trình duyệt
+đăng nhập bằng mật khẩu hoặc thiết bị đã ghép cặp có toàn quyền mới sửa được thiết lập hay chạy lại; thiết bị
 chỉ xem thấy trạng thái, không thấy lệnh hay log.
 
-Với Herdr, plugin herdr-worktree-setup cũng có thể setup mọi worktree mới. Khi plugin đang bật, form và
-đầu mỗi log ghi rõ điều đó, và nếu repository có file `.herdr-worktree.toml` riêng thì ghi thêm rằng
-lệnh có thể chạy hai lần. Termote chỉ cảnh báo, không bao giờ tắt hay sửa plugin.
+Với Herdr, plugin herdr-worktree-setup cũng có thể thiết lập mọi worktree mới. Khi plugin đang bật, form và
+đầu mỗi log ghi rõ điều đó, và nếu repo có file `.herdr-worktree.toml` riêng thì ghi thêm rằng
+lệnh có thể chạy hai lần. Termote chỉ cảnh báo, không bao giờ đổi plugin.
 
-Agent đọc được cấu hình setup của repository và đề xuất được một cấu hình mới (`termote worktree-setup
-show|propose`, xem [Orchestrator](/vi/usage/orchestrator/)). PWA hiện một thanh báo, kèm bảng so sánh
-đề xuất với cấu hình hiện tại; không có gì thay đổi cho tới khi bạn bấm áp dụng.
+Agent đọc được thiết lập worktree của một repo và đề xuất được một thiết lập mới (`termote worktree-setup
+show|propose`, xem [Orchestrator](/vi/usage/orchestrator/)). PWA hiện một thanh báo, đặt đề xuất cạnh thiết
+lập nó sẽ thay; không có gì thay đổi cho tới khi bạn áp dụng.
 
 ## API Endpoints
 
@@ -676,21 +669,21 @@ Phiên được quản lý qua các endpoint `/api/mux/*` của Termote:
 | Endpoint                    | Method | Mô tả                                            |
 | --------------------------- | ------ | ------------------------------------------------ |
 | `/api/mux/snapshot`         | GET    | Liệt kê tất cả group/tab/pane                    |
-| `/api/mux/tabs`             | POST   | Tạo tab (nội dung gửi: `{groupId, name}`)                |
+| `/api/mux/tabs`             | POST   | Tạo tab (nội dung: `{groupId, name}`)                |
 | `/api/mux/tabs/{id}/select` | POST   | Chuyển tab (tmux; Herdr và Zellij chọn phía client và trả 501) |
-| `/api/mux/tabs/{id}`        | PATCH  | Đổi tên tab (nội dung gửi: `{name, key}`; `key` của tab khiến id đã cũ bị từ chối với 409) |
+| `/api/mux/tabs/{id}`        | PATCH  | Đổi tên tab (nội dung: `{name, key}`; `key` của tab khiến id đã cũ bị từ chối với 409) |
 | `/api/mux/tabs/{id}?key=`   | DELETE | Xóa tab (cùng kiểm tra `key`)                    |
 | `/api/mux/tabs/{id}/move`   | POST   | Di chuyển tab trong group (nội dung `{index}`; trả về `id` mới) |
 | `/api/mux/groups/{id}/move` | POST   | Di chuyển workspace Herdr (nội dung `{index}`)   |
 | `/api/mux/panes/{id}`       | DELETE | Đóng một pane (psmux trả 501) |
 | `/api/mux/panes/{id}/split` | POST   | Chia pane (nội dung `{direction: right\|down, cwd?}`; trả `id` của pane mới) |
-| `/api/mux/panes/{id}/zoom`  | POST   | Zoom pane (nội dung `{mode: toggle\|on\|off}`) |
+| `/api/mux/panes/{id}/zoom`  | POST   | Phóng to pane (nội dung `{mode: toggle\|on\|off}`) |
 | `/api/mux/panes/{id}/swap`  | POST   | Đổi chỗ với pane kề (nội dung `{direction: prev\|next}`; quá đầu mút trả 409 `no_neighbor`) |
 | `/api/mux/panes/{id}/resize` | POST  | Đổi kích thước (nội dung `{direction: left\|right\|up\|down, amount}`, 1–50 ô) |
 | `/api/mux/groups`           | POST   | Tạo group (nội dung `{name, cwd}`)               |
 | `/api/mux/groups/{id}`      | PATCH  | Đổi tên group (nội dung `{name}`)                |
 | `/api/mux/groups/{id}`      | DELETE | Đóng group cùng mọi thứ đang chạy trong đó       |
-| `/api/mux/worktrees?groupId=` | GET  | Các worktree và branch local của group (`caps.worktrees`) |
+| `/api/mux/worktrees?groupId=` | GET  | Các worktree và nhánh local của group (`caps.worktrees`) |
 | `/api/mux/worktrees`        | POST   | Tạo worktree (nội dung `{groupId, branch, base, label}`) |
 | `/api/mux/worktrees/open`   | POST   | Mở worktree (nội dung `{groupId, branch}`)       |
 | `/api/mux/worktrees/{id}`   | DELETE | Gỡ group worktree (nội dung `{force, path, branch}`) |
