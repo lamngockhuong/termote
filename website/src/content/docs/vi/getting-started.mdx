@@ -11,8 +11,8 @@ import { Image } from "astro:assets";
 import screenshot from "../../../assets/screenshots/phone-sessions.vi.webp";
 
 Termote đưa các phiên terminal trên máy của bạn, cùng Claude Code hay Codex đang chạy trong đó, lên điện thoại hoặc
-một máy tính khác. Termote chỉ là một file binary, trong đó có sẵn PWA, luồng terminal, API và phần đăng nhập. Bạn
-cài nó bằng một lệnh, sau đó `termote start` đăng ký nó thành dịch vụ của người dùng hiện tại rồi khởi động.
+một máy tính khác. Termote chỉ là một file chạy, trong đó có sẵn PWA, luồng terminal, API và phần đăng nhập. Bạn
+cài nó bằng một lệnh, sau đó `termote start` đăng ký nó thành dịch vụ chạy dưới tài khoản của bạn rồi khởi động.
 
 ## Yêu cầu
 
@@ -60,7 +60,7 @@ Podman hoặc Docker. Không cần sudo hay quyền quản trị: mọi thứ đ
 
 ## Mở Termote trên điện thoại
 
-<Image src={screenshot} alt="Termote trên điện thoại: bảng Sessions liệt kê từng workspace cùng các agent của nó, và số agent đang chờ bạn" width={293} densities={[1, 2]} class="phone-shot" />
+<Image src={screenshot} alt="Termote trên điện thoại: bảng Phiên liệt kê từng workspace cùng các agent của nó, và số agent đang chờ bạn" width={293} densities={[1, 2]} class="phone-shot" />
 
 <Steps>
 1. Cho điện thoại truy cập được: `termote start --lan` trong mạng ở nhà, hoặc `termote start --tailscale <host>` để
@@ -68,7 +68,7 @@ Podman hoặc Docker. Không cần sudo hay quyền quản trị: mọi thứ đ
    khởi động sau.
 
 2. Chạy `termote url --qr` (hoặc `termote panel`), quét mã QR bằng camera điện thoại, rồi đăng nhập bằng đúng tên và
-   mật khẩu đó. Muốn điện thoại khỏi phải gõ mật khẩu thì [ghép nó](/vi/usage/devices/) bằng mã dùng một lần.
+   mật khẩu đó. Muốn điện thoại khỏi phải gõ mật khẩu, hãy [ghép cặp nó](/vi/usage/devices/) bằng mã dùng một lần.
 
 3. Thêm vào màn hình chính (Safari: **Share → Add to Home Screen**; Chrome: **Add to Home screen** hoặc
    **Install app**) để mở như một ứng dụng. Trên iPhone và iPad,
@@ -108,7 +108,7 @@ mới nhất.
 
 Trình cài đặt, cũng như `termote update`, chỉ chọn bản thử nghiệm (`X.Y.Z-rc.N`) khi bạn ghi rõ nó trong
 `TERMOTE_VERSION` (hoặc `termote update --version X.Y.Z-rc.N`). Không ghi thì bạn nhận bản ổn định mới nhất (từ 1.0 trở lên) **đã
-phát hành**: một bản đang chờ phát hành đã có tag, nhưng chưa tải được tệp nào của nó. Bản thử nghiệm bạn ghi rõ cũng
+phát hành**: một bản đang chờ phát hành đã có tag, nhưng chưa tải được file nào của nó. Bản thử nghiệm bạn ghi rõ cũng
 vậy: khi nó chưa phát hành, quá trình cài báo lỗi `still publishing`.
 
 Trang này phục vụ trình cài đặt của bản ổn định gần nhất. Muốn chạy chính trình cài đặt của một bản thử nghiệm, hãy
@@ -129,7 +129,7 @@ lấy nó từ tag của bản đó và vẫn ghi rõ phiên bản:
   </TabItem>
 </Tabs>
 
-Muốn quay về bản ổn định, chạy `termote update`. Khi bản `X.Y.Z` chính thức chưa ra, đây là một lần hạ phiên bản (bản
+Muốn quay về bản ổn định, hãy chạy `termote update`. Khi bản `X.Y.Z` chính thức chưa ra, đây là một lần hạ phiên bản (bản
 thử nghiệm được tính là mới hơn bản phát hành trước nó); `update` vẫn làm, kèm một cảnh báo.
 
 <Aside type="caution" title="Chuyển từ Termote 0.x">
@@ -151,7 +151,7 @@ Cờ có cùng cú pháp trên mọi hệ điều hành, kể cả PowerShell (`
 | `termote logs [service]`  | Xem log: `server`, `all` (mặc định), `follow`, `clean`                        |
 | `termote show-password`   | Hiện tên đăng nhập và các mật khẩu đã lưu (native, container)                 |
 | `termote pair [options]`  | Tạo mã dùng một lần để đăng nhập thiết bị mới (`--role view\|full`, `--name`) |
-| `termote devices`         | Liệt kê thiết bị đã ghép; `devices revoke <id>` đăng xuất một thiết bị        |
+| `termote devices`         | Liệt kê thiết bị đã ghép cặp; `devices revoke <id>` đăng xuất một thiết bị    |
 | `termote update`          | Cập nhật lên bản mới nhất, quay về bản cũ nếu bản mới không chạy được         |
 | `termote uninstall`       | Gỡ dịch vụ, lệnh và bản cài (`--purge`: xóa cả cấu hình và log)               |
 | `termote container <cmd>` | Chạy server trong container: `up`, `down`, `logs [-f]`, `status`             |
@@ -178,7 +178,7 @@ lời nhắc dùng `termote start` và `termote container up`.
 
 - [Điều khiển Claude Code từ điện thoại](/vi/guides/claude-code-from-phone/) - Toàn bộ cách cài, từng bước
 - [Chat với agent](/vi/usage/agent-chat/) - Đọc và trả lời Claude Code, Codex từ điện thoại
-- [Ghép thiết bị](/vi/usage/devices/) - Cho điện thoại đăng nhập bằng mã dùng một lần thay vì mật khẩu
+- [Ghép cặp thiết bị](/vi/usage/devices/) - Cho điện thoại đăng nhập bằng mã dùng một lần thay vì mật khẩu
 - [Tailscale HTTPS](/vi/installation/tailscale/) - Truy cập từ xa an toàn, ra khỏi nhà vẫn dùng được
 - [Mô hình bảo mật](/vi/usage/security/) - Termote bảo vệ được gì, không chặn được gì, và cần làm gì khi mất thiết bị
 - [Native](/vi/installation/native/) - Tùy chọn khởi động, dịch vụ, cập nhật và gỡ cài đặt
