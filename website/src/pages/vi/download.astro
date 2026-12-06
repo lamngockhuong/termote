@@ -1,0 +1,196 @@
+---
+// The Vietnamese download page; see ../download.astro.
+import StarlightPage from "@astrojs/starlight/components/StarlightPage.astro";
+import { Aside, Code, Steps, TabItem, Tabs } from "@astrojs/starlight/components";
+import DesktopDownload from "../../components/DesktopDownload.astro";
+import * as cmd from "../../download-commands.mjs";
+
+const headings = [
+  { depth: 2, slug: "all-downloads", text: "Mọi bản tải" },
+  { depth: 2, slug: "first-launch", text: "Mở lần đầu" },
+  { depth: 2, slug: "advanced-check-the-download", text: "Nâng cao: kiểm tra file đã tải" },
+  { depth: 3, slug: "the-files-sha256", text: "Mã sha256 của file" },
+  { depth: 3, slug: "the-signed-checksumstxt", text: "checksums.txt đã ký" },
+];
+const releases = "https://github.com/lamngockhuong/termote/releases";
+---
+
+<StarlightPage
+  frontmatter={{
+    title: "Tải ứng dụng desktop",
+    description:
+      "Tải ứng dụng desktop Termote cho macOS, Windows hoặc Linux: một lần bấm là có bộ cài đúng cho máy bạn, kèm cách mở ứng dụng lần đầu.",
+    head: [{ tag: "title", content: "Tải Termote Desktop cho macOS, Windows và Linux | Termote" }],
+    editUrl: false,
+  }}
+  headings={headings}
+>
+  <p>
+    Termote trong một cửa sổ của riêng nó, có thông báo của hệ điều hành, nói chuyện với server trên cùng máy mà không
+    cần cổng web. Miễn phí và mã nguồn mở.
+  </p>
+
+  <DesktopDownload lang="vi" />
+
+  <h2 id="first-launch">Mở lần đầu</h2>
+
+  <Tabs syncKey="desktop-os">
+    <TabItem label="macOS">
+      <p>Cần macOS 12 trở lên.</p>
+      <Aside type="caution" title="Chưa ký mã">
+        Ứng dụng chưa được ký bằng chứng chỉ của Apple, nên lần đầu mở macOS sẽ cảnh báo, và các bước dưới đây mở nó
+        dù có cảnh báo. Chỉ làm vậy với file tải từ trang này; muốn chắc đó đúng là file của bản phát hành thì
+        <a href="#advanced-check-the-download">kiểm tra nó trước</a>.
+      </Aside>
+      <Steps>
+        <ol>
+          <li>
+            Mở file DMG rồi kéo <strong>Termote</strong> thả vào <strong>Applications</strong>. Với tài khoản thường,
+            hãy dùng thư mục <code>Applications</code> trong thư mục nhà của bạn, để ứng dụng tự cập nhật được.
+            <img
+              class="dl-shot"
+              src="/download/macos-drag.vi.svg"
+              width="560"
+              height="320"
+              loading="lazy"
+              alt="Cửa sổ DMG: kéo biểu tượng Termote thả vào thư mục Applications bên cạnh"
+            />
+          </li>
+          <li>
+            Mở Termote. macOS báo không xác minh được ứng dụng có sạch mã độc hay không: bấm <strong>Done</strong>.
+            <img
+              class="dl-shot"
+              src="/download/macos-blocked.vi.svg"
+              width="560"
+              height="320"
+              loading="lazy"
+              alt="macOS báo “Termote” Not Opened, với hai nút Move to Trash và Done; nút Done được đánh dấu"
+            />
+          </li>
+          <li>
+            Vào <strong>System Settings → Privacy &amp; Security</strong>, kéo xuống phần Security, bấm
+            <strong>Open Anyway</strong> ở dòng nói về Termote rồi nhập mật khẩu để xác nhận. Từ lần sau ứng dụng mở
+            thẳng, không hỏi nữa.
+            <img
+              class="dl-shot"
+              src="/download/macos-open-anyway.vi.svg"
+              width="560"
+              height="320"
+              loading="lazy"
+              alt="System Settings, mục Privacy & Security: nút Open Anyway ở dòng nói về Termote được đánh dấu"
+            />
+          </li>
+        </ol>
+      </Steps>
+    </TabItem>
+    <TabItem label="Windows">
+      <p>
+        Cần Windows 10 hoặc 11, bản 64-bit. Bộ cài chỉ cài Termote cho tài khoản của bạn, không xin quyền quản trị, rồi
+        thêm nó vào menu Start. Nếu ứng dụng đang chạy, hãy thoát nó từ biểu tượng ở khay hệ thống trước khi chạy bộ cài.
+      </p>
+      <Aside type="caution" title="Chưa ký mã">
+        Ứng dụng chưa được ký bằng chứng chỉ của Microsoft, nên lần đầu chạy bộ cài SmartScreen sẽ cảnh báo, và các bước
+        dưới đây chạy nó dù có cảnh báo. Chỉ làm vậy với file tải từ trang này; muốn chắc đó đúng là file của bản phát
+        hành thì <a href="#advanced-check-the-download">kiểm tra nó trước</a>.
+      </Aside>
+      <Steps>
+        <ol>
+          <li>
+            Chạy bộ cài. SmartScreen hiện <strong>Windows protected your PC</strong>: bấm <strong>More info</strong>.
+            <img
+              class="dl-shot"
+              src="/download/windows-smartscreen.vi.svg"
+              width="560"
+              height="320"
+              loading="lazy"
+              alt="Cảnh báo SmartScreen Windows protected your PC; liên kết More info được đánh dấu"
+            />
+          </li>
+          <li>
+            Bấm <strong>Run anyway</strong>. Từ lần sau ứng dụng mở thẳng, không hỏi nữa.
+            <img
+              class="dl-shot"
+              src="/download/windows-run-anyway.vi.svg"
+              width="560"
+              height="320"
+              loading="lazy"
+              alt="Cảnh báo SmartScreen sau khi bấm More info: nút Run anyway được đánh dấu"
+            />
+          </li>
+        </ol>
+      </Steps>
+    </TabItem>
+    <TabItem label="Linux">
+      <p>
+        Ứng dụng dùng GTK 4 và WebKitGTK 6.0 có sẵn trên hệ thống: Ubuntu 24.04 trở lên, Debian 13, hoặc một bản Fedora
+        còn được hỗ trợ. Gói cài tự kéo chúng về và đưa Termote vào menu ứng dụng. Cài từ thư mục bạn đã tải file về, với
+        phiên bản và kiến trúc của bạn trong tên file.
+      </p>
+      <p>Ubuntu, Debian, Linux Mint, Pop!_OS:</p>
+      <Code lang="bash" code={cmd.INSTALL_DEB} />
+      <p>Fedora, RHEL, openSUSE (trên openSUSE thì dùng zypper thay cho dnf):</p>
+      <Code lang="bash" code={cmd.INSTALL_RPM} />
+      <p>
+        AppImage thì cần cài các thư viện đó trước (Debian và Ubuntu, rồi tới Fedora); máy không có FUSE thì chạy kèm
+        <code>--appimage-extract-and-run</code>:
+      </p>
+      <Code lang="bash" code={cmd.APPIMAGE_DEB} />
+      <Code lang="bash" code={cmd.APPIMAGE_RPM} />
+    </TabItem>
+  </Tabs>
+
+  <p>
+    Sau đó ứng dụng tự tìm Termote trên máy, hoặc đề nghị cài nếu máy chưa có, rồi tự đăng nhập. Trang
+    <a href="/vi/installation/desktop/">Ứng dụng desktop</a> nói tiếp phần còn lại: đăng nhập, cập nhật, máy WSL và cách
+    gỡ ứng dụng.
+  </p>
+
+  <h2 id="advanced-check-the-download">Nâng cao: kiểm tra file đã tải</h2>
+
+  <p>
+    Trong bản phát hành, cạnh mỗi file có một file <code>.sha256</code> (các liên kết sha256 trong bảng ở trên), và file
+    đó cũng có tên trong <code>checksums.txt</code> của bản phát hành, danh sách mà quy trình phát hành ký bằng khóa phát
+    hành của Termote. Trong các lệnh dưới đây, hãy thay tên file bằng tên file bạn đã tải.
+  </p>
+
+  <h3 id="the-files-sha256">Mã sha256 của file</h3>
+  <p>Tải file <code>.sha256</code> của nó về cùng thư mục, rồi chạy:</p>
+  <Tabs syncKey="desktop-os">
+    <TabItem label="macOS">
+      <Code lang="bash" code={cmd.SHA256_MACOS} />
+    </TabItem>
+    <TabItem label="Windows">
+      <p>Hai dòng phải in ra cùng một mã băm:</p>
+      <Code lang="powershell" code={cmd.SHA256_WINDOWS} />
+    </TabItem>
+    <TabItem label="Linux">
+      <Code lang="bash" code={cmd.SHA256_LINUX} />
+    </TabItem>
+  </Tabs>
+
+  <h3 id="the-signed-checksumstxt">checksums.txt đã ký</h3>
+  <p>
+    Cách này kiểm tra thêm ai đã lập danh sách. Từ bản phát hành chứa file của bạn (xem
+    <a href={releases}>trang các bản phát hành</a>), tải <code>checksums.txt</code> và checksums.txt.sshsig về cùng thư
+    mục. Dòng đầu ghi ra khóa phát hành; <code>ssh-keygen</code> (OpenSSH 8.1 trở lên) phải trả lời “Good
+    "termote-release" signature”, rồi dòng của file trong danh sách phải báo “OK” (trên Windows, mã băm trong dòng đó
+    phải trùng mã mà dòng cuối in ra).
+  </p>
+  <Tabs syncKey="desktop-os">
+    <TabItem label="macOS">
+      <Code lang="bash" code={cmd.SIGNED_MACOS} />
+    </TabItem>
+    <TabItem label="Windows">
+      <p>Cần Windows 11, hoặc OpenSSH 8.1 trở lên trên Windows 10 (bản trong mục tính năng tùy chọn của nó là 7.7):</p>
+      <Code lang="powershell" code={cmd.SIGNED_WINDOWS} />
+    </TabItem>
+    <TabItem label="Linux">
+      <Code lang="bash" code={cmd.SIGNED_LINUX} />
+      <p>
+        Hoặc dùng OpenSSL 3 với checksums.txt.sig, lệnh phải trả lời “Signature Verified Successfully” (rồi chạy cùng
+        dòng <code>grep</code> như trên):
+      </p>
+      <Code lang="bash" code={cmd.SIGNED_OPENSSL} />
+    </TabItem>
+  </Tabs>
+</StarlightPage>

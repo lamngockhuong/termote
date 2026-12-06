@@ -1,0 +1,387 @@
+---
+// The top of the download page (src/pages/download.astro, vi/download.astro):
+// a block per system with its download buttons, then every file in a table.
+// The links come from astro.config.mjs (__TERMOTE_DESKTOP__, made by
+// src/desktop-release.mjs). The HTML lists every option, so the page works
+// without JavaScript; the script below only marks the visitor's system
+// (src/detect-platform.mjs) as the first choice and picks its architecture.
+interface Props {
+  lang: "en" | "vi";
+}
+
+type File = { version: string; name: string; url: string } | null;
+type Target = {
+  os: "darwin" | "windows" | "linux";
+  arch: "arm64" | "amd64";
+  installers: { ext: string; file: File }[];
+  portable: { ext: string; file: File };
+};
+declare const __TERMOTE_DESKTOP__: { version: string; notes: string; targets: Target[] };
+
+const { lang } = Astro.props;
+const { version, notes, targets } = __TERMOTE_DESKTOP__;
+const base = lang === "vi" ? "/vi" : "";
+
+const S = {
+  en: {
+    version: "Version",
+    download: "Download",
+    notes: "release notes",
+    from: (v: string) => `from version ${v}`,
+    none: "Not in a release yet: see the Desktop App page",
+    target: {
+      "darwin-arm64": "macOS, Apple silicon",
+      "darwin-amd64": "macOS, Intel",
+      "windows-amd64": "Windows x64",
+      "windows-arm64": "Windows on Arm",
+      "linux-amd64": "Linux x64",
+      "linux-arm64": "Linux arm64",
+    },
+    button: {
+      "darwin-arm64": "Download for Mac (Apple silicon)",
+      "darwin-amd64": "Download for Mac (Intel)",
+      "windows-amd64": "Download for Windows",
+      "windows-arm64": "Download for Windows on Arm",
+    },
+    other: {
+      "darwin-arm64": "Apple silicon",
+      "darwin-amd64": "Intel Mac",
+      "windows-amd64": "Windows x64",
+      "windows-arm64": "Windows on Arm",
+      "linux-amd64": "Linux x64",
+      "linux-arm64": "Linux arm64",
+    },
+    deb: "Ubuntu, Debian, Linux Mint, Pop!_OS",
+    rpm: "Fedora, RHEL, openSUSE",
+    portable: "Portable",
+    appimage: "AppImage, any distro",
+    native: "Works with Termote's native server (the app installs it if it is missing); not with container mode.",
+    mobile:
+      "The desktop app is for computers. On a phone or a tablet, open Termote in the browser and add it to the home screen:",
+    mobileLink: "Getting Started",
+    notYours: "Not your system? See all downloads",
+    all: "All downloads",
+    system: "System",
+    installer: "Installer",
+    portableColumn: "Portable",
+    tableNote:
+      "The portable file is also the one the app updates itself from. Each file has its sha256 beside it; see Advanced: check the download.",
+  },
+  vi: {
+    version: "Phiên bản",
+    download: "Tải",
+    notes: "ghi chú phát hành",
+    from: (v: string) => `của bản ${v}`,
+    none: "Chưa có trong bản phát hành nào: xem trang Ứng dụng desktop",
+    target: {
+      "darwin-arm64": "macOS, Apple silicon",
+      "darwin-amd64": "macOS, Intel",
+      "windows-amd64": "Windows x64",
+      "windows-arm64": "Windows trên Arm",
+      "linux-amd64": "Linux x64",
+      "linux-arm64": "Linux arm64",
+    },
+    button: {
+      "darwin-arm64": "Tải cho Mac (Apple silicon)",
+      "darwin-amd64": "Tải cho Mac (Intel)",
+      "windows-amd64": "Tải cho Windows",
+      "windows-arm64": "Tải cho Windows trên Arm",
+    },
+    other: {
+      "darwin-arm64": "Apple silicon",
+      "darwin-amd64": "Mac Intel",
+      "windows-amd64": "Windows x64",
+      "windows-arm64": "Windows trên Arm",
+      "linux-amd64": "Linux x64",
+      "linux-arm64": "Linux arm64",
+    },
+    deb: "Ubuntu, Debian, Linux Mint, Pop!_OS",
+    rpm: "Fedora, RHEL, openSUSE",
+    portable: "Bản portable",
+    appimage: "AppImage, distro nào cũng chạy",
+    native:
+      "Chạy với server native của Termote (ứng dụng tự cài server nếu máy chưa có); không dùng được với chế độ container.",
+    mobile:
+      "Ứng dụng desktop dành cho máy tính. Trên điện thoại hay máy tính bảng, hãy mở Termote trong trình duyệt rồi thêm vào màn hình chính:",
+    mobileLink: "Bắt đầu",
+    notYours: "Không phải hệ điều hành của bạn? Xem mọi bản tải",
+    all: "Mọi bản tải",
+    system: "Hệ điều hành",
+    installer: "Bộ cài",
+    portableColumn: "Portable",
+    tableNote:
+      "File portable cũng là file mà ứng dụng dùng để tự cập nhật. Cạnh mỗi file có mã sha256 của nó; xem phần Nâng cao: kiểm tra file đã tải.",
+  },
+}[lang];
+
+const key = (t: Target) => `${t.os}-${t.arch}` as keyof typeof S.target;
+const byKey = Object.fromEntries(targets.map((t) => [key(t), t]));
+const otherArch = (t: Target) => byKey[`${t.os}-${t.arch === "arm64" ? "amd64" : "arm64"}`] as Target;
+// What a block offers: its installers that exist, else its portable file
+const offered = (t: Target) => {
+  const installers = t.installers.filter((i) => i.file);
+  return installers.length > 0 ? installers : t.portable.file ? [t.portable] : [];
+};
+// ".dmg", "setup.exe"
+const extLabel = (ext: string) => (ext.startsWith("-") ? ext.slice(1) : ext);
+const desktopPage = `${base}/installation/desktop/`;
+// The default architecture per system, before (or without) the script
+const defaultArch = { darwin: "arm64", windows: "amd64", linux: "amd64" } as const;
+const systems = [
+  { os: "darwin", title: "macOS" },
+  { os: "windows", title: "Windows" },
+  { os: "linux", title: "Linux" },
+] as const;
+---
+
+<p class="dl-version">
+  {S.version} {version} · <a href={notes}>{S.notes}</a>
+</p>
+
+<div class="dl-choices not-content" data-desktop-download>
+  {
+    systems.map(({ os, title }) => (
+      <section class="dl-os" data-os={os} data-arch={defaultArch[os]}>
+        <p class="dl-os-title">{title}</p>
+        {targets
+          .filter((t) => t.os === os)
+          .map((t) => {
+            const files = offered(t);
+            const other = otherArch(t);
+            const otherFiles = offered(other);
+            return (
+              <div class="dl-variant" data-arch={t.arch}>
+                <div class="dl-buttons">
+                  {files.length === 0 && (
+                    <a class="dl-button" href={desktopPage}>
+                      {S.none}
+                    </a>
+                  )}
+                  {files.map((f) => (
+                    <a class="dl-button" href={f.file!.url}>
+                      <span class="dl-button-label">
+                        {os === "linux"
+                          ? `${S.download} ${extLabel(f.ext)}`
+                          : f.ext === t.portable.ext
+                            ? `${S.button[key(t) as keyof typeof S.button]} (${S.portable.toLowerCase()} ${extLabel(f.ext)})`
+                            : S.button[key(t) as keyof typeof S.button]}
+                      </span>
+                      <span class="dl-button-sub">
+                        {f.ext === ".deb" ? S.deb : f.ext === ".rpm" ? S.rpm : f.file!.name}
+                        {f.file!.version !== version && ` (${S.from(f.file!.version)})`}
+                      </span>
+                    </a>
+                  ))}
+                </div>
+                {os === "linux" && t.portable.file && files[0]?.ext !== t.portable.ext && (
+                  <p class="dl-more">
+                    {S.portable}: <a href={t.portable.file.url}>{S.appimage}</a>
+                    {t.portable.file.version !== version && ` (${S.from(t.portable.file.version)})`}
+                  </p>
+                )}
+                <p class="dl-more">
+                  {S.other[key(other)]}:{" "}
+                  {otherFiles.length === 0 ? (
+                    <a href={desktopPage}>{S.none}</a>
+                  ) : (
+                    [...otherFiles, ...(os === "linux" && otherFiles[0].ext !== other.portable.ext && other.portable.file ? [other.portable] : [])].map(
+                      (f, i) => (
+                        <>
+                          {i > 0 && " · "}
+                          <a href={f.file!.url}>{extLabel(f.ext)}</a>
+                        </>
+                      ),
+                    )
+                  )}
+                </p>
+              </div>
+            );
+          })}
+      </section>
+    ))
+  }
+  <p class="dl-mobile">
+    {S.mobile} <a href={`${base}/getting-started/`}>{S.mobileLink}</a>.
+  </p>
+  <p class="dl-not-yours"><a href="#all-downloads">{S.notYours}</a></p>
+</div>
+
+<p class="dl-native"><a href={desktopPage}>{S.native}</a></p>
+
+<h2 id="all-downloads">{S.all}</h2>
+
+<table>
+  <thead>
+    <tr>
+      <th>{S.system}</th>
+      <th>{S.installer}</th>
+      <th>{S.portableColumn}</th>
+    </tr>
+  </thead>
+  <tbody>
+    {
+      targets.map((t) => (
+        <tr>
+          <td>{S.target[key(t)]}</td>
+          {[t.installers, [t.portable]].map((cell) => (
+            <td>
+              {cell.map((f, i) => (
+                <>
+                  {i > 0 && <br />}
+                  {f.file ? (
+                    <>
+                      <a href={f.file.url}>{f.file.name}</a> (<a href={`${f.file.url}.sha256`}>sha256</a>)
+                    </>
+                  ) : (
+                    <a href={desktopPage}>{S.none}</a>
+                  )}
+                </>
+              ))}
+            </td>
+          ))}
+        </tr>
+      ))
+    }
+  </tbody>
+</table>
+
+<p>{S.tableNote}</p>
+
+<script>
+  import { detectPlatform } from "../detect-platform.mjs";
+
+  // Marks the visitor's system as the first choice, and its architecture
+  // when the browser gives one (client hints, Chromium only)
+  async function mark(root: HTMLElement) {
+    const nav = navigator as Navigator & {
+      userAgentData?: {
+        platform: string;
+        mobile: boolean;
+        getHighEntropyValues?: (hints: string[]) => Promise<{ architecture?: string; bitness?: string }>;
+      };
+    };
+    const uad = nav.userAgentData;
+    let arch;
+    try {
+      arch = await uad?.getHighEntropyValues?.(["architecture", "bitness"]);
+    } catch {
+      arch = undefined;
+    }
+    const found = detectPlatform({
+      userAgent: navigator.userAgent,
+      userAgentData: uad ? { platform: uad.platform, mobile: uad.mobile } : undefined,
+      maxTouchPoints: navigator.maxTouchPoints,
+      arch,
+    });
+    if (!found.os) return;
+    root.dataset.detected = found.os;
+    const block = root.querySelector<HTMLElement>(`.dl-os[data-os="${found.os}"]`);
+    if (block && found.arch) block.dataset.arch = found.arch;
+  }
+
+  const root = document.querySelector<HTMLElement>("[data-desktop-download]");
+  if (root) mark(root);
+</script>
+
+<style>
+  .dl-version {
+    color: var(--sl-color-gray-3);
+  }
+  .dl-choices {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+    gap: 1rem;
+    margin-top: 1.5rem;
+  }
+  .dl-os {
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 0.75rem;
+    padding: 1rem 1.25rem;
+  }
+  .dl-os-title {
+    font-size: var(--sl-text-h4);
+    font-weight: 600;
+    margin: 0 0 0.75rem;
+    color: var(--sl-color-white);
+  }
+  .dl-os[data-arch="arm64"] .dl-variant[data-arch="amd64"],
+  .dl-os[data-arch="amd64"] .dl-variant[data-arch="arm64"] {
+    display: none;
+  }
+  .dl-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .dl-button {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 12rem;
+    gap: 0.2rem;
+    padding: 0.7rem 1rem;
+    border: 1px solid var(--sl-color-gray-4);
+    border-radius: 0.5rem;
+    color: var(--sl-color-white);
+    text-decoration: none;
+  }
+  .dl-button:hover {
+    border-color: var(--sl-color-accent);
+  }
+  .dl-button-label {
+    font-weight: 600;
+  }
+  .dl-button-sub {
+    font-size: var(--sl-text-xs);
+    color: var(--sl-color-gray-3);
+    overflow-wrap: anywhere;
+  }
+  .dl-more {
+    margin: 0.6rem 0 0;
+    font-size: var(--sl-text-sm);
+    color: var(--sl-color-gray-3);
+  }
+  .dl-mobile,
+  .dl-not-yours {
+    display: none;
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+  /* above the blocks, on a phone */
+  .dl-mobile {
+    order: -1;
+  }
+  /* The visitor's system, once the script found it: that block alone, its
+     buttons as the first choice */
+  .dl-choices[data-detected="darwin"] .dl-os:not([data-os="darwin"]),
+  .dl-choices[data-detected="windows"] .dl-os:not([data-os="windows"]),
+  .dl-choices[data-detected="linux"] .dl-os:not([data-os="linux"]) {
+    display: none;
+  }
+  .dl-choices[data-detected="darwin"],
+  .dl-choices[data-detected="windows"],
+  .dl-choices[data-detected="linux"] {
+    grid-template-columns: 1fr;
+  }
+  .dl-choices[data-detected="darwin"] .dl-not-yours,
+  .dl-choices[data-detected="windows"] .dl-not-yours,
+  .dl-choices[data-detected="linux"] .dl-not-yours,
+  .dl-choices[data-detected="mobile"] .dl-mobile {
+    display: block;
+  }
+  .dl-choices[data-detected="darwin"] .dl-button,
+  .dl-choices[data-detected="windows"] .dl-button,
+  .dl-choices[data-detected="linux"] .dl-button {
+    background: var(--sl-color-text-accent);
+    border-color: var(--sl-color-text-accent);
+    color: var(--sl-color-black);
+  }
+  .dl-choices[data-detected="darwin"] .dl-button-sub,
+  .dl-choices[data-detected="windows"] .dl-button-sub,
+  .dl-choices[data-detected="linux"] .dl-button-sub {
+    color: var(--sl-color-black);
+  }
+  .dl-native {
+    margin-top: 1rem;
+    font-size: var(--sl-text-sm);
+  }
+</style>

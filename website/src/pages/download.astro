@@ -1,0 +1,201 @@
+---
+// The desktop app's download page. Out of the docs collection on purpose:
+// its links name the release, and llms-full.txt (which cannot leave a docs
+// page out) would change with every version. The Vietnamese page is
+// vi/download.astro. The pictures are drawings in public/download/: a real
+// screenshot replaces one by changing its path here, keeping the alt text.
+import StarlightPage from "@astrojs/starlight/components/StarlightPage.astro";
+import { Aside, Code, Steps, TabItem, Tabs } from "@astrojs/starlight/components";
+import DesktopDownload from "../components/DesktopDownload.astro";
+import * as cmd from "../download-commands.mjs";
+
+const headings = [
+  { depth: 2, slug: "all-downloads", text: "All downloads" },
+  { depth: 2, slug: "first-launch", text: "First launch" },
+  { depth: 2, slug: "advanced-check-the-download", text: "Advanced: check the download" },
+  { depth: 3, slug: "the-files-sha256", text: "The file's sha256" },
+  { depth: 3, slug: "the-signed-checksumstxt", text: "The signed checksums.txt" },
+];
+const releases = "https://github.com/lamngockhuong/termote/releases";
+---
+
+<StarlightPage
+  frontmatter={{
+    title: "Download the desktop app",
+    description:
+      "Download Termote's desktop app for macOS, Windows or Linux: the installer for your computer in one click, then how to open it the first time.",
+    head: [{ tag: "title", content: "Download Termote Desktop for macOS, Windows and Linux | Termote" }],
+    editUrl: false,
+  }}
+  headings={headings}
+>
+  <p>
+    Termote in a window of its own, with native notifications, reaching the server on the same computer without a web
+    port. Free and open source.
+  </p>
+
+  <DesktopDownload lang="en" />
+
+  <h2 id="first-launch">First launch</h2>
+
+  <Tabs syncKey="desktop-os">
+    <TabItem label="macOS">
+      <p>macOS 12 or later.</p>
+      <Aside type="caution" title="Not code signed yet">
+        The app is not signed with an Apple certificate yet, so macOS warns the first time you open it, and the steps
+        below open it anyway. Only do that for a file downloaded from this page; to be sure it is the release's own,
+        <a href="#advanced-check-the-download">check it first</a>.
+      </Aside>
+      <Steps>
+        <ol>
+          <li>
+            Open the DMG and drag <strong>Termote</strong> onto <strong>Applications</strong>. On a standard account,
+            use the <code>Applications</code> folder inside your home folder instead, so the app can update itself.
+            <img
+              class="dl-shot"
+              src="/download/macos-drag.en.svg"
+              width="560"
+              height="320"
+              loading="lazy"
+              alt="The DMG window: drag the Termote icon onto the Applications folder beside it"
+            />
+          </li>
+          <li>
+            Open Termote. macOS says it cannot verify that the app is free of malware: click <strong>Done</strong>.
+            <img
+              class="dl-shot"
+              src="/download/macos-blocked.en.svg"
+              width="560"
+              height="320"
+              loading="lazy"
+              alt="macOS says “Termote” Not Opened, with the buttons Move to Trash and Done; Done is marked"
+            />
+          </li>
+          <li>
+            Open <strong>System Settings → Privacy &amp; Security</strong>, scroll to Security, click
+            <strong>Open Anyway</strong> next to the line about Termote, and confirm with your password. Later launches
+            open without asking.
+            <img
+              class="dl-shot"
+              src="/download/macos-open-anyway.en.svg"
+              width="560"
+              height="320"
+              loading="lazy"
+              alt="System Settings, Privacy & Security: the Open Anyway button next to the line about Termote is marked"
+            />
+          </li>
+        </ol>
+      </Steps>
+    </TabItem>
+    <TabItem label="Windows">
+      <p>
+        Windows 10 or 11, 64-bit. The setup installs Termote for your account only, without administrator rights, and
+        adds it to the Start menu. Quit any running copy of the app (from its tray icon) before you run it.
+      </p>
+      <Aside type="caution" title="Not code signed yet">
+        The app is not signed with a Microsoft certificate yet, so SmartScreen warns the first time you run the setup,
+        and the steps below run it anyway. Only do that for a file downloaded from this page; to be sure it is the
+        release's own, <a href="#advanced-check-the-download">check it first</a>.
+      </Aside>
+      <Steps>
+        <ol>
+          <li>
+            Run the setup. SmartScreen shows <strong>Windows protected your PC</strong>: click
+            <strong>More info</strong>.
+            <img
+              class="dl-shot"
+              src="/download/windows-smartscreen.en.svg"
+              width="560"
+              height="320"
+              loading="lazy"
+              alt="Windows protected your PC, the SmartScreen warning; the More info link is marked"
+            />
+          </li>
+          <li>
+            Click <strong>Run anyway</strong>. Later launches open without asking.
+            <img
+              class="dl-shot"
+              src="/download/windows-run-anyway.en.svg"
+              width="560"
+              height="320"
+              loading="lazy"
+              alt="The SmartScreen warning after More info: the Run anyway button is marked"
+            />
+          </li>
+        </ol>
+      </Steps>
+    </TabItem>
+    <TabItem label="Linux">
+      <p>
+        The app uses GTK 4 and WebKitGTK 6.0 from your system: Ubuntu 24.04 or later, Debian 13, or a supported Fedora.
+        The package brings them and puts Termote in your applications menu. Install it from the folder you downloaded
+        it to, with your version and architecture in the name.
+      </p>
+      <p>Ubuntu, Debian, Linux Mint, Pop!_OS:</p>
+      <Code lang="bash" code={cmd.INSTALL_DEB} />
+      <p>Fedora, RHEL, openSUSE (on openSUSE, zypper in place of dnf):</p>
+      <Code lang="bash" code={cmd.INSTALL_RPM} />
+      <p>
+        The AppImage needs those libraries installed first (Debian and Ubuntu, then Fedora); without FUSE, start it with
+        <code>--appimage-extract-and-run</code>:
+      </p>
+      <Code lang="bash" code={cmd.APPIMAGE_DEB} />
+      <Code lang="bash" code={cmd.APPIMAGE_RPM} />
+    </TabItem>
+  </Tabs>
+
+  <p>
+    The app then finds Termote on this computer, or offers to install it, and signs in by itself. The
+    <a href="/installation/desktop/">Desktop App page</a> covers the rest: signing in, updates, the WSL target and
+    removing the app.
+  </p>
+
+  <h2 id="advanced-check-the-download">Advanced: check the download</h2>
+
+  <p>
+    Each file has a <code>.sha256</code> beside it in its release (the sha256 links in the table above), and is listed
+    in the release's <code>checksums.txt</code>, which the release workflow signs with the Termote release key. Put
+    the commands' file name in place of the one you downloaded.
+  </p>
+
+  <h3 id="the-files-sha256">The file's sha256</h3>
+  <p>Download the file's <code>.sha256</code> into the same folder, then:</p>
+  <Tabs syncKey="desktop-os">
+    <TabItem label="macOS">
+      <Code lang="bash" code={cmd.SHA256_MACOS} />
+    </TabItem>
+    <TabItem label="Windows">
+      <p>The two lines print the same hash:</p>
+      <Code lang="powershell" code={cmd.SHA256_WINDOWS} />
+    </TabItem>
+    <TabItem label="Linux">
+      <Code lang="bash" code={cmd.SHA256_LINUX} />
+    </TabItem>
+  </Tabs>
+
+  <h3 id="the-signed-checksumstxt">The signed checksums.txt</h3>
+  <p>
+    This also checks who made the list. From the release the file comes from (the <a href={releases}>releases page</a>),
+    download <code>checksums.txt</code> and checksums.txt.sshsig into the same folder. The first line writes the
+    release key; <code>ssh-keygen</code> (OpenSSH 8.1 or later) must answer “Good "termote-release" signature”, then
+    the file's line in the list must say “OK” (on Windows, the hash in that line must be the one the last line
+    prints).
+  </p>
+  <Tabs syncKey="desktop-os">
+    <TabItem label="macOS">
+      <Code lang="bash" code={cmd.SIGNED_MACOS} />
+    </TabItem>
+    <TabItem label="Windows">
+      <p>Windows 11, or an OpenSSH 8.1 or later on Windows 10 (the one in its optional features is 7.7):</p>
+      <Code lang="powershell" code={cmd.SIGNED_WINDOWS} />
+    </TabItem>
+    <TabItem label="Linux">
+      <Code lang="bash" code={cmd.SIGNED_LINUX} />
+      <p>
+        Or with OpenSSL 3 and checksums.txt.sig, which must answer “Signature Verified Successfully” (then the same
+        <code>grep</code> line):
+      </p>
+      <Code lang="bash" code={cmd.SIGNED_OPENSSL} />
+    </TabItem>
+  </Tabs>
+</StarlightPage>

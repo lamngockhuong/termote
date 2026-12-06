@@ -109,6 +109,14 @@ Part of the [security invariants](README.md): Homebrew, release integrity, the w
   agent reads, committed with `make llms`, which runs the build's dependencies on the machine of
   whoever regenerates them, the result reviewed in the pull request; `check-website` compares them
   with the build, so a docs change carries them).
+  The download page's desktop app links are read in the `build` job's first step (`Check the tag`), the only
+  one that holds `GH_TOKEN`, before the checkout and any dependency: `gh api releases?per_page=30`, kept to
+  published stable releases from 1.0 to the tag, each asset name only compared with `release.yml`'s 14 exact
+  names for that release's version, never passed on; the tag's own release must be in that list and have none,
+  the 6 portable files or all 14, and a `gh` or `jq` error fails the step (`set -euo pipefail`). The `Build` step gets only
+  that list of `{ version, files }` (`TERMOTE_DESKTOP_RELEASES`, no token); `astro.config.mjs` makes the links
+  with `website/src/desktop-release.mjs`, which takes each file from the newest release that has it, never
+  newer than the site's version, ignores a name it does not make, and fails the build on any other shape.
   Its `build` job runs the site's and the PWA's dependencies and uploads the built site as a plain
   artifact, naming its id as a job output. The Pages artifact is made and deployed by `deploy`, one
   job that runs no dependency code, after the `github-pages` approval and with no wait between the
@@ -166,7 +174,11 @@ Part of the [security invariants](README.md): Homebrew, release integrity, the w
   `https://raw.githubusercontent.com/lamngockhuong/termote/` `release/0.x` or a version tag, then
   `/scripts/install` or `/scripts/get` `.sh`/`.ps1` (a markdown destination's escapes undone, its
   references decoded; a reference definition read after quote marks and list markers too; an IPv6
-  host written out read as one); and a meta refresh, `url=` or not, stays on the site and is held
+  host written out read as one); every link to a package of the desktop app or its `.sha256` (a path's
+  `/termote-desktop-…` ending in `.dmg .exe .deb .rpm .AppImage .zip`, case ignored, the pathname decoded), in
+  the same places, must be `https://github.com/lamngockhuong/termote/releases/download/v<X.Y.Z>/termote-desktop-<X.Y.Z>-`,
+  `darwin`, `windows` or `linux`, `-amd64` or `-arm64`, then `.dmg`, `.zip`, `-setup.exe`, `.deb`, `.rpm` or
+  `.AppImage` (`.sha256` after it or not), its two versions equal; and a meta refresh, `url=` or not, stays on the site and is held
   to the same link rule; links resolve against the page's own address or its first `<base>`. A file with a UTF-16
   byte order mark or a NUL byte is refused. Else the deploy fails. CI runs the same check on every
   website build, in a job of its own (`check-website`) that runs no dependency code, on the built

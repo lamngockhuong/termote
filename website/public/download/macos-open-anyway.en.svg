@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="320" viewBox="0 0 560 320" role="img" aria-label="System Settings, Privacy &amp; Security: the Open Anyway button next to the line about Termote is marked">
+  <rect width="560" height="320" rx="14" fill="#eef1f5"/>
+  <rect x="30" y="22" width="500" height="236" rx="10" fill="#ffffff" stroke="#c9ced6"/>
+  <path d="M30 32 a10 10 0 0 1 10 -10 h480 a10 10 0 0 1 10 10 v20 h-500 z" fill="#e4e7eb"/>
+  <circle cx="46" cy="37" r="5" fill="#ff5f57"/>
+  <circle cx="62" cy="37" r="5" fill="#febc2e"/>
+  <circle cx="78" cy="37" r="5" fill="#28c840"/>
+  <text x="280" y="42" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="12" fill="#4a5361" text-anchor="middle">Privacy &amp; Security</text>
+  <rect x="31" y="52" width="170" height="205" fill="#f3f4f6"/>
+  <text x="56" y="70" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="12" fill="#1f2933">General</text>
+  <text x="56" y="100" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="12" fill="#1f2933">Appearance</text>
+  <text x="56" y="130" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="12" fill="#1f2933">Notifications</text>
+  <rect x="44" y="143" width="148" height="24" rx="6" fill="#0a84ff"/>
+  <text x="56" y="160" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="12" fill="#ffffff">Privacy &amp; Security</text>
+  <text x="56" y="190" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="12" fill="#1f2933">Desktop &amp; Dock</text>
+  <text x="222" y="82" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="15" font-weight="700" fill="#1f2933">Security</text>
+  <text x="222" y="110" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="12" fill="#4a5361">“Termote” was blocked to protect your Mac.</text>
+  <rect x="404" y="124" width="104" height="26" rx="7" fill="#e4e7eb" stroke="#c9ced6"/>
+  <text x="456" y="142" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="13" fill="#1f2933" text-anchor="middle">Open Anyway</text>
+  <rect x="399" y="119" width="114" height="36" rx="10" fill="none" stroke="#e8590c" stroke-width="3"/>
+  <rect x="222" y="172" width="286" height="10" rx="5" fill="#e4e7eb"/>
+  <rect x="222" y="192" width="220" height="10" rx="5" fill="#e4e7eb"/>
+  <rect x="222" y="212" width="250" height="10" rx="5" fill="#e4e7eb"/>
+  <path d="M498 140 l0 22 l6 -6 l5 11 l4 -2 l-5 -11 l8 0 z" fill="#111" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/>
+  <text x="280" y="302" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="17" font-weight="600" fill="#1f2933" text-anchor="middle">Privacy &amp; Security → Open Anyway</text>
+</svg>

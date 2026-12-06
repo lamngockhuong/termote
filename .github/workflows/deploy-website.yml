@@ -48,12 +48,23 @@ jobs:
       # by hand (no sha: workflow_dispatch has no such input), the tag must be
       # a published release, neither a draft nor a pre-release, and the one
       # releases/latest names. release.yml calls it right after publishing.
+      # Then, still before any dependency runs and with the token only here,
+      # the desktop app's files the download page links to: per release
+      # (published, stable, 1.0 to the tag), the names of release.yml's 14
+      # files it has, as a list of { version, files } that the build gets
+      # (src/desktop-release.mjs takes each file from the newest release that
+      # has it). An asset name is only compared with those exact names, never
+      # passed on. The tag's own release must have none, the 6 portable
+      # files or all 14, the only sets release.yml publishes; a gh or jq
+      # error fails the step.
       - name: Check the tag
+        id: tag
         env:
           TAG: ${{ inputs.tag }}
           SHA: ${{ inputs.sha }}
           GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
           [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::run this workflow on main, not '$GITHUB_REF'"; exit 1; }
           case "$TAG" in
             *-*) echo "::error::'$TAG' is a pre-release; the site follows stable releases only"; exit 1 ;;
@@ -71,6 +82,32 @@ jobs:
               { echo "::error::$TAG is not the latest release ($latest); the site follows the version people install"; exit 1; }
           fi
           echo "Deploying $TAG"
+
+          releases=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=30")
+          jq -e --arg t "$TAG" 'any(.[]; .tag_name == $t)' <<<"$releases" >/dev/null ||
+            { echo "::error::$TAG is not among the latest 30 releases; cannot read its desktop files"; exit 1; }
+          desktop=$(jq -c --arg v "${TAG#v}" '
+            def files: ["darwin-arm64.dmg", "darwin-amd64.dmg", "windows-amd64-setup.exe", "windows-arm64-setup.exe",
+              "linux-amd64.deb", "linux-arm64.deb", "linux-amd64.rpm", "linux-arm64.rpm",
+              "darwin-arm64.zip", "darwin-amd64.zip", "windows-amd64.zip", "windows-arm64.zip",
+              "linux-amd64.AppImage", "linux-arm64.AppImage"];
+            def semver: split(".") | map(tonumber);
+            [ .[]
+              | select(.draft == false and .prerelease == false)
+              | ((.tag_name | capture("^v(?<v>[1-9][0-9]*\\.[0-9]+\\.[0-9]+)$") | .v) // null) as $rv
+              | select($rv != null and ($rv | semver) <= ($v | semver))
+              | { version: $rv, files: [.assets[].name as $n | files[] | select($n == "termote-desktop-\($rv)-\(.)")] }
+              | select((.files | length) > 0) ]
+            | . as $list
+            | ([$list[] | select(.version == $v) | .files[]] | sort) as $own
+            | if ($own | length) == 0 or $own == (files[8:] | sort) or $own == (files | sort) then $list
+              else error("\(env.TAG) has \($own | length) desktop files, not 0, 6 or 14") end' <<<"$releases") ||
+            { echo "::error::cannot read the desktop files of $TAG (see the jq error above)"; exit 1; }
+          own=$(jq --arg v "${TAG#v}" '[.[] | select(.version == $v) | .files[]] | length' <<<"$desktop")
+          older=$(jq --arg v "${TAG#v}" '[.[] | select(.version == $v) | .files[]] as $own
+            | [.[] | select(.version != $v) | .files[] | select(. as $f | $own | index($f) | not)] | unique | length' <<<"$desktop")
+          echo "Desktop app: $own files from $TAG, $older more from older releases"
+          echo "desktop=$desktop" >> "$GITHUB_OUTPUT"
 
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -113,9 +150,12 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile --filter @termote/website... --filter termote...
 
+      # The release list read above, no token (astro.config.mjs)
       - name: Build
         run: pnpm build
         working-directory: website
+        env:
+          TERMOTE_DESKTOP_RELEASES: ${{ steps.tag.outputs.desktop }}
 
       # The PWA of the tag, built in its demo mode (pwa/src/demo): no server,
       # served at /demo/

@@ -613,6 +613,11 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `pwa/src/demo/state.ts`                           | Demo state in memory, from `pwa/src/demo/fixtures/`            |
 | `pwa/src/demo/fake-stream.ts`                     | Demo terminal: recorded Claude Code screens replayed           |
 | `pwa/demo-csp.json`                               | Demo page's meta CSP: the server's, a Go test keeps it equal   |
-| `website/src/scripts/track-events.js`             | Website GoatCounter events (demo, install copy, GitHub)        |
+| `website/src/scripts/track-events.js`             | Website GoatCounter events (demo, install copy, app, GitHub)   |
+| `website/src/pages/download.astro`                | `/download/` (`vi/` too): the desktop app's download page      |
+| `website/src/components/DesktopDownload.astro`    | Its buttons per system and table of every file                 |
+| `website/src/desktop-release.mjs`                 | Its links: each file from the newest release that has it       |
+| `website/src/detect-platform.mjs`                 | Its first choice: the visitor's system and architecture        |
+| `website/src/download-commands.mjs`               | Its commands (a Go test holds the release key to install.sh)   |
 | `Dockerfile`                                      | Docker mode container                                          |
 | `entrypoint.sh`                                   | Container entrypoint                                           |

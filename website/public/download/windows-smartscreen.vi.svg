@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="320" viewBox="0 0 560 320" role="img" aria-label="Cảnh báo SmartScreen Windows protected your PC; liên kết More info được đánh dấu">
+  <rect width="560" height="320" rx="14" fill="#eef1f5"/>
+  <rect x="60" y="22" width="440" height="236" fill="#0f5ea8"/>
+  <text x="80" y="62" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="20" font-weight="600" fill="#ffffff">Windows protected your PC</text>
+  <text x="80" y="92" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="12" fill="#ffffff">Microsoft Defender SmartScreen prevented an</text>
+  <text x="80" y="108" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="12" fill="#ffffff">unrecognized app from starting. Running this app</text>
+  <text x="80" y="124" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="12" fill="#ffffff">might put your PC at risk.</text>
+  <text x="80" y="152" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="13" fill="#ffffff" text-decoration="underline">More info</text>
+  <rect x="73" y="133" width="74" height="30" rx="10" fill="none" stroke="#e8590c" stroke-width="3"/>
+  <rect x="380" y="212" width="104" height="30" fill="#ffffff" fill-opacity="0.15" stroke="#ffffff"/>
+  <text x="432" y="232" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="13" fill="#ffffff" text-anchor="middle">Don't run</text>
+  <path d="M140 152 l0 22 l6 -6 l5 11 l4 -2 l-5 -11 l8 0 z" fill="#111" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/>
+  <text x="280" y="302" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="17" font-weight="600" fill="#1f2933" text-anchor="middle">Bấm More info</text>
+</svg>

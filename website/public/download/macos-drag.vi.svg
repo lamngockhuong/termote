@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="320" viewBox="0 0 560 320" role="img" aria-label="Cửa sổ DMG: kéo biểu tượng Termote thả vào thư mục Applications bên cạnh">
+  <rect width="560" height="320" rx="14" fill="#eef1f5"/>
+  <rect x="60" y="24" width="440" height="230" rx="10" fill="#ffffff" stroke="#c9ced6"/>
+  <path d="M60 34 a10 10 0 0 1 10 -10 h420 a10 10 0 0 1 10 10 v20 h-440 z" fill="#e4e7eb"/>
+  <circle cx="76" cy="39" r="5" fill="#ff5f57"/>
+  <circle cx="92" cy="39" r="5" fill="#febc2e"/>
+  <circle cx="108" cy="39" r="5" fill="#28c840"/>
+  <text x="280" y="44" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="12" fill="#4a5361" text-anchor="middle">Termote</text>
+  <rect x="130" y="100" width="72" height="72" rx="16" fill="#1f2933"/>
+  <text x="166" y="146" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="28" font-weight="700" fill="#5eead4" text-anchor="middle">&gt;_</text>
+  <text x="166" y="196" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="14" fill="#1f2933" text-anchor="middle">Termote</text>
+  <path d="M358 110 a6 6 0 0 1 6 -6 h22 l8 8 h30 a6 6 0 0 1 6 6 v44 a6 6 0 0 1 -6 6 h-60 a6 6 0 0 1 -6 -6 z" fill="#4c9aff"/>
+  <path d="M358 122 h72 v40 a6 6 0 0 1 -6 6 h-60 a6 6 0 0 1 -6 -6 z" fill="#74b3ff"/>
+  <text x="394" y="196" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="14" fill="#1f2933" text-anchor="middle">Applications</text>
+  <path d="M220 136 C 260 108, 300 108, 336 132" fill="none" stroke="#e8590c" stroke-width="4" stroke-linecap="round"/>
+  <path d="M326 120 L340 135 L321 140" fill="none" stroke="#e8590c" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M196 140 l0 22 l6 -6 l5 11 l4 -2 l-5 -11 l8 0 z" fill="#111" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/>
+  <text x="280" y="302" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="17" font-weight="600" fill="#1f2933" text-anchor="middle">Kéo Termote thả vào Applications</text>
+</svg>

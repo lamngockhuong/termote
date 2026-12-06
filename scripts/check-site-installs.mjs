@@ -22,6 +22,10 @@
 //   resolved against the page's own address or its first <base>) or written
 //   out, must be exactly one of INSTALL or a script of a release on GitHub
 //   (RAW); a meta refresh may only stay on the site.
+// - Every link to a package of the desktop app (or its .sha256), told by its
+//   path (/termote-desktop-… ending in .dmg .exe .deb .rpm .AppImage .zip),
+//   must be a file of a release of this repository as release.yml names it,
+//   the tag's version and the file's alike (DESKTOP).
 //
 // Prose is not held to the tag: a sentence outside code that pipes a
 // download into a shell (a fetch word and |, iex, $( or <()), or runs it as a
@@ -46,6 +50,9 @@ const INSTALL = new Set(
 );
 const RAW =
   /^https:\/\/raw\.githubusercontent\.com\/lamngockhuong\/termote\/(?:release\/0\.x|v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)\/scripts\/(?:install|get)\.(?:sh|ps1)$/;
+const DESKTOP =
+  /^https:\/\/github\.com\/lamngockhuong\/termote\/releases\/download\/v(\d+\.\d+\.\d+)\/termote-desktop-(\d+\.\d+\.\d+)-(?:darwin|windows|linux)-(?:amd64|arm64)(?:\.dmg|\.zip|-setup\.exe|\.deb|\.rpm|\.AppImage)(?:\.sha256)?$/;
+const DESKTOP_POINTER_RE = /\/termote-desktop-[^/]*\.(?:dmg|exe|deb|rpm|appimage|zip)(?:\.sha256)?$/i;
 const LOCAL_RE = /^https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?\//;
 // Read as markup, or as text (markdown); scripts, style sheets and binary
 // files are not read; any other type is refused, not guessed at (.xsl,
@@ -674,14 +681,31 @@ function resolve(link, base) {
 
 const installLink = (url) => INSTALL.has(url) || RAW.test(url);
 
-// A link to an install script, the agent guide or an llms file, by its
-// pathname decoded (`install%2Esh` is served as install.sh).
+function desktopLink(url) {
+  const m = DESKTOP.exec(url);
+  return m !== null && m[1] === m[2];
+}
+
+// What url points at, by its pathname decoded (`install%2Esh` is served as
+// install.sh): "install" for an install script, the agent guide or an llms
+// file, "desktop" for a package of the desktop app, else null.
 function pointer(url) {
   let path = url.pathname;
   try {
     path = decodeURIComponent(path);
   } catch {}
-  return POINTER_RE.test(path);
+  if (POINTER_RE.test(path)) return "install";
+  if (DESKTOP_POINTER_RE.test(path)) return "desktop";
+  return null;
+}
+
+// A message for a pointer the allow lists do not hold (href as resolved,
+// shown as written), or null
+function badPointer(url, href, shown) {
+  const kind = pointer(url);
+  if (kind === "install" && !installLink(href)) return `install link to ${shown}`;
+  if (kind === "desktop" && !desktopLink(href)) return `desktop package link to ${shown}`;
+  return null;
 }
 
 // rel is the file's path in the site: the page's own address resolves its
@@ -741,7 +765,10 @@ function problems(rel, raw, sources) {
       href = to;
     }
     if (!href.startsWith(SITE)) out.push(`refresh to ${to}`);
-    else if (pointer(new URL(href)) && !installLink(href)) out.push(`refresh to an install link ${to}`);
+    else {
+      const bad = badPointer(new URL(href), href, to);
+      if (bad) out.push(`refresh to an ${bad}`);
+    }
   }
   for (const link of view.links) {
     let url;
@@ -751,7 +778,8 @@ function problems(rel, raw, sources) {
       continue; // not a URL a browser follows
     }
     url.hash = ""; // a fragment names a place in the same file
-    if (pointer(url) && !installLink(url.href)) out.push(`install link to ${link}`);
+    const bad = badPointer(url, url.href, link);
+    if (bad) out.push(bad);
   }
   for (const t of [view.text, ...view.attrs]) {
     for (const m of t.matchAll(URL_RE)) {
@@ -762,7 +790,8 @@ function problems(rel, raw, sources) {
       } catch {
         continue;
       }
-      if (pointer(url) && !installLink(written)) out.push(`install link to ${written}`);
+      const bad = badPointer(url, written, written);
+      if (bad) out.push(bad);
     }
     // A line ending in ( \ | && || goes on on the next one, and so does one
     // before a line starting with | (iex ( / irm …, curl … | / sh).
