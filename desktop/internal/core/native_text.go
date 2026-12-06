@@ -186,8 +186,8 @@ var nativeTexts = map[string]map[string]string{
 		"server.yes.start":     "Khởi động",
 		"server.yes.stop":      "Dừng",
 		"server.yes.restart":   "Khởi động lại",
-		"server.confirm.start": "Khởi động Termote trên %s?\n\nLần khởi động đầu tiên đăng ký Termote thành dịch vụ của tài khoản bạn, không mở cổng web: " +
-			"mỗi lần bạn đăng nhập, Termote tự chạy lại. Muốn bật truy cập web thì vào menu Termote.",
+		"server.confirm.start": "Khởi động Termote trên %s?\n\nLần khởi động đầu tiên đăng ký Termote làm dịch vụ của tài khoản bạn và không mở cổng web; " +
+			"từ đó mỗi lần bạn đăng nhập máy, Termote sẽ tự chạy. Muốn bật truy cập web thì vào menu Termote.",
 		"server.confirm.stop": "Dừng Termote trên %s?\n\nMọi thiết bị đang kết nối (trình duyệt, điện thoại, ứng dụng này) sẽ mất terminal cho tới khi Termote chạy lại. " +
 			"Các chương trình trong terminal vẫn tiếp tục chạy.",
 		"server.confirm.restart": "Khởi động lại Termote trên %s?\n\nMọi thiết bị đang kết nối sẽ kết nối lại sau giây lát. " +
@@ -197,14 +197,14 @@ var nativeTexts = map[string]map[string]string{
 		"install.yes":   "Cài đặt",
 		"install.confirm": "Cài Termote trên %s?\n\nỨng dụng chạy trình cài đặt của Termote (bản sao của " +
 			"https://termote.ohnice.app/%s đi kèm ứng dụng): trình cài đặt tải bản phát hành mới nhất từ GitHub, kiểm tra checksum và " +
-			"chữ ký, rồi đặt vào %s mà không cần quyền quản trị. Sau đó ứng dụng khởi động Termote thành dịch vụ của " +
-			"tài khoản bạn, không mở cổng web: mỗi lần bạn đăng nhập, Termote tự chạy lại.",
+			"chữ ký, rồi đặt vào %s mà không cần quyền quản trị. Sau đó ứng dụng khởi động Termote làm dịch vụ của " +
+			"tài khoản bạn và không mở cổng web; từ đó mỗi lần bạn đăng nhập máy, Termote sẽ tự chạy.",
 
 		"web.title":      "Truy cập web",
 		"web.notRunning": "Server Termote chưa chạy.",
 		"web.yes.on":     "Bật",
 		"web.yes.off":    "Tắt",
-		"web.confirm.on": "Bật truy cập web?\n\nTermote khởi động lại và nhận kết nối lại ở cổng %d, chỉ trên máy này trừ khi đã đặt " +
+		"web.confirm.on": "Bật truy cập web?\n\nTermote sẽ khởi động lại và mở cổng %d, chỉ máy này vào được, trừ khi đã bật " +
 			"LAN, Tailscale hoặc Cloudflare: khi đó trình duyệt mở được Termote bằng mật khẩu hoặc từ thiết bị đã ghép. " +
 			"Các terminal đang mở sẽ kết nối lại; ai đăng nhập bằng mật khẩu, kể cả ứng dụng này, phải đăng nhập lại (thiết bị đã ghép vẫn giữ đăng nhập).",
 		"web.confirm.off": "Tắt truy cập web?\n\nTermote khởi động lại mà không mở cổng TCP (%d): không trình duyệt nào, trên máy này hay " +
@@ -234,10 +234,10 @@ var nativeTexts = map[string]map[string]string{
 		"options.lan":          "Mọi thiết bị trong mạng của bạn đều mở được Termote qua địa chỉ của máy này, cổng %d.",
 		"options.tailscale":    "Mọi thiết bị trong tailnet của bạn đều mở được Termote tại https://%s.",
 		"options.cloudflare":   "Từ Internet có thể vào Termote qua Cloudflare Tunnel của bạn tại https://%s: hãy đặt Cloudflare Access phía trước.",
-		"options.host":         "Trình duyệt mở Termote bằng tên %s sẽ được cho vào.",
+		"options.host":         "Trình duyệt mở Termote bằng tên %s sẽ được chấp nhận.",
 		"options.localUser":    "Tài khoản %s trên máy này được dùng shell với quyền của bạn.",
 		"options.socketNoAuth": "Mọi chương trình của bạn đều điều khiển được terminal qua socket của backend mà không cần mật khẩu.",
-		"options.proxyHeader":  "Termote lấy địa chỉ client từ %s: chỉ đúng khi Termote đứng sau proxy đó; nếu không, ai cũng giả được địa chỉ của mình.",
+		"options.proxyHeader":  "Termote lấy địa chỉ client từ %s: chỉ đúng khi Termote đứng sau proxy đó; nếu không, ai cũng có thể giả mạo địa chỉ của mình.",
 		"options.signOut":      "Mọi điện thoại, máy tính khác và ứng dụng này phải ghép cặp lại; ứng dụng sẽ tự ghép lại.",
 		"options.path":         "%s sẽ hiện trong Files cho mọi thiết bị đã ghép.",
 		"options.mux":          "Các tab đang mở thuộc về %s: chúng vẫn chạy, nhưng chỉ hiện lại khi bạn chuyển về backend đó.",
@@ -272,15 +272,15 @@ var nativeTexts = map[string]map[string]string{
 		"machine.connectTitle": "Thêm máy",
 		"machine.connectYes":   "Kết nối",
 		"machine.connect": "Kết nối tới %s để thêm máy này vào Termote trên %s?\n\nTermote chạy chính ssh của bạn (theo ~/.ssh/config, kể cả jump host) để đọc host key của máy. " +
-			"Termote chưa đăng nhập và không thay đổi gì trên máy đó.",
+			"Bước này chưa đăng nhập và không thay đổi gì trên máy đó.",
 		"machine.keyTitle":        "Host key của %s",
 		"machine.keyYes":          "Đúng là %s",
 		"machine.keyHead":         "Đây có đúng là máy %s?\n\nHost key máy này đưa ra:",
 		"machine.keyKnown":        "(có trong known_hosts của bạn)",
 		"machine.keyVia":          "Máy được kết nối qua %s.",
-		"machine.keyTrusted":      "ssh của bạn đã tin key này cho host này.",
-		"machine.keyCompare":      "Hãy so với key của chính máy đó (trên máy đó: ssh-keygen -lf với file /etc/ssh/ssh_host_*_key.pub tương ứng).",
-		"machine.keyOnly":         "Termote chỉ tin key này cho máy đó: máy nào đưa ra key khác sẽ bị từ chối.",
+		"machine.keyTrusted":      "ssh của bạn đã tin cậy host key này cho host này.",
+		"machine.keyCompare":      "Hãy so với host key của chính máy đó (trên máy đó: ssh-keygen -lf với file /etc/ssh/ssh_host_*_key.pub tương ứng).",
+		"machine.keyOnly":         "Termote chỉ tin host key này cho máy đó: máy nào đưa ra host key khác sẽ bị từ chối.",
 		"machine.addTitle":        "Thêm %s",
 		"machine.yes":             "Đồng ý",
 		"machine.allowKeyYes":     "Cài khóa",

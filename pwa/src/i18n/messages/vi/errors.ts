@@ -39,7 +39,7 @@ export default {
     'Nhánh của việc không nằm trên repo GitHub nào mà gh đã đăng nhập',
   'errors.ci_nothing_failed': 'Không pull request nào có check không đạt',
   'errors.ci_unavailable': 'Server này không theo dõi pull request',
-  'errors.cli_only': 'Chỉ CLI Termote trên máy đó làm được việc này',
+  'errors.cli_only': 'Việc này chỉ làm được bằng lệnh termote trên máy đó',
   'errors.conflict': 'Đã bị sửa ở nơi khác',
   'errors.create_failed': 'Git không tạo được worktree',
   'errors.creator_gone': 'Mã này không còn dùng được',
@@ -75,7 +75,7 @@ export default {
   'errors.finish_env_none':
     'Không còn lượt dọn dẹp nào chờ xác nhận này. Hãy nhờ orchestrator chạy lại',
   'errors.finish_env_pwa_only':
-    'Chỉ bạn mới xác nhận được việc này, trong ứng dụng đã đăng nhập bằng mật khẩu hoặc trên thiết bị đã ghép',
+    'Chỉ bạn mới xác nhận được thao tác này, từ ứng dụng đã đăng nhập bằng mật khẩu hoặc thiết bị đã ghép',
   'errors.finish_failed': 'Không dọn được việc này',
   'errors.finish_git_timeout':
     'git đọc worktree quá lâu. Hãy chờ nửa phút rồi thử lại',
@@ -91,7 +91,7 @@ export default {
   'errors.finish_self':
     'Tab hoặc worktree của việc này chứa chính agent đang dọn nó',
   'errors.finish_self_unknown':
-    'Termote không biết lệnh này chạy trong pane nào. Hãy dọn trong ứng dụng',
+    'Termote không biết lệnh này chạy trong pane nào. Hãy dọn dẹp từ ứng dụng',
   'errors.finish_tab_busy':
     'Một tab cần đóng đang chạy chương trình, hoặc có thể có lệnh gõ dở ở dấu nhắc',
   'errors.finish_tabs_changed':
@@ -112,7 +112,7 @@ export default {
   'errors.grant_invalid': 'Không thể ủy quyền cho tiền tố lệnh này',
   'errors.job_not_mine': 'Việc này không do Termote này tạo hay khởi động',
   'errors.review_nothing_new':
-    'Pull request của việc chưa có review nào để gửi',
+    'Chưa pull request nào của việc này có review để gửi',
   'errors.grant_not_found': 'Ủy quyền này không còn tồn tại',
   'errors.grant_outside_worktree':
     'Agent của việc này đang làm ở ngoài worktree của việc, nên không cấp được ủy quyền sửa file',
@@ -168,13 +168,13 @@ export default {
     'Chỉ tìm bằng chữ cái, chữ số, dấu cách, dấu chấm, gạch ngang hoặc gạch dưới',
   'errors.issue_is_pr': 'Số này là một pull request, không phải issue',
   'errors.issue_not_found':
-    'Repo của workspace không có issue này, hoặc gh không thấy nó',
+    'Repo của workspace không có issue này, hoặc gh không tìm thấy',
   'errors.job_after_missing': 'Một việc mà việc này chờ không còn tồn tại',
   'errors.job_conflict': 'Việc này vừa được thay đổi ở nơi khác',
   'errors.job_cycle': 'Các việc này sẽ chờ lẫn nhau',
   'errors.job_invalid': 'Việc này không nhận thay đổi đó',
   'errors.job_issue_bound':
-    'Việc này đã có agent hoặc worktree nên giữ nguyên issue',
+    'Việc này đã có agent hoặc worktree nên không đổi issue được nữa',
   'errors.job_no_agent': 'Không có agent nào chạy trong pane đó',
   'errors.job_not_found': 'Việc này không còn tồn tại',
   'errors.job_not_todo': 'Việc này đã được bắt đầu rồi',
@@ -190,11 +190,12 @@ export default {
   'errors.linked_source': 'Workspace nguồn là một worktree liên kết',
   'errors.linked_worktree':
     'Worktree liên kết di chuyển cùng workspace của repository',
-  'errors.machine_forbidden': 'Không dùng được qua một Termote khác',
+  'errors.machine_forbidden':
+    'Thao tác này không dùng được qua một Termote khác',
   'errors.machine_incompatible':
     'Máy này chạy bản Termote khác. Hãy cập nhật cả hai lên cùng một bản',
   'errors.machine_maybe_sent':
-    'Máy này không phản hồi; thay đổi có thể đã được thực hiện. Hãy kiểm tra trước khi thử lại',
+    'Máy này không phản hồi, nhưng thay đổi có thể đã được áp dụng. Hãy kiểm tra trước khi thử lại',
   'errors.machine_offline':
     'Máy này không phản hồi. Kiểm tra bằng: termote machine status',
   'errors.machine_route_forbidden': 'Không dùng được trên máy khác',
