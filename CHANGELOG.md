@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.42.0](https://github.com/lamngockhuong/termote/compare/v2.41.0...v2.42.0) (2026-12-06)
+
+
+### Features
+
+* **agents:** orchestrate the agents of machines from this server ([#1205](https://github.com/lamngockhuong/termote/issues/1205)) ([196846d](https://github.com/lamngockhuong/termote/commit/196846da87f9b7336e208e3e5adb1776ea3e740d))
+* **desktop:** ship a DMG, a Windows setup and deb/rpm packages ([#1204](https://github.com/lamngockhuong/termote/issues/1204)) ([d113ce1](https://github.com/lamngockhuong/termote/commit/d113ce1fd60119d6402178dfae91c689a6a451ce))
+
+
+### Bug Fixes
+
+* make the newer Vietnamese strings read naturally ([#1207](https://github.com/lamngockhuong/termote/issues/1207)) ([b65ffbb](https://github.com/lamngockhuong/termote/commit/b65ffbbbdb553d5ae7112a29ea91ceb96f0fdaee))
+
 ## [2.41.0](https://github.com/lamngockhuong/termote/compare/v2.40.0...v2.41.0) (2026-12-05)
 
 
