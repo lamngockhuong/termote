@@ -8,204 +8,204 @@ head:
 
 import { Aside } from "@astrojs/starlight/components";
 
-Màn hình tổng quan agent gom mọi pane đang chạy agent lập trình (Claude Code, Codex, hoặc agent nào
-tmux, Herdr hay Zellij nhận ra) ở mọi session lên một màn hình. Khi cùng lúc chạy nhiều agent, bạn nhìn vào đây để biết
-agent nào đang đợi mình, agent nào còn làm, agent nào đã xong.
+Tổng quan agent gom mọi pane đang chạy agent lập trình (Claude Code, Codex, hay bất kỳ agent nào mà
+backend của bạn báo) ở mọi phiên lên một màn hình. Màn hình này dùng để theo dõi nhiều agent cùng lúc:
+agent nào đang chờ bạn, agent nào còn đang làm, agent nào đã xong.
 
 ## Mở màn hình
 
 - **Máy tính**: nút hình lưới ở đầu sidebar.
-- **Điện thoại**: menu view trên header, chọn **Agent overview**.
+- **Điện thoại**: menu view trên header, rồi chọn **Tổng quan agent**.
 - **Địa chỉ**: thêm `#/overview` sau địa chỉ Termote. Tải lại trang vẫn giữ màn hình này, và
-  **Copy link** chép ra đúng địa chỉ đó.
+  **Sao chép liên kết** chép đúng địa chỉ đó.
 
-Màn hình này phủ lên các pane chứ không đóng chúng. Muốn thoát, bấm nút đóng, nhấn `Esc`, bấm Back
-của trình duyệt, hoặc chọn một session. Back và Forward đưa bạn qua lại giữa tổng quan và pane vừa rời.
+Màn hình này phủ lên các pane chứ không đóng chúng. Muốn rời đi, hãy bấm nút đóng, nhấn `Esc`, bấm Back
+của trình duyệt, hoặc chọn một phiên. Back và Forward đưa bạn qua lại giữa tổng quan và pane bạn vừa rời.
 
 ## Agent và Kế hoạch
 
-Màn hình tổng quan có hai tab. Tab **Agent** chứa thẻ của các agent; nhãn của nó đếm số agent, kèm
-một nhãn đỏ đếm những agent đang chờ bạn. Tab **Kế hoạch** chứa các việc của
-[orchestrator](/vi/usage/orchestrator/); nhãn của nó đếm số việc đang mở, kèm một nhãn đỏ đếm những
-việc có agent đang chờ bạn. Server không có sổ việc thì chỉ còn tab Agent và không hiện hàng tab.
-Mở tổng quan sẽ vào tab bạn xem lần trước trên thiết bị này; thông báo của một việc mở tab Kế hoạch,
-còn chip usage trên header mở tab Agent đúng ở thẻ của pane đó. Thứ đang mở ở một tab (hộp thoại đã
-bỏ qua, phần History, chi tiết một việc) vẫn còn nguyên khi bạn sang tab kia rồi quay lại.
+Màn hình tổng quan có hai tab. Tab **Agent** chứa thẻ của các agent; nhãn tab đếm số agent, kèm một số
+màu đỏ cho những agent đang chờ bạn. Tab **Kế hoạch** chứa các việc của một
+[orchestrator](/vi/usage/orchestrator/); nhãn tab đếm số việc đang mở, kèm một số màu đỏ cho những việc
+có agent đang chờ bạn. Nếu server không có sổ việc, chỉ còn phần Agent và không có hàng tab. Màn hình
+tổng quan mở vào tab bạn xem lần trước trên thiết bị này; thông báo của một việc mở tab Kế hoạch, còn chip
+mức dùng trên header mở tab Agent ngay tại thẻ của pane đó. Những gì đang mở ở một tab (hộp thoại đã bỏ
+qua, phần Lịch sử, chi tiết của một việc) vẫn mở nguyên trong lúc bạn xem tab kia.
 
 ## Các thẻ
 
-Mỗi agent có một thẻ, xếp theo mục: **Chờ bạn** (các hộp thoại đang chờ bạn trả lời, rồi tới thẻ
-của những agent đó), **Đang chạy**, **Xong** và **Rảnh**; tiêu đề mỗi mục ghi kèm số thẻ trong mục.
-Trong cùng một mục, agent vừa chuyển sang trạng thái của nó gần đây nhất đứng trước, nên agent bạn
-vừa dùng luôn ở trên; riêng mục Chờ bạn thì agent chờ lâu nhất đứng trước. Agent đổi trạng thái thì
-thẻ của nó chuyển sang mục mới, phần History đang mở vẫn giữ nguyên. Mỗi thẻ cho biết:
+Mỗi agent có một thẻ, xếp theo mục: **Chờ bạn** (các hộp thoại đang chờ bạn, rồi tới thẻ của những agent
+đó), **Đang chạy**, **Xong** và **Rảnh**; tên mỗi mục ghi kèm số thẻ trong đó. Trong cùng một mục, agent
+chuyển sang trạng thái hiện tại gần đây nhất đứng đầu, nên những agent bạn vừa dùng luôn nằm trên; riêng
+mục Chờ bạn thì agent chờ bạn lâu nhất đứng đầu. Khi đổi trạng thái, thẻ chuyển nguyên sang mục mới, phần
+Lịch sử đang mở vẫn mở. Mỗi thẻ cho biết:
 
-- trạng thái của agent và đã ở trạng thái đó bao lâu. `≥ 5 min ago` nghĩa là lúc server bắt đầu theo
-  dõi (chẳng hạn sau khi khởi động lại), agent đã ở sẵn trạng thái đó;
-- session và tab nơi agent chạy, kèm nhãn **worktree** nếu là một linked worktree của git;
-- **Việc** kèm tiêu đề, khi agent đang làm một việc orchestrator giao;
+- trạng thái của agent và agent đã ở trạng thái đó bao lâu. `≥ 5 phút trước` nghĩa là khi server bắt
+  đầu theo dõi (chẳng hạn sau khi khởi động lại), agent đã ở sẵn trạng thái đó;
+- phiên và tab nơi agent chạy, kèm nhãn **worktree** nếu đó là một linked worktree của git;
+- **Việc** kèm tiêu đề, khi agent đang làm một việc của orchestrator;
 - tin nhắn cuối của agent;
-- dưới nhãn **Branch**: branch và số file thay đổi trong thư mục của agent;
-- dưới nhãn **Context**: context đã đầy tới đâu, gồm một thanh, phần trăm cửa sổ context đã dùng và
-  số token, ví dụ `72% 144k/200k`, kèm model với Claude Code. Thanh chuyển vàng từ 70% và đỏ từ 90%;
+- dưới nhãn **Nhánh**: nhánh và số file đã thay đổi trong thư mục của agent;
+- dưới nhãn **Context**: context đã đầy tới đâu, gồm một thanh, phần trăm cửa sổ context đã dùng và số
+  token, ví dụ `72% 144k/200k`, kèm model với Claude Code. Thanh chuyển vàng từ 70% và đỏ từ 90%;
 - dưới nhãn **Phiên**: số token phiên đã dùng (xem [Token và chi phí](#token-và-chi-phí)).
 
-Chạm vào thẻ để mở agent: Claude Code và Codex mở ở [Chat view](/vi/usage/agent-chat/), agent khác mở terminal. Thẻ có Chat view
-còn có thêm nút mở terminal. Bộ lọc phía trên các thẻ (**Tất cả**, **Chờ bạn**, **Đang chạy**, mỗi
-phần ghi kèm số lượng) là bộ lọc riêng của màn hình này, không làm thay đổi bộ lọc của sidebar. Bộ lọc
-hay ô tìm có ẩn thẻ nào thì các hộp thoại của mục Chờ bạn vẫn hiện.
+Chạm vào thẻ để mở agent: [Chat](/vi/usage/agent-chat/) với Claude Code và Codex, terminal với agent
+khác. Thẻ có Chat còn có thêm nút mở terminal. Bộ lọc phía trên các thẻ (**Tất cả**, **Chờ bạn**, **Đang
+chạy**, mỗi mục kèm số lượng) là bộ lọc riêng của màn hình tổng quan, không đổi bộ lọc của sidebar. Bộ lọc
+hay ô tìm có ẩn gì đi nữa, các hộp thoại của mục Chờ bạn vẫn hiện.
 
-Nút kính lúp trên header mở ô tìm cho các thẻ: chỉ giữ những agent có tab, group, pane, tên agent
-hoặc tiến trình khớp, kết hợp với bộ lọc. **Enter** mở thẻ đầu tiên, **↓** chuyển focus xuống thẻ đó,
-còn **Esc** xoá chữ trong ô mà không rời màn hình. Hàng đợi **Needs you** và activity log không bị
-lọc theo ô tìm.
+Nút kính lúp trên header của màn hình tổng quan mở ô tìm trên các thẻ: ô này chỉ giữ những agent có tab,
+group, pane, tên agent hoặc tiến trình khớp, kết hợp cùng bộ lọc. **Enter** mở agent đầu tiên, **↓** chuyển
+tới nó, còn **Esc** xóa ô tìm mà không rời màn hình tổng quan. Hàng đợi **Chờ bạn** và nhật ký hoạt động
+không được tìm trong đó.
 
 <Aside>
-Với tmux và psmux, Termote chỉ theo dõi pane đang active của mỗi window: agent nằm ở split khác cùng
-window sẽ không có thẻ. Herdr và Zellij theo dõi mọi pane.
+Với tmux và psmux, Termote chỉ theo dõi pane đang active của mỗi window: agent nằm ở một split khác của
+cùng window sẽ không có thẻ. Herdr và Zellij theo dõi mọi pane.
 </Aside>
 
 ## Gửi một tin tới nhiều agent
 
-Nút danh sách có dấu tích trên header (trên điện thoại, nằm trong menu **Thêm**) bật chế độ chọn: thẻ của mỗi agent nhận được tin từ Termote
-(Claude Code, Codex và OpenCode, những agent có ô soạn tin trong Chat view) hiện thêm một ô chọn, và
-một thanh gửi mở ra ở đáy màn hình. Chọn các agent, gõ tin rồi bấm **Gửi** (hoặc `Ctrl+Enter`,
-`⌘+Enter` trên Mac). Mỗi agent nhận tin như khi bạn gõ trong Chat view của chính nó.
+Nút danh sách có dấu tích trên header của màn hình tổng quan (trên điện thoại, nằm trong menu **Tùy chọn
+khác**) bật chế độ chọn: thẻ của mỗi agent nhận được tin từ Termote (Claude Code, Codex và OpenCode, những
+agent có ô soạn tin trong Chat) hiện thêm một ô chọn, và một thanh mở ra ở đáy màn hình. Hãy chọn các agent,
+gõ tin rồi bấm **Gửi** (hoặc `Ctrl+Enter`, trên Mac là `⌘+Enter`). Mỗi agent nhận tin như thể nó được gõ
+trong Chat của chính agent đó.
 
-Sau đó, cạnh mỗi agent thanh gửi ghi **Đã gửi**, **Đã vào hàng chờ** (agent đang làm việc và sẽ đọc tin
-khi xong) hoặc **Chưa gửi được** kèm lý do. Agent đã nhận tin được bỏ chọn. Nếu có agent lỗi, tin vẫn
-nằm trong ô và chỉ agent đó còn được chọn, nên bấm **Gửi** lần nữa chỉ gửi tới nó, các agent khác
-không nhận trùng. Agent có pane bị đóng cũng được bỏ chọn. Bấm lại nút danh sách để thoát chế độ
-chọn. [Thiết bị chỉ xem](/vi/usage/devices/#chỉ-xem) không có nút này.
+Sau đó, cạnh mỗi agent, thanh ghi **Đã gửi**, **Đã vào hàng chờ** (agent đang làm việc và sẽ đọc tin khi
+xong) hoặc **Chưa gửi được** kèm lý do. Agent đã nhận tin được bỏ chọn. Nếu có agent gửi lỗi, tin vẫn nằm
+trong ô và chỉ agent đó còn được chọn, nên bấm **Gửi** lần nữa chỉ gửi tới agent đó, không bao giờ gửi lặp
+cho các agent khác. Agent có pane bị đóng cũng được bỏ chọn. Bấm lại nút danh sách để thoát chế độ chọn.
+[Thiết bị chỉ xem](/vi/usage/devices/#chỉ-xem) không có nút này.
 
 ## Kế hoạch
 
-Khi một [orchestrator](/vi/usage/orchestrator/) giao việc, tab **Kế hoạch** hiện sổ việc của nó
-thành các cột theo mức cần bạn: **Đang chờ bạn** (agent đang ở một hộp thoại) luôn hiện, rồi tới
-xong mà chưa đọc, đang chạy, cần xem lại và chưa làm. Dòng phía trên các cột đếm số việc đang mở
-và ghi tên những nhóm chưa có việc nào. Trên điện thoại, các cột xếp chồng lên nhau. Mỗi cột xếp theo mức ưu tiên; trong cột
-chưa làm, những việc không còn chờ gì đứng trước. Thẻ của mỗi việc hiện tiêu đề
-và trạng thái, agent của nó đang làm gì, pane và branch, số liệu diff gần nhất và các ủy quyền còn
-hiệu lực. Thẻ còn có dấu ưu tiên cao hoặc thấp, **Chờ** kèm số việc nó còn chờ (màu đỏ khi một trong số đó thất
-bại hoặc bị bỏ, màu nhạt khi việc đã chạy, lúc ấy chỉ để ghi thứ tự), **N việc đang chờ việc này** (số việc chưa
-xong đang chờ nó), và workspace của việc. Di chuột lên hai chip này để xem tên các việc đó. Phía
-trên các cột có bộ lọc chỉ hiện việc của một workspace (hoặc việc không thuộc workspace nào), và
-**Nhóm theo workspace** chia mỗi cột theo workspace; trình duyệt này nhớ cả hai lựa chọn. Bên cạnh
-bộ lọc, ô **Tìm việc** chỉ giữ lại những việc của workspace ấy có tiêu đề hoặc id chứa chữ bạn gõ
-(nhấn Esc để xóa); khi ô có chữ, các việc đã kết thúc khớp với nó cũng hiện ra, và ô tìm không được
-ghi nhớ. **Đã kết thúc** mở ra một bảng các việc đã kết thúc: việc, trạng thái, worktree, thay đổi
-và lần cập nhật cuối.
+Khi một [orchestrator](/vi/usage/orchestrator/) giao việc, tab **Kế hoạch** hiện sổ việc của nó thành các
+cột, xếp theo mức cần bạn: **Đang chờ bạn** (agent đang ở một hộp thoại) luôn hiện, rồi tới **Xong, chưa
+đọc**, **Đang chạy**, **Cần xem lại** và **Chưa làm**. Dòng phía trên các cột đếm số việc đang mở và nêu
+tên những group chưa có việc nào. Trên điện thoại, các cột xếp chồng lên nhau. Mỗi cột xếp theo mức ưu tiên;
+trong cột **Chưa làm**, những việc không chờ việc nào đứng trước. Thẻ của một việc hiện tiêu đề và trạng
+thái, việc agent của nó đang làm, pane và nhánh, diff gần nhất và các ủy quyền còn hiệu lực. Thẻ còn có dấu
+cho mức ưu tiên cao hoặc thấp, **Chờ N việc** với số việc nó còn chờ (màu đỏ khi một trong số đó thất bại
+hoặc bị bỏ, màu nhạt khi việc đã bắt đầu, lúc đó chỉ để ghi thứ tự), **N việc đang chờ việc này** với số
+việc chưa xong đang chờ nó, và workspace của việc. Di chuột lên một trong hai chip để xem tên các việc đó.
+Phía trên các cột có bộ lọc chỉ hiện việc của một workspace (hoặc việc không thuộc workspace nào), và
+**Nhóm theo workspace** chia mỗi cột theo workspace; trình duyệt này nhớ cả hai. Bên cạnh đó, **Tìm việc**
+chỉ giữ những việc của workspace đó có tiêu đề hoặc id chứa chữ bạn gõ (nhấn Esc để xóa); khi ô có chữ,
+các việc đã kết thúc khớp với nó cũng hiện ra, và ô này không được ghi nhớ. **Đã kết thúc** mở các việc
+đã kết thúc thành một bảng: việc, trạng thái, worktree, thay đổi và lần thay đổi gần nhất.
 
-Nút **Cột / Đồ thị** cạnh bộ lọc chuyển các việc đang mở sang dạng đồ thị việc nào chờ việc nào;
-trình duyệt này nhớ lựa chọn cùng với bộ lọc. Mỗi nhóm việc nối với nhau nằm trong một khung riêng,
-đọc từ trái sang phải bắt đầu từ những việc không chờ gì, trong mỗi cột xếp theo ưu tiên rồi theo
-thời gian tạo. Chỉ những việc chờ việc khác hoặc có việc khác chờ mới hiện; việc đã kết thúc chỉ hiện
-khi còn việc đang mở chờ nó. Đường nối từ việc đã xong có màu nhạt, từ việc thất bại hoặc bị bỏ có màu
-đỏ; việc có agent đang ở một hộp thoại được ghi rõ. Việc bị bộ lọc hoặc ô tìm bỏ ra hiện mờ nếu nối với một việc
-đang hiện, việc của workspace bị ẩn chỉ ghi **Đã ẩn**. Dòng bên dưới đếm số việc không phụ thuộc việc
-nào, trong đó bao nhiêu việc đang chờ bạn, kèm liên kết về dạng cột. Trên điện thoại, đồ thị thành dàn
-ý thụt lề: việc chờ hai việc chỉ hiện một lần, chỗ còn lại ghi *xem ở trên*. Đồ thị chỉ để đọc; muốn
-đổi việc nào chờ việc nào thì vào **Sửa**.
+**Cột / Đồ thị**, cạnh bộ lọc, chuyển sang hiện các việc đang mở thành đồ thị việc nào chờ việc nào;
+trình duyệt này nhớ lựa chọn đó cùng với bộ lọc. Mỗi nhóm việc liên quan với nhau nằm trong một khung riêng,
+đọc từ trái sang phải bắt đầu từ những việc không chờ gì, mỗi cột xếp theo ưu tiên rồi theo tuổi. Một việc
+chỉ hiện khi nó chờ việc khác hoặc có việc khác chờ nó; việc đã kết thúc chỉ hiện khi còn việc đang mở chờ
+nó. Đường nối từ việc đã xong có màu nhạt, từ việc thất bại hoặc bị bỏ có màu đỏ; việc có agent đang ở một
+hộp thoại được ghi rõ điều đó. Việc bị bộ lọc hoặc ô tìm loại ra vẫn hiện mờ ở chỗ một việc đang hiện nối
+tới nó; việc của một workspace bị ẩn thì hiện là **Đã ẩn**. Một dòng bên dưới đếm số việc không phụ thuộc
+việc nào và số việc trong đó đang chờ bạn, kèm liên kết quay về dạng cột. Trên điện thoại, đồ thị thành
+một dàn ý thụt lề: việc chờ hai việc chỉ hiện một lần, chỗ còn lại ghi *xem ở trên*. Đồ thị chỉ để đọc:
+muốn đổi việc nào chờ việc nào thì vào **Sửa**.
 
-Việc đã kết thúc không được giữ mãi. Việc nào không đổi trong 30 ngày sẽ bị xóa ở lần kế hoạch thay
-đổi tiếp theo (bất kỳ việc hay câu hỏi nào); sửa việc ấy thì nó được giữ lại. Khi kế hoạch đã đủ 200
-việc, thêm một việc mới sẽ xóa trước việc đã kết thúc cũ nhất. Kế hoạch do một bản Termote mới hơn
-lưu thì không bao giờ bị sửa ở đây, nên không việc nào bị xóa. Phía trên bảng có một dòng ghi chú nói
-điều này. Nút **Đã kết thúc** đếm số việc có thể bị xóa trong ba ngày tới hoặc đã quá hạn (**Đã kết
-thúc · 16 · 2 sắp xóa**). Dưới thời gian của mỗi việc như vậy có dòng *có thể xóa sau N ngày* hoặc
-*chờ xóa*, và phần chi tiết của việc cũng báo như thế.
+Việc đã kết thúc không được giữ mãi. Việc nào không thay đổi trong 30 ngày sẽ bị xóa ở lần kế hoạch thay
+đổi tiếp theo (bất kỳ việc hay câu hỏi nào); sửa việc đó thì nó được giữ lại. Khi kế hoạch đã có 200 việc,
+thêm một việc sẽ xóa việc đã kết thúc cũ nhất trước. Kế hoạch do một phiên bản Termote mới hơn lưu thì không
+bao giờ bị sửa ở đây, nên không có gì bị xóa khỏi nó. Một dòng ghi chú phía trên bảng nói điều này, nút
+**Đã kết thúc** đếm số việc có thể bị xóa trong ba ngày tới hoặc đã quá hạn (**Đã kết thúc · 16 · 2 sắp bị
+xóa**), và dưới thời gian của mỗi việc như vậy có dòng *có thể bị xóa sau N ngày* hoặc *chờ xóa*, giống
+như trong chi tiết của việc.
 
 Nút **?** ở đầu tab (và dòng gợi ý khi Kế hoạch còn trống) mở hướng dẫn
-[cài skill orchestrator](/vi/usage/orchestrator/#cài-skill), mỗi lệnh có nút sao chép. Chưa có
-skill thì nút **Thêm việc** vẫn thêm việc bằng tay được.
+[cài skill orchestrator](/vi/usage/orchestrator/#cài-skill), mỗi lệnh có sẵn để sao chép. Chưa có skill
+thì **Thêm việc** vẫn thêm việc bằng tay được.
 
-Chạm vào một việc (thẻ của nó, hoặc tiêu đề trong bảng) để mở chi tiết. Trên màn hình rộng, chi tiết
-nằm cạnh các cột, thế chỗ cột Activity (mở Activity thì chi tiết đóng lại); trên điện thoại, chi tiết
-là một sheet. Trong đó có nút mở pane của việc, **Ủy quyền** và **Sửa**, rồi tới trạng thái, agent,
-branch, thư mục worktree, diff gần nhất, mức ưu tiên, workspace, các việc nó chờ và các việc chờ nó
-(chạm vào một việc trong đó để mở chi tiết của nó). Tiếp theo là prompt, ghi chú, các ủy quyền còn hiệu lực, các hộp thoại
-đã được trả lời theo ủy quyền và lịch sử của việc. Mỗi ủy quyền còn hiệu lực ghi lúc nó hết hạn và
-đã được dùng mấy lần; nút **Thu hồi** chấm dứt nó sau khi bạn xác nhận (chỉ ở nơi bạn cấp được ủy
-quyền, xem bên dưới).
+Chạm vào một việc (thẻ của nó, hoặc tiêu đề trong bảng) để mở chi tiết: trên màn hình rộng, chi tiết nằm
+cạnh các cột, thế chỗ cột Hoạt động (mở Hoạt động thì chi tiết đóng lại); trên điện thoại, chi tiết là một
+sheet. Trong đó có nút mở pane của việc, **Ủy quyền** và **Sửa**, rồi tới trạng thái, agent, nhánh, thư mục
+worktree, diff gần nhất, mức ưu tiên, workspace, các việc nó chờ và các việc chờ nó (mỗi việc mở được chi
+tiết của nó), prompt, ghi chú, các ủy quyền còn hiệu lực, các hộp thoại đã được trả lời theo ủy quyền và
+lịch sử của việc. Mỗi ủy quyền còn hiệu lực ghi khi nào nó hết hạn và đã được dùng bao nhiêu lần; **Thu
+hồi** chấm dứt nó sau khi bạn xác nhận (chỉ ở nơi bạn cấp được ủy quyền, xem bên dưới).
 
-- **Thêm việc** tạo một việc chưa làm, có tiêu đề, prompt và ghi chú: orchestrator nhận nó
-  bằng `termote agents start --job <id>` khi bạn bảo nó.
-- **Sửa** đổi tiêu đề, prompt, ghi chú, trạng thái, mức ưu tiên, các việc nó chờ (việc nào đang chờ
-  việc này thì không chọn được, nên không thể tạo vòng tròn), workspace (chỉ khi chưa có agent hay
-  worktree nào nhận việc; sau đó workspace là nơi việc được bắt đầu) hoặc agent được giao việc. Giao cho agent khác
-  thì mọi ủy quyền của việc chấm dứt. Nếu orchestrator vừa đổi việc trong lúc bạn sửa, form nạp lại
-  việc như hiện tại và báo cho bạn.
-- **Ủy quyền** cho phép orchestrator trả lời thay bạn một loại hộp thoại xin quyền của agent được
-  giao việc: chạy các lệnh bắt đầu bằng một tiền tố bạn gõ, hoặc sửa file trong worktree của việc
-  (khi agent đang làm trong đó), trong 30 phút tới tối đa một ngày. Mỗi ủy quyền hiện pane và thư mục nó được ghim vào, và
-  **Thu hồi** chấm dứt nó. Form kiểm tra tiền tố như Termote kiểm tra và nói rõ những gì ủy quyền
-  không bao giờ bao trùm; xem
+- **Thêm việc** tạo một việc chưa làm, có tiêu đề, prompt và ghi chú: orchestrator nhận việc đó bằng
+  `termote agents start --job <id>` khi bạn bảo nó.
+- **Sửa** đổi tiêu đề, prompt, ghi chú, trạng thái, mức ưu tiên, các việc nó chờ (việc nào đã chờ việc
+  này thì không có trong danh sách, nên không thể tạo vòng lặp), workspace (chỉ khi chưa có agent hay
+  worktree nào nhận việc; sau đó workspace là nơi việc đã bắt đầu) hoặc agent được giao việc. Giao việc
+  cho agent khác thì các ủy quyền của việc chấm dứt. Nếu orchestrator đã đổi việc trong lúc bạn sửa, form
+  nạp lại việc như hiện tại và báo cho bạn.
+- **Ủy quyền** cho phép orchestrator trả lời một loại hộp thoại xin quyền của agent được giao việc mà
+  không cần hỏi bạn: chạy các lệnh bắt đầu bằng một tiền tố bạn gõ, hoặc sửa file trong worktree của việc
+  (khi agent đang làm ở đó), trong khoảng từ 30 phút tới một ngày. Mỗi ủy quyền hiện pane và thư mục mà nó
+  gắn vào, và **Thu hồi** chấm dứt nó. Form kiểm tra tiền tố giống như Termote kiểm tra và nói rõ những gì
+  ủy quyền không bao giờ bao gồm; xem
   [Ủy quyền cho hộp thoại xin quyền](/vi/usage/orchestrator/#ủy-quyền-cho-hộp-thoại-xin-quyền).
-  Chỉ cấp được ủy quyền khi bạn đăng nhập bằng mật khẩu hoặc thiết bị đã ghép, không bao giờ khi
-  server chạy với `--no-auth`.
+  Chỉ cấp được ủy quyền khi bạn đăng nhập bằng mật khẩu hoặc bằng thiết bị đã ghép cặp, không bao giờ với
+  `--no-auth`.
 
-Khi orchestrator chuyển một việc sang cần xem lại, thiết bị bật thông báo sẽ nhận được thông báo
-đẩy; chạm vào thông báo sẽ mở tab Kế hoạch. [Thiết bị chỉ xem](/vi/usage/devices/#chỉ-xem) chỉ
-thấy tiêu đề, trạng thái, pane, branch, mức ưu tiên, các việc nó chờ và workspace của từng việc,
-và chạm vào việc không mở gì cả.
+Khi orchestrator chuyển một việc sang cần xem lại, thiết bị đã bật thông báo sẽ nhận một thông báo đẩy;
+chạm vào đó sẽ mở tab Kế hoạch. [Thiết bị chỉ xem](/vi/usage/devices/#chỉ-xem) chỉ thấy tiêu đề, trạng
+thái, pane, nhánh, mức ưu tiên, các việc nó chờ và workspace của từng việc, và chạm vào việc không mở gì cả.
 
 ## Dừng một agent
 
-Thẻ của agent đang làm việc và nhận tin từ Termote (Claude Code, Codex và OpenCode) có nút **Stop**
-nằm ở đầu thẻ, cạnh nút terminal. Nút này dừng lượt agent đang chạy, như bấm Esc trong terminal của nó, cho
-đúng cuộc trò chuyện mà thẻ đang tóm tắt; xem [Dừng agent](/vi/usage/agent-chat/#dừng-agent) để biết
-những trường hợp bị từ chối. Lý do từ chối hiện thoáng qua ở đầu màn hình. Agent Claude Code đã
-viết xong câu trả lời và chỉ còn chờ việc chạy nền thì không có nút Stop: thẻ của nó cho biết nó
-đang chờ gì. [Thiết bị chỉ xem](/vi/usage/devices/#chỉ-xem) không có nút Stop.
+Thẻ của một agent đang chạy và nhận tin từ Termote (Claude Code, Codex và OpenCode) có nút **Dừng** ở đầu
+thẻ, cạnh nút terminal. Nút này kết thúc lượt agent đang chạy, như nhấn Esc trong terminal của nó, cho đúng
+cuộc trò chuyện mà thẻ đang tóm tắt; xem [Dừng agent](/vi/usage/agent-chat/#dừng-agent) để biết những
+trường hợp bị từ chối. Lời từ chối hiện thoáng qua ở đầu màn hình. Agent Claude Code đã viết xong câu trả
+lời và chỉ còn chờ việc chạy nền thì không có nút Dừng: thay vào đó, thẻ của nó cho biết nó đang chờ gì.
+[Thiết bị chỉ xem](/vi/usage/devices/#chỉ-xem) không có nút Dừng.
 
 ## Context và hạn mức
 
-Với Claude Code, cửa sổ theo model đang chạy, đúng như transcript ghi lúc bắt đầu và mỗi lần đổi bằng
-`/model`: 1M với các model vốn có sẵn 1M (mọi model từ Claude 5 trở đi, Opus từ 4.7) và với model
-`[1m]`, 200k với mọi model khác. Khi không đọc được model, Termote đoán cửa sổ là 200k và ghi thêm `~`
-trước phần trăm, cho tới khi context vượt quá 200k. Với Codex, phần
-trăm lấy đúng con số Codex tự báo ("% context left", đổi sang phần đã dùng). Với OpenCode, context là
-số token của câu trả lời gần nhất, còn cửa sổ lấy theo danh sách model của chính OpenCode cho model
-đó; model không có trong danh sách thì chỉ hiện số token, không có phần trăm.
+Với Claude Code, cửa sổ context theo model đang chạy, đúng như transcript ghi lúc bắt đầu và mỗi lần đổi
+bằng `/model`: 1M với các model vốn có cửa sổ này (mọi model từ Claude 5 trở đi, Opus từ 4.7) và với model
+`[1m]`, 200k với mọi model khác. Khi không đọc được model, Termote coi cửa sổ là 200k và đánh dấu phần trăm
+bằng `~`, cho tới khi context vượt quá 200k. Với Codex, phần trăm là con số Codex tự báo ("% context left",
+đổi sang phần đã dùng). Với OpenCode, context là số token của câu trả lời gần nhất, còn cửa sổ lấy theo danh
+sách model của chính OpenCode cho model đó; model không có trong danh sách thì chỉ hiện số token, không có
+phần trăm.
 
-Khi có pane Codex đăng nhập bằng gói ChatGPT, dải **Accounts** sau nút token trên header (xem
-[Token và chi phí](#token-và-chi-phí)) cho biết hạn mức của tài khoản đó: một thanh cho cửa sổ phiên và một thanh cho cửa sổ tuần, giờ mỗi cửa sổ reset, và lần cuối
-Codex ghi lại các số này. Số đã cũ hơn 30 phút thì mờ đi, vì từ lúc đó tài khoản có thể đã được dùng ở
-nơi khác. Khi bật [giới hạn gói](#plan-limits), dải này có thêm tài khoản Claude Code và tài khoản
-Codex đọc từ chính thông tin đăng nhập của nó.
+Khi một pane Codex đăng nhập bằng gói ChatGPT, dải **Tài khoản** sau nút token trên header (xem
+[Token và chi phí](#token-và-chi-phí)) cho biết hạn mức của tài khoản đó: một thanh cho cửa sổ phiên và
+một thanh cho cửa sổ tuần, khi nào mỗi cửa sổ được đặt lại, và lần cuối Codex ghi lại các số này. Số cũ
+hơn 30 phút thì mờ đi, vì từ đó tới giờ tài khoản có thể đã được dùng ở nơi khác. Khi bật
+[giới hạn gói](#plan-limits), dải này có thêm tài khoản Claude Code và các tài khoản Codex đọc từ thông tin
+đăng nhập của chính chúng.
 
-Header cũng có một chip nhỏ cho pane đang mở, ví dụ `ctx 72% · 7d 95%` (phần hạn mức chỉ có khi tài
-khoản của pane có hạn mức). Bấm vào chip để mở màn hình tổng quan, đúng ở thẻ của pane đó. Muốn tắt
-chip, vào **Settings > Sessions > Agent usage in the header**. Header trên điện thoại không đủ chỗ cho
-mọi chip, nên chỉ có một nút đồng hồ với chấm màu theo mức đầy nhất; bấm vào sẽ thấy cùng lúc server,
-mức dùng của pane này và giới hạn gói.
+Header cũng có một chip nhỏ cho pane đang mở, ví dụ `ctx 72% · 7d 95%` (phần hạn mức chỉ có khi tài khoản
+của pane có hạn mức). Chạm vào chip để mở màn hình tổng quan ngay tại thẻ của pane đó. Muốn tắt chip, vào
+**Cài đặt > Phiên > Mức dùng của agent trên thanh tiêu đề**. Header trên điện thoại không đủ chỗ cho mọi
+chip: một nút đồng hồ đo, với chấm màu theo mức đầy nhất, mở cùng lúc thông tin máy host, mức dùng của pane
+này và giới hạn gói.
 
 <a id="plan-limits"></a>
 
 ### Giới hạn gói
 
-Chip ở chân sidebar cho biết bạn đã dùng bao nhiêu trong gói Claude và Codex: mỗi agent một thanh, cho
-cửa sổ tuần hoặc cửa sổ phiên. Bấm vào chip sẽ thấy mọi tài khoản, mỗi cửa sổ một thanh (phiên, tuần,
-và cửa sổ tuần riêng của một model như **Weekly · Opus** nếu gói có), giờ reset, gói, email và nút
-**Làm mới**. Khi sidebar thu gọn, chip là một biểu tượng kèm chấm màu; trong cửa sổ focus, chip nằm
-trên header, còn trên điện thoại thì nằm sau nút đồng hồ của header. Trong **Cài đặt > Giới hạn gói**, chọn **Tắt**, **Đã dùng** hoặc
-**Còn lại** cho mọi nơi hiện hạn mức (Tắt chỉ ẩn đi, không thu hồi gì), và chọn cửa sổ mà chip hiện.
+Chip ở chân sidebar cho biết bạn đã dùng bao nhiêu trong gói Claude và Codex: mỗi agent một thanh, cho cửa
+sổ tuần hoặc cửa sổ phiên. Bấm vào chip để xem mọi tài khoản, mỗi cửa sổ một thanh (phiên, tuần, và cửa sổ
+tuần riêng của một model như **Tuần · Opus** nếu gói có), khi nào mỗi cửa sổ được đặt lại, gói, email và nút
+**Làm mới**. Khi sidebar thu gọn, chip là một biểu tượng kèm chấm màu; trong cửa sổ focus, chip nằm trên
+header, còn trên điện thoại thì nằm sau nút đồng hồ đo của header. **Cài đặt > Giới hạn gói** cho bạn chọn
+**Tắt**, **Đã dùng** hoặc **Còn lại** cho mọi nơi hiện hạn mức (Tắt chỉ ẩn đi, không thu hồi gì), và cửa sổ
+mà chip hiện.
 
 Số liệu đến từ ba nguồn:
 
-- **Transcript** (Codex): những gì các dòng của nó ghi, luôn có, như đã nói ở trên.
-- **Status line của Claude**: bật **Đọc giới hạn của Claude từ status line**. Termote trở thành
-  status line của Claude Code, vẫn chạy status line của bạn y như cũ và lấy hạn mức mà Claude Code
-  truyền vào. Không đọc thông tin đăng nhập nào. Nguồn này cần server chạy native (không phải
-  container), cài bằng trình cài đặt hoặc Homebrew, và nó sửa `statusLine` trong `settings.json` của
-  Claude Code (bản đầu tiên được giữ lại là `settings.json.termote-bak` cho tới khi status line của bạn được trả lại). Chừng nào status line còn báo
-  trong 30 phút gần nhất, Termote không hỏi API usage cho tài khoản đó.
+- **Transcript** (Codex): những gì các dòng của nó ghi lại, luôn bật, như đã nói ở trên.
+- **Status line của Claude**: bật **Đọc giới hạn của Claude từ status line**. Termote trở thành status line
+  của Claude Code, vẫn chạy status line của bạn y như cũ và lấy hạn mức mà Claude Code truyền vào. Termote
+  không đọc thông tin đăng nhập nào. Nguồn này cần server native (không phải container) cài bằng trình cài
+  đặt hoặc Homebrew, và nó đổi `statusLine` trong `settings.json` của Claude Code (một bản sao của file gốc
+  được giữ ở `settings.json.termote-bak` cho tới khi status line của bạn được trả lại). Chừng nào nguồn
+  này còn báo số liệu trong 30 phút gần nhất, Termote không hỏi API usage bên dưới cho tài khoản đó.
 - **API usage**: bật **Đọc thông tin đăng nhập để lấy giới hạn**. Khi đó Termote đọc token đăng nhập của
-  Claude Code và Codex trên máy chạy server rồi hỏi API usage của chính từng nhà cung cấp.
-  Mỗi tài khoản được hỏi nhiều nhất 15 phút một lần, và chỉ khi có trình duyệt đang hiện giới hạn gói
-  được mở và đang hiển thị; mở chip hay màn hình tổng quan chỉ hiện số liệu giữ lại từ lần trả lời
-  trước. **Làm mới** hỏi ngay (nhiều nhất một phút một lần). Trình duyệt đặt **Cài đặt > Giới hạn
-  gói** là **Tắt** thì không khiến server hỏi gì.
+  Claude Code và Codex trên máy chạy server rồi hỏi API usage của chính từng nhà cung cấp. Mỗi tài khoản được
+  hỏi nhiều nhất 15 phút một lần, và chỉ khi có một trình duyệt hiện giới hạn gói đang mở và đang hiển thị;
+  mở chip hay màn hình tổng quan sẽ hiện số liệu giữ lại từ lần trả lời trước. **Làm mới** hỏi ngay (nhiều
+  nhất một phút một lần). Trình duyệt đặt **Cài đặt > Giới hạn gói** là **Tắt** thì không khiến server hỏi
+  gì.
 
 #### Nơi đọc thông tin đăng nhập
 
@@ -218,107 +218,102 @@ Chỉ những nơi sau, và chỉ sau khi bạn bật:
 | Claude Code | mọi hệ | `~/.claude.json`, hoặc `<dir>/.claude.json` khi đặt `CLAUDE_CONFIG_DIR` | `oauthAccount.emailAddress` |
 | Codex | mọi hệ | `<CODEX_HOME>/auth.json`, mặc định `~/.codex/auth.json` | `tokens.access_token`, `tokens.account_id`, email và gói trong `tokens.id_token` |
 
-`<dir>` là `CLAUDE_CONFIG_DIR` và `CODEX_HOME` của shell đã chạy `termote start`, nếu không có thì là
-`~/.claude` và `~/.codex`; đổi một trong hai biến này thì chạy lại `termote start`. Agent trong pane có
-thể chạy với thư mục khác, và chương trình nào trong pane cũng tự khai báo được thư mục, nên thư mục
-như vậy hiện trong popover là chưa đồng ý, và Termote chỉ đọc thông tin đăng nhập trong đó sau khi bạn
-đồng ý cho riêng nó. Đăng nhập Codex lưu trong kho khóa của hệ thống (`cli_auth_credentials_store`)
-không có file nên được báo là không đọc được.
+`<dir>` là `CLAUDE_CONFIG_DIR` và `CODEX_HOME` như trong shell đã chạy `termote start`, nếu không có thì là
+`~/.claude` và `~/.codex`; đổi một trong hai biến này thì hãy chạy lại `termote start`. Agent trong pane có
+thể chạy với thư mục khác, và chương trình nào trong pane cũng có thể khai báo một thư mục, nên thư mục như
+vậy hiện trong popover là chưa được xác nhận, và Termote chỉ đọc thông tin đăng nhập trong đó sau khi bạn
+xác nhận. Đăng nhập Codex lưu trong keyring của hệ thống (`cli_auth_credentials_store`) không có file nên
+được báo là không đọc được.
 
-Termote chỉ gửi token tới API usage của nhà cung cấp tương ứng (`api.anthropic.com`, `chatgpt.com`),
-đọc lại token cho từng lần gọi và không giữ lâu hơn. Termote không lưu, không ghi log, không làm mới
-token, không ghi file đăng nhập nào và không gửi token đi nơi khác. Đăng nhập đã hết hạn hiện là đã
-đăng xuất cho tới khi Claude Code hoặc Codex đăng nhập lại. Service không dùng `HTTPS_PROXY` của shell.
-Thiết bị chỉ có quyền xem thấy các thanh, không bao giờ thấy email hay đường dẫn.
+Termote chỉ gửi token tới API usage của đúng nhà cung cấp (`api.anthropic.com`, `chatgpt.com`), đọc lại
+token cho mỗi lần gọi và không giữ lâu hơn. Termote không bao giờ lưu, ghi log hay làm mới token, không ghi
+file đăng nhập nào và không gửi token đi nơi khác. Đăng nhập đã hết hạn hiện là đã đăng xuất cho tới khi
+Claude Code hoặc Codex đăng nhập lại. Service không dùng `HTTPS_PROXY` của shell của bạn. Thiết bị chỉ xem
+thấy các thanh, không bao giờ thấy email hay đường dẫn.
 
 #### Rủi ro
 
 - Ai chiếm được server Termote, hoặc tài khoản đang chạy nó, cũng dùng được các token này.
-- Các API usage này không công khai: chúng có thể đổi bất kỳ lúc nào, và gọi chúng có thể trái điều
-  khoản của nhà cung cấp.
-- Trên macOS, chọn **Always Allow** khi Keychain hỏi sẽ cho mọi chương trình của bạn đọc token mà không
-  hỏi lại. Hãy chọn **Allow**, hoặc dùng status line.
+- Các API usage này không công khai: chúng có thể đổi bất kỳ lúc nào, và gọi chúng có thể trái điều khoản
+  của nhà cung cấp.
+- Trên macOS, chọn **Always Allow** khi Keychain hỏi sẽ cho mọi chương trình của bạn đọc token mà không hỏi
+  lại. Hãy chọn **Allow**, hoặc dùng status line.
 
-Chỉ trình duyệt đăng nhập bằng mật khẩu hoặc thiết bị đã ghép có toàn quyền mới bật được hai công tắc
-này: lệnh `termote` thì không, nên agent trong một pane cũng không, và server chạy với `--no-auth` cũng
-không. Thiết bị nào có toàn quyền cũng tắt được. Muốn thu hồi, tắt các công tắc trong Cài đặt. `termote uninstall` thu hồi sự đồng ý và trả lại status
-line của bạn (status line bạn đã tự đổi sau đó thì được giữ nguyên); hãy tắt status line trước khi
-`brew uninstall`, vì lệnh đó không chạy bước này. Khi đang mở [một máy khác](/vi/usage/machines/),
-giới hạn gói là của máy đó: thông tin đăng nhập, status line và sự đồng ý của nó, do một trình duyệt
-đăng nhập ở đây bằng mật khẩu hoặc thiết bị đã ghép có toàn quyền bật hay tắt.
+Chỉ trình duyệt đăng nhập bằng mật khẩu hoặc thiết bị đã ghép cặp có toàn quyền mới bật được một trong hai
+công tắc này: lệnh `termote` thì không, nên agent trong pane cũng không, và server chạy với `--no-auth` cũng
+không. Thiết bị nào có toàn quyền cũng tắt được. Muốn rút lại, hãy tắt các công tắc trong Cài đặt.
+`termote uninstall` rút lại sự đồng ý và trả lại status line của bạn (status line bạn đã đổi sau đó thì được
+giữ nguyên); hãy tắt status line trước khi chạy `brew uninstall`, vì lệnh đó không làm bước này. Khi đang mở
+[một máy khác](/vi/usage/machines/), giới hạn gói là của máy đó: thông tin đăng nhập, status line và sự đồng
+ý của máy đó, do một trình duyệt đăng nhập ở đây bằng mật khẩu hoặc thiết bị đã ghép cặp có toàn quyền bật
+hay tắt.
 
 ## Token và chi phí
 
-Mỗi thẻ của một phiên Claude Code, Codex hoặc OpenCode cho biết phiên đó đã dùng bao nhiêu token và số token ấy
-tốn bao nhiêu nếu tính theo giá API niêm yết, ví dụ `1,2M token · ~3,40 US$`; phần của subagent nằm
-trên một dòng riêng. Header của màn hình tổng quan hiện tổng token hôm nay của mọi agent, không bao
-giờ kèm chi phí. Bấm vào đó để mở một dải cộng mọi phiên của user chạy server, trong hôm nay và trong
-7 ngày qua, mỗi agent một dòng kèm chi phí, cùng hạn mức của các tài khoản Codex. Ngày được tính theo
-giờ trên thiết bị của bạn; `Esc` chỉ đóng dải, màn hình tổng quan vẫn mở. Dải này cũng
-nằm ở đầu [Lịch sử phiên](/vi/usage/agent-chat/#tiếp-tục-phiên-cũ), chỉ tính các phiên trong thư
-mục của pane, và một phiên cũ hiện tổng của chính nó dưới tiêu đề.
+Mỗi thẻ của một phiên Claude Code, Codex hoặc OpenCode cho biết phiên đã dùng bao nhiêu token tới giờ và số
+token đó tốn bao nhiêu nếu tính theo giá API niêm yết, ví dụ `1,2M token · ~3,40 US$`; phần của subagent nằm
+trên một dòng riêng. Header của màn hình tổng quan hiện tổng token hôm nay của mọi agent, không bao giờ kèm
+chi phí; chạm vào đó để mở một dải cộng mọi phiên của user chạy server, trong hôm nay và trong 7 ngày qua,
+mỗi agent một dòng kèm chi phí, cùng hạn mức của các tài khoản Codex. Ngày được tính theo thiết bị của bạn;
+`Esc` đóng dải mà vẫn để màn hình tổng quan mở. Dải tương tự ở đầu
+[Lịch sử phiên](/vi/usage/agent-chat/#tiếp-tục-phiên-cũ) tính các phiên trong thư mục của pane, và một
+phiên cũ hiện tổng của chính nó dưới tiêu đề.
 
-Các con số lấy từ file của chính agent (transcript của Claude Code, rollout của Codex), không bao giờ
-đọc từ terminal. Mỗi request chỉ được tính một lần, kể cả của subagent. Chi phí là ước tính theo
-bảng giá niêm yết có sẵn trong Termote, ngày tra giá ghi trong chú thích hiện ra khi rê chuột: gói thuê bao (Claude Pro hay
-Max, gói ChatGPT) không tính tiền theo token, và giá riêng của chế độ nhanh, xử lý theo lô hay theo vùng
-không được tính. Model Termote chưa có giá chỉ hiện số token (`chưa có giá`), còn tổng bỏ sót một phần vì vậy
-được đánh dấu `+`. Muốn tắt chi phí, tắt công tắc **Chi phí ước tính** trong nhóm **Phiên** của Settings; số
-token vẫn hiện.
+Các con số lấy từ file của chính agent (transcript của Claude Code, rollout của Codex), không bao giờ từ
+terminal. Mỗi request chỉ được tính một lần, kể cả của subagent. Chi phí là ước tính theo bảng giá niêm yết
+có sẵn trong Termote, ngày của bảng giá ghi trong tooltip: gói thuê bao (Claude Pro hay Max, gói ChatGPT)
+không tính tiền theo token, và giá riêng cho chế độ nhanh, xử lý theo lô hay theo vùng không được tính. Model
+mà Termote chưa có giá chỉ hiện số token (`chưa có giá`), và tổng có bỏ sót một phần thì được đánh dấu `+`.
+Tắt chi phí trong **Cài đặt > Phiên > Chi phí ước tính**; số token vẫn hiện.
 
-Số liệu của OpenCode lấy từ dịch vụ nền của nó. Chi phí là số OpenCode tự ghi theo giá của provider
-bạn dùng (kể cả provider tự cấu hình), không theo bảng giá niêm yết của Termote, nên hai bên tính theo
-hai cách khác nhau. Model mà OpenCode ghi chi phí bằng 0 (model chạy cục bộ hay miễn phí) chỉ hiện số
-token. Tổng của một phiên là số OpenCode tự cộng, gồm cả request đặt tên cho phiên; dải tổng thì cộng
-các câu trả lời theo thời điểm chúng đến, nên không có request đó. Phiên OpenCode tách nhánh bắt đầu
-từ 0. Khi dịch vụ không chạy, OpenCode không góp gì vào tổng, các agent khác vẫn hiện bình thường.
+Số liệu của OpenCode lấy từ dịch vụ nền của nó, và chi phí là số OpenCode tự ghi theo giá của nhà cung cấp
+bạn dùng (kể cả nhà cung cấp bạn tự cấu hình), không theo bảng giá niêm yết của Termote, nên hai bên tính
+theo hai cách khác nhau. Model mà OpenCode không ghi chi phí (model chạy cục bộ hay miễn phí) chỉ hiện số
+token. Tổng của một phiên là số của chính OpenCode, gồm cả request đặt tên cho phiên; dải thì cộng các câu
+trả lời theo thời điểm chúng đến, nên không gồm request đó. Phiên OpenCode fork ra bắt đầu từ 0. Khi dịch vụ
+không chạy, OpenCode không góp gì, các agent khác vẫn hiện.
 
-Giới hạn: dải chỉ tính các file được ghi trong 8 ngày gần đây, tối đa 5000 file mỗi agent (với
-OpenCode là các phiên được cập nhật trong khoảng đó, tối đa 5000), và ghi chú khi có file bị bỏ qua.
-Phiên tách nhánh từ phiên khác (`--fork-session`) tính cả các tin nhắn chép từ phiên gốc vào tổng
-của nó.
+Giới hạn: dải chỉ tính các file được ghi trong 8 ngày gần đây, tối đa 5000 file mỗi agent (với OpenCode là
+các phiên được cập nhật trong khoảng đó, tối đa 5000), và ghi chú khi có phần bị bỏ qua. Phiên fork từ phiên
+khác (`--fork-session`) tính cả các tin nhắn chép sang vào tổng của nó.
 
 ## Cần bạn xử lý
 
-Khi agent dừng lại chờ một hộp thoại (xin quyền, đặt câu hỏi), màn hình hiện hộp thoại đó ở trên cùng,
-lần lượt từng cái, với các nút giống trong Chat view. Hộp thoại trên cùng đứng yên cho tới khi bạn trả
-lời hoặc bấm **Skip**; agent nào bắt đầu chờ sau thì xếp vào cuối, không bao giờ chen lên trước. Trả lời
-xong, thẻ ghi **Answered**, và phải bấm **Next** thì hộp thoại kế mới hiện ra, nên chạm thêm một lần
-cũng không vô tình trả lời agent khác. Nút `Show again` đưa các hộp thoại đã bỏ qua trở lại. Đầu hộp
-thoại cho biết agent đã chờ bao lâu và đang làm việc nào (nếu có); trên màn hình rộng, các nút trả
-lời nằm bên phải câu hỏi.
+Khi một agent chờ một hộp thoại (xin quyền, đặt câu hỏi), màn hình tổng quan hiện hộp thoại đó ở trên cùng,
+lần lượt từng cái, với các nút giống trong Chat. Hộp thoại trên cùng giữ nguyên cho tới khi bạn trả lời hoặc
+bấm **Bỏ qua**: agent nào bắt đầu chờ sau thì xếp vào cuối, không bao giờ chen lên trước. Trả lời xong, thẻ
+ghi **Đã trả lời.**, và chỉ khi bấm **Tiếp** thì hộp thoại kế mới hiện ra, nên chạm thêm một lần cũng không
+bao giờ trả lời nhầm agent khác. **Hiện lại** đưa các hộp thoại bạn đã bỏ qua trở lại. Đầu hộp thoại cho biết
+agent đã chờ bao lâu và việc nó đang làm (nếu có); trên màn hình rộng, các câu trả lời nằm cạnh câu hỏi.
 
-[Thiết bị chỉ xem](/vi/usage/devices/#chỉ-xem) thấy hộp thoại nhưng không có nút. Agent mà Termote không đọc hay trả lời được hộp thoại
-thì chỉ có nút **Open terminal**. Với Zellij, nếu lúc đó câu trả lời chưa tới được pane, thẻ sẽ báo và
-bạn thử lại.
+[Thiết bị chỉ xem](/vi/usage/devices/#chỉ-xem) thấy hộp thoại nhưng không có nút. Agent mà Termote không đọc
+hay trả lời được hộp thoại thì có nút **Mở terminal** thay vào đó. Với Zellij, nếu lúc đó câu trả lời không
+tới được pane, thẻ sẽ báo và bạn có thể thử lại.
 
 ## Lịch sử và nhật ký
 
-Nút **History** ở cuối thẻ mở ra một dải ghi lại một giờ vừa qua của agent. Mỗi trạng thái có màu và
-dấu riêng: blocked có sọc chéo, idle chỉ có viền. Bên dưới dải ghi mỗi trạng thái kéo dài bao nhiêu
-phút. Khoảng trước lần đổi trạng thái đầu tiên mà server ghi được để trống, vì không biết lúc đó agent
-làm gì, chứ không phải agent đang idle.
+**Lịch sử** ở cuối thẻ mở một giờ vừa qua của agent thành một dải, mỗi trạng thái một màu và một dấu riêng
+(chờ bạn có sọc, rảnh chỉ có viền), bên dưới ghi số phút của từng đoạn. Phần trước lần đổi trạng thái đầu
+tiên mà server ghi được để trống: lúc đó không rõ agent làm gì, chứ không phải agent rảnh. Với Claude Code,
+phần này còn liệt kê các subagent của phiên: loại, mô tả, trạng thái, tool gọi gần nhất, đã chạy hoặc đang
+chạy bao lâu và số token của request gần nhất của từng subagent (OpenCode cũng vậy, vì subagent của nó là
+những phiên riêng). Subagent do một subagent khác tạo ra thì thụt vào dưới subagent đó. `(phỏng đoán)` đánh
+dấu subagent được coi là xong vì file của nó không đổi trong 10 phút, khi transcript không cho biết. Khi thu
+gọn, nút vẫn ghi `2 subagent, 1 đang chạy`.
 
-Với Claude Code và OpenCode (agent con của OpenCode là một session riêng), phần này còn liệt kê các
-agent con của phiên. Mỗi agent con có loại, mô tả, trạng thái,
-tool gọi gần nhất, thời gian đã chạy và số token của lần gọi model gần nhất. Agent con do một agent con khác tạo ra thì thụt vào dưới agent
-đó. Khi transcript không cho biết agent con đã xong hay chưa, Termote coi nó là xong nếu file của nó
-không đổi trong 10 phút và ghi thêm `(guessed)`. Thu gọn lại, nút vẫn ghi số lượng, ví dụ
-`2 subagents, 1 running`.
-
-Nút **Activity** trên đầu màn hình (trên điện thoại, nằm trong menu **Thêm**) liệt kê mọi lần đổi trạng thái của mọi agent từ lúc server khởi động
-(tối đa 500 lần gần nhất), mới nhất ở trên. Có thể lọc theo trạng thái mà agent chuyển sang. Bấm một dòng
-để mở pane của agent đó, kể cả khi window tmux của nó đã bị di chuyển. Dòng của pane đã đóng thì không
-bấm được.
+**Hoạt động** trên header của màn hình tổng quan (trên điện thoại, nằm trong menu **Tùy chọn khác**) liệt kê
+mọi lần đổi trạng thái của mọi agent từ lúc server khởi động (500 lần gần nhất), mới nhất ở trên. Bạn có thể
+lọc theo trạng thái mà agent chuyển sang. Bấm một dòng để mở pane của agent đó, kể cả khi window tmux của nó
+đã bị di chuyển; dòng của pane đã đóng thì không mở được.
 
 ## Agent có thể bị treo
 
-Agent báo đang chạy nhưng đã lâu không ghi thêm gì thì thẻ có một dòng kèm đồng hồ cát:
-`May be stuck: no new activity for 14 min`. Thời gian chờ chỉnh ở **Settings > Sessions > Stuck agent** (3 tới 60
-phút, mặc định 10). Những gì agent con đang chạy của nó ghi ra cũng được tính là có hoạt động. Đây chỉ là
-gợi ý trên thẻ, không có thông báo nào được gửi.
+Agent báo đang chạy nhưng đã một lúc không ghi thêm gì thì thẻ có một dòng kèm đồng hồ cát:
+`Có thể bị treo: 14 phút không có hoạt động mới`. Chỉnh thời gian này ở **Cài đặt > Phiên > Agent bị kẹt**
+(3 tới 60 phút, mặc định 10). Những gì các subagent đang chạy của nó ghi ra cũng được tính là hoạt động. Đây
+chỉ là gợi ý trên thẻ: Termote không gửi thông báo nào.
 
 <Aside type="caution">
-Thời gian lấy theo đồng hồ của server, tính từ lúc server thấy agent lần đầu, và chỉ được ghi lại khi có
+Thời gian lấy theo server. Chúng bắt đầu tính từ lúc server thấy agent lần đầu, và chỉ được ghi lại khi có
 trang đang mở hoặc có thiết bị bật [thông báo](/vi/usage/settings/#báo-khi-agent-cần-tôi).
 </Aside>

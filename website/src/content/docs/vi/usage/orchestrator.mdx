@@ -12,24 +12,24 @@ Orchestrator là một phiên Claude Code hoặc Codex mà bạn trò chuyện �
 đang chạy trong những pane Termote khác. Bạn hỏi nó từng agent đang làm gì, nhờ nó giao việc cho
 một agent, báo khi agent xong, agent đã trả lời gì và đã sửa những gì, cho xem hộp thoại mà một agent
 đang chờ, dừng một agent, hay mở agent mới, mỗi agent trong một git worktree của riêng nó. Nó làm mọi việc bằng các lệnh `termote agents`, nên dùng lại đúng
-những gì Termote vẫn làm cho bạn trong [Chat view](/vi/usage/agent-chat/) và
-[Tổng quan](/vi/usage/overview/), với cả bốn backend tmux, Herdr, Zellij và herdr-core.
+những gì Termote vẫn làm cho bạn trong [view Chat](/vi/usage/agent-chat/) và
+[Tổng quan agent](/vi/usage/overview/), với cả bốn backend tmux, Herdr, Zellij và herdr-core.
 
 Tính năng này không bắt buộc: chưa cài skill thì không có gì thay đổi, và Termote không bao giờ tự
 ghi vào thư mục của Claude Code hay Codex.
 
 ## Yêu cầu
 
-- Termote chạy native (`termote start`). Chế độ container không có local socket, nên
+- Termote chạy native (`termote start`). Chế độ container không có socket cục bộ, nên
   `termote agents` báo là không hỗ trợ.
 - Claude Code hoặc Codex cho chính phiên orchestrator. Các agent được điều phối có thể là Claude
-  Code, Codex hoặc OpenCode, như trong Chat view.
+  Code, Codex hoặc OpenCode, như trong view Chat.
 
 ## Cài skill
 
 Chọn một trong hai cách, đừng dùng cả hai: dùng cả hai thì agent thấy skill hai lần.
 
-**Từ chính Termote.** Skill được nhúng sẵn trong `termote`, nên luôn khớp phiên bản với nó:
+**Từ chính Termote.** Skill nằm sẵn trong file chạy `termote`, nên luôn khớp với nó:
 
 ```bash
 termote skills install                 # cho Claude Code và Codex, agent nào có trên máy
@@ -41,9 +41,9 @@ termote skills uninstall
 Lệnh này ghi vào `~/.claude/skills/termote-orchestrator/` (hoặc dưới `CLAUDE_CONFIG_DIR`) và
 `~/.codex/skills/termote-orchestrator/` (hoặc dưới `CODEX_HOME`), và chỉ cho agent đã có thư mục
 trên máy. Thư mục cùng tên do bạn tự tạo thì được giữ nguyên. Sau `termote update`, Termote báo khi
-skill đã cài thuộc phiên bản khác; chạy lại `termote skills install` để cập nhật. `termote skills
-status` còn so file đã cài với bản đi kèm chương trình `Termote`, nên skill còn sót lại từ một bản build cũ hơn
-của cùng phiên bản cũng được báo là cần cập nhật; `--json` có thêm mã SHA-256 của skill đi kèm
+skill đã cài thuộc phiên bản khác; chạy lại `termote skills install` để cập nhật. `termote skills status`
+còn so file đã cài với bản nằm trong file chạy, nên skill còn sót lại từ một bản build trước của cùng phiên
+bản cũng được báo là đã cũ; `--json` có thêm mã SHA-256 của skill đi kèm
 Termote này (`sha256`) và của từng bản đã cài.
 
 **Dưới dạng plugin**, từ marketplace nhỏ `termote-plugins` (không tải repo Termote về):
@@ -66,7 +66,7 @@ cài, và `termote skills install` sẽ cảnh báo trường hợp đó.
 
 ## Dựng orchestrator
 
-Mở một workspace riêng cho nó, chẳng hạn tên `orchestrator` (một session tmux, một workspace
+Mở một workspace riêng cho nó, chẳng hạn tên `orchestrator` (một phiên tmux, một workspace
 Herdr), chạy Claude Code hoặc Codex trong đó, rồi hỏi, ví dụ:
 
 - "Các agent của tôi đang làm gì?"
@@ -87,11 +87,11 @@ termote agents send <pane> 'Run the tests'   # một tin; agent đang bận thì
 termote agents wait <pane>@<seq>...          # tới khi một pane kết thúc lượt hoặc cần câu trả lời
 termote agents answer <pane>                 # xem hộp thoại agent đang chờ
 termote agents answer <pane> 1               # hoặc: cancel | next | --text 'câu trả lời'
-termote agents diff <pane> [--stat]          # commit của branch kể từ base, rồi phần chưa commit
+termote agents diff <pane> [--stat]          # commit của nhánh kể từ base, rồi phần chưa commit
 termote agents stop <pane> --cursor <cursor> # dừng lượt đang chạy, như Esc (cursor lấy từ read --json)
 termote agents start --workspace <id> --kind claude --name tests 'Write the tests'
 termote agents start --workspace <id> --kind claude --worktree fix-login 'Fix the login test'
-termote agents jobs [--mine] [--all] [--json] # sổ việc theo mức ưu tiên: pane, trạng thái, lượt chưa đọc, branch của từng việc
+termote agents jobs [--mine] [--all] [--json] # sổ việc theo mức ưu tiên: pane, trạng thái, lượt chưa đọc, nhánh của từng việc
 termote agents jobs --ready                  # các việc chưa làm không còn chờ việc nào: việc nên bắt đầu tiếp
 termote agents job add --title 'Docs' --priority high --after <job> --workspace <id>
 termote agents job set <id> --priority low --no-after <job>   # hoặc --after <job>, --workspace, --no-workspace
@@ -138,16 +138,16 @@ pane mà chính lệnh đang chạy trong đó (`self`) khi biến môi trườn
 biết chắc chắn. Khi đó `send` tới pane ấy bị từ chối, và `--pane` của một việc (`job add`, `job set`)
 trỏ vào nó cũng vậy: một việc phải giao cho agent trực tiếp làm.
 
-Orchestrator chạy trong Claude Code để `wait` chạy nền, dù chờ theo mốc hay theo `--job`, nên bạn
+Orchestrator trong Claude Code chạy `wait` ở chế độ nền, dù chờ theo mốc hay theo `--job`, nên bạn
 vẫn nói chuyện với nó được trong lúc các agent làm việc: Claude Code báo cho nó khi `wait` thoát.
 Khi đó nó xử lý những gì `wait` báo, đọc từng pane được nêu, rồi mới mở lần `wait` tiếp theo bằng
 dòng `next:` (hoặc `wait again:` khi hết giờ), và mỗi pane chỉ nằm trong một lệnh `wait` đang chạy.
-Thông báo đó không phải lời của bạn, nên không bao giờ được tính là bạn đã đồng ý. Agent mà lệnh
-chạy nền không báo lại được, như Codex, vẫn chờ như cũ với `--timeout` ngắn hơn giới hạn thời gian
+Thông báo đó không phải lời của bạn, nên không bao giờ được tính là bạn đã đồng ý. Agent có lệnh
+chạy nền không báo lại, như Codex, vẫn chờ như cũ với `--timeout` ngắn hơn giới hạn thời gian
 một lệnh của nó; Claude Code dừng một lệnh chạy thường sau tối đa 10 phút.
 
-`diff` cho thấy agent đã thay đổi gì trong thư mục của nó: các commit của branch kể từ lúc tách khỏi
-base (mặc định là branch mà thư mục repo chính của bạn đang dùng, hoặc `--base <branch>`), rồi những gì
+`diff` cho thấy agent đã thay đổi gì trong thư mục của nó: các commit của nhánh kể từ lúc tách khỏi
+base (mặc định là nhánh mà bản checkout chính của bạn đang dùng, hoặc `--base <branch>`), rồi những gì
 đã đưa vào index, chưa đưa vào index và chưa được git theo dõi. Diff của từng file nằm sau một dòng nói rằng đây là dữ liệu
 agent viết ra, không phải chỉ dẫn; file nhạy cảm như `.env` chỉ hiện tên, và lệnh in tối đa 64 KB diff
 (`--stat` chỉ liệt kê file).
@@ -160,7 +160,7 @@ lại. Mỗi lần `start` ghi một việc, với tiêu đề lấy từ `--tit
 "claude in fix-login"; không bao giờ lấy từ prompt, vì thiết bị chỉ xem cũng thấy tiêu đề). Các lệnh
 `send`, `read`, `answer`, `stop` và `diff --stat` ghi lại việc chúng đã làm vào việc của pane đó.
 `termote agents jobs` liệt kê các việc chưa xong: pane, agent của nó đang làm gì, có lượt nào kết
-thúc mà orchestrator chưa đọc không, branch và thư mục.
+thúc mà orchestrator chưa đọc không, nhánh và thư mục.
 
 `wait --job <id>...` báo một lượt orchestrator chưa đọc, dù lượt đó kết thúc từ lúc nào (kể cả trước
 khi bắt đầu chờ, hay trong lúc server tắt), báo một hộp thoại đúng một lần dù bạn để nó mở, và báo
@@ -198,10 +198,10 @@ chỉ ghi lại thứ tự: nó không bao giờ cản việc đổi trạng th�
 
 Workspace của việc (`--workspace <id | tên>`) đặt được khi chưa có agent nào nhận việc. Khi việc đã
 có agent hoặc worktree, workspace là nơi việc được bắt đầu (với worktree là workspace tạo ra
-worktree đó) và không còn sửa tay được. Nếu workspace ấy bị đóng rồi mở lại trên cùng repository
+worktree đó) và không còn sửa tay được. Nếu workspace ấy bị đóng rồi mở lại trên cùng repo
 với id mới, việc sẽ hiện dưới workspace mới.
 
-Tab Kế hoạch trong [Tổng quan](/vi/usage/overview/#kế-hoạch) hiện đúng sổ việc ấy. Ở đó bạn còn
+Tab Kế hoạch trong [Tổng quan agent](/vi/usage/overview/#kế-hoạch) hiện đúng sổ việc ấy. Ở đó bạn còn
 thêm được việc để orchestrator nhận (`start --job <id>`), và mở chi tiết một việc để sửa hay cấp ủy
 quyền. Agent đang làm một việc thì thẻ của nó ghi kèm tiêu đề việc. Nút **Sao chép mã** trong phần
 chi tiết chép một dòng gồm mã việc, tiêu đề và lệnh `termote agents job show <id>`: dán dòng đó cho
@@ -216,23 +216,23 @@ câu hỏi bằng `termote agents ask add` rồi hỏi bằng đúng ID lệnh �
 hay server khởi động lại, câu đã được trả lời không bị hỏi lại, và cuối mỗi câu trả lời chỉ còn các
 câu đang mở (`termote agents ask list`).
 
-Không cần mở Tổng quan mới biết có câu hỏi đang chờ: nút Tổng quan ở sidebar hiện số câu hỏi còn mở
-(trên điện thoại là một chấm trên menu chế độ xem, và con số ngay cạnh mục **Tổng quan agent** trong
-menu đó). Khi đó Tổng quan mở thẳng tab Kế hoạch, nhãn của tab này cũng đếm các câu hỏi. Chat của
+Không cần mở màn hình tổng quan mới biết có câu hỏi đang chờ: nút của nó ở sidebar hiện số câu hỏi còn mở
+(trên điện thoại là một chấm trên menu view, và con số ngay cạnh mục **Tổng quan agent** trong
+menu đó), và khi đó màn hình tổng quan mở thẳng tab Kế hoạch, nhãn của tab này cũng đếm các câu hỏi. Chat của
 orchestrator đã hỏi cũng liệt kê các câu còn mở của chính nó phía trên ô nhập tin nhắn, với đủ nút
 như trong Kế hoạch, để bạn trả lời mà không phải rời chat. Khi agent đó đang mở một hộp thoại, hộp
-câu hỏi tạm ẩn, vì câu trả lời chỉ tới được agent sau khi hộp thoại đóng. Hộp này chỉ hiện câu cũ nhất; nút **Xem
+câu hỏi phải chờ, vì câu trả lời chỉ tới được agent sau khi hộp thoại đóng. Hộp này chỉ hiện câu cũ nhất; nút **Xem
 thêm N câu khác** cạnh tiêu đề mở các câu còn lại, và mũi tên ở đáy hộp cuộn xuống các câu bên dưới.
 Nút **Ẩn tạm** thu hộp lại chỉ còn tiêu đề và số câu, để màn hình điện thoại dành chỗ cho cuộc trò
-chuyện; bấm **Hiện N câu** để mở lại, và hộp cũng tự mở lại khi có câu hỏi mới.
+chuyện; bấm **Hiện N câu hỏi** để mở lại, và hộp cũng tự mở lại khi có câu hỏi mới.
 
 Bạn trả lời ngay trong cuộc trò chuyện, trong tab của một agent, hoặc trong tab Kế hoạch của
-[Tổng quan](/vi/usage/overview/#kế-hoạch). Mục "Chờ bạn" ở đó liệt kê từng câu còn mở, kèm pane đã
+[Tổng quan agent](/vi/usage/overview/#kế-hoạch). Mục "Chờ bạn" ở đó liệt kê từng câu còn mở, kèm pane đã
 hỏi (bấm vào để mở pane đó nếu nó còn chạy), việc liên quan, mỗi lựa chọn một nút, và một ô để bạn tự viết. Termote gõ câu trả lời vào ô
 nhập của orchestrator dưới dạng `Answer to Q3: ...` (hoặc `Answer to Q3 (choice 2): ...`), rồi
 orchestrator đóng câu hỏi bằng `termote agents ask close Q3`. Termote không bao giờ ghi đè chữ bạn
 đang gõ dở trong ô nhập của orchestrator: câu trả lời bị từ chối và câu hỏi vẫn mở cho tới khi bạn
-gửi hoặc xoá phần gõ dở. Nếu orchestrator đã hỏi không còn chạy, PWA báo điều đó: bạn trả lời trong
+gửi hoặc xóa phần gõ dở. Nếu orchestrator đã hỏi không còn chạy, PWA báo điều đó: bạn trả lời trong
 terminal của nó, hoặc bỏ qua câu hỏi.
 
 Câu nào bạn không muốn trả lời thì bỏ qua được, dù orchestrator còn chạy hay đã thoát: bấm **Bỏ
@@ -241,7 +241,7 @@ khỏi danh sách. Termote không gõ gì vào ô nhập của orchestrator; l�
 `termote agents wait --mine` kế tiếp báo cho nó đúng một lần (`Q3 dismissed in the PWA`), và nó
 không hỏi lại câu đó. Câu đã bỏ qua không còn được đếm là đang chờ, cũng không còn chặn việc kết
 thúc một việc. Thiết bị chỉ xem chỉ thấy có bao nhiêu câu đang chờ và ID của chúng, không
-thấy nội dung. Một máy mở qua [Machines](/vi/usage/machines/) hiện câu hỏi của chính nó, và bạn trả
+thấy nội dung. Một máy mở qua [Máy](/vi/usage/machines/) hiện câu hỏi của chính nó, và bạn trả
 lời hay bỏ qua chúng từ trình duyệt; dòng lệnh của một Termote khác thì không.
 
 ```bash
@@ -250,17 +250,17 @@ termote agents ask list
 termote agents ask close Q3 --answer 'Later'
 ```
 
-Chương trình nào bạn chạy cũng gọi được socket cục bộ với pane của orchestrator, giống như nó vốn
-đã gửi được tin nhắn cho orchestrator, nên PWA ghi rõ pane nào đã hỏi từng câu.
+Chương trình nào bạn chạy cũng nêu được pane của orchestrator qua socket cục bộ, giống như nó vốn đã
+gửi được tin nhắn cho orchestrator, nên PWA ghi rõ pane nào đã hỏi từng câu.
 
 ## Ủy quyền cho hộp thoại xin quyền
 
 Hộp thoại xin quyền (chạy lệnh, sửa file) là việc của bạn. Để một việc dài vẫn chạy tiếp khi bạn
 vắng mặt, bạn có thể cấp cho agent của một việc một ủy quyền trên PWA, khi đăng nhập bằng mật khẩu
-hoặc bằng thiết bị đã ghép: chạy các lệnh bắt đầu bằng một tiền tố do bạn gõ (`pnpm test`), hoặc
+hoặc bằng thiết bị đã ghép cặp: chạy các lệnh bắt đầu bằng một tiền tố do bạn gõ (`pnpm test`), hoặc
 sửa file trong worktree của việc khi agent đang làm trong đó, tối đa một ngày. Chỉ bạn mới cấp được ủy quyền: orchestrator,
 dòng lệnh (ở đây hay trên một Termote khác) và server không bật đăng nhập đều không cấp được. Với một máy
-mở qua [Machines](/vi/usage/machines/), hãy cấp ngay tại đây khi đã đăng nhập, như với việc của máy tính
+mở qua [Máy](/vi/usage/machines/), hãy cấp ngay tại đây khi đã đăng nhập, như với việc của máy tính
 này, hoặc trên Termote của chính máy đó khi nó có trang riêng.
 
 Tiền tố lệnh gồm tên chương trình và lệnh bạn cho phép, gõ như khi bạn tự chạy. Termote chỉ nhận
@@ -312,7 +312,7 @@ tùy chọn nào bạn cho phép thì gõ luôn vào tiền tố);
 file nằm trong worktree, không đi qua liên kết nào, và không
 phải file cấu hình agent, file chạy như hook hay được git hook của bạn chạy, hay file chứa bí mật (`.claude/`, `.git`, `.yarn/`, `CLAUDE.md`,
 `package.json`, các file khóa phụ thuộc, pipeline CI, `justfile`, `.env`...). File nằm trong thư mục mà
-`core.hooksPath` của kho trỏ tới cũng được tính là file do git hook chạy. Mọi trường hợp khác đều bị từ chối và quay về
+`core.hooksPath` của repo trỏ tới cũng được tính là file do git hook chạy. Mọi trường hợp khác đều bị từ chối và quay về
 bạn như trước. Mỗi câu trả lời hiện trên thẻ của việc và trong nhật ký kiểm toán của server.
 
 <Aside type="caution">
@@ -328,18 +328,18 @@ cho hộp thoại xin quyền đến từ dòng lệnh đều được ghi vào 
 
 ## Pull request và CI
 
-Agent tự push branch và tự mở pull request; Termote không bao giờ mở, merge hay đóng pull request
+Agent tự push nhánh và tự mở pull request; Termote không bao giờ mở, merge hay đóng pull request
 nào. Khi cài native, server theo dõi pull request của mọi việc chưa xong bằng GitHub CLI bạn đã
 đăng nhập trên máy đó (`gh auth login`; Termote không giữ token nào). Đó là các pull request của
-branch của việc (trên remote `upstream` khi branch được push lên một fork), cộng những pull request
+nhánh của việc (trên remote `upstream` khi nhánh được push lên một fork), cộng những pull request
 gắn theo số bằng `termote agents job set <id> --pr <number>` hoặc từ phần chi tiết của việc. Pull
-request đã đóng từ trước khi tạo việc, và branch mặc định của repo, được bỏ qua.
+request đã đóng từ trước khi tạo việc, và nhánh mặc định của repo, được bỏ qua.
 
 Thẻ của mỗi việc có một chip tô màu theo pull request tệ nhất: check không đạt, check đang chạy, check
 đạt, bản nháp, hoặc đã merge hết. Thiết bị chỉ xem thấy chip và các số pull request, không bao giờ
 thấy tên check. Phần chi tiết của việc liệt kê từng pull request kèm các check không đạt và đường dẫn tới
 nó. Khi còn check đang chạy, server đọc lại sau mỗi 20 giây, bình thường mỗi phút một lần, và đọc
-ngay khi bạn bấm Kiểm tra lại. Bạn nhận một thông báo đẩy khi có check không đạt trên một lần mới, hoặc khi
+ngay khi bạn bấm Kiểm tra lại. Bạn nhận một thông báo đẩy khi lại có check mới không đạt, hoặc khi
 mọi pull request đã merge hay đóng.
 
 **Gửi check không đạt cho agent** dán vào ô nhập của agent một tin ngắn gồm số pull request, tên các check
@@ -411,7 +411,7 @@ là không đóng gì:
   tính), các commit đã có trên remote (nhánh
   đã push hoặc bất kỳ nhánh nào khác của remote đó, nên nhánh chưa có commit riêng vẫn qua) hoặc là
   head của một pull request đã merge, và mọi file `.env` mà git bỏ qua trong đó đều giống từng byte
-  với file cùng đường dẫn trong main checkout của repository.
+  với file cùng đường dẫn trong bản checkout chính của repo.
 
 Khi workspace của worktree còn tab khác, lệnh bị từ chối và nêu tên các tab đó. Termote chỉ đề nghị
 đóng một tab khi mọi pane trong tab là shell đang chờ ở dấu nhắc trống; tab đang chạy chương trình
@@ -429,11 +429,11 @@ chương trình thì việc dọn dừng ở đấy. Đóng một shell đang ch
 của việc trong PWA cũng hiện các tab này: bấm **Xem các tab** để xác nhận ngay ở đó, và việc được dọn
 như orchestrator yêu cầu.
 
-Khi một file `.env` chỉ có trong worktree, hoặc khác với bản trong main checkout, lệnh bị từ chối và
+Khi một file `.env` chỉ có trong worktree, hoặc khác với bản trong checkout chính, lệnh bị từ chối và
 nêu tên các file đó (không bao giờ nêu nội dung). Phần chi tiết của việc trong PWA khi đó hiện danh
 sách: bấm **Xem các file** để xác nhận xóa chúng, và việc được dọn ngay ở đó như orchestrator yêu cầu
 (khi có cả tab đang chờ thì nút là **Xem các tab và file**, một lần xác nhận cho cả hai); **Bỏ qua**
-hủy yêu cầu. Chỉ trình duyệt đã đăng nhập bằng mật khẩu hoặc thiết bị đã ghép mới xác nhận
+hủy yêu cầu. Chỉ trình duyệt đã đăng nhập bằng mật khẩu hoặc thiết bị đã ghép cặp mới xác nhận
 được; lệnh của orchestrator không có cách nào bỏ qua bước kiểm tra này.
 
 Các file git bỏ qua trong worktree (cơ sở dữ liệu cục bộ, `node_modules`, kết quả build) bị xóa theo.
@@ -455,17 +455,17 @@ nào đang chạy cũng không bị dừng, chẳng hạn khi nó đã viết xo
 subagent chạy nền: Esc không dừng được phần chạy nền ấy, nên `stop` báo lại điều này
 (`agent_no_turn`), và nút Dừng cũng không hiện cho agent đó. Sau khi gửi Esc, `stop` theo dõi agent
 vài giây và thoát với mã 8 nếu nó vẫn đang làm. Bạn cũng dừng được agent từ
-[Chat view](/vi/usage/agent-chat/) hoặc từ thẻ của nó trong [Tổng quan](/vi/usage/overview/).
+[view Chat](/vi/usage/agent-chat/) của nó hoặc từ thẻ của nó trong [Tổng quan agent](/vi/usage/overview/).
 
 ## Mở agent
 
 Khi không có `--worktree`, `start` mở một tab mới trong workspace (`--name` đặt tên tab) rồi chạy
 agent ở đó, prompt là tin nhắn đầu tiên của nó.
 `list` hiện thư mục của từng workspace, hoặc `-` khi các pane của nó nằm ở những thư mục khác nhau. Khi tab mới sẽ
-mở ở một thư mục khác thư mục đó (tab tmux mở ở thư mục lúc tạo session), `start` đóng tab và không
+mở ở một thư mục khác thư mục đó (tab tmux mở ở thư mục mà phiên của nó được tạo), `start` đóng tab và không
 chạy gì; lệnh in ra thư mục mà agent được mở.
 
-Với `--worktree <branch mới>`, `start` tạo một git worktree của repo trong workspace trên một branch
+Với `--worktree <branch mới>`, `start` tạo một git worktree của repo trong workspace trên một nhánh
 mới (từ `--base`, nếu không có thì từ commit hiện tại), rồi chạy agent trong pane đầu tiên của một
 workspace mới dành riêng cho nó, nên các agent làm song song không bao giờ dùng chung một checkout.
 Workspace bạn nêu chỉ cho biết repo nào: agent không chạy ở đó, và `--name` đặt tên cho workspace
@@ -478,8 +478,8 @@ khi cài phụ thuộc trong đó; khi repo có file khóa phụ thuộc như `p
 lệnh cần chạy. Chạy lại đúng lệnh đó sau một lần thất
 bại thì lệnh làm tiếp trong worktree đã tạo, cùng với việc của worktree đó: nếu agent của worktree
 vẫn còn chạy ở đó và đang rảnh, nó nhận prompt; nếu agent đang làm hoặc đang chờ hộp thoại, `start`
-nêu pane và việc của nó. Branch đã có mà chưa có worktree thì bị từ chối, để agent không bao giờ sửa vào một branch bạn còn làm dở. Termote không bao
-giờ xóa worktree nó đã tạo: hãy xóa từ menu của workspace (Remove worktree) hoặc bằng git.
+nêu pane và việc của nó. Nhánh đã có mà chưa có worktree thì bị từ chối, để agent không bao giờ làm việc trên một nhánh bạn còn làm dở. Termote không bao
+giờ xóa worktree nó đã tạo: hãy xóa từ menu của workspace (Xóa worktree) hoặc bằng git.
 
 Claude Code, Codex và OpenCode đều nhận prompt ngay khi khởi chạy, nên agent mới có việc để làm
 mà không ai phải gõ gì trong terminal; `-` đọc prompt dài từ stdin. Termote không bao giờ gõ prompt
@@ -487,11 +487,11 @@ vào shell: nó ghi prompt ra một file riêng, và dòng lệnh nó gõ sẽ �
 `$(...)`, dấu nháy ngược và các dòng xuống hàng đến agent đúng như đã viết. Cách này chạy với
 `bash`, `zsh`, `sh` và `fish` trên Linux và macOS; tab có shell là PowerShell, và mọi tab trên
 Windows, sẽ từ chối prompt (`prompt_unsupported_shell`) và không chạy gì. Prompt là tham số dòng
-lệnh của agent, người dùng khác trên cùng máy nhìn thấy được, nên đừng đặt bí mật vào đó.
+lệnh của agent, những user khác trên cùng máy nhìn thấy được, nên đừng đặt bí mật vào đó.
 
 Khi công việc chuyển sang một việc khác, chẳng hạn từ lập plan sang cài đặt hay từ cài đặt sang
 rà soát, orchestrator mặc định đề xuất một agent mới trong tab mới của cùng workspace (hoặc của
-workspace thuộc worktree, trên cùng branch), thành một việc riêng: agent mới bắt đầu với ngữ cảnh
+workspace thuộc worktree, trên cùng nhánh), thành một việc riêng: agent mới bắt đầu với ngữ cảnh
 sạch, và sổ việc giữ mỗi việc một agent. Nó cũng nêu cách còn lại, gửi việc cho agent đang có, vốn
 đã biết những gì đã làm nhưng mang theo toàn bộ ngữ cảnh cũ, và bạn chọn. Chọn cách nào thì trước
 mỗi lần `start` nó cũng cho bạn xem toàn bộ prompt và chờ bạn đồng ý, kể cả khi bạn đã bảo nó giao
@@ -555,7 +555,7 @@ Skill để các quyết định cho bạn:
 - Không bao giờ mở, merge hay đóng pull request, chỉ gửi check không đạt hay review mới cho agent sau khi hỏi bạn, và
   không bao giờ đặt việc là `done` chỉ vì pull request của nó đã merge.
 - Không bao giờ chạy `termote show-password` hay `termote pair`, và không cần mật khẩu: các lệnh
-  tới server qua local socket, thứ chỉ chính user của bạn mở được.
+  tới server qua socket cục bộ, thứ chỉ chính user của bạn mở được.
 - Không bao giờ gõ vào pane bằng lệnh tmux, Herdr hay Zellij: Termote kiểm tra rằng mỗi tin nằm
   đúng trong ô nhập của agent và mỗi câu trả lời khớp với hộp thoại trên màn hình.
 
@@ -566,6 +566,6 @@ Skill để các quyết định cho bạn:
 
 ## Theo dõi trên điện thoại
 
-Mọi tin orchestrator gửi đều hiện trong [Chat view](/vi/usage/agent-chat/) của agent, trong
-[Tổng quan](/vi/usage/overview/) và nhật ký hoạt động, như thể bạn gửi từ Termote. Mở Termote trên
+Mọi tin orchestrator gửi đều hiện trong [view Chat](/vi/usage/agent-chat/) của agent, trong
+[Tổng quan agent](/vi/usage/overview/) và nhật ký hoạt động của nó, như thể bạn gửi từ Termote. Mở Termote trên
 điện thoại, đăng nhập như thường lệ, để theo dõi hoặc can thiệp.
