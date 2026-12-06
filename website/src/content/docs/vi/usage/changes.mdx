@@ -1,6 +1,6 @@
 ---
-title: "View Changes"
-description: "Đọc những gì git báo là đã đổi trong repo của pane ngay trên điện thoại: diff của từng file, commit cuối, stage từng hunk, bình luận review và blame."
+title: "Chế độ xem Thay đổi"
+description: "Đọc những gì git báo là đã thay đổi trong repo của pane ngay trên điện thoại: diff của từng file, commit cuối, stage từng hunk, bình luận review và blame."
 head:
   - tag: title
     content: "Đọc git diff và stage thay đổi từ điện thoại | Termote"
@@ -9,194 +9,197 @@ head:
 import { Image } from "astro:assets";
 import screenshot from "../../../../assets/screenshots/phone-changes.vi.webp";
 
-Khi thư mục của pane nằm trong một repo git, **Changes** liệt kê các file git báo là đã đổi và hiện diff của từng file; với ảnh là bản trước và sau. Bản thân các file của pane nằm ở [Files](/vi/usage/files/).
+Khi thư mục của pane nằm trong một repo git, chế độ xem **Thay đổi** liệt kê các file mà git báo là đã thay đổi và hiện diff của từng file; với ảnh thì là bản trước và bản sau. Còn bản thân các file của pane nằm trong chế độ xem [File](/vi/usage/files/).
 
-<Image src={screenshot} alt="View Changes trên điện thoại: hai file đã đổi và một file chưa theo dõi, mỗi file có nút stage và bỏ thay đổi" width={293} densities={[1, 2]} class="phone-shot" />
+<Image src={screenshot} alt="Chế độ xem Thay đổi trên điện thoại: hai file đã thay đổi và một file chưa theo dõi, mỗi file có nút stage và nút bỏ thay đổi" width={293} densities={[1, 2]} class="phone-shot" />
 
 ## Changes
 
-Danh sách lấy theo `git status`, đọc lại mỗi 5 giây khi view đang mở và tab trình duyệt đang hiện.
-Danh sách chia nhóm:
+Danh sách đi theo `git status` và được đọc lại mỗi 5 giây khi chế độ xem đang mở và tab trình duyệt
+đang hiện. Danh sách chia thành các nhóm:
 
-- **Conflicts**: file còn xung đột khi merge, chưa giải quyết
-- **Staged**: thay đổi đã stage
-- **Changes**: thay đổi trong thư mục làm việc, chưa stage
-- **Untracked**: file mới git chưa theo dõi
+- **Xung đột**: file còn xung đột merge chưa giải quyết
+- **Đã stage**: thay đổi đã được đưa vào index
+- **Thay đổi**: thay đổi trong working tree chưa được stage
+- **Chưa theo dõi**: file mới mà git chưa theo dõi
 
-Mỗi file có một chữ cái: `M` sửa, `A` thêm, `D` xoá, `R` đổi tên (kèm đường dẫn cũ), `C` sao chép,
-`T` đổi loại, `U` xung đột, `?` chưa theo dõi. File vừa có thay đổi đã stage vừa có thay đổi
-chưa stage nằm ở cả hai nhóm, mở từ nhóm nào thì thấy diff của phía đó. File chưa theo dõi mở ra thành
-toàn bộ là dòng thêm. Diff chỉ đọc các byte của file theo UTF-8: với bảng mã khác, các dòng sẽ lỗi
-chữ, còn file chưa theo dõi hay đang xung đột thì hiện như file nhị phân. Bản xem trước (phiên bản
-hiện tại của một file Markdown) thì được giải mã như trong Files.
+Mỗi file có một chữ cái: `M` đã sửa, `A` mới thêm, `D` đã xóa, `R` đổi tên (kèm đường dẫn cũ), `C`
+sao chép, `T` đổi loại, `U` xung đột, `?` chưa theo dõi. File vừa có thay đổi đã stage vừa có thay đổi
+chưa stage nằm ở cả hai nhóm, mở từ nhóm nào thì thấy diff của phía đó. File chưa theo dõi mở ra với
+toàn bộ là dòng thêm. Diff chỉ đọc các byte của file theo UTF-8: file dùng bảng mã khác sẽ có dòng
+hiện ký tự lỗi, còn file chưa theo dõi hay đang xung đột thì hiện như file nhị phân. Bản xem trước của
+nó (phiên bản hiện tại của một file Markdown) thì được giải mã như trong chế độ xem File.
 
-Diff hiện từng hunk với số dòng cũ và mới (trên màn hình điện thoại hẹp chỉ còn một cột), dòng
-thêm nền xanh, dòng xoá nền đỏ, vẫn giữ dấu `+` và `-` để không chỉ dựa vào màu.
+Diff hiện từng hunk kèm số dòng cũ và mới (trên màn hình điện thoại hẹp chỉ còn một cột), dòng thêm
+nền xanh, dòng xóa nền đỏ, vẫn giữ dấu `+` và `-` để màu không phải dấu hiệu duy nhất.
 
-| Hiện                             | Vì sao                                                                       |
-| -------------------------------- | ---------------------------------------------------------------------------- |
-| `Not a git repository`            | Thư mục của pane không nằm trong repo git nào                               |
-| `Binary file changed`             | git báo thay đổi nhị phân; không có dòng nào để hiện                         |
-| `Diff truncated at 1 MiB`         | Diff của file này dài hơn 1 MiB; chỉ hiện phần đầu                          |
-| `Unresolved conflict`             | File đang xung đột được hiện nguyên, đúng như hiện có trong thư mục làm việc |
-| `No longer changed`               | Trong lúc diff đang được đọc, git không còn liệt kê phía này của file        |
-| `git took too long; trying again` | `git status` chạy quá 10 giây (repo rất lớn); view giãn dần các lần đọc lại  |
+| Hiện                                     | Vì sao                                                                         |
+| ---------------------------------------- | ------------------------------------------------------------------------------ |
+| `Không phải git repository`              | Thư mục của pane không nằm trong repo git nào                                  |
+| `File nhị phân đã đổi`                   | git báo một thay đổi nhị phân; không có dòng nào để hiện                       |
+| `Diff bị cắt ở 1 MiB`                    | Diff của file này dài hơn 1 MiB; chỉ hiện phần đầu                             |
+| `Xung đột chưa giải quyết`               | File đang xung đột được hiện nguyên vẹn, đúng như hiện giờ trong working tree  |
+| `Không còn thay đổi`                     | Trong lúc đang đọc, git thôi liệt kê phía này của file                         |
+| `git chạy quá lâu; đang thử lại`         | `git status` chạy quá 10 giây (repo rất lớn); các lần đọc lại được giãn ra     |
 
-Repo con (`submodule`) không được liệt kê, nội dung bên trong cũng không được so sánh.
+Submodule không được liệt kê, và nội dung bên trong cũng không được so sánh.
 
-Diff cũng mở theo tab giống file trong Files (xem
-[Mở nhiều file theo tab](/vi/usage/files/#mở-nhiều-file-theo-tab)), nhưng Changes có dãy tab riêng:
+Diff mở theo tab, giống file trong chế độ xem File (xem
+[Mở nhiều file theo tab](/vi/usage/files/#mở-nhiều-file-theo-tab)), nhưng có dãy tab riêng:
 
-- Mỗi phía của một file là một tab: diff đã stage và diff chưa stage của cùng một file là
-  hai tab, tab phía index có thêm chữ `(staged)`. Tab đầu tiên, **Changes**, hiện danh sách.
-- Bấm một lần là mở ở tab xem trước; bấm đúp (trên danh sách hoặc trên tab) hay bấm **Edit** thì
-  tab được giữ lại. **Edit** mở trình sửa ngay trong tab đó, chuyển sang tab khác rồi quay lại thì
-  trình sửa vẫn còn, kèm phần sửa chưa lưu. Back từ diff về danh sách, tab vẫn mở.
-- Khi git không còn liệt kê một phía (đã commit, đã stage, đã hoàn lại), tab của phía đó
-  đóng lại và app báo `No changes left in <file>`. Tab đang sửa thì vẫn ở lại.
-- Đóng tab, giới hạn 10 tab, danh sách trên điện thoại, gốc đổi và file có thể chứa bí mật đều như
-  trong Files.
-- Bấm chuột phải lên một dòng của danh sách (giữ ngón tay trên điện thoại, Shift+F10 hoặc phím
-  menu) để mở menu của nó: **Open file** để mở trong Files (file đã xoá thì không có), các mục chép
-  và **Insert @path in terminal** như trong Files, rồi **Stage file**, **Unstage file** hoặc **Discard file** cho phía đó.
+- Mỗi phía của một file là một tab: diff đã stage và diff chưa stage của cùng một file là hai tab,
+  tab phía đã stage có thêm chữ `(đã stage)`. Tab đầu tiên, **Thay đổi**, hiện danh sách.
+- Bấm một lần là mở ở tab xem trước; bấm đúp (trên danh sách hoặc trên tab) hay bấm **Sửa** thì tab
+  được giữ lại. **Sửa** mở trình soạn thảo ngay trong tab đó, và khi bạn chuyển tab, trình soạn thảo
+  vẫn còn cùng phần sửa chưa lưu. Back từ diff về danh sách; tab vẫn mở.
+- Khi git không còn liệt kê một phía (đã commit, đã stage, đã hoàn lại), tab của phía đó đóng lại kèm
+  thông báo `<file> không còn thay đổi`. Tab đang sửa thì vẫn ở lại.
+- Đóng tab, giới hạn 10 tab, danh sách tab trên điện thoại, gốc đổi chỗ và file có thể chứa bí mật
+  đều như trong chế độ xem File.
+- Bấm chuột phải lên một dòng của danh sách (chạm giữ trên điện thoại, Shift+F10 hoặc phím menu) để
+  mở menu của dòng: **Mở file** trong chế độ xem File (file đã xóa thì không có), các mục sao chép và
+  **Chèn @path vào terminal** như trong chế độ xem File, rồi **Stage cả file**, **Bỏ stage cả file**
+  hoặc **Bỏ mọi thay đổi của file** cho phía đó.
 
-Khi danh sách có hơn 15 mục, một ô **Filter changes…** hiện phía trên nó. Ô này giữ lại những file
-có đường dẫn chứa chuỗi bạn gõ, không phân biệt hoa thường (với file đổi tên, đường dẫn cũ cũng
-được tính). Nhóm không còn mục nào thì ẩn, số đếm là số sau khi lọc, và khi không còn gì thì hiện
-`No changes match`. Escape xoá ô. Bộ lọc chỉ nằm trong trang: nó được xoá khi bạn rời view hoặc
-khi gốc đổi.
+Khi danh sách có hơn 15 mục, một ô **Lọc thay đổi…** hiện phía trên. Ô này giữ lại những file có
+đường dẫn chứa chuỗi bạn gõ, không phân biệt hoa thường (với file đổi tên, đường dẫn cũ cũng được
+tính). Nhóm không còn mục nào thì bị ẩn, số đếm là số sau khi lọc, và khi không còn gì thì hiện
+`Không có thay đổi nào khớp`. Escape xóa nội dung ô. Bộ lọc chỉ nằm trong trang: nó bị xóa khi bạn
+rời chế độ xem hoặc khi gốc đổi chỗ.
 
 ### File mà một session đã sửa
 
-Ở pane đang chạy Claude Code, Codex hoặc OpenCode, phía trên danh sách có công tắc chọn giữa
-**All changes** và **Changed by this session**. Lựa chọn thứ hai liệt kê các file mà session của
-agent đã sửa qua chính các lệnh gọi công cụ của nó (Edit, MultiEdit, Write và NotebookEdit của
-Claude Code, các thay đổi file của Codex, edit, write và patch của OpenCode), gồm cả những file do
-subagent sửa, mới nhất ở trên. Danh sách của OpenCode lấy từ dịch vụ nền của nó, nên trống khi dịch
-vụ không chạy. Danh sách được đọc lại mỗi 5 giây khi
-đang hiện, và lựa chọn được giữ cho từng pane.
+Ở pane đang chạy Claude Code, Codex hoặc OpenCode, phía trên danh sách có công tắc chọn giữa **Tất cả
+thay đổi** và **Do phiên này sửa**. Lựa chọn thứ hai liệt kê các file mà phiên của agent đã sửa qua
+chính các lệnh gọi công cụ của nó (Edit, MultiEdit, Write và NotebookEdit của Claude Code, các thay
+đổi file của Codex, edit, write và patch của OpenCode), gồm cả các file subagent của nó sửa, mới nhất
+ở trên. Danh sách của OpenCode lấy từ dịch vụ nền của nó, nên sẽ trống khi dịch vụ không chạy. Danh
+sách được đọc lại mỗi 5 giây khi đang hiện, và lựa chọn được giữ riêng cho từng pane.
 
-- Mỗi file hiện trạng thái hiện tại trong git, cùng các chữ cái như danh sách thay đổi, hoặc
-  `no longer changed` khi nó đã được commit hay hoàn lại. Chạm vào file sẽ mở diff của nó (phía
-  chưa stage, hoặc phía đã stage nếu chỉ có phía đó), còn khi git không liệt kê thay đổi nào của
-  file thì mở file trong Files. File mà session đã xoá và git không còn giữ thì hiện `deleted` và
-  không mở được.
-- `×3` cho biết session đã sửa file bao nhiêu lần, `subagent` là chỉ subagent sửa nó, `editing` là
-  một lần sửa còn đang chờ kết quả. Lần sửa thất bại (không tìm thấy đoạn cần thay, hoặc bạn từ
-  chối) thì không được tính.
-- File sửa bằng lệnh shell (`sed -i`, `mv`, một script) không bao giờ có trong danh sách này, và
-  đầu danh sách luôn ghi rõ điều đó; danh sách tất cả thay đổi thì vẫn có. File nằm ngoài gốc của
-  pane, hoặc file Files không bao giờ hiện (`~/.ssh`, thư mục `.git`), bị bỏ ra và chỉ được đếm.
-- Thiết bị chỉ xem chỉ thấy những file git đang theo dõi mà nó được đọc, chỉ có tên, không có số
-  lần hay nhãn, và không thấy gì ngoài một git repository hay trong thư mục home.
+- Mỗi file hiện trạng thái hiện tại của nó trong git, với cùng các chữ cái như danh sách, hoặc
+  `không còn thay đổi` khi đã được commit hay hoàn lại. Chạm vào file sẽ mở diff của nó (phía chưa
+  stage, hoặc phía đã stage nếu chỉ có phía đó), còn khi git không liệt kê thay đổi nào của file thì
+  mở file trong chế độ xem File. File mà phiên đã xóa và git không còn giữ thì hiện `đã xóa` và không
+  mở được.
+- `×3` cho biết phiên đã sửa file bao nhiêu lần, `subagent` là chỉ subagent của nó sửa, `đang sửa` là
+  một lần sửa còn đang chờ kết quả. Lần sửa thất bại (không tìm thấy đoạn văn bản cần thay, hoặc bạn
+  từ chối) thì không được liệt kê.
+- File sửa bằng lệnh shell (`sed -i`, `mv`, một script) không bao giờ có trong danh sách này, và đầu
+  danh sách ghi rõ điều đó; danh sách tất cả thay đổi thì vẫn có. File nằm ngoài gốc của pane, hoặc
+  file mà chế độ xem File không bao giờ hiện (`~/.ssh`, thư mục `.git`), bị bỏ ra và chỉ được đếm.
+- Thiết bị chỉ xem chỉ thấy những file git đang theo dõi mà nó được đọc, chỉ có tên, không có số lần
+  hay nhãn, và không thấy gì khi ở ngoài repo git hay trong thư mục home.
 
-Một session cũ trong [lịch sử phiên](/vi/usage/agent-chat/#tiếp-tục-phiên-cũ) cũng liệt kê các
-file của nó như vậy, dưới mục **Files changed**.
+Một phiên cũ trong [lịch sử phiên](/vi/usage/agent-chat/#tiếp-tục-phiên-cũ) cũng liệt kê các file của
+nó theo cách này, dưới mục **File đã sửa**.
 
 ### Commit cuối
 
-Khi không còn gì để liệt kê, Changes báo `No changes since the last commit` kèm nút
-**Show last commit**. Nút này mở commit mà `HEAD` đang trỏ tới, chỉ để xem: message, hash rút
-gọn, tác giả, thời điểm và các file commit đó đã đổi, mỗi file mang chữ cái giống trong danh sách.
-Chạm vào một file để xem diff của nó; Back quay về commit, rồi về Changes.
+Khi không còn gì để liệt kê, chế độ xem Thay đổi báo `Không có thay đổi nào từ commit cuối` kèm nút
+**Xem commit cuối**. Nút này mở commit mà `HEAD` đang trỏ tới, chỉ để xem: message, hash rút gọn, tác
+giả, thời điểm và các file commit đó đã đổi, mỗi file mang chữ cái giống trong danh sách. Chạm vào
+một file để xem diff của nó; Back quay về commit, rồi về danh sách thay đổi.
 
-- Với commit merge, view hiện những gì nó đưa vào nhánh, tức là diff so với commit cha đầu tiên.
-- File có thể chứa bí mật được hỏi trước, giống trong danh sách; thiết bị chỉ xem không bao giờ hiện
+- Với commit merge, chế độ xem hiện những gì commit đó đưa vào nhánh: diff so với commit cha đầu tiên.
+- File có thể chứa bí mật được hỏi trước, như trong danh sách; thiết bị chỉ xem không bao giờ hiện
   file đó.
-- Nếu có commit mới trong lúc diff đang mở, view đọc lại `HEAD` và hiện commit mới.
-- Repo chưa có commit nào thì hiện `No commits yet`.
+- Nếu có commit mới trong lúc một diff đang được mở, chế độ xem đọc lại `HEAD` và hiện commit mới.
+- Repo chưa có commit nào thì hiện `Chưa có commit nào`.
 
-View chỉ hiện commit cuối, không có lịch sử để lùi lại các commit trước.
+Chỉ commit cuối được hiện: không có lịch sử để lùi về các commit trước.
 
 <a id="đưa-vào-index-bỏ-khỏi-index-và-bỏ-thay-đổi"></a>
 
 ### Stage, bỏ stage và bỏ thay đổi
 
-Mỗi dòng của danh sách có nút **Stage**, **Unstage** hoặc **Discard**, và đầu một diff đang mở
-cũng có các nút đó. Trong diff, mỗi hunk có nút riêng, nên có thể stage một hunk hoặc vứt
-riêng nó đi.
+Mỗi dòng của danh sách có nút **Stage**, **Bỏ stage** hoặc **Bỏ thay đổi**, và đầu một diff đang mở
+cũng có các nút đó. Trong diff, mỗi hunk có nút riêng, nên bạn đưa được riêng một hunk vào index hoặc
+bỏ riêng một hunk.
 
-- **Stage** đưa file (hoặc hunk) vào index, **Unstage** lấy nó ra lại. Chỉ index thay đổi; file
-  trong thư mục làm việc không bị động tới.
-- **Discard** bỏ thay đổi trong thư mục làm việc, đưa file về đúng như index đang giữ. Một hộp
-  thoại hỏi trước và hiện đường dẫn. File đã xoá được tạo lại, file chưa theo dõi thì bị xoá.
-- Discard không phải là mất hẳn. Phần bị thay thế được giữ trong thùng rác của Termote (thời gian
-  giữ xem ở [Xoá file](/vi/usage/file-editing/#xoá-file)), và toast có nút **Undo** đặt nó về. Undo chỉ chạy khi file
-  vẫn đúng như lúc discard để lại: nếu từ đó có thứ gì (thường là agent) sửa nó, không có gì bị
-  ghi đè.
-- File chưa theo dõi bị discard theo đường của việc xoá: nếu nó nằm trên hệ thống file khác với
-  thùng rác, Termote hỏi lần thứ hai trước khi xoá hẳn.
+- **Stage** đưa file (hoặc hunk) vào index, **Bỏ stage** lấy nó ra lại. Chỉ index thay đổi; file
+  trong working tree không bao giờ bị động tới.
+- **Bỏ thay đổi** bỏ thay đổi trong working tree, đưa file về đúng như index đang giữ. Một hộp thoại
+  hỏi trước và hiện đường dẫn. File đã xóa được tạo lại, còn file chưa theo dõi thì bị xóa.
+- Bỏ thay đổi không phải là mất hẳn. Phần bị thay thế được giữ trong thùng rác của Termote (giữ bao
+  lâu thì xem [Xoá file](/vi/usage/file-editing/#xoá-file)), và toast có nút **Hoàn tác** để đặt nó
+  về. Hoàn tác chỉ có tác dụng khi file vẫn đúng như lúc bỏ thay đổi để lại: nếu từ đó có thứ gì
+  (thường là agent) sửa nó, không có gì bị ghi đè.
+- Bỏ thay đổi của file chưa theo dõi nghĩa là xóa file: nếu file nằm trên hệ thống file khác với
+  thùng rác, Termote hỏi lần thứ hai trước khi xóa vĩnh viễn.
 
 Một số thay đổi chỉ áp dụng được cho cả file, hoặc không áp dụng được:
 
-- Chỉ khi thay đổi nằm ngay trong file thường, không đổi tên, không sao chép, không đổi quyền
-  hay chế độ file và không phải nhị phân thì mới áp dụng riêng được từng hunk. File đổi tên chỉ được dùng
-  **Stage** và **Unstage** cho cả file (đường dẫn cũ và mới cùng lúc).
-- File đang xung đột merge không dùng được **Stage**, **Unstage** hay **Discard** ở đây; link
-  tượng trưng và repo con thì không dùng được **Discard**. Hãy dùng terminal.
-- File đi qua một filter của git (như Git LFS) cũng không đổi được ở đây: filter đang tắt, nên
-  stage file đó sẽ lưu nhầm nội dung.
-- File đã sửa hoặc đã xóa mà lớn hơn 1 MiB thì không dùng được **Discard** ở đây. File chưa
-  theo dõi thì vẫn được, vì nó bị xóa vào thùng rác.
-- Khi file đã đổi sau lúc đọc diff (hunk đã mất hoặc đã dời chỗ), app từ chối và danh sách được
-  đọc lại. Khi lệnh git khác đang giữ khoá index của repo, hãy thử lại sau giây lát.
-- File có thể chứa bí mật được hỏi xác nhận trước, giống như với diff của nó.
-- Phiên chỉ xem không đổi được gì.
+- Chỉ khi thay đổi nằm ngay trong một file thường, không đổi tên, không sao chép, không đổi chế độ
+  file và không phải nhị phân, thì mới áp dụng riêng được từng hunk. File đổi tên được stage và bỏ
+  stage cả file (đường dẫn cũ và mới cùng lúc).
+- File đang xung đột merge không stage, bỏ stage hay bỏ thay đổi được ở đây; symbolic link và
+  submodule thì không bỏ thay đổi được. Hãy dùng terminal.
+- File đi qua một filter của git (như Git LFS) cũng không đổi được ở đây: các filter đang tắt, nên
+  stage file đó sẽ lưu sai nội dung.
+- File đã sửa hoặc đã xóa mà lớn hơn 1 MiB thì không bỏ thay đổi được ở đây (file chưa theo dõi thì
+  được: nó bị xóa vào thùng rác).
+- Khi file đã đổi sau lúc đọc diff (một hunk đã mất hoặc đã dời chỗ), Termote từ chối và danh sách
+  được đọc lại. Khi một lệnh git khác đang giữ khóa index của repo, hãy thử lại sau giây lát.
+- File có thể chứa bí mật thì phải xác nhận trước, như với diff của nó.
+- Phiên chỉ xem không thay đổi được gì.
 
 ### Bình luận review
 
-Thay vì gõ lại tên file và số dòng vào Chat, bạn bình luận ngay trên các dòng rồi gửi cả bản review
-cho agent trong một lần.
+Thay vì gõ tên file và số dòng vào Chat, bạn bình luận ngay trên các dòng rồi gửi cả bản review cho
+agent trong một lần.
 
-- **Chọn dòng**: bấm số dòng trong diff, hoặc trong file đang mở ở Files. Giữ Shift rồi bấm số khác
-  để kéo dài khoảng; trên màn cảm ứng thì chạm số thứ hai. Chạm lại dòng duy nhất đang chọn thì bỏ
-  chọn. Một khoảng chỉ nằm trong một hunk của diff. Trong trình soạn thảo, hãy chọn các dòng (hoặc
-  đặt con trỏ trên một dòng) rồi bấm **Comment on lines** ở đầu khung.
-- **Bình luận**: bấm **Comment** bên dưới mã, viết bình luận rồi bấm **Add** (Ctrl/Cmd+Enter, hoặc chỉ Enter nếu đã chọn trong **Cài đặt → Bàn phím**). Dòng
-  đã có bình luận được đánh dấu cạnh số dòng.
-- **Review**: nút **Review** ở đầu khung cho biết có bao nhiêu bình luận đang chờ. Bảng của nó liệt
-  kê chúng theo file, mỗi bình luận kèm các dòng và nơi đọc ra chúng (`unstaged diff`, `staged diff`,
-  `file`, hoặc `file (unsaved edits)` khi lấy từ trình soạn thảo còn thay đổi chưa lưu). Bấm vào một
-  bình luận để mở diff hoặc file của nó tại dòng đó, hoặc sửa, xoá nó. **Clear** xoá hết.
+- **Chọn dòng**: bấm số dòng trong diff, hoặc trong file đang mở ở chế độ xem File. Giữ Shift rồi bấm
+  số khác để mở rộng khoảng; trên màn hình cảm ứng thì chạm số thứ hai. Chạm lại dòng duy nhất đang
+  chọn thì bỏ chọn. Một khoảng chỉ nằm trong một hunk của diff. Trong trình soạn thảo, chọn các dòng
+  (hoặc đặt con trỏ trên một dòng) rồi bấm **Bình luận dòng** trên header.
+- **Bình luận**: bấm **Bình luận** bên dưới đoạn code, viết bình luận rồi bấm **Thêm**
+  (Ctrl/Cmd+Enter, hoặc chỉ Enter nếu **Cài đặt → Bàn phím** đặt như vậy). Dòng đã có bình luận được
+  đánh dấu cạnh số dòng.
+- **Review**: nút **Review** trên header cho biết có bao nhiêu bình luận đang chờ. Nút này liệt kê
+  chúng theo file, mỗi bình luận kèm các dòng và nơi các dòng được đọc ra (`diff chưa stage`,
+  `diff đã stage`, `file`, hoặc `file (có thay đổi chưa lưu)` khi lấy từ trình soạn thảo còn thay đổi
+  chưa lưu). Bấm vào một bình luận để mở diff hoặc file của nó tại dòng đó, hoặc để sửa hay xóa bình
+  luận. **Xóa hết** xóa toàn bộ.
 - **Gửi**: bản review đi thành một tin nhắn, mỗi bình luận nằm dưới file và các dòng của nó, các dòng
-  được trích đúng như lúc bạn bình luận. Pane đang chạy Claude Code hoặc Codex thì tin đi tới agent
-  đó. Nếu không, hãy chọn một pane đang chạy agent; Termote nhớ lựa chọn này cho các tab của nhóm, và
-  đây cũng là lựa chọn mà [Gửi cho agent](/vi/usage/tasks/#gửi-cho-agent) của Tasks dùng.
+  được trích đúng như lúc bạn bình luận. Pane đang chạy Claude Code hoặc Codex thì tin nhắn đi tới
+  agent đó. Nếu không, hãy chọn một pane đang chạy agent; Termote nhớ lựa chọn này cho các tab của
+  group đó, và đây cũng chính là lựa chọn mà [Gửi cho agent](/vi/usage/tasks/#gửi-cho-agent) của Task
+  dùng.
 
-Chỉ khi agent đã nhận tin (hoặc xếp vào hàng đợi lúc đang bận) thì các bình luận mới bị xoá. Server
-từ chối thì tất cả vẫn còn. Bình luận thêm vào trong lúc đang gửi cũng được giữ lại.
+Các bình luận chỉ bị xóa khi agent đã nhận tin nhắn (hoặc xếp vào hàng đợi lúc đang bận). Nếu việc
+gửi bị từ chối, tất cả vẫn còn. Bình luận thêm vào trong lúc đang gửi cũng được giữ lại.
 
-| Hiện                                 | Lý do                                                                     |
-| ------------------------------------ | ------------------------------------------------------------------------- |
-| `No pane runs Claude Code or Codex`  | Không agent nào nhận được bản review; hãy chạy một agent trong pane trước |
-| `Too long for one message: …`        | Bản review dài quá 16 KiB; hãy xoá hoặc rút gọn bình luận, không có gì bị cắt |
-| `Review is full (50 comments)`       | Mỗi pane giữ tối đa 50 bình luận                                         |
-| `The pane is in another folder now`  | Bình luận được viết dưới thư mục gốc khác với thư mục hiện tại của pane   |
+| Hiện                                              | Vì sao                                                                         |
+| ------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `Không pane nào đang chạy Claude Code hay Codex`  | Không agent nào nhận được bản review; hãy chạy một agent trong pane trước      |
+| `Quá dài để gửi một lần: …`                       | Bản review dài quá 16 KiB; hãy xóa hoặc rút gọn bình luận, không có gì bị cắt  |
+| `Review is full (50 comments)`                    | Bản review của một pane giữ tối đa 50 bình luận                                |
+| `Pane đã chuyển sang thư mục khác`                | Bình luận được viết dưới một thư mục gốc khác với thư mục hiện tại của pane    |
 
 Mỗi bình luận dài tối đa 4 KiB và trích tối đa 60 dòng (số dòng còn lại được đếm). Ký tự làm đổi hoặc
-che chữ mà không hiện ra được viết thành dạng `⟨U+200B⟩`, giống như Tasks.
+che chữ mà không hiện ra được viết thành dạng `⟨U+200B⟩`, như với Task.
 
-Bản review chỉ nằm trong tab trình duyệt này (như tin nhắn Chat chưa gửi): reload hay đổi tab vẫn còn,
-đóng tab trình duyệt hoặc đăng xuất thì mất. Cửa sổ riêng (**Open in new window**) và thiết bị chỉ
-xem không có bình luận review. File có thể chứa bí mật vẫn bình luận được sau khi đã cho hiện, nhưng
-các dòng của nó không bao giờ được trích, kể cả trong tin nhắn lẫn trong những gì tab giữ lại: chỉ
-có tên file và số dòng được gửi đi.
+Bản review chỉ nằm trong tab trình duyệt này (như một tin nhắn Chat chưa gửi): tải lại trang hay
+chuyển tab thì vẫn còn, đóng tab trình duyệt hoặc đăng xuất thì mất. Cửa sổ riêng (**Mở trong cửa sổ
+mới**) và thiết bị chỉ xem không có bình luận review. File có thể chứa bí mật vẫn bình luận được sau
+khi đã hiện nội dung, nhưng các dòng của nó không bao giờ được trích, cả trong tin nhắn lẫn trong
+những gì tab giữ lại: chỉ có tên file và số dòng được gửi đi.
 
 ## Blame
 
-Với file nằm trong repository git, nút **Blame** trên thanh tiêu đề của trình xem (trên điện thoại
-thì nằm trong menu **More actions**) thêm một cột trước số dòng. Cột này cho biết ai sửa từng dòng
-gần nhất và cách đây bao lâu; mỗi nhóm dòng liền nhau thuộc cùng một commit chỉ ghi một lần. Dòng
-chưa commit hiện `Not committed`. Chạm vào tên để xem tóm tắt, tác giả, thời điểm và hash rút gọn
-của commit, kèm nút **Copy hash**; nhấn Escape hoặc chạm ra chỗ khác để đóng. Chạm **Blame** lần
-nữa để ẩn cột. Cột vẫn bật khi bạn mở file khác, cho tới khi tải lại Termote.
+Với file nằm trong repo git, nút **Blame** trên header của trình xem (trên điện thoại thì nằm trong
+menu **Thao tác khác**) thêm một cột trước số dòng: ai sửa từng dòng gần nhất và cách đây bao lâu,
+mỗi nhóm dòng liền nhau thuộc cùng một commit chỉ ghi một lần. Dòng chưa commit hiện `Chưa commit`.
+Chạm vào tên để xem tóm tắt, tác giả, thời điểm và hash rút gọn của commit, kèm nút **Sao chép
+hash**; nhấn Escape hoặc chạm ra chỗ khác để đóng. Chạm **Blame** lần nữa để ẩn cột. Cột vẫn bật khi
+bạn mở file khác, cho tới khi tải lại Termote.
 
-- Blame lần theo các commit tới được từ `HEAD`. File chưa có trong commit gần nhất thì chưa có gì
-  để blame, và trình xem báo điều đó.
-- Nút chỉ có khi xem chữ ở chế độ đọc: không có lúc đang sửa, cũng không có ở chế độ xem trước
+- Blame lần theo các commit tới được từ `HEAD`. File chưa có trong commit gần nhất thì chưa có gì để
+  blame, và trình xem báo điều đó.
+- Nút chỉ có khi xem văn bản ở chế độ đọc: không có lúc đang sửa, cũng không có ở bản xem trước
   Markdown, dạng bảng hay ảnh.
 - File lớn hơn 1 MiB không được blame.
-- Nếu file trên máy chủ đã đổi kể từ lúc mở, trình xem đọc lại file trước, để mỗi tên đứng đúng
-  cạnh dòng mà nó nói tới.
-- Nếu git đếm số dòng của file khác với trình xem (file UTF-16), cột bị ẩn và có một dòng ghi chú.
+- Nếu file trên máy host đã đổi kể từ lúc mở, trình xem đọc lại file trước, để mỗi tên đứng đúng cạnh
+  dòng mà nó nói tới.
+- Nếu git đếm số dòng của file khác với trình xem (file UTF-16), cột bị ẩn kèm một dòng ghi chú.
 - Thiết bị chỉ xem cũng thấy blame, với những file nó được đọc.
