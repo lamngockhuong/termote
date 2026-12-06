@@ -8,7 +8,7 @@ head:
 
 import { Aside } from "@astrojs/starlight/components";
 
-View **Tác vụ** của một pane liệt kê những gì thư mục của pane có thể chạy: các script trong
+Chế độ xem Task (nút **Tác vụ**) của một pane liệt kê những gì thư mục của pane có thể chạy: các script trong
 `package.json`, các target trong Makefile, task của các công cụ build và trình chạy task khác (Gradle,
 Maven, PDM, Hatch, Poe the Poet, Cargo, Go, just, Task, Composer, Deno) và các task bạn tự lưu. **Chạy**
 khởi động một task trong tab riêng, ngay tại thư mục của pane. Khi một lần chạy thất bại, **Gửi cho agent**
@@ -134,10 +134,10 @@ ngắn cho biết sao chép được hay không.
 
 ## Task của riêng bạn
 
-Nút **+** cạnh **Tác vụ của tôi** trong view Tác vụ, hoặc **Cài đặt > Tác vụ**, giữ những lệnh bạn hay
+Nút **+** cạnh **Tác vụ của tôi** trong chế độ xem Task, hoặc **Cài đặt > Tác vụ**, giữ những lệnh bạn hay
 chạy: một tên (tối đa 64 ký tự, không được trùng tên khác kể cả khi chỉ khác chữ hoa chữ thường) và một lệnh
 trên một dòng (tối đa 4 KB, không có ký tự điều khiển hay ký tự ẩn). Chúng được lưu trên server, dùng chung
-cho mọi thiết bị đăng nhập vào server đó, và có mặt trong view Tác vụ của mọi pane, dù pane nằm trong repo
+cho mọi thiết bị đăng nhập vào server đó, và có mặt trong chế độ xem Task của mọi pane, dù pane nằm trong repo
 nào: task chạy ở thư mục của pane mà bạn chạy nó từ đó. Lệnh chạy trong shell của tab task đúng như bạn
 viết, nên `&&`, pipe và dấu `&` ở cuối hoạt động như khi gõ ở shell đó.
 
@@ -146,10 +146,10 @@ Cũng trong nhóm cài đặt này, bạn chỉnh số dòng của tab task đư
 
 ## Ai dùng được Tasks
 
-Task chạy lệnh, nên chỉ thiết bị có toàn quyền mới có view Tác vụ và nhóm Tác vụ trong Cài đặt.
+Task chạy lệnh, nên chỉ thiết bị có toàn quyền mới có chế độ xem Task và nhóm Tác vụ trong Cài đặt.
 [Thiết bị chỉ xem](/vi/usage/devices/) không thấy cả hai. Task cần một backend báo được thư mục của pane:
 tmux, Herdr hoặc Zellij, không phải psmux trên Windows. Không dùng task? Hãy tắt **Hiện Tác vụ** trong
-Cài đặt > Tác vụ để ẩn view này trên thiết bị đó.
+Cài đặt > Tác vụ để ẩn chế độ xem này trên thiết bị đó.
 
 Các task bạn lưu nằm trong thư mục trạng thái của server, cạnh [mẫu prompt](/vi/usage/prompt-templates/):
 `~/.local/state/termote/tasks/tasks.json` trên Linux và macOS (trong `$XDG_STATE_HOME` nếu biến này được
