@@ -3,8 +3,8 @@
 // file or environment access here: astro.config.mjs reads the version and
 // the deploy's release list and passes the result to the page.
 //
-// A release can ship without some of these files (release.yml drops a whole
-// group: the 6 portable ones, or the 8 installers), so each file comes from
+// A release can ship without some of these files (release.yml ships the 8
+// installers only with the 6 portable ones: 0, 6 or 14), so each file comes from
 // the newest stable release that has it, never newer than the site's own
 // version; a file no such release has is null, and the page sends the reader
 // to the Desktop App page instead.

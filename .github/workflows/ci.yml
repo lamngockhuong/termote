@@ -63,6 +63,9 @@ jobs:
               - 'server/**'
               # The demo's policy, which a Go test keeps equal to the server's
               - 'pwa/demo-csp.json'
+              # The download page's release key, which a Go test keeps equal
+              # to install.sh's
+              - 'website/src/download-commands.mjs'
             scripts:
               - *ci
               - 'scripts/**'

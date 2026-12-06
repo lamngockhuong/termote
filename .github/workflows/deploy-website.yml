@@ -84,6 +84,8 @@ jobs:
           echo "Deploying $TAG"
 
           releases=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=30")
+          jq -e --arg t "$TAG" 'any(.[]; .tag_name == $t)' <<<"$releases" >/dev/null ||
+            { echo "::error::$TAG is not among the latest 30 releases; cannot read its desktop files"; exit 1; }
           desktop=$(jq -c --arg v "${TAG#v}" '
             def files: ["darwin-arm64.dmg", "darwin-amd64.dmg", "windows-amd64-setup.exe", "windows-arm64-setup.exe",
               "linux-amd64.deb", "linux-arm64.deb", "linux-amd64.rpm", "linux-arm64.rpm",
@@ -99,7 +101,8 @@ jobs:
             | . as $list
             | ([$list[] | select(.version == $v) | .files[]] | sort) as $own
             | if ($own | length) == 0 or $own == (files[8:] | sort) or $own == (files | sort) then $list
-              else error("\(env.TAG) has \($own | length) desktop files, not 0, 6 or 14") end' <<<"$releases")
+              else error("\(env.TAG) has \($own | length) desktop files, not 0, 6 or 14") end' <<<"$releases") ||
+            { echo "::error::cannot read the desktop files of $TAG (see the jq error above)"; exit 1; }
           own=$(jq --arg v "${TAG#v}" '[.[] | select(.version == $v) | .files[]] | length' <<<"$desktop")
           older=$(jq --arg v "${TAG#v}" '[.[] | select(.version == $v) | .files[]] as $own
             | [.[] | select(.version != $v) | .files[] | select(. as $f | $own | index($f) | not)] | unique | length' <<<"$desktop")

@@ -765,7 +765,10 @@ function problems(rel, raw, sources) {
       href = to;
     }
     if (!href.startsWith(SITE)) out.push(`refresh to ${to}`);
-    else if (badPointer(new URL(href), href, to)) out.push(`refresh to an install link ${to}`);
+    else {
+      const bad = badPointer(new URL(href), href, to);
+      if (bad) out.push(`refresh to an ${bad}`);
+    }
   }
   for (const link of view.links) {
     let url;

@@ -112,8 +112,8 @@ Part of the [security invariants](README.md): Homebrew, release integrity, the w
   The download page's desktop app links are read in the `build` job's first step (`Check the tag`), the only
   one that holds `GH_TOKEN`, before the checkout and any dependency: `gh api releases?per_page=30`, kept to
   published stable releases from 1.0 to the tag, each asset name only compared with `release.yml`'s 14 exact
-  names for that release's version, never passed on; the tag's own release must have none, the 6 portable
-  files or all 14, and a `gh` or `jq` error fails the step (`set -euo pipefail`). The `Build` step gets only
+  names for that release's version, never passed on; the tag's own release must be in that list and have none,
+  the 6 portable files or all 14, and a `gh` or `jq` error fails the step (`set -euo pipefail`). The `Build` step gets only
   that list of `{ version, files }` (`TERMOTE_DESKTOP_RELEASES`, no token); `astro.config.mjs` makes the links
   with `website/src/desktop-release.mjs`, which takes each file from the newest release that has it, never
   newer than the site's version, ignores a name it does not make, and fails the build on any other shape.
