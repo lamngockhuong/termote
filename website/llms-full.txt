@@ -642,35 +642,35 @@ It needs the [native server](/installation/native/) on the same computer (or, on
 
 [Section titled “Download”](#download)
 
-Each release lists the app among its files, one per system:
+Each release lists the app among its files: an installer per system, and a portable file, which is also the one the app updates itself from:
 
-| System  | File                                                                                       |
-| ------- | ------------------------------------------------------------------------------------------ |
-| Linux   | `termote-desktop-<version>-linux-amd64.AppImage` (or `arm64`)                              |
-| macOS   | `termote-desktop-<version>-darwin-arm64.zip` (Apple silicon) or `darwin-amd64.zip` (Intel) |
-| Windows | `termote-desktop-<version>-windows-amd64.zip` (or `arm64`)                                 |
+| System  | Installer (recommended)                                                                    | Portable                                         |
+| ------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------ |
+| Linux   | `termote-desktop-<version>-linux-amd64.deb` or `.rpm` (or `arm64`)                         | `termote-desktop-<version>-linux-amd64.AppImage` |
+| macOS   | `termote-desktop-<version>-darwin-arm64.dmg` (Apple silicon) or `darwin-amd64.dmg` (Intel) | `termote-desktop-<version>-darwin-arm64.zip`     |
+| Windows | `termote-desktop-<version>-windows-amd64-setup.exe` (or `arm64`)                           | `termote-desktop-<version>-windows-amd64.zip`    |
 
-Download it from the [releases page](https://github.com/lamngockhuong/termote/releases). The installers and `termote update` never install the app. Once it runs, the app can update itself together with the server (see [Updating Termote](#updating-termote)); where it cannot, download the new one from the same page.
+Download it from the [releases page](https://github.com/lamngockhuong/termote/releases). Termote’s own installers and `termote update` never install the app. Once it runs, the app can update itself together with the server (see [Updating Termote](#updating-termote)); where it cannot, download the new one from the same page.
 
 Each file has a `.sha256` beside it, and is listed in the release’s signed `checksums.txt`. Check it before opening it:
 
 * Linux
 
   ```bash
-  sha256sum -c termote-desktop-<version>-linux-amd64.AppImage.sha256
+  sha256sum -c termote-desktop-<version>-linux-amd64.deb.sha256        # or .rpm, .AppImage
   ```
 
 * macOS
 
   ```bash
-  shasum -a 256 -c termote-desktop-<version>-darwin-arm64.zip.sha256
+  shasum -a 256 -c termote-desktop-<version>-darwin-arm64.dmg.sha256   # or .zip
   ```
 
 * Windows
 
   ```powershell
-  (Get-FileHash termote-desktop-<version>-windows-amd64.zip -Algorithm SHA256).Hash.ToLower()
-  Get-Content termote-desktop-<version>-windows-amd64.zip.sha256   # the same hash
+  (Get-FileHash termote-desktop-<version>-windows-amd64-setup.exe -Algorithm SHA256).Hash.ToLower()
+  Get-Content termote-desktop-<version>-windows-amd64-setup.exe.sha256   # the same hash (or the .zip's)
   ```
 
 ## First launch
@@ -683,7 +683,16 @@ The app is not signed with an Apple or Microsoft certificate yet, so macOS and W
 
 * Linux
 
-  The AppImage uses GTK 4 and WebKitGTK 6.0 from your system (Ubuntu 24.04 and later, Debian 13, Fedora 40 and later):
+  The app uses GTK 4 and WebKitGTK 6.0 from your system (Ubuntu 24.04 and later, Debian 13, a supported Fedora; CI tests Fedora 45). The package brings them, and puts Termote in your applications menu:
+
+  ```bash
+  # Debian, Ubuntu
+  sudo apt install ./termote-desktop-<version>-linux-amd64.deb
+  # Fedora
+  sudo dnf install ./termote-desktop-<version>-linux-amd64.rpm
+  ```
+
+  The AppImage needs them installed first:
 
   ```bash
   # Debian, Ubuntu
@@ -700,7 +709,7 @@ The app is not signed with an Apple or Microsoft certificate yet, so macOS and W
 
 * macOS
 
-  Unzip it and move **Termote.app** to Applications. macOS 12 or later.
+  Open the DMG and drag **Termote** onto the **Applications** link beside it (or unzip the zip and move **Termote.app** there). macOS 12 or later. Only an administrator can write `/Applications`: on a standard account, put it in `Applications` inside your home folder (`~/Applications`) instead, so the app can update itself. Do not run it from the DMG’s window: there it cannot update itself and says so.
 
   1. Open Termote. macOS says it cannot verify that the app is free of malware; click **Done**.
   2. Open **System Settings → Privacy & Security**, scroll to Security, and click **Open Anyway** next to the line about Termote.
@@ -712,10 +721,12 @@ The app is not signed with an Apple or Microsoft certificate yet, so macOS and W
 
 * Windows
 
-  Unzip it anywhere (for example `%LOCALAPPDATA%\Programs\Termote`) and open `termote-desktop.exe`. It uses WebView2, part of Windows 10 and 11.
+  Run the setup. It installs for your account only, without asking for administrator rights, into `%LOCALAPPDATA%\Programs\Termote`, and adds Termote to the Start menu (a Desktop shortcut if you tick it) and to **Settings → Apps → Installed apps**. 64-bit Windows only: the `arm64` setup is for Windows on Arm, which also runs the `amd64` one. The setup speaks English or Vietnamese, following Windows. Or unzip the zip anywhere you can write and open `termote-desktop.exe` (portable). It uses WebView2, part of Windows 10 and 11.
 
   1. SmartScreen shows `Windows protected your PC`. Click **More info**.
   2. Click `Run anyway`. Later launches open without asking.
+
+  The setup and its uninstaller refuse while any copy of the app runs: quit it from its tray icon first.
 
 ## Sign in
 
@@ -840,13 +851,21 @@ The app downloads its new version from the release, checks the signature of `che
 
 It updates itself where it can replace its own file:
 
-* **Linux**: the AppImage, run as one (not extracted, not a distribution’s package).
-* **Windows**: `termote-desktop.exe` under that name, in a folder you can write (not Program Files), and with Smart App Control off.
-* **macOS**: `Termote.app` in a folder you can write (such as Applications), opened from there. A copy macOS runs from where it was downloaded (App Translocation) says to move it to Applications first. The new version opens without a new Gatekeeper prompt.
+* **Linux**: the AppImage, run as one (not extracted). A `.deb` or `.rpm` install does not update itself: Settings says so, and you install the new package the way you installed the first one (`sudo apt install ./<new>.deb`, `sudo dnf install ./<new>.rpm`).
+* **Windows**: the installed app, and `termote-desktop.exe` from the zip under that name, in a folder you can write (not Program Files), with Smart App Control off. **Installed apps** then shows the new version too. Running a newer setup over the installed app also updates it, and keeps your Desktop shortcut choice.
+* **macOS**: `Termote.app` in a folder you can write (Applications as an administrator, `~/Applications` on a standard account), opened from there. A copy run from the DMG’s window, or one macOS runs from where it was downloaded (App Translocation), says to move it to Applications first. The new version opens without a new Gatekeeper prompt.
 
 Elsewhere Settings names the version to download. If the computer stops in the middle of an update, rename the copy left beside the app back to its name: `termote-desktop.exe.old` to `termote-desktop.exe`, or `<name>.AppImage.old` to `<name>.AppImage`, or `Termote.app.old` to `Termote.app`.
 
 The terminal backend’s update is the server’s own as well: **Terminal backend** in the same group runs it in a new tab where a tab can run tasks, and otherwise shows its command; the app adds no updater of its own for it.
+
+### Removing the app
+
+[Section titled “Removing the app”](#removing-the-app)
+
+* **Windows**: **Settings → Apps → Installed apps → Termote → Uninstall** (or the zip’s folder, deleted). The uninstaller removes the app, its shortcuts and what its updates left beside it. It keeps your settings and sign-ins (`%LOCALAPPDATA%\termote-desktop` and WebView2’s `%AppData%\termote-desktop.exe`) unless you tick the box to delete them; they are shared with any portable copy of the app on this computer. The Termote server and its `%LOCALAPPDATA%\termote` are never touched.
+* **macOS**: drag `Termote.app` to the Trash.
+* **Linux**: `sudo apt remove termote-desktop` or `sudo dnf remove termote-desktop`, or delete the AppImage.
 
 ## WSL target (Windows)
 
