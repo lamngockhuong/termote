@@ -202,6 +202,31 @@ func TestPackageName(t *testing.T) {
 	}
 }
 
+// The installers are built from the self-update packages and never taken
+// for one: their names differ from every name self-update downloads.
+func TestInstallerNames(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join("..", "..", "..", "scripts", "package-desktop-installer.sh"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range []string{`name="termote-desktop-$VERSION-$GOOS_T-$GOARCH_T"`, `dmg="$name.dmg"`,
+		`setup="$name-setup.exe"`, `emit "$name.deb"`, `emit "$name.rpm"`} {
+		if !strings.Contains(string(b), s) {
+			t.Errorf("package-desktop-installer.sh has no %s", s)
+		}
+	}
+	for _, goos := range []string{"linux", "darwin", "windows"} {
+		for _, goarch := range []string{"amd64", "arm64"} {
+			base := "termote-desktop-2.40.0-" + goos + "-" + goarch
+			for _, inst := range []string{base + ".dmg", base + "-setup.exe", base + ".deb", base + ".rpm"} {
+				if inst == packageName(goos, goarch, "2.40.0") {
+					t.Errorf("%s is a self-update package's name", inst)
+				}
+			}
+		}
+	}
+}
+
 // Any answer but 200 is refused; 404 is told apart.
 func TestSelfDownloadStatus(t *testing.T) {
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

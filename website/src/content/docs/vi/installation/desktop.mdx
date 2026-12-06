@@ -18,16 +18,17 @@ Nó không thay server, và không dùng được với container.
 
 ## Tải về
 
-Mỗi bản phát hành có ứng dụng trong danh sách file, mỗi hệ điều hành một file:
+Mỗi bản phát hành có ứng dụng trong danh sách file: mỗi hệ điều hành một bộ cài, và một file portable, cũng là file
+mà ứng dụng dùng để tự cập nhật:
 
-| Hệ điều hành | File                                                                                        |
-| ------------ | ------------------------------------------------------------------------------------------- |
-| Linux        | `termote-desktop-<version>-linux-amd64.AppImage` (hoặc `arm64`)                             |
-| macOS        | `termote-desktop-<version>-darwin-arm64.zip` (chip Apple M1 trở lên) hoặc `darwin-amd64.zip` (Intel) |
-| Windows      | `termote-desktop-<version>-windows-amd64.zip` (hoặc `arm64`)                                |
+| Hệ điều hành | Bộ cài (nên dùng)                                                                    | Portable                                          |
+| ------------ | ------------------------------------------------------------------------------------ | ------------------------------------------------- |
+| Linux        | `termote-desktop-<version>-linux-amd64.deb` hoặc `.rpm` (hoặc `arm64`)                | `termote-desktop-<version>-linux-amd64.AppImage` |
+| macOS        | `termote-desktop-<version>-darwin-arm64.dmg` (chip Apple M1 trở lên) hoặc `darwin-amd64.dmg` (Intel) | `termote-desktop-<version>-darwin-arm64.zip`     |
+| Windows      | `termote-desktop-<version>-windows-amd64-setup.exe` (hoặc `arm64`)                    | `termote-desktop-<version>-windows-amd64.zip`    |
 
-Tải từ [trang các bản phát hành](https://github.com/lamngockhuong/termote/releases). Bộ cài và `termote update` không
-bao giờ cài ứng dụng. Khi đã chạy, ứng dụng có thể tự cập nhật cùng server (xem
+Tải từ [trang các bản phát hành](https://github.com/lamngockhuong/termote/releases). Bộ cài của Termote và
+`termote update` không bao giờ cài ứng dụng. Khi đã chạy, ứng dụng có thể tự cập nhật cùng server (xem
 [Cập nhật Termote](#cập-nhật-termote)); ở nơi nó không tự cập nhật được, hãy tải bản mới từ cùng trang đó.
 
 Cạnh mỗi file có một file `.sha256`, và file đó cũng nằm trong `checksums.txt` đã ký của bản phát hành. Hãy
@@ -37,20 +38,20 @@ kiểm tra trước khi mở:
   <TabItem label="Linux">
 
     ```bash
-    sha256sum -c termote-desktop-<version>-linux-amd64.AppImage.sha256
+    sha256sum -c termote-desktop-<version>-linux-amd64.deb.sha256        # hoặc .rpm, .AppImage
     ```
   </TabItem>
   <TabItem label="macOS">
 
     ```bash
-    shasum -a 256 -c termote-desktop-<version>-darwin-arm64.zip.sha256
+    shasum -a 256 -c termote-desktop-<version>-darwin-arm64.dmg.sha256   # hoặc .zip
     ```
   </TabItem>
   <TabItem label="Windows">
 
     ```powershell
-    (Get-FileHash termote-desktop-<version>-windows-amd64.zip -Algorithm SHA256).Hash.ToLower()
-    Get-Content termote-desktop-<version>-windows-amd64.zip.sha256   # phải ra cùng một mã băm
+    (Get-FileHash termote-desktop-<version>-windows-amd64-setup.exe -Algorithm SHA256).Hash.ToLower()
+    Get-Content termote-desktop-<version>-windows-amd64-setup.exe.sha256   # phải ra cùng một mã băm (hoặc của file .zip)
     ```
   </TabItem>
 </Tabs>
@@ -65,8 +66,17 @@ kiểm tra trước khi mở:
 <Tabs>
   <TabItem label="Linux">
 
-    AppImage dùng GTK 4 và WebKitGTK 6.0 có sẵn trên hệ thống (Ubuntu 24.04 trở lên, Debian 13, Fedora 40 trở
-    lên):
+    Ứng dụng dùng GTK 4 và WebKitGTK 6.0 có sẵn trên hệ thống (Ubuntu 24.04 trở lên, Debian 13, một bản Fedora
+    còn được hỗ trợ; CI kiểm thử trên Fedora 45). Gói cài tự kéo chúng về và đưa Termote vào menu ứng dụng:
+
+    ```bash
+    # Debian, Ubuntu
+    sudo apt install ./termote-desktop-<version>-linux-amd64.deb
+    # Fedora
+    sudo dnf install ./termote-desktop-<version>-linux-amd64.rpm
+    ```
+
+    AppImage thì cần cài chúng trước:
 
     ```bash
     # Debian, Ubuntu
@@ -83,7 +93,10 @@ kiểm tra trước khi mở:
   </TabItem>
   <TabItem label="macOS">
 
-    Giải nén rồi kéo **Termote.app** vào Applications. Cần macOS 12 trở lên.
+    Mở file DMG rồi kéo **Termote** thả vào lối tắt **Applications** bên cạnh (hoặc giải nén file zip rồi chuyển
+    **Termote.app** vào đó). Cần macOS 12 trở lên. Chỉ tài khoản quản trị mới ghi được vào `/Applications`: với
+    tài khoản thường, hãy đặt nó vào thư mục `Applications` trong thư mục nhà (`~/Applications`) để ứng dụng tự
+    cập nhật được. Đừng chạy nó ngay trong cửa sổ của DMG: ở đó nó không tự cập nhật được và sẽ báo như vậy.
 
     <Steps>
     1. Mở Termote. macOS báo không xác minh được ứng dụng có sạch mã độc hay không; bấm **Done**.
@@ -99,13 +112,20 @@ kiểm tra trước khi mở:
   </TabItem>
   <TabItem label="Windows">
 
-    Giải nén vào đâu cũng được (ví dụ `%LOCALAPPDATA%\Programs\Termote`) rồi mở `termote-desktop.exe`. Ứng
-    dụng dùng WebView2, có sẵn trong Windows 10 và 11.
+    Chạy bộ cài. Nó chỉ cài cho tài khoản của bạn, không xin quyền quản trị, vào
+    `%LOCALAPPDATA%\Programs\Termote`, rồi thêm Termote vào menu Start (thêm lối tắt trên màn hình nền nếu bạn
+    đánh dấu) và vào **Settings → Apps → Installed apps**. Chỉ dành cho Windows 64-bit: bộ cài `arm64` dành cho
+    Windows trên Arm, máy đó cũng chạy được bộ cài `amd64`. Bộ cài nói tiếng Anh hoặc tiếng Việt, theo ngôn ngữ của
+    Windows. Hoặc giải nén file zip vào thư mục bạn ghi được rồi mở `termote-desktop.exe` (portable). Ứng dụng dùng
+    WebView2, có sẵn trong Windows 10 và 11.
 
     <Steps>
     1. SmartScreen hiện `Windows protected your PC`. Bấm **More info**.
     2. Bấm `Run anyway`. Từ lần sau ứng dụng mở thẳng, không hỏi nữa.
     </Steps>
+
+    Bộ cài và trình gỡ cài đặt từ chối chạy khi còn một bản ứng dụng đang chạy: hãy thoát nó từ biểu tượng ở khay
+    hệ thống trước.
   </TabItem>
 </Tabs>
 
@@ -322,12 +342,17 @@ không khởi động được trong vòng ba phút, bản cũ tự đặt mình
 
 Ứng dụng chỉ tự cập nhật khi thay được chính file của nó:
 
-- **Linux**: file AppImage, chạy đúng dạng AppImage (không giải nén ra, không phải gói của bản phân phối).
-- **Windows**: `termote-desktop.exe` giữ nguyên tên đó, nằm trong thư mục bạn ghi được (không phải Program Files),
-  và Smart App Control đang tắt.
-- **macOS**: `Termote.app` nằm trong thư mục bạn ghi được (ví dụ Applications) và được mở từ đó. Bản mà macOS
-  chạy ngay tại chỗ tải về (App Translocation) sẽ nhắc bạn chuyển nó vào Applications trước. Bản mới mở lên mà
-  Gatekeeper không hỏi lại.
+- **Linux**: file AppImage, chạy đúng dạng AppImage (không giải nén ra). Bản cài từ gói `.deb` hoặc `.rpm` không
+  tự cập nhật: Settings báo như vậy, và bạn cài gói mới giống cách đã cài gói đầu
+  (`sudo apt install ./<bản-mới>.deb`, `sudo dnf install ./<bản-mới>.rpm`).
+- **Windows**: ứng dụng đã cài bằng bộ cài, và `termote-desktop.exe` từ file zip giữ nguyên tên đó, nằm trong thư
+  mục bạn ghi được (không phải Program Files), khi Smart App Control đang tắt. Sau đó **Installed apps** cũng hiện
+  phiên bản mới. Chạy bộ cài mới hơn đè lên bản đã cài cũng cập nhật nó, và giữ lựa chọn lối tắt trên màn hình nền
+  của bạn.
+- **macOS**: `Termote.app` nằm trong thư mục bạn ghi được (Applications với tài khoản quản trị, `~/Applications`
+  với tài khoản thường) và được mở từ đó. Bản chạy ngay trong cửa sổ của DMG, hoặc bản mà macOS chạy tại chỗ tải
+  về (App Translocation), sẽ nhắc bạn chuyển nó vào Applications trước. Bản mới mở lên mà Gatekeeper không hỏi
+  lại.
 
 Ở những nơi còn lại, Settings cho biết phiên bản cần tải. Nếu máy tắt giữa lúc cập nhật, hãy đổi bản sao còn nằm
 cạnh ứng dụng về tên cũ: `termote-desktop.exe.old` thành `termote-desktop.exe`, hoặc `<name>.AppImage.old` thành
@@ -335,6 +360,16 @@ cạnh ứng dụng về tên cũ: `termote-desktop.exe.old` thành `termote-des
 
 Bản cập nhật backend terminal cũng do server làm: mục **Terminal backend** trong cùng nhóm chạy nó trong tab mới
 khi tab chạy được tác vụ, còn không thì hiện lệnh để bạn tự chạy; ứng dụng không có trình cập nhật riêng cho backend.
+
+### Gỡ ứng dụng
+
+- **Windows**: **Settings → Apps → Installed apps → Termote → Uninstall** (hoặc xóa thư mục của file zip). Trình
+  gỡ cài đặt xóa ứng dụng, các lối tắt và những gì các lần cập nhật để lại cạnh nó. Cài đặt và thông tin đăng nhập
+  (`%LOCALAPPDATA%\termote-desktop` và dữ liệu WebView2 trong `%AppData%\termote-desktop.exe`) được giữ lại, trừ
+  khi bạn đánh dấu ô xóa chúng; chúng dùng chung với mọi bản portable của ứng dụng trên máy này. Server Termote và
+  thư mục `%LOCALAPPDATA%\termote` của nó không bao giờ bị động tới.
+- **macOS**: kéo `Termote.app` vào Thùng rác.
+- **Linux**: `sudo apt remove termote-desktop` hoặc `sudo dnf remove termote-desktop`, hoặc xóa file AppImage.
 
 ## Đích WSL (Windows)
 

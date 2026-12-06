@@ -2,7 +2,11 @@ name: Desktop app
 
 # Builds and packages the desktop app (desktop/) for every platform, one
 # format per OS (scripts/package-desktop.sh): a Linux AppImage, a macOS zip
-# of Termote.app, a Windows zip. Called by ci.yml on a pull request that
+# of Termote.app, a Windows zip, the packages the app updates itself from.
+# From each, scripts/package-desktop-installer.sh then builds the
+# first-install packages (a DMG, a Windows setup, a .deb and a .rpm) into a
+# second artifact: a failure there never touches the first, and
+# `installers_complete` says whether every leg made both. Called by ci.yml on a pull request that
 # touches the app, so the packaging is tried before any release, and by
 # release.yml, which signs the files into checksums.txt. It holds no secret
 # and gets none: the caller passes no `secrets:` and names no environment, so
@@ -41,6 +45,9 @@ on:
       complete:
         description: "true when every leg asked for uploaded its package"
         value: ${{ jobs.done.outputs.complete }}
+      installers_complete:
+        description: "true when every leg asked for uploaded its package and its installers"
+        value: ${{ jobs.done.outputs.installers_complete }}
       linux_amd64:
         value: ${{ jobs.package.outputs.linux_amd64 }}
       linux_arm64:
@@ -53,6 +60,18 @@ on:
         value: ${{ jobs.package.outputs.darwin_amd64 }}
       darwin_arm64:
         value: ${{ jobs.package.outputs.darwin_arm64 }}
+      linux_amd64_installers:
+        value: ${{ jobs.package.outputs.linux_amd64_installers }}
+      linux_arm64_installers:
+        value: ${{ jobs.package.outputs.linux_arm64_installers }}
+      windows_amd64_installers:
+        value: ${{ jobs.package.outputs.windows_amd64_installers }}
+      windows_arm64_installers:
+        value: ${{ jobs.package.outputs.windows_arm64_installers }}
+      darwin_amd64_installers:
+        value: ${{ jobs.package.outputs.darwin_amd64_installers }}
+      darwin_arm64_installers:
+        value: ${{ jobs.package.outputs.darwin_arm64_installers }}
 
 permissions:
   contents: read
@@ -130,6 +149,12 @@ jobs:
       windows_arm64: ${{ steps.artifact.outputs.windows_arm64 }}
       darwin_amd64: ${{ steps.artifact.outputs.darwin_amd64 }}
       darwin_arm64: ${{ steps.artifact.outputs.darwin_arm64 }}
+      linux_amd64_installers: ${{ steps.installers-artifact.outputs.linux_amd64_installers }}
+      linux_arm64_installers: ${{ steps.installers-artifact.outputs.linux_arm64_installers }}
+      windows_amd64_installers: ${{ steps.installers-artifact.outputs.windows_amd64_installers }}
+      windows_arm64_installers: ${{ steps.installers-artifact.outputs.windows_arm64_installers }}
+      darwin_amd64_installers: ${{ steps.installers-artifact.outputs.darwin_amd64_installers }}
+      darwin_arm64_installers: ${{ steps.installers-artifact.outputs.darwin_arm64_installers }}
     strategy:
       fail-fast: false
       matrix:
@@ -182,6 +207,60 @@ jobs:
           case "$ID" in ''|*[!0-9]*) echo "::error::no artifact id from the upload"; exit 1 ;; esac
           echo "$KEY=$ID" >> "$GITHUB_OUTPUT"
 
+      # The first-install packages, from the package uploaded above (the
+      # same binary). Each step below may fail, with allow-failure, without
+      # failing the leg: the self-update artifact is already up, and the
+      # release ships the installers only when every leg made them. The
+      # Linux checks read the .rpm with rpm, the Windows ones read the setup
+      # with 7z (NSIS and nfpm are fetched by the script, pinned).
+      - name: Install the installer checks' tools
+        if: matrix.goos != 'darwin'
+        continue-on-error: ${{ inputs.allow-failure }}
+        env:
+          GOOS_T: ${{ matrix.goos }}
+        run: |
+          if [ "$GOOS_T" = linux ]; then
+            sudo apt-get install -y --no-install-recommends rpm rpm2cpio cpio
+          elif ! command -v 7z >/dev/null; then
+            sudo apt-get update && sudo apt-get install -y --no-install-recommends 7zip
+          fi
+
+      - name: Package the installers
+        id: package-installers
+        continue-on-error: ${{ inputs.allow-failure }}
+        env:
+          GOOS_T: ${{ matrix.goos }}
+          GOARCH_T: ${{ matrix.goarch }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          ext=zip
+          [ "$GOOS_T" = linux ] && ext=AppImage
+          sh scripts/package-desktop-installer.sh "$GOOS_T" "$GOARCH_T" "$VERSION" \
+            "out/termote-desktop-$VERSION-$GOOS_T-$GOARCH_T.$ext" out-installers
+
+      # Only after every check of the script passed (it moves nothing into
+      # out-installers otherwise; this is the second guard).
+      - name: Upload the installers
+        id: upload-installers
+        if: steps.package-installers.outcome == 'success'
+        continue-on-error: ${{ inputs.allow-failure }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: termote-desktop-installers-${{ matrix.goos }}-${{ matrix.goarch }}
+          path: out-installers/*
+          if-no-files-found: error
+          retention-days: ${{ inputs.retention-days }}
+
+      - name: Name the installers' artifact id
+        id: installers-artifact
+        continue-on-error: ${{ inputs.allow-failure }}
+        env:
+          KEY: ${{ matrix.goos }}_${{ matrix.goarch }}_installers
+          ID: ${{ steps.upload-installers.outputs.artifact-id }}
+        run: |
+          case "$ID" in ''|*[!0-9]*) echo "::error::no artifact id from the installers' upload"; exit 1 ;; esac
+          echo "$KEY=$ID" >> "$GITHUB_OUTPUT"
+
   # Whether every leg uploaded its package: a failed leg, with allow-failure,
   # leaves its id empty and the job still passing.
   done:
@@ -191,6 +270,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       complete: ${{ steps.check.outputs.complete }}
+      installers_complete: ${{ steps.check.outputs.installers_complete }}
     steps:
       - name: Check
         id: check
@@ -202,12 +282,28 @@ jobs:
           WINDOWS_ARM64: ${{ needs.package.outputs.windows_arm64 }}
           DARWIN_AMD64: ${{ needs.package.outputs.darwin_amd64 }}
           DARWIN_ARM64: ${{ needs.package.outputs.darwin_arm64 }}
+          LINUX_AMD64_I: ${{ needs.package.outputs.linux_amd64_installers }}
+          LINUX_ARM64_I: ${{ needs.package.outputs.linux_arm64_installers }}
+          WINDOWS_AMD64_I: ${{ needs.package.outputs.windows_amd64_installers }}
+          WINDOWS_ARM64_I: ${{ needs.package.outputs.windows_arm64_installers }}
+          DARWIN_AMD64_I: ${{ needs.package.outputs.darwin_amd64_installers }}
+          DARWIN_ARM64_I: ${{ needs.package.outputs.darwin_arm64_installers }}
         run: |
           ids="$LINUX_AMD64 $LINUX_ARM64 $WINDOWS_AMD64 $WINDOWS_ARM64"
+          iids="$LINUX_AMD64_I $LINUX_ARM64_I $WINDOWS_AMD64_I $WINDOWS_ARM64_I"
           want=4
-          if [ "$MACOS" = true ]; then ids="$ids $DARWIN_AMD64 $DARWIN_ARM64"; want=6; fi
+          if [ "$MACOS" = true ]; then
+            ids="$ids $DARWIN_AMD64 $DARWIN_ARM64"
+            iids="$iids $DARWIN_AMD64_I $DARWIN_ARM64_I"
+            want=6
+          fi
           got=$(printf '%s\n' $ids | grep -c '^[0-9][0-9]*$' || true)
+          igot=$(printf '%s\n' $iids | grep -c '^[0-9][0-9]*$' || true)
           complete=false
           [ "$got" -eq "$want" ] && complete=true
-          echo "$got of $want packages uploaded"
+          # The installers count only beside a complete set of packages.
+          installers_complete=false
+          [ "$complete" = true ] && [ "$igot" -eq "$want" ] && installers_complete=true
+          echo "$got of $want packages uploaded, $igot of $want installer sets"
           echo "complete=$complete" >>"$GITHUB_OUTPUT"
+          echo "installers_complete=$installers_complete" >>"$GITHUB_OUTPUT"
