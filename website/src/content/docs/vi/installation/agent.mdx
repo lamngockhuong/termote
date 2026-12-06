@@ -27,7 +27,7 @@ Prompt để nguyên tiếng Anh vì agent đọc nó; bạn vẫn có thể tr�
 2. Kiểm tra Termote đã được cài chưa (`termote version`, `termote status --json`); nếu chưa, cài bằng
    [trình cài đặt online](/vi/installation/native/) hoặc Homebrew. Agent không bao giờ dùng `sudo`.
 3. Khởi động với các tùy chọn hợp với câu trả lời của bạn, ví dụ `termote start --lan`.
-4. Dùng `termote status --json` để chắc server đã trả lời, rồi đưa bạn đường link.
+4. Dùng `termote status --json` để chắc server đã trả lời, rồi đưa link cho bạn.
 </Steps>
 
 Agent làm theo [`/agents.md`](/agents.md), bản hướng dẫn viết riêng cho agent (tiếng Anh). Khi Termote đã
@@ -40,7 +40,7 @@ không đọc mật khẩu: khi `termote start` hay `termote container up` chạ
 không in mật khẩu. Bạn tự xem bằng một trong hai cách:
 
 - chạy `termote show-password` trong một terminal của riêng bạn, không chạy qua agent: lệnh chạy qua agent (`!`
-  trong Claude Code) cũng nằm trong transcript của nó, và thiết bị chỉ xem đang xem terminal cũng thấy nó;
+  trong Claude Code) cũng nằm trong transcript của nó, và một thiết bị chỉ xem đang theo dõi terminal cũng thấy mật khẩu;
 - hoặc chạy `termote panel` để xem các link và một mã QR mở trên điện thoại.
 
 <Aside>
@@ -50,11 +50,11 @@ Muốn đăng nhập trên điện thoại mà không gõ mật khẩu, hãy t�
 
 ## Cài đặt do agent đề xuất
 
-Cài đặt của Termote nằm trong từng trình duyệt chứ không nằm trên server. Bạn cứ nhờ agent đổi, chẳng hạn "dùng
+Cài đặt của Termote nằm trong từng trình duyệt chứ không nằm trên server. Bạn chỉ cần nhờ agent đổi, chẳng hạn "dùng
 phím Vim trong trình soạn thảo của Termote": agent chạy `termote settings propose`, rồi mọi trình duyệt đang mở
-Termote hiện một thanh để bạn xem từng cài đặt trước và sau khi đổi, rồi áp dụng hoặc bỏ qua. Bạn chưa áp dụng
+Termote hiện một thanh để bạn xem lại từng cài đặt sẽ đổi, rồi áp dụng hoặc bỏ qua. Bạn chưa áp dụng
 thì không có gì thay đổi, và khi áp dụng thì chỉ trình duyệt đó đổi. Thông báo và số trên icon của app cần
-bạn cấp quyền, nên bạn tự bật chúng trong Cài đặt. Bản cài bằng container không cho agent đề xuất: hãy chuyển cài
+bạn cấp quyền, nên bạn tự bật chúng trong Cài đặt. Bản cài bằng container không có cách nào để agent đề xuất: hãy chuyển cài
 đặt giữa các trình duyệt bằng Cài đặt → Xuất và nhập ([Cài đặt](/vi/usage/settings/#xuất-và-nhập)).
 
 ## Dành cho agent và công cụ

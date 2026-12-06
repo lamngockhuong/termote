@@ -9,7 +9,7 @@ head:
 import { Aside, Steps } from "@astrojs/starlight/components";
 
 `termote container up` chạy server trong container thay vì trên máy: Termote (PWA + luồng terminal + API) và một
-backend terminal (tmux, Herdr hoặc Zellij) được đóng gói chung, kèm một thư mục workspace được mount từ máy. Hãy dùng cách
+backend terminal (tmux, Herdr hoặc Zellij) nằm chung trong một image, kèm một thư mục workspace mount từ máy. Hãy dùng cách
 này khi các terminal không cần công cụ trên máy (như `claude` hay `git` đã cài trên máy).
 
 ## Yêu cầu
@@ -39,24 +39,24 @@ này khi các terminal không cần công cụ trên máy (như `claude` hay `gi
 
 ## Cách container chạy
 
-- Container dùng `ghcr.io/lamngockhuong/termote:<version>`, trong đó `<version>` là phiên bản của binary
-  `termote`, nên container luôn khớp với lệnh đã khởi động nó. Từ bản 1.10.0 trở đi, image được tải theo mã băm
-  ghi trong danh sách mã băm đã ký của bản phát hành, không theo tag. `container up` tải bản đó về, thay container
-  `termote` cũ nếu có rồi chờ tới khi server trả lời.
+- Container dùng image `ghcr.io/lamngockhuong/termote:<version>`, trong đó `<version>` là phiên bản của binary
+  `termote`, nên container luôn khớp với lệnh đã khởi động nó. Từ bản 1.10.0 trở đi, image được tải theo digest
+  ghi trong file checksum đã ký của bản phát hành, không bao giờ theo tag. `container up` tải image về, thay container
+  `termote` cũ nếu có, rồi chờ tới khi server trả lời.
 - Container chạy dưới user và group của bạn, với `--restart unless-stopped`, và mount thư mục workspace (mặc định
   `~/termote-workspace`, tự tạo nếu chưa có) vào `/workspace`. Nó cảnh báo khi workspace chứa thư mục nhạy cảm
   như `.ssh` hay `.aws`.
-- Mật khẩu và cấu hình đi qua biến môi trường của tiến trình `docker`/`podman` (`-e TÊN`, không kèm giá trị), nên
+- Mật khẩu và cài đặt tới container qua biến môi trường của tiến trình `docker`/`podman` (`-e TÊN`, không kèm giá trị), nên
   chúng không bao giờ xuất hiện trên dòng lệnh hay nằm trong file nào trên đĩa (`docker inspect` vẫn thấy, như với
   mọi biến môi trường).
-- Cấu hình container được lưu riêng với các tùy chọn `termote start` của bản native, kể cả mật khẩu: code chạy
+- Cài đặt của container được lưu riêng với các tùy chọn `termote start` của bản native, kể cả mật khẩu: code chạy
   trong container đọc được mật khẩu của container, nên mật khẩu đó chỉ mở được container, không bao giờ mở được
   server native trên máy host. `--fresh` chỉ đặt mật khẩu mới cho container; `termote show-password` hiện cả hai.
   Tên đăng nhập thì dùng chung: tên mới (`--user`) áp dụng cho cả hai, và server native nhận nó ở lần
   `termote restart` tới.
 - Khi cập nhật từ phiên bản mà container dùng chung mật khẩu với bản native, lần `container up` kế tiếp cấp cho
   container mật khẩu riêng và báo một lần: các trình duyệt đã đăng nhập container bằng mật khẩu phải đăng nhập lại,
-  và các thiết bị đã ghép nối với container phải ghép nối lại. Phía server native không bị ảnh hưởng.
+  và các thiết bị đã ghép cặp với container phải ghép cặp lại. Phía server native không bị ảnh hưởng.
 - Cổng mặc định của container là 7680. Nếu server native đang giữ cổng đó, `container up` từ chối và gợi ý dùng
   `--port`.
 - Khi chạy từ thư mục mã nguồn clone bằng git, hoặc với `--build`, nó tự dựng `termote:local` từ Dockerfile
@@ -66,7 +66,7 @@ này khi các terminal không cần công cụ trên máy (như `claude` hay `gi
 
 Image có sẵn tmux, [Herdr](https://herdr.dev) và [Zellij](https://zellij.dev), nên không phải cài hay dò gì thêm. Lần `container up` đầu tiên
 không có `--mux` sẽ hỏi bạn muốn dùng backend nào; nếu không có terminal để hỏi, nó dùng tmux và in cách chuyển
-sang Herdr. Lựa chọn được lưu cùng cấu hình container, tách khỏi `--mux` của bản native:
+backend. Lựa chọn được lưu cùng cài đặt của container, tách khỏi `--mux` của bản native:
 
 ```bash
 termote container up --mux herdr   # workspace Herdr và huy hiệu trạng thái agent
@@ -91,15 +91,15 @@ termote container up --mux tmux    # quay lại tmux
 </Aside>
 
 <Aside type="note" title="Sau khi khởi động lại máy">
-  Docker có tiến trình nền tự chạy lại container sau khi khởi động lại máy. Podman chạy dưới user thường thì không
-  có tiến trình nền đó, nên container vẫn dừng; muốn nó chạy lại sau mỗi lần khởi động, hãy chạy nó dưới dạng systemd unit
+  Daemon của Docker tự chạy lại container sau khi khởi động lại máy. Podman chạy dưới user thường (rootless) thì không
+  có daemon, nên container vẫn dừng; muốn nó chạy lại sau mỗi lần khởi động, hãy chạy nó dưới dạng systemd unit
   [Quadlet](https://docs.podman.io/en/latest/markdown/podman-systemd.unit.5.html).
 </Aside>
 
 ## Tùy chọn
 
-Giống `termote start`, mọi tùy chọn đều được lưu, cờ nào bạn không truyền thì giữ giá trị đã lưu, và tùy chọn kiểu
-bật/tắt được tắt bằng `=false`.
+Giống `termote start`, mọi tùy chọn đều được lưu, cờ nào bạn không truyền sẽ giữ giá trị đã lưu, và muốn
+tắt một tùy chọn bật/tắt thì thêm `=false`.
 
 | Tùy chọn                    | Mô tả                                                                  |
 | --------------------------- | ---------------------------------------------------------------------- |
@@ -108,7 +108,7 @@ bật/tắt được tắt bằng `=false`.
 | `--tailscale <host[:port]>` | Công khai qua [Tailscale HTTPS](/vi/installation/tailscale/) (mặc định 443) |
 | `--no-tailscale`            | Ngừng công khai qua Tailscale                                          |
 | `--cloudflare <host>`       | Hostname của [Cloudflare Tunnel](/vi/installation/cloudflare/) do bạn tự chạy (không dùng cùng `--no-auth` hay `--lan`) |
-| `--no-cloudflare`           | Xoá hostname Cloudflare đã lưu                                         |
+| `--no-cloudflare`           | Xóa hostname Cloudflare đã lưu                                         |
 | `--proxy-client-header <name>` | Header mà proxy đặt địa chỉ client vào (mặc định với `--cloudflare`: `CF-Connecting-IP`) |
 | `--no-proxy-client-header`  | Thôi đọc header đó                                                     |
 | `--no-auth[=false]`         | Tắt đăng nhập                                                          |
@@ -120,7 +120,7 @@ bật/tắt được tắt bằng `=false`.
 | `--workspace <dir>`         | Thư mục được mount vào `/workspace` (mặc định `~/termote-workspace`)   |
 | `--user <name>`             | Tên đăng nhập (mặc định `admin`; dùng chung với server native)         |
 | `--fresh`                   | Đặt mật khẩu mới cho container (không đổi mật khẩu của server native)  |
-| `--build`                   | Tự dựng từ mã nguồn clone bằng git thay vì tải về                      |
+| `--build`                   | Dựng image từ mã nguồn clone bằng git thay vì tải về                   |
 
 <Aside type="note" title="Windows và --lan">
   Trên Windows, cổng của container chỉ mở trên localhost; `--lan` thêm một quy tắc chuyển tiếp cổng `netsh` và
@@ -132,7 +132,7 @@ bật/tắt được tắt bằng `=false`.
   (một cổng khác của cùng server, một ứng dụng khác trên cùng domain) sẽ nhận cookie session của Termote mỗi khi bạn
   mở nó, tức là có luôn một terminal đã đăng nhập. Trên server còn chạy thứ khác, hãy mở Termote qua một tên chỉ
   mình nó dùng: tên Tailscale, hoặc một tên riêng như `termote.example.com`. Với thiết bị không còn dùng, hãy chọn
-  `Log out` trong menu **More**.
+  **Đăng xuất** trong menu **Tùy chọn khác**.
 </Aside>
 
 ## Quản lý container
@@ -148,8 +148,8 @@ termote container down      # remove the container (and its Tailscale mapping)
 
 ## Cập nhật
 
-`termote update` cập nhật lệnh, và phiên bản container đi theo lệnh. Chạy lại `container up` để container dùng
-bản mới, với cấu hình đã lưu:
+`termote update` cập nhật lệnh, và tag của image đi theo lệnh. Chạy lại `container up` để chuyển container sang
+image của phiên bản mới, với cài đặt đã lưu:
 
 ```bash
 termote update
@@ -194,11 +194,11 @@ Nếu bạn dùng Podman, thay `docker` bằng `podman`.
 | --------------------------------- | ------------------------------------------------------------------------------------------- |
 | Không có podman lẫn docker        | Cài một trong hai, rồi chạy lại `termote container up`                                      |
 | Cổng đang bị dùng                 | Thường là server native: `termote container up --port <port>`, hoặc chạy `termote stop` trước |
-| Không tải được bản container      | Bản thử nghiệm chỉ có bản container sau khi được phát hành; hãy cài một bản ổn định         |
+| Không tải được image              | Bản thử nghiệm chưa có image cho tới khi được phát hành; hãy cài một bản ổn định            |
 | Server không trả lời              | `termote container logs` cho biết lý do                                                     |
 | Mất sau khi khởi động lại (Podman)| Podman chạy dưới user thường thì không tự chạy lại: chạy lại `termote container up`, hoặc dùng unit Quadlet |
 | Host bị từ chối (403)             | Thêm tên mà thông báo lỗi gợi ý: `termote container up --allow-host <name>`                 |
-| PWA cache cũ                      | menu More (⋯) → `Clear cache & reload` để làm mới (thao tác này cũng đăng xuất và bỏ chữ chưa lưu của file)                                                |
+| PWA cache cũ                      | menu **Tùy chọn khác** (⋯) → **Xóa cache và tải lại** để làm mới (thao tác này cũng đăng xuất và bỏ chữ chưa lưu của file)                                                |
 
 ### Kiểm tra API
 
@@ -212,10 +212,10 @@ curl -u admin:<password> http://127.0.0.1:7680/api/mux/health   # or the name se
 termote container down
 ```
 
-Lệnh này xóa container; thư mục workspace và cấu hình đã lưu vẫn còn. Muốn gỡ cả lệnh, hãy chạy
+Lệnh này xóa container; thư mục workspace và cài đặt đã lưu vẫn còn. Muốn gỡ cả lệnh, hãy chạy
 `termote uninstall` (xem trang [Native](/vi/installation/native/#gỡ-cài-đặt)).
 
 ## Phát triển
 
-`docker-compose.yml` trong repository chỉ dành cho phát triển từ một checkout. Mọi người khác dùng
+`docker-compose.yml` trong repository chỉ dùng khi phát triển từ một bản clone mã nguồn. Ngoài trường hợp đó, hãy dùng
 `termote container up`.

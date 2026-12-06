@@ -9,7 +9,7 @@ head:
 import { Aside, Steps, Tabs, TabItem } from "@astrojs/starlight/components";
 
 Ứng dụng desktop mở Termote trong một cửa sổ của riêng nó. Nó không đi qua mạng để tới server: nó chạy
-`termote desktop-link` ngay trên máy đó và nói chuyện với socket desktop của server, thứ chỉ người dùng của
+`termote desktop-link` ngay trên máy đó và nói chuyện với socket desktop của server, socket mà chỉ user của
 bạn mở được. Vì thế ứng dụng vẫn chạy khi cổng web đã tắt, và lúc đó không gì trên mạng chạm được tới Termote.
 
 Ứng dụng cần [server native](/vi/installation/native/) trên cùng máy (trên Windows thì có thể là server chạy
@@ -24,7 +24,7 @@ mà ứng dụng dùng để tự cập nhật:
 | Hệ điều hành | Bộ cài (nên dùng)                                                                    | Portable                                          |
 | ------------ | ------------------------------------------------------------------------------------ | ------------------------------------------------- |
 | Linux        | `termote-desktop-<version>-linux-amd64.deb` hoặc `.rpm` (hoặc `arm64`)                | `termote-desktop-<version>-linux-amd64.AppImage` |
-| macOS        | `termote-desktop-<version>-darwin-arm64.dmg` (chip Apple M1 trở lên) hoặc `darwin-amd64.dmg` (Intel) | `termote-desktop-<version>-darwin-arm64.zip`     |
+| macOS        | `termote-desktop-<version>-darwin-arm64.dmg` (Apple silicon) hoặc `darwin-amd64.dmg` (Intel) | `termote-desktop-<version>-darwin-arm64.zip`     |
 | Windows      | `termote-desktop-<version>-windows-amd64-setup.exe` (hoặc `arm64`)                    | `termote-desktop-<version>-windows-amd64.zip`    |
 
 Tải từ [trang các bản phát hành](https://github.com/lamngockhuong/termote/releases). Bộ cài của Termote và
@@ -137,14 +137,14 @@ kiểm tra trước khi mở:
 1. Khởi động server, bật hay tắt cổng web đều được (xem [Truy cập web](#truy-cập-web)), ví dụ
    `termote start --web=false`.
 2. Mở ứng dụng. Lần đầu chạy với server đó, ứng dụng tự chạy `termote pair` của chính server rồi đăng nhập,
-   không cần gõ mã. Ứng dụng giữ thiết bị này trong thư mục cấu hình của nó, chỉ người dùng của bạn đọc được;
+   không cần gõ mã. Ứng dụng giữ thiết bị này trong thư mục cấu hình của nó, chỉ user của bạn đọc được;
    `termote devices` liệt kê nó theo tên máy tính đang chạy ứng dụng, ví dụ `Desktop (studio)` (chỉ `Desktop`
    khi tên máy không dùng được), còn `termote devices revoke <id>` đăng xuất nó.
 </Steps>
 
 Bản thứ hai của ứng dụng trên cùng máy (sau khi cài lại, hoặc với thư mục cấu hình mới) ghép thành một thiết bị
 mới cùng tên. Thời điểm ghép và thời điểm dùng lần cuối giúp phân biệt hai thiết bị (cột `PAIRED` và
-`LAST USED` của `termote devices`), còn Settings > Devices trong ứng dụng đánh dấu thiết bị của chính nó là
+`LAST USED` của `termote devices`), còn Cài đặt > Thiết bị trong ứng dụng đánh dấu thiết bị của chính nó là
 **Thiết bị này**: hãy thu hồi thiết bị còn lại.
 
 Sau khi bạn đăng xuất hoặc thu hồi thiết bị, ứng dụng không tự ghép cặp lại: trang đăng nhập báo điều đó và có
@@ -152,199 +152,199 @@ nút **Ghép cặp tự động**, còn biểu mẫu thủ công nằm sau liên
 `termote pair --role full --expires never` (ứng dụng đặt tên thiết bị theo cùng cách), hoặc đăng nhập bằng mật
 khẩu.
 
-Termote cũ hơn 2.38.0 không phục vụ được ứng dụng: ứng dụng báo phiên bản của nó và có nút **Update Termote**,
+Termote cũ hơn 2.38.0 không phục vụ được ứng dụng: ứng dụng báo phiên bản của nó và có nút **Cập nhật Termote**,
 bấm vào thì ứng dụng hỏi lại trong một hộp thoại rồi mới cập nhật (từ 1.10.0; bản cũ hơn chỉ hiện dòng lệnh của
-bộ cài). Bấm **Cancel** thì bạn vẫn ở nguyên trang đang xem. Các lệnh cũng được hiện ra: `termote update`, hoặc `brew upgrade termote && termote restart` nếu cài
+bộ cài). Bấm **Hủy** thì bạn vẫn ở nguyên trang đang xem. Các lệnh cũng được hiện ra: `termote update`, hoặc `brew upgrade termote && termote restart` nếu cài
 bằng Homebrew.
 
 Ứng dụng tìm `termote` trên `PATH`, sau đó ở chỗ bộ cài hoặc Homebrew đặt nó (kể cả
-`~/.local/share/termote/current/bin/termote` của bộ cài khi `termote link` chưa chạy). Muốn dùng một tệp chạy khác, đặt
+`~/.local/share/termote/current/bin/termote` của bộ cài khi `termote link` chưa chạy). Muốn dùng một binary khác, đặt
 đường dẫn của nó vào `TERMOTE_DESKTOP_TERMOTE` trước khi mở ứng dụng. Khi server chưa chạy, ứng dụng có nút
-**Start Termote** (xem [Khởi động và dừng server](#khởi-động-và-dừng-server)), kèm cả lệnh để gõ tay, rồi thử
+**Khởi động Termote** (xem [Khởi động và dừng server](#khởi-động-và-dừng-server)), kèm cả lệnh để gõ tay, rồi thử
 lại.
 
 ## Cài Termote từ ứng dụng
 
-Khi đích chưa có Termote, trang ứng dụng hiện ra có nút **Install Termote**. Ứng dụng hỏi lại bằng một hộp thoại
+Khi đích chưa có Termote, trang ứng dụng hiện ra có nút **Cài Termote**. Ứng dụng hỏi lại bằng một hộp thoại
 trước, rồi chạy bộ cài của Termote: bản sao đi kèm ứng dụng của
 [`install.sh`](https://termote.ohnice.app/install.sh) (Linux, macOS và bên trong một bản WSL) hoặc
 [`install.ps1`](https://termote.ohnice.app/install.ps1) (Windows), cũng là script mà
-[cách cài native](/vi/installation/native/) chạy. Bộ cài tải bản phát hành mới nhất từ GitHub, kiểm checksum và
+[cách cài native](/vi/installation/native/) chạy. Bộ cài tải bản phát hành mới nhất từ GitHub, kiểm tra checksum và
 chữ ký, rồi cài cho riêng người dùng của bạn, không cần quyền quản trị. Ứng dụng không chuyển `TERMOTE_*` hay
-`GH_TOKEN` trong môi trường của nó sang bộ cài, nên bộ cài luôn lấy bản mới nhất và luôn kiểm chữ ký; nếu máy
-không kiểm được chữ ký, bộ cài dừng lại và nói cần cài thêm gì.
+`GH_TOKEN` trong môi trường của nó sang bộ cài, nên bộ cài luôn lấy bản mới nhất và luôn kiểm tra chữ ký; nếu máy
+không kiểm tra được chữ ký, bộ cài dừng lại và nói cần cài thêm gì.
 
 Trang hiện những gì bộ cài in ra. Cài xong, ứng dụng khởi động server mới không có cổng web, giống nút
-**Start Termote**, rồi tự đăng nhập. Khi bộ cài dừng giữa chừng (mất mạng, checksum không khớp), không gì được
+**Khởi động Termote**, rồi tự đăng nhập. Khi bộ cài dừng giữa chừng (mất mạng, checksum không khớp), không gì được
 khởi động và trang hiện nguyên văn lời bộ cài. Ứng dụng không bao giờ tự ngắt bộ cài khi nó đang chạy.
 
 ## Khởi động và dừng server
 
-**Settings → Termote trên máy này** (chỉ có trong ứng dụng) cho biết server có đang chạy không, phiên bản, backend
+**Cài đặt → Termote trên máy này** (chỉ có trong ứng dụng) cho biết server có đang chạy không, phiên bản, backend
 terminal và cổng web đang bật hay tắt, kèm ba nút **Khởi động**, **Khởi động lại** và **Dừng**. Mỗi nút chạy chính
-lệnh `termote` của target, như khi bạn gõ trong terminal. **Khởi động lại** và **Dừng** hỏi lại bằng một hộp thoại
+lệnh `termote` của đích, như khi bạn gõ trong terminal. **Khởi động lại** và **Dừng** hỏi lại bằng một hộp thoại
 trước, vì mọi trình duyệt, điện thoại và cửa sổ đang kết nối tới server đó sẽ mất terminal trong giây lát (với
 Dừng thì tới khi server chạy lại). Các chương trình đang chạy trong terminal vẫn chạy tiếp. Sau khi dừng, cửa sổ
-chuyển sang trang có nút **Start Termote**.
+chuyển sang trang có nút **Khởi động Termote**.
 
 Nút **Khởi động** chạy `termote restart` khi service của server đã được cài, còn lần đầu thì chạy
-`termote start --web=false` (hoặc `termote start` để giữ các tuỳ chọn bạn đã lưu). Trước lần khởi động đầu tiên
+`termote start --web=false` (hoặc `termote start` để giữ các tùy chọn bạn đã lưu). Trước lần khởi động đầu tiên
 đó, ứng dụng đọc `PATH` từ shell của bạn một lần (`bash`, `zsh`, `fish`, `dash`, `ksh` hoặc `sh`, chạy như shell
 đăng nhập có tương tác), để terminal tìm thấy các công cụ bạn đã cài (`nvm`, Homebrew, `~/.cargo/bin`). Nếu không đọc được, ứng
 dụng sẽ báo: khi đó hãy chạy `termote stop` rồi `termote start` trong terminal để server dùng đúng `PATH` của
 bạn.
 
-Trang hiện ra khi server chưa chạy có nút **Start Termote**: ứng dụng hỏi bằng hộp thoại, sau đó hiện tiến trình
+Trang hiện ra khi server chưa chạy có nút **Khởi động Termote**: ứng dụng hỏi bằng hộp thoại, sau đó hiện tiến trình
 khởi động, hoặc nguyên văn lời Termote báo nếu không khởi động được.
 
-Mỗi target chỉ chạy một thay đổi một lúc: khi Web access, một lần cập nhật hay một lần khởi động đang chạy, các
-thao tác khác phải chờ (Settings sẽ báo). `termote start`, `stop` và `restart` cũng từ chối chạy khi
+Mỗi đích chỉ chạy một thay đổi một lúc: khi Truy cập web, một lần cập nhật hay một lần khởi động đang chạy, các
+thao tác khác phải chờ (Cài đặt sẽ báo). `termote start`, `stop` và `restart` cũng từ chối chạy khi
 `termote update` đang chạy, dù từ terminal hay từ ứng dụng.
 
-## Đổi tuỳ chọn khởi động
+## Đổi tùy chọn khởi động
 
-**Settings → Termote on this computer** còn liệt kê các tuỳ chọn server đang chạy, đúng như `termote start` đã
+**Cài đặt → Termote trên máy này** còn liệt kê các tùy chọn server đang chạy, đúng như `termote start` đã
 lưu: truy cập (cổng, cổng web, LAN, Tailscale, Cloudflare, header IP client của proxy, đăng nhập), backend
-terminal, các Place trong Files, các host được phép, người dùng cục bộ và tài khoản, mỗi nhóm một thẻ. Tuỳ chọn
+terminal, các Place trong Files, các host được phép, người dùng cục bộ và tài khoản, mỗi nhóm một thẻ. Tùy chọn
 đã sửa có một dấu chấm và một nút để trả lại riêng nó; thanh ở đáy đếm số thay đổi và áp dụng tất cả trong một lần
-khởi động lại. Công tắc nào Termote sẽ từ chối khi đi cùng các tuỳ chọn khác thì bị khoá, kèm lý do bên dưới: truy
+khởi động lại. Công tắc nào Termote sẽ từ chối khi đi cùng các tùy chọn khác thì bị khóa, kèm lý do bên dưới: truy
 cập web phải bật khi còn LAN, Tailscale, Cloudflare hay header IP client của proxy, và đăng nhập phải bật khi dùng
-Cloudflare Tunnel. Bấm **Apply and restart**:
+Cloudflare Tunnel. Bấm **Áp dụng và khởi động lại**:
 
-1. Ứng dụng nhờ chính CLI của target kiểm thay đổi trước (`termote restart <tuỳ chọn> --dry-run --json`, lệnh
+1. Ứng dụng nhờ chính CLI của đích kiểm tra thay đổi trước (`termote restart <options> --dry-run --json`, lệnh
    này không đổi gì), và hiện điều nó từ chối.
-2. Một hộp thoại liệt kê những gì thay đổi sẽ làm. Nút mặc định là Cancel khi thay đổi cho thêm người vào (tắt
+2. Một hộp thoại liệt kê những gì thay đổi sẽ làm. Nút mặc định là Hủy khi thay đổi cho thêm người vào (tắt
    đăng nhập, LAN, Tailscale, Cloudflare, thêm host hay người dùng cục bộ, header IP client của proxy) hoặc đăng
    xuất các thiết bị.
-3. Ứng dụng chạy `termote restart <tuỳ chọn>` (hoặc `termote start <tuỳ chọn>` khi service chưa được thiết lập).
-   `restart` lưu tuỳ chọn rồi khởi động lại server mà không đăng ký lại service, nên service vẫn giữ `PATH` của
+3. Ứng dụng chạy `termote restart <options>` (hoặc `termote start <options>` khi service chưa được thiết lập).
+   `restart` lưu tùy chọn rồi khởi động lại server mà không đăng ký lại service, nên service vẫn giữ `PATH` của
    shell của bạn.
 
-Nếu server không trả lời với tuỳ chọn mới, ứng dụng khởi động lại nó với tuỳ chọn cũ và báo cho bạn. Mật khẩu
+Nếu server không trả lời với tùy chọn mới, ứng dụng khởi động lại nó với tùy chọn cũ và báo cho bạn. Mật khẩu
 mới hay tên đăng nhập mới đăng xuất mọi thiết bị đã ghép: ứng dụng tự ghép lại như khi bấm
-**Pair automatically**, còn các thiết bị khác cần `termote pair` lại. Với Termote quá cũ cho biểu mẫu này, ứng
-dụng báo như vậy và đưa nút **Updates**.
+**Ghép cặp tự động**, còn các thiết bị khác cần `termote pair` lại. Với Termote quá cũ cho biểu mẫu này, ứng
+dụng báo như vậy và đưa nút **Cập nhật**.
 
 ## Mở trên điện thoại
 
-Ứng dụng gọi Termote bằng một tên mà thiết bị khác không mở được, nên trong ứng dụng, **Settings → Devices → Pair
-a device** liệt kê trước các địa chỉ mà điện thoại mở được server, lấy từ chính `termote status --json --no-probe`
-của target: Tailscale HTTPS, Cloudflare Tunnel, địa chỉ Tailscale, rồi mới đến mạng của bạn (kèm tên interface giữ
-địa chỉ đó). Tailscale đứng đầu vì kết nối được mã hoá, chỉ thiết bị của bạn vào được, và vẫn dùng được khi ra
-khỏi nhà; còn địa chỉ LAN là `http` không mã hoá, ai cùng mạng cũng vào được. Địa chỉ của mạng ảo (Docker, máy
+Ứng dụng gọi Termote bằng một tên mà thiết bị khác không mở được, nên trong ứng dụng, **Cài đặt → Thiết bị → Ghép
+thiết bị** liệt kê trước các địa chỉ mà điện thoại mở được server, lấy từ chính `termote status --json --no-probe`
+của đích: Tailscale HTTPS, Cloudflare Tunnel, địa chỉ Tailscale, rồi mới đến mạng của bạn (kèm tên interface giữ
+địa chỉ đó). Tailscale đứng đầu vì kết nối được mã hóa, chỉ thiết bị của bạn vào được, và vẫn dùng được khi ra
+khỏi nhà; còn địa chỉ LAN là `http` không mã hóa, ai cùng mạng cũng vào được. Địa chỉ của mạng ảo (Docker, máy
 ảo, VPN) bị ẩn. Chọn một địa chỉ, rồi:
 
-- **Pair it**: chọn quyền (mặc định toàn quyền; chỉ xem thì xem được mà không gõ được), thời gian điện thoại giữ
-  đăng nhập (mặc định 30 ngày) và tên, rồi bấm **Make the QR code**. Ứng dụng hỏi trước bằng một hộp thoại; với
-  toàn quyền, hộp thoại cảnh báo rằng ai quét được mã sẽ gõ được vào mọi terminal, và nút mặc định là Cancel.
-  Sau đó ứng dụng chạy `termote pair --json` trên target và hiện mã QR cùng link của mã
-  (`<địa chỉ>/pair?code=<mã>`) cho tới khi mã hết hạn sau 5 phút. Tối đa 5 mã trong 10 phút.
-- **Link only**: mã QR chỉ chứa địa chỉ; khi đó điện thoại đăng nhập bằng mật khẩu.
+- **Ghép thiết bị**: chọn quyền (mặc định toàn quyền; chỉ xem thì xem được mà không gõ được), thời gian điện thoại giữ
+  đăng nhập (mặc định 30 ngày) và tên, rồi bấm **Tạo mã QR**. Ứng dụng hỏi trước bằng một hộp thoại; với
+  toàn quyền, hộp thoại cảnh báo rằng ai quét được mã sẽ gõ được vào mọi terminal, và nút mặc định là Hủy.
+  Sau đó ứng dụng chạy `termote pair --json` trên đích và hiện mã QR cùng link của mã
+  (`<address>/pair?code=<code>`) cho tới khi mã hết hạn sau 5 phút. Tối đa 5 mã trong 10 phút.
+- **Chỉ link**: mã QR chỉ chứa địa chỉ; khi đó điện thoại đăng nhập bằng mật khẩu.
 
-**Show the password** hiện tên đăng nhập và mật khẩu (lấy từ `termote show-password --json`) sau một hộp thoại,
-cho tới khi bạn bấm **Hide** hoặc đóng bảng này. Ghép thiết bị an toàn hơn: có thể đăng xuất riêng từng thiết bị đã
+**Hiện mật khẩu** hiện tên đăng nhập và mật khẩu (lấy từ `termote show-password --json`) sau một hộp thoại,
+cho tới khi bạn bấm **Ẩn** hoặc đóng bảng này. Ghép cặp an toàn hơn: có thể đăng xuất riêng từng thiết bị đã
 ghép.
 
 Cả hai đều cần ứng dụng đăng nhập với toàn quyền: ứng dụng chỉ xem thì không tạo được mã và không xem được mật
-khẩu. Khi không có địa chỉ nào điện thoại vào được, bảng này báo như vậy và đưa nút **Open Termote on this
-computer**, nơi Tailscale hoặc Cloudflare Tunnel công bố server (công tắc LAN cũng ở đó). Với địa chỉ LAN, điện
-thoại phải ở cùng mạng, và tường lửa của máy tính có thể hỏi quyền hoặc chặn cổng. Với target WSL ở chế độ NAT (mặc định của WSL),
+khẩu. Khi không có địa chỉ nào điện thoại vào được, bảng này báo như vậy và đưa nút **Mở Termote trên máy
+này**, nơi Tailscale hoặc Cloudflare Tunnel công bố server (công tắc LAN cũng ở đó). Với địa chỉ LAN, điện
+thoại phải ở cùng mạng, và tường lửa của máy tính có thể hỏi quyền hoặc chặn cổng. Với đích WSL ở chế độ NAT (mặc định của WSL),
 điện thoại không vào được distro: hãy đặt `networkingMode=mirrored` trong mục `[wsl2]` của
 `%USERPROFILE%\.wslconfig`, chạy `wsl --shutdown` rồi quay lại. Ứng dụng không bao giờ tự sửa `.wslconfig`.
 
 ## Máy, log và skill
 
-**Settings** còn ba nhóm chỉ có trong ứng dụng, nhóm nào cũng chạy bằng chính CLI của target.
+**Cài đặt** còn ba nhóm chỉ có trong ứng dụng, nhóm nào cũng chạy bằng chính CLI của đích.
 
-**Machines** liệt kê các [máy](/vi/usage/machines/) mà Termote này kết nối tới cùng trạng thái của chúng, và cho
-thêm hoặc gỡ máy. **Add a machine** nhận một `Host` trong `~/.ssh/config` hoặc tên máy, rồi đi từng bước; bước
+**Máy** liệt kê các [máy](/vi/usage/machines/) mà Termote này kết nối tới cùng trạng thái của chúng, và cho
+thêm hoặc gỡ máy. **Thêm máy** nhận một `Host` trong `~/.ssh/config` hoặc tên máy, rồi đi từng bước; bước
 nào cũng có hộp thoại riêng của ứng dụng mà trang web không trả lời thay được:
 
-1. **Connect**: chưa có gì ra mạng cho tới khi bạn đồng ý. Chính ssh của bạn (theo config của bạn, kể cả máy
+1. **Kết nối**: chưa có gì ra mạng cho tới khi bạn đồng ý. Chính ssh của bạn (theo config của bạn, kể cả máy
    trung gian) đọc host key máy đó đưa ra, không đăng nhập (`termote machine add <alias> --scan-host-key --json`).
-2. **Host key**: hộp thoại hiện dấu vân tay của khoá. Nếu ssh của bạn chưa tin khoá này, hãy so nó với khoá
+2. **Host key**: hộp thoại hiện dấu vân tay của khóa. Nếu ssh của bạn chưa tin khóa này, hãy so nó với khóa
    thật của máy (chạy `ssh-keygen -lf` với file `/etc/ssh/ssh_host_*_key.pub` tương ứng trên máy đó). Từ đó
-   Termote chỉ tin đúng khoá này cho máy: máy nào đưa khoá khác sẽ bị từ chối.
-3. **Kiểm tra**: ssh của bạn đăng nhập bằng khoá của bạn và hỏi Termote trên máy đó nằm ở đâu (`--dry-run
+   Termote chỉ tin đúng khóa này cho máy: máy nào đưa khóa khác sẽ bị từ chối.
+3. **Kiểm tra**: ssh của bạn đăng nhập bằng khóa của bạn và hỏi Termote trên máy đó nằm ở đâu (`--dry-run
    --json`). Mục này hiện kết quả và các câu sẽ hỏi khi thêm.
-4. **Add it**: mỗi câu (cài Termote lên đó, cập nhật nó, đặt khoá của Termote lên đó) có hộp thoại riêng, và chỉ
+4. **Thêm**: mỗi câu (cài Termote lên đó, cập nhật nó, đặt khóa của Termote lên đó) có hộp thoại riêng, và chỉ
    câu nào bạn đồng ý mới được làm. Nếu máy đã đổi từ lúc kiểm tra, lệnh thêm dừng lại và bảo bạn kiểm tra lại.
 
-Với máy chỉ cho đăng nhập bằng mật khẩu, ứng dụng không bao giờ nhập mật khẩu SSH. **Show my public key** hiện
-khoá của chính bạn (`termote machine user-key --json`), kèm lệnh thêm khoá vào `~/.ssh/authorized_keys` trên máy
+Với máy chỉ cho đăng nhập bằng mật khẩu, ứng dụng không bao giờ nhập mật khẩu SSH. **Xem public key của tôi** hiện
+khóa của chính bạn (`termote machine user-key --json`), kèm lệnh thêm khóa vào `~/.ssh/authorized_keys` trên máy
 đó (với OpenSSH trên Windows là `%USERPROFILE%\.ssh\authorized_keys`, hoặc
 `C:\ProgramData\ssh\administrators_authorized_keys` cho tài khoản quản trị). Đăng nhập vào máy đó bằng mật khẩu
-như mọi khi, thêm khoá, rồi bấm **Try again**. Nếu chưa có khoá, **Make a key** tạo `~/.ssh/id_ed25519` sau một
-hộp thoại: khoá này không có cụm mật khẩu bảo vệ, nên muốn có thì bạn tự tạo bằng `ssh-keygen`. Máy Windows
+như mọi khi, thêm khóa, rồi bấm **Thử lại**. Nếu chưa có khóa, **Tạo khóa** tạo `~/.ssh/id_ed25519` sau một
+hộp thoại: khóa này không có cụm mật khẩu bảo vệ, nên muốn có thì bạn tự tạo bằng `ssh-keygen`. Máy Windows
 (`--remote-exe`, `--print-key`) vẫn phải thêm trong terminal.
 
-**Remove** hỏi có gỡ luôn khoá của Termote trên máy đó không (`termote machine remove --yes`) hay để nguyên
+**Xóa** hỏi có gỡ luôn khóa của Termote trên máy đó không (`termote machine remove --yes`) hay để nguyên
 (`--keep-remote-key`). Sidebar cập nhật ngay.
 
-**Logs** hiện phần cuối log của server (hoặc mọi log), từ 200 tới 2000 dòng, mỗi file tối đa 256 KB. **Follow**
-đọc lại mỗi 3 giây khi cửa sổ đang hiện, và thưa dần (tới 15 giây) khi không có gì mới. **Save as a file** dùng
-hộp thoại lưu file; **Empty the logs** hỏi trước rồi làm trống log (`termote logs clean`), server vẫn tiếp tục ghi
+**Log** hiện phần cuối log của server (hoặc mọi log), từ 200 tới 2000 dòng, mỗi file tối đa 256 KB. **Theo dõi**
+đọc lại mỗi 3 giây khi cửa sổ đang hiện, và thưa dần (tới 15 giây) khi không có gì mới. **Lưu thành file** dùng
+hộp thoại lưu file; **Làm trống log** hỏi trước rồi làm trống log (`termote logs clean`), server vẫn tiếp tục ghi
 vào đó. Log chỉ ở trong ứng dụng, trừ khi bạn lưu ra file.
 
-**Skills** cài, cập nhật hoặc gỡ [skill điều phối](/vi/usage/orchestrator/) cho Claude Code và Codex (`termote
+**Skill** cài, cập nhật hoặc gỡ [skill điều phối](/vi/usage/orchestrator/) cho Claude Code và Codex (`termote
 skills install --agent=claude`, ...). Agent chưa được cài trên máy thì không cài được skill, và thư mục cùng tên
 skill mà Termote không tạo ra sẽ được để nguyên.
 
 ## Menu Termote
 
-Menu **Termote** chứa Target, Web access, phiên bản của server, Reload và Quit.
+Menu **Termote** chứa Chọn Termote, Truy cập web, phiên bản của server, Tải lại và Thoát.
 
 - **Windows**: nhấp chuột phải vào biểu tượng Termote ở khay hệ thống; nhấp chuột trái thì cửa sổ hiện lên trước.
-  Cửa sổ không còn thanh menu.
+  Cửa sổ không có thanh menu.
 - **Linux**: cũng là biểu tượng ở khay khi màn hình nền hiện được biểu tượng khay (KDE, hoặc GNOME có extension
   AppIndicator); nếu không, cửa sổ giữ thanh menu **Termote**.
 - **macOS**: mục **Termote** trên thanh menu ở đầu màn hình.
 
-Reload là `Ctrl+Shift+R` (`Cmd+Shift+R` trên macOS), Quit là `Ctrl+Shift+Q`: `Ctrl+R` và `Ctrl+Q` để lại cho
+Tải lại là `Ctrl+Shift+R` (`Cmd+Shift+R` trên macOS), Thoát là `Ctrl+Shift+Q`: `Ctrl+R` và `Ctrl+Q` để lại cho
 terminal.
 
 ## Nhiều cửa sổ
 
 **Mở trong cửa sổ mới** (Shift+Click cho cửa sổ nhỏ hơn) mở một phiên, trang tổng quan hoặc máy khác trong một cửa
-sổ của ứng dụng, như trên trình duyệt; mở cùng lúc tối đa 8 cửa sổ. Tiêu đề mỗi cửa sổ theo trang của nó. Reload chỉ
-tải lại cửa sổ đang ở trước. Đóng cửa sổ chính thì ứng dụng thoát; đổi đích, hoặc server ngừng trả lời, thì các cửa
+sổ của ứng dụng, như trên trình duyệt; mở cùng lúc tối đa 8 cửa sổ. Tiêu đề mỗi cửa sổ theo trang của nó. Tải lại chỉ
+áp dụng cho cửa sổ đang ở trên cùng. Đóng cửa sổ chính thì ứng dụng thoát; đổi đích, hoặc server ngừng trả lời, thì các cửa
 sổ còn lại đóng theo. Bấm vào thông báo thì phiên của nó mở ở cửa sổ chính.
 
 ## Cập nhật Termote
 
-**Settings → Updates** cho biết khi có bản Termote mới hơn: ứng dụng hỏi chính server qua
-`termote update --check`, không hỏi GitHub, nhiều nhất mỗi giờ một lần. **Run in a new tab** cập nhật server như
+**Cài đặt → Cập nhật** cho biết khi có bản Termote mới hơn: ứng dụng hỏi chính server qua
+`termote update --check`, không hỏi GitHub, nhiều nhất mỗi giờ một lần. **Chạy trong tab mới** cập nhật server như
 trên trình duyệt; terminal tự kết nối lại sau khi server khởi động lại, và ứng dụng mở lại kết nối của nó khi bản
-mới đã trả lời. Khi không tab nào chạy được lệnh cập nhật (psmux trên Windows, Windows PowerShell 5.1, một session
-Zellij không có client), nút đổi thành **Update Termote** và ứng dụng tự chạy sau khi hỏi bạn, rồi hiện tiến trình; bản cài bằng Homebrew thì cập nhật qua brew. Ứng
+mới đã trả lời. Khi không tab nào chạy được lệnh cập nhật (psmux trên Windows, Windows PowerShell 5.1, một phiên
+Zellij không có client), nút đổi thành **Cập nhật Termote** và ứng dụng tự chạy sau khi hỏi bạn, rồi hiện tiến trình; bản cài bằng Homebrew thì cập nhật qua brew. Ứng
 dụng không bao giờ dừng một lần cập nhật đang chạy: lần nào thất bại sẽ tự quay về bản cũ, và trang hiện những gì
 lệnh đã in ra.
 
-Termote 2.38.x không kiểm tra được từ ứng dụng: Settings báo điều đó nhưng vẫn có nút cập nhật, và lệnh cập nhật sẽ
+Termote 2.38.x không kiểm tra được từ ứng dụng: Cài đặt báo điều đó nhưng vẫn có nút cập nhật, và lệnh cập nhật sẽ
 báo nếu đã là bản mới nhất. Khi server mới hơn ứng dụng quá nhiều, ứng dụng hiện một trang nhắc bạn cập nhật chính
 ứng dụng.
 
 ### Tự cập nhật ứng dụng
 
-Settings → Updates hiện phiên bản của ứng dụng bên cạnh phiên bản của server. Khi một trong hai đã cũ, nút cập nhật
+Cài đặt → Cập nhật hiện phiên bản của ứng dụng bên cạnh phiên bản của server. Khi một trong hai đã cũ, nút cập nhật
 hỏi bạn trong một hộp thoại duy nhất:
 
-- **Update server and app**: server cập nhật trước (trong một tab mới, hoặc do ứng dụng chạy), sau đó ứng dụng lên
+- **Cập nhật server và ứng dụng**: server cập nhật trước (trong một tab mới, hoặc do ứng dụng chạy), sau đó ứng dụng lên
   đúng phiên bản server đang chạy. Server cài bằng Homebrew thì cập nhật qua brew, và ứng dụng chờ nó xong.
-- **App only**: chỉ có khi server đã chạy bản phát hành mới hơn ứng dụng.
-- **Cancel**: không có gì thay đổi.
+- **Chỉ ứng dụng**: chỉ có khi server đã chạy bản phát hành mới hơn ứng dụng.
+- **Hủy**: không có gì thay đổi.
 
 Ứng dụng tải bản mới từ trang phát hành, kiểm tra chữ ký của `checksums.txt` và sha256 của file, rồi đóng các cửa
 sổ và mở lại bằng bản mới. Hãy đóng các cửa sổ khác của ứng dụng trước: nếu còn một bản khác của ứng dụng đang
 chạy, lần cập nhật dừng lại và báo cho bạn. Cài đặt, các đích và phiên đăng nhập được giữ nguyên. Ứng dụng không
 bao giờ lùi về bản cũ hơn, không vượt qua phiên bản của server, và không nhận bản phát hành chưa ký. Nếu bản mới
-không khởi động được trong vòng ba phút, bản cũ tự đặt mình về chỗ cũ.
+không khởi động được trong vòng ba phút, bản cũ tự khôi phục lại.
 
 Ứng dụng chỉ tự cập nhật khi thay được chính file của nó:
 
 - **Linux**: file AppImage, chạy đúng dạng AppImage (không giải nén ra). Bản cài từ gói `.deb` hoặc `.rpm` không
-  tự cập nhật: Settings báo như vậy, và bạn cài gói mới giống cách đã cài gói đầu
-  (`sudo apt install ./<bản-mới>.deb`, `sudo dnf install ./<bản-mới>.rpm`).
+  tự cập nhật: Cài đặt báo như vậy, và bạn cài gói mới giống cách đã cài gói đầu
+  (`sudo apt install ./<new>.deb`, `sudo dnf install ./<new>.rpm`).
 - **Windows**: ứng dụng đã cài bằng bộ cài, và `termote-desktop.exe` từ file zip giữ nguyên tên đó, nằm trong thư
   mục bạn ghi được (không phải Program Files), khi Smart App Control đang tắt. Sau đó **Installed apps** cũng hiện
   phiên bản mới. Chạy bộ cài mới hơn đè lên bản đã cài cũng cập nhật nó, và giữ lựa chọn lối tắt trên màn hình nền
@@ -354,12 +354,12 @@ không khởi động được trong vòng ba phút, bản cũ tự đặt mình
   về (App Translocation), sẽ nhắc bạn chuyển nó vào Applications trước. Bản mới mở lên mà Gatekeeper không hỏi
   lại.
 
-Ở những nơi còn lại, Settings cho biết phiên bản cần tải. Nếu máy tắt giữa lúc cập nhật, hãy đổi bản sao còn nằm
+Ở những nơi còn lại, Cài đặt cho biết phiên bản cần tải. Nếu máy tắt giữa lúc cập nhật, hãy đổi bản sao còn nằm
 cạnh ứng dụng về tên cũ: `termote-desktop.exe.old` thành `termote-desktop.exe`, hoặc `<name>.AppImage.old` thành
 `<name>.AppImage`, hoặc `Termote.app.old` thành `Termote.app`.
 
-Bản cập nhật backend terminal cũng do server làm: mục **Terminal backend** trong cùng nhóm chạy nó trong tab mới
-khi tab chạy được tác vụ, còn không thì hiện lệnh để bạn tự chạy; ứng dụng không có trình cập nhật riêng cho backend.
+Bản cập nhật backend terminal cũng do server làm: mục **Backend terminal** trong cùng nhóm chạy nó trong tab mới
+khi tab chạy được Task, còn không thì hiện lệnh để bạn tự chạy; ứng dụng không có trình cập nhật riêng cho backend.
 
 ### Gỡ ứng dụng
 
@@ -374,23 +374,23 @@ khi tab chạy được tác vụ, còn không thì hiện lệnh để bạn t�
 ## Đích WSL (Windows)
 
 Trên Windows, ứng dụng còn tới được Termote chạy trong một bản WSL. Chọn bản WSL trong menu của ứng dụng:
-`Termote → Target → WSL: <distro>`, rồi bấm **Install Termote** nếu trong đó chưa có Termote (xem
+`Termote → Chọn Termote → WSL: <distro>`, rồi bấm **Cài Termote** nếu trong đó chưa có Termote (xem
 [Cài Termote từ ứng dụng](#cài-termote-từ-ứng-dụng)), hoặc tự cài trong đó bằng
-[bộ cài Linux](/vi/installation/native/) rồi khởi động nó (`termote start --web=false`). Mục `This computer` là
+[bộ cài Linux](/vi/installation/native/) rồi khởi động nó (`termote start --web=false`). Mục `Máy này` là
 server trên Windows.
 
 Ứng dụng chạy `termote desktop-link` trong bản WSL qua `wsl.exe` với một shell đăng nhập, nhờ vậy tìm thấy
-`~/.local/bin` (và `current/bin` của bản cài khi thư mục đó không có trên `PATH` của shell ấy). Mỗi đích ghép riêng: muốn dùng đích WSL thì chạy `termote pair` bên trong bản WSL đó.
+`~/.local/bin` (và `current/bin` của bản cài khi thư mục đó không có trên `PATH` của shell ấy). Mỗi đích được ghép cặp riêng: muốn dùng đích WSL thì chạy `termote pair` bên trong bản WSL đó.
 
 ## Truy cập web
 
-Mục **Termote → Web access** cho biết cổng web của server đang bật hay tắt, và sau khi hỏi bạn, nó bật hoặc tắt
+Mục **Termote → Truy cập web** cho biết cổng web của server đang bật hay tắt, và sau khi hỏi bạn, nó bật hoặc tắt
 cổng bằng cách chạy `termote restart --web` hay `termote restart --web=false` trên đích. `restart` giữ nguyên
 service mà `termote start` đã cài, cùng `PATH` của shell bạn dùng, nên backend (Herdr, Zellij) và các công cụ
 trong terminal vẫn được tìm thấy. Với Termote cũ hơn bản này, hãy chạy `termote update` trước. Khi cổng tắt:
 
 - Termote không mở cổng TCP nào; chỉ CLI và ứng dụng desktop tới được server;
-- trình duyệt và điện thoại không vào được, còn `termote url` và các đường dẫn đăng nhập báo cổng web đang tắt;
+- trình duyệt và điện thoại không vào được, còn `termote url` và các link đăng nhập báo cổng web đang tắt;
 - `--web=false` bị từ chối khi cấu hình đã lưu còn LAN, Tailscale, Cloudflare hay header IP client của proxy:
   ứng dụng hiện thông báo đó và không đổi gì. Hãy tắt chúng trước (ví dụ `termote start --lan=false`).
 

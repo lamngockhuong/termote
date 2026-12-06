@@ -69,10 +69,10 @@ bind m set -g mouse \; display "Mouse #{?mouse,on,off}"
 tmux source-file ~/.tmux.conf
 ```
 
-Cho phép: **Icon Copy** → di chuyển → **Space** → chọn → **Enter** → **Icon Paste**
+Sau đó bạn copy/paste được như sau: **biểu tượng Copy** → di chuyển → **Space** → chọn → **Enter** → **biểu tượng Paste**
 
 <Aside type="tip" title="Copy ra bảng nhớ tạm của hệ thống">
-  Khi bật chuột, tmux bắt sự kiện chuột. Để copy ra bảng nhớ tạm của hệ thống:
+  Khi bật chuột, tmux nhận hết sự kiện chuột. Để copy ra bảng nhớ tạm của hệ thống:
   - **Giữ Shift** khi chọn chữ (vượt qua tmux, dùng vùng chọn của terminal)
   - Hoặc nhấn **Ctrl+b m** để tạm tắt chuột
 </Aside>
@@ -103,7 +103,7 @@ Cho phép: **Icon Copy** → di chuyển → **Space** → chọn → **Enter** 
   </TabItem>
 </Tabs>
 
-Bản cài bằng Homebrew được cập nhật bằng `brew upgrade termote && termote restart` thay cho `termote update`, và gỡ bằng `termote uninstall && brew uninstall termote`. Mỗi máy
+Nếu cài bằng Homebrew, bạn cập nhật bằng `brew upgrade termote && termote restart` thay cho `termote update`, và gỡ bằng `termote uninstall && brew uninstall termote`. Mỗi máy
 chỉ nên giữ một bản cài: bản của trình cài đặt và bản của brew đăng ký cùng một service.
 
 Sau đó mở http://127.0.0.1:7680 (Windows: http://127.0.0.1:7690). Cách cố định phiên bản và vị trí các file nằm ở
@@ -120,7 +120,7 @@ nháp chưa lưu vẫn nằm ở `localhost`, và app đã cài phải được 
 <Steps>
 1. **Chọn backend** ở lần đầu: Herdr nếu server của nó trả lời trên socket (`$HERDR_SOCKET_PATH`, nếu không có
    thì `herdr.sock` trong thư mục config của Herdr: `$XDG_CONFIG_HOME/herdr` hoặc `~/.config/herdr`; trên Windows
-   là `%APPDATA%\herdr`, kết nối tới `\\.\pipe\` cộng đường dẫn đó), tmux (trên Windows là psmux) nếu đã được cài. Khi có cả hai, nó hỏi bạn; nếu không có terminal để
+   là `%APPDATA%\herdr`, kết nối qua named pipe), tmux (trên Windows là psmux) nếu đã được cài. Khi có cả hai, nó hỏi bạn; nếu không có terminal để
    hỏi, nó chọn tmux và in ra cách đổi. Khi không có cái nào, nó dừng lại và gợi ý cách cài. Lựa chọn được lưu
    lại và không dò lại nữa, trừ khi bạn truyền `--mux`. Zellij và herdr-core không bao giờ được dò: hãy chọn
    bằng `--mux zellij` hay `--mux hc`, hoặc qua menu (`termote` không kèm lệnh).
@@ -129,8 +129,8 @@ nháp chưa lưu vẫn nằm ở `localhost`, và app đã cài phải được 
    khẩu chỉ được in ra một lần, và chỉ khi `start` chạy trong terminal: khi agent lập trình, script hay một pipe
    chạy nó, `start` chỉ in tên đăng nhập. Về sau `termote show-password` sẽ hiện lại.
 
-3. **Kiểm tra cổng và Tailscale trước.** Nếu có gì hỏng, server đang chạy vẫn được giữ nguyên, nên một lần gõ
-   sai không cắt kết nối mà bạn có thể đang dùng.
+3. **Kiểm tra cổng và Tailscale trước.** Nếu có bước nào lỗi, server đang chạy vẫn được giữ nguyên, nên một lần gõ
+   sai không cắt mất kết nối mà bạn có thể đang dùng.
 
 4. **Đăng ký `termote serve` với trình quản lý dịch vụ** rồi khởi động nó (xem bảng dưới), chờ tới khi server
    báo đúng phiên bản này, sau đó in ra các URL, các tên host được phép và thông tin đăng nhập. Nó luôn cảnh báo
@@ -154,8 +154,8 @@ Unit, plist hay tác vụ đã lập lịch đều không chứa mật khẩu ha
 
 ## Tùy chọn khởi động
 
-Mọi tùy chọn đều được lưu. Cờ nào bạn không truyền thì giữ giá trị đã lưu, nên `termote start` không kèm cờ nào
-sẽ khởi động server y như lần trước. Tùy chọn kiểu bật/tắt được tắt bằng `=false`.
+Mọi tùy chọn đều được lưu. Cờ nào bạn không truyền sẽ giữ giá trị đã lưu, nên `termote start` không kèm cờ nào
+sẽ khởi động server y như lần trước. Muốn tắt một tùy chọn bật/tắt, hãy thêm `=false`.
 
 | Tùy chọn                    | Mô tả                                                                  |
 | --------------------------- | ---------------------------------------------------------------------- |
@@ -164,7 +164,7 @@ sẽ khởi động server y như lần trước. Tùy chọn kiểu bật/tắt
 | `--tailscale <host[:port]>` | Công khai qua [Tailscale HTTPS](/vi/installation/tailscale/) (mặc định 443) |
 | `--no-tailscale`            | Ngừng công khai qua Tailscale                                          |
 | `--cloudflare <host>`       | Hostname của [Cloudflare Tunnel](/vi/installation/cloudflare/) do bạn tự chạy (không dùng cùng `--no-auth`) |
-| `--no-cloudflare`           | Xoá hostname Cloudflare đã lưu                                         |
+| `--no-cloudflare`           | Xóa hostname Cloudflare đã lưu                                         |
 | `--proxy-client-header <name>` | Header mà proxy đặt địa chỉ client vào (mặc định với `--cloudflare`: `CF-Connecting-IP`) |
 | `--no-proxy-client-header`  | Thôi đọc header đó                                                     |
 | `--no-auth[=false]`         | Tắt đăng nhập                                                          |
@@ -186,23 +186,24 @@ termote start                        # same options as last time
 termote start --lan=false            # back to this machine only
 termote start --allow-host box.local # accept another host name
 termote start --remove-host box.local
+termote start --allow-path ~/notes   # edit a folder outside the pane in Files
 termote start --fresh                # new password
 termote start --user alice           # log in as alice instead of admin
 ```
 
-Các tên host luôn được phép gồm địa chỉ nội bộ của máy (`localhost`, `127.0.0.1`), tên Tailscale, các tên trong `--allow-host`, và khi có `--lan` thì cả
-địa chỉ mà request đi tới (nhờ vậy vẫn chạy khi IP LAN đổi). Request tới tên khác nhận lỗi 403, trong đó ghi sẵn
+Các tên host luôn được phép gồm địa chỉ loopback, tên Tailscale, các tên trong `--allow-host`, và khi có `--lan` thì cả
+địa chỉ mà request đi tới (nhờ vậy vẫn chạy khi IP LAN đổi). Request tới tên khác nhận lỗi 403, kèm sẵn
 lệnh `termote start --allow-host <name>` cần chạy.
 
 ### Các user khác trên máy này
 
-Trên Linux và Windows, server từ chối mọi kết nối xuất phát từ chính máy này của một OS user khác, dù kết nối tới
+Trên Linux và Windows, server từ chối mọi kết nối mà một OS user khác mở từ chính máy này, dù kết nối tới
 `127.0.0.1` hay tới địa chỉ LAN của máy. Chỉ user của bạn, root/SYSTEM và các user bạn cho phép được vào. Proxy
 đứng trước Termote mà chạy dưới user riêng (`nginx` dưới `www-data`, `caddy` dưới `caddy`) cần được cho phép; khi từ chối, log của
 server ghi sẵn lệnh cần chạy. Trên Windows, proxy chạy như một service được vào khi chính nó là tiến trình
-của service và user của bạn không đọc được token của nó (nếu đọc được, nó được tính là account của nó, cần
-cho phép như mọi user khác); proxy do một công cụ chạy dịch vụ như NSSM hay WinSW khởi động thì bị từ chối: hãy đăng ký chính proxy làm
-service, hoặc chạy nó dưới user của bạn. Service mà user của bạn không mở được tiến trình cũng bị từ chối: với
+của service và user của bạn không đọc được token của nó (nếu đọc được, kết nối được tính cho tài khoản chạy proxy, và
+bạn cho phép tài khoản đó như mọi user khác); proxy do một công cụ chạy dịch vụ như NSSM hay WinSW khởi động thì bị từ chối: hãy đăng ký chính proxy làm
+service, hoặc chạy nó dưới user của bạn. Service mà user của bạn hoàn toàn không mở được cũng bị từ chối: với
 tài khoản thường, `tailscaled` là một trong số đó, nên [`--tailscale`](/vi/installation/tailscale/) không chạy
 được trên Windows native.
 
@@ -219,13 +220,13 @@ macOS không kiểm tra user của kết nối, còn WSL 2 để mọi user Wind
   (một cổng khác của cùng server, một ứng dụng khác trên cùng domain) sẽ nhận cookie session của Termote mỗi khi bạn
   mở nó, tức là có luôn một terminal đã đăng nhập. Trên server còn chạy thứ khác, hãy mở Termote qua một tên chỉ
   mình nó dùng: tên Tailscale, hoặc một tên riêng như `termote.example.com`. Với thiết bị không còn dùng, hãy chọn
-  `Log out` trong menu **More**.
+  **Đăng xuất** trong menu **Tùy chọn khác**.
 </Aside>
 
 ## Backend Herdr
 
 Linux, macOS và Windows đều có thể điều khiển workspace của Herdr thay cho tmux (trên Windows là psmux). Herdr phải được cài trên máy này
-([cài Herdr](https://herdr.dev/#install)); Termote giao tiếp với socket của nó và tự chạy `herdr server` khi nó chưa chạy. Nếu Herdr đang chạy ở lần
+([cài Herdr](https://herdr.dev/#install)); Termote giao tiếp qua socket của Herdr và tự chạy `herdr server` khi Herdr chưa chạy. Nếu Herdr đang chạy ở lần
 `start` đầu tiên, nó được chọn tự động; nếu không thì chạy:
 
 ```bash
@@ -236,13 +237,13 @@ termote start --mux herdr
   - Chọn tab hoặc pane trên PWA **không** thay đổi nội dung đang hiện trên desktop của Herdr,
   mà chỉ đổi pane mà client đang nhận luồng. Không có nút "hiện trên desktop".
   - Mỗi pane có một huy hiệu trạng thái agent (`idle`/`working`/`blocked`/`done`), được làm mới
-  tối đa một lần trong mỗi khoảng làm mới đã cấu hình; trạng thái không được đẩy về ngay lập tức.
+  nhiều nhất một lần mỗi chu kỳ poll đã cấu hình; trạng thái không cập nhật ngay lập tức.
   - Herdr không cần chạy sẵn. Khi bạn mở trang mà không có gì trả lời trên socket của Herdr, Termote chạy `herdr server`
   ở nền; trang kết nối được sau vài giây (15 giây đầu sau khi server khởi động dành cho bạn hoặc cho một dịch vụ
   khởi động Herdr, và sau một lần khởi động thất bại Termote chờ 30 giây, tăng gấp đôi mỗi lần đến tối đa 10 phút). Thiết bị chỉ xem
   không bao giờ khởi động Herdr. Không có tùy chọn nào để tắt tính năng này.
   - Herdr chạy theo cách này vẫn chạy sau `termote stop`, `restart` và `update`, giống tmux, và `termote stop` không dừng nó.
-  Khi còn một trang đầy đủ quyền đang mở, Herdr đã dừng bằng `herdr server stop` sẽ được chạy lại. Đầu ra của nó nằm trong `herdr-autostart.log`,
+  Khi còn một trang toàn quyền đang mở, Herdr đã dừng bằng `herdr server stop` sẽ được chạy lại. Đầu ra của nó nằm trong `herdr-autostart.log`,
   hiện qua `termote logs` và `termote logs follow`, không hiện qua `termote logs server`.
   - Các pane của nó nhận môi trường của dịch vụ: biến do phiên đăng nhập hoặc terminal đặt (`SSH_AUTH_SOCK`,
   `DISPLAY`/`WAYLAND_DISPLAY`, đôi khi `DBUS_SESSION_BUS_ADDRESS`, `COLORTERM`) có thể thiếu, còn biến trong file rc của shell vẫn có.
@@ -266,7 +267,7 @@ nó. Zellij không bao giờ được chọn tự động:
 termote start --mux zellij
 ```
 
-Một nhóm là một phiên Zellij, một tab là một tab Zellij và một pane là một pane terminal (pane plugin không hiện).
+Một group là một phiên Zellij, một tab là một tab Zellij và một pane là một pane terminal (pane plugin không hiện).
 Mọi phiên đang chạy của bạn đều được liệt kê, giống tmux. `start` chuyển `ZELLIJ_SOCKET_DIR`, `XDG_RUNTIME_DIR`
 và, trên macOS, `TMPDIR` từ shell của bạn sang service, để service thấy đúng các phiên mà shell đó thấy; hãy chạy
 `termote start` từ shell có các phiên bạn muốn dùng.
@@ -277,8 +278,8 @@ và, trên macOS, `TMPDIR` từ shell của bạn sang service, để service th
   - Chọn tab trên PWA **không** làm client Zellij của bạn di chuyển; mỗi thiết bị tự chọn tab của mình.
   - Client của Termote ở chế độ `locked` của Zellij, nên các phím Ctrl trên thanh công cụ (Ctrl B, P, N, T, O, Q...)
   tới được pane. Các phím tắt chế độ `locked` của riêng bạn vẫn có tác dụng (Ctrl g của cấu hình mặc định mở khóa).
-  - Không có cuộn phía server: con lăn chuột cuộn qua chính Zellij, cho mọi client đang xem pane đó. Select
-  text vẫn hiện lịch sử của pane.
+  - Không có cuộn phía server: con lăn chuột cuộn qua chính Zellij, cho mọi client đang xem pane đó. **Chọn chữ**
+  vẫn hiện lịch sử của pane.
   - Tab mới cần một client đang gắn vào phiên (một terminal, hoặc Termote đang hiện nó); nếu không bạn sẽ thấy
   "Hãy mở phiên Zellij này trong một terminal (hoặc trong Termote) trước khi thêm tab".
   - Đóng một phiên từ Termote sẽ xóa nó: Zellij không thể khôi phục lại.
@@ -291,7 +292,7 @@ và, trên macOS, `TMPDIR` từ shell của bạn sang service, để service th
 [herdr-core](https://herdr.dev/core/) giữ các terminal chạy cho ứng dụng herdr và mọi client khác. Với
 `--mux hc`, Termote là thêm một client như thế: nó hiện đúng các space, tab và pane mà ứng dụng herdr đang hiện
 trên máy này, theo bố cục của ứng dụng. Cần có `hc` 0.1.16 trở lên trong PATH (bản phát hành của hc chỉ kèm
-mã băm để đối chiếu, không có chữ ký); `start` kiểm phiên bản rồi lưu lại đường dẫn tới `hc`. Termote không bao giờ tự
+mã băm để đối chiếu, không có chữ ký); `start` kiểm tra phiên bản rồi lưu lại đường dẫn tới `hc`. Termote không bao giờ tự
 chọn backend này:
 
 ```bash
@@ -304,9 +305,9 @@ termote start --mux hc
 - **Chỉ terminal của ứng dụng herdr được hiện.** Terminal do chương trình khác mở trong phần lõi mà không mang
   nhãn của ứng dụng thì bị ẩn, giống trong ứng dụng.
 - **Gõ từ điện thoại không đổi khổ pane trên desktop.** Pane giữ khổ của desktop, trừ khi bạn bật
-  **Fit herdr pane to this device** trong Settings.
+  **Co giãn pane herdr theo thiết bị này** trong Cài đặt.
 - **Trạng thái agent** do chính agent báo (Claude Code báo `working`, `blocked` và `done`). Agent bạn đã xem trong
-  Termote thôi hiện "done" bên ứng dụng, và ngược lại.
+  Termote không còn hiện "done" bên ứng dụng, và ngược lại.
 - **Group mới không có tên**: ứng dụng đặt tên space theo thư mục, nên Termote chỉ hỏi thư mục, và không đổi tên
   group được. Zoom, swap, resize và tên pane để ứng dụng lo.
 - **Termote tự khởi động phần lõi** khi bạn mở trang mà nó chưa chạy, giống cách Termote khởi động Herdr. Phần
@@ -338,9 +339,9 @@ termote logs clean      # delete the log files
 termote show-password   # print the saved username and password
 ```
 
-`termote restart` nhận cùng tuỳ chọn với `start` và lưu chúng giống hệt, nhưng không bao giờ đăng ký lại
+`termote restart` nhận cùng tùy chọn với `start` và lưu chúng giống hệt, nhưng không bao giờ đăng ký lại
 service, nên service giữ nguyên `PATH` vốn có. `--dry-run` chạy mọi bước kiểm tra mà `start` hay `restart` chạy
-trước khi dừng server, và không đổi gì; thêm `--json` thì nó in các tuỳ chọn thành một đối tượng JSON (không bao
+trước khi dừng server, và không đổi gì; thêm `--json` thì nó in các tùy chọn thành một đối tượng JSON (không bao
 giờ có mật khẩu), kèm `hasService` và `devicesWillSignOut` (mật khẩu hay tên đăng nhập mới sẽ đăng xuất mọi
 thiết bị đã ghép).
 
@@ -362,7 +363,7 @@ termote update --force           # cài lại phiên bản hiện tại
 ```
 
 `update` tải bản phát hành về và kiểm tra `.sha256`, và từ bản 1.10.0 trở đi kiểm cả chữ ký của bản phát hành: một
-tệp nén không được khoá phát hành của Termote ký sẽ bị từ chối, kể cả khi mã băm khớp. Khi không có `--version`, nó không bao giờ
+tệp nén không được khóa phát hành của Termote ký sẽ bị từ chối, kể cả khi mã băm khớp. Khi không có `--version`, nó không bao giờ
 quay từ một bản có chữ ký về một bản trước 1.10.0; muốn cài bản đó thì ghi rõ phiên bản. Sau đó nó cài bản mới cạnh bản hiện tại, chuyển sang bản mới, khởi động lại
 dịch vụ rồi chờ tới khi server báo phiên bản mới và tiếp tục trả lời. Nếu không được như vậy, nó chuyển về bản
 trước và khởi động lại bản đó. Bản hiện tại và bản trước đều được giữ lại; cấu hình và phần đăng ký dịch vụ không
@@ -374,7 +375,7 @@ trình cài đặt đặt vào.
 ## Gỡ cài đặt
 
 ```bash
-termote uninstall          # giữ cấu hình, mật khẩu đã lưu, log, thư mục của các group gần đây và các file đã xoá
+termote uninstall          # giữ cấu hình, mật khẩu đã lưu, log, thư mục của các group gần đây và các file đã xóa
 termote uninstall --purge  # xóa luôn những thứ đó
 ```
 
@@ -384,19 +385,19 @@ khi cài lại, mật khẩu giữ nguyên và các thiết bị không phải �
 Trên Windows, `%APPDATA%\termote` và `%LOCALAPPDATA%\termote\state` được giữ lại. Thêm `--purge` để xóa cả
 những thư mục này; menu tương tác sẽ hỏi bạn.
 
-Các file bạn đã xoá từ view Files cũng được giữ lại (chúng nằm trong một thùng rác cạnh thư mục ảnh tải lên,
+Các file bạn đã xóa từ view Files cũng được giữ lại (chúng nằm trong một thùng rác cạnh thư mục ảnh tải lên,
 như `~/.cache/termote/trash`), vì đó là file của bạn chứ không phải bộ nhớ đệm; `uninstall` in ra thư mục này.
-`--purge` xoá luôn nó.
+`--purge` xóa luôn nó.
 
-`uninstall` cũng xoá skill orchestrator mà `termote skills install` đã ghi cho Claude Code và Codex (thư mục
+`uninstall` cũng xóa skill orchestrator mà `termote skills install` đã ghi cho Claude Code và Codex (thư mục
 cùng tên do bạn tự tạo thì được giữ lại) và các file prompt mà `agents start` để lại trong bộ nhớ đệm của
 Termote.
 
 Các worktree mà agent tạo bằng `--worktree` (`~/.termote/worktrees`) chứa code của bạn, nên cả `uninstall`
-lẫn `--purge` đều không xoá chúng; `uninstall` in ra thư mục này. Hãy xoá từng cái bằng `git worktree remove`
+lẫn `--purge` đều không xóa chúng; `uninstall` in ra thư mục này. Hãy xóa từng cái bằng `git worktree remove`
 từ repository của nó.
 
-Trên Windows, các file của `termote.exe` đang chạy được xóa ngay sau khi lệnh kết thúc.
+Trên Windows, các file của `termote.exe` đang chạy được xóa một lát sau khi lệnh kết thúc.
 
 ## Ngăn macOS ngủ
 
@@ -444,7 +445,7 @@ termote logs server     # last server log lines
 | Dừng khi bạn đăng xuất (Linux)           | `loginctl enable-linger $USER`                                                               |
 | Không chạy sau khi khởi động lại (WSL2)  | Ở đó không có user systemd: chạy lại `termote start`, hoặc bật systemd trong WSL             |
 | Không có phiên nào, `mux command failed` (Windows) | `psmux list-windows -t main` không in gì dù `psmux ls` vẫn liệt kê phiên: có phần mềm đang lọc lưu lượng localhost. Với AdGuard, tắt "Filter localhost" |
-| PWA cache cũ                             | menu More (⋯) → `Clear cache & reload` để làm mới (thao tác này cũng đăng xuất và bỏ chữ chưa lưu của file)                                                |
+| PWA cache cũ                             | menu **Tùy chọn khác** (⋯) → **Xóa cache và tải lại** để làm mới (thao tác này cũng đăng xuất và bỏ chữ chưa lưu của file)                                                |
 
 ### Phiên tmux / psmux
 
