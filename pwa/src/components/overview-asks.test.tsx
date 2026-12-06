@@ -162,6 +162,20 @@ describe('OverviewAsks', () => {
     expect(onOpenJob).not.toHaveBeenCalled()
   })
 
+  it('names a machine without a label by its id', async () => {
+    nav.openLink.mockReset()
+    await show([ask('Q1', { job: 'j1', machine: '0123456789abcdef' })])
+    fireEvent.click(
+      within(card('Q1')).getByRole('button', {
+        name: 'About job j1 on 0123456789abcdef',
+      }),
+    )
+    expect(nav.openLink).toHaveBeenCalledWith(
+      '#/overview?plan=1',
+      '0123456789abcdef',
+    )
+  })
+
   it('opens the pane an ask came from, while that pane still runs here', async () => {
     const onOpenPane = vi.fn()
     await show(
