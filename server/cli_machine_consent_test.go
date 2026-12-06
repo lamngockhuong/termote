@@ -253,7 +253,7 @@ func TestMachineAddDryRun(t *testing.T) {
 	if !slices.Equal(flags(res.Questions), []string{"--allow-update=2.1.0", "--allow-key"}) || !strings.Contains(res.Questions[0].Text, "0.9.0, too old") {
 		t.Errorf("too old: %+v", res.Questions)
 	}
-	m.whereami = `{"exe":"C:/Users/u/termote.exe","os":"windows","version":"2.1.0","apiVersion":2,"native":true}`
+	m.whereami = `{"exe":"C:/Users/u/termote.exe","os":"windows","version":"2.1.0","apiVersion":3,"native":true}`
 	if _, err := machineDryRun(t, tc, edFP); !errors.Is(err, errWindowsPinned) {
 		t.Errorf("windows: %v", err)
 	}
