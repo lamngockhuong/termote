@@ -7,6 +7,9 @@ const TOKEN_RE = /\[Image #(\d+)\]/g
 
 export const imageToken = (n: number) => `[Image #${n}]`
 
+// text without its "[Image #n]" tokens, each one a space
+export const withoutImageTokens = (text: string) => text.replace(TOKEN_RE, ' ')
+
 // Puts image n's token in place of text[start, end), apart from the words
 // around it: the text and the caret after the token.
 export function insertImageToken(

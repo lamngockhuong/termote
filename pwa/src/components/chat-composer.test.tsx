@@ -261,6 +261,33 @@ describe('ChatComposer images', () => {
     expect(screen.queryByRole('list', { name: 'Attached images' })).toBeNull()
   })
 
+  it('shows the message with its images at once, the box and its images empty', async () => {
+    mockThumb.mockResolvedValue('data:image/png;base64,AA==')
+    let fail: (e: unknown) => void = () => {}
+    mockSend.mockImplementationOnce(() => new Promise((_, r) => (fail = r)))
+    const shown = renderHook(() => useOutgoing('%3'))
+    render(<ChatComposer {...uploadsProps()} />)
+    type('look')
+    await attach()
+    await send()
+    expect(box()).toHaveValue('')
+    expect(screen.queryByRole('list', { name: 'Attached images' })).toBeNull()
+    expect(shown.result.current).toEqual([
+      expect.objectContaining({
+        text: 'look ',
+        images: [{ n: 1, thumb: 'data:image/png;base64,AA==' }],
+      }),
+    ])
+    // Refused: the box as it was, its image attached again
+    await act(async () => fail(new AgentRequestError(409, 'busy', 'busy')))
+    expect(shown.result.current).toEqual([])
+    expect(box()).toHaveValue('look [Image #1]')
+    expect(
+      screen.getByRole('img', { name: 'Attachment 1, ready' }),
+    ).toHaveAttribute('src', 'data:image/png;base64,AA==')
+    expect(sendButton()).toBeEnabled()
+  })
+
   it('sends images without text', async () => {
     render(<ChatComposer {...uploadsProps()} />)
     expect(sendButton()).toBeDisabled()

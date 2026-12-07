@@ -13,12 +13,20 @@ import { onPaneRemap, remapEntries } from './pane-remap'
 
 export type OutgoingState = 'sending' | 'sent' | 'queued'
 
+// An image sent with it: its number in the message and the composer's
+// preview of it (null when it could not be drawn)
+export interface OutgoingImage {
+  n: number
+  thumb: string | null
+}
+
 export interface Outgoing {
   key: number
   text: string
   // The id of the user's last message when it was sent ('' for none)
   after: string
   state: OutgoingState
+  images: OutgoingImage[]
 }
 
 // A sent message the transcript has not shown by then is dropped: the
@@ -59,15 +67,20 @@ function change(key: number, fn: (o: Outgoing) => Outgoing | null) {
   }
 }
 
-// Adds text as sent to paneId's agent, sending; returns its key.
+// Adds text and its images as sent to paneId's agent, sending; returns its
+// key.
 export function addOutgoing(
   paneId: string,
   text: string,
   after: string,
+  images: OutgoingImage[] = [],
 ): number {
   const key = nextKey++
   const list = outgoing.get(paneId) ?? EMPTY
-  outgoing.set(paneId, [...list, { key, text, after, state: 'sending' }])
+  outgoing.set(paneId, [
+    ...list,
+    { key, text, after, state: 'sending', images },
+  ])
   tell()
   return key
 }

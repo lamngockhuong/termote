@@ -1559,6 +1559,44 @@ describe('ChatView: a message just sent', () => {
     expect(left.result.current).toEqual([])
   })
 
+  it('shows its images from the preview, without text when it has none', () => {
+    set({ entries: [entry(0)], status: 'idle' })
+    render(<ChatView {...props} />)
+    act(() => {
+      addOutgoing('0', '', 'e0', [
+        { n: 1, thumb: 'data:image/png;base64,AA==' },
+        { n: 2, thumb: null },
+      ])
+    })
+    const first = screen.getByRole('img', { name: 'Image #1' })
+    expect(first.querySelector('img')).toHaveAttribute(
+      'src',
+      'data:image/png;base64,AA==',
+    )
+    const second = screen.getByRole('img', { name: 'Image #2' })
+    expect(second.querySelector('img')).toBeNull()
+    const bubble = first.closest('[data-role]') as HTMLElement
+    expect(bubble).toHaveAttribute('data-role', 'outgoing')
+    expect(bubble.querySelectorAll('p.whitespace-pre-wrap')).toHaveLength(0)
+  })
+
+  it('finds one with images in the queue by its text, the tokens apart', () => {
+    set({ entries: [entry(0)], status: 'working' })
+    const { rerender } = render(<ChatView {...props} />)
+    act(() => {
+      settleOutgoing(
+        addOutgoing('0', 'see this', 'e0', [{ n: 1, thumb: null }]),
+        'queued',
+      )
+    })
+    const list = screen.getByRole('list', { name: 'Queued' })
+    expect(within(list).getByText('[Image #1] see this')).toBeInTheDocument()
+    promptStore.queued = ['[Image #1] see this']
+    rerender(<ChatView {...props} />)
+    expect(screen.getAllByText('[Image #1] see this')).toHaveLength(1)
+    expect(renderHook(() => useOutgoing('0')).result.current).toEqual([])
+  })
+
   it('shows one the agent queued in the queue, until its screen does', () => {
     set({ entries: [entry(0)], status: 'working' })
     const { rerender } = render(<ChatView {...props} />)

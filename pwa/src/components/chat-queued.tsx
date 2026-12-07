@@ -4,6 +4,7 @@ import { useAgentActivity } from '../hooks/use-agent-prompt'
 import type { TranscriptEntry } from '../hooks/use-mux-api'
 import { useT } from '../i18n/i18n-context'
 import type { AgentStatus } from '../types/session'
+import { imageToken, withoutImageTokens } from '../utils/chat-image-tokens'
 import { type Outgoing, removeOutgoing } from '../utils/chat-outgoing'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { chatSide } from './chat-message'
@@ -66,15 +67,23 @@ export function ChatQueued({
 }) {
   const { queued } = useAgentActivity(paneId, status)
   const pending = pendingQueued(queued, entries)
+  // The screen shows a message's images as their "[Image #n]" tokens,
+  // which the text sent no longer has
   const onScreen = sent.filter((o) =>
-    queued.some((q) => sameMessage(q, o.text)),
+    queued.some((q) => sameMessage(withoutImageTokens(q), o.text)),
   )
   useEffect(() => {
     for (const o of onScreen) removeOutgoing(o.key)
   }, [onScreen])
   const shown = [
     ...pending,
-    ...sent.filter((o) => !onScreen.includes(o)).map((o) => o.text),
+    ...sent
+      .filter((o) => !onScreen.includes(o))
+      .map((o) =>
+        [...o.images.map((i) => imageToken(i.n)), o.text]
+          .filter(Boolean)
+          .join(' '),
+      ),
   ]
   if (shown.length === 0) return null
   return <ChatQueuedList queued={shown} agent={agent} />
