@@ -786,7 +786,7 @@ vi.mock('./components/session-sidebar', () => ({
       {!isMobile && onSelect && (
         <button onClick={() => onSelect('w2:t1')}>SBSelectW2</button>
       )}
-      {!isMobile && onOpenAgent && sessions[0].panes && (
+      {!isMobile && onOpenAgent && sessions[0]?.panes && (
         <button onClick={() => onOpenAgent(sessions[0], sessions[0].panes![0])}>
           SBOpenAgent
         </button>
@@ -2515,6 +2515,27 @@ describe('App', () => {
       'data-layout',
       'compact',
     )
+  })
+
+  it('covers the terminal on a machine without a session, with a way to start one', async () => {
+    const addSession = vi.fn(async () => true)
+    const base = mockUseLocalSessions()
+    mockUseLocalSessions.mockReturnValue({
+      ...base,
+      sessions: [],
+      addSession,
+    } as any)
+    const { unmount } = render(<App />)
+    expect(await screen.findByTestId('empty-machine')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'New session' }))
+    await waitFor(() => expect(addSession).toHaveBeenCalledWith(''))
+    unmount()
+    // A view-only device is only told
+    render(<App readOnly />)
+    expect(await screen.findByTestId('empty-machine')).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'New session' }),
+    ).not.toBeInTheDocument()
   })
 
   it('the tab bar’s menu and form reach the sessions; + asks for a name only when compact', async () => {
