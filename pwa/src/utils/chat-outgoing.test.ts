@@ -28,6 +28,7 @@ const out = (key: number, after: string): Outgoing => ({
   text: `m${key}`,
   after,
   state: 'sent',
+  images: [],
 })
 
 afterEach(() => {
@@ -68,7 +69,7 @@ describe('the store', () => {
       key = addOutgoing('%1', 'hi', 'u1')
     })
     expect(result.current).toEqual([
-      { key, text: 'hi', after: 'u1', state: 'sending' },
+      { key, text: 'hi', after: 'u1', state: 'sending', images: [] },
     ])
     act(() => settleOutgoing(key, 'queued'))
     expect(result.current[0].state).toBe('queued')

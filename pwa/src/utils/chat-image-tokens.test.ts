@@ -5,6 +5,7 @@ import {
   insertImageToken,
   messageWithImages,
   removeImageToken,
+  withoutImageTokens,
 } from './chat-image-tokens'
 
 describe('insertImageToken', () => {
@@ -42,6 +43,12 @@ describe('imageTokensIn', () => {
       new Set([1, 12]),
     )
     expect(imageTokensIn('no [Image #x] here')).toEqual(new Set())
+  })
+})
+
+describe('withoutImageTokens', () => {
+  it('puts a space for each token', () => {
+    expect(withoutImageTokens('[Image #1] hi [Image #12]')).toBe('  hi  ')
   })
 })
 
