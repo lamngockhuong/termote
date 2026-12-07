@@ -934,3 +934,76 @@ func TestHcStreamDriveTakenOver(t *testing.T) {
 		t.Errorf("%d drivers left", left)
 	}
 }
+
+// A stream opened with drive=1 (stream.go calls Drive before Sizes) attaches
+// at the client's size and says so in its first size frame: one size, one
+// redraw, never the terminal's own size first.
+func TestHcStreamOpensDriving(t *testing.T) {
+	s := newHcSim(t)
+	waitFor(t, func() bool { return s.m.state.ownLayout() })
+	other, err := s.m.Attach(ctx5s(t), "t2", Size{Cols: 70, Rows: 30})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer other.Close()
+	otherSizes := hcSizes(t, other)
+	hcNextSize(t, otherSizes)
+	other.(sizeDriver).Drive(true)
+	if c := hcNextSize(t, otherSizes); !c.Driving {
+		t.Fatalf("other drives %+v", c)
+	}
+
+	ts, err := s.m.Attach(ctx5s(t), "t2", Size{Cols: 90, Rows: 20})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ts.Close()
+	ts.(sizeDriver).Drive(true)
+	sizes := hcSizes(t, ts)
+	if c := hcNextSize(t, sizes); c.Size != (Size{90, 20}) || !c.Driving {
+		t.Fatalf("first size %+v", c)
+	}
+	a := s.lastAttach(t, 2)
+	if a.Cols != 90 || a.Rows != 20 {
+		t.Fatalf("attach %+v", a)
+	}
+	// The stream that drove before is told it was taken over.
+	if c := hcNextSize(t, otherSizes); c.Driving || c.Reason != driveTakenOver {
+		t.Fatalf("other taken over %+v", c)
+	}
+	select {
+	case c := <-sizes:
+		if !c.Layout {
+			t.Fatalf("second size frame %+v", c)
+		}
+	case <-time.After(50 * time.Millisecond):
+	}
+}
+
+// A stream that opened driving gives back the size the terminal had before
+// the first stream drove it, when herdr-app keeps the layout.
+func TestHcStreamOpensDrivingGivesBack(t *testing.T) {
+	s := newHcSim(t)
+	s.appForeign(t)
+	ts, err := s.m.Attach(ctx5s(t), "t2", Size{Cols: 90, Rows: 20})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ts.Close()
+	ts.(sizeDriver).Drive(true)
+	sizes := hcSizes(t, ts)
+	if c := hcNextSize(t, sizes); c.Size != (Size{90, 20}) || !c.Driving {
+		t.Fatalf("first size %+v", c)
+	}
+	a := s.lastAttach(t, 1)
+	s.setSize("t2", 90, 20)
+	n := len(s.core.waitFrames(a.Channel, 1))
+	ts.(sizeDriver).Drive(false)
+	if c := hcNextSize(t, sizes); c.Size != (Size{80, 24}) || c.Driving {
+		t.Fatalf("stops %+v", c)
+	}
+	frames := s.core.waitFrames(a.Channel, n+1)
+	if c, r, _ := parseHcSize(frames[n].payload); frames[n].kind != hcKindResize || c != 80 || r != 24 {
+		t.Fatalf("given back %+v", frames[n])
+	}
+}

@@ -246,7 +246,21 @@ func (s *hcStream) run(pane, client Size) {
 	case <-s.stop:
 		return
 	}
+	// A drive asked before the first attach (drive=1) attaches at the
+	// client's size: attached at the terminal's first, the client would lay
+	// out and draw that size only to switch at once.
 	want := false
+	select {
+	case want = <-s.wantDrive:
+	default:
+	}
+	if want {
+		select {
+		case client = <-s.clientSize:
+		default:
+		}
+		s.m.takeDriver(s, pane)
+	}
 	resumed := false
 	for {
 		t, ok := s.m.state.terminal(s.pane)
@@ -391,6 +405,10 @@ func (s *hcStream) follow(ch *hcChannel, pane, client *Size, want *bool) error {
 	// hand instead of going unseen.
 	changes := s.m.changes()
 	before := *pane // the terminal's size when the client took it over
+	if *want {
+		// Attached driving: the size recorded when it took the size over.
+		before = s.m.sizeBeforeDrive(s, before)
+	}
 	layout := s.layoutKey()
 	var layoutSettle <-chan time.Time
 	// stateChanged follows the terminal's state: false ends follow with err.
@@ -533,6 +551,17 @@ func (m *hcMux) takeDriver(s *hcStream, size Size) Size {
 		}
 	}
 	return size
+}
+
+// sizeBeforeDrive is the size to give back when s stops driving, as
+// takeDriver recorded it, or otherwise when s does not drive.
+func (m *hcMux) sizeBeforeDrive(s *hcStream, otherwise Size) Size {
+	m.driveMu.Lock()
+	defer m.driveMu.Unlock()
+	if m.drivers[s.pane] == s {
+		return m.driveBefore[s.pane]
+	}
+	return otherwise
 }
 
 // drives says whether s is the stream that drives its terminal's size.
