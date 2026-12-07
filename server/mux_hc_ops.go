@@ -18,8 +18,12 @@ import (
 // herdr.space and herdr.tab shows up in that space and tab, an id herdr-app
 // does not know becomes a new space or tab, a second terminal of a tab
 // splits it. herdr-app's document is written only for the names and order
-// of spaces and tabs (mux_hc_doc.go); zooming (herdr-app's own view, not in
-// the document), swapping, resizing and naming a pane are not offered.
+// of spaces and tabs (mux_hc_doc.go); while herdr-app arranges the panes,
+// zooming (herdr-app's own view, not in the document), swapping, resizing
+// and naming a pane are not offered. While herdr-app has no document,
+// Termote keeps the layout itself (mux_hc_layout_ops.go): split right or
+// down, zoom, swap, resize, pane names, and names and order of spaces and
+// tabs.
 
 // errHcRestarting: the terminal was lost and waits for its new shell.
 var errHcRestarting = &codedError{"unavailable", "the terminal is restarting", http.StatusServiceUnavailable}
@@ -43,15 +47,18 @@ func hcError(err error) error {
 }
 
 func (m *hcMux) Caps() Caps {
-	doc := m.state.hasDoc()
+	own := m.state.ownLayout()
+	names := m.state.hasDoc() || own
 	start, codex := canShellStart()
 	return Caps{
 		AgentStart: start, AgentStartCodex: codex,
 		ClientSideSelect: true, PaneText: true, DriveSize: true, PaneStream: true, PaneLayout: true, AltScroll: true,
 		Files: true, AgentChat: agentProcSupported, Groups: true,
-		// Names and order are written to herdr-app's document (mux_hc_doc.go),
-		// once herdr-app has written one.
-		RenameTab: doc, RenameGroup: doc, ReorderTabs: doc, ReorderGroups: doc,
+		// Names and order are written to herdr-app's document (mux_hc_doc.go)
+		// once herdr-app has written one, else to Termote's own layout.
+		RenameTab: names, RenameGroup: names, ReorderTabs: names, ReorderGroups: names,
+		// Termote's own layout only: herdr-app arranges its panes itself.
+		PaneArrange: own, RenamePane: own,
 		// Worktrees through git (gitWorktreeMux).
 		Worktrees: true,
 	}
@@ -117,17 +124,28 @@ func (m *hcMux) folderFor(g Group) string {
 }
 
 // run starts this machine's shell in space and tab, and keeps its record so
-// the next snapshot shows it before the created event arrives.
+// the next snapshot shows it before the created event arrives. While
+// Termote keeps its own layout, it carries the names that space and tab
+// have there.
 func (m *hcMux) run(ctx context.Context, space, tab, cwd string) (string, error) {
+	p := hcRunParams{Space: space, Tab: tab, Cwd: cwd}
+	if m.state.ownLayout() {
+		p.GroupName, p.TabName = m.hcOwnNames(space, tab)
+	}
+	return m.runNamed(ctx, p)
+}
+
+// runNamed is run with the names given.
+func (m *hcMux) runNamed(ctx context.Context, p hcRunParams) (string, error) {
 	conn, err := m.conn(ctx)
 	if err != nil {
 		return "", err
 	}
-	if cwd != "" && !isAbsAnyOS(cwd) {
-		cwd = ""
+	if p.Cwd != "" && !isAbsAnyOS(p.Cwd) {
+		p.Cwd = ""
 	}
 	var t hcTerminal
-	if err := conn.call(ctx, hcRunParams{Cwd: cwd, Space: space, Tab: tab}, &t); err != nil {
+	if err := conn.call(ctx, p, &t); err != nil {
 		return "", hcError(err)
 	}
 	if !validHcAddress(t.Address) {
@@ -142,9 +160,10 @@ func (m *hcMux) run(ctx context.Context, space, tab, cwd string) (string, error)
 // the tab into its document, the only place a tab is named.
 const hcNameWait = 15 * time.Second
 
-// NewTab starts a terminal in a new tab of groupID. A tab is named in
-// herdr-app's document, which holds it only once herdr-app has taken it in:
-// name is written then (nameOnceAdopted).
+// NewTab starts a terminal in a new tab of groupID. Termote's own layout
+// names it on its terminal at once; herdr-app names a tab in its document,
+// which holds it only once herdr-app has taken it in: name is written then
+// (nameOnceAdopted).
 func (m *hcMux) NewTab(ctx context.Context, groupID, name string) (string, error) {
 	if name != "" && !validHcName(name) {
 		return "", inputError("invalid tab name")
@@ -153,14 +172,28 @@ func (m *hcMux) NewTab(ctx context.Context, groupID, name string) (string, error
 	if err != nil {
 		return "", err
 	}
+	tab, err := m.newNamedTab(ctx, g, name, m.folderFor(g))
+	return tab.TabID, err
+}
+
+// newNamedTab starts a terminal in a new tab of g in dir, named name (""
+// for none) as NewTab says.
+func (m *hcMux) newNamedTab(ctx context.Context, g Group, name, dir string) (taskTab, error) {
 	tab := newHcID("tb")
-	if _, err := m.run(ctx, g.ID, tab, m.folderFor(g)); err != nil {
-		return "", err
+	p := hcRunParams{Space: g.ID, Tab: tab, Cwd: dir}
+	own := m.state.ownLayout()
+	if own {
+		p.GroupName, _ = m.hcOwnNames(g.ID, "")
+		p.TabName = name
 	}
-	if name != "" {
+	addr, err := m.runNamed(ctx, p)
+	if err != nil {
+		return taskTab{}, err
+	}
+	if name != "" && !own {
 		go m.nameOnceAdopted(tab, name)
 	}
-	return tab, nil
+	return taskTab{TabID: tab, PaneID: addr, Target: addr}, nil
 }
 
 // nameOnceAdopted names tab when herdr-app's document first holds it, giving
@@ -188,30 +221,38 @@ func (m *hcMux) nameOnceAdopted(tab, name string) {
 }
 
 // NewGroup starts a terminal in a new space, in cwd. herdr-app names it after
-// its folder; name is not used.
-func (m *hcMux) NewGroup(ctx context.Context, _, cwd string) (string, error) {
+// its folder, and name is not used; Termote's own layout names it name.
+func (m *hcMux) NewGroup(ctx context.Context, name, cwd string) (string, error) {
 	if err := m.view(ctx, false); err != nil {
 		return "", hcError(err)
 	}
 	space := newHcID("sp")
-	if _, err := m.run(ctx, space, newHcID("tb"), cwd); err != nil {
+	p := hcRunParams{Space: space, Tab: newHcID("tb"), Cwd: cwd}
+	if m.state.ownLayout() && validHcName(name) {
+		p.GroupName = name
+	}
+	if _, err := m.runNamed(ctx, p); err != nil {
 		return "", err
 	}
 	return space, nil
 }
 
-// SplitPane starts a terminal in paneID's tab: herdr-app splits the tab
-// after its last pane, along a row, whatever dir asks. A pane without a
-// herdr.tab label sits in the tab herdr-app's document put it in; one the
-// document does not hold yet has a tab of its own, which cannot be named in
-// a label, so the new terminal gets a new tab.
-func (m *hcMux) SplitPane(ctx context.Context, paneID string, _ SplitDir, cwd string) (string, error) {
+// SplitPane starts a terminal in paneID's tab. Termote's own layout splits
+// the pane right or down (splitOwn); herdr-app splits the tab after its
+// last pane, along a row, whatever dir asks. A pane without a herdr.tab
+// label sits in the tab herdr-app's document put it in; one the document
+// does not hold yet has a tab of its own, which cannot be named in a label,
+// so the new terminal gets a new tab.
+func (m *hcMux) SplitPane(ctx context.Context, paneID string, dir SplitDir, cwd string) (string, error) {
 	t, err := m.requirePane(ctx, paneID)
 	if err != nil {
 		return "", err
 	}
 	if cwd == "" {
 		cwd = processCwd(hcLiveFolder(&t))
+	}
+	if m.state.ownLayout() {
+		return m.splitOwn(ctx, t, dir, cwd)
 	}
 	tab := t.Labels[hcLabelTab]
 	if tab == "" {
@@ -292,7 +333,22 @@ func (m *hcMux) ClosePane(ctx context.Context, paneID string) error {
 		return err
 	}
 	tab := t.Labels[hcLabelTab]
-	return m.kill(ctx, conn, paneID, t.Labels[hcLabelSpace], &tab)
+	if err := m.kill(ctx, conn, paneID, t.Labels[hcLabelSpace], &tab); err != nil {
+		return err
+	}
+	// A pane closing ends its tab's zoom, as in herdr.
+	if m.state.ownLayout() {
+		if _, st, _, ok := findSnapshotPane(snap, paneID, false); ok {
+			var others []string
+			for _, p := range st.Panes {
+				if p.ID != paneID {
+					others = append(others, p.ID)
+				}
+			}
+			m.unzoomOwn(ctx, others)
+		}
+	}
+	return nil
 }
 
 // CloseTab ends every pane of tabID (key, when given, must be the tab id:
@@ -370,12 +426,78 @@ func (m *hcMux) docHolds(tabID string) bool {
 func (m *hcMux) SelectTab(context.Context, string) error { return nil }
 
 // Pane changes herdr-app's document holds no field for, or would need its
-// tree rewritten, are not offered.
-func (m *hcMux) RenamePane(context.Context, string, string) error { return errUnsupported }
-func (m *hcMux) ZoomPane(context.Context, string, ZoomMode) error { return errPaneLayoutUnsupported }
-func (m *hcMux) SwapPane(context.Context, string, SwapDir) error  { return errPaneLayoutUnsupported }
-func (m *hcMux) ResizePane(context.Context, string, ResizeDir, int) error {
-	return errPaneLayoutUnsupported
+// tree rewritten, are offered only while Termote keeps its own layout.
+
+// RenamePane names a pane of Termote's layout: termote.pane on its
+// terminal ("" removes it).
+func (m *hcMux) RenamePane(ctx context.Context, paneID, name string) error {
+	if !m.state.ownLayout() {
+		return errUnsupported
+	}
+	if name != "" && !validHcName(name) {
+		return errInvalidPaneName
+	}
+	if _, err := m.requirePane(ctx, paneID); err != nil {
+		return err
+	}
+	return m.labelOwnName(ctx, hcLabelPaneName, name, func(t *hcTerminal) bool { return t.Address == paneID }, errUnknownPane)
+}
+
+// ZoomPane zooms a pane of Termote's layout (its tab shows it alone), ends
+// the zoom, or flips it.
+func (m *hcMux) ZoomPane(ctx context.Context, paneID string, mode ZoomMode) error {
+	if err := m.arrangeOwn(ctx, paneID); err != nil {
+		return err
+	}
+	return m.editOwnTab(ctx, paneID, func(t *hcLayoutTab) error {
+		zoomed := t.Zoomed == paneID
+		on := mode == ZoomOn || (mode == ZoomToggle && !zoomed)
+		switch {
+		case on && zoomed, !on && t.Zoomed == "":
+			return errHcDocSame
+		case on:
+			t.Zoomed = paneID
+		default:
+			t.Zoomed = ""
+		}
+		return nil
+	})
+}
+
+// SwapPane swaps a pane of Termote's layout with the one before or after it,
+// ending its tab's zoom.
+func (m *hcMux) SwapPane(ctx context.Context, paneID string, dir SwapDir) error {
+	if err := m.arrangeOwn(ctx, paneID); err != nil {
+		return err
+	}
+	return m.editOwnTab(ctx, paneID, func(t *hcLayoutTab) error {
+		if err := hcSwapLeaf(t.Root, paneID, dir); err != nil {
+			return err
+		}
+		t.Zoomed = ""
+		return nil
+	})
+}
+
+// ResizePane moves the split nearest a pane of Termote's layout
+// (hcResizeLeaf).
+func (m *hcMux) ResizePane(ctx context.Context, paneID string, dir ResizeDir, amount int) error {
+	if err := m.arrangeOwn(ctx, paneID); err != nil {
+		return err
+	}
+	return m.editOwnTab(ctx, paneID, func(t *hcLayoutTab) error {
+		return hcResizeLeaf(t.Root, paneID, dir, amount)
+	})
+}
+
+// arrangeOwn checks zoom, swap and resize are offered (Termote keeps its
+// own layout) and paneID is a pane of the snapshot.
+func (m *hcMux) arrangeOwn(ctx context.Context, paneID string) error {
+	if !m.state.ownLayout() {
+		return errPaneLayoutUnsupported
+	}
+	_, err := m.requirePane(ctx, paneID)
+	return err
 }
 
 // Scroll: the stream carries the program's own bytes, which xterm.js

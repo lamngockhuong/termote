@@ -26,7 +26,7 @@ import {
 
 type ViewProps = Omit<
   ComponentProps<typeof TerminalView>,
-  'fixedFontSize' | 'onLayoutSignal' | 'ref'
+  'fixedFontSize' | 'onLayoutSignal' | 'retakeDrive' | 'ref'
 >
 
 interface Props {
@@ -40,6 +40,11 @@ interface Props {
   layout?: TabLayout
   // Everything but the font allows the layout view (layoutViewWanted)
   layoutWanted: boolean
+  // Termote keeps the layout (herdr-core without herdr-app's): in the
+  // layout view each pane drives its terminal to the cells its box holds at
+  // the chosen font, whatever the drive setting says; the layout's area
+  // only gives the boxes' proportions.
+  drivePanes?: boolean
   // Each pane of a Herdr tab is a terminal of its own: the active one keeps
   // its terminal (and stream) when the layout view comes and goes.
   perPane: boolean
@@ -63,6 +68,7 @@ export function TerminalStack({
   activePaneId,
   layout,
   layoutWanted,
+  drivePanes = false,
   perPane,
   agentPaste,
   terminalRef,
@@ -113,10 +119,15 @@ export function TerminalStack({
   const cell = useMemo(() => measureCell(family), [family, fontsLoaded])
 
   const fontSize =
-    layoutWanted && layout ? layoutFontSize(layout, box, cell) : 0
+    layoutWanted && layout && !drivePanes
+      ? layoutFontSize(layout, box, cell)
+      : 0
   const shownRef = useRef(false)
   const shown =
-    layoutWanted && layoutFontFits(fontSize, MIN_FONT_SIZE, shownRef.current)
+    layoutWanted &&
+    (drivePanes
+      ? box.width > 0 && box.height > 0
+      : layoutFontFits(fontSize, MIN_FONT_SIZE, shownRef.current))
   useEffect(() => {
     shownRef.current = shown
     onLayoutShownChange?.(shown)
@@ -251,9 +262,14 @@ export function TerminalStack({
                 {...view}
                 paneId={!streamOn ? undefined : shown ? id : view.paneId}
                 // Every pane sizes and fits at the layout's font; none drives
-                // the pane size, the desktop keeps it
-                fixedFontSize={shown ? fontSize : undefined}
-                driveSize={shown ? false : view.driveSize}
+                // the pane size, the desktop keeps it. Where Termote keeps
+                // the layout, each pane shown fits its box at the chosen font
+                // and drives its terminal to that, taking it back from
+                // another device when used here again.
+                fixedFontSize={shown && !drivePanes ? fontSize : undefined}
+                driveSize={shown ? drivePanes && !hidden : view.driveSize}
+                onDriveLost={shown ? undefined : view.onDriveLost}
+                retakeDrive={shown && drivePanes}
                 // A pane a desktop zoom hides is not looked at, nor under
                 // another view (Chat) any but the one it shows
                 watched={!!view.watched && !hidden && (!view.covered || active)}

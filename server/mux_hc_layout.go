@@ -380,3 +380,162 @@ func hcNameOf(terms map[string]*hcTerminal, key string, match func(t *hcTerminal
 	}
 	return best
 }
+
+// hcLayoutFind is the space and tab of l whose tree holds pane.
+func hcLayoutFind(l *hcLayout, pane string) (*hcLayoutGroup, *hcLayoutTab) {
+	for gi := range l.Groups {
+		g := &l.Groups[gi]
+		for ti := range g.Tabs {
+			if slices.Contains(hcLayoutLeaves(g.Tabs[ti].Root), pane) {
+				return g, &g.Tabs[ti]
+			}
+		}
+	}
+	return nil, nil
+}
+
+// hcLayoutLeaf is the leaf of pane in the tree, nil when none.
+func hcLayoutLeaf(n *hcLayoutNode, pane string) *hcLayoutNode {
+	if n == nil {
+		return nil
+	}
+	if n.leaf() {
+		if n.Pane == pane {
+			return n
+		}
+		return nil
+	}
+	if l := hcLayoutLeaf(n.A, pane); l != nil {
+		return l
+	}
+	return hcLayoutLeaf(n.B, pane)
+}
+
+// hcRemoveLeaf is the tree without pane (its sibling takes its place).
+func hcRemoveLeaf(n *hcLayoutNode, pane string) *hcLayoutNode {
+	if n == nil || (n.leaf() && n.Pane == pane) {
+		return nil
+	}
+	if n.leaf() {
+		return n
+	}
+	a, b := hcRemoveLeaf(n.A, pane), hcRemoveLeaf(n.B, pane)
+	switch {
+	case a == nil:
+		return b
+	case b == nil:
+		return a
+	}
+	n.A, n.B = a, b
+	return n
+}
+
+// hcSplitLeaf makes pane's leaf a split of pane and added, added right of
+// or under it, half each. false when the tree has no pane.
+func hcSplitLeaf(root *hcLayoutNode, pane, added string, dir SplitDir) bool {
+	leaf := hcLayoutLeaf(root, pane)
+	if leaf == nil {
+		return false
+	}
+	split := "right"
+	if dir == SplitDown {
+		split = "down"
+	}
+	*leaf = hcLayoutNode{Split: split, Ratio: 0.5, A: &hcLayoutNode{Pane: pane}, B: &hcLayoutNode{Pane: added}}
+	return true
+}
+
+// hcSwapLeaf swaps pane with the pane before or after it in leaf order
+// (left to right, top to bottom; no wrapping): errNoNeighbor past either
+// end.
+func hcSwapLeaf(root *hcLayoutNode, pane string, dir SwapDir) error {
+	other, err := swapNeighbor(hcLayoutLeaves(root), pane, dir)
+	if err != nil {
+		return err
+	}
+	a, b := hcLayoutLeaf(root, pane), hcLayoutLeaf(root, other)
+	a.Pane, b.Pane = b.Pane, a.Pane
+	return nil
+}
+
+// hcResizeSteps is how far one resize moves a split: a step of 0.05 for
+// each hcResizeCells cells asked, at most hcResizeMaxSteps.
+const (
+	hcResizeStep     = 0.05
+	hcResizeCells    = 5
+	hcResizeMaxSteps = 5
+)
+
+// hcResizeLeaf moves the split nearest pane along dir's axis (left and
+// right move a side-by-side split, up and down a stacked one) by amount
+// cells' worth of steps, within hcMinRatio..hcMaxRatio: errNoNeighbor when no
+// split of pane runs along that axis, errHcDocSame when it is at its limit.
+func hcResizeLeaf(root *hcLayoutNode, pane string, dir ResizeDir, amount int) error {
+	axis, sign := "right", 1.0
+	switch dir {
+	case ResizeLeft:
+		sign = -1
+	case ResizeUp:
+		axis, sign = "down", -1
+	case ResizeDown:
+		axis = "down"
+	}
+	var nearest *hcLayoutNode
+	var walk func(n *hcLayoutNode) bool
+	walk = func(n *hcLayoutNode) bool {
+		if n == nil {
+			return false
+		}
+		if n.leaf() {
+			return n.Pane == pane
+		}
+		if walk(n.A) || walk(n.B) {
+			if nearest == nil && n.Split == axis {
+				nearest = n
+			}
+			return true
+		}
+		return false
+	}
+	walk(root)
+	if nearest == nil {
+		return errNoNeighbor
+	}
+	steps := min(max((amount+hcResizeCells-1)/hcResizeCells, 1), hcResizeMaxSteps)
+	next := min(max(math.Round((nearest.Ratio+sign*hcResizeStep*float64(steps))*100)/100, hcMinRatio), hcMaxRatio)
+	if next == nearest.Ratio {
+		return errHcDocSame
+	}
+	nearest.Ratio = next
+	return nil
+}
+
+// hcMoveAmong is ids with id moved to index among those shown (the others
+// keep their places), errHcDocSame when it does not move; unknown when id is
+// not shown.
+func hcMoveAmong(ids, shown []string, id string, index int, unknown error) ([]string, error) {
+	var among []string
+	for _, v := range ids {
+		if slices.Contains(shown, v) {
+			among = append(among, v)
+		}
+	}
+	src := slices.Index(among, id)
+	if src < 0 {
+		return nil, unknown
+	}
+	dst := min(index, len(among)-1)
+	if dst == src {
+		return nil, errHcDocSame
+	}
+	order := hcMoved(among, src, dst)
+	out := slices.Clone(ids)
+	next := 0
+	for i, v := range ids {
+		if slices.Contains(among, v) {
+			out[i] = order[next]
+			next++
+		}
+	}
+	return out, nil
+}

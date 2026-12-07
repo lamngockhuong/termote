@@ -17,11 +17,11 @@ func paneReply(panes, zoomed, active string) fakeTmuxReply {
 
 func TestTmuxPaneLayoutCap(t *testing.T) {
 	useFakeTmuxScript(t, map[string]fakeTmuxReply{})
-	if c := (tmuxMux{}).Caps(); !c.PaneLayout || c.PaneStream {
+	if c := (tmuxMux{}).Caps(); !c.PaneLayout || !c.PaneArrange || c.PaneStream {
 		t.Errorf("tmux: paneLayout %v, paneStream %v (the stream shows the window)", c.PaneLayout, c.PaneStream)
 	}
 	usePsmux(t, true)
-	if (tmuxMux{}).Caps().PaneLayout {
+	if c := (tmuxMux{}).Caps(); c.PaneLayout || c.PaneArrange {
 		t.Error("psmux: paneLayout on")
 	}
 }

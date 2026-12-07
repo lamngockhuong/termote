@@ -141,23 +141,18 @@ func (m *hcMux) SendKeySequence(ctx context.Context, target string, keys []strin
 	return m.typeInput(ctx, target, b)
 }
 
-// NewTaskTab opens a tab in groupID whose shell starts in dir, named name
-// once herdr-app's document holds it (as NewTab: without herdr-app it shows
-// its number). A name the document would refuse leaves the tab unnamed.
+// NewTaskTab opens a tab in groupID whose shell starts in dir, named name as
+// NewTab names one (at once in Termote's own layout, else once herdr-app's
+// document holds it). A name that would be refused leaves the tab unnamed.
 func (m *hcMux) NewTaskTab(ctx context.Context, groupID, name, dir string) (taskTab, error) {
 	g, err := m.group(ctx, groupID)
 	if err != nil {
 		return taskTab{}, err
 	}
-	tab := newHcID("tb")
-	addr, err := m.run(ctx, g.ID, tab, dir)
-	if err != nil {
-		return taskTab{}, err
+	if !validHcName(name) {
+		name = ""
 	}
-	if validHcName(name) {
-		go m.nameOnceAdopted(tab, name)
-	}
-	return taskTab{TabID: tab, PaneID: addr, Target: addr}, nil
+	return m.newNamedTab(ctx, g, name, dir)
 }
 
 // IdleShell names the terminal's shell, its process id and whether it is the

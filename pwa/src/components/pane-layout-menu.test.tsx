@@ -86,6 +86,16 @@ describe('PaneLayoutMenu', () => {
     expect(p.onSwapNext).not.toHaveBeenCalled()
   })
 
+  it('offers rename, split and close alone where the backend cannot arrange', () => {
+    show({ arrange: false, onRename: vi.fn() })
+    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual([
+      'Rename pane',
+      'Split right',
+      'Split down',
+      'Close pane',
+    ])
+  })
+
   it('offers split and close alone where the page shows one pane (Herdr)', () => {
     show({ arrange: false })
     expect(item('Split right')).toBeInTheDocument()

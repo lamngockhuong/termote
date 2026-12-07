@@ -243,14 +243,18 @@ func setHcDocName(o map[string]any, name string) error {
 	return nil
 }
 
-// RenameTab names a tab of herdr-app's document. A tab Termote placed by its
-// labels (herdr-app has not taken it in yet) is not in it: unknown.
+// RenameTab names a tab of herdr-app's document, or of Termote's own layout
+// (renameOwnTab). A tab Termote placed by its labels (herdr-app has not
+// taken it in yet) is not in herdr-app's: unknown.
 func (m *hcMux) RenameTab(ctx context.Context, tabID, name, key string) error {
 	if key != "" && key != tabID {
 		return errTabChanged
 	}
 	if !validHcName(name) {
 		return inputError("invalid tab name")
+	}
+	if m.state.ownLayout() {
+		return m.renameOwnTab(ctx, tabID, name)
 	}
 	return m.editDoc(ctx, func(doc map[string]any) error {
 		_, tab := hcDocTabSpace(doc, tabID)
@@ -261,10 +265,14 @@ func (m *hcMux) RenameTab(ctx context.Context, tabID, name, key string) error {
 	})
 }
 
-// RenameGroup names a space of herdr-app's document.
+// RenameGroup names a space of herdr-app's document, or of Termote's own
+// layout (renameOwnGroup).
 func (m *hcMux) RenameGroup(ctx context.Context, groupID, name string) error {
 	if !validHcName(name) {
 		return errInvalidGroupName
+	}
+	if m.state.ownLayout() {
+		return m.renameOwnGroup(ctx, groupID, name)
 	}
 	return m.editDoc(ctx, func(doc map[string]any) error {
 		space := hcDocFind(hcDocList(doc, "spaces"), groupID)
@@ -304,28 +312,17 @@ func moveInHcDoc(list []any, shown []string, id string, index int, unknown error
 	if !hcDocUnique(list) {
 		return nil, errHcNoLayout
 	}
-	var ids []string
-	for _, v := range list {
-		if slices.Contains(shown, hcDocID(v)) {
-			ids = append(ids, hcDocID(v))
-		}
-	}
-	src := slices.Index(ids, id)
-	if src < 0 {
-		return nil, unknown
-	}
-	dst := min(index, len(ids)-1)
-	if dst == src {
-		return nil, errHcDocSame
-	}
-	order := hcMoved(ids, src, dst)
-	out := slices.Clone(list)
-	next := 0
+	ids := make([]string, len(list))
 	for i, v := range list {
-		if slices.Contains(ids, hcDocID(v)) {
-			out[i] = hcDocFind(list, order[next])
-			next++
-		}
+		ids[i] = hcDocID(v)
+	}
+	order, err := hcMoveAmong(ids, shown, id, index, unknown)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]any, len(list))
+	for i, v := range order {
+		out[i] = hcDocFind(list, v)
 	}
 	return out, nil
 }
@@ -351,6 +348,12 @@ func (m *hcMux) MoveTab(ctx context.Context, tabID string, index int) (string, e
 		return "", errUnknownTab
 	case index >= len(shown):
 		return "", errInvalidIndex
+	}
+	if m.state.ownLayout() {
+		if err := m.moveOwnTab(ctx, tabID, shown, index); err != nil {
+			return "", err
+		}
+		return tabID, nil
 	}
 	err = m.editDoc(ctx, func(doc map[string]any) error {
 		space, _ := hcDocTabSpace(doc, tabID)
@@ -399,6 +402,9 @@ func (m *hcMux) MoveGroup(ctx context.Context, groupID string, index int) error 
 		return errUnknownGroup
 	case index >= len(shown):
 		return errInvalidIndex
+	}
+	if m.state.ownLayout() {
+		return m.moveOwnGroup(ctx, groupID, shown, index)
 	}
 	return m.editDoc(ctx, func(doc map[string]any) error {
 		spaces, err := moveInHcDoc(hcDocList(doc, "spaces"), shown, groupID, index, errUnknownGroup)

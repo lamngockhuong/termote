@@ -165,6 +165,12 @@ type Caps struct {
 	// (/api/mux/panes/{id}/split, zoom, swap, resize): tmux, Herdr 0.9.3 or
 	// later and not on Windows, Zellij 0.45.1 or later. Never on psmux.
 	PaneLayout bool `json:"paneLayout"`
+	// PaneArrange: a pane can be zoomed, swapped and resized too (split and
+	// close are PaneLayout's alone): with PaneLayout on tmux, Herdr and
+	// Zellij; on hc only while Termote keeps its own layout (herdr-app has
+	// none), never while herdr-app arranges the panes. Never to a view-only
+	// client. A server without it offers what PaneLayout says.
+	PaneArrange bool `json:"paneArrange"`
 	// PaneStream: the stream shows one pane, not its tab's layout (Herdr),
 	// so zooming, swapping and resizing change only the desktop: the PWA
 	// offers split and close alone there.
@@ -520,6 +526,7 @@ func registerMuxRoutes(mux *http.ServeMux, m Mux, tokens *tokenStore, uploads *u
 		snap.Caps.Trash = agent.files != nil && agent.files.trash != nil
 		snap.Caps.Places = agent.files != nil && len(agent.files.places) > 0 && snap.Caps.Files && !isViewOnly(r)
 		snap.Caps.RenamePane = snap.Caps.RenamePane && !isViewOnly(r)
+		snap.Caps.PaneArrange = snap.Caps.PaneArrange && !isViewOnly(r)
 		snap.Caps.Auth = authenticated(r.Context())
 		if snap.Caps.Auth {
 			snap.Caps.Role = string(requestRole(r.Context()))

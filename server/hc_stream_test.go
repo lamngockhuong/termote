@@ -87,6 +87,9 @@ func (s *hcSim) lastAttach(t *testing.T, n int) hcSimAttach {
 
 func TestHcStreamFullClient(t *testing.T) {
 	s := newHcSim(t)
+	// herdr-app keeps the layout (its document not understood here): a size
+	// driven is given back.
+	s.appForeign(t)
 	s.m.layoutSettle = 10 * time.Millisecond
 	ts, err := s.m.Attach(ctx5s(t), "t2", Size{Cols: 50, Rows: 10})
 	if err != nil {
@@ -765,5 +768,70 @@ func TestHcStreamSizeChangeWhileAttaching(t *testing.T) {
 	}
 	if c := hcAckSize(t, sizes); c.Size != (Size{120, 40}) {
 		t.Fatalf("size after the change %+v", c)
+	}
+}
+
+// While Termote keeps the layout, a client that stops driving leaves the
+// terminal at its size; a client that drives takes the size over from the
+// one that drove before, which then follows it and is not given back the
+// size it had.
+func TestHcStreamDriveTakenOver(t *testing.T) {
+	s := newHcSim(t)
+	waitFor(t, func() bool { return s.m.state.ownLayout() })
+	attach := func(n int, size Size) (TermStream, <-chan sizeChange, hcSimAttach) {
+		ts, err := s.m.Attach(ctx5s(t), "t2", size)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { ts.Close() })
+		sizes := hcSizes(t, ts)
+		hcNextSize(t, sizes)
+		return ts, sizes, s.lastAttach(t, n)
+	}
+	a, aSizes, aAttach := attach(1, Size{Cols: 90, Rows: 20})
+	b, bSizes, bAttach := attach(2, Size{Cols: 70, Rows: 30})
+
+	a.(sizeDriver).Drive(true)
+	if c := hcNextSize(t, aSizes); c.Size != (Size{90, 20}) || !c.Driving {
+		t.Fatalf("a drives %+v", c)
+	}
+	s.setSize("t2", 90, 20)
+	hcNextSize(t, bSizes)
+	b.(sizeDriver).Drive(true)
+	if c := hcNextSize(t, bSizes); c.Size != (Size{70, 30}) || !c.Driving {
+		t.Fatalf("b drives %+v", c)
+	}
+	if c := hcNextSize(t, aSizes); c.Driving || c.Reason != driveTakenOver {
+		t.Fatalf("a taken over %+v", c)
+	}
+	s.setSize("t2", 70, 30)
+	if c := hcNextSize(t, aSizes); c.Size != (Size{70, 30}) || c.Driving {
+		t.Fatalf("a follows %+v", c)
+	}
+	// a no longer drives: asking to stop changes nothing, and a resize of
+	// its window does not reach the core.
+	n := len(s.core.waitFrames(aAttach.Channel, 1))
+	a.(sizeDriver).Drive(false)
+	a.Resize(Size{Cols: 99, Rows: 9})
+	time.Sleep(20 * time.Millisecond)
+	if got := len(s.core.waitFrames(aAttach.Channel, n)); got != n {
+		t.Errorf("a sent %d frames after it was taken over", got-n)
+	}
+
+	// b stops: Termote keeps the layout, so the terminal stays at b's size.
+	m := len(s.core.waitFrames(bAttach.Channel, 1))
+	b.(sizeDriver).Drive(false)
+	if c := hcNextSize(t, bSizes); c.Size != (Size{70, 30}) || c.Driving {
+		t.Fatalf("b stops %+v", c)
+	}
+	time.Sleep(20 * time.Millisecond)
+	if got := len(s.core.waitFrames(bAttach.Channel, m)); got != m {
+		t.Errorf("b resized the terminal back (%d frames)", got-m)
+	}
+	s.m.driveMu.Lock()
+	left := len(s.m.drivers)
+	s.m.driveMu.Unlock()
+	if left != 0 {
+		t.Errorf("%d drivers left", left)
 	}
 }

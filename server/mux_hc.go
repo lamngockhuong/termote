@@ -57,6 +57,11 @@ type hcMux struct {
 
 	inputsMu sync.Mutex
 	inputs   map[string]*hcInput // each pane's input writer
+
+	// The stream that drives each terminal's size: the client that asked
+	// last (hcStream's follow).
+	driveMu sync.Mutex
+	drivers map[string]*hcStream
 	// inputIdle is hcInputIdle, read once.
 	inputIdle time.Duration
 
@@ -87,6 +92,7 @@ func newHcMux(ctx context.Context, bin string, env []string) *hcMux {
 		tops:         map[string]string{},
 		topBusy:      map[string]bool{},
 		inputs:       map[string]*hcInput{},
+		drivers:      map[string]*hcStream{},
 		inputIdle:    hcInputIdle,
 		chg:          make(chan struct{}),
 		docReads:     map[hcDocName]*hcDocRead{hcAppDoc: {}, hcOwnDoc: {}},

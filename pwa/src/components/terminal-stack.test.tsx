@@ -167,6 +167,39 @@ describe('TerminalStack', () => {
     expect(paneEl('b').querySelector('.ring-accent')).toBeNull()
   })
 
+  it('where Termote keeps the layout, each pane shown fits its box at the chosen font and drives its terminal', () => {
+    const onDriveLost = vi.fn()
+    const view = { ...props().view, driveSize: false, onDriveLost }
+    // A box too small for the area at any readable font: still shown, the
+    // area only gives the proportions
+    const { update } = renderStack({ view, drivePanes: true })
+    setBox(300, 100)
+    expect(onShown).toHaveBeenLastCalledWith(true)
+    for (const id of ['a', 'b']) {
+      const v = views.get(id)!
+      expect(v.fixedFontSize).toBeUndefined()
+      expect(v.driveSize).toBe(true)
+      expect(v.retakeDrive).toBe(true)
+      // Taken over by another device: nothing to tell, it takes it back
+      expect(v.onDriveLost).toBeUndefined()
+    }
+    expect(paneEl('b').style.left).toBe('50%')
+    // A pane a zoom hides drives nothing
+    update({
+      view,
+      drivePanes: true,
+      layout: { ...LAYOUT, zoomed: true, zoomedPaneId: 'b' },
+    })
+    expect(views.get('a')!.driveSize).toBe(false)
+    expect(views.get('b')!.driveSize).toBe(true)
+    // Out of the layout view the setting decides, as before
+    update({ view, drivePanes: true, layoutWanted: false })
+    const a = views.get('a')!
+    expect(a.driveSize).toBe(false)
+    expect(a.retakeDrive).toBe(false)
+    expect(a.onDriveLost).toBe(onDriveLost)
+  })
+
   it('draws a line only where a pane meets another, none while zoomed', () => {
     const grid: TabLayout = {
       cols: 120,

@@ -92,7 +92,7 @@ func (s *hcSim) withDoc(t *testing.T) *hcSimDoc {
 	s.emit("", "doc", map[string]any{"name": hcAppDoc, "version": d.version})
 	waitFor(t, func() bool {
 		snap, err := s.m.Snapshot(ctx5s(t))
-		return err == nil && s.m.Caps().RenameTab && len(snap.Groups) == 2
+		return err == nil && s.m.state.hasDoc() && len(snap.Groups) == 2
 	})
 	return d
 }
@@ -126,18 +126,23 @@ func hcSimIDs(list []any) string {
 
 func TestHcDocCapsFollowTheDocument(t *testing.T) {
 	s := newHcSim(t)
-	// No document (herdr-app never ran here): nothing is offered or written.
-	if c := s.m.Caps(); c.RenameTab || c.RenameGroup || c.ReorderTabs || c.ReorderGroups {
+	// No document (herdr-app never ran here): Termote keeps the layout.
+	if c := s.m.Caps(); !c.RenameTab || !c.RenameGroup || !c.ReorderTabs || !c.ReorderGroups || !c.RenamePane || !c.PaneArrange {
 		t.Fatalf("caps without a document %+v", c)
 	}
+	// One Termote does not understand: nothing is offered or written.
+	s.appForeign(t)
+	if c := s.m.Caps(); c.RenameTab || c.RenameGroup || c.ReorderTabs || c.ReorderGroups || c.RenamePane || c.PaneArrange {
+		t.Fatalf("caps with a foreign document %+v", c)
+	}
 	if err := s.m.RenameTab(ctx5s(t), "tb1", "x", "tb1"); err != errHcNoLayout {
-		t.Errorf("rename without a document: %v", err)
+		t.Errorf("rename with a foreign document: %v", err)
 	}
 	if len(s.core.callsOf("doc.set")) != 0 {
 		t.Error("wrote a document")
 	}
 	s.withDoc(t)
-	if c := s.m.Caps(); !c.RenameTab || !c.RenameGroup || !c.ReorderTabs || !c.ReorderGroups || c.RenamePane {
+	if c := s.m.Caps(); !c.RenameTab || !c.RenameGroup || !c.ReorderTabs || !c.ReorderGroups || c.RenamePane || c.PaneArrange {
 		t.Fatalf("caps with a document %+v", c)
 	}
 }

@@ -92,6 +92,7 @@ const context = (over: Partial<AppCommandContext> = {}): AppCommandContext => {
     switchMachine: fn,
     canFullscreen: true,
     paneLayout: true,
+    paneArrange: true,
     paneStream: false,
     canSwapNext: true,
     desktop: true,

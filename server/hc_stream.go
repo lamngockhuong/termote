@@ -66,7 +66,7 @@ func (m *hcMux) attach(ctx context.Context, paneID string, client Size, view boo
 	pr, pw := io.Pipe()
 	s := &hcStream{
 		m: m, pane: paneID, view: view, pr: pr, pw: pw,
-		clientSize: make(chan Size, 1), wantDrive: make(chan bool, 1),
+		clientSize: make(chan Size, 1), wantDrive: make(chan bool, 1), takenOver: make(chan struct{}, 1),
 		sizes: make(chan sizeChange), ready: make(chan struct{}),
 		stop: make(chan struct{}), done: make(chan struct{}),
 	}
@@ -91,6 +91,7 @@ type hcStream struct {
 
 	clientSize chan Size
 	wantDrive  chan bool
+	takenOver  chan struct{} // another stream took the size over
 	sizes      chan sizeChange
 
 	// The attach in use, for Write.
@@ -239,6 +240,7 @@ func (s *hcStream) run(pane, client Size) {
 	defer close(s.done)
 	defer s.pw.Close()
 	defer s.endVisible()
+	defer s.m.dropDriver(s)
 	select {
 	case <-s.ready:
 	case <-s.stop:
@@ -435,35 +437,99 @@ func (s *hcStream) follow(ch *hcChannel, pane, client *Size, want *bool) error {
 			if *want {
 				s.resize(ch, next)
 			}
+		case <-s.takenOver:
+			if !*want {
+				continue
+			}
+			// Another client drives now: this one follows its size.
+			*want = false
+			s.setDrive(false)
+			*pane = s.ownSize(*pane)
+			if !s.announce(sizeChange{Size: *pane, Reason: driveTakenOver}) {
+				return nil
+			}
 		case on := <-s.wantDrive:
 			if on == *want {
 				continue
 			}
 			*want = on
-			s.mu.Lock()
-			s.drive = on
-			s.mu.Unlock()
+			s.setDrive(on)
 			if on {
 				// The latest client size, without waiting for one.
 				select {
 				case *client = <-s.clientSize:
 				default:
 				}
-			}
-			size := *client
-			if on {
 				before = *pane
-			} else {
-				// Give the terminal back the size it had.
-				size = before
-				*pane = before
+				s.m.takeDriver(s)
+				s.resize(ch, *client)
+				if !s.announce(sizeChange{Size: *client, Driving: true}) {
+					return nil
+				}
+				continue
 			}
-			s.resize(ch, size)
-			if !s.announce(sizeChange{Size: size, Driving: on}) {
+			// Give the terminal back the size it had, unless another client
+			// drives it now, or Termote keeps the layout (no desktop keeps
+			// a size of its own then): it stays at this client's.
+			if s.m.dropDriver(s) {
+				*pane = s.ownSize(*client)
+			} else if s.m.state.ownLayout() {
+				*pane = *client
+			} else {
+				*pane = before
+				s.resize(ch, before)
+			}
+			if !s.announce(sizeChange{Size: *pane}) {
 				return nil
 			}
 		}
 	}
+}
+
+// setDrive records whether the client drives the size, for typeLocked.
+func (s *hcStream) setDrive(on bool) {
+	s.mu.Lock()
+	s.drive = on
+	s.mu.Unlock()
+}
+
+// ownSize is the terminal's size as the state has it, or else when the
+// state has no such terminal.
+func (s *hcStream) ownSize(otherwise Size) Size {
+	if t, ok := s.m.state.terminal(s.pane); ok {
+		return hcSize(t)
+	}
+	return otherwise
+}
+
+// takeDriver makes s the stream that drives its terminal's size; the one
+// that drove it before is told it was taken over.
+func (m *hcMux) takeDriver(s *hcStream) {
+	m.driveMu.Lock()
+	prev := m.drivers[s.pane]
+	m.drivers[s.pane] = s
+	m.driveMu.Unlock()
+	if prev != nil && prev != s {
+		select {
+		case prev.takenOver <- struct{}{}:
+		default:
+		}
+	}
+}
+
+// dropDriver forgets s as the stream that drives its terminal's size, and
+// says whether another stream drives it.
+func (m *hcMux) dropDriver(s *hcStream) bool {
+	m.driveMu.Lock()
+	defer m.driveMu.Unlock()
+	switch m.drivers[s.pane] {
+	case s:
+		delete(m.drivers, s.pane)
+	case nil:
+	default:
+		return true
+	}
+	return false
 }
 
 // resize tells the core this viewer's size.

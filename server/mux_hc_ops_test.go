@@ -331,6 +331,7 @@ func TestHcRequirePaneAndErrors(t *testing.T) {
 	if hcError(re) != error(re) || hcError(nil) != nil || hcError(errHcLost) != errHcUnavailable {
 		t.Error("mapping")
 	}
+	s.appForeign(t)
 	caps := s.m.Caps()
 	if !caps.ClientSideSelect || !caps.PaneStream || !caps.PaneLayout || !caps.Groups || !caps.Files || caps.Scroll || !caps.AltScroll ||
 		caps.RenamePane || caps.RenameTab || caps.ReorderTabs || !caps.Worktrees || s.m.Name() != "hc" {
@@ -342,6 +343,7 @@ var hcIDRe = regexp.MustCompile(`^(sp|tb)[0-9a-f]{32}$`)
 
 func TestHcNewTabGroupAndSplit(t *testing.T) {
 	s := newHcSim(t)
+	s.appForeign(t) // herdr-app arranges the panes
 	ctx := ctx5s(t)
 	tab, err := s.m.NewTab(ctx, "sp1", "")
 	if err != nil || !hcIDRe.MatchString(tab) || !strings.HasPrefix(tab, "tb") {
@@ -726,6 +728,7 @@ func TestHcFolderFor(t *testing.T) {
 // it opens a new tab, closing it checks it still has no tab label.
 func TestHcLoneTab(t *testing.T) {
 	s := newHcSim(t)
+	s.appForeign(t) // herdr-app arranges the panes
 	ctx := ctx5s(t)
 	s.mu.Lock()
 	s.terms["t5"]["labels"] = map[string]string{hcLabelSpace: "sp1"}

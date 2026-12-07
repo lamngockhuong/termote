@@ -4912,6 +4912,7 @@ describe('App groups and panes', () => {
     backend: 'tmux' | 'herdr',
     over: {
       paneLayout?: boolean
+      paneArrange?: boolean
       paneStream?: boolean
       renamePane?: boolean
       role?: 'view'
@@ -4942,6 +4943,7 @@ describe('App groups and panes', () => {
         caps: {
           ...base.mux.caps,
           paneLayout: over.paneLayout ?? true,
+          paneArrange: over.paneArrange,
           paneStream: over.paneStream,
           renamePane: over.renamePane,
         },
@@ -5024,6 +5026,17 @@ describe('App groups and panes', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Pane' }))
     expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual([
       'Rename pane',
+    ])
+  })
+
+  it('split and close alone where the backend cannot arrange (paneArrange off), wherever the page shows the tab', async () => {
+    await mockLayout('tmux', { paneArrange: false })
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Pane' }))
+    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual([
+      'Split right',
+      'Split down',
+      'Close pane',
     ])
   })
 

@@ -35,8 +35,10 @@ interface Props {
   layout: boolean
   // Desktop: the Resize items are offered
   desktop: boolean
-  // Zoom, swap and resize are offered: the page shows the tab's layout
-  // (on Herdr only in the layout view; its pane strip shows one pane)
+  // Zoom, swap and resize are offered: the backend has them (caps.paneArrange;
+  // herdr-core only while Termote keeps its own layout) and the page shows
+  // the tab's layout (on Herdr only in the layout view; its pane strip shows
+  // one pane)
   arrange: boolean
   // The pane has a pane after it to swap with (on Zellij, which turns the
   // panes around, any other pane)

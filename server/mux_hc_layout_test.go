@@ -409,3 +409,28 @@ func TestHcOwnLayoutBusy(t *testing.T) {
 		t.Errorf("one conflict: %v", err)
 	}
 }
+
+// appForeign gives the sim's core a herdr-app document Termote does not
+// understand: the terminals are placed by label, as before Termote kept a
+// layout of its own, and nothing is written.
+func (s *hcSim) appForeign(t *testing.T) {
+	t.Helper()
+	s.mu.Lock()
+	core := s.core
+	s.mu.Unlock()
+	core.handle("doc.get", func(f *fakeHcCore, id uint64, params json.RawMessage) {
+		var p struct{ Name hcDocName }
+		json.Unmarshal(params, &p)
+		if p.Name == hcAppDoc {
+			f.reply(id, map[string]any{"value": map[string]any{"spaces": "not herdr-app's"}, "version": 3})
+			return
+		}
+		f.reply(id, map[string]any{"value": nil, "version": 0})
+	})
+	s.emit("", "doc", map[string]any{"name": hcAppDoc, "version": 3})
+	waitFor(t, func() bool {
+		s.m.state.mu.Lock()
+		defer s.m.state.mu.Unlock()
+		return s.m.state.app == hcAppForeign
+	})
+}

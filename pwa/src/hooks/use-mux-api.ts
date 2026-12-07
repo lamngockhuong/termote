@@ -146,6 +146,11 @@ export interface MuxSnapshot {
     // A pane can be split, zoomed, swapped and resized (/panes/{id}/split,
     // zoom, swap, resize)
     paneLayout?: boolean
+    // Zoom, swap and resize are offered too (paneLayout alone: split and
+    // close): herdr-core only while Termote keeps its own layout. A server
+    // that does not send it (an older one, on Machines) offers what
+    // paneLayout says.
+    paneArrange?: boolean
     // A pane can be named (PATCH /panes/{id}): tmux 3.0 or later, Herdr
     // 0.9.3 or later, Zellij 0.45.1 or later; never to a view-only client.
     renamePane?: boolean

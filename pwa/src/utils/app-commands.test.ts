@@ -31,6 +31,7 @@ function context(over: Partial<AppCommandContext> = {}): AppCommandContext {
     previousTab: 'a',
     nextTab: 'c',
     paneLayout: true,
+    paneArrange: true,
     paneStream: false,
     canSwapNext: true,
     desktop: true,
@@ -371,6 +372,17 @@ describe('pane layout commands', () => {
     expect(
       en(command(context({ canSwapNext: false }), 'pane.zoom').disabledReason),
     ).toBeUndefined()
+  })
+
+  it('split alone where the backend cannot arrange (herdr-core with herdr-app)', () => {
+    const hc = context({ paneArrange: false })
+    for (const id of ids) {
+      expect(en(command(hc, id).disabledReason)).toBe(
+        id.startsWith('pane.split')
+          ? undefined
+          : 'Not available for this backend',
+      )
+    }
   })
 
   it('split alone where the page shows one pane (Herdr)', () => {

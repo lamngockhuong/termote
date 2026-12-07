@@ -262,7 +262,24 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   - Streams: a full client attaches as a viewer that may type, at the terminal's size (typing
     never resizes the desktop's pane; only drive does); a view-only device attaches with
     `observe` (the core lets it neither type nor resize). Input waiting for an attach is held up
-    to 1 MiB. Pane layout routes other than split and close answer `unsupported`.
+    to 1 MiB. One stream drives a terminal's size at a time (`takeDriver`): the client that asked
+    last takes it over and the one before is told `taken-over`; a client that stops driving gives
+    the terminal back its size only while herdr-app keeps the layout and no other client drives it,
+    else the size stays. Drive goes through the stream's own `drive` request (full role only), no
+    route of its own.
+  - Pane layout (`Caps.PaneArrange`, masked for a view-only client like `RenamePane`): while
+    herdr-app keeps the layout (its document parsed or not understood) only split and close are
+    offered and zoom, swap, resize and a pane's name answer `unsupported`. While Termote keeps its
+    own (`ownLayout`, `server/mux_hc_layout_ops.go`) zoom, swap and resize edit `termote-layout`
+    (`editOwnTab`: the tree's ratios move by 0.05 per 5 cells, never read back from a terminal's
+    size; a step past the limit writes nothing), a split runs the shell then inserts its leaf next
+    to the pane (a lone tab first gets a fresh `herdr.tab`, its place kept, before its terminal is
+    labelled), a close ends its tab's zoom, and tab and group moves reorder the document. Names
+    (pane, tab, group) are `termote.*` labels written on every terminal they name, after a fresh
+    `doc.get` of herdr-app's document finds it still absent (else 409 `no_layout`); a new tab,
+    task tab, group or split pane carries the names it joins in its `terminal.run` labels. The
+    PWA's layout view of a full desktop client drives each pane to the cells of its box there;
+    used again after another device took it over, it takes it back.
   - Scroll (`Caps.AltScroll`, `server/mux_hc_ops.go`): `/scroll` (write guard, `requireWriteRole`,
     `lines` within ±10000) types only SGR wheel reports, at most 50 per call (`wheelReports`), at the
     middle of the pane's own size, or Claude Code's Ctrl+End for a full scroll down when the
@@ -351,7 +368,7 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   `no_room`; anything else is logged and answered 500. The snapshot's `tab.layout` (Herdr) carries
   numbers and pane ids only, sent to a view-only client like the rest of the snapshot. Herdr's
   layout view never drives a pane's size (no `drive`, no `control`), and picking a pane in it never
-  calls `pane.focus`. Hiding the layout view from a view-only device is UI behaviour; the
+  calls `pane.focus` (herdr-core's while Termote keeps the layout drives each pane, in its entry). Hiding the layout view from a view-only device is UI behaviour; the
   invariant stays 2 streams per view device and a view stream dropping input
   without the backend's text. No lock of their own and no cap on the number of panes, as new
   tabs. A split never moves the focus; a zoom may, for every client (tmux, Herdr, Zellij), and
