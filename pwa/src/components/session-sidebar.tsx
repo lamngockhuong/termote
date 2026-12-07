@@ -644,6 +644,8 @@ export function SessionSidebar({
   }
 
   // Edit form (shared)
+  // A tab of a terminal without herdr's labels can always be renamed
+  const nameFixed = !renameTab && !editingSession?.unlabeled
   const renderEditForm = () => (
     <div className={formClasses}>
       <div className="flex min-w-0 items-center gap-2">
@@ -661,13 +663,13 @@ export function SessionSidebar({
           aria-label={t('shell.sidebar.sessionName')}
           value={editName}
           onChange={(e) => setEditName(e.target.value)}
-          readOnly={!renameTab}
-          aria-describedby={renameTab ? undefined : 'tab-name-fixed'}
+          readOnly={nameFixed}
+          aria-describedby={nameFixed ? 'tab-name-fixed' : undefined}
           className={INPUT_CLASSES}
           autoFocus
         />
       </div>
-      {!renameTab && (
+      {nameFixed && (
         <p id="tab-name-fixed" className="text-[11px] text-fg-subtle">
           {t('shell.sidebar.tabNameFixed')}
         </p>
