@@ -188,14 +188,14 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     absent), `absent`, `parsed`, `foreign`; only `absent` lets Termote follow or write its own
     layout, and a failed read is tried again with a growing wait (up to 10 s). A write reads
     `termote-layout`, then `terminal.list`, then `herdr-app` again, and writes nothing (409
-    `no_layout`) unless that last read is still absent; left open, on purpose: herdr-app writing
+    `app_layout`) unless that last read is still absent; left open, on purpose: herdr-app writing
     its document between that read and this write (the snapshot follows `herdr-app` as soon as
     its event comes, and `termote-layout` is then left as it is). `termote-layout` is marshalled
     from Termote's own structs only (schema 1, no field kept from what was read), at most 1 MiB,
     may be created (version 0: the only document `hcCheck` lets be created); one of another
     schema, or not shaped as Termote writes it (a pane that is not a local id, a split that is
     not `right`/`down` with two sides, past the depth and node limits), is neither followed nor
-    written over (409 `no_layout`). Ovis' `ovis-layout` is never read or written. A pane is
+    written over (409 `own_layout_unknown`). Ovis' `ovis-layout` is never read or written. A pane is
     dropped from the tree for a terminal the core no longer lists (the list is read after the
     document, so it holds every terminal that document's writer knew), never for one only the
     events stream has not shown yet. `terminal.run` sends only `keep`, `cwd` (absolute) and the

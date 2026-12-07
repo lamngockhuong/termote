@@ -418,7 +418,7 @@ func TestHcOwnLayoutForeignSchema(t *testing.T) {
 	v := d.put(string(hcOwnDoc), `{"schema":2,"panes":"elsewhere"}`)
 	s.emit("", "doc", map[string]any{"name": hcOwnDoc, "version": v})
 	waitFor(t, func() bool { return !s.m.state.ownLayout() })
-	if err := s.m.editOwnDoc(ctx5s(t), zoomFirst); !errors.Is(err, errHcNoLayout) || d.setCount(string(hcOwnDoc)) != 0 {
+	if err := s.m.editOwnDoc(ctx5s(t), zoomFirst); !errors.Is(err, errHcOwnUnknown) || d.setCount(string(hcOwnDoc)) != 0 {
 		t.Errorf("wrote over another schema: %v", err)
 	}
 	if raw, _ := d.get(string(hcOwnDoc)); string(raw) != `{"schema":2,"panes":"elsewhere"}` {

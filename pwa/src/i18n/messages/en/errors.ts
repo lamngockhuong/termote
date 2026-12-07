@@ -17,6 +17,8 @@ export default {
     'Only you choose an answer that always allows something, in the dialog itself',
   'errors.answer_not_confirmed':
     'The answer was sent, but the dialog is still open',
+  'errors.app_layout':
+    "herdr-app keeps this machine's layout now. Reload the page",
   'errors.ask_browser_only':
     'Another Termote answers or dismisses a question only from a browser, never from its command line',
   'errors.ask_busy': 'An answer to this question is being sent. Try again',
@@ -114,6 +116,8 @@ export default {
     'Only a password sign-in or the CLI can do this',
   'errors.grant_invalid': 'This command prefix cannot be granted',
   'errors.job_not_mine': 'This job was not made or started from this Termote',
+  'errors.own_layout_unknown':
+    "Termote's saved layout is from another version and can't be changed here",
   'errors.review_nothing_new':
     'No pull request of the job has a review to send',
   'errors.grant_not_found': 'This grant no longer exists',
@@ -196,7 +200,7 @@ export default {
   'errors.jobs_full': 'The plan is full. Remove finished jobs first',
   'errors.jobs_unavailable': 'The plan is not available on this server',
   'errors.last_pane': "A tab's last pane is closed by closing the tab",
-  'errors.layout_busy': 'herdr-app changed the layout meanwhile. Try again',
+  'errors.layout_busy': 'The layout changed meanwhile. Try again',
   'errors.lfs_pointer': 'The file is a Git LFS pointer',
   'errors.linked_source': 'The source workspace is a linked worktree',
   'errors.linked_worktree':

@@ -26,7 +26,10 @@ var (
 	errHcNoLayout = &codedError{"no_layout", "herdr-app has no layout for this machine; open herdr-app", http.StatusConflict}
 	// errHcAppLayout: herdr-app has a layout for this machine now, so
 	// Termote's own is not written.
-	errHcAppLayout = &codedError{"no_layout", "herdr-app keeps this machine's layout now; reload", http.StatusConflict}
+	errHcAppLayout = &codedError{"app_layout", "herdr-app keeps this machine's layout now; reload", http.StatusConflict}
+	// errHcOwnUnknown: termote-layout is of another schema, or not shaped as
+	// Termote writes it: neither followed nor written over.
+	errHcOwnUnknown = &codedError{"own_layout_unknown", "Termote's saved layout is not one it can change", http.StatusConflict}
 	// errHcDocBusy: another client kept changing the layout while Termote
 	// wrote.
 	errHcDocBusy = &codedError{"layout_busy", "the layout changed meanwhile; try again", http.StatusServiceUnavailable}
@@ -152,7 +155,7 @@ func (m *hcMux) editDoc(ctx context.Context, edit func(doc map[string]any) error
 // dropped only for a terminal the core no longer lists: the list, read after
 // the document, holds every terminal its writer knew) and the terminals by
 // address. A termote-layout of another schema is not written over
-// (errHcNoLayout). Left open: herdr-app writing its document between that
+// (errHcOwnUnknown). Left open: herdr-app writing its document between that
 // read and this write; the snapshot follows it as soon as its event comes.
 func (m *hcMux) editOwnDoc(ctx context.Context, edit func(l *hcLayout, terms map[string]*hcTerminal) error) error {
 	return m.writeDoc(ctx, hcOwnDoc, func(ctx context.Context, conn *hcConn, cur hcDocValue) (json.RawMessage, func(uint64), error) {
@@ -173,7 +176,7 @@ func (m *hcMux) editOwnDoc(ctx context.Context, edit func(l *hcLayout, terms map
 		}
 		l, err := parseHcLayout(cur.Value)
 		if err != nil {
-			return nil, nil, errHcNoLayout
+			return nil, nil, errHcOwnUnknown
 		}
 		terms := make(map[string]*hcTerminal, len(list.Terminals))
 		for i := range list.Terminals {
