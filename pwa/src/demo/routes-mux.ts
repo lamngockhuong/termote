@@ -3,7 +3,7 @@ import { APP_INFO } from '../utils/app-info'
 import { ACME_SUBAGENT, ACME_SUBAGENT_TRANSCRIPT } from './fixtures/agent'
 import { demoHostStats } from './fixtures/system'
 import { DEMO_CAPS, DEMO_HOME } from './fixtures/workspace'
-import { fail, type Handler, json } from './http'
+import { fail, type Handler, json, unsupported } from './http'
 import { gitStatus } from './repo'
 import { lastAssistantText } from './routes-agent'
 import { plainScreen } from './screens'
@@ -425,6 +425,10 @@ export const MUX_ROUTES: Record<string, Handler> = {
   'GET /settings/proposal': () =>
     json({ error: 'no settings proposal', code: 'not_found' }, 404),
   'GET /plan-limits': planLimits,
+  // The demo's backend is Herdr, not herdr-core: no restore_screen to turn on
+  'GET /hc/restore-screen': () =>
+    json({ supported: false, readable: false, on: false }),
+  'PUT /hc/restore-screen': unsupported,
   // The backend is a current Herdr from its installer: nothing to update,
   // so no button and no command
   'GET /mux-update': () =>
