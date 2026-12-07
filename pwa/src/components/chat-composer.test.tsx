@@ -1749,6 +1749,17 @@ describe('ChatComposer: a message shown before it is sent', () => {
     expect(sessionStorage.getItem('termote-chat-draft:%3')).toBe('hello')
   })
 
+  it('puts it back before what went into the box meanwhile', async () => {
+    let fail: (e: unknown) => void = () => {}
+    mockSend.mockImplementationOnce(() => new Promise((_, r) => (fail = r)))
+    render(<ChatComposer {...props()} />)
+    type('hello')
+    await send()
+    act(() => requestDraftInsert('%3', { name: 'compact', source: 'builtin' }))
+    await act(async () => fail(new AgentRequestError(409, 'busy', 'busy')))
+    expect(box()).toHaveValue('hello\n\n/compact ')
+  })
+
   it('keeps a command or a shell line in the box until it is sent', async () => {
     mockSend.mockImplementation(() => new Promise(() => {}))
     const shown = renderHook(() => useOutgoing('%3'))

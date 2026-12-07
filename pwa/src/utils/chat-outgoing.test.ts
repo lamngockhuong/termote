@@ -11,6 +11,7 @@ import {
   settleOutgoing,
   useOutgoing,
 } from './chat-outgoing'
+import { remapPanes } from './pane-remap'
 
 const user = (id: string, text = id): TranscriptEntry =>
   ({ id, role: 'user', parts: [{ kind: 'text', text }] }) as TranscriptEntry
@@ -73,6 +74,26 @@ describe('the store', () => {
     expect(result.current[0].state).toBe('queued')
     act(() => removeOutgoing(key))
     expect(result.current).toEqual([])
+  })
+
+  it('changes only the pane that holds it', () => {
+    let key = 0
+    act(() => {
+      addOutgoing('1', 'one', '')
+      key = addOutgoing('2', 'two', '')
+    })
+    act(() => removeOutgoing(key))
+    expect(renderHook(() => useOutgoing('1')).result.current).toHaveLength(1)
+    expect(renderHook(() => useOutgoing('2')).result.current).toEqual([])
+  })
+
+  it('follows its pane to the id it has now', () => {
+    act(() => {
+      addOutgoing('1', 'hi', '')
+    })
+    remapPanes({ moved: new Map([['1', '2']]), stale: new Set(['1', '2']) })
+    expect(renderHook(() => useOutgoing('1')).result.current).toEqual([])
+    expect(renderHook(() => useOutgoing('2')).result.current).toHaveLength(1)
   })
 
   it('drops a sent message the transcript never shows', () => {
