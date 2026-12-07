@@ -163,6 +163,7 @@ type claudeRow struct {
 	// ToolDenialKind: why the row's tool call did not run (user-rejected,
 	// permission-rule, automode-blocked, ...), written since 2.1.3xx
 	ToolDenialKind string            `json:"toolDenialKind"`
+	Cwd            string            `json:"cwd"`
 	Message        *claudeMessage    `json:"message"`
 	Attachment     *claudeAttachment `json:"attachment"`
 }
@@ -469,6 +470,7 @@ func parseClaudeRowAs(line []byte, off int64, sidechain bool) (TranscriptEntry, 
 		e.usage = &entryUsage{
 			contextTokens: u.InputTokens + u.CacheReadInputTokens + u.CacheCreationInputTokens,
 			model:         row.Message.Model,
+			cwd:           row.Cwd,
 		}
 	}
 	return e, true

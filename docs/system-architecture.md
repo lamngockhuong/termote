@@ -1609,7 +1609,17 @@ the `--model` of its argv decides (read on Linux, macOS and Windows; an alias su
 nothing), then the model of the request's own row, which never carries the `[1m]` of an opt-in and
 so only proves a 1M model of its own. Otherwise it is assumed 200k (`exact: false`, shown with `~`),
 unless the tokens already exceed 200k, which only the 1M window
-holds. `CLAUDE_CODE_DISABLE_1M_CONTEXT` in the agent's environment is not read. Codex writes an `event_msg`/`token_count` row
+holds. `CLAUDE_CODE_DISABLE_1M_CONTEXT` in the agent's environment is not read.
+Claude Code (from 2.1.3xx) compacts at an auto-compact window that can be smaller than the model's,
+and measures its own percentage against it, so the share is taken of that window when it is smaller
+(`server/agent_claude_compact.go`): `CLAUDE_CODE_AUTO_COMPACT_WINDOW` (the `env` of its settings, else
+the process's environment, read with the process during the walk), else `autoCompactWindow` of
+`<claudeDir>/settings.json`, then `<cwd>/.claude/settings.json` and `settings.local.json` (the cwd of
+the transcript row), per model (`modelSettings.<model>`, where `/autocompact` saves it) or for every
+model; `auto` keeps the model's window. A window Anthropic's server picks for `auto` is in no file:
+when Termote's status line is on, `termote statusline` reports the session's tokens and
+`used_percentage`, and the window is the configured one if that percentage allows it, else the
+roundest number it allows (kept 10 minutes per session). Managed settings are not read. Codex writes an `event_msg`/`token_count` row
 after each request: `last_token_usage.total_tokens` in `model_context_window`; the share leaves out
 Codex's 12k baseline on both sides, as Codex's own "% context left" does
 (`TokenUsage::percent_of_context_window_remaining`, checked against 0.162.1). The parser puts that

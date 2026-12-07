@@ -69,7 +69,12 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   limits' accounts (Claude and Codex, see Plan limits), whose `email` a view-only client never gets.
   A Claude pane gets the `accountKey` of its config dir's account (`claudeAccountKey`, prefix
   `claude-dir`) only when that account is in `accounts`. The panes' summaries read no file beyond
-  the transcript, and nothing is written; the logins plan limits read are read only after the
+  the transcript and, for a Claude pane, the settings that set its auto-compact window
+  (`claudeSettingsLayers`: `<claudeDir>/settings.json`, `<cwd>/.claude/settings.json` and
+  `settings.local.json`, absolute paths only, the cwd from the transcript row, opened nonblocking,
+  regular files of at most 1 MiB; only the window is kept, nothing of them is returned or logged) and
+  `CLAUDE_CODE_AUTO_COMPACT_WINDOW` from the process's environment, read with the process during the
+  walk (only that value is kept), and nothing is written; the logins plan limits read are read only after the
   consent, outside this request, and only for a request with `?limits=1`. `?pane=<id>` (the header's usage chip) reads
   that pane alone and queues no changes for it; `sessionUsage` (a session's token total, its
   subagents' share and the estimated cost) comes only from a background worker that reads one
@@ -126,7 +131,10 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   (`show-password`) or pair a device and sign in as a browser, as with job grants; such a process can
   read the sign-in files directly anyway. The CLI never needs these routes: `start --fresh` and `uninstall` remove the consent file
   (`revokePlanLimitsConsent`) and `uninstall` puts the status lines back (`restoreStatuslines`) on
-  disk, and `termote statusline` only posts the report. The GET's `full` is `planMayChange`;
+  disk, and `termote statusline` only posts the report. The report may carry a session's context
+  (`context`: a session id, its tokens, `used_percentage` and model window, all range checked, else
+  the whole report is 400), kept in memory for 10 minutes per session, at most 256 sessions; it only
+  changes the context share the overview shows for that session, never an account. The GET's `full` is `planMayChange`;
   `browserOnly` marks a full client that is not a signed-in browser (a server without sign-in, the CLI,
   or through another Termote one of those there): the PWA lets it turn things off only, and says why. The paths, and the overview's emails, go to a full client here (the CLI
   included) and through another Termote to a browser signed in there only (`planMaySee`); a refresh is

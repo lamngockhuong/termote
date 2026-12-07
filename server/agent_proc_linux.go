@@ -118,6 +118,18 @@ func procClaudeDir(pid int) (string, bool) {
 	return filepath.Join(home, ".claude"), true
 }
 
+// procEnvVar is name's value in pid's environment, "" when unset or
+// unreadable.
+func procEnvVar(pid int, name string) string {
+	env, _ := procNULFields(pid, "environ")
+	for _, kv := range env {
+		if k, v, ok := strings.Cut(kv, "="); ok && k == name {
+			return v
+		}
+	}
+	return ""
+}
+
 // procNULFields reads a NUL-separated /proc/<pid> file (cmdline, environ).
 func procNULFields(pid int, name string) ([]string, bool) {
 	b, err := os.ReadFile(filepath.Join(procRoot, strconv.Itoa(pid), name))

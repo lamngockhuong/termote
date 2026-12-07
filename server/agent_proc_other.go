@@ -24,6 +24,7 @@ func procAllPIDs() []int                               { return nil }
 func procChildrenFunc() (func(int) []int, error) { return nil, errors.New("unsupported") }
 func procStartTime(int) (string, bool)           { return "", false }
 func procClaudeDir(int) (string, bool)           { return "", false }
+func procEnvVar(int, string) string              { return "" }
 func claudePIDDomain() string                    { return "" }
 func fileIdentity(os.FileInfo) string            { return "" }
 func procForeground(int) bool                    { return false }

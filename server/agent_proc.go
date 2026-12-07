@@ -33,6 +33,8 @@ type claudeProc struct {
 	codexHome string
 	// window: the context window Claude Code's argv chose (0: unknown).
 	window int64
+	// compactEnv: CLAUDE_CODE_AUTO_COMPACT_WINDOW of its environment.
+	compactEnv string
 	// forkOf: the session Claude Code's argv forks (claudeForkOfArgs).
 	forkOf string
 	// opencodeSession: the session an OpenCode TUI's --session names.
@@ -201,7 +203,8 @@ func sessionOfProc(p claudeProc) (AgentSession, bool) {
 	}
 	return AgentSession{
 		Agent: "claude", ID: f.SessionID, Status: claudeStatus(f.Status),
-		ClaudeDir: p.claudeDir, ForkOf: p.forkOf, ClaudeWindow: p.window, PID: p.pid, ProcStart: p.procStart,
+		ClaudeDir: p.claudeDir, ForkOf: p.forkOf, ClaudeWindow: p.window, ClaudeCompactEnv: p.compactEnv,
+		PID: p.pid, ProcStart: p.procStart,
 	}, true
 }
 
@@ -301,11 +304,13 @@ func claudeProcOf(pid int, domain string) (claudeProc, bool) {
 	if !ok || start != f.procStart() {
 		return claudeProc{}, false
 	}
-	// argv is read with the process, once per walk; only the window and
-	// the forked session it names are kept.
+	// argv and the environment are read with the process, once per walk;
+	// only the window, the forked session argv names and the compact
+	// window variable are kept.
 	args := procArgs(pid)
 	return claudeProc{agent: "claude", pid: pid, procStart: start, claudeDir: dir,
-		window: claudeWindowFromArgs(args), forkOf: claudeForkOfArgs(args)}, true
+		window: claudeWindowFromArgs(args), forkOf: claudeForkOfArgs(args),
+		compactEnv: procEnvVar(pid, claudeCompactEnvName)}, true
 }
 
 // claudeForkOfArgs is the session id Claude Code's argv resumes with

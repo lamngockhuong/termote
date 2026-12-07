@@ -378,6 +378,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/system_sampler.go`                        | One sampler (5 s, 15 min history), `GET /api/mux/system`       |
 | `server/agent_overview.go`                        | `/overview`: each agent's last text, context, git changes      |
 | `server/agent_context_window.go`                  | Window of a model id, context share, Codex account key         |
+| `server/agent_claude_compact.go`                  | Claude auto-compact window (settings, env, status line report) |
 | `server/plan_limits.go`                           | Plan limits: dir registry, refresh, source rule, `accounts`    |
 | `server/plan_limits_claude.go`                    | Claude login (file, Keychain), usage API, `limits[]` parser    |
 | `server/plan_limits_codex.go`                     | Codex `auth.json`, usage API, window parser                    |
