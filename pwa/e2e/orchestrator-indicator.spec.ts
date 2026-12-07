@@ -10,8 +10,8 @@ import { expect, test } from './fixtures'
 // (tests/fixtures/fake-claude.sh) in a split tmux window of the server under
 // test makes a job and asks a question over the server's local socket, as
 // termote agents does, naming its own pane. The compact sidebar's Agents and
-// the pane strip then mark that pane; the mark opens the Plan filtered to
-// it. Only a native server (a saved config) opens that socket, so the spec
+// the pane strip then mark that pane, and its tab in the tab strip; the
+// mark opens the Plan filtered to it, as the chip on the job's card does. Only a native server (a saved config) opens that socket, so the spec
 // runs only with TERMOTE_E2E_ASKS=1, as orchestrator-asks.spec.ts does: CI
 // sets it in the machines job, against that job's native server.
 const socket = process.env.TMUX_SOCKET
@@ -143,6 +143,10 @@ test.describe('orchestrator mark', () => {
     const stripMark = strip(page).getByTestId('orchestrator-icon')
     await expect(stripMark).toHaveCount(1)
     await expect(stripMark).toHaveAccessibleName(MARK)
+    // Its tab in the tab strip: a quiet mark, its summary in the tooltip
+    const tab = page.getByRole('tab', { name: new RegExp(windowName) })
+    const tabMark = tab.getByTestId('tab-orchestrator-mark')
+    await expect(tabMark).toHaveAttribute('title', 'Orchestrator: 1 job · 1 question waiting')
 
     // The Plan, that orchestrator's only
     await sideMark.click()
@@ -152,14 +156,23 @@ test.describe('orchestrator mark', () => {
     const cards = page.getByTestId('job-card')
     await expect(cards).toHaveCount(1)
     await expect(cards.first()).toHaveAccessibleName(jobTitle)
-    await expect(cards.first()).toContainText('Assigned by')
+    // The card names its orchestrator in a chip, a button beside the card's
+    const ownerChip = cards.first().getByTestId('job-owner-chip')
+    await expect(ownerChip).toHaveAccessibleName(/^Assigned by .+\. Show its jobs in the Plan$/)
     const waiting = page.getByRole('region', { name: 'Waiting on you' })
     await expect(waiting.getByRole('article')).toHaveCount(1)
     await expect(waiting.getByRole('article', { name: askId })).toBeVisible()
-    // Cleared: every job again, the job still saying who assigned it
+    // Cleared: every job again; the card's chip filters to it once more,
+    // without opening the job's details
     await chip.getByRole('button', { name: 'Show every orchestrator' }).click()
     await expect(chip).toHaveCount(0)
-    await expect(page.getByRole('article', { name: jobTitle })).toContainText('Assigned by')
+    const card = page.getByRole('article', { name: jobTitle })
+    await card.getByTestId('job-owner-chip').click()
+    await expect(chip).toContainText('Orchestrator:')
+    await expect(cards).toHaveCount(1)
+    await expect(card.getByRole('button', { name: jobTitle })).toHaveAttribute('aria-pressed', 'false')
+    await chip.getByRole('button', { name: 'Show every orchestrator' }).click()
+    await expect(chip).toHaveCount(0)
 
     // The job finished and the question closed: the mark goes at the next
     // read of the jobs (every 15 s with the overview closed)
@@ -170,5 +183,6 @@ test.describe('orchestrator mark', () => {
     askId = ''
     await expect(leadRow(page).getByTestId('orchestrator-icon')).toHaveCount(0, { timeout: 25_000 })
     await expect(strip(page).getByTestId('orchestrator-icon')).toHaveCount(0)
+    await expect(page.getByTestId('tab-orchestrator-mark')).toHaveCount(0)
   })
 })
