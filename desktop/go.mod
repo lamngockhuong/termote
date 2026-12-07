@@ -3,7 +3,7 @@ module github.com/lamngockhuong/termote/desktop
 go 1.26.11
 
 require (
-	github.com/coder/websocket v1.8.15
+	github.com/coder/websocket v1.8.16
 	github.com/godbus/dbus/v5 v5.2.4
 	github.com/hashicorp/yamux v0.1.2
 	github.com/wailsapp/wails/v3 v3.1.0
