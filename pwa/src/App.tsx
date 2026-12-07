@@ -36,6 +36,7 @@ import { AppHeader } from './components/app-header'
 import { CommandHistoryDropdown } from './components/command-history-dropdown'
 import type { CommandPaletteProps } from './components/command-palette'
 import { type ConnectionState, isDown } from './components/connection-indicator'
+import { EmptyMachine } from './components/empty-machine'
 import {
   GroupDialog,
   type GroupKind,
@@ -3168,6 +3169,17 @@ export default function App({
                         ref={setGestureEl}
                         data-testid="gesture-overlay"
                         className="absolute inset-0 touch-none"
+                      />
+                    )}
+                    {/* No session at all: an empty terminal with only its
+                      cursor reads as broken */}
+                    {isReady && isServerReachable && sessions.length === 0 && (
+                      <EmptyMachine
+                        noun={groupNoun}
+                        onNewGroup={groupActions?.onNew}
+                        onNewSession={
+                          readOnly || focus ? undefined : () => void addTab('')
+                        }
                       />
                     )}
                   </div>
