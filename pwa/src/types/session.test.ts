@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  agentFacts,
   DEFAULT_SESSIONS,
   SESSIONS_STORAGE_KEY,
   toAgentStatus,
@@ -62,5 +63,41 @@ describe('worstAgentStatus', () => {
   it('is undefined when nothing has a badge', () => {
     expect(worstAgentStatus([])).toBeUndefined()
     expect(worstAgentStatus([undefined])).toBeUndefined()
+  })
+})
+
+describe('agentFacts', () => {
+  it('keeps a kind and a reason only while blocked', () => {
+    expect(
+      agentFacts({
+        name: 'claude',
+        status: 'blocked',
+        kind: 'question',
+        message: ' Which branch? ',
+        progress: 7,
+      } as never),
+    ).toEqual({
+      agentKind: 'question',
+      agentMessage: 'Which branch?',
+      agentProgress: 7,
+    })
+    expect(
+      agentFacts({
+        status: 'working',
+        kind: 'auth',
+        message: 'x',
+        progress: 50,
+      }),
+    ).toEqual({ agentProgress: 50 })
+    expect(agentFacts({ status: 'done', progress: 50 })).toEqual({})
+    expect(agentFacts(undefined)).toEqual({})
+  })
+
+  it('turns an unknown kind into other and drops a progress out of range', () => {
+    expect(agentFacts({ status: 'blocked', kind: 'click-ok' })).toEqual({
+      agentKind: 'other',
+    })
+    expect(agentFacts({ status: 'working', progress: 140 })).toEqual({})
+    expect(agentFacts({ status: 'working', progress: 12.5 })).toEqual({})
   })
 })

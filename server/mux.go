@@ -402,6 +402,13 @@ type AgentInfo struct {
 	// agent, which was already in that status.
 	Since          string `json:"since,omitempty"`
 	SinceFirstSeen bool   `json:"sinceFirstSeen,omitempty"`
+	// Kind is what a blocked agent waits for (permission, question, auth or
+	// other) and Message the reason it gave, in its own words: cleaned, and
+	// left out for a view-only client (withoutMeta). Progress is its 0-100
+	// progress while working or blocked. herdr-core only.
+	Kind     string `json:"kind,omitempty"`
+	Message  string `json:"message,omitempty"`
+	Progress *int   `json:"progress,omitempty"`
 }
 
 // inputError is a client mistake; its message is safe to return verbatim.

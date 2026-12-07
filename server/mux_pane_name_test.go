@@ -107,6 +107,25 @@ func TestWithoutMetaDropsCwd(t *testing.T) {
 	}
 }
 
+// A view-only client never gets the reason a blocked agent gave (it can
+// quote a command or a file); its kind and progress stay.
+func TestWithoutMetaDropsAgentMessage(t *testing.T) {
+	pct := 30
+	agent := &AgentInfo{Name: "claude", Status: "blocked", Kind: "permission", Message: "Run rm -rf build?", Progress: &pct}
+	s := Snapshot{Groups: []Group{{ID: "g", Tabs: []Tab{{ID: "t", Panes: []Pane{{ID: "p", Agent: agent}}}}}}}
+	a := withoutMeta(s).Groups[0].Tabs[0].Panes[0].Agent
+	if a == nil || a.Message != "" || a.Kind != "permission" || a.Progress == nil || *a.Progress != 30 || a.Status != "blocked" {
+		t.Errorf("view-only agent = %+v, want everything but the message", a)
+	}
+	if agent.Message == "" {
+		t.Error("withoutMeta changed the snapshot it was given")
+	}
+	v, err := viewSnapshot(t.Context(), &fakeMux{snap: s})
+	if err != nil || v.Groups[0].Tabs[0].Panes[0].Agent.Message != "" {
+		t.Errorf("viewSnapshot agent = %+v, %v", v.Groups[0].Tabs[0].Panes[0].Agent, err)
+	}
+}
+
 // PATCH /api/mux/panes/{id}: guarded like every write, the name checked
 // before the backend is asked, the backend's errors answered with codes.
 func TestRenamePaneRoute(t *testing.T) {

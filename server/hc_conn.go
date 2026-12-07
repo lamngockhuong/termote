@@ -295,9 +295,14 @@ type hcTerminal struct {
 }
 
 // hcStatus is a terminal's OSC 7501 root record, as its program reported it.
+// Kind, Msg and Progress are the program's own words (hc 0.1.23 schema
+// Status): Progress stays raw, so a value of another shape drops only itself.
 type hcStatus struct {
-	App   string `json:"app"`
-	State string `json:"state"`
+	App      string          `json:"app"`
+	State    string          `json:"state"`
+	Kind     string          `json:"kind"`
+	Msg      string          `json:"msg"`
+	Progress json.RawMessage `json:"progress"`
 }
 
 // hcForeground is what runs in a terminal now (its argv is not decoded).

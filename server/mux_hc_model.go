@@ -293,7 +293,47 @@ func hcAgent(t *hcTerminal) *AgentInfo {
 			}
 		}
 	}
-	return &AgentInfo{Name: hcAgentName(t.Status.App), Status: status}
+	a := &AgentInfo{Name: hcAgentName(t.Status.App), Status: status}
+	if status == "blocked" {
+		if k := strings.TrimSpace(t.Status.Kind); k != "" {
+			a.Kind = "other"
+			if hcAgentKinds[k] {
+				a.Kind = k
+			}
+		}
+		a.Message = cleanAgentMessage(t.Status.Msg)
+	}
+	if status == "working" || status == "blocked" {
+		a.Progress = hcProgress(t.Status.Progress)
+	}
+	return a
+}
+
+// hcAgentKinds are the kinds of wait herdr-core names (schema Status.kind);
+// another word shows as "other", never as the program wrote it.
+var hcAgentKinds = map[string]bool{"permission": true, "question": true, "auth": true}
+
+// maxAgentMessageRunes caps the reason a blocked agent gives, in runes.
+const maxAgentMessageRunes = 200
+
+// cleanAgentMessage is the reason a blocked agent gave, fit to show: any
+// program in the terminal can print it, so it is stripped of control and
+// format characters (a line break, a bidi control), trimmed and capped.
+func cleanAgentMessage(msg string) string {
+	msg = strings.TrimSpace(stripUnsafeRunes(msg))
+	if r := []rune(msg); len(r) > maxAgentMessageRunes {
+		msg = strings.TrimSpace(string(r[:maxAgentMessageRunes])) + "…"
+	}
+	return msg
+}
+
+// hcProgress is a reported progress: a whole number 0-100, else none.
+func hcProgress(raw json.RawMessage) *int {
+	n, err := strconv.Atoi(string(raw))
+	if err != nil || n < 0 || n > 100 {
+		return nil
+	}
+	return &n
 }
 
 // hcSeen is a terminal's herdr.seen label; a missing or unreadable one is

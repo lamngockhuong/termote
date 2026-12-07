@@ -3,6 +3,7 @@ import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import type { Translate } from '../i18n/translate'
 import {
+  agentFacts,
   DEFAULT_TAB_ICON,
   SESSIONS_STORAGE_KEY,
   type Session,
@@ -313,6 +314,7 @@ export function buildSessions(
         agentStatus: toAgentStatus(p.agent?.status),
         agentSince: p.agent?.since,
         agentSinceFirstSeen: p.agent?.sinceFirstSeen,
+        ...agentFacts(p.agent),
         command: p.process?.name,
       }))
       const pane = tab.panes.find((p) => p.active) ?? tab.panes[0]

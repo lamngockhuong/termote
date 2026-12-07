@@ -269,6 +269,57 @@ func TestHcAgent(t *testing.T) {
 	}
 }
 
+// A blocked agent's kind, reason and progress, as herdr-core passes on what
+// it reported (OSC 7501): only the facts of its state, cleaned, in range.
+func TestHcAgentFacts(t *testing.T) {
+	pct := func(n int) *int { return &n }
+	for _, tc := range []struct {
+		name string
+		st   hcStatus
+		want *AgentInfo
+	}{
+		{"blocked, all facts", hcStatus{App: "claude", State: "blocked", Kind: "permission", Msg: "Run rm -rf build?", Progress: json.RawMessage("40")},
+			&AgentInfo{Name: "claude", Status: "blocked", Kind: "permission", Message: "Run rm -rf build?", Progress: pct(40)}},
+		{"unknown kind", hcStatus{App: "claude", State: "blocked", Kind: "Click OK now"},
+			&AgentInfo{Name: "claude", Status: "blocked", Kind: "other"}},
+		{"question, auth", hcStatus{App: "codex", State: "blocked", Kind: "auth", Msg: "  "},
+			&AgentInfo{Name: "codex", Status: "blocked", Kind: "auth"}},
+		{"unsafe runes", hcStatus{App: "codex", State: "blocked", Msg: "ok\u202e\x1b[2Jgo\n"},
+			&AgentInfo{Name: "codex", Status: "blocked", Message: "ok[2Jgo"}},
+		{"working keeps progress only", hcStatus{App: "codex", State: "working", Kind: "question", Msg: "x", Progress: json.RawMessage("100")},
+			&AgentInfo{Name: "codex", Status: "working", Progress: pct(100)}},
+		{"over 100", hcStatus{App: "codex", State: "working", Progress: json.RawMessage("140")}, &AgentInfo{Name: "codex", Status: "working"}},
+		{"fraction", hcStatus{App: "codex", State: "working", Progress: json.RawMessage("12.5")}, &AgentInfo{Name: "codex", Status: "working"}},
+		{"string", hcStatus{App: "codex", State: "working", Progress: json.RawMessage(`"40"`)}, &AgentInfo{Name: "codex", Status: "working"}},
+		{"null", hcStatus{App: "codex", State: "working", Progress: json.RawMessage("null")}, &AgentInfo{Name: "codex", Status: "working"}},
+		{"done drops all", hcStatus{App: "codex", State: "done", Kind: "permission", Msg: "x", Progress: json.RawMessage("5")}, &AgentInfo{Name: "codex", Status: "done"}},
+	} {
+		term := hcTerm("t1", "s", "t", 80, 24, 0)
+		st := tc.st
+		term.Status = &st
+		if got := hcAgent(term); !reflect.DeepEqual(got, tc.want) {
+			t.Errorf("%s: got %+v, want %+v", tc.name, got, tc.want)
+		}
+	}
+	long := hcTerm("t1", "s", "t", 80, 24, 0)
+	long.Status = &hcStatus{App: "codex", State: "blocked", Msg: strings.Repeat("é", 500)}
+	if m := hcAgent(long).Message; len([]rune(m)) != maxAgentMessageRunes+1 || !strings.HasSuffix(m, "…") {
+		t.Errorf("a long reason is %d runes, want %d and an ellipsis", len([]rune(m)), maxAgentMessageRunes+1)
+	}
+	// The event decodes them from the core's JSON.
+	var ev struct {
+		Status *hcStatus `json:"status"`
+	}
+	if err := json.Unmarshal([]byte(`{"status":{"app":"claude","state":"blocked","kind":"question","msg":"Which branch?","progress":7,"title":"t"}}`), &ev); err != nil {
+		t.Fatal(err)
+	}
+	term := hcTerm("t1", "s", "t", 80, 24, 0)
+	term.Status = ev.Status
+	if a := hcAgent(term); a.Kind != "question" || a.Message != "Which branch?" || a.Progress == nil || *a.Progress != 7 {
+		t.Errorf("decoded agent = %+v", a)
+	}
+}
+
 func TestHcFolderName(t *testing.T) {
 	for _, tc := range []struct{ path, home, want string }{
 		{"/home/u", "/home/u", "~"}, {"/home/u/", "/home/u", "~"}, {"", "/home/u", "~"},

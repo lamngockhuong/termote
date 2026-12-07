@@ -222,7 +222,15 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   - Snapshot: built from the events stream and herdr-app's document (parsed with depth and node
     limits; one that does not parse falls back to the labels). Names, titles, folders and agent
     words are cleaned (`cleanPaneName`; an unknown app is `other`); argv and pids never reach a
-    client. The pane's pid is used server side only, for the Chat view.
+    client. The pane's pid is used server side only, for the Chat view. What an agent reported with
+    its OSC 7501 status (any program printing in the terminal can report it) shows only as facts of
+    that status: a blocked agent's `kind` from a fixed set (`permission`, `question`, `auth`; any
+    other word is `other`, never the program's own) and its `msg` (`Agent.Message`: control and
+    format characters stripped, trimmed, at most 200 runes, `cleanAgentMessage`), a working or
+    blocked agent's `progress` only as a whole number 0-100. `Message` reaches full clients only
+    (`withoutMeta` drops it, for the snapshot route and the view stream alike), never a push
+    notification, the activity timeline or `termote agents`; the PWA shows it as a quote of what the
+    agent says (`agent-report.tsx`), never as Termote's words or a button.
   - Streams: a full client attaches as a viewer that may type, at the terminal's size (typing
     never resizes the desktop's pane; only drive does); a view-only device attaches with
     `observe` (the core lets it neither type nor resize). Input waiting for an attach is held up

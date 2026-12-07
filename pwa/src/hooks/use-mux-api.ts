@@ -19,6 +19,12 @@ export interface MuxAgent {
   // server.
   since?: string
   sinceFirstSeen?: boolean
+  // herdr-core: what a blocked agent waits for (permission, question, auth,
+  // other), the reason it gave in its own words (not sent to a view-only
+  // device) and its 0-100 progress while working or blocked.
+  kind?: string
+  message?: string
+  progress?: number
 }
 
 // A pane's foreground process: the first word of its name (never its
