@@ -726,6 +726,16 @@ body {
   to { opacity: 0; }
 }
 
+/* "Sending…" under a message just sent: only once the send takes a moment,
+   so a quick one never flashes it */
+.chat-outgoing-late {
+  animation: chat-outgoing-late 200ms ease-out 600ms both;
+}
+
+@keyframes chat-outgoing-late {
+  from { opacity: 0; }
+}
+
 /* Less motion: no drop and no filter, only a fade in and out (160ms, kept
    through the rule below that ends every other animation at once). */
 @media (prefers-reduced-motion: reduce) {

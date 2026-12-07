@@ -46,7 +46,7 @@ export function useChatMarkdown(
 }
 
 // How a message that just came in enters
-const ENTER_MESSAGE = `transition-[opacity,translate] duration-(--duration-base) ease-standard ${ENTER_FROM}`
+export const ENTER_MESSAGE = `transition-[opacity,translate] duration-(--duration-base) ease-standard ${ENTER_FROM}`
 
 interface Props {
   entries: TranscriptEntry[]
