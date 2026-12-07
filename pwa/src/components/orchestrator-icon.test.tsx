@@ -1,7 +1,12 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { renderWithLocale } from '../i18n/test-utils'
-import { OrchestratorIcon } from './orchestrator-icon'
+import {
+  mergeOrchestrations,
+  OrchestratorChip,
+  OrchestratorIcon,
+  OrchestratorTabMark,
+} from './orchestrator-icon'
 
 const ORCH = { jobs: ['a', 'b'], asks: ['Q1'], remote: 0 }
 
@@ -44,6 +49,71 @@ describe('OrchestratorIcon', () => {
     expect(screen.getByRole('button')).toHaveAttribute(
       'title',
       'Orchestrator: 1 việc · 2 câu hỏi đang chờ · 1 việc trên máy khác',
+    )
+  })
+})
+
+describe('mergeOrchestrations', () => {
+  it("adds up several panes' holdings, none when no pane orchestrates", () => {
+    expect(
+      mergeOrchestrations([
+        { jobs: ['a'], asks: [], remote: 1 },
+        undefined,
+        { jobs: ['b'], asks: ['Q1'], remote: 2 },
+      ]),
+    ).toEqual({ jobs: ['a', 'b'], asks: ['Q1'], remote: 3 })
+    // One made it, the other started it: one job
+    expect(
+      mergeOrchestrations([
+        { jobs: ['a'], asks: ['Q1'], remote: 0 },
+        { jobs: ['a', 'b'], asks: ['Q1'], remote: 0 },
+      ]),
+    ).toEqual({ jobs: ['a', 'b'], asks: ['Q1'], remote: 0 })
+    expect(mergeOrchestrations([undefined])).toBeUndefined()
+    expect(mergeOrchestrations([])).toBeUndefined()
+  })
+})
+
+describe('OrchestratorChip', () => {
+  it('is a button of its own that opens, without the click going further', () => {
+    const onOpen = vi.fn()
+    const outer = vi.fn()
+    render(
+      <div onClick={outer}>
+        <OrchestratorChip label="Assigned by a/b" onOpen={onOpen} testId="c">
+          a/b
+        </OrchestratorChip>
+      </div>,
+    )
+    const chip = screen.getByRole('button', { name: 'Assigned by a/b' })
+    expect(chip).toHaveAttribute('title', 'Assigned by a/b')
+    expect(chip).toHaveTextContent('a/b')
+    fireEvent.click(chip)
+    expect(onOpen).toHaveBeenCalledTimes(1)
+    expect(outer).not.toHaveBeenCalled()
+  })
+
+  it('only shows, its label for a screen reader, without onOpen', () => {
+    render(
+      <OrchestratorChip label="Assigned by a/b" testId="c" className="x">
+        a/b
+      </OrchestratorChip>,
+    )
+    expect(screen.queryByRole('button')).toBeNull()
+    expect(screen.getByTestId('c')).toHaveClass('x')
+    expect(screen.getByText('Assigned by a/b')).toHaveClass('sr-only')
+  })
+})
+
+describe('OrchestratorTabMark', () => {
+  it('names what the tab orchestrates, as an image inside the tab', () => {
+    render(<OrchestratorTabMark orchestration={ORCH} />)
+    const mark = screen.getByRole('img', {
+      name: 'Orchestrator: 2 jobs · 1 question waiting',
+    })
+    expect(mark).toHaveAttribute(
+      'title',
+      'Orchestrator: 2 jobs · 1 question waiting',
     )
   })
 })

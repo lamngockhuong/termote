@@ -328,6 +328,54 @@ describe('JobDetail', () => {
     ).toEqual(['Copy ID'])
   })
 
+  it('says who assigned it: a running pane, one gone, another Termote', () => {
+    const { rerender } = render(
+      <JobDetail
+        job={job({
+          owners: [
+            {
+              role: 'started',
+              status: 'running',
+              paneId: '%2',
+              ref: 'app/lead',
+            },
+          ],
+        })}
+        now={NOW}
+      />,
+    )
+    expect(value('Assigned by')).toHaveTextContent('app/lead')
+    rerender(
+      <JobDetail
+        job={job({ owners: [{ role: 'started', status: 'running' }] })}
+        now={NOW}
+      />,
+    )
+    expect(value('Assigned by')).toHaveTextContent(
+      'An orchestrator still running',
+    )
+    rerender(
+      <JobDetail
+        job={job({ owners: [{ role: 'created', status: 'gone' }] })}
+        now={NOW}
+      />,
+    )
+    expect(value('Assigned by')).toHaveTextContent(
+      'An orchestrator no longer running',
+    )
+    rerender(
+      <JobDetail
+        job={job({ createdBy: 'origin:0123456789abcdef' })}
+        now={NOW}
+      />,
+    )
+    expect(value('Assigned by')).toHaveTextContent(
+      'An orchestrator on another Termote',
+    )
+    rerender(<JobDetail job={job({ createdBy: 'pwa' })} now={NOW} />)
+    expect(screen.queryByText('Assigned by', { selector: 'dt' })).toBeNull()
+  })
+
   it('names an agent it does not know by the kind the server recorded', () => {
     render(
       <JobDetail

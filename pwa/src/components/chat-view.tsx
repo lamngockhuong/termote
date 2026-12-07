@@ -25,6 +25,7 @@ import {
   followPathInFiles,
   openOutsideInFiles,
 } from '../hooks/use-files'
+import { useOrchestrators } from '../hooks/use-jobs'
 import type {
   ResumeWhere,
   StartAgentKind,
@@ -59,6 +60,7 @@ import {
 } from './chat-tool-run'
 import { ChatTranscriptList, useChatMarkdown } from './chat-transcript-list'
 import { OpenTerminalButton } from './open-terminal-button'
+import { OrchestratorChip, orchestratorSummary } from './orchestrator-icon'
 import { PromptCard } from './prompt-card'
 import { RecentSessions } from './recent-sessions'
 import { StartComposer } from './start-composer'
@@ -238,6 +240,7 @@ function AgentChat({
   clockOffset,
   openHistory,
   hiddenGroupIds,
+  openOrchestratorPlan,
 }: ViewProps) {
   const t = useAgentTranscript(session.paneId)
   // Whether this pane's agent had a session on screen: kept across the
@@ -596,14 +599,23 @@ function AgentChat({
       : shownPane?.name
   return (
     <div className="relative flex h-full flex-col">
-      <header className="flex shrink-0 items-center gap-2 border-b border-border px-3 py-1 text-[12px]">
+      <header className="@container flex shrink-0 items-center gap-2 border-b border-border px-3 py-1 text-[12px]">
         <AgentStatusBadge status={status} />
-        <span className="min-w-0 flex-1 truncate font-medium">
-          {/* The session's tab names it on a desktop; a phone has no tabs */}
-          {[agent, isMobile ? tabName(session) : undefined, paneLabel]
-            .filter((part): part is string => !!part)
-            .map((part) => visibleUnsafe(part))
-            .join(' · ')}
+        <span className="flex min-w-0 flex-1 items-center gap-2">
+          <span className="min-w-0 truncate font-medium">
+            {/* The session's tab names it on a desktop; a phone has no tabs */}
+            {[agent, isMobile ? tabName(session) : undefined, paneLabel]
+              .filter((part): part is string => !!part)
+              .map((part) => visibleUnsafe(part))
+              .join(' · ')}
+          </span>
+          {paneId && (
+            <ChatOrchestratorChip
+              paneId={paneId}
+              hidden={hiddenGroupIds}
+              onOpen={openOrchestratorPlan}
+            />
+          )}
         </span>
         {t.error && (
           <span className="text-warning">
@@ -783,3 +795,34 @@ function Centered({ children }: { children: ReactNode }) {
 }
 
 export default ChatView
+
+// The Chat header's chip while its pane orchestrates (owns a job not
+// finished, a question waiting or a machine's job): what it holds, in full
+// where the header has room (28rem), else the number of its jobs. It opens
+// the Plan filtered to the pane, as the pane's mark in the sidebar does.
+function ChatOrchestratorChip({
+  paneId,
+  hidden,
+  onOpen,
+}: {
+  paneId: string
+  hidden?: ReadonlySet<string>
+  onOpen?: (paneId: string) => void
+}) {
+  const { t } = useT()
+  const o = useOrchestrators(hidden).get(paneId)
+  if (!o) return null
+  const summary = orchestratorSummary(o, t)
+  const jobs = o.jobs.length + o.remote
+  return (
+    <OrchestratorChip
+      testId="chat-orchestrator-chip"
+      label={onOpen ? `${summary}. ${t('shell.orchestrator.open')}` : summary}
+      onOpen={onOpen ? () => onOpen(paneId) : undefined}
+      className="shrink-0"
+    >
+      <span className="hidden truncate @md:inline">{summary}</span>
+      {jobs > 0 && <span className="@md:hidden">{jobs}</span>}
+    </OrchestratorChip>
+  )
+}

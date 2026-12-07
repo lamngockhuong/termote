@@ -78,6 +78,9 @@ export interface ViewProps extends ViewContext {
   // Opens the session history of a pane, at one session when given; absent
   // where the server has none (no pane folders)
   openHistory?: (paneId: string, open?: HistorySession) => void
+  // Opens the Plan on one orchestrator's jobs and questions (the Chat
+  // header's chip, as the pane's mark in the sidebar)
+  openOrchestratorPlan?: (paneId: string) => void
   // A session of the history was resumed from a view: shows where it runs
   onSessionResumed?: (
     result: { tabId: string; paneId: string },

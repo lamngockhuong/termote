@@ -87,6 +87,13 @@ const subagents = {
   tree: undefined as Subagents | undefined,
   panes: [] as string[],
 }
+const orch = vi.hoisted(() => ({
+  map: new Map<string, { jobs: string[]; asks: string[]; remote: number }>(),
+}))
+vi.mock('../hooks/use-jobs', async (orig) => ({
+  ...(await orig<typeof import('../hooks/use-jobs')>()),
+  useOrchestrators: () => orch.map,
+}))
 vi.mock('../hooks/use-subagents', () => ({
   // The panes whose tree is read (a closed reader reads none)
   useSubagents: (pane: string, open: boolean) => {
@@ -183,6 +190,7 @@ beforeEach(() => {
   promptStore.queued = []
   subagents.tree = undefined
   subagents.panes = []
+  orch.map = new Map()
 })
 
 describe('ChatView', () => {
@@ -609,6 +617,46 @@ function showCards() {
     fireEvent.click(line)
   }
 }
+
+describe('ChatView orchestrator chip', () => {
+  it('names what its pane orchestrates after the agent, and opens the Plan on it', () => {
+    set({ entries: [entry(0)] })
+    orch.map = new Map([['0', { jobs: ['a', 'b'], asks: ['Q1'], remote: 1 }]])
+    const open = vi.fn()
+    render(<ChatView {...props} openOrchestratorPlan={open} />)
+    const chip = screen.getByRole('button', {
+      name: 'Orchestrator: 2 jobs · 1 question waiting · 1 job on other machines. Show its jobs in the Plan',
+    })
+    expect(chip).toHaveAttribute('data-testid', 'chat-orchestrator-chip')
+    // In full where the header has room, else the number of its jobs
+    expect(
+      within(chip).getByText(
+        'Orchestrator: 2 jobs · 1 question waiting · 1 job on other machines',
+      ),
+    ).toHaveClass('hidden', '@md:inline')
+    expect(within(chip).getByText('3')).toHaveClass('@md:hidden')
+    expect(chip.closest('header')).toHaveClass('@container')
+    fireEvent.click(chip)
+    expect(open).toHaveBeenCalledWith('0')
+  })
+
+  it('only shows it without a way to the Plan, and no count without jobs', () => {
+    set({ entries: [entry(0)] })
+    orch.map = new Map([['0', { jobs: [], asks: ['Q1'], remote: 0 }]])
+    render(<ChatView {...props} />)
+    const chip = screen.getByTestId('chat-orchestrator-chip')
+    expect(chip.tagName).toBe('SPAN')
+    expect(chip).toHaveAttribute('title', 'Orchestrator: 1 question waiting')
+    expect(chip.textContent).not.toMatch(/\d+$/)
+  })
+
+  it('leaves the header as it was for a pane that does not orchestrate', () => {
+    set({ entries: [entry(0)] })
+    orch.map = new Map([['9', { jobs: ['a'], asks: [], remote: 0 }]])
+    render(<ChatView {...props} openOrchestratorPlan={vi.fn()} />)
+    expect(screen.queryByTestId('chat-orchestrator-chip')).toBeNull()
+  })
+})
 
 describe('ChatView file paths', () => {
   const withFiles: ViewProps = {

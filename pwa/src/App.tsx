@@ -1221,6 +1221,29 @@ export default function App({
     },
     [showView, notify, t],
   )
+  // Its address is set and its hash change not yet in: the address bar
+  // must not follow the pane meanwhile, or the overview never opens
+  const overviewComingRef = useRef(false)
+  // Opening and closing go through the address, so each is a history entry.
+  // The usage chip opens it on its pane's card.
+  const [overviewFocus, setOverviewFocus] = useState<{ paneId: string }>()
+  // An orchestrator's mark opens it on the Plan, filtered to that pane
+  const [overviewPlanOwner, setOverviewPlanOwner] = useState<{
+    paneId: string
+  }>()
+  const showOverview = useCallback(() => {
+    if (showOverviewAddress()) overviewComingRef.current = true
+  }, [])
+  // An orchestrator's mark or chip opens it on the Plan, filtered to that
+  // pane (declared before the views, whose Chat header has the chip)
+  const openOverviewPlanFor = useCallback(
+    (paneId: string) => {
+      setOverviewFocus(undefined)
+      setOverviewPlanOwner({ paneId })
+      showOverview()
+    },
+    [showOverview],
+  )
   const viewProps = {
     ...viewContext,
     isMobile,
@@ -1236,6 +1259,7 @@ export default function App({
     insertText: readOnly ? undefined : insertText,
     openHistory: mux.caps.files ? openHistory : undefined,
     onSessionResumed,
+    openOrchestratorPlan: openOverviewPlanFor,
   }
   // A view fading out keeps what it showed: another pane picked meanwhile
   // (on the terminal) must not draw, or load, that pane's view under it
@@ -1903,9 +1927,6 @@ export default function App({
   const [overviewOpen, setOverviewOpen] = useState(
     () => parseScreenLink(window.location.hash) === 'overview',
   )
-  // Its address is set and its hash change not yet in: the address bar
-  // must not follow the pane meanwhile, or the overview never opens
-  const overviewComingRef = useRef(false)
   useEffect(() => {
     // The link navigated to, from the event: the address may already hold
     // another, the pane on screen written back by a render that landed
@@ -2128,13 +2149,6 @@ export default function App({
     window.close()
   }, [shownLink, showToast, t])
 
-  // Opening and closing go through the address, so each is a history entry.
-  // The usage chip opens it on its pane's card.
-  const [overviewFocus, setOverviewFocus] = useState<{ paneId: string }>()
-  // An orchestrator's mark opens it on the Plan, filtered to that pane
-  const [overviewPlanOwner, setOverviewPlanOwner] = useState<{
-    paneId: string
-  }>()
   // Closed, it forgets the card: Back to it again opens on the title.
   const [focusWhileOpen, setFocusWhileOpen] = useState(overviewOpen)
   if (focusWhileOpen !== overviewOpen) {
@@ -2144,22 +2158,11 @@ export default function App({
       setOverviewPlanOwner(undefined)
     }
   }
-  const showOverview = useCallback(() => {
-    if (showOverviewAddress()) overviewComingRef.current = true
-  }, [])
   const openOverview = useCallback(() => {
     setOverviewFocus(undefined)
     setOverviewPlanOwner(undefined)
     showOverview()
   }, [showOverview])
-  const openOverviewPlanFor = useCallback(
-    (paneId: string) => {
-      setOverviewFocus(undefined)
-      setOverviewPlanOwner({ paneId })
-      showOverview()
-    },
-    [showOverview],
-  )
   const openOverviewOn = useCallback(
     (paneId: string) => {
       setOverviewFocus({ paneId })

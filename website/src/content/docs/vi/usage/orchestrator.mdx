@@ -568,17 +568,25 @@ Skill để các quyết định cho bạn:
 
 Một pane được coi là orchestrator khi agent trong đó đã tạo hoặc bắt đầu một việc chưa xong, hoặc đã hỏi
 bạn một câu mà bạn chưa trả lời. Khi đó, cạnh trạng thái của pane trong danh sách **Agent** của sidebar gọn,
-và trong dải pane của một tab đã chia, sẽ có một biểu tượng hình nhánh. Rê chuột lên biểu tượng để xem
+và trong dải pane của một tab đã chia, sẽ có một biểu tượng hình nhánh; tab chứa pane đó trên dải tab cũng
+có biểu tượng này. Rê chuột lên biểu tượng để xem
 pane đang giữ những gì (*Orchestrator: 2 việc · 1 câu hỏi đang chờ*). Những việc nó giao trên
 [máy của bạn](#agent-trên-các-máy-của-bạn) được đếm riêng (*1 việc trên máy khác*), vì Termote này không
 biết các việc đó đã xong hay chưa. Bấm vào biểu tượng để mở tab Kế hoạch trong
 [Tổng quan agent](/vi/usage/overview/#kế-hoạch), chỉ hiện việc và câu hỏi của pane đó; muốn xem lại tất cả
-thì bỏ lọc ở chip phía trên. Thẻ của mỗi việc ghi rõ ai đã giao (*Do web/claude giao*), hoặc cho biết việc
-do một Termote khác giao.
+thì bỏ lọc ở chip phía trên.
+
+Orchestrator còn hiện thành một chip màu nhấn, cùng biểu tượng hình nhánh. Trong
+[chế độ Chat](/vi/usage/agent-chat/), chip nằm ngay sau tên agent trên thanh tiêu đề và cho biết pane đang
+giữ những gì (thanh hẹp thì chỉ còn số việc). Trên thẻ việc, chip ghi tên pane đã giao việc (*web/claude*),
+cạnh workspace của việc. Bấm chip nào cũng mở tab Kế hoạch, chỉ hiện việc của pane đó như khi bấm biểu
+tượng; bấm chip trên thẻ không mở chi tiết việc. Phần chi tiết của việc ghi ai đã giao: pane orchestrator,
+một orchestrator đã dừng, hay orchestrator của một Termote khác. Thẻ có orchestrator đã dừng thì không hiện
+chip.
 
 Termote nhận ra orchestrator qua id của pane chứ không qua tiến trình của agent: nếu tmux khởi động lại và
 id đó rơi vào một agent khác, agent ấy sẽ mang biểu tượng. Thiết bị chỉ xem không thấy biểu tượng, cũng
-không thấy dòng *Do … giao*. Khi màn hình tổng quan đang đóng, Termote đọc lại sổ việc mỗi 15 giây để cập
+không thấy chip. Khi màn hình tổng quan đang đóng, Termote đọc lại sổ việc mỗi 15 giây để cập
 nhật biểu tượng.
 
 ## Theo dõi trên điện thoại

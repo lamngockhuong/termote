@@ -1161,6 +1161,25 @@ describe('OverviewJobs orchestrator filter', () => {
     localStorage.setItem('termote-plan-view:', JSON.stringify(SAVED))
   })
 
+  it("filters to a card's orchestrator from its chip", () => {
+    const onFilterOwner = vi.fn()
+    show({ jobs: OWNED, jobFields: FIELDS }, false, undefined, {
+      groups: GROUPS,
+      onFilterOwner,
+    })
+    const card = screen.getByRole('article', { name: 'job c' })
+    fireEvent.click(
+      within(card).getByRole('button', {
+        name: 'Assigned by web/%2. Show its jobs in the Plan',
+      }),
+    )
+    expect(onFilterOwner).toHaveBeenCalledWith('%2')
+    expect(within(card).getByRole('button', { name: 'job c' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    )
+  })
+
   it("shows one orchestrator's jobs and questions over the saved workspace, until cleared", () => {
     const onClearOwner = vi.fn()
     const state = {

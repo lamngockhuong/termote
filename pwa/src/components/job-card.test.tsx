@@ -156,9 +156,10 @@ describe('JobCard', () => {
         onSelect={vi.fn()}
       />,
     )
-    expect(
-      screen.getByRole('button', { name: 'Fix⟨U+202E⟩login' }),
-    ).toHaveTextContent('Fix⟨U+202E⟩login')
+    expect(screen.getByRole('button', { name: 'Fix⟨U+202E⟩login' })).toBe(
+      screen.getByRole('article').querySelector('button'),
+    )
+    expect(screen.getByText('Fix⟨U+202E⟩login')).toBeVisible()
     expect(screen.getByText('feat/⟨U+200B⟩x')).toBeInTheDocument()
   })
 
@@ -393,44 +394,120 @@ describe('JobCard setup and teardown', () => {
 })
 
 describe('JobCard, who assigned it', () => {
-  it('names the orchestrator pane that started it, and says when it ended', () => {
-    const { rerender } = render(
+  const owned = (over: Partial<Job> = {}) =>
+    job({
+      workspace: 'w1',
+      owners: [
+        { role: 'started', status: 'running', paneId: '%2', ref: 'app/lead' },
+        { role: 'created', status: 'running', paneId: '%3', ref: 'app/x' },
+      ],
+      ...over,
+    })
+
+  it('names the orchestrator pane that started it in a chip beside its workspace, which filters the Plan', () => {
+    const onSelect = vi.fn()
+    const onFilterOwner = vi.fn()
+    render(
       <JobCard
-        job={job({
-          owners: [
-            {
-              role: 'started',
-              status: 'running',
-              paneId: '%2',
-              ref: 'app/lead',
-            },
-            { role: 'created', status: 'running', paneId: '%3', ref: 'app/x' },
-          ],
-        })}
+        job={owned()}
         now={NOW}
+        workspace="api"
+        onSelect={onSelect}
+        onFilterOwner={onFilterOwner}
       />,
     )
-    expect(within(card()).getByText('Assigned by app/lead')).toBeVisible()
+    const chip = within(card()).getByRole('button', {
+      name: 'Assigned by app/lead. Show its jobs in the Plan',
+    })
+    expect(chip).toHaveAttribute('data-testid', 'job-owner-chip')
+    expect(chip).toHaveAttribute(
+      'title',
+      'Assigned by app/lead. Show its jobs in the Plan',
+    )
+    expect(chip).toHaveTextContent('app/lead')
     expect(within(card()).queryByText(/app\/x/)).toBeNull()
+    // Same row as the workspace, and never inside the card's button
+    expect(chip.parentElement).toBe(
+      within(card()).getByText('api').parentElement?.parentElement,
+    )
+    const open = within(card()).getByRole('button', { name: 'Fix login' })
+    expect(open.contains(chip)).toBe(false)
+    expect(chip.closest('button')).toBe(chip)
+    fireEvent.click(chip)
+    expect(onFilterOwner).toHaveBeenCalledWith('%2')
+    expect(onSelect).not.toHaveBeenCalled()
+  })
+
+  it('lets the pointer through its content to the button, but for the chips', () => {
+    const onSelect = vi.fn()
+    const j = owned({ waitsOn: ['b'] })
+    render(
+      <JobCard job={j} now={NOW} onSelect={onSelect} onFilterOwner={vi.fn()} />,
+    )
+    const open = within(card()).getByRole('button', { name: 'Fix login' })
+    expect(open.nextElementSibling).toHaveClass('pointer-events-none')
+    expect(screen.getByTestId('job-waits')).toHaveClass('pointer-events-auto')
+    expect(screen.getByTestId('job-owner-chip')).toHaveClass(
+      'pointer-events-auto',
+    )
+    // A chip with a tooltip clicked: the card's button opens it, once
+    fireEvent.click(screen.getByTestId('job-waits'))
+    expect(onSelect).toHaveBeenCalledTimes(1)
+    expect(onSelect).toHaveBeenCalledWith(j)
+    expect(
+      within(card()).getByRole('button', { name: 'Fix login' }),
+    ).toHaveFocus()
+    fireEvent.click(within(card()).getByRole('button', { name: 'Fix login' }))
+    expect(onSelect).toHaveBeenCalledTimes(2)
+  })
+
+  it('only shows the chip without a filter, or without the pane id', () => {
+    const { rerender } = render(<JobCard job={owned()} now={NOW} />)
+    expect(screen.queryByRole('button')).toBeNull()
+    expect(screen.getByTestId('job-owner-chip')).toHaveAttribute(
+      'title',
+      'Assigned by app/lead',
+    )
+    expect(
+      within(screen.getByTestId('job-owner-chip')).getByText(
+        'Assigned by app/lead',
+      ),
+    ).toHaveClass('sr-only')
     rerender(
+      <JobCard
+        job={job({
+          owners: [{ role: 'started', status: 'running', ref: 'app/lead' }],
+        })}
+        now={NOW}
+        onSelect={vi.fn()}
+        onFilterOwner={vi.fn()}
+      />,
+    )
+    expect(screen.getByTestId('job-owner-chip').tagName).toBe('SPAN')
+  })
+
+  it('shows nothing for an orchestrator gone, another Termote, no owner or no name', () => {
+    const { rerender } = render(
       <JobCard
         job={job({ owners: [{ role: 'started', status: 'gone' }] })}
         now={NOW}
       />,
     )
-    expect(
-      within(card()).getByText('Assigned by an orchestrator no longer running'),
-    ).toBeVisible()
-  })
-
-  it("says another Termote for a machine's job, nothing without an owner", () => {
-    const { rerender } = render(
+    expect(screen.queryByTestId('job-owner-chip')).toBeNull()
+    expect(within(card()).queryByText(/Assigned|orchestrator/)).toBeNull()
+    rerender(
       <JobCard job={job({ createdBy: 'origin:0123456789abcdef' })} now={NOW} />,
     )
-    expect(
-      within(card()).getByText('Assigned from another Termote'),
-    ).toBeVisible()
+    expect(screen.queryByTestId('job-owner-chip')).toBeNull()
+    expect(within(card()).queryByText(/Termote/)).toBeNull()
     rerender(<JobCard job={job({ createdBy: 'pwa', owners: [] })} now={NOW} />)
-    expect(within(card()).queryByText(/^Assigned/)).toBeNull()
+    expect(screen.queryByTestId('job-owner-chip')).toBeNull()
+    rerender(
+      <JobCard
+        job={job({ owners: [{ role: 'started', status: 'running' }] })}
+        now={NOW}
+      />,
+    )
+    expect(screen.queryByTestId('job-owner-chip')).toBeNull()
   })
 })
