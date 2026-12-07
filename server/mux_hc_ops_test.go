@@ -39,6 +39,8 @@ type hcSim struct {
 	killErr map[string]string
 	// labelErr makes terminal.label fail with this kind.
 	labelErr string
+	// version is the version the core says hello with, when set.
+	version string
 }
 
 // hcSimAttach is one terminal.attach the core took.
@@ -57,7 +59,14 @@ type hcSimAttach struct {
 // terminal of another app (no labels).
 func newHcSim(t *testing.T) *hcSim {
 	t.Helper()
-	s := &hcSim{t: t, terms: map[string]map[string]any{}, next: 10, reads: map[string]any{}, killErr: map[string]string{}}
+	return newHcSimEnv(t, nil, "")
+}
+
+// newHcSimEnv is newHcSim with the mux's environment env, and a core that
+// says it is version (else the fake's own).
+func newHcSimEnv(t *testing.T, env []string, version string) *hcSim {
+	t.Helper()
+	s := &hcSim{version: version, t: t, terms: map[string]map[string]any{}, next: 10, reads: map[string]any{}, killErr: map[string]string{}}
 	add := func(addr, space, tab string, parent string) {
 		labels := map[string]string{}
 		if space != "" {
@@ -81,7 +90,7 @@ func newHcSim(t *testing.T) *hcSim {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	s.m = newHcMux(ctx, "/usr/bin/hc", nil)
+	s.m = newHcMux(ctx, "/usr/bin/hc", env)
 	s.m.client.running = func(context.Context, []string) (bool, error) { return true, nil }
 	s.m.retryWait = 20 * time.Millisecond
 	s.m.client.connect = func(context.Context, string, []string) (*hcConn, error) {
@@ -98,6 +107,9 @@ func newHcSim(t *testing.T) *hcSim {
 }
 
 func (s *hcSim) handlers(core *fakeHcCore) {
+	if s.version != "" {
+		core.hello["version"] = s.version
+	}
 	core.handle("events.subscribe", func(core *fakeHcCore, id uint64, _ json.RawMessage) {
 		ch := core.openChannel()
 		s.mu.Lock()

@@ -123,6 +123,14 @@ export default {
     'Only a browser signed in with the password, or a fully paired device, gives grants',
   'errors.hardlink': 'The file has several hard links',
   'errors.has_worktrees': 'This workspace has linked worktrees',
+  'errors.hc_config_browser_only':
+    "herdr-core's settings are changed only from a browser signed in with the password or a paired device",
+  'errors.hc_config_changed':
+    "herdr-core's config.toml changed meanwhile, or this line cannot be changed in it safely. Edit the file yourself",
+  'errors.hc_config_unreadable':
+    "herdr-core's config.toml cannot be read. Fix it first",
+  'errors.hc_config_unsupported':
+    'This needs herdr-core 0.1.23 or later, started with the same settings as Termote',
   'errors.head_moved': 'HEAD moved since it was read',
   'errors.hunk_unsupported': 'This change cannot be applied by hunk',
   'errors.import_changed': 'It changed since the preview',

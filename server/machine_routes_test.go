@@ -67,7 +67,7 @@ func TestMachineProxyHelpers(t *testing.T) {
 		"jobs/abc/grants/g1": true, "jobs/abc/finish": true, "jobs/abc/finish/env": true, "jobs/abc/finish/x": false,
 		"jobs/abc/grants/g1/x": false, "jobs/abc/event/x": false, "jobs/abc/ci/x": false, "jobsx": false, "remote-jobs": false,
 		"asks": true, "asks/Q1/answer": true, "asks/": false, "asks/Q1": false, "asks/Q1/close": false, "asks/Q1/reported": false,
-		"asks/Q1/answer/x": false} {
+		"asks/Q1/answer/x": false, "hc/restore-screen": true, "hc/restore-screen/x": false, "hc/other": false} {
 		if machineRouteRe.MatchString(p) != ok {
 			t.Errorf("route %q allowed=%v", p, !ok)
 		}

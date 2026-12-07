@@ -2,10 +2,8 @@ package main
 
 import (
 	"bytes"
-	"crypto/sha256"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"io/fs"
 	"net/http"
@@ -324,28 +322,6 @@ func statusLineCommand(raw json.RawMessage) string {
 	return v.Command
 }
 
-// readSmallRegular reads a regular file of at most limit bytes, opened
-// non-blocking.
-func readSmallRegular(path string, limit int64) ([]byte, error) {
-	f, err := os.OpenFile(path, os.O_RDONLY|openNonblock, 0)
-	if err != nil {
-		return nil, err
-	}
-	defer f.Close()
-	fi, err := f.Stat()
-	if err != nil {
-		return nil, err
-	}
-	if !fi.Mode().IsRegular() || fi.Size() > limit {
-		return nil, errors.New("not a small regular file")
-	}
-	b, err := io.ReadAll(io.LimitReader(f, limit+1))
-	if err == nil && int64(len(b)) > limit {
-		err = errors.New("too large")
-	}
-	return b, err
-}
-
 // jsonMember is one top-level key of a JSON object, its value verbatim.
 type jsonMember struct {
 	key string
@@ -504,7 +480,7 @@ func editClaudeSettings(path string, change func(old json.RawMessage, exists boo
 			mode = fi.Mode().Perm()
 			backupSettings(target, before, mode)
 		}
-		ok, err := replaceIfUnchanged(target, before, fi, out, mode)
+		ok, err := replaceIfUnchanged(target, before, fi, out, mode, claudeSettingsMaxSize)
 		if err != nil {
 			return err
 		}
@@ -517,20 +493,11 @@ func editClaudeSettings(path string, change func(old json.RawMessage, exists boo
 
 // readSettings reads a settings.json (nil, nil info, ErrNotExist: none).
 func readSettings(path string) ([]byte, fs.FileInfo, error) {
-	f, err := os.OpenFile(path, os.O_RDONLY|openNonblock, 0)
-	if err != nil {
-		return nil, nil, err
-	}
-	defer f.Close()
-	fi, err := f.Stat()
-	if err != nil || !fi.Mode().IsRegular() || fi.Size() > claudeSettingsMaxSize {
+	b, fi, err := readSmallFile(path, claudeSettingsMaxSize)
+	if errors.Is(err, errSmallFileUnreadable) {
 		return nil, nil, errStatuslineUnreadable
 	}
-	b, err := io.ReadAll(io.LimitReader(f, claudeSettingsMaxSize+1))
-	if err != nil || len(b) > claudeSettingsMaxSize {
-		return nil, nil, errStatuslineUnreadable
-	}
-	return b, fi, nil
+	return b, fi, err
 }
 
 // backupSettings keeps the first settings.json Termote ever changed as
@@ -553,41 +520,6 @@ func backupSettings(target string, data []byte, mode fs.FileMode) {
 	}
 	f.Write(data)
 	f.Close()
-}
-
-// replaceIfUnchanged writes data over path through a temporary file, unless
-// path no longer holds before (with fi's size and mtime): false then.
-func replaceIfUnchanged(path string, before []byte, fi fs.FileInfo, data []byte, mode fs.FileMode) (bool, error) {
-	tmp, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".termote-*")
-	if err != nil {
-		return false, err
-	}
-	name := tmp.Name()
-	defer os.Remove(name)
-	_, err = tmp.Write(data)
-	if err == nil {
-		err = tmp.Sync()
-	}
-	if cerr := tmp.Close(); err == nil {
-		err = cerr
-	}
-	if err == nil {
-		err = os.Chmod(name, mode)
-	}
-	if err != nil {
-		return false, err
-	}
-	now, nfi, err := readSettings(path)
-	switch {
-	case fi == nil && errors.Is(err, fs.ErrNotExist):
-	case fi == nil || err != nil || nfi.Size() != fi.Size() || !nfi.ModTime().Equal(fi.ModTime()) ||
-		sha256.Sum256(now) != sha256.Sum256(before):
-		return false, nil
-	}
-	if err := os.Rename(name, path); err != nil {
-		return false, fmt.Errorf("replace %s: %w", filepath.Base(path), err)
-	}
-	return true, nil
 }
 
 // restoreStatuslines puts back, for uninstall, the status line of every

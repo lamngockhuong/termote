@@ -319,6 +319,25 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     meanwhile. A failed write is logged, never returned, and never holds the stream.
   - Errors: the core's text is logged only; clients get `codedError` codes (503 `unavailable`
     while the core does not answer).
+- **herdr-core restore_screen** (`server/hc_restore_screen.go`, `server/small_file.go`; `GET|PUT
+  /api/mux/hc/restore-screen`, Settings, `--mux hc` only): `GET` answers `{supported, readable, on, path}`,
+  `supported` only where the core answering says hello with 0.1.23 or later and its `core.lock` is a regular
+  file in the state directory of Termote's own environment (so the core reads the `config.toml` Termote would
+  write), never on Windows until checked there; a view-only client and any other backend get the zero value,
+  not even the path (`~` for home). `GET` never creates or writes the file. `PUT {on}` (body at most 1 KiB):
+  `requireWriteRole`, then only from a browser signed in with the password or a paired device (`canGrant`, here
+  or where the bridge comes from), else 403 `hc_config_browser_only`; not on hc 409 `hc_config_unsupported`.
+  It writes only the top-level `restore_screen` line of `$XDG_CONFIG_HOME|~/.config/herdr-core/config.toml`, a
+  file every hc client of the user reads: a symlink is followed and stays (its target is written); a file that
+  is not a regular one of at most 64 KiB or does not decode is 409 `hc_config_unreadable` and untouched; the
+  value of an existing key line before the first table is replaced (its comment and line ending kept),
+  else `restore_screen = true` goes first (`off` without the key writes nothing); the result must decode with
+  `restore_screen` equal to the choice and every other key as before, else 409 `hc_config_changed` and nothing
+  is written (a key in a multi-line string, or not a boolean). The write is `replaceIfUnchanged`: a temporary
+  file with the old mode (0600 for a new file, its folder 0700) renamed over only when the file still holds
+  the bytes read, else 409 `hc_config_changed`. A write logs `audit: hc_restore_screen on= by= via=`, never the
+  file. The core reads the key at its next recovery (`TestWithRestoreScreen`, `TestHcRestoreScreenSetting`,
+  `TestHcRestoreScreenRoute`).
 - **Pane processes** (`server/mux_process.go`): the snapshot carries each pane's foreground
   process `{name, cwd}`; tmux tabs also carry every pane's in `processes` (on psmux the snapshot
   holds only the window's active pane). The name is the first word of what the OS reports (cut at

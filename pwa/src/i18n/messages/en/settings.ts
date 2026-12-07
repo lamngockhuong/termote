@@ -212,6 +212,9 @@ export default {
   'settings.fitPane': 'Fit herdr pane to this device',
   'settings.fitPaneDesc':
     "The pane on the computer takes this screen's size while you watch it",
+  'settings.hcRestoreScreen': 'Restore screen after a lost terminal',
+  'settings.hcRestoreScreenDesc':
+    'When herdr-core brings a terminal back after it stopped, the terminal shows what was on its screen above the new shell. Takes effect from the next recovery. Saved in {path}, which herdr-app and hc read too',
   'settings.layoutView': 'Show herdr panes side by side',
   'settings.layoutViewDesc': "A tab of 2 to 4 panes shows herdr's own layout",
   // Sessions

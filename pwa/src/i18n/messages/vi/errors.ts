@@ -120,6 +120,14 @@ export default {
     'Chỉ trình duyệt đăng nhập bằng mật khẩu hoặc thiết bị ghép cặp toàn quyền mới cấp được ủy quyền',
   'errors.hardlink': 'File có nhiều liên kết cứng',
   'errors.has_worktrees': 'Workspace này có worktree liên kết',
+  'errors.hc_config_browser_only':
+    'Thiết lập của herdr-core chỉ đổi được từ trình duyệt đăng nhập bằng mật khẩu hoặc thiết bị đã ghép cặp',
+  'errors.hc_config_changed':
+    'config.toml của herdr-core vừa bị sửa, hoặc dòng này không đổi an toàn được. Hãy tự sửa file',
+  'errors.hc_config_unreadable':
+    'Không đọc được config.toml của herdr-core. Hãy sửa file trước',
+  'errors.hc_config_unsupported':
+    'Cần herdr-core 0.1.23 trở lên, chạy cùng thiết lập với Termote',
   'errors.head_moved': 'HEAD đã đổi từ lúc đọc',
   'errors.hunk_unsupported': 'Không áp dụng được thay đổi này theo từng hunk',
   'errors.import_changed': 'Đã thay đổi từ lúc xem trước',

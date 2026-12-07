@@ -485,6 +485,42 @@ export async function fetchPlanLimits(): Promise<PlanLimitsStatus> {
   return res.json()
 }
 
+// herdr-core's restore_screen (Settings, hc only): whether the core
+// answering reads it, whether its config.toml reads, the value and the
+// file's path (~ for home). A view-only device or another backend gets
+// supported false.
+export interface HcRestoreScreen {
+  supported: boolean
+  readable: boolean
+  on: boolean
+  path?: string
+}
+
+const hcRestoreScreenPath = '/hc/restore-screen'
+
+export async function fetchHcRestoreScreen(): Promise<HcRestoreScreen> {
+  const res = await fetch(`${apiBase()}${hcRestoreScreenPath}`, {
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  })
+  if (!res.ok) throw await requestError(res, true)
+  return res.json()
+}
+
+// Writes the choice into herdr-core's config.toml; a refusal throws a
+// RequestError with its code (errors.<code>).
+export async function setHcRestoreScreen(
+  on: boolean,
+): Promise<HcRestoreScreen> {
+  const res = await fetch(`${apiBase()}${hcRestoreScreenPath}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ on }),
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  })
+  if (!res.ok) throw await requestError(res)
+  return res.json()
+}
+
 // A plan limits write the server refused: its code, for errors.<code>
 export class PlanLimitsError extends Error {
   constructor(readonly code: string) {
