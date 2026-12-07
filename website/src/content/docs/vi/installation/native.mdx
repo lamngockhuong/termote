@@ -291,7 +291,7 @@ và, trên macOS, `TMPDIR` từ shell của bạn sang service, để service th
 
 [herdr-core](https://herdr.dev/core/) giữ các terminal chạy cho ứng dụng herdr và mọi client khác. Với
 `--mux hc`, Termote là thêm một client như thế: nó hiện các space, tab và pane của terminal trên máy này, theo
-bố cục của ứng dụng herdr, hoặc theo bố cục riêng của Termote khi ứng dụng chưa có. Cần có `hc` 0.1.16 trở lên trong PATH (bản phát hành của hc chỉ kèm
+bố cục riêng của Termote hoặc theo bố cục của ứng dụng herdr. Cần có `hc` 0.1.16 trở lên trong PATH (bản phát hành của hc chỉ kèm
 mã băm để đối chiếu, không có chữ ký); `start` kiểm tra phiên bản rồi lưu lại đường dẫn tới `hc`. Termote không bao giờ tự
 chọn backend này:
 
@@ -300,13 +300,24 @@ termote start --mux hc
 ```
 
 - **Ứng dụng herdr không cần đang chạy.** Tab, split hay đóng pane làm trong Termote hiện bên ứng dụng sau
-  khoảng một giây, và ngược lại. Pane được xếp thế nào tùy ứng dụng đã lưu bố cục hay chưa:
-  - **Ứng dụng đã có bố cục**: Termote theo bố cục đó. Đổi tên và đổi thứ tự group, tab được ghi vào bố cục của
-    ứng dụng; split thêm pane vào cuối tab, còn zoom, swap, resize và tên pane để ứng dụng lo.
-  - **Ứng dụng chưa có bố cục** (bạn chưa mở ứng dụng trên phần lõi này): Termote tự giữ bố cục trong phần lõi
-    (document `termote-layout`): split sang phải hoặc xuống dưới, resize, swap, zoom, tên pane, tên và thứ tự
-    group, tab. Ứng dụng herdr mở sau vẫn thấy terminal nằm đúng group và tab, nhưng không giữ tên Termote đã
-    đặt, kích thước và thứ tự; từ lúc đó Termote theo ứng dụng.
+  khoảng một giây, và ngược lại.
+- **Termote hoặc ứng dụng herdr giữ bố cục**: mỗi phần lõi chọn một bên, ở Cài đặt → Terminal → **Nguồn bố
+  cục**, và mọi Termote dùng phần lõi đó đều theo lựa chọn này:
+  - **Termote** (mặc định, kể cả khi phần lõi vẫn còn bố cục ứng dụng đã lưu): Termote tự giữ bố cục trong phần
+    lõi (document `termote-layout`): split sang phải hoặc xuống dưới, resize, swap, zoom, tên pane, tên và thứ tự
+    group, tab. Lần đầu, nếu ứng dụng đã có bố cục thì Termote lấy đó làm điểm xuất phát (tên, thứ tự và cách
+    chia pane); sau đó Termote không đọc hay ghi bố cục của ứng dụng nữa. Terminal vẫn mang nhãn của ứng dụng,
+    nên ứng dụng herdr mở sau vẫn thấy chúng nằm đúng group và tab, nhưng không giữ tên Termote đã đặt, kích
+    thước và thứ tự.
+  - **herdr-app**: chọn khi bạn dùng ứng dụng herdr trên máy này. Termote theo bố cục của ứng dụng: đổi tên và
+    đổi thứ tự group, tab được ghi vào đó, split thêm pane vào cuối tab, còn zoom, swap, resize và tên pane để
+    ứng dụng lo. Tab mới mà sau 15 giây ứng dụng vẫn chưa nhận (vì ứng dụng đang tắt) sẽ được Termote thêm vào
+    đúng group trong bố cục của ứng dụng, kèm tên.
+
+  Một tab của ứng dụng có các pane thuộc những tab khác nhau trong phần lõi sẽ tách thành nhiều tab trong bố
+  cục ban đầu của Termote. Chỉ trình duyệt đăng nhập bằng mật khẩu hoặc thiết bị đã ghép cặp mới đổi được lựa
+  chọn này, nên khi chạy `--no-auth` bạn chỉ thấy mà không đổi được. Hãy nâng cấp mọi Termote dùng chung phần
+  lõi: bản cũ hơn vẫn theo và ghi vào bố cục của ứng dụng mỗi khi có.
 - **Terminal phụ và terminal của chương trình khác cũng được hiện.** Terminal do agent mở (`hc run` từ một pane)
   nằm trong một tab ngay sau tab của pane cha; terminal do chương trình khác mở trong phần lõi (Ovis, một phiên
   `ssh`, `hc run` từ shell khác) nằm trong **Terminal khác**. Bạn xem, gõ, đổi tên và đóng được chúng, nhưng
@@ -319,8 +330,8 @@ termote start --mux hc
   hiện nó đang chờ gì (cấp quyền, trả lời câu hỏi, đăng nhập) và lý do nó đưa ra, trích nguyên lời của agent;
   agent đang chạy hiện tiến độ nếu có báo. Thiết bị chỉ xem chỉ thấy trạng thái. Agent bạn đã xem trong Termote
   không còn hiện "done" bên ứng dụng, và ngược lại.
-- **Group mới mang tên thư mục** khi ứng dụng đã có bố cục (ứng dụng tự đặt tên); với bố cục riêng của Termote,
-  group lấy tên bạn nhập.
+- **Group mới mang tên thư mục** khi ứng dụng herdr giữ bố cục (ứng dụng tự đặt tên); với bố cục riêng của
+  Termote, group lấy tên bạn nhập.
 - **Termote tự khởi động phần lõi** khi bạn mở trang mà nó chưa chạy, giống cách Termote khởi động Herdr. Phần
   lõi do Termote khởi động mang môi trường của service, và terminal ứng dụng mở sau đó thừa hưởng môi trường
   ấy. `termote stop` và `termote uninstall` không bao giờ dừng phần lõi.

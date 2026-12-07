@@ -207,20 +207,27 @@ attach a terminal, health) with three implementations:
   `hc connect` child in framed mode (hc finds the core's socket or named pipe itself): typed RPCs,
   the events stream and each attach share it on credit-counted channels. `hc_autostart.go` starts
   the core only for a full client's page snapshot, as Herdr's autostart does. `mux_hc.go` follows
-  the events and reads herdr-app's layout document (`doc.get`); `mux_hc_doc.go` writes back only
-  space and tab names and their order (`doc.set` over the version read); `mux_hc_model.go`
-  builds the snapshot from both: a terminal with a `herdr.space` label is a pane, grouped by
-  `herdr.space` and `herdr.tab` as herdr-app places them. While herdr-app's document is absent,
-  Termote keeps a layout of its own in the core's `termote-layout` document (`mux_hc_layout.go`,
-  `mux_hc_layout_ops.go`): a split tree per tab (right or down, ratios, zoom) and the order of
-  spaces and tabs, brought in line with the terminals on every read; names go to `termote.*`
-  labels. Once herdr-app writes its document, Termote follows it and leaves `termote-layout`
-  alone (`Caps.PaneArrange` off). A terminal without a `herdr.space` (`mux_hc_unlabeled.go`) shows
+  the events and reads both layout documents (`doc.get`): herdr-app's and Termote's own
+  `termote-layout`, whose `source` field says who keeps the layout, one choice per core
+  (`hc_layout_source.go`, Settings; Termote unless it is `herdr-app`, known only once
+  `termote-layout` was read on the current connection). `mux_hc_model.go` builds the snapshot: a
+  terminal with a `herdr.space` label is a pane, grouped by `herdr.space` and `herdr.tab`. In
+  Termote's mode (the default, whether or not herdr-app's document exists) Termote keeps the layout
+  in `termote-layout` (`mux_hc_layout.go`, `mux_hc_layout_ops.go`): a split tree per tab (right or
+  down, ratios, zoom) and the order of spaces and tabs, brought in line with the terminals on every
+  read; names go to `termote.*` labels. The first read of a `termote-layout` never `seeded` makes it
+  once from herdr-app's document (`mux_hc_layout_seed.go`: names, order, splits from the measured
+  sizes), and herdr-app's document is never written. In herdr-app's mode Termote follows herdr-app's
+  document (`Caps.PaneArrange` off); `mux_hc_doc.go` writes back only space and tab names and their
+  order (`doc.set` over the version read, the source checked again after each write), and a new tab
+  herdr-app has not adopted after `nameWait` (15 s) is placed in its space in herdr-app's shape, only
+  while the document's version is the one read before the wait. Switching the source takes effect at
+  once (snapshot, caps, each stream's layout key). A terminal without a `herdr.space` (`mux_hc_unlabeled.go`) shows
   in a tab of one pane: a helper right after its parent's tab, the rest in the group of other
   terminals (`~other`). A space is named as herdr-app names it (its name, else the git checkout
   or folder of its first terminal); a tab without a name is its position. New tabs, splits and
-  closes are `terminal.run` with labels (herdr-app picks them up) and `terminal.kill`; with
-  herdr-app's document, zoom, swap, resize and pane names answer `unsupported`. Agent status, a
+  closes are `terminal.run` with labels (herdr-app picks them up) and `terminal.kill`; in
+  herdr-app's mode, zoom, swap, resize and pane names answer `unsupported`. Agent status, a
   blocked agent's kind and reason and its progress come from the program's own OSC 7501 report;
   `herdr.seen` is shared with every Herdr client
   (`mux_hc_seen.go`). `hc_stream.go` attaches a full client as a viewer that may type at the

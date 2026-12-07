@@ -183,6 +183,17 @@ chỉ khi bạn bật hoặc tắt công tắc. Công tắc chỉ hiện với h
 Termote, tạm thời chưa có trên Windows, trên thiết bị có toàn quyền, và chỉ đổi được từ trình duyệt đăng
 nhập bằng mật khẩu hoặc thiết bị đã ghép cặp. Nếu không đọc được file, công tắc tắt và mờ đi cho tới khi bạn sửa file.
 
+## Nguồn bố cục (Chỉ herdr-core)
+
+Bên giữ các space, tab và pane của terminal trên máy này: Cài đặt → Terminal → **Nguồn bố cục**.
+
+| Tùy chọn  | Tác dụng                                                                                 | Mặc định |
+| --------- | ---------------------------------------------------------------------------------------- | -------- |
+| Termote   | Termote tự giữ bố cục, lần đầu dựng từ bố cục của ứng dụng herdr nếu phần lõi còn lưu     | ✓        |
+| herdr-app | Termote theo bố cục của ứng dụng herdr; chọn khi bạn dùng ứng dụng này trên máy           |          |
+
+Lựa chọn được lưu trong phần lõi chứ không trong trình duyệt: mọi Termote dùng chung phần lõi đều theo ngay, không cần khởi động lại. Mục này hiện khi chạy `--mux hc` trên thiết bị có toàn quyền, và chỉ đổi được từ trình duyệt đăng nhập bằng mật khẩu hoặc thiết bị đã ghép cặp, nên khi chạy `--no-auth` bạn chỉ thấy mà không đổi được. Mỗi bên giữ những gì: xem [Backend herdr-core](/vi/installation/native/#backend-herdr-core).
+
 ## Bố cục sidebar (Chỉ desktop)
 
 Cách sidebar trên máy tính liệt kê các phiên. Cài đặt → Phiên → **Bố cục sidebar**.

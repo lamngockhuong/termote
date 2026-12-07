@@ -544,8 +544,9 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   `{label, cwd, focus:false}`, `workspace.rename`, `workspace.close` without `close_group` (linked
   worktrees → 409 `has_worktrees`, closed in Herdr), `workspace_not_found` → 404 (Herdr answers a method it lacks with
   `invalid_request`, so an older Herdr gets a 500, not 501). A request that waited past
-  `muxTimeout` for another group change gets 503 `busy`. hc: a new group takes no name (one sent
-  is dropped; herdr-app names a space after its folder, and the PWA asks for none), it is a
+  `muxTimeout` for another group change gets 503 `busy`. hc: a new group takes the name sent only
+  with Termote's own layout (the `termote.group` label, when `validHcName` takes it); with herdr-app as
+  the layout source one sent is dropped (herdr-app names a space after its folder). It is a
   `terminal.run` with new space and tab labels, and it is recorded in the recent groups under its
   folder's name. Renaming writes, as the layout source says, the `termote.group` label (Termote's
   own layout, above) or the space's `name` into herdr-app's document (`doc.set`, above;

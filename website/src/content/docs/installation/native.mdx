@@ -290,7 +290,7 @@ from the shell whose sessions you want.
 
 [herdr-core](https://herdr.dev/core/) keeps terminals running for the herdr app and any other client. With
 `--mux hc`, Termote is one more of those clients: it shows the spaces, tabs and panes of this machine's
-terminals, as the herdr app arranges them, or in a layout of its own while the app has none. It needs `hc` 0.1.16 or later on your PATH (its releases carry a checksum,
+terminals, in a layout of its own or as the herdr app arranges them. It needs `hc` 0.1.16 or later on your PATH (its releases carry a checksum,
 not a signature); `start` checks the version and saves where `hc` is. It is never picked for you:
 
 ```bash
@@ -298,13 +298,24 @@ termote start --mux hc
 ```
 
 - **The herdr app does not need to run.** A tab, split or close made in Termote shows in the app within about a
-  second, and the other way round. How the panes are arranged depends on whether the app has saved a layout:
-  - **The app has a layout**: Termote follows it. Renaming and reordering groups and tabs write to the app's
-    layout; splits go after the tab's last pane, and zoom, swap, resize and pane names are left to the app.
-  - **The app has none yet** (you never opened it on this core): Termote keeps a layout of its own in the core
-    (the `termote-layout` document): splits right or down, resize, swap, zoom, pane names, and the names and
-    order of groups and tabs. A herdr app opened later finds the terminals in their groups and tabs, but not the
-    names Termote gave, the sizes or the order; from then on Termote follows the app.
+  second, and the other way round.
+- **Termote or the herdr app keeps the layout**: one choice per core, under Settings → Terminal → **Layout
+  source**, which every Termote on that core follows:
+  - **Termote** (the default, even when the core still holds a layout the app saved): Termote keeps a layout of
+    its own in the core (the `termote-layout` document): splits right or down, resize, swap, zoom, pane names, and
+    the names and order of groups and tabs. The first time, it starts from the app's layout when there is one
+    (names, order and how the panes are split); after that it never reads or writes the app's layout. Terminals
+    keep the app's labels, so a herdr app opened later finds them in their groups and tabs, but not the names
+    Termote gave, the sizes or the order.
+  - **herdr-app**: pick it when you use the herdr app on this machine. Termote follows the app's layout:
+    renaming and reordering groups and tabs write to it, splits go after the tab's last pane, and zoom, swap,
+    resize and pane names are left to the app. A new tab the app has not taken within 15 seconds (it is closed)
+    is added to its group in the app's layout, with its name.
+
+  An app tab whose panes carry different tabs in the core becomes one tab per such tab in Termote's starting
+  layout. Only a browser signed in with the password or a paired device changes the choice, so with
+  `--no-auth` it shows but cannot be changed. Upgrade every Termote that uses the same core: an older one keeps
+  following and writing the app's layout whenever there is one.
 - **Helpers and other programs' terminals show too.** A terminal an agent starts (`hc run` from a pane) shows in a
   tab right after its parent's tab; a terminal another program started in the core (Ovis, an `ssh` session,
   `hc run` from another shell) shows under **Other terminals**. You can watch, type, rename and close them; they
@@ -316,8 +327,8 @@ termote start --mux hc
   agent also shows what it waits for (permission, a question, a sign-in) and the reason it gives, quoted as its
   own words, and a working agent its progress when it reports one. A view-only device sees the status only. An
   agent you look at in Termote is no longer "done" in the app, and the other way round.
-- **A new group is named after its folder** while the app has a layout (the app names it); in Termote's own
-  layout it takes the name you type.
+- **A new group is named after its folder** while the herdr app keeps the layout (the app names it); in Termote's
+  own layout it takes the name you type.
 - **The core is started for you** when you open the page and it does not run, the way Termote starts Herdr. A core
   Termote started runs with the service's environment, and terminals the app opens afterwards inherit it.
   `termote stop` and `termote uninstall` never stop the core.
