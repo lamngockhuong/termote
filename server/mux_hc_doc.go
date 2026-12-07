@@ -11,10 +11,12 @@ import (
 	"strings"
 )
 
-// Writing herdr-app's layout document (hc). herdr-app keeps a machine's
-// spaces and tabs in the core's "herdr-app" document, and its window follows
-// every write. Termote changes only what the PWA can: a space's or a tab's
-// name, and the order of the spaces and of a space's tabs. The document is
+// Writing herdr-app's layout document (hc), while the layout source setting
+// says herdr-app (termote-layout's source; otherwise Termote keeps its own
+// layout and never writes this one). herdr-app keeps a machine's spaces and
+// tabs in the core's "herdr-app" document, and its window follows every
+// write. Termote changes only what the PWA can: a space's or a tab's name,
+// and the order of the spaces and of a space's tabs. The document is
 // edited as generic JSON, so every field Termote does not know (looks,
 // sizes, floating blocks) is written back as it was read, and each write
 // goes over the version it was read at: a write herdr-app beat is read and
@@ -24,9 +26,9 @@ var (
 	// errHcNoLayout: herdr-app has not written this machine's layout (it
 	// never ran here), or wrote one Termote does not understand.
 	errHcNoLayout = &codedError{"no_layout", "herdr-app has no layout for this machine; open herdr-app", http.StatusConflict}
-	// errHcAppLayout: herdr-app has a layout for this machine now, so
-	// Termote's own is not written.
-	errHcAppLayout = &codedError{"app_layout", "herdr-app keeps this machine's layout now; reload", http.StatusConflict}
+	// errHcSourceChanged: the layout source setting changed since the
+	// snapshot was built, so the layout asked for is not written.
+	errHcSourceChanged = &codedError{"layout_source_changed", "the layout source changed meanwhile; reload", http.StatusConflict}
 	// errHcOwnUnknown: termote-layout is of another schema, or not shaped as
 	// Termote writes it: neither followed nor written over.
 	errHcOwnUnknown = &codedError{"own_layout_unknown", "Termote's saved layout is not one it can change", http.StatusConflict}
@@ -118,9 +120,11 @@ func (m *hcMux) writeDoc(ctx context.Context, name hcDocName, round hcDocRound) 
 }
 
 // editDoc reads herdr-app's document, lets edit change it, and writes it
-// over the version read (writeDoc).
+// over the version read (writeDoc). Each round reads termote-layout again
+// last: the layout source must still be herdr-app (else errHcSourceChanged,
+// nothing written).
 func (m *hcMux) editDoc(ctx context.Context, edit func(doc map[string]any) error) error {
-	return m.writeDoc(ctx, hcAppDoc, func(_ context.Context, _ *hcConn, cur hcDocValue) (json.RawMessage, func(uint64), error) {
+	return m.writeDoc(ctx, hcAppDoc, func(ctx context.Context, conn *hcConn, cur hcDocValue) (json.RawMessage, func(uint64), error) {
 		// The same limits as a read: one past them is not herdr-app's.
 		if d, err := parseHcDoc(cur.Value); err != nil || d == nil || cur.Version == 0 {
 			if err != nil {
@@ -140,6 +144,9 @@ func (m *hcMux) editDoc(ctx context.Context, edit func(doc map[string]any) error
 		// Keys come back sorted and <, >, & escaped: the same JSON value. It
 		// holds only what the decoder made, so it encodes.
 		value, _ := json.Marshal(doc)
+		if err := m.checkSource(ctx, conn, hcModeApp); err != nil {
+			return nil, nil, err
+		}
 		return value, func(version uint64) {
 			if parsed, err := parseHcDoc(value); err == nil {
 				m.state.setApp(version, hcAppParsed, parsed, false)
@@ -148,35 +155,27 @@ func (m *hcMux) editDoc(ctx context.Context, edit func(doc map[string]any) error
 	})
 }
 
-// editOwnDoc changes Termote's own layout: it reads termote-layout, then
-// the terminals, then herdr-app's document, which must still be absent (else
-// errHcAppLayout, nothing written, and the snapshot follows herdr-app's);
-// edit gets the layout brought in line with those terminals (a pane is
-// dropped only for a terminal the core no longer lists: the list, read after
-// the document, holds every terminal its writer knew) and the terminals by
-// address. A termote-layout of another schema is not written over
-// (errHcOwnUnknown). Left open: herdr-app writing its document between that
-// read and this write; the snapshot follows it as soon as its event comes.
+// editOwnDoc changes Termote's own layout: it reads termote-layout, whose
+// source must still be Termote (else errHcSourceChanged, nothing written, and
+// the snapshot follows the source read), then the terminals; edit gets the
+// layout brought in line with those terminals (a pane is dropped only for a
+// terminal the core no longer lists: the list, read after the document,
+// holds every terminal its writer knew) and the terminals by address. A
+// termote-layout of another schema, or of a source Termote does not know, is
+// not written over (errHcOwnUnknown). herdr-app's document is not read. A
+// write marks the layout seeded: it is never made from herdr-app's after
+// that.
 func (m *hcMux) editOwnDoc(ctx context.Context, edit func(l *hcLayout, terms map[string]*hcTerminal) error) error {
 	return m.writeDoc(ctx, hcOwnDoc, func(ctx context.Context, conn *hcConn, cur hcDocValue) (json.RawMessage, func(uint64), error) {
+		l, err := parseHcLayout(cur.Value)
+		if err := m.sourceIs(cur.Version, l, err, hcModeTermote); err != nil {
+			return nil, nil, err
+		}
 		var list struct {
 			Terminals []hcTerminal `json:"terminals"`
 		}
 		if err := conn.call(ctx, hcListParams{}, &list); err != nil {
 			return nil, nil, hcError(err)
-		}
-		var app hcDocValue
-		if err := conn.call(ctx, hcDocGetParams{Name: hcAppDoc}, &app); err != nil {
-			return nil, nil, hcError(err)
-		}
-		if st, doc := m.state.appOf(app.Version, app.Value); st != hcAppAbsent {
-			m.state.setApp(app.Version, st, doc, false)
-			m.bump()
-			return nil, nil, errHcAppLayout
-		}
-		l, err := parseHcLayout(cur.Value)
-		if err != nil {
-			return nil, nil, errHcOwnUnknown
 		}
 		terms := make(map[string]*hcTerminal, len(list.Terminals))
 		for i := range list.Terminals {
@@ -188,6 +187,7 @@ func (m *hcMux) editOwnDoc(ctx context.Context, edit func(l *hcLayout, terms map
 		if err := edit(next, terms); err != nil {
 			return nil, nil, err
 		}
+		next.Seeded = true
 		value, err := json.Marshal(next)
 		if err != nil {
 			return nil, nil, err
@@ -259,8 +259,11 @@ func (m *hcMux) RenameTab(ctx context.Context, tabID, name, key string) error {
 	if addr, ok := hcAloneTabPane(tabID); ok {
 		return m.nameUnlabeled(ctx, addr, hcLabelTabName, name)
 	}
-	if m.state.ownLayout() {
+	switch m.state.mode() {
+	case hcModeTermote:
 		return m.renameOwnTab(ctx, tabID, name)
+	case hcModeUnknown:
+		return m.modeError(ctx)
 	}
 	return m.editDoc(ctx, func(doc map[string]any) error {
 		_, tab := hcDocTabSpace(doc, tabID)
@@ -280,8 +283,11 @@ func (m *hcMux) RenameGroup(ctx context.Context, groupID, name string) error {
 	if groupID == hcOtherGroup {
 		return errUnsupported
 	}
-	if m.state.ownLayout() {
+	switch m.state.mode() {
+	case hcModeTermote:
 		return m.renameOwnGroup(ctx, groupID, name)
+	case hcModeUnknown:
+		return m.modeError(ctx)
 	}
 	return m.editDoc(ctx, func(doc map[string]any) error {
 		space := hcDocFind(hcDocList(doc, "spaces"), groupID)
@@ -384,11 +390,14 @@ func (m *hcMux) MoveTab(ctx context.Context, tabID string, index int) (string, e
 		return "", errInvalidIndex
 	}
 	shown, index := hcMovableTabs(all, tabID, index)
-	if m.state.ownLayout() {
+	switch m.state.mode() {
+	case hcModeTermote:
 		if err := m.moveOwnTab(ctx, tabID, shown, index); err != nil {
 			return "", err
 		}
 		return tabID, nil
+	case hcModeUnknown:
+		return "", m.modeError(ctx)
 	}
 	err = m.editDoc(ctx, func(doc map[string]any) error {
 		space, _ := hcDocTabSpace(doc, tabID)
@@ -444,8 +453,11 @@ func (m *hcMux) MoveGroup(ctx context.Context, groupID string, index int) error 
 	case index >= len(shown):
 		return errInvalidIndex
 	}
-	if m.state.ownLayout() {
+	switch m.state.mode() {
+	case hcModeTermote:
 		return m.moveOwnGroup(ctx, groupID, shown, index)
+	case hcModeUnknown:
+		return m.modeError(ctx)
 	}
 	return m.editDoc(ctx, func(doc map[string]any) error {
 		spaces, err := moveInHcDoc(hcDocList(doc, "spaces"), shown, groupID, index, errUnknownGroup)

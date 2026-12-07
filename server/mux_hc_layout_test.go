@@ -228,8 +228,9 @@ func TestHcNameOf(t *testing.T) {
 	}
 }
 
-// Without herdr-app's document, the snapshot follows termote-layout: its
-// order, trees and zoom, named by the termote.* labels.
+// With the layout source Termote, the snapshot follows termote-layout: its
+// order, trees and zoom, named by the termote.* labels, whatever herdr-app's
+// document holds.
 func TestHcOwnSnapshot(t *testing.T) {
 	terms := layoutTerms(
 		layoutTerm("t1", "sp1", "tb1", 1, map[string]string{hcLabelGroupName: "web", hcLabelTabName: "api", hcLabelPaneName: " server "}),
@@ -241,7 +242,7 @@ func TestHcOwnSnapshot(t *testing.T) {
 		{"id":"sp2","tabs":[{"id":"tb3","root":{"pane":"t4"}}]},
 		{"id":"sp1","tabs":[{"id":"tb2","root":{"pane":"t3"}},
 			{"id":"tb1","zoomed":"t2","root":{"split":"down","ratio":0.25,"a":{"pane":"t2"},"b":{"pane":"t1"}}}]}]}`)
-	in := hcBuildInput{terminals: terms, app: hcAppAbsent, own: own, home: "/home/u"}
+	in := hcBuildInput{terminals: terms, app: hcAppAbsent, own: own, ownFresh: true, home: "/home/u"}
 	snap := buildHcSnapshot(in)
 	if len(snap.Groups) != 2 || snap.Groups[0].ID != "sp2" || snap.Groups[1].Name != "web" || snap.Groups[0].Name != "w" {
 		t.Fatalf("groups %+v", snap.Groups)
@@ -258,26 +259,99 @@ func TestHcOwnSnapshot(t *testing.T) {
 	if l == nil || !l.Zoomed || l.ZoomedPaneID != "t2" || len(l.Panes) != 2 || l.Panes[0].Rows != 13 || l.Panes[1].Y != 13 {
 		t.Errorf("layout %+v", l)
 	}
-	// herdr-app's document there (or not read yet, or not understood): the
-	// termote.* labels are not used, and the panes are placed as before.
-	for _, app := range []hcAppState{hcAppUnknown, hcAppForeign} {
-		in.app = app
+	// herdr-app's document, whatever it is, changes nothing.
+	appDoc := &hcDoc{Spaces: []hcDocSpace{{ID: "sp1", Name: "app", Tabs: []hcDocTab{{ID: "tb1", Name: "x"}}}}}
+	for _, app := range []hcAppState{hcAppUnknown, hcAppForeign, hcAppParsed} {
+		in.app, in.doc = app, appDoc
+		if got := buildHcSnapshot(in); !reflect.DeepEqual(got, snap) {
+			t.Errorf("%v: snapshot changed", app)
+		}
+	}
+	in.app, in.doc = hcAppAbsent, nil
+	// The layout source herdr-app, not known (not read on this connection,
+	// a source Termote does not know) or a termote-layout Termote cannot
+	// read: the termote.* labels are not used, and labels place the panes.
+	odd := hcLayoutClone(own)
+	odd.Source = "elsewhere"
+	app := hcLayoutClone(own)
+	app.Source = hcSourceApp
+	for name, c := range map[string]struct {
+		own        *hcLayout
+		bad, fresh bool
+	}{"herdr-app": {app, false, true}, "not read": {own, false, false}, "odd source": {odd, false, true}, "bad": {nil, true, true}} {
+		in.own, in.ownBad, in.ownFresh = c.own, c.bad, c.fresh
+		if in.ownLayout() {
+			t.Errorf("%s: own layout", name)
+		}
 		snap := buildHcSnapshot(in)
+		if snap.Groups[0].ID != "sp1" {
+			t.Errorf("%s: groups %+v", name, snap.Groups)
+		}
 		for _, g := range snap.Groups {
 			if g.Name == "web" {
-				t.Errorf("%v: group named by a label", app)
+				t.Errorf("%s: group named by a label", name)
 			}
 			for _, tb := range g.Tabs {
 				if tb.Layout != nil || tb.Name == "api" {
-					t.Errorf("%v: tab %+v from Termote's layout", app, tb)
+					t.Errorf("%s: tab %+v from Termote's layout", name, tb)
 				}
 			}
 		}
 	}
-	// A termote-layout Termote cannot read: labels place the panes.
-	in.app, in.own, in.ownBad = hcAppAbsent, nil, true
-	if snap := buildHcSnapshot(in); snap.Groups[0].ID != "sp1" || snap.Groups[0].Tabs[0].Layout != nil {
-		t.Errorf("bad own layout: %+v", snap.Groups)
+	// Not known, herdr-app's document understood: it places the panes.
+	in.own, in.ownBad, in.ownFresh, in.app, in.doc = odd, false, true, hcAppParsed, appDoc
+	if snap := buildHcSnapshot(in); snap.Groups[0].Name != "app" {
+		t.Errorf("odd source with herdr-app's document: %+v", snap.Groups)
+	}
+}
+
+// The mode the layout source sets.
+func TestHcModeOf(t *testing.T) {
+	for raw, want := range map[string]hcLayoutMode{
+		`null`:                              hcModeTermote,
+		`{"schema":1,"groups":[]}`:          hcModeTermote,
+		`{"schema":1,"source":"termote"}`:   hcModeTermote,
+		`{"schema":1,"source":"herdr-app"}`: hcModeApp,
+		`{"schema":1,"source":"Herdr-App"}`: hcModeUnknown,
+		`{"schema":1,"source":"zellij"}`:    hcModeUnknown,
+	} {
+		l, err := parseHcLayout(json.RawMessage(raw))
+		if err != nil {
+			t.Fatalf("%s: %v", raw, err)
+		}
+		if got := hcModeOf(l); got != want {
+			t.Errorf("%s: mode %v, want %v", raw, got, want)
+		}
+	}
+	if hcModeOf(nil) != hcModeUnknown {
+		t.Error("nil layout has a mode")
+	}
+	// A source of another type is not a schema-1 layout.
+	if _, err := parseHcLayout(json.RawMessage(`{"schema":1,"source":1}`)); err == nil {
+		t.Error("numeric source read")
+	}
+}
+
+// source and seeded survive every change of the layout.
+func TestHcLayoutKeepsSourceAndSeeded(t *testing.T) {
+	terms := layoutTerms(layoutTerm("t1", "sp1", "tb1", 1, nil))
+	l := mustLayout(t, `{"schema":1,"source":"odd","seeded":true,"groups":[{"id":"sp1","tabs":[{"id":"tb1","root":{"pane":"t1"}}]}]}`)
+	for name, got := range map[string]*hcLayout{
+		"reconcile": reconcileHcLayout(l, terms, hcKeepListed),
+		"clone":     hcLayoutClone(l),
+	} {
+		if got.Source != "odd" || !got.Seeded {
+			t.Errorf("%s: %+v", name, got)
+		}
+		raw, _ := json.Marshal(got)
+		if back := mustLayout(t, string(raw)); back.Source != "odd" || !back.Seeded {
+			t.Errorf("%s: round trip %s", name, raw)
+		}
+	}
+	// Termote's own source is written as no field.
+	raw, _ := json.Marshal(&hcLayout{Schema: 1})
+	if strings.Contains(string(raw), "source") || strings.Contains(string(raw), "seeded") {
+		t.Errorf("default written as %s", raw)
 	}
 }
 
@@ -345,69 +419,119 @@ func TestHcOwnLayoutFirstWrite(t *testing.T) {
 	}
 }
 
-// herdr-app writes its document: the snapshot follows it, Termote's layout
-// is no longer written and its labels no longer name anything.
-func TestHcOwnLayoutYieldsToApp(t *testing.T) {
+// herdr-app writes its document: with the layout source Termote, the
+// snapshot still follows Termote's layout, which is still written, and
+// herdr-app's document is not.
+func TestHcOwnLayoutIgnoresAppDoc(t *testing.T) {
 	s := newHcSim(t)
 	d := s.withDocs(t)
 	if err := s.m.editOwnDoc(ctx5s(t), zoomFirst); err != nil {
 		t.Fatal(err)
 	}
-	ownVer := s.m.state.docVersion(hcOwnDoc)
 	v := d.put(string(hcAppDoc), `{"spaces":[{"id":"sp1","name":"app","folder":"/w","tabs":[{"id":"tb1","name":"","root":{"id":"b1","type":"block","content":{"terminal":"t1"}}}]}]}`)
 	s.emit("", "doc", map[string]any{"name": hcAppDoc, "version": v})
-	waitFor(t, func() bool { return !s.m.state.ownLayout() && s.m.state.hasDoc() })
+	waitFor(t, func() bool { return s.m.state.docVersion(hcAppDoc) == v })
 	snap, _ := s.m.Snapshot(ctx5s(t))
-	if snap.Groups[0].Name != "app" || snap.Groups[0].Tabs[0].Layout.Zoomed {
-		t.Errorf("snapshot does not follow herdr-app: %+v", snap.Groups[0])
+	if snap.Groups[0].Name == "app" || !snap.Groups[0].Tabs[0].Layout.Zoomed || !s.m.Caps().PaneArrange {
+		t.Errorf("snapshot follows herdr-app: %+v", snap.Groups[0])
 	}
-	n := d.setCount(string(hcOwnDoc))
-	if err := s.m.editOwnDoc(ctx5s(t), zoomFirst); !errors.Is(err, errHcAppLayout) || d.setCount(string(hcOwnDoc)) != n {
-		t.Errorf("own write with herdr-app's document: %v, %d writes", err, d.setCount(string(hcOwnDoc))-n)
+	if err := s.m.RenameTab(ctx5s(t), "tb1", "mine", "tb1"); err != nil {
+		t.Errorf("rename: %v", err)
 	}
-	// Deleted again: Termote's layout comes back as it was left.
-	v = d.put(string(hcAppDoc), `null`)
-	s.emit("", "doc", map[string]any{"name": hcAppDoc, "version": v})
-	waitFor(t, func() bool { return s.m.state.ownLayout() })
-	snap, _ = s.m.Snapshot(ctx5s(t))
-	if l := snap.Groups[0].Tabs[0].Layout; l == nil || l.ZoomedPaneID != "t1" || s.m.state.docVersion(hcOwnDoc) != ownVer {
-		t.Errorf("own layout after herdr-app's deletion: %+v", l)
+	if err := s.m.editOwnDoc(ctx5s(t), func(l *hcLayout, _ map[string]*hcTerminal) error {
+		l.Groups[0].Tabs[0].Zoomed = ""
+		return nil
+	}); err != nil {
+		t.Errorf("own write with herdr-app's document: %v", err)
+	}
+	if _, ver := d.get(string(hcAppDoc)); ver != v || d.setCount(string(hcAppDoc)) != 0 {
+		t.Errorf("herdr-app's document written: version %d, %d writes", ver, d.setCount(string(hcAppDoc)))
 	}
 }
 
-// herdr-app writes its document between Termote's reads: the write checks
-// it again and does not go through, even before its event arrives.
+// Another client sets the layout source to herdr-app between Termote's
+// reads: the write reads termote-layout again and does not go through, even
+// before its event arrives; the snapshot follows herdr-app's at once.
 func TestHcOwnLayoutCheckedBeforeWrite(t *testing.T) {
 	s := newHcSim(t)
 	d := s.withDocs(t)
-	d.put(string(hcAppDoc), `{"spaces":[]}`) // no event
-	if err := s.m.editOwnDoc(ctx5s(t), zoomFirst); !errors.Is(err, errHcAppLayout) {
-		t.Errorf("write over a new herdr-app document: %v", err)
+	d.put(string(hcOwnDoc), hcSimAppSource) // no event
+	if err := s.m.editOwnDoc(ctx5s(t), zoomFirst); !errors.Is(err, errHcSourceChanged) {
+		t.Errorf("write over a new layout source: %v", err)
 	}
-	if d.setCount(string(hcOwnDoc)) != 0 || s.m.state.ownLayout() {
+	if d.setCount(string(hcOwnDoc)) != 0 || s.m.state.ownLayout() || s.m.state.mode() != hcModeApp {
 		t.Errorf("own layout written (%d) or still kept", d.setCount(string(hcOwnDoc)))
 	}
 }
 
-// herdr-app's document could not be read: Termote keeps no layout of its
-// own until a later read says it is absent.
-func TestHcOwnLayoutWaitsForAppDoc(t *testing.T) {
+// The source changes between two tries of one write (a conflict): the
+// second try reads it and writes nothing.
+func TestHcOwnLayoutSourceChangesBetweenTries(t *testing.T) {
+	s := newHcSim(t)
+	d := s.withDocs(t)
+	d.beforeSet = func(name string) {
+		if name == string(hcOwnDoc) {
+			d.beforeSet = nil
+			d.put(name, hcSimAppSource) // the write conflicts
+		}
+	}
+	if err := s.m.editOwnDoc(ctx5s(t), zoomFirst); !errors.Is(err, errHcSourceChanged) {
+		t.Errorf("write after the source changed: %v", err)
+	}
+	if raw, _ := d.get(string(hcOwnDoc)); string(raw) != hcSimAppSource {
+		t.Errorf("termote-layout %s", raw)
+	}
+}
+
+// termote-layout could not be read on this connection: no layout is
+// followed or written until a later read gives the source.
+func TestHcOwnLayoutWaitsForItsRead(t *testing.T) {
 	s := newHcSim(t)
 	s.m.docRetry = 20 * time.Millisecond
 	d := s.withDocs(t)
 	d.mu.Lock()
-	d.getErr[string(hcAppDoc)] = 2
+	d.getErr[string(hcOwnDoc)] = 2
 	d.mu.Unlock()
-	v := d.put(string(hcOwnDoc), `{"schema":1,"groups":[]}`)
-	s.emit("", "doc", map[string]any{"name": hcAppDoc, "version": 1})
-	s.emit("", "doc", map[string]any{"name": hcOwnDoc, "version": v})
+	d.put(string(hcOwnDoc), `{"schema":1,"seeded":true,"groups":[]}`)
+	s.missed()
 	waitFor(t, func() bool { return !s.m.state.ownLayout() })
 	waitFor(t, func() bool { return s.m.state.ownLayout() })
 	d.mu.Lock()
-	left := d.getErr[string(hcAppDoc)]
+	left := d.getErr[string(hcOwnDoc)]
 	d.mu.Unlock()
 	if left != 0 {
 		t.Errorf("%d failed reads not tried again", left)
+	}
+}
+
+// The mode is known only once termote-layout is read on the connection: a
+// new connection forgets it, whatever was read on the one before.
+func TestHcModeForgottenWithTheConnection(t *testing.T) {
+	st := newHcState()
+	if st.mode() != hcModeUnknown || st.modeError() != errHcNoLayout {
+		t.Fatal("mode before any read")
+	}
+	if !st.setOwn(3, &hcLayout{Schema: 1}, false, true) || st.mode() != hcModeTermote {
+		t.Fatal("first read")
+	}
+	if st.setOwn(4, &hcLayout{Schema: 1}, false, false) {
+		t.Error("second read is a first one")
+	}
+	st.reset(1, nil)
+	if st.mode() != hcModeUnknown {
+		t.Error("mode kept over a fresh snapshot")
+	}
+	// An older version is taken while none was read on the connection.
+	if !st.setOwn(2, &hcLayout{Schema: 1, Source: hcSourceApp}, false, false) || st.mode() != hcModeApp {
+		t.Error("older read on a new connection dropped")
+	}
+	st.forgetConn()
+	if st.mode() != hcModeUnknown {
+		t.Error("mode kept without a connection")
+	}
+	st.setOwn(5, nil, true, true)
+	if st.mode() != hcModeUnknown || st.modeError() != errHcOwnUnknown {
+		t.Error("bad layout")
 	}
 }
 
@@ -415,6 +539,7 @@ func TestHcOwnLayoutWaitsForAppDoc(t *testing.T) {
 func TestHcOwnLayoutForeignSchema(t *testing.T) {
 	s := newHcSim(t)
 	d := s.withDocs(t)
+	d.put(string(hcOwnDoc), `null`) // past the version the sim's core started at
 	v := d.put(string(hcOwnDoc), `{"schema":2,"panes":"elsewhere"}`)
 	s.emit("", "doc", map[string]any{"name": hcOwnDoc, "version": v})
 	waitFor(t, func() bool { return !s.m.state.ownLayout() })
@@ -444,9 +569,9 @@ func TestHcOwnLayoutBusy(t *testing.T) {
 	}
 }
 
-// appForeign gives the sim's core a herdr-app document Termote does not
-// understand: the terminals are placed by label, as before Termote kept a
-// layout of its own, and nothing is written.
+// appForeign sets the sim's layout source to herdr-app and gives its core a
+// herdr-app document Termote does not understand: the terminals are placed
+// by label, and nothing is written.
 func (s *hcSim) appForeign(t *testing.T) {
 	t.Helper()
 	s.mu.Lock()
@@ -459,12 +584,13 @@ func (s *hcSim) appForeign(t *testing.T) {
 			f.reply(id, map[string]any{"value": map[string]any{"spaces": "not herdr-app's"}, "version": 3})
 			return
 		}
-		f.reply(id, map[string]any{"value": nil, "version": 0})
+		f.reply(id, map[string]any{"value": json.RawMessage(hcSimAppSource), "version": 2})
 	})
+	s.emit("", "doc", map[string]any{"name": hcOwnDoc, "version": 2})
 	s.emit("", "doc", map[string]any{"name": hcAppDoc, "version": 3})
 	waitFor(t, func() bool {
 		s.m.state.mu.Lock()
 		defer s.m.state.mu.Unlock()
-		return s.m.state.app == hcAppForeign
+		return s.m.state.app == hcAppForeign && hcStateMode(s.m.state.own, s.m.state.ownBad, s.m.state.ownFresh) == hcModeApp
 	})
 }

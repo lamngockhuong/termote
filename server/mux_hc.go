@@ -22,9 +22,10 @@ const hcDocRetryMax = 10 * time.Second
 const hcTopCacheMax = 256
 
 // hcMux is the herdr-core backend (--mux hc): Termote is one more client of
-// the core herdr-app talks to. It shows the spaces, tabs and panes herdr-app
-// shows, from herdr-app's document and the terminals' labels; while herdr-app
-// has no document on this machine, from Termote's own (mux_hc_layout.go).
+// the core herdr-app talks to. It shows the spaces, tabs and panes of the
+// layout source the user chose (termote-layout's source, shared by every
+// client of the core): Termote's own layout (mux_hc_layout.go, the default),
+// or herdr-app's, from its document and the terminals' labels.
 type hcMux struct {
 	// ctx is the backend's life: background work (herdr.seen) ends with it.
 	ctx    context.Context
@@ -115,7 +116,7 @@ func (m *hcMux) setLive(c *hcConn) {
 	}
 	m.live = c
 	if c == nil {
-		m.state.forgetApp()
+		m.state.forgetConn()
 	}
 	close(m.synced)
 	m.synced = make(chan struct{})

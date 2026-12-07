@@ -17,13 +17,14 @@ import (
 // adopts a terminal (herdr-app defaults/AGENTS.md): a terminal started with
 // herdr.space and herdr.tab shows up in that space and tab, an id herdr-app
 // does not know becomes a new space or tab, a second terminal of a tab
-// splits it. herdr-app's document is written only for the names and order
-// of spaces and tabs (mux_hc_doc.go); while herdr-app arranges the panes,
-// zooming (herdr-app's own view, not in the document), swapping, resizing
-// and naming a pane are not offered. While herdr-app has no document,
-// Termote keeps the layout itself (mux_hc_layout_ops.go): split right or
-// down, zoom, swap, resize, pane names, and names and order of spaces and
-// tabs.
+// splits it. The layout source setting (termote-layout's source) says who
+// keeps the layout. Termote, the default, keeps it itself
+// (mux_hc_layout_ops.go): split right or down, zoom, swap, resize, pane
+// names, and names and order of spaces and tabs; herdr-app's document is
+// then never written. With herdr-app, its document is written only for the
+// names and order of spaces and tabs (mux_hc_doc.go); while herdr-app
+// arranges the panes, zooming (herdr-app's own view, not in the document),
+// swapping, resizing and naming a pane are not offered.
 
 // errHcRestarting: the terminal was lost and waits for its new shell.
 var errHcRestarting = &codedError{"unavailable", "the terminal is restarting", http.StatusServiceUnavailable}
@@ -47,15 +48,16 @@ func hcError(err error) error {
 }
 
 func (m *hcMux) Caps() Caps {
-	own := m.state.ownLayout()
-	names := m.state.hasDoc() || own
+	mode := m.state.mode()
+	own := mode == hcModeTermote
+	names := own || (mode == hcModeApp && m.state.hasDoc())
 	start, codex := canShellStart()
 	return Caps{
 		AgentStart: start, AgentStartCodex: codex,
 		ClientSideSelect: true, PaneText: true, DriveSize: true, PaneStream: true, PaneLayout: true, AltScroll: true,
 		Files: true, AgentChat: agentProcSupported, Groups: true,
-		// Names and order are written to herdr-app's document (mux_hc_doc.go)
-		// once herdr-app has written one, else to Termote's own layout.
+		// Names and order go to Termote's own layout, or to herdr-app's
+		// document (mux_hc_doc.go) once read, as the layout source says.
 		RenameTab: names, RenameGroup: names, ReorderTabs: names, ReorderGroups: names,
 		// Termote's own layout only: herdr-app arranges its panes itself.
 		PaneArrange: own, RenamePane: own,
@@ -118,7 +120,8 @@ func newHcID(prefix string) string {
 
 // folderFor is where a new terminal of group g starts, as herdr-app picks it
 // (window.rs folder_for): the folder its first pane works in now, else the
-// space's folder, else home.
+// space's folder (herdr-app's document, while it is the layout source), else
+// home.
 func (m *hcMux) folderFor(g Group) string {
 	if len(g.Tabs) > 0 && len(g.Tabs[0].Panes) > 0 {
 		if t, ok := m.state.terminal(g.Tabs[0].Panes[0].ID); ok {
@@ -127,8 +130,8 @@ func (m *hcMux) folderFor(g Group) string {
 			}
 		}
 	}
-	if doc := m.state.input().doc; doc != nil {
-		for _, s := range doc.Spaces {
+	if in := m.state.input(); in.doc != nil && in.mode() == hcModeApp {
+		for _, s := range in.doc.Spaces {
 			if s.ID == g.ID && isAbsAnyOS(s.Folder) {
 				return s.Folder
 			}
@@ -435,13 +438,14 @@ func (m *hcMux) closePanes(ctx context.Context, space string, tab *string, panes
 	return nil
 }
 
-// docHolds reports whether herdr-app's document has a tab tabID.
+// docHolds reports whether herdr-app's document, followed as the layout
+// source, has a tab tabID.
 func (m *hcMux) docHolds(tabID string) bool {
-	doc := m.state.input().doc
-	if doc == nil {
+	in := m.state.input()
+	if in.doc == nil || in.mode() != hcModeApp {
 		return false
 	}
-	for _, s := range doc.Spaces {
+	for _, s := range in.doc.Spaces {
 		for _, t := range s.Tabs {
 			if t.ID == tabID {
 				return true

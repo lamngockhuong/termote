@@ -24,6 +24,8 @@ type hcSimDoc struct {
 	// mutate, when set, is what the other writer does at each conflict.
 	mutate func(map[string]any)
 	sets   int
+	// own is termote-layout (hcSimAppSource unless changed).
+	own json.RawMessage
 }
 
 // The fields herdr-app writes that Termote does not know must survive a write.
@@ -37,22 +39,32 @@ const hcSimDocValue = `{"spaces":[
  {"id":"sp2","name":"two","folder":"/v","tabs":[
   {"id":"tb3","name":"","root":{"id":"b6","type":"block","content":{"terminal":"t6"}}}]}]}`
 
+// hcSimAppSource is a termote-layout whose layout source is herdr-app.
+const hcSimAppSource = `{"schema":1,"source":"herdr-app","seeded":true,"groups":[]}`
+
 // withDoc gives the sim's core a document holding sp1 (tb1, an empty tab
-// tbx, tb2) and sp2 (tb3: t6), and waits until the mux has read it.
+// tbx, tb2) and sp2 (tb3: t6) and a termote-layout whose source is
+// herdr-app, and waits until the mux has read them.
 func (s *hcSim) withDoc(t *testing.T) *hcSimDoc {
 	t.Helper()
-	d := &hcSimDoc{value: json.RawMessage(hcSimDocValue), version: 5}
+	d := &hcSimDoc{value: json.RawMessage(hcSimDocValue), version: 5, own: json.RawMessage(hcSimAppSource)}
 	s.mu.Lock()
 	core := s.core
 	s.terms["t6"] = map[string]any{"address": "t6", "labels": map[string]string{hcLabelSpace: "sp2", hcLabelTab: "tb3"},
 		"state": "live", "cols": 80, "rows": 24, "cwd": "/v", "created_ms": 50}
 	rec := s.recLocked("t6")
 	s.mu.Unlock()
-	core.handle("doc.get", func(f *fakeHcCore, id uint64, _ json.RawMessage) {
+	core.handle("doc.get", func(f *fakeHcCore, id uint64, params json.RawMessage) {
+		var p struct{ Name hcDocName }
+		json.Unmarshal(params, &p)
 		d.mu.Lock()
 		defer d.mu.Unlock()
 		if d.getErr != "" {
 			f.replyError(id, d.getErr, "doc.get failed")
+			return
+		}
+		if p.Name == hcOwnDoc {
+			f.reply(id, map[string]any{"value": d.own, "version": 2})
 			return
 		}
 		f.reply(id, map[string]any{"value": d.value, "version": d.version})
@@ -89,10 +101,11 @@ func (s *hcSim) withDoc(t *testing.T) *hcSimDoc {
 		f.reply(id, map[string]any{"version": d.version})
 	})
 	s.emit("t6", "created", rec)
+	s.emit("", "doc", map[string]any{"name": hcOwnDoc, "version": 2})
 	s.emit("", "doc", map[string]any{"name": hcAppDoc, "version": d.version})
 	waitFor(t, func() bool {
 		snap, err := s.m.Snapshot(ctx5s(t))
-		return err == nil && s.m.state.hasDoc() && len(hcHerdrOnly(snap).Groups) == 2
+		return err == nil && s.m.state.hasDoc() && s.m.state.mode() == hcModeApp && len(hcHerdrOnly(snap).Groups) == 2
 	})
 	return d
 }
@@ -282,6 +295,67 @@ func TestHcDocConflict(t *testing.T) {
 	}
 	if name := hcDocFind(hcDocList(hcDocFind(hcDocList(d.doc(t), "spaces"), "sp1"), "tabs"), "tb1")["name"]; name != "One" {
 		t.Errorf("name %v", name)
+	}
+}
+
+// Another client sets the layout source to Termote: a write to herdr-app's
+// document reads termote-layout again last and does not go through.
+func TestHcDocSourceChecked(t *testing.T) {
+	s := newHcSim(t)
+	d := s.withDoc(t)
+	d.mu.Lock()
+	d.own = json.RawMessage(`{"schema":1,"seeded":true,"groups":[]}`)
+	d.mu.Unlock()
+	if err := s.m.RenameTab(ctx5s(t), "tb1", "Build", "tb1"); !errors.Is(err, errHcSourceChanged) {
+		t.Errorf("rename after the source changed: %v", err)
+	}
+	if d.setCount() != 0 || s.m.state.mode() != hcModeTermote {
+		t.Errorf("%d writes, mode %v", d.setCount(), s.m.state.mode())
+	}
+	// A source Termote does not know: nothing is written either.
+	d.mu.Lock()
+	d.own = json.RawMessage(`{"schema":1,"source":"elsewhere"}`)
+	d.mu.Unlock()
+	if err := s.m.editDoc(ctx5s(t), func(doc map[string]any) error { doc["x"] = 1; return nil }); !errors.Is(err, errHcOwnUnknown) || d.setCount() != 0 {
+		t.Errorf("write with an unknown source: %v", err)
+	}
+	if err := s.m.RenameGroup(ctx5s(t), "sp1", "x"); !errors.Is(err, errHcOwnUnknown) {
+		t.Errorf("rename with an unknown source: %v", err)
+	}
+}
+
+// A core with herdr-app's document left over and termote-layout never
+// written (no herdr-app running): Termote keeps the layout by default,
+// names a new tab at once, moves and splits, and never writes herdr-app's
+// document.
+func TestHcLeftoverAppDocDefault(t *testing.T) {
+	s := newHcSim(t)
+	d := s.withDocs(t)
+	v := d.put(string(hcAppDoc), `{"spaces":[{"id":"sp1","name":"termote","folder":"/w","tabs":[{"id":"tb1","name":"toi","root":{"id":"tb1","type":"row","children":[{"id":"adopt:p:t1","type":"block","content":{"terminal":"t1"}}]}}]}]}`)
+	s.emit("", "doc", map[string]any{"name": hcAppDoc, "version": v})
+	waitFor(t, func() bool { return s.m.state.hasDoc() })
+	if c := s.m.Caps(); !c.PaneArrange || !c.RenamePane || !c.RenameTab || !c.ReorderTabs {
+		t.Fatalf("caps %+v", c)
+	}
+	ctx := ctx5s(t)
+	tab, err := s.m.NewTab(ctx, "sp1", "mine")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r := s.runCalls(); r[len(r)-1]["labels"].(map[string]any)[hcLabelTabName] != "mine" {
+		t.Errorf("new tab not named at once: %v", r[len(r)-1])
+	}
+	if err := s.m.RenameTab(ctx, tab, "ours", ""); err != nil {
+		t.Errorf("rename the new tab: %v", err)
+	}
+	if _, err := s.m.MoveTab(ctx, tab, 0); err != nil {
+		t.Errorf("move the new tab: %v", err)
+	}
+	if _, err := s.m.SplitPane(ctx, "t1", SplitDown, ""); err != nil {
+		t.Errorf("split down: %v", err)
+	}
+	if _, ver := d.get(string(hcAppDoc)); ver != v || d.setCount(string(hcAppDoc)) != 0 {
+		t.Errorf("herdr-app's document written: version %d, %d writes", ver, d.setCount(string(hcAppDoc)))
 	}
 }
 
