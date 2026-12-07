@@ -542,6 +542,12 @@ describe('jobAssignedBy', () => {
     expect(
       jobAssignedBy({
         ...base,
+        owners: [{ role: 'started', status: 'running' }],
+      }),
+    ).toEqual({ kind: 'pane', ref: '' })
+    expect(
+      jobAssignedBy({
+        ...base,
         owners: [{ role: 'created', status: 'gone' }],
       }),
     ).toEqual({ kind: 'gone' })

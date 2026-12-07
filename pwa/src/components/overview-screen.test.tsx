@@ -1435,6 +1435,9 @@ describe('OverviewScreen, the tabs', () => {
     rerender(<OverviewScreen {...props} planOwner={{ paneId: 'p-old' }} />)
     expect(planTab()).toHaveAttribute('aria-selected', 'true')
     expect(chip()).toHaveTextContent('Orchestrator: web/p-old')
+    // No longer asked for: the filter stays until cleared
+    rerender(<OverviewScreen {...props} />)
+    expect(chip()).toHaveTextContent('Orchestrator: web/p-old')
   })
 
   it('counts the agents and the open jobs, and what waits for the user', async () => {

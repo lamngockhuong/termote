@@ -41,6 +41,8 @@ describe('orchestratorsByPane', () => {
       job('j1', { owners: [{ role: 'started', status: 'gone' }] }),
       job('j2', { state: 'done', owners: [run('%1')] }),
       job('j3', { state: 'abandoned', owners: [run('%1')] }),
+      job('j4', { owners: [{ role: 'started', status: 'running' }] }),
+      job('j5'),
     ]
     const asks = [
       ask('Q1', { live: { status: 'gone', paneId: '%1' } }),

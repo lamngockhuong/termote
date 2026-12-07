@@ -1203,6 +1203,23 @@ describe('OverviewJobs orchestrator filter', () => {
     )
   })
 
+  it('names a pane that only asks by its question, beside jobs no pane owns', () => {
+    show(
+      {
+        jobs: [...OWNED, job('d', { workspace: 'w1' })],
+        jobFields: FIELDS,
+        asks: [question('Q3', '%5')],
+      },
+      false,
+      undefined,
+      { groups: GROUPS, ownerFilter: '%5', onClearOwner: vi.fn() },
+    )
+    expect(screen.getByTestId('plan-owner-chip')).toHaveTextContent(
+      'Orchestrator: web/%5',
+    )
+    expect(waitingIds()).toEqual(['Q3'])
+  })
+
   it('keeps the chip over an empty list once the pane orchestrates nothing', () => {
     show({ jobs: OWNED, jobFields: FIELDS }, false, undefined, {
       groups: GROUPS,

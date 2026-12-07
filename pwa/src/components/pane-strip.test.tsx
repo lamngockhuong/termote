@@ -171,6 +171,19 @@ describe('PaneStrip orchestrators', () => {
     orch.map = new Map()
   })
 
+  it('marks a pane of a strip without close buttons too', () => {
+    orch.map = new Map([['p1', { jobs: [], asks: ['Q1'], remote: 0 }]])
+    render(
+      <PaneStrip
+        panes={PANES}
+        activePaneId="p1"
+        onOpenOrchestrator={vi.fn()}
+      />,
+    )
+    expect(screen.getByTestId('orchestrator-icon')).toHaveClass('mr-1.5')
+    orch.map = new Map()
+  })
+
   it('shows no mark without a way to open the Plan', () => {
     orch.map = new Map([['p1', { jobs: ['j1'], asks: [], remote: 0 }]])
     render(<PaneStrip panes={PANES} activePaneId="p1" onSelect={vi.fn()} />)

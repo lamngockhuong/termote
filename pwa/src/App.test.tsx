@@ -648,6 +648,7 @@ vi.mock('./components/session-sidebar', () => ({
     groupActions,
     reorder,
     onOpenOverview,
+    onOpenOrchestrator,
     layout,
     hidden,
     onSelectGroup,
@@ -678,6 +679,7 @@ vi.mock('./components/session-sidebar', () => ({
     layout?: string
     onSelectGroup?: (groupId: string) => void
     onOpenOverview?: () => void
+    onOpenOrchestrator?: (paneId: string) => void
     reorder?: {
       tabs: boolean
       groups: boolean
@@ -775,6 +777,11 @@ vi.mock('./components/session-sidebar', () => ({
       )}
       {!isMobile && onOpenOverview && (
         <button onClick={onOpenOverview}>SBOverview</button>
+      )}
+      {!isMobile && onOpenOrchestrator && (
+        <button onClick={() => onOpenOrchestrator('w1:t1:p1')}>
+          SBOrchestrator
+        </button>
       )}
       {!isMobile && onSelect && (
         <button onClick={() => onSelect('w2:t1')}>SBSelectW2</button>
@@ -7695,6 +7702,17 @@ describe('App views, view-only and deep links', () => {
       fireEvent.keyDown(window, { key: 'Escape' })
       await waitFor(() => expect(overview()).toBeNull())
       expect(window.location.hash).toBe('#/s/w1/w1%3At1/w1%3At1%3Ap1')
+    })
+
+    it("an orchestrator's mark opens it, and Esc goes back to the pane", async () => {
+      render(<App />)
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'SBOrchestrator' }),
+      )
+      await screen.findByRole('region', { name: 'Agents' })
+      expect(window.location.hash).toBe('#/overview')
+      fireEvent.keyDown(window, { key: 'Escape' })
+      await waitFor(() => expect(overview()).toBeNull())
     })
 
     it('opened again while it shows, its address stays as it is', async () => {
