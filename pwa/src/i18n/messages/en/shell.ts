@@ -428,6 +428,11 @@ export default {
     'This workspace has worktrees; remove them first, or close it in Herdr',
   'shell.group.closeFailed': 'Could not close the {noun}',
   'shell.addTabFailed': 'Could not add a tab',
+  // The terminal area while the machine has no session (components/empty-machine.tsx)
+  'shell.empty.title': 'No {noun} yet',
+  'shell.empty.desc': 'Create a {noun} to open a terminal.',
+  'shell.empty.descView': 'Sessions started on the server show up here.',
+  'shell.empty.newSession': 'New session',
   'shell.link.fileMissing': 'File not found or not allowed',
   'shell.link.noChanges': 'No changes for this file',
   'shell.link.noSession': 'Session in link not found',
