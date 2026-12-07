@@ -13,8 +13,8 @@ import (
 )
 
 // The state of herdr-core as Termote keeps it: terminals from the events
-// stream, herdr-app's layout document (read only), and the snapshot built
-// from both. Every string from the core is untrusted: names and titles are
+// stream, herdr-app's layout document or, while it has none, Termote's own
+// (mux_hc_layout.go), and the snapshot built from them. Every string from the core is untrusted: names and titles are
 // cleaned, argv and pids never reach a snapshot.
 
 // Limits on herdr-app's document: deeper or bigger is not a layout herdr-app
@@ -409,11 +409,29 @@ func hcLiveFolder(t *hcTerminal) string {
 	return t.Cwd
 }
 
+// hcAppState is what Termote knows of herdr-app's document on this
+// connection: not read yet, or its last read failed (unknown); never
+// written, or deleted (absent); read and understood (parsed); there but not
+// understood (foreign). Termote keeps its own layout only while it is absent.
+type hcAppState int
+
+const (
+	hcAppUnknown hcAppState = iota
+	hcAppAbsent
+	hcAppParsed
+	hcAppForeign
+)
+
 // hcBuildInput is everything a snapshot is built from.
 type hcBuildInput struct {
 	terminals map[string]*hcTerminal
-	doc       *hcDoc
-	home      string
+	app       hcAppState
+	doc       *hcDoc // herdr-app's, when parsed
+	// own is termote-layout as read (nil until read), ownBad: it is not one
+	// Termote can read (another schema), so it is neither used nor written.
+	own    *hcLayout
+	ownBad bool
+	home   string
 	// top is a folder's git checkout (a worktree's own), "" when not known
 	// (yet) or not in one.
 	top func(dir string) string
@@ -424,6 +442,9 @@ type hcBuildInput struct {
 // does not hold yet (herdr-app not running, or not caught up) placed by
 // their herdr.space and herdr.tab labels.
 func buildHcSnapshot(in hcBuildInput) Snapshot {
+	if in.ownLayout() {
+		return buildHcOwnSnapshot(in)
+	}
 	type tabAcc struct {
 		tab  Tab
 		plan *hcTabPlan
@@ -442,16 +463,7 @@ func buildHcSnapshot(in hcBuildInput) Snapshot {
 		}
 		return 0, 0
 	}
-	pane := func(t *hcTerminal) Pane {
-		p := Pane{ID: t.Address, key: t.Address, Title: cleanPaneName(t.Title), Agent: hcAgent(t)}
-		if t.Foreground != nil {
-			name := processName(t.Foreground.Name)
-			if name != "" {
-				p.Process = &ProcessInfo{Name: name, Cwd: processCwd(hcLiveFolder(t))}
-			}
-		}
-		return p
-	}
+	pane := hcPane
 	group := func(id, name, folder string) *groupAcc {
 		if g := groupIdx[id]; g != nil {
 			return g
@@ -570,14 +582,72 @@ func hcSpaceName(first *hcTerminal, folder string, in hcBuildInput) string {
 	return cleanPaneName(hcFolderName(dir, in.home))
 }
 
+// ownLayout: herdr-app has no document on this machine and termote-layout
+// is one Termote reads, so the snapshot follows Termote's own layout.
+func (in hcBuildInput) ownLayout() bool { return in.app == hcAppAbsent && !in.ownBad }
+
+// buildHcOwnSnapshot builds the snapshot of Termote's own layout: the
+// document's spaces, tabs and trees brought in line with the terminals
+// (reconcileHcLayout), named by the termote.* labels.
+func buildHcOwnSnapshot(in hcBuildInput) Snapshot {
+	l := reconcileHcLayout(in.own, in.terminals, hcKeepShown)
+	snap := Snapshot{Groups: []Group{}}
+	for _, g := range l.Groups {
+		out := Group{ID: g.ID, Tabs: []Tab{}}
+		inSpace := func(t *hcTerminal) bool { return t.Labels[hcLabelSpace] == g.ID }
+		for _, lt := range g.Tabs {
+			tab := Tab{ID: lt.ID, Key: lt.ID, Active: len(out.Tabs) == 0, Layout: hcLayoutTabLayout(lt)}
+			tab.Name = hcNameOf(in.terminals, hcLabelTabName, func(t *hcTerminal) bool { return inSpace(t) && hcTabOf(t) == lt.ID })
+			if tab.Name == "" {
+				tab.Name = strconv.Itoa(len(out.Tabs) + 1)
+				tab.AutoNamed = true
+			}
+			for _, a := range hcLayoutLeaves(lt.Root) {
+				t := in.terminals[a]
+				p := hcPane(t)
+				p.Name = cleanPaneName(t.Labels[hcLabelPaneName])
+				tab.Panes = append(tab.Panes, p)
+			}
+			tab.Panes[0].Active = true
+			out.Tabs = append(out.Tabs, tab)
+		}
+		out.Name = hcNameOf(in.terminals, hcLabelGroupName, inSpace)
+		if out.Name == "" {
+			out.Name = hcSpaceName(in.terminals[out.Tabs[0].Panes[0].ID], "", in)
+		}
+		snap.Groups = append(snap.Groups, out)
+	}
+	return snap
+}
+
+// hcPane is a terminal as a pane of the snapshot.
+func hcPane(t *hcTerminal) Pane {
+	p := Pane{ID: t.Address, key: t.Address, Title: cleanPaneName(t.Title), Agent: hcAgent(t)}
+	if t.Foreground != nil {
+		name := processName(t.Foreground.Name)
+		if name != "" {
+			p.Process = &ProcessInfo{Name: name, Cwd: processCwd(hcLiveFolder(t))}
+		}
+	}
+	return p
+}
+
 // hcState is the core's state as the events stream told it.
 type hcState struct {
 	mu        sync.Mutex
 	seq       uint64
 	terminals map[string]*hcTerminal
-	doc       *hcDoc
-	docVer    uint64
-	docBad    uint64 // the last version that failed to parse, logged once
+	// herdr-app's document: what is known of it, as read at docVer.
+	app    hcAppState
+	doc    *hcDoc
+	docVer uint64
+	docBad uint64 // the last version that failed to parse, logged once
+	// termote-layout as read at ownVer (nil until read); ownBad: of another
+	// schema. ownBadVer: the last such version, logged once.
+	own       *hcLayout
+	ownVer    uint64
+	ownBad    bool
+	ownBadVer uint64
 
 	// herdr.seen (mux_hc_seen.go), per terminal: the full clients looking at
 	// it, when the last one left, and the turn Termote last wrote.
@@ -604,6 +674,9 @@ func (s *hcState) reset(seq uint64, terminals []hcTerminal) {
 	}
 	s.mu.Lock()
 	s.seq, s.terminals = seq, m
+	// Events may have been missed: herdr-app's document is read again
+	// before Termote keeps its own layout.
+	s.app = hcAppUnknown
 	// Terminals gone while Termote was away: their address may come back
 	// for another terminal at a lower turn.
 	for a := range s.wrote {
@@ -623,35 +696,40 @@ func (s *hcState) upsert(t hcTerminal) {
 }
 
 // apply applies one event, skipping those a snapshot already holds. It
-// reports a doc event for herdr-app's document on this machine.
-func (s *hcState) apply(ev hcEvent) (docVersion uint64, isDoc bool) {
+// reports a doc event for one of Termote's two documents on this machine.
+// One for herdr-app's while it was absent makes it unknown until read:
+// Termote stops keeping its own layout at once.
+func (s *hcState) apply(ev hcEvent) (doc hcDocName, docVersion uint64, isDoc bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if ev.Seq <= s.seq {
-		return 0, false
+		return "", 0, false
 	}
 	s.seq = ev.Seq
 	if ev.Type == "doc" {
 		var d struct {
-			Name    string `json:"name"`
-			Version uint64 `json:"version"`
+			Name    hcDocName `json:"name"`
+			Version uint64    `json:"version"`
 		}
-		if ev.Machine == nil && json.Unmarshal(ev.Data, &d) == nil && d.Name == hcAppDoc {
-			return d.Version, true
+		if ev.Machine == nil && json.Unmarshal(ev.Data, &d) == nil && checkHcDocName(d.Name) == nil {
+			if d.Name == hcAppDoc && s.app == hcAppAbsent && d.Version > s.docVer {
+				s.app = hcAppUnknown
+			}
+			return d.Name, d.Version, true
 		}
-		return 0, false
+		return "", 0, false
 	}
 	if ev.Type == "created" || ev.Type == "restarted" {
 		var t hcTerminal
 		if json.Unmarshal(ev.Data, &t) == nil && t.Address != "" {
 			s.terminals[t.Address] = &t
 		}
-		return 0, false
+		return "", 0, false
 	}
 	if ev.Type == "removed" {
 		delete(s.terminals, ev.Terminal)
 		delete(s.wrote, ev.Terminal)
-		return 0, false
+		return "", 0, false
 	}
 	t := s.terminals[ev.Terminal]
 	if t == nil {
@@ -663,7 +741,7 @@ func (s *hcState) apply(ev hcEvent) (docVersion uint64, isDoc bool) {
 				s.terminals[d.Record.Address] = d.Record
 			}
 		}
-		return 0, false
+		return "", 0, false
 	}
 	c := *t // records are replaced, never changed in place: build reads them unlocked
 	switch ev.Type {
@@ -712,34 +790,70 @@ func (s *hcState) apply(ev hcEvent) (docVersion uint64, isDoc bool) {
 		json.Unmarshal(ev.Data, &fg)
 		c.Foreground = fg
 	default:
-		return 0, false
+		return "", 0, false
 	}
 	s.terminals[ev.Terminal] = &c
-	return 0, false
+	return "", 0, false
 }
 
-// setDoc keeps a document read at version; an older read than the one kept
-// is dropped, except the first read on a connection (fresh): a core whose
-// state was wiped, or whose document file broke, starts its versions again.
-// A nil doc (unwritten, or not parsed) falls back to labels.
-func (s *hcState) setDoc(version uint64, doc *hcDoc, fresh bool) {
+// setApp keeps herdr-app's document read at version, as app (doc when
+// parsed); an older read than the one kept is dropped, except the first
+// read on a connection (fresh) or one while unknown: a core whose state was
+// wiped, or whose document file broke, starts its versions again.
+func (s *hcState) setApp(version uint64, app hcAppState, doc *hcDoc, fresh bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if version < s.docVer && !fresh {
+	if version < s.docVer && !fresh && s.app != hcAppUnknown {
 		return
 	}
-	s.doc, s.docVer = doc, version
+	if app != hcAppParsed {
+		doc = nil
+	}
+	s.app, s.doc, s.docVer = app, doc, version
 }
 
-// docVersion is the version of the document kept.
-func (s *hcState) docVersion() uint64 {
+// forgetApp: herdr-app's document could not be read (or the connection is
+// gone), so Termote keeps no layout of its own until it is.
+func (s *hcState) forgetApp() {
+	s.mu.Lock()
+	s.app = hcAppUnknown
+	s.mu.Unlock()
+}
+
+// setOwn keeps termote-layout read (or written) at version: l, or bad when
+// it is not one Termote reads. The same versions rule as setApp.
+func (s *hcState) setOwn(version uint64, l *hcLayout, bad, fresh bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if version < s.ownVer && !fresh && s.own != nil {
+		return
+	}
+	s.own, s.ownBad, s.ownVer = l, bad, version
+}
+
+// docVersion is the version of the document name kept.
+func (s *hcState) docVersion(name hcDocName) uint64 {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if name == hcOwnDoc {
+		return s.ownVer
+	}
 	return s.docVer
 }
 
+// ownLayout: Termote keeps its own layout now (hcBuildInput.ownLayout).
+func (s *hcState) ownLayout() bool {
+	if s == nil {
+		return false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.app == hcAppAbsent && !s.ownBad
+}
+
 // input is what a snapshot is built from now; the records are shared, not
-// copied, as apply replaces them rather than changing them.
+// copied, as apply replaces them rather than changing them (and so is the
+// layout, which is replaced whole).
 func (s *hcState) input() hcBuildInput {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -747,7 +861,7 @@ func (s *hcState) input() hcBuildInput {
 	for k, v := range s.terminals {
 		terms[k] = v
 	}
-	return hcBuildInput{terminals: terms, doc: s.doc}
+	return hcBuildInput{terminals: terms, app: s.app, doc: s.doc, own: s.own, ownBad: s.ownBad}
 }
 
 // terminal is a copy of one record.

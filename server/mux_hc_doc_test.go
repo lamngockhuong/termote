@@ -81,7 +81,7 @@ func (s *hcSim) withDoc(t *testing.T) *hcSimDoc {
 				d.value = mustJSON(v)
 			}
 		}
-		if p.Name != hcAppDoc || p.Version != d.version {
+		if hcDocName(p.Name) != hcAppDoc || p.Version != d.version {
 			f.replyError(id, "conflict", "stale")
 			return
 		}
@@ -293,21 +293,23 @@ func TestHcDocUnderstoodOnly(t *testing.T) {
 }
 
 func TestHcDocSetParams(t *testing.T) {
-	ok := hcDocSetParams{Version: 3, Value: json.RawMessage(`{"spaces":[]}`)}
+	ok := hcDocSetParams{Name: hcAppDoc, Version: 3, Value: json.RawMessage(`{"spaces":[]}`)}
 	if err := ok.hcCheck(); err != nil {
 		t.Fatal(err)
 	}
 	got := map[string]any{}
 	json.Unmarshal(mustJSON(ok), &got)
-	if got["name"] != hcAppDoc || got["version"] != 3.0 || len(got) != 3 {
+	if got["name"] != string(hcAppDoc) || got["version"] != 3.0 || len(got) != 3 {
 		t.Errorf("params %v", got)
 	}
 	for _, p := range []hcDocSetParams{
-		{Version: 0, Value: json.RawMessage(`{}`)},
-		{Version: 1, Value: json.RawMessage(`null`)},
-		{Version: 1, Value: json.RawMessage(`[]`)},
-		{Version: 1, Value: json.RawMessage(`{"a":`)},
-		{Version: 1, Value: json.RawMessage(`{"a":"` + strings.Repeat("x", hcDocMaxValue) + `"}`)},
+		{Name: hcAppDoc, Version: 0, Value: json.RawMessage(`{}`)},
+		{Name: hcAppDoc, Version: 1, Value: json.RawMessage(`null`)},
+		{Name: hcAppDoc, Version: 1, Value: json.RawMessage(`[]`)},
+		{Name: hcAppDoc, Version: 1, Value: json.RawMessage(`{"a":`)},
+		{Name: hcAppDoc, Version: 1, Value: json.RawMessage(`{"a":"` + strings.Repeat("x", hcDocMaxValue) + `"}`)},
+		{Name: hcOwnDoc, Version: 0, Value: json.RawMessage(`null`)},
+		{Version: 1, Value: json.RawMessage(`{}`)},
 	} {
 		if p.hcCheck() == nil {
 			t.Errorf("accepted %.40s", p.Value)
@@ -503,7 +505,7 @@ func TestHcNewTabNamedOnceAdopted(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.hcSimAdopt(t, d, "sp1", tab2)
-	waitFor(t, func() bool { return s.m.state.docVersion() == d.version })
+	waitFor(t, func() bool { return s.m.state.docVersion(hcAppDoc) == d.version })
 	if d.setCount() != n {
 		t.Errorf("unnamed tab written: %d", d.setCount()-n)
 	}
@@ -536,7 +538,7 @@ func TestHcNewTaskTabNamedOnceAdopted(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.hcSimAdopt(t, d, "sp1", bad.TabID)
-	waitFor(t, func() bool { return s.m.state.docVersion() == d.version })
+	waitFor(t, func() bool { return s.m.state.docVersion(hcAppDoc) == d.version })
 	if d.setCount() != n {
 		t.Errorf("refused name written: %d", d.setCount()-n)
 	}

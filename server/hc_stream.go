@@ -475,7 +475,8 @@ func (s *hcStream) resize(ch *hcChannel, size Size) {
 }
 
 // layoutKey changes when what the tab's layout is built from does: the
-// sizes of the terminals of the pane's tab, and herdr-app's document. The
+// sizes of the terminals of the pane's tab and Termote's names of them,
+// herdr-app's document and Termote's own. The
 // agent of each one too (not its turns): a client polling the snapshot
 // slowly offers the Chat view of an agent that just started, and drops that
 // of one that ended, at once.
@@ -493,9 +494,11 @@ func (s *hcStream) layoutKey() string {
 			if ag := hcAgent(o); ag != nil {
 				agent = ag.Name
 			}
-			parts = append(parts, fmt.Sprintf("%s=%dx%d:%s", a, o.Cols, o.Rows, agent))
+			// Termote's names of the pane, its tab and its space (own layout).
+			names := o.Labels[hcLabelPaneName] + "\x00" + o.Labels[hcLabelTabName] + "\x00" + o.Labels[hcLabelGroupName]
+			parts = append(parts, fmt.Sprintf("%s=%dx%d:%s:%q", a, o.Cols, o.Rows, agent, names))
 		}
 	}
 	slices.Sort(parts)
-	return strings.Join(parts, ";") + fmt.Sprintf("|%d", s.m.state.docVersion())
+	return strings.Join(parts, ";") + fmt.Sprintf("|%d|%d", s.m.state.docVersion(hcAppDoc), s.m.state.docVersion(hcOwnDoc))
 }

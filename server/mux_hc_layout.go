@@ -1,0 +1,382 @@
+package main
+
+import (
+	"cmp"
+	"encoding/json"
+	"errors"
+	"math"
+	"slices"
+	"strings"
+)
+
+// Termote's own layout (hc), kept while herdr-app has none on this machine:
+// its document "herdr-app" was never written, or was deleted (absent). Then
+// the core's "termote-layout" document holds the order of the spaces and of
+// each space's tabs and each tab's split tree, and the labels termote.group,
+// termote.tab and termote.pane name them. Once herdr-app writes its own,
+// Termote follows that one again and leaves this one where it is.
+//
+// The tree gives ratios only: a pane's rect is cut from a fixed nominal
+// frame (hcFrameCols x hcFrameRows), never read back from the terminals'
+// sizes, which the panes would then shrink in turn. The PWA's layout view
+// sizes each terminal to the cell its rect gives on the screen of the
+// desktop showing it (Caps.PaneArrange on hc).
+//
+// The document, in Termote's format (schema 1), written from Termote's own
+// structs only:
+//
+//	{"schema": 1, "groups": [{"id": <herdr.space>, "tabs": [
+//	  {"id": <herdr.tab>, "zoomed": <address or absent>,
+//	   "root": {"pane": "t1"} | {"split": "right"|"down", "ratio": 0.1-0.9, "a": node, "b": node}}]}]}
+//
+// right puts a left of b, down a above b; ratio is a's share.
+
+const (
+	hcLayoutSchema = 1
+	// The nominal frame a tab's rects are cut from, in cells.
+	hcFrameCols = 200
+	hcFrameRows = 50
+	// A split's ratio stays within these, so neither side vanishes.
+	hcMinRatio = 0.1
+	hcMaxRatio = 0.9
+)
+
+// errHcLayoutSchema: a termote-layout of another schema, or not one Termote
+// wrote; it is neither read nor written over.
+var errHcLayoutSchema = errors.New("termote-layout of an unknown schema")
+
+type hcLayout struct {
+	Schema int             `json:"schema"`
+	Groups []hcLayoutGroup `json:"groups"`
+}
+
+type hcLayoutGroup struct {
+	ID   string        `json:"id"`
+	Tabs []hcLayoutTab `json:"tabs"`
+}
+
+type hcLayoutTab struct {
+	ID     string        `json:"id"`
+	Zoomed string        `json:"zoomed,omitempty"`
+	Root   *hcLayoutNode `json:"root"`
+}
+
+// hcLayoutNode is a pane (Pane, a local terminal address) or a split of two
+// nodes.
+type hcLayoutNode struct {
+	Pane  string        `json:"pane,omitempty"`
+	Split string        `json:"split,omitempty"`
+	Ratio float64       `json:"ratio,omitempty"`
+	A     *hcLayoutNode `json:"a,omitempty"`
+	B     *hcLayoutNode `json:"b,omitempty"`
+}
+
+func (n *hcLayoutNode) leaf() bool { return n.Split == "" }
+
+// parseHcLayout reads termote-layout. A document never written, or deleted
+// (null), is an empty layout. One of another schema, past the limits of
+// herdr-app's (depth, nodes, size) or not shaped as Termote writes it is
+// errHcLayoutSchema.
+func parseHcLayout(raw json.RawMessage) (*hcLayout, error) {
+	if len(raw) == 0 || string(raw) == "null" {
+		return &hcLayout{Schema: hcLayoutSchema}, nil
+	}
+	if len(raw) > hcDocMaxValue {
+		return nil, errHcLayoutSchema
+	}
+	var l hcLayout
+	if err := json.Unmarshal(raw, &l); err != nil || l.Schema != hcLayoutSchema {
+		return nil, errHcLayoutSchema
+	}
+	nodes := 0
+	var walk func(n *hcLayoutNode, depth int) error
+	walk = func(n *hcLayoutNode, depth int) error {
+		nodes++
+		if depth > hcDocMaxDepth || nodes > hcDocMaxNodes {
+			return errHcLayoutSchema
+		}
+		if n.leaf() {
+			if !validHcAddress(n.Pane) || n.A != nil || n.B != nil {
+				return errHcLayoutSchema
+			}
+			return nil
+		}
+		if (n.Split != "right" && n.Split != "down") || n.Pane != "" || n.A == nil || n.B == nil {
+			return errHcLayoutSchema
+		}
+		n.Ratio = hcClampRatio(n.Ratio)
+		if err := walk(n.A, depth+1); err != nil {
+			return err
+		}
+		return walk(n.B, depth+1)
+	}
+	for gi := range l.Groups {
+		g := &l.Groups[gi]
+		if !validHcLabelValue(g.ID) {
+			return nil, errHcLayoutSchema
+		}
+		for ti := range g.Tabs {
+			t := &g.Tabs[ti]
+			if !validHcLabelValue(t.ID) || (t.Zoomed != "" && !validHcAddress(t.Zoomed)) {
+				return nil, errHcLayoutSchema
+			}
+			if t.Root != nil {
+				if err := walk(t.Root, 0); err != nil {
+					return nil, err
+				}
+			}
+		}
+	}
+	return &l, nil
+}
+
+// hcClampRatio keeps a ratio within hcMinRatio..hcMaxRatio; one missing
+// (0) or not a number is an even split.
+func hcClampRatio(r float64) float64 {
+	if r == 0 || math.IsNaN(r) {
+		return 0.5
+	}
+	return min(max(r, hcMinRatio), hcMaxRatio)
+}
+
+// hcLayoutLeaves are a tree's panes, left to right and top to bottom.
+func hcLayoutLeaves(n *hcLayoutNode) []string {
+	var out []string
+	var walk func(n *hcLayoutNode)
+	walk = func(n *hcLayoutNode) {
+		if n == nil {
+			return
+		}
+		if n.leaf() {
+			out = append(out, n.Pane)
+			return
+		}
+		walk(n.A)
+		walk(n.B)
+	}
+	walk(n)
+	return out
+}
+
+// hcLayoutClone is a deep copy of l.
+func hcLayoutClone(l *hcLayout) *hcLayout {
+	if l == nil {
+		return nil
+	}
+	var clone func(n *hcLayoutNode) *hcLayoutNode
+	clone = func(n *hcLayoutNode) *hcLayoutNode {
+		if n == nil {
+			return nil
+		}
+		c := *n
+		c.A, c.B = clone(n.A), clone(n.B)
+		return &c
+	}
+	out := &hcLayout{Schema: l.Schema, Groups: make([]hcLayoutGroup, len(l.Groups))}
+	for gi, g := range l.Groups {
+		out.Groups[gi] = hcLayoutGroup{ID: g.ID, Tabs: make([]hcLayoutTab, len(g.Tabs))}
+		for ti, t := range g.Tabs {
+			out.Groups[gi].Tabs[ti] = hcLayoutTab{ID: t.ID, Zoomed: t.Zoomed, Root: clone(t.Root)}
+		}
+	}
+	return out
+}
+
+// hcLayoutKeep says whether the pane t of the tab tab in space space stays
+// in the tree.
+type hcLayoutKeep func(t *hcTerminal, space, tab string) bool
+
+// hcKeepShown keeps a pane of a terminal the snapshot shows, still labelled
+// for its place: what a snapshot is built from.
+func hcKeepShown(t *hcTerminal, space, tab string) bool {
+	return hcShown(t) && t.Labels[hcLabelSpace] == space && hcTabOf(t) == tab
+}
+
+// hcKeepListed keeps a pane of a terminal the core still lists, live or not
+// (a kept terminal waiting for its new shell keeps its place), still
+// labelled for its place: what a write is made from, with the list read
+// after the document, which holds every terminal its writer knew.
+func hcKeepListed(t *hcTerminal, space, tab string) bool {
+	return t.State != "finished" && validHcAddress(t.Address) && t.Labels[hcLabelSpace] == space && hcTabOf(t) == tab
+}
+
+// reconcileHcLayout is l brought in line with the terminals: a pane whose
+// terminal keep drops leaves the tree (its sibling takes its place), and a
+// pane repeated stays only where it comes first; a terminal the snapshot
+// shows that no tree holds joins its tab on the right, in a tab or space
+// after those of the document (oldest first, as the label placement orders
+// them); a tab or space left without a pane is dropped, and a zoom of a pane
+// that is gone ends. l is not changed (nil is an empty layout).
+func reconcileHcLayout(l *hcLayout, terms map[string]*hcTerminal, keep hcLayoutKeep) *hcLayout {
+	out := &hcLayout{Schema: hcLayoutSchema}
+	placed := map[string]bool{}
+	groupIdx := map[string]int{}
+	var prune func(n *hcLayoutNode, space, tab string) *hcLayoutNode
+	prune = func(n *hcLayoutNode, space, tab string) *hcLayoutNode {
+		if n == nil {
+			return nil
+		}
+		if n.leaf() {
+			t := terms[n.Pane]
+			if t == nil || placed[n.Pane] || !keep(t, space, tab) {
+				return nil
+			}
+			placed[n.Pane] = true
+			return &hcLayoutNode{Pane: n.Pane}
+		}
+		a, b := prune(n.A, space, tab), prune(n.B, space, tab)
+		switch {
+		case a == nil:
+			return b
+		case b == nil:
+			return a
+		}
+		return &hcLayoutNode{Split: n.Split, Ratio: hcClampRatio(n.Ratio), A: a, B: b}
+	}
+	if l != nil {
+		for _, g := range l.Groups {
+			gi, ok := groupIdx[g.ID]
+			if !ok {
+				gi = len(out.Groups)
+				groupIdx[g.ID] = gi
+				out.Groups = append(out.Groups, hcLayoutGroup{ID: g.ID})
+			}
+			for _, t := range g.Tabs {
+				if slices.ContainsFunc(out.Groups[gi].Tabs, func(o hcLayoutTab) bool { return o.ID == t.ID }) {
+					continue
+				}
+				out.Groups[gi].Tabs = append(out.Groups[gi].Tabs, hcLayoutTab{ID: t.ID, Zoomed: t.Zoomed, Root: prune(t.Root, g.ID, t.ID)})
+			}
+		}
+	}
+	var rest []*hcTerminal
+	for addr, t := range terms {
+		if !placed[addr] && hcShown(t) {
+			rest = append(rest, t)
+		}
+	}
+	slices.SortFunc(rest, hcOlder)
+	for _, t := range rest {
+		space, tab := t.Labels[hcLabelSpace], hcTabOf(t)
+		gi, ok := groupIdx[space]
+		if !ok {
+			gi = len(out.Groups)
+			groupIdx[space] = gi
+			out.Groups = append(out.Groups, hcLayoutGroup{ID: space})
+		}
+		g := &out.Groups[gi]
+		ti := slices.IndexFunc(g.Tabs, func(o hcLayoutTab) bool { return o.ID == tab })
+		if ti < 0 {
+			ti = len(g.Tabs)
+			g.Tabs = append(g.Tabs, hcLayoutTab{ID: tab})
+		}
+		g.Tabs[ti].Root = hcAppendRight(g.Tabs[ti].Root, t.Address)
+		placed[t.Address] = true
+	}
+	groups := out.Groups[:0]
+	for _, g := range out.Groups {
+		tabs := g.Tabs[:0]
+		for _, t := range g.Tabs {
+			if t.Root == nil {
+				continue
+			}
+			if t.Zoomed != "" && !slices.Contains(hcLayoutLeaves(t.Root), t.Zoomed) {
+				t.Zoomed = ""
+			}
+			tabs = append(tabs, t)
+		}
+		if len(tabs) > 0 {
+			g.Tabs = tabs
+			groups = append(groups, g)
+		}
+	}
+	out.Groups = groups
+	return out
+}
+
+// hcOlder orders terminals oldest first, as the label placement does.
+func hcOlder(a, b *hcTerminal) int {
+	return cmp.Or(cmp.Compare(a.CreatedMs, b.CreatedMs), cmp.Compare(len(a.Address), len(b.Address)), strings.Compare(a.Address, b.Address))
+}
+
+// hcAppendRight puts pane right of the whole tree, as wide as one of its
+// panes on average.
+func hcAppendRight(root *hcLayoutNode, pane string) *hcLayoutNode {
+	leaf := &hcLayoutNode{Pane: pane}
+	if root == nil {
+		return leaf
+	}
+	n := float64(len(hcLayoutLeaves(root)))
+	return &hcLayoutNode{Split: "right", Ratio: hcClampRatio(n / (n + 1)), A: root, B: leaf}
+}
+
+// hcLayoutRects cuts the nominal frame along the tree: each pane's rect, in
+// cells. A side the depth leaves no cell gets none.
+func hcLayoutRects(root *hcLayoutNode) map[string]PaneLayout {
+	rects := map[string]PaneLayout{}
+	var place func(n *hcLayoutNode, x, y, w, h int)
+	place = func(n *hcLayoutNode, x, y, w, h int) {
+		if n == nil || w < 1 || h < 1 {
+			return
+		}
+		if n.leaf() {
+			rects[n.Pane] = PaneLayout{ID: n.Pane, X: x, Y: y, Cols: w, Rows: h}
+			return
+		}
+		if n.Split == "right" {
+			wa := min(max(int(math.Round(float64(w)*n.Ratio)), 1), w-1)
+			place(n.A, x, y, wa, h)
+			place(n.B, x+wa, y, w-wa, h)
+			return
+		}
+		ha := min(max(int(math.Round(float64(h)*n.Ratio)), 1), h-1)
+		place(n.A, x, y, w, ha)
+		place(n.B, x, y+ha, w, h-ha)
+	}
+	place(root, 0, 0, hcFrameCols, hcFrameRows)
+	return rects
+}
+
+// hcLayoutTabLayout is a tab's TabLayout on the nominal frame, its panes in
+// leaf order.
+func hcLayoutTabLayout(t hcLayoutTab) *TabLayout {
+	rects := hcLayoutRects(t.Root)
+	l := &TabLayout{Cols: hcFrameCols, Rows: hcFrameRows, Panes: []PaneLayout{}}
+	for _, a := range hcLayoutLeaves(t.Root) {
+		if r, ok := rects[a]; ok {
+			l.Panes = append(l.Panes, r)
+		}
+	}
+	if t.Zoomed != "" {
+		l.Zoomed, l.ZoomedPaneID = true, t.Zoomed
+	}
+	return l
+}
+
+// hcNameOf is the name the terminals that match carry under key: the one
+// most of them carry, the oldest terminal's on a tie, cleaned. Every local
+// terminal counts, live or not (a name is written on each of them).
+func hcNameOf(terms map[string]*hcTerminal, key string, match func(t *hcTerminal) bool) string {
+	count := map[string]int{}
+	oldest := map[string]*hcTerminal{}
+	for _, t := range terms {
+		if !validHcAddress(t.Address) || !match(t) {
+			continue
+		}
+		v := cleanPaneName(t.Labels[key])
+		if v == "" {
+			continue
+		}
+		count[v]++
+		if o := oldest[v]; o == nil || hcOlder(t, o) < 0 {
+			oldest[v] = t
+		}
+	}
+	best := ""
+	for v, n := range count {
+		if best == "" || n > count[best] || (n == count[best] && hcOlder(oldest[v], oldest[best]) < 0) {
+			best = v
+		}
+	}
+	return best
+}

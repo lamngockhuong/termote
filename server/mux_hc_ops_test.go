@@ -707,7 +707,7 @@ func TestHcFolderFor(t *testing.T) {
 	if got := m.folderFor(g); got != "/home/u" {
 		t.Fatalf("no folder: %q", got)
 	}
-	m.state.setDoc(1, &hcDoc{Spaces: []hcDocSpace{{ID: "sp0", Folder: "/x"}, {ID: "sp1", Folder: "/home/u/proj"}}}, false)
+	m.state.setApp(1, hcAppParsed, &hcDoc{Spaces: []hcDocSpace{{ID: "sp0", Folder: "/x"}, {ID: "sp1", Folder: "/home/u/proj"}}}, false)
 	if got := m.folderFor(g); got != "/home/u/proj" {
 		t.Fatalf("document folder: %q", got)
 	}
@@ -925,7 +925,7 @@ func TestHcChildrenDepthLimit(t *testing.T) {
 func TestHcCloseTabByDocument(t *testing.T) {
 	s := newHcSim(t)
 	ctx := ctx5s(t)
-	s.m.state.setDoc(1, &hcDoc{Spaces: []hcDocSpace{{ID: "sp1", Tabs: []hcDocTab{{ID: "tb1"}}}}}, true)
+	s.m.state.setApp(1, hcAppParsed, &hcDoc{Spaces: []hcDocSpace{{ID: "sp1", Tabs: []hcDocTab{{ID: "tb1"}}}}}, true)
 	if err := s.m.CloseTab(ctx, "tb1", ""); err != nil {
 		t.Fatalf("held tab: %v", err)
 	}

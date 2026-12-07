@@ -113,7 +113,7 @@ func (m *hcMux) writeSeen(addr string, turn uint64) {
 		defer cancel()
 		conn, err := m.conn(ctx)
 		if err == nil {
-			err = conn.call(ctx, hcLabelParams{Terminal: addr, Seen: turn}, nil)
+			err = conn.call(ctx, hcSeenLabel(addr, turn), nil)
 		}
 		if err != nil {
 			m.state.unwrote(addr, turn)

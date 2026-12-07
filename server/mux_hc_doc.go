@@ -24,8 +24,12 @@ var (
 	// errHcNoLayout: herdr-app has not written this machine's layout (it
 	// never ran here), or wrote one Termote does not understand.
 	errHcNoLayout = &codedError{"no_layout", "herdr-app has no layout for this machine; open herdr-app", http.StatusConflict}
-	// errHcDocBusy: herdr-app kept changing the layout while Termote wrote.
-	errHcDocBusy = &codedError{"layout_busy", "herdr-app changed the layout meanwhile; try again", http.StatusServiceUnavailable}
+	// errHcAppLayout: herdr-app has a layout for this machine now, so
+	// Termote's own is not written.
+	errHcAppLayout = &codedError{"no_layout", "herdr-app keeps this machine's layout now; reload", http.StatusConflict}
+	// errHcDocBusy: another client kept changing the layout while Termote
+	// wrote.
+	errHcDocBusy = &codedError{"layout_busy", "the layout changed meanwhile; try again", http.StatusServiceUnavailable}
 	// errHcDocSame: the edit changes nothing, so nothing is written.
 	errHcDocSame = errors.New("hc document unchanged")
 )
@@ -41,7 +45,7 @@ func (s *hcState) hasDoc() bool {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.doc != nil
+	return s.app == hcAppParsed && s.doc != nil
 }
 
 // docHasTab: the document kept holds tab id.
@@ -59,28 +63,67 @@ func (s *hcState) docHasTab(id string) bool {
 	return false
 }
 
-// editDoc reads the document, lets edit change it, and writes it over the
-// version read. The state takes the written document at once, so the next
-// snapshot shows the change.
-func (m *hcMux) editDoc(ctx context.Context, edit func(doc map[string]any) error) error {
+// hcDocValue is a document as doc.get reads it.
+type hcDocValue struct {
+	Value   json.RawMessage `json:"value"`
+	Version uint64          `json:"version"`
+}
+
+// hcDocRound makes one write from the document as read: the value to write
+// over its version, and what the state takes once it is written (at the
+// version the write made). errHcDocSame: nothing to write.
+type hcDocRound func(ctx context.Context, conn *hcConn, cur hcDocValue) (value json.RawMessage, written func(version uint64), err error)
+
+// writeDoc reads document name, lets round make the new value, and writes
+// it over the version read; a conflict (another writer between the two)
+// reads and makes it again, at most hcDocWriteTries times. The state takes
+// the written document at once, so the next snapshot shows the change.
+func (m *hcMux) writeDoc(ctx context.Context, name hcDocName, round hcDocRound) error {
 	conn, err := m.conn(ctx)
 	if err != nil {
 		return err
 	}
 	for range hcDocWriteTries {
-		var cur struct {
-			Value   json.RawMessage `json:"value"`
-			Version uint64          `json:"version"`
-		}
-		if err := conn.call(ctx, hcDocGetParams{}, &cur); err != nil {
+		var cur hcDocValue
+		if err := conn.call(ctx, hcDocGetParams{Name: name}, &cur); err != nil {
 			return hcError(err)
 		}
+		value, written, err := round(ctx, conn, cur)
+		if errors.Is(err, errHcDocSame) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		var set struct {
+			Version uint64 `json:"version"`
+		}
+		err = conn.call(ctx, hcDocSetParams{Name: name, Version: cur.Version, Value: value}, &set)
+		if hcErrorKind(err) == "conflict" {
+			continue
+		}
+		if err != nil {
+			return hcError(err)
+		}
+		if written != nil && set.Version > 0 {
+			written(set.Version)
+			m.bump()
+		}
+		return nil
+	}
+	return errHcDocBusy
+}
+
+// editDoc reads herdr-app's document, lets edit change it, and writes it
+// over the version read (writeDoc).
+func (m *hcMux) editDoc(ctx context.Context, edit func(doc map[string]any) error) error {
+	return m.writeDoc(ctx, hcAppDoc, func(_ context.Context, _ *hcConn, cur hcDocValue) (json.RawMessage, func(uint64), error) {
 		// The same limits as a read: one past them is not herdr-app's.
 		if d, err := parseHcDoc(cur.Value); err != nil || d == nil || cur.Version == 0 {
 			if err != nil {
 				log.Printf("hc: herdr-app document version %d not understood, not written: %v", cur.Version, err)
 			}
-			return errHcNoLayout
+			return nil, nil, errHcNoLayout
 		}
 		// It parsed as an object above, so it decodes. Numbers go back as
 		// they were read.
@@ -89,31 +132,65 @@ func (m *hcMux) editDoc(ctx context.Context, edit func(doc map[string]any) error
 		var doc map[string]any
 		_ = dec.Decode(&doc)
 		if err := edit(doc); err != nil {
-			if errors.Is(err, errHcDocSame) {
-				return nil
-			}
-			return err
+			return nil, nil, err
 		}
 		// Keys come back sorted and <, >, & escaped: the same JSON value. It
 		// holds only what the decoder made, so it encodes.
 		value, _ := json.Marshal(doc)
-		var set struct {
-			Version uint64 `json:"version"`
+		return value, func(version uint64) {
+			if parsed, err := parseHcDoc(value); err == nil {
+				m.state.setApp(version, hcAppParsed, parsed, false)
+			}
+		}, nil
+	})
+}
+
+// editOwnDoc changes Termote's own layout: it reads termote-layout, then
+// the terminals, then herdr-app's document, which must still be absent (else
+// errHcAppLayout, nothing written, and the snapshot follows herdr-app's);
+// edit gets the layout brought in line with those terminals (a pane is
+// dropped only for a terminal the core no longer lists: the list, read after
+// the document, holds every terminal its writer knew) and the terminals by
+// address. A termote-layout of another schema is not written over
+// (errHcNoLayout). Left open: herdr-app writing its document between that
+// read and this write; the snapshot follows it as soon as its event comes.
+func (m *hcMux) editOwnDoc(ctx context.Context, edit func(l *hcLayout, terms map[string]*hcTerminal) error) error {
+	return m.writeDoc(ctx, hcOwnDoc, func(ctx context.Context, conn *hcConn, cur hcDocValue) (json.RawMessage, func(uint64), error) {
+		var list struct {
+			Terminals []hcTerminal `json:"terminals"`
 		}
-		err := conn.call(ctx, hcDocSetParams{Version: cur.Version, Value: value}, &set)
-		if hcErrorKind(err) == "conflict" {
-			continue
+		if err := conn.call(ctx, hcListParams{}, &list); err != nil {
+			return nil, nil, hcError(err)
 		}
-		if err != nil {
-			return hcError(err)
+		var app hcDocValue
+		if err := conn.call(ctx, hcDocGetParams{Name: hcAppDoc}, &app); err != nil {
+			return nil, nil, hcError(err)
 		}
-		if parsed, err := parseHcDoc(value); err == nil && set.Version > 0 {
-			m.state.setDoc(set.Version, parsed, false)
+		if st, doc := m.state.appOf(app.Version, app.Value); st != hcAppAbsent {
+			m.state.setApp(app.Version, st, doc, false)
 			m.bump()
+			return nil, nil, errHcAppLayout
 		}
-		return nil
-	}
-	return errHcDocBusy
+		l, err := parseHcLayout(cur.Value)
+		if err != nil {
+			return nil, nil, errHcNoLayout
+		}
+		terms := make(map[string]*hcTerminal, len(list.Terminals))
+		for i := range list.Terminals {
+			if t := &list.Terminals[i]; validHcAddress(t.Address) {
+				terms[t.Address] = t
+			}
+		}
+		next := reconcileHcLayout(l, terms, hcKeepListed)
+		if err := edit(next, terms); err != nil {
+			return nil, nil, err
+		}
+		value, err := json.Marshal(next)
+		if err != nil {
+			return nil, nil, err
+		}
+		return value, func(version uint64) { m.state.setOwn(version, next, false, false) }, nil
+	})
 }
 
 // hcDocList is a JSON array of objects under key, the objects it holds only.

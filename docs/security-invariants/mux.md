@@ -168,20 +168,46 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     manual run or a test) takes `HC_SESSION` and `HC_SOCKET` from its own environment.
   - Typed allowlist: the params types are the only calls (`server.status`, `terminal.list`,
     `get`, `run`, `kill`, `label`, `read`, `attach`, `events.subscribe`, `doc.get`, `doc.set`; a
-    test checks). No `terminal.on`, `send`, `keys`, `rm`. `doc.get` and `doc.set` name only the
-    `herdr-app` document of this machine (no `on`). `doc.set` (`server/mux_hc_doc.go`) changes
+    test checks). No `terminal.on`, `send`, `keys`, `rm`. `doc.get` and `doc.set` name only two
+    documents of this machine (no `on`; `hcDocName`, checked in `hcCheck`): `herdr-app` and
+    Termote's own `termote-layout`. `doc.set` of `herdr-app` (`server/mux_hc_doc.go`) changes
     only a space's or a tab's `name` (`validHcName`: what the group routes accept, no control or
     format character) or the order of `spaces` or of one space's `tabs`: the document is read
     with `doc.get`, must parse within the snapshot's depth and node limits (else 409 `no_layout`,
     nothing written; an unwritten one too), is edited as generic JSON (numbers kept as read, every
     field Termote does not know written back unchanged), and is written over the version read
-    (`hcCheck`: a JSON object of at most 1 MiB, version above 0). A `conflict` (herdr-app wrote in
-    between) reads and changes again, at most 3 times, then 503 `layout_busy`; an edit that
-    changes nothing (the same name, a move to the place it holds) writes nothing. A list with an
-    empty or repeated id is not moved (409 `no_layout`). The core's own text is only logged. `terminal.run` sends only `keep`, `cwd` (absolute) and the labels `herdr.space`,
-    `herdr.tab` (checked: non-empty, bounded, no control or format character) and
-    `herdr.seen=0`; never argv or env, so the core runs the machine's own shell. `terminal.label`
-    writes only `herdr.seen` (below).
+    (`hcCheck`: a JSON object of at most 1 MiB, version above 0, so Termote never creates
+    `herdr-app`). A `conflict` (another client wrote in between) reads and changes again, at most 3
+    times, then 503 `layout_busy`; an edit that changes nothing (the same name, a move to the place
+    it holds) writes nothing. A list with an empty or repeated id is not moved (409 `no_layout`).
+    The core's own text is only logged.
+    `termote-layout` (`server/mux_hc_layout.go`, the same write loop, `writeDoc`) is Termote's own
+    layout, kept only while `herdr-app` is absent: never written, or deleted (value `null`). What
+    Termote knows of `herdr-app` is one of four states (`hcAppState`): `unknown` (not read on this
+    connection, its last read failed, events were missed, or a doc event came while it was
+    absent), `absent`, `parsed`, `foreign`; only `absent` lets Termote follow or write its own
+    layout, and a failed read is tried again with a growing wait (up to 10 s). A write reads
+    `termote-layout`, then `terminal.list`, then `herdr-app` again, and writes nothing (409
+    `no_layout`) unless that last read is still absent; left open, on purpose: herdr-app writing
+    its document between that read and this write (the snapshot follows `herdr-app` as soon as
+    its event comes, and `termote-layout` is then left as it is). `termote-layout` is marshalled
+    from Termote's own structs only (schema 1, no field kept from what was read), at most 1 MiB,
+    may be created (version 0: the only document `hcCheck` lets be created); one of another
+    schema, or not shaped as Termote writes it (a pane that is not a local id, a split that is
+    not `right`/`down` with two sides, past the depth and node limits), is neither followed nor
+    written over (409 `no_layout`). Ovis' `ovis-layout` is never read or written. A pane is
+    dropped from the tree for a terminal the core no longer lists (the list is read after the
+    document, so it holds every terminal that document's writer knew), never for one only the
+    events stream has not shown yet. `terminal.run` sends only `keep`, `cwd` (absolute) and the
+    labels `herdr.space`, `herdr.tab` (checked: non-empty, bounded, no control or format
+    character), `herdr.seen=0` and, when given, `termote.group` and `termote.tab` (`validHcName`,
+    bounded); never argv or env, so the core runs the machine's own shell. `terminal.label` writes
+    exactly one label per call, in one of three typed forms (`hcLabelParams`): `herdr.seen`
+    (below); a name, `termote.group`, `termote.tab` or `termote.pane` (`validHcName`, bounded, or
+    `""`, which removes it: hc 0.1.16 and 0.1.23 merge labels and drop an empty one); or the
+    `herdr.tab` a lone tab gets on its first split (a fresh id, `freshHcTabID`). A name never goes
+    with `herdr.seen`, and no other key can be written. Names read back from the `termote.*`
+    labels are cleaned (`cleanPaneName`) and used only while Termote keeps its own layout.
   - Addresses: every call naming a terminal takes a local id (`t` + id characters, at most 16;
     `validHcAddress`), checked in the params (`hcCheck`) before anything is sent; a name or
     `m/t7` never reaches the core. Every pane route goes through `requirePane`: the id must be a
@@ -220,7 +246,9 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     environment, and the terminals herdr-app opens later inherit it from the core;
     `termote stop` and `uninstall` never stop it.
   - Snapshot: built from the events stream and herdr-app's document (parsed with depth and node
-    limits; one that does not parse falls back to the labels). Names, titles, folders and agent
+    limits; one that does not parse falls back to the labels), or, while that document is absent,
+    from `termote-layout` brought in line with the terminals (`reconcileHcLayout`). Its rects are
+    cut from a fixed nominal frame by the tree's ratios, never from the terminals' sizes. Names, titles, folders and agent
     words are cleaned (`cleanPaneName`; an unknown app is `other`); argv and pids never reach a
     client. The pane's pid is used server side only, for the Chat view. What an agent reported with
     its OSC 7501 status (any program printing in the terminal can report it) shows only as facts of

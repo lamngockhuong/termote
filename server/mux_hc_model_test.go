@@ -378,7 +378,7 @@ func applyHcEvents(t *testing.T, st *hcState, name string) []uint64 {
 		}
 		var ev hcEvent
 		json.Unmarshal(l.Params, &ev)
-		if v, ok := st.apply(ev); ok {
+		if name, v, ok := st.apply(ev); ok && name == hcAppDoc {
 			docs = append(docs, v)
 		}
 	}
@@ -447,16 +447,23 @@ func TestHcStateAppliesEvents(t *testing.T) {
 	// upsert and documents: an older read never replaces a newer one.
 	st.upsert(*hcTerm("t50", "s", "t", 1, 1, 0))
 	get("t50")
-	st.setDoc(7, &hcDoc{}, false)
-	st.setDoc(6, nil, false)
-	if st.docVersion() != 7 || st.input().doc == nil {
+	st.setApp(7, hcAppParsed, &hcDoc{}, false)
+	st.setApp(6, hcAppAbsent, nil, false)
+	if st.docVersion(hcAppDoc) != 7 || st.input().doc == nil {
 		t.Fatal("older document read replaced a newer one")
 	}
 	// The first read on a connection is taken whatever its version: the
 	// core's state may have been wiped.
-	st.setDoc(1, nil, true)
-	if st.docVersion() != 1 || st.input().doc != nil {
+	st.setApp(1, hcAppAbsent, nil, true)
+	if st.docVersion(hcAppDoc) != 1 || st.input().doc != nil {
 		t.Fatal("a fresh read was dropped")
+	}
+	// So is one while unknown (its last read failed, or events were missed).
+	st.setApp(9, hcAppParsed, &hcDoc{}, false)
+	st.forgetApp()
+	st.setApp(2, hcAppAbsent, nil, false)
+	if st.docVersion(hcAppDoc) != 2 || !st.ownLayout() {
+		t.Fatal("a read after a failed one was dropped")
 	}
 }
 

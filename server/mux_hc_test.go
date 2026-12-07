@@ -55,7 +55,13 @@ func newHcMuxFake(t *testing.T) *hcMuxFake {
 				core.reply(id, map[string]any{"seq": 1, "terminals": f.terms, "channel": ch})
 				f.events <- ch
 			})
-			core.handle("doc.get", func(core *fakeHcCore, id uint64, _ json.RawMessage) {
+			core.handle("doc.get", func(core *fakeHcCore, id uint64, params json.RawMessage) {
+				var p struct{ Name hcDocName }
+				json.Unmarshal(params, &p)
+				if p.Name != hcAppDoc {
+					core.reply(id, map[string]any{"value": nil, "version": 0})
+					return
+				}
 				f.docMu.Lock()
 				defer f.docMu.Unlock()
 				core.reply(id, map[string]any{"value": f.doc, "version": f.docVer})
@@ -142,7 +148,7 @@ func TestHcMuxFollowsTheCore(t *testing.T) {
 	for i := 0; i < 10; i++ {
 		core.event(ch, "event", map[string]any{"seq": 3 + i, "type": "doc", "data": map[string]any{"name": "herdr-app", "version": 20 + i}})
 	}
-	waitFor(t, func() bool { return m.state.docVersion() == 30 })
+	waitFor(t, func() bool { return m.state.docVersion(hcAppDoc) == 30 })
 	time.Sleep(100 * time.Millisecond)
 	if n := len(core.callsOf("doc.get")) - before; n < 1 || n > 3 {
 		t.Fatalf("%d document reads for a burst", n)
@@ -157,7 +163,7 @@ func TestHcMuxFollowsTheCore(t *testing.T) {
 	f.docVer, f.doc = 31, json.RawMessage(`{"spaces":[{"tabs":[]}]}`)
 	f.docMu.Unlock()
 	core.event(ch, "event", map[string]any{"seq": 20, "type": "doc", "data": map[string]any{"name": "herdr-app", "version": 31}})
-	waitFor(t, func() bool { return m.state.docVersion() == 31 })
+	waitFor(t, func() bool { return m.state.docVersion(hcAppDoc) == 31 })
 
 	// missed: a fresh snapshot replaces the terminals.
 	core.event(ch, "missed", map[string]any{"seq": 40, "terminals": []any{}})
