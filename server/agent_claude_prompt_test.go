@@ -20,6 +20,9 @@ import (
 // Herdr pane whose grid kept rows of earlier frames.
 // "2.1.336-idle-suggestion" and "-cut" are one suggestion of Claude Code
 // 2.1.336 in tmux (capture-pane -p -e), 80 and 12 columns wide.
+// "2.1.337-ask-wizard-quoted-wrapped-number" is written by hand with the rows
+// and colors of a Claude Code 2.1.337 question read through herdr pane.read
+// ansi (200 columns), its text replaced.
 func readScreen(t *testing.T, name string) agentScreen {
 	t.Helper()
 	b, err := os.ReadFile(filepath.Join("testdata", "claude", "screens", name+".txt"))
@@ -248,6 +251,12 @@ func TestReadClaudeScreenDialogs(t *testing.T) {
 		// The pointer on the free-text option: a digit would be typed into it.
 		{"2.1.286-ask-wizard-multi-cursor-free-text", "unsupported", "Which extras would you like?", "", ""},
 		{"2.1.286-ask-wizard-multi-typed", "unsupported", "Which extras would you like?", "", ""},
+		// Claude Code 2.1.337 draws a faint "│" before each row of the
+		// question; an option's detail wrapped to start with "403." is still
+		// that detail, not option 403.
+		{"2.1.337-ask-wizard-quoted-wrapped-number", "select",
+			"The review has two points; the first one is open. After a 409 the form reloads, the reload answers 403 and the page shows \"no access\", then it leaves for the",
+			"1. Read the account first (Recommended) | 2. Ask the reviewer first | 3. Keep the redirect | 5. Chat about this", "start page. Which way should the save recover?"},
 		{"collie-claude--wizard-multiselect-q1", "multiselect", "Which toppings would you like on your pizza?", "1. Pepperoni | 2. Mushrooms | 3. Bell peppers | 4. Extra cheese | 6. Chat about this", ""},
 		// The folder trust dialog: unnumbered options, picked with the arrows.
 		{"2.1.286-trust-unnumbered", "trust", "Accessing workspace:", "1. No, exit | 2. Yes, I trust this folder", "Quick safety check"},
@@ -387,6 +396,24 @@ func TestDialogSignature(t *testing.T) {
 	other := strings.Replace(string(b), "touch scratch-one.txt", "rm -rf ~/scratch.txt", -1)
 	if readClaudeScreen(other).sig == a.sig {
 		t.Error("another command has the same signature")
+	}
+}
+
+func TestDialogDetailWrappedToANumber(t *testing.T) {
+	p := readScreen(t, "2.1.337-ask-wizard-quoted-wrapped-number").prompt
+	if p == nil || len(p.Options) == 0 {
+		t.Fatalf("no options: %+v", p)
+	}
+	if d := p.Options[0].Detail; !strings.HasSuffix(d, "so it never gets a 403. This also covers the second point.") {
+		t.Errorf("detail = %q", d)
+	}
+	if p.Body != "start page. Which way should the save recover?" {
+		t.Errorf("body = %q", p.Body)
+	}
+	// A "│" drawn solid is the question's own text, kept.
+	solid := strings.ReplaceAll(fixtureText(t, "2.1.337-ask-wizard-quoted-wrapped-number"), "\x1b[2m│", "│")
+	if p := readClaudeScreen(solid).prompt; p == nil || !strings.HasPrefix(p.Title, "│ The review") {
+		t.Errorf("solid bar: %+v", p)
 	}
 }
 
