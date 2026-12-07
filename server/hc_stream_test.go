@@ -645,6 +645,62 @@ func TestHcStreamReattachesWhileDriving(t *testing.T) {
 	}
 }
 
+// A client that took the size over while a driving stream's attach was lost
+// keeps it: the stream attaches again at the terminal's size, sends no
+// resize, and tells its client it was taken over.
+func TestHcStreamReattachAfterATakeOver(t *testing.T) {
+	s := newHcSim(t)
+	s.m.retryWait = 100 * time.Millisecond
+	ts, err := s.m.Attach(ctx5s(t), "t2", Size{Cols: 50, Rows: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ts.Close()
+	go io.Copy(io.Discard, ts)
+	sizes := ts.(sizeReporter).Sizes()
+	first := hcAckSize(t, sizes)
+	s.lastAttach(t, 1)
+	ts.(sizeDriver).Drive(true)
+	if c := hcAckSize(t, sizes); !c.Driving {
+		t.Fatalf("drive %+v", c)
+	}
+	// The client takes every size it is told from here on.
+	told := make(chan sizeChange, 8)
+	go func() {
+		for c := range sizes {
+			close(c.sent)
+			told <- c
+		}
+	}()
+	s.closeAttachs("t2", "server_stop", nil)
+	other := &hcStream{m: s.m, pane: "t2", takenOver: make(chan struct{}, 1)}
+	s.m.takeDriver(other, Size{Cols: 80, Rows: 24})
+	b := s.lastAttach(t, 2)
+	if b.Cols != first.Size.Cols || b.Rows != first.Size.Rows {
+		t.Fatalf("attached again at %dx%d, want the terminal's %+v", b.Cols, b.Rows, first.Size)
+	}
+	for taken := false; !taken; {
+		select {
+		case c := <-told:
+			if c.Driving {
+				t.Fatalf("still drives %+v", c)
+			}
+			taken = c.Reason == driveTakenOver
+		case <-time.After(5 * time.Second):
+			t.Fatal("never told it was taken over")
+		}
+	}
+	time.Sleep(20 * time.Millisecond)
+	for _, f := range s.core.waitFrames(b.Channel, 0) {
+		if f.kind == hcKindResize {
+			t.Fatalf("resized the terminal after the take-over: %+v", f)
+		}
+	}
+	if !s.m.drives(other) {
+		t.Fatal("the client that took over no longer drives")
+	}
+}
+
 // The layout of a terminal that is not in the state has no key.
 func TestHcStreamLayoutKeyOfAGoneTerminal(t *testing.T) {
 	s := newHcSim(t)
@@ -775,6 +831,49 @@ func TestHcStreamSizeChangeWhileAttaching(t *testing.T) {
 // terminal at its size; a client that drives takes the size over from the
 // one that drove before, which then follows it and is not given back the
 // size it had.
+// While herdr-app keeps the layout, the last client to stop driving gives
+// the terminal back the size it had before the first one took it, not the
+// size of the client it took over from.
+func TestHcStreamDriveChainGivesBackTheFirstSize(t *testing.T) {
+	s := newHcSim(t)
+	s.appForeign(t)
+	attach := func(n int, size Size) (TermStream, <-chan sizeChange, hcSimAttach) {
+		ts, err := s.m.Attach(ctx5s(t), "t2", size)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { ts.Close() })
+		sizes := hcSizes(t, ts)
+		hcNextSize(t, sizes)
+		return ts, sizes, s.lastAttach(t, n)
+	}
+	a, aSizes, _ := attach(1, Size{Cols: 90, Rows: 20})
+	b, bSizes, bAttach := attach(2, Size{Cols: 70, Rows: 30})
+
+	a.(sizeDriver).Drive(true)
+	if c := hcNextSize(t, aSizes); !c.Driving {
+		t.Fatalf("a drives %+v", c)
+	}
+	s.setSize("t2", 90, 20)
+	hcNextSize(t, bSizes)
+	b.(sizeDriver).Drive(true)
+	if c := hcNextSize(t, bSizes); !c.Driving {
+		t.Fatalf("b drives %+v", c)
+	}
+	if c := hcNextSize(t, aSizes); c.Reason != driveTakenOver {
+		t.Fatalf("a taken over %+v", c)
+	}
+	n := len(s.core.waitFrames(bAttach.Channel, 1))
+	b.(sizeDriver).Drive(false)
+	if c := hcNextSize(t, bSizes); c.Size != (Size{80, 24}) || c.Driving {
+		t.Fatalf("b stops %+v", c)
+	}
+	frames := s.core.waitFrames(bAttach.Channel, n+1)
+	if c, r, _ := parseHcSize(frames[n].payload); frames[n].kind != hcKindResize || c != 80 || r != 24 {
+		t.Fatalf("given back %+v", frames[n])
+	}
+}
+
 func TestHcStreamDriveTakenOver(t *testing.T) {
 	s := newHcSim(t)
 	waitFor(t, func() bool { return s.m.state.ownLayout() })

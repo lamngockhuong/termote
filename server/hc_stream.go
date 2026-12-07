@@ -255,7 +255,18 @@ func (s *hcStream) run(pane, client Size) {
 			return
 		}
 		pane = hcSize(t)
-		ch, err := s.attachOnce(t, pane, client, want, resumed)
+		reason := ""
+		if want && !s.m.drives(s) {
+			// Another client took the size over while this attach was lost:
+			// attach at the terminal's size, and follow that client's.
+			want = false
+			reason = driveTakenOver
+			select {
+			case <-s.takenOver:
+			default:
+			}
+		}
+		ch, err := s.attachOnce(t, pane, client, want, resumed, reason)
 		if err != nil {
 			if hcErrorKind(err) == "not_found" {
 				return
@@ -288,8 +299,8 @@ func (s *hcStream) run(pane, client Size) {
 }
 
 // attachOnce attaches at the terminal's size, or the client's while it
-// drives, and tells the client the size.
-func (s *hcStream) attachOnce(t hcTerminal, pane, client Size, driving, resumed bool) (*hcChannel, error) {
+// drives, and tells the client the size (with reason, when one is given).
+func (s *hcStream) attachOnce(t hcTerminal, pane, client Size, driving, resumed bool, reason string) (*hcChannel, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), muxTimeout)
 	defer cancel()
 	go func() {
@@ -321,7 +332,7 @@ func (s *hcStream) attachOnce(t hcTerminal, pane, client Size, driving, resumed 
 	s.drive = driving
 	s.mu.Unlock()
 	s.setCh(ch, size)
-	if !s.announce(sizeChange{Size: size, Driving: driving}) {
+	if !s.announce(sizeChange{Size: size, Driving: driving, Reason: reason}) {
 		ch.close()
 		return nil, errHcLost
 	}
@@ -460,8 +471,7 @@ func (s *hcStream) follow(ch *hcChannel, pane, client *Size, want *bool) error {
 				case *client = <-s.clientSize:
 				default:
 				}
-				before = *pane
-				s.m.takeDriver(s)
+				before = s.m.takeDriver(s, *pane)
 				s.resize(ch, *client)
 				if !s.announce(sizeChange{Size: *client, Driving: true}) {
 					return nil
@@ -503,11 +513,18 @@ func (s *hcStream) ownSize(otherwise Size) Size {
 }
 
 // takeDriver makes s the stream that drives its terminal's size; the one
-// that drove it before is told it was taken over.
-func (m *hcMux) takeDriver(s *hcStream) {
+// that drove it before is told it was taken over. It returns the size to
+// give back when s stops: size, the terminal's now, unless another stream
+// drove it already, then the size from before the first of them.
+func (m *hcMux) takeDriver(s *hcStream, size Size) Size {
 	m.driveMu.Lock()
 	prev := m.drivers[s.pane]
 	m.drivers[s.pane] = s
+	if prev == nil {
+		m.driveBefore[s.pane] = size
+	} else {
+		size = m.driveBefore[s.pane]
+	}
 	m.driveMu.Unlock()
 	if prev != nil && prev != s {
 		select {
@@ -515,6 +532,14 @@ func (m *hcMux) takeDriver(s *hcStream) {
 		default:
 		}
 	}
+	return size
+}
+
+// drives says whether s is the stream that drives its terminal's size.
+func (m *hcMux) drives(s *hcStream) bool {
+	m.driveMu.Lock()
+	defer m.driveMu.Unlock()
+	return m.drivers[s.pane] == s
 }
 
 // dropDriver forgets s as the stream that drives its terminal's size, and
@@ -525,6 +550,7 @@ func (m *hcMux) dropDriver(s *hcStream) bool {
 	switch m.drivers[s.pane] {
 	case s:
 		delete(m.drivers, s.pane)
+		delete(m.driveBefore, s.pane)
 	case nil:
 	default:
 		return true
