@@ -173,14 +173,15 @@ func (m *hcMux) runNamed(ctx context.Context, p hcRunParams) (string, error) {
 	return t.Address, nil
 }
 
-// hcNameWait bounds how long a new tab's name waits for herdr-app to take
-// the tab into its document, the only place a tab is named.
+// hcNameWait bounds how long a new tab waits for herdr-app to take it into
+// its document (where a tab is named), while herdr-app is the layout source:
+// then a tab from the PWA is placed there by Termote (placeOnceAdopted).
 const hcNameWait = 15 * time.Second
 
 // NewTab starts a terminal in a new tab of groupID. Termote's own layout
 // names it on its terminal at once; herdr-app names a tab in its document,
-// which holds it only once herdr-app has taken it in: name is written then
-// (nameOnceAdopted).
+// which holds it only once herdr-app has taken it in: name is written then,
+// and a tab herdr-app does not take in is placed there (placeOnceAdopted).
 func (m *hcMux) NewTab(ctx context.Context, groupID, name string) (string, error) {
 	if name != "" && !validHcName(name) {
 		return "", inputError("invalid tab name")
@@ -189,13 +190,14 @@ func (m *hcMux) NewTab(ctx context.Context, groupID, name string) (string, error
 	if err != nil {
 		return "", err
 	}
-	tab, err := m.newNamedTab(ctx, g, name, m.folderFor(g))
+	tab, err := m.newNamedTab(ctx, g, name, m.folderFor(g), true)
 	return tab.TabID, err
 }
 
 // newNamedTab starts a terminal in a new tab of g in dir, named name (""
-// for none) as NewTab says.
-func (m *hcMux) newNamedTab(ctx context.Context, g Group, name, dir string) (taskTab, error) {
+// for none) as NewTab says; place: a tab herdr-app does not take in is
+// placed in its document (NewTab's only).
+func (m *hcMux) newNamedTab(ctx context.Context, g Group, name, dir string, place bool) (taskTab, error) {
 	tab := newHcID("tb")
 	p := hcRunParams{Space: g.ID, Tab: tab, Cwd: dir}
 	own := m.state.ownLayout()
@@ -207,34 +209,84 @@ func (m *hcMux) newNamedTab(ctx context.Context, g Group, name, dir string) (tas
 	if err != nil {
 		return taskTab{}, err
 	}
-	if name != "" && !own {
-		go m.nameOnceAdopted(tab, name)
+	place = place && m.state.mode() == hcModeApp
+	if !own && (name != "" || place) {
+		go m.placeOnceAdopted(g.ID, tab, addr, name, place)
 	}
 	return taskTab{TabID: tab, PaneID: addr, Target: addr}, nil
 }
 
-// nameOnceAdopted names tab when herdr-app's document first holds it, giving
-// up after nameWait (herdr-app is not running, or never takes it in).
-func (m *hcMux) nameOnceAdopted(tab, name string) {
-	ctx, cancel := context.WithTimeout(m.ctx, m.nameWait)
+// placeOnceAdopted names tab when herdr-app's document first holds it. When
+// it does not within nameWait, it gives up, or with place, as long as
+// herdr-app wrote nothing meanwhile (it is likely not running), the layout
+// source is still herdr-app and the terminal addr still runs labelled for
+// space and tab, writes the tab herdr-app would write for it last in space
+// (placeTabInDoc). Every failure is logged only.
+func (m *hcMux) placeOnceAdopted(space, tab, addr, name string, place bool) {
+	from := m.state.docVersion(hcAppDoc)
+	wait, cancel := context.WithTimeout(m.ctx, m.nameWait)
 	defer cancel()
 	for {
 		changed := m.changes()
 		if m.state.docHasTab(tab) {
-			if err := m.RenameTab(ctx, tab, name, ""); err != nil && m.ctx.Err() == nil {
+			if name == "" {
+				return
+			}
+			if err := m.RenameTab(wait, tab, name, ""); err != nil && m.ctx.Err() == nil {
 				log.Printf("hc: naming new tab %s: %v", tab, err)
 			}
 			return
 		}
 		select {
 		case <-changed:
-		case <-ctx.Done():
-			if m.ctx.Err() == nil {
-				log.Printf("hc: new tab %s not in herdr-app's layout after %v; not named", tab, m.nameWait)
-			}
-			return
+			continue
+		case <-wait.Done():
 		}
+		break
 	}
+	if m.ctx.Err() != nil {
+		return
+	}
+	if !place {
+		log.Printf("hc: new tab %s not in herdr-app's layout after %v; not named", tab, m.nameWait)
+		return
+	}
+	// The wait is over: what follows has a time of its own.
+	ctx, cancel := context.WithTimeout(m.ctx, muxTimeout)
+	defer cancel()
+	if err := m.placeTab(ctx, space, tab, addr, name, from); err != nil && m.ctx.Err() == nil {
+		log.Printf("hc: placing new tab %s: %v", tab, err)
+	}
+}
+
+// placeTab writes the tab of terminal addr into herdr-app's document read
+// at version from, when herdr-app is still the layout source and the
+// terminal still runs labelled for space and tab.
+func (m *hcMux) placeTab(ctx context.Context, space, tab, addr, name string, from uint64) error {
+	switch {
+	case m.state.mode() != hcModeApp:
+		return errHcSourceChanged
+	case m.state.docVersion(hcAppDoc) != from:
+		return errHcAppWrote
+	}
+	conn, err := m.conn(ctx)
+	if err != nil {
+		return err
+	}
+	var t hcTerminal
+	if err := conn.call(ctx, hcGetParams{addr}, &t); err != nil {
+		return hcError(err)
+	}
+	if t.State != "live" || t.Labels[hcLabelSpace] != space || t.Labels[hcLabelTab] != tab {
+		return errTabChanged
+	}
+	err = m.editDocAt(ctx, func(doc map[string]any, version uint64) error {
+		return placeTabInDoc(doc, version, from, space, tab, addr, name)
+	})
+	if err == nil {
+		log.Printf("hc: new tab %s placed in herdr-app's layout", tab)
+	}
+	return err
 }
 
 // NewGroup starts a terminal in a new space, in cwd. herdr-app names it after

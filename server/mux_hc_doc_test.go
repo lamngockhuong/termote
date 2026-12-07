@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -628,17 +629,198 @@ func TestHcNewTaskTabNamedOnceAdopted(t *testing.T) {
 	}
 }
 
-// herdr-app never takes the tab in: the wait ends, nothing is written.
-func TestHcNewTabNameGivesUp(t *testing.T) {
+// herdr-app never takes a task's tab in: the wait ends, nothing is written
+// (only a tab from the PWA is placed).
+func TestHcNewTaskTabNameGivesUp(t *testing.T) {
 	s := newHcSim(t)
 	d := s.withDoc(t)
 	s.m.nameWait = 50 * time.Millisecond
-	if _, err := s.m.NewTab(ctx5s(t), "sp1", "test"); err != nil {
+	if _, err := s.m.NewTaskTab(ctx5s(t), "sp1", "test", "/w"); err != nil {
 		t.Fatal(err)
 	}
 	time.Sleep(150 * time.Millisecond)
 	if d.setCount() != 0 {
 		t.Errorf("written: %d", d.setCount())
+	}
+}
+
+// hcSimDocTab is tab id of space in the sim's document now, nil when none.
+func hcSimDocTab(t *testing.T, d *hcSimDoc, space, id string) map[string]any {
+	t.Helper()
+	return hcDocFind(hcDocList(hcDocFind(hcDocList(d.doc(t), "spaces"), space), "tabs"), id)
+}
+
+// herdr-app (not running) never takes a tab from the PWA in: once the wait
+// is over, Termote writes the tab herdr-app would write for its terminal,
+// last in its space, named; a tab without a name too.
+func TestHcPlaceNewTab(t *testing.T) {
+	s := newHcSim(t)
+	d := s.withDoc(t)
+	s.m.nameWait = 50 * time.Millisecond
+	ctx := ctx5s(t)
+	tab, err := s.m.NewTab(ctx, "sp1", "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, func() bool { return hcSimDocTab(t, d, "sp1", tab) != nil })
+	sp1 := hcDocFind(hcDocList(d.doc(t), "spaces"), "sp1")
+	tabs := hcDocList(sp1, "tabs")
+	if hcDocID(tabs[len(tabs)-1]) != tab {
+		t.Errorf("not last: %s", hcSimIDs(tabs))
+	}
+	var term string
+	snap, _ := s.m.Snapshot(ctx)
+	for _, g := range snap.Groups {
+		for _, tb := range g.Tabs {
+			if tb.ID == tab {
+				term = tb.Panes[0].ID
+			}
+		}
+	}
+	// The same JSON as herdr-app's Tab::new for that terminal (adopt_layout,
+	// a5b0c75): id, name, a row of one block whose id is adopt:p:<terminal>.
+	want := `{"id":"` + tab + `","name":"test","root":{"children":[{"content":{"terminal":"` + term +
+		`"},"id":"adopt:p:` + term + `","type":"block"}],"id":"` + tab + `","type":"row"}}`
+	if got := string(mustJSON(hcSimDocTab(t, d, "sp1", tab))); got != want {
+		t.Errorf("tab\n got %s\nwant %s", got, want)
+	}
+	// The snapshot follows it: named, in herdr-app's order, and it moves.
+	waitFor(t, func() bool { return s.m.state.docHasTab(tab) })
+	if _, err := s.m.MoveTab(ctx, tab, 0); err != nil {
+		t.Errorf("move the placed tab: %v", err)
+	}
+	// No name: placed unnamed.
+	tab2, err := s.m.NewTab(ctx, "sp2", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, func() bool { return hcSimDocTab(t, d, "sp2", tab2) != nil })
+	if n := hcSimDocTab(t, d, "sp2", tab2)["name"]; n != "" {
+		t.Errorf("name %v", n)
+	}
+}
+
+// Nothing is placed when herdr-app wrote its document during the wait, the
+// space is not in it, its tabs are not shaped as herdr-app writes them, the
+// layout source changed, or the terminal moved.
+func TestHcPlaceNewTabRefused(t *testing.T) {
+	for name, during := range map[string]func(s *hcSim, d *hcSimDoc){
+		"herdr-app wrote": func(s *hcSim, d *hcSimDoc) {
+			d.mu.Lock()
+			d.version++
+			v := d.version
+			d.mu.Unlock()
+			s.emit("", "doc", map[string]any{"name": hcAppDoc, "version": v})
+			waitFor(s.t, func() bool { return s.m.state.docVersion(hcAppDoc) == v })
+		},
+		"written at the write": func(s *hcSim, d *hcSimDoc) {
+			d.mu.Lock()
+			d.conflicts = 1
+			d.mu.Unlock()
+		},
+		"odd shape": func(s *hcSim, d *hcSimDoc) {
+			d.mu.Lock()
+			// A node type herdr-app does not write: the document still parses.
+			d.value = json.RawMessage(strings.Replace(string(d.value), `"id":"rx","type":"row"`, `"id":"rx","type":"grid"`, 1))
+			d.mu.Unlock()
+		},
+		"terminal moved": func(s *hcSim, d *hcSimDoc) {
+			s.mu.Lock()
+			s.terms["t"+strconv.Itoa(s.next)]["labels"] = map[string]string{hcLabelSpace: "sp2", hcLabelTab: "tb3"}
+			s.mu.Unlock()
+		},
+		"source changed": func(s *hcSim, d *hcSimDoc) {
+			d.mu.Lock()
+			d.own = json.RawMessage(`{"schema":1,"seeded":true,"groups":[]}`)
+			d.mu.Unlock()
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := newHcSim(t)
+			d := s.withDoc(t)
+			s.m.nameWait = 100 * time.Millisecond
+			if _, err := s.m.NewTab(ctx5s(t), "sp1", "test"); err != nil {
+				t.Fatal(err)
+			}
+			during(s, d)
+			time.Sleep(300 * time.Millisecond)
+			if d.setCount() != 0 && name != "written at the write" {
+				t.Errorf("written: %d", d.setCount())
+			}
+			if name == "written at the write" && d.setCount() != 1 {
+				t.Errorf("%d writes", d.setCount())
+			}
+			for _, sp := range hcDocList(d.doc(t), "spaces") {
+				so, _ := sp.(map[string]any)
+				for _, tb := range hcDocList(so, "tabs") {
+					if strings.Contains(string(mustJSON(tb)), "adopt:p:") {
+						t.Errorf("placed: %v", tb)
+					}
+				}
+			}
+		})
+	}
+	// A space herdr-app's document does not hold.
+	s := newHcSim(t)
+	d := s.withDoc(t)
+	s.m.nameWait = 50 * time.Millisecond
+	s.mu.Lock()
+	s.terms["t9"] = map[string]any{"address": "t9", "labels": map[string]string{hcLabelSpace: "spL", hcLabelTab: "tbM"},
+		"state": "live", "cols": 80, "rows": 24, "cwd": "/w", "created_ms": 80}
+	rec := s.recLocked("t9")
+	s.mu.Unlock()
+	s.emit("t9", "created", rec)
+	waitFor(t, func() bool { _, ok := s.m.state.terminal("t9"); return ok })
+	if _, err := s.m.NewTab(ctx5s(t), "spL", "x"); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(200 * time.Millisecond)
+	if d.setCount() != 0 {
+		t.Errorf("a space created: %d writes", d.setCount())
+	}
+}
+
+// The pane id herdr-app would give: adopt:p:<terminal>, numbered past any
+// id the document already holds.
+func TestHcAdoptionID(t *testing.T) {
+	var doc map[string]any
+	json.Unmarshal([]byte(`{"spaces":[{"id":"adopt:p:t9:2","tabs":[{"id":"x","root":{"id":"adopt:p:t9","type":"row",
+		"children":[{"id":"adopt:p:t9:1","type":"block","content":{"terminal":"t1"}}],
+		"floating":[{"id":"adopt:p:t9:3","content":{"terminal":"t2"}}]}}]}]}`), &doc)
+	if got := hcAdoptionID(doc, "p", "t9"); got != "adopt:p:t9:4" {
+		t.Errorf("id %s", got)
+	}
+	if got := hcAdoptionID(doc, "p", "t8"); got != "adopt:p:t8" {
+		t.Errorf("id %s", got)
+	}
+	// A terminal already in a tab is not added again; a tab already there is
+	// only named.
+	if err := placeTabInDoc(doc, 1, 1, "adopt:p:t9:2", "y", "t2", "n"); err != errHcDocSame {
+		t.Errorf("terminal held: %v", err)
+	}
+	if err := placeTabInDoc(doc, 1, 1, "adopt:p:t9:2", "x", "t5", "n"); err != nil || hcDocFind(hcDocList(hcDocFind(hcDocList(doc, "spaces"), "adopt:p:t9:2"), "tabs"), "x")["name"] != "n" {
+		t.Errorf("tab there: %v", err)
+	}
+	if err := placeTabInDoc(doc, 2, 1, "adopt:p:t9:2", "z", "t5", ""); err != errHcAppWrote {
+		t.Errorf("version moved: %v", err)
+	}
+}
+
+// With Termote's own layout, a new tab is named at once and herdr-app's
+// document is never written.
+func TestHcPlaceNeverWithOwnLayout(t *testing.T) {
+	s := newHcSim(t)
+	d := s.withDocs(t)
+	v := d.put(string(hcAppDoc), `{"spaces":[{"id":"sp1","name":"","folder":"/w","tabs":[]}]}`)
+	s.emit("", "doc", map[string]any{"name": hcAppDoc, "version": v})
+	waitFor(t, func() bool { return s.m.state.hasDoc() })
+	s.m.nameWait = 50 * time.Millisecond
+	if _, err := s.m.NewTab(ctx5s(t), "sp1", "x"); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(150 * time.Millisecond)
+	if d.setCount(string(hcAppDoc)) != 0 {
+		t.Error("herdr-app's document written")
 	}
 }
 

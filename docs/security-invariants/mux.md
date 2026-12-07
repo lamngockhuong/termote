@@ -180,7 +180,17 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     `herdr-app`). A `conflict` (another client wrote in between) reads and changes again, at most 3
     times, then 503 `layout_busy`; an edit that changes nothing (the same name, a move to the place
     it holds) writes nothing. A list with an empty or repeated id is not moved (409 `no_layout`).
-    The core's own text is only logged.
+    The core's own text is only logged. One more change, with herdr-app as the layout source only: a
+    tab a full client opened from the PWA (`NewTab`; never a task's or an agent's tab, `NewTaskTab`)
+    that herdr-app has not taken in after `nameWait` (15 s) is appended last to its space, in the
+    shape herdr-app's own adoption writes (`hcDocNewTab`: a row of one block, the pane id
+    `adopt:p:<terminal>` numbered past every id the document holds, every value Termote's), only
+    when `herdr-app`'s version did not move during the wait nor before the write (a running
+    herdr-app would lose what it had not sent yet), the source is still herdr-app, the terminal is
+    still live with the same `herdr.space`/`herdr.tab`, the space is already in the document
+    (never one added) and every tab of that space is shaped as herdr-app writes one
+    (`hcDocShapeOK`); a terminal the document already shows is not added again. Every refusal is
+    logged only.
     `termote-layout` (`server/mux_hc_layout.go`, the same write loop, `writeDoc`) holds the layout
     source setting and Termote's own layout. Its `source` says who keeps the layout, for every
     client of the core: absent (or `termote`) Termote, the default, `herdr-app` herdr-app's
