@@ -668,6 +668,34 @@ describe('SettingsModal', () => {
       expect(screen.getByRole('alert')).toBeInTheDocument()
     })
 
+    it('says the write failed when the server cannot be reached', async () => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(
+          onRoute((init) =>
+            init?.method === 'PUT'
+              ? Promise.reject(new TypeError('offline'))
+              : answer(state()),
+          ),
+        ),
+      )
+      renderModal({ hcLayoutSource: true })
+      const radios = await screen.findByRole('radiogroup', { name: group })
+      fireEvent.click(within(radios).getByRole('radio', { name: 'herdr-app' }))
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'The server could not finish this',
+      )
+    })
+
+    it('hides it when the source cannot be read', async () => {
+      const fetchMock = vi.fn(onRoute(() => answer({ error: 'x' }, 500)))
+      vi.stubGlobal('fetch', fetchMock)
+      renderModal({ hcLayoutSource: true })
+      await waitFor(() => expect(fetchMock).toHaveBeenCalled())
+      await act(async () => {})
+      expect(screen.queryByRole('radiogroup', { name: group })).toBeNull()
+    })
+
     it('hides it on a view-only device or another backend', async () => {
       const fetchMock = vi.fn(
         onRoute(() =>

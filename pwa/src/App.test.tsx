@@ -883,7 +883,11 @@ vi.mock('./components/settings-modal', () => ({
     shortcuts,
     tasks,
     userTasks,
+    hcLayoutSource,
+    onHcLayoutSourceChange,
   }: {
+    hcLayoutSource?: boolean
+    onHcLayoutSourceChange?: () => void
     tasks?: boolean
     userTasks?: boolean
     shortcuts?: unknown[]
@@ -915,8 +919,12 @@ vi.mock('./components/settings-modal', () => ({
         data-shortcuts={String(!!shortcuts)}
         data-tasks={String(tasks)}
         data-user-tasks={String(userTasks)}
+        data-hc-layout-source={String(!!hcLayoutSource)}
       >
         <button onClick={onClose}>CloseSettings</button>
+        {onHcLayoutSourceChange && (
+          <button onClick={onHcLayoutSourceChange}>ChangeLayoutSource</button>
+        )}
         {updates && (
           <button onClick={() => updates.onReload()}>ReloadUpdate</button>
         )}
@@ -1944,6 +1952,25 @@ describe('App', () => {
       'data-paste-label',
       'Session buffer',
     )
+  })
+
+  it('offers the hc layout source and reads the tabs again once it changed', async () => {
+    const base = mockUseLocalSessions()
+    const value = {
+      ...base,
+      refreshSessions: vi.fn(),
+      mux: { backend: 'hc', caps: { clientSideSelect: true, copyMode: false } },
+    }
+    mockUseLocalSessions.mockReturnValue(value)
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Settings' }))
+    expect(screen.getByTestId('settings-modal')).toHaveAttribute(
+      'data-hc-layout-source',
+      'true',
+    )
+    value.refreshSessions.mockClear()
+    fireEvent.click(screen.getByRole('button', { name: 'ChangeLayoutSource' }))
+    expect(value.refreshSessions).toHaveBeenCalledOnce()
   })
 
   it('closes settings modal', async () => {
