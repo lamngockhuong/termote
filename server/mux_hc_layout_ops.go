@@ -122,12 +122,16 @@ func (m *hcMux) editOwnTab(ctx context.Context, pane string, edit func(t *hcLayo
 }
 
 // splitOwn starts a shell in pane t's tab and splits t's pane for it, right
-// of it or under it, ending a zoom. A lone tab (a space but no herdr.tab)
+// of it or under it, ending a zoom; errNoRoom, before any shell, when the
+// pane is too small to halve. A lone tab (a space but no herdr.tab)
 // first gets a herdr.tab of its own (adoptLoneTab), so the new terminal can
 // name it. When the shell runs but the layout cannot be written, the new
 // pane still shows, right of the tab's (the layout is brought in line with
 // the terminals), and the error is returned: the shell is not closed.
 func (m *hcMux) splitOwn(ctx context.Context, t hcTerminal, dir SplitDir, cwd string) (string, error) {
+	if !hcRoomToSplit(m.state.input().own, t.Address, dir) {
+		return "", errNoRoom
+	}
 	space, tab := t.Labels[hcLabelSpace], t.Labels[hcLabelTab]
 	group, tabName := m.hcOwnNames(space, hcTabOf(&t))
 	if tab == "" {

@@ -290,6 +290,32 @@ func TestHcOwnNewTerminalsNamed(t *testing.T) {
 	}
 }
 
+// Splitting a pane too small to halve is refused before any shell starts.
+func TestHcOwnSplitNoRoom(t *testing.T) {
+	s := newHcSim(t)
+	s.withDocs(t)
+	ctx := ctx5s(t)
+	pane := "t2"
+	for range 10 {
+		added, err := s.m.SplitPane(ctx, pane, SplitDown, "")
+		if errors.Is(err, errNoRoom) {
+			runs := len(s.core.callsOf("terminal.run"))
+			if _, err := s.m.SplitPane(ctx, pane, SplitDown, ""); !errors.Is(err, errNoRoom) {
+				t.Fatalf("again: %v", err)
+			}
+			if n := len(s.core.callsOf("terminal.run")); n != runs {
+				t.Fatalf("%d shells started for a refused split", n-runs)
+			}
+			return
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		pane = added
+	}
+	t.Fatal("ten splits down, never out of room")
+}
+
 // A lone tab (a space but no herdr.tab) gets a herdr.tab of its own on its
 // first split, keeping its place among the space's tabs.
 func TestHcOwnLoneTabSplit(t *testing.T) {

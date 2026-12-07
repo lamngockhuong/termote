@@ -175,6 +175,40 @@ func TestHcLayoutRects(t *testing.T) {
 	}
 }
 
+// A split needs two cells across the pane, and a resize that would leave a
+// pane without a cell is refused: every pane keeps a place in the view.
+func TestHcLayoutNoRoom(t *testing.T) {
+	leaf := func(p string) *hcLayoutNode { return &hcLayoutNode{Pane: p} }
+	// 50 rows: t1 45, then 5 rows for t4 above t2|t3 (1 row) and t5/t6
+	// (2 rows, one each).
+	low := &hcLayoutNode{Split: "down", Ratio: 0.5, A: leaf("t5"), B: leaf("t6")}
+	mid := &hcLayoutNode{Split: "down", Ratio: 0.65, A: leaf("t4"), B: low}
+	root := &hcLayoutNode{Split: "down", Ratio: hcMaxRatio, A: leaf("t1"), B: mid}
+	l := &hcLayout{Groups: []hcLayoutGroup{{ID: "s", Tabs: []hcLayoutTab{{ID: "t", Root: root}}}}}
+	r := hcLayoutRects(root)
+	if r["t5"].Rows != 1 || r["t5"].Cols != hcFrameCols || !hcAllPlaced(root) {
+		t.Fatalf("t5 %+v, want 1 row; placed %v", r["t5"], hcAllPlaced(root))
+	}
+	if hcRoomToSplit(l, "t5", SplitDown) {
+		t.Error("a one-row pane split down")
+	}
+	if !hcRoomToSplit(l, "t5", SplitRight) || !hcRoomToSplit(l, "t1", SplitDown) {
+		t.Error("room refused")
+	}
+	if !hcRoomToSplit(l, "t9", SplitDown) {
+		t.Error("a pane the layout does not place refused")
+	}
+	// A step down for t4 (0.65 to 0.7) would leave t5/t6 one row: refused,
+	// the ratio unchanged.
+	if err := hcResizeLeaf(root, "t4", ResizeDown, 5); err != errNoRoom || mid.Ratio != 0.65 {
+		t.Fatalf("resize hiding a pane: %v, ratio %v", err, mid.Ratio)
+	}
+	// With room, a resize goes through.
+	if err := hcResizeLeaf(root, "t4", ResizeUp, 5); err != nil || mid.Ratio != 0.6 {
+		t.Fatalf("resize with room: %v, ratio %v", err, mid.Ratio)
+	}
+}
+
 func TestHcNameOf(t *testing.T) {
 	terms := layoutTerms(
 		layoutTerm("t1", "sp1", "tb1", 1, map[string]string{hcLabelGroupName: "old"}),

@@ -299,11 +299,13 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     offered and zoom, swap, resize and a pane's name answer `unsupported`. While Termote keeps its
     own (`ownLayout`, `server/mux_hc_layout_ops.go`) zoom, swap and resize edit `termote-layout`
     (`editOwnTab`: the tree's ratios move by 0.05 per 5 cells, never read back from a terminal's
-    size; a step past the limit writes nothing), a split runs the shell then inserts its leaf next
+    size; a step past the limit writes nothing; one that would leave a pane no cell of the
+    nominal frame is refused, 409 `no_room`), a split runs the shell (refused first, 409 `no_room`,
+    when the pane has fewer than two cells across) then inserts its leaf next
     to the pane (a lone tab first gets a fresh `herdr.tab`, its place kept, before its terminal is
     labelled), a close ends its tab's zoom, and tab and group moves reorder the document. Names
     (pane, tab, group) are `termote.*` labels written on every terminal they name, after a fresh
-    `doc.get` of herdr-app's document finds it still absent (else 409 `no_layout`); a new tab,
+    `doc.get` of herdr-app's document finds it still absent (else 409 `app_layout`); a new tab,
     task tab, group or split pane carries the names it joins in its `terminal.run` labels. The
     PWA's layout view of a full desktop client drives each pane to the cells of its box there;
     used again after another device took it over, it takes it back.

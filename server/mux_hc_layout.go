@@ -337,6 +337,30 @@ func hcLayoutRects(root *hcLayoutNode) map[string]PaneLayout {
 	return rects
 }
 
+// hcAllPlaced says whether every pane of the tree gets a rect on the
+// nominal frame (hcLayoutRects).
+func hcAllPlaced(root *hcLayoutNode) bool {
+	return len(hcLayoutRects(root)) == len(hcLayoutLeaves(root))
+}
+
+// hcRoomToSplit says whether pane's rect in l has the two cells a split in
+// dir needs, so both halves get one; true for a pane l does not place (a
+// lone tab's: its tree starts with the split).
+func hcRoomToSplit(l *hcLayout, pane string, dir SplitDir) bool {
+	_, t := hcLayoutFind(l, pane)
+	if t == nil {
+		return true
+	}
+	r, ok := hcLayoutRects(t.Root)[pane]
+	if !ok {
+		return true
+	}
+	if dir == SplitDown {
+		return r.Rows >= 2
+	}
+	return r.Cols >= 2
+}
+
 // hcLayoutTabLayout is a tab's TabLayout on the nominal frame, its panes in
 // leaf order.
 func hcLayoutTabLayout(t hcLayoutTab) *TabLayout {
@@ -506,7 +530,13 @@ func hcResizeLeaf(root *hcLayoutNode, pane string, dir ResizeDir, amount int) er
 	if next == nearest.Ratio {
 		return errHcDocSame
 	}
+	prev := nearest.Ratio
 	nearest.Ratio = next
+	if !hcAllPlaced(root) {
+		// A pane on the shrinking side would get no cell
+		nearest.Ratio = prev
+		return errNoRoom
+	}
 	return nil
 }
 
