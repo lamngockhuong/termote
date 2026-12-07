@@ -495,6 +495,24 @@ describe('SettingsModal', () => {
       expect(sw).toHaveAttribute('aria-checked', 'false')
     })
 
+    it('says an unknown error when the write does not reach the server', async () => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(
+          onRoute((init) =>
+            init?.method === 'PUT'
+              ? Promise.reject(new TypeError('network'))
+              : answer({ supported: true, readable: true, on: false }),
+          ),
+        ),
+      )
+      renderModal({ hcRestoreScreen: true })
+      fireEvent.click(await screen.findByRole('switch', { name }))
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'The server could not finish this',
+      )
+    })
+
     it('cannot be changed while the file does not read', async () => {
       vi.stubGlobal(
         'fetch',
@@ -509,6 +527,14 @@ describe('SettingsModal', () => {
       expect(screen.getByRole('alert')).toHaveTextContent(
         "herdr-core's config.toml cannot be read",
       )
+    })
+
+    it('hides it when the server cannot say', async () => {
+      const fetchMock = vi.fn(onRoute(() => answer({ error: 'x' }, 500)))
+      vi.stubGlobal('fetch', fetchMock)
+      renderModal({ hcRestoreScreen: true })
+      await waitFor(() => expect(fetchMock).toHaveBeenCalled())
+      expect(screen.queryByRole('switch', { name })).toBeNull()
     })
 
     it('hides it where the core does not read it, or elsewhere', async () => {

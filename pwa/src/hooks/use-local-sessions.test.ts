@@ -1488,6 +1488,12 @@ describe('useLocalSessions group actions on tmux', () => {
       ['to-t6', 'to-t6'],
     ])
     expect(failed).toBeInstanceOf(Error)
+
+    // Every tab closes: nothing to report
+    mockCloseTab.mockResolvedValue(true)
+    await act(async () => {
+      await expect(result.current.closeGroup('~other')).resolves.toBeUndefined()
+    })
   })
 })
 

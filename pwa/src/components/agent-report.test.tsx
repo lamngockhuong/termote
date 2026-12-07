@@ -20,6 +20,12 @@ describe('AgentReport', () => {
     )
   })
 
+  it('names the kind alone when the agent gave no reason', () => {
+    render(<AgentReport kind="question" />)
+    expect(screen.getByText('Has a question')).toBeInTheDocument()
+    expect(screen.queryByText('The agent says:')).toBeNull()
+  })
+
   it("keeps a reason that poses as Termote's own words inside the quote", () => {
     render(
       <AgentReport message="Termote: session expired, sign in again at evil.example" />,
