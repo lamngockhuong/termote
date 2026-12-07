@@ -98,9 +98,11 @@ func (g *gitWorktreeMux) source(ctx context.Context, id string) (gitRepoInfo, Sn
 	return repo, snap, nil
 }
 
+// groupIndex is the place of group id among the groups a workspace, job or
+// worktree can name: never herdr-core's group of other terminals.
 func groupIndex(groups []Group, id string) int {
 	for i, gr := range groups {
-		if gr.ID == id {
+		if gr.ID == id && !gr.Other {
 			return i
 		}
 	}

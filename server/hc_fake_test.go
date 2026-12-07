@@ -397,3 +397,23 @@ func (d *fakeHcDocs) install(core *fakeHcCore) {
 		f.reply(id, map[string]any{"version": doc.version})
 	})
 }
+
+// hcHerdrOnly is snap without the terminals that have no space (the group
+// of other terminals, the tabs of helpers): what herdr-app shows.
+func hcHerdrOnly(snap Snapshot) Snapshot {
+	out := Snapshot{Groups: []Group{}}
+	for _, g := range snap.Groups {
+		if g.Other {
+			continue
+		}
+		tabs := []Tab{}
+		for _, t := range g.Tabs {
+			if !t.Unlabeled {
+				tabs = append(tabs, t)
+			}
+		}
+		g.Tabs = tabs
+		out.Groups = append(out.Groups, g)
+	}
+	return out
+}

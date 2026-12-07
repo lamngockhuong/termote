@@ -4917,6 +4917,7 @@ describe('App groups and panes', () => {
       renamePane?: boolean
       role?: 'view'
       paneId?: string
+      unlabeled?: boolean
     } = {},
   ) {
     mockMux(backend, over.role)
@@ -4937,6 +4938,7 @@ describe('App groups and panes', () => {
       activeSession: {
         ...base.activeSession,
         paneId: over.paneId ?? base.activeSession.paneId,
+        ...(over.unlabeled && { unlabeled: true }),
       },
       mux: {
         ...base.mux,
@@ -5038,6 +5040,16 @@ describe('App groups and panes', () => {
       'Split down',
       'Close pane',
     ])
+  })
+
+  it("a terminal without herdr's labels (herdr-core) is only named, in any layout", async () => {
+    const a = await mockLayout('herdr', { unlabeled: true })
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Pane' }))
+    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual([
+      'Rename pane',
+    ])
+    expect(a.splitPane).not.toHaveBeenCalled()
   })
 
   it('no Pane menu without either cap, nor for a view-only device', async () => {

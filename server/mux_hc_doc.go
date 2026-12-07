@@ -253,6 +253,9 @@ func (m *hcMux) RenameTab(ctx context.Context, tabID, name, key string) error {
 	if !validHcName(name) {
 		return inputError("invalid tab name")
 	}
+	if addr, ok := hcAloneTabPane(tabID); ok {
+		return m.nameUnlabeled(ctx, addr, hcLabelTabName, name)
+	}
 	if m.state.ownLayout() {
 		return m.renameOwnTab(ctx, tabID, name)
 	}
@@ -271,6 +274,9 @@ func (m *hcMux) RenameGroup(ctx context.Context, groupID, name string) error {
 	if !validHcName(name) {
 		return errInvalidGroupName
 	}
+	if groupID == hcOtherGroup {
+		return errUnsupported
+	}
 	if m.state.ownLayout() {
 		return m.renameOwnGroup(ctx, groupID, name)
 	}
@@ -281,6 +287,30 @@ func (m *hcMux) RenameGroup(ctx context.Context, groupID, name string) error {
 		}
 		return setHcDocName(space, name)
 	})
+}
+
+// hcMovableTabs are the ids of the tabs of a group a move reorders, all but
+// those of terminals without a space (shown after the tab of the terminal
+// that started them), and index, a place among all of them once tabID is
+// moved there, as a place among those.
+func hcMovableTabs(all []Tab, tabID string, index int) ([]string, int) {
+	var shown []string
+	rank := 0
+	at := 0 // place in all, tabID left out
+	for _, t := range all {
+		if t.ID == tabID {
+			shown = append(shown, t.ID)
+			continue
+		}
+		if !t.Unlabeled {
+			shown = append(shown, t.ID)
+			if at < index {
+				rank++
+			}
+		}
+		at++
+	}
+	return shown, rank
 }
 
 // hcMoved is ids with the one at from moved to index.
@@ -331,24 +361,26 @@ func moveInHcDoc(list []any, shown []string, id string, index int, unknown error
 // show and checks the index; the order moved is the document's as read for
 // the write, so a move herdr-app made meanwhile is kept. The id never changes.
 func (m *hcMux) MoveTab(ctx context.Context, tabID string, index int) (string, error) {
+	if _, ok := hcAloneTabPane(tabID); ok {
+		return "", errUnsupported
+	}
 	snap, err := m.snapshot(ctx, false)
 	if err != nil {
 		return "", err
 	}
-	var shown []string
+	var all []Tab
 	for _, g := range snap.Groups {
 		if slices.ContainsFunc(g.Tabs, func(t Tab) bool { return t.ID == tabID }) {
-			for _, t := range g.Tabs {
-				shown = append(shown, t.ID)
-			}
+			all = g.Tabs
 		}
 	}
 	switch {
-	case len(shown) == 0:
+	case len(all) == 0:
 		return "", errUnknownTab
-	case index >= len(shown):
+	case index >= len(all):
 		return "", errInvalidIndex
 	}
+	shown, index := hcMovableTabs(all, tabID, index)
 	if m.state.ownLayout() {
 		if err := m.moveOwnTab(ctx, tabID, shown, index); err != nil {
 			return "", err
@@ -384,9 +416,15 @@ func (m *hcMux) MoveGroup(ctx context.Context, groupID string, index int) error 
 		return err
 	}
 	snap = m.nester.nest(snap, false)
+	if groupID == hcOtherGroup {
+		return errUnsupported
+	}
 	shown := make([]string, 0, len(snap.Groups))
 	found := false
 	for _, g := range snap.Groups {
+		if g.Other {
+			continue // always last, and never moved
+		}
 		if g.ID == groupID {
 			found = true
 			if g.Worktree != nil && g.Worktree.Linked {

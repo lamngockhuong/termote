@@ -137,6 +137,9 @@ export interface Session {
   commands?: string[]
   // The panes' places on the desktop (Herdr).
   layout?: TabLayout
+  // One terminal without herdr's labels (herdr-core): named and closed,
+  // never split, arranged or moved.
+  unlabeled?: boolean
 }
 
 export interface SessionGroup {
@@ -149,6 +152,9 @@ export interface SessionGroup {
   // worktree's repository checkout (parent), when open.
   worktree?: { linked: boolean; branch?: string; parent?: string }
   meta?: MetaToken[]
+  // herdr-core's other terminals: no new tab, rename, move or worktree;
+  // closing it closes its tabs one by one.
+  other?: boolean
 }
 
 // A tab's icon while the user picked none and it runs no agent

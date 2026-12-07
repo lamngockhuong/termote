@@ -74,14 +74,28 @@ func (m *hcMux) requirePane(ctx context.Context, id string) (hcTerminal, error) 
 		return hcTerminal{}, hcError(err)
 	}
 	t, ok := m.state.terminal(id)
-	if !ok || !hcShown(&t) {
+	if !ok || !(hcShown(&t) || hcUnlabeled(&t)) {
 		return hcTerminal{}, errUnknownPane
 	}
 	return t, nil
 }
 
-// group finds a group of the current snapshot.
+// requireArrangeable is requirePane for a split, zoom, swap or resize: a
+// terminal without a space shows alone in its tab, and stays so.
+func (m *hcMux) requireArrangeable(ctx context.Context, id string) (hcTerminal, error) {
+	t, err := m.requirePane(ctx, id)
+	if err == nil && hcUnlabeled(&t) {
+		return hcTerminal{}, errPaneLayoutUnsupported
+	}
+	return t, err
+}
+
+// group finds a group of the current snapshot, for a change: the group of
+// other terminals takes none (no new tab, no close as a whole).
 func (m *hcMux) group(ctx context.Context, id string) (Group, error) {
+	if id == hcOtherGroup {
+		return Group{}, errUnsupported
+	}
 	snap, err := m.snapshot(ctx, false)
 	if err != nil {
 		return Group{}, hcError(err)
@@ -244,7 +258,7 @@ func (m *hcMux) NewGroup(ctx context.Context, name, cwd string) (string, error) 
 // does not hold yet has a tab of its own, which cannot be named in a label,
 // so the new terminal gets a new tab.
 func (m *hcMux) SplitPane(ctx context.Context, paneID string, dir SplitDir, cwd string) (string, error) {
-	t, err := m.requirePane(ctx, paneID)
+	t, err := m.requireArrangeable(ctx, paneID)
 	if err != nil {
 		return "", err
 	}
@@ -357,6 +371,9 @@ func (m *hcMux) CloseTab(ctx context.Context, tabID, key string) error {
 	if key != "" && key != tabID {
 		return errTabChanged
 	}
+	if addr, ok := hcAloneTabPane(tabID); ok {
+		return m.closeUnlabeled(ctx, addr)
+	}
 	snap, err := m.snapshot(ctx, false)
 	if err != nil {
 		return hcError(err)
@@ -428,17 +445,21 @@ func (m *hcMux) SelectTab(context.Context, string) error { return nil }
 // Pane changes herdr-app's document holds no field for, or would need its
 // tree rewritten, are offered only while Termote keeps its own layout.
 
-// RenamePane names a pane of Termote's layout: termote.pane on its
-// terminal ("" removes it).
+// RenamePane names a pane of Termote's layout, or a terminal without a
+// space in any layout: termote.pane on its terminal ("" removes it).
 func (m *hcMux) RenamePane(ctx context.Context, paneID, name string) error {
-	if !m.state.ownLayout() {
-		return errUnsupported
-	}
 	if name != "" && !validHcName(name) {
 		return errInvalidPaneName
 	}
-	if _, err := m.requirePane(ctx, paneID); err != nil {
+	t, err := m.requirePane(ctx, paneID)
+	if err != nil {
 		return err
+	}
+	if hcUnlabeled(&t) {
+		return m.nameUnlabeled(ctx, paneID, hcLabelPaneName, name)
+	}
+	if !m.state.ownLayout() {
+		return errUnsupported
 	}
 	return m.labelOwnName(ctx, hcLabelPaneName, name, func(t *hcTerminal) bool { return t.Address == paneID }, errUnknownPane)
 }
@@ -496,7 +517,7 @@ func (m *hcMux) arrangeOwn(ctx context.Context, paneID string) error {
 	if !m.state.ownLayout() {
 		return errPaneLayoutUnsupported
 	}
-	_, err := m.requirePane(ctx, paneID)
+	_, err := m.requireArrangeable(ctx, paneID)
 	return err
 }
 

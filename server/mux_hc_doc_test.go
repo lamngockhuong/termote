@@ -92,7 +92,7 @@ func (s *hcSim) withDoc(t *testing.T) *hcSimDoc {
 	s.emit("", "doc", map[string]any{"name": hcAppDoc, "version": d.version})
 	waitFor(t, func() bool {
 		snap, err := s.m.Snapshot(ctx5s(t))
-		return err == nil && s.m.state.hasDoc() && len(snap.Groups) == 2
+		return err == nil && s.m.state.hasDoc() && len(hcHerdrOnly(snap).Groups) == 2
 	})
 	return d
 }
@@ -240,13 +240,16 @@ func TestHcDocMove(t *testing.T) {
 		tab   string
 		index int
 		want  error
-	}{{"tb2", 2, errInvalidIndex}, {"nope", 0, errUnknownTab}} {
+	}{{"tb2", 3, errInvalidIndex}, {"nope", 0, errUnknownTab}, {"to-t3", 0, errUnsupported}} {
 		if _, err := s.m.MoveTab(ctx, c.tab, c.index); err != c.want {
 			t.Errorf("move %s to %d: %v", c.tab, c.index, err)
 		}
 	}
 	if err := s.m.MoveGroup(ctx, "sp1", 2); err != errInvalidIndex {
 		t.Errorf("group index: %v", err)
+	}
+	if err := s.m.MoveGroup(ctx, hcOtherGroup, 0); err != errUnsupported {
+		t.Errorf("the group of other terminals moved: %v", err)
 	}
 	if err := s.m.MoveGroup(ctx, "nope", 0); err != errUnknownGroup {
 		t.Errorf("unknown group: %v", err)
@@ -346,6 +349,7 @@ func TestHcDocMoveKeepsAConcurrentMove(t *testing.T) {
 	s.emit("", "doc", map[string]any{"name": hcAppDoc, "version": version})
 	waitFor(t, func() bool {
 		snap, _ := s.m.Snapshot(ctx5s(t))
+		snap = hcHerdrOnly(snap)
 		return len(snap.Groups) == 2 && len(snap.Groups[0].Tabs) == 3
 	})
 	// herdr-app puts tb5 first while Termote moves tb2 first.
@@ -424,6 +428,7 @@ func TestHcDocLabelOnlyTab(t *testing.T) {
 	s.emit("t8", "created", rec)
 	waitFor(t, func() bool {
 		snap, _ := s.m.Snapshot(ctx)
+		snap = hcHerdrOnly(snap)
 		return len(snap.Groups) == 2 && len(snap.Groups[0].Tabs) == 3 && snap.Groups[0].Tabs[2].ID == "tbL"
 	})
 	if _, err := s.m.MoveTab(ctx, "tbL", 0); err != errUnknownTab {
@@ -594,7 +599,7 @@ func TestHcDocCoreErrors(t *testing.T) {
 	s.emit("t9", "created", rec)
 	waitFor(t, func() bool {
 		snap, _ := s.m.Snapshot(ctx)
-		return len(snap.Groups) == 3
+		return len(hcHerdrOnly(snap).Groups) == 3
 	})
 	d.mu.Lock()
 	d.setErr = ""

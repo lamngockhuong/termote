@@ -70,6 +70,10 @@ export interface MuxTab {
   processes?: MuxProcess[]
   // Herdr: where each pane sits on the desktop.
   layout?: TabLayout
+  // herdr-core: the tab of one terminal without herdr's labels (a helper a
+  // pane started, or another program's). Named and closed, never split,
+  // arranged or moved.
+  unlabeled?: boolean
 }
 
 // A group's place in a Herdr worktree group: a linked worktree, or the
@@ -88,6 +92,9 @@ export interface MuxGroup {
   tabs: MuxTab[]
   worktree?: MuxGroupWorktree
   meta?: MuxMetaToken[]
+  // herdr-core's group of other programs' terminals: no new tab, rename or
+  // move; closing it closes the tabs it showed, one by one.
+  other?: boolean
 }
 
 export interface MuxSnapshot {

@@ -218,6 +218,7 @@ func TestHcMoveGroupNested(t *testing.T) {
 	snap, err := s.m.Snapshot(ctx)
 	waitFor(t, func() bool {
 		snap, err = s.m.Snapshot(ctx)
+		snap = hcHerdrOnly(snap)
 		return err == nil && len(snap.Groups) == 3
 	})
 	// sp1 is a repository's main checkout, sp3 a linked worktree of it.
@@ -248,7 +249,7 @@ func TestHcMoveGroupNested(t *testing.T) {
 		t.Errorf("spaces %s", got)
 	}
 	snap, _ = s.m.Snapshot(ctx)
-	if got := groupIDs(n.nest(snap, false).Groups); got != "sp2,sp1(Mmain),sp3(Lx<sp1)" {
+	if got := groupIDs(n.nest(hcHerdrOnly(snap), false).Groups); got != "sp2,sp1(Mmain),sp3(Lx<sp1)" {
 		t.Errorf("nested view after the move: %s", got)
 	}
 }

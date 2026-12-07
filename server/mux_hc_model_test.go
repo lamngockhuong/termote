@@ -114,7 +114,8 @@ func TestHcSnapshotFromRichDoc(t *testing.T) {
 		}
 		return ""
 	}})
-	if len(snap.Groups) != 3 {
+	// t11 has no space: last, in the group of other terminals.
+	if len(snap.Groups) != 4 || !snap.Groups[3].Other || len(snap.Groups[3].Tabs) != 1 || snap.Groups[3].Tabs[0].ID != "to-t11" {
 		t.Fatalf("%d groups: %+v", len(snap.Groups), snap.Groups)
 	}
 	a := snap.Groups[0]

@@ -7,15 +7,17 @@ import (
 )
 
 // seenState is a state holding agent terminals: t1 at turn 3 seen 1, t2 at
-// turn 2 without the label, t3 a shell (no status), and a remote agent.
+// turn 2 without the label, t3 a shell (no status), a remote agent, and t4
+// an agent without a space (another program's terminal).
 func seenState() *hcState {
 	s := newHcState()
 	agent := &hcStatus{App: "claude", State: "done"}
 	s.reset(1, []hcTerminal{
-		{Address: "t1", State: "live", Turn: 3, Status: agent, Labels: map[string]string{hcLabelSeen: "1"}},
-		{Address: "t2", State: "live", Turn: 2, Status: agent},
-		{Address: "t3", State: "live", Turn: 4},
-		{Address: "mac/t7", State: "live", Turn: 5, Status: agent},
+		{Address: "t1", State: "live", Turn: 3, Status: agent, Labels: map[string]string{hcLabelSpace: "sp1", hcLabelSeen: "1"}},
+		{Address: "t2", State: "live", Turn: 2, Status: agent, Labels: map[string]string{hcLabelSpace: "sp1"}},
+		{Address: "t3", State: "live", Turn: 4, Labels: map[string]string{hcLabelSpace: "sp1"}},
+		{Address: "mac/t7", State: "live", Turn: 5, Status: agent, Labels: map[string]string{hcLabelSpace: "sp1"}},
+		{Address: "t4", State: "live", Turn: 6, Status: agent},
 	})
 	return s
 }
@@ -23,7 +25,7 @@ func seenState() *hcState {
 func setSeenLabel(s *hcState, addr string, seen string) {
 	s.mu.Lock()
 	c := *s.terminals[addr]
-	c.Labels = map[string]string{hcLabelSeen: seen}
+	c.Labels = map[string]string{hcLabelSpace: "sp1", hcLabelSeen: seen}
 	s.terminals[addr] = &c
 	s.mu.Unlock()
 }
@@ -31,6 +33,10 @@ func setSeenLabel(s *hcState, addr string, seen string) {
 func TestHcSeenWatchWritesForTheFirstViewer(t *testing.T) {
 	s := seenState()
 	now := time.Unix(1000, 0)
+	// No herdr.* label is ever written on another program's terminal.
+	if _, ok := s.watch("t4", now); ok {
+		t.Error("an agent without a space would get herdr.seen")
+	}
 	if turn, ok := s.watch("t1", now); !ok || turn != 3 {
 		t.Fatalf("first viewer of t1: %d %v, want 3", turn, ok)
 	}

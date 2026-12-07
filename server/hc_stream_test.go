@@ -260,7 +260,7 @@ func TestHcStreamViewOnly(t *testing.T) {
 	if len(frames) != 1 || frames[0].kind != hcKindClose {
 		t.Fatalf("an observer sent %+v", frames)
 	}
-	if _, err := s.m.Attach(ctx5s(t), "t5", Size{}); err != errUnknownPane {
+	if _, err := s.m.Attach(ctx5s(t), "t50", Size{}); err != errUnknownPane {
 		t.Fatalf("hidden: %v", err)
 	}
 }

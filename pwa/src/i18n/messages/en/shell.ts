@@ -240,6 +240,8 @@ export default {
   'shell.accounts.updated': 'updated {ago}',
   // A group of sessions and its New box (components/group-dialog.tsx)
   'shell.group.workspace': 'workspace',
+  // herdr-core's terminals of other programs (no workspace of their own)
+  'shell.group.other': 'Other terminals',
   'shell.group.tmux': 'tmux session',
   'shell.group.zellij': 'Zellij session',
   'shell.group.invalidName': "This name can't be used",

@@ -555,7 +555,7 @@ func (s *hcStream) layoutKey() string {
 	tab := hcTabOf(t)
 	var parts []string
 	for a, o := range in.terminals {
-		if hcTabOf(o) == tab && hcShown(o) {
+		if hcTabOf(o) == tab && (hcShown(o) || a == s.pane) {
 			agent := ""
 			if ag := hcAgent(o); ag != nil {
 				agent = ag.Name

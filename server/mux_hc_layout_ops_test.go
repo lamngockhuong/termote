@@ -252,7 +252,10 @@ func TestHcOwnNewTerminalsNamed(t *testing.T) {
 	if err := s.m.RenameTab(ctx, "tb1", "api", ""); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, func() bool { snap, _ := s.m.Snapshot(ctx); return snap.Groups[0].Name == "web" })
+	waitFor(t, func() bool {
+		snap, _ := s.m.Snapshot(ctx)
+		return snap.Groups[0].Name == "web" && snap.Groups[0].Tabs[0].Name == "api"
+	})
 	tab, err := s.m.NewTab(ctx, "sp1", "logs")
 	if err != nil {
 		t.Fatal(err)
@@ -298,7 +301,7 @@ func TestHcOwnLoneTabSplit(t *testing.T) {
 	rec := s.recLocked("t5")
 	s.mu.Unlock()
 	s.emit("t5", "labels", map[string]any{"labels": rec["labels"]})
-	waitFor(t, func() bool { _, err := s.m.requirePane(ctx, "t5"); return err == nil })
+	waitFor(t, func() bool { tm, _ := s.m.state.terminal("t5"); return tm.Labels[hcLabelSpace] == "sp1" })
 	// The lone tab first, then the others: its place to keep.
 	if _, err := s.m.MoveTab(ctx, "tb-t5", 0); err != nil {
 		t.Fatal(err)

@@ -211,12 +211,38 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   - Addresses: every call naming a terminal takes a local id (`t` + id characters, at most 16;
     `validHcAddress`), checked in the params (`hcCheck`) before anything is sent; a name or
     `m/t7` never reaches the core. Every pane route goes through `requirePane`: the id must be a
-    live terminal of the snapshot with a `herdr.space` label (`hcShown`), so a terminal of another
-    app (no label) cannot be attached, read, killed or labelled. One exception, on purpose: closing
-    a pane, a tab or a space (`kill`, a full client only) also kills the live terminals each of its
-    panes started that carry no `herdr.space` label, and theirs, 17 generations deep (`children`),
-    as herdr-app does, so its sub-agents do not run on alone. They are found through the core's
+    live terminal of this machine in the snapshot, one of herdr's (a `herdr.space` label,
+    `hcShown`; never the reserved `~other`, which hides it) or one without a space
+    (`hcUnlabeled`). Another machine's terminal never reaches a client or a route. Closing a pane,
+    a tab or a space (`kill`, a full client only) also kills the live terminals each of its panes
+    started that carry no `herdr.space` label, and theirs, 17 generations deep (`children`), as
+    herdr-app does, so its sub-agents do not run on alone. They are found through the core's
     `parent` field, never through an id the client sent.
+  - Terminals without a space (`server/mux_hc_unlabeled.go`): helpers a pane started (`hc run`)
+    show as a tab right after their parent's, the rest (another program's: Ovis, an ssh session,
+    `hc run` from a shell outside) in the group `~other` (`Group.Other`, tabs `to-<address>` with
+    `Tab.Unlabeled`). This widens what Termote controls: every program of this user that runs in
+    the core can now be seen by any signed-in device, view-only ones included, and typed into by a
+    full one; the trust boundary stays this user, as the core has no auth of its own. By role:
+
+    | Route                                                  | Full client               | View-only           |
+    | ------------------------------------------------------ | ------------------------- | ------------------- |
+    | Stream                                                 | attach, type              | observe             |
+    | Read text, scroll, Chat view                           | yes                       | as a herdr terminal |
+    | Keys, paste, type a line, interrupt, start an agent    | yes                       | no                  |
+    | Files (the pane's folder)                              | yes                       | git-tracked only    |
+    | Close the tab (`closeUnlabeled`)                       | yes                       | no                  |
+    | Name the tab or pane (`termote.tab`, `termote.pane`)   | yes, in every layout mode | no                  |
+    | Split, zoom, swap, resize, move, a new tab in `~other` | no (`unsupported`)        | no                  |
+
+    Closing reads the terminal again first (`unlabeledTerminal`): still live here, still without a
+    space, started by the same terminal as the snapshot said, else `changed`; one already ended
+    (with its parent) counts as closed. The PWA closes `~other` tab by tab, only the tabs it showed,
+    so a terminal that started since is never closed unseen; `CloseGroup`, `NewTab`,
+    `NewTaskTab`, `RenameGroup` and `MoveGroup` refuse `~other`, and `groupIndex` (jobs'
+    `--workspace`, worktrees, `agents start`) never matches it. No `herdr.*` label is ever written
+    on such a terminal (`hcSeenNeed` needs a space), only `termote.tab` and `termote.pane`, and
+    `termote-layout` never holds one.
   - Autostart (the only place Termote starts the core): `hc connect` starts a core that does not
     run (`connect_or_start`), so it is spawned only when the core answers, or for a full client's
     page snapshot (`startingSnapshot`), never for a peek, a view-only device, the stream,

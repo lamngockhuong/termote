@@ -348,10 +348,12 @@ func hcSeen(t *hcTerminal) (uint64, bool) {
 }
 
 // hcShown reports whether a terminal is one of herdr's on this machine:
-// live, addressed by a local id, with a herdr.space label. Terminals of
-// other apps (no label) stay hidden, as in herdr-app.
+// live, addressed by a local id, with a herdr.space label (never the id of
+// the group of other terminals, which no space may take). Terminals of
+// other apps (no label) are shown apart (mux_hc_unlabeled.go).
 func hcShown(t *hcTerminal) bool {
-	return t.State == "live" && validHcAddress(t.Address) && t.Labels[hcLabelSpace] != ""
+	space := t.Labels[hcLabelSpace]
+	return hcLocal(t) && space != "" && space != hcOtherGroup
 }
 
 // hcLoneTab is the prefix of the id of a tab made for a terminal with a
@@ -442,9 +444,19 @@ type hcBuildInput struct {
 // does not hold yet (herdr-app not running, or not caught up) placed by
 // their herdr.space and herdr.tab labels.
 func buildHcSnapshot(in hcBuildInput) Snapshot {
+	var snap Snapshot
 	if in.ownLayout() {
-		return buildHcOwnSnapshot(in)
+		snap = buildHcOwnSnapshot(in)
+	} else {
+		snap = buildHcAppSnapshot(in)
 	}
+	addHcUnlabeled(&snap, in.terminals)
+	return snap
+}
+
+// buildHcAppSnapshot builds the snapshot of herdr-app's layout: its
+// document's spaces and tabs, then the terminals by label.
+func buildHcAppSnapshot(in hcBuildInput) Snapshot {
 	type tabAcc struct {
 		tab  Tab
 		plan *hcTabPlan

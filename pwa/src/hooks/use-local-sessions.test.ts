@@ -1433,6 +1433,62 @@ describe('useLocalSessions group actions on tmux', () => {
     expect(meta['tmux:name:$3\u0000build']).toBeUndefined()
     expect(meta['tmux:name:shell']).toBeDefined()
   })
+
+  // herdr-core's other terminals: named here, their tabs flagged, closed tab
+  // by tab (only those shown), and a new tab from there goes to a workspace
+  const other = {
+    id: '~other',
+    name: 'Other terminals',
+    other: true,
+    tabs: [
+      { ...tab('to-t5', 't5', true), key: 'to-t5', unlabeled: true },
+      { ...tab('to-t6', 't6', false), key: 'to-t6', unlabeled: true },
+    ],
+  }
+
+  it("herdr-core's other terminals", async () => {
+    mockSnapshot.extra = { groups: [main, other] }
+    mockCloseTab.mockImplementation(async (id: string) => {
+      if (id === 'to-t6') throw new Error('gone')
+      return true
+    })
+    mockCreateTab.mockResolvedValue('1')
+    const { result } = renderHook(() => useLocalSessions(1))
+    await act(async () => {})
+    const g = result.current.groups[1]
+    expect(g).toMatchObject({
+      id: '~other',
+      name: 'Other terminals',
+      other: true,
+    })
+    expect(
+      result.current.sessions.find((s) => s.id === 'to-t5')?.unlabeled,
+    ).toBe(true)
+    expect(
+      result.current.sessions.find((s) => s.id === '0')?.unlabeled,
+    ).toBeUndefined()
+
+    await act(async () => {
+      await result.current.switchSession('to-t5')
+    })
+    await act(async () => {
+      await result.current.addSession('')
+    })
+    expect(mockCreateTab).toHaveBeenLastCalledWith(expect.anything(), 'main')
+
+    let failed: unknown
+    await act(async () => {
+      await result.current.closeGroup('~other').catch((err) => {
+        failed = err
+      })
+    })
+    expect(mockCloseGroup).not.toHaveBeenCalled()
+    expect(mockCloseTab.mock.calls.map((c) => c.slice(0, 2))).toEqual([
+      ['to-t5', 'to-t5'],
+      ['to-t6', 'to-t6'],
+    ])
+    expect(failed).toBeInstanceOf(Error)
+  })
 })
 
 describe('useLocalSessions — worktrees', () => {

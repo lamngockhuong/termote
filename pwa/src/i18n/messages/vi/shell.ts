@@ -196,6 +196,8 @@ export default {
   'shell.accounts.updated': 'cập nhật {ago}',
 
   'shell.group.workspace': 'workspace',
+  // herdr-core's terminals of other programs (no workspace of their own)
+  'shell.group.other': 'Terminal khác',
   'shell.group.tmux': 'phiên tmux',
   'shell.group.zellij': 'phiên Zellij',
   'shell.group.invalidName': 'Không dùng được tên này',

@@ -291,6 +291,10 @@ type Group struct {
 	// Meta: the metadata tokens Herdr plugins and tools reported for the
 	// workspace (cleanMeta); never sent to a view-only client.
 	Meta []MetaToken `json:"meta,omitempty"`
+	// Other: herdr-core's group of the terminals of other programs on this
+	// machine (no herdr.space label). It takes no new tab, rename or move,
+	// and is never closed as a whole: the PWA closes the tabs it showed.
+	Other bool `json:"other,omitempty"`
 }
 
 // GroupWorktree is a group's place in a repository's worktree group. Branch is the
@@ -315,7 +319,11 @@ type Tab struct {
 	// which reports it on for every window), a Herdr label that is empty or
 	// the tab's number, an empty herdr-core name, Zellij's "Tab #<n>". The
 	// PWA may then show a pane's agent title instead, for display only.
-	AutoNamed bool   `json:"autoNamed,omitempty"`
+	AutoNamed bool `json:"autoNamed,omitempty"`
+	// Unlabeled: herdr-core's tab of one terminal without a herdr.space
+	// label (a helper a pane started, or another program's): it can be
+	// named and closed, never split, arranged or moved.
+	Unlabeled bool   `json:"unlabeled,omitempty"`
 	Active    bool   `json:"active"`
 	Panes     []Pane `json:"panes"`
 	// Processes: every pane of the tab that reports one, in pane order, when
