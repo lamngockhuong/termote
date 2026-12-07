@@ -11,6 +11,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Session } from '../types/session'
 import { SessionTabs } from './session-tabs'
 
+const orch = vi.hoisted(() => ({
+  map: new Map<string, { jobs: string[]; asks: string[]; remote: number }>(),
+}))
+vi.mock('../hooks/use-jobs', () => ({ useOrchestrators: () => orch.map }))
+
 const SESSIONS: Session[] = [
   { id: 'shell', name: 'Shell', icon: '💻', description: 'Terminal' },
   { id: 'code', name: 'Code', icon: '🤖', description: 'Code editor' },
@@ -19,6 +24,79 @@ const SESSIONS: Session[] = [
 const ONE_SESSION: Session[] = [
   { id: 'shell', name: 'Shell', icon: '💻', description: 'Terminal' },
 ]
+
+describe('SessionTabs orchestrator mark', () => {
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = vi.fn()
+    orch.map = new Map()
+  })
+  afterEach(cleanup)
+
+  it("marks a tab one of whose panes orchestrates, its panes' holdings together", () => {
+    orch.map = new Map([
+      ['%1', { jobs: ['a'], asks: [], remote: 0 }],
+      ['%2', { jobs: ['b'], asks: ['Q1'], remote: 2 }],
+      ['%9', { jobs: ['c'], asks: [], remote: 0 }],
+    ])
+    render(
+      <SessionTabs
+        sessions={[
+          {
+            id: 'w',
+            name: 'Work',
+            icon: '',
+            description: '',
+            paneId: '%1',
+            panes: [
+              { id: '%1', label: 'lead', hasAgent: true },
+              { id: '%2', label: 'other', hasAgent: true },
+            ],
+          },
+          { id: 'o', name: 'One', icon: '', description: '', paneId: '%9' },
+          { id: 'n', name: 'None', icon: '', description: '', paneId: '%5' },
+          { id: 'x', name: 'Empty', icon: '', description: '' },
+        ]}
+        activeId="w"
+        onSelect={vi.fn()}
+        onRemove={vi.fn()}
+      />,
+    )
+    const work = screen.getByRole('tab', { name: /Work/ })
+    const mark = within(work).getByTestId('tab-orchestrator-mark')
+    expect(mark).toHaveAttribute(
+      'title',
+      'Orchestrator: 2 jobs · 1 question waiting · 2 jobs on other machines',
+    )
+    expect(work).toHaveAccessibleName(/Orchestrator: 2 jobs/)
+    expect(
+      within(screen.getByRole('tab', { name: /One/ })).getByTestId(
+        'tab-orchestrator-mark',
+      ),
+    ).toHaveAttribute('title', 'Orchestrator: 1 job')
+    expect(
+      within(screen.getByRole('tab', { name: /None/ })).queryByTestId(
+        'tab-orchestrator-mark',
+      ),
+    ).toBeNull()
+    expect(
+      within(screen.getByRole('tab', { name: /Empty/ })).queryByTestId(
+        'tab-orchestrator-mark',
+      ),
+    ).toBeNull()
+  })
+
+  it('marks none while no pane orchestrates', () => {
+    render(
+      <SessionTabs
+        sessions={SESSIONS}
+        activeId="shell"
+        onSelect={vi.fn()}
+        onRemove={vi.fn()}
+      />,
+    )
+    expect(screen.queryByTestId('tab-orchestrator-mark')).toBeNull()
+  })
+})
 
 describe('SessionTabs', () => {
   const defaultProps = {

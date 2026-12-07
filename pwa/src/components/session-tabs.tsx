@@ -9,6 +9,7 @@ import {
   useRef,
   useState,
 } from 'react'
+import { useOrchestrators } from '../hooks/use-jobs'
 import { ENTER_FROM, useNewKeys } from '../hooks/use-new-keys'
 import { LEAVE_TO, usePresenceList } from '../hooks/use-presence-list'
 import { useTabMoveSteps } from '../hooks/use-tab-move-steps'
@@ -47,6 +48,7 @@ import { AgentStatusBadge } from './agent-status-badge'
 import { IconSheet } from './icon-picker'
 import { onlyPaneOf } from './meta-chips'
 import { NewTabForm } from './new-tab-form'
+import { mergeOrchestrations, OrchestratorTabMark } from './orchestrator-icon'
 import { TabIcon } from './tab-icon'
 import { FOCUS_RING, IconButton } from './ui/button'
 import { Menu, MenuGroup, MenuItem, MenuSeparator } from './ui/menu'
@@ -95,7 +97,12 @@ interface Props {
   // The setting tabGroupsSort: a group's tabs show by name, whatever their
   // order on the server, so a tab cannot be moved within its group
   sortGroups?: boolean
+  // Workspaces hidden on this browser: their jobs and questions do not
+  // make a tab's pane an orchestrator
+  hiddenGroupIds?: ReadonlySet<string>
 }
+
+const NO_IDS: ReadonlySet<string> = new Set()
 
 // Shift+F10 or the context menu key: the menu of the focused tab
 const menuKey = (e: KeyboardEvent) =>
@@ -168,8 +175,19 @@ export function SessionTabs({
   workspace,
   onlyGroup,
   sortGroups = false,
+  hiddenGroupIds = NO_IDS,
 }: Props) {
   const { t } = useT()
+  // A tab whose panes orchestrate shows the branch mark beside its status
+  const orchestrators = useOrchestrators(hiddenGroupIds)
+  const orchestrationOf = (session: Session) =>
+    orchestrators.size === 0
+      ? undefined
+      : mergeOrchestrations(
+          (session.panes?.map((p) => p.id) ?? [session.paneId]).map((id) =>
+            id ? orchestrators.get(id) : undefined,
+          ),
+        )
   // The groups this browser keeps collapsed (collapsedKey)
   const [collapsed, setCollapsed] = useState(readCollapsed)
   const setFolded = (group: string, fold: boolean) =>
@@ -1102,6 +1120,7 @@ export function SessionTabs({
           // but is no longer the selected one
           const looksActive = session.id === activeId
           const active = !leaving && looksActive
+          const orchestration = orchestrationOf(session)
           const keys = [
             hasMenu && 'Shift+F10',
             canRename && 'F2',
@@ -1203,6 +1222,9 @@ export function SessionTabs({
                     {visibleUnsafe(session.autoName ?? editedName(session))}
                   </span>
                   <AgentStatusBadge status={session.agentStatus} size={12} />
+                  {orchestration && (
+                    <OrchestratorTabMark orchestration={orchestration} />
+                  )}
                 </button>
               )}
               {canRemove && (

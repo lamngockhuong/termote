@@ -319,6 +319,7 @@ function DesktopHeader(p: Props) {
           onlyGroup={inRow ? { name: rowGroup } : undefined}
           sortGroups={p.tabGroupsSort}
           workspace={session.groupId}
+          hiddenGroupIds={p.hiddenGroupIds}
         />
       ) : (
         <SessionName session={session} className="mb-2" />
