@@ -1006,7 +1006,7 @@ jobs:
           path: pwa/test-results
           retention-days: 7
 
-  # The herdr-core backend (--mux hc) against a real hc 0.1.16 (sha256
+  # The herdr-core backend (--mux hc) against a real hc 0.1.23 (sha256
   # pinned from the release manifest): server/mux_hc_real_test.go starts a
   # core of its own per test in a temporary directory; hc.spec.ts runs
   # against one core on HC_SOCKET with its own HC_SESSION, HOME and XDG
@@ -1153,8 +1153,8 @@ jobs:
       TERMOTE_MUX: hc
       TERMOTE_BIND: 127.0.0.1
       TERMOTE_PORT: "7680"
-      HC_VERSION: 0.1.16
-      HC_SHA256: 58d6861176dc6fe905b58880d5bff07a9959be613a98e5d66b4583b04b6cfa45
+      HC_VERSION: 0.1.23
+      HC_SHA256: c2779a183d8dae5183e08a3492b7fcb24e95d5da26386428365a884a9c02066d
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

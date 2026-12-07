@@ -545,14 +545,25 @@ func TestHcRealAttachTypesWithoutResizing(t *testing.T) {
 
 // A view-only stream observes at the terminal's size and gets its output;
 // when a full client drives the size, the view follows it (hc 0.1.16 sends
-// observers no RESIZE: the size event carries it).
+// observers no RESIZE: the size event carries it). Driving off gives the
+// size back where herdr-app keeps the layout; in Termote's own layout the
+// pane keeps the size its box gave it.
 func TestHcRealViewOnlyStream(t *testing.T) {
+	for _, app := range []bool{false, true} {
+		t.Run(fmt.Sprintf("app=%v", app), func(t *testing.T) { hcRealViewOnlyStream(t, app) })
+	}
+}
+
+func hcRealViewOnlyStream(t *testing.T, app bool) {
 	c := newHcRealCore(t)
 	m := c.mux()
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	g := newHcRealGroup(t, c, m)
 	pane := g.Tabs[0].Panes[0].ID
+	if app {
+		hcRealAppDoc(t, c, m, g)
+	}
 	v, err := m.AttachView(ctx, pane, Size{Cols: 50, Rows: 10})
 	if err != nil {
 		t.Fatalf("AttachView: %v", err)
@@ -580,7 +591,40 @@ func TestHcRealViewOnlyStream(t *testing.T) {
 	want := Size{Cols: t0.Cols + 13, Rows: t0.Rows + 7}
 	waitHc(t, "the view to follow the driven size", func() bool { return out.lastSize() == want })
 	full.(*hcStream).Drive(false)
-	waitHc(t, "the size given back", func() bool { return out.lastSize() == hcSize(t0) })
+	if app {
+		waitHc(t, "the size given back", func() bool { return out.lastSize() == hcSize(t0) })
+		return
+	}
+	time.Sleep(500 * time.Millisecond)
+	if got := out.lastSize(); got != want {
+		t.Errorf("own layout: size %+v after driving off, want %+v kept", got, want)
+	}
+}
+
+// hcRealAppDoc writes herdr-app's document holding group g as it is, each
+// tab one row of its panes: from then on herdr-app keeps the layout.
+func hcRealAppDoc(t *testing.T, c *hcRealCore, m *hcMux, g Group) {
+	t.Helper()
+	r := c.rpc()
+	var tabs []any
+	for _, tb := range g.Tabs {
+		var kids []any
+		for i, p := range tb.Panes {
+			kids = append(kids, map[string]any{"id": fmt.Sprintf("b%s%d", tb.ID, i), "type": "block",
+				"content": map[string]any{"terminal": p.ID}, "size": map[string]any{"weight": 1}})
+		}
+		tabs = append(tabs, map[string]any{"id": tb.ID, "name": "", "root": map[string]any{"id": "r" + tb.ID, "type": "row", "children": kids}})
+	}
+	doc := map[string]any{"spaces": []any{map[string]any{"id": g.ID, "name": "", "folder": c.dir, "tabs": tabs}}}
+	var cur struct {
+		Version uint64 `json:"version"`
+	}
+	r.call("doc.get", map[string]any{"name": hcAppDoc}, &cur)
+	r.call("doc.set", map[string]any{"name": hcAppDoc, "version": cur.Version, "value": doc}, nil)
+	waitHc(t, "herdr-app's document", func() bool {
+		hcRealSnapshot(t, m)
+		return !m.Caps().PaneArrange
+	})
 }
 
 // The core restarting: the stream attaches again by itself and keeps
