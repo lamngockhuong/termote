@@ -198,7 +198,17 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     `herdr-app` when it parses, else the labels, for viewing only. What Termote knows of
     `herdr-app` is one of four states (`hcAppState`): `unknown` (not read on this connection, or
     its last read failed), `absent`, `parsed`, `foreign`; with herdr-app as source its names and
-    order are written only once `parsed`. `termote-layout` is marshalled from Termote's own
+    order are written only once `parsed`. Once, when the source is Termote and `termote-layout` was
+    never `seeded` (its first read on a connection, or the route setting the source to Termote;
+    never a later event of either document), Termote makes it from `herdr-app`
+    (`server/mux_hc_layout_seed.go`): `herdr-app` is only read; if `termote-layout` holds no layout
+    and `herdr-app` parses, the order of its spaces and tabs and each tab's tree (ratios from the
+    terminals' sizes) are taken, the result read back through `parseHcLayout` before it is written
+    (else the layout is kept as read); either way `seeded` is written, and a failed read is tried
+    again with the same growing wait. Names from the document are untrusted text: only one
+    `validHcName` accepts, within the label limit, goes to `termote.group`/`termote.tab`, only on
+    the terminals of a space or tab none of which has a Termote name yet, and only after the
+    `doc.set` went through. `termote-layout` is marshalled from Termote's own
     structs only (schema 1, `source` and `seeded` kept as read, no other field kept), at most 1 MiB,
     may be created (version 0: the only document `hcCheck` lets be created); one of another
     schema, or not shaped as Termote writes it (a pane that is not a local id, a split that is
