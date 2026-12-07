@@ -237,7 +237,8 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
 
     Closing reads the terminal again first (`unlabeledTerminal`): still live here, still without a
     space, started by the same terminal as the snapshot said, else `changed`; one already ended
-    (with its parent) counts as closed. The PWA closes `~other` tab by tab, only the tabs it showed,
+    (with its parent, even before its event came) counts as closed. Closing a group closes the
+    helper tabs it shows the same way, after its own tabs. The PWA closes `~other` tab by tab, only the tabs it showed,
     so a terminal that started since is never closed unseen; `CloseGroup`, `NewTab`,
     `NewTaskTab`, `RenameGroup` and `MoveGroup` refuse `~other`, and `groupIndex` (jobs'
     `--workspace`, worktrees, `agents start`) never matches it. No `herdr.*` label is ever written

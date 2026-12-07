@@ -402,8 +402,20 @@ func (m *hcMux) CloseGroup(ctx context.Context, groupID string) error {
 	if err != nil {
 		return err
 	}
+	// The helpers' tabs (no space, so no space to check) after the rest:
+	// one that ended with the pane that started it is already closed.
+	var helpers []string
 	for _, t := range g.Tabs {
+		if addr, ok := hcAloneTabPane(t.ID); ok && t.Unlabeled {
+			helpers = append(helpers, addr)
+			continue
+		}
 		if err := m.closePanes(ctx, g.ID, nil, t.Panes); err != nil {
+			return err
+		}
+	}
+	for _, addr := range helpers {
+		if err := m.closeUnlabeled(ctx, addr); err != nil {
 			return err
 		}
 	}

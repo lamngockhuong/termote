@@ -266,3 +266,22 @@ func TestHcUnlabeledViewOnly(t *testing.T) {
 		t.Errorf("a label written on %s", params.Terminal)
 	}
 }
+
+// Closing a group closes its helpers' tabs too, after its own: a helper
+// has no space to check, and one that ended with its parent is closed.
+func TestHcCloseGroupWithHelper(t *testing.T) {
+	s := newHcSim(t)
+	ctx := ctx5s(t)
+	snap, _ := s.m.Snapshot(ctx)
+	if got := tabIDs(snap.Groups[0]); got != "tb1,to-t3,tb2" {
+		t.Fatalf("tabs %s", got)
+	}
+	if err := s.m.CloseGroup(ctx, "sp1"); err != nil {
+		t.Fatal(err)
+	}
+	// t3 ends with t1, which takes its helpers first; its tab is then
+	// already closed. t5, another program's, never.
+	if got := strings.Join(s.killed(), " "); got != "t3 t1 t2 t4" {
+		t.Errorf("killed %s", got)
+	}
+}

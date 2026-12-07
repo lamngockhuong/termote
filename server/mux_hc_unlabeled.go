@@ -3,6 +3,7 @@ package main
 import (
 	"cmp"
 	"context"
+	"errors"
 	"slices"
 	"strings"
 )
@@ -175,9 +176,14 @@ func addHcUnlabeled(snap *Snapshot, terminals map[string]*hcTerminal) {
 	snap.Groups = append(snap.Groups, other)
 }
 
+// errHcEnded: the terminal read again has ended or is gone, before the
+// client heard of it.
+var errHcEnded = errors.New("hc terminal ended")
+
 // unlabeledTerminal reads tab id's terminal again: an unlabelled tab's
 // terminal must still be live here and without a space, started by the same
-// terminal as when the client saw it (errTabChanged).
+// terminal as when the client saw it (errTabChanged; errHcEnded when it
+// ended meanwhile).
 func (m *hcMux) unlabeledTerminal(ctx context.Context, conn *hcConn, addr string) (hcTerminal, error) {
 	shown, ok := m.state.terminal(addr)
 	if !ok || !hcUnlabeled(&shown) {
@@ -186,9 +192,12 @@ func (m *hcMux) unlabeledTerminal(ctx context.Context, conn *hcConn, addr string
 	var t hcTerminal
 	if err := conn.call(ctx, hcGetParams{addr}, &t); err != nil {
 		if hcErrorKind(err) == "not_found" {
-			return hcTerminal{}, errTabChanged
+			return hcTerminal{}, errHcEnded
 		}
 		return hcTerminal{}, hcError(err)
+	}
+	if t.State != "live" {
+		return hcTerminal{}, errHcEnded
 	}
 	if !hcUnlabeled(&t) || hcParentOf(&t) != hcParentOf(&shown) {
 		return hcTerminal{}, errTabChanged
@@ -207,7 +216,7 @@ func (m *hcMux) closeUnlabeled(ctx context.Context, addr string) error {
 		return nil // ended meanwhile, with the terminal that started it
 	}
 	if _, err := m.unlabeledTerminal(ctx, conn, addr); err != nil {
-		if t, ok := m.state.terminal(addr); !ok || t.State != "live" {
+		if t, ok := m.state.terminal(addr); err == errHcEnded || !ok || t.State != "live" {
 			return nil
 		}
 		return err
@@ -231,6 +240,9 @@ func (m *hcMux) nameUnlabeled(ctx context.Context, addr, key, name string) error
 		return err
 	}
 	if _, err := m.unlabeledTerminal(ctx, conn, addr); err != nil {
+		if err == errHcEnded {
+			return errTabChanged
+		}
 		return err
 	}
 	if err := conn.call(ctx, hcLabelParams{Terminal: addr, NameKey: key, Name: name}, nil); err != nil {
