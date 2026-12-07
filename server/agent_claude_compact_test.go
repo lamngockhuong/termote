@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"net/http"
 	"path/filepath"
 	"testing"
@@ -193,10 +194,12 @@ func TestPlanLimitsReportContext(t *testing.T) {
 	a.registerPlanLimitsRoutes(mux)
 	h := writeGuard(a.allowed, mux)
 	id := "11111111-2222-3333-4444-555555555555"
-	dir := filepath.Join(f.home, ".claude")
+	// A Windows path has backslashes: quote it as JSON.
+	dirJSON, _ := json.Marshal(filepath.Join(f.home, ".claude"))
+	dir := string(dirJSON)
 
 	// The context alone, as an API key login reports it.
-	body := `{"dir":"` + dir + `","windows":[],"context":{"session":"` + id + `","tokens":288000,"percent":72,"size":1000000}}`
+	body := `{"dir":` + dir + `,"windows":[],"context":{"session":"` + id + `","tokens":288000,"percent":72,"size":1000000}}`
 	if rec := serve(h, onLocalSocket(apiRequest(http.MethodPost, "/api/mux/plan-limits/report", body))); rec.Code != http.StatusNoContent {
 		t.Fatalf("report = %d %s", rec.Code, rec.Body)
 	}
@@ -209,7 +212,7 @@ func TestPlanLimitsReportContext(t *testing.T) {
 		`{"session":"` + id + `","tokens":1,"percent":101,"size":1}`,
 		`{"session":"` + id + `","tokens":1,"percent":1,"size":0}`,
 	} {
-		body := `{"dir":"` + dir + `","windows":[],"context":` + bad + `}`
+		body := `{"dir":` + dir + `,"windows":[],"context":` + bad + `}`
 		if rec := serve(h, onLocalSocket(apiRequest(http.MethodPost, "/api/mux/plan-limits/report", body))); rec.Code != http.StatusBadRequest {
 			t.Fatalf("%s = %d", bad, rec.Code)
 		}
