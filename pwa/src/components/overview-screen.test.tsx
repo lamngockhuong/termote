@@ -1415,6 +1415,20 @@ describe('OverviewScreen, the tabs', () => {
     )
     expect(chip()).toBeNull()
     expect(screen.getAllByTestId('job-card')).toHaveLength(2)
+    // A card's chip filters to its orchestrator, without opening the card
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Assigned by web/p-old. Show its jobs in the Plan',
+      }),
+    )
+    expect(chip()).toHaveTextContent('Orchestrator: web/p-old')
+    expect(screen.getAllByTestId('job-card').map((c) => c.ariaLabel)).toEqual([
+      'job b',
+    ])
+    expect(screen.queryByRole('region', { name: 'job b' })).toBeNull()
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Show every orchestrator' }),
+    )
     // From Agents, another mark clicked: the Plan again, on that pane
     fireEvent.click(agentsTab())
     const props = {

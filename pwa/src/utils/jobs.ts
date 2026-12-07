@@ -227,13 +227,14 @@ export function grantUsed(g: JobGrant, t: Translate<MessageKey>): string {
 export const CI_ROUNDS = 3
 
 // The pane a job's agent runs in, as the card names it
-// Who gave job, for its card: the pane here that started (else made) it,
-// gone once its agent no longer runs; or the Termote whose orchestrator
-// made or started it on this machine (an origin key: which one, the page
-// cannot tell, as a machine opened loads the page from it). Undefined for a
-// job of the user, a CLI or a machine, and on a view-only device.
+// Who gave job, for its card and details: the pane here that started (else
+// made) it, with its id for the Plan's filter, gone once its agent no longer
+// runs; or the Termote whose orchestrator made or started it on this machine
+// (an origin key: which one, the page cannot tell, as a machine opened loads
+// the page from it). Undefined for a job of the user, a CLI or a machine,
+// and on a view-only device.
 export type JobAssigner =
-  | { kind: 'pane'; ref: string }
+  | { kind: 'pane'; ref: string; paneId?: string }
   | { kind: 'gone' }
   | { kind: 'origin' }
 
@@ -241,7 +242,11 @@ export function jobAssignedBy(job: Job): JobAssigner | undefined {
   const owner = job.owners?.[0]
   if (owner)
     return owner.status === 'running'
-      ? { kind: 'pane', ref: visibleUnsafe(owner.ref || owner.paneId || '') }
+      ? {
+          kind: 'pane',
+          ref: visibleUnsafe(owner.ref || owner.paneId || ''),
+          paneId: owner.paneId,
+        }
       : { kind: 'gone' }
   if ([job.startedBy, job.createdBy].some((k) => k?.startsWith('origin:')))
     return { kind: 'origin' }

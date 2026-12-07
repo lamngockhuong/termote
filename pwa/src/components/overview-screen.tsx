@@ -596,6 +596,7 @@ export function OverviewScreen({
                   hiddenGroupIds={hiddenGroupIds}
                   ownerFilter={owner}
                   onClearOwner={() => setOwner(undefined)}
+                  onFilterOwner={setOwner}
                 />
               )}
             </div>

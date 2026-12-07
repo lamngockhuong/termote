@@ -156,11 +156,9 @@ export default {
   'jobs.card.unlocksNames': 'Unlocks: {names}',
   // For a screen reader, before the workspace's name the card shows
   'jobs.card.workspace': 'In workspace {name}',
-  // Who gave the job: the orchestrator's pane here, or (a machine's job)
-  // the Termote whose orchestrator made or started it there
+  // The chip naming the orchestrator's pane that gave the job: its tooltip,
+  // before shell.orchestrator.open
   'jobs.card.assignedBy': 'Assigned by {ref}',
-  'jobs.card.assignedByGone': 'Assigned by an orchestrator no longer running',
-  'jobs.card.assignedFromOther': 'Assigned from another Termote',
   // The Plan shown for one orchestrator only (its mark was clicked)
   'jobs.owner.chip': 'Orchestrator: {ref}',
   'jobs.owner.clear': 'Show every orchestrator',
@@ -183,6 +181,12 @@ export default {
   'jobs.detail.grantsCount': 'Grants · {count}',
   'jobs.detail.priority': 'Priority',
   'jobs.detail.workspace': 'Workspace',
+  // Who gave the job: the orchestrator's pane here (its name, else these),
+  // or (a machine's job) the Termote whose orchestrator made or started it
+  'jobs.detail.assignedBy': 'Assigned by',
+  'jobs.detail.assignedByRunning': 'An orchestrator still running',
+  'jobs.detail.assignedByGone': 'An orchestrator no longer running',
+  'jobs.detail.assignedFromOther': 'An orchestrator on another Termote',
   'jobs.detail.issue': 'Issue',
   // The jobs it waits on, and those that wait on it
   'jobs.detail.waitsOn': 'Waits on',

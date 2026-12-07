@@ -10,6 +10,7 @@ import {
 } from '../hooks/use-mux-api'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
+import type { Translate } from '../i18n/translate'
 import type { SessionGroup } from '../types/session'
 import { copyText } from '../utils/copy-text'
 import { formatAgo } from '../utils/format-ago'
@@ -21,6 +22,8 @@ import {
   grantUsed,
   issueLink,
   issueRef,
+  type JobAssigner,
+  jobAssignedBy,
   jobExpiry,
   jobPaneRef,
   jobsNeeding,
@@ -175,6 +178,7 @@ export function JobDetail({
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
   const events = [...(job.events ?? [])].reverse()
   const workspace = jobWorkspace(job)
+  const assigned = assignedWords(jobAssignedBy(job), t)
   // The jobs it waits on as set (done ones too), and those waiting on it
   const after = (job.after ?? []).map(
     (id) => jobs.find((j) => j.id === id) ?? id,
@@ -329,6 +333,7 @@ export function JobDetail({
             {workspaceName(workspace, groups)}
           </Row>
         )}
+        {assigned && <Row label={t('jobs.detail.assignedBy')}>{assigned}</Row>}
         {job.issue && (
           <Row label={t('jobs.detail.issue')}>
             <IssueRow job={job} />
@@ -584,6 +589,27 @@ function IssueRow({ job }: { job: Job }) {
         </span>
       )}
     </span>
+  )
+}
+
+// Who gave the job, as its details say: the orchestrator's pane here while
+// it runs (its name in the terminal font), one no longer running, or one of
+// another Termote; nothing for a job of the user, a CLI or a machine
+function assignedWords(
+  by: JobAssigner | undefined,
+  t: Translate<MessageKey>,
+): ReactNode {
+  if (!by) return undefined
+  if (by.kind === 'pane')
+    return by.ref ? (
+      <span className="break-all font-term text-[11px]">{by.ref}</span>
+    ) : (
+      t('jobs.detail.assignedByRunning')
+    )
+  return t(
+    by.kind === 'gone'
+      ? 'jobs.detail.assignedByGone'
+      : 'jobs.detail.assignedFromOther',
   )
 }
 

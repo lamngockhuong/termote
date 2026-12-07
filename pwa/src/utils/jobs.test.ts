@@ -532,13 +532,17 @@ describe('jobAssignedBy', () => {
           { role: 'created', status: 'running', paneId: '%1', ref: 'app/a' },
         ],
       }),
-    ).toEqual({ kind: 'pane', ref: visibleUnsafe('app/\u202eb') })
+    ).toEqual({
+      kind: 'pane',
+      ref: visibleUnsafe('app/\u202eb'),
+      paneId: '%2',
+    })
     expect(
       jobAssignedBy({
         ...base,
         owners: [{ role: 'started', status: 'running', paneId: '%2' }],
       }),
-    ).toEqual({ kind: 'pane', ref: '%2' })
+    ).toEqual({ kind: 'pane', ref: '%2', paneId: '%2' })
     expect(
       jobAssignedBy({
         ...base,

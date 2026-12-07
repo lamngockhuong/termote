@@ -5,14 +5,13 @@ import {
   LockOpen,
   SquareStack,
 } from 'lucide-react'
-import { useId } from 'react'
+import { useId, useRef } from 'react'
 import type { Job, JobLiveStatus, JobState } from '../hooks/use-mux-api'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import type { Translate } from '../i18n/translate'
 import {
   activeGrants,
-  type JobAssigner,
   jobAssignedBy,
   jobNames,
   jobPaneRef,
@@ -20,6 +19,7 @@ import {
 } from '../utils/jobs'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { JobPRChip } from './job-pr-chip'
+import { OrchestratorChip } from './orchestrator-icon'
 import { FOCUS_RING } from './ui/button'
 import { SetupRunChip } from './worktree-setup-status'
 
@@ -189,24 +189,42 @@ interface Props {
   jobs?: readonly Job[]
   // The workspaces hidden on this browser: their jobs are never named
   hidden?: ReadonlySet<string>
+  // Shows the Plan for one orchestrator's pane alone (its chip was clicked)
+  onFilterOwner?: (paneId: string) => void
 }
 
-function assignedWords(
-  by: JobAssigner | undefined,
-  t: Translate<MessageKey>,
-): string | undefined {
-  if (!by) return undefined
-  if (by.kind === 'pane') return t('jobs.card.assignedBy', { ref: by.ref })
-  return t(
-    by.kind === 'gone'
-      ? 'jobs.card.assignedByGone'
-      : 'jobs.card.assignedFromOther',
+// The orchestrator's pane that gave a job, while its agent runs: its name
+// in the orchestrator chip. With its id and onFilter, the chip shows the
+// Plan for that pane alone, as the pane's mark in the sidebar does.
+export function JobOwnerChip({
+  job,
+  onFilter,
+}: {
+  job: Job
+  onFilter?: (paneId: string) => void
+}) {
+  const { t } = useT()
+  const by = jobAssignedBy(job)
+  if (by?.kind !== 'pane' || !by.ref) return null
+  const assigned = t('jobs.card.assignedBy', { ref: by.ref })
+  const paneId = by.paneId
+  const open = paneId && onFilter ? () => onFilter(paneId) : undefined
+  return (
+    <OrchestratorChip
+      testId="job-owner-chip"
+      label={open ? `${assigned}. ${t('shell.orchestrator.open')}` : assigned}
+      onOpen={open}
+    >
+      <span className="truncate font-term">{by.ref}</span>
+    </OrchestratorChip>
   )
 }
 
 // One job of the Plan: its title and state, what its agent does, its pane
 // and branch, and (a full client) its last diff and grants in force. A full
-// client's card is one button opening the job's details.
+// client's card opens the job's details: a button under its whole area, for
+// the keyboard and a screen reader, and a click anywhere else on it, so the
+// orchestrator chip is a button beside that one rather than inside it.
 export function JobCard({
   job,
   now,
@@ -215,13 +233,16 @@ export function JobCard({
   workspace,
   jobs = NO_JOBS,
   hidden = NO_IDS,
+  onFilterOwner,
 }: Props) {
   const { t } = useT()
   const detailsId = useId()
+  const openRef = useRef<HTMLButtonElement>(null)
   const title = visibleUnsafe(job.title)
   const status = job.live.status
   const ref = jobPaneRef(job)
-  const assigned = assignedWords(jobAssignedBy(job), t)
+  const by = jobAssignedBy(job)
+  const owner = by?.kind === 'pane' && !!by.ref
   const branch = jobBranch(job)
   const live = jobLiveWords(job, t)
   const runs = jobSetupRuns(job)
@@ -241,7 +262,8 @@ export function JobCard({
     job.priority === 'low' ||
     (job.waitsOn?.length ?? 0) > 0 ||
     (job.state !== 'done' && jobUnlocks(job, jobs).length > 0) ||
-    !!workspace
+    !!workspace ||
+    owner
 
   const body = (
     <>
@@ -270,6 +292,7 @@ export function JobCard({
                 </span>
               </span>
             )}
+            <JobOwnerChip job={job} onFilter={onFilterOwner} />
           </span>
         )}
         {status && live && <span className={LIVE_TONE[status]}>{live}</span>}
@@ -280,11 +303,6 @@ export function JobCard({
               <span className="truncate">{visibleUnsafe(branch)}</span>
             )}
             <JobPRChip summary={job.ciSummary} />
-          </span>
-        )}
-        {assigned && (
-          <span className="max-w-full truncate text-[11px] text-fg-subtle">
-            {assigned}
           </span>
         )}
         {(runs.setup || runs.teardown) && (
@@ -300,28 +318,45 @@ export function JobCard({
     </>
   )
 
+  const frame = `rounded-panel border bg-surface text-[13px] ui-terminal:bg-bg ${
+    selected ? 'border-accent ring-[3px] ring-accent/15' : 'border-border'
+  }`
+  if (!onSelect)
+    return (
+      <article aria-label={title} data-testid="job-card" className={frame}>
+        <div className="flex flex-col items-start gap-1.5 p-3">{body}</div>
+      </article>
+    )
   return (
+    // A click anywhere on the card is the pointer's way in; the keyboard's
+    // is the button under it
     <article
       aria-label={title}
       data-testid="job-card"
-      className={`rounded-panel border bg-surface text-[13px] ui-terminal:bg-bg ${
-        selected ? 'border-accent ring-[3px] ring-accent/15' : 'border-border'
-      }`}
+      onClick={() => {
+        // Text dragged or double-clicked over is being selected, not a
+        // press; a press focuses the card's button, as clicking it did
+        if (window.getSelection()?.toString()) return
+        openRef.current?.focus({ preventScroll: true })
+        onSelect(job)
+      }}
+      className={`relative cursor-pointer transition-colors duration-(--duration-fast) ease-standard hover:bg-surface-raised ${frame}`}
     >
-      {onSelect ? (
-        <button
-          type="button"
-          onClick={() => onSelect(job)}
-          aria-label={title}
-          aria-describedby={detailsId}
-          aria-pressed={!!selected}
-          className={`flex min-h-touch w-full flex-col items-start gap-1.5 rounded-panel p-3 text-left transition-colors duration-(--duration-fast) ease-standard hover:bg-surface-raised ${FOCUS_RING}`}
-        >
-          {body}
-        </button>
-      ) : (
-        <div className="flex flex-col items-start gap-1.5 p-3">{body}</div>
-      )}
+      <button
+        ref={openRef}
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation()
+          onSelect(job)
+        }}
+        aria-label={title}
+        aria-describedby={detailsId}
+        aria-pressed={!!selected}
+        className={`absolute inset-0 rounded-panel ${FOCUS_RING}`}
+      />
+      <div className="relative flex min-h-touch flex-col items-start gap-1.5 p-3 text-left">
+        {body}
+      </div>
     </article>
   )
 }

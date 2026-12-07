@@ -78,6 +78,8 @@ interface Props {
   // mark was clicked), over the workspace filter, until onClearOwner
   ownerFilter?: string
   onClearOwner?: () => void
+  // Shows one orchestrator's jobs and questions alone (a card's chip)
+  onFilterOwner?: (paneId: string) => void
 }
 
 type OpenGroup = 'unread' | 'running' | 'review' | 'todo'
@@ -145,6 +147,7 @@ export function OverviewJobs({
   hiddenGroupIds = NO_IDS,
   ownerFilter,
   onClearOwner,
+  onFilterOwner,
 }: Props) {
   const { t } = useT()
   const store = useJobs()
@@ -296,6 +299,7 @@ export function OverviewJobs({
         selected={job.id === selected?.id}
         jobs={store.jobs}
         hidden={hiddenGroupIds}
+        onFilterOwner={onFilterOwner}
         workspace={
           jobWorkspace(job)
             ? workspaceName(jobWorkspace(job), named)
