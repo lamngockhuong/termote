@@ -124,7 +124,7 @@ export function JobWaitsChip({
     <span
       data-testid="job-waits"
       title={names}
-      className={`inline-flex items-center gap-1 rounded-full border px-2 text-[11px] ${tone}`}
+      className={`pointer-events-auto inline-flex items-center gap-1 rounded-full border px-2 text-[11px] ${tone}`}
     >
       <Link2 size={12} aria-hidden="true" />
       <span aria-hidden="true">{t('jobs.card.waitsOn', { count })}</span>
@@ -161,7 +161,7 @@ export function JobUnlocksChip({
     <span
       data-testid="job-unlocks"
       title={names}
-      className="inline-flex items-center gap-1 rounded-full border border-border px-2 text-[11px] text-fg-muted"
+      className="pointer-events-auto inline-flex items-center gap-1 rounded-full border border-border px-2 text-[11px] text-fg-muted"
     >
       <LockOpen size={12} aria-hidden="true" />
       <span aria-hidden="true">
@@ -222,9 +222,11 @@ export function JobOwnerChip({
 
 // One job of the Plan: its title and state, what its agent does, its pane
 // and branch, and (a full client) its last diff and grants in force. A full
-// client's card opens the job's details: a button under its whole area, for
-// the keyboard and a screen reader, and a click anywhere else on it, so the
-// orchestrator chip is a button beside that one rather than inside it.
+// client's card opens the job's details from a button under its whole area,
+// so the orchestrator chip is a button beside that one rather than inside
+// it. The content above lets the pointer through to that button, but for
+// the chips with a tooltip (waits, unlocks), whose click the card takes, and
+// the orchestrator chip.
 export function JobCard({
   job,
   now,
@@ -334,9 +336,7 @@ export function JobCard({
       aria-label={title}
       data-testid="job-card"
       onClick={() => {
-        // Text dragged or double-clicked over is being selected, not a
-        // press; a press focuses the card's button, as clicking it did
-        if (window.getSelection()?.toString()) return
+        // A chip's tooltip shown, the card's button clicked all the same
         openRef.current?.focus({ preventScroll: true })
         onSelect(job)
       }}
@@ -354,7 +354,7 @@ export function JobCard({
         aria-pressed={!!selected}
         className={`absolute inset-0 rounded-panel ${FOCUS_RING}`}
       />
-      <div className="relative flex min-h-touch flex-col items-start gap-1.5 p-3 text-left">
+      <div className="pointer-events-none relative flex min-h-touch flex-col items-start gap-1.5 p-3 text-left">
         {body}
       </div>
     </article>

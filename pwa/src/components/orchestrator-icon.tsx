@@ -62,8 +62,10 @@ export function mergeOrchestrations(
   }
 }
 
+// pointer-events-auto: the job card's content lets the pointer through to
+// the card's button, but for this chip
 const CHIP =
-  'inline-flex min-w-0 max-w-full shrink items-center gap-1 rounded-full border border-accent/60 bg-accent-soft px-2 text-[11px] leading-[18px] text-accent-text'
+  'pointer-events-auto inline-flex min-w-0 max-w-full shrink items-center gap-1 rounded-full border border-accent/60 bg-accent-soft px-2 text-[11px] leading-[18px] text-accent-text'
 
 interface ChipProps {
   // What it shows beside the branch mark; hidden from a screen reader,

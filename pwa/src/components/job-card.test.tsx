@@ -438,13 +438,20 @@ describe('JobCard, who assigned it', () => {
     expect(onSelect).not.toHaveBeenCalled()
   })
 
-  it('opens the details from anywhere else on the card, once', () => {
+  it('lets the pointer through its content to the button, but for the chips', () => {
     const onSelect = vi.fn()
-    const j = owned()
+    const j = owned({ waitsOn: ['b'] })
     render(
       <JobCard job={j} now={NOW} onSelect={onSelect} onFilterOwner={vi.fn()} />,
     )
-    fireEvent.click(within(card()).getByText('Fix login'))
+    const open = within(card()).getByRole('button', { name: 'Fix login' })
+    expect(open.nextElementSibling).toHaveClass('pointer-events-none')
+    expect(screen.getByTestId('job-waits')).toHaveClass('pointer-events-auto')
+    expect(screen.getByTestId('job-owner-chip')).toHaveClass(
+      'pointer-events-auto',
+    )
+    // A chip with a tooltip clicked: the card's button opens it, once
+    fireEvent.click(screen.getByTestId('job-waits'))
     expect(onSelect).toHaveBeenCalledTimes(1)
     expect(onSelect).toHaveBeenCalledWith(j)
     expect(
@@ -452,18 +459,6 @@ describe('JobCard, who assigned it', () => {
     ).toHaveFocus()
     fireEvent.click(within(card()).getByRole('button', { name: 'Fix login' }))
     expect(onSelect).toHaveBeenCalledTimes(2)
-  })
-
-  it('opens nothing while text on the card is being selected', () => {
-    const onSelect = vi.fn()
-    render(<JobCard job={owned()} now={NOW} onSelect={onSelect} />)
-    // jsdom selects no text from a range: what a drag leaves selected
-    const selection = vi
-      .spyOn(window, 'getSelection')
-      .mockReturnValue({ toString: () => 'login' } as Selection)
-    fireEvent.click(within(card()).getByText('Fix login'))
-    expect(onSelect).not.toHaveBeenCalled()
-    selection.mockRestore()
   })
 
   it('only shows the chip without a filter, or without the pane id', () => {
