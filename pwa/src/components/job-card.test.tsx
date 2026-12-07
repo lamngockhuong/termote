@@ -391,3 +391,46 @@ describe('JobCard setup and teardown', () => {
     expect(screen.queryByTestId('setup-chip-setup')).toBeNull()
   })
 })
+
+describe('JobCard, who assigned it', () => {
+  it('names the orchestrator pane that started it, and says when it ended', () => {
+    const { rerender } = render(
+      <JobCard
+        job={job({
+          owners: [
+            {
+              role: 'started',
+              status: 'running',
+              paneId: '%2',
+              ref: 'app/lead',
+            },
+            { role: 'created', status: 'running', paneId: '%3', ref: 'app/x' },
+          ],
+        })}
+        now={NOW}
+      />,
+    )
+    expect(within(card()).getByText('Assigned by app/lead')).toBeVisible()
+    expect(within(card()).queryByText(/app\/x/)).toBeNull()
+    rerender(
+      <JobCard
+        job={job({ owners: [{ role: 'started', status: 'gone' }] })}
+        now={NOW}
+      />,
+    )
+    expect(
+      within(card()).getByText('Assigned by an orchestrator no longer running'),
+    ).toBeVisible()
+  })
+
+  it("says another Termote for a machine's job, nothing without an owner", () => {
+    const { rerender } = render(
+      <JobCard job={job({ createdBy: 'origin:0123456789abcdef' })} now={NOW} />,
+    )
+    expect(
+      within(card()).getByText('Assigned from another Termote'),
+    ).toBeVisible()
+    rerender(<JobCard job={job({ createdBy: 'pwa', owners: [] })} now={NOW} />)
+    expect(within(card()).queryByText(/^Assigned/)).toBeNull()
+  })
+})

@@ -328,3 +328,56 @@ describe('demo plan routes: a cleanup waiting on .env files', () => {
     ).toBe(404)
   })
 })
+
+describe('demo plan routes: the orchestrator', () => {
+  let state: DemoState
+  const call = async (path: string) => {
+    const res = await route(state, 'GET', new URL(URL_BASE + path), undefined)
+    return res.json()
+  }
+
+  beforeEach(() => {
+    const now = Date.parse('2026-11-24T08:00:00Z')
+    state = createState(() => now)
+  })
+
+  it("names acme-api's Claude Code as the owner of two jobs and of the open question", async () => {
+    const body = await call('/jobs?all=1')
+    expect(body.remoteOwned).toEqual([])
+    const owned = (body.jobs as Job[])
+      .filter((j) => j.owners?.length)
+      .map((j) => [j.id, j.owners])
+    const lead = [
+      {
+        role: 'created',
+        status: 'running',
+        paneId: 'w1:p1',
+        ref: 'acme-api/claude',
+      },
+    ]
+    expect(owned).toEqual(
+      expect.arrayContaining([
+        [DARK, lead],
+        [SEARCH, lead],
+      ]),
+    )
+    expect(owned).toHaveLength(2)
+    const asks = (await call('/asks?state=open')).asks
+    expect(asks).toHaveLength(1)
+    expect(asks[0]).toMatchObject({
+      job: DARK,
+      jobTitle: 'Dark mode for the settings page',
+      live: { status: 'running', paneId: 'w1:p1', ref: 'acme-api/claude' },
+    })
+  })
+
+  it('says gone once the pane runs no agent', async () => {
+    const pane = state.groups[0].tabs[0].panes[0]
+    pane.agent = undefined
+    const dark = ((await call('/jobs?all=1')).jobs as Job[]).find(
+      (j) => j.id === DARK,
+    )
+    expect(dark?.owners).toEqual([{ role: 'created', status: 'gone' }])
+    expect((await call('/asks?state=open')).asks[0].live.status).toBe('gone')
+  })
+})

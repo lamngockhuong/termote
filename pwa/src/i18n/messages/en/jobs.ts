@@ -156,6 +156,14 @@ export default {
   'jobs.card.unlocksNames': 'Unlocks: {names}',
   // For a screen reader, before the workspace's name the card shows
   'jobs.card.workspace': 'In workspace {name}',
+  // Who gave the job: the orchestrator's pane here, or (a machine's job)
+  // the Termote whose orchestrator made or started it there
+  'jobs.card.assignedBy': 'Assigned by {ref}',
+  'jobs.card.assignedByGone': 'Assigned by an orchestrator no longer running',
+  'jobs.card.assignedFromOther': 'Assigned from another Termote',
+  // The Plan shown for one orchestrator only (its mark was clicked)
+  'jobs.owner.chip': 'Orchestrator: {ref}',
+  'jobs.owner.clear': 'Show every orchestrator',
   // A job's details (components/job-detail.tsx); {ago}: "3 min ago"
   'jobs.detail.close': 'Close the details',
   'jobs.detail.state': 'State',

@@ -194,6 +194,8 @@ describe('router', () => {
   afterEach(() => vi.restoreAllMocks())
 
   it('lists no question, and answers one as the server does', async () => {
+    // Without the orchestrator's question the demo starts with
+    state.asks = []
     expect((await call('GET', '/asks')).body).toEqual({
       asks: [],
       readOnly: false,
@@ -257,6 +259,8 @@ describe('router', () => {
   })
 
   it('dismisses an open question as the server does', async () => {
+    // Without the orchestrator's question the demo starts with
+    state.asks = []
     state.asks.push({
       id: 'Q1',
       state: 'open',

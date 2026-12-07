@@ -152,6 +152,9 @@ interface Props {
   onSelectGroup?: (groupId: string) => void
   // Compact: the Agents section under the list, a row opening its pane
   onOpenAgent?: (session: Session, pane: SessionPane) => void
+  // Opens the overview's Plan on one orchestrator's jobs (the mark beside an
+  // agent that orchestrates others)
+  onOpenOrchestrator?: (paneId: string) => void
   // The pane on screen, marked among the agents
   activePaneId?: string
   // Server time minus this device's (ms), for how long each agent has been so
@@ -331,6 +334,7 @@ export function SessionSidebar({
   layout = 'detailed',
   onSelectGroup,
   onOpenAgent,
+  onOpenOrchestrator,
   activePaneId,
   clockOffset = 0,
   hideActions,
@@ -1894,6 +1898,8 @@ export function SessionSidebar({
             activePaneId={activePaneId}
             clockOffset={clockOffset}
             onOpen={onOpenAgent}
+            onOpenOrchestrator={onOpenOrchestrator}
+            hiddenGroupIds={hiddenSet}
           />
         )}
         <SidebarFooter>{footer}</SidebarFooter>

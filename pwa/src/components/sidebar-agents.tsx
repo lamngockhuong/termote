@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
 } from 'react'
+import { useOrchestrators } from '../hooks/use-jobs'
 import { useNow } from '../hooks/use-now'
 import { useSidebarAgentsCollapsed } from '../hooks/use-sidebar-agents-collapsed'
 import { useT } from '../i18n/i18n-context'
@@ -27,6 +28,7 @@ import { tabName } from '../utils/tab-auto-name'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { statusAge } from './agent-card'
 import { AgentStatusBadge } from './agent-status-badge'
+import { OrchestratorIcon } from './orchestrator-icon'
 import {
   ACTIVE_ROW_CLASSES,
   ROW_CLASSES,
@@ -89,7 +91,14 @@ interface Props {
   // Server time minus this device's (ms)
   clockOffset: number
   onOpen: (session: Session, pane: SessionPane) => void
+  // Opens the Plan on one orchestrator's jobs; without it no mark is shown
+  onOpenOrchestrator?: (paneId: string) => void
+  // Workspaces hidden on this browser: their jobs and questions do not
+  // make a pane an orchestrator
+  hiddenGroupIds?: ReadonlySet<string>
 }
+
+const NO_IDS: ReadonlySet<string> = new Set()
 
 // The compact sidebar's Agents: every pane running an agent, in every
 // workspace, by status (those waiting on the user first), each with where
@@ -107,8 +116,11 @@ function AgentsSection({
   activePaneId,
   clockOffset,
   onOpen,
+  onOpenOrchestrator,
+  hiddenGroupIds = NO_IDS,
 }: Omit<Props, 'sessions'> & { cards: OverviewCard[] }) {
   const { t } = useT()
+  const orchestrators = useOrchestrators(hiddenGroupIds)
   const now = useNow(clockOffset)
   const { isCollapsed, toggle } = useSidebarAgentsCollapsed()
   const byStatus = useMemo(() => groupByStatus(cards), [cards])
@@ -178,8 +190,11 @@ function AgentsSection({
     const place = showGroups && group ? group.name || group.id : undefined
     const age = statusAge(pane.agentSince, pane.agentSinceFirstSeen, now, t)
     const active = pane.id === activePaneId
+    const orchestration = onOpenOrchestrator && orchestrators.get(pane.id)
+    // The mark is a button of its own: after the row's in the tab order,
+    // drawn over the room the row keeps for it beside the status
     return (
-      <li key={pane.id}>
+      <li key={pane.id} className="relative">
         <button
           type="button"
           aria-current={active ? 'true' : undefined}
@@ -192,6 +207,9 @@ function AgentsSection({
           } ${FOCUS_RING} focus-visible:-outline-offset-2`}
         >
           <AgentStatusBadge status={status} size={12} />
+          {orchestration && (
+            <span aria-hidden="true" className="size-4 shrink-0" />
+          )}
           <span className="min-w-0 flex-1 truncate ui-terminal:font-label ui-terminal:text-[12px]">
             {place && (
               <>
@@ -211,6 +229,13 @@ function AgentsSection({
             </span>
           )}
         </button>
+        {orchestration && (
+          <OrchestratorIcon
+            orchestration={orchestration}
+            onOpen={() => onOpenOrchestrator?.(pane.id)}
+            className="absolute top-1/2 left-7 -translate-y-1/2"
+          />
+        )}
       </li>
     )
   }

@@ -2,12 +2,24 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NOW_TICK } from '../hooks/use-now'
 import type { Session, SessionGroup, SessionPane } from '../types/session'
+import type { Orchestration } from '../utils/orchestrators'
 import {
   AGENTS_HEIGHT_DEFAULT,
   AGENTS_HEIGHT_MIN,
   AGENTS_HEIGHT_STEP,
   SidebarAgents,
 } from './sidebar-agents'
+
+const orch = vi.hoisted(() => ({
+  map: new Map<string, Orchestration>(),
+  hidden: [] as ReadonlySet<string>[],
+}))
+vi.mock('../hooks/use-jobs', () => ({
+  useOrchestrators: (hidden: ReadonlySet<string>) => {
+    orch.hidden.push(hidden)
+    return orch.map
+  },
+}))
 
 const NOW = Date.parse('2026-11-05T10:00:00Z')
 const ago = (min: number) => new Date(NOW - min * 60_000).toISOString()
@@ -291,5 +303,46 @@ describe('SidebarAgents', () => {
     expect(height()).toBe(px(AGENTS_HEIGHT_DEFAULT))
     fireEvent.keyDown(handle(), { key: 'ArrowUp' })
     expect(height()).toBe(px(AGENTS_HEIGHT_DEFAULT + AGENTS_HEIGHT_STEP))
+  })
+})
+
+describe('SidebarAgents orchestrators', () => {
+  beforeEach(() => {
+    orch.map = new Map([['p-work', { jobs: ['j1'], asks: ['Q1'], remote: 1 }]])
+    orch.hidden = []
+  })
+  afterEach(() => {
+    orch.map = new Map()
+  })
+
+  it("marks an orchestrator's row with a button of its own that opens its Plan", () => {
+    const onOpenOrchestrator = vi.fn()
+    const hide = new Set(['g9'])
+    const { onOpen } = renderAgents({
+      onOpenOrchestrator,
+      hiddenGroupIds: hide,
+    })
+    const marks = screen.getAllByTestId('orchestrator-icon')
+    expect(marks).toHaveLength(1)
+    const mark = marks[0]
+    expect(mark).toHaveAccessibleName(
+      'Orchestrator: 1 job · 1 question waiting · 1 job on other machines. Show its jobs in the Plan',
+    )
+    // Never inside the row's button, and after it in the tab order
+    const row = mark.parentElement!.querySelector('button')!
+    expect(row).not.toBe(mark)
+    expect(row.contains(mark)).toBe(false)
+    expect(
+      row.compareDocumentPosition(mark) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    fireEvent.click(mark)
+    expect(onOpenOrchestrator).toHaveBeenCalledWith('p-work')
+    expect(onOpen).not.toHaveBeenCalled()
+    expect(orch.hidden.at(-1)).toBe(hide)
+  })
+
+  it('shows no mark without a way to open the Plan', () => {
+    renderAgents()
+    expect(screen.queryByTestId('orchestrator-icon')).toBeNull()
   })
 })

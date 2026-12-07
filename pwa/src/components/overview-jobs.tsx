@@ -3,6 +3,7 @@ import {
   CircleArrowUp,
   CircleCheck,
   CircleHelp,
+  GitFork,
   ListTodo,
   Plus,
   SearchX,
@@ -26,6 +27,7 @@ import {
   visibleAsks,
   workspaceName,
 } from '../utils/jobs'
+import { jobOwnedByPane } from '../utils/orchestrators'
 import { sessionAge } from '../utils/session-age'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { JOB_STATE_WORDS, JobCard, jobBranch } from './job-card'
@@ -72,6 +74,10 @@ interface Props {
   // Workspaces hidden on this browser: their jobs are left out, and their
   // names are never shown
   hiddenGroupIds?: ReadonlySet<string>
+  // The pane whose jobs and questions are shown alone (an orchestrator's
+  // mark was clicked), over the workspace filter, until onClearOwner
+  ownerFilter?: string
+  onClearOwner?: () => void
 }
 
 type OpenGroup = 'unread' | 'running' | 'review' | 'todo'
@@ -137,17 +143,39 @@ export function OverviewJobs({
   onCloseActivity,
   groups = NO_GROUPS,
   hiddenGroupIds = NO_IDS,
+  ownerFilter,
+  onClearOwner,
 }: Props) {
   const { t } = useT()
   const store = useJobs()
   // Without the hidden workspaces' jobs; their groups left out of what can
   // be picked, and named by a common label wherever an id is shown
   const hiding = hiddenGroupIds.size > 0
-  const jobs = hiding
+  const visibleJobs = hiding
     ? store.jobs.filter((j) => !hiddenGroupIds.has(jobWorkspace(j)))
     : store.jobs
   // Nor the questions about those jobs: their text may name the project
-  const asks = visibleAsks(store.asks, store.jobs, hiddenGroupIds)
+  const visibleQuestions = visibleAsks(store.asks, store.jobs, hiddenGroupIds)
+  // One orchestrator's alone: an empty list once it no longer runs
+  const jobs =
+    ownerFilter === undefined
+      ? visibleJobs
+      : visibleJobs.filter((j) => jobOwnedByPane(j, ownerFilter))
+  const asks =
+    ownerFilter === undefined
+      ? visibleQuestions
+      : visibleQuestions.filter((a) => a.live?.paneId === ownerFilter)
+  const ownerRef =
+    ownerFilter === undefined
+      ? ''
+      : visibleUnsafe(
+          visibleJobs
+            .flatMap((j) => j.owners ?? [])
+            .find((o) => o.paneId === ownerFilter)?.ref ||
+            visibleQuestions.find((a) => a.live?.paneId === ownerFilter)?.live
+              ?.ref ||
+            ownerFilter,
+        )
   const pickable = hiding
     ? groups.filter((g) => !hiddenGroupIds.has(g.id))
     : groups
@@ -180,7 +208,10 @@ export function OverviewJobs({
   // A workspace with no job now shows every workspace; the choice stays
   // saved, for when its job is listed there again (a workspace opened again,
   // a list read before its repository was known)
-  const filter = byWorkspace ? effectiveFilter(view.filter, jobs, named) : 'all'
+  const filter =
+    byWorkspace && ownerFilter === undefined
+      ? effectiveFilter(view.filter, jobs, named)
+      : 'all'
   const grouped = byWorkspace && view.grouped
   // The text the jobs shown hold in their title or id: this page's only
   const [query, setQuery] = useState('')
@@ -412,6 +443,28 @@ export function OverviewJobs({
             </Button>
           )}
         </div>
+        {ownerFilter !== undefined && (
+          <div className="flex">
+            <span
+              data-testid="plan-owner-chip"
+              className="inline-flex min-w-0 items-center gap-1.5 rounded-full border border-border bg-accent-soft py-0.5 pr-0.5 pl-2.5 text-[12px] text-accent-text"
+            >
+              <GitFork size={12} aria-hidden="true" className="shrink-0" />
+              <span className="truncate">
+                {t('jobs.owner.chip', { ref: ownerRef })}
+              </span>
+              <button
+                type="button"
+                onClick={onClearOwner}
+                aria-label={t('jobs.owner.clear')}
+                title={t('jobs.owner.clear')}
+                className={`flex size-5 shrink-0 items-center justify-center rounded-full hover:bg-surface-raised pointer-coarse:size-8 ${FOCUS_RING}`}
+              >
+                <X size={12} aria-hidden="true" />
+              </button>
+            </span>
+          </div>
+        )}
         {store.error && (
           <p role="status" className="m-0 text-[12px] text-fg-muted">
             {t('jobs.readFailed')}
@@ -423,7 +476,7 @@ export function OverviewJobs({
           outdated={store.asksOutdated}
           now={now}
           onOpenJob={canWrite ? openJob : undefined}
-          openableJobs={new Set(jobs.map((j) => j.id))}
+          openableJobs={new Set(visibleJobs.map((j) => j.id))}
           onOpenPane={canWrite ? onOpenPane : undefined}
           openablePanes={new Set(agents.map((a) => a.paneId))}
         />
@@ -454,7 +507,7 @@ export function OverviewJobs({
                 </button>
               ))}
             </fieldset>
-            {byWorkspace && (
+            {byWorkspace && ownerFilter === undefined && (
               <JobWorkspaceFilter
                 jobs={jobs}
                 groups={named}
