@@ -14,6 +14,8 @@ export default {
   // the agent takes it
   'chat.queued.label': 'Queued',
   'chat.queued.title': '{agent} reads it when it is ready',
+  // Under a message just sent while the server does not have it yet
+  'chat.outgoing.sending': 'Sending…',
 
   // A block folded to a few lines, opened on request (tool cards, a dialog's body)
   'chat.showAll': 'Show all',

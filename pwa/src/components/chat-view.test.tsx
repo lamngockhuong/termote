@@ -1,4 +1,11 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  within,
+} from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ViewProps } from '../app-views'
 import { ThemeProvider } from '../contexts/theme-context'
@@ -12,6 +19,12 @@ import type {
 } from '../hooks/use-mux-api'
 import type { StartRecord } from '../hooks/use-start-agent'
 import type { MessageKey } from '../i18n/messages/en'
+import {
+  addOutgoing,
+  resetOutgoing,
+  settleOutgoing,
+  useOutgoing,
+} from '../utils/chat-outgoing'
 import {
   chatSelection,
   hasChatSelection,
@@ -182,6 +195,7 @@ function layout(
 
 beforeEach(() => {
   resetChatAttachments()
+  resetOutgoing()
   resetChatPlaces()
   vi.clearAllMocks()
   set({})
@@ -1505,6 +1519,59 @@ describe('ChatView agent state', () => {
       />,
     )
     expect(screen.getByRole('region', { name: 'x' })).toBeInTheDocument()
+  })
+})
+
+describe('ChatView: a message just sent', () => {
+  const said = (id: string, text: string): TranscriptEntry => ({
+    id,
+    role: 'user',
+    parts: [{ kind: 'text', text }],
+  })
+
+  it('shows it at once, then the transcript message in its place', () => {
+    set({ entries: [entry(0), entry(1)], status: 'idle' })
+    const { rerender } = render(<ChatView {...props} />)
+    let key = 0
+    act(() => {
+      key = addOutgoing('0', 'hello there', 'e0')
+    })
+    const bubble = () =>
+      screen.queryByText('hello there')?.closest('[data-role]')
+    expect(bubble()).toHaveAttribute('data-role', 'outgoing')
+    expect(screen.getByText('Sending…')).toBeInTheDocument()
+    // Sent: the agent's working row shows before its status says so
+    act(() => settleOutgoing(key, 'sent'))
+    expect(screen.queryByText('Sending…')).toBeNull()
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Claude Code is working…',
+    )
+    // The transcript has it: drawn once, without a second fade
+    set({
+      entries: [entry(0), entry(1), said('u2', 'hello there')],
+      status: 'working',
+    })
+    rerender(<ChatView {...props} />)
+    expect(screen.getAllByText('hello there')).toHaveLength(1)
+    expect(bubble()).toHaveAttribute('data-role', 'user')
+    expect(bubble()).not.toHaveClass('motion-safe:starting:opacity-0')
+    const left = renderHook(() => useOutgoing('0'))
+    expect(left.result.current).toEqual([])
+  })
+
+  it('shows one the agent queued in the queue, until its screen does', () => {
+    set({ entries: [entry(0)], status: 'working' })
+    const { rerender } = render(<ChatView {...props} />)
+    act(() => {
+      settleOutgoing(addOutgoing('0', 'next step', 'e0'), 'queued')
+    })
+    const list = screen.getByRole('list', { name: 'Queued' })
+    expect(within(list).getByText('next step')).toBeInTheDocument()
+    promptStore.queued = ['next step']
+    rerender(<ChatView {...props} />)
+    expect(screen.getAllByText('next step')).toHaveLength(1)
+    const left = renderHook(() => useOutgoing('0'))
+    expect(left.result.current).toEqual([])
   })
 })
 

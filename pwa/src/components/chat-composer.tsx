@@ -57,6 +57,11 @@ import {
   messageWithImages,
   removeImageToken,
 } from '../utils/chat-image-tokens'
+import {
+  addOutgoing,
+  removeOutgoing,
+  settleOutgoing,
+} from '../utils/chat-outgoing'
 import { quoteBlock } from '../utils/chat-quote'
 import {
   chatSelection,
@@ -451,6 +456,18 @@ export function ChatComposer({
     setNotice(null)
     // Before the send: the agent can take the message before it answers
     const queuedAfter = userIdRef.current
+    // A message of text goes to the conversation at once, the box empty, as
+    // if already sent; a command, a shell line or images wait for the send.
+    const shown =
+      !plain && !cmd && !/^\s*[/!]/.test(message)
+        ? addOutgoing(paneId, message, queuedAfter)
+        : undefined
+    if (shown !== undefined) {
+      textRef.current = ''
+      setText('')
+      setCaret(0)
+      saveDraft(paneId, '')
+    }
     try {
       const { queued } = await sendAgentMessage(
         paneId,
@@ -460,6 +477,12 @@ export function ChatComposer({
         imageAt,
         replaceDraft,
       )
+      if (shown !== undefined) {
+        // A queue the Chat view does not show: the notice below says it
+        if (queued && !queueShownAgent(session.agentName)) {
+          removeOutgoing(shown)
+        } else settleOutgoing(shown, queued ? 'queued' : 'sent')
+      }
       // Taken already while the send came back: nothing left to say. An
       // agent whose queue the Chat view shows needs no word of it here.
       if (
@@ -484,6 +507,17 @@ export function ChatComposer({
       }
     } catch (err) {
       setNotice(noticeFor(err, translate))
+      if (shown !== undefined) {
+        // Not sent: out of the conversation, back in the box
+        removeOutgoing(shown)
+        const id = latest.current.paneId
+        const now = textRef.current
+        const back = now ? `${message}\n\n${now}` : message
+        textRef.current = back
+        setText(back)
+        saveDraft(id, back)
+        setCaret(back.length)
+      }
       if (err instanceof AgentRequestError && err.code === 'session_changed') {
         t.refresh()
       }

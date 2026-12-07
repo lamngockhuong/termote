@@ -1,8 +1,10 @@
 import { Clock } from 'lucide-react'
+import { useEffect } from 'react'
 import { useAgentActivity } from '../hooks/use-agent-prompt'
 import type { TranscriptEntry } from '../hooks/use-mux-api'
 import { useT } from '../i18n/i18n-context'
 import type { AgentStatus } from '../types/session'
+import { type Outgoing, removeOutgoing } from '../utils/chat-outgoing'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { chatSide } from './chat-message'
 
@@ -46,21 +48,36 @@ export function pendingQueued(
   return queued.filter((q) => !said.some((s) => sameMessage(q, s)))
 }
 
+// sent: the messages this composer just sent that the agent queued, shown
+// here until its screen shows them in the queue (then dropped) or the
+// transcript has them
 export function ChatQueued({
   paneId,
   status,
   agent,
   entries,
+  sent = [],
 }: {
   paneId: string
   status: AgentStatus | undefined
   agent: string
   entries: TranscriptEntry[]
+  sent?: Outgoing[]
 }) {
   const { queued } = useAgentActivity(paneId, status)
   const pending = pendingQueued(queued, entries)
-  if (pending.length === 0) return null
-  return <ChatQueuedList queued={pending} agent={agent} />
+  const onScreen = sent.filter((o) =>
+    queued.some((q) => sameMessage(q, o.text)),
+  )
+  useEffect(() => {
+    for (const o of onScreen) removeOutgoing(o.key)
+  }, [onScreen])
+  const shown = [
+    ...pending,
+    ...sent.filter((o) => !onScreen.includes(o)).map((o) => o.text),
+  ]
+  if (shown.length === 0) return null
+  return <ChatQueuedList queued={shown} agent={agent} />
 }
 
 export function ChatQueuedList({

@@ -880,7 +880,10 @@ the Chat view shows it waiting (OpenCode, whose queue is not read: the composer 
 messages waiting in the agent's queue, read off its screen (`server/agent_queued.go`: Claude Code's
 `❯` blocks on a background above the "… to send now" row, Codex's rows under "Queued follow-up
 inputs"), which the Chat view shows at the end of the conversation until the transcript has them
-(`pwa/src/components/chat-queued.tsx`). A `blocked` agent is still refused. On psmux `paste-buffer -b` finds no buffer (3.3.8), so `Paste` types the
+(`pwa/src/components/chat-queued.tsx`). A message of text (no command, `!` line or image) leaves the composer's box
+the moment it is sent and shows at the end of the conversation at once ("Sending…" only if the send takes over 0.6s),
+then the agent's working row, until the transcript has a user message after the one last when it was sent; a refused
+send puts it back in the box, a queued one moves to the queue (`pwa/src/utils/chat-outgoing.ts`). A `blocked` agent is still refused. On psmux `paste-buffer -b` finds no buffer (3.3.8), so `Paste` types the
 bracketed paste (`ESC[200~` … `ESC[201~`, LF sent as CR) as hex bytes through `send-keys -H -t
 <exact target>`, in chunks of at most 4096 bytes cut at rune starts (`send-keys -l` turns a line
 break into the text `\n`); a chunk failing after the first, or the first cut short by the

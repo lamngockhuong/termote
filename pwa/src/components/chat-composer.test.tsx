@@ -1,4 +1,11 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+} from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ViewProps } from '../app-views'
 import { resetChatAttachments } from '../hooks/use-chat-attachments'
@@ -10,6 +17,7 @@ import {
 } from '../hooks/use-mux-api'
 import type { FirstMessage } from '../hooks/use-start-agent'
 import { requestDraftInsert } from '../utils/chat-draft'
+import { resetOutgoing, useOutgoing } from '../utils/chat-outgoing'
 import {
   chatSelection,
   hasChatSelection,
@@ -159,6 +167,7 @@ const send = async () => {
 
 beforeEach(() => {
   resetChatAttachments()
+  resetOutgoing()
   vi.clearAllMocks()
   sessionStorage.clear()
   transcript.cursor = 'cur1'
@@ -1703,6 +1712,82 @@ describe('ChatComposer', () => {
       })
       expect(mockSend).not.toHaveBeenCalled()
     })
+  })
+})
+
+describe('ChatComposer: a message shown before it is sent', () => {
+  it('empties the box and shows the message at once, until the send comes back', async () => {
+    let finish: (v: { queued: boolean }) => void = () => {}
+    mockSend.mockImplementationOnce(() => new Promise((r) => (finish = r)))
+    transcript.entries = [
+      { id: 'u1', role: 'user', parts: [{ kind: 'text', text: 'before' }] },
+    ] as TranscriptEntry[]
+    const shown = renderHook(() => useOutgoing('%3'))
+    render(<ChatComposer {...props()} />)
+    type('hello')
+    await send()
+    expect(box()).toHaveValue('')
+    expect(sessionStorage.getItem('termote-chat-draft:%3')).toBeNull()
+    expect(shown.result.current).toEqual([
+      expect.objectContaining({ text: 'hello', after: 'u1', state: 'sending' }),
+    ])
+    await act(async () => finish({ queued: false }))
+    expect(shown.result.current[0].state).toBe('sent')
+  })
+
+  it('takes it back to the box when the send fails', async () => {
+    let fail: (e: unknown) => void = () => {}
+    mockSend.mockImplementationOnce(() => new Promise((_, r) => (fail = r)))
+    const shown = renderHook(() => useOutgoing('%3'))
+    render(<ChatComposer {...props()} />)
+    type('hello')
+    await send()
+    expect(shown.result.current).toHaveLength(1)
+    await act(async () => fail(new AgentRequestError(409, 'busy', 'busy')))
+    expect(shown.result.current).toEqual([])
+    expect(box()).toHaveValue('hello')
+    expect(sessionStorage.getItem('termote-chat-draft:%3')).toBe('hello')
+  })
+
+  it('keeps a command or a shell line in the box until it is sent', async () => {
+    mockSend.mockImplementation(() => new Promise(() => {}))
+    const shown = renderHook(() => useOutgoing('%3'))
+    render(<ChatComposer {...props()} />)
+    type('/compact')
+    await send()
+    expect(box()).toHaveValue('/compact')
+    cleanup()
+    render(<ChatComposer {...props()} />)
+    type('!ls')
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    await send()
+    expect(box()).toHaveValue('!ls')
+    expect(shown.result.current).toEqual([])
+  })
+
+  it('drops a message queued by an agent whose queue the Chat view does not show', async () => {
+    transcript.status = 'working'
+    mockSend.mockResolvedValueOnce({ queued: true })
+    const shown = renderHook(() => useOutgoing('%3'))
+    const p = props()
+    render(
+      <ChatComposer {...p} session={{ ...p.session, agentName: 'opencode' }} />,
+    )
+    type('next')
+    await send()
+    expect(shown.result.current).toEqual([])
+  })
+
+  it('keeps one queued by Claude Code, for the queue under the conversation', async () => {
+    transcript.status = 'working'
+    mockSend.mockResolvedValueOnce({ queued: true })
+    const shown = renderHook(() => useOutgoing('%3'))
+    render(<ChatComposer {...props()} />)
+    type('next')
+    await send()
+    expect(shown.result.current).toEqual([
+      expect.objectContaining({ text: 'next', state: 'queued' }),
+    ])
   })
 })
 

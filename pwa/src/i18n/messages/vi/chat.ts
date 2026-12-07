@@ -10,6 +10,7 @@ export default {
   'chat.activity.background': 'Đã xong lượt · {what} vẫn đang chạy',
   'chat.queued.label': 'Đang chờ',
   'chat.queued.title': '{agent} sẽ đọc khi sẵn sàng',
+  'chat.outgoing.sending': 'Đang gửi…',
 
   'chat.showAll': 'Hiện tất cả',
   'chat.showLess': 'Thu gọn',
