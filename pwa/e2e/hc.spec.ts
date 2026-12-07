@@ -3,7 +3,7 @@ import { readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import type { APIRequestContext } from '@playwright/test'
-import { expect, type Page, test } from './fixtures'
+import { expect, type Page, seedSettings, specSettings, test } from './fixtures'
 import { deviceId, makeCode, pairStranger } from './pairing'
 
 // The herdr-core backend (--mux hc) from the PWA, against a core of its own:
@@ -602,6 +602,7 @@ test.describe('herdr-core from the PWA', () => {
   test('two desktops on one tab: the last one to interact sizes the panes', async ({ browser, baseURL, page, request }) => {
     setAppDoc(null)
     const other = await browser.newContext({ baseURL })
+    await seedSettings(other, specSettings())
     try {
       await expect.poll(async () => (await snapshot(request)).caps.paneArrange, { timeout: 15000 }).toBe(true)
       const res = await request.post('/api/mux/tabs', { headers: WRITE_HEADERS, data: { groupId: space, name: 'drive' } })
