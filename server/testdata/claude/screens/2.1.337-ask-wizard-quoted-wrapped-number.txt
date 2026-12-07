@@ -1,0 +1,21 @@
+
+[38;2;231;231;231m●[39m Read the two review comments.
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+[0m[38;2;153;153;153m← [0m[38;2;0;0;0m[48;2;177;185;249m ☐ Save  [0m☐ Tests  ✔ Submit  →
+
+[0m[2m│ [0m[1mThe review has two points; the first one is open. After a 409 the form reloads, the reload answers 403 and the page shows "no access", then it leaves for the
+[0m[2m│ [0m[1mstart page. Which way should the save recover?
+
+[0m[38;2;177;185;249m❯ [0m[38;2;153;153;153m1. [0m[38;2;177;185;249mRead the account first (Recommended)[0m
+     [0m[38;2;153;153;153mWhen the save fails with 409, read the account again first. If it can still sign up, reload the form; if it cannot, show its new state and do not reload the form, so it never gets a[0m
+     [0m[38;2;153;153;153m403. This also covers the second point.[0m
+  [0m[38;2;153;153;153m2. [0mAsk the reviewer first
+     [0m[38;2;153;153;153mChange nothing yet and write the question down.[0m
+  [0m[38;2;153;153;153m3. [0mKeep the redirect
+     [0m[38;2;153;153;153mLeave the behaviour as it is and say so in the pull request.[0m
+  [0m[38;2;153;153;153m4. Type something.[0m
+[0m[38;2;153;153;153m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[0m
+  5. Chat about this
+
+[0m[38;2;153;153;153mEnter to select · Tab/Arrow keys to navigate · Esc to cancel[0m

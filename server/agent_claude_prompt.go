@@ -901,7 +901,13 @@ func parseDialog(region []screenLine, preview bool) *AgentPrompt {
 				steps = questionSteps(l)
 			}
 		}
-		if m := optionRowRe.FindStringSubmatch(t); m != nil {
+		// A row of an option's detail sits deeper than the options, so one
+		// wrapped to start with a number ("403. …") is not an option.
+		m := optionRowRe.FindStringSubmatch(t)
+		if m != nil && first >= 0 && optionColumn(l.text) != optionColumn(region[first].text) {
+			m = nil
+		}
+		if m != nil {
 			idx, _ := strconv.Atoi(m[1])
 			label := strings.TrimSpace(m[2])
 			if first < 0 {
@@ -934,6 +940,9 @@ func parseDialog(region []screenLine, preview bool) *AgentPrompt {
 		// The tab row of AskUserQuestion is navigation, not the question:
 		// the card's title is the question under it.
 		if t != "" && !isDashedRule(t) && !isQuestionTabs(t) {
+			if wizard {
+				t = withoutQuoteBar(l, t)
+			}
 			head = append(head, t)
 		}
 	}
@@ -1072,6 +1081,32 @@ func refusalLabel(label string) string {
 		return "No"
 	}
 	return label
+}
+
+// optionColumn is the column an option row's number starts at: after the
+// indent and the pointer.
+func optionColumn(row string) int {
+	rest := strings.TrimLeft(row, " ")
+	col := utf8.RuneCountInString(row) - utf8.RuneCountInString(rest)
+	if after, ok := strings.CutPrefix(rest, "❯"); ok {
+		trimmed := strings.TrimLeft(after, " ")
+		col += 1 + utf8.RuneCountInString(after) - utf8.RuneCountInString(trimmed)
+	}
+	return col
+}
+
+// withoutQuoteBar is a question row without the faint "│" Claude Code draws
+// at the start of each row of an AskUserQuestion question (2.1.337). A
+// permission dialog draws one before its command too, kept there.
+func withoutQuoteBar(l screenLine, t string) string {
+	rest, ok := strings.CutPrefix(t, "│")
+	if !ok {
+		return t
+	}
+	if col := utf8.RuneCountInString(l.text) - utf8.RuneCountInString(strings.TrimLeft(l.text, " ")); col < utf8.RuneCountInString(l.solid) && []rune(l.solid)[col] != ' ' {
+		return t // drawn solid: part of the text
+	}
+	return strings.TrimSpace(rest)
 }
 
 // isMultiEndRow: the unnumbered row a multiSelect question draws under its
