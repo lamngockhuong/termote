@@ -70,9 +70,29 @@ giới hạn những gì Termote chạm tới, hãy chạy nó dưới một tà
   bị chỉ xem theo dõi pane Zellij qua `zellij subscribe`, vốn không gõ được.
 - Với herdr-core (`--mux hc`), vốn không có đăng nhập riêng, Termote chỉ chạy native, không bao giờ trong
   container, và `--no-auth` phải kèm `--allow-hc-no-auth`. Termote chỉ gọi một danh sách cố định các
-  method của core, trên những terminal của máy này mà ứng dụng herdr đang hiện, không bao giờ đổi bố cục
-  của ứng dụng, và chỉ ghi nhãn đánh dấu một agent đã được xem. Thiết bị chỉ xem theo dõi qua một
-  observer, mà core không cho gõ cũng không cho đổi kích thước.
+  method của core, và chỉ trên terminal của máy này. Tên và thứ tự bạn đặt được ghi vào bố cục của ứng
+  dụng herdr khi ứng dụng đã có bố cục; chỉ khi ứng dụng chưa có, Termote mới giữ bố cục riêng (một
+  document khác tên `termote-layout`). Trên terminal, Termote chỉ ghi nhãn space và tab của ứng dụng lên
+  terminal thuộc các group của ứng dụng (khi mở terminal mới hoặc split một tab), các tên `termote.*` của
+  mình, và nhãn đánh dấu một agent đã được xem. Thiết bị chỉ xem
+  theo dõi qua một observer, mà core không cho gõ cũng không cho đổi kích thước.
+- Terminal không mang nhãn của ứng dụng herdr (terminal phụ do agent mở, terminal của chương trình
+  khác) cũng được hiện:
+
+  | Với terminal như vậy           | Thiết bị toàn quyền                | Thiết bị chỉ xem |
+  | ------------------------------ | ---------------------------------- | ---------------- |
+  | Xem                            | có                                 | có               |
+  | Gõ, đổi tên, đóng              | có (tên chỉ ghi dạng `termote.*`)  | không            |
+  | Split, sắp xếp, di chuyển      | không                              | không            |
+
+  Trước khi đóng, Termote đọc lại terminal: nó phải vẫn đang chạy, vẫn không có nhãn của ứng dụng, và
+  vẫn do đúng terminal như lúc hiện mở ra.
+- Lý do agent bị chặn là lời của chính chương trình (bất cứ thứ gì in ra terminal cũng đặt được): nó
+  được làm sạch, hiện dưới dạng trích lời agent, chỉ cho thiết bị toàn quyền, và không bao giờ có trong
+  thông báo.
+- Công tắc **Khôi phục màn hình** của herdr-core ghi đúng một dòng trong `config.toml` của herdr-core,
+  chỉ khi bạn bật hoặc tắt, chỉ từ trình duyệt đăng nhập bằng mật khẩu hoặc thiết bị đã ghép cặp (kể cả
+  qua máy khác), và chỉ khi file vẫn như lúc đọc; file không đọc được thì giữ nguyên.
 - Content-Security-Policy ngăn trang tải hay chạy code từ nơi khác.
 - Thiết bị đã ghép cặp có thể có hạn dùng (mặc định 30 ngày khi ghép cặp): quá hạn, thiết bị bị từ chối và
   các terminal đang mở của nó bị đóng. Thiết bị do một thiết bị có hạn ghép cặp không bao giờ dùng được lâu

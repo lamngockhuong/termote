@@ -118,7 +118,7 @@ On a computer, a Herdr tab of 2 to 4 panes shows its panes side by side, in the 
 | On     | A split tab shows its panes side by side  | ✓       |
 | Off    | One pane at a time                        |         |
 
-This setting only appears with Herdr 0.9.3 or later, not on Windows, or with herdr-core (`--mux hc`, the herdr app's layout), on a computer with full rights.
+This setting only appears with Herdr 0.9.3 or later, not on Windows, or with herdr-core (`--mux hc`), on a computer with full rights. With herdr-core before the herdr app has run on the core, Termote keeps the layout itself and each pane takes the size of its box (the last computer you type or click in sets it), so the font fits each box rather than one desktop.
 
 ## Fit Herdr Pane to This Device (Herdr Only)
 
@@ -132,6 +132,17 @@ With this switch on, the PWA sets the pane's size to fit its own screen while th
 | On     | Pane fits this device while it is shown   |         |
 
 This setting only appears with the Herdr and herdr-core backends. On macOS, if the server is killed (`kill -9`) while a device drives the size, the pane keeps that size until the service starts again.
+
+## Restore Screen After a Lost Terminal (herdr-core Only)
+
+herdr-core brings a kept terminal back after it stopped (a crash, a reboot, `hc server stop`). With this switch on, the terminal it brings back shows what was on its screen above the new shell. It takes effect from the next time the core brings a terminal back.
+
+| Option | Behavior                                          | Default |
+| ------ | ------------------------------------------------- | ------- |
+| Off    | A terminal brought back starts with a blank shell | ✓       |
+| On     | It shows its last screen above the new shell      |         |
+
+The switch is herdr-core's own `restore_screen` setting, saved in its `config.toml` (the path is shown under the switch), which the herdr app and `hc` read too: Termote changes only that line, and only when you flip the switch. It appears with herdr-core 0.1.23 or later started with the same settings as Termote, not on Windows for now, on a device with full rights, and changes only from a browser signed in with the password or a paired device. If the file cannot be read, the switch is off and greyed out until you fix the file.
 
 ## Sidebar Layout (Desktop Only)
 

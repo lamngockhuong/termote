@@ -130,8 +130,10 @@ hiện từng pane một kèm dải pane. Xem [Backend Herdr](/vi/usage/sessions
 | Bật      | Tab được chia hiện các pane cạnh nhau      | ✓        |
 | Tắt      | Mỗi lần một pane                           |          |
 
-Cài đặt này chỉ hiện với Herdr 0.9.3 trở lên, không có trên Windows, hoặc với herdr-core (`--mux hc`,
-theo bố cục của ứng dụng herdr), trên máy tính có toàn quyền.
+Cài đặt này chỉ hiện với Herdr 0.9.3 trở lên, không có trên Windows, hoặc với herdr-core (`--mux hc`),
+trên máy tính có toàn quyền. Với herdr-core khi ứng dụng herdr chưa chạy trên phần lõi, Termote tự giữ bố
+cục và mỗi pane lấy khổ theo ô của nó (máy tính bạn gõ hoặc bấm vào sau cùng quyết định khổ), nên cỡ chữ
+vừa với từng ô chứ không theo một desktop.
 
 ## Cho pane Herdr vừa với thiết bị này (Chỉ Herdr)
 
@@ -161,6 +163,25 @@ báo và tiếp tục hiện pane theo kích thước desktop; lần tới trang
 
 Cài đặt này chỉ hiện với backend Herdr và herdr-core. Trên macOS, nếu server bị kill (`kill -9`) lúc một
 thiết bị đang giữ kích thước pane, pane giữ nguyên kích thước đó cho tới khi service khởi động lại.
+
+## Khôi phục màn hình khi mất terminal (Chỉ herdr-core)
+
+Nhãn trong ứng dụng: **Khôi phục màn hình khi mất terminal**.
+
+herdr-core mở lại một terminal được giữ sau khi nó bị dừng (sự cố, khởi động lại máy, `hc server stop`).
+Khi bật công tắc này, terminal được mở lại sẽ hiện nội dung màn hình cũ phía trên shell mới. Thay đổi có
+hiệu lực từ lần sau phần lõi mở lại terminal.
+
+| Tùy chọn | Tác dụng                                               | Mặc định |
+| -------- | ------------------------------------------------------ | -------- |
+| Tắt      | Terminal được mở lại bắt đầu bằng một shell trống      | ✓        |
+| Bật      | Terminal hiện lại màn hình cũ phía trên shell mới      |          |
+
+Công tắc này chính là thiết lập `restore_screen` của herdr-core, lưu trong `config.toml` của nó (đường
+dẫn hiện ngay dưới công tắc); ứng dụng herdr và `hc` cũng đọc file này. Termote chỉ sửa đúng dòng đó, và
+chỉ khi bạn bật hoặc tắt công tắc. Công tắc chỉ hiện với herdr-core 0.1.23 trở lên chạy cùng thiết lập với
+Termote, tạm thời chưa có trên Windows, trên thiết bị có toàn quyền, và chỉ đổi được từ trình duyệt đăng
+nhập bằng mật khẩu hoặc thiết bị đã ghép cặp. Nếu không đọc được file, công tắc tắt và mờ đi cho tới khi bạn sửa file.
 
 ## Bố cục sidebar (Chỉ desktop)
 

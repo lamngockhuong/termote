@@ -60,8 +60,8 @@ React SPA with:
 - **Session Tabs**: Browser-like tabs in the header row for tab switching (hidden/shown via setting), add/remove via UI
 - **Session Chip** (mobile): Header chip that opens the sessions list as a bottom sheet; there is no bottom navigation
 - **Pane Strip**: Second-level switcher shown only when a tab has more than one pane (split panes; on tmux it moves the shared focus, not the stream)
-- **Pane Menu**: Header menu (`pane-layout-menu.tsx`) and palette category `Panes` to split, zoom, swap, resize and close the pane shown, and to pick the previous or next pane (no default key); hidden on a view-only device and without `caps.paneLayout` (the palette keeps the commands, disabled with the reason); with `caps.paneStream` (Herdr, whose stream is one pane) it offers split and close alone in the pane strip, since zoom, swap and resize would change only the desktop, and all of them in the layout view. While the tab is zoomed, Zoom ends the zoom on the zoomed pane
-- **Herdr layout view** (`terminal-stack.tsx`, `utils/layout-view.ts`): on a desktop with full rights, a Herdr tab of 2 to 4 panes (`MAX_LAYOUT_PANES`) shows as the desktop arranges them, from the snapshot's `tab.layout` (`{cols, rows, zoomed, zoomedPaneId?, panes:[{id,x,y,cols,rows}]}`, cells from the top left of the tab's area): a terminal per pane, each its own `observe` stream, placed at its rect, all at the font the area fits at (measured from the terminal font's cell, rows rounded up as xterm.js draws them). Picking a pane (a click, the strip, the palette) changes only the page's pane, never Herdr's focus. No pane drives the size. A zoom on the desktop shows the zoomed pane alone and the page works on it. The pane strip stays in use on a phone, view-only, with more than 4 panes (a toast says so once per tab and page load, also on opening a tab already past it, and again after the tab has been back under the limit, a snapshot without its layout aside; `layoutPanesOverLimit`), without `caps.paneLayout`/`caps.paneStream`, with the setting off (`herdrLayoutView`, on by default), or when the font would fall below `MIN_FONT_SIZE` (it comes back a pixel above it). Strip and layout are one React tree, so picking a pane, a zoom, or switching between them opens no stream for the active pane
+- **Pane Menu**: Header menu (`pane-layout-menu.tsx`) and palette category `Panes` to split, zoom, swap, resize and close the pane shown, and to pick the previous or next pane (no default key); hidden on a view-only device and without `caps.paneLayout` (the palette keeps the commands, disabled with the reason); with `caps.paneStream` (Herdr, whose stream is one pane) it offers split and close alone in the pane strip, since zoom, swap and resize would change only the desktop, and all of them in the layout view; zoom, swap and resize also need `caps.paneArrange` where the backend sends it (herdr-core: only in its own layout). While the tab is zoomed, Zoom ends the zoom on the zoomed pane
+- **Herdr layout view** (`terminal-stack.tsx`, `utils/layout-view.ts`): on a desktop with full rights, a Herdr tab of 2 to 4 panes (`MAX_LAYOUT_PANES`) shows as the desktop arranges them, from the snapshot's `tab.layout` (`{cols, rows, zoomed, zoomedPaneId?, panes:[{id,x,y,cols,rows}]}`, cells from the top left of the tab's area): a terminal per pane, each its own `observe` stream, placed at its rect, all at the font the area fits at (measured from the terminal font's cell, rows rounded up as xterm.js draws them). Picking a pane (a click, the strip, the palette) changes only the page's pane, never Herdr's focus. No pane drives the size, except on herdr-core in Termote's own layout, where each pane is driven to its box (`drivePanes`) and the page that last had a key, a focus or a click takes the driving back. A zoom on the desktop shows the zoomed pane alone and the page works on it. The pane strip stays in use on a phone, view-only, with more than 4 panes (a toast says so once per tab and page load, also on opening a tab already past it, and again after the tab has been back under the limit, a snapshot without its layout aside; `layoutPanesOverLimit`), without `caps.paneLayout`/`caps.paneStream`, with the setting off (`herdrLayoutView`, on by default), or when the font would fall below `MIN_FONT_SIZE` (it comes back a pixel above it). Strip and layout are one React tree, so picking a pane, a zoom, or switching between them opens no stream for the active pane
 - **Agent Status Badge**: Per-pane coding-agent status (idle/working/blocked/done) shown next to the pane. Herdr and hc report it; tmux and Zellij read it from the agent's session file (`claudeStatus`, Codex) as idle, working or blocked, and the activity tracker shows a turn no one saw as done (see Agent notifications)
 - **App icon badge** (`use-app-badge.ts`, setting `appBadge`): the installed app's icon counts the panes whose agent is blocked or done (Windows, macOS, ChromeOS, iOS 16.4+; not Android or Linux Chromium). In the desktop app the page posts the count to `/desktop/badge` instead (see Desktop app)
 - **Keyboard Toolbar**: Virtual keys, Ctrl combos, scroll controls (respects default expanded setting)
@@ -203,21 +203,31 @@ attach a terminal, health) with three implementations:
   `ZELLIJ`, `ZELLIJ_SESSION_NAME` and `ZELLIJ_PANE_ID` (keeping `ZELLIJ_SOCKET_DIR`).
 - **`mux_hc*.go`** (`TERMOTE_MUX=hc`, native on Linux, macOS and Windows, never in a container;
   hc 0.1.16 or later; never auto-detected): Termote is one more client of herdr-core, the core
-  herdr-app talks to, and shows the spaces, tabs and panes herdr-app shows. `hc_conn.go` runs one
+  herdr-app talks to, and shows this machine's terminals in herdr-app's spaces, tabs and panes. `hc_conn.go` runs one
   `hc connect` child in framed mode (hc finds the core's socket or named pipe itself): typed RPCs,
   the events stream and each attach share it on credit-counted channels. `hc_autostart.go` starts
   the core only for a full client's page snapshot, as Herdr's autostart does. `mux_hc.go` follows
   the events and reads herdr-app's layout document (`doc.get`); `mux_hc_doc.go` writes back only
   space and tab names and their order (`doc.set` over the version read); `mux_hc_model.go`
   builds the snapshot from both: a terminal with a `herdr.space` label is a pane, grouped by
-  `herdr.space` and `herdr.tab` as herdr-app places them, without the document by label alone;
-  terminals of other apps stay hidden. A space is named as herdr-app names it (its name, else
-  the git checkout or folder of its first terminal); a tab without a name is its position. New
-  tabs, splits and closes are `terminal.run` with labels (herdr-app picks them up) and
-  `terminal.kill`; zoom, swap, resize and pane names answer `unsupported`. Agent status comes from
-  the program's own OSC 7501 report; `herdr.seen` is shared with every Herdr client
+  `herdr.space` and `herdr.tab` as herdr-app places them. While herdr-app's document is absent,
+  Termote keeps a layout of its own in the core's `termote-layout` document (`mux_hc_layout.go`,
+  `mux_hc_layout_ops.go`): a split tree per tab (right or down, ratios, zoom) and the order of
+  spaces and tabs, brought in line with the terminals on every read; names go to `termote.*`
+  labels. Once herdr-app writes its document, Termote follows it and leaves `termote-layout`
+  alone (`Caps.PaneArrange` off). A terminal without a `herdr.space` (`mux_hc_unlabeled.go`) shows
+  in a tab of one pane: a helper right after its parent's tab, the rest in the group of other
+  terminals (`~other`). A space is named as herdr-app names it (its name, else the git checkout
+  or folder of its first terminal); a tab without a name is its position. New tabs, splits and
+  closes are `terminal.run` with labels (herdr-app picks them up) and `terminal.kill`; with
+  herdr-app's document, zoom, swap, resize and pane names answer `unsupported`. Agent status, a
+  blocked agent's kind and reason and its progress come from the program's own OSC 7501 report;
+  `herdr.seen` is shared with every Herdr client
   (`mux_hc_seen.go`). `hc_stream.go` attaches a full client as a viewer that may type at the
-  terminal's size, a view-only one with `observe`, and attaches again after the core restarts.
+  terminal's size, a view-only one with `observe`, and attaches again after the core restarts; in
+  Termote's own layout the layout view drives each pane to its box, one driver per terminal (the
+  last client to interact). `hc_restore_screen.go` reads and writes `restore_screen` in the core's
+  `config.toml` for Settings.
 
 **Pane layout** (`server/mux_pane_layout.go`, `caps.paneLayout`): `POST
 /api/mux/panes/{id}/split|zoom|swap|resize` call the `Mux` methods `SplitPane`, `ZoomPane`,

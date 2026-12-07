@@ -184,9 +184,12 @@ thì nhấn **Shift+F10** (hoặc phím menu) cũng mở được; trên màn h�
   được ghi lại, và thiết bị chỉ xem không thấy danh sách này.
 - **Đổi tên**: trong menu **⋯**, sửa tên ngay tại chỗ. Phiên tmux riêng của Termote (`main`) và
   phiên Zellij `main` không đổi tên được.
-- **herdr-core**: mỗi group là một space của ứng dụng herdr. Ứng dụng đặt tên space theo thư mục,
-  nên **Tạo workspace** chỉ hỏi thư mục. Khi ứng dụng herdr đã chạy trên máy này, có thể đổi tên
-  space trong menu **⋯**, và ứng dụng herdr cũng hiện tên mới.
+- **herdr-core**: mỗi group là một space của ứng dụng herdr. Khi ứng dụng đã có bố cục, nó đặt tên
+  space theo thư mục, và tên đổi trong menu **⋯** được ghi vào bố cục của ứng dụng nên ứng dụng cũng
+  hiện tên mới. Khi ứng dụng chưa chạy trên phần lõi này, Termote tự giữ tên: space mới lấy tên bạn
+  nhập và đổi tên được. Terminal không thuộc space nào (của chương trình khác) gom vào **Terminal
+  khác**; group này không đổi tên, không di chuyển và không thêm tab được, còn đóng nó thì chỉ đóng
+  các tab nó đang hiện.
 - **Đóng**: trong menu **⋯**, hỏi trước và nói bao nhiêu tab sẽ kết thúc theo. Đóng phiên tmux
   riêng của Termote thì một phiên mới, rỗng được tạo ngay, và mọi thiết bị đang xem nó tự kết nối
   lại vào đó (phiên Zellij `main` cũng vậy). Đóng một phiên Zellij sẽ xóa nó: Zellij không thể khôi
@@ -237,9 +240,14 @@ Mỗi backend có vài điểm khác nhau:
   trên màn hình các pane đổi chỗ, còn dải pane giữ thứ tự cũ. Phóng to kéo mọi client đang xem tab đó,
   kể cả Zellij của bạn, về pane được phóng to. Qua API, lệnh chia vào một thư mục khác thư mục của pane bị
   từ chối (Zellij bỏ qua thư mục này).
-- **herdr-core**: như Herdr, trên máy tính một tab có 2 đến 4 pane hiện các pane cạnh nhau, theo bố
-  cục của ứng dụng herdr. Menu chỉ có **Chia sang phải**, **Chia xuống dưới** và **Đóng pane**: ứng
-  dụng đặt pane mới sau pane cuối của tab, còn phóng to, đổi chỗ và đổi kích thước thì làm trong ứng dụng.
+- **herdr-core**: như Herdr, trên máy tính một tab có 2 đến 4 pane hiện các pane cạnh nhau. Khi ứng
+  dụng herdr đã có bố cục, pane hiện theo bố cục đó và menu chỉ có **Chia sang phải**, **Chia xuống
+  dưới** và **Đóng pane**: ứng dụng đặt pane mới sau pane cuối của tab, còn phóng to, đổi chỗ và đổi
+  kích thước thì làm trong ứng dụng. Khi ứng dụng chưa chạy trên phần lõi này, Termote tự giữ bố cục
+  và có đủ các mục: pane mới nằm bên phải hoặc bên dưới pane đang chọn, và mỗi pane co theo ô của nó
+  (hai máy tính cùng mở một tab thì máy bạn gõ hoặc bấm vào sau cùng quyết định khổ pane). Tab của
+  terminal phụ hay của chương trình khác chỉ có một pane: menu **Pane** chỉ có **Đổi tên pane**, còn
+  đóng tab thì terminal kết thúc.
 
 ### Đặt tên pane
 
@@ -251,8 +259,9 @@ header của chế độ xem Chat và trong thông báo ("api · work / build"),
 nhau. Tên không được bắt đầu bằng `-`, kết thúc bằng `;` hay chứa ký tự điều khiển.
 
 Mục Đổi tên pane có trên tmux từ 3.0, Herdr từ 0.9.3 và Zellij từ 0.45.1, kể cả nơi không có các thao
-tác bố cục (Herdr trên Windows). psmux và thiết bị chỉ xem thì không có mục này. Mỗi bên giữ tên theo
-một cách:
+tác bố cục (Herdr trên Windows), trên herdr-core khi ứng dụng herdr chưa chạy trên phần lõi, và với
+terminal phụ hay terminal của chương trình khác. psmux và thiết bị chỉ xem thì không có mục này. Mỗi
+bên giữ tên theo một cách:
 
 - **tmux**: trong pane option `@termote-name`. Termote không dùng tiêu đề pane vì chương trình chạy
   trong pane ghi đè nó liên tục. tmux trên desktop không hiện tên này.
@@ -260,6 +269,7 @@ một cách:
 - **Zellij**: là tiêu đề của pane, Zellij hiện tiêu đề này. Termote nhớ những tên nó đã đặt trong lúc
   đang chạy; khi Termote khởi động lại, khi phiên được đổi tên, hoặc khi chương trình trong pane tự
   đặt tiêu đề, pane quay về hiện tiêu đề của nó.
+- **herdr-core**: là nhãn `termote.pane` của terminal, ứng dụng herdr không hiện nhãn này.
 
 **Thông tin plugin Herdr báo.** Plugin và công cụ của Herdr có thể báo vài token ngắn cho một workspace hay
 một pane (số PR, môi trường). Termote chỉ đọc và hiện chúng thành chip nhỏ, màu nhạt, viền nét đứt,
@@ -285,14 +295,15 @@ Tab giữ thứ tự lúc được tạo cho tới khi bạn di chuyển nó, v�
 - **Workspace Herdr**: **Dời lên** và **Dời xuống** trong menu **⋯** của workspace, hoặc kéo header
   của nó trên desktop. Workspace của một repo di chuyển cùng các worktree của nó, như trong
   Herdr; một linked worktree không di chuyển riêng được.
-- **Space herdr-core**: như workspace Herdr, khi ứng dụng herdr đã chạy trên máy này. Thứ tự được
-  ghi vào bố cục của ứng dụng herdr, nên sidebar và thanh tab của nó cũng theo.
+- **Space herdr-core**: như workspace Herdr. Thứ tự được ghi vào bố cục của ứng dụng herdr, nên
+  sidebar và thanh tab của nó cũng theo; khi ứng dụng chưa chạy trên phần lõi này thì Termote tự giữ
+  thứ tự. Tab của terminal phụ luôn nằm sau tab của pane cha, còn **Terminal khác** luôn ở cuối.
 
 Các nút này bị ẩn khi đang tìm kiếm, bật lọc agent hoặc sắp xếp "phiên đang chờ lên đầu", vì lúc đó danh sách trên màn
 hình không phải thứ tự thật; thay vào chỗ của chúng (hàng **Phiên đang mở**, menu **⋯** của
 workspace) là một dòng cho biết cần tắt gì để các nút hiện lại. Không hỗ trợ: phiên tmux và phiên Zellij (cả hai đều không có thứ tự phiên), tmux cũ hơn
-3.2, psmux trên Windows, Herdr cũ hơn 0.8.0, tạm thời Herdr trên Windows, và herdr-core khi ứng
-dụng herdr chưa chạy trên máy.
+3.2, psmux trên Windows, Herdr cũ hơn 0.8.0, tạm thời Herdr trên Windows, và herdr-core khi bố cục
+của ứng dụng herdr là loại Termote không đọc được.
 
 <Aside type="caution">
 Với tmux, id của tab là số thứ tự window, và di chuyển một window sẽ đánh số lại các window nó đi
@@ -388,7 +399,7 @@ phiên trên điện thoại) có thêm thanh lọc:
 | ----------------- | --------------------------------------------- |
 | Icon tùy chỉnh    | Chọn emoji làm biểu tượng cho mỗi phiên; khi bạn chưa chọn, phiên đang chạy agent lập trình hiện logo của agent đó (Claude Code, Codex, Gemini CLI, Copilot, Cursor, OpenCode và các agent khác; agent chưa có logo thì hiện 🤖); chọn **Tự động** trong bảng biểu tượng để quay lại cách này |
 | Chat với agent    | Pane chạy Claude Code, Codex hoặc OpenCode có [chế độ xem Chat](/vi/usage/agent-chat/) để đọc và trả lời agent; OpenCode 2 chỉ đọc được qua dịch vụ nền của nó (không dùng được với `--standalone` hay `--server`, và chế độ container chưa hỗ trợ) |
-| Đổi tên           | Đổi tên phiên bất cứ lúc nào; với herdr-core, khi ứng dụng herdr đã chạy trên máy này (trước đó Sửa chỉ đổi biểu tượng) |
+| Đổi tên           | Đổi tên phiên bất cứ lúc nào; với herdr-core, trừ khi bố cục của ứng dụng herdr là loại Termote không đọc được (khi đó Sửa chỉ đổi biểu tượng) |
 | Tự động đồng bộ   | Group/tab/pane được đồng bộ từ server (chu kỳ tùy chỉnh được) |
 | Lưu trữ           | Phiên dựa trên window tmux, tab Herdr hoặc tab Zellij |
 | Trạng thái kết nối | Chỉ báo thời gian thực trên header (xem bên dưới) |
