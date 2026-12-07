@@ -161,47 +161,19 @@ func TestHcRealOwnLayout(t *testing.T) {
 	waitHc(t, "the same layout after a restart", func() bool { return hcRealShape(hcRealSnapshot(t, m2)) == shape })
 }
 
-// herdr-app's document showing up while Termote keeps its own: the snapshot
-// follows herdr-app, pane arrangement stops, and a rename goes to herdr-app's
-// document without touching termote-layout.
-func TestHcRealOwnLayoutYieldsToApp(t *testing.T) {
-	c := newHcRealCore(t)
-	m := c.mux()
-	r := c.rpc()
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-	g := newHcRealGroup(t, c, m)
-	if _, err := m.SplitPane(ctx, g.Tabs[0].Panes[0].ID, SplitRight, ""); err != nil {
-		t.Fatal(err)
-	}
-	waitHc(t, "the split", func() bool {
-		g, _ = hcRealGroup(hcRealSnapshot(t, m), g.ID)
-		return len(g.Tabs[0].Panes) == 2
-	})
-	_, ownVersion := hcRealDoc(t, r, hcOwnDoc)
-	hcRealAppDoc(t, c, m, g)
-	if err := m.ZoomPane(ctx, g.Tabs[0].Panes[0].ID, ZoomOn); err == nil {
-		t.Error("zoom taken while herdr-app keeps the layout")
-	}
-	if err := m.RenameGroup(ctx, g.ID, "from-termote"); err != nil {
-		t.Fatalf("rename: %v", err)
-	}
-	if app, _ := hcRealDoc(t, r, hcAppDoc); !strings.Contains(app, `"from-termote"`) {
-		t.Errorf("herdr-app's document %s", app)
-	}
-	if _, v := hcRealDoc(t, r, hcOwnDoc); v != ownVersion {
-		t.Errorf("termote-layout written after herdr-app came: version %d, was %d", v, ownVersion)
-	}
-}
-
-// A fresh core: the first split makes termote-layout, never herdr-app's
-// document.
+// A fresh core: termote-layout is made at the first read, empty, and the
+// first split goes into it, never into herdr-app's document.
 func TestHcRealOwnLayoutFirstWrite(t *testing.T) {
 	c := newHcRealCore(t)
 	m := c.mux()
 	r := c.rpc()
 	hcRealSnapshot(t, m)
-	if own, _ := hcRealDoc(t, r, hcOwnDoc); own != "" {
+	// Read once, it is only marked seeded: there is no layout to make it from.
+	waitHc(t, "termote-layout marked seeded", func() bool {
+		own, _ := hcRealDoc(t, r, hcOwnDoc)
+		return own != "" && mustLayout(t, own).Seeded
+	})
+	if own, _ := hcRealDoc(t, r, hcOwnDoc); len(mustLayout(t, own).Groups) != 0 {
 		t.Fatalf("termote-layout before any change: %s", own)
 	}
 	g := newHcRealGroup(t, c, m)
@@ -292,6 +264,7 @@ func hcRealUnlabeled(t *testing.T, app bool) {
 	defer cancel()
 	g := newHcRealGroup(t, c, m)
 	if app {
+		hcRealAppMode(t, m)
 		hcRealAppDoc(t, c, m, g)
 	}
 	parent := g.Tabs[0].Panes[0].ID

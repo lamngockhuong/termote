@@ -141,10 +141,33 @@ const groupOf = async (request: APIRequestContext, id: string) => (await snapsho
 const tabOf = async (request: APIRequestContext, id: string) =>
   (await snapshot(request)).groups.flatMap((g) => g.tabs).find((t) => t.id === id)
 
-// Sets herdr-app's document to value (null: none, Termote keeps the layout)
-function setAppDoc(value: unknown) {
-  const [, got] = rpc({ method: 'doc.get', params: { name: 'herdr-app' } })
-  rpc({ method: 'doc.set', params: { name: 'herdr-app', version: got.result.version, value } })
+interface HcDoc {
+  value: unknown
+  version: number
+}
+const docOf = (name: string): HcDoc => rpc({ method: 'doc.get', params: { name } })[1].result
+// Writes a document over the version the core holds (null: none)
+function setDoc(name: string, value: unknown) {
+  rpc({ method: 'doc.set', params: { name, version: docOf(name).version, value } })
+}
+const appDoc = () => docOf('herdr-app')
+const ownDoc = () => docOf('termote-layout')
+interface OwnLayout {
+  source?: string
+  seeded?: boolean
+  groups?: { id: string; tabs: { id: string }[] }[]
+}
+
+// Sets who keeps the layout in termote-layout itself, its layout kept, as
+// Settings does through the server (whose PUT takes no Basic credentials),
+// and waits until the server follows
+async function layoutSource(request: APIRequestContext, source: 'termote' | 'herdr-app') {
+  const cur = (ownDoc().value ?? { schema: 1, groups: [] }) as Record<string, unknown>
+  const rest = Object.fromEntries(Object.entries(cur).filter(([k]) => k !== 'source'))
+  setDoc('termote-layout', source === 'herdr-app' ? { ...rest, source } : rest)
+  await expect
+    .poll(async () => (await snapshot(request)).caps.paneArrange, { timeout: 15000 })
+    .toBe(source === 'termote')
 }
 
 // A write sent past the UI (a same-site JSON request)
@@ -212,10 +235,10 @@ test.describe('herdr-core from the PWA', () => {
   let b = ''
   const madeTabs: string[] = []
 
-  // herdr-app's document before the spec wrote its own, put back after;
-  // the spec's own, put back by a test that takes it away
+  // herdr-app's document and termote-layout before the spec wrote its own,
+  // put back after
   let savedDoc: unknown = null
-  let specDoc: unknown = null
+  let savedOwn: unknown = null
 
   test.beforeAll(() => {
     expect(socket, 'HC_SOCKET').not.toBe('')
@@ -227,10 +250,13 @@ test.describe('herdr-core from the PWA', () => {
     for (const t of liveWith('termote.e2e', '1')) hc('kill', t.address)
     a = runShell(space, tab)
     b = runShell(space, tab)
-    const [, got] = rpc({ method: 'doc.get', params: { name: 'herdr-app' } })
-    savedDoc = got.result.value
+    savedDoc = appDoc().value
+    savedOwn = ownDoc().value
+    // herdr-app keeps the layout, and termote-layout is made already: the
+    // document below is never made into Termote's layout behind a test
+    setDoc('termote-layout', { schema: 1, source: 'herdr-app', seeded: true, groups: [] })
     const block = (id: string, t: string) => ({ id, type: 'block', content: { terminal: t }, size: { weight: 0.5 } })
-    specDoc = {
+    setDoc('herdr-app', {
       spaces: [
         {
           id: space,
@@ -239,15 +265,14 @@ test.describe('herdr-core from the PWA', () => {
           tabs: [{ id: tab, name: 'e2e-tab', root: { id: tab, type: 'row', children: [block('p1', b), block('p2', a)] } }],
         },
       ],
-    }
-    rpc({ method: 'doc.set', params: { name: 'herdr-app', version: got.result.version, value: specDoc } })
+    })
   })
 
   test.afterAll(() => {
     if (!enabled || !isolated) return
     for (const t of liveWith('termote.e2e', '1')) hc('kill', t.address)
-    const [, got] = rpc({ method: 'doc.get', params: { name: 'herdr-app' } })
-    rpc({ method: 'doc.set', params: { name: 'herdr-app', version: got.result.version, value: savedDoc } })
+    setDoc('termote-layout', savedOwn)
+    setDoc('herdr-app', savedDoc)
   })
 
   test.beforeEach(async ({ request }) => {
@@ -255,6 +280,8 @@ test.describe('herdr-core from the PWA', () => {
     // The job runs herdr-core: another backend is a failure, not a skip
     expect(snap.backend, 'the server under test runs hc').toBe('hc')
     expect(snap.caps.paneStream, 'caps.paneStream').toBe(true)
+    // herdr-app keeps the layout unless a test says Termote does
+    await layoutSource(request, 'herdr-app')
   })
 
   test.afterEach(async ({ request }) => {
@@ -389,9 +416,11 @@ test.describe('herdr-core from the PWA', () => {
       await request.delete(`/api/mux/devices/${id}`, { headers: { 'Content-Type': 'application/json' } })
     }
   })
-  // Without herdr-app's document Termote keeps the layout itself: splits in
-  // both directions, zoom, swap, resize and a pane name, kept on reload;
-  // once herdr-app keeps it again, the Pane menu has no zoom, swap, resize
+  // Termote keeps the layout, herdr-app's document left over on the core
+  // (the default): a new tab named at once and moved, splits in both
+  // directions, zoom, swap, resize and a pane name, kept on reload, and
+  // herdr-app's document never written; once herdr-app keeps it, the Pane
+  // menu has no zoom, swap, resize
   test('Termote keeps the layout without herdr-app', async ({ page, request }) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     const panesOf = async (id: string) => (await tabOf(request, id))?.panes ?? []
@@ -400,85 +429,89 @@ test.describe('herdr-core from the PWA', () => {
       return Object.fromEntries((l?.panes ?? []).map((p) => [p.id, p]))
     }
     const box = async (id: string) => (await layoutPane(page, id).boundingBox())!
-    setAppDoc(null)
-    try {
-      await expect.poll(async () => (await snapshot(request)).caps.paneArrange, { timeout: 15000 }).toBe(true)
-      await openTab(page, space, tab)
-      const res = await request.post('/api/mux/tabs', { headers: WRITE_HEADERS, data: { groupId: space, name: 'own' } })
-      expect(res.ok(), await res.text()).toBe(true)
-      const own: string = (await res.json()).id
-      madeTabs.push(own)
-      await expect.poll(async () => (await panesOf(own)).length, { timeout: 15000 }).toBe(1)
-      const [first] = await panesOf(own)
-      await page.goto(`/#/s/${encodeURIComponent(space)}/${encodeURIComponent(own)}`)
-      await page.reload()
-      await connected(page)
+    await layoutSource(request, 'termote')
+    const appVersion = appDoc().version
+    await openTab(page, space, tab)
+    const res = await request.post('/api/mux/tabs', { headers: WRITE_HEADERS, data: { groupId: space, name: 'own' } })
+    expect(res.ok(), await res.text()).toBe(true)
+    const own: string = (await res.json()).id
+    madeTabs.push(own)
+    await expect.poll(async () => (await panesOf(own)).length, { timeout: 15000 }).toBe(1)
+    const [first] = await panesOf(own)
+    // Named at once (no wait for herdr-app), and moved first
+    expect((await tabOf(request, own))?.name).toBe('own')
+    const moved = await request.post(`/api/mux/tabs/${encodeURIComponent(own)}/move`, {
+      headers: WRITE_HEADERS,
+      data: { index: 0 },
+    })
+    expect(moved.ok(), await moved.text()).toBe(true)
+    await expect.poll(async () => (await groupOf(request, space))?.tabs[0]?.id, { timeout: 15000 }).toBe(own)
+    await page.goto(`/#/s/${encodeURIComponent(space)}/${encodeURIComponent(own)}`)
+    await page.reload()
+    await connected(page)
 
-      // Split right, then the new pane (picked) down
-      await paneAction(page, 'Split right')
-      await expect.poll(async () => (await panesOf(own)).length, { timeout: 15000 }).toBe(2)
-      const right = (await panesOf(own)).find((p) => p.id !== first.id)!
-      await expect(layoutPane(page, right.id)).toBeVisible({ timeout: 15000 })
-      await layoutPane(page, right.id).locator('.xterm').click()
-      await paneAction(page, 'Split down')
-      await expect.poll(async () => (await panesOf(own)).length, { timeout: 15000 }).toBe(3)
-      const down = (await panesOf(own)).find((p) => p.id !== first.id && p.id !== right.id)!
-      await expect
-        .poll(
-          async () => {
-            const p = await at(own)
-            return !!p[down.id] && p[right.id].x > p[first.id].x && p[down.id].x === p[right.id].x && p[down.id].y > p[right.id].y
-          },
-          { timeout: 15000 },
-        )
-        .toBe(true)
-      await expect(layoutPane(page, down.id)).toBeVisible({ timeout: 15000 })
-      const [bf, br, bd] = [await box(first.id), await box(right.id), await box(down.id)]
-      expect(br.x).toBeGreaterThan(bf.x + bf.width / 2)
-      expect(bd.y).toBeGreaterThan(br.y + br.height / 2)
+    // Split right, then the new pane (picked) down
+    await paneAction(page, 'Split right')
+    await expect.poll(async () => (await panesOf(own)).length, { timeout: 15000 }).toBe(2)
+    const right = (await panesOf(own)).find((p) => p.id !== first.id)!
+    await expect(layoutPane(page, right.id)).toBeVisible({ timeout: 15000 })
+    await layoutPane(page, right.id).locator('.xterm').click()
+    await paneAction(page, 'Split down')
+    await expect.poll(async () => (await panesOf(own)).length, { timeout: 15000 }).toBe(3)
+    const down = (await panesOf(own)).find((p) => p.id !== first.id && p.id !== right.id)!
+    await expect
+      .poll(
+        async () => {
+          const p = await at(own)
+          return !!p[down.id] && p[right.id].x > p[first.id].x && p[down.id].x === p[right.id].x && p[down.id].y > p[right.id].y
+        },
+        { timeout: 15000 },
+      )
+      .toBe(true)
+    await expect(layoutPane(page, down.id)).toBeVisible({ timeout: 15000 })
+    const [bf, br, bd] = [await box(first.id), await box(right.id), await box(down.id)]
+    expect(br.x).toBeGreaterThan(bf.x + bf.width / 2)
+    expect(bd.y).toBeGreaterThan(br.y + br.height / 2)
 
-      // Zoom the picked pane, then back
-      await layoutPane(page, down.id).locator('.xterm').click()
-      await paneAction(page, 'Zoom')
-      await expect.poll(async () => (await tabOf(request, own))?.layout?.zoomedPaneId, { timeout: 15000 }).toBe(down.id)
-      await expect(layoutPane(page, first.id)).toBeHidden({ timeout: 15000 })
-      await paneAction(page, 'Zoom')
-      await expect.poll(async () => (await tabOf(request, own))?.layout?.zoomedPaneId ?? '', { timeout: 15000 }).toBe('')
-      await expect(layoutPane(page, first.id)).toBeVisible({ timeout: 15000 })
+    // Zoom the picked pane, then back
+    await layoutPane(page, down.id).locator('.xterm').click()
+    await paneAction(page, 'Zoom')
+    await expect.poll(async () => (await tabOf(request, own))?.layout?.zoomedPaneId, { timeout: 15000 }).toBe(down.id)
+    await expect(layoutPane(page, first.id)).toBeHidden({ timeout: 15000 })
+    await paneAction(page, 'Zoom')
+    await expect.poll(async () => (await tabOf(request, own))?.layout?.zoomedPaneId ?? '', { timeout: 15000 }).toBe('')
+    await expect(layoutPane(page, first.id)).toBeVisible({ timeout: 15000 })
 
-      // Swap the first pane with the next: it moves right
-      await layoutPane(page, first.id).locator('.xterm').click()
-      await paneAction(page, 'Swap with next pane')
-      await expect.poll(async () => (await at(own))[first.id]?.x ?? 0, { timeout: 15000 }).toBeGreaterThan(0)
+    // Swap the first pane with the next: it moves right
+    await layoutPane(page, first.id).locator('.xterm').click()
+    await paneAction(page, 'Swap with next pane')
+    await expect.poll(async () => (await at(own))[first.id]?.x ?? 0, { timeout: 15000 }).toBeGreaterThan(0)
 
-      // Resize: its left edge moves
-      const width = (await box(first.id)).width
-      await paneAction(page, 'Resize left')
-      await expect.poll(async () => (await box(first.id)).width, { timeout: 15000 }).not.toBeCloseTo(width, 0)
-      await page.keyboard.press('Escape')
+    // Resize: its left edge moves
+    const width = (await box(first.id)).width
+    await paneAction(page, 'Resize left')
+    await expect.poll(async () => (await box(first.id)).width, { timeout: 15000 }).not.toBeCloseTo(width, 0)
+    await page.keyboard.press('Escape')
 
-      // A pane's name
-      const named = await request.patch(`/api/mux/panes/${encodeURIComponent(right.id)}`, {
-        headers: WRITE_HEADERS,
-        data: { name: 'logs' },
-      })
-      expect(named.ok(), await named.text()).toBe(true)
-      await expect.poll(async () => (await panesOf(own)).find((p) => p.id === right.id)?.name, { timeout: 15000 }).toBe('logs')
+    // A pane's name
+    const named = await request.patch(`/api/mux/panes/${encodeURIComponent(right.id)}`, {
+      headers: WRITE_HEADERS,
+      data: { name: 'logs' },
+    })
+    expect(named.ok(), await named.text()).toBe(true)
+    await expect.poll(async () => (await panesOf(own)).find((p) => p.id === right.id)?.name, { timeout: 15000 }).toBe('logs')
 
-      // Reloaded: the same layout, termote-layout untouched
-      const ownDoc = () => rpc({ method: 'doc.get', params: { name: 'termote-layout' } })[1].result
-      const before = ownDoc()
-      expect(JSON.stringify(before.value)).toContain(first.id)
-      await page.reload()
-      await connected(page)
-      for (const id of [first.id, right.id, down.id]) await expect(layoutPane(page, id)).toBeVisible({ timeout: 15000 })
-      expect(ownDoc()).toEqual(before)
-    } finally {
-      setAppDoc(specDoc)
-    }
+    // Reloaded: the same layout, termote-layout untouched
+    const before = ownDoc()
+    expect(JSON.stringify(before.value)).toContain(first.id)
+    await page.reload()
+    await connected(page)
+    for (const id of [first.id, right.id, down.id]) await expect(layoutPane(page, id)).toBeVisible({ timeout: 15000 })
+    expect(ownDoc()).toEqual(before)
+    expect(appDoc().version, "herdr-app's document written").toBe(appVersion)
 
-    // herdr-app keeps the layout again: Termote splits, never arranges
-    await expect.poll(async () => (await snapshot(request)).caps.paneArrange, { timeout: 15000 }).toBe(false)
+    // herdr-app keeps the layout: Termote splits, never arranges
+    await layoutSource(request, 'herdr-app')
     await page.goto(`/#/s/${encodeURIComponent(space)}/${encodeURIComponent(tab)}`)
     await page.reload()
     await connected(page)
@@ -600,11 +633,10 @@ test.describe('herdr-core from the PWA', () => {
   // Two desktops on one tab of Termote's own layout: the last one to
   // interact sizes the panes to its boxes
   test('two desktops on one tab: the last one to interact sizes the panes', async ({ browser, baseURL, page, request }) => {
-    setAppDoc(null)
+    await layoutSource(request, 'termote')
     const other = await browser.newContext({ baseURL })
     await seedSettings(other, specSettings())
     try {
-      await expect.poll(async () => (await snapshot(request)).caps.paneArrange, { timeout: 15000 }).toBe(true)
       const res = await request.post('/api/mux/tabs', { headers: WRITE_HEADERS, data: { groupId: space, name: 'drive' } })
       expect(res.ok(), await res.text()).toBe(true)
       const drive: string = (await res.json()).id
@@ -645,7 +677,83 @@ test.describe('herdr-core from the PWA', () => {
       await expect.poll(() => terminal(first.id).cols, { timeout: 15000 }).toBe(wide)
     } finally {
       await other.close()
-      setAppDoc(specDoc)
+    }
+  })
+
+  // The layout source from Settings, without a restart. To Termote on a core
+  // whose termote-layout was never made (a machine where herdr-app ran once):
+  // made from herdr-app's document, its names and order kept; to herdr-app
+  // and back, the Pane menu follows and nothing is made again. A view-only
+  // device is not offered it
+  test('the layout source setting switches without a restart', async ({ browser, baseURL, page, request }) => {
+    setDoc('termote-layout', { schema: 1, source: 'herdr-app', groups: [] })
+    const appVersion = appDoc().version
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await openTab(page, space, tab)
+    const choose = async (name: 'Termote' | 'herdr-app') => {
+      await page.getByRole('button', { name: 'More' }).click()
+      await page.getByRole('menuitem', { name: 'Settings' }).click()
+      await page.getByRole('navigation', { name: 'Settings groups' }).getByRole('button', { name: 'Terminal' }).click()
+      const radio = page.getByRole('radiogroup', { name: 'Layout source' }).getByRole('radio', { name })
+      await radio.click()
+      await expect(radio).toHaveAttribute('aria-checked', 'true', { timeout: 15000 })
+      await page.keyboard.press('Escape')
+    }
+    const zoomOffered = async () => {
+      await page.getByRole('button', { name: 'Pane', exact: true }).click()
+      await expect(page.getByRole('menuitem', { name: 'Split right', exact: true })).toBeVisible()
+      const n = await page.getByRole('menuitem', { name: /Zoom/ }).count()
+      await page.keyboard.press('Escape')
+      return n > 0
+    }
+
+    await choose('Termote')
+    await expect
+      .poll(
+        () => {
+          const l = ownDoc().value as OwnLayout | null
+          return l?.seeded ? l.groups?.find((g) => g.id === space)?.tabs.map((t) => t.id) : undefined
+        },
+        { timeout: 15000 },
+      )
+      .toEqual([tab])
+    await expect
+      .poll(async () => {
+        const g = await groupOf(request, space)
+        return g && { name: g.name, tabs: g.tabs.map((t) => ({ name: t.name, panes: t.panes.map((p) => p.id) })) }
+      })
+      .toEqual({ name: 'e2e-space', tabs: [{ name: 'e2e-tab', panes: [b, a] }] })
+    await expect(page.locator('aside section[aria-label="e2e-space"]')).toBeVisible({ timeout: 15000 })
+    await expect.poll(zoomOffered, { timeout: 15000 }).toBe(true)
+    const made = ownDoc()
+
+    await choose('herdr-app')
+    await expect.poll(async () => (await snapshot(request)).caps.paneArrange, { timeout: 15000 }).toBe(false)
+    await expect.poll(zoomOffered, { timeout: 15000 }).toBe(false)
+    await choose('Termote')
+    await expect.poll(async () => (await snapshot(request)).caps.paneArrange, { timeout: 15000 }).toBe(true)
+    await expect.poll(zoomOffered, { timeout: 15000 }).toBe(true)
+    const back = ownDoc()
+    expect(back.version, 'two switches, nothing made again').toBe(made.version + 2)
+    expect((back.value as OwnLayout).groups).toEqual((made.value as OwnLayout).groups)
+    expect(appDoc().version, "herdr-app's document written").toBe(appVersion)
+
+    const name = marker('e2e-hc-source-viewer')
+    const { code } = await makeCode(request, 'view', name)
+    const viewer = await pairStranger(browser, baseURL, code)
+    try {
+      const seen = await (await viewer.request.get('/api/mux/hc/layout-source')).json()
+      expect(seen).toEqual(expect.objectContaining({ supported: false }))
+      expect(seen.source).toBeUndefined()
+      await viewer.getByRole('button', { name: 'More' }).click()
+      await viewer.getByRole('menuitem', { name: 'Settings' }).click()
+      const terminalGroup = viewer.getByRole('navigation', { name: 'Settings groups' }).getByRole('button', { name: 'Terminal' })
+      if (await terminalGroup.count()) await terminalGroup.click()
+      await expect(viewer.getByRole('radiogroup', { name: 'Layout source' })).toHaveCount(0)
+    } finally {
+      await viewer.context().close()
+      const id = await deviceId(request, name)
+      await request.delete(`/api/mux/devices/${id}`, { headers: { 'Content-Type': 'application/json' } })
     }
   })
 })
