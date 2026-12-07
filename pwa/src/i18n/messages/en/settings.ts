@@ -212,6 +212,13 @@ export default {
   'settings.fitPane': 'Fit herdr pane to this device',
   'settings.fitPaneDesc':
     "The pane on the computer takes this screen's size while you watch it",
+  'settings.hcLayoutSource': 'Layout source',
+  'settings.hcLayoutSourceDesc':
+    'Who keeps the spaces, tabs and panes on this machine. Termote keeps its own layout; choose herdr-app if you use herdr-app here. Every Termote and herdr-app using this herdr-core follows the same choice',
+  'settings.hcLayoutSourceTermote': 'Termote',
+  'settings.hcLayoutSourceHerdrApp': 'herdr-app',
+  'settings.hcLayoutSourceNotChangeable':
+    'Change it from a browser signed in with the password or a paired device. A server started with --no-auth cannot change it',
   'settings.hcRestoreScreen': 'Restore screen after a lost terminal',
   'settings.hcRestoreScreenDesc':
     'When herdr-core brings a terminal back after it stopped, the terminal shows what was on its screen above the new shell. Takes effect from the next recovery. Saved in {path}, which herdr-app and hc read too',

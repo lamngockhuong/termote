@@ -521,6 +521,46 @@ export async function setHcRestoreScreen(
   return res.json()
 }
 
+// herdr-core's layout source (Settings, hc only): who keeps the spaces, tabs
+// and panes, Termote or herdr-app, the same for every client of the core.
+// readable: the core's termote-layout is one Termote reads; changeable:
+// this browser may change it (signed in, or a paired device). A view-only
+// device or another backend gets supported false; source is absent when
+// the core names one Termote does not know.
+export type HcLayoutSourceName = 'termote' | 'herdr-app'
+
+export interface HcLayoutSource {
+  supported: boolean
+  source?: HcLayoutSourceName
+  readable: boolean
+  changeable: boolean
+}
+
+const hcLayoutSourcePath = '/hc/layout-source'
+
+export async function fetchHcLayoutSource(): Promise<HcLayoutSource> {
+  const res = await fetch(`${apiBase()}${hcLayoutSourcePath}`, {
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  })
+  if (!res.ok) throw await requestError(res, true)
+  return res.json()
+}
+
+// Sets the layout source; a refusal throws a RequestError with its code
+// (errors.<code>).
+export async function setHcLayoutSource(
+  source: HcLayoutSourceName,
+): Promise<HcLayoutSource> {
+  const res = await fetch(`${apiBase()}${hcLayoutSourcePath}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ source }),
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  })
+  if (!res.ok) throw await requestError(res)
+  return res.json()
+}
+
 // A plan limits write the server refused: its code, for errors.<code>
 export class PlanLimitsError extends Error {
   constructor(readonly code: string) {

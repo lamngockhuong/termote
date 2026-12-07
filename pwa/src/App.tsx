@@ -3547,6 +3547,8 @@ export default function App({
         driveSizeSupported={!!mux.caps.driveSize && !readOnly}
         layoutViewSupported={panesOneByOne && !readOnly && !isMobile}
         hcRestoreScreen={mux.backend === 'hc' && !readOnly}
+        hcLayoutSource={mux.backend === 'hc' && !readOnly}
+        onHcLayoutSourceChange={() => void refreshSessions()}
         pushAvailable={!!mux.caps.push}
         readOnly={readOnly}
         devices={!!mux.caps.devices && !readOnly}

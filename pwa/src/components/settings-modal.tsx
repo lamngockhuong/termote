@@ -17,9 +17,13 @@ import {
 } from '../hooks/use-history-close'
 import { useIsMobile } from '../hooks/use-media-query'
 import {
+  fetchHcLayoutSource,
   fetchHcRestoreScreen,
+  type HcLayoutSource,
+  type HcLayoutSourceName,
   type HcRestoreScreen,
   RequestError,
+  setHcLayoutSource,
   setHcRestoreScreen,
 } from '../hooks/use-mux-api'
 import {
@@ -130,6 +134,11 @@ interface Props {
   // herdr-core answers (mux.backend hc) and this device may change it: the
   // restore_screen row asks the server whether the core reads it
   hcRestoreScreen?: boolean
+  // herdr-core answers and this device may change it: the layout source row
+  // asks the server; a change it made calls onHcLayoutSourceChange, so the
+  // snapshot (and what the layout offers) follows at once.
+  hcLayoutSource?: boolean
+  onHcLayoutSourceChange?: () => void
   // The server sends Web Push (caps.push); turning notifications on then
   // subscribes this device, turning them off unsubscribes it.
   pushAvailable?: boolean
@@ -251,6 +260,78 @@ function HcRestoreScreenRow() {
       {(error || !state.readable) && (
         <p role="alert" className="m-0 w-full text-[12px] text-danger">
           {error ?? t('errors.hc_config_unreadable')}
+        </p>
+      )}
+    </SettingsRow>
+  )
+}
+
+const HC_LAYOUT_SOURCES: HcLayoutSourceName[] = ['termote', 'herdr-app']
+
+// herdr-core's layout source: Termote's own layout or herdr-app's, kept in
+// the core for every client. Off (with why) where this browser may not
+// change it, or the core's layout is not one Termote reads.
+function HcLayoutSourceRow({ onChange }: { onChange?: () => void }) {
+  const { t } = useT()
+  const [state, setState] = useState<HcLayoutSource | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => {
+    let live = true
+    fetchHcLayoutSource()
+      .then((s) => live && setState(s))
+      .catch(() => live && setState(null))
+    return () => {
+      live = false
+    }
+  }, [])
+  if (!state?.supported) return null
+  const off = busy || !state.readable || !state.changeable
+  const change = async (source: HcLayoutSourceName) => {
+    if (off || source === state.source) return
+    setBusy(true)
+    setError(null)
+    try {
+      setState(await setHcLayoutSource(source))
+      onChange?.()
+    } catch (err) {
+      setError(
+        err instanceof RequestError
+          ? serverErrorText(err, t)
+          : t('errors.unknown'),
+      )
+    } finally {
+      setBusy(false)
+    }
+  }
+  const why = !state.readable
+    ? t('errors.own_layout_unknown')
+    : !state.changeable
+      ? t('settings.hcLayoutSourceNotChangeable')
+      : null
+  return (
+    <SettingsRow
+      title={t('settings.hcLayoutSource')}
+      desc={t('settings.hcLayoutSourceDesc')}
+    >
+      <fieldset disabled={off} className="m-0 min-w-0 border-0 p-0">
+        <SegmentedControl
+          label={t('settings.hcLayoutSource')}
+          options={HC_LAYOUT_SOURCES.map((s) => ({
+            value: s,
+            content: t(
+              s === 'termote'
+                ? 'settings.hcLayoutSourceTermote'
+                : 'settings.hcLayoutSourceHerdrApp',
+            ),
+          }))}
+          value={state.source ?? ('' as HcLayoutSourceName)}
+          onChange={(v) => void change(v)}
+        />
+      </fieldset>
+      {(error || why) && (
+        <p role="alert" className="m-0 w-full text-[12px] text-danger">
+          {error ?? why}
         </p>
       )}
     </SettingsRow>
@@ -770,6 +851,8 @@ export function SettingsModal({
   driveSizeSupported = false,
   layoutViewSupported = false,
   hcRestoreScreen = false,
+  hcLayoutSource = false,
+  onHcLayoutSourceChange,
   pushAvailable = false,
   onEnableNotify,
   onDisableNotify,
@@ -1156,6 +1239,9 @@ export function SettingsModal({
                 onChange={(v) => onUpdateSetting('driveTerminalSize', v)}
               />
             </SettingsRow>
+          )}
+          {hcLayoutSource && (
+            <HcLayoutSourceRow onChange={onHcLayoutSourceChange} />
           )}
           {hcRestoreScreen && <HcRestoreScreenRow />}
         </>

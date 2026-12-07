@@ -359,6 +359,22 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   the bytes read, else 409 `hc_config_changed`. A write logs `audit: hc_restore_screen on= by= via=`, never the
   file. The core reads the key at its next recovery (`TestWithRestoreScreen`, `TestHcRestoreScreenSetting`,
   `TestHcRestoreScreenRoute`).
+- **herdr-core layout source** (`server/hc_layout_source.go`; `GET|PUT /api/mux/hc/layout-source`, Settings,
+  `--mux hc` only): who keeps the layout, Termote or herdr-app, as the `source` of the core's `termote-layout`
+  (herdr-core, above), shared by every client of the core. `GET` answers `{supported, source, readable,
+  changeable}` from a fresh `doc.get`: `source` only as `termote` or `herdr-app` (a word Termote does not know
+  is left out, never echoed), `readable` false for another schema, `changeable` the request's own `canGrant`
+  (false without sign-in, `--no-auth`, and over the bridge unless a signed-in browser sent it); a view-only
+  client and any other backend get the zero value. `PUT {source}` (body at most 1 KiB): `requireWriteRole`, a
+  value other than `termote`/`herdr-app` 400, then only from a browser signed in with the password or a paired
+  device (`canGrant`, here or where the bridge comes from), else 403 `hc_config_browser_only`; another backend
+  501 `unsupported`. It writes only `source` (absent for Termote) into `termote-layout` over the version read
+  (`writeDoc`), keeping its layout and `seeded`; another schema is not written over (409
+  `own_layout_unknown`), a `source` Termote does not know is (the way out); the same source writes nothing.
+  Only a write that went through (the `doc.set` callback, never a no-op) logs `audit: hc_layout_source source=
+  by= via=`, and, set to Termote while never seeded, starts the one seeding (herdr-core, above). The state
+  takes the write at once, so caps, snapshot and streams follow without a restart; other clients follow its
+  `doc` event (`TestHcLayoutSourceRoute`, `TestHcLayoutSourceSwitchLive`).
 - **Pane processes** (`server/mux_process.go`): the snapshot carries each pane's foreground
   process `{name, cwd}`; tmux tabs also carry every pane's in `processes` (on psmux the snapshot
   holds only the window's active pane). The name is the first word of what the OS reports (cut at
