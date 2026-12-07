@@ -188,8 +188,8 @@ Part of the [security invariants](README.md): other Termote servers reached over
   `jobs/{id}/grants*` (the machine decides each by origin on the bridge, Machine bridge), of
   the orchestrator's questions `asks` with `GET`/`HEAD`, `asks/{id}/answer` and `asks/{id}/dismiss` only: the one
   method check of the allowlist, `machineAsksAdd`; `plan-limits` and its `refresh`, `consent` and
-  `statusline`, never `report`; `hc/restore-screen` (its `PUT` from a browser signed in where the bridge
-  comes from only, herdr-core restore_screen); `worktree-setup` and its `suggest`, `rerun`, `runs/{id}` and
+  `statusline`, never `report`; `hc/restore-screen` and `hc/layout-source` (their `PUT` from a browser
+  signed in where the bridge comes from only, herdr-core restore_screen and herdr-core layout source); `worktree-setup` and its `suggest`, `rerun`, `runs/{id}` and
   `runs/{id}/log`, never `proposal*`),
   hold no `.`/`..` segment, empty segment, `%2F` or `%5C`, else 404
   `machine_route_forbidden` (so never `devices*`, `signins*`, `push*`, `login-links`, `logout`,

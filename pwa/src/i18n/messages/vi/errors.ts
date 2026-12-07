@@ -12,8 +12,6 @@ export default {
   'errors.answer_always_refused':
     'Câu trả lời luôn cho phép chỉ bạn mới chọn được, ngay trong hộp thoại',
   'errors.answer_not_confirmed': 'Đã gửi câu trả lời nhưng hộp thoại vẫn mở',
-  'errors.app_layout':
-    'herdr-app đang giữ bố cục của máy này. Hãy tải lại trang',
   'errors.ask_browser_only':
     'Trên một Termote khác, câu hỏi chỉ được trả lời hay bỏ qua từ trình duyệt, không bao giờ từ dòng lệnh của nó',
   'errors.ask_busy': 'Đang gửi một câu trả lời cho câu hỏi này. Hãy thử lại',
@@ -198,6 +196,7 @@ export default {
   'errors.jobs_unavailable': 'Server này không hỗ trợ kế hoạch',
   'errors.last_pane': 'Muốn đóng pane cuối cùng của tab thì hãy đóng tab',
   'errors.layout_busy': 'Bố cục vừa thay đổi. Hãy thử lại',
+  'errors.layout_source_changed': 'Nguồn bố cục vừa đổi. Hãy tải lại trang',
   'errors.lfs_pointer': 'File là một con trỏ Git LFS',
   'errors.linked_source': 'Workspace nguồn là một worktree liên kết',
   'errors.linked_worktree':

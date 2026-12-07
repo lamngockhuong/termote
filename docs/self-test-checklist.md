@@ -610,8 +610,21 @@ Linux or macOS, `termote start --mux hc` with hc 0.1.23, the herdr app closed.
       Split down on the new pane: three panes, the third below the second, in the layout view
 - [ ] Zoom, Swap with next pane, Resize left and Rename pane work and survive a reload and
       `hc server restart` (the layout comes back the same); `hc doc get herdr-app` is still empty
-- [ ] Open the herdr app on that core: Termote follows its layout; the Pane menu offers only Split
-      right, Split down and Close pane; renaming a group shows in the app
+- [ ] Open the herdr app on that core: Termote keeps its own layout. Settings → Terminal → **Layout
+      source** → herdr-app: without a reload Termote follows the app's layout, the Pane menu offers only
+      Split right, Split down and Close pane, and renaming a group shows in the app; back to Termote:
+      the earlier layout comes back, not made again
+- [ ] A core where the herdr app ran once and left its layout (`hc doc get herdr-app` not empty) and
+      `hc doc get termote-layout` is empty (the machine of the report): Termote starts from the app's
+      names, order and splits; a new tab is named at once, then renames, moves and splits;
+      `hc doc get herdr-app` is unchanged
+- [ ] `--no-auth --allow-hc-no-auth`: Layout source shows, greyed out, with the line saying it changes
+      only from a signed-in browser or a paired device; a view-only device does not see it
+- [ ] With the latest herdr app, in herdr-app's mode: (a) the app closed, a new named tab from the PWA;
+      after 15 s open the app: the tab is in its space with its name, its pane not doubled; (b) the app
+      open, a new tab from the PWA while dragging a tab in the app around the 15th second: nothing the
+      app did is lost, no "Layout changed elsewhere"; (c) renames and reordering from both sides show on
+      both
 - [ ] In a pane, `hc run --bg -- sleep 300`: a tab right after the pane's tab; from another shell,
       `hc run --bg --no-parent`: under **Other terminals**; both rename and close; neither splits
 - [ ] A blocked agent (`bash -c "printf '\033]7501;state=blocked:app=codex:kind=permission:progress=60:msg=QWxsb3c=\033\\\\'; sleep 60"`):

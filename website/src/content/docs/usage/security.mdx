@@ -67,9 +67,13 @@ what Termote can reach, run it as another user with less access.
   view-only device watches a Zellij pane through `zellij subscribe`, which cannot type.
 - With herdr-core (`--mux hc`), which has no login of its own, Termote runs only natively, never in a
   container, and `--no-auth` needs `--allow-hc-no-auth`. Termote calls only a fixed list of core
-  methods, on this machine's terminals only. It writes the names and order you set into the herdr
-  app's layout once the app has one, and keeps a layout of its own (a separate `termote-layout`
-  document) only while the app has none; on terminals it writes only the app's space and tab labels
+  methods, on this machine's terminals only. Who keeps the layout is saved in Termote's own
+  `termote-layout` document and changed only from a browser signed in with the password or a paired
+  device (also through another machine). While Termote keeps it (the default), names, order and
+  panes go into `termote-layout` only, and the herdr app's layout is read once, to start from; while
+  the app keeps it, names and order go into the app's layout, and Termote adds to it only a tab it
+  made that the app has not taken within 15 seconds, and only if the layout did not change
+  meanwhile. On terminals it writes only the app's space and tab labels
   on terminals of the app's groups (when it starts one or splits a tab), its `termote.*` names, and
   the label that marks an agent seen. A view-only
   device watches through an observer, which the core lets neither type nor resize.

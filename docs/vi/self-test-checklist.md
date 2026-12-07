@@ -608,8 +608,21 @@ Linux hoặc macOS, `termote start --mux hc` với hc 0.1.23, ứng dụng herdr
       Chia xuống dưới trên pane mới: ba pane, pane thứ ba nằm dưới pane thứ hai, trong chế độ xem bố cục
 - [ ] Phóng to, Đổi chỗ với pane kế tiếp, Đổi kích thước sang trái và Đổi tên pane đều chạy, vẫn còn sau
       khi tải lại trang và sau `hc server restart` (bố cục trở lại y như cũ); `hc doc get herdr-app` vẫn trống
-- [ ] Mở ứng dụng herdr trên phần lõi đó: Termote theo bố cục của ứng dụng; menu Pane chỉ còn Chia sang
-      phải, Chia xuống dưới và Đóng pane; đổi tên group thì ứng dụng cũng hiện tên mới
+- [ ] Mở ứng dụng herdr trên phần lõi đó: Termote vẫn giữ bố cục riêng. Cài đặt → Terminal → **Nguồn bố
+      cục** → herdr-app: không cần tải lại, Termote theo bố cục của ứng dụng, menu Pane chỉ còn Chia sang
+      phải, Chia xuống dưới và Đóng pane, đổi tên group thì ứng dụng cũng hiện tên mới; chọn lại Termote:
+      bố cục cũ trở lại, không bị dựng lại
+- [ ] Phần lõi từng chạy ứng dụng herdr và còn sót bố cục của nó (`hc doc get herdr-app` không trống),
+      `hc doc get termote-layout` trống (đúng như máy gặp lỗi): Termote lấy tên, thứ tự và cách chia pane
+      của ứng dụng làm điểm xuất phát; tab mới có tên ngay, đổi tên, di chuyển và split được;
+      `hc doc get herdr-app` không đổi
+- [ ] `--no-auth --allow-hc-no-auth`: mục Nguồn bố cục vẫn hiện nhưng mờ đi, kèm dòng nói chỉ đổi được từ
+      trình duyệt đã đăng nhập hoặc thiết bị đã ghép cặp; thiết bị chỉ xem không thấy mục này
+- [ ] Với bản ứng dụng herdr mới nhất, chế độ herdr-app: (a) tắt ứng dụng, tạo tab mới có tên từ PWA, đợi
+      15 giây rồi mở ứng dụng: tab nằm đúng space, đúng tên, pane không bị nhân đôi; (b) ứng dụng đang mở,
+      tạo tab mới từ PWA đồng thời kéo đổi chỗ một tab trong ứng dụng quanh giây thứ 15: thao tác của ứng
+      dụng không mất, không hiện "Layout changed elsewhere"; (c) đổi tên và sắp xếp từ cả hai phía đều
+      hiện ở cả hai bên
 - [ ] Trong một pane, `hc run --bg -- sleep 300`: có tab ngay sau tab của pane đó; từ shell khác,
       `hc run --bg --no-parent`: nằm trong **Terminal khác**; cả hai đổi tên và đóng được, không split được
 - [ ] Agent bị chặn (`bash -c "printf '\033]7501;state=blocked:app=codex:kind=permission:progress=60:msg=QWxsb3c=\033\\\\'; sleep 60"`):

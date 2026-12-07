@@ -429,6 +429,9 @@ export const MUX_ROUTES: Record<string, Handler> = {
   'GET /hc/restore-screen': () =>
     json({ supported: false, readable: false, on: false }),
   'PUT /hc/restore-screen': unsupported,
+  'GET /hc/layout-source': () =>
+    json({ supported: false, readable: false, changeable: false }),
+  'PUT /hc/layout-source': unsupported,
   // The backend is a current Herdr from its installer: nothing to update,
   // so no button and no command
   'GET /mux-update': () =>

@@ -562,6 +562,7 @@ func hcRealViewOnlyStream(t *testing.T, app bool) {
 	g := newHcRealGroup(t, c, m)
 	pane := g.Tabs[0].Panes[0].ID
 	if app {
+		hcRealAppMode(t, m)
 		hcRealAppDoc(t, c, m, g)
 	}
 	v, err := m.AttachView(ctx, pane, Size{Cols: 50, Rows: 10})
@@ -602,8 +603,10 @@ func hcRealViewOnlyStream(t *testing.T, app bool) {
 }
 
 // hcRealAppDoc writes herdr-app's document holding group g as it is, each
-// tab one row of its panes: from then on herdr-app keeps the layout.
-func hcRealAppDoc(t *testing.T, c *hcRealCore, m *hcMux, g Group) {
+// tab one row of its panes, and waits until m has read it; it returns the
+// version written. Termote follows it only in herdr-app's mode
+// (hcRealAppMode).
+func hcRealAppDoc(t *testing.T, c *hcRealCore, m *hcMux, g Group) uint64 {
 	t.Helper()
 	r := c.rpc()
 	var tabs []any
@@ -616,15 +619,27 @@ func hcRealAppDoc(t *testing.T, c *hcRealCore, m *hcMux, g Group) {
 		tabs = append(tabs, map[string]any{"id": tb.ID, "name": "", "root": map[string]any{"id": "r" + tb.ID, "type": "row", "children": kids}})
 	}
 	doc := map[string]any{"spaces": []any{map[string]any{"id": g.ID, "name": "", "folder": c.dir, "tabs": tabs}}}
-	var cur struct {
+	var cur, set struct {
 		Version uint64 `json:"version"`
 	}
 	r.call("doc.get", map[string]any{"name": hcAppDoc}, &cur)
-	r.call("doc.set", map[string]any{"name": hcAppDoc, "version": cur.Version, "value": doc}, nil)
-	waitHc(t, "herdr-app's document", func() bool {
+	r.call("doc.set", map[string]any{"name": hcAppDoc, "version": cur.Version, "value": doc}, &set)
+	waitHc(t, "herdr-app's document read", func() bool {
 		hcRealSnapshot(t, m)
-		return !m.Caps().PaneArrange
+		return m.state.docVersion(hcAppDoc) == set.Version
 	})
+	return set.Version
+}
+
+// hcRealAppMode sets the layout source to herdr-app, as Settings does, and
+// waits until the backend follows: pane arrangement off.
+func hcRealAppMode(t *testing.T, m *hcMux) {
+	t.Helper()
+	hcRealSnapshot(t, m)
+	if _, err := m.setLayoutSource(ctx5s(t), hcSourceApp); err != nil {
+		t.Fatalf("set the layout source: %v", err)
+	}
+	waitHc(t, "herdr-app's mode", func() bool { return m.state.mode() == hcModeApp && !m.Caps().PaneArrange })
 }
 
 // The core restarting: the stream attaches again by itself and keeps
@@ -705,6 +720,7 @@ func TestHcRealDocumentLayout(t *testing.T) {
 	labels := map[string]string{hcLabelSpace: space, hcLabelTab: tab}
 	r.call("terminal.run", map[string]any{"keep": true, "labels": labels, "cwd": c.dir}, &a)
 	r.call("terminal.run", map[string]any{"keep": true, "labels": labels, "cwd": c.dir}, &b)
+	hcRealAppMode(t, m)
 	// The document puts b before a.
 	doc := map[string]any{"spaces": []any{map[string]any{
 		"id": space, "name": "doc-space", "folder": c.dir,
@@ -745,6 +761,7 @@ func TestHcRealDocumentWrite(t *testing.T) {
 		r.call("terminal.run", map[string]any{"keep": true, "labels": map[string]string{hcLabelSpace: l[0], hcLabelTab: l[1]}, "cwd": c.dir}, &a)
 		addr[l[1]] = a.Address
 	}
+	hcRealAppMode(t, m)
 	block := func(tab string) map[string]any {
 		return map[string]any{"id": tab, "name": "", "root": map[string]any{"id": "b" + tab, "type": "block",
 			"content": map[string]any{"terminal": addr[tab]}, "size": map[string]any{"weight": 1.5}}}

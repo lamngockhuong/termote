@@ -17,8 +17,6 @@ export default {
     'Only you choose an answer that always allows something, in the dialog itself',
   'errors.answer_not_confirmed':
     'The answer was sent, but the dialog is still open',
-  'errors.app_layout':
-    "herdr-app keeps this machine's layout now. Reload the page",
   'errors.ask_browser_only':
     'Another Termote answers or dismisses a question only from a browser, never from its command line',
   'errors.ask_busy': 'An answer to this question is being sent. Try again',
@@ -201,6 +199,8 @@ export default {
   'errors.jobs_unavailable': 'The plan is not available on this server',
   'errors.last_pane': "A tab's last pane is closed by closing the tab",
   'errors.layout_busy': 'The layout changed meanwhile. Try again',
+  'errors.layout_source_changed':
+    'The layout source changed meanwhile. Reload the page',
   'errors.lfs_pointer': 'The file is a Git LFS pointer',
   'errors.linked_source': 'The source workspace is a linked worktree',
   'errors.linked_worktree':

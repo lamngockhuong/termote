@@ -106,6 +106,19 @@ func newHcSimEnv(t *testing.T, env []string, version string) *hcSim {
 	return s
 }
 
+// hcSimSeededDocs answers doc.get as a core whose termote-layout was made
+// once already (layout source Termote, nothing to make it from) and that has
+// no herdr-app document: what most of the sim's tests start from.
+func hcSimSeededDocs(f *fakeHcCore, id uint64, params json.RawMessage) {
+	var p struct{ Name hcDocName }
+	json.Unmarshal(params, &p)
+	if p.Name == hcOwnDoc {
+		f.reply(id, map[string]any{"value": map[string]any{"schema": 1, "seeded": true, "groups": []any{}}, "version": 1})
+		return
+	}
+	f.reply(id, map[string]any{"value": nil, "version": 0})
+}
+
 func (s *hcSim) handlers(core *fakeHcCore) {
 	if s.version != "" {
 		core.hello["version"] = s.version
@@ -122,7 +135,7 @@ func (s *hcSim) handlers(core *fakeHcCore) {
 		s.mu.Unlock()
 		core.reply(id, map[string]any{"seq": seq, "terminals": list, "channel": ch})
 	})
-	core.result("doc.get", map[string]any{"value": nil, "version": 0})
+	core.handle("doc.get", hcSimSeededDocs)
 	core.handle("terminal.run", func(core *fakeHcCore, id uint64, params json.RawMessage) {
 		var p struct {
 			Cwd    string            `json:"cwd"`
@@ -269,6 +282,22 @@ func (s *hcSim) emit(addr, typ string, data any) {
 	seq, ch, core := s.seq, s.events, s.core
 	s.mu.Unlock()
 	core.event(ch, "event", map[string]any{"seq": seq, "type": typ, "terminal": addr, "data": data})
+}
+
+// missed sends a missed notification: a fresh snapshot of every terminal,
+// after which both documents are read again.
+func (s *hcSim) missed() {
+	s.emitMu.Lock()
+	defer s.emitMu.Unlock()
+	s.mu.Lock()
+	s.seq++
+	var list []any
+	for a := range s.terms {
+		list = append(list, s.recLocked(a))
+	}
+	seq, ch, core := s.seq, s.events, s.core
+	s.mu.Unlock()
+	core.event(ch, "missed", map[string]any{"seq": seq, "terminals": list})
 }
 
 // setSize changes a terminal's size and emits its event.
@@ -730,6 +759,12 @@ func TestHcFolderFor(t *testing.T) {
 		t.Fatalf("no folder: %q", got)
 	}
 	m.state.setApp(1, hcAppParsed, &hcDoc{Spaces: []hcDocSpace{{ID: "sp0", Folder: "/x"}, {ID: "sp1", Folder: "/home/u/proj"}}}, false)
+	// Only while herdr-app's document is the layout source.
+	m.state.setOwn(1, &hcLayout{Schema: 1}, false, true)
+	if got := m.folderFor(g); got != "/home/u" {
+		t.Fatalf("folder from herdr-app's document with Termote's layout: %q", got)
+	}
+	m.state.setOwn(2, &hcLayout{Schema: 1, Source: hcSourceApp}, false, false)
 	if got := m.folderFor(g); got != "/home/u/proj" {
 		t.Fatalf("document folder: %q", got)
 	}

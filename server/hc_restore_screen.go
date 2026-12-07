@@ -40,7 +40,7 @@ var (
 	errHcConfigChanged = &codedError{"hc_config_changed", "herdr-core's config.toml changed meanwhile, or its restore_screen line cannot be changed safely",
 		http.StatusConflict}
 	errHcConfigBrowserOnly = &codedError{"hc_config_browser_only",
-		"restore_screen is changed from a browser signed in with the password or a paired device only", http.StatusForbidden}
+		"herdr-core settings are changed from a browser signed in with the password or a paired device only", http.StatusForbidden}
 )
 
 // hcConfigPath is herdr-core's config.toml for env (paths.rs):

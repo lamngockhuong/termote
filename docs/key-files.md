@@ -339,11 +339,13 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/zellij_pane_pid*.go`                      | A pane's shell: socket owner, PANE_ID or spawn order (macOS)   |
 | `server/hc_frame.go`, `server/hc_conn.go`         | herdr-core: frames, typed RPC allowlist, channels, events      |
 | `server/hc_autostart.go`, `server/hc_os_*.go`     | `hc connect` client, core-running check, autostart policy      |
-| `server/mux_hc.go`                                | hc backend: follows events, reads herdr-app's document         |
+| `server/mux_hc.go`                                | hc backend: follows events, reads both layout documents        |
 | `server/mux_hc_model.go`                          | hc state, herdr-app document parser, snapshot, agent status    |
 | `server/mux_hc_ops.go`                            | hc tabs, groups, split, close, input, text (`requirePane`)     |
-| `server/mux_hc_doc.go`                            | hc names and order written to herdr-app's document (`doc.set`) |
-| `server/mux_hc_layout.go`                         | hc's own layout (`termote-layout`): tree, reconcile, rects     |
+| `server/mux_hc_doc.go`                            | hc herdr-app mode: names, order, new tabs placed (`doc.set`)   |
+| `server/mux_hc_layout.go`                         | hc's own layout (`termote-layout`): source, tree, reconcile    |
+| `server/mux_hc_layout_seed.go`                    | hc `termote-layout` made once from herdr-app's document        |
+| `server/hc_layout_source.go`                      | hc layout source route (Termote or herdr-app, Settings)        |
 | `server/mux_hc_layout_ops.go`                     | hc own-layout writes: split, zoom, swap, resize, names, order  |
 | `server/mux_hc_unlabeled.go`                      | hc terminals without a space: helper tabs, Other terminals     |
 | `server/hc_restore_screen.go`                     | herdr-core's `restore_screen` in its config.toml (Settings)    |

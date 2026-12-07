@@ -41,7 +41,7 @@ needed for different workflows (e.g., Claude Code, Copilot, builds).
 - **Touch screen (iPad)**: With no hover to show the icons, swipe a session in the sidebar to the right to edit it, or to the left to remove it, as on a phone
 - **Add**: Click "New session" in the sidebar, or the "+" after the session tabs. In the
   [compact layout](#compact-layout) the "+" first asks for a name and an icon. The name can be
-  left empty: Herdr, Zellij and herdr-app then name the tab themselves, and with tmux it is
+  left empty: Herdr, Zellij and herdr-app (when it keeps the layout) then name the tab themselves, and with tmux it is
   numbered (1, 2, ...); in a tab group it gets the next free number in that group (`review/2`)
 - **A tab's menu**: Right-click a session tab, or press **Shift+F10** (or the menu key) while it
   has focus: **Rename** (**F2**, edited in place: Enter saves, Escape cancels), **Edit icon**,
@@ -187,10 +187,11 @@ tmux session. A right click on the header opens the same menu where you clicked,
   listed, and a view-only device does not see the list.
 - **Rename**: in the **⋯** menu; the name is edited in place. Termote's own tmux session (`main`)
   and the Zellij session `main` cannot be renamed.
-- **herdr-core**: a group is a space of the herdr app. While the app has a layout it names a space
-  after its folder, and a rename in the **⋯** menu goes into the app's layout, so the app shows it.
-  Before the app has run on this core, Termote keeps the names itself: a new space takes the name
-  you type and can be renamed. Terminals without a space (another program's) gather under
+- **herdr-core**: a group is a space of the herdr app. When the app keeps the layout (see
+  [Layout source](/usage/settings/#layout-source-herdr-core-only)), it names a space after its folder,
+  and a rename in the **⋯** menu goes into the app's layout, so the app shows it. When Termote keeps
+  it (the default), Termote keeps the names itself: a new space takes the name you type and can be
+  renamed. Terminals without a space (another program's) gather under
   **Other terminals**, which cannot be renamed, moved or given a tab; closing it closes only the
   tabs it showed.
 - **Close**: in the **⋯** menu; it asks first and says how many tabs end with it. Closing
@@ -249,10 +250,10 @@ The backends differ in a few ways:
   viewing the tab, your own Zellij included, to the zoomed pane. Through the API, a split into a
   directory other than the pane's own is refused (Zellij ignores it).
 - **herdr-core**: as on Herdr, a tab of 2 to 4 panes shows side by side on a computer. While the
-  herdr app has a layout, the panes show as it arranges them, and only **Split right**, **Split
+  herdr app keeps the layout, the panes show as it arranges them, and only **Split right**, **Split
   down** and **Close pane** are offered: the app places a new pane after the tab's last one, and
-  zoom, swap and resize stay in the app. Before the app has run on this core, Termote keeps the
-  layout itself and offers them all: a split goes right or down of the pane, and each pane is sized
+  zoom, swap and resize stay in the app. While Termote keeps the layout (the default), it offers
+  them all: a split goes right or down of the pane, and each pane is sized
   to its box (with two computers on one tab, the last one you type or click in sets the sizes). The
   tab of a helper terminal or another program's holds one pane: its **Pane** menu has only **Rename
   pane**, and closing the tab ends the terminal.
@@ -268,8 +269,8 @@ Claude Code panes no longer read the same. A name cannot start with `-`, end wit
 control characters.
 
 Rename pane is offered on tmux 3.0 or later, Herdr 0.9.3 or later and Zellij 0.45.1 or later,
-also where the layout actions are not (Herdr on Windows), on herdr-core before the herdr app has
-run on the core and for a helper's or another program's terminal, and never on psmux or a
+also where the layout actions are not (Herdr on Windows), on herdr-core while Termote keeps the
+layout and for a helper's or another program's terminal, and never on psmux or a
 view-only device. How each backend keeps it:
 
 - **tmux**: in the pane option `@termote-name`, not the pane title, which the program in the pane
@@ -303,15 +304,15 @@ backend keeps, so Herdr's own tab bar and sidebar agree with it.
 - **Herdr workspaces**: **Move up** and **Move down** in a workspace's **⋯** menu, or drag its
   header on desktop. A repository's workspace moves together with its worktrees, as in Herdr; a
   linked worktree cannot be moved on its own.
-- **herdr-core spaces**: as Herdr workspaces. The order is written into the herdr app's layout, so
-  its sidebar and tab bar follow, or kept by Termote before the app has run on this core. A helper's
+- **herdr-core spaces**: as Herdr workspaces. While the herdr app keeps the layout, the order is
+  written into it, so its sidebar and tab bar follow; while Termote keeps it, Termote keeps the order. A helper's
   tab stays after its parent's, and **Other terminals** stays last.
 
 The controls are hidden while a search, the agent filter or "blocked first" sorting is on, since the list on
 screen is then not the real order; a line in their place (the **Current session** row, a
 workspace's **⋯** menu) says what to turn off to get them back. Not supported: tmux and Zellij sessions (neither has a session order), tmux
 older than 3.2, psmux on Windows, Herdr older than 0.8.0, Herdr on Windows for now, and herdr-core
-while the herdr app's layout is one Termote cannot read.
+while the herdr app keeps a layout Termote cannot read.
 
 <Aside type="caution">
 With tmux, a tab's id is its window number, and moving a window renumbers the windows it passes.
@@ -407,7 +408,7 @@ the desktop sidebar and in the mobile sessions sheet):
 | -------------------- | -------------------------------------------------- |
 | Custom icons        | Choose emoji icon for each session; until you choose one, a session running a coding agent shows that agent's logo (Claude Code, Codex, Gemini CLI, Copilot, Cursor, OpenCode and others; 🤖 for an agent without one); **Automatic** in the icons goes back to that |
 | Agent chat          | A pane running Claude Code, Codex or OpenCode gets a [Chat view](/usage/agent-chat/) to read and answer it; OpenCode 2 only through its background service (not with `--standalone` or `--server`, and not in container mode yet) |
-| Rename              | Change session name anytime; on herdr-core unless the herdr app's layout is one Termote cannot read (then Edit changes only the icon) |
+| Rename              | Change session name anytime; on herdr-core unless the herdr app keeps a layout Termote cannot read (then Edit changes only the icon) |
 | Auto-sync           | Groups/tabs/panes sync from the server (configurable interval) |
 | Persistence         | Sessions backed by tmux windows, Herdr tabs or Zellij tabs |
 | Connection status   | Real-time indicator in header (see below)        |

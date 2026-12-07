@@ -211,6 +211,13 @@ export default {
   'settings.fitPane': 'Co giãn pane herdr theo thiết bị này',
   'settings.fitPaneDesc':
     'Khi bạn đang xem, pane trên máy tính đổi cỡ theo màn hình này',
+  'settings.hcLayoutSource': 'Nguồn bố cục',
+  'settings.hcLayoutSourceDesc':
+    'Chọn bên giữ space, tab và pane trên máy này. Termote tự giữ bố cục của mình; nếu bạn dùng herdr-app trên máy này thì chọn herdr-app. Mọi Termote và herdr-app dùng chung herdr-core này đều theo cùng lựa chọn',
+  'settings.hcLayoutSourceTermote': 'Termote',
+  'settings.hcLayoutSourceHerdrApp': 'herdr-app',
+  'settings.hcLayoutSourceNotChangeable':
+    'Chỉ đổi được từ trình duyệt đã đăng nhập bằng mật khẩu hoặc từ thiết bị đã ghép nối. Server chạy với --no-auth thì không đổi được',
   'settings.hcRestoreScreen': 'Khôi phục màn hình khi mất terminal',
   'settings.hcRestoreScreenDesc':
     'Khi herdr-core mở lại một terminal sau khi bị dừng, terminal hiện lại nội dung màn hình cũ phía trên shell mới. Có hiệu lực từ lần khôi phục sau. Lưu trong {path}, herdr-app và hc cũng đọc file này',

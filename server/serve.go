@@ -639,6 +639,7 @@ func buildServerWith(cfg serveConfig, m Mux) (http.Handler, *streamHub, *pushSto
 	agent.planLimits = newServePlanLimits(cfg)
 	agent.registerPlanLimitsRoutes(mux)
 	registerHcRestoreScreenRoute(mux, m)
+	registerHcLayoutSourceRoute(mux, m)
 	agent.settings = newSettingsProposals()
 	registerSettingsProposalRoutes(mux, agent.settings, allowed)
 	var userTasks *taskStore

@@ -557,6 +557,167 @@ describe('SettingsModal', () => {
     })
   })
 
+  describe('herdr-core layout source', () => {
+    const answer = (body: unknown, status = 200) =>
+      Promise.resolve(
+        new Response(JSON.stringify(body), {
+          status,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      )
+    const group = 'Layout source'
+    const onRoute =
+      (reply: (init?: RequestInit) => Promise<Response>) =>
+      (url: string, init?: RequestInit) =>
+        String(url).endsWith('/hc/layout-source')
+          ? reply(init)
+          : Promise.reject(new Error('offline'))
+    const state = (over: Record<string, unknown> = {}) => ({
+      supported: true,
+      source: 'termote',
+      readable: true,
+      changeable: true,
+      ...over,
+    })
+    afterEach(() => vi.unstubAllGlobals())
+
+    it('shows the source and writes a new one', async () => {
+      const fetchMock = vi.fn(
+        onRoute((init) =>
+          answer(
+            init?.method === 'PUT' ? state({ source: 'herdr-app' }) : state(),
+          ),
+        ),
+      )
+      vi.stubGlobal('fetch', fetchMock)
+      const onHcLayoutSourceChange = vi.fn()
+      renderModal({ hcLayoutSource: true, onHcLayoutSourceChange })
+      const radios = await screen.findByRole('radiogroup', { name: group })
+      const termote = within(radios).getByRole('radio', { name: 'Termote' })
+      const app = within(radios).getByRole('radio', { name: 'herdr-app' })
+      expect(termote).toHaveAttribute('aria-checked', 'true')
+      fireEvent.click(app)
+      await waitFor(() => expect(app).toHaveAttribute('aria-checked', 'true'))
+      const put = fetchMock.mock.calls.find(
+        (c) =>
+          ((c as unknown[])[1] as RequestInit | undefined)?.method === 'PUT',
+      ) as [string, RequestInit] | undefined
+      expect(put?.[0]).toMatch(/\/hc\/layout-source$/)
+      expect(JSON.parse(String(put?.[1].body))).toEqual({
+        source: 'herdr-app',
+      })
+      expect(onHcLayoutSourceChange).toHaveBeenCalledOnce()
+    })
+
+    it('shows the refusal and keeps the source', async () => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(
+          onRoute((init) =>
+            init?.method === 'PUT'
+              ? answer({ error: 'x', code: 'layout_busy' }, 503)
+              : answer(state()),
+          ),
+        ),
+      )
+      const onHcLayoutSourceChange = vi.fn()
+      renderModal({ hcLayoutSource: true, onHcLayoutSourceChange })
+      const radios = await screen.findByRole('radiogroup', { name: group })
+      fireEvent.click(within(radios).getByRole('radio', { name: 'herdr-app' }))
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'The layout changed meanwhile',
+      )
+      expect(
+        within(radios).getByRole('radio', { name: 'Termote' }),
+      ).toHaveAttribute('aria-checked', 'true')
+      expect(onHcLayoutSourceChange).not.toHaveBeenCalled()
+    })
+
+    it('is off, with why, where this browser may not change it', async () => {
+      const fetchMock = vi.fn(
+        onRoute(() => answer(state({ changeable: false }))),
+      )
+      vi.stubGlobal('fetch', fetchMock)
+      renderModal({ hcLayoutSource: true })
+      const radios = await screen.findByRole('radiogroup', { name: group })
+      expect(
+        within(radios).getByRole('radio', { name: 'herdr-app' }),
+      ).toBeDisabled()
+      expect(screen.getByRole('alert')).toHaveTextContent(/--no-auth/)
+      fireEvent.click(within(radios).getByRole('radio', { name: 'herdr-app' }))
+      expect(
+        fetchMock.mock.calls.some(
+          (c) =>
+            ((c as unknown[])[1] as RequestInit | undefined)?.method === 'PUT',
+        ),
+      ).toBe(false)
+    })
+
+    it('is off where the layout is not one Termote reads', async () => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(
+          onRoute(() => answer(state({ readable: false, source: undefined }))),
+        ),
+      )
+      renderModal({ hcLayoutSource: true })
+      const radios = await screen.findByRole('radiogroup', { name: group })
+      expect(
+        within(radios).getByRole('radio', { name: 'Termote' }),
+      ).toBeDisabled()
+      expect(screen.getByRole('alert')).toBeInTheDocument()
+    })
+
+    it('says the write failed when the server cannot be reached', async () => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(
+          onRoute((init) =>
+            init?.method === 'PUT'
+              ? Promise.reject(new TypeError('offline'))
+              : answer(state()),
+          ),
+        ),
+      )
+      renderModal({ hcLayoutSource: true })
+      const radios = await screen.findByRole('radiogroup', { name: group })
+      fireEvent.click(within(radios).getByRole('radio', { name: 'herdr-app' }))
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'The server could not finish this',
+      )
+    })
+
+    it('hides it when the source cannot be read', async () => {
+      const fetchMock = vi.fn(onRoute(() => answer({ error: 'x' }, 500)))
+      vi.stubGlobal('fetch', fetchMock)
+      renderModal({ hcLayoutSource: true })
+      await waitFor(() => expect(fetchMock).toHaveBeenCalled())
+      await act(async () => {})
+      expect(screen.queryByRole('radiogroup', { name: group })).toBeNull()
+    })
+
+    it('hides it on a view-only device or another backend', async () => {
+      const fetchMock = vi.fn(
+        onRoute(() =>
+          answer({ supported: false, readable: false, changeable: false }),
+        ),
+      )
+      vi.stubGlobal('fetch', fetchMock)
+      renderModal({ hcLayoutSource: true })
+      await waitFor(() => expect(fetchMock).toHaveBeenCalled())
+      expect(screen.queryByRole('radiogroup', { name: group })).toBeNull()
+      cleanup()
+      fetchMock.mockClear()
+      renderModal()
+      expect(screen.queryByRole('radiogroup', { name: group })).toBeNull()
+      expect(
+        fetchMock.mock.calls.some((c) =>
+          String((c as unknown[])[0]).includes('layout-source'),
+        ),
+      ).toBe(false)
+    })
+  })
+
   it('toggles showSessionTabs', () => {
     const { onUpdateSetting } = renderModal()
     fireEvent.click(screen.getByRole('switch', { name: 'Show session tabs' }))

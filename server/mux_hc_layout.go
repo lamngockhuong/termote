@@ -9,12 +9,14 @@ import (
 	"strings"
 )
 
-// Termote's own layout (hc), kept while herdr-app has none on this machine:
-// its document "herdr-app" was never written, or was deleted (absent). Then
-// the core's "termote-layout" document holds the order of the spaces and of
-// each space's tabs and each tab's split tree, and the labels termote.group,
-// termote.tab and termote.pane name them. Once herdr-app writes its own,
-// Termote follows that one again and leaves this one where it is.
+// Termote's own layout (hc), kept while the layout source setting says
+// Termote (the default): the core's "termote-layout" document holds that
+// setting ("source": absent for Termote, "herdr-app" to follow herdr-app's
+// document instead), whether its layout was once made from herdr-app's
+// ("seeded", mux_hc_layout_seed.go), the order of the spaces and of each
+// space's tabs and each tab's split tree; the labels termote.group,
+// termote.tab and termote.pane name them. herdr-app's own document "herdr-app"
+// is then only read, never written, whatever it holds.
 //
 // The tree gives ratios only: a pane's rect is cut from a fixed nominal
 // frame (hcFrameCols x hcFrameRows), never read back from the terminals'
@@ -25,7 +27,8 @@ import (
 // The document, in Termote's format (schema 1), written from Termote's own
 // structs only:
 //
-//	{"schema": 1, "groups": [{"id": <herdr.space>, "tabs": [
+//	{"schema": 1, "source": "herdr-app" or absent, "seeded": true or absent,
+//	 "groups": [{"id": <herdr.space>, "tabs": [
 //	  {"id": <herdr.tab>, "zoomed": <address or absent>,
 //	   "root": {"pane": "t1"} | {"split": "right"|"down", "ratio": 0.1-0.9, "a": node, "b": node}}]}]}
 //
@@ -46,8 +49,48 @@ const (
 var errHcLayoutSchema = errors.New("termote-layout of an unknown schema")
 
 type hcLayout struct {
-	Schema int             `json:"schema"`
+	Schema int `json:"schema"`
+	// Source is the layout source setting: "" (or "termote") Termote's own,
+	// hcSourceApp herdr-app's document; another word is not understood
+	// (hcModeUnknown), and kept as read.
+	Source string `json:"source,omitempty"`
+	// Seeded: the layout was made from herdr-app's once, or found not to
+	// need it; it is never made again.
+	Seeded bool            `json:"seeded,omitempty"`
 	Groups []hcLayoutGroup `json:"groups"`
+}
+
+// The layout source setting's words, as termote-layout and the route carry
+// them.
+const (
+	hcSourceTermote = "termote"
+	hcSourceApp     = "herdr-app"
+)
+
+// hcLayoutMode is who keeps the layout: Termote (its own), herdr-app (its
+// document), or not known (termote-layout not read on this connection yet,
+// of another schema, or naming a source Termote does not know), when no
+// layout is written.
+type hcLayoutMode int
+
+const (
+	hcModeUnknown hcLayoutMode = iota
+	hcModeTermote
+	hcModeApp
+)
+
+// hcModeOf is the mode the source of l, a termote-layout read, sets.
+func hcModeOf(l *hcLayout) hcLayoutMode {
+	if l == nil {
+		return hcModeUnknown
+	}
+	switch l.Source {
+	case "", hcSourceTermote:
+		return hcModeTermote
+	case hcSourceApp:
+		return hcModeApp
+	}
+	return hcModeUnknown
 }
 
 type hcLayoutGroup struct {
@@ -76,7 +119,8 @@ func (n *hcLayoutNode) leaf() bool { return n.Split == "" }
 // parseHcLayout reads termote-layout. A document never written, or deleted
 // (null), is an empty layout. One of another schema, past the limits of
 // herdr-app's (depth, nodes, size) or not shaped as Termote writes it is
-// errHcLayoutSchema.
+// errHcLayoutSchema. A source Termote does not know is not: the layout is
+// read, and hcModeOf says the mode is not known.
 func parseHcLayout(raw json.RawMessage) (*hcLayout, error) {
 	if len(raw) == 0 || string(raw) == "null" {
 		return &hcLayout{Schema: hcLayoutSchema}, nil
@@ -172,7 +216,7 @@ func hcLayoutClone(l *hcLayout) *hcLayout {
 		c.A, c.B = clone(n.A), clone(n.B)
 		return &c
 	}
-	out := &hcLayout{Schema: l.Schema, Groups: make([]hcLayoutGroup, len(l.Groups))}
+	out := &hcLayout{Schema: l.Schema, Source: l.Source, Seeded: l.Seeded, Groups: make([]hcLayoutGroup, len(l.Groups))}
 	for gi, g := range l.Groups {
 		out.Groups[gi] = hcLayoutGroup{ID: g.ID, Tabs: make([]hcLayoutTab, len(g.Tabs))}
 		for ti, t := range g.Tabs {
@@ -206,9 +250,13 @@ func hcKeepListed(t *hcTerminal, space, tab string) bool {
 // shows that no tree holds joins its tab on the right, in a tab or space
 // after those of the document (oldest first, as the label placement orders
 // them); a tab or space left without a pane is dropped, and a zoom of a pane
-// that is gone ends. l is not changed (nil is an empty layout).
+// that is gone ends. The source and seeded fields are kept. l is not changed
+// (nil is an empty layout).
 func reconcileHcLayout(l *hcLayout, terms map[string]*hcTerminal, keep hcLayoutKeep) *hcLayout {
 	out := &hcLayout{Schema: hcLayoutSchema}
+	if l != nil {
+		out.Source, out.Seeded = l.Source, l.Seeded
+	}
 	placed := map[string]bool{}
 	groupIdx := map[string]int{}
 	var prune func(n *hcLayoutNode, space, tab string) *hcLayoutNode

@@ -8,7 +8,7 @@ import (
 )
 
 // The changes the PWA makes to Termote's own layout (hc, mux_hc_layout.go),
-// while herdr-app has no document: the tree, zoom and order go to
+// while the layout source is Termote: the tree, zoom and order go to
 // termote-layout (editOwnDoc), names to the termote.* labels.
 
 // hcOwnNames are the names Termote's layout gives space and, when tab is
@@ -24,25 +24,40 @@ func (m *hcMux) hcOwnNames(space, tab string) (group, tabName string) {
 	return group, tabName
 }
 
-// checkAppAbsent reads herdr-app's document again: Termote writes its names
-// only while it is absent. Otherwise the state follows it and the write is
-// refused (errHcAppLayout).
-func (m *hcMux) checkAppAbsent(ctx context.Context, conn *hcConn) error {
-	var app hcDocValue
-	if err := conn.call(ctx, hcDocGetParams{Name: hcAppDoc}, &app); err != nil {
+// checkSource reads termote-layout again: a layout is written only while
+// its source is still want (sourceIs).
+func (m *hcMux) checkSource(ctx context.Context, conn *hcConn, want hcLayoutMode) error {
+	var cur hcDocValue
+	if err := conn.call(ctx, hcDocGetParams{Name: hcOwnDoc}, &cur); err != nil {
 		return hcError(err)
 	}
-	if st, doc := m.state.appOf(app.Version, app.Value); st != hcAppAbsent {
-		m.state.setApp(app.Version, st, doc, false)
-		m.bump()
-		return errHcAppLayout
+	l, err := parseHcLayout(cur.Value)
+	return m.sourceIs(cur.Version, l, err, want)
+}
+
+// sourceIs checks termote-layout, read at version as l (perr: not one
+// Termote reads), sets the mode want. Otherwise the state takes it, so the
+// snapshot follows the source read, and the write is refused:
+// errHcSourceChanged, or errHcOwnUnknown when Termote cannot tell the mode.
+func (m *hcMux) sourceIs(version uint64, l *hcLayout, perr error, want hcLayoutMode) error {
+	mode := hcModeUnknown
+	if perr == nil {
+		mode = hcModeOf(l)
 	}
-	return nil
+	if mode == want {
+		return nil
+	}
+	m.state.setOwn(version, l, perr != nil, false)
+	m.bump()
+	if mode == hcModeUnknown {
+		return errHcOwnUnknown
+	}
+	return errHcSourceChanged
 }
 
 // labelOwnName writes Termote's name key=name on every terminal of this
-// machine the core lists that match, live or not, once herdr-app's document
-// is found still absent. none is returned when no terminal matches; a
+// machine the core lists that match, live or not, once termote-layout's
+// source is found still Termote. none is returned when no terminal matches; a
 // failed write stops there and is returned.
 func (m *hcMux) labelOwnName(ctx context.Context, key, name string, match func(t *hcTerminal) bool, none error) error {
 	conn, err := m.conn(ctx)
@@ -55,7 +70,7 @@ func (m *hcMux) labelOwnName(ctx context.Context, key, name string, match func(t
 	if err := conn.call(ctx, hcListParams{}, &list); err != nil {
 		return hcError(err)
 	}
-	if err := m.checkAppAbsent(ctx, conn); err != nil {
+	if err := m.checkSource(ctx, conn, hcModeTermote); err != nil {
 		return err
 	}
 	n := 0
@@ -251,7 +266,7 @@ func (m *hcMux) unzoomOwn(ctx context.Context, others []string) {
 		}
 		return errHcDocSame
 	})
-	if err != nil && !errors.Is(err, errHcAppLayout) {
+	if err != nil && !errors.Is(err, errHcSourceChanged) {
 		log.Printf("hc: ending the zoom after a pane closed: %v", err)
 	}
 }

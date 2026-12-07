@@ -204,11 +204,20 @@ func TestHcOwnRenames(t *testing.T) {
 	s.mu.Lock()
 	s.labelErr = ""
 	s.mu.Unlock()
-	// herdr-app writes its document (no event yet): no name is written.
-	n := len(labelCalls(s))
+	// herdr-app writes its document: names still go to the labels.
 	d.put(string(hcAppDoc), `{"spaces":[]}`)
-	if err := s.m.RenameGroup(ctx, "sp1", "y"); !errors.Is(err, errHcAppLayout) || len(labelCalls(s)) != n {
-		t.Errorf("rename with herdr-app's document: %v, %d labels", err, len(labelCalls(s))-n)
+	if err := s.m.RenameGroup(ctx, "sp1", "z"); err != nil {
+		t.Errorf("rename with herdr-app's document: %v", err)
+	}
+	// Another client sets the layout source to herdr-app (no event yet): no
+	// name is written.
+	n := len(labelCalls(s))
+	d.put(string(hcOwnDoc), hcSimAppSource)
+	if err := s.m.RenameGroup(ctx, "sp1", "y"); !errors.Is(err, errHcSourceChanged) || len(labelCalls(s)) != n {
+		t.Errorf("rename after the source changed: %v, %d labels", err, len(labelCalls(s))-n)
+	}
+	if s.m.state.mode() != hcModeApp {
+		t.Errorf("mode %v after the refused rename", s.m.state.mode())
 	}
 }
 

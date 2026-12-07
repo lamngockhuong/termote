@@ -180,18 +180,46 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     `herdr-app`). A `conflict` (another client wrote in between) reads and changes again, at most 3
     times, then 503 `layout_busy`; an edit that changes nothing (the same name, a move to the place
     it holds) writes nothing. A list with an empty or repeated id is not moved (409 `no_layout`).
-    The core's own text is only logged.
-    `termote-layout` (`server/mux_hc_layout.go`, the same write loop, `writeDoc`) is Termote's own
-    layout, kept only while `herdr-app` is absent: never written, or deleted (value `null`). What
-    Termote knows of `herdr-app` is one of four states (`hcAppState`): `unknown` (not read on this
-    connection, its last read failed, events were missed, or a doc event came while it was
-    absent), `absent`, `parsed`, `foreign`; only `absent` lets Termote follow or write its own
-    layout, and a failed read is tried again with a growing wait (up to 10 s). A write reads
-    `termote-layout`, then `terminal.list`, then `herdr-app` again, and writes nothing (409
-    `app_layout`) unless that last read is still absent; left open, on purpose: herdr-app writing
-    its document between that read and this write (the snapshot follows `herdr-app` as soon as
-    its event comes, and `termote-layout` is then left as it is). `termote-layout` is marshalled
-    from Termote's own structs only (schema 1, no field kept from what was read), at most 1 MiB,
+    The core's own text is only logged. One more change, with herdr-app as the layout source only: a
+    tab a full client opened from the PWA (`NewTab`; never a task's or an agent's tab, `NewTaskTab`)
+    that herdr-app has not taken in after `nameWait` (15 s) is appended last to its space, in the
+    shape herdr-app's own adoption writes (`hcDocNewTab`: a row of one block, the pane id
+    `adopt:p:<terminal>` numbered past every id the document holds, every value Termote's), only
+    when `herdr-app`'s version did not move during the wait nor before the write (a running
+    herdr-app would lose what it had not sent yet), the source is still herdr-app, the terminal is
+    still live with the same `herdr.space`/`herdr.tab`, the space is already in the document
+    (never one added) and every tab of that space is shaped as herdr-app writes one
+    (`hcDocShapeOK`); a terminal the document already shows is not added again. Every refusal is
+    logged only.
+    `termote-layout` (`server/mux_hc_layout.go`, the same write loop, `writeDoc`) holds the layout
+    source setting and Termote's own layout. Its `source` says who keeps the layout, for every
+    client of the core: absent (or `termote`) Termote, the default, `herdr-app` herdr-app's
+    document. Whether `herdr-app` exists decides nothing. The mode is known only once
+    `termote-layout` was read (or written) on the current connection (`ownFresh`; a new connection
+    or missed events forget it), and a failed read is tried again with a growing wait (up to 10 s).
+    Each mode writes only its own document: with Termote, `herdr-app` is never written; with
+    herdr-app, `termote-layout` only for its `source` and `seeded`. Every layout write reads
+    `termote-layout` again in each try of its round (`editOwnDoc` and the name labels first,
+    `editDoc` last, after the edit): another source → 409 `layout_source_changed`, nothing
+    written, and the snapshot follows the source read; left open, on purpose: another client
+    changing the source between that read and this write. While the mode is not known (not read
+    yet, another schema, a `source` word Termote does not know) no layout is written (409
+    `own_layout_unknown`, or `no_layout` before the first read) and the snapshot follows
+    `herdr-app` when it parses, else the labels, for viewing only. What Termote knows of
+    `herdr-app` is one of four states (`hcAppState`): `unknown` (not read on this connection, or
+    its last read failed), `absent`, `parsed`, `foreign`; with herdr-app as source its names and
+    order are written only once `parsed`. Once, when the source is Termote and `termote-layout` was
+    never `seeded` (its first read on a connection, or the route setting the source to Termote;
+    never a later event of either document), Termote makes it from `herdr-app`
+    (`server/mux_hc_layout_seed.go`): `herdr-app` is only read; if `termote-layout` holds no layout
+    and `herdr-app` parses, the order of its spaces and tabs and each tab's tree (ratios from the
+    terminals' sizes) are taken, the result read back through `parseHcLayout` before it is written
+    (else the layout is kept as read); either way `seeded` is written, and a failed read is tried
+    again with the same growing wait. Names from the document are untrusted text: only one
+    `validHcName` accepts, within the label limit, goes to `termote.group`/`termote.tab`, only on
+    the terminals of a space or tab none of which has a Termote name yet, and only after the
+    `doc.set` went through. `termote-layout` is marshalled from Termote's own
+    structs only (schema 1, `source` and `seeded` kept as read, no other field kept), at most 1 MiB,
     may be created (version 0: the only document `hcCheck` lets be created); one of another
     schema, or not shaped as Termote writes it (a pane that is not a local id, a split that is
     not `right`/`down` with two sides, past the depth and node limits), is neither followed nor
@@ -272,9 +300,9 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     A failed start backs off like Herdr's. A core Termote starts inherits the service's
     environment, and the terminals herdr-app opens later inherit it from the core;
     `termote stop` and `uninstall` never stop it.
-  - Snapshot: built from the events stream and herdr-app's document (parsed with depth and node
-    limits; one that does not parse falls back to the labels), or, while that document is absent,
-    from `termote-layout` brought in line with the terminals (`reconcileHcLayout`). Its rects are
+  - Snapshot: built from the events stream and, as the layout source says, from `termote-layout`
+    brought in line with the terminals (`reconcileHcLayout`), or from herdr-app's document (parsed
+    with depth and node limits; one that does not parse, or none, falls back to the labels). Its rects are
     cut from a fixed nominal frame by the tree's ratios, never from the terminals' sizes. Names, titles, folders and agent
     words are cleaned (`cleanPaneName`; an unknown app is `other`); argv and pids never reach a
     client. The pane's pid is used server side only, for the Chat view. What an agent reported with
@@ -295,7 +323,7 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     else the size stays. Drive goes through the stream's own `drive` request (full role only), no
     route of its own.
   - Pane layout (`Caps.PaneArrange`, masked for a view-only client like `RenamePane`): while
-    herdr-app keeps the layout (its document parsed or not understood) only split and close are
+    herdr-app keeps the layout (or the mode is not known) only split and close are
     offered and zoom, swap, resize and a pane's name answer `unsupported`. While Termote keeps its
     own (`ownLayout`, `server/mux_hc_layout_ops.go`) zoom, swap and resize edit `termote-layout`
     (`editOwnTab`: the tree's ratios move by 0.05 per 5 cells, never read back from a terminal's
@@ -305,7 +333,7 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     to the pane (a lone tab first gets a fresh `herdr.tab`, its place kept, before its terminal is
     labelled), a close ends its tab's zoom, and tab and group moves reorder the document. Names
     (pane, tab, group) are `termote.*` labels written on every terminal they name, after a fresh
-    `doc.get` of herdr-app's document finds it still absent (else 409 `app_layout`); a new tab,
+    `doc.get` of `termote-layout` finds its source still Termote (else 409 `layout_source_changed`); a new tab,
     task tab, group or split pane carries the names it joins in its `terminal.run` labels. The
     PWA's layout view of a full desktop client drives each pane to the cells of its box there;
     used again after another device took it over, it takes it back.
@@ -341,6 +369,22 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   the bytes read, else 409 `hc_config_changed`. A write logs `audit: hc_restore_screen on= by= via=`, never the
   file. The core reads the key at its next recovery (`TestWithRestoreScreen`, `TestHcRestoreScreenSetting`,
   `TestHcRestoreScreenRoute`).
+- **herdr-core layout source** (`server/hc_layout_source.go`; `GET|PUT /api/mux/hc/layout-source`, Settings,
+  `--mux hc` only): who keeps the layout, Termote or herdr-app, as the `source` of the core's `termote-layout`
+  (herdr-core, above), shared by every client of the core. `GET` answers `{supported, source, readable,
+  changeable}` from a fresh `doc.get`: `source` only as `termote` or `herdr-app` (a word Termote does not know
+  is left out, never echoed), `readable` false for another schema, `changeable` the request's own `canGrant`
+  (false without sign-in, `--no-auth`, and over the bridge unless a signed-in browser sent it); a view-only
+  client and any other backend get the zero value. `PUT {source}` (body at most 1 KiB): `requireWriteRole`, a
+  value other than `termote`/`herdr-app` 400, then only from a browser signed in with the password or a paired
+  device (`canGrant`, here or where the bridge comes from), else 403 `hc_config_browser_only`; another backend
+  501 `unsupported`. It writes only `source` (absent for Termote) into `termote-layout` over the version read
+  (`writeDoc`), keeping its layout and `seeded`; another schema is not written over (409
+  `own_layout_unknown`), a `source` Termote does not know is (the way out); the same source writes nothing.
+  Only a write that went through (the `doc.set` callback, never a no-op) logs `audit: hc_layout_source source=
+  by= via=`, and, set to Termote while never seeded, starts the one seeding (herdr-core, above). The state
+  takes the write at once, so caps, snapshot and streams follow without a restart; other clients follow its
+  `doc` event (`TestHcLayoutSourceRoute`, `TestHcLayoutSourceSwitchLive`).
 - **Pane processes** (`server/mux_process.go`): the snapshot carries each pane's foreground
   process `{name, cwd}`; tmux tabs also carry every pane's in `processes` (on psmux the snapshot
   holds only the window's active pane). The name is the first word of what the OS reports (cut at
@@ -500,11 +544,13 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   `{label, cwd, focus:false}`, `workspace.rename`, `workspace.close` without `close_group` (linked
   worktrees → 409 `has_worktrees`, closed in Herdr), `workspace_not_found` → 404 (Herdr answers a method it lacks with
   `invalid_request`, so an older Herdr gets a 500, not 501). A request that waited past
-  `muxTimeout` for another group change gets 503 `busy`. hc: a new group takes no name (one sent
-  is dropped; herdr-app names a space after its folder, and the PWA asks for none), it is a
+  `muxTimeout` for another group change gets 503 `busy`. hc: a new group takes the name sent only
+  with Termote's own layout (the `termote.group` label, when `validHcName` takes it); with herdr-app as
+  the layout source one sent is dropped (herdr-app names a space after its folder). It is a
   `terminal.run` with new space and tab labels, and it is recorded in the recent groups under its
-  folder's name. Renaming writes the space's `name` into herdr-app's document (`doc.set`, above;
-  `caps.renameGroup` only once a document is read, a space not in it → 404 `unknown_group`). A group created with a directory is
+  folder's name. Renaming writes, as the layout source says, the `termote.group` label (Termote's
+  own layout, above) or the space's `name` into herdr-app's document (`doc.set`, above;
+  `caps.renameGroup` only once that document is read, a space not in it → 404 `unknown_group`). A group created with a directory is
   recorded in the recent groups (below), after the mutex is released. Closing a group ends every process in it
 - **Reordering** (`POST /api/mux/tabs/{id}/move` and `POST /api/mux/groups/{id}/move`, both
   `{index}` → `{ok, id}`; `server/mux_reorder.go`, `caps.reorderTabs`/`caps.reorderGroups`):
@@ -524,7 +570,8 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   `invalid_index`, `invalid_request` naming the method → 501, else 500 (Herdr's text logged,
   never returned). The snapshot keeps Herdr's tab order (`number` is a creation number); its group
   order lists a repository's linked worktrees after its checkout, so a move reads the view's order, never
-  the snapshot's. hc (`caps.reorderTabs`/`reorderGroups` only once herdr-app's document is
+  the snapshot's. hc (`caps.reorderTabs`/`reorderGroups` with Termote's own layout, which moves them
+  in `termote-layout`, or with herdr-app as the layout source only once its document is
   read): the snapshot gives which tabs or spaces show and checks `index`; the move is made on the
   order of herdr-app's `tabs` or `spaces` as read for the write (`doc.set`, above), so a move
   herdr-app made meanwhile is kept: the shown ones in their new order in the places they held,
@@ -547,9 +594,10 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   with `ui.confirm_close` on; its API takes no confirmation) is 409 `tab_confirm_required`, the user
   closing it in Herdr; the other replies map as before (`herdrInputError`: `pane_not_found` →
   `unknown_pane`, any other `*_not_found` → 400 with a text of Termote's own from a fixed table,
-  "not found" for a code it does not know, never Herdr's code or text). hc renames a tab by writing its `name` into herdr-app's
-  document (`doc.set`, above; `caps.renameTab` only once a document is read; a tab placed by its
-  labels alone → 404 `unknown_tab`). Accepted gaps: deep links and saved selections to a shifted
+  "not found" for a code it does not know, never Herdr's code or text). hc renames a tab, as the
+  layout source says, with the `termote.tab` label (Termote's own layout) or by writing its `name`
+  into herdr-app's document (`doc.set`, above; `caps.renameTab` only once that document is read; a
+  tab placed by its labels alone → 404 `unknown_tab`). Accepted gaps: deep links and saved selections to a shifted
   index open another tab; `send-keys` and the stream carry no key, so keys typed on another
   device within one poll of a move can reach the window that took the id
 - **Worktrees** (`GET /api/mux/worktrees?groupId=` → `{repoName, worktrees, branches}`, each linked

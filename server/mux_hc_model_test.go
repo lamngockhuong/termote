@@ -463,7 +463,7 @@ func TestHcStateAppliesEvents(t *testing.T) {
 	st.setApp(9, hcAppParsed, &hcDoc{}, false)
 	st.forgetApp()
 	st.setApp(2, hcAppAbsent, nil, false)
-	if st.docVersion(hcAppDoc) != 2 || !st.ownLayout() {
+	if st.docVersion(hcAppDoc) != 2 || st.input().doc != nil {
 		t.Fatal("a read after a failed one was dropped")
 	}
 }

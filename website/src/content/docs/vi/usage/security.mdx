@@ -70,9 +70,12 @@ giới hạn những gì Termote chạm tới, hãy chạy nó dưới một tà
   bị chỉ xem theo dõi pane Zellij qua `zellij subscribe`, vốn không gõ được.
 - Với herdr-core (`--mux hc`), vốn không có đăng nhập riêng, Termote chỉ chạy native, không bao giờ trong
   container, và `--no-auth` phải kèm `--allow-hc-no-auth`. Termote chỉ gọi một danh sách cố định các
-  method của core, và chỉ trên terminal của máy này. Tên và thứ tự bạn đặt được ghi vào bố cục của ứng
-  dụng herdr khi ứng dụng đã có bố cục; chỉ khi ứng dụng chưa có, Termote mới giữ bố cục riêng (một
-  document khác tên `termote-layout`). Trên terminal, Termote chỉ ghi nhãn space và tab của ứng dụng lên
+  method của core, và chỉ trên terminal của máy này. Bên giữ bố cục được lưu trong document riêng của
+  Termote, `termote-layout`, và chỉ đổi được từ trình duyệt đăng nhập bằng mật khẩu hoặc thiết bị đã
+  ghép cặp (kể cả qua máy khác). Khi Termote giữ bố cục (mặc định), tên, thứ tự và pane chỉ được ghi
+  vào `termote-layout`, còn bố cục của ứng dụng herdr chỉ được đọc một lần để làm điểm xuất phát. Khi
+  ứng dụng giữ bố cục, tên và thứ tự được ghi vào bố cục của ứng dụng, và Termote chỉ thêm vào đó tab
+  do chính nó mở mà sau 15 giây ứng dụng chưa nhận, với điều kiện bố cục không đổi trong lúc chờ. Trên terminal, Termote chỉ ghi nhãn space và tab của ứng dụng lên
   terminal thuộc các group của ứng dụng (khi mở terminal mới hoặc split một tab), các tên `termote.*` của
   mình, và nhãn đánh dấu một agent đã được xem. Thiết bị chỉ xem
   theo dõi qua một observer, mà core không cho gõ cũng không cho đổi kích thước.

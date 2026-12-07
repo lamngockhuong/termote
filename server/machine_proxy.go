@@ -50,12 +50,12 @@ func machineRest(p string) string {
 // the machine's local socket's (and asks takes a GET only, machineAsksAdd).
 // The usage of every session, plan limits (never the status line's report,
 // the machine's local socket's) and a repository's worktree setup (never an
-// agent's proposal of one, for the machine's own browsers) and herdr-core's
-// restore_screen: the machine takes a change of any from a browser signed in
-// here only (canGrant, planMayChange).
+// agent's proposal of one, for the machine's own browsers), herdr-core's
+// restore_screen and its layout source: the machine takes a change of any
+// from a browser signed in here only (canGrant, planMayChange).
 var machineRouteRe = regexp.MustCompile(`^(?:snapshot|overview|activity|system|stream-token|stream|health|uploads|files/places|usage|` +
 	`jobs(?:/[^/]+(?:/(?:ci|event|finish(?:/env)?|grants(?:/[^/]+)?))?)?|asks(?:/[^/]+/(?:answer|dismiss))?|` +
-	`plan-limits(?:/(?:refresh|consent|statusline))?|hc/restore-screen|worktree-setup(?:/(?:suggest|rerun|runs/[^/]+(?:/log)?))?|` +
+	`plan-limits(?:/(?:refresh|consent|statusline))?|hc/(?:restore-screen|layout-source)|worktree-setup(?:/(?:suggest|rerun|runs/[^/]+(?:/log)?))?|` +
 	`(?:tabs|panes|groups|worktrees|tasks|templates|recent-groups)(?:/.*)?)$`)
 
 // machineResponseIdleWait and machineResponseBodyMost bound reading a

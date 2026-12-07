@@ -59,7 +59,8 @@ func newHcMuxFake(t *testing.T) *hcMuxFake {
 				var p struct{ Name hcDocName }
 				json.Unmarshal(params, &p)
 				if p.Name != hcAppDoc {
-					core.reply(id, map[string]any{"value": nil, "version": 0})
+					// The layout source is herdr-app's document.
+					core.reply(id, map[string]any{"value": json.RawMessage(hcSimAppSource), "version": 1})
 					return
 				}
 				f.docMu.Lock()

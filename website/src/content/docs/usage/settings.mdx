@@ -144,6 +144,17 @@ herdr-core brings a kept terminal back after it stopped (a crash, a reboot, `hc 
 
 The switch is herdr-core's own `restore_screen` setting, saved in its `config.toml` (the path is shown under the switch), which the herdr app and `hc` read too: Termote changes only that line, and only when you flip the switch. It appears with herdr-core 0.1.23 or later started with the same settings as Termote, not on Windows for now, on a device with full rights, and changes only from a browser signed in with the password or a paired device. If the file cannot be read, the switch is off and greyed out until you fix the file.
 
+## Layout Source (herdr-core Only)
+
+Who keeps the spaces, tabs and panes of this machine's terminals: Settings → Terminal → **Layout source**.
+
+| Option    | Behavior                                                                                   | Default |
+| --------- | ------------------------------------------------------------------------------------------ | ------- |
+| Termote   | Termote keeps a layout of its own, made once from the herdr app's when the core holds one | ✓       |
+| herdr-app | Termote follows the herdr app's layout; pick it when you use the app on this machine       |         |
+
+The choice is saved in the core, not in the browser: every Termote on the same core follows it at once, without a restart. It appears with `--mux hc` on a device with full rights, and changes only from a browser signed in with the password or a paired device, so with `--no-auth` it shows but cannot be changed. What each side keeps: [herdr-core Backend](/installation/native/#herdr-core-backend).
+
 ## Sidebar Layout (Desktop Only)
 
 How the desktop sidebar lists your sessions. Settings → Sessions → **Sidebar layout**.

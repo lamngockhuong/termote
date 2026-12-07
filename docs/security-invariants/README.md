@@ -44,6 +44,7 @@ Covers tmux, psmux, Herdr, Zellij and herdr-core, panes, groups and worktrees. C
 - Zellij sessions
 - herdr-core
 - herdr-core restore_screen
+- herdr-core layout source
 - Pane processes
 - Host stats
 - Pane text
