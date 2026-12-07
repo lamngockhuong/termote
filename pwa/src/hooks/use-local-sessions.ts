@@ -210,7 +210,12 @@ interface Selection {
   paneId?: string
 }
 
-const selectionKey = (backend: string) => `termote-selection-${backend}`
+// Kept per machine too, so going back to a machine opens the tab last shown
+// on it; this server's keeps the key it always had.
+const selectionKey = (backend: string) => {
+  const machine = currentMachine()
+  return `termote-selection-${machine ? `${machine}-` : ''}${backend}`
+}
 
 function loadSelection(backend: string): Selection | null {
   try {

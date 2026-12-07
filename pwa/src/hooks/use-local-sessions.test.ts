@@ -1928,6 +1928,36 @@ describe('useLocalSessions with herdr', () => {
     expect(result.current.activeSession.paneId).toBe('w1:p4')
   })
 
+  it('keeps the pick of each machine apart', async () => {
+    localStorage.setItem(
+      'termote-selection-herdr',
+      JSON.stringify({ tabId: 'w1:t1', paneId: 'w1:p4' }),
+    )
+    localStorage.setItem(
+      'termote-selection-0123456789abcdef-herdr',
+      JSON.stringify({ tabId: 'w1:t2' }),
+    )
+    setCurrentMachineForTest('0123456789abcdef')
+    try {
+      const { result } = await render()
+      expect(result.current.activeSession.id).toBe('w1:t2')
+      await act(async () => {
+        await result.current.switchSession('w2:t1')
+      })
+      expect(
+        JSON.parse(
+          localStorage.getItem('termote-selection-0123456789abcdef-herdr')!,
+        ).tabId,
+      ).toBe('w2:t1')
+      // This server's pick is left as it was
+      expect(
+        JSON.parse(localStorage.getItem('termote-selection-herdr')!),
+      ).toEqual({ tabId: 'w1:t1', paneId: 'w1:p4' })
+    } finally {
+      setCurrentMachineForTest('')
+    }
+  })
+
   it('falls back to the tab active pane when the saved pane is gone', async () => {
     localStorage.setItem(
       'termote-selection-herdr',
