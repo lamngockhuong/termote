@@ -506,7 +506,7 @@ test.describe('herdr-core from the PWA', () => {
         .poll(async () => (await tabOf(request, tab))?.panes.find((p) => p.id === a)?.agent, { timeout: 15000 })
         .toEqual(expect.objectContaining({ status: 'blocked', kind: 'permission', message: reason, progress: 60 }))
       await page.goto('/#/overview')
-      const agents = page.getByRole('region', { name: 'Agents' })
+      const agents = page.getByRole('region', { name: 'Agents', exact: true })
       await expect(agents.locator('[data-agent-report]').filter({ hasText: reason }).first()).toBeVisible({
         timeout: 15000,
       })
@@ -521,7 +521,7 @@ test.describe('herdr-core from the PWA', () => {
         expect(agent?.status).toBe('blocked')
         expect(agent?.message).toBeUndefined()
         await viewer.goto('/#/overview')
-        await expect(viewer.getByRole('region', { name: 'Agents' })).toBeVisible({ timeout: 20000 })
+        await expect(viewer.getByRole('region', { name: 'Agents', exact: true })).toBeVisible({ timeout: 20000 })
         await expect(viewer.getByText(reason)).toHaveCount(0)
       } finally {
         await viewer.context().close()
