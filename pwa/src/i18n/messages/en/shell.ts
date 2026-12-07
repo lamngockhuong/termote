@@ -94,6 +94,15 @@ export default {
   'shell.agent.working': 'Agent working',
   'shell.agent.done': 'Agent done',
   'shell.agent.idle': 'Agent idle',
+  // The badge's label with the progress the agent reported
+  'shell.agent.progress': '{status}, {percent}%',
+  // What a blocked agent says it waits for, and the reason it gave in its
+  // own words, shown as a quote (components/agent-report.tsx)
+  'shell.agent.kind.permission': 'Needs permission',
+  'shell.agent.kind.question': 'Has a question',
+  'shell.agent.kind.auth': 'Needs sign-in',
+  'shell.agent.kind.other': 'Waiting',
+  'shell.agent.reports': 'The agent says:',
   'shell.openTerminal': 'Open terminal',
   // The banner on a page opened through localhost (components/localhost-notice.tsx)
   'shell.localhost.dismiss': 'Dismiss',
@@ -231,6 +240,8 @@ export default {
   'shell.accounts.updated': 'updated {ago}',
   // A group of sessions and its New box (components/group-dialog.tsx)
   'shell.group.workspace': 'workspace',
+  // herdr-core's terminals of other programs (no workspace of their own)
+  'shell.group.other': 'Other terminals',
   'shell.group.tmux': 'tmux session',
   'shell.group.zellij': 'Zellij session',
   'shell.group.invalidName': "This name can't be used",

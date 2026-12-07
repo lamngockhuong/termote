@@ -326,7 +326,7 @@ func (tmuxMux) Caps() Caps {
 	// An agent is started by typing its line, as a task is (not on psmux).
 	start, codex := canShellStart()
 	return Caps{CopyMode: true, AgentChat: agentProcSupported, AgentStart: start && !tmuxIsPsmux, AgentStartCodex: codex && !tmuxIsPsmux, Files: true, Groups: true,
-		RenameGroup: true, RenameTab: true, ReorderTabs: tmuxCanReorder(ctx), PaneText: !tmuxIsPsmux, PaneLayout: !tmuxIsPsmux, RenamePane: tmuxCanNamePanes(ctx),
+		RenameGroup: true, RenameTab: true, ReorderTabs: tmuxCanReorder(ctx), PaneText: !tmuxIsPsmux, PaneLayout: !tmuxIsPsmux, PaneArrange: !tmuxIsPsmux, RenamePane: tmuxCanNamePanes(ctx),
 		// Worktrees through git (gitWorktreeMux).
 		Worktrees: true}
 }

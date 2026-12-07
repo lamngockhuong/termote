@@ -16,6 +16,47 @@ export function toAgentStatus(
   return AGENT_STATUS_ORDER.find((s) => s === value)
 }
 
+// What a blocked agent says it waits for (herdr-core); a word this bundle
+// does not know is "other".
+export type AgentKind = 'permission' | 'question' | 'auth' | 'other'
+
+const AGENT_KINDS: readonly AgentKind[] = [
+  'permission',
+  'question',
+  'auth',
+  'other',
+]
+
+// The facts an agent reported with its status, as a pane carries them: a
+// kind or a reason only while blocked, a progress only as a whole 0-100.
+export function agentFacts(
+  agent:
+    | { status: string; kind?: string; message?: string; progress?: number }
+    | undefined,
+): Pick<SessionPane, 'agentKind' | 'agentMessage' | 'agentProgress'> {
+  if (!agent) return {}
+  const blocked = agent.status === 'blocked'
+  const kind = blocked
+    ? (AGENT_KINDS.find((k) => k === agent.kind) ??
+      (agent.kind ? 'other' : undefined))
+    : undefined
+  const message = blocked ? agent.message?.trim() : undefined
+  const p = agent.progress
+  const progress =
+    (blocked || agent.status === 'working') &&
+    Number.isInteger(p) &&
+    p !== undefined &&
+    p >= 0 &&
+    p <= 100
+      ? p
+      : undefined
+  return {
+    ...(kind && { agentKind: kind }),
+    ...(message && { agentMessage: message }),
+    ...(progress !== undefined && { agentProgress: progress }),
+  }
+}
+
 // Heaviest status among the given ones, or undefined when none has a badge.
 export function worstAgentStatus(
   statuses: (AgentStatus | undefined)[],
@@ -47,6 +88,11 @@ export interface SessionPane {
   // when the server first saw the agent, already in it.
   agentSince?: string
   agentSinceFirstSeen?: boolean
+  // What a blocked agent waits for, the reason it gave (the program's own
+  // words, never markup) and its progress, 0-100, when it reported them.
+  agentKind?: AgentKind
+  agentMessage?: string
+  agentProgress?: number
   // Name of its foreground process ("vim"), when the server tells.
   command?: string
 }
@@ -91,6 +137,9 @@ export interface Session {
   commands?: string[]
   // The panes' places on the desktop (Herdr).
   layout?: TabLayout
+  // One terminal without herdr's labels (herdr-core): named and closed,
+  // never split, arranged or moved.
+  unlabeled?: boolean
 }
 
 export interface SessionGroup {
@@ -103,6 +152,9 @@ export interface SessionGroup {
   // worktree's repository checkout (parent), when open.
   worktree?: { linked: boolean; branch?: string; parent?: string }
   meta?: MetaToken[]
+  // herdr-core's other terminals: no new tab, rename, move or worktree;
+  // closing it closes its tabs one by one.
+  other?: boolean
 }
 
 // A tab's icon while the user picked none and it runs no agent

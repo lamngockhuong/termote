@@ -1,12 +1,6 @@
 package main
 
-import (
-	"io"
-	"os"
-	"path/filepath"
-
-	"github.com/BurntSushi/toml"
-)
+import "github.com/BurntSushi/toml"
 
 // hcConfigMax bounds herdr-core's config.toml.
 const hcConfigMax = 64 << 10
@@ -18,19 +12,7 @@ const hcConfigMax = 64 << 10
 // ignored whole, as hc ignores it. It must be a regular file of at most
 // hcConfigMax, opened without blocking.
 func hcConfigSocket(env []string) string {
-	base := hcEnvValue(env, "XDG_CONFIG_HOME")
-	if base == "" {
-		base = hcDefaultConfigHome(env)
-	}
-	f, err := os.OpenFile(filepath.Join(base, "herdr-core", "config.toml"), os.O_RDONLY|openNonblock, 0)
-	if err != nil {
-		return ""
-	}
-	defer f.Close()
-	if fi, err := f.Stat(); err != nil || !fi.Mode().IsRegular() || fi.Size() > hcConfigMax {
-		return ""
-	}
-	b, err := io.ReadAll(io.LimitReader(f, hcConfigMax))
+	b, err := readSmallRegular(hcConfigPath(env), hcConfigMax)
 	if err != nil {
 		return ""
 	}

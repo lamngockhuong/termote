@@ -23,10 +23,11 @@ type visibleSetter interface {
 }
 
 // hcSeenNeed reports whether a terminal looked at should get herdr.seen=turn:
-// it runs an agent, and the label is missing or lower. Missing is not 0:
-// writing it makes a terminal started elsewhere join.
+// one of herdr's (a space: no herdr.* label is ever written on another
+// program's terminal) that runs an agent, and the label is missing or lower.
+// Missing is not 0: writing it makes a terminal started elsewhere join.
 func hcSeenNeed(t *hcTerminal) bool {
-	if t == nil || t.Status == nil || checkHcTerminal(t.Address) != nil {
+	if t == nil || t.Status == nil || checkHcTerminal(t.Address) != nil || t.Labels[hcLabelSpace] == "" {
 		return false
 	}
 	seen, ok := hcSeen(t)
@@ -113,7 +114,7 @@ func (m *hcMux) writeSeen(addr string, turn uint64) {
 		defer cancel()
 		conn, err := m.conn(ctx)
 		if err == nil {
-			err = conn.call(ctx, hcLabelParams{Terminal: addr, Seen: turn}, nil)
+			err = conn.call(ctx, hcSeenLabel(addr, turn), nil)
 		}
 		if err != nil {
 			m.state.unwrote(addr, turn)

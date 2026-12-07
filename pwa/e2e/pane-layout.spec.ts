@@ -88,7 +88,7 @@ function columns(paneId: string): { x: number; width: number } {
 
 interface Snapshot {
   backend: string
-  caps: { paneLayout?: boolean; clientSideSelect?: boolean; paneStream?: boolean }
+  caps: { paneLayout?: boolean; paneArrange?: boolean; clientSideSelect?: boolean; paneStream?: boolean }
   groups: { id: string; name: string; tabs: { id: string; name: string; panes?: { id: string }[] }[] }[]
 }
 
@@ -164,6 +164,7 @@ test.describe(`Pane layout on ${backend}`, () => {
     const snap = await snapshot(request)
     expect(snap.backend, `the server under test runs ${backend}`).toBe(backend)
     expect(snap.caps.paneLayout, 'caps.paneLayout').toBe(true)
+    expect(snap.caps.paneArrange, 'caps.paneArrange').toBe(true)
     clientSide = snap.caps.clientSideSelect === true
     paneStream = snap.caps.paneStream === true
     const group = snap.groups.find((g) => g.name === GROUP)

@@ -602,6 +602,26 @@ orchestrator.
 
 ---
 
+### herdr-core (hc)
+
+Linux or macOS, `termote start --mux hc` with hc 0.1.23, the herdr app closed.
+
+- [ ] A core where the herdr app never ran: New workspace takes the name typed; Split right, then
+      Split down on the new pane: three panes, the third below the second, in the layout view
+- [ ] Zoom, Swap with next pane, Resize left and Rename pane work and survive a reload and
+      `hc server restart` (the layout comes back the same); `hc doc get herdr-app` is still empty
+- [ ] Open the herdr app on that core: Termote follows its layout; the Pane menu offers only Split
+      right, Split down and Close pane; renaming a group shows in the app
+- [ ] In a pane, `hc run --bg -- sleep 300`: a tab right after the pane's tab; from another shell,
+      `hc run --bg --no-parent`: under **Other terminals**; both rename and close; neither splits
+- [ ] A blocked agent (`bash -c "printf '\033]7501;state=blocked:app=codex:kind=permission:progress=60:msg=QWxsb3c=\033\\\\'; sleep 60"`):
+      the overview shows "Needs permission", the quoted reason "Allow" and 60%; a view-only device
+      sees only the status
+- [ ] Two computers on one tab of Termote's own layout: the last one to type or click sizes the panes
+- [ ] Settings → Terminal → **Restore screen after a lost terminal**: shows the config.toml path;
+      opening Settings changes nothing; on writes `restore_screen = true` there, off writes `false`;
+      a broken config.toml greys the switch out and is left as it is
+
 ## Chat View (Claude Code, Codex)
 
 Run on tmux (Linux/macOS), psmux (Windows) and Herdr (`herdr integration install claude` done).

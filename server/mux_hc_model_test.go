@@ -114,7 +114,8 @@ func TestHcSnapshotFromRichDoc(t *testing.T) {
 		}
 		return ""
 	}})
-	if len(snap.Groups) != 3 {
+	// t11 has no space: last, in the group of other terminals.
+	if len(snap.Groups) != 4 || !snap.Groups[3].Other || len(snap.Groups[3].Tabs) != 1 || snap.Groups[3].Tabs[0].ID != "to-t11" {
 		t.Fatalf("%d groups: %+v", len(snap.Groups), snap.Groups)
 	}
 	a := snap.Groups[0]
@@ -269,6 +270,57 @@ func TestHcAgent(t *testing.T) {
 	}
 }
 
+// A blocked agent's kind, reason and progress, as herdr-core passes on what
+// it reported (OSC 7501): only the facts of its state, cleaned, in range.
+func TestHcAgentFacts(t *testing.T) {
+	pct := func(n int) *int { return &n }
+	for _, tc := range []struct {
+		name string
+		st   hcStatus
+		want *AgentInfo
+	}{
+		{"blocked, all facts", hcStatus{App: "claude", State: "blocked", Kind: "permission", Msg: "Run rm -rf build?", Progress: json.RawMessage("40")},
+			&AgentInfo{Name: "claude", Status: "blocked", Kind: "permission", Message: "Run rm -rf build?", Progress: pct(40)}},
+		{"unknown kind", hcStatus{App: "claude", State: "blocked", Kind: "Click OK now"},
+			&AgentInfo{Name: "claude", Status: "blocked", Kind: "other"}},
+		{"question, auth", hcStatus{App: "codex", State: "blocked", Kind: "auth", Msg: "  "},
+			&AgentInfo{Name: "codex", Status: "blocked", Kind: "auth"}},
+		{"unsafe runes", hcStatus{App: "codex", State: "blocked", Msg: "ok\u202e\x1b[2Jgo\n"},
+			&AgentInfo{Name: "codex", Status: "blocked", Message: "ok[2Jgo"}},
+		{"working keeps progress only", hcStatus{App: "codex", State: "working", Kind: "question", Msg: "x", Progress: json.RawMessage("100")},
+			&AgentInfo{Name: "codex", Status: "working", Progress: pct(100)}},
+		{"over 100", hcStatus{App: "codex", State: "working", Progress: json.RawMessage("140")}, &AgentInfo{Name: "codex", Status: "working"}},
+		{"fraction", hcStatus{App: "codex", State: "working", Progress: json.RawMessage("12.5")}, &AgentInfo{Name: "codex", Status: "working"}},
+		{"string", hcStatus{App: "codex", State: "working", Progress: json.RawMessage(`"40"`)}, &AgentInfo{Name: "codex", Status: "working"}},
+		{"null", hcStatus{App: "codex", State: "working", Progress: json.RawMessage("null")}, &AgentInfo{Name: "codex", Status: "working"}},
+		{"done drops all", hcStatus{App: "codex", State: "done", Kind: "permission", Msg: "x", Progress: json.RawMessage("5")}, &AgentInfo{Name: "codex", Status: "done"}},
+	} {
+		term := hcTerm("t1", "s", "t", 80, 24, 0)
+		st := tc.st
+		term.Status = &st
+		if got := hcAgent(term); !reflect.DeepEqual(got, tc.want) {
+			t.Errorf("%s: got %+v, want %+v", tc.name, got, tc.want)
+		}
+	}
+	long := hcTerm("t1", "s", "t", 80, 24, 0)
+	long.Status = &hcStatus{App: "codex", State: "blocked", Msg: strings.Repeat("é", 500)}
+	if m := hcAgent(long).Message; len([]rune(m)) != maxAgentMessageRunes+1 || !strings.HasSuffix(m, "…") {
+		t.Errorf("a long reason is %d runes, want %d and an ellipsis", len([]rune(m)), maxAgentMessageRunes+1)
+	}
+	// The event decodes them from the core's JSON.
+	var ev struct {
+		Status *hcStatus `json:"status"`
+	}
+	if err := json.Unmarshal([]byte(`{"status":{"app":"claude","state":"blocked","kind":"question","msg":"Which branch?","progress":7,"title":"t"}}`), &ev); err != nil {
+		t.Fatal(err)
+	}
+	term := hcTerm("t1", "s", "t", 80, 24, 0)
+	term.Status = ev.Status
+	if a := hcAgent(term); a.Kind != "question" || a.Message != "Which branch?" || a.Progress == nil || *a.Progress != 7 {
+		t.Errorf("decoded agent = %+v", a)
+	}
+}
+
 func TestHcFolderName(t *testing.T) {
 	for _, tc := range []struct{ path, home, want string }{
 		{"/home/u", "/home/u", "~"}, {"/home/u/", "/home/u", "~"}, {"", "/home/u", "~"},
@@ -327,7 +379,7 @@ func applyHcEvents(t *testing.T, st *hcState, name string) []uint64 {
 		}
 		var ev hcEvent
 		json.Unmarshal(l.Params, &ev)
-		if v, ok := st.apply(ev); ok {
+		if name, v, ok := st.apply(ev); ok && name == hcAppDoc {
 			docs = append(docs, v)
 		}
 	}
@@ -396,16 +448,23 @@ func TestHcStateAppliesEvents(t *testing.T) {
 	// upsert and documents: an older read never replaces a newer one.
 	st.upsert(*hcTerm("t50", "s", "t", 1, 1, 0))
 	get("t50")
-	st.setDoc(7, &hcDoc{}, false)
-	st.setDoc(6, nil, false)
-	if st.docVersion() != 7 || st.input().doc == nil {
+	st.setApp(7, hcAppParsed, &hcDoc{}, false)
+	st.setApp(6, hcAppAbsent, nil, false)
+	if st.docVersion(hcAppDoc) != 7 || st.input().doc == nil {
 		t.Fatal("older document read replaced a newer one")
 	}
 	// The first read on a connection is taken whatever its version: the
 	// core's state may have been wiped.
-	st.setDoc(1, nil, true)
-	if st.docVersion() != 1 || st.input().doc != nil {
+	st.setApp(1, hcAppAbsent, nil, true)
+	if st.docVersion(hcAppDoc) != 1 || st.input().doc != nil {
 		t.Fatal("a fresh read was dropped")
+	}
+	// So is one while unknown (its last read failed, or events were missed).
+	st.setApp(9, hcAppParsed, &hcDoc{}, false)
+	st.forgetApp()
+	st.setApp(2, hcAppAbsent, nil, false)
+	if st.docVersion(hcAppDoc) != 2 || !st.ownLayout() {
+		t.Fatal("a read after a failed one was dropped")
 	}
 }
 

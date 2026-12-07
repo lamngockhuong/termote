@@ -1,9 +1,9 @@
 import type { SessionGroup } from '../types/session'
 
 // Groups that can be moved, in order: a linked worktree moves only
-// with its repository's workspace.
+// with its repository's workspace; herdr-core's other terminals stay last.
 export function movableGroups(groups: SessionGroup[]): SessionGroup[] {
-  return groups.filter((g) => !g.worktree?.linked)
+  return groups.filter((g) => !g.worktree?.linked && !g.other)
 }
 
 // The index Move up (-1) or Move down (+1) sends for id in ids, or null at

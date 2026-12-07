@@ -211,6 +211,9 @@ export default {
   'settings.fitPane': 'Co giãn pane herdr theo thiết bị này',
   'settings.fitPaneDesc':
     'Khi bạn đang xem, pane trên máy tính đổi cỡ theo màn hình này',
+  'settings.hcRestoreScreen': 'Khôi phục màn hình khi mất terminal',
+  'settings.hcRestoreScreenDesc':
+    'Khi herdr-core mở lại một terminal sau khi bị dừng, terminal hiện lại nội dung màn hình cũ phía trên shell mới. Có hiệu lực từ lần khôi phục sau. Lưu trong {path}, herdr-app và hc cũng đọc file này',
   'settings.layoutView': 'Hiện các pane herdr cạnh nhau',
   'settings.layoutViewDesc': 'Tab có 2–4 pane hiện đúng bố cục của herdr',
 

@@ -289,25 +289,35 @@ from the shell whose sessions you want.
 ## herdr-core Backend
 
 [herdr-core](https://herdr.dev/core/) keeps terminals running for the herdr app and any other client. With
-`--mux hc`, Termote is one more of those clients: it shows the spaces, tabs and panes the herdr app shows on this
-machine, as the app arranges them. It needs `hc` 0.1.16 or later on your PATH (its releases carry a checksum,
+`--mux hc`, Termote is one more of those clients: it shows the spaces, tabs and panes of this machine's
+terminals, as the herdr app arranges them, or in a layout of its own while the app has none. It needs `hc` 0.1.16 or later on your PATH (its releases carry a checksum,
 not a signature); `start` checks the version and saves where `hc` is. It is never picked for you:
 
 ```bash
 termote start --mux hc
 ```
 
-- **The herdr app does not need to run.** Termote reads the app's layout when there is one, and otherwise places
-  the terminals by their labels. A tab, split or close made in Termote shows in the app within about a second,
-  and the other way round.
-- **Only the herdr app's terminals show.** A terminal another program started in the core, without the app's
-  labels, stays hidden, as it does in the app.
+- **The herdr app does not need to run.** A tab, split or close made in Termote shows in the app within about a
+  second, and the other way round. How the panes are arranged depends on whether the app has saved a layout:
+  - **The app has a layout**: Termote follows it. Renaming and reordering groups and tabs write to the app's
+    layout; splits go after the tab's last pane, and zoom, swap, resize and pane names are left to the app.
+  - **The app has none yet** (you never opened it on this core): Termote keeps a layout of its own in the core
+    (the `termote-layout` document): splits right or down, resize, swap, zoom, pane names, and the names and
+    order of groups and tabs. A herdr app opened later finds the terminals in their groups and tabs, but not the
+    names Termote gave, the sizes or the order; from then on Termote follows the app.
+- **Helpers and other programs' terminals show too.** A terminal an agent starts (`hc run` from a pane) shows in a
+  tab right after its parent's tab; a terminal another program started in the core (Ovis, an `ssh` session,
+  `hc run` from another shell) shows under **Other terminals**. You can watch, type, rename and close them; they
+  are never split, arranged or moved, and Termote never gives them the app's labels.
 - **Typing from a phone does not resize the desktop's pane.** The pane keeps the desktop's size unless you turn
-  on **Fit herdr pane to this device** in Settings.
-- **Agent status** comes from the agent itself (Claude Code reports `working`, `blocked` and `done`). An agent
-  you look at in Termote is no longer "done" in the app, and the other way round.
-- **A new group takes no name**: the app names a space after its folder, so Termote asks only for the directory,
-  and a group cannot be renamed. Zoom, swap, resize and pane names are left to the app.
+  on **Fit herdr pane to this device** in Settings. In Termote's own layout, the side-by-side view sizes each pane
+  to its box; with two desktops on one tab, the last one you type or click in sets the sizes.
+- **Agent status** comes from the agent itself (Claude Code reports `working`, `blocked` and `done`). A blocked
+  agent also shows what it waits for (permission, a question, a sign-in) and the reason it gives, quoted as its
+  own words, and a working agent its progress when it reports one. A view-only device sees the status only. An
+  agent you look at in Termote is no longer "done" in the app, and the other way round.
+- **A new group is named after its folder** while the app has a layout (the app names it); in Termote's own
+  layout it takes the name you type.
 - **The core is started for you** when you open the page and it does not run, the way Termote starts Herdr. A core
   Termote started runs with the service's environment, and terminals the app opens afterwards inherit it.
   `termote stop` and `termote uninstall` never stop the core.

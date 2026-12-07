@@ -382,7 +382,7 @@ no sign-in, port 7681) and this server with `TERMOTE_E2E_MACHINE_BRIDGE` joining
 saved config) opens, so CI's `e2e-machines` job runs it against that job's native machine server (7681).
 
 `pwa/e2e/hc.spec.ts` skips unless `TERMOTE_E2E_HC=1` (with `HC_SOCKET`, `HC_SESSION`,
-`TERMOTE_E2E_HC_DIR` and `TERMOTE_PASS`): CI's `e2e-hc` job runs it against hc 0.1.16 (sha256 pinned)
+`TERMOTE_E2E_HC_DIR` and `TERMOTE_PASS`): CI's `e2e-hc` job runs it against hc 0.1.23 (sha256 pinned)
 on its own socket, `HOME` and XDG dirs, `headless = "80x24"` in that core's config, and the server
 with sign-in on. `server/mux_hc_real_test.go` runs with `TERMOTE_TEST_HC=1` and refuses a socket
 outside a temporary directory. Never point either at your own core.

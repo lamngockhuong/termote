@@ -641,10 +641,18 @@ export default function App({
   const [pendingPaneId, setPendingPaneId] = useState<string | null>(null)
   // The pane layout actions, on the pane shown: offered where the backend
   // has them, never to a view-only device. A refusal shows as a toast.
-  const paneLayoutOn = !!mux.caps.paneLayout && !readOnly
+  // A terminal without herdr's labels (herdr-core) shows alone in its tab.
+  const paneLayoutOn =
+    !!mux.caps.paneLayout && !readOnly && !activeSession.unlabeled
+  // Zoom, swap and resize: herdr-core has them only while Termote keeps its
+  // own layout; an older server (on Machines) sends no paneArrange and has
+  // them with the rest.
+  const paneArrange = mux.caps.paneArrange ?? !!mux.caps.paneLayout
   // Naming the pane shown: its own cap (Herdr on Windows names panes
   // without the layout actions; tmux before 3.0 has them but no names)
-  const paneRenameOn = !!mux.caps.renamePane && !readOnly
+  // (herdr-core names a terminal without herdr's labels in any layout).
+  const paneRenameOn =
+    (!!mux.caps.renamePane || !!activeSession.unlabeled) && !readOnly
   const [renamingPaneId, setRenamingPaneId] = useState<string | null>(null)
   const shownPanes = activeSession.panes ?? []
   const shownPaneIndex = shownPanes.findIndex(
@@ -825,7 +833,10 @@ export default function App({
             hidden.rename(old, name)
           },
           onClose: setPendingGroupCloseId,
-          canRename: (id) => namedGroups && !isDefaultGroup(id),
+          canRename: (id) =>
+            namedGroups &&
+            !isDefaultGroup(id) &&
+            !groups.find((g) => g.id === id)?.other,
           ...worktreeActions,
           // On the pane of the tab the group opens on; no resume there, the
           // page stands on no pane of it
@@ -2361,7 +2372,8 @@ export default function App({
           pickPane(id)
           requestAnimationFrame(() => focusTerminal(getTerminal()))
         },
-        paneLayout: !!mux.caps.paneLayout,
+        paneLayout: !!mux.caps.paneLayout && !activeSession.unlabeled,
+        paneArrange,
         paneStream: !!mux.caps.paneStream && !layoutShown,
         canSwapNext,
         desktop: !isMobile,
@@ -2439,6 +2451,8 @@ export default function App({
       nextPane,
       pickPane,
       mux.caps.paneLayout,
+      activeSession.unlabeled,
+      paneArrange,
       mux.caps.paneStream,
       layoutShown,
       shownZoomed,
@@ -2529,7 +2543,7 @@ export default function App({
       desktop={!isMobile}
       // Zoom, swap and resize change what the page shows only
       // where it shows the tab's layout
-      arrange={!mux.caps.paneStream || layoutShown}
+      arrange={paneArrange && (!mux.caps.paneStream || layoutShown)}
       canSwapNext={canSwapNext}
       canClose={shownPanes.length > 1}
       onSplit={(d) => runPaneAction(() => splitPane(d))}
@@ -3067,6 +3081,9 @@ export default function App({
                         activePaneId={activeSession.paneId}
                         layout={tabLayout}
                         layoutWanted={layoutWanted}
+                        // herdr-core while Termote keeps the layout: each pane
+                        // of the layout view sizes its terminal to its box
+                        drivePanes={mux.backend === 'hc' && paneArrange}
                         perPane={panesOneByOne}
                         agentPaste={paneStream || isZellij}
                         onSelect={
@@ -3517,6 +3534,7 @@ export default function App({
         }
         driveSizeSupported={!!mux.caps.driveSize && !readOnly}
         layoutViewSupported={panesOneByOne && !readOnly && !isMobile}
+        hcRestoreScreen={mux.backend === 'hc' && !readOnly}
         pushAvailable={!!mux.caps.push}
         readOnly={readOnly}
         devices={!!mux.caps.devices && !readOnly}

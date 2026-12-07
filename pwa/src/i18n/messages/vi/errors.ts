@@ -12,6 +12,8 @@ export default {
   'errors.answer_always_refused':
     'Câu trả lời luôn cho phép chỉ bạn mới chọn được, ngay trong hộp thoại',
   'errors.answer_not_confirmed': 'Đã gửi câu trả lời nhưng hộp thoại vẫn mở',
+  'errors.app_layout':
+    'herdr-app đang giữ bố cục của máy này. Hãy tải lại trang',
   'errors.ask_browser_only':
     'Trên một Termote khác, câu hỏi chỉ được trả lời hay bỏ qua từ trình duyệt, không bao giờ từ dòng lệnh của nó',
   'errors.ask_busy': 'Đang gửi một câu trả lời cho câu hỏi này. Hãy thử lại',
@@ -111,6 +113,8 @@ export default {
     'Chỉ làm được khi đăng nhập bằng mật khẩu hoặc dùng CLI',
   'errors.grant_invalid': 'Không thể ủy quyền cho tiền tố lệnh này',
   'errors.job_not_mine': 'Việc này không do Termote này tạo hay khởi động',
+  'errors.own_layout_unknown':
+    'Bố cục Termote đã lưu thuộc phiên bản khác nên không đổi được ở đây',
   'errors.review_nothing_new':
     'Chưa pull request nào của việc này có review để gửi',
   'errors.grant_not_found': 'Ủy quyền này không còn tồn tại',
@@ -120,6 +124,14 @@ export default {
     'Chỉ trình duyệt đăng nhập bằng mật khẩu hoặc thiết bị ghép cặp toàn quyền mới cấp được ủy quyền',
   'errors.hardlink': 'File có nhiều liên kết cứng',
   'errors.has_worktrees': 'Workspace này có worktree liên kết',
+  'errors.hc_config_browser_only':
+    'Thiết lập của herdr-core chỉ đổi được từ trình duyệt đăng nhập bằng mật khẩu hoặc thiết bị đã ghép cặp',
+  'errors.hc_config_changed':
+    'config.toml của herdr-core vừa bị sửa, hoặc dòng này không đổi an toàn được. Hãy tự sửa file',
+  'errors.hc_config_unreadable':
+    'Không đọc được config.toml của herdr-core. Hãy sửa file trước',
+  'errors.hc_config_unsupported':
+    'Cần herdr-core 0.1.23 trở lên, chạy cùng thiết lập với Termote',
   'errors.head_moved': 'HEAD đã đổi từ lúc đọc',
   'errors.hunk_unsupported': 'Không áp dụng được thay đổi này theo từng hunk',
   'errors.import_changed': 'Đã thay đổi từ lúc xem trước',
@@ -185,7 +197,7 @@ export default {
   'errors.jobs_full': 'Kế hoạch đã đầy. Hãy xóa bớt các việc đã xong trước',
   'errors.jobs_unavailable': 'Server này không hỗ trợ kế hoạch',
   'errors.last_pane': 'Muốn đóng pane cuối cùng của tab thì hãy đóng tab',
-  'errors.layout_busy': 'herdr-app vừa thay đổi bố cục. Hãy thử lại',
+  'errors.layout_busy': 'Bố cục vừa thay đổi. Hãy thử lại',
   'errors.lfs_pointer': 'File là một con trỏ Git LFS',
   'errors.linked_source': 'Workspace nguồn là một worktree liên kết',
   'errors.linked_worktree':

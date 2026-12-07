@@ -38,22 +38,38 @@ export function agentStatusLabel(status: AgentStatus): MessageKey {
 interface Props {
   status?: AgentStatus
   size?: number
+  // The 0-100 progress the agent reported (herdr-core), shown beside it
+  progress?: number
 }
 
-export function AgentStatusBadge({ status, size = 14 }: Props) {
+export function AgentStatusBadge({ status, size = 14, progress }: Props) {
   const { t } = useT()
   if (!status) return null
   const { Icon, className } = STATUS_STYLE[status]
-  const label = t(STATUS_STYLE[status].label)
+  const label =
+    progress === undefined
+      ? t(STATUS_STYLE[status].label)
+      : t('shell.agent.progress', {
+          status: t(STATUS_STYLE[status].label),
+          percent: progress,
+        })
   return (
     <span
       role="img"
       aria-label={label}
       title={label}
       data-status={status}
-      className="shrink-0 inline-flex items-center"
+      className="shrink-0 inline-flex items-center gap-0.5"
     >
       <Icon size={size} className={className} aria-hidden="true" />
+      {progress !== undefined && (
+        <span
+          aria-hidden="true"
+          className="text-[10px] leading-none tabular-nums text-fg-muted"
+        >
+          {progress}%
+        </span>
+      )}
     </span>
   )
 }

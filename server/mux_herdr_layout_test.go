@@ -39,7 +39,7 @@ func newLayoutHerdr(t *testing.T, version string) (*fakeHerdr, *herdrMux) {
 func TestHerdrPaneLayout(t *testing.T) {
 	f, m := newLayoutHerdr(t, "0.9.3")
 	ctx := context.Background()
-	if !m.Caps().PaneLayout {
+	if c := m.Caps(); !c.PaneLayout || !c.PaneArrange {
 		t.Fatal("caps.paneLayout off on 0.9.3")
 	}
 
@@ -150,7 +150,7 @@ func TestHerdrPaneLayoutErrors(t *testing.T) {
 
 	// An older Herdr has none of them, and nothing reaches it.
 	f, old := newLayoutHerdr(t, "0.9.2")
-	if old.Caps().PaneLayout {
+	if c := old.Caps(); c.PaneLayout || c.PaneArrange {
 		t.Error("caps.paneLayout on 0.9.2")
 	}
 	for name, call := range calls {

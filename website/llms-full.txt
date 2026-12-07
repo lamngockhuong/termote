@@ -1333,18 +1333,27 @@ Zellij behavior differs from tmux
 
 [Section titled “herdr-core Backend”](#herdr-core-backend)
 
-[herdr-core](https://herdr.dev/core/) keeps terminals running for the herdr app and any other client. With `--mux hc`, Termote is one more of those clients: it shows the spaces, tabs and panes the herdr app shows on this machine, as the app arranges them. It needs `hc` 0.1.16 or later on your PATH (its releases carry a checksum, not a signature); `start` checks the version and saves where `hc` is. It is never picked for you:
+[herdr-core](https://herdr.dev/core/) keeps terminals running for the herdr app and any other client. With `--mux hc`, Termote is one more of those clients: it shows the spaces, tabs and panes of this machine’s terminals, as the herdr app arranges them, or in a layout of its own while the app has none. It needs `hc` 0.1.16 or later on your PATH (its releases carry a checksum, not a signature); `start` checks the version and saves where `hc` is. It is never picked for you:
 
 ```bash
 termote start --mux hc
 ```
 
-* **The herdr app does not need to run.** Termote reads the app’s layout when there is one, and otherwise places the terminals by their labels. A tab, split or close made in Termote shows in the app within about a second, and the other way round.
-* **Only the herdr app’s terminals show.** A terminal another program started in the core, without the app’s labels, stays hidden, as it does in the app.
-* **Typing from a phone does not resize the desktop’s pane.** The pane keeps the desktop’s size unless you turn on **Fit herdr pane to this device** in Settings.
-* **Agent status** comes from the agent itself (Claude Code reports `working`, `blocked` and `done`). An agent you look at in Termote is no longer “done” in the app, and the other way round.
-* **A new group takes no name**: the app names a space after its folder, so Termote asks only for the directory, and a group cannot be renamed. Zoom, swap, resize and pane names are left to the app.
+* **The herdr app does not need to run.** A tab, split or close made in Termote shows in the app within about a second, and the other way round. How the panes are arranged depends on whether the app has saved a layout:
+
+  * **The app has a layout**: Termote follows it. Renaming and reordering groups and tabs write to the app’s layout; splits go after the tab’s last pane, and zoom, swap, resize and pane names are left to the app.
+  * **The app has none yet** (you never opened it on this core): Termote keeps a layout of its own in the core (the `termote-layout` document): splits right or down, resize, swap, zoom, pane names, and the names and order of groups and tabs. A herdr app opened later finds the terminals in their groups and tabs, but not the names Termote gave, the sizes or the order; from then on Termote follows the app.
+
+* **Helpers and other programs’ terminals show too.** A terminal an agent starts (`hc run` from a pane) shows in a tab right after its parent’s tab; a terminal another program started in the core (Ovis, an `ssh` session, `hc run` from another shell) shows under **Other terminals**. You can watch, type, rename and close them; they are never split, arranged or moved, and Termote never gives them the app’s labels.
+
+* **Typing from a phone does not resize the desktop’s pane.** The pane keeps the desktop’s size unless you turn on **Fit herdr pane to this device** in Settings. In Termote’s own layout, the side-by-side view sizes each pane to its box; with two desktops on one tab, the last one you type or click in sets the sizes.
+
+* **Agent status** comes from the agent itself (Claude Code reports `working`, `blocked` and `done`). A blocked agent also shows what it waits for (permission, a question, a sign-in) and the reason it gives, quoted as its own words, and a working agent its progress when it reports one. A view-only device sees the status only. An agent you look at in Termote is no longer “done” in the app, and the other way round.
+
+* **A new group is named after its folder** while the app has a layout (the app names it); in Termote’s own layout it takes the name you type.
+
 * **The core is started for you** when you open the page and it does not run, the way Termote starts Herdr. A core Termote started runs with the service’s environment, and terminals the app opens afterwards inherit it. `termote stop` and `termote uninstall` never stop the core.
+
 * `start` saves `HC_SESSION` and `HC_SOCKET` from your shell in the config, so the service talks to the same core as that shell; a later `start` from a shell without them keeps the saved values.
 
 herdr-core has no login of its own
@@ -3960,20 +3969,49 @@ No setting turns a full-access client into something less. The real boundary is 
 [Section titled “What the server enforces”](#what-the-server-enforces)
 
 * It listens on `127.0.0.1` unless started with `--lan`.
+
 * On Linux and Windows (native), a connection made from this machine (any loopback address, or the machine’s own LAN address with `--lan`) is closed before its first byte is read unless the process at the other end runs as the server’s OS user, root/SYSTEM, or a user named with `--allow-local-user` (a reverse proxy). A connection whose owner cannot be found, or that is no longer established, is refused too. On by default; refusals leave `local-user-refused` audit lines (at most one per user every 10 s).
+
 * The CLI reaches the native server over a socket only its own OS user can open (a `0600` Unix socket in a `0700` dir, or a named pipe whose ACL names that user and SYSTEM), after checking the server end runs as that user or root/SYSTEM (on Windows, that the pipe is owned by that user or SYSTEM). It sends no password there; `termote status` says `Via: socket`. Without the socket (the container, an older server) it falls back to TCP and the password, except to the native server on Windows, which gets the password over its pipe only.
+
 * Settings > Signed-in browsers and `termote signins` list the browsers signed in with the password (the sign-in form, Basic auth, a CLI link); each can be signed out, or every one but the current. A sign-out closes that browser’s open terminals, one still opening included, drops the pairing codes it made, and revokes the devices it paired (and the devices those paired). Logging out of a browser only drops its codes. A full device sees the list but signs no one out.
+
 * `termote url --open` (and the Herdr panel) opens the app already signed in: the CLI asks the server for a single-use token (30 s), writes it into an HTML page only its user can read (`0600` in a `0700` dir; an owner-only ACL on Windows), and opens that page, which posts the token. The token is never in a command line, a URL, the output or the history; only a client signed in with the password itself (Basic auth, as the CLI) or over the local socket gets one, never a session cookie or a device.
+
 * Every response, a refusal for an unknown host included, also carries `Cross-Origin-Opener-Policy`, `Cross-Origin-Resource-Policy` and a `Permissions-Policy` that turns off camera, microphone, location and the other device features the app never uses.
+
 * Requests naming an unknown host are refused; writes and the terminal stream must come from the Termote page itself, and the stream needs a single-use token.
+
 * Failed sign-ins and wrong pairing codes are rate limited.
+
 * A view-only device is refused every write on the server, not only hidden buttons in the interface.
+
 * With Zellij (`--mux zellij`), what you type and Chat messages reach a pane only through the terminal of a Termote Zellij client, never through process arguments, which other local users could read. A view-only device watches a Zellij pane through `zellij subscribe`, which cannot type.
-* With herdr-core (`--mux hc`), which has no login of its own, Termote runs only natively, never in a container, and `--no-auth` needs `--allow-hc-no-auth`. Termote calls only a fixed list of core methods, on this machine’s terminals that the herdr app shows, never changes the app’s layout, and writes only the label that marks an agent seen. A view-only device watches through an observer, which the core lets neither type nor resize.
+
+* With herdr-core (`--mux hc`), which has no login of its own, Termote runs only natively, never in a container, and `--no-auth` needs `--allow-hc-no-auth`. Termote calls only a fixed list of core methods, on this machine’s terminals only. It writes the names and order you set into the herdr app’s layout once the app has one, and keeps a layout of its own (a separate `termote-layout` document) only while the app has none; on terminals it writes only the app’s space and tab labels on terminals of the app’s groups (when it starts one or splits a tab), its `termote.*` names, and the label that marks an agent seen. A view-only device watches through an observer, which the core lets neither type nor resize.
+
+* Terminals without the herdr app’s labels (a helper an agent started, another program’s) show too:
+
+  | On such a terminal   | Full device                     | View-only device |
+  | -------------------- | ------------------------------- | ---------------- |
+  | Watch it             | yes                             | yes              |
+  | Type, rename, close  | yes (names as `termote.*` only) | no               |
+  | Split, arrange, move | no                              | no               |
+
+  Closing one reads it again first: it must still be live and without the app’s labels, started by the same terminal as shown.
+
+* A blocked agent’s reason is the program’s own words (anything printing in the terminal can set it): it shows cleaned, quoted as the agent’s, to full devices only, and never in a notification.
+
+* The herdr-core **Restore screen** switch writes one line of herdr-core’s `config.toml`, only when flipped, only from a browser signed in with the password or a paired device (also through another machine), and only if the file still holds what was read; a file it cannot read is left as it is.
+
 * A Content-Security-Policy keeps the page from loading or running code from elsewhere.
+
 * A paired device can carry a time limit (30 days by default when pairing): past it, the device is refused and its open terminals close. A device paired by one with a limit never outlasts it.
+
 * Revoking a device also revokes every device it paired. Logging out on a device revokes only that device.
+
 * Only the password (a password sign-in, or `termote pair` on the server) pairs a full device.
+
 * Pairing, revoking a device or a sign-in, a device reaching its limit, signing in on the sign-in form or with a CLI link, and a refused local connection each leave an `audit:` line in the server log.
 
 ## What it cannot prevent
@@ -4169,7 +4207,7 @@ When the server can manage groups, every group has a header with a **⋯** menu,
 * **New**: **New tmux session** (tmux), **New workspace** (Herdr) or **New Zellij session** (Zellij), under **New session** in the sidebar or at the top of the mobile sheet, asks for a name and a directory: an absolute path on the host, `~/dir` for a directory in your home, or empty for your home directory. Its first tab opens once it is created. A name already taken, a relative or missing directory, or a file is refused with the reason, and what you typed stays.
 * **Recent**: above the name, the dialog lists the groups created last with a directory (up to 20, five until **Show more**), the same list on every device. A tap fills in the name and the directory; you still press **Create**. A name an open group uses becomes `name-2`, `name-3`, … The ✕ beside an entry removes it on every device. A group made in the home directory is not listed, and a view-only device does not see the list.
 * **Rename**: in the **⋯** menu; the name is edited in place. Termote’s own tmux session (`main`) and the Zellij session `main` cannot be renamed.
-* **herdr-core**: a group is a space of the herdr app. The app names a space after its folder, so **New workspace** asks only for the directory. Once the herdr app has run on this machine, a space can be renamed in the **⋯** menu, and the herdr app shows the new name.
+* **herdr-core**: a group is a space of the herdr app. While the app has a layout it names a space after its folder, and a rename in the **⋯** menu goes into the app’s layout, so the app shows it. Before the app has run on this core, Termote keeps the names itself: a new space takes the name you type and can be renamed. Terminals without a space (another program’s) gather under **Other terminals**, which cannot be renamed, moved or given a tab; closing it closes only the tabs it showed.
 * **Close**: in the **⋯** menu; it asks first and says how many tabs end with it. Closing Termote’s own tmux session starts a new, empty one right away, and every device viewing it reconnects to that (the same holds for the Zellij session `main`). Closing a Zellij session deletes it: Zellij cannot resurrect it. A Herdr workspace with worktrees is closed in Herdr, or after removing them.
 
 The directory check only catches mistakes: the shell that opens can still `cd` anywhere. On Windows, the directory must be on a drive letter (`C:\work`), and psmux names and directories cannot contain `#`. A Zellij session name cannot contain `/`, start with `-`, be `help` or `options`, or be too long for Zellij’s socket path.
@@ -4199,7 +4237,7 @@ The backends differ in a few ways:
 * **tmux**: a split leaves the focus where it was, so the pane shown stays the same. Zoom gives the zoomed pane tmux’s focus, for every client, your desktop’s included.
 * **Herdr**: on a computer, a tab of 2 to 4 panes shows its panes side by side, as the Herdr desktop arranges them (see [Herdr Backend](#herdr-backend)), and the menu offers everything. Where Termote shows one pane at a time (the pane strip: a phone, more panes, the setting off), zooming, swapping and resizing would change only the Herdr desktop, so the menu offers **Split right**, **Split down** and **Close pane** alone, and the palette greys the others out (“Changes only the Herdr desktop”). While the tab is zoomed, **Zoom** ends the zoom. After a split, Termote works on the new pane; Herdr’s own focus stays put.
 * **Zellij**: after a split, Termote shows the new pane. Swap turns the panes of the tab around one place, so the pane strip keeps its order while the panes move on screen. Zoom moves every client viewing the tab, your own Zellij included, to the zoomed pane. Through the API, a split into a directory other than the pane’s own is refused (Zellij ignores it).
-* **herdr-core**: as on Herdr, a tab of 2 to 4 panes shows side by side on a computer, as the herdr app arranges them. Only **Split right**, **Split down** and **Close pane** are offered: the app places a new pane after the tab’s last one, and zoom, swap and resize stay in the app.
+* **herdr-core**: as on Herdr, a tab of 2 to 4 panes shows side by side on a computer. While the herdr app has a layout, the panes show as it arranges them, and only **Split right**, **Split down** and **Close pane** are offered: the app places a new pane after the tab’s last one, and zoom, swap and resize stay in the app. Before the app has run on this core, Termote keeps the layout itself and offers them all: a split goes right or down of the pane, and each pane is sized to its box (with two computers on one tab, the last one you type or click in sets the sizes). The tab of a helper terminal or another program’s holds one pane: its **Pane** menu has only **Rename pane**, and closing the tab ends the terminal.
 
 ### Naming a pane
 
@@ -4207,11 +4245,12 @@ The backends differ in a few ways:
 
 Two panes running the same agent look alike. **Pane → Rename pane** gives the pane shown a name of up to 64 bytes; leave the field empty to remove it. The name is kept by the backend, not on the device, so it is still there after a reload and on your other devices. It shows instead of the agent’s name or the pane title in the pane strip, under the tab’s name in the sidebar for a tab of one pane, in the Chat view’s header and in notifications (“api · work / build”), so two Claude Code panes no longer read the same. A name cannot start with `-`, end with `;` or hold control characters.
 
-Rename pane is offered on tmux 3.0 or later, Herdr 0.9.3 or later and Zellij 0.45.1 or later, also where the layout actions are not (Herdr on Windows), and never on psmux or a view-only device. How each backend keeps it:
+Rename pane is offered on tmux 3.0 or later, Herdr 0.9.3 or later and Zellij 0.45.1 or later, also where the layout actions are not (Herdr on Windows), on herdr-core before the herdr app has run on the core and for a helper’s or another program’s terminal, and never on psmux or a view-only device. How each backend keeps it:
 
 * **tmux**: in the pane option `@termote-name`, not the pane title, which the program in the pane overwrites. The tmux desktop does not show it.
 * **Herdr**: as the pane’s label, which the Herdr desktop shows too.
 * **Zellij**: as the pane’s title, which Zellij shows. Termote remembers the names it set while it runs; after Termote restarts, after the session is renamed, or once the program in the pane sets its own title, the pane shows its title again.
+* **herdr-core**: as a `termote.pane` label of the terminal, which the herdr app does not show.
 
 **Herdr metadata.** Herdr plugins and tools can report short tokens for a workspace or a pane (a PR number, an environment). Termote shows them read-only as small faint chips with a dashed border beside the workspace’s name, the pane in the pane strip, or the row of a one-pane tab: three at most (one on a workspace’s line in the compact layout), then `+N`, and the tooltip lists them all and says they come from a Herdr plugin. They are always plain text, never a link, so a plugin cannot make one look like a Termote message. The server keeps at most 8 tokens of up to 64 characters each, and a view-only device gets none.
 
@@ -4224,9 +4263,9 @@ Tabs keep the order they were made in until you move them, and Termote shows the
 * **Desktop**: drag a tab in the sidebar above or below another tab of the same group; a line shows where it lands. With a tab focused, **Alt+↑** and **Alt+↓** move it one place. The tabs in the header row drag too, as in a browser: the tab slides along the tab bar only, never over the page, and the tabs it passes slide aside to make room; **Esc** puts it back. Or press **Alt+←** and **Alt+→** with one focused, or use **Move left** and **Move right** in its menu (right click).
 * **Mobile**: the **Current session** row of the sessions sheet has **↑** and **↓** buttons that move the tab on screen within its group.
 * **Herdr workspaces**: **Move up** and **Move down** in a workspace’s **⋯** menu, or drag its header on desktop. A repository’s workspace moves together with its worktrees, as in Herdr; a linked worktree cannot be moved on its own.
-* **herdr-core spaces**: as Herdr workspaces, once the herdr app has run on this machine. The order is written into the herdr app’s layout, so its sidebar and tab bar follow.
+* **herdr-core spaces**: as Herdr workspaces. The order is written into the herdr app’s layout, so its sidebar and tab bar follow, or kept by Termote before the app has run on this core. A helper’s tab stays after its parent’s, and **Other terminals** stays last.
 
-The controls are hidden while a search, the agent filter or “blocked first” sorting is on, since the list on screen is then not the real order; a line in their place (the **Current session** row, a workspace’s **⋯** menu) says what to turn off to get them back. Not supported: tmux and Zellij sessions (neither has a session order), tmux older than 3.2, psmux on Windows, Herdr older than 0.8.0, Herdr on Windows for now, and herdr-core before the herdr app has run on the machine.
+The controls are hidden while a search, the agent filter or “blocked first” sorting is on, since the list on screen is then not the real order; a line in their place (the **Current session** row, a workspace’s **⋯** menu) says what to turn off to get them back. Not supported: tmux and Zellij sessions (neither has a session order), tmux older than 3.2, psmux on Windows, Herdr older than 0.8.0, Herdr on Windows for now, and herdr-core while the herdr app’s layout is one Termote cannot read.
 
 Caution
 
@@ -4296,7 +4335,7 @@ When at least one session runs a coding agent, a filter bar appears above the se
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Custom icons      | Choose emoji icon for each session; until you choose one, a session running a coding agent shows that agent’s logo (Claude Code, Codex, Gemini CLI, Copilot, Cursor, OpenCode and others; 🤖 for an agent without one); **Automatic** in the icons goes back to that |
 | Agent chat        | A pane running Claude Code, Codex or OpenCode gets a [Chat view](/usage/agent-chat/) to read and answer it; OpenCode 2 only through its background service (not with `--standalone` or `--server`, and not in container mode yet)                                    |
-| Rename            | Change session name anytime; on herdr-core once the herdr app has run on this machine (until then Edit changes only the icon)                                                                                                                                        |
+| Rename            | Change session name anytime; on herdr-core unless the herdr app’s layout is one Termote cannot read (then Edit changes only the icon)                                                                                                                                |
 | Auto-sync         | Groups/tabs/panes sync from the server (configurable interval)                                                                                                                                                                                                       |
 | Persistence       | Sessions backed by tmux windows, Herdr tabs or Zellij tabs                                                                                                                                                                                                           |
 | Connection status | Real-time indicator in header (see below)                                                                                                                                                                                                                            |
@@ -4615,7 +4654,7 @@ On a computer, a Herdr tab of 2 to 4 panes shows its panes side by side, in the 
 | On     | A split tab shows its panes side by side | ✓       |
 | Off    | One pane at a time                       |         |
 
-This setting only appears with Herdr 0.9.3 or later, not on Windows, or with herdr-core (`--mux hc`, the herdr app’s layout), on a computer with full rights.
+This setting only appears with Herdr 0.9.3 or later, not on Windows, or with herdr-core (`--mux hc`), on a computer with full rights. With herdr-core before the herdr app has run on the core, Termote keeps the layout itself and each pane takes the size of its box (the last computer you type or click in sets it), so the font fits each box rather than one desktop.
 
 ## Fit Herdr Pane to This Device (Herdr Only)
 
@@ -4631,6 +4670,19 @@ With this switch on, the PWA sets the pane’s size to fit its own screen while 
 | On     | Pane fits this device while it is shown |         |
 
 This setting only appears with the Herdr and herdr-core backends. On macOS, if the server is killed (`kill -9`) while a device drives the size, the pane keeps that size until the service starts again.
+
+## Restore Screen After a Lost Terminal (herdr-core Only)
+
+[Section titled “Restore Screen After a Lost Terminal (herdr-core Only)”](#restore-screen-after-a-lost-terminal-herdr-core-only)
+
+herdr-core brings a kept terminal back after it stopped (a crash, a reboot, `hc server stop`). With this switch on, the terminal it brings back shows what was on its screen above the new shell. It takes effect from the next time the core brings a terminal back.
+
+| Option | Behavior                                          | Default |
+| ------ | ------------------------------------------------- | ------- |
+| Off    | A terminal brought back starts with a blank shell | ✓       |
+| On     | It shows its last screen above the new shell      |         |
+
+The switch is herdr-core’s own `restore_screen` setting, saved in its `config.toml` (the path is shown under the switch), which the herdr app and `hc` read too: Termote changes only that line, and only when you flip the switch. It appears with herdr-core 0.1.23 or later started with the same settings as Termote, not on Windows for now, on a device with full rights, and changes only from a browser signed in with the password or a paired device. If the file cannot be read, the switch is off and greyed out until you fix the file.
 
 ## Sidebar Layout (Desktop Only)
 

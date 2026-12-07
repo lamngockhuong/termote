@@ -80,7 +80,11 @@ function Strip({
                 twoLines ? 'h-9' : 'h-7'
               } ${onClose ? 'pr-1' : ''}`}
             >
-              <AgentStatusBadge status={pane.agentStatus} size={12} />
+              <AgentStatusBadge
+                status={pane.agentStatus}
+                size={12}
+                progress={pane.agentProgress}
+              />
               <span className="flex min-w-0 flex-col text-left leading-tight">
                 <span className="max-w-[140px] truncate">
                   {visibleUnsafe(pane.label)}

@@ -136,11 +136,13 @@ func (*zellijMux) Caps() Caps {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
 	start, codex := canShellStart()
+	layout := zellijCanPaneLayout(ctx)
 	return Caps{
 		AgentStart:       start,
 		AgentStartCodex:  codex,
-		PaneLayout:       zellijCanPaneLayout(ctx),
-		RenamePane:       zellijCanPaneLayout(ctx),
+		PaneLayout:       layout,
+		PaneArrange:      layout,
+		RenamePane:       layout,
 		ClientSideSelect: true,
 		PaneText:         true,
 		Groups:           true,

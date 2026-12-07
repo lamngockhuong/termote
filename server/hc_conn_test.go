@@ -191,14 +191,30 @@ func TestHcAddressCheck(t *testing.T) {
 // Every refused call fails before anything is written to the core.
 func TestHcRefusedCallsNeverReachTheCore(t *testing.T) {
 	f, c := startFakeHc(t, nil)
+	seenAndName := hcSeenLabel("t7", 1)
+	seenAndName.NameKey, seenAndName.Name = hcLabelTabName, "x"
 	refused := []hcParams{
 		hcGetParams{"m/t7"}, hcGetParams{"reviewer"}, hcKillParams{"t0"}, hcKillParams{"box/t1"},
-		hcReadParams{"t7", -1}, hcReadParams{"name", 10}, hcLabelParams{Terminal: "x/t7", Seen: 1},
+		hcReadParams{"t7", -1}, hcReadParams{"name", 10}, hcSeenLabel("x/t7", 1),
 		hcAttachParams{Terminal: "t7", Cols: 0, Rows: 24}, hcAttachParams{Terminal: "t7", Cols: 80, Rows: 70000},
 		hcAttachParams{Terminal: "rohan/t7", Cols: 80, Rows: 24},
 		hcRunParams{Space: "", Tab: "tb1"}, hcRunParams{Space: "sp1", Tab: "tb\x1b[31m"},
 		hcRunParams{Space: "sp1", Tab: "tb\u202e"}, hcRunParams{Space: strings.Repeat("s", 129), Tab: "tb"},
 		hcRunParams{Space: "sp", Tab: "tb", Cwd: "relative/dir"}, hcRunParams{Space: "sp", Tab: "tb\xff"},
+		hcRunParams{Space: "sp", Tab: "tb", GroupName: "a\x1bb"}, hcRunParams{Space: "sp", Tab: "tb", TabName: "a\u202eb"},
+		// Labels: exactly one known form, each value checked.
+		hcLabelParams{Terminal: "t7"},
+		hcLabelParams{Terminal: "t7", NameKey: "herdr.space", Name: "x"},
+		hcLabelParams{Terminal: "t7", NameKey: "termote.opencode", Name: "x"},
+		hcLabelParams{Terminal: "t7", NameKey: hcLabelPaneName, Name: "a\u202eb"},
+		hcLabelParams{Terminal: "t7", Name: "orphan"},
+		hcLabelParams{Terminal: "t7", Tab: "tb-t7"},
+		hcLabelParams{Terminal: "t7", Tab: "tb" + strings.Repeat("g", 32)},
+		seenAndName,
+		// Documents: only Termote's two; herdr-app's never created.
+		hcDocGetParams{Name: "ovis-layout"}, hcDocGetParams{},
+		hcDocSetParams{Name: hcAppDoc, Version: 0, Value: json.RawMessage(`{}`)},
+		hcDocSetParams{Name: "ovis-layout", Version: 1, Value: json.RawMessage(`{}`)},
 	}
 	for _, p := range refused {
 		if err := c.call(context.Background(), p, nil); err == nil {
@@ -227,9 +243,34 @@ func TestHcAllowlist(t *testing.T) {
 		p.hcCheck() // the zero value: no panic
 	}
 	got := map[string]any{}
-	json.Unmarshal(mustJSON(hcLabelParams{Terminal: "t7", Seen: 12}), &got)
+	json.Unmarshal(mustJSON(hcSeenLabel("t7", 12)), &got)
 	if !reflect.DeepEqual(got, map[string]any{"terminal": "t7", "labels": map[string]any{"herdr.seen": "12"}}) {
 		t.Errorf("label params %v", got)
+	}
+	// Each label form marshals its one label, never herdr.seen beside a name.
+	for _, tc := range []struct {
+		p    hcLabelParams
+		want map[string]any
+	}{
+		{hcLabelParams{Terminal: "t7", NameKey: hcLabelGroupName, Name: "web"}, map[string]any{"termote.group": "web"}},
+		{hcLabelParams{Terminal: "t7", NameKey: hcLabelTabName, Name: "api"}, map[string]any{"termote.tab": "api"}},
+		{hcLabelParams{Terminal: "t7", NameKey: hcLabelPaneName}, map[string]any{"termote.pane": ""}},
+		{hcLabelParams{Terminal: "t7", Tab: "tb0123456789abcdef0123456789abcdef"}, map[string]any{"herdr.tab": "tb0123456789abcdef0123456789abcdef"}},
+	} {
+		if err := tc.p.hcCheck(); err != nil {
+			t.Errorf("%+v refused: %v", tc.p, err)
+		}
+		got = map[string]any{}
+		json.Unmarshal(mustJSON(tc.p), &got)
+		if !reflect.DeepEqual(got, map[string]any{"terminal": "t7", "labels": tc.want}) {
+			t.Errorf("label params %v, want %v", got, tc.want)
+		}
+	}
+	got = map[string]any{}
+	json.Unmarshal(mustJSON(hcRunParams{Space: "sp1", Tab: "tb1", GroupName: "web", TabName: "api"}), &got)
+	if !reflect.DeepEqual(got["labels"], map[string]any{"herdr.space": "sp1", "herdr.tab": "tb1", "herdr.seen": "0",
+		"termote.group": "web", "termote.tab": "api"}) {
+		t.Errorf("run params with names %v", got)
 	}
 	got = map[string]any{}
 	json.Unmarshal(mustJSON(hcRunParams{Cwd: "/home/u/p", Space: "sp1", Tab: "tb1"}), &got)
@@ -243,8 +284,13 @@ func TestHcAllowlist(t *testing.T) {
 	if _, ok := got["cwd"]; ok {
 		t.Errorf("empty cwd sent: %v", got)
 	}
-	if string(mustJSON(hcDocGetParams{})) != `{"name":"herdr-app"}` {
+	if string(mustJSON(hcDocGetParams{Name: hcAppDoc})) != `{"name":"herdr-app"}` ||
+		string(mustJSON(hcDocGetParams{Name: hcOwnDoc})) != `{"name":"termote-layout"}` {
 		t.Error("doc.get reads another document")
+	}
+	// Termote's own layout may be created (version 0); herdr-app's never.
+	if err := (hcDocSetParams{Name: hcOwnDoc, Version: 0, Value: json.RawMessage(`{"schema":1}`)}).hcCheck(); err != nil {
+		t.Errorf("creating termote-layout refused: %v", err)
 	}
 	for _, p := range []string{`C:\Users\u`, `c:/x`, `\\server\share`, "/"} {
 		if !isAbsAnyOS(p) {

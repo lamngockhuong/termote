@@ -1387,6 +1387,52 @@ describe('TerminalView', () => {
       expect(socket.sendResize).not.toHaveBeenCalled()
     })
 
+    it('with retakeDrive, takes the size back once used here again', () => {
+      renderDriving({ backend: 'hc', retakeDrive: true })
+      const box = screen.getByTestId('terminal-view')
+      // Not taken over: using it asks nothing
+      fireEvent.keyDown(box)
+      expect(socket.sendDrive).not.toHaveBeenCalled()
+      for (const use of [
+        () => fireEvent.keyDown(box),
+        () => fireEvent.focusIn(box),
+        () => fireEvent.pointerDown(box),
+        () => window.dispatchEvent(new Event('resize')),
+      ]) {
+        act(() =>
+          socketOpts.onControl({
+            type: 'size',
+            cols: 152,
+            rows: 41,
+            reason: 'taken-over',
+          }),
+        )
+        expect(socketOpts.drive?.()).toBe(false)
+        socket.sendDrive.mockClear()
+        act(use)
+        expect(socket.sendDrive).toHaveBeenCalledTimes(1)
+        expect(socket.sendDrive).toHaveBeenLastCalledWith(true)
+        // Once only, until taken over again
+        act(use)
+        expect(socket.sendDrive).toHaveBeenCalledTimes(1)
+      }
+    })
+
+    it('without retakeDrive, using it does not take the size back', () => {
+      renderDriving()
+      act(() =>
+        socketOpts.onControl({
+          type: 'size',
+          cols: 152,
+          rows: 41,
+          reason: 'taken-over',
+        }),
+      )
+      socket.sendDrive.mockClear()
+      fireEvent.keyDown(screen.getByTestId('terminal-view'))
+      expect(socket.sendDrive).not.toHaveBeenCalled()
+    })
+
     it('a takeover seen while hidden shows no toast', () => {
       const onDriveLost = vi.fn()
       renderDriving({ onDriveLost })

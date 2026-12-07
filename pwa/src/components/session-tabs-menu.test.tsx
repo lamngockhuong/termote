@@ -255,6 +255,19 @@ describe('SessionTabs: a tab’s menu', () => {
       expect(item(/Rename/).title).toMatch(/herdr-app/)
       expect(item('Edit icon')).toBeEnabled()
     })
+
+    it("a terminal without herdr's labels keeps its name itself: renamable all the same", () => {
+      const p = props()
+      const sessions = p.sessions.map((s) =>
+        s.name === 'Alpha' ? { ...s, unlabeled: true } : s,
+      )
+      render(<SessionTabs {...p} sessions={sessions} renameTab={false} />)
+      fireEvent.contextMenu(tabOf('Alpha'))
+      expect(item(/Rename/)).toBeEnabled()
+      fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+      keyOn(tabOf('Alpha'), 'F2')
+      expect(screen.getByRole('textbox')).toBeInTheDocument()
+    })
   })
 
   it('Edit icon opens the icons; one picked is saved, closing picks none', () => {

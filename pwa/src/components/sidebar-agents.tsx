@@ -206,7 +206,11 @@ function AgentsSection({
             active ? ACTIVE_ROW_CLASSES : ROW_CLASSES
           } ${FOCUS_RING} focus-visible:-outline-offset-2`}
         >
-          <AgentStatusBadge status={status} size={12} />
+          <AgentStatusBadge
+            status={status}
+            size={12}
+            progress={pane.agentProgress}
+          />
           {orchestration && (
             <span aria-hidden="true" className="size-4 shrink-0" />
           )}

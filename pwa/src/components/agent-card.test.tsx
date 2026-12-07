@@ -389,6 +389,11 @@ describe('AgentCard', () => {
       screen.getByRole('button', { name: /^Open chat/ }),
     ).toHaveAccessibleDescription(/May be stuck: no new activity for 14 min/)
   })
+
+  it('shows the progress the agent reports beside its state', () => {
+    renderCard({ pane: pane({ agentStatus: 'working', agentProgress: 40 }) })
+    expect(screen.getByText('· 40%')).toBeInTheDocument()
+  })
 })
 
 describe('AgentCard history', () => {

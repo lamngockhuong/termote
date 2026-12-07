@@ -165,6 +165,12 @@ type Caps struct {
 	// (/api/mux/panes/{id}/split, zoom, swap, resize): tmux, Herdr 0.9.3 or
 	// later and not on Windows, Zellij 0.45.1 or later. Never on psmux.
 	PaneLayout bool `json:"paneLayout"`
+	// PaneArrange: a pane can be zoomed, swapped and resized too (split and
+	// close are PaneLayout's alone): with PaneLayout on tmux, Herdr and
+	// Zellij; on hc only while Termote keeps its own layout (herdr-app has
+	// none), never while herdr-app arranges the panes. Never to a view-only
+	// client. A server without it offers what PaneLayout says.
+	PaneArrange bool `json:"paneArrange"`
 	// PaneStream: the stream shows one pane, not its tab's layout (Herdr),
 	// so zooming, swapping and resizing change only the desktop: the PWA
 	// offers split and close alone there.
@@ -285,6 +291,10 @@ type Group struct {
 	// Meta: the metadata tokens Herdr plugins and tools reported for the
 	// workspace (cleanMeta); never sent to a view-only client.
 	Meta []MetaToken `json:"meta,omitempty"`
+	// Other: herdr-core's group of the terminals of other programs on this
+	// machine (no herdr.space label). It takes no new tab, rename or move,
+	// and is never closed as a whole: the PWA closes the tabs it showed.
+	Other bool `json:"other,omitempty"`
 }
 
 // GroupWorktree is a group's place in a repository's worktree group. Branch is the
@@ -309,7 +319,11 @@ type Tab struct {
 	// which reports it on for every window), a Herdr label that is empty or
 	// the tab's number, an empty herdr-core name, Zellij's "Tab #<n>". The
 	// PWA may then show a pane's agent title instead, for display only.
-	AutoNamed bool   `json:"autoNamed,omitempty"`
+	AutoNamed bool `json:"autoNamed,omitempty"`
+	// Unlabeled: herdr-core's tab of one terminal without a herdr.space
+	// label (a helper a pane started, or another program's): it can be
+	// named and closed, never split, arranged or moved.
+	Unlabeled bool   `json:"unlabeled,omitempty"`
 	Active    bool   `json:"active"`
 	Panes     []Pane `json:"panes"`
 	// Processes: every pane of the tab that reports one, in pane order, when
@@ -402,6 +416,13 @@ type AgentInfo struct {
 	// agent, which was already in that status.
 	Since          string `json:"since,omitempty"`
 	SinceFirstSeen bool   `json:"sinceFirstSeen,omitempty"`
+	// Kind is what a blocked agent waits for (permission, question, auth or
+	// other) and Message the reason it gave, in its own words: cleaned, and
+	// left out for a view-only client (withoutMeta). Progress is its 0-100
+	// progress while working or blocked. herdr-core only.
+	Kind     string `json:"kind,omitempty"`
+	Message  string `json:"message,omitempty"`
+	Progress *int   `json:"progress,omitempty"`
 }
 
 // inputError is a client mistake; its message is safe to return verbatim.
@@ -513,6 +534,7 @@ func registerMuxRoutes(mux *http.ServeMux, m Mux, tokens *tokenStore, uploads *u
 		snap.Caps.Trash = agent.files != nil && agent.files.trash != nil
 		snap.Caps.Places = agent.files != nil && len(agent.files.places) > 0 && snap.Caps.Files && !isViewOnly(r)
 		snap.Caps.RenamePane = snap.Caps.RenamePane && !isViewOnly(r)
+		snap.Caps.PaneArrange = snap.Caps.PaneArrange && !isViewOnly(r)
 		snap.Caps.Auth = authenticated(r.Context())
 		if snap.Caps.Auth {
 			snap.Caps.Role = string(requestRole(r.Context()))

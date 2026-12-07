@@ -167,7 +167,8 @@ func (m *herdrMux) Caps() Caps {
 	return Caps{ClientSideSelect: true, Scroll: true, PaneText: true, DriveSize: true, AgentChat: true, Files: true, Groups: true,
 		RenameGroup: true, RenameTab: true, AgentStart: start, AgentStartCodex: start && agentStartKind("codex"),
 		Worktrees: herdrCanWorktrees(v), ReorderTabs: reorder, ReorderGroups: reorder,
-		PaneLayout: herdrCanPaneLayout(v, herdrStartGOOS), PaneStream: true, RenamePane: herdrCanPaneMeta(v)}
+		PaneLayout: herdrCanPaneLayout(v, herdrStartGOOS), PaneArrange: herdrCanPaneLayout(v, herdrStartGOOS),
+		PaneStream: true, RenamePane: herdrCanPaneMeta(v)}
 }
 
 // herdrStartGOOS is the OS a start's idle check (paneIdleShell) and pane

@@ -31,6 +31,7 @@ export const DEMO_CAPS: MuxSnapshot['caps'] = {
   agentStartCodex: false,
   reorderTabs: true,
   paneLayout: true,
+  paneArrange: true,
   paneStream: true,
   renamePane: true,
   reorderGroups: true,

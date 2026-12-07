@@ -32,4 +32,10 @@ describe('AgentStatusBadge', () => {
     const { container } = render(<AgentStatusBadge status="idle" size={10} />)
     expect(container.querySelector('svg')).toHaveAttribute('width', '10')
   })
+
+  it('shows the progress the agent reported, in its label too', () => {
+    render(<AgentStatusBadge status="working" progress={40} />)
+    const badge = screen.getByRole('img', { name: 'Agent working, 40%' })
+    expect(badge).toHaveTextContent('40%')
+  })
 })

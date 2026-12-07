@@ -146,7 +146,7 @@ func (n *gitNester) nest(snap Snapshot, start bool) Snapshot {
 	withLinked := map[string]bool{}
 	for i, g := range snap.Groups {
 		dir := groupFolder(g)
-		if dir == "" {
+		if dir == "" || g.Other {
 			continue
 		}
 		infos[i], known[i] = n.info(dir, start)

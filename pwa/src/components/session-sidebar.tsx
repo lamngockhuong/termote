@@ -644,6 +644,8 @@ export function SessionSidebar({
   }
 
   // Edit form (shared)
+  // A tab of a terminal without herdr's labels can always be renamed
+  const nameFixed = !renameTab && !editingSession?.unlabeled
   const renderEditForm = () => (
     <div className={formClasses}>
       <div className="flex min-w-0 items-center gap-2">
@@ -661,13 +663,13 @@ export function SessionSidebar({
           aria-label={t('shell.sidebar.sessionName')}
           value={editName}
           onChange={(e) => setEditName(e.target.value)}
-          readOnly={!renameTab}
-          aria-describedby={renameTab ? undefined : 'tab-name-fixed'}
+          readOnly={nameFixed}
+          aria-describedby={nameFixed ? 'tab-name-fixed' : undefined}
           className={INPUT_CLASSES}
           autoFocus
         />
       </div>
-      {!renameTab && (
+      {nameFixed && (
         <p id="tab-name-fixed" className="text-[11px] text-fg-subtle">
           {t('shell.sidebar.tabNameFixed')}
         </p>
@@ -695,7 +697,7 @@ export function SessionSidebar({
   const renderDesktopItem = (session: Session) => {
     const active = activeId === session.id
     const onlyPane = onlyPaneOf(session)
-    const movable = canMoveTabs(session.groupId)
+    const movable = canMoveTabs(session.groupId) && !session.unlabeled
     const key = keyOf(session)
     const onKeyDown = (e: KeyboardEvent) => {
       if (!movable || !e.altKey) return
@@ -980,22 +982,26 @@ export function SessionSidebar({
           {t('chat.history.title')}
         </MenuItem>
       )}
-      {groupActions?.onNewWorktree && !group.worktree?.linked && (
-        <MenuItem
-          icon={<FolderGit2 size={16} />}
-          onSelect={() => groupActions.onNewWorktree?.(group.id)}
-        >
-          {t('shell.sidebar.newWorktree')}
-        </MenuItem>
-      )}
-      {groupActions?.onOpenWorktree && !group.worktree?.linked && (
-        <MenuItem
-          icon={<FolderOpen size={16} />}
-          onSelect={() => groupActions.onOpenWorktree?.(group.id)}
-        >
-          {t('shell.sidebar.openWorktree')}
-        </MenuItem>
-      )}
+      {groupActions?.onNewWorktree &&
+        !group.worktree?.linked &&
+        !group.other && (
+          <MenuItem
+            icon={<FolderGit2 size={16} />}
+            onSelect={() => groupActions.onNewWorktree?.(group.id)}
+          >
+            {t('shell.sidebar.newWorktree')}
+          </MenuItem>
+        )}
+      {groupActions?.onOpenWorktree &&
+        !group.worktree?.linked &&
+        !group.other && (
+          <MenuItem
+            icon={<FolderOpen size={16} />}
+            onSelect={() => groupActions.onOpenWorktree?.(group.id)}
+          >
+            {t('shell.sidebar.openWorktree')}
+          </MenuItem>
+        )}
       {groupActions && (
         <MenuItem
           icon={<Trash2 size={16} />}
@@ -1080,7 +1086,7 @@ export function SessionSidebar({
 
   // Mobile: Edit, Move up/down and Delete of the current session
   const renderCurrentMenu = (session: Session) => {
-    const movable = canMoveTabs(session.groupId)
+    const movable = canMoveTabs(session.groupId) && !session.unlabeled
     if (!onUpdate && !movable && !canRemove) return null
     const ids = groupTabIds(session.groupId)
     // Keyed by the session: another one becoming current closes the menu

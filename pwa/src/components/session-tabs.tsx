@@ -461,6 +461,9 @@ export function SessionTabs({
   })
 
   const canRename = !!onUpdate && renameTab
+  // A tab of a terminal without herdr's labels keeps its name in the
+  // terminal's own labels, so it can be renamed whatever caps.renameTab says
+  const renamable = (s: Session) => !!onUpdate && (renameTab || !!s.unlabeled)
   // The group of the tab id (unset: none, or tab groups off)
   const groupOfTab = (id: string) => {
     const s = sessions.find((x) => x.id === id)
@@ -694,7 +697,7 @@ export function SessionTabs({
       return true
     }
     if (e.key === 'F2') {
-      if (!canRename) return true
+      if (!renamable(session)) return true
       e.preventDefault()
       startRename(session)
       return true
@@ -1123,7 +1126,7 @@ export function SessionTabs({
           const orchestration = orchestrationOf(session)
           const keys = [
             hasMenu && 'Shift+F10',
-            canRename && 'F2',
+            renamable(session) && 'F2',
             onMove && 'Alt+ArrowLeft Alt+ArrowRight',
             onAdd && 'N',
             canRemove && 'Delete',
@@ -1286,8 +1289,12 @@ export function SessionTabs({
           {onUpdate && (
             <>
               <MenuItem
-                disabled={!renameTab}
-                title={renameTab ? undefined : t('shell.sidebar.tabNameFixed')}
+                disabled={!renamable(menuSession)}
+                title={
+                  renamable(menuSession)
+                    ? undefined
+                    : t('shell.sidebar.tabNameFixed')
+                }
                 // i18n-ignore: a key's name
                 shortcut={{ label: 'F2', aria: 'F2' }}
                 onSelect={() => startRename(menuSession)}

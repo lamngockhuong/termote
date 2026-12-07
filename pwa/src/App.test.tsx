@@ -4912,10 +4912,12 @@ describe('App groups and panes', () => {
     backend: 'tmux' | 'herdr',
     over: {
       paneLayout?: boolean
+      paneArrange?: boolean
       paneStream?: boolean
       renamePane?: boolean
       role?: 'view'
       paneId?: string
+      unlabeled?: boolean
     } = {},
   ) {
     mockMux(backend, over.role)
@@ -4936,12 +4938,14 @@ describe('App groups and panes', () => {
       activeSession: {
         ...base.activeSession,
         paneId: over.paneId ?? base.activeSession.paneId,
+        ...(over.unlabeled && { unlabeled: true }),
       },
       mux: {
         ...base.mux,
         caps: {
           ...base.mux.caps,
           paneLayout: over.paneLayout ?? true,
+          paneArrange: over.paneArrange,
           paneStream: over.paneStream,
           renamePane: over.renamePane,
         },
@@ -5025,6 +5029,27 @@ describe('App groups and panes', () => {
     expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual([
       'Rename pane',
     ])
+  })
+
+  it('split and close alone where the backend cannot arrange (paneArrange off), wherever the page shows the tab', async () => {
+    await mockLayout('tmux', { paneArrange: false })
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Pane' }))
+    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual([
+      'Split right',
+      'Split down',
+      'Close pane',
+    ])
+  })
+
+  it("a terminal without herdr's labels (herdr-core) is only named, in any layout", async () => {
+    const a = await mockLayout('herdr', { unlabeled: true })
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Pane' }))
+    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual([
+      'Rename pane',
+    ])
+    expect(a.splitPane).not.toHaveBeenCalled()
   })
 
   it('no Pane menu without either cap, nor for a view-only device', async () => {

@@ -3,6 +3,7 @@ import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import type { Translate } from '../i18n/translate'
 import {
+  agentFacts,
   DEFAULT_TAB_ICON,
   SESSIONS_STORAGE_KEY,
   type Session,
@@ -313,6 +314,7 @@ export function buildSessions(
         agentStatus: toAgentStatus(p.agent?.status),
         agentSince: p.agent?.since,
         agentSinceFirstSeen: p.agent?.sinceFirstSeen,
+        ...agentFacts(p.agent),
         command: p.process?.name,
       }))
       const pane = tab.panes.find((p) => p.active) ?? tab.panes[0]
@@ -336,6 +338,7 @@ export function buildSessions(
         agentStatus: worstAgentStatus(panes.map((p) => p.agentStatus)),
         commands: commands.length ? commands : undefined,
         ...(tab.layout && { layout: tab.layout }),
+        ...(tab.unlabeled && { unlabeled: true }),
       }
       groupTabs.push(session)
       if (tab.active && !serverActive) serverActive = session
@@ -347,7 +350,8 @@ export function buildSessions(
     sessions.push(...groupTabs)
     groups.push({
       id: g.id,
-      name: g.name,
+      name: g.other ? t('shell.group.other') : g.name,
+      ...(g.other && { other: true }),
       agentStatus: worstAgentStatus(groupTabs.map((t) => t.agentStatus)),
       ...(g.worktree && { worktree: g.worktree }),
       ...(g.meta?.length && { meta: g.meta }),
@@ -732,24 +736,26 @@ export function useLocalSessions(pollInterval = 5) {
     async (asked: string, icon?: string, description = '') => {
       const meta = newMeta(icon, description)
       const { backend, caps } = muxRef.current
+      // The current group; from herdr-core's other terminals, which take no
+      // new tab, the first workspace
+      const groupId = groups.find((g) => g.id === activeSession?.groupId)?.other
+        ? groups.find((g) => !g.other)?.id
+        : activeSession?.groupId
       // Asked for without a name: the backend names it (newTabName)
       const name = newTabName(
         asked,
-        sessions
-          .filter((s) => s.groupId === activeSession?.groupId)
-          .map((s) => s.name),
+        sessions.filter((s) => s.groupId === groupId).map((s) => s.name),
         backend === 'tmux',
       )
       // tmux keys metadata by name, so it can be saved before the tab exists
       if (backend === 'tmux') {
-        metaRef.current[metaKey(backend, '', name, activeSession?.groupId)] =
-          meta
+        metaRef.current[metaKey(backend, '', name, groupId)] = meta
         saveMeta(metaRef.current)
       }
 
       // Create mux tab in the current group
       let refusal: RequestError | null = null
-      const id = await createTab(name, activeSession?.groupId).catch((err) => {
+      const id = await createTab(name, groupId).catch((err) => {
         if (err instanceof RequestError && err.code === 'no_client') {
           refusal = err
         }
@@ -762,7 +768,7 @@ export function useLocalSessions(pollInterval = 5) {
       // herdr creates tabs in the background; show the new one here
       if (id && caps.clientSideSelect) {
         selectionVersionRef.current++
-        storeSelection({ tabId: id, groupId: activeSession?.groupId })
+        storeSelection({ tabId: id, groupId })
       }
 
       // Refresh to get new tab
@@ -788,7 +794,7 @@ export function useLocalSessions(pollInterval = 5) {
       }
       return !!id
     },
-    [refreshSessions, sessions, activeSession?.groupId, storeSelection],
+    [refreshSessions, sessions, groups, activeSession?.groupId, storeSelection],
   )
 
   const removeSession = useCallback(
@@ -1122,13 +1128,26 @@ export function useLocalSessions(pollInterval = 5) {
 
   // Close a group with everything in it. When it is the one on screen, the
   // next snapshot shows the first group left.
+  // herdr-core's other terminals are closed tab by tab, only those shown:
+  // a terminal that started since is not closed unseen.
   const closeGroup = useCallback(
     async (id: string) => {
+      if (groups.find((g) => g.id === id)?.other) {
+        let failed: unknown
+        for (const s of sessions.filter((s) => s.groupId === id)) {
+          await closeTab(s.id, s.key).catch((err) => {
+            failed ??= err
+          })
+        }
+        await refreshSessions()
+        if (failed) throw failed
+        return
+      }
       await apiCloseGroup(id)
       forgetGroup(id)
       await refreshSessions()
     },
-    [forgetGroup, refreshSessions],
+    [groups, sessions, forgetGroup, refreshSessions],
   )
 
   // Remove a worktree workspace: its checkout is deleted and the workspace

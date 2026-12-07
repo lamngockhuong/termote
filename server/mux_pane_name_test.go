@@ -107,6 +107,25 @@ func TestWithoutMetaDropsCwd(t *testing.T) {
 	}
 }
 
+// A view-only client never gets the reason a blocked agent gave (it can
+// quote a command or a file); its kind and progress stay.
+func TestWithoutMetaDropsAgentMessage(t *testing.T) {
+	pct := 30
+	agent := &AgentInfo{Name: "claude", Status: "blocked", Kind: "permission", Message: "Run rm -rf build?", Progress: &pct}
+	s := Snapshot{Groups: []Group{{ID: "g", Tabs: []Tab{{ID: "t", Panes: []Pane{{ID: "p", Agent: agent}}}}}}}
+	a := withoutMeta(s).Groups[0].Tabs[0].Panes[0].Agent
+	if a == nil || a.Message != "" || a.Kind != "permission" || a.Progress == nil || *a.Progress != 30 || a.Status != "blocked" {
+		t.Errorf("view-only agent = %+v, want everything but the message", a)
+	}
+	if agent.Message == "" {
+		t.Error("withoutMeta changed the snapshot it was given")
+	}
+	v, err := viewSnapshot(t.Context(), &fakeMux{snap: s})
+	if err != nil || v.Groups[0].Tabs[0].Panes[0].Agent.Message != "" {
+		t.Errorf("viewSnapshot agent = %+v, %v", v.Groups[0].Tabs[0].Panes[0].Agent, err)
+	}
+}
+
 // PATCH /api/mux/panes/{id}: guarded like every write, the name checked
 // before the backend is asked, the backend's errors answered with codes.
 func TestRenamePaneRoute(t *testing.T) {
@@ -185,14 +204,14 @@ func TestRenamePaneRoute(t *testing.T) {
 	}
 }
 
-// A view-only client is told it cannot rename, and gets the pane names but
+// A view-only client is told it cannot rename or arrange, and gets the pane names but
 // no metadata; a full client gets both.
 func TestSnapshotPaneNamesAndMetaByRole(t *testing.T) {
 	meta := []MetaToken{{"env", "<b>dev</b>"}}
 	snap := Snapshot{Groups: []Group{{ID: "main", Name: "main", Meta: meta, Tabs: []Tab{
 		{ID: "0", Name: "shell", Active: true, Panes: []Pane{{ID: "0", Active: true, Name: "build", Meta: meta}}},
 	}}}}
-	m := &viewMux{fakeMux: &fakeMux{snap: snap, caps: &Caps{RenamePane: true}}}
+	m := &viewMux{fakeMux: &fakeMux{snap: snap, caps: &Caps{RenamePane: true, PaneArrange: true}}}
 	h, _ := newRoleHandler(t, m, true)
 	read := func(req *http.Request) Snapshot {
 		t.Helper()
@@ -210,14 +229,14 @@ func TestSnapshotPaneNamesAndMetaByRole(t *testing.T) {
 		t.Errorf("view-only peek = %+v", peek)
 	}
 	view := read(viewRequest("GET", "/api/mux/snapshot", ""))
-	if view.Caps.RenamePane || view.Groups[0].Meta != nil || view.Groups[0].Tabs[0].Panes[0].Meta != nil ||
+	if view.Caps.RenamePane || view.Caps.PaneArrange || view.Groups[0].Meta != nil || view.Groups[0].Tabs[0].Panes[0].Meta != nil ||
 		view.Groups[0].Tabs[0].Panes[0].Name != "build" {
 		t.Errorf("view-only snapshot = %+v", view)
 	}
 	full := apiRequest("GET", "/api/mux/snapshot", "")
 	full.Header.Del("Authorization")
 	s := read(full)
-	if !s.Caps.RenamePane || !slices.Equal(s.Groups[0].Meta, meta) || !slices.Equal(s.Groups[0].Tabs[0].Panes[0].Meta, meta) {
+	if !s.Caps.RenamePane || !s.Caps.PaneArrange || !slices.Equal(s.Groups[0].Meta, meta) || !slices.Equal(s.Groups[0].Tabs[0].Panes[0].Meta, meta) {
 		t.Errorf("full snapshot = %+v", s)
 	}
 	if m.snap.Groups[0].Meta == nil {

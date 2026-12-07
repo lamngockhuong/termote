@@ -81,7 +81,7 @@ func (s *hcSim) withDoc(t *testing.T) *hcSimDoc {
 				d.value = mustJSON(v)
 			}
 		}
-		if p.Name != hcAppDoc || p.Version != d.version {
+		if hcDocName(p.Name) != hcAppDoc || p.Version != d.version {
 			f.replyError(id, "conflict", "stale")
 			return
 		}
@@ -92,7 +92,7 @@ func (s *hcSim) withDoc(t *testing.T) *hcSimDoc {
 	s.emit("", "doc", map[string]any{"name": hcAppDoc, "version": d.version})
 	waitFor(t, func() bool {
 		snap, err := s.m.Snapshot(ctx5s(t))
-		return err == nil && s.m.Caps().RenameTab && len(snap.Groups) == 2
+		return err == nil && s.m.state.hasDoc() && len(hcHerdrOnly(snap).Groups) == 2
 	})
 	return d
 }
@@ -126,18 +126,23 @@ func hcSimIDs(list []any) string {
 
 func TestHcDocCapsFollowTheDocument(t *testing.T) {
 	s := newHcSim(t)
-	// No document (herdr-app never ran here): nothing is offered or written.
-	if c := s.m.Caps(); c.RenameTab || c.RenameGroup || c.ReorderTabs || c.ReorderGroups {
+	// No document (herdr-app never ran here): Termote keeps the layout.
+	if c := s.m.Caps(); !c.RenameTab || !c.RenameGroup || !c.ReorderTabs || !c.ReorderGroups || !c.RenamePane || !c.PaneArrange {
 		t.Fatalf("caps without a document %+v", c)
 	}
+	// One Termote does not understand: nothing is offered or written.
+	s.appForeign(t)
+	if c := s.m.Caps(); c.RenameTab || c.RenameGroup || c.ReorderTabs || c.ReorderGroups || c.RenamePane || c.PaneArrange {
+		t.Fatalf("caps with a foreign document %+v", c)
+	}
 	if err := s.m.RenameTab(ctx5s(t), "tb1", "x", "tb1"); err != errHcNoLayout {
-		t.Errorf("rename without a document: %v", err)
+		t.Errorf("rename with a foreign document: %v", err)
 	}
 	if len(s.core.callsOf("doc.set")) != 0 {
 		t.Error("wrote a document")
 	}
 	s.withDoc(t)
-	if c := s.m.Caps(); !c.RenameTab || !c.RenameGroup || !c.ReorderTabs || !c.ReorderGroups || c.RenamePane {
+	if c := s.m.Caps(); !c.RenameTab || !c.RenameGroup || !c.ReorderTabs || !c.ReorderGroups || c.RenamePane || c.PaneArrange {
 		t.Fatalf("caps with a document %+v", c)
 	}
 }
@@ -235,13 +240,16 @@ func TestHcDocMove(t *testing.T) {
 		tab   string
 		index int
 		want  error
-	}{{"tb2", 2, errInvalidIndex}, {"nope", 0, errUnknownTab}} {
+	}{{"tb2", 3, errInvalidIndex}, {"nope", 0, errUnknownTab}, {"to-t3", 0, errUnsupported}} {
 		if _, err := s.m.MoveTab(ctx, c.tab, c.index); err != c.want {
 			t.Errorf("move %s to %d: %v", c.tab, c.index, err)
 		}
 	}
 	if err := s.m.MoveGroup(ctx, "sp1", 2); err != errInvalidIndex {
 		t.Errorf("group index: %v", err)
+	}
+	if err := s.m.MoveGroup(ctx, hcOtherGroup, 0); err != errUnsupported {
+		t.Errorf("the group of other terminals moved: %v", err)
 	}
 	if err := s.m.MoveGroup(ctx, "nope", 0); err != errUnknownGroup {
 		t.Errorf("unknown group: %v", err)
@@ -293,21 +301,23 @@ func TestHcDocUnderstoodOnly(t *testing.T) {
 }
 
 func TestHcDocSetParams(t *testing.T) {
-	ok := hcDocSetParams{Version: 3, Value: json.RawMessage(`{"spaces":[]}`)}
+	ok := hcDocSetParams{Name: hcAppDoc, Version: 3, Value: json.RawMessage(`{"spaces":[]}`)}
 	if err := ok.hcCheck(); err != nil {
 		t.Fatal(err)
 	}
 	got := map[string]any{}
 	json.Unmarshal(mustJSON(ok), &got)
-	if got["name"] != hcAppDoc || got["version"] != 3.0 || len(got) != 3 {
+	if got["name"] != string(hcAppDoc) || got["version"] != 3.0 || len(got) != 3 {
 		t.Errorf("params %v", got)
 	}
 	for _, p := range []hcDocSetParams{
-		{Version: 0, Value: json.RawMessage(`{}`)},
-		{Version: 1, Value: json.RawMessage(`null`)},
-		{Version: 1, Value: json.RawMessage(`[]`)},
-		{Version: 1, Value: json.RawMessage(`{"a":`)},
-		{Version: 1, Value: json.RawMessage(`{"a":"` + strings.Repeat("x", hcDocMaxValue) + `"}`)},
+		{Name: hcAppDoc, Version: 0, Value: json.RawMessage(`{}`)},
+		{Name: hcAppDoc, Version: 1, Value: json.RawMessage(`null`)},
+		{Name: hcAppDoc, Version: 1, Value: json.RawMessage(`[]`)},
+		{Name: hcAppDoc, Version: 1, Value: json.RawMessage(`{"a":`)},
+		{Name: hcAppDoc, Version: 1, Value: json.RawMessage(`{"a":"` + strings.Repeat("x", hcDocMaxValue) + `"}`)},
+		{Name: hcOwnDoc, Version: 0, Value: json.RawMessage(`null`)},
+		{Version: 1, Value: json.RawMessage(`{}`)},
 	} {
 		if p.hcCheck() == nil {
 			t.Errorf("accepted %.40s", p.Value)
@@ -339,6 +349,7 @@ func TestHcDocMoveKeepsAConcurrentMove(t *testing.T) {
 	s.emit("", "doc", map[string]any{"name": hcAppDoc, "version": version})
 	waitFor(t, func() bool {
 		snap, _ := s.m.Snapshot(ctx5s(t))
+		snap = hcHerdrOnly(snap)
 		return len(snap.Groups) == 2 && len(snap.Groups[0].Tabs) == 3
 	})
 	// herdr-app puts tb5 first while Termote moves tb2 first.
@@ -417,6 +428,7 @@ func TestHcDocLabelOnlyTab(t *testing.T) {
 	s.emit("t8", "created", rec)
 	waitFor(t, func() bool {
 		snap, _ := s.m.Snapshot(ctx)
+		snap = hcHerdrOnly(snap)
 		return len(snap.Groups) == 2 && len(snap.Groups[0].Tabs) == 3 && snap.Groups[0].Tabs[2].ID == "tbL"
 	})
 	if _, err := s.m.MoveTab(ctx, "tbL", 0); err != errUnknownTab {
@@ -503,7 +515,7 @@ func TestHcNewTabNamedOnceAdopted(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.hcSimAdopt(t, d, "sp1", tab2)
-	waitFor(t, func() bool { return s.m.state.docVersion() == d.version })
+	waitFor(t, func() bool { return s.m.state.docVersion(hcAppDoc) == d.version })
 	if d.setCount() != n {
 		t.Errorf("unnamed tab written: %d", d.setCount()-n)
 	}
@@ -536,7 +548,7 @@ func TestHcNewTaskTabNamedOnceAdopted(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.hcSimAdopt(t, d, "sp1", bad.TabID)
-	waitFor(t, func() bool { return s.m.state.docVersion() == d.version })
+	waitFor(t, func() bool { return s.m.state.docVersion(hcAppDoc) == d.version })
 	if d.setCount() != n {
 		t.Errorf("refused name written: %d", d.setCount()-n)
 	}
@@ -587,7 +599,7 @@ func TestHcDocCoreErrors(t *testing.T) {
 	s.emit("t9", "created", rec)
 	waitFor(t, func() bool {
 		snap, _ := s.m.Snapshot(ctx)
-		return len(snap.Groups) == 3
+		return len(hcHerdrOnly(snap).Groups) == 3
 	})
 	d.mu.Lock()
 	d.setErr = ""

@@ -109,6 +109,9 @@ interface Props {
   // Driving stopped without being asked: another device took over, or the
   // backend could not drive the size.
   onDriveLost?: (reason: 'taken-over' | 'failed') => void
+  // With driveSize, the size is taken back once this terminal is used again
+  // (a key, the focus, the window resized) after another device took it.
+  retakeDrive?: boolean
   // Another view covers the terminal: its size stays as it is. The view's
   // input area (a dialog card) grows and shrinks below it, which would
   // otherwise resize the pane, and Claude Code cuts a dialog taller than
@@ -348,6 +351,7 @@ export const TerminalView = forwardRef<TerminalHandle, Props>(
       spareToken = false,
       driveSize = false,
       onDriveLost,
+      retakeDrive = false,
       covered = false,
       watched = false,
       onConnectionStateChange,
@@ -994,6 +998,29 @@ export const TerminalView = forwardRef<TerminalHandle, Props>(
         window.removeEventListener('pageshow', onPageShow)
       }
     }, [driveSize, isHerdr, wantsDrive])
+
+    // Taken over by another device: used here again, it drives again (the
+    // device used last keeps the size).
+    useEffect(() => {
+      const container = containerRef.current
+      /* v8 ignore next */
+      if (!retakeDrive || !driveSize || !container) return
+      const retake = () => {
+        if (!driveLostRef.current) return
+        driveLostRef.current = false
+        socketRef.current.sendDrive(wantsDrive())
+      }
+      container.addEventListener('keydown', retake, true)
+      container.addEventListener('focusin', retake)
+      container.addEventListener('pointerdown', retake)
+      window.addEventListener('resize', retake)
+      return () => {
+        container.removeEventListener('keydown', retake, true)
+        container.removeEventListener('focusin', retake)
+        container.removeEventListener('pointerdown', retake)
+        window.removeEventListener('resize', retake)
+      }
+    }, [retakeDrive, driveSize, wantsDrive])
 
     // Every paste is taken before xterm sees it: capture phase on the
     // container runs ahead of xterm's own listener, and stopping it there

@@ -16,6 +16,7 @@ import {
 } from '../utils/needs-me-queue'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { statusAge } from './agent-card'
+import { AgentReport } from './agent-report'
 import { PromptCard, WaitingCard } from './prompt-card'
 import { ReadOnlyBar } from './read-only-bar'
 import { Button } from './ui/button'
@@ -172,6 +173,11 @@ export function NeedsMeQueue({
           </Button>
         )}
       </div>
+      <AgentReport
+        kind={card.pane.agentKind}
+        message={card.pane.agentMessage}
+        className="px-3 pt-1"
+      />
       {queue.answered ? (
         <Answered left={left} onNext={() => move(advance(queue, blocked))} />
       ) : (

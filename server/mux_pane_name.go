@@ -99,9 +99,10 @@ func cleanMeta(tokens map[string]string) []MetaToken {
 
 // withoutMeta is s for a view-only client: no metadata (tokens come from
 // any process that reaches Herdr's socket, and a view-only client is a
-// device paired from afar) and no working directory of a pane's process
+// device paired from afar), no working directory of a pane's process
 // (it names projects, as the recent groups a view-only client is not sent
-// do, and of panes it may not watch). s is copied, never changed: a
+// do, and of panes it may not watch) and no reason a blocked agent gave
+// (it can quote a command or a file). s is copied, never changed: a
 // backend can hand out its cached snapshot.
 func withoutMeta(s Snapshot) Snapshot {
 	groups := slices.Clone(s.Groups)
@@ -121,6 +122,11 @@ func withoutMeta(s Snapshot) Snapshot {
 				p.Meta = nil
 				if p.Process != nil {
 					p.Process = &ProcessInfo{Name: p.Process.Name}
+				}
+				if p.Agent != nil && p.Agent.Message != "" {
+					a := *p.Agent
+					a.Message = ""
+					p.Agent = &a
 				}
 			}
 		}

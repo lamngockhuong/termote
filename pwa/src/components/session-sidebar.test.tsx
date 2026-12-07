@@ -521,6 +521,19 @@ describe('SessionSidebar — desktop expanded (default)', () => {
     expect(onUpdate).toHaveBeenCalledWith('1', { name: 'Shell' })
   })
 
+  it("edit form: a terminal without herdr's labels keeps its own name, renamable", () => {
+    renderDesktop([{ ...SESSIONS[0], unlabeled: true }, SESSIONS[1]], {
+      renameTab: false,
+    })
+    const editBtns = document.querySelectorAll('button[title="Edit session"]')
+    fireEvent.click(editBtns[0])
+    const input = screen.getByDisplayValue('Shell') as HTMLInputElement
+    expect(input.readOnly).toBe(false)
+    fireEvent.change(input, { target: { value: 'Helper' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(onUpdate).toHaveBeenCalledWith('1', { name: 'Helper' })
+  })
+
   it('edit form: Save does nothing if name is empty', () => {
     renderDesktop()
     const editBtns = document.querySelectorAll('button[title="Edit session"]')

@@ -600,6 +600,27 @@ orchestrator.
 
 ---
 
+### herdr-core (hc)
+
+Linux hoặc macOS, `termote start --mux hc` với hc 0.1.23, ứng dụng herdr đang đóng.
+
+- [ ] Phần lõi chưa từng chạy ứng dụng herdr: Tạo workspace lấy đúng tên đã nhập; Chia sang phải, rồi
+      Chia xuống dưới trên pane mới: ba pane, pane thứ ba nằm dưới pane thứ hai, trong chế độ xem bố cục
+- [ ] Phóng to, Đổi chỗ với pane kế tiếp, Đổi kích thước sang trái và Đổi tên pane đều chạy, vẫn còn sau
+      khi tải lại trang và sau `hc server restart` (bố cục trở lại y như cũ); `hc doc get herdr-app` vẫn trống
+- [ ] Mở ứng dụng herdr trên phần lõi đó: Termote theo bố cục của ứng dụng; menu Pane chỉ còn Chia sang
+      phải, Chia xuống dưới và Đóng pane; đổi tên group thì ứng dụng cũng hiện tên mới
+- [ ] Trong một pane, `hc run --bg -- sleep 300`: có tab ngay sau tab của pane đó; từ shell khác,
+      `hc run --bg --no-parent`: nằm trong **Terminal khác**; cả hai đổi tên và đóng được, không split được
+- [ ] Agent bị chặn (`bash -c "printf '\033]7501;state=blocked:app=codex:kind=permission:progress=60:msg=QWxsb3c=\033\\\\'; sleep 60"`):
+      màn hình tổng quan hiện "Cần cấp quyền", lý do trích "Allow" và 60%; thiết bị chỉ xem chỉ thấy
+      trạng thái
+- [ ] Hai máy tính cùng mở một tab trong bố cục riêng của Termote: máy gõ hoặc bấm sau cùng quyết định
+      khổ pane
+- [ ] Cài đặt → Terminal → **Khôi phục màn hình khi mất terminal**: hiện đường dẫn config.toml; mở Cài
+      đặt không làm đổi gì; bật thì ghi `restore_screen = true`, tắt thì ghi `false`; config.toml hỏng
+      thì công tắc mờ đi và file giữ nguyên
+
 ## Chế độ xem Chat (Claude Code, Codex)
 
 Chạy trên tmux (Linux/macOS), psmux (Windows) và Herdr (đã chạy `herdr integration install claude`).

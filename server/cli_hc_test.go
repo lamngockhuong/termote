@@ -263,6 +263,8 @@ func TestHcGroupCreateTakesNoName(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// herdr-app's document there, not understood: herdr-app names a space.
+	s.appForeign(t)
 	for _, name := range []string{"", "ignored name"} {
 		rec := serve(h, apiRequest("POST", "/api/mux/groups", jsonBody(map[string]string{"name": name, "cwd": dir})))
 		if rec.Code != 200 {
@@ -285,7 +287,7 @@ func TestHcGroupCreateTakesNoName(t *testing.T) {
 	if !strings.Contains(rec.Body.String(), `"name":"`+filepath.Base(dir)+`"`) {
 		t.Errorf("recent groups: %s", rec.Body)
 	}
-	// No herdr-app document on this core: nothing to write names into.
+	// herdr-app's document not understood: nothing to write names into.
 	if s.m.Caps().RenameGroup {
 		t.Error("hc offers renaming a group")
 	}

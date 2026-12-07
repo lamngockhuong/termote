@@ -291,3 +291,129 @@ func helperHcConnect() {
 	f.serve()
 	os.Exit(0)
 }
+
+// fakeHcDocs is the core's documents, by name: doc.get reads one (null at
+// version 0 when never written), doc.set writes one over the version read,
+// as herdr-core does (0.1.16 and 0.1.23 alike), and each write is counted
+// per name.
+type fakeHcDocs struct {
+	mu   sync.Mutex
+	docs map[string]*fakeHcDoc
+	// getErr: how many doc.get of a name still fail (kind unavailable).
+	getErr map[string]int
+	// conflicts: how many doc.set of a name still lose to another writer.
+	conflicts map[string]int
+	// beforeSet runs (unlocked) before each doc.set is answered.
+	beforeSet func(name string)
+	sets      map[string]int
+}
+
+type fakeHcDoc struct {
+	value   json.RawMessage
+	version uint64
+}
+
+func newFakeHcDocs() *fakeHcDocs {
+	return &fakeHcDocs{docs: map[string]*fakeHcDoc{}, getErr: map[string]int{}, conflicts: map[string]int{}, sets: map[string]int{}}
+}
+
+// put writes name as another client would, returning its new version.
+func (d *fakeHcDocs) put(name string, value string) uint64 {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	doc := d.docs[name]
+	if doc == nil {
+		doc = &fakeHcDoc{}
+		d.docs[name] = doc
+	}
+	doc.version++
+	doc.value = json.RawMessage(value)
+	return doc.version
+}
+
+// get is name's value and version now.
+func (d *fakeHcDocs) get(name string) (json.RawMessage, uint64) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if doc := d.docs[name]; doc != nil {
+		return doc.value, doc.version
+	}
+	return nil, 0
+}
+
+func (d *fakeHcDocs) setCount(name string) int {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.sets[name]
+}
+
+// install answers doc.get and doc.set on core.
+func (d *fakeHcDocs) install(core *fakeHcCore) {
+	core.handle("doc.get", func(f *fakeHcCore, id uint64, params json.RawMessage) {
+		var p struct{ Name string }
+		json.Unmarshal(params, &p)
+		d.mu.Lock()
+		if d.getErr[p.Name] > 0 {
+			d.getErr[p.Name]--
+			d.mu.Unlock()
+			f.replyError(id, "unavailable", "doc.get failed")
+			return
+		}
+		var value any
+		var version uint64
+		if doc := d.docs[p.Name]; doc != nil {
+			value, version = doc.value, doc.version
+		}
+		d.mu.Unlock()
+		f.reply(id, map[string]any{"value": value, "version": version})
+	})
+	core.handle("doc.set", func(f *fakeHcCore, id uint64, params json.RawMessage) {
+		var p struct {
+			Name    string          `json:"name"`
+			Version uint64          `json:"version"`
+			Value   json.RawMessage `json:"value"`
+		}
+		json.Unmarshal(params, &p)
+		if d.beforeSet != nil {
+			d.beforeSet(p.Name)
+		}
+		d.mu.Lock()
+		defer d.mu.Unlock()
+		d.sets[p.Name]++
+		doc := d.docs[p.Name]
+		if doc == nil {
+			doc = &fakeHcDoc{}
+			d.docs[p.Name] = doc
+		}
+		if d.conflicts[p.Name] > 0 {
+			d.conflicts[p.Name]--
+			doc.version++
+		}
+		if p.Version != doc.version {
+			f.replyError(id, "conflict", "stale")
+			return
+		}
+		doc.value, doc.version = p.Value, doc.version+1
+		f.reply(id, map[string]any{"version": doc.version})
+	})
+}
+
+// hcHerdrOnly is snap without the terminals that have no space (the group
+// of other terminals, the tabs of helpers): what herdr-app shows.
+func hcHerdrOnly(snap Snapshot) Snapshot {
+	out := Snapshot{Groups: []Group{}}
+	for _, g := range snap.Groups {
+		if g.Other {
+			continue
+		}
+		tabs := []Tab{}
+		for _, t := range g.Tabs {
+			if !t.Unlabeled {
+				tabs = append(tabs, t)
+			}
+		}
+		g.Tabs = tabs
+		out.Groups = append(out.Groups, g)
+	}
+	return out
+}

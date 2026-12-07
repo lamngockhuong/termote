@@ -66,7 +66,7 @@ func (m *hcMux) attach(ctx context.Context, paneID string, client Size, view boo
 	pr, pw := io.Pipe()
 	s := &hcStream{
 		m: m, pane: paneID, view: view, pr: pr, pw: pw,
-		clientSize: make(chan Size, 1), wantDrive: make(chan bool, 1),
+		clientSize: make(chan Size, 1), wantDrive: make(chan bool, 1), takenOver: make(chan struct{}, 1),
 		sizes: make(chan sizeChange), ready: make(chan struct{}),
 		stop: make(chan struct{}), done: make(chan struct{}),
 	}
@@ -91,6 +91,7 @@ type hcStream struct {
 
 	clientSize chan Size
 	wantDrive  chan bool
+	takenOver  chan struct{} // another stream took the size over
 	sizes      chan sizeChange
 
 	// The attach in use, for Write.
@@ -239,6 +240,7 @@ func (s *hcStream) run(pane, client Size) {
 	defer close(s.done)
 	defer s.pw.Close()
 	defer s.endVisible()
+	defer s.m.dropDriver(s)
 	select {
 	case <-s.ready:
 	case <-s.stop:
@@ -253,7 +255,18 @@ func (s *hcStream) run(pane, client Size) {
 			return
 		}
 		pane = hcSize(t)
-		ch, err := s.attachOnce(t, pane, client, want, resumed)
+		reason := ""
+		if want && !s.m.drives(s) {
+			// Another client took the size over while this attach was lost:
+			// attach at the terminal's size, and follow that client's.
+			want = false
+			reason = driveTakenOver
+			select {
+			case <-s.takenOver:
+			default:
+			}
+		}
+		ch, err := s.attachOnce(t, pane, client, want, resumed, reason)
 		if err != nil {
 			if hcErrorKind(err) == "not_found" {
 				return
@@ -286,8 +299,8 @@ func (s *hcStream) run(pane, client Size) {
 }
 
 // attachOnce attaches at the terminal's size, or the client's while it
-// drives, and tells the client the size.
-func (s *hcStream) attachOnce(t hcTerminal, pane, client Size, driving, resumed bool) (*hcChannel, error) {
+// drives, and tells the client the size (with reason, when one is given).
+func (s *hcStream) attachOnce(t hcTerminal, pane, client Size, driving, resumed bool, reason string) (*hcChannel, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), muxTimeout)
 	defer cancel()
 	go func() {
@@ -319,7 +332,7 @@ func (s *hcStream) attachOnce(t hcTerminal, pane, client Size, driving, resumed 
 	s.drive = driving
 	s.mu.Unlock()
 	s.setCh(ch, size)
-	if !s.announce(sizeChange{Size: size, Driving: driving}) {
+	if !s.announce(sizeChange{Size: size, Driving: driving, Reason: reason}) {
 		ch.close()
 		return nil, errHcLost
 	}
@@ -435,35 +448,114 @@ func (s *hcStream) follow(ch *hcChannel, pane, client *Size, want *bool) error {
 			if *want {
 				s.resize(ch, next)
 			}
+		case <-s.takenOver:
+			if !*want {
+				continue
+			}
+			// Another client drives now: this one follows its size.
+			*want = false
+			s.setDrive(false)
+			*pane = s.ownSize(*pane)
+			if !s.announce(sizeChange{Size: *pane, Reason: driveTakenOver}) {
+				return nil
+			}
 		case on := <-s.wantDrive:
 			if on == *want {
 				continue
 			}
 			*want = on
-			s.mu.Lock()
-			s.drive = on
-			s.mu.Unlock()
+			s.setDrive(on)
 			if on {
 				// The latest client size, without waiting for one.
 				select {
 				case *client = <-s.clientSize:
 				default:
 				}
+				before = s.m.takeDriver(s, *pane)
+				s.resize(ch, *client)
+				if !s.announce(sizeChange{Size: *client, Driving: true}) {
+					return nil
+				}
+				continue
 			}
-			size := *client
-			if on {
-				before = *pane
+			// Give the terminal back the size it had, unless another client
+			// drives it now, or Termote keeps the layout (no desktop keeps
+			// a size of its own then): it stays at this client's.
+			if s.m.dropDriver(s) {
+				*pane = s.ownSize(*client)
+			} else if s.m.state.ownLayout() {
+				*pane = *client
 			} else {
-				// Give the terminal back the size it had.
-				size = before
 				*pane = before
+				s.resize(ch, before)
 			}
-			s.resize(ch, size)
-			if !s.announce(sizeChange{Size: size, Driving: on}) {
+			if !s.announce(sizeChange{Size: *pane}) {
 				return nil
 			}
 		}
 	}
+}
+
+// setDrive records whether the client drives the size, for typeLocked.
+func (s *hcStream) setDrive(on bool) {
+	s.mu.Lock()
+	s.drive = on
+	s.mu.Unlock()
+}
+
+// ownSize is the terminal's size as the state has it, or else when the
+// state has no such terminal.
+func (s *hcStream) ownSize(otherwise Size) Size {
+	if t, ok := s.m.state.terminal(s.pane); ok {
+		return hcSize(t)
+	}
+	return otherwise
+}
+
+// takeDriver makes s the stream that drives its terminal's size; the one
+// that drove it before is told it was taken over. It returns the size to
+// give back when s stops: size, the terminal's now, unless another stream
+// drove it already, then the size from before the first of them.
+func (m *hcMux) takeDriver(s *hcStream, size Size) Size {
+	m.driveMu.Lock()
+	prev := m.drivers[s.pane]
+	m.drivers[s.pane] = s
+	if prev == nil {
+		m.driveBefore[s.pane] = size
+	} else {
+		size = m.driveBefore[s.pane]
+	}
+	m.driveMu.Unlock()
+	if prev != nil && prev != s {
+		select {
+		case prev.takenOver <- struct{}{}:
+		default:
+		}
+	}
+	return size
+}
+
+// drives says whether s is the stream that drives its terminal's size.
+func (m *hcMux) drives(s *hcStream) bool {
+	m.driveMu.Lock()
+	defer m.driveMu.Unlock()
+	return m.drivers[s.pane] == s
+}
+
+// dropDriver forgets s as the stream that drives its terminal's size, and
+// says whether another stream drives it.
+func (m *hcMux) dropDriver(s *hcStream) bool {
+	m.driveMu.Lock()
+	defer m.driveMu.Unlock()
+	switch m.drivers[s.pane] {
+	case s:
+		delete(m.drivers, s.pane)
+		delete(m.driveBefore, s.pane)
+	case nil:
+	default:
+		return true
+	}
+	return false
 }
 
 // resize tells the core this viewer's size.
@@ -475,7 +567,8 @@ func (s *hcStream) resize(ch *hcChannel, size Size) {
 }
 
 // layoutKey changes when what the tab's layout is built from does: the
-// sizes of the terminals of the pane's tab, and herdr-app's document. The
+// sizes of the terminals of the pane's tab and Termote's names of them,
+// herdr-app's document and Termote's own. The
 // agent of each one too (not its turns): a client polling the snapshot
 // slowly offers the Chat view of an agent that just started, and drops that
 // of one that ended, at once.
@@ -488,14 +581,16 @@ func (s *hcStream) layoutKey() string {
 	tab := hcTabOf(t)
 	var parts []string
 	for a, o := range in.terminals {
-		if hcTabOf(o) == tab && hcShown(o) {
+		if hcTabOf(o) == tab && (hcShown(o) || a == s.pane) {
 			agent := ""
 			if ag := hcAgent(o); ag != nil {
 				agent = ag.Name
 			}
-			parts = append(parts, fmt.Sprintf("%s=%dx%d:%s", a, o.Cols, o.Rows, agent))
+			// Termote's names of the pane, its tab and its space (own layout).
+			names := o.Labels[hcLabelPaneName] + "\x00" + o.Labels[hcLabelTabName] + "\x00" + o.Labels[hcLabelGroupName]
+			parts = append(parts, fmt.Sprintf("%s=%dx%d:%s:%q", a, o.Cols, o.Rows, agent, names))
 		}
 	}
 	slices.Sort(parts)
-	return strings.Join(parts, ";") + fmt.Sprintf("|%d", s.m.state.docVersion())
+	return strings.Join(parts, ";") + fmt.Sprintf("|%d|%d", s.m.state.docVersion(hcAppDoc), s.m.state.docVersion(hcOwnDoc))
 }

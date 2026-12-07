@@ -56,6 +56,15 @@ describe('movableGroups', () => {
       ]).map((g) => g.id),
     ).toEqual(['w1', 'w2'])
   })
+
+  it("skips herdr-core's other terminals", () => {
+    expect(
+      movableGroups([
+        { id: 'w1', name: 'a' },
+        { id: '~other', name: 'Other terminals', other: true },
+      ]).map((g) => g.id),
+    ).toEqual(['w1'])
+  })
 })
 
 describe('slidePlace and slideShift', () => {

@@ -39,6 +39,8 @@ type hcSim struct {
 	killErr map[string]string
 	// labelErr makes terminal.label fail with this kind.
 	labelErr string
+	// version is the version the core says hello with, when set.
+	version string
 }
 
 // hcSimAttach is one terminal.attach the core took.
@@ -57,7 +59,14 @@ type hcSimAttach struct {
 // terminal of another app (no labels).
 func newHcSim(t *testing.T) *hcSim {
 	t.Helper()
-	s := &hcSim{t: t, terms: map[string]map[string]any{}, next: 10, reads: map[string]any{}, killErr: map[string]string{}}
+	return newHcSimEnv(t, nil, "")
+}
+
+// newHcSimEnv is newHcSim with the mux's environment env, and a core that
+// says it is version (else the fake's own).
+func newHcSimEnv(t *testing.T, env []string, version string) *hcSim {
+	t.Helper()
+	s := &hcSim{version: version, t: t, terms: map[string]map[string]any{}, next: 10, reads: map[string]any{}, killErr: map[string]string{}}
 	add := func(addr, space, tab string, parent string) {
 		labels := map[string]string{}
 		if space != "" {
@@ -75,11 +84,13 @@ func newHcSim(t *testing.T) *hcSim {
 	add("t3", "", "", "t1")
 	add("t4", "sp1", "tb2", "")
 	add("t5", "", "", "")
+	// A space no label may take (the group of other terminals'): hidden.
+	add("t50", hcOtherGroup, "tb50", "")
 	s.terms["t1"]["foreground"] = map[string]any{"pid": 1000, "name": "zsh", "cwd": "/w/live", "argv": []string{"zsh"}}
 
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	s.m = newHcMux(ctx, "/usr/bin/hc", nil)
+	s.m = newHcMux(ctx, "/usr/bin/hc", env)
 	s.m.client.running = func(context.Context, []string) (bool, error) { return true, nil }
 	s.m.retryWait = 20 * time.Millisecond
 	s.m.client.connect = func(context.Context, string, []string) (*hcConn, error) {
@@ -96,6 +107,9 @@ func newHcSim(t *testing.T) *hcSim {
 }
 
 func (s *hcSim) handlers(core *fakeHcCore) {
+	if s.version != "" {
+		core.hello["version"] = s.version
+	}
 	core.handle("events.subscribe", func(core *fakeHcCore, id uint64, _ json.RawMessage) {
 		ch := core.openChannel()
 		s.mu.Lock()
@@ -312,9 +326,18 @@ func TestHcRequirePaneAndErrors(t *testing.T) {
 	s := newHcSim(t)
 	ctx := ctx5s(t)
 	for id, want := range map[string]error{"t0": inputError("invalid pane id"), "box/t1": inputError("invalid pane id"),
-		"t99": errUnknownPane, "t5": errUnknownPane, "t3": errUnknownPane} {
+		"t99": errUnknownPane, "t50": errUnknownPane} {
 		if _, err := s.m.requirePane(ctx, id); !errors.Is(err, want) && err != want {
 			t.Errorf("%s: %v", id, err)
+		}
+	}
+	// Terminals without a space: a helper (t3) and another program's (t5).
+	for _, id := range []string{"t3", "t5"} {
+		if _, err := s.m.requirePane(ctx, id); err != nil {
+			t.Errorf("%s: %v", id, err)
+		}
+		if _, err := s.m.requireArrangeable(ctx, id); err != errPaneLayoutUnsupported {
+			t.Errorf("arrange %s: %v", id, err)
 		}
 	}
 	if _, err := s.m.requirePane(ctx, "t1"); err != nil {
@@ -331,6 +354,7 @@ func TestHcRequirePaneAndErrors(t *testing.T) {
 	if hcError(re) != error(re) || hcError(nil) != nil || hcError(errHcLost) != errHcUnavailable {
 		t.Error("mapping")
 	}
+	s.appForeign(t)
 	caps := s.m.Caps()
 	if !caps.ClientSideSelect || !caps.PaneStream || !caps.PaneLayout || !caps.Groups || !caps.Files || caps.Scroll || !caps.AltScroll ||
 		caps.RenamePane || caps.RenameTab || caps.ReorderTabs || !caps.Worktrees || s.m.Name() != "hc" {
@@ -342,6 +366,7 @@ var hcIDRe = regexp.MustCompile(`^(sp|tb)[0-9a-f]{32}$`)
 
 func TestHcNewTabGroupAndSplit(t *testing.T) {
 	s := newHcSim(t)
+	s.appForeign(t) // herdr-app arranges the panes
 	ctx := ctx5s(t)
 	tab, err := s.m.NewTab(ctx, "sp1", "")
 	if err != nil || !hcIDRe.MatchString(tab) || !strings.HasPrefix(tab, "tb") {
@@ -349,7 +374,7 @@ func TestHcNewTabGroupAndSplit(t *testing.T) {
 	}
 	// Shown at once, before the created event.
 	snap, _ := s.m.Snapshot(ctx)
-	if g := snap.Groups[0]; len(g.Tabs) != 3 || g.Tabs[2].ID != tab {
+	if g := hcHerdrOnly(snap).Groups[0]; len(g.Tabs) != 3 || g.Tabs[2].ID != tab {
 		t.Fatalf("tabs %+v", g.Tabs)
 	}
 	run := s.runCalls()[0]
@@ -367,6 +392,7 @@ func TestHcNewTabGroupAndSplit(t *testing.T) {
 		t.Fatalf("new group %q %v", g, err)
 	}
 	snap, _ = s.m.Snapshot(ctx)
+	snap = hcHerdrOnly(snap)
 	if last := snap.Groups[len(snap.Groups)-1]; last.ID != g || last.Name != "proj" {
 		t.Fatalf("group %+v", last)
 	}
@@ -382,7 +408,10 @@ func TestHcNewTabGroupAndSplit(t *testing.T) {
 	if l := split["labels"].(map[string]any); l[hcLabelSpace] != "sp1" || l[hcLabelTab] != "tb1" || split["cwd"] != "/w/t2" {
 		t.Fatalf("split %v", split)
 	}
-	if _, err := s.m.SplitPane(ctx, "t3", SplitRight, ""); err != errUnknownPane {
+	if _, err := s.m.SplitPane(ctx, "t3", SplitRight, ""); err != errPaneLayoutUnsupported {
+		t.Fatalf("split of a terminal without a space: %v", err)
+	}
+	if _, err := s.m.SplitPane(ctx, "t50", SplitRight, ""); err != errUnknownPane {
 		t.Fatalf("split of a hidden terminal: %v", err)
 	}
 	// A relative cwd never reaches the core.
@@ -450,13 +479,6 @@ func TestHcClose(t *testing.T) {
 func TestHcUnsupportedAndSelect(t *testing.T) {
 	m := &hcMux{}
 	ctx := context.Background()
-	for _, err := range []error{
-		m.RenamePane(ctx, "", ""),
-	} {
-		if err != errUnsupported {
-			t.Errorf("%v", err)
-		}
-	}
 	for _, err := range []error{m.ZoomPane(ctx, "", ZoomOn), m.SwapPane(ctx, "", SwapNext), m.ResizePane(ctx, "", ResizeLeft, 1)} {
 		if err != errPaneLayoutUnsupported {
 			t.Errorf("%v", err)
@@ -533,7 +555,7 @@ func TestHcScrollWheelReports(t *testing.T) {
 	if got != want {
 		t.Fatalf("typed %q, want %q", got, want)
 	}
-	if err := s.m.Scroll(ctx, "t5", 1); err != errUnknownPane {
+	if err := s.m.Scroll(ctx, "t50", 1); err != errUnknownPane {
 		t.Fatalf("hidden terminal: %v", err)
 	}
 }
@@ -578,7 +600,7 @@ func TestHcSendKeys(t *testing.T) {
 	if err := s.m.SendKeySequence(ctx, "t2", []string{"rm -rf"}); err == nil {
 		t.Fatal("unknown key accepted")
 	}
-	if err := s.m.SendKeys(ctx, "t5", "x"); err != errUnknownPane {
+	if err := s.m.SendKeys(ctx, "t50", "x"); err != errUnknownPane {
 		t.Fatalf("hidden terminal: %v", err)
 	}
 	// An attach the core ended is replaced at the next input.
@@ -657,7 +679,7 @@ func TestHcCaptureAndAgentViews(t *testing.T) {
 			t.Fatalf("%+v %v %v", sess, ok, err)
 		}
 	}
-	if _, _, err := s.m.AgentSession(ctx, "t5"); err != errUnknownPane {
+	if _, _, err := s.m.AgentSession(ctx, "t50"); err != errUnknownPane {
 		t.Fatalf("hidden: %v", err)
 	}
 	s.m.AgentSessionNow(ctx, "t2")
@@ -707,7 +729,7 @@ func TestHcFolderFor(t *testing.T) {
 	if got := m.folderFor(g); got != "/home/u" {
 		t.Fatalf("no folder: %q", got)
 	}
-	m.state.setDoc(1, &hcDoc{Spaces: []hcDocSpace{{ID: "sp0", Folder: "/x"}, {ID: "sp1", Folder: "/home/u/proj"}}}, false)
+	m.state.setApp(1, hcAppParsed, &hcDoc{Spaces: []hcDocSpace{{ID: "sp0", Folder: "/x"}, {ID: "sp1", Folder: "/home/u/proj"}}}, false)
 	if got := m.folderFor(g); got != "/home/u/proj" {
 		t.Fatalf("document folder: %q", got)
 	}
@@ -726,15 +748,16 @@ func TestHcFolderFor(t *testing.T) {
 // it opens a new tab, closing it checks it still has no tab label.
 func TestHcLoneTab(t *testing.T) {
 	s := newHcSim(t)
+	s.appForeign(t) // herdr-app arranges the panes
 	ctx := ctx5s(t)
 	s.mu.Lock()
 	s.terms["t5"]["labels"] = map[string]string{hcLabelSpace: "sp1"}
 	rec := s.recLocked("t5")
 	s.mu.Unlock()
 	s.emit("t5", "labels", map[string]any{"labels": rec["labels"]})
-	waitFor(t, func() bool { _, err := s.m.requirePane(ctx, "t5"); return err == nil })
+	waitFor(t, func() bool { tm, _ := s.m.state.terminal("t5"); return tm.Labels[hcLabelSpace] == "sp1" })
 	snap, _ := s.m.Snapshot(ctx)
-	if tabs := snap.Groups[0].Tabs; len(tabs) != 3 || tabs[2].ID != "tb-t5" {
+	if tabs := hcHerdrOnly(snap).Groups[0].Tabs; len(tabs) != 3 || tabs[2].ID != "tb-t5" {
 		t.Fatalf("tabs %+v", tabs)
 	}
 	if _, err := s.m.SplitPane(ctx, "t5", SplitRight, ""); err != nil {
@@ -925,7 +948,7 @@ func TestHcChildrenDepthLimit(t *testing.T) {
 func TestHcCloseTabByDocument(t *testing.T) {
 	s := newHcSim(t)
 	ctx := ctx5s(t)
-	s.m.state.setDoc(1, &hcDoc{Spaces: []hcDocSpace{{ID: "sp1", Tabs: []hcDocTab{{ID: "tb1"}}}}}, true)
+	s.m.state.setApp(1, hcAppParsed, &hcDoc{Spaces: []hcDocSpace{{ID: "sp1", Tabs: []hcDocTab{{ID: "tb1"}}}}}, true)
 	if err := s.m.CloseTab(ctx, "tb1", ""); err != nil {
 		t.Fatalf("held tab: %v", err)
 	}

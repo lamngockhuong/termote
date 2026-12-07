@@ -19,6 +19,12 @@ export interface MuxAgent {
   // server.
   since?: string
   sinceFirstSeen?: boolean
+  // herdr-core: what a blocked agent waits for (permission, question, auth,
+  // other), the reason it gave in its own words (not sent to a view-only
+  // device) and its 0-100 progress while working or blocked.
+  kind?: string
+  message?: string
+  progress?: number
 }
 
 // A pane's foreground process: the first word of its name (never its
@@ -64,6 +70,10 @@ export interface MuxTab {
   processes?: MuxProcess[]
   // Herdr: where each pane sits on the desktop.
   layout?: TabLayout
+  // herdr-core: the tab of one terminal without herdr's labels (a helper a
+  // pane started, or another program's). Named and closed, never split,
+  // arranged or moved.
+  unlabeled?: boolean
 }
 
 // A group's place in a Herdr worktree group: a linked worktree, or the
@@ -82,6 +92,9 @@ export interface MuxGroup {
   tabs: MuxTab[]
   worktree?: MuxGroupWorktree
   meta?: MuxMetaToken[]
+  // herdr-core's group of other programs' terminals: no new tab, rename or
+  // move; closing it closes the tabs it showed, one by one.
+  other?: boolean
 }
 
 export interface MuxSnapshot {
@@ -140,6 +153,11 @@ export interface MuxSnapshot {
     // A pane can be split, zoomed, swapped and resized (/panes/{id}/split,
     // zoom, swap, resize)
     paneLayout?: boolean
+    // Zoom, swap and resize are offered too (paneLayout alone: split and
+    // close): herdr-core only while Termote keeps its own layout. A server
+    // that does not send it (an older one, on Machines) offers what
+    // paneLayout says.
+    paneArrange?: boolean
     // A pane can be named (PATCH /panes/{id}): tmux 3.0 or later, Herdr
     // 0.9.3 or later, Zellij 0.45.1 or later; never to a view-only client.
     renamePane?: boolean
@@ -461,6 +479,42 @@ export interface PlanLimitsStatus {
 
 export async function fetchPlanLimits(): Promise<PlanLimitsStatus> {
   const res = await fetch(`${apiBase()}/plan-limits`, {
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  })
+  if (!res.ok) throw await requestError(res)
+  return res.json()
+}
+
+// herdr-core's restore_screen (Settings, hc only): whether the core
+// answering reads it, whether its config.toml reads, the value and the
+// file's path (~ for home). A view-only device or another backend gets
+// supported false.
+export interface HcRestoreScreen {
+  supported: boolean
+  readable: boolean
+  on: boolean
+  path?: string
+}
+
+const hcRestoreScreenPath = '/hc/restore-screen'
+
+export async function fetchHcRestoreScreen(): Promise<HcRestoreScreen> {
+  const res = await fetch(`${apiBase()}${hcRestoreScreenPath}`, {
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  })
+  if (!res.ok) throw await requestError(res, true)
+  return res.json()
+}
+
+// Writes the choice into herdr-core's config.toml; a refusal throws a
+// RequestError with its code (errors.<code>).
+export async function setHcRestoreScreen(
+  on: boolean,
+): Promise<HcRestoreScreen> {
+  const res = await fetch(`${apiBase()}${hcRestoreScreenPath}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ on }),
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   })
   if (!res.ok) throw await requestError(res)

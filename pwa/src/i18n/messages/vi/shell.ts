@@ -68,6 +68,12 @@ export default {
   'shell.agent.working': 'Agent đang chạy',
   'shell.agent.done': 'Agent đã xong',
   'shell.agent.idle': 'Agent đang rảnh',
+  'shell.agent.progress': '{status}, {percent}%',
+  'shell.agent.kind.permission': 'Cần cấp quyền',
+  'shell.agent.kind.question': 'Có câu hỏi',
+  'shell.agent.kind.auth': 'Cần đăng nhập',
+  'shell.agent.kind.other': 'Đang chờ',
+  'shell.agent.reports': 'Agent báo:',
   'shell.openTerminal': 'Mở terminal',
   'shell.localhost.dismiss': 'Bỏ qua',
   'shell.localhost.open': 'Mở 127.0.0.1',
@@ -190,6 +196,8 @@ export default {
   'shell.accounts.updated': 'cập nhật {ago}',
 
   'shell.group.workspace': 'workspace',
+  // herdr-core's terminals of other programs (no workspace of their own)
+  'shell.group.other': 'Terminal khác',
   'shell.group.tmux': 'phiên tmux',
   'shell.group.zellij': 'phiên Zellij',
   'shell.group.invalidName': 'Không dùng được tên này',

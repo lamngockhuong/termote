@@ -18,6 +18,7 @@ import { formatAgo } from '../utils/format-ago'
 import { serverErrorText } from '../utils/server-error'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { percentLabel, usageLevel } from '../utils/usage-format'
+import { AgentReport } from './agent-report'
 import { SessionUsageLine } from './session-usage-line'
 import { StatusTimeline } from './status-timeline'
 import { formatTokens, SubagentTree, subagentSummary } from './subagent-tree'
@@ -294,6 +295,9 @@ export const AgentCard = memo(function AgentCard({
             {status && (
               <span className="shrink-0 text-fg-muted">
                 · {t(STATUS_WORDS[status])}
+                {pane.agentProgress !== undefined && (
+                  <span className="tabular-nums"> · {pane.agentProgress}%</span>
+                )}
                 {age && (
                   <span
                     title={
@@ -309,6 +313,9 @@ export const AgentCard = memo(function AgentCard({
               </span>
             )}
           </span>
+          {status === 'blocked' && (
+            <AgentReport kind={pane.agentKind} message={pane.agentMessage} />
+          )}
           <span className="flex min-w-0 flex-wrap items-center gap-1.5 text-[12px] text-fg-muted">
             <span
               className="truncate"

@@ -14,12 +14,17 @@ import (
 // asked for meanwhile are folded into it.
 var hcDocRetry = 250 * time.Millisecond
 
+// hcDocRetryMax bounds the wait before a failed document read is tried
+// again (it doubles from hcDocRetry).
+const hcDocRetryMax = 10 * time.Second
+
 // hcTopCacheMax bounds the folders whose git checkout is kept.
 const hcTopCacheMax = 256
 
 // hcMux is the herdr-core backend (--mux hc): Termote is one more client of
 // the core herdr-app talks to. It shows the spaces, tabs and panes herdr-app
-// shows, from herdr-app's document (read only) and the terminals' labels.
+// shows, from herdr-app's document and the terminals' labels; while herdr-app
+// has no document on this machine, from Termote's own (mux_hc_layout.go).
 type hcMux struct {
 	// ctx is the backend's life: background work (herdr.seen) ends with it.
 	ctx    context.Context
@@ -42,16 +47,23 @@ type hcMux struct {
 	live   *hcConn
 	synced chan struct{}
 
-	// The document read in progress, and whether another was asked for.
-	docMu      sync.Mutex
-	docRunning bool
-	docAgain   bool
+	// Each document's read in progress, whether another was asked for, and
+	// how many failed in a row.
+	docMu    sync.Mutex
+	docReads map[hcDocName]*hcDocRead
 
 	chgMu sync.Mutex
 	chg   chan struct{} // closed at each change of the state (bump)
 
 	inputsMu sync.Mutex
 	inputs   map[string]*hcInput // each pane's input writer
+
+	// The stream that drives each terminal's size: the client that asked
+	// last (hcStream's follow), and the size the terminal had before the
+	// first of them took it, which the last one gives back.
+	driveMu     sync.Mutex
+	drivers     map[string]*hcStream
+	driveBefore map[string]Size
 	// inputIdle is hcInputIdle, read once.
 	inputIdle time.Duration
 
@@ -82,8 +94,11 @@ func newHcMux(ctx context.Context, bin string, env []string) *hcMux {
 		tops:         map[string]string{},
 		topBusy:      map[string]bool{},
 		inputs:       map[string]*hcInput{},
+		drivers:      map[string]*hcStream{},
+		driveBefore:  map[string]Size{},
 		inputIdle:    hcInputIdle,
 		chg:          make(chan struct{}),
+		docReads:     map[hcDocName]*hcDocRead{hcAppDoc: {}, hcOwnDoc: {}},
 	}
 	go m.follow(ctx)
 	return m
@@ -99,6 +114,9 @@ func (m *hcMux) setLive(c *hcConn) {
 		return
 	}
 	m.live = c
+	if c == nil {
+		m.state.forgetApp()
+	}
 	close(m.synced)
 	m.synced = make(chan struct{})
 	defer m.bump()
@@ -149,7 +167,8 @@ func (m *hcMux) followConn(ctx context.Context, conn *hcConn) error {
 	}
 	m.state.reset(sub.Seq, sub.Terminals)
 	// Subscribe first, then read: a change in between arrives as an event.
-	m.readDoc(ctx, conn, true)
+	m.readDoc(ctx, conn, hcAppDoc, true)
+	m.readDoc(ctx, conn, hcOwnDoc, true)
 	m.setLive(conn)
 	return sub.run(ctx, func(l hcEventLine) {
 		switch l.Method {
@@ -158,8 +177,8 @@ func (m *hcMux) followConn(ctx context.Context, conn *hcConn) error {
 			if json.Unmarshal(l.Params, &ev) != nil {
 				return
 			}
-			if v, ok := m.state.apply(ev); ok && v > m.state.docVersion() {
-				m.readDoc(ctx, conn, false)
+			if name, v, ok := m.state.apply(ev); ok && v > m.state.docVersion(name) {
+				m.readDoc(ctx, conn, name, false)
 			}
 			// A turn ends with a status event, then this one: decide here.
 			if ev.Type == "turn" {
@@ -172,78 +191,130 @@ func (m *hcMux) followConn(ctx context.Context, conn *hcConn) error {
 			var ms hcMissed
 			if json.Unmarshal(l.Params, &ms) == nil {
 				m.state.reset(ms.Seq, ms.Terminals)
-				m.readDoc(ctx, conn, false)
+				m.readDoc(ctx, conn, hcAppDoc, false)
+				m.readDoc(ctx, conn, hcOwnDoc, false)
 				m.bump()
 			}
 		}
 	})
 }
 
-// readDoc reads herdr-app's document: wait reads it now (the first read on a
+// hcDocRead is one document's background reads.
+type hcDocRead struct {
+	running, again bool
+	fails          int
+}
+
+// readDoc reads document name: wait reads it now (the first read on a
 // connection); otherwise one read runs at a time in the background and those
-// asked for meanwhile become one more read after it.
-func (m *hcMux) readDoc(ctx context.Context, conn *hcConn, wait bool) {
+// asked for meanwhile become one more read after it. A read that fails is
+// tried again while the connection lives, waiting longer each time.
+func (m *hcMux) readDoc(ctx context.Context, conn *hcConn, name hcDocName, wait bool) {
 	if wait {
-		m.fetchDoc(ctx, conn, true)
-		return
+		if m.fetchDoc(ctx, conn, name, true) == nil {
+			return
+		}
 	}
 	m.docMu.Lock()
-	if m.docRunning {
-		m.docAgain = true
+	r := m.docReads[name]
+	if r.running {
+		r.again = true
 		m.docMu.Unlock()
 		return
 	}
-	m.docRunning = true
+	r.running = true
 	m.docMu.Unlock()
 	go func() {
 		for {
-			m.fetchDoc(ctx, conn, false)
+			err := m.fetchDoc(ctx, conn, name, false)
+			pause := m.docRetry
+			m.docMu.Lock()
+			if err != nil && conn.alive() {
+				r.fails++
+				pause = min(m.docRetry<<min(r.fails, 8), hcDocRetryMax)
+				r.again = true
+			} else {
+				r.fails = 0
+			}
+			m.docMu.Unlock()
 			select {
-			case <-time.After(m.docRetry):
+			case <-time.After(pause):
 			case <-ctx.Done():
 			}
 			m.docMu.Lock()
-			if !m.docAgain || ctx.Err() != nil {
-				m.docRunning = false
+			if !r.again || ctx.Err() != nil || !conn.alive() {
+				r.running, r.again = false, false
 				m.docMu.Unlock()
 				return
 			}
-			m.docAgain = false
+			r.again = false
 			m.docMu.Unlock()
 		}
 	}()
 }
 
-// fetchDoc reads and parses the document outside the state's lock. One
-// that does not parse is dropped (labels place the terminals), logged once
-// per version.
-func (m *hcMux) fetchDoc(ctx context.Context, conn *hcConn, fresh bool) {
+// fetchDoc reads and parses document name outside the state's lock.
+// herdr-app's: unwritten or deleted is absent, one that does not parse
+// foreign (labels place the terminals, logged once per version), a failed
+// read unknown. termote-layout's: one Termote cannot read is kept as bad
+// (logged once per version); a failed read keeps what was read before.
+func (m *hcMux) fetchDoc(ctx context.Context, conn *hcConn, name hcDocName, fresh bool) error {
 	var res struct {
 		Value   json.RawMessage `json:"value"`
 		Version uint64          `json:"version"`
 	}
 	cctx, cancel := context.WithTimeout(ctx, muxTimeout)
-	err := conn.call(cctx, hcDocGetParams{}, &res)
+	err := conn.call(cctx, hcDocGetParams{Name: name}, &res)
 	cancel()
 	if err != nil {
 		if ctx.Err() == nil {
-			log.Printf("hc doc.get: %v", err)
+			log.Printf("hc doc.get %s: %v", name, err)
 		}
-		return
-	}
-	doc, err := parseHcDoc(res.Value)
-	if err != nil {
-		m.state.mu.Lock()
-		first := m.state.docBad != res.Version
-		m.state.docBad = res.Version
-		m.state.mu.Unlock()
-		if first {
-			log.Printf("hc: herdr-app document version %d not understood, placing terminals by label: %v", res.Version, err)
+		if name == hcAppDoc {
+			m.state.forgetApp()
+			m.bump()
 		}
-		doc = nil
+		return err
 	}
-	m.state.setDoc(res.Version, doc, fresh)
+	if name == hcOwnDoc {
+		l, err := parseHcLayout(res.Value)
+		if err != nil {
+			m.state.mu.Lock()
+			first := m.state.ownBadVer != res.Version
+			m.state.ownBadVer = res.Version
+			m.state.mu.Unlock()
+			if first {
+				log.Printf("hc: termote-layout version %d is not one Termote reads; following labels, not writing it", res.Version)
+			}
+		}
+		m.state.setOwn(res.Version, l, err != nil, fresh)
+		m.bump()
+		return nil
+	}
+	app, doc := m.state.appOf(res.Version, res.Value)
+	m.state.setApp(res.Version, app, doc, fresh)
 	m.bump()
+	return nil
+}
+
+// appOf is what herdr-app's document read at version as raw is: absent
+// (never written, or deleted), parsed, or foreign (logged once per version).
+func (s *hcState) appOf(version uint64, raw json.RawMessage) (hcAppState, *hcDoc) {
+	doc, err := parseHcDoc(raw)
+	switch {
+	case err != nil:
+		s.mu.Lock()
+		first := s.docBad != version
+		s.docBad = version
+		s.mu.Unlock()
+		if first {
+			log.Printf("hc: herdr-app document version %d not understood, placing terminals by label: %v", version, err)
+		}
+		return hcAppForeign, nil
+	case doc == nil || version == 0:
+		return hcAppAbsent, nil
+	}
+	return hcAppParsed, doc
 }
 
 // view waits until the state follows a connection, connecting when the core

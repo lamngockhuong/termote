@@ -146,20 +146,63 @@ func (p hcReadParams) hcCheck() error {
 	return checkHcTerminal(p.Terminal)
 }
 
-// hcLabelParams sets herdr.seen, the only label Termote writes on a
-// terminal it did not start (herdr-app docs/labels.md).
+// hcLabelParams sets one of the few labels Termote writes, each its own
+// form, exactly one per call: herdr.seen (Seen, herdr-app docs/labels.md),
+// one of Termote's names (NameKey: termote.group, termote.tab or
+// termote.pane; Name "" removes it), or the herdr.tab a lone tab gets on its
+// first split (Tab, a fresh tab id). No other key is ever written.
 type hcLabelParams struct {
 	Terminal string
-	Seen     uint64
+	Seen     *uint64
+	NameKey  string
+	Name     string
+	Tab      string
+}
+
+// hcSeenLabel is the herdr.seen form.
+func hcSeenLabel(terminal string, seen uint64) hcLabelParams {
+	return hcLabelParams{Terminal: terminal, Seen: &seen}
 }
 
 func (hcLabelParams) hcMethod() string { return "terminal.label" }
-func (p hcLabelParams) hcCheck() error { return checkHcTerminal(p.Terminal) }
+func (p hcLabelParams) hcCheck() error {
+	if err := checkHcTerminal(p.Terminal); err != nil {
+		return err
+	}
+	forms := 0
+	if p.Seen != nil {
+		forms++
+	}
+	if p.NameKey != "" {
+		forms++
+		if !hcNameLabels[p.NameKey] || (p.Name != "" && (len(p.Name) > hcMaxLabelValue || !validHcName(p.Name))) {
+			return errors.New("hc label: bad name label")
+		}
+	} else if p.Name != "" {
+		return errors.New("hc label: a name without its key")
+	}
+	if p.Tab != "" {
+		forms++
+		if !freshHcTabID(p.Tab) {
+			return errors.New("hc label: bad tab id")
+		}
+	}
+	if forms != 1 {
+		return errors.New("hc label: not exactly one label")
+	}
+	return nil
+}
 func (p hcLabelParams) MarshalJSON() ([]byte, error) {
-	return json.Marshal(map[string]any{
-		"terminal": p.Terminal,
-		"labels":   map[string]string{hcLabelSeen: strconv.FormatUint(p.Seen, 10)},
-	})
+	labels := map[string]string{}
+	switch {
+	case p.Seen != nil:
+		labels[hcLabelSeen] = strconv.FormatUint(*p.Seen, 10)
+	case p.NameKey != "":
+		labels[p.NameKey] = p.Name
+	case p.Tab != "":
+		labels[hcLabelTab] = p.Tab
+	}
+	return json.Marshal(map[string]any{"terminal": p.Terminal, "labels": labels})
 }
 
 // The labels of herdr-app's convention (herdr-app defaults/AGENTS.md,
@@ -170,23 +213,60 @@ const (
 	hcLabelSeen  = "herdr.seen"
 )
 
+// The labels Termote names its own layout with (mux_hc_layout.go): a space's
+// name on each of its terminals, a tab's on each of the tab's, a pane's on
+// its terminal. herdr-app reads none of them.
+const (
+	hcLabelGroupName = "termote.group"
+	hcLabelTabName   = "termote.tab"
+	hcLabelPaneName  = "termote.pane"
+)
+
+var hcNameLabels = map[string]bool{hcLabelGroupName: true, hcLabelTabName: true, hcLabelPaneName: true}
+
 // hcMaxLabelValue bounds a herdr.space or herdr.tab value Termote passes on.
 const hcMaxLabelValue = 128
 
+// validHcLabelValue accepts a herdr.space or herdr.tab value: non-empty,
+// bounded, valid UTF-8 without a control or format character.
+func validHcLabelValue(v string) bool {
+	return v != "" && len(v) <= hcMaxLabelValue && utf8.ValidString(v) && !strings.ContainsFunc(v, hcUnsafeRune)
+}
+
+// freshHcTabID reports whether id is a tab id as newHcID("tb") makes one.
+func freshHcTabID(id string) bool {
+	if len(id) != 34 || !strings.HasPrefix(id, "tb") {
+		return false
+	}
+	for _, c := range id[2:] {
+		if !strings.ContainsRune("0123456789abcdef", c) {
+			return false
+		}
+	}
+	return true
+}
+
 // hcRunParams starts this machine's shell (no argv, line, env, template or
 // machine: the core runs the shell herdr-app's tabs run) in cwd, kept, with
-// herdr-app's space and tab labels so herdr-app shows it.
+// herdr-app's space and tab labels so herdr-app shows it, and the names of
+// its space and tab in Termote's layout when it has them (GroupName,
+// TabName: checked as any name).
 type hcRunParams struct {
-	Cwd   string
-	Space string
-	Tab   string
+	Cwd       string
+	Space     string
+	Tab       string
+	GroupName string
+	TabName   string
 }
 
 func (hcRunParams) hcMethod() string { return "terminal.run" }
 func (p hcRunParams) hcCheck() error {
-	for _, v := range []string{p.Space, p.Tab} {
-		if v == "" || len(v) > hcMaxLabelValue || !utf8.ValidString(v) || strings.ContainsFunc(v, hcUnsafeRune) {
-			return errors.New("hc run: bad space or tab label")
+	if !validHcLabelValue(p.Space) || !validHcLabelValue(p.Tab) {
+		return errors.New("hc run: bad space or tab label")
+	}
+	for _, n := range []string{p.GroupName, p.TabName} {
+		if n != "" && (len(n) > hcMaxLabelValue || !validHcName(n)) {
+			return errors.New("hc run: bad name")
 		}
 	}
 	if p.Cwd != "" && !isAbsAnyOS(p.Cwd) {
@@ -195,10 +275,14 @@ func (p hcRunParams) hcCheck() error {
 	return nil
 }
 func (p hcRunParams) MarshalJSON() ([]byte, error) {
-	params := map[string]any{
-		"keep":   true,
-		"labels": map[string]string{hcLabelSpace: p.Space, hcLabelTab: p.Tab, hcLabelSeen: "0"},
+	labels := map[string]string{hcLabelSpace: p.Space, hcLabelTab: p.Tab, hcLabelSeen: "0"}
+	if p.GroupName != "" {
+		labels[hcLabelGroupName] = p.GroupName
 	}
+	if p.TabName != "" {
+		labels[hcLabelTabName] = p.TabName
+	}
+	params := map[string]any{"keep": true, "labels": labels}
 	if p.Cwd != "" {
 		params["cwd"] = p.Cwd
 	}
@@ -231,40 +315,65 @@ type hcSubscribeParams struct{}
 func (hcSubscribeParams) hcMethod() string { return "events.subscribe" }
 func (hcSubscribeParams) hcCheck() error   { return nil }
 
-// hcAppDoc is the document herdr-app keeps its layout in. Termote reads it,
-// and writes back only the names and order of spaces and tabs (mux_hc_doc.go).
-const hcAppDoc = "herdr-app"
+// hcDocName is one of the two documents Termote reads and writes, both on
+// this machine (never another's: no `on`).
+type hcDocName string
+
+const (
+	// hcAppDoc is the document herdr-app keeps its layout in. Termote reads
+	// it, and writes back only the names and order of spaces and tabs
+	// (mux_hc_doc.go); it never creates it.
+	hcAppDoc hcDocName = "herdr-app"
+	// hcOwnDoc is Termote's own layout, kept while herdr-app has none
+	// (mux_hc_layout.go).
+	hcOwnDoc hcDocName = "termote-layout"
+)
+
+func checkHcDocName(n hcDocName) error {
+	if n != hcAppDoc && n != hcOwnDoc {
+		return errors.New("hc doc: not a document Termote uses")
+	}
+	return nil
+}
 
 // hcDocMaxValue is the core's limit on a document's serialized value.
 const hcDocMaxValue = 1 << 20
 
-// hcDocGetParams reads herdr-app's document on this machine.
-type hcDocGetParams struct{}
-
-func (hcDocGetParams) hcMethod() string { return "doc.get" }
-func (hcDocGetParams) hcCheck() error   { return nil }
-func (hcDocGetParams) MarshalJSON() ([]byte, error) {
-	return []byte(`{"name":"` + hcAppDoc + `"}`), nil
+// hcDocGetParams reads a document on this machine. One never written reads
+// {value: null, version: 0}; a deleted one null at its version (hc 0.1.16
+// and 0.1.23 alike).
+type hcDocGetParams struct {
+	Name hcDocName `json:"name"`
 }
 
-// hcDocSetParams writes herdr-app's document on this machine, only over the
-// version it was read at (the core refuses a stale write with kind conflict).
-// Value is the whole document as read, with only a name or an order changed.
+func (hcDocGetParams) hcMethod() string { return "doc.get" }
+func (p hcDocGetParams) hcCheck() error { return checkHcDocName(p.Name) }
+
+// hcDocSetParams writes a document on this machine, only over the version
+// it was read at (the core refuses a stale write with kind conflict).
+// herdr-app's is the whole document as read, with only a name or an order
+// changed, over a version above 0: Termote never creates it. Termote's own
+// may be created (version 0, the core's version of a document never
+// written).
 type hcDocSetParams struct {
+	Name    hcDocName
 	Version uint64
 	Value   json.RawMessage
 }
 
 func (hcDocSetParams) hcMethod() string { return "doc.set" }
 func (p hcDocSetParams) hcCheck() error {
+	if err := checkHcDocName(p.Name); err != nil {
+		return err
+	}
 	v := bytes.TrimSpace(p.Value)
-	if p.Version == 0 || len(v) == 0 || v[0] != '{' || len(v) > hcDocMaxValue || !json.Valid(v) {
+	if (p.Version == 0 && p.Name != hcOwnDoc) || len(v) == 0 || v[0] != '{' || len(v) > hcDocMaxValue || !json.Valid(v) {
 		return errors.New("hc doc.set: bad document or version")
 	}
 	return nil
 }
 func (p hcDocSetParams) MarshalJSON() ([]byte, error) {
-	return json.Marshal(map[string]any{"name": hcAppDoc, "version": p.Version, "value": p.Value})
+	return json.Marshal(map[string]any{"name": p.Name, "version": p.Version, "value": p.Value})
 }
 
 // hcUnsafeRune is a control or format character (C0, C1, bidi, zero-width).
@@ -295,9 +404,14 @@ type hcTerminal struct {
 }
 
 // hcStatus is a terminal's OSC 7501 root record, as its program reported it.
+// Kind, Msg and Progress are the program's own words (hc 0.1.23 schema
+// Status): Progress stays raw, so a value of another shape drops only itself.
 type hcStatus struct {
-	App   string `json:"app"`
-	State string `json:"state"`
+	App      string          `json:"app"`
+	State    string          `json:"state"`
+	Kind     string          `json:"kind"`
+	Msg      string          `json:"msg"`
+	Progress json.RawMessage `json:"progress"`
 }
 
 // hcForeground is what runs in a terminal now (its argv is not decoded).

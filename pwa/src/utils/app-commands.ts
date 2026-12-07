@@ -75,6 +75,9 @@ export interface AppCommandContext {
   selectPane: (id: string) => void
   // The backend can split, zoom, swap and resize panes (caps.paneLayout)
   paneLayout: boolean
+  // It can zoom, swap and resize them too (caps.paneArrange; herdr-core
+  // only while Termote keeps its own layout)
+  paneArrange: boolean
   // The page shows one pane, not the tab's layout (caps.paneStream, out of
   // Herdr's layout view)
   paneStream: boolean
@@ -179,10 +182,12 @@ function allCommands(ctx: AppCommandContext): AppCommand[] {
     restoreFocus: true,
     run,
   })
-  // Zoom, swap and resize arrange the tab: refused where the page shows one
-  // pane, which they would not change
+  // Zoom, swap and resize arrange the tab: refused where the backend cannot
+  // (herdr-core while herdr-app keeps the layout) and where the page shows
+  // one pane, which they would not change
   const arrangeReason =
-    layoutReason ?? (ctx.paneStream ? DESKTOP_ONLY : undefined)
+    layoutReason ??
+    (!ctx.paneArrange ? NO_LAYOUT : ctx.paneStream ? DESKTOP_ONLY : undefined)
   const resize = (
     id: CommandId,
     title: MessageKey,
