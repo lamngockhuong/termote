@@ -90,17 +90,30 @@ test.describe('tab named by its agent', () => {
       tmux('display-message', '-p', '-t', windowId, '#{window_name}').trim()
     const autoRename = () =>
       tmux('display-message', '-p', '-t', windowId, '#{automatic-rename}').trim()
-    // tmux names the window after what runs in it: its first name changes
-    // once the stand-in starts. The page opens only once the stand-in has
-    // set its title and the server reads tmux's name for it as it is now,
-    // so the page's first snapshot already has the name that stays.
+    // tmux names the window after what runs in it, but only on its own
+    // timer: the first name is whatever held the pane when it opened (tmux
+    // itself before the exec, env, then bash), and the stand-in can set its
+    // title before that timer renames it. The name stays only once it is the
+    // pane's command, read from tmux at once, as automatic-rename makes it.
+    // The page opens only then, with the server reading that name, so its
+    // first snapshot already has the name that stays.
     await expect
       .poll(
         async () => {
           const t = await tabOf(request, windowId)
+          const [name, command] = tmux(
+            'display-message',
+            '-p',
+            '-t',
+            windowId,
+            '#{window_name}\t#{pane_current_command}',
+          )
+            .trim()
+            .split('\t')
           return !!t?.autoNamed &&
             t.panes.some((p) => p.title?.includes(topic)) &&
-            t.name === windowName()
+            name === command &&
+            t.name === name
         },
         { timeout: 15_000 },
       )

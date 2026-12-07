@@ -318,16 +318,26 @@ test.describe('herdr-core from the PWA', () => {
     await expect(screenText(page, b)).not.toContainText(word)
     const after = terminal(a)
     expect({ cols: after.cols, rows: after.rows }).toEqual({ cols: before.cols, rows: before.rows })
-    // An agent reporting through OSC 7501 shows as Claude Code
-    await typeIn(page, a, String.raw`printf '\033]7501;state=working:app=claude-code\033\\'`)
+    // An agent reporting through OSC 7501 shows as Claude Code. herdr-core
+    // keeps a status only while the program that reported it holds the
+    // terminal: a printf typed at the shell would lose it as soon as the
+    // shell is back. So one program reports working, waits for Enter,
+    // reports done and waits again, as an agent stays after its turn.
+    await typeIn(
+      page,
+      a,
+      String.raw`bash -c "printf '\033]7501;state=working:app=claude-code\033\\\\'; read -r; printf '\033]7501;state=done:app=claude-code\033\\\\'; read -r"`,
+    )
     await expect
       .poll(async () => (await tabOf(request, tab))?.panes.find((p) => p.id === a)?.agent, { timeout: 15000 })
       .toEqual(expect.objectContaining({ name: 'claude', status: 'working' }))
     // The turn ends while the page looks at the pane: herdr.seen takes it,
     // so the desktop does not show it as done and unread
-    await typeIn(page, a, String.raw`printf '\033]7501;state=done:app=claude-code\033\\'`)
+    await typeIn(page, a, '')
     await expect.poll(() => terminal(a).turn, { timeout: 15000 }).toBeGreaterThan(0)
     await expect.poll(() => terminal(a).labels?.['herdr.seen'], { timeout: 15000 }).toBe(String(terminal(a).turn))
+    // The agent ends: the shell is back for the tests after this one
+    await typeIn(page, a, '')
   })
 
   test('the compact sidebar: the space on one line, its tab in the header', async ({ page }) => {
