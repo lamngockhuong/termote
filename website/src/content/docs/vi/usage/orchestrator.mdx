@@ -564,6 +564,23 @@ Skill để các quyết định cho bạn:
   Orchestrator nhờ bạn gửi hoặc xóa chữ đó; nó không bao giờ tự xóa.
 </Aside>
 
+## Pane nào đang điều phối
+
+Một pane được coi là orchestrator khi agent trong đó đã tạo hoặc bắt đầu một việc chưa xong, hoặc đã hỏi
+bạn một câu mà bạn chưa trả lời. Khi đó, cạnh trạng thái của pane trong danh sách **Agent** của sidebar gọn,
+và trong dải pane của một tab đã chia, sẽ có một biểu tượng hình nhánh. Rê chuột lên biểu tượng để xem
+pane đang giữ những gì (*Orchestrator: 2 việc · 1 câu hỏi đang chờ*). Những việc nó giao trên
+[máy của bạn](#agent-trên-các-máy-của-bạn) được đếm riêng (*1 việc trên máy khác*), vì Termote này không
+biết các việc đó đã xong hay chưa. Bấm vào biểu tượng để mở tab Kế hoạch trong
+[Tổng quan agent](/vi/usage/overview/#kế-hoạch), chỉ hiện việc và câu hỏi của pane đó; muốn xem lại tất cả
+thì bỏ lọc ở chip phía trên. Thẻ của mỗi việc ghi rõ ai đã giao (*Do web/claude giao*), hoặc cho biết việc
+do một Termote khác giao.
+
+Termote nhận ra orchestrator qua id của pane chứ không qua tiến trình của agent: nếu tmux khởi động lại và
+id đó rơi vào một agent khác, agent ấy sẽ mang biểu tượng. Thiết bị chỉ xem không thấy biểu tượng, cũng
+không thấy dòng *Do … giao*. Khi màn hình tổng quan đang đóng, Termote đọc lại sổ việc mỗi 15 giây để cập
+nhật biểu tượng.
+
 ## Theo dõi trên điện thoại
 
 Mọi tin orchestrator gửi đều hiện trong [chế độ xem Chat](/vi/usage/agent-chat/) của agent, trong

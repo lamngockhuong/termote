@@ -30,6 +30,8 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `pwa/src/hooks/use-hidden-workspaces.ts`          | Workspaces hidden on this browser: hide, show, follow renames  |
 | `pwa/src/utils/hidden-workspaces.ts`              | Their keys; whatever names a workspace filters with `shownIds` |
 | `pwa/src/components/sidebar-agents.tsx`           | Compact sidebar's Agents: by status, opens a pane, resizable   |
+| `pwa/src/components/orchestrator-icon.tsx`        | An orchestrator's mark (sidebar, pane strip); opens its Plan   |
+| `pwa/src/utils/orchestrators.ts`                  | Panes that own an unfinished job, an open ask, a machine's job |
 | `pwa/src/hooks/use-sidebar-agents-collapsed.ts`   | Agents section folded or not, kept on the device               |
 | `pwa/src/components/sidebar-row-classes.ts`       | Row classes of the sidebar's tabs, workspaces and agents       |
 | `pwa/src/components/connection-indicator.tsx`     | Connection status indicator with retry                         |
@@ -549,6 +551,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/task_store.go`                            | User tasks (`<stateDir>/tasks`), limits, lock                  |
 | `server/job_store.go`                             | Job ledger (`<stateDir>/jobs`), limits, lock, review hook      |
 | `server/job_routes.go`                            | `/api/mux/jobs*`: roles, live status, unread from transcript   |
+| `server/job_owner.go`                             | A job's owner panes and `remoteOwned` for a full client's list |
 | `server/ask_store.go`                             | Orchestrator questions (Q1, Q2...) in the job file, limits     |
 | `server/ask_routes.go`                            | `/api/mux/asks*`: add, close (socket); answer, dismiss (PWA)   |
 | `server/job_deps.go`                              | A job's priority and the jobs it waits on: checks, order       |
