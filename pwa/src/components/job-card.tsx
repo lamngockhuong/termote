@@ -10,7 +10,14 @@ import type { Job, JobLiveStatus, JobState } from '../hooks/use-mux-api'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import type { Translate } from '../i18n/translate'
-import { activeGrants, jobNames, jobPaneRef, jobUnlocks } from '../utils/jobs'
+import {
+  activeGrants,
+  type JobAssigner,
+  jobAssignedBy,
+  jobNames,
+  jobPaneRef,
+  jobUnlocks,
+} from '../utils/jobs'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { JobPRChip } from './job-pr-chip'
 import { FOCUS_RING } from './ui/button'
@@ -184,6 +191,19 @@ interface Props {
   hidden?: ReadonlySet<string>
 }
 
+function assignedWords(
+  by: JobAssigner | undefined,
+  t: Translate<MessageKey>,
+): string | undefined {
+  if (!by) return undefined
+  if (by.kind === 'pane') return t('jobs.card.assignedBy', { ref: by.ref })
+  return t(
+    by.kind === 'gone'
+      ? 'jobs.card.assignedByGone'
+      : 'jobs.card.assignedFromOther',
+  )
+}
+
 // One job of the Plan: its title and state, what its agent does, its pane
 // and branch, and (a full client) its last diff and grants in force. A full
 // client's card is one button opening the job's details.
@@ -201,6 +221,7 @@ export function JobCard({
   const title = visibleUnsafe(job.title)
   const status = job.live.status
   const ref = jobPaneRef(job)
+  const assigned = assignedWords(jobAssignedBy(job), t)
   const branch = jobBranch(job)
   const live = jobLiveWords(job, t)
   const runs = jobSetupRuns(job)
@@ -259,6 +280,11 @@ export function JobCard({
               <span className="truncate">{visibleUnsafe(branch)}</span>
             )}
             <JobPRChip summary={job.ciSummary} />
+          </span>
+        )}
+        {assigned && (
+          <span className="max-w-full truncate text-[11px] text-fg-subtle">
+            {assigned}
           </span>
         )}
         {(runs.setup || runs.teardown) && (

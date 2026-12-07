@@ -1,7 +1,11 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { SessionPane } from '../types/session'
+import type { Orchestration } from '../utils/orchestrators'
 import { PaneStrip } from './pane-strip'
+
+const orch = vi.hoisted(() => ({ map: new Map<string, Orchestration>() }))
+vi.mock('../hooks/use-jobs', () => ({ useOrchestrators: () => orch.map }))
 
 const PANES: SessionPane[] = [
   { id: 'p1', label: 'claude', hasAgent: true, agentStatus: 'working' },
@@ -133,5 +137,57 @@ describe('PaneStrip without onSelect', () => {
     for (const b of buttons) expect(b).toBeDisabled()
     fireEvent.click(buttons[1])
     expect(buttons[0]).toHaveAttribute('aria-pressed', 'true')
+  })
+})
+
+describe('PaneStrip orchestrators', () => {
+  it("marks an orchestrator's pane between its button and its close button", () => {
+    orch.map = new Map([['p1', { jobs: ['j1'], asks: [], remote: 0 }]])
+    const onOpenOrchestrator = vi.fn()
+    const onSelect = vi.fn()
+    render(
+      <PaneStrip
+        panes={PANES}
+        activePaneId="p1"
+        onSelect={onSelect}
+        onClose={vi.fn()}
+        onOpenOrchestrator={onOpenOrchestrator}
+      />,
+    )
+    const group = screen.getByRole('group', { name: 'Panes' })
+    const names = within(group)
+      .getAllByRole('button')
+      .map((b) => b.getAttribute('aria-label') ?? b.textContent)
+    expect(names).toEqual([
+      'claude',
+      'Orchestrator: 1 job. Show its jobs in the Plan',
+      'Close pane claude',
+      'logs',
+      'Close pane logs',
+    ])
+    fireEvent.click(screen.getByTestId('orchestrator-icon'))
+    expect(onOpenOrchestrator).toHaveBeenCalledWith('p1')
+    expect(onSelect).not.toHaveBeenCalled()
+    orch.map = new Map()
+  })
+
+  it('marks a pane of a strip without close buttons too', () => {
+    orch.map = new Map([['p1', { jobs: [], asks: ['Q1'], remote: 0 }]])
+    render(
+      <PaneStrip
+        panes={PANES}
+        activePaneId="p1"
+        onOpenOrchestrator={vi.fn()}
+      />,
+    )
+    expect(screen.getByTestId('orchestrator-icon')).toHaveClass('mr-1.5')
+    orch.map = new Map()
+  })
+
+  it('shows no mark without a way to open the Plan', () => {
+    orch.map = new Map([['p1', { jobs: ['j1'], asks: [], remote: 0 }]])
+    render(<PaneStrip panes={PANES} activePaneId="p1" onSelect={vi.fn()} />)
+    expect(screen.queryByTestId('orchestrator-icon')).toBeNull()
+    orch.map = new Map()
   })
 })

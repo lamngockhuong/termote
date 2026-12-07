@@ -100,6 +100,9 @@ interface Props {
   // The pane whose card takes focus (the header's usage chip); a new
   // object asks again
   focusPane?: { paneId: string }
+  // The orchestrator whose jobs and questions the Plan shows alone (its
+  // mark was clicked); a new object asks again
+  planOwner?: { paneId: string }
   // A short message (a code block copied in a subagent's conversation)
   notify?: (message: string) => void
 }
@@ -124,6 +127,7 @@ export function OverviewScreen({
   onClose,
   onStartAgent,
   focusPane,
+  planOwner,
   notify = noNotify,
 }: Props) {
   const { t } = useT()
@@ -171,7 +175,7 @@ export function OverviewScreen({
   // asked for, else the Plan while questions wait there (the badge on the
   // overview's button led here), else the one this browser looked at last
   const [tab, setTab] = useState<OverviewTab>(() =>
-    askedPlan.current
+    askedPlan.current || planOwner
       ? 'plan'
       : focusPane
         ? 'agents'
@@ -224,6 +228,17 @@ export function OverviewScreen({
   if (focusPane !== asked.pane) {
     setAsked({ pane: focusPane, fromPlan: !!focusPane && shownTab === 'plan' })
     if (focusPane) setTab('agents')
+  }
+  // The orchestrator the Plan is filtered to, until cleared: this page's
+  // only, never saved
+  const [owner, setOwner] = useState(planOwner?.paneId)
+  const [askedOwner, setAskedOwner] = useState(planOwner)
+  if (planOwner !== askedOwner) {
+    setAskedOwner(planOwner)
+    if (planOwner) {
+      setOwner(planOwner.paneId)
+      setTab('plan')
+    }
   }
 
   const cards = useMemo(() => overviewOrder(agentCards(sessions)), [sessions])
@@ -579,6 +594,8 @@ export function OverviewScreen({
                   onCloseActivity={() => setLogOpen(false)}
                   groups={allGroups}
                   hiddenGroupIds={hiddenGroupIds}
+                  ownerFilter={owner}
+                  onClearOwner={() => setOwner(undefined)}
                 />
               )}
             </div>

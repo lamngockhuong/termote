@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import { currentMachine } from '../utils/api-base'
 import { visibleAsks } from '../utils/jobs'
+import { type Orchestration, orchestratorsByPane } from '../utils/orchestrators'
 import { followOverview } from './use-agent-overview'
 import {
   type Ask,
@@ -20,6 +21,7 @@ import {
   type JobOrderChange,
   type JobState,
   jobCI,
+  type RemoteOwned,
   RequestError,
   revokeGrant,
   updateJob,
@@ -68,6 +70,9 @@ export interface JobsState {
   // The machine open in this page keeps a ledger but runs a Termote from
   // before the asks: Waiting for you asks for an update instead
   asksOutdated: boolean
+  // The machines' jobs the panes here own (none from an older server or a
+  // view-only read). A failed read keeps the last ones.
+  remoteOwned: RemoteOwned[]
 }
 
 const INITIAL: JobsState = {
@@ -86,6 +91,7 @@ const INITIAL: JobsState = {
   asks: [],
   asksReadOnly: false,
   asksOutdated: false,
+  remoteOwned: [],
 }
 
 let state = INITIAL
@@ -97,6 +103,8 @@ let readSeq = 0
 let askSeq = 0
 // When the asks were last read (ms), by either poll
 let askReadAt = 0
+// When the jobs were last read (ms)
+let jobsReadAt = 0
 // The server keeps no asks: they are read far less often
 let asksMissing = false
 let stopFollowing: (() => void) | undefined
@@ -115,6 +123,7 @@ export async function reloadJobs(): Promise<void> {
 
 async function readJobs(): Promise<void> {
   const id = ++readSeq
+  jobsReadAt = Date.now()
   try {
     const list = await fetchJobs()
     if (id !== readSeq) return
@@ -128,6 +137,7 @@ async function readJobs(): Promise<void> {
       jobFields: list.jobFields ?? [],
       finishedKeepMs: list.finishedKeepMs ?? null,
       jobsMax: list.jobsMax ?? null,
+      remoteOwned: list.remoteOwned ?? [],
       clockOffset: Number.isNaN(server) ? 0 : server - Date.now(),
       loaded: true,
       error: false,
@@ -218,11 +228,35 @@ function asksNeedJobs() {
   )
 }
 
+// The readers of the orchestrators (useOrchestrators): the jobs tell which
+// pane owns one, so the asks' poll reads them too, every
+// ORCHESTRATOR_JOBS_POLL, while the overview's does not
+let orchestratorReaders = 0
+export const ORCHESTRATOR_JOBS_POLL = 15_000
+
+function orchestratorsNeedJobs() {
+  return (
+    orchestratorReaders > 0 &&
+    listeners.size === 0 &&
+    // A view-only device is told no owner
+    !state.asksReadOnly &&
+    Date.now() - jobsReadAt >= ORCHESTRATOR_JOBS_POLL - 250
+  )
+}
+
+// A poll is reading: it reads the jobs after the asks if they are due
+let polling = false
+
 async function pollAsks() {
   // A hidden page reads nothing; it reads again once shown
   if (!document.hidden && Date.now() - askReadAt >= askPeriod() - 250) {
-    await reloadAsks()
-    if (asksNeedJobs()) await readJobs()
+    polling = true
+    try {
+      await reloadAsks()
+      if (asksNeedJobs() || orchestratorsNeedJobs()) await readJobs()
+    } finally {
+      polling = false
+    }
   }
   scheduleAsks()
 }
@@ -280,6 +314,35 @@ export function useOpenAsks(hidden: ReadonlySet<string> = NO_IDS): OpenAsks {
       readOnly: asksReadOnly,
     }),
     [asks, asksReadOnly, jobs, hidden],
+  )
+}
+
+const NO_ORCHESTRATORS: ReadonlyMap<string, Orchestration> = new Map()
+
+// The panes that orchestrate now, by pane id (orchestratorsByPane), read
+// with the open asks while a reader is shown, the jobs every
+// ORCHESTRATOR_JOBS_POLL while the overview is closed. None on a view-only
+// device. Those of hidden workspaces (hidden: the groups' ids) are left out.
+export function useOrchestrators(
+  hidden: ReadonlySet<string> = NO_IDS,
+): ReadonlyMap<string, Orchestration> {
+  const s = useSyncExternalStore(subscribeAsks, get)
+  useEffect(() => {
+    orchestratorReaders++
+    // Not reading now, the asks' poll reads the jobs only at its next
+    // period: read them at once, the asks being known (view-only or not)
+    if (!polling && !document.hidden && orchestratorsNeedJobs()) void readJobs()
+    return () => {
+      orchestratorReaders--
+    }
+  }, [])
+  const { jobs, asks, remoteOwned, asksReadOnly } = s
+  return useMemo(
+    () =>
+      asksReadOnly
+        ? NO_ORCHESTRATORS
+        : orchestratorsByPane(jobs, asks, remoteOwned, hidden),
+    [jobs, asks, remoteOwned, asksReadOnly, hidden],
   )
 }
 
@@ -522,6 +585,9 @@ export function resetJobs() {
   readSeq = 0
   askSeq = 0
   askReadAt = 0
+  jobsReadAt = 0
+  orchestratorReaders = 0
+  polling = false
   asksMissing = false
   clearTimeout(askTimer)
   askTimer = undefined

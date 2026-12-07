@@ -1389,6 +1389,57 @@ describe('OverviewScreen, the tabs', () => {
     vi.restoreAllMocks()
   })
 
+  it("opens on the Plan filtered to an orchestrator's jobs, asked again each time", async () => {
+    const owned = (id: string, paneId: string) => ({
+      ...job(id, 'working'),
+      owners: [
+        { role: 'started', status: 'running', paneId, ref: `web/${paneId}` },
+      ],
+    })
+    mockFetchJobs.mockResolvedValue({
+      jobs: [owned('a', 'p-new'), owned('b', 'p-old')],
+      readOnly: false,
+      canGrant: true,
+      serverNow: '',
+    })
+    const { rerender } = renderScreen({ planOwner: { paneId: 'p-new' } })
+    await act(async () => {})
+    expect(planTab()).toHaveAttribute('aria-selected', 'true')
+    const chip = () => screen.queryByTestId('plan-owner-chip')
+    expect(chip()).toHaveTextContent('Orchestrator: web/p-new')
+    expect(screen.getAllByTestId('job-card').map((c) => c.ariaLabel)).toEqual([
+      'job a',
+    ])
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Show every orchestrator' }),
+    )
+    expect(chip()).toBeNull()
+    expect(screen.getAllByTestId('job-card')).toHaveLength(2)
+    // From Agents, another mark clicked: the Plan again, on that pane
+    fireEvent.click(agentsTab())
+    const props = {
+      sessions: SESSIONS,
+      groups: GROUPS,
+      groupNoun: 'workspace',
+      ready: true,
+      pollInterval: 5000,
+      clockOffset: 0,
+      activePaneOnly: false,
+      opensChat: () => false,
+      canAnswer: () => false,
+      readOnly: false,
+      stuckMinutes: 10,
+      onOpen: vi.fn(),
+      onClose: vi.fn(),
+    }
+    rerender(<OverviewScreen {...props} planOwner={{ paneId: 'p-old' }} />)
+    expect(planTab()).toHaveAttribute('aria-selected', 'true')
+    expect(chip()).toHaveTextContent('Orchestrator: web/p-old')
+    // No longer asked for: the filter stays until cleared
+    rerender(<OverviewScreen {...props} />)
+    expect(chip()).toHaveTextContent('Orchestrator: web/p-old')
+  })
+
   it('counts the agents and the open jobs, and what waits for the user', async () => {
     renderScreen()
     await act(async () => {})

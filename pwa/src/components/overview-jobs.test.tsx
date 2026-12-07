@@ -66,6 +66,7 @@ function loaded(over: Partial<JobsState> = {}): JobsState {
     asks: [],
     asksReadOnly: false,
     asksOutdated: false,
+    remoteOwned: [],
     ...over,
   }
 }
@@ -1118,5 +1119,116 @@ describe('OverviewJobs', () => {
       expect(screen.queryByTestId('job-graph')).toBeNull()
       expect(screen.getByText('Every job is finished')).toBeVisible()
     })
+  })
+})
+
+describe('OverviewJobs orchestrator filter', () => {
+  const GROUPS = [
+    { id: 'w1', name: 'acme-api' },
+    { id: 'w2', name: 'web' },
+  ]
+  const FIELDS: JobsState['jobFields'] = ['priority', 'after', 'workspace']
+  const owner = (paneId: string, role: 'started' | 'created' = 'started') => ({
+    role,
+    status: 'running' as const,
+    paneId,
+    ref: `web/${paneId}`,
+  })
+  const OWNED = [
+    job('a', { workspace: 'w1', owners: [owner('%1')] }),
+    job('b', {
+      workspace: 'w2',
+      owners: [owner('%2'), owner('%1', 'created')],
+    }),
+    job('c', { workspace: 'w1', owners: [owner('%2')] }),
+  ]
+  const question = (id: string, paneId: string) => ({
+    id,
+    state: 'open' as const,
+    text: `question ${id}`,
+    created: new Date().toISOString(),
+    updated: id,
+    live: { status: 'running' as const, paneId, ref: `web/${paneId}` },
+  })
+  const SAVED = { filter: 'ws:w1', grouped: false }
+  const waitingIds = () =>
+    within(screen.getByRole('region', { name: 'Waiting on you' }))
+      .getAllByRole('article')
+      .map((a) => a.ariaLabel)
+
+  beforeEach(() => {
+    localStorage.clear()
+    localStorage.setItem('termote-plan-view:', JSON.stringify(SAVED))
+  })
+
+  it("shows one orchestrator's jobs and questions over the saved workspace, until cleared", () => {
+    const onClearOwner = vi.fn()
+    const state = {
+      jobs: OWNED,
+      jobFields: FIELDS,
+      asks: [question('Q1', '%1'), question('Q2', '%2')],
+    }
+    const view = show(state, false, undefined, {
+      groups: GROUPS,
+      ownerFilter: '%1',
+      onClearOwner,
+    })
+    expect(screen.getByTestId('plan-owner-chip')).toHaveTextContent(
+      'Orchestrator: web/%1',
+    )
+    // Both of its jobs, whatever workspace was chosen; no workspace filter
+    expect(titles('To do · 2')).toEqual(['job a', 'job b'])
+    expect(waitingIds()).toEqual(['Q1'])
+    expect(
+      screen.queryByRole('combobox', { name: 'Workspace shown' }),
+    ).toBeNull()
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Show every orchestrator' }),
+    )
+    expect(onClearOwner).toHaveBeenCalledTimes(1)
+    view.rerender(
+      <OverviewJobs
+        readOnly={false}
+        agents={AGENTS}
+        onOpenPane={vi.fn()}
+        groups={GROUPS}
+      />,
+    )
+    // The saved workspace again, which the filter never changed
+    expect(screen.queryByTestId('plan-owner-chip')).toBeNull()
+    expect(titles('To do · 2')).toEqual(['job a', 'job c'])
+    expect(waitingIds()).toEqual(['Q1', 'Q2'])
+    expect(JSON.parse(localStorage.getItem('termote-plan-view:')!)).toEqual(
+      SAVED,
+    )
+  })
+
+  it('names a pane that only asks by its question, beside jobs no pane owns', () => {
+    show(
+      {
+        jobs: [...OWNED, job('d', { workspace: 'w1' })],
+        jobFields: FIELDS,
+        asks: [question('Q3', '%5')],
+      },
+      false,
+      undefined,
+      { groups: GROUPS, ownerFilter: '%5', onClearOwner: vi.fn() },
+    )
+    expect(screen.getByTestId('plan-owner-chip')).toHaveTextContent(
+      'Orchestrator: web/%5',
+    )
+    expect(waitingIds()).toEqual(['Q3'])
+  })
+
+  it('keeps the chip over an empty list once the pane orchestrates nothing', () => {
+    show({ jobs: OWNED, jobFields: FIELDS }, false, undefined, {
+      groups: GROUPS,
+      ownerFilter: '%9',
+      onClearOwner: vi.fn(),
+    })
+    expect(screen.getByTestId('plan-owner-chip')).toHaveTextContent(
+      'Orchestrator: %9',
+    )
+    expect(screen.queryAllByRole('article')).toEqual([])
   })
 })

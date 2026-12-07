@@ -1,9 +1,11 @@
 import { X } from 'lucide-react'
+import { useOrchestrators } from '../hooks/use-jobs'
 import { useT } from '../i18n/i18n-context'
 import type { SessionPane } from '../types/session'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { AgentStatusBadge } from './agent-status-badge'
 import { MetaChips } from './meta-chips'
+import { OrchestratorIcon } from './orchestrator-icon'
 import { FOCUS_RING } from './ui/button'
 
 interface Props {
@@ -14,16 +16,36 @@ interface Props {
   onSelect?: (paneId: string) => void
   // Asks to close a pane; without it no close button is shown.
   onClose?: (paneId: string) => void
+  // Opens the Plan on one orchestrator's jobs; without it no mark is shown
+  onOpenOrchestrator?: (paneId: string) => void
+  // Workspaces hidden on this browser: their jobs and questions do not
+  // make a pane an orchestrator
+  hiddenGroupIds?: ReadonlySet<string>
 }
+
+const NO_IDS: ReadonlySet<string> = new Set()
 
 // Picks which pane of a split tab the terminal streams (Herdr, Zellij) or
 // has the focus (tmux, whose stream shows the whole window). Only rendered
 // for tabs with more than one pane, so closing a pane here never closes the
 // tab.
-// Each close button is a sibling of its pane button, never nested in it.
-export function PaneStrip({ panes, activePaneId, onSelect, onClose }: Props) {
+// Each close button, and an orchestrator's mark, is a sibling of its pane
+// button, never nested in it.
+export function PaneStrip(props: Props) {
+  if (props.panes.length < 2) return null
+  return <Strip {...props} />
+}
+
+function Strip({
+  panes,
+  activePaneId,
+  onSelect,
+  onClose,
+  onOpenOrchestrator,
+  hiddenGroupIds = NO_IDS,
+}: Props) {
   const { t } = useT()
-  if (panes.length < 2) return null
+  const orchestrators = useOrchestrators(hiddenGroupIds)
   // The command under a pane's label, unless it only repeats the label (an
   // agent pane named after what it runs). When one pane shows a command,
   // every button keeps room for it, so the strip does not change height.
@@ -39,6 +61,7 @@ export function PaneStrip({ panes, activePaneId, onSelect, onClose }: Props) {
       {panes.map((pane) => {
         const active = pane.id === activePaneId
         const command = commandOf(pane)
+        const orchestration = onOpenOrchestrator && orchestrators.get(pane.id)
         return (
           <div
             key={pane.id}
@@ -70,6 +93,13 @@ export function PaneStrip({ panes, activePaneId, onSelect, onClose }: Props) {
               </span>
               <MetaChips tokens={pane.meta} />
             </button>
+            {orchestration && (
+              <OrchestratorIcon
+                orchestration={orchestration}
+                onOpen={() => onOpenOrchestrator?.(pane.id)}
+                className={onClose ? 'mr-0.5' : 'mr-1.5'}
+              />
+            )}
             {onClose && (
               <button
                 type="button"

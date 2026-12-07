@@ -1,4 +1,6 @@
-// The demo's plan: jobs an orchestrator handed out, one running in web's
+// The demo's plan: jobs an orchestrator handed out (the dark mode and the
+// search box from acme-api's Claude Code, which orchestrates; the others
+// from a CLI that named no pane), one running in web's
 // Claude Code with a grant to run its tests, one in acme-api's whose last
 // turn ended and is not read yet (high priority), one waiting for the user's
 // review whose pull request's docs check failed, three to do: the release
@@ -6,7 +8,7 @@
 // workspace), which waits on the notes, and a search box for web, ready to
 // start; and one done 28 days ago, close to the server's keep time (the demo
 // removes nothing).
-import type { Job } from '../../hooks/use-mux-api'
+import type { Ask, Job } from '../../hooks/use-mux-api'
 import { ACME_ROOT, DEMO_HOME } from './workspace'
 
 // A job as the demo's server keeps it; live is worked out on each read.
@@ -35,7 +37,7 @@ export function demoJobs(now: number): DemoJob[] {
       prompt:
         'Add a dark theme to the settings page, following the design tokens. Run pnpm test before you stop.',
       state: 'active',
-      createdBy: 'claude',
+      createdBy: 'w1:p1',
       workspace: 'w2',
       agent: agent('w2:p1', 'web:claude', 'w2'),
       worktree: {
@@ -71,7 +73,7 @@ export function demoJobs(now: number): DemoJob[] {
       title: 'Rate limit the login endpoint',
       prompt: 'Add a per-IP rate limit to POST /login, with table tests.',
       state: 'active',
-      createdBy: 'claude',
+      createdBy: 'cli',
       priority: 'high',
       workspace: 'w1',
       agent: agent('w1:p1', 'acme-api:claude', 'w1'),
@@ -91,7 +93,7 @@ export function demoJobs(now: number): DemoJob[] {
       title: 'Update the API docs for v2',
       note: 'Check the examples against a running server.',
       state: 'review',
-      createdBy: 'claude',
+      createdBy: 'cli',
       workspace: 'w1',
       diff: { commits: 3, files: 5, head: '9b8c7d6', at: at(90) },
       // Its pull request, whose docs check failed
@@ -131,7 +133,7 @@ export function demoJobs(now: number): DemoJob[] {
       title: 'Write the v2 release notes',
       prompt: 'Summarise the v2 API changes for the changelog.',
       state: 'todo',
-      createdBy: 'claude',
+      createdBy: 'cli',
       workspace: 'w1',
       after: ['d3e4f5061728394a'],
       events: [{ at: at(60), kind: 'created' }],
@@ -156,7 +158,7 @@ export function demoJobs(now: number): DemoJob[] {
       title: 'Search box for the settings page',
       prompt: 'Add a search field that filters the settings sections.',
       state: 'todo',
-      createdBy: 'claude',
+      createdBy: 'w1:p1',
       workspace: 'w2',
       events: [{ at: at(30), kind: 'created' }],
       created: at(30),
@@ -167,7 +169,7 @@ export function demoJobs(now: number): DemoJob[] {
       // i18n-ignore: demo data, as an agent wrote it
       title: 'Bump the Go toolchain',
       state: 'done',
-      createdBy: 'claude',
+      createdBy: 'cli',
       workspace: 'w1',
       diff: { commits: 1, files: 2, head: '5e4d3c2', at: at(28 * DAY + 30) },
       events: [
@@ -176,6 +178,26 @@ export function demoJobs(now: number): DemoJob[] {
       ],
       created: at(28 * DAY + 60),
       updated: at(28 * DAY),
+    },
+  ]
+}
+
+// The question acme-api's Claude Code, the orchestrator, waits on about the
+// dark mode job (live is worked out on each read)
+export function demoAsks(now: number): Ask[] {
+  const at = new Date(now - 4 * 60_000).toISOString()
+  return [
+    {
+      id: 'Q1',
+      state: 'open',
+      created: at,
+      updated: at,
+      job: 'a0b1c2d3e4f50617',
+      // i18n-ignore: demo data, as an agent wrote it
+      text: 'Ship the dark settings page behind a flag first?',
+      choices: ['Yes, behind a flag', 'No, turn it on for everyone'],
+      createdBy: 'w1:p1',
+      agent: agent('w1:p1', 'acme-api/claude', 'w1'),
     },
   ]
 }

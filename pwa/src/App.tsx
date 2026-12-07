@@ -2131,19 +2131,35 @@ export default function App({
   // Opening and closing go through the address, so each is a history entry.
   // The usage chip opens it on its pane's card.
   const [overviewFocus, setOverviewFocus] = useState<{ paneId: string }>()
+  // An orchestrator's mark opens it on the Plan, filtered to that pane
+  const [overviewPlanOwner, setOverviewPlanOwner] = useState<{
+    paneId: string
+  }>()
   // Closed, it forgets the card: Back to it again opens on the title.
   const [focusWhileOpen, setFocusWhileOpen] = useState(overviewOpen)
   if (focusWhileOpen !== overviewOpen) {
     setFocusWhileOpen(overviewOpen)
-    if (!overviewOpen) setOverviewFocus(undefined)
+    if (!overviewOpen) {
+      setOverviewFocus(undefined)
+      setOverviewPlanOwner(undefined)
+    }
   }
   const showOverview = useCallback(() => {
     if (showOverviewAddress()) overviewComingRef.current = true
   }, [])
   const openOverview = useCallback(() => {
     setOverviewFocus(undefined)
+    setOverviewPlanOwner(undefined)
     showOverview()
   }, [showOverview])
+  const openOverviewPlanFor = useCallback(
+    (paneId: string) => {
+      setOverviewFocus(undefined)
+      setOverviewPlanOwner({ paneId })
+      showOverview()
+    },
+    [showOverview],
+  )
   const openOverviewOn = useCallback(
     (paneId: string) => {
       setOverviewFocus({ paneId })
@@ -2710,6 +2726,7 @@ export default function App({
             layout={compactSidebar ? 'compact' : 'detailed'}
             onSelectGroup={selectGroup}
             onOpenAgent={openAgentFromSidebar}
+            onOpenOrchestrator={openOverviewPlanFor}
             activePaneId={activeSession.paneId}
             clockOffset={clockOffset}
             footer={
@@ -3005,6 +3022,8 @@ export default function App({
                   mux.caps.clientSideSelect || !readOnly ? pickPane : undefined
                 }
                 onClose={readOnly ? undefined : setPendingPaneId}
+                onOpenOrchestrator={openOverviewPlanFor}
+                hiddenGroupIds={shownIds}
               />
             )}
           {/* The views and side panel, with the right bar beside them (not
@@ -3263,6 +3282,7 @@ export default function App({
                       !readOnly && chatOffered ? startFromOverview : undefined
                     }
                     focusPane={overviewFocus}
+                    planOwner={overviewPlanOwner}
                     notify={notify}
                   />
                 </div>

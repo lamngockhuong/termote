@@ -13,7 +13,7 @@ import type {
 import { ACME_TRANSCRIPT, WEB_TRANSCRIPT } from './fixtures/agent'
 import { HEAD_FILES } from './fixtures/changes'
 import { FILES } from './fixtures/files'
-import { type DemoJob, demoJobs } from './fixtures/jobs'
+import { type DemoJob, demoAsks, demoJobs } from './fixtures/jobs'
 import { ACME_ROOT, DEMO_HOME, demoGroups } from './fixtures/workspace'
 
 // Everything the demo's server holds, in memory: a reload starts again from
@@ -120,7 +120,7 @@ export function createState(now: () => number = Date.now): DemoState {
       },
     ],
     jobs: demoJobs(t),
-    asks: [],
+    asks: demoAsks(t),
     runs: new Map(),
     recentGroups: [],
     activity: [],

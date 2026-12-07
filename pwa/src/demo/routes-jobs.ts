@@ -1,10 +1,12 @@
 import type {
+  Ask,
   Job,
   JobCI,
   JobCISummary,
   JobGrant,
   JobIssue,
   JobLive,
+  JobOwner,
   JobPR,
   JobPriority,
 } from '../hooks/use-mux-api'
@@ -52,6 +54,33 @@ function liveOf(state: DemoState, j: DemoJob): JobLive {
   live.status = status === 'working' || status === 'blocked' ? status : 'idle'
   if (live.status === 'idle' && j.unread) live.unread = true
   return live
+}
+
+// The panes that started and made the job, as server/job_owner.go finds
+// them: the demo's panes are keyed by their id
+function ownersOf(state: DemoState, j: DemoJob): JobOwner[] {
+  const keys: [JobOwner['role'], string | undefined][] = [
+    ['started', j.startedBy],
+    ['created', j.createdBy === j.startedBy ? undefined : j.createdBy],
+  ]
+  return keys
+    .filter(
+      (k): k is [JobOwner['role'], string] =>
+        !!k[1] &&
+        !['pwa', 'machine', 'cli'].includes(k[1]) &&
+        !k[1].startsWith('origin:'),
+    )
+    .map(([role, key]) => {
+      const ref = findPane(state, key)
+      return ref?.pane.agent
+        ? {
+            role,
+            status: 'running',
+            paneId: key,
+            ref: `${ref.group.name}/${ref.tab.name}`,
+          }
+        : { role, status: 'gone' }
+    })
 }
 
 // What a card shows of the pull requests, as server/job_pr.go's ciSummary
@@ -129,6 +158,7 @@ function view(state: DemoState, j: DemoJob): Job {
     waitsOnFailed: waitsOnFailed.length ? waitsOnFailed : undefined,
     ready: (j.state === 'todo' && waitsOn.length === 0) || undefined,
     live: liveOf(state, j),
+    owners: ownersOf(state, j),
     ciSummary: ciSummary(j.ci),
     ciChecked: j.ci ? iso(state, -40_000) : undefined,
   }
@@ -167,6 +197,8 @@ const list: Handler = (req) => {
     // As a real server says; the demo removes nothing
     finishedKeepSeconds: 30 * 24 * 60 * 60,
     jobsMax: 200,
+    // The demo reaches no machine
+    remoteOwned: [],
   })
 }
 
@@ -607,12 +639,31 @@ function sendReview(req: DemoRequest, j: DemoJob) {
 // demo has no orchestrator to type it to, so it is only recorded.
 const listAsks: Handler = (req) =>
   json({
-    asks:
-      req.query.get('state') === 'open'
-        ? req.state.asks.filter((a) => a.state === 'open')
-        : req.state.asks,
+    asks: (req.query.get('state') === 'open'
+      ? req.state.asks.filter((a) => a.state === 'open')
+      : req.state.asks
+    ).map((a) => withLive(req.state, a)),
     readOnly: false,
   })
+
+// An ask with its job's title, and for an open one whether its
+// orchestrator still runs in its pane
+function withLive(state: DemoState, q: Ask): Ask {
+  const jobTitle = state.jobs.find((j) => j.id === q.job)?.title
+  const a = jobTitle ? { ...q, jobTitle } : q
+  if (a.state !== 'open' || !a.agent) return a
+  const ref = findPane(state, a.agent.paneId)
+  return {
+    ...a,
+    live: ref?.pane.agent
+      ? {
+          status: 'running',
+          paneId: a.agent.paneId,
+          ref: `${ref.group.name}/${ref.tab.name}`,
+        }
+      : { status: 'gone', paneId: a.agent.paneId, ref: a.agent.ref },
+  }
+}
 
 const answerAsk: Handler = (req) => {
   const q = req.state.asks.find((a) => a.id === req.params.id)

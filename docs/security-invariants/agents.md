@@ -970,7 +970,15 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   (the worst pull request's colour, the count and the numbers, never a check name, link, repo or
   error), and nothing of it where the branch is hidden; see Job pull requests. Every role also gets
   `finishedKeepSeconds` and `jobsMax`, the two server constants above and no job's data, except over a
-  newer-format ledger, which is never written and so never pruned (`TestJobListKeepAndMax`). A job's worktree is its branch and folder
+  newer-format ledger, which is never written and so never pruned (`TestJobListKeepAndMax`). A full
+  client also gets each job's `owners` (`server/job_owner.go`: the panes here whose activity key is
+  `startedBy`, then `createdBy` when it differs, at most 2, a key `pwa`, `machine`, `cli` or `origin:`
+  skipped; `running` with the pane's id and ref when that pane runs an agent in the tracker's last
+  snapshot, else `gone` with no pane) and a top-level `remoteOwned` (Remote jobs index in machines.md),
+  both read from the snapshot after the store call returns; a view-only client gets neither
+  (`TestJobListOwnersViewOnly`). The ledger keeps only the owner's key, never its agent's pid or start
+  time, so after a tmux restart reuses `%N` an owner reads as whichever agent runs there, as an ask's
+  `createdBy` would without its agent record; the PWA only marks that pane, it grants nothing. A job's worktree is its branch and folder
   (a view-only client's `branch`) only while its agent's pane is in it (`dirInTree`, through
   symlinks, names compared as `underDir` does: without case on macOS and Windows) or the agent has
   no pane; otherwise `live.outsideWorktree` (full clients only) is set

@@ -67,6 +67,18 @@ export default {
   'shell.tabGroups.add': 'New tab group',
   // The pane strip (components/pane-strip.tsx)
   'shell.panes.close': 'Close pane {name}',
+  // The mark beside the status of an agent that orchestrates others: owns
+  // a job not finished or a question waiting (components/orchestrator-icon.tsx)
+  'shell.orchestrator.label': 'Orchestrator',
+  'shell.orchestrator.jobs_one': '{count} job',
+  'shell.orchestrator.jobs_other': '{count} jobs',
+  'shell.orchestrator.asks_one': '{count} question waiting',
+  'shell.orchestrator.asks_other': '{count} questions waiting',
+  // Jobs it made or started on machines: this server cannot tell whether
+  // they are finished
+  'shell.orchestrator.remote_one': '{count} job on other machines',
+  'shell.orchestrator.remote_other': '{count} jobs on other machines',
+  'shell.orchestrator.open': 'Show its jobs in the Plan',
   // The layout view (components/terminal-stack.tsx): one pane of it
   'shell.layout.pane': 'Pane {name}',
   'shell.layout.overLimit':

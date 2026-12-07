@@ -51,6 +51,11 @@ export default {
   'shell.tabGroups.none': 'Không nhóm',
   'shell.tabGroups.add': 'Nhóm tab mới',
   'shell.panes.close': 'Đóng pane {name}',
+  'shell.orchestrator.label': 'Orchestrator',
+  'shell.orchestrator.jobs_other': '{count} việc',
+  'shell.orchestrator.asks_other': '{count} câu hỏi đang chờ',
+  'shell.orchestrator.remote_other': '{count} việc trên máy khác',
+  'shell.orchestrator.open': 'Xem việc của orchestrator này trong Kế hoạch',
   'shell.layout.pane': 'Pane {name}',
   'shell.layout.overLimit':
     'Tab này có hơn {max} pane nên chỉ hiện được từng pane một. Đóng bớt cho còn tối đa {max} pane để xem chúng cạnh nhau.',

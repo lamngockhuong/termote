@@ -9,6 +9,7 @@ import {
   issueLink,
   issueRef,
   issueShort,
+  jobAssignedBy,
   jobDependents,
   jobExpiry,
   jobFinished,
@@ -506,5 +507,67 @@ describe('job issues', () => {
         }),
       ),
     ).toEqual({ closing: [], missing: false })
+  })
+})
+
+describe('jobAssignedBy', () => {
+  const base: Job = {
+    id: 'a',
+    title: 'a',
+    state: 'todo',
+    updated: 'u',
+    live: {},
+  }
+  it('names the first owner, gone once its agent no longer runs', () => {
+    expect(
+      jobAssignedBy({
+        ...base,
+        owners: [
+          {
+            role: 'started',
+            status: 'running',
+            paneId: '%2',
+            ref: 'app/\u202eb',
+          },
+          { role: 'created', status: 'running', paneId: '%1', ref: 'app/a' },
+        ],
+      }),
+    ).toEqual({ kind: 'pane', ref: visibleUnsafe('app/\u202eb') })
+    expect(
+      jobAssignedBy({
+        ...base,
+        owners: [{ role: 'started', status: 'running', paneId: '%2' }],
+      }),
+    ).toEqual({ kind: 'pane', ref: '%2' })
+    expect(
+      jobAssignedBy({
+        ...base,
+        owners: [{ role: 'started', status: 'running' }],
+      }),
+    ).toEqual({ kind: 'pane', ref: '' })
+    expect(
+      jobAssignedBy({
+        ...base,
+        owners: [{ role: 'created', status: 'gone' }],
+      }),
+    ).toEqual({ kind: 'gone' })
+  })
+
+  it("says another Termote's orchestrator for an origin key", () => {
+    expect(
+      jobAssignedBy({ ...base, createdBy: 'origin:0123456789abcdef' }),
+    ).toEqual({ kind: 'origin' })
+    expect(
+      jobAssignedBy({
+        ...base,
+        createdBy: 'pwa',
+        startedBy: 'origin:0123456789abcdef',
+      }),
+    ).toEqual({ kind: 'origin' })
+  })
+
+  it('is nothing for a job of the user, a CLI or a machine, or a view-only read', () => {
+    for (const createdBy of ['pwa', 'cli', 'machine', undefined])
+      expect(jobAssignedBy({ ...base, createdBy, owners: [] })).toBeUndefined()
   })
 })

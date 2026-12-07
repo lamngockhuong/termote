@@ -84,6 +84,9 @@ type jobView struct {
 	// IssueLine: the sentence an agent started for the job gets first
 	// (issueLine), derived from Issue, never kept.
 	IssueLine string `json:"issueLine,omitempty"`
+	// Owners: the panes here that started and made the job (job_owner.go),
+	// resolved from the snapshot; a view-only client never reads them.
+	Owners []jobOwner `json:"owners,omitempty"`
 }
 
 // jobBrief is a job as a view-only client sees it: never the prompt, the
@@ -1002,6 +1005,7 @@ func (a *agentAPI) listJobs(w http.ResponseWriter, r *http.Request) {
 		}
 		v := a.jobViewOf(list, j, live)
 		v.WorkspaceNow = now[j.ID]
+		v.Owners = ownersIn(snap, j)
 		full = append(full, v)
 	}
 	serverNow := time.Now().UTC().Format(activityTimeFormat)
@@ -1016,7 +1020,7 @@ func (a *agentAPI) listJobs(w http.ResponseWriter, r *http.Request) {
 			full = []jobView{}
 		}
 		out = map[string]any{"jobs": full, "readOnly": readOnly, "serverNow": serverNow, "canGrant": canGrant(r),
-			"ciAvailable": ciOn, "jobFields": jobFields}
+			"ciAvailable": ciOn, "jobFields": jobFields, "remoteOwned": a.remoteOwnedIn(snap, a.jobs.remoteJobs())}
 	}
 	// How long a finished job is kept and how many jobs fit: server
 	// constants, no job's data, so a view-only client gets them too. A ledger
@@ -1034,6 +1038,7 @@ func (a *agentAPI) viewJob(j job) jobView {
 	list, _ := a.jobs.jobs()
 	v := a.jobViewOf(list, j, a.jobLiveIn(snap, j))
 	v.WorkspaceNow = workspaceNow(snap, a.groupRepos(snap, false), j)
+	v.Owners = ownersIn(snap, j)
 	return v
 }
 
