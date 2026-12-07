@@ -3977,7 +3977,13 @@ export interface Job {
   branch?: string
   prompt?: string
   note?: string
+  // Who made the job and who started it last: a pane's activity key, pwa,
+  // machine, cli or another Termote's origin:<instance id> (full clients)
   createdBy?: string
+  startedBy?: string
+  // The panes here that started (first) and made it, as the server found
+  // them now (full clients; none from an older server)
+  owners?: JobOwner[]
   // The workspace (group id) the job belongs to; workspaceNow: the one it
   // is in now when the server found it again under another id
   workspace?: string
@@ -4020,6 +4026,24 @@ export interface Job {
   setup?: SetupRunRef
 }
 
+// A pane that started or made a job: running while that pane runs an
+// agent, else gone (no pane)
+export interface JobOwner {
+  role: 'started' | 'created'
+  status: 'running' | 'gone'
+  paneId?: string
+  ref?: string
+}
+
+// A job on a machine that a pane here made or started, from this server's
+// index; the server asks the machine nothing, so the job may be finished
+export interface RemoteOwned {
+  machine: string
+  machineLabel: string
+  job: string
+  owner: JobOwner
+}
+
 export interface JobEnvConfirm {
   files: string[]
   // Absent from a server before the tabs' confirm
@@ -4054,6 +4078,9 @@ export interface JobList {
   // wrote, which is never pruned here
   finishedKeepMs: number | null
   jobsMax: number | null
+  // The machines' jobs the panes here own (full clients; none from an
+  // older server or a view-only read)
+  remoteOwned: RemoteOwned[]
 }
 
 // A count the server sent, when it is one: finite and above zero
@@ -4076,10 +4103,51 @@ function isJob(v: unknown): v is Job {
   )
 }
 
+// The owner the server sent, when it is one; through Machines the list is
+// the machine's JSON, so anything else is dropped
+function jobOwner(v: unknown): JobOwner | null {
+  if (typeof v !== 'object' || v === null) return null
+  const o = v as Record<string, unknown>
+  if (o.role !== 'started' && o.role !== 'created') return null
+  if (o.status !== 'running' && o.status !== 'gone') return null
+  const owner: JobOwner = { role: o.role, status: o.status }
+  if (typeof o.paneId === 'string' && o.paneId) owner.paneId = o.paneId
+  if (typeof o.ref === 'string' && o.ref) owner.ref = o.ref
+  return owner
+}
+
+// j with only the owners that are ones
+function withOwners(j: Job): Job {
+  if (j.owners === undefined) return j
+  const owners = Array.isArray(j.owners)
+    ? j.owners.map(jobOwner).filter((o): o is JobOwner => o !== null)
+    : []
+  return { ...j, owners }
+}
+
+function remoteOwnedRow(v: unknown): RemoteOwned | null {
+  if (typeof v !== 'object' || v === null) return null
+  const r = v as Record<string, unknown>
+  const owner = jobOwner(r.owner)
+  if (
+    !owner ||
+    typeof r.machine !== 'string' ||
+    typeof r.job !== 'string' ||
+    !JOB_ID.test(r.job)
+  )
+    return null
+  return {
+    machine: r.machine,
+    machineLabel: typeof r.machineLabel === 'string' ? r.machineLabel : '',
+    job: r.job,
+    owner,
+  }
+}
+
 // The job a reply carries; throws when it is not one
 function replyJob(v: unknown): Job {
   if (!isJob(v)) throw new Error('job reply without a valid job')
-  return v
+  return withOwners(v)
 }
 
 async function jobRequest(
@@ -4099,7 +4167,9 @@ export async function fetchJobs(): Promise<JobList> {
   if (!res.ok) throw await requestError(res, true)
   const body = await res.json()
   return {
-    jobs: Array.isArray(body.jobs) ? body.jobs.filter(isJob) : [],
+    jobs: Array.isArray(body.jobs)
+      ? body.jobs.filter(isJob).map(withOwners)
+      : [],
     readOnly: body.readOnly === true,
     serverNow: typeof body.serverNow === 'string' ? body.serverNow : '',
     canGrant: body.canGrant === true,
@@ -4115,6 +4185,11 @@ export async function fetchJobs(): Promise<JobList> {
         ? null
         : body.finishedKeepSeconds * 1000,
     jobsMax: positive(body.jobsMax),
+    remoteOwned: Array.isArray(body.remoteOwned)
+      ? body.remoteOwned
+          .map(remoteOwnedRow)
+          .filter((r: RemoteOwned | null): r is RemoteOwned => r !== null)
+      : [],
   }
 }
 

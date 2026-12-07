@@ -71,6 +71,7 @@ describe('job requests', () => {
       jobFields: ['priority', 'after', 'workspace'],
       finishedKeepMs: 2592000000,
       jobsMax: 200,
+      remoteOwned: [],
     })
     expect(sent[0]).toEqual({ url: '/api/mux/jobs?all=1', method: 'GET' })
   })
@@ -86,7 +87,64 @@ describe('job requests', () => {
       finishedKeepMs: null,
       jobsMax: null,
       jobFields: [],
+      remoteOwned: [],
     })
+  })
+
+  it('keeps only the owners and machine rows that are ones', async () => {
+    const running = {
+      role: 'started',
+      status: 'running',
+      paneId: '%1',
+      ref: 'app/claude',
+    }
+    mockFetch({
+      jobs: [
+        {
+          ...JOB,
+          owners: [
+            running,
+            { role: 'created', status: 'gone', paneId: '', ref: 7 },
+            { role: 'boss', status: 'running' },
+            { role: 'created', status: 'alive' },
+            null,
+          ],
+        },
+        { ...JOB, id: '1123456789abcdef', owners: 'x' },
+      ],
+      remoteOwned: [
+        {
+          machine: 'fedcba9876543210',
+          machineLabel: 'Pi',
+          job: '2123456789abcdef',
+          owner: running,
+        },
+        { machine: 'm', job: '../x', owner: running },
+        { machine: 'm', job: '3123456789abcdef', owner: { role: 'x' } },
+        { machine: 'm', job: '4123456789abcdef', owner: running },
+        null,
+      ],
+    })
+    const list = await fetchJobs()
+    expect(list.jobs[0].owners).toEqual([
+      running,
+      { role: 'created', status: 'gone' },
+    ])
+    expect(list.jobs[1].owners).toEqual([])
+    expect(list.remoteOwned).toEqual([
+      {
+        machine: 'fedcba9876543210',
+        machineLabel: 'Pi',
+        job: '2123456789abcdef',
+        owner: running,
+      },
+      {
+        machine: 'm',
+        machineLabel: '',
+        job: '4123456789abcdef',
+        owner: running,
+      },
+    ])
   })
 
   it('leaves out a job whose id is not one the server makes', async () => {

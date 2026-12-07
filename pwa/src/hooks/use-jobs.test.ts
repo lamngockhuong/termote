@@ -69,6 +69,7 @@ import {
   useCurrentJob,
   useJobs,
   useOpenAsks,
+  useOrchestrators,
 } from './use-jobs'
 import { RequestError } from './use-mux-api'
 
@@ -826,5 +827,110 @@ describe('useOpenAsks', () => {
     await flush()
     renderHook(() => useJobs())
     expect(api.follow).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('useOrchestrators', () => {
+  let hidden = false
+  beforeEach(() => {
+    vi.useFakeTimers()
+    resetJobs()
+    for (const fn of Object.values(api)) fn.mockReset()
+    hidden = false
+    vi.spyOn(document, 'hidden', 'get').mockImplementation(() => hidden)
+  })
+  afterEach(() => {
+    resetJobs()
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  const flush = () => act(() => vi.advanceTimersByTimeAsync(0))
+  const owner = (paneId: string) => ({
+    role: 'started' as const,
+    status: 'running' as const,
+    paneId,
+  })
+
+  it('maps the panes that own a job or an open ask, the jobs read every 15 s', async () => {
+    api.fetchAsks.mockResolvedValue(
+      asks([ask('Q1', { live: { status: 'running', paneId: '%2' } })]),
+    )
+    api.fetchJobs.mockResolvedValue(
+      list([job('a', { owners: [owner('%1')] })], {
+        remoteOwned: [
+          {
+            machine: 'm',
+            machineLabel: 'Pi',
+            job: '0123456789abcdef',
+            owner: owner('%1'),
+          },
+        ],
+      }),
+    )
+    const { result, unmount } = renderHook(() => useOrchestrators())
+    await flush()
+    expect(api.fetchJobs).toHaveBeenCalledTimes(1)
+    expect(result.current.get('%1')).toEqual({
+      jobs: ['a'],
+      asks: [],
+      remote: 1,
+    })
+    expect(result.current.get('%2')).toEqual({
+      jobs: [],
+      asks: ['Q1'],
+      remote: 0,
+    })
+    // The asks every 5 s, the jobs every third of those
+    await act(() => vi.advanceTimersByTimeAsync(10_000))
+    expect(api.fetchAsks).toHaveBeenCalledTimes(3)
+    expect(api.fetchJobs).toHaveBeenCalledTimes(1)
+    await act(() => vi.advanceTimersByTimeAsync(5000))
+    expect(api.fetchJobs).toHaveBeenCalledTimes(2)
+    unmount()
+    // No reader left: no read
+    renderHook(() => useOpenAsks())
+    await act(() => vi.advanceTimersByTimeAsync(30_000))
+    expect(api.fetchJobs).toHaveBeenCalledTimes(2)
+  })
+
+  it('reads the jobs at once for a reader that comes after the asks poll began', async () => {
+    api.fetchAsks.mockResolvedValue(asks([]))
+    api.fetchJobs.mockResolvedValue(list([]))
+    renderHook(() => useOpenAsks())
+    await flush()
+    expect(api.fetchJobs).not.toHaveBeenCalled()
+    renderHook(() => useOrchestrators())
+    await flush()
+    expect(api.fetchJobs).toHaveBeenCalledTimes(1)
+  })
+
+  it('reads no extra jobs while the overview polls, nor while hidden', async () => {
+    api.fetchAsks.mockResolvedValue(asks([]))
+    api.fetchJobs.mockResolvedValue(list([]))
+    renderHook(() => useJobs())
+    renderHook(() => useOrchestrators())
+    await flush()
+    await act(() => vi.advanceTimersByTimeAsync(30_000))
+    expect(api.fetchJobs).not.toHaveBeenCalled()
+
+    resetJobs()
+    api.fetchJobs.mockClear()
+    hidden = true
+    renderHook(() => useOrchestrators())
+    await act(() => vi.advanceTimersByTimeAsync(30_000))
+    expect(api.fetchJobs).not.toHaveBeenCalled()
+  })
+
+  it('is empty on a view-only device, which reads no jobs for it', async () => {
+    api.fetchAsks.mockResolvedValue(
+      asks([ask('Q1', { live: { status: 'running', paneId: '%2' } })], true),
+    )
+    api.fetchJobs.mockResolvedValue(list([]))
+    const { result } = renderHook(() => useOrchestrators())
+    await flush()
+    await act(() => vi.advanceTimersByTimeAsync(30_000))
+    expect(result.current.size).toBe(0)
+    expect(api.fetchJobs).not.toHaveBeenCalled()
   })
 })
