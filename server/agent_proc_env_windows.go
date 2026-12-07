@@ -101,3 +101,7 @@ func procConfigDir(pid int, env, dflt string) (string, bool) {
 	}
 	return filepath.Join(home, dflt), true
 }
+
+// procEnvVar is name's value in pid's environment, "" when unset or
+// unreadable.
+func procEnvVar(pid int, name string) string { return procEnvValue(pid, name) }

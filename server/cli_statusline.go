@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net"
 	"net/http"
 	"os"
@@ -24,9 +25,10 @@ import (
 //   - runs the status line the user had (from the manifest, for this
 //     process's CLAUDE_CONFIG_DIR, else ~/.claude) right away, with the same
 //     stdin, printing its stdout and exiting with its status;
-//   - meanwhile sends the rate limits of stdin to the server over the local
-//     socket, giving it statuslineReportWait from the start, and exits at
-//     most that long after the user's command ended.
+//   - meanwhile sends the rate limits of stdin, and the session's context
+//     share (agent_claude_compact.go), to the server over the local socket,
+//     giving it statuslineReportWait from the start, and exits at most that
+//     long after the user's command ended.
 //
 // The send never loads the config (that decrypts the password) and never
 // falls back to TCP. The user's command runs with TERMOTE_STATUSLINE=1; a
@@ -122,20 +124,47 @@ func statuslineShell(goos string, getenv func(string) string, lookPath func(stri
 	return "cmd.exe", []string{"/d", "/s", "/c"}
 }
 
-// sendStatuslineReport posts the rate limits of a status line JSON to the
-// server's local socket, within ctx.
-func (c *cli) sendStatuslineReport(ctx context.Context, dir string, stdin []byte) {
+// statuslineReportOf is the report of a status line JSON: its rate limits
+// and its session's context share; false when it has neither.
+func statuslineReportOf(dir string, stdin []byte, now time.Time) (planReportInput, bool) {
 	var in struct {
-		RateLimits *claudeUsageJSON `json:"rate_limits"`
+		SessionID     string           `json:"session_id"`
+		RateLimits    *claudeUsageJSON `json:"rate_limits"`
+		ContextWindow *struct {
+			TotalInputTokens  *float64 `json:"total_input_tokens"`
+			ContextWindowSize *float64 `json:"context_window_size"`
+			UsedPercentage    *float64 `json:"used_percentage"`
+		} `json:"context_window"`
 	}
-	if json.Unmarshal(stdin, &in) != nil || in.RateLimits == nil {
+	if json.Unmarshal(stdin, &in) != nil {
+		return planReportInput{}, false
+	}
+	report := planReportInput{Dir: dir}
+	if in.RateLimits != nil {
+		report.Windows = claudeWindowsOf(*in.RateLimits, now)
+	}
+	// A number out of range leaves the context out, never the limits.
+	if cw := in.ContextWindow; cw != nil && cw.TotalInputTokens != nil && cw.ContextWindowSize != nil && cw.UsedPercentage != nil {
+		tokens, size, pct := *cw.TotalInputTokens, *cw.ContextWindowSize, *cw.UsedPercentage
+		limit := float64(claudeTokensMax)
+		if tokens >= 0 && tokens <= limit && size > 0 && size <= limit && pct >= 0 && pct <= 100 {
+			c := &statuslineContext{Session: in.SessionID, Tokens: int64(tokens), Percent: int64(math.Round(pct)), Size: int64(size)}
+			if c.valid() {
+				report.Context = c
+			}
+		}
+	}
+	return report, len(report.Windows) > 0 || report.Context != nil
+}
+
+// sendStatuslineReport posts the rate limits and the context share of a
+// status line JSON to the server's local socket, within ctx.
+func (c *cli) sendStatuslineReport(ctx context.Context, dir string, stdin []byte) {
+	report, ok := statuslineReportOf(dir, stdin, time.Now())
+	if !ok {
 		return
 	}
-	windows := claudeWindowsOf(*in.RateLimits, time.Now())
-	if len(windows) == 0 {
-		return
-	}
-	body, err := json.Marshal(planReportInput{Dir: dir, Windows: windows})
+	body, err := json.Marshal(report)
 	if err != nil {
 		return
 	}

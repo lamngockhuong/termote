@@ -107,6 +107,16 @@ func procArgs(pid int) []string {
 	return args
 }
 
+// procEnvVar is name's value in pid's environment, "" when unset or
+// unreadable.
+func procEnvVar(pid int, name string) string {
+	get, ok := procEnv(pid)
+	if !ok {
+		return ""
+	}
+	return get(name)
+}
+
 // procCodexHome reads CODEX_HOME, else HOME, from the process's environment.
 func procCodexHome(pid int) (string, bool) {
 	get, ok := procEnv(pid)

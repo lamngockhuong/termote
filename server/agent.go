@@ -59,6 +59,10 @@ type AgentSession struct {
 	// 0 when unknown (no --model, or no process to read: Herdr). The
 	// overview prefers the model its transcript names (claudeModels).
 	ClaudeWindow int64
+	// ClaudeCompactEnv: CLAUDE_CODE_AUTO_COMPACT_WINDOW of the Claude Code
+	// process's environment ("" when unset or no process to read), which
+	// sets the window it compacts at (agent_claude_compact.go).
+	ClaudeCompactEnv string
 	// Codex: CODEX_HOME of the Codex process holding the rollout, the
 	// resolved rollout path it holds open for writing, and the rollout's
 	// rolloutIdentity when the process was found.
@@ -142,6 +146,9 @@ type TranscriptEntry struct {
 type entryUsage struct {
 	contextTokens int64
 	model         string
+	// cwd: the working directory a Claude Code row names, where its
+	// project settings are (agent_claude_compact.go)
+	cwd string
 	// provider: an OpenCode model's provider, which its window is read by
 	provider  string
 	window    int64
@@ -483,6 +490,9 @@ type agentAPI struct {
 	// claudeModels: the model each Claude transcript last names, for the
 	// overview's context window.
 	claudeModels *claudeModels
+	// claudeCompact: the windows Claude sessions' status lines reported
+	// they compact at (agent_claude_compact.go)
+	claudeCompact *claudeCompactReports
 	// devices: devices can be paired (the snapshot's caps.devices); set by
 	// buildServer.
 	devices bool
@@ -576,6 +586,7 @@ func newAgentAPI(m Mux) *agentAPI {
 		subagentState:  newSubagentStore(time.Now),
 		subagentWrites: newTTLCache[time.Time](subagentsTTL),
 		claudeModels:   newClaudeModels(),
+		claudeCompact:  newClaudeCompactReports(),
 	}
 	a.follower = newActivityFollower(a.activity, m)
 	return a

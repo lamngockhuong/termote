@@ -340,6 +340,26 @@ func (a *agentAPI) handlePlanLimitsStatusline(w http.ResponseWriter, r *http.Req
 type planReportInput struct {
 	Dir     string        `json:"dir"`
 	Windows []usageWindow `json:"windows"`
+	// Context: the share of its window a session's context fills, as the
+	// status line has it (agent_claude_compact.go); absent from a hook
+	// older than it.
+	Context *statuslineContext `json:"context,omitempty"`
+}
+
+// statuslineContext is a Claude session's context as its status line
+// reports it: the prompt's tokens, the share of the window it compacts at
+// in whole percent, and the model's window.
+type statuslineContext struct {
+	Session string `json:"session"`
+	Tokens  int64  `json:"tokens"`
+	Percent int64  `json:"percent"`
+	Size    int64  `json:"size"`
+}
+
+// valid: a session id, counts within claudeTokensMax and a percent.
+func (c *statuslineContext) valid() bool {
+	return isSessionID(c.Session) && c.Tokens >= 0 && c.Tokens <= claudeTokensMax &&
+		c.Size > 0 && c.Size <= claudeTokensMax && c.Percent >= 0 && c.Percent <= 100
 }
 
 func (a *agentAPI) handlePlanLimitsReport(w http.ResponseWriter, r *http.Request) {
@@ -355,13 +375,19 @@ func (a *agentAPI) handlePlanLimitsReport(w http.ResponseWriter, r *http.Request
 		return
 	}
 	windows, ok := validReportWindows(in.Windows)
-	if !ok || !filepath.IsAbs(in.Dir) {
+	if !ok || !filepath.IsAbs(in.Dir) || in.Context != nil && !in.Context.valid() {
 		jsonError(w, "invalid report", http.StatusBadRequest)
 		return
 	}
 	// A directory the wrapper was not installed in is ignored: no account
-	// comes from this route alone.
-	a.planLimits.report(in.Dir, windows)
+	// comes from this route alone. A report of the context alone (an API
+	// key login has no rate limits) changes no account.
+	if len(windows) > 0 {
+		a.planLimits.report(in.Dir, windows)
+	}
+	if c := in.Context; c != nil {
+		a.claudeCompact.report(c.Session, c.Tokens, c.Percent, c.Size)
+	}
 	w.WriteHeader(http.StatusNoContent)
 }
 

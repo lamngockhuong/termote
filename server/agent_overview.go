@@ -423,6 +423,7 @@ func (a *agentAPI) summarizePane(paneID string) (transcriptSummary, error) {
 	case "claude":
 		sum.claudeDir = s.ClaudeDir
 		a.planLimits.seen("claude", s.ClaudeDir)
+		a.applyClaudeCompact(s, sum.usage, sum.cwd)
 	}
 	// An agent waiting on its subagents writes nothing itself: when one of
 	// them wrote later, that is the agent's last activity.
@@ -476,6 +477,8 @@ type transcriptSummary struct {
 	codexHome string
 	// claudeDir: a Claude Code session's config dir
 	claudeDir string
+	// cwd: the working directory the usage's Claude row names
+	cwd string
 }
 
 // summarizeTranscript reads, from the newest entry back: the time of the
@@ -500,7 +503,7 @@ func summarizeTranscript(entries []TranscriptEntry, s AgentSession) transcriptSu
 		if u := e.usage; u != nil {
 			if sum.usage == nil && !u.noContext {
 				sum.usage = &overviewUsage{ContextTokens: u.contextTokens, Model: u.model}
-				sum.provider = u.provider
+				sum.provider, sum.cwd = u.provider, u.cwd
 				window, pct, exact := contextShare(s.Agent, u.contextTokens, u.model, s.ClaudeWindow, u.window)
 				if window > 0 {
 					sum.usage.ContextWindow, sum.usage.ContextPercent, sum.usage.Exact = window, &pct, exact
