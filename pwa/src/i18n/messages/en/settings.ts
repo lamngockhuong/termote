@@ -10,6 +10,26 @@ export default {
   'settings.groups': 'Settings groups',
   // A phone's back button from a group to the list
   'settings.back': 'Back to Settings',
+  // The search box at the top of Settings (components/settings-search.tsx)
+  'settings.search': 'Search settings',
+  'settings.searchEmpty': 'No settings match',
+  // The button over a group's results that opens it
+  'settings.searchOpenGroup': 'Open {group}',
+  // Other words a row is looked for by, beside its title and hint: never
+  // shown, only searched (in English too when the app is not)
+  'settings.keywords.style': 'look, theme',
+  'settings.keywords.accent': 'colour, color, highlight',
+  'settings.keywords.theme': 'dark mode, light mode, night',
+  'settings.keywords.language': 'locale, translation, Vietnamese, English',
+  'settings.keywords.font': 'typeface, Nerd Font',
+  'settings.keywords.fontSize': 'text size, zoom',
+  'settings.keywords.copyOnSelect': 'clipboard, highlight',
+  'settings.keywords.gpuRenderer': 'WebGL, hardware acceleration, performance',
+  'settings.keywords.notify': 'alerts, push notifications',
+  'settings.keywords.poll': 'refresh, interval, sync',
+  'settings.keywords.excluded': 'ignore, node_modules',
+  'settings.keywords.data': 'welcome, tour, command history, clear',
+  'settings.keywords.updates': 'version, upgrade, release',
   'settings.group.appearance': 'Appearance',
   'settings.group.keyboard': 'Keyboard',
   'settings.group.shortcuts': 'Shortcuts',

@@ -273,3 +273,54 @@ describe('Settings in Vietnamese', () => {
     expect(screen.getByRole('link', { name: /^Tài liệu/ })).toBeTruthy()
   })
 })
+
+describe('Searching Settings in Vietnamese', () => {
+  const renderVi = () =>
+    renderWithLocale(
+      <ThemeProvider>
+        <SettingsModal
+          isOpen
+          onClose={() => {}}
+          settings={SETTINGS}
+          onUpdateSetting={() => {}}
+        />
+      </ThemeProvider>,
+      'vi',
+    )
+  const box = () => screen.getByRole('searchbox', { name: 'Tìm cài đặt' })
+  const type = (q: string) => fireEvent.change(box(), { target: { value: q } })
+  const section = (id: string) =>
+    document.querySelector<HTMLElement>(`[data-group="${id}"]`)!
+  const row = (key: string) =>
+    document.querySelector<HTMLElement>(`[data-setting="${key}"]`)!
+
+  it('finds a group by its title with or without diacritics, or in English', () => {
+    renderVi()
+    expect(box()).toHaveAttribute('placeholder', 'Tìm cài đặt')
+    for (const q of ['giao dien', 'Giao diện', 'appearance']) {
+      type(q)
+      expect(section('appearance')).toHaveAttribute('data-found')
+    }
+    expect(
+      screen.getByRole('button', { name: 'Mở Giao diện' }),
+    ).toBeInTheDocument()
+  })
+
+  it('finds the font rows by "font" and by "phông chữ"', () => {
+    renderVi()
+    for (const q of ['font', 'phong chu']) {
+      type(q)
+      expect(row('settings.font')).not.toHaveAttribute('hidden')
+      expect(row('settings.fontSize')).not.toHaveAttribute('hidden')
+      expect(row('settings.wrap')).toHaveAttribute('hidden')
+    }
+  })
+
+  it('says when nothing matches', () => {
+    renderVi()
+    type('zzzz')
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Không tìm thấy cài đặt nào',
+    )
+  })
+})
