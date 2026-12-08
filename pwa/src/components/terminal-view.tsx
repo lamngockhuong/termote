@@ -22,6 +22,7 @@ import {
   type UiStyle,
 } from '../ui-style'
 import { backendIsPaneStream } from '../utils/backend'
+import { replacementInput } from '../utils/ime-replacement'
 import { safeUrl } from '../utils/markdown-safety'
 import { recordSelection } from '../utils/pane-selection'
 import { isApplePlatform } from '../utils/platform'
@@ -41,6 +42,9 @@ import { loadWebgl, type WebglHandle } from '../utils/terminal-webgl'
 import { imageFromClipboard } from '../utils/upload-image'
 import { type ConnectionState, isDown } from './connection-indicator'
 import { FOCUS_RING } from './ui/button'
+
+// Keys that only change another key; one held is no key typed
+const MODIFIER_KEYS = new Set(['Shift', 'Control', 'Alt', 'Meta', 'CapsLock'])
 
 // What terminal-bridge drives. The object is stable for the component's
 // lifetime; its fields always reflect the current terminal.
@@ -1049,6 +1053,67 @@ export const TerminalView = forwardRef<TerminalHandle, Props>(
       }
       container.addEventListener('paste', onPaste, true)
       return () => container.removeEventListener('paste', onPaste, true)
+    }, [])
+
+    // An input method that replaces text it typed instead of composing it
+    // (the macOS Vietnamese ones in Safari and the desktop app) fires
+    // insertReplacementText, which xterm.js ignores: only the first letter
+    // of a word reached the pane. Read before the textarea changes, what the
+    // replacement covers is what the pane already has; only the difference
+    // is sent. The textarea itself still changes, since the input method
+    // reads the word back from it on the next key.
+    // Those input methods also insert a letter before its keydown. xterm.js
+    // drops such an insertText while any key is down, Shift too, so the
+    // first Shift+T typed nothing; here only a key other than a modifier
+    // counts, and the letter is sent once, without xterm.js.
+    useEffect(() => {
+      const container = containerRef.current
+      /* v8 ignore next */
+      if (!container) return
+      const onBeforeInput = (e: InputEvent) => {
+        const area = e.target
+        if (
+          e.inputType !== 'insertReplacementText' ||
+          e.isComposing ||
+          e.data == null ||
+          !(area instanceof HTMLTextAreaElement) ||
+          area !== termRef.current?.textarea
+        )
+          return
+        const replaced = area.value.slice(
+          area.selectionStart,
+          area.selectionEnd,
+        )
+        const out = replacementInput(replaced, e.data)
+        if (out) handleRef.current?.send(out)
+      }
+      let keyDown = false
+      const onKey = (e: KeyboardEvent) => {
+        if (!MODIFIER_KEYS.has(e.key)) keyDown = e.type === 'keydown'
+      }
+      const onInput = (e: Event) => {
+        const ev = e as InputEvent
+        if (
+          keyDown ||
+          ev.inputType !== 'insertText' ||
+          ev.isComposing ||
+          !ev.data ||
+          ev.target !== termRef.current?.textarea
+        )
+          return
+        e.stopPropagation()
+        handleRef.current?.send(ev.data)
+      }
+      container.addEventListener('beforeinput', onBeforeInput, true)
+      container.addEventListener('keydown', onKey, true)
+      container.addEventListener('keyup', onKey, true)
+      container.addEventListener('input', onInput, true)
+      return () => {
+        container.removeEventListener('beforeinput', onBeforeInput, true)
+        container.removeEventListener('keydown', onKey, true)
+        container.removeEventListener('keyup', onKey, true)
+        container.removeEventListener('input', onInput, true)
+      }
     }, [])
 
     // With copyOnSelect, the end of a mouse drag copies what it selected,
