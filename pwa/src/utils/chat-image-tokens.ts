@@ -73,3 +73,58 @@ export function messageWithImages(
   }
   return { text: out, ids, at }
 }
+
+export type ImageSegment =
+  | { kind: 'text'; text: string }
+  | { kind: 'image'; n: number }
+
+// text cut at the tokens of the images it has, each image where its token
+// was, as Claude Code places a pasted image: a token of no image, or one
+// said again, stays text. The whitespace beside an image goes with its
+// token, and a text left empty with it.
+export function imageSegments(
+  text: string,
+  has: (n: number) => boolean,
+): ImageSegment[] {
+  const out: ImageSegment[] = []
+  const used = new Set<number>()
+  let last = 0
+  // Text goes in only before an image or at the end: never two in a row
+  const pushText = (s: string) => out.push({ kind: 'text', text: s })
+  for (const m of text.matchAll(TOKEN_RE)) {
+    const n = Number(m[1])
+    if (!has(n) || used.has(n)) continue
+    used.add(n)
+    if (m.index > last) pushText(text.slice(last, m.index))
+    out.push({ kind: 'image', n })
+    last = m.index + m[0].length
+  }
+  if (last < text.length) pushText(text.slice(last))
+  return out.flatMap((s, i): ImageSegment[] => {
+    if (s.kind === 'image') return [s]
+    let t = s.text
+    if (out[i - 1]?.kind === 'image') t = t.replace(/^\s+/, '')
+    if (out[i + 1]?.kind === 'image') t = t.replace(/\s+$/, '')
+    return t.trim() === '' ? [] : [{ kind: 'text' as const, text: t }]
+  })
+}
+
+// text with image n's token put back at its UTF-8 byte offset at, as
+// messageWithImages took them out: in order, a space apart from the words
+// around it.
+export function withImageTokens(
+  text: string,
+  images: { n: number; at: number }[],
+): string {
+  const bytes = encoder.encode(text)
+  const decoder = new TextDecoder()
+  let out = ''
+  let last = 0
+  for (const { n, at } of [...images].sort((a, b) => a.at - b.at)) {
+    const cut = Math.min(Math.max(at, last), bytes.length)
+    out += decoder.decode(bytes.slice(last, cut))
+    out = insertImageToken(out, out.length, out.length, n).text
+    last = cut
+  }
+  return out + decoder.decode(bytes.slice(last))
+}

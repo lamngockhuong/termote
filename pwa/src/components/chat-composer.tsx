@@ -461,6 +461,10 @@ export function ChatComposer({
     // waits for the send. The box as it was, and its images, go back on a
     // failure.
     const attached = plain ? latest.current.images.items : []
+    // Where each image goes in message, by its upload id
+    const atOf = new Map<string | undefined, number>(
+      imageIds.map((id, i) => [id, imageAt[i]]),
+    )
     const draft = textRef.current
     const shown =
       plain || (!cmd && !/^\s*[/!]/.test(message))
@@ -468,7 +472,11 @@ export function ChatComposer({
             paneId,
             message,
             queuedAfter,
-            attached.map((a) => ({ n: a.n, thumb: a.thumb })),
+            attached.map((a) => ({
+              n: a.n,
+              thumb: a.thumb,
+              at: atOf.get(a.id),
+            })),
           )
         : undefined
     if (shown !== undefined) {

@@ -13,11 +13,13 @@ import { onPaneRemap, remapEntries } from './pane-remap'
 
 export type OutgoingState = 'sending' | 'sent' | 'queued'
 
-// An image sent with it: its number in the message and the composer's
-// preview of it (null when it could not be drawn)
+// An image sent with it: its number in the message, the composer's preview
+// of it (null when it could not be drawn) and where it goes in the text, a
+// UTF-8 byte offset (none: after the text)
 export interface OutgoingImage {
   n: number
   thumb: string | null
+  at?: number
 }
 
 export interface Outgoing {
