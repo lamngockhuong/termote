@@ -5,6 +5,10 @@ import type { LatestRelease } from '../hooks/use-update-check'
 import { MachineUpdateBlock } from './machine-update-block'
 
 const mockHealth = vi.fn<() => Promise<Health>>()
+const mockWrite = vi.fn<(text: string) => Promise<void>>()
+vi.mock('../utils/copy-text', () => ({
+  writeClipboard: (text: string) => mockWrite(text),
+}))
 vi.mock('../hooks/use-mux-api', async (orig) => ({
   ...(await orig<typeof import('../hooks/use-mux-api')>()),
   fetchMachineHealth: () => mockHealth(),
@@ -28,7 +32,11 @@ async function renderBlock(
 }
 
 describe('MachineUpdateBlock', () => {
-  beforeEach(() => mockHealth.mockReset())
+  beforeEach(() => {
+    mockHealth.mockReset()
+    mockWrite.mockReset()
+    mockWrite.mockResolvedValue()
+  })
 
   it("shows the machine's version and the newer release", async () => {
     await renderBlock({ version: '2.40.0', install: 'release' })
@@ -108,5 +116,85 @@ describe('MachineUpdateBlock', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Could not start the update: busy',
     )
+  })
+
+  it('copies the command, and keeps it selectable without a clipboard', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      await renderBlock({ version: '2.40.0', install: 'release' })
+      fireEvent.click(screen.getByRole('button', { name: 'Copy' }))
+      await act(async () => {})
+      expect(mockWrite).toHaveBeenCalledWith('termote update')
+      expect(screen.getByRole('button', { name: 'Copied' })).toBeInTheDocument()
+      // A second copy restarts the mark's timer
+      fireEvent.click(screen.getByRole('button', { name: 'Copied' }))
+      await act(async () => {})
+      await act(async () => vi.advanceTimersByTime(2000))
+      expect(screen.getByRole('button', { name: 'Copy' })).toBeInTheDocument()
+      mockWrite.mockRejectedValueOnce(new Error('denied'))
+      fireEvent.click(screen.getByRole('button', { name: 'Copy' }))
+      await act(async () => {})
+      expect(screen.getByRole('button', { name: 'Copy' })).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('reads a health without a version as a failed read', async () => {
+    await renderBlock({ install: 'release' })
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Could not read the Termote on pi.',
+    )
+  })
+
+  it('drops an answer that comes after it closed', async () => {
+    let answer: (h: Health) => void = () => {}
+    let refuse: (e: Error) => void = () => {}
+    mockHealth
+      .mockReturnValueOnce(new Promise((r) => (answer = r)))
+      .mockReturnValueOnce(new Promise((_, r) => (refuse = r)))
+    const first = render(<MachineUpdateBlock label="pi" latest={LATEST} />)
+    first.unmount()
+    await act(async () => answer({ version: '2.40.0', install: 'release' }))
+    const second = render(<MachineUpdateBlock label="pi" latest={LATEST} />)
+    second.unmount()
+    await act(async () => refuse(new Error('offline')))
+    expect(screen.queryByText(/pi runs/)).toBeNull()
+  })
+
+  it.each([
+    ['no', undefined],
+    ['a container', 'container'],
+    ['a newer server', 'something-new'],
+  ] as const)('%s install kind reads as unknown', async (_, install) => {
+    await renderBlock({
+      version: '2.40.0',
+      install: install as Health['install'],
+    })
+    expect(screen.getByText(/cannot update itself/)).toBeInTheDocument()
+  })
+
+  it('says nothing about the newest release before it is known', async () => {
+    await renderBlock(
+      { version: '2.40.0', install: 'release' },
+      { latest: null },
+    )
+    expect(screen.getByText('pi runs v2.40.0')).toBeInTheDocument()
+    expect(screen.queryByText(/newest version|is available/)).toBeNull()
+    expect(screen.queryByText('termote update')).toBeNull()
+  })
+
+  it('shows no error once the run started', async () => {
+    const onRun = vi.fn(async () => undefined)
+    await renderBlock({ version: '2.40.0', install: 'release' }, { onRun })
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Update pi in a new tab' }),
+    )
+    await act(async () => {})
+    expect(onRun).toHaveBeenCalledOnce()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(
+      screen.getByRole('button', { name: 'Update pi in a new tab' }),
+    ).toBeEnabled()
   })
 })
