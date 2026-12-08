@@ -652,6 +652,22 @@ nothing runs headless. Both agents take a message and a dialog answer under the 
 (`agentScreenReaders`: `agent_claude_prompt.go`, `agent_codex_prompt.go`); `commands` lists
 Claude Code's custom commands and skills, or Codex's skills (see Custom commands below).
 
+Claude Code's questions (AskUserQuestion) can also arrive as data, beside the screen reader. Once a
+signed-in browser turns "Claude Code questions" on in Settings, Termote adds three hook entries to the
+`hooks` of Claude Code's `settings.json` (`claude_hook_install.go`, manifest in
+`<stateDir>/claude-hook/manifest.json`): `PermissionRequest` and `PostToolUse` for `AskUserQuestion`, and
+`Stop`, each running `<stableExe> claude-hook` in exec form. The command (`cli_claude_hook.go`) relays the
+event to `POST /api/mux/claude-hook` over the local socket; the server holds a `PermissionRequest` of
+exactly one Claude pane's session (`claude_hook.go`) and, while it is held, `agent/prompt` gives a card
+built from its JSON (`agent_claude_hook_card.go`: one question a `select`/`multiselect` card, several a
+`form`), whatever the screen shows. `agent/answer` sends the answer back as the hook's output, keyed by
+each question's words as the terminal sends them; no key goes to the pane. The terminal draws its own
+dialog all along: answered there first, the `PostToolUse` releases the request and the card falls back
+to the screen. A release (Esc, the hook's timeout, `Stop`, another session, 24 h) prints nothing, which
+leaves Claude Code's dialog as it was. Permission dialogs stay on the screen reader. Routes:
+`GET /api/mux/claude-hook/state`, `POST /api/mux/claude-hook/settings`. Invariants:
+[`security-invariants/agent-chat.md`](security-invariants/agent-chat.md), Claude Code questions through its hook.
+
 The snapshot lags an agent's start and exit: on tmux a pane's process walk is cached for 3 s
 (`agentTreeTTL`), so a Claude Code that just started runs before its agent is reported; on Herdr
 the foreground process name is cached for 5 s (`herdrProcFresh`), so one that just quit still

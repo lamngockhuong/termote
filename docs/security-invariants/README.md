@@ -61,7 +61,7 @@ Covers tmux, psmux, Herdr, Zellij and herdr-core, panes, groups and worktrees. C
 
 ## [Agent chat](agent-chat.md)
 
-Covers the Chat view of Claude Code, Codex and OpenCode. Code: `server/agent_*.go` behind the Chat routes, the Codex and OpenCode readers and the OpenCode service client.
+Covers the Chat view of Claude Code, Codex and OpenCode. Code: `server/agent_*.go` behind the Chat routes, the Codex and OpenCode readers, the OpenCode service client and Claude Code's question hook (`server/claude_hook*.go`, `server/cli_claude_hook.go`).
 
 - Agent chat
 - Agent interrupt
@@ -70,6 +70,7 @@ Covers the Chat view of Claude Code, Codex and OpenCode. Code: `server/agent_*.g
 - Startup trust dialogs
 - OpenCode service client
 - OpenCode chat
+- Claude Code questions through its hook
 
 ## [Agents](agents.md)
 

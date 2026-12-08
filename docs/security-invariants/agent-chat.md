@@ -552,3 +552,64 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   `time.busy`, `thinking` when the open answer ends in reasoning, and the provider error OpenCode
   retries after: the attempt and the error's `message` on one line, at most 80 bytes, never its
   response body.
+- **Claude Code questions through its hook** (`POST /api/mux/claude-hook`, `GET /api/mux/claude-hook/state`,
+  `POST /api/mux/claude-hook/settings` `{enabled, dirs?}`, `termote claude-hook`; `server/claude_hook*.go`,
+  `server/agent_claude_hook_card.go`, `server/cli_claude_hook.go`): the hook route answers 404 anywhere but the local
+  socket (so never over TCP, the bridge or the desktop socket, and the machine proxy never forwards it: only
+  `claude-hook/state` and `claude-hook/settings` are on `machineRouteRe`), takes POST only (`requireWriteRole`,
+  `writeGuard` as every write) and a body of at most 64 KiB. It answers `{}`, no decision, at once unless the event's
+  `session_id` is a UUID and its `transcript_path` lies inside a Claude config dir the hook is installed in (as given
+  or with symlinks resolved, `installedFor`). A `PermissionRequest` is held only for `AskUserQuestion` with 1-4
+  questions, each with its words (unique among them, at most 4 KiB, valid UTF-8, header likewise) and 2-4 options
+  with unique non-empty labels (label and description at most 4 KiB, preview 16 KiB), and no `answers` already in
+  its input (`claudeQuestionsOf`); and only when exactly one pane of the snapshot whose agent is Claude Code runs that
+  session (`claudeHookPane`, every such pane, no cap; the pane's own `AgentSession.ID`; no pane or two: no decision; the pane's environment
+  variables are never read), at most 8 per pane. A held request is released, answering `{}`, when the hook's
+  connection closes (Claude Code killed it: Esc, its timeout), a `PostToolUse` of `AskUserQuestion` comes with the
+  same session and questions (answered in the terminal: its answers are kept 30 s), a `Stop` of the session comes,
+  the pane runs another session when the card is read, `claudeHookMaxAge` (24 h, the hook's timeout) passes, or the
+  server shuts down; the read deadline of a held request is that age plus a minute. An audit line
+  `claude_hook_question` names the pane, the number of questions and the peer pid, never their text. The command
+  never loads the config (the port is read with `lightSavedPort`, the password stays encrypted), reaches only the
+  local socket within 200 ms through `dialLocalServer` (which checks the server end's owner) and never falls back to
+  TCP; it reads at most 64 KiB of stdin, prints only an object whose `hookSpecificOutput.hookEventName` is
+  `PermissionRequest` with a `decision` of `behavior` `allow` (`claudeHookDecisionOK`), and otherwise prints nothing
+  and exits 0, as it does on SIGTERM, SIGHUP, SIGINT or when its parent changes. While a request is held for a pane
+  whose session is the request's and whose status says a dialog is open (`dialogStatus`), `GET agent/prompt` gives a
+  card built only from the request's JSON, never from the screen (`claudeHookCard`: one question a `select` or
+  `multiselect` card with the typed row, several a `form` with `custom` and `notes`), unless the screen shows a
+  tool's permission or the folder's trust dialog, which keeps its own card; for `agentAnsweredHold` after an answer
+  through the hook the screen's question is no card (`justDecided`); its texts shown with
+  `visibleUnsafe`; a view-only client gets it as `viewCard` makes it. The answer goes through `agent/answer`
+  (`requireWriteRole`, a single-use `promptId` whose signature holds the request's id and its ticks; a tick drops every
+  other id for the ticks before); no key is sent to the pane. The pane's session is read again first (another: the request is released, 409 `target_changed`); a
+  request already released is 409 `prompt_answered_elsewhere` when a `PostToolUse` reported its answers, else
+  `prompt_expired`. A choice is an option's number within the question, `"next"`, typed text or a form answer whose
+  values are the request's own labels or at most one typed text per question; typed text and notes are not blank,
+  at most 1 KB and without a control character but a newline; every question of a form is answered and its notes
+  name only its questions. The decision's `updatedInput` is the request's `tool_input` verbatim plus `answers` keyed
+  by each question's exact words (a multiSelect one: the labels picked in option order, then the typed text, joined
+  by `,`) and `annotations` only for a note or a picked option's preview. A `PostToolUse` whose answers differ from
+  the ones sent, within `agentConfirmWait`, is 409 `prompt_answered_elsewhere`. Cancel releases the request; the
+  terminal keeps its dialog. Permission dialogs never go through the hook. `claude-hook/state` (GET, same-site,
+  `no-store`) names dirs by path only to a client `planMaySee` allows; `claude-hook/settings` (4 KiB) turns the hook
+  on, in the default Claude config dir and in the pane dirs the request names by key (never by path), only from a
+  browser signed in here or through another Termote (`planMayChange`, else 403 `claude_hook_browser_only`), and off
+  from any full client; an audit line `claude_hook` names whether it was turned on, the number of dirs, who and how,
+  never a path or the command. Installing needs a native server (`claude_hook_native_only`), a release or
+  Homebrew install (`claude_hook_unstable_install`) and, to turn it on, `claude --version` of the `claude` on the
+  server's PATH saying 2.1.330 or later (`claude_hook_old_claude`, `claudeHookMinVersion`: an older one may run the
+  command without its args), and is refused when an administrator's `managed-settings.json`
+  sets `hooks`, `disableAllHooks` or `allowManagedHooksOnly` (`claude_hook_managed`); it changes only the `hooks` key
+  of `settings.json` through `editClaudeSettingsKey` (the other keys and their order kept, a symlink's target
+  written, a racing writer retried 3 times, `claude_hook_busy`, the first file kept once as
+  `settings.json.termote-bak`), adding in exec form (`command` the stable executable, `args` `["claude-hook"]`, no
+  shell) one entry to each of `PermissionRequest` and `PostToolUse` (matcher `^AskUserQuestion$`) and `Stop`, and
+  skips an event that already runs this install's hook (`runsHook`: `command` the stable executable or the same
+  file, `args` `["claude-hook"]`; another program called termote is not taken for it). `<stateDir>/claude-hook/manifest.json` records each entry added,
+  and whether `hooks` existed, before `settings.json` is written, and is put back when that write fails. Turning it off and `termote uninstall` remove only
+  the entries equal to those the manifest lists (an entry the user changed stays), drop an event's array left empty,
+  and drop `hooks` only when it did not exist before. The copy `settings.json.termote-bak` goes with the last of
+  Termote's changes there: removing the hook's entries deletes it once the status line's manifest no longer lists the
+  dir, and putting the status line back deletes it once the hook's manifest does not (`statuslineLists`,
+  `claudeHookLists`).
