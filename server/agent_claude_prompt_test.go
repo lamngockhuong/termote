@@ -277,6 +277,10 @@ func TestReadClaudeScreenDialogs(t *testing.T) {
 		// behind a faint "│".
 		{"2.1.339-hc-ask-wizard-quoted", "select", "`machine update` mặc định nên đưa machine lên version nào? Nếu machine lên bản mới hơn máy local và API thay đổi, máy local sẽ không kết nối tới machine đó được cho đến khi local cũng được",
 			"1. Bản mới nhất (Recommended) | 2. Bằng bản local", "update."},
+		// One question read by herdr-core, its body of several paragraphs
+		// behind a faint "│", the free-text option under options with details.
+		{"2.1.339-hc-ask-single-quoted", "select", "Start agent",
+			"1. Yes, start it | 2. Use a worktree | 3. Don't start", "\n\n\"/ak-brainstorm Add search to Settings."},
 		// The folder trust dialog: unnumbered options, picked with the arrows.
 		{"2.1.286-trust-unnumbered", "trust", "Accessing workspace:", "1. No, exit | 2. Yes, I trust this folder", "Quick safety check"},
 		{"2.1.332-trust-folder", "trust", "Accessing workspace:", "1. No, exit | 2. Yes, I trust this folder", "/home/user/demo"},
