@@ -156,6 +156,16 @@ func TestSelfUpdateAppOnly(t *testing.T) {
 	if st := h3.s.Status(); st.State != SelfDone || !strings.Contains(st.Message, "no desktop app") {
 		t.Fatalf("%+v", st)
 	}
+	// Another copy running is told how to find and close it, in the
+	// page's words rather than the lock's.
+	h4 := newSelfHarness("2.39.0")
+	h4.err = ErrOtherCopies
+	h4.s.Begin(tgA, "2.40.0", "")
+	h4.s.Answer(ChoiceApp, "")
+	h4.waitApply(t)
+	if st := h4.s.Status(); st.State != SelfFailed || st.Message != NativeText("en", "self.msg.otherCopies") || h4.s.Busy() {
+		t.Fatalf("%+v", st)
+	}
 }
 
 func TestSelfUpdateCancelAndGap(t *testing.T) {

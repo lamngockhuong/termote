@@ -464,6 +464,9 @@ func (s *SelfUpdater) runApp(r *selfRun, version string) {
 		case errors.Is(err, ErrNoPackage):
 			r.state = SelfDone
 			r.message = s.text("self.msg.noPackage", version, s.AppVersion)
+		case errors.Is(err, ErrOtherCopies):
+			r.state = SelfFailed
+			r.message = s.text("self.msg.otherCopies")
 		default:
 			r.state = SelfFailed
 			r.message = s.text("self.msg.failed", err.Error())

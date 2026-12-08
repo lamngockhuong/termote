@@ -99,6 +99,8 @@ var pageTexts = map[string]map[string]string{
 		"self.msg.targetChanged": "The app's target changed while its update waited for Termote on %s, so the app was not changed.",
 		"self.msg.noPackage":     "Release v%s has no desktop app for this computer, so the app stays v%s.",
 		"self.msg.failed":        "The app was not updated: %s",
+		"self.msg.otherCopies": "The app was not updated: another copy of it is running (another Termote window, or one left without a window). " +
+			"Close every other Termote window, and end any other Termote process the Task Manager or Activity Monitor still lists, then update the app again in Settings.",
 	},
 	"vi": {
 		"page.retry":         "Thử lại",
@@ -192,6 +194,8 @@ var pageTexts = map[string]map[string]string{
 		"self.msg.targetChanged": "Ứng dụng đã chuyển sang Termote khác trong lúc chờ Termote trên %s cập nhật, nên ứng dụng chưa cập nhật.",
 		"self.msg.noPackage":     "Bản phát hành v%s không có ứng dụng desktop cho máy này, nên ứng dụng vẫn ở v%s.",
 		"self.msg.failed":        "Ứng dụng chưa được cập nhật: %s",
+		"self.msg.otherCopies": "Chưa cập nhật được ứng dụng vì vẫn còn một ứng dụng Termote khác đang mở (một cửa sổ khác, hoặc một tiến trình đã mất cửa sổ). " +
+			"Hãy đóng các cửa sổ Termote khác, tắt tiến trình Termote còn sót trong Task Manager hoặc Activity Monitor, rồi cập nhật lại trong Cài đặt.",
 	},
 }
 
