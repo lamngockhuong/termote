@@ -12,6 +12,7 @@ import {
   LifeBuoy,
   ListChecks,
   type LucideIcon,
+  MessageCircleQuestion,
   MessageSquareText,
   Palette,
   RefreshCw,
@@ -100,6 +101,7 @@ import {
   type ToolbarPosition,
 } from '../utils/toolbar-position'
 import { visibleUnsafe } from '../utils/unsafe-chars'
+import { ClaudeHookSection } from './claude-hook-section'
 import { DevicesSection } from './devices-section'
 import { LogsSection } from './logs-section'
 import { MachinesSection } from './machines-section'
@@ -1897,6 +1899,20 @@ export function SettingsModal({
       </>
     ),
   })
+
+  if (!readOnly) {
+    groups.push({
+      id: 'claudeQuestions',
+      titleKey: 'settings.group.claudeQuestions',
+      keywords: 'settings.keywords.claudeQuestions',
+      icon: MessageCircleQuestion,
+      rows: (
+        <SearchGate>
+          <ClaudeHookSection machine={machine} />
+        </SearchGate>
+      ),
+    })
+  }
 
   if (devices) {
     groups.push({

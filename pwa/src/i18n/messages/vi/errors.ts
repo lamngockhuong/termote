@@ -251,6 +251,8 @@ export default {
   'errors.place_not_supported': 'Không dùng được trong Place',
   'errors.prompt_changed': 'Màn hình đã đổi. Hãy xem lại hộp thoại',
   'errors.prompt_expired': 'Hộp thoại này đã được trả lời hoặc đã hết hạn',
+  'errors.prompt_answered_elsewhere':
+    'Câu hỏi này đã được trả lời trong terminal',
   'errors.prompt_unsupported_shell':
     'Shell này không nhận prompt lúc khởi chạy (chỉ bash, zsh, sh, fish; không có trên Windows)',
   'errors.proposal_gone': 'Đề xuất đã bị thay thế hoặc đã hết hạn',
@@ -367,4 +369,18 @@ export default {
   'errors.plan_limits_failed': 'Không đổi được giới hạn gói',
   'errors.plan_limits_browser_only':
     'Giới hạn gói chỉ bật được từ trình duyệt đăng nhập bằng mật khẩu hoặc thiết bị đã ghép cặp',
+  'errors.claude_hook_native_only':
+    'Chỉ server chạy native mới nhận được câu hỏi của Claude Code',
+  'errors.claude_hook_settings_unreadable':
+    'Không đọc được settings.json của Claude Code; hãy sửa rồi thử lại',
+  'errors.claude_hook_managed':
+    'Hook của Claude Code đang do chính sách của quản trị viên quản lý',
+  'errors.claude_hook_busy':
+    'settings.json liên tục thay đổi trong lúc Termote ghi; hãy thử lại',
+  'errors.claude_hook_unstable_install':
+    'Chỉ Termote cài bằng trình cài đặt hoặc Homebrew mới nhận được câu hỏi của Claude Code',
+  'errors.claude_hook_old_claude':
+    'Cần cài Claude Code 2.1.330 trở lên ở máy chạy Termote (có trong PATH của nó)',
+  'errors.claude_hook_browser_only':
+    'Mục này chỉ bật được từ trình duyệt đăng nhập bằng mật khẩu hoặc thiết bị đã ghép cặp',
 } satisfies Translation<typeof en>
