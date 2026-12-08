@@ -66,6 +66,11 @@ describe('PromptForm', () => {
     )
   })
 
+  it("a note of a field without a title is named by the field's key", () => {
+    renderForm([{ ...question, title: undefined, notes: true }])
+    expect(screen.getByLabelText('Note for q0')).toBeInTheDocument()
+  })
+
   it('a question is a group of options with its own text, sent as picked', async () => {
     renderForm([question])
     const group = screen.getByRole('group', { name: /Color/ })

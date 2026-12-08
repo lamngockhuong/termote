@@ -133,4 +133,55 @@ describe('ClaudeHookSection', () => {
       "administrator's policy",
     )
   })
+
+  it('shows nothing when its state cannot be read', async () => {
+    mockFetch.mockRejectedValue(new Error('down'))
+    const { container } = render(<ClaudeHookSection />)
+    await act(async () => {})
+    expect(container).toBeEmptyDOMElement()
+  })
+
+  it('names the machine open and the default folder, and cancels', async () => {
+    mockFetch.mockResolvedValue(
+      state({ dirs: [{ key: 'c', agent: 'claude' }] }),
+    )
+    render(<ClaudeHookSection machine="pi" />)
+    await flip()
+    const dialog = screen.getByTestId('claude-hook-consent')
+    expect(dialog.textContent).toContain('~/.claude')
+    expect(dialog.textContent).toContain('These files are on pi')
+    await act(async () =>
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' })),
+    )
+    expect(screen.queryByTestId('claude-hook-consent')).toBeNull()
+    expect(mockSet).not.toHaveBeenCalled()
+  })
+
+  it('a dir it may not name: in a pane, and left alone when turned off', async () => {
+    mockFetch.mockResolvedValue(
+      state({
+        enabled: true,
+        pendingDirs: [{ key: 'p', agent: 'claude' }],
+      }),
+    )
+    mockSet.mockResolvedValue({
+      results: [{ key: 'c', outcome: 'changed' }],
+      state: state(),
+    })
+    render(<ClaudeHookSection />)
+    expect(
+      await screen.findByText('Claude Code in a pane uses another folder'),
+    ).toBeTruthy()
+    await flip()
+    expect(screen.getByRole('status').textContent).toContain('Left  alone')
+  })
+
+  it('says only a full device changes it', async () => {
+    mockFetch.mockResolvedValue(state({ full: false }))
+    render(<ClaudeHookSection />)
+    expect(
+      await screen.findByText(/Only a full device changes this/),
+    ).toBeTruthy()
+    expect(screen.getByRole('switch', { name: NAME })).toBeDisabled()
+  })
 })
