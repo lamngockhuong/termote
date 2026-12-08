@@ -272,7 +272,7 @@ export function SidebarMachines({
                         latest: newer,
                       })}
                       onClick={() => onOpenUpdates(m.id)}
-                      className={`flex size-8 shrink-0 items-center justify-center rounded-control text-info ${ROW_PRESS} ${ROW_CLASSES} ${FOCUS_RING} focus-visible:-outline-offset-2`}
+                      className={`flex size-8 shrink-0 items-center justify-center rounded-control text-info hover:bg-surface-raised ${ROW_PRESS} ${FOCUS_RING} focus-visible:-outline-offset-2`}
                     >
                       <ArrowUpCircle size={14} aria-hidden="true" />
                     </button>

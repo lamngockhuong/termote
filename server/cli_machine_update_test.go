@@ -120,6 +120,23 @@ func TestMachineUpdateWarns(t *testing.T) {
 	if !strings.Contains(out, "speaks API 99") || !strings.Contains(out, "newer than this Termote (1.0.0)") {
 		t.Errorf("output:\n%s", out)
 	}
+	// A check that fails for another reason than the API names that reason.
+	tc, _ = updateCLI(t, "", errMachineIncompatible, testWhereami, testWhereamiNew)
+	if err := tc.cmdMachine([]string{"update", "Box", "--yes"}); err != nil {
+		t.Fatal(err)
+	}
+	if out := tc.stdout.String() + tc.stderr.String(); strings.Contains(out, "speaks API") || !strings.Contains(out, "incompatible:") {
+		t.Errorf("output:\n%s", out)
+	}
+	// The version unread after the update: a warning, and the server still
+	// told.
+	tc, cmds := updateCLI(t, "", nil, testWhereami)
+	if err := tc.cmdMachine([]string{"update", "Box", "--yes"}); err != nil {
+		t.Fatalf("a successful update failed: %v", err)
+	}
+	if out := tc.stdout.String() + tc.stderr.String(); len(*cmds) != 1 || !strings.Contains(out, "Box was updated, but its version could not be read") {
+		t.Errorf("commands %q, output:\n%s", *cmds, out)
+	}
 	// Same version after the run: said, not an error.
 	tc, _ = updateCLI(t, "", nil, testWhereami, testWhereami)
 	if err := tc.cmdMachine([]string{"update", "Box", "--yes"}); err != nil {

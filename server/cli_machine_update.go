@@ -85,13 +85,14 @@ func (c *cli) machineUpdate(args []string) error {
 		return fmt.Errorf("updating Termote on %s failed: %v (its own update puts the previous version back)", m.Label, err)
 	}
 
+	// The update ran: a failed read after it is a warning, never its failure.
 	after, err := c.whereamiOn(m.Alias, m, paths, machineAddOpts{})
-	if err != nil {
-		return fmt.Errorf("%s: %w", m.Label, err)
-	}
-	if after.Version == w.Version {
+	switch {
+	case err != nil:
+		c.warnf("%s was updated, but its version could not be read: %v", m.Label, err)
+	case after.Version == w.Version && after.Version != "":
 		c.infof("%s: already on %s", m.Label, after.Version)
-	} else {
+	default:
 		c.infof("%s: %s -> %s", m.Label, now, after.Version)
 	}
 	if mine := c.pinVersion(); mine != "" && versionRe.MatchString(after.Version) && compareVersions(after.Version, mine) > 0 {
@@ -100,7 +101,7 @@ func (c *cli) machineUpdate(args []string) error {
 
 	err = c.checkMachine(m)
 	switch {
-	case errors.Is(err, errMachineIncompatible), err == nil && after.APIVersion != 0 && after.APIVersion != apiVersion:
+	case after.APIVersion != 0 && after.APIVersion != apiVersion:
 		c.warnf("Termote on %s speaks API %d, this one %d: update this Termote too (termote update), or the PWA cannot reach it", m.Label, after.APIVersion, apiVersion)
 	case err != nil:
 		c.warnf("%s: %s", m.Label, machineCheckHint(err))
