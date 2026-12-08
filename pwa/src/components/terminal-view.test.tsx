@@ -1627,6 +1627,8 @@ describe('TerminalView', () => {
       replace(other, 'vi')
       const area = xtermTextarea(container, term, 'v')
       replace(area, 'vi', true)
+      // The same word again changes nothing in the pane
+      replace(area, 'v')
       expect(socket.send).not.toHaveBeenCalled()
       rerender(<TerminalView paneId="0" readOnly />)
       replace(area, 'vi')
