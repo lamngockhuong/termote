@@ -19,6 +19,7 @@ import {
   ChatMessage,
   chatSide,
   imageNumbers,
+  userRuns,
 } from './chat-message'
 import { MERMAID_REASONS } from './mermaid-block'
 
@@ -282,6 +283,55 @@ describe('ChatMessage', () => {
       undefined,
       undefined,
     ])
+  })
+
+  it('userRuns: an image where its token is, the token not shown', () => {
+    const text = (t: string) => ({ kind: 'text' as const, text: t })
+    const img = { kind: 'image' as const }
+    const parts = [text('[Image #2]\nlook'), img]
+    expect(userRuns(parts, imageNumbers(parts))).toEqual([
+      { kind: 'images', parts: [1] },
+      { kind: 'text', text: 'look' },
+    ])
+    const two = [text('a [Image #3] b [Image #4]'), img, img]
+    expect(userRuns(two, imageNumbers(two))).toEqual([
+      { kind: 'text', text: 'a' },
+      { kind: 'images', parts: [1] },
+      { kind: 'text', text: 'b' },
+      { kind: 'images', parts: [2] },
+    ])
+    // Numbered by order, not by tokens: as they come, the text kept
+    const odd = [text('[Image #1] x'), img, img]
+    expect(userRuns(odd, imageNumbers(odd))).toEqual([
+      { kind: 'text', text: '[Image #1] x' },
+      { kind: 'images', parts: [1, 2] },
+    ])
+    const none = [img, text('hi')]
+    expect(userRuns(none, imageNumbers(none))).toEqual([
+      { kind: 'images', parts: [0] },
+      { kind: 'text', text: 'hi' },
+    ])
+  })
+
+  it('a user message shows its image where its token was, without the token', () => {
+    render(
+      <ChatMessage
+        entry={{
+          id: 'u1',
+          role: 'user',
+          parts: [
+            { kind: 'text', text: '[Image #2]\nlook here' },
+            { kind: 'image' },
+          ],
+        }}
+      />,
+    )
+    expect(screen.queryByText(/\[Image #2\]/)).not.toBeInTheDocument()
+    const chip = screen.getByText('[image #2]')
+    const said = screen.getByText('look here')
+    expect(
+      chip.compareDocumentPosition(said) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
   })
 
   it('a long user message is folded, with a button that opens and closes it', () => {

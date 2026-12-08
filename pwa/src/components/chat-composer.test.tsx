@@ -275,7 +275,7 @@ describe('ChatComposer images', () => {
     expect(shown.result.current).toEqual([
       expect.objectContaining({
         text: 'look ',
-        images: [{ n: 1, thumb: 'data:image/png;base64,AA==' }],
+        images: [{ n: 1, thumb: 'data:image/png;base64,AA==', at: 5 }],
       }),
     ])
     // Refused: the box as it was, its image attached again

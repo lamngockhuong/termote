@@ -15,6 +15,7 @@ import type { TranscriptEntry, TranscriptPart } from '../hooks/use-mux-api'
 import { formatDateTime, formatTime } from '../i18n/format'
 import { useT } from '../i18n/i18n-context'
 import { fileRefFromHref, parseFileRef } from '../utils/chat-file-links'
+import { imageSegments, imageTokensIn } from '../utils/chat-image-tokens'
 import { rehypeMermaidIndex } from '../utils/markdown-links'
 import { htmlAsText, safeUrl } from '../utils/markdown-safety'
 import { exportName } from '../utils/mermaid-export'
@@ -228,15 +229,61 @@ function imageSrcs(parts: TranscriptPart[]): string[] {
   return parts.flatMap((p) => (p.kind === 'image' && p.image ? [p.image] : []))
 }
 
-// The indexes of an entry's parts, the images next to each other in one run
-// and every other part on its own
-function partRuns(parts: TranscriptPart[]): number[][] {
-  const runs: number[][] = []
-  parts.forEach((p, i) => {
+type UserRun =
+  | { kind: 'text'; text: string }
+  | { kind: 'tool'; part: number }
+  | { kind: 'images'; parts: number[] }
+
+// A user message's parts in the order shown: each image where its
+// "[Image #N]" token is in the text, the token not shown (Claude Code writes
+// the images after the text, the tokens marking their places), and the images
+// next to each other in one run. Images numbered by order keep their place.
+export function userRuns(
+  parts: TranscriptPart[],
+  numbers: (number | undefined)[],
+): UserRun[] {
+  // Only when the text names each image by its own token (imageNumbers took
+  // them): a number by order may not be the one a token means
+  const tokens = parts.flatMap((p) =>
+    p.kind === 'text' && p.text ? [...imageTokensIn(p.text)] : [],
+  )
+  const images = parts.filter((p) => p.kind === 'image').length
+  const byN = new Map<number, number>()
+  if (tokens.length === images) {
+    parts.forEach((p, i) => {
+      const n = numbers[i]
+      if (p.kind === 'image' && n !== undefined && !byN.has(n)) byN.set(n, i)
+    })
+  }
+  const runs: UserRun[] = []
+  const addImage = (i: number) => {
     const last = runs[runs.length - 1]
-    if (p.kind === 'image' && last && parts[last[0]].kind === 'image')
-      last.push(i)
-    else runs.push([i])
+    if (last?.kind === 'images') last.parts.push(i)
+    else runs.push({ kind: 'images', parts: [i] })
+  }
+  const placed = new Set<number>()
+  const texts = parts.map((p) =>
+    p.kind === 'text'
+      ? imageSegments(p.text ?? '', (n) => byN.has(n) && !placed.has(n)).map(
+          (seg) => {
+            if (seg.kind === 'image') placed.add(seg.n)
+            return seg
+          },
+        )
+      : [],
+  )
+  parts.forEach((p, i) => {
+    if (p.kind === 'image') {
+      const n = numbers[i]
+      if (n === undefined || !placed.has(n) || byN.get(n) !== i) addImage(i)
+    } else if (p.kind === 'tool') {
+      runs.push({ kind: 'tool', part: i })
+    } else {
+      for (const seg of texts[i]) {
+        if (seg.kind === 'text') runs.push(seg)
+        else addImage(byN.get(seg.n) as number)
+      }
+    }
   })
   return runs
 }
@@ -617,14 +664,13 @@ export const ChatMessage = memo(function ChatMessage({
         </div>
         <div className="w-fit min-w-0 max-w-[85%] space-y-1.5 rounded-control border border-border bg-surface px-3 py-2">
           <UserFold lines={said.split('\n').length}>
-            {partRuns(entry.parts).map((run) => {
-              const i = run[0]
-              const part = entry.parts[i]
-              if (part.kind === 'image') {
+            {userRuns(entry.parts, numbers).map((run, k) => {
+              if (run.kind === 'images') {
                 // Images side by side, wrapping
                 return (
-                  <div key={i} className="flex flex-wrap items-end gap-1.5">
-                    {run.map((j) => (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: runs of one entry
+                  <div key={k} className="flex flex-wrap items-end gap-1.5">
+                    {run.parts.map((j) => (
                       <ImageChip
                         key={j}
                         src={entry.parts[j].image}
@@ -635,10 +681,12 @@ export const ChatMessage = memo(function ChatMessage({
                   </div>
                 )
               }
-              return part.kind === 'tool' ? (
-                <ToolCard key={i} part={part} />
+              return run.kind === 'tool' ? (
+                // biome-ignore lint/suspicious/noArrayIndexKey: runs of one entry
+                <ToolCard key={k} part={entry.parts[run.part]} />
               ) : (
-                <UserText key={i} text={part.text ?? ''} />
+                // biome-ignore lint/suspicious/noArrayIndexKey: runs of one entry
+                <UserText key={k} text={run.text} />
               )
             })}
           </UserFold>

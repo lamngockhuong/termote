@@ -468,7 +468,10 @@ export function ChatComposer({
             paneId,
             message,
             queuedAfter,
-            attached.map((a) => ({ n: a.n, thumb: a.thumb })),
+            attached.map((a) => {
+              const i = a.id === undefined ? -1 : imageIds.indexOf(a.id)
+              return { n: a.n, thumb: a.thumb, at: imageAt[i] }
+            }),
           )
         : undefined
     if (shown !== undefined) {
