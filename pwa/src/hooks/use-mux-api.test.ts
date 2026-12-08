@@ -24,6 +24,7 @@ import {
   fetchAgentCommands,
   fetchAgentHistory,
   fetchAgentPrompt,
+  fetchClaudeHookState,
   fetchCommitDiff,
   fetchDevices,
   fetchFileBlame,
@@ -100,6 +101,7 @@ import {
   selectTab,
   sendAgentMessage,
   sendKeys,
+  setClaudeHook,
   setPlanLimitsConsent,
   setPlanLimitsStatusline,
   signInUrl,
@@ -813,6 +815,31 @@ describe('plan limits', () => {
       ['/api/mux/plan-limits/statusline', '{"enabled":false,"dirs":["k"]}'],
       ['/api/mux/plan-limits/refresh', '{}'],
     ])
+  })
+
+  it("reads and changes Claude Code questions' hook", async () => {
+    const state = {
+      available: true,
+      full: true,
+      enabled: true,
+      dirs: [],
+      pendingDirs: [],
+    }
+    const { calls } = mockFetch(
+      { body: state },
+      { body: { results: [], state } },
+      { body: { results: [], state } },
+    )
+    expect(await fetchClaudeHookState()).toEqual(state)
+    expect(await setClaudeHook(true)).toEqual({ results: [], state })
+    await setClaudeHook(false, ['k'])
+    expect(calls.map((c) => [c.url, c.init?.body])).toEqual([
+      ['/api/mux/claude-hook/state', undefined],
+      ['/api/mux/claude-hook/settings', '{"enabled":true,"dirs":[]}'],
+      ['/api/mux/claude-hook/settings', '{"enabled":false,"dirs":["k"]}'],
+    ])
+    mockFetch({ body: { error: 'not found' }, status: 404 })
+    await expect(fetchClaudeHookState()).rejects.toThrow()
   })
 
   it('throws a refusal by its code, or the generic one', async () => {

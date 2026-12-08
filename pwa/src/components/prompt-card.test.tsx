@@ -243,6 +243,60 @@ describe('PromptCard', () => {
     expect(screen.getByRole('button', { name: /1\.\s*Yes$/ })).toBeEnabled()
   })
 
+  it('a Claude Code question held for its hook: previews, its own cancel, answered elsewhere', async () => {
+    mockAnswer.mockRejectedValue(
+      new AgentRequestError(409, 'prompt_answered_elsewhere', 'x'),
+    )
+    renderCard({
+      promptId: 'h1',
+      kind: 'select',
+      hook: true,
+      title: 'Layout',
+      body: 'Which layout?',
+      options: [
+        { index: 1, label: 'List', preview: '- a\n- b' },
+        { index: 2, label: 'Grid' },
+      ],
+      freeText: { index: 3, label: 'Type something else' },
+    })
+    expect(screen.getByText(/- a/).tagName).toBe('PRE')
+    expect(
+      screen.getByRole('button', { name: 'Answer in the terminal' }),
+    ).toBeInTheDocument()
+    await click(/1\.\s*List/)
+    expect(
+      screen.getByText('This question was already answered in the terminal.'),
+    ).toBeInTheDocument()
+    expect(onAnswered).toHaveBeenCalled()
+  })
+
+  it('a form held for the hook sends its notes with the answer', async () => {
+    renderCard({
+      promptId: 'h2',
+      kind: 'form',
+      hook: true,
+      title: 'Color',
+      fields: [
+        {
+          key: 'q0',
+          type: 'string',
+          title: 'Color',
+          notes: true,
+          options: [{ value: 'Blue', label: 'Blue' }],
+        },
+      ],
+    })
+    fireEvent.click(screen.getByRole('radio', { name: 'Blue' }))
+    fireEvent.change(screen.getByLabelText('Note for Color'), {
+      target: { value: 'calm' },
+    })
+    await click('Send')
+    expect(mockAnswer).toHaveBeenCalledWith('%3', 'h2', {
+      answer: { q0: 'Blue' },
+      notes: { q0: 'calm' },
+    })
+  })
+
   it('an id already used (another device answered) polls again', async () => {
     mockAnswer.mockRejectedValue(
       new AgentRequestError(409, 'prompt_expired', 'x'),

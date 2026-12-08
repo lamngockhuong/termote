@@ -154,6 +154,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `pwa/src/components/read-only-bar.tsx`            | Bottom bar without input (View only, a read-only chat)         |
 | `pwa/src/components/prompt-card.tsx`              | Agent dialog as a card (answer buttons or read-only)           |
 | `pwa/src/components/prompt-form.tsx`              | OpenCode form on that card: its fields, checked, sent at once  |
+| `pwa/src/components/claude-hook-section.tsx`      | Settings: Claude Code questions through its hook, consent      |
 | `pwa/src/components/overview-screen.tsx`          | Agent overview: Agents and Plan tabs, sections by status       |
 | `pwa/src/components/overview-tabs.tsx`            | Overview tabs with counts; the last tab kept on the device     |
 | `pwa/src/components/overview-usage-button.tsx`    | Overview header: today's tokens, opening totals and limits     |
@@ -391,6 +392,11 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/plan_limits_routes.go`                    | `/api/mux/plan-limits` routes                                  |
 | `server/statusline.go`                            | Status line wrapper: manifest, install, restore, settings.json |
 | `server/cli_statusline.go`                        | `termote statusline`: runs the user's line, reports the limits |
+| `server/claude_hook.go`                           | Claude Code questions held for its hook, their release, answer |
+| `server/claude_hook_routes.go`                    | `/api/mux/claude-hook` routes (hook relay, state, settings)    |
+| `server/claude_hook_install.go`                   | Hook entries in settings.json: manifest, install, uninstall    |
+| `server/cli_claude_hook.go`                       | `termote claude-hook`: relays a hook event, prints the answer  |
+| `server/agent_claude_hook_card.go`                | Card of a held question and its answer through the hook        |
 | `server/agent_claude_model.go`                    | Last model a Claude Code transcript names                      |
 | `server/agent_subagents.go`                       | `agent/subagents`: a Claude session's subagent tree            |
 | `server/agent_subagent_transcript.go`             | `agent/subagents/{agentId}/transcript`: its own file           |

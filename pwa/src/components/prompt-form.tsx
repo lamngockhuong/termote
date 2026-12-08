@@ -112,7 +112,11 @@ const WHICH = { range: 'Range', items: 'Items', chars: 'Chars' } as const
 interface Props {
   fields: PromptField[]
   busy: boolean
-  onSend: (answer: Record<string, FormValue>) => void
+  // notes: the notes of the fields that take one (non-empty only)
+  onSend: (
+    answer: Record<string, FormValue>,
+    notes: Record<string, string>,
+  ) => void
 }
 
 export function PromptForm({ fields, busy, onSend }: Props) {
@@ -121,6 +125,7 @@ export function PromptForm({ fields, busy, onSend }: Props) {
   const [draft, setDraft] = useState(() => initialDraft(fields))
   // Problems show once a send was tried, not while the form is filled in
   const [tried, setTried] = useState(false)
+  const [notes, setNotes] = useState<Record<string, string>>({})
   const set = (key: string, v: Draft[string]) =>
     setDraft((d) => ({ ...d, [key]: v }))
 
@@ -131,6 +136,12 @@ export function PromptForm({ fields, busy, onSend }: Props) {
   for (const f of visible) {
     const p = problemOf(f, values[f.key])
     if (p) problems.set(f.key, p)
+    // A note is bounded as typed text is
+    else if (
+      f.notes &&
+      encoder.encode(notes[f.key] ?? '').length > MAX_FREE_TEXT_BYTES
+    )
+      problems.set(f.key, { key: 'length' })
   }
 
   const say = (p: Problem) => {
@@ -171,11 +182,14 @@ export function PromptForm({ fields, busy, onSend }: Props) {
           return
         }
         const answer: Record<string, FormValue> = {}
+        const said: Record<string, string> = {}
         for (const f of visible) {
           const v = values[f.key]
           if (v !== undefined) answer[f.key] = v
+          const note = notes[f.key]?.trim()
+          if (f.notes && note) said[f.key] = notes[f.key]
         }
-        onSend(answer)
+        onSend(answer, said)
       }}
     >
       {visible.map((f, i) => {
@@ -198,6 +212,21 @@ export function PromptForm({ fields, busy, onSend }: Props) {
               <p id={problemId} className="text-[12px] text-danger">
                 {say(problem)}
               </p>
+            )}
+            {f.notes && (
+              <textarea
+                value={notes[f.key] ?? ''}
+                aria-label={t('chat.form.noteFor', {
+                  field: visibleUnsafe(f.title || f.key),
+                })}
+                placeholder={t('chat.form.note')}
+                rows={1}
+                disabled={busy}
+                onChange={(e) =>
+                  setNotes((n) => ({ ...n, [f.key]: e.target.value }))
+                }
+                className={INPUT}
+              />
             )}
           </FieldBox>
         )
@@ -370,6 +399,7 @@ function Choices({ field: f, id, held, busy, onChange }: FieldProps) {
                 {visibleUnsafe(o.detail)}
               </span>
             )}
+            {o.preview && <OptionPreview text={o.preview} />}
           </span>
         </label>
       ))}
@@ -436,5 +466,15 @@ function Choices({ field: f, id, held, busy, onChange }: FieldProps) {
         </div>
       )}
     </div>
+  )
+}
+
+// What an option would look like, as the agent drew it: kept in a block of
+// its own, monospace, scrolled sideways rather than wrapped
+export function OptionPreview({ text }: { text: string }) {
+  return (
+    <pre className="mt-1 max-h-48 overflow-auto rounded-control bg-surface p-2 font-mono text-[12px] leading-snug text-fg">
+      {visibleUnsafe(text)}
+    </pre>
   )
 }

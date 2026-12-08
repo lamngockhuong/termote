@@ -254,6 +254,8 @@ export default {
   'errors.place_not_supported': 'Not available in a place',
   'errors.prompt_changed': 'The screen changed. Check the dialog again',
   'errors.prompt_expired': 'This dialog was already answered or has expired',
+  'errors.prompt_answered_elsewhere':
+    'This question was already answered in the terminal',
   'errors.prompt_unsupported_shell':
     'This shell cannot take a prompt at start (bash, zsh, sh, fish; not on Windows)',
   'errors.proposal_gone': 'The proposal was replaced or expired',
@@ -368,4 +370,18 @@ export default {
   'errors.plan_limits_failed': 'Plan limits could not be changed',
   'errors.plan_limits_browser_only':
     'Plan limits are turned on only from a browser signed in with the password or a paired device',
+  'errors.claude_hook_native_only':
+    'Only a native server takes Claude Code questions',
+  'errors.claude_hook_settings_unreadable':
+    "Claude Code's settings.json could not be read. Fix it and try again",
+  'errors.claude_hook_managed':
+    "Claude Code's hooks are set by an administrator's policy",
+  'errors.claude_hook_busy':
+    'settings.json kept changing while Termote wrote it. Try again',
+  'errors.claude_hook_unstable_install':
+    'Only a Termote installed with the installer or Homebrew can take Claude Code questions',
+  'errors.claude_hook_old_claude':
+    'Claude Code 2.1.330 or later must be installed where Termote runs (on its PATH)',
+  'errors.claude_hook_browser_only':
+    'Claude Code questions are turned on only from a browser signed in with the password or a paired device',
 } as const

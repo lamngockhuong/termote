@@ -30,6 +30,8 @@ export default {
   'settings.keywords.excluded': 'ignore, node_modules',
   'settings.keywords.data': 'welcome, tour, command history, clear',
   'settings.keywords.updates': 'version, upgrade, release',
+  'settings.keywords.claudeQuestions':
+    'hook, AskUserQuestion, settings.json, answer',
   'settings.group.appearance': 'Appearance',
   'settings.group.keyboard': 'Keyboard',
   'settings.group.shortcuts': 'Shortcuts',
@@ -369,6 +371,35 @@ export default {
   'settings.planLimitsStatuslineConfirm.machine':
     'This changes the files on {machine}, the machine open now.',
   'settings.planLimitsStatuslineConfirm.confirm': 'Change settings.json',
+  'settings.group.claudeQuestions': 'Claude Code questions',
+  'settings.claudeHook': 'Answer questions in Termote',
+  'settings.claudeHookDesc':
+    'Claude Code hands each question to Termote as data, so its card shows it whole however the terminal draws it. Permission dialogs are still read from the screen.',
+  'settings.claudeHook.native_only':
+    'Only a native server takes Claude Code questions',
+  'settings.claudeHook.unstable_install':
+    'Only a Termote installed with the installer or Homebrew can take them',
+  'settings.claudeHook.signInOnly':
+    'Turned on from a browser signed in; here it can only be turned off.',
+  'settings.claudeHook.fullOnly': 'Only a full device changes this.',
+  'settings.claudeHook.dirs': 'On in {dirs}',
+  'settings.claudeHook.pending': 'Claude Code in a pane uses {dir}',
+  'settings.claudeHook.pendingAnon':
+    'Claude Code in a pane uses another folder',
+  'settings.claudeHook.confirmDir': 'Turn on there too',
+  'settings.claudeHook.changed':
+    "Left {name} alone: Termote's entries were changed after they were added",
+  'settings.claudeHookConfirm.title':
+    'Let Claude Code hand its questions to Termote?',
+  'settings.claudeHookConfirm.what':
+    "Termote will add three entries to the hooks of Claude Code's settings.json in {dirs}: PermissionRequest and PostToolUse for AskUserQuestion only, and Stop. A copy is kept as settings.json.termote-bak.",
+  'settings.claudeHookConfirm.runs':
+    'Every Claude Code run with these settings then starts termote claude-hook when it asks a question. Outside a Termote pane, or while Termote is stopped, it exits at once and the question is asked in the terminal as before.',
+  'settings.claudeHookConfirm.undo':
+    "Your own hooks keep running. Turning this off, or termote uninstall, removes only Termote's entries; if you remove Termote with brew uninstall, turn this off first.",
+  'settings.claudeHookConfirm.machine':
+    'These files are on {machine}, the machine open.',
+  'settings.claudeHookConfirm.confirm': 'Change settings.json',
   'settings.hostChip': 'Host stats in the header',
   'settings.hostChipDesc':
     'Show the CPU, memory and battery of the machine running Termote',

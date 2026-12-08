@@ -272,9 +272,10 @@ func (s *statuslineInstaller) uninstall(dir string) (statuslineOutcome, error) {
 	if err := s.saveManifest(m); err != nil {
 		return "", err
 	}
-	if outcome == statuslineRestored {
+	if outcome == statuslineRestored && !claudeHookLists(filepath.Join(filepath.Dir(s.dir), "claude-hook"), dir) {
 		// settings.json may hold secrets (env, apiKeyHelper), and its
-		// target may sit in a dotfiles repo: the copy goes with the wrapper.
+		// target may sit in a dotfiles repo: the copy goes with the last
+		// of Termote's changes (the wrapper, or the questions hook).
 		removeSettingsBackup(path)
 	}
 	return outcome, nil
@@ -409,14 +410,20 @@ func indentValue(raw json.RawMessage, indent string) json.RawMessage {
 	return b.Bytes()
 }
 
-// editClaudeSettings changes the statusLine key of a settings.json: change
-// gets its value (exists false: none) and gives the new one, nil with del
-// true to remove it, or write false to leave the file alone. The file
+// editClaudeSettings changes the statusLine key of a settings.json
+// (editClaudeSettingsKey).
+func editClaudeSettings(path string, change func(old json.RawMessage, exists bool) (json.RawMessage, bool, error), create bool) error {
+	return editClaudeSettingsKey(path, "statusLine", change, create)
+}
+
+// editClaudeSettingsKey changes one top-level key of a settings.json: change
+// gets its value (exists false: none) and gives the new one, nil with
+// write true to remove it, or write false to leave the file alone. The file
 // written is the symlink's target, through a temporary file in its
 // directory renamed over it with its mode kept, after checking it did not
 // change since it was read (else it is read again, statuslineWriteTries
 // times). create makes a settings.json where there is none.
-func editClaudeSettings(path string, change func(old json.RawMessage, exists bool) (json.RawMessage, bool, error), create bool) error {
+func editClaudeSettingsKey(path, key string, change func(old json.RawMessage, exists bool) (json.RawMessage, bool, error), create bool) error {
 	target, err := filepath.EvalSymlinks(path)
 	switch {
 	case errors.Is(err, fs.ErrNotExist) && create:
@@ -444,7 +451,7 @@ func editClaudeSettings(path string, change func(old json.RawMessage, exists boo
 		var old json.RawMessage
 		exists := false
 		for _, m := range members {
-			if m.key == "statusLine" {
+			if m.key == key {
 				old, exists = m.raw, true
 			}
 		}
@@ -459,7 +466,7 @@ func editClaudeSettings(path string, change func(old json.RawMessage, exists boo
 		next := members[:0:0]
 		placed := false
 		for _, m := range members {
-			if m.key != "statusLine" {
+			if m.key != key {
 				next = append(next, m)
 				continue
 			}
@@ -469,7 +476,7 @@ func editClaudeSettings(path string, change func(old json.RawMessage, exists boo
 			}
 		}
 		if val != nil && !placed {
-			next = append(next, jsonMember{"statusLine", indentValue(val, indent)})
+			next = append(next, jsonMember{key, indentValue(val, indent)})
 		}
 		out, err := formatObjectMembers(next, indent)
 		if err != nil {

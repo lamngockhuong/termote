@@ -181,7 +181,7 @@ panel                Status, links and a QR code, with keys to open, copy, start
 container <cmd>      Run the server in a container: up, down, logs [-f], status
 update               Update to the latest release (--check [--json]: only say whether one exists)
 uninstall [--purge]  Remove the service, the command, the install, caches and the skill, take back the plan limits consent and
-                     put Claude's status line back (--purge: config, logs and the trash too; ~/.termote/worktrees is only named)
+                     put Claude's status line back and remove its question hook (--purge: config, logs and the trash too; ~/.termote/worktrees is only named)
 logs [service]       View logs (server, all, follow, clean [--json]: empties them); --lines, --max-bytes read each log's end
 link / unlink        Create or remove the 'termote' command in ~/.local/bin
 show-password        Show the saved username and passwords (native, container); --json: {user, native, container},
@@ -196,6 +196,8 @@ desktop-link         What the desktop app runs to reach the desktop socket (neve
                      a yamux session over stdio, server/cli_desktop_link.go)
 statusline           What Claude Code's status line runs once the PWA turned plan limits' status line source on (never by
                      hand; runs the user's own line, reports the limits over the local socket, server/cli_statusline.go)
+claude-hook          What Claude Code runs for a question once the PWA turned Claude Code questions on (never by hand;
+                     relays the hook's event over the local socket, prints the answer, server/cli_claude_hook.go)
 settings <cmd>       PWA settings an agent may propose: schema [--json], propose <json|-> (native only, the user applies it per browser)
 worktree-setup <cmd> A repository's worktree setup an agent may read or propose: show [--workspace <id>] [--json],
                      propose [--workspace <id>] <json|-> (native only; the user applies it in the PWA, server/worktree_setup_*.go)

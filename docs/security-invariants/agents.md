@@ -200,7 +200,8 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     through a temporary file in the target's directory renamed over it, its mode kept, after checking
     the file did not change since it was read (3 tries, then `plan_limits_statusline_busy`); a first
     copy is kept once as `settings.json.termote-bak` beside the target, never used to restore and
-    deleted when the original is put back (it may hold the user's secrets); the manifest keeps the
+    deleted when the original is put back and the questions hook's manifest no longer lists the dir (it
+    may hold the user's secrets); the manifest keeps the
     original without HTML escaping, so it comes back as written; an unreadable file or a
     `statusLine` in an administrator's `managed-settings.json` is refused. Removing it (the PWA,
     `termote uninstall`) puts the original back only while `statusLine.command` is still the one

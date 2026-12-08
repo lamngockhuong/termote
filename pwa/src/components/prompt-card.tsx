@@ -20,7 +20,7 @@ import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { OpenTerminalButton } from './open-terminal-button'
-import { PromptForm } from './prompt-form'
+import { OptionPreview, PromptForm } from './prompt-form'
 import { Button } from './ui/button'
 
 // A dialog the agent has open, as a card in place of the composer. Only
@@ -176,6 +176,13 @@ export function PromptCard({
         onAnswered()
       } else if (
         err instanceof AgentRequestError &&
+        err.code === 'prompt_answered_elsewhere'
+      ) {
+        // A Claude Code question answered in the terminal first
+        setNotice(t('chat.prompt.answeredElsewhere'))
+        onAnswered()
+      } else if (
+        err instanceof AgentRequestError &&
         err.code === 'prompt_expired'
       ) {
         setNotice(t('chat.prompt.expired'))
@@ -242,6 +249,7 @@ export function PromptCard({
             {visibleUnsafe(o.detail)}
           </span>
         )}
+        {o.preview && <OptionPreview text={o.preview} />}
       </span>
     </Button>
   )
@@ -371,7 +379,13 @@ export function PromptCard({
               key={prompt.promptId}
               fields={prompt.fields}
               busy={busy}
-              onSend={(a) => answer({ answer: a })}
+              onSend={(a, notes) =>
+                answer(
+                  Object.keys(notes).length > 0
+                    ? { answer: a, notes }
+                    : { answer: a },
+                )
+              }
             />
           )}
           {answerable && !prompt.fields && confirmingOption && (
@@ -433,10 +447,13 @@ export function PromptCard({
             disabled={busy}
             onClick={() => answer('cancel')}
           >
-            {/* OpenCode's dialogs are answered through its API, not keys */}
-            {agentName === 'opencode'
-              ? t('common.cancel')
-              : t('chat.prompt.cancelEsc')}
+            {/* OpenCode's dialogs are answered through its API, not keys; a
+            Claude Code question held for its hook stays in the terminal */}
+            {prompt.hook
+              ? t('chat.prompt.answerInTerminal')
+              : agentName === 'opencode'
+                ? t('common.cancel')
+                : t('chat.prompt.cancelEsc')}
           </Button>
           <span className="flex-1" />
           <OpenTerminalButton showView={showView} />

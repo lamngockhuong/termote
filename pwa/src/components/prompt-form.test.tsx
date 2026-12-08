@@ -34,6 +34,43 @@ const question: PromptField = {
 }
 
 describe('PromptForm', () => {
+  it('a Claude Code question takes a note and shows previews', async () => {
+    renderForm([
+      {
+        ...question,
+        notes: true,
+        options: [
+          { value: 'Red', label: 'Red', preview: '+--+\n|R |' },
+          { value: 'Blue', label: 'Blue' },
+        ],
+      },
+      {
+        key: 'q1',
+        type: 'multiselect',
+        title: 'Size',
+        options: [{ value: 'S', label: 'S' }],
+      },
+    ])
+    expect(screen.getByText(/\+--\+/).tagName).toBe('PRE')
+    fireEvent.click(screen.getByRole('radio', { name: /Red/ }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'S' }))
+    type('Note for Color', 'x'.repeat(1025))
+    await send()
+    expect(onSend).not.toHaveBeenCalled()
+    type('Note for Color', 'warm please')
+    expect(screen.queryByLabelText('Note for Size')).toBeNull()
+    await send()
+    expect(onSend).toHaveBeenCalledWith(
+      { q0: 'Red', q1: ['S'] },
+      { q0: 'warm please' },
+    )
+  })
+
+  it("a note of a field without a title is named by the field's key", () => {
+    renderForm([{ ...question, title: undefined, notes: true }])
+    expect(screen.getByLabelText('Note for q0')).toBeInTheDocument()
+  })
+
   it('a question is a group of options with its own text, sent as picked', async () => {
     renderForm([question])
     const group = screen.getByRole('group', { name: /Color/ })
@@ -41,7 +78,7 @@ describe('PromptForm', () => {
     expect(screen.getByText('warm')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('radio', { name: /Blue/ }))
     await send()
-    expect(onSend).toHaveBeenCalledWith({ q0: 'Blue' })
+    expect(onSend).toHaveBeenCalledWith({ q0: 'Blue' }, {})
   })
 
   it('other text replaces the option picked, and an option replaces it back', async () => {
@@ -51,14 +88,14 @@ describe('PromptForm', () => {
     expect(screen.getByRole('radio', { name: 'Other…' })).toBeChecked()
     expect(screen.getByRole('radio', { name: /Red/ })).not.toBeChecked()
     await send()
-    expect(onSend).toHaveBeenLastCalledWith({ q0: 'Green' })
+    expect(onSend).toHaveBeenLastCalledWith({ q0: 'Green' }, {})
     fireEvent.click(screen.getByRole('radio', { name: /Red/ }))
     await send()
-    expect(onSend).toHaveBeenLastCalledWith({ q0: 'Red' })
+    expect(onSend).toHaveBeenLastCalledWith({ q0: 'Red' }, {})
     // Other again, with the text typed before
     fireEvent.click(screen.getByRole('radio', { name: 'Other…' }))
     await send()
-    expect(onSend).toHaveBeenLastCalledWith({ q0: 'Green' })
+    expect(onSend).toHaveBeenLastCalledWith({ q0: 'Green' }, {})
   })
 
   it('a default that is not an option starts as other text', () => {
@@ -100,10 +137,10 @@ describe('PromptForm', () => {
     type('Other answer', 'XL')
     expect(add).toBeDisabled()
     await send()
-    expect(onSend).toHaveBeenLastCalledWith({ q1: ['M', 'XL'] })
+    expect(onSend).toHaveBeenLastCalledWith({ q1: ['M', 'XL'] }, {})
     fireEvent.click(screen.getByRole('checkbox', { name: 'XL' }))
     await send()
-    expect(onSend).toHaveBeenLastCalledWith({ q1: ['M'] })
+    expect(onSend).toHaveBeenLastCalledWith({ q1: ['M'] }, {})
   })
 
   it('fields of every kind, each with its own input, sent typed', async () => {
@@ -157,12 +194,15 @@ describe('PromptForm', () => {
     type('Ratio', '0.5')
     fireEvent.click(screen.getByLabelText(/Public/))
     await send()
-    expect(onSend).toHaveBeenCalledWith({
-      name: 'svc',
-      replicas: 2,
-      ratio: 0.5,
-      public: true,
-    })
+    expect(onSend).toHaveBeenCalledWith(
+      {
+        name: 'svc',
+        replicas: 2,
+        ratio: 0.5,
+        public: true,
+      },
+      {},
+    )
   })
 
   it('a required checkbox is marked as other fields are', () => {
@@ -196,7 +236,7 @@ describe('PromptForm', () => {
     type('N', '3')
     expect(summary).toBeEmptyDOMElement()
     await send()
-    expect(onSend).toHaveBeenCalledWith({ name: 'svc', n: 3 })
+    expect(onSend).toHaveBeenCalledWith({ name: 'svc', n: 3 }, {})
   })
 
   it('date fields use the date inputs', () => {
@@ -373,15 +413,18 @@ describe('PromptForm', () => {
     expect(screen.queryByLabelText(/Domain/)).toBeNull()
     type('Reason', 'internal')
     await send()
-    expect(onSend).toHaveBeenLastCalledWith({
-      public: false,
-      reason: 'internal',
-    })
+    expect(onSend).toHaveBeenLastCalledWith(
+      { public: false, reason: 'internal' },
+      {},
+    )
     fireEvent.click(screen.getByLabelText('Public'))
     expect(screen.queryByLabelText('Reason')).toBeNull()
     type(/Domain/, 'd.com')
     await send()
-    expect(onSend).toHaveBeenLastCalledWith({ public: true, domain: 'd.com' })
+    expect(onSend).toHaveBeenLastCalledWith(
+      { public: true, domain: 'd.com' },
+      {},
+    )
   })
 
   it('locks every input while sending', () => {

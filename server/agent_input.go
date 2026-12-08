@@ -330,6 +330,17 @@ func (in *agentInput) markAnswered(pane, sig string) {
 	in.promptsMu.Lock()
 	defer in.promptsMu.Unlock()
 	in.answeredSig[pane] = answeredMark{sig, time.Now().Add(agentAnsweredHold)}
+	in.dropPromptsLocked(pane, sig)
+}
+
+// dropPrompts drops every id issued for pane's dialog sig.
+func (in *agentInput) dropPrompts(pane, sig string) {
+	in.promptsMu.Lock()
+	defer in.promptsMu.Unlock()
+	in.dropPromptsLocked(pane, sig)
+}
+
+func (in *agentInput) dropPromptsLocked(pane, sig string) {
 	for id, r := range in.prompts {
 		if r.pane == pane && r.sig == sig {
 			delete(in.prompts, id)
@@ -1221,6 +1232,19 @@ func (a *agentAPI) handlePrompt(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	sc := readAgentScreen(s.Agent, screen)
+	// A question held for Claude Code's hook: its card comes from the
+	// request's JSON, unless the screen shows another dialog (a tool's
+	// permission, the folder's trust) the card would hide. A question just
+	// answered through the hook is no card while Claude Code still draws it.
+	if sc.prompt == nil || sc.prompt.Kind != "permission" && sc.prompt.Kind != "trust" {
+		if p := a.claudeHookPrompt(paneID, s, isViewOnly(r)); p != nil {
+			jsonOK(w, promptResponse{Prompt: p, Activity: sc.activity, Suggestion: sc.suggestion, SuggestionCut: sc.suggestionCut, Queued: sc.queued})
+			return
+		}
+		if sc.prompt != nil && a.claudeHook.justDecided(paneID) {
+			sc.prompt = nil
+		}
+	}
 	if isViewOnly(r) {
 		jsonOK(w, promptResponse{Prompt: viewPrompt(sc), Activity: sc.activity, Suggestion: sc.suggestion, SuggestionCut: sc.suggestionCut, Queued: sc.queued})
 		return
@@ -1522,9 +1546,15 @@ func optionLabel(p AgentPrompt, choice json.RawMessage) string {
 func (a *agentAPI) answer(ctx context.Context, wr agentWriter, paneID, promptID string, choice json.RawMessage, cli bool, out **promptRecord) error {
 	var key, text, decision string
 	var answer map[string]any
+	var held claudeHookChoice
 	step := -1
 	typed := false
 	rec, err := a.input.consumePrompt(paneID, promptID, func(r *promptRecord) error {
+		if r.prompt.claudeHeld != nil {
+			var err error
+			held, err = claudeHookChoiceOf(r.prompt, choice)
+			return err
+		}
 		// The CLI (and another Termote over the bridge) never picks an
 		// option that stops a permission dialog from asking again.
 		if cli && r.prompt.Kind == "permission" && !cliMayChoose(r.prompt, choice) {
@@ -1557,6 +1587,9 @@ func (a *agentAPI) answer(ctx context.Context, wr agentWriter, paneID, promptID 
 	}
 	if out != nil {
 		*out = rec
+	}
+	if rec.prompt.claudeHeld != nil {
+		return a.answerClaudeHeld(ctx, wr, paneID, rec, held)
 	}
 	s, err := sessionNowFor(ctx, wr, paneID, rec.prompt.Kind == "trust")
 	if err != nil {

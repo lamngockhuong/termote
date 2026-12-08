@@ -607,6 +607,36 @@ export async function setPlanLimitsStatusline(
   return r.results
 }
 
+// Claude Code questions through its hook (Settings): whether it is on, in
+// which Claude config dirs, and the panes' dirs not yet turned on. A dir's
+// name (its path) only for a full client of this server.
+export interface ClaudeHookState {
+  available: boolean
+  reason?: 'native_only' | 'unstable_install'
+  full: boolean
+  browserOnly?: boolean
+  enabled: boolean
+  dirs: PlanLimitsDir[]
+  pendingDirs: PlanLimitsDir[]
+}
+
+export async function fetchClaudeHookState(): Promise<ClaudeHookState> {
+  const res = await fetch(`${apiBase()}/claude-hook/state`, {
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  })
+  if (!res.ok) throw await requestError(res)
+  return res.json()
+}
+
+// Turns the hook on (in the default dir and the pane dirs named) or off
+// (in the dirs named, or all of them).
+export function setClaudeHook(
+  enabled: boolean,
+  dirs: string[] = [],
+): Promise<{ results: StatuslineResult[]; state: ClaudeHookState }> {
+  return planLimitsWrite('/claude-hook/settings', { enabled, dirs })
+}
+
 // Reads every account's limits now; the next overview read shows them.
 export async function refreshPlanLimits(): Promise<void> {
   await planLimitsWrite('/plan-limits/refresh', {})
@@ -2255,6 +2285,8 @@ export interface AgentPrompt {
     index: number
     label: string
     detail?: string
+    // What the option would look like (a Claude Code question's preview)
+    preview?: string
     checked?: boolean
     // A trust dialog's option that trusts the folder or its hooks: asked
     // again before it is sent
@@ -2271,6 +2303,9 @@ export interface AgentPrompt {
   // An OpenCode permission's action (shell, edit...): its title and options
   // are worded here, in the app's language
   action?: string
+  // A Claude Code question held for its hook, answered as data: cancel
+  // leaves it to the terminal, whose dialog stays open
+  hook?: boolean
 }
 
 // One field of an OpenCode form. A string with options takes one of them,
@@ -2284,8 +2319,15 @@ export interface PromptField {
   required?: boolean
   format?: 'email' | 'uri' | 'date' | 'date-time'
   placeholder?: string
-  options?: { value: string; label: string; detail?: string }[]
+  options?: {
+    value: string
+    label: string
+    detail?: string
+    preview?: string
+  }[]
   custom?: boolean
+  // The field takes a note beside its answer (a Claude Code question)
+  notes?: boolean
   minLength?: number
   maxLength?: number
   minimum?: number
@@ -2377,7 +2419,7 @@ export type AgentChoice =
   | 'next'
   | { step: number }
   | { text: string }
-  | { answer: Record<string, FormValue> }
+  | { answer: Record<string, FormValue>; notes?: Record<string, string> }
 
 // The server's limit on a typed answer, in UTF-8 bytes
 export const MAX_FREE_TEXT_BYTES = 1024

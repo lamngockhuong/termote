@@ -249,6 +249,29 @@ nó bỏ tích được như các lựa chọn khác.
 Câu hỏi có khung xem trước bên cạnh các lựa chọn cũng trả lời như vậy: chạm một lần là chọn. Riêng khung xem
 trước chỉ hiện trong terminal.
 
+### Nhận câu hỏi của Claude Code dưới dạng dữ liệu
+
+Trên server chạy native, bạn có thể để Claude Code gửi thẳng câu hỏi cho Termote thay vì để Termote đọc từ
+màn hình: bật **Cài đặt > Câu hỏi của Claude Code**. Trước khi bật, một hộp thoại cho biết những gì sẽ thay
+đổi: Termote thêm ba mục vào phần `hooks` trong `settings.json` của Claude Code (`PermissionRequest` và
+`PostToolUse` cho `AskUserQuestion`, cùng `Stop`), mỗi mục chạy `termote claude-hook`, và giữ một bản sao là
+`settings.json.termote-bak` cho tới khi thay đổi cuối cùng của Termote ở đó được gỡ. Cần Claude Code 2.1.330 trở
+lên ở máy chạy Termote (có trong `PATH` của nó). Chỉ trình duyệt đăng nhập bằng mật khẩu hoặc thiết bị đã ghép cặp mới bật được;
+thiết bị nào có toàn quyền cũng tắt được. Pane nào chạy Claude Code với thư mục cấu hình riêng sẽ hiện ở đó, và
+chỉ được gắn hook khi bạn bật riêng cho nó.
+
+Trong lúc một câu hỏi đang chờ, thẻ được dựng từ chính dữ liệu Claude Code gửi, dù terminal vẽ thế nào: một câu
+hỏi vẫn dùng các nút như trên, nhiều câu hỏi gộp thành một form, mỗi câu một trường, có ô ghi chú (không bắt
+buộc) cho từng câu, khung xem trước hiện ngay dưới lựa chọn của nó. Terminal vẫn hiện hộp thoại của nó, nên bạn
+trả lời bên nào cũng được: nếu trả lời trong terminal trước, thẻ tự đóng, và câu trả lời gửi từ thẻ sau đó sẽ
+báo rằng câu hỏi đã được trả lời ở terminal. **Trả lời trong terminal** để câu hỏi lại cho terminal. Hộp thoại
+xin quyền vẫn được đọc từ màn hình như cũ.
+
+Ngoài pane của Termote, hoặc lúc Termote đang tắt, `termote claude-hook` thoát ngay và Claude Code hỏi trong
+hộp thoại của nó như trước; các hook của riêng bạn vẫn chạy bình thường. Tắt công tắc, hoặc chạy
+`termote uninstall`, chỉ gỡ các mục của Termote (mục nào bạn đã sửa thì được giữ nguyên); nếu gỡ Termote bằng
+`brew uninstall` thì hãy tắt công tắc trước.
+
 ### Hộp thoại tin cậy lúc khởi động
 
 Hai hộp thoại agent mở ngay khi khởi động cũng hiện thành thẻ, trên cả tmux lẫn Herdr: hộp thoại hỏi có tin
