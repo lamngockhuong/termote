@@ -39,6 +39,7 @@ import {
   fetchHistoryTranscript,
   fetchHostStats,
   fetchLastCommit,
+  fetchMachineHealth,
   fetchMachines,
   fetchMuxUpdate,
   fetchOverview,
@@ -272,6 +273,25 @@ describe('mux API client', () => {
     expect(await fetchHealth()).toEqual({ status: 'ok', apiVersion: 1 })
     expect(calls[0].url).toBe('/api/mux/health')
     expect(calls[0].init?.signal).toBeInstanceOf(AbortSignal)
+  })
+
+  it("fetchMachineHealth reads the open machine's health, and rejects a refused read", async () => {
+    setCurrentMachineForTest('0123456789abcdef')
+    try {
+      const { calls } = mockFetch(
+        { body: { version: '2.40.0', install: 'release' } },
+        { body: { error: 'offline', code: 'machine_offline' }, status: 502 },
+      )
+      expect(await fetchMachineHealth()).toEqual({
+        version: '2.40.0',
+        install: 'release',
+      })
+      expect(calls[0].url).toBe('/api/machines/0123456789abcdef/mux/health')
+      expect(calls[0].init?.signal).toBeInstanceOf(AbortSignal)
+      await expect(fetchMachineHealth()).rejects.toMatchObject({ status: 502 })
+    } finally {
+      setCurrentMachineForTest('')
+    }
   })
 
   it('fetchSnapshot gives up on a reply that never arrives', async () => {

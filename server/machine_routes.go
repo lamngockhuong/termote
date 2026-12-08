@@ -18,10 +18,13 @@ import (
 
 // MachineInfo is a machine in the snapshot and in the machines list.
 type MachineInfo struct {
-	ID     string         `json:"id"`
-	Label  string         `json:"label"`
-	Status string         `json:"status"`
-	Groups []MachineGroup `json:"groups,omitempty"`
+	ID     string `json:"id"`
+	Label  string `json:"label"`
+	Status string `json:"status"`
+	// Version is the machine's Termote release (versionRe only), online
+	// machines in the machines list only.
+	Version string         `json:"version,omitempty"`
+	Groups  []MachineGroup `json:"groups,omitempty"`
 }
 
 // MachineGroup, MachineTab and MachinePane are a machine's snapshot cut
@@ -157,14 +160,15 @@ func (p *machinePoller) drop(id string) {
 	p.mu.Unlock()
 }
 
-// infos is every machine with its status, and with groups its last
-// snapshot cut down.
-func (p *machinePoller) infos(groups bool) []MachineInfo {
+// infos is every machine with its status, and for the machines list (list)
+// its release and its last snapshot cut down.
+func (p *machinePoller) infos(list bool) []MachineInfo {
 	out := []MachineInfo{}
 	for _, l := range p.mm.all() {
 		status, _ := l.state()
 		mi := MachineInfo{ID: l.rec.ID, Label: l.rec.Label, Status: status}
-		if groups && status == "online" {
+		if list && status == "online" {
+			mi.Version = l.onlineVersion()
 			p.mu.Lock()
 			s, ok := p.last[l.rec.ID]
 			p.mu.Unlock()

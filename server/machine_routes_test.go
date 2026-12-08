@@ -142,7 +142,7 @@ func TestMachinePoller(t *testing.T) {
 	// The fake answers health only: a snapshot read that fails to decode
 	// as one keeps nothing.
 	l.mu.Lock()
-	l.checked, l.status = true, "online"
+	l.checked, l.status, l.version = true, "online", "2.40.0"
 	l.mu.Unlock()
 	p.mu.Lock()
 	p.last[l.rec.ID] = Snapshot{Groups: []Group{{ID: "g", Name: "G", Tabs: []Tab{{ID: "t", Name: "T", Panes: []Pane{{ID: "p", Title: "secret", Agent: &AgentInfo{Name: "claude", Status: "working"}}}}}}}}
@@ -152,8 +152,11 @@ func TestMachinePoller(t *testing.T) {
 	if !strings.Contains(string(b), `"name":"claude"`) || strings.Contains(string(b), "secret") {
 		t.Errorf("infos: %s", b)
 	}
-	if infos := p.infos(false); infos[0].Groups != nil {
-		t.Error("groups without asking")
+	if infos[0].Version != "2.40.0" {
+		t.Errorf("the list carries no version of an online machine: %+v", infos[0])
+	}
+	if infos := p.infos(false); infos[0].Groups != nil || infos[0].Version != "" {
+		t.Error("groups or version without asking")
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
@@ -166,6 +169,9 @@ func TestMachinePoller(t *testing.T) {
 	p.pollAll(context.Background())
 	if s, _ := l.state(); s != "offline" {
 		t.Errorf("status after a failed poll: %q", s)
+	}
+	if infos := p.infos(true); infos[0].Version != "" {
+		t.Errorf("an offline machine kept its version: %+v", infos[0])
 	}
 	mm.keepUp = func() bool { return true }
 	p.listed = time.Time{}

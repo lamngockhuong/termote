@@ -535,6 +535,24 @@ export default {
   'settings.updates.runAlready': 'An update is already running',
   'settings.updates.runFailed': 'Could not start the update: {message}',
   'settings.updates.notes': 'Release notes for v{version}',
+  // The open machine's update (components/machine-update-block.tsx)
+  'settings.updates.machineTitle': 'Termote on {label}',
+  'settings.updates.machineReading': 'Reading the Termote on {label}…',
+  'settings.updates.machineFailed': 'Could not read the Termote on {label}.',
+  'settings.updates.machineVersion': '{label} runs v{version}',
+  'settings.updates.machineNewest': '{label} is on the newest version.',
+  'settings.updates.machinePassesHere':
+    'v{version} is newer than this Termote (v{here}): update this one too, or it may no longer reach {label}.',
+  'settings.updates.machineHow':
+    'Run in a terminal on {label} (a Termote one works too):',
+  'settings.updates.machineCheckout':
+    '{label} runs Termote from a git checkout: pull, rebuild and restart it there.',
+  'settings.updates.machineUnknown':
+    'Termote on {label} was not installed by the installer or Homebrew, so it cannot update itself. Install it again there with the installer; from then on, termote update updates it.',
+  'settings.updates.machineRun': 'Update {label} in a new tab',
+  'settings.updates.machineRunStarted':
+    'Updating {label} in tab {name}. Its connection drops while it restarts.',
+  'settings.updates.runningHere': 'This Termote runs v{version}',
   // The terminal backend's update (components/mux-update-block.tsx)
   'settings.backend.title': 'Terminal backend',
   'settings.backend.version': '{name} {version}',

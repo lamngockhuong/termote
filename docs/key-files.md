@@ -81,6 +81,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `pwa/src/utils/app-update.ts`                     | Server version vs this page, reload banner, SW skip waiting    |
 | `pwa/src/components/updates-section.tsx`          | Settings > Updates: running/newest version, update command     |
 | `pwa/src/components/mux-update-block.tsx`         | Settings > Updates: the terminal backend's version and update  |
+| `pwa/src/components/machine-update-block.tsx`     | Settings > Updates: the open machine's Termote and its update  |
 | `pwa/src/utils/star-prompt.ts`                    | Version this browser last ran; star prompt after an update     |
 | `pwa/src/components/star-prompt-card.tsx`         | Settings > Updates: the one-time Star on GitHub card           |
 | `pwa/src/hooks/use-gestures.ts`                   | Hammer.js gesture handling                                     |
@@ -491,6 +492,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/bridge_socket.go`                         | Machine bridge socket, `bridgeAuth` (`authMachine`)            |
 | `server/cli_bridge.go`                            | `bridge`: the forced command another Termote's key runs        |
 | `server/cli_machine.go`                           | `machine add/list/remove/status/import/whereami`               |
+| `server/cli_machine_update.go`                    | `machine update`: a machine's own `termote update` over ssh    |
 | `server/machine_store.go`                         | `machines.json`: records, checks, atomic save                  |
 | `server/machine_ssh_args.go`                      | Every ssh/ssh-keygen argv, forced command, key line            |
 | `server/machine_conn.go`                          | ssh process as a `net.Conn`, greeting, stderr status           |

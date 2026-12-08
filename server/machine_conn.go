@@ -173,6 +173,30 @@ func classifySSHError(stderr string) error {
 // machineConn is a net.Conn over an ssh's stdio.
 type machineConn struct {
 	p *sshProc
+	// version is the machine's Termote release its greeting named, or ""
+	// (a development build, or text that is no version).
+	version string
+}
+
+func (c *machineConn) bridgeVersion() string { return c.version }
+
+// greetingVersion is the release after bridgeGreeting in line, or "" when
+// it is no version: an older bridge or a dev build still connects.
+func greetingVersion(line string) string {
+	v := strings.TrimSpace(strings.TrimPrefix(line, bridgeGreeting))
+	if !versionRe.MatchString(v) {
+		return ""
+	}
+	return v
+}
+
+// connBridgeVersion is the release a bridge connection's greeting named, or
+// "" for a connection without one (a bridge socket joined directly).
+func connBridgeVersion(c net.Conn) string {
+	if v, ok := c.(interface{ bridgeVersion() string }); ok {
+		return v.bridgeVersion()
+	}
+	return ""
 }
 
 func (c *machineConn) Read(b []byte) (int, error)  { return c.p.stdout.Read(b) }
@@ -237,5 +261,5 @@ func dialMachineSSH(ctx context.Context, argv []string) (net.Conn, string, error
 		p.stop()
 		return nil, "unexpected first line from the machine", errMachineIncompatible
 	}
-	return &machineConn{p: p}, "", nil
+	return &machineConn{p: p, version: greetingVersion(r.line)}, "", nil
 }

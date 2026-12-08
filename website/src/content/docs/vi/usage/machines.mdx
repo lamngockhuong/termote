@@ -123,10 +123,36 @@ termote machine status                  # trạng thái server đang thấy: onl
 | Ngoại tuyến | Không nối SSH được, hoặc máy đó không chạy server Termote | Kiểm tra máy có đang bật không, và chạy `termote start` trên đó |
 | Khóa bị từ chối | Khóa của Termote chưa được cài trên máy đó | `termote machine remove` rồi `add` lại |
 | Host key đã đổi | Host key của máy khác với key đã lưu | Nếu bạn biết lý do, `remove`, xóa key cũ trong `known_hosts` của bạn (`ssh-keygen -R <host>`), rồi `add` lại |
-| Khác phiên bản Termote | Hai Termote dùng hai phiên bản API khác nhau | Cập nhật cả hai lên cùng một bản |
+| Khác phiên bản Termote | Hai Termote dùng hai phiên bản API khác nhau | Cập nhật cả hai lên cùng một bản ([`termote machine update`](#cập-nhật-một-máy)) |
 
 Sau mỗi lần lỗi, server chờ rồi mới thử lại (5 giây, mỗi lần gấp đôi, tối đa 5 phút);
 `termote machine status` và sidebar cho biết nguyên nhân.
+
+## Cập nhật một máy
+
+```bash
+termote machine update pi               # lên bản mới nhất, sau khi bạn đồng ý
+termote machine update pi --version 2.40.0 --yes
+```
+
+Lệnh này chạy `termote update` trên máy đó qua chính SSH của bạn, kết quả hiện ngay trong terminal của
+bạn, nên máy đó tuân theo đúng các quy tắc như khi bạn tự cập nhật ở đó: không bao giờ lùi về bản cũ hơn
+nếu không có `--version`, kiểm tra chữ ký của bản phát hành, và quay lại bản trước nếu bản mới không chạy
+được. Server trên máy đó sẽ khởi động lại. Sau đó lệnh cho biết máy đã lên bản nào và kiểm tra máy tính
+này vẫn kết nối được tới nó. Khi không chạy trong terminal, bạn cần thêm `--yes`.
+
+Lệnh chỉ cập nhật bản cài bằng trình cài đặt. Nếu máy đó cài Termote bằng Homebrew hay chạy từ một git
+checkout, lệnh sẽ in ra lệnh cần chạy trên máy đó; máy chạy Windows thì cập nhật ngay trên máy (`termote
+update`) hoặc từ ứng dụng.
+
+Trong ứng dụng, khi đang mở một máy, **Cài đặt > Cập nhật** hiện Termote của máy đó trước, tách riêng
+với Termote của máy tính này: phiên bản, bản mới nhất và lệnh cập nhật ứng với cách cài. Thiết bị có toàn
+quyền sẽ có thêm nút chạy bản cập nhật trong một tab mới trên máy đó. Trong sidebar, máy nào chưa lên
+bản mới nhất sẽ có biểu tượng cập nhật bên cạnh; bấm vào đó để mở **Cài đặt > Cập nhật** của máy đó.
+
+Một máy được cập nhật lên bản mới hơn Termote trên máy tính này có thể dùng phiên bản API khác (**Khác
+phiên bản Termote**): cả `termote machine update` lẫn Cài đặt đều cảnh báo trường hợp này. Hãy cập nhật
+luôn máy tính này (`termote update`).
 
 ## Gỡ máy
 

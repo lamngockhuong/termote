@@ -122,10 +122,36 @@ termote machine status                  # what the running server sees: online, 
 | Offline | No SSH connection, or no Termote server running there | Check the computer is on, and `termote start` there |
 | Key refused | Termote's key is not installed there | `termote machine remove`, then `add` again |
 | Host key changed | The computer's host key is not the one saved | If you expected it, `remove`, remove the old key from your own `known_hosts` (`ssh-keygen -R <host>`), and `add` again |
-| Another Termote release | The two Termotes speak different API versions | Update both to the same release |
+| Another Termote release | The two Termotes speak different API versions | Update both to the same release ([`termote machine update`](#update-a-machine)) |
 
 After a failure the server waits before trying again (5 seconds, doubling up to 5 minutes); `Termote
 machine status` and the sidebar show why.
+
+## Update a machine
+
+```bash
+termote machine update pi               # to the latest release, after a yes
+termote machine update pi --version 2.40.0 --yes
+```
+
+It runs `termote update` on that computer over your own SSH login, with its output in your terminal, so
+the machine follows the same rules as when you update it there: it never goes back to an older release
+without `--version`, checks the release's signature, and puts the previous version back if the new one
+does not come up. Its server restarts. Then it says the version the machine moved to and checks that
+this computer still reaches it. Without a terminal it needs `--yes`.
+
+It only updates an install made by the installer. A computer with Termote from Homebrew or from a git
+checkout gets the command to run there instead, and a Windows machine is updated there (`termote
+update`) or from the app.
+
+In the app, with a machine open, **Settings > Updates** shows that machine's Termote first, apart from
+this computer's: its version, the newest release, and the command for its install. A device with full
+access gets a button that runs the update in a new tab on that machine. In the sidebar, a machine behind
+the newest release has an update badge next to it; it opens **Settings > Updates** on that machine.
+
+A machine updated past this computer's Termote may speak another API version (**Another Termote
+release**): `termote machine update` and Settings both warn about it. Update this computer too
+(`termote update`).
 
 ## Remove a machine
 

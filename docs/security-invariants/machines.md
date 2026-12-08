@@ -82,7 +82,7 @@ Part of the [security invariants](README.md): other Termote servers reached over
   runs nothing else and reads no command from the app. The socket signs nobody in, so the link gives
   a caller nothing it could not get from TCP on loopback; through `wsl.exe` it runs as the WSL user,
   who owns that server
-- **Machines CLI** (`server/cli_machine.go`, `server/machine_store.go`, `server/machine_ssh_args.go`):
+- **Machines CLI** (`server/cli_machine.go`, `server/cli_machine_update.go`, `server/machine_store.go`, `server/machine_ssh_args.go`):
   only `termote machine add|remove|import --herdr` change `machines.json` (config dir, 0600, temp file
   renamed, at most 32, id 16 random hex); a record failing a check (alias
   `^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`, printable label ≤ 64, remote paths absolute with no quote,
@@ -145,7 +145,19 @@ Part of the [security invariants](README.md): other Termote servers reached over
   nothing (`login:false` for a refused login, never a password prompt). `machine user-key [--create] [--json]`
   prints the user's own public key (`~/.ssh/id_ed25519.pub`, then `id_ecdsa`, `id_rsa`), never a private one;
   `--create` runs `ssh-keygen -q -t ed25519 -N "" -f ~/.ssh/id_ed25519` only when no key is found and that path
-  is free (a private key without its `.pub` is refused, never overwritten)
+  is free (a private key without its `.pub` is refused, never overwritten). `machine update <id|label>
+  [--version <X.Y.Z>] [--yes]` changes nothing of Termote's here: it runs the machine's own `termote update`
+  over the user's ssh (`sshUserArgv`, `termote-<id>` in Termote's known_hosts; Termote's key runs only
+  `bridge`), after a yes (or `--yes`; without a terminal and without `--yes` it refuses before any ssh).
+  Its whereami first (`TERMOTE-NOT-FOUND` stops it; `TERMOTE-OLD` goes on with its `exe=` path checked by
+  `validRemotePath`); a Windows machine and a `noUpdate` install (Homebrew, a checkout) are told how to
+  update by hand, nothing run. The command is `remoteExeScript('<exe>', update [--version <v>])`: `<exe>`
+  passed as `$0` after `validRemotePath`, fixed words and a `versionRe` version only (a bad `--version` is a
+  usage error); the machine's update applies its own rules (never older without `--version`, signed
+  releases, its lock and rollback). Its output reaches the user's terminal (stderr), never a log. Then
+  whereami again and the service's own check (greeting, `apiVersion`): a machine left speaking another API,
+  or newer than this Termote, is a warning naming `termote update` here; the running server is told over
+  the local socket (`machines/reload`)
 - **Machine transport** (`server/machine_link.go`, `server/machine_conn.go`, `server/machine_serve.go`,
   `server/machine_proc_*.go`): the server reads `machines.json` only with a saved config (never in the
   container). Each machine gets one master `ssh -M -N -S <ctl> -o ControlPersist=no` (Unix) at
@@ -154,7 +166,8 @@ Part of the [security invariants](README.md): other Termote servers reached over
   there gets `-O exit` and is removed before a new master. Every HTTP connection is one
   `ssh -S <ctl> ... -- <alias> bridge` (Windows: its own ssh) with the service options of the Machines
   CLI entry, used only after the greeting line (10 s, read up to the reader's 4 KB buffer: a longer first
-  line is incompatible, greeting or not, never read to its end) and, after any failure, an equal `apiVersion` over a
+  line is incompatible, greeting or not, never read to its end; the release after its prefix is kept as
+  the machine's version only when it matches `versionRe`, else none, never an error) and, after any failure, an equal `apiVersion` over a
   connection of its own; at most 16 per machine (a forwarded stream frees its slot once upgraded), idle
   90 s, and an answer's headers awaited at most 8 min (`machineResponseHeaderWait`, above the longest agent
   message, `messageBudget`, and a worktree change, a test checks), a health answer at most 20 s
@@ -245,7 +258,9 @@ Part of the [security invariants](README.md): other Termote servers reached over
   machine no longer stored left out), never a view-only one's, and asks no machine anything: a row
   may name a job the machine has finished (`TestJobListRemoteOwned`)
 - **Machines list** (`server/machine_routes.go`): `GET /api/mux/machines` (same-site read, every role)
-  → `{machines: [{id, label, status, groups?}]}`, groups cut to group/tab/pane ids and names and the
+  → `{machines: [{id, label, status, version?, groups?}]}`, `version` an online machine's Termote release
+  from its last connection's greeting (`versionRe` only; cleared when it goes offline, so a stale one never
+  shows; the release its own `health` gives any client of it), groups cut to group/tab/pane ids and names and the
   agent's name, status and since (no title, process, metadata or path); never an alias, user or
   path. The snapshot carries `machines: [{id, label, status}]` and `caps.machines`. Listing keeps
   every machine's snapshot polled (`peek=1`, as view) every 5 s (Windows 15 s) for 60 s, or always

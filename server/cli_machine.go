@@ -58,8 +58,10 @@ func (c *cli) cmdMachine(args []string) error {
 		return c.machineWhereami()
 	case "user-key":
 		return c.machineUserKey(args[1:])
+	case "update":
+		return c.machineUpdate(args[1:])
 	}
-	return usageError("unknown machine command: %s (use: add, list, remove, status, import --herdr, user-key)", args[0])
+	return usageError("unknown machine command: %s (use: add, list, remove, status, update, import --herdr, user-key)", args[0])
 }
 
 // machineAddOpts are the flags of machine add.

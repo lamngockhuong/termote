@@ -61,6 +61,7 @@ termote container up --mux zellij          # container, Zellij inside it (any ho
 termote start --user alice                 # native, log in as alice instead of admin
 termote show-password                      # print the saved username and password
 termote machine add pi                     # reach another Termote over SSH (Machines in the sidebar)
+termote machine update pi                  # update that machine's Termote to the latest release (--version pins)
 termote link / unlink                      # create/remove the 'termote' global command
 termote update                             # update to the latest release
 termote update --version 1.0.0 --force     # pin/reinstall a specific version
@@ -186,7 +187,8 @@ link / unlink        Create or remove the 'termote' command in ~/.local/bin
 show-password        Show the saved username and passwords (native, container); --json: {user, native, container},
                      what the desktop app reads after its own dialog
 machine <cmd>        Machines reached over SSH: add <alias> [--label --print-key --remote-exe --no-check --yes], list, remove [--yes |
-                     --keep-remote-key], status [--json], import --herdr, user-key [--create] [--json] (the user's own public key);
+                     --keep-remote-key], status [--json], update <id|label> [--version --yes] (its own termote update over your
+                     ssh, server/cli_machine_update.go), import --herdr, user-key [--create] [--json] (the user's own public key);
                      without a terminal (the desktop app): add --scan-host-key --json, then --host-key=<fp> [--dry-run --json]
                      with --allow-key, --allow-install=<v>, --allow-update=<v>, one flag per question (server/cli_machine_consent.go)
 bridge               The forced command another termote's key runs here (never by hand)

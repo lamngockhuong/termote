@@ -527,7 +527,8 @@ Commands:
   show-password        Show the saved username and passwords (native, container); --json prints
                        {user, native, container} (what the desktop app reads; "" for a side without one)
   machine <cmd>        Machines this Termote reaches over SSH: add <ssh alias>, list,
-                       remove <id|label> [--yes | --keep-remote-key], status, import --herdr,
+                       remove <id|label> [--yes | --keep-remote-key], status,
+                       update <id|label> [--version <X.Y.Z>] [--yes], import --herdr,
                        user-key [--create] [--json] (your own public SSH key, for a machine
                        that only takes a password; --create makes one without a passphrase)
   settings <cmd>       PWA settings an agent may propose: schema [--json] lists them,
@@ -636,6 +637,11 @@ on Linux and macOS, to install Termote there when it is missing, or update it wh
   --allow-install <version>  With --host-key: agree to install that Termote there (or latest)
   --allow-update <version>   With --host-key: agree to update Termote there to that version;
                              a question without its flag (the machine changed) is refused
+
+Options of machine update (runs the machine's own 'termote update' over your ssh, after
+a yes; its server restarts; Linux and macOS, a release install there):
+  --version <X.Y.Z>          Update to that release instead of the latest
+  --yes                      Update without asking (needed without a terminal)
 
 Options of agents (a <pane> is its id or a name only one pane has):
   --machine <label|id>       Run the command (not ask) on one of your machines (termote machine

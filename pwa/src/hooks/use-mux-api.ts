@@ -270,6 +270,9 @@ export interface MachineInfo {
   id: string
   label: string
   status: MachineStatus
+  // Its Termote release, while it is online (absent from an older server,
+  // or a machine whose greeting named none)
+  version?: string
   // Its last snapshot, cut down to names and agents (online machines only)
   groups?: Array<{
     id: string
@@ -792,6 +795,17 @@ export async function fetchHealth(signIn = openSignIn): Promise<Health> {
     }),
     signIn,
   )
+}
+
+// Reads the open machine's health through this server's proxy: its
+// Termote's version and install, for Settings > Updates there. Never opens
+// the sign-in page: a refused read is the machine's, not this browser's.
+export async function fetchMachineHealth(): Promise<Health> {
+  const res = await fetch(`${apiBase()}/health`, {
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  })
+  if (!res.ok) throw await requestError(res)
+  return res.json()
 }
 
 // Ends this browser's session on the server and expires its cookie.

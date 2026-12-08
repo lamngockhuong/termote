@@ -33,6 +33,16 @@ import { type MuxSnapshot, RequestError } from './hooks/use-mux-api'
 import { usePushSubscription } from './hooks/use-push-subscription'
 import { resetAllShortcuts, setShortcut } from './hooks/use-shortcuts'
 import { setCurrentMachineForTest } from './utils/api-base'
+
+const mockSwitchMachine = vi.fn()
+vi.mock('./utils/api-base', async (orig) => {
+  const real = await orig<typeof import('./utils/api-base')>()
+  return {
+    ...real,
+    switchMachine: (id: string, hash?: string) => mockSwitchMachine(id, hash),
+  }
+})
+
 import { takeDraftInsert } from './utils/chat-draft'
 import { setFocusWindowForTest } from './utils/focus-mode'
 import {
@@ -901,6 +911,7 @@ vi.mock('./components/settings-modal', () => ({
       runInApp?: boolean
       onUpdateApp?: () => Promise<string | undefined>
       backend?: { onRun?: (name: string) => Promise<string | undefined> }
+      machine?: { label: string; onRun?: () => Promise<string | undefined> }
     }
     onShowWelcome?: () => void
     onStartTour?: () => void
@@ -939,6 +950,21 @@ vi.mock('./components/settings-modal', () => ({
           >
             RunUpdate
           </button>
+        )}
+        {updates?.machine && (
+          <span data-testid="machine-update" data-label={updates.machine.label}>
+            {updates.machine.onRun && (
+              <button
+                onClick={async (e) => {
+                  const button = e.currentTarget
+                  const why = await updates.machine?.onRun?.()
+                  button.dataset.refused = why ?? ''
+                }}
+              >
+                RunMachineUpdate
+              </button>
+            )}
+          </span>
         )}
         {updates?.onUpdateApp && (
           <button
@@ -3729,6 +3755,172 @@ describe('App', () => {
       )
       expect(screen.getByTestId('settings-modal')).toBeInTheDocument()
       expect(screen.queryByTestId('toast')).toBeNull()
+    })
+
+    it("runs the open machine's own update in a new tab there", async () => {
+      const id = '0123456789abcdef'
+      mockMachines = [{ id, label: 'Box', status: 'online' }]
+      const { value, switchSession } = withTasks()
+      setCurrentMachineForTest(id)
+      try {
+        mockRunTermoteUpdate.mockResolvedValueOnce({
+          runId: 'r',
+          tabId: 'upd',
+          paneId: 'updp',
+          nonce: 'n',
+          reused: false,
+        })
+        const { unmount } = render(<App />)
+        await openSettings()
+        expect(screen.getByTestId('machine-update')).toHaveAttribute(
+          'data-label',
+          'Box',
+        )
+        // This server's own button stays off on a machine
+        expect(screen.queryByRole('button', { name: 'RunUpdate' })).toBeNull()
+        fireEvent.click(
+          screen.getByRole('button', { name: 'RunMachineUpdate' }),
+        )
+        await waitFor(() =>
+          expect(screen.queryByTestId('settings-modal')).toBeNull(),
+        )
+        expect(mockRunTermoteUpdate).toHaveBeenCalledWith('pane1')
+        expect(value.refreshSessions).toHaveBeenCalled()
+        expect(screen.getByTestId('toast')).toHaveTextContent(
+          'Updating Box in tab task:termote:update',
+        )
+        expect(switchSession).not.toHaveBeenCalledWith('upd', 'updp')
+
+        // One already running: its tab
+        mockRunTermoteUpdate.mockRejectedValueOnce(
+          new RequestError(409, 'task_running', 'the task is running', {
+            runId: 'r',
+            tabId: '1',
+          }),
+        )
+        await openSettings()
+        fireEvent.click(
+          screen.getByRole('button', { name: 'RunMachineUpdate' }),
+        )
+        await waitFor(() =>
+          expect(screen.getByTestId('toast')).toHaveTextContent(
+            'An update is already running',
+          ),
+        )
+        await waitFor(() =>
+          expect(switchSession).toHaveBeenCalledWith('1', undefined),
+        )
+
+        // Refused: said in Settings, which stays open
+        mockRunTermoteUpdate
+          .mockRejectedValueOnce(
+            new RequestError(409, 'update_unsupported', 'cannot'),
+          )
+          .mockRejectedValueOnce(new Error('offline'))
+        await openSettings()
+        const button = screen.getByRole('button', { name: 'RunMachineUpdate' })
+        fireEvent.click(button)
+        await waitFor(() =>
+          expect(button.dataset.refused).toBe(
+            'Could not start the update: This install cannot update itself from here',
+          ),
+        )
+        fireEvent.click(button)
+        await waitFor(() =>
+          expect(button.dataset.refused).toBe(
+            'Could not start the update: Could not run the task',
+          ),
+        )
+        expect(screen.getByTestId('settings-modal')).toBeInTheDocument()
+        unmount()
+      } finally {
+        mockMachines = []
+      }
+    })
+
+    it('offers no machine update to a view role or a backend without tasks, and none on this server', async () => {
+      const id = '0123456789abcdef'
+      const cases: [string, () => void, boolean][] = [
+        [
+          'view only',
+          () => {
+            const { base } = withTasks()
+            mockUseLocalSessions.mockReturnValue({
+              ...base,
+              mux: {
+                ...base.mux,
+                caps: { ...base.mux.caps, tasks: true, role: 'view' },
+              },
+            } as any)
+            setCurrentMachineForTest(id)
+          },
+          true,
+        ],
+        [
+          'no tasks',
+          () => {
+            mockUseLocalSessions.mockReturnValue(mockUseLocalSessions())
+            setCurrentMachineForTest(id)
+          },
+          true,
+        ],
+        ['this server', () => withTasks(), false],
+      ]
+      for (const [name, set, block] of cases) {
+        set()
+        const { unmount } = render(<App />)
+        await openSettings()
+        expect(screen.queryByTestId('machine-update') !== null, name).toBe(
+          block,
+        )
+        expect(
+          screen.queryByRole('button', { name: 'RunMachineUpdate' }),
+          name,
+        ).toBeNull()
+        unmount()
+        setCurrentMachineForTest('')
+      }
+    })
+
+    it('opens Settings on Updates from its address once, and drops it', async () => {
+      window.history.replaceState(null, '', '/#/settings/updates')
+      try {
+        render(<App />)
+        expect(await screen.findByTestId('settings-modal')).toHaveAttribute(
+          'data-initial-group',
+          'updates',
+        )
+        expect(window.location.hash).toBe('')
+      } finally {
+        window.history.replaceState(null, '', '/')
+      }
+    })
+
+    it("a machine's update badge opens its Updates, here or after switching to it", async () => {
+      const box = '0123456789abcdef'
+      const pi = '1123456789abcdef'
+      mockMachines = [
+        { id: box, label: 'Box', status: 'online', version: '1.0.0' },
+        { id: pi, label: 'Pi', status: 'online', version: '1.0.0' },
+      ]
+      mockLatestRelease = { version: '2.0.0', url: 'u', checkedAt: Date.now() }
+      setCurrentMachineForTest(box)
+      try {
+        render(<App />)
+        const badges = await screen.findAllByTestId('machine-update-badge')
+        fireEvent.click(badges[1])
+        expect(mockSwitchMachine).toHaveBeenCalledWith(pi, '#/settings/updates')
+        expect(screen.queryByTestId('settings-modal')).toBeNull()
+        fireEvent.click(badges[0])
+        expect(await screen.findByTestId('settings-modal')).toHaveAttribute(
+          'data-initial-group',
+          'updates',
+        )
+      } finally {
+        mockMachines = []
+        mockLatestRelease = null
+        mockSwitchMachine.mockClear()
+      }
     })
 
     // A shell the task cannot type into: the desktop app runs the update

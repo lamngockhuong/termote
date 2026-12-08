@@ -354,6 +354,8 @@ export default {
   'shell.machines.busy_one': '{count} agent needs you or is working',
   'shell.machines.busy_other': '{count} agents need you or are working',
   'shell.machines.hint': 'Check it with: termote machine status',
+  'shell.machines.update':
+    '{label} runs v{version}; v{latest} is available. Open Settings > Updates on it',
   'shell.machines.switch': 'Switch machine',
   'shell.machines.on': 'On {label}',
   'shell.machines.status.online': 'Online',

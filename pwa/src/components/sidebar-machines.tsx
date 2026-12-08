@@ -1,5 +1,6 @@
 import {
   AppWindow,
+  ArrowUpCircle,
   ChevronDown,
   ChevronRight,
   Monitor,
@@ -13,6 +14,11 @@ import {
   useState,
 } from 'react'
 import type { MachineInfo, MachineStatus } from '../hooks/use-mux-api'
+import {
+  availableUpdate,
+  type LatestRelease,
+  useUpdateCheck,
+} from '../hooks/use-update-check'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import type { OpenWindowEvent } from '../utils/open-window'
@@ -48,6 +54,15 @@ function knownStatus(s: string): MachineStatus {
   return Object.hasOwn(STATUS_LABEL, s) ? (s as MachineStatus) : 'offline'
 }
 
+// The newer release a machine could take: its version (online only) behind
+// the newest known release, else null
+export function machineUpdate(
+  m: MachineInfo,
+  latest: LatestRelease | null,
+): string | null {
+  return m.version ? availableUpdate(m.version, latest) : null
+}
+
 // The agents that need the user or are working
 export function busyCount(m: MachineInfo): number {
   let n = 0
@@ -69,6 +84,8 @@ interface Props {
   onSelect: (id: string) => void
   // Opens a machine in a new window (desktop), keeping this one on screen
   onOpenWindow?: (id: string, e: OpenWindowEvent) => void
+  // Opens Settings > Updates on a machine (its update badge)
+  onOpenUpdates?: (id: string) => void
 }
 
 // The sidebar's Machines: this machine first, then each machine this server
@@ -79,14 +96,18 @@ interface Props {
 // A machine other than the one open also opens in a new window (desktop):
 // from its menu (a right click, Shift+F10 or the menu key), Ctrl/Cmd+Click
 // or a middle click; Shift asks for a popup.
+// A machine behind the newest release gets a badge of its own, beside its
+// row, that opens Settings > Updates on it.
 // Nothing at all while there is no machine.
 export function SidebarMachines({
   machines,
   current,
   onSelect,
   onOpenWindow,
+  onOpenUpdates,
 }: Props) {
   const { t } = useT()
+  const { latest } = useUpdateCheck()
   const [collapsed, setCollapsed] = useState(false)
   // The row whose menu is open, and the point it was right clicked at
   const [menu, setMenu] = useState<{
@@ -204,32 +225,59 @@ export function SidebarMachines({
               status === 'hostkey' ||
               status === 'offline'
             const label = visibleUnsafe(m.label)
+            const newer = onOpenUpdates ? machineUpdate(m, latest) : null
             return (
               <li key={m.id} className="flex flex-col">
-                {machineRow(
-                  m.id,
-                  label,
-                  t('shell.machines.open', { label }),
-                  <>
-                    <Server size={14} aria-hidden="true" className="shrink-0" />
-                    <span className="min-w-0 flex-1 truncate">{label}</span>
-                    {busy > 0 && (
+                <div className="flex min-w-0 items-center gap-1">
+                  {machineRow(
+                    m.id,
+                    label,
+                    t('shell.machines.open', { label }),
+                    <>
+                      <Server
+                        size={14}
+                        aria-hidden="true"
+                        className="shrink-0"
+                      />
+                      <span className="min-w-0 flex-1 truncate">{label}</span>
+                      {busy > 0 && (
+                        <span
+                          className="shrink-0 text-[11px] tabular-nums text-warning"
+                          title={t('shell.machines.busy', { count: busy })}
+                        >
+                          {busy}
+                        </span>
+                      )}
                       <span
-                        className="shrink-0 text-[11px] tabular-nums text-warning"
-                        title={t('shell.machines.busy', { count: busy })}
-                      >
-                        {busy}
-                      </span>
-                    )}
-                    <span
-                      role="img"
-                      data-status={status}
-                      aria-label={t(STATUS_LABEL[status])}
-                      title={t(STATUS_LABEL[status])}
-                      className={`size-2 shrink-0 rounded-full ${STATUS_DOT[status]}`}
-                    />
-                  </>,
-                )}
+                        role="img"
+                        data-status={status}
+                        aria-label={t(STATUS_LABEL[status])}
+                        title={t(STATUS_LABEL[status])}
+                        className={`size-2 shrink-0 rounded-full ${STATUS_DOT[status]}`}
+                      />
+                    </>,
+                  )}
+                  {newer && onOpenUpdates && (
+                    <button
+                      type="button"
+                      data-testid="machine-update-badge"
+                      aria-label={t('shell.machines.update', {
+                        label,
+                        version: m.version as string,
+                        latest: newer,
+                      })}
+                      title={t('shell.machines.update', {
+                        label,
+                        version: m.version as string,
+                        latest: newer,
+                      })}
+                      onClick={() => onOpenUpdates(m.id)}
+                      className={`flex size-8 shrink-0 items-center justify-center rounded-control text-info hover:bg-surface-raised ${ROW_PRESS} ${FOCUS_RING} focus-visible:-outline-offset-2`}
+                    >
+                      <ArrowUpCircle size={14} aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
                 {failed && (
                   <p className="m-0 pb-1 pl-8 pr-2 text-[12px] text-fg-muted">
                     {t(STATUS_LABEL[status])}. {t('shell.machines.hint')}

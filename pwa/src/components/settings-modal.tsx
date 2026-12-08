@@ -119,6 +119,7 @@ interface Props {
     runInApp?: boolean
     onUpdateApp?: () => Promise<string | undefined>
     backend?: { onRun?: (name: string) => Promise<string | undefined> }
+    machine?: { label: string; onRun?: () => Promise<string | undefined> }
   }
   onClearHistory?: () => void
   historyCount?: number
