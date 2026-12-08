@@ -149,6 +149,16 @@ export function parseScreenLink(hash: string): Screen | null {
   return hashPath(hash) === OVERVIEW_HASH ? 'overview' : null
 }
 
+// The address that opens Settings on Updates once the page loads (a
+// machine's update badge switches to that machine with it); read once, then
+// dropped, so a reload does not open Settings again.
+export const SETTINGS_UPDATES_HASH = '#/settings/updates'
+
+// Whether a location.hash asks to open Settings on Updates.
+export function asksSettingsUpdates(hash: string): boolean {
+  return hashPath(hash) === SETTINGS_UPDATES_HASH
+}
+
 // The overview's address that brings its Plan into view (a job's
 // notification opens it).
 export const OVERVIEW_PLAN_HASH = `${OVERVIEW_HASH}?plan=1`

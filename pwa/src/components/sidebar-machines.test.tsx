@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { MachineInfo } from '../hooks/use-mux-api'
+import type { LatestRelease } from '../hooks/use-update-check'
 import {
   busyCount,
   MachineListHeading,
@@ -36,7 +37,17 @@ const BOX: MachineInfo = {
   ],
 }
 
+let mockLatest: LatestRelease | null = null
+vi.mock('../hooks/use-update-check', async (orig) => ({
+  ...(await orig<typeof import('../hooks/use-update-check')>()),
+  useUpdateCheck: () => ({ latest: mockLatest }),
+}))
+
 describe('SidebarMachines', () => {
+  beforeEach(() => {
+    mockLatest = null
+  })
+
   it('shows nothing without a machine', () => {
     const { container } = render(
       <SidebarMachines machines={[]} current="" onSelect={vi.fn()} />,
@@ -186,6 +197,70 @@ describe('SidebarMachines', () => {
   it('counts the agents that need the user or work', () => {
     expect(busyCount(BOX)).toBe(2)
     expect(busyCount({ ...BOX, groups: undefined })).toBe(0)
+  })
+
+  describe('update badge', () => {
+    const PI: MachineInfo = {
+      id: '1123456789abcdef',
+      label: 'Pi',
+      status: 'online',
+      version: '2.40.0',
+    }
+    const latest = (version: string): LatestRelease => ({
+      version,
+      url: '',
+      checkedAt: Date.now(),
+    })
+
+    it('badges a machine behind the newest release, and opens its Updates', () => {
+      mockLatest = latest('2.41.0')
+      const onOpenUpdates = vi.fn()
+      const onSelect = vi.fn()
+      render(
+        <SidebarMachines
+          machines={[PI, { ...PI, id: '2123456789abcdef', label: 'Box' }]}
+          current=""
+          onSelect={onSelect}
+          onOpenUpdates={onOpenUpdates}
+        />,
+      )
+      const badges = screen.getAllByTestId('machine-update-badge')
+      expect(badges).toHaveLength(2)
+      expect(badges[0]).toHaveAccessibleName(
+        'Pi runs v2.40.0; v2.41.0 is available. Open Settings > Updates on it',
+      )
+      fireEvent.click(badges[0])
+      expect(onOpenUpdates).toHaveBeenCalledWith(PI.id)
+      // Its own button, not the row's
+      expect(onSelect).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ['on the newest release', { ...PI, version: '2.41.0' }, '2.41.0'],
+      [
+        'without a version (offline, an older server)',
+        { ...PI, version: undefined },
+        '2.41.0',
+      ],
+      ['without a known latest', PI, null],
+    ] as const)('no badge %s', (_, m, newest) => {
+      mockLatest = newest ? latest(newest) : null
+      render(
+        <SidebarMachines
+          machines={[m]}
+          current=""
+          onSelect={vi.fn()}
+          onOpenUpdates={vi.fn()}
+        />,
+      )
+      expect(screen.queryByTestId('machine-update-badge')).toBeNull()
+    })
+
+    it('no badge without a way to open Updates', () => {
+      mockLatest = latest('2.41.0')
+      render(<SidebarMachines machines={[PI]} current="" onSelect={vi.fn()} />)
+      expect(screen.queryByTestId('machine-update-badge')).toBeNull()
+    })
   })
 })
 

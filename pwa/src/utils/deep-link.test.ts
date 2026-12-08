@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   asksOverviewPlan,
+  asksSettingsUpdates,
   formatDeepLink,
   formatOverviewLink,
   OVERVIEW_HASH,
@@ -8,6 +9,7 @@ import {
   parseDeepLink,
   parseScreenLink,
   parseSolo,
+  SETTINGS_UPDATES_HASH,
 } from './deep-link'
 
 describe('parseDeepLink', () => {
@@ -84,6 +86,20 @@ describe('asksOverviewPlan', () => {
     expect(asksOverviewPlan('#/overview')).toBe(false)
     expect(asksOverviewPlan('#/overview?plan=0')).toBe(false)
     expect(asksOverviewPlan('#/s/g/t?plan=1')).toBe(false)
+  })
+})
+
+describe('asksSettingsUpdates', () => {
+  it('reads only the Settings > Updates address', () => {
+    expect(asksSettingsUpdates(SETTINGS_UPDATES_HASH)).toBe(true)
+    expect(asksSettingsUpdates('#/settings/updates/')).toBe(true)
+    expect(asksSettingsUpdates('#/settings')).toBe(false)
+    expect(asksSettingsUpdates('#/settings/devices')).toBe(false)
+    expect(asksSettingsUpdates('#/overview')).toBe(false)
+    expect(asksSettingsUpdates('')).toBe(false)
+  })
+  it('is no pane link', () => {
+    expect(parseDeepLink(SETTINGS_UPDATES_HASH)).toBeNull()
   })
 })
 

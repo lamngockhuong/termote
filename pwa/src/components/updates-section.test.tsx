@@ -28,6 +28,25 @@ vi.mock('./mux-update-block', () => ({
   ),
 }))
 
+vi.mock('./machine-update-block', () => ({
+  MachineUpdateBlock: ({
+    label,
+    here,
+    onRun,
+  }: {
+    label: string
+    here?: string
+    onRun?: unknown
+  }) => (
+    <p
+      data-testid="machine-block"
+      data-label={label}
+      data-here={here}
+      data-run={String(!!onRun)}
+    />
+  ),
+}))
+
 // A fixed page version, so the comparisons do not change with each release
 vi.mock('../utils/app-info', () => ({ APP_INFO: { version: '1.13.0' } }))
 
@@ -460,5 +479,21 @@ describe('UpdatesSection', () => {
       screen.getByRole('region', { name: 'Terminal backend' }),
     ).toContainElement(screen.getByTestId('mux-block'))
     expect(screen.getByTestId('mux-block').dataset.run).toBe('true')
+  })
+
+  it("shows the open machine's block first, apart from this server's", () => {
+    renderSection({ machine: { label: 'pi', onRun: vi.fn() } })
+    const block = screen.getByTestId('machine-block')
+    expect(block).toHaveAttribute('data-label', 'pi')
+    expect(block).toHaveAttribute('data-here', '1.13.0')
+    expect(block).toHaveAttribute('data-run', 'true')
+    expect(screen.getByText('Termote on pi')).toBeInTheDocument()
+    expect(screen.getByText('This Termote runs v1.13.0')).toBeInTheDocument()
+  })
+
+  it('shows no machine block on this server', () => {
+    renderSection()
+    expect(screen.queryByTestId('machine-block')).toBeNull()
+    expect(screen.getByText('Running v1.13.0')).toBeInTheDocument()
   })
 })

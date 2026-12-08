@@ -750,7 +750,10 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   tab closed meanwhile 409 `tab_gone`. pwsh resets `$LASTEXITCODE` before the command and reports
   it first (`Invoke-Expression` leaves `$?` true after a failed native command). **Update** (kind
   `termote`, name `update` or `mux-update` only, else 404 `task_not_found`; Settings' Run in a new
-  tab): listed in
+  tab; with a machine open, `update` is that machine's own, reached through this server's Machine proxy
+  (`tasks*`, full role only) and built there from its install, the same rules there; the PWA reads its
+  version and install from its `health` through the same proxy, and offers the button only to a full
+  client, for a `release` or `homebrew` install, never the desktop app's updater): listed in
   no root and the root is not compared (any pane of the server can ask, its group gets the tab), but
   `start` and `requireWriteRole` hold as above. The tab opens at home (`updateTabDir`), never at the
   pane's root, whose shell hooks (direnv, mise) could change the HOME or XDG dirs the update finds
