@@ -497,7 +497,10 @@ export default {
     'Run on the host, not in this container (a container built from a checkout: git pull, then termote container up --build):',
   'settings.updates.howCheckout':
     'This server runs from a git checkout: pull, rebuild and restart it there.',
-  'settings.updates.howUnknown': 'Update it the way it was installed.',
+  'settings.updates.howUnknown':
+    'This server cannot tell how Termote was installed here: not by the installer, Homebrew, a git checkout or a container (perhaps a binary copied by hand). Install it again with the installer, in a terminal on the host, and follow what it prints. From then on, termote update updates it.',
+  'settings.updates.reinstallUnix': 'Linux, macOS:',
+  'settings.updates.reinstallWindows': 'Windows (PowerShell):',
   'settings.updates.failed': 'Could not reach GitHub to check for updates.',
   'settings.updates.failedDesktop':
     'Termote could not check for updates. Check again later.',
