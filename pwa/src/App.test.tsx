@@ -6279,6 +6279,53 @@ describe('App views, view-only and deep links', () => {
       expect(screen.getByTestId('files-panel')).toBeInTheDocument()
     })
 
+    it('each pane comes back with its side panel maximized or not', async () => {
+      const views = [
+        ...APP_VIEWS,
+        CHAT,
+        {
+          ...FILES,
+          Panel: () => (
+            <div data-testid="files-panel">
+              <PanelMaximizeButton />
+            </div>
+          ),
+        },
+      ]
+      const maximized = () =>
+        screen
+          .getByRole('complementary', { name: 'Files' })
+          .classList.contains('absolute')
+      const { rerender } = render(<App views={views} />)
+      fireEvent.click(await screen.findByRole('tab', { name: 'Chat' }))
+      fireEvent.click(filesToggle())
+      fireEvent.click(screen.getByRole('button', { name: 'Maximize panel' }))
+      expect(maximized()).toBe(true)
+      // Another pane has a panel of its own, not maximized
+      showTab(1)
+      rerender(<App views={views} />)
+      expect(screen.queryByTestId('files-panel')).toBeNull()
+      fireEvent.click(filesToggle())
+      expect(maximized()).toBe(false)
+      showTab(0)
+      rerender(<App views={views} />)
+      expect(maximized()).toBe(true)
+      showTab(1)
+      rerender(<App views={views} />)
+      expect(maximized()).toBe(false)
+      // Closed, the panel opens again at its width
+      showTab(0)
+      rerender(<App views={views} />)
+      fireEvent.click(filesToggle())
+      showTab(1)
+      rerender(<App views={views} />)
+      showTab(0)
+      rerender(<App views={views} />)
+      expect(screen.queryByTestId('files-panel')).toBeNull()
+      fireEvent.click(filesToggle())
+      expect(maximized()).toBe(false)
+    })
+
     it('a pane picked in the layout view stays on the terminal', async () => {
       for (const shown of [false, true]) {
         localStorage.clear()
@@ -8126,6 +8173,38 @@ describe('App views, view-only and deep links', () => {
       fireEvent.click(screen.getByRole('button', { name: 'SBSelectW2' }))
       await waitFor(() => expect(overview()).toBeNull())
       expect(switchSession).toHaveBeenCalledWith('w2:t1', undefined)
+    })
+
+    it('comes back with the tab it was left on for another', async () => {
+      const showTab = (i: number) => {
+        const base = mockUseLocalSessions()
+        mockUseLocalSessions.mockReturnValue({
+          ...base,
+          activeSession: base.sessions[i],
+        } as any)
+      }
+      window.history.replaceState(null, '', '/#/overview')
+      const { rerender } = render(<App />)
+      await screen.findByRole('region', { name: 'Agents' })
+      fireEvent.click(screen.getByRole('button', { name: 'SBSelectW2' }))
+      await waitFor(() => expect(overview()).toBeNull())
+      showTab(1)
+      rerender(<App />)
+      expect(overview()).toBeNull()
+      showTab(0)
+      rerender(<App />)
+      expect(
+        await screen.findByRole('region', { name: 'Agents' }),
+      ).toBeInTheDocument()
+      // Closed, it stays closed when the tab comes back
+      fireEvent.keyDown(document.body, { key: 'Escape' })
+      await waitFor(() => expect(overview()).toBeNull())
+      showTab(1)
+      rerender(<App />)
+      showTab(0)
+      rerender(<App />)
+      await act(async () => {})
+      expect(overview()).toBeNull()
     })
 
     it('Copy link copies the overview while it shows', async () => {

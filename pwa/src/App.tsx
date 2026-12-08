@@ -215,7 +215,7 @@ import {
   openMachineInWindow,
 } from './utils/open-window'
 import { agentTitle, pageTitle } from './utils/page-title'
-import { loadPaneView, savePaneView } from './utils/pane-view'
+import { loadPaneView, savePaneMainView, savePaneView } from './utils/pane-view'
 import { pickGroupTab } from './utils/pick-group-tab'
 import { isApplePlatform } from './utils/platform'
 import { formatRunning, uniqueNames } from './utils/running-commands'
@@ -906,6 +906,13 @@ export default function App({
   const [viewId, setViewId] = useState(TERMINAL_VIEW_ID)
   // A view's content in the desktop side panel, next to the terminal
   const [sidePanelId, setSidePanelId] = useState<string | null>(null)
+  // That panel over the whole main area, kept with it for the pane: it is
+  // still maximized when the pane comes back, or when its view is offered
+  // again (another machine, a workspace still loading). Closed, it is not.
+  const [panelMaximizedOn, setPanelMaximizedOn] = useState(false)
+  useEffect(() => {
+    if (!sidePanelId) setPanelMaximizedOn(false)
+  }, [sidePanelId])
   // The terminal is the way out of every view. tmux shares its current
   // window between clients, so the window is selected again first: another
   // device may have moved it while this one showed the chat.
@@ -1060,20 +1067,29 @@ export default function App({
       keepTerminalRef.current = null
       const loaded =
         asked?.paneId === viewPaneId
-          ? { view: asked.view, panel: null }
+          ? { view: asked.view, panel: null, maximized: false }
           : loadPaneView(viewPaneId)
       // Kept for the pane too: the view on screen is saved only when it
       // changes, and the terminal may already be the one shown
       const saved = keepTerminal
-        ? { view: TERMINAL_VIEW_ID, panel: loaded?.panel ?? null }
+        ? {
+            view: TERMINAL_VIEW_ID,
+            panel: loaded?.panel ?? null,
+            maximized: loaded?.maximized ?? false,
+          }
         : loaded
       if (keepTerminal && saved) savePaneView(viewPaneId, saved)
       setViewId(saved?.view ?? TERMINAL_VIEW_ID)
       setSidePanelId(saved?.panel ?? null)
+      setPanelMaximizedOn(saved?.maximized ?? false)
       return
     }
-    savePaneView(viewPaneId, { view: viewId, panel: sidePanelId })
-  }, [viewPaneId, viewId, sidePanelId])
+    savePaneView(viewPaneId, {
+      view: viewId,
+      panel: sidePanelId,
+      maximized: !!sidePanelId && panelMaximizedOn,
+    })
+  }, [viewPaneId, viewId, sidePanelId, panelMaximizedOn])
   // A panel view follows the layout: to the side panel when the screen
   // grows to desktop (or a link opens one there), back to the main area when
   // it shrinks to mobile.
@@ -1267,6 +1283,11 @@ export default function App({
   const showOverview = useCallback(() => {
     if (showOverviewAddress()) overviewComingRef.current = true
   }, [])
+  // The pane the overview was left on for another tab, then the one to open
+  // it again on: coming back to that pane shows the overview again (on this
+  // device, in memory). Opening or closing the overview forgets them.
+  const overviewLeftRef = useRef<string | null>(null)
+  const overviewReturnRef = useRef<string | null>(null)
   // An orchestrator's mark or chip opens it on the Plan, filtered to that
   // pane (declared before the views, whose Chat header has the chip)
   const openOverviewPlanFor = useCallback(
@@ -1301,25 +1322,24 @@ export default function App({
   const coverProps = lastViewPropsRef.current
   const sidePanelView = panelViews.find((v) => v.id === sidePanelId && v.Panel)
   const hasSidePanel = !!sidePanelView
-  // Neither is kept once the panel goes: it opens again at its saved width.
-  const [panelMaximized, setPanelMaximized] = useState(false)
+  const panelMaximized = hasSidePanel && panelMaximizedOn
+  // Not kept once the panel goes: it opens again at its saved width.
   const [panelResizing, setPanelResizing] = useState(false)
   // Maximized with the sidebar, the header and the pane strip hidden: the
   // panel takes the whole window but the right bar. It implies maximized.
   const [panelFullWindowOn, setPanelFullWindowOn] = useState(false)
   useEffect(() => {
     if (hasSidePanel) return
-    setPanelMaximized(false)
     setPanelResizing(false)
     setPanelFullWindowOn(false)
   }, [hasSidePanel])
   const changePanelMaximized = useCallback((maximized: boolean) => {
-    setPanelMaximized(maximized)
+    setPanelMaximizedOn(maximized)
     if (!maximized) setPanelFullWindowOn(false)
   }, [])
   const changePanelFullWindow = useCallback((fullWindow: boolean) => {
     setPanelFullWindowOn(fullWindow)
-    if (fullWindow) setPanelMaximized(true)
+    if (fullWindow) setPanelMaximizedOn(true)
   }, [])
   const panelFullWindow = hasSidePanel && panelFullWindowOn
   // The maximized panel covers the input area: the history dropdown over it
@@ -1330,10 +1350,10 @@ export default function App({
   // The sidebar's edge being dragged: fitted once on release
   const [sidebarResizing, setSidebarResizing] = useState(false)
   const holdTerminalSize =
-    sidebarResizing || (hasSidePanel && (panelResizing || panelMaximized))
+    sidebarResizing || panelMaximized || (hasSidePanel && panelResizing)
   // A focus window's file covers the terminal: no stream there, which would
   // only take one of the server's
-  const streamOff = focus && hasSidePanel && panelMaximized
+  const streamOff = focus && panelMaximized
   const setSidePanelWidth = useCallback(
     (width: number) => updateSetting('sidePanelWidth', width),
     [updateSetting],
@@ -1777,16 +1797,14 @@ export default function App({
   // its current window).
   openTabRef.current = (id, paneId, view = TERMINAL_VIEW_ID) => {
     const target = paneId ?? id
-    savePaneView(target, {
-      view,
-      panel: loadPaneView(target)?.panel ?? null,
-    })
+    savePaneMainView(target, view)
     if (target === viewPaneRef.current) setViewId(view)
     void selectSession(id, paneId)
   }
 
   // The sheet stays open on a tab a view-only device cannot watch.
   const handleMobileSelect = async (id: string) => {
+    leaveOverviewForTab(id !== activeSession.id)
     setOverviewOpen(false)
     if (await selectSession(id)) setSidebarOpen(false)
   }
@@ -1923,7 +1941,7 @@ export default function App({
         ...(link.orig && { orig: link.orig }),
         ...(link.place && { place: link.place }),
       })
-      setPanelMaximized(true)
+      setPanelMaximizedOn(true)
     }
     if (link.view === CHANGES_VIEW_ID) {
       void openChangeFromLink(paneId, {
@@ -2018,10 +2036,7 @@ export default function App({
         : (target.paneId ?? target.id)
     if (link.view) {
       // Kept for the pane too: switching to it restores its saved view.
-      savePaneView(paneId, {
-        view: link.view,
-        panel: loadPaneView(paneId)?.panel ?? null,
-      })
+      savePaneMainView(paneId, link.view)
       // A focus window keeps none: the pane takes it from here once shown
       if (focus) linkViewRef.current = { paneId, view: link.view }
       // Another pane picks it up from there once selected; setting it now
@@ -2228,6 +2243,7 @@ export default function App({
       window.location.hash = currentLink
       return
     }
+    overviewLeftRef.current = null
     // No link names the pane: the address drops the overview's
     setOverviewOpen(false)
     const { pathname, search } = window.location
@@ -2236,17 +2252,40 @@ export default function App({
   // Leaves the overview for the pane on screen in place (its entry becomes
   // the pane's), without a hashchange that would restore the view saved in
   // the address.
-  const leaveOverview = useCallback(() => setOverviewOpen(false), [])
+  const leaveOverview = useCallback(() => {
+    overviewLeftRef.current = null
+    setOverviewOpen(false)
+  }, [])
+  // Another tab picked over the overview: it opens again once the pane on
+  // screen comes back, as a pane's side panel does
+  const leaveOverviewForTab = useCallback(
+    (otherTab: boolean) => {
+      overviewLeftRef.current = overviewOpen && otherTab ? viewPaneId : null
+    },
+    [overviewOpen, viewPaneId],
+  )
+  useEffect(() => {
+    if (overviewOpen) overviewReturnRef.current = null
+  }, [overviewOpen])
+  const overviewPaneRef = useRef(viewPaneId)
+  useEffect(() => {
+    const left = overviewPaneRef.current
+    if (left === viewPaneId) return
+    overviewPaneRef.current = viewPaneId
+    if (overviewLeftRef.current === left) overviewReturnRef.current = left
+    overviewLeftRef.current = null
+    if (overviewReturnRef.current !== viewPaneId) return
+    overviewReturnRef.current = null
+    showOverview()
+  }, [viewPaneId, showOverview])
   // A card opens its pane, on the Chat view or the terminal, as a link does.
   const openFromOverview = useCallback(
     (session: Session, pane: SessionPane, view: 'chat' | 'terminal') => {
       // Kept for the pane before it shows: a link leaves the terminal out
       // (the default), and a pane left on its Chat view would come back on
       // it rather than on the terminal asked for
-      savePaneView(pane.id, {
-        view,
-        panel: loadPaneView(pane.id)?.panel ?? null,
-      })
+      savePaneMainView(pane.id, view)
+      leaveOverviewForTab(pane.id !== viewPaneRef.current)
       if (pane.id === viewPaneRef.current) setViewId(view)
       if (!session.groupId) {
         // No link names it: picked in place
@@ -2263,7 +2302,7 @@ export default function App({
         ...(focus && { solo: true as const }),
       })
     },
-    [selectSession, focus],
+    [selectSession, focus, leaveOverviewForTab],
   )
   const overviewOpensChat = useCallback(
     (pane: SessionPane) => !!mux.caps.agentChat && chatAgent(pane.agentName),
@@ -2321,13 +2360,15 @@ export default function App({
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [overviewOpen, closeOverview])
-  // Picking a session anywhere leaves the overview for it.
+  // Picking a session anywhere leaves the overview for it; coming back to
+  // the pane it was left on opens it again.
   const selectFromList = useCallback(
     (id: string) => {
+      leaveOverviewForTab(id !== activeSession.id)
       setOverviewOpen(false)
       return selectSession(id)
     },
-    [selectSession],
+    [selectSession, leaveOverviewForTab, activeSession.id],
   )
 
   // The tab last shown in each group on this device (kept in memory only):
@@ -3140,7 +3181,7 @@ export default function App({
                 <div
                   // Under the maximized side panel or the overview nothing here
                   // takes focus
-                  inert={overviewOpen || (hasSidePanel && panelMaximized)}
+                  inert={overviewOpen || panelMaximized}
                   className="relative min-h-0 flex-1 bg-term"
                 >
                   {/* Another view covers the terminal instead of unmounting or
@@ -3238,7 +3279,7 @@ export default function App({
                             !readOnly &&
                             !overviewOpen &&
                             (isTerminalView
-                              ? !(hasSidePanel && panelMaximized)
+                              ? !panelMaximized
                               : currentView.id === CHAT_VIEW_ID),
                           onConnectionStateChange: setStreamState,
                           onPasteImage: uploadsOn ? attachImage : undefined,
@@ -3282,10 +3323,7 @@ export default function App({
                   )}
                 </div>
                 {/* The maximized side panel covers the input area too */}
-                <div
-                  inert={hasSidePanel && panelMaximized}
-                  className="shrink-0"
-                >
+                <div inert={panelMaximized} className="shrink-0">
                   {/* The bottom input area belongs to the view: the key
                     toolbar for the terminal. View-only has no input at all. */}
                   {overviewOpen ? null : readOnly ? (

@@ -180,13 +180,14 @@ Views of a pane are listed in `pwa/src/app-views.ts`: Terminal, Chat (Claude Cod
 Files and Changes (when the server reports the pane's directory). Below two available views the
 switcher stays hidden. Another view covers the terminal (invisible, inert) instead of unmounting
 it, so the stream and the multiplexer window size are kept. Each pane comes back on the view and
-desktop side panel it was left on (`pwa/src/utils/pane-view.ts`, sessionStorage, following a tmux
-id shift); a pane never shown opens on the terminal without a panel.
+desktop side panel it was left on, maximized or not (`pwa/src/utils/pane-view.ts`, sessionStorage,
+following a tmux id shift); a pane never shown opens on the terminal without a panel.
 
 The agent overview (`#/overview`) is a screen of its own, not a view of a pane: it covers the panes
 (left mounted and inert, as a view covers the terminal) and hides the bottom bar. It opens from the
 sidebar's button (desktop) or the view menu (mobile), closes with its button, `Esc`, Back or by
-picking a session, and survives a reload. Cards are sorted blocked, working, done, idle, the longest
+picking a session (it opens again when the pane it was left on comes back, kept in memory until it
+opens or closes otherwise), and survives a reload. Cards are sorted blocked, working, done, idle, the longest
 in its state first; a card opens its pane on the Chat view (an agent with one) or the terminal. Its
 filter is its own and counts agents, not sessions. Times are server time (`clockOffset`), shown
 coarse and refreshed every 30 s; "≥" marks a state the server found the agent already in.
