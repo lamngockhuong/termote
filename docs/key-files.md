@@ -65,7 +65,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `pwa/src/components/session-search-field.tsx`     | Search box and magnifier (sidebar, sessions sheet, overview)   |
 | `pwa/src/utils/pane-remap.ts`                     | Tab keys: state by pane id follows a shifted tmux id           |
 | `pwa/src/utils/chat-draft.ts`                     | Chat view drafts per pane (sessionStorage), remapped           |
-| `pwa/src/utils/pane-view.ts`                      | View and side panel each pane was left on, kept on the device  |
+| `pwa/src/utils/pane-view.ts`                      | View and side panel (maximized or not) each pane was left on   |
 | `pwa/src/utils/files-persist.ts`                  | Files/Changes tabs, drafts, views, recent files on the device  |
 | `pwa/src/utils/persisted-tabs.ts`                 | Which tab fields are kept, checked when read back              |
 | `pwa/src/utils/deep-link.ts`                      | Links: `#/s/…`, `#/overview`, `solo`, `file`, `staged`, `orig` |
