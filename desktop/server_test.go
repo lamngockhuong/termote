@@ -75,11 +75,14 @@ func TestAfterServerActionStays(t *testing.T) {
 
 // newFirstStartDesktop is a desktop whose target was never started; its
 // dry run prints dry. It keeps the start commands the app runs, and each
-// question it shows answers with answer (the index of a button). The server
+// question it shows answers with answer (the index of a button). Its
+// target is a WSL distro, so the backends are Linux's anywhere. The server
 // never answers after a start, so the start ends failed and nothing
 // refreshes (refresh would need the app).
 func newFirstStartDesktop(t *testing.T, dry string, answer int) (*testDesktop, *[]string, *[]question) {
 	td := newServerDesktop(t)
+	// A WSL distro runs Linux on every OS running the test.
+	td.backend = &core.Backend{Target: core.WSLTarget("Ubuntu")}
 	var mu sync.Mutex
 	var starts []string
 	var asked []question
