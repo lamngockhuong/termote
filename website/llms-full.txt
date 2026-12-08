@@ -1759,6 +1759,16 @@ When several choices can be ticked at once, each button ticks or unticks one opt
 
 A question that shows a preview beside its options is answered the same way: one tap picks the option. The preview itself is only shown in the terminal.
 
+### Claude Code Questions as Data
+
+[Section titled “Claude Code Questions as Data”](#claude-code-questions-as-data)
+
+On a native server you can let Claude Code hand its questions to Termote directly instead of having them read off the screen: turn on **Settings > Claude Code questions**. A dialog first names what changes: Termote adds three entries to the `hooks` of Claude Code’s `settings.json` (a `PermissionRequest` and a `PostToolUse` for `AskUserQuestion`, and a `Stop`), each running `termote claude-hook`, and keeps a copy as `settings.json.termote-bak` until its last change there is undone. It needs Claude Code 2.1.330 or later where Termote runs (on its `PATH`). Only a browser signed in with the password or a paired device turns it on; any full device turns it off. A pane whose Claude Code uses its own config folder is listed there, and gets the hook only once you turn it on for it.
+
+While a question waits, its card comes from Claude Code’s own data, however the terminal draws it: one question keeps the buttons above, several questions come as one form with a field each, an optional note per question, and previews shown under their options. The terminal still shows its dialog, so you can answer on either side: answered in the terminal first, the card closes, and an answer sent from the card after that says the question was already answered there. **Answer in the terminal** leaves the question to the terminal. Permission dialogs are still read from the screen.
+
+Outside a Termote pane, or while Termote is stopped, `termote claude-hook` ends at once and Claude Code asks in its own dialog as before; your own hooks keep running. Turning the switch off, or `termote uninstall`, removes only Termote’s entries (one you changed since stays); if you remove Termote with `brew uninstall`, turn it off first.
+
 ### Trust Dialogs at Start
 
 [Section titled “Trust Dialogs at Start”](#trust-dialogs-at-start)
@@ -3833,7 +3843,7 @@ The chip at the bottom of the sidebar shows how much of your Claude and Codex pl
 The numbers come from three places:
 
 * **The transcript** (Codex): what its rows record, always on, as above.
-* **Claude’s status line**: turn on **Read Claude’s limits from its status line**. Termote becomes Claude Code’s status line, runs yours exactly as before and takes the limits Claude Code passes it. No sign-in is read. It needs a native server (not the container) installed with the installer or Homebrew, and it changes `statusLine` in Claude Code’s `settings.json` (a copy of the first one stays as `settings.json.termote-bak` until your status line is put back). While it reported in the last 30 minutes, the usage API below is not asked for that account.
+* **Claude’s status line**: turn on **Read Claude’s limits from its status line**. Termote becomes Claude Code’s status line, runs yours exactly as before and takes the limits Claude Code passes it. No sign-in is read. It needs a native server (not the container) installed with the installer or Homebrew, and it changes `statusLine` in Claude Code’s `settings.json` (a copy of the first one stays as `settings.json.termote-bak` until your status line is put back and Termote’s hook for Claude Code questions is off there). While it reported in the last 30 minutes, the usage API below is not asked for that account.
 * **The usage API**: turn on **Read the sign-ins for plan limits**. Termote then reads the sign-in tokens of Claude Code and Codex on the server’s machine and asks each provider’s own usage API. It asks at most every 15 minutes per account, and only while a browser that shows plan limits is open and visible; opening the chip or the overview shows the numbers kept from the last answer. **Refresh** asks at once (once a minute at most). With **Settings > Plan limits** set to **Off**, that browser makes the server ask nothing.
 
 #### Where the sign-ins are read
