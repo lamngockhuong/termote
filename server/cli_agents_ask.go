@@ -33,7 +33,7 @@ var (
 )
 
 // askNoSelf refuses an ask command whose pane is not known for sure.
-const askNoSelf = "ask needs to know this command's pane, and its environment does not say for sure (herdr-core, psmux, Windows, or another pane's variables); ask the user in the conversation instead"
+const askNoSelf = "ask needs to know this command's pane, and its environment does not say for sure (psmux, Windows, or another pane's variables); ask the user in the conversation instead"
 
 type asksListing struct {
 	Asks     []askView `json:"asks"`

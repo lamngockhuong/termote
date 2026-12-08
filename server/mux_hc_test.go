@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -200,5 +202,79 @@ func TestHcMuxSubscribesAgain(t *testing.T) {
 	<-f.events
 	if f.core() == first {
 		t.Fatal("no new connection")
+	}
+}
+
+// endpointMux is a backend that knows its core's endpoint, as hcMux does.
+type endpointMux struct {
+	*fakeMux
+	endpoint string
+}
+
+func (m endpointMux) selfEndpoint() string { return m.endpoint }
+
+// The snapshot carries hcEndpoint to the CLI over the local socket only:
+// never over TCP (a full client, a view-only device, the service worker's
+// peek), the machine bridge or the desktop socket.
+func TestSnapshotHcEndpointOnlyOverTheLocalSocket(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("never sent on Windows")
+	}
+	const sock = "/run/user/1000/hc/default.sock"
+	cfg := testConfig(t)
+	cfg.NoAuth = true
+	h, err := newServeHandler(cfg, endpointMux{&fakeMux{snap: oneTabSnapshot()}, sock})
+	if err != nil {
+		t.Fatal(err)
+	}
+	read := func(name string, req *http.Request) string {
+		t.Helper()
+		rec := serve(h, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s: %d %s", name, rec.Code, rec.Body)
+		}
+		var snap Snapshot
+		if err := json.NewDecoder(rec.Body).Decode(&snap); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		return snap.HcEndpoint
+	}
+	if got := read("local socket", onLocalSocket(apiRequest("GET", "/api/mux/snapshot", ""))); got != sock {
+		t.Errorf("local socket: hcEndpoint = %q, want %q", got, sock)
+	}
+	desktop := onDesktop(apiRequest("GET", "/api/mux/snapshot", ""))
+	for name, req := range map[string]*http.Request{
+		"TCP":       apiRequest("GET", "/api/mux/snapshot", ""),
+		"TCP peek":  apiRequest("GET", "/api/mux/snapshot?peek=1", ""),
+		"view-only": viewOnlyRequest(apiRequest("GET", "/api/mux/snapshot", "")),
+		"bridge":    onBridge(apiRequest("GET", "/api/mux/snapshot", "")),
+		"desktop":   desktop,
+	} {
+		if got := read(name, req); got != "" {
+			t.Errorf("%s: hcEndpoint = %q, want none", name, got)
+		}
+	}
+}
+
+// selfEndpoint reports the live connection's endpoint cleaned, and nothing
+// for a relative one or without a connection.
+func TestHcMuxSelfEndpoint(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Unix paths")
+	}
+	c := newHcClient("/usr/bin/hc", nil)
+	m := &hcMux{client: c}
+	if got := m.selfEndpoint(); got != "" {
+		t.Fatalf("without a connection: %q", got)
+	}
+	_, conn := startFakeHc(t, nil)
+	defer conn.close()
+	c.setAt(conn, "/run/user/1000/hc//./default.sock")
+	if got := m.selfEndpoint(); got != "/run/user/1000/hc/default.sock" {
+		t.Fatalf("cleaned endpoint = %q", got)
+	}
+	c.setAt(conn, "hc.sock")
+	if got := m.selfEndpoint(); got != "" {
+		t.Fatalf("relative endpoint = %q, want none", got)
 	}
 }

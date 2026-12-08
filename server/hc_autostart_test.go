@@ -386,6 +386,9 @@ func TestHcClientRefusesAnEndpointGoneAfterConnect(t *testing.T) {
 	if cur, _ := c.current(); cur != nil {
 		t.Fatal("the connection to a vanished endpoint is in use")
 	}
+	if got := c.liveEndpoint(); got != "" {
+		t.Fatalf("a vanished endpoint is reported: %q", got)
+	}
 	if !strings.Contains(logs.String(), "audit: hc socket refused reason=") {
 		t.Fatalf("no audit line:\n%s", logs.String())
 	}
@@ -420,7 +423,46 @@ func TestHcClientRefusesASocketTakenDuringConnect(t *testing.T) {
 	if cur, _ := c.current(); cur != nil {
 		t.Fatal("the refused connection is in use")
 	}
+	if got := c.liveEndpoint(); got != "" {
+		t.Fatalf("a refused connection's endpoint is reported: %q", got)
+	}
 	if !strings.Contains(logs.String(), "audit: hc socket refused reason=") {
 		t.Fatalf("no audit line:\n%s", logs.String())
+	}
+}
+
+// The connection keeps the endpoint its post-connect probe resolved, and
+// reports it only while it is alive.
+func TestHcClientKeepsTheEndpointItProbed(t *testing.T) {
+	sock := filepath.Join(t.TempDir(), "hc.sock")
+	c := newHcClient("/usr/bin/hc", []string{"HC_SOCKET=" + sock})
+	c.running = func(context.Context, []string) (bool, error) { return true, nil }
+	c.dialBackoff = 0
+	if got := c.liveEndpoint(); got != "" {
+		t.Fatalf("endpoint before any connection = %q", got)
+	}
+	var conn *hcConn
+	c.connect = func(context.Context, string, []string) (*hcConn, error) {
+		_, conn = startFakeHc(t, nil)
+		return conn, nil
+	}
+	if _, err := c.get(context.Background(), false); err != nil {
+		t.Fatal(err)
+	}
+	if got := c.liveEndpoint(); got != sock {
+		t.Fatalf("endpoint = %q, want %q", got, sock)
+	}
+	conn.close()
+	if got := c.liveEndpoint(); got != "" {
+		t.Fatalf("endpoint after the connection ended = %q", got)
+	}
+	if cur, _ := c.current(); cur != nil {
+		t.Fatal("a closed connection is current")
+	}
+	c.mu.Lock()
+	kept := c.endpoint
+	c.mu.Unlock()
+	if kept != "" {
+		t.Fatalf("endpoint kept after current dropped the connection: %q", kept)
 	}
 }

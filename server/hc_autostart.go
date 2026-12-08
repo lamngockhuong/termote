@@ -116,7 +116,10 @@ var hcCoreRunning = hcCoreRunningDefault
 // hello, so the endpoint hc connect reached is not one this user serves.
 var errHcGoneAfterConnect = errors.New("no core answers once hc connect said hello")
 
-func hcCoreRunningDefault(ctx context.Context, env []string) (bool, error) {
+// hcEndpoint is the socket or pipe hcCoreRunningDefault dials: HC_SOCKET,
+// else core.lock, else config.toml's socket, else hc's default ("" when
+// none).
+func hcEndpoint(env []string) string {
 	endpoint := hcEnvValue(env, "HC_SOCKET")
 	if endpoint == "" {
 		if b, err := os.ReadFile(filepath.Join(hcStateDir(env), "core.lock")); err == nil {
@@ -129,6 +132,11 @@ func hcCoreRunningDefault(ctx context.Context, env []string) (bool, error) {
 	if endpoint == "" {
 		endpoint = hcDefaultEndpoint(env)
 	}
+	return endpoint
+}
+
+func hcCoreRunningDefault(ctx context.Context, env []string) (bool, error) {
+	endpoint := hcEndpoint(env)
 	if endpoint == "" {
 		return false, nil
 	}
@@ -155,8 +163,11 @@ type hcClient struct {
 	// running is hcCoreRunning, read once (tests replace it).
 	running func(ctx context.Context, env []string) (bool, error)
 
-	mu         sync.Mutex
-	conn       *hcConn
+	mu   sync.Mutex
+	conn *hcConn
+	// endpoint: the socket or pipe the post-connect probe of conn dialed
+	// (hcEndpoint); "" without conn.
+	endpoint   string
 	changed    chan struct{} // closed and replaced when conn changes
 	dialing    chan struct{} // closed when the dial in progress ends
 	dialErr    error
@@ -184,14 +195,27 @@ func (c *hcClient) current() (*hcConn, <-chan struct{}) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.conn != nil && !c.conn.alive() {
-		c.conn = nil
+		c.conn, c.endpoint = nil, ""
 	}
 	return c.conn, c.changed
 }
 
-func (c *hcClient) set(conn *hcConn) {
+// liveEndpoint is the endpoint of the live connection, "" when none.
+func (c *hcClient) liveEndpoint() string {
 	c.mu.Lock()
-	c.conn = conn
+	defer c.mu.Unlock()
+	if c.conn == nil || !c.conn.alive() {
+		return ""
+	}
+	return c.endpoint
+}
+
+func (c *hcClient) set(conn *hcConn) { c.setAt(conn, "") }
+
+// setAt makes conn the live connection, reached at endpoint.
+func (c *hcClient) setAt(conn *hcConn, endpoint string) {
+	c.mu.Lock()
+	c.conn, c.endpoint = conn, endpoint
 	close(c.changed)
 	c.changed = make(chan struct{})
 	c.mu.Unlock()
@@ -246,13 +270,17 @@ func (c *hcClient) dial(ctx context.Context, wait time.Duration) (*hcConn, error
 			dctx, cancel := context.WithTimeout(context.Background(), wait)
 			conn, err := c.connect(dctx, c.bin, c.env)
 			cancel()
+			var endpoint string
 			if err == nil {
 				// hc connect dials the endpoint itself, after the probe
 				// that let it run: a socket another user made meanwhile
 				// is caught here, before anything is sent through it. So
 				// is one that answered hc connect and then stopped
 				// listening: the core hc connect reached must still
-				// answer here, or it was not this user's.
+				// answer here, or it was not this user's. The endpoint
+				// kept with the connection is resolved from the same env
+				// and core.lock just before that probe.
+				endpoint = hcEndpoint(c.env)
 				running, rerr := c.running(context.Background(), c.env)
 				if rerr == nil && !running {
 					rerr = errHcGoneAfterConnect
@@ -264,7 +292,7 @@ func (c *hcClient) dial(ctx context.Context, wait time.Duration) (*hcConn, error
 				}
 			}
 			if err == nil {
-				c.set(conn)
+				c.setAt(conn, endpoint)
 			}
 			c.mu.Lock()
 			c.dialErr = err

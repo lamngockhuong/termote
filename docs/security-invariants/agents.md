@@ -863,7 +863,11 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   of one pane; Zellij's `ZELLIJ_SESSION_NAME` and `ZELLIJ_PANE_ID` a pane of that session; tmux's
   `TMUX_PANE` (with `TMUX` set) a pane id of the snapshot whose window id and session name, read
   from the tmux `TMUX` names with `tmux display-message` (argv only, the pane id checked against
-  `tmuxPaneIDRe` first), are its tab's key and workspace's name; nothing for psmux or herdr-core.
+  `tmuxPaneIDRe` first), are its tab's key and workspace's name; herdr-core's `HC_TERMINAL_ID`
+  exactly one pane id of the snapshot and `HC_TERMINAL_SOCKET`, absolute, equal to the snapshot's
+  `hcEndpoint` (both cleaned with `filepath.Clean`; the field only the local socket gets, so a
+  terminal of another core reusing the address is not matched), `HC_SCOPE` not read; nothing for
+  psmux, nor herdr-core on Windows.
   `send`, and `job add`/`job set` with `--pane`, refuse that pane before any request
   (`agentsOtherPane`), and let a pane through when `self` is unknown; the server does not refuse
   it (a PWA's job may name any pane). It follows each pane by its activity key
@@ -951,8 +955,8 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   start, see Starting an agent), never through `agent/message`; an answer without `prompt: true`
   (an older server) is reported as a start without it. Text from the server
   is printed without control, hidden or bidi characters (`cleanOut`, `plainText`). `job finish`
-  refuses before any write when `self` is unknown (psmux, herdr-core: the user cleans up in the
-  PWA), when the job is not `self`'s, not in `review` or finished, or has no worktree it made for
+  refuses before any write when `self` is unknown (psmux, herdr-core on Windows or without a match:
+  the user cleans up in the PWA), when the job is not `self`'s, not in `review` or finished, or has no worktree it made for
   `--remove-worktree`, then sends `jobs/{id}/finish` once with the `updated` it read and never again
   (see Finishing a job)
 - **Job ledger** (`/api/mux/jobs*`, `server/job_store.go`, `server/job_routes.go`,
@@ -1018,7 +1022,7 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   the server does not see in time writes the job without its pane, and the start's pane holds it at
   once all the same. A browser's or a bridge's key is ignored, with a pane or without. Every start
   sends the key: a later start from another pane replaces it, and one from a
-  pane Termote cannot tell (herdr-core, psmux, Windows) sends `""`, which clears it, so the newest
+  pane Termote cannot tell (psmux, Windows) sends `""`, which clears it, so the newest
   start always holds the job and the pane before it no longer finishes it; a request without the key
   (`job set --pane`, `job add`) keeps it. A file written before it was kept reads without it (`omitempty`,
   `TestJobStartedBy`); the Machine proxy forwards `jobs`, `jobs/{id}` and `jobs/{id}/ci` and nothing else of the

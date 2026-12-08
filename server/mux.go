@@ -9,6 +9,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -252,6 +253,10 @@ func peekSnapshot(ctx context.Context, m Mux) (Snapshot, error) {
 	return m.Snapshot(ctx)
 }
 
+// selfEndpointer is a backend whose panes can tell their own core's
+// endpoint (herdr-core): the snapshot reports it to the local socket.
+type selfEndpointer interface{ selfEndpoint() string }
+
 type Snapshot struct {
 	APIVersion int     `json:"apiVersion"`
 	Backend    string  `json:"backend"`
@@ -273,6 +278,11 @@ type Snapshot struct {
 	// setup, which a full client reads; never through the machine bridge or
 	// to a view-only device (it holds commands).
 	WorktreeSetupProposal *settingsProposalRef `json:"worktreeSetupProposal,omitempty"`
+	// HcEndpoint: herdr-core's socket the live connection reached
+	// (hcMux.selfEndpoint), for the CLI to tell its own pane by
+	// HC_TERMINAL_SOCKET. Only over the local socket and not on Windows;
+	// never over TCP, the machine bridge or the desktop socket.
+	HcEndpoint string `json:"hcEndpoint,omitempty"`
 	// viewers: the panes (by paneKey) a terminal client of the backend's own
 	// shows, a user active there lately (tmux, Zellij list-clients); the
 	// activity tracker counts them as seen. Never sent.
@@ -563,6 +573,9 @@ func registerMuxRoutes(mux *http.ServeMux, m Mux, tokens *tokenStore, uploads *u
 		snap.Caps.WorktreeSetup = agent.setup != nil && agent.wm != nil && snap.Caps.Worktrees && !isViewOnly(r)
 		if snap.Caps.WorktreeSetup && !isBridge(r.Context()) {
 			snap.WorktreeSetupProposal = agent.setupProposals.ref()
+		}
+		if se, ok := m.(selfEndpointer); ok && isLocalSocket(r.Context()) && runtime.GOOS != "windows" {
+			snap.HcEndpoint = se.selfEndpoint()
 		}
 		if snap.Groups == nil {
 			snap.Groups = []Group{}

@@ -246,6 +246,13 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     started that carry no `herdr.space` label, and theirs, 17 generations deep (`children`), as
     herdr-app does, so its sub-agents do not run on alone. They are found through the core's
     `parent` field, never through an id the client sent.
+  - The CLI's own pane: the snapshot's `hcEndpoint` is the cleaned, absolute endpoint of the live
+    connection's post-connect probe (`hcEndpoint` resolved from the same env and `core.lock` just
+    before it, kept with the connection and cleared when it ends; `hcMux.selfEndpoint`). It is set
+    only over the local socket (`isLocalSocket`) and not on Windows: never over TCP (a full client,
+    a view-only device, `peek=1`), the machine bridge or the desktop socket
+    (`TestSnapshotHcEndpointOnlyOverTheLocalSocket`). The CLI matches it with `HC_TERMINAL_SOCKET`
+    (see `self` in [agents](agents.md)).
   - Terminals without a space (`server/mux_hc_unlabeled.go`): helpers a pane started (`hc run`)
     show as a tab right after their parent's, the rest (another program's: Ovis, an ssh session,
     `hc run` from a shell outside) in the group `~other` (`Group.Other`, tabs `to-<address>` with

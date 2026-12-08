@@ -424,7 +424,7 @@ func (c *cli) agentsPaneIn(port int, name string) (snapPane, Snapshot, error) {
 
 // agentsOtherPane is agentsPane refusing the pane this command runs in,
 // with refusal (its %s the pane id), when its environment says so for sure
-// (selfPaneID); where it cannot tell (herdr-core, psmux, Windows), the pane
+// (selfPaneID); where it cannot tell (psmux, Windows), the pane
 // is not refused.
 func (c *cli) agentsOtherPane(port int, name, refusal string) (snapPane, error) {
 	p, s, err := c.agentsPaneIn(port, name)

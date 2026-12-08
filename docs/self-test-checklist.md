@@ -545,6 +545,8 @@ orchestrator.
       Instead of `--close-tabs`, **Review tabs** in the job's details confirms the same tabs. With
       `sleep 600` in that tab it is refused and nothing closes
 - [ ] `jobs prune --dry-run` lists finished jobs only, and removes nothing
+- [ ] herdr-core (`--mux hc`, Linux or macOS): an agent's `agents list --json` names its own pane as
+      `self`, and `job finish` from that pane is not refused for an unknown pane
 
 ### Host Stats
 

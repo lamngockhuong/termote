@@ -98,7 +98,7 @@ func (c *cli) agentsJobFinish(args []string) error {
 	self := c.selfKey(snap)
 	switch {
 	case self == "":
-		return fmt.Errorf("Termote cannot tell which pane this command runs in (herdr-core, psmux); finish the job in the PWA: close its tab, then remove its worktree under Worktrees")
+		return fmt.Errorf("Termote cannot tell which pane this command runs in (psmux); finish the job in the PWA: close its tab, then remove its worktree under Worktrees")
 	case !c.mineJob(j, self):
 		return fmt.Errorf("job %s was not made or started from this pane; only a job you made or started is finished here", id)
 	case j.State != "review" && !jobFinished(j.State):

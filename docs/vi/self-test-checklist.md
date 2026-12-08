@@ -543,6 +543,8 @@ orchestrator.
       Thay cho `--close-tabs`, **Xem các tab** trong chi tiết của việc xác nhận đúng các tab đó. Khi tab đó
       đang chạy `sleep 600` thì lệnh bị từ chối và không đóng gì
 - [ ] `jobs prune --dry-run` chỉ liệt kê các việc đã xong, và không xóa gì
+- [ ] herdr-core (`--mux hc`, Linux hoặc macOS): `agents list --json` của một agent ghi đúng pane của
+      chính nó vào `self`, và `job finish` chạy từ pane đó không bị từ chối vì không rõ pane
 
 ### Số liệu server
 

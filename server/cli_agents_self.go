@@ -1,6 +1,7 @@
 package main
 
 import (
+	"path/filepath"
 	"strconv"
 	"strings"
 )
@@ -18,9 +19,11 @@ import (
 //     window id and session name, as the tmux that TMUX names reports them
 //     (argv only), are its tab's key and its workspace's name: a pane id
 //     alone is a small number another tmux server reuses. Not psmux.
-//
-// herdr-core is not named: its terminals carry no variable that a CLI can
-// compare with the snapshot's addresses.
+//   - herdr-core: HC_TERMINAL_ID the id (terminal address) of one pane of
+//     the snapshot, and HC_TERMINAL_SOCKET, absolute, the snapshot's
+//     hcEndpoint (both cleaned): the core the server reached, which only the
+//     local socket reports. An address alone is reused by another core.
+//     HC_SCOPE is not read. Not on Windows.
 //
 // Under --machine it is "": the pane this command runs in is this server's,
 // never one of the machine's (originSelfInfo).
@@ -55,6 +58,19 @@ func (c *cli) selfPaneIn(s Snapshot) string {
 		id, group := zellijPaneID(session, n), zellijGroupID(session)
 		for _, p := range panes {
 			if p.pane.ID == id && p.group.ID == group {
+				found = append(found, p)
+			}
+		}
+	case "hc":
+		id, sock := c.getenv("HC_TERMINAL_ID"), c.getenv("HC_TERMINAL_SOCKET")
+		if c.goos == "windows" || id == "" || sock == "" || !filepath.IsAbs(sock) || s.HcEndpoint == "" {
+			return ""
+		}
+		if filepath.Clean(sock) != filepath.Clean(s.HcEndpoint) {
+			return ""
+		}
+		for _, p := range panes {
+			if p.pane.ID == id {
 				found = append(found, p)
 			}
 		}
