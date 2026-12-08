@@ -427,6 +427,10 @@ termote uninstall
 ```
 
 `termote update --check` only says whether a newer release exists, and changes nothing.
+`termote machine update pi` updates Termote on one of the user's machines (`termote machine list`) to
+the latest release over the user's own ssh (`--version <X.Y.Z>` pins it); it restarts that machine's
+server, so ask the user first, and it needs `--yes` without a terminal. A Homebrew or checkout install
+there, and a Windows machine, are told how to update by hand.
 Homebrew installs update with `brew upgrade termote && termote restart`. `uninstall` keeps the
 config and the logs; `termote uninstall --purge` removes them too. Both remove the orchestrator
 skill Termote installed, take back the consent to read the agents' sign-ins for plan limits, put
