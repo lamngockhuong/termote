@@ -75,35 +75,32 @@ func TestAfterServerActionStays(t *testing.T) {
 
 // newFirstStartDesktop is a desktop whose target was never started; its
 // dry run prints dry. It keeps the start commands the app runs, and each
-// question it shows answers with answer (the index of a button).
+// question it shows answers with answer (the index of a button). The server
+// never answers after a start, so the start ends failed and nothing
+// refreshes (refresh would need the app).
 func newFirstStartDesktop(t *testing.T, dry string, answer int) (*testDesktop, *[]string, *[]question) {
 	td := newServerDesktop(t)
 	var mu sync.Mutex
 	var starts []string
 	var asked []question
-	started := false
 	run := func(_ context.Context, argv, _ []string) ([]byte, error) {
 		mu.Lock()
 		defer mu.Unlock()
 		switch {
 		case slices.Contains(argv, "status"):
-			if started {
-				return []byte(`{"running":true,"status":"ok","version":"2.40.0"}`), nil
-			}
 			return []byte(`{"running":false,"status":"not running"}`), &core.CommandError{}
 		case slices.Contains(argv, "--dry-run"):
 			return []byte(dry), nil
 		case slices.Contains(argv, "start"):
 			i := slices.Index(argv, "start")
 			starts = append(starts, strings.Join(argv[i:], " "))
-			started = true
 			return nil, nil
 		}
 		return nil, errors.New("unknown")
 	}
 	td.servers.Run = func(ctx context.Context, argv []string) ([]byte, error) { return run(ctx, argv, nil) }
 	td.servers.RunEnv = run
-	td.servers.Wait, td.servers.Poll = 5*time.Second, time.Millisecond
+	td.servers.Wait, td.servers.Poll = 20*time.Millisecond, time.Millisecond
 	origShow, origMax := showQuestion, maxButtons
 	t.Cleanup(func() { showQuestion, maxButtons = origShow, origMax })
 	maxButtons = func() int { return 5 }

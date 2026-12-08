@@ -102,9 +102,12 @@ func newTestControl(f *fakeServerCLI, up UserPath) *ServerControl {
 // setWindows makes this computer's target Windows or not for one test.
 func setWindows(t *testing.T, on bool) {
 	t.Helper()
-	was := goosIsWindows
-	goosIsWindows = on
-	t.Cleanup(func() { goosIsWindows = was })
+	was, wasGOOS := goosIsWindows, localGOOS
+	goosIsWindows, localGOOS = on, "linux"
+	if on {
+		localGOOS = "windows"
+	}
+	t.Cleanup(func() { goosIsWindows, localGOOS = was, wasGOOS })
 }
 
 func TestServerControlStart(t *testing.T) {

@@ -274,12 +274,14 @@ func TestAvailableMuxes(t *testing.T) {
 		{"zellij", "darwin", []string{"zellij"}, map[string]string{"zellij --version": "zellij 0.45.1\n"}, []string{"zellij"}},
 		{"windows never zellij", "windows", []string{"tmux", "zellij"}, map[string]string{"zellij --version": "zellij 0.45.1\n"}, []string{"tmux"}},
 		{"hc without version", "linux", []string{"hc"}, nil, []string{}},
-		{"hc too old", "linux", []string{"hc"}, map[string]string{"/usr/bin/hc --version": "hc 0.1.15\n"}, []string{}},
-		{"every one", "linux", []string{"tmux", "herdr", "zellij", "hc"}, map[string]string{"zellij --version": "zellij 0.46.0\n", "/usr/bin/hc --version": "hc " + hcMinVersion + "\n"}, []string{"tmux", "herdr", "zellij", "hc"}},
+		{"hc too old", "linux", []string{"hc"}, map[string]string{testHcBin + " --version": "hc 0.1.15\n"}, []string{}},
+		{"every one", "linux", []string{"tmux", "herdr", "zellij", "hc"}, map[string]string{"zellij --version": "zellij 0.46.0\n", testHcBin + " --version": "hc " + hcMinVersion + "\n"}, []string{"tmux", "herdr", "zellij", "hc"}},
 	}
 	for _, tt := range cases {
 		t.Run(tt.name, func(t *testing.T) {
 			tc := newTestCLI(t, tt.goos)
+			// hc's path is absolute on the OS running the test.
+			tc.run = absHcRunner{tc.runner}
 			for _, p := range tt.paths {
 				tc.runner.paths[p] = true
 			}

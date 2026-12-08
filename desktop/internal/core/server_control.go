@@ -394,12 +394,11 @@ func MuxChoiceText(lang, target, goos string, choices []string) string {
 }
 
 // TargetGOOS is the OS t's Termote runs on.
-func TargetGOOS(t Target) string {
-	if goosIsWindows {
-		return targetGOOS(t, "windows")
-	}
-	return targetGOOS(t, runtime.GOOS)
-}
+func TargetGOOS(t Target) string { return targetGOOS(t, localGOOS) }
 
-// goosIsWindows is runtime.GOOS == "windows".
-var goosIsWindows = runtime.GOOS == "windows"
+// localGOOS is runtime.GOOS, and goosIsWindows whether it is "windows";
+// tests set both.
+var (
+	localGOOS     = runtime.GOOS
+	goosIsWindows = localGOOS == "windows"
+)
