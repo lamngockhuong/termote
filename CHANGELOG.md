@@ -1,5 +1,27 @@
 # Changelog
 
+## [2.43.0](https://github.com/lamngockhuong/termote/compare/v2.42.0...v2.43.0) (2026-12-07)
+
+
+### Features
+
+* **hc:** choose the layout source, Termote by default ([#1230](https://github.com/lamngockhuong/termote/issues/1230)) ([3750a86](https://github.com/lamngockhuong/termote/commit/3750a86c8d4cadde748e9122e8753b53f22404b8))
+* **hc:** Termote's own layout, terminals without herdr's labels, restore_screen ([#1225](https://github.com/lamngockhuong/termote/issues/1225)) ([dbfc242](https://github.com/lamngockhuong/termote/commit/dbfc2427779fe791f820d93e2d53ab7056ae6094))
+* **pwa:** show a chat message with images at once too, from the composer's previews ([#1229](https://github.com/lamngockhuong/termote/issues/1229)) ([2666a66](https://github.com/lamngockhuong/termote/commit/2666a665073fbf24844043e69b4f43e6912f7c9c))
+* **pwa:** show a sent chat message at once instead of after the transcript has it ([#1228](https://github.com/lamngockhuong/termote/issues/1228)) ([b2a3efa](https://github.com/lamngockhuong/termote/commit/b2a3efa13851741ea39a18c29147c8ca4018396c))
+* **pwa:** show an empty state instead of a bare terminal when a machine has no session ([#1226](https://github.com/lamngockhuong/termote/issues/1226)) ([4bb8af9](https://github.com/lamngockhuong/termote/commit/4bb8af997a3de74c6d976e3d6a38e7393e07e6ae))
+* **pwa:** show the orchestrator as a chip on job cards, the Chat header and tabs ([#1223](https://github.com/lamngockhuong/termote/issues/1223)) ([e5c9396](https://github.com/lamngockhuong/termote/commit/e5c93968f7bdddffc06d39c94ada0b76123d688b))
+* show which pane orchestrates, with a Plan filtered to it ([#1221](https://github.com/lamngockhuong/termote/issues/1221)) ([6558095](https://github.com/lamngockhuong/termote/commit/65580955ee6d71e5a9f9ecab79dd9fefd2d9f13f))
+* **website:** add a download page for the desktop app ([#1217](https://github.com/lamngockhuong/termote/issues/1217)) ([16cda7f](https://github.com/lamngockhuong/termote/commit/16cda7f16208e0962c948508f6584474c260d3cf))
+
+
+### Bug Fixes
+
+* **hc:** open a driving stream at the client's size ([#1235](https://github.com/lamngockhuong/termote/issues/1235)) ([40b5881](https://github.com/lamngockhuong/termote/commit/40b5881afd390c039ea27a6c2c641f59c8c51fe6))
+* **pwa:** remember the tab last shown on each machine ([#1234](https://github.com/lamngockhuong/termote/issues/1234)) ([8bf0790](https://github.com/lamngockhuong/termote/commit/8bf07907141f9779a7440994d280686f4280a4d6))
+* **server:** measure a Claude pane's context against its auto-compact window ([#1231](https://github.com/lamngockhuong/termote/issues/1231)) ([bde733f](https://github.com/lamngockhuong/termote/commit/bde733f9779abb284d089bb83582c1994037b71c))
+* **server:** read a Claude question whose option detail wraps to a number ([#1222](https://github.com/lamngockhuong/termote/issues/1222)) ([bc5d5ca](https://github.com/lamngockhuong/termote/commit/bc5d5ca5f0099776cbe5d7511f7897887a8f9eb3))
+
 ## [2.42.0](https://github.com/lamngockhuong/termote/compare/v2.41.0...v2.42.0) (2026-12-06)
 
 
