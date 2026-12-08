@@ -30,8 +30,9 @@ import {
   type SidebarFilter,
   summarizePanes,
 } from '../utils/session-filter'
-import { matchesPaneQuery, searchTerms } from '../utils/session-search'
+import { matchesPaneQuery } from '../utils/session-search'
 import { tabName } from '../utils/tab-auto-name'
+import { searchTerms } from '../utils/text-fold'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { ActivityLog } from './activity-log'
 import { AgentCard, agentCardName } from './agent-card'

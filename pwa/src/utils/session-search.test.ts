@@ -1,25 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Session, SessionGroup, SessionPane } from '../types/session'
-import { matchesPaneQuery, matchesQuery, searchTerms } from './session-search'
-
-describe('searchTerms', () => {
-  it('splits on whitespace, lower case', () => {
-    expect(searchTerms('  API  Claude ')).toEqual(['api', 'claude'])
-  })
-
-  it('drops diacritics, đ included', () => {
-    expect(searchTerms('Tiếng Đức')).toEqual(['tieng', 'duc'])
-  })
-
-  it('folds I to i whatever the locale', () => {
-    expect(searchTerms('INSTALL')).toEqual(['install'])
-  })
-
-  it('has no term for an empty or blank query', () => {
-    expect(searchTerms('')).toEqual([])
-    expect(searchTerms('   ')).toEqual([])
-  })
-})
+import { matchesPaneQuery, matchesQuery } from './session-search'
+import { searchTerms } from './text-fold'
 
 describe('matchesQuery', () => {
   const session: Session = {
