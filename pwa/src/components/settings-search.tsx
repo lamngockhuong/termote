@@ -85,6 +85,23 @@ export function SearchGate({
   )
 }
 
+// Where the box sits, so its icon and text line up with the buttons under
+// it: a rail button's (px-3, a 16px icon, gap-2.5, 14px), or a phone list
+// row's (px-4, a 16px icon, gap-3, 15px; edge to edge in the terminal style,
+// as the list is)
+const BOX_LAYOUT = {
+  rail: {
+    icon: 'left-3',
+    input:
+      'h-9 pl-9.5 pr-3 text-[14px] pointer-coarse:h-touch ui-terminal:text-[13px]',
+  },
+  list: {
+    icon: 'left-4',
+    input:
+      'h-touch pl-11 pr-4 text-[15px] ui-terminal:rounded-none ui-terminal:border-x-0 ui-terminal:text-[13px]',
+  },
+}
+
 // The search box, at the top of the rail (desktop) or of the list of groups
 // (a phone)
 export function SettingsSearchBox({
@@ -92,7 +109,9 @@ export function SettingsSearchBox({
   onChange,
   inputRef,
   controls,
+  layout,
 }: {
+  layout: keyof typeof BOX_LAYOUT
   value: string
   onChange: (value: string) => void
   inputRef: RefObject<HTMLInputElement | null>
@@ -103,9 +122,9 @@ export function SettingsSearchBox({
   return (
     <div className="relative">
       <Search
-        size={14}
+        size={16}
         aria-hidden="true"
-        className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-fg-subtle"
+        className={`pointer-events-none absolute top-1/2 -translate-y-1/2 text-fg-subtle ${BOX_LAYOUT[layout].icon}`}
       />
       <input
         ref={inputRef}
@@ -120,7 +139,7 @@ export function SettingsSearchBox({
         autoCapitalize="off"
         autoCorrect="off"
         autoComplete="off"
-        className={`h-9 w-full rounded-control border border-border bg-bg pl-8 pr-2 text-[13px] text-fg pointer-coarse:h-touch ${FOCUS_RING}`}
+        className={`w-full rounded-control border border-border bg-bg text-fg ui-terminal:font-label ${BOX_LAYOUT[layout].input} ${FOCUS_RING}`}
       />
     </div>
   )

@@ -2146,8 +2146,18 @@ export function SettingsModal({
                 : 'flex w-48 shrink-0 flex-col border-r border-border'
             }
           >
-            <div className={isMobile ? 'px-4 pt-3' : 'px-2 pt-2'}>
+            {/* Desktop: the same gutter as the rail under it (a classic
+                scrollbar's, Windows), so both right edges meet; pb-1 leaves
+                the focus ring room in a box that clips */}
+            <div
+              className={
+                isMobile
+                  ? 'px-4 pt-3 ui-terminal:px-0'
+                  : 'overflow-y-hidden px-2 pb-1 pt-2 scrollbar-hover'
+              }
+            >
               <SettingsSearchBox
+                layout={isMobile ? 'list' : 'rail'}
                 value={query}
                 onChange={setQuery}
                 inputRef={boxRef}
@@ -2161,7 +2171,7 @@ export function SettingsModal({
                 className={
                   isMobile
                     ? `mt-3 flex flex-col ${ITEM_LIST}`
-                    : 'flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overscroll-contain p-2 scrollbar-hover'
+                    : 'flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overscroll-contain p-2 pt-1 scrollbar-hover'
                 }
               >
                 {groups.map((g) =>
