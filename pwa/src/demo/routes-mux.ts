@@ -1,4 +1,4 @@
-import { MUX_API_VERSION } from '../hooks/use-mux-api'
+import { type ClaudeHookState, MUX_API_VERSION } from '../hooks/use-mux-api'
 import { APP_INFO } from '../utils/app-info'
 import { ACME_SUBAGENT, ACME_SUBAGENT_TRANSCRIPT } from './fixtures/agent'
 import { demoHostStats } from './fixtures/system'
@@ -158,6 +158,16 @@ function demoAccounts(state: DemoState) {
 // The demo's plan limits: the status line reports, reading the sign-ins
 // is off and turns on for show, nothing is ever read
 let demoConsent = false
+// Settings > Claude Code questions: whether the demo's hook is on
+let demoClaudeHook = false
+
+const claudeHookState = (): ClaudeHookState => ({
+  available: true,
+  full: true,
+  enabled: demoClaudeHook,
+  dirs: [{ key: 'demo-claude', agent: 'claude', name: `${DEMO_HOME}/.claude` }],
+  pendingDirs: [],
+})
 const planLimits = () =>
   json({
     os: 'linux',
@@ -459,6 +469,20 @@ export const MUX_ROUTES: Record<string, Handler> = {
       ],
     }),
   'POST /plan-limits/refresh': () => json({ ok: true }),
+  'GET /claude-hook/state': () => json(claudeHookState()),
+  'POST /claude-hook/settings': ({ body }) => {
+    demoClaudeHook = !!(body as { enabled?: boolean } | undefined)?.enabled
+    return json({
+      results: [
+        {
+          key: 'demo-claude',
+          name: `${DEMO_HOME}/.claude`,
+          outcome: demoClaudeHook ? 'installed' : 'removed',
+        },
+      ],
+      state: claudeHookState(),
+    })
+  },
   'GET /stream-token': () => json({ token: 'demo' }),
   'POST /tabs': createTab,
   'PATCH /tabs/{id}': changeTab,
