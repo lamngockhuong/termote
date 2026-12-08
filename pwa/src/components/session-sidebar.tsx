@@ -54,10 +54,11 @@ import {
   type SidebarFilter,
   summarizeSessions,
 } from '../utils/session-filter'
-import { matchesQuery, searchTerms } from '../utils/session-search'
+import { matchesQuery } from '../utils/session-search'
 import type { SidebarLayout } from '../utils/sidebar-layout'
 import { SIDEBAR_MIN } from '../utils/sidebar-width'
 import { tabName } from '../utils/tab-auto-name'
+import { searchTerms } from '../utils/text-fold'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { AgentFilterBar } from './agent-filter-bar'
 import { AgentStatusBadge } from './agent-status-badge'

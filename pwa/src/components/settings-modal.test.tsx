@@ -1482,6 +1482,290 @@ describe('SettingsModal', () => {
     expect(switchElement).toHaveAttribute('aria-checked', 'true')
   })
 
+  describe('search', () => {
+    const box = () => screen.getByRole('searchbox', { name: 'Search settings' })
+    const type = (q: string) =>
+      fireEvent.change(box(), { target: { value: q } })
+    const section = (id: string) =>
+      document.querySelector<HTMLElement>(`[data-group="${id}"]`)!
+    const row = (key: string) =>
+      document.querySelector<HTMLElement>(`[data-setting="${key}"]`)
+    // What the CSS shows during a search: a group found by its title, or
+    // with a row that is not hidden
+    const found = () =>
+      [...document.querySelectorAll<HTMLElement>('[data-group]')]
+        .filter(
+          (g) =>
+            g.hasAttribute('data-found') ||
+            g.querySelector('[data-setting]:not([hidden])'),
+        )
+        .map((g) => g.dataset.group)
+
+    it('starts at the box on desktop, not when opened at a group', () => {
+      const { unmount } = renderModal()
+      expect(box()).toHaveFocus()
+      unmount()
+      renderModal({ initialGroup: 'keyboard' })
+      expect(box()).not.toHaveFocus()
+    })
+
+    it('shows the rows found in every group, under a button for each', () => {
+      renderModal()
+      type('font')
+      expect(found()).toEqual(['terminal', 'files'])
+      expect(row('settings.font')).not.toHaveAttribute('hidden')
+      expect(row('settings.fontSize')).not.toHaveAttribute('hidden')
+      expect(row('settings.wrap')).toHaveAttribute('hidden')
+      // Every group shows; the CSS hides one with nothing found
+      expect(section('keyboard')).not.toHaveClass('hidden')
+      expect(
+        screen.getByRole('button', { name: 'Open Terminal' }),
+      ).toBeInTheDocument()
+      // No group is the current one in the rail
+      const nav = screen.getByRole('navigation', { name: 'Settings groups' })
+      expect(
+        within(nav).getByRole('button', { name: 'Appearance' }),
+      ).not.toHaveAttribute('aria-current')
+      expect(box()).toHaveAttribute(
+        'aria-controls',
+        section('terminal').parentElement!.id,
+      )
+    })
+
+    it('finds a row by its hint and its keywords, words in any order', () => {
+      renderModal()
+      type('clipboard')
+      expect(row('settings.copyOnSelect')).not.toHaveAttribute('hidden')
+      type('mode dark')
+      expect(found()).toEqual(['appearance'])
+      expect(row('shell.menu.theme')).not.toHaveAttribute('hidden')
+    })
+
+    it('shows a group found by its title whole', () => {
+      renderModal()
+      type('keyboard')
+      expect(section('keyboard')).toHaveAttribute('data-found')
+      for (const r of section('keyboard').querySelectorAll('[data-setting]'))
+        expect(r).not.toHaveAttribute('hidden')
+    })
+
+    it('says when nothing matches', () => {
+      renderModal()
+      type('zzzz')
+      expect(found()).toEqual([])
+      expect(screen.getByRole('status')).toHaveTextContent('No settings match')
+      type('')
+      expect(screen.queryByText('No settings match')).toBeNull()
+    })
+
+    it('hides a section a search does not look into, keeping it', () => {
+      renderModal({ devices: true })
+      const devices = screen.getByTestId('devices-section')
+      type('font')
+      expect(devices).toBeInTheDocument()
+      expect(devices.closest('[hidden]')).not.toBeNull()
+      type('devices')
+      expect(devices.closest('[hidden]')).toBeNull()
+    })
+
+    it('opens a group at the row found first, ringed and focused', () => {
+      renderModal()
+      type('copy select')
+      fireEvent.click(screen.getByRole('button', { name: 'Open Terminal' }))
+      // Out of the search, at the group
+      expect(box()).toHaveValue('')
+      expect(section('terminal')).not.toHaveClass('hidden')
+      expect(section('appearance')).toHaveClass('hidden')
+      expect(
+        screen.getByRole('switch', { name: 'Copy on select' }),
+      ).toHaveFocus()
+      expect(row('settings.copyOnSelect')).toHaveAttribute('data-landed')
+    })
+
+    it('focuses the rail button of a group found by its title', () => {
+      renderModal()
+      type('keyboard')
+      fireEvent.click(screen.getByRole('button', { name: 'Open Keyboard' }))
+      const nav = screen.getByRole('navigation', { name: 'Settings groups' })
+      expect(
+        within(nav).getByRole('button', { name: 'Keyboard' }),
+      ).toHaveFocus()
+    })
+
+    it('leaves the search for the group picked in the rail', () => {
+      renderModal()
+      type('font')
+      const nav = screen.getByRole('navigation', { name: 'Settings groups' })
+      const keyboard = within(nav).getByRole('button', { name: 'Keyboard' })
+      fireEvent.click(keyboard)
+      expect(box()).toHaveValue('')
+      expect(section('keyboard')).not.toHaveClass('hidden')
+      expect(section('terminal')).toHaveClass('hidden')
+      expect(keyboard).toHaveAttribute('aria-current', 'true')
+    })
+
+    it("matches words across a row and its group's title", () => {
+      renderModal()
+      type('terminal font')
+      expect(found()).toEqual(['terminal'])
+      expect(row('settings.font')).not.toHaveAttribute('hidden')
+      expect(row('settings.wrap')).toHaveAttribute('hidden')
+    })
+
+    it('finds a group by what it holds beyond its rows', () => {
+      renderModal({ onStartTour: vi.fn() })
+      type('tour')
+      expect(section('data')).toHaveAttribute('data-found')
+    })
+
+    it('lands on the choice made in a row of choices', () => {
+      renderModal({ settings: { ...DEFAULT_SETTINGS, uiStyle: 'native' } })
+      type('interface style')
+      fireEvent.click(screen.getByRole('button', { name: 'Open Appearance' }))
+      expect(screen.getByRole('radio', { name: 'Native' })).toHaveFocus()
+    })
+
+    it('keeps a draft typed in a row a search hides', () => {
+      renderModal()
+      const input = screen.getByLabelText('Excluded folders')
+      fireEvent.change(input, { target: { value: 'build' } })
+      type('font')
+      expect(row('settings.excluded')).toHaveAttribute('hidden')
+      type('')
+      expect(screen.getByLabelText('Excluded folders')).toHaveValue('build')
+    })
+
+    const mod = /mac/i.test(navigator.platform)
+      ? { metaKey: true }
+      : { ctrlKey: true }
+
+    it('goes to the box on Mod+F, and on / outside a field', () => {
+      renderModal()
+      const style = screen.getByRole('radio', { name: 'Neutral' })
+      style.focus()
+      expect(fireEvent.keyDown(style, { key: 'f', ...mod })).toBe(false)
+      expect(box()).toHaveFocus()
+      // A control that takes no text: / goes to the box too
+      const nav = screen.getByRole('navigation', { name: 'Settings groups' })
+      const rail = within(nav).getByRole('button', { name: 'Keyboard' })
+      rail.focus()
+      expect(fireEvent.keyDown(rail, { key: '/' })).toBe(false)
+      expect(box()).toHaveFocus()
+      // Typed in a field, / is text
+      const font = screen.getByLabelText('Terminal font')
+      font.focus()
+      expect(fireEvent.keyDown(font, { key: '/' })).toBe(true)
+      expect(font).toHaveFocus()
+    })
+
+    it('leaves other chords with F or / alone', () => {
+      renderModal({ initialGroup: 'keyboard' })
+      const nav = screen.getByRole('navigation', { name: 'Settings groups' })
+      const rail = within(nav).getByRole('button', { name: 'Keyboard' })
+      for (const key of [
+        { key: 'f', ...mod, altKey: true },
+        { key: 'F', ...mod, shiftKey: true },
+        { key: 'f', ctrlKey: true, metaKey: true },
+        { key: 'f' },
+        { key: '/', ctrlKey: true },
+        { key: '/', metaKey: true },
+      ]) {
+        rail.focus()
+        expect(fireEvent.keyDown(rail, key)).toBe(true)
+        expect(rail).toHaveFocus()
+      }
+      // / from no element in particular (the page itself)
+      expect(fireEvent.keyDown(document, { key: '/' })).toBe(false)
+      expect(box()).toHaveFocus()
+    })
+
+    it('takes Cmd+F, not Ctrl+F, on Apple platforms', () => {
+      const platform = vi
+        .spyOn(navigator, 'platform', 'get')
+        .mockReturnValue('MacIntel')
+      try {
+        renderModal({ initialGroup: 'keyboard' })
+        const nav = screen.getByRole('navigation', { name: 'Settings groups' })
+        const rail = within(nav).getByRole('button', { name: 'Keyboard' })
+        rail.focus()
+        expect(fireEvent.keyDown(rail, { key: 'f', ctrlKey: true })).toBe(true)
+        expect(rail).toHaveFocus()
+        expect(fireEvent.keyDown(rail, { key: 'f', metaKey: true })).toBe(false)
+        expect(box()).toHaveFocus()
+      } finally {
+        platform.mockRestore()
+      }
+    })
+
+    it('takes the ring off the row landed on after a moment', async () => {
+      renderModal()
+      type('copy select')
+      fireEvent.click(screen.getByRole('button', { name: 'Open Terminal' }))
+      expect(row('settings.copyOnSelect')).toHaveAttribute('data-landed')
+      await waitFor(
+        () =>
+          expect(row('settings.copyOnSelect')).not.toHaveAttribute(
+            'data-landed',
+          ),
+        { timeout: 3000 },
+      )
+    })
+
+    it('empties the box on Escape, then closes on the next', () => {
+      const { onClose } = renderModal()
+      type('font')
+      // The dialog gets no close request
+      expect(fireEvent.keyDown(box(), { key: 'Escape' })).toBe(false)
+      expect(box()).toHaveValue('')
+      expect(box()).toHaveFocus()
+      expect(fireEvent.keyDown(box(), { key: 'Escape' })).toBe(true)
+      fireEvent(document.querySelector('dialog')!, new Event('cancel'))
+      expect(onClose).toHaveBeenCalled()
+    })
+
+    it('empties a box of blanks only on Escape, staying open', () => {
+      const { onClose } = renderModal()
+      type('   ')
+      expect(fireEvent.keyDown(box(), { key: 'Escape' })).toBe(false)
+      expect(box()).toHaveValue('')
+      expect(onClose).not.toHaveBeenCalled()
+    })
+
+    it('announces that nothing matches in a live region there all along', () => {
+      renderModal()
+      const status = screen.getByRole('status')
+      expect(status).toHaveAttribute('aria-live', 'polite')
+      expect(status).toBeEmptyDOMElement()
+      type('font')
+      expect(status).toBeEmptyDOMElement()
+      type('zzzz')
+      expect(screen.getByRole('status')).toBe(status)
+      expect(status).toHaveTextContent('No settings match')
+      type('')
+      expect(status).toBeEmptyDOMElement()
+    })
+
+    it('leaves an Escape that ends an IME composition alone', () => {
+      renderModal()
+      type('font')
+      fireEvent.keyDown(box(), { key: 'Escape', isComposing: true })
+      expect(box()).toHaveValue('font')
+    })
+
+    it('starts over empty at each opening', () => {
+      const { rerender, onClose, onUpdateSetting } = renderModal()
+      type('font')
+      const props = {
+        onClose,
+        onUpdateSetting,
+        settings: DEFAULT_SETTINGS,
+      }
+      rerender(<SettingsModal {...props} isOpen={false} />)
+      rerender(<SettingsModal {...props} isOpen />)
+      expect(box()).toHaveValue('')
+    })
+  })
+
   describe('Notify when an agent needs me', () => {
     const NAME = 'Notify when an agent needs me'
     beforeEach(() => {
@@ -2166,6 +2450,116 @@ describe('SettingsModal on a phone', () => {
     body.scrollTop = 300
     fireEvent.click(within(list()!).getByRole('button', { name: 'Sessions' }))
     expect(body.scrollTop).toBe(0)
+  })
+
+  describe('search', () => {
+    const box = () => screen.getByRole('searchbox', { name: 'Search settings' })
+    const type = (q: string) =>
+      fireEvent.change(box(), { target: { value: q } })
+    const row = (key: string) =>
+      document.querySelector<HTMLElement>(`[data-setting="${key}"]`)
+
+    it('never takes focus on its own on a phone', () => {
+      renderPhone()
+      expect(box()).not.toHaveFocus()
+    })
+
+    it("shows the results in the list of groups' place", () => {
+      renderPhone()
+      type('toolbar')
+      expect(list()).toBeNull()
+      expect(row('settings.toolbarExpanded')).not.toHaveAttribute('hidden')
+      // A desktop-only row is never a result on a phone
+      expect(row('settings.keyToolbar')).toBeNull()
+      expect(row('settings.toolbarPosition')).toBeNull()
+      type('')
+      expect(list()).toBeInTheDocument()
+    })
+
+    it('never mounts a section unless its group title is typed', () => {
+      renderPhone({ devices: true })
+      type('font')
+      expect(screen.queryByTestId('devices-section')).toBeNull()
+      type('devices')
+      expect(screen.getByTestId('devices-section')).toBeInTheDocument()
+    })
+
+    it('opens a group at the row found, and Back shows the same results', async () => {
+      renderPhone()
+      type('copy select')
+      // A tap
+      fireEvent.click(screen.getByRole('button', { name: 'Open Terminal' }), {
+        detail: 1,
+      })
+      expect(back()).toBeInTheDocument()
+      expect(
+        screen.getByRole('heading', { level: 2, name: 'Terminal' }),
+      ).toBeInTheDocument()
+      // A tap leaves focus on the way back, so no keyboard covers the group
+      expect(back()).toHaveFocus()
+      expect(row('settings.copyOnSelect')).toHaveAttribute('data-landed')
+      // Every row of the group shows
+      expect(row('settings.contextMenu')).not.toHaveAttribute('hidden')
+      fireEvent.click(back()!)
+      await waitFor(() => expect(box()).toHaveValue('copy select'))
+      expect(list()).toBeNull()
+      expect(
+        screen.getByRole('button', { name: 'Open Terminal' }),
+      ).toHaveFocus()
+    })
+
+    it("empties the search on Android's Back, then closes on the next", () => {
+      const { onClose } = renderPhone()
+      type('font')
+      expect(list()).toBeNull()
+      // A close request without Escape
+      cancel()
+      expect(box()).toHaveValue('')
+      expect(list()).toBeInTheDocument()
+      expect(onClose).not.toHaveBeenCalled()
+      cancel()
+      expect(onClose).toHaveBeenCalled()
+    })
+
+    it('focuses the field landed on after a key, not after a tap', () => {
+      renderPhone()
+      type('copy select')
+      // Enter or Space: a click with no detail
+      fireEvent.click(screen.getByRole('button', { name: 'Open Terminal' }))
+      expect(
+        screen.getByRole('switch', { name: 'Copy on select' }),
+      ).toHaveFocus()
+    })
+
+    it('opens a group found by its title at its top, its way back focused', () => {
+      renderPhone()
+      type('keyboard')
+      fireEvent.click(screen.getByRole('button', { name: 'Open Keyboard' }))
+      expect(back()).toHaveFocus()
+      expect(document.querySelector('[data-landed]')).toBeNull()
+    })
+
+    it('closes on Escape from a group opened from the results', () => {
+      const { onClose } = renderPhone()
+      type('font')
+      fireEvent.click(screen.getByRole('button', { name: 'Open Terminal' }))
+      fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+      cancel()
+      expect(onClose).toHaveBeenCalled()
+    })
+
+    it('goes back to the list for Mod+F in a group, then to the box', async () => {
+      renderPhone()
+      fireEvent.click(within(list()!).getByRole('button', { name: 'Keyboard' }))
+      fireEvent.keyDown(document.activeElement!, {
+        key: 'f',
+        ...(/mac/i.test(navigator.platform)
+          ? { metaKey: true }
+          : { ctrlKey: true }),
+      })
+      await waitFor(() => expect(list()).toBeInTheDocument())
+      expect(box()).toHaveFocus()
+    })
   })
 
   it('follows the width across 768px while open', async () => {

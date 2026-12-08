@@ -8,6 +8,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `pwa/src/App.tsx`                                 | Main app with gestures, toolbar, settings, sessions            |
 | `pwa/src/components/keyboard-toolbar.tsx`         | Virtual keyboard for mobile                                    |
 | `pwa/src/components/settings-modal.tsx`           | Settings dialog (IME, paste source, toolbar, etc.)             |
+| `pwa/src/components/settings-search.tsx`          | Settings search: the box, rows that match themselves, gates    |
 | `pwa/src/components/welcome-host.tsx`             | Welcome screen: once per device, from the app's real state     |
 | `pwa/src/components/welcome-sheet.tsx`            | Welcome screen: setup, next actions, areas, EN/VI switch       |
 | `pwa/src/components/spotlight-tour.tsx`           | Tour: dims the app, lights one part (`data-tour`) per step     |
@@ -59,7 +60,8 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `pwa/src/components/brand-mark.tsx`               | Prompt Owl symbol inline (sidebar, header when collapsed)      |
 | `pwa/src/components/session-switcher-chip.tsx`    | Mobile header chip that opens the sessions sheet               |
 | `pwa/src/utils/reorder.ts`                        | Move up/down and drop indexes, groups that can move            |
-| `pwa/src/utils/session-search.ts`                 | Search terms; which sessions and agent cards a search matches  |
+| `pwa/src/utils/text-fold.ts`                      | Search terms: lower case, no diacritics, `đ` as `d`            |
+| `pwa/src/utils/session-search.ts`                 | Which sessions and agent cards a search matches                |
 | `pwa/src/components/session-search-field.tsx`     | Search box and magnifier (sidebar, sessions sheet, overview)   |
 | `pwa/src/utils/pane-remap.ts`                     | Tab keys: state by pane id follows a shifted tmux id           |
 | `pwa/src/utils/chat-draft.ts`                     | Chat view drafts per pane (sessionStorage), remapped           |

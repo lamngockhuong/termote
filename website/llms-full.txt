@@ -4574,6 +4574,8 @@ Sessions are managed via Termote’s `/api/mux/*` endpoints:
 
 Open settings from the **More** (⋯) menu in the header → **Settings**. Settings are grouped: **Appearance**, **Keyboard**, **Terminal**, **Sessions**, **Files** and **Data & help**. On desktop it is a two-column dialog with a group list on the left. On a phone, or in a window narrower than 768 px, it is a full-screen sheet that opens at the list of groups; Appearance and Keyboard show their current values under their names. Tap a group to open it, and **‹** or the phone’s Back to return to the list; the close button or Esc closes Settings from anywhere. Help & gestures and About open in the same kind of sheet from the **More** menu.
 
+The search box at the top of the group list finds a setting by its name, its hint or another word for it, in English or Vietnamese, with or without diacritics. The settings found show under their group; press the group’s name to open it at the first one. On desktop the box has focus when Settings opens; **Ctrl+F** (**⌘F** on a Mac), or **/** outside a text field, goes back to it, and Esc empties it before it closes Settings. On a phone, Back empties the search too, and from a group opened from the results returns to the same results.
+
 ## Interface Style
 
 [Section titled “Interface Style”](#interface-style)

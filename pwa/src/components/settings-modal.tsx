@@ -27,9 +27,11 @@ import {
   type CSSProperties,
   type ReactNode,
   type RefObject,
+  useContext,
   useEffect,
   useId,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react'
@@ -39,7 +41,7 @@ import {
   useHistoryClose,
   viewerClosing,
 } from '../hooks/use-history-close'
-import { useIsMobile } from '../hooks/use-media-query'
+import { useIsMobile, useMediaQuery } from '../hooks/use-media-query'
 import {
   fetchHcLayoutSource,
   fetchHcRestoreScreen,
@@ -85,12 +87,14 @@ import {
   type PlanLimitsMode,
   type PlanLimitsWindow,
 } from '../utils/plan-limits'
+import { isApplePlatform } from '../utils/platform'
 import { serverErrorText } from '../utils/server-error'
 import { SIDEBAR_LAYOUTS, type SidebarLayout } from '../utils/sidebar-layout'
 import {
   TAB_GROUPS_LAYOUTS,
   type TabGroupsLayout,
 } from '../utils/tab-groups-layout'
+import { searchTerms } from '../utils/text-fold'
 import {
   TOOLBAR_POSITIONS,
   type ToolbarPosition,
@@ -103,6 +107,16 @@ import { PlanLimitsSection } from './plan-limits-section'
 import { PromptTemplatesSection } from './prompt-templates-section'
 import { ServerSection } from './server-section'
 import { ITEM_LIST } from './settings-item-list'
+import {
+  matchesSettings,
+  NO_WORDS,
+  SearchGate,
+  SettingsGroupTexts,
+  SettingsQuery,
+  SettingsSearchBox,
+  useMessageTexts,
+  useSettingsWords,
+} from './settings-search'
 import { SettingsTransferSection } from './settings-transfer-section'
 import { ShortcutsSection } from './shortcuts-section'
 import { SigninsSection } from './signins-section'
@@ -114,6 +128,29 @@ import { Sheet } from './ui/sheet'
 import { Switch } from './ui/switch'
 import { UpdatesSection } from './updates-section'
 import { UserTasksSection } from './user-tasks-section'
+
+// A sheet of a group open over Settings (a template being edited, a
+// confirmation): content is anything inside Settings
+function childDialogOpen(content: HTMLElement | null): boolean {
+  const settings = content?.closest('dialog')
+  return [...document.querySelectorAll('dialog[open]')].some(
+    (d) => d !== settings,
+  )
+}
+
+// Mod+F, or / typed outside a field: to Settings' search box
+function isSearchKey(e: KeyboardEvent): boolean {
+  if (e.altKey) return false
+  if (e.key === 'f' || e.key === 'F') {
+    if (e.shiftKey) return false
+    return isApplePlatform() ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey
+  }
+  if (e.key !== '/' || e.ctrlKey || e.metaKey) return false
+  const target = e.target instanceof Element ? e.target : null
+  return !target?.closest(
+    'input, textarea, select, [contenteditable]:not([contenteditable="false"])',
+  )
+}
 
 // Which finished turns notify, in the order the choice lists them
 const NOTIFY_DONE_MODES = ['off', 'long', 'always'] as const
@@ -197,24 +234,40 @@ const CONTROL =
 // One line of a settings group: the title (and hint) on the left, the control
 // on the right; `stack` puts the control under the title instead, for a choice
 // of three or more. `htmlFor` makes the title the label of a text field.
+// During a search it matches on its title (in English too), its hint as shown
+// and its keywords; one that does not is hidden, not unmounted, so what was
+// typed in it stays.
 function SettingsRow({
   title,
   desc,
+  keywords,
   htmlFor,
   layout = 'inline',
   children,
 }: {
-  title: string
+  title: MessageKey
   desc?: string
+  // Other words people look for it by
+  keywords?: MessageKey
   htmlFor?: string
   layout?: 'inline' | 'stack'
   children: ReactNode
 }) {
+  const { t } = useT()
+  const words = useSettingsWords()
+  const texts = useMessageTexts()
+  const groupTexts = useContext(SettingsGroupTexts)
+  const found =
+    words.length === 0 ||
+    matchesSettings(words, [...texts(title, keywords), desc, ...groupTexts])
   const titleClass =
     'block text-[15px] text-fg ui-terminal:font-label ui-terminal:text-[13px]'
   return (
     <div
-      className={`flex px-4 py-2.5 ui-native:bg-surface-raised ${
+      // The key: where a search result lands
+      data-setting={title}
+      hidden={!found}
+      className={`flex px-4 py-2.5 ui-native:bg-surface-raised data-landed:ring-2 data-landed:ring-inset data-landed:ring-accent motion-safe:transition-shadow ${
         layout === 'stack'
           ? 'flex-col gap-2'
           : 'min-h-14 flex-wrap items-center gap-x-3 gap-y-2'
@@ -223,10 +276,10 @@ function SettingsRow({
       <div className={layout === 'stack' ? '' : 'min-w-0 flex-1 basis-40'}>
         {htmlFor ? (
           <label htmlFor={htmlFor} className={titleClass}>
-            {title}
+            {t(title)}
           </label>
         ) : (
-          <p className={`m-0 ${titleClass}`}>{title}</p>
+          <p className={`m-0 ${titleClass}`}>{t(title)}</p>
         )}
         {desc && <p className="m-0 text-[12px] text-fg-muted">{desc}</p>}
       </div>
@@ -271,7 +324,7 @@ function HcRestoreScreenRow() {
   }
   return (
     <SettingsRow
-      title={t('settings.hcRestoreScreen')}
+      title="settings.hcRestoreScreen"
       desc={t('settings.hcRestoreScreenDesc', {
         path: visibleUnsafe(state.path ?? ''),
       })}
@@ -336,7 +389,7 @@ function HcLayoutSourceRow({ onChange }: { onChange?: () => void }) {
       : null
   return (
     <SettingsRow
-      title={t('settings.hcLayoutSource')}
+      title="settings.hcLayoutSource"
       desc={t('settings.hcLayoutSourceDesc')}
     >
       <fieldset disabled={off} className="m-0 min-w-0 border-0 p-0">
@@ -364,27 +417,57 @@ function HcLayoutSourceRow({ onChange }: { onChange?: () => void }) {
 }
 
 // A titled block of rows. Only the group picked shows: in the left rail on
-// desktop, from the list of groups on a phone.
+// desktop, from the list of groups on a phone. During a search every group
+// shows under a button that opens it, and the CSS hides one with nothing
+// found; a group whose title matched shows whole.
 function SettingsGroup({
   id,
-  title,
+  titleKey,
+  keywords,
+  icon: Icon,
   active,
+  searching = false,
+  onOpen,
   cards = false,
   children,
 }: {
   id: string
-  title: string
+  titleKey: MessageKey
+  // Words for what the group holds beyond its rows (buttons, a section)
+  keywords?: MessageKey
+  icon: LucideIcon
   active: boolean
+  searching?: boolean
+  // From the results: opens the group at the row found first, if any
+  onOpen?: (row: string | null, byKeyboard: boolean) => void
   // cards: the rows draw their own lists (several cards, each titled)
   cards?: boolean
   children: ReactNode
 }) {
+  const { t } = useT()
   const headingId = useId()
+  const words = useSettingsWords()
+  const texts = useMessageTexts()
+  const groupTexts = texts(titleKey, keywords)
+  const titleFound =
+    searching && words.length > 0 && matchesSettings(words, groupTexts)
+  const title = t(titleKey)
+  // While searching, the hairline goes between the rows that show: a hidden
+  // last row would leave the one above it with a line of its own
+  const list =
+    searching && !titleFound
+      ? 'border-y border-border *:border-border [&>:not([hidden])~:not([hidden])]:border-t ui-native:mx-4 ui-native:overflow-hidden ui-native:rounded-panel ui-native:border-0 ui-neutral:mx-4 ui-neutral:rounded-panel ui-neutral:border'
+      : ITEM_LIST
   return (
     <section
       data-group={id}
+      data-found={titleFound ? '' : undefined}
       aria-labelledby={headingId}
-      className={`pb-3 pt-3 ${active ? '' : 'hidden'}`}
+      className={`pb-3 pt-3 ${active ? '' : 'hidden'} ${
+        searching
+          ? '[&:not([data-found]):not(:has([data-setting]:not([hidden])))]:hidden'
+          : ''
+      }`}
     >
       {/* The rail (desktop) or the sheet's title (phone) already names the
           group, so only a screen reader hears the heading; pt-3 keeps the
@@ -395,7 +478,36 @@ function SettingsGroup({
       >
         {title}
       </h3>
-      {cards ? children : <div className={ITEM_LIST}>{children}</div>}
+      {searching && (
+        <button
+          type="button"
+          data-search-group={id}
+          aria-label={t('settings.searchOpenGroup', { group: title })}
+          onClick={(e) => {
+            const row = titleFound
+              ? null
+              : e.currentTarget
+                  .closest('section')
+                  ?.querySelector('[data-setting]:not([hidden])')
+                  ?.getAttribute('data-setting')
+            onOpen?.(row ?? null, e.detail === 0)
+          }}
+          className={`mb-1.5 flex w-full items-center gap-2 px-4 py-1.5 text-left text-[13px] font-semibold text-fg-muted hover:text-fg ui-terminal:font-label ${FOCUS_RING} focus-visible:-outline-offset-2`}
+        >
+          <Icon size={14} aria-hidden="true" className="shrink-0" />
+          <span className="min-w-0 flex-1">{title}</span>
+          <ChevronRight
+            size={14}
+            aria-hidden="true"
+            className="shrink-0 text-fg-subtle"
+          />
+        </button>
+      )}
+      <SettingsQuery.Provider value={titleFound ? NO_WORDS : words}>
+        <SettingsGroupTexts.Provider value={searching ? groupTexts : NO_WORDS}>
+          {cards ? children : <div className={list}>{children}</div>}
+        </SettingsGroupTexts.Provider>
+      </SettingsQuery.Provider>
     </section>
   )
 }
@@ -457,7 +569,8 @@ function TerminalFontRow({
   }
   return (
     <SettingsRow
-      title={t('settings.font')}
+      title="settings.font"
+      keywords="settings.keywords.font"
       desc={t('settings.fontDesc')}
       htmlFor="terminal-font"
     >
@@ -517,7 +630,8 @@ function ExcludedFoldersRow({
     value.every((v, i) => v === FIND_EXCLUDES_DEFAULT[i])
   return (
     <SettingsRow
-      title={t('settings.excluded')}
+      title="settings.excluded"
+      keywords="settings.keywords.excluded"
       desc={t('settings.excludedDesc')}
       htmlFor={inputId}
       layout="stack"
@@ -709,7 +823,11 @@ function NotifyAgentsRow({
     await subscribed
   }
   return (
-    <SettingsRow title={t('settings.notify')} desc={desc}>
+    <SettingsRow
+      title="settings.notify"
+      keywords="settings.keywords.notify"
+      desc={desc}
+    >
       <Switch
         label={t('settings.notify')}
         checked={checked}
@@ -729,7 +847,11 @@ function ThemeRow() {
   const { t } = useT()
   const { theme, setTheme } = useTheme()
   return (
-    <SettingsRow title={t('shell.menu.theme')} layout="stack">
+    <SettingsRow
+      title="shell.menu.theme"
+      keywords="settings.keywords.theme"
+      layout="stack"
+    >
       <SegmentedControl
         label={t('shell.menu.theme')}
         options={THEMES.map(({ value, label, Icon }) => ({
@@ -846,7 +968,9 @@ function AccentDot({ accent, style }: { accent: UiAccent; style: UiStyle }) {
 
 interface GroupDef {
   id: string
-  title: string
+  titleKey: MessageKey
+  // Searched with the title: what the group holds that is not a row
+  keywords?: MessageKey
   // Before the title in the list of groups, so a long list scans by shape
   icon: LucideIcon
   rows: ReactNode
@@ -896,6 +1020,7 @@ export function SettingsModal({
   const { t } = useT()
   const { theme } = useTheme()
   const isMobile = useIsMobile()
+  const coarse = useMediaQuery('(pointer: coarse)')
   const [activeGroup, setActiveGroup] = useState('appearance')
   // A phone shows the list of groups, or one group with a way back to it
   const [phoneList, setPhoneList] = useState(true)
@@ -904,6 +1029,20 @@ export function SettingsModal({
   const groupsRef = useRef<HTMLDivElement>(null)
   // The group a phone just left, to focus in the list again
   const leftGroup = useRef<string | null>(null)
+  // The search box's text; a search shows on desktop, and on a phone in place
+  // of the list of groups (a group opened from it keeps the text, so Back
+  // shows the same results)
+  const [query, setQuery] = useState('')
+  const boxRef = useRef<HTMLInputElement>(null)
+  // A group opened from the results, and the row to land on in it
+  // keyboard: Enter or Space opened it (a phone's own focus moves reset the
+  // flag they share before the landing reads it)
+  const landing = useRef<{
+    group: string
+    row: string | null
+    keyboard: boolean
+  } | null>(null)
+  const resultsId = useId()
 
   // Each opening starts over: at the group it is given (About's "Check for
   // updates"), picked in the rail and opened on a phone, or at the list. Set
@@ -913,6 +1052,8 @@ export function SettingsModal({
   if (openKey !== seenKey) {
     setSeenKey(openKey)
     setPhoneList(!initialGroup || !isOpen)
+    setQuery('')
+    landing.current = null
     if (isOpen && initialGroup) setActiveGroup(initialGroup)
   }
   // Down to a phone's width while open: back at the list
@@ -922,6 +1063,13 @@ export function SettingsModal({
     if (isMobile) setPhoneList(true)
   }
   const phoneGroup = isOpen && isMobile && !phoneList
+  const words = useMemo(() => searchTerms(query), [query])
+  const searching = words.length > 0 && (!isMobile || phoneList)
+  const searchingRef = useRef(searching)
+  searchingRef.current = searching
+  // The box shows text, even blanks only: Escape empties it first
+  const clearableRef = useRef(false)
+  clearableRef.current = query !== '' && (!isMobile || phoneList)
 
   // A group just opened from the list, to focus its way back
   const enteredGroup = useRef(false)
@@ -961,11 +1109,7 @@ export function SettingsModal({
     // edited, a confirmation): that sheet is the top layer, so the group
     // stays, with a new entry for the next Back; the sheet closes by its
     // own buttons. Leaving the group would drop what was typed in it.
-    const settings = contentRef.current?.closest('dialog')
-    const childOpen = [...document.querySelectorAll('dialog[open]')].some(
-      (d) => d !== settings,
-    )
-    if (childOpen) {
+    if (childDialogOpen(contentRef.current)) {
       setHistoryKey((k) => k + 1)
       return
     }
@@ -976,11 +1120,39 @@ export function SettingsModal({
   // Escape closes Settings at either level. Android's Back reaches the dialog
   // as the same close request (cancel) without the key, and leaves a group
   // for the list as Back of the history does.
+  // Escape with results showing empties the box first; Mod+F, and / outside
+  // a field, go to the box (a phone in a group back at the list first).
   const escapePressed = useRef(false)
+  // Set while a phone goes back to the list to search
+  const toBox = useRef(false)
   useEffect(() => {
     if (!isOpen) return
     const onKey = (e: KeyboardEvent) => {
+      // A sheet over Settings takes its own keys
+      const child = childDialogOpen(contentRef.current)
+      if (!child && isSearchKey(e)) {
+        e.preventDefault()
+        if (phoneBack.current) {
+          toBox.current = true
+          phoneBack.current()
+        } else boxRef.current?.focus()
+        return
+      }
       if (e.key !== 'Escape') return
+      // Not the Escape that ends an IME composition
+      if (
+        !child &&
+        clearableRef.current &&
+        !e.isComposing &&
+        e.keyCode !== 229
+      ) {
+        // The dialog gets no close request
+        e.preventDefault()
+        e.stopPropagation()
+        setQuery('')
+        boxRef.current?.focus()
+        return
+      }
       escapePressed.current = true
       // The cancel follows within the same task
       setTimeout(() => {
@@ -991,12 +1163,16 @@ export function SettingsModal({
     return () => document.removeEventListener('keydown', onKey, true)
   }, [isOpen])
   const cancel = () => {
-    if (!escapePressed.current && phoneBack.current) phoneBack.current()
+    if (escapePressed.current) onClose()
+    else if (phoneBack.current) phoneBack.current()
+    // Android's Back over a phone's results: the list of groups again
+    else if (isMobile && searchingRef.current) setQuery('')
     else onClose()
   }
 
   // A group opens at its top, and the list again with focus on the group
-  // just left (a keyboard or screen reader keeps its place)
+  // just left (a keyboard or screen reader keeps its place); the results
+  // start at their top at each word typed
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the view changes
   useLayoutEffect(() => {
     // The sheet's scrolling body holds this content
@@ -1013,13 +1189,99 @@ export function SettingsModal({
         ?.focus({ focusVisible: byKeyboard.current })
       byKeyboard.current = false
     }
-    if (!isMobile || !phoneList || !leftGroup.current) return
+    if (!isMobile || !phoneList) return
+    if (toBox.current) {
+      toBox.current = false
+      leftGroup.current = null
+      boxRef.current?.focus()
+      return
+    }
+    if (!leftGroup.current) return
+    // Back at the results: the header of the group left
+    const button = searchingRef.current
+      ? `[data-search-group="${leftGroup.current}"]`
+      : `[data-group-button="${leftGroup.current}"]`
     document
-      .querySelector<HTMLElement>(`[data-group-button="${leftGroup.current}"]`)
+      .querySelector<HTMLElement>(button)
       ?.focus({ focusVisible: byKeyboard.current })
     leftGroup.current = null
     byKeyboard.current = false
-  }, [isMobile, phoneList, activeGroup])
+  }, [isMobile, phoneList, activeGroup, query])
+
+  // A group opened from the results lands on the row found first: scrolled
+  // to, its control focused and the row ringed for a moment
+  useEffect(() => {
+    const to = landing.current
+    if (!to || searching || to.group !== activeGroup) return
+    landing.current = null
+    if (!to.row) {
+      // Found by its title: at the group's top, its rail button focused (a
+      // phone already focuses its way back)
+      if (!isMobile)
+        document
+          .querySelector<HTMLElement>(`[data-group-button="${to.group}"]`)
+          ?.focus({ focusVisible: to.keyboard })
+      return
+    }
+    // The row, just drawn in the group (none if it went meanwhile)
+    const rows = [
+      ...document.querySelectorAll<HTMLElement>(
+        `[data-group="${to.group}"] [data-setting="${to.row}"]`,
+      ),
+    ]
+    for (const row of rows) row.scrollIntoView?.({ block: 'center' })
+    const control = rows
+      .flatMap((row) => [
+        ...row.querySelectorAll<HTMLElement>(
+          'input, select, textarea, button, [tabindex]',
+        ),
+      ])
+      .find(
+        (el) =>
+          !(el as HTMLInputElement).disabled &&
+          el.getAttribute('tabindex') !== '-1' &&
+          // A choice not made (a radio of a row of choices) is no tab stop
+          !el.matches('[role="radio"][aria-checked="false"]'),
+      )
+    // A tap on a phone leaves focus on the way back: a field focused would
+    // keep the keyboard up over the group
+    if (!isMobile || to.keyboard) control?.focus({ focusVisible: to.keyboard })
+    const ring = (on: boolean) => {
+      for (const row of rows) row.toggleAttribute('data-landed', on)
+    }
+    ring(true)
+    const off = setTimeout(() => ring(false), 1500)
+    return () => {
+      clearTimeout(off)
+      ring(false)
+    }
+  }, [searching, activeGroup, isMobile])
+
+  // Whether a search found nothing, read from the rows once drawn: each row
+  // decides itself whether it matches
+  const [noMatch, setNoMatch] = useState(false)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the results change
+  useLayoutEffect(() => {
+    setNoMatch(
+      searching &&
+        !groupsRef.current?.querySelector(
+          '[data-found], [data-setting]:not([hidden])',
+        ),
+    )
+  }, [searching, words])
+
+  const openFromResults = (
+    id: string,
+    row: string | null,
+    keyboard: boolean,
+  ) => {
+    landing.current = { group: id, row, keyboard }
+    // Desktop shows the group in the results' place; a phone keeps the text
+    // for Back, and focuses its way back with a ring after a key
+    if (isMobile) byKeyboard.current = keyboard
+    else setQuery('')
+    openGroup(id)
+  }
 
   const imeOption = IME_SEND_OPTIONS.find(
     (o) => o.value === settings.imeSendBehavior,
@@ -1041,7 +1303,7 @@ export function SettingsModal({
   const groups: GroupDef[] = [
     {
       id: 'appearance',
-      title: t('settings.group.appearance'),
+      titleKey: 'settings.group.appearance',
       icon: Palette,
       summary: [
         t(STYLE_LABEL[settings.uiStyle]),
@@ -1054,7 +1316,8 @@ export function SettingsModal({
       rows: (
         <>
           <SettingsRow
-            title={t('settings.style')}
+            title="settings.style"
+            keywords="settings.keywords.style"
             desc={t('settings.styleDesc')}
             layout="stack"
           >
@@ -1076,7 +1339,8 @@ export function SettingsModal({
             />
           </SettingsRow>
           <SettingsRow
-            title={t('settings.accent')}
+            title="settings.accent"
+            keywords="settings.keywords.accent"
             desc={t('settings.accentDesc')}
             layout="stack"
           >
@@ -1098,7 +1362,8 @@ export function SettingsModal({
           </SettingsRow>
           <ThemeRow />
           <SettingsRow
-            title={t('settings.language')}
+            title="settings.language"
+            keywords="settings.keywords.language"
             desc={t('settings.languageDesc')}
             layout="stack"
           >
@@ -1119,13 +1384,13 @@ export function SettingsModal({
     },
     {
       id: 'keyboard',
-      title: t('settings.group.keyboard'),
+      titleKey: 'settings.group.keyboard',
       icon: Keyboard,
       summary: imeOption && t(imeOption.label),
       rows: (
         <>
           <SettingsRow
-            title={t('settings.ime')}
+            title="settings.ime"
             desc={imeOption && t(imeOption.desc)}
           >
             <SegmentedControl
@@ -1142,7 +1407,7 @@ export function SettingsModal({
           {/* A phone sends with its button; Enter there is a new line */}
           {!isMobile && (
             <SettingsRow
-              title={t('settings.chatSend')}
+              title="settings.chatSend"
               desc={chatSendOption && t(chatSendOption.desc)}
             >
               <SegmentedControl
@@ -1158,7 +1423,7 @@ export function SettingsModal({
             </SettingsRow>
           )}
           {tmuxBufferSupported && (
-            <SettingsRow title={t('settings.paste')} desc={pasteOption?.desc}>
+            <SettingsRow title="settings.paste" desc={pasteOption?.desc}>
               <SegmentedControl
                 label={t('settings.paste')}
                 options={pasteOptions.map((o) => ({
@@ -1172,7 +1437,7 @@ export function SettingsModal({
             </SettingsRow>
           )}
           <SettingsRow
-            title={t('settings.toolbarExpanded')}
+            title="settings.toolbarExpanded"
             desc={t('settings.toolbarExpandedDesc')}
           >
             <Switch
@@ -1184,7 +1449,7 @@ export function SettingsModal({
           {/* A phone has no keyboard of its own: the toolbar always shows */}
           {!isMobile && (
             <SettingsRow
-              title={t('settings.keyToolbar')}
+              title="settings.keyToolbar"
               desc={t('settings.keyToolbarDesc')}
             >
               <Switch
@@ -1201,15 +1466,19 @@ export function SettingsModal({
       ? [
           {
             id: 'shortcuts',
-            title: t('settings.group.shortcuts'),
+            titleKey: 'settings.group.shortcuts' as const,
             icon: Command,
-            rows: <ShortcutsSection commands={shortcuts} />,
+            rows: (
+              <SearchGate>
+                <ShortcutsSection commands={shortcuts} />
+              </SearchGate>
+            ),
           },
         ]
       : []),
     {
       id: 'terminal',
-      title: t('common.terminal'),
+      titleKey: 'common.terminal',
       icon: SquareTerminal,
       rows: (
         <>
@@ -1218,7 +1487,7 @@ export function SettingsModal({
             onSave={(v) => onUpdateSetting('terminalFont', v)}
           />
           <SettingsRow
-            title={t('settings.contextMenu')}
+            title="settings.contextMenu"
             desc={t('settings.contextMenuDesc')}
           >
             <Switch
@@ -1228,7 +1497,8 @@ export function SettingsModal({
             />
           </SettingsRow>
           <SettingsRow
-            title={t('settings.copyOnSelect')}
+            title="settings.copyOnSelect"
+            keywords="settings.keywords.copyOnSelect"
             desc={t('settings.copyOnSelectDesc')}
           >
             <Switch
@@ -1238,7 +1508,8 @@ export function SettingsModal({
             />
           </SettingsRow>
           <SettingsRow
-            title={t('settings.gpuRenderer')}
+            title="settings.gpuRenderer"
+            keywords="settings.keywords.gpuRenderer"
             desc={t('settings.gpuRendererDesc')}
           >
             <Switch
@@ -1249,7 +1520,7 @@ export function SettingsModal({
           </SettingsRow>
           {layoutViewSupported && (
             <SettingsRow
-              title={t('settings.layoutView')}
+              title="settings.layoutView"
               desc={t('settings.layoutViewDesc')}
             >
               <Switch
@@ -1261,7 +1532,7 @@ export function SettingsModal({
           )}
           {driveSizeSupported && (
             <SettingsRow
-              title={t('settings.fitPane')}
+              title="settings.fitPane"
               desc={t('settings.fitPaneDesc')}
             >
               <Switch
@@ -1271,21 +1542,25 @@ export function SettingsModal({
               />
             </SettingsRow>
           )}
-          {hcLayoutSource && (
-            <HcLayoutSourceRow onChange={onHcLayoutSourceChange} />
+          {(hcLayoutSource || hcRestoreScreen) && (
+            <SearchGate rows>
+              {hcLayoutSource && (
+                <HcLayoutSourceRow onChange={onHcLayoutSourceChange} />
+              )}
+              {hcRestoreScreen && <HcRestoreScreenRow />}
+            </SearchGate>
           )}
-          {hcRestoreScreen && <HcRestoreScreenRow />}
         </>
       ),
     },
     {
       id: 'sessions',
-      title: t('settings.group.sessions'),
+      titleKey: 'settings.group.sessions',
       icon: Layers,
       rows: (
         <>
           <SettingsRow
-            title={t('settings.sidebarLayout')}
+            title="settings.sidebarLayout"
             desc={t('settings.sidebarLayoutDesc')}
           >
             <SegmentedControl
@@ -1300,7 +1575,7 @@ export function SettingsModal({
             />
           </SettingsRow>
           <SettingsRow
-            title={t('settings.tabs')}
+            title="settings.tabs"
             desc={t(
               compactSidebar
                 ? 'settings.tabsForcedByCompact'
@@ -1315,7 +1590,7 @@ export function SettingsModal({
             />
           </SettingsRow>
           <SettingsRow
-            title={t('settings.tabGroups')}
+            title="settings.tabGroups"
             desc={t('settings.tabGroupsDesc')}
           >
             <Switch
@@ -1326,7 +1601,7 @@ export function SettingsModal({
           </SettingsRow>
           {settings.tabGroups && (
             <SettingsRow
-              title={t('settings.tabGroupsLayout')}
+              title="settings.tabGroupsLayout"
               desc={t('settings.tabGroupsLayoutDesc')}
             >
               <SegmentedControl
@@ -1342,7 +1617,7 @@ export function SettingsModal({
           )}
           {settings.tabGroups && (
             <SettingsRow
-              title={t('settings.tabGroupsSort')}
+              title="settings.tabGroupsSort"
               desc={t('settings.tabGroupsSortDesc')}
             >
               <Switch
@@ -1355,7 +1630,7 @@ export function SettingsModal({
           {/* The phone header keeps its own controls */}
           {!isMobile && (
             <SettingsRow
-              title={t('settings.toolbarPosition')}
+              title="settings.toolbarPosition"
               desc={t('settings.toolbarPositionDesc')}
             >
               <SegmentedControl
@@ -1371,7 +1646,7 @@ export function SettingsModal({
             </SettingsRow>
           )}
           <SettingsRow
-            title={t('settings.blockedFirst')}
+            title="settings.blockedFirst"
             desc={t(
               compactSidebar
                 ? 'settings.blockedFirstOffByCompact'
@@ -1395,7 +1670,7 @@ export function SettingsModal({
             />
           )}
           <SettingsRow
-            title={t('settings.inAppAlerts')}
+            title="settings.inAppAlerts"
             desc={t('settings.inAppAlerts.desc')}
           >
             <Switch
@@ -1405,7 +1680,7 @@ export function SettingsModal({
             />
           </SettingsRow>
           <SettingsRow
-            title={t('settings.notifyDone')}
+            title="settings.notifyDone"
             desc={t('settings.notifyDone.desc')}
             layout="stack"
           >
@@ -1422,7 +1697,7 @@ export function SettingsModal({
           </SettingsRow>
           {badgeSupported() && (
             <SettingsRow
-              title={t('settings.appBadge')}
+              title="settings.appBadge"
               desc={t('settings.appBadgeDesc')}
             >
               <Switch
@@ -1433,7 +1708,7 @@ export function SettingsModal({
             </SettingsRow>
           )}
           <SettingsRow
-            title={t('settings.pageTitle')}
+            title="settings.pageTitle"
             desc={t('settings.pageTitleDesc')}
           >
             <Switch
@@ -1443,7 +1718,7 @@ export function SettingsModal({
             />
           </SettingsRow>
           <SettingsRow
-            title={t('settings.stuck')}
+            title="settings.stuck"
             desc={t('settings.stuckDesc', { minutes: settings.stuckMinutes })}
           >
             <select
@@ -1461,17 +1736,14 @@ export function SettingsModal({
               ))}
             </select>
           </SettingsRow>
-          <SettingsRow
-            title={t('settings.usage')}
-            desc={t('settings.usageDesc')}
-          >
+          <SettingsRow title="settings.usage" desc={t('settings.usageDesc')}>
             <Switch
               label={t('settings.usage')}
               checked={settings.showUsageChip}
               onChange={(v) => onUpdateSetting('showUsageChip', v)}
             />
           </SettingsRow>
-          <SettingsRow title={t('settings.cost')} desc={t('settings.costDesc')}>
+          <SettingsRow title="settings.cost" desc={t('settings.costDesc')}>
             <Switch
               label={t('settings.cost')}
               checked={settings.showCost}
@@ -1479,7 +1751,7 @@ export function SettingsModal({
             />
           </SettingsRow>
           <SettingsRow
-            title={t('settings.hostChip')}
+            title="settings.hostChip"
             desc={t('settings.hostChipDesc')}
           >
             <Switch
@@ -1489,7 +1761,8 @@ export function SettingsModal({
             />
           </SettingsRow>
           <SettingsRow
-            title={t('settings.poll')}
+            title="settings.poll"
+            keywords="settings.keywords.poll"
             desc={t('settings.pollDesc', {
               interval: formatSeconds(settings.pollInterval, t),
             })}
@@ -1516,7 +1789,7 @@ export function SettingsModal({
 
   groups.push({
     id: 'files',
-    title: t('common.files'),
+    titleKey: 'common.files',
     icon: Folder,
     rows: (
       <>
@@ -1524,7 +1797,7 @@ export function SettingsModal({
           value={settings.findExcludes}
           onSave={(v) => onUpdateSetting('findExcludes', v)}
         />
-        <SettingsRow title={t('settings.wrap')} desc={t('settings.wrapDesc')}>
+        <SettingsRow title="settings.wrap" desc={t('settings.wrapDesc')}>
           <Switch
             label={t('settings.wrap')}
             checked={settings.editorWrap}
@@ -1532,7 +1805,8 @@ export function SettingsModal({
           />
         </SettingsRow>
         <SettingsRow
-          title={t('settings.fontSize')}
+          title="settings.fontSize"
+          keywords="settings.keywords.fontSize"
           desc={t('settings.fontSizeDesc')}
         >
           <select
@@ -1550,10 +1824,7 @@ export function SettingsModal({
             ))}
           </select>
         </SettingsRow>
-        <SettingsRow
-          title={t('settings.tabSize')}
-          desc={t('settings.tabSizeDesc')}
-        >
+        <SettingsRow title="settings.tabSize" desc={t('settings.tabSizeDesc')}>
           <select
             aria-label={t('settings.tabSize')}
             value={settings.editorTabSize}
@@ -1572,7 +1843,7 @@ export function SettingsModal({
             ))}
           </select>
         </SettingsRow>
-        <SettingsRow title={t('settings.vim')} desc={t('settings.vimDesc')}>
+        <SettingsRow title="settings.vim" desc={t('settings.vimDesc')}>
           <Switch
             label={t('settings.vim')}
             checked={settings.editorVim}
@@ -1585,12 +1856,12 @@ export function SettingsModal({
 
   groups.push({
     id: 'planLimits',
-    title: t('settings.planLimits'),
+    titleKey: 'settings.planLimits',
     icon: Gauge,
     rows: (
       <>
         <SettingsRow
-          title={t('settings.planLimits')}
+          title="settings.planLimits"
           desc={t('settings.planLimitsDesc')}
           layout="stack"
         >
@@ -1606,7 +1877,7 @@ export function SettingsModal({
           />
         </SettingsRow>
         <SettingsRow
-          title={t('settings.planLimitsWindow')}
+          title="settings.planLimitsWindow"
           desc={t('settings.planLimitsWindowDesc')}
         >
           <SegmentedControl
@@ -1620,7 +1891,9 @@ export function SettingsModal({
             onChange={(v) => onUpdateSetting('planLimitsWindow', v)}
           />
         </SettingsRow>
-        <PlanLimitsSection machine={machine} />
+        <SearchGate>
+          <PlanLimitsSection machine={machine} />
+        </SearchGate>
       </>
     ),
   })
@@ -1628,12 +1901,14 @@ export function SettingsModal({
   if (devices) {
     groups.push({
       id: 'devices',
-      title: t('settings.group.devices'),
+      titleKey: 'settings.group.devices',
       icon: Smartphone,
       rows: (
-        <DevicesSection
-          onOpenOptions={isDesktop() ? () => openGroup('server') : undefined}
-        />
+        <SearchGate>
+          <DevicesSection
+            onOpenOptions={isDesktop() ? () => openGroup('server') : undefined}
+          />
+        </SearchGate>
       ),
     })
   }
@@ -1641,31 +1916,39 @@ export function SettingsModal({
   if (signins) {
     groups.push({
       id: 'signins',
-      title: t('settings.group.signins'),
+      titleKey: 'settings.group.signins',
       icon: KeyRound,
-      rows: <SigninsSection logOut={onLogout} />,
+      rows: (
+        <SearchGate>
+          <SigninsSection logOut={onLogout} />
+        </SearchGate>
+      ),
     })
   }
 
   if (templates) {
     groups.push({
       id: 'templates',
-      title: t('settings.group.templates'),
+      titleKey: 'settings.group.templates',
       icon: MessageSquareText,
-      rows: <PromptTemplatesSection readOnly={readOnly} />,
+      rows: (
+        <SearchGate>
+          <PromptTemplatesSection readOnly={readOnly} />
+        </SearchGate>
+      ),
     })
   }
 
   if (!readOnly && (tasks || userTasks)) {
     groups.push({
       id: 'tasks',
-      title: t('common.tasks'),
+      titleKey: 'common.tasks',
       icon: ListChecks,
       rows: (
         <>
           {tasks && (
             <SettingsRow
-              title={t('settings.tasksView')}
+              title="settings.tasksView"
               desc={t('settings.tasksViewDesc')}
             >
               <Switch
@@ -1677,7 +1960,7 @@ export function SettingsModal({
           )}
           {tasks && (
             <SettingsRow
-              title={t('settings.taskHistory')}
+              title="settings.taskHistory"
               desc={t('settings.taskHistoryDesc')}
             >
               <select
@@ -1696,7 +1979,11 @@ export function SettingsModal({
               </select>
             </SettingsRow>
           )}
-          {userTasks && <UserTasksSection />}
+          {userTasks && (
+            <SearchGate>
+              <UserTasksSection />
+            </SearchGate>
+          )}
         </>
       ),
     })
@@ -1704,85 +1991,109 @@ export function SettingsModal({
 
   groups.push({
     id: 'transfer',
-    title: t('settings.group.transfer'),
+    titleKey: 'settings.group.transfer',
     icon: ArrowDownUp,
-    rows: <SettingsTransferSection />,
+    rows: (
+      <SearchGate>
+        <SettingsTransferSection />
+      </SearchGate>
+    ),
   })
 
   if (isDesktop()) {
     groups.push({
       id: 'server',
-      title: t('settings.group.server'),
+      titleKey: 'settings.group.server',
       icon: Laptop,
       cards: true,
       rows: (
-        <>
+        <SearchGate>
           <div className={ITEM_LIST}>
             <ServerSection />
           </div>
           <StartOptionsSection
             onOpenUpdates={updates ? () => openGroup('updates') : undefined}
           />
-        </>
+        </SearchGate>
       ),
     })
     groups.push({
       id: 'machines',
-      title: t('settings.group.machines'),
+      titleKey: 'settings.group.machines',
       icon: Server,
-      rows: <MachinesSection />,
+      rows: (
+        <SearchGate>
+          <MachinesSection />
+        </SearchGate>
+      ),
     })
     groups.push({
       id: 'logs',
-      title: t('settings.group.logs'),
+      titleKey: 'settings.group.logs',
       icon: ScrollText,
-      rows: <LogsSection />,
+      rows: (
+        <SearchGate>
+          <LogsSection />
+        </SearchGate>
+      ),
     })
     groups.push({
       id: 'skills',
-      title: t('settings.group.skills'),
+      titleKey: 'settings.group.skills',
       icon: Sparkles,
-      rows: <SkillsSection />,
+      rows: (
+        <SearchGate>
+          <SkillsSection />
+        </SearchGate>
+      ),
     })
   }
 
   if (updates) {
     groups.push({
       id: 'updates',
-      title: t('settings.group.updates'),
+      titleKey: 'settings.group.updates',
+      keywords: 'settings.keywords.updates',
       icon: RefreshCw,
-      rows: <UpdatesSection {...updates} />,
+      rows: (
+        <SearchGate>
+          <UpdatesSection {...updates} />
+        </SearchGate>
+      ),
     })
   }
 
   if (hasActions) {
     groups.push({
       id: 'data',
-      title: t('settings.group.data'),
+      titleKey: 'settings.group.data',
+      keywords: 'settings.keywords.data',
       icon: LifeBuoy,
       rows: (
-        <div className="flex flex-col gap-1 px-4 py-2.5 ui-native:bg-surface-raised">
-          {onShowWelcome && (
-            <Button variant="ghost" onClick={onShowWelcome}>
-              {t('settings.showWelcome')}
-            </Button>
-          )}
-          {onStartTour && (
-            <Button variant="ghost" onClick={onStartTour}>
-              {t('settings.takeTour')}
-            </Button>
-          )}
-          {onClearHistory && (
-            <Button
-              variant="danger"
-              disabled={historyCount === 0}
-              onClick={onClearHistory}
-            >
-              <Trash2 size={16} aria-hidden="true" />
-              {t('settings.clearHistory', { count: historyCount })}
-            </Button>
-          )}
-        </div>
+        <SearchGate>
+          <div className="flex flex-col gap-1 px-4 py-2.5 ui-native:bg-surface-raised">
+            {onShowWelcome && (
+              <Button variant="ghost" onClick={onShowWelcome}>
+                {t('settings.showWelcome')}
+              </Button>
+            )}
+            {onStartTour && (
+              <Button variant="ghost" onClick={onStartTour}>
+                {t('settings.takeTour')}
+              </Button>
+            )}
+            {onClearHistory && (
+              <Button
+                variant="danger"
+                disabled={historyCount === 0}
+                onClick={onClearHistory}
+              >
+                <Trash2 size={16} aria-hidden="true" />
+                {t('settings.clearHistory', { count: historyCount })}
+              </Button>
+            )}
+          </div>
+        </SearchGate>
       ),
     })
   }
@@ -1795,14 +2106,20 @@ export function SettingsModal({
   const shown = groups.find((g) => g.id === shownGroup)
   // A phone shows the list or one group, never both
   const showList = !isMobile || phoneList
-  const showGroups = !isMobile || !phoneList
 
   return (
     <Sheet
       isOpen={isOpen}
       onClose={onClose}
-      title={phoneGroup && shown ? shown.title : t('common.settings')}
+      title={phoneGroup && shown ? t(shown.titleKey) : t('common.settings')}
       onCancel={cancel}
+      // Desktop starts at the search box, unless opened at a group; a phone
+      // or a tablet never does, its keyboard would cover the list
+      focusOnOpen={
+        isMobile || coarse || initialGroup
+          ? undefined
+          : () => boxRef.current?.focus()
+      }
       leading={
         phoneGroup && (
           <PhoneBackButton
@@ -1822,108 +2139,172 @@ export function SettingsModal({
           list never moves with the group beside it */}
       <div ref={contentRef} className="md:flex md:h-full">
         {showList && (
-          <nav
-            aria-label={t('settings.groups')}
+          <div
             className={
               isMobile
-                ? `mt-3 flex flex-col ${ITEM_LIST}`
-                : 'flex w-48 shrink-0 flex-col gap-0.5 overflow-y-auto overscroll-contain border-r border-border p-2 scrollbar-hover'
+                ? ''
+                : 'flex w-48 shrink-0 flex-col border-r border-border'
             }
           >
-            {groups.map((g) =>
-              isMobile ? (
-                <button
-                  key={g.id}
-                  type="button"
-                  data-group-button={g.id}
-                  // Named by the group alone; the summary describes it
-                  aria-labelledby={`${navId}-${g.id}-name`}
-                  aria-describedby={g.summary ? `${navId}-${g.id}` : undefined}
-                  onClick={(e) => {
-                    byKeyboard.current = e.detail === 0
-                    openGroup(g.id)
-                  }}
-                  className={`flex min-h-touch w-full items-center gap-3 px-4 py-2 text-left ui-native:bg-surface-raised ${FOCUS_RING} focus-visible:-outline-offset-2`}
-                >
-                  <g.icon
-                    size={16}
-                    aria-hidden="true"
-                    className="shrink-0 text-fg-muted"
-                  />
-                  <span className="min-w-0 flex-1">
-                    <span
-                      id={`${navId}-${g.id}-name`}
-                      className="block text-[15px] text-fg ui-terminal:font-label ui-terminal:text-[13px]"
+            {/* Desktop: the same gutter as the rail under it (a classic
+                scrollbar's, Windows), so both right edges meet; pb-1 leaves
+                the focus ring room in a box that clips */}
+            <div
+              className={
+                isMobile
+                  ? 'px-4 pt-3 ui-terminal:px-0'
+                  : 'overflow-y-hidden px-2 pb-1 pt-2 scrollbar-hover'
+              }
+            >
+              <SettingsSearchBox
+                layout={isMobile ? 'list' : 'rail'}
+                value={query}
+                onChange={setQuery}
+                inputRef={boxRef}
+                controls={searching ? resultsId : undefined}
+              />
+            </div>
+            {/* A phone shows the results in the list's place */}
+            {!(isMobile && searching) && (
+              <nav
+                aria-label={t('settings.groups')}
+                className={
+                  isMobile
+                    ? `mt-3 flex flex-col ${ITEM_LIST}`
+                    : 'flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overscroll-contain p-2 pt-1 scrollbar-hover'
+                }
+              >
+                {groups.map((g) =>
+                  isMobile ? (
+                    <button
+                      key={g.id}
+                      type="button"
+                      data-group-button={g.id}
+                      // Named by the group alone; the summary describes it
+                      aria-labelledby={`${navId}-${g.id}-name`}
+                      aria-describedby={
+                        g.summary ? `${navId}-${g.id}` : undefined
+                      }
+                      onClick={(e) => {
+                        byKeyboard.current = e.detail === 0
+                        openGroup(g.id)
+                      }}
+                      className={`flex min-h-touch w-full items-center gap-3 px-4 py-2 text-left ui-native:bg-surface-raised ${FOCUS_RING} focus-visible:-outline-offset-2`}
                     >
-                      {g.title}
-                    </span>
-                    {g.summary && (
-                      <span
-                        id={`${navId}-${g.id}`}
-                        className="block truncate text-[12px] text-fg-muted"
-                      >
-                        {g.summary}
+                      <g.icon
+                        size={16}
+                        aria-hidden="true"
+                        className="shrink-0 text-fg-muted"
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span
+                          id={`${navId}-${g.id}-name`}
+                          className="block text-[15px] text-fg ui-terminal:font-label ui-terminal:text-[13px]"
+                        >
+                          {t(g.titleKey)}
+                        </span>
+                        {g.summary && (
+                          <span
+                            id={`${navId}-${g.id}`}
+                            className="block truncate text-[12px] text-fg-muted"
+                          >
+                            {g.summary}
+                          </span>
+                        )}
                       </span>
-                    )}
-                  </span>
-                  <ChevronRight
-                    size={16}
-                    aria-hidden="true"
-                    className="shrink-0 text-fg-subtle"
-                  />
-                </button>
-              ) : (
-                <button
-                  key={g.id}
-                  type="button"
-                  data-group-button={g.id}
-                  aria-current={g.id === shownGroup ? 'true' : undefined}
-                  onClick={() => openGroup(g.id)}
-                  // Grows with its label: a long one wraps to a second line
-                  // rather than spilling onto the next button
-                  className={`flex min-h-9 shrink-0 items-center gap-2.5 rounded-control px-3 py-1.5 text-left leading-snug pointer-coarse:min-h-touch text-[14px] ui-terminal:font-label ui-terminal:text-[13px] ${FOCUS_RING} ${
-                    g.id === shownGroup
-                      ? 'bg-accent-soft font-semibold text-fg ui-terminal:shadow-[inset_2px_0_0_var(--color-accent)]'
-                      : 'text-fg-muted hover:bg-surface hover:text-fg'
-                  }`}
-                >
-                  {/* A wrapped label goes on under its title, not under the icon */}
-                  <g.icon
-                    size={16}
-                    aria-hidden="true"
-                    className={`shrink-0 ${
-                      g.id === shownGroup ? 'text-accent-text' : ''
-                    }`}
-                  />
-                  <span className="min-w-0">{g.title}</span>
-                </button>
-              ),
+                      <ChevronRight
+                        size={16}
+                        aria-hidden="true"
+                        className="shrink-0 text-fg-subtle"
+                      />
+                    </button>
+                  ) : (
+                    <button
+                      key={g.id}
+                      type="button"
+                      data-group-button={g.id}
+                      aria-current={
+                        !searching && g.id === shownGroup ? 'true' : undefined
+                      }
+                      onClick={(e) =>
+                        searching
+                          ? openFromResults(g.id, null, e.detail === 0)
+                          : openGroup(g.id)
+                      }
+                      // Grows with its label: a long one wraps to a second line
+                      // rather than spilling onto the next button
+                      className={`flex min-h-9 shrink-0 items-center gap-2.5 rounded-control px-3 py-1.5 text-left leading-snug pointer-coarse:min-h-touch text-[14px] ui-terminal:font-label ui-terminal:text-[13px] ${FOCUS_RING} ${
+                        !searching && g.id === shownGroup
+                          ? 'bg-accent-soft font-semibold text-fg ui-terminal:shadow-[inset_2px_0_0_var(--color-accent)]'
+                          : 'text-fg-muted hover:bg-surface hover:text-fg'
+                      }`}
+                    >
+                      {/* A wrapped label goes on under its title, not under the icon */}
+                      <g.icon
+                        size={16}
+                        aria-hidden="true"
+                        className={`shrink-0 ${
+                          !searching && g.id === shownGroup
+                            ? 'text-accent-text'
+                            : ''
+                        }`}
+                      />
+                      <span className="min-w-0">{t(g.titleKey)}</span>
+                    </button>
+                  ),
+                )}
+              </nav>
             )}
-          </nav>
+          </div>
         )}
-        {showGroups && (
-          <div
-            ref={groupsRef}
-            // Its scrollbar shows only under the pointer, as the rail's
-            className={`min-w-0 flex-1 md:overflow-y-auto md:overscroll-contain ${
-              isMobile ? '' : 'scrollbar-hover'
-            }`}
-          >
+        {/* Always there: it holds the live region of the search */}
+        <div
+          ref={groupsRef}
+          id={searching ? resultsId : undefined}
+          // Its scrollbar shows only under the pointer, as the rail's
+          className={`min-w-0 flex-1 md:overflow-y-auto md:overscroll-contain ${
+            isMobile ? '' : 'scrollbar-hover'
+          }`}
+        >
+          <SettingsQuery.Provider value={searching ? words : NO_WORDS}>
             {/* Desktop keeps every group mounted (a draft in one survives
-                switching); a phone draws only the one open */}
-            {(isMobile && shown ? [shown] : groups).map((g) => (
+                  switching); a phone draws only the one open, or every one
+                  while searching */}
+            {(searching || !isMobile
+              ? groups
+              : phoneList || !shown
+                ? []
+                : [shown]
+            ).map((g) => (
               <SettingsGroup
                 key={g.id}
                 id={g.id}
-                title={g.title}
-                active={g.id === shownGroup}
+                titleKey={g.titleKey}
+                keywords={g.keywords}
+                icon={g.icon}
+                active={searching || g.id === shownGroup}
+                searching={searching}
+                onOpen={(row, keyboard) => openFromResults(g.id, row, keyboard)}
                 cards={g.cards}
               >
                 {g.rows}
               </SettingsGroup>
             ))}
-          </div>
-        )}
+          </SettingsQuery.Provider>
+          {/* Mounted before a search finds nothing, so a screen reader
+                announces the words once they are put in */}
+          <p
+            role="status"
+            aria-live="polite"
+            className={
+              noMatch
+                ? 'm-0 px-4 py-6 text-center text-[13px] text-fg-muted'
+                : 'sr-only'
+            }
+          >
+            {noMatch ? t('settings.searchEmpty') : ''}
+          </p>
+        </div>
       </div>
     </Sheet>
   )

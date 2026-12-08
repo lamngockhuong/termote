@@ -1,19 +1,5 @@
 import type { Session, SessionGroup, SessionPane } from '../types/session'
-
-// Lower case without diacritics: "Tiếng Đức" and "tieng duc" compare equal.
-// Not the device's locale: a Turkish one would keep "I" from matching "i".
-function fold(text: string): string {
-  return text
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '')
-    .replace(/đ/g, 'd')
-}
-
-// The words of a search box, folded; none for an empty or blank one.
-export function searchTerms(query: string): string[] {
-  return fold(query).split(/\s+/).filter(Boolean)
-}
+import { fold } from './text-fold'
 
 // Every term is found in at least one of the fields.
 function matchesFields(
