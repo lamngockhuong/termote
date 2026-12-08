@@ -35,12 +35,41 @@ func TestDialMachineSSHGreeting(t *testing.T) {
 	if conn.SetDeadline(time.Time{}) != nil || conn.SetReadDeadline(time.Time{}) != nil || conn.SetWriteDeadline(time.Time{}) != nil {
 		t.Error("deadlines")
 	}
+	if v := connBridgeVersion(conn); v != "2.0.0" {
+		t.Errorf("greeting version %q", v)
+	}
 	mc := conn.(*machineConn)
 	pid := mc.p.cmd.Process.Pid
 	conn.Close()
 	conn.Close()
 	if err := syscall.Kill(pid, 0); err == nil {
 		t.Errorf("ssh %d still runs after Close", pid)
+	}
+}
+
+// The release after the greeting's prefix is kept only when it is one: a
+// dev build or junk still connects, without a version.
+func TestGreetingVersion(t *testing.T) {
+	cases := map[string]string{
+		"TERMOTE-BRIDGE 1 2.40.0\n":        "2.40.0",
+		"TERMOTE-BRIDGE 1 2.41.0-rc.1\n":   "2.41.0-rc.1",
+		"TERMOTE-BRIDGE 1 \n":              "",
+		"TERMOTE-BRIDGE 1 dev\n":           "",
+		"TERMOTE-BRIDGE 1 1.0.0 extra\n":   "",
+		"TERMOTE-BRIDGE 1 \x1b[31m1.0.0\n": "",
+	}
+	for line, want := range cases {
+		if got := greetingVersion(line); got != want {
+			t.Errorf("%q: %q, want %q", line, got, want)
+		}
+	}
+	conn, _, err := dialMachineSSH(context.Background(), shArgv(`printf 'TERMOTE-BRIDGE 1 dev\n'; exec cat`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	if v := connBridgeVersion(conn); v != "" {
+		t.Errorf("dev greeting gave %q", v)
 	}
 }
 

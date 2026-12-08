@@ -139,9 +139,13 @@ type machineLink struct {
 	dialer    machineDialer
 	transport linkTransport
 
-	mu       sync.Mutex
-	status   string
-	err      error
+	mu     sync.Mutex
+	status string
+	err    error
+	// version is the machine's Termote release, from the greeting of the
+	// last connection; "" while it is not online, so a stale one never
+	// shows.
+	version  string
 	backoff  time.Duration
 	nextTry  time.Time
 	checked  bool // health compared since the last failure
@@ -251,7 +255,7 @@ func (l *machineLink) dial(ctx context.Context) (net.Conn, error) {
 		l.fail(err, stderr)
 		return nil, err
 	}
-	l.succeed()
+	l.succeed(connBridgeVersion(conn))
 	tc := &linkConn{Conn: conn, l: l}
 	l.mu.Lock()
 	l.conns[tc] = struct{}{}
@@ -272,7 +276,7 @@ func (l *machineLink) fail(err error, stderr string) {
 		log.Printf("machine %s: %s", l.rec.Label, status)
 		logSSHStderr(l.rec.Label, stderr)
 	}
-	l.status, l.err, l.checked = status, err, false
+	l.status, l.err, l.checked, l.version = status, err, false, ""
 	if l.backoff == 0 {
 		l.backoff = machineBackoffMin
 	} else {
@@ -281,13 +285,24 @@ func (l *machineLink) fail(err error, stderr string) {
 	l.nextTry = time.Now().Add(l.backoff)
 }
 
-func (l *machineLink) succeed() {
+// succeed records a connection made, with the release its greeting named.
+func (l *machineLink) succeed(version string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if l.status != "online" {
 		log.Printf("machine %s: online", l.rec.Label)
 	}
-	l.status, l.err, l.backoff, l.nextTry = "online", nil, 0, time.Time{}
+	l.status, l.err, l.backoff, l.nextTry, l.version = "online", nil, 0, time.Time{}, version
+}
+
+// onlineVersion is the machine's release while it is online, else "".
+func (l *machineLink) onlineVersion() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.status != "online" {
+		return ""
+	}
+	return l.version
 }
 
 // retryNow drops the backoff, so the next request tries again.
