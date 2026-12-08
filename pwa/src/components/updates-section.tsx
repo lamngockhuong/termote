@@ -19,30 +19,49 @@ import { Button, FOCUS_RING } from './ui/button'
 
 // How to update each kind of install. The container's image comes from the
 // host's Termote, so it is updated there and the container made again. A
-// checkout's commands differ by OS (make, termote.sh or termote.ps1), and an
-// unknown install has none: those get a hint and the release notes only.
+// checkout's commands differ by OS (make, termote.sh or termote.ps1): it
+// gets a hint and the release notes only. An unknown install (a binary copied
+// by hand) cannot update itself: it gets the installer's lines, which lay out
+// an install `termote update` takes from then on; the page does not know the
+// host's OS, so both are named, and neither runs from here.
 // A kind this page does not know (a newer server) reads as unknown.
-const UPDATE_HOW: Record<InstallKind, { where: MessageKey; command?: string }> =
+const UPDATE_HOW: Record<
+  InstallKind,
   {
-    release: {
-      where: 'settings.updates.howRelease',
-      command: 'termote update',
-    },
-    homebrew: {
-      where: 'settings.updates.howRelease',
-      command: 'brew upgrade termote && termote restart',
-    },
-    container: {
-      where: 'settings.updates.howContainer',
-      command: 'termote update && termote container up',
-    },
-    checkout: {
-      where: 'settings.updates.howCheckout',
-    },
-    unknown: {
-      where: 'settings.updates.howUnknown',
-    },
+    where: MessageKey
+    command?: string
+    reinstall?: { label: MessageKey; text: string }[]
   }
+> = {
+  release: {
+    where: 'settings.updates.howRelease',
+    command: 'termote update',
+  },
+  homebrew: {
+    where: 'settings.updates.howRelease',
+    command: 'brew upgrade termote && termote restart',
+  },
+  container: {
+    where: 'settings.updates.howContainer',
+    command: 'termote update && termote container up',
+  },
+  checkout: {
+    where: 'settings.updates.howCheckout',
+  },
+  unknown: {
+    where: 'settings.updates.howUnknown',
+    reinstall: [
+      {
+        label: 'settings.updates.reinstallUnix',
+        text: 'curl -fsSL https://termote.ohnice.app/install.sh | sh',
+      },
+      {
+        label: 'settings.updates.reinstallWindows',
+        text: 'irm https://termote.ohnice.app/install.ps1 | iex',
+      },
+    ],
+  },
+}
 
 // A release's page, for the desktop app that cannot update itself
 const RELEASES = 'https://github.com/lamngockhuong/termote/releases/tag/v'
@@ -83,7 +102,8 @@ export function UpdatesSection({
 }: Props) {
   const { t } = useT()
   const { latest, checking, failed, tooOld, app, check } = useUpdateCheck()
-  const [copied, setCopied] = useState(false)
+  // The command last copied, for its button's check mark
+  const [copied, setCopied] = useState<string | null>(null)
   const [starting, setStarting] = useState(false)
   const [runError, setRunError] = useState('')
   const copiedTimer = useRef<ReturnType<typeof setTimeout>>(null)
@@ -113,13 +133,29 @@ export function UpdatesSection({
   const copy = async (text: string) => {
     try {
       await writeClipboard(text)
-      setCopied(true)
+      setCopied(text)
       if (copiedTimer.current) clearTimeout(copiedTimer.current)
-      copiedTimer.current = setTimeout(() => setCopied(false), 2000)
+      copiedTimer.current = setTimeout(() => setCopied(null), 2000)
     } catch {
       // No clipboard (an http page): the command stays selectable.
     }
   }
+
+  const commandLine = (text: string) => (
+    <div className="flex items-center gap-2">
+      <code className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap rounded-control bg-surface px-2 py-1.5 font-mono text-[12px] text-fg select-all ui-native:bg-bg">
+        {text}
+      </code>
+      <Button variant="ghost" size="sm" onClick={() => copy(text)}>
+        {copied === text ? (
+          <Check size={16} aria-hidden="true" />
+        ) : (
+          <Copy size={16} aria-hidden="true" />
+        )}
+        {copied === text ? t('settings.copied') : t('settings.updates.copy')}
+      </Button>
+    </div>
+  )
 
   const runUpdate = async (run: () => Promise<string | undefined>) => {
     setStarting(true)
@@ -228,24 +264,20 @@ export function UpdatesSection({
       {showHow && (
         <div className="flex flex-col gap-2">
           <p className="m-0 text-[12px] text-fg-muted">{t(how.where)}</p>
+          {how.reinstall?.map(({ label, text }) => (
+            <div key={text} className="flex flex-col gap-1">
+              <p className="m-0 text-[12px] text-fg-muted">{t(label)}</p>
+              {commandLine(text)}
+            </div>
+          ))}
+          {(command || how.reinstall) && (
+            <span role="status" className="sr-only">
+              {copied ? t('settings.updates.commandCopied') : ''}
+            </span>
+          )}
           {command && (
             <>
-              <div className="flex items-center gap-2">
-                <code className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap rounded-control bg-surface px-2 py-1.5 font-mono text-[12px] text-fg select-all ui-native:bg-bg">
-                  {command}
-                </code>
-                <Button variant="ghost" size="sm" onClick={() => copy(command)}>
-                  {copied ? (
-                    <Check size={16} aria-hidden="true" />
-                  ) : (
-                    <Copy size={16} aria-hidden="true" />
-                  )}
-                  {copied ? t('settings.copied') : t('settings.updates.copy')}
-                </Button>
-              </div>
-              <span role="status" className="sr-only">
-                {copied ? t('settings.updates.commandCopied') : ''}
-              </span>
+              {commandLine(command)}
               {onRunUpdate && (
                 <Button
                   variant="primary"

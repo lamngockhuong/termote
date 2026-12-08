@@ -492,7 +492,10 @@ export default {
     'Chạy trên server, không chạy trong container này (container dựng từ một checkout thì: git pull, rồi termote container up --build):',
   'settings.updates.howCheckout':
     'Server này chạy từ một git checkout: hãy pull, build lại và khởi động lại ở đó.',
-  'settings.updates.howUnknown': 'Hãy cập nhật theo đúng cách bạn đã cài.',
+  'settings.updates.howUnknown':
+    'Không xác định được bạn đã cài Termote trên server này bằng cách nào: không phải trình cài đặt, Homebrew, git checkout hay container (có thể file chạy được chép vào bằng tay). Hãy mở một terminal trên server, cài lại bằng trình cài đặt rồi làm theo hướng dẫn hiện ra. Từ lần sau, bạn chỉ cần chạy termote update để cập nhật.',
+  'settings.updates.reinstallUnix': 'Linux, macOS:',
+  'settings.updates.reinstallWindows': 'Windows (PowerShell):',
   'settings.updates.failed':
     'Không kết nối được GitHub để kiểm tra bản cập nhật.',
   'settings.updates.failedDesktop':
