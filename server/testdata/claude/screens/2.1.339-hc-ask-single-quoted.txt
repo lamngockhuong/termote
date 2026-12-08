@@ -1,0 +1,16 @@
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  [0m[1mAsk[0m[38;2;153;153;153m · [0mStart agent
+
+  [0m[2m│ [0mStart a new Claude Code tab named "settings-search" in workspace termote (no worktree) with this prompt?
+  [0m[2m│[0m
+  [0m[2m│ [0m"/ak-brainstorm Add search to Settings. Context: about 18 groups and 43 rows. Decide: title or description; how to show results; English and Vietnamese; phone layout; keyboard shortcuts. Only
+  [0m[2m│ [0mbrainstorm and plan."
+  [0m[38;2;177;185;249m❯ [0m[38;2;153;153;153m1. [0m[38;2;177;185;249mYes, start it[0m
+       [0m[38;2;153;153;153mOpen the new tab with exactly this prompt[0m
+    [0m[38;2;153;153;153m2. [0mUse a worktree
+       [0m[38;2;153;153;153mStart it in a new worktree instead[0m
+    [0m[38;2;153;153;153m3. [0mDon't start
+       [0m[38;2;153;153;153mCancel[0m
+    [0m[38;2;153;153;153m4. Type something else[0m
+
+  [0m[38;2;153;153;153m↑/↓ to navigate · Enter to select · Esc to cancel[0m[>4;2m[112;3H[0m[=5;1u(B]2;Tìm kiếm trong Settings\
