@@ -415,7 +415,11 @@ export function PromptCard({
                   disabled={busy}
                   onClick={() => answer('next')}
                 >
-                  {t('common.next')}
+                  {/* One multiSelect question without tabs (Claude Code
+                  2.1.339): "next" sends the ticks from its Submit row */}
+                  {prompt.steps?.length
+                    ? t('common.next')
+                    : t('chat.prompt.send')}
                 </Button>
               )}
             </div>

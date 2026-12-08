@@ -1,0 +1,22 @@
+
+[38;5;246m[48;5;237m❯ [38;5;231mCall AskUserQuestion exactly once with two questions: header "Size" question "Which size do you want?" options Small/Large; header [39m
+  [38;5;231m"Toppings" question "Which toppings?" options Cheese/Ham, multiSelect true. Nothing else.[39m
+
+
+
+
+
+
+[49m
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  [1mAsk[0m[39m[49m  Size ✔   Toppings ✔  [1;7m Submit [0m[39m[49m
+
+  [1mSize:[0m[39m[49m      Large
+             Note: big
+  [1mToppings:[0m[39m[49m  Cheese
+
+  [38;5;153m❯[39m [38;5;246m1. [38;5;153mSubmit answers[39m
+    [38;5;246m2. [39mCancel
+
+  [38;5;246m↑/↓ to navigate · ←/→ to switch · Enter to select · Esc to cancel[39m
+

@@ -1604,7 +1604,7 @@ func (a *agentAPI) answer(ctx context.Context, wr agentWriter, paneID, promptID 
 			} else {
 				at++
 			}
-			moved, err := a.movePointer(ctx, wr, paneID, s, rec, arrow, at)
+			moved, err := a.movePointer(ctx, wr, paneID, s, rec, arrow, func(p *AgentPrompt) bool { return p.pointer == at })
 			if err != nil {
 				return err
 			}
@@ -1615,7 +1615,18 @@ func (a *agentAPI) answer(ctx context.Context, wr agentWriter, paneID, promptID 
 		// A question with previews: the digit moves the pointer, then Enter
 		// picks the option, once the screen shows the pointer on it.
 		if sc.prompt.pointer != n {
-			moved, err := a.movePointer(ctx, wr, paneID, s, rec, key, n)
+			moved, err := a.movePointer(ctx, wr, paneID, s, rec, key, func(p *AgentPrompt) bool { return p.pointer == n })
+			if err != nil {
+				return err
+			}
+			closeFrom = moved
+		}
+		key = "Enter"
+	} else if key == "Right" && rec.prompt.submitRow {
+		// A single multiSelect question: Right moves the pointer to its
+		// Submit row, then Enter sends the ticks.
+		if !sc.prompt.onSubmitRow {
+			moved, err := a.movePointer(ctx, wr, paneID, s, rec, key, func(p *AgentPrompt) bool { return p.onSubmitRow })
 			if err != nil {
 				return err
 			}
@@ -1636,19 +1647,20 @@ func (a *agentAPI) answer(ctx context.Context, wr agentWriter, paneID, promptID 
 }
 
 // movePointer sends a key that moves the pointer (an option's digit on a
-// question with previews, an arrow on a trust dialog) and waits for the
-// pointer to be on option n of the same question. It
+// question with previews, an arrow on a trust dialog, Right to the Submit row
+// of a single multiSelect question) and waits for the pointer to be where on
+// says, on the same question. It
 // returns the signature of that screen. Enter follows without another
 // read: a pointer moved in the terminal within that poll interval would get
 // the Enter, a window as small as the one between any check and its key.
-func (a *agentAPI) movePointer(ctx context.Context, wr agentWriter, paneID string, s AgentSession, rec *promptRecord, key string, n int) (string, error) {
+func (a *agentAPI) movePointer(ctx context.Context, wr agentWriter, paneID string, s AgentSession, rec *promptRecord, key string, on func(*AgentPrompt) bool) (string, error) {
 	if err := wr.SendKeySequence(ctx, s.Target, []string{key}); err != nil {
 		return "", err
 	}
 	var next agentScreen
 	moved := pollScreen(ctx, wr, s.Agent, s.Target, func(sc agentScreen) bool {
 		next = sc
-		return sc.prompt != nil && sc.prompt.pointer == n
+		return sc.prompt != nil && on(sc.prompt)
 	})
 	if !moved || !sameQuestion(next.prompt, &rec.prompt) {
 		f := fail(http.StatusConflict, "prompt_changed", "the screen changed; check the dialog again")

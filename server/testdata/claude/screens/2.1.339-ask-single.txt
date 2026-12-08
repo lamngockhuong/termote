@@ -1,0 +1,22 @@
+
+[38;5;246m[48;5;237m❯ [38;5;231mCall AskUserQuestion exactly once with two questions: header "Size" question "Which size do you want?" options Small/Large; header [39m
+  [38;5;231m"Toppings" question "Which toppings?" options Cheese/Ham, multiSelect true. Nothing else.[39m
+
+[38;5;246m[49m●[39m Declined to answer Claude's questions:
+[38;5;246m  ⎿  · Which size do you want? (Small / Large)[39m
+     [38;5;246m· Which toppings? (Cheese / Ham)[39m
+
+[38;5;246m[48;5;237m❯ [38;5;231mbigCall AskUserQuestion once with ONE question: header "Color", question "Which color?", options Red/Blue. Nothing else.[39m
+[49m
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  [1mAsk[0m[38;5;246m[49m · [39mColor
+
+  Which color?
+  [38;5;153m❯[39m [38;5;246m1.[39m [38;5;153mRed[39m
+       [38;5;246mRed[39m
+    [38;5;246m2.[39m Blue
+       [38;5;246mBlue[39m
+    [38;5;246m3. Type something else[39m
+
+  [38;5;246m↑/↓ to navigate · Enter to select · Esc to cancel[39m

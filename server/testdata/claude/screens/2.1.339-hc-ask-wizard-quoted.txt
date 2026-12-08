@@ -1,0 +1,14 @@
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  [0m[1mAsk [0m[1m[7m Version   [0mVị trí UI   Submit
+
+  [0m[2m│ [0m`machine update` mặc định nên đưa machine lên version nào? Nếu machine lên bản mới hơn máy local và API thay đổi, máy local sẽ không kết nối tới machine đó được cho đến khi local cũng được
+  [0m[2m│ [0mupdate.
+  [0m[38;2;177;185;249m❯ [0m[38;2;153;153;153m1. [0m[38;2;177;185;249mBản mới nhất (Recommended)[0m
+       [0m[38;2;153;153;153mĐúng như bạn yêu cầu. Nếu bản đó mới hơn local, lệnh cảnh báo và gợi ý update cả local. Có thêm --version để chọn bản cụ thể.[0m
+    [0m[38;2;153;153;153m2. [0mBằng bản local
+       [0m[38;2;153;153;153mLuôn tương thích với máy local, nhưng không phải bản mới nhất nếu local còn cũ.[0m
+    [0m[38;2;153;153;153m3. Type something else[0m
+
+  [0m[38;2;153;153;153m↑/↓ to navigate · ←/→ to switch · Enter to select · Esc to cancel[0m[>4;2m[114;3H[0m[=5;1u(B]2;Cập nhật phiên bản mới nhất cho machine\

@@ -833,6 +833,10 @@ func TestAnswerWizard(t *testing.T) {
 		"2.1.286-ask-preview-pointer-2":        {"Enter": "2.1.286-ask-preview-after"},
 		"2.1.286-ask-wizard-preview":           {"2": "2.1.286-ask-wizard-preview-pointer-2"},
 		"2.1.286-ask-wizard-preview-pointer-2": {"Enter": "2.1.286-ask-wizard-preview-next"},
+		// One multiSelect question (2.1.339): Right to its Submit row, Enter.
+		"2.1.339-ask-multi-single":            {"2": "2.1.339-ask-multi-single-toggled"},
+		"2.1.339-ask-multi-single-toggled":    {"Right": "2.1.339-ask-multi-single-submit-row"},
+		"2.1.339-ask-multi-single-submit-row": {"Enter": "2.1.339-ask-multi-single-after"},
 	}
 	setup := func(first string) (*fakeWriter, *http.ServeMux, *string) {
 		f := newFakeWriter()
@@ -922,6 +926,30 @@ func TestAnswerWizard(t *testing.T) {
 		}
 		if got := f.keys; len(got) != 2 || got[0][0] != "2" || got[1][0] != "Right" {
 			t.Errorf("keys = %v", got)
+		}
+	})
+	t.Run("one multiSelect question: toggle, then next through its Submit row", func(t *testing.T) {
+		f, mux, on := setup("2.1.339-ask-multi-single")
+		if code, body := answer(mux, idOf(mux), 2); code != http.StatusNoContent || *on != "2.1.339-ask-multi-single-toggled" {
+			t.Fatalf("toggle = %d %v on %s", code, body, *on)
+		}
+		if code, body := answer(mux, idOf(mux), "next"); code != http.StatusNoContent || *on != "2.1.339-ask-multi-single-after" {
+			t.Fatalf("next = %d %v on %s", code, body, *on)
+		}
+		if got := f.keys; len(got) != 3 || got[0][0] != "2" || got[1][0] != "Right" || got[2][0] != "Enter" {
+			t.Errorf("keys = %v", got)
+		}
+		// The pointer already on the Submit row: Enter alone.
+		f, mux, on = setup("2.1.339-ask-multi-single-submit-row")
+		if code, body := answer(mux, idOf(mux), "next"); code != http.StatusNoContent || *on != "2.1.339-ask-multi-single-after" || len(f.keys) != 1 || f.keys[0][0] != "Enter" {
+			t.Errorf("on the row = %d %v on %s keys %v", code, body, *on, f.keys)
+		}
+		// Right that does not reach the Submit row sends no Enter.
+		f, mux, _ = setup("2.1.339-ask-multi-single-toggled")
+		delete(next["2.1.339-ask-multi-single-toggled"], "Right")
+		defer func() { next["2.1.339-ask-multi-single-toggled"]["Right"] = "2.1.339-ask-multi-single-submit-row" }()
+		if code, body := answer(mux, idOf(mux), "next"); code != http.StatusBadGateway || body["code"] != "answer_not_confirmed" || len(f.keys) != 1 {
+			t.Errorf("stuck = %d %v keys %v", code, body, f.keys)
 		}
 	})
 	t.Run("previews: the digit, then Enter once the pointer is there", func(t *testing.T) {
