@@ -290,7 +290,7 @@ export function userRuns(
 
 // An image of the entry: shown small, its chip (a click opens it full screen)
 // when it could not be read; a plain chip without a reference or a pane
-function ImageChip({
+export function ImageChip({
   src,
   n,
   srcs,

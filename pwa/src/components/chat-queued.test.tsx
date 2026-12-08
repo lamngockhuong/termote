@@ -70,4 +70,32 @@ describe('ChatQueuedList', () => {
     )
     expect(items[0].querySelector('p')?.textContent).not.toContain('‮')
   })
+
+  it("shows the screen's image tokens as chips, side by side, and a sent message's previews", () => {
+    render(
+      <ChatQueuedList
+        queued={[
+          '[Image #1] [Image #2] compare',
+          {
+            key: 1,
+            text: 'see',
+            after: '',
+            state: 'queued',
+            images: [{ n: 1, thumb: 'data:image/png;base64,AA==', at: 3 }],
+          },
+        ]}
+        agent="Claude Code"
+      />,
+    )
+    const [screenItem, sentItem] = screen.getAllByRole('listitem')
+    const chips = screenItem.querySelector('div.flex-wrap')
+    expect(chips).toHaveTextContent('[image #1][image #2]')
+    expect(screenItem).toHaveTextContent('compare')
+    expect(screenItem).not.toHaveTextContent('[Image #1]')
+    expect(sentItem.querySelector('img')).toHaveAttribute(
+      'src',
+      'data:image/png;base64,AA==',
+    )
+    expect(sentItem.querySelector('p')).toHaveTextContent('see')
+  })
 })
