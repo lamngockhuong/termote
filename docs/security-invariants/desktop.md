@@ -220,7 +220,14 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   console window. `start` runs only when status names no service, with the PATH read from the user's own
   shell: once a service is registered every change goes through `restart`, so the service keeps the
   environment it was registered with (a login shell or `wsl.exe` lacks the user's PATH); a server without `restart --web` gets a message to update Termote; a refusal of
-  the CLI changes nothing and is shown as the CLI wrote it. A Termote older than 2.38.0 prints its help on
+  the CLI changes nothing and is shown as the CLI wrote it (colour codes and `[WARN]`/`[INFO]` lines
+  dropped). Web access off while LAN, Tailscale, Cloudflare or a proxy header is saved runs as a change of
+  the start options (`restart --dry-run --json`, then `restart --web=false --lan=false ...`, restored when
+  the server does not come back), only after a native dialog that lists each way in with its current
+  addresses, Cancel the default. While it checks and restarts, the app tells its own page (origin checked
+  as for the token) one of two fixed phase names with `ExecJS` (`pageProgress`); the page shows a notice
+  only for a phase it knows (`pwa/src/utils/desktop-progress.ts`), never text the app sent.
+  A Termote older than 2.38.0 prints its help on
   stdout before refusing `desktop-link`: the link reads the first stdout line, and `Termote vX.Y.Z -` below
   2.38.0 makes the offline page name it as too old with its version (the process reads to its end and exits
   on its own; after 3 s it is killed and the pipe closed), telling `termote update` (and

@@ -524,12 +524,21 @@ func (s *StartOptions) Preview(ctx context.Context, t Target, c StartChange) (St
 	if err != nil {
 		return StartPreview{}, err
 	}
+	return s.PreviewFrom(ctx, t, cur, c)
+}
+
+// PreviewFrom is Preview of c from cur, the options Read gave just now.
+func (s *StartOptions) PreviewFrom(ctx context.Context, t Target, cur StartOptionsInfo, c StartChange) (StartPreview, error) {
+	if err := c.Validate(s.TargetGOOS(t)); err != nil {
+		return StartPreview{}, err
+	}
 	cmd := command(cur)
 	flags := c.Flags(cur)
 	p := StartPreview{Current: cur, Next: cur, Flags: flags, Fresh: c.Fresh}
 	if len(flags) == 0 {
 		return p, nil
 	}
+	var err error
 	if p.Next, err = s.dryRun(ctx, t, cmd, flags); err != nil {
 		return StartPreview{}, err
 	}

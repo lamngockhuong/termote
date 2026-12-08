@@ -364,6 +364,9 @@ export default {
   'shell.tooManyWindows':
     'Đang mở quá nhiều cửa sổ. Đóng bớt một cửa sổ rồi thử lại.',
   'shell.windowFailed': 'Không mở được cửa sổ. Hãy thử lại.',
+  'shell.desktopProgress.web-checking': 'Đang kiểm tra truy cập web…',
+  'shell.desktopProgress.web-restarting':
+    'Termote đang khởi động lại với chế độ truy cập web mới; các terminal sẽ kết nối lại ngay…',
   'shell.packetLoss':
     'Mạng này có vẻ làm rớt các gói phản hồi lớn nên terminal không tải được. Hãy hạ MTU của Tailscale trên server để khắc phục',
   'shell.packetLoss.fix': 'Cách khắc phục',

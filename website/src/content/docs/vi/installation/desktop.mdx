@@ -401,8 +401,13 @@ trong terminal vẫn được tìm thấy. Với Termote cũ hơn bản này, h�
 
 - Termote không mở cổng TCP nào; chỉ CLI và ứng dụng desktop tới được server;
 - trình duyệt và điện thoại không vào được, còn `termote url` và các link đăng nhập báo cổng web đang tắt;
-- `--web=false` bị từ chối khi cấu hình đã lưu còn LAN, Tailscale, Cloudflare hay header IP client của proxy:
-  ứng dụng hiện thông báo đó và không đổi gì. Hãy tắt chúng trước (ví dụ `termote start --lan=false`).
+- CLI từ chối `--web=false` khi cấu hình đã lưu còn LAN, Tailscale, Cloudflare hay header IP client của proxy. Khi
+  còn một trong số đó, ứng dụng hỏi trước, liệt kê từng cái kèm địa chỉ mà thiết bị khác đang dùng (ví dụ các địa
+  chỉ LAN), và nút **Tắt tất cả** tắt chúng cùng lúc với truy cập web (`termote restart --web=false --lan=false`,
+  v.v.); thiết bị nào vào Termote qua đó sẽ mất quyền truy cập. Nút mặc định là Hủy, và Hủy không đổi gì.
+
+Trong lúc ứng dụng kiểm tra server trước khi hỏi, và trong lúc server khởi động lại sau đó, cửa sổ hiện một thông báo
+cho biết việc đang làm.
 
 Nếu server không trả lời sau khi đổi, ứng dụng khởi động lại nó ở chế độ cũ.
 

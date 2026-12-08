@@ -284,7 +284,8 @@ func TestUpdateRefusesBelowNoWebVersion(t *testing.T) {
 }
 
 // restart --web=false refuses a saved LAN, Tailscale, Cloudflare or proxy
-// header, and a password it cannot read, before the server stops.
+// header, and a password it cannot read, before the server stops, naming
+// the restart that turns them off with it.
 func TestRestartWebOffRefusals(t *testing.T) {
 	for _, c := range []struct {
 		cfg  savedConfig
@@ -298,8 +299,15 @@ func TestRestartWebOffRefusals(t *testing.T) {
 		tc.saveConfig(c.cfg)
 		svc := &fakeService{c: tc.cli}
 		tc.testSupervisors = []supervisor{svc}
-		if code := tc.main([]string{"restart", "--web=false"}); code != 2 || !strings.Contains(tc.stderr.String(), c.want) {
+		hint := "termote restart --web=false " + c.want
+		if code := tc.main([]string{"restart", "--web=false"}); code != 2 || !strings.Contains(tc.stderr.String(), hint) {
 			t.Errorf("%+v: code %d stderr %q", c.cfg, code, tc.stderr.String())
+		}
+		// The command the refusal names passes the checks.
+		tc.stderr.Reset()
+		args := append([]string{"restart", "--dry-run", "--web=false"}, strings.Fields(c.want)...)
+		if code := tc.main(args); code != 0 {
+			t.Errorf("%v: code %d stderr %q", args, code, tc.stderr.String())
 		}
 		if cfg, _ := tc.loadConfig(); cfg.NoWeb {
 			t.Errorf("%+v: config changed by a refused restart", c.cfg)
