@@ -1,4 +1,28 @@
-import { ChevronLeft, ChevronRight, Trash2, X } from 'lucide-react'
+import {
+  ArrowDownUp,
+  ChevronLeft,
+  ChevronRight,
+  Command,
+  Folder,
+  Gauge,
+  Keyboard,
+  KeyRound,
+  Laptop,
+  Layers,
+  LifeBuoy,
+  ListChecks,
+  type LucideIcon,
+  MessageSquareText,
+  Palette,
+  RefreshCw,
+  ScrollText,
+  Server,
+  Smartphone,
+  Sparkles,
+  SquareTerminal,
+  Trash2,
+  X,
+} from 'lucide-react'
 import {
   type CSSProperties,
   type ReactNode,
@@ -823,6 +847,8 @@ function AccentDot({ accent, style }: { accent: UiAccent; style: UiStyle }) {
 interface GroupDef {
   id: string
   title: string
+  // Before the title in the list of groups, so a long list scans by shape
+  icon: LucideIcon
   rows: ReactNode
   // The rows draw their own cards rather than sit in one list
   cards?: boolean
@@ -1016,6 +1042,7 @@ export function SettingsModal({
     {
       id: 'appearance',
       title: t('settings.group.appearance'),
+      icon: Palette,
       summary: [
         t(STYLE_LABEL[settings.uiStyle]),
         settings.uiAccent !== 'auto' && t(ACCENT_LABEL[settings.uiAccent]),
@@ -1093,6 +1120,7 @@ export function SettingsModal({
     {
       id: 'keyboard',
       title: t('settings.group.keyboard'),
+      icon: Keyboard,
       summary: imeOption && t(imeOption.label),
       rows: (
         <>
@@ -1174,6 +1202,7 @@ export function SettingsModal({
           {
             id: 'shortcuts',
             title: t('settings.group.shortcuts'),
+            icon: Command,
             rows: <ShortcutsSection commands={shortcuts} />,
           },
         ]
@@ -1181,6 +1210,7 @@ export function SettingsModal({
     {
       id: 'terminal',
       title: t('common.terminal'),
+      icon: SquareTerminal,
       rows: (
         <>
           <TerminalFontRow
@@ -1251,6 +1281,7 @@ export function SettingsModal({
     {
       id: 'sessions',
       title: t('settings.group.sessions'),
+      icon: Layers,
       rows: (
         <>
           <SettingsRow
@@ -1486,6 +1517,7 @@ export function SettingsModal({
   groups.push({
     id: 'files',
     title: t('common.files'),
+    icon: Folder,
     rows: (
       <>
         <ExcludedFoldersRow
@@ -1554,6 +1586,7 @@ export function SettingsModal({
   groups.push({
     id: 'planLimits',
     title: t('settings.planLimits'),
+    icon: Gauge,
     rows: (
       <>
         <SettingsRow
@@ -1596,6 +1629,7 @@ export function SettingsModal({
     groups.push({
       id: 'devices',
       title: t('settings.group.devices'),
+      icon: Smartphone,
       rows: (
         <DevicesSection
           onOpenOptions={isDesktop() ? () => openGroup('server') : undefined}
@@ -1608,6 +1642,7 @@ export function SettingsModal({
     groups.push({
       id: 'signins',
       title: t('settings.group.signins'),
+      icon: KeyRound,
       rows: <SigninsSection logOut={onLogout} />,
     })
   }
@@ -1616,6 +1651,7 @@ export function SettingsModal({
     groups.push({
       id: 'templates',
       title: t('settings.group.templates'),
+      icon: MessageSquareText,
       rows: <PromptTemplatesSection readOnly={readOnly} />,
     })
   }
@@ -1624,6 +1660,7 @@ export function SettingsModal({
     groups.push({
       id: 'tasks',
       title: t('common.tasks'),
+      icon: ListChecks,
       rows: (
         <>
           {tasks && (
@@ -1668,6 +1705,7 @@ export function SettingsModal({
   groups.push({
     id: 'transfer',
     title: t('settings.group.transfer'),
+    icon: ArrowDownUp,
     rows: <SettingsTransferSection />,
   })
 
@@ -1675,6 +1713,7 @@ export function SettingsModal({
     groups.push({
       id: 'server',
       title: t('settings.group.server'),
+      icon: Laptop,
       cards: true,
       rows: (
         <>
@@ -1690,16 +1729,19 @@ export function SettingsModal({
     groups.push({
       id: 'machines',
       title: t('settings.group.machines'),
+      icon: Server,
       rows: <MachinesSection />,
     })
     groups.push({
       id: 'logs',
       title: t('settings.group.logs'),
+      icon: ScrollText,
       rows: <LogsSection />,
     })
     groups.push({
       id: 'skills',
       title: t('settings.group.skills'),
+      icon: Sparkles,
       rows: <SkillsSection />,
     })
   }
@@ -1708,6 +1750,7 @@ export function SettingsModal({
     groups.push({
       id: 'updates',
       title: t('settings.group.updates'),
+      icon: RefreshCw,
       rows: <UpdatesSection {...updates} />,
     })
   }
@@ -1716,6 +1759,7 @@ export function SettingsModal({
     groups.push({
       id: 'data',
       title: t('settings.group.data'),
+      icon: LifeBuoy,
       rows: (
         <div className="flex flex-col gap-1 px-4 py-2.5 ui-native:bg-surface-raised">
           {onShowWelcome && (
@@ -1801,6 +1845,11 @@ export function SettingsModal({
                   }}
                   className={`flex min-h-touch w-full items-center gap-3 px-4 py-2 text-left ui-native:bg-surface-raised ${FOCUS_RING} focus-visible:-outline-offset-2`}
                 >
+                  <g.icon
+                    size={16}
+                    aria-hidden="true"
+                    className="shrink-0 text-fg-muted"
+                  />
                   <span className="min-w-0 flex-1">
                     <span
                       id={`${navId}-${g.id}-name`}
@@ -1832,13 +1881,21 @@ export function SettingsModal({
                   onClick={() => openGroup(g.id)}
                   // Grows with its label: a long one wraps to a second line
                   // rather than spilling onto the next button
-                  className={`min-h-9 shrink-0 rounded-control px-3 py-1.5 text-left leading-snug pointer-coarse:min-h-touch text-[14px] ui-terminal:font-label ui-terminal:text-[13px] ${FOCUS_RING} ${
+                  className={`flex min-h-9 shrink-0 items-center gap-2.5 rounded-control px-3 py-1.5 text-left leading-snug pointer-coarse:min-h-touch text-[14px] ui-terminal:font-label ui-terminal:text-[13px] ${FOCUS_RING} ${
                     g.id === shownGroup
                       ? 'bg-accent-soft font-semibold text-fg ui-terminal:shadow-[inset_2px_0_0_var(--color-accent)]'
                       : 'text-fg-muted hover:bg-surface hover:text-fg'
                   }`}
                 >
-                  {g.title}
+                  {/* A wrapped label goes on under its title, not under the icon */}
+                  <g.icon
+                    size={16}
+                    aria-hidden="true"
+                    className={`shrink-0 ${
+                      g.id === shownGroup ? 'text-accent-text' : ''
+                    }`}
+                  />
+                  <span className="min-w-0">{g.title}</span>
                 </button>
               ),
             )}
