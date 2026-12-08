@@ -222,9 +222,10 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   environment it was registered with (a login shell or `wsl.exe` lacks the user's PATH); a server without `restart --web` gets a message to update Termote; a refusal of
   the CLI changes nothing and is shown as the CLI wrote it (colour codes and `[WARN]`/`[INFO]` lines
   dropped). Web access off while LAN, Tailscale, Cloudflare or a proxy header is saved runs as a change of
-  the start options (`restart --dry-run --json`, then `restart --web=false --lan=false ...`, restored when
-  the server does not come back), only after a native dialog that lists each way in with its current
-  addresses, Cancel the default. While it checks and restarts, the app tells its own page (origin checked
+  the start options (`restart --dry-run --json`, then `restart --web=false --lan=false ...`; `start` when
+  no service is registered; restored when the server does not come back), only after a native dialog that
+  lists each way in with its current addresses, with Cancel the default, and for Cloudflare or a proxy
+  header asks to stop the tunnel or proxy that points at the port. While it checks and restarts, the app tells its own page (origin checked
   as for the token) one of two fixed phase names with `ExecJS` (`pageProgress`); the page shows a notice
   only for a phase it knows (`pwa/src/utils/desktop-progress.ts`), never text the app sent.
   A Termote older than 2.38.0 prints its help on

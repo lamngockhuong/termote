@@ -291,7 +291,13 @@ func WebOffExposedText(lang string, info StartOptionsInfo, s ServerStatus) strin
 	if info.ProxyClientHeader != "" {
 		add("web.open.proxy", info.ProxyClientHeader)
 	}
-	return NativeText(lang, "web.confirm.offExposed", strings.Join(open, "\n"), info.Port)
+	text := NativeText(lang, "web.confirm.offExposed", strings.Join(open, "\n"), info.Port)
+	if info.Cloudflare != "" || info.ProxyClientHeader != "" {
+		// Nothing holds the port afterwards: a tunnel or proxy still
+		// pointing at it would forward to whatever listens there next.
+		text += "\n\n" + NativeText(lang, "web.offExposed.tunnel", info.Port)
+	}
+	return text
 }
 
 // WebConfirmText is the question the app asks, in lang, before the change,

@@ -398,7 +398,8 @@ port off:
 - the CLI refuses `--web=false` while LAN, Tailscale, Cloudflare or a proxy client header is saved. When one is,
   the app asks first, listing each with the addresses other devices use now (the LAN addresses, for example), and
   **Turn all off** turns them off together with web access (`termote restart --web=false --lan=false`, and so on);
-  the devices that reached Termote through them lose access. Cancel is the default and changes nothing.
+  the devices that reached Termote through them lose access. Cancel is the default and changes nothing. With
+  Cloudflare or a proxy client header, the question also asks you to stop the tunnel or proxy that points at the port.
 
 While the app checks the server before its question, and while the server restarts after it, the window shows a
 notice saying so.

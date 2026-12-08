@@ -2045,7 +2045,7 @@ Go side alone: GET /api/mux/desktop/events ──► native notifications (inter
   after a confirmation (restart keeps the registered service and the `PATH` start gave it; a Termote without
   it is told to update), and restarts in the previous mode when health fails after it. Off while LAN, Tailscale,
   Cloudflare or a proxy header is saved, it lists them with their addresses, then turns them off together through
-  the start options (`StartOptions.Preview`/`Apply`, `WebOffChange`).
+  the start options (`StartOptions.PreviewFrom`/`Apply`, `WebOffChange`).
 - **Packaging** (`scripts/package-desktop.sh`, `.github/workflows/desktop.yml`): a Linux AppImage (GTK and
   WebKitGTK from the system), a macOS zip of `Termote.app` (signed ad hoc), a Windows zip; CI builds them on
   pull requests that touch the app, the release signs them into `checksums.txt`. Not code signed or

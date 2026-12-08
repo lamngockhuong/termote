@@ -227,3 +227,73 @@ func TestWebOffChange(t *testing.T) {
 		t.Errorf("vi:\n%s", vi)
 	}
 }
+
+// Turning web access off with what opens Termote: the options read once,
+// one dry run of the change, then the change; a server that does not come
+// back gets LAN and web access back; a refusal changes nothing.
+func TestWebOffWithAccessFlow(t *testing.T) {
+	ctx := context.Background()
+	plan := func(f *fakeOptionsCLI) (*StartOptions, StartPreview) {
+		t.Helper()
+		s := newTestOptions(f)
+		info, err := s.Read(ctx, optTarget)
+		if err != nil {
+			t.Fatal(err)
+		}
+		c, ok := WebOffChange(info)
+		if !ok {
+			t.Fatal("no change")
+		}
+		p, err := s.PreviewFrom(ctx, optTarget, info, c)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s, p
+	}
+	f := newFakeOptions()
+	f.saved.LAN = true
+	s, p := plan(f)
+	if got := strings.Join(f.calls, "|"); got != "restart --dry-run --json|restart --dry-run --json --web=false --lan=false" {
+		t.Fatalf("checks: %q", got)
+	}
+	done, err := s.Apply(ctx, optTarget, p, func(StartPreview) bool { return true })
+	if err != nil || !done.Applied || f.saved.Web || f.saved.LAN || f.calls[len(f.calls)-1] != "restart --web=false --lan=false" {
+		t.Fatalf("apply: %+v %v %q", done, err, f.calls)
+	}
+
+	f = newFakeOptions()
+	f.saved.LAN, f.neverUp = true, true
+	s, p = plan(f)
+	if _, err := s.Apply(ctx, optTarget, p, func(StartPreview) bool { return true }); err == nil ||
+		!strings.Contains(err.Error(), "started again as before") || !f.saved.Web || !f.saved.LAN {
+		t.Fatalf("rollback: %v %+v", err, f.saved)
+	}
+
+	f = newFakeOptions()
+	f.saved.LAN = true
+	f.refuse = "--web=false turns the port off"
+	s = newTestOptions(f)
+	info, _ := s.Read(ctx, optTarget)
+	c, _ := WebOffChange(info)
+	var r *CLIRefusal
+	if _, err := s.PreviewFrom(ctx, optTarget, info, c); !errors.As(err, &r) || !f.saved.LAN || !f.saved.Web {
+		t.Fatalf("refused: %v %+v", err, f.saved)
+	}
+}
+
+// Cloudflare or a proxy header: the question asks to stop the tunnel or
+// proxy, which nothing behind the port answers any more.
+func TestWebOffExposedTunnel(t *testing.T) {
+	lan := StartOptionsInfo{Port: 7680, LAN: true}
+	if strings.Contains(WebOffExposedText("en", lan, ServerStatus{}), "tunnel") {
+		t.Fatal("tunnel note for LAN only")
+	}
+	for _, info := range []StartOptionsInfo{{Port: 7680, Cloudflare: "t.example.com"}, {Port: 7680, ProxyClientHeader: "X-Real-IP"}} {
+		if en := WebOffExposedText("en", info, ServerStatus{}); !strings.Contains(en, "stop the tunnel or reverse proxy you run that points at port 7680") {
+			t.Errorf("en: %s", en)
+		}
+		if vi := WebOffExposedText("vi", info, ServerStatus{}); !strings.Contains(vi, "dừng tunnel hoặc reverse proxy") {
+			t.Errorf("vi: %s", vi)
+		}
+	}
+}

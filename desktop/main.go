@@ -826,6 +826,8 @@ func (d *desktop) toggleWeb() {
 		return
 	}
 	d.pageProgress(progressWebChecking)
+	// Bounds the checks before the question; the change after a yes gets
+	// its own, so a late answer still runs.
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	release := func() {
 		cancel()
@@ -859,7 +861,7 @@ func (d *desktop) toggleWeb() {
 			fail(plan.err.Error())
 			return
 		} else if plan.ok {
-			d.webOffWithAccess(ctx, hold, release, b.Target, plan, s)
+			d.webOffWithAccess(hold, release, b.Target, plan, s)
 			return
 		}
 	}
@@ -877,7 +879,9 @@ func (d *desktop) toggleWeb() {
 		d.pageProgress(progressWebRestarting)
 		go func() {
 			defer release()
-			err := toggle.Set(ctx, on)
+			setCtx, stop := context.WithTimeout(context.Background(), 2*time.Minute)
+			defer stop()
+			err := toggle.Set(setCtx, on)
 			if err != nil {
 				fail(err.Error())
 				return
@@ -919,16 +923,17 @@ func (d *desktop) planWebOff(ctx context.Context, t core.Target) webOffPlan {
 // addresses and agrees (Cancel is the default), then it runs as a change of
 // the start options, which starts the server again as before when it does
 // not come back.
-func (d *desktop) webOffWithAccess(ctx context.Context, hold *core.OpHold, release func(), t core.Target, plan webOffPlan, s core.ServerStatus) {
+func (d *desktop) webOffWithAccess(hold *core.OpHold, release func(), t core.Target, plan webOffPlan, s core.ServerStatus) {
 	defer release()
 	d.pageProgress(progressNone)
-	if !d.ask(ctx, d.tr("web.title"), core.WebOffExposedText(d.lang(), plan.info, s), d.tr("web.yes.offAll")) {
+	// The question waits askWait, as the hold does, not the checks' timeout.
+	if !d.ask(context.Background(), d.tr("web.title"), core.WebOffExposedText(d.lang(), plan.info, s), d.tr("web.yes.offAll")) {
 		d.refreshWeb(context.Background())
 		return
 	}
 	hold.Keep()
 	d.pageProgress(progressWebRestarting)
-	done, err := d.startOpts.Apply(ctx, t, plan.p, func(core.StartPreview) bool { return true })
+	done, err := d.startOpts.Apply(context.Background(), t, plan.p, func(core.StartPreview) bool { return true })
 	d.pageProgress(progressNone)
 	if done.Applied {
 		d.servers.ClearOp(t)

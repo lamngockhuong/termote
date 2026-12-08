@@ -289,9 +289,10 @@ const NO_IDS: ReadonlySet<string> = new Set()
 
 const ACTION_TOAST_MS = 10000
 
-// A desktop menu item's progress stays until the app says it ended (its
-// own waits end within two minutes).
-const DESKTOP_PROGRESS_MS = 120000
+// A desktop menu item's progress stays until the app says it ended: a
+// change that has to be undone waits for the server twice, through CLI runs
+// of a second or more each.
+const DESKTOP_PROGRESS_MS = 300000
 
 // An upload slower than this shows that it is running.
 const SLOW_UPLOAD_MS = 300
