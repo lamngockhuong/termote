@@ -445,12 +445,17 @@ type PromptField struct {
 	MaxItems    *int          `json:"maxItems,omitempty"`
 	Default     any           `json:"default,omitempty"`
 	When        []FieldWhen   `json:"when,omitempty"`
+	// Notes: the field takes a note beside its answer (a Claude Code
+	// question through its hook).
+	Notes bool `json:"notes,omitempty"`
 }
 
 type FieldOption struct {
 	Value  string `json:"value"`
 	Label  string `json:"label"`
 	Detail string `json:"detail,omitempty"`
+	// Preview: a Claude Code option's preview (hook cards only).
+	Preview string `json:"preview,omitempty"`
 }
 
 // FieldWhen: the field shows when field Key's value is (eq) or is not (neq)

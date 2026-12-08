@@ -49,13 +49,14 @@ func machineRest(p string) string {
 // questions the list, an answer and a dismissal: adding, closing and reporting one are
 // the machine's local socket's (and asks takes a GET only, machineAsksAdd).
 // The usage of every session, plan limits (never the status line's report,
-// the machine's local socket's) and a repository's worktree setup (never an
+// the machine's local socket's), Claude Code questions' state and settings
+// (never the hook's own route, the local socket's too) and a repository's worktree setup (never an
 // agent's proposal of one, for the machine's own browsers), herdr-core's
 // restore_screen and its layout source: the machine takes a change of any
 // from a browser signed in here only (canGrant, planMayChange).
 var machineRouteRe = regexp.MustCompile(`^(?:snapshot|overview|activity|system|stream-token|stream|health|uploads|files/places|usage|` +
 	`jobs(?:/[^/]+(?:/(?:ci|event|finish(?:/env)?|grants(?:/[^/]+)?))?)?|asks(?:/[^/]+/(?:answer|dismiss))?|` +
-	`plan-limits(?:/(?:refresh|consent|statusline))?|hc/(?:restore-screen|layout-source)|worktree-setup(?:/(?:suggest|rerun|runs/[^/]+(?:/log)?))?|` +
+	`plan-limits(?:/(?:refresh|consent|statusline))?|claude-hook/(?:state|settings)|hc/(?:restore-screen|layout-source)|worktree-setup(?:/(?:suggest|rerun|runs/[^/]+(?:/log)?))?|` +
 	`(?:tabs|panes|groups|worktrees|tasks|templates|recent-groups)(?:/.*)?)$`)
 
 // machineResponseIdleWait and machineResponseBodyMost bound reading a

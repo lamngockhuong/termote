@@ -541,6 +541,12 @@ type agentAPI struct {
 	// leaves the overview's accounts to the transcripts. Set by
 	// buildServer.
 	planLimits *planLimits
+	// claudeHook holds the Claude Code questions its hook relays
+	// (claude_hook.go); claudeHookInst adds and removes the hook in Claude's
+	// settings.json, nil on a server without the local socket. Set by
+	// buildServer.
+	claudeHook     *claudeHookStore
+	claudeHookInst *claudeHookInstaller
 	// setup: the worktree setup store and runs (nil when the state dir
 	// cannot hold them); setupProposals the agent's proposal of one. Set
 	// by buildServer.
@@ -587,6 +593,7 @@ func newAgentAPI(m Mux) *agentAPI {
 		subagentWrites: newTTLCache[time.Time](subagentsTTL),
 		claudeModels:   newClaudeModels(),
 		claudeCompact:  newClaudeCompactReports(),
+		claudeHook:     newClaudeHookStore(),
 	}
 	a.follower = newActivityFollower(a.activity, m)
 	return a

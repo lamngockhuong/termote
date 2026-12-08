@@ -64,6 +64,10 @@ type serveConfig struct {
 	PlanLimitsDir     string
 	StatuslineExe     string
 	StatuslineInstall string
+	// ClaudeHookDir holds the manifest of the hook entries Termote added to
+	// Claude Code's settings.json (<stateDir>/claude-hook); empty: the hook
+	// cannot be turned on.
+	ClaudeHookDir string
 	// AllowLocalAddr also accepts the address a request arrived on as its
 	// Host (LAN access; see hostAllowlist).
 	AllowLocalAddr bool
@@ -638,6 +642,10 @@ func buildServerWith(cfg serveConfig, m Mux) (http.Handler, *streamHub, *pushSto
 	registerTemplateRoutes(mux, templates, allowed)
 	agent.planLimits = newServePlanLimits(cfg)
 	agent.registerPlanLimitsRoutes(mux)
+	if cfg.LocalSocketDir != "" && cfg.ClaudeHookDir != "" {
+		agent.claudeHookInst = newClaudeHookInstaller(cfg.ClaudeHookDir, cfg.StatuslineExe, cfg.StatuslineInstall)
+	}
+	agent.registerClaudeHookRoutes(mux)
 	registerHcRestoreScreenRoute(mux, m)
 	registerHcLayoutSourceRoute(mux, m)
 	agent.settings = newSettingsProposals()
@@ -944,6 +952,8 @@ func runServer(ctx context.Context, cfg serveConfig, m Mux, ln net.Listener) err
 	// A feed reader's request never ends by itself: ended when shutdown
 	// starts, it does not hold Shutdown for its whole budget.
 	srv.RegisterOnShutdown(agent.desktopFeed.close)
+	// A question held for the hook is let go: Claude Code's own dialog stays.
+	srv.RegisterOnShutdown(agent.claudeHook.closeAll)
 	errCh := make(chan error, 1)
 	port := cfg.Port
 	if ln != nil {

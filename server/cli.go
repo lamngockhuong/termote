@@ -278,6 +278,8 @@ func (c *cli) dispatch(cmd string, args []string) error {
 		return c.cmdDesktopLink(args)
 	case "statusline":
 		return c.cmdStatusline(args)
+	case "claude-hook":
+		return c.cmdClaudeHook(args)
 	case "machine", "machines":
 		return c.cmdMachine(args)
 	case "settings":
@@ -557,6 +559,8 @@ Commands:
   desktop-link         What the desktop app runs to reach this server (never by hand)
   statusline           What Claude Code's status line runs once the PWA turned it on
                        (never by hand; uninstall puts the original back)
+  claude-hook          What Claude Code runs for a question once the PWA turned Claude Code
+                       questions on (never by hand; uninstall removes it)
   (no command)         Interactive menu
 
 Options of start (saved; a flag not given keeps its saved value):

@@ -237,7 +237,10 @@ type AgentPrompt struct {
 	// Action: an OpenCode permission's action (shell, edit...), so the
 	// client words the title and options in its own language; Title and
 	// the labels stay in English for a client that does not.
-	Action        string `json:"action,omitempty"`
+	Action string `json:"action,omitempty"`
+	// Hook: a Claude Code question held for its hook, answered as data;
+	// cancel leaves it to the terminal, which keeps its dialog.
+	Hook          bool `json:"hook,omitempty"`
 	moveThenEnter bool
 	// arrowSelect: a dialog whose options are picked by moving the pointer
 	// with Up and Down to the option, then Enter (a startup trust dialog:
@@ -255,6 +258,9 @@ type AgentPrompt struct {
 	// which of the two it is.
 	opencodeID   string
 	opencodeForm bool
+	// claudeHeld: the question held for Claude Code's hook the card
+	// answers (agent_claude_hook_card.go), not the screen's dialog.
+	claudeHeld *claudeHeld
 	// textTitle: Title is a row of the dialog's text, not a header (a dialog
 	// read without its title), so it can be part of the command or name the
 	// file to write.
@@ -288,6 +294,9 @@ type PromptOption struct {
 	Index  int    `json:"index"` // the number Claude Code shows, and the key sent
 	Label  string `json:"label"`
 	Detail string `json:"detail,omitempty"`
+	// Preview: what the option would look like, as Claude Code's question
+	// gives it (hook cards only).
+	Preview string `json:"preview,omitempty"`
 	// Checked: a multiSelect option ticked ("[✔]"); its digit toggles it.
 	Checked bool `json:"checked,omitempty"`
 	// Grants: an option of a trust dialog that trusts what the agent will
