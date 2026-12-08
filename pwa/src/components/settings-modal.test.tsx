@@ -1658,6 +1658,59 @@ describe('SettingsModal', () => {
       expect(font).toHaveFocus()
     })
 
+    it('leaves other chords with F or / alone', () => {
+      renderModal({ initialGroup: 'keyboard' })
+      const nav = screen.getByRole('navigation', { name: 'Settings groups' })
+      const rail = within(nav).getByRole('button', { name: 'Keyboard' })
+      for (const key of [
+        { key: 'f', ...mod, altKey: true },
+        { key: 'F', ...mod, shiftKey: true },
+        { key: 'f', ctrlKey: true, metaKey: true },
+        { key: 'f' },
+        { key: '/', ctrlKey: true },
+        { key: '/', metaKey: true },
+      ]) {
+        rail.focus()
+        expect(fireEvent.keyDown(rail, key)).toBe(true)
+        expect(rail).toHaveFocus()
+      }
+      // / from no element in particular (the page itself)
+      expect(fireEvent.keyDown(document, { key: '/' })).toBe(false)
+      expect(box()).toHaveFocus()
+    })
+
+    it('takes Cmd+F, not Ctrl+F, on Apple platforms', () => {
+      const platform = vi
+        .spyOn(navigator, 'platform', 'get')
+        .mockReturnValue('MacIntel')
+      try {
+        renderModal({ initialGroup: 'keyboard' })
+        const nav = screen.getByRole('navigation', { name: 'Settings groups' })
+        const rail = within(nav).getByRole('button', { name: 'Keyboard' })
+        rail.focus()
+        expect(fireEvent.keyDown(rail, { key: 'f', ctrlKey: true })).toBe(true)
+        expect(rail).toHaveFocus()
+        expect(fireEvent.keyDown(rail, { key: 'f', metaKey: true })).toBe(false)
+        expect(box()).toHaveFocus()
+      } finally {
+        platform.mockRestore()
+      }
+    })
+
+    it('takes the ring off the row landed on after a moment', async () => {
+      renderModal()
+      type('copy select')
+      fireEvent.click(screen.getByRole('button', { name: 'Open Terminal' }))
+      expect(row('settings.copyOnSelect')).toHaveAttribute('data-landed')
+      await waitFor(
+        () =>
+          expect(row('settings.copyOnSelect')).not.toHaveAttribute(
+            'data-landed',
+          ),
+        { timeout: 3000 },
+      )
+    })
+
     it('empties the box on Escape, then closes on the next', () => {
       const { onClose } = renderModal()
       type('font')
@@ -2466,6 +2519,24 @@ describe('SettingsModal on a phone', () => {
       expect(onClose).not.toHaveBeenCalled()
       cancel()
       expect(onClose).toHaveBeenCalled()
+    })
+
+    it('focuses the field landed on after a key, not after a tap', () => {
+      renderPhone()
+      type('copy select')
+      // Enter or Space: a click with no detail
+      fireEvent.click(screen.getByRole('button', { name: 'Open Terminal' }))
+      expect(
+        screen.getByRole('switch', { name: 'Copy on select' }),
+      ).toHaveFocus()
+    })
+
+    it('opens a group found by its title at its top, its way back focused', () => {
+      renderPhone()
+      type('keyboard')
+      fireEvent.click(screen.getByRole('button', { name: 'Open Keyboard' }))
+      expect(back()).toHaveFocus()
+      expect(document.querySelector('[data-landed]')).toBeNull()
     })
 
     it('closes on Escape from a group opened from the results', () => {

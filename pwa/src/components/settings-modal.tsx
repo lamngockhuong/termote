@@ -1035,7 +1035,13 @@ export function SettingsModal({
   const [query, setQuery] = useState('')
   const boxRef = useRef<HTMLInputElement>(null)
   // A group opened from the results, and the row to land on in it
-  const landing = useRef<{ group: string; row: string | null } | null>(null)
+  // keyboard: Enter or Space opened it (a phone's own focus moves reset the
+  // flag they share before the landing reads it)
+  const landing = useRef<{
+    group: string
+    row: string | null
+    keyboard: boolean
+  } | null>(null)
   const resultsId = useId()
 
   // Each opening starts over: at the group it is given (About's "Check for
@@ -1214,37 +1220,40 @@ export function SettingsModal({
       if (!isMobile)
         document
           .querySelector<HTMLElement>(`[data-group-button="${to.group}"]`)
-          ?.focus({ focusVisible: byKeyboard.current })
-      byKeyboard.current = false
+          ?.focus({ focusVisible: to.keyboard })
       return
     }
-    const row = contentRef.current?.querySelector<HTMLElement>(
-      `[data-group="${to.group}"] [data-setting="${to.row}"]`,
-    )
-    if (!row) return
-    row.scrollIntoView?.({ block: 'center' })
-    const control = [
-      ...row.querySelectorAll<HTMLElement>(
-        'input, select, textarea, button, [tabindex]',
+    // The row, just drawn in the group (none if it went meanwhile)
+    const rows = [
+      ...document.querySelectorAll<HTMLElement>(
+        `[data-group="${to.group}"] [data-setting="${to.row}"]`,
       ),
-    ].find(
-      (el) =>
-        !(el as HTMLInputElement).disabled &&
-        el.getAttribute('tabindex') !== '-1' &&
-        // A choice not made (a radio of a row of choices) is no tab stop
-        !el.matches('[role="radio"][aria-checked="false"]') &&
-        !(el instanceof HTMLInputElement && el.type === 'radio' && !el.checked),
-    )
+    ]
+    for (const row of rows) row.scrollIntoView?.({ block: 'center' })
+    const control = rows
+      .flatMap((row) => [
+        ...row.querySelectorAll<HTMLElement>(
+          'input, select, textarea, button, [tabindex]',
+        ),
+      ])
+      .find(
+        (el) =>
+          !(el as HTMLInputElement).disabled &&
+          el.getAttribute('tabindex') !== '-1' &&
+          // A choice not made (a radio of a row of choices) is no tab stop
+          !el.matches('[role="radio"][aria-checked="false"]'),
+      )
     // A tap on a phone leaves focus on the way back: a field focused would
     // keep the keyboard up over the group
-    if (!isMobile || byKeyboard.current)
-      control?.focus({ focusVisible: byKeyboard.current })
-    byKeyboard.current = false
-    row.setAttribute('data-landed', '')
-    const off = setTimeout(() => row.removeAttribute('data-landed'), 1500)
+    if (!isMobile || to.keyboard) control?.focus({ focusVisible: to.keyboard })
+    const ring = (on: boolean) => {
+      for (const row of rows) row.toggleAttribute('data-landed', on)
+    }
+    ring(true)
+    const off = setTimeout(() => ring(false), 1500)
     return () => {
       clearTimeout(off)
-      row.removeAttribute('data-landed')
+      ring(false)
     }
   }, [searching, activeGroup, isMobile])
 
@@ -1266,11 +1275,11 @@ export function SettingsModal({
     row: string | null,
     keyboard: boolean,
   ) => {
-    landing.current = { group: id, row }
-    byKeyboard.current = keyboard
+    landing.current = { group: id, row, keyboard }
     // Desktop shows the group in the results' place; a phone keeps the text
-    // for Back
-    if (!isMobile) setQuery('')
+    // for Back, and focuses its way back with a ring after a key
+    if (isMobile) byKeyboard.current = keyboard
+    else setQuery('')
     openGroup(id)
   }
 
