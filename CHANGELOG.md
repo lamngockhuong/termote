@@ -1,5 +1,19 @@
 # Changelog
 
+## [2.45.0](https://github.com/lamngockhuong/termote/compare/v2.44.0...v2.45.0) (2026-12-08)
+
+
+### Features
+
+* **pwa:** search in Settings, in English and Vietnamese ([#1248](https://github.com/lamngockhuong/termote/issues/1248)) ([3551cec](https://github.com/lamngockhuong/termote/commit/3551cec214ae8480e5d43858ea97391191c88e2e))
+* **server:** tell the CLI's own pane on herdr-core ([#1250](https://github.com/lamngockhuong/termote/issues/1250)) ([1118590](https://github.com/lamngockhuong/termote/commit/11185905c0d2bc6ac567fda0f3d910be166b1429))
+* take Claude Code questions through its hook ([#1251](https://github.com/lamngockhuong/termote/issues/1251)) ([d8c4c04](https://github.com/lamngockhuong/termote/commit/d8c4c04061e9ff9db10ef106070056aed5038cf2))
+
+
+### Bug Fixes
+
+* **pwa:** remember a maximized panel and the agent overview per pane ([#1253](https://github.com/lamngockhuong/termote/issues/1253)) ([2bcd069](https://github.com/lamngockhuong/termote/commit/2bcd069d1f069fb3f6d6173bedd2a87a9e0cdd13))
+
 ## [2.44.0](https://github.com/lamngockhuong/termote/compare/v2.43.0...v2.44.0) (2026-12-08)
 
 
