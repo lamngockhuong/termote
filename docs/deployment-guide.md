@@ -337,7 +337,8 @@ deleted permanently.
 - `termote start --dry-run --json` (or `restart --dry-run --json`) runs every check up to where the
   running server would stop and prints the options it would run with as one JSON object, with
   `hasService` and `devicesWillSignOut` (a new username or password makes every paired device pair
-  again); it saves nothing, publishes nothing on Tailscale and never prints the password
+  again), and `availableMuxes`, the backends `--mux` would take on this machine (tmux, herdr, zellij,
+  hc order; never zellij on Windows); it saves nothing, publishes nothing on Tailscale and never prints the password
 
 ```bash
 # First start (saves config)

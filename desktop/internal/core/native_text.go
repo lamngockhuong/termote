@@ -40,6 +40,15 @@ var nativeTexts = map[string]map[string]string{
 		"server.yes.restart":   "Restart",
 		"server.confirm.start": "Start Termote on %s?\n\nThe first start registers it as a service of your account, without a web port: " +
 			"it starts again at each login. Turn web access on later from the Termote menu.",
+		// The first start's choice of terminal backend (MuxChoiceText).
+		"server.confirm.mux": "Start Termote on %s? Choose its terminal backend:\n\n%s\n\n" +
+			"The first start registers it as a service of your account, without a web port: it starts again at each login. " +
+			"Change the backend later in Settings.",
+		"mux.tmux":   "one tmux session, its windows shown as tabs",
+		"mux.psmux":  "one psmux session, its windows shown as tabs",
+		"mux.herdr":  "Herdr workspaces; Termote starts Herdr when it does not run",
+		"mux.zellij": "Zellij sessions",
+		"mux.hc":     "the terminals herdr-app shows; Termote starts the core when it does not run",
 		"server.confirm.stop": "Stop Termote on %s?\n\nEvery device connected to it (browsers, phones, this app) loses its terminals until it starts again. " +
 			"The programs running in the terminals keep running.",
 		"server.confirm.restart": "Restart Termote on %s?\n\nEvery device connected to it reconnects after a moment. " +
@@ -188,6 +197,14 @@ var nativeTexts = map[string]map[string]string{
 		"server.yes.restart":   "Khởi động lại",
 		"server.confirm.start": "Khởi động Termote trên %s?\n\nLần khởi động đầu tiên đăng ký Termote làm dịch vụ của tài khoản bạn và không mở cổng web; " +
 			"từ đó mỗi lần bạn đăng nhập máy, Termote sẽ tự chạy. Muốn bật truy cập web thì vào menu Termote.",
+		"server.confirm.mux": "Khởi động Termote trên %s? Hãy chọn backend terminal:\n\n%s\n\n" +
+			"Lần khởi động đầu tiên đăng ký Termote làm dịch vụ của tài khoản bạn và không mở cổng web; " +
+			"từ đó mỗi lần bạn đăng nhập máy, Termote sẽ tự chạy. Sau này muốn đổi backend thì vào Cài đặt.",
+		"mux.tmux":   "một phiên tmux, mỗi cửa sổ là một tab",
+		"mux.psmux":  "một phiên psmux, mỗi cửa sổ là một tab",
+		"mux.herdr":  "các workspace của Herdr; Herdr chưa chạy thì Termote tự mở",
+		"mux.zellij": "các phiên Zellij",
+		"mux.hc":     "các terminal mà herdr-app hiển thị; core chưa chạy thì Termote tự mở",
 		"server.confirm.stop": "Dừng Termote trên %s?\n\nMọi thiết bị đang kết nối (trình duyệt, điện thoại, ứng dụng này) sẽ mất terminal cho tới khi Termote chạy lại. " +
 			"Các chương trình trong terminal vẫn tiếp tục chạy.",
 		"server.confirm.restart": "Khởi động lại Termote trên %s?\n\nMọi thiết bị đang kết nối sẽ kết nối lại sau giây lát. " +

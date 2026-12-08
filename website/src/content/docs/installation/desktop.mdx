@@ -176,7 +176,8 @@ and signature, and installs it for your user only, without administrator rights.
 signature; when that cannot be checked on your machine, it stops and says what to install.
 
 The page shows what the installer writes. Once it is done the app starts the new server without a web port, as
-**Start Termote** does, and signs in to it. When the installer stops (no network, a checksum that does not
+**Start Termote** does (asking which backend when there is more than one; Cancel leaves it installed but not
+running, with **Start Termote** on the next page), and signs in to it. When the installer stops (no network, a checksum that does not
 match), nothing is started and the page shows what it said. The app never stops an installer halfway.
 
 ## Starting and stopping the server
@@ -193,6 +194,12 @@ the first time (or `termote start`, keeping your saved options). Before that fir
 `PATH` of your own shell once (`bash`, `zsh`, `fish`, `dash`, `ksh` or `sh`, as an interactive login shell), so
 the terminals find the tools you installed (`nvm`, Homebrew, `~/.cargo/bin`). When it cannot read it, the app says
 so: run `termote stop`, then `termote start` in a terminal to start with your own `PATH`.
+
+On that first start the app asks which terminal backend to use when the machine has more than one Termote can
+run (tmux or psmux, Herdr, Zellij on Linux and macOS, herdr-core), one button each, the one `termote start` would
+pick as the default. With one, it starts with that one; with none, or a Termote too old to list them, it starts as
+`termote start` does and shows what Termote said. Change the backend later in Settings, which lists only the
+backends the machine runs, and the one in use.
 
 The page shown when the server is not running has a **Start Termote** button: the app asks in a dialog, then
 shows the start's progress, or what Termote said when it did not start.

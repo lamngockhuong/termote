@@ -241,6 +241,17 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   connected loses its terminals); start from Settings runs at once, and does nothing when status already
   reads a healthy server. Start runs `restart` when status names a service, else `start` (keeping the saved
   options when `configured`) or `start --web=false`; restart's "not set up yet" moves on to `start`. Before
+  the first start (no service, nothing `configured`) the offline page's Start runs `start --dry-run --json
+  --web=false` with the same PATH `start` gets, and keeps of its `availableMuxes` only the backends the
+  target's OS runs (`muxChoices`, no zellij on Windows). With two or more the confirmation becomes a native
+  dialog with a button for each backend and Cancel, the dry run's `mux` the default; with one the
+  confirmation stays and `start` gets that one. Cancel must always be there: when the backends and Cancel do
+  not fit the platform's dialog (`maxButtons`: macOS keeps 4, a Windows without TaskDialog falls back to a
+  two-button MessageBox) the confirmation stays and `start` gets the dry run's `mux`. (A TaskDialog call that
+  fails at run time also falls back to Yes/No inside Wails: Yes is the first backend, No is Cancel.) The choice is passed as the one
+  argument `--mux=<backend>`, checked again against `muxChoices` before the argv is built, and only to a
+  first `start`. A dry run that fails, prints no list (an older Termote) or lists none leaves `start` as
+  before, without `--mux`. Before
   `start` the app reads the user's PATH once: the login shell (`$SHELL`; on macOS without it `dscl . -read
   /Users/<user> UserShell`, the name holding no `/`; in WSL `getent passwd`) only when it is a clean absolute
   path named `sh`, `bash`, `zsh`, `fish`, `dash` or `ksh`, run as `-ilc` with a fixed command that prints
@@ -295,8 +306,11 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   only while the same target is still chosen. A Termote without `--dry-run` answers 426 `old`: the page
   offers Settings > Updates. `desktop/internal/core/cli_contract.txt` lists every command and flag the app
   runs; `server/cli_desktop_contract_test.go` checks each against `termote help` and the command's parser,
-  `TestCLIContract` in the app that it builds no other. The Settings section exists only in the desktop
-  build (`isDesktop()`).
+  `TestCLIContract` in the app that it builds no other. The backend list of Settings is the dry run's
+  `availableMuxes` plus the backend in use, in `muxChoices`' order (every backend of the target's OS when the
+  CLI prints no list): it only narrows what the page offers, Go's check of the value is unchanged and the
+  CLI refuses a backend it cannot run. The Settings section exists only in the desktop build
+  (`isDesktop()`).
 - **Desktop phone access** (`desktop/internal/core/phone.go`, `phone_page.go`, `autopair.go` `pairArgsFor`
   `parsePairJSONRole`, `desktop/server.go`, `pwa/src/utils/desktop-phone.ts`, `pwa/src/components/phone-section.tsx`):
   Settings > Devices > Pair a device lists where a phone reaches the target, Tailscale first, and makes a
@@ -395,7 +409,9 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   install per target is asked or runs at a time. After the installer ended well the app checks the target
   again (the link computes its command anew and finds the new install), then starts it as the offline
   page's Start does (Desktop server control: `start --web=false` with the user's PATH when no service
-  exists), all under the same hold. `GET /desktop/install` is the progress page under `pagePolicy`: the
+  exists), all under the same hold. The Yes to the install covers the start: it asks again only which
+  backend, when the target runs two or more, and Cancel there starts nothing (the install's page says
+  Termote did not start; the offline page offers Start). `GET /desktop/install` is the progress page under `pagePolicy`: the
   target's label and the installer's output HTML-escaped, the output kept as the update's (200 lines of
   500 runes, escapes and control characters removed). A failure shows what the installer or the start
   said; the app never retries on its own.

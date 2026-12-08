@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log"
 	"time"
 
@@ -58,7 +59,15 @@ func (d *desktop) install(t core.Target) {
 		_ = d.check(ctx)
 		cancel()
 	}
-	warning, err := d.servers.Do(context.Background(), t, core.ActionStart)
+	// The user said yes to the install, start included: they are asked
+	// only which backend, when the target runs more than one.
+	mux, ok := d.askStart(context.Background(), t, false)
+	if !ok {
+		// The offline page offers Start again.
+		d.installs.Finish(t, "", errors.New(d.tr("install.msg.startCancelled")))
+		return
+	}
+	warning, err := d.servers.DoStart(context.Background(), t, mux)
 	// The install's page tells how the start went.
 	d.servers.ClearOp(t)
 	d.installs.Finish(t, warning, err)

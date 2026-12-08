@@ -40,6 +40,9 @@ func TestStartDryRunWithoutConfig(t *testing.T) {
 	if fileExists(tc.configFile()) || fileExists(tc.secretFile()) || fileExists(tc.configDir()) {
 		t.Fatal("dry run wrote the config")
 	}
+	if !slices.Equal(r.AvailableMuxes, []string{"tmux"}) {
+		t.Fatalf("availableMuxes: %q", r.AvailableMuxes)
+	}
 	// The backend detection's note went aside, not into the answer.
 	if strings.Contains(tc.stdout.String(), "Backend: tmux") {
 		t.Fatalf("notes in the answer: %s", tc.stdout.String())
@@ -129,8 +132,14 @@ func TestRestartDryRun(t *testing.T) {
 	tc.saveConfig(savedConfig{Port: port, Password: "pw", Mux: "herdr"})
 	tc.testSupervisors = []supervisor{&fakeService{c: tc.cli, port: port}}
 	r := dryRun(t, tc, "restart", "--dry-run", "--json", "--port", "7799")
-	if r.Command != "restart" || r.Mux != "herdr" || r.Port != 7799 || !r.HasService {
+	// herdr is not in this caller's PATH: the list says so, the saved
+	// backend is kept all the same.
+	if r.Command != "restart" || r.Mux != "herdr" || r.Port != 7799 || !r.HasService || r.AvailableMuxes == nil || len(r.AvailableMuxes) != 0 {
 		t.Fatalf("restart dry run: %+v", r)
+	}
+	tc.runner.paths["tmux"] = true
+	if r := dryRun(t, tc, "restart", "--dry-run", "--json"); !slices.Equal(r.AvailableMuxes, []string{"tmux"}) {
+		t.Fatalf("restart availableMuxes: %q", r.AvailableMuxes)
 	}
 	if code := tc.main([]string{"restart", "--dry-run", "--json", "--mux", "zellij"}); code != 1 || !strings.Contains(tc.stderr.String(), "zellij not found") {
 		t.Fatalf("new backend not checked: code %d %q", code, tc.stderr.String())
@@ -146,7 +155,8 @@ func TestStartDryRunText(t *testing.T) {
 		t.Fatalf("code %d %s", code, tc.stderr.String())
 	}
 	out := tc.stdout.String()
-	if !strings.Contains(out, "nothing was changed") || !strings.Contains(out, "User: bob") || !strings.Contains(out, "pair again") {
+	if !strings.Contains(out, "nothing was changed") || !strings.Contains(out, "User: bob") || !strings.Contains(out, "pair again") ||
+		!strings.Contains(out, "Backends available: tmux\n") {
 		t.Fatalf("text: %s", out)
 	}
 }

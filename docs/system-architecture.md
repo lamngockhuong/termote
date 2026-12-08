@@ -2161,8 +2161,8 @@ termote start --mux hc      # herdr-core: the terminals herdr-app shows
 
 All services run natively (no container): Termote on port 7680 (7690 on Windows) serving the
 PWA, the terminal stream and the API. `start` detects the backend the first time (herdr if its
-socket answers, else tmux; Zellij only with `--mux zellij` or the menu, after checking `zellij` is
-on `PATH` and 0.45.0 or later), registers the server with the OS supervisor (systemd user unit,
+socket answers, else tmux, else the first of herdr, zellij and hc that `--mux` would accept:
+installed, Zellij 0.45.0 or later, hc `hcMinVersion` or later), registers the server with the OS supervisor (systemd user unit,
 launchd agent, or a Windows Scheduled Task) and starts it.
 
 Auto-detects OS via `runtime.GOOS`. Works on macOS, Linux and Windows (with psmux instead of tmux,

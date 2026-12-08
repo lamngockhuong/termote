@@ -108,6 +108,19 @@ export function muxChoices(goos: string): string[] {
     : ['tmux', 'herdr', 'zellij', 'hc']
 }
 
+// muxOptions are the backends Settings offers: those the machine runs
+// (available, from the CLI) and the one in use, in muxChoices' order; every
+// one the OS can run when the CLI predates the list
+export function muxOptions(
+  goos: string,
+  available: string[] | undefined,
+  current: string,
+): string[] {
+  const all = muxChoices(goos)
+  if (!available) return all
+  return all.filter((m) => m === current || available.includes(m))
+}
+
 // dirtyFields are the fields of the draft that differ from o, as typed:
 // a port that is not a number yet counts as changed
 export function dirtyFields(o: StartOptions, d: Draft): Set<keyof Draft> {
@@ -543,7 +556,11 @@ export function StartOptionsSection({
             onChange={(e) => set('mux', e.target.value)}
             className={`${FIELD} w-40 max-w-full`}
           >
-            {muxChoices(state.goos).map((m) => (
+            {muxOptions(
+              state.goos,
+              state.options.availableMuxes,
+              state.options.mux,
+            ).map((m) => (
               <option key={m} value={m}>
                 {m}
               </option>

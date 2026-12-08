@@ -79,7 +79,8 @@ func (d *desktop) startServerFromPage(ctx context.Context) bool {
 	if err != nil {
 		return false
 	}
-	if !d.askServer(ctx, t, core.ActionStart) {
+	mux, ok := d.askStart(ctx, t, true)
+	if !ok {
 		hold.Release()
 		return false
 	}
@@ -87,10 +88,58 @@ func (d *desktop) startServerFromPage(ctx context.Context) bool {
 	d.servers.Begin(t, core.ActionStart)
 	go func() {
 		defer hold.Release()
-		_, err := d.servers.Do(context.Background(), t, core.ActionStart)
+		_, err := d.servers.DoStart(context.Background(), t, mux)
 		d.afterServerAction(t, core.ActionStart, err)
 	}()
 	return true
+}
+
+// askStart asks the user to start t, and with which backend on its first
+// start when it runs more than one (ServerControl.MuxOffer): a native
+// dialog with a button for each, the one start picks without --mux as the
+// default, in place of the confirmation. With one backend, start runs
+// with it; with none to offer (an older Termote, a dry run that failed),
+// as before, without --mux. confirm asks the confirmation when there is
+// no choice to make. False after Cancel. The caller holds t in the
+// operation gate.
+func (d *desktop) askStart(ctx context.Context, t core.Target, confirm bool) (mux string, ok bool) {
+	offer := d.servers.MuxOffer(ctx, t)
+	// A button for each backend, and Cancel.
+	if len(offer.Choices) > 1 && len(offer.Choices)+1 <= maxButtons() {
+		return d.askMux(ctx, t, offer)
+	}
+	switch len(offer.Choices) {
+	case 0:
+	case 1:
+		mux = offer.Choices[0]
+	default:
+		// The platform cannot show them all with Cancel: start picks.
+		mux = offer.Recommended
+	}
+	if confirm && !d.askServer(ctx, t, core.ActionStart) {
+		return "", false
+	}
+	return mux, true
+}
+
+// askMux asks which of offer's backends t's first start runs with; false
+// after Cancel, after askWait without an answer, or when ctx ends first.
+func (d *desktop) askMux(ctx context.Context, t core.Target, offer core.MuxOffer) (string, bool) {
+	goos := core.TargetGOOS(t)
+	q := question{title: d.tr("server.title.start"), message: core.MuxChoiceText(d.lang(), t.Label, goos, offer.Choices)}
+	for i, m := range offer.Choices {
+		q.buttons = append(q.buttons, core.MuxLabel(goos, m))
+		if m == offer.Recommended {
+			q.def = i
+		}
+	}
+	q.cancel = len(q.buttons)
+	q.buttons = append(q.buttons, d.tr("cancel"))
+	i := showQuestion(d, ctx, q)
+	if i < 0 || i >= len(offer.Choices) {
+		return "", false
+	}
+	return offer.Choices[i], true
 }
 
 // afterServerAction shows what the action left, unless the user moved to
@@ -138,28 +187,47 @@ func (d *desktop) ask(ctx context.Context, title, message, yesLabel string) bool
 
 // askDefault is ask with yes as the default button when defaultYes.
 func (d *desktop) askDefault(ctx context.Context, title, message, yesLabel string, defaultYes bool) bool {
-	answer := make(chan bool, 1)
-	dlg := d.app.Dialog.Question().SetTitle(title).SetMessage(message)
-	yes := dlg.AddButton(yesLabel)
-	no := dlg.AddButton(d.tr("cancel"))
-	dlg.SetCancelButton(no)
+	q := question{title: title, message: message, buttons: []string{yesLabel, d.tr("cancel")}, def: 1, cancel: 1}
 	if defaultYes {
-		dlg.SetDefaultButton(yes)
-	} else {
-		dlg.SetDefaultButton(no)
+		q.def = 0
 	}
-	yes.OnClick(func() { answer <- true })
-	no.OnClick(func() { answer <- false })
+	return showQuestion(d, ctx, q) == 0
+}
+
+// question is a native dialog: its buttons in order, the default one and
+// the one closing the dialog presses (indexes in buttons).
+type question struct {
+	title, message string
+	buttons        []string
+	def, cancel    int
+}
+
+// showQuestion shows q and answers the index of the button pressed: -1
+// after askWait without an answer, or when ctx ends first. Tests replace
+// it.
+var showQuestion = func(d *desktop, ctx context.Context, q question) int {
+	answer := make(chan int, 1)
+	dlg := d.app.Dialog.Question().SetTitle(q.title).SetMessage(q.message)
+	for i, label := range q.buttons {
+		b := dlg.AddButton(label)
+		b.OnClick(func() { answer <- i })
+		if i == q.def {
+			dlg.SetDefaultButton(b)
+		}
+		if i == q.cancel {
+			dlg.SetCancelButton(b)
+		}
+	}
 	dlg.Show()
 	timer := time.NewTimer(askWait)
 	defer timer.Stop()
 	select {
-	case ok := <-answer:
-		return ok
+	case i := <-answer:
+		return i
 	case <-timer.C:
 	case <-ctx.Done():
 	}
-	return false
+	return -1
 }
 
 // readStartOptions reads the current target's start options for the page.

@@ -133,7 +133,10 @@ Settings > Termote on this computer (`pwa/src/components/server-section.tsx`, th
 offline page's "Start Termote" start, stop and restart the target's server through its own CLI
 (`internal/core/server_control.go`, routes in `server_page.go`): stop and restart after a native dialog; start
 runs `restart` when a service is registered, else `start --web=false` (or `start` with the saved options) with
-the `PATH` read once from the user's own shell (`userpath.go`), so the service keeps the user's tools. One
+the `PATH` read once from the user's own shell (`userpath.go`), so the service keeps the user's tools. Before
+that first `start` the app runs `start --dry-run --json --web=false` and, when its `availableMuxes` lists more
+than one backend, asks in a native dialog with a button each (`ServerControl.MuxOffer`, `askStart` in
+`server.go`), then passes `--mux=<backend>`; an older CLI without the list starts as before. One
 change of a target runs at a time (`opgate.go`: web access, updates, server actions), and the CLI's `start`,
 `stop` and `restart` refuse while `termote update` holds `update.lock`.
 
