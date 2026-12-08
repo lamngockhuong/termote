@@ -1075,7 +1075,7 @@ export default function App({
         ? {
             view: TERMINAL_VIEW_ID,
             panel: loaded?.panel ?? null,
-            maximized: loaded?.maximized ?? false,
+            maximized: loaded?.maximized === true,
           }
         : loaded
       if (keepTerminal && saved) savePaneView(viewPaneId, saved)

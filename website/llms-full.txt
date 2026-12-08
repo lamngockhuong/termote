@@ -2533,7 +2533,7 @@ A file can be found by name in Files (see [Finding a File](#finding-a-file)). A 
 * **Desktop**: the **Files** and **Changes** buttons in the header open a panel to the right of the terminal. The terminal stays on screen and keeps working. One panel shows at a time; press its button again to close it.
 
   * Drag the panel’s left edge to make it wider or narrower (it always leaves room for the terminal); double-click the edge to go back to the default width. With the keyboard, focus the edge and use the Left/Right arrows, Home and End. The width is remembered on this device. The terminal is resized once, when you let go.
-  * The **Maximize panel** button at the top of the panel lets it cover the terminal or the Chat view for a while; press it again, or Escape, to put it back. The terminal keeps its size underneath, so other devices on the same window see no change.
+  * The **Maximize panel** button at the top of the panel lets it cover the terminal or the Chat view for a while; press it again, or Escape, to put it back. The terminal keeps its size underneath, so other devices on the same window see no change. Each pane remembers it: back on a pane, from another tab, machine or workspace, its panel is maximized again.
   * The **Hide sidebar and tabs** button to its right maximizes the panel and hides the sidebar, the header’s tabs and the pane strip too, so the panel takes the whole window but the right bar. Press it again to bring them back with the panel still maximized; Escape restores everything.
 
 * **Phone**: Files and Changes are views in the header’s view menu, alongside Terminal (and Chat, when Claude Code runs in the pane). The button shows the current view’s icon; tap it to pick another view. Each view takes the whole screen.
@@ -3748,7 +3748,7 @@ The agent overview shows every pane running a coding agent (Claude Code, Codex, 
 * **Phone**: the view menu in the header, then **Agent overview**.
 * **Address**: `#/overview` after your Termote address. A reload keeps it, and **Copy link** copies it.
 
-It covers the panes without closing them: leave with its close button, `Esc`, the browser’s Back button, or by picking a session. Back and Forward move between the overview and the pane you came from.
+It covers the panes without closing them: leave with its close button, `Esc`, the browser’s Back button, or by picking a session. A session picked over it brings the overview back when you return to the pane it was left on. Back and Forward move between the overview and the pane you came from.
 
 ## Agents and Plan
 
