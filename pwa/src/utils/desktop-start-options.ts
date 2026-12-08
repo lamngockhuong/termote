@@ -26,6 +26,9 @@ export interface StartOptions {
   allowHcNoAuth: boolean
   hasService: boolean
   devicesWillSignOut: boolean
+  // The backends --mux would take on that machine; undefined from a Termote
+  // that predates the list
+  availableMuxes?: string[]
   warnings: string[]
 }
 
@@ -118,6 +121,9 @@ export function readOptions(v: unknown): StartOptions {
     allowHcNoAuth: d.allowHcNoAuth === true,
     hasService: d.hasService === true,
     devicesWillSignOut: d.devicesWillSignOut === true,
+    availableMuxes: Array.isArray(d.availableMuxes)
+      ? strs(d.availableMuxes)
+      : undefined,
     warnings: strs(d.warnings),
   }
 }

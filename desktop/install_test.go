@@ -104,3 +104,33 @@ func TestInstallFromPageRefused(t *testing.T) {
 		t.Fatalf("%+v", st)
 	}
 }
+
+// After the install, a target with more than one backend asks which; Cancel
+// starts nothing, and the install's page says it did not start.
+func TestInstallMuxChoice(t *testing.T) {
+	dry := `{"command":"start","port":7680,"mux":"tmux","availableMuxes":["tmux","hc"]}`
+	for _, c := range []struct {
+		answer int
+		want   []string
+		state  string
+	}{
+		// The server never answers here: the start that ran ends failed.
+		{1, []string{"start --web=false --mux=hc"}, core.InstallFailed},
+		{2, nil, core.InstallFailed},
+	} {
+		td, starts, asked := newFirstStartDesktop(t, dry, c.answer)
+		td.installs = core.NewInstalls()
+		td.installs.Spawn = func(_, _ []string, _ *os.File, _ io.Writer) (func() error, error) {
+			return func() error { return nil }, nil
+		}
+		tg := core.WSLTarget("Other")
+		td.installs.Begin(tg)
+		td.install(tg)
+		if len(*asked) != 1 || len((*asked)[0].buttons) != 3 || !slices.Equal(*starts, c.want) {
+			t.Fatalf("answer %d: asked %+v, starts %q", c.answer, *asked, *starts)
+		}
+		if st := td.installs.Status(tg); st.State != c.state || !st.Installed {
+			t.Fatalf("answer %d: %+v", c.answer, st)
+		}
+	}
+}

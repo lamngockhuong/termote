@@ -3,7 +3,11 @@ package main
 import (
 	"context"
 	"errors"
+	"slices"
+	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/lamngockhuong/termote/desktop/internal/core"
 )
@@ -67,4 +71,127 @@ func TestAfterServerActionStays(t *testing.T) {
 	td := newServerDesktop(t)
 	td.afterServerAction(td.current().Target, core.ActionStop, errors.New("failed"))
 	td.afterServerAction(core.WSLTarget("Other"), core.ActionStop, nil)
+}
+
+// newFirstStartDesktop is a desktop whose target was never started; its
+// dry run prints dry. It keeps the start commands the app runs, and each
+// question it shows answers with answer (the index of a button). Its
+// target is a WSL distro, so the backends are Linux's anywhere. The server
+// never answers after a start, so the start ends failed and nothing
+// refreshes (refresh would need the app).
+func newFirstStartDesktop(t *testing.T, dry string, answer int) (*testDesktop, *[]string, *[]question) {
+	td := newServerDesktop(t)
+	// A WSL distro runs Linux on every OS running the test.
+	td.backend = &core.Backend{Target: core.WSLTarget("Ubuntu")}
+	var mu sync.Mutex
+	var starts []string
+	var asked []question
+	run := func(_ context.Context, argv, _ []string) ([]byte, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		switch {
+		case slices.Contains(argv, "status"):
+			return []byte(`{"running":false,"status":"not running"}`), &core.CommandError{}
+		case slices.Contains(argv, "--dry-run"):
+			return []byte(dry), nil
+		case slices.Contains(argv, "start"):
+			i := slices.Index(argv, "start")
+			starts = append(starts, strings.Join(argv[i:], " "))
+			return nil, nil
+		}
+		return nil, errors.New("unknown")
+	}
+	td.servers.Run = func(ctx context.Context, argv []string) ([]byte, error) { return run(ctx, argv, nil) }
+	td.servers.RunEnv = run
+	td.servers.Wait, td.servers.Poll = 20*time.Millisecond, time.Millisecond
+	origShow, origMax := showQuestion, maxButtons
+	t.Cleanup(func() { showQuestion, maxButtons = origShow, origMax })
+	maxButtons = func() int { return 5 }
+	showQuestion = func(_ *desktop, _ context.Context, q question) int {
+		mu.Lock()
+		defer mu.Unlock()
+		asked = append(asked, q)
+		return answer
+	}
+	return td, &starts, &asked
+}
+
+// waitStarts waits until the start the page asked for ran (it runs in the
+// background): its hold is released once it ended.
+func waitStarts(t *testing.T, td *testDesktop, starts *[]string) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for td.gate.Busy(td.current().Target.ID) != "" {
+		if time.Now().After(deadline) {
+			t.Fatalf("starts %q", *starts)
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
+// The first start asks which backend when the target runs more than one:
+// a button each, the dry run's pick the default, Cancel last.
+func TestStartServerFromPageMuxChoice(t *testing.T) {
+	dry := `{"command":"start","port":7680,"mux":"herdr","availableMuxes":["tmux","herdr","zellij"]}`
+	td, starts, asked := newFirstStartDesktop(t, dry, 1)
+	if !td.startServerFromPage(context.Background()) {
+		t.Fatal("not started")
+	}
+	waitStarts(t, td, starts)
+	if len(*asked) != 1 || !slices.Equal((*asked)[0].buttons[:3], []string{"tmux", "Herdr", "Zellij"}) ||
+		(*asked)[0].def != 1 || (*asked)[0].cancel != 3 || len((*asked)[0].buttons) != 4 {
+		t.Fatalf("asked %+v", *asked)
+	}
+	if !slices.Equal(*starts, []string{"start --web=false --mux=herdr"}) {
+		t.Fatalf("starts %q", *starts)
+	}
+
+	// Cancel starts nothing and lets the target go.
+	td, starts, _ = newFirstStartDesktop(t, dry, 3)
+	if td.startServerFromPage(context.Background()) || len(*starts) != 0 || td.gate.Busy(td.current().Target.ID) != "" {
+		t.Fatalf("cancelled: %q", *starts)
+	}
+	// No answer (the dialog went away) is Cancel too.
+	td, starts, _ = newFirstStartDesktop(t, dry, -1)
+	if td.startServerFromPage(context.Background()) || len(*starts) != 0 {
+		t.Fatalf("no answer: %q", *starts)
+	}
+}
+
+// With one backend, or none the CLI lists (an older Termote), the page
+// asks the confirmation it always did; a platform that shows two buttons
+// at most asks it too, and starts with the dry run's pick.
+func TestStartServerFromPageConfirm(t *testing.T) {
+	for _, c := range []struct {
+		name, dry string
+		max       int
+		want      string
+	}{
+		{"one", `{"command":"start","port":7680,"mux":"zellij","availableMuxes":["zellij"]}`, 5, "start --web=false --mux=zellij"},
+		{"old", `{"command":"start","port":7680,"mux":"tmux"}`, 5, "start --web=false"},
+		{"two buttons", `{"command":"start","port":7680,"mux":"herdr","availableMuxes":["tmux","herdr"]}`, 2, "start --web=false --mux=herdr"},
+		// macOS keeps 4 buttons: four backends and Cancel do not fit.
+		{"four of four", `{"command":"start","port":7680,"mux":"tmux","availableMuxes":["tmux","herdr","zellij","hc"]}`, 4, "start --web=false --mux=tmux"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			td, starts, asked := newFirstStartDesktop(t, c.dry, 0)
+			maxButtons = func() int { return c.max }
+			if !td.startServerFromPage(context.Background()) {
+				t.Fatal("not started")
+			}
+			waitStarts(t, td, starts)
+			if len(*asked) != 1 || len((*asked)[0].buttons) != 2 || (*asked)[0].title != td.tr("server.title.start") {
+				t.Fatalf("asked %+v", *asked)
+			}
+			if !slices.Equal(*starts, []string{c.want}) {
+				t.Fatalf("starts %q", *starts)
+			}
+			// Cancel of the confirmation starts nothing.
+			td, starts, _ = newFirstStartDesktop(t, c.dry, 1)
+			maxButtons = func() int { return c.max }
+			if td.startServerFromPage(context.Background()) || len(*starts) != 0 {
+				t.Fatalf("cancelled: %q", *starts)
+			}
+		})
+	}
 }

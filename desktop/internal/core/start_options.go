@@ -57,7 +57,10 @@ type StartOptionsInfo struct {
 	HasSavedConfig     bool     `json:"hasSavedConfig"`
 	HasService         bool     `json:"hasService"`
 	DevicesWillSignOut bool     `json:"devicesWillSignOut"`
-	Warnings           []string `json:"warnings"`
+	// AvailableMuxes are the backends --mux would take on the target (nil:
+	// a Termote that predates the list).
+	AvailableMuxes []string `json:"availableMuxes"`
+	Warnings       []string `json:"warnings"`
 }
 
 // StartChange is what the page asks to change; a field left out keeps its
@@ -392,11 +395,14 @@ func NewStartOptions() *StartOptions {
 }
 
 // TargetGOOS is the OS t's Termote runs on.
-func (s *StartOptions) TargetGOOS(t Target) string {
+func (s *StartOptions) TargetGOOS(t Target) string { return targetGOOS(t, s.GOOS) }
+
+// targetGOOS is the OS t's Termote runs on, this computer's being goos.
+func targetGOOS(t Target, goos string) string {
 	if t.Distro != "" {
 		return "linux"
 	}
-	return s.GOOS
+	return goos
 }
 
 // userPath is t's PATH, read again after pathKeep.
@@ -572,6 +578,8 @@ func sameOptions(a, b StartOptionsInfo) bool {
 	a.Warnings, b.Warnings = nil, nil
 	a.Command, b.Command = "", ""
 	a.DevicesWillSignOut, b.DevicesWillSignOut = false, false
+	// What the machine has installed, not an option.
+	a.AvailableMuxes, b.AvailableMuxes = nil, nil
 	ja, _ := json.Marshal(a)
 	jb, _ := json.Marshal(b)
 	return string(ja) == string(jb)

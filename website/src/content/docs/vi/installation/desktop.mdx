@@ -178,7 +178,8 @@ chữ ký, rồi cài cho riêng người dùng của bạn, không cần quyề
 không kiểm tra được chữ ký, bộ cài dừng lại và nói cần cài thêm gì.
 
 Trang hiện những gì bộ cài in ra. Cài xong, ứng dụng khởi động server mới không có cổng web, giống nút
-**Khởi động Termote**, rồi tự đăng nhập. Khi bộ cài dừng giữa chừng (mất mạng, checksum không khớp), không gì được
+**Khởi động Termote** (máy có nhiều backend thì hỏi dùng backend nào; bấm Hủy thì Termote vẫn được cài nhưng chưa
+chạy, và trang sau có nút **Khởi động Termote**), rồi tự đăng nhập. Khi bộ cài dừng giữa chừng (mất mạng, checksum không khớp), không gì được
 khởi động và trang hiện nguyên văn lời bộ cài. Ứng dụng không bao giờ tự ngắt bộ cài khi nó đang chạy.
 
 ## Khởi động và dừng server
@@ -196,6 +197,12 @@ Nút **Khởi động** chạy `termote restart` khi service của server đã �
 đăng nhập có tương tác), để terminal tìm thấy các công cụ bạn đã cài (`nvm`, Homebrew, `~/.cargo/bin`). Nếu không đọc được, ứng
 dụng sẽ báo: khi đó hãy chạy `termote stop` rồi `termote start` trong terminal để server dùng đúng `PATH` của
 bạn.
+
+Ở lần khởi động đầu tiên đó, nếu máy có từ hai backend terminal mà Termote chạy được trở lên (tmux hoặc psmux,
+Herdr, Zellij trên Linux và macOS, herdr-core), ứng dụng hỏi bạn dùng backend nào, mỗi backend một nút, nút mặc
+định là backend mà `termote start` sẽ tự chọn. Chỉ có một thì ứng dụng dùng luôn backend đó; không có cái nào, hoặc
+Termote cũ chưa liệt kê được, thì ứng dụng khởi động như `termote start` và hiện lời Termote báo. Sau này muốn đổi
+backend thì vào Cài đặt; danh sách ở đó chỉ gồm các backend máy chạy được và backend đang dùng.
 
 Trang hiện ra khi server chưa chạy có nút **Khởi động Termote**: ứng dụng hỏi bằng hộp thoại, sau đó hiện tiến trình
 khởi động, hoặc nguyên văn lời Termote báo nếu không khởi động được.

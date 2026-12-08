@@ -52,6 +52,12 @@ describe('readOptions', () => {
       }),
     ).toMatchObject({ port: 0, web: false, allowHosts: ['a'], warnings: [] })
     expect(readOptions(null).mux).toBe('')
+    expect(readOptions(options).availableMuxes).toBeUndefined()
+    expect(readOptions({ availableMuxes: null }).availableMuxes).toBeUndefined()
+    expect(
+      readOptions({ availableMuxes: ['tmux', 3, 'herdr'] }).availableMuxes,
+    ).toEqual(['tmux', 'herdr'])
+    expect(readOptions({ availableMuxes: [] }).availableMuxes).toEqual([])
   })
 })
 

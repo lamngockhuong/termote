@@ -6,7 +6,7 @@ desktop-link
 status --json --no-probe
 stop
 restart --web
-start --web
+start --web --mux
 pair --json --role --name --expires
 show-password --json
 update --check --json

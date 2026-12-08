@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -26,6 +27,9 @@ type fakeServerCLI struct {
 	calls       []string
 	envs        [][]string
 	block       chan struct{} // status waits on it when set
+	// dryRun is what start --dry-run --json prints; dryRunFail its refusal.
+	dryRun     string
+	dryRunFail string
 }
 
 func (f *fakeServerCLI) run(ctx context.Context, argv []string) ([]byte, error) {
@@ -61,6 +65,11 @@ func (f *fakeServerCLI) runEnv(_ context.Context, argv, env []string) ([]byte, e
 			return out, &CommandError{Message: ""}
 		}
 		return out, nil
+	case strings.HasPrefix(args, "start --dry-run --json"):
+		if f.dryRunFail != "" {
+			return nil, &CommandError{Message: f.dryRunFail}
+		}
+		return []byte(f.dryRun), nil
 	case strings.HasPrefix(args, "start"):
 		if f.startFails != "" {
 			return nil, &CommandError{Message: f.startFails}
@@ -93,9 +102,12 @@ func newTestControl(f *fakeServerCLI, up UserPath) *ServerControl {
 // setWindows makes this computer's target Windows or not for one test.
 func setWindows(t *testing.T, on bool) {
 	t.Helper()
-	was := goosIsWindows
-	goosIsWindows = on
-	t.Cleanup(func() { goosIsWindows = was })
+	was, wasGOOS := goosIsWindows, localGOOS
+	goosIsWindows, localGOOS = on, "linux"
+	if on {
+		localGOOS = "windows"
+	}
+	t.Cleanup(func() { goosIsWindows, localGOOS = was, wasGOOS })
 }
 
 func TestServerControlStart(t *testing.T) {
@@ -316,5 +328,100 @@ func TestNewServerControl(t *testing.T) {
 	s := NewServerControl()
 	if s.Run == nil || s.RunEnv == nil || s.Path == nil || s.Wait == 0 || s.clock().IsZero() {
 		t.Fatalf("%+v", s)
+	}
+}
+
+// MuxOffer offers the backends the dry run lists, in a fixed order, only
+// before a first start, with the PATH start runs with; anything it cannot
+// read offers nothing (start goes as before).
+func TestServerControlMuxOffer(t *testing.T) {
+	setWindows(t, false)
+	ctx := context.Background()
+	tg := NativeTarget("/opt/termote")
+	dry := func(mux string, avail ...string) string {
+		b, _ := json.Marshal(StartOptionsInfo{Command: "start", Port: 7680, Mux: mux, AvailableMuxes: avail})
+		return string(b)
+	}
+	f := &fakeServerCLI{dryRun: dry("tmux", "zellij", "tmux", "herdr", "bogus")}
+	s := newTestControl(f, UserPath{Path: "/home/u/bin:/usr/bin", Full: true})
+	o := s.MuxOffer(ctx, tg)
+	if !slices.Equal(o.Choices, []string{"tmux", "herdr", "zellij"}) || o.Recommended != "tmux" {
+		t.Fatalf("offer %+v", o)
+	}
+	if !slices.Equal(f.calls, []string{"start --dry-run --json --web=false"}) || !slices.Contains(f.envs[0], "PATH=/home/u/bin:/usr/bin") {
+		t.Fatalf("dry run %q %q", f.calls, f.envs)
+	}
+	// The recommended one is the dry run's own pick when offered.
+	f.dryRun = dry("herdr", "tmux", "herdr")
+	if o := s.MuxOffer(ctx, tg); o.Recommended != "herdr" {
+		t.Fatalf("recommended %+v", o)
+	}
+	// zellij is never offered on a Windows target.
+	setWindows(t, true)
+	f.dryRun = dry("zellij", "zellij", "hc")
+	if o := s.MuxOffer(ctx, tg); !slices.Equal(o.Choices, []string{"hc"}) || o.Recommended != "hc" {
+		t.Fatalf("windows %+v", o)
+	}
+	setWindows(t, false)
+	for name, f := range map[string]*fakeServerCLI{
+		"running":    {running: true, dryRun: dry("tmux", "tmux", "herdr")},
+		"configured": {configured: true, dryRun: dry("tmux", "tmux", "herdr")},
+		"service":    {supervisor: "systemd", dryRun: dry("tmux", "tmux", "herdr")},
+		"old":        {dryRun: dry("tmux")},
+		"none":       {dryRun: dry("tmux", []string{}...)},
+		"refused":    {dryRunFail: "no terminal backend found"},
+		"garbage":    {dryRun: "not json"},
+	} {
+		if o := newTestControl(f, UserPath{}).MuxOffer(ctx, tg); len(o.Choices) != 0 || o.Recommended != "" {
+			t.Errorf("%s: %+v", name, o)
+		}
+	}
+}
+
+// DoStart runs the first start with the backend chosen, as one argument;
+// one the app does not know is refused before anything runs, and a target
+// started before keeps its saved backend.
+func TestServerControlDoStartMux(t *testing.T) {
+	setWindows(t, false)
+	ctx := context.Background()
+	tg := NativeTarget("/opt/termote")
+	f := &fakeServerCLI{}
+	s := newTestControl(f, UserPath{Full: true})
+	if _, err := s.DoStart(ctx, tg, "herdr"); err != nil || !slices.Equal(f.calls, []string{"start --web=false --mux=herdr"}) {
+		t.Fatalf("herdr: %v %q", err, f.calls)
+	}
+	f = &fakeServerCLI{}
+	s = newTestControl(f, UserPath{Full: true})
+	if _, err := s.DoStart(ctx, tg, "tmux --lan"); err == nil || len(f.calls) != 0 {
+		t.Fatalf("unknown: %v %q", err, f.calls)
+	}
+	setWindows(t, true)
+	if _, err := s.DoStart(ctx, tg, "zellij"); err == nil || len(f.calls) != 0 {
+		t.Fatalf("zellij on windows: %v %q", err, f.calls)
+	}
+	setWindows(t, false)
+	f = &fakeServerCLI{configured: true}
+	s = newTestControl(f, UserPath{Full: true})
+	if _, err := s.DoStart(ctx, tg, "zellij"); err != nil || !slices.Equal(f.calls, []string{"start"}) {
+		t.Fatalf("configured: %v %q", err, f.calls)
+	}
+}
+
+// The question names the target and has a line for each backend, psmux
+// standing for tmux on Windows.
+func TestMuxChoiceText(t *testing.T) {
+	for _, lang := range locales {
+		q := MuxChoiceText(lang, "Box", "linux", []string{"tmux", "herdr", "zellij", "hc"})
+		for _, w := range []string{"Box", "• tmux: ", "• Herdr: ", "• Zellij: ", "• herdr-core (hc): "} {
+			if !strings.Contains(q, w) || strings.Contains(q, "%!") {
+				t.Errorf("%s: %q lacks %q", lang, q, w)
+			}
+		}
+		if q := MuxChoiceText(lang, "PC", "windows", []string{"tmux", "hc"}); !strings.Contains(q, "• psmux: ") || strings.Contains(q, "tmux:") {
+			t.Errorf("%s windows: %q", lang, q)
+		}
+	}
+	if MuxLabel("windows", "tmux") != "psmux" || MuxLabel("linux", "tmux") != "tmux" || MuxLabel("linux", "hc") != "herdr-core (hc)" {
+		t.Fatal("labels")
 	}
 }

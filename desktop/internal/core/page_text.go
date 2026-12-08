@@ -42,6 +42,8 @@ var pageTexts = map[string]map[string]string{
 		"install.page.notStarted": "Termote is installed on %s, but it did not start.",
 		"install.msg.stopped":     "The installer stopped; nothing was started. It said:",
 		"install.msg.notStarted":  "Termote was installed, but it did not start: %s",
+		// Why, when no backend was chosen after the install (Cancel, no answer).
+		"install.msg.startCancelled": "no backend was chosen; start it from the page Termote shows when it is not running",
 
 		"server.page.start":          "Starting Termote on %s…",
 		"server.page.stop":           "Stopping Termote on %s…",
@@ -131,12 +133,13 @@ var pageTexts = map[string]map[string]string{
 		"install.page.running":    "Đang cài Termote trên %s…",
 		"install.page.runningNote": "Trình cài đặt tải bản phát hành mới nhất rồi kiểm tra. " +
 			"Ứng dụng không bao giờ dừng nó giữa chừng.",
-		"install.page.starting":   "Termote đã được cài trên %s. Đang khởi động…",
-		"install.page.done":       "Termote đã được cài và đang chạy trên %s.",
-		"install.page.failed":     "Termote chưa được cài trên %s.",
-		"install.page.notStarted": "Termote đã được cài trên %s, nhưng không khởi động được.",
-		"install.msg.stopped":     "Trình cài đặt đã dừng; chưa có gì được khởi động. Trình cài đặt báo:",
-		"install.msg.notStarted":  "Termote đã được cài, nhưng không khởi động được: %s",
+		"install.page.starting":      "Termote đã được cài trên %s. Đang khởi động…",
+		"install.page.done":          "Termote đã được cài và đang chạy trên %s.",
+		"install.page.failed":        "Termote chưa được cài trên %s.",
+		"install.page.notStarted":    "Termote đã được cài trên %s nhưng chưa chạy.",
+		"install.msg.stopped":        "Trình cài đặt đã dừng; chưa có gì được khởi động. Trình cài đặt báo:",
+		"install.msg.notStarted":     "Termote đã được cài nhưng chưa chạy: %s",
+		"install.msg.startCancelled": "chưa chọn backend nào; hãy khởi động Termote từ trang hiện ra khi nó chưa chạy",
 
 		"server.page.start":          "Đang khởi động Termote trên %s…",
 		"server.page.stop":           "Đang dừng Termote trên %s…",

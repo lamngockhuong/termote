@@ -121,9 +121,10 @@ nháp chưa lưu vẫn nằm ở `localhost`, và app đã cài phải được 
 1. **Chọn backend** ở lần đầu: Herdr nếu server của nó trả lời trên socket (`$HERDR_SOCKET_PATH`, nếu không có
    thì `herdr.sock` trong thư mục config của Herdr: `$XDG_CONFIG_HOME/herdr` hoặc `~/.config/herdr`; trên Windows
    là `%APPDATA%\herdr`, kết nối qua named pipe), tmux (trên Windows là psmux) nếu đã được cài. Khi có cả hai, nó hỏi bạn; nếu không có terminal để
-   hỏi, nó chọn tmux và in ra cách đổi. Khi không có cái nào, nó dừng lại và gợi ý cách cài. Lựa chọn được lưu
-   lại và không dò lại nữa, trừ khi bạn truyền `--mux`. Zellij và herdr-core không bao giờ được dò: hãy chọn
-   bằng `--mux zellij` hay `--mux hc`, hoặc qua menu (`termote` không kèm lệnh).
+   hỏi, nó chọn tmux và in ra cách đổi. Khi không có cả hai, nó lấy backend đầu tiên mà `--mux` chấp nhận, theo
+   thứ tự Herdr (đã cài nhưng chưa chạy thì Termote tự mở), Zellij, herdr-core, rồi in ra cách đổi; không có cái
+   nào thì nó dừng lại và gợi ý cách cài từng cái. Lựa chọn được lưu lại và không dò lại nữa, trừ khi bạn truyền
+   `--mux`. Muốn dùng backend khác thì truyền `--mux`, hoặc chọn qua menu (`termote` không kèm lệnh).
 
 2. **Tạo mật khẩu admin** ở lần đầu (hoặc khi có `--fresh`): gõ một mật khẩu, hoặc nhấn Enter để tự sinh. Mật
    khẩu chỉ được in ra một lần, và chỉ khi `start` chạy trong terminal: khi agent lập trình, script hay một pipe
@@ -364,8 +365,8 @@ termote show-password   # print the saved username and password
 `termote restart` nhận cùng tùy chọn với `start` và lưu chúng giống hệt, nhưng không bao giờ đăng ký lại
 service, nên service giữ nguyên `PATH` vốn có. `--dry-run` chạy mọi bước kiểm tra mà `start` hay `restart` chạy
 trước khi dừng server, và không đổi gì; thêm `--json` thì nó in các tùy chọn thành một đối tượng JSON (không bao
-giờ có mật khẩu), kèm `hasService` và `devicesWillSignOut` (mật khẩu hay tên đăng nhập mới sẽ đăng xuất mọi
-thiết bị đã ghép).
+giờ có mật khẩu), kèm `hasService`, `devicesWillSignOut` (mật khẩu hay tên đăng nhập mới sẽ đăng xuất mọi
+thiết bị đã ghép) và `availableMuxes` (các backend mà `--mux` chấp nhận trên máy này).
 
 CLI nói chuyện với server qua một socket chỉ user của bạn mở được (`~/.local/state/termote/run/<port>.sock`,
 trên Windows là named pipe) và không gửi mật khẩu; `termote status` ghi `Via: socket`. Với container hoặc server

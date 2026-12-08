@@ -127,6 +127,8 @@ func TestCLIContract(t *testing.T) {
 	check([]string{"restart", webFlag(true)})
 	check([]string{"restart", webFlag(false)})
 	check([]string{"start", "--web=false"})
+	check([]string{"start", "--web=false", "--mux=herdr"})
+	check([]string{"start", "--dry-run", "--json", "--web=false"})
 	check(pairArgs("Desktop"))
 	check(pairTextArgs("Desktop"))
 	check(phonePairArgs(PhonePairRequest{Role: "view", Name: "Phone", Expires: "30d"}))

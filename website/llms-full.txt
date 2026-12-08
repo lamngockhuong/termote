@@ -753,7 +753,7 @@ The app finds `termote` on your `PATH`, then where the installer or Homebrew put
 
 When the target has no Termote, the page the app shows has an **Install Termote** button. The app asks first in a dialog, then runs Termote’s installer: the copy it carries of [`install.sh`](https://termote.ohnice.app/install.sh) (Linux, macOS, and inside a WSL distro) or [`install.ps1`](https://termote.ohnice.app/install.ps1) (Windows), the same scripts the [native install](/installation/native/) runs. It downloads the newest release from GitHub, checks its checksum and signature, and installs it for your user only, without administrator rights. The app does not pass on `TERMOTE_*` or `GH_TOKEN` from its environment, so the installer always takes the newest release and checks its signature; when that cannot be checked on your machine, it stops and says what to install.
 
-The page shows what the installer writes. Once it is done the app starts the new server without a web port, as **Start Termote** does, and signs in to it. When the installer stops (no network, a checksum that does not match), nothing is started and the page shows what it said. The app never stops an installer halfway.
+The page shows what the installer writes. Once it is done the app starts the new server without a web port, as **Start Termote** does (asking which backend when there is more than one; Cancel leaves it installed but not running, with **Start Termote** on the next page), and signs in to it. When the installer stops (no network, a checksum that does not match), nothing is started and the page shows what it said. The app never stops an installer halfway.
 
 ## Starting and stopping the server
 
@@ -762,6 +762,8 @@ The page shows what the installer writes. Once it is done the app starts the new
 **Settings → Termote on this computer** (only in the app) shows whether the server runs, its version, its terminal backend and whether its web port is on, with **Start**, **Restart** and **Stop**. The app runs the target’s own `termote` for each, as you would in a terminal. **Restart** and **Stop** ask first in a dialog: every browser, phone and window connected to that server loses its terminals for a moment (Stop: until it starts again). The programs running in the terminals keep running. After a stop the window shows the page with **Start Termote**.
 
 **Start** runs `termote restart` when the server’s service is already set up, and `termote start --web=false` the first time (or `termote start`, keeping your saved options). Before that first start the app reads the `PATH` of your own shell once (`bash`, `zsh`, `fish`, `dash`, `ksh` or `sh`, as an interactive login shell), so the terminals find the tools you installed (`nvm`, Homebrew, `~/.cargo/bin`). When it cannot read it, the app says so: run `termote stop`, then `termote start` in a terminal to start with your own `PATH`.
+
+On that first start the app asks which terminal backend to use when the machine has more than one Termote can run (tmux or psmux, Herdr, Zellij on Linux and macOS, herdr-core), one button each, the one `termote start` would pick as the default. With one, it starts with that one; with none, or a Termote too old to list them, it starts as `termote start` does and shows what Termote said. Change the backend later in Settings, which lists only the backends the machine runs, and the one in use.
 
 The page shown when the server is not running has a **Start Termote** button: the app asks in a dialog, then shows the start’s progress, or what Termote said when it did not start.
 
@@ -1206,7 +1208,7 @@ Use `127.0.0.1` rather than `localhost`: Termote does not listen on IPv6 `::1`, 
 
 [Section titled “What termote start Does”](#what-termote-start-does)
 
-1. **Picks the backend** the first time: Herdr when its server answers on its socket (`$HERDR_SOCKET_PATH`, else `herdr.sock` in Herdr’s config directory: `$XDG_CONFIG_HOME/herdr`, or `~/.config/herdr`; on Windows `%APPDATA%\herdr`, reached as a named pipe), tmux (psmux on Windows) when it is installed. When both are there it asks, or, without a terminal to ask in, picks tmux and prints how to switch. When neither is there it stops with install hints. The choice is saved and not detected again unless you pass `--mux`. Zellij and herdr-core are never detected: choose them with `--mux zellij` or `--mux hc`, or the menu (`termote` with no command).
+1. **Picks the backend** the first time: Herdr when its server answers on its socket (`$HERDR_SOCKET_PATH`, else `herdr.sock` in Herdr’s config directory: `$XDG_CONFIG_HOME/herdr`, or `~/.config/herdr`; on Windows `%APPDATA%\herdr`, reached as a named pipe), tmux (psmux on Windows) when it is installed. When both are there it asks, or, without a terminal to ask in, picks tmux and prints how to switch. When neither is there it takes the first of Herdr (installed, not running: Termote starts it), Zellij and herdr-core that `--mux` would accept, and prints how to switch; with none of them it stops with install hints for each. The choice is saved and not detected again unless you pass `--mux`. Choose another one with `--mux`, or the menu (`termote` with no command).
 
 2. **Creates the admin password** the first time (or with `--fresh`): type one, or press Enter to generate one. It is printed once, and only when `start` runs in a terminal: run by a coding agent, a script or into a pipe, `start` prints the username alone. `termote show-password` shows it again later.
 
@@ -1383,7 +1385,7 @@ termote logs clean      # delete the log files
 termote show-password   # print the saved username and password
 ```
 
-`termote restart` takes the same options as `start` and saves them the same way, but never registers the service again, so the service keeps the `PATH` it had. `--dry-run` runs every check `start` or `restart` would run before stopping the server and changes nothing; with `--json` it prints the options as one JSON object (never the password), with `hasService` and `devicesWillSignOut` (a new password or username signs every paired device out).
+`termote restart` takes the same options as `start` and saves them the same way, but never registers the service again, so the service keeps the `PATH` it had. `--dry-run` runs every check `start` or `restart` would run before stopping the server and changes nothing; with `--json` it prints the options as one JSON object (never the password), with `hasService`, `devicesWillSignOut` (a new password or username signs every paired device out) and `availableMuxes` (the backends `--mux` would take on this machine).
 
 The CLI talks to the server over a socket only your user can open (`~/.local/state/termote/run/<port>.sock`, a named pipe on Windows), without sending the password; `termote status` shows `Via: socket`. Against the container or an older server it uses `127.0.0.1` and the saved password (`Via: TCP`), except the native server on Windows, which gets the password over its pipe only (`termote status` then says the pipe did not answer).
 

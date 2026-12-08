@@ -92,7 +92,8 @@ checks and saves the same way, but starts the registered service again without r
 the service keeps the PATH of the shell that ran `start`.
 `termote start --dry-run --json` (or `termote restart --dry-run --json`) runs every check up to
 where the server would stop and prints the options it would run with as one JSON object, with
-`devicesWillSignOut` when the username or the password changes; it changes nothing and never
+`devicesWillSignOut` when the username or the password changes, and `availableMuxes`, the backends
+`--mux` would take on this machine; it changes nothing and never
 prints the password.
 
 Tailscale needs Tailscale installed and signed in, with HTTPS certificates on for the tailnet.

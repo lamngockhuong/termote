@@ -121,9 +121,10 @@ unsaved drafts stay with `localhost`, and an installed app has to be installed a
 1. **Picks the backend** the first time: Herdr when its server answers on its socket (`$HERDR_SOCKET_PATH`, else
    `herdr.sock` in Herdr's config directory: `$XDG_CONFIG_HOME/herdr`, or `~/.config/herdr`; on Windows
    `%APPDATA%\herdr`, reached as a named pipe), tmux (psmux on Windows) when it is installed. When both are there it asks, or, without a
-   terminal to ask in, picks tmux and prints how to switch. When neither is there it stops with install hints.
-   The choice is saved and not detected again unless you pass `--mux`. Zellij and herdr-core are never
-   detected: choose them with `--mux zellij` or `--mux hc`, or the menu (`termote` with no command).
+   terminal to ask in, picks tmux and prints how to switch. When neither is there it takes the first of Herdr
+   (installed, not running: Termote starts it), Zellij and herdr-core that `--mux` would accept, and prints how
+   to switch; with none of them it stops with install hints for each. The choice is saved and not detected
+   again unless you pass `--mux`. Choose another one with `--mux`, or the menu (`termote` with no command).
 
 2. **Creates the admin password** the first time (or with `--fresh`): type one, or press Enter to generate
    one. It is printed once, and only when `start` runs in a terminal: run by a coding agent, a script or into a
@@ -361,8 +362,8 @@ termote show-password   # print the saved username and password
 `termote restart` takes the same options as `start` and saves them the same way, but never registers the
 service again, so the service keeps the `PATH` it had. `--dry-run` runs every check `start` or `restart` would
 run before stopping the server and changes nothing; with `--json` it prints the options as one JSON object
-(never the password), with `hasService` and `devicesWillSignOut` (a new password or username signs every paired
-device out).
+(never the password), with `hasService`, `devicesWillSignOut` (a new password or username signs every paired
+device out) and `availableMuxes` (the backends `--mux` would take on this machine).
 
 The CLI talks to the server over a socket only your user can open (`~/.local/state/termote/run/<port>.sock`,
 a named pipe on Windows), without sending the password; `termote status` shows `Via: socket`. Against the

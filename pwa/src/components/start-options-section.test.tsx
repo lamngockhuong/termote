@@ -10,6 +10,7 @@ import type {
 import {
   changeOf,
   muxChoices,
+  muxOptions,
   StartOptionsSection,
 } from './start-options-section'
 
@@ -117,7 +118,39 @@ describe('muxChoices', () => {
   })
 })
 
+describe('muxOptions', () => {
+  it('keeps the backends the machine runs and the one in use', () => {
+    expect(muxOptions('linux', undefined, 'tmux')).toEqual(muxChoices('linux'))
+    expect(muxOptions('linux', ['hc', 'tmux', 'bogus'], 'tmux')).toEqual([
+      'tmux',
+      'hc',
+    ])
+    // The one in use stays, though it no longer runs
+    expect(muxOptions('linux', ['tmux'], 'zellij')).toEqual(['tmux', 'zellij'])
+    expect(muxOptions('linux', [], 'herdr')).toEqual(['herdr'])
+    expect(muxOptions('windows', ['tmux', 'zellij'], 'tmux')).toEqual(['tmux'])
+  })
+})
+
 describe('StartOptionsSection', () => {
+  it('offers only the backends the machine runs', async () => {
+    mock.read.mockResolvedValue(ok({ mux: 'herdr', availableMuxes: ['tmux'] }))
+    render(<StartOptionsSection />)
+    const select = (await screen.findByLabelText(
+      'Terminal backend',
+    )) as HTMLSelectElement
+    expect([...select.options].map((o) => o.value)).toEqual(['tmux', 'herdr'])
+  })
+  it('offers every backend of the OS to a Termote without the list', async () => {
+    mock.read.mockResolvedValue(ok({}, 'windows'))
+    render(<StartOptionsSection />)
+    const select = (await screen.findByLabelText(
+      'Terminal backend',
+    )) as HTMLSelectElement
+    expect([...select.options].map((o) => o.value)).toEqual(
+      muxChoices('windows'),
+    )
+  })
   it('shows the options; the bar waits for a change', async () => {
     mock.read.mockResolvedValue(ok({ warnings: ['LAN note'] }))
     render(<StartOptionsSection />)

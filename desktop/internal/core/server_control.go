@@ -2,8 +2,10 @@ package core
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -18,7 +20,8 @@ import (
 //     service was registered with (the user's PATH);
 //   - none, but start saved options (a removed service): start, with the
 //     saved options;
-//   - nothing: start --web=false, the app needs no TCP port.
+//   - nothing: start --web=false, the app needs no TCP port, and --mux with
+//     the backend the user chose among those the target runs (MuxOffer).
 //
 // start runs only when no service is registered, with the PATH read from
 // the user's own shell (userpath.go). restart's "not set up yet" (the
@@ -202,11 +205,21 @@ func (s *ServerControl) setOp(t Target, op ServerOpStatus) {
 // Do runs action on t to its end, and keeps how it ended for the progress
 // page. The caller holds t in the operation gate.
 func (s *ServerControl) Do(ctx context.Context, t Target, action string) (warning string, err error) {
+	return s.do(ctx, t, action, "")
+}
+
+// DoStart is Do of a start whose first start runs with --mux=mux (none
+// when ""): one of MuxOffer's choices.
+func (s *ServerControl) DoStart(ctx context.Context, t Target, mux string) (warning string, err error) {
+	return s.do(ctx, t, ActionStart, mux)
+}
+
+func (s *ServerControl) do(ctx context.Context, t Target, action, mux string) (warning string, err error) {
 	s.Begin(t, action)
 	defer s.forget(t)
 	switch action {
 	case ActionStart:
-		warning, err = s.start(ctx, t)
+		warning, err = s.start(ctx, t, mux)
 	case ActionStop:
 		_, err = s.Run(ctx, t.Command("stop"))
 	case ActionRestart:
@@ -224,8 +237,61 @@ func (s *ServerControl) Do(ctx context.Context, t Target, action string) (warnin
 	return warning, err
 }
 
-// start starts t: restart with a service, else start (userpath.go).
-func (s *ServerControl) start(ctx context.Context, t Target) (string, error) {
+// MuxOffer is the choice of backend before t's first start: the ones
+// `start --dry-run --json` says --mux would take there, and the one start
+// picks without --mux.
+type MuxOffer struct {
+	Choices     []string
+	Recommended string
+}
+
+// MuxOffer reads the backends t's first start may run with, with the PATH
+// start runs with (else the list would not be the one start checks). Empty
+// when t's server runs or was started before, and when the dry run fails or
+// predates availableMuxes: the start then goes as before, without --mux.
+// The caller holds t in the operation gate.
+func (s *ServerControl) MuxOffer(ctx context.Context, t Target) MuxOffer {
+	st, err := ReadStatus(ctx, s.Run, t)
+	if err != nil || st.healthy() || st.Configured || st.Supervisor != "" {
+		return MuxOffer{}
+	}
+	argv, env := t.StartCommand(s.userPath(ctx, t).Path, "start", "--dry-run", "--json", "--web=false")
+	out, err := s.RunEnv(ctx, argv, env)
+	var info StartOptionsInfo
+	if err != nil || len(out) > commandOutMax || json.Unmarshal(out, &info) != nil || info.AvailableMuxes == nil {
+		return MuxOffer{}
+	}
+	var offer MuxOffer
+	for _, m := range muxChoices(TargetGOOS(t)) {
+		if slices.Contains(info.AvailableMuxes, m) {
+			offer.Choices = append(offer.Choices, m)
+		}
+	}
+	if len(offer.Choices) == 0 {
+		return MuxOffer{}
+	}
+	offer.Recommended = offer.Choices[0]
+	if slices.Contains(offer.Choices, info.Mux) {
+		offer.Recommended = info.Mux
+	}
+	return offer
+}
+
+// userPath is the user's PATH on t, read from their shell (none without
+// Path).
+func (s *ServerControl) userPath(ctx context.Context, t Target) UserPath {
+	if s.Path == nil {
+		return UserPath{}
+	}
+	return s.Path(ctx, t)
+}
+
+// start starts t: restart with a service, else start (userpath.go), with
+// --mux=mux on a first start when mux is not "".
+func (s *ServerControl) start(ctx context.Context, t Target, mux string) (string, error) {
+	if mux != "" && !slices.Contains(muxChoices(TargetGOOS(t)), mux) {
+		return "", errors.New("unknown terminal backend")
+	}
 	s.forget(t)
 	st, err := ReadStatus(ctx, s.Run, t)
 	if err != nil {
@@ -248,11 +314,11 @@ func (s *ServerControl) start(ctx context.Context, t Target) (string, error) {
 	args := []string{"start"}
 	if !st.Configured {
 		args = append(args, "--web=false")
+		if mux != "" {
+			args = append(args, "--mux="+mux)
+		}
 	}
-	var up UserPath
-	if s.Path != nil {
-		up = s.Path(ctx, t)
-	}
+	up := s.userPath(ctx, t)
 	argv, env := t.StartCommand(up.Path, args...)
 	if _, err := s.RunEnv(ctx, argv, env); err != nil {
 		return "", err
@@ -295,5 +361,44 @@ func ServerConfirmText(lang, target, action string) string {
 	return NativeText(lang, "server.confirm.start", target)
 }
 
-// goosIsWindows is runtime.GOOS == "windows".
-var goosIsWindows = runtime.GOOS == "windows"
+// MuxLabel is the name of backend mux on a target running goos, for a
+// button: psmux stands for tmux on Windows.
+func MuxLabel(goos, mux string) string {
+	switch mux {
+	case "tmux":
+		if goos == "windows" {
+			return "psmux"
+		}
+	case "herdr":
+		return "Herdr"
+	case "zellij":
+		return "Zellij"
+	case "hc":
+		return "herdr-core (hc)"
+	}
+	return mux
+}
+
+// MuxChoiceText is the question the app asks, in lang, before the first
+// start of target (running goos) with one of choices: a line for each.
+func MuxChoiceText(lang, target, goos string, choices []string) string {
+	lines := make([]string, len(choices))
+	for i, m := range choices {
+		key := m
+		if m == "tmux" && goos == "windows" {
+			key = "psmux"
+		}
+		lines[i] = "• " + MuxLabel(goos, m) + ": " + NativeText(lang, "mux."+key)
+	}
+	return NativeText(lang, "server.confirm.mux", target, strings.Join(lines, "\n"))
+}
+
+// TargetGOOS is the OS t's Termote runs on.
+func TargetGOOS(t Target) string { return targetGOOS(t, localGOOS) }
+
+// localGOOS is runtime.GOOS, and goosIsWindows whether it is "windows";
+// tests set both.
+var (
+	localGOOS     = runtime.GOOS
+	goosIsWindows = localGOOS == "windows"
+)
