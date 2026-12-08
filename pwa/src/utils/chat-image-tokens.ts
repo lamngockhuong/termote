@@ -89,11 +89,8 @@ export function imageSegments(
   const out: ImageSegment[] = []
   const used = new Set<number>()
   let last = 0
-  const pushText = (s: string) => {
-    const prev = out[out.length - 1]
-    if (prev?.kind === 'text') prev.text += s
-    else out.push({ kind: 'text', text: s })
-  }
+  // Text goes in only before an image or at the end: never two in a row
+  const pushText = (s: string) => out.push({ kind: 'text', text: s })
   for (const m of text.matchAll(TOKEN_RE)) {
     const n = Number(m[1])
     if (!has(n) || used.has(n)) continue
