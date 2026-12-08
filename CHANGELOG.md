@@ -1,5 +1,23 @@
 # Changelog
 
+## [2.44.0](https://github.com/lamngockhuong/termote/compare/v2.43.0...v2.44.0) (2026-12-08)
+
+
+### Features
+
+* **desktop:** choose the terminal backend on the first start ([#1241](https://github.com/lamngockhuong/termote/issues/1241)) ([30f4e1c](https://github.com/lamngockhuong/termote/commit/30f4e1c3feae3883c226bc65e5846bdbad700902))
+* **pwa:** show an icon before each settings group ([#1245](https://github.com/lamngockhuong/termote/issues/1245)) ([6308d4e](https://github.com/lamngockhuong/termote/commit/6308d4e7f5ed40185ec745efd38deac2841299e4))
+* update a machine's Termote from the CLI and the PWA ([#1240](https://github.com/lamngockhuong/termote/issues/1240)) ([4c16326](https://github.com/lamngockhuong/termote/commit/4c163268713504c5fa47c080a211cf11d4a5a9e4))
+
+
+### Bug Fixes
+
+* clearer update hints for an unknown install and a blocked app update ([#1238](https://github.com/lamngockhuong/termote/issues/1238)) ([13e7c0d](https://github.com/lamngockhuong/termote/commit/13e7c0da63553ff0c8a1bed3273ec60598f3c2e9))
+* **desktop:** turn web access off with LAN and show progress ([#1243](https://github.com/lamngockhuong/termote/issues/1243)) ([3a555d9](https://github.com/lamngockhuong/termote/commit/3a555d992ad4a04f78c078d1380dca634c5573d5))
+* **pwa:** show a sent image where its token was in the message ([#1242](https://github.com/lamngockhuong/termote/issues/1242)) ([e1c58db](https://github.com/lamngockhuong/termote/commit/e1c58dbfd4e6463f72c348141ed1b00a4eaebd94))
+* **pwa:** show the images of a queued message, and no guessed number ([#1244](https://github.com/lamngockhuong/termote/issues/1244)) ([90dc4f0](https://github.com/lamngockhuong/termote/commit/90dc4f019a72215af4289e90eb2e3475e6629a8e))
+* **server:** read the AskUserQuestion dialogs of Claude Code 2.1.339 ([#1237](https://github.com/lamngockhuong/termote/issues/1237)) ([f4a7caf](https://github.com/lamngockhuong/termote/commit/f4a7cafe396609e0723b1162512fcdc0a990751a))
+
 ## [2.43.0](https://github.com/lamngockhuong/termote/compare/v2.42.0...v2.43.0) (2026-12-07)
 
 
