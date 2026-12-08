@@ -3,11 +3,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { TranscriptEntry } from '../hooks/use-mux-api'
 import {
   addOutgoing,
+  leftQueue,
   matchOutgoing,
   OUTGOING_EXPIRE_MS,
   type Outgoing,
   removeOutgoing,
   resetOutgoing,
+  seeOutgoing,
   settleOutgoing,
   useOutgoing,
 } from './chat-outgoing'
@@ -105,6 +107,30 @@ describe('the store', () => {
     })
     expect(result.current).toHaveLength(1)
     act(() => vi.advanceTimersByTime(OUTGOING_EXPIRE_MS))
+    expect(result.current).toEqual([])
+  })
+
+  it('keeps a message seen in the queue until it leaves it', () => {
+    vi.useFakeTimers()
+    const { result } = renderHook(() => useOutgoing('%1'))
+    let key = 0
+    act(() => {
+      key = addOutgoing('%1', 'hi', '')
+      settleOutgoing(key, 'queued')
+      seeOutgoing(key)
+    })
+    const seen = result.current
+    expect(seen).toEqual([expect.objectContaining({ key, seen: true })])
+    // Seen again: nothing changes
+    act(() => seeOutgoing(key))
+    expect(result.current).toBe(seen)
+    act(() => vi.advanceTimersByTime(OUTGOING_EXPIRE_MS * 2))
+    expect(result.current).toHaveLength(1)
+    // Left the queue: dropped after a while, the time counted once
+    act(() => leftQueue(key))
+    act(() => vi.advanceTimersByTime(OUTGOING_EXPIRE_MS / 2))
+    act(() => leftQueue(key))
+    act(() => vi.advanceTimersByTime(OUTGOING_EXPIRE_MS / 2))
     expect(result.current).toEqual([])
   })
 })

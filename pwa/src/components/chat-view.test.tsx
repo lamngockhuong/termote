@@ -6,7 +6,7 @@ import {
   screen,
   within,
 } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ViewProps } from '../app-views'
 import { ThemeProvider } from '../contexts/theme-context'
 import type { TranscriptState } from '../hooks/use-agent-transcript'
@@ -21,6 +21,7 @@ import type { StartRecord } from '../hooks/use-start-agent'
 import type { MessageKey } from '../i18n/messages/en'
 import {
   addOutgoing,
+  OUTGOING_EXPIRE_MS,
   resetOutgoing,
   settleOutgoing,
   useOutgoing,
@@ -1523,6 +1524,9 @@ describe('ChatView agent state', () => {
 })
 
 describe('ChatView: a message just sent', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
   const said = (id: string, text: string): TranscriptEntry => ({
     id,
     role: 'user',
@@ -1568,36 +1572,72 @@ describe('ChatView: a message just sent', () => {
         { n: 2, thumb: null },
       ])
     })
-    const first = screen.getByRole('img', { name: 'Image #1' })
+    // No number: the agent gives it its own
+    const [first, second] = screen.getAllByRole('img', { name: 'Image' })
     expect(first.querySelector('img')).toHaveAttribute(
       'src',
       'data:image/png;base64,AA==',
     )
-    const second = screen.getByRole('img', { name: 'Image #2' })
     expect(second.querySelector('img')).toBeNull()
+    expect(screen.queryByText('#1')).toBeNull()
     const bubble = first.closest('[data-role]') as HTMLElement
     expect(bubble).toHaveAttribute('data-role', 'outgoing')
     expect(bubble.querySelectorAll('p.whitespace-pre-wrap')).toHaveLength(0)
   })
 
-  it('finds one with images in the queue by its text, the tokens apart', () => {
+  it('finds one with images in the queue by its text, its image kept there', () => {
+    vi.useFakeTimers()
     set({ entries: [entry(0)], status: 'working' })
     const { rerender } = render(<ChatView {...props} />)
     act(() => {
       settleOutgoing(
-        addOutgoing('0', 'see this', 'e0', [{ n: 1, thumb: null }]),
+        addOutgoing('0', 'see this', 'e0', [
+          { n: 1, thumb: 'data:image/png;base64,AA==', at: 0 },
+        ]),
         'queued',
       )
     })
-    const list = screen.getByRole('list', { name: 'Queued' })
-    expect(within(list).getByText('[Image #1] see this')).toBeInTheDocument()
-    promptStore.queued = ['[Image #1] see this']
+    const queue = () => screen.getByRole('list', { name: 'Queued' })
+    const preview = () =>
+      within(queue()).getByRole('img', { name: 'Image' }).querySelector('img')
+    expect(within(queue()).getByText('see this')).toBeInTheDocument()
+    expect(preview()).toHaveAttribute('src', 'data:image/png;base64,AA==')
+    // The screen shows it with Claude Code's own number: still the preview
+    promptStore.queued = ['[Image #3] see this']
     rerender(<ChatView {...props} />)
-    expect(screen.getAllByText('[Image #1] see this')).toHaveLength(1)
+    expect(screen.getAllByText('see this')).toHaveLength(1)
+    expect(preview()).toHaveAttribute('src', 'data:image/png;base64,AA==')
+    expect(screen.queryByText(/\[Image #3\]/)).toBeNull()
+    const kept = renderHook(() => useOutgoing('0'))
+    expect(kept.result.current).toEqual([
+      expect.objectContaining({ text: 'see this', seen: true }),
+    ])
+    // Long in the queue: kept past the time a message is dropped after
+    act(() => vi.advanceTimersByTime(OUTGOING_EXPIRE_MS * 2))
+    expect(preview()).toHaveAttribute('src', 'data:image/png;base64,AA==')
+    // The transcript has it: drawn there, gone from the queue
+    promptStore.queued = []
+    set({
+      entries: [entry(0), said('u1', '[Image #3] see this')],
+      status: 'working',
+    })
+    rerender(<ChatView {...props} />)
+    expect(screen.queryByRole('list', { name: 'Queued' })).toBeNull()
     expect(renderHook(() => useOutgoing('0')).result.current).toEqual([])
   })
 
-  it('shows one the agent queued in the queue, until its screen does', () => {
+  it('shows a message of the queue from elsewhere with its tokens as image chips', () => {
+    set({ entries: [entry(0)], status: 'working' })
+    promptStore.queued = ['look [Image #2] here']
+    render(<ChatView {...props} />)
+    const queue = screen.getByRole('list', { name: 'Queued' })
+    expect(within(queue).getByText('look')).toBeInTheDocument()
+    expect(within(queue).getByText('[image #2]')).toBeInTheDocument()
+    expect(within(queue).getByText('here')).toBeInTheDocument()
+  })
+
+  it('shows one the agent queued in the queue, then as the screen shows it', () => {
+    vi.useFakeTimers()
     set({ entries: [entry(0)], status: 'working' })
     const { rerender } = render(<ChatView {...props} />)
     act(() => {
@@ -1608,7 +1648,15 @@ describe('ChatView: a message just sent', () => {
     promptStore.queued = ['next step']
     rerender(<ChatView {...props} />)
     expect(screen.getAllByText('next step')).toHaveLength(1)
+    // Gone from the queue without the transcript having it (taken out):
+    // not shown again, dropped after a while
+    promptStore.queued = []
+    rerender(<ChatView {...props} />)
+    expect(screen.queryByText('next step')).toBeNull()
     const left = renderHook(() => useOutgoing('0'))
+    expect(left.result.current).toHaveLength(1)
+    act(() => vi.advanceTimersByTime(OUTGOING_EXPIRE_MS))
+    left.rerender()
     expect(left.result.current).toEqual([])
   })
 })

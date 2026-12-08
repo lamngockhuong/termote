@@ -77,14 +77,15 @@ export function sentRuns(o: Outgoing): SentRun[] {
 }
 
 // An image sent, from the composer's preview, in the box the transcript's
-// image takes (ChatImageThumb), so nothing moves when it does
-function SentImage({ image }: { image: OutgoingImage }) {
+// image takes (ChatImageThumb), so nothing moves when it does. Without a
+// number: the agent numbers it (Claude Code counts across the session), and
+// the transcript's image shows that one.
+export function SentImage({ image }: { image: OutgoingImage }) {
   const { t } = useT()
-  const label = t('chat.image.numbered', { n: String(image.n) })
   return (
     <span
       role="img"
-      aria-label={label}
+      aria-label={t('chat.image.title')}
       className="relative flex h-52 max-w-full shrink-0 items-center justify-center overflow-hidden rounded-control border border-border bg-surface-raised"
     >
       {image.thumb ? (
@@ -98,12 +99,6 @@ function SentImage({ image }: { image: OutgoingImage }) {
           <ImageIcon size={24} aria-hidden="true" />
         </span>
       )}
-      <span
-        aria-hidden="true"
-        className="absolute top-1 left-1 rounded bg-black/60 px-1.5 text-white text-xs leading-5"
-      >
-        #{image.n}
-      </span>
     </span>
   )
 }

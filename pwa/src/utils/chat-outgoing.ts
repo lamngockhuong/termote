@@ -29,6 +29,9 @@ export interface Outgoing {
   after: string
   state: OutgoingState
   images: OutgoingImage[]
+  // Queued, and the agent's screen showed it in its queue: drawn there with
+  // its images until the transcript has it
+  seen?: boolean
 }
 
 // A sent message the transcript has not shown by then is dropped: the
@@ -59,6 +62,7 @@ function change(key: number, fn: (o: Outgoing) => Outgoing | null) {
     const i = list.findIndex((o) => o.key === key)
     if (i === -1) continue
     const next = fn(list[i])
+    if (next === list[i]) return
     const rest = next
       ? list.map((o, j) => (j === i ? next : o))
       : list.filter((_, j) => j !== i)
@@ -92,6 +96,25 @@ export function addOutgoing(
 export function settleOutgoing(key: number, state: 'sent' | 'queued') {
   change(key, (o) => ({ ...o, state }))
   clearTimeout(timers.get(key))
+  timers.set(
+    key,
+    setTimeout(() => removeOutgoing(key), OUTGOING_EXPIRE_MS),
+  )
+}
+
+// The agent's screen shows the queued message in its queue: kept, without
+// the time it would be dropped after, for as long as the screen shows it.
+export function seeOutgoing(key: number) {
+  clearTimeout(timers.get(key))
+  timers.delete(key)
+  change(key, (o) => (o.seen ? o : { ...o, seen: true }))
+}
+
+// A message seen in the queue is gone from it: the agent took it (the
+// transcript has it soon) or the user took it out. Dropped after
+// OUTGOING_EXPIRE_MS if still here.
+export function leftQueue(key: number) {
+  if (timers.has(key)) return
   timers.set(
     key,
     setTimeout(() => removeOutgoing(key), OUTGOING_EXPIRE_MS),
