@@ -210,6 +210,20 @@ describe('SettingsModal', () => {
     )
   })
 
+  it('puts a hidden icon before every group name in the list', () => {
+    renderModal()
+    const buttons = document.querySelectorAll('[data-group-button]')
+    expect(buttons.length).toBeGreaterThan(1)
+    for (const b of buttons) {
+      const icon = b.querySelector('svg')
+      expect(icon).toHaveAttribute('aria-hidden', 'true')
+      expect(b.firstElementChild).toBe(icon)
+    }
+    expect(
+      screen.getByRole('button', { name: 'Appearance' }),
+    ).toBeInTheDocument()
+  })
+
   it('calls showModal on open', () => {
     renderModal()
     expect(HTMLDialogElement.prototype.showModal).toHaveBeenCalled()
@@ -1877,6 +1891,16 @@ describe('SettingsModal on a phone', () => {
     })
     return { ...view, onClose, props }
   }
+
+  it('puts a hidden icon before every group in the list', () => {
+    renderPhone()
+    const buttons = document.querySelectorAll('[data-group-button]')
+    expect(buttons.length).toBeGreaterThan(1)
+    for (const b of buttons) {
+      expect(b.firstElementChild?.tagName.toLowerCase()).toBe('svg')
+      expect(b.firstElementChild).toHaveAttribute('aria-hidden', 'true')
+    }
+  })
 
   const list = () =>
     screen.queryByRole('navigation', { name: 'Settings groups' })
