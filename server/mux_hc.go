@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log"
 	"os"
+	"path/filepath"
 	"sync"
 	"time"
 )
@@ -109,6 +110,17 @@ func newHcMux(ctx context.Context, bin string, env []string) *hcMux {
 }
 
 func (m *hcMux) Name() string { return "hc" }
+
+// selfEndpoint is the cleaned endpoint of the live connection's
+// post-connect probe, "" when there is none or it is not absolute. The CLI
+// compares HC_TERMINAL_SOCKET with it (selfPaneIn).
+func (m *hcMux) selfEndpoint() string {
+	ep := m.client.liveEndpoint()
+	if ep == "" || !filepath.IsAbs(ep) {
+		return ""
+	}
+	return filepath.Clean(ep)
+}
 
 // setLive records which connection the state follows.
 func (m *hcMux) setLive(c *hcConn) {

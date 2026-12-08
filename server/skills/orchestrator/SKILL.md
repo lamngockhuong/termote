@@ -125,7 +125,7 @@ workspace>", never the prompt, because the user's view-only devices see titles).
   again. It skips a job with no agent, and one whose lost agent it reported before (exit 5 once:
   give the job another pane or set its state); exit 6 only when no job of yours has an agent that
   can end a turn, or you made none. Never run it beside another `wait` on the same jobs. Without
-  `self` (herdr-core, psmux, Windows) it is refused: then name the jobs with `--job`, putting the
+  `self` (psmux, Windows) it is refused: then name the jobs with `--job`, putting the
   list together from the last `next:` line and the jobs you started or sent work to since; that
   is the fallback, never the first choice.
 - Otherwise wait with `wait --job <id>...` rather than marks when you follow jobs: it reports a turn you
@@ -195,7 +195,7 @@ workspace>", never the prompt, because the user's view-only devices see titles).
 - `jobs --mine` lists the jobs made or started from your pane (a job from the PWA you took up with
   `start --job` too, until a start from another pane, or from one Termote cannot tell, takes it over;
   then `job finish` and `ask add --job` are no longer yours); it needs Termote to know your pane (not on
-  herdr-core, psmux or Windows), and says so instead of an empty list.
+  psmux or Windows), and says so instead of an empty list.
 
 ## Questions for the user
 

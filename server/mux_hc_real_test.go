@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"syscall"
@@ -858,4 +859,43 @@ func TestHcRealWorktreeRoundTrip(t *testing.T) {
 		t.Helper()
 		waitHc(t, what, cond)
 	})
+}
+
+// A command in a pane tells it as its own: HC_TERMINAL_ID and
+// HC_TERMINAL_SOCKET, as hc sets them in the terminal, match the snapshot
+// and the endpoint the server reports over the local socket. The same id
+// with another core's socket is not this pane.
+func TestHcRealSelfPane(t *testing.T) {
+	c := newHcRealCore(t)
+	m := c.mux()
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	g := newHcRealGroup(t, c, m)
+	pane := g.Tabs[0].Panes[0].ID
+	out := filepath.Join(c.dir, "self.txt")
+	if err := m.SendKeys(ctx, pane, `printf '%s\n%s\n' "$HC_TERMINAL_ID" "$HC_TERMINAL_SOCKET" > `+out+".tmp && mv "+out+".tmp "+out+"\r"); err != nil {
+		t.Fatalf("SendKeys: %v", err)
+	}
+	var vars []string
+	waitHc(t, "the pane's HC_TERMINAL_* variables", func() bool {
+		b, err := os.ReadFile(out)
+		vars = strings.Split(strings.TrimRight(string(b), "\n"), "\n")
+		return err == nil && len(vars) == 2
+	})
+	id, sock := vars[0], vars[1]
+	snap := hcRealSnapshot(t, m)
+	snap.Backend = m.Name()
+	snap.HcEndpoint = m.selfEndpoint()
+	if id != pane || sock == "" || snap.HcEndpoint == "" {
+		t.Fatalf("HC_TERMINAL_ID %q (pane %s), HC_TERMINAL_SOCKET %q, hcEndpoint %q", id, pane, sock, snap.HcEndpoint)
+	}
+	cli := newTestCLI(t, runtime.GOOS)
+	cli.env["HC_TERMINAL_ID"], cli.env["HC_TERMINAL_SOCKET"] = id, sock
+	if got := cli.selfPaneIn(snap); got != pane {
+		t.Fatalf("self = %q, want %s (HC_TERMINAL_SOCKET %q, hcEndpoint %q)", got, pane, sock, snap.HcEndpoint)
+	}
+	cli.env["HC_TERMINAL_SOCKET"] = filepath.Join(t.TempDir(), filepath.Base(sock))
+	if got := cli.selfPaneIn(snap); got != "" {
+		t.Fatalf("another core's socket: self = %q, want none", got)
+	}
 }

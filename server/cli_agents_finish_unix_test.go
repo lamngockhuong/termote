@@ -131,7 +131,8 @@ func TestAgentsJobFinishRefusedHere(t *testing.T) {
 		}
 		*j = saved
 	}
-	// Where Termote cannot tell its pane (psmux, herdr-core).
+	// Where Termote cannot tell its pane (psmux, herdr-core without a
+	// matching HC_TERMINAL_ID and HC_TERMINAL_SOCKET).
 	delete(tc.env, "HERDR_PANE_ID")
 	if err := finishRun(tc, "j1", "--close"); err == nil || !strings.Contains(err.Error(), "finish the job in the PWA") {
 		t.Errorf("self unknown: %v", err)

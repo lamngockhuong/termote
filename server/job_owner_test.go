@@ -88,8 +88,8 @@ func TestJobOwnersGone(t *testing.T) {
 	}
 }
 
-// A start the CLI could not tell the pane of (herdr-core, psmux) clears
-// StartedBy; with a job the CLI made, nothing owns it.
+// A start the CLI could not tell the pane of (psmux, herdr-core without a
+// match) clears StartedBy; with a job the CLI made, nothing owns it.
 func TestJobOwnersHerdrCore(t *testing.T) {
 	jt := newJobsTest(t)
 	id := jt.ownedJob("cli", "")

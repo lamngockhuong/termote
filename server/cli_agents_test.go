@@ -276,6 +276,11 @@ func TestSelfPaneID(t *testing.T) {
 	zg := zellijGroupID("main")
 	zellij := Snapshot{Backend: "zellij", Groups: []Group{{ID: zg, Name: "main", Tabs: []Tab{{ID: zg + ":t0", Panes: []Pane{{ID: zellijPaneID("main", 3), Agent: agent}}}}}}}
 	tmux := Snapshot{Backend: "tmux", Groups: []Group{{ID: "termote", Name: "termote", Tabs: []Tab{{ID: "termote:1", Key: "@4", Panes: []Pane{{ID: "%7", Agent: agent}}}}}}}
+	const hcSock = "/run/user/1000/hc/default.sock"
+	hc := Snapshot{Backend: "hc", HcEndpoint: hcSock, Groups: []Group{{ID: "s1", Tabs: []Tab{{ID: "s1:1", Panes: []Pane{{ID: "t9n", Agent: agent}, {ID: "t9o"}}}}}}}
+	hcEnv := func(id, sock string) map[string]string {
+		return map[string]string{"HC_TERMINAL_ID": id, "HC_TERMINAL_SOCKET": sock}
+	}
 	for _, tc := range []struct {
 		name string
 		goos string
@@ -299,7 +304,18 @@ func TestSelfPaneID(t *testing.T) {
 		{"tmux, no TMUX", "linux", tmux, map[string]string{"TMUX_PANE": "%7"}, "@4\ttermote\n", ""},
 		{"tmux, a pane not in the snapshot", "linux", tmux, map[string]string{"TMUX": "/tmp/tmux-1000/default,1,0", "TMUX_PANE": "%8"}, "@4\ttermote\n", ""},
 		{"psmux", "windows", tmux, map[string]string{"TMUX": "x", "TMUX_PANE": "%7"}, "@4\ttermote\n", ""},
-		{"herdr-core", "linux", Snapshot{Backend: "hc"}, map[string]string{"HERDR_PANE_ID": "w1:p1"}, "", ""},
+		{"herdr-core, Herdr's variables", "linux", hc, map[string]string{"HERDR_PANE_ID": "w1:p1"}, "", ""},
+		{"herdr-core", "linux", hc, hcEnv("t9n", hcSock), "", "t9n"},
+		{"herdr-core, an uncleaned socket", "linux", hc, hcEnv("t9n", "/run/user/1000/hc//./default.sock"), "", "t9n"},
+		{"herdr-core, no id", "linux", hc, map[string]string{"HC_TERMINAL_SOCKET": hcSock}, "", ""},
+		{"herdr-core, no socket", "linux", hc, map[string]string{"HC_TERMINAL_ID": "t9n"}, "", ""},
+		{"herdr-core, a relative socket", "linux", hc, hcEnv("t9n", "hc/default.sock"), "", ""},
+		{"herdr-core, another core's terminal", "linux", hc, hcEnv("t9n", "/tmp/hc-other/default.sock"), "", ""},
+		{"herdr-core, a terminal not in the snapshot", "linux", hc, hcEnv("t1", hcSock), "", ""},
+		{"herdr-core, no hcEndpoint", "linux", Snapshot{Backend: "hc", Groups: hc.Groups}, hcEnv("t9n", hcSock), "", ""},
+		{"herdr-core on Windows", "windows", hc, hcEnv("t9n", hcSock), "", ""},
+		{"herdr-core variables, Herdr server", "linux", herdr, hcEnv("w1:p1", hcSock), "", ""},
+		{"herdr-core variables, tmux server", "linux", Snapshot{Backend: "tmux", HcEndpoint: hcSock, Groups: tmux.Groups}, hcEnv("%7", hcSock), "", ""},
 	} {
 		c := newTestCLI(t, tc.goos)
 		maps.Copy(c.env, tc.env)
