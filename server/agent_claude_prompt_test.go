@@ -258,6 +258,25 @@ func TestReadClaudeScreenDialogs(t *testing.T) {
 			"The review has two points; the first one is open. After a 409 the form reloads, the reload answers 403 and the page shows \"no access\", then it leaves for the",
 			"1. Read the account first (Recommended) | 2. Ask the reviewer first | 3. Keep the redirect | 5. Chat about this", "start page. Which way should the save recover?"},
 		{"collie-claude--wizard-multiselect-q1", "multiselect", "Which toppings would you like on your pizza?", "1. Pepperoni | 2. Mushrooms | 3. Bell peppers | 4. Extra cheese | 6. Chat about this", ""},
+		// 2.1.339: "Ask" then the tabs, the tab open in reverse video; one
+		// question is headed "Ask · <header>". "Chat about this" is gone and
+		// the free-text option reads "Type something else".
+		{"2.1.339-ask-wizard", "select", "Which size do you want?", "1. Small | 2. Large", ""},
+		{"2.1.339-ask-wizard-back", "select", "Which size do you want?", "1. Small | 2. Large ✔", ""},
+		{"2.1.339-ask-wizard-multi-tab", "multiselect", "Which toppings?", "1. Cheese | 2. Ham", ""},
+		{"2.1.339-ask-wizard-multi-toggled", "multiselect", "Which toppings?", "1. Cheese | 2. Ham", ""},
+		// The Submit tab now has a footer.
+		{"2.1.339-ask-wizard-submit", "select", "", "1. Submit answers | 2. Cancel", "Toppings:  Cheese"},
+		{"2.1.339-ask-single", "select", "Color", "1. Red | 2. Blue", "Which color?"},
+		// A single multiSelect question: digits toggle, "next" goes through
+		// its own Submit row, the pointer on it or not.
+		{"2.1.339-ask-multi-single", "multiselect", "Pets", "1. Cat | 2. Dog", "Which pets?"},
+		{"2.1.339-ask-multi-single-toggled", "multiselect", "Pets", "1. Cat | 2. Dog", "Which pets?"},
+		{"2.1.339-ask-multi-single-submit-row", "multiselect", "Pets", "1. Cat | 2. Dog", "Which pets?"},
+		// Read by herdr-core: a question long enough to wrap, its rows
+		// behind a faint "│".
+		{"2.1.339-hc-ask-wizard-quoted", "select", "`machine update` mặc định nên đưa machine lên version nào? Nếu machine lên bản mới hơn máy local và API thay đổi, máy local sẽ không kết nối tới machine đó được cho đến khi local cũng được",
+			"1. Bản mới nhất (Recommended) | 2. Bằng bản local", "update."},
 		// The folder trust dialog: unnumbered options, picked with the arrows.
 		{"2.1.286-trust-unnumbered", "trust", "Accessing workspace:", "1. No, exit | 2. Yes, I trust this folder", "Quick safety check"},
 		{"2.1.332-trust-folder", "trust", "Accessing workspace:", "1. No, exit | 2. Yes, I trust this folder", "/home/user/demo"},
@@ -300,8 +319,15 @@ func TestReadClaudeScreenDialogs(t *testing.T) {
 		"2.1.286-ask-wizard-mixed":             "[☐]Size ☐Extras ☐Drink ☐Submit",
 		"2.1.286-ask-wizard-after-multi":       "☐Size ☒Extras [☐]Drink ☐Submit",
 		// Leaving a multiSelect tab with nothing ticked does not answer it.
-		"2.1.286-ask-wizard-skip-multi": "☐Size ☐Extras [☐]Drink ☐Submit",
-		"2.1.286-ask-single":            "",
+		"2.1.286-ask-wizard-skip-multi":    "☐Size ☐Extras [☐]Drink ☐Submit",
+		"2.1.286-ask-single":               "",
+		"2.1.339-ask-wizard":               "[☐]Size ☐Toppings ☐Submit",
+		"2.1.339-ask-wizard-multi-tab":     "☒Size [☐]Toppings ☐Submit",
+		"2.1.339-ask-wizard-multi-toggled": "☒Size [☒]Toppings ☐Submit",
+		"2.1.339-ask-wizard-submit":        "☒Size ☒Toppings [☐]Submit",
+		"2.1.339-ask-wizard-back":          "[☒]Size ☒Toppings ☐Submit",
+		"2.1.339-hc-ask-wizard-quoted":     "[☐]Version ☐Vị trí UI ☐Submit",
+		"2.1.339-ask-single":               "",
 	} {
 		if got := steps(readScreen(t, name).prompt); got != want {
 			t.Errorf("%s steps = %q, want %q", name, got, want)
@@ -999,6 +1025,20 @@ func TestFreeTextOption(t *testing.T) {
 		{"2.1.286-ask-preview", "select", "1. Stacked | 2. Row", 0, freeField{}, 1},
 		{"2.1.286-permission-bash", "permission", "1. Yes | 2. Yes, and always allow access to /tmp/lab | 3. No", 0, freeField{}, 1},
 		{"2.1.286-ask-wizard-submit", "select", "1. Submit answers | 2. Cancel", 0, freeField{}, 1},
+		// 2.1.339: "Type something else", and a vim footer of another order.
+		{"2.1.339-ask-single", "select", "1. Red | 2. Blue", 3, freeField{3, "Type something else", true, false}, 1},
+		{"2.1.339-ask-wizard", "select", "1. Small | 2. Large", 3, freeField{3, "Type something else", true, false}, 1},
+		{"2.1.339-ask-wizard-multi-tab", "multiselect", "1. Cheese | 2. Ham", 3, freeField{3, "Type something else", true, false}, 1},
+		{"2.1.339-ask-wizard-free-pointer", "unsupported", "", 0, freeField{3, "Type something else", true, false}, 3},
+		{"2.1.339-ask-wizard-free-typed", "unsupported", "", 0, freeField{3, "big", false, false}, 3},
+		// Typed text left behind, the pointer back on 1: its digit would move into the text.
+		{"2.1.339-ask-wizard-back-top", "select", "1. Small | 2. Large", 0, freeField{3, "big", false, false}, 1},
+		{"2.1.339-ask-wizard-submit", "select", "1. Submit answers | 2. Cancel", 0, freeField{}, 1},
+		{"2.1.339-ask-multi-single", "multiselect", "1. Cat | 2. Dog", 3, freeField{3, "Type something else", true, false}, 1},
+		// Its vim footer on the free-text option has no "Enter to submit".
+		{"2.1.339-ask-multi-single-free-pointer", "unsupported", "", 0, freeField{3, "Type something else", true, false}, 3},
+		// The pointer on the Submit row, below the free-text option: not typed into.
+		{"2.1.339-ask-multi-single-submit-row", "multiselect", "1. Cat | 2. Dog", 0, freeField{3, "Type something else", true, false}, 0},
 	}
 	for _, tt := range tests {
 		t.Run(tt.screen, func(t *testing.T) {
@@ -1009,7 +1049,7 @@ func TestFreeTextOption(t *testing.T) {
 			got := 0
 			if p.FreeText != nil {
 				got = p.FreeText.Index
-				if label := p.FreeText.Label; label != "Type something." && label != "Type something" {
+				if label := p.FreeText.Label; !freeTextPlaceholders[label] {
 					t.Errorf("label = %q", label)
 				}
 			}
@@ -1292,5 +1332,28 @@ func TestReadClaudeScreenCommandPopup(t *testing.T) {
 				t.Errorf("input=%q draft=%q, want none", sc.input, sc.draft)
 			}
 		})
+	}
+}
+
+// A single multiSelect question (2.1.339) is sent from its Submit row: known
+// only with that row on screen, and which row the pointer is on.
+func TestSingleMultiSelectSubmitRow(t *testing.T) {
+	for name, on := range map[string]bool{
+		"2.1.339-ask-multi-single":            false,
+		"2.1.339-ask-multi-single-toggled":    false,
+		"2.1.339-ask-multi-single-submit-row": true,
+	} {
+		p := readScreen(t, name).prompt
+		if p == nil || !p.submitRow || p.onSubmitRow != on || len(p.Steps) != 0 {
+			t.Errorf("%s = %+v", name, p)
+		}
+	}
+	if p := readScreen(t, "2.1.339-ask-wizard-multi-tab").prompt; p == nil || p.submitRow {
+		t.Errorf("a multiSelect tab moves on with Right alone: %+v", p)
+	}
+	// Without its Submit row (a pane too short to show it) it is left to the terminal.
+	cut := strings.Replace(fixtureText(t, "2.1.339-ask-multi-single"), "Submit", "", 1)
+	if p := readClaudeScreen(cut).prompt; p == nil || p.Kind != "unsupported" {
+		t.Errorf("no Submit row = %+v", p)
 	}
 }

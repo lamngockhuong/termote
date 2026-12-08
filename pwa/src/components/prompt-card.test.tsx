@@ -502,6 +502,22 @@ describe('PromptCard with several questions', () => {
     expect(mockAnswer).toHaveBeenLastCalledWith('%3', 'id3', 'next')
   })
 
+  it('one multiSelect question without tabs is sent with Send', async () => {
+    renderCard({
+      promptId: 'id4',
+      kind: 'multiselect',
+      title: 'Pets',
+      body: 'Which pets?',
+      options: [
+        { index: 1, label: 'Cat' },
+        { index: 2, label: 'Dog', checked: true },
+      ],
+    })
+    expect(screen.queryByRole('button', { name: 'Next' })).toBeNull()
+    await click('Send')
+    expect(mockAnswer).toHaveBeenLastCalledWith('%3', 'id4', 'next')
+  })
+
   it('a toggle keeps the focus once sent', async () => {
     renderCard({
       promptId: 'id3',

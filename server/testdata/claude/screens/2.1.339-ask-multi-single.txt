@@ -1,0 +1,22 @@
+[38;5;246m  ⎿  · Which size do you want? (Small / Large)[39m
+     [38;5;246m· Which toppings? (Cheese / Ham)[39m
+
+[38;5;246m[48;5;237m❯ [38;5;231mbigCall AskUserQuestion once with ONE question: header "Color", question "Which color?", options Red/Blue. Nothing else.[39m
+
+[38;5;246m[49m●[39m Declined to answer Claude's questions:
+[38;5;246m  ⎿  · Which color? (Red / Blue)[39m
+
+[38;5;246m[48;5;237m❯ [38;5;231mCall AskUserQuestion once with ONE question, multiSelect true: header "Pets", question "Which pets?", options Cat/Dog. Nothing else.[39m
+[49m
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  [1mAsk[0m[38;5;246m[49m · [39mPets
+
+  Which pets?
+  [38;5;153m❯[39m [38;5;246m1.[39m [ ] [38;5;153mCat[39m
+           [38;5;246mCat[39m
+    [38;5;246m2.[39m [ ] Dog
+           [38;5;246mDog[39m
+    [38;5;246m3. [39m[ ] [38;5;246mType something else[39m
+       [1mSubmit[0m[39m[49m
+
+  [38;5;246m↑/↓ to navigate · Space to toggle · Esc to cancel[39m

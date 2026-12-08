@@ -1042,6 +1042,15 @@ narrow pane, or one whose open tab is not known, is `unsupported`. Escape on the
 declines the questions, as `2. Cancel` does. The Submit tab ("Review your answers", `1. Submit answers` / `2. Cancel`) is
 drawn without a footer: it is recognised only when the tab row sits right under the dialog's
 top rule with Submit open, no other rule follows, and its options are the last rows.
+Claude Code 2.1.339 draws these dialogs another way, read as well: the first row is `Ask` and the
+tabs two spaces or more apart (`Ask  Size ✔   Drink   Submit`, an answered tab ending in `✔`,
+the open one in reverse video), read whole only when Submit is last; one question is headed
+`Ask · <header>`, which becomes the title; the free-text option reads `Type something else`;
+there is no "Chat about this"; the Submit tab has a footer; and a single multiSelect question has
+no tab row but a Submit row under its options. That question is a `multiselect` only with that row
+on screen: a digit toggles an option, and `"next"` sends Right, waits until the screen shows the
+pointer on the Submit row of the same question, then sends Enter (Enter alone when the pointer is
+already there; no Enter when Right did not get there). The PWA labels that button **Send**.
 Every client polling one dialog gets the same single-use `promptId`. `answer` consumes it,
 checks the session, the agent's status (on tmux the session file must say a dialog is open)
 and the dialog's signature on screen, then sends the option's digit, Escape for `"cancel"`, or

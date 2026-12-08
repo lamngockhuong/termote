@@ -245,6 +245,11 @@ type AgentPrompt struct {
 	// on their digit and only moves to others).
 	arrowSelect bool
 	pointer     int // the option the ❯ is on, 0 when none
+	// submitRow: a single multiSelect question (2.1.339), sent from the
+	// Submit row under its options: Right moves the pointer there, Enter
+	// sends the ticks. onSubmitRow: the pointer is on that row.
+	submitRow   bool
+	onSubmitRow bool
 	free        freeField
 	// opencodeID: the OpenCode permission or form the card answers, and
 	// which of the two it is.
@@ -585,7 +590,7 @@ var (
 // findDialog recognises a dialog whose footer is the last row. A footer
 // without "Esc to cancel" is not a dialog this code knows, except the one
 // vim mode draws on the free-text option (vimFooterRe) and the Submit tab of
-// AskUserQuestion, which Claude Code draws without a footer.
+// AskUserQuestion, which Claude Code (before 2.1.339) draws without a footer.
 func findDialog(lines []screenLine) agentScreen {
 	n := len(lines)
 	if n == 0 {
@@ -731,8 +736,10 @@ func findCutDialog(lines []screenLine, footer int) agentScreen {
 // vimFooterRe: the mode Claude Code's vim editor mode puts first in the
 // footer while the pointer is on the free-text option, where Esc leaves
 // insert mode instead of cancelling, so the footer has no "Esc to cancel":
-// "-- INSERT -- · Enter to select · ↑/↓ to navigate · ctrl+g to edit in Vim".
-var vimFooterRe = regexp.MustCompile(`^-- [A-Z]+ -- · Enter to select\b`)
+// "-- INSERT -- · Enter to select · ↑/↓ to navigate · ctrl+g to edit in Vim",
+// from 2.1.339 "-- INSERT -- · ↑/↓ to navigate · Enter to submit · ctrl+g to
+// edit in Vim", on a multiSelect question without "Enter to submit".
+var vimFooterRe = regexp.MustCompile(`^-- [A-Z]+ -- · (?:Enter to select|↑/↓ to navigate)\b`)
 
 // dialogFooterEnds are the hints a dialog footer ends with.
 var dialogFooterEnds = []string{"Esc to cancel", "ctrl+g to edit in Vim"}
@@ -807,7 +814,7 @@ func dialogSig(rows []screenLine) string {
 	for _, l := range rows {
 		h.Write([]byte(strings.TrimRight(strings.ReplaceAll(l.text, "❯", " "), " ")))
 		h.Write([]byte{'\n'})
-		if isQuestionTabs(strings.TrimSpace(l.text)) {
+		if t := strings.TrimSpace(l.text); isQuestionTabs(t) || isAskTabs(t) {
 			h.Write([]byte(l.hl))
 			h.Write([]byte{'\n'})
 		}
@@ -887,6 +894,19 @@ func parseDialog(region []screenLine, preview bool) *AgentPrompt {
 	// option; rows of the preview alone, and the "Notes" row, are not.
 	ruled := false // a rule came after the options
 	boxed := false // an option row with a preview beside it
+	// From 2.1.339 the dialog's first row is "Ask" and the tabs
+	// ("Ask  Size ✔   Drink   Submit"), or "Ask · Size" for one question.
+	askRow, askOne := -1, false
+	for i, l := range region {
+		if t := strings.TrimSpace(l.text); t != "" {
+			if isAskTabs(t) {
+				askRow, wizard = i, true
+			} else if strings.HasPrefix(t, askOnePrefix) {
+				askRow, askOne = i, true
+			}
+			break
+		}
+	}
 	for i, l := range region {
 		t := strings.TrimSpace(l.text)
 		if previewSplitRe.MatchString(t) && optionRowRe.MatchString(t) {
@@ -894,6 +914,9 @@ func parseDialog(region []screenLine, preview bool) *AgentPrompt {
 		}
 		if preview {
 			t = beforePreview(t)
+		}
+		if i == askRow && wizard {
+			steps = askSteps(l)
 		}
 		if isQuestionTabs(t) {
 			wizard = true
@@ -935,13 +958,16 @@ func parseDialog(region []screenLine, preview bool) *AgentPrompt {
 		headEnd = first
 	}
 	var head []string
-	for _, l := range region[:headEnd] {
+	for i, l := range region[:headEnd] {
 		t := strings.TrimSpace(l.text)
 		// The tab row of AskUserQuestion is navigation, not the question:
 		// the card's title is the question under it.
-		if t != "" && !isDashedRule(t) && !isQuestionTabs(t) {
-			if wizard {
+		if t != "" && !isDashedRule(t) && !isQuestionTabs(t) && !(i == askRow && wizard) {
+			if wizard || askOne {
 				t = withoutQuoteBar(l, t)
+			}
+			if i == askRow {
+				t = strings.TrimSpace(strings.TrimPrefix(t, askOnePrefix))
 			}
 			head = append(head, t)
 		}
@@ -954,14 +980,14 @@ func parseDialog(region []screenLine, preview bool) *AgentPrompt {
 		p.Title = strings.TrimSpace(strings.TrimPrefix(head[0], "☐"))
 		p.Body = strings.Join(head[1:], "\n")
 	}
-	question := wizard || (len(head) > 0 && strings.HasPrefix(head[0], "☐"))
+	question := wizard || askOne || (len(head) > 0 && strings.HasPrefix(head[0], "☐"))
 	for _, o := range opts {
 		if o.pointer {
 			p.pointer = o.Index
 		}
 	}
 	// multiSelect: every option but "Chat about this" has a box.
-	multi, ticks := false, 0
+	multi, ticks, endRow := false, 0, false
 	for _, o := range opts {
 		if _, ok := cutCheckbox(o.Label); ok {
 			ticks++
@@ -985,6 +1011,8 @@ func parseDialog(region []screenLine, preview bool) *AgentPrompt {
 			// A multiSelect question draws its "Next" (or, alone, "Submit")
 			// row under that option.
 			if multi && len(o.rows) > 0 && isMultiEndRow(o.rows[len(o.rows)-1]) {
+				endRow = true
+				p.onSubmitRow = strings.HasPrefix(o.rows[len(o.rows)-1], "❯")
 				o.rows = o.rows[:len(o.rows)-1]
 				o.Detail = strings.Join(o.rows, " ")
 			}
@@ -994,7 +1022,7 @@ func parseDialog(region []screenLine, preview bool) *AgentPrompt {
 			}
 			// The placeholder is drawn faint under the pointer, so text typed
 			// to read the same is not taken for it.
-			empty := (label == "Type something." || label == "Type something") && (!o.pointer || o.faint)
+			empty := freeTextPlaceholders[label] && (!o.pointer || o.faint)
 			p.free = freeField{index: o.Index, value: strings.Join(append([]string{label}, o.rows...), " "), empty: empty, checked: checked}
 		}
 		if free >= 0 && opts[free].pointer {
@@ -1008,9 +1036,11 @@ func parseDialog(region []screenLine, preview bool) *AgentPrompt {
 	}
 	// A wizard is answered one tab at a time, so the whole tab row must be
 	// read and the tab open known: a digit answers that tab only, or on a
-	// multiSelect tab toggles one option. multiSelect only comes with a tab
-	// row (a single question has "✔ Submit" as its second tab).
-	if (wizard && !wholeTabs(steps)) || (multi && !wizard) || len(opts) == 0 {
+	// multiSelect tab toggles one option. A single multiSelect question had
+	// "✔ Submit" as its second tab; from 2.1.339 it has no tab row but a
+	// Submit row of its own (submitRow), which must be on screen.
+	p.submitRow = multi && askOne && endRow
+	if (wizard && !wholeTabs(steps)) || (multi && !wizard && !p.submitRow) || len(opts) == 0 {
 		return p
 	}
 	// Numbering must read 1, 2, ... so a numbered list in the body is not
@@ -1164,6 +1194,57 @@ func cutCheckbox(label string) (string, bool) {
 func isQuestionTabs(t string) bool {
 	return (strings.HasPrefix(t, "←") || strings.HasSuffix(t, "→")) &&
 		(strings.Contains(t, "Submit") || strings.ContainsAny(t, "☐☒"))
+}
+
+// askOnePrefix starts the first row of a dialog with one question (2.1.339):
+// "Ask · " and the question's header.
+const askOnePrefix = "Ask · "
+
+// freeTextPlaceholders: the label of a question's free-text option while
+// nothing is typed into it ("Type something else" from 2.1.339).
+var freeTextPlaceholders = map[string]bool{"Type something": true, "Type something.": true, "Type something else": true}
+
+// isAskTabs: the tab row of AskUserQuestion from 2.1.339, "Ask" then the
+// tabs, each two spaces or more from the next ("Ask  Size ✔   Drink   Submit").
+// Only the first row of a dialog is read as one.
+func isAskTabs(t string) bool {
+	return strings.HasPrefix(t, "Ask  ")
+}
+
+// askSteps reads that row: the tabs are the runs of text two spaces or more
+// apart after "Ask", an answered one ends in " ✔", and the one open is drawn
+// in reverse video. A row a narrow pane cut does not end in Submit, so it is
+// not read whole (wholeTabs).
+func askSteps(l screenLine) []PromptStep {
+	text := []rune(l.text)
+	hl := []rune(l.hl)
+	var steps []PromptStep
+	seen := false // "Ask" was passed
+	for i := 0; i < len(text); {
+		if text[i] == ' ' {
+			i++
+			continue
+		}
+		start, end := i, i
+		for end < len(text) && !(text[end] == ' ' && (end+1 >= len(text) || text[end+1] == ' ')) {
+			end++
+		}
+		i = end
+		if !seen {
+			seen = true
+			continue
+		}
+		label, answered := strings.CutSuffix(string(text[start:end]), " ✔")
+		step := PromptStep{Label: strings.TrimSpace(label), Answered: answered}
+		for k := start; k < end && k < len(hl); k++ {
+			if hl[k] != ' ' {
+				step.Current = true
+				break
+			}
+		}
+		steps = append(steps, step)
+	}
+	return steps
 }
 
 // questionSteps reads the tab row: each tab starts at its mark (☐ open, ☒
