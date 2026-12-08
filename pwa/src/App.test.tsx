@@ -1534,6 +1534,34 @@ describe('App', () => {
     }
   })
 
+  // The desktop app reports what a menu item runs; the page shows it until
+  // the app says it ended, and the end clears only that notice
+  it('shows the desktop app progress until it ended', async () => {
+    vi.stubEnv('MODE', 'desktop')
+    render(<App />)
+    const send = (detail: string) =>
+      act(() => {
+        window.dispatchEvent(
+          new CustomEvent('termote-desktop-progress', { detail }),
+        )
+      })
+    send('web-checking')
+    expect(await screen.findByText('Checking web access…')).toBeTruthy()
+    send('web-restarting')
+    expect(
+      await screen.findByText(
+        'Termote is restarting with the new web access; terminals reconnect in a moment…',
+      ),
+    ).toBeTruthy()
+    send('')
+    await waitFor(() =>
+      expect(screen.queryByText(/Termote is restarting/)).toBeNull(),
+    )
+    // An end with no notice of its own changes nothing
+    send('')
+    vi.unstubAllEnvs()
+  })
+
   it('renders desktop sidebar (not mobile)', async () => {
     render(<App />)
     await waitFor(() => {
