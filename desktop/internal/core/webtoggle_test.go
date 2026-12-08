@@ -159,7 +159,11 @@ func TestRunCommand(t *testing.T) {
 		t.Fatalf("%q %v", out, err)
 	}
 	_, err = RunCommand(ctx, []string{"sh", "-c", "echo '[ERROR] refused here' >&2; echo '[WARN] and this' >&2; exit 1"})
-	if err == nil || err.Error() != "refused here\nand this" {
+	if err == nil || err.Error() != "refused here" {
+		t.Fatalf("%v", err)
+	}
+	_, err = RunCommand(ctx, []string{"sh", "-c", "echo '[WARN] only this' >&2; exit 1"})
+	if err == nil || err.Error() != "only this" {
 		t.Fatalf("%v", err)
 	}
 	_, err = RunCommand(ctx, []string{"sh", "-c", "exit 3"})
@@ -178,5 +182,118 @@ func TestWebToggleOldServer(t *testing.T) {
 	f := &fakeCLI{running: true, web: true, old: true}
 	if err := newToggle(f).Set(context.Background(), false); !errors.Is(err, errOldServer) || len(f.starts) != 1 || !f.web {
 		t.Fatalf("old server: %v %v", err, f.starts)
+	}
+}
+
+// The dev shim colours its marks: the codes and its warning stay out of
+// the message, and an unmarked line (the CLI's refusal) stays in it.
+func TestCommandMessageColours(t *testing.T) {
+	stderr := "\x1b[1;33m[WARN]\x1b[0m Go not found; running the existing (older) Termote build\n" +
+		"--web=false turns the port off\n\x1b[0;31m[ERROR]\x1b[0m and this\n"
+	if got := commandMessage(stderr, errors.New("exit")); got != "--web=false turns the port off\nand this" {
+		t.Fatalf("%q", got)
+	}
+	if got := commandMessage("\x1b[0;32m[INFO]\x1b[0m Building\n", errors.New("exit")); got != "Building" {
+		t.Fatalf("%q", got)
+	}
+}
+
+// Web access goes off with whatever opens Termote beyond this computer,
+// and the question names each with its addresses.
+func TestWebOffChange(t *testing.T) {
+	if _, ok := WebOffChange(StartOptionsInfo{Port: 7680, Mux: "tmux"}); ok {
+		t.Fatal("nothing open, yet a change")
+	}
+	info := StartOptionsInfo{Port: 7680, Web: true, LAN: true, Mux: "tmux", Tailscale: "box.ts.net",
+		Cloudflare: "term.example.com", ProxyClientHeader: "CF-Connecting-IP"}
+	c, ok := WebOffChange(info)
+	if got := strings.Join(c.Flags(info), " "); !ok || got != "--web=false --lan=false --no-tailscale --no-cloudflare --no-proxy-client-header" {
+		t.Fatalf("%v %q", ok, got)
+	}
+	lanOnly := StartOptionsInfo{Port: 7680, Web: true, LAN: true, Mux: "tmux"}
+	if c, ok = WebOffChange(lanOnly); !ok || strings.Join(c.Flags(lanOnly), " ") != "--web=false --lan=false" {
+		t.Fatalf("lan only: %v %v", ok, c.Flags(lanOnly))
+	}
+	st := ServerStatus{URLs: ServerURLs{LAN: []string{"http://192.168.1.5:7680", "http://10.0.0.2:7680"}, Tailscale: "https://box.ts.net"}}
+	en := WebOffExposedText("en", info, st)
+	for _, want := range []string{"LAN (other devices on your network): http://192.168.1.5:7680, http://10.0.0.2:7680",
+		"Tailscale: https://box.ts.net", "Cloudflare Tunnel: term.example.com", "CF-Connecting-IP", "lose access", "(7680)"} {
+		if !strings.Contains(en, want) {
+			t.Errorf("en lacks %q:\n%s", want, en)
+		}
+	}
+	if vi := WebOffExposedText("vi", lanOnly, ServerStatus{}); !strings.Contains(vi, "• LAN (các thiết bị khác trong mạng của bạn)\n") ||
+		!strings.Contains(vi, "mất quyền truy cập") {
+		t.Errorf("vi:\n%s", vi)
+	}
+}
+
+// Turning web access off with what opens Termote: the options read once,
+// one dry run of the change, then the change; a server that does not come
+// back gets LAN and web access back; a refusal changes nothing.
+func TestWebOffWithAccessFlow(t *testing.T) {
+	ctx := context.Background()
+	plan := func(f *fakeOptionsCLI) (*StartOptions, StartPreview) {
+		t.Helper()
+		s := newTestOptions(f)
+		info, err := s.Read(ctx, optTarget)
+		if err != nil {
+			t.Fatal(err)
+		}
+		c, ok := WebOffChange(info)
+		if !ok {
+			t.Fatal("no change")
+		}
+		p, err := s.PreviewFrom(ctx, optTarget, info, c)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s, p
+	}
+	f := newFakeOptions()
+	f.saved.LAN = true
+	s, p := plan(f)
+	if got := strings.Join(f.calls, "|"); got != "restart --dry-run --json|restart --dry-run --json --web=false --lan=false" {
+		t.Fatalf("checks: %q", got)
+	}
+	done, err := s.Apply(ctx, optTarget, p, func(StartPreview) bool { return true })
+	if err != nil || !done.Applied || f.saved.Web || f.saved.LAN || f.calls[len(f.calls)-1] != "restart --web=false --lan=false" {
+		t.Fatalf("apply: %+v %v %q", done, err, f.calls)
+	}
+
+	f = newFakeOptions()
+	f.saved.LAN, f.neverUp = true, true
+	s, p = plan(f)
+	if _, err := s.Apply(ctx, optTarget, p, func(StartPreview) bool { return true }); err == nil ||
+		!strings.Contains(err.Error(), "started again as before") || !f.saved.Web || !f.saved.LAN {
+		t.Fatalf("rollback: %v %+v", err, f.saved)
+	}
+
+	f = newFakeOptions()
+	f.saved.LAN = true
+	f.refuse = "--web=false turns the port off"
+	s = newTestOptions(f)
+	info, _ := s.Read(ctx, optTarget)
+	c, _ := WebOffChange(info)
+	var r *CLIRefusal
+	if _, err := s.PreviewFrom(ctx, optTarget, info, c); !errors.As(err, &r) || !f.saved.LAN || !f.saved.Web {
+		t.Fatalf("refused: %v %+v", err, f.saved)
+	}
+}
+
+// Cloudflare or a proxy header: the question asks to stop the tunnel or
+// proxy, which nothing behind the port answers any more.
+func TestWebOffExposedTunnel(t *testing.T) {
+	lan := StartOptionsInfo{Port: 7680, LAN: true}
+	if strings.Contains(WebOffExposedText("en", lan, ServerStatus{}), "tunnel") {
+		t.Fatal("tunnel note for LAN only")
+	}
+	for _, info := range []StartOptionsInfo{{Port: 7680, Cloudflare: "t.example.com"}, {Port: 7680, ProxyClientHeader: "X-Real-IP"}} {
+		if en := WebOffExposedText("en", info, ServerStatus{}); !strings.Contains(en, "stop the tunnel or reverse proxy you run that points at port 7680") {
+			t.Errorf("en: %s", en)
+		}
+		if vi := WebOffExposedText("vi", info, ServerStatus{}); !strings.Contains(vi, "dừng tunnel hoặc reverse proxy") {
+			t.Errorf("vi: %s", vi)
+		}
 	}
 }

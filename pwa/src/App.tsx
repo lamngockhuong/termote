@@ -183,6 +183,7 @@ import {
   SETTINGS_UPDATES_HASH,
 } from './utils/deep-link'
 import { isDesktop } from './utils/desktop'
+import { onDesktopProgress } from './utils/desktop-progress'
 import {
   APP_UPDATE_CODES,
   askAppUpdate,
@@ -287,6 +288,11 @@ const getClipboardErrorMsg = (
 const NO_IDS: ReadonlySet<string> = new Set()
 
 const ACTION_TOAST_MS = 10000
+
+// A desktop menu item's progress stays until the app says it ended: a
+// change that has to be undone waits for the server twice, through CLI runs
+// of a second or more each.
+const DESKTOP_PROGRESS_MS = 300000
 
 // An upload slower than this shows that it is running.
 const SLOW_UPLOAD_MS = 300
@@ -2175,6 +2181,26 @@ export default function App({
     }
     window.close()
   }, [shownLink, showToast, t])
+
+  // What the desktop app runs for a menu item (Web access), shown until it
+  // ended: the CLI it runs takes a second or more before its dialog shows.
+  useEffect(() => {
+    if (!isDesktop()) return
+    let shown = 0
+    return onDesktopProgress((phase) => {
+      if (phase) {
+        shown = showToast(
+          t(`shell.desktopProgress.${phase}`),
+          'info',
+          undefined,
+          DESKTOP_PROGRESS_MS,
+        )
+        return
+      }
+      const id = shown
+      setToast((cur) => (cur?.id === id ? null : cur))
+    })
+  }, [showToast, t])
 
   // Closed, it forgets the card: Back to it again opens on the title.
   const [focusWhileOpen, setFocusWhileOpen] = useState(overviewOpen)

@@ -414,6 +414,9 @@ export default {
   'shell.popupBlocked': 'Pop-up blocked',
   'shell.tooManyWindows': 'Too many windows are open. Close one and try again.',
   'shell.windowFailed': 'Could not open the window. Try again.',
+  'shell.desktopProgress.web-checking': 'Checking web access…',
+  'shell.desktopProgress.web-restarting':
+    'Termote is restarting with the new web access; terminals reconnect in a moment…',
   'shell.packetLoss':
     'This network seems to drop large replies, so the terminal cannot load. Lowering the Tailscale MTU on the server fixes it',
   'shell.packetLoss.fix': 'How to fix',

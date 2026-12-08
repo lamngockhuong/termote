@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
+	"slices"
 	"strings"
 	"time"
 )
@@ -82,16 +83,24 @@ func runCommand(ctx context.Context, argv, env []string, waitDelay time.Duration
 	return stdout.buf.Bytes(), nil
 }
 
-// commandMessage is what the CLI said on stderr, without its "[ERROR] "
-// and "[WARN] " marks, else err.
+// commandMessage is what the CLI said on stderr, without colour codes and
+// its "[ERROR] " marks, else err. "[WARN] " and "[INFO] " lines (the dev
+// shim's "Go not found", progress) are left out when anything else was
+// said: they are not why the command failed.
 func commandMessage(stderr string, err error) string {
-	var lines []string
-	for line := range strings.SplitSeq(stderr, "\n") {
+	var lines, notes []string
+	for line := range strings.SplitSeq(ansiRe.ReplaceAllString(stderr, ""), "\n") {
 		line = strings.TrimSpace(line)
-		line = strings.TrimPrefix(strings.TrimPrefix(line, "[ERROR] "), "[WARN] ")
-		if line != "" {
-			lines = append(lines, line)
+		switch {
+		case line == "":
+		case strings.HasPrefix(line, "[WARN] "), strings.HasPrefix(line, "[INFO] "):
+			notes = append(notes, line[len("[WARN] "):])
+		default:
+			lines = append(lines, strings.TrimPrefix(line, "[ERROR] "))
 		}
+	}
+	if len(lines) == 0 {
+		lines = notes
 	}
 	if len(lines) == 0 {
 		return err.Error()
@@ -234,6 +243,61 @@ func webFlag(on bool) string {
 		return "--web"
 	}
 	return "--web=false"
+}
+
+// WebOffChange is the change that turns web access off together with
+// every saved setting the CLI refuses --web=false with (LAN, Tailscale,
+// Cloudflare, a proxy client header); false when none is set, and plain
+// --web=false is enough.
+func WebOffChange(info StartOptionsInfo) (StartChange, bool) {
+	off, none := false, ""
+	c := StartChange{Web: &off}
+	if info.LAN {
+		c.LAN = &off
+	}
+	if info.Tailscale != "" {
+		c.Tailscale = &none
+	}
+	if info.Cloudflare != "" {
+		c.Cloudflare = &none
+	}
+	if info.ProxyClientHeader != "" {
+		c.ProxyClientHeader = &none
+	}
+	return c, c.LAN != nil || c.Tailscale != nil || c.Cloudflare != nil || c.ProxyClientHeader != nil
+}
+
+// WebOffExposedText is the question, in lang, before web access goes off
+// with what opens Termote beyond this computer: each of them, with the
+// addresses other devices use now (from status), and that they lose it.
+func WebOffExposedText(lang string, info StartOptionsInfo, s ServerStatus) string {
+	var open []string
+	add := func(key string, addrs ...string) {
+		line := "• " + NativeText(lang, key)
+		if addrs = slices.DeleteFunc(slices.Clone(addrs), func(a string) bool { return a == "" }); len(addrs) > 0 {
+			line += ": " + strings.Join(addrs, ", ")
+		}
+		open = append(open, line)
+	}
+	if info.LAN {
+		add("web.open.lan", s.URLs.LAN...)
+	}
+	if info.Tailscale != "" {
+		add("web.open.tailscale", cmpOr(s.URLs.Tailscale, info.Tailscale))
+	}
+	if info.Cloudflare != "" {
+		add("web.open.cloudflare", cmpOr(s.URLs.Cloudflare, info.Cloudflare))
+	}
+	if info.ProxyClientHeader != "" {
+		add("web.open.proxy", info.ProxyClientHeader)
+	}
+	text := NativeText(lang, "web.confirm.offExposed", strings.Join(open, "\n"), info.Port)
+	if info.Cloudflare != "" || info.ProxyClientHeader != "" {
+		// Nothing holds the port afterwards: a tunnel or proxy still
+		// pointing at it would forward to whatever listens there next.
+		text += "\n\n" + NativeText(lang, "web.offExposed.tunnel", info.Port)
+	}
+	return text
 }
 
 // WebConfirmText is the question the app asks, in lang, before the change,

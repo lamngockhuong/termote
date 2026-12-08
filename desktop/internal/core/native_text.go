@@ -70,6 +70,17 @@ var nativeTexts = map[string]map[string]string{
 		"web.confirm.on": "Turn web access on?\n\ntermote restarts and listens on port %d again, on this computer only " +
 			"unless LAN, Tailscale or Cloudflare is set: a browser can then open it with the password or a paired device. " +
 			"Open terminals reconnect; anyone signed in with the password, this app too, has to sign in again (a paired device stays signed in).",
+		"web.yes.offAll": "Turn all off",
+		"web.confirm.offExposed": "Termote is open beyond this computer right now:\n%s\n\nTurning web access off turns " +
+			"these off too: phones, browsers and other computers that reach Termote through them lose access. termote " +
+			"restarts without a TCP port (%d); this app and the Termote command keep working. Open terminals reconnect; " +
+			"anyone signed in with the password, this app too, has to sign in again (a paired device stays signed in).",
+		"web.open.lan":        "LAN (other devices on your network)",
+		"web.open.tailscale":  "Tailscale",
+		"web.open.cloudflare": "Cloudflare Tunnel",
+		"web.open.proxy":      "Behind a proxy, client address from the header",
+		"web.offExposed.tunnel": "Then stop the tunnel or reverse proxy you run that points at port %d (cloudflared, " +
+			"ngrok, a web server): nothing holds that port any more.",
 		"web.confirm.off": "Turn web access off?\n\ntermote restarts without a TCP port (%d): no browser, on this computer or " +
 			"another, can reach it any more. This app and the Termote command keep working. Open terminals reconnect; " +
 			"anyone signed in with the password, this app too, has to sign in again (a paired device stays signed in).",
@@ -224,6 +235,17 @@ var nativeTexts = map[string]map[string]string{
 		"web.confirm.on": "Bật truy cập web?\n\nTermote sẽ khởi động lại và mở cổng %d, chỉ máy này vào được, trừ khi đã bật " +
 			"LAN, Tailscale hoặc Cloudflare: khi đó trình duyệt mở được Termote bằng mật khẩu hoặc từ thiết bị đã ghép. " +
 			"Các terminal đang mở sẽ kết nối lại; ai đăng nhập bằng mật khẩu, kể cả ứng dụng này, phải đăng nhập lại (thiết bị đã ghép vẫn giữ đăng nhập).",
+		"web.yes.offAll": "Tắt tất cả",
+		"web.confirm.offExposed": "Termote đang mở ra ngoài máy này:\n%s\n\nTắt truy cập web sẽ tắt luôn những cách " +
+			"này: điện thoại, trình duyệt và máy khác đang vào Termote qua đó sẽ mất quyền truy cập. Termote khởi động " +
+			"lại mà không mở cổng TCP (%d); ứng dụng này và lệnh termote vẫn hoạt động. Các terminal đang mở sẽ kết nối " +
+			"lại; ai đăng nhập bằng mật khẩu, kể cả ứng dụng này, phải đăng nhập lại (thiết bị đã ghép vẫn giữ đăng nhập).",
+		"web.open.lan":        "LAN (các thiết bị khác trong mạng của bạn)",
+		"web.open.tailscale":  "Tailscale",
+		"web.open.cloudflare": "Cloudflare Tunnel",
+		"web.open.proxy":      "Sau proxy, địa chỉ client lấy từ header",
+		"web.offExposed.tunnel": "Sau đó hãy dừng tunnel hoặc reverse proxy bạn chạy đang trỏ vào cổng %d (cloudflared, " +
+			"ngrok, web server): cổng đó không còn ai giữ nữa.",
 		"web.confirm.off": "Tắt truy cập web?\n\nTermote khởi động lại mà không mở cổng TCP (%d): không trình duyệt nào, trên máy này hay " +
 			"máy khác, vào được nữa. Ứng dụng này và lệnh termote vẫn hoạt động. Các terminal đang mở sẽ kết nối lại; " +
 			"ai đăng nhập bằng mật khẩu, kể cả ứng dụng này, phải đăng nhập lại (thiết bị đã ghép vẫn giữ đăng nhập).",

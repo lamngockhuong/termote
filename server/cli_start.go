@@ -1386,7 +1386,7 @@ func (c *cli) cmdRestart(args []string) error {
 		o := startOptions{noWeb: true, lan: saved.LAN, tailscale: saved.Tailscale}
 		o.proxy.cloudflare, o.proxy.proxyHeader = saved.Cloudflare, saved.ProxyClientHeader
 		if clear := webOffConflicts(o); len(clear) > 0 {
-			return usageError("--web=false turns the port off, so nothing could reach it from another machine; drop what would first with: termote start %s", strings.Join(clear, " "))
+			return usageError("--web=false turns the port off, so nothing could reach it from another machine; turn it off with web access in one step: termote restart --web=false %s", strings.Join(clear, " "))
 		}
 	}
 	bind := "127.0.0.1"

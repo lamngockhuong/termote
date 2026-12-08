@@ -810,7 +810,9 @@ func (d *desktop) updateMenu() {
 var onMainThread = application.InvokeSync
 
 // toggleWeb turns the target's web port on or off, after the user agreed to
-// what changes.
+// what changes. The page shows that it is checking until the question
+// appears, and that the server restarts until the change ended: each CLI
+// run through wsl.exe or a login shell takes a second or more.
 func (d *desktop) toggleWeb() {
 	b := d.current()
 	if b == nil {
@@ -823,20 +825,47 @@ func (d *desktop) toggleWeb() {
 		d.app.Dialog.Error().SetTitle(d.tr("web.title")).SetMessage(err.Error()).Show()
 		return
 	}
+	d.pageProgress(progressWebChecking)
+	// Bounds the checks before the question; the change after a yes gets
+	// its own, so a late answer still runs.
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	release := func() {
 		cancel()
 		hold.Release()
+		d.pageProgress(progressNone)
+	}
+	fail := func(msg string) {
+		d.pageProgress(progressNone)
+		d.refreshWeb(context.Background())
+		d.app.Dialog.Error().SetTitle(d.tr("web.title")).SetMessage(msg).Show()
 	}
 	toggle := core.NewWebToggle(b.Target)
+	// What opens Termote beyond this computer is read beside the status,
+	// not after it: it is needed when web access goes off.
+	exposed := make(chan webOffPlan, 1)
+	go func() { exposed <- d.planWebOff(ctx, b.Target) }()
 	s, err := toggle.Status(ctx)
 	if err != nil || !s.Running {
 		release()
-		d.refreshWeb(context.Background())
-		d.app.Dialog.Error().SetTitle(d.tr("web.title")).SetMessage(d.tr("web.notRunning")).Show()
+		fail(d.tr("web.notRunning"))
 		return
 	}
 	on := !s.Web
+	if !on {
+		// LAN, Tailscale, Cloudflare or a proxy header would make the CLI
+		// refuse --web=false: they go off with it, once the user saw what
+		// is open and agreed. A Termote that cannot say (before --dry-run)
+		// gets plain --web=false, and its refusal is shown.
+		if plan := <-exposed; plan.err != nil {
+			release()
+			fail(plan.err.Error())
+			return
+		} else if plan.ok {
+			d.webOffWithAccess(hold, release, b.Target, plan, s)
+			return
+		}
+	}
+	d.pageProgress(progressNone)
 	dlg := d.app.Dialog.Question().SetTitle(d.tr("web.title")).SetMessage(core.WebConfirmText(d.lang(), s, on))
 	yes := dlg.AddButton(d.tr(map[bool]string{true: "web.yes.on", false: "web.yes.off"}[on]))
 	no := dlg.AddButton(d.tr("cancel"))
@@ -847,16 +876,92 @@ func (d *desktop) toggleWeb() {
 	})
 	yes.OnClick(func() {
 		hold.Keep()
+		d.pageProgress(progressWebRestarting)
 		go func() {
 			defer release()
-			err := toggle.Set(ctx, on)
-			d.refreshWeb(context.Background())
+			setCtx, stop := context.WithTimeout(context.Background(), 2*time.Minute)
+			defer stop()
+			err := toggle.Set(setCtx, on)
 			if err != nil {
-				d.app.Dialog.Error().SetTitle(d.tr("web.title")).SetMessage(err.Error()).Show()
+				fail(err.Error())
+				return
 			}
+			d.refreshWeb(context.Background())
 		}()
 	})
 	dlg.Show()
+}
+
+// webOffPlan is what turning web access off changes besides it: ok when
+// LAN, Tailscale, Cloudflare or a proxy header is saved, with the change
+// the target's CLI checked; err when it refused that change.
+type webOffPlan struct {
+	info core.StartOptionsInfo
+	p    core.StartPreview
+	ok   bool
+	err  error
+}
+
+// planWebOff reads t's start options and, when something opens Termote
+// beyond this computer, has the CLI check turning it off with web access.
+// A Termote that cannot say (before --dry-run) gives no plan.
+func (d *desktop) planWebOff(ctx context.Context, t core.Target) webOffPlan {
+	info, err := d.startOpts.Read(ctx, t)
+	if err != nil {
+		return webOffPlan{}
+	}
+	c, ok := core.WebOffChange(info)
+	if !ok {
+		return webOffPlan{info: info}
+	}
+	p, err := d.startOpts.PreviewFrom(ctx, t, info, c)
+	return webOffPlan{info: info, p: p, ok: err == nil, err: err}
+}
+
+// webOffWithAccess turns web access off together with what opens Termote
+// beyond this computer (plan): the user sees each way in with its
+// addresses and agrees (Cancel is the default), then it runs as a change of
+// the start options, which starts the server again as before when it does
+// not come back.
+func (d *desktop) webOffWithAccess(hold *core.OpHold, release func(), t core.Target, plan webOffPlan, s core.ServerStatus) {
+	defer release()
+	d.pageProgress(progressNone)
+	// The question waits askWait, as the hold does, not the checks' timeout.
+	if !d.ask(context.Background(), d.tr("web.title"), core.WebOffExposedText(d.lang(), plan.info, s), d.tr("web.yes.offAll")) {
+		d.refreshWeb(context.Background())
+		return
+	}
+	hold.Keep()
+	d.pageProgress(progressWebRestarting)
+	done, err := d.startOpts.Apply(context.Background(), t, plan.p, func(core.StartPreview) bool { return true })
+	d.pageProgress(progressNone)
+	if done.Applied {
+		d.servers.ClearOp(t)
+		go d.refresh()
+	}
+	d.refreshWeb(context.Background())
+	if err != nil {
+		d.app.Dialog.Error().SetTitle(d.tr("web.title")).SetMessage(err.Error()).Show()
+	}
+}
+
+// What the page shows while a change from the menu runs (pageProgress).
+const (
+	progressNone          = ""
+	progressWebChecking   = "web-checking"
+	progressWebRestarting = "web-restarting"
+)
+
+// pageProgress tells the main window's page what runs now, which it shows
+// (progressNone: nothing any more). Only the app's own page gets it; it is
+// one of the constants above, never text from elsewhere.
+func (d *desktop) pageProgress(phase string) {
+	w := d.mainWebview()
+	if w == nil {
+		return
+	}
+	w.ExecJS("if(location.protocol+'//'+location.host===" + jsString(core.AppOrigin()) + "){window.dispatchEvent(" +
+		"new CustomEvent('termote-desktop-progress',{detail:" + jsString(phase) + "}))}")
 }
 
 // The shortcuts of Reload and Quit. Ctrl+R and Ctrl+Q belong to the

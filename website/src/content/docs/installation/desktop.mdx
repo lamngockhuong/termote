@@ -395,8 +395,14 @@ port off:
 
 - no Termote TCP listener exists; only the CLI and the desktop app can reach the server;
 - browsers and phones cannot, and `termote url` and sign-in links say the web port is off;
-- `--web=false` is refused while LAN, Tailscale, Cloudflare or a proxy client header is saved: the app shows
-  the message and changes nothing. Turn those off first (for example `termote start --lan=false`).
+- the CLI refuses `--web=false` while LAN, Tailscale, Cloudflare or a proxy client header is saved. When one is,
+  the app asks first, listing each with the addresses other devices use now (the LAN addresses, for example), and
+  **Turn all off** turns them off together with web access (`termote restart --web=false --lan=false`, and so on);
+  the devices that reached Termote through them lose access. Cancel is the default and changes nothing. With
+  Cloudflare or a proxy client header, the question also asks you to stop the tunnel or proxy that points at the port.
+
+While the app checks the server before its question, and while the server restarts after it, the window shows a
+notice saying so.
 
 If the server does not answer after the change, the app starts it again in the previous mode.
 
