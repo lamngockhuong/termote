@@ -68,6 +68,7 @@ export default {
   'tasks.ago.now': 'vừa xong',
   'tasks.ago.minutes': '{n} phút trước',
   'tasks.ago.hours': '{n} giờ trước',
+  'tasks.ago.days': '{n} ngày trước',
   'tasks.reset.now': 'làm mới ngay',
   'tasks.reset.at': 'làm mới lúc {when}',
   'tasks.reset.on': 'làm mới ngày {when}',

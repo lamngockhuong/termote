@@ -73,6 +73,7 @@ export default {
   'tasks.ago.now': 'just now',
   'tasks.ago.minutes': '{n} min ago',
   'tasks.ago.hours': '{n} h ago',
+  'tasks.ago.days': '{n} d ago',
   // When a rate limit window resets: at {when} "14:30" or "Mon 09:00", on
   // the day {when} "28/10"
   'tasks.reset.now': 'resets now',
