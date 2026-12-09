@@ -1545,6 +1545,12 @@ these need a person and the real systems.
       without the box keeps the portable copy's sign-in, with the box the next start asks to pair again
 - [ ] Linux (Ubuntu 24.04): `sudo apt install ./<deb>`, start from the applications menu (icon shown),
       Settings > Updates names the package download; `sudo apt remove termote-desktop` leaves no file
+- [ ] An app older than the newest release, on a server run from a checkout: the dialog offers only "App only",
+      to the newest release, and says the server stays on its version; the app restarts as that version and
+      still works with the checkout's server (or shows the page that names how to update Termote)
+- [ ] An installed server older than the newest release: the dialog offers "Update server and app" and "App only";
+      "App only" moves the app past the server, Settings > Updates then says the app is newer than Termote
+- [ ] A server run from a checkout: no dialog offers to update the server (`termote update` refuses it)
 
 ---
 

@@ -9,12 +9,15 @@ import (
 
 // The app's update of itself goes with its target's server: one native
 // dialog (main.go) offers to update the server and then the app, or the
-// app alone once the server is already on the newest release. The server
-// goes first, by the PWA's task (a new tab) or the app's Updater; the app
-// then moves to exactly the version that server runs, never past it and
-// never back. One such update runs per process: the app's binary is shared
-// by every target. Its state lives in memory only: an app quit halfway asks
-// again from the start next time.
+// app alone to the newest release, whatever version the server runs. The
+// server goes first, by the PWA's task (a new tab) or the app's Updater;
+// the app then moves to the version that server runs, never back. On its
+// own the app moves to the newest release the server's check reports (or
+// the server's version, when newer or the check is unknown): the PWA's
+// apiVersion check catches a server the app no longer speaks to. One such
+// update runs per process: the app's binary is shared by every target. Its
+// state lives in memory only: an app quit halfway asks again from the
+// start next time.
 
 const (
 	// serverWait bounds the wait for the server's new version on the
@@ -37,33 +40,60 @@ const (
 
 // SelfOptions is what the dialog may offer.
 type SelfOptions struct {
-	// Both: the server is behind (or could not tell), so it is updated
-	// first and the app follows to the version it then runs.
+	// Both: the server is behind (or could not tell) and updates itself,
+	// so it is updated first and the app follows to the version it then
+	// runs.
 	Both bool
-	// AppOnly: the server is on the newest release and newer than the app,
-	// which moves to the server's version, AppTo.
+	// AppOnly: the app moves alone to AppTo, the newest release.
 	AppOnly bool
 	AppTo   string
+	// AppAhead: AppTo is past the server's version (or that version is
+	// not known): the server stays behind the app.
+	AppAhead bool
 }
 
 // Any reports a choice to offer.
 func (o SelfOptions) Any() bool { return o.Both || o.AppOnly }
 
+// ServerUpdates reports whether an install of kind (the server's check's
+// Install, "" when there is no check) updates itself: `termote update`
+// refuses a checkout and an unknown install.
+func ServerUpdates(install string) bool {
+	return install != "checkout" && install != "unknown"
+}
+
 // SelfUpdatePlan is what the dialog offers for the app at version app and
-// its target's server at version server; serverBehind: the target's check
-// said a newer release exists, or could not tell. A development build, or a
-// server whose version is not known, gets nothing.
-func SelfUpdatePlan(app, server string, serverBehind bool) SelfOptions {
-	if !releaseVersionRe.MatchString(app) || !releaseVersionRe.MatchString(server) {
+// its target's server at version server, an install of kind install;
+// serverBehind: the target's check said a newer release exists, or could
+// not tell; latest: the newest release that check reports, "" when
+// unknown. A development build gets nothing.
+func SelfUpdatePlan(app, server, install string, serverBehind bool, latest string) SelfOptions {
+	if !releaseVersionRe.MatchString(app) {
 		return SelfOptions{}
 	}
-	if serverBehind {
-		return SelfOptions{Both: true}
+	var o SelfOptions
+	o.Both = serverBehind && ServerUpdates(install) && releaseVersionRe.MatchString(server)
+	if to := appTarget(app, server, latest); to != "" {
+		o.AppOnly, o.AppTo = true, to
+		o.AppAhead = !releaseVersionRe.MatchString(server) || compareVersions(to, server) > 0
 	}
-	if compareVersions(app, server) < 0 && compareVersions(server, signedUpdateVersion) >= 0 {
-		return SelfOptions{AppOnly: true, AppTo: server}
+	return o
+}
+
+// appTarget is the version the app moves to on its own: the newer of
+// latest and the server's version, when it is newer than the app and
+// signed; "" for none.
+func appTarget(app, server, latest string) string {
+	to := ""
+	for _, v := range []string{latest, server} {
+		if releaseVersionRe.MatchString(v) && (to == "" || compareVersions(v, to) > 0) {
+			to = v
+		}
 	}
-	return SelfOptions{}
+	if to == "" || !releaseVersionRe.MatchString(app) || compareVersions(to, app) <= 0 || compareVersions(to, signedUpdateVersion) < 0 {
+		return ""
+	}
+	return to
 }
 
 // SelfState is where the update of the app is.
@@ -195,6 +225,15 @@ func (s *SelfUpdater) Busy() bool {
 	return s.active(s.now())
 }
 
+// FollowsServer reports whether the app's part, about to replace the
+// app, follows the version its server runs: false only for the app alone,
+// which may go past the server.
+func (s *SelfUpdater) FollowsServer() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.run == nil || s.run.choice != ChoiceApp
+}
+
 // Asking is the id of the update Begin just started, for its dialog's
 // answer (AnswerRun); 0 for none.
 func (s *SelfUpdater) Asking() uint64 {
@@ -215,7 +254,8 @@ func (s *SelfUpdater) Answer(choice, step string) bool {
 // the server's part runs: false, and nothing done, when that update is no
 // longer asked (its request gave up and dropped it, or another replaced
 // it), so a late click of an old dialog changes nothing. A choice of the
-// app alone starts the app's part at once, to the server's version.
+// app alone starts the app's part at once, to the version SelfUpdatePlan
+// offered (the newest release, or the server's version).
 func (s *SelfUpdater) AnswerRun(id uint64, choice, step string) bool {
 	s.mu.Lock()
 	r := s.run
@@ -226,10 +266,14 @@ func (s *SelfUpdater) AnswerRun(id uint64, choice, step string) bool {
 	close(r.answered)
 	switch choice {
 	case ChoiceApp:
+		to := appTarget(s.AppVersion, r.from, r.latest)
+		if to == "" {
+			to = r.from
+		}
 		r.choice, r.step = ChoiceApp, StepNone
-		s.beginApp(r, r.from)
+		s.beginApp(r, to)
 		s.mu.Unlock()
-		s.runApp(r, r.from)
+		s.runApp(r, to)
 		return true
 	case ChoiceBoth:
 		r.choice, r.step, r.state, r.started = ChoiceBoth, step, SelfServer, s.now()

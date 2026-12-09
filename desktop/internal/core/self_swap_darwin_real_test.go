@@ -54,8 +54,9 @@ func TestSelfSwapDarwinReal(t *testing.T) {
 	}
 	folder := filepath.Dir(app)
 	t.Cleanup(func() { endProcessesUnder(t, folder) })
+	was := darwinSwapEnabled
 	darwinSwapEnabled = true
-	t.Cleanup(func() { darwinSwapEnabled = false })
+	t.Cleanup(func() { darwinSwapEnabled = was })
 
 	exe, err := os.Executable()
 	if err == nil {

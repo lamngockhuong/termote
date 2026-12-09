@@ -370,7 +370,9 @@ func TestProxyUpdateCheckApp(t *testing.T) {
 			Failed bool          `json:"failed"`
 			App    AppUpdateInfo `json:"app"`
 		}
-		if json.Unmarshal(w.Body.Bytes(), &got) != nil || !got.Failed || got.App.Version != "2.39.0" || got.App.CanUpdate || got.App.Reason != "dev" {
+		// updateTo is always sent: its absence names an older app.
+		if json.Unmarshal(w.Body.Bytes(), &got) != nil || !got.Failed || got.App.Version != "2.39.0" || got.App.CanUpdate || got.App.Reason != "dev" ||
+			!strings.Contains(w.Body.String(), `"updateTo":""`) {
 			t.Fatalf("%s", w.Body)
 		}
 	}
@@ -427,7 +429,28 @@ func TestSelfConfirmText(t *testing.T) {
 		!strings.Contains(got, "reconnect") || !strings.Contains(got, "settings and sign-ins stay") {
 		t.Fatal(got)
 	}
-	if got := SelfConfirmText("en", "x", "2.39.0", "2.40.0", SelfOptions{AppOnly: true, AppTo: "2.40.0"}); !strings.HasPrefix(got, "Update this app from v2.39.0 to v2.40.0") {
+	if got := SelfConfirmText("en", "x", "2.39.0", "2.40.0", SelfOptions{AppOnly: true, AppTo: "2.40.0"}); !strings.HasPrefix(got, "Update this app from v2.39.0 to v2.40.0, the version of Termote on x?") ||
+		strings.Contains(got, "stays on") {
+		t.Fatal(got)
+	}
+	// The app alone past its server: the server stays on its version.
+	ahead := SelfOptions{AppOnly: true, AppTo: "2.41.0", AppAhead: true}
+	if got := SelfConfirmText("en", "x", "2.39.0", "2.40.0", ahead); !strings.HasPrefix(got, "Update this app from v2.39.0 to v2.41.0, the newest release?") ||
+		!strings.Contains(got, "Termote on x stays on its current version: some new features may work only once it is updated, and if it becomes too old for the app, the app shows how to update it.") {
+		t.Fatal(got)
+	}
+	if got := SelfConfirmText("vi", "x", "2.39.0", "2.40.0", ahead); !strings.HasPrefix(got, "Cập nhật ứng dụng này từ v2.39.0 lên v2.41.0, bản phát hành mới nhất?") ||
+		!strings.Contains(got, "Termote trên x vẫn ở phiên bản hiện tại") {
+		t.Fatal(got)
+	}
+	// Both, and the app alone past the server.
+	ahead.Both = true
+	if got := SelfConfirmText("en", "x", "2.39.0", "2.40.0", ahead); !strings.HasPrefix(got, "Update Termote on x from v2.40.0 to the newest release") ||
+		!strings.Contains(got, "Choose “App only” to update only this app, to v2.41.0; Termote on x then stays on its current version") ||
+		strings.Contains(got, "too old for the app") {
+		t.Fatal(got)
+	}
+	if got := SelfConfirmText("vi", "x", "2.39.0", "2.40.0", ahead); !strings.Contains(got, "Chọn “Chỉ ứng dụng” để chỉ cập nhật ứng dụng này lên v2.41.0; khi đó Termote trên x vẫn ở phiên bản hiện tại") {
 		t.Fatal(got)
 	}
 }

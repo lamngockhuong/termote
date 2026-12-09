@@ -580,6 +580,11 @@ export default {
   'settings.updates.appOlder':
     'This app (v{app}) is older than Termote (v{server}).',
   'settings.updates.updateApp': 'Update the app to v{version}',
+  'settings.updates.appAvailable': 'A newer app is available: v{version}.',
+  'settings.updates.appPastServer':
+    'Termote stays on v{server}; some new features may work only once it is updated.',
+  'settings.updates.appAhead':
+    'This app (v{app}) is newer than Termote (v{server}); some new features may work only once Termote is updated.',
   'settings.updates.appManual': 'Download the new app from its release page.',
   'settings.updates.runStarted':
     'Updating in tab {name}. The connection drops while the server restarts.',

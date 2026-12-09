@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import {
   availableUpdate,
   compareVersions,
+  isReleaseVersion,
   useUpdateCheck,
 } from '../hooks/use-update-check'
 import { useT } from '../i18n/i18n-context'
@@ -128,17 +129,29 @@ export function UpdatesSection({
   // A Termote too old for the desktop app's check is still updated: the
   // update itself says when it is already on the newest release
   const showHow = hasUpdate || tooOld
-  // The desktop app is a release older than its server, which is on the
-  // newest release: the app alone follows (with an update of the server,
-  // the server's button updates both)
   const desktopApp = isDesktop() ? app : null
-  const appOlder =
-    !!desktopApp &&
-    !!server &&
-    desktopApp.version !== 'dev' &&
-    compareVersions(desktopApp.version, server.version) < 0 &&
-    !showHow
   const withApp = runInApp && !!desktopApp?.canUpdate
+  // The version the desktop app's "Update the app" takes: what the app
+  // says (the newest release, past the server or not); from an app too old
+  // to tell, the server's version when it is newer and on the newest
+  // release. Hidden while the server's button already offers the app too.
+  const appRelease = !!desktopApp && desktopApp.version !== 'dev'
+  const appTo =
+    !desktopApp || !server || !appRelease
+      ? ''
+      : desktopApp.updateTo !== undefined
+        ? desktopApp.updateTo
+        : compareVersions(desktopApp.version, server.version) < 0 && !showHow
+          ? server.version
+          : ''
+  const appUpdate = !!appTo && !(showHow && !!command && withApp)
+  // The app is a release newer than its server, any install kind (for a
+  // checkout: pull it)
+  const appAhead =
+    appRelease &&
+    !!server &&
+    isReleaseVersion(server.version) &&
+    compareVersions(desktopApp.version, server.version) > 0
 
   let status: string
   if (failed)
@@ -301,14 +314,34 @@ export function UpdatesSection({
         </div>
       )}
 
-      {appOlder && desktopApp && server && (
+      {appAhead && desktopApp && server && (
+        <p className="m-0 text-[13px] text-fg">
+          {t('settings.updates.appAhead', {
+            app: desktopApp.version,
+            server: server.version,
+          })}
+        </p>
+      )}
+
+      {appUpdate && desktopApp && server && (
         <div className="flex flex-col gap-2">
           <p className="m-0 text-[13px] text-fg">
-            {t('settings.updates.appOlder', {
-              app: desktopApp.version,
-              server: server.version,
-            })}
+            {desktopApp.updateTo === undefined
+              ? t('settings.updates.appOlder', {
+                  app: desktopApp.version,
+                  server: server.version,
+                })
+              : t('settings.updates.appAvailable', { version: appTo })}
           </p>
+          {desktopApp.aheadOfServer &&
+            !appAhead &&
+            isReleaseVersion(server.version) && (
+              <p className="m-0 text-[12px] text-fg-muted">
+                {t('settings.updates.appPastServer', {
+                  server: server.version,
+                })}
+              </p>
+            )}
           {desktopApp.canUpdate && onUpdateApp ? (
             <Button
               variant="primary"
@@ -320,7 +353,7 @@ export function UpdatesSection({
               <Download size={16} aria-hidden="true" />
               {starting
                 ? t('settings.updates.startingApp')
-                : t('settings.updates.updateApp', { version: server.version })}
+                : t('settings.updates.updateApp', { version: appTo })}
             </Button>
           ) : (
             <>
@@ -329,12 +362,12 @@ export function UpdatesSection({
                 {desktopApp.reason ? ` ${desktopApp.reason}` : ''}
               </p>
               <a
-                href={RELEASES + server.version}
+                href={RELEASES + appTo}
                 target="_blank"
                 rel="noopener noreferrer"
                 className={`self-start text-[13px] text-accent hover:underline ${FOCUS_RING}`}
               >
-                {t('settings.updates.notes', { version: server.version })}
+                {t('settings.updates.notes', { version: appTo })}
               </a>
             </>
           )}
