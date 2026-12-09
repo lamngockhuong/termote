@@ -55,11 +55,13 @@ export function ResizeHandle({
   // Moving the pointer this way widens the element
   const dir = edge === 'left' ? -1 : 1
 
-  const draggingRef = useRef(onDraggingChange)
-  draggingRef.current = onDraggingChange
+  const latest = useRef({ onDraggingChange, onPreview })
+  latest.current = { onDraggingChange, onPreview }
   useEffect(
     () => () => {
-      if (drag.current) draggingRef.current?.(false)
+      if (!drag.current) return
+      latest.current.onPreview(null)
+      latest.current.onDraggingChange?.(false)
     },
     [],
   )

@@ -300,6 +300,32 @@ describe('the files list over a narrow file', () => {
     expect(screen.getByRole('tabpanel')).toHaveFocus()
   })
 
+  it('the header button closes it again, its press landing on the file', async () => {
+    await show()
+    await openB()
+    fireEvent.click(listButton())
+    expect(list()).toBeInTheDocument()
+    fireEvent.pointerDown(listButton())
+    fireEvent.click(listButton())
+    expect(list()).toBeNull()
+    expect(listButton()).toHaveAttribute('aria-pressed', 'false')
+    // And opens it once more
+    fireEvent.pointerDown(listButton())
+    fireEvent.click(listButton())
+    expect(list()).toBeInTheDocument()
+  })
+
+  it('its Close button closes it, the focus back on the file', async () => {
+    await show()
+    await openB()
+    fireEvent.click(listButton())
+    fireEvent.click(
+      within(list() as HTMLElement).getByRole('button', { name: 'Close' }),
+    )
+    expect(list()).toBeNull()
+    expect(screen.getByRole('tabpanel')).toHaveFocus()
+  })
+
   it('a tap on the file closes it', async () => {
     await show()
     await openB()

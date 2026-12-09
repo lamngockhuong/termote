@@ -452,8 +452,13 @@ function PaneFiles({
   useEffect(() => {
     if (!hasTab || roomy) setListOpen(false)
   }, [hasTab, roomy])
+  // When a press on the file closed the list over it: the header's button
+  // is on the file, so its press closes the list before its click toggles it
+  const listClosedAt = useRef(0)
   const toggleList = () => {
     if (roomy) updateSetting('filesTree', !settings.filesTree)
+    else if (Date.now() - listClosedAt.current < TREE_DOUBLE_CLICK_MS)
+      listClosedAt.current = 0
     else setListOpen((o) => !o)
   }
   // Closed over the file: the focus goes back to the file
@@ -1377,7 +1382,14 @@ function PaneFiles({
           })}
           className="flex min-h-0 min-w-0 flex-1 flex-col outline-none"
           // A tap on the file closes the list over it
-          onPointerDown={listOverlay ? () => setListOpen(false) : undefined}
+          onPointerDown={
+            listOverlay
+              ? () => {
+                  listClosedAt.current = Date.now()
+                  setListOpen(false)
+                }
+              : undefined
+          }
         >
           {tab ? (
             <FileViewer
@@ -1576,6 +1588,7 @@ function FilesListOverlay({
   onClose: () => void
   children: ReactNode
 }) {
+  const { t } = useT()
   const ref = useRef<HTMLElement>(null)
   // Opened: the focus goes to the search box, or to the tree's row
   // biome-ignore lint/correctness/useExhaustiveDependencies: once opened
@@ -1600,6 +1613,21 @@ function FilesListOverlay({
       }}
       className="absolute inset-y-0 left-0 z-20 flex w-72 max-w-[85%] flex-col border-r border-border bg-bg shadow-lg"
     >
+      {/* It covers the file's header, the button that opened it too */}
+      <div className="flex shrink-0 items-center gap-1 border-b border-border py-1 pr-1 pl-3">
+        <span className="min-w-0 flex-1 truncate text-[12px] font-medium text-fg-muted">
+          {label}
+        </span>
+        <IconButton
+          size="sm"
+          variant="ghost"
+          onClick={onClose}
+          aria-label={t('common.close')}
+          title={`${t('common.close')} (Esc)`}
+        >
+          <X size={15} aria-hidden="true" />
+        </IconButton>
+      </div>
       {children}
     </section>
   )

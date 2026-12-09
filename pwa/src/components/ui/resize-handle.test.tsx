@@ -142,9 +142,10 @@ describe('ResizeHandle', () => {
   })
 
   it('ends a drag an unmount cuts short', () => {
-    const { onDraggingChange, unmount } = setup()
+    const { onDraggingChange, unmount, previews } = setup()
     fireEvent.pointerDown(handle(), { button: 0, clientX: 300 })
     unmount()
     expect(onDraggingChange).toHaveBeenLastCalledWith(false)
+    expect(previews.at(-1)).toBeNull()
   })
 })
