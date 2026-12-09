@@ -11,32 +11,96 @@ import (
 )
 
 func TestSelfUpdatePlan(t *testing.T) {
+	both := SelfOptions{Both: true}
+	app := func(to string, ahead bool) SelfOptions { return SelfOptions{AppOnly: true, AppTo: to, AppAhead: ahead} }
+	bothApp := func(to string, ahead bool) SelfOptions { o := app(to, ahead); o.Both = true; return o }
 	cases := []struct {
-		app, server string
-		behind      bool
-		want        SelfOptions
+		name                         string
+		app, server, install, latest string
+		behind                       bool
+		want                         SelfOptions
 	}{
-		{"2.40.0", "2.40.0", true, SelfOptions{Both: true}},
-		{"2.39.0", "2.40.0", true, SelfOptions{Both: true}},
-		{"2.39.0", "2.40.0", false, SelfOptions{AppOnly: true, AppTo: "2.40.0"}},
-		{"2.41.0-rc.1", "2.41.0-rc.2", false, SelfOptions{AppOnly: true, AppTo: "2.41.0-rc.2"}},
-		// Never back, never alone past the server.
-		{"2.40.0", "2.40.0", false, SelfOptions{}},
-		{"2.41.0", "2.40.0", false, SelfOptions{}},
-		{"2.41.0", "2.41.0-rc.1", false, SelfOptions{}},
-		// A development build, or a server that did not tell.
-		{DevVersion, "2.40.0", true, SelfOptions{}},
-		{DevVersion, "2.40.0", false, SelfOptions{}},
-		{"2.39.0", "", true, SelfOptions{}},
-		{"2.39.0", "x", false, SelfOptions{}},
+		// An installed release behind latest: the server and the app, or
+		// the app alone past the server.
+		{"release behind", "2.39.0", "2.39.0", "release", "2.41.0", true, bothApp("2.41.0", true)},
+		{"homebrew behind", "2.39.0", "2.40.0", "homebrew", "2.41.0", true, bothApp("2.41.0", true)},
+		{"container behind", "2.39.0", "2.40.0", "container", "2.41.0", true, bothApp("2.41.0", true)},
+		{"no kept check", "2.39.0", "2.40.0", "", "", true, bothApp("2.40.0", false)},
+		{"app on latest, server behind", "2.41.0", "2.40.0", "release", "2.41.0", true, both},
+		// A server on latest: the app moves to it.
+		{"server on latest", "2.39.0", "2.41.0", "release", "2.41.0", false, app("2.41.0", false)},
+		// A checkout or an unknown install never offers the server's
+		// update: the app moves alone to latest.
+		{"checkout behind", "2.39.0", "2.40.0", "checkout", "2.41.0", true, app("2.41.0", true)},
+		{"checkout not behind", "2.39.0", "2.41.0", "checkout", "2.41.0", false, app("2.41.0", false)},
+		{"checkout, app on latest", "2.41.0", "2.40.0", "checkout", "2.41.0", true, SelfOptions{}},
+		{"unknown install", "2.39.0", "2.40.0", "unknown", "2.41.0", true, app("2.41.0", true)},
+		// latest unknown: the server's version, as before.
+		{"latest unknown", "2.39.0", "2.40.0", "release", "", false, app("2.40.0", false)},
+		{"latest unknown, rc", "2.41.0-rc.1", "2.41.0-rc.2", "release", "", false, app("2.41.0-rc.2", false)},
+		{"latest unknown, app newer", "2.41.0", "2.40.0", "release", "", false, SelfOptions{}},
+		// A server past latest (a pre-release): the newer of the two.
+		{"server past latest", "2.41.0", "2.42.0-rc.1", "release", "2.41.0", false, app("2.42.0-rc.1", false)},
+		// Never back, never to the same version.
+		{"app on latest", "2.41.0", "2.41.0", "release", "2.41.0", false, SelfOptions{}},
+		{"app past latest", "2.42.0", "2.41.0", "release", "2.41.0", false, SelfOptions{}},
+		{"app past rc", "2.41.0", "2.41.0-rc.1", "release", "", false, SelfOptions{}},
+		// latest before the first signed release.
+		{"latest unsigned", "1.8.0", "1.9.0", "release", "1.9.0", false, SelfOptions{}},
+		// A development build.
+		{"dev app", DevVersion, "2.40.0", "release", "2.41.0", true, SelfOptions{}},
+		{"dev app, no check", DevVersion, "2.40.0", "", "", false, SelfOptions{}},
+		// A server whose version is not a release version: no server
+		// update, the app alone to latest, past it.
+		{"server no version", "2.39.0", "", "release", "2.41.0", true, app("2.41.0", true)},
+		{"server dev", "2.39.0", "x", "checkout", "2.41.0", false, app("2.41.0", true)},
+		{"server dev, latest unknown", "2.39.0", "x", "", "", true, SelfOptions{}},
 	}
 	for _, c := range cases {
-		if got := SelfUpdatePlan(c.app, c.server, c.behind); got != c.want {
-			t.Errorf("SelfUpdatePlan(%s, %s, %v) = %+v, want %+v", c.app, c.server, c.behind, got, c.want)
+		if got := SelfUpdatePlan(c.app, c.server, c.install, c.behind, c.latest); got != c.want {
+			t.Errorf("%s: SelfUpdatePlan(%s, %s, %s, %v, %s) = %+v, want %+v", c.name, c.app, c.server, c.install, c.behind, c.latest, got, c.want)
 		}
 	}
 	if (SelfOptions{}).Any() || !(SelfOptions{AppOnly: true}).Any() {
 		t.Fatal("Any")
+	}
+	for install, want := range map[string]bool{"": true, "release": true, "homebrew": true, "container": true, "checkout": false, "unknown": false} {
+		if ServerUpdates(install) != want {
+			t.Errorf("ServerUpdates(%q) != %v", install, want)
+		}
+	}
+}
+
+func TestSelfUpdateAppOnlyToLatest(t *testing.T) {
+	// The app alone goes to latest, past its server, and replaces itself
+	// without following the server.
+	h := newSelfHarness("2.39.0")
+	if !h.s.FollowsServer() {
+		t.Fatal("no run follows the server")
+	}
+	h.s.Begin(tgA, "2.39.5", "2.41.0")
+	if !h.s.FollowsServer() {
+		t.Fatal("an asked run follows the server")
+	}
+	h.s.Answer(ChoiceApp, "")
+	h.waitApply(t)
+	if h.asked[0] != "2.41.0" || h.s.Status().To != "2.41.0" || h.s.FollowsServer() {
+		t.Fatalf("%v %+v", h.asked, h.s.Status())
+	}
+	// latest unknown: the server's version.
+	h2 := newSelfHarness("2.39.0")
+	h2.s.Begin(tgA, "2.40.0", "")
+	h2.s.Answer(ChoiceApp, "")
+	h2.waitApply(t)
+	if h2.asked[0] != "2.40.0" {
+		t.Fatalf("%v", h2.asked)
+	}
+	// Both follows the server.
+	h3 := newSelfHarness("2.39.0")
+	h3.s.Begin(tgA, "2.39.0", "2.41.0")
+	h3.s.Answer(ChoiceBoth, StepUpdater)
+	if !h3.s.FollowsServer() {
+		t.Fatal("both follows the server")
 	}
 }
 

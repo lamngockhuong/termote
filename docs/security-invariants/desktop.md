@@ -475,21 +475,26 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   `self_swap.go`, `self_swap_<os>.go`, `instance_lock*.go`, `version_compare.go`, `desktop/main.go`,
   `scripts/package-desktop.sh`): the app replaces itself only after the user's click in a native dialog a
   page cannot click: "Update server and app" (the target's check says a newer release exists, or could not
-  tell), "App only" (the server already runs a release newer than the app, 1.10.0 or later), or Cancel, the
+  tell, and names an install that updates itself: never a `checkout` or an `unknown` one, which `termote update`
+  refuses; for those no server update dialog opens at all), "App only" (to the newest release the target's own
+  `update --check` reports (the target's own claim, taken only as a signed release newer than the app: `Apply`
+  checks the signed listing), or the server's version when newer or the check is unknown, when that is a release
+  newer than the app, 1.10.0 or later, whatever version the server runs: the PWA's `apiVersion` check catches a
+  server the app no longer speaks to, and the dialog says the server stays on its version), or Cancel, the
   default. Each dialog answers only the update it was shown for (an id): once the request that asked gave up
   (Cancel, its context, 10 min), that update is dropped and a later click of the dialog does nothing. The
   server goes first (the PWA's task or the Updater above; a task the PWA could not make hands it to the
   Updater, so the app never waits for a task that will not run); the app then moves to exactly the version
   the server reports through its health, read twice 5 s apart (an update that rolls back changes it twice),
   or, when the Updater ran it, as its run's end found it (its run already checks the new version holds; not
-  reached, the page offers to read it again), never past it and never back (`compareVersions`, the server's own, a test compares the bodies), and waits for it at most 15 min (a
+  reached, the page offers to read it again), never back (`compareVersions`, the server's own, a test compares the bodies; `Apply` refuses a version at or below the app's), and waits for it at most 15 min (a
   Homebrew server updates by `brew`, the app waits for it the same way); a failed or rolled back server
   update leaves the app as it is. `GET /desktop/app-old?start=app&key=<k>` (no token, a link) takes only a
   one-time key: 32 hex digits Go made for the app-old page it served last (a new one each time, none when the
   page offers no button), compared in constant time and used up, so content of the window that loads a
   link (an image in a message) cannot raise the dialog. Nothing else of the request counts: it goes on only
-  when the app reads the target's health itself at that moment and finds a newer
-  server, the app is a release build, 2 s passed and no update runs, then asks the same dialog with "App
+  when the app reads the target's health itself at that moment and finds a signed release newer than the app
+  to go to (the same rule as "App only"), the app is a release build, 2 s passed and no update runs, then asks the same dialog with "App
   only" and Cancel; a 200 `writeGoTo` page, never a 3xx. A development build (version `dev`) never updates
   itself. The version is stamped by `scripts/package-desktop.sh` (`-X main.versionStamp=termote-desktop-version=<v>`,
   which the script checks in each binary it built). The app downloads only
@@ -500,8 +505,8 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   the package at 200 MiB. The listing's Ed25519 signature is checked with the pinned `releasePublicKey`
   (equal to the server's, a test compares) before anything is read from it, and the package's sha256 is
   computed as it is written (a new file, `O_EXCL`, 0600) and must equal the signed listing's, else the file is
-  removed. Just before the swap the app reads the server's version again and stops when it is not that
-  version any more. Every path renamed or removed comes from `os.Executable` and its OS rule, never from the page, the
+  removed. Just before the swap, for "Update server and app" only, the app reads the server's version again and
+  stops when it is not that version any more ("App only" may go past the server). Every path renamed or removed comes from `os.Executable` and its OS rule, never from the page, the
   server or the marker (the one exception, the update's temporary directory named in the marker, is removed
   only when it sits beside that path and its name starts with `.termote-desktop-update-`): Linux only when the exe is `$APPDIR/usr/bin/termote-desktop`, `$APPDIR` is a FUSE
   mount and `$APPIMAGE` a regular file whose sha256 is the running version's in its signed listing (the

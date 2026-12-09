@@ -574,6 +574,11 @@ export default {
   'settings.updates.appOlder':
     'Ứng dụng này (v{app}) cũ hơn Termote (v{server}).',
   'settings.updates.updateApp': 'Cập nhật ứng dụng lên v{version}',
+  'settings.updates.appAvailable': 'Đã có bản mới của ứng dụng: v{version}.',
+  'settings.updates.appPastServer':
+    'Termote vẫn ở v{server}; một vài tính năng mới có thể chỉ dùng được sau khi cập nhật Termote.',
+  'settings.updates.appAhead':
+    'Ứng dụng này (v{app}) mới hơn Termote (v{server}); một vài tính năng mới có thể chỉ dùng được sau khi cập nhật Termote.',
   'settings.updates.appManual': 'Tải bản mới của ứng dụng từ trang phát hành.',
   'settings.updates.runStarted':
     'Đang cập nhật trong tab {name}. Kết nối sẽ ngắt trong lúc server khởi động lại.',

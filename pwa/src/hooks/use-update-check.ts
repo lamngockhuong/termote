@@ -20,6 +20,11 @@ export const DESKTOP_CHECK_PATH = '/desktop/update-check'
 const RELEASE_PAGE = 'https://github.com/lamngockhuong/termote/releases/tag/v'
 const VERSION = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/
 
+// A release version (not 'dev' or a checkout's build).
+export function isReleaseVersion(v: string): boolean {
+  return VERSION.test(v)
+}
+
 interface DesktopCheck {
   latest?: string
   checkedAt?: number
@@ -30,11 +35,15 @@ interface DesktopCheck {
 
 // The desktop app itself, as its check tells: its version ('dev' for a
 // build from source), whether it can update itself here, and why not (the
-// app's own words).
+// app's own words). updateTo: the version its "Update the app" takes, ''
+// for none, undefined from an app too old to tell (the page then offers
+// the server's version); aheadOfServer: that version is past the server's.
 export interface DesktopApp {
   version: string
   canUpdate: boolean
   reason?: string
+  updateTo?: string
+  aheadOfServer?: boolean
 }
 
 function parseApp(app: DesktopCheck['app']): DesktopApp | null {
@@ -44,6 +53,13 @@ function parseApp(app: DesktopCheck['app']): DesktopApp | null {
     version: app.version,
     canUpdate: app.canUpdate === true && app.version !== 'dev',
     reason: typeof app.reason === 'string' ? app.reason : undefined,
+    updateTo:
+      typeof app.updateTo === 'string'
+        ? VERSION.test(app.updateTo)
+          ? app.updateTo
+          : ''
+        : undefined,
+    aheadOfServer: app.aheadOfServer === true,
   }
 }
 

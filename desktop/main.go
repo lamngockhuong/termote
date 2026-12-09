@@ -490,7 +490,9 @@ func (d *desktop) watchVersion() {
 // once they did. The PWA runs the server's part as its task when it said
 // it can (req.Task), else the app's Updater does; req.Fallback moves an
 // answered update's server part from the task to the Updater without
-// asking again. False when one is asked or running, or was just asked.
+// asking again. False when one is asked or running, or was just asked. A
+// server whose check names an install that does not update itself (a
+// checkout, an unknown one) is never offered its update: only the app's.
 func (d *desktop) startUpdate(ctx context.Context, req core.UpdateRequest) (core.UpdateAnswer, bool) {
 	b := d.current()
 	if b == nil {
@@ -514,14 +516,14 @@ func (d *desktop) startUpdate(ctx context.Context, req core.UpdateRequest) (core
 		return core.UpdateAnswer{Started: true, Choice: core.ChoiceBoth, ServerStep: core.StepUpdater}, true
 	}
 	behind := !kept || info.TooOld || info.Failed || info.UpdateAvailable
-	opts := core.SelfUpdatePlan(appVersion, from, behind)
+	latest := keptLatest(info, kept)
+	opts := core.SelfUpdatePlan(appVersion, from, info.Install, behind, latest)
 	canSelf, _ := d.installer.Supported()
 	if old || !canSelf || !opts.Any() || req.Fallback {
+		if !core.ServerUpdates(info.Install) {
+			return core.UpdateAnswer{}, true
+		}
 		return d.startServerUpdate(ctx, t, from, homebrew, req.Task && !req.Fallback)
-	}
-	latest := ""
-	if kept && !info.Failed {
-		latest = info.Latest
 	}
 	// The update of the app holds the target while it is asked or runs
 	// (its server part, by the Updater, under the same kind of hold).
@@ -608,10 +610,19 @@ func (d *desktop) startServerUpdate(ctx context.Context, t core.Target, from str
 	return core.UpdateAnswer{Started: true, Choice: core.ChoiceServer, ServerStep: core.StepUpdater}, true
 }
 
-// startAppUpdate asks to update the app alone to the current target's
-// version (the app-old page's link): only when the app reads the target's
-// health now and finds a server newer than itself, from a signed release,
-// and can update itself. True once the user said yes and it started.
+// keptLatest is the newest release a kept check reports, "" when unknown.
+func keptLatest(info core.ReleaseInfo, kept bool) string {
+	if !kept || info.Failed {
+		return ""
+	}
+	return info.Latest
+}
+
+// startAppUpdate asks to update the app alone (the app-old page's link) to
+// the newest release the target's kept check reports, or to the target's
+// version when newer: only when the app reads the target's health now, finds
+// a signed release newer than itself, and can update itself. True once the
+// user said yes and it started.
 func (d *desktop) startAppUpdate(ctx context.Context) bool {
 	b := d.current()
 	if b == nil {
@@ -623,12 +634,14 @@ func (d *desktop) startAppUpdate(ctx context.Context) bool {
 	if err != nil {
 		return false
 	}
-	opts := core.SelfUpdatePlan(appVersion, v, false)
+	t := b.Target
+	info, kept := d.releases.Kept(t)
+	latest := keptLatest(info, kept)
+	opts := core.SelfUpdatePlan(appVersion, v, info.Install, false, latest)
 	if ok, _ := d.installer.Supported(); !ok || !opts.AppOnly {
 		return false
 	}
-	t := b.Target
-	if !d.self.Begin(t, v, "") {
+	if !d.self.Begin(t, v, latest) {
 		return false
 	}
 	id := d.self.Asking()
@@ -656,10 +669,14 @@ func (d *desktop) recheckUpdate() {
 	}
 }
 
-// serverRuns refuses to put the app's version in place when the target's
-// server no longer runs that version (its update rolled back meanwhile):
-// the app follows the server, never goes past it.
+// serverRuns refuses to put the app's version in place, when the app
+// follows its server ("Update server and app"), once the target's server no
+// longer runs that version (its update rolled back meanwhile). The app alone
+// may go past its server: no check.
 func (d *desktop) serverRuns(ctx context.Context, version string) error {
+	if !d.self.FollowsServer() {
+		return nil
+	}
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	v, err := d.serverVersion(ctx)
@@ -672,10 +689,27 @@ func (d *desktop) serverRuns(ctx context.Context, version string) error {
 	return nil
 }
 
-// appInfo is the app's part of the update check.
+// appInfo is the app's part of the update check: what "Update the app"
+// takes from the current target's kept check, and whether the app is past
+// that target's server.
 func (d *desktop) appInfo() core.AppUpdateInfo {
 	ok, why := d.installer.Supported()
-	return core.AppUpdateInfo{Version: appVersion, CanUpdate: ok, Reason: why}
+	a := core.AppUpdateInfo{Version: appVersion, CanUpdate: ok, Reason: why}
+	b := d.current()
+	if b == nil {
+		return a
+	}
+	d.mu.Lock()
+	from := d.version
+	if from == "" {
+		from = d.offline.Version
+	}
+	d.mu.Unlock()
+	info, kept := d.releases.Kept(b.Target)
+	behind := !kept || info.TooOld || info.Failed || info.UpdateAvailable
+	opts := core.SelfUpdatePlan(appVersion, from, info.Install, behind, keptLatest(info, kept))
+	a.UpdateTo, a.AheadOfServer = opts.AppTo, opts.AppAhead
+	return a
 }
 
 // applySelf updates the app to version: downloaded, checked and swapped in,

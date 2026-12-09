@@ -32,9 +32,11 @@ tab. Where no PWA loads (the old-termote page), no tab runs tasks (psmux) or the
 `/desktop/update` (after Cancel the page stays where it was); a Homebrew install updates with brew by absolute path. When the server comes back on
 another version, the link starts again (`version_watch.go`).
 
-The app updates itself with its server (`internal/core/self_update.go`): one native dialog offers "Update server
-and app", "App only" (the server already runs a newer release) or Cancel. The server goes first, then the app
-downloads exactly the server's version from the release (`self_download.go`: fixed addresses, `checksums.txt`
+The app updates itself to the newest release (`internal/core/self_update.go`), whatever version its server runs:
+one native dialog offers "Update server and app" (never for a checkout or an unknown install, which `termote
+update` refuses), "App only" (to the newest release the server's check reports, past the server if need be; the
+PWA's `apiVersion` check catches a server the app no longer speaks to) or Cancel. With both, the server goes
+first and the app follows to the version it then runs. The app downloads that version from the release (`self_download.go`: fixed addresses, `checksums.txt`
 checked with the pinned Ed25519 key in `release_key.go`, the package's sha256 checked as it is written), renames
 itself to `<it>.old`, puts the new one in its place, quits and lets the new copy start (`self_swap*.go`). If the
 new copy does not come up within 180 s the old one puts itself back. Only one copy of the app may run during it

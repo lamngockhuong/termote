@@ -1543,6 +1543,12 @@ các mục dưới đây cần người kiểm trên hệ thống thật.
       không tích ô thì bản portable vẫn giữ đăng nhập, tích ô thì lần khởi động sau phải ghép cặp lại
 - [ ] Linux (Ubuntu 24.04): `sudo apt install ./<deb>`, khởi động từ menu ứng dụng (có icon),
       Cài đặt > Cập nhật ghi tên gói cần tải; `sudo apt remove termote-desktop` không để lại file nào
+- [ ] Ứng dụng cũ hơn bản phát hành mới nhất, server chạy từ mã nguồn: hộp thoại chỉ có "Chỉ ứng dụng", lên bản mới
+      nhất, và báo server vẫn ở phiên bản hiện tại; ứng dụng mở lại ở phiên bản đó và vẫn dùng được với server
+      chạy từ mã nguồn (hoặc hiện trang hướng dẫn cập nhật Termote)
+- [ ] Server đã cài, cũ hơn bản phát hành mới nhất: hộp thoại có "Cập nhật server và ứng dụng" và "Chỉ ứng dụng";
+      chọn "Chỉ ứng dụng" thì ứng dụng mới hơn server, và Cài đặt > Cập nhật báo ứng dụng mới hơn Termote
+- [ ] Server chạy từ mã nguồn: không hộp thoại nào đề nghị cập nhật server (`termote update` từ chối trường hợp này)
 
 ---
 

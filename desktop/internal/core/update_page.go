@@ -42,11 +42,12 @@ import (
 //   - GET /desktop/app-old: the page shown instead of the PWA when the
 //     server's API is newer than the app's page (?termote=older: older).
 //     With ?start=app&key=<k> (its button, a link) the app updates itself
-//     to the server's version, taken only with the one-time key of the page
-//     Go served last (not a link any content of the window loads, such as
-//     an image), when the app reads the target's health
-//     itself at that moment and finds a server newer than the app (nothing
-//     of the request counts), the app is a release build, updateGap passed
+//     to the newest release the target's kept check reports (or the
+//     server's version, when newer), taken only with the one-time key of the
+//     page Go served last (not a link any content of the window loads, such
+//     as an image), when the app reads the target's health itself at that
+//     moment and finds a signed release newer than the app to go to
+//     (nothing of the request counts), the app is a release build, updateGap passed
 //     and no update runs; it then asks in the native dialog first.
 
 // releasesURL is where a newer desktop app is found (shown as text: the
@@ -69,11 +70,16 @@ type UpdateAnswer struct {
 }
 
 // AppUpdateInfo is the app's part of the update check: its version,
-// whether it can update itself here, and why not.
+// whether it can update itself here, and why not; the version "Update the
+// app" takes ("" for none, always sent: an app before it sends none, and
+// the PWA then keeps its own rule), and whether that version is past the
+// server's.
 type AppUpdateInfo struct {
-	Version   string `json:"version"`
-	CanUpdate bool   `json:"canUpdate"`
-	Reason    string `json:"reason,omitempty"`
+	Version       string `json:"version"`
+	CanUpdate     bool   `json:"canUpdate"`
+	Reason        string `json:"reason,omitempty"`
+	UpdateTo      string `json:"updateTo"`
+	AheadOfServer bool   `json:"aheadOfServer,omitempty"`
 }
 
 // updateCheckAnswer is the check, with the app's part computed at each
@@ -92,17 +98,17 @@ func (p *Proxy) serveUpdateCheck(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
+	// The app's part after the check: it reads the check just kept.
+	info := ReleaseInfo{Failed: true}
+	if b := p.backend(); b != nil && p.Releases != nil {
+		info = p.Releases.Check(r.Context(), b.Target, r.URL.Query().Get("force") == "1")
+	}
 	var app *AppUpdateInfo
 	if p.AppInfo != nil {
-		info := p.AppInfo()
-		app = &info
+		a := p.AppInfo()
+		app = &a
 	}
-	b := p.backend()
-	if b == nil || p.Releases == nil {
-		writeJSON(w, updateCheckAnswer{ReleaseInfo: ReleaseInfo{Failed: true}, App: app})
-		return
-	}
-	writeJSON(w, updateCheckAnswer{ReleaseInfo: p.Releases.Check(r.Context(), b.Target, r.URL.Query().Get("force") == "1"), App: app})
+	writeJSON(w, updateCheckAnswer{ReleaseInfo: info, App: app})
 }
 
 func (p *Proxy) serveUpdateStart(w http.ResponseWriter, r *http.Request) {
@@ -387,11 +393,23 @@ func selfUpdatePage(lang string, st SelfStatus, server UpdateStatus) string {
 
 // SelfConfirmText is the question the app asks, in lang, before it updates
 // itself with Termote on target: its own version app, the server's from, and
-// the choices o offers.
+// the choices o offers. When the app alone would go past the server, it
+// says the server stays on its version.
 func SelfConfirmText(lang, target, app, from string, o SelfOptions) string {
-	q := NativeText(lang, "update.selfApp", app, o.AppTo, target)
-	if o.Both {
+	var q string
+	switch {
+	case o.Both:
 		q = NativeText(lang, "update.selfBoth", target, fromText(lang, from), app)
+		switch {
+		case o.AppOnly && o.AppAhead:
+			q += " " + NativeText(lang, "update.selfAlsoPast", NativeText(lang, "update.yesAppOnly"), o.AppTo, target)
+		case o.AppOnly:
+			q += " " + NativeText(lang, "update.selfAlso", NativeText(lang, "update.yesAppOnly"), o.AppTo)
+		}
+	case o.AppAhead:
+		q = NativeText(lang, "update.selfAppNew", app, o.AppTo) + " " + NativeText(lang, "update.selfAhead", target)
+	default:
+		q = NativeText(lang, "update.selfApp", app, o.AppTo, target)
 	}
 	return q + " " + NativeText(lang, "update.selfAfter")
 }

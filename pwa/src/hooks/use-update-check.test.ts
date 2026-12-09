@@ -164,7 +164,30 @@ describe('useUpdateCheck', () => {
         version: '1.13.0',
         canUpdate: true,
         reason: undefined,
+        updateTo: undefined,
+        aheadOfServer: false,
       })
+      // The version its "Update the app" takes; '' for none or a bad one
+      for (const [updateTo, want] of [
+        ['1.14.0', '1.14.0'],
+        ['', ''],
+        ['1.0<x>', ''],
+      ]) {
+        respond({
+          latest: '1.14.0',
+          app: {
+            version: '1.13.0',
+            canUpdate: true,
+            updateTo,
+            aheadOfServer: true,
+          },
+        })
+        await act(() => result.current.check(true))
+        expect(result.current.app).toMatchObject({
+          updateTo: want,
+          aheadOfServer: true,
+        })
+      }
       respond({
         failed: true,
         app: { version: 'dev', canUpdate: true, reason: 'from source' },
@@ -175,6 +198,8 @@ describe('useUpdateCheck', () => {
         version: 'dev',
         canUpdate: false,
         reason: 'from source',
+        updateTo: undefined,
+        aheadOfServer: false,
       })
       for (const app of [{ version: '1.0<x>' }, { canUpdate: true }, null]) {
         respond({ latest: '1.14.0', app })

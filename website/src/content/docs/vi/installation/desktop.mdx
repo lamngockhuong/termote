@@ -336,18 +336,21 @@ báo nếu đã là bản mới nhất. Khi server mới hơn ứng dụng quá 
 
 ### Tự cập nhật ứng dụng
 
-Cài đặt → Cập nhật hiện phiên bản của ứng dụng bên cạnh phiên bản của server. Khi một trong hai đã cũ, nút cập nhật
-hỏi bạn trong một hộp thoại duy nhất:
+Cài đặt → Cập nhật hiện phiên bản của ứng dụng bên cạnh phiên bản của server, và báo khi ứng dụng mới hơn server.
+Khi một trong hai chưa lên bản phát hành mới nhất, nút cập nhật hỏi bạn trong một hộp thoại duy nhất:
 
 - **Cập nhật server và ứng dụng**: server cập nhật trước (trong một tab mới, hoặc do ứng dụng chạy), sau đó ứng dụng lên
-  đúng phiên bản server đang chạy. Server cài bằng Homebrew thì cập nhật qua brew, và ứng dụng chờ nó xong.
-- **Chỉ ứng dụng**: chỉ có khi server đã chạy bản phát hành mới hơn ứng dụng.
+  đúng phiên bản server đang chạy. Server cài bằng Homebrew thì cập nhật qua brew, và ứng dụng chờ nó xong. Không có
+  lựa chọn này khi server chạy từ mã nguồn: hãy cập nhật nó bằng `git pull` rồi build lại.
+- **Chỉ ứng dụng**: ứng dụng lên bản phát hành mới nhất, dù server đang chạy phiên bản nào. Nếu vì thế server cũ
+  hơn ứng dụng, hộp thoại sẽ báo: ứng dụng vẫn dùng được với server đó, nhưng một vài tính năng mới có thể cần cập nhật
+  server. Nếu hai bên không còn dùng chung một phiên bản API, ứng dụng hiện một trang hướng dẫn cách cập nhật Termote.
 - **Hủy**: không có gì thay đổi.
 
 Ứng dụng tải bản mới từ trang phát hành, kiểm tra chữ ký của `checksums.txt` và sha256 của file, rồi đóng các cửa
 sổ và mở lại bằng bản mới. Hãy đóng các cửa sổ khác của ứng dụng trước: nếu còn một bản khác của ứng dụng đang
 chạy, lần cập nhật dừng lại và báo cho bạn. Cài đặt, các đích và phiên đăng nhập được giữ nguyên. Ứng dụng không
-bao giờ lùi về bản cũ hơn, không vượt qua phiên bản của server, và không nhận bản phát hành chưa ký. Nếu bản mới
+bao giờ lùi về bản cũ hơn và không nhận bản phát hành chưa ký. Nếu bản mới
 không khởi động được trong vòng ba phút, bản cũ tự khôi phục lại.
 
 Ứng dụng chỉ tự cập nhật khi thay được chính file của nó:

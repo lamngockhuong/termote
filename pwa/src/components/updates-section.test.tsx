@@ -406,6 +406,88 @@ describe('UpdatesSection', () => {
       ).toBeInTheDocument()
     })
 
+    // The app moves to the newest release, past a checkout's version
+    it('offers the app the version it names, past the server', async () => {
+      mockState.app = {
+        version: '1.12.0',
+        canUpdate: true,
+        updateTo: '1.14.0',
+        aheadOfServer: true,
+      }
+      mockState.latest = LATEST
+      const onUpdateApp = vi.fn(async () => undefined)
+      renderSection({
+        server: { version: '1.13.0', install: 'checkout' },
+        onRunUpdate: vi.fn(async () => undefined),
+        runInApp: true,
+        onUpdateApp,
+      })
+      expect(
+        screen.getByText('A newer app is available: v1.14.0.'),
+      ).toBeInTheDocument()
+      expect(
+        screen.getByText(
+          'Termote stays on v1.13.0; some new features may work only once it is updated.',
+        ),
+      ).toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: /Update Termote and the app/ }),
+      ).not.toBeInTheDocument()
+      await act(async () =>
+        fireEvent.click(
+          screen.getByRole('button', { name: /Update the app to v1.14.0/ }),
+        ),
+      )
+      expect(onUpdateApp).toHaveBeenCalledTimes(1)
+    })
+
+    // The server's button already offers the app alone in its dialog
+    it('leaves the app to the server button when that one offers it', () => {
+      mockState.app = {
+        version: '1.12.0',
+        canUpdate: true,
+        updateTo: '1.14.0',
+        aheadOfServer: true,
+      }
+      mockState.latest = LATEST
+      renderSection({
+        onRunUpdate: vi.fn(async () => undefined),
+        runInApp: true,
+        onUpdateApp: vi.fn(async () => undefined),
+      })
+      expect(
+        screen.getByRole('button', { name: /Update Termote and the app/ }),
+      ).toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: /Update the app to/ }),
+      ).not.toBeInTheDocument()
+    })
+
+    it('says when the app is newer than the server, for any install', () => {
+      mockState.app = { version: '1.14.0', canUpdate: true, updateTo: '' }
+      mockState.latest = LATEST
+      renderSection({ server: { version: '1.13.0', install: 'checkout' } })
+      expect(
+        screen.getByText(
+          'This app (v1.14.0) is newer than Termote (v1.13.0); some new features may work only once Termote is updated.',
+        ),
+      ).toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: /Update the app/ }),
+      ).not.toBeInTheDocument()
+    })
+
+    // An app that names no update offers none, even behind its server
+    it('follows the app when it names no update', () => {
+      mockState.app = { version: '1.12.0', canUpdate: true, updateTo: '' }
+      mockState.latest = { ...LATEST, version: '1.13.0' }
+      renderSection({ onUpdateApp: vi.fn(async () => undefined) })
+      expect(
+        screen.queryByRole('button', { name: /Update the app/ }),
+      ).not.toBeInTheDocument()
+      expect(screen.queryByText(/older than Termote/)).not.toBeInTheDocument()
+    })
+
     it('says nothing of a build from source', () => {
       mockState.app = { version: 'dev', canUpdate: false }
       mockState.latest = { ...LATEST, version: '1.13.0' }
@@ -413,6 +495,16 @@ describe('UpdatesSection', () => {
       expect(screen.getByText('App vdev · Server v1.13.0')).toBeInTheDocument()
       expect(screen.queryByText(/older than Termote/)).not.toBeInTheDocument()
     })
+  })
+
+  it('offers no app update in a browser', () => {
+    mockState.app = { version: '1.12.0', canUpdate: true, updateTo: '1.14.0' }
+    mockState.latest = { ...LATEST, version: '1.13.0' }
+    renderSection({ onUpdateApp: vi.fn(async () => undefined) })
+    expect(
+      screen.queryByRole('button', { name: /Update the app/ }),
+    ).not.toBeInTheDocument()
+    expect(screen.queryByText(/newer app/)).not.toBeInTheDocument()
   })
 
   it('says the desktop app could not check', () => {
