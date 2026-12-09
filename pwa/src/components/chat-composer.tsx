@@ -457,9 +457,11 @@ export function ChatComposer({
     // Before the send: the agent can take the message before it answers
     const queuedAfter = userIdRef.current
     // A message goes to the conversation at once, with its images, the box
-    // and its images empty, as if already sent; a command or a shell line
-    // waits for the send. The box as it was, and its images, go back on a
-    // failure.
+    // and its images empty, as if already sent; so does one running the
+    // agent's own command or skill, which its transcript shows as the user's
+    // message. A built-in (it may leave no message, or end the session), a
+    // command the list does not know or a shell line waits for the send.
+    // The box as it was, and its images, go back on a failure.
     const attached = plain ? latest.current.images.items : []
     // Where each image goes in message, by its upload id
     const atOf = new Map<string | undefined, number>(
@@ -467,7 +469,7 @@ export function ChatComposer({
     )
     const draft = textRef.current
     const shown =
-      plain || (!cmd && !/^\s*[/!]/.test(message))
+      plain || (cmd ? cmd.source !== 'builtin' : !/^\s*[/!]/.test(message))
         ? addOutgoing(
             paneId,
             message,

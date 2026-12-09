@@ -1800,7 +1800,27 @@ describe('ChatComposer: a message shown before it is sent', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     await send()
     expect(box()).toHaveValue('!ls')
+    cleanup()
+    render(<ChatComposer {...props()} />)
+    type('/unknown-one now')
+    await send()
+    expect(box()).toHaveValue('/unknown-one now')
     expect(shown.result.current).toEqual([])
+  })
+
+  it("shows one running the agent's own command or skill at once", async () => {
+    mockSend.mockImplementation(() => new Promise(() => {}))
+    commandsStore.list = [
+      { name: 'review-pr', source: 'user', kind: 'skill' },
+    ] as AgentCommand[]
+    const shown = renderHook(() => useOutgoing('%3'))
+    render(<ChatComposer {...props()} />)
+    type('/review-pr 12')
+    await send()
+    expect(box()).toHaveValue('')
+    expect(shown.result.current).toEqual([
+      expect.objectContaining({ text: '/review-pr 12', state: 'sending' }),
+    ])
   })
 
   it('drops a message queued by an agent whose queue the Chat view does not show', async () => {
