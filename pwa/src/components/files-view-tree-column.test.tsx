@@ -488,6 +488,32 @@ describe('the content search beside an open file', () => {
     expect(await code()).toHaveTextContent('text of b.txt')
   })
 
+  it('asked for before the area is measured, with the column on, it ends there', async () => {
+    report = []
+    vi.stubGlobal('ResizeObserver', LateResizeObserver)
+    await show()
+    await openB()
+    act(() => requestFilesFocus('%1', 'search'))
+    act(() => {
+      for (const r of report) r(1000)
+    })
+    expect(within(list() as HTMLElement).getByRole('searchbox')).toHaveFocus()
+    // Already on: left as it was
+    expect(saved().filesTree).toBeUndefined()
+  })
+
+  it('on a narrow area already measured, it opens over the file', async () => {
+    width = 600
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver)
+    await show()
+    await openB()
+    act(() => requestFilesFocus('%1', 'search'))
+    expect(list()).toBeInTheDocument()
+    expect(searchBox()).toHaveFocus()
+    // Nothing waits to move it into a column
+    expect(saved().filesTree).toBeUndefined()
+  })
+
   it('asked for before a narrow area is measured, it stays over the file', async () => {
     report = []
     localStorage.setItem(
