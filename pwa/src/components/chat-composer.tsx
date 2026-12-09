@@ -40,7 +40,7 @@ import {
   restoreChatFiles,
   useChatFiles,
 } from '../hooks/use-chat-files'
-import { useFileDrop } from '../hooks/use-file-drop'
+import { type DropSource, useFileDrop } from '../hooks/use-file-drop'
 import {
   FOLLOW_NOTICES,
   followPathInFiles,
@@ -705,9 +705,10 @@ export function ChatComposer({
   // the agent reads each file where it is. A browser never learns a dropped
   // file's path: its images are attached as a paste would, any other file
   // is refused.
-  const dropPaths = (paths: string[]) => {
-    // Another machine's panes cannot see this computer's files
-    if (currentMachine()) {
+  const dropPaths = (paths: string[], from: DropSource) => {
+    // Another machine's panes cannot see this computer's files; the Files
+    // tree's are already the server's own
+    if (from === 'os' && currentMachine()) {
       setNotice({
         variant: 'warning',
         text: translate('shell.drop.otherMachine'),
@@ -716,7 +717,11 @@ export function ChatComposer({
     }
     const found: string[] = []
     for (const p of paths) {
-      const s = hasControlChar(p) ? null : serverPath(p, mux.caps)
+      const s = hasControlChar(p)
+        ? null
+        : from === 'files'
+          ? p
+          : serverPath(p, mux.caps)
       if (s === null) {
         setNotice({
           variant: 'warning',

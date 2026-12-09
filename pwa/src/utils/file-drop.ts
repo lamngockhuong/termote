@@ -126,6 +126,36 @@ export function dragHasFiles<E extends { dataTransfer: DataTransfer | null }>(
   return !!e.dataTransfer && [...e.dataTransfer.types].includes('Files')
 }
 
+// Files and folders dragged from Termote's own Files tree: their paths on
+// the server, as JSON (text/plain too, for any other place they land)
+export const FILES_PATHS_TYPE = 'application/x-termote-paths'
+
+export function setDraggedPaths(dt: DataTransfer, paths: string[]) {
+  dt.setData(FILES_PATHS_TYPE, JSON.stringify(paths))
+  dt.setData('text/plain', paths.join('\n'))
+  dt.effectAllowed = 'copy'
+}
+
+export function dragHasPaths<E extends { dataTransfer: DataTransfer | null }>(
+  e: E,
+): e is E & { dataTransfer: DataTransfer } {
+  return (
+    !!e.dataTransfer && [...e.dataTransfer.types].includes(FILES_PATHS_TYPE)
+  )
+}
+
+// The paths a drag from the Files tree carries; none for anything else
+export function draggedPaths(dt: DataTransfer): string[] {
+  try {
+    const v: unknown = JSON.parse(dt.getData(FILES_PATHS_TYPE))
+    return Array.isArray(v)
+      ? v.filter((p): p is string => typeof p === 'string' && p !== '')
+      : []
+  } catch {
+    return []
+  }
+}
+
 // An absolute path of at least two parts: "/clear" or "/model" alone is a
 // command, not a file
 function isDroppedPath(path: string): boolean {

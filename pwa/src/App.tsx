@@ -107,7 +107,7 @@ import { useChatHold } from './hooks/use-chat-hold'
 import { useCommandHistory } from './hooks/use-command-history'
 import { useDesktopUpdateStatus } from './hooks/use-desktop-update-status'
 import { useExitTransition } from './hooks/use-exit-transition'
-import { useFileDrop } from './hooks/use-file-drop'
+import { type DropSource, useFileDrop } from './hooks/use-file-drop'
 import {
   FOLLOW_NOTICES,
   followInFiles,
@@ -1547,15 +1547,20 @@ export default function App({
   // agent reads each file where it is: nothing is uploaded. A browser never learns a dropped file's path:
   // its images go up as a paste would, any other file is refused.
   const typeDroppedPaths = useCallback(
-    (paths: string[]) => {
-      // Another machine's panes cannot see this computer's files
-      if (currentMachine()) {
+    (paths: string[], from: DropSource) => {
+      // Another machine's panes cannot see this computer's files; the Files
+      // tree's are already the server's own
+      if (from === 'os' && currentMachine()) {
         showToast(t('shell.drop.otherMachine'), 'warning')
         return
       }
       const typed: string[] = []
       for (const p of paths) {
-        const s = hasControlChar(p) ? null : serverPath(p, mux.caps)
+        const s = hasControlChar(p)
+          ? null
+          : from === 'files'
+            ? p
+            : serverPath(p, mux.caps)
         if (s === null) {
           showToast(t('shell.drop.unreachable', { path: p }), 'warning')
           return

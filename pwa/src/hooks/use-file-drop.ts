@@ -2,17 +2,24 @@ import { type DragEvent, useEffect, useRef, useState } from 'react'
 import { isDesktop } from '../utils/desktop'
 import {
   baseName,
+  draggedPaths,
   dragHasFiles,
+  dragHasPaths,
   type FileDropTarget,
   onDesktopFileDrop,
 } from '../utils/file-drop'
+
+// Where dropped paths come from: the computer's file manager (the desktop
+// app; a Windows path may need mapping, another machine cannot see it), or
+// Termote's own Files tree (already the server's paths)
+export type DropSource = 'os' | 'files'
 
 interface FileDropHandlers {
   // Off: a drop does nothing (view-only), and the browser still never
   // opens the file in place of the app
   enabled: boolean
-  // The desktop app: the paths of the files dropped
-  onPaths: (paths: string[]) => void
+  // The desktop app, or the Files tree: the paths of the files dropped
+  onPaths: (paths: string[], from: DropSource) => void
   // A browser: the files dropped, without their paths; the desktop app: the
   // images among them, when its page gets their content too (Windows)
   onFiles: (files: File[]) => void
@@ -54,36 +61,45 @@ export function useFileDrop(target: FileDropTarget, h: FileDropHandlers) {
                 return false
               })
             : paths
-        if (latest.current.enabled && rest.length) latest.current.onPaths(rest)
+        if (latest.current.enabled && rest.length)
+          latest.current.onPaths(rest, 'os')
       }),
     [target],
   )
 
+  const carries = (e: DragEvent) => dragHasFiles(e) || dragHasPaths(e)
   const props = {
     // Off: no mark, so the desktop app shows no drop highlight either
     'data-file-drop-target': h.enabled ? target : undefined,
     onDragEnter: (e: DragEvent) => {
-      if (!dragHasFiles(e)) return
+      if (!carries(e)) return
       e.preventDefault()
       depth.current++
       if (latest.current.enabled) setOver(true)
     },
     onDragOver: (e: DragEvent) => {
-      if (!dragHasFiles(e)) return
+      if (!carries(e)) return
       e.preventDefault()
       e.dataTransfer.dropEffect = latest.current.enabled ? 'copy' : 'none'
     },
     onDragLeave: (e: DragEvent) => {
-      if (!dragHasFiles(e)) return
+      if (!carries(e)) return
       depth.current = Math.max(0, depth.current - 1)
       if (depth.current === 0) setOver(false)
     },
     onDrop: (e: DragEvent) => {
-      if (!dragHasFiles(e)) return
+      if (!carries(e)) return
+      // Also keeps a text field from taking the paths' text as typed
       e.preventDefault()
       depth.current = 0
       setOver(false)
       if (!latest.current.enabled) return
+      const dt = e.dataTransfer
+      if (!dragHasFiles(e)) {
+        const paths = draggedPaths(dt)
+        if (paths.length) latest.current.onPaths(paths, 'files')
+        return
+      }
       const files = [...e.dataTransfer.files]
       if (isDesktop()) {
         // The desktop app hands over the paths (onDesktopFileDrop). Where

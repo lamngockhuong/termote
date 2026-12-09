@@ -87,6 +87,30 @@ describe('useFileDrop', () => {
     expect(onFiles).toHaveBeenCalledTimes(1)
   })
 
+  it('takes the paths dragged from the Files tree, in a browser too', () => {
+    const onPaths = vi.fn()
+    const onFiles = vi.fn()
+    render(<Zone enabled onFiles={onFiles} onPaths={onPaths} />)
+    const type = 'application/x-termote-paths'
+    const drag = (json: string) => ({
+      dataTransfer: {
+        types: [type, 'text/plain'],
+        files: [],
+        getData: (t: string) => (t === type ? json : '/srv/a.md'),
+      },
+    })
+    fireEvent.dragEnter(zone(), drag(''))
+    expect(over()).toBe('true')
+    const ev = drag(JSON.stringify(['/srv/a.md', 5]))
+    expect(fireEvent.drop(zone(), ev)).toBe(false)
+    expect(over()).toBe('false')
+    expect(onPaths).toHaveBeenCalledWith(['/srv/a.md'], 'files')
+    // Not JSON: nothing
+    fireEvent.drop(zone(), drag('{'))
+    expect(onPaths).toHaveBeenCalledTimes(1)
+    expect(onFiles).not.toHaveBeenCalled()
+  })
+
   describe('the desktop app', () => {
     const pathsArrive = (paths: string[]) =>
       act(() => {
@@ -111,10 +135,10 @@ describe('useFileDrop', () => {
       fireEvent.drop(zone(), files([png, pdf]))
       expect(onFiles).toHaveBeenCalledWith([png])
       pathsArrive(['C:\\Users\\u\\shot.png', 'C:\\Users\\u\\a.pdf'])
-      expect(onPaths).toHaveBeenCalledWith(['C:\\Users\\u\\a.pdf'])
+      expect(onPaths).toHaveBeenCalledWith(['C:\\Users\\u\\a.pdf'], 'os')
       // Only that drop's: the next one gives every path
       pathsArrive(['/home/u/shot.png'])
-      expect(onPaths).toHaveBeenLastCalledWith(['/home/u/shot.png'])
+      expect(onPaths).toHaveBeenLastCalledWith(['/home/u/shot.png'], 'os')
     })
 
     it('takes only the paths when its page gets no files (macOS, Linux)', () => {
@@ -125,7 +149,7 @@ describe('useFileDrop', () => {
       fireEvent.drop(zone(), files([new File(['x'], 'a.pdf')]))
       pathsArrive(['/home/u/shot.png'])
       expect(onFiles).not.toHaveBeenCalled()
-      expect(onPaths).toHaveBeenCalledWith(['/home/u/shot.png'])
+      expect(onPaths).toHaveBeenCalledWith(['/home/u/shot.png'], 'os')
     })
 
     it('gives every path when they come long after the drop', () => {
@@ -136,7 +160,7 @@ describe('useFileDrop', () => {
       fireEvent.drop(zone(), files([png]))
       vi.advanceTimersByTime(6000)
       pathsArrive(['/home/u/shot.png'])
-      expect(onPaths).toHaveBeenCalledWith(['/home/u/shot.png'])
+      expect(onPaths).toHaveBeenCalledWith(['/home/u/shot.png'], 'os')
     })
   })
 })

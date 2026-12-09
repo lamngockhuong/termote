@@ -2785,6 +2785,27 @@ describe('ChatComposer dropped files', () => {
     expect(chips()).toEqual([])
   })
 
+  it('takes a file dragged from Files as a chip, on another machine too', async () => {
+    render(<ChatComposer {...props()} />)
+    const type = 'application/x-termote-paths'
+    setCurrentMachineForTest('0123456789abcdef')
+    try {
+      await act(async () => {
+        fireEvent.drop(box(), {
+          dataTransfer: {
+            types: [type, 'text/plain'],
+            files: [],
+            getData: (t: string) =>
+              t === type ? JSON.stringify(['/srv/app/notes.md']) : '',
+          },
+        })
+      })
+    } finally {
+      setCurrentMachineForTest('')
+    }
+    expect(chips()).toEqual(['Remove notes.md'])
+  })
+
   it('a refused message puts its files back', async () => {
     vi.stubEnv('MODE', 'desktop')
     mockSend.mockRejectedValueOnce(new AgentRequestError(409, 'busy', 'busy'))

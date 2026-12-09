@@ -4308,6 +4308,30 @@ describe('App', () => {
         )
       })
 
+      it('types the path of a file dragged from Files, on another machine too', async () => {
+        const paste = vi.fn(() => true)
+        terminalHandle = { paste }
+        render(<App />)
+        await screen.findByTestId('terminal-view')
+        const type = 'application/x-termote-paths'
+        setCurrentMachineForTest('0123456789abcdef')
+        try {
+          await act(async () => {
+            fireEvent.drop(dropZone(), {
+              dataTransfer: {
+                types: [type, 'text/plain'],
+                files: [],
+                getData: (t: string) =>
+                  t === type ? JSON.stringify(['/srv/my app/a.md']) : '',
+              },
+            })
+          })
+        } finally {
+          setCurrentMachineForTest('')
+        }
+        expect(paste).toHaveBeenCalledWith("'/srv/my app/a.md' ")
+      })
+
       it('types nothing for a view-only client', async () => {
         vi.stubEnv('MODE', 'desktop')
         const paste = vi.fn(() => true)

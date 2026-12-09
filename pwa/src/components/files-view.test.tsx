@@ -187,6 +187,38 @@ describe('FilesView', () => {
     expect(item('README.md')).toHaveAttribute('tabindex', '-1')
   })
 
+  it('with a mouse, a row drags its path on the host to the terminal or Chat', async () => {
+    const real = window.matchMedia
+    window.matchMedia = ((q: string) => ({
+      ...real(q),
+      matches: q === '(pointer: fine)',
+    })) as typeof window.matchMedia
+    try {
+      await show()
+      expect(item('README.md')).toHaveAttribute('draggable', 'true')
+      const data: Record<string, string> = {}
+      const dataTransfer = {
+        setData: (type: string, v: string) => {
+          data[type] = v
+        },
+        effectAllowed: 'all',
+      }
+      fireEvent.dragStart(item('README.md'), { dataTransfer })
+      expect(JSON.parse(data['application/x-termote-paths'])).toEqual([
+        '/home/kim/app/README.md',
+      ])
+      expect(data['text/plain']).toBe('/home/kim/app/README.md')
+      expect(dataTransfer.effectAllowed).toBe('copy')
+    } finally {
+      window.matchMedia = real
+    }
+  })
+
+  it('a touch screen drags no row: a finger resting on one opens its menu', async () => {
+    await show()
+    expect(item('README.md')).not.toHaveAttribute('draggable')
+  })
+
   it('opens a directory on click, showing its entries one level down', async () => {
     let finish!: () => void
     await show()

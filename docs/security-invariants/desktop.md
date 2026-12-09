@@ -121,7 +121,10 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   drives' mount and the distribution's share `detectWSLWindows` read), never to a view-only client or over the
   machine bridge; a drive path maps under the mount, a path in the distribution's own share loses the share, any
   other share is refused. A chip opens its file in Files only through the existing routes (the pane's root, a
-  Place, or `files/mentioned` once the transcript names it). A browser learns no dropped file's path: only images
+  Place, or `files/mentioned` once the transcript names it). A row dragged from the Files tree
+  (`setDraggedPaths`, its own type `application/x-termote-paths`, mouse only) carries the server's absolute path
+  the tree already shows, in any client and machine: taken without the WSL mapping or the other-machine refusal,
+  never with a control character, never read or uploaded. A browser learns no dropped file's path: only images
   go up, through Image uploads ([`files-write.md`](files-write.md)).
 - **Desktop device cookie** (`desktop/internal/core/pairing.go`, `autopair.go`, `device_name.go`,
   `targets.go`): the app signs in through the server's own `/pair` (a code from
