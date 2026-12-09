@@ -258,7 +258,8 @@ into the pane, a space apart and each one in single quotes when it holds a space
 shell would read, and the agent
 reads each file where it is. Nothing is uploaded. When the server runs in WSL, a Windows path is
 typed as WSL sees it (`C:\Users\me\a.pdf` becomes `/mnt/c/Users/me/a.pdf`); a file on another
-computer's share cannot be reached and is refused.
+computer's share cannot be reached and is refused. On Windows a dropped image is uploaded instead, as
+described above; on macOS and Linux its path is typed like any other file's.
 
 A browser never tells a page where a dropped file is, so there only images can be dropped: each one
 is uploaded as described above. A file dropped while another [machine](/usage/machines/) is open is

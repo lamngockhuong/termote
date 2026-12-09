@@ -87,20 +87,56 @@ describe('useFileDrop', () => {
     expect(onFiles).toHaveBeenCalledTimes(1)
   })
 
-  it('the desktop app takes the paths it hands over, never the DOM files', async () => {
-    vi.stubEnv('MODE', 'desktop')
-    const onFiles = vi.fn()
-    const onPaths = vi.fn()
-    render(<Zone enabled onFiles={onFiles} onPaths={onPaths} />)
-    fireEvent.drop(zone(), files([new File(['x'], 'a.png')]))
-    expect(onFiles).not.toHaveBeenCalled()
-    await act(async () => {
-      window.dispatchEvent(
-        new CustomEvent('termote-file-drop', {
-          detail: { paths: ['/a.pdf'], target: 'chat' },
-        }),
-      )
+  describe('the desktop app', () => {
+    const pathsArrive = (paths: string[]) =>
+      act(() => {
+        window.dispatchEvent(
+          new CustomEvent('termote-file-drop', {
+            detail: { paths, target: 'chat' },
+          }),
+        )
+      })
+    const png = new File(['x'], 'shot.png', { type: 'image/png' })
+
+    afterEach(() => {
+      vi.useRealTimers()
     })
-    expect(onPaths).toHaveBeenCalledWith(['/a.pdf'])
+
+    it('uploads the images its page gets, the other files as paths', () => {
+      vi.stubEnv('MODE', 'desktop')
+      const onFiles = vi.fn()
+      const onPaths = vi.fn()
+      render(<Zone enabled onFiles={onFiles} onPaths={onPaths} />)
+      const pdf = new File(['x'], 'a.pdf', { type: 'application/pdf' })
+      fireEvent.drop(zone(), files([png, pdf]))
+      expect(onFiles).toHaveBeenCalledWith([png])
+      pathsArrive(['C:\\Users\\u\\shot.png', 'C:\\Users\\u\\a.pdf'])
+      expect(onPaths).toHaveBeenCalledWith(['C:\\Users\\u\\a.pdf'])
+      // Only that drop's: the next one gives every path
+      pathsArrive(['/home/u/shot.png'])
+      expect(onPaths).toHaveBeenLastCalledWith(['/home/u/shot.png'])
+    })
+
+    it('takes only the paths when its page gets no files (macOS, Linux)', () => {
+      vi.stubEnv('MODE', 'desktop')
+      const onFiles = vi.fn()
+      const onPaths = vi.fn()
+      render(<Zone enabled onFiles={onFiles} onPaths={onPaths} />)
+      fireEvent.drop(zone(), files([new File(['x'], 'a.pdf')]))
+      pathsArrive(['/home/u/shot.png'])
+      expect(onFiles).not.toHaveBeenCalled()
+      expect(onPaths).toHaveBeenCalledWith(['/home/u/shot.png'])
+    })
+
+    it('gives every path when they come long after the drop', () => {
+      vi.stubEnv('MODE', 'desktop')
+      vi.useFakeTimers()
+      const onPaths = vi.fn()
+      render(<Zone enabled onFiles={vi.fn()} onPaths={onPaths} />)
+      fireEvent.drop(zone(), files([png]))
+      vi.advanceTimersByTime(6000)
+      pathsArrive(['/home/u/shot.png'])
+      expect(onPaths).toHaveBeenCalledWith(['/home/u/shot.png'])
+    })
   })
 })

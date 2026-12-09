@@ -108,9 +108,11 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   `data-file-drop-target` (the terminal, the Chat composer). Go hands the dropped paths and that mark to the page
   with `ExecJS` only when the page is on the app's own origin (as the token), both as JSON data, never as code
   (`fileDropScript`); the drop passes through the runtime's `FilesDropped` call, which the Desktop
-  proxy lets through. The page takes them as text the user typed: the terminal types them (double-quoted when they
-  hold whitespace), the Chat composer shows a chip each and adds them to the message. Termote uploads, reads or opens
-  none of them: the agent reads the file itself. A view-only client takes no drop, and a page showing another
+  proxy lets through. The page takes them as text the user typed: the terminal types them (quoted as below), the Chat
+  composer shows a chip each and adds them to the message. Termote uploads, reads or opens
+  none of them from its path: the agent reads the file itself. Where the page's own drop event carries the files
+  (WebView2, Windows), the images among them are uploaded as a browser's are, and the paths with their names in that
+  drop's next path event (within 5 s) are left out; Go reads no file for it. A view-only client takes no drop, and a page showing another
   machine refuses one (that machine cannot see this computer's files). A forged event only puts text into the page's
   own input, which the page can do anyway. The terminal types a path as it is only when it holds no character a shell
   treats specially, else single-quoted (POSIX `'\''`; PowerShell `''` for a drive or share path), never inside double
