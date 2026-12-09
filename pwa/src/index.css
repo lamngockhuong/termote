@@ -863,3 +863,11 @@ tr[data-open] .md-cell[data-clamped]::after,
     app-region: no-drag;
   }
 }
+
+/* A terminal or Chat composer that files are being dragged over (the
+   desktop app's Wails sets the class itself; a browser's drag sets it in
+   useFileDrop) */
+[data-file-drop-target].file-drop-target-active {
+  outline: 2px dashed var(--color-accent);
+  outline-offset: -2px;
+}

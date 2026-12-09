@@ -425,6 +425,12 @@ export default {
   'shell.image.uploading': 'Uploading image…',
   'shell.image.uploaded': 'Image uploaded: {path}',
   'shell.image.insert': 'Insert',
+  'shell.drop.notInserted': 'Path not inserted: {path}',
+  'shell.drop.otherMachine':
+    'The machine open here cannot see files on this computer: drop them while this computer is open',
+  'shell.drop.unreachable': "Termote's panes cannot reach this file: {path}",
+  'shell.drop.notImage':
+    'A browser can only drop images. To drop another file, use the desktop app: it inserts the path',
   'shell.copied': 'Copied',
   'shell.copyFailed': 'Could not copy',
   'shell.dragReported':

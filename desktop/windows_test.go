@@ -600,3 +600,49 @@ func TestTitleLanguage(t *testing.T) {
 		t.Fatalf("title %q", got)
 	}
 }
+
+// TestFileDropScript runs the script against a stand-in window: the page of
+// the app's origin gets the paths and the target as they were, odd
+// characters included; a page of another origin gets nothing.
+func TestFileDropScript(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		if os.Getenv("CI") != "" {
+			t.Fatal("node is not on PATH, and CI is set")
+		}
+		t.Skip("node is not on PATH")
+	}
+	const origin = "wails://localhost"
+	paths := []string{`C:\Users\a b\x.pdf`, "/tmp/\"</script>');alert(1)//.txt"}
+	script := fileDropScript(origin, paths, "terminal")
+	if strings.Contains(script, "</") {
+		t.Errorf("unescaped: %s", script)
+	}
+	var b strings.Builder
+	b.WriteString("const out=[];class CustomEvent{constructor(t,o){this.type=t;this.detail=o.detail}}\n")
+	for _, host := range []string{"localhost", "evil"} {
+		fmt.Fprintf(&b, "{const location={protocol:'wails:',host:%s};const window={dispatchEvent(e){out.push([e.type,e.detail])}};"+
+			"let n=out.length;%s;if(out.length===n)out.push(null)}\n", jsString(host), script)
+	}
+	b.WriteString("console.log(JSON.stringify(out))\n")
+	cmd := exec.Command(node, "-")
+	cmd.Stdin = strings.NewReader(b.String())
+	got, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("node: %v", err)
+	}
+	var results []json.RawMessage
+	if err := json.Unmarshal(got, &results); err != nil || len(results) != 2 {
+		t.Fatalf("node said %s (%v)", got, err)
+	}
+	want, _ := json.Marshal([]any{fileDropEvent, map[string]any{"paths": paths, "target": "terminal"}})
+	var a, w any
+	_ = json.Unmarshal(results[0], &a)
+	_ = json.Unmarshal(want, &w)
+	if fmt.Sprint(a) != fmt.Sprint(w) {
+		t.Errorf("app origin: %s, want %s", results[0], want)
+	}
+	if string(results[1]) != "null" {
+		t.Errorf("other origin: %s", results[1])
+	}
+}

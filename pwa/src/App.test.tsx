@@ -4277,6 +4277,66 @@ describe('App', () => {
       } as typeof base)
     }
 
+    describe('dropped files', () => {
+      afterEach(() => {
+        vi.unstubAllEnvs()
+        terminalHandle = null
+      })
+      const desktopDrop = async (paths: string[], target = 'terminal') => {
+        await act(async () => {
+          window.dispatchEvent(
+            new CustomEvent('termote-file-drop', {
+              detail: { paths, target },
+            }),
+          )
+        })
+      }
+      const dropZone = () =>
+        document.querySelector('[data-file-drop-target="terminal"]') as Element
+
+      it('the desktop app types their paths into the pane', async () => {
+        vi.stubEnv('MODE', 'desktop')
+        const paste = vi.fn(() => true)
+        terminalHandle = { paste }
+        render(<App />)
+        await screen.findByTestId('terminal-view')
+        await desktopDrop(['/home/u/a.pdf', '/home/u/my notes/b.html'])
+        await desktopDrop(['/x.txt'], 'chat')
+        expect(paste).toHaveBeenCalledTimes(1)
+        expect(paste).toHaveBeenCalledWith(
+          "/home/u/a.pdf '/home/u/my notes/b.html' ",
+        )
+      })
+
+      it('types nothing for a view-only client', async () => {
+        vi.stubEnv('MODE', 'desktop')
+        const paste = vi.fn(() => true)
+        terminalHandle = { paste }
+        render(<App readOnly />)
+        await screen.findByTestId('terminal-view')
+        await desktopDrop(['/home/u/a.pdf'])
+        expect(paste).not.toHaveBeenCalled()
+      })
+
+      it('a browser uploads dropped images and refuses other files', async () => {
+        withUploads()
+        mockAttachImageToTerminal.mockResolvedValue({ status: 'inserted' })
+        render(<App />)
+        await screen.findByTestId('terminal-view')
+        const pdf = new File(['x'], 'a.pdf', { type: 'application/pdf' })
+        await act(async () => {
+          fireEvent.drop(dropZone(), {
+            dataTransfer: { types: ['Files'], files: [image, pdf] },
+          })
+        })
+        await waitFor(() =>
+          expect(mockAttachImageToTerminal).toHaveBeenCalledTimes(1),
+        )
+        expect(mockAttachImageToTerminal.mock.calls[0][1]).toBe(image)
+        await screen.findByText(/A browser can only drop images/)
+      })
+    })
+
     it('offers nothing without the uploads capability', async () => {
       mockIsMobile.mockReturnValue(true)
       render(<App />)

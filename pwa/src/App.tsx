@@ -107,6 +107,7 @@ import { useChatHold } from './hooks/use-chat-hold'
 import { useCommandHistory } from './hooks/use-command-history'
 import { useDesktopUpdateStatus } from './hooks/use-desktop-update-status'
 import { useExitTransition } from './hooks/use-exit-transition'
+import { useFileDrop } from './hooks/use-file-drop'
 import {
   FOLLOW_NOTICES,
   followInFiles,
@@ -191,6 +192,7 @@ import {
   type DesktopWindowResult,
   openInMainDesktop,
 } from './utils/desktop-windows'
+import { hasControlChar, serverPath, shellQuotedPath } from './utils/file-drop'
 import { signOutPage } from './utils/files-persist'
 import { isFocusWindow } from './utils/focus-mode'
 import { visibleGroups, visibleSessions } from './utils/hidden-workspaces'
@@ -1477,9 +1479,9 @@ export default function App({
 
   // Types an uploaded path into the current pane, or offers to copy it.
   const insertUploadedPath = useCallback(
-    (insert: string) => {
+    (insert: string, notInserted: MessageKey = 'shell.image.notInserted') => {
       if (getTerminal()?.paste(`${insert} `)) return
-      showToast(t('shell.image.notInserted', { path: insert }), 'warning', {
+      showToast(t(notInserted, { path: insert }), 'warning', {
         label: t('shell.selectText.copy'),
         // No clipboard API over plain HTTP: that throws, and is caught too.
         onClick: () => {
@@ -1539,6 +1541,49 @@ export default function App({
     const file = await pickImageFile()
     if (file) await attachImage(file)
   }, [attachImage])
+
+  // Files dropped on the terminal. The desktop app types their paths, as
+  // this server's panes see them, quoted as a shell needs them, and the
+  // agent reads each file where it is: nothing is uploaded. A browser never learns a dropped file's path:
+  // its images go up as a paste would, any other file is refused.
+  const typeDroppedPaths = useCallback(
+    (paths: string[]) => {
+      // Another machine's panes cannot see this computer's files
+      if (currentMachine()) {
+        showToast(t('shell.drop.otherMachine'), 'warning')
+        return
+      }
+      const typed: string[] = []
+      for (const p of paths) {
+        const s = hasControlChar(p) ? null : serverPath(p, mux.caps)
+        if (s === null) {
+          showToast(t('shell.drop.unreachable', { path: p }), 'warning')
+          return
+        }
+        typed.push(shellQuotedPath(s))
+      }
+      insertUploadedPath(typed.join(' '), 'shell.drop.notInserted')
+    },
+    [mux.caps, showToast, insertUploadedPath, t],
+  )
+  const uploadDroppedFiles = useCallback(
+    async (files: File[]) => {
+      const images = files.filter((f) => f.type.startsWith('image/'))
+      if (images.length < files.length)
+        showToast(t('shell.drop.notImage'), 'warning')
+      if (images.length && !uploadsOn) {
+        showToast(uploadErrorMessage('uploads_unavailable', t), 'danger')
+        return
+      }
+      for (const image of images) await attachImage(image)
+    },
+    [uploadsOn, attachImage, showToast, t],
+  )
+  const terminalDrop = useFileDrop('terminal', {
+    enabled: !readOnly,
+    onPaths: typeDroppedPaths,
+    onFiles: (files) => void uploadDroppedFiles(files),
+  })
 
   // Pastes the clipboard's text; an image without text is uploaded instead
   // when the server takes uploads. Long press gets its own error wording.
@@ -3202,7 +3247,10 @@ export default function App({
                     {/* isolate: xterm.js's own layers keep their z-index in
                       here (the WebGL renderer's link layer is z-index 2 and
                       takes touches), under the gesture overlay below */}
-                    <div className="isolate h-full">
+                    <div
+                      {...terminalDrop.props}
+                      className={`isolate h-full ${terminalDrop.over ? 'file-drop-target-active' : ''}`}
+                    >
                       <TerminalStack
                         terminalRef={terminalRef}
                         panes={activeSession.panes ?? []}

@@ -336,6 +336,12 @@ export default {
   'chat.composer.useSuggestion': 'Dùng gợi ý',
   'chat.composer.hintSuggestion': 'Tab để dùng gợi ý',
   'chat.composer.hintEnter': 'Enter để gửi, Shift+Enter để xuống dòng',
+  'chat.files.list': 'File đã thả',
+  'chat.files.open': 'Mở trong Files: {path}',
+  'chat.files.remove': 'Bỏ {name}',
+  'chat.files.outside':
+    'File này nằm ngoài thư mục của pane và các Place. Muốn mở ở đây thì thêm thư mục chứa nó: termote restart --allow-path "{dir}". Dù vậy, agent vẫn đọc được file theo đường dẫn.',
+  'chat.files.tooMany': 'Mỗi tin nhắn kèm được tối đa {max} file.',
   'chat.attach.list': 'Ảnh đính kèm',
   'chat.attach.item': 'Ảnh đính kèm {n}, {state}',
   'chat.attach.uploading': 'đang tải lên',

@@ -121,6 +121,11 @@ export interface MuxSnapshot {
     files?: boolean
     // The server takes image uploads (/uploads).
     uploads?: boolean
+    // Under WSL: where Windows drives are mounted ("/mnt/") and the share
+    // Windows names this distribution by, so the desktop app turns a
+    // dropped file's path into the server's. Never to a view-only client.
+    wslMounts?: string
+    wslShare?: string
     // The server keeps deleted files for an Undo (files/delete, files/restore).
     trash?: boolean
     // Files offers folders besides the pane's (files/places): a full client.

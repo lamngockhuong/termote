@@ -375,6 +375,12 @@ export default {
   'shell.image.uploading': 'Đang tải ảnh lên…',
   'shell.image.uploaded': 'Đã tải ảnh lên: {path}',
   'shell.image.insert': 'Chèn',
+  'shell.drop.notInserted': 'Chưa chèn được đường dẫn: {path}',
+  'shell.drop.otherMachine':
+    'Máy đang mở không thấy file trên máy tính này: hãy thả file khi đang mở chính máy này',
+  'shell.drop.unreachable': 'Pane của Termote không mở được file này: {path}',
+  'shell.drop.notImage':
+    'Trình duyệt chỉ thả được ảnh. Muốn thả file khác, hãy dùng app desktop: app sẽ chèn đường dẫn của file',
   'shell.copied': 'Đã sao chép',
   'shell.copyFailed': 'Không sao chép được',
   'shell.dragReported':

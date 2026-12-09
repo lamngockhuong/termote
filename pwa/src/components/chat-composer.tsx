@@ -31,6 +31,24 @@ import {
   useChatAttachments,
 } from '../hooks/use-chat-attachments'
 import {
+  addChatFiles,
+  type ChatFile,
+  clearChatFiles,
+  MAX_CHAT_FILES,
+  messageWithFiles,
+  removeChatFile,
+  restoreChatFiles,
+  useChatFiles,
+} from '../hooks/use-chat-files'
+import { useFileDrop } from '../hooks/use-file-drop'
+import {
+  FOLLOW_NOTICES,
+  followPathInFiles,
+  followPathInPlaces,
+  openOutsideInFiles,
+  usePlaces,
+} from '../hooks/use-files'
+import {
   AgentRequestError,
   type PromptTemplate,
   sendAgentMessage,
@@ -44,6 +62,7 @@ import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import type { Translate } from '../i18n/translate'
 import { toAgentStatus } from '../types/session'
+import { currentMachine } from '../utils/api-base'
 import {
   isTextInsert,
   loadDraft,
@@ -69,6 +88,7 @@ import {
   onChatSelection,
   setChatSelection,
 } from '../utils/chat-selection'
+import { dirName, hasControlChar, serverPath } from '../utils/file-drop'
 import { matchTemplates } from '../utils/prompt-templates'
 import { isSendKey } from '../utils/send-key'
 import { serverErrorText } from '../utils/server-error'
@@ -90,8 +110,9 @@ import {
 } from '../utils/slash-commands'
 import { requestTemplateFill } from '../utils/template-fill-request'
 import { imageFromClipboard, pickImageFile } from '../utils/upload-image'
-import { TERMINAL_VIEW_ID } from '../view-ids'
+import { FILES_VIEW_ID, TERMINAL_VIEW_ID } from '../view-ids'
 import { ChatAttachments } from './chat-attachments'
+import { ChatFileChips } from './chat-file-chips'
 import { OpenTerminalButton } from './open-terminal-button'
 import { PromptCard, WaitingCard } from './prompt-card'
 import { SlashCommandList, slashOptionId } from './slash-command-list'
@@ -263,7 +284,10 @@ export function ChatComposer({
     )
   }, [userId])
   // A message waiting for the user to confirm it (/exit)
-  const [confirming, setConfirming] = useState<string | null>(null)
+  const [confirming, setConfirming] = useState<{
+    message: string
+    files: ChatFile[]
+  } | null>(null)
   const limitId = useId()
   const listId = useId()
   const hintId = useId()
@@ -279,6 +303,10 @@ export function ChatComposer({
   // id while a message is sending.
   const latest = useRef({ paneId, images })
   latest.current = { paneId, images }
+  // Files dropped on the box (desktop app): their paths go with the message
+  const files = useChatFiles(paneId)
+  // A dropped file may be in a Place: its chip opens it there
+  usePlaces(!!mux.caps.places)
 
   // Command suggestions: open while the message is only "/name" or, for an
   // agent whose skills follow "$" or "@" (or that runs a "/" skill anywhere),
@@ -419,7 +447,7 @@ export function ChatComposer({
   const canSend =
     !sending &&
     !!t.cursor &&
-    (text.trim() !== '' || images.ids.length > 0) &&
+    (text.trim() !== '' || images.ids.length > 0 || files.length > 0) &&
     !tooLong &&
     !images.uploading &&
     !images.failed
@@ -433,6 +461,9 @@ export function ChatComposer({
     imageIds: string[] = [],
     imageAt: number[] = [],
     replaceDraft = false,
+    // The dropped files whose paths message ends with: out of the box with
+    // the text, back with it on a failure
+    sentFiles: ChatFile[] = [],
   ) => {
     if (sending || !t.cursor) return
     // With images the agent receives "[Image #1] /cmd": text, not a command.
@@ -441,7 +472,7 @@ export function ChatComposer({
       ? undefined
       : commandOf(message, commands, COMMAND_ALIASES[agentName])
     if (cmd?.confirm && !confirmed) {
-      setConfirming(message)
+      setConfirming({ message, files: sentFiles })
       return
     }
     // "!" runs the rest as a shell command in the agent.
@@ -487,6 +518,7 @@ export function ChatComposer({
       setCaret(0)
       saveDraft(paneId, '')
       if (plain) latest.current.images.clear()
+      if (sentFiles.length) clearChatFiles(latest.current.paneId)
     }
     try {
       const { queued } = await sendAgentMessage(
@@ -519,6 +551,7 @@ export function ChatComposer({
       setText('')
       setCaret(0)
       saveDraft(latest.current.paneId, '')
+      if (sentFiles.length) clearChatFiles(latest.current.paneId)
       t.refresh()
       // A queued command opens its screen only after the turn: stay here
       if (!queued && cmd?.terminal && message.trim() === `/${cmd.name}`) {
@@ -531,6 +564,7 @@ export function ChatComposer({
         removeOutgoing(shown)
         const id = latest.current.paneId
         restoreChatAttachments(id, attached)
+        restoreChatFiles(id, sentFiles)
         const now = textRef.current
         const back = now ? `${draft}\n\n${now}` : draft
         textRef.current = back
@@ -627,10 +661,10 @@ export function ChatComposer({
   const send = (replaceDraft = false) => {
     if (!canSend) return
     const m = messageWithImages(
-      dollar ? closeTrailingSkill(text) : text,
+      messageWithFiles(dollar ? closeTrailingSkill(text) : text, files),
       images.ready,
     )
-    submit(m.text, false, m.ids, m.at, replaceDraft)
+    submit(m.text, false, m.ids, m.at, replaceDraft, files)
   }
 
   // An image attached goes where the caret is, as its "[Image #n]" token
@@ -665,6 +699,84 @@ export function ChatComposer({
     e.preventDefault()
     attachImage(file)
   }
+
+  // Files dropped on the composer. The desktop app gives their paths, as
+  // this server's panes see them: a chip each, the message names them and
+  // the agent reads each file where it is. A browser never learns a dropped
+  // file's path: its images are attached as a paste would, any other file
+  // is refused.
+  const dropPaths = (paths: string[]) => {
+    // Another machine's panes cannot see this computer's files
+    if (currentMachine()) {
+      setNotice({
+        variant: 'warning',
+        text: translate('shell.drop.otherMachine'),
+      })
+      return
+    }
+    const found: string[] = []
+    for (const p of paths) {
+      const s = hasControlChar(p) ? null : serverPath(p, mux.caps)
+      if (s === null) {
+        setNotice({
+          variant: 'warning',
+          text: translate('shell.drop.unreachable', { path: p }),
+        })
+        return
+      }
+      found.push(s)
+    }
+    if (addChatFiles(paneId, found) > 0)
+      setNotice({
+        variant: 'warning',
+        text: translate('chat.files.tooMany', { max: MAX_CHAT_FILES }),
+      })
+  }
+  const dropFiles = (list: File[]) => {
+    const dropped = list.filter((f) => f.type.startsWith('image/'))
+    if (dropped.length < list.length)
+      setNotice({ variant: 'warning', text: translate('shell.drop.notImage') })
+    if (dropped.length && !uploadsOn) {
+      showError(translate('dialogs.upload.unavailable'))
+      return
+    }
+    for (const f of dropped) attachImage(f)
+  }
+  const drop = useFileDrop('chat', {
+    enabled: !readOnly && !sending,
+    onPaths: dropPaths,
+    onFiles: dropFiles,
+  })
+
+  // A dropped file's chip opens it in Files: under the pane's folder or a
+  // Place, else read only once the agent's transcript names it (a message
+  // sent with it); otherwise it says which folder to add.
+  const openDroppedFile = mux.caps.files
+    ? async (path: string) => {
+        let result = await followPathInFiles(paneId, path)
+        if (result === 'outside')
+          result = await followPathInPlaces(paneId, path)
+        if (result === 'opened') {
+          showView(FILES_VIEW_ID)
+          return
+        }
+        if (result !== 'outside') {
+          const key = FOLLOW_NOTICES[result]
+          if (key) setNotice({ variant: 'warning', text: translate(key) })
+          return
+        }
+        const notice = await openOutsideInFiles(paneId, path, { readOnly })
+        if (notice === null) showView(FILES_VIEW_ID)
+        else
+          setNotice({
+            variant: 'info',
+            text:
+              notice === 'chat.view.outside'
+                ? translate('chat.files.outside', { dir: dirName(path) })
+                : translate(notice),
+          })
+      }
+    : undefined
 
   // An image removed takes its token out of the text.
   const removeImage = (key: number) => {
@@ -1043,7 +1155,10 @@ export function ChatComposer({
     </IconButton>
   )
   return (
-    <div className="shrink-0 border-t border-border bg-surface pb-safe ui-terminal:bg-bg">
+    <div
+      {...drop.props}
+      className={`shrink-0 border-t border-border bg-surface pb-safe ui-terminal:bg-bg ${drop.over ? 'file-drop-target-active' : ''}`}
+    >
       {live}
       {notice && (
         <Banner
@@ -1103,7 +1218,8 @@ export function ChatComposer({
         onConfirm={() => {
           setConfirming(null)
           // Only open while a message waits
-          submit(confirming as string, true)
+          if (confirming)
+            submit(confirming.message, true, [], [], false, confirming.files)
         }}
       >
         {translate('chat.composer.exitBody')}
@@ -1131,6 +1247,12 @@ export function ChatComposer({
       <ChatAttachments
         items={images.items}
         onRemove={removeImage}
+        disabled={sending}
+      />
+      <ChatFileChips
+        items={files}
+        onOpen={openDroppedFile && ((path) => void openDroppedFile(path))}
+        onRemove={(key) => removeChatFile(paneId, key)}
         disabled={sending}
       />
       {/* One card: the box over a row of its buttons, so the text keeps the

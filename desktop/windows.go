@@ -341,6 +341,10 @@ func (d *desktop) windowOptions(url string, popup bool) application.WebviewWindo
 		MinHeight:   360,
 		URL:         url,
 		Permissions: windowPermissions(),
+		// A file dropped on an element marked data-file-drop-target (the
+		// terminal, the Chat composer) reaches Go with its path
+		// (filesDropped); a drop anywhere else does nothing.
+		EnableFileDrop: true,
 	}
 	if popup {
 		opts.Width, opts.Height = 1100, 800
@@ -366,6 +370,7 @@ func (d *desktop) onWindowCreated(w application.Window) {
 		return
 	}
 	ww.OnWindowEvent(events.Common.WindowRuntimeReady, func(*application.WindowEvent) { d.giveToken(ww) })
+	ww.OnWindowEvent(events.Common.WindowFilesDropped, func(e *application.WindowEvent) { filesDropped(ww, e) })
 	ww.RegisterHook(events.Common.WindowClosing, func(*application.WindowEvent) { d.windowClosing(ww.ID()) })
 	// Windows' overlay goes to the window it last saw focused: a count sent
 	// before, or while another window had focus, reached that one only.
@@ -382,6 +387,38 @@ func (d *desktop) onWindowCreated(w application.Window) {
 func (d *desktop) giveToken(w *application.WebviewWindow) {
 	w.ExecJS("if(location.protocol+'//'+location.host===" + jsString(core.AppOrigin()) + "){window.__termoteDesktopToken=" +
 		jsString(d.proxy.Token()) + ";window.dispatchEvent(new Event('termote-desktop-token'))}")
+}
+
+// fileDropEvent is the page event a drop of files on the window becomes.
+const fileDropEvent = "termote-file-drop"
+
+// filesDropped hands w's page the paths of the files dropped on it, with
+// the drop target's mark: the page types or attaches them (a browser never
+// learns a dropped file's path).
+func filesDropped(w *application.WebviewWindow, e *application.WindowEvent) {
+	paths := e.Context().DroppedFiles()
+	if len(paths) == 0 {
+		return
+	}
+	target := ""
+	if det := e.Context().DropTargetDetails(); det != nil {
+		target = det.Attributes["data-file-drop-target"]
+	}
+	w.ExecJS(fileDropScript(core.AppOrigin(), paths, target))
+}
+
+// fileDropScript dispatches fileDropEvent with the paths and the target's
+// mark, only on the app's own origin, as giveToken; both go in as JSON
+// data, never as code.
+func fileDropScript(origin string, paths []string, target string) string {
+	data, _ := json.Marshal(struct {
+		Origin string   `json:"origin"`
+		Paths  []string `json:"paths"`
+		Target string   `json:"target"`
+	}{origin, paths, target})
+	return "(function(d){if(location.protocol+'//'+location.host!==d.origin)return;" +
+		"window.dispatchEvent(new CustomEvent(" + jsString(fileDropEvent) + ",{detail:{paths:d.paths,target:d.target}}))})(" +
+		string(data) + ")"
 }
 
 // windowClosing runs when window id closes: the main window closes every

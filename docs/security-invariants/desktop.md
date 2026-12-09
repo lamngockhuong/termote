@@ -25,7 +25,7 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   (or when the page sent one) and `Sec-Fetch-Site: same-origin`, so the server's `writeGuard` and
   `crossSiteRejection` run unchanged. `/wails/*` (runtime calls and Streams) is refused to another
   Origin, so the sandbox frame's `null` gets 403 without resting on Wails' own checks. `/wails/runtime`
-  takes no token, so it reaches Wails only for the calls the PWA makes (`runtime_filter.go`): Clipboard `SetText` and `Text`, Browser `OpenURL` for an http, https or mailto link only (its `args` read as Wails reads them, a map's `url` key); any other object or method (a window's title, closing or hiding
+  takes no token, so it reaches Wails only for the calls the PWA makes (`runtime_filter.go`): Clipboard `SetText` and `Text`, Browser `OpenURL` for an http, https or mailto link only (its `args` read as Wails reads them, a map's `url` key), Window `FilesDropped` (what the runtime sends for a file dropped on the window) only without `x-wails-window-name`, so it never names another window; any other object or method (a window's title, closing or hiding
   it, events, dialogs, bound calls), any method but POST, and anything the proxy cannot read answer 403
   `desktop_refused`, closed by default, logging the object and method numbers only. The call is read as
   Wails reads it: `json.Unmarshal` of the whole body (a key given twice keeps its last value, as for
@@ -103,6 +103,24 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   for a window Go finds by ID then, never into JS or HTML, and is never logged. This is the only way a page
   changes a window's title: the runtime filter refuses `Window.SetTitle` (Desktop proxy), and Wails'
   native message channel has no title command.
+- **Desktop file drop** (`desktop/windows.go`, `pwa/src/utils/file-drop.ts`, `pwa/src/hooks/use-file-drop.ts`,
+  `server/files_wsl.go`): every window takes a file drop (`EnableFileDrop`), acted on only over an element marked
+  `data-file-drop-target` (the terminal, the Chat composer). Go hands the dropped paths and that mark to the page
+  with `ExecJS` only when the page is on the app's own origin (as the token), both as JSON data, never as code
+  (`fileDropScript`); the drop passes through the runtime's `FilesDropped` call, which the Desktop
+  proxy lets through for the sending window only. The page takes them as text the user typed: the terminal types them (double-quoted when they
+  hold whitespace), the Chat composer shows a chip each and adds them to the message. Termote uploads, reads or opens
+  none of them: the agent reads the file itself. A view-only client takes no drop, and a page showing another
+  machine refuses one (that machine cannot see this computer's files). A forged event only puts text into the page's
+  own input, which the page can do anyway. The terminal types a path as it is only when it holds no character a shell
+  treats specially, else single-quoted (POSIX `'\''`; PowerShell `''` for a drive or share path), never inside double
+  quotes (`$(...)`, backticks and `$var` still expand there); a path with a control character is refused, in the
+  composer too. Under WSL the snapshot's caps carry `wslMounts` and `wslShare` (the
+  drives' mount and the distribution's share `detectWSLWindows` read), never to a view-only client or over the
+  machine bridge; a drive path maps under the mount, a path in the distribution's own share loses the share, any
+  other share is refused. A chip opens its file in Files only through the existing routes (the pane's root, a
+  Place, or `files/mentioned` once the transcript names it). A browser learns no dropped file's path: only images
+  go up, through Image uploads ([`files-write.md`](files-write.md)).
 - **Desktop device cookie** (`desktop/internal/core/pairing.go`, `autopair.go`, `device_name.go`,
   `targets.go`): the app signs in through the server's own `/pair` (a code from
   `termote pair --role full --expires never`; the form's `name`, kept only when the code has none, is the

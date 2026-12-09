@@ -37,11 +37,20 @@ import (
 
 // runtimeAllowed is object -> method of the calls the page may make:
 // Clipboard SetText and Text (pwa/src/utils/copy-text.ts), Browser OpenURL
-// (openExternal in pwa/src/utils/desktop.ts).
+// (openExternal in pwa/src/utils/desktop.ts), and Window FilesDropped, which
+// the runtime sends itself when the OS hands it a file dropped on the
+// window (handlePlatformFileDrop, on every OS in Wails 3.1.0). A
+// FilesDropped naming another window is refused: the paths come back only
+// to the page they were dropped on (desktop/windows.go, filesDropped).
 var runtimeAllowed = map[int]map[int]bool{
 	1: {0: true, 1: true}, // Clipboard: SetText, Text
+	6: {50: true},         // Window: FilesDropped
 	9: {0: true},          // Browser: OpenURL
 }
+
+// windowNameHeader names the window a runtime call is for; without it Wails
+// takes the window that sent it.
+const windowNameHeader = "x-wails-window-name"
 
 const (
 	// maxRuntimeBody bounds a body sent whole: the runtime splits above
@@ -179,7 +188,8 @@ func forwardRuntime(next http.Handler, w http.ResponseWriter, r *http.Request, b
 		refuse(w)
 		return
 	}
-	if !runtimeAllowed[obj][method] || (obj == 9 && method == 0 && !openURLAllowed(args)) {
+	if !runtimeAllowed[obj][method] || (obj == 9 && method == 0 && !openURLAllowed(args)) ||
+		(obj == 6 && r.Header.Get(windowNameHeader) != "") {
 		log.Printf("runtime: refused object %d method %d", obj, method)
 		refuse(w)
 		return
