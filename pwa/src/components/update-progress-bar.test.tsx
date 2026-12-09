@@ -137,4 +137,45 @@ describe('UpdateProgressBar', () => {
     )
     expect(u.cancel).toHaveBeenCalled()
   })
+
+  // The icon's dot and name follow the state; no percentage outside the
+  // download
+  it.each([
+    ['server', '', 'Update: Updating the server'],
+    ['ready', 'bg-accent', 'Update: v2.46.0 is ready'],
+    ['failed', 'bg-danger', 'Update: The update did not complete'],
+    ['done', 'bg-fg-muted', 'Update:'],
+  ] as const)('marks the %s state on the icon', (state, dot, name) => {
+    render(
+      <UpdateProgressBar
+        variant="rail"
+        update={update({ state, to: '2.46.0' })}
+      />,
+    )
+    const chip = screen.getByTestId('update-progress-chip')
+    expect(chip).toHaveAccessibleName(name)
+    const mark = chip.querySelector('.rounded-full')
+    if (dot) expect(mark).toHaveClass(dot)
+    else expect(mark).toBeNull()
+  })
+
+  it('closes the popover with Escape, focus back on the icon', () => {
+    render(
+      <UpdateProgressBar
+        variant="header"
+        update={update({ state: 'server' })}
+      />,
+    )
+    const chip = screen.getByTestId('update-progress-chip')
+    fireEvent.click(chip)
+    fireEvent.keyDown(screen.getByTestId('update-progress-popover'), {
+      key: 'Escape',
+    })
+    expect(screen.queryByTestId('update-progress-popover')).toBeNull()
+    expect(chip).toHaveFocus()
+    // A second click on the icon closes it too
+    fireEvent.click(chip)
+    fireEvent.click(chip)
+    expect(screen.queryByTestId('update-progress-popover')).toBeNull()
+  })
 })

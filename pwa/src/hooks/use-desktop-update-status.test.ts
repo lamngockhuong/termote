@@ -66,6 +66,19 @@ describe('useDesktopUpdateStatus', () => {
     expect(mockRead).toHaveBeenCalledTimes(reads)
   })
 
+  // A failed read keeps what was shown, and goes on while it changed
+  it('keeps the last status through a failed read', async () => {
+    at({ state: 'app', done: 1, total: 10 })
+    const { result } = renderHook(() => useDesktopUpdateStatus())
+    await settle()
+    mockRead.mockResolvedValueOnce(null)
+    await act(() => vi.advanceTimersByTimeAsync(POLL_MS))
+    expect(result.current.status).toMatchObject({ state: 'app', done: 1 })
+    const reads = mockRead.mock.calls.length
+    await act(() => vi.advanceTimersByTimeAsync(POLL_MS))
+    expect(mockRead).toHaveBeenCalledTimes(reads + 1)
+  })
+
   it('reads again on a kick', async () => {
     at({ state: 'idle' })
     const { result } = renderHook(() => useDesktopUpdateStatus())
@@ -113,6 +126,30 @@ describe('useDesktopUpdateStatus', () => {
     const reads = mockRead.mock.calls.length
     await act(() => vi.advanceTimersByTimeAsync(POLL_MS * 3))
     expect(mockRead).toHaveBeenCalledTimes(reads + 3)
+    hidden.mockRestore()
+  })
+
+  // A read that ends after unmount sets nothing; shown again while a read
+  // waits its turn reads nothing more
+  it('drops a read that ends after unmount, and a show while waiting', async () => {
+    at({ state: 'server' })
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
+    const { unmount } = renderHook(() => useDesktopUpdateStatus())
+    await settle()
+    const reads = mockRead.mock.calls.length
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    expect(mockRead).toHaveBeenCalledTimes(reads)
+    let release: (s: DesktopUpdateStatus) => void = () => {}
+    mockRead.mockImplementationOnce(
+      () => new Promise<DesktopUpdateStatus>((r) => (release = r)),
+    )
+    await act(() => vi.advanceTimersByTimeAsync(POLL_MS))
+    unmount()
+    await act(async () => release({ state: 'app' }))
+    await act(() => vi.advanceTimersByTimeAsync(POLL_MS * 3))
+    expect(mockRead).toHaveBeenCalledTimes(reads + 1)
     hidden.mockRestore()
   })
 

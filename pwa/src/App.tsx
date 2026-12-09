@@ -2679,41 +2679,44 @@ export default function App({
     void refreshSessions()
     notify(message, { variant: 'success' })
   }
-  const runUpdate =
+  const updatable =
     !readOnly &&
     !currentMachine() &&
-    (updateInApp || canTask) &&
     (install === 'release' || install === 'homebrew')
-      ? async (): Promise<string | undefined> => {
-          if (updateInApp) return askDesktopUpdate()
-          if (!updatePaneId) return undefined
-          let tabId: string | undefined
-          let paneId: string | undefined
-          let message: string
-          try {
-            ;({ tabId, paneId } = await runTermoteUpdate(updatePaneId))
-            message = t('settings.updates.runStarted', {
-              name: 'task:termote:update',
-            })
-          } catch (err) {
-            // The update already runs: its tab, as a new one would be
-            const running =
-              err instanceof RequestError && err.code === 'task_running'
-            if (!running || !(err instanceof RequestError))
-              // Said in Settings, over which a toast would not show
-              return t('settings.updates.runFailed', {
-                message:
-                  err instanceof RequestError
-                    ? serverErrorText(err, t)
-                    : t('tasks.runFailed'),
+  // The desktop app's updater, else the task in a new tab of the pane
+  const runUpdate = !updatable
+    ? undefined
+    : updateInApp
+      ? askDesktopUpdate
+      : canTask
+        ? async (): Promise<string | undefined> => {
+            let tabId: string | undefined
+            let paneId: string | undefined
+            let message: string
+            try {
+              ;({ tabId, paneId } = await runTermoteUpdate(updatePaneId))
+              message = t('settings.updates.runStarted', {
+                name: 'task:termote:update',
               })
-            tabId = err.tabId
-            message = t('settings.updates.runAlready')
+            } catch (err) {
+              // The update already runs: its tab, as a new one would be
+              const running =
+                err instanceof RequestError && err.code === 'task_running'
+              if (!running || !(err instanceof RequestError))
+                // Said in Settings, over which a toast would not show
+                return t('settings.updates.runFailed', {
+                  message:
+                    err instanceof RequestError
+                      ? serverErrorText(err, t)
+                      : t('tasks.runFailed'),
+                })
+              tabId = err.tabId
+              message = t('settings.updates.runAlready')
+            }
+            showUpdateTab(tabId, paneId, message)
+            return undefined
           }
-          showUpdateTab(tabId, paneId, message)
-          return undefined
-        }
-      : undefined
+        : undefined
 
   // Settings' update of the open machine: that machine's own update task,
   // through this server's proxy, in a new tab of the open pane's group

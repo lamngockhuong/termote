@@ -97,7 +97,7 @@ describe('the update status', () => {
   it('reads the app answer', async () => {
     vi.mocked(fetch).mockResolvedValue(
       new Response(
-        '{"state":"app","to":"2.46.0","done":57,"total":100,"details":true}',
+        '{"state":"app","to":"2.46.0","done":57,"total":100,"message":"m","details":true}',
       ),
     )
     expect(await readUpdateStatus()).toEqual({
@@ -105,7 +105,7 @@ describe('the update status', () => {
       to: '2.46.0',
       done: 57,
       total: 100,
-      message: undefined,
+      message: 'm',
       details: true,
     })
     expect(fetch).toHaveBeenCalledWith('/desktop/update-status')
