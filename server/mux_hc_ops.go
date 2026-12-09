@@ -168,7 +168,7 @@ func (m *hcMux) runNamed(ctx context.Context, p hcRunParams) (string, error) {
 	if !validHcAddress(t.Address) {
 		return "", errors.New("hc run: no local address in the reply")
 	}
-	m.state.upsert(t)
+	m.state.addRun(t)
 	m.bump()
 	return t.Address, nil
 }

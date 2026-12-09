@@ -723,11 +723,17 @@ func (s *hcState) reset(seq uint64, terminals []hcTerminal) {
 	s.mu.Unlock()
 }
 
-// upsert adds or replaces a terminal record Termote got from a reply (run),
-// so its tab shows before the created event arrives.
-func (s *hcState) upsert(t hcTerminal) {
+// addRun adds the record a run reply gave, so its tab shows before the
+// created event arrives. A record the events already hold for the address
+// is kept: it is as new as the reply or newer (the stream on its own
+// connection can bring created and foreground first), and the reply's,
+// from when the terminal started, has no foreground yet: put back, it would
+// hide the pane's folder until its foreground changed again.
+func (s *hcState) addRun(t hcTerminal) {
 	s.mu.Lock()
-	s.terminals[t.Address] = &t
+	if s.terminals[t.Address] == nil {
+		s.terminals[t.Address] = &t
+	}
 	s.mu.Unlock()
 }
 
