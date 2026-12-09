@@ -313,12 +313,11 @@ func TestSelfPaneID(t *testing.T) {
 		{"herdr-core, another core's terminal", "linux", hc, hcEnv("t9n", "/tmp/hc-other/default.sock"), "", ""},
 		{"herdr-core, a terminal not in the snapshot", "linux", hc, hcEnv("t1", hcSock), "", ""},
 		{"herdr-core, no hcEndpoint", "linux", Snapshot{Backend: "hc", Groups: hc.Groups}, hcEnv("t9n", hcSock), "", ""},
-		{"herdr-core on Windows", "windows", hc, hcEnv("t9n", hcSock), "", ""},
 		{"herdr-core variables, Herdr server", "linux", herdr, hcEnv("w1:p1", hcSock), "", ""},
 		{"herdr-core variables, tmux server", "linux", Snapshot{Backend: "tmux", HcEndpoint: hcSock, Groups: tmux.Groups}, hcEnv("%7", hcSock), "", ""},
 	} {
 		// The herdr-core socket paths are Unix ones, which filepath.IsAbs
-		// rejects on a Windows host: a match is only checked elsewhere.
+		// rejects on a Windows host: TestSelfPaneIDHcWindows checks a pipe.
 		if tc.snap.Backend == "hc" && tc.want != "" && runtime.GOOS == "windows" {
 			continue
 		}
@@ -329,6 +328,63 @@ func TestSelfPaneID(t *testing.T) {
 		}
 		if got := c.selfPaneID(tc.snap); got != tc.want {
 			t.Errorf("%s: %q, want %q", tc.name, got, tc.want)
+		}
+	}
+}
+
+// On Windows the core's endpoint is a named pipe, which filepath only
+// takes for absolute on a Windows host, and whose name Windows compares
+// without letter case.
+func TestSelfPaneIDHcWindows(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("Windows pipe paths")
+	}
+	agent := &AgentInfo{Name: "claude", Status: "working"}
+	const pipe = `\\.\pipe\herdr-core-u-default.sock`
+	groups := []Group{{ID: "s1", Tabs: []Tab{{ID: "s1:1", Panes: []Pane{{ID: "t9n", Agent: agent}, {ID: "t9o"}}}}}}
+	hc := Snapshot{Backend: "hc", HcEndpoint: pipe, Groups: groups}
+	hcEnv := func(id, sock string) map[string]string {
+		return map[string]string{"HC_TERMINAL_ID": id, "HC_TERMINAL_SOCKET": sock}
+	}
+	for _, tc := range []struct {
+		name string
+		snap Snapshot
+		env  map[string]string
+		want string
+	}{
+		{"the pipe", hc, hcEnv("t9n", pipe), "t9n"},
+		{"another letter case", hc, hcEnv("t9n", `\\.\PIPE\Herdr-Core-U-Default.sock`), "t9n"},
+		{"slashes", hc, hcEnv("t9n", "//./pipe/herdr-core-u-default.sock"), "t9n"},
+		{"another pipe", hc, hcEnv("t9n", `\\.\pipe\herdr-core-u-ovis.sock`), ""},
+		{"a relative socket", hc, hcEnv("t9n", `pipe\x`), ""},
+		{"no id", hc, map[string]string{"HC_TERMINAL_SOCKET": pipe}, ""},
+		{"no socket", hc, map[string]string{"HC_TERMINAL_ID": "t9n"}, ""},
+		{"a terminal not in the snapshot", hc, hcEnv("t1", pipe), ""},
+		{"no hcEndpoint", Snapshot{Backend: "hc", Groups: groups}, hcEnv("t9n", pipe), ""},
+	} {
+		c := newTestCLI(t, "windows")
+		maps.Copy(c.env, tc.env)
+		if got := c.selfPaneID(tc.snap); got != tc.want {
+			t.Errorf("%s: %q, want %q", tc.name, got, tc.want)
+		}
+	}
+}
+
+// Letter case tells two endpoints apart except on Windows.
+func TestSameHcEndpoint(t *testing.T) {
+	for _, tc := range []struct {
+		goos, a, b string
+		want       bool
+	}{
+		{"linux", "/run/hc/default.sock", "/run/hc/default.sock", true},
+		{"linux", "/run/hc/default.sock", "/run/HC/Default.sock", false},
+		{"linux", "/run/hc/default.sock", "/run/hc/other.sock", false},
+		{"darwin", "/run/hc/default.sock", "/run/HC/default.sock", false},
+		{"windows", "/run/hc/default.sock", "/run/HC/Default.sock", true},
+		{"windows", "/run/hc/default.sock", "/run/hc/other.sock", false},
+	} {
+		if got := sameHcEndpoint(tc.goos, tc.a, tc.b); got != tc.want {
+			t.Errorf("%s %q %q: %v, want %v", tc.goos, tc.a, tc.b, got, tc.want)
 		}
 	}
 }

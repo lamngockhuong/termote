@@ -44,7 +44,7 @@ func (c *cli) agentsWaitMine(args []string) error {
 }
 
 // errWaitMineSelf: wait --mine cannot tell which pane it runs in.
-var errWaitMineSelf = errors.New("--mine needs to know this command's pane, and its environment does not say for sure (psmux, Windows, or another pane's variables); name the jobs instead: termote agents wait --job <id>... (see termote agents jobs)")
+var errWaitMineSelf = errors.New("--mine needs to know this command's pane, and its environment does not say for sure (psmux, or another pane's variables); name the jobs instead: termote agents wait --job <id>... (see termote agents jobs)")
 
 // parseWaitMine reads wait --mine's arguments: its timeout.
 func (c *cli) parseWaitMine(args []string) (time.Duration, error) {

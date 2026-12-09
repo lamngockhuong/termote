@@ -178,8 +178,8 @@ một pane Termote không xác định được, khởi chạy lại việc thì
 việc nó giao thêm sau khi đã chuyển sang `review`, đều được theo dõi mà nó không phải nhớ; sau mỗi lần
 được báo, nó đọc pane rồi chạy lại `wait --mine`. Việc chưa có agent, hoặc việc có agent đã mất và đã
 được báo một lần, không bao giờ cản các việc khác, và lệnh chỉ báo không còn gì để chờ khi không việc
-nào còn agent có thể kết thúc lượt. Ở nơi Termote không xác định được pane của nó (psmux,
-Windows), `wait --mine` bị từ chối và orchestrator phải kê tên các việc bằng `--job`.
+nào còn agent có thể kết thúc lượt. Ở nơi Termote không xác định được pane của nó (psmux),
+`wait --mine` bị từ chối và orchestrator phải kê tên các việc bằng `--job`.
 
 ### Mức ưu tiên, thứ tự và workspace
 
@@ -439,8 +439,8 @@ hủy yêu cầu. Chỉ trình duyệt đã đăng nhập bằng mật khẩu ho
 Các file git bỏ qua trong worktree (cơ sở dữ liệu cục bộ, `node_modules`, kết quả build) bị xóa theo.
 Nhánh chỉ bị xóa khi một pull request đã merge của việc có head trùng với head của worktree; nếu
 không, nhánh được giữ và lệnh nói rõ lý do. Nếu tab đã đóng mà xóa worktree không thành, lệnh báo
-điều đó; chạy lại đúng lệnh ấy sẽ xóa nốt. Trên psmux, và trên Windows khi dùng herdr-core, Termote không biết
-lệnh chạy trong pane nào nên từ chối: hãy đóng tab và xóa worktree trong PWA.
+điều đó; chạy lại đúng lệnh ấy sẽ xóa nốt. Trên psmux, Termote không biết lệnh chạy trong pane nào
+nên từ chối: hãy đóng tab và xóa worktree trong PWA.
 
 Termote cũng tự xóa việc đã kết thúc: việc không đổi trong 30 ngày bị xóa ở lần sổ việc thay đổi tiếp
 theo (sửa việc ấy thì nó được giữ lại), và khi sổ đã đủ 200 việc, thêm một việc mới sẽ xóa trước việc

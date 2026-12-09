@@ -249,9 +249,10 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   - The CLI's own pane: the snapshot's `hcEndpoint` is the cleaned, absolute endpoint of the live
     connection's post-connect probe (`hcEndpoint` resolved from the same env and `core.lock` just
     before it, kept with the connection and cleared when it ends; `hcMux.selfEndpoint`). It is set
-    only over the local socket (`isLocalSocket`) and not on Windows: never over TCP (a full client,
-    a view-only device, `peek=1`), the machine bridge or the desktop socket
-    (`TestSnapshotHcEndpointOnlyOverTheLocalSocket`). The CLI matches it with `HC_TERMINAL_SOCKET`
+    only over the local socket (`isLocalSocket`): never over TCP (a full client, a view-only device,
+    `peek=1`), the machine bridge or the desktop socket (`TestSnapshotHcEndpointOnlyOverTheLocalSocket`,
+    on Windows too). On Windows it is a named pipe (`\\.\pipe\...`), whose server the probe's
+    `dialHerdr` checked is this user (`checkPipeServerUser`). The CLI matches it with `HC_TERMINAL_SOCKET`
     (see `self` in [agents](agents.md)).
   - Terminals without a space (`server/mux_hc_unlabeled.go`): helpers a pane started (`hc run`)
     show as a tab right after their parent's, the rest (another program's: Ovis, an ssh session,

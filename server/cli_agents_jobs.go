@@ -359,7 +359,7 @@ func (c *cli) agentsJobs(args []string) error {
 	self := ""
 	if mine {
 		if self = c.selfKey(s); self == "" {
-			return fmt.Errorf("--mine needs to know this command's pane, and its environment does not say for sure (psmux, Windows, or another pane's variables); list every job instead: termote agents jobs")
+			return fmt.Errorf("--mine needs to know this command's pane, and its environment does not say for sure (psmux, or another pane's variables); list every job instead: termote agents jobs")
 		}
 	}
 	var group Group

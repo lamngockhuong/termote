@@ -9,7 +9,6 @@ import (
 	"log"
 	"net/http"
 	"os"
-	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -287,8 +286,8 @@ type Snapshot struct {
 	WorktreeSetupProposal *settingsProposalRef `json:"worktreeSetupProposal,omitempty"`
 	// HcEndpoint: herdr-core's socket the live connection reached
 	// (hcMux.selfEndpoint), for the CLI to tell its own pane by
-	// HC_TERMINAL_SOCKET. Only over the local socket and not on Windows;
-	// never over TCP, the machine bridge or the desktop socket.
+	// HC_TERMINAL_SOCKET. Only over the local socket; never over TCP, the
+	// machine bridge or the desktop socket.
 	HcEndpoint string `json:"hcEndpoint,omitempty"`
 	// viewers: the panes (by paneKey) a terminal client of the backend's own
 	// shows, a user active there lately (tmux, Zellij list-clients); the
@@ -582,7 +581,7 @@ func registerMuxRoutes(mux *http.ServeMux, m Mux, tokens *tokenStore, uploads *u
 		if snap.Caps.WorktreeSetup && !isBridge(r.Context()) {
 			snap.WorktreeSetupProposal = agent.setupProposals.ref()
 		}
-		if se, ok := m.(selfEndpointer); ok && isLocalSocket(r.Context()) && runtime.GOOS != "windows" {
+		if se, ok := m.(selfEndpointer); ok && isLocalSocket(r.Context()) {
 			snap.HcEndpoint = se.selfEndpoint()
 		}
 		if snap.Groups == nil {

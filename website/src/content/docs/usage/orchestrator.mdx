@@ -179,8 +179,8 @@ pane, or from one Termote cannot tell, takes the job over. A job it starts while
 more work after setting `review`, is followed without it having to remember to; after each report
 it reads the pane and runs `wait --mine` again. A job with no agent, or whose lost agent was already
 reported once, never holds up the others, and the `wait` says there is nothing to wait for only
-when no job left has an agent that can end a turn. Where Termote cannot tell its pane (psmux,
-Windows), `wait --mine` is refused and the orchestrator names the jobs with `--job`.
+when no job left has an agent that can end a turn. Where Termote cannot tell its pane (psmux),
+`wait --mine` is refused and the orchestrator names the jobs with `--job`.
 
 ### Priority, order and workspace
 
@@ -439,8 +439,8 @@ paired device can confirm; the orchestrator's own command has no way to skip the
 Files git ignores in the worktree (local databases, `node_modules`, build output) are removed with
 it. The branch is deleted only when a merged pull request of the job has the worktree's head;
 otherwise it stays and the command says why. A remove that fails after the tab closed says so; the
-same command run again removes the rest. On psmux, and on Windows with herdr-core, Termote cannot tell
-which pane the command runs in, so it refuses: close the tab and remove the worktree in the PWA.
+same command run again removes the rest. On psmux, Termote cannot tell which pane the command runs
+in, so it refuses: close the tab and remove the worktree in the PWA.
 
 Termote also removes finished jobs on its own: one not changed for 30 days goes at the next change
 to the ledger (changing it keeps it), and when the ledger holds 200 jobs, adding one removes the
