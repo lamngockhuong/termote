@@ -10,7 +10,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ViewProps } from '../app-views'
 import { ThemeProvider } from '../contexts/theme-context'
-import { resetFilesStores } from '../hooks/use-files'
+import { requestFilesFocus, resetFilesStores } from '../hooks/use-files'
 import type { FileEntry } from '../hooks/use-mux-api'
 import { FILES_VIEWER_MIN } from '../utils/files-tree-width'
 import { FilesView } from './files-view'
@@ -18,11 +18,13 @@ import { FilesView } from './files-view'
 const mockTree = vi.fn()
 const mockContent = vi.fn()
 const mockSearch = vi.fn()
+const mockFind = vi.fn()
 vi.mock('../hooks/use-mux-api', async (orig) => ({
   ...(await orig<typeof import('../hooks/use-mux-api')>()),
   fetchFilesTree: (...a: unknown[]) => mockTree(...a),
   fetchFileContent: (...a: unknown[]) => mockContent(...a),
   searchFiles: (...a: unknown[]) => mockSearch(...a),
+  findFiles: (...a: unknown[]) => mockFind(...a),
 }))
 vi.mock('../utils/highlight', async (orig) => ({
   ...(await orig<typeof import('../utils/highlight')>()),
@@ -326,5 +328,117 @@ describe('the files list over a narrow file', () => {
       await screen.findByRole('menuitemcheckbox', { name: 'Files list' }),
     )
     await waitFor(() => expect(list()).toBeInTheDocument())
+  })
+})
+
+describe('the content search beside an open file', () => {
+  const answer = {
+    root: '/home/kim/app',
+    isRepo: false,
+    files: [
+      {
+        path: 'src/a.ts',
+        matches: [{ line: 2, text: 'foo', col: 0, ranges: [[0, 3]] }],
+        more: 0,
+      },
+    ],
+    truncated: false,
+    incomplete: false,
+    skipped: { sensitive: 0, hidden: 0, binary: 0, tooLarge: 0 },
+  }
+  const searchKey = { key: 'F', code: 'KeyF', ctrlKey: true, shiftKey: true }
+  const searchBox = () =>
+    screen.getByRole('searchbox', { name: 'Search file contents' })
+  const hit = () => screen.findByRole('button', { name: /^2foo/ })
+
+  beforeEach(() => {
+    mockSearch.mockReset()
+    mockSearch.mockResolvedValue(answer)
+  })
+
+  it('Ctrl+Shift+F shows it in the column and focuses it, the file stays', async () => {
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver)
+    await show()
+    await openB()
+    fireEvent.keyDown(await code(), searchKey)
+    expect(within(list() as HTMLElement).getByRole('searchbox')).toBe(
+      searchBox(),
+    )
+    expect(searchBox()).toHaveFocus()
+    expect(await code()).toHaveTextContent('text of b.txt')
+    expect(screen.getByRole('tab', { selected: true })).toHaveTextContent(
+      'b.txt',
+    )
+    // Its buttons go under the box rather than squeeze it
+    expect(screen.getByTestId('content-search-bar')).toHaveClass('flex-wrap')
+  })
+
+  it('shows a hidden column again', async () => {
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver)
+    await show()
+    await openB()
+    fireEvent.click(listButton())
+    expect(list()).toBeNull()
+    act(() => requestFilesFocus('%1', 'search'))
+    expect(list()).toBeInTheDocument()
+    expect(searchBox()).toHaveFocus()
+    expect(saved().filesTree).toBe(true)
+  })
+
+  it('a result opens its file at the line, the results still listed', async () => {
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver)
+    await show()
+    await openB()
+    fireEvent.keyDown(await code(), searchKey)
+    fireEvent.change(searchBox(), { target: { value: 'foo' } })
+    fireEvent.click(await hit())
+    await waitFor(async () =>
+      expect(await code()).toHaveTextContent('text of src/a.ts'),
+    )
+    await waitFor(async () =>
+      expect((await code()).querySelector('[data-line="2"]')).toHaveClass(
+        'bg-accent/15',
+      ),
+    )
+    expect(searchBox()).toHaveValue('foo')
+    expect(await hit()).toBeInTheDocument()
+  })
+
+  it('over a narrow file: opened on the search, a result closes it, kept for the next time', async () => {
+    await show()
+    await openB()
+    fireEvent.keyDown(await code(), searchKey)
+    expect(list()).toBeInTheDocument()
+    expect(searchBox()).toHaveFocus()
+    expect(await code()).toHaveTextContent('text of b.txt')
+    fireEvent.change(searchBox(), { target: { value: 'foo' } })
+    fireEvent.click(await hit())
+    expect(list()).toBeNull()
+    await waitFor(async () =>
+      expect(await code()).toHaveTextContent('text of src/a.ts'),
+    )
+    fireEvent.click(listButton())
+    expect(searchBox()).toHaveValue('foo')
+    expect(searchBox()).toHaveFocus()
+    expect(await hit()).toBeInTheDocument()
+  })
+
+  it('a name found in the list over the file opens it and closes the list', async () => {
+    mockFind.mockResolvedValue({
+      root: '/home/kim/app',
+      isRepo: false,
+      results: [{ path: 'src/a.ts', ignored: false, sensitive: false }],
+      truncated: false,
+      incomplete: false,
+    })
+    await show()
+    await openB()
+    fireEvent.click(listButton())
+    fireEvent.change(within(list() as HTMLElement).getByRole('searchbox'), {
+      target: { value: 'a.ts' },
+    })
+    fireEvent.click(await screen.findByRole('button', { name: /a\.ts/ }))
+    await waitFor(() => expect(list()).toBeNull())
+    expect(await code()).toHaveTextContent('text of src/a.ts')
   })
 })

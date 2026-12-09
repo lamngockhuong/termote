@@ -683,8 +683,12 @@ function PaneFiles({
     if (query.trim() || search.query) setRefreshTick((n) => n + 1)
   }
 
+  // The content search, focused. With a file open, in the list beside it
+  // (shown again if hidden) or over it: the file stays open.
   const showSearch = () => {
-    f.activate(null)
+    if (!tab) f.activate(null)
+    else if (!roomy) setListOpen(true)
+    else if (!settings.filesTree) updateSetting('filesTree', true)
     setPane('search')
     setFocusSearch((n) => n + 1)
   }
