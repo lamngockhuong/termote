@@ -1,4 +1,4 @@
-import { Check, Copy, X } from 'lucide-react'
+import { Check, Copy, ScrollText, X } from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'
 import { agentLabel } from '../chat-agents'
 import { revokeJobGrant } from '../hooks/use-jobs'
@@ -259,6 +259,7 @@ export function JobDetail({
           {ref && paneId && onOpenPane && (
             <Button
               variant="primary"
+              className="max-w-full"
               onClick={() => onOpenPane(paneId)}
               aria-label={t('jobs.card.openPane', { ref })}
             >
@@ -364,7 +365,6 @@ export function JobDetail({
                 <SetupRunChip run={run} kind={kind} />
                 <Button
                   size="sm"
-                  variant="ghost"
                   onClick={() => setLog(kind)}
                   aria-label={t(
                     kind === 'setup'
@@ -374,6 +374,7 @@ export function JobDetail({
                   )}
                   className="-my-2 pointer-coarse:-my-3"
                 >
+                  <ScrollText size={14} aria-hidden="true" />
                   {t('worktree.run.log')}
                 </Button>
               </span>
