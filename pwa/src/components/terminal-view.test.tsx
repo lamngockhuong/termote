@@ -41,6 +41,7 @@ const { FakeTerminal, FakeFit } = vi.hoisted(() => {
     }
     cols = 80
     rows = 24
+    textarea?: HTMLTextAreaElement
     dataCb: Listener<string> = () => {}
     binaryCb: Listener<string> = () => {}
     wheelCb: (ev: Pick<WheelEvent, 'deltaY' | 'deltaMode'>) => boolean = () =>
@@ -1546,6 +1547,93 @@ describe('TerminalView', () => {
     } finally {
       socket.state = 'connected'
     }
+  })
+
+  // The macOS Vietnamese input methods in WebKit replace the word on every
+  // key instead of composing it (events as Safari 27 sends them).
+  describe('insertReplacementText', () => {
+    function xtermTextarea(
+      container: HTMLElement,
+      term: { textarea?: HTMLTextAreaElement },
+      value: string,
+    ) {
+      const area = document.createElement('textarea')
+      area.value = value
+      area.setSelectionRange(0, value.length)
+      container.querySelector('[data-testid="terminal-view"]')!.append(area)
+      term.textarea = area
+      return area
+    }
+    function replace(
+      area: HTMLTextAreaElement,
+      data: string,
+      composing = false,
+    ) {
+      area.dispatchEvent(
+        new InputEvent('beforeinput', {
+          bubbles: true,
+          cancelable: true,
+          inputType: 'insertReplacementText',
+          data,
+          isComposing: composing,
+        }),
+      )
+    }
+
+    it('sends only what changed in the replaced word', () => {
+      const { container, term } = renderView()
+      const area = xtermTextarea(container, term, 'vie')
+      replace(area, 'viê')
+      expect(socket.send).toHaveBeenCalledWith('\x7fê')
+    })
+
+    // Safari 27 with Telex: Shift down, then the letter's insertText, then
+    // its keydown. Sent here once; xterm.js's own input listener never sees it.
+    it('sends a letter typed with Shift before its keydown, once', () => {
+      const { container, term } = renderView()
+      const area = xtermTextarea(container, term, '')
+      const xtermInput = vi.fn()
+      area.addEventListener('input', xtermInput)
+      const key = (type: string, k: string) =>
+        area.dispatchEvent(new KeyboardEvent(type, { key: k, bubbles: true }))
+      const input = () =>
+        area.dispatchEvent(
+          new InputEvent('input', {
+            bubbles: true,
+            inputType: 'insertText',
+            data: 'T',
+          }),
+        )
+      key('keydown', 'Shift')
+      input()
+      expect(socket.send).toHaveBeenCalledWith('T')
+      expect(xtermInput).not.toHaveBeenCalled()
+      // After a keydown the input belongs to xterm.js (an IME's keyCode 229)
+      socket.send.mockClear()
+      key('keydown', 'T')
+      input()
+      expect(socket.send).not.toHaveBeenCalled()
+      expect(xtermInput).toHaveBeenCalledTimes(1)
+      key('keyup', 'T')
+      key('keyup', 'Shift')
+    })
+
+    it('ignores other textareas, compositions and view-only panes', () => {
+      const { container, term, rerender } = renderView()
+      const other = document.createElement('textarea')
+      other.value = 'v'
+      other.setSelectionRange(0, 1)
+      container.querySelector('[data-testid="terminal-view"]')!.append(other)
+      replace(other, 'vi')
+      const area = xtermTextarea(container, term, 'v')
+      replace(area, 'vi', true)
+      // The same word again changes nothing in the pane
+      replace(area, 'v')
+      expect(socket.send).not.toHaveBeenCalled()
+      rerender(<TerminalView paneId="0" readOnly />)
+      replace(area, 'vi')
+      expect(socket.send).not.toHaveBeenCalled()
+    })
   })
 
   describe('paste event', () => {
