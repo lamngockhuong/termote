@@ -1,0 +1,7 @@
+# Built and machine-local files of the spike: never commit them.
+*.exe
+*.zip
+*.pfx
+*.cer
+*.msix
+*.msixbundle
