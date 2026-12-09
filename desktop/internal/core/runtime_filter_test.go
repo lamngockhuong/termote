@@ -284,8 +284,8 @@ func TestRuntimeFilterInFlight(t *testing.T) {
 }
 
 // A file dropped on a window reaches Go through the page (Window
-// FilesDropped): let through for the window that sent it, refused
-// when it names another one.
+// FilesDropped), with the window's own name, which Wails sets on every
+// request of a window.
 func TestRuntimeFilterFilesDropped(t *testing.T) {
 	_, h, got := runtimeProxy(t)
 	body := callBody(6, 50, map[string]any{
@@ -294,12 +294,13 @@ func TestRuntimeFilterFilesDropped(t *testing.T) {
 		"y":              2,
 		"elementDetails": map[string]any{"attributes": map[string]string{"data-file-drop-target": "terminal"}},
 	})
-	w := do(h, "POST", "/wails/runtime", strings.NewReader(body), map[string]string{"Content-Type": "application/json"})
-	if w.Code != 200 || len(*got) != 1 {
-		t.Fatalf("own window: %d %s", w.Code, w.Body)
+	for _, name := range []string{"", "window-1"} {
+		w := do(h, "POST", "/wails/runtime", strings.NewReader(body), map[string]string{"Content-Type": "application/json", "x-wails-window-name": name})
+		if w.Code != 200 {
+			t.Fatalf("window name %q: %d %s", name, w.Code, w.Body)
+		}
 	}
-	w = do(h, "POST", "/wails/runtime", strings.NewReader(body), map[string]string{"Content-Type": "application/json", windowNameHeader: "win-2"})
-	if w.Code != 403 || code(t, w) != "desktop_refused" || len(*got) != 1 {
-		t.Errorf("another window: %d %s", w.Code, w.Body)
+	if len(*got) != 2 {
+		t.Fatalf("Wails got %q", *got)
 	}
 }

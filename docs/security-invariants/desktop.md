@@ -25,7 +25,7 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   (or when the page sent one) and `Sec-Fetch-Site: same-origin`, so the server's `writeGuard` and
   `crossSiteRejection` run unchanged. `/wails/*` (runtime calls and Streams) is refused to another
   Origin, so the sandbox frame's `null` gets 403 without resting on Wails' own checks. `/wails/runtime`
-  takes no token, so it reaches Wails only for the calls the PWA makes (`runtime_filter.go`): Clipboard `SetText` and `Text`, Browser `OpenURL` for an http, https or mailto link only (its `args` read as Wails reads them, a map's `url` key), Window `FilesDropped` (what the runtime sends for a file dropped on the window) only without `x-wails-window-name`, so it never names another window; any other object or method (a window's title, closing or hiding
+  takes no token, so it reaches Wails only for the calls the PWA makes (`runtime_filter.go`): Clipboard `SetText` and `Text`, Browser `OpenURL` for an http, https or mailto link only (its `args` read as Wails reads them, a map's `url` key), Window `FilesDropped` (what the runtime sends for a file dropped on the window), whose paths come back only to the window that sent it (Wails sets `x-wails-window-name` to that window's own name on every request, over the page's); any other object or method (a window's title, closing or hiding
   it, events, dialogs, bound calls), any method but POST, and anything the proxy cannot read answer 403
   `desktop_refused`, closed by default, logging the object and method numbers only. The call is read as
   Wails reads it: `json.Unmarshal` of the whole body (a key given twice keeps its last value, as for
@@ -108,7 +108,7 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   `data-file-drop-target` (the terminal, the Chat composer). Go hands the dropped paths and that mark to the page
   with `ExecJS` only when the page is on the app's own origin (as the token), both as JSON data, never as code
   (`fileDropScript`); the drop passes through the runtime's `FilesDropped` call, which the Desktop
-  proxy lets through for the sending window only. The page takes them as text the user typed: the terminal types them (double-quoted when they
+  proxy lets through. The page takes them as text the user typed: the terminal types them (double-quoted when they
   hold whitespace), the Chat composer shows a chip each and adds them to the message. Termote uploads, reads or opens
   none of them: the agent reads the file itself. A view-only client takes no drop, and a page showing another
   machine refuses one (that machine cannot see this computer's files). A forged event only puts text into the page's
