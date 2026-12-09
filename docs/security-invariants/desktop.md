@@ -512,7 +512,9 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   `scripts/package-desktop.sh`): the app replaces itself only after the user's click in a native dialog a
   page cannot click: "Update server and app" (the target's check says a newer release exists, or could not
   tell, and names an install that updates itself: never a `checkout` or an `unknown` one, which `termote update`
-  refuses; for those no server update dialog opens at all), "App only" (to the newest release the target's own
+  refuses, and never a check of another Termote than the server the app reaches (`ServerInstall`: the CLI the app
+  runs reports another version than that server, or no command for a release or Homebrew install, its service
+  running another binary), which counts as `unknown`; for those no server update dialog opens at all), "App only" (to the newest release the target's own
   `update --check` reports (the target's own claim, taken only as a signed release newer than the app: `Stage`
   checks the signed listing), or the server's version when newer or the check is unknown, when that is a release
   newer than the app, 1.10.0 or later, whatever version the server runs: the PWA's `apiVersion` check catches a

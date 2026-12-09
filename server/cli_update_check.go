@@ -31,8 +31,22 @@ type updateCheck struct {
 	UpdateAvailable bool   `json:"updateAvailable"`
 	Command         string `json:"command,omitempty"`
 	// Reason: rate_limited, unreachable, no_release (no latest), or
-	// older_than_current, unsigned (a latest update refuses without a pin).
+	// older_than_current, unsigned (a latest update refuses without a pin),
+	// or service_elsewhere (the service runs another binary, so update
+	// refuses; Command is then empty, whatever latest is).
 	Reason string `json:"reason,omitempty"`
+}
+
+// foreignServiceExe is the binary the registered service runs when it is
+// not this install's current one (a checkout's dev shim registered it):
+// update would switch versions the service never runs, so it refuses.
+func (c *cli) foreignServiceExe() (string, bool) {
+	if sup, ok := c.installedSupervisor().(exeRegistrar); ok {
+		if exe, ok := sup.RegisteredExe(); ok && !sameFile(exe, c.currentExe()) {
+			return exe, true
+		}
+	}
+	return "", false
 }
 
 // unpinnedRefusal is why an update without --version refuses to go from
@@ -81,6 +95,15 @@ func updateCommand(kind string) string {
 func (c *cli) checkUpdate() updateCheck {
 	kind := c.installKind()
 	ans := updateCheck{Current: c.runningVersion(), Install: kind, Command: updateCommand(kind)}
+	// The desktop app runs this install's CLI for the server it reaches,
+	// which may be another one: no command tells it this install does not
+	// update that server.
+	elsewhere := false
+	if kind == "release" {
+		if _, elsewhere = c.foreignServiceExe(); elsewhere {
+			ans.Command = ""
+		}
+	}
 	latest, err := c.latestRelease()
 	if err != nil {
 		ans.Reason = "unreachable"
@@ -96,7 +119,11 @@ func (c *cli) checkUpdate() updateCheck {
 		// nothing to compare.
 		return ans
 	}
-	ans.Reason, _ = unpinnedRefusal(ans.Current, latest)
+	if elsewhere {
+		ans.Reason = "service_elsewhere"
+	} else {
+		ans.Reason, _ = unpinnedRefusal(ans.Current, latest)
+	}
 	ans.UpdateAvailable = ans.Reason == "" && latest != ans.Current
 	return ans
 }
@@ -109,6 +136,8 @@ func (c *cli) printUpdateCheck(ans updateCheck, asJSON bool) {
 		return
 	}
 	switch {
+	case ans.Reason == "service_elsewhere":
+		fmt.Fprintf(c.out, "The service runs another Termote than this install (v%s), so termote update does not update it; the newest release is v%s.\n", ans.Current, ans.Latest)
 	case ans.Latest == "":
 		fmt.Fprintf(c.out, "Could not check for updates (%s); this install runs v%s.\n", strings.ReplaceAll(ans.Reason, "_", " "), ans.Current)
 	case ans.UpdateAvailable && ans.Command != "":

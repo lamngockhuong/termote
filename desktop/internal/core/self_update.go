@@ -69,6 +69,22 @@ func ServerUpdates(install string) bool {
 	return install != "checkout" && install != "unknown"
 }
 
+// ServerInstall is the install kind of the server the app reaches, at
+// version server, as the check info tells it; "unknown" when that check
+// describes another Termote: the CLI the app runs reports a version other
+// than the server's, or names no command for a kind that has one (its
+// update refuses: the service runs another binary, a checkout's dev
+// shim registered it). Its update would never update that server.
+func ServerInstall(info ReleaseInfo, server string) string {
+	if info.Install != "release" && info.Install != "homebrew" {
+		return info.Install
+	}
+	if info.Command == "" || releaseVersionRe.MatchString(server) && info.Current != server {
+		return "unknown"
+	}
+	return info.Install
+}
+
 // SelfUpdatePlan is what the dialog offers for the app at version app and
 // its target's server at version server, an install of kind install;
 // serverBehind: the target's check said a newer release exists, or could
