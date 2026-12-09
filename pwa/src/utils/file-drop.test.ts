@@ -2,7 +2,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   baseName,
   dirName,
+  draggedPaths,
   FILE_DROP_EVENT,
+  FILES_PATHS_TYPE,
   fileTypeLabel,
   hasControlChar,
   onDesktopFileDrop,
@@ -26,6 +28,7 @@ describe('serverPath', () => {
     )
     expect(serverPath('d:/data/x', WSL)).toBe('/mnt/d/data/x')
     expect(serverPath('C:\\', WSL)).toBe('/mnt/c')
+    expect(serverPath('C:', WSL)).toBe('/mnt/c')
     expect(serverPath('C:\\x', { ...WSL, wslMounts: '/' })).toBe('/c/x')
   })
 
@@ -79,6 +82,7 @@ describe('path parts', () => {
   it('names, folders and types', () => {
     expect(baseName('C:\\Users\\u\\Report.final.PDF')).toBe('Report.final.PDF')
     expect(baseName('/tmp/x/')).toBe('x')
+    expect(baseName('/')).toBe('/')
     expect(dirName('/mnt/c/Users/u/a.pdf')).toBe('/mnt/c/Users/u')
     expect(dirName('/a.pdf')).toBe('/')
     expect(dirName('C:\\x\\a.pdf')).toBe('C:\\x')
@@ -150,10 +154,32 @@ describe('splitTrailingPaths', () => {
       expect(splitTrailingPaths(m)).toEqual({ text: m, paths: [] })
   })
 
+  it('takes no path that holds a control character', () => {
+    const m = 'see /a/b\x01c.pdf'
+    expect(splitTrailingPaths(m)).toEqual({ text: m, paths: [] })
+  })
+
   it('keeps a command before the paths', () => {
     expect(splitTrailingPaths('/review /src/a.ts')).toEqual({
       text: '/review',
       paths: ['/src/a.ts'],
     })
+  })
+})
+
+describe('draggedPaths', () => {
+  const dt = (data: string) =>
+    ({
+      getData: (t: string) => (t === FILES_PATHS_TYPE ? data : ''),
+    }) as unknown as DataTransfer
+
+  it('takes the non-empty strings of the JSON list', () => {
+    expect(draggedPaths(dt('["/a/b", "", 3, "/c"]'))).toEqual(['/a/b', '/c'])
+  })
+
+  it('takes none from anything else', () => {
+    expect(draggedPaths(dt('{"a": "/a"}'))).toEqual([])
+    expect(draggedPaths(dt('not json'))).toEqual([])
+    expect(draggedPaths(dt(''))).toEqual([])
   })
 })

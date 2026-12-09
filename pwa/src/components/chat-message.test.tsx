@@ -355,6 +355,22 @@ describe('ChatMessage', () => {
     expect(open).toHaveBeenCalledWith('/mnt/c/a/q.json')
   })
 
+  it('without an opener the chips only show their paths', () => {
+    render(
+      <ChatMessage
+        entry={{
+          id: 'u',
+          role: 'user',
+          parts: [{ kind: 'text', text: 'see /mnt/c/a/q.json' }],
+        }}
+      />,
+    )
+    const list = screen.getByRole('list', { name: 'Files of this message' })
+    expect(list).toHaveTextContent('q.jsonJSON')
+    expect(screen.queryByRole('button', { name: /^q\.json/ })).toBeNull()
+    expect(screen.getByTitle('/mnt/c/a/q.json')).toBeInTheDocument()
+  })
+
   it('a long user message is folded, with a button that opens and closes it', () => {
     const text = Array.from({ length: 20 }, (_, i) => `line ${i + 1}`).join(
       '\n',
