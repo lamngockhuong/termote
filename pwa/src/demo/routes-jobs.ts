@@ -477,16 +477,39 @@ const update: Handler = (req) => {
   if (add.length || drop.length) {
     j.ci ??= {}
     const ci = j.ci
+    const prs = ci.prs ?? []
+    const followsBranch = !!j.worktree || !!ci.branch
+    const unpinned = drop.filter((n) => ci.pins?.includes(n as number))
+    // A detached pull request of the branch stays out until attached again
+    const dropped = drop.filter(
+      (n) =>
+        prs.some((p) => p.number === n) &&
+        (followsBranch || !unpinned.includes(n)) &&
+        !ci.excluded?.includes(n as number),
+    ) as number[]
     let pins = (ci.pins ?? []).filter((n) => !drop.includes(n))
     for (const n of add as number[]) if (!pins.includes(n)) pins = [...pins, n]
     if (pins.length > 10)
       return invalid('up to 10 pull requests can be attached')
+    const excluded = [
+      ...(ci.excluded ?? []).filter((n) => !add.includes(n)),
+      ...dropped,
+    ]
+    if (excluded.length > 20)
+      return invalid('up to 20 pull requests of the branch can be detached')
+    const added = (add as number[]).filter((n) => !ci.pins?.includes(n))
     ci.pins = pins
-    ci.prs = (ci.prs ?? []).filter((p) => !p.pinned || pins.includes(p.number))
-    if (add.length)
-      event(req, j, 'pr', `pinned ${add.map((n) => `#${n}`).join(', ')}`)
-    if (drop.length)
-      event(req, j, 'pr', `unpinned ${drop.map((n) => `#${n}`).join(', ')}`)
+    ci.excluded = excluded.length ? excluded : undefined
+    ci.prs = prs.filter(
+      (p) =>
+        (!p.pinned || pins.includes(p.number)) && !excluded.includes(p.number),
+    )
+    if (added.length)
+      event(req, j, 'pr', `pinned ${added.map((n) => `#${n}`).join(', ')}`)
+    if (unpinned.length)
+      event(req, j, 'pr', `unpinned ${unpinned.map((n) => `#${n}`).join(', ')}`)
+    if (dropped.length)
+      event(req, j, 'pr', `excluded ${dropped.map((n) => `#${n}`).join(', ')}`)
   }
   if (b.title !== undefined) j.title = b.title.trim()
   if (typeof b.prompt === 'string') j.prompt = b.prompt

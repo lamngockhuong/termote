@@ -218,6 +218,92 @@ func TestCIPollerDefaultBranchAndPins(t *testing.T) {
 	}
 }
 
+// A pull request found by the branch can be detached: it is excluded, the
+// poller skips it while the branch's other pull requests stay, and
+// attaching it by number takes it off the list again.
+func TestCIPollerExcludeBranchPR(t *testing.T) {
+	ct := newCITest(t, "feat", "origin", "https://github.com/o/r.git")
+	id := ct.worktreeJob("feat")
+	ct.list("feat", ghPRJSON(12, "OPEN", "a", "o", ct.now()), ghPRJSON(15, "OPEN", "b", "o", ct.now()))
+	if j := ct.read(id); len(j.CI.PRs) != 2 {
+		t.Fatalf("first read %+v", j.CI.PRs)
+	}
+	j, err := ct.agent.jobs.update(id, "", func(j *job) error { return applyPRPins(ct.agent.jobs, j, nil, []int{12}) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fmt.Sprint(j.CI.Excluded) != "[12]" || len(j.CI.PRs) != 1 || j.CI.PRs[0].Number != 15 || len(j.CI.Pins) != 0 {
+		t.Fatalf("detached %+v", j.CI)
+	}
+	if e := j.Events[len(j.Events)-1]; e.Kind != "pr" || e.Text != "excluded #12" {
+		t.Errorf("event %+v", e)
+	}
+	// The branch still lists it: the poller skips it, and keeps the other
+	j = ct.read(id)
+	if len(j.CI.PRs) != 1 || j.CI.PRs[0].Number != 15 || fmt.Sprint(j.CI.Excluded) != "[12]" {
+		t.Errorf("read after detach %+v", j.CI)
+	}
+	// Detached while gh runs: it stays detached.
+	ct.gh.reply(prListArgs("github.com/o/r", "feat"), fakeGhReply{Out: "[" + ghPRJSON(12, "OPEN", "a", "o", ct.now()) + "," + ghPRJSON(15, "OPEN", "b", "o", ct.now()) + "]", SleepMS: 600})
+	done := make(chan job)
+	go func() { j, _ := ct.p.read(context.Background(), id); done <- j }()
+	time.Sleep(200 * time.Millisecond)
+	if _, err := ct.agent.jobs.update(id, "", func(j *job) error { return applyPRPins(ct.agent.jobs, j, nil, []int{15}) }); err != nil {
+		t.Fatal(err)
+	}
+	<-done
+	if j, _ = ct.agent.jobs.job(id); len(j.CI.PRs) != 0 || fmt.Sprint(j.CI.Excluded) != "[12 15]" {
+		t.Errorf("detached pull request came back: %+v", j.CI)
+	}
+	// Attached again by number: off the list, listed and pinned
+	j, err = ct.agent.jobs.update(id, "", func(j *job) error { return applyPRPins(ct.agent.jobs, j, []int{12}, nil) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fmt.Sprint(j.CI.Excluded) != "[15]" || fmt.Sprint(j.CI.Pins) != "[12]" {
+		t.Fatalf("attached again %+v", j.CI)
+	}
+	ct.list("feat", ghPRJSON(12, "OPEN", "a", "o", ct.now()), ghPRJSON(15, "OPEN", "b", "o", ct.now()))
+	j = ct.read(id)
+	if len(j.CI.PRs) != 1 || j.CI.PRs[0].Number != 12 || !j.CI.PRs[0].Pinned {
+		t.Errorf("read after attaching again %+v", j.CI.PRs)
+	}
+	// Detaching it again, pinned and the branch's: unpinned and excluded
+	j, err = ct.agent.jobs.update(id, "", func(j *job) error { return applyPRPins(ct.agent.jobs, j, nil, []int{12}) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(j.CI.PRs) != 0 || len(j.CI.Pins) != 0 || fmt.Sprint(j.CI.Excluded) != "[15 12]" {
+		t.Errorf("detached again %+v", j.CI)
+	}
+}
+
+// A pull request only attached by number, on a job that follows no branch,
+// is only unpinned; a number the job does not list is not excluded; the
+// list is capped.
+func TestApplyPRPinsExclude(t *testing.T) {
+	jt := newJobsTest(t)
+	j := &job{CI: &jobCI{Pins: []int{7}, PRs: []jobPR{{Number: 7, Pinned: true}}}}
+	if err := applyPRPins(jt.agent.jobs, j, nil, []int{7, 8}); err != nil {
+		t.Fatal(err)
+	}
+	if len(j.CI.Excluded) != 0 || len(j.CI.Pins) != 0 || len(j.CI.PRs) != 0 {
+		t.Errorf("pin only %+v", j.CI)
+	}
+	j = &job{CI: &jobCI{Branch: "feat"}}
+	var all []int
+	for n := 1; n <= maxJobExcluded+1; n++ {
+		j.CI.PRs = append(j.CI.PRs, jobPR{Number: n})
+		all = append(all, n)
+	}
+	if err := applyPRPins(jt.agent.jobs, j, nil, all); err == nil {
+		t.Error("excluded more than the cap")
+	}
+	if err := applyPRPins(jt.agent.jobs, j, nil, all[:maxJobExcluded]); err != nil || len(j.CI.Excluded) != maxJobExcluded {
+		t.Errorf("up to the cap: %v %+v", err, j.CI.Excluded)
+	}
+}
+
 func TestCIPollerFork(t *testing.T) {
 	ct := newCITest(t, "feat", "origin", "https://github.com/me/r.git", "upstream", "https://github.com/o/r.git")
 	id := ct.worktreeJob("feat")

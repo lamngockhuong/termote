@@ -351,7 +351,7 @@ func (p *ciPoller) read(ctx context.Context, id string) (job, error) {
 		}
 		c.Repo, c.Push, c.Error = t.repo.String(), t.push.String(), ""
 		// A pull request detached while gh ran stays detached.
-		c.PRs = slices.DeleteFunc(slices.Clone(prs), func(pr jobPR) bool { return pr.Pinned && !slices.Contains(c.Pins, pr.Number) })
+		c.PRs = keptPRs(prs, c)
 		pushFail, pushMerged = ciTransition(c, p.a.jobs, j)
 		pushReview = reviewTransition(c, p.a.jobs, j)
 		if reflect.DeepEqual(before, c) {
@@ -483,10 +483,14 @@ func ciFailText(prs []jobPR) string {
 }
 
 // pullRequests reads the job's pull requests: those of its branch (opened
-// from the pushed repo, and a closed one only when made after the job),
-// then each one attached by number.
+// from the pushed repo, and a closed one only when made after the job, and
+// none the user detached), then each one attached by number.
 func (p *ciPoller) pullRequests(ctx context.Context, j job, t ciTarget) ([]jobPR, error) {
 	var out []jobPR
+	var excluded []int
+	if j.CI != nil {
+		excluded = j.CI.Excluded
+	}
 	if t.byBranch {
 		list, err := p.gh.listPRs(ctx, t.repo, t.branch)
 		if err != nil {
@@ -494,7 +498,7 @@ func (p *ciPoller) pullRequests(ctx context.Context, j job, t ciTarget) ([]jobPR
 		}
 		for _, g := range list {
 			pr, ok := toJobPR(g, t.repo, t.push)
-			if !ok || pr.Foreign || (pr.State != prOpen && g.CreatedAt.Before(j.Created)) {
+			if !ok || pr.Foreign || (pr.State != prOpen && g.CreatedAt.Before(j.Created)) || slices.Contains(excluded, pr.Number) {
 				continue
 			}
 			out = append(out, pr)

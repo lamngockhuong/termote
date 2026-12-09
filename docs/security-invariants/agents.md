@@ -1011,7 +1011,9 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   kinds, and `read` moves the read mark only forward (`tsAfter`, or another conversation) and only
   with a cursor that verifies (`decodeCursor`) and a `lastTs` that is empty or an RFC 3339 time of 64
   bytes at most. `PATCH` takes `addPrs`/`removePrs` (numbers 1 to
-  10^9, 10 attached at most, one change). A browser's job is always `createdBy: "pwa"`, as is one
+  10^9, 10 attached at most, one change); removing a number the job lists and did not pin, or one
+  it pinned while it follows a branch, puts it on the job's `excluded` list (20 at most), which the
+  poller leaves out of the branch's pull requests until `addPrs` names it again. A browser's job is always `createdBy: "pwa"`, as is one
   another Termote's browser makes through Machines (`X-Termote-Origin-Auth` `password`, `device` or
   `none`); any other origin over the bridge (that Termote's CLI, Basic auth, or an older Termote that
   names none) makes a `createdBy: "machine"` job, so a job the PWA shows as the user's was made, as

@@ -17,6 +17,8 @@ import (
 const (
 	// maxJobPins pull requests can be attached to a job by number.
 	maxJobPins = 10
+	// maxJobExcluded pull requests found by the branch can be detached.
+	maxJobExcluded = 20
 	// maxJobPRs are kept on a job, the newest first.
 	maxJobPRs = 20
 	// maxCIFailing check names are kept for a pull request.
@@ -102,8 +104,11 @@ type jobCI struct {
 	// time the poller resolved it.
 	Branch string `json:"branch,omitempty"`
 	// Pins: the pull requests attached by number.
-	Pins []int   `json:"pins,omitempty"`
-	PRs  []jobPR `json:"prs,omitempty"`
+	Pins []int `json:"pins,omitempty"`
+	// Excluded: pull requests of the branch the user detached: never listed
+	// again until attached by number.
+	Excluded []int   `json:"excluded,omitempty"`
+	PRs      []jobPR `json:"prs,omitempty"`
 	// Error: why the last read failed, a ci_* code (never gh's text).
 	Error string `json:"error,omitempty"`
 	// Notified: the state last pushed (ciFailKey or ciMergedKey), so a
@@ -126,6 +131,7 @@ func (c *jobCI) clone() *jobCI {
 	}
 	n := *c
 	n.Pins = slices.Clone(c.Pins)
+	n.Excluded = slices.Clone(c.Excluded)
 	n.PRs = slices.Clone(c.PRs)
 	for i := range n.PRs {
 		n.PRs[i].Failing = slices.Clone(c.PRs[i].Failing)
@@ -315,6 +321,10 @@ func (s *jobStore) setJobCI(id string, op func(j *job) bool) (saved job, ok bool
 }
 
 // applyPRPins attaches and detaches pull requests by number in one change.
+// Detaching one the job lists but did not pin (found by its branch, as a
+// job without a worktree that ran on another branch can be) excludes it, so
+// the branch's other pull requests are still followed; attaching it by
+// number takes it off that list again.
 func applyPRPins(s *jobStore, j *job, add, remove []int) error {
 	if len(add) == 0 && len(remove) == 0 {
 		return nil
@@ -328,14 +338,27 @@ func applyPRPins(s *jobStore, j *job, add, remove []int) error {
 		j.CI = &jobCI{}
 	}
 	pins := slices.Clone(j.CI.Pins)
-	var added, removed []string
+	excluded := slices.Clone(j.CI.Excluded)
+	var added, removed, dropped []string
+	// A pinned pull request can be the branch's too, when the job follows one
+	followsBranch := j.Worktree != nil || j.CI.Branch != ""
 	for _, n := range remove {
+		pinned := false
 		if i := slices.Index(pins, n); i >= 0 {
 			pins = slices.Delete(pins, i, i+1)
 			removed = append(removed, "#"+strconv.Itoa(n))
+			pinned = true
+		}
+		listed := slices.ContainsFunc(j.CI.PRs, func(p jobPR) bool { return p.Number == n })
+		if listed && (!pinned || followsBranch) && !slices.Contains(excluded, n) {
+			excluded = append(excluded, n)
+			dropped = append(dropped, "#"+strconv.Itoa(n))
 		}
 	}
 	for _, n := range add {
+		if i := slices.Index(excluded, n); i >= 0 {
+			excluded = slices.Delete(excluded, i, i+1)
+		}
 		if !slices.Contains(pins, n) {
 			pins = append(pins, n)
 			added = append(added, "#"+strconv.Itoa(n))
@@ -344,15 +367,29 @@ func applyPRPins(s *jobStore, j *job, add, remove []int) error {
 	if len(pins) > maxJobPins {
 		return invalidJob(fmt.Sprintf("up to %d pull requests can be attached", maxJobPins))
 	}
-	j.CI.Pins = pins
-	j.CI.PRs = slices.DeleteFunc(j.CI.PRs, func(p jobPR) bool { return p.Pinned && !slices.Contains(pins, p.Number) })
+	if len(excluded) > maxJobExcluded {
+		return invalidJob(fmt.Sprintf("up to %d pull requests of the branch can be detached", maxJobExcluded))
+	}
+	j.CI.Pins, j.CI.Excluded = pins, excluded
+	j.CI.PRs = keptPRs(j.CI.PRs, j.CI)
 	if len(added) > 0 {
 		s.addEvent(j, "pr", "pinned "+strings.Join(added, ", "))
 	}
 	if len(removed) > 0 {
 		s.addEvent(j, "pr", "unpinned "+strings.Join(removed, ", "))
 	}
+	if len(dropped) > 0 {
+		s.addEvent(j, "pr", "excluded "+strings.Join(dropped, ", "))
+	}
 	return nil
+}
+
+// keptPRs is prs without the pull requests c no longer lists: one attached
+// by number and since detached, and one excluded.
+func keptPRs(prs []jobPR, c *jobCI) []jobPR {
+	return slices.DeleteFunc(slices.Clone(prs), func(p jobPR) bool {
+		return (p.Pinned && !slices.Contains(c.Pins, p.Number)) || slices.Contains(c.Excluded, p.Number)
+	})
 }
 
 // ciCheckName keeps a check name in a narrow charset, since it reaches the
