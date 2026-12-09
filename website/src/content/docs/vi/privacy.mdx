@@ -43,11 +43,11 @@ Server và lệnh `termote` chỉ kết nối ra ngoài trong những trường 
   mà Content Security Policy của PWA cho phép. Trong ứng dụng desktop, việc kiểm tra này do chính ứng dụng làm.
 - **Chế độ container:** `termote container up` để podman hoặc docker kéo image của Termote từ GitHub Container
   Registry (`ghcr.io`).
-- **Cập nhật backend terminal:** khi bạn mở phần cài đặt cập nhật, server kiểm tra phiên bản mới nhất của backend,
-  tối đa một lần mỗi giờ, với `User-Agent: termote/<phiên bản>`: GitHub cho Zellij và psmux, `herdr.dev` cho Herdr,
-  `releases.herdr.dev` cho herdr-core, và Homebrew nếu bạn cài bằng Homebrew. Nút **Cập nhật … trong tab mới**
-  chạy trình cập nhật của chính backend đó (`brew upgrade`, `herdr update`, `hc update`, hoặc `cargo install` từ
-  crates.io), và trình này kết nối tới đúng những nơi trên.
+- **Cập nhật backend terminal:** khi bạn mở phần cài đặt cập nhật, server kiểm tra phiên bản mới nhất của backend, tối
+  đa một lần mỗi giờ, với `User-Agent: termote/<phiên bản>`: GitHub cho Zellij và psmux, `herdr.dev` cho Herdr,
+  `releases.herdr.dev` cho herdr-core, và Homebrew nếu bạn cài bằng Homebrew. Nút **Cập nhật … trong tab mới** chạy
+  trình cập nhật của chính backend đó (`brew upgrade`, `herdr update`, `hc update`, hoặc với bản cài từ crates.io là
+  `cargo install`), và trình này kết nối tới đúng những nơi trên.
 - **Công việc (job):** issue GitHub, pull request và trạng thái CI của một job được đọc bằng lệnh `gh` của bạn, dưới
   tài khoản GitHub của bạn.
 - **Máy (Machines):** máy khác trong **Máy** được nối tới qua `ssh` của bạn, bằng khóa trên máy bạn. Khi thêm một máy,

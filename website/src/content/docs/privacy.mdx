@@ -45,9 +45,9 @@ The server and the command connect out only for the following:
   Registry (`ghcr.io`).
 - **Terminal backend updates:** while the update settings are open, the server checks the newest version of your
   backend, at most once an hour, with `User-Agent: termote/<version>`: GitHub for Zellij and psmux, `herdr.dev` for
-  Herdr, `releases.herdr.dev` for herdr-core, and Homebrew for a Homebrew install. Its **Update … in a new tab**
-  button runs the backend's own updater (`brew upgrade`, `herdr update`, `hc update`, or `cargo install` from
-  crates.io), which connects to the same places.
+  Herdr, `releases.herdr.dev` for herdr-core, and Homebrew for a Homebrew install. Its **Update … in a new tab** button
+  runs the backend's own updater (`brew upgrade`, `herdr update`, `hc update`, or, for an install from crates.io,
+  `cargo install`), which connects to the same places.
 - **Jobs:** a job's GitHub issue, pull requests and CI status are read with your own `gh` command, as your GitHub
   account.
 - **Machines:** another computer in **Machines** is reached over your own `ssh`, with keys on your machine. Adding
