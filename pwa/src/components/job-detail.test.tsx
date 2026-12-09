@@ -678,10 +678,10 @@ describe('JobDetail setup and teardown', () => {
     )
     expect(
       within(value('Setup')).getByTestId('setup-chip-setup'),
-    ).toHaveTextContent('Setup: done')
+    ).toHaveTextContent(/^done$/)
     expect(
       within(value('Teardown')).getByTestId('setup-chip-teardown'),
-    ).toHaveTextContent('Teardown: failed (exit 1)')
+    ).toHaveTextContent(/^failed \(exit 1\)$/)
     await act(async () =>
       fireEvent.click(
         screen.getByRole('button', { name: 'Teardown log of feat/x' }),

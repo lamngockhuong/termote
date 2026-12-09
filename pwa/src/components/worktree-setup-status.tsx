@@ -82,13 +82,16 @@ const TONE_CLASSES = {
 } as const
 
 // A run's state as a small chip, with a spinner while it runs. Never its
-// output: a view-only device sees this too.
+// output: a view-only device sees this too. stateOnly leaves out the kind,
+// where a label beside the chip already names it.
 export function SetupRunChip({
   run,
   kind,
+  stateOnly = false,
 }: {
   run: SetupRunRef
   kind: SetupRunKind
+  stateOnly?: boolean
 }) {
   const { t } = useT()
   const tone = setupRunTone(run)
@@ -105,7 +108,7 @@ export function SetupRunChip({
           className="motion-safe:animate-spin"
         />
       )}
-      {setupRunText(run, kind, t)}
+      {stateOnly ? setupStateWords(run, t) : setupRunText(run, kind, t)}
     </span>
   )
 }

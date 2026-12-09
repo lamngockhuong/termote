@@ -362,7 +362,7 @@ export function JobDetail({
           return (
             <Row key={kind} label={t(`worktree.run.${kind}`)}>
               <span className="flex flex-wrap items-center gap-1.5">
-                <SetupRunChip run={run} kind={kind} />
+                <SetupRunChip run={run} kind={kind} stateOnly />
                 <button
                   type="button"
                   onClick={() => setLog(kind)}
