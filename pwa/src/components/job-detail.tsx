@@ -363,8 +363,8 @@ export function JobDetail({
             <Row key={kind} label={t(`worktree.run.${kind}`)}>
               <span className="flex flex-wrap items-center gap-1.5">
                 <SetupRunChip run={run} kind={kind} />
-                <Button
-                  size="sm"
+                <button
+                  type="button"
                   onClick={() => setLog(kind)}
                   aria-label={t(
                     kind === 'setup'
@@ -372,11 +372,11 @@ export function JobDetail({
                       : 'worktree.run.teardownLogFor',
                     { name: name || title },
                   )}
-                  className="-my-2 pointer-coarse:-my-3"
+                  className={`inline-flex items-center gap-1 rounded-control text-accent hover:underline ${FOCUS_RING}`}
                 >
-                  <ScrollText size={14} aria-hidden="true" />
+                  <ScrollText size={12} aria-hidden="true" />
                   {t('worktree.run.log')}
-                </Button>
+                </button>
               </span>
             </Row>
           )
