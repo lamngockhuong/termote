@@ -125,6 +125,13 @@ type Caps struct {
 	// Uploads: the server has a usable upload dir (/api/mux/uploads). Set
 	// by the snapshot route, not by the backend.
 	Uploads bool `json:"uploads"`
+	// WSLMounts and WSLShare: how a path Windows names reaches this server
+	// under WSL ("/mnt/", `\\wsl.localhost\Ubuntu`), so the desktop app types
+	// the path of a file dropped on it as the pane sees it. Empty elsewhere,
+	// to a view-only client and over the machine bridge. Set by the snapshot
+	// route.
+	WSLMounts string `json:"wslMounts,omitempty"`
+	WSLShare  string `json:"wslShare,omitempty"`
 	// Trash: the server has a usable trash (files/delete, files/restore).
 	// Set by the snapshot route, not by the backend.
 	Trash bool `json:"trash"`
@@ -542,6 +549,7 @@ func registerMuxRoutes(mux *http.ServeMux, m Mux, tokens *tokenStore, uploads *u
 		snap.Caps = m.Caps()
 		snap.Caps.Uploads = uploads != nil
 		snap.Caps.Trash = agent.files != nil && agent.files.trash != nil
+		snap.Caps.WSLMounts, snap.Caps.WSLShare = agent.files.dropPaths(r)
 		snap.Caps.Places = agent.files != nil && len(agent.files.places) > 0 && snap.Caps.Files && !isViewOnly(r)
 		snap.Caps.RenamePane = snap.Caps.RenamePane && !isViewOnly(r)
 		snap.Caps.PaneArrange = snap.Caps.PaneArrange && !isViewOnly(r)

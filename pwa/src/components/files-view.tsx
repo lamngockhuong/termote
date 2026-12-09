@@ -56,6 +56,7 @@ import {
 } from '../hooks/use-files'
 import { changesMoved, changesRefresh } from '../hooks/use-git-changes'
 import { useLongPress } from '../hooks/use-long-press'
+import { useMediaQuery } from '../hooks/use-media-query'
 import {
   type FileEntry,
   RequestError,
@@ -71,6 +72,7 @@ import type { MessageKey } from '../i18n/messages/en'
 import { Trans } from '../i18n/trans'
 import type { Session } from '../types/session'
 import { downloadFile } from '../utils/download-file'
+import { setDraggedPaths } from '../utils/file-drop'
 import { fileNameProblem } from '../utils/file-name'
 import { absolutePath } from '../utils/file-paths'
 import { splitPath } from '../utils/files-format'
@@ -1526,6 +1528,9 @@ function FileTree({
   onScroll: (top: number) => void
 }) {
   const { t } = useT()
+  // A row is dragged to the terminal or Chat with a mouse; a finger
+  // resting on one opens its menu instead
+  const fine = useMediaQuery('(pointer: fine)')
   const rows = visibleRows(state)
   const entries = rows.filter((r) => r.kind === 'entry')
   const current = entries.find((r) => r.path === focused) ?? entries[0]
@@ -1695,6 +1700,11 @@ function FileTree({
               tabbable={r === current}
               entering={isNew(r.path)}
               dropTarget={r.path === dropAt}
+              dragPath={
+                fine && state.root
+                  ? absolutePath(state.root, r.path)
+                  : undefined
+              }
               itemRef={(el) => {
                 if (el) items.current.set(r.path, el)
                 else items.current.delete(r.path)
@@ -1816,6 +1826,7 @@ function TreeItem({
   tabbable,
   entering,
   dropTarget,
+  dragPath,
   itemRef,
   onClick,
   menu,
@@ -1828,6 +1839,9 @@ function TreeItem({
   tabbable: boolean
   entering: boolean
   dropTarget: boolean
+  // The row's path on the server, when it can be dragged to the terminal
+  // or the Chat composer (typed there, or a chip)
+  dragPath?: string
   itemRef: (el: HTMLElement | null) => void
   onClick: () => void
   // This row's menu, when it is the one open (or fading out)
@@ -1873,6 +1887,12 @@ function TreeItem({
       // The row the open menu acts on stays marked (a long press shows the
       // menu over other rows: no Delete on the wrong one)
       data-menu-open={menu?.open || undefined}
+      draggable={dragPath ? true : undefined}
+      onDragStart={
+        dragPath
+          ? (e) => setDraggedPaths(e.dataTransfer, [dragPath])
+          : undefined
+      }
       onClick={onClick}
       {...press}
       className={`group flex min-h-9 [-webkit-touch-callout:none] pointer-coarse:select-none cursor-default items-center gap-1.5 pr-1 text-[13px] ${menu?.open ? 'bg-accent/15' : 'hover:bg-surface'} pointer-coarse:min-h-touch ${entering ? `transition-[opacity,translate] duration-(--duration-base) ease-standard ${ENTER_FROM}` : ''} ${dropTarget ? 'bg-accent/10 ring-1 ring-accent ring-inset' : ''} ${FOCUS_RING} focus-visible:-outline-offset-2 ${can ? 'text-fg' : 'text-fg-subtle'}`}

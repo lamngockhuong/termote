@@ -12,6 +12,13 @@ import (
 )
 
 // hcTerm is a live terminal of herdr's for model tests.
+// upsert adds or replaces a terminal record, as a test edits one.
+func (s *hcState) upsert(t hcTerminal) {
+	s.mu.Lock()
+	s.terminals[t.Address] = &t
+	s.mu.Unlock()
+}
+
 func hcTerm(addr, space, tab string, cols, rows int, created int64) *hcTerminal {
 	labels := map[string]string{}
 	if space != "" {
@@ -384,6 +391,29 @@ func applyHcEvents(t *testing.T, st *hcState, name string) []uint64 {
 		}
 	}
 	return docs
+}
+
+// A run reply that comes after the events stream brought the terminal's
+// created and foreground events keeps the foreground those gave: the pane's
+// process and folder (a new worktree's source) stay known.
+func TestHcStateRunReplyAfterEvents(t *testing.T) {
+	st := newHcState()
+	st.reset(10, nil)
+	rec := hcTerm("t7", "sp", "tb", 80, 24, 1)
+	data, _ := json.Marshal(rec)
+	st.apply(hcEvent{Seq: 11, Type: "created", Terminal: "t7", Data: data})
+	st.apply(hcEvent{Seq: 12, Type: "foreground", Terminal: "t7",
+		Data: json.RawMessage(`{"name":"bash","pid":42,"cwd":"/tmp/repo"}`)})
+	st.addRun(*rec)
+	got, ok := st.terminal("t7")
+	if !ok || got.Foreground == nil || got.Foreground.Cwd != "/tmp/repo" {
+		t.Fatalf("foreground lost: %+v", got.Foreground)
+	}
+	// Before any event, the reply is what shows
+	st.addRun(*hcTerm("t8", "sp", "tb2", 80, 24, 1))
+	if _, ok := st.terminal("t8"); !ok {
+		t.Fatal("run reply not added")
+	}
 }
 
 func TestHcStateAppliesEvents(t *testing.T) {

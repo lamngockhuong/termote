@@ -1816,6 +1816,12 @@ The images are stored on the host as described in [Attach an Image](/usage/keybo
 
 In a sent message each image shows small, with its number (`#N`) on it. Images load as you scroll to them, one at a time; one that cannot be loaded shows as a chip (`[image #N]`) instead. Click an image (or its chip) to open it full screen: zoom with pinch, the wheel, the buttons or `+` `-` `0`, open it in a new tab or download it. When the message holds several images, the bar at the bottom (`Image 2 of 3`) and the `←` `→` keys go to the one before or after it, without closing the viewer.
 
+### Dropping Files
+
+[Section titled “Dropping Files”](#dropping-files)
+
+In the desktop app, drop files from your file manager on the message box. Each one shows as a chip above the box, with its name and type (`PDF`, `HTML`); the message ends with their paths, and the agent reads each file where it is: nothing is uploaded. Up to 20 files go with one message, with or without text. Click a chip to open the file in Files: under the pane’s folder or a [Place](/usage/files/#places), or, once the message is sent, read only as a file the agent named. A file elsewhere says which folder to add with `termote restart --allow-path`. Remove a chip with its cross. As on the terminal, a Windows path is turned into the WSL server’s. A dropped image is attached as above in a browser and in the desktop app on Windows (a browser takes only images); on macOS and Linux it goes as a chip like any other file. A file or folder dragged from [Files](/usage/files/#dragging-to-the-terminal-or-chat) becomes a chip too, in a browser and on any machine.
+
 ## Slash Commands
 
 [Section titled “Slash Commands”](#slash-commands)
@@ -2698,6 +2704,12 @@ Termote refuses your home folder itself and any folder above it, `~/.ssh`, `~/.g
 | `Not previewable (binary, special file or larger than 4 MiB)` | A binary file that is not an image or a document, a file over 4 MiB, or something that is not a regular file |
 | `This file can't be shown`                                    | A path Termote never serves (see below)                                                                      |
 
+## Dragging to the Terminal or Chat
+
+[Section titled “Dragging to the Terminal or Chat”](#dragging-to-the-terminal-or-chat)
+
+With a mouse, drag a file or folder from the tree onto the terminal or the Chat message box, with Files open in the side panel: the terminal gets its absolute path typed, and Chat a chip, as for [a file dropped from your computer](/usage/keyboard/#drop-files-on-the-terminal). Nothing is uploaded, and it works on another [machine](/usage/machines/) too, since the path is that machine’s own. A touch screen drags no row: a long press opens the row’s menu.
+
 ## Right-Click Menus
 
 [Section titled “Right-Click Menus”](#right-click-menus)
@@ -3270,6 +3282,14 @@ Claude Code reads an image you paste, but only from the clipboard of the machine
 PNG, JPEG, GIF and WebP up to 10 MB are accepted. iOS normally sends a photo as JPEG; a HEIC file is refused, share it as JPEG instead. If you switch to another pane while the image uploads, nothing is typed: a message offers to insert the path into the pane you are on.
 
 The images are saved on the host in the user’s cache directory (`~/.cache/termote/uploads` on Linux, `~/Library/Caches/termote/uploads` on macOS, `%LOCALAPPDATA%\termote\uploads` on Windows), readable only by that user. They are deleted after 7 days, or sooner, oldest first, when they take more than 200 MB. The image key is hidden when the server cannot store uploads, and for a view-only session.
+
+## Drop Files on the Terminal
+
+[Section titled “Drop Files on the Terminal”](#drop-files-on-the-terminal)
+
+In the desktop app, drag files from your file manager onto the terminal: Termote types their paths into the pane, a space apart and each one in single quotes when it holds a space or a character a shell would read, and the agent reads each file where it is. Nothing is uploaded. When the server runs in WSL, a Windows path is typed as WSL sees it (`C:\Users\me\a.pdf` becomes `/mnt/c/Users/me/a.pdf`); a file on another computer’s share cannot be reached and is refused. On Windows a dropped image is uploaded instead, as described above; on macOS and Linux its path is typed like any other file’s.
+
+A browser never tells a page where a dropped file is, so there only images can be dropped: each one is uploaded as described above. A file dropped while another [machine](/usage/machines/) is open is refused, since that machine cannot see your computer’s files. A view-only device takes no drop. A file or folder dragged from [Files](/usage/files/#dragging-to-the-terminal-or-chat) types its path too, in a browser and on any machine.
 
 ## Editing a File
 

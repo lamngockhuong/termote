@@ -12,6 +12,7 @@ import type { TranscriptEntry } from '../hooks/use-mux-api'
 import { tFor } from '../i18n/i18n-context'
 import { resetThumbnails } from '../utils/image-load-queue'
 import type { MermaidResult } from '../utils/mermaid-render'
+import { ChatFileLinkContext } from './chat-file-link'
 import { ChatImageContext } from './chat-image-viewer'
 import {
   ChatCommandsContext,
@@ -332,6 +333,42 @@ describe('ChatMessage', () => {
     expect(
       chip.compareDocumentPosition(said) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
+  })
+
+  it('the files a user message ends with show as chips that open them', () => {
+    const open = vi.fn(async () => {})
+    const text =
+      'read these /mnt/c/a/q.json "/mnt/c/Downloads/DXPL 資格 (1).xlsx"'
+    render(
+      <ChatFileLinkContext.Provider value={open}>
+        <ChatMessage
+          entry={{ id: 'u', role: 'user', parts: [{ kind: 'text', text }] }}
+        />
+      </ChatFileLinkContext.Provider>,
+    )
+    expect(screen.getByText('read these')).toBeInTheDocument()
+    const list = screen.getByRole('list', { name: 'Files of this message' })
+    expect(list).toHaveTextContent('q.jsonJSON')
+    expect(list).toHaveTextContent('DXPL 資格 (1).xlsxXLSX')
+    expect(screen.queryByText(/\/mnt\/c\/a/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /^q\.json/ }))
+    expect(open).toHaveBeenCalledWith('/mnt/c/a/q.json')
+  })
+
+  it('without an opener the chips only show their paths', () => {
+    render(
+      <ChatMessage
+        entry={{
+          id: 'u',
+          role: 'user',
+          parts: [{ kind: 'text', text: 'see /mnt/c/a/q.json' }],
+        }}
+      />,
+    )
+    const list = screen.getByRole('list', { name: 'Files of this message' })
+    expect(list).toHaveTextContent('q.jsonJSON')
+    expect(screen.queryByRole('button', { name: /^q\.json/ })).toBeNull()
+    expect(screen.getByTitle('/mnt/c/a/q.json')).toBeInTheDocument()
   })
 
   it('a long user message is folded, with a button that opens and closes it', () => {

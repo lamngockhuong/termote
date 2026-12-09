@@ -355,6 +355,13 @@ export default {
   'chat.composer.useSuggestion': 'Use the suggestion',
   'chat.composer.hintSuggestion': 'Tab to use the suggestion',
   'chat.composer.hintEnter': 'Enter to send, Shift+Enter for a new line',
+  'chat.files.list': 'Dropped files',
+  'chat.files.sent': 'Files of this message',
+  'chat.files.open': 'Open in Files: {path}',
+  'chat.files.remove': 'Remove {name}',
+  'chat.files.outside':
+    'This file is outside the pane\'s folder and every Place. To open it here, add its folder: termote restart --allow-path "{dir}". The agent reads it from its path either way.',
+  'chat.files.tooMany': 'At most {max} files per message.',
   'chat.attach.list': 'Attached images',
   'chat.attach.item': 'Attachment {n}, {state}',
   'chat.attach.uploading': 'uploading',

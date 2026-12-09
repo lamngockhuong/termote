@@ -179,6 +179,20 @@ hình: phóng to bằng hai ngón tay, con lăn chuột, các nút hoặc phím 
 tải về. Khi tin có nhiều ảnh, thanh ở dưới (`Ảnh 2/3`) và các phím `←` `→` chuyển sang ảnh trước hoặc sau
 mà không đóng trình xem.
 
+
+### Thả file
+
+Trong app desktop, hãy thả file từ trình quản lý file vào ô nhập. Mỗi file hiện thành một chip phía trên ô,
+kèm tên và loại file (`PDF`, `HTML`); tin nhắn sẽ kết thúc bằng đường dẫn của chúng, và agent tự đọc file
+ngay tại chỗ: không có gì được tải lên. Một tin mang được tối đa 20 file, có chữ hay không đều được. Bấm
+vào chip để mở file trong Files: nếu file nằm trong thư mục của pane hoặc một [Place](/vi/usage/files/#places),
+hoặc, sau khi tin đã gửi, mở ở chế độ chỉ đọc như một file agent đã nhắc tới. File nằm ở chỗ khác thì
+Termote cho biết cần thêm thư mục nào bằng `termote restart --allow-path`. Bấm dấu nhân để bỏ chip. Giống
+như ở terminal, đường dẫn Windows được đổi sang dạng của server WSL. Ảnh thả vào được đính kèm như mô tả ở
+trên khi dùng trình duyệt và app desktop trên Windows (trình duyệt chỉ nhận ảnh); trên macOS và Linux, ảnh
+hiện thành chip như mọi file khác. File hay thư mục kéo từ [File](/vi/usage/files/#kéo-sang-terminal-hoặc-chat)
+cũng thành chip, trong trình duyệt và trên mọi máy.
+
 ## Lệnh slash
 
 Gõ `/` ở đầu tin nhắn, một danh sách lệnh mở ra phía trên ô nhập. Gõ tiếp để thu hẹp: lệnh có tên bắt đầu

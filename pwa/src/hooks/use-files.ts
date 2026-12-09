@@ -1195,6 +1195,20 @@ export function followInFiles(
   return store.follow(target, 0, { fresh: true })
 }
 
+// Opens an absolute path that is in one of the Places (read by usePlaces)
+// in paneId's Files view, that Place shown: a file the user dropped on the
+// Chat composer. 'outside': in none of them.
+export async function followPathInPlaces(
+  paneId: string,
+  path: string,
+): Promise<FollowResult | 'outside'> {
+  for (const place of knownPlaces) {
+    const rel = underRoot(path, place.path)
+    if (rel !== null) return followInFiles(paneId, { path: rel }, place.id)
+  }
+  return 'outside'
+}
+
 // paneId's directory under root ("/"-separated, "" at the root) as the
 // server sees it now, where a path typed for the agent starts from; null
 // when the pane has left root or it could not be read (the path is then

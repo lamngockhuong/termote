@@ -9,6 +9,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ViewProps } from '../app-views'
 import { resetChatAttachments } from '../hooks/use-chat-attachments'
+import { MAX_CHAT_FILES, resetChatFiles } from '../hooks/use-chat-files'
 import {
   type AgentCommand,
   type AgentPrompt,
@@ -16,6 +17,7 @@ import {
   type TranscriptEntry,
 } from '../hooks/use-mux-api'
 import type { FirstMessage } from '../hooks/use-start-agent'
+import { setCurrentMachineForTest } from '../utils/api-base'
 import { requestDraftInsert } from '../utils/chat-draft'
 import { resetOutgoing, useOutgoing } from '../utils/chat-outgoing'
 import {
@@ -127,6 +129,17 @@ vi.mock('../utils/upload-image', async (orig) => ({
   ...(await orig<typeof import('../utils/upload-image')>()),
   uploadImage: (...a: unknown[]) => mockUpload(...a),
   pickImageFile: () => mockPick(),
+}))
+const files = vi.hoisted(() => ({
+  follow: vi.fn(),
+  places: vi.fn(),
+  outside: vi.fn(),
+}))
+vi.mock('../hooks/use-files', async (orig) => ({
+  ...(await orig<typeof import('../hooks/use-files')>()),
+  followPathInFiles: (...a: unknown[]) => files.follow(...a),
+  followPathInPlaces: (...a: unknown[]) => files.places(...a),
+  openOutsideInFiles: (...a: unknown[]) => files.outside(...a),
 }))
 const mockThumb = vi.fn()
 vi.mock('../utils/image-thumbnail', () => ({
@@ -2718,5 +2731,289 @@ describe('ChatComposer: a queued first message', () => {
     })
     expect(s.takeQueued).toHaveBeenCalled()
     expect(mockSend).not.toHaveBeenCalled()
+  })
+})
+
+describe('ChatComposer dropped files', () => {
+  beforeEach(() => {
+    resetChatFiles()
+  })
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
+  const desktopDrop = async (paths: string[], target = 'chat') => {
+    await act(async () => {
+      window.dispatchEvent(
+        new CustomEvent('termote-file-drop', { detail: { paths, target } }),
+      )
+    })
+  }
+  const browserDrop = async (dropped: File[]) => {
+    await act(async () => {
+      fireEvent.drop(box(), {
+        dataTransfer: { types: ['Files'], files: dropped },
+      })
+    })
+  }
+  const chips = () =>
+    screen
+      .queryAllByRole('button', { name: /^Remove / })
+      .map((b) => b.getAttribute('aria-label'))
+      .filter((name) => !name?.startsWith('Remove image'))
+
+  it('the desktop app drops paths as chips; the message ends with them', async () => {
+    vi.stubEnv('MODE', 'desktop')
+    render(<ChatComposer {...props()} />)
+    await desktopDrop(['/home/u/a.pdf', '/home/u/my notes/b.html'])
+    // Another element's drop is not the composer's
+    await desktopDrop(['/x.txt'], 'terminal')
+    expect(chips()).toEqual(['Remove a.pdf', 'Remove b.html'])
+    expect(screen.getByText('PDF')).toBeInTheDocument()
+    // Files alone can be sent
+    expect(sendButton()).toBeEnabled()
+    type('summarize')
+    await send()
+    expect(mockSend).toHaveBeenCalledWith(
+      '%3',
+      'summarize /home/u/a.pdf "/home/u/my notes/b.html"',
+      'cur1',
+      [],
+      [],
+      false,
+    )
+    expect(chips()).toEqual([])
+  })
+
+  it('takes a file dragged from Files as a chip, on another machine too', async () => {
+    render(<ChatComposer {...props()} />)
+    const type = 'application/x-termote-paths'
+    setCurrentMachineForTest('0123456789abcdef')
+    try {
+      await act(async () => {
+        fireEvent.drop(box(), {
+          dataTransfer: {
+            types: [type, 'text/plain'],
+            files: [],
+            getData: (t: string) =>
+              t === type ? JSON.stringify(['/srv/app/notes.md']) : '',
+          },
+        })
+      })
+    } finally {
+      setCurrentMachineForTest('')
+    }
+    expect(chips()).toEqual(['Remove notes.md'])
+  })
+
+  it('a refused message puts its files back', async () => {
+    vi.stubEnv('MODE', 'desktop')
+    mockSend.mockRejectedValueOnce(new AgentRequestError(409, 'busy', 'busy'))
+    render(<ChatComposer {...props()} />)
+    await desktopDrop(['/a.pdf'])
+    type('read')
+    await send()
+    expect(box()).toHaveValue('read')
+    expect(chips()).toEqual(['Remove a.pdf'])
+  })
+
+  it("turns a Windows path into the WSL server's, and refuses another share", async () => {
+    vi.stubEnv('MODE', 'desktop')
+    const caps = {
+      clientSideSelect: false,
+      copyMode: true,
+      agentChat: true,
+      wslMounts: '/mnt/',
+      wslShare: '\\\\wsl.localhost\\Ubuntu',
+    }
+    render(<ChatComposer {...props({ mux: { backend: 'tmux', caps } })} />)
+    await desktopDrop(['C:\\Users\\a b\\x.pdf'])
+    await desktopDrop(['\\\\nas\\share\\y.pdf'])
+    expect(
+      screen.getAllByText("Termote's panes cannot reach this file", {
+        exact: false,
+      }).length,
+    ).toBeGreaterThan(0)
+    await send()
+    expect(mockSend).toHaveBeenCalledWith(
+      '%3',
+      '"/mnt/c/Users/a b/x.pdf"',
+      'cur1',
+      [],
+      [],
+      false,
+    )
+  })
+
+  it('a command confirmed first still takes its files out of the box', async () => {
+    vi.stubEnv('MODE', 'desktop')
+    HTMLDialogElement.prototype.showModal = vi.fn(function (
+      this: HTMLDialogElement,
+    ) {
+      this.setAttribute('open', '')
+    })
+    HTMLDialogElement.prototype.close = vi.fn()
+    render(<ChatComposer {...props()} />)
+    await desktopDrop(['/a.pdf'])
+    type('/quit')
+    await send()
+    expect(mockSend).not.toHaveBeenCalled()
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Exit' }))
+    })
+    expect(mockSend).toHaveBeenCalledWith(
+      '%3',
+      '/quit /a.pdf',
+      'cur1',
+      [],
+      [],
+      false,
+    )
+    expect(chips()).toEqual([])
+  })
+
+  it('view only takes no drop', async () => {
+    vi.stubEnv('MODE', 'desktop')
+    render(<ChatComposer {...props({ readOnly: true })} />)
+    await desktopDrop(['/a.pdf'])
+    expect(chips()).toEqual([])
+  })
+
+  it('a browser attaches dropped images and refuses other files', async () => {
+    render(<ChatComposer {...uploadsProps()} />)
+    await browserDrop([
+      png(),
+      new File(['x'], 'a.pdf', { type: 'application/pdf' }),
+    ])
+    expect(mockUpload).toHaveBeenCalledTimes(1)
+    expect(box()).toHaveValue('[Image #1]')
+    expect(
+      screen.getAllByText(/A browser can only drop images/).length,
+    ).toBeGreaterThan(0)
+    expect(chips()).toEqual([])
+  })
+
+  it('refuses a drop for another machine, a path with a control character, and past the limit', async () => {
+    vi.stubEnv('MODE', 'desktop')
+    render(<ChatComposer {...props()} />)
+    setCurrentMachineForTest('0123456789abcdef')
+    try {
+      await desktopDrop(['/a.pdf'])
+    } finally {
+      setCurrentMachineForTest('')
+    }
+    expect(
+      screen.getAllByText(/The machine open here cannot see files/).length,
+    ).toBeGreaterThan(0)
+    await desktopDrop(['/ok.pdf', '/bad\u0007.pdf'])
+    expect(chips()).toEqual([])
+    expect(
+      screen.getAllByText("Termote's panes cannot reach this file", {
+        exact: false,
+      }).length,
+    ).toBeGreaterThan(0)
+    await desktopDrop(
+      Array.from({ length: MAX_CHAT_FILES + 1 }, (_, i) => `/f${i}.txt`),
+    )
+    expect(chips()).toHaveLength(MAX_CHAT_FILES)
+    expect(
+      screen.getAllByText(`At most ${MAX_CHAT_FILES} files per message.`)
+        .length,
+    ).toBeGreaterThan(0)
+    // A chip's ✕ takes its file off
+    fireEvent.click(screen.getByRole('button', { name: 'Remove f0.txt' }))
+    expect(chips()).toHaveLength(MAX_CHAT_FILES - 1)
+  })
+
+  it('a browser without uploads refuses dropped images; dragged files light the box', async () => {
+    render(<ChatComposer {...props()} />)
+    const card = document.querySelector('[data-file-drop-target="chat"]')
+    expect(card).not.toBeNull()
+    fireEvent.dragEnter(card as Element, {
+      dataTransfer: { types: ['Files'], files: [] },
+    })
+    expect(card).toHaveClass('file-drop-target-active')
+    await browserDrop([png()])
+    expect(mockUpload).not.toHaveBeenCalled()
+    expect(
+      screen.getAllByText('This server cannot take image uploads').length,
+    ).toBeGreaterThan(0)
+    expect(screen.queryByText(/A browser can only drop images/)).toBeNull()
+  })
+
+  it('a chip opens its file in a Place, or says why it cannot', async () => {
+    vi.stubEnv('MODE', 'desktop')
+    const caps = {
+      clientSideSelect: false,
+      copyMode: true,
+      agentChat: true,
+      files: true,
+    }
+    render(<ChatComposer {...props({ mux: { backend: 'tmux', caps } })} />)
+    await desktopDrop(['/notes/a.md'])
+    const open = async () => {
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: /^a\.md/ }))
+      })
+    }
+    files.follow.mockResolvedValueOnce('outside')
+    files.places.mockResolvedValueOnce('opened')
+    await open()
+    expect(files.places).toHaveBeenCalledWith('%3', '/notes/a.md')
+    expect(showView).toHaveBeenCalledWith('files')
+    showView.mockClear()
+    files.follow.mockResolvedValueOnce('missing')
+    await open()
+    expect(screen.getAllByText('Not found').length).toBeGreaterThan(0)
+    // A result with nothing to say says nothing
+    files.follow.mockResolvedValueOnce('stale')
+    await open()
+    // Opened read only once the transcript names it
+    files.follow.mockResolvedValueOnce('outside')
+    files.places.mockResolvedValueOnce('outside')
+    files.outside.mockResolvedValueOnce(null)
+    await open()
+    expect(showView).toHaveBeenCalledWith('files')
+    showView.mockClear()
+    files.follow.mockResolvedValueOnce('outside')
+    files.places.mockResolvedValueOnce('outside')
+    files.outside.mockResolvedValueOnce('files.follow.failed')
+    await open()
+    expect(showView).not.toHaveBeenCalled()
+    expect(
+      screen.getAllByText("This link can't be opened").length,
+    ).toBeGreaterThan(0)
+  })
+
+  it('a chip opens its file in Files, or names the folder to add', async () => {
+    vi.stubEnv('MODE', 'desktop')
+    const caps = {
+      clientSideSelect: false,
+      copyMode: true,
+      agentChat: true,
+      files: true,
+    }
+    render(<ChatComposer {...props({ mux: { backend: 'tmux', caps } })} />)
+    await desktopDrop(['/repo/a.md', '/mnt/c/Users/u/Downloads/b.pdf'])
+    files.follow.mockResolvedValueOnce('opened')
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /^a\.md/ }))
+    })
+    expect(files.follow).toHaveBeenCalledWith('%3', '/repo/a.md')
+    expect(showView).toHaveBeenCalledWith('files')
+    showView.mockClear()
+    files.follow.mockResolvedValueOnce('outside')
+    files.places.mockResolvedValueOnce('outside')
+    files.outside.mockResolvedValueOnce('chat.view.outside')
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /^b\.pdf/ }))
+    })
+    expect(showView).not.toHaveBeenCalled()
+    expect(
+      screen.getAllByText(
+        'termote restart --allow-path "/mnt/c/Users/u/Downloads"',
+        { exact: false },
+      ).length,
+    ).toBeGreaterThan(0)
   })
 })

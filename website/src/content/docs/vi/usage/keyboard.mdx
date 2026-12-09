@@ -249,6 +249,23 @@ Windows), và chỉ người dùng đó đọc được. Ảnh bị xóa sau 7 n
 tổng dung lượng vượt 200 MB. Phím ảnh bị ẩn khi server không lưu được ảnh tải lên, và trên thiết bị
 chỉ xem.
 
+
+## Thả file vào terminal
+
+Trong app desktop, hãy kéo file từ trình quản lý file thả vào terminal: Termote gõ đường dẫn của chúng
+vào pane, cách nhau một dấu cách; đường dẫn nào có dấu cách hoặc ký tự mà shell sẽ hiểu theo nghĩa riêng
+thì được đặt trong dấu nháy đơn, rồi agent tự
+đọc file ngay tại chỗ. Không có gì được tải lên. Khi server chạy trong WSL, đường dẫn Windows được gõ theo
+cách WSL thấy nó (`C:\Users\me\a.pdf` thành `/mnt/c/Users/me/a.pdf`); file nằm trên thư mục chia sẻ
+của máy khác thì không với tới được nên bị từ chối. Trên Windows, ảnh được thả vào sẽ được tải lên như mô
+tả ở trên; trên macOS và Linux, đường dẫn của ảnh được gõ vào như mọi file khác.
+
+Trình duyệt không bao giờ cho trang web biết file được thả nằm ở đâu, nên ở đó chỉ thả được ảnh: mỗi ảnh
+được tải lên như mô tả ở trên. Nếu bạn đang mở một [máy khác](/vi/usage/machines/), file thả vào sẽ bị từ
+chối vì máy đó không thấy file trên máy bạn. Thiết bị chỉ xem không nhận file thả vào. File hay thư mục
+kéo từ [File](/vi/usage/files/#kéo-sang-terminal-hoặc-chat) cũng được gõ đường dẫn, trong trình duyệt
+và trên mọi máy.
+
 ## Sửa file
 
 Các phím này dành cho trình soạn thảo trong chế độ xem File và Thay đổi trên máy tính có chuột, không

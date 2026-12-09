@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"os"
 	"os/exec"
@@ -492,5 +493,28 @@ func TestWindowsLinksScript(t *testing.T) {
 	// a subfolder is listed only after every entry was looked at
 	if i, j := strings.Index(s, "foreach ($x in $c) { if (L $x)"), strings.Index(s, "Get-ChildItem -LiteralPath $x.FullName"); i < 0 || j < 0 || i > j {
 		t.Errorf("a subfolder is listed before the folder's links are looked at: %q", s)
+	}
+}
+
+// The snapshot's caps name the drive mount and the share only to a full
+// client of this computer, and only under WSL.
+func TestDropPaths(t *testing.T) {
+	f := &filesAPI{wsl: wslWindows{distro: `\\wsl.localhost\Ubuntu`, mounts: "/mnt/"}}
+	req := httptest.NewRequest("GET", "/api/mux/snapshot", nil)
+	if m, s := f.dropPaths(req); m != "/mnt/" || s != `\\wsl.localhost\Ubuntu` {
+		t.Errorf("full client = %q %q", m, s)
+	}
+	view := req.WithContext(withAuth(req.Context(), authInfo{Role: roleView}))
+	if m, s := f.dropPaths(view); m != "" || s != "" {
+		t.Errorf("view-only = %q %q", m, s)
+	}
+	if m, s := f.dropPaths(onBridge(httptest.NewRequest("GET", "/api/mux/snapshot", nil))); m != "" || s != "" {
+		t.Errorf("bridge = %q %q", m, s)
+	}
+	if m, s := (&filesAPI{}).dropPaths(req); m != "" || s != "" {
+		t.Errorf("outside WSL = %q %q", m, s)
+	}
+	if m, s := (*filesAPI)(nil).dropPaths(req); m != "" || s != "" {
+		t.Errorf("no files = %q %q", m, s)
 	}
 }

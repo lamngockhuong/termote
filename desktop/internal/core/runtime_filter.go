@@ -37,9 +37,16 @@ import (
 
 // runtimeAllowed is object -> method of the calls the page may make:
 // Clipboard SetText and Text (pwa/src/utils/copy-text.ts), Browser OpenURL
-// (openExternal in pwa/src/utils/desktop.ts).
+// (openExternal in pwa/src/utils/desktop.ts), and Window FilesDropped, which
+// the runtime sends itself when the OS hands it a file dropped on the
+// window (handlePlatformFileDrop, on every OS in Wails 3.1.0). Its paths
+// come back only to the page that sent it (desktop/windows.go,
+// filesDropped): Wails names the sending window in x-wails-window-name
+// itself, over any value the page set (every window has a name, window-<id>
+// when none is given; webViewAssetRequest.Header).
 var runtimeAllowed = map[int]map[int]bool{
 	1: {0: true, 1: true}, // Clipboard: SetText, Text
+	6: {50: true},         // Window: FilesDropped
 	9: {0: true},          // Browser: OpenURL
 }
 

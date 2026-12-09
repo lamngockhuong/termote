@@ -282,3 +282,25 @@ func TestRuntimeFilterInFlight(t *testing.T) {
 		t.Fatalf("a served request kept its place: %d", p.runtime.inFlight)
 	}
 }
+
+// A file dropped on a window reaches Go through the page (Window
+// FilesDropped), with the window's own name, which Wails sets on every
+// request of a window.
+func TestRuntimeFilterFilesDropped(t *testing.T) {
+	_, h, got := runtimeProxy(t)
+	body := callBody(6, 50, map[string]any{
+		"filenames":      []string{"/home/u/a.pdf"},
+		"x":              1,
+		"y":              2,
+		"elementDetails": map[string]any{"attributes": map[string]string{"data-file-drop-target": "terminal"}},
+	})
+	for _, name := range []string{"", "window-1"} {
+		w := do(h, "POST", "/wails/runtime", strings.NewReader(body), map[string]string{"Content-Type": "application/json", "x-wails-window-name": name})
+		if w.Code != 200 {
+			t.Fatalf("window name %q: %d %s", name, w.Code, w.Body)
+		}
+	}
+	if len(*got) != 2 {
+		t.Fatalf("Wails got %q", *got)
+	}
+}

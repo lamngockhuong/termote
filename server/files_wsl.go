@@ -654,3 +654,15 @@ func (f *filesAPI) wslTreeFields(res *treeResponse, root string, viewOnly, bridg
 	res.WindowsRoot = f.wsl.windowsPath(filepath.ToSlash(root))
 	res.WindowsOpen = res.WindowsRoot != "" && f.wsl.explorer != "" && !viewOnly
 }
+
+// dropPaths is where Windows drives are mounted and the share Windows names
+// this distribution by, for the snapshot's caps: the desktop app on Windows
+// turns the path of a file dropped on it into this server's. Nothing to a
+// view-only client, over the machine bridge (another computer's paths), or
+// outside WSL. f may be nil.
+func (f *filesAPI) dropPaths(r *http.Request) (mounts, share string) {
+	if f == nil || isViewOnly(r) || isBridge(r.Context()) {
+		return "", ""
+	}
+	return f.wsl.mounts, f.wsl.distro
+}

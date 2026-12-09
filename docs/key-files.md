@@ -101,7 +101,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `pwa/src/utils/desktop-save.ts`                   | Desktop: downloads saved through the app's save dialog         |
 | `pwa/src/utils/desktop-windows.ts`                | Desktop: Open in new / main window through the app's Go side   |
 | `desktop/main.go`                                 | Desktop app: Wails window, menu, dialogs, notifications        |
-| `desktop/windows.go`                              | Desktop: windows Go opens for the page, their titles           |
+| `desktop/windows.go`                              | Desktop: windows Go opens for the page, titles, file drops     |
 | `desktop/internal/core/windows.go`                | Desktop: window and title routes, link grammar, title filter   |
 | `desktop/internal/core/runtime_filter.go`         | Desktop: the Wails runtime calls the page may make             |
 | `desktop/internal/core/proxy.go`                  | Desktop: token and Origin checks, `/api/*` to the server       |
@@ -139,6 +139,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `pwa/src/utils/file-position.ts`                  | `:line[:col]`, `:start-end` or `:a,b` after a name; find query |
 | `pwa/src/utils/line-diff.ts`                      | Line diff of an edit's old and new text, its summary           |
 | `pwa/src/components/chat-attachments.tsx`         | Images attached to the next Chat message, above the box        |
+| `pwa/src/components/chat-file-chips.tsx`          | Files dropped on the Chat composer, a chip each                |
 | `pwa/src/utils/chat-image-tokens.ts`              | `[Image #n]` tokens that place a message's images in its text  |
 | `pwa/src/chat-agents.ts`                          | Agents with a Chat view (claude, codex, opencode), with input  |
 | `pwa/src/components/start-composer.tsx`           | Idle pane's Chat composer: the first message starts the agent  |
@@ -319,9 +320,12 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `pwa/src/hooks/use-git-changes.ts`                | Polls a pane's git status, the Changes tabs, one store a pane  |
 | `pwa/src/utils/highlight.ts`                      | Syntax highlighting through a Shiki worker, with a timeout     |
 | `pwa/src/utils/upload-image.ts`                   | Uploads an image to the host (Chat, Markdown), error messages  |
+| `pwa/src/utils/file-drop.ts`                      | Dropped files: desktop paths, WSL mapping, quoting             |
 | `pwa/src/utils/upload-file.ts`                    | Files upload: `check=1`, the bytes over XHR, reasons, drops    |
 | `pwa/src/hooks/use-file-uploads.ts`               | Upload queue that outlives the view: ask, busy wait, summary   |
 | `pwa/src/hooks/use-chat-attachments.ts`           | Images attached to a Chat view message (upload, ids, errors)   |
+| `pwa/src/hooks/use-chat-files.ts`                 | Paths of files dropped on a Chat message (no upload)           |
+| `pwa/src/hooks/use-file-drop.ts`                  | Makes the terminal or the composer take dropped files          |
 | `pwa/src/hooks/use-agent-commands.ts`             | A pane's custom slash commands, read once and cached           |
 | `server/main.go`                                  | Entry point (`serve` runs the server, no args opens the menu)  |
 | `server/serve.go`                                 | Server (PWA static files, auth, guards)                        |
