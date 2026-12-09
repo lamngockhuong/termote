@@ -295,107 +295,124 @@ export function JobDetail({
           )}
         </div>
       )}
-      <dl className="m-0 grid grid-cols-[6rem_minmax(0,1fr)] gap-y-2 text-[12px]">
-        <Row label={t('jobs.detail.state')}>
-          {t(JOB_STATE_WORDS[job.state])}
-        </Row>
-        <Row label={t('jobs.detail.id')}>
-          {/* The button's negative margin keeps the row one line high, as
+      {/* Two groups of fields, the job's own then where its agent works,
+          with one rule between them */}
+      <div className="flex flex-col gap-2.5 text-[12px]">
+        <dl className={DETAIL_FIELDS}>
+          <Row label={t('jobs.detail.state')}>
+            {t(JOB_STATE_WORDS[job.state])}
+          </Row>
+          <Row label={t('jobs.detail.id')}>
+            {/* The button's negative margin keeps the row one line high, as
               the others, while its touch area stays full size */}
-          <span className="flex items-center gap-1">
-            <span className="break-all font-term text-[11px]">
-              {visibleUnsafe(job.id)}
-            </span>
-            <IconButton
-              size="sm"
-              onClick={() => void copyRef()}
-              aria-label={t('jobs.detail.copyIdFor', { title })}
-              title={t('jobs.detail.copyId')}
-              className={`-my-2 pointer-coarse:-my-3 ${copy ? (copy.ok ? 'text-success' : 'text-danger') : 'text-fg-subtle'}`}
-            >
-              <CopyIcon size={14} aria-hidden="true" />
-            </IconButton>
-            {copy && (
-              <span
-                role={copy.ok ? 'status' : 'alert'}
-                className={`text-[11px] ${copy.ok ? 'text-fg-muted' : 'text-danger'}`}
+            <span className="flex items-center gap-1">
+              <span className="break-all font-term text-[11px]">
+                {visibleUnsafe(job.id)}
+              </span>
+              <IconButton
+                size="sm"
+                onClick={() => void copyRef()}
+                aria-label={t('jobs.detail.copyIdFor', { title })}
+                title={t('jobs.detail.copyId')}
+                className={`-my-2 pointer-coarse:-my-3 ${copy ? (copy.ok ? 'text-success' : 'text-danger') : 'text-fg-subtle'}`}
               >
-                {t(
-                  copy.ok ? 'jobs.detail.idCopied' : 'jobs.detail.idCopyFailed',
-                )}
-              </span>
-            )}
-          </span>
-        </Row>
-        {(job.priority === 'high' || job.priority === 'low') && (
-          <Row label={t('jobs.detail.priority')}>
-            {t(
-              job.priority === 'high'
-                ? 'jobs.priority.high'
-                : 'jobs.priority.low',
-            )}
-          </Row>
-        )}
-        {workspace && (
-          <Row label={t('jobs.detail.workspace')}>
-            {workspaceName(workspace, groups)}
-          </Row>
-        )}
-        {assigned && <Row label={t('jobs.detail.assignedBy')}>{assigned}</Row>}
-        {job.issue && (
-          <Row label={t('jobs.detail.issue')}>
-            <IssueRow job={job} />
-          </Row>
-        )}
-        {agent && <Row label={t('jobs.detail.agent')}>{agent}</Row>}
-        {branch && (
-          <Row label={t('jobs.detail.branch')}>
-            <span className="break-all font-term text-[11px]">
-              {visibleUnsafe(branch)}
-            </span>
-          </Row>
-        )}
-        {dir && (
-          <Row label={t('jobs.detail.folder')}>
-            <span className="break-all font-term text-[11px]">
-              {visibleUnsafe(dir)}
-            </span>
-          </Row>
-        )}
-        {(['setup', 'teardown'] as const).map((kind) => {
-          const run = runs[kind]
-          if (!run) return null
-          const name = visibleUnsafe(branch ?? '')
-          return (
-            <Row key={kind} label={t(`worktree.run.${kind}`)}>
-              <span className="flex flex-wrap items-center gap-1.5">
-                <SetupRunChip run={run} kind={kind} stateOnly />
-                <button
-                  type="button"
-                  onClick={() => setLog(kind)}
-                  aria-label={t(
-                    kind === 'setup'
-                      ? 'worktree.run.setupLogFor'
-                      : 'worktree.run.teardownLogFor',
-                    { name: name || title },
-                  )}
-                  className={`inline-flex items-center gap-1 rounded-control text-accent hover:underline ${FOCUS_RING}`}
+                <CopyIcon size={14} aria-hidden="true" />
+              </IconButton>
+              {copy && (
+                <span
+                  role={copy.ok ? 'status' : 'alert'}
+                  className={`text-[11px] ${copy.ok ? 'text-fg-muted' : 'text-danger'}`}
                 >
-                  <ScrollText size={12} aria-hidden="true" />
-                  {t('worktree.run.log')}
-                </button>
-              </span>
-            </Row>
-          )
-        })}
-        {job.diff && (
-          <Row label={t('jobs.detail.changes')}>
-            {t('jobs.card.commits', { count: job.diff.commits })}
-            {' · '}
-            {t('jobs.card.files', { count: job.diff.files })}
+                  {t(
+                    copy.ok
+                      ? 'jobs.detail.idCopied'
+                      : 'jobs.detail.idCopyFailed',
+                  )}
+                </span>
+              )}
+            </span>
           </Row>
+          {(job.priority === 'high' || job.priority === 'low') && (
+            <Row label={t('jobs.detail.priority')}>
+              {t(
+                job.priority === 'high'
+                  ? 'jobs.priority.high'
+                  : 'jobs.priority.low',
+              )}
+            </Row>
+          )}
+          {workspace && (
+            <Row label={t('jobs.detail.workspace')}>
+              {workspaceName(workspace, groups)}
+            </Row>
+          )}
+          {assigned && (
+            <Row label={t('jobs.detail.assignedBy')}>{assigned}</Row>
+          )}
+          {job.issue && (
+            <Row label={t('jobs.detail.issue')}>
+              <IssueRow job={job} />
+            </Row>
+          )}
+        </dl>
+        {(agent ||
+          branch ||
+          dir ||
+          runs.setup ||
+          runs.teardown ||
+          job.diff) && (
+          <dl className={`${DETAIL_FIELDS} border-t border-border pt-2.5`}>
+            {agent && <Row label={t('jobs.detail.agent')}>{agent}</Row>}
+            {branch && (
+              <Row label={t('jobs.detail.branch')}>
+                <span className="break-all font-term text-[11px]">
+                  {visibleUnsafe(branch)}
+                </span>
+              </Row>
+            )}
+            {dir && (
+              <Row label={t('jobs.detail.folder')}>
+                <span className="break-all font-term text-[11px]">
+                  {visibleUnsafe(dir)}
+                </span>
+              </Row>
+            )}
+            {(['setup', 'teardown'] as const).map((kind) => {
+              const run = runs[kind]
+              if (!run) return null
+              const name = visibleUnsafe(branch ?? '')
+              return (
+                <Row key={kind} label={t(`worktree.run.${kind}`)}>
+                  <span className="flex flex-wrap items-center gap-1.5">
+                    <SetupRunChip run={run} kind={kind} stateOnly />
+                    <button
+                      type="button"
+                      onClick={() => setLog(kind)}
+                      aria-label={t(
+                        kind === 'setup'
+                          ? 'worktree.run.setupLogFor'
+                          : 'worktree.run.teardownLogFor',
+                        { name: name || title },
+                      )}
+                      className={`inline-flex items-center gap-1 rounded-control text-accent hover:underline ${FOCUS_RING}`}
+                    >
+                      <ScrollText size={12} aria-hidden="true" />
+                      {t('worktree.run.log')}
+                    </button>
+                  </span>
+                </Row>
+              )
+            })}
+            {job.diff && (
+              <Row label={t('jobs.detail.changes')}>
+                {t('jobs.card.commits', { count: job.diff.commits })}
+                {' · '}
+                {t('jobs.card.files', { count: job.diff.files })}
+              </Row>
+            )}
+          </dl>
         )}
-      </dl>
+      </div>
       {after.length > 0 && (
         <Section label={t('jobs.detail.waitsOn')}>
           <ul className="m-0 flex list-none flex-col gap-1.5 p-0 text-[12px]">
@@ -620,6 +637,9 @@ function assignedWords(
       : 'jobs.detail.assignedFromOther',
   )
 }
+
+// A group of the job's fields: names in a narrow column, values beside
+const DETAIL_FIELDS = 'm-0 grid grid-cols-[6rem_minmax(0,1fr)] gap-y-2.5'
 
 // One field of the job: its name in a narrow column, then its value
 function Row({ label, children }: { label: string; children: ReactNode }) {
