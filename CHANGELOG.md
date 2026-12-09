@@ -1,5 +1,22 @@
 # Changelog
 
+## [2.46.0](https://github.com/lamngockhuong/termote/compare/v2.45.0...v2.46.0) (2026-12-09)
+
+
+### Features
+
+* **desktop:** update the app to the newest release, whatever its server runs ([#1259](https://github.com/lamngockhuong/termote/issues/1259)) ([475cc2a](https://github.com/lamngockhuong/termote/commit/475cc2aea7fba979c10c6e6b18db27720e081879))
+* **desktop:** update the server and the app in the background ([#1262](https://github.com/lamngockhuong/termote/issues/1262)) ([0b4d0ba](https://github.com/lamngockhuong/termote/commit/0b4d0ba5e8de914aa5552734a8c0d9338aea578a))
+
+
+### Bug Fixes
+
+* **deps:** update dependency lucide-react to v1.88.0 ([#1247](https://github.com/lamngockhuong/termote/issues/1247)) ([6b954fc](https://github.com/lamngockhuong/termote/commit/6b954fc6bc6728d4a750460a050bf6f04f963516))
+* **deps:** update dependency mammoth to v1.13.1 ([#1258](https://github.com/lamngockhuong/termote/issues/1258)) ([a238237](https://github.com/lamngockhuong/termote/commit/a238237247e1b03935bc40eb58f73f395b5e9910))
+* **pwa:** show a message running the agent's own command or skill at once ([#1263](https://github.com/lamngockhuong/termote/issues/1263)) ([0e59ecc](https://github.com/lamngockhuong/termote/commit/0e59eccba1cf96f2295ec5740f04694d88cc46c9))
+* **pwa:** tidy the job panel: buttons, field groups, times and history in words ([#1260](https://github.com/lamngockhuong/termote/issues/1260)) ([7e0ad84](https://github.com/lamngockhuong/termote/commit/7e0ad84539a52d90cc87317e4c3001be2ff0afd0))
+* **pwa:** type Vietnamese with the macOS Telex input methods in Safari and the desktop app ([#1254](https://github.com/lamngockhuong/termote/issues/1254)) ([7b08150](https://github.com/lamngockhuong/termote/commit/7b08150f60e69c70cdeda53cbd36357c6fa62f0b))
+
 ## [2.45.0](https://github.com/lamngockhuong/termote/compare/v2.44.0...v2.45.0) (2026-12-08)
 
 
