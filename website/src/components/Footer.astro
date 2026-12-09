@@ -1,7 +1,8 @@
 ---
 import Default from '@astrojs/starlight/components/Footer.astro';
 
-// The license, releases and analytics notes in the page's language
+// The license, releases and analytics notes, and the Privacy Policy link, in
+// the page's language
 const vi = Astro.url.pathname.startsWith('/vi/');
 ---
 
@@ -152,9 +153,9 @@ const vi = Astro.url.pathname.startsWith('/vi/');
   </div>
   <div class="footer-row privacy-row">
     {vi ? (
-      <>Lượt xem được đếm bằng <a href="https://www.goatcounter.com/" target="_blank" rel="noopener">GoatCounter</a>: không cookie, không thông tin cá nhân.</>
+      <>Lượt xem được đếm bằng <a href="https://www.goatcounter.com/" target="_blank" rel="noopener">GoatCounter</a>, không dùng cookie. <span class="dot-separator">·</span> <a href="/vi/privacy/">Quyền riêng tư</a></>
     ) : (
-      <>Visits are counted with <a href="https://www.goatcounter.com/" target="_blank" rel="noopener">GoatCounter</a>: no cookies, nothing personal.</>
+      <>Visits are counted with <a href="https://www.goatcounter.com/" target="_blank" rel="noopener">GoatCounter</a>, without cookies. <span class="dot-separator">·</span> <a href="/privacy/">Privacy</a></>
     )}
   </div>
 </footer>

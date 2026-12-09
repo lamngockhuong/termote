@@ -10,9 +10,10 @@ import { ARCHIVED, MOVED } from "./src/archived.mjs";
 import { desktopDownloads, parseDesktopReleases } from "./src/desktop-release.mjs";
 
 // Page views and four events (src/scripts/track-events.js), counted by
-// GoatCounter: no cookie, nothing personal, never on localhost. Not in the
-// demo (/demo/), which is the PWA's own page. The script is pinned by its
-// hash: a new version of count.js is a change here.
+// GoatCounter: no cookie, never on localhost; what it receives is in the
+// Privacy Policy (src/content/docs/privacy.mdx). Not in the demo (/demo/),
+// which is the PWA's own page. The script is pinned by its hash: a new
+// version of count.js is a change here.
 const GOATCOUNTER = "https://termote.goatcounter.com/count";
 const GOATCOUNTER_SCRIPT = "https://gc.zgo.at/count.v4.js";
 const GOATCOUNTER_SRI = "sha384-nRw6qfbWyJha9LhsOtSb2YJDyZdKvvCFh0fJYlkquSFjUxp9FVNugbfy8q1jdxI+";
