@@ -903,7 +903,7 @@ the Chat view shows it waiting (OpenCode, whose queue is not read: the composer 
 messages waiting in the agent's queue, read off its screen (`server/agent_queued.go`: Claude Code's
 `❯` blocks on a background above the "… to send now" row, Codex's rows under "Queued follow-up
 inputs"), which the Chat view shows at the end of the conversation until the transcript has them
-(`pwa/src/components/chat-queued.tsx`). A message (no command or `!` line) leaves the composer's box, its images too,
+(`pwa/src/components/chat-queued.tsx`). A message (no built-in or unknown command, no `!` line; the agent's own command or skill is one) leaves the composer's box, its images too,
 the moment it is sent and shows at the end of the conversation at once, its images from the composer's previews ("Sending…" only if the send takes over 0.6s),
 then the agent's working row, until the transcript has a user message after the one last when it was sent; a refused
 send puts the box and its images back, a queued one moves to the queue (`pwa/src/utils/chat-outgoing.ts`). A `blocked` agent is still refused. On psmux `paste-buffer -b` finds no buffer (3.3.8), so `Paste` types the
