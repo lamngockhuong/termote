@@ -1,0 +1,128 @@
+---
+title: Privacy Policy
+description: "What the Termote website, server, PWA and desktop app collect, what leaves your machine and to whom, what stays on it, and how to reach the maintainer."
+head:
+  - tag: title
+    content: "Privacy Policy | Termote"
+---
+
+**Effective date:** 2026-12-09
+
+Termote is self-hosted: the server, the PWA and the desktop app run on your own machines, and the maintainer
+receives nothing from your Termote. There is no account with the maintainer, no telemetry and no crash reporting.
+Your password, sessions, paired devices, files, settings and logs stay on the machine that runs the server.
+
+This page covers the website (termote.ohnice.app), the `termote` server and command, the PWA it serves, and the
+desktop app. It lists every connection they make to anyone other than you, and what the other side sees. Each
+service named here has its own privacy policy, linked under [Third-party services](#third-party-services).
+
+## Website
+
+The site is hosted on GitHub Pages. Like any web host, GitHub receives every request: your IP address, your browser's
+User-Agent and the page asked for.
+
+The site counts page views and four kinds of click (opening the demo, copying an install command, downloading the
+desktop app, going to the GitHub repository) with [GoatCounter](https://www.goatcounter.com/). Its script loads from
+`gc.zgo.at` and reports to `termote.goatcounter.com`; on each count GoatCounter receives your IP address, User-Agent,
+the referring page and your screen size. It sets no cookie, does not run on localhost, and counts nothing in the
+[demo](/demo/). The maintainer sees GoatCounter's totals, never who you are.
+
+The website has no forms, no sign-in and no other third-party scripts or fonts.
+
+## Server and PWA
+
+What the server keeps, it keeps on your machine: its config and saved password, the signed-in browsers and paired
+devices, the push subscriptions, and its logs. The logs include an `audit:` line for each sign-in and pairing, with
+the IP address it came from.
+
+The server and the command connect out only for the following:
+
+- **Update checks and downloads:** `termote update`, the installer and the PWA's update check ask GitHub
+  (`api.github.com`) for the newest release, and download it from `github.com`. The PWA's check runs in your browser
+  when the app opens, at most once an hour, or when you press **Check for updates**; it is the only outside host the
+  PWA's Content Security Policy allows. In the desktop app, the app answers it instead.
+- **Container mode:** `termote container up` has podman or docker pull Termote's image from the GitHub Container
+  Registry (`ghcr.io`).
+- **Terminal backend updates:** while the update settings are open, the server checks the newest version of your
+  backend, at most once an hour, with `User-Agent: termote/<version>`: GitHub for Zellij and psmux, `herdr.dev` for
+  Herdr, `releases.herdr.dev` for herdr-core, and Homebrew for a Homebrew install. Its **Update … in a new tab** button
+  runs the backend's own updater (`brew upgrade`, `herdr update`, `hc update`, or, for an install from crates.io,
+  `cargo install`), which connects to the same places.
+- **Jobs:** a job's GitHub issue, pull requests and CI status are read with your own `gh` command, as your GitHub
+  account.
+- **Machines:** another computer in **Machines** is reached over your own `ssh`, with keys on your machine. Adding
+  one can install Termote there with the online installer, which downloads from GitHub.
+- **Tailscale and Cloudflare:** only when you start Termote with `--tailscale` or `--cloudflare`. With Cloudflare,
+  `termote start`, `status`, `url` and `panel` request your tunnel's hostname from outside, without a password or
+  cookie, to see whether Cloudflare Access stands in front of it.
+
+## Plan Limits
+
+Plan limits shows how much of your Claude or ChatGPT plan is left. It is off until someone with full access turns it
+on in the PWA. Once on, the server reads the login that Claude Code or Codex already keeps on your machine:
+
+- **Claude Code:** `~/.claude/.credentials.json` (or the directory `CLAUDE_CONFIG_DIR` names), or on macOS the
+  Keychain item Claude Code keeps it in; the account's email comes from `.claude.json`.
+- **Codex:** `~/.codex/auth.json` (or `CODEX_HOME`); a login Codex keeps in the OS keyring is not read.
+
+The token goes, for that one request, only to the service it came from: Anthropic (`api.anthropic.com`) for Claude
+Code, OpenAI (`chatgpt.com`) for Codex, with `User-Agent: termote/<version>`. That service learns that your account
+asked for its usage, from your server's IP address. The token is not saved by Termote. Turning plan limits off,
+`termote start --fresh` or `termote uninstall` takes the consent back.
+
+## Notifications
+
+Notifications are off until you turn them on in a browser. Your browser then gives the server an address at its push
+service, run by the browser's maker: Google for Chrome, Apple for Safari, Mozilla for Firefox, Microsoft for Edge.
+When an agent needs you, the server sends the notification there.
+
+The content is encrypted end to end: only your browser can read it. The push service still sees your server's IP
+address, when each notification is sent and its size, how long it may wait to be delivered (one hour) and its urgency,
+an opaque hash that stands for one pane and kind of alert without naming them, and the server's signing key, whose
+contact names `https://termote.ohnice.app`. Turning notifications off in that browser, or signing out, removes its
+address from the server.
+
+## Desktop App
+
+The desktop app talks to the Termote on the same computer, or on Windows to one in a WSL distro through `wsl.exe`.
+Beyond that it connects out only to:
+
+- **GitHub,** to download its own update (`User-Agent: termote-desktop`); the newest version comes from the server's
+  update check above.
+- **Install Termote:** after you confirm, it runs the installer it carries, which downloads the release from GitHub.
+- **Machines:** adding one runs your own `ssh` and `ssh-keygen`; after you confirm each step it adds a key to that
+  computer and may install or update Termote there.
+
+Its notifications come from the server over the same local link and are shown by your operating system; they do not
+go through a push service.
+
+## Third-Party Services
+
+Each of these sees only what the sections above say, and only when that feature is in use. Their own policies
+apply:
+
+- GitHub, GitHub Pages and the GitHub Container Registry: [GitHub Privacy Statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement)
+- GoatCounter: [GoatCounter privacy policy](https://www.goatcounter.com/help/privacy)
+- Push services: [Google](https://policies.google.com/privacy), [Apple](https://www.apple.com/legal/privacy/),
+  [Mozilla](https://www.mozilla.org/privacy/firefox/), [Microsoft](https://privacy.microsoft.com/privacystatement)
+- Anthropic: [Privacy Policy](https://www.anthropic.com/legal/privacy)
+- OpenAI: [Privacy Policy](https://openai.com/policies/privacy-policy/)
+- Herdr (`herdr.dev`), Homebrew and crates.io, for backend updates
+- Your own SSH hosts, and Tailscale or Cloudflare when you use them
+
+## Children
+
+Termote is a developer tool and is not directed at children. It collects nothing from anyone for the maintainer.
+
+## Changes to This Policy
+
+A change to what Termote sends, or to whom, updates this page in the same change, and the effective date above when
+the substance changes. Every change is in the website's history on
+[GitHub](https://github.com/lamngockhuong/termote/commits/main/website/src/content/docs/privacy.mdx).
+
+## Contact
+
+- Email: [termote@ohnice.app](mailto:termote@ohnice.app)
+- A question: open a [GitHub issue](https://github.com/lamngockhuong/termote/issues).
+- Anything sensitive, such as a vulnerability: report it privately, as the
+  [security policy](https://github.com/lamngockhuong/termote/blob/main/SECURITY.md) explains.
