@@ -373,6 +373,28 @@ describe('JobCISection', () => {
     expect(mockChange).toHaveBeenCalledWith(merged, { state: 'done' })
   })
 
+  it('no longer asks for done once the job is finished', () => {
+    render(
+      <JobCISection
+        job={job({
+          state: 'done',
+          ci: {
+            prs: [{ number: 12, repo: 'github.com/o/r', state: 'merged' }],
+          },
+          ciSummary: {
+            worst: 'merged',
+            count: 1,
+            allMerged: true,
+            numbers: [12],
+          },
+        })}
+        now={NOW}
+      />,
+    )
+    expect(screen.queryByText(/Every pull request is merged/)).toBeNull()
+    expect(screen.getByRole('button', { name: 'Check again' })).toBeTruthy()
+  })
+
   it('lists an attached number gh found nothing for, to detach it', async () => {
     mockPin.mockResolvedValue(job())
     render(

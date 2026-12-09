@@ -106,7 +106,7 @@ interface Props {
 }
 
 // What a full client knows of one job, under the title its panel gives it:
-// what its agent does and since when, its pane, Grants and Edit, then each
+// what its agent does and since when beside Edit, its pane and Grants, then each
 // field it has: state, agent, branch, folder, changes, prompt, note, the
 // grants in force, the answers given under one, and its history.
 export function JobDetail({
@@ -237,12 +237,27 @@ export function JobDetail({
 
   return (
     <div className="flex flex-col gap-4 text-[13px]">
-      {(live || changed) && (
-        <p className="m-0 -mt-2">
-          {status && live && <span className={LIVE_TONE[status]}>{live}</span>}
-          {live && changed && <span className="text-fg-muted"> · </span>}
-          {changed && <span className="text-fg-muted">{changed}</span>}
-        </p>
+      {/* Edit sits at the end of the status line, out of the actions on
+          the agent below it */}
+      {(live || changed || onEdit) && (
+        <div className="-mt-2 flex items-center gap-2">
+          <p className="m-0 min-w-0 flex-1">
+            {status && live && (
+              <span className={LIVE_TONE[status]}>{live}</span>
+            )}
+            {live && changed && <span className="text-fg-muted"> · </span>}
+            {changed && <span className="text-fg-muted">{changed}</span>}
+          </p>
+          {onEdit && (
+            <Button
+              size="sm"
+              onClick={() => onEdit(job)}
+              aria-label={t('jobs.card.editFor', { title })}
+            >
+              {t('jobs.card.edit')}
+            </Button>
+          )}
+        </div>
       )}
       {expiry && (
         <p className="m-0 text-[12px] text-warning">
@@ -254,7 +269,7 @@ export function JobDetail({
       {job.envConfirm &&
         job.envConfirm.files.length + (job.envConfirm.tabs?.length ?? 0) >
           0 && <JobEnvConfirmNotice job={job} canConfirm={!!canEndGrants} />}
-      {((ref && paneId && onOpenPane) || onGrants || onEdit) && (
+      {((ref && paneId && onOpenPane) || onGrants) && (
         <div className="flex flex-wrap items-center gap-2">
           {ref && paneId && onOpenPane && (
             <Button
@@ -276,14 +291,6 @@ export function JobDetail({
               {grants.length > 0
                 ? t('jobs.detail.grantsCount', { count: grants.length })
                 : t('jobs.card.grantsButton')}
-            </Button>
-          )}
-          {onEdit && (
-            <Button
-              onClick={() => onEdit(job)}
-              aria-label={t('jobs.card.editFor', { title })}
-            >
-              {t('jobs.card.edit')}
             </Button>
           )}
         </div>

@@ -1,4 +1,4 @@
-import { ExternalLink } from 'lucide-react'
+import { ExternalLink, RotateCw } from 'lucide-react'
 import { type FormEvent, useId, useState } from 'react'
 import { changeJob, pinJobPRs, runJobCI } from '../hooks/use-jobs'
 import { type Job, RequestError } from '../hooks/use-mux-api'
@@ -129,12 +129,37 @@ export function JobCISection({ job, now }: Props) {
       data-testid="job-ci"
       className="flex flex-col gap-2"
     >
-      <h4
-        id={`${ids}-title`}
-        className="m-0 text-[12px] font-semibold text-fg-muted"
-      >
-        {t('jobs.ci.title')}
-      </h4>
+      {/* Checking again is a small action on the heading, with when it last
+          checked, not a button of its own under the pull requests */}
+      <div className="flex flex-wrap items-center gap-x-2">
+        <h4
+          id={`${ids}-title`}
+          className="m-0 flex-1 text-[12px] font-semibold text-fg-muted"
+        >
+          {t('jobs.ci.title')}
+        </h4>
+        {Number.isFinite(checked) && (
+          <span className="text-[11px] text-fg-subtle">
+            {t('jobs.ci.checked', {
+              ago: formatAgo(Math.max(0, now - checked), t),
+            })}
+          </span>
+        )}
+        <Button
+          size="sm"
+          variant="ghost"
+          className="-my-1.5 pointer-coarse:-my-3"
+          onClick={() => void refresh()}
+          disabled={busy !== null}
+        >
+          <RotateCw
+            size={13}
+            aria-hidden="true"
+            className={busy === 'refresh' ? 'motion-safe:animate-spin' : ''}
+          />
+          {busy === 'refresh' ? t('jobs.ci.refreshing') : t('jobs.ci.refresh')}
+        </Button>
+      </div>
       {unread.length > 0 && (
         <ul className="m-0 flex list-none flex-col gap-2 p-0">
           {unread.map((n) => (
@@ -252,54 +277,45 @@ export function JobCISection({ job, now }: Props) {
           {t(ciErrorWords(ci.error))}
         </p>
       )}
-      {allMerged && (
+      {/* Asks for the job to be marked done, so only until it is */}
+      {allMerged && !finished && (
         <div className="flex flex-col gap-2 rounded-control border border-info/40 px-3 py-2.5 text-[12px]">
           <p className="m-0">{t('jobs.ci.allMerged')}</p>
-          {!finished && (
+          <Button
+            size="sm"
+            variant="primary"
+            className="self-start"
+            onClick={() => void setDone()}
+            disabled={busy !== null}
+          >
+            {t('jobs.ci.setDone')}
+          </Button>
+        </div>
+      )}
+      {(canSend || canSendReview) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {canSend && (
             <Button
-              size="sm"
               variant="primary"
-              className="self-start"
-              onClick={() => void setDone()}
+              onClick={() => void send()}
               disabled={busy !== null}
             >
-              {t('jobs.ci.setDone')}
+              {busy === 'send'
+                ? t('jobs.ci.sending')
+                : ci?.sent === failKey
+                  ? t('jobs.ci.sendAgain')
+                  : t('jobs.ci.send')}
+            </Button>
+          )}
+          {canSendReview && (
+            <Button onClick={() => void sendReview()} disabled={busy !== null}>
+              {busy === 'send_review'
+                ? t('jobs.ci.sending')
+                : t('jobs.review.send')}
             </Button>
           )}
         </div>
       )}
-      <div className="flex flex-wrap items-center gap-2">
-        {canSend && (
-          <Button
-            variant="primary"
-            onClick={() => void send()}
-            disabled={busy !== null}
-          >
-            {busy === 'send'
-              ? t('jobs.ci.sending')
-              : ci?.sent === failKey
-                ? t('jobs.ci.sendAgain')
-                : t('jobs.ci.send')}
-          </Button>
-        )}
-        {canSendReview && (
-          <Button onClick={() => void sendReview()} disabled={busy !== null}>
-            {busy === 'send_review'
-              ? t('jobs.ci.sending')
-              : t('jobs.review.send')}
-          </Button>
-        )}
-        <Button onClick={() => void refresh()} disabled={busy !== null}>
-          {busy === 'refresh' ? t('jobs.ci.refreshing') : t('jobs.ci.refresh')}
-        </Button>
-        {Number.isFinite(checked) && (
-          <span className="text-[12px] text-fg-muted">
-            {t('jobs.ci.checked', {
-              ago: formatAgo(Math.max(0, now - checked), t),
-            })}
-          </span>
-        )}
-      </div>
       {!finished && (
         <form onSubmit={attach} className="flex flex-wrap items-center gap-2">
           <label
