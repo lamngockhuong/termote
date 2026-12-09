@@ -9,6 +9,7 @@ import {
   pasteablePath,
   serverPath,
   shellQuotedPath,
+  splitTrailingPaths,
 } from './file-drop'
 
 const WSL = { wslMounts: '/mnt/', wslShare: '\\\\wsl.localhost\\Ubuntu' }
@@ -119,5 +120,40 @@ describe('onDesktopFileDrop', () => {
     expect(chat).toHaveBeenCalledTimes(1)
     expect(chat).toHaveBeenCalledWith(['/a', '/b c'])
     expect(terminal).not.toHaveBeenCalled()
+  })
+})
+
+describe('splitTrailingPaths', () => {
+  it('takes the paths a message ends with', () => {
+    expect(
+      splitTrailingPaths(
+        'Tin nhắn test /mnt/c/a/q.json "/mnt/c/Downloads/DXPL_資格取得 (1)_re.xlsx"',
+      ),
+    ).toEqual({
+      text: 'Tin nhắn test',
+      paths: ['/mnt/c/a/q.json', '/mnt/c/Downloads/DXPL_資格取得 (1)_re.xlsx'],
+    })
+    expect(splitTrailingPaths('/a/b.pdf C:\\x\\y.md')).toEqual({
+      text: '',
+      paths: ['/a/b.pdf', 'C:\\x\\y.md'],
+    })
+  })
+
+  it('leaves a message that does not end with a path', () => {
+    for (const m of [
+      'read /a/b.pdf please',
+      '/clear',
+      '/review src/a.ts',
+      'see "x y"',
+      '',
+    ])
+      expect(splitTrailingPaths(m)).toEqual({ text: m, paths: [] })
+  })
+
+  it('keeps a command before the paths', () => {
+    expect(splitTrailingPaths('/review /src/a.ts')).toEqual({
+      text: '/review',
+      paths: ['/src/a.ts'],
+    })
   })
 })

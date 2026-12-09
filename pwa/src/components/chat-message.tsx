@@ -16,12 +16,14 @@ import { formatDateTime, formatTime } from '../i18n/format'
 import { useT } from '../i18n/i18n-context'
 import { fileRefFromHref, parseFileRef } from '../utils/chat-file-links'
 import { imageSegments, imageTokensIn } from '../utils/chat-image-tokens'
+import { splitTrailingPaths } from '../utils/file-drop'
 import { rehypeMermaidIndex } from '../utils/markdown-links'
 import { htmlAsText, safeUrl } from '../utils/markdown-safety'
 import { exportName } from '../utils/mermaid-export'
 import { commandDescription, type SlashCommand } from '../utils/slash-commands'
 import { userMessageTokens } from '../utils/user-message-tokens'
 import { CopyButton } from './chat-copy-button'
+import { SentFileChips } from './chat-file-chips'
 import { FileRef } from './chat-file-link'
 import { ChatImageThumb } from './chat-image-thumb'
 import { ChatImageContext } from './chat-image-viewer'
@@ -345,8 +347,19 @@ export function ImageChip({
 export const ChatCommandsContext = createContext<SlashCommand[]>([])
 
 // What the user typed, as typed (never markdown), its links opening in a new
-// tab and the commands and skills it names shown as chips
-export function UserText({ text }: { text: string }) {
+// tab and the commands and skills it names shown as chips; the files it ends
+// with (dropped on the composer) as file chips under it
+export function UserText({ text: message }: { text: string }) {
+  const { text, paths } = splitTrailingPaths(message)
+  return (
+    <>
+      {text && <UserWords text={text} />}
+      <SentFileChips paths={paths} />
+    </>
+  )
+}
+
+function UserWords({ text }: { text: string }) {
   const commands = useContext(ChatCommandsContext)
   const { t } = useT()
   return (

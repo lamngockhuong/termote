@@ -356,6 +356,7 @@ export default {
   'chat.composer.hintSuggestion': 'Tab to use the suggestion',
   'chat.composer.hintEnter': 'Enter to send, Shift+Enter for a new line',
   'chat.files.list': 'Dropped files',
+  'chat.files.sent': 'Files of this message',
   'chat.files.open': 'Open in Files: {path}',
   'chat.files.remove': 'Remove {name}',
   'chat.files.outside':

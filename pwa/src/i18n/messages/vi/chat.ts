@@ -337,6 +337,7 @@ export default {
   'chat.composer.hintSuggestion': 'Tab để dùng gợi ý',
   'chat.composer.hintEnter': 'Enter để gửi, Shift+Enter để xuống dòng',
   'chat.files.list': 'File đã thả',
+  'chat.files.sent': 'File kèm tin nhắn',
   'chat.files.open': 'Mở trong Files: {path}',
   'chat.files.remove': 'Bỏ {name}',
   'chat.files.outside':

@@ -125,3 +125,37 @@ export function dragHasFiles<E extends { dataTransfer: DataTransfer | null }>(
 ): e is E & { dataTransfer: DataTransfer } {
   return !!e.dataTransfer && [...e.dataTransfer.types].includes('Files')
 }
+
+// An absolute path of at least two parts: "/clear" or "/model" alone is a
+// command, not a file
+function isDroppedPath(path: string): boolean {
+  if (hasControlChar(path)) return false
+  const drive = /^[A-Za-z]:[\\/]/.test(path)
+  if (!drive && !/^[\\/]/.test(path)) return false
+  return (
+    path
+      .replace(/^[A-Za-z]:/, '')
+      .split(/[\\/]/)
+      .filter(Boolean).length > 1
+  )
+}
+
+// The files a message ends with, as the Chat composer adds the dropped ones
+// (messageWithFiles): absolute paths a space apart, each double-quoted when
+// it holds whitespace. text: what comes before them. A message that is
+// only paths keeps no text; one that ends otherwise has no files.
+export function splitTrailingPaths(message: string): {
+  text: string
+  paths: string[]
+} {
+  const paths: string[] = []
+  let rest = message.trimEnd()
+  for (;;) {
+    const m = rest.match(/(^|\s)(?:"([^"\n]+)"|([^\s"]+))$/)
+    const path = m?.[2] ?? m?.[3]
+    if (!m || !path || !isDroppedPath(path)) break
+    paths.unshift(path)
+    rest = rest.slice(0, rest.length - m[0].length + m[1].length).trimEnd()
+  }
+  return paths.length ? { text: rest, paths } : { text: message, paths }
+}
