@@ -113,7 +113,7 @@ jobs:
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
-          version: 12.25.1
+          version: 12.27.0
 
       # No cache: release.yml calls this in the main ref, where any CI job
       # on main can write the cache entries it would restore.
