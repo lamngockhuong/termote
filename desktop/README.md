@@ -25,22 +25,28 @@ itself fails, the page says why and shows that form at once. A Termote older tha
 update it.
 
 Settings > Updates learns of a newer Termote from the target's own `termote update --check --json`
-(`internal/core/release.go`; the app never asks GitHub) and updates it as the browser does, a task in a new
-tab. Where no PWA loads (the old-termote page), no tab runs tasks (psmux) or the task cannot type, the app runs
-`termote update` itself
-(`internal/core/updater.go`) after a native dialog, never kills it, and shows its progress on
-`/desktop/update` (after Cancel the page stays where it was); a Homebrew install updates with brew by absolute path. When the server comes back on
-another version, the link starts again (`version_watch.go`).
+(`internal/core/release.go`; the app never asks GitHub). Unlike the browser, which types the update into a new
+tab, the app runs `termote update` itself (`internal/core/updater.go`) after a native dialog, in the
+background, and never kills it; a Homebrew install updates with brew by absolute path. The PWA stays on
+screen: a bar at the bottom of the sidebar (in the header of a narrow or focus window) shows the update, with
+a "Details" link to `/desktop/update`, the run's output (also where the old-termote page, which loads no PWA,
+follows it). After Cancel nothing changes. When the server comes back on another version, the link starts
+again (`version_watch.go`).
 
 The app updates itself to the newest release (`internal/core/self_update.go`), whatever version its server runs:
 one native dialog offers "Update server and app" (never for a checkout or an unknown install, which `termote
 update` refuses), "App only" (to the newest release the server's check reports, past the server if need be; the
 PWA's `apiVersion` check catches a server the app no longer speaks to) or Cancel. With both, the server goes
-first and the app follows to the version it then runs. The app downloads that version from the release (`self_download.go`: fixed addresses, `checksums.txt`
-checked with the pinned Ed25519 key in `release_key.go`, the package's sha256 checked as it is written), renames
-itself to `<it>.old`, puts the new one in its place, quits and lets the new copy start (`self_swap*.go`). If the
-new copy does not come up within 180 s the old one puts itself back. Only one copy of the app may run during it
-(`instance_lock*.go`). Where it can: an AppImage run as one (Linux), `termote-desktop.exe` in a folder the user
+first and the app follows to the version it then runs. The app downloads that version from the release in the
+background, the sidebar's bar showing its percentage (`self_download.go`: fixed addresses, `checksums.txt`
+checked with the pinned Ed25519 key in `release_key.go`, the package's sha256 checked as it is written), and
+unpacks it beside itself; ✕ cancels the download. Once it is ready the bar says "Restart": the app then renames
+itself to `<it>.old`, puts the new one in its place, quits and lets the new copy start (`self_swap*.go`); if the
+new copy does not come up within 180 s the old one puts itself back. Quit the app instead and it installs the
+new version as it quits (not when the computer logs off or shuts down, on Windows), and the next launch opens
+it; a new version that fails its first two starts puts the old one back. Other copies of the app may run while
+it downloads and waits, but not at the restart: one running refuses it and the update stays ready for a later
+Restart or the quit (`instance_lock*.go`). Where it can: an AppImage run as one (Linux), `termote-desktop.exe` in a folder the user
 can write without Smart App Control (Windows), `Termote.app` in a folder the user can write and not run from App
 Translocation (macOS: `ditto` unpacks it, `codesign --verify` checks it is whole, `open -n` starts it, and the new
 copy is found by its nonce with `pgrep`). The new bundle is written by the app, so it carries no quarantine and

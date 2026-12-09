@@ -48,6 +48,18 @@ describe('the sidebar footer', () => {
     expect(screen.getByTestId('sidebar-footer')).toHaveTextContent('rail')
   })
 
+  it('stacks two items in the rail', () => {
+    render(
+      <SidebarFooter rail>
+        <span>limits</span>
+        <span>update</span>
+      </SidebarFooter>,
+    )
+    const footer = screen.getByTestId('sidebar-footer')
+    expect(footer).toHaveTextContent('limitsupdate')
+    expect(footer.className).toContain('flex-col')
+  })
+
   it('has none on a phone, nor without anything to hold', () => {
     const { container } = render(<SidebarFooter>{null}</SidebarFooter>)
     expect(container).toBeEmptyDOMElement()

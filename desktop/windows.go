@@ -475,15 +475,6 @@ func mainLinkScript(origin, link string) string {
 		string(data) + ")"
 }
 
-// showMainAt brings the main window forward on url.
-func (d *desktop) showMainAt(url string) {
-	if w := d.mainWebview(); w != nil {
-		d.wins.setOffline(false)
-		w.SetURL(url)
-		bringForward(w)
-	}
-}
-
 // bringForward shows the main window w in front.
 func bringForward(w *application.WebviewWindow) {
 	w.UnMinimise()

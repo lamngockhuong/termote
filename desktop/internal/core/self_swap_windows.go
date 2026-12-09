@@ -40,13 +40,18 @@ func newSwapPlatform() swapPlatform {
 	return &windowsSwap{goarch: runtime.GOARCH, sac: smartAppControlOn}
 }
 
-func init() { renameFile = renameRetry }
+func init() {
+	renameFile = func(from, to string) error { return renameRetry(from, to, 20) }
+	// About a second in all, for a quit.
+	quickRenameFile = func(from, to string) error { return renameRetry(from, to, 4) }
+}
 
-// renameRetry is os.Rename (MoveFileEx, replacing), tried again for a while
-// when another program holds the file (Defender scanning the new exe).
-func renameRetry(from, to string) error {
+// renameRetry is os.Rename (MoveFileEx, replacing), tried again up to tries
+// times, 250 ms apart, when another program holds the file (Defender
+// scanning the new exe).
+func renameRetry(from, to string, tries int) error {
 	var err error
-	for range 20 {
+	for range tries {
 		err = os.Rename(from, to)
 		if err == nil || !inUse(err) {
 			return err

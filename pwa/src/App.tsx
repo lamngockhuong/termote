@@ -85,6 +85,7 @@ import type { TouchedTarget } from './components/touched-files-list'
 import { Banner } from './components/ui/banner'
 import { Button } from './components/ui/button'
 import { ConfirmDialog } from './components/ui/confirm-dialog'
+import { UpdateProgressBar } from './components/update-progress-bar'
 import { HeaderUsageChip } from './components/usage-chip'
 import { WelcomeHost } from './components/welcome-host'
 import {
@@ -104,6 +105,7 @@ import {
 import { useAppBadge } from './hooks/use-app-badge'
 import { useChatHold } from './hooks/use-chat-hold'
 import { useCommandHistory } from './hooks/use-command-history'
+import { useDesktopUpdateStatus } from './hooks/use-desktop-update-status'
 import { useExitTransition } from './hooks/use-exit-transition'
 import {
   FOLLOW_NOTICES,
@@ -184,12 +186,7 @@ import {
 } from './utils/deep-link'
 import { isDesktop } from './utils/desktop'
 import { onDesktopProgress } from './utils/desktop-progress'
-import {
-  APP_UPDATE_CODES,
-  askAppUpdate,
-  openAppUpdatePage,
-  startAppUpdate,
-} from './utils/desktop-update'
+import { APP_UPDATE_CODES, askAppUpdate } from './utils/desktop-update'
 import {
   type DesktopWindowResult,
   openInMainDesktop,
@@ -1379,6 +1376,9 @@ export default function App({
     toggleFullscreen,
   } = useFullscreen()
   const appUpdate = useAppUpdate()
+  // The desktop app's update in the background: its bar in the sidebar's
+  // footer, or the header where there is no sidebar
+  const desktopUpdate = useDesktopUpdateStatus()
   // The newest release on GitHub (asked at most once an hour), named in About
   // while the server runs an older one. The header's menu marks it only for
   // whoever can act on it: not a viewer, nor a checkout (pulled by hand).
@@ -2646,15 +2646,24 @@ export default function App({
   // Settings' Run in a new tab: this server's own update typed into a new
   // tab of the open pane's group, then that tab shown. Only on this server
   // (a machine's update is its own), for a full client, an install that
-  // updates itself and a backend that runs tasks. In the desktop app, where
-  // no tab can run it (psmux runs no tasks), the app updates it itself; a
-  // desktop app that updates itself asks first (its native dialog), then
-  // follows the server to its new version.
+  // updates itself and a backend that runs tasks. The desktop app updates it
+  // itself, in the background, never in a tab: it asks first (its native
+  // dialog), and, when it updates itself too, follows the server to its new
+  // version; its bar shows how it goes.
   const updatePaneId = activeSession.paneId
   const install = appUpdate.server?.install
   const canTask = !!(mux.caps.tasks && updatePaneId)
-  const appFollows = isDesktop() && !!desktopApp?.canUpdate
-  const updateInApp = isDesktop() && (!canTask || appFollows)
+  const updateInApp = isDesktop()
+  // The app's dialog answered: Settings closes on the bar
+  const askDesktopUpdate = async (): Promise<string | undefined> => {
+    const answer = await askAppUpdate()
+    if (!answer) return appRefused()
+    if (answer.started || answer.ready) {
+      setSettingsOpen(false)
+      desktopUpdate.kick()
+    }
+    return undefined
+  }
   const appRefused = () =>
     t('settings.updates.runFailed', {
       message: t('settings.updates.appRefused'),
@@ -2670,65 +2679,44 @@ export default function App({
     void refreshSessions()
     notify(message, { variant: 'success' })
   }
-  const runUpdate =
+  const updatable =
     !readOnly &&
     !currentMachine() &&
-    (updateInApp || canTask) &&
     (install === 'release' || install === 'homebrew')
-      ? async (): Promise<string | undefined> => {
-          if (appFollows) {
-            const answer = await askAppUpdate({ task: canTask })
-            if (!answer) return appRefused()
-            if (!answer.started) return undefined
-            if (answer.serverStep !== 'task' || !updatePaneId) {
-              openAppUpdatePage()
-              return undefined
-            }
-          } else if (updateInApp || !updatePaneId)
-            return (await startAppUpdate()) ? undefined : appRefused()
-          let tabId: string | undefined
-          let paneId: string | undefined
-          let message: string
-          try {
-            ;({ tabId, paneId } = await runTermoteUpdate(updatePaneId))
-            message = t('settings.updates.runStarted', {
-              name: 'task:termote:update',
-            })
-          } catch (err) {
-            // The desktop app runs it itself where no tab can type it (an
-            // update it just asked for moves on without asking again). An
-            // update of the server and the app the user said yes to goes on
-            // the same way whatever kept the tab from running it: the app
-            // would otherwise wait for a task that never runs. One already
-            // running is that task.
-            const running =
-              err instanceof RequestError && err.code === 'task_running'
-            if (
-              ((err instanceof RequestError &&
-                APP_UPDATE_CODES.has(err.code)) ||
-                (appFollows && !running)) &&
-              (await startAppUpdate(
-                undefined,
-                appFollows ? { fallback: true } : undefined,
-              ))
-            )
-              return undefined
-            // The update already runs: its tab, as a new one would be
-            if (!running || !(err instanceof RequestError))
-              // Said in Settings, over which a toast would not show
-              return t('settings.updates.runFailed', {
-                message:
-                  err instanceof RequestError
-                    ? serverErrorText(err, t)
-                    : t('tasks.runFailed'),
+  // The desktop app's updater, else the task in a new tab of the pane
+  const runUpdate = !updatable
+    ? undefined
+    : updateInApp
+      ? askDesktopUpdate
+      : canTask
+        ? async (): Promise<string | undefined> => {
+            let tabId: string | undefined
+            let paneId: string | undefined
+            let message: string
+            try {
+              ;({ tabId, paneId } = await runTermoteUpdate(updatePaneId))
+              message = t('settings.updates.runStarted', {
+                name: 'task:termote:update',
               })
-            tabId = err.tabId
-            message = t('settings.updates.runAlready')
+            } catch (err) {
+              // The update already runs: its tab, as a new one would be
+              const running =
+                err instanceof RequestError && err.code === 'task_running'
+              if (!running || !(err instanceof RequestError))
+                // Said in Settings, over which a toast would not show
+                return t('settings.updates.runFailed', {
+                  message:
+                    err instanceof RequestError
+                      ? serverErrorText(err, t)
+                      : t('tasks.runFailed'),
+                })
+              tabId = err.tabId
+              message = t('settings.updates.runAlready')
+            }
+            showUpdateTab(tabId, paneId, message)
+            return undefined
           }
-          showUpdateTab(tabId, paneId, message)
-          return undefined
-        }
-      : undefined
+        : undefined
 
   // Settings' update of the open machine: that machine's own update task,
   // through this server's proxy, in a new tab of the open pane's group
@@ -2871,16 +2859,22 @@ export default function App({
             activePaneId={activeSession.paneId}
             clockOffset={clockOffset}
             footer={
-              <PlanLimitsChip
-                variant="full"
-                pollInterval={settings.pollInterval * 1000}
-              />
+              <>
+                <PlanLimitsChip
+                  variant="full"
+                  pollInterval={settings.pollInterval * 1000}
+                />
+                <UpdateProgressBar variant="full" update={desktopUpdate} />
+              </>
             }
             railFooter={
-              <PlanLimitsChip
-                variant="rail"
-                pollInterval={settings.pollInterval * 1000}
-              />
+              <>
+                <PlanLimitsChip
+                  variant="rail"
+                  pollInterval={settings.pollInterval * 1000}
+                />
+                <UpdateProgressBar variant="rail" update={desktopUpdate} />
+              </>
             }
           />
         )}
@@ -2994,20 +2988,30 @@ export default function App({
             }
             usageChip={
               isMobile ? (
-                <HeaderStatusMenu
-                  paneId={activeSession.paneId}
-                  hasAgent={activeSession.hasAgent}
-                  pollInterval={settings.pollInterval * 1000}
-                  onOpenPane={openOverviewOn}
-                />
+                <>
+                  {/* A narrow window has no sidebar: the update shows here */}
+                  <UpdateProgressBar variant="header" update={desktopUpdate} />
+                  <HeaderStatusMenu
+                    paneId={activeSession.paneId}
+                    hasAgent={activeSession.hasAgent}
+                    pollInterval={settings.pollInterval * 1000}
+                    onOpenPane={openOverviewOn}
+                  />
+                </>
               ) : (
                 <>
-                  {/* Without a sidebar (a focus window) the plan limits sit
-                    here */}
+                  {/* Without a sidebar (a focus window) the plan limits and
+                    the update sit here */}
                   {focus && (
                     <PlanLimitsChip
                       variant="header"
                       pollInterval={settings.pollInterval * 1000}
+                    />
+                  )}
+                  {focus && (
+                    <UpdateProgressBar
+                      variant="header"
+                      update={desktopUpdate}
                     />
                   )}
                   <HeaderUsageChip
@@ -3691,8 +3695,7 @@ export default function App({
           runInApp: updateInApp,
           onUpdateApp:
             !readOnly && !currentMachine() && desktopApp?.canUpdate
-              ? async () =>
-                  (await startAppUpdate()) ? undefined : appRefused()
+              ? askDesktopUpdate
               : undefined,
           backend: backendUpdate,
           machine: currentMachine()

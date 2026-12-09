@@ -9,11 +9,15 @@ import (
 )
 
 // Every running copy of the app holds a shared lock on running.lock for its
-// whole life. Its own update needs self-update.lock exclusively and, for as
-// long as it runs, running.lock exclusively too: no other copy may run from
-// the files it replaces. The old copy lets go of running.lock just before it
-// starts the new one, and holds self-update.lock until it ends, so the new
-// copy removes what the old one left only once it is alone.
+// whole life. Its own update needs self-update.lock exclusively from its
+// download (the stage) to its end, and running.lock exclusively from the
+// moment it replaces the files (the commit): no other copy may run from the
+// files it replaces. While the update only downloads and waits for the
+// user's restart, which may take hours, running.lock stays shared, so
+// another launch starts normally (the commit then refuses while it runs).
+// The old copy lets go of running.lock just before it starts the new one,
+// and holds self-update.lock until it ends, so the new copy removes what the
+// old one left only once it is alone.
 
 const (
 	runningLockName    = "running.lock"
@@ -141,6 +145,39 @@ func (l *InstanceLock) BeginUpdate() error {
 	}
 	if !l.exclusive() {
 		l.dropUpdate()
+		return ErrOtherCopies
+	}
+	return nil
+}
+
+// BeginStage takes the update lock, once no other copy runs (checked once:
+// the running lock stays shared, so a copy may start meanwhile):
+// ErrOtherCopies while another copy runs or updates. CommitUpdate then turns
+// the running lock exclusive, EndUpdate gives both back.
+func (l *InstanceLock) BeginStage() error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if err := l.takeUpdate(); err != nil {
+		return ErrOtherCopies
+	}
+	if !l.exclusive() {
+		l.dropUpdate()
+		return ErrOtherCopies
+	}
+	l.shared()
+	return nil
+}
+
+// CommitUpdate turns the running lock exclusive for an update BeginStage
+// began: ErrOtherCopies while another copy runs (the running lock back to
+// shared, the update lock still held: Staged.Commit keeps the stage).
+func (l *InstanceLock) CommitUpdate() error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.upd == nil {
+		return errors.New("no update begun")
+	}
+	if !l.exclusive() {
 		return ErrOtherCopies
 	}
 	return nil

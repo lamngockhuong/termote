@@ -7,6 +7,7 @@ import (
 	"html"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 )
 
@@ -18,15 +19,23 @@ import (
 //     app asks the user in a native dialog first, and answers once they
 //     did: 202 {"started":true,"choice","serverStep"} after a yes, 200
 //     {"started":false} after Cancel (the page then stays where it was), 409
-//     while one is asked or running. Its body (optional, JSON) tells
-//     whether the page can run the update task itself ({"task":true}): the
-//     answer's serverStep "task" then has it run, "updater" means the app
-//     runs `termote update` itself, "none" that only the app is updated.
-//     {"fallback":true} tells that the task could not run (a shell it
-//     cannot type into): the server's part moves to the app's Updater,
-//     without a second dialog when one was just answered.
-//   - GET /desktop/update: the update's progress, a page without script
-//     that reloads itself while it goes on. With ?start=1 (the old-termote
+//     update_busy while one is asked or running, 409 update_ready while the
+//     app's new version waits ready (shown again: Reveal). Its body is
+//     ignored (optional, JSON). The server's part always runs through the
+//     app's Updater (serverStep "updater"; "none": only the app is updated),
+//     never as a task in a tab of the PWA, and the window stays on the PWA.
+//   - GET /desktop/update-status (token): the update as the PWA's bar shows
+//     it (UpdateStatusAnswer). POST /desktop/update-restart (token): swaps
+//     the ready version in and quits for it (204; 409 update_not_ready).
+//     POST /desktop/update-cancel (token): cancels the app's download, hides
+//     a ready update (it still installs on quit) or clears an update that
+//     ended (204); 409 update_running during the server's part (never
+//     stopped) or a restart. Both take an empty or {} body.
+//   - GET /desktop/update: the update's progress and output (the bar's
+//     "Details"), a page without script that reloads itself while it goes
+//     on. With ?restart=1&key=<k> (its "Restart now", a link) it swaps a
+//     ready update in, taken only with the page's one-time key while the
+//     update waits ready. With ?start=1 (the old-termote
 //     page's button, a link: no token there) it first asks the app to start
 //     one, taken only while the target is reachable by no other way (its
 //     Termote is older than desktop-link, from a release that checks
@@ -48,25 +57,40 @@ import (
 //     as an image), when the app reads the target's health itself at that
 //     moment and finds a signed release newer than the app to go to
 //     (nothing of the request counts), the app is a release build, updateGap passed
-//     and no update runs; it then asks in the native dialog first.
+//     and no update runs; it then asks in the native dialog first. While the
+//     app's own update runs or waits ready, the page sends the window to
+//     /desktop/update instead (a release that bumps the API leaves the PWA
+//     for this page once the server restarts): its progress and restart stay
+//     reachable.
 
 // releasesURL is where a newer desktop app is found (shown as text: the
 // app's own pages have no script to open the system browser).
 const releasesURL = "https://github.com/lamngockhuong/termote/releases"
 
-// UpdateRequest is the body of POST /desktop/update.
-type UpdateRequest struct {
-	// Task: the page can run the update task in a tab of the target.
-	Task bool `json:"task,omitempty"`
-	// Fallback: the task could not run; the app runs the update itself.
-	Fallback bool `json:"fallback,omitempty"`
-}
+// UpdateRequest is the body of POST /desktop/update (nothing it holds is
+// read).
+type UpdateRequest struct{}
 
 // UpdateAnswer is what POST /desktop/update answers.
 type UpdateAnswer struct {
 	Started    bool   `json:"started"`
 	Choice     string `json:"choice,omitempty"`
 	ServerStep string `json:"serverStep,omitempty"`
+	// Ready: refused because the app's new version waits ready.
+	Ready bool `json:"-"`
+}
+
+// UpdateStatusAnswer is GET /desktop/update-status: State is idle,
+// confirming, server, app, cancelling, ready, restarting, done or failed;
+// Done and Total (-1: unknown) only in app; Message in done and failed;
+// Details when /desktop/update has more to show.
+type UpdateStatusAnswer struct {
+	State   string `json:"state"`
+	To      string `json:"to,omitempty"`
+	Done    int64  `json:"done,omitempty"`
+	Total   int64  `json:"total,omitempty"`
+	Message string `json:"message,omitempty"`
+	Details bool   `json:"details,omitempty"`
 }
 
 // AppUpdateInfo is the app's part of the update check: its version,
@@ -128,6 +152,10 @@ func (p *Proxy) serveUpdateStart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ans, ok := p.StartUpdate(r.Context(), req)
+	if !ok && ans.Ready {
+		writeJSONCode(w, http.StatusConflict, "update_ready", "the app's new version waits for a restart")
+		return
+	}
 	if !ok {
 		writeJSONCode(w, http.StatusConflict, "update_busy", "an update is already asked or running")
 		return
@@ -139,6 +167,142 @@ func (p *Proxy) serveUpdateStart(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusAccepted)
 	_ = json.NewEncoder(w).Encode(ans)
+}
+
+// updateStatus is the update as the PWA's bar shows it: the app's own,
+// else the Updater's run on the target.
+func (p *Proxy) updateStatus() UpdateStatusAnswer {
+	var server UpdateStatus
+	if b := p.backend(); b != nil && p.Updates != nil {
+		server = p.Updates.Status(b.Target)
+	}
+	if p.Self != nil {
+		self := p.Self.Status()
+		a := UpdateStatusAnswer{State: string(self.State), To: self.To}
+		switch self.State {
+		case SelfIdle:
+			a.State = ""
+		case SelfApp:
+			a.Done, a.Total = self.Done, self.Total
+			if a.Total == 0 {
+				a.Total = -1
+			}
+		case SelfReady:
+			// Hidden: the bar shows nothing, not the Updater's run that
+			// came before it.
+			if self.Hidden {
+				return UpdateStatusAnswer{State: "idle"}
+			}
+			a.Message = self.Message // why a restart did not go on
+		case SelfDone, SelfFailed:
+			a.Message = self.Message
+		}
+		a.Details = self.State == SelfFailed || self.Step == StepUpdater && len(server.Lines) > 0
+		if a.State != "" {
+			return a
+		}
+	}
+	a := UpdateStatusAnswer{Message: server.Message, Details: len(server.Lines) > 0 || server.State == UpdateFailed}
+	switch server.State {
+	case UpdateConfirming:
+		a.State, a.Message, a.Details = "confirming", "", false
+	case UpdateRunning:
+		a.State, a.Message = "server", ""
+	case UpdateDone:
+		a.State = "done"
+	case UpdateFailed:
+		a.State = "failed"
+	default:
+		return UpdateStatusAnswer{State: "idle"}
+	}
+	return a
+}
+
+func (p *Proxy) serveUpdateStatus(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		w.Header().Set("Allow", http.MethodGet)
+		writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	writeJSON(w, p.updateStatus())
+}
+
+// emptyBody reads a body that must be empty or a JSON object, at most
+// updateBodyMax bytes.
+func emptyBody(r *http.Request) bool {
+	body, err := io.ReadAll(io.LimitReader(r.Body, updateBodyMax+1))
+	if err != nil || len(body) > updateBodyMax {
+		return false
+	}
+	var v struct{}
+	return len(strings.TrimSpace(string(body))) == 0 || json.Unmarshal(body, &v) == nil
+}
+
+// updateAction takes the bar's POST: false (answered) when it is no
+// POST with an empty body.
+func updateAction(w http.ResponseWriter, r *http.Request) bool {
+	if r.Method != http.MethodPost {
+		w.Header().Set("Allow", http.MethodPost)
+		writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return false
+	}
+	if !emptyBody(r) {
+		writeJSONError(w, http.StatusBadRequest, "bad request body")
+		return false
+	}
+	return true
+}
+
+func (p *Proxy) serveUpdateRestart(w http.ResponseWriter, r *http.Request) {
+	if !updateAction(w, r) {
+		return
+	}
+	if p.Self == nil {
+		writeJSONCode(w, http.StatusConflict, "update_not_ready", "no update waits for a restart")
+		return
+	}
+	switch err := p.Self.Restart(); {
+	case errors.Is(err, ErrUpdateNotReady):
+		writeJSONCode(w, http.StatusConflict, "update_not_ready", "no update waits for a restart")
+	case err != nil:
+		// The status tells why (the bar reads it).
+		writeJSONCode(w, http.StatusConflict, "update_failed", "the restart failed")
+	default:
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+func (p *Proxy) serveUpdateCancel(w http.ResponseWriter, r *http.Request) {
+	if !updateAction(w, r) {
+		return
+	}
+	if p.cancelUpdate() {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	writeJSONCode(w, http.StatusConflict, "update_running", "this part of the update cannot be stopped")
+}
+
+// cancelUpdate cancels the app's download, hides its ready update, or
+// clears an update that ended: false while the server's part (never
+// stopped) or a restart goes on.
+func (p *Proxy) cancelUpdate() bool {
+	st := p.updateStatus()
+	switch st.State {
+	case "app", "ready":
+		return p.Self != nil && p.Self.CancelApp()
+	case "done", "failed":
+		if p.Self != nil {
+			p.Self.Clear()
+		}
+		if b := p.backend(); b != nil && p.Updates != nil {
+			p.Updates.Clear(b.Target)
+		}
+		return true
+	case "idle":
+		return true
+	}
+	return false
 }
 
 // errUpdateRefused is a start the app did not take.
@@ -156,6 +320,13 @@ func (p *Proxy) startFromPage(ctx context.Context) (bool, error) {
 }
 
 func (p *Proxy) serveUpdatePage(w http.ResponseWriter, r *http.Request) {
+	if q := r.URL.Query(); q.Get("restart") == "1" && r.Method == http.MethodGet {
+		if key := q.Get("key"); key != "" && p.Self != nil {
+			_ = p.Self.RestartWith(key)
+		}
+		p.writeGoTo(w, "/desktop/update")
+		return
+	}
 	if r.URL.RawQuery == "check=1" && r.Method == http.MethodGet {
 		if p.RecheckUpdate != nil && p.retryDue() {
 			p.RecheckUpdate()
@@ -186,11 +357,24 @@ func (p *Proxy) serveUpdatePage(w http.ResponseWriter, r *http.Request) {
 	}
 	if p.Self != nil {
 		if self := p.Self.Status(); self.State != SelfIdle {
-			writePage(w, selfUpdatePage(p.lang(), self, st))
+			writePage(w, selfUpdatePage(p.lang(), self, st, p.Self.RestartKey()))
 			return
 		}
 	}
 	writePage(w, updatePage(p.lang(), st, p.offlineInfo().Old))
+}
+
+// selfUpdating reports the app's own update running or waiting ready: the
+// window then belongs on its page.
+func (p *Proxy) selfUpdating() bool {
+	if p.Self == nil {
+		return false
+	}
+	switch p.Self.Status().State {
+	case SelfServer, SelfApp, SelfCancelling, SelfReady, SelfRestarting:
+		return true
+	}
+	return false
 }
 
 // backFrom is where the old-termote page's button goes back to: that page
@@ -207,6 +391,12 @@ func (p *Proxy) serveAppOld(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		w.Header().Set("Allow", "GET, HEAD")
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	if p.selfUpdating() {
+		// The API changed under the PWA during the app's own update: its
+		// progress and restart stay reachable, with no loop through "/".
+		p.writeGoTo(w, "/desktop/update")
 		return
 	}
 	if q := r.URL.Query(); q.Get("start") == "app" {
@@ -345,13 +535,14 @@ func BrewConfirmText(lang, target string) string {
 }
 
 // selfUpdatePage shows, in lang, the update of the app with its target's
-// server; server is the Updater's run, shown while it is the server's part.
-// Everything put in it is escaped.
-func selfUpdatePage(lang string, st SelfStatus, server UpdateStatus) string {
+// server; server is the Updater's run, shown while it is the server's part;
+// key, when ready, is the one-time key of its "Restart now". Everything put
+// in it is escaped.
+func selfUpdatePage(lang string, st SelfStatus, server UpdateStatus, key string) string {
 	tr := func(key string, a ...any) string { return NativeText(lang, key, a...) }
 	var b strings.Builder
 	switch st.State {
-	case SelfConfirming, SelfServer, SelfApp, SelfRestarting:
+	case SelfConfirming, SelfServer, SelfApp, SelfCancelling, SelfRestarting:
 		b.WriteString(pageHeadAfter(lang, "/desktop/update", "2"))
 	default:
 		b.WriteString(pageHead(lang, ""))
@@ -363,14 +554,26 @@ func selfUpdatePage(lang string, st SelfStatus, server UpdateStatus) string {
 		b.WriteString(`<h1>` + tr("self.page.confirming") + `</h1><p>` + tr("page.answerDialog") + `</p>`)
 	case SelfServer:
 		b.WriteString(`<h1>` + tr("self.page.server", target) + `</h1><p>` + tr("self.page.serverNote", app) + `</p>`)
-		if st.Step == StepTask {
-			b.WriteString(`<p>` + tr("self.page.task", target) + `</p>`)
-		}
 	case SelfApp:
 		b.WriteString(`<h1>` + tr("self.page.app", app, html.EscapeString(st.To)) + `</h1>`)
 		if st.Doing != "" {
-			b.WriteString(`<p>` + html.EscapeString(st.Doing) + `…</p>`)
+			pct := ""
+			if st.Total > 0 {
+				pct = " " + strconv.FormatInt(min(st.Done*100/st.Total, 100), 10) + "%"
+			}
+			b.WriteString(`<p>` + html.EscapeString(st.Doing) + `…` + pct + `</p>`)
 		}
+	case SelfCancelling:
+		b.WriteString(`<h1>` + tr("self.page.cancelling") + `</h1>`)
+	case SelfReady:
+		b.WriteString(`<h1>` + tr("self.page.ready", html.EscapeString(st.To)) + `</h1>`)
+		if st.Message != "" {
+			b.WriteString(`<p>` + html.EscapeString(st.Message) + `</p>`)
+		}
+		if key != "" {
+			b.WriteString(`<p><a class="button" href="/desktop/update?restart=1&amp;key=` + html.EscapeString(key) + `">` + tr("self.page.restartNow") + `</a></p>`)
+		}
+		b.WriteString(`<p>` + tr("self.page.onQuit") + `</p>`)
 	case SelfRestarting:
 		b.WriteString(`<h1>` + tr("self.page.restarting", html.EscapeString(st.To)) + `</h1><p>` + tr("self.page.restartNote") + `</p>`)
 	case SelfDone:

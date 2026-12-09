@@ -67,12 +67,12 @@ func TestSelfSwapWindowsRenameRetry(t *testing.T) {
 		t.Fatal(err)
 	}
 	done := make(chan error, 1)
-	go func() { done <- renameRetry(from, to) }()
+	go func() { done <- renameRetry(from, to, 20) }()
 	windows.CloseHandle(h)
 	if err := <-done; err != nil {
 		t.Fatal(err)
 	}
-	if err := renameRetry(filepath.Join(dir, "none"), to); err == nil || inUse(err) {
+	if err := renameRetry(filepath.Join(dir, "none"), to, 20); err == nil || inUse(err) {
 		t.Fatal(err)
 	}
 }

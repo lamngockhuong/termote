@@ -147,7 +147,7 @@ func TestPagesVietnamese(t *testing.T) {
 		"server":  serverPage("vi", ServerOpStatus{Target: "WSL: <b>", Action: ActionRestart, State: OpRunning}),
 		"update":  updatePage("vi", UpdateStatus{Target: "WSL: <b>", State: UpdateFailed, Message: "x", Retry: true}, true),
 		"appOld":  appOldPage("vi", "WSL: <b>", true, ""),
-		"self":    selfUpdatePage("vi", SelfStatus{Target: "WSL: <b>", State: SelfServer, App: "2.39.0"}, UpdateStatus{}),
+		"self":    selfUpdatePage("vi", SelfStatus{Target: "WSL: <b>", State: SelfServer, App: "2.39.0"}, UpdateStatus{}, ""),
 	} {
 		if !strings.Contains(page, `<html lang="vi">`) || !strings.Contains(page, "WSL: &lt;b&gt;") || strings.Contains(page, "<b>") {
 			t.Errorf("%s: %s", name, page)

@@ -346,6 +346,12 @@ func (p *Proxy) serveOwn(w http.ResponseWriter, r *http.Request) {
 		p.serveUpdateCheck(w, r)
 	case "/desktop/update":
 		p.serveUpdateStart(w, r)
+	case "/desktop/update-status":
+		p.serveUpdateStatus(w, r)
+	case "/desktop/update-restart":
+		p.serveUpdateRestart(w, r)
+	case "/desktop/update-cancel":
+		p.serveUpdateCancel(w, r)
 	case "/desktop/server-status":
 		p.serveServerStatus(w, r)
 	case "/desktop/server":

@@ -106,6 +106,9 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `desktop/internal/core/runtime_filter.go`         | Desktop: the Wails runtime calls the page may make             |
 | `desktop/internal/core/proxy.go`                  | Desktop: token and Origin checks, `/api/*` to the server       |
 | `desktop/internal/core/opgate.go`                 | Desktop: one change per target (web, update, server)           |
+| `desktop/internal/core/update_page.go`            | Desktop: update routes, its page, the status the PWA reads     |
+| `desktop/internal/core/self_update.go`            | Desktop: the app's own update: download, ready, restart, quit  |
+| `pwa/src/components/update-progress-bar.tsx`      | Desktop: the update's bar in the sidebar or the header         |
 | `desktop/internal/core/server_control.go`         | Desktop: Start, Stop, Restart through the target's CLI         |
 | `desktop/internal/core/server_page.go`            | Desktop: `/desktop/server*` routes, offline Start, its page    |
 | `desktop/internal/core/userpath.go`               | Desktop: the user's shell PATH read before the first start     |

@@ -2,7 +2,9 @@ package core
 
 import (
 	"context"
+	"crypto/subtle"
 	"errors"
+	"log"
 	"sync"
 	"time"
 )
@@ -10,19 +12,25 @@ import (
 // The app's update of itself goes with its target's server: one native
 // dialog (main.go) offers to update the server and then the app, or the
 // app alone to the newest release, whatever version the server runs. The
-// server goes first, by the PWA's task (a new tab) or the app's Updater;
-// the app then moves to the version that server runs, never back. On its
+// server goes first, by the app's Updater (never a task in a tab of the
+// PWA); the app then moves to the version that server runs, never back. On its
 // own the app moves to the newest release the server's check reports (or
 // the server's version, when newer or the check is unknown): the PWA's
 // apiVersion check catches a server the app no longer speaks to. One such
 // update runs per process: the app's binary is shared by every target. Its
 // state lives in memory only: an app quit halfway asks again from the
 // start next time.
+//
+// The app's part runs in the background: it downloads with a percentage,
+// then waits ready until the user restarts (Restart), or installs as the app
+// quits (QuitInstall). While it waits the server is not touched, so the
+// target's other operations go on (Busy is false); the staged copy holds the
+// run until it is committed or discarded (holdsStage).
 
 const (
-	// serverWait bounds the wait for the server's new version on the
-	// task's way, which tells the app nothing when it fails.
-	serverWait = 15 * time.Minute
+	// quitWait bounds a quit's wait for a commit or a stage that is
+	// ending.
+	quitWait = 5 * time.Second
 	// DevVersion is the app's version when no release build set it.
 	DevVersion = "dev"
 )
@@ -33,7 +41,6 @@ const (
 	ChoiceApp    = "app"
 	ChoiceServer = "server"
 
-	StepTask    = "task"
 	StepUpdater = "updater"
 	StepNone    = "none"
 )
@@ -104,6 +111,8 @@ const (
 	SelfConfirming SelfState = "confirming"
 	SelfServer     SelfState = "server"
 	SelfApp        SelfState = "app"
+	SelfCancelling SelfState = "cancelling"
+	SelfReady      SelfState = "ready"
 	SelfRestarting SelfState = "restarting"
 	SelfDone       SelfState = "done"
 	SelfFailed     SelfState = "failed"
@@ -124,11 +133,23 @@ type SelfStatus struct {
 	// Recheck: the server's new version did not come in time; the page
 	// offers to read it again.
 	Recheck bool
+	// Done and Total are the bytes of the app's download (Total -1 when
+	// unknown, 0 before it starts).
+	Done, Total int64
+	// Hidden: the user hid the ready update (it still installs on quit).
+	Hidden bool
 }
 
 // ErrNoPackage reports a release without the desktop app for this
 // platform: the server was updated, the app stays.
 var ErrNoPackage = errors.New("no desktop app in the release")
+
+// StagedApp is the app's new version, downloaded and ready (a *Staged).
+type StagedApp interface {
+	Commit() (*Handoff, error)
+	CommitOnQuit() error
+	Discard()
+}
 
 // SelfUpdater runs the update of the app.
 type SelfUpdater struct {
@@ -137,13 +158,15 @@ type SelfUpdater struct {
 	Lang func() string
 	// AppVersion is the running app's.
 	AppVersion string
-	// Apply updates the app to version, telling each step; nil once the new
-	// app was started and the caller quits for it.
-	Apply func(ctx context.Context, version string, step func(string)) error
-	// OnApp runs as the app's part starts (the window shows the page).
-	OnApp func()
-	now   func() time.Time
-	after func(d time.Duration, f func()) *time.Timer
+	// Stage downloads, checks and unpacks the app's version, telling each
+	// step and the download's progress; it ends early when ctx is
+	// cancelled.
+	Stage func(ctx context.Context, version string, step func(string), progress func(done, total int64)) (StagedApp, error)
+	// OnRestart runs once the user's restart swapped the new version in:
+	// the caller quits, and h starts the new copy.
+	OnRestart func(h *Handoff)
+	now       func() time.Time
+	after     func(d time.Duration, f func()) *time.Timer
 
 	mu        sync.Mutex
 	run       *selfRun
@@ -166,7 +189,17 @@ type selfRun struct {
 	recheck  bool
 	started  time.Time
 	answered chan struct{}
-	timer    *time.Timer
+	// The app's part: its download's bytes, the cancel of its stage, the
+	// staged copy once ready, and channels closed once the stage returned
+	// and once a commit ended.
+	done, total int64
+	cancel      context.CancelFunc
+	staged      StagedApp
+	stageEnded  chan struct{}
+	committed   chan struct{}
+	hidden      bool
+	// key is the ready run's restart key for the details page's link.
+	key string
 }
 
 // NewSelfUpdater returns the updater of the app at version app.
@@ -176,13 +209,14 @@ func NewSelfUpdater(app string) *SelfUpdater {
 
 // Begin marks an update of the app with target t's server (at version
 // from; latest the newest release, "" when unknown) as waiting for the
-// user's answer. It refuses while one is asked or running, and within
-// updateGap of the last Begin.
+// user's answer. It refuses while one is asked or running, while the app's
+// new version is downloaded or waits ready (Reveal), and within updateGap
+// of the last Begin.
 func (s *SelfUpdater) Begin(t Target, from, latest string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := s.now()
-	if s.active(now) {
+	if s.active(now) || s.holdsStage() {
 		return false
 	}
 	if !s.lastBegin.IsZero() && now.Sub(s.lastBegin) < updateGap {
@@ -203,19 +237,44 @@ func (s *SelfUpdater) active(now time.Time) bool {
 	switch r.state {
 	case SelfConfirming:
 		return now.Sub(r.started) < updateAskWait
-	case SelfServer, SelfApp, SelfRestarting:
+	case SelfServer, SelfApp, SelfCancelling, SelfRestarting:
 		return true
 	}
 	return false
 }
 
-// Clear drops an update that ended, so its page shows no more.
+// holdsStage reports the app's part from its download to its restart: its
+// staged copy must not be dropped; s.mu held.
+func (s *SelfUpdater) holdsStage() bool {
+	if r := s.run; r != nil {
+		switch r.state {
+		case SelfApp, SelfCancelling, SelfReady, SelfRestarting:
+			return true
+		}
+	}
+	return false
+}
+
+// Clear drops an update that ended, so its page shows no more; never one
+// going on or waiting ready.
 func (s *SelfUpdater) Clear() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if !s.active(s.now()) {
+	if !s.active(s.now()) && !s.holdsStage() {
 		s.run = nil
 	}
+}
+
+// Reveal shows again a ready update the user hid: true when one waits
+// ready (a new update is then refused).
+func (s *SelfUpdater) Reveal() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if r := s.run; r != nil && r.state == SelfReady {
+		r.hidden = false
+		return true
+	}
+	return false
 }
 
 // Busy reports an update of the app asked or going on.
@@ -277,26 +336,11 @@ func (s *SelfUpdater) AnswerRun(id uint64, choice, step string) bool {
 		return true
 	case ChoiceBoth:
 		r.choice, r.step, r.state, r.started = ChoiceBoth, step, SelfServer, s.now()
-		if step == StepTask {
-			s.waitServer(r)
-		}
 	default:
 		s.run = nil
 	}
 	s.mu.Unlock()
 	return true
-}
-
-// waitServer bounds the wait for the server on the task's way; s.mu held.
-func (s *SelfUpdater) waitServer(r *selfRun) {
-	r.timer = s.after(serverWait, func() {
-		s.mu.Lock()
-		defer s.mu.Unlock()
-		if s.run == r && r.state == SelfServer {
-			r.state, r.recheck = SelfFailed, true
-			r.message = s.text("self.msg.taskWait", r.label)
-		}
-	})
 }
 
 // Answered waits for the user's answer: the choice and the server's step,
@@ -336,23 +380,6 @@ func (s *SelfUpdater) Answered(ctx context.Context) (choice, step string, ok boo
 	return r.choice, r.step, r.choice != ""
 }
 
-// UseUpdater moves the server's part of target's update from the PWA's task
-// to the app's Updater (the task could not run): true when there was such a
-// part waiting for the task.
-func (s *SelfUpdater) UseUpdater(targetID string) bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	r := s.run
-	if r == nil || r.state != SelfServer || r.step != StepTask || r.targetID != targetID {
-		return false
-	}
-	r.step = StepUpdater
-	if r.timer != nil {
-		r.timer.Stop()
-	}
-	return true
-}
-
 // Settled tells that targetID's server now runs version for good (ok), or
 // that the Updater's run failed (!ok). Any other target's news is ignored,
 // and so is any news while no server part waits.
@@ -362,14 +389,6 @@ func (s *SelfUpdater) Settled(targetID, version string, ok bool) {
 	if r == nil || r.targetID != targetID || !(r.state == SelfServer || r.state == SelfFailed && r.recheck) {
 		s.mu.Unlock()
 		return
-	}
-	if !ok && r.step != StepUpdater {
-		// Only the Updater's own run tells a failure.
-		s.mu.Unlock()
-		return
-	}
-	if r.timer != nil {
-		r.timer.Stop()
 	}
 	r.recheck = false
 	app := s.AppVersion
@@ -405,7 +424,7 @@ func (s *SelfUpdater) Settled(targetID, version string, ok bool) {
 func (s *SelfUpdater) Seen(targetID, version string) {
 	s.mu.Lock()
 	r := s.run
-	same := r == nil || version == "" || version == r.from || r.step == StepUpdater && r.state == SelfServer
+	same := r == nil || version == "" || version == r.from || r.state == SelfServer
 	s.mu.Unlock()
 	if !same {
 		s.Settled(targetID, version, true)
@@ -418,8 +437,7 @@ func (s *SelfUpdater) Seen(targetID, version string) {
 func (s *SelfUpdater) SeenOnce(targetID, version string, read func(context.Context) (string, error)) {
 	s.mu.Lock()
 	r := s.run
-	waits := r != nil && r.targetID == targetID && version != "" && version != r.from &&
-		(r.state == SelfServer && r.step != StepUpdater || r.state == SelfFailed && r.recheck)
+	waits := r != nil && r.targetID == targetID && version != "" && version != r.from && r.state == SelfFailed && r.recheck
 	s.mu.Unlock()
 	if !waits {
 		return
@@ -456,9 +474,6 @@ func (s *SelfUpdater) TargetChanged(targetID string) {
 	if r == nil || r.targetID == targetID || r.state != SelfServer && r.state != SelfConfirming && !(r.state == SelfFailed && r.recheck) {
 		return
 	}
-	if r.timer != nil {
-		r.timer.Stop()
-	}
 	if r.state == SelfConfirming {
 		close(r.answered)
 	}
@@ -481,30 +496,54 @@ func (s *SelfUpdater) Recheck(targetID string) bool {
 // beginApp marks the app's part to version started; s.mu held.
 func (s *SelfUpdater) beginApp(r *selfRun, version string) {
 	r.state, r.to, r.doing, r.started = SelfApp, version, s.text("self.doing.starting"), s.now()
+	r.stageEnded = make(chan struct{})
 }
 
-// runApp runs the app's part to version, begun by beginApp.
+// runApp runs the app's part to version, begun by beginApp: its stage, in
+// the background, until it is ready.
 func (s *SelfUpdater) runApp(r *selfRun, version string) {
-	if s.OnApp != nil {
-		s.OnApp()
+	ctx, cancel := context.WithCancel(context.Background())
+	s.mu.Lock()
+	r.cancel = cancel
+	if r.state != SelfApp {
+		cancel() // cancelled before its stage started
 	}
+	s.mu.Unlock()
 	go func() {
+		defer cancel()
 		step := func(doing string) {
 			s.mu.Lock()
 			r.doing = doing
 			s.mu.Unlock()
 		}
+		progress := func(done, total int64) {
+			s.mu.Lock()
+			r.done, r.total = done, total
+			s.mu.Unlock()
+		}
+		var staged StagedApp
 		var err error
-		if s.Apply == nil {
+		if s.Stage == nil {
 			err = errors.New("this build cannot update itself")
 		} else {
-			err = s.Apply(context.Background(), version, step)
+			staged, err = s.Stage(ctx, version, step, progress)
 		}
 		s.mu.Lock()
-		defer s.mu.Unlock()
+		defer close(r.stageEnded)
+		if s.run != r || r.state != SelfApp {
+			// Cancelled (or the app quits): nothing is kept.
+			if s.run == r {
+				s.run = nil
+			}
+			s.mu.Unlock()
+			if staged != nil {
+				staged.Discard()
+			}
+			return
+		}
 		switch {
 		case err == nil:
-			r.state, r.doing = SelfRestarting, ""
+			r.state, r.doing, r.staged, r.key = SelfReady, "", staged, NewToken()[:32]
 		case errors.Is(err, ErrNoPackage):
 			r.state = SelfDone
 			r.message = s.text("self.msg.noPackage", version, s.AppVersion)
@@ -515,7 +554,168 @@ func (s *SelfUpdater) runApp(r *selfRun, version string) {
 			r.state = SelfFailed
 			r.message = s.text("self.msg.failed", err.Error())
 		}
+		s.mu.Unlock()
 	}()
+}
+
+// CancelApp cancels the app's download (the run ends once its stage
+// returned, what it wrote removed) or hides the ready update, which still
+// installs on quit. False in any other state: the server's part is never
+// stopped, nor a restart.
+func (s *SelfUpdater) CancelApp() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	r := s.run
+	if r == nil {
+		return false
+	}
+	switch r.state {
+	case SelfApp:
+		r.state = SelfCancelling
+		if r.cancel != nil {
+			r.cancel()
+		}
+		return true
+	case SelfReady:
+		r.hidden = true
+		return true
+	}
+	return false
+}
+
+// ErrUpdateNotReady: no update waits for a restart.
+var ErrUpdateNotReady = errors.New("no update waits for a restart")
+
+// Restart swaps the ready version in and has the caller quit for it
+// (OnRestart): ErrUpdateNotReady unless an update waits ready. A commit
+// refused because another copy runs swapped nothing: the update waits ready
+// again, with the reason and a new restart key, and still installs on quit.
+// Any other failure discards the staged copy and ends the run failed. Both
+// answer the commit's error.
+func (s *SelfUpdater) Restart() error { return s.restart("") }
+
+// RestartWith restarts as Restart does, only when key is the ready run's
+// restart key (RestartKey): a key of another run, or of none, does nothing.
+func (s *SelfUpdater) RestartWith(key string) error { return s.restart(key) }
+
+// RestartKey is the ready update's one-time key for the details page's
+// restart link, made when it became ready: "" when none waits ready.
+func (s *SelfUpdater) RestartKey() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if r := s.run; r != nil && r.state == SelfReady {
+		return r.key
+	}
+	return ""
+}
+
+func (s *SelfUpdater) restart(key string) error {
+	s.mu.Lock()
+	r := s.run
+	if r == nil || r.state != SelfReady || r.staged == nil ||
+		key != "" && subtle.ConstantTimeCompare([]byte(key), []byte(r.key)) != 1 {
+		s.mu.Unlock()
+		return ErrUpdateNotReady
+	}
+	staged := r.staged
+	r.state, r.staged, r.hidden, r.message, r.committed = SelfRestarting, nil, false, "", make(chan struct{})
+	s.mu.Unlock()
+	h, err := staged.Commit()
+	others := errors.Is(err, ErrOtherCopies)
+	if err != nil && !others {
+		staged.Discard()
+	}
+	s.mu.Lock()
+	switch {
+	case others:
+		r.state, r.staged, r.key = SelfReady, staged, NewToken()[:32]
+		r.message = s.text("self.msg.restartOthers")
+	case err != nil:
+		r.state = SelfFailed
+		r.message = s.text("self.msg.failed", err.Error())
+	}
+	s.mu.Unlock()
+	// The handoff is stored before a quit waiting for this commit goes on,
+	// so that quit still starts the new copy.
+	if err == nil && s.OnRestart != nil {
+		s.OnRestart(h)
+	}
+	s.mu.Lock()
+	close(r.committed)
+	s.mu.Unlock()
+	return err
+}
+
+// QuitInstall runs as the app quits (no network): a ready update is swapped
+// in for the next launch, unless the OS ends the session (sessionEnd), when
+// it is discarded; a download going on is cancelled and what it wrote
+// removed; a restart going on is waited for. True when it installed.
+func (s *SelfUpdater) QuitInstall(sessionEnd bool) bool {
+	s.mu.Lock()
+	r := s.run
+	if r == nil {
+		s.mu.Unlock()
+		return false
+	}
+	switch r.state {
+	case SelfReady:
+		staged := r.staged
+		r.state, r.staged, r.committed = SelfRestarting, nil, make(chan struct{})
+		s.mu.Unlock()
+		installed := false
+		if staged != nil {
+			if sessionEnd {
+				staged.Discard()
+			} else if err := staged.CommitOnQuit(); err != nil {
+				log.Printf("update: cannot install v%s on quit: %v", r.to, err)
+				staged.Discard()
+			} else {
+				installed = true
+			}
+		}
+		s.mu.Lock()
+		close(r.committed)
+		s.mu.Unlock()
+		return installed
+	case SelfRestarting:
+		wait := r.committed
+		s.mu.Unlock()
+		if !waitAtMost(wait, quitWait) {
+			return false
+		}
+		// A restart another copy refused waits ready again: installed now.
+		s.mu.Lock()
+		again := s.run == r && r.state == SelfReady
+		s.mu.Unlock()
+		return again && s.QuitInstall(sessionEnd)
+	case SelfApp, SelfCancelling:
+		r.state = SelfCancelling
+		if r.cancel != nil {
+			r.cancel()
+		}
+		wait := r.stageEnded
+		s.mu.Unlock()
+		waitAtMost(wait, quitWait)
+		return false
+	}
+	s.mu.Unlock()
+	return false
+}
+
+// waitAtMost waits for c to close, at most d (nil: no wait): true when it
+// closed.
+func waitAtMost(c <-chan struct{}, d time.Duration) bool {
+	if c == nil {
+		return false
+	}
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-c:
+		return true
+	case <-t.C:
+		return false
+	}
 }
 
 // Status is the update as the page shows it.
@@ -529,5 +729,6 @@ func (s *SelfUpdater) Status() SelfStatus {
 	return SelfStatus{
 		State: r.state, Target: r.label, Choice: r.choice, Step: r.step, From: r.from, To: r.to,
 		App: s.AppVersion, Doing: r.doing, Message: r.message, Recheck: r.recheck,
+		Done: r.done, Total: r.total, Hidden: r.hidden,
 	}
 }
