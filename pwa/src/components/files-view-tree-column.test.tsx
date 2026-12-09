@@ -357,6 +357,21 @@ describe('the files list over a narrow file', () => {
   })
 })
 
+// Reports a width only when told: the Files area not measured yet
+let report: ((w: number) => void)[] = []
+class LateResizeObserver {
+  constructor(private cb: ResizeObserverCallback) {}
+  observe() {
+    report.push((w) =>
+      this.cb(
+        [{ contentRect: { width: w } } as ResizeObserverEntry],
+        this as unknown as ResizeObserver,
+      ),
+    )
+  }
+  disconnect() {}
+}
+
 describe('the content search beside an open file', () => {
   const answer = {
     root: '/home/kim/app',
@@ -447,6 +462,48 @@ describe('the content search beside an open file', () => {
     expect(searchBox()).toHaveValue('foo')
     expect(searchBox()).toHaveFocus()
     expect(await hit()).toBeInTheDocument()
+  })
+
+  it('asked for before the area is measured, it ends in the column, shown again', async () => {
+    report = []
+    localStorage.setItem(
+      'termote-settings',
+      JSON.stringify({ filesTree: false }),
+    )
+    vi.stubGlobal('ResizeObserver', LateResizeObserver)
+    await show()
+    await openB()
+    act(() => requestFilesFocus('%1', 'search'))
+    // Over the file meanwhile
+    expect(list()).toBeInTheDocument()
+    expect(searchBox()).toHaveFocus()
+    act(() => {
+      for (const r of report) r(1000)
+    })
+    const column = list() as HTMLElement
+    expect(column).toBeInTheDocument()
+    expect(column).toHaveStyle({ width: '260px' })
+    expect(within(column).getByRole('searchbox')).toHaveFocus()
+    expect(saved().filesTree).toBe(true)
+    expect(await code()).toHaveTextContent('text of b.txt')
+  })
+
+  it('asked for before a narrow area is measured, it stays over the file', async () => {
+    report = []
+    localStorage.setItem(
+      'termote-settings',
+      JSON.stringify({ filesTree: false }),
+    )
+    vi.stubGlobal('ResizeObserver', LateResizeObserver)
+    await show()
+    await openB()
+    act(() => requestFilesFocus('%1', 'search'))
+    act(() => {
+      for (const r of report) r(500)
+    })
+    expect(list()).toBeInTheDocument()
+    expect(searchBox()).toHaveFocus()
+    expect(saved().filesTree).toBe(false)
   })
 
   it('a name found in the list over the file opens it and closes the list', async () => {

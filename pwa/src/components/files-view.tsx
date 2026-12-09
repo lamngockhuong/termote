@@ -449,9 +449,18 @@ function PaneFiles({
   )
   // Opened over a file, it closes with the file (or once there is room)
   const hasTab = !!tab
+  // The content search asked for before the Files area was measured: shown
+  // over the file meanwhile, in the column once the area turns out wide
+  // enough (the column shown again if hidden)
+  const searchUnmeasured = useRef(false)
   useEffect(() => {
     if (!hasTab || roomy) setListOpen(false)
-  }, [hasTab, roomy])
+    if (!searchUnmeasured.current || areaWidth === 0) return
+    searchUnmeasured.current = false
+    if (!hasTab || !roomy) return
+    if (!settings.filesTree) updateSetting('filesTree', true)
+    setFocusSearch((n) => n + 1)
+  }, [hasTab, roomy, areaWidth, settings.filesTree, updateSetting])
   // When a press on the file closed the list over it: the header's button
   // is on the file, so its press closes the list before its click toggles it
   const listClosedAt = useRef(0)
@@ -692,8 +701,10 @@ function PaneFiles({
   // (shown again if hidden) or over it: the file stays open.
   const showSearch = () => {
     if (!tab) f.activate(null)
-    else if (!roomy) setListOpen(true)
-    else if (!settings.filesTree) updateSetting('filesTree', true)
+    else if (!roomy) {
+      setListOpen(true)
+      if (areaWidth === 0) searchUnmeasured.current = true
+    } else if (!settings.filesTree) updateSetting('filesTree', true)
     setPane('search')
     setFocusSearch((n) => n + 1)
   }
