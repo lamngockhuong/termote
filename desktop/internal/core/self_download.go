@@ -121,7 +121,9 @@ func (f *releaseFetcher) Checksums(ctx context.Context, v string) ([]byte, error
 
 // Download writes url to dst, a new file, hashing it as it is written:
 // dst stays only when it is at most limit bytes and its sha256 is want.
-func (f *releaseFetcher) Download(ctx context.Context, url, dst, want string, limit int64) (err error) {
+// progress (nil for none) hears the bytes written and the total, -1 when the
+// answer gives no length within limit.
+func (f *releaseFetcher) Download(ctx context.Context, url, dst, want string, limit int64, progress func(done, total int64)) (err error) {
 	ctx, cancel := context.WithTimeout(ctx, packageTimeout)
 	defer cancel()
 	resp, err := f.get(ctx, url)
@@ -142,9 +144,22 @@ func (f *releaseFetcher) Download(ctx context.Context, url, dst, want string, li
 		}
 	}()
 	h := sha256.New()
-	n, err := io.Copy(io.MultiWriter(out, h), io.LimitReader(resp.Body, limit+1))
+	var w io.Writer = io.MultiWriter(out, h)
+	var count *progressWriter
+	if progress != nil {
+		total := resp.ContentLength
+		if total <= 0 || total > limit {
+			total = -1
+		}
+		count = &progressWriter{w: w, total: total, report: progress, now: time.Now}
+		w = count
+	}
+	n, err := io.Copy(w, io.LimitReader(resp.Body, limit+1))
 	if err != nil {
 		return err
+	}
+	if count != nil {
+		count.flush()
 	}
 	if n > limit {
 		return fmt.Errorf("the download is larger than %d bytes", limit)
@@ -153,6 +168,39 @@ func (f *releaseFetcher) Download(ctx context.Context, url, dst, want string, li
 		return fmt.Errorf("the download's sha256 %s is not the release's %s", got, want)
 	}
 	return nil
+}
+
+// Progress is reported at most every progressBytes or progressEvery, and
+// once at the end.
+const (
+	progressBytes = 64 << 10
+	progressEvery = 200 * time.Millisecond
+)
+
+// progressWriter counts the bytes written through it for report.
+type progressWriter struct {
+	w          io.Writer
+	total      int64
+	done       int64
+	reported   int64
+	lastReport time.Time
+	report     func(done, total int64)
+	now        func() time.Time
+}
+
+func (p *progressWriter) Write(b []byte) (int, error) {
+	n, err := p.w.Write(b)
+	p.done += int64(n)
+	if p.done-p.reported >= progressBytes || p.now().Sub(p.lastReport) >= progressEvery {
+		p.flush()
+	}
+	return n, err
+}
+
+// flush reports the bytes written so far.
+func (p *progressWriter) flush() {
+	p.reported, p.lastReport = p.done, p.now()
+	p.report(p.done, p.total)
 }
 
 // packageName is the desktop app's package of release v for goos/goarch,

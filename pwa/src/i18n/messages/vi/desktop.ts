@@ -43,4 +43,18 @@ export default {
     'Termote trên {target} đã có quá nhiều thiết bị ghép cặp. Hãy thu hồi một thiết bị (termote devices) rồi thử lại.',
   'desktop.signIn.auto.error.auto_too_many_codes':
     'Termote trên {target} đang có quá nhiều mã ghép chưa dùng. Hãy chờ 5 phút, hoặc đăng nhập bên dưới.',
+  'desktop.update.server': 'Đang cập nhật server',
+  'desktop.update.app': 'Đang tải v{version}',
+  'desktop.update.cancelling': 'Đang hủy…',
+  'desktop.update.ready': 'Đã sẵn sàng v{version}',
+  'desktop.update.restart': 'Khởi động lại',
+  'desktop.update.onQuit': 'Hoặc bản mới sẽ được cài khi bạn thoát Termote',
+  'desktop.update.restarting': 'Đang khởi động lại…',
+  'desktop.update.failed': 'Cập nhật không hoàn tất',
+  'desktop.update.details': 'Chi tiết',
+  'desktop.update.cancel': 'Hủy tải xuống',
+  'desktop.update.hide': 'Ẩn',
+  'desktop.update.dismiss': 'Đóng',
+  'desktop.update.progress': 'Cập nhật',
+  'desktop.update.label': 'Cập nhật: {summary}',
 } satisfies Translation<typeof en>

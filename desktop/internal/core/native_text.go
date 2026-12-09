@@ -103,7 +103,7 @@ var nativeTexts = map[string]map[string]string{
 		"update.selfAlso":     "Choose “%s” to update only this app, to v%s.",
 		"update.selfAhead":    "Termote on %s stays on its current version: some new features may work only once it is updated, and if it becomes too old for the app, the app shows how to update it.",
 		"update.selfAlsoPast": "Choose “%s” to update only this app, to v%s; Termote on %s then stays on its current version and may need an update for some new features.",
-		"update.selfAfter":    "The app then closes its windows and opens again as the new version; close its other windows first. Your settings and sign-ins stay.",
+		"update.selfAfter":    "The app then downloads it in the background and asks you to restart when it is ready, or installs it when you quit; close its other windows before that. Your settings and sign-ins stay.",
 
 		// Start options.
 		"options.title":        "Termote options",
@@ -271,7 +271,7 @@ var nativeTexts = map[string]map[string]string{
 		"update.selfAlso":     "Chọn “%s” để chỉ cập nhật ứng dụng này lên v%s.",
 		"update.selfAhead":    "Termote trên %s vẫn ở phiên bản hiện tại: một vài tính năng mới có thể chỉ dùng được sau khi cập nhật Termote, và nếu Termote quá cũ so với ứng dụng, ứng dụng sẽ hướng dẫn cách cập nhật.",
 		"update.selfAlsoPast": "Chọn “%s” để chỉ cập nhật ứng dụng này lên v%s; khi đó Termote trên %s vẫn ở phiên bản hiện tại và có thể cần cập nhật để dùng một vài tính năng mới.",
-		"update.selfAfter":    "Sau đó ứng dụng đóng các cửa sổ và mở lại ở phiên bản mới; hãy đóng các cửa sổ khác của nó trước. Cài đặt và thông tin đăng nhập vẫn được giữ.",
+		"update.selfAfter":    "Sau đó ứng dụng tải bản mới ở chế độ nền, tải xong sẽ hỏi bạn khởi động lại, hoặc tự cài khi bạn thoát; trước lúc đó hãy đóng các cửa sổ khác của ứng dụng. Cài đặt và thông tin đăng nhập vẫn được giữ.",
 
 		"options.title":        "Tùy chọn Termote",
 		"options.yes":          "Áp dụng",

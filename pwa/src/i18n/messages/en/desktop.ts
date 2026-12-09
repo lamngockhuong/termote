@@ -1,4 +1,5 @@
-// The desktop app's own screens (components/desktop-sign-in.tsx)
+// The desktop app's own screens (components/desktop-sign-in.tsx,
+// update-progress-bar.tsx)
 export default {
   'desktop.signIn.title': 'Sign this app in to Termote',
   'desktop.signIn.codeHint':
@@ -40,4 +41,18 @@ export default {
     'Termote on {target} has too many paired devices. Revoke one (termote devices), then try again.',
   'desktop.signIn.auto.error.auto_too_many_codes':
     'Too many pairing codes are waiting on {target}. Wait 5 minutes, or sign in below.',
+  'desktop.update.server': 'Updating the server',
+  'desktop.update.app': 'Downloading v{version}',
+  'desktop.update.cancelling': 'Cancelling…',
+  'desktop.update.ready': 'v{version} is ready',
+  'desktop.update.restart': 'Restart',
+  'desktop.update.onQuit': 'Or it installs when you quit Termote',
+  'desktop.update.restarting': 'Restarting…',
+  'desktop.update.failed': 'The update did not complete',
+  'desktop.update.details': 'Details',
+  'desktop.update.cancel': 'Cancel the download',
+  'desktop.update.hide': 'Hide',
+  'desktop.update.dismiss': 'Dismiss',
+  'desktop.update.progress': 'Update',
+  'desktop.update.label': 'Update: {summary}',
 } as const

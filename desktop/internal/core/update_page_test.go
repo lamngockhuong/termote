@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"html"
+	"io"
 	"net/http"
 	"regexp"
 	"strings"
@@ -61,17 +63,17 @@ func TestProxyUpdateStart(t *testing.T) {
 	}
 	p.SetBackend(newFakeBackend(t, "serve"))
 	var got []UpdateRequest
-	ans, ok := UpdateAnswer{Started: true, Choice: ChoiceBoth, ServerStep: StepTask}, true
+	ans, ok := UpdateAnswer{Started: true, Choice: ChoiceBoth, ServerStep: StepUpdater}, true
 	p.StartUpdate = func(_ context.Context, req UpdateRequest) (UpdateAnswer, bool) {
 		got = append(got, req)
 		return ans, ok
 	}
+	// An older PWA's body is taken and ignored.
 	w := do(h, http.MethodPost, "/desktop/update", strings.NewReader(`{"task":true}`), withToken())
-	if w.Code != 202 || w.Body.String() != `{"started":true,"choice":"both","serverStep":"task"}`+"\n" ||
+	if w.Code != 202 || w.Body.String() != `{"started":true,"choice":"both","serverStep":"updater"}`+"\n" ||
 		w.Header().Get("Content-Type") != "application/json" {
 		t.Fatalf("start: %d %s", w.Code, w.Body)
 	}
-	// No body is the old page's: neither task nor fallback.
 	ans = UpdateAnswer{Started: true}
 	if w := do(h, http.MethodPost, "/desktop/update", nil, withToken()); w.Code != 202 || w.Body.String() != "{\"started\":true}\n" {
 		t.Fatalf("no body: %d %s", w.Code, w.Body)
@@ -84,7 +86,12 @@ func TestProxyUpdateStart(t *testing.T) {
 	if w := do(h, http.MethodPost, "/desktop/update", nil, withToken()); w.Code != 409 || code(t, w) != "update_busy" {
 		t.Fatalf("busy: %d", w.Code)
 	}
-	for _, body := range []string{"{", `{"task":"yes"}`, strings.Repeat(" ", updateBodyMax+1)} {
+	// The app's new version waits ready: told apart from busy.
+	ans = UpdateAnswer{Ready: true}
+	if w := do(h, http.MethodPost, "/desktop/update", nil, withToken()); w.Code != 409 || code(t, w) != "update_ready" {
+		t.Fatalf("ready: %d", w.Code)
+	}
+	for _, body := range []string{"{", strings.Repeat(" ", updateBodyMax+1)} {
 		if w := do(h, http.MethodPost, "/desktop/update", strings.NewReader(body), withToken()); w.Code != 400 {
 			t.Fatalf("body %.20q: %d", body, w.Code)
 		}
@@ -92,14 +99,8 @@ func TestProxyUpdateStart(t *testing.T) {
 	if w := do(h, http.MethodPut, "/desktop/update", nil, withToken()); w.Code != 405 {
 		t.Fatalf("PUT: %d", w.Code)
 	}
-	want := []UpdateRequest{{Task: true}, {}, {Fallback: true}, {}}
-	if len(got) != len(want) {
+	if len(got) != 5 {
 		t.Fatalf("%+v", got)
-	}
-	for i := range want {
-		if got[i] != want[i] {
-			t.Fatalf("%d: %+v", i, got[i])
-		}
 	}
 }
 
@@ -391,15 +392,18 @@ func TestSelfUpdatePage(t *testing.T) {
 		reload bool
 	}{
 		{SelfStatus{State: SelfConfirming}, []string{"Answer the app"}, true},
-		{SelfStatus{State: SelfServer, Target: "WSL: <x>", App: "2.39.0", Step: StepTask}, []string{"WSL: &lt;x&gt;", "new tab"}, true},
+		{SelfStatus{State: SelfServer, Target: "WSL: <x>", App: "2.39.0", Step: StepUpdater}, []string{"WSL: &lt;x&gt;"}, true},
 		{SelfStatus{State: SelfServer, Target: "x", App: "2.39.0", Step: StepUpdater}, []string{"&lt;b&gt;Updating v2.39.0"}, true},
 		{SelfStatus{State: SelfApp, App: "2.39.0", To: "2.40.0", Doing: "Downloading"}, []string{"from v2.39.0 to v2.40.0", "Downloading…"}, true},
+		{SelfStatus{State: SelfApp, App: "2.39.0", To: "2.40.0", Doing: "Downloading", Done: 57, Total: 100}, []string{"Downloading… 57%"}, true},
+		{SelfStatus{State: SelfCancelling}, []string{"Cancelling"}, true},
+		{SelfStatus{State: SelfReady, To: "2.40.0"}, []string{"v2.40.0 is ready", "installs when you quit"}, false},
 		{SelfStatus{State: SelfRestarting, To: "2.40.0"}, []string{"restarts as v2.40.0"}, true},
 		{SelfStatus{State: SelfDone, Message: "a <done>"}, []string{"a &lt;done&gt;", `href="/"`}, false},
 		{SelfStatus{State: SelfFailed, Message: "m", Recheck: true}, []string{"did not complete", `href="/desktop/update?check=1"`, "Back to Termote"}, false},
 	}
 	for _, c := range cases {
-		body := selfUpdatePage("en", c.st, server)
+		body := selfUpdatePage("en", c.st, server, "")
 		for _, w := range c.want {
 			if !strings.Contains(body, w) {
 				t.Errorf("%s: no %q in %s", c.st.State, w, body)
@@ -409,7 +413,7 @@ func TestSelfUpdatePage(t *testing.T) {
 			t.Errorf("%s: %s", c.st.State, body)
 		}
 	}
-	if body := selfUpdatePage("en", SelfStatus{State: SelfFailed, Message: "m"}, server); strings.Contains(body, "check=1") {
+	if body := selfUpdatePage("en", SelfStatus{State: SelfFailed, Message: "m"}, server, ""); strings.Contains(body, "check=1") {
 		t.Fatal(body)
 	}
 	// Served instead of the Updater's page while the app's update shows.
@@ -426,7 +430,11 @@ func TestSelfUpdatePage(t *testing.T) {
 
 func TestSelfConfirmText(t *testing.T) {
 	if got := SelfConfirmText("en", "This computer", "2.39.0", "2.39.0", SelfOptions{Both: true}); !strings.HasPrefix(got, "Update Termote on This computer from v2.39.0 to the newest release, then this app (v2.39.0)") ||
-		!strings.Contains(got, "reconnect") || !strings.Contains(got, "settings and sign-ins stay") {
+		!strings.Contains(got, "reconnect") || !strings.Contains(got, "settings and sign-ins stay") ||
+		!strings.Contains(got, "downloads it in the background and asks you to restart when it is ready, or installs it when you quit") {
+		t.Fatal(got)
+	}
+	if got := SelfConfirmText("vi", "x", "2.39.0", "2.39.0", SelfOptions{Both: true}); !strings.Contains(got, "tải xong sẽ hỏi bạn khởi động lại, hoặc tự cài khi bạn thoát") {
 		t.Fatal(got)
 	}
 	if got := SelfConfirmText("en", "x", "2.39.0", "2.40.0", SelfOptions{AppOnly: true, AppTo: "2.40.0"}); !strings.HasPrefix(got, "Update this app from v2.39.0 to v2.40.0, the version of Termote on x?") ||
@@ -563,5 +571,302 @@ func TestVersionWatchBusyAndSet(t *testing.T) {
 	w.Set("")
 	if <-res {
 		t.Fatal("a Set during the hold was overwritten")
+	}
+}
+
+// stagedHarness is a SelfUpdater whose app's part stages at once (or waits
+// for gate), with a fake staged copy.
+func stagedSelf(t *testing.T, gate chan struct{}) (*SelfUpdater, *fakeStaged) {
+	t.Helper()
+	staged := &fakeStaged{}
+	s := NewSelfUpdater("2.39.0")
+	s.Stage = func(ctx context.Context, v string, step func(string), progress func(done, total int64)) (StagedApp, error) {
+		progress(57, 100)
+		if gate != nil {
+			select {
+			case <-gate:
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			}
+		}
+		return staged, nil
+	}
+	return s, staged
+}
+
+// waitState waits for s to reach state.
+func waitState(t *testing.T, s *SelfUpdater, state SelfState) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for s.Status().State != state {
+		if time.Now().After(deadline) {
+			t.Fatalf("%+v, not %s", s.Status(), state)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+// The bar's routes: the status in each state, restart and cancel, the
+// token and the origin required.
+func TestProxyUpdateStatusRoutes(t *testing.T) {
+	p, h := newTestProxy(t, newFakeBackend(t, "serve"))
+	for _, path := range []string{"/desktop/update-status", "/desktop/update-restart", "/desktop/update-cancel"} {
+		method := http.MethodPost
+		if path == "/desktop/update-status" {
+			method = http.MethodGet
+		}
+		if w := do(h, method, path, nil, nil); w.Code != 403 {
+			t.Fatalf("%s no token: %d", path, w.Code)
+		}
+		if w := do(h, method, path, nil, withToken("Origin", "https://evil.example")); w.Code != 403 {
+			t.Fatalf("%s another origin: %d", path, w.Code)
+		}
+	}
+	status := func() UpdateStatusAnswer {
+		t.Helper()
+		w := do(h, http.MethodGet, "/desktop/update-status", nil, withToken())
+		var a UpdateStatusAnswer
+		if w.Code != 200 || w.Header().Get("Cache-Control") != "no-store" || json.Unmarshal(w.Body.Bytes(), &a) != nil {
+			t.Fatalf("%d %s", w.Code, w.Body)
+		}
+		return a
+	}
+	post := func(path, body string) int {
+		t.Helper()
+		var rd *strings.Reader
+		if body != "" {
+			rd = strings.NewReader(body)
+		}
+		if rd == nil {
+			return do(h, http.MethodPost, path, nil, withToken()).Code
+		}
+		return do(h, http.MethodPost, path, rd, withToken()).Code
+	}
+	if a := status(); a.State != "idle" {
+		t.Fatalf("%+v", a)
+	}
+	if do(h, http.MethodPost, "/desktop/update-status", nil, withToken()).Code != 405 ||
+		do(h, http.MethodGet, "/desktop/update-restart", nil, withToken()).Code != 405 ||
+		post("/desktop/update-cancel", "{") != 400 || post("/desktop/update-cancel", strings.Repeat(" ", updateBodyMax+1)) != 400 {
+		t.Fatal("method or body taken")
+	}
+	if post("/desktop/update-restart", "") != 409 {
+		t.Fatal("restart with nothing ready")
+	}
+	// The app's download, then ready, then a restart.
+	gate := make(chan struct{})
+	s, staged := stagedSelf(t, gate)
+	p.Self = s
+	restarted := make(chan struct{}, 1)
+	s.OnRestart = func(*Handoff) { restarted <- struct{}{} }
+	s.Begin(tgA, "2.40.0", "")
+	if a := status(); a.State != "confirming" {
+		t.Fatalf("%+v", a)
+	}
+	s.Answer(ChoiceApp, "")
+	deadline := time.Now().Add(5 * time.Second)
+	for status().Done != 57 && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if a := status(); a.State != "app" || a.To != "2.40.0" || a.Done != 57 || a.Total != 100 {
+		t.Fatalf("%+v", a)
+	}
+	if post("/desktop/update-restart", "{}") != 409 {
+		t.Fatal("restart while downloading")
+	}
+	close(gate)
+	waitState(t, s, SelfReady)
+	if a := status(); a.State != "ready" || a.Done != 0 {
+		t.Fatalf("%+v", a)
+	}
+	// Hidden: reads as idle, still ready.
+	if post("/desktop/update-cancel", "") != 204 || status().State != "idle" || s.Status().State != SelfReady {
+		t.Fatalf("%+v", s.Status())
+	}
+	s.Reveal()
+	// Another copy refuses the restart: 409 update_failed, still ready, the
+	// reason in the status and on the details page.
+	staged.mu.Lock()
+	staged.commitErr = ErrOtherCopies
+	staged.mu.Unlock()
+	if post("/desktop/update-restart", "{}") != 409 {
+		t.Fatal("refused restart answered")
+	}
+	why := NativeText("en", "self.msg.restartOthers")
+	if st := status(); st.State != "ready" || st.Message != why {
+		t.Fatalf("%+v", st)
+	}
+	if body := do(h, http.MethodGet, "/desktop/update", nil, nil).Body.String(); !strings.Contains(body, html.EscapeString(why)) {
+		t.Fatal(body)
+	}
+	staged.mu.Lock()
+	staged.commitErr = nil
+	staged.mu.Unlock()
+	if post("/desktop/update-restart", "{}") != 204 {
+		t.Fatal("restart refused")
+	}
+	<-restarted
+	if c, _, _ := staged.counts(); c != 2 || status().State != "restarting" || post("/desktop/update-cancel", "") != 409 {
+		t.Fatalf("%d %+v", c, status())
+	}
+	// A download cancelled.
+	p2, h2 := newTestProxy(t, newFakeBackend(t, "serve"))
+	s2, _ := stagedSelf(t, make(chan struct{}))
+	p2.Self = s2
+	s2.Begin(tgA, "2.40.0", "")
+	s2.Answer(ChoiceApp, "")
+	if w := do(h2, http.MethodPost, "/desktop/update-cancel", nil, withToken()); w.Code != 204 {
+		t.Fatalf("cancel: %d", w.Code)
+	}
+	waitState(t, s2, SelfIdle)
+}
+
+// The server's part shows as one state, and only its end can be cleared;
+// a server-only run of the Updater shows too.
+func TestProxyUpdateStatusServer(t *testing.T) {
+	b := newFakeBackend(t, "serve")
+	p, h := newTestProxy(t, b)
+	s, _ := stagedSelf(t, nil)
+	p.Self = s
+	var spawned atomic.Int32
+	finish := make(chan struct{})
+	u := NewUpdater(func(argv []string, out io.Writer) (func() error, error) {
+		spawned.Add(1)
+		out.Write([]byte("Updating v2.39.0\n"))
+		return func() error { <-finish; return errors.New("failed") }, nil
+	}, func(context.Context, []string) ([]byte, error) { return nil, nil })
+	p.Updates = u
+	status := func() UpdateStatusAnswer {
+		t.Helper()
+		var a UpdateStatusAnswer
+		json.Unmarshal(do(h, http.MethodGet, "/desktop/update-status", nil, withToken()).Body.Bytes(), &a)
+		return a
+	}
+	cancel := func() int { return do(h, http.MethodPost, "/desktop/update-cancel", nil, withToken()).Code }
+	// Both: the server's part through the Updater.
+	s.Begin(b.Target, "2.39.0", "2.40.0")
+	s.Answer(ChoiceBoth, StepUpdater)
+	u.Begin(b.Target, "2.39.0")
+	u.Start(b.Target, false)
+	deadline := time.Now().Add(5 * time.Second)
+	for !status().Details && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if a := status(); a.State != "server" || !a.Details || cancel() != 409 {
+		t.Fatalf("%+v", a)
+	}
+	close(finish)
+	s.Settled(b.Target.ID, "", false)
+	for u.Busy(b.Target) && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if a := status(); a.State != "failed" || a.Message == "" || !a.Details {
+		t.Fatalf("%+v", a)
+	}
+	// Cleared: the app's and the Updater's run go.
+	if cancel() != 204 || status().State != "idle" || u.Status(b.Target).State != UpdateIdle {
+		t.Fatalf("%+v", status())
+	}
+	// A server-only run that ended shows, and clears.
+	finish2 := make(chan struct{})
+	u.Spawn = func(argv []string, out io.Writer) (func() error, error) {
+		return func() error { <-finish2; return nil }, nil
+	}
+	u.lastBegin = time.Time{}
+	u.Begin(b.Target, "2.39.0")
+	if a := status(); a.State != "confirming" {
+		t.Fatalf("%+v", a)
+	}
+	u.Start(b.Target, false)
+	if a := status(); a.State != "server" || cancel() != 409 {
+		t.Fatalf("%+v", a)
+	}
+	close(finish2)
+	for u.Busy(b.Target) && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if a := status(); a.State != "done" || a.Message == "" {
+		t.Fatalf("%+v", a)
+	}
+	if cancel() != 204 || status().State != "idle" {
+		t.Fatal("not cleared")
+	}
+}
+
+// While the app's own update runs or waits, the app-old page sends the
+// window to the update's page; the ready page's restart key works once.
+func TestProxyUpdateReadyPages(t *testing.T) {
+	p, h := newTestProxy(t, nil)
+	s, staged := stagedSelf(t, nil)
+	p.Self = s
+	restarts := 0
+	s.OnRestart = func(*Handoff) { restarts++ }
+	if body := do(h, http.MethodGet, "/desktop/app-old", nil, nil).Body.String(); strings.Contains(body, `url=/desktop/update"`) {
+		t.Fatal(body)
+	}
+	s.Begin(tgA, "2.40.0", "")
+	s.Answer(ChoiceApp, "")
+	waitState(t, s, SelfReady)
+	for _, target := range []string{"/desktop/app-old", "/desktop/app-old?termote=older"} {
+		if body := do(h, http.MethodGet, target, nil, nil).Body.String(); !strings.Contains(body, `url=/desktop/update"`) {
+			t.Fatalf("%s: %s", target, body)
+		}
+	}
+	keyRe := regexp.MustCompile(`href="/desktop/update\?restart=1&amp;key=([0-9a-f]{32})"`)
+	body := do(h, http.MethodGet, "/desktop/update", nil, nil).Body.String()
+	m := keyRe.FindStringSubmatch(body)
+	if m == nil || !strings.Contains(body, "Restart now") {
+		t.Fatal(body)
+	}
+	// A wrong key, or none: nothing.
+	do(h, http.MethodGet, "/desktop/update?restart=1&key="+strings.Repeat("0", 32), nil, nil)
+	do(h, http.MethodGet, "/desktop/update?restart=1", nil, nil)
+	if restarts != 0 || s.Status().State != SelfReady {
+		t.Fatal("restarted without the key")
+	}
+	// The key is the ready run's: the page shows it again.
+	if m2 := keyRe.FindStringSubmatch(do(h, http.MethodGet, "/desktop/update", nil, nil).Body.String()); m2 == nil || m2[1] != m[1] {
+		t.Fatal("another key")
+	}
+	if w := do(h, http.MethodGet, "/desktop/update?restart=1&key="+m[1], nil, nil); !strings.Contains(w.Body.String(), `url=/desktop/update"`) {
+		t.Fatal(w.Body)
+	}
+	if restarts != 1 || s.Status().State != SelfRestarting {
+		t.Fatalf("%d %+v", restarts, s.Status())
+	}
+	if c, _, _ := staged.counts(); c != 1 {
+		t.Fatal("not committed")
+	}
+	// Used once.
+	do(h, http.MethodGet, "/desktop/update?restart=1&key="+m[1], nil, nil)
+	if c, _, _ := staged.counts(); c != 1 {
+		t.Fatal("committed twice")
+	}
+}
+
+// Updater.Clear drops only a run that ended.
+func TestUpdaterClear(t *testing.T) {
+	finish := make(chan struct{})
+	u := NewUpdater(func([]string, io.Writer) (func() error, error) {
+		return func() error { <-finish; return nil }, nil
+	}, func(context.Context, []string) ([]byte, error) { return nil, nil })
+	u.Begin(tgA, "2.39.0")
+	u.Clear(tgA)
+	if u.Status(tgA).State != UpdateConfirming {
+		t.Fatal("cleared a confirming run")
+	}
+	u.Start(tgA, false)
+	u.Clear(tgA)
+	if u.Status(tgA).State != UpdateRunning {
+		t.Fatal("cleared a running one")
+	}
+	close(finish)
+	deadline := time.Now().Add(5 * time.Second)
+	for u.Busy(tgA) && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	u.Clear(tgA)
+	if u.Status(tgA).State != UpdateIdle {
+		t.Fatal("not cleared")
 	}
 }

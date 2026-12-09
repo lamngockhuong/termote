@@ -83,7 +83,7 @@ func TestSelfUpdateAppOnlyToLatest(t *testing.T) {
 		t.Fatal("an asked run follows the server")
 	}
 	h.s.Answer(ChoiceApp, "")
-	h.waitApply(t)
+	h.waitStage(t)
 	if h.asked[0] != "2.41.0" || h.s.Status().To != "2.41.0" || h.s.FollowsServer() {
 		t.Fatalf("%v %+v", h.asked, h.s.Status())
 	}
@@ -91,7 +91,7 @@ func TestSelfUpdateAppOnlyToLatest(t *testing.T) {
 	h2 := newSelfHarness("2.39.0")
 	h2.s.Begin(tgA, "2.40.0", "")
 	h2.s.Answer(ChoiceApp, "")
-	h2.waitApply(t)
+	h2.waitStage(t)
 	if h2.asked[0] != "2.40.0" {
 		t.Fatalf("%v", h2.asked)
 	}
@@ -104,8 +104,8 @@ func TestSelfUpdateAppOnlyToLatest(t *testing.T) {
 	}
 }
 
-// selfHarness is a SelfUpdater on a fake clock whose Apply records the
-// versions asked for and answers with err.
+// selfHarness is a SelfUpdater on a fake clock whose Stage records the
+// versions asked for and answers with err, or with staged.
 type selfHarness struct {
 	s     *SelfUpdater
 	clock *fakeClock
@@ -113,8 +113,49 @@ type selfHarness struct {
 	asked []string
 	err   error
 	fire  func() // the pending timer's function
-	apps  int
 	done  chan struct{}
+	// staged is what the next Stage gives; gate, when set, holds Stage
+	// until it closes or its context ends.
+	staged   *fakeStaged
+	gate     chan struct{}
+	restarts int
+}
+
+// fakeStaged is a staged copy that records what was done with it.
+type fakeStaged struct {
+	mu                       sync.Mutex
+	commits, quits, discards int
+	commitErr, quitErr       error
+	commitGate               chan struct{}
+}
+
+func (f *fakeStaged) Commit() (*Handoff, error) {
+	if f.commitGate != nil {
+		<-f.commitGate
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.commits++
+	return nil, f.commitErr
+}
+
+func (f *fakeStaged) CommitOnQuit() error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.quits++
+	return f.quitErr
+}
+
+func (f *fakeStaged) Discard() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.discards++
+}
+
+func (f *fakeStaged) counts() (commits, quits, discards int) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.commits, f.quits, f.discards
 }
 
 func newSelfHarness(app string) *selfHarness {
@@ -125,27 +166,40 @@ func newSelfHarness(app string) *selfHarness {
 		h.fire = f
 		return time.NewTimer(time.Hour)
 	}
-	h.s.OnApp = func() { h.mu.Lock(); h.apps++; h.mu.Unlock() }
-	h.s.Apply = func(ctx context.Context, v string, step func(string)) error {
+	h.staged = &fakeStaged{}
+	h.s.OnRestart = func(*Handoff) { h.mu.Lock(); h.restarts++; h.mu.Unlock() }
+	h.s.Stage = func(ctx context.Context, v string, step func(string), progress func(done, total int64)) (StagedApp, error) {
 		step("Downloading")
+		progress(10, 100)
 		h.mu.Lock()
 		h.asked = append(h.asked, v)
-		err := h.err
+		err, staged, gate := h.err, h.staged, h.gate
 		h.mu.Unlock()
 		h.done <- struct{}{}
-		return err
+		if gate != nil {
+			select {
+			case <-gate:
+			case <-ctx.Done():
+				// A stage ending late may still hand its copy back.
+				return staged, ctx.Err()
+			}
+		}
+		if err != nil {
+			return nil, err
+		}
+		return staged, nil
 	}
 	return h
 }
 
-func (h *selfHarness) waitApply(t *testing.T) {
+func (h *selfHarness) waitStage(t *testing.T) {
 	t.Helper()
 	select {
 	case <-h.done:
 	case <-time.After(5 * time.Second):
-		t.Fatal("Apply never ran")
+		t.Fatal("Stage never ran")
 	}
-	// Let the run record Apply's answer.
+	// Let the run record Stage's answer.
 	deadline := time.Now().Add(5 * time.Second)
 	for h.s.Status().State == SelfApp && time.Now().Before(deadline) {
 		time.Sleep(5 * time.Millisecond)
@@ -157,7 +211,7 @@ var (
 	tgB = Target{ID: "wsl:Ubuntu", Label: "Ubuntu"}
 )
 
-func TestSelfUpdateBothThroughTask(t *testing.T) {
+func TestSelfUpdateBoth(t *testing.T) {
 	h := newSelfHarness("2.39.0")
 	s := h.s
 	if !s.Begin(tgA, "2.39.0", "2.40.0") {
@@ -166,9 +220,9 @@ func TestSelfUpdateBothThroughTask(t *testing.T) {
 	if s.Begin(tgA, "2.39.0", "2.40.0") || !s.Busy() {
 		t.Fatal("a second Begin was taken")
 	}
-	go func() { time.Sleep(10 * time.Millisecond); s.Answer(ChoiceBoth, StepTask) }()
+	go func() { time.Sleep(10 * time.Millisecond); s.Answer(ChoiceBoth, StepUpdater) }()
 	choice, step, ok := s.Answered(context.Background())
-	if !ok || choice != ChoiceBoth || step != StepTask {
+	if !ok || choice != ChoiceBoth || step != StepUpdater {
 		t.Fatalf("answered %q %q %v", choice, step, ok)
 	}
 	if st := s.Status(); st.State != SelfServer || st.Target != "This computer" || st.From != "2.39.0" {
@@ -180,13 +234,13 @@ func TestSelfUpdateBothThroughTask(t *testing.T) {
 		t.Fatalf("another target moved it: %+v", st)
 	}
 	s.Settled(tgA.ID, "2.40.0", true)
-	h.waitApply(t)
-	if st := s.Status(); st.State != SelfRestarting || st.To != "2.40.0" || len(h.asked) != 1 || h.asked[0] != "2.40.0" || h.apps != 1 {
-		t.Fatalf("%+v %v %d", st, h.asked, h.apps)
+	h.waitStage(t)
+	if st := s.Status(); st.State != SelfReady || st.To != "2.40.0" || st.Done != 10 || st.Total != 100 || len(h.asked) != 1 || h.asked[0] != "2.40.0" {
+		t.Fatalf("%+v %v", st, h.asked)
 	}
-	// Still busy: the app is about to restart.
-	if s.Begin(tgA, "2.40.0", "") {
-		t.Fatal("Begin while restarting")
+	// Ready: the server is free again, but no new update starts.
+	if s.Busy() || s.Begin(tgA, "2.40.0", "") {
+		t.Fatal("busy, or Begin while ready")
 	}
 }
 
@@ -194,11 +248,11 @@ func TestSelfUpdateAppOnly(t *testing.T) {
 	h := newSelfHarness("2.39.0")
 	s := h.s
 	s.Begin(tgA, "2.40.0", "2.40.0")
-	s.Answer(ChoiceApp, StepTask)
+	s.Answer(ChoiceApp, StepUpdater)
 	if c, step, ok := s.Answered(context.Background()); !ok || c != ChoiceApp || step != StepNone {
 		t.Fatalf("%q %q %v", c, step, ok)
 	}
-	h.waitApply(t)
+	h.waitStage(t)
 	if h.asked[0] != "2.40.0" {
 		t.Fatalf("%v", h.asked)
 	}
@@ -207,7 +261,7 @@ func TestSelfUpdateAppOnly(t *testing.T) {
 	h2.err = errors.New("checksums.txt is not signed by the Termote release key")
 	h2.s.Begin(tgA, "2.40.0", "")
 	h2.s.Answer(ChoiceApp, "")
-	h2.waitApply(t)
+	h2.waitStage(t)
 	if st := h2.s.Status(); st.State != SelfFailed || !strings.Contains(st.Message, "not signed") || h2.s.Busy() {
 		t.Fatalf("%+v", st)
 	}
@@ -216,7 +270,7 @@ func TestSelfUpdateAppOnly(t *testing.T) {
 	h3.err = fmt.Errorf("%w: linux/arm64", ErrNoPackage)
 	h3.s.Begin(tgA, "2.40.0", "")
 	h3.s.Answer(ChoiceApp, "")
-	h3.waitApply(t)
+	h3.waitStage(t)
 	if st := h3.s.Status(); st.State != SelfDone || !strings.Contains(st.Message, "no desktop app") {
 		t.Fatalf("%+v", st)
 	}
@@ -226,7 +280,7 @@ func TestSelfUpdateAppOnly(t *testing.T) {
 	h4.err = ErrOtherCopies
 	h4.s.Begin(tgA, "2.40.0", "")
 	h4.s.Answer(ChoiceApp, "")
-	h4.waitApply(t)
+	h4.waitStage(t)
 	if st := h4.s.Status(); st.State != SelfFailed || st.Message != NativeText("en", "self.msg.otherCopies") || h4.s.Busy() {
 		t.Fatalf("%+v", st)
 	}
@@ -282,7 +336,7 @@ func TestSelfUpdateCancelAndGap(t *testing.T) {
 		t.Fatal("answered after the request ended")
 	}
 	// Nobody waits for that dialog any more: its late click does nothing.
-	if s2.Answer(ChoiceBoth, StepTask) || s2.Busy() || s2.Status().State != SelfIdle {
+	if s2.Answer(ChoiceBoth, StepUpdater) || s2.Busy() || s2.Status().State != SelfIdle {
 		t.Fatalf("a dialog nobody waits for was taken: %+v", s2.Status())
 	}
 	h3 := newSelfHarness("2.39.0")
@@ -301,13 +355,13 @@ func TestSelfUpdateCancelAndGap(t *testing.T) {
 	s4.Begin(tgA, "2.39.0", "")
 	first := s4.Asking()
 	h4.clock.add(updateAskWait)
-	if s4.AnswerRun(first, ChoiceBoth, StepTask) {
+	if s4.AnswerRun(first, ChoiceBoth, StepUpdater) {
 		t.Fatal("an expired dialog answered")
 	}
 	if !s4.Begin(tgB, "2.39.0", "") {
 		t.Fatal("Begin after the wait")
 	}
-	if s4.AnswerRun(first, ChoiceBoth, StepTask) || s4.Status().State != SelfConfirming || s4.Status().Target != "Ubuntu" {
+	if s4.AnswerRun(first, ChoiceBoth, StepUpdater) || s4.Status().State != SelfConfirming || s4.Status().Target != "Ubuntu" {
 		t.Fatalf("an old dialog answered a new update: %+v", s4.Status())
 	}
 	if s4.AnswerRun(0, "", "") {
@@ -350,7 +404,7 @@ func TestSelfUpdateServerOutcomes(t *testing.T) {
 	// version the server runs now.
 	h = begin("2.39.0", "")
 	h.s.Settled(tgA.ID, "2.40.1", true)
-	h.waitApply(t)
+	h.waitStage(t)
 	if h.asked[0] != "2.40.1" {
 		t.Fatalf("%v", h.asked)
 	}
@@ -361,37 +415,35 @@ func TestSelfUpdateServerOutcomes(t *testing.T) {
 	}
 }
 
-// Seen counts only a version other than the one the update started from;
-// a failure counts only from the Updater's run.
+// Seen counts only a version other than the one the update started from,
+// and never while the Updater runs the server's part: its own end decides.
 func TestSelfUpdateSeen(t *testing.T) {
 	h := newSelfHarness("2.39.0")
 	s := h.s
 	s.Seen(tgA.ID, "2.40.0") // nothing asked
 	s.Begin(tgA, "2.39.0", "2.40.0")
-	s.Answer(ChoiceBoth, StepTask)
+	s.Answer(ChoiceBoth, StepUpdater)
+	s.Seen(tgA.ID, "2.40.0")
+	if st := s.Status(); st.State != SelfServer || len(h.asked) != 0 {
+		t.Fatalf("the app moved before the Updater ended: %+v", st)
+	}
+	// Updated but not reached: a later read of a new version counts.
+	s.Unreached(tgA.ID)
 	s.Seen(tgA.ID, "2.39.0")
 	s.Seen(tgA.ID, "")
-	s.Settled(tgA.ID, "", false)
-	if st := s.Status(); st.State != SelfServer {
+	if st := s.Status(); st.State != SelfFailed || !st.Recheck {
 		t.Fatalf("%+v", st)
 	}
 	s.Seen(tgA.ID, "2.40.0")
-	h.waitApply(t)
-	if len(h.asked) != 1 {
+	h.waitStage(t)
+	if len(h.asked) != 1 || h.asked[0] != "2.40.0" {
 		t.Fatalf("%v", h.asked)
-	}
-	// While the app's Updater runs the server's part, only its end counts.
-	h = newSelfHarness("2.39.0")
-	h.s.Begin(tgA, "2.39.0", "2.40.0")
-	h.s.Answer(ChoiceBoth, StepUpdater)
-	h.s.Seen(tgA.ID, "2.40.0")
-	if st := h.s.Status(); st.State != SelfServer || len(h.asked) != 0 {
-		t.Fatalf("the app moved before the Updater ended: %+v", st)
 	}
 }
 
 // A version read once counts only when a second read versionHold later
-// agrees: an update that rolls back changes it twice.
+// agrees (an update that rolls back changes it twice), and only once the
+// page offers to read it again.
 func TestSelfUpdateSeenOnce(t *testing.T) {
 	h := newSelfHarness("2.39.0")
 	s := h.s
@@ -400,8 +452,22 @@ func TestSelfUpdateSeenOnce(t *testing.T) {
 	read := func(context.Context) (string, error) { reads = append(reads, answer); return answer, nil }
 	s.SeenOnce(tgA.ID, "2.40.0", read) // nothing asked: nothing read
 	s.Begin(tgA, "2.39.0", "2.40.0")
-	s.Answer(ChoiceBoth, StepTask)
+	s.Answer(ChoiceBoth, StepUpdater)
 	h.fire = nil
+	s.SeenOnce(tgA.ID, "2.40.0", read)
+	if h.fire != nil {
+		t.Fatal("read during the Updater's run")
+	}
+	// Updated but not reached: the page offers to read again.
+	s.Unreached(tgB.ID)
+	s.Unreached(tgA.ID)
+	st := s.Status()
+	if st.State != SelfFailed || !st.Recheck || !strings.Contains(st.Message, "was updated") || s.Busy() {
+		t.Fatalf("%+v", st)
+	}
+	if s.Recheck(tgB.ID) || !s.Recheck(tgA.ID) {
+		t.Fatal("Recheck")
+	}
 	s.SeenOnce(tgA.ID, "2.39.0", read) // no change
 	s.SeenOnce(tgB.ID, "2.40.0", read) // another target
 	if h.fire != nil {
@@ -410,81 +476,23 @@ func TestSelfUpdateSeenOnce(t *testing.T) {
 	// Rolled back between the two reads: nothing.
 	s.SeenOnce(tgA.ID, "2.40.0", read)
 	h.fire()
-	if st := s.Status(); st.State != SelfServer || len(reads) != 1 {
+	if st := s.Status(); st.State != SelfFailed || len(reads) != 1 {
 		t.Fatalf("%+v %v", st, reads)
 	}
 	answer = "2.40.0"
 	s.SeenOnce(tgA.ID, "2.40.0", read)
 	h.fire()
-	h.waitApply(t)
-	if len(h.asked) != 1 || h.asked[0] != "2.40.0" {
-		t.Fatalf("%v", h.asked)
-	}
-	// The Updater's run: its own end decides.
-	h = newSelfHarness("2.39.0")
-	h.s.Begin(tgA, "2.39.0", "2.40.0")
-	h.s.Answer(ChoiceBoth, StepUpdater)
-	h.fire = nil
-	h.s.SeenOnce(tgA.ID, "2.40.0", read)
-	if h.fire != nil {
-		t.Fatal("read during the Updater's run")
-	}
-	// Updated but not reached: the page offers to read again.
-	h.s.Unreached(tgB.ID)
-	h.s.Unreached(tgA.ID)
-	st := h.s.Status()
-	if st.State != SelfFailed || !st.Recheck || !strings.Contains(st.Message, "was updated") {
-		t.Fatalf("%+v", st)
-	}
-	h.s.SeenOnce(tgA.ID, "2.40.0", read)
-	h.fire()
-	h.waitApply(t)
+	h.waitStage(t)
 	if len(h.asked) != 1 || h.asked[0] != "2.40.0" {
 		t.Fatalf("%v", h.asked)
 	}
 }
 
-func TestSelfUpdateTaskTimeoutAndRecheck(t *testing.T) {
+func TestSelfUpdateTargetChange(t *testing.T) {
 	h := newSelfHarness("2.39.0")
 	s := h.s
 	s.Begin(tgA, "2.39.0", "2.40.0")
-	s.Answer(ChoiceBoth, StepTask)
-	if h.fire == nil {
-		t.Fatal("no timer on the task's way")
-	}
-	if s.Recheck(tgA.ID) {
-		t.Fatal("recheck before the wait ran out")
-	}
-	h.fire()
-	st := s.Status()
-	if st.State != SelfFailed || !st.Recheck || s.Busy() {
-		t.Fatalf("%+v", st)
-	}
-	if s.Recheck(tgB.ID) || !s.Recheck(tgA.ID) {
-		t.Fatal("Recheck")
-	}
-	// The server came up late: the app follows.
-	s.Settled(tgA.ID, "2.40.0", true)
-	h.waitApply(t)
-	if len(h.asked) != 1 || h.asked[0] != "2.40.0" {
-		t.Fatalf("%v", h.asked)
-	}
-}
-
-func TestSelfUpdateUseUpdaterAndTargetChange(t *testing.T) {
-	h := newSelfHarness("2.39.0")
-	s := h.s
-	s.Begin(tgA, "2.39.0", "2.40.0")
-	if s.UseUpdater(tgA.ID) {
-		t.Fatal("UseUpdater before the answer")
-	}
-	s.Answer(ChoiceBoth, StepTask)
-	if s.UseUpdater(tgB.ID) || !s.UseUpdater(tgA.ID) || s.UseUpdater(tgA.ID) {
-		t.Fatal("UseUpdater")
-	}
-	if st := s.Status(); st.Step != StepUpdater {
-		t.Fatalf("%+v", st)
-	}
+	s.Answer(ChoiceBoth, StepUpdater)
 	s.TargetChanged(tgA.ID) // the same target: nothing
 	if st := s.Status(); st.State != SelfServer {
 		t.Fatalf("%+v", st)
@@ -504,9 +512,9 @@ func TestSelfUpdateUseUpdaterAndTargetChange(t *testing.T) {
 	if _, _, ok := h2.s.Answered(context.Background()); ok {
 		t.Fatal("answered after the target changed")
 	}
-	// No Apply: told, never a panic.
+	// No Stage: told, never a panic.
 	h3 := newSelfHarness("2.39.0")
-	h3.s.Apply = nil
+	h3.s.Stage = nil
 	h3.s.Begin(tgA, "2.40.0", "")
 	h3.s.Answer(ChoiceApp, "")
 	deadline := time.Now().Add(5 * time.Second)
@@ -515,5 +523,237 @@ func TestSelfUpdateUseUpdaterAndTargetChange(t *testing.T) {
 	}
 	if st := h3.s.Status(); st.State != SelfFailed {
 		t.Fatalf("%+v", st)
+	}
+}
+
+// The app's part waits ready until the user restarts; the restart commits
+// and has the app quit.
+func TestSelfUpdateReadyRestart(t *testing.T) {
+	h := newSelfHarness("2.39.0")
+	s := h.s
+	if s.Restart() != ErrUpdateNotReady || s.CancelApp() || s.Reveal() || s.RestartKey() != "" {
+		t.Fatal("acted with no update")
+	}
+	s.Begin(tgA, "2.40.0", "")
+	s.Answer(ChoiceApp, "")
+	h.waitStage(t)
+	if st := s.Status(); st.State != SelfReady {
+		t.Fatalf("%+v", st)
+	}
+	// Hidden: still ready, still installs; a new update's request shows it.
+	if !s.CancelApp() || !s.Status().Hidden {
+		t.Fatal("not hidden")
+	}
+	s.Clear()
+	if s.Status().State != SelfReady {
+		t.Fatal("Clear dropped the ready update")
+	}
+	h.clock.add(updateGap)
+	if s.Begin(tgA, "2.40.0", "") || !s.Reveal() || s.Status().Hidden {
+		t.Fatal("Begin while ready, or not revealed")
+	}
+	key := s.RestartKey()
+	if len(key) != 32 || s.RestartWith(strings.Repeat("0", 32)) != ErrUpdateNotReady || s.RestartKey() != key {
+		t.Fatal("restart key")
+	}
+	if s.Restart() != nil || s.Restart() != ErrUpdateNotReady || s.RestartWith(key) != ErrUpdateNotReady {
+		t.Fatal("Restart")
+	}
+	if c, q, d := h.staged.counts(); c != 1 || q != 0 || d != 0 || h.restarts != 1 {
+		t.Fatalf("%d %d %d %d", c, q, d, h.restarts)
+	}
+	if st := s.Status(); st.State != SelfRestarting || s.CancelApp() || !s.Busy() {
+		t.Fatalf("%+v", st)
+	}
+	// A commit another copy refused swapped nothing: ready again, with the
+	// reason and a new key, the staged copy kept; it restarts once alone.
+	h2 := newSelfHarness("2.39.0")
+	h2.staged.commitErr = ErrOtherCopies
+	h2.s.Begin(tgA, "2.40.0", "")
+	h2.s.Answer(ChoiceApp, "")
+	h2.waitStage(t)
+	h2.s.CancelApp() // hidden: a refused restart shows it again
+	key = h2.s.RestartKey()
+	if err := h2.s.Restart(); !errors.Is(err, ErrOtherCopies) {
+		t.Fatal(err)
+	}
+	if st := h2.s.Status(); st.State != SelfReady || st.Hidden || st.Message != NativeText("en", "self.msg.restartOthers") || h2.restarts != 0 {
+		t.Fatalf("%+v", st)
+	}
+	if k := h2.s.RestartKey(); len(k) != 32 || k == key || h2.s.RestartWith(key) != ErrUpdateNotReady {
+		t.Fatal("restart key not renewed")
+	}
+	if _, _, d := h2.staged.counts(); d != 0 {
+		t.Fatal("discarded")
+	}
+	h2.s.Clear()
+	if h2.s.Status().State != SelfReady {
+		t.Fatal("Clear dropped the ready update")
+	}
+	h2.staged.mu.Lock()
+	h2.staged.commitErr = nil
+	h2.staged.mu.Unlock()
+	if err := h2.s.Restart(); err != nil {
+		t.Fatal(err)
+	}
+	if c, _, d := h2.staged.counts(); c != 2 || d != 0 || h2.restarts != 1 || h2.s.Status().Message != "" {
+		t.Fatalf("%d %d %d %+v", c, d, h2.restarts, h2.s.Status())
+	}
+	// Any other commit failure discards and fails the run.
+	h3 := newSelfHarness("2.39.0")
+	h3.staged.commitErr = errors.New("cannot rename")
+	h3.s.Begin(tgA, "2.40.0", "")
+	h3.s.Answer(ChoiceApp, "")
+	h3.waitStage(t)
+	if err := h3.s.Restart(); err == nil || errors.Is(err, ErrUpdateNotReady) {
+		t.Fatal(err)
+	}
+	if st := h3.s.Status(); st.State != SelfFailed || h3.restarts != 0 {
+		t.Fatalf("%+v", st)
+	}
+	if _, _, d := h3.staged.counts(); d != 1 {
+		t.Fatal("not discarded")
+	}
+	h3.s.Clear()
+	if h3.s.Status().State != SelfIdle {
+		t.Fatal("a failed restart kept")
+	}
+}
+
+// Cancelling the download waits for the stage to return, and drops a copy
+// it hands back late.
+func TestSelfUpdateCancelDownload(t *testing.T) {
+	h := newSelfHarness("2.39.0")
+	h.gate = make(chan struct{})
+	s := h.s
+	s.Begin(tgA, "2.40.0", "")
+	s.Answer(ChoiceApp, "")
+	<-h.done
+	if !s.Busy() {
+		t.Fatal("not busy while downloading")
+	}
+	if !s.CancelApp() || s.Status().State != SelfCancelling || s.CancelApp() || s.Restart() == nil {
+		t.Fatalf("%+v", s.Status())
+	}
+	h.clock.add(updateGap)
+	if s.Begin(tgA, "2.40.0", "") {
+		t.Fatal("Begin while cancelling")
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for s.Status().State == SelfCancelling && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if st := s.Status(); st.State != SelfIdle {
+		t.Fatalf("%+v", st)
+	}
+	if _, _, d := h.staged.counts(); d != 1 {
+		t.Fatal("the late copy was kept")
+	}
+	if !s.Begin(tgA, "2.40.0", "") {
+		t.Fatal("Begin after the cancel")
+	}
+}
+
+// What a quit does in each state.
+func TestSelfUpdateQuitInstall(t *testing.T) {
+	ready := func() *selfHarness {
+		h := newSelfHarness("2.39.0")
+		h.s.Begin(tgA, "2.40.0", "")
+		h.s.Answer(ChoiceApp, "")
+		h.waitStage(t)
+		return h
+	}
+	if newSelfHarness("2.39.0").s.QuitInstall(false) {
+		t.Fatal("installed nothing")
+	}
+	// Ready, even hidden: installed on quit.
+	h := ready()
+	h.s.CancelApp()
+	if !h.s.QuitInstall(false) {
+		t.Fatal("not installed")
+	}
+	if c, q, d := h.staged.counts(); c != 0 || q != 1 || d != 0 {
+		t.Fatalf("%d %d %d", c, q, d)
+	}
+	if h.s.Restart() == nil || h.s.QuitInstall(false) {
+		t.Fatal("installed twice")
+	}
+	// The session ends: discarded.
+	h = ready()
+	if h.s.QuitInstall(true) {
+		t.Fatal("installed at session end")
+	}
+	if _, q, d := h.staged.counts(); q != 0 || d != 1 {
+		t.Fatal("not discarded")
+	}
+	// The install fails: discarded.
+	h = ready()
+	h.staged.quitErr = errors.New("in use")
+	if h.s.QuitInstall(false) {
+		t.Fatal("installed")
+	}
+	if _, _, d := h.staged.counts(); d != 1 {
+		t.Fatal("not discarded")
+	}
+	// Downloading: cancelled, the stage's copy dropped before the quit
+	// goes on.
+	h = newSelfHarness("2.39.0")
+	h.gate = make(chan struct{})
+	h.s.Begin(tgA, "2.40.0", "")
+	h.s.Answer(ChoiceApp, "")
+	<-h.done
+	if h.s.QuitInstall(false) {
+		t.Fatal("installed a download")
+	}
+	if _, q, d := h.staged.counts(); q != 0 || d != 1 {
+		t.Fatalf("%d %d", q, d)
+	}
+	// Restarting: the quit waits for the commit, and installs nothing more.
+	h = ready()
+	h.staged.commitGate = make(chan struct{})
+	go h.s.Restart()
+	deadline := time.Now().Add(5 * time.Second)
+	for h.s.Status().State != SelfRestarting && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	quit := make(chan bool)
+	go func() { quit <- h.s.QuitInstall(false) }()
+	select {
+	case <-quit:
+		t.Fatal("the quit did not wait for the commit")
+	case <-time.After(50 * time.Millisecond):
+	}
+	close(h.staged.commitGate)
+	if <-quit {
+		t.Fatal("installed during a restart")
+	}
+	// The restart's handoff is there once the quit goes on.
+	h.mu.Lock()
+	restarted := h.restarts
+	h.mu.Unlock()
+	if restarted != 1 {
+		t.Fatal("the quit went on before the restart's handoff")
+	}
+	if c, q, _ := h.staged.counts(); c != 1 || q != 0 {
+		t.Fatalf("%d %d", c, q)
+	}
+	// A restart another copy refuses while the quit waits: installed on
+	// that quit.
+	h = ready()
+	h.staged.commitGate = make(chan struct{})
+	h.staged.commitErr = ErrOtherCopies
+	go h.s.Restart()
+	deadline = time.Now().Add(5 * time.Second)
+	for h.s.Status().State != SelfRestarting && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	go func() { quit <- h.s.QuitInstall(false) }()
+	time.Sleep(20 * time.Millisecond)
+	close(h.staged.commitGate)
+	if !<-quit {
+		t.Fatal("not installed after a refused restart")
+	}
+	if c, q, d := h.staged.counts(); c != 1 || q != 1 || d != 0 {
+		t.Fatalf("%d %d %d", c, q, d)
 	}
 }

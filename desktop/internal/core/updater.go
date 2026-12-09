@@ -271,6 +271,15 @@ func (u *Updater) Cancel(t Target) {
 	}
 }
 
+// Clear drops t's run once it ended, so it shows no more.
+func (u *Updater) Clear(t Target) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	if r := u.runs[t.ID]; r != nil && (r.state == UpdateDone || r.state == UpdateFailed) {
+		delete(u.runs, t.ID)
+	}
+}
+
 // Start runs t's update the user said yes to; homebrew: the check named a
 // Homebrew install, so brew runs instead of update.
 func (u *Updater) Start(t Target, homebrew bool) {

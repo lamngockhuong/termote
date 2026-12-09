@@ -323,12 +323,13 @@ sổ còn lại đóng theo. Bấm vào thông báo thì phiên của nó mở �
 ## Cập nhật Termote
 
 **Cài đặt → Cập nhật** cho biết khi có bản Termote mới hơn: ứng dụng hỏi chính server qua
-`termote update --check`, không hỏi GitHub, nhiều nhất mỗi giờ một lần. **Chạy trong tab mới** cập nhật server như
-trên trình duyệt; terminal tự kết nối lại sau khi server khởi động lại, và ứng dụng mở lại kết nối của nó khi bản
-mới đã trả lời. Khi không tab nào chạy được lệnh cập nhật (psmux trên Windows, Windows PowerShell 5.1, một phiên
-Zellij không có client), nút đổi thành **Cập nhật Termote** và ứng dụng tự chạy sau khi hỏi bạn, rồi hiện tiến trình; bản cài bằng Homebrew thì cập nhật qua brew. Ứng
-dụng không bao giờ dừng một lần cập nhật đang chạy: lần nào thất bại sẽ tự quay về bản cũ, và trang hiện những gì
-lệnh đã in ra.
+`termote update --check`, không hỏi GitHub, nhiều nhất mỗi giờ một lần. **Cập nhật Termote** hỏi bạn trước, rồi
+ứng dụng tự chạy `termote update` ở chế độ nền, không mở tab nào (trên trình duyệt thì lệnh chạy trong một tab
+mới); bản cài bằng Homebrew thì cập nhật qua brew. Cài đặt đóng lại và Termote vẫn ở trên màn hình: một thanh ở
+cuối thanh bên hiện **Đang cập nhật server** (trong cửa sổ hẹp hoặc cửa sổ tập trung, thanh này nằm trên header,
+dưới dạng một biểu tượng nhỏ, bấm vào để mở). Terminal tự kết nối lại sau khi server khởi động lại, và ứng dụng
+mở lại kết nối của nó khi bản mới đã trả lời. Ứng dụng không bao giờ dừng một lần cập nhật đang chạy (✕ chỉ ẩn
+thanh đi): lần nào thất bại sẽ tự quay về bản cũ, và **Chi tiết** trên thanh mở những gì lệnh đã in ra.
 
 Termote 2.38.x không kiểm tra được từ ứng dụng: Cài đặt báo điều đó nhưng vẫn có nút cập nhật, và lệnh cập nhật sẽ
 báo nếu đã là bản mới nhất. Khi server mới hơn ứng dụng quá nhiều, ứng dụng hiện một trang nhắc bạn cập nhật chính
@@ -339,7 +340,7 @@ báo nếu đã là bản mới nhất. Khi server mới hơn ứng dụng quá 
 Cài đặt → Cập nhật hiện phiên bản của ứng dụng bên cạnh phiên bản của server, và báo khi ứng dụng mới hơn server.
 Khi một trong hai chưa lên bản phát hành mới nhất, nút cập nhật hỏi bạn trong một hộp thoại duy nhất:
 
-- **Cập nhật server và ứng dụng**: server cập nhật trước (trong một tab mới, hoặc do ứng dụng chạy), sau đó ứng dụng lên
+- **Cập nhật server và ứng dụng**: server cập nhật trước (do ứng dụng chạy ở chế độ nền), sau đó ứng dụng lên
   đúng phiên bản server đang chạy. Server cài bằng Homebrew thì cập nhật qua brew, và ứng dụng chờ nó xong. Không có
   lựa chọn này khi server chạy từ mã nguồn: hãy cập nhật nó bằng `git pull` rồi build lại.
 - **Chỉ ứng dụng**: ứng dụng lên bản phát hành mới nhất, dù server đang chạy phiên bản nào. Nếu vì thế server cũ
@@ -347,11 +348,18 @@ Khi một trong hai chưa lên bản phát hành mới nhất, nút cập nhật
   server. Nếu hai bên không còn dùng chung một phiên bản API, ứng dụng hiện một trang hướng dẫn cách cập nhật Termote.
 - **Hủy**: không có gì thay đổi.
 
-Ứng dụng tải bản mới từ trang phát hành, kiểm tra chữ ký của `checksums.txt` và sha256 của file, rồi đóng các cửa
-sổ và mở lại bằng bản mới. Hãy đóng các cửa sổ khác của ứng dụng trước: nếu còn một bản khác của ứng dụng đang
-chạy, lần cập nhật dừng lại và báo cho bạn. Cài đặt, các đích và phiên đăng nhập được giữ nguyên. Ứng dụng không
-bao giờ lùi về bản cũ hơn và không nhận bản phát hành chưa ký. Nếu bản mới
-không khởi động được trong vòng ba phút, bản cũ tự khôi phục lại.
+Ứng dụng tải bản mới từ trang phát hành ở chế độ nền, thanh cập nhật cho biết đã tải được bao nhiêu
+(`v2.46.0 ▬▬▬ 57% ✕`; bấm ✕ để hủy tải), rồi kiểm tra chữ ký của `checksums.txt` và sha256 của file, và giải nén
+bản mới. Xong, thanh báo bản mới đã sẵn sàng, kèm nút **Khởi động lại**: chỉ khi bạn bấm, ứng dụng mới đóng các cửa
+sổ và mở lại bằng bản mới. Nếu bạn thoát ứng dụng trước, bản mới được cài ngay lúc thoát và lần mở sau sẽ chạy bản
+mới (trên Windows, việc này không diễn ra khi máy đăng xuất hay tắt: lần mở sau ứng dụng sẽ hỏi lại). Bấm ✕ trên
+thanh đã sẵn sàng thì thanh ẩn đi, nhưng bản mới vẫn được cài khi bạn thoát. Hãy đóng các cửa sổ khác của ứng dụng
+trước khi khởi động lại: nếu còn một bản khác của ứng dụng đang chạy, lần khởi động lại dừng lại và báo cho bạn,
+còn bản mới vẫn chờ sẵn: hãy đóng bản kia rồi bấm **Khởi động lại** lần nữa (trong lúc tải thì bản khác vẫn chạy
+được). Cài đặt, các đích và phiên đăng nhập được giữ nguyên. Ứng dụng không
+bao giờ lùi về bản cũ hơn và không nhận bản phát hành chưa ký. Nếu sau khi khởi động lại, bản mới không chạy được
+trong vòng ba phút, bản cũ tự khôi phục lại; bản mới được cài lúc thoát mà hỏng ở cả hai lần mở đầu tiên cũng được
+trả về bản cũ như vậy.
 
 Ứng dụng chỉ tự cập nhật khi thay được chính file của nó:
 

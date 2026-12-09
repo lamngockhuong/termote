@@ -62,3 +62,55 @@ func TestInstanceLock(t *testing.T) {
 	}
 	d.Close()
 }
+
+// The stage holds the update lock only: other copies start, and the
+// commit refuses while they run.
+func TestInstanceLockStage(t *testing.T) {
+	dir := t.TempDir()
+	a, err := OpenInstanceLock(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.Close()
+	if err := a.CommitUpdate(); err == nil {
+		t.Fatal("commit without a stage")
+	}
+	b, err := OpenInstanceLock(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := a.BeginStage(); err != ErrOtherCopies {
+		t.Fatalf("stage with another copy: %v", err)
+	}
+	b.Close()
+	if err := a.BeginStage(); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.BeginStage(); err != ErrOtherCopies {
+		t.Fatalf("a second stage: %v", err)
+	}
+	// A copy starts during the stage, and holds the commit off.
+	c, err := OpenInstanceLockWait(dir, 0)
+	if err != nil {
+		t.Fatalf("a copy could not start during the stage: %v", err)
+	}
+	if err := a.CommitUpdate(); err != ErrOtherCopies {
+		t.Fatalf("commit with another copy: %v", err)
+	}
+	if c.Alone(func() {}) {
+		t.Fatal("alone while the stage holds the update lock")
+	}
+	c.Close()
+	if err := a.CommitUpdate(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := OpenInstanceLockWait(dir, 0); err == nil {
+		t.Fatal("a copy started after the commit")
+	}
+	a.EndUpdate()
+	d, err := OpenInstanceLockWait(dir, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.Close()
+}

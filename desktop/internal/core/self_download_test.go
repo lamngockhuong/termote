@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -52,9 +53,21 @@ func newFakeRelease(t *testing.T) *fakeRelease {
 			http.Redirect(w, req, "http://"+req.Host+"/dl/"+strings.TrimPrefix(req.URL.Path, "/plain/"), http.StatusFound)
 			return
 		}
+		if strings.HasPrefix(req.URL.Path, "/chunked/") {
+			// No Content-Length: the answer is flushed before its body.
+			r.mu.Lock()
+			b, ok = r.files[strings.TrimPrefix(req.URL.Path, "/chunked/")]
+			r.mu.Unlock()
+			if ok {
+				w.(http.Flusher).Flush()
+			}
+		}
 		if !ok {
 			http.NotFound(w, req)
 			return
+		}
+		if !strings.HasPrefix(req.URL.Path, "/chunked/") {
+			w.Header().Set("Content-Length", strconv.Itoa(len(b)))
 		}
 		_, _ = w.Write(b)
 	}))
@@ -143,14 +156,14 @@ func TestSelfDownloadPackage(t *testing.T) {
 	dir := t.TempDir()
 	ctx := context.Background()
 	dst := filepath.Join(dir, "pkg")
-	if err := f.Download(ctx, f.assetURL("2.40.0", "pkg"), dst, strings.ToUpper(want), 100); err != nil {
+	if err := f.Download(ctx, f.assetURL("2.40.0", "pkg"), dst, strings.ToUpper(want), 100, nil); err != nil {
 		t.Fatal(err)
 	}
 	if b, _ := os.ReadFile(dst); string(b) != string(body) {
 		t.Fatalf("%q", b)
 	}
 	// Never over an existing file.
-	if err := f.Download(ctx, f.assetURL("2.40.0", "pkg"), dst, want, 100); err == nil {
+	if err := f.Download(ctx, f.assetURL("2.40.0", "pkg"), dst, want, 100, nil); err == nil {
 		t.Fatal("wrote over a file")
 	}
 	for _, c := range []struct {
@@ -162,14 +175,14 @@ func TestSelfDownloadPackage(t *testing.T) {
 		{"big", want, 5, "larger than"},
 	} {
 		p := filepath.Join(dir, c.name)
-		if err := f.Download(ctx, f.assetURL("2.40.0", "pkg"), p, c.want, c.limit); err == nil || !strings.Contains(err.Error(), c.err) {
+		if err := f.Download(ctx, f.assetURL("2.40.0", "pkg"), p, c.want, c.limit, nil); err == nil || !strings.Contains(err.Error(), c.err) {
 			t.Fatalf("%s: %v", c.name, err)
 		}
 		if _, err := os.Stat(p); !os.IsNotExist(err) {
 			t.Fatalf("%s left behind", c.name)
 		}
 	}
-	if err := f.Download(ctx, f.assetURL("2.40.0", "none"), filepath.Join(dir, "none"), want, 100); !errors.Is(err, errNotFound) {
+	if err := f.Download(ctx, f.assetURL("2.40.0", "none"), filepath.Join(dir, "none"), want, 100, nil); !errors.Is(err, errNotFound) {
 		t.Fatal(err)
 	}
 	if got, err := fileSHA256(dst); err != nil || got != want {
@@ -239,5 +252,65 @@ func TestSelfDownloadStatus(t *testing.T) {
 	}
 	if _, err := f.get(context.Background(), "https://bad host/"); err == nil {
 		t.Fatal("bad URL")
+	}
+}
+
+// The download tells the bytes written over the answer's length, or -1
+// without one; a cancelled one leaves no file.
+func TestSelfDownloadProgress(t *testing.T) {
+	r := newFakeRelease(t)
+	body := make([]byte, 300<<10)
+	for i := range body {
+		body[i] = byte(i)
+	}
+	r.put("v2.40.0/pkg", body)
+	sum := sha256.Sum256(body)
+	want := hex.EncodeToString(sum[:])
+	dir := t.TempDir()
+	ctx := context.Background()
+	type report struct{ done, total int64 }
+	var got []report
+	record := func(done, total int64) { got = append(got, report{done, total}) }
+	f := r.fetcher("/dl/")
+	if err := f.Download(ctx, f.assetURL("2.40.0", "pkg"), filepath.Join(dir, "a"), want, packageMax, record); err != nil {
+		t.Fatal(err)
+	}
+	n := int64(len(body))
+	if len(got) < 2 || got[len(got)-1] != (report{n, n}) {
+		t.Fatalf("%v", got)
+	}
+	for i := 1; i < len(got); i++ {
+		if got[i].done < got[i-1].done || got[i].total != n {
+			t.Fatalf("%v", got)
+		}
+	}
+	// No length: indeterminate.
+	got = nil
+	c := r.fetcher("/chunked/")
+	if err := c.Download(ctx, c.assetURL("2.40.0", "pkg"), filepath.Join(dir, "b"), want, packageMax, record); err != nil {
+		t.Fatal(err)
+	}
+	if len(got) == 0 || got[len(got)-1] != (report{n, -1}) {
+		t.Fatalf("%v", got)
+	}
+	// A length past the limit reads as none, then fails the limit.
+	got = nil
+	if err := f.Download(ctx, f.assetURL("2.40.0", "pkg"), filepath.Join(dir, "c"), want, 100, record); err == nil {
+		t.Fatal("over the limit")
+	}
+	for _, g := range got {
+		if g.total != -1 {
+			t.Fatalf("%v", got)
+		}
+	}
+	// Cancelled: no file left.
+	cctx, cancel := context.WithCancel(ctx)
+	cancel()
+	dst := filepath.Join(dir, "d")
+	if err := f.Download(cctx, f.assetURL("2.40.0", "pkg"), dst, want, packageMax, record); err == nil {
+		t.Fatal("cancelled download went on")
+	}
+	if _, err := os.Stat(dst); !os.IsNotExist(err) {
+		t.Fatal("cancelled download left its file")
 	}
 }

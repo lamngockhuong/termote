@@ -15,6 +15,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -31,6 +32,14 @@ import (
 // start finish the job when the old copy died meanwhile. Every path that is
 // renamed or removed comes from os.Executable, never from the marker, whose
 // path only has to match.
+//
+// The update runs in two parts: Stage downloads, checks and unpacks the new
+// version beside the app (ready), and leaves the app as it is; Commit swaps
+// it in when the user restarts, CommitOnQuit when the user quits first. The
+// latter starts nothing: its marker is deferred (its deadline the quit's
+// time), so the new version's first start confirms itself, and a second
+// start that never did puts the old version back, only while no other copy
+// runs.
 
 const (
 	// handoffWait bounds the old copy's wait for the new one: WebView2's
@@ -105,18 +114,25 @@ func watchNonce(np nonceProcs, nonce string, exited chan<- struct{}, done <-chan
 // renameFile renames, retried on Windows while a scanner holds the file.
 var renameFile = os.Rename
 
+// quickRenameFile is renameFile retried for about a second at most: a quit
+// never hangs on a scanner's open handle.
+var quickRenameFile = os.Rename
+
 // swapIn puts next where cur is, cur to cur.old; a failed second rename
 // puts cur back at once.
-func swapIn(cur, next string) error {
+func swapIn(cur, next string) error { return swapInWith(cur, next, renameFile) }
+
+// swapInWith is swapIn renaming with rename.
+func swapInWith(cur, next string, rename func(string, string) error) error {
 	old := cur + ".old"
 	if err := os.RemoveAll(old); err != nil {
 		return fmt.Errorf("cannot remove %s left from an earlier update: %w", old, err)
 	}
-	if err := renameFile(cur, old); err != nil {
+	if err := rename(cur, old); err != nil {
 		return err
 	}
-	if err := renameFile(next, cur); err != nil {
-		if rerr := renameFile(old, cur); rerr != nil {
+	if err := rename(next, cur); err != nil {
+		if rerr := rename(old, cur); rerr != nil {
 			return fmt.Errorf("%w; and putting the old version back failed: %v (rename %s to %s by hand)", err, rerr, old, cur)
 		}
 		return err
@@ -159,6 +175,9 @@ type updateMarker struct {
 	Tmp      string `json:"tmp"`
 	Deadline int64  `json:"deadline"` // Unix milliseconds
 	Attempts int    `json:"attempts"`
+	// Deferred: swapped in as the app quit, no old copy waits for the new
+	// one (its deadline is the quit's time).
+	Deferred bool `json:"deferred,omitempty"`
 }
 
 func readMarker(dir string) (*updateMarker, error) {
@@ -233,9 +252,10 @@ type SelfInstaller struct {
 	goarch  string
 	now     func() time.Time
 	wait    time.Duration
-	// BeforeSwap, when set, runs once the new version is downloaded and
-	// checked, just before it replaces this one: an error stops the update
-	// (the target's server no longer runs that version).
+	// BeforeSwap, when set, runs once the new version is downloaded,
+	// checked and unpacked, at the end of the stage (while the app is up,
+	// never at the commit or at quit): an error stops the update (the
+	// target's server no longer runs that version).
 	BeforeSwap func(ctx context.Context, version string) error
 }
 
@@ -277,9 +297,20 @@ type Handoff struct {
 	marker *updateMarker
 }
 
-// Apply downloads, checks and swaps in version v, telling each step. Its
-// Handoff starts the new copy once this one has closed its windows.
+// Apply stages version v and commits it at once (Stage, then Commit).
 func (s *SelfInstaller) Apply(ctx context.Context, v string, step func(string)) (*Handoff, error) {
+	st, err := s.Stage(ctx, v, step, nil)
+	if err != nil {
+		return nil, err
+	}
+	return st.Commit()
+}
+
+// Stage downloads, checks and unpacks version v beside the app, telling each
+// step and the download's progress (nil for none); the app is not touched.
+// It holds the update lock until its Staged is committed or discarded; a
+// cancelled ctx removes what it wrote and lets the lock go.
+func (s *SelfInstaller) Stage(ctx context.Context, v string, step func(string), progress func(done, total int64)) (*Staged, error) {
 	if !releaseVersionRe.MatchString(s.version) || !releaseVersionRe.MatchString(v) ||
 		compareVersions(v, signedUpdateVersion) < 0 || compareVersions(v, s.version) <= 0 {
 		return nil, fmt.Errorf("v%s is not a newer signed release than v%s", v, s.version)
@@ -291,18 +322,18 @@ func (s *SelfInstaller) Apply(ctx context.Context, v string, step func(string)) 
 	if err != nil {
 		return nil, err
 	}
-	if err := s.lock.BeginUpdate(); err != nil {
+	if err := s.lock.BeginStage(); err != nil {
 		return nil, err
 	}
-	h, err := s.apply(ctx, cur, v, step)
+	st, err := s.stage(ctx, cur, v, step, progress)
 	if err != nil {
 		s.lock.EndUpdate()
 		return nil, err
 	}
-	return h, nil
+	return st, nil
 }
 
-func (s *SelfInstaller) apply(ctx context.Context, cur, v string, step func(string)) (*Handoff, error) {
+func (s *SelfInstaller) stage(ctx context.Context, cur, v string, step func(string), progress func(done, total int64)) (*Staged, error) {
 	step(NativeText(langOf(s.Lang), "self.doing.signature"))
 	listing, err := s.fetch.Checksums(ctx, v)
 	if err != nil {
@@ -317,7 +348,7 @@ func (s *SelfInstaller) apply(ctx context.Context, cur, v string, step func(stri
 	if err := s.plat.checkCurrent(ctx, cur, s.version, s.fetch.Checksums); err != nil {
 		return nil, err
 	}
-	tmp, err := os.MkdirTemp(filepath.Dir(cur), ".termote-desktop-update-")
+	tmp, err := os.MkdirTemp(filepath.Dir(cur), stagePrefix)
 	if err != nil {
 		return nil, fmt.Errorf("cannot write beside %s: %w", cur, err)
 	}
@@ -329,7 +360,7 @@ func (s *SelfInstaller) apply(ctx context.Context, cur, v string, step func(stri
 	}()
 	step(NativeText(langOf(s.Lang), "self.doing.download", name))
 	pkg := filepath.Join(tmp, name)
-	if err := s.fetch.Download(ctx, s.fetch.assetURL(v, name), pkg, sum, packageMax); err != nil {
+	if err := s.fetch.Download(ctx, s.fetch.assetURL(v, name), pkg, sum, packageMax, progress); err != nil {
 		return nil, fmt.Errorf("cannot download %s: %w", name, err)
 	}
 	step(NativeText(langOf(s.Lang), "self.doing.install"))
@@ -337,24 +368,155 @@ func (s *SelfInstaller) apply(ctx context.Context, cur, v string, step func(stri
 	if err != nil {
 		return nil, err
 	}
+	// prepare takes no context: a cancel during it counts once it returns.
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if s.BeforeSwap != nil {
 		if err := s.BeforeSwap(ctx, v); err != nil {
 			return nil, err
 		}
 	}
+	ok = true
+	return &Staged{s: s, cur: cur, next: next, tmp: tmp, v: v}, nil
+}
+
+// stagePrefix starts the name of a stage's temporary directory, beside the
+// app.
+const stagePrefix = ".termote-desktop-update-"
+
+// stagedState is where a Staged is: staged until one of Commit,
+// CommitOnQuit and Discard takes it.
+type stagedState int
+
+const (
+	stagedReady stagedState = iota
+	stagedCommitting
+	stagedCommitted
+	stagedDiscarded
+)
+
+// errNotStaged is a Staged already committed or discarded.
+var errNotStaged = errors.New("the update is no longer ready")
+
+// Staged is a new version downloaded, checked and unpacked beside the app,
+// waiting to be swapped in. It has one owner: Commit, CommitOnQuit and
+// Discard each act only while it is staged; Discard during a commit waits
+// for its end and then does nothing.
+type Staged struct {
+	s              *SelfInstaller
+	cur, next, tmp string
+	v              string
+	mu             sync.Mutex
+	state          stagedState
+	committed      chan struct{}
+}
+
+// Version is the staged version.
+func (st *Staged) Version() string { return st.v }
+
+// take moves st from staged to committing: false when it is not staged.
+func (st *Staged) take() bool {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	if st.state != stagedReady {
+		return false
+	}
+	st.state, st.committed = stagedCommitting, make(chan struct{})
+	return true
+}
+
+// settle ends a commit: committed, staged again (keep: nothing was
+// swapped), or discarded after err.
+func (st *Staged) settle(err error, keep bool) {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	switch {
+	case err == nil:
+		st.state = stagedCommitted
+	case keep:
+		st.state = stagedReady
+	default:
+		st.drop()
+	}
+	close(st.committed)
+}
+
+// drop removes what the stage wrote and lets the update lock go; st.mu held.
+func (st *Staged) drop() {
+	st.state = stagedDiscarded
+	os.RemoveAll(st.tmp)
+	st.s.lock.EndUpdate()
+}
+
+// Commit swaps the staged version in (no network, only renames): its
+// Handoff starts the new copy once this one has closed its windows.
+// ErrOtherCopies while another copy runs: nothing was swapped, and the
+// version stays staged (the update lock held, the running lock shared) for
+// a later Commit or CommitOnQuit. Any other failure discards.
+func (st *Staged) Commit() (*Handoff, error) {
+	if !st.take() {
+		return nil, errNotStaged
+	}
+	m, err := st.swap(false)
+	st.settle(err, errors.Is(err, ErrOtherCopies))
+	if err != nil {
+		return nil, err
+	}
+	return &Handoff{s: st.s, cur: st.cur, marker: m}, nil
+}
+
+// CommitOnQuit swaps the staged version in as the app quits: nothing is
+// started, the next launch runs the new version. Renames are retried for a
+// moment only; a failure leaves the app as it was, and discards.
+func (st *Staged) CommitOnQuit() error {
+	if !st.take() {
+		return errNotStaged
+	}
+	_, err := st.swap(true)
+	st.settle(err, false)
+	return err
+}
+
+// Discard drops the staged version: its files and the update lock.
+func (st *Staged) Discard() {
+	st.mu.Lock()
+	if st.state == stagedCommitting {
+		c := st.committed
+		st.mu.Unlock()
+		<-c
+		return
+	}
+	defer st.mu.Unlock()
+	if st.state == stagedReady {
+		st.drop()
+	}
+}
+
+// swap takes the running lock exclusively, writes the marker (deferred: at
+// quit) and swaps the new version in.
+func (st *Staged) swap(deferred bool) (*updateMarker, error) {
+	s := st.s
+	if err := s.lock.CommitUpdate(); err != nil {
+		return nil, err
+	}
+	now := s.now()
 	m := &updateMarker{
-		Nonce: newNonce(), PID: os.Getpid(), From: s.version, To: v, Cur: cur, Tmp: tmp,
-		Deadline: s.now().Add(s.wait + handoffGrace).UnixMilli(),
+		Nonce: newNonce(), PID: os.Getpid(), From: s.version, To: st.v, Cur: st.cur, Tmp: st.tmp,
+		Deadline: now.Add(s.wait + handoffGrace).UnixMilli(),
+	}
+	rename := renameFile
+	if deferred {
+		m.Deferred, m.Deadline, rename = true, now.UnixMilli(), quickRenameFile
 	}
 	if err := writeMarker(s.dir, m); err != nil {
 		return nil, err
 	}
-	if err := swapIn(cur, next); err != nil {
+	if err := swapInWith(st.cur, st.next, rename); err != nil {
 		os.Remove(filepath.Join(s.dir, markerName))
-		return nil, fmt.Errorf("cannot replace %s: %w", cur, err)
+		return nil, fmt.Errorf("cannot replace %s: %w", st.cur, err)
 	}
-	ok = true
-	return &Handoff{s: s, cur: cur, marker: m}, nil
+	return m, nil
 }
 
 // Run starts the new copy and waits for its word: it returns once the new
@@ -480,7 +642,8 @@ func (s *SelfInstaller) AtStart(nonce string) StartAction {
 		return StartAction{}
 	}
 	result := readResult(s.dir, m.Nonce)
-	expired := s.now().UnixMilli() > m.Deadline
+	// A deferred marker's deadline is the quit: no old copy waits.
+	expired := m.Deferred || s.now().UnixMilli() > m.Deadline
 	if s.version != m.To {
 		// The old version: once it came back, what the update left goes.
 		if result == resultAbandoned || result == "" && expired {
@@ -502,16 +665,30 @@ func (s *SelfInstaller) AtStart(nonce string) StartAction {
 		return StartAction{Exit: exit}
 	}
 	if expired {
-		// The old copy died before either side decided: a second start
-		// that never came up puts the old version back.
+		// The old copy died before either side decided, or quit without
+		// waiting (deferred): a second start that never came up puts the
+		// old version back. A deferred one only while no other copy runs
+		// (a hung new copy): never two versions on one data folder.
 		m.Attempts++
 		if err := writeMarker(s.dir, m); err != nil {
 			log.Printf("update: %v", err)
 		}
-		if m.Attempts >= 2 && decide(s.dir, m.Nonce, resultAbandoned) {
+		if m.Attempts >= 2 && m.Deferred {
+			exit, back := false, false
+			if s.lock.Alone(func() {
+				if decide(s.dir, m.Nonce, resultAbandoned) {
+					back, exit = true, s.putBack(m, cur)
+				}
+			}) && back {
+				return StartAction{Exit: exit}
+			}
+			if !back {
+				log.Printf("update: v%s never came up, but another copy runs: not putting v%s back", m.To, m.From)
+			}
+		} else if m.Attempts >= 2 && decide(s.dir, m.Nonce, resultAbandoned) {
 			return StartAction{Exit: s.putBack(m, cur)}
 		}
-	} else if nonce != m.Nonce {
+	} else if nonce != m.Nonce && !m.Deferred {
 		log.Printf("update: v%s started without the update's nonce", m.To)
 	}
 	return StartAction{Confirm: func() bool {
@@ -548,17 +725,20 @@ func (s *SelfInstaller) finish(m *updateMarker, cur, gone string) {
 	if err := os.RemoveAll(gone); err != nil {
 		log.Printf("update: cannot remove %s: %v", gone, err)
 	}
-	if m.Tmp != "" && filepath.Dir(m.Tmp) == filepath.Dir(cur) && strings.HasPrefix(filepath.Base(m.Tmp), ".termote-desktop-update-") {
+	if m.Tmp != "" && filepath.Dir(m.Tmp) == filepath.Dir(cur) && strings.HasPrefix(filepath.Base(m.Tmp), stagePrefix) {
 		os.RemoveAll(m.Tmp)
 	}
 	os.Remove(resultPath(s.dir, m.Nonce))
 	os.Remove(filepath.Join(s.dir, markerName))
 }
 
-// removeLeftovers removes the .old and .failed copies of cur no marker
-// names any more.
+// removeLeftovers removes the .old and .failed copies of cur and the
+// stages' temporary directories beside it (a killed process's) that no
+// marker names any more.
 func removeLeftovers(cur string) {
-	for _, p := range []string{cur + ".old", cur + ".failed"} {
+	paths := []string{cur + ".old", cur + ".failed"}
+	stages, _ := filepath.Glob(filepath.Join(filepath.Dir(cur), stagePrefix+"*"))
+	for _, p := range append(paths, stages...) {
 		if _, err := os.Lstat(p); err == nil {
 			if err := os.RemoveAll(p); err != nil {
 				log.Printf("update: cannot remove %s: %v", p, err)

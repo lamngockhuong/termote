@@ -616,7 +616,7 @@ func TestSelfSwapRestoreKeepsCur(t *testing.T) {
 	}
 }
 
-// The server no longer runs the version just before the swap: nothing
+// The server no longer runs the version at the end of the stage: nothing
 // replaced, nothing left.
 func TestSelfSwapBeforeSwap(t *testing.T) {
 	h := newSwapHarness(t)
@@ -625,7 +625,7 @@ func TestSelfSwapBeforeSwap(t *testing.T) {
 		asked = v
 		return errors.New("the server now runs v2.39.0, not v2.40.0")
 	}
-	if _, err := h.inst.Apply(context.Background(), "2.40.0", func(string) {}); err == nil || !strings.Contains(err.Error(), "now runs") {
+	if _, err := h.inst.Stage(context.Background(), "2.40.0", func(string) {}, nil); err == nil || !strings.Contains(err.Error(), "now runs") {
 		t.Fatal(err)
 	}
 	if asked != "2.40.0" || h.read(h.cur) != oldApp {
@@ -847,5 +847,239 @@ func TestSelfSwapNonceHungKilled(t *testing.T) {
 	}
 	if s := h.plat.starts(); len(s) != 2 || s[1] != "" {
 		t.Fatalf("starts %v", s)
+	}
+}
+
+// stage stages 2.40.0 and checks that the app was not touched.
+func (h *swapHarness) stage() *Staged {
+	h.t.Helper()
+	var reports int
+	st, err := h.inst.Stage(context.Background(), "2.40.0", func(string) {}, func(done, total int64) { reports++ })
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	if reports == 0 || st.Version() != "2.40.0" {
+		h.t.Fatalf("%d reports, %s", reports, st.Version())
+	}
+	if h.read(h.cur) != oldApp || h.read(st.next) != newApp {
+		h.t.Fatalf("%q %q", h.read(h.cur), h.read(st.next))
+	}
+	if _, err := readMarker(h.dir); !os.IsNotExist(err) {
+		h.t.Fatal("marker written by the stage")
+	}
+	return st
+}
+
+// stages lists the stages' directories beside the app.
+func (h *swapHarness) stages() []string {
+	left, _ := filepath.Glob(filepath.Join(filepath.Dir(h.cur), stagePrefix+"*"))
+	return left
+}
+
+// The stage holds the update lock only: another copy starts meanwhile, and
+// holds the commit off; Discard removes what it wrote.
+func TestSelfSwapStageCommitDiscard(t *testing.T) {
+	h := newSwapHarness(t)
+	st := h.stage()
+	other, err := OpenInstanceLockWait(h.dir, 0)
+	if err != nil {
+		t.Fatalf("a copy could not start while ready: %v", err)
+	}
+	if _, err := h.inst.Stage(context.Background(), "2.40.0", func(string) {}, nil); !errors.Is(err, ErrOtherCopies) {
+		t.Fatalf("a second stage: %v", err)
+	}
+	if _, err := st.Commit(); !errors.Is(err, ErrOtherCopies) {
+		t.Fatalf("commit with another copy: %v", err)
+	}
+	// The refused commit swapped nothing and kept the stage, the update
+	// lock still held and the running lock shared (another copy starts).
+	if len(h.stages()) != 1 || h.read(h.cur) != oldApp {
+		t.Fatalf("stage %v", h.stages())
+	}
+	if err := h.inst.lock.BeginUpdate(); err == nil {
+		t.Fatal("the update lock was let go")
+	}
+	third, err := OpenInstanceLockWait(h.dir, 0)
+	if err != nil {
+		t.Fatalf("running lock not shared again: %v", err)
+	}
+	third.Close()
+	// Installing on quit while the other runs fails too, and discards.
+	if err := st.CommitOnQuit(); !errors.Is(err, ErrOtherCopies) {
+		t.Fatalf("quit with another copy: %v", err)
+	}
+	other.Close()
+	if len(h.stages()) != 0 || h.read(h.cur) != oldApp {
+		t.Fatalf("left %v", h.stages())
+	}
+	if _, err := st.Commit(); err == nil {
+		t.Fatal("committed a discarded stage")
+	}
+	// Discard: nothing left, the lock free again.
+	st = h.stage()
+	st.Discard()
+	st.Discard()
+	if len(h.stages()) != 0 || h.read(h.cur) != oldApp {
+		t.Fatalf("left %v", h.stages())
+	}
+	if err := h.inst.lock.BeginUpdate(); err != nil {
+		t.Fatalf("lock kept: %v", err)
+	}
+	h.inst.lock.EndUpdate()
+	// Commit swaps as Apply did; Discard after it does nothing.
+	st = h.stage()
+	ho, err := st.Commit()
+	if err != nil || ho == nil {
+		t.Fatal(err)
+	}
+	st.Discard()
+	if h.read(h.cur) != newApp || h.read(h.cur+".old") != oldApp || ho.marker.Deferred {
+		t.Fatalf("%q %+v", h.read(h.cur), ho.marker)
+	}
+	if err := st.CommitOnQuit(); err == nil {
+		t.Fatal("committed twice")
+	}
+}
+
+// Commit and Discard at once: one wins, never half of each.
+func TestSelfSwapCommitDiscardRace(t *testing.T) {
+	for range 10 {
+		h := newSwapHarness(t)
+		st := h.stage()
+		var wg sync.WaitGroup
+		var cerr error
+		wg.Add(2)
+		go func() { defer wg.Done(); _, cerr = st.Commit() }()
+		go func() { defer wg.Done(); st.Discard() }()
+		wg.Wait()
+		_, merr := readMarker(h.dir)
+		if cerr == nil {
+			if h.read(h.cur) != newApp || merr != nil {
+				t.Fatalf("committed: %q %v", h.read(h.cur), merr)
+			}
+		} else if h.read(h.cur) != oldApp || len(h.stages()) != 0 || !os.IsNotExist(merr) {
+			t.Fatalf("discarded: %q %v %v", h.read(h.cur), h.stages(), merr)
+		}
+		h.inst.lock.Close()
+	}
+}
+
+// A cancelled stage leaves nothing and lets the lock go.
+func TestSelfSwapStageCancelled(t *testing.T) {
+	h := newSwapHarness(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	h.inst.BeforeSwap = func(context.Context, string) error { return nil }
+	steps := 0
+	_, err := h.inst.Stage(ctx, "2.40.0", func(string) {
+		if steps++; steps == 3 {
+			cancel() // as the download starts
+		}
+	}, nil)
+	if err == nil {
+		t.Fatal("a cancelled stage went on")
+	}
+	if len(h.stages()) != 0 || h.read(h.cur) != oldApp {
+		t.Fatalf("left %v", h.stages())
+	}
+	if err := h.inst.lock.BeginUpdate(); err != nil {
+		t.Fatalf("lock kept: %v", err)
+	}
+	h.inst.lock.EndUpdate()
+}
+
+// Installed on quit: nothing starts; the next launch runs the new version,
+// confirms it, and the one after removes the old copy.
+func TestSelfSwapCommitOnQuit(t *testing.T) {
+	h := newSwapHarness(t)
+	st := h.stage()
+	if err := st.CommitOnQuit(); err != nil {
+		t.Fatal(err)
+	}
+	m, err := readMarker(h.dir)
+	if err != nil || !m.Deferred || m.Deadline != h.clock.now().UnixMilli() || len(h.plat.starts()) != 0 {
+		t.Fatalf("%+v %v %v", m, err, h.plat.starts())
+	}
+	if h.read(h.cur) != newApp || h.read(h.cur+".old") != oldApp {
+		t.Fatal("not swapped")
+	}
+	h.inst.lock.Close() // the app ended
+	first := h.installer("2.40.0")
+	a := first.AtStart("")
+	if a.Exit || a.Confirm == nil || !a.Confirm() || readResult(h.dir, m.Nonce) != resultOK {
+		t.Fatalf("%+v", a)
+	}
+	if h.read(h.cur+".old") != oldApp {
+		t.Fatal(".old removed at the first start")
+	}
+	first.lock.Close()
+	h.installer("2.40.0").AtStart("")
+	if _, err := os.Stat(h.cur + ".old"); !os.IsNotExist(err) {
+		t.Fatal(".old left after the second start")
+	}
+	if _, err := readMarker(h.dir); !os.IsNotExist(err) {
+		t.Fatal("marker left")
+	}
+}
+
+// A new version installed on quit that never confirms: the second start
+// puts the old one back, only while no other copy runs.
+func TestSelfSwapDeferredRollback(t *testing.T) {
+	h := newSwapHarness(t)
+	if err := h.stage().CommitOnQuit(); err != nil {
+		t.Fatal(err)
+	}
+	h.inst.lock.Close()
+	hung := h.installer("2.40.0") // first start: hangs, never confirms
+	if a := hung.AtStart(""); a.Exit || a.Confirm == nil {
+		t.Fatalf("%+v", a)
+	}
+	// Second start while the hung one still runs: no put back.
+	second := h.installer("2.40.0")
+	if a := second.AtStart(""); a.Exit || h.read(h.cur) != newApp {
+		t.Fatalf("put back while another copy runs: %+v", a)
+	}
+	second.lock.Close()
+	hung.lock.Close()
+	third := h.installer("2.40.0")
+	defer third.lock.Close()
+	m, _ := readMarker(h.dir)
+	if a := third.AtStart(""); !a.Exit || h.read(h.cur) != oldApp || readResult(h.dir, m.Nonce) != resultAbandoned {
+		t.Fatalf("not put back: %+v %q", a, h.read(h.cur))
+	}
+	if s := h.plat.starts(); len(s) != 1 || s[0] != "" {
+		t.Fatalf("starts %v", s)
+	}
+}
+
+// The old version meets a deferred marker (killed between the marker and
+// the swap): it cleans the marker and the stage up.
+func TestSelfSwapDeferredOldCleans(t *testing.T) {
+	h := newSwapHarness(t)
+	st := h.stage()
+	writeMarker(h.dir, &updateMarker{
+		Nonce: newNonce(), From: "2.39.0", To: "2.40.0", Cur: h.cur, Tmp: st.tmp,
+		Deadline: h.clock.now().UnixMilli(), Deferred: true,
+	})
+	h.inst.lock.Close()
+	old := h.installer("2.39.0")
+	defer old.lock.Close()
+	if a := old.AtStart(""); a.Exit || a.Confirm != nil {
+		t.Fatalf("%+v", a)
+	}
+	if _, err := readMarker(h.dir); !os.IsNotExist(err) || len(h.stages()) != 0 || h.read(h.cur) != oldApp {
+		t.Fatalf("%v %v", err, h.stages())
+	}
+}
+
+// A stage a killed process left goes at the next start, once alone.
+func TestSelfSwapStrayStage(t *testing.T) {
+	h := newSwapHarness(t)
+	h.stage() // never committed nor discarded: the process died
+	h.inst.lock.Close()
+	next := h.installer("2.39.0")
+	defer next.lock.Close()
+	next.AtStart("")
+	if len(h.stages()) != 0 {
+		t.Fatalf("left %v", h.stages())
 	}
 }

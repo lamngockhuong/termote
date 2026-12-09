@@ -1551,6 +1551,23 @@ these need a person and the real systems.
 - [ ] An installed server older than the newest release: the dialog offers "Update server and app" and "App only";
       "App only" moves the app past the server, Settings > Updates then says the app is newer than Termote
 - [ ] A server run from a checkout: no dialog offers to update the server (`termote update` refuses it)
+- [ ] Settings > Updates > Update Termote in the app: no tab opens, Settings closes, the sidebar's bar shows
+      "Updating the server", then "Downloading v…" with a percentage that grows, then "v… is ready" with Restart;
+      Restart opens the new version; the terminals keep working the whole time
+- [ ] The same in a narrow window and in a focus window: the bar is an icon in the header that opens it
+- [ ] ✕ while it downloads: "Cancelling…", then the bar goes, no `.termote-desktop-update-*` folder is left
+      beside the app; Update Termote again starts over
+- [ ] Ready, then quit the app instead of Restart: the next launch opens the new version, and `<it>.old` is gone
+      at the launch after that
+- [ ] Ready, ✕ (hide), then Update Termote again: the ready bar comes back and nothing downloads again
+- [ ] Ready, then a second window of the app from another launch: Restart does not go on, the bar stays ready and
+      says to close the other copy first; close it, then Restart: the new version opens, nothing downloaded again
+- [ ] Ready, Restart refused by another copy, then quit both: the next launch opens the new version
+- [ ] An update to a release that changes the API: after the server restarts the window shows `/desktop/update`
+      (never the app-old page) with the progress and Restart
+- [ ] Windows: ready, then sign out of Windows: the next launch runs the old version, with no marker left
+- [ ] A failed server update: the bar says the update did not finish, Details opens `/desktop/update` with the
+      output
 
 ---
 
