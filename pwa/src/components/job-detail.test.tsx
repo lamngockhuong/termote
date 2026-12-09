@@ -645,6 +645,23 @@ describe('JobDetail', () => {
       ])
         expect(screen.getByText(words)).toBeVisible()
     })
+
+    it('names the priority and the jobs waited on in words, not as recorded', () => {
+      render(
+        <JobDetail
+          job={job({
+            events: [
+              { at: ago(2), kind: 'priority', text: 'normal' },
+              { at: ago(1), kind: 'after', text: '+b -gone' },
+            ],
+          })}
+          jobs={[job({ id: 'b', title: 'Release' })]}
+          now={NOW}
+        />,
+      )
+      expect(screen.getByText(': Normal')).toBeVisible()
+      expect(screen.getByText(': +Release, -gone')).toBeVisible()
+    })
   })
 })
 

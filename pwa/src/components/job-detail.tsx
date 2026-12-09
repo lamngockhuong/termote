@@ -49,6 +49,12 @@ import { SetupRunChip, type SetupRunKind } from './worktree-setup-status'
 
 // A history line's words, by its kind; one this version does not know is
 // told by its kind alone
+const PRIORITY_WORDS: Record<string, MessageKey> = {
+  high: 'jobs.edit.priority.high',
+  normal: 'jobs.edit.priority.normal',
+  low: 'jobs.edit.priority.low',
+}
+
 const EVENT_WORDS: Record<string, MessageKey> = {
   created: 'jobs.event.created',
   started: 'jobs.event.started',
@@ -217,6 +223,23 @@ export function JobDetail({
       )}
     </li>
   )
+  // An event's detail in words: a state or priority as the UI names it,
+  // the jobs it waits on by title (+ added, - removed), else as recorded
+  const eventText = (kind: string, text: string) => {
+    if (kind === 'state' && Object.hasOwn(JOB_STATE_WORDS, text))
+      return t(JOB_STATE_WORDS[text as JobState])
+    if (kind === 'priority' && Object.hasOwn(PRIORITY_WORDS, text))
+      return t(PRIORITY_WORDS[text])
+    if (kind === 'after')
+      return text
+        .split(' ')
+        .map((w) => {
+          const title = jobs.find((j) => j.id === w.slice(1))?.title
+          return title ? `${w[0]}${visibleUnsafe(title)}` : visibleUnsafe(w)
+        })
+        .join(', ')
+    return visibleUnsafe(text)
+  }
   const ago = (at: string) => {
     const ms = Date.parse(at)
     return Number.isFinite(ms) ? formatAgo(Math.max(0, now - ms), t) : ''
@@ -437,7 +460,7 @@ export function JobDetail({
       )}
       {job.note && (
         <Section label={t('jobs.card.note')}>
-          <p className="m-0 whitespace-pre-wrap break-words rounded-control bg-surface-raised px-3 py-2.5 leading-normal ui-terminal:bg-bg">
+          <p className="m-0 max-h-48 overflow-y-auto whitespace-pre-wrap break-words rounded-control bg-surface-raised px-3 py-2.5 leading-normal ui-terminal:bg-bg">
             {visibleUnsafe(job.note, true)}
           </p>
         </Section>
@@ -551,10 +574,7 @@ export function JobDetail({
                   {e.text && (
                     <span className="text-fg-muted">
                       {': '}
-                      {e.kind === 'state' &&
-                      Object.hasOwn(JOB_STATE_WORDS, e.text)
-                        ? t(JOB_STATE_WORDS[e.text as JobState])
-                        : visibleUnsafe(e.text)}
+                      {eventText(e.kind, e.text)}
                     </span>
                   )}
                 </span>
