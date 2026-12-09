@@ -6,6 +6,7 @@ import {
   type FileDraft,
   followInFiles,
   followPathInFiles,
+  followPathInPlaces,
   hydrateDrafts,
   isDraftDirty,
   resetFilesStores,
@@ -231,6 +232,21 @@ describe('Places in the files store', () => {
     })
     expect(h.result.current.place).toBeUndefined()
     expect(h.result.current.root).toBe(PANE)
+  })
+})
+
+describe('a file dropped on the Chat composer', () => {
+  it('opens in the Place it is under, and is outside any other', async () => {
+    mockPlaces.mockResolvedValue([{ id: 'n1', name: 'notes', path: NOTES }])
+    const places = renderHook(() => usePlaces(true))
+    await waitFor(() => expect(places.result.current).toHaveLength(1))
+    const h = await loaded()
+    await act(async () => {
+      expect(await followPathInPlaces('%1', `${NOTES}/a.md`)).toBe('opened')
+    })
+    expect(h.result.current.place).toBe('n1')
+    expect(h.result.current.active).toMatchObject({ root: NOTES, path: 'a.md' })
+    expect(await followPathInPlaces('%1', '/srv/other/a.md')).toBe('outside')
   })
 })
 

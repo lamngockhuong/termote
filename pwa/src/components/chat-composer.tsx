@@ -1218,8 +1218,8 @@ export function ChatComposer({
         onConfirm={() => {
           setConfirming(null)
           // Only open while a message waits
-          if (confirming)
-            submit(confirming.message, true, [], [], false, confirming.files)
+          const c = confirming as NonNullable<typeof confirming>
+          submit(c.message, true, [], [], false, c.files)
         }}
       >
         {translate('chat.composer.exitBody')}

@@ -1,5 +1,6 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
+import { remapPanes } from '../utils/pane-remap'
 import {
   addChatFiles,
   clearChatFiles,
@@ -30,6 +31,31 @@ describe('chat files', () => {
     expect(result.current).toEqual([])
     act(() => restoreChatFiles('%1', kept))
     expect(result.current).toEqual(kept)
+  })
+
+  it('puts files back after the ones there now, each path once', () => {
+    const { result } = renderHook(() => useChatFiles('%1'))
+    act(() => {
+      addChatFiles('%1', ['/a.pdf'])
+      restoreChatFiles('%1', [
+        { key: 90, path: '/a.pdf' },
+        { key: 91, path: '/b.pdf' },
+      ])
+      restoreChatFiles('%1', [])
+    })
+    expect(result.current.map((f) => f.path)).toEqual(['/a.pdf', '/b.pdf'])
+  })
+
+  it('follow their pane when its id shifts', () => {
+    act(() => {
+      addChatFiles('%1', ['/a.pdf'])
+    })
+    const moved = renderHook(() => useChatFiles('%2'))
+    act(() => {
+      remapPanes({ moved: new Map([['%1', '%2']]), stale: new Set(['%1']) })
+    })
+    expect(moved.result.current.map((f) => f.path)).toEqual(['/a.pdf'])
+    expect(renderHook(() => useChatFiles('%1')).result.current).toEqual([])
   })
 
   it('says how many did not fit', () => {

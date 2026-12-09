@@ -118,7 +118,10 @@ export function fileTypeLabel(path: string): string {
   return dot > 0 ? name.slice(dot + 1).toUpperCase() : ''
 }
 
-// Whether a drag carries files (not text or a link)
-export function dragHasFiles(e: { dataTransfer: DataTransfer | null }) {
+// Whether a drag carries files (not text or a link); its dataTransfer is
+// then there
+export function dragHasFiles<E extends { dataTransfer: DataTransfer | null }>(
+  e: E,
+): e is E & { dataTransfer: DataTransfer } {
   return !!e.dataTransfer && [...e.dataTransfer.types].includes('Files')
 }

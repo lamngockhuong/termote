@@ -9,7 +9,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ViewProps } from '../app-views'
 import { resetChatAttachments } from '../hooks/use-chat-attachments'
-import { resetChatFiles } from '../hooks/use-chat-files'
+import { MAX_CHAT_FILES, resetChatFiles } from '../hooks/use-chat-files'
 import {
   type AgentCommand,
   type AgentPrompt,
@@ -17,6 +17,7 @@ import {
   type TranscriptEntry,
 } from '../hooks/use-mux-api'
 import type { FirstMessage } from '../hooks/use-start-agent'
+import { setCurrentMachineForTest } from '../utils/api-base'
 import { requestDraftInsert } from '../utils/chat-draft'
 import { resetOutgoing, useOutgoing } from '../utils/chat-outgoing'
 import {
@@ -2869,6 +2870,98 @@ describe('ChatComposer dropped files', () => {
       screen.getAllByText(/A browser can only drop images/).length,
     ).toBeGreaterThan(0)
     expect(chips()).toEqual([])
+  })
+
+  it('refuses a drop for another machine, a path with a control character, and past the limit', async () => {
+    vi.stubEnv('MODE', 'desktop')
+    render(<ChatComposer {...props()} />)
+    setCurrentMachineForTest('0123456789abcdef')
+    try {
+      await desktopDrop(['/a.pdf'])
+    } finally {
+      setCurrentMachineForTest('')
+    }
+    expect(
+      screen.getAllByText(/The machine open here cannot see files/).length,
+    ).toBeGreaterThan(0)
+    await desktopDrop(['/ok.pdf', '/bad\u0007.pdf'])
+    expect(chips()).toEqual([])
+    expect(
+      screen.getAllByText("Termote's panes cannot reach this file", {
+        exact: false,
+      }).length,
+    ).toBeGreaterThan(0)
+    await desktopDrop(
+      Array.from({ length: MAX_CHAT_FILES + 1 }, (_, i) => `/f${i}.txt`),
+    )
+    expect(chips()).toHaveLength(MAX_CHAT_FILES)
+    expect(
+      screen.getAllByText(`At most ${MAX_CHAT_FILES} files per message.`)
+        .length,
+    ).toBeGreaterThan(0)
+    // A chip's ✕ takes its file off
+    fireEvent.click(screen.getByRole('button', { name: 'Remove f0.txt' }))
+    expect(chips()).toHaveLength(MAX_CHAT_FILES - 1)
+  })
+
+  it('a browser without uploads refuses dropped images; dragged files light the box', async () => {
+    render(<ChatComposer {...props()} />)
+    const card = document.querySelector('[data-file-drop-target="chat"]')
+    expect(card).not.toBeNull()
+    fireEvent.dragEnter(card as Element, {
+      dataTransfer: { types: ['Files'], files: [] },
+    })
+    expect(card).toHaveClass('file-drop-target-active')
+    await browserDrop([png()])
+    expect(mockUpload).not.toHaveBeenCalled()
+    expect(
+      screen.getAllByText('This server cannot take image uploads').length,
+    ).toBeGreaterThan(0)
+    expect(screen.queryByText(/A browser can only drop images/)).toBeNull()
+  })
+
+  it('a chip opens its file in a Place, or says why it cannot', async () => {
+    vi.stubEnv('MODE', 'desktop')
+    const caps = {
+      clientSideSelect: false,
+      copyMode: true,
+      agentChat: true,
+      files: true,
+    }
+    render(<ChatComposer {...props({ mux: { backend: 'tmux', caps } })} />)
+    await desktopDrop(['/notes/a.md'])
+    const open = async () => {
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: /^a\.md/ }))
+      })
+    }
+    files.follow.mockResolvedValueOnce('outside')
+    files.places.mockResolvedValueOnce('opened')
+    await open()
+    expect(files.places).toHaveBeenCalledWith('%3', '/notes/a.md')
+    expect(showView).toHaveBeenCalledWith('files')
+    showView.mockClear()
+    files.follow.mockResolvedValueOnce('missing')
+    await open()
+    expect(screen.getAllByText('Not found').length).toBeGreaterThan(0)
+    // A result with nothing to say says nothing
+    files.follow.mockResolvedValueOnce('stale')
+    await open()
+    // Opened read only once the transcript names it
+    files.follow.mockResolvedValueOnce('outside')
+    files.places.mockResolvedValueOnce('outside')
+    files.outside.mockResolvedValueOnce(null)
+    await open()
+    expect(showView).toHaveBeenCalledWith('files')
+    showView.mockClear()
+    files.follow.mockResolvedValueOnce('outside')
+    files.places.mockResolvedValueOnce('outside')
+    files.outside.mockResolvedValueOnce('files.follow.failed')
+    await open()
+    expect(showView).not.toHaveBeenCalled()
+    expect(
+      screen.getAllByText("This link can't be opened").length,
+    ).toBeGreaterThan(0)
   })
 
   it('a chip opens its file in Files, or names the folder to add', async () => {

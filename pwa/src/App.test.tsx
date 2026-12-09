@@ -4318,6 +4318,41 @@ describe('App', () => {
         expect(paste).not.toHaveBeenCalled()
       })
 
+      it('types nothing for another machine or a path its panes cannot reach', async () => {
+        vi.stubEnv('MODE', 'desktop')
+        const paste = vi.fn(() => true)
+        terminalHandle = { paste }
+        render(<App />)
+        await screen.findByTestId('terminal-view')
+        setCurrentMachineForTest('0123456789abcdef')
+        try {
+          await desktopDrop(['/home/u/a.pdf'])
+        } finally {
+          setCurrentMachineForTest('')
+        }
+        await screen.findByText(/The machine open here cannot see files/)
+        await desktopDrop(['/home/u/ok.pdf', '/home/u/bad\u0007.pdf'])
+        await screen.findByText(/Termote's panes cannot reach this file/)
+        expect(paste).not.toHaveBeenCalled()
+      })
+
+      it('a browser without uploads refuses dropped images; dragged files light the pane', async () => {
+        render(<App />)
+        await screen.findByTestId('terminal-view')
+        fireEvent.dragEnter(dropZone(), {
+          dataTransfer: { types: ['Files'], files: [] },
+        })
+        expect(dropZone()).toHaveClass('file-drop-target-active')
+        await act(async () => {
+          fireEvent.drop(dropZone(), {
+            dataTransfer: { types: ['Files'], files: [image] },
+          })
+        })
+        await screen.findByText('This server cannot take image uploads')
+        expect(mockAttachImageToTerminal).not.toHaveBeenCalled()
+        expect(screen.queryByText(/A browser can only drop images/)).toBeNull()
+      })
+
       it('a browser uploads dropped images and refuses other files', async () => {
         withUploads()
         mockAttachImageToTerminal.mockResolvedValue({ status: 'inserted' })

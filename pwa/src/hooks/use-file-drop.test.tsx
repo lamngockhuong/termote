@@ -1,0 +1,106 @@
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { useFileDrop } from './use-file-drop'
+
+function Zone({
+  enabled,
+  onPaths = () => {},
+  onFiles = () => {},
+}: {
+  enabled: boolean
+  onPaths?: (paths: string[]) => void
+  onFiles?: (files: File[]) => void
+}) {
+  const drop = useFileDrop('chat', { enabled, onPaths, onFiles })
+  return (
+    <div data-testid="zone" data-over={drop.over} {...drop.props}>
+      <span data-testid="child" />
+    </div>
+  )
+}
+
+const files = (list: File[] = []) => ({
+  dataTransfer: { types: ['Files'], files: list, dropEffect: 'move' },
+})
+const text = { dataTransfer: { types: ['text/plain'], files: [] } }
+const zone = () => screen.getByTestId('zone')
+const over = () => zone().getAttribute('data-over')
+
+afterEach(() => {
+  vi.unstubAllEnvs()
+})
+
+describe('useFileDrop', () => {
+  it('highlights while files are over it, until the last child is left', () => {
+    render(<Zone enabled />)
+    fireEvent.dragEnter(zone(), text)
+    expect(over()).toBe('false')
+    fireEvent.dragEnter(zone(), files())
+    fireEvent.dragEnter(screen.getByTestId('child'), files())
+    expect(over()).toBe('true')
+    fireEvent.dragLeave(zone(), text)
+    fireEvent.dragLeave(screen.getByTestId('child'), files())
+    expect(over()).toBe('true')
+    fireEvent.dragLeave(zone(), files())
+    expect(over()).toBe('false')
+    // More leaves than enters never go below none
+    fireEvent.dragLeave(zone(), files())
+    fireEvent.dragEnter(zone(), files())
+    expect(over()).toBe('true')
+  })
+
+  it('offers a copy when on, nothing when off', () => {
+    const { rerender } = render(<Zone enabled />)
+    const on = files()
+    fireEvent.dragOver(zone(), on)
+    expect(on.dataTransfer.dropEffect).toBe('copy')
+    rerender(<Zone enabled={false} />)
+    const off = files()
+    fireEvent.dragOver(zone(), off)
+    expect(off.dataTransfer.dropEffect).toBe('none')
+    const plain = { dataTransfer: { ...text.dataTransfer, dropEffect: 'move' } }
+    fireEvent.dragOver(zone(), plain)
+    expect(plain.dataTransfer.dropEffect).toBe('move')
+  })
+
+  it('off: no mark, no highlight, and a drop does nothing', () => {
+    const onFiles = vi.fn()
+    render(<Zone enabled={false} onFiles={onFiles} />)
+    expect(zone()).not.toHaveAttribute('data-file-drop-target')
+    fireEvent.dragEnter(zone(), files())
+    expect(over()).toBe('false')
+    fireEvent.drop(zone(), files([new File(['x'], 'a.png')]))
+    expect(onFiles).not.toHaveBeenCalled()
+  })
+
+  it("a browser's drop hands over its files, none for text", () => {
+    const onFiles = vi.fn()
+    render(<Zone enabled onFiles={onFiles} />)
+    expect(zone()).toHaveAttribute('data-file-drop-target', 'chat')
+    const png = new File(['x'], 'a.png', { type: 'image/png' })
+    fireEvent.dragEnter(zone(), files())
+    fireEvent.drop(zone(), files([png]))
+    expect(over()).toBe('false')
+    expect(onFiles).toHaveBeenCalledWith([png])
+    fireEvent.drop(zone(), text)
+    fireEvent.drop(zone(), files())
+    expect(onFiles).toHaveBeenCalledTimes(1)
+  })
+
+  it('the desktop app takes the paths it hands over, never the DOM files', async () => {
+    vi.stubEnv('MODE', 'desktop')
+    const onFiles = vi.fn()
+    const onPaths = vi.fn()
+    render(<Zone enabled onFiles={onFiles} onPaths={onPaths} />)
+    fireEvent.drop(zone(), files([new File(['x'], 'a.png')]))
+    expect(onFiles).not.toHaveBeenCalled()
+    await act(async () => {
+      window.dispatchEvent(
+        new CustomEvent('termote-file-drop', {
+          detail: { paths: ['/a.pdf'], target: 'chat' },
+        }),
+      )
+    })
+    expect(onPaths).toHaveBeenCalledWith(['/a.pdf'])
+  })
+})

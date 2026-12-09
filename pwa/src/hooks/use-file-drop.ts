@@ -49,8 +49,7 @@ export function useFileDrop(target: FileDropTarget, h: FileDropHandlers) {
     onDragOver: (e: DragEvent) => {
       if (!dragHasFiles(e)) return
       e.preventDefault()
-      if (e.dataTransfer)
-        e.dataTransfer.dropEffect = latest.current.enabled ? 'copy' : 'none'
+      e.dataTransfer.dropEffect = latest.current.enabled ? 'copy' : 'none'
     },
     onDragLeave: (e: DragEvent) => {
       if (!dragHasFiles(e)) return
@@ -64,7 +63,7 @@ export function useFileDrop(target: FileDropTarget, h: FileDropHandlers) {
       setOver(false)
       // The desktop app hands over the paths instead (onDesktopFileDrop)
       if (isDesktop() || !latest.current.enabled) return
-      const files = [...(e.dataTransfer?.files ?? [])]
+      const files = [...e.dataTransfer.files]
       if (files.length) latest.current.onFiles(files)
     },
   }
