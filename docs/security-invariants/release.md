@@ -234,8 +234,10 @@ Part of the [security invariants](README.md): Homebrew, release integrity, the w
   `server/release_tags.go`): `termote update --check [--json]` reads the releases list only (no
   download, no change on disk, no lock) and applies `update`'s unpinned rules (`unpinnedRefusal`: never
   older than the install unless it is a pre-release, never from a signed release to an unsigned one); its
-  JSON names a reason (`rate_limited`, `unreachable`, `no_release`, `older_than_current`, `unsigned`),
-  never GitHub's text, and exits 0 once printed. It runs on a checkout and a Homebrew install too and
+  JSON names a reason (`rate_limited`, `unreachable`, `no_release`, `older_than_current`, `unsigned`,
+  `service_elsewhere`), never GitHub's text, and exits 0 once printed. When the registered service runs another
+  binary than this install's `current` one (`foreignServiceExe`, the refusal of `update` below) it names no command
+  and no update, whatever the release list says. It runs on a checkout and a Homebrew install too and
   reports them. `update` takes `<dataDir>/update.lock` (exclusive, 0600, never through a symlink,
   `lockStateFile`) after its refusals and before it asks GitHub, held until it exits, so a second `update`
   refuses with "an update is already running" instead of switching `current` under the first one's

@@ -520,12 +520,13 @@ func (d *desktop) startUpdate(ctx context.Context, _ core.UpdateRequest) (core.U
 	d.mu.Unlock()
 	info, kept := d.releases.Kept(t)
 	homebrew := info.Install == "homebrew"
+	install := core.ServerInstall(info, from)
 	behind := !kept || info.TooOld || info.Failed || info.UpdateAvailable
 	latest := keptLatest(info, kept)
-	opts := core.SelfUpdatePlan(appVersion, from, info.Install, behind, latest)
+	opts := core.SelfUpdatePlan(appVersion, from, install, behind, latest)
 	canSelf, _ := d.installer.Supported()
 	if old || !canSelf || !opts.Any() {
-		if !core.ServerUpdates(info.Install) {
+		if !core.ServerUpdates(install) {
 			return core.UpdateAnswer{}, true
 		}
 		return d.startServerUpdate(ctx, t, from, homebrew, old)
@@ -623,7 +624,7 @@ func (d *desktop) startAppUpdate(ctx context.Context) bool {
 	t := b.Target
 	info, kept := d.releases.Kept(t)
 	latest := keptLatest(info, kept)
-	opts := core.SelfUpdatePlan(appVersion, v, info.Install, false, latest)
+	opts := core.SelfUpdatePlan(appVersion, v, core.ServerInstall(info, v), false, latest)
 	if ok, _ := d.installer.Supported(); !ok || !opts.AppOnly {
 		return false
 	}
@@ -693,7 +694,7 @@ func (d *desktop) appInfo() core.AppUpdateInfo {
 	d.mu.Unlock()
 	info, kept := d.releases.Kept(b.Target)
 	behind := !kept || info.TooOld || info.Failed || info.UpdateAvailable
-	opts := core.SelfUpdatePlan(appVersion, from, info.Install, behind, keptLatest(info, kept))
+	opts := core.SelfUpdatePlan(appVersion, from, core.ServerInstall(info, from), behind, keptLatest(info, kept))
 	a.UpdateTo, a.AheadOfServer = opts.AppTo, opts.AppAhead
 	return a
 }

@@ -261,3 +261,32 @@ func TestSameFileIgnoresCaseOnWindows(t *testing.T) {
 		t.Fatalf("sameFile(%q, %q) = %v on %s", a, b, got, runtime.GOOS)
 	}
 }
+
+// The check of an install whose service runs another binary names no
+// command and no update, as update itself refuses: the desktop app, which
+// runs this install's CLI for the server it reaches, then updates only
+// itself. The service of this install keeps the command.
+func TestUpdateCheckWithAServiceRunningAnotherBinary(t *testing.T) {
+	tc, _, svc := setupUpdate(t)
+	tc.testSupervisors = []supervisor{&registeredService{fakeService: svc, exe: "/src/termote/server/termote-dev"}}
+	want := updateCheck{Current: "1.0.0", Latest: "1.0.1", Install: "release", Reason: "service_elsewhere"}
+	if got := readCheck(t, tc); got != want {
+		t.Fatalf("got %+v, want %+v", got, want)
+	}
+	tc.stdout.Reset()
+	if code := tc.main([]string{"update", "--check"}); code != 0 ||
+		tc.stdout.String() != "The service runs another Termote than this install (v1.0.0), so termote update does not update it; the newest release is v1.0.1.\n" {
+		t.Fatalf("text: %d %q", code, tc.stdout.String())
+	}
+
+	tc.apiBase = "http://127.0.0.1:1"
+	if got := readCheck(t, tc); got.Reason != "unreachable" || got.Command != "" {
+		t.Errorf("unreachable: %+v", got)
+	}
+
+	tc, _, svc = setupUpdate(t)
+	tc.testSupervisors = []supervisor{&registeredService{fakeService: svc, exe: tc.currentExe()}}
+	if got := readCheck(t, tc); got.Command != updateCommandRelease || !got.UpdateAvailable || got.Reason != "" {
+		t.Errorf("this install's service: %+v", got)
+	}
+}

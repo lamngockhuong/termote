@@ -71,6 +71,41 @@ func TestSelfUpdatePlan(t *testing.T) {
 	}
 }
 
+// The check describes the server the app reaches only when it reports that
+// server's version and, for a kind that updates itself, its command: the
+// case of a release install whose service a checkout registered, whose
+// update would refuse.
+func TestServerInstall(t *testing.T) {
+	release := ReleaseInfo{Current: "2.45.0", Latest: "2.46.0", Install: "release", UpdateAvailable: true, Command: "termote update"}
+	brew := ReleaseInfo{Current: "2.45.0", Install: "homebrew", Command: "brew upgrade termote && termote restart"}
+	noCommand := release
+	noCommand.Command = ""
+	for _, c := range []struct {
+		name   string
+		info   ReleaseInfo
+		server string
+		want   string
+	}{
+		{"same Termote", release, "2.45.0", "release"},
+		{"homebrew", brew, "2.45.0", "homebrew"},
+		{"another version", release, "2.46.0", "unknown"},
+		{"brew, another version", brew, "2.46.0", "unknown"},
+		{"service elsewhere", noCommand, "2.45.0", "unknown"},
+		{"server version unknown", release, "", "release"},
+		{"checkout", ReleaseInfo{Current: "2.46.0", Install: "checkout"}, "2.45.0", "checkout"},
+		{"container", ReleaseInfo{Current: "2.46.0", Install: "container"}, "2.45.0", "container"},
+		{"no check", ReleaseInfo{}, "2.45.0", ""},
+	} {
+		if got := ServerInstall(c.info, c.server); got != c.want {
+			t.Errorf("%s: ServerInstall = %q, want %q", c.name, got, c.want)
+		}
+	}
+	// What the app offers then: itself alone, never the server's update.
+	if got := SelfUpdatePlan("2.45.0", "2.46.0", ServerInstall(release, "2.46.0"), true, "2.46.0"); got.Both || !got.AppOnly || got.AppTo != "2.46.0" {
+		t.Errorf("plan: %+v", got)
+	}
+}
+
 func TestSelfUpdateAppOnlyToLatest(t *testing.T) {
 	// The app alone goes to latest, past its server, and replaces itself
 	// without following the server.
