@@ -1,8 +1,6 @@
 import { Expand, Maximize2, Minimize2, Shrink } from 'lucide-react'
 import {
   createContext,
-  type KeyboardEvent,
-  type PointerEvent,
   type ReactNode,
   useContext,
   useEffect,
@@ -19,6 +17,7 @@ import {
   SIDE_PANEL_STEP,
 } from '../utils/side-panel-width'
 import { IconButton } from './ui/button'
+import { ResizeHandle } from './ui/resize-handle'
 
 interface PanelState {
   maximized: boolean
@@ -83,58 +82,8 @@ export function SidePanel({
 
   // While dragging, only this follows the pointer; it is saved on release.
   const [dragWidth, setDragWidth] = useState<number | null>(null)
-  const drag = useRef<{ x: number; width: number; last: number } | null>(null)
   const shown = clampPanelWidth(dragWidth ?? width, rowWidth)
   const max = maxPanelWidth(rowWidth)
-
-  // A drag cut short by an unmount must not leave the terminal held.
-  const resizingRef = useRef(onResizingChange)
-  resizingRef.current = onResizingChange
-  useEffect(
-    () => () => {
-      if (drag.current) resizingRef.current(false)
-    },
-    [],
-  )
-
-  const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0) return
-    // No text selection while dragging
-    e.preventDefault()
-    e.currentTarget.setPointerCapture?.(e.pointerId)
-    drag.current = { x: e.clientX, width: shown, last: shown }
-    setDragWidth(shown)
-    onResizingChange(true)
-  }
-  const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
-    const d = drag.current
-    if (!d) return
-    // The handle is on the left edge: moving left widens the panel.
-    d.last = clampPanelWidth(d.width + d.x - e.clientX, rowWidth)
-    setDragWidth(d.last)
-  }
-  const endDrag = () => {
-    const d = drag.current
-    if (!d) return
-    drag.current = null
-    if (d.last !== d.width) onWidthChange(d.last)
-    setDragWidth(null)
-    onResizingChange(false)
-  }
-
-  // Arrow keys step, Home/End go to the limits. Each step is saved at once:
-  // the terminal waits for the size to settle before it is fitted again.
-  const onHandleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    let next: number
-    if (e.key === 'ArrowLeft') next = shown + SIDE_PANEL_STEP
-    else if (e.key === 'ArrowRight') next = shown - SIDE_PANEL_STEP
-    else if (e.key === 'Home') next = SIDE_PANEL_MIN
-    else if (e.key === 'End' && Number.isFinite(max)) next = max
-    else return
-    e.preventDefault()
-    const clamped = clampPanelWidth(next, rowWidth)
-    if (clamped !== shown) onWidthChange(clamped)
-  }
 
   // Escape restores a maximized panel, wherever the focus is (a click on the
   // panel's background leaves it on the body), unless something used the key
@@ -171,26 +120,20 @@ export function SidePanel({
       }`}
     >
       {!maximized && (
-        // biome-ignore lint/a11y/useSemanticElements: an <hr> cannot be focused or dragged
-        <div
-          role="separator"
-          aria-orientation="vertical"
-          aria-label={t('shell.panel.resize', { name: label })}
-          aria-valuenow={shown}
-          aria-valuemin={SIDE_PANEL_MIN}
-          aria-valuemax={Number.isFinite(max) ? max : undefined}
-          tabIndex={0}
-          title={t('shell.panel.resizeHint')}
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={endDrag}
-          onPointerCancel={endDrag}
-          onLostPointerCapture={endDrag}
-          onDoubleClick={() => onWidthChange(SIDE_PANEL_DEFAULT)}
-          onKeyDown={onHandleKeyDown}
-          className={`absolute inset-y-0 -left-1 z-20 w-2 cursor-col-resize touch-none outline-none before:absolute before:inset-y-0 before:left-1/2 before:w-0.5 before:-translate-x-1/2 hover:before:bg-accent focus-visible:before:bg-accent ${
-            dragWidth !== null ? 'before:bg-accent' : ''
-          }`}
+        <ResizeHandle
+          edge="left"
+          label={t('shell.panel.resize', { name: label })}
+          value={shown}
+          min={SIDE_PANEL_MIN}
+          max={max}
+          step={SIDE_PANEL_STEP}
+          clamp={(w) => clampPanelWidth(w, rowWidth)}
+          onPreview={setDragWidth}
+          onCommit={onWidthChange}
+          onReset={() => onWidthChange(SIDE_PANEL_DEFAULT)}
+          // The terminal next to the panel keeps its size until the drag
+          // ends, also when an unmount cuts it short.
+          onDraggingChange={onResizingChange}
         />
       )}
       <SidePanelContext.Provider value={state}>

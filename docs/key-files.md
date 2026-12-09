@@ -72,6 +72,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `pwa/src/utils/focus-mode.ts`                     | Focus window (`solo=1`): read once, keeps nothing on device    |
 | `pwa/src/utils/open-window.ts`                    | Open in new window: `window.open`, Shift for a popup           |
 | `pwa/src/components/ui/`                          | Shared UI primitives (Button, Sheet, Menu, Switch, ...)        |
+| `pwa/src/components/ui/resize-handle.tsx`         | Drag/arrow-key handle that resizes the side panel, files list  |
 | `pwa/src/app-views.ts`                            | Views of a pane (terminal, chat, files, changes)               |
 | `pwa/src/utils/lazy-retry.tsx`                    | `lazy()` whose failed import can be retried (`retry()`)        |
 | `pwa/src/components/lazy-boundary.tsx`            | Error boundary for lazy chunks: fallback and Try again         |
@@ -222,6 +223,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `pwa/src/hooks/use-agent-prompt.ts`               | Polls a pane's dialog and working line, one store per pane     |
 | `pwa/src/hooks/use-agent-stop.ts`                 | A Stop of a pane's agent, held until its status changes        |
 | `pwa/src/components/files-view.tsx`               | Files view: the pane's directory as a tree, opens a file       |
+| `pwa/src/utils/files-tree-width.ts`               | Files list beside an open file: width limits, column threshold |
 | `pwa/src/components/places-menu.tsx`              | Files next to its root: the pane's folder or an allowed Place  |
 | `pwa/src/utils/file-tabs.ts`                      | Open files as tabs: preview tab, pin, close, cap of 10 (LRU)   |
 | `pwa/src/components/file-tab-bar.tsx`             | Desktop tab bar of open files (keys, middle click, pin, drag)  |

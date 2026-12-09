@@ -2149,7 +2149,7 @@ test.describe('files and changes views', () => {
       writeFileSync(path.join(dir(), 'theme.md'), `# T\n\n${fence(FLOW)}`)
       const panel = await open(page, 'theme.md')
       const pick = async (name: 'Light' | 'Dark') => {
-        await page.getByRole('button', { name: 'More' }).click()
+        await page.getByRole('button', { name: 'More', exact: true }).click()
         await page.getByRole('menuitem', { name: 'Settings' }).click()
         await page
           .getByRole('navigation', { name: 'Settings groups' })
@@ -2332,7 +2332,7 @@ test.describe('files and changes views', () => {
         })
       const clear = () => page.evaluate(() => navigator.clipboard.writeText(''))
       const pick = async (name: 'Light' | 'Dark') => {
-        await page.getByRole('button', { name: 'More' }).click()
+        await page.getByRole('button', { name: 'More', exact: true }).click()
         await page.getByRole('menuitem', { name: 'Settings' }).click()
         await page
           .getByRole('navigation', { name: 'Settings groups' })

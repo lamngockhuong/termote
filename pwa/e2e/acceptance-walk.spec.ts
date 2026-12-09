@@ -192,11 +192,12 @@ test.describe('acceptance: a working day without another editor', () => {
 
   test.beforeEach(async ({ page }) => {
     // A desktop user who widened the side panel once (Markdown sits beside
-    // its preview from 768px of the viewer)
+    // its preview from 768px of the viewer) and hid the files list beside
+    // the file to keep that room
     await page.setViewportSize({ width: 1600, height: 900 })
     await page.addInitScript(() => {
       if (!localStorage.getItem('termote-settings'))
-        localStorage.setItem('termote-settings', JSON.stringify({ sidePanelWidth: 1000 }))
+        localStorage.setItem('termote-settings', JSON.stringify({ sidePanelWidth: 1000, filesTree: false }))
     })
     tmux('select-window', '-t', windows[0])
   })

@@ -312,8 +312,13 @@ export function ContentSearch({
   return (
     <>
       <div className="flex shrink-0 flex-col gap-1.5 border-b border-border px-2 py-1.5">
-        <div className="flex items-center gap-1">
-          <div className="relative min-w-0 flex-1">
+        {/* In a narrow list (beside an open file) the buttons go under the
+            box rather than squeeze it */}
+        <div
+          data-testid="content-search-bar"
+          className="flex flex-wrap items-center gap-1"
+        >
+          <div className="relative min-w-32 flex-1">
             <Search
               size={14}
               aria-hidden="true"

@@ -92,12 +92,13 @@ test.describe('editing Markdown beside its preview', () => {
   })
 
   // The Files panel wide enough for both sides (side by side from 768px of
-  // the viewer itself); set once, so a layout chosen survives a reload
+  // the viewer itself, so without the files list beside it); set once, so a
+  // layout chosen survives a reload
   async function openGuide(page: Page) {
     await page.setViewportSize({ width: 1600, height: 900 })
     await page.addInitScript(() => {
       if (!localStorage.getItem('termote-settings'))
-        localStorage.setItem('termote-settings', JSON.stringify({ sidePanelWidth: 1200 }))
+        localStorage.setItem('termote-settings', JSON.stringify({ sidePanelWidth: 1200, filesTree: false }))
     })
     await page.goto(`${link}?view=files`)
     const panel = page.getByRole('complementary', { name: 'Files' })

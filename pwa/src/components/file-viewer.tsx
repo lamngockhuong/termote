@@ -12,6 +12,7 @@ import {
   Image as ImageIcon,
   Lock,
   MessageSquarePlus,
+  PanelLeft,
   Pencil,
   Pin,
   TableOfContents,
@@ -616,6 +617,9 @@ interface Props {
   // Blame is on (kept by the caller across files), and how it is turned
   blameOn?: boolean
   onBlameChange?: (on: boolean) => void
+  // The files list beside the file (Files): whether it shows, and how it is
+  // shown or hidden
+  treeToggle?: { shown: boolean; toggle: () => void }
 }
 
 // Why a blame cannot be shown
@@ -769,6 +773,7 @@ export function FileViewer({
   canBlame = false,
   blameOn = false,
   onBlameChange,
+  treeToggle,
 }: Props) {
   const { t, locale } = useT()
   const [state, setState] = useState<Loaded>({ kind: 'loading' })
@@ -1509,6 +1514,19 @@ export function FileViewer({
   // icons in the header, or a menu of them on a phone, where the file's
   // name needs the room
   const extras: HeaderAction[] = []
+  // First: it is the list on the left of the file
+  if (treeToggle)
+    extras.push({
+      label: t('files.viewer.filesList'),
+      title: t(
+        treeToggle.shown
+          ? 'files.viewer.hideFilesList'
+          : 'files.viewer.showFilesList',
+      ),
+      icon: <PanelLeft size={15} />,
+      pressed: treeToggle.shown,
+      onClick: treeToggle.toggle,
+    })
   if (!pinned && onPin)
     extras.push({
       label: t('files.tabs.keep'),

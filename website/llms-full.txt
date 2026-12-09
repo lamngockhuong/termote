@@ -2757,6 +2757,17 @@ Opening a file keeps the ones already open: each has a tab, and going back to a 
 * A file that may contain secrets asks again in every new tab. A tab where you chose to show it keeps it shown until the tab closes.
 * Tabs live only in the page’s memory: reloading the app starts with none.
 
+## The Files List Beside a File
+
+[Section titled “The Files List Beside a File”](#the-files-list-beside-a-file)
+
+With a file open, the tree stays on the left of the file, with its **Files | Search** switch, so another file opens without going back to the **Files** tab.
+
+* It shows as a column where Files is at least 640 px wide: maximize the Files panel or drag it wider. Drag the column’s right edge to resize it; the arrow keys step it, Home and End go to the narrowest and widest, a double-click goes back to the default width.
+* The **Files list** button at the start of the file’s bar hides or shows the column. Whether it shows and its width are remembered on this device.
+* In a narrower Files panel, and on a phone, the same button opens the list over the file. Picking a file closes it, as do its **Close** button, Escape and a tap on the file.
+* A click on a file opens it in the preview tab and a double-click keeps it open, as in the tree. The file shown is marked in the list. The right-click menus, uploads and files dropped on a folder work there too.
+
 ## Finding a File
 
 [Section titled “Finding a File”](#finding-a-file)
@@ -2779,7 +2790,7 @@ Paths Termote never serves (see [Never Shown](/usage/security/#never-shown)) nev
 
 [Section titled “Searching File Contents”](#searching-file-contents)
 
-The **Files | Search** switch at the top of Files shows the **Search** tab, which searches the text of the files under the root. On a desktop, Ctrl+Shift+F (Cmd+Shift+F on a Mac) opens it and puts the cursor in the box, from anywhere in Files or elsewhere in the app (the Files panel opens first); from the terminal the keys stay the terminal’s. The key can be changed in [Settings > Shortcuts](/usage/keyboard-shortcuts/#changing-keys).
+The **Files | Search** switch at the top of Files shows the **Search** tab, which searches the text of the files under the root. On a desktop, Ctrl+Shift+F (Cmd+Shift+F on a Mac) opens it and puts the cursor in the box, from anywhere in Files or elsewhere in the app (the Files panel opens first); from the terminal the keys stay the terminal’s. With a file open, the search shows in the [files list beside it](#the-files-list-beside-a-file) and the file stays open. The key can be changed in [Settings > Shortcuts](/usage/keyboard-shortcuts/#changing-keys).
 
 * The search runs as you type, after a short pause, once the box holds at least 2 characters. The text is searched as typed: spaces at either end count.
 * **Match case**, **Whole word** and **Regular expression** (the buttons next to the box) change how the text matches; they are remembered on this device. Without Match case, case is ignored. A regular expression uses Go’s syntax (RE2); whole words are made of the letters `A`–`Z`, `a`–`z`, digits and `_`. A regular expression that can match empty text, such as `a*`, is refused (`This pattern matches empty text`): write `a+` instead.

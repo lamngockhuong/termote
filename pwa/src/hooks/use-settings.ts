@@ -15,6 +15,10 @@ import {
   resolveStuckMinutes,
 } from '../utils/agent-stuck'
 import {
+  FILES_TREE_DEFAULT,
+  resolveFilesTreeWidth,
+} from '../utils/files-tree-width'
+import {
   DEFAULT_PLAN_LIMITS_MODE,
   DEFAULT_PLAN_LIMITS_WINDOW,
   type PlanLimitsMode,
@@ -261,6 +265,8 @@ export interface Settings {
   svgPreview: boolean // Files/Changes: an SVG shown as an image (else as text)
   drawingPreview: boolean // Files: an Excalidraw file shown as its drawing (else its source)
   sidePanelWidth: number // desktop Files/Changes panel, in px
+  filesTree: boolean // Files: the files list beside an open file, where there is room
+  filesTreeWidth: number // Files: that list, in px
   sidebarWidth: number // desktop sidebar, expanded, in px
   findIncludeIgnored: boolean // Files search: a repo's ignored files too
   findExcludes: string[] // Files search: folder names never searched (above)
@@ -320,6 +326,8 @@ export const DEFAULTS: Settings = {
   svgPreview: false,
   drawingPreview: true,
   sidePanelWidth: SIDE_PANEL_DEFAULT,
+  filesTree: true,
+  filesTreeWidth: FILES_TREE_DEFAULT,
   sidebarWidth: SIDEBAR_DEFAULT,
   findIncludeIgnored: false,
   findExcludes: FIND_EXCLUDES_DEFAULT,
@@ -410,6 +418,8 @@ export const SETTING_RESOLVERS: {
   svgPreview: (v) => resolveBoolean('svgPreview', v),
   drawingPreview: (v) => resolveBoolean('drawingPreview', v),
   sidePanelWidth: resolveSidePanelWidth,
+  filesTree: (v) => resolveBoolean('filesTree', v),
+  filesTreeWidth: resolveFilesTreeWidth,
   sidebarWidth: resolveSidebarWidth,
   findIncludeIgnored: (v) => resolveBoolean('findIncludeIgnored', v),
   findExcludes: resolveFindExcludes,

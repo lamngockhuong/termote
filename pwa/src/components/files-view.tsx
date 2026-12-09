@@ -29,6 +29,7 @@ import {
   useState,
 } from 'react'
 import type { ViewProps } from '../app-views'
+import { useElementWidth } from '../hooks/use-element-width'
 import { useBlameOn } from '../hooks/use-file-blame'
 import {
   cancelUploads,
@@ -76,6 +77,14 @@ import { setDraggedPaths } from '../utils/file-drop'
 import { fileNameProblem } from '../utils/file-name'
 import { absolutePath } from '../utils/file-paths'
 import { splitPath } from '../utils/files-format'
+import {
+  clampTreeWidth,
+  FILES_TREE_COLUMN_MIN,
+  FILES_TREE_DEFAULT,
+  FILES_TREE_MIN,
+  FILES_TREE_STEP,
+  maxTreeWidth,
+} from '../utils/files-tree-width'
 import { isFocusWindow } from '../utils/focus-mode'
 import type { LinkPath } from '../utils/markdown-links'
 import {
@@ -113,6 +122,7 @@ import { TrashButton, TrashSheet } from './trash-sheet'
 import { Button, FOCUS_RING, IconButton } from './ui/button'
 import { ConfirmDialog } from './ui/confirm-dialog'
 import { Menu, MenuItem, MenuSeparator } from './ui/menu'
+import { ResizeHandle } from './ui/resize-handle'
 import { SegmentedControl } from './ui/segmented-control'
 import { SkeletonLines } from './ui/skeleton'
 
@@ -239,6 +249,11 @@ function dropFolder(s: FilesState, target: EventTarget): string {
 const focusedFolder = (s: FilesState, focused?: string) =>
   uploadFolder(s, focused && entryAt(s, focused) ? focused : '')
 
+// Whether target is in the files list (the tree or its searches), beside an
+// open file or in place of it
+const inFilesList = (target: EventTarget | null) =>
+  !!(target as Element | null)?.closest?.('[data-files-list]')
+
 const carriesFiles = (e: DragEvent) =>
   Array.from(e.dataTransfer?.types ?? []).includes('Files')
 
@@ -349,7 +364,7 @@ function PaneFiles({
   const f = useFiles(paneId)
   const places = usePlaces(canPlaces)
   const placeRoots = useMemo(() => places.map((p) => p.path), [places])
-  const { settings } = useSettings()
+  const { settings, updateSetting } = useSettings()
   const { load, rootChanges, follow } = f
   const isDirty = useDirtyCheck(paneId)
   const tab = f.active
@@ -388,8 +403,9 @@ function PaneFiles({
   // Blame turned on in one file stays on in the next, and after Changes
   const [blameOn, setBlameOn] = useBlameOn()
   // The file a click in the tree just opened. The viewer takes the tree's
-  // place under the pointer, so a double click's second click lands on the
-  // viewer: a double click that soon pins the tab.
+  // place under the pointer (or the list beside it closes), so a double
+  // click's second click lands on the viewer, or on the same row of the list
+  // beside it: a double click that soon pins the tab.
   const treeOpened = useRef<{ path: string; at: number }>(undefined)
   const openFromTree = (path: string) => {
     treeOpened.current = { path, at: Date.now() }
@@ -416,6 +432,61 @@ function PaneFiles({
   const [dropAt, setDropAt] = useState<string>()
   const fileInput = useRef<HTMLInputElement>(null)
   const viewRef = useRef<HTMLDivElement>(null)
+  // The files list beside an open file: a column on its left where the
+  // Files area has room (shown as the setting says, never on a phone), else
+  // over the file while opened
+  const areaRef = useRef<HTMLDivElement>(null)
+  const areaWidth = useElementWidth(areaRef)
+  const roomy = !isMobile && areaWidth >= FILES_TREE_COLUMN_MIN
+  const [listOpen, setListOpen] = useState(false)
+  const listColumn = !!tab && roomy && settings.filesTree
+  const listOverlay = !!tab && !roomy && listOpen
+  // While its handle is dragged, only this follows the pointer
+  const [listDrag, setListDrag] = useState<number | null>(null)
+  const listWidth = clampTreeWidth(
+    listDrag ?? settings.filesTreeWidth,
+    areaWidth || null,
+  )
+  // Opened over a file, it closes with the file (or once there is room)
+  const hasTab = !!tab
+  // The content search asked for before the Files area was measured: shown
+  // over the file meanwhile, in the column once the area turns out wide
+  // enough (the column shown again if hidden)
+  const searchUnmeasured = useRef(false)
+  useEffect(() => {
+    if (!hasTab || roomy) setListOpen(false)
+    if (!searchUnmeasured.current || areaWidth === 0) return
+    searchUnmeasured.current = false
+    if (!hasTab || !roomy) return
+    if (!settings.filesTree) updateSetting('filesTree', true)
+    setFocusSearch((n) => n + 1)
+  }, [hasTab, roomy, areaWidth, settings.filesTree, updateSetting])
+  // When a press on the file closed the list over it: the header's button
+  // is on the file, so its press closes the list before its click toggles it
+  const listClosedAt = useRef(0)
+  const toggleList = () => {
+    if (roomy) updateSetting('filesTree', !settings.filesTree)
+    else if (Date.now() - listClosedAt.current < TREE_DOUBLE_CLICK_MS)
+      listClosedAt.current = 0
+    else setListOpen((o) => !o)
+  }
+  // Closed over the file: the focus goes back to the file
+  const closeListOverlay = () => {
+    setListOpen(false)
+    panelRef.current?.focus({ preventScroll: true })
+  }
+  // The file open, marked in the list beside it: a file of this root only
+  const openPath = tab && !named && tab.root === f.root ? tab.path : undefined
+  // Shown beside the file, the list's keys start from the file's row
+  const listShown = listColumn || listOverlay
+  useEffect(() => {
+    if (listShown && openPath) setFocused(openPath)
+  }, [listShown, openPath])
+  // A file picked from the list over the file closes it
+  const pickFromList = (open: () => void) => {
+    open()
+    if (listOverlay) closeListOverlay()
+  }
   // A file uploaded into what this view shows becomes its focused row; it
   // takes the keyboard focus only from Files itself (never from the terminal)
   const shown = useRef({ place: f.place, root: f.root })
@@ -471,6 +542,8 @@ function PaneFiles({
   // to the results
   const [query, setQuery] = useState('')
   const [refreshTick, setRefreshTick] = useState(0)
+  // The open file's panel, which a closed list gives the focus back to
+  const panelRef = useRef<HTMLDivElement>(null)
   // Bumped by Refresh: the file shown reads again (only its tab's viewer is
   // mounted; another tab reads its file when it is shown)
   const [fileRefresh, setFileRefresh] = useState(0)
@@ -624,14 +697,19 @@ function PaneFiles({
     if (query.trim() || search.query) setRefreshTick((n) => n + 1)
   }
 
+  // The content search, focused. With a file open, in the list beside it
+  // (shown again if hidden) or over it: the file stays open.
   const showSearch = () => {
-    f.activate(null)
+    if (!tab) f.activate(null)
+    else if (!roomy) {
+      setListOpen(true)
+      if (areaWidth === 0) searchUnmeasured.current = true
+    } else if (!settings.filesTree) updateSetting('filesTree', true)
     setPane('search')
     setFocusSearch((n) => n + 1)
   }
   // Asked for from outside Files: the content search (its shortcut), or
   // the file just opened (the command palette)
-  const panelRef = useRef<HTMLDivElement>(null)
   // Whether the last file's header put its buttons in a menu
   const lastHeaderInMenu = useRef(false)
   const [focusPanel, setFocusPanel] = useState(0)
@@ -874,16 +952,19 @@ function PaneFiles({
   }
 
   // Files dragged onto Files: never opened by the browser in place of the
-  // app. Into the folder under the pointer, or with a file open (the tree
-  // hidden) into that file's folder. Taken on the way down, so the editor
-  // never inserts a dropped file's text as well.
+  // app. Into the folder under the pointer in the tree (beside an open file
+  // too), or dropped on an open file into that file's folder. Taken on the
+  // way down, so the editor never inserts a dropped file's text as well.
   const onDragOver = (e: DragEvent) => {
     if (!carriesFiles(e)) return
     e.preventDefault()
     e.stopPropagation()
     // 'none' would keep the drop from firing: a view-only device is told
     e.dataTransfer.dropEffect = 'copy'
-    if (!readOnly && !tab) setDropAt(dropFolder(f, e.target))
+    if (readOnly) return
+    setDropAt(
+      !tab || inFilesList(e.target) ? dropFolder(f, e.target) : undefined,
+    )
   }
   const onDragLeave = (e: DragEvent) => {
     if (!e.currentTarget.contains(e.relatedTarget as Node | null))
@@ -907,28 +988,34 @@ function PaneFiles({
       if (folders) notify(t('files.upload.folders'), { variant: 'warning' })
       return
     }
+    // Into the tree's folder under the pointer, or the open file's
+    const onFile = !!tab && !inFilesList(e.target)
     // A tab kept from a root the pane has left: its folder is not this one
-    if (tab && tab.root !== f.root) {
+    if (onFile && tab.root !== f.root) {
       notify(t('files.upload.rootLeft'), { variant: 'warning' })
       return
     }
-    const dir = tab
+    const dir = onFile
       ? uploadFolder(f, parentOf(tab.path))
       : dropFolder(f, e.target)
-    upload(files, dir, { announce: !!tab, folders })
+    upload(files, dir, { announce: onFile, folders })
   }
 
   const root = f.dirs['']
-  // Once the root is read, from the tree only. Never for a view-only client,
+  // Once the root is read, from the tree only (its menus beside an open file
+  // too, the header's buttons without one). Never for a view-only client,
   // whose creates the server refuses as well
-  const newFileRoot = !readOnly && !tab && root?.entries ? f.root : undefined
-  // Files copied in the file manager and pasted while the tree shows; a
-  // paste into a text box, or with no files, keeps its default
+  const treeRoot = !readOnly && root?.entries ? f.root : undefined
+  const newFileRoot = tab ? undefined : treeRoot
+  // Files copied in the file manager and pasted while the tree shows (beside
+  // an open file too, not on the file); a paste into a text box, or with no
+  // files, keeps its default
   const onPaste = (e: ClipboardEvent) => {
     const files = Array.from(e.clipboardData.files)
     const into = e.target as Element
     if (
-      newFileRoot === undefined ||
+      treeRoot === undefined ||
+      (tab && !inFilesList(into)) ||
       files.length === 0 ||
       into.closest(
         'input, textarea, [contenteditable]:not([contenteditable="false"])',
@@ -943,21 +1030,21 @@ function PaneFiles({
     notify,
     insertText,
     onCreate:
-      newFileRoot === undefined
+      treeRoot === undefined
         ? undefined
         : (dir, kind) =>
             setCreating({
-              root: newFileRoot,
+              root: treeRoot,
               initialPath: dir ? `${dir}/` : '',
               kind,
             }),
     onUpload:
-      newFileRoot === undefined
+      treeRoot === undefined
         ? undefined
         : (dir) => {
             uploadInto.current = {
               dir,
-              root: newFileRoot,
+              root: treeRoot,
             }
             fileInput.current?.click()
           },
@@ -965,6 +1052,93 @@ function PaneFiles({
     onCollapseAll: f.collapseAll,
     paneDir: () => paneDirNow(paneId, f.root as string),
   }
+  // The tree with its searches: in place of a file, or beside an open one
+  const filesList = () =>
+    root?.error ? (
+      <ViewMessage>{t(ERRORS[root.error])}</ViewMessage>
+    ) : !root?.entries ? (
+      <SkeletonLines label={t('files.loading')} icon className="flex-1" />
+    ) : (
+      <>
+        <div className="flex shrink-0 justify-center border-b border-border px-2 py-1.5">
+          <SegmentedControl
+            label={t('files.pane')}
+            value={pane}
+            onChange={setPane}
+            options={[
+              { value: 'files', content: t('common.files') },
+              { value: 'search', content: t('files.pane.search') },
+            ]}
+            className="w-full [&>button]:flex-1"
+          />
+        </div>
+        {pane === 'search' ? (
+          <ContentSearch
+            paneId={paneId}
+            place={f.place}
+            root={f.root}
+            state={search}
+            onState={patchSearch}
+            refreshTick={refreshTick}
+            focusTick={focusSearch}
+            onPick={(p, m) =>
+              pickFromList(() =>
+                f.open(p, { line: m.line, col: matchStart(m) }),
+              )
+            }
+            onRootChanged={f.rootChanged}
+          />
+        ) : (
+          <FileSearch
+            paneId={paneId}
+            place={f.place}
+            root={f.root}
+            isRepo={f.isRepo}
+            query={query}
+            onQuery={setQuery}
+            refreshTick={refreshTick}
+            onPick={(p, at) => pickFromList(() => f.reveal(p, 'file', at))}
+            onRootChanged={f.rootChanged}
+            hideIgnored={readOnly}
+          >
+            {root.entries.length === 0 ? (
+              <EmptyTree actions={treeActions} />
+            ) : (
+              <FileTree
+                state={f}
+                items={treeItems}
+                dropAt={dropAt}
+                focused={focused}
+                onFocus={setFocused}
+                onToggle={f.toggle}
+                onOpen={(p) => pickFromList(() => openFromTree(p))}
+                openPath={openPath}
+                scrollTop={f.treeScroll}
+                onScroll={f.setTreeScroll}
+                onDelete={canDelete ? askDelete : undefined}
+                onDownload={
+                  canDownload
+                    ? (path, entry) => askDownload(path, entry.sensitive, false)
+                    : undefined
+                }
+                onOpenWindows={
+                  f.windowsOpen ? (path) => openWindows(path, false) : undefined
+                }
+                onRename={
+                  canRename
+                    ? // A sensitive name is asked about: renaming it to an
+                      // ordinary one would show what it holds
+                      (path) => askRename(path, false)
+                    : undefined
+                }
+                actions={treeActions}
+              />
+            )}
+          </FileSearch>
+        )}
+      </>
+    )
+
   return (
     <div
       ref={viewRef}
@@ -1003,41 +1177,18 @@ function PaneFiles({
           </IconButton>
         )}
         {newFileRoot !== undefined && (
-          <>
-            <IconButton
-              size="sm"
-              variant="ghost"
-              onClick={() => {
-                uploadInto.current = undefined
-                fileInput.current?.click()
-              }}
-              aria-label={t('files.upload')}
-              title={t('files.upload')}
-            >
-              <Upload size={15} aria-hidden="true" />
-            </IconButton>
-            <input
-              ref={fileInput}
-              type="file"
-              multiple
-              hidden
-              data-testid="upload-input"
-              onChange={(e) => {
-                const files = Array.from(e.currentTarget.files as FileList)
-                // The same file can be picked again
-                e.currentTarget.value = ''
-                const into = uploadInto.current
-                uploadInto.current = undefined
-                // The pane moved while the picker was open: that folder is
-                // the old root's
-                if (into && into.root !== f.root) {
-                  notify(t('files.upload.rootLeft'), { variant: 'warning' })
-                  return
-                }
-                upload(files, into?.dir ?? focusedFolder(f, focused))
-              }}
-            />
-          </>
+          <IconButton
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              uploadInto.current = undefined
+              fileInput.current?.click()
+            }}
+            aria-label={t('files.upload')}
+            title={t('files.upload')}
+          >
+            <Upload size={15} aria-hidden="true" />
+          </IconButton>
         )}
         {commenting && (
           <ReviewControl
@@ -1053,6 +1204,30 @@ function PaneFiles({
         {!tab && openFiles}
       </PaneDirHeader>
       <UploadStatusRow />
+      {/* The header's Upload and the tree's menus pick files with it */}
+      {treeRoot !== undefined && (
+        <input
+          ref={fileInput}
+          type="file"
+          multiple
+          hidden
+          data-testid="upload-input"
+          onChange={(e) => {
+            const files = Array.from(e.currentTarget.files as FileList)
+            // The same file can be picked again
+            e.currentTarget.value = ''
+            const into = uploadInto.current
+            uploadInto.current = undefined
+            // The pane moved while the picker was open: that folder is
+            // the old root's
+            if (into && into.root !== f.root) {
+              notify(t('files.upload.rootLeft'), { variant: 'warning' })
+              return
+            }
+            upload(files, into?.dir ?? focusedFolder(f, focused))
+          }}
+        />
+      )}
       {tabBar && <FileTabBar {...tabList} menuFor={tabMenu} />}
       <OpenFilesSheet
         {...tabList}
@@ -1177,195 +1352,166 @@ function PaneFiles({
         onClose={review.close}
       />
       <div
-        ref={panelRef}
-        id={panelId}
-        tabIndex={-1}
-        // A tab panel only below the tab bar
-        {...(tabBar && {
-          role: 'tabpanel',
-          'aria-labelledby': tabElementId(panelId, f.activeId),
-        })}
-        className="flex min-h-0 flex-1 flex-col outline-none"
+        ref={areaRef}
+        className="relative flex min-h-0 flex-1"
         onPaste={onPaste}
       >
-        {tab ? (
-          <FileViewer
-            // A new tab, root or path starts unrevealed unless the tab was
-            // shown: a Show never carries over to another file
-            key={`${tab.id}\u0000${named ? tab.root : f.root}\u0000${tab.path}\u0000${rewritten[tab.path] ?? 0}`}
-            paneId={paneId}
-            place={named ?? f.place}
-            root={named ? tab.root : f.root}
-            draftRoot={tab.root}
-            path={tab.path}
-            wrapByDefault={isMobile || settings.editorWrap}
-            compact={isMobile}
-            lastHeaderInMenu={lastHeaderInMenu}
-            anchor={tab.anchor}
-            scrollTop={tab.scrollTop}
-            line={tab.line}
-            col={tab.col}
-            marks={tab.marks}
-            jump={tab.jump}
-            refresh={fileRefresh}
-            tableLayout={tab.table}
-            onTableLayout={(l) => f.setTableLayout(tab.id, l)}
-            backTo={tab.history[tab.history.length - 1]?.path}
-            onClose={f.back}
-            // The server serves a named file alone: no link of it is
-            // followed
-            onFollow={
-              named ? () => notify(t('files.mentioned.noLinks')) : onFollow
-            }
-            onRootChanged={named ? noRootChange : f.rootChanged}
-            notify={notify}
-            // The server refuses a view-only client both as well
-            canEdit={!readOnly && !named}
-            canReveal={!readOnly}
-            // The file this view just created opens into editing
-            startEditing={!!tab.intent && tab.root === f.root}
-            initialReveal={tab.reveal}
-            pinned={tab.pinned}
-            onPin={() => f.pin(tab.id)}
-            onRevealed={() => f.setReveal(tab.id)}
-            onMissingChange={(missing) => f.setMissing(tab.id, missing)}
-            // Nothing to see in this tab: it closes, unless a link led here
-            onCancelReveal={tab.history.length ? f.back : () => f.close(tab.id)}
-            onScroll={(top) => f.setScroll(tab.id, top)}
-            onCloseTab={() => requestClose(tab.id)}
-            headerExtra={openFiles}
-            onRename={
-              canRename && !named
-                ? ({ revealed }) => askRename(tab.path, revealed)
-                : undefined
-            }
-            // A tab of a root the pane has left closes, unless edited, and
-            // the viewer offers this only while not editing: the path is
-            // under the root a link names
-            onOpenWindow={
-              named
-                ? undefined
-                : openWindow &&
-                  ((e) =>
-                    openWindow(
-                      { view: 'files', file: tab.path, place: f.place },
-                      e,
-                    ))
-            }
-            // A sensitive file offers it only once shown. Never through a
-            // link the tree knows of: the server refuses it
-            onDownload={
-              canDownload && !named && !throughLink(f, tab.path)
-                ? ({ revealed }) => askDownload(tab.path, false, revealed)
-                : undefined
-            }
-            onDelete={
-              canDelete && !named
-                ? ({ hash, sensitive }) =>
-                    setDeleting({
-                      // A file opens once the root is read
-                      root: f.root as string,
-                      place: f.place,
-                      path: tab.path,
-                      kind: 'file',
-                      sensitive,
-                      hash,
-                    })
-                : undefined
-            }
-            onLineComment={
-              commenting && !named
-                ? (r) => review.open(tab.path, 'file', r)
-                : undefined
-            }
-            commentedLines={commented || undefined}
-            canBlame={f.isRepo && !named}
-            blameOn={blameOn}
-            onBlameChange={setBlameOn}
-          />
-        ) : root?.error ? (
-          <ViewMessage>{t(ERRORS[root.error])}</ViewMessage>
-        ) : !root?.entries ? (
-          <SkeletonLines label={t('files.loading')} icon className="flex-1" />
-        ) : (
-          <>
-            <div className="flex shrink-0 justify-center border-b border-border px-2 py-1.5">
-              <SegmentedControl
-                label={t('files.pane')}
-                value={pane}
-                onChange={setPane}
-                options={[
-                  { value: 'files', content: t('common.files') },
-                  { value: 'search', content: t('files.pane.search') },
-                ]}
-                className="w-full [&>button]:flex-1"
-              />
-            </div>
-            {pane === 'search' ? (
-              <ContentSearch
-                paneId={paneId}
-                place={f.place}
-                root={f.root}
-                state={search}
-                onState={patchSearch}
-                refreshTick={refreshTick}
-                focusTick={focusSearch}
-                onPick={(p, m) =>
-                  f.open(p, { line: m.line, col: matchStart(m) })
+        {listColumn && (
+          <section
+            data-files-list
+            aria-label={t('files.viewer.filesList')}
+            style={{ width: listWidth }}
+            className="relative flex min-h-0 shrink-0 flex-col border-r border-border"
+          >
+            {filesList()}
+            <ResizeHandle
+              edge="right"
+              label={t('shell.panel.resize', {
+                name: t('files.viewer.filesList'),
+              })}
+              value={listWidth}
+              min={FILES_TREE_MIN}
+              max={maxTreeWidth(areaWidth)}
+              step={FILES_TREE_STEP}
+              clamp={(w) => clampTreeWidth(w, areaWidth)}
+              onPreview={setListDrag}
+              onCommit={(w) => updateSetting('filesTreeWidth', w)}
+              onReset={() =>
+                updateSetting('filesTreeWidth', FILES_TREE_DEFAULT)
+              }
+            />
+          </section>
+        )}
+        <div
+          ref={panelRef}
+          id={panelId}
+          tabIndex={-1}
+          // A tab panel only below the tab bar
+          {...(tabBar && {
+            role: 'tabpanel',
+            'aria-labelledby': tabElementId(panelId, f.activeId),
+          })}
+          className="flex min-h-0 min-w-0 flex-1 flex-col outline-none"
+          // A tap on the file closes the list over it
+          onPointerDown={
+            listOverlay
+              ? () => {
+                  listClosedAt.current = Date.now()
+                  setListOpen(false)
                 }
-                onRootChanged={f.rootChanged}
-              />
-            ) : (
-              <FileSearch
-                paneId={paneId}
-                place={f.place}
-                root={f.root}
-                isRepo={f.isRepo}
-                query={query}
-                onQuery={setQuery}
-                refreshTick={refreshTick}
-                onPick={(p, at) => f.reveal(p, 'file', at)}
-                onRootChanged={f.rootChanged}
-                hideIgnored={readOnly}
-              >
-                {root.entries.length === 0 ? (
-                  <EmptyTree actions={treeActions} />
-                ) : (
-                  <FileTree
-                    state={f}
-                    items={treeItems}
-                    dropAt={dropAt}
-                    focused={focused}
-                    onFocus={setFocused}
-                    onToggle={f.toggle}
-                    onOpen={openFromTree}
-                    scrollTop={f.treeScroll}
-                    onScroll={f.setTreeScroll}
-                    onDelete={canDelete ? askDelete : undefined}
-                    onDownload={
-                      canDownload
-                        ? (path, entry) =>
-                            askDownload(path, entry.sensitive, false)
-                        : undefined
-                    }
-                    onOpenWindows={
-                      f.windowsOpen
-                        ? (path) => openWindows(path, false)
-                        : undefined
-                    }
-                    onRename={
-                      canRename
-                        ? // A sensitive name is asked about: renaming it to an
-                          // ordinary one would show what it holds
-                          (path) => askRename(path, false)
-                        : undefined
-                    }
-                    actions={treeActions}
-                  />
-                )}
-              </FileSearch>
-            )}
-          </>
+              : undefined
+          }
+        >
+          {tab ? (
+            <FileViewer
+              // A new tab, root or path starts unrevealed unless the tab was
+              // shown: a Show never carries over to another file
+              key={`${tab.id}\u0000${named ? tab.root : f.root}\u0000${tab.path}\u0000${rewritten[tab.path] ?? 0}`}
+              paneId={paneId}
+              place={named ?? f.place}
+              root={named ? tab.root : f.root}
+              draftRoot={tab.root}
+              path={tab.path}
+              wrapByDefault={isMobile || settings.editorWrap}
+              compact={isMobile}
+              lastHeaderInMenu={lastHeaderInMenu}
+              anchor={tab.anchor}
+              scrollTop={tab.scrollTop}
+              line={tab.line}
+              col={tab.col}
+              marks={tab.marks}
+              jump={tab.jump}
+              refresh={fileRefresh}
+              tableLayout={tab.table}
+              onTableLayout={(l) => f.setTableLayout(tab.id, l)}
+              backTo={tab.history[tab.history.length - 1]?.path}
+              onClose={f.back}
+              // The server serves a named file alone: no link of it is
+              // followed
+              onFollow={
+                named ? () => notify(t('files.mentioned.noLinks')) : onFollow
+              }
+              onRootChanged={named ? noRootChange : f.rootChanged}
+              notify={notify}
+              // The server refuses a view-only client both as well
+              canEdit={!readOnly && !named}
+              canReveal={!readOnly}
+              // The file this view just created opens into editing
+              startEditing={!!tab.intent && tab.root === f.root}
+              initialReveal={tab.reveal}
+              pinned={tab.pinned}
+              onPin={() => f.pin(tab.id)}
+              onRevealed={() => f.setReveal(tab.id)}
+              onMissingChange={(missing) => f.setMissing(tab.id, missing)}
+              // Nothing to see in this tab: it closes, unless a link led here
+              onCancelReveal={
+                tab.history.length ? f.back : () => f.close(tab.id)
+              }
+              onScroll={(top) => f.setScroll(tab.id, top)}
+              onCloseTab={() => requestClose(tab.id)}
+              headerExtra={openFiles}
+              onRename={
+                canRename && !named
+                  ? ({ revealed }) => askRename(tab.path, revealed)
+                  : undefined
+              }
+              // A tab of a root the pane has left closes, unless edited, and
+              // the viewer offers this only while not editing: the path is
+              // under the root a link names
+              onOpenWindow={
+                named
+                  ? undefined
+                  : openWindow &&
+                    ((e) =>
+                      openWindow(
+                        { view: 'files', file: tab.path, place: f.place },
+                        e,
+                      ))
+              }
+              // A sensitive file offers it only once shown. Never through a
+              // link the tree knows of: the server refuses it
+              onDownload={
+                canDownload && !named && !throughLink(f, tab.path)
+                  ? ({ revealed }) => askDownload(tab.path, false, revealed)
+                  : undefined
+              }
+              onDelete={
+                canDelete && !named
+                  ? ({ hash, sensitive }) =>
+                      setDeleting({
+                        // A file opens once the root is read
+                        root: f.root as string,
+                        place: f.place,
+                        path: tab.path,
+                        kind: 'file',
+                        sensitive,
+                        hash,
+                      })
+                  : undefined
+              }
+              onLineComment={
+                commenting && !named
+                  ? (r) => review.open(tab.path, 'file', r)
+                  : undefined
+              }
+              commentedLines={commented || undefined}
+              canBlame={f.isRepo && !named}
+              blameOn={blameOn}
+              onBlameChange={setBlameOn}
+              treeToggle={{ shown: listShown, toggle: toggleList }}
+            />
+          ) : (
+            filesList()
+          )}
+        </div>
+        {listOverlay && (
+          <FilesListOverlay
+            label={t('files.viewer.filesList')}
+            search={pane === 'search'}
+            onClose={closeListOverlay}
+          >
+            {filesList()}
+          </FilesListOverlay>
         )}
       </div>
     </div>
@@ -1438,6 +1584,66 @@ function UploadStatusRow() {
   )
 }
 
+// The files list over an open file, where there is no room beside it:
+// opened from the file's header, closed by Escape, a file picked from it or a
+// tap on the file
+function FilesListOverlay({
+  label,
+  search,
+  onClose,
+  children,
+}: {
+  label: string
+  // The content search shows in it: its box takes the focus
+  search: boolean
+  onClose: () => void
+  children: ReactNode
+}) {
+  const { t } = useT()
+  const ref = useRef<HTMLElement>(null)
+  // Opened: the focus goes to the search box, or to the tree's row
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once opened
+  useEffect(() => {
+    const el = ref.current
+    const target =
+      (!search &&
+        el?.querySelector<HTMLElement>('[role="treeitem"][tabindex="0"]')) ||
+      el?.querySelector<HTMLElement>('input')
+    target?.focus({ preventScroll: true })
+  }, [])
+  return (
+    <section
+      ref={ref}
+      data-files-list
+      aria-label={label}
+      // What used Escape first (a menu, a search box) keeps it
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape' || e.defaultPrevented) return
+        e.preventDefault()
+        onClose()
+      }}
+      className="absolute inset-y-0 left-0 z-20 flex w-72 max-w-[85%] flex-col border-r border-border bg-bg shadow-lg"
+    >
+      {/* It covers the file's header, the button that opened it too */}
+      <div className="flex shrink-0 items-center gap-1 border-b border-border py-1 pr-1 pl-3">
+        <span className="min-w-0 flex-1 truncate text-[12px] font-medium text-fg-muted">
+          {label}
+        </span>
+        <IconButton
+          size="sm"
+          variant="ghost"
+          onClick={onClose}
+          aria-label={t('common.close')}
+          title={`${t('common.close')} (Esc)`}
+        >
+          <X size={15} aria-hidden="true" />
+        </IconButton>
+      </div>
+      {children}
+    </section>
+  )
+}
+
 // Whether a component of path is a symbolic link, as far as the tree has read
 // the directories on it
 // A named file's source never moves: its root is the file's folder
@@ -1499,6 +1705,7 @@ function FileTree({
   actions,
   scrollTop,
   onScroll,
+  openPath,
 }: {
   state: FilesState
   // The rows by path, kept by the view: it focuses an uploaded file's
@@ -1526,6 +1733,8 @@ function FileTree({
   // shown in its place unmounts it), and each scroll kept by the view
   scrollTop: () => number
   onScroll: (top: number) => void
+  // The file open beside the tree: its row is marked and kept in sight
+  openPath?: string
 }) {
   const { t } = useT()
   // A row is dragged to the terminal or Chat with a mouse; a finger
@@ -1547,6 +1756,12 @@ function FileTree({
     const tree = treeRef.current as HTMLDivElement
     tree.scrollTop = scrollTop()
   }, [])
+  // The open file's row in sight when another file opens
+  // biome-ignore lint/correctness/useExhaustiveDependencies: items is the view's ref
+  useEffect(() => {
+    if (openPath)
+      items.current.get(openPath)?.scrollIntoView?.({ block: 'nearest' })
+  }, [openPath])
   const [menu, setMenu] = useState<TreeMenu>()
   const areaAnchor = useRef<HTMLElement | null>(null)
   const openMenu = (
@@ -1698,6 +1913,7 @@ function FileTree({
               row={r}
               expanded={isDir(r.entry) ? !!state.expanded[r.path] : undefined}
               tabbable={r === current}
+              open={r.path === openPath}
               entering={isNew(r.path)}
               dropTarget={r.path === dropAt}
               dragPath={
@@ -1824,6 +2040,7 @@ function TreeItem({
   row,
   expanded,
   tabbable,
+  open,
   entering,
   dropTarget,
   dragPath,
@@ -1837,6 +2054,8 @@ function TreeItem({
   row: EntryRow
   expanded?: boolean
   tabbable: boolean
+  // The file open beside the tree
+  open: boolean
   entering: boolean
   dropTarget: boolean
   // The row's path on the server, when it can be dragged to the terminal
@@ -1881,6 +2100,7 @@ function TreeItem({
       aria-expanded={expanded}
       aria-disabled={can ? undefined : true}
       aria-keyshortcuts="Shift+F10"
+      aria-current={open || undefined}
       tabIndex={tabbable ? 0 : -1}
       // Where a drop on the row goes is worked out from it (dropFolder)
       data-path={row.path}
@@ -1895,7 +2115,7 @@ function TreeItem({
       }
       onClick={onClick}
       {...press}
-      className={`group flex min-h-9 [-webkit-touch-callout:none] pointer-coarse:select-none cursor-default items-center gap-1.5 pr-1 text-[13px] ${menu?.open ? 'bg-accent/15' : 'hover:bg-surface'} pointer-coarse:min-h-touch ${entering ? `transition-[opacity,translate] duration-(--duration-base) ease-standard ${ENTER_FROM}` : ''} ${dropTarget ? 'bg-accent/10 ring-1 ring-accent ring-inset' : ''} ${FOCUS_RING} focus-visible:-outline-offset-2 ${can ? 'text-fg' : 'text-fg-subtle'}`}
+      className={`group flex min-h-9 [-webkit-touch-callout:none] pointer-coarse:select-none cursor-default items-center gap-1.5 pr-1 text-[13px] ${menu?.open ? 'bg-accent/15' : open ? 'bg-accent/10' : 'hover:bg-surface'} pointer-coarse:min-h-touch ${entering ? `transition-[opacity,translate] duration-(--duration-base) ease-standard ${ENTER_FROM}` : ''} ${dropTarget ? 'bg-accent/10 ring-1 ring-accent ring-inset' : ''} ${FOCUS_RING} focus-visible:-outline-offset-2 ${can ? 'text-fg' : 'text-fg-subtle'}`}
       style={{ paddingLeft: `${(level - 1) * 16 + 8}px` }}
     >
       <ChevronRight
