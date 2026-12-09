@@ -61,7 +61,7 @@ termote agents answer <pane> --delegated      # answer a permission dialog under
 termote agents job ci <id> [--refresh]        # the job's pull requests and their checks
 termote agents job ci <id> --send             # after the user's yes: the failed checks to its agent
 termote agents job ci <id> --send-review      # after the user's yes: the new reviews' count to its agent
-termote agents job set <id> --pr <number>     # attach a pull request of another branch (--no-pr detaches)
+termote agents job set <id> --pr <number>     # attach a pull request of another branch (--no-pr detaches any, the branch's too)
 termote agents ask add --text '<question>' [--choice '<option>']... [--job <id>]   # prints its id, Q3
 termote agents ask list [--all]               # your questions still open (--all: answered ones too)
 termote agents ask close <Qn> --answer '<what the user said>'

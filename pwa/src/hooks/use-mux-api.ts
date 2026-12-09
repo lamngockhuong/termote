@@ -4075,6 +4075,8 @@ export interface JobCI {
   push?: string
   branch?: string
   pins?: number[]
+  // Pull requests of the branch the user detached
+  excluded?: number[]
   prs?: JobPR[]
   error?: JobCIError
   notified?: string

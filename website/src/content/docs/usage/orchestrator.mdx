@@ -332,7 +332,9 @@ one. On a native install, the server follows each unfinished job's pull requests
 CLI you signed in on that machine (`gh auth login`; Termote keeps no token): those of the job's
 branch (on the `upstream` remote when the branch is pushed to a fork), and any attached by number
 with `termote agents job set <id> --pr <number>` or from the job's details. A pull request closed
-before the job was made, and the repository's default branch, are left out.
+before the job was made, and the repository's default branch, are left out. Any pull request can be
+detached with **Detach** in the job's details or `--no-pr <number>`: one of the branch stays out
+(the branch's others are still followed) until you attach it again by number.
 
 Each job's card shows a chip coloured by its worst pull request: checks failed, running, passed,
 draft, or all merged. View-only devices see the chip and the numbers, never a check's name. The

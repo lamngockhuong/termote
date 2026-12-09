@@ -1736,7 +1736,7 @@ The server also follows each unfinished job's pull requests (`server/job_ci.go`,
 with the `gh` the user signed in on the server's machine (`server/gh_runner.go`, the only place
 `gh` runs, with one `--repo=` the server works out from the job's worktree or agent folder
 through `gitRunner`, never in a repository), it reads the pull requests of the job's branch,
-those of an `upstream` remote for a fork, and any attached by number, every 20 s to 5 minutes,
+those of an `upstream` remote for a fork (but none the user detached), and any attached by number, every 20 s to 5 minutes,
 and keeps a summary on the job. A new set of failed checks or every pull request merged is
 pushed by the job's id. `POST /api/mux/jobs/{id}/ci` reads them again or sends the failed checks'
 names to the job's agent (`server/job_ci_send.go`); a `ci` grant given in the PWA lets the server

@@ -333,7 +333,10 @@ nào. Khi cài native, server theo dõi pull request của mọi việc chưa xo
 đăng nhập trên máy đó (`gh auth login`; Termote không giữ token nào). Đó là các pull request của
 nhánh của việc (trên remote `upstream` khi nhánh được push lên một fork), cộng những pull request
 gắn theo số bằng `termote agents job set <id> --pr <number>` hoặc từ phần chi tiết của việc. Pull
-request đã đóng từ trước khi tạo việc, và nhánh mặc định của repo, được bỏ qua.
+request đã đóng từ trước khi tạo việc, và nhánh mặc định của repo, được bỏ qua. Pull request nào
+cũng gỡ được bằng nút **Gỡ** trong phần chi tiết của việc hoặc `--no-pr <number>`. Pull request
+của nhánh đã gỡ sẽ không hiện lại cho đến khi bạn gắn lại theo số; các pull request khác của nhánh
+vẫn được theo dõi như cũ.
 
 Thẻ của mỗi việc có một chip tô màu theo pull request tệ nhất: check không đạt, check đang chạy, check
 đạt, bản nháp, hoặc đã merge hết. Thiết bị chỉ xem thấy chip và các số pull request, không bao giờ

@@ -30,8 +30,8 @@ const FIELD =
   'h-9 w-24 min-w-0 rounded-control border border-border bg-bg px-2.5 font-term text-[13px] text-fg outline-none placeholder:text-fg-subtle focus:border-accent pointer-coarse:h-touch'
 
 // A job's pull requests in its details (a full client, on a server that
-// follows them): each one's state and failed checks with a link to it, the
-// ones attached by number with a way to detach them, a field to attach one,
+// follows them): each one's state and failed checks with a link to it and a
+// way to detach it (one of the branch's stays detached), a field to attach one,
 // when they were read with a way to read them again, sending the failed
 // checks or the new reviews to the job's agent, and once every one is
 // merged or closed, a way to set the job done. Termote never opens or
@@ -257,16 +257,16 @@ export function JobCISection({ job, now }: Props) {
                     <ExternalLink aria-hidden="true" className="size-4" />
                   </a>
                 )}
-                {pr.pinned && (
-                  <Button
-                    size="sm"
-                    onClick={() => void detach(pr.number)}
-                    disabled={busy !== null}
-                    aria-label={t('jobs.ci.detachName', { n: pr.number })}
-                  >
-                    {t('jobs.ci.detach')}
-                  </Button>
-                )}
+                {/* Found by the branch too: one there by mistake (an agent
+                    that ran on another branch) is detached the same way */}
+                <Button
+                  size="sm"
+                  onClick={() => void detach(pr.number)}
+                  disabled={busy !== null}
+                  aria-label={t('jobs.ci.detachName', { n: pr.number })}
+                >
+                  {t('jobs.ci.detach')}
+                </Button>
               </li>
             )
           })}

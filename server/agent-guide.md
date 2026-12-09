@@ -246,7 +246,7 @@ termote agents answer <pane> --delegated       # Yes, this once, under the user'
 termote agents job ci <id> [--refresh]          # the job's pull requests and their checks, as the server's gh read them
 termote agents job ci <id> --send               # after the user says so: the failed checks to its agent; 10: none failed, 11: agent gone
 termote agents job ci <id> --send-review        # after the user says so: the new reviews' count to its agent; 10: none, 11: agent gone
-termote agents job set <id> --pr <number>       # attach a pull request of another branch (--no-pr <number> detaches)
+termote agents job set <id> --pr <number>       # attach a pull request of another branch (--no-pr <number> detaches any, the branch's too)
 termote agents ask add --text 'Merge PR #12 now?' --choice Yes --choice Later --job <id>   # prints Q3 (needs self)
 termote agents ask list                        # your questions still open, by id (--all: answered ones too)
 termote agents ask close Q3 --answer 'Yes'     # the user answered in the conversation or in a tab
