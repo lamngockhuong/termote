@@ -37,6 +37,8 @@ export const SETTING_LABEL: Record<string, MessageKey> = {
   sortBlockedFirst: 'settings.blockedFirst',
   sidebarWidth: 'settings.key.sidebarWidth',
   sidePanelWidth: 'settings.key.sidePanelWidth',
+  filesTree: 'settings.key.filesTree',
+  filesTreeWidth: 'settings.key.filesTreeWidth',
   stuckMinutes: 'settings.stuck',
   driveTerminalSize: 'settings.fitPane',
   herdrLayoutView: 'settings.layoutView',

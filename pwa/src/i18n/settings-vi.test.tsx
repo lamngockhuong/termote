@@ -75,6 +75,8 @@ const SETTINGS: Settings = {
   svgPreview: false,
   drawingPreview: true,
   sidePanelWidth: 440,
+  filesTree: true,
+  filesTreeWidth: 260,
   sidebarWidth: 256,
   findIncludeIgnored: false,
   findExcludes: FIND_EXCLUDES_DEFAULT,

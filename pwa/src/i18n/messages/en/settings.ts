@@ -878,6 +878,8 @@ export default {
   'settings.key.sidebarFilter': 'Sessions the sidebar lists',
   'settings.key.sidebarWidth': 'Sidebar width',
   'settings.key.sidePanelWidth': 'Files panel width',
+  'settings.key.filesTree': 'Show the files list beside an open file',
+  'settings.key.filesTreeWidth': 'Files list width',
   'settings.key.markdownPreview': 'Show Markdown rendered',
   'settings.key.markdownOutline': 'Show Markdown headings beside it',
   'settings.key.markdownEditLayout': 'Markdown being edited',

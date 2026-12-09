@@ -855,6 +855,8 @@ export default {
   'settings.key.sidebarFilter': 'Phiên hiện trong sidebar',
   'settings.key.sidebarWidth': 'Độ rộng sidebar',
   'settings.key.sidePanelWidth': 'Độ rộng bảng Files',
+  'settings.key.filesTree': 'Hiện danh sách file bên cạnh file đang mở',
+  'settings.key.filesTreeWidth': 'Độ rộng danh sách file',
   'settings.key.markdownPreview': 'Hiện Markdown đã dựng',
   'settings.key.markdownOutline': 'Hiện mục lục bên cạnh Markdown',
   'settings.key.markdownEditLayout': 'Bố cục Markdown khi sửa',

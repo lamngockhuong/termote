@@ -243,6 +243,22 @@
       "description": "Desktop Files and Changes panel width in px (narrowed to fit the window)"
     },
     {
+      "key": "filesTree",
+      "store": "settings",
+      "type": "boolean",
+      "default": true,
+      "description": "Files: the files list beside an open file, as a column where there is room"
+    },
+    {
+      "key": "filesTreeWidth",
+      "store": "settings",
+      "type": "integer",
+      "min": 200,
+      "max": 1024,
+      "default": 260,
+      "description": "Files: width of the files list beside an open file in px (narrowed to fit)"
+    },
+    {
       "key": "stuckMinutes",
       "store": "settings",
       "type": "enum",
