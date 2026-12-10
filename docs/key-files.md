@@ -106,6 +106,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `desktop/internal/core/windows.go`                | Desktop: window and title routes, link grammar, title filter   |
 | `desktop/internal/core/runtime_filter.go`         | Desktop: the Wails runtime calls the page may make             |
 | `desktop/internal/core/proxy.go`                  | Desktop: token and Origin checks, `/api/*` to the server       |
+| `desktop/internal/core/html_frame.go`             | Desktop: an HTML preview's frame by one-time key, no token     |
 | `desktop/internal/core/opgate.go`                 | Desktop: one change per target (web, update, server)           |
 | `desktop/internal/core/update_page.go`            | Desktop: update routes, its page, the status the PWA reads     |
 | `desktop/internal/core/self_update.go`            | Desktop: the app's own update: download, ready, restart, quit  |
@@ -295,6 +296,8 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `pwa/src/hooks/use-image-blob.ts`                 | Reads `files/raw` into a `blob:` URL (SVG: `data:`), revokes   |
 | `pwa/src/components/document-preview.tsx`         | A PDF, .xlsx or .docx: its viewer, or why, with Download       |
 | `pwa/src/utils/document-path.ts`                  | Names shown as a document preview (PDF, .xlsx, .docx)          |
+| `pwa/src/components/html-preview.tsx`             | An HTML file in a sandboxed frame: its label, Run scripts      |
+| `pwa/src/utils/html-preview.ts`                   | `files/html` URL, its check, per-tab state, the desktop key    |
 | `pwa/src/utils/prose.ts`                          | Look of a rendered document: headings, lists, code, tables     |
 | `pwa/src/components/document-message.tsx`         | Why a document cannot be shown (server and viewer codes)       |
 | `pwa/src/hooks/use-document-bytes.ts`             | Reads `files/document` into a Blob, read again per worker      |
@@ -460,6 +463,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/files_sensitive.go`                       | Names of files that usually hold secrets                       |
 | `server/files_raw.go`                             | `files/raw`: an image's bytes (worktree, or a git version)     |
 | `server/files_document.go`                        | `files/document`: a document's bytes to preview, 30 MiB        |
+| `server/files_html.go`                            | `files/html`: an HTML file under the preview policy, 4 MiB     |
 | `server/files_write.go`                           | `PUT files/content`: saves a text file (baseHash, rename)      |
 | `server/files_encoding.go`                        | Detects, decodes and encodes UTF-8/16, Shift-JIS, EUC-JP       |
 | `server/files_create.go`                          | `POST files/create`: an empty file, never replacing anything   |

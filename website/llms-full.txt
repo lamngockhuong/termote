@@ -2432,9 +2432,9 @@ A view-only session has no Rename.
 
 # File Previews
 
-> Preview a pane's files in Termote: Markdown with diagrams, CSV and TSV as a table you can search and edit, images, PDF, Excel and Word documents, and Excalidraw drawings you can edit.
+> Preview a pane's files in Termote: Markdown with diagrams, CSV and TSV as a table you can search and edit, images, PDF, Excel and Word documents, HTML pages in a sandbox, and Excalidraw drawings you can edit.
 
-Besides text, [Files](/usage/files/) shows some kinds of file as what they are: Markdown as a page, CSV and TSV as a table, an image as the picture, PDF, Excel and Word documents as a read-only preview, and Excalidraw files as a drawing you can change.
+Besides text, [Files](/usage/files/) shows some kinds of file as what they are: Markdown as a page, CSV and TSV as a table, an image as the picture, PDF, Excel and Word documents as a read-only preview, HTML pages drawn in a sandbox, and Excalidraw files as a drawing you can change.
 
 ## Markdown Preview
 
@@ -2599,6 +2599,24 @@ On a phone the same views show, with buttons to zoom a PDF (no pinch).
 | `The download was cut off`                               | The connection dropped while the file was read; **Retry** reads it again            |
 
 Older formats (`.xls`, `.doc`, `.ppt`, `.pptx`) are not previewed: they show as binary files, with Download. Changes shows documents as binary too. A document with a name that usually holds secrets asks first, as for text. A view-only session sees the preview, without Download; each read of a document is written to the server’s log.
+
+## HTML Pages
+
+[Section titled “HTML Pages”](#html-pages)
+
+An `.html` or `.htm` file opens as its source. The eye button in its bar shows the page as a browser draws it, in a frame below a bar that says it is the file’s content, not Termote. The choice holds for that file in that tab until the page is reloaded; it is not remembered on the device.
+
+* **Scripts are off.** The page shows its text, styles and inline images (`data:`), nothing else: its scripts do not run, and it cannot load anything, not even a stylesheet or an image beside it in the folder. A page that needs its scripts to show something shows that part empty.
+* **Run scripts** turns them on for that file in that tab only, until **Stop scripts**, another file, or a reload. The bar and the frame’s border turn orange while they run. Even then the page runs apart from Termote: it cannot read Termote’s sign-in, its other pages or the pane, it cannot make requests, open a window or move Termote’s page. It can still go to another address by itself, and a script could take the file’s content with it there: run scripts only in a file you trust.
+* **A link** followed in the page replaces the frame with a note that the page went elsewhere, and **Reload** shows the file again. Forms are not sent.
+
+| Shown                                         | Why                                                     |
+| --------------------------------------------- | ------------------------------------------------------- |
+| `Larger than 4 MiB (…)`                       | A page over 4 MiB is not previewed; the size is shown   |
+| `Not previewable (not an .html or .htm file)` | The file is not a regular `.html` or `.htm` file        |
+| `Another change is still running. Try again`  | The server is reading too many files at once; **Retry** |
+
+A page with a name that usually holds secrets asks first, as for text. A view-only session sees the preview too. Each preview is written to the server’s log, with whether scripts ran. Changes, and a file opened from an agent’s message, show the source only.
 
 ## Excalidraw Drawings
 
