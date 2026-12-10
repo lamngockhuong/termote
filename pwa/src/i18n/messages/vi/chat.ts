@@ -32,6 +32,10 @@ export default {
   'chat.view.empty': 'Chưa có tin nhắn nào.',
   'chat.view.newMessages': 'Có tin nhắn mới',
   'chat.view.scrollToBottom': 'Cuộn xuống cuối',
+  'chat.rail.label': 'Tin nhắn của bạn',
+  'chat.rail.goTo': 'Tới tin nhắn {n}',
+  'chat.rail.goToText': 'Tới tin nhắn {n}: {text}',
+  'chat.rail.turn': 'Tin nhắn {n}',
   'chat.start.lead':
     'Tin nhắn đầu tiên của bạn sẽ khởi động {agent} trong pane này.',
   'chat.start.agent': 'Agent',

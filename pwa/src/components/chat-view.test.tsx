@@ -454,6 +454,91 @@ describe('ChatView', () => {
     }
   })
 
+  describe('the rail of your messages', () => {
+    // jsdom has no layout: the column 40 px in, each message's top given
+    function railLayout(tops: Record<string, number> = {}) {
+      vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(
+        600,
+      )
+      vi.spyOn(
+        HTMLElement.prototype,
+        'getBoundingClientRect',
+      ).mockImplementation(function (this: HTMLElement) {
+        return {
+          left: this.hasAttribute('data-chat-column') ? 40 : 0,
+          top: tops[this.dataset.entryId ?? ''] ?? 0,
+          height: 50,
+        } as DOMRect
+      })
+    }
+    afterEach(() => vi.restoreAllMocks())
+
+    it('pressing a tick brings that message to the top of the list', () => {
+      railLayout({ e4: 300 })
+      set({ entries: entries(10) })
+      render(<ChatView {...props} />)
+      const list = screen.getByRole('region', { name: 'Conversation' })
+      list.scrollTop = 0
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Go to message 3: message 4' }),
+      )
+      expect(list.scrollTop).toBe(288)
+    })
+
+    it('draws a message not drawn yet before going to it', () => {
+      railLayout({ e0: 500 })
+      set({ entries: entries(RENDER_WINDOW + 10) })
+      render(<ChatView {...props} />)
+      const list = screen.getByRole('region', { name: 'Conversation' })
+      expect(screen.queryByText('message 0')).toBeNull()
+      list.scrollTop = 0
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Go to message 1: message 0' }),
+      )
+      expect(screen.getByText('message 0')).toBeInTheDocument()
+      expect(list.scrollTop).toBe(488)
+    })
+
+    it('a tick whose message is gone leaves the list where it is', () => {
+      railLayout()
+      set({ entries: entries(10) })
+      render(<ChatView {...props} />)
+      const list = screen.getByRole('region', { name: 'Conversation' })
+      list.scrollTop = 0
+      const tick = screen.getByRole('button', {
+        name: 'Go to message 1: message 0',
+      })
+      // The message left the list in the same moment (a reset)
+      list
+        .querySelector('[data-entry-id="e0"]')
+        ?.removeAttribute('data-entry-id')
+      fireEvent.click(tick)
+      expect(list.scrollTop).toBe(0)
+    })
+
+    it('at full width, leaves the rail room on the left only with enough messages', () => {
+      localStorage.setItem(
+        'termote-settings',
+        JSON.stringify({ chatWidth: 'full' }),
+      )
+      try {
+        set({ entries: entries(8) })
+        const { unmount } = render(<ChatView {...props} />)
+        expect(
+          screen.getByRole('region', { name: 'Conversation' }),
+        ).toHaveClass('md:pl-7')
+        unmount()
+        set({ entries: entries(5) })
+        render(<ChatView {...props} />)
+        expect(
+          screen.getByRole('region', { name: 'Conversation' }),
+        ).not.toHaveClass('md:pl-7')
+      } finally {
+        localStorage.removeItem('termote-settings')
+      }
+    })
+  })
+
   it('an empty conversation says so', () => {
     render(<ChatView {...props} />)
     expect(screen.getByText('No messages yet.')).toBeInTheDocument()
