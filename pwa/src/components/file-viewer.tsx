@@ -983,9 +983,9 @@ export function FileViewer({
   const selectionPane = reveal || mine?.reveal ? undefined : paneId
   const rootRef = useRef<HTMLDivElement>(null)
   useDomSelection(rootRef, selectionPane, path)
-  // Find in file, for a view of the text read (not an edit): a Markdown
-  // preview, whose text is the page's own, or the code view, which shows
-  // the lines near the view only. Its own bar, as the editor, a table and a
+  // Find in file, for a view of the text read (not an edit): a Markdown or
+  // Word preview, whose text is the page's own, or the code view, which
+  // shows the lines near the view only (a PDF and a workbook have theirs). Its own bar, as the editor, a table and a
   // PDF have theirs. Closed when the view changes.
   const findKind =
     !mine && !binaryView && state.kind === 'text'
@@ -994,7 +994,9 @@ export function FileViewer({
         : !previewOn
           ? 'code'
           : undefined
-      : undefined
+      : !mine && docKind === 'docx' && !sensitive
+        ? 'docx'
+        : undefined
   const [finding, setFinding] = useState(false)
   const [findShown, setFindShown] = useState(findKind)
   if (findShown !== findKind) {
@@ -1904,7 +1906,7 @@ export function FileViewer({
           onClose={() => setFinding(false)}
         />
       )}
-      {findOn && findKind === 'markdown' && (
+      {findOn && (findKind === 'markdown' || findKind === 'docx') && (
         <PreviewFind
           ref={findRef}
           scope={rootRef}

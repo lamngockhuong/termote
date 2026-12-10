@@ -91,7 +91,8 @@ export function renderDocTree(
 
 // A Word document read only: its text, headings, lists, tables and images,
 // converted in a worker that is ended when the document closes, fails or
-// takes too long. Find is the browser's: the text is the page's own.
+// takes too long. Its text is what the viewer's Find in file searches
+// (preview-find.tsx), in the page as it is.
 export default function DocxPreview({ blob, onDownload }: DocumentViewerProps) {
   const { t } = useT()
   const [attempt, setAttempt] = useState(0)
@@ -160,7 +161,9 @@ export default function DocxPreview({ blob, onDownload }: DocumentViewerProps) {
         </Banner>
       )}
       <div className="min-h-0 flex-1 overflow-auto bg-bg" data-native-menu>
-        <article className={PROSE}>{renderDocTree(doc.tree, t)}</article>
+        <article className={PROSE} data-preview-find-root="">
+          {renderDocTree(doc.tree, t)}
+        </article>
       </div>
     </div>
   )

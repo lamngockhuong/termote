@@ -169,6 +169,14 @@ vi.mock('../utils/drawing-assets', () => ({}))
 vi.mock('./pdf-preview', () => ({
   default: (p: { path: string }) => <div data-testid="pdf">{p.path}</div>,
 }))
+// The Word viewer converts in a worker (its own tests): its text stands in
+vi.mock('./docx-preview', () => ({
+  default: () => (
+    <article data-preview-find-root="" data-testid="docx">
+      Budget <strong>memo</strong> budget
+    </article>
+  ),
+}))
 vi.mock('../hooks/use-mux-api', async (orig) => ({
   ...(await orig<typeof import('../hooks/use-mux-api')>()),
   fetchFileContent: (...a: unknown[]) => mockContent(...a),
@@ -727,6 +735,28 @@ describe('FileViewer: Find in file', () => {
     await screen.findByRole('textbox', { name: 'Text of src/a.ts' })
     expect(screen.queryByRole('button', { name: 'Find in file' })).toBeNull()
     ctrlF(screen.getByRole('textbox', { name: 'Text of src/a.ts' }))
+    expect(bar()).toBeNull()
+  })
+
+  it('finds in a Word document; a PDF keeps its own', async () => {
+    mockDocument.mockReset()
+    mockDocument.mockResolvedValue(new Blob(['PK']))
+    const view = show({ path: 'memo.docx' })
+    const docx = await screen.findByTestId('docx')
+    await act(async () => {})
+    ctrlF(docx)
+    fireEvent.change(findBox(), { target: { value: 'budget memo' } })
+    expect(
+      await within(bar() as HTMLElement).findByText('1 of 1'),
+    ).toBeInTheDocument()
+    view.unmount()
+
+    mockDocument.mockResolvedValue(new Blob(['%PDF-1.7']))
+    show({ path: 'spec.pdf' })
+    const pdf = await screen.findByTestId('pdf')
+    await act(async () => {})
+    expect(screen.queryByRole('button', { name: 'Find in file' })).toBeNull()
+    ctrlF(pdf)
     expect(bar()).toBeNull()
   })
 
