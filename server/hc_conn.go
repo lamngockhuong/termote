@@ -150,13 +150,15 @@ func (p hcReadParams) hcCheck() error {
 // form, exactly one per call: herdr.seen (Seen, herdr-app docs/labels.md),
 // one of Termote's names (NameKey: termote.group, termote.tab or
 // termote.pane; Name "" removes it), or the herdr.tab a lone tab gets on its
-// first split (Tab, a fresh tab id). No other key is ever written.
+// first split (Tab, a fresh tab id), or termote.opencode (Opencode, "" removes
+// it; mux_hc_opencode.go). No other key is ever written.
 type hcLabelParams struct {
 	Terminal string
 	Seen     *uint64
 	NameKey  string
 	Name     string
 	Tab      string
+	Opencode *string
 }
 
 // hcSeenLabel is the herdr.seen form.
@@ -187,6 +189,14 @@ func (p hcLabelParams) hcCheck() error {
 			return errors.New("hc label: bad tab id")
 		}
 	}
+	if p.Opencode != nil {
+		forms++
+		if *p.Opencode != "" {
+			if _, ok := parseHcOpencodeLabel(*p.Opencode); !ok {
+				return errors.New("hc label: bad termote.opencode")
+			}
+		}
+	}
 	if forms != 1 {
 		return errors.New("hc label: not exactly one label")
 	}
@@ -201,6 +211,8 @@ func (p hcLabelParams) MarshalJSON() ([]byte, error) {
 		labels[p.NameKey] = p.Name
 	case p.Tab != "":
 		labels[hcLabelTab] = p.Tab
+	case p.Opencode != nil:
+		labels[hcLabelOpencode] = *p.Opencode
 	}
 	return json.Marshal(map[string]any{"terminal": p.Terminal, "labels": labels})
 }
@@ -392,15 +404,17 @@ type hcTerminal struct {
 	Parent  *string           `json:"parent"`
 	// Pid is the terminal's program (its shell): the Chat view finds an
 	// agent under it. Never shown.
-	Pid        *int          `json:"pid"`
-	Cols       int           `json:"cols"`
-	Rows       int           `json:"rows"`
-	Title      string        `json:"title"`
-	Turn       uint64        `json:"turn"`
-	Status     *hcStatus     `json:"status"`
-	StatusMs   *int64        `json:"status_ms"`
-	Foreground *hcForeground `json:"foreground"`
-	CreatedMs  int64         `json:"created_ms"`
+	Pid      *int      `json:"pid"`
+	Cols     int       `json:"cols"`
+	Rows     int       `json:"rows"`
+	Title    string    `json:"title"`
+	Turn     uint64    `json:"turn"`
+	Status   *hcStatus `json:"status"`
+	StatusMs *int64    `json:"status_ms"`
+	// Records: the OpenCode sessions the program reports (mux_hc_opencode.go).
+	Records    hcOpencodeRecords `json:"records"`
+	Foreground *hcForeground     `json:"foreground"`
+	CreatedMs  int64             `json:"created_ms"`
 }
 
 // hcStatus is a terminal's OSC 7501 root record, as its program reported it.

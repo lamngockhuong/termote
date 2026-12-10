@@ -487,7 +487,10 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   found under the pane's shell (executable named `opencode`, argv not a subcommand, not
   `--standalone` or `--server`), or on Herdr the id Herdr's OpenCode integration reported for the
   pane, else that TUI's `--session` found under the pane's shell through `pane.process_info` (as
-  for Codex; a TUI Termote starts or resumes always has one); never one a client names. The id must match `^ses[A-Za-z0-9_]{1,64}$` and goes into a
+  for Codex; a TUI Termote starts or resumes always has one), or on herdr-core, for a TUI without
+  `--session`, the session its 7501 records reported (untrusted: bound to that TUI process and confirmed by the
+  service to exist in the pane's folder before anything is read; see herdr-core in [mux](mux.md)); never one a
+  client names. The id must match `^ses[A-Za-z0-9_]{1,64}$` and goes into a
   service URL path only after that check; message, permission and form ids are kept only when
   they match `msg_`/`per_`/`frm_` plus up to 64 alphanumerics (a message id `_` too: a fork's copies end in `_<n>`), and a pending request only when its
   `sessionID` is the pane's session. A TUI without such an id, or with no usable service, is

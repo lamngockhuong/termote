@@ -58,3 +58,18 @@ func hcDefaultEndpoint(env []string) string {
 	}
 	return `\\.\pipe\herdr-core-` + user.String() + "-" + hcSession(env) + ".sock"
 }
+
+// hcLongPath is p with every 8.3 short name in it long (GetLongPathName),
+// else p: a folder may be named either way by OpenCode and by the core.
+func hcLongPath(p string) string {
+	in, err := windows.UTF16PtrFromString(p)
+	if err != nil {
+		return p
+	}
+	buf := make([]uint16, 32768)
+	n, err := windows.GetLongPathName(in, &buf[0], uint32(len(buf)))
+	if err != nil || n == 0 || int(n) > len(buf) {
+		return p
+	}
+	return windows.UTF16ToString(buf[:n])
+}

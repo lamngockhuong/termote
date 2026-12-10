@@ -341,3 +341,21 @@ func claudeProcAlive(pid int, procStart string) bool {
 	start, ok := procStartTime(pid)
 	return ok && start == procStart
 }
+
+// findOpencodeTUINow is the OpenCode TUI without --session running under
+// rootPID, found by a fresh walk: the only process whose reported sessions
+// an hc pane takes (mux_hc_opencode.go).
+func findOpencodeTUINow(rootPID int) (claudeProc, bool) {
+	if rootPID <= 0 || !agentProcSupported {
+		return claudeProc{}, false
+	}
+	children, err := procChildrenFunc()
+	if err != nil {
+		return claudeProc{}, false
+	}
+	p, ok := walkForClaude(rootPID, children)
+	if !ok || p.agent != "opencode" || p.opencodeSession != "" {
+		return claudeProc{}, false
+	}
+	return p, true
+}

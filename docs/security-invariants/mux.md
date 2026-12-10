@@ -230,8 +230,8 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     labels `herdr.space`, `herdr.tab` (checked: non-empty, bounded, no control or format
     character), `herdr.seen=0` and, when given, `termote.group` and `termote.tab` (`validHcName`,
     bounded); never argv or env, so the core runs the machine's own shell. `terminal.label` writes
-    exactly one label per call, in one of three typed forms (`hcLabelParams`): `herdr.seen`
-    (below); a name, `termote.group`, `termote.tab` or `termote.pane` (`validHcName`, bounded, or
+    exactly one label per call, in one of four typed forms (`hcLabelParams`): `herdr.seen`
+    (below); `termote.opencode` (below; `parseHcOpencodeLabel` must take it, or `""`); a name, `termote.group`, `termote.tab` or `termote.pane` (`validHcName`, bounded, or
     `""`, which removes it: hc 0.1.16 and 0.1.23 merge labels and drop an empty one); or the
     `herdr.tab` a lone tab gets on its first split (a fresh id, `freshHcTabID`). A name never goes
     with `herdr.seen`, and no other key can be written. Names read back from the `termote.*`
@@ -359,6 +359,28 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     terminal. The label is written only for an agent terminal with a local id, only to raise it
     (or when missing), once per turn; a viewer back within 10 s writes only a turn that ended
     meanwhile. A failed write is logged, never returned, and never holds the stream.
+  - OpenCode without `--session` (`server/mux_hc_opencode.go`): an OpenCode TUI reports each session it
+    works on, or waits in, as a 7501 record keyed by the session id (`records`, a `map<string, Status>`), only
+    while that session works or waits. Only keys `isOpencodeSessionID` takes with `app` `opencode` are
+    decoded (`hcOpencodeRecords`, at most 32, sorted); every other record and field is dropped. Any program
+    printing in the terminal can report one, so an id is untrusted: it is taken only from a report (never from
+    screen text, such as the `opencode -s ses_...` OpenCode prints on exit), and bound to the OpenCode TUI
+    without `--session` a fresh walk finds under the terminal's program right after (`findOpencodeTUINow`,
+    the argv rule of the Chat view; `hcOpencodeOwner`: a hash of its pid and start time); one reported while
+    no such TUI runs is dropped, and is never taken by the next OpenCode. While the latest report names more
+    than one session (`/new` during a turn) none is chosen; once it names one again, that one is. The chosen
+    session stays after the turn's end and is kept in `termote.opencode` (`o1 <owner> <chosen|-> <id>...`,
+    at most 32 ids and 1 KiB, the oldest dropped first), written only on a terminal with a space, so the Chat
+    view survives a restart of Termote; the label is only a hint, read again with its owner and checked on
+    every read. The Chat view gets the session only for the same TUI process, while the latest report names
+    at most one, and only once the user's OpenCode service confirms it exists and runs in the pane's folder
+    (`confirmOpencode`; both folders compared as long, clean paths, `sameLongPath`: Windows 8.3 short names
+    on either side). The state is per terminal and creation (`created_ms`), dropped on `removed`, `lost`,
+    `finished` and, for gone terminals, in a fresh snapshot; `restarted` drops it and removes the label. One
+    write queue per terminal runs off the event loop (`opencodeLoop`); a failed write is logged, never
+    returned, never holds the stream, and is tried again at the next change. OpenCode clears its status as it
+    quits, before its process is gone: while its TUI is found with no status, the queue looks again a second
+    later, at most `hcOpencodeQuitTries` times, so the label of a TUI gone is removed.
   - Errors: the core's text is logged only; clients get `codedError` codes (503 `unavailable`
     while the core does not answer).
 - **herdr-core restore_screen** (`server/hc_restore_screen.go`, `server/small_file.go`; `GET|PUT

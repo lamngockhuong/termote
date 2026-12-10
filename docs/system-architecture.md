@@ -230,8 +230,10 @@ attach a terminal, health) with three implementations:
   herdr-app's mode, zoom, swap, resize and pane names answer `unsupported`. Agent status, a
   blocked agent's kind and reason and its progress come from the program's own OSC 7501 report;
   `herdr.seen` is shared with every Herdr client
-  (`mux_hc_seen.go`). `hc_stream.go` attaches a full client as a viewer that may type at the
-  terminal's size, a view-only one with `observe`, and attaches again after the core restarts; in
+  (`mux_hc_seen.go`). An OpenCode run without `--session` gets its session from its 7501 records, bound to
+  that process, confirmed by its service and kept in `termote.opencode` (`mux_hc_opencode.go`).
+  `hc_stream.go` attaches a full client as a viewer that may type at the terminal's size, a view-only one
+  with `observe`, and attaches again after the core restarts; in
   Termote's own layout the layout view drives each pane to its box, one driver per terminal (the
   last client to interact). `hc_restore_screen.go` reads and writes `restore_screen` in the core's
   `config.toml` for Settings.

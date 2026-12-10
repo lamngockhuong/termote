@@ -842,7 +842,10 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   only marked: `read` from the transcript it already read, `wait` and `wait --job` from one more
   `agent/transcript` read of each pane reported done (a read the server refuses marks nothing);
   the exit status, the job's state and its read mark stay as they are. `read`,
-  `send`, `answer`, `stop` and `wait` refuse a pane that runs no agent, before any request to it. `wait` follows
+  `send`, `answer`, `stop` and `wait` refuse a pane that runs no agent, before any request to it. On herdr-core an OpenCode
+  started without `--session` has a session for `read`, `send` and `answer` only once the server chose one from its
+  reports and its service confirmed it (see herdr-core in [mux](mux.md)); until then the server answers that the
+  pane has no agent session. `wait` follows
   the activity ring after a mark of each pane's own (`pane@seq`: `send` and `start` print it for the
   pane they gave work to, `wait` for each pane it did not report; `--after` is the mark of a pane
   named without one, the latest seq when neither is given; a pane named twice with marks of its own keeps the older;

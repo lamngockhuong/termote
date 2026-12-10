@@ -40,24 +40,33 @@ func (m *hcMux) AgentSessionNow(ctx context.Context, paneID string) (AgentSessio
 
 // hcAgentFinders walk the processes under a terminal's program: the
 // agent's session, and the agent starting before its session is known.
+// opencodeTUI finds the OpenCode TUI without --session under a pid, and
+// opencodeConfirm asks the service about a session (mux_hc_opencode.go).
 var hcAgentFinders = struct {
 	session, starting       func(key string, pid int) (AgentSession, bool)
 	sessionNow, startingNow func(pid int) (AgentSession, bool)
-}{findClaudeSession, findStartingSession, findClaudeSessionNow, findStartingSessionNow}
+	opencodeTUI             func(pid int) (claudeProc, bool)
+	opencodeConfirm         func(id, dir string) (string, bool)
+}{findClaudeSession, findStartingSession, findClaudeSessionNow, findStartingSessionNow, findOpencodeTUINow, confirmOpencode}
 
-// agentSession finds Claude Code or Codex under the terminal's program. A
-// terminal whose program is gone (lost, waiting for its new shell) has none.
+// agentSession finds Claude Code, Codex or OpenCode under the terminal's
+// program. A terminal whose program is gone (lost, waiting for its new
+// shell) has none. An OpenCode TUI without --session gets the session its
+// reports chose (opencodeSession).
 func (m *hcMux) agentSession(ctx context.Context, paneID string, fresh bool) (AgentSession, bool, error) {
-	pid, err := m.agentRoot(ctx, paneID)
-	if err != nil || pid <= 0 {
+	t, err := m.requirePane(ctx, paneID)
+	if err != nil || t.Pid == nil || *t.Pid <= 0 {
 		return AgentSession{}, false, err
 	}
 	var s AgentSession
 	var ok bool
 	if fresh {
-		s, ok = hcAgentFinders.sessionNow(pid)
+		s, ok = hcAgentFinders.sessionNow(*t.Pid)
 	} else {
-		s, ok = hcAgentFinders.session(paneID, pid)
+		s, ok = hcAgentFinders.session(paneID, *t.Pid)
+	}
+	if ok && s.Agent == "opencode" && s.ID == "" {
+		m.opencodeSession(t, &s)
 	}
 	s.Target = paneID
 	return s, ok, nil

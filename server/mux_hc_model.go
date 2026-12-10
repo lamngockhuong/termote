@@ -690,13 +690,16 @@ type hcState struct {
 	left    map[string]time.Time
 	wrote   map[string]uint64
 	rejoin  time.Duration // hcSeenRejoin
+
+	// opencode: each terminal's OpenCode sessions (mux_hc_opencode.go).
+	opencode map[string]*hcOpencode
 }
 
 func newHcState() *hcState {
 	return &hcState{
 		terminals: map[string]*hcTerminal{},
 		viewers:   map[string]int{}, left: map[string]time.Time{}, wrote: map[string]uint64{},
-		rejoin: hcSeenRejoin,
+		rejoin: hcSeenRejoin, opencode: map[string]*hcOpencode{},
 	}
 }
 
@@ -799,10 +802,11 @@ func (s *hcState) apply(ev hcEvent) (doc hcDocName, docVersion uint64, isDoc boo
 		c.Keep = d.Keep
 	case "status":
 		var d struct {
-			Status *hcStatus `json:"status"`
+			Status  *hcStatus         `json:"status"`
+			Records hcOpencodeRecords `json:"records"`
 		}
 		json.Unmarshal(ev.Data, &d)
-		c.Status = d.Status
+		c.Status, c.Records = d.Status, d.Records
 	case "turn":
 		var d struct{ Turn uint64 }
 		json.Unmarshal(ev.Data, &d)
