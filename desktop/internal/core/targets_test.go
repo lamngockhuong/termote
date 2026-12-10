@@ -186,11 +186,17 @@ func TestSettings(t *testing.T) {
 		t.Fatal("no config dir")
 	}
 	dirOf := func(d string) func() (string, error) { return func() (string, error) { return d, nil } }
-	if d, _ := configDir("windows", dirOf("roaming"), dirOf("local")); d != filepath.Join("local", "termote-desktop") {
+	if d, _ := configDir("windows", false, dirOf("roaming"), dirOf("local")); d != filepath.Join("local", "termote-desktop") {
 		t.Fatal("windows:", d)
 	}
-	if d, _ := configDir("linux", dirOf("config"), dirOf("cache")); d != filepath.Join("config", "termote-desktop") {
+	if d, _ := configDir("windows", true, dirOf("roaming"), dirOf("local")); d != filepath.Join("local", "termote-desktop-store") {
+		t.Fatal("windows, packaged:", d)
+	}
+	if d, _ := configDir("linux", false, dirOf("config"), dirOf("cache")); d != filepath.Join("config", "termote-desktop") {
 		t.Fatal("linux:", d)
+	}
+	if webviewDataDir(false, "cfg") != "" || webviewDataDir(true, "cfg") != filepath.Join("cfg", "webview2") {
+		t.Fatal("webviewDataDir")
 	}
 	if got := ListTargets("/x"); len(got) == 0 || got[0].ID != LocalTarget {
 		t.Fatal(got)

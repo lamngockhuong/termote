@@ -397,6 +397,38 @@ describe('UpdatesSection', () => {
       )
     })
 
+    // A copy the Microsoft Store installed: the Store updates it, always
+    // said, never the release page's download
+    it('says the Microsoft Store updates a Store copy', () => {
+      mockState.app = {
+        version: '1.12.0',
+        canUpdate: false,
+        reason:
+          'The app was installed from the Microsoft Store, which updates it.',
+        store: true,
+      }
+      mockState.latest = { ...LATEST, version: '1.13.0' }
+      renderSection({ onUpdateApp: vi.fn(async () => undefined) })
+      expect(
+        screen.getByText('The Microsoft Store updates this app.'),
+      ).toBeInTheDocument()
+      expect(screen.queryByText(/Download the new app/)).not.toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: /Update the app/ }),
+      ).not.toBeInTheDocument()
+      expect(
+        screen.getByRole('link', { name: 'Release notes for v1.13.0' }),
+      ).toBeInTheDocument()
+    })
+
+    it('says the Microsoft Store updates a Store copy on the newest release', () => {
+      mockState.app = { version: '1.13.0', canUpdate: false, store: true }
+      renderSection()
+      expect(
+        screen.getByText('The Microsoft Store updates this app.'),
+      ).toBeInTheDocument()
+    })
+
     it('names no reason the app did not give', () => {
       mockState.app = { version: '1.12.0', canUpdate: false }
       mockState.latest = { ...LATEST, version: '1.13.0' }

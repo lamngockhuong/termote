@@ -175,6 +175,7 @@ Covers the desktop app and its proxy between the webview and the desktop socket.
 - Desktop self-update
 - Desktop installers
 - Desktop release build
+- Desktop Microsoft Store channel
 
 ## [Machines](machines.md)
 

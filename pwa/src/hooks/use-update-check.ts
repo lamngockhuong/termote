@@ -37,13 +37,15 @@ interface DesktopCheck {
 // build from source), whether it can update itself here, and why not (the
 // app's own words). updateTo: the version its "Update the app" takes, ''
 // for none, undefined from an app too old to tell (the page then offers
-// the server's version); aheadOfServer: that version is past the server's.
+// the server's version); aheadOfServer: that version is past the server's;
+// store: a copy the Microsoft Store installed, which the Store updates.
 export interface DesktopApp {
   version: string
   canUpdate: boolean
   reason?: string
   updateTo?: string
   aheadOfServer?: boolean
+  store?: boolean
 }
 
 function parseApp(app: DesktopCheck['app']): DesktopApp | null {
@@ -60,6 +62,7 @@ function parseApp(app: DesktopCheck['app']): DesktopApp | null {
           : ''
         : undefined,
     aheadOfServer: app.aheadOfServer === true,
+    store: app.store === true,
   }
 }
 

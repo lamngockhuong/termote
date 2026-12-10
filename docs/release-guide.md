@@ -115,6 +115,8 @@ publish:     the draft goes public, then the website deploys
 homebrew:    after publish, a stable release only: the formula in the Homebrew tap,
              then homebrew-verify installs it on macOS and Linux
 termote-plugins: after publish, a stable release only: the plugin marketplace
+desktop-msix: after publish, a stable release whose desktop packages shipped: the Microsoft
+             Store bundle (desktop-msix.yml), a workflow artifact only
 ```
 
 The `desktop` job calls `.github/workflows/desktop.yml`, which packages the desktop app with
@@ -142,6 +144,28 @@ can push to that repository and nothing else. A tap already on a newer version (
 line) is left as it is. `homebrew-verify` then runs `brew install lamngockhuong/tap/termote` on
 `macos-latest` and `ubuntu-latest` with no secret; a new `brew audit` rule failing there means fixing
 the generator and running `homebrew` again. `make test-homebrew-formula` tests the generator.
+
+The `desktop-msix` job calls `.github/workflows/desktop-msix.yml` after `publish`, for a stable release
+only, never on a dry run, and only when the desktop packages shipped (`complete`). With no secret and no
+environment, it refuses a draft, a pre-release or a missing release, downloads the release's two Windows zips,
+`checksums.txt` and `checksums.txt.sig`, checks the signature with the key `install.sh` pins and each zip's
+sha256 against it, then on `windows-2025` runs `scripts/package-desktop-msix.ps1` (the SDK's `makeappx`): it
+puts each zip's own exe, byte for byte, in an amd64 and an arm64 MSIX package and bundles them as
+`termote-desktop-<v>-windows.msixbundle` with its `.sha256`, unsigned (the Store signs what it distributes).
+The bundle is the run's artifact `termote-desktop-<v>-windows-msix`, kept 90 days; it is never a release
+asset nor in `checksums.txt`. Nothing waits on it: a failure fails only that job and adds a warning
+(`desktop-msix-failed`). To rebuild a published version's bundle (a variable fixed, the artifact expired, the
+Store refused it), run `desktop-msix` by hand (Run workflow, the version); never run a published release
+again for it, which would replace its signed assets and move Latest. CI packs the same bundle on a pull
+request that touches the desktop app, from that run's zips with a placeholder identity
+(`termote-desktop-windows-msix`, 7 days), to sideload and try.
+
+Only the maintainer uploads the bundle in Partner Center, on an account with phishing-resistant MFA, after
+checking that the file's sha256 equals the artifact's `.sha256`. The Store certifies each submission, so a
+Store copy lags each release by that review: submit promptly when a release changes the server's API, since
+an older Store copy then shows the app-old page until the Store updates it. The Store has no rollback; a bad
+version is fixed by submitting the next release (or a hotfix release) and, for a staged rollout, by halting
+it in Partner Center.
 
 The `termote-plugins` job writes the [termote-plugins](https://github.com/lamngockhuong/termote-plugins)
 marketplace (the orchestrator skill as a Claude Code and Codex plugin) with
@@ -178,6 +202,19 @@ Settings → Environments → `release`, not repository secrets: only a run the 
 | `RELEASE_SIGNING_KEY`        | Ed25519 private key that signs `checksums.txt` (and `.sshsig`)        | `release`         |
 | `HOMEBREW_TAP_DEPLOY_KEY`    | Private half of a write deploy key on `lamngockhuong/homebrew-tap`    | `homebrew`        |
 | `TERMOTE_PLUGINS_DEPLOY_KEY` | Private half of a write deploy key on `lamngockhuong/termote-plugins` | `termote-plugins` |
+
+### Repository Variables
+
+Settings → Secrets and variables → Actions → Variables. The Microsoft Store package identity, from the
+Partner Center reservation (Product identity). `desktop-msix` fails when one is empty, and the packing script
+takes only plain values (letters, digits and a few separators). Changing them changes which Store product a
+bundle installs as: treat it as a security-relevant change, made only by the maintainer.
+
+| Variable                         | Holds                                     |
+| -------------------------------- | ----------------------------------------- |
+| `MSSTORE_IDENTITY_NAME`          | `Package/Identity/Name`                   |
+| `MSSTORE_PUBLISHER`              | `Package/Identity/Publisher` (`CN=...`)   |
+| `MSSTORE_PUBLISHER_DISPLAY_NAME` | `Package/Properties/PublisherDisplayName` |
 
 ### Add Docker Hub Secrets
 

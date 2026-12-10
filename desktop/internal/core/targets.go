@@ -225,12 +225,13 @@ func (s *SettingsStore) change(fn func(*Settings)) error {
 // ConfigDir is the app's own dir: <user config dir>/termote-desktop, on
 // Windows under %LocalAppData% (os.UserCacheDir), not the roaming
 // %AppData%: the device cookie kept there must not follow a roaming profile
-// to a profile server or another machine.
+// to a profile server or another machine. A packaged copy (the Store's) has
+// a folder of its own, apart from a zip or setup install's.
 func ConfigDir() (string, error) {
-	return configDir(runtime.GOOS, os.UserConfigDir, os.UserCacheDir)
+	return configDir(runtime.GOOS, Packaged(), os.UserConfigDir, os.UserCacheDir)
 }
 
-func configDir(goos string, config, local func() (string, error)) (string, error) {
+func configDir(goos string, packaged bool, config, local func() (string, error)) (string, error) {
 	base := config
 	if goos == "windows" {
 		base = local
@@ -239,7 +240,21 @@ func configDir(goos string, config, local func() (string, error)) (string, error
 	if err != nil {
 		return "", err
 	}
+	if packaged {
+		return filepath.Join(dir, storeConfigName), nil
+	}
 	return filepath.Join(dir, "termote-desktop"), nil
+}
+
+// WebviewDataDir is the WebView2 data folder of the app whose config
+// folder is dir: "" (WebView2's own, under the exe's name) unless packaged.
+func WebviewDataDir(dir string) string { return webviewDataDir(Packaged(), dir) }
+
+func webviewDataDir(packaged bool, dir string) string {
+	if !packaged {
+		return ""
+	}
+	return filepath.Join(dir, webviewDataName)
 }
 
 // LoadSettings reads the settings in dir; missing or unreadable ones are

@@ -252,6 +252,9 @@ type SelfInstaller struct {
 	goarch  string
 	now     func() time.Time
 	wait    time.Duration
+	// packaged tells a copy run from an MSIX package (Packaged; nil: not
+	// one), whose update is the Store's.
+	packaged func() bool
 	// BeforeSwap, when set, runs once the new version is downloaded,
 	// checked and unpacked, at the end of the stage (while the app is up,
 	// never at the commit or at quit): an error stops the update (the
@@ -271,12 +274,15 @@ func NewSelfInstaller(dir, version string, lock *InstanceLock) *SelfInstaller {
 	}
 	return &SelfInstaller{
 		dir: dir, version: version, exe: exe, lock: lock, fetch: newReleaseFetcher(), plat: newSwapPlatform(),
-		goos: runtime.GOOS, goarch: runtime.GOARCH, now: time.Now, wait: handoffWait,
+		goos: runtime.GOOS, goarch: runtime.GOARCH, now: time.Now, wait: handoffWait, packaged: Packaged,
 	}
 }
 
 // Supported tells whether this copy can update itself, and why not.
 func (s *SelfInstaller) Supported() (bool, string) {
+	if s.isPackaged() {
+		return false, "The app was " + errStore.Error() + "."
+	}
 	if !releaseVersionRe.MatchString(s.version) {
 		return false, "This is a build from source: update it from the source, or install a release from " + releasesURL + "."
 	}
@@ -288,6 +294,9 @@ func (s *SelfInstaller) Supported() (bool, string) {
 	}
 	return true, ""
 }
+
+// isPackaged reports a copy run from an MSIX package.
+func (s *SelfInstaller) isPackaged() bool { return s.packaged != nil && s.packaged() }
 
 // Handoff is a swapped update that waits for the old copy to close its
 // windows (the app quits, then runs it).
@@ -311,6 +320,9 @@ func (s *SelfInstaller) Apply(ctx context.Context, v string, step func(string)) 
 // It holds the update lock until its Staged is committed or discarded; a
 // cancelled ctx removes what it wrote and lets the lock go.
 func (s *SelfInstaller) Stage(ctx context.Context, v string, step func(string), progress func(done, total int64)) (*Staged, error) {
+	if s.isPackaged() {
+		return nil, errStore
+	}
 	if !releaseVersionRe.MatchString(s.version) || !releaseVersionRe.MatchString(v) ||
 		compareVersions(v, signedUpdateVersion) < 0 || compareVersions(v, s.version) <= 0 {
 		return nil, fmt.Errorf("v%s is not a newer signed release than v%s", v, s.version)
@@ -617,6 +629,9 @@ func UpdateNonce() string {
 // AtStart handles what an update left, before the app's windows exist:
 // the new copy's word, an old copy that died, files left over.
 func (s *SelfInstaller) AtStart(nonce string) StartAction {
+	if s.isPackaged() {
+		return StartAction{}
+	}
 	m, err := readMarker(s.dir)
 	cur, locErr := "", errors.New("no exe")
 	if s.exe != "" {

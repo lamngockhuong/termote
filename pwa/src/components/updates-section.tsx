@@ -205,6 +205,11 @@ export function UpdatesSection({
                 })
               : t('settings.updates.notChecked')}
           </p>
+          {desktopApp?.store && (
+            <p className="m-0 text-[12px] text-fg-muted">
+              {t('settings.updates.appStore')}
+            </p>
+          )}
         </div>
         <Button
           variant="secondary"
@@ -357,10 +362,12 @@ export function UpdatesSection({
             </Button>
           ) : (
             <>
-              <p className="m-0 text-[12px] text-fg-muted">
-                {t('settings.updates.appManual')}
-                {desktopApp.reason ? ` ${desktopApp.reason}` : ''}
-              </p>
+              {!desktopApp.store && (
+                <p className="m-0 text-[12px] text-fg-muted">
+                  {t('settings.updates.appManual')}
+                  {desktopApp.reason ? ` ${desktopApp.reason}` : ''}
+                </p>
+              )}
               <a
                 href={RELEASES + appTo}
                 target="_blank"

@@ -598,6 +598,7 @@ export default {
   'settings.updates.appAhead':
     'Ứng dụng này (v{app}) mới hơn Termote (v{server}); một vài tính năng mới có thể chỉ dùng được sau khi cập nhật Termote.',
   'settings.updates.appManual': 'Tải bản mới của ứng dụng từ trang phát hành.',
+  'settings.updates.appStore': 'Microsoft Store cập nhật ứng dụng này.',
   'settings.updates.runStarted':
     'Đang cập nhật trong tab {name}. Kết nối sẽ ngắt trong lúc server khởi động lại.',
   'settings.updates.runAlready': 'Đã có một lượt cập nhật đang chạy',

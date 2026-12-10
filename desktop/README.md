@@ -55,7 +55,9 @@ opens without a Gatekeeper prompt. A copy run from its mounted DMG (`/Volumes/`)
 copy updates itself like the zip's, then writes its version into its Apps & features entry
 (`uninstall_entry_windows.go`) once its start is final. `TestSelfSwapDarwinReal` runs the whole macOS update on a copy of a real
 release when asked (its comment lists the variables).
-Elsewhere, and in a development build, Settings names the version to download. A release build gets its version
+A copy installed from the Microsoft Store (an MSIX package, `internal/core/packaged*.go`) never updates
+itself: the Store does, and Settings, the app-old page and the server's update dialog say so, the dialog also
+warning that the app may not open the server's new version until the Store updates it. Elsewhere, and in a development build, Settings names the version to download. A release build gets its version
 from `scripts/package-desktop.sh` (`-X main.versionStamp=termote-desktop-version=<v>`); `make build-desktop`
 builds `dev`, which never updates itself.
 
@@ -121,6 +123,18 @@ the installer and its uninstaller, or the script refuses the zip. The `.deb`/`.r
 and the icon, and depend on GTK 4 and WebKitGTK 6.0. CI uploads them as a second artifact per leg
 (`termote-desktop-installers-<os>-<arch>`), installs the Windows setup and the Linux packages on a pull request,
 and the release ships them only when every leg made them, beside the packages above.
+
+### Microsoft Store bundle
+
+`scripts/package-desktop-msix.ps1` (Windows, the Windows SDK's `makeappx`) builds
+`termote-desktop-<v>-windows.msixbundle`, unsigned, from a release's two Windows zips: the manifest template
+and logos are in [`build/windows/msix/`](build/windows/msix/) (the logos from `make brand-assets`), and the
+script checks that each package holds its zip's exe byte for byte. `.github/workflows/desktop-msix.yml` builds
+it after a stable release is published, from the zips verified against the signed `checksums.txt`, as a
+workflow artifact the maintainer uploads to the Store; it is not a release asset (`docs/release-guide.md`).
+The Store copy runs on Windows 11 only and keeps its own data, `%LOCALAPPDATA%\termote-desktop-store` and its
+WebView2 folder inside it (in the package's private storage, removed with the app), apart from a zip or setup
+install: it pairs with each server again as its own device, and nothing is moved between the two.
 
 Before a release that ships a new Wails version, check its advisories (see `docs/release-guide.md`).
 
@@ -192,6 +206,7 @@ with `logs clean --json` after a dialog (`internal/core/logs.go`); Skills runs `
 | `internal/core/prefs.go`          | The page's language and notification choices                                                             |
 | `internal/core/native_text.go`    | The words of the native dialogs and menu, in English and Vietnamese, as the page's language says         |
 | `internal/core/page_text.go`      | The words of the app's own pages and of the messages they show, joined to the native ones                |
+| `internal/core/packaged*.go`      | Whether this copy runs from an MSIX package (the Microsoft Store's): no self-update, its own data        |
 | `internal/core/badge.go`          | The icon's count the page posts to `/desktop/badge`; `launcher_entry.go` shows it on Linux               |
 | `badge.go`                        | That count on the dock (macOS) or the taskbar button (Windows), through Wails' dock service              |
 | `internal/core/notify.go`         | The server's event feed turned into native notifications                                                 |

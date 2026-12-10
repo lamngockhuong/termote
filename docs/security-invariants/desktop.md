@@ -552,7 +552,8 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   server (Mux backend update in [mux.md](mux.md)), and where no tab can run it (`unsupported_shell`,
   `no_client`, psmux) Settings shows the command, never `POST /desktop/update`.
 - **Desktop self-update** (`desktop/internal/core/self_update.go`, `self_download.go`, `release_key.go`,
-  `self_swap.go`, `self_swap_<os>.go`, `instance_lock*.go`, `version_compare.go`, `desktop/main.go`,
+  `self_swap.go`, `self_swap_<os>.go`, `instance_lock*.go`, `version_compare.go`, `packaged*.go`, `targets.go`,
+  `desktop/main.go`,
   `scripts/package-desktop.sh`): the app replaces itself only after the user's click in a native dialog a
   page cannot click: "Update server and app" (the target's check says a newer release exists, or could not
   tell, and names an install that updates itself: never a `checkout` or an `unknown` one, which `termote update`
@@ -613,7 +614,17 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   evaluating (the zip's one exe extracted with no `..`, absolute or backslash path, its size bounded);
   macOS only outside App Translocation, in a writable folder, with the same bundle id and the new bundle's
   version, `codesign --verify` and `ditto` (tried on a Mac with the release's bundles, in `/Applications`
-  too; `darwinSwapEnabled` stays as the switch); elsewhere the app only says a newer version exists. The running copy is renamed to
+  too; `darwinSwapEnabled` stays as the switch); elsewhere the app only says a newer version exists. A copy run
+  from an MSIX package (the Microsoft Store's: `core.Packaged()`, `GetCurrentPackageFullName` read once per
+  process, true only when it names a package, false on any error and on other OSes) never updates itself:
+  `Supported` refuses it first, whatever its version or exe, `Stage` refuses before any lock, download or
+  file, and `AtStart` touches no marker, result or leftover; its update is the Store's, and Settings, the
+  app-old page (no releases link, no button) and the server-only dialog say so, the dialog also warning that
+  the app may not open the server's new version until the Store updates it (the user still chooses; the
+  server's update is unchanged). It keeps its own config folder `%LOCALAPPDATA%\termote-desktop-store` and
+  its WebView2 data under it (`webview2`, Wails' `WebviewUserDataPath`), so it never opens a zip or setup
+  install's `running.lock`, `self-update.lock`, settings or cookies, and pairs again as its own device; an
+  unpackaged copy keeps `%LOCALAPPDATA%\termote-desktop` and WebView2's own folder. The running copy is renamed to
   `<it>.old` and the new one, prepared beside it in a `.termote-desktop-update-*` directory, takes its name; a
   failed second rename puts the old one back at once. Every running copy holds `running.lock` shared
   (flock, `LockFileEx` on Windows); an update takes `self-update.lock` exclusively from its stage (once no
@@ -669,10 +680,10 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   names it installed, its two shortcuts (the Desktop one only when it made it), its key
   `HKCU\...\Uninstall\TermoteDesktop`, then `RMDir` (never `/r`) `$INSTDIR`, and the update marker and
   results only when the marker's `cur` is this install's exe (they name files now gone; another copy's
-  marker is how that copy recovers, so it stays). The app's data, shared by every copy (`%LOCALAPPDATA%\termote-desktop`
+  marker is how that copy recovers, so it stays). The app's data, shared by every unpackaged copy (`%LOCALAPPDATA%\termote-desktop`
   and WebView2's `%AppData%\termote-desktop.exe`, fixed paths in the script), goes only on the user's tick
   (unticked by default) or `/S /PURGE`, and only after the running check passed; the CLI's
-  `%LOCALAPPDATA%\termote` is never touched. Self-update replaces only `termote-desktop.exe`, so a file added
+  `%LOCALAPPDATA%\termote` and a Store copy's `termote-desktop-store` are never touched. Self-update replaces only `termote-desktop.exe`, so a file added
   beside it in the zip needs an installer and uninstaller change in the same change: the script refuses a
   zip entry the uninstaller does not delete. A release build writes its version into that key's
   `DisplayVersion` only once its start is final (`ConfirmStart`: no update pending, or the update
@@ -696,3 +707,24 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   `-tags production` by `make test-desktop` and CI's `desktop-test`) checks the linked Wails drops DevTools
   under the tag, `TestDevBuildHasDevTools` that a development build keeps them; `make build-desktop` and
   `go test` keep DevTools for development
+- **Desktop Microsoft Store channel** (`scripts/package-desktop-msix.ps1`, `desktop/build/windows/msix/`,
+  `.github/workflows/desktop-msix.yml`, the `desktop-msix` jobs of `release.yml` and `ci.yml`): the Store's
+  bundle holds the published release's own exes and nothing built for it. `desktop-msix.yml` takes only a
+  published stable release (no draft, no pre-release), checks `checksums.txt.sig` with the key `install.sh`
+  pins and each Windows zip's sha256 against that listing, and runs with `contents: read`, no `secrets:` and
+  no environment; its pack job runs only the Windows SDK's `makeappx` and the script, never a Go build or a
+  dependency of the project. The script extracts exactly `termote-desktop-<v>-windows-<arch>/termote-desktop.exe`
+  and `LICENSE` from each zip, refuses an exe without the `termote-desktop-version=<v>` stamp or of another
+  machine type, and checks its own bundle before writing anything: both arch packages, each manifest's
+  identity and version, each exe equal byte for byte to its zip's. The identity (`MSSTORE_IDENTITY_NAME`,
+  `MSSTORE_PUBLISHER`, `MSSTORE_PUBLISHER_DISPLAY_NAME`, repository variables) reaches the script through
+  `env:` only, never pasted into `run:`; an empty one fails the job, and the script takes only allowlisted
+  values (`^[A-Za-z0-9.-]{3,50}$`, `^CN=[A-Za-z0-9 .,=-]+$`, plain words), so none can break out of the
+  manifest's XML. The placeholder publisher `CN=Termote Dev` and a pre-release version are refused without
+  `-AllowPrerelease`, which only CI's pull request job passes. The bundle is a workflow artifact, never a
+  release asset nor in `checksums.txt`, and is uploaded unsigned (the Store signs it). Only the maintainer
+  submits in Partner Center, with phishing-resistant MFA; the uploaded file's sha256 must equal the
+  artifact's `.sha256`, and the exe a Store install runs must equal the signed zip's. The manifest asks only
+  `runFullTrust` and admits Windows 11 only (`MinVersion` 10.0.22000.0, the builds where a packaged app's
+  child processes, the CLI included, were measured to write the real profile). The packaged app itself:
+  Desktop self-update
