@@ -664,6 +664,7 @@ func (c *cli) reportStarted(p *startPlan, sup supervisor) {
 	if saved != nil && saved.Container != nil && o.user != saved.authUser() {
 		c.infof("The container shares this username; it takes it at its next 'termote container up'")
 	}
+	c.warnSharedPassword(saved)
 }
 
 func (c *cli) cmdStart(args []string) error {
@@ -928,6 +929,28 @@ func containerAuth(saved *savedConfig) authSide {
 		a.pass, a.unreadable = cc.Password, cc.PasswordUnreadable
 	}
 	return a
+}
+
+// sharesNativePassword reports whether saved holds a container with sign-in
+// on but no password of its own while the native server has one: one that an
+// older version (2.33.0 or earlier) started, with the native server's password,
+// and that no container up has run since. Read from the saved config alone: the
+// container may have been taken down since.
+func sharesNativePassword(saved *savedConfig) bool {
+	if saved == nil || saved.Password == "" {
+		return false
+	}
+	cc := saved.Container
+	return cc != nil && !cc.NoAuth && cc.Password == "" && !cc.PasswordUnreadable
+}
+
+// warnSharedPassword warns, while sharesNativePassword, how to give the
+// container its own password and the native server a new one. It never names
+// either password.
+func (c *cli) warnSharedPassword(saved *savedConfig) {
+	if sharesNativePassword(saved) {
+		c.warnf("The saved container was started by an older Termote with the native server's password and may still run with it: give the container its own with 'termote container up', then change the native server's with 'termote start --fresh'")
+	}
 }
 
 // freshCommand is the command that sets a new password on the container or
@@ -1423,6 +1446,7 @@ func (c *cli) cmdRestart(args []string) error {
 		return fmt.Errorf("%v; last log lines:\n%s", err, tailFile(c.serverLog(), 15))
 	}
 	c.infof("Termote restarted (%s)", sup.Name())
+	c.warnSharedPassword(saved)
 	if setWeb {
 		if saved.webOff() {
 			c.infof("Web: %s", webOffLine)

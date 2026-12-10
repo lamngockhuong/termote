@@ -162,7 +162,7 @@ Part of the [security invariants](README.md): who gets in and as what: config, s
   `requireWriteRole`, so a route added later is closed without remembering to. Reads: transcript,
   commands (the pane's project commands and skills only where Files would show them: none under a
   root Files hides from view-only, else only files git tracks, `projectView`; the user's and the
-  plugins' stay), snapshot (`viewSnapshot`: no tmux default session, and Herdr is not started; `withoutMeta`: no metadata and no pane process's `cwd`, which names projects, of panes the view stream may not show too, `TestWithoutMetaDropsCwd`), push key and `worktrees` GET are allowed; `agent/prompt` carries no
+  plugins' stay), snapshot (`viewSnapshot`: no tmux default session, and Herdr is not started; `withoutMeta`: no metadata and no pane process's `cwd`, which names projects, of panes the view stream may not show too, `TestWithoutMetaDropsCwd`), push key and `worktrees` GET (no worktree `path` and no `setup` run, `handleList`) are allowed; `agent/prompt` carries no
   `promptId`, body, options or free-text option, a form's fields by key, type and title only, and no
   title taken from the dialog's text rather than its header (a Claude dialog's title is kept only
   when it is a question's or one of `claudeDialogHeaders`, since a rule the text draws at column 0
@@ -530,7 +530,11 @@ Part of the [security invariants](README.md): who gets in and as what: config, s
   config an older version saved, when the container shared the native password) it sets a new one
   and never copies the native one; for an older config it then says once that the container has its
   own password and that the container's browsers sign in and its paired devices pair again (they are
-  bound to the password). `container up --fresh`
+  bound to the password). `start`, `restart` and `update` warn, from the saved config alone (no
+  container runtime is asked), while a saved container with sign-in on has no password of its own
+  and the native server has one (`sharesNativePassword` in `server/cli_start.go`): a container 2.33.0
+  or earlier started, which may still run with the native password; the warning names `termote
+  container up`, then `termote start --fresh`, and never a password. `container up --fresh`
   replaces only the container's password, `start --fresh` only the native one; `--no-auth` on
   either side keeps that side's saved password. A password typed at the prompt that equals the
   other side's is refused (a generated one is used), and a generated one never equals it. Neither

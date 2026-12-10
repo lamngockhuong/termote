@@ -158,3 +158,27 @@ func TestRestartUnderLaunchdWhileBootingOut(t *testing.T) {
 		t.Fatalf("saved port %d", cfg.Port)
 	}
 }
+
+// restart, with or without options of start (and so start, which reports the
+// same way), warns while the saved container still runs with the native
+// server's password, never naming it.
+func TestRestartWarnsSharedContainerPassword(t *testing.T) {
+	for _, args := range [][]string{{"restart"}, {"restart", "--allow-host=b.lan"}} {
+		tc, _ := socketCLI(t)
+		port := freePort(t)
+		tc.saveConfig(savedConfig{Port: port, Password: "native-secret-7f3a", Mux: "herdr", HerdrAllowNoAuth: true, Container: &containerConfig{Port: freePort(t)}})
+		svc := &modeService{c: tc.cli}
+		tc.testSupervisors = []supervisor{noInstallService{svc, t}}
+		if err := svc.Start(); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { svc.Stop() })
+		if code := tc.main(args); code != 0 {
+			t.Fatalf("%v: code %d\n%s%s", args, code, tc.stdout.String(), tc.stderr.String())
+		}
+		out := tc.stdout.String() + tc.stderr.String()
+		if !strings.Contains(out, "then change the native server's with 'termote start --fresh'") || strings.Contains(out, "native-secret-7f3a") {
+			t.Errorf("%v: output:\n%s", args, out)
+		}
+	}
+}
