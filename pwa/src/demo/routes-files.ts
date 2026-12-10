@@ -460,6 +460,9 @@ export const FILES_ROUTES: Record<string, Handler> = {
   'GET /panes/{id}/files/raw': () => fail(415, 'not_image', 'not an image'),
   'GET /panes/{id}/files/document': () =>
     fail(415, 'not_document', 'not a document'),
+  // Nor does it offer an HTML preview (no caps.htmlPreview)
+  'GET /panes/{id}/files/html': () =>
+    fail(415, 'not_html', 'not an .html or .htm file'),
   'GET /panes/{id}/files/download': unsupported,
   // The demo's agents name no file outside their folders
   'POST /panes/{id}/files/mentioned': () =>
