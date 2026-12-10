@@ -213,9 +213,11 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     started when the command returns or the hook ends, killed included (Unix: it runs in the group of a
     `/bin/sh` guard that kills that group at end of file on a pipe only the hook writes; Windows: a
     kill-on-close Job Object, the command started suspended until it is in the job), and sends only the
-    normalized windows over the local socket within 150 ms, never loading the config (no password
-    decrypted) and never over TCP. `POST /api/mux/plan-limits/report` answers 404 off the local socket,
-    and keeps a report only for a directory the manifest lists: no account comes from it alone.
+    normalized windows and the session's context share over the local socket within 150 ms, never
+    loading the config (no password decrypted) and never over TCP. `POST /api/mux/plan-limits/report`
+    answers 404 off the local socket, and keeps the windows only for a directory the manifest lists: no
+    account comes from it alone. The context part is not held to the manifest: any process of the user
+    can send one for any session, which only changes the context share the overview shows.
 
 - **Agent subagents** (`server/agent_subagents.go`, `GET /api/mux/panes/{id}/agent/subagents`):
   `requireMethod(GET)`, `crossSiteRejection`, `requireAgentRead`; internal errors are logged only.

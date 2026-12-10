@@ -113,7 +113,10 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   image, in order, on a character boundary) puts parts of the text between them, each pasted
   and confirmed on its own, then Enter, with the process and session re-checked between
   pastes and before text pasted first. Text starting with `!` always goes after every image,
-  so it is never a shell escape; a `/` command keeps its images in its arguments, and is refused
+  which does not keep it from being a shell escape: an agent may drop the images' placeholders
+  from the line before it looks for the `!`, so a message from the CLI whose first text that is not
+  blank starts with `!` is refused whatever images come before it (see Agents CLI in [`agents.md`](agents.md)), and the
+  PWA's user may still send one; a `/` command keeps its images in its arguments, and is refused
   while Codex works as a command without images is (an image before it makes it text, queued). If a step fails after the first paste, the box is cleared with one `C-c` only when
   the same idle agent shows nothing but one of the states this request pasted; otherwise 409
   `partial_paste` and nothing is touched.
