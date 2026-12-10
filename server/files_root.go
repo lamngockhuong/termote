@@ -616,6 +616,12 @@ type rootResolver struct {
 	// repoChecks: what checkRepoRoot found for a root, forgotten when
 	// Termote writes under it (forgetRepoChecks).
 	repoChecks *ttlCache[struct{}]
+	// repoCheckTimeout bounds one check of a repository's files
+	// (boundedRepoCheck); checking holds the roots whose check still runs
+	// past it.
+	repoCheckTimeout time.Duration
+	checkingMu       sync.Mutex
+	checking         map[string]*repoCheckRun
 	// inContainer and ownedByServer are replaced by tests.
 	inContainer   func() bool
 	ownedByServer func(path string) bool
@@ -658,14 +664,16 @@ func (s *settling[T]) see(v T, now time.Time) T {
 
 func newRootResolver(git *gitRunner) *rootResolver {
 	rr := &rootResolver{
-		git:           git,
-		resolved:      newTTLCache[filesRoot](filesRootTTL),
-		repoChecks:    newTTLCache[struct{}](filesRootTTL),
-		inContainer:   runningInContainer,
-		ownedByServer: ownedByServer,
-		windows:       runtime.GOOS == "windows",
-		panes:         map[string]*paneRootState{},
-		now:           time.Now,
+		git:              git,
+		resolved:         newTTLCache[filesRoot](filesRootTTL),
+		repoChecks:       newTTLCache[struct{}](filesRootTTL),
+		repoCheckTimeout: gitTimeout,
+		checking:         map[string]*repoCheckRun{},
+		inContainer:      runningInContainer,
+		ownedByServer:    ownedByServer,
+		windows:          runtime.GOOS == "windows",
+		panes:            map[string]*paneRootState{},
+		now:              time.Now,
 	}
 	git.checkRoot = rr.checkRepoRoot
 	git.checkTree = rr.checkRepoTree
@@ -686,7 +694,7 @@ func (rr *rootResolver) checkRepoRoot(root string) error {
 			abs, err = evalSymlinks(abs)
 		}
 		if err == nil {
-			err = rr.repoConfigRefused(abs)
+			err = rr.boundedRepoCheck(abs, func() error { return rr.repoConfigRefused(abs) })
 		}
 		if err != nil {
 			log.Printf("files: the repository of %s is not handed to git: %v", root, err)
@@ -695,6 +703,51 @@ func (rr *rootResolver) checkRepoRoot(root string) error {
 		return struct{}{}, nil
 	})
 	return err
+}
+
+// errRepoCheckSlow: checking a repository's files took longer than
+// repoCheckTimeout.
+var errRepoCheckSlow = errors.New("checking the repository took too long")
+
+// repoCheckRun is a check of one root that is still running.
+type repoCheckRun struct {
+	done chan struct{}
+	err  error // set before done closes
+}
+
+// boundedRepoCheck runs check for root and gives up after repoCheckTimeout:
+// a file the repository names may block a read, and every request for the
+// root waits on its check. A check that gave up keeps running until it
+// returns (a blocked read cannot be cancelled); meanwhile a caller for root
+// (another spelling of it, which the cache keeps apart) waits for that run,
+// within its own bound, instead of starting another.
+func (rr *rootResolver) boundedRepoCheck(root string, check func() error) error {
+	rr.checkingMu.Lock()
+	run, running := rr.checking[root]
+	if !running {
+		run = &repoCheckRun{done: make(chan struct{})}
+		rr.checking[root] = run
+	}
+	rr.checkingMu.Unlock()
+	if !running {
+		go func() {
+			defer func() {
+				rr.checkingMu.Lock()
+				delete(rr.checking, root)
+				rr.checkingMu.Unlock()
+				close(run.done)
+			}()
+			run.err = check()
+		}()
+	}
+	t := time.NewTimer(rr.repoCheckTimeout)
+	defer t.Stop()
+	select {
+	case <-run.done:
+		return run.err
+	case <-t.C:
+		return errRepoCheckSlow
+	}
 }
 
 // paneRoot resolves the root of a pane and keeps it stable while the pane's

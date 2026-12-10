@@ -294,7 +294,9 @@ Part of the [security invariants](README.md): creating, saving pasted images, up
   entry by `deletedAt` only, never the mtime a rename keeps: 7 days, then the oldest past 1 GiB,
   never one younger than an hour; names left half done (a payload or a record alone, a `.part`)
   go 10 minutes after the sweep first sees them; a payload that is the restored file itself (a
-  `linkat` restore that died) is only unlinked; only `^[0-9a-f]{32}(\.json(\.part)?)?$` names
+  `linkat` restore that died) is only unlinked, found by an `Lstat` of the record's path only after
+  that path passed the link check (`trashPathCheck`, `checkLocalLinks`: on Windows a folder on it
+  that became a link off a drive is never followed); only `^[0-9a-f]{32}(\.json(\.part)?)?$` names
   are removed, never through a directory or a symlink; a `discard` record without its payload is
   swept like a `file` one. `GET files/content?hash=1` answers
   `{root, path, size, hash}` with no text for any regular file (no `hash` past 512 MiB), even a

@@ -69,3 +69,57 @@ func TestRepoConfigRefusedWorktreesLink(t *testing.T) {
 		t.Errorf("worktrees link to a share: err = %v, want errRemoteLink", err)
 	}
 }
+
+// An entry of the git directory that git opens by name and that is a link
+// to a share refuses the repository: only the link itself is read, no
+// connection is made. A link that stays on the drive passes.
+func TestRepoConfigRefusedGitDirEntryLinks(t *testing.T) {
+	for _, entry := range []string{"index", "refs", "packed-refs", `info\exclude`, `refs\heads`, `objects\pack\p.pack`, `objects\info\packs`,
+		`refs\heads\main`, `refs\tags\v\1`, `logs\HEAD`, `logs\refs\heads\main`, `worktrees\w\index`} {
+		dir := fakeRepo(t, withFiles(gitDirFiles(".git/", ""), ".git/info/", "", ".git/objects/pack/", "", ".git/objects/info/", "",
+			".git/refs/heads/", "", ".git/refs/tags/v/", "", ".git/logs/refs/heads/", "", ".git/worktrees/w/", ""))
+		at := filepath.Join(dir, ".git", entry)
+		os.RemoveAll(at)
+		if err := os.Symlink(`\\192.0.2.1\s\x`, at); err != nil {
+			t.Skipf("no symbolic links here: %v", err)
+		}
+		if err := newTestRoots().repoConfigRefused(dir); !errors.Is(err, errRemoteLink) {
+			t.Errorf("%s link to a share: err = %v, want errRemoteLink", entry, err)
+		}
+	}
+	dir := fakeRepo(t, withFiles(gitDirFiles(".git/", ""), "idx", ""))
+	if err := os.Symlink(filepath.Join(dir, "idx"), filepath.Join(dir, ".git", "index")); err != nil {
+		t.Fatal(err)
+	}
+	if err := newTestRoots().repoConfigRefused(dir); err != nil {
+		t.Errorf("index link on the drive: %v", err)
+	}
+}
+
+// A .git link to a local gitfile naming a share is read as git reads it.
+func TestRepoConfigRefusedGitLinkToShareGitfile(t *testing.T) {
+	dir := fakeRepo(t, map[string]string{"gitfile": `gitdir: \\192.0.2.1\s\r` + "\n"})
+	if err := os.Symlink(filepath.Join(dir, "gitfile"), filepath.Join(dir, ".git")); err != nil {
+		t.Skipf("no symbolic links here: %v", err)
+	}
+	if err := newTestRoots().repoConfigRefused(dir); !errors.Is(err, errRepoOffDrive) {
+		t.Errorf("err = %v, want errRepoOffDrive", err)
+	}
+}
+
+// A path a repository names relative to its git dir is checked as written
+// too: a ".." after a link goes up from where the link leads, as git's
+// realpath goes, so a link to a share there is found.
+func TestRepoConfigRefusedDotDotAfterLink(t *testing.T) {
+	dir := fakeRepo(t, withFiles(gitDirFiles(".git/", ""), ".git/sub/deep/", "", ".git/commondir", "a/../b\n"))
+	g := filepath.Join(dir, ".git")
+	if err := os.Symlink(filepath.Join(g, "sub", "deep"), filepath.Join(g, "a")); err != nil {
+		t.Skipf("no symbolic links here: %v", err)
+	}
+	if err := os.Symlink(`\\192.0.2.1\s`, filepath.Join(g, "sub", "b")); err != nil {
+		t.Fatal(err)
+	}
+	if err := newTestRoots().repoConfigRefused(dir); !errors.Is(err, errRemoteLink) {
+		t.Errorf("err = %v, want errRemoteLink", err)
+	}
+}

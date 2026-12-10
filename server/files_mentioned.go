@@ -207,6 +207,14 @@ func (f *filesAPI) handleMentioned(w http.ResponseWriter, r *http.Request) {
 		f.error(w, "files mentioned", err)
 		return
 	}
+	// On Windows a path off a drive letter outside the Places is refused
+	// before the transcript is read or anything stats it: opening a file on
+	// \\host\share sends that host the user's NTLM hash, and the agent may
+	// have copied the path from anything it read.
+	if f.roots != nil && f.roots.refusesDir(p, f.roots.windows) {
+		f.error(w, "files mentioned", errPathNotAllowed)
+		return
+	}
 	ctx, cancel := context.WithTimeout(r.Context(), filesTimeout)
 	defer cancel()
 	paneID := r.PathValue("id")
@@ -217,6 +225,14 @@ func (f *filesAPI) handleMentioned(w http.ResponseWriter, r *http.Request) {
 	}
 	if !ok {
 		f.error(w, "files mentioned", errNotMentioned)
+		return
+	}
+	// A link on the way to another computer's share (a repository can hold
+	// one) is refused before anything follows it: the checks below resolve
+	// the path through resolvedPath, which keeps it as written when the link
+	// check refuses it, and the Stat after them would follow the link.
+	if _, err := evalSymlinks(p); errors.Is(err, errRemoteLink) {
+		f.error(w, "files mentioned", errPathNotAllowed)
 		return
 	}
 	dir, base := filepath.Dir(p), filepath.Base(p)

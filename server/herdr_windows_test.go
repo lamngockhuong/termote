@@ -122,29 +122,72 @@ func TestHerdrPipeServerUser(t *testing.T) {
 	}
 	conn.Close()
 
-	old := herdrExpectedUser
-	t.Cleanup(func() { herdrExpectedUser = old })
-	herdrExpectedUser = func() (*windows.SID, error) {
-		return windows.CreateWellKnownSid(windows.WinLocalSystemSid)
+	old := herdrExpectedOwners
+	t.Cleanup(func() { herdrExpectedOwners = old })
+	herdrExpectedOwners = func() ([]*windows.SID, error) {
+		s, err := windows.CreateWellKnownSid(windows.WinLocalSystemSid)
+		return []*windows.SID{s}, err
 	}
 	if _, err := dialHerdr(context.Background(), f.path); err == nil {
 		t.Error("pipe of another user accepted")
 	}
-	herdrExpectedUser = func() (*windows.SID, error) { return nil, errors.New("no token") }
+	herdrExpectedOwners = func() ([]*windows.SID, error) { return nil, errors.New("no token") }
 	if _, err := dialHerdr(context.Background(), f.path); err == nil {
 		t.Error("pipe accepted without knowing the current user")
 	}
 }
 
-func TestCheckPipeServerUserErrors(t *testing.T) {
+func TestCheckPipeOwnerErrors(t *testing.T) {
 	a, b := net.Pipe() // no Fd
 	defer a.Close()
 	defer b.Close()
-	if err := checkPipeServerUser(a); err == nil {
+	if err := checkPipeOwner(a); err == nil {
 		t.Error("conn without a handle accepted")
 	}
 	if _, err := pipeServerUser(windows.InvalidHandle); err == nil {
 		t.Error("invalid handle accepted")
+	}
+}
+
+// The owner of the pipe object decides, not the process serving it: a pipe
+// whose owner reads as another user is refused even though this process
+// serves it, and one whose owner cannot be read is refused too.
+func TestHerdrPipeOwnerDecides(t *testing.T) {
+	f := newFakeHerdr(t)
+	old := pipeOwner
+	t.Cleanup(func() { pipeOwner = old })
+	pipeOwner = func(windows.Handle) (*windows.SID, error) {
+		return windows.CreateWellKnownSid(windows.WinLocalSystemSid)
+	}
+	if _, err := dialHerdr(context.Background(), f.path); err == nil {
+		t.Error("a pipe owned by another user accepted")
+	}
+	pipeOwner = func(windows.Handle) (*windows.SID, error) { return nil, errors.New("no owner") }
+	if _, err := dialHerdr(context.Background(), f.path); err == nil {
+		t.Error("a pipe whose owner cannot be read accepted")
+	}
+	// The default owner of this token is one the pipe may have.
+	if o, err := tokenDefaultOwner(windows.GetCurrentProcessToken()); err != nil || o == nil {
+		t.Errorf("token default owner = %v, %v", o, err)
+	}
+	// Owned by this user, served by a process of another: refused.
+	pipeOwner = old
+	prevServer := pipeServerUser
+	t.Cleanup(func() { pipeServerUser = prevServer })
+	pipeServerUser = func(windows.Handle) (*windows.SID, error) {
+		return windows.CreateWellKnownSid(windows.WinLocalSystemSid)
+	}
+	if _, err := dialHerdr(context.Background(), f.path); err == nil {
+		t.Error("a pipe served by another user accepted")
+	}
+	pipeServerUser = prevServer
+	if conn, err := dialHerdr(context.Background(), f.path); err != nil {
+		t.Errorf("own pipe refused: %v", err)
+	} else {
+		conn.Close()
+	}
+	if _, err := tokenDefaultOwner(windows.Token(windows.InvalidHandle)); err == nil {
+		t.Error("an invalid token has a default owner")
 	}
 }
 

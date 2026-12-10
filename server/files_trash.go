@@ -290,9 +290,18 @@ func (s *trashStore) sweepLocked() {
 	s.trimLocked(now, payloads, records)
 }
 
+// trashPathCheck is checkLocalLinks, which tests replace.
+var trashPathCheck = checkLocalLinks
+
 // restoredLinkLocked reports whether the file at rec's path is fi itself.
+// The stored path is checked for links first: a folder on it may have been
+// replaced by a link to another computer's share since (Windows).
 func (s *trashStore) restoredLinkLocked(rec trashRecord, fi fs.FileInfo) bool {
-	at, err := os.Lstat(filepath.Join(rec.Root, filepath.FromSlash(rec.Path)))
+	p := filepath.Join(rec.Root, filepath.FromSlash(rec.Path))
+	if trashPathCheck(p) != nil {
+		return false
+	}
+	at, err := os.Lstat(p)
 	return err == nil && os.SameFile(at, fi)
 }
 
