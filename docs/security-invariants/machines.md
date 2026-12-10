@@ -234,7 +234,14 @@ Part of the [security invariants](README.md): other Termote servers reached over
   the machine gave it, before `ModifyResponse`, and clear this server's own headers, which are put
   back in front of the final answer's); every
   answer but a 101 gets `Content-Security-Policy: sandbox; default-src 'none'` (plus inline style and
-  `data:` images) and `nosniff`, so nothing a machine serves runs as a page of this origin. A client asks
+  `data:` images) and `nosniff`, so nothing a machine serves runs as a page of this origin. A 2xx of
+  `files/html` (exactly `isHTMLPreviewPath`, `machineHTMLPreview`) gets this server's HTML preview policy
+  instead, picked from the query this server forwarded (`scripts=1`, the browser's), never from the
+  machine, with `Content-Type: text/html` (`; charset=utf-8` only when the machine sent exactly that);
+  `securityHeaders` set the same policy without `X-Frame-Options` on that path already, so the
+  machine's copy is dropped and the answer carries it once (`machineInterimDrop.dropSame`); a refusal
+  keeps its JSON type and `svgPolicy` beside this server's preview policy (Previewing an HTML file in
+  [`files-read.md`](files-read.md)). A client asks
   one machine for at most 16 stream tokens per 30 s (4 for the view role; else 429 `busy`): on the machine
   every forwarded token has the same empty device. A machine that cannot be reached answers 502 `machine_offline|machine_unauthorized|
   machine_incompatible` (a changed host key is `machine_unauthorized`); a write the machine took whole
