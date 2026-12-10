@@ -292,7 +292,12 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   `--no-daemon`, `opencode` → `--session ses_<26 random base32>`, a new id the server makes for
   each start (`rand.Text`), so the pane has a session to show from the start; else 400 `invalid_kind`; the prompt goes through
   `cleanText` and `agentMaxText` as a message's text (413 `text_too_long`; empty once cleaned →
-  400 `invalid_request`), and absent (`termote agents start` without one) means none. The PWA's start composer
+  400 `invalid_request`), and absent (`termote agents start` without one) means none. From the CLI
+  (`cliRequest`) a prompt whose text, after any blank, starts with `!` is refused with 403 `shell_refused`
+  before anything is typed or written, as a message is (`shellEscape`; `termote agents start` refuses it
+  before it makes a tab or a worktree), and every start the CLI asks for is logged as `audit: agent_start`
+  (pane, kind, the prompt's SHA-256 and length, never the prompt, started, by, peer_pid;
+  `TestAgentStartFromCLIRefusesShellEscape`); the PWA's user may still start with one. The PWA's start composer
   (every backend with `caps.agentStart`, `pwa/src/components/start-composer.tsx`, never on a view-only
   device; the PWA has no start without a message) sends the first
   message's text as `prompt`; a message with images starts without it, as does one refused with 409
@@ -915,12 +920,14 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   `send` reads the transcript's cursor and sends once more only on `session_changed`, as the PWA's
   `sendToAgent`; an answer that may have been applied (`socketMaybeSent`) is never sent again. The
   server refuses a message from the CLI (the socket, Basic auth, or another Termote's CLI over the
-  bridge, `cliRequest`) whose first text, after any blank, starts with `!` (403 `shell_refused`,
-  before anything is typed): Claude Code, Codex and OpenCode run such a line as a shell command,
-  past every permission dialog and grant, so an orchestrator the user lets run `termote agents`
-  unasked would otherwise run any command in any agent's pane; text after an image, or with a `!`
-  further on, is sent, and the PWA's user may still send one (`shellEscape`,
-  `TestMessageFromCLIRefusesShellEscape`). Every message the CLI sends is logged once its text is
+  bridge, `cliRequest`) whose first text that is not blank, after any blank, starts with `!` (403
+  `shell_refused`, before anything is typed), whatever images come before it: Claude Code, Codex and
+  OpenCode run such a line as a shell command, past every permission dialog and grant, and an agent may
+  drop an image's placeholder before it looks for the `!`, so an orchestrator the user lets run
+  `termote agents` unasked would otherwise run any command in any agent's pane; text with a `!`
+  further on is sent, and the PWA's user may still send one, after an image too (`shellEscape`,
+  `TestMessageFromCLIRefusesShellEscape`, `TestMessageFromCLIImageBeforeShellEscape`). The first
+  prompt of `termote agents start` is checked the same way (Starting an agent). Every message the CLI sends is logged once its text is
   typed or refused by the agent, as `audit: agent_message` (pane, the text's SHA-256 and length,
   never the text, images, sent, by, peer_pid).
   `answer` sends the `promptId` the server issued with the choice (a number, `cancel`, `next` or

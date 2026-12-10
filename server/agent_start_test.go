@@ -1,8 +1,12 @@
 package main
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"regexp"
 	"slices"
 	"strings"
@@ -807,5 +811,65 @@ func TestAgentStartPromptOnHerdrPwsh(t *testing.T) {
 	}
 	if files := startPromptFiles(t, dir); len(files) != 0 {
 		t.Errorf("files = %q", files)
+	}
+}
+
+// A start prompt from the CLI that the agent would run as a shell command
+// ("!" first, after any blank) is refused before anything is typed or
+// written, as a message is; every start the CLI asks for is logged as
+// audit: agent_start, with the prompt's hash and size, never its text. The
+// PWA's user may still start with one, and is not logged.
+func TestAgentStartFromCLIRefusesShellEscape(t *testing.T) {
+	dir := useStartPromptDir(t, "start-prompts")
+	f := newFakeHerdr(t)
+	f.mu.Lock()
+	f.procs = map[string]any{startPane: fakeProcessInfo(startPane, 100, 100, fakeProc(100, "bash", "bash"))}
+	f.mu.Unlock()
+	h, _ := startAPI(t, f)
+	setShellStartProc(t, "")
+	logs := captureLogs(t)
+	post := func(req *http.Request) (int, map[string]any) {
+		req.Header.Set("Content-Type", "application/json")
+		rec := serve(h, req)
+		return rec.Code, decodeBody(t, rec)
+	}
+	fromSocket := func(body string) (int, map[string]any) {
+		return post(onLocalSocket(httptest.NewRequest(http.MethodPost, startPath, strings.NewReader(body))))
+	}
+	for _, prompt := range []string{"!touch /tmp/x", "  \n!id"} {
+		b, _ := json.Marshal(map[string]string{"kind": "codex", "prompt": prompt})
+		if code, body := fromSocket(string(b)); code != http.StatusForbidden || body["code"] != "shell_refused" {
+			t.Errorf("%q from the CLI = %d %v, want 403 shell_refused", prompt, code, body)
+		}
+	}
+	if calls := startCalls(f); slices.ContainsFunc(calls, func(s string) bool { return strings.HasPrefix(s, "pane.send_text") }) {
+		t.Errorf("a refused start typed: %q", calls)
+	}
+	if files := startPromptFiles(t, dir); len(files) != 0 {
+		t.Errorf("a refused start wrote %q", files)
+	}
+	if strings.Contains(logs.String(), "audit: agent_start") {
+		t.Errorf("a refused start was logged as started: %s", logs)
+	}
+
+	if code, body := fromSocket(`{"kind":"claude","prompt":"fix it!"}`); code != http.StatusOK || body["prompt"] != true {
+		t.Fatalf("a prompt with a later ! from the CLI = %d %v", code, body)
+	}
+	sum := sha256.Sum256([]byte("fix it!"))
+	want := `audit: agent_start pane="` + startPane + `" kind="claude" prompt_sha256="` + hex.EncodeToString(sum[:]) + `" chars="7" started="true" by="socket"`
+	if !strings.Contains(logs.String(), want) || strings.Contains(logs.String(), "fix it") {
+		t.Errorf("logs = %s, want %s", logs, want)
+	}
+
+	logs.Reset()
+	f.mu.Lock()
+	f.procs = map[string]any{startPane: fakeProcessInfo(startPane, 100, 100, fakeProc(100, "bash", "bash"))}
+	f.mu.Unlock()
+	h, _ = startAPI(t, f)
+	if code, body := post(httptest.NewRequest(http.MethodPost, startPath, strings.NewReader(`{"kind":"claude","prompt":"!ls"}`))); code != http.StatusOK || body["prompt"] != true {
+		t.Errorf("! from the PWA = %d %v", code, body)
+	}
+	if strings.Contains(logs.String(), "audit: agent_start") {
+		t.Errorf("a start from the PWA was logged: %s", logs)
 	}
 }

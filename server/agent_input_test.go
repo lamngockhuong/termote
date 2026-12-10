@@ -1856,9 +1856,9 @@ func postFromSocket(t *testing.T, h http.Handler, path string, body any) (int, m
 }
 
 // A message from the CLI that the agent would run as a shell command ("!"
-// first, after any blank) is refused before anything is typed; text with a
-// "!" elsewhere, or after an image (then it is text, never a command), is
-// sent. The PWA's user may still send one.
+// first in its first text, after any blank, whatever images come before it)
+// is refused before anything is typed; text with a "!" elsewhere is sent.
+// The PWA's user may still send one.
 func TestMessageFromCLIRefusesShellEscape(t *testing.T) {
 	shortConfirm(t)
 	cur := cursorFor(testSessionID)
@@ -1880,8 +1880,15 @@ func TestMessageFromCLIRefusesShellEscape(t *testing.T) {
 	if code, body := postJSON(t, agentMux(f), "/api/mux/panes/0/agent/message", map[string]string{"text": "!ls", "cursor": cur}); code != http.StatusNoContent || len(f.pasted) != 1 {
 		t.Errorf("! from the PWA = %d %v, pasted %v", code, body, f.pasted)
 	}
-	if !shellEscape([]string{" !x"}) || shellEscape([]string{"", "!x"}) || shellEscape([]string{"x !y"}) || shellEscape(nil) {
-		t.Error("shellEscape: wrong part or position")
+	for _, parts := range [][]string{{" !x"}, {"", "!x"}, {"", " \n", "\t!x"}, {"", "", "!x"}} {
+		if !shellEscape(parts) {
+			t.Errorf("shellEscape(%q) = false", parts)
+		}
+	}
+	for _, parts := range [][]string{{"x !y"}, {"x ", "!y"}, {"", "x", "!y"}, {"", ""}, nil} {
+		if shellEscape(parts) {
+			t.Errorf("shellEscape(%q) = true", parts)
+		}
 	}
 }
 
@@ -1907,5 +1914,32 @@ func TestDraftPreview(t *testing.T) {
 		if got := draftPreview(tt.in); got != tt.want {
 			t.Errorf("draftPreview(%q) = %q, want %q", tt.in, got, tt.want)
 		}
+	}
+}
+
+// An image before the text does not let a "!" through from the CLI: the
+// first text is checked whatever comes before it, with the image put at the
+// start by the client or by the server (no offsets), and nothing is typed.
+// The PWA's user may still send one after an image.
+func TestMessageFromCLIImageBeforeShellEscape(t *testing.T) {
+	shortImageWait(t)
+	for _, at := range [][]int{nil, {0}} {
+		f := newFakeWriter()
+		imageAgent(f, 0)
+		mux, ids, _ := imageMux(t, f, 1)
+		code, body := postFromSocket(t, mux, "/api/mux/panes/0/agent/message",
+			map[string]any{"text": " !touch /tmp/x", "cursor": cursorFor(testSessionID), "images": ids, "at": at})
+		if code != http.StatusForbidden || body["code"] != "shell_refused" {
+			t.Errorf("image at %v then ! from the CLI = %d %v, want 403 shell_refused", at, code, body)
+		}
+		if len(f.pasted) != 0 || len(f.keys) != 0 {
+			t.Errorf("image at %v then ! from the CLI typed %q %v", at, f.pasted, f.keys)
+		}
+	}
+	f := newFakeWriter()
+	imageAgent(f, 0)
+	mux, ids, _ := imageMux(t, f, 1)
+	if code, body := postMessageAt(t, mux, "!ls", ids, []int{0}); code != http.StatusNoContent {
+		t.Errorf("image then ! from the PWA = %d %v pasted %q", code, body, f.pasted)
 	}
 }

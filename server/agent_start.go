@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -273,6 +274,14 @@ func (a *agentAPI) startAgent(w http.ResponseWriter, r *http.Request) {
 		jsonErrorCode(w, "invalid_request", "prompt is empty", http.StatusBadRequest)
 		return
 	}
+	// The prompt is the agent's first message: from the CLI it never starts
+	// with "!", as a message it sends never does (handleMessage). The PWA's
+	// user still may.
+	cli := cliRequest(r)
+	if cli && shellEscape([]string{prompt}) {
+		a.writeFailure(w, errShellFromCLI)
+		return
+	}
 	line, err := a.startIssueLine(body.Job)
 	if err != nil {
 		a.startError(w, err)
@@ -356,6 +365,13 @@ func (a *agentAPI) startAgent(w http.ResponseWriter, r *http.Request) {
 	}
 	if !tryLine {
 		name, err = st.StartAgent(ctx, paneID, body.Kind, args, prompt, body.NewTab)
+	}
+	if cli {
+		// Every start the CLI asks for, as every message it sends: the
+		// prompt's hash and size, never its text, and who asked.
+		sum := sha256.Sum256([]byte(prompt))
+		auditf("agent_start", "pane", paneID, "kind", body.Kind, "prompt_sha256", hex.EncodeToString(sum[:]), "chars", len(prompt),
+			"started", err == nil || errors.Is(err, errStartUnknown), "by", cliAuditBy(r), "peer_pid", localPeerPID(r.Context()))
 	}
 	switch {
 	case err == nil || errors.Is(err, errStartUnknown):

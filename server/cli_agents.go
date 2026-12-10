@@ -1712,10 +1712,14 @@ func (c *cli) agentsStart(args []string) error {
 		}
 	}
 	// A prompt the server refuses for sure is refused before a worktree or
-	// a tab is made for it: on Windows every shell is refused one
+	// a tab is made for it: one the agent would run as a shell command
+	// (shellEscape), and on Windows every shell is refused one
 	// (startShellOK). This command reaches the server over the local socket
 	// only, so the server runs on this OS. A pane's shell (pwsh) is known
 	// only once its pane is open, and that refusal names what stays.
+	if shellEscape([]string{prompt}) {
+		return errors.New("a prompt sent from the CLI never starts with \"!\": the agent would run it as a shell command; nothing was started")
+	}
 	if prompt != "" && startPromptGOOS == "windows" {
 		return fmt.Errorf("a prompt cannot be handed to an agent at its start on Windows; start it without one, " +
 			"then give it the task (Claude Code: termote agents send <pane> -)")
