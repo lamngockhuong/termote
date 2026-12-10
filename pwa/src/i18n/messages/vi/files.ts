@@ -695,6 +695,8 @@ export default {
   'files.tableFind.close': 'Đóng tìm kiếm',
   'files.tableFind.closeTitle': 'Đóng (Escape)',
   'files.tableFind.hidden': 'Không tìm trong các cột đang ẩn',
+  'files.previewFind.open': 'Tìm trong file',
+  'files.previewFind.label': 'Tìm trong file',
   'files.cell.copied': 'Đã sao chép giá trị',
   'files.cell.copyFailed': 'Không sao chép được giá trị',
   'files.cell.value': 'Giá trị',

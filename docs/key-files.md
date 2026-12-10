@@ -294,6 +294,12 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `pwa/src/hooks/use-csv-find.ts`                   | Cells that match, here or in the search worker                      |
 | `pwa/src/utils/csv-find.ts`                       | Match case, whole cell, regex; matches in the order shown           |
 | `pwa/src/utils/csv-find-client.ts`                | The search worker: ended on a timeout, never the main thread        |
+| `pwa/src/components/preview-find.tsx`             | Find in file: Markdown/Word preview DOM, code view text, keys       |
+| `pwa/src/hooks/use-text-find.ts`                  | Matches of a preview's text, here or in its search worker           |
+| `pwa/src/utils/text-find.ts`                      | Match case, regex; matches as [start, end) offsets                  |
+| `pwa/src/utils/text-find-client.ts`               | Preview search worker (text-find-worker.ts): ended on a timeout     |
+| `pwa/src/utils/dom-text-index.ts`                 | A preview's text as one string, and Ranges back into the page       |
+| `pwa/src/hooks/use-find-highlights.ts`            | Paints matches with the Highlight API; boxes the current without it |
 | `pwa/src/utils/unsafe-chars.ts`                   | Control, bidi and zero-width spaces (strip or show)                 |
 | `pwa/src/utils/restore-failure.ts`                | Why a restore from the trash failed, for every Undo and Trash       |
 | `pwa/src/components/image-preview.tsx`            | One image of Files/Changes (sizes, why it cannot be shown)          |

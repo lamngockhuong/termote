@@ -729,6 +729,10 @@ export default {
   'files.tableFind.close': 'Close find',
   'files.tableFind.closeTitle': 'Close (Escape)',
   'files.tableFind.hidden': 'Hidden columns not searched',
+  // Find in a Markdown, code or Word preview (components/preview-find.tsx);
+  // its states are files.tableFind's
+  'files.previewFind.open': 'Find in file',
+  'files.previewFind.label': 'Find in file',
   // A table cell's sheets (components/cell-sheet.tsx, cell-edit-sheet.tsx,
   // inline-cell-editor.tsx)
   'files.cell.copied': 'Value copied',

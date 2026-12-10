@@ -15,6 +15,7 @@ import {
   PanelLeft,
   Pencil,
   Pin,
+  Search,
   TableOfContents,
   TextCursorInput,
   Trash2,
@@ -105,7 +106,7 @@ import {
   imageRefusal,
   uploadFileImage,
 } from '../utils/upload-image'
-import { CodeBlock } from './code-block'
+import { CodeBlock, shownCodeText } from './code-block'
 import type { EditorAt } from './code-editor'
 import type { DrawingControl, DrawingPreviewProps } from './drawing-preview'
 import {
@@ -121,6 +122,12 @@ import { LazyBoundary, LoadFailed } from './lazy-boundary'
 import { MarkdownEditLayout } from './markdown-edit-layout'
 import type { OutlineControl } from './markdown-outline'
 import { ViewMessage } from './pane-dir-header'
+import {
+  PreviewFind,
+  type PreviewFindHandle,
+  type TextFind,
+  TextPreviewFind,
+} from './preview-find'
 import type { TableState } from './table-preview'
 import { Banner } from './ui/banner'
 import { Button, IconButton } from './ui/button'
@@ -976,6 +983,89 @@ export function FileViewer({
   const selectionPane = reveal || mine?.reveal ? undefined : paneId
   const rootRef = useRef<HTMLDivElement>(null)
   useDomSelection(rootRef, selectionPane, path)
+  // Find in file, for a view of the text read (not an edit): a Markdown or
+  // Word preview, whose text is the page's own, or the code view, which
+  // shows the lines near the view only (a PDF and a workbook have theirs). Its own bar, as the editor, a table and a
+  // PDF have theirs. Closed when the view changes.
+  const findKind =
+    !mine && !binaryView && state.kind === 'text'
+      ? preview
+        ? 'markdown'
+        : !previewOn
+          ? 'code'
+          : undefined
+      : !mine && docKind === 'docx' && !sensitive
+        ? 'docx'
+        : undefined
+  const [finding, setFinding] = useState(false)
+  const [findShown, setFindShown] = useState(findKind)
+  if (findShown !== findKind) {
+    setFindShown(findKind)
+    setFinding(false)
+  }
+  const findRef = useRef<PreviewFindHandle>(null)
+  // The code view's matches, which it paints itself
+  const [codeFind, setCodeFind] = useState<TextFind>()
+  const findOn = finding && !!findKind
+  // The text the code view shows, searched while find is open there
+  const codeText = useMemo(
+    () =>
+      findOn && findKind === 'code' && state.kind === 'text'
+        ? shownCodeText(state.text)
+        : '',
+    [findOn, findKind, state],
+  )
+  const openFind = () => {
+    if (findOn) findRef.current?.focus()
+    else setFinding(true)
+  }
+  const openFindRef = useRef(openFind)
+  openFindRef.current = openFind
+  // Ctrl/Cmd+F (not with Shift: Files' content search; nor Alt, AltGr
+  // types) and F3 from the viewer, or from what is around it after a click
+  // in it (a preview takes no focus); never from a field, an editor or a
+  // dialog
+  useEffect(() => {
+    if (!findKind) return
+    let clickedIn = false
+    const onPointer = (e: PointerEvent) => {
+      clickedIn = !!rootRef.current?.contains(e.target as Node)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return
+      const mod = e.ctrlKey || e.metaKey
+      const isFind =
+        mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'f'
+      const isF3 = e.key === 'F3' && !mod && !e.altKey
+      if (!isFind && !isF3) return
+      const el = e.target as HTMLElement
+      // Listened to only while the viewer shows: its root is there
+      const root = rootRef.current as HTMLElement
+      // The page or a panel around the viewer has the focus after a click
+      // in a preview
+      const here =
+        root.contains(el) ||
+        (clickedIn && el.contains(root) && root.getClientRects().length > 0)
+      if (!here) return
+      const inBar = !!el.closest?.('search')
+      if (
+        !inBar &&
+        el.closest?.(
+          'input, textarea, select, dialog, [role="dialog"], [contenteditable]:not([contenteditable="false"]), .cm-editor',
+        )
+      )
+        return
+      e.preventDefault()
+      if (isF3 && findRef.current) findRef.current.step(e.shiftKey ? -1 : 1)
+      else openFindRef.current()
+    }
+    document.addEventListener('pointerdown', onPointer, true)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onPointer, true)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [findKind])
   // What reads the editor's selected lines, for a review comment
   const editorLines = useRef<(() => TextLines) | null>(null)
   // A review comment never quotes a sensitive file shown
@@ -1626,6 +1716,13 @@ export function FileViewer({
       pressed: previewOn,
       onClick: togglePreview,
     })
+  if (findKind)
+    extras.push({
+      label: t('files.previewFind.open'),
+      icon: <Search size={15} />,
+      pressed: findOn,
+      onClick: () => (findOn ? setFinding(false) : setFinding(true)),
+    })
   if (outline) extras.push(outlineAction(outline, t))
   if (!mine && svg && !drawingView)
     extras.push({
@@ -1803,6 +1900,21 @@ export function FileViewer({
         />
         {headerExtra}
       </div>
+      {findOn && findKind === 'code' && state.kind === 'text' && (
+        <TextPreviewFind
+          ref={findRef}
+          text={codeText}
+          onFind={setCodeFind}
+          onClose={() => setFinding(false)}
+        />
+      )}
+      {findOn && (findKind === 'markdown' || findKind === 'docx') && (
+        <PreviewFind
+          ref={findRef}
+          scope={rootRef}
+          onClose={() => setFinding(false)}
+        />
+      )}
       {mine &&
         !binaryView &&
         state.kind === 'error' &&
@@ -2050,6 +2162,7 @@ export function FileViewer({
                 ? { data: blame.blame, compact, notify }
                 : undefined
             }
+            find={findOn ? codeFind : undefined}
           />
         </>
       )}

@@ -4,6 +4,8 @@ import { tFor } from '../i18n/i18n-context'
 import { DOC_TIMEOUT } from '../utils/document-worker-client'
 import type { DocChild } from '../utils/docx-sanitize'
 import type { DocxReply } from '../utils/docx-worker'
+import { indexText, rangeOf } from '../utils/dom-text-index'
+import { compileTextFind, findRanges } from '../utils/text-find'
 import DocxPreview, { renderDocTree } from './docx-preview'
 
 // Stands in for the module worker: ready at once, answers what the test says
@@ -70,6 +72,49 @@ afterEach(() => {
 })
 
 describe('DocxPreview', () => {
+  it("marks its text as Find in file's: a table cell, a list, a phrase through a bold word", async () => {
+    show()
+    await settle()
+    await answer(
+      doc([
+        {
+          t: 'table',
+          c: [
+            {
+              t: 'tr',
+              c: [
+                { t: 'td', c: ['budget'] },
+                { t: 'td', c: ['x'] },
+              ],
+            },
+          ],
+        },
+        { t: 'ul', c: [{ t: 'li', c: ['first item'] }] },
+        { t: 'p', c: ['a ', { t: 'strong', c: ['bold'] }, ' word'] },
+      ]),
+    )
+    const root = document.querySelector(
+      '[data-preview-find-root]',
+    ) as HTMLElement
+    expect(root.tagName).toBe('ARTICLE')
+    const idx = indexText(root)
+    const find = (q: string) => [
+      ...findRanges(
+        idx.text,
+        compileTextFind({ query: q, matchCase: false, regex: false }) as RegExp,
+      ),
+    ]
+    const [s1, e1] = find('budget')
+    expect(rangeOf(idx, s1, e1)?.startContainer.parentElement?.tagName).toBe(
+      'TD',
+    )
+    // Cells are apart: no match runs from one into the next
+    expect(find('budgetx')).toEqual([])
+    expect(find('item')).toHaveLength(2)
+    const [s2, e2] = find('a bold w')
+    expect(rangeOf(idx, s2, e2)?.toString()).toBe('a bold w')
+  })
+
   it('converts the file in its worker and shows the document', async () => {
     show()
     expect(screen.getByText('Opening…')).toBeDefined()
