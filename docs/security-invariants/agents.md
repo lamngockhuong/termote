@@ -405,8 +405,10 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   (`AgentSessionNow`, no cache, then a fresh process walk under the shell, `shellStartProc`, for an
   agent with no session yet: Codex before its first message): an agent of the kind in the
   foreground → `ready`, its status `blocked` (Claude Code's session file, Codex's rollout,
-  OpenCode's service) → `blocked`, another agent, a gone pane, or no agent and an idle shell 4 s
-  after the start → `exited`; `timeout` and
+  OpenCode's service) → `blocked`, an agent of the kind starting with no session yet
+  (`startingAgentLocator`, on tmux and hc a fresh `findStartingSessionNow` walk) whose screen shows a `trust` card
+  → `blocked` (`trustWaits`: `agents start` then exits 3, `agentsExitDialog`, and `agents answer` answers it), another
+  agent, a gone pane, or no agent and an idle shell 4 s after the start → `exited`; `timeout` and
   the 60 s keep as on Herdr. Accepted gap: what runs in the pane after the line is typed is the
   shell's, so a `claude` alias or function in the user's shell runs instead of the program
 - **Agent session history and resume** (`GET /api/mux/panes/{id}/agent/history`,
@@ -959,7 +961,7 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   (an older server) is reported as a start without it. Text from the server
   is printed without control, hidden or bidi characters (`cleanOut`, `plainText`). `job finish`
   refuses before any write when `self` is unknown (psmux, herdr-core without a match:
-  the user cleans up in the PWA), when the job is not `self`'s, not in `review` or finished, or has no worktree it made for
+  the user cleans up in the PWA; the message names no backend), when the job is not `self`'s, not in `review` or finished, or has no worktree it made for
   `--remove-worktree`, then sends `jobs/{id}/finish` once with the `updated` it read and never again
   (see Finishing a job)
 - **Job ledger** (`/api/mux/jobs*`, `server/job_store.go`, `server/job_routes.go`,

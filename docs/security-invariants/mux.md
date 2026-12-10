@@ -313,7 +313,10 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     with depth and node limits; one that does not parse, or none, falls back to the labels). Its rects are
     cut from a fixed nominal frame by the tree's ratios, never from the terminals' sizes. Names, titles, folders and agent
     words are cleaned (`cleanPaneName`; an unknown app is `other`); argv and pids never reach a
-    client. The pane's pid is used server side only, for the Chat view. What an agent reported with
+    client. The pane's pid is used server side only, for the Chat view: the process walk under it finds the agent's
+    session, and an agent starting before it has one (`StartingAgent`, a trust dialog at start; see
+    [agent-chat](agent-chat.md)); a terminal that reports no status shows that starting agent in the snapshot, its
+    name and `unknown` only (`startingAgents`: Codex reports none). What an agent reported with
     its OSC 7501 status (any program printing in the terminal can report it) shows only as facts of
     that status: a blocked agent's `kind` from a fixed set (`permission`, `question`, `auth`; any
     other word is `other`, never the program's own) and its `msg` (`Agent.Message`: control and

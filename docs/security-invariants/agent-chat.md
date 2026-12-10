@@ -402,14 +402,18 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   and their errors are not returned. Custom prompts (gone from Codex), the project's
   `.codex/config.toml`, profiles, `-c`, `project_root_markers` and `agents/openai.yaml` are not
   read
-- **Startup trust dialogs** (`POST /api/mux/panes/{id}/agent/answer` on a `trust` card): two dialogs
+- **Startup trust dialogs** (`POST /api/mux/panes/{id}/agent/answer` on a `trust` card): three dialogs
   an agent opens as it starts are answerable: Claude Code's folder trust (`claudeTrustDialog`, header
-  `Accessing workspace:`, its two unnumbered options `No, exit` and `Yes, I trust this folder` as the
-  last rows before the `Enter to confirm · Esc to cancel` footer, one under `❯`) and Codex's hooks
-  review (`findCodexHooksDialog`, title `Hooks need review`, its three options `Review hooks`,
-  `Trust all and continue`, `Continue without trusting (hooks won't run)` numbered 1 to 3 right
-  above `enter confirm · esc skip` as the last row with text, one under `›`). Only these exact
-  titles, labels, order and footers read as `trust`; anything else under those footers stays a
+  `Accessing workspace:`, its two unnumbered options `No, exit` and `Yes, I trust this folder` (in a folder of a
+  repository, 2.1.341: `Yes, I trust this folder and its repository`) as the last rows before the
+  `Enter to confirm · Esc to cancel` footer, from 2.1.341 exactly `enter to confirm · esc to cancel`, one under
+  `❯`), and two of Codex 0.172.0 (`findCodexTrustDialog`, `codexTrustForms`; the title first of the indented rows
+  above the options, the options numbered in order right above the footer as the last row with text, one under
+  `›`): its hooks review (title `Hooks need review`, options
+  `Review hooks`, `Trust all and continue`, `Continue without trusting (hooks won't run)`, footer
+  `enter confirm · esc skip`, the second trusting) and its folder access (title `Folder access`, options
+  `Trust and continue`, `Back to Agent Command Center`, footer `enter continue · esc back`, the first trusting).
+  Only these exact titles, labels, order and footers read as `trust`; anything else under those footers stays a
   read-only card. The agent's status says nothing of them (Claude Code has written no session file
   yet; Codex on tmux never reports a dialog, `DialogsReadOnly`), so for a `trust` card alone the
   screen decides (`statusAllows`, for a proven agent too, such as a resumed Codex on tmux): its
@@ -425,7 +429,9 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   (`sessionOfProc` refuses it: the next walk proves the process, pid namespace and argv included); a starting Codex is a proven Codex process
   (`codexProcOf`) holding no rollout of its CODEX_HOME open at all, even only to read it
   (`codexHoldsRollout`, `procOpenFiles`; on Windows only handles open for writing are seen); on Herdr it is the Claude Code or Codex Herdr names in a pane
-  where `AgentSession` finds no session. The tmux snapshot reports it (status `unknown`) so the Chat
+  where `AgentSession` finds no session; on herdr-core it is found as on tmux, by `findStartingSession(Now)` under
+  the terminal's own pid only, and only when `AgentSession` finds no session there (Codex reports no 7501 status,
+  so the process walk is the signal, never the terminal's report). The tmux snapshot reports it (status `unknown`) so the Chat
   is offered. For it `prompt` reads the screen and answers only a `trust` card, else no dialog,
   with no activity, suggestion or queue (`startingPrompt`); `answer` alone takes it under the pane's
   lock (`lockPaneFor`) and re-reads it fresh (`sessionNowFor`, a `findStartingSessionNow` walk with the

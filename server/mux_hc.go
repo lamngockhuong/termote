@@ -377,7 +377,9 @@ func (m *hcMux) snapshot(ctx context.Context, mayStart bool) (Snapshot, error) {
 	in := m.state.input()
 	in.home = m.home
 	in.top = m.top
-	return buildHcSnapshot(in), nil
+	snap := buildHcSnapshot(in)
+	m.startingAgents(ctx, &snap, in.terminals)
+	return snap, nil
 }
 
 // top is dir's git checkout when known; an unknown one is looked up in the
