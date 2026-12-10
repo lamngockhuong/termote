@@ -1005,3 +1005,17 @@ tr[data-open] .md-cell[data-clamped]::after,
   outline: 2px dashed var(--color-accent);
   outline-offset: -2px;
 }
+
+/* A preview's find (components/preview-find.tsx): every match, and the
+   current one stronger, as the editor's search paints them. Without the
+   Highlight API only the current match's element is boxed. */
+::highlight(termote-find) {
+  background-color: color-mix(in srgb, var(--tm-warning) 25%, transparent);
+}
+::highlight(termote-find-current) {
+  background-color: color-mix(in srgb, var(--tm-warning) 45%, transparent);
+}
+[data-find-current] {
+  outline: 2px solid var(--tm-warning);
+  outline-offset: 1px;
+}

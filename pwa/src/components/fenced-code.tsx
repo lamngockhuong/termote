@@ -82,7 +82,10 @@ export function FencedCode({
       data-line={dataLine}
     >
       <div className="flex items-center justify-between border-b border-border bg-surface pl-3 text-[11px] text-fg-muted">
-        <span className="truncate font-term">{label}</span>
+        {/* The language, not the code: Find in file skips it */}
+        <span className="truncate font-term" data-find-skip>
+          {label}
+        </span>
         <div className="flex shrink-0 items-center">
           {toolbar}
           {copyButton ? (

@@ -15,6 +15,7 @@ import {
   PanelLeft,
   Pencil,
   Pin,
+  Search,
   TableOfContents,
   TextCursorInput,
   Trash2,
@@ -121,6 +122,7 @@ import { LazyBoundary, LoadFailed } from './lazy-boundary'
 import { MarkdownEditLayout } from './markdown-edit-layout'
 import type { OutlineControl } from './markdown-outline'
 import { ViewMessage } from './pane-dir-header'
+import { PreviewFind, type PreviewFindHandle } from './preview-find'
 import type { TableState } from './table-preview'
 import { Banner } from './ui/banner'
 import { Button, IconButton } from './ui/button'
@@ -976,6 +978,70 @@ export function FileViewer({
   const selectionPane = reveal || mine?.reveal ? undefined : paneId
   const rootRef = useRef<HTMLDivElement>(null)
   useDomSelection(rootRef, selectionPane, path)
+  // Find in file, for a preview whose text is the page's own (a Markdown
+  // file read): its own bar, as the editor, a table and a PDF have theirs.
+  // Closed when the view changes.
+  const findKind =
+    !mine && !binaryView && state.kind === 'text' && preview
+      ? 'markdown'
+      : undefined
+  const [finding, setFinding] = useState(false)
+  const [findShown, setFindShown] = useState(findKind)
+  if (findShown !== findKind) {
+    setFindShown(findKind)
+    setFinding(false)
+  }
+  const findRef = useRef<PreviewFindHandle>(null)
+  const findOn = finding && !!findKind
+  const openFind = () => {
+    if (findOn) findRef.current?.focus()
+    else setFinding(true)
+  }
+  const openFindRef = useRef(openFind)
+  openFindRef.current = openFind
+  // Ctrl/Cmd+F (not with Shift: Files' content search; nor Alt, AltGr
+  // types) and F3 from the viewer, or from the page after a click in it (a
+  // preview takes no focus); never from a field, an editor or a dialog
+  useEffect(() => {
+    if (!findKind) return
+    let clickedIn = false
+    const onPointer = (e: PointerEvent) => {
+      clickedIn = !!rootRef.current?.contains(e.target as Node)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return
+      const mod = e.ctrlKey || e.metaKey
+      const isFind =
+        mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'f'
+      const isF3 = e.key === 'F3' && !mod && !e.altKey
+      if (!isFind && !isF3) return
+      const el = e.target as HTMLElement
+      const root = rootRef.current
+      if (!root) return
+      const here =
+        el === document.body
+          ? clickedIn && root.getClientRects().length > 0
+          : root.contains(el)
+      if (!here) return
+      const inBar = !!el.closest?.('search')
+      if (
+        !inBar &&
+        el.closest?.(
+          'input, textarea, select, dialog, [role="dialog"], [contenteditable], .cm-editor',
+        )
+      )
+        return
+      e.preventDefault()
+      if (isF3 && findRef.current) findRef.current.step(e.shiftKey ? -1 : 1)
+      else openFindRef.current()
+    }
+    document.addEventListener('pointerdown', onPointer, true)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onPointer, true)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [findKind])
   // What reads the editor's selected lines, for a review comment
   const editorLines = useRef<(() => TextLines) | null>(null)
   // A review comment never quotes a sensitive file shown
@@ -1626,6 +1692,13 @@ export function FileViewer({
       pressed: previewOn,
       onClick: togglePreview,
     })
+  if (findKind)
+    extras.push({
+      label: t('files.previewFind.open'),
+      icon: <Search size={15} />,
+      pressed: findOn,
+      onClick: () => (findOn ? setFinding(false) : setFinding(true)),
+    })
   if (outline) extras.push(outlineAction(outline, t))
   if (!mine && svg && !drawingView)
     extras.push({
@@ -1803,6 +1876,13 @@ export function FileViewer({
         />
         {headerExtra}
       </div>
+      {findOn && (
+        <PreviewFind
+          ref={findRef}
+          scope={rootRef}
+          onClose={() => setFinding(false)}
+        />
+      )}
       {mine &&
         !binaryView &&
         state.kind === 'error' &&

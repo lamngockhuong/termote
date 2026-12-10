@@ -581,6 +581,138 @@ describe('FileViewer: Markdown', () => {
   })
 })
 
+describe('FileViewer: Find in file', () => {
+  const file = (path: string, text: string) => ({
+    root: '/r',
+    path,
+    size: text.length,
+    text,
+  })
+  const ctrlF = (target: Element, over: Partial<KeyboardEventInit> = {}) =>
+    fireEvent.keyDown(target, { key: 'f', ctrlKey: true, ...over })
+  // <search> has no role the queries know
+  const bar = (name = 'Find in file') =>
+    document.querySelector<HTMLElement>(`search[aria-label="${name}"]`)
+  // The preview, and the viewer's keys listened to (an effect after it)
+  const ready = async () => {
+    const preview = await screen.findByTestId('markdown-preview')
+    await act(async () => {})
+    return preview
+  }
+  const findBox = () =>
+    within(bar() as HTMLElement).getByRole('textbox', { name: 'Find' })
+
+  it('Ctrl+F in a Markdown preview opens find; it counts, steps and closes with Escape', async () => {
+    mockContent.mockResolvedValue(
+      file('docs/a.md', '# Beta\n\nOne **beta** and beta.'),
+    )
+    show({ path: 'docs/a.md' })
+    const preview = await ready()
+    const button = screen.getByRole('button', { name: 'Find in file' })
+    expect(button).toHaveAttribute('aria-pressed', 'false')
+    ctrlF(screen.getByRole('heading', { name: 'Beta' }))
+    expect(bar()).toBeInTheDocument()
+    expect(button).toHaveAttribute('aria-pressed', 'true')
+    expect(findBox()).toHaveFocus()
+    fireEvent.change(findBox(), { target: { value: 'beta' } })
+    expect(
+      await within(bar() as HTMLElement).findByText('1 of 3'),
+    ).toBeInTheDocument()
+    // Without the Highlight API: the current match's element is boxed
+    expect(preview.querySelector('[data-find-current]')).toHaveTextContent(
+      'Beta',
+    )
+    fireEvent.keyDown(findBox(), { key: 'F3' })
+    expect(within(bar() as HTMLElement).getByText('2 of 3')).toBeInTheDocument()
+    expect(preview.querySelector('[data-find-current]')?.tagName).toBe('STRONG')
+    fireEvent.keyDown(findBox(), { key: 'F3', shiftKey: true })
+    expect(within(bar() as HTMLElement).getByText('1 of 3')).toBeInTheDocument()
+    // Ctrl+F again: back in the box, not closed
+    fireEvent.focus(button)
+    ctrlF(button)
+    expect(findBox()).toHaveFocus()
+    fireEvent.keyDown(findBox(), { key: 'Escape' })
+    expect(bar()).toBeNull()
+    expect(preview.querySelector('[data-find-current]')).toBeNull()
+  })
+
+  it('the header button opens and closes it; F3 opens it too', async () => {
+    mockContent.mockResolvedValue(file('docs/a.md', 'Body'))
+    show({ path: 'docs/a.md' })
+    await ready()
+    const button = screen.getByRole('button', { name: 'Find in file' })
+    fireEvent.click(button)
+    expect(bar()).toBeInTheDocument()
+    fireEvent.click(button)
+    expect(bar()).toBeNull()
+    fireEvent.keyDown(screen.getByText('Body'), { key: 'F3' })
+    expect(bar()).toBeInTheDocument()
+  })
+
+  it('from the page, only after a click in the viewer that shows', async () => {
+    mockContent.mockResolvedValue(file('docs/a.md', 'Body'))
+    show({ path: 'docs/a.md' })
+    await ready()
+    ctrlF(document.body)
+    expect(bar()).toBeNull()
+    fireEvent.pointerDown(screen.getByText('Body'))
+    const rects = vi
+      .spyOn(HTMLElement.prototype, 'getClientRects')
+      .mockReturnValue([{}] as unknown as DOMRectList)
+    ctrlF(document.body)
+    rects.mockRestore()
+    expect(bar()).toBeInTheDocument()
+  })
+
+  it('leaves other keys and fields alone', async () => {
+    mockContent.mockResolvedValue(file('docs/a.md', 'Body'))
+    show({ path: 'docs/a.md' })
+    await ready()
+    const body = screen.getByText('Body')
+    // Files' content search, AltGr, a plain f
+    ctrlF(body, { shiftKey: true })
+    ctrlF(body, { altKey: true })
+    fireEvent.keyDown(body, { key: 'f' })
+    // A field of the viewer (a dialog's) keeps its keys
+    const input = document.createElement('input')
+    body.append(input)
+    ctrlF(input)
+    expect(bar()).toBeNull()
+  })
+
+  it('on a phone, it is in the menu', async () => {
+    mockContent.mockResolvedValue(file('docs/a.md', 'Body'))
+    show({ path: 'docs/a.md', compact: true })
+    await ready()
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
+    fireEvent.click(
+      screen.getByRole('menuitemcheckbox', { name: 'Find in file' }),
+    )
+    expect(bar()).toBeInTheDocument()
+  })
+
+  it("a table keeps its own find; Source closes the preview's", async () => {
+    mockContent.mockResolvedValue(file('data/a.csv', 'name,age\nAn,3\n'))
+    show({ path: 'data/a.csv' })
+    const grid = await screen.findByRole('grid')
+    expect(screen.queryByRole('button', { name: 'Find in file' })).toBeNull()
+    ctrlF(grid)
+    expect(bar('Find in table')).toBeInTheDocument()
+    expect(bar()).toBeNull()
+  })
+
+  it('closes when the view changes', async () => {
+    mockContent.mockResolvedValue(file('docs/a.md', 'Body'))
+    show({ path: 'docs/a.md' })
+    await ready()
+    fireEvent.click(screen.getByRole('button', { name: 'Find in file' }))
+    expect(bar()).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }))
+    await screen.findByTestId('code-block')
+    expect(bar()).toBeNull()
+  })
+})
+
 describe('FileViewer: tables', () => {
   const csv = (text: string, path = 'data/a.csv') => ({
     root: '/r',
@@ -2052,7 +2184,14 @@ describe('FileViewer in a tab', () => {
       [...menu.querySelectorAll('[role^="menuitem"]')].map(
         (i) => i.textContent,
       ),
-    ).toEqual(['Keep open', 'Delete', 'Copy path', 'Preview', 'Wrap lines'])
+    ).toEqual([
+      'Keep open',
+      'Delete',
+      'Copy path',
+      'Preview',
+      'Find in file',
+      'Wrap lines',
+    ])
     expect(
       within(menu).getByRole('menuitemcheckbox', { name: 'Preview' }),
     ).toHaveAttribute('aria-checked', 'true')

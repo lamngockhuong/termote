@@ -617,6 +617,9 @@ export default function MarkdownPreview({
           data-testid="markdown-preview"
           data-native-menu
           data-scroll-restore={editing ? undefined : ''}
+          // Its text is what Find in file searches (not a draft's: the
+          // editor beside it has its own)
+          data-preview-find-root={editing ? undefined : ''}
           // Focused when the editor hides (MarkdownEditLayout)
           tabIndex={editing ? -1 : undefined}
           // A tap on the text closes the outline over it
