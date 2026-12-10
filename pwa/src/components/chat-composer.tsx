@@ -1164,10 +1164,12 @@ export function ChatComposer({
   return (
     <div
       {...drop.props}
-      className={`shrink-0 border-t border-border bg-surface pb-safe ui-terminal:bg-bg ${drop.over ? 'file-drop-target-active' : ''}`}
+      className={`shrink-0 pb-safe ${drop.over ? 'file-drop-target-active' : ''}`}
     >
       {live}
-      {/* The column the transcript above has (Settings → Chat width) */}
+      {/* The column the transcript above has (Settings → Chat width). No band
+        of its own across the view: the cards sit on the transcript's background,
+        so a narrower column leaves no strip beside them */}
       <div data-chat-column className={column}>
         {notice && (
           <Banner
