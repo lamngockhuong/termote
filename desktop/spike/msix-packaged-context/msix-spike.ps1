@@ -108,7 +108,7 @@ function Read-Answer([string]$Prompt) {
     Write-Host "[waiting for $answer] $Prompt" -ForegroundColor Yellow
     while (-not (Test-Path -LiteralPath $answer)) { Start-Sleep -Milliseconds 500 }
     Start-Sleep -Milliseconds 300
-    $a = [string](Get-Content -LiteralPath $answer -Raw)
+    $a = [IO.File]::ReadAllText($answer)
     Remove-Item -LiteralPath $answer, $pending -Force -ErrorAction SilentlyContinue
     return $a.Trim()
 }
