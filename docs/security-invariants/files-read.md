@@ -732,7 +732,25 @@ Part of the [security invariants](README.md): Files/Changes, Places, previews, t
   of Termote's, opened on its own too), loads and sends nothing over the network (`default-src 'none'`
   covers `connect-src`, images other than `data:`, fonts and frames), and is framed by a page of this
   origin only. Relative resources (`./style.css`, `./app.js`) and a whole folder are not served: a
-  non-goal. `caps.htmlPreview` (the snapshot, with Files) tells the PWA the route exists
+  non-goal. `caps.htmlPreview` (the snapshot, with Files) tells the PWA the route exists. The PWA
+  (`pwa/src/components/html-preview.tsx`, `pwa/src/utils/html-preview.ts`) offers Preview on an
+  `.html`/`.htm` read as text only in Files (not Changes, not a file the agent named, whose `place`
+  opens no `files/html`) and only when the server, or the machine whose page is open, reports
+  `caps.htmlPreview`; the file opens as its source, and a view-only client previews and runs scripts
+  too. It calls `check=1` first and shows the refusal's reason in place of a frame. The frame is
+  `<iframe sandbox="">` (or `sandbox="allow-scripts"`), `referrerpolicy="no-referrer"`, `allow=""`, never
+  with `allow-same-origin`, `allow-top-navigation*`, `allow-popups*`, `allow-forms` or `allow-modals`,
+  and a new element for each `src`. Termote draws above it, outside the frame where the page cannot
+  draw: "HTML preview: the file's content, not Termote", the name (`visibleUnsafe`), the scripts'
+  state, Run/Stop scripts and the sentence that scripts run isolated and cannot read Termote but can
+  send this file's content elsewhere; the border turns to the warning colour while scripts run. The
+  preview and scripts are chosen per tab and file in a module `Map` only (never `localStorage`, the
+  files state kept on the device, a setting or a settings proposal): another tab of the same file
+  starts with the source, a tab that shows another file or closes (`keepHtmlPreviews`) forgets it, a
+  reload forgets all. A second `load` of the frame (the page followed a link, a `meta refresh` or set
+  `location`) replaces it with a message and Reload. Residual risks, accepted: a page can navigate its
+  own frame to any address (no `allow-top-navigation`, so never the tab), and with scripts it can carry
+  the file's content out that way; a script can keep the tab's thread busy or hang it
 - **Office and PDF previews** (`pwa/src/components/document-preview.tsx` and its viewers): the
   page's CSP is not loosened for them (no `'unsafe-eval'`, no `'wasm-unsafe-eval'`, no `font-src
   data:`); every E2E spec fails on a violation of the page or of any worker
