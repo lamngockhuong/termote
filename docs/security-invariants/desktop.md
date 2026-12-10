@@ -116,7 +116,8 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   drop's next path event (within 5 s) are left out; Go reads no file for it. A view-only client takes no drop, and a page showing another
   machine refuses one (that machine cannot see this computer's files). A forged event only puts text into the page's
   own input, which the page can do anyway. The terminal types a path as it is only when it holds no character a shell
-  treats specially, else single-quoted (POSIX `'\''`; PowerShell `''` for a drive or share path), never inside double
+  treats specially, else single-quoted (POSIX `'\''`; for a drive or share path PowerShell's, every quote it reads as a single
+  one, `'` and `‘ ’ ‚ ‛`, doubled; cmd.exe panes are not a target, single quotes protect nothing there), never inside double
   quotes (`$(...)`, backticks and `$var` still expand there); a path with a control character is refused, in the
   composer too. Under WSL the snapshot's caps carry `wslMounts` and `wslShare` (the
   drives' mount and the distribution's share `detectWSLWindows` read), never to a view-only client or over the
