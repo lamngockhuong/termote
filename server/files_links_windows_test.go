@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -120,7 +121,15 @@ func TestCheckLocalLinksWalksAsEvalSymlinks(t *testing.T) {
 	if err := os.Symlink(filepath.Join(dir, "self"), filepath.Join(dir, "self")); err != nil {
 		t.Fatal(err)
 	}
-	for _, p := range []string{dir + `\.\sub\a.txt`, dir + `\sub\..\sub\a.txt`, dir + `\rooted\a.txt`} {
+	paths := []string{dir + `\.\sub\a.txt`, dir + `\sub\..\sub\a.txt`}
+	// A target rooted without a volume is on the working directory's drive:
+	// it leads to sub only when the temp dir is on that drive too.
+	if wd, err := os.Getwd(); err == nil && strings.EqualFold(filepath.VolumeName(wd), filepath.VolumeName(dir)) {
+		paths = append(paths, dir+`\rooted\a.txt`)
+	} else if err := checkLocalLinks(dir + `\rooted\a.txt`); err != nil {
+		t.Errorf("a link rooted on the working directory's drive = %v", err)
+	}
+	for _, p := range paths {
 		want, err := filepath.EvalSymlinks(p)
 		if err != nil {
 			t.Fatal(err)
