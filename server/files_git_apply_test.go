@@ -952,7 +952,9 @@ func TestApplyRootGone(t *testing.T) {
 	if code, _ := ax.apply(t, "discard", "a.txt", map[string]any{"baseHash": ax.hash(t, "a.txt")}); code != 404 {
 		t.Errorf("discard in a root gone = %d", code)
 	}
-	os.Rename(moved, ax.repo)
+	// On Windows an antivirus or endpoint agent can still hold a file under
+	// the moved root for a moment after git wrote it, refusing the rename.
+	waitFor(t, func() bool { return os.Rename(moved, ax.repo) == nil })
 	setFindHook(t, &applyBeforeRead, func() {})
 	id := ax.applyOK(t, "discard", "a.txt", map[string]any{"baseHash": ax.hash(t, "a.txt")})["trashId"]
 	setFindHook(t, &restoreBeforeLock, func() { os.Rename(ax.repo, moved) })
