@@ -138,6 +138,7 @@ func (c *cli) cmdUpdate(args []string) error {
 		c.pruneVersions()
 		c.infof("Updated to v%s. Start it with: termote start", target)
 		c.skillUpdateHint(target)
+		c.warnSharedPassword(saved)
 		return nil
 	}
 	pass := saved.passwordFor(port)
@@ -147,6 +148,7 @@ func (c *cli) cmdUpdate(args []string) error {
 		c.pruneVersions()
 		c.infof("Updated to v%s (%s); config unchanged", target, sup.Name())
 		c.skillUpdateHint(target)
+		c.warnSharedPassword(saved)
 		return nil
 	} else {
 		c.errorf("v%s did not come up: %v", target, err)

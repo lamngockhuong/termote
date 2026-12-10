@@ -1064,9 +1064,10 @@ export const WORKTREE_REQUEST_TIMEOUT_MS = 75_000
 
 // One checkout of a workspace's repository, its main one included.
 // openable: a linked worktree on a branch, which Open worktree can open.
-// groupId: the workspace showing it, when one does.
+// groupId: the workspace showing it, when one does. path: none for a
+// view-only device, which the server sends no worktree's folder.
 export interface Worktree {
-  path: string
+  path?: string
   branch?: string
   linked: boolean
   openable: boolean

@@ -91,6 +91,17 @@ describe('WorktreeSetupRow', () => {
     expect(screen.queryByText(t('worktree.run.rerunNote'))).toBeNull()
   })
 
+  it('offers no Rerun for a worktree listed without its folder', () => {
+    render(
+      <WorktreeSetupRow
+        groupId="w1"
+        worktree={{ ...WT, path: undefined }}
+        canRerun
+      />,
+    )
+    expect(screen.queryByText(t('worktree.run.rerun'))).toBeNull()
+  })
+
   it('opens the log of the run', () => {
     const onLog = vi.fn()
     render(

@@ -62,6 +62,12 @@ func (f *filesAPI) handleBlame(w http.ResponseWriter, r *http.Request) {
 		f.error(w, "git blame", fs.ErrNotExist)
 		return
 	}
+	release, ok := f.holdReadSlot(req.ctx, w)
+	if !ok {
+		f.error(w, "git blame", errReadBusy)
+		return
+	}
+	defer release()
 	res, err := f.blame(req.ctx, req.root, q.Get("path"), q.Get("hash"), q.Get("reveal") == "1", req.view == nil)
 	if err != nil {
 		f.error(w, "git blame", err)

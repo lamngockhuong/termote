@@ -307,6 +307,12 @@ func (f *filesAPI) handleChanges(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer cancel()
+	release, ok := f.holdReadSlot(req.ctx, w)
+	if !ok {
+		f.error(w, "git status", errReadBusy)
+		return
+	}
+	defer release()
 	res := changesResponse{Root: req.root.Root, IsRepo: req.root.IsRepo, Entries: []changeEntry{}}
 	if req.root.IsRepo {
 		st, err := f.status(req.ctx, req.root)
@@ -351,6 +357,12 @@ func (f *filesAPI) handleDiff(w http.ResponseWriter, r *http.Request) {
 		f.error(w, "git diff", fs.ErrNotExist)
 		return
 	}
+	release, ok := f.holdReadSlot(req.ctx, w)
+	if !ok {
+		f.error(w, "git diff", errReadBusy)
+		return
+	}
+	defer release()
 	res, err := f.diff(req.ctx, req.root, q.Get("path"), q.Get("orig"), q.Get("staged") == "1", q.Get("reveal") == "1", req.view != nil)
 	if err != nil {
 		f.error(w, "git diff", err)

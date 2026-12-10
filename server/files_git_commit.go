@@ -174,6 +174,12 @@ func (f *filesAPI) handleCommit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer cancel()
+	release, ok := f.holdReadSlot(req.ctx, w)
+	if !ok {
+		f.error(w, "git commit", errReadBusy)
+		return
+	}
+	defer release()
 	res := commitResponse{Root: req.root.Root, IsRepo: req.root.IsRepo}
 	if req.root.IsRepo {
 		ci, err := f.headCommit(req.ctx, req.root)
@@ -204,6 +210,12 @@ func (f *filesAPI) handleCommitDiff(w http.ResponseWriter, r *http.Request) {
 		f.error(w, "git commit diff", fs.ErrNotExist)
 		return
 	}
+	release, ok := f.holdReadSlot(req.ctx, w)
+	if !ok {
+		f.error(w, "git commit diff", errReadBusy)
+		return
+	}
+	defer release()
 	res, err := f.commitDiff(req.ctx, req.root, q.Get("commit"), q.Get("path"), q.Get("orig"), q.Get("reveal") == "1", req.view != nil)
 	if err != nil {
 		f.error(w, "git commit diff", err)

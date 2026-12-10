@@ -777,6 +777,18 @@ func (f *filesAPI) handleContent(w http.ResponseWriter, r *http.Request) {
 	jsonOKGzip(w, r, res)
 }
 
+// holdReadSlot takes one of readSlots for an answer built whole in memory
+// (a diff, blame, git status or a commit or branch file list), held until it is written: release, when ok, gives it back. The
+// write deadline bounds how long a client that stopped reading holds it. A
+// view-only client never takes the last free one (takeSlot).
+func (f *filesAPI) holdReadSlot(ctx context.Context, w http.ResponseWriter) (release func(), ok bool) {
+	if !takeSlot(f.readSlots, requestRole(ctx) == roleView) {
+		return nil, false
+	}
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(rawWriteTimeout))
+	return func() { <-f.readSlots }, true
+}
+
 // content reads the file p for the content route, decoded from enc, or
 // from the encoding detectEncoding finds when enc is empty. Every read takes
 // one of readSlots, and a file past maxPreviewSize one of largeReadSlots

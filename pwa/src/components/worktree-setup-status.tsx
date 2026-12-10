@@ -140,7 +140,8 @@ export function WorktreeSetupRow({
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string>()
   const branch = worktree.branch ?? ''
-  const name = visibleUnsafe(branch || worktree.path)
+  const path = worktree.path ?? ''
+  const name = visibleUnsafe(branch || path)
   if (!run && !canRerun) return null
   const rerun = async () => {
     setBusy(true)
@@ -148,7 +149,7 @@ export function WorktreeSetupRow({
     try {
       const s = await rerunWorktreeSetup({
         groupId,
-        path: worktree.path,
+        path,
         branch,
       })
       setStarted({ runId: s.runId, state: s.state, warnings: s.warnings })
@@ -178,7 +179,7 @@ export function WorktreeSetupRow({
               {t('worktree.run.log')}
             </Button>
           )}
-          {canRerun && branch && (
+          {canRerun && branch && path && (
             <Button
               size="sm"
               variant="onSurface"
