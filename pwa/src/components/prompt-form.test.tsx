@@ -54,6 +54,10 @@ describe('PromptForm', () => {
     expect(screen.getByText(/\+--\+/).tagName).toBe('PRE')
     fireEvent.click(screen.getByRole('radio', { name: /Red/ }))
     fireEvent.click(screen.getByRole('checkbox', { name: 'S' }))
+    // The note is behind its button until asked for
+    expect(screen.queryByLabelText('Note for Color')).toBeNull()
+    fireEvent.click(screen.getAllByRole('button', { name: 'Add a note' })[0])
+    expect(screen.getByLabelText('Note for Color')).toHaveFocus()
     type('Note for Color', 'x'.repeat(1025))
     await send()
     expect(onSend).not.toHaveBeenCalled()
@@ -68,6 +72,7 @@ describe('PromptForm', () => {
 
   it("a note of a field without a title is named by the field's key", () => {
     renderForm([{ ...question, title: undefined, notes: true }])
+    fireEvent.click(screen.getByRole('button', { name: 'Add a note' }))
     expect(screen.getByLabelText('Note for q0')).toBeInTheDocument()
   })
 
@@ -448,5 +453,246 @@ describe('PromptForm', () => {
     expect(screen.getByLabelText(/Pick/).getAttribute('placeholder')).toMatch(
       /U\+200B/,
     )
+  })
+
+  describe('as tabs (a Claude Code question held for its hook)', () => {
+    const fields: PromptField[] = [
+      {
+        key: 'q0',
+        type: 'string',
+        title: 'Color',
+        description: 'Which color?',
+        required: true,
+        custom: true,
+        notes: true,
+        options: [
+          { value: 'Red', label: 'Red' },
+          { value: 'Blue', label: 'Blue' },
+        ],
+      },
+      {
+        key: 'q1',
+        type: 'multiselect',
+        title: 'Sizes',
+        required: true,
+        custom: true,
+        notes: true,
+        options: [
+          { value: 'S', label: 'Small' },
+          { value: 'L', label: 'Large' },
+        ],
+      },
+    ]
+    const renderTabs = () =>
+      render(<PromptForm fields={fields} busy={false} tabs onSend={onSend} />)
+    // The tab shown, without its done mark
+    const selected = () =>
+      screen
+        .getByRole('tab', { selected: true })
+        .textContent?.replace(/^✓|\s*\(answered\)$/g, '')
+    // A label finds the hidden panels' fields too: the first question's
+    const other = () => screen.getAllByLabelText('Other answer')[0]
+    const radio = (name: string) => screen.getByRole('radio', { name })
+
+    it('shows one question at a time behind its tab, then a tab to send', () => {
+      renderTabs()
+      const tabs = screen.getAllByRole('tab')
+      expect(tabs.map((t) => t.textContent)).toEqual([
+        'Color',
+        'Sizes',
+        'Submit',
+      ])
+      expect(selected()).toBe('Color')
+      expect(tabs[0]).toHaveAttribute('tabindex', '0')
+      expect(tabs[1]).toHaveAttribute('tabindex', '-1')
+      expect(screen.getByRole('group', { name: /Color/ })).toBeVisible()
+      expect(
+        screen.getByRole('group', { name: /Sizes/, hidden: true }),
+      ).not.toBeVisible()
+      expect(screen.getByRole('button', { name: 'Send', hidden: true })).not
+        .toBeVisible
+      // Any tab is reached with a tap
+      fireEvent.click(tabs[2])
+      expect(selected()).toBe('Submit')
+      expect(screen.getByText('Review your answers')).toBeVisible()
+    })
+
+    it('a single choice picked moves on and marks its tab done', () => {
+      renderTabs()
+      fireEvent.click(radio('Blue'))
+      expect(selected()).toBe('Sizes')
+      expect(screen.getByRole('tab', { selected: true })).toHaveFocus()
+      expect(
+        screen.getByRole('tab', { name: 'Color (answered)' }),
+      ).toBeInTheDocument()
+      // Picked again from its tab, the same option still moves on
+      fireEvent.click(screen.getByRole('tab', { name: /Color/ }))
+      fireEvent.click(radio('Blue'))
+      expect(selected()).toBe('Sizes')
+    })
+
+    it('several choices stay until Next; other text does not move on', () => {
+      renderTabs()
+      fireEvent.click(radio('Other…'))
+      fireEvent.change(other(), { target: { value: 'Green' } })
+      expect(selected()).toBe('Color')
+      fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+      expect(selected()).toBe('Sizes')
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Small' }))
+      expect(selected()).toBe('Sizes')
+      fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+      expect(selected()).toBe('Submit')
+      expect(screen.getByRole('button', { name: /^Color/ })).toHaveTextContent(
+        'Green',
+      )
+      expect(screen.getByRole('button', { name: /^Sizes/ })).toHaveTextContent(
+        'Small',
+      )
+    })
+
+    it('the arrows move between tabs, but not out of a text field', () => {
+      renderTabs()
+      const red = radio('Red')
+      fireEvent.keyDown(red, { key: 'ArrowRight' })
+      expect(selected()).toBe('Sizes')
+      fireEvent.keyDown(screen.getByRole('tab', { selected: true }), {
+        key: 'ArrowRight',
+      })
+      expect(selected()).toBe('Submit')
+      // No further than the ends
+      fireEvent.keyDown(screen.getByRole('tab', { selected: true }), {
+        key: 'ArrowRight',
+      })
+      expect(selected()).toBe('Submit')
+      fireEvent.keyDown(screen.getByRole('tab', { selected: true }), {
+        key: 'ArrowLeft',
+      })
+      fireEvent.keyDown(screen.getByRole('tab', { selected: true }), {
+        key: 'ArrowLeft',
+      })
+      fireEvent.keyDown(screen.getByRole('tab', { selected: true }), {
+        key: 'ArrowLeft',
+      })
+      expect(selected()).toBe('Color')
+      // Typing, or another key, or a modifier: the tab stays
+      fireEvent.keyDown(other(), {
+        key: 'ArrowRight',
+      })
+      fireEvent.click(screen.getByRole('button', { name: 'Add a note' }))
+      fireEvent.keyDown(screen.getByLabelText('Note for Color'), {
+        key: 'ArrowRight',
+      })
+      fireEvent.keyDown(red, { key: 'ArrowRight', shiftKey: true })
+      fireEvent.keyDown(red, { key: 'Enter' })
+      expect(selected()).toBe('Color')
+    })
+
+    it('an option reached with an arrow is not taken as picked', () => {
+      renderTabs()
+      const blue = radio('Blue')
+      fireEvent.keyDown(blue, { key: 'ArrowDown' })
+      fireEvent.click(blue)
+      expect(selected()).toBe('Color')
+      fireEvent.keyUp(blue, { key: 'ArrowDown' })
+      // Space picks it
+      fireEvent.keyDown(blue, { key: ' ' })
+      fireEvent.click(blue)
+      expect(selected()).toBe('Sizes')
+    })
+
+    it('Enter in a question moves on; on the send tab it sends', async () => {
+      renderTabs()
+      fireEvent.click(radio('Other…'))
+      fireEvent.change(other(), { target: { value: 'Green' } })
+      fireEvent.submit(other())
+      expect(selected()).toBe('Sizes')
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Large' }))
+      fireEvent.click(screen.getByRole('tab', { name: 'Submit' }))
+      await act(async () => {
+        fireEvent.submit(screen.getByRole('button', { name: 'Send' }))
+      })
+      expect(onSend).toHaveBeenCalledWith({ q0: 'Green', q1: ['L'] }, {})
+    })
+
+    it('the send tab lists what is missing, and a row goes to its question', async () => {
+      renderTabs()
+      fireEvent.click(radio('Red'))
+      fireEvent.click(screen.getByRole('tab', { name: 'Submit' }))
+      expect(screen.getByText('Not answered')).toBeVisible()
+      await send()
+      expect(onSend).not.toHaveBeenCalled()
+      expect(
+        screen.getByText('1 question needs an answer or a fix before sending.'),
+      ).toBeInTheDocument()
+      // Still on the send tab
+      expect(selected()).toBe('Submit')
+      fireEvent.click(screen.getByRole('button', { name: /Sizes/ }))
+      expect(selected()).toBe('Sizes')
+      expect(screen.getByRole('tab', { selected: true })).toHaveFocus()
+      // The problem shows at the question too, once a send was tried
+      expect(
+        screen.getByText('This field needs an answer.'),
+      ).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Small' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Add a note' }))
+      type('Note for Sizes', 'snug')
+      fireEvent.click(screen.getByRole('tab', { name: 'Submit' }))
+      expect(screen.getByText('Note: snug')).toBeVisible()
+      await send()
+      expect(onSend).toHaveBeenCalledWith(
+        { q0: 'Red', q1: ['S'] },
+        { q1: 'snug' },
+      )
+    })
+
+    it('the row scrolls to the tab shown, not while text is typed', () => {
+      const scroll = vi.fn()
+      Element.prototype.scrollIntoView = scroll
+      try {
+        renderTabs()
+        fireEvent.click(screen.getByRole('button', { name: 'Add a note' }))
+        type('Note for Color', 'warm')
+        expect(scroll).not.toHaveBeenCalled()
+        fireEvent.click(screen.getByRole('tab', { name: 'Submit' }))
+        expect(scroll).toHaveBeenCalledTimes(1)
+        expect(scroll.mock.contexts[0]).toBe(
+          screen.getByRole('tab', { name: 'Submit' }),
+        )
+      } finally {
+        delete (Element.prototype as Partial<Element>).scrollIntoView
+      }
+    })
+
+    it('a question without a note sends without one', async () => {
+      render(
+        <PromptForm
+          fields={[{ ...fields[0], notes: false }]}
+          busy={false}
+          tabs
+          onSend={onSend}
+        />,
+      )
+      expect(screen.queryByRole('button', { name: 'Add a note' })).toBeNull()
+      fireEvent.click(radio('Red'))
+      expect(selected()).toBe('Submit')
+      await send()
+      expect(onSend).toHaveBeenCalledWith({ q0: 'Red' }, {})
+    })
+
+    it('a note too long shows on the send tab beside its answer', async () => {
+      renderTabs()
+      fireEvent.click(screen.getByRole('button', { name: 'Add a note' }))
+      type('Note for Color', 'x'.repeat(1025))
+      fireEvent.click(radio('Red'))
+      // Not done while its note is too long
+      expect(screen.getByRole('tab', { name: 'Color' })).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Large' }))
+      fireEvent.click(screen.getByRole('tab', { name: 'Submit' }))
+      const row = screen.getByRole('button', { name: /^Color/ })
+      expect(row).toHaveTextContent('Red')
+      expect(row).toHaveTextContent('Too long: the limit is 1024 bytes.')
+      await send()
+      expect(onSend).not.toHaveBeenCalled()
+    })
   })
 })

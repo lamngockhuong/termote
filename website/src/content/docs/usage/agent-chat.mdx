@@ -289,9 +289,13 @@ with the password or a paired device turns it on; any full device turns it off. 
 Code uses its own config folder is listed there, and gets the hook only once you turn it on for it.
 
 While a question waits, its card comes from Claude Code's own data, however the terminal draws it:
-one question keeps the buttons above, several questions come as one form with a field each, an
-optional note per question, and previews shown under their options. The terminal still shows its
-dialog, so you can answer on either side: answered in the terminal first, the card closes, and an
+one question keeps the buttons above, with previews shown under their options. Several questions
+come as tabs, as in the terminal: one tab per question, named by its header, and a last **Submit**
+tab. Picking an option of a single-choice question moves to the next tab; a multiple-choice one
+has **Next**. A tab answered shows a check, and you can tap any tab, or press ← and → while you are
+not typing in a field. Each question still takes other text (**Other…**), and **Add a note** opens
+its optional note. **Submit** lists your answers, names the questions still missing one, and sends
+them all. The terminal still shows its dialog, so you can answer on either side: answered in the terminal first, the card closes, and an
 answer sent from the card after that says the question was already answered there. **Answer in the
 terminal** leaves the question to the terminal. Permission dialogs are still read from the screen.
 
