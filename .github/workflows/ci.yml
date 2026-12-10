@@ -525,7 +525,7 @@ jobs:
   # release's end of life (Fedora 45: 2027-12-08).
   desktop-packages-linux:
     name: Desktop packages (Linux)
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     needs: [changes, desktop-package]
     if: needs.changes.outputs.desktop == 'true'
     steps:
