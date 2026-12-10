@@ -201,7 +201,7 @@ Số liệu đến từ ba nguồn:
 - **Status line của Claude**: bật **Đọc giới hạn của Claude từ status line**. Termote trở thành status line
   của Claude Code, vẫn chạy status line của bạn y như cũ và lấy hạn mức mà Claude Code truyền vào. Termote
   không đọc thông tin đăng nhập nào. Nguồn này cần server native (không phải container) cài bằng trình cài
-  đặt hoặc Homebrew, và nó đổi `statusLine` trong `settings.json` của Claude Code (một bản sao của file gốc
+  đặt hoặc Homebrew (hoặc chạy từ một bản checkout), và nó đổi `statusLine` trong `settings.json` của Claude Code (một bản sao của file gốc
   được giữ ở `settings.json.termote-bak` cho tới khi status line của bạn được trả lại và hook câu hỏi Claude Code của Termote ở đó đã tắt). Chừng nào nguồn
   này còn báo số liệu trong 30 phút gần nhất, Termote không hỏi API usage bên dưới cho tài khoản đó.
 - **API usage**: bật **Đọc thông tin đăng nhập để lấy giới hạn**. Khi đó Termote đọc token đăng nhập của

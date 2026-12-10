@@ -365,7 +365,7 @@ export default {
   'errors.plan_limits_statusline_busy':
     'settings.json kept changing while Termote wrote it; try again',
   'errors.plan_limits_statusline_unstable_install':
-    'Only Termote installed with the installer or Homebrew can be the status line',
+    'Only Termote installed with the installer or Homebrew, or run from a checkout, can be the status line',
   'errors.plan_limits_too_large': 'The request is too large',
   'errors.plan_limits_failed': 'Plan limits could not be changed',
   'errors.plan_limits_browser_only':
@@ -379,7 +379,7 @@ export default {
   'errors.claude_hook_busy':
     'settings.json kept changing while Termote wrote it. Try again',
   'errors.claude_hook_unstable_install':
-    'Only a Termote installed with the installer or Homebrew can take Claude Code questions',
+    'Only a Termote installed with the installer or Homebrew, or run from a checkout, can take Claude Code questions',
   'errors.claude_hook_old_claude':
     'Claude Code 2.1.330 or later must be installed where Termote runs (on its PATH)',
   'errors.claude_hook_browser_only':

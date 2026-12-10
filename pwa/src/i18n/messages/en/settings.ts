@@ -340,7 +340,7 @@ export default {
   'settings.planLimitsStatusline.native_only':
     'Only a native server can take the status line, not the container',
   'settings.planLimitsStatusline.unstable_install':
-    'Only Termote installed with the installer or Homebrew can be the status line, not a checkout',
+    'Only Termote installed with the installer or Homebrew, or run from a checkout, can be the status line',
   'settings.planLimitsStatusline.unavailable': 'Not available on this server',
   'settings.planLimitsStatusline.changed':
     'Not put back in {name}: the status line was changed after Termote set it',
@@ -378,7 +378,7 @@ export default {
   'settings.claudeHook.native_only':
     'Only a native server takes Claude Code questions',
   'settings.claudeHook.unstable_install':
-    'Only a Termote installed with the installer or Homebrew can take them',
+    'Only a Termote installed with the installer or Homebrew, or run from a checkout, can take them',
   'settings.claudeHook.signInOnly':
     'Turned on from a browser signed in; here it can only be turned off.',
   'settings.claudeHook.fullOnly': 'Only a full device changes this.',

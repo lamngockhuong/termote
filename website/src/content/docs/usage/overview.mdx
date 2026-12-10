@@ -202,7 +202,7 @@ The numbers come from three places:
 - **Claude's status line**: turn on **Read Claude's limits from its status line**. Termote becomes
   Claude Code's status line, runs yours exactly as before and takes the limits Claude Code passes it.
   No sign-in is read. It needs a native server (not the container) installed with the installer or
-  Homebrew, and it changes `statusLine` in Claude Code's `settings.json` (a copy of the first one stays
+  Homebrew (or run from a checkout), and it changes `statusLine` in Claude Code's `settings.json` (a copy of the first one stays
   as `settings.json.termote-bak` until your status line is put back and Termote's hook for Claude Code questions is off there). While it reported in the last 30 minutes, the usage API below is not
   asked for that account.
 - **The usage API**: turn on **Read the sign-ins for plan limits**. Termote then reads the sign-in

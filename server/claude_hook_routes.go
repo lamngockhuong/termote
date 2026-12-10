@@ -180,7 +180,7 @@ func (a *agentAPI) claudeHookView(r *http.Request) claudeHookView {
 	case s == nil:
 		v.Reason = "native_only"
 		return v
-	case s.kind != "release" && s.kind != "homebrew":
+	case !settingsMayRunExe(s.kind):
 		v.Reason = "unstable_install"
 	default:
 		v.Available = true

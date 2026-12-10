@@ -139,6 +139,16 @@ func (c *cli) updateSteps() [][]string {
 	return nil
 }
 
+// settingsMayRunExe reports whether Claude Code's settings.json may name
+// this install's stableExe (the status line, the question hook): a release's
+// current and Homebrew's opt link survive an update, and a checkout rebuilds
+// server/termote-dev in place, the path its service already runs. A
+// container's binary is not on the host, and a binary copied by hand may
+// move or go without Termote knowing.
+func settingsMayRunExe(kind string) bool {
+	return kind == "release" || kind == "homebrew" || kind == "checkout"
+}
+
 // stableExe is what a service runs: a path that survives update, so update
 // only switches current and restarts. It is built from the install layout,
 // never taken from c.exe, which names one version. Homebrew's opt link
