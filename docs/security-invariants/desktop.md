@@ -51,7 +51,7 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   install, and with `?start=1&key=<k>` only the offline page's Install, which asks the app (see Desktop
   install). Every other `/desktop/*`
   route (`save`, `signin`, `prefs`, `badge`, `update-check`, `POST /desktop/update`, `server-status`,
-  `POST /desktop/server`, `window`, `window/main`, `title`) needs the token and the same Origin checks as `/api/*`. Every other path is the embedded PWA; a path without an extension (`/login`,
+  `POST /desktop/server`, `window`, `window/main`, `title`, `image`) needs the token and the same Origin checks as `/api/*`. Every other path is the embedded PWA; a path without an extension (`/login`,
   `/pair`) gets `index.html`, where the PWA shows its own sign-in screen. No Wails service is bound (the
   notification and dock services are started by hand): the page reaches Go only through these routes, Streams, and the clipboard and browser-open calls, which the
   runtime filter above now holds it to.
@@ -194,6 +194,28 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   control, reserved, invisible or direction characters (the notifications' rule, so a name cannot show
   another extension than it has), at most 200 characters with its extension kept; the page never names the
   path written.
+- **Desktop remote images** (`desktop/internal/core/remote_image.go`, `pwa/src/utils/desktop-image.ts`,
+  `pwa/src/hooks/use-markdown-image.ts`, `pwa/src/components/markdown-preview.tsx`): an https image of another
+  host that a previewed Markdown file names stays a link until the user presses **Show images from other hosts**
+  above that preview (desktop build only, shown when the file names one); the choice lives in that preview's
+  state, for that file in that tab, and is kept nowhere (no localStorage, files persistence or setting), so
+  another tab, another file or a reload asks again. Then `GET /desktop/image?url=` (token, Origin and
+  `Sec-Fetch-Site` as every `/desktop/*` route; GET only) reads it on the user's machine, near the screen and
+  three at a time like the file images. The URL must be absolute https, port 443 or none, without userinfo or
+  fragment, at most 2048 bytes, its host not an IP address of the ranges below; the client has no cookie jar,
+  sends no Referer and no token, a generic User-Agent, takes no system proxy, and its `net.Dialer.Control`
+  refuses loopback, private, link-local, CGNAT, unique-local, unspecified, multicast, the IPv4-carrying IPv6
+  ranges and IPv4-mapped addresses on the address actually dialled (after DNS, so a rebinding name is refused
+  too); at most three redirects, each checked as the first URL. 5 s to connect, 15 s in all, 5 MiB (413
+  `too_large`, by the header and by what is read), 40 megapixels by the image's header (`too_large`), four
+  at once (429 `too_busy`). The type comes from the bytes only: PNG, JPEG, GIF, WebP, or SVG when its first
+  element is `<svg`; anything else is 415 `not_image`. The answer carries the type Go read, `Cache-Control:
+  no-store`, `nosniff` and `Content-Security-Policy: sandbox; default-src 'none'`, and none of the host's
+  headers (no cookie, CSP or CORS header passes). A refusal is 400 `refused`, an unreachable host or a status
+  but 200 is 502 `unreachable`; the log names the host and Go's error, never the path or query. The page
+  shows a raster image from a `blob:` URL (revoked once replaced or unmounted) and an SVG as a `data:` URL,
+  read again by `imageSource`, inside an `<img>`, so its CSP (`img-src 'self' data: blob:`) is unchanged; one
+  that cannot be read stays the link. An http image never loads.
 - **Desktop notifications** (`desktop/internal/core/notify.go`): Go reads `GET /api/mux/desktop/events`
   with the app's cookie and shows a native notification per event, with the service worker's words and
   name rules (control, format and invisible characters removed, 64 characters, a workspace hidden on

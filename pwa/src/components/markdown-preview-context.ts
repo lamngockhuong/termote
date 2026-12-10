@@ -14,6 +14,9 @@ export interface PreviewCtx {
   notify: (message: string) => void
   // Where its relative images are read; none: they stay links
   images?: MarkdownImages
+  // The user asked for the images of other hosts of this file (the desktop
+  // app only): the app reads them
+  remoteImages?: boolean
 }
 
 // Always provided by MarkdownPreview

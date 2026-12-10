@@ -513,6 +513,9 @@ export default {
   'files.markdown.image': 'ảnh: {name}',
   'files.markdown.imageMissing': '[ảnh: {name}]',
   'files.markdown.unavailable': 'không có',
+  'files.markdown.remoteImages': 'Hiện ảnh từ máy khác',
+  'files.markdown.remoteImagesNote':
+    'Máy chứa ảnh sẽ biết địa chỉ IP của bạn và lúc bạn mở file này.',
   'files.markdown.frontMatter': 'Front matter',
   'files.markdown.headingMissing': 'Không tìm thấy tiêu đề',
   'files.markdown.outline': 'Mục lục',

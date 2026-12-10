@@ -159,6 +159,7 @@ Covers the desktop app and its proxy between the webview and the desktop socket.
 - Desktop Content-Security-Policy
 - Desktop terminal relay
 - Desktop save
+- Desktop remote images
 - Desktop notifications
 - Desktop icon badge
 - Desktop targets and web access

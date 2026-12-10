@@ -11,6 +11,12 @@ import { ThemeProvider } from '../contexts/theme-context'
 import type { Token } from '../utils/highlight'
 import MarkdownPreview from './markdown-preview'
 
+const desktop = vi.hoisted(() => ({ isDesktop: vi.fn(() => false) }))
+vi.mock('../utils/desktop', async (orig) => ({
+  ...(await orig<typeof import('../utils/desktop')>()),
+  isDesktop: desktop.isDesktop,
+}))
+
 const mockHighlight = vi.fn()
 vi.mock('../utils/highlight', async (orig) => ({
   ...(await orig<typeof import('../utils/highlight')>()),
@@ -604,6 +610,45 @@ describe('MarkdownPreview: images read through files/raw', () => {
   const asked = (fetch: ReturnType<typeof vi.fn>) =>
     fetch.mock.calls.map(([u]) => new URL(String(u), 'http://h'))
 
+  it('names an image without alt by its file', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => png()),
+    )
+    show('![](../logo.png)', { images: IMAGES })
+    expect(
+      await screen.findByRole('img', { name: 'logo.png' }),
+    ).toHaveAttribute('src', 'blob:u1')
+  })
+
+  it('reads an image only once it nears the scroll box', async () => {
+    const fetch = vi.fn(async () => png())
+    vi.stubGlobal('fetch', fetch)
+    let seen: ((e: { isIntersecting: boolean }[]) => void) | undefined
+    let root: Element | null | undefined
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(
+          cb: (e: { isIntersecting: boolean }[]) => void,
+          opts: { root: Element | null },
+        ) {
+          seen = cb
+          root = opts.root
+        }
+        observe() {}
+        disconnect() {}
+      },
+    )
+    show('![Logo](../logo.png)', { images: IMAGES })
+    await act(async () => {})
+    expect(fetch).not.toHaveBeenCalled()
+    expect(root).toBeInstanceOf(HTMLElement)
+    act(() => seen?.([{ isIntersecting: true }]))
+    expect(await screen.findByRole('img', { name: 'Logo' })).toBeInTheDocument()
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
   it('shows a relative image from a blob: URL, at its size, and opens it on a click', async () => {
     const fetch = vi.fn(async () => png())
     vi.stubGlobal('fetch', fetch)
@@ -776,6 +821,104 @@ describe('MarkdownPreview: images read through files/raw', () => {
     // Their ids stay, prefixed, as targets of a link
     expect(img.closest('#user-content-i')).not.toBeNull()
     expect(img.closest('#user-content-p')).not.toBeNull()
+  })
+})
+
+describe('MarkdownPreview: images of other hosts in the desktop app', () => {
+  const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+  const FILE =
+    '<a href="https://ci.example/run"><img src="https://ci.example/badge.png" alt="CI"></a> ![](http://plain.example/x.png)'
+  const SHOW = 'Show images from other hosts'
+  beforeEach(() => {
+    URL.createObjectURL = vi.fn(() => 'blob:remote')
+    URL.revokeObjectURL = vi.fn()
+  })
+  afterEach(() => desktop.isDesktop.mockReturnValue(false))
+
+  it('offers nothing on the web, and reads nothing', async () => {
+    const fetch = vi.fn()
+    vi.stubGlobal('fetch', fetch)
+    show(FILE)
+    await act(async () => {})
+    expect(screen.queryByRole('button', { name: SHOW })).toBeNull()
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('offers nothing for a file without one', () => {
+    desktop.isDesktop.mockReturnValue(true)
+    show('![](a.png) ![](http://plain.example/x.png)')
+    expect(screen.queryByRole('button', { name: SHOW })).toBeNull()
+  })
+
+  it('reads them through the app only once asked, for this preview only', async () => {
+    desktop.isDesktop.mockReturnValue(true)
+    const fetch = vi.fn(async () => new Response(PNG))
+    vi.stubGlobal('fetch', fetch)
+    const a = show(FILE)
+    const b = render(
+      <ThemeProvider>
+        <MarkdownPreview
+          text={FILE}
+          path="docs/guide/intro.md"
+          wrap={false}
+          onFollow={vi.fn()}
+          notify={vi.fn()}
+        />
+      </ThemeProvider>,
+    )
+    await act(async () => {})
+    expect(fetch).not.toHaveBeenCalled()
+    expect(
+      screen.getAllByText(
+        'The hosts that serve them learn your IP address and when you open this file.',
+      ),
+    ).toHaveLength(2)
+    fireEvent.click(within(a.container).getByRole('button', { name: SHOW }))
+    const img = await within(a.container).findByRole('img', { name: 'CI' })
+    expect(img).toHaveAttribute('src', 'blob:remote')
+    expect(img.closest('a')).toHaveAttribute('href', 'https://ci.example/run')
+    expect(within(a.container).queryByRole('button', { name: SHOW })).toBeNull()
+    expect(fetch).toHaveBeenCalledTimes(1)
+    const [url] = fetch.mock.calls[0] as unknown as [string]
+    expect(new URL(url, 'http://h').searchParams.get('url')).toBe(
+      'https://ci.example/badge.png',
+    )
+    // The other preview of the same file still asks
+    expect(within(b.container).queryByRole('img')).toBeNull()
+    expect(
+      within(b.container).getByRole('button', { name: SHOW }),
+    ).toBeInTheDocument()
+  })
+
+  it('names an image without alt by its host', async () => {
+    desktop.isDesktop.mockReturnValue(true)
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(PNG)),
+    )
+    show('![](https://cdn.example/logo.png)')
+    fireEvent.click(screen.getByRole('button', { name: SHOW }))
+    expect(
+      await screen.findByRole('img', { name: 'cdn.example' }),
+    ).toHaveAttribute('src', 'blob:remote')
+  })
+
+  it('keeps the link of an image the app cannot read', async () => {
+    desktop.isDesktop.mockReturnValue(true)
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(JSON.stringify({ code: 'not_image' }), { status: 415 }),
+      ),
+    )
+    show('![logo](https://cdn.example/logo.png)')
+    fireEvent.click(screen.getByRole('button', { name: SHOW }))
+    await act(async () => {})
+    expect(
+      screen.getByRole('link', { name: 'image: cdn.example' }),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('img')).toBeNull()
   })
 })
 

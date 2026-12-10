@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { fetchDesktopImage } from '../utils/desktop-image'
 import { imageSource } from './use-image-blob'
 import { fetchFileImage, RequestError } from './use-mux-api'
 
@@ -11,9 +12,17 @@ export interface MarkdownImages {
   place?: string
 }
 
+// What a Markdown preview reads: an image under the pane's root through
+// files/raw, or one of another host through the desktop app
+// (desktop-image.ts), once the user asked for that file's
+export type MarkdownImageSource =
+  | { kind: 'file'; images: MarkdownImages; path: string }
+  | { kind: 'remote'; url: string }
+
 // How many images of Markdown previews are read at once. files/raw serves
 // four at a time and never the last one to a view-only client: one is left
-// for the image viewer, and the others wait their turn here.
+// for the image viewer, and the others wait their turn here. The desktop
+// app's route reads four at once too.
 export const MAX_IMAGE_READS = 3
 // A read refused as busy (another view took the slots) is tried again this
 // many times, a little later each time
@@ -30,10 +39,8 @@ function takeTurn(signal: AbortSignal): Promise<() => void> {
   return new Promise((resolve, reject) => {
     const start = () => {
       reading++
-      let given = false
+      // Called once, by readImage's finally
       resolve(() => {
-        if (given) return
-        given = true
         reading--
         waiting.shift()?.()
       })
@@ -46,9 +53,9 @@ function takeTurn(signal: AbortSignal): Promise<() => void> {
       signal.removeEventListener('abort', drop)
       start()
     }
+    // Still waiting: go removes this listener once its turn comes
     const drop = () => {
-      const i = waiting.indexOf(go)
-      if (i >= 0) waiting.splice(i, 1)
+      waiting.splice(waiting.indexOf(go), 1)
       reject(signal.reason)
     }
     waiting.push(go)
@@ -69,24 +76,34 @@ const pause = (ms: number, signal: AbortSignal) =>
     )
   })
 
+async function readOnce(
+  source: MarkdownImageSource,
+  signal: AbortSignal,
+): Promise<{ url: string } | { blob: Blob }> {
+  if (source.kind === 'remote') return fetchDesktopImage(source.url, signal)
+  const { images, path } = source
+  const blob = await fetchFileImage(
+    { paneId: images.paneId, place: images.place },
+    path,
+    { root: images.root },
+    signal,
+  )
+  const src = await imageSource(blob, path)
+  return 'url' in src ? { url: src.url } : { blob: src.blob }
+}
+
 async function readImage(
-  images: MarkdownImages,
-  path: string,
+  source: MarkdownImageSource,
   signal: AbortSignal,
 ): Promise<{ url: string } | { blob: Blob }> {
   for (let attempt = 0; ; attempt++) {
     const done = await takeTurn(signal)
     try {
-      const blob = await fetchFileImage(
-        { paneId: images.paneId, place: images.place },
-        path,
-        { root: images.root },
-        signal,
-      )
-      const src = await imageSource(blob, path)
-      return 'url' in src ? { url: src.url } : { blob: src.blob }
+      return await readOnce(source, signal)
     } catch (e) {
-      const busy = e instanceof RequestError && e.code === 'busy'
+      const busy =
+        e instanceof RequestError &&
+        (e.code === 'busy' || e.code === 'too_busy')
       if (!busy || attempt >= BUSY_RETRIES) throw e
     } finally {
       done()
@@ -95,27 +112,36 @@ async function readImage(
   }
 }
 
-// The image at path (under the pane's root) as a URL to show: a blob: URL
-// of its raster type, an SVG as a data: URL (imageSource), so the page's CSP
-// (img-src 'self' data: blob:) is unchanged. Read only once near is true;
-// undefined while it is not read yet, 'error' when it cannot be (missing,
-// too large, sensitive, busy...), and nothing is read without images or a
-// path. The blob: URL is revoked once replaced or unmounted.
+// The image source names as a URL to show: a blob: URL of its raster type,
+// an SVG as a data: URL (imageSource), so the page's CSP (img-src 'self'
+// data: blob:) is unchanged. Read only once near is true; undefined while it
+// is not read yet, 'error' when it cannot be (missing, too large, sensitive,
+// busy...), and nothing is read without a source. The blob: URL is revoked
+// once replaced or unmounted.
 export function useMarkdownImage(
-  images: MarkdownImages | undefined,
-  path: string | null,
+  source: MarkdownImageSource | null,
   near: boolean,
 ): string | undefined {
   const [url, setUrl] = useState<string>()
-  const active = !!images && path !== null && near
-  const { paneId, root, place } = images ?? {}
+  const active = !!source && near
+  // The source compared by its fields
+  const key = !source
+    ? ''
+    : source.kind === 'remote'
+      ? JSON.stringify([source.url])
+      : JSON.stringify([
+          source.images.paneId,
+          source.images.root,
+          source.images.place,
+          source.path,
+        ])
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: images compared by its fields
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the source compared by key
   useEffect(() => {
     setUrl(undefined)
-    if (!active || !images) return
+    if (!active || !source) return
     const ctl = new AbortController()
-    readImage(images, path as string, ctl.signal).then(
+    readImage(source, ctl.signal).then(
       (src) => {
         if (ctl.signal.aborted) return
         setUrl('url' in src ? src.url : URL.createObjectURL(src.blob))
@@ -125,7 +151,7 @@ export function useMarkdownImage(
       },
     )
     return () => ctl.abort()
-  }, [active, paneId, root, place, path])
+  }, [active, key])
 
   useEffect(() => {
     if (url?.startsWith('blob:')) return () => URL.revokeObjectURL(url)

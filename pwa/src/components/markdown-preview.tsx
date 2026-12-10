@@ -1,4 +1,4 @@
-import { ImageIcon } from 'lucide-react'
+import { ImageIcon, ImagePlus } from 'lucide-react'
 import {
   type ComponentProps,
   type ReactNode,
@@ -27,6 +27,7 @@ import {
 } from '../hooks/use-scroll-sync'
 import { useSettings } from '../hooks/use-settings'
 import { useT } from '../i18n/i18n-context'
+import { isDesktop } from '../utils/desktop'
 import { filesHtmlPlugins } from '../utils/markdown-html'
 import {
   findAnchor,
@@ -229,8 +230,10 @@ function MdLink({
 
 // A relative image is read through files/raw once near the screen and shown
 // (a click opens it as a file), or a link to it until then or when it cannot
-// be read; an external one is a link and never loads. Inside a link of the
-// file, it is only the picture: a click follows that link.
+// be read; an external one is a link and never loads, except in the desktop
+// app once the user asked for this file's (remoteImages): the app reads it.
+// Inside a link of the file, it is only the picture: a click follows that
+// link.
 function MdImage({
   id,
   src,
@@ -240,20 +243,35 @@ function MdImage({
   'data-line': dataLine,
 }: ComponentProps<'img'> & { node?: unknown; 'data-line'?: number }) {
   const { t } = useT()
-  const { path, go, images, scroller } = useContext(PreviewContext)
+  const { path, go, images, remoteImages, scroller } =
+    useContext(PreviewContext)
   const inLink = useContext(InLinkContext)
   const ref = useRef<HTMLSpanElement>(null)
   const near = useNearViewport(ref, scroller)
   // Always a string from markdown (React also types a Blob)
   const link = resolveLink(src as string | undefined, path)
+  // Of another host: only an https one, which the desktop app reads
+  const remote = link.kind === 'external' && link.url.protocol === 'https:'
   const url = useMarkdownImage(
-    images,
-    link.kind === 'path' ? link.path : null,
+    link.kind === 'path' && images
+      ? { kind: 'file', images, path: link.path }
+      : remote && remoteImages
+        ? { kind: 'remote', url: link.url.href }
+        : null,
     near,
   )
+  const loaded = url && url !== 'error'
   let shown: ReactNode
   if (link.kind === 'external') {
-    const label = (
+    const label = loaded ? (
+      <img
+        src={url}
+        alt={alt || link.url.host}
+        width={width}
+        height={height}
+        className="inline-block max-w-full align-middle"
+      />
+    ) : (
       <>
         <ImageIcon size={13} aria-hidden="true" className="mr-1 inline" />
         {t('files.markdown.image', { name: link.url.host })}
@@ -274,21 +292,20 @@ function MdImage({
     )
   } else if (link.kind === 'path') {
     const name = link.path.slice(link.path.lastIndexOf('/') + 1)
-    const picture =
-      url && url !== 'error' ? (
-        <img
-          src={url}
-          alt={alt || name}
-          width={width}
-          height={height}
-          className="inline-block max-w-full align-middle"
-        />
-      ) : (
-        <>
-          <ImageIcon size={13} aria-hidden="true" className="mr-1 inline" />
-          {t('files.markdown.image', { name: alt || name })}
-        </>
-      )
+    const picture = loaded ? (
+      <img
+        src={url}
+        alt={alt || name}
+        width={width}
+        height={height}
+        className="inline-block max-w-full align-middle"
+      />
+    ) : (
+      <>
+        <ImageIcon size={13} aria-hidden="true" className="mr-1 inline" />
+        {t('files.markdown.image', { name: alt || name })}
+      </>
+    )
     shown = inLink ? (
       picture
     ) : (
@@ -304,7 +321,13 @@ function MdImage({
     )
   }
   return (
-    <span ref={ref} id={id} data-line={dataLine}>
+    <span
+      ref={ref}
+      id={id}
+      data-line={dataLine}
+      // An image of another host: the desktop app offers to show them
+      data-remote-image={remote ? '' : undefined}
+    >
       {shown}
     </span>
   )
@@ -526,6 +549,17 @@ export default function MarkdownPreview({
   // biome-ignore lint/correctness/useExhaustiveDependencies: only when it goes
   useEffect(() => () => onOutline?.(null), [])
 
+  // Whether the file names an image of another host, and whether the user
+  // asked the desktop app to show them: for this file in this tab, kept
+  // nowhere
+  const desktop = useMemo(isDesktop, [])
+  const [hasRemote, setHasRemote] = useState(false)
+  const [remoteImages, setRemoteImages] = useState(false)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: read again when the text rendered changes
+  useLayoutEffect(() => {
+    if (desktop) setHasRemote(!!box().querySelector('[data-remote-image]'))
+  }, [body, desktop])
+
   const closeOverlay = () => {
     setOverlayOpen(false)
     box().focus({ preventScroll: true })
@@ -562,6 +596,7 @@ export default function MarkdownPreview({
     editing,
     notify,
     images,
+    remoteImages,
     scroller: () => ref.current,
     go: (target, newTab = false) => {
       if (target.path === path) {
@@ -588,6 +623,19 @@ export default function MarkdownPreview({
           onPointerDown={overlay ? () => setOverlayOpen(false) : undefined}
         >
           <div className={PROSE}>
+            {hasRemote && !remoteImages && (
+              <div className="mb-3 flex flex-wrap items-center gap-2 rounded-control border border-border px-3 py-2 text-[13px] text-fg-muted">
+                <button
+                  type="button"
+                  onClick={() => setRemoteImages(true)}
+                  className={`inline-flex items-center gap-1.5 font-medium ${LINK}`}
+                >
+                  <ImagePlus size={14} aria-hidden="true" />
+                  {t('files.markdown.remoteImages')}
+                </button>
+                <span>{t('files.markdown.remoteImagesNote')}</span>
+              </div>
+            )}
             {frontMatter !== undefined && (
               <FencedCode
                 text={frontMatter}

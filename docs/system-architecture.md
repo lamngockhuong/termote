@@ -1556,7 +1556,8 @@ the markdown (rehype-raw) and only a GitHub-like allow list of tags and attribut
 `safeUrl`), React building the elements (the Chat view keeps raw HTML as text,
 `utils/markdown-safety.ts`); a relative image is read through `files/raw` near the screen
 (`hooks/use-markdown-image.ts`, three at a time) and shown from a `blob:` or `data:` URL, an
-external one stays a link; fenced code goes through the same worker, and relative links are resolved client side by
+external one stays a link (in the desktop app, once the user asks for that file's, an https one
+is read by the app through `GET /desktop/image`, `desktop/internal/core/remote_image.go`); fenced code goes through the same worker, and relative links are resolved client side by
 `utils/markdown-links.ts` against the file's directory (a leading `/` is the root); a path that
 would leave the root is never built, so never requested. A `mermaid` block is drawn by Pele in
 a worker (`utils/mermaid-worker.ts`) that a hidden `<iframe sandbox="allow-scripts">` of

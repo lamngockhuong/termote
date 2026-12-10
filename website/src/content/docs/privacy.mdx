@@ -6,7 +6,7 @@ head:
     content: "Privacy Policy | Termote"
 ---
 
-**Effective date:** 2026-12-09
+**Effective date:** 2026-12-10
 
 Termote is self-hosted: the server, the PWA and the desktop app run on your own machines, and the maintainer
 receives nothing from your Termote. There is no account with the maintainer, no telemetry and no crash reporting.
@@ -92,6 +92,11 @@ Beyond that it connects out only to:
 - **Install Termote:** after you confirm, it runs the installer it carries, which downloads the release from GitHub.
 - **Machines:** adding one runs your own `ssh` and `ssh-keygen`; after you confirm each step it adds a key to that
   computer and may install or update Termote there.
+- **Images of other hosts:** when a Markdown file you preview names an https image on another site, it stays a
+  link until you press **Show images from other hosts** above that preview. The app then downloads those images
+  of that file from their sites, on your computer, without cookies or a referring page. Each site learns your
+  IP address, when you opened the file, and which of its images it names. The choice lasts for that file in that
+  tab and is not saved.
 
 Its notifications come from the server over the same local link and are shown by your operating system; they do not
 go through a push service.
