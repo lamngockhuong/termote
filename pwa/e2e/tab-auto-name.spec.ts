@@ -95,8 +95,9 @@ test.describe('tab named by its agent', () => {
     // itself before the exec, env, then bash), and the stand-in can set its
     // title before that timer renames it. The name stays only once it is the
     // pane's command, read from tmux at once, as automatic-rename makes it.
-    // The page opens only then, with the server reading that name, so its
-    // first snapshot already has the name that stays.
+    // The page opens once the server reads the agent's title, but CI saw
+    // this pass on the name tmux and the window renamed to bash after it,
+    // so the name is checked again below.
     await expect
       .poll(
         async () => {
@@ -122,9 +123,21 @@ test.describe('tab named by its agent', () => {
     await page.goto('/')
     const tab = page.getByRole('tab', { name: topic })
     await expect(tab).toBeVisible({ timeout: 15_000 })
-    // The hover names the tab as tmux does too, on a line of its own
-    const backendName = windowName()
-    await expect(tab).toHaveAttribute('title', new RegExp(`^${topic}\\n${backendName}(\\n|$)`))
+    // The hover names the tab as tmux does too, on a line of its own. tmux
+    // can still rename the window after the poll above (its first name was
+    // tmux itself, then bash), and the page reads the snapshot only every
+    // 5 s: read the name with the title each time, past one poll.
+    let backendName = ''
+    await expect
+      .poll(
+        async () => {
+          backendName = windowName()
+          const title = (await tab.getAttribute('title')) ?? ''
+          return new RegExp(`^${topic}\\n${backendName}(\\n|$)`).test(title)
+        },
+        { timeout: 15_000 },
+      )
+      .toBe(true)
     // Nothing was renamed in tmux: it still names the window itself
     expect(autoRename()).toBe('1')
 
