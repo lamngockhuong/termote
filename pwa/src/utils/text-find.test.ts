@@ -39,6 +39,12 @@ describe('findRanges', () => {
     expect(find('a.b axb', 'a.b', false, true)).toEqual([0, 3, 4, 7])
   })
 
+  it("reads ^ and $ as a line's start and end", () => {
+    expect(
+      find('import a\n  import b\nimport c', '^import', false, true),
+    ).toEqual([0, 6, 20, 26])
+  })
+
   it('skips empty matches', () => {
     expect(find('baab', 'a*', false, true)).toEqual([1, 3])
     // Past a surrogate pair whole, never between its halves

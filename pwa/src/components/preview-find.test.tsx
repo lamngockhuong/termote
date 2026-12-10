@@ -116,9 +116,57 @@ describe('PreviewFind', () => {
     // The same match, now the third; not scrolled to again
     expect(status()).toBe('3 of 3')
     expect(scroll.mock.calls.length).toBe(calls)
+    // A change that leaves the text as it was keeps the same reading
+    await act(async () => {
+      root.append(document.createElement('span'))
+    })
+    act(() => vi.advanceTimersByTime(REINDEX_DEBOUNCE))
+    expect(status()).toBe('3 of 3')
     // Its own text changing (the status) reads nothing again
     type('bet')
     expect(status()).toBe('1 of 3')
+  })
+
+  it('keeps the current match when the page changes while a regex runs in its worker', async () => {
+    const workers: {
+      pending: unknown[]
+      onmessage?: (e: MessageEvent) => void
+    }[] = []
+    class FakeWorker {
+      pending: unknown[] = []
+      onmessage?: (e: MessageEvent) => void
+      constructor() {
+        workers.push(this)
+      }
+      postMessage(req: unknown) {
+        this.pending.push(req)
+      }
+      terminate() {}
+    }
+    vi.stubGlobal('Worker', FakeWorker)
+    const { handleTextFind } = await import('../utils/text-find-worker')
+    const flush = () =>
+      act(async () => {
+        for (const w of workers)
+          for (const req of w.pending.splice(0)) {
+            const [data] = handleTextFind(req as never)
+            w.onmessage?.(new MessageEvent('message', { data }))
+          }
+      })
+    render(<Viewer html="<p>a beta</p><p>b beta</p>" onClose={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Regular expression' }))
+    type('beta')
+    await flush()
+    fireEvent.keyDown(box(), { key: 'Enter' })
+    expect(status()).toBe('2 of 2')
+    const p = document.createElement('p')
+    p.textContent = 'beta first'
+    await act(async () => {
+      screen.getByTestId('root').prepend(p)
+    })
+    act(() => vi.advanceTimersByTime(REINDEX_DEBOUNCE))
+    await flush()
+    expect(status()).toBe('3 of 3')
   })
 
   it('Escape closes, clears the paint and gives the focus back', () => {
@@ -154,12 +202,19 @@ describe('PreviewFind', () => {
   })
 
   it('finds nothing where the preview is not there yet', () => {
-    render(
-      <div>
-        <PreviewFind scope={{ current: null }} onClose={vi.fn()} />
-      </div>,
+    const empty = document.createElement('div')
+    const view = render(
+      <PreviewFind scope={{ current: empty }} onClose={vi.fn()} />,
     )
     type('beta')
+    expect(status()).toBe('No matches')
+    view.unmount()
+    // Nor with no viewer at all
+    render(<PreviewFind scope={{ current: null }} onClose={vi.fn()} />)
+    type('beta')
+    expect(status()).toBe('No matches')
+    // No matches: a step goes nowhere
+    fireEvent.keyDown(box(), { key: 'Enter' })
     expect(status()).toBe('No matches')
   })
 })

@@ -38,6 +38,12 @@ describe('indexText', () => {
     expect(idx.text).toBe('one\ntwo')
   })
 
+  it('skips empty text nodes', () => {
+    const el = root('<p>a</p>')
+    el.append(document.createTextNode(''), 'b')
+    expect(indexText(el).nodes).toHaveLength(2)
+  })
+
   it('has nothing for an empty root', () => {
     const idx = indexText(root('<p></p>'))
     expect(idx).toEqual({ text: '', nodes: [], starts: [] })

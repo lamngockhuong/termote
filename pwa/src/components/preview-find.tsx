@@ -81,9 +81,12 @@ export function usePreviewFind(text: string): PreviewFindCore {
     )
     if (!same) setMoved((m) => m + 1)
   }
+  // Not while a search runs: the text changed under it, and the place
+  // moved with it (a source's moveOffset) is what the new matches keep
   useEffect(() => {
+    if (status !== 'ready') return
     anchor.current = current < n ? ranges[2 * current] : -1
-  }, [ranges, current, n])
+  }, [ranges, current, n, status])
 
   const step = (s: 1 | -1) => {
     if (!n) return
@@ -185,8 +188,7 @@ function useFindControls(core: PreviewFindCore, ref?: Ref<PreviewFindHandle>) {
       el.focus({ preventScroll: true })
       return
     }
-    const active = document.activeElement
-    if (active instanceof HTMLElement) active.blur()
+    ;(document.activeElement as HTMLElement | null)?.blur()
   }
 }
 
@@ -264,8 +266,9 @@ export function PreviewFind({
     const all: Range[] = []
     let now: Range | null = null
     for (let i = from; i < to; i++) {
-      const r = rangeOf(index, ranges[2 * i], ranges[2 * i + 1])
-      if (!r) continue
+      // Found in this index's text (a newer text is searched before its
+      // matches show): never empty
+      const r = rangeOf(index, ranges[2 * i], ranges[2 * i + 1]) as Range
       all.push(r)
       if (i === current) now = r
     }

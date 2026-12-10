@@ -19,7 +19,8 @@ export function compileTextFind(
 ): RegExp | 'invalid' | null {
   const { query, matchCase, regex } = opts
   if (!query) return null
-  const flags = matchCase ? 'gu' : 'giu'
+  // m: ^ and $ are a line's start and end, as in an editor
+  const flags = matchCase ? 'gmu' : 'gimu'
   try {
     return new RegExp(regex ? query : query.replace(SPECIAL, '\\$&'), flags)
   } catch {

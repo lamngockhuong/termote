@@ -92,6 +92,37 @@ In **Changes**, a changed Markdown file has the same eye button over its diff: i
 current version of the file, rendered with the same rules, with its outline. A deleted file has no preview. Its
 links open in Files.
 
+## Finding in a File
+
+A Markdown preview, a Word document and a file shown as code (read, not being edited) have a find
+of their own: Ctrl+F (Cmd+F on a Mac) after a click in the file, F3, or **Find in file** in the
+file's bar (in its **⋯** menu on a phone, where the browser has no find of its own once Termote is
+installed) opens a box under the bar.
+
+- Every match is tinted, the current one stronger, and the box counts them (`2 of 9`). Enter and
+  Shift+Enter in the box, or F3 and Shift+F3, go to the next or previous match, round from the last
+  to the first, scrolling it into the middle of the view. A match inside a closed section is opened.
+- The search ignores case and matches part of a word. **Aa** matches case and **.\*** reads what
+  you type as a regular expression (JavaScript, Unicode); one that does not compile shows
+  `Invalid pattern`. A match never runs from one paragraph, list item or table cell into the next.
+- Only the text the file shows is searched: not a diagram's labels, not a code block's language,
+  not the line numbers or who changed each line. A long file shown as code puts only the lines near
+  the view in the page, so the browser's find misses the rest; this one finds them and brings the
+  line into the view. A file over 400,000 lines shows, and finds in, its first 400,000.
+- The page changing under it (a diagram drawn, the file read again) finds again, keeping the
+  current match where it was.
+- Escape or the close button closes the box, clears the tint and gives the focus back. Another
+  view of the file (its source, its preview) closes it too.
+
+A browser without the CSS Custom Highlight API (older Safari and Firefox) still counts the matches
+and scrolls to them, with a box around the current one and no tint on the others. A regular
+expression, and any search of a file over 256 KiB, runs apart from the page, so it never freezes;
+one still running after 10 seconds (30 for the first search) is stopped and the box says
+`Search took too long`. At most 100,000 matches are counted (`100000+`).
+
+Tables, PDFs and Excel workbooks have their own find (below), and the editor its own. An HTML page
+shown as a page has none: it runs apart from Termote, which cannot read it, so find in its source.
+
 ## CSV and TSV as a Table
 
 A `.csv`, `.tsv` or `.tab` file opens as a table: the header row stays at the top and the row
@@ -370,8 +401,8 @@ takes too long is given up on with the reason and Download.
   its first rows or columns, with a note and Download.
 - **Word**: the text with its headings, bold, italic, lists, tables (merged cells included),
   links to web pages and images. Text boxes, columns, headers, footers, comments and tracked
-  changes are not shown. Links inside the document and footnote marks show as plain text. Find
-  with the browser's own find (Ctrl+F or the browser menu).
+  changes are not shown. Links inside the document and footnote marks show as plain text.
+  [Find in file](#finding-in-a-file) searches its text.
 
 On a phone the same views show, with buttons to zoom a PDF (no pinch).
 

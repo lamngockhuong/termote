@@ -64,7 +64,6 @@ export function useTextFind(
   if (!opts.query) return { ranges: NONE, status: 'ready' }
   // Typed, not searched yet
   if (settled !== opts) return { ranges: NONE, status: 'busy' }
-  if (re === null) return { ranges: NONE, status: 'ready' }
   if (re === 'invalid') return { ranges: NONE, status: 'invalid' }
   if (here) return { ranges: here, status: 'ready' }
   const result =

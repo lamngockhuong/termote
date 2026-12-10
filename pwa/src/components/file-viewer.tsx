@@ -1022,8 +1022,9 @@ export function FileViewer({
   const openFindRef = useRef(openFind)
   openFindRef.current = openFind
   // Ctrl/Cmd+F (not with Shift: Files' content search; nor Alt, AltGr
-  // types) and F3 from the viewer, or from the page after a click in it (a
-  // preview takes no focus); never from a field, an editor or a dialog
+  // types) and F3 from the viewer, or from what is around it after a click
+  // in it (a preview takes no focus); never from a field, an editor or a
+  // dialog
   useEffect(() => {
     if (!findKind) return
     let clickedIn = false
@@ -1038,18 +1039,19 @@ export function FileViewer({
       const isF3 = e.key === 'F3' && !mod && !e.altKey
       if (!isFind && !isF3) return
       const el = e.target as HTMLElement
-      const root = rootRef.current
-      if (!root) return
+      // Listened to only while the viewer shows: its root is there
+      const root = rootRef.current as HTMLElement
+      // The page or a panel around the viewer has the focus after a click
+      // in a preview
       const here =
-        el === document.body
-          ? clickedIn && root.getClientRects().length > 0
-          : root.contains(el)
+        root.contains(el) ||
+        (clickedIn && el.contains(root) && root.getClientRects().length > 0)
       if (!here) return
       const inBar = !!el.closest?.('search')
       if (
         !inBar &&
         el.closest?.(
-          'input, textarea, select, dialog, [role="dialog"], [contenteditable], .cm-editor',
+          'input, textarea, select, dialog, [role="dialog"], [contenteditable]:not([contenteditable="false"]), .cm-editor',
         )
       )
         return

@@ -659,7 +659,7 @@ describe('FileViewer: Find in file', () => {
 
   it('from the page, only after a click in the viewer that shows', async () => {
     mockContent.mockResolvedValue(file('docs/a.md', 'Body'))
-    show({ path: 'docs/a.md' })
+    const view = show({ path: 'docs/a.md' })
     await ready()
     ctrlF(document.body)
     expect(bar()).toBeNull()
@@ -668,6 +668,10 @@ describe('FileViewer: Find in file', () => {
       .spyOn(HTMLElement.prototype, 'getClientRects')
       .mockReturnValue([{}] as unknown as DOMRectList)
     ctrlF(document.body)
+    expect(bar()).toBeInTheDocument()
+    // A panel around it too (a tab panel that takes the click's focus)
+    fireEvent.keyDown(findBox(), { key: 'Escape' })
+    ctrlF(view.container)
     rects.mockRestore()
     expect(bar()).toBeInTheDocument()
   })
@@ -686,6 +690,12 @@ describe('FileViewer: Find in file', () => {
     body.append(input)
     ctrlF(input)
     expect(bar()).toBeNull()
+    // Text that says it is not editable is the viewer's
+    const fixed = document.createElement('span')
+    fixed.contentEditable = 'false'
+    body.append(fixed)
+    ctrlF(fixed)
+    expect(bar()).toBeInTheDocument()
   })
 
   it('on a phone, it is in the menu', async () => {

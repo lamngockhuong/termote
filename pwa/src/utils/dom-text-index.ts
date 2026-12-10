@@ -124,13 +124,16 @@ function locate(index: DomTextIndex, offset: number, end: boolean) {
 }
 
 // The Range of [start, end) in the page, across nodes if it runs through
-// several (a bold word in a sentence); null if the index has no text
+// several (a bold word in a sentence); null if the index has no text, or
+// for an empty span unless asked (where a line break matched: to scroll to)
 export function rangeOf(
   index: DomTextIndex,
   start: number,
   end: number,
+  empty = false,
 ): Range | null {
-  if (!index.nodes.length || end <= start) return null
+  if (!index.nodes.length || end < start || (end === start && !empty))
+    return null
   const from = locate(index, start, false)
   const to = locate(index, end, true)
   const range = from.node.ownerDocument.createRange()

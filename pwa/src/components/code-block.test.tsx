@@ -660,6 +660,43 @@ describe('CodeBlock find', () => {
     expect(registry.has(FIND_HIGHLIGHT)).toBe(false)
   })
 
+  it('paints nothing on a line whose tokens are not its text', async () => {
+    mockHighlight.mockResolvedValue([[['X', '#f00']]])
+    render(view('a', found('a', 'a')))
+    await waitFor(() =>
+      expect(screen.getByTestId('code-block')).toHaveTextContent('X'),
+    )
+    expect(painted()).toEqual([])
+  })
+
+  it('scrolls to the first match again after find closed and opened', () => {
+    const scroll = vi.fn()
+    Element.prototype.scrollIntoView = scroll
+    const text = 'a\nb'
+    const v = render(view(text, found(text, 'a', 0, 2)))
+    expect(scroll).toHaveBeenCalledTimes(1)
+    v.rerender(view(text))
+    // Its moves counted from the start again
+    v.rerender(view(text, found(text, 'b', 0, 2)))
+    expect(scroll).toHaveBeenCalledTimes(2)
+  })
+
+  it('scrolls to a line break matched, painting nothing for it', () => {
+    const asked: (string | null | undefined)[] = []
+    Element.prototype.scrollIntoView = vi.fn(function (this: Element) {
+      asked.push(this.closest('[data-line]')?.getAttribute('data-line'))
+    })
+    const text = 'ab\ncd\n\nx'
+    const re = compileTextFind({ query: '\\n', matchCase: false, regex: true })
+    const ranges = findRanges(shownCodeText(text), re as RegExp)
+    const v = render(view(text, { ranges, current: 0, moved: 1 }))
+    expect(painted()).toEqual([])
+    expect(asked).toEqual(['1'])
+    // On an empty line: its row
+    v.rerender(view(text, { ranges, current: 2, moved: 2 }))
+    expect(asked).toEqual(['1', '3'])
+  })
+
   it('finds nothing on an empty line', () => {
     const text = 'a\n\nb'
     render(

@@ -89,6 +89,40 @@ Trong chế độ xem **Thay đổi**, file Markdown có thay đổi cũng có n
 hiện phiên bản hiện tại của file, hiển thị theo cùng các quy tắc trên, kèm mục lục. File đã bị xóa
 thì không có bản xem trước. Link trong đó mở trong chế độ xem File.
 
+## Tìm trong file
+
+Bản xem trước Markdown, tài liệu Word và file hiện dạng code (đang xem, không phải đang sửa) có ô tìm
+riêng. Bấm vào file rồi nhấn Ctrl+F (Cmd+F trên Mac) hoặc F3, hay chọn **Tìm trong file** trên thanh
+của file (trên điện thoại thì nằm trong menu **⋯**, vì khi đã cài Termote, trình duyệt không còn chức
+năng tìm của nó): một ô tìm mở ra ngay dưới thanh.
+
+- Mọi chỗ khớp được tô nền, chỗ khớp hiện tại tô đậm hơn, và ô tìm đếm số chỗ khớp (`2/9`). Enter và
+  Shift+Enter trong ô tìm, hoặc F3 và Shift+F3, đưa tới chỗ khớp kế tiếp hay chỗ trước đó, hết cuối
+  thì vòng về đầu, và cuộn chỗ đó vào giữa khung nhìn. Chỗ khớp nằm trong một mục đang thu gọn thì mục
+  đó được mở ra.
+- Mặc định không phân biệt hoa thường và khớp một phần của từ. **Aa** phân biệt hoa thường, còn
+  **.\*** coi chữ gõ vào là biểu thức chính quy (JavaScript, có Unicode); biểu thức sai thì báo
+  `Mẫu không hợp lệ`. Một chỗ khớp không bao giờ kéo dài từ đoạn văn, mục danh sách hay ô bảng này
+  sang cái kế tiếp.
+- Chỉ phần chữ file hiện ra mới được tìm: không tìm nhãn trong sơ đồ, tên ngôn ngữ của khối code, số
+  dòng hay cột cho biết ai sửa từng dòng. File dài hiện dạng code chỉ đưa vào trang những dòng gần khung
+  nhìn, nên chức năng tìm của trình duyệt bỏ sót phần còn lại; ô tìm này vẫn thấy chúng và đưa dòng đó
+  vào khung nhìn. File quá 400.000 dòng chỉ hiện, và chỉ tìm trong, 400.000 dòng đầu.
+- Khi trang thay đổi bên dưới (một sơ đồ vẽ xong, file được đọc lại), ô tìm tìm lại và giữ chỗ khớp
+  hiện tại ở đúng chỗ cũ.
+- Escape hoặc nút đóng tắt ô tìm, bỏ phần tô và trả focus về chỗ cũ. Chuyển sang cách xem khác của
+  file (mã nguồn, bản xem trước) cũng đóng ô tìm.
+
+Trình duyệt chưa có CSS Custom Highlight API (Safari và Firefox bản cũ) vẫn đếm và cuộn tới các chỗ
+khớp, có khung bao quanh chỗ khớp hiện tại nhưng không tô các chỗ còn lại. Biểu thức chính quy, và mọi
+lần tìm trên file lớn hơn 256 KiB, chạy tách khỏi trang nên trang không bao giờ bị đơ; lần tìm nào chạy
+quá 10 giây (lần đầu là 30 giây) thì bị dừng và ô tìm báo `Tìm quá lâu`. Tối đa 100.000 chỗ khớp được
+đếm (`100000+`).
+
+Bảng, PDF và sổ tính Excel có ô tìm riêng (xem bên dưới), trình soạn thảo cũng vậy. Trang HTML đang
+hiện dạng trang thì không có: trang đó chạy tách khỏi Termote, Termote không đọc được nội dung của nó,
+nên hãy tìm trong mã nguồn.
+
 ## CSV và TSV dạng bảng
 
 File `.csv`, `.tsv` hay `.tab` mở ra thành bảng: khi cuộn, hàng tiêu đề vẫn nằm trên cùng và cột số
@@ -365,7 +399,7 @@ kèm lý do và nút Tải xuống.
 - **Word**: chữ cùng tiêu đề, chữ đậm, chữ nghiêng, danh sách, bảng (kể cả ô gộp), link tới trang
   web và hình. Hộp chữ, chia cột, header, footer, bình luận và các thay đổi được theo dõi (tracked
   changes) không được hiện. Link trỏ vào chính tài liệu và dấu chú thích cuối trang hiện thành chữ
-  thường. Tìm chữ bằng chức năng tìm của trình duyệt (Ctrl+F hoặc menu của trình duyệt).
+  thường. [Tìm trong file](#tìm-trong-file) tìm được trong chữ của tài liệu.
 
 Trên điện thoại vẫn là những chế độ xem này, PDF thu phóng bằng nút (không chụm hai ngón được).
 

@@ -216,6 +216,9 @@ export function CodeBlock({
     () => (finding ? lineStarts(lines) : undefined),
     [finding, lines],
   )
+  // Each move asked, numbered for this view's life (find closed and opened
+  // again counts its moves from the start)
+  const findSeq = useRef(0)
   const findWanted = useRef(0)
   const findDone = useRef(0)
   // biome-ignore lint/correctness/useExhaustiveDependencies: once per move
@@ -223,13 +226,29 @@ export function CodeBlock({
     // moved 0: none asked yet
     if (!find?.moved || !starts || find.current >= find.ranges.length >> 1)
       return
-    findWanted.current = find.moved
+    findWanted.current = ++findSeq.current
     win?.reveal(lineAt(starts, find.ranges[2 * find.current]) + 1)
   }, [find?.moved])
   const paint = useFindHighlights()
-  // After every render (the window moved, the tokens came): the matches on
-  // the rows in the page, made in each line's code only
+  // What the matches were last painted for: a render that changes none of
+  // it (a hover, a line picked) paints nothing again
+  const paintedFor = useRef<unknown[]>([])
+  // After a render that moved the window, brought the tokens or changed the
+  // matches: the matches on the rows in the page, made in each line's code
+  // only
   useLayoutEffect(() => {
+    const key = [
+      find?.ranges,
+      find?.current,
+      findWanted.current,
+      win?.first,
+      win?.last,
+      tokens,
+      wrap,
+      lines,
+    ]
+    if (key.every((k, i) => k === paintedFor.current[i])) return
+    paintedFor.current = key
     const box = frame.current
     const n = find ? find.ranges.length >> 1 : 0
     if (!find || !starts || !box || !n) {
@@ -240,35 +259,41 @@ export function CodeBlock({
     const [from, to] = paintedWindow(n, current)
     const all: Range[] = []
     let now: Range | null = null
+    // The current match's row, when it has no text to make a range in (a
+    // line break matched on an empty line)
+    let nowRow: HTMLElement | null = null
     for (const row of box.querySelectorAll<HTMLElement>('[data-line]')) {
       const i = Number(row.dataset.line) - 1
       const start = starts[i]
       const end = start + lines[i].length
-      const code = row.querySelector('code')
+      // Every row has its code
+      const code = row.querySelector('code') as HTMLElement
       let idx: DomTextIndex | undefined
+      // A match that starts at the line's break is on the line
       for (
         let k = Math.max(rangeFrom(ranges, start), from);
-        k < to && ranges[2 * k] < end;
+        k < to && ranges[2 * k] <= end;
         k++
       ) {
-        if (!code) break
         idx ??= indexText(code)
         // Not the line's text (an empty line shows a space): nothing there
-        if (idx.text !== lines[i]) break
-        const r = rangeOf(
-          idx,
-          Math.max(ranges[2 * k], start) - start,
-          Math.min(ranges[2 * k + 1], end) - start,
-        )
-        if (!r) continue
-        all.push(r)
+        if (idx.text !== lines[i]) {
+          if (k === current) nowRow = row
+          break
+        }
+        const a = Math.max(ranges[2 * k], start) - start
+        const b = Math.min(ranges[2 * k + 1], end) - start
+        // In the line's text, which is there; empty for its break alone
+        const r = rangeOf(idx, a, b, true) as Range
+        if (b > a) all.push(r)
         if (k === current && !now) now = r
       }
     }
     paint(all, now)
-    if (now && findDone.current !== findWanted.current) {
+    if ((now || nowRow) && findDone.current !== findWanted.current) {
       findDone.current = findWanted.current
-      scrollToRange(now)
+      if (now) scrollToRange(now)
+      else nowRow?.scrollIntoView?.({ block: 'center' })
       win?.sync()
     }
   })
