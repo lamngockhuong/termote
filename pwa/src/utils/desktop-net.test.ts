@@ -262,12 +262,17 @@ describe('XMLHttpRequest', () => {
     const xhr = new w.win.XMLHttpRequest()
     xhr.open('POST', '/api/mux/panes/1/files/upload')
     xhr.setRequestHeader('Content-Type', 'application/octet-stream')
+    xhr.setRequestHeader('X-A', '1')
     xhr.send(new File(['<h1>hi</h1>'], 'index.html', { type: 'text/html' }))
     await vi.waitFor(() => expect(xhr.sent).toHaveLength(1))
     expect(xhr.sent[0]).toBeInstanceOf(ArrayBuffer)
     expect(await bytesOf(xhr.sent[0])).toBe('<h1>hi</h1>')
     expect(xhr.headers[TOKEN_HEADER]).toBe('tok')
     expect(xhr.headers['Content-Type']).toBe('application/octet-stream')
+    expect(xhr.headers['X-A']).toBe('1')
+    // Aborted once sent: the native abort alone
+    xhr.abort()
+    expect(xhr.aborts).toBe(1)
 
     // Without a type of its own, the Blob's
     const plain = new w.win.XMLHttpRequest()
