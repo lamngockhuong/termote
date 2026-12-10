@@ -15,9 +15,10 @@ vi.mock('@wailsio/runtime', () => ({
 }))
 
 // What an XMLHttpRequest of the fake window was asked
-class FakeXHR {
+class FakeXHR extends EventTarget {
   headers: Record<string, string> = {}
   sent: unknown[] = []
+  aborts = 0
   url = ''
   open(_method: string, url: string | URL) {
     this.url = String(url)
@@ -28,6 +29,24 @@ class FakeXHR {
   send(body?: unknown) {
     this.sent.push(body)
   }
+  abort() {
+    this.aborts++
+    // The native abort fires its event only once sent
+    if (this.sent.length) this.dispatchEvent(new Event('abort'))
+  }
+}
+
+// The events a request fired, in order
+function events(xhr: EventTarget) {
+  const got: string[] = []
+  for (const type of ['abort', 'error', 'loadend'])
+    xhr.addEventListener(type, () => got.push(type))
+  return got
+}
+
+// The bytes a body carries
+async function bytesOf(body: unknown) {
+  return new TextDecoder().decode(body as ArrayBuffer)
 }
 
 type Listener = (e: unknown) => void
@@ -47,6 +66,8 @@ function fakeWindow() {
     },
     fetch,
     XMLHttpRequest: class extends FakeXHR {},
+    Blob,
+    ProgressEvent: Event,
     HTMLAnchorElement: window.HTMLAnchorElement,
     open: vi.fn(),
     addEventListener(type: string, fn: Listener) {
@@ -111,6 +132,8 @@ describe('the token', () => {
       },
       fetch: sent,
       XMLHttpRequest: class extends FakeXHR {},
+      Blob,
+      ProgressEvent: Event,
       HTMLAnchorElement: window.HTMLAnchorElement,
       addEventListener: (_t: string, fn: Listener) => listeners.push(fn),
     } as unknown as Window &
@@ -187,6 +210,32 @@ describe('fetch', () => {
     await w.win.fetch('https://api.github.com/repos', { headers: { A: 'b' } })
     expect(w.fetch.mock.calls[0][1]).toEqual({ headers: { A: 'b' } })
   })
+
+  // WebView2 hands the app's scheme handler no body for a picked or dropped
+  // file: the server got an empty one
+  it("sends a Blob body to the app as its bytes, with the Blob's type", async () => {
+    const w = fakeWindow()
+    giveToken(w, 'tok')
+    const file = new File(['<h1>hi</h1>'], 'index.html', { type: 'text/html' })
+    await w.win.fetch('/api/mux/uploads', { method: 'POST', body: file })
+    const init = w.fetch.mock.calls[0][1]
+    expect(init?.body).toBeInstanceOf(ArrayBuffer)
+    expect(await bytesOf(init?.body)).toBe('<h1>hi</h1>')
+    expect(sentHeaders(w.fetch).get('Content-Type')).toBe('text/html')
+
+    // A type given stays
+    await w.win.fetch('/api/mux/uploads', {
+      method: 'POST',
+      headers: { 'Content-Type': 'image/png' },
+      body: new Blob(['x'], { type: 'text/plain' }),
+    })
+    expect(sentHeaders(w.fetch, 1).get('Content-Type')).toBe('image/png')
+
+    // Another host gets the Blob itself
+    const blob = new Blob(['y'])
+    await w.win.fetch('https://example.com/', { method: 'POST', body: blob })
+    expect(w.fetch.mock.calls[2][1]?.body).toBe(blob)
+  })
 })
 
 describe('XMLHttpRequest', () => {
@@ -205,6 +254,73 @@ describe('XMLHttpRequest', () => {
     again.send(null)
     expect(again.sent).toEqual([null])
     expect(again.headers[TOKEN_HEADER]).toBe('tok')
+  })
+
+  it("sends a File body to the app as its bytes, keeping the caller's type", async () => {
+    const w = fakeWindow()
+    giveToken(w, 'tok')
+    const xhr = new w.win.XMLHttpRequest()
+    xhr.open('POST', '/api/mux/panes/1/files/upload')
+    xhr.setRequestHeader('Content-Type', 'application/octet-stream')
+    xhr.setRequestHeader('X-A', '1')
+    xhr.send(new File(['<h1>hi</h1>'], 'index.html', { type: 'text/html' }))
+    await vi.waitFor(() => expect(xhr.sent).toHaveLength(1))
+    expect(xhr.sent[0]).toBeInstanceOf(ArrayBuffer)
+    expect(await bytesOf(xhr.sent[0])).toBe('<h1>hi</h1>')
+    expect(xhr.headers[TOKEN_HEADER]).toBe('tok')
+    expect(xhr.headers['Content-Type']).toBe('application/octet-stream')
+    expect(xhr.headers['X-A']).toBe('1')
+    // Aborted once sent: the native abort alone
+    xhr.abort()
+    expect(xhr.aborts).toBe(1)
+
+    // Without a type of its own, the Blob's
+    const plain = new w.win.XMLHttpRequest()
+    plain.open('POST', '/api/mux/x')
+    plain.send(new Blob(['z'], { type: 'text/plain' }))
+    await vi.waitFor(() => expect(plain.sent).toHaveLength(1))
+    expect(plain.headers['Content-Type']).toBe('text/plain')
+
+    // Another host gets the Blob itself
+    const other = new w.win.XMLHttpRequest()
+    const blob = new Blob(['y'])
+    other.open('POST', 'https://example.com/')
+    other.send(blob)
+    expect(other.sent).toEqual([blob])
+  })
+
+  it('stops a request aborted while its bytes were read, with its abort event', async () => {
+    const w = fakeWindow()
+    giveToken(w, 'tok')
+    const xhr = new w.win.XMLHttpRequest()
+    const got = events(xhr)
+    xhr.open('POST', '/api/mux/panes/1/files/upload')
+    xhr.send(new Blob(['data']))
+    xhr.abort()
+    await vi.waitFor(() => expect(got).toEqual(['abort']))
+    expect(xhr.aborts).toBe(2)
+  })
+
+  it('never sends a file it cannot read as an empty one', async () => {
+    const w = fakeWindow()
+    giveToken(w, 'tok')
+    const gone = new Blob(['data'])
+    gone.arrayBuffer = () => Promise.reject(new Error('NotReadableError'))
+    const xhr = new w.win.XMLHttpRequest()
+    const got = events(xhr)
+    xhr.open('POST', '/api/mux/panes/1/files/upload')
+    xhr.send(gone)
+    await vi.waitFor(() => expect(got).toEqual(['error', 'loadend']))
+    expect(xhr.sent).toEqual([])
+
+    // Aborted meanwhile: its abort event instead
+    const stopped = new w.win.XMLHttpRequest()
+    const stoppedGot = events(stopped)
+    stopped.open('POST', '/api/mux/panes/1/files/upload')
+    stopped.send(gone)
+    stopped.abort()
+    await vi.waitFor(() => expect(stoppedGot).toEqual(['abort', 'loadend']))
+    expect(stopped.sent).toEqual([])
   })
 
   it('sends nothing to another host, even when reused', () => {
@@ -338,6 +454,8 @@ describe('the title', () => {
       MutationObserver: window.MutationObserver,
       fetch,
       XMLHttpRequest: class extends FakeXHR {},
+      Blob,
+      ProgressEvent: Event,
       HTMLAnchorElement: window.HTMLAnchorElement,
       addEventListener() {},
       __termoteDesktopToken: 'secret',
