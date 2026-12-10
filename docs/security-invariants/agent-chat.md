@@ -584,7 +584,9 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   local socket within 200 ms through `dialLocalServer` (which checks the server end's owner) and never falls back to
   TCP; it reads at most 64 KiB of stdin, prints only an object whose `hookSpecificOutput.hookEventName` is
   `PermissionRequest` with a `decision` of `behavior` `allow` (`claudeHookDecisionOK`), and otherwise prints nothing
-  and exits 0, as it does on SIGTERM, SIGHUP, SIGINT or when its parent changes. While a request is held for a pane
+  and exits 0, as it does on SIGTERM, SIGHUP, SIGINT or once its parent (Claude Code) is gone: its parent pid
+  changes (Unix), or the handle to the parent it opened at start with `SYNCHRONIZE` is signalled (Windows, where the
+  parent pid never changes; a parent it cannot open, or created after the hook, a reused pid, counts as gone). While a request is held for a pane
   whose session is the request's and whose status says a dialog is open (`dialogStatus`), `GET agent/prompt` gives a
   card built only from the request's JSON, never from the screen (`claudeHookCard`: one question a `select` or
   `multiselect` card with the typed row, several a `form` with `custom` and `notes`), unless the screen shows a

@@ -73,6 +73,21 @@ describe('path parts', () => {
     expect(shellQuotedPath('\\\\nas\\s\\$x.pdf')).toBe("'\\\\nas\\s\\$x.pdf'")
   })
 
+  it('doubles every quote PowerShell reads as a single quote', () => {
+    expect(shellQuotedPath('C:\\repo\\a.txt')).toBe("'C:\\repo\\a.txt'")
+    expect(shellQuotedPath('C:\\my repo\\a.txt')).toBe("'C:\\my repo\\a.txt'")
+    // ’ and ‘ would otherwise end the string and run calc
+    expect(shellQuotedPath('C:\\repo\\a\u2019; calc; \u2018b.txt')).toBe(
+      "'C:\\repo\\a\u2019\u2019; calc; \u2018\u2018b.txt'",
+    )
+    expect(shellQuotedPath('\\\\nas\\s\\a\u201a\u201b.txt')).toBe(
+      "'\\\\nas\\s\\a\u201a\u201a\u201b\u201b.txt'",
+    )
+    expect(shellQuotedPath("C:\\d\\'\u2019\u2018\u201a\u201b.md")).toBe(
+      "'C:\\d\\''\u2019\u2019\u2018\u2018\u201a\u201a\u201b\u201b.md'",
+    )
+  })
+
   it('finds a control character', () => {
     expect(hasControlChar('/a\nb.pdf')).toBe(true)
     expect(hasControlChar('/a\rb')).toBe(true)

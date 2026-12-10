@@ -67,7 +67,7 @@ func (c *cli) cmdClaudeHook(args []string) error {
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	go watchParent(ctx, cancel, os.Getppid())
+	go watchParent(ctx, cancel, openParent())
 	out := c.relayClaudeHook(ctx, stdin)
 	if ctx.Err() != nil || !claudeHookDecisionOK(out) {
 		return nil
@@ -76,20 +76,29 @@ func (c *cli) cmdClaudeHook(args []string) error {
 	return nil
 }
 
-// watchParent cancels when the hook's parent (Claude Code) is gone: its
-// parent then changes.
-func watchParent(ctx context.Context, cancel func(), parent int) {
+// parentWatch says whether the hook's parent (Claude Code) still runs;
+// release frees what alive reads (a process handle on Windows). Each OS
+// builds one in openParent (cli_claude_hook_windows.go, _other.go).
+type parentWatch struct {
+	alive   func() bool
+	release func()
+}
+
+// watchParent cancels when the hook's parent is gone, checked at once and
+// then every claudeHookParentPoll, and releases the watch when it returns.
+func watchParent(ctx context.Context, cancel func(), w parentWatch) {
+	defer w.release()
 	t := time.NewTicker(claudeHookParentPoll)
 	defer t.Stop()
 	for {
+		if !w.alive() {
+			cancel()
+			return
+		}
 		select {
 		case <-ctx.Done():
 			return
 		case <-t.C:
-			if os.Getppid() != parent {
-				cancel()
-				return
-			}
 		}
 	}
 }

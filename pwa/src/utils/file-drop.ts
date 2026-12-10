@@ -88,13 +88,16 @@ export function hasControlChar(path: string): boolean {
 
 // path as typed into a terminal, where a shell may read it: as it is when
 // it holds only characters no shell treats specially, else single-quoted
-// (POSIX: ' as '\''; PowerShell on a Windows server, a drive or share
-// path: ' as ''), as a terminal quotes a dropped file. Inside double
-// quotes a shell would still expand $(...), backticks or $var.
+// (POSIX: ' as '\''), as a terminal quotes a dropped file. Inside double
+// quotes a shell would still expand $(...), backticks or $var. A drive or
+// share path is for a Windows server's shell, PowerShell, which also reads
+// the curly quotes ‘ ’ ‚ ‛ as single quotes: each of the five is doubled,
+// so no name can end the string. cmd.exe gives single quotes no meaning,
+// and the quoting does not target it.
 export function shellQuotedPath(path: string): string {
   if (/^[\w./:@%+,=-]+$/.test(path)) return path
   if (/^(?:[A-Za-z]:|[\\/]{2})/.test(path) && path.includes('\\'))
-    return `'${path.replace(/'/g, "''")}'`
+    return `'${path.replace(/['\u2018\u2019\u201a\u201b]/g, '$&$&')}'`
   return `'${path.replace(/'/g, "'\\''")}'`
 }
 
