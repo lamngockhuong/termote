@@ -224,13 +224,14 @@ func pathWordLeaves(w string) bool {
 // cwd is in dir once both are resolved, and no word leads out of it
 // through a symbolic link (os.Root refuses one that does). A word naming
 // no file (a pattern) passes. Else "outside", also when either folder is
-// unknown. The words already passed pathWordLeaves.
+// unknown or reached through a link to another computer's share
+// (evalSymlinks). The words already passed pathWordLeaves.
 func checkToolPaths(dir, cwd string, words []string) string {
 	if dir == "" || cwd == "" || !filepath.IsAbs(dir) || !filepath.IsAbs(cwd) {
 		return "outside"
 	}
-	rd, err1 := filepath.EvalSymlinks(dir)
-	rc, err2 := filepath.EvalSymlinks(cwd)
+	rd, err1 := evalSymlinks(dir)
+	rc, err2 := evalSymlinks(cwd)
 	if err1 != nil || err2 != nil {
 		return "outside"
 	}
@@ -272,8 +273,8 @@ func checkToolCommand(dir, cwd, home string, words []string) string {
 	if code := checkToolPaths(dir, cwd, words[1:]); code != "" {
 		return code
 	}
-	rd, err1 := filepath.EvalSymlinks(dir)
-	rc, err2 := filepath.EvalSymlinks(cwd)
+	rd, err1 := evalSymlinks(dir)
+	rc, err2 := evalSymlinks(cwd)
 	rel, err3 := filepath.Rel(rd, rc)
 	if err1 != nil || err2 != nil || err3 != nil {
 		return "outside"
@@ -289,14 +290,50 @@ func checkToolCommand(dir, cwd, home string, words []string) string {
 			continue
 		}
 		p := filepath.Join(rel, filepath.FromSlash(v))
-		if isSensitive("/" + filepath.ToSlash(p)) {
-			return "denied_path"
+		if code := toolWordSensitive(rd, p); code != "" {
+			return code
 		}
 		if words[0] == "diff" {
 			if fi, err := root.Stat(p); err == nil && fi.IsDir() {
 				return "directory"
 			}
 		}
+	}
+	return ""
+}
+
+// toolWordSensitive is "denied_path" when p, a path a tool's word names
+// under the folder rd (resolved), is a file isSensitive counts: as written,
+// with each name's trailing dots and spaces dropped (Windows drops them
+// when it opens a file: x.pem. opens x.pem), and as what it resolves to
+// through symbolic links (a link committed to the repository may point at
+// its .env). A word naming no file is only checked as written; one whose
+// links cannot be resolved inside rd is "outside", as is one with a link
+// to another computer's share on the way (evalSymlinks: resolving it would
+// make Windows connect to that host and send it the user's NTLM hash).
+func toolWordSensitive(rd, p string) string {
+	parts := strings.Split(filepath.ToSlash(p), "/")
+	for i, part := range parts {
+		if part != "." && part != ".." {
+			parts[i] = strings.TrimRight(part, ". ")
+		}
+	}
+	if isSensitive("/"+filepath.ToSlash(p)) || isSensitive("/"+strings.Join(parts, "/")) {
+		return "denied_path"
+	}
+	target, err := evalSymlinks(filepath.Join(rd, p))
+	if errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ENOTDIR) {
+		return ""
+	}
+	if err != nil {
+		return "outside"
+	}
+	r, err := filepath.Rel(rd, target)
+	if err != nil || r == ".." || strings.HasPrefix(r, ".."+string(filepath.Separator)) {
+		return "outside"
+	}
+	if isSensitive("/" + filepath.ToSlash(r)) {
+		return "denied_path"
 	}
 	return ""
 }
@@ -431,9 +468,11 @@ const (
 
 // checkDelegateHook is "denied_path" when rel, under dir, is a file a git
 // hook of dir runs: named in a hook config at dir's root or in a script of
-// .husky, compared by the end of its path ("../scripts/x.sh" in a command
-// run from a subfolder denies every scripts/x.sh), since such a file runs
-// at the user's next commit or push, past the grant. A config dir does
+// .husky (hookCommandScripts: by its extension, or by a path in the word
+// for a script with none), compared by the end of its path
+// ("../scripts/x.sh" in a command run from a subfolder denies every
+// scripts/x.sh), since such a file runs at the user's next commit or push,
+// past the grant. A config dir does
 // not hold, or one too large, denies nothing more; what a hook script
 // reads in turn is not followed.
 func checkDelegateHook(dir, rel string) string {
@@ -457,7 +496,7 @@ func checkDelegateHook(dir, rel string) string {
 		}
 		b, _ := io.ReadAll(io.LimitReader(f, maxHookConfig))
 		f.Close()
-		if namesFile(hookScriptRe.FindAllString(string(b), -1), rel) {
+		if namesFile(hookCommandScripts(string(b)), rel) {
 			return "denied_path"
 		}
 	}
@@ -482,18 +521,17 @@ func namesFile(words []string, rel string) bool {
 	return false
 }
 
-// hookCommandScripts are the words of a hook command a git config defines
-// (hook.<name>.command) that can name a file it runs: a script by its
-// extension, and any word with a path in it ("tools/check", the program
-// run first, whatever its name).
+// hookPathRe is a word of a hook command or config with a path in it, cut
+// at what no path name here holds (a quote, a comma, a colon, a brace).
+var hookPathRe = regexp.MustCompile(`[A-Za-z0-9_@+./-]*/[A-Za-z0-9_@+./-]*`)
+
+// hookCommandScripts are the words of a hook command (hook.<name>.command
+// in a git config, a hook config, a script of .husky) that can name a file
+// it runs: a script by its extension, and any word with a path in it
+// ("tools/check", "bin/lint": a script with no extension, whatever its
+// name).
 func hookCommandScripts(cmd string) []string {
-	words := hookScriptRe.FindAllString(cmd, -1)
-	for _, w := range strings.Fields(cmd) {
-		if strings.Contains(w, "/") {
-			words = append(words, w)
-		}
-	}
-	return words
+	return append(hookScriptRe.FindAllString(cmd, -1), hookPathRe.FindAllString(cmd, -1)...)
 }
 
 // delegateDeniedDirs are directories nothing under which a grant covers

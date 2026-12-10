@@ -596,22 +596,49 @@ func TestJobsUnavailable(t *testing.T) {
 }
 
 func TestJobDirTooWide(t *testing.T) {
+	base := t.TempDir()
+	home := filepath.Join(base, "home", "u")
+	for _, d := range []string{filepath.Join(home, "src", "wt"), filepath.Join(base, "srv", "x")} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
 	// Absolute on every OS: a volume's root (C:\ on Windows).
-	root := filepath.VolumeName(os.TempDir()) + string(filepath.Separator)
-	home := filepath.Join(root, "home", "u")
+	root := filepath.VolumeName(base) + string(filepath.Separator)
 	for dir, want := range map[string]bool{
-		home: true, filepath.Dir(home): true, root: true, "rel/dir": true,
-		filepath.Join(home, "src", "wt"): false, filepath.Join(root, "srv", "x"): false,
+		home: true, filepath.Dir(home): true, base: true, root: true, "rel/dir": true,
+		filepath.Join(home, "src", "wt"): false, filepath.Join(base, "srv", "x"): false,
+		// A folder that cannot be resolved is no folder to compare.
+		filepath.Join(base, "srv", "gone"): true,
 	} {
 		if got := jobDirTooWide(dir, home); got != want {
-			t.Errorf("%s: %v", dir, got)
+			t.Errorf("%s: %v, want %v", dir, got, want)
+		}
+	}
+	if !jobDirTooWide(filepath.Join(base, "srv", "x"), filepath.Join(base, "no-home")) {
+		t.Error("a dir passed with a home dir that cannot be resolved")
+	}
+	// The home dir reached through a link (/home -> /var/home): the
+	// resolved folder, as a pane reports it, is the home dir too.
+	link := filepath.Join(base, "linked")
+	if err := os.Symlink(filepath.Join(base, "home"), link); err != nil {
+		t.Logf("no symlinks: %v", err)
+	} else {
+		linkedHome := filepath.Join(link, "u")
+		for dir, want := range map[string]bool{
+			home: true, filepath.Dir(home): true, linkedHome: true,
+			filepath.Join(home, "src", "wt"): false, filepath.Join(linkedHome, "src", "wt"): false,
+		} {
+			if got := jobDirTooWide(dir, linkedHome); got != want {
+				t.Errorf("%s under a linked home: %v, want %v", dir, got, want)
+			}
 		}
 	}
 	// No home dir to compare with: refused, not let through.
 	t.Setenv("HOME", "")
 	t.Setenv("USERPROFILE", "")
 	t.Setenv("home", "")
-	if !jobDirTooWide(filepath.Join(root, "srv", "x"), "") {
+	if !jobDirTooWide(filepath.Join(base, "srv", "x"), "") {
 		t.Error("a dir passed without a home dir")
 	}
 }

@@ -1047,7 +1047,11 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   `worktree` in a request is ignored unless it comes over the socket, and then only names the source
   workspace and branch: the directory is the one the server's own worktree list
   (`worktreeMux.ListWorktrees`) gives for that linked branch, never a path from the request, refused
-  at or above the home dir, and whenever the home dir cannot be found (`jobDirTooWide`). The worktree's
+  at or above the home dir, compared as written and once both are resolved through symbolic links (a
+  pane's folder comes resolved while `$HOME` may go through a link, `/home -> /var/home`), and whenever
+  the home dir cannot be found or either cannot be resolved, or only through a link to another computer's
+  share (`evalSymlinks`, which never follows one: Windows would send that host the user's NTLM hash)
+  (`jobDirTooWide`, `TestJobDirTooWide`, `TestToolGrantRefusesRemoteLinks`). The worktree's
   `made` flag (job finish removes only a worktree with it) is the server's too: set only from a
   socket request whose `worktree.made` is true (`start --worktree` sends it only for a worktree it
   made, never one it opened again), kept when a later write names the same folder, dropped when it
@@ -1271,7 +1275,12 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   `outside`; `TestCheckToolPaths`, `TestDelegatedToolPaths`). A tool's grant is never made, nor
   answers, in the home dir or a folder holding it (`jobDirTooWide`: `job_invalid` when it is made,
   `outside` when one made before is used), since every key and token of the user is there; no word
-  names a file `isSensitive` counts (a key, a `.env`, what `.ssh` holds: `denied_path`); and `diff`
+  names a file `isSensitive` counts (a key, a `.env`, what `.ssh` holds: `denied_path`), checked as
+  written, with each name's trailing dots and spaces dropped (Windows opens `x.pem.` as `x.pem`), and as
+  the file the word resolves to through symbolic links inside the folder (a link committed to the
+  repository may point at its own `.env`; one that cannot be resolved there is `outside`, as is one
+  with a link to another computer's share on the way, the folder and `cwd` included, since every
+  resolution goes through `evalSymlinks`; `toolWordSensitive`, `TestToolGrantRefusesRemoteLinks`); and `diff`
   names no folder (`directory`: it would compare every file of that name in both, following a
   symbolic link a repository can commit pointing anywhere) (`checkToolCommand`, `TestCheckToolCommand`).
   A folder given to `rg` or `grep` is still searched whole, its ignored files included for `grep`,
@@ -1328,7 +1337,8 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   names only the tool (`npx lint-staged`): every `.lintstagedrc*`, `lint-staged.config.*`,
   `.commitlintrc*` and `commitlint.config.*` (`delegateDeniedConfigPrefixes`), sensitive
   names by `isSensitive`: `denied_path`), not a file a git hook of the grant's directory runs
-  (`checkDelegateHook`: a word naming a script, `.sh`, `.js`, `.mjs`, `.py`..., in a lefthook config
+  (`checkDelegateHook`: a word naming a script, `.sh`, `.js`, `.mjs`, `.py`..., or holding a `/`
+  (`bin/lint`, `./scripts/check`: a script with no extension), `hookCommandScripts`, in a lefthook config
   of any extension, `.pre-commit-config.yaml` or a script of `.husky` at that directory's root, 64
   KB of each and 64 of `.husky`'s, matched by the end of the path, `../scripts/x.sh` denying every
   `scripts/x.sh`, since it would run at the user's next commit, past the grant: `denied_path`; what
@@ -1339,7 +1349,7 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   resolved through symlinks as deep as it exists, so a hooks folder not made yet still counts; nor
   a file a hook a git config defines runs (`hook.<name>.command`, git 2.54 and later, which runs
   whatever `core.hooksPath` says): each command's words naming a script by its extension or holding
-  a `/` (`tools/check`), matched as `checkDelegateHook` matches from the top of the work tree,
+  a `/` (`tools/check`, cut at a quote, comma or other character no path name here holds), matched as `checkDelegateHook` matches from the top of the work tree,
   without the values of scope `command` (`TestDelegatedEditConfigHookCommand`); a
   config git cannot read denies the edit, one with no hook command denies nothing more), and no component on the way, the last included, is a
   symlink or a file with more than one link, read through `os.OpenRoot` with `Lstat` (`symlink`);

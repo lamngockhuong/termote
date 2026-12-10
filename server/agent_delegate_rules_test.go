@@ -379,6 +379,28 @@ func TestCheckDelegateHook(t *testing.T) {
 			t.Errorf("checkDelegateHook(%q) = %q, want %q", rel, got, want)
 		}
 	}
+	// A script with no extension is still one a hook runs, named by its
+	// path, in a hook config of any format or a script of .husky.
+	for name, body := range map[string]string{
+		".husky/pre-commit": "#!/bin/sh\n./scripts/check \"$@\"\n",
+		"lefthook.yml":      "pre-commit:\n  commands:\n    lint:\n      run: bin/lint {staged_files}\n",
+		"lefthook.json":     `{"pre-push": {"commands": {"fmt": {"run": "tools/fmt"}}}}`,
+	} {
+		d := t.TempDir()
+		writeFile(t, filepath.Join(d, filepath.FromSlash(name)), body)
+		for _, rel := range []string{"scripts/check", "bin/lint", "tools/fmt"} {
+			want := ""
+			if strings.Contains(body, rel) {
+				want = "denied_path"
+			}
+			if got := checkDelegateHook(d, rel); got != want {
+				t.Errorf("%s: checkDelegateHook(%q) = %q, want %q", name, rel, got, want)
+			}
+		}
+		if got := checkDelegateHook(d, "src/check"); got != "" {
+			t.Errorf("%s: src/check = %q", name, got)
+		}
+	}
 	// No hook config: nothing more is denied.
 	if got := checkDelegateHook(t.TempDir(), "scripts/staged-files.sh"); got != "" {
 		t.Errorf("no config = %q", got)
@@ -518,10 +540,29 @@ func TestCheckToolCommand(t *testing.T) {
 	if err := os.Symlink(outside, filepath.Join(wt, "dirA", "k")); err != nil {
 		t.Skip(err)
 	}
+	// Links committed to the repository, to its own sensitive files.
+	writeFile(t, filepath.Join(wt, "k.pem"), "k\n")
+	os.Symlink(filepath.Join("..", ".env"), filepath.Join(wt, "src", "notes"))
+	os.Symlink("k.pem", filepath.Join(wt, "readme-key"))
+	os.Symlink("src", filepath.Join(wt, "lib"))
 	for _, tc := range []struct {
 		dir, cwd, cmd, want string
 	}{
 		{wt, wt, "cat src/a.ts", ""},
+		{wt, wt, "cat src/notes", "denied_path"},
+		{wt, wt, "grep -n x src/notes", "denied_path"},
+		{wt, wt, "rg --file=src/notes x", "denied_path"},
+		{wt, filepath.Join(wt, "src"), "head notes", "denied_path"},
+		{wt, wt, "cat readme-key", "denied_path"},
+		// A link to a file no name check counts.
+		{wt, wt, "cat lib/a.ts", ""},
+		// Windows opens x.pem. as x.pem.
+		{wt, wt, "cat k.pem.", "denied_path"},
+		{wt, wt, "cat k.pem..", "denied_path"},
+		{wt, wt, "cat .env.", "denied_path"},
+		{wt, wt, "cat src/a.ts.", ""},
+		{wt, wt, "rg end. src", ""},
+		{wt, wt, "cat ./src/a.ts", ""},
 		{wt, wt, "rg foo src", ""},
 		{wt, wt, "diff src/a.ts dirB/k", ""},
 		{wt, wt, "diff dirA dirB", "directory"},
