@@ -166,6 +166,7 @@ describe('useUpdateCheck', () => {
         reason: undefined,
         updateTo: undefined,
         aheadOfServer: false,
+        store: false,
       })
       // The version its "Update the app" takes; '' for none or a bad one
       for (const [updateTo, want] of [
@@ -200,7 +201,21 @@ describe('useUpdateCheck', () => {
         reason: 'from source',
         updateTo: undefined,
         aheadOfServer: false,
+        store: false,
       })
+      // A copy the Microsoft Store installed says so
+      respond({
+        latest: '1.14.0',
+        app: { version: '1.13.0', canUpdate: false, store: true },
+      })
+      await act(() => result.current.check(true))
+      expect(result.current.app).toMatchObject({
+        canUpdate: false,
+        store: true,
+      })
+      respond({ latest: '1.14.0', app: { version: '1.13.0', store: 'yes' } })
+      await act(() => result.current.check(true))
+      expect(result.current.app).toMatchObject({ store: false })
       for (const app of [{ version: '1.0<x>' }, { canUpdate: true }, null]) {
         respond({ latest: '1.14.0', app })
         await act(() => result.current.check(true))

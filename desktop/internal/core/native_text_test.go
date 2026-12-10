@@ -85,7 +85,7 @@ func TestNativeTextsVietnamese(t *testing.T) {
 	if !s.Risky || !strings.HasPrefix(s.Message, "Đổi tùy chọn của Termote trên máy này?\n\n⚠ Mọi thiết bị trong mạng") {
 		t.Fatalf("%+v", s)
 	}
-	if got := UpdateConfirmText("vi", "máy này", "2.37.0", true); !strings.HasPrefix(got, "Cập nhật Termote trên máy này từ v2.37.0 lên bản phát hành mới nhất bằng Homebrew") {
+	if got := UpdateConfirmText("vi", "máy này", "2.37.0", true, false); !strings.HasPrefix(got, "Cập nhật Termote trên máy này từ v2.37.0 lên bản phát hành mới nhất bằng Homebrew") {
 		t.Fatal(got)
 	}
 }
@@ -142,12 +142,13 @@ func TestNativeTextLocalLabel(t *testing.T) {
 // and say so in their lang attribute.
 func TestPagesVietnamese(t *testing.T) {
 	for name, page := range map[string]string{
-		"offline": offlinePage("vi", OfflineInfo{Target: "WSL: <b>", Missing: true}, false),
-		"install": installPage("vi", InstallStatus{Target: "WSL: <b>", State: InstallRunning}),
-		"server":  serverPage("vi", ServerOpStatus{Target: "WSL: <b>", Action: ActionRestart, State: OpRunning}),
-		"update":  updatePage("vi", UpdateStatus{Target: "WSL: <b>", State: UpdateFailed, Message: "x", Retry: true}, true),
-		"appOld":  appOldPage("vi", "WSL: <b>", true, ""),
-		"self":    selfUpdatePage("vi", SelfStatus{Target: "WSL: <b>", State: SelfServer, App: "2.39.0"}, UpdateStatus{}, ""),
+		"offline":     offlinePage("vi", OfflineInfo{Target: "WSL: <b>", Missing: true}, false),
+		"install":     installPage("vi", InstallStatus{Target: "WSL: <b>", State: InstallRunning}),
+		"server":      serverPage("vi", ServerOpStatus{Target: "WSL: <b>", Action: ActionRestart, State: OpRunning}),
+		"update":      updatePage("vi", UpdateStatus{Target: "WSL: <b>", State: UpdateFailed, Message: "x", Retry: true}, true),
+		"appOld":      appOldPage("vi", "WSL: <b>", true, false, ""),
+		"appOldStore": appOldPage("vi", "WSL: <b>", false, true, ""),
+		"self":        selfUpdatePage("vi", SelfStatus{Target: "WSL: <b>", State: SelfServer, App: "2.39.0"}, UpdateStatus{}, ""),
 	} {
 		if !strings.Contains(page, `<html lang="vi">`) || !strings.Contains(page, "WSL: &lt;b&gt;") || strings.Contains(page, "<b>") {
 			t.Errorf("%s: %s", name, page)
@@ -157,6 +158,12 @@ func TestPagesVietnamese(t *testing.T) {
 				t.Errorf("%s: English %q left: %s", name, en, page)
 			}
 		}
+	}
+	if got := appOldPage("vi", "x", false, true, ""); !strings.Contains(got, "Microsoft Store cập nhật ứng dụng này") {
+		t.Fatal(got)
+	}
+	if got := UpdateConfirmText("vi", "máy này", "", false, true); !strings.Contains(got, "Microsoft Store cập nhật ứng dụng này") {
+		t.Fatal(got)
 	}
 	if got := serverPage("vi", ServerOpStatus{Target: NativeTarget("").Label, Action: ActionStop, State: OpDone}); !strings.Contains(got, "Termote trên máy này đã dừng.") {
 		t.Fatal(got)

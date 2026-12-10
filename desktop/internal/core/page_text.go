@@ -78,6 +78,8 @@ var pageTexts = map[string]map[string]string{
 		"appold.appOlder": "This app is older than Termote on %s.",
 		"appold.appOlderBody": "Termote there speaks a newer version of its API than the page this app carries. Update the desktop app; " +
 			"its releases are at <code>%s</code>.",
+		"appold.appOlderStoreBody": "Termote there speaks a newer version of its API than the page this app carries. " +
+			"The Microsoft Store updates this app: open the Microsoft Store, go to Library and get its updates.",
 		"appold.updateButton": "Update the app",
 
 		"self.page.confirming":   "Update Termote and the app?",
@@ -179,6 +181,8 @@ var pageTexts = map[string]map[string]string{
 		"appold.appOlder": "Ứng dụng này cũ hơn Termote trên %s.",
 		"appold.appOlderBody": "Termote trên máy đó dùng phiên bản API mới hơn trang đi kèm ứng dụng này. Hãy cập nhật ứng dụng desktop; " +
 			"các bản phát hành có tại <code>%s</code>.",
+		"appold.appOlderStoreBody": "Termote trên máy đó dùng phiên bản API mới hơn trang đi kèm ứng dụng này. " +
+			"Microsoft Store cập nhật ứng dụng này: mở Microsoft Store, vào Thư viện rồi tải bản cập nhật.",
 		"appold.updateButton": "Cập nhật ứng dụng",
 
 		"self.page.confirming":   "Cập nhật Termote và ứng dụng?",

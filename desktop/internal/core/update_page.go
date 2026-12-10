@@ -104,6 +104,8 @@ type AppUpdateInfo struct {
 	Reason        string `json:"reason,omitempty"`
 	UpdateTo      string `json:"updateTo"`
 	AheadOfServer bool   `json:"aheadOfServer,omitempty"`
+	// Store: a packaged copy, which the Microsoft Store updates.
+	Store bool `json:"store,omitempty"`
 }
 
 // updateCheckAnswer is the check, with the app's part computed at each
@@ -411,7 +413,11 @@ func (p *Proxy) serveAppOld(w http.ResponseWriter, r *http.Request) {
 	if b := p.backend(); b != nil {
 		target = b.Target.Label
 	}
-	canSelf := p.AppInfo != nil && p.AppInfo().CanUpdate && p.StartAppUpdate != nil
+	var info AppUpdateInfo
+	if p.AppInfo != nil {
+		info = p.AppInfo()
+	}
+	canSelf := info.CanUpdate && p.StartAppUpdate != nil
 	older := r.URL.Query().Get("termote") == "older"
 	key := ""
 	if canSelf && !older {
@@ -420,7 +426,7 @@ func (p *Proxy) serveAppOld(w http.ResponseWriter, r *http.Request) {
 	} else {
 		p.appOldKey.Store(nil)
 	}
-	writePage(w, appOldPage(p.lang(), target, older, key))
+	writePage(w, appOldPage(p.lang(), target, older, info.Store, key))
 }
 
 // pageHead starts one of the app's pages in lang, refresh naming the page
@@ -491,14 +497,16 @@ func (p *Proxy) takeAppOldKey(key string) bool { return takeKey(&p.appOldKey, ke
 // appOldPage tells, in lang, that the app's page and Termote on target
 // speak two versions of the API: the app is older, or Termote is
 // (termoteOlder). key, when set, offers the app's own update through a link
-// carrying it.
-func appOldPage(lang, target string, termoteOlder bool, key string) string {
+// carrying it; a packaged copy (store) is told the Store updates it.
+func appOldPage(lang, target string, termoteOlder, store bool, key string) string {
 	tr := func(key string, a ...any) string { return NativeText(lang, key, a...) }
 	var b strings.Builder
 	b.WriteString(pageHead(lang, ""))
 	t := html.EscapeString(target)
 	if termoteOlder {
 		b.WriteString(`<h1>` + tr("appold.termoteOlder", t) + `</h1><p>` + tr("appold.termoteOlderBody") + `</p>`)
+	} else if store {
+		b.WriteString(`<h1>` + tr("appold.appOlder", t) + `</h1><p>` + tr("appold.appOlderStoreBody") + `</p>`)
 	} else {
 		b.WriteString(`<h1>` + tr("appold.appOlder", t) + `</h1><p>` + tr("appold.appOlderBody", html.EscapeString(releasesURL)) + `</p>`)
 		if key != "" {
@@ -511,13 +519,18 @@ func appOldPage(lang, target string, termoteOlder bool, key string) string {
 }
 
 // UpdateConfirmText is the question the app asks, in lang, before it
-// updates Termote on target (from: its version, when known).
-func UpdateConfirmText(lang, target, from string, homebrew bool) string {
+// updates Termote on target (from: its version, when known); a packaged copy
+// (store) warns that it waits for the Store's update of the app.
+func UpdateConfirmText(lang, target, from string, homebrew, store bool) string {
 	brew := ""
 	if homebrew {
 		brew = NativeText(lang, "update.withBrew")
 	}
-	return NativeText(lang, "update.confirm", target, fromText(lang, from), brew)
+	text := NativeText(lang, "update.confirm", target, fromText(lang, from), brew)
+	if store {
+		text += NativeText(lang, "update.storeWarn")
+	}
+	return text
 }
 
 // fromText names the version an update starts from; "" when unknown.

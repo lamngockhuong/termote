@@ -352,6 +352,47 @@ func TestSelfSwapAtStartLeftovers(t *testing.T) {
 	}
 }
 
+// A packaged copy (the Store's) never updates itself, whatever its version
+// or exe, and never touches a marker or what an update left.
+func TestSelfSwapPackaged(t *testing.T) {
+	ctx := context.Background()
+	h := newSwapHarness(t)
+	h.inst.packaged = func() bool { return true }
+	if ok, why := h.inst.Supported(); ok || !strings.Contains(why, "Microsoft Store") {
+		t.Fatalf("supported %v: %s", ok, why)
+	}
+	dev := h.installer(DevVersion)
+	dev.packaged = h.inst.packaged
+	dev.exe = ""
+	if ok, why := dev.Supported(); ok || !strings.Contains(why, "Microsoft Store") {
+		t.Fatalf("dev: %s", why)
+	}
+	dev.lock.Close()
+	if _, err := h.inst.Apply(ctx, "2.40.0", func(string) {}); !errors.Is(err, errStore) {
+		t.Fatalf("staged: %v", err)
+	}
+	if err := h.lock.BeginStage(); err != nil {
+		t.Fatalf("the refusal kept the update lock: %v", err)
+	}
+	h.lock.EndUpdate()
+	if h.read(h.cur) != oldApp || len(h.plat.starts()) != 0 {
+		t.Fatal("the app was touched")
+	}
+	writeMarker(h.dir, &updateMarker{Nonce: newNonce(), From: "2.39.0", To: "2.40.0", Cur: h.cur, Deadline: 1})
+	if err := os.WriteFile(h.cur+".old", []byte(oldApp), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if a := h.inst.AtStart(""); a.Exit || a.Confirm != nil {
+		t.Fatalf("%+v", a)
+	}
+	if _, err := readMarker(h.dir); err != nil {
+		t.Fatal("the marker was removed")
+	}
+	if h.read(h.cur+".old") != oldApp {
+		t.Fatal("the leftover was removed")
+	}
+}
+
 func TestSelfSwapApplyRefusals(t *testing.T) {
 	ctx := context.Background()
 	step := func(string) {}

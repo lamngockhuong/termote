@@ -240,7 +240,8 @@ func (d *desktop) run(files fs.FS) {
 		// Windows tells the end of the session: a ready update is then not
 		// installed as the app quits. Wails gives no such news on macOS or
 		// Linux, where the install on quit is only renames.
-		Windows: application.WindowsOptions{WndProcInterceptor: d.watchSessionEnd},
+		// A packaged copy keeps its WebView2 data in its own folder.
+		Windows: application.WindowsOptions{WndProcInterceptor: d.watchSessionEnd, WebviewUserDataPath: core.WebviewDataDir(d.dir)},
 		// A release build (-tags production, no DevTools) gets a Wails logger
 		// that discards everything: its errors go to the app's own log, in
 		// every build alike.
@@ -585,7 +586,7 @@ func (d *desktop) startServerUpdate(ctx context.Context, t core.Target, from str
 		return core.UpdateAnswer{}, false
 	}
 	d.pageUpdate.Store(old)
-	dlg := d.app.Dialog.Question().SetTitle(d.tr("update.title")).SetMessage(core.UpdateConfirmText(d.lang(), t.Label, from, homebrew))
+	dlg := d.app.Dialog.Question().SetTitle(d.tr("update.title")).SetMessage(core.UpdateConfirmText(d.lang(), t.Label, from, homebrew, core.Packaged()))
 	yes := dlg.AddButton(d.tr("update.yes"))
 	no := dlg.AddButton(d.tr("cancel"))
 	dlg.SetDefaultButton(no).SetCancelButton(no)
@@ -682,7 +683,7 @@ func (d *desktop) serverRuns(ctx context.Context, version string) error {
 // that target's server.
 func (d *desktop) appInfo() core.AppUpdateInfo {
 	ok, why := d.installer.Supported()
-	a := core.AppUpdateInfo{Version: appVersion, CanUpdate: ok, Reason: why}
+	a := core.AppUpdateInfo{Version: appVersion, CanUpdate: ok, Reason: why, Store: core.Packaged()}
 	b := d.current()
 	if b == nil {
 		return a

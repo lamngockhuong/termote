@@ -604,6 +604,7 @@ export default {
   'settings.updates.appAhead':
     'This app (v{app}) is newer than Termote (v{server}); some new features may work only once Termote is updated.',
   'settings.updates.appManual': 'Download the new app from its release page.',
+  'settings.updates.appStore': 'The Microsoft Store updates this app.',
   'settings.updates.runStarted':
     'Updating in tab {name}. The connection drops while the server restarts.',
   'settings.updates.runAlready': 'An update is already running',
