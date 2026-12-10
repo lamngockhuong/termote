@@ -268,7 +268,7 @@ never the user's yes. When `list --json` names your pane (`self`), always wait w
 it waits on every unfinished job made or started from your pane, `review` ones included, read from the ledger
 again at each poll (a job you start meanwhile is in it), so after each report you `read`, then run
 `wait --mine` again; it skips a job without an agent and one whose lost agent it reported before,
-and exits 6 when none is left. Without `self` (psmux, Windows) it is refused: name the
+and exits 6 when none is left. Without `self` (psmux) it is refused: name the
 jobs with `wait --job <id>...` instead. Otherwise (Codex) run `wait` as before with a `--timeout` shorter than your command
 limit (Claude Code stops an ordinary command after 10 minutes at most). `wait --job`
 reports a turn you have not `read` however long ago it ended, a dialog once, and a job whose agent

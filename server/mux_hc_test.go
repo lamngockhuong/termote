@@ -217,10 +217,10 @@ func (m endpointMux) selfEndpoint() string { return m.endpoint }
 // never over TCP (a full client, a view-only device, the service worker's
 // peek), the machine bridge or the desktop socket.
 func TestSnapshotHcEndpointOnlyOverTheLocalSocket(t *testing.T) {
+	sock := "/run/user/1000/hc/default.sock"
 	if runtime.GOOS == "windows" {
-		t.Skip("never sent on Windows")
+		sock = `\\.\pipe\herdr-core-u-default.sock`
 	}
-	const sock = "/run/user/1000/hc/default.sock"
 	cfg := testConfig(t)
 	cfg.NoAuth = true
 	h, err := newServeHandler(cfg, endpointMux{&fakeMux{snap: oneTabSnapshot()}, sock})

@@ -125,7 +125,7 @@ workspace>", never the prompt, because the user's view-only devices see titles).
   again. It skips a job with no agent, and one whose lost agent it reported before (exit 5 once:
   give the job another pane or set its state); exit 6 only when no job of yours has an agent that
   can end a turn, or you made none. Never run it beside another `wait` on the same jobs. Without
-  `self` (psmux, Windows) it is refused: then name the jobs with `--job`, putting the
+  `self` (psmux) it is refused: then name the jobs with `--job`, putting the
   list together from the last `next:` line and the jobs you started or sent work to since; that
   is the fallback, never the first choice.
 - Otherwise wait with `wait --job <id>...` rather than marks when you follow jobs: it reports a turn you
