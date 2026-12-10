@@ -37,6 +37,18 @@ const SOURCE_LABEL: Record<SlashCommand['source'], MessageKey> = {
   custom: 'chat.slash.source.custom',
 }
 
+// A card of its own over the composer's, as wide as it (its side margins), so
+// the list reads as the composer's and not as a band across the view
+const CARD =
+  'mx-2 mt-2 rounded-panel border border-border-strong bg-surface-raised shadow-md'
+
+// A row's name over its description on a phone; one line from sm up, the
+// name on the left and the description after it on the right
+const ROW_TEXT = 'min-w-0 flex-1 sm:flex sm:items-baseline sm:gap-4'
+const ROW_NAME = 'block truncate sm:max-w-[50%] sm:shrink-0'
+const ROW_DESCRIPTION =
+  'block truncate text-[12px] text-fg-muted sm:min-w-0 sm:flex-1 sm:text-right'
+
 function Tag({ children }: { children: string }) {
   return (
     <span className="shrink-0 rounded border border-border px-1.5 text-[11px] leading-[18px] text-fg-muted">
@@ -73,7 +85,7 @@ export function SlashCommandList({
 
   if (commands.length === 0 && templates.length === 0) {
     return (
-      <p className="border-b border-border px-3 py-2 text-[13px] text-fg-muted">
+      <p className={`${CARD} px-3 py-2 text-[13px] text-fg-muted`}>
         {t(trigger === '/' ? 'chat.slash.noCommand' : 'chat.slash.noSkill')}
       </p>
     )
@@ -90,7 +102,7 @@ export function SlashCommandList({
             ? 'chat.slash.commands'
             : 'chat.slash.templates',
       )}
-      className="max-h-56 overflow-y-auto border-b border-border bg-surface-raised py-1"
+      className={`${CARD} max-h-56 overflow-y-auto py-1`}
     >
       {commands.map((c, i) => {
         const description = commandDescription(c, t)
@@ -108,15 +120,13 @@ export function SlashCommandList({
             onClick={() => onPick(c)}
             className={`flex min-h-touch cursor-pointer items-center gap-2 px-3 py-1 ${i === active ? 'bg-accent-soft' : ''}`}
           >
-            <span className="min-w-0 flex-1">
-              <span className="block truncate font-term text-[14px] text-fg">
+            <span className={ROW_TEXT}>
+              <span className={`${ROW_NAME} font-term text-[14px] text-fg`}>
                 {trigger}
                 {c.name}
               </span>
               {description && (
-                <span className="block truncate text-[12px] text-fg-muted">
-                  {description}
-                </span>
+                <span className={ROW_DESCRIPTION}>{description}</span>
               )}
             </span>
             {c.terminal && <Tag>{t('chat.slash.inTerminal')}</Tag>}
@@ -149,11 +159,11 @@ export function SlashCommandList({
                 onClick={() => onPickTemplate?.(tpl)}
                 className={`flex min-h-touch cursor-pointer items-center gap-2 px-3 py-1 ${i === active ? 'bg-accent-soft' : ''}`}
               >
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[14px] text-fg">
+                <span className={ROW_TEXT}>
+                  <span className={`${ROW_NAME} text-[14px] text-fg`}>
                     {visibleUnsafe(tpl.name)}
                   </span>
-                  <span className="block truncate text-[12px] text-fg-muted">
+                  <span className={ROW_DESCRIPTION}>
                     {visibleUnsafe(firstLine(tpl.text))}
                   </span>
                 </span>
