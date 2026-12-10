@@ -708,7 +708,9 @@ Part of the [security invariants](README.md): Files/Changes, Places, previews, t
   `audit: document path="<relative>" size by via` line before the bytes, none for a refusal
 - **Previewing an HTML file** (`GET files/html?root=&path=&reveal=[&scripts=1][&check=1]`,
   `server/files_html.go`): the bytes of an `.html` or `.htm` (any case) under the pane root, for the
-  PWA to show in a sandboxed frame. Read in `files/document`'s order: `begin` (GET only,
+  PWA to show in a sandboxed frame. A path the router matched but `isHTMLPreviewPath` does not (an
+  escaped slash in the pane segment, which a Place leaves unresolved) answers 404 `not_found` before
+  anything is read, so the bytes never go out under the app's policy. Read in `files/document`'s order: `begin` (GET only,
   `crossSiteRejection`, `nosniff`, 409 for a changed `root`), `side` refused (400), `viewHides` (a
   view-only client reads only what git lists, never with `reveal=1`, 403 `view_only`), `cleanRelPath`,
   the name (else 415 `not_html`), the read deny list, `os.Root` `O_NONBLOCK` through `rootFor`, and on
@@ -716,7 +718,8 @@ Part of the [security invariants](README.md): Files/Changes, Places, previews, t
   a regular file → 415 `not_html`, over 4 MiB (`maxViewSize`) → 413 `too_large` with `size`
   (`tooLargeError`), a Git LFS pointer → 415 `lfs_pointer`. It shares the 4 `files/raw` slots through
   `takeRawSlot` (429 `busy`; a view-only client never holds the last one). `check=1` runs every check
-  without taking a slot (still 429 when none is free, or only the last for a view-only client) and
+  without taking a slot (still 429 when none is free, or only the last for a view-only client), reads
+  only the start the LFS pointer test needs, and
   answers `{root, path, size}` with `no-store`, so the PWA can say why a preview fails (a frame never
   tells the page). The answer is `text/html; charset=utf-8` when the bytes are valid UTF-8, else
   `text/html` (the page's BOM or `<meta charset>` picks; a file in another encoding without one shows

@@ -75,6 +75,14 @@ func htmlKind(path string) bool {
 // (a frame never tells the page). A view-only client reads it too, as it
 // reads files/raw; each send is audited.
 func (f *filesAPI) handleHTML(w http.ResponseWriter, r *http.Request) {
+	// The router matches the escaped path and securityHeaders the decoded
+	// one: a pane segment holding an escaped slash (unresolved with a Place)
+	// would get the app's policy instead of the sandbox. The bytes go out
+	// only under the preview's.
+	if !isHTMLPreviewPath(r.URL.Path) {
+		jsonErrorCode(w, "not_found", "not found", http.StatusNotFound)
+		return
+	}
 	req, cancel, ok := f.begin(w, r)
 	if !ok {
 		return
@@ -96,12 +104,11 @@ func (f *filesAPI) handleHTML(w http.ResponseWriter, r *http.Request) {
 		}
 		defer func() { <-f.rawSlots }()
 	}
-	b, rel, err := f.readHTML(req, q)
+	b, size, rel, err := f.readHTML(req, q, check)
 	if err != nil {
 		f.error(w, "files html", err)
 		return
 	}
-	size := int64(len(b))
 	if check {
 		w.Header().Set("Cache-Control", "no-store")
 		jsonOK(w, downloadCheck{Root: req.root.Root, Path: filepath.ToSlash(rel), Size: size})
@@ -125,59 +132,68 @@ func (f *filesAPI) handleHTML(w http.ResponseWriter, r *http.Request) {
 
 // readHTML checks and reads the HTML file q names, in openDocument's order:
 // every check of the file on the open handle, so a missing file is 404 even
-// when its name is sensitive.
-func (f *filesAPI) readHTML(req *filesRequest, q url.Values) ([]byte, string, error) {
+// when its name is sensitive. A check reads only what the checks need: it
+// holds no slot.
+func (f *filesAPI) readHTML(req *filesRequest, q url.Values, check bool) ([]byte, int64, string, error) {
 	if q.Get("side") != "" {
-		return nil, "", errHTMLSide
+		return nil, 0, "", errHTMLSide
 	}
 	p := q.Get("path")
 	if f.viewHides(req, p, false, false) {
-		return nil, "", os.ErrNotExist
+		return nil, 0, "", os.ErrNotExist
 	}
 	rel, err := cleanRelPath(p)
 	if err != nil {
-		return nil, "", err
+		return nil, 0, "", err
 	}
 	if !htmlKind(rel) {
-		return nil, "", errNotHTML
+		return nil, 0, "", errNotHTML
 	}
 	root := req.root
 	if f.denied(root.Root, rel, root.GitDir) {
-		return nil, "", errPathNotAllowed
+		return nil, 0, "", errPathNotAllowed
 	}
 	// A path into another work tree of the repository is read there (rootFor)
 	fh, err := f.openRead(req.ctx, root, rel, req.view == nil)
 	if err != nil {
-		return nil, "", err
+		return nil, 0, "", err
 	}
 	defer fh.Close()
-	b, err := readHTMLFile(root.Root, rel, q.Get("reveal") == "1", fh)
+	b, size, err := readHTMLFile(root.Root, rel, q.Get("reveal") == "1", check, fh)
 	if err != nil {
-		return nil, "", err
+		return nil, 0, "", err
 	}
-	return b, rel, nil
+	return b, size, rel, nil
 }
 
 // readHTMLFile reads the open fh: not sensitive unless revealed, a regular
 // file within maxViewSize, not a Git LFS pointer. A file that grew since the
-// check gives only the size checked.
-func readHTMLFile(root, rel string, reveal bool, fh *os.File) ([]byte, error) {
+// check gives only the size checked. A check reads only the start the LFS
+// pointer test needs, and returns no bytes.
+func readHTMLFile(root, rel string, reveal, check bool, fh *os.File) ([]byte, int64, error) {
 	if sensitivePath(root, rel) && !reveal {
-		return nil, errSensitiveImage
+		return nil, 0, errSensitiveImage
 	}
 	fi, err := fh.Stat()
 	if err != nil || !fi.Mode().IsRegular() {
-		return nil, errNotHTML
+		return nil, 0, errNotHTML
 	}
 	if fi.Size() > maxViewSize {
-		return nil, &tooLargeError{errHTMLTooLarge, fi.Size()}
+		return nil, 0, &tooLargeError{errHTMLTooLarge, fi.Size()}
 	}
-	b, err := io.ReadAll(io.LimitReader(fh, fi.Size()))
+	n := fi.Size()
+	if check {
+		n = min(n, int64(len(lfsPointerPrefix)))
+	}
+	b, err := io.ReadAll(io.LimitReader(fh, n))
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	if bytes.HasPrefix(b, []byte(lfsPointerPrefix)) {
-		return nil, errLFSPointer
+		return nil, 0, errLFSPointer
 	}
-	return b, nil
+	if check {
+		return nil, fi.Size(), nil
+	}
+	return b, int64(len(b)), nil
 }

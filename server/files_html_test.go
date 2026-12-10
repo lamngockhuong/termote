@@ -139,6 +139,7 @@ func TestFilesHTMLWorktree(t *testing.T) {
 		"svg":                {url.Values{"path": {"x.svg"}}, 415, "not_html"},
 		"directory":          {url.Values{"path": {"dir.html"}}, 415, "not_html"},
 		"lfs pointer":        {url.Values{"path": {"lfs.html"}}, 415, "lfs_pointer"},
+		"lfs pointer check":  {url.Values{"path": {"lfs.html"}, "check": {"1"}}, 415, "lfs_pointer"},
 		"too large":          {url.Values{"path": {"big.html"}}, 413, "too_large"},
 		"too large check":    {url.Values{"path": {"big.html"}, "check": {"1"}}, 413, "too_large"},
 		"git dir":            {url.Values{"path": {".git/x.html"}}, 403, ""},
@@ -302,6 +303,27 @@ func TestSnapshotHTMLPreviewCap(t *testing.T) {
 		}
 		if snap := readSettingsSnapshot(t, h, apiRequest("GET", "/api/mux/snapshot", "")); snap.Caps.HTMLPreview != files {
 			t.Errorf("files=%v: htmlPreview = %v", files, snap.Caps.HTMLPreview)
+		}
+	}
+}
+
+// A Place leaves the pane segment unresolved: one holding an escaped slash
+// would match the route but not the policy's path, so it is refused rather
+// than sent under the app's policy.
+func TestFilesHTMLPlaceEscapedSegment(t *testing.T) {
+	fx := newPlaceFixture(t, nil)
+	writeFile(t, filepath.Join(fx.place, "x.html"), testHTML)
+	q := fx.q("path", "x.html", "root", fx.place)
+	for id, want := range map[string]int{"0": 200, "a%2Fb": 404, "a%2F": 404, "%2F": 404} {
+		rec := serve(fx.h, apiRequest("GET", "/api/mux/panes/"+id+"/files/html?"+q.Encode(), ""))
+		if rec.Code != want {
+			t.Errorf("%s = %d, want %d", id, rec.Code, want)
+		}
+		if want != 200 && rec.Body.String() == testHTML {
+			t.Errorf("%s sent the file under %v", id, rec.Header().Values("Content-Security-Policy"))
+		}
+		if want == 200 && rec.Header().Get("Content-Security-Policy") != htmlPreviewPolicy(false) {
+			t.Errorf("%s policy %v", id, rec.Header().Values("Content-Security-Policy"))
 		}
 	}
 }
