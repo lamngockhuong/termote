@@ -228,8 +228,8 @@ importers:
         specifier: 4.0.548
         version: 4.0.548(eslint@10.16.0(jiti@2.7.0)(supports-color@8.1.1))(supports-color@8.1.1)
       '@remotion/google-fonts':
-        specifier: 4.0.548
-        version: 4.0.548(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: 4.0.549
+        version: 4.0.549(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@remotion/media':
         specifier: 4.0.548
         version: 4.0.548(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -2284,8 +2284,8 @@ packages:
     peerDependencies:
       eslint: ^9.0.0 || ^10.0.0
 
-  '@remotion/google-fonts@4.0.548':
-    resolution: {integrity: sha512-BMMeTRO5V0yccXuni6UEeZV3jOX1HM84CHLF/XgwOJYg6OuAnO1dQP8PvE7wfemp2VJi9OQx6t7XMaqYd9T71A==}
+  '@remotion/google-fonts@4.0.549':
+    resolution: {integrity: sha512-TnfO4ohnkS7C/LJb19HZCSoKmjDRM4qAKj3AkHNOwGDlHEsEYaRmqckDVxlh0Ek/wzW//lrbEzwKdZ53IX9URA==}
 
   '@remotion/licensing@4.0.548':
     resolution: {integrity: sha512-aVaEnz74SmCrNiUhvkpJfqNsJOCWrcq6owiBcwIvUFmBKkT0+fTFAnf8kxVViDOuO86ovKvrDX49UYCnMaTXLA==}
@@ -6058,6 +6058,12 @@ packages:
       react: '>=16.8.0'
       react-dom: '>=16.8.0'
 
+  remotion@4.0.549:
+    resolution: {integrity: sha512-uKthINQvERrjnrAnVAMFYWK4EjiFkq1MdQGBUWr6bG9L3L2AyszeFQ1lKenQ7hKnUkLK+ik2h6Xkt9LuvApAWw==}
+    peerDependencies:
+      react: '>=16.8.0'
+      react-dom: '>=16.8.0'
+
   require-directory@2.1.1:
     resolution: {integrity: sha512-fGxEI7+wsG9xrvdjsrlmL22OMTTiHRwAMroiEeMgq8gzoLC/PQr7RsRDSTLUg/bZAZtF+TVIkHc6/4RIKrui+Q==}
     engines: {node: '>=0.10.0'}
@@ -9330,9 +9336,9 @@ snapshots:
       - '@typescript/native'
       - supports-color
 
-  '@remotion/google-fonts@4.0.548(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@remotion/google-fonts@4.0.549(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      remotion: 4.0.548(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      remotion: 4.0.549(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
     transitivePeerDependencies:
       - react
       - react-dom
@@ -13664,6 +13670,11 @@ snapshots:
       - supports-color
 
   remotion@4.0.548(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+    dependencies:
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
+
+  remotion@4.0.549(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
     dependencies:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
