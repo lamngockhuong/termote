@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useSyncExternalStore } from 'react'
+import { forgetDraft } from '../components/prompt-draft'
 import type { AgentStatus } from '../types/session'
 import { onPaneRemap } from '../utils/pane-remap'
 import {
@@ -113,6 +114,10 @@ function createStore(paneId: string): Store {
     inFlight = true
     try {
       const read = await fetchAgentPrompt(paneId)
+      // The pane has no dialog: what was chosen on the last one's card is
+      // not kept for a question asked the same way later (a failed read
+      // says nothing of it)
+      if (!read.prompt) forgetDraft(paneId)
       set({
         prompt: read.prompt,
         loaded: true,

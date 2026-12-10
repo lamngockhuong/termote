@@ -387,6 +387,8 @@ export default {
   'chat.prompt.other': 'Other…',
   'chat.prompt.questions': 'Questions',
   'chat.prompt.asking': '{agent} is asking',
+  'chat.prompt.fold': 'Fold the question',
+  'chat.prompt.unfold': 'Show the question',
   'chat.prompt.readWhole': 'Read the whole dialog to answer.',
   'chat.prompt.inTerminal': 'Answer this dialog in the terminal.',
   'chat.prompt.autoBlock':

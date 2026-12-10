@@ -17,22 +17,20 @@ export const CHOICE_ROW =
 export const choiceState = (on: boolean, busy = false) =>
   `${on ? 'border-accent/50 bg-accent-soft' : 'border-border-strong hover:border-fg-subtle/50 hover:bg-surface'} ${busy ? 'opacity-60' : ''}`
 
-// The answer's number: the key that picks it
+// The answer's number: the key that picks it. Out of the accessible name:
+// the input is named by its text alone, a button by its "1." in words
 export function ChoiceKey({
   n,
   on = false,
   danger = false,
-  hidden = false,
 }: {
   n: ReactNode
   on?: boolean
   danger?: boolean
-  // Out of the accessible name: the input is named by its text alone
-  hidden?: boolean
 }) {
   return (
     <span
-      aria-hidden={hidden || undefined}
+      aria-hidden="true"
       className={`mt-px inline-flex size-6 shrink-0 items-center justify-center rounded-control border text-[12px] font-semibold tabular-nums ${
         on
           ? 'border-accent bg-accent text-accent-fg'

@@ -769,11 +769,16 @@ describe('PromptForm', () => {
       try {
         renderTabs()
         fireEvent.click(screen.getByRole('button', { name: 'Add a note' }))
-        type('Note for Color', 'warm')
-        expect(scroll).not.toHaveBeenCalled()
-        fireEvent.click(screen.getByRole('tab', { name: 'Submit' }))
+        // Opened: the note is shown whole, under the card's actions
         expect(scroll).toHaveBeenCalledTimes(1)
         expect(scroll.mock.contexts[0]).toBe(
+          screen.getByLabelText('Note for Color'),
+        )
+        type('Note for Color', 'warm')
+        expect(scroll).toHaveBeenCalledTimes(1)
+        fireEvent.click(screen.getByRole('tab', { name: 'Submit' }))
+        expect(scroll).toHaveBeenCalledTimes(2)
+        expect(scroll.mock.contexts[1]).toBe(
           screen.getByRole('tab', { name: 'Submit' }),
         )
       } finally {

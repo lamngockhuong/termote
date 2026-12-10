@@ -369,6 +369,8 @@ export default {
   'chat.prompt.other': 'Khác…',
   'chat.prompt.questions': 'Câu hỏi',
   'chat.prompt.asking': '{agent} đang hỏi',
+  'chat.prompt.fold': 'Thu gọn câu hỏi',
+  'chat.prompt.unfold': 'Mở lại câu hỏi',
   'chat.prompt.readWhole': 'Hãy đọc hết hộp thoại trước khi trả lời.',
   'chat.prompt.inTerminal': 'Hãy trả lời hộp thoại này trong terminal.',
   'chat.prompt.autoBlock':

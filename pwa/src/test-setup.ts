@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest'
 import { configure } from '@testing-library/react'
 import { afterEach } from 'vitest'
+import { forgetAllDrafts } from './components/prompt-draft'
 import { resetFilesPersist } from './utils/files-persist'
 import { setFocusWindowForTest } from './utils/focus-mode'
 import { resetPaneKeys } from './utils/pane-remap'
@@ -11,10 +12,12 @@ import { resetPaneKeys } from './utils/pane-remap'
 // test's own limit to match.
 configure({ asyncUtilTimeout: 5000 })
 
-// What a test kept on the device (tabs, drafts, pane views) and the pane
-// keys it set are never seen by the next one, nor its focus window.
+// What a test kept on the device (tabs, drafts, pane views), its cards'
+// drafts and the pane keys it set are never seen by the next one, nor its
+// focus window.
 afterEach(() => {
   setFocusWindowForTest(false)
+  forgetAllDrafts()
   localStorage.clear()
   resetFilesPersist()
   resetPaneKeys()

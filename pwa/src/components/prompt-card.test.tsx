@@ -399,9 +399,12 @@ describe('PromptCard', () => {
     expect(
       screen.getByText('Answer this dialog in the terminal.'),
     ).toBeInTheDocument()
-    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual([
-      'Open terminal',
-    ])
+    // Only the terminal, and folding the card
+    expect(
+      screen
+        .getAllByRole('button')
+        .map((b) => b.getAttribute('aria-label') ?? b.textContent),
+    ).toEqual(['Fold the question', 'Open terminal'])
   })
 
   it('after its own answer, the same dialog without an id says the answer was sent', async () => {

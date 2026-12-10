@@ -1,4 +1,4 @@
-import { MessageCircleQuestion } from 'lucide-react'
+import { ChevronDown, ChevronUp, MessageCircleQuestion } from 'lucide-react'
 import {
   useEffect,
   useId,
@@ -33,6 +33,7 @@ import {
   TABLIST,
   tabLabel,
 } from './prompt-choice'
+import { DraftContext, draftFor, promptSig, useKeptIn } from './prompt-draft'
 import { OptionPreview, PromptForm } from './prompt-form'
 import { Button } from './ui/button'
 
@@ -93,19 +94,38 @@ export function PromptCard({
   const [notice, setNotice] = useState<string | null>(null)
   // This card sent the answer: a dialog without an id is that answer settling
   const [sent, setSent] = useState(false)
-  // The free-text answer being typed; null while the field is closed
-  const [text, setText] = useState<string | null>(null)
-  // A new id is another dialog, maybe asking the same again: the text was
-  // typed for the last one
   const promptId = prompt.promptId
+  // What is chosen and typed here, kept for the pane while its question
+  // stays: the card leaves with the composer when the pane shows its
+  // terminal. A new id while shown is another dialog, maybe asking the same
+  // again: it starts afresh. (Shown again later, the same question may have
+  // a new id: its id lapses while nobody reads it.)
+  const sig = promptSig(prompt)
+  const lastId = useRef(promptId)
+  const draft = useMemo(() => {
+    if (readOnly) return null
+    const another =
+      promptId !== undefined &&
+      lastId.current !== undefined &&
+      promptId !== lastId.current
+    if (promptId !== undefined) lastId.current = promptId
+    const d = draftFor(paneId, sig)
+    if (another) d.clear()
+    return d
+  }, [readOnly, paneId, sig, promptId])
+  // The free-text answer being typed; null while the field is closed
+  const [text, setText] = useKeptIn<string | null>(draft, 'text', null)
+  // Folded to its header, the conversation above in sight
+  const [folded, setFolded] = useKeptIn(draft, 'folded', false)
   // The trusting option tapped once, asked again before it is sent
   const [confirming, setConfirming] = useState<number | null>(null)
+  const shownId = useRef(promptId)
   useEffect(() => {
-    if (promptId !== undefined) {
-      setText(null)
-      setConfirming(null)
-    }
-  }, [promptId])
+    if (promptId === undefined || promptId === shownId.current) return
+    shownId.current = promptId
+    setText(null)
+    setConfirming(null)
+  }, [promptId, setText])
   const { trigger } = useHaptic()
   const titleId = useId()
   const bodyId = useId()
@@ -147,6 +167,8 @@ export function PromptCard({
       trigger('light')
       setSent(true)
       setText(null)
+      // Answered: nothing of it is kept for the next question
+      draft?.clear()
       onAnswered()
       onSent?.()
     } catch (err) {
@@ -257,12 +279,7 @@ export function PromptCard({
         aria-pressed={ticks ? !!o.checked : undefined}
         className={`${CHOICE_ROW} ${choiceState(ticks && !!o.checked)} disabled:opacity-50 ${refusing ? 'text-danger' : 'text-fg'}`}
       >
-        <ChoiceKey
-          n={o.index}
-          on={ticks && !!o.checked}
-          danger={refusing}
-          hidden
-        />
+        <ChoiceKey n={o.index} on={ticks && !!o.checked} danger={refusing} />
         <ChoiceText
           label={
             <>
@@ -286,7 +303,7 @@ export function PromptCard({
         onClick={() => setText('')}
         className={`${CHOICE_ROW} ${choiceState(false)} text-fg disabled:opacity-50`}
       >
-        <ChoiceKey n={f.index} hidden />
+        <ChoiceKey n={f.index} />
         <ChoiceText
           label={
             <>
@@ -312,6 +329,50 @@ export function PromptCard({
 
   // Where a form puts its main button: the row of actions
   const [actions, setActions] = useState<HTMLElement | null>(null)
+  // The question a tab of the form shows, named while the card is folded
+  const [shownQuestion, setShownQuestion] = useState('')
+  // In the composer's place the card folds; the overview's queue lists the
+  // questions whole, and view-only has no button at all
+  const foldable = layout === 'stack' && !readOnly
+  const isFolded = foldable && folded
+  const partsId = useId()
+  const asking = t('chat.prompt.asking', { agent: agentLabel(agentName) })
+  // What waits, above the question and its tabs; folded, the question
+  // shown on the same line
+  const header = (tabbed || foldable) && (
+    <div className="flex min-h-8 shrink-0 items-center gap-2">
+      <p
+        aria-hidden="true"
+        className="flex shrink-0 items-center gap-1.5 text-[13px] font-medium text-accent-text"
+      >
+        <MessageCircleQuestion size={16} />
+        {asking}
+      </p>
+      <p
+        aria-hidden="true"
+        className="min-w-0 flex-1 truncate text-[13px] text-fg"
+      >
+        {isFolded && ((tabbed && shownQuestion) || visibleUnsafe(title))}
+      </p>
+      {foldable && (
+        <button
+          type="button"
+          aria-expanded={!folded}
+          aria-controls={partsId}
+          aria-label={t(folded ? 'chat.prompt.unfold' : 'chat.prompt.fold')}
+          title={t(folded ? 'chat.prompt.unfold' : 'chat.prompt.fold')}
+          onClick={() => setFolded(!folded)}
+          className="-my-1 -mr-1 inline-flex size-8 shrink-0 items-center justify-center rounded-control text-fg-muted transition-colors duration-(--duration-fast) hover:bg-surface hover:text-fg focus-visible:outline-2 focus-visible:outline-accent pointer-coarse:size-touch"
+        >
+          {folded ? (
+            <ChevronUp size={18} aria-hidden="true" />
+          ) : (
+            <ChevronDown size={18} aria-hidden="true" />
+          )}
+        </button>
+      )}
+    </div>
+  )
   const label = {
     'aria-labelledby': titleId,
     'aria-describedby': prompt.body ? bodyId : undefined,
@@ -322,7 +383,11 @@ export function PromptCard({
   }
   const content = (
     <>
+      {header}
       <div
+        id={partsId}
+        // Folded: still there, so nothing chosen in it is lost
+        hidden={isFolded}
         className={`min-h-0 space-y-2 overflow-y-auto ${
           layout === 'wide'
             ? 'md:grid md:grid-cols-[minmax(0,1fr)_minmax(15rem,20rem)] md:items-start md:gap-x-5 md:space-y-0'
@@ -331,16 +396,6 @@ export function PromptCard({
       >
         {/* The question */}
         <div className="min-w-0 space-y-2">
-          {tabbed && (
-            // What waits, above the questions' tabs
-            <p
-              aria-hidden="true"
-              className="flex items-center gap-1.5 text-[13px] font-medium text-accent-text"
-            >
-              <MessageCircleQuestion size={16} />
-              {t('chat.prompt.asking', { agent: agentLabel(agentName) })}
-            </p>
-          )}
           {prompt.steps && prompt.steps.length > 0 && (
             <ol aria-label={t('chat.prompt.questions')} className={TABLIST}>
               {prompt.steps.map((s, i, all) => (
@@ -390,8 +445,7 @@ export function PromptCard({
                 : 'text-[15px] font-medium leading-snug text-fg'
             }
           >
-            {visibleUnsafe(title) ||
-              t('chat.prompt.asking', { agent: agentLabel(agentName) })}
+            {visibleUnsafe(title) || asking}
           </p>
           {prompt.body && (
             // A new body is read from its start, shut again
@@ -440,6 +494,7 @@ export function PromptCard({
               busy={busy}
               tabs={tabbed}
               actions={actions}
+              onShown={setShownQuestion}
               onSend={(a, notes) =>
                 answer(
                   Object.keys(notes).length > 0
@@ -489,7 +544,10 @@ export function PromptCard({
         </div>
       </div>
       {answerable ? (
-        <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-border pt-3">
+        <div
+          hidden={isFolded}
+          className="flex shrink-0 flex-wrap items-center gap-2 border-t border-border pt-3"
+        >
           <Button
             variant="ghost"
             disabled={busy}
@@ -521,7 +579,7 @@ export function PromptCard({
           )}
         </div>
       ) : (
-        <div className="flex shrink-0 items-center gap-2">
+        <div hidden={isFolded} className="flex shrink-0 items-center gap-2">
           {!readOnly && prompt.kind !== 'unsupported' && (
             <span className="text-[13px] text-fg-muted">
               {sent
@@ -546,7 +604,11 @@ export function PromptCard({
       {content}
     </div>
   )
-  return layout === 'wide' ? card : <div className={FRAME}>{card}</div>
+  return (
+    <DraftContext.Provider value={draft}>
+      {layout === 'wide' ? card : <div className={FRAME}>{card}</div>}
+    </DraftContext.Provider>
+  )
 }
 
 // Where the composer was: its strip, and a card in it framed as the composer

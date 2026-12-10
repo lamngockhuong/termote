@@ -27,6 +27,7 @@ import {
   TABLIST,
   tabLabel,
 } from './prompt-choice'
+import { useKept } from './prompt-draft'
 import { Button } from './ui/button'
 
 // An OpenCode form (a question it asks, or a form a tool or MCP server
@@ -43,6 +44,11 @@ const encoder = new TextEncoder()
 // What a field holds while it is filled in: text as typed (numbers too), a
 // checkbox's state, or the options picked.
 type Draft = Record<string, string | boolean | string[]>
+
+// A tab's question, held right under the row of tabs (as tall as a tab: 36px,
+// 44px for a finger) over the answers scrolled beneath it
+const STUCK_QUESTION =
+  'sticky top-9 z-20 bg-surface-raised pt-1 pb-2 ui-terminal:bg-bg pointer-coarse:top-11'
 
 const INPUT =
   'min-h-touch w-full rounded-control border border-border bg-bg px-3 py-2 text-[15px] text-fg focus-visible:border-accent focus-visible:outline-none aria-invalid:border-danger'
@@ -152,6 +158,8 @@ interface Props {
   // Where the main button (Next, Send) goes: the card's row of actions, so
   // it stays in one place whatever the question. In the form without one.
   actions?: HTMLElement | null
+  // The question shown changed: its words (the card names it folded)
+  onShown?: (question: string) => void
   // notes: the notes of the fields that take one (non-empty only)
   onSend: (
     answer: Record<string, FormValue>,
@@ -159,16 +167,24 @@ interface Props {
   ) => void
 }
 
-export function PromptForm({ fields, busy, tabs, actions, onSend }: Props) {
+export function PromptForm({
+  fields,
+  busy,
+  tabs,
+  actions,
+  onShown,
+  onSend,
+}: Props) {
   const { t } = useT()
   const id = useId()
   const formId = `${id}-form`
-  const [draft, setDraft] = useState(() => initialDraft(fields))
+  // Kept in the card's draft: shown again, the form is as it was left
+  const [draft, setDraft] = useKept('form', () => initialDraft(fields))
   // Problems show once a send was tried, not while the form is filled in
-  const [tried, setTried] = useState(false)
-  const [notes, setNotes] = useState<Record<string, string>>({})
+  const [tried, setTried] = useKept('tried', false)
+  const [notes, setNotes] = useKept('notes', (): Record<string, string> => ({}))
   // The tab shown: a question's position, or the send tab after the last
-  const [step, setStep] = useState(0)
+  const [step, setStep] = useKept('step', 0)
   // Focus to move once the tab asked for is shown
   const focusAfter = useRef<string | null>(null)
   const set = (key: string, v: Draft[string]) =>
@@ -231,6 +247,18 @@ export function PromptForm({ fields, busy, tabs, actions, onSend }: Props) {
   }
 
   const titleOf = (f: PromptField) => visibleUnsafe(f.title || f.key)
+  // The question of the tab shown, as the card names it folded
+  const shownField = tabs ? visible[current] : undefined
+  const shownQuestion = shownField
+    ? shownField.description
+      ? visibleUnsafe(shownField.description)
+      : titleOf(shownField)
+    : tabs
+      ? t('chat.form.review')
+      : ''
+  useEffect(() => {
+    if (shownQuestion) onShown?.(shownQuestion)
+  }, [shownQuestion, onShown])
   // An answer as the summary words it: the options' labels, or the text
   const answerOf = (f: PromptField, v: FormValue) =>
     (Array.isArray(v) ? v : [String(v)])
@@ -313,6 +341,7 @@ export function PromptForm({ fields, busy, tabs, actions, onSend }: Props) {
         )}
         {f.notes && (
           <NoteField
+            name={f.key}
             label={t('chat.form.noteFor', { field: titleOf(f) })}
             note={notes[f.key] ?? ''}
             busy={busy}
@@ -447,8 +476,9 @@ export function PromptForm({ fields, busy, tabs, actions, onSend }: Props) {
       <div
         role="tablist"
         aria-label={t('chat.prompt.questions')}
-        // Kept in sight while a long question scrolls
-        className={`${TABLIST} sticky top-0 z-20`}
+        // Kept in sight while a long question scrolls, its question under
+        // it (above whatever scrolls)
+        className={`${TABLIST} sticky top-0 z-30`}
       >
         {visible.map((f, i) => tab(i, titleOf(f), stateOf(f)))}
         {tab(last, t('chat.form.submitTab'), 'todo')}
@@ -560,25 +590,36 @@ function typing(el: HTMLElement) {
 
 // A field's note, behind a small link until it is asked for (or holds text)
 function NoteField({
+  name,
   label,
   note,
   busy,
   onChange,
 }: {
+  name: string
   label: string
   note: string
   busy: boolean
   onChange: (note: string) => void
 }) {
   const { t } = useT()
-  const [open, setOpen] = useState(note !== '')
+  const [open, setOpen] = useKept(`note-open:${name}`, note !== '')
+  // Opened by its button: shown whole, not cut by the card's actions
+  const ref = useRef<HTMLTextAreaElement>(null)
+  const [opened, setOpened] = useState(false)
+  useEffect(() => {
+    if (opened) ref.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [opened])
   if (!open)
     return (
       <button
         type="button"
         aria-expanded={false}
         disabled={busy}
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          setOpen(true)
+          setOpened(true)
+        }}
         className="inline-flex min-h-8 items-center gap-1.5 rounded-control px-1 text-[13px] font-medium text-accent-text hover:underline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent disabled:opacity-50 pointer-coarse:min-h-touch"
       >
         <MessageSquarePlus size={14} aria-hidden="true" />
@@ -587,6 +628,7 @@ function NoteField({
     )
   return (
     <textarea
+      ref={ref}
       value={note}
       aria-label={label}
       placeholder={t('chat.form.note')}
@@ -636,34 +678,47 @@ function FieldBox(props: FieldProps) {
     const hint =
       t(f.type === 'multiselect' ? 'chat.form.pickMany' : 'chat.form.pickOne') +
       (f.required ? ` · ${t('chat.form.requiredMark')}` : '')
+    const heading = (
+      <>
+        {f.description ? (
+          <>
+            <span
+              className={
+                props.tabs
+                  ? 'sr-only'
+                  : 'mb-0.5 block text-[12px] font-medium text-fg-muted'
+              }
+            >
+              {title}
+            </span>
+            <span className={`${question} whitespace-pre-wrap break-words`}>
+              {visibleUnsafe(f.description)}
+            </span>
+          </>
+        ) : (
+          <span className={`${question} break-words`}>{title}</span>
+        )}
+        <span className="mt-0.5 block text-[12px] text-fg-muted">{hint}</span>
+      </>
+    )
+    const headingId = `${id}-question`
     return (
       <fieldset
         id={id}
         className="min-w-0 space-y-2"
+        // Behind a tab the question stays in sight under the tabs, which a
+        // legend cannot: the group is named by it instead
+        aria-labelledby={props.tabs ? headingId : undefined}
         aria-invalid={props.invalid || undefined}
         aria-describedby={props.describedBy}
       >
-        <legend className="mb-2 w-full">
-          {f.description ? (
-            <>
-              <span
-                className={
-                  props.tabs
-                    ? 'sr-only'
-                    : 'mb-0.5 block text-[12px] font-medium text-fg-muted'
-                }
-              >
-                {title}
-              </span>
-              <span className={`${question} whitespace-pre-wrap break-words`}>
-                {visibleUnsafe(f.description)}
-              </span>
-            </>
-          ) : (
-            <span className={`${question} break-words`}>{title}</span>
-          )}
-          <span className="mt-0.5 block text-[12px] text-fg-muted">{hint}</span>
-        </legend>
+        {props.tabs ? (
+          <div id={headingId} className={STUCK_QUESTION}>
+            {heading}
+          </div>
+        ) : (
+          <legend className="mb-2 w-full">{heading}</legend>
+        )}
         <Choices {...props} />
         {children}
       </fieldset>
@@ -743,12 +798,12 @@ function Choices({ field: f, id, held, busy, onChange, onPicked }: FieldProps) {
   const listed = (v: string) => options.some((o) => o.value === v)
   const picked = multi ? (held as string[]) : [held as string]
   // Text typed for "Other": for a single choice it is the value itself
-  const [other, setOther] = useState(() =>
+  const [other, setOther] = useKept(`other:${f.key}`, () =>
     multi ? '' : listed(held as string) ? '' : (held as string),
   )
-  const [otherOn, setOtherOn] = useState(other !== '')
+  const [otherOn, setOtherOn] = useKept(`other-on:${f.key}`, other !== '')
   // A multiselect's field to add other text, shut until asked for
-  const [adding, setAdding] = useState(false)
+  const [adding, setAdding] = useKept(`adding:${f.key}`, false)
   // The other text's field takes the focus when the user opens it, not when
   // a default opens it with the card
   const otherRef = useRef<HTMLInputElement>(null)
@@ -807,7 +862,7 @@ function Choices({ field: f, id, held, busy, onChange, onPicked }: FieldProps) {
               }}
               className={OVERLAY}
             />
-            <ChoiceKey n={i + 1} on={on} hidden />
+            <ChoiceKey n={i + 1} on={on} />
             <ChoiceText
               label={visibleUnsafe(o.label || o.value)}
               detail={o.detail && visibleUnsafe(o.detail)}
@@ -828,7 +883,7 @@ function Choices({ field: f, id, held, busy, onChange, onPicked }: FieldProps) {
             onChange={() => toggle(v)}
             className={OVERLAY}
           />
-          <ChoiceKey n={options.length + i + 1} on hidden />
+          <ChoiceKey n={options.length + i + 1} on />
           <ChoiceText label={visibleUnsafe(v)} />
           <ChoiceMark on box />
         </label>
@@ -854,7 +909,7 @@ function Choices({ field: f, id, held, busy, onChange, onPicked }: FieldProps) {
             }}
             className={OVERLAY}
           />
-          <ChoiceKey n={otherN} on={otherOn} hidden />
+          <ChoiceKey n={otherN} on={otherOn} />
           {otherOn ? (
             <input
               ref={otherRef}
@@ -879,7 +934,7 @@ function Choices({ field: f, id, held, busy, onChange, onPicked }: FieldProps) {
         multi &&
         (adding ? (
           <div className={`${CHOICE_ROW} ${choiceState(false, busy)} text-fg`}>
-            <ChoiceKey n={<Plus size={12} strokeWidth={2.5} />} hidden />
+            <ChoiceKey n={<Plus size={12} strokeWidth={2.5} />} />
             <input
               ref={otherRef}
               type="text"
@@ -919,7 +974,7 @@ function Choices({ field: f, id, held, busy, onChange, onPicked }: FieldProps) {
             }}
             className={row(false)}
           >
-            <ChoiceKey n={otherN} hidden />
+            <ChoiceKey n={otherN} />
             <ChoiceText label={t('chat.prompt.other')} />
             <Plus
               size={16}
