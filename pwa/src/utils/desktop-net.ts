@@ -10,6 +10,10 @@
 // system browser. The webview opens no window of the app itself: the app's
 // Go side does, when the page asks (desktop-windows.ts). The page's title
 // goes to Go as well, which shows it on the window (installTitle).
+//
+// A Blob or File body to the app goes as its bytes (an ArrayBuffer): WebView2
+// hands the app's scheme handler no body for a file the user picked or
+// dropped, so the server got an empty file.
 
 import {
   EXTERNAL_SCHEMES,
@@ -52,7 +56,7 @@ function requestURL(input: RequestInfo | URL, base: string): URL {
   return new URL(typeof input === 'string' ? input : input.url, base)
 }
 
-function installFetch(win: Window) {
+function installFetch(win: Window & typeof globalThis) {
   const orig = win.fetch.bind(win)
   win.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     if (!isAppURL(requestURL(input, win.location.href), win.location))
@@ -62,6 +66,13 @@ function installFetch(win: Window) {
       init?.headers ?? (input instanceof Request ? input.headers : undefined),
     )
     headers.set(TOKEN_HEADER, t)
+    const body = init?.body
+    if (body instanceof win.Blob) {
+      // The type a Blob body would have given
+      if (body.type && !headers.has('Content-Type'))
+        headers.set('Content-Type', body.type)
+      return orig(input, { ...init, headers, body: await body.arrayBuffer() })
+    }
     return orig(input, { ...init, headers })
   }
 }
@@ -70,7 +81,16 @@ function installXHR(win: Window & typeof globalThis) {
   const proto = win.XMLHttpRequest.prototype
   const open = proto.open
   const send = proto.send as (this: XMLHttpRequest, body?: unknown) => void
+  const abort = proto.abort
+  const setHeader = proto.setRequestHeader
   const toApp = new WeakSet<XMLHttpRequest>()
+  // Requests given a Content-Type: a Blob body read as bytes gives its type
+  // only to one without
+  const typed = new WeakSet<XMLHttpRequest>()
+  // Requests waiting for the token or their body's bytes, and those of them
+  // aborted meanwhile: the native abort fires no event before send
+  const pending = new WeakSet<XMLHttpRequest>()
+  const aborted = new WeakSet<XMLHttpRequest>()
   proto.open = function (
     this: XMLHttpRequest,
     method: string,
@@ -79,18 +99,51 @@ function installXHR(win: Window & typeof globalThis) {
   ) {
     if (isAppURL(new URL(url, win.location.href), win.location)) toApp.add(this)
     else toApp.delete(this)
+    typed.delete(this)
     return (open as (...a: unknown[]) => void).call(this, method, url, ...rest)
   } as typeof proto.open
+  proto.setRequestHeader = function (
+    this: XMLHttpRequest,
+    name: string,
+    value: string,
+  ) {
+    if (name.toLowerCase() === 'content-type') typed.add(this)
+    return setHeader.call(this, name, value)
+  }
+  proto.abort = function (this: XMLHttpRequest) {
+    if (pending.has(this)) aborted.add(this)
+    return abort.call(this)
+  }
   proto.send = function (this: XMLHttpRequest, body?: unknown) {
     if (!toApp.has(this)) return send.call(this, body)
-    if (token) {
-      this.setRequestHeader(TOKEN_HEADER, token)
+    const blob = body instanceof win.Blob ? body : undefined
+    if (token && !blob) {
+      setHeader.call(this, TOKEN_HEADER, token)
       return send.call(this, body)
     }
-    whenToken().then((t) => {
-      this.setRequestHeader(TOKEN_HEADER, t)
-      send.call(this, body)
-    })
+    pending.add(this)
+    aborted.delete(this)
+    const go = (t: string, bytes: unknown) => {
+      pending.delete(this)
+      setHeader.call(this, TOKEN_HEADER, t)
+      if (blob?.type && !typed.has(this))
+        setHeader.call(this, 'Content-Type', blob.type)
+      send.call(this, bytes)
+      // Sent and stopped at once, so the caller gets its abort event
+      if (aborted.has(this)) abort.call(this)
+    }
+    Promise.all([whenToken(), blob ? blob.arrayBuffer() : body]).then(
+      ([t, bytes]) => go(t, bytes),
+      // A file that can no longer be read (gone since it was picked) is
+      // never sent as an empty one: the request fails, as the webview's own
+      // would
+      () => {
+        pending.delete(this)
+        const type = aborted.has(this) ? 'abort' : 'error'
+        this.dispatchEvent(new win.ProgressEvent(type))
+        this.dispatchEvent(new win.ProgressEvent('loadend'))
+      },
+    )
   }
 }
 
