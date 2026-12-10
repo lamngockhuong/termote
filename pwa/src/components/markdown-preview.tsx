@@ -232,6 +232,7 @@ function MdLink({
 // be read; an external one is a link and never loads. Inside a link of the
 // file, it is only the picture: a click follows that link.
 function MdImage({
+  id,
   src,
   alt,
   width,
@@ -303,7 +304,7 @@ function MdImage({
     )
   }
   return (
-    <span ref={ref} data-line={dataLine}>
+    <span ref={ref} id={id} data-line={dataLine}>
       {shown}
     </span>
   )
@@ -311,14 +312,20 @@ function MdImage({
 
 // A <picture>: its <img> (MdImage) shows; its sources choose nothing
 function MdPicture({
+  id,
   children,
   'data-line': dataLine,
 }: {
   node?: unknown
+  id?: string
   children?: ReactNode
   'data-line'?: number
 }) {
-  return <span data-line={dataLine}>{children}</span>
+  return (
+    <span id={id} data-line={dataLine}>
+      {children}
+    </span>
+  )
 }
 
 // A code block, or a Mermaid diagram, of the file

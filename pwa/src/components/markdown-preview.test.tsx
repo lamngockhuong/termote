@@ -768,11 +768,14 @@ describe('MarkdownPreview: images read through files/raw', () => {
       vi.fn(async () => png()),
     )
     const { container } = show(
-      '<picture><source media="(prefers-color-scheme: dark)" srcset="dark.png"><img src="light.png" alt="Logo"></picture>',
+      '<picture id="p"><source media="(prefers-color-scheme: dark)" srcset="dark.png"><img id="i" src="light.png" alt="Logo"></picture>',
       { images: IMAGES },
     )
-    await screen.findByRole('img', { name: 'Logo' })
+    const img = await screen.findByRole('img', { name: 'Logo' })
     expect(container.querySelector('source, picture')).toBeNull()
+    // Their ids stay, prefixed, as targets of a link
+    expect(img.closest('#user-content-i')).not.toBeNull()
+    expect(img.closest('#user-content-p')).not.toBeNull()
   })
 })
 
