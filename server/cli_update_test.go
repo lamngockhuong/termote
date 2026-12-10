@@ -516,6 +516,38 @@ func TestRollbackKeepsPreviousAndForceReinstalls(t *testing.T) {
 	}
 }
 
+// With web off saved, a failed update does not roll back to a release
+// before web off, which would listen on the port again: the failed version
+// stays current, previous is kept, and the error says how to recover.
+func TestRollbackRefusesBelowNoWebVersion(t *testing.T) {
+	tc, gh, svc := setupUpdate(t)
+	priv := useTestReleaseKey(t)
+	gh.publishSigned(t, firstNoWebVersion, priv, "good")
+	writeFile(t, tc.versionBinary(firstNoWebVersion), "damaged")
+	writeFile(t, tc.versionBinary("2.37.0"), "ELF 2.37.0")
+	tc.setPointer("current", firstNoWebVersion)
+	tc.setPointer("previous", "2.37.0")
+	tc.version, tc.exe = firstNoWebVersion, tc.versionBinary(firstNoWebVersion)
+	cfg, _ := tc.loadConfig()
+	cfg.NoWeb = true
+	tc.saveConfig(*cfg)
+	svc.broken[firstNoWebVersion] = "dead"
+
+	if code := tc.main([]string{"update", "--version", firstNoWebVersion, "--force"}); code != 1 ||
+		!strings.Contains(tc.stderr.String(), "not rolled back") || !strings.Contains(tc.stderr.String(), "termote start --web") ||
+		!strings.Contains(tc.stderr.String(), "TERMOTE_VERSION="+firstNoWebVersion+" sh") {
+		t.Fatalf("code %d\nstderr %s", code, tc.stderr.String())
+	}
+	if tc.currentVersion() != firstNoWebVersion || tc.previousVersion() != "2.37.0" {
+		t.Fatalf("current %q previous %q", tc.currentVersion(), tc.previousVersion())
+	}
+	for _, call := range svc.calls {
+		if call == "start 2.37.0" {
+			t.Fatalf("started the release before web off: %v", svc.calls)
+		}
+	}
+}
+
 func TestUninstallKeepsStateAndOthersInstalls(t *testing.T) {
 	win := newTestCLI(t, "windows")
 	win.exe = win.versionBinary("1.0.0")

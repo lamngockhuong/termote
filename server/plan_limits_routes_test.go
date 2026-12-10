@@ -267,6 +267,42 @@ func asBridge(req *http.Request, r role, origin string) *http.Request {
 	return req.WithContext(withAuth(req.Context(), authInfo{Kind: authMachine, Role: r, OriginAuth: origin}))
 }
 
+// Turning the status line off names the config dirs only to a client the GET
+// shows them to: another Termote's CLI over the bridge gets the keys and
+// outcomes without the paths, a browser signed in here gets them too.
+func TestPlanLimitsStatuslineOffHidesPaths(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		as   func(*http.Request) *http.Request
+		see  bool
+	}{
+		{"bridge socket", func(r *http.Request) *http.Request { return asBridge(r, roleFull, "socket") }, false},
+		{"session", asSession, true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			f := newPlanFixture(t)
+			f.p.statusline = newStatuslineInstaller(filepath.Join(f.p.stateDir, "pl"), "/opt/termote/bin/termote", "release")
+			f.p.statusline.managed = nil
+			h := planRoutes(t, f)
+			dir := f.p.defaultDirs()[0].path
+			if err := f.p.statusline.install(dir); err != nil {
+				t.Fatal(err)
+			}
+			rec := serve(h, c.as(apiRequest(http.MethodPost, "/api/mux/plan-limits/statusline", `{"enabled":false}`)))
+			var res struct {
+				Results []planStatuslineResult `json:"results"`
+			}
+			json.Unmarshal(rec.Body.Bytes(), &res)
+			if rec.Code != http.StatusOK || len(res.Results) != 1 || res.Results[0].Outcome == "" {
+				t.Fatalf("off = %d %s", rec.Code, rec.Body)
+			}
+			if seen := strings.Contains(rec.Body.String(), `"name"`); seen != c.see || (c.see && res.Results[0].Name != dir) {
+				t.Fatalf("name shown %v, want %v: %s", seen, c.see, rec.Body)
+			}
+		})
+	}
+}
+
 // Another Termote's full client gets the emails only from a browser signed
 // in there; its view role, its CLI, Basic auth, a server without sign-in
 // there and an older Termote naming no origin never do.

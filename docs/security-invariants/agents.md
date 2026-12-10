@@ -137,7 +137,9 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   changes the context share the overview shows for that session, never an account. The GET's `full` is `planMayChange`;
   `browserOnly` marks a full client that is not a signed-in browser (a server without sign-in, the CLI,
   or through another Termote one of those there): the PWA lets it turn things off only, and says why. The paths, and the overview's emails, go to a full client here (the CLI
-  included) and through another Termote to a browser signed in there only (`planMaySee`); a refresh is
+  included) and through another Termote to a browser signed in there only (`planMaySee`), in the GET and in
+  the `statusline` POST's results alike, which name a dir by its key only otherwise, also when another
+  Termote's CLI turns the status line off (`TestPlanLimitsStatuslineOffHidesPaths`); a refresh is
   any full role's. The GET is `requireMethod(GET)`, `crossSiteRejection`, `Cache-Control: no-store`;
   every POST is `writeGuard`, `requireWriteRole`, a body limit (4 KiB, the report 16 KiB), errors as
   `codedError` codes (`plan_limits_off`, `plan_limits_throttled`, `plan_limits_statusline_*`,

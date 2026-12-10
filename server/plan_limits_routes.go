@@ -297,6 +297,15 @@ func (a *agentAPI) handlePlanLimitsStatusline(w http.ResponseWriter, r *http.Req
 		return
 	}
 	s := p.statusline
+	// The paths go only to a client the GET shows them to.
+	see := planMaySee(r)
+	result := func(dir, outcome string) planStatuslineResult {
+		res := planStatuslineResult{Key: claudeAccountKey(dir), Outcome: outcome}
+		if see {
+			res.Name = dir
+		}
+		return res
+	}
 	var results []planStatuslineResult
 	if *in.Enabled {
 		dirs := []string{p.defaultDirs()[0].path}
@@ -311,10 +320,10 @@ func (a *agentAPI) handlePlanLimitsStatusline(w http.ResponseWriter, r *http.Req
 					writePlanError(w, err)
 					return
 				}
-				results = append(results, planStatuslineResult{Key: claudeAccountKey(dir), Name: dir, Outcome: planErrorCode(err)})
+				results = append(results, result(dir, planErrorCode(err)))
 				continue
 			}
-			results = append(results, planStatuslineResult{Key: claudeAccountKey(dir), Name: dir, Outcome: "installed"})
+			results = append(results, result(dir, "installed"))
 		}
 	} else {
 		for _, dir := range s.installedDirs() {
@@ -326,7 +335,7 @@ func (a *agentAPI) handlePlanLimitsStatusline(w http.ResponseWriter, r *http.Req
 				writePlanError(w, err)
 				return
 			}
-			results = append(results, planStatuslineResult{Key: claudeAccountKey(dir), Name: dir, Outcome: string(o)})
+			results = append(results, result(dir, string(o)))
 		}
 	}
 	by, via := auditWho(r)

@@ -388,8 +388,10 @@ Part of the [security invariants](README.md): who gets in and as what: config, s
   waits for the port and the PID, since serve closes its listener before its cleanup ends), skips
   `portFree`, and `url`, `url --open/--copy/--qr` and sign-in links refuse (`errWebOff`: no token is
   posted to a port nobody holds); `pair` prints the code without a link. `update` refuses a release
-  below `firstNoWebVersion` while web is off: it would ignore `NoWeb` and open the port
-  (`TestStartWebTransitions`, `TestRestartWebTransitions`, `TestRunServerWebOff`, `TestStartWebOffEndToEnd`).
+  below `firstNoWebVersion` while web is off: it would ignore `NoWeb` and open the port. Its rollback
+  after a failed health check is checked the same way (`noWebDowngrade` on the version it would go
+  back to): below `firstNoWebVersion` it does not roll back, keeps both versions and says how to
+  recover (`TestRollbackRefusesBelowNoWebVersion`, `TestStartWebTransitions`, `TestRestartWebTransitions`, `TestRunServerWebOff`, `TestStartWebOffEndToEnd`).
 - **Signed-in browsers** (`server/sessions.go`, `server/signin_routes.go`, `caps.signins`): each
   password session (memory, 24 h, 256, LRU) keeps id (16 hex of the token's SHA-256), created,
   last used (1 min), `via` (`form|basic|link`), IP and a cleaned User-Agent (200 B). Basic auth

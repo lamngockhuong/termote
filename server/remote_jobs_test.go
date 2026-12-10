@@ -95,6 +95,36 @@ func TestJobsFromOriginCLI(t *testing.T) {
 	}
 }
 
+// On the local socket, an origin key hidden behind a space, a tab or a
+// hidden character is refused as well: the check sees the value as it would
+// be stored, without them.
+func TestLocalSocketRefusesHiddenOriginKeys(t *testing.T) {
+	jt := newJobsTest(t)
+	id := jt.create(map[string]any{"title": "g"})["id"].(string)
+	for _, by := range []string{" " + testOrigin, "\t" + testOrigin, "\u200b" + testOrigin, testOrigin + " ", "\x01" + testOrigin} {
+		for _, field := range []string{"createdBy", "startedBy"} {
+			if code, out := jt.do("socket", http.MethodPost, "/api/mux/jobs", map[string]any{"title": "f", field: by}); code != http.StatusBadRequest || out["code"] != "job_invalid" {
+				t.Errorf("POST %s %q = %d %v", field, by, code, out)
+			}
+		}
+		cur, _ := jt.agent.jobs.job(id)
+		if code, out := jt.do("socket", http.MethodPatch, "/api/mux/jobs/"+id, map[string]any{"startedBy": by, "updated": cur.Updated.Format(time.RFC3339Nano)}); code != http.StatusBadRequest || out["code"] != "job_invalid" {
+			t.Errorf("PATCH startedBy %q = %d %v", by, code, out)
+		}
+	}
+	all, _ := jt.agent.jobs.jobs()
+	for _, j := range all {
+		if strings.HasPrefix(j.CreatedBy, originKeyPrefix) || strings.HasPrefix(j.StartedBy, originKeyPrefix) {
+			t.Errorf("stored an origin key from the local socket: %+v", j)
+		}
+	}
+	// A pane's own key still passes.
+	cur, _ := jt.agent.jobs.job(id)
+	if code, out := jt.do("socket", http.MethodPatch, "/api/mux/jobs/"+id, map[string]any{"startedBy": "w1:pane", "updated": cur.Updated.Format(time.RFC3339Nano)}); code != http.StatusOK {
+		t.Errorf("PATCH a pane's key = %d %v", code, out)
+	}
+}
+
 // The CLI there adds to the history of a job it owns only, naming itself;
 // a browser there never does.
 func TestJobEventFromOriginCLI(t *testing.T) {

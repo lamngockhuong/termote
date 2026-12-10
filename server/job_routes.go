@@ -668,12 +668,14 @@ func startedBy(r *http.Request, in jobInput) (string, bool) {
 // checkOriginKeys refuses, on the local socket, a createdBy or startedBy
 // that looks like the origin key of another Termote: a pane here never
 // holds one, so the jobs another Termote's orchestrator owns here stay apart
-// from every pane's.
+// from every pane's. Each is checked as it would be stored (clipJobText),
+// so a leading space or hidden character cannot hide the prefix.
 func checkOriginKeys(r *http.Request, in jobInput) error {
 	if !isLocalSocket(r.Context()) {
 		return nil
 	}
-	if strings.HasPrefix(in.CreatedBy, originKeyPrefix) || (in.StartedBy != nil && strings.HasPrefix(*in.StartedBy, originKeyPrefix)) {
+	isOrigin := func(by string) bool { return strings.HasPrefix(clipJobText(by, 128), originKeyPrefix) }
+	if isOrigin(in.CreatedBy) || (in.StartedBy != nil && isOrigin(*in.StartedBy)) {
 		return invalidJob("a pane's key never starts with " + originKeyPrefix)
 	}
 	return nil
