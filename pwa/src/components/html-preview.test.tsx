@@ -117,6 +117,13 @@ describe('html preview utils', () => {
     // The tab showing another file forgets it
     expect(htmlPreviewState('%1\u0000t1', '/r\u0000b.html').scripts).toBe(false)
     expect(htmlPreviewState('%1\u0000t1', '/r\u0000a.html').scripts).toBe(false)
+    // Back to the source: the tab forgets its preview
+    setHtmlPreviewState('%1\u0000t3', 'f', { preview: true, scripts: true })
+    setHtmlPreviewState('%1\u0000t3', 'f', { preview: false, scripts: true })
+    expect(htmlPreviewState('%1\u0000t3', 'f')).toEqual({
+      preview: false,
+      scripts: false,
+    })
     expect(localStorage.length).toBe(0)
     expect(sessionStorage.length).toBe(0)
   })
