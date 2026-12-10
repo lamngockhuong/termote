@@ -65,6 +65,7 @@ const SETTINGS: Settings = {
   terminalFont: '',
   uiAccent: 'auto',
   uiStyle: 'neutral',
+  markdownStyle: 'plain',
   driveTerminalSize: false,
   sidebarFilter: 'all',
   sidebarLayout: 'detailed',

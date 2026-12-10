@@ -36,6 +36,14 @@
       "description": "Accent color of buttons, the selected item and the terminal cursor; auto keeps the style's own"
     },
     {
+      "key": "markdownStyle",
+      "store": "settings",
+      "type": "enum",
+      "values": ["plain", "editorial", "tinted", "colorful"],
+      "default": "plain",
+      "description": "How Markdown reads in an agent's chat reply and a Files preview: plain, editorial (accent touches), tinted (soft colors) or colorful"
+    },
+    {
       "key": "language",
       "store": "settings",
       "type": "enum",

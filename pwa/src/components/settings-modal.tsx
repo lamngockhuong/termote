@@ -70,6 +70,7 @@ import {
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import type { Translate } from '../i18n/translate'
+import { MARKDOWN_STYLES, type MarkdownStyle } from '../markdown-style'
 import { UI_ACCENTS, UI_STYLES, type UiAccent, type UiStyle } from '../ui-style'
 import { STUCK_MINUTES_OPTIONS } from '../utils/agent-stuck'
 import { badgeSupported } from '../utils/app-badge'
@@ -905,6 +906,90 @@ function StylePreview({ style }: { style: UiStyle }) {
   )
 }
 
+const MARKDOWN_STYLE_LABEL: Record<MarkdownStyle, MessageKey> = {
+  plain: 'settings.markdownStyle.plain',
+  editorial: 'settings.markdownStyle.editorial',
+  tinted: 'settings.markdownStyle.tinted',
+  colorful: 'settings.markdownStyle.colorful',
+}
+
+// Each Markdown style drawn small: a heading, a line with inline code and a
+// quoted list item, in the colors the rules of index.css give them
+const TINT = (token: string, part: number, base: string) =>
+  `color-mix(in srgb, var(--color-md-${token}) ${part}%, var(--color-${base}))`
+const MARKDOWN_PREVIEW: Record<
+  MarkdownStyle,
+  {
+    heading: string
+    rule?: boolean
+    code: string
+    quote: string
+    marker: string
+  }
+> = {
+  plain: {
+    heading: 'var(--color-fg)',
+    code: 'color-mix(in srgb, var(--color-fg) 25%, transparent)',
+    quote: 'var(--color-border-strong)',
+    marker: 'var(--color-fg-subtle)',
+  },
+  editorial: {
+    heading: 'var(--color-fg)',
+    rule: true,
+    code: 'color-mix(in srgb, var(--color-accent) 45%, transparent)',
+    quote: 'var(--color-accent)',
+    marker: 'var(--color-accent)',
+  },
+  tinted: {
+    heading: TINT('heading', 45, 'fg'),
+    code: TINT('code', 45, 'fg'),
+    quote: TINT('subheading', 55, 'border'),
+    marker: TINT('heading', 45, 'fg'),
+  },
+  colorful: {
+    heading: 'var(--color-md-heading)',
+    code: 'var(--color-md-code)',
+    quote: 'var(--color-md-subheading)',
+    marker: 'var(--color-md-heading)',
+  },
+}
+
+function MarkdownStylePreview({ style }: { style: MarkdownStyle }) {
+  const p = MARKDOWN_PREVIEW[style]
+  const text = 'h-1 rounded-full bg-fg-subtle/50'
+  return (
+    <span
+      aria-hidden="true"
+      data-markdown-preview={style}
+      className="flex h-14 flex-col justify-center gap-1.5 rounded-[calc(var(--radius-control)-2px)] bg-bg px-2.5 ring-1 ring-border"
+    >
+      <span
+        className="h-1.5 w-1/2 rounded-full"
+        style={{ background: p.heading }}
+      />
+      {p.rule && <span className="-mt-0.5 h-px w-full bg-border" />}
+      <span className="flex items-center gap-1">
+        <span className={`${text} w-1/4`} />
+        <span
+          className="h-1.5 w-1/4 rounded-full"
+          style={{ background: p.code }}
+        />
+        <span className={`${text} w-1/5`} />
+      </span>
+      <span
+        className={`flex h-3 items-center gap-1 border-l-2 pl-1 ${style === 'editorial' ? 'bg-accent-soft' : ''}`}
+        style={{ borderColor: p.quote }}
+      >
+        <span
+          className="size-1 shrink-0 rounded-full"
+          style={{ background: p.marker }}
+        />
+        <span className={`${text} w-1/2`} />
+      </span>
+    </span>
+  )
+}
+
 const PLAN_LIMITS_MODE_LABEL: Record<PlanLimitsMode, MessageKey> = {
   off: 'settings.planLimits.off',
   used: 'settings.planLimits.used',
@@ -1363,6 +1448,31 @@ export function SettingsModal({
             </p>
           </SettingsRow>
           <ThemeRow />
+          <SettingsRow
+            title="settings.markdownStyle"
+            keywords="settings.keywords.markdownStyle"
+            desc={t('settings.markdownStyleDesc')}
+            layout="stack"
+          >
+            <SegmentedControl
+              label={t('settings.markdownStyle')}
+              variant="cards"
+              options={MARKDOWN_STYLES.map((m) => ({
+                value: m,
+                label: t(MARKDOWN_STYLE_LABEL[m]),
+                content: (
+                  <>
+                    <MarkdownStylePreview style={m} />
+                    <span className="truncate">
+                      {t(MARKDOWN_STYLE_LABEL[m])}
+                    </span>
+                  </>
+                ),
+              }))}
+              value={settings.markdownStyle}
+              onChange={(v) => onUpdateSetting('markdownStyle', v)}
+            />
+          </SettingsRow>
           <SettingsRow
             title="settings.language"
             keywords="settings.keywords.language"

@@ -55,6 +55,11 @@
   --color-info: var(--tm-info);
   --color-diff-add: var(--tm-diff-add);
   --color-diff-del: var(--tm-diff-del);
+  --color-md-heading: var(--tm-md-heading);
+  --color-md-subheading: var(--tm-md-subheading);
+  --color-md-strong: var(--tm-md-strong);
+  --color-md-emphasis: var(--tm-md-emphasis);
+  --color-md-code: var(--tm-md-code);
   --color-avatar-1: var(--tm-avatar-1);
   --color-avatar-2: var(--tm-avatar-2);
   --color-avatar-3: var(--tm-avatar-3);
@@ -122,6 +127,12 @@
   /* Backgrounds of added and deleted diff lines, under --tm-fg */
   --tm-diff-add: #dcfce7;
   --tm-diff-del: #fee2e2;
+  /* Rendered Markdown of the tinted and colorful styles (markdown-style.ts) */
+  --tm-md-heading: #4338ca;
+  --tm-md-subheading: #0f766e;
+  --tm-md-strong: #a3460a;
+  --tm-md-emphasis: #7e22ce;
+  --tm-md-code: #be185d;
   --tm-radius-control: 7px;
   --tm-radius-panel: 10px;
   --tm-radius-sheet: 14px;
@@ -159,6 +170,11 @@
   --tm-info: #60a5fa;
   --tm-diff-add: #163020;
   --tm-diff-del: #3b1a1a;
+  --tm-md-heading: #a5b4fc;
+  --tm-md-subheading: #4fd1c0;
+  --tm-md-strong: #eec55a;
+  --tm-md-emphasis: #d8b4fe;
+  --tm-md-code: #f9a8d4;
   --tm-avatar-1: #991b1b;
   --tm-avatar-2: #9a3412;
   --tm-avatar-3: #854d0e;
@@ -192,6 +208,12 @@
   --tm-info: #0b5cb8;
   --tm-diff-add: #dcf2e3;
   --tm-diff-del: #fbe1e1;
+  /* Rendered Markdown of the tinted and colorful styles (markdown-style.ts) */
+  --tm-md-heading: #0b6b39;
+  --tm-md-subheading: #0e6f8a;
+  --tm-md-strong: #8f5a06;
+  --tm-md-emphasis: #86198f;
+  --tm-md-code: #b0400c;
   --tm-radius-control: 4px;
   --tm-radius-panel: 6px;
   --tm-radius-sheet: 8px;
@@ -230,6 +252,11 @@
   --tm-info: #74b9ff;
   --tm-diff-add: #10291b;
   --tm-diff-del: #341515;
+  --tm-md-heading: #3ddc84;
+  --tm-md-subheading: #5fd0e0;
+  --tm-md-strong: #e5c84a;
+  --tm-md-emphasis: #f0abfc;
+  --tm-md-code: #fdba74;
   --tm-avatar-1: #8c2a26;
   --tm-avatar-2: #8f3d0f;
   --tm-avatar-3: #6f4e00;
@@ -263,6 +290,12 @@
   --tm-info: #00699a;
   --tm-diff-add: #d8f5df;
   --tm-diff-del: #fde0de;
+  /* Rendered Markdown of the tinted and colorful styles (markdown-style.ts) */
+  --tm-md-heading: #0058b8;
+  --tm-md-subheading: #5b3fc4;
+  --tm-md-strong: #a34100;
+  --tm-md-emphasis: #a3307a;
+  --tm-md-code: #00698f;
   --tm-radius-control: 12px;
   --tm-radius-panel: 16px;
   --tm-radius-sheet: 22px;
@@ -301,6 +334,11 @@
   --tm-info: #64d2ff;
   --tm-diff-add: #0e2a16;
   --tm-diff-del: #3a1512;
+  --tm-md-heading: #64aaff;
+  --tm-md-subheading: #bf9dff;
+  --tm-md-strong: #ffb340;
+  --tm-md-emphasis: #ff8ac4;
+  --tm-md-code: #64d2ff;
   --tm-avatar-1: #a30016;
   --tm-avatar-2: #933a00;
   --tm-avatar-3: #755700;
@@ -769,6 +807,102 @@ body {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Markdown styles (Settings → Appearance → Markdown, data-markdown-style on
+   <html>, markdown-style.ts). Only a .md-styled body takes them: an agent's
+   reply in Chat and a Markdown or Word preview in Files; a user's message and
+   a code block keep their look. Plain sets no attribute rule: the body's own
+   classes stay as they are. Outside any layer, so these win over those
+   classes. A file chip and a link keep their own color: inline code inside a
+   button or a link, and bold or italic inside a heading or a link, are left
+   alone. */
+[data-markdown-style="editorial"] .md-styled :is(h1, h2, h3) {
+  letter-spacing: -0.01em;
+}
+[data-markdown-style="editorial"] .md-styled :is(h1, h2) {
+  padding-bottom: 0.25em;
+  border-bottom: 1px solid var(--color-border);
+}
+[data-markdown-style="editorial"] .md-styled ul > li::marker {
+  color: var(--color-accent);
+}
+[data-markdown-style="editorial"] .md-styled blockquote {
+  border-left-color: var(--color-accent);
+  background: var(--color-accent-soft);
+  color: var(--color-fg);
+  padding: 0.4em 0.75em;
+  border-radius: 0 var(--radius-control) var(--radius-control) 0;
+}
+[data-markdown-style="editorial"] .md-styled :not(pre, a, button) > code {
+  background: var(--color-accent-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-accent) 28%, transparent);
+  color: var(--color-fg);
+}
+[data-markdown-style="editorial"] .md-styled th {
+  background: var(--color-accent-soft);
+}
+
+/* Tinted: each color 45% toward the text, so it reads as a shade of it */
+[data-markdown-style="tinted"] .md-styled {
+  --md-heading: color-mix(in srgb, var(--color-md-heading) 45%, var(--color-fg));
+  --md-subheading: color-mix(in srgb, var(--color-md-subheading) 45%, var(--color-fg));
+  --md-code: color-mix(in srgb, var(--color-md-code) 45%, var(--color-fg));
+}
+[data-markdown-style="tinted"] .md-styled :is(h1, h2) {
+  color: var(--md-heading);
+}
+[data-markdown-style="tinted"] .md-styled :is(h3, h4) {
+  color: var(--md-subheading);
+}
+[data-markdown-style="tinted"] .md-styled :is(ul, ol) > li::marker {
+  color: var(--md-heading);
+}
+[data-markdown-style="tinted"] .md-styled blockquote {
+  border-left-color: color-mix(in srgb, var(--color-md-subheading) 55%, var(--color-border));
+  background: color-mix(in srgb, var(--color-md-subheading) 6%, transparent);
+  padding: 0.4em 0.75em;
+  border-radius: 0 var(--radius-control) var(--radius-control) 0;
+}
+[data-markdown-style="tinted"] .md-styled :not(pre, a, button) > code {
+  background: color-mix(in srgb, var(--color-md-code) 8%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-md-code) 22%, transparent);
+  color: var(--md-code);
+}
+[data-markdown-style="tinted"] .md-styled th {
+  color: var(--md-subheading);
+}
+
+/* Colorful: the style's Markdown colors themselves */
+[data-markdown-style="colorful"] .md-styled :is(h1, h2) {
+  color: var(--color-md-heading);
+}
+[data-markdown-style="colorful"] .md-styled :is(h3, h4) {
+  color: var(--color-md-subheading);
+}
+[data-markdown-style="colorful"] .md-styled :is(h5, h6) {
+  color: var(--color-md-emphasis);
+}
+[data-markdown-style="colorful"] .md-styled :is(strong, b) {
+  color: var(--color-md-strong);
+}
+[data-markdown-style="colorful"] .md-styled :is(em, i) {
+  color: var(--color-md-emphasis);
+}
+[data-markdown-style="colorful"] .md-styled :not(pre, a, button) > code {
+  color: var(--color-md-code);
+}
+[data-markdown-style="colorful"] .md-styled :is(ul, ol) > li::marker {
+  color: var(--color-md-heading);
+}
+[data-markdown-style="colorful"] .md-styled blockquote {
+  border-left-color: var(--color-md-subheading);
+}
+[data-markdown-style="colorful"] .md-styled th {
+  color: var(--color-md-subheading);
+}
+:is([data-markdown-style="tinted"], [data-markdown-style="colorful"]) .md-styled :is(h1, h2, h3, h4, h5, h6, a, button) :is(strong, b, em, i) {
+  color: inherit;
 }
 
 /* The tables of a Markdown preview (components/markdown-table.tsx). A body

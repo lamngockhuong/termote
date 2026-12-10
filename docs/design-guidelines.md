@@ -50,6 +50,22 @@ by every style.
   mode: 4.5:1 for buttons, accent text, selected terminal text and `--tm-accent-text` on the tint.
   The same test fails a component class that pairs `bg-accent-soft` with `text-accent`.
 
+### Markdown style
+
+Settings → Appearance → Markdown (setting `markdownStyle`, `pwa/src/markdown-style.ts`) picks how
+rendered Markdown reads: `plain` (default), `editorial`, `tinted` or `colorful`.
+
+- `data-markdown-style` on `<html>` selects the rules in `index.css`; only a body with the
+  `md-styled` class takes them: an agent's reply in Chat (`MarkdownText`) and the Files previews
+  (`PROSE`). `plain` has no rules, so the body's own classes stay.
+- The rules sit outside any layer so they win over the body's Tailwind classes. Inline code inside a
+  link or a file chip (`:not(pre, a, button) > code`) and bold or italic inside a heading or a link
+  keep their color.
+- `editorial` uses only the accent tokens. `tinted` and `colorful` use the `--tm-md-*` tokens
+  (`heading`, `subheading`, `strong`, `emphasis`, `code`) that every style sets in light and dark;
+  `tinted` mixes each one 45% toward `--tm-fg`. `theme-tokens.test.ts` checks 4.5:1 for both the
+  color and the mix on `bg`, `surface` and `surface-raised`.
+
 ### Token groups
 
 | Group    | Tokens                                                               |
@@ -59,6 +75,7 @@ by every style.
 | Lines    | `border`, `border-strong`                                            |
 | Accent   | `accent`, `accent-fg`, `accent-text`, `accent-soft`                  |
 | Status   | `success`, `warning`, `danger`, `info`                               |
+| Markdown | `md-heading`, `md-subheading`, `md-strong`, `md-emphasis`, `md-code` |
 | Shape    | `radius-control`, `radius-panel`, `radius-sheet` (differ per style)  |
 | Type     | `font-ui`, `font-label` (Terminal labels are monospace)              |
 | Motion   | `ease-standard`, `ease-emphasized`, `duration-fast`, `duration-base` |

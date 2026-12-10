@@ -129,6 +129,24 @@ describe('SegmentedControl', () => {
     expect(radio('Teal')).toHaveClass('pointer-coarse:size-touch')
   })
 
+  it('draws cards in a grid, the selected one outlined', () => {
+    render(
+      <SegmentedControl
+        label="Look"
+        variant="cards"
+        options={[
+          { value: 'plain', content: <span>Plain</span>, label: 'Plain' },
+          { value: 'tinted', content: <span>Tinted</span>, label: 'Tinted' },
+        ]}
+        value="tinted"
+        onChange={vi.fn()}
+      />,
+    )
+    expect(screen.getByRole('radiogroup')).toHaveClass('grid')
+    expect(radio('Tinted')).toHaveClass('flex-col', 'border-fg')
+    expect(radio('Plain')).toHaveClass('border-border')
+  })
+
   it('draws chips as pills, the selected one filled', () => {
     render(
       <SegmentedControl

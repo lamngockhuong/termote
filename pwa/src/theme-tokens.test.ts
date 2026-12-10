@@ -150,6 +150,54 @@ describe('diff colours', () => {
   })
 })
 
+// The --tm-md-* colors of the tinted and colorful Markdown styles
+// (markdown-style.ts): the color itself (colorful) and 45% of it toward
+// --tm-fg (tinted, color-mix in srgb) read on every ground a reply or a
+// preview sits on.
+function mix(a: string, b: string, part: number) {
+  const channel = (i: number) =>
+    Math.round(
+      Number.parseInt(a.slice(i, i + 2), 16) * part +
+        Number.parseInt(b.slice(i, i + 2), 16) * (1 - part),
+    )
+      .toString(16)
+      .padStart(2, '0')
+  return `#${[1, 3, 5].map(channel).join('')}`
+}
+
+describe('markdown colours', () => {
+  const modes = styles.flatMap((s) => [
+    { name: `${s.id} light`, t: s.light },
+    { name: `${s.id} dark`, t: s.dark },
+  ])
+  const tokens = ['heading', 'subheading', 'strong', 'emphasis', 'code']
+  it.each(modes)(
+    '$name: every Markdown color reads, plain and tinted',
+    ({ t }) => {
+      const fg = t.get('--tm-fg')!
+      for (const name of tokens) {
+        const color = t.get(`--tm-md-${name}`)
+        expect(color, name).toMatch(/^#[0-9a-f]{6}$/)
+        for (const ground of [
+          '--tm-bg',
+          '--tm-surface',
+          '--tm-surface-raised',
+        ]) {
+          const bg = t.get(ground)!
+          expect(
+            contrast(color!, bg),
+            `--tm-md-${name} on ${ground}`,
+          ).toBeGreaterThanOrEqual(4.5)
+          expect(
+            contrast(mix(color!, fg, 0.45), bg),
+            `tinted --tm-md-${name} on ${ground}`,
+          ).toBeGreaterThanOrEqual(4.5)
+        }
+      }
+    },
+  )
+})
+
 // APCA 0.0.98G-4g lightness contrast (Lc) of light text on a dark background,
 // as a magnitude (APCA reports it negative)
 function apcaDarkLc(text: string, bg: string) {

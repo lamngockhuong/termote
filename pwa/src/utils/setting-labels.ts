@@ -10,6 +10,7 @@ export const SETTING_LABEL: Record<string, MessageKey> = {
   theme: 'shell.menu.theme',
   uiStyle: 'settings.style',
   uiAccent: 'settings.accent',
+  markdownStyle: 'settings.markdownStyle',
   language: 'settings.language',
   terminalFontSize: 'settings.key.terminalFontSize',
   terminalFont: 'settings.font',
@@ -133,6 +134,12 @@ export const VALUE_LABEL: Record<string, Record<string, MessageKey>> = {
     orange: 'settings.accent.orange',
     pink: 'settings.accent.pink',
     violet: 'settings.accent.violet',
+  },
+  markdownStyle: {
+    plain: 'settings.markdownStyle.plain',
+    editorial: 'settings.markdownStyle.editorial',
+    tinted: 'settings.markdownStyle.tinted',
+    colorful: 'settings.markdownStyle.colorful',
   },
   language: {
     auto: 'settings.languageAuto',

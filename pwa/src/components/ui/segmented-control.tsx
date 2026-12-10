@@ -17,8 +17,9 @@ interface Props<T extends string> {
   // chips: separate pills with words, the selected one filled (a filter
   // with room for its words); swatches: round buttons holding only a color
   // dot, the selected one ringed (every option needs `label`, its only name);
-  // segments by default
-  variant?: 'segments' | 'chips' | 'swatches'
+  // cards: a grid of framed tiles, a picture above the words, the selected
+  // one outlined; segments by default
+  variant?: 'segments' | 'chips' | 'swatches' | 'cards'
 }
 
 // A radio group drawn as a segmented button row. One tab stop for the group
@@ -33,6 +34,7 @@ export function SegmentedControl<T extends string>({
 }: Props<T>) {
   const chips = variant === 'chips'
   const swatches = variant === 'swatches'
+  const cards = variant === 'cards'
   const groupRef = useRef<HTMLDivElement>(null)
   const current = options.findIndex((o) => o.value === value)
 
@@ -63,9 +65,11 @@ export function SegmentedControl<T extends string>({
       aria-label={label}
       onKeyDown={onKeyDown}
       className={
-        chips || swatches
-          ? `flex flex-wrap gap-2 ${className}`
-          : `inline-flex gap-0.5 border border-border bg-bg p-0.5 rounded-control ui-native:border-0 ui-native:bg-[rgb(118_118_128/0.12)] dark:ui-native:bg-bg ${className}`
+        cards
+          ? `grid grid-cols-2 gap-2 sm:grid-cols-4 ${className}`
+          : chips || swatches
+            ? `flex flex-wrap gap-2 ${className}`
+            : `inline-flex gap-0.5 border border-border bg-bg p-0.5 rounded-control ui-native:border-0 ui-native:bg-[rgb(118_118_128/0.12)] dark:ui-native:bg-bg ${className}`
       }
     >
       {options.map((o, i) => {
@@ -83,25 +87,31 @@ export function SegmentedControl<T extends string>({
             tabIndex={selected || (current === -1 && i === 0) ? 0 : -1}
             onClick={() => onChange(o.value)}
             className={
-              // A swatch's dot is size-7: size-9 leaves a 2px gap inside the
-              // 2px ring, so the ring never reads as an outline of the dot
-              swatches
-                ? `flex size-9 items-center justify-center rounded-full border-2 pointer-coarse:size-touch ${FOCUS_RING} ${
+              cards
+                ? `flex min-w-0 flex-col gap-1.5 rounded-control border p-1.5 text-left text-[12px] ${FOCUS_RING} ${
                     selected
-                      ? 'border-fg'
-                      : 'border-transparent hover:border-border-strong'
+                      ? 'border-fg bg-surface-raised text-fg'
+                      : 'border-border text-fg-muted hover:border-border-strong hover:text-fg'
                   }`
-                : chips
-                  ? `flex h-8 items-center gap-1.5 rounded-full border px-3 text-[12px] font-medium pointer-coarse:h-10 ${FOCUS_RING} ${
+                : // A swatch's dot is size-7: size-9 leaves a 2px gap inside the
+                  // 2px ring, so the ring never reads as an outline of the dot
+                  swatches
+                  ? `flex size-9 items-center justify-center rounded-full border-2 pointer-coarse:size-touch ${FOCUS_RING} ${
                       selected
-                        ? 'border-fg bg-fg text-bg'
-                        : 'border-border bg-surface text-fg hover:border-border-strong'
+                        ? 'border-fg'
+                        : 'border-transparent hover:border-border-strong'
                     }`
-                  : `flex h-8 min-w-9 items-center justify-center px-2 text-[13px] rounded-[calc(var(--radius-control)-2px)] pointer-coarse:h-touch ui-terminal:font-label ${FOCUS_RING} ${
-                      selected
-                        ? 'bg-surface-raised text-fg shadow-sm ui-terminal:bg-accent-soft ui-terminal:text-accent-text ui-terminal:shadow-none'
-                        : 'text-fg-muted hover:text-fg'
-                    }`
+                  : chips
+                    ? `flex h-8 items-center gap-1.5 rounded-full border px-3 text-[12px] font-medium pointer-coarse:h-10 ${FOCUS_RING} ${
+                        selected
+                          ? 'border-fg bg-fg text-bg'
+                          : 'border-border bg-surface text-fg hover:border-border-strong'
+                      }`
+                    : `flex h-8 min-w-9 items-center justify-center px-2 text-[13px] rounded-[calc(var(--radius-control)-2px)] pointer-coarse:h-touch ui-terminal:font-label ${FOCUS_RING} ${
+                        selected
+                          ? 'bg-surface-raised text-fg shadow-sm ui-terminal:bg-accent-soft ui-terminal:text-accent-text ui-terminal:shadow-none'
+                          : 'text-fg-muted hover:text-fg'
+                      }`
             }
           >
             {o.content}
