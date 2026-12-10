@@ -185,11 +185,11 @@ func TestGitViewLeavesLastSlot(t *testing.T) {
 	}
 }
 
-// Every diff takes a read slot until its answer is written, as a content read
-// does: many clients that never read their answers cannot pile them up in
-// memory. A view-only client never takes the last; each diff gives its slot
-// back.
-func TestFilesDiffsViewLeaveLastReadSlot(t *testing.T) {
+// Every diff, blame, git status and commit or branch file list takes a read
+// slot until its answer is written, as a content read does: many clients that
+// never read their answers cannot pile them up in memory. A view-only client
+// never takes the last; each read gives its slot back.
+func TestFilesGitReadsViewLeaveLastReadSlot(t *testing.T) {
 	requireGit(t)
 	repo := newTestRepo(t)
 	gitT(t, repo, "branch", "trunk")
@@ -204,6 +204,10 @@ func TestFilesDiffsViewLeaveLastReadSlot(t *testing.T) {
 		"diff":        "diff?path=a.txt",
 		"branch diff": "branch/diff?base=trunk&path=a.txt",
 		"commit diff": "commit/diff?path=a.txt&commit=" + head,
+		"blame":       "blame?path=a.txt&hash=" + hashHex([]byte("one\ntwo\nthree\n")),
+		"changes":     "changes",
+		"branch":      "branch?base=trunk",
+		"commit":      "commit",
 	}
 	get := func(view bool, p string) *httptest.ResponseRecorder {
 		req := apiRequest("GET", "/api/mux/panes/0/files/"+p, "")

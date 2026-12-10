@@ -778,7 +778,7 @@ func (f *filesAPI) handleContent(w http.ResponseWriter, r *http.Request) {
 }
 
 // holdReadSlot takes one of readSlots for an answer built whole in memory
-// (a diff), held until it is written: release, when ok, gives it back. The
+// (a diff, blame, git status or a commit or branch file list), held until it is written: release, when ok, gives it back. The
 // write deadline bounds how long a client that stopped reading holds it. A
 // view-only client never takes the last free one (takeSlot).
 func (f *filesAPI) holdReadSlot(ctx context.Context, w http.ResponseWriter) (release func(), ok bool) {

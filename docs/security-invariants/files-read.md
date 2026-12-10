@@ -155,12 +155,14 @@ Part of the [security invariants](README.md): Files/Changes, Places, previews, t
   bytes each, so a 1 MiB file of control bytes answers about 6 MiB): many clients that never read
   their answers hold at most 16 of them in memory, each for 2 minutes at most
   (`TestFilesContentReadViewLeavesLastSlot`); a sensitive name not revealed takes none.
-  The three diff routes (`files/diff`, `files/branch/diff`, `files/commit/diff`) take one of the same
-  `readSlots` before git runs, held through git's wait and run until the answer is written, under
-  the same 2-minute write deadline set when it is taken (`holdReadSlot`; 429 `busy`, a view-only
-  client never the last free one): a diff answers up to 1 MiB (git's output, or an untracked file's
-  text), more once escaped, and the git semaphore is given back when git exits, before the answer is
-  written (`TestFilesDiffsViewLeaveLastReadSlot`).
+  The git reads whose answer is built whole in memory take one of the same `readSlots` before git
+  runs, held through git's wait and run until the answer is written, under the same 2-minute write
+  deadline set when it is taken (`holdReadSlot`; 429 `busy`, a view-only client never the last free
+  one): the three diffs (`files/diff`, `files/branch/diff`, `files/commit/diff`; up to 1 MiB of git's
+  output or an untracked file's text), blame (`files/blame`, up to 8 MiB of git output), Changes
+  (`files/changes`, up to 8 MiB of status output) and the file lists of the last commit
+  (`files/commit`) and of the branch (`files/branch`), each more once escaped. The git semaphore is
+  given back when git exits, before the answer is written (`TestFilesGitReadsViewLeaveLastReadSlot`).
   The answer is gzipped when `Accept-Encoding` takes gzip (`jsonOKGzip`, `Vary: Accept-Encoding`):
   it holds a file's text and hash but no session token; a browser request from another site carries
   no session (`SameSite=Strict` cookies) or is refused by `Sec-Fetch-Site`/`Origin`, and the PWA

@@ -168,6 +168,12 @@ func (f *filesAPI) handleBranch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer cancel()
+	release, ok := f.holdReadSlot(req.ctx, w)
+	if !ok {
+		f.error(w, "git branch", errReadBusy)
+		return
+	}
+	defer release()
 	res := branchResponse{Root: req.root.Root, IsRepo: req.root.IsRepo, Files: []commitFile{}}
 	if req.root.IsRepo {
 		br, err := f.branchRange(req.ctx, req.root, r.URL.Query().Get("base"))

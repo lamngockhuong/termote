@@ -307,6 +307,12 @@ func (f *filesAPI) handleChanges(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer cancel()
+	release, ok := f.holdReadSlot(req.ctx, w)
+	if !ok {
+		f.error(w, "git status", errReadBusy)
+		return
+	}
+	defer release()
 	res := changesResponse{Root: req.root.Root, IsRepo: req.root.IsRepo, Entries: []changeEntry{}}
 	if req.root.IsRepo {
 		st, err := f.status(req.ctx, req.root)
