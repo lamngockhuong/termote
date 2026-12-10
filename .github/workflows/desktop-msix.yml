@@ -1,0 +1,115 @@
+name: Desktop Microsoft Store bundle
+
+# Builds the desktop app's unsigned Microsoft Store bundle
+# (termote-desktop-<v>-windows.msixbundle, amd64 + arm64) from a published
+# stable release's own Windows zips, after checking them against the release's
+# signed checksums.txt, so the Store gets exactly the exe the direct downloads
+# carry (scripts/package-desktop-msix.ps1 checks it byte for byte). Called by
+# release.yml once a stable release is published; started by hand to rebuild
+# a published version's bundle (after a variable fix, an expired artifact or a
+# refused certification): never re-run a published release for it. The
+# bundle is a workflow artifact only, never a release asset nor in
+# checksums.txt; the maintainer uploads it in Partner Center by hand.
+# It holds no secret and names no environment. The package identity comes
+# from the Partner Center reservation through repository variables, reaching
+# the script through env only.
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: "The published stable release, X.Y.Z"
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "The published stable release to rebuild the bundle of, X.Y.Z"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify the release's Windows zips
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download and verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::version '$VERSION' is not X.Y.Z"; exit 1; }
+          state=$(gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease \
+            -q '"\(.isDraft) \(.isPrerelease)"') || { echo "::error::no release v$VERSION"; exit 1; }
+          [ "$state" = "false false" ] || { echo "::error::v$VERSION is a draft or a pre-release ($state)"; exit 1; }
+          dir="$RUNNER_TEMP/release"
+          gh release download "v$VERSION" --repo "$GITHUB_REPOSITORY" -D "$dir" \
+            -p checksums.txt -p checksums.txt.sig \
+            -p "termote-desktop-$VERSION-windows-amd64.zip" -p "termote-desktop-$VERSION-windows-arm64.zip"
+          sed -n "/^RELEASE_KEY='/,/^-----END PUBLIC KEY-----'/p" scripts/install.sh | sed "s/^RELEASE_KEY='//; s/'\$//" >"$RUNNER_TEMP/release-pub.pem"
+          openssl pkeyutl -verify -pubin -inkey "$RUNNER_TEMP/release-pub.pem" -rawin \
+            -in "$dir/checksums.txt" -sigfile "$dir/checksums.txt.sig" ||
+            { echo "::error::checksums.txt does not verify with the key install.sh pins"; exit 1; }
+          for arch in amd64 arm64; do
+            f="termote-desktop-$VERSION-windows-$arch.zip"
+            want=$(awk -v f="$f" '$2 == f || $2 == "*" f { print $1; exit }' "$dir/checksums.txt")
+            [[ "$want" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::checksums.txt lists no $f"; exit 1; }
+            got=$(sha256sum "$dir/$f" | cut -d' ' -f1)
+            [ "$got" = "$want" ] || { echo "::error::$f does not match checksums.txt"; exit 1; }
+          done
+          mkdir -p "$RUNNER_TEMP/zips"
+          mv "$dir"/termote-desktop-*-windows-*.zip "$RUNNER_TEMP/zips/"
+
+      - name: Upload the verified zips
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: termote-desktop-${{ inputs.version }}-windows-verified
+          path: ${{ runner.temp }}/zips/*
+          if-no-files-found: error
+          retention-days: 1
+
+  pack:
+    name: Pack the bundle
+    runs-on: windows-2025
+    needs: verify
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download the verified zips
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: termote-desktop-${{ inputs.version }}-windows-verified
+          path: zips
+
+      - name: Pack
+        shell: pwsh
+        env:
+          VERSION: ${{ inputs.version }}
+          IDENTITY_NAME: ${{ vars.MSSTORE_IDENTITY_NAME }}
+          PUBLISHER: ${{ vars.MSSTORE_PUBLISHER }}
+          PUBLISHER_DISPLAY_NAME: ${{ vars.MSSTORE_PUBLISHER_DISPLAY_NAME }}
+        run: |
+          foreach ($n in 'IDENTITY_NAME', 'PUBLISHER', 'PUBLISHER_DISPLAY_NAME') {
+            if (-not [Environment]::GetEnvironmentVariable($n)) { Write-Output "::error::the repository variable MSSTORE_$n is empty"; exit 1 }
+          }
+          ./scripts/package-desktop-msix.ps1 -Version $env:VERSION `
+            -Zips "zips/termote-desktop-$env:VERSION-windows-amd64.zip", "zips/termote-desktop-$env:VERSION-windows-arm64.zip" `
+            -IdentityName $env:IDENTITY_NAME -Publisher $env:PUBLISHER -PublisherDisplayName $env:PUBLISHER_DISPLAY_NAME -Out out
+
+      - name: Upload the bundle
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: termote-desktop-${{ inputs.version }}-windows-msix
+          path: out/*
+          if-no-files-found: error
+          retention-days: 90

@@ -707,3 +707,24 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   `-tags production` by `make test-desktop` and CI's `desktop-test`) checks the linked Wails drops DevTools
   under the tag, `TestDevBuildHasDevTools` that a development build keeps them; `make build-desktop` and
   `go test` keep DevTools for development
+- **Desktop Microsoft Store channel** (`scripts/package-desktop-msix.ps1`, `desktop/build/windows/msix/`,
+  `.github/workflows/desktop-msix.yml`, the `desktop-msix` jobs of `release.yml` and `ci.yml`): the Store's
+  bundle holds the published release's own exes and nothing built for it. `desktop-msix.yml` takes only a
+  published stable release (no draft, no pre-release), checks `checksums.txt.sig` with the key `install.sh`
+  pins and each Windows zip's sha256 against that listing, and runs with `contents: read`, no `secrets:` and
+  no environment; its pack job runs only the Windows SDK's `makeappx` and the script, never a Go build or a
+  dependency of the project. The script extracts exactly `termote-desktop-<v>-windows-<arch>/termote-desktop.exe`
+  and `LICENSE` from each zip, refuses an exe without the `termote-desktop-version=<v>` stamp or of another
+  machine type, and checks its own bundle before writing anything: both arch packages, each manifest's
+  identity and version, each exe equal byte for byte to its zip's. The identity (`MSSTORE_IDENTITY_NAME`,
+  `MSSTORE_PUBLISHER`, `MSSTORE_PUBLISHER_DISPLAY_NAME`, repository variables) reaches the script through
+  `env:` only, never pasted into `run:`; an empty one fails the job, and the script takes only allowlisted
+  values (`^[A-Za-z0-9.-]{3,50}$`, `^CN=[A-Za-z0-9 .,=-]+$`, plain words), so none can break out of the
+  manifest's XML. The placeholder publisher `CN=Termote Dev` and a pre-release version are refused without
+  `-AllowPrerelease`, which only CI's pull request job passes. The bundle is a workflow artifact, never a
+  release asset nor in `checksums.txt`, and is uploaded unsigned (the Store signs it). Only the maintainer
+  submits in Partner Center, with phishing-resistant MFA; the uploaded file's sha256 must equal the
+  artifact's `.sha256`, and the exe a Store install runs must equal the signed zip's. The manifest asks only
+  `runFullTrust` and admits Windows 11 only (`MinVersion` 10.0.22000.0, the builds where a packaged app's
+  child processes, the CLI included, were measured to write the real profile). The packaged app itself:
+  Desktop self-update

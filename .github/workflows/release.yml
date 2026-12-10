@@ -653,6 +653,35 @@ jobs:
       sha: ${{ needs.prepare.outputs.sha }}
 
   # ─────────────────────────────────────────────────────────────
+  # Microsoft Store bundle (stable releases), once the release is public
+  # ─────────────────────────────────────────────────────────────
+
+  # Built by its own workflow from the published release's signed zips, with
+  # no secret; a workflow artifact the maintainer uploads to Partner Center.
+  # Nothing waits on it: a failure only shows here and in desktop-msix-failed,
+  # and desktop-msix.yml rebuilds it by hand. Only when every desktop package
+  # shipped.
+  desktop-msix:
+    name: Desktop Microsoft Store bundle
+    needs: [prepare, desktop, publish]
+    if: needs.prepare.outputs.dry_run != 'true' && !contains(needs.prepare.outputs.version, '-') && needs.desktop.outputs.complete == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/desktop-msix.yml
+    with:
+      version: ${{ needs.prepare.outputs.version }}
+
+  desktop-msix-failed:
+    name: Report the Store bundle's failure
+    runs-on: ubuntu-latest
+    needs: [prepare, desktop-msix]
+    if: always() && needs.desktop-msix.result == 'failure'
+    steps:
+      - env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: echo "::warning::the Microsoft Store bundle of v$VERSION was not built; the release is published. Rebuild it with the desktop-msix workflow (Run workflow, version $VERSION)."
+
+  # ─────────────────────────────────────────────────────────────
   # Homebrew tap (stable releases), once the release is public
   # ─────────────────────────────────────────────────────────────
 
