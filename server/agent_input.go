@@ -556,10 +556,11 @@ func (a *agentAPI) handleMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	cli := cliRequest(r)
-	// What reaches the input box first is parts[0]: a "!" there makes the
-	// agent run the rest as a shell command, past every permission dialog
-	// and grant. The CLI (an orchestrator agent, maybe steered by what it
-	// read) never sends one; the PWA's user still can.
+	// A "!" at the start of the message's first text, whatever images come
+	// before it, can make the agent run the rest as a shell command, past
+	// every permission dialog and grant. The CLI (an orchestrator agent,
+	// maybe steered by what it read) never sends one; the PWA's user still
+	// can.
 	if cli && shellEscape(parts) {
 		a.writeFailure(w, errShellFromCLI)
 		return
@@ -640,7 +641,8 @@ func (a *agentAPI) handleMessage(w http.ResponseWriter, r *http.Request) {
 // messageParts splits a message's text at the offsets its n images go to:
 // parts[i] goes before image i, the last part after the last image. Without
 // offsets every image goes first, as for text that starts with "!": after an
-// image token it is text, never a shell escape. A "/" command keeps its
+// image token it is meant as text, not a shell escape (the CLI never sends
+// such text at all, shellEscape). A "/" command keeps its
 // images where they are, in its arguments, as the agent takes them. Each
 // part is cleaned (cleanText). ok is false for offsets that are not one per
 // image, in order, on a character boundary of text.
@@ -1305,11 +1307,17 @@ func cliAuditBy(r *http.Request) string {
 	return auditBy(auth)
 }
 
-// shellEscape: the first text of parts (what the agent's input box gets
-// first) starts with "!", after any blank: Claude Code, Codex and OpenCode
-// each run such a line as a shell command.
+// shellEscape: the first text of parts that is not blank starts with "!",
+// after any blank: Claude Code, Codex and OpenCode each run such a line as a
+// shell command. Images that come before it do not count: an agent may drop
+// their placeholders from the line before it looks for the "!".
 func shellEscape(parts []string) bool {
-	return len(parts) > 0 && strings.HasPrefix(strings.TrimLeftFunc(parts[0], unicode.IsSpace), "!")
+	for _, p := range parts {
+		if t := strings.TrimLeftFunc(p, unicode.IsSpace); t != "" {
+			return strings.HasPrefix(t, "!")
+		}
+	}
+	return false
 }
 
 // viewPrompt is the card a view-only client gets for a screen's dialog.

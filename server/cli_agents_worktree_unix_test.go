@@ -294,6 +294,14 @@ func TestAgentsStartWorktreeRefusals(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "at its start on Windows") {
 		t.Errorf("prompt on Windows: %v", err)
 	}
+	// A prompt the agent would run as a shell command: refused before the
+	// worktree or a tab is made for it, as the server would refuse it.
+	for _, args := range [][]string{{"--worktree", "feat", " !touch x"}, {"!touch x"}} {
+		err := tc.dispatch("agents", append([]string{"start", "--workspace", "w", "--kind", "claude"}, args...))
+		if err == nil || !strings.Contains(err.Error(), `never starts with "!"`) {
+			t.Errorf("! prompt %q: %v", args, err)
+		}
+	}
 	for branch, want := range map[string]string{"old": "already exists; pick a new name", "main": "is the main worktree's",
 		// git keeps a branch's name from being a folder of another's.
 		"old/case": "branch old exists, so git cannot make old/case", "main/x/y": "branch main exists, so git cannot make main/x/y"} {
