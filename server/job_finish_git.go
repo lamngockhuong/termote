@@ -61,11 +61,13 @@ const finishEnvPathspec = ":(glob)**/.env*"
 // linksOf, nil for none, is the symlink list of the setup of the
 // repository whose main checkout is main.
 func readFinishTree(ctx context.Context, git *gitRunner, rr *rootResolver, home string, t jobTree, linksOf func(main string) []string) (finishTree, error) {
-	if jobDirTooWide(t.Dir, home) {
-		return finishTree{}, errWorktreeNotLinked
-	}
+	// A folder gone is that, before jobDirTooWide, which refuses a folder
+	// it cannot resolve.
 	if _, err := os.Lstat(t.Dir); errors.Is(err, os.ErrNotExist) {
 		return finishTree{}, errWorktreeNotFound
+	}
+	if jobDirTooWide(t.Dir, home) {
+		return finishTree{}, errWorktreeNotLinked
 	}
 	repo, ok, err := repoInfo(ctx, rr, t.Dir)
 	switch {

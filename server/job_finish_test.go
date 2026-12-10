@@ -1102,6 +1102,10 @@ func TestJobWorktreeMadeFlag(t *testing.T) {
 		t.Error("a start again dropped made")
 	}
 	ft.wm.list.Worktrees[1].Path = filepath.Join(ft.repo.home, "wt", "other")
+	// A worktree the list names exists (jobDirTooWide resolves it).
+	if err := os.MkdirAll(ft.wm.list.Worktrees[1].Path, 0o755); err != nil {
+		t.Fatal(err)
+	}
 	patch(false)
 	if ft.job().Worktree.Made {
 		t.Error("another worktree kept made")
