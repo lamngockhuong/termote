@@ -63,6 +63,57 @@ export const baseTheme = EditorView.theme({
     border: '1px solid var(--tm-border-strong)',
     borderRadius: 'var(--tm-radius-control)',
   },
+  '.cm-button:hover': { backgroundColor: 'var(--tm-accent-soft)' },
+  // The search panel's own layout is the browser's: native checkboxes in
+  // labels at 80% of the font, sitting on the buttons' baseline. Keep every
+  // control on one middle line, the labels at the panel's size, the
+  // checkboxes in the accent color, and room on the right for the close
+  // button so a wrapped row never runs under it
+  '.cm-panel.cm-search': {
+    padding: '4px 28px 4px 8px',
+    lineHeight: '1.5',
+  },
+  '.cm-panel.cm-search input, .cm-panel.cm-search button, .cm-panel.cm-search label':
+    { verticalAlign: 'middle', margin: '2px 6px 2px 0' },
+  '.cm-panel.cm-search .cm-textfield, .cm-panel.cm-search .cm-button': {
+    height: '26px',
+    padding: '0 8px',
+  },
+  '.cm-panel.cm-search label': {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '4px',
+    fontSize: '12px',
+    color: 'var(--tm-fg-muted)',
+    cursor: 'pointer',
+  },
+  '.cm-panel.cm-search input[type=checkbox]': {
+    margin: '0',
+    width: '14px',
+    height: '14px',
+    accentColor: 'var(--tm-accent)',
+    cursor: 'pointer',
+  },
+  '.cm-panel.cm-search [name=close]': {
+    top: '4px',
+    right: '6px',
+    width: '22px',
+    height: '22px',
+    margin: '0',
+    borderRadius: 'var(--tm-radius-control)',
+    color: 'var(--tm-fg-subtle)',
+    fontSize: '16px',
+    lineHeight: '1',
+    cursor: 'pointer',
+  },
+  '.cm-panel.cm-search [name=close]:hover': {
+    backgroundColor: 'var(--tm-accent-soft)',
+    color: 'var(--tm-fg)',
+  },
+  '.cm-panel input:focus-visible, .cm-panel button:focus-visible': {
+    outline: '2px solid var(--tm-accent)',
+    outlineOffset: '1px',
+  },
 })
 
 // The colors of the code, as GitHub's light and dark themes give them, so a
