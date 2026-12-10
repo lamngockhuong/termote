@@ -9,7 +9,6 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
-	"runtime"
 	"strings"
 
 	"github.com/BurntSushi/toml"
@@ -153,11 +152,9 @@ type hcRestoreScreen struct {
 // restoreScreenSupported: the core answering reads the key (0.1.23 or
 // later) from the config.toml Termote would write, that of Termote's own
 // environment: the core's lock is in the state directory that environment
-// names. Not on Windows, until checked there.
+// names. On Windows the core holds a lock on core.lock, which os.Stat
+// still reads.
 func (m *hcMux) restoreScreenSupported(ctx context.Context) bool {
-	if runtime.GOOS == "windows" {
-		return false
-	}
 	conn, err := m.conn(ctx)
 	if err != nil {
 		return false
