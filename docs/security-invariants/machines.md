@@ -45,8 +45,9 @@ Part of the [security invariants](README.md): other Termote servers reached over
   (`TestDelegatedFromOriginTermote`). A job it makes is `createdBy: "pwa"` from a browser origin,
   its origin key when that CLI sends one (`createdBy`/`startedBy` matching `originKeyRe` only), and
   `"machine"` from any other; the local socket can never set a key starting `origin:`
-  (`checkOriginKeys`), so a pane here never owns another Termote's jobs (`TestJobLedgerOverBridge`,
-  `TestJobsFromOriginCLI`). Every such write is an `audit: machine_job` line. The owner key is not a
+  (`checkOriginKeys`, which checks the value as it is stored, after `clipJobText`, so a leading space,
+  tab or hidden character cannot hide the prefix, `TestLocalSocketRefusesHiddenOriginKeys`), so a pane
+  here never owns another Termote's jobs (`TestJobLedgerOverBridge`, `TestJobsFromOriginCLI`). Every such write is an `audit: machine_job` line. The owner key is not a
   wall between Termotes that reach this machine (any full one can type into every pane, accepted);
   it keeps their orchestrators' jobs apart; adding, closing or reporting an orchestrator's question
   is 403 `socket_only`, and an answer to one, or its dismissal, is taken from a browser origin only (403
