@@ -158,6 +158,13 @@ const HOLD_MS = 5000
 const TAB_DIVIDER =
   'before:pointer-events-none before:absolute before:top-1/2 before:-left-[2.5px] before:h-4 before:w-px before:-translate-y-1/2 before:bg-fg-subtle/40 before:transition-opacity first:before:opacity-0 hover:before:opacity-0 data-active:before:opacity-0 [[data-active]+&]:before:opacity-0 [&:hover+*]:before:opacity-0 [[data-tab-group-name]+&]:before:opacity-0'
 
+// A group's line runs under every tab of the group at the same height. An
+// inactive tab stands 2px above the bar's bottom edge (mb-0.5) while the
+// active one reaches it inside a 1px border, so the active tab raises its line
+// by that margin and reaches past its border, to meet its neighbours' lines.
+const GROUP_LINE_INACTIVE = 'after:-inset-x-0.5 after:bottom-0'
+const GROUP_LINE_ACTIVE = 'after:-inset-x-[3px] after:bottom-0.5'
+
 export function SessionTabs({
   sessions,
   activeId,
@@ -1148,7 +1155,7 @@ export function SessionTabs({
                 openMenu(session.id, false)
               }}
               data-active={looksActive || undefined}
-              className={`group relative flex h-9 min-w-[120px] max-w-[240px] shrink-0 items-center pr-1.5 text-[13px] ${TAB_DIVIDER} ${group === undefined ? '' : `after:pointer-events-none after:absolute after:-inset-x-0.5 after:bottom-0 after:h-0.5 ${tabGroupLine(group)}`} transition-[color,background-color,opacity,translate,scale] duration-(--duration-fast) ease-standard motion-safe:active:scale-[0.98] has-[[role=tab]:focus-visible]:outline-2 has-[[role=tab]:focus-visible]:-outline-offset-2 has-[[role=tab]:focus-visible]:outline-accent data-dragging:z-20 data-dragging:transition-none ${isNew(key) || (group !== undefined && folded.current) ? ENTER_FROM : ''} ${leaving ? LEAVE_TO : ''} ${
+              className={`group relative flex h-9 min-w-[120px] max-w-[240px] shrink-0 items-center pr-1.5 text-[13px] ${TAB_DIVIDER} ${group === undefined ? '' : `after:pointer-events-none after:absolute after:h-0.5 ${looksActive ? GROUP_LINE_ACTIVE : GROUP_LINE_INACTIVE} ${tabGroupLine(group)}`} transition-[color,background-color,opacity,translate,scale] duration-(--duration-fast) ease-standard motion-safe:active:scale-[0.98] has-[[role=tab]:focus-visible]:outline-2 has-[[role=tab]:focus-visible]:-outline-offset-2 has-[[role=tab]:focus-visible]:outline-accent data-dragging:z-20 data-dragging:transition-none ${isNew(key) || (group !== undefined && folded.current) ? ENTER_FROM : ''} ${leaving ? LEAVE_TO : ''} ${
                 looksActive
                   ? 'z-[1] pointer-coarse:h-11 rounded-t-[10px] border border-b-0 border-border bg-term text-fg ui-terminal:shadow-[inset_0_2px_0_var(--color-accent)]'
                   : 'mb-0.5 h-8 pointer-coarse:h-10 rounded-lg text-fg-muted hover:bg-surface-raised hover:text-fg data-dragging:bg-surface-raised data-dragging:text-fg'
