@@ -225,8 +225,8 @@ importers:
         specifier: 4.0.548
         version: 4.0.548(csso@5.0.5)(lightningcss@1.33.0)(postcss@8.5.33)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(typescript@7.0.2)
       '@remotion/eslint-config-flat':
-        specifier: 4.0.548
-        version: 4.0.548(eslint@10.16.0(jiti@2.7.0)(supports-color@8.1.1))(supports-color@8.1.1)
+        specifier: 4.0.549
+        version: 4.0.549(eslint@10.16.0(jiti@2.7.0)(supports-color@8.1.1))(supports-color@8.1.1)
       '@remotion/google-fonts':
         specifier: 4.0.548
         version: 4.0.548(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -2279,8 +2279,8 @@ packages:
   '@remotion/elevenlabs@4.0.548':
     resolution: {integrity: sha512-V7NQE9Hl6hY8+o7YNMApoAmMpcgubaEKXg5Ek8aIg8x3SO6EV+AF8iJi+obrQ+ZCioyuntHe+VrMDOPHzdcbyg==}
 
-  '@remotion/eslint-config-flat@4.0.548':
-    resolution: {integrity: sha512-Os2EY2DE4tgT9hQjs6IjZ5nymC0i22zKFnsBJ5wp8tecARoh/ne1oS42Uft51e2zg65wCgr+/AujqzVWXOkMUA==}
+  '@remotion/eslint-config-flat@4.0.549':
+    resolution: {integrity: sha512-80sIwN3X4yhmtz5x2sz2WtUN2HL/Qn3XcOOJvFZdcWKmahXSphP2sPsgnHwhrSdU+XST7Iud3Yl/6t8/1Rvfqw==}
     peerDependencies:
       eslint: ^9.0.0 || ^10.0.0
 
@@ -9320,7 +9320,7 @@ snapshots:
       '@remotion/captions': 4.0.548
       zod: 4.6.7
 
-  '@remotion/eslint-config-flat@4.0.548(eslint@10.16.0(jiti@2.7.0)(supports-color@8.1.1))(supports-color@8.1.1)':
+  '@remotion/eslint-config-flat@4.0.549(eslint@10.16.0(jiti@2.7.0)(supports-color@8.1.1))(supports-color@8.1.1)':
     dependencies:
       eslint: 10.16.0(jiti@2.7.0)(supports-color@8.1.1)
       eslint-plugin-react-hooks: 7.1.1(eslint@10.16.0(jiti@2.7.0)(supports-color@8.1.1))(supports-color@8.1.1)
@@ -11481,7 +11481,7 @@ snapshots:
   eslint-plugin-react-hooks@7.1.1(eslint@10.16.0(jiti@2.7.0)(supports-color@8.1.1))(supports-color@8.1.1):
     dependencies:
       '@babel/core': 7.29.17(supports-color@8.1.1)
-      '@babel/parser': 7.29.15
+      '@babel/parser': 7.29.17
       eslint: 10.16.0(jiti@2.7.0)(supports-color@8.1.1)
       hermes-parser: 0.25.1
       zod: 4.6.7

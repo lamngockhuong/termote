@@ -13,7 +13,7 @@
   },
   "devDependencies": {
     "@remotion/cli": "4.0.548",
-    "@remotion/eslint-config-flat": "4.0.548",
+    "@remotion/eslint-config-flat": "4.0.549",
     "@remotion/google-fonts": "4.0.548",
     "@remotion/media": "4.0.548",
     "@remotion/transitions": "4.0.548",
