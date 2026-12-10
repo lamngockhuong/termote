@@ -16,6 +16,8 @@ var pageTexts = map[string]map[string]string{
 		"page.asksFirst":     "(the app asks first)",
 		"page.answerDialog":  "Answer the app's dialog to go on.",
 		"page.termoteSaid":   "Termote said:",
+		"htmlFrame.gone":     "This preview is no longer available. Close it and preview the file again.",
+		"htmlFrame.failed":   "The preview could not be loaded.",
 
 		"offline.notRunning":    "Termote is not running on %s.",
 		"offline.missing":       "Termote is not installed on %s.",
@@ -116,6 +118,8 @@ var pageTexts = map[string]map[string]string{
 		"page.asksFirst":     "(ứng dụng sẽ hỏi trước)",
 		"page.answerDialog":  "Hãy trả lời hộp thoại của ứng dụng để tiếp tục.",
 		"page.termoteSaid":   "Termote báo:",
+		"htmlFrame.gone":     "Bản xem trước này không còn dùng được. Hãy đóng nó và xem trước file lại.",
+		"htmlFrame.failed":   "Không tải được bản xem trước.",
 
 		"offline.notRunning":    "Termote chưa chạy trên %s.",
 		"offline.missing":       "Termote chưa được cài trên %s.",

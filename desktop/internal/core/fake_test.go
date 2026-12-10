@@ -171,6 +171,20 @@ func fakeServer() http.Handler {
 		w.Header().Set("Location", "http://termote.desktop/elsewhere?x=1")
 		w.WriteHeader(http.StatusFound)
 	})
+	// An HTML preview whose headers would loosen the frame: the app sets
+	// its own. path=missing.html is refused with words of the server's.
+	htmlPreview := func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("path") == "missing.html" {
+			http.Error(w, `{"error":"secret server words","code":"not_found"}`, http.StatusNotFound)
+			return
+		}
+		w.Header().Set("Content-Security-Policy", "script-src *")
+		w.Header().Set("X-Frame-Options", "ALLOWALL")
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = io.WriteString(w, "<p>page:"+r.URL.Query().Get("path")+":"+r.URL.Query().Get("scripts")+":"+r.Header.Get("Cookie")+"</p>")
+	}
+	mux.HandleFunc("/api/mux/panes/{id}/files/html", htmlPreview)
+	mux.HandleFunc("/api/machines/0123456789abcdef/mux/panes/{id}/files/html", htmlPreview)
 	mux.HandleFunc("/api/file", func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, "file-content:"+r.URL.Query().Get("p")+":"+r.Header.Get("Cookie"))
 	})

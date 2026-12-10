@@ -158,6 +158,7 @@ Covers the desktop app and its proxy between the webview and the desktop socket.
 - Desktop file drop
 - Desktop device cookie
 - Desktop Content-Security-Policy
+- Desktop HTML preview frame
 - Desktop terminal relay
 - Desktop save
 - Desktop remote images

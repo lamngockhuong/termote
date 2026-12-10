@@ -2,8 +2,10 @@ import {
   type DownloadCheck,
   type FilesTarget,
   filesUrl,
+  RequestError,
   requestError,
 } from '../hooks/use-mux-api'
+import { isDesktop } from './desktop'
 
 // An HTML file Files can preview in a sandboxed frame (files/html)
 export function isHtmlPath(path: string): boolean {
@@ -51,9 +53,26 @@ export async function checkHtmlPreview(
   return res.json()
 }
 
-// What the frame's src is set to for url
+// The desktop app's frame route (desktop/internal/core/html_frame.go)
+export const HTML_FRAME_PATH = '/desktop/html-frame'
+
+// What the frame's src is set to for url. In the desktop app the frame
+// cannot send the launch's token /api needs, and must never hold it: the
+// page asks the app (with the token) for a one-time key to url, and the
+// frame loads the app's route with that key.
 export async function htmlFrameSrc(url: string): Promise<string> {
-  return url
+  if (!isDesktop()) return url
+  const res = await fetch(HTML_FRAME_PATH, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ url }),
+    cache: 'no-store',
+  })
+  if (!res.ok) throw await requestError(res, true)
+  const { key } = (await res.json()) as { key?: unknown }
+  if (typeof key !== 'string' || !key)
+    throw new RequestError(0, 'failed', 'no key')
+  return `${HTML_FRAME_PATH}?key=${encodeURIComponent(key)}`
 }
 
 // The tabs showing an HTML file's preview, by the file, and whether its

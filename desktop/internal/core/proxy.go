@@ -45,6 +45,9 @@ import (
 //     key, server_page.go). GET /desktop/install is the progress page of
 //     installing Termote on the target, and takes nothing but the offline
 //     page's Install (?start=1 with its one-time key, install_page.go).
+//     GET /desktop/html-frame?key= is an HTML preview's frame, which never
+//     holds the token: the page the one-time key was made for, by POST
+//     /desktop/html-frame with the token (html_frame.go).
 //   - /wails/*: Wails' runtime and Streams, refused to a page of another
 //     origin (the Mermaid sandbox frame's is "null"); /wails/runtime only for
 //     the calls the PWA makes (runtime_filter.go).
@@ -177,6 +180,8 @@ type Proxy struct {
 	SetTitle   TitleSetter
 	// runtime keeps the parts of split runtime calls.
 	runtime runtimeFilter
+	// htmlFrames are the HTML preview frame's keys (html_frame.go).
+	htmlFrames htmlFrameKeys
 }
 
 // retryEvery is the least time between two starts of the target that the
@@ -298,6 +303,8 @@ func (p *Proxy) Middleware(next http.Handler) http.Handler {
 			p.serveServerPage(w, r)
 		case pth == "/desktop/install" && (r.Method == http.MethodGet || r.Method == http.MethodHead):
 			p.serveInstallPage(w, r)
+		case pth == HTMLFramePath && (r.Method == http.MethodGet || r.Method == http.MethodHead):
+			p.serveHTMLFrame(w, r)
 		case strings.HasPrefix(pth, "/desktop/"):
 			p.serveOwn(w, r)
 		default:
@@ -380,6 +387,8 @@ func (p *Proxy) serveOwn(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		p.RemoteImages.serveHTTP(w, r)
+	case HTMLFramePath:
+		p.serveHTMLFrameKey(w, r)
 	default:
 		writeJSONCode(w, http.StatusNotFound, "not_found", "not found")
 	}
@@ -459,12 +468,18 @@ func (p *Proxy) offlineInfo() OfflineInfo {
 
 // writePage answers one of the app's own pages: no script, no frame.
 func writePage(w http.ResponseWriter, page string) {
+	writePageStatus(w, http.StatusOK, page)
+}
+
+// writePageStatus is writePage with status.
+func writePageStatus(w http.ResponseWriter, status int, page string) {
 	h := w.Header()
 	h.Set("Content-Security-Policy", pagePolicy)
 	h.Set("X-Frame-Options", "DENY")
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Cache-Control", "no-store")
 	h.Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(status)
 	_, _ = w.Write([]byte(page))
 }
 

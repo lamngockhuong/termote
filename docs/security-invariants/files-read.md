@@ -737,7 +737,9 @@ Part of the [security invariants](README.md): Files/Changes, Places, previews, t
   `.html`/`.htm` read as text only in Files (not Changes, not a file the agent named, whose `place`
   opens no `files/html`) and only when the server, or the machine whose page is open, reports
   `caps.htmlPreview`; the file opens as its source, and a view-only client previews and runs scripts
-  too. It calls `check=1` first and shows the refusal's reason in place of a frame. The frame is
+  too. It calls `check=1` first and shows the refusal's reason in place of a frame. In the desktop app
+  the frame's `src` is the app's `/desktop/html-frame?key=<k>`, never the `/api` URL (Desktop HTML preview
+  frame in [`desktop.md`](desktop.md)). The frame is
   `<iframe sandbox="">` (or `sandbox="allow-scripts"`), `referrerpolicy="no-referrer"`, `allow=""`, never
   with `allow-same-origin`, `allow-top-navigation*`, `allow-popups*`, `allow-forms` or `allow-modals`,
   and a new element for each `src`. Termote draws above it, outside the frame where the page cannot

@@ -8,6 +8,7 @@ import {
 } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  htmlFrameSrc,
   htmlPreviewState,
   htmlPreviewUrl,
   isHtmlPath,
@@ -71,6 +72,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
 })
 
 describe('html preview utils', () => {
@@ -128,6 +130,57 @@ describe('html preview utils', () => {
     expect(htmlPreviewState('%1\u0000t1', 'f').scripts).toBe(false)
     expect(htmlPreviewState('%1\u0000t2', 'f').scripts).toBe(true)
     expect(htmlPreviewState('%2\u0000t1', 'f').scripts).toBe(true)
+  })
+})
+
+describe('htmlFrameSrc', () => {
+  const url = '/api/mux/panes/%251/files/html?path=a.html&scripts=1'
+
+  it('frames the route itself on the web', async () => {
+    const fetch = vi.fn()
+    vi.stubGlobal('fetch', fetch)
+    expect(await htmlFrameSrc(url)).toBe(url)
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it("frames the desktop app's route with a one-time key, never the token", async () => {
+    vi.stubEnv('MODE', 'desktop')
+    const fetch = vi.fn(
+      async () =>
+        new Response(JSON.stringify({ key: 'k-1_' }), {
+          headers: { 'Content-Type': 'application/json' },
+        }),
+    )
+    vi.stubGlobal('fetch', fetch)
+    expect(await htmlFrameSrc(url)).toBe('/desktop/html-frame?key=k-1_')
+    expect(fetch).toHaveBeenCalledWith(
+      '/desktop/html-frame',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ url }),
+      }),
+    )
+  })
+
+  it('fails when the app gives no key', async () => {
+    vi.stubEnv('MODE', 'desktop')
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('{}')),
+    )
+    await expect(htmlFrameSrc(url)).rejects.toMatchObject({ code: 'failed' })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(JSON.stringify({ error: 'x', code: 'bad_request' }), {
+            status: 400,
+          }),
+      ),
+    )
+    await expect(htmlFrameSrc(url)).rejects.toMatchObject({
+      code: 'bad_request',
+    })
   })
 })
 
