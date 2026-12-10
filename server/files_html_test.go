@@ -43,6 +43,42 @@ func TestHTMLPreviewPolicy(t *testing.T) {
 	}
 }
 
+// The storage shim goes after a BOM, whitespace, comments and the doctype,
+// so a page keeps its standards mode, or else at the very start.
+func TestWithStorageShim(t *testing.T) {
+	const s = htmlStorageShim
+	for in, want := range map[string]string{
+		"<!doctype html><p>x":                      "<!doctype html>" + s + "<p>x",
+		"<!DOCTYPE html>\n<html>":                  "<!DOCTYPE html>" + s + "\n<html>",
+		"\ufeff <!-- a --> \n<!DocType html>\n<p>": "\ufeff <!-- a --> \n<!DocType html>" + s + "\n<p>",
+		"<!-- a --><p>x":                           "<!-- a -->" + s + "<p>x",
+		"<p>no doctype":                            s + "<p>no doctype",
+		"\ufeff<p>":                                "\ufeff" + s + "<p>",
+		"  <html>":                                 s + "  <html>",
+		"<!-- never closed <p>":                    s + "<!-- never closed <p>",
+		"<!doctype html":                           s + "<!doctype html",
+		"":                                         s,
+	} {
+		if got := string(withStorageShim([]byte(in))); got != want {
+			t.Errorf("withStorageShim(%q) = %q, want %q", in, got, want)
+		}
+	}
+	// ASCII only, and never ends its own element early
+	for _, r := range s {
+		if r > 0x7e {
+			t.Fatalf("shim has %q", r)
+		}
+	}
+	if strings.Count(s, "</script") != 1 || !strings.HasSuffix(s, "</script>") {
+		t.Errorf("shim = %s", s)
+	}
+	// The desktop app's frame takes maxViewSize and 4 KiB more
+	// (htmlFrameMaxSize in desktop/internal/core/html_frame.go)
+	if len(s) > 4<<10 {
+		t.Errorf("shim is %d bytes", len(s))
+	}
+}
+
 func TestIsHTMLPreviewPath(t *testing.T) {
 	for p, want := range map[string]bool{
 		"/api/mux/panes/0/files/html":                           true,
@@ -83,7 +119,12 @@ func TestFilesHTMLWorktree(t *testing.T) {
 			}
 			rec := htmlGet(fx.h, q)
 			h := rec.Header()
-			if rec.Code != 200 || rec.Body.String() != b {
+			// Scripts get the storage shim; a page in another encoding none
+			want := b
+			if scripts && p != "site/latin.html" {
+				want = string(withStorageShim([]byte(b)))
+			}
+			if rec.Code != 200 || rec.Body.String() != want || h.Get("Content-Length") != strconv.Itoa(len(want)) {
 				t.Errorf("%s = %d (%d bytes)", p, rec.Code, rec.Body.Len())
 				continue
 			}
@@ -277,7 +318,7 @@ func TestViewOnlyFilesHTML(t *testing.T) {
 	_, h := viewFilesFixture(t, repo)
 	logs := captureLog(t)
 	const base = "/api/mux/panes/0/files/html?path="
-	if rec := serve(h, viewRequest("GET", base+"page.html&scripts=1", "")); rec.Code != http.StatusOK || rec.Body.String() != testHTML {
+	if rec := serve(h, viewRequest("GET", base+"page.html&scripts=1", "")); rec.Code != http.StatusOK || rec.Body.String() != string(withStorageShim([]byte(testHTML))) {
 		t.Errorf("view page.html = %d %s", rec.Code, rec.Body)
 	}
 	if !strings.Contains(logs.String(), `audit: html path="page.html"`) {

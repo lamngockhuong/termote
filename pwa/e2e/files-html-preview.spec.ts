@@ -26,6 +26,10 @@ try { r.cookie = document.cookie } catch (e) { r.cookie = 'threw' }
 try { r.parent = parent.document ? 'read' : 'none' } catch (e) { r.parent = 'threw' }
 try { r.open = window.open('about:blank') === null ? 'null' : 'window' } catch (e) { r.open = 'threw' }
 try { top.location.href = '/#/moved'; r.top = 'tried' } catch (e) { r.top = 'threw' }
+try {
+  localStorage.setItem('k', 'v'); sessionStorage.s = 'w'
+  r.storage = localStorage.getItem('k') + sessionStorage.getItem('s') + localStorage.length
+} catch (e) { r.storage = 'threw' }
 fetch('/api/mux/health').then(() => { r.fetch = 'read' }, () => { r.fetch = 'refused' })
   .finally(() => { document.getElementById('ran').textContent = 'ran ' + JSON.stringify(r) })
 </script></body></html>`
@@ -158,6 +162,8 @@ test.describe('HTML file preview', () => {
     expect(r.parent).toBe('threw')
     expect(r.fetch).toBe('refused')
     expect(r.open).toBe('null')
+    // A Storage of the frame's own, where the sandbox refuses the browser's
+    expect(r.storage).toBe('vw1')
     expect(page.url()).toBe(before)
     expect(context.pages()).toHaveLength(pages)
 

@@ -34,8 +34,10 @@ const (
 	htmlFrameMaxKeys = 16
 	// htmlFrameMaxBody caps the key request's body.
 	htmlFrameMaxBody = 4 << 10
-	// htmlFrameMaxSize caps the page sent: the server's maxViewSize.
-	htmlFrameMaxSize = 4 << 20
+	// htmlFrameMaxSize caps the page sent: the server's maxViewSize, and
+	// room for the storage script it puts into a page whose scripts run
+	// (htmlStorageShim in server/files_html.go).
+	htmlFrameMaxSize = 4<<20 + 4<<10
 	// htmlFrameTail is the end of both preview policies (htmlPreviewPolicy
 	// in server/files_html.go; a test checks).
 	htmlFrameTail = "; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"

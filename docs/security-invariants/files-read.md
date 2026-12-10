@@ -723,7 +723,13 @@ Part of the [security invariants](README.md): Files/Changes, Places, previews, t
   answers `{root, path, size}` with `no-store`, so the PWA can say why a preview fails (a frame never
   tells the page). The answer is `text/html; charset=utf-8` when the bytes are valid UTF-8, else
   `text/html` (the page's BOM or `<meta charset>` picks; a file in another encoding without one shows
-  wrong characters, accepted), `no-store`, CORP `same-origin`, `Referrer-Policy: no-referrer`, no
+  wrong characters, accepted). With `scripts=1` and valid UTF-8 bytes, `withStorageShim` puts the fixed
+  ASCII `htmlStorageShim` script in after a leading BOM, whitespace, comments and the doctype (else at
+  the start), so the page keeps its standards mode; it takes no input from the request or the file.
+  Where reading `localStorage` or `sessionStorage` throws in the sandbox, it defines that one on the
+  frame's window as a `Map` kept in the frame's memory (empty at each load, never the browser's storage
+  nor Termote's, no network); `Content-Length` counts it, the audit's `size` is the file's. Then
+  `no-store`, CORP `same-origin`, `Referrer-Policy: no-referrer`, no
   `Content-Disposition`, sent by `sendChunks` (`writeDownload`'s deadlines). One `audit: html
   path="<relative>" size scripts by via` line before the bytes, none for a refusal or `check=1`.
   `securityHeaders` gives every answer of the route, a refusal included, exactly one policy in place of
