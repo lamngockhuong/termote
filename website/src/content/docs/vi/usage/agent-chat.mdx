@@ -438,7 +438,12 @@ Yêu cầu cấp quyền hiện thành một thẻ với **Có, lần này**, **
 **Không**. Một câu hỏi, hoặc một form mà tool yêu cầu điền, hiện các trường của nó (chữ, số, ô đánh dấu, lựa
 chọn một hay nhiều mục, chữ khác khi câu hỏi cho phép) cùng nút **Gửi**; trường còn thiếu hoặc vượt giới
 hạn được đánh dấu trước khi gửi. **Hủy** từ chối yêu cầu cấp quyền hoặc bỏ qua form. Form yêu cầu bạn mở một
-liên kết thì phải trả lời trong terminal. Thẻ hiện theo ngôn ngữ của ứng dụng.
+liên kết thì phải trả lời trong terminal. Thẻ hiện theo ngôn ngữ của ứng dụng. Khi OpenCode hỏi nhiều câu
+cùng lúc, các câu hiện thành tab như câu hỏi của Claude Code (xem
+[Nhận câu hỏi của Claude Code dưới dạng dữ liệu](#nhận-câu-hỏi-của-claude-code-dưới-dạng-dữ-liệu)): mỗi câu
+một tab, cuối cùng là tab **Gửi**, nhưng không có ô ghi chú vì OpenCode không nhận ghi chú. OpenCode không bắt
+buộc trả lời mọi câu, nên câu bỏ trống chỉ được nêu trong tab **Gửi** chứ không chặn việc gửi. Form do tool
+hay MCP server mở vẫn giữ dạng một form.
 
 Gõ `/` ở đầu tin nhắn để xem các lệnh của OpenCode, theo danh sách mà dịch vụ của nó trả về cho thư mục của
 phiên: lệnh có sẵn của OpenCode (`/goal`, `/init`, `/review`, nhãn `có sẵn`) và lệnh trong cấu hình

@@ -2311,6 +2311,9 @@ export interface AgentPrompt {
   // A Claude Code question held for its hook, answered as data: cancel
   // leaves it to the terminal, whose dialog stays open
   hook?: boolean
+  // An OpenCode form its question tool opened (not a tool's or an MCP
+  // server's): several questions are asked one tab at a time
+  question?: boolean
 }
 
 // One field of an OpenCode form. A string with options takes one of them,

@@ -12,9 +12,10 @@ import { Button } from './ui/button'
 // opened) answered all at once. The server checks every value again and
 // OpenCode checks the rest (formats, lengths), so the checks here are for
 // the user: what is missing or out of range shows before anything is sent.
-// Claude Code's questions held for its hook come as tabs instead, one
-// question at a time and a last tab to send them, as its terminal dialog
-// asks them; what is sent is the same.
+// Several questions (Claude Code's held for its hook, OpenCode's from its
+// question tool) come as tabs instead, one question at a time and a last
+// tab to send them, as Claude Code's terminal dialog asks them; what is
+// sent is the same.
 
 const encoder = new TextEncoder()
 
@@ -116,7 +117,7 @@ interface Props {
   fields: PromptField[]
   busy: boolean
   // One question at a time behind a row of tabs, a last one to send them
-  // (Claude Code's questions held for its hook)
+  // (several questions of Claude Code or OpenCode)
   tabs?: boolean
   // notes: the notes of the fields that take one (non-empty only)
   onSend: (
@@ -409,7 +410,10 @@ export function PromptForm({ fields, busy, tabs, onSend }: Props) {
                     {titleOf(f)}
                   </span>
                   {v === undefined ? (
-                    <span className="block text-[13px] text-warning">
+                    // Only a warning when an answer is required
+                    <span
+                      className={`block text-[13px] ${problem ? 'text-warning' : 'text-fg-muted'}`}
+                    >
                       {t('chat.form.notAnswered')}
                     </span>
                   ) : (

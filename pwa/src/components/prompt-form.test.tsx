@@ -618,7 +618,7 @@ describe('PromptForm', () => {
       renderTabs()
       fireEvent.click(radio('Red'))
       fireEvent.click(screen.getByRole('tab', { name: 'Submit' }))
-      expect(screen.getByText('Not answered')).toBeVisible()
+      expect(screen.getByText('Not answered')).toHaveClass('text-warning')
       await send()
       expect(onSend).not.toHaveBeenCalled()
       expect(
@@ -661,6 +661,23 @@ describe('PromptForm', () => {
       } finally {
         delete (Element.prototype as Partial<Element>).scrollIntoView
       }
+    })
+
+    it('a question not required may be left unanswered', async () => {
+      render(
+        <PromptForm
+          fields={fields.map((f) => ({ ...f, required: false, notes: false }))}
+          busy={false}
+          tabs
+          onSend={onSend}
+        />,
+      )
+      fireEvent.click(radio('Red'))
+      fireEvent.click(screen.getByRole('tab', { name: 'Submit' }))
+      // Said, but not as a problem
+      expect(screen.getByText('Not answered')).toHaveClass('text-fg-muted')
+      await send()
+      expect(onSend).toHaveBeenCalledWith({ q0: 'Red' }, {})
     })
 
     it('a question without a note sends without one', async () => {
