@@ -224,13 +224,14 @@ func pathWordLeaves(w string) bool {
 // cwd is in dir once both are resolved, and no word leads out of it
 // through a symbolic link (os.Root refuses one that does). A word naming
 // no file (a pattern) passes. Else "outside", also when either folder is
-// unknown. The words already passed pathWordLeaves.
+// unknown or reached through a link to another computer's share
+// (evalSymlinks). The words already passed pathWordLeaves.
 func checkToolPaths(dir, cwd string, words []string) string {
 	if dir == "" || cwd == "" || !filepath.IsAbs(dir) || !filepath.IsAbs(cwd) {
 		return "outside"
 	}
-	rd, err1 := filepath.EvalSymlinks(dir)
-	rc, err2 := filepath.EvalSymlinks(cwd)
+	rd, err1 := evalSymlinks(dir)
+	rc, err2 := evalSymlinks(cwd)
 	if err1 != nil || err2 != nil {
 		return "outside"
 	}
@@ -272,8 +273,8 @@ func checkToolCommand(dir, cwd, home string, words []string) string {
 	if code := checkToolPaths(dir, cwd, words[1:]); code != "" {
 		return code
 	}
-	rd, err1 := filepath.EvalSymlinks(dir)
-	rc, err2 := filepath.EvalSymlinks(cwd)
+	rd, err1 := evalSymlinks(dir)
+	rc, err2 := evalSymlinks(cwd)
 	rel, err3 := filepath.Rel(rd, rc)
 	if err1 != nil || err2 != nil || err3 != nil {
 		return "outside"
@@ -307,7 +308,9 @@ func checkToolCommand(dir, cwd, home string, words []string) string {
 // when it opens a file: x.pem. opens x.pem), and as what it resolves to
 // through symbolic links (a link committed to the repository may point at
 // its .env). A word naming no file is only checked as written; one whose
-// links cannot be resolved inside rd is "outside".
+// links cannot be resolved inside rd is "outside", as is one with a link
+// to another computer's share on the way (evalSymlinks: resolving it would
+// make Windows connect to that host and send it the user's NTLM hash).
 func toolWordSensitive(rd, p string) string {
 	parts := strings.Split(filepath.ToSlash(p), "/")
 	for i, part := range parts {
@@ -318,7 +321,7 @@ func toolWordSensitive(rd, p string) string {
 	if isSensitive("/"+filepath.ToSlash(p)) || isSensitive("/"+strings.Join(parts, "/")) {
 		return "denied_path"
 	}
-	target, err := filepath.EvalSymlinks(filepath.Join(rd, p))
+	target, err := evalSymlinks(filepath.Join(rd, p))
 	if errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ENOTDIR) {
 		return ""
 	}

@@ -929,8 +929,9 @@ func (a *agentAPI) jobTreeFor(r *http.Request, in *jobWorktreeInput) (*jobTree, 
 // compared as written and once both are resolved through symbolic links (a
 // pane's folder comes resolved, $HOME as written: /home -> /var/home). A
 // home dir that cannot be found leaves nothing to compare with, and a dir
-// or home dir that cannot be resolved nothing sure: every dir is too wide
-// then.
+// or home dir that cannot be resolved, or only through a link to another
+// computer's share (evalSymlinks, never followed), nothing sure: every dir
+// is too wide then.
 func jobDirTooWide(dir, home string) bool {
 	dir = filepath.Clean(dir)
 	if !filepath.IsAbs(dir) || filepath.Dir(dir) == dir { // a root: / or C:\
@@ -945,8 +946,8 @@ func jobDirTooWide(dir, home string) bool {
 		return true
 	}
 	home = filepath.Clean(home)
-	rd, err1 := filepath.EvalSymlinks(dir)
-	rh, err2 := filepath.EvalSymlinks(home)
+	rd, err1 := evalSymlinks(dir)
+	rh, err2 := evalSymlinks(home)
 	if err1 != nil || err2 != nil {
 		return true
 	}

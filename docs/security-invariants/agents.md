@@ -1049,7 +1049,9 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   (`worktreeMux.ListWorktrees`) gives for that linked branch, never a path from the request, refused
   at or above the home dir, compared as written and once both are resolved through symbolic links (a
   pane's folder comes resolved while `$HOME` may go through a link, `/home -> /var/home`), and whenever
-  the home dir cannot be found or either cannot be resolved (`jobDirTooWide`, `TestJobDirTooWide`). The worktree's
+  the home dir cannot be found or either cannot be resolved, or only through a link to another computer's
+  share (`evalSymlinks`, which never follows one: Windows would send that host the user's NTLM hash)
+  (`jobDirTooWide`, `TestJobDirTooWide`, `TestToolGrantRefusesRemoteLinks`). The worktree's
   `made` flag (job finish removes only a worktree with it) is the server's too: set only from a
   socket request whose `worktree.made` is true (`start --worktree` sends it only for a worktree it
   made, never one it opened again), kept when a later write names the same folder, dropped when it
@@ -1276,8 +1278,9 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   names a file `isSensitive` counts (a key, a `.env`, what `.ssh` holds: `denied_path`), checked as
   written, with each name's trailing dots and spaces dropped (Windows opens `x.pem.` as `x.pem`), and as
   the file the word resolves to through symbolic links inside the folder (a link committed to the
-  repository may point at its own `.env`; one that cannot be resolved there is `outside`;
-  `toolWordSensitive`); and `diff`
+  repository may point at its own `.env`; one that cannot be resolved there is `outside`, as is one
+  with a link to another computer's share on the way, the folder and `cwd` included, since every
+  resolution goes through `evalSymlinks`; `toolWordSensitive`, `TestToolGrantRefusesRemoteLinks`); and `diff`
   names no folder (`directory`: it would compare every file of that name in both, following a
   symbolic link a repository can commit pointing anywhere) (`checkToolCommand`, `TestCheckToolCommand`).
   A folder given to `rg` or `grep` is still searched whole, its ignored files included for `grep`,
