@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { expect, type Page, test } from './fixtures'
+import { pressHeaderAction } from './header-actions'
 
 // "Open in new window" and the focus window it opens (solo=1): one target,
 // no sidebar or tabs, nothing written over the main window's state. Against
@@ -138,7 +139,8 @@ test.describe('focus window', () => {
     const before = await kept(page)
 
     const opened = context.waitForEvent('page')
-    await panel.getByRole('button', { name: 'Open in new window' }).click()
+    // An icon, or in More actions when the header has no room for its icons
+    await pressHeaderAction(page, panel, 'Open in new window')
     const focus = await opened
     await expect(focus).toHaveURL(/\?view=files&solo=1&file=README\.md$/)
     const focusPanel = focus.getByRole('complementary', { name: 'Files' })
