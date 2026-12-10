@@ -207,8 +207,9 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   refuses loopback, private, link-local, CGNAT, unique-local, site-local, unspecified, multicast, the
   IPv4-carrying IPv6 ranges (IPv4-compatible, NAT64, 6to4, Teredo) and IPv4-mapped addresses on the address actually dialled (after DNS, so a rebinding name is refused
   too); at most three redirects, each checked as the first URL. 5 s to connect, 15 s in all, 5 MiB (413
-  `too_large`, by the header and by what is read), 40 megapixels by the image's header (`too_large`), four
-  at once (429 `too_busy`). The type comes from the bytes only: PNG, JPEG, GIF, WebP, or SVG when its first
+  `too_large`, by the header and by what is read), 40 megapixels by the image's header (`too_large`), an SVG
+  at most 256 KiB of the body read (`too_large`: it has no pixel count, and a small SVG that is costly to draw is
+  an accepted risk), four at once (429 `too_busy`). The type comes from the bytes only: PNG, JPEG, GIF, WebP, or SVG when its first
   element is `<svg`; anything else is 415 `not_image`. The answer carries the type Go read, `Cache-Control:
   no-store`, `nosniff` and `Content-Security-Policy: sandbox; default-src 'none'`, and none of the host's
   headers (no cookie, CSP or CORS header passes). A refusal is 400 `refused`, an unreachable host or a status

@@ -27,7 +27,7 @@ import (
 // data: blob:) is unchanged. The URL is https only, to a public address
 // (checked again on the address dialled, after DNS, and on each of at most
 // three redirects); no cookie, Referer or proxy, a generic User-Agent; 5 s to
-// connect, 15 s in all, 5 MiB, 40 megapixels, four at once. Only PNG, JPEG,
+// connect, 15 s in all, 5 MiB, 40 megapixels, an SVG 256 KiB, four at once. Only PNG, JPEG,
 // GIF, WebP and SVG pass, by their bytes; the answer carries the type Go
 // read and none of the host's headers. A refusal is a code only, and the log
 // names the host, never the path or query.
@@ -36,9 +36,12 @@ const (
 	maxRemoteImageURL    = 2048
 	maxRemoteImageBytes  = 5 << 20
 	maxRemoteImagePixels = 40_000_000
-	maxRemoteRedirects   = 3
-	remoteImageSlots     = 4
-	remoteImageUA        = "Mozilla/5.0 (compatible; Termote desktop)"
+	// An SVG has no pixel count to check: its size bounds what the webview
+	// has to draw
+	maxRemoteSVGBytes  = 256 << 10
+	maxRemoteRedirects = 3
+	remoteImageSlots   = 4
+	remoteImageUA      = "Mozilla/5.0 (compatible; Termote desktop)"
 )
 
 // errRemoteRefused marks a URL or an address the app does not read from.
@@ -250,6 +253,9 @@ func (ri *RemoteImages) read(ctx context.Context, u *url.URL) ([]byte, string, s
 	typ := remoteImageType(body)
 	if typ == "" {
 		return nil, "", "not_image"
+	}
+	if typ == "image/svg+xml" && len(body) > maxRemoteSVGBytes {
+		return nil, "", "too_large"
 	}
 	if typ != "image/svg+xml" {
 		w, h, ok := remoteImageSize(body, typ)

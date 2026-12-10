@@ -31,6 +31,14 @@ func testPNG(t *testing.T, w, h int) []byte {
 	return b.Bytes()
 }
 
+// An SVG of exactly n bytes
+func svgOf(n int) []byte {
+	b := []byte(`<svg xmlns="http://www.w3.org/2000/svg"><!--`)
+	tail := []byte(`--></svg>`)
+	b = append(b, bytes.Repeat([]byte("x"), n-len(b)-len(tail))...)
+	return append(b, tail...)
+}
+
 // A PNG header claiming w×h, without its pixels
 func pngHeader(w, h uint32) []byte {
 	chunk := []byte("IHDR")
@@ -196,6 +204,8 @@ func TestRemoteImageRefusesWhatIsNoImage(t *testing.T) {
 		"/bad.png":    {[]byte("\x89PNG\r\n\x1a\nbroken"), http.StatusUnsupportedMediaType, "not_image"},
 		"/a.svg":      {[]byte(`<?xml version="1.0"?><!-- c --><svg xmlns="http://www.w3.org/2000/svg"/>`), http.StatusOK, ""},
 		"/html.svg":   {[]byte(`<html><svg/></html>`), http.StatusUnsupportedMediaType, "not_image"},
+		"/max.svg":    {svgOf(maxRemoteSVGBytes), http.StatusOK, ""},
+		"/big.svg":    {svgOf(maxRemoteSVGBytes + 1), http.StatusRequestEntityTooLarge, "too_large"},
 		"/missing":    {nil, http.StatusBadGateway, "unreachable"},
 	}
 	srv, ri := remoteImageServer(t, func(w http.ResponseWriter, r *http.Request) {
