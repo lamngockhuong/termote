@@ -153,6 +153,19 @@ describe('ChatMessage', () => {
     expect(screen.getByRole('table')).toBeInTheDocument()
   })
 
+  it('sets a quote off with a bar at its left', () => {
+    const { container } = render(
+      <ChatMessage
+        entry={assistant('Draft:\n\n> line one\n> line two\n\nAfter')}
+      />,
+    )
+    const quote = container.querySelector('blockquote')
+    expect(quote).toHaveTextContent('line one line two')
+    const box = quote?.closest('div')
+    expect(box?.className).toContain('[&_blockquote]:border-l-4')
+    expect(box?.className).toContain('[&_blockquote]:pl-3')
+  })
+
   it('shows raw HTML as text, never as elements', () => {
     const { container } = render(
       <ChatMessage
