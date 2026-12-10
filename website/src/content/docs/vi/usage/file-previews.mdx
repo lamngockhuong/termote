@@ -399,7 +399,8 @@ trên thiết bị.
   cả khi đó trang vẫn chạy tách khỏi Termote: nó không đọc được phiên đăng nhập, các trang khác của
   Termote hay pane, không gửi được request, không mở được cửa sổ và không chuyển được trang của
   Termote. Dù vậy trang vẫn tự chuyển được sang địa chỉ khác, và script có thể mang nội dung file
-  theo: chỉ chạy script của file bạn tin.
+  theo: chỉ chạy script của file bạn tin. Trang lưu dữ liệu vào `localStorage` hay `sessionStorage`
+  (ví dụ giao diện sáng tối) được một kho riêng, lúc đầu trống và mất đi khi khung tải lại.
 - **Bấm một link** trong trang thì khung được thay bằng dòng báo trang đã chuyển đi nơi khác; nút
   **Tải lại** hiện lại file. Biểu mẫu không được gửi.
 

@@ -57,6 +57,56 @@ func htmlPreviewPolicy(scripts bool) string {
 	), "; ")
 }
 
+// htmlStorageShim runs before a previewed page's own scripts: in the
+// sandbox's opaque origin, reading localStorage or sessionStorage throws a
+// SecurityError, which stops a page that keeps its theme there before it
+// draws anything. Where reading one throws, the window gets a Storage kept
+// in the frame's memory only: empty at each load, never Termote's storage
+// nor the browser's, gone with the frame. Plain ASCII, so it never changes
+// how the page's own bytes are decoded.
+const htmlStorageShim = `<script>(()=>{const m=()=>{const d=new Map,s={getItem:k=>d.has(k=String(k))?d.get(k):null,setItem:(k,v)=>{d.set(String(k),String(v))},removeItem:k=>{d.delete(String(k))},clear:()=>{d.clear()},key:i=>[...d.keys()][i]??null,get length(){return d.size}};return new Proxy(s,{get:(t,k)=>k in t?t[k]:typeof k=="string"&&d.has(k)?d.get(k):undefined,set:(t,k,v)=>(s.setItem(k,v),!0),deleteProperty:(t,k)=>(d.delete(String(k)),!0),has:(t,k)=>k in t||d.has(k),ownKeys:()=>[...d.keys()],getOwnPropertyDescriptor:(t,k)=>d.has(k)?{value:d.get(k),writable:!0,enumerable:!0,configurable:!0}:undefined})};for(const n of["localStorage","sessionStorage"])try{window[n]}catch{Object.defineProperty(window,n,{value:m(),configurable:!0})}})()</script>`
+
+// withStorageShim puts htmlStorageShim into page, valid UTF-8: after a
+// leading BOM, whitespace, comments and the doctype, so that a page with a
+// doctype keeps its standards mode, or else at its start.
+func withStorageShim(page []byte) []byte {
+	i := 0
+	if bytes.HasPrefix(page, []byte("\xef\xbb\xbf")) {
+		i = 3
+	}
+	at := i
+	for {
+		for i < len(page) && strings.IndexByte(" \t\n\f\r", page[i]) >= 0 {
+			i++
+		}
+		rest := page[i:]
+		var end int
+		switch {
+		case bytes.HasPrefix(rest, []byte("<!--")):
+			end = bytes.Index(rest[4:], []byte("-->"))
+			if end >= 0 {
+				end += 4 + 3
+			}
+		case len(rest) >= 9 && strings.EqualFold(string(rest[:9]), "<!doctype"):
+			end = bytes.IndexByte(rest, '>')
+			if end >= 0 {
+				end++
+			}
+		default:
+			end = -1
+		}
+		if end < 0 {
+			break
+		}
+		i += end
+		at = i
+	}
+	out := make([]byte, 0, len(page)+len(htmlStorageShim))
+	out = append(out, page[:at]...)
+	out = append(out, htmlStorageShim...)
+	return append(out, page[at:]...)
+}
+
 // htmlKind reports whether path names an HTML file: .html or .htm, in any
 // case.
 func htmlKind(path string) bool {
@@ -123,11 +173,17 @@ func (f *filesAPI) handleHTML(w http.ResponseWriter, r *http.Request) {
 	} else {
 		h.Set("Content-Type", "text/html")
 	}
-	h.Set("Content-Length", strconv.FormatInt(size, 10))
+	// A page whose scripts run gets a Storage of its own where the sandbox
+	// refuses one; a page in another encoding is sent as it is.
+	if htmlPreviewScripts(q) && utf8.Valid(b) {
+		b = withStorageShim(b)
+	}
+	n := int64(len(b))
+	h.Set("Content-Length", strconv.FormatInt(n, 10))
 	h.Set("Cache-Control", "no-store")
 	h.Set("Cross-Origin-Resource-Policy", "same-origin")
 	h.Set("Referrer-Policy", "no-referrer")
-	sendChunks(w, size, bytes.NewReader(b))
+	sendChunks(w, n, bytes.NewReader(b))
 }
 
 // readHTML checks and reads the HTML file q names, in openDocument's order:

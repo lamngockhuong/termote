@@ -37,7 +37,12 @@ func TestMachineProxyHTMLPreview(t *testing.T) {
 		rec := serve(h, apiRequest("GET", base+q, ""))
 		hd := rec.Header()
 		csp := hd.Values("Content-Security-Policy")
-		if rec.Code != http.StatusOK || rec.Body.String() != testHTML || len(csp) != 1 || csp[0] != htmlPreviewPolicy(scripts) ||
+		// The machine's server puts its storage shim in, once
+		want := testHTML
+		if scripts {
+			want = string(withStorageShim([]byte(testHTML)))
+		}
+		if rec.Code != http.StatusOK || rec.Body.String() != want || len(csp) != 1 || csp[0] != htmlPreviewPolicy(scripts) ||
 			hd.Get("X-Frame-Options") != "" || hd.Get("Content-Type") != "text/html; charset=utf-8" || hd.Get("X-Content-Type-Options") != "nosniff" {
 			t.Errorf("scripts=%v: %d %v %q", scripts, rec.Code, hd, rec.Body)
 		}

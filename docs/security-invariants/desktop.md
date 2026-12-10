@@ -189,7 +189,7 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   for 60 s, at most 16 waiting (a new one drops the oldest), compared in constant time against every key
   and used up by one `GET`/`HEAD /desktop/html-frame?key=<k>`; never logged. That GET (no token) reads the
   stored URL over the link with the app's cookies (as Desktop save reads `url`) and sends only a 2xx's
-  bytes, at most 4 MiB, with headers Go sets, none of the server's: the server's HTML preview policy for
+  bytes, at most 4 MiB and 4 KiB (the server's storage script in a page whose scripts run), with headers Go sets, none of the server's: the server's HTML preview policy for
   the stored `scripts` (the same strings, a test reads the server's test that pins them), `X-Frame-Options:
   SAMEORIGIN`, `nosniff`, `Referrer-Policy: no-referrer`, COOP/CORP `same-origin`, the app's
   `Permissions-Policy`, `no-store` and `text/html` (`; charset=utf-8` only when the server sent exactly
