@@ -1,0 +1,40 @@
+
+[38;5;174m ▐[48;5;16m▛███▛█[39m[49m   [1mClaude Code[0m [38;5;246mv2.1.341[39m
+[38;5;174m▝▜[48;5;16m█████[49m█▀[39m  [38;5;246mOpus 5.5 · Claude Pro[39m
+[38;5;174m ▝▝   ▝▝ [39m  [38;5;246m/home/user/demo[39m
+
+
+[38;5;246m[48;5;237m❯ [38;5;231mUse the AskUserQuestion tool once, with exactly two questions: header Size (options Small, Large)[39m
+  [38;5;231mand header Drink (options Tea, Coffee). Do nothing else.[39m
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[49m────────────────────────────────────────────────────────────────────────────────────────────────────
+  [1mAsk[0m [1;7m Size [0m  Drink   Submit
+
+  Which size do you want?
+  [38;5;153m❯[39m [38;5;246m1.[39m [38;5;153mSmall[39m
+       [38;5;246mA small cup[39m
+    [38;5;246m2.[39m Large
+       [38;5;246mA large cup[39m
+    [38;5;246m3. Type something else[39m
+
+  [38;5;246m↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel[39m

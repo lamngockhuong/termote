@@ -389,6 +389,15 @@ func (in *agentInput) promptIs(pane, id, sig string, s AgentSession) bool {
 	return ok && r.pane == pane && time.Now().Before(r.expires) && r.sig == sig && sameAgent(r.session, s)
 }
 
+// promptHeldQuestion reports whether id is a live promptId of pane for a
+// question held for Claude Code's hook.
+func (in *agentInput) promptHeldQuestion(pane, id string) bool {
+	in.promptsMu.Lock()
+	defer in.promptsMu.Unlock()
+	r, ok := in.prompts[id]
+	return ok && r.pane == pane && time.Now().Before(r.expires) && r.prompt.claudeHeld != nil
+}
+
 // restorePrompt makes a consumed promptId usable again: an answer the agent
 // refused without taking it (an OpenCode form it found invalid), so the
 // card keeps its id and what the user typed.

@@ -88,6 +88,7 @@ termote agents send <pane> 'Run the tests'   # one message; queued when the agen
 termote agents wait <pane>@<seq>...          # until one of them ends a turn or needs an answer
 termote agents answer <pane>                 # show the dialog it waits on
 termote agents answer <pane> 1               # or: cancel | next | --text 'an answer'
+termote agents answer <pane> 1,2 1 --field 3='an answer'   # a form: one answer per question, in order
 termote agents diff <pane> [--stat]          # its commits since the base, then what is not committed
 termote agents stop <pane> --cursor <cursor> # end the turn it runs, as Esc (cursor from read --json)
 termote agents start --workspace <id> --kind claude --name tests 'Write the tests'

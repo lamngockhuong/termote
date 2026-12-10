@@ -203,7 +203,8 @@ worktree-setup <cmd> A repository's worktree setup an agent may read or propose:
                      propose [--workspace <id>] <json|-> (native only; the user applies it in the PWA, server/worktree_setup_*.go)
 agents <cmd>         The agents in the panes, for an orchestrator agent (native only, local socket): list, read, send,
                      wait <pane>@<seq>... | --job <id>... | --mine (<machine>::<pane>@<seq>, --job <machine>::<id>: a
-                     machine's, in the same wait; 12: the machines stopped answering), answer [--delegated], stop --cursor, diff [--stat] [--base],
+                     machine's, in the same wait; 12: the machines stopped answering), answer [--delegated]
+                     [--field <n>=<answer>] (a form: one answer per question, in order), stop --cursor, diff [--stat] [--base],
                      start --workspace <id> --kind <kind> [--worktree <branch> [--base <ref>]] [--title | --job <id>],
                      jobs [--mine] [--ready], jobs prune [--older-than] [--dry-run], job add|show|set [--pr <n>]|remove
                      (the job ledger, server/job_store.go; remove and prune: finished jobs only),

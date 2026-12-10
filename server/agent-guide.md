@@ -226,6 +226,7 @@ termote agents read <pane>                     # its last turn (--all: every ent
 termote agents send <pane> 'Run the tests and fix what fails'
 termote agents wait <pane>@<seq>...           # 0: done, 3: a dialog, 4: timeout, 5: gone, 6: nothing to wait for, 7: reset
 termote agents answer <pane>                   # show the dialog; then: answer <pane> <number>
+termote agents answer <pane> 1,2 1 --field 3='zed'  # a form: one answer per question, in order (- leaves an optional one out)
 termote agents diff <pane> --stat              # its commits since the base, then what is not committed
 termote agents stop <pane> --cursor <cursor>   # end its turn, as Esc (cursor from read --json)
 termote agents start --workspace <id> --kind claude 'Write the tests'

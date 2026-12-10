@@ -392,6 +392,44 @@ func TestClaudeHookCancel(t *testing.T) {
 	}
 }
 
+// Once the card lets the question go, the dialog Claude Code (2.1.341) draws
+// in the terminal is the card, answered with keys one tab at a time; a
+// delegated answer is refused before: a question is no permission dialog.
+func TestClaudeHookCancelThenScreen(t *testing.T) {
+	e := newClaudeHookEnv(t)
+	b, err := os.ReadFile(filepath.Join("testdata", "claude", "screens", "2.1.341-ask-wizard.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.f.screen = string(b)
+	got := e.hook(context.Background(), e.event(t, "permission-request-three"))
+	p := e.heldPrompt(t)
+	if p == nil || p.Kind != "form" {
+		t.Fatalf("card = %+v", p)
+	}
+	req := httptest.NewRequest(http.MethodPost, "/api/mux/panes/0/agent/answer",
+		strings.NewReader(`{"promptId":"`+p.PromptID+`","delegated":true}`))
+	req = onLocalSocket(req)
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	e.mux.ServeHTTP(rec, req)
+	var body map[string]any
+	json.Unmarshal(rec.Body.Bytes(), &body)
+	if code := rec.Code; code != http.StatusConflict || body["code"] != "delegation_out_of_scope" || body["reason"] != "unparsed" {
+		t.Fatalf("delegated = %d %v", code, body)
+	}
+	if code, body := e.answer(t, p.PromptID, "cancel"); code != http.StatusNoContent {
+		t.Fatalf("cancel = %d %v", code, body)
+	}
+	if b := waitBody(t, got); b != "{}" {
+		t.Errorf("hook = %q", b)
+	}
+	p = e.prompt(t)
+	if p == nil || p.Kind != "select" || p.Title != "Which size do you want?" || len(p.Steps) != 3 || p.PromptID == "" {
+		t.Fatalf("screen card = %+v", p)
+	}
+}
+
 // A view-only client sees what is asked, without a promptId or the options.
 func TestClaudeHookViewOnly(t *testing.T) {
 	e := newClaudeHookEnv(t)

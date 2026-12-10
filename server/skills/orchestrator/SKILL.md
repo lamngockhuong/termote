@@ -37,6 +37,7 @@ termote agents send <pane> '<message>'        # or: ... | termote agents send <p
 termote agents wait <pane>@<seq>... [--timeout 20m]  # until one ends a turn or needs an answer
 termote agents answer <pane>                  # show the dialog it waits on
 termote agents answer <pane> <number>         # or: cancel | next | --text '<answer>'
+termote agents answer <pane> 1,2 1 --field 3='<answer>'  # a form: one answer per question, in order
 termote agents diff <pane> [--stat] [--base <branch>]  # its commits since the base, then what is not committed
 termote agents stop <pane> --cursor <cursor>  # end the turn it runs (cursor from read --json)
 termote agents start --workspace <id> --kind <claude|codex|opencode> [--name <tab name>] '<prompt>'

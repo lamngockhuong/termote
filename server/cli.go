@@ -539,7 +539,8 @@ Commands:
                        [--json], propose [--workspace <id>] <json|-> (the user applies it
                        in the PWA under Worktrees > Setup)
   agents <cmd>         The coding agents in the panes, for an agent that coordinates them
-                       (native only): list, read, send, wait, answer, stop, diff, start,
+                       (native only): list, read, send, wait, answer [--field <n>=<answer>]
+                       (a form, one answer per question), stop, diff, start,
                        jobs [--ready], job add|show|set [--pr <n>]|ci [--refresh] [--send] [--send-review],
                        job add|set [--priority] [--after <job>] [--no-after <job>]
                        [--workspace] [--no-workspace] (the order and workspace of a job),

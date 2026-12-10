@@ -406,7 +406,8 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   an agent opens as it starts are answerable: Claude Code's folder trust (`claudeTrustDialog`, header
   `Accessing workspace:`, its two unnumbered options `No, exit` and `Yes, I trust this folder` (in a folder of a
   repository, 2.1.341: `Yes, I trust this folder and its repository`) as the last rows before the
-  `Enter to confirm · Esc to cancel` footer, from 2.1.341 exactly `enter to confirm · esc to cancel`, one under
+  `Enter to confirm · Esc to cancel` footer, from 2.1.341 in lower case (`isLowerFooter`: hints alone joined by
+  middle dots, the last `esc to cancel`), one under
   `❯`), and two of Codex 0.172.0 (`findCodexTrustDialog`, `codexTrustForms`; the title first of the indented rows
   above the options, the options numbered in order right above the footer as the last row with text, one under
   `›`): its hooks review (title `Hooks need review`, options
@@ -594,7 +595,8 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   (`requireWriteRole`, a single-use `promptId` whose signature holds the request's id and its ticks; a tick drops every
   other id for the ticks before); no key is sent to the pane. The pane's session is read again first (another: the request is released, 409 `target_changed`); a
   request already released is 409 `prompt_answered_elsewhere` when a `PostToolUse` reported its answers, else
-  `prompt_expired`. A choice is an option's number within the question, `"next"`, typed text or a form answer whose
+  `prompt_expired`. A delegated answer to the card is refused as `unparsed` before the screen is read
+  (`promptHeldQuestion`). A choice is an option's number within the question, `"next"`, typed text or a form answer whose
   values are the request's own labels or at most one typed text per question; typed text and notes are not blank,
   at most 1 KB and without a control character but a newline; every question of a form is answered and its notes
   name only its questions. The decision's `updatedInput` is the request's `tool_input` verbatim plus `answers` keyed
