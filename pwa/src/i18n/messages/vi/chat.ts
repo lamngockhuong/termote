@@ -393,6 +393,8 @@ export default {
   'chat.prompt.invalidAnswer':
     '{agent} không nhận câu trả lời này; hãy xem lại rồi gửi lại.',
   'chat.form.requiredMark': 'bắt buộc',
+  'chat.form.pickOne': 'Chọn một',
+  'chat.form.pickMany': 'Chọn một hoặc nhiều',
   'chat.form.required': 'Hãy điền trường này.',
   'chat.form.integer': 'Hãy nhập một số nguyên.',
   'chat.form.betweenRange': 'Hãy nhập một số từ {min} đến {max}.',

@@ -198,6 +198,8 @@ test.describe('chat view of an OpenCode pane', () => {
     // Two of the next, one typed
     const sizes = card.getByRole('group', { name: /^Sizes/ })
     await sizes.getByRole('checkbox', { name: 'S small' }).check()
+    // Other text: a row like the options, a field once opened
+    await sizes.getByRole('button', { name: 'Other…' }).click()
     await sizes.getByRole('textbox', { name: 'Other answer' }).fill('XL')
     await sizes.getByRole('button', { name: 'Add' }).click()
     await card.getByRole('button', { name: 'Next' }).click()

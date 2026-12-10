@@ -80,6 +80,29 @@ describe('PromptCard', () => {
     )
   })
 
+  it("is framed as the composer is, or as a part of the overview queue's card", () => {
+    const { unmount } = renderCard(permission)
+    const card = screen.getByRole('alertdialog')
+    expect(card).toHaveClass('rounded-panel')
+    // In the strip where the composer was
+    expect(card.parentElement).toHaveClass('border-t')
+    unmount()
+    render(
+      <PromptCard
+        paneId="%3"
+        agentName="claude"
+        prompt={permission}
+        showView={showView}
+        onAnswered={onAnswered}
+        onChanged={onChanged}
+        layout="wide"
+      />,
+    )
+    const part = screen.getByRole('alertdialog')
+    expect(part).not.toHaveClass('rounded-panel')
+    expect(part).toHaveClass('border-t')
+  })
+
   it('answers an option, then asks for a fresh poll with a light buzz', async () => {
     renderCard(permission)
     await click(/2\.\s*Yes, and always/)
@@ -499,7 +522,7 @@ describe('PromptCard with several questions', () => {
     const steps = screen.getByRole('list', { name: 'Questions' })
     const items = Array.from(steps.querySelectorAll('li'))
     expect(items.map((li) => li.textContent)).toEqual([
-      '✓Size (answered)',
+      'Size (answered)',
       'Drink',
       'Submit',
     ])
@@ -783,11 +806,12 @@ describe('PromptCard free-text answer', () => {
 
   it('sits where the terminal draws it, above Chat about this', () => {
     renderCard(question)
-    const names = screen
-      .getAllByRole('button')
-      .map((b) => b.textContent)
-      .filter((t) => /^\d\./.test(t ?? ''))
-    expect(names).toEqual(['1.Red', '2.Blue', '3.Other…', '4.Chat about this'])
+    const rows = screen.getAllByRole('button', { name: /^\d\./ })
+    const names = ['1.Red', '2.Blue', '3.Other…', '4.Chat about this']
+    expect(rows).toHaveLength(names.length)
+    rows.forEach((row, i) => {
+      expect(row).toHaveAccessibleName(names[i])
+    })
   })
 
   it('a new id closes the field: the text was for the last dialog', async () => {

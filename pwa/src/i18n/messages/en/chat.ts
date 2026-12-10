@@ -411,6 +411,8 @@ export default {
   'chat.prompt.invalidAnswer':
     '{agent} did not take this answer; check it and send again.',
   'chat.form.requiredMark': 'required',
+  'chat.form.pickOne': 'Choose one',
+  'chat.form.pickMany': 'Choose any that apply',
   'chat.form.required': 'This field needs an answer.',
   'chat.form.integer': 'Enter a whole number.',
   'chat.form.betweenRange': 'Enter a number from {min} to {max}.',

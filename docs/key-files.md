@@ -160,6 +160,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `pwa/src/components/read-only-bar.tsx`            | Bottom bar without input (View only, a read-only chat)         |
 | `pwa/src/components/prompt-card.tsx`              | Agent dialog as a card (answer buttons or read-only)           |
 | `pwa/src/components/prompt-form.tsx`              | OpenCode form on that card: its fields, checked, sent at once  |
+| `pwa/src/components/prompt-choice.tsx`            | The card's answer rows (numbered keys) and question tabs       |
 | `pwa/src/components/claude-hook-section.tsx`      | Settings: Claude Code questions through its hook, consent      |
 | `pwa/src/components/overview-screen.tsx`          | Agent overview: Agents and Plan tabs, sections by status       |
 | `pwa/src/components/overview-tabs.tsx`            | Overview tabs with counts; the last tab kept on the device     |

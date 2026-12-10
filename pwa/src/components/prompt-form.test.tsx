@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PromptField } from '../hooks/use-mux-api'
 import { PromptForm } from './prompt-form'
@@ -89,6 +89,10 @@ describe('PromptForm', () => {
   it('other text replaces the option picked, and an option replaces it back', async () => {
     renderForm([question])
     fireEvent.click(screen.getByRole('radio', { name: /Red/ }))
+    // A row like the options until chosen; then a field, typed into at once
+    expect(screen.queryByLabelText('Other answer')).toBeNull()
+    fireEvent.click(screen.getByRole('radio', { name: 'Other…' }))
+    expect(screen.getByLabelText('Other answer')).toHaveFocus()
     type('Other answer', 'Green')
     expect(screen.getByRole('radio', { name: 'Other…' })).toBeChecked()
     expect(screen.getByRole('radio', { name: /Red/ })).not.toBeChecked()
@@ -98,15 +102,57 @@ describe('PromptForm', () => {
     await send()
     expect(onSend).toHaveBeenLastCalledWith({ q0: 'Red' }, {})
     // Other again, with the text typed before
+    expect(screen.queryByLabelText('Other answer')).toBeNull()
     fireEvent.click(screen.getByRole('radio', { name: 'Other…' }))
+    expect(screen.getByLabelText('Other answer')).toHaveValue('Green')
     await send()
     expect(onSend).toHaveBeenLastCalledWith({ q0: 'Green' }, {})
+  })
+
+  it('a default that is other text shows its field without taking the focus', () => {
+    renderForm([{ ...question, default: 'Teal' }])
+    expect(screen.getByLabelText('Other answer')).not.toHaveFocus()
+  })
+
+  it('an arrow onto Other picks it without moving the focus into its text', () => {
+    renderForm([question])
+    const other = screen.getByRole('radio', { name: 'Other…' })
+    other.focus()
+    fireEvent.keyDown(other, { key: 'ArrowDown' })
+    fireEvent.click(other)
+    expect(other).toHaveFocus()
+    expect(screen.getByLabelText('Other answer')).toBeInTheDocument()
   })
 
   it('a default that is not an option starts as other text', () => {
     renderForm([{ ...question, default: 'Teal' }])
     expect(screen.getByLabelText('Other answer')).toHaveValue('Teal')
     expect(screen.getByRole('radio', { name: 'Other…' })).toBeChecked()
+  })
+
+  it('a digit picks the answer of that number: of the only question, or of the group focused', () => {
+    const { unmount } = renderForm([question])
+    const form = screen.getByRole('group', { name: /Color/ }).closest('form')
+    fireEvent.keyDown(form as HTMLFormElement, { key: '2' })
+    expect(screen.getByRole('radio', { name: /Blue/ })).toBeChecked()
+    unmount()
+    renderForm([
+      { key: 'name', type: 'string', title: 'Name' },
+      question,
+      { ...question, key: 'q9', title: 'Shade' },
+    ])
+    // Not from a text field, nor from outside a group when there are several
+    fireEvent.keyDown(screen.getByLabelText('Name'), { key: '1' })
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Send' }), {
+      key: '1',
+    })
+    expect(screen.queryAllByRole('radio', { checked: true })).toHaveLength(0)
+    const shade = screen.getByRole('group', { name: /Shade/ })
+    fireEvent.keyDown(within(shade).getByRole('radio', { name: /Red/ }), {
+      key: '2',
+    })
+    expect(within(shade).getByRole('radio', { name: /Blue/ })).toBeChecked()
+    expect(screen.getAllByRole('radio', { checked: true })).toHaveLength(1)
   })
 
   it('a field without other text has no Other', () => {
@@ -132,6 +178,10 @@ describe('PromptForm', () => {
     expect(screen.getByRole('checkbox', { name: 'Small' })).toBeChecked()
     fireEvent.click(screen.getByRole('checkbox', { name: 'Medium' }))
     fireEvent.click(screen.getByRole('checkbox', { name: 'Small' }))
+    // Its field to add other text is behind a row of its own
+    expect(screen.queryByLabelText('Other answer')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Other…' }))
+    expect(screen.getByLabelText('Other answer')).toHaveFocus()
     const add = screen.getByRole('button', { name: 'Add' })
     expect(add).toBeDisabled()
     type('Other answer', 'XL')
@@ -146,6 +196,13 @@ describe('PromptForm', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'XL' }))
     await send()
     expect(onSend).toHaveBeenLastCalledWith({ q1: ['M'] }, {})
+    // Enter adds the text typed; with nothing to add it is the form's
+    type('Other answer', 'XS')
+    fireEvent.keyDown(screen.getByLabelText('Other answer'), { key: 'Enter' })
+    expect(screen.getByRole('checkbox', { name: 'XS' })).toBeChecked()
+    expect(screen.getByLabelText('Other answer')).toHaveValue('')
+    fireEvent.keyDown(screen.getByLabelText('Other answer'), { key: 'Enter' })
+    expect(screen.getAllByRole('checkbox', { checked: true })).toHaveLength(2)
   })
 
   it('fields of every kind, each with its own input, sent typed', async () => {
@@ -436,7 +493,7 @@ describe('PromptForm', () => {
     renderForm([question, { key: 'b', type: 'boolean' }], true)
     expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled()
     expect(screen.getByRole('radio', { name: /Red/ })).toBeDisabled()
-    expect(screen.getByLabelText('Other answer')).toBeDisabled()
+    expect(screen.getByRole('radio', { name: 'Other…' })).toBeDisabled()
     expect(screen.getByLabelText('b')).toBeDisabled()
   })
 
@@ -509,12 +566,15 @@ describe('PromptForm', () => {
       expect(
         screen.getByRole('group', { name: /Sizes/, hidden: true }),
       ).not.toBeVisible()
-      expect(screen.getByRole('button', { name: 'Send', hidden: true })).not
-        .toBeVisible
+      // One main button: Next on a question, Send on the last tab
+      expect(screen.queryByRole('button', { name: 'Send' })).toBeNull()
+      expect(screen.getByRole('button', { name: 'Next' })).toBeVisible()
       // Any tab is reached with a tap
       fireEvent.click(tabs[2])
       expect(selected()).toBe('Submit')
       expect(screen.getByText('Review your answers')).toBeVisible()
+      expect(screen.queryByRole('button', { name: 'Next' })).toBeNull()
+      expect(screen.getByRole('button', { name: 'Send' })).toBeVisible()
     })
 
     it('a single choice picked moves on and marks its tab done', () => {
@@ -575,6 +635,7 @@ describe('PromptForm', () => {
       })
       expect(selected()).toBe('Color')
       // Typing, or another key, or a modifier: the tab stays
+      fireEvent.click(radio('Other…'))
       fireEvent.keyDown(other(), {
         key: 'ArrowRight',
       })
@@ -585,6 +646,63 @@ describe('PromptForm', () => {
       fireEvent.keyDown(red, { key: 'ArrowRight', shiftKey: true })
       fireEvent.keyDown(red, { key: 'Enter' })
       expect(selected()).toBe('Color')
+    })
+
+    it("a digit picks the shown question's answer of that number", () => {
+      renderTabs()
+      const tab = () => screen.getByRole('tab', { selected: true })
+      // From the tab row: the second option, which moves on
+      fireEvent.keyDown(tab(), { key: '2' })
+      expect(selected()).toBe('Sizes')
+      fireEvent.click(screen.getByRole('tab', { name: /Color/ }))
+      expect(radio('Blue')).toBeChecked()
+      // With a modifier, or a number without an answer: nothing
+      fireEvent.keyDown(tab(), { key: '1', ctrlKey: true })
+      fireEvent.keyDown(tab(), { key: '9' })
+      expect(radio('Blue')).toBeChecked()
+      expect(selected()).toBe('Color')
+      // Other's number opens its field to type in
+      fireEvent.keyDown(tab(), { key: '3' })
+      expect(other()).toHaveFocus()
+      // Typed text keeps its digits
+      fireEvent.keyDown(other(), { key: '1' })
+      expect(radio('Other…')).toBeChecked()
+      fireEvent.click(screen.getByRole('tab', { name: /Sizes/ }))
+      // Several choices: a digit ticks and unticks, and stays
+      fireEvent.keyDown(tab(), { key: '2' })
+      expect(screen.getByRole('checkbox', { name: 'Large' })).toBeChecked()
+      fireEvent.keyDown(tab(), { key: '2' })
+      expect(screen.getByRole('checkbox', { name: 'Large' })).not.toBeChecked()
+      fireEvent.keyDown(tab(), { key: '3' })
+      expect(screen.getAllByLabelText('Other answer')[1]).toHaveFocus()
+      expect(selected()).toBe('Sizes')
+    })
+
+    it('the main button goes to the row of actions given', async () => {
+      const row = document.createElement('div')
+      document.body.append(row)
+      try {
+        render(
+          <PromptForm
+            fields={fields.map((f) => ({ ...f, required: false }))}
+            busy={false}
+            tabs
+            actions={row}
+            onSend={onSend}
+          />,
+        )
+        const next = screen.getByRole('button', { name: 'Next' })
+        expect(row).toContainElement(next)
+        fireEvent.click(next)
+        expect(selected()).toBe('Sizes')
+        fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+        await act(async () => {
+          fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+        })
+        expect(onSend).toHaveBeenCalledWith({}, {})
+      } finally {
+        row.remove()
+      }
     })
 
     it('an option reached with an arrow is not taken as picked', () => {
