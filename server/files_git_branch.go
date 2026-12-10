@@ -220,6 +220,12 @@ func (f *filesAPI) handleBranchDiff(w http.ResponseWriter, r *http.Request) {
 	}
 	// A view-only client never reveals a sensitive file's contents.
 	reveal := q.Get("reveal") == "1" && req.view == nil
+	release, ok := f.holdReadSlot(req.ctx, w)
+	if !ok {
+		f.error(w, "git branch diff", errReadBusy)
+		return
+	}
+	defer release()
 	res, err := f.branchDiff(req.ctx, req.root, q.Get("base"), q.Get("path"), q.Get("orig"), reveal, req.view != nil)
 	if err != nil {
 		f.error(w, "git branch diff", err)

@@ -351,6 +351,12 @@ func (f *filesAPI) handleDiff(w http.ResponseWriter, r *http.Request) {
 		f.error(w, "git diff", fs.ErrNotExist)
 		return
 	}
+	release, ok := f.holdReadSlot(req.ctx, w)
+	if !ok {
+		f.error(w, "git diff", errReadBusy)
+		return
+	}
+	defer release()
 	res, err := f.diff(req.ctx, req.root, q.Get("path"), q.Get("orig"), q.Get("staged") == "1", q.Get("reveal") == "1", req.view != nil)
 	if err != nil {
 		f.error(w, "git diff", err)

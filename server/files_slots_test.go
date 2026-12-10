@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -181,5 +182,60 @@ func TestGitViewLeavesLastSlot(t *testing.T) {
 		}
 	case <-time.After(3 * time.Second):
 		t.Fatal("view-only never ran")
+	}
+}
+
+// Every diff takes a read slot until its answer is written, as a content read
+// does: many clients that never read their answers cannot pile them up in
+// memory. A view-only client never takes the last; each diff gives its slot
+// back.
+func TestFilesDiffsViewLeaveLastReadSlot(t *testing.T) {
+	requireGit(t)
+	repo := newTestRepo(t)
+	gitT(t, repo, "branch", "trunk")
+	gitT(t, repo, "checkout", "-q", "-b", "feat")
+	writeFile(t, filepath.Join(repo, "a.txt"), "one\ntwo\n")
+	gitT(t, repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-am", "two")
+	writeFile(t, filepath.Join(repo, "a.txt"), "one\ntwo\nthree\n")
+	head := strings.TrimSpace(gitT(t, repo, "rev-parse", "HEAD"))
+	mux := http.NewServeMux()
+	f := registerFilesRoutes(mux, &filesFakeMux{dir: repo, files: true}, hostAllowlist{}, nil)
+	paths := map[string]string{
+		"diff":        "diff?path=a.txt",
+		"branch diff": "branch/diff?base=trunk&path=a.txt",
+		"commit diff": "commit/diff?path=a.txt&commit=" + head,
+	}
+	get := func(view bool, p string) *httptest.ResponseRecorder {
+		req := apiRequest("GET", "/api/mux/panes/0/files/"+p, "")
+		if view {
+			req = asView(req)
+		}
+		return serve(mux, req)
+	}
+	for name, p := range paths {
+		if rec := get(true, p); rec.Code != http.StatusOK {
+			t.Errorf("%s: view-only with free slots = %d %s", name, rec.Code, rec.Body)
+		}
+		if len(f.readSlots) != 0 {
+			t.Errorf("%s: slots held after the answer = %d", name, len(f.readSlots))
+		}
+	}
+	fillSlotsButOne(t, f.readSlots)
+	for name, p := range paths {
+		if rec := get(true, p); rec.Code != http.StatusTooManyRequests || decodeBody(t, rec)["code"] != "busy" {
+			t.Errorf("%s: view-only = %d %s", name, rec.Code, rec.Body)
+		}
+		if rec := get(false, p); rec.Code != http.StatusOK {
+			t.Errorf("%s: full = %d %s", name, rec.Code, rec.Body)
+		}
+		if len(f.readSlots) != cap(f.readSlots)-1 {
+			t.Errorf("%s: slots held = %d", name, len(f.readSlots))
+		}
+	}
+	f.readSlots <- struct{}{}
+	for name, p := range paths {
+		if rec := get(false, p); rec.Code != http.StatusTooManyRequests {
+			t.Errorf("%s: full with no free slot = %d %s", name, rec.Code, rec.Body)
+		}
 	}
 }
