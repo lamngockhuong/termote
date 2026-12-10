@@ -270,6 +270,102 @@ describe('HtmlPreview', () => {
     expect(frame()).toBeNull()
   })
 
+  it('says too large without a size, and why for any other failure', async () => {
+    stubCheck({ status: 413, code: 'too_large' })
+    preview()
+    expect(await screen.findByText('Larger than 4 MiB')).toBeInTheDocument()
+    cleanup()
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        throw new TypeError('offline')
+      }),
+    )
+    render(
+      <HtmlPreview
+        target={{ paneId: '%1' }}
+        path="a.html"
+        reveal={false}
+        tab="%1\u0000t1"
+      />,
+    )
+    expect(
+      await screen.findByText('Could not load the file'),
+    ).toBeInTheDocument()
+    expect(frame()).toBeNull()
+  })
+
+  it('hands a moved root to the viewer, or says why without one', async () => {
+    const moved = () =>
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(
+          async () =>
+            new Response(
+              JSON.stringify({
+                error: 'x',
+                code: 'root_changed',
+                root: '/new',
+              }),
+              {
+                status: 409,
+                headers: { 'Content-Type': 'application/json' },
+              },
+            ),
+        ),
+      )
+    moved()
+    const onRootChanged = vi.fn()
+    render(
+      <HtmlPreview
+        target={{ paneId: '%1' }}
+        root="/r"
+        path="a.html"
+        reveal={false}
+        tab="%1\u0000t1"
+        onRootChanged={onRootChanged}
+      />,
+    )
+    await waitFor(() => expect(onRootChanged).toHaveBeenCalledWith('/new'))
+    expect(frame()).toBeNull()
+    cleanup()
+    // Nobody to hand it to: a refusal like any other
+    moved()
+    preview()
+    expect(
+      await screen.findByText('Could not load the file'),
+    ).toBeInTheDocument()
+    expect(frame()).toBeNull()
+  })
+
+  it('drops a check that ends after it was closed', async () => {
+    const pending: ((r: Response) => void)[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise<Response>((done) => pending.push(done))),
+    )
+    preview()
+    await waitFor(() => expect(pending).toHaveLength(1))
+    cleanup()
+    // Answered after the close: framed by nobody, refused to nobody
+    pending[0](
+      new Response(JSON.stringify({ root: '/r', path: 'a', size: 1 }), {
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    )
+    preview()
+    await waitFor(() => expect(pending).toHaveLength(2))
+    cleanup()
+    pending[1](
+      new Response(JSON.stringify({ error: 'x', code: 'busy' }), {
+        status: 429,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    )
+    await act(async () => {})
+    expect(frame()).toBeNull()
+  })
+
   it('retries a busy server', async () => {
     const fetch = stubCheck({ status: 429, code: 'busy' })
     preview()
