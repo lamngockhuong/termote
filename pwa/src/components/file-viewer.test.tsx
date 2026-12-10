@@ -2182,7 +2182,8 @@ describe('FileViewer in a tab', () => {
         await screen.findByRole('button', { name: 'Wrap lines' }),
       ).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull()
-      expect(last.current).toBe(false)
+      // Kept by an effect, which may run after the buttons show
+      await waitFor(() => expect(last.current).toBe(false))
     } finally {
       pointer.width = 0
     }
