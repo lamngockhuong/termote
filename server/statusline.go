@@ -178,7 +178,7 @@ func (s *statuslineInstaller) saveManifest(m statuslineManifest) error {
 
 // install puts the wrapper in dir's settings.json (dir canonical).
 func (s *statuslineInstaller) install(dir string) error {
-	if s.kind != "release" && s.kind != "homebrew" {
+	if !settingsMayRunExe(s.kind) {
 		return errStatuslineUnstable
 	}
 	if s.managedStatusLine() {

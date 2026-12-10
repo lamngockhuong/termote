@@ -327,7 +327,7 @@ func arrayJSON(list []json.RawMessage) json.RawMessage {
 // install adds Termote's entries to dir's settings.json (dir canonical),
 // skipping an event that already runs Termote's hook.
 func (s *claudeHookInstaller) install(dir string) error {
-	if s.kind != "release" && s.kind != "homebrew" {
+	if !settingsMayRunExe(s.kind) {
 		return errClaudeHookUnstable
 	}
 	if s.managedHooks() {

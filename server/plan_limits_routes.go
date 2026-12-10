@@ -177,7 +177,7 @@ func (p *planLimits) view(full bool) planLimitsView {
 	switch s := p.statusline; {
 	case s == nil:
 		v.Statusline.Reason = "native_only"
-	case s.kind != "release" && s.kind != "homebrew":
+	case !settingsMayRunExe(s.kind):
 		v.Statusline.Reason = "unstable_install"
 	default:
 		v.Statusline.Available = true

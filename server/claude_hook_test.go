@@ -523,12 +523,25 @@ func TestClaudeHookUninstallKeepsUserChanges(t *testing.T) {
 
 func TestClaudeHookInstallRefusals(t *testing.T) {
 	dir := t.TempDir()
-	s := newClaudeHookInstaller(filepath.Join(t.TempDir(), "claude-hook"), "/x/termote", "checkout")
-	if err := s.install(dir); err != errClaudeHookUnstable {
+	for _, kind := range []string{"unknown", "container"} {
+		s := newClaudeHookInstaller(filepath.Join(t.TempDir(), "claude-hook"), "/x/termote", kind)
+		s.managed = nil
+		if err := s.install(dir); err != errClaudeHookUnstable {
+			t.Errorf("%s = %v", kind, err)
+		}
+	}
+	// A checkout's server/termote-dev stays where its service runs it.
+	s := newClaudeHookInstaller(filepath.Join(t.TempDir(), "claude-hook"), "/x/termote-dev", "checkout")
+	s.managed = nil
+	if err := s.install(dir); err != nil {
 		t.Errorf("checkout = %v", err)
+	}
+	if got := s.installedDirs(); len(got) != 1 || got[0] != dir {
+		t.Errorf("checkout installed in %v", got)
 	}
 	managed := filepath.Join(t.TempDir(), "managed-settings.json")
 	os.WriteFile(managed, []byte(`{"allowManagedHooksOnly": true}`), 0o600)
+	dir = t.TempDir()
 	s = newClaudeHookInstaller(filepath.Join(t.TempDir(), "claude-hook"), "/x/termote", "release")
 	s.claudeVersion = func() string { return "2.1.339" }
 	s.managed = []string{managed}
@@ -562,6 +575,16 @@ func TestClaudeHookSettingsRoute(t *testing.T) {
 	var v claudeHookView
 	if json.Unmarshal(rec.Body.Bytes(), &v) != nil || !v.Available || v.Enabled || v.Full {
 		t.Errorf("state = %s", rec.Body)
+	}
+	// Only an install whose executable may move is refused.
+	for kind, want := range map[string]string{"release": "", "homebrew": "", "checkout": "", "unknown": "unstable_install", "container": "unstable_install"} {
+		e.api.claudeHookInst.kind = kind
+		rec := httptest.NewRecorder()
+		e.mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/mux/claude-hook/state", nil))
+		var v claudeHookView
+		if json.Unmarshal(rec.Body.Bytes(), &v) != nil || v.Reason != want || v.Available != (want == "") {
+			t.Errorf("%s: state = %s", kind, rec.Body)
+		}
 	}
 }
 

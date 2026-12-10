@@ -596,8 +596,9 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   on, in the default Claude config dir and in the pane dirs the request names by key (never by path), only from a
   browser signed in here or through another Termote (`planMayChange`, else 403 `claude_hook_browser_only`), and off
   from any full client; an audit line `claude_hook` names whether it was turned on, the number of dirs, who and how,
-  never a path or the command. Installing needs a native server (`claude_hook_native_only`), a release or
-  Homebrew install (`claude_hook_unstable_install`) and, to turn it on, `claude --version` of the `claude` on the
+  never a path or the command. Installing needs a native server (`claude_hook_native_only`), a release,
+  Homebrew or checkout install (`settingsMayRunExe`: not a container's or a binary copied by hand, whose path may move;
+  `claude_hook_unstable_install`) and, to turn it on, `claude --version` of the `claude` on the
   server's PATH saying 2.1.330 or later (`claude_hook_old_claude`, `claudeHookMinVersion`: an older one may run the
   command without its args), and is refused when an administrator's `managed-settings.json`
   sets `hooks`, `disableAllHooks` or `allowManagedHooksOnly` (`claude_hook_managed`); it changes only the `hooks` key

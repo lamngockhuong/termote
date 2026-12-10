@@ -192,7 +192,8 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     auth, a server without sign-in there (`none`) or an older Termote naming no origin. A model or label a report names is shown through `visibleUnsafe`. `start`
     keeps the saved default directories when its shell sets neither variable.
   - Status line: a Claude dir whose status line reported within 30 minutes is not read through the API.
-    The PWA (full client, native server only, an install `installKind` calls release or homebrew)
+    The PWA (full client, native server only, an install `installKind` calls release, homebrew or checkout:
+    `settingsMayRunExe`)
     puts `'<stableExe>' statusline` in `statusLine.command` of the default Claude dir's `settings.json`
     and of pane dirs the user confirmed (an unconfirmed key is ignored); what it replaced is written first to
     `<stateDir>/plan-limits/statusline.json` (`writeStateFile`), verbatim. Only the `statusLine` key

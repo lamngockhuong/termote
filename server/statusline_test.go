@@ -176,8 +176,15 @@ func TestStatuslineRefusals(t *testing.T) {
 	if err := s.install(dir); !errors.Is(err, errStatuslineManaged) {
 		t.Fatalf("managed = %v", err)
 	}
+	for _, kind := range []string{"unknown", "container"} {
+		s.kind = kind
+		if err := s.install(dir); !errors.Is(err, errStatuslineUnstable) {
+			t.Fatalf("%s = %v", kind, err)
+		}
+	}
+	// A checkout gets past the install kind (the policy still refuses it).
 	s.kind = "checkout"
-	if err := s.install(dir); !errors.Is(err, errStatuslineUnstable) {
+	if err := s.install(dir); !errors.Is(err, errStatuslineManaged) {
 		t.Fatalf("checkout = %v", err)
 	}
 }

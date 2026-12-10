@@ -382,3 +382,17 @@ func TestOverviewAsksPlanLimitsOnlyWithLimits(t *testing.T) {
 		t.Fatalf("kept accounts = %+v", res.Accounts)
 	}
 }
+
+// The status line is offered to every install whose executable stays where
+// settings.json names it, a checkout's included.
+func TestPlanLimitsStatuslineInstallKinds(t *testing.T) {
+	f := newPlanFixture(t)
+	f.p.statusline = newStatuslineInstaller(filepath.Join(f.p.stateDir, "pl"), "/x/termote", "release")
+	for kind, want := range map[string]string{"release": "", "homebrew": "", "checkout": "", "unknown": "unstable_install", "container": "unstable_install"} {
+		f.p.statusline.kind = kind
+		v := f.p.view(true)
+		if v.Statusline.Reason != want || v.Statusline.Available != (want == "") {
+			t.Errorf("%s: reason %q available %v", kind, v.Statusline.Reason, v.Statusline.Available)
+		}
+	}
+}
