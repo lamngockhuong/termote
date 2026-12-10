@@ -163,6 +163,14 @@ func (c *cli) cmdUpdate(args []string) error {
 	if back == "" || back == target || !fileExists(c.versionBinary(back)) {
 		return fmt.Errorf("no previous version to roll back to; last log lines:\n%s", tailFile(c.serverLog(), 15))
 	}
+	// A rollback is a downgrade too: one below firstNoWebVersion would open
+	// the port the saved web off keeps closed.
+	if err := noWebDowngrade(saved, port, back); err != nil {
+		return fmt.Errorf("update to v%s failed and it was not rolled back: %w. Both versions are kept in %s.\n"+
+			"Last log lines:\n%s\nRecover by hand: reinstall v%s with:\n"+
+			"  curl -fsSL https://termote.ohnice.app/install.sh | TERMOTE_VERSION=%s sh",
+			target, err, c.versionsDir(), tailFile(c.serverLog(), 15), target, target)
+	}
 	c.warnf("Rolling back to v%s...", back)
 	if err := c.setPointer("current", back); err != nil {
 		return fmt.Errorf("roll back to v%s: %w", back, err)
