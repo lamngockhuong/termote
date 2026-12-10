@@ -9,6 +9,7 @@ import {
 } from 'react'
 import type { ViewProps } from '../app-views'
 import { agentLabel } from '../chat-agents'
+import { useChatColumn } from '../hooks/use-chat-column'
 import { useHaptic } from '../hooks/use-haptic'
 import {
   type AgentChoice,
@@ -90,6 +91,7 @@ export function PromptCard({
   onChanged,
 }: Props) {
   const { t } = useT()
+  const column = useChatColumn()
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   // This card sent the answer: a dialog without an id is that answer settling
@@ -607,7 +609,13 @@ export function PromptCard({
   )
   return (
     <DraftContext.Provider value={draft}>
-      {layout === 'wide' ? card : <div className={FRAME}>{card}</div>}
+      {layout === 'wide' ? (
+        card
+      ) : (
+        <div className={FRAME}>
+          <div className={column}>{card}</div>
+        </div>
+      )}
     </DraftContext.Provider>
   )
 }
@@ -817,13 +825,16 @@ export function WaitingCard({
   showView,
 }: Pick<ViewProps, 'showView'> & { agentName?: string }) {
   const { t } = useT()
+  const column = useChatColumn()
   return (
     <div className={FRAME}>
-      <div className="m-2 flex items-center gap-2 rounded-panel border border-border-strong bg-surface-raised p-3 ui-terminal:bg-bg">
-        <p className="flex-1 text-[13px] text-fg">
-          {t('chat.prompt.waitingTerminal', { agent: agentLabel(agentName) })}
-        </p>
-        <OpenTerminalButton showView={showView} />
+      <div className={column}>
+        <div className="m-2 flex items-center gap-2 rounded-panel border border-border-strong bg-surface-raised p-3 ui-terminal:bg-bg">
+          <p className="flex-1 text-[13px] text-fg">
+            {t('chat.prompt.waitingTerminal', { agent: agentLabel(agentName) })}
+          </p>
+          <OpenTerminalButton showView={showView} />
+        </div>
       </div>
     </div>
   )

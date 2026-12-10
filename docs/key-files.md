@@ -78,6 +78,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `pwa/src/components/lazy-boundary.tsx`            | Error boundary for lazy chunks: fallback and Try again         |
 | `pwa/src/ui-style.ts`                             | Interface styles (neutral, terminal, native) and accent colors |
 | `pwa/src/markdown-style.ts`                       | Markdown styles of Chat replies and Files previews             |
+| `pwa/src/chat-width.ts`                           | Chat view column widths (`useChatColumn` applies them)         |
 | `pwa/src/components/toast.tsx`                    | Toast notification component                                   |
 | `pwa/src/hooks/use-settings.ts`                   | Settings state with localStorage persistence                   |
 | `pwa/src/hooks/use-command-history.ts`            | Command history storage and management                         |

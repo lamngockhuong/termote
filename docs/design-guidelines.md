@@ -66,6 +66,20 @@ rendered Markdown reads: `plain` (default), `editorial`, `tinted` or `colorful`.
   `tinted` mixes each one 45% toward `--tm-fg`. `theme-tokens.test.ts` checks 4.5:1 for both the
   color and the mix on `bg`, `surface` and `surface-raised`.
 
+### Chat width
+
+Settings → Appearance → Chat width (setting `chatWidth`, `pwa/src/chat-width.ts`) caps the Chat
+view's column: `narrow` 640px, `default` 768px, `wide` 960px (default) or `full` (no cap).
+
+- Every part that holds the column takes `useChatColumn()`'s classes (`mx-auto w-full max-w-[…]`, none
+  at `full`) on an element inside its full-width strip: the transcript's content, the first message
+  of a start, the subagents row, the orchestrator's questions, the composer and the prompt card or
+  waiting card in its place. Borders and backgrounds stay full width; only the content is centered.
+- The transcript's list reserves its scrollbar's room on both sides (`scrollbar-gutter: stable
+  both-edges`) while the column is capped, so its column stays in line with the composer's.
+- Wide content scrolls inside its own block (a Markdown table's `overflow-x-auto` wrapper); a diff
+  wraps its lines.
+
 ### Token groups
 
 | Group    | Tokens                                                               |

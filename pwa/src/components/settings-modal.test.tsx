@@ -123,6 +123,7 @@ const DEFAULT_SETTINGS: Settings = {
   uiAccent: 'auto',
   uiStyle: 'neutral',
   markdownStyle: 'plain',
+  chatWidth: 'wide',
   driveTerminalSize: false,
   sidebarFilter: 'all',
   sidebarLayout: 'detailed',
@@ -892,6 +893,21 @@ describe('SettingsModal', () => {
     expect(group.querySelectorAll('[data-markdown-preview]').length).toBe(4)
     fireEvent.click(within(group).getByRole('radio', { name: 'Tinted' }))
     expect(onUpdateSetting).toHaveBeenCalledWith('markdownStyle', 'tinted')
+  })
+
+  it('offers four chat widths, wide checked, writing chatWidth', () => {
+    const { onUpdateSetting } = renderModal()
+    const group = screen.getByRole('radiogroup', { name: 'Chat width' })
+    expect(
+      within(group)
+        .getAllByRole('radio')
+        .map((r) => r.textContent),
+    ).toEqual(['Narrow', 'Default', 'Wide', 'Full'])
+    expect(
+      within(group).getByRole('radio', { name: 'Wide', checked: true }),
+    ).toBeInTheDocument()
+    fireEvent.click(within(group).getByRole('radio', { name: 'Full' }))
+    expect(onUpdateSetting).toHaveBeenCalledWith('chatWidth', 'full')
   })
 
   it('offers follow style and seven accent colors, writing uiAccent', () => {

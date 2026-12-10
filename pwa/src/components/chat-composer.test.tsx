@@ -768,6 +768,26 @@ describe('ChatComposer', () => {
     expect(box()).toHaveAttribute('placeholder', 'Message')
   })
 
+  it('keeps its box in the chat column: wide by default, none at full', () => {
+    const { container, unmount } = render(<ChatComposer {...props()} />)
+    const column = container.querySelector('[data-chat-column]')
+    expect(column).toHaveClass('mx-auto', 'w-full', 'max-w-[960px]')
+    expect(column).toContainElement(box())
+    unmount()
+    localStorage.setItem(
+      'termote-settings',
+      JSON.stringify({ chatWidth: 'full' }),
+    )
+    try {
+      const again = render(<ChatComposer {...props()} />)
+      expect(
+        again.container.querySelector('[data-chat-column]'),
+      ).toHaveAttribute('class', '')
+    } finally {
+      localStorage.removeItem('termote-settings')
+    }
+  })
+
   describe('with Enter set to send', () => {
     beforeEach(() => {
       localStorage.setItem(

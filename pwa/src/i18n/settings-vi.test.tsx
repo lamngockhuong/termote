@@ -66,6 +66,7 @@ const SETTINGS: Settings = {
   uiAccent: 'auto',
   uiStyle: 'neutral',
   markdownStyle: 'plain',
+  chatWidth: 'wide',
   driveTerminalSize: false,
   sidebarFilter: 'all',
   sidebarLayout: 'detailed',

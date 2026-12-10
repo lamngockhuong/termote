@@ -58,6 +58,10 @@ describe('ChatAsks', () => {
     expect(screen.queryByRole('article', { name: 'Q2' })).toBeNull()
     expect(screen.queryByRole('article', { name: 'Q3' })).toBeNull()
     expect(screen.queryByRole('article', { name: 'Q4' })).toBeNull()
+    // Its card sits in the chat's column
+    expect(
+      screen.getByRole('article', { name: 'Q1' }).closest('section'),
+    ).toHaveClass('mx-auto', 'max-w-[960px]')
   })
 
   it("waits while the pane's agent has a dialog open, and shows again once it closes", async () => {

@@ -415,6 +415,45 @@ describe('ChatView', () => {
     expect(screen.getByText('Claude Code · cla⟨U+202E⟩ude')).toBeInTheDocument()
   })
 
+  it('centers the messages in the chat column the settings name', () => {
+    set({ entries: entries(3) })
+    localStorage.setItem(
+      'termote-settings',
+      JSON.stringify({ chatWidth: 'narrow' }),
+    )
+    try {
+      render(<ChatView {...props} />)
+      const column = screen.getByText('message 2').closest('[data-chat-column]')
+      expect(column).toHaveClass('mx-auto', 'w-full', 'max-w-[640px]')
+      // The list scrolls at the view's edge, wider than its column, its
+      // scrollbar's room on both sides to keep the column centered
+      const list = screen.getByRole('region', { name: 'Conversation' })
+      expect(list).not.toHaveClass('max-w-[640px]')
+      expect(list).toHaveClass('[scrollbar-gutter:stable_both-edges]')
+    } finally {
+      localStorage.removeItem('termote-settings')
+    }
+  })
+
+  it('keeps the whole width at full, as before the setting', () => {
+    set({ entries: entries(3) })
+    localStorage.setItem(
+      'termote-settings',
+      JSON.stringify({ chatWidth: 'full' }),
+    )
+    try {
+      render(<ChatView {...props} />)
+      expect(
+        screen.getByText('message 2').closest('[data-chat-column]'),
+      ).toHaveAttribute('class', 'space-y-3 ')
+      expect(
+        screen.getByRole('region', { name: 'Conversation' }),
+      ).not.toHaveClass('[scrollbar-gutter:stable_both-edges]')
+    } finally {
+      localStorage.removeItem('termote-settings')
+    }
+  })
+
   it('an empty conversation says so', () => {
     render(<ChatView {...props} />)
     expect(screen.getByText('No messages yet.')).toBeInTheDocument()
@@ -2306,6 +2345,10 @@ describe('ChatView: starting with the first message', () => {
       />,
     )
     expect(screen.getByText('fix the bug')).toBeTruthy()
+    // The first message reads in the column the conversation will have
+    expect(
+      screen.getByText('fix the bug').closest('[data-chat-column]'),
+    ).toHaveClass('max-w-[960px]')
   })
 
   it('holds with the neutral line on a tab with no pane yet', () => {

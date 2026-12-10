@@ -11,6 +11,7 @@ export const SETTING_LABEL: Record<string, MessageKey> = {
   uiStyle: 'settings.style',
   uiAccent: 'settings.accent',
   markdownStyle: 'settings.markdownStyle',
+  chatWidth: 'settings.chatWidth',
   language: 'settings.language',
   terminalFontSize: 'settings.key.terminalFontSize',
   terminalFont: 'settings.font',
@@ -140,6 +141,12 @@ export const VALUE_LABEL: Record<string, Record<string, MessageKey>> = {
     editorial: 'settings.markdownStyle.editorial',
     tinted: 'settings.markdownStyle.tinted',
     colorful: 'settings.markdownStyle.colorful',
+  },
+  chatWidth: {
+    narrow: 'settings.chatWidth.narrow',
+    default: 'settings.chatWidth.default',
+    wide: 'settings.chatWidth.wide',
+    full: 'settings.chatWidth.full',
   },
   language: {
     auto: 'settings.languageAuto',

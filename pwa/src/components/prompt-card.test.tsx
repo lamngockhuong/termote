@@ -84,8 +84,9 @@ describe('PromptCard', () => {
     const { unmount } = renderCard(permission)
     const card = screen.getByRole('alertdialog')
     expect(card).toHaveClass('rounded-panel')
-    // In the strip where the composer was
-    expect(card.parentElement).toHaveClass('border-t')
+    // In the strip where the composer was, in the chat's column
+    expect(card.parentElement).toHaveClass('mx-auto', 'max-w-[960px]')
+    expect(card.parentElement?.parentElement).toHaveClass('border-t')
     unmount()
     render(
       <PromptCard
@@ -101,6 +102,8 @@ describe('PromptCard', () => {
     const part = screen.getByRole('alertdialog')
     expect(part).not.toHaveClass('rounded-panel')
     expect(part).toHaveClass('border-t')
+    // As wide as the overview's page, not the chat's column
+    expect(part.parentElement).not.toHaveClass('mx-auto')
   })
 
   it('answers an option, then asks for a fresh poll with a light buzz', async () => {
@@ -1149,6 +1152,12 @@ describe('WaitingCard', () => {
     ).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Open terminal' }))
     expect(showView).toHaveBeenCalledWith('terminal')
+    // In the chat's column, as the composer it replaces
+    expect(
+      screen
+        .getByText('Claude Code is waiting for you in the terminal.')
+        .closest('.mx-auto'),
+    ).toHaveClass('max-w-[960px]')
   })
 
   it("names the pane's agent", () => {

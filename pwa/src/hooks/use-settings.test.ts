@@ -176,6 +176,20 @@ describe('useSettings', () => {
     ).toBe('tinted')
   })
 
+  it('reads the chat width wide unless a known one was saved', () => {
+    localStorage.setItem(
+      'termote-settings',
+      JSON.stringify({ chatWidth: 'huge', pollInterval: 10 }),
+    )
+    const { result } = renderHook(() => useSettings())
+    expect(result.current.settings.chatWidth).toBe('wide')
+    act(() => result.current.updateSetting('chatWidth', 'full'))
+    expect(result.current.settings.chatWidth).toBe('full')
+    expect(
+      JSON.parse(localStorage.getItem('termote-settings')!).chatWidth,
+    ).toBe('full')
+  })
+
   it('restores saved settings from localStorage', () => {
     localStorage.setItem(
       'termote-settings',

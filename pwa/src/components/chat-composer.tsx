@@ -30,6 +30,7 @@ import {
   restoreChatAttachments,
   useChatAttachments,
 } from '../hooks/use-chat-attachments'
+import { useChatColumn } from '../hooks/use-chat-column'
 import {
   addChatFiles,
   type ChatFile,
@@ -251,6 +252,7 @@ export function ChatComposer({
   const agent = agentLabel(session.agentName)
   const t = useAgentTranscript(session.paneId)
   const { t: translate } = useT()
+  const column = useChatColumn()
   const enterSends = useSettings().settings.chatSendKey === 'enter'
   const status = toAgentStatus(t.status)
   const p = useAgentPrompt(session.paneId, status)
@@ -1165,136 +1167,139 @@ export function ChatComposer({
       className={`shrink-0 border-t border-border bg-surface pb-safe ui-terminal:bg-bg ${drop.over ? 'file-drop-target-active' : ''}`}
     >
       {live}
-      {notice && (
-        <Banner
-          variant={notice.variant}
-          action={
-            <>
-              {/* Enter, as C-c, goes only to an idle agent */}
-              {terminalDraft && draftCursor && status !== 'working' && (
-                <Button
-                  size="sm"
-                  disabled={sending}
-                  onClick={() =>
-                    void sendTerminalDraft(terminalDraft, draftCursor)
-                  }
-                >
-                  {translate('chat.composer.sendDraft')}
-                </Button>
-              )}
-              {/* C-c would interrupt a working agent: the server refuses */}
-              {notice.replace && status !== 'working' && (
-                <Button
-                  size="sm"
-                  disabled={!canSend}
-                  onClick={() => send(true)}
-                >
-                  {translate('chat.composer.replaceDraft')}
-                </Button>
-              )}
-              {notice.terminal && <OpenTerminalButton showView={showView} />}
-            </>
-          }
-        >
-          {notice.text}
-        </Banner>
-      )}
-      <TemplatePicker
-        isOpen={pickerOpen}
-        onClose={() => setPickerOpen(false)}
-        onPick={(t) => {
-          picked.current = t.id
-          setPickerOpen(false)
-        }}
-        onManage={
-          openSettings &&
-          (() => {
+      {/* The column the transcript above has (Settings → Chat width) */}
+      <div data-chat-column className={column}>
+        {notice && (
+          <Banner
+            variant={notice.variant}
+            action={
+              <>
+                {/* Enter, as C-c, goes only to an idle agent */}
+                {terminalDraft && draftCursor && status !== 'working' && (
+                  <Button
+                    size="sm"
+                    disabled={sending}
+                    onClick={() =>
+                      void sendTerminalDraft(terminalDraft, draftCursor)
+                    }
+                  >
+                    {translate('chat.composer.sendDraft')}
+                  </Button>
+                )}
+                {/* C-c would interrupt a working agent: the server refuses */}
+                {notice.replace && status !== 'working' && (
+                  <Button
+                    size="sm"
+                    disabled={!canSend}
+                    onClick={() => send(true)}
+                  >
+                    {translate('chat.composer.replaceDraft')}
+                  </Button>
+                )}
+                {notice.terminal && <OpenTerminalButton showView={showView} />}
+              </>
+            }
+          >
+            {notice.text}
+          </Banner>
+        )}
+        <TemplatePicker
+          isOpen={pickerOpen}
+          onClose={() => setPickerOpen(false)}
+          onPick={(t) => {
+            picked.current = t.id
             setPickerOpen(false)
-            openSettings('templates')
-          })
-        }
-      />
-      <ConfirmDialog
-        isOpen={confirming !== null}
-        title={translate('chat.composer.exitTitle', { agent })}
-        confirmLabel={translate('chat.composer.exit')}
-        destructive
-        onCancel={() => setConfirming(null)}
-        onConfirm={() => {
-          setConfirming(null)
-          // Only open while a message waits
-          const c = confirming as NonNullable<typeof confirming>
-          submit(c.message, true, [], [], false, c.files)
-        }}
-      >
-        {translate('chat.composer.exitBody')}
-      </ConfirmDialog>
-      {listShown && (
-        <SlashCommandList
-          id={listId}
-          trigger={listTrigger}
-          commands={matches}
-          templates={templateMatches}
-          active={at}
-          onActive={setActive}
-          onPick={pick}
-          onPickTemplate={pickTemplate}
+          }}
+          onManage={
+            openSettings &&
+            (() => {
+              setPickerOpen(false)
+              openSettings('templates')
+            })
+          }
         />
-      )}
-      {tooLong && (
-        <p id={limitId} className="px-3 pt-2 text-[12px] text-danger">
-          {translate('chat.composer.size', {
-            used: Math.ceil(bytes / 1024),
-            max: MAX_MESSAGE_BYTES / 1024,
-          })}
-        </p>
-      )}
-      <ChatAttachments
-        items={images.items}
-        onRemove={removeImage}
-        disabled={sending}
-      />
-      <ChatFileChips
-        items={files}
-        onOpen={openDroppedFile && ((path) => void openDroppedFile(path))}
-        onRemove={(key) => removeChatFile(paneId, key)}
-        disabled={sending}
-      />
-      {/* One card: the box over a row of its buttons, so the text keeps the
+        <ConfirmDialog
+          isOpen={confirming !== null}
+          title={translate('chat.composer.exitTitle', { agent })}
+          confirmLabel={translate('chat.composer.exit')}
+          destructive
+          onCancel={() => setConfirming(null)}
+          onConfirm={() => {
+            setConfirming(null)
+            // Only open while a message waits
+            const c = confirming as NonNullable<typeof confirming>
+            submit(c.message, true, [], [], false, c.files)
+          }}
+        >
+          {translate('chat.composer.exitBody')}
+        </ConfirmDialog>
+        {listShown && (
+          <SlashCommandList
+            id={listId}
+            trigger={listTrigger}
+            commands={matches}
+            templates={templateMatches}
+            active={at}
+            onActive={setActive}
+            onPick={pick}
+            onPickTemplate={pickTemplate}
+          />
+        )}
+        {tooLong && (
+          <p id={limitId} className="px-3 pt-2 text-[12px] text-danger">
+            {translate('chat.composer.size', {
+              used: Math.ceil(bytes / 1024),
+              max: MAX_MESSAGE_BYTES / 1024,
+            })}
+          </p>
+        )}
+        <ChatAttachments
+          items={images.items}
+          onRemove={removeImage}
+          disabled={sending}
+        />
+        <ChatFileChips
+          items={files}
+          onOpen={openDroppedFile && ((path) => void openDroppedFile(path))}
+          onRemove={(key) => removeChatFile(paneId, key)}
+          disabled={sending}
+        />
+        {/* One card: the box over a row of its buttons, so the text keeps the
           whole width and the buttons stay at the bottom as it grows. The card
           draws the box's focus ring; a tap on its empty space focuses the box (a pointer shortcut
           only: the box and every button are reachable by keyboard). */}
-      <div
-        onPointerDown={(e) => {
-          if ((e.target as Element).closest('button, textarea')) return
-          e.preventDefault()
-          boxRef.current?.focus()
-        }}
-        className="m-2 flex cursor-text flex-col rounded-panel border border-border-strong bg-surface-raised focus-within:border-accent has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-accent ui-terminal:bg-bg"
-      >
-        {box}
         <div
-          data-testid="composer-actions"
-          className="flex items-center gap-1 px-1 pb-1"
+          onPointerDown={(e) => {
+            if ((e.target as Element).closest('button, textarea')) return
+            e.preventDefault()
+            boxRef.current?.focus()
+          }}
+          className="m-2 flex cursor-text flex-col rounded-panel border border-border-strong bg-surface-raised focus-within:border-accent has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-accent ui-terminal:bg-bg"
         >
-          {extras}
-          <div className="ml-auto flex items-center gap-2">
-            {!isMobile && (
-              <span
-                id={hintId}
-                className="whitespace-nowrap text-[12px] text-fg-subtle"
-              >
-                {translate(
-                  suggestionTaken
-                    ? 'chat.composer.hintSuggestion'
-                    : enterSends
-                      ? 'chat.composer.hintEnter'
-                      : 'chat.composer.hint',
-                )}
-              </span>
-            )}
-            {stopButton}
-            {sendButton}
+          {box}
+          <div
+            data-testid="composer-actions"
+            className="flex items-center gap-1 px-1 pb-1"
+          >
+            {extras}
+            <div className="ml-auto flex items-center gap-2">
+              {!isMobile && (
+                <span
+                  id={hintId}
+                  className="whitespace-nowrap text-[12px] text-fg-subtle"
+                >
+                  {translate(
+                    suggestionTaken
+                      ? 'chat.composer.hintSuggestion'
+                      : enterSends
+                        ? 'chat.composer.hintEnter'
+                        : 'chat.composer.hint',
+                  )}
+                </span>
+              )}
+              {stopButton}
+              {sendButton}
+            </div>
           </div>
         </div>
       </div>

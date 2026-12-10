@@ -4752,6 +4752,12 @@ Settings → Appearance → **Accent color**, right below the style, picks the c
 
 Settings → Appearance → **Markdown**, below the color mode, sets how an agent’s replies in Chat and a Markdown or Word preview in Files look. **Plain** (the default) keeps the look they always had. **Editorial** adds touches of the accent color: a line under the main headings, accent bullets, a tinted quote and inline code in a framed pill. **Tinted** gives headings, quotes and inline code a soft shade of color, and **Colorful** colors headings, bold, italic and inline code outright. The colors follow the interface style and the color mode, and every one reads clearly on its background. Each card pictures its style. Your own messages and code blocks keep their look. The change applies at once and is saved in this browser.
 
+## Chat Width
+
+[Section titled “Chat Width”](#chat-width)
+
+Settings → Appearance → **Chat width**, below Markdown, sets how wide the Chat view reads on a wide screen. The conversation, the messages waiting to be sent, the questions under it and the message box share one column, centered, so their edges line up: **Narrow** (640 px), **Default** (768 px), **Wide** (960 px, the default) or **Full**, which uses the whole width of the view as before. On a screen narrower than the width chosen, nothing changes. A wide table or a long diff in a reply scrolls sideways inside its own block. The change applies at once and is saved in this browser.
+
 ## Text Input Send Behavior
 
 [Section titled “Text Input Send Behavior”](#text-input-send-behavior)

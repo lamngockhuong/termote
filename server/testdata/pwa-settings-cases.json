@@ -21,6 +21,7 @@
     "uiStyle": "terminal",
     "uiAccent": "teal",
     "markdownStyle": "tinted",
+    "chatWidth": "narrow",
     "pollInterval": 10,
     "sidebarWidth": 300,
     "terminalFont": "JetBrains Mono",

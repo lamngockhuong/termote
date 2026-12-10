@@ -44,6 +44,14 @@
       "description": "How Markdown reads in an agent's chat reply and a Files preview: plain, editorial (accent touches), tinted (soft colors) or colorful"
     },
     {
+      "key": "chatWidth",
+      "store": "settings",
+      "type": "enum",
+      "values": ["narrow", "default", "wide", "full"],
+      "default": "wide",
+      "description": "Chat on a wide screen: the column's max-width, narrow (640px), default (768px), wide (960px) or full (the whole view)"
+    },
+    {
       "key": "language",
       "store": "settings",
       "type": "enum",

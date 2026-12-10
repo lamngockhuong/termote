@@ -50,6 +50,8 @@ interface Props {
   // phone's chat has no height for them while the user reads. A new ask
   // shows them again
   hideable?: boolean
+  // More classes of its card: a chat's centered column
+  className?: string
 }
 
 // How long the note that an answer went out, or that a question was
@@ -76,6 +78,7 @@ export function OverviewAsks({
   onOpenPane,
   openablePanes,
   hideable = false,
+  className = '',
 }: Props) {
   const { t } = useT()
   const titleId = useId()
@@ -111,7 +114,7 @@ export function OverviewAsks({
   return (
     <section
       aria-labelledby={titleId}
-      className="flex flex-col gap-2 rounded-panel border border-danger/40 bg-surface p-3 ui-terminal:bg-bg"
+      className={`flex flex-col gap-2 rounded-panel border border-danger/40 bg-surface p-3 ui-terminal:bg-bg ${className}`}
     >
       {/* The toggle sits by the title, which stays at the top of a scrolled
           chat box, so folding again never needs a scroll to the end. It
