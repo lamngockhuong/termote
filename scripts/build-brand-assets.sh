@@ -89,6 +89,21 @@ SVG
 blink_svg "#101316" "$ROOT/website/src/assets/brand/symbol-blink-light.svg"
 blink_svg "#F0F3F6" "$ROOT/website/src/assets/brand/symbol-blink-dark.svg"
 
+# The desktop app's MSIX package (Microsoft Store): the app icon on a
+# transparent tile, square logos and the Start menu's sizes, the wide tile
+# with the icon centred
+MSIX="$ROOT/desktop/build/windows/msix/Assets"
+mkdir -p "$MSIX"
+png "$SRC/icons/app-icon-dark.svg" 44 "$MSIX/Square44x44Logo.png"
+for s in 16 24 32 48 256; do
+  png "$SRC/icons/app-icon-dark.svg" "$s" "$MSIX/Square44x44Logo.targetsize-$s.png"
+done
+png "$SRC/icons/app-icon-dark.svg" 150 "$MSIX/Square150x150Logo.png"
+png "$SRC/icons/app-icon-dark.svg" 50 "$MSIX/StoreLogo.png"
+rsvg-convert -w 120 -h 120 "$SRC/icons/app-icon-dark.svg" -o "$TMP/wide.png"
+magick -size 310x150 xc:none "$TMP/wide.png" -gravity center -composite -strip \
+  -define png:exclude-chunks=date,time "$MSIX/Wide310x150Logo.png"
+
 png "$SRC/social/banner-github.svg" 1280x640 "$SRC/social/banner-github.png"
 cp "$SRC/social/banner-github.png" "$WEB/og-image.png"
 
