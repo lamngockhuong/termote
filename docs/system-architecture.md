@@ -359,7 +359,7 @@ PATCH  /api/mux/panes/{id}         body: {name}                 → {ok} | {erro
 POST   /api/mux/groups             body: {name, cwd}            → {ok, id} | {error, code}   (caps.groups)
 PATCH  /api/mux/groups/{id}        body: {name}                 → {ok} | {error, code}
 DELETE /api/mux/groups/{id}                                     → {ok} | {error, code}
-GET    /api/mux/worktrees?groupId=                              → {repoName, worktrees:[{path,branch?,linked,openable,groupId?}], branches} | {error, code}   (caps.worktrees)
+GET    /api/mux/worktrees?groupId=                              → {repoName, worktrees:[{path?,branch?,linked,openable,groupId?,setup?}], branches} | {error, code}   (caps.worktrees; view-only: no path, no setup)
 POST   /api/mux/worktrees          body: {groupId, branch, base, label}  → {ok, id, setup?} | {error, code}
 POST   /api/mux/worktrees/open     body: {groupId, branch}      → {ok, id, alreadyOpen} | {error, code}
 DELETE /api/mux/worktrees/{id}     body: {force, path, branch}  → {ok, teardown?} | {error, code}

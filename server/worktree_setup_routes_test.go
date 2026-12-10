@@ -306,10 +306,16 @@ func TestWorktreeSetupCreateRerunRemove(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(h.made, "node_modules", ".marker")); err != nil {
 		t.Error("the setup command did not run in the worktree")
 	}
-	// The list shows the run's state, never its output.
-	_, out, rec := h.do("view", http.MethodGet, "/api/mux/worktrees?groupId=wR", nil)
-	if !strings.Contains(rec.Body.String(), `"setup":{"runId":"`+m.RunID+`","state":"ok"`) {
+	// The list shows the run's state, never its output; a view-only client
+	// gets neither it nor any worktree's path.
+	_, out, rec := h.do("full", http.MethodGet, "/api/mux/worktrees?groupId=wR", nil)
+	if !strings.Contains(rec.Body.String(), `"setup":{"runId":"`+m.RunID+`","state":"ok"`) || !strings.Contains(rec.Body.String(), `"path":`) {
 		t.Errorf("list = %s", rec.Body)
+	}
+	code, _, rec = h.do("view", http.MethodGet, "/api/mux/worktrees?groupId=wR", nil)
+	if body := rec.Body.String(); code != 200 || strings.Contains(body, `"setup"`) || strings.Contains(body, `"path"`) ||
+		strings.Contains(body, h.made) || strings.Contains(body, h.repo) || !strings.Contains(body, `"branch":"feat/new"`) {
+		t.Errorf("view-only list = %d %s", code, body)
 	}
 	// The run's meta and log for a full client.
 	if code, out, _ := h.do("socket", http.MethodGet, "/api/mux/worktree-setup/runs/"+m.RunID, nil); code != 200 || out["state"] != "ok" {

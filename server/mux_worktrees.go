@@ -49,7 +49,7 @@ type WorktreeList struct {
 
 // Worktree is one checkout of the repository, its main one included.
 type Worktree struct {
-	Path   string `json:"path"`
+	Path   string `json:"path,omitempty"` // none for a view-only client
 	Branch string `json:"branch,omitempty"`
 	Linked bool   `json:"linked"`
 	// Openable: a linked worktree on a valid branch, not bare, prunable or
@@ -218,6 +218,7 @@ func (a *worktreeAPI) handleWorktrees(w http.ResponseWriter, r *http.Request) {
 // handleList answers a workspace's worktrees and its repository's local
 // branches (the bases a new branch can start from). A read, but it names
 // paths on the host: another site's page gets nothing.
+// A view-only client gets neither a worktree's path nor its setup run.
 func (a *worktreeAPI) handleList(w http.ResponseWriter, r *http.Request) {
 	if msg := crossSiteRejection(a.allowed, r); msg != "" {
 		jsonError(w, msg, http.StatusForbidden)
@@ -243,8 +244,14 @@ func (a *worktreeAPI) handleList(w http.ResponseWriter, r *http.Request) {
 	if list.Worktrees == nil {
 		list.Worktrees = []Worktree{}
 	}
+	// A view-only client is sent no worktree's folder, as a snapshot sends it
+	// no pane's (withoutMeta), nor its setup run.
+	view := isViewOnly(r)
 	for i, wt := range list.Worktrees {
-		if wt.Linked {
+		switch {
+		case view:
+			list.Worktrees[i].Path = ""
+		case wt.Linked:
 			list.Worktrees[i].Setup = a.setup.latestRef(wt.Path, "setup")
 		}
 	}

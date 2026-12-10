@@ -635,7 +635,8 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   device within one poll of a move can reach the window that took the id
 - **Worktrees** (`GET /api/mux/worktrees?groupId=` → `{repoName, worktrees, branches}`, each linked
   worktree with its newest setup run's state (`setup: {runId, state, ...}`, no output, Worktree
-  setup below), `POST /api/mux/worktrees` `{groupId, branch, base, label}` → `{ok, id, setup?}`, `POST
+  setup below); a view-only client gets no worktree's `path` and no `setup`, as a snapshot sends it no
+  pane's folder (`withoutMeta`), `POST /api/mux/worktrees` `{groupId, branch, base, label}` → `{ok, id, setup?}`, `POST
   /api/mux/worktrees/open` `{groupId, branch}` → `{ok, id, alreadyOpen}`, `DELETE
   /api/mux/worktrees/{id}` `{force, path, branch}` → `{ok, teardown?}`; `server/mux_worktrees.go`, two
   implementations behind `worktreeMux`, picked by `worktreeMuxFor`). `caps.worktrees`: Herdr ≥
