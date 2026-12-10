@@ -59,17 +59,19 @@ over 256 KiB opens as its source, with a note that it is too large to preview.
   SVG goes through the share sheet (Save to Files). An SVG pasted into a note app usually shows as text: use the PNG
   there.
 - **Front matter** (the `---` block at the top of docs and MDX pages) is shown as a code block.
-- **Raw HTML and MDX components** are shown as the text they are, never run. There are two
-  exceptions:
-  - A `<details>` block with its `<summary>` shows as a section you tap to expand, and the
-    Markdown inside it renders as usual. Only its `open` attribute is kept, and a `<details>`
-    without its `</details>` stays text.
-  - In a table cell, where Markdown has no line breaks or lists, `<br>` breaks the line, and
-    `<ul>`, `<ol>`, `<li>`, `<details>` and `<summary>` show a list or a section to expand.
-    Their attributes are dropped (except `open`), and when their tags do not pair up they stay
-    text.
-- **Images are never loaded.** An image inside the root shows as a link that opens the file in
-  Files; an image on the web shows as a link to its site.
+- **HTML** in the file shows as it does on GitHub: `<p align="center">`, `<div>`, `<img>`,
+  `<picture>`, `<kbd>`, `<sub>`, `<sup>`, `<details>` with its `<summary>`, HTML tables (with
+  `colspan`, `rowspan` and `align`), headings, lists and links. Only these tags and attributes
+  are kept: scripts, styles, event handlers (`onclick`...), forms, frames, `<svg>` and every
+  `style` or `class` are dropped, and the text of a dropped tag still shows. An unclosed tag is
+  closed the way a browser closes it. MDX components show nothing but their text.
+- **Images inside the root show**, from `![](...)` or `<img>`: each is read as it scrolls into
+  view, and a click opens it in Files. An image that cannot be shown (missing, too large, or a
+  file that may hold secrets) stays a link, `image: <name>`. **An image on the web is not
+  loaded**: it shows as a link to its site. In the [desktop app](/installation/desktop/), a file
+  that names https images on other sites offers **Show images from other hosts** above the
+  preview: the app then downloads that file's images on your computer, and each site learns your
+  IP address and when you opened the file. The choice lasts for that file in that tab only.
 
 Links:
 

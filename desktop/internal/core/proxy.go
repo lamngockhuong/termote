@@ -31,7 +31,8 @@ import (
 //     the app, the target's server and start options, opening it on a
 //     phone and its password, its machines, logs and skill
 //     (tools_page.go), opening a window, a page's title;
-//     windows.go), with the token
+//     windows.go), an image of another host for a previewed Markdown file
+//     (remote_image.go), with the token
 //     too; /desktop/offline and /desktop/retry are pages the window is sent
 //     to when the target cannot be reached, /desktop/app-old the one when
 //     the server's API is newer than the app's page, and GET /desktop/update
@@ -88,6 +89,10 @@ type Proxy struct {
 	// Badge shows the page's count on the app's icon (nil: the route
 	// answers 404).
 	Badge *Badge
+	// RemoteImages reads an image of another host for a previewed Markdown
+	// file, once the user asked for that file's (nil: the route answers
+	// 404).
+	RemoteImages *RemoteImages
 	// AutoPair pairs the app automatically (nil: never).
 	AutoPair *AutoPairer
 	// Settings keeps the targets the app signed in to (nil: none kept).
@@ -369,6 +374,12 @@ func (p *Proxy) serveOwn(w http.ResponseWriter, r *http.Request) {
 		p.serveWindowMain(w, r)
 	case "/desktop/title":
 		p.serveTitle(w, r)
+	case "/desktop/image":
+		if p.RemoteImages == nil {
+			writeJSONCode(w, http.StatusNotFound, "not_found", "not found")
+			return
+		}
+		p.RemoteImages.serveHTTP(w, r)
 	default:
 		writeJSONCode(w, http.StatusNotFound, "not_found", "not found")
 	}

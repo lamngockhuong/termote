@@ -15,6 +15,7 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react'
@@ -513,6 +514,8 @@ function WorkingTreePreview({
 }) {
   const { t } = useT()
   const [content, setContent] = useState<Content>({ kind: 'loading' })
+  // Where its preview reads the images the file names
+  const images = useMemo(() => ({ paneId, root }), [paneId, root])
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: version re-reads the file
   useEffect(() => {
@@ -566,6 +569,7 @@ function WorkingTreePreview({
       onFollow={onFollow}
       notify={notify}
       onOutline={onOutline}
+      images={images}
     />
   )
 }

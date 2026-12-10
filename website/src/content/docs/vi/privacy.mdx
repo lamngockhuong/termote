@@ -6,7 +6,7 @@ head:
     content: "Chính sách quyền riêng tư | Termote"
 ---
 
-**Ngày hiệu lực:** 2026-12-09
+**Ngày hiệu lực:** 2026-12-10
 
 Termote là phần mềm tự host: server, PWA và ứng dụng desktop đều chạy trên máy của bạn, và người duy trì không nhận
 được gì từ Termote của bạn. Không có tài khoản nào với người duy trì, không có telemetry, không gửi báo cáo lỗi.
@@ -93,6 +93,11 @@ là `https://termote.ohnice.app`. Tắt thông báo trong trình duyệt đó, h
 - **Cài Termote:** sau khi bạn đồng ý, ứng dụng chạy trình cài đặt đi kèm, trình này tải bản phát hành từ GitHub.
 - **Thêm máy:** ứng dụng chạy `ssh` và `ssh-keygen` của bạn; sau khi bạn đồng ý từng bước, nó thêm một khóa vào máy
   đó và có thể cài hoặc cập nhật Termote ở đó.
+- **Ảnh từ máy khác:** khi file Markdown bạn xem trước có ảnh https trên một trang khác, ảnh đó chỉ là một liên
+  kết cho tới khi bạn bấm **Hiện ảnh từ máy khác** phía trên bản xem trước. Lúc đó ứng dụng tải các ảnh ấy của
+  file từ trang chứa chúng, ngay trên máy bạn, không kèm cookie hay trang dẫn tới. Mỗi trang sẽ biết địa chỉ IP
+  của bạn, lúc bạn mở file và ảnh nào của nó được file nhắc tới. Lựa chọn này chỉ áp dụng cho file đó trong tab
+  đó và không được lưu lại.
 
 Thông báo của ứng dụng đến từ server qua chính kết nối cục bộ đó và do hệ điều hành hiển thị; chúng không đi qua dịch
 vụ push nào.

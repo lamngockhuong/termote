@@ -11,6 +11,12 @@ import { ThemeProvider } from '../contexts/theme-context'
 import type { Token } from '../utils/highlight'
 import MarkdownPreview from './markdown-preview'
 
+const desktop = vi.hoisted(() => ({ isDesktop: vi.fn(() => false) }))
+vi.mock('../utils/desktop', async (orig) => ({
+  ...(await orig<typeof import('../utils/desktop')>()),
+  isDesktop: desktop.isDesktop,
+}))
+
 const mockHighlight = vi.fn()
 vi.mock('../utils/highlight', async (orig) => ({
   ...(await orig<typeof import('../utils/highlight')>()),
@@ -88,15 +94,21 @@ describe('MarkdownPreview: rendering', () => {
     )
   })
 
-  it('shows raw HTML and MDX JSX as text, never as elements', () => {
+  it('renders an allow list of raw HTML; MDX JSX, scripts and handlers never become elements', () => {
     const { container } = show(
-      "import Tabs from './tabs'\n\n<Tabs items={[1]} />\n\n<img src=x onerror=alert(1)>\n\n<script>alert(1)</script>",
+      'import Tabs from \'./tabs\'\n\n<Tabs items={[1]} />\n\n<img src=x onerror=alert(1)>\n\n<script>alert(1)</script>\n\n<p align="center">H<sub>2</sub>O <kbd>Ctrl</kbd></p>',
     )
-    expect(container.querySelector('img')).toBeNull()
     expect(container.querySelector('script')).toBeNull()
     expect(container.querySelector('tabs')).toBeNull()
+    expect(container.querySelector('[onerror]')).toBeNull()
+    expect(container).not.toHaveTextContent('alert(1)')
+    // No image source given: a relative image stays a link
+    expect(container.querySelector('img')).toBeNull()
+    expect(screen.getByRole('button', { name: 'image: x' })).toBeVisible()
     expect(container).toHaveTextContent("import Tabs from './tabs'")
-    expect(container).toHaveTextContent('<Tabs items={[1]} />')
+    const p = container.querySelector('p[align="center"]') as HTMLElement
+    expect(p.querySelector('sub')).toHaveTextContent('2')
+    expect(p.querySelector('kbd')).toHaveTextContent('Ctrl')
   })
 
   it('folds <details> blocks into disclosures whose body is still markdown', () => {
@@ -143,13 +155,14 @@ describe('MarkdownPreview: rendering', () => {
     expect(container).not.toHaveTextContent('</summary>')
   })
 
-  it('leaves an unclosed <details> and the HTML around it as text', () => {
+  it('closes an unclosed <details> at the end of the file, as GitHub does', () => {
     const { container } = show(
       '<details><summary>Open</summary>\n\nBody <b>x</b>',
     )
-    expect(container.querySelector('details')).toBeNull()
-    expect(container.querySelector('b')).toBeNull()
-    expect(container).toHaveTextContent('<details><summary>Open</summary>')
+    const details = container.querySelector('details') as HTMLElement
+    expect(details.querySelector('summary')).toHaveTextContent('Open')
+    expect(details.querySelector('b')).toHaveTextContent('x')
+    expect(container).not.toHaveTextContent('<details>')
   })
 
   it('gives headings GitHub ids', () => {
@@ -339,6 +352,42 @@ describe('MarkdownPreview: links', () => {
     expect(scrollIntoView).toHaveBeenCalled()
   })
 
+  it('goes to an <a name> or an id of the HTML of the file', () => {
+    show(
+      [
+        '<a name="top"></a>',
+        '',
+        '<h2 id="intro">Intro</h2>',
+        '',
+        '[up](#top) [intro](#intro) [Intro](#Intro)',
+      ].join('\n'),
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'up' }))
+    expect(scrollIntoView.mock.contexts.at(-1)).toHaveAttribute(
+      'data-name',
+      'user-content-top',
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'intro' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Intro' }))
+    for (const el of scrollIntoView.mock.contexts.slice(1))
+      expect(el).toHaveAttribute('id', 'user-content-intro')
+    // The id written in the file is kept, not one made from the text
+    expect(screen.getByRole('heading', { name: 'Intro' }).id).toBe(
+      'user-content-intro',
+    )
+  })
+
+  it('opens the closed HTML disclosures around a heading it scrolls to', () => {
+    const { container } = show(
+      '[go](#deep)\n\n<details><summary>S</summary><div><h3>Deep</h3></div></details>',
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'go' }))
+    expect(
+      (container.querySelector('details') as HTMLDetailsElement).open,
+    ).toBe(true)
+    expect(scrollIntoView.mock.contexts.at(-1)).toHaveTextContent('Deep')
+  })
+
   it('says when a heading is missing', () => {
     const p = show('[go](#nowhere)')
     fireEvent.click(screen.getByRole('button', { name: 'go' }))
@@ -350,9 +399,14 @@ describe('MarkdownPreview: links', () => {
     const ref = screen.getByRole('button', { name: '1' })
     expect(ref.id).toBe('user-content-fnref-1')
     fireEvent.click(ref)
+    expect(scrollIntoView.mock.contexts[0]).toHaveAttribute(
+      'id',
+      'user-content-fn-1',
+    )
     const back = screen.getByRole('button', { name: /Back to reference 1/ })
     fireEvent.click(back)
     expect(scrollIntoView).toHaveBeenCalledTimes(2)
+    expect(scrollIntoView.mock.contexts[1]).toBe(ref)
   })
 
   it('opens http(s) links in a new tab, naming the host', () => {
@@ -514,7 +568,7 @@ describe('MarkdownPreview: start kept while diagrams draw', () => {
 })
 
 describe('MarkdownPreview: images', () => {
-  it('never loads an image', () => {
+  it('loads no image without a place to read it from', () => {
     const p = show(
       '![shot](img/shot.png) ![](img/b.png) ![remote](https://cdn.example/x.png) ![bad](javascript:x)',
     )
@@ -537,6 +591,334 @@ describe('MarkdownPreview: images', () => {
   it('an image without a usable source or name says so', () => {
     show('![](javascript:x)')
     expect(screen.getByText('[image: unavailable]')).toBeInTheDocument()
+  })
+})
+
+describe('MarkdownPreview: images read through files/raw', () => {
+  const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+  const IMAGES = { paneId: '%1', root: '/repo' }
+  let made = 0
+  beforeEach(() => {
+    made = 0
+    URL.createObjectURL = vi.fn(() => `blob:u${++made}`)
+    URL.revokeObjectURL = vi.fn()
+  })
+  const png = () =>
+    new Response(PNG, { headers: { 'Content-Type': 'image/png' } })
+  const refused = (code: string, status = 403) =>
+    new Response(JSON.stringify({ error: 'x', code }), { status })
+  const asked = (fetch: ReturnType<typeof vi.fn>) =>
+    fetch.mock.calls.map(([u]) => new URL(String(u), 'http://h'))
+
+  it('names an image without alt by its file', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => png()),
+    )
+    show('![](../logo.png)', { images: IMAGES })
+    expect(
+      await screen.findByRole('img', { name: 'logo.png' }),
+    ).toHaveAttribute('src', 'blob:u1')
+  })
+
+  it('reads an image only once it nears the scroll box', async () => {
+    const fetch = vi.fn(async () => png())
+    vi.stubGlobal('fetch', fetch)
+    let seen: ((e: { isIntersecting: boolean }[]) => void) | undefined
+    let root: Element | null | undefined
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(
+          cb: (e: { isIntersecting: boolean }[]) => void,
+          opts: { root: Element | null },
+        ) {
+          seen = cb
+          root = opts.root
+        }
+        observe() {}
+        disconnect() {}
+      },
+    )
+    show('![Logo](../logo.png)', { images: IMAGES })
+    await act(async () => {})
+    expect(fetch).not.toHaveBeenCalled()
+    expect(root).toBeInstanceOf(HTMLElement)
+    act(() => seen?.([{ isIntersecting: true }]))
+    expect(await screen.findByRole('img', { name: 'Logo' })).toBeInTheDocument()
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows a relative image from a blob: URL, at its size, and opens it on a click', async () => {
+    const fetch = vi.fn(async () => png())
+    vi.stubGlobal('fetch', fetch)
+    const p = show(
+      '<p align="center"><img src="../logo.png" width="120" alt="Logo"></p>',
+      { images: IMAGES },
+    )
+    const img = await screen.findByRole('img', { name: 'Logo' })
+    expect(img).toHaveAttribute('src', 'blob:u1')
+    expect(img).toHaveAttribute('width', '120')
+    const [url] = asked(fetch)
+    expect(url.pathname).toBe('/api/mux/panes/%251/files/raw')
+    expect(url.searchParams.get('path')).toBe('docs/logo.png')
+    expect(url.searchParams.get('root')).toBe('/repo')
+    expect(url.searchParams.has('reveal')).toBe(false)
+    fireEvent.click(img)
+    expect(p.onFollow).toHaveBeenCalledWith(
+      { kind: 'path', path: 'docs/logo.png', anchor: undefined },
+      0,
+      { newTab: false },
+    )
+    p.unmount()
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:u1')
+  })
+
+  it('shows an SVG from a data: URL, never a blob:', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () => new Response('<svg xmlns="http://www.w3.org/2000/svg"/>'),
+      ),
+    )
+    show('![icon](icon.svg)', { images: IMAGES })
+    const img = await screen.findByRole('img', { name: 'icon' })
+    expect(img.getAttribute('src')).toMatch(/^data:image\/svg\+xml;base64,/)
+    expect(URL.createObjectURL).not.toHaveBeenCalled()
+  })
+
+  it('keeps the link of an image that cannot be read', async () => {
+    const fetch = vi.fn(async (u: string) =>
+      u.includes('secret')
+        ? refused('sensitive')
+        : u.includes('huge')
+          ? refused('too_large', 413)
+          : new Response('', { status: 404 }),
+    )
+    vi.stubGlobal('fetch', fetch)
+    show('![](.env/secret.png) ![](huge.png) ![](gone.png)', {
+      images: IMAGES,
+    })
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3))
+    for (const name of ['secret.png', 'huge.png', 'gone.png'])
+      expect(
+        await screen.findByRole('button', { name: `image: ${name}` }),
+      ).toBeInTheDocument()
+    expect(document.querySelector('img')).toBeNull()
+  })
+
+  it('reads no image on another host: it stays a link', async () => {
+    const fetch = vi.fn()
+    vi.stubGlobal('fetch', fetch)
+    show('<img src="https://cdn.example/x.png"> ![](//evil.example/y.png)', {
+      images: IMAGES,
+    })
+    expect(
+      screen.getByRole('link', { name: 'image: cdn.example' }),
+    ).toHaveAttribute('target', '_blank')
+    await act(async () => {})
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('reads at most three images at once', async () => {
+    const pending: (() => void)[] = []
+    let open = 0
+    let most = 0
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        () =>
+          new Promise<Response>((resolve) => {
+            most = Math.max(most, ++open)
+            pending.push(() => {
+              open--
+              resolve(png())
+            })
+          }),
+      ),
+    )
+    const md = Array.from({ length: 30 }, (_, i) => `![i${i}](i${i}.png)`)
+    show(md.join('\n\n'), { images: IMAGES })
+    for (let done = 0; done < 30; ) {
+      await waitFor(() => expect(pending.length).toBeGreaterThan(0))
+      while (pending.length) {
+        ;(pending.shift() as () => void)()
+        done++
+      }
+    }
+    await waitFor(() => expect(screen.getAllByRole('img')).toHaveLength(30))
+    expect(most).toBe(3)
+  })
+
+  it('drops the reads still waiting when the preview closes', async () => {
+    const pending: (() => void)[] = []
+    const fetch = vi.fn(
+      () =>
+        new Promise<Response>((resolve) => {
+          pending.push(() => resolve(png()))
+        }),
+    )
+    vi.stubGlobal('fetch', fetch)
+    const md = Array.from({ length: 6 }, (_, i) => `![i${i}](i${i}.png)`)
+    const p = show(md.join('\n\n'), { images: IMAGES })
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3))
+    p.unmount()
+    for (const go of pending) go()
+    await act(async () => {})
+    expect(fetch).toHaveBeenCalledTimes(3)
+    expect(URL.createObjectURL).not.toHaveBeenCalled()
+  })
+
+  it('tries a read refused as busy again', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      let n = 0
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => (++n === 1 ? refused('busy', 429) : png())),
+      )
+      show('![a](a.png)', { images: IMAGES })
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(500)
+      })
+      expect(await screen.findByRole('img', { name: 'a' })).toHaveAttribute(
+        'src',
+        'blob:u1',
+      )
+      expect(n).toBe(2)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('shows an image inside a link as the link, not a button of its own', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => png()),
+    )
+    show(
+      '<a href="https://ci.example/run"><img src="badge.png" alt="CI"></a>',
+      {
+        images: IMAGES,
+      },
+    )
+    const img = await screen.findByRole('img', { name: 'CI' })
+    expect(img.closest('a')).toHaveAttribute('href', 'https://ci.example/run')
+    expect(img.closest('button')).toBeNull()
+  })
+
+  it('shows the source image of a <picture>, its sources choosing nothing', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => png()),
+    )
+    const { container } = show(
+      '<picture id="p"><source media="(prefers-color-scheme: dark)" srcset="dark.png"><img id="i" src="light.png" alt="Logo"></picture>',
+      { images: IMAGES },
+    )
+    const img = await screen.findByRole('img', { name: 'Logo' })
+    expect(container.querySelector('source, picture')).toBeNull()
+    // Their ids stay, prefixed, as targets of a link
+    expect(img.closest('#user-content-i')).not.toBeNull()
+    expect(img.closest('#user-content-p')).not.toBeNull()
+  })
+})
+
+describe('MarkdownPreview: images of other hosts in the desktop app', () => {
+  const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+  const FILE =
+    '<a href="https://ci.example/run"><img src="https://ci.example/badge.png" alt="CI"></a> ![](http://plain.example/x.png)'
+  const SHOW = 'Show images from other hosts'
+  beforeEach(() => {
+    URL.createObjectURL = vi.fn(() => 'blob:remote')
+    URL.revokeObjectURL = vi.fn()
+  })
+  afterEach(() => desktop.isDesktop.mockReturnValue(false))
+
+  it('offers nothing on the web, and reads nothing', async () => {
+    const fetch = vi.fn()
+    vi.stubGlobal('fetch', fetch)
+    show(FILE)
+    await act(async () => {})
+    expect(screen.queryByRole('button', { name: SHOW })).toBeNull()
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('offers nothing for a file without one', () => {
+    desktop.isDesktop.mockReturnValue(true)
+    show('![](a.png) ![](http://plain.example/x.png)')
+    expect(screen.queryByRole('button', { name: SHOW })).toBeNull()
+  })
+
+  it('reads them through the app only once asked, for this preview only', async () => {
+    desktop.isDesktop.mockReturnValue(true)
+    const fetch = vi.fn(async () => new Response(PNG))
+    vi.stubGlobal('fetch', fetch)
+    const a = show(FILE)
+    const b = render(
+      <ThemeProvider>
+        <MarkdownPreview
+          text={FILE}
+          path="docs/guide/intro.md"
+          wrap={false}
+          onFollow={vi.fn()}
+          notify={vi.fn()}
+        />
+      </ThemeProvider>,
+    )
+    await act(async () => {})
+    expect(fetch).not.toHaveBeenCalled()
+    expect(
+      screen.getAllByText(
+        'The hosts that serve them learn your IP address and when you open this file.',
+      ),
+    ).toHaveLength(2)
+    fireEvent.click(within(a.container).getByRole('button', { name: SHOW }))
+    const img = await within(a.container).findByRole('img', { name: 'CI' })
+    expect(img).toHaveAttribute('src', 'blob:remote')
+    expect(img.closest('a')).toHaveAttribute('href', 'https://ci.example/run')
+    expect(within(a.container).queryByRole('button', { name: SHOW })).toBeNull()
+    expect(fetch).toHaveBeenCalledTimes(1)
+    const [url] = fetch.mock.calls[0] as unknown as [string]
+    expect(new URL(url, 'http://h').searchParams.get('url')).toBe(
+      'https://ci.example/badge.png',
+    )
+    // The other preview of the same file still asks
+    expect(within(b.container).queryByRole('img')).toBeNull()
+    expect(
+      within(b.container).getByRole('button', { name: SHOW }),
+    ).toBeInTheDocument()
+  })
+
+  it('names an image without alt by its host', async () => {
+    desktop.isDesktop.mockReturnValue(true)
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(PNG)),
+    )
+    show('![](https://cdn.example/logo.png)')
+    fireEvent.click(screen.getByRole('button', { name: SHOW }))
+    expect(
+      await screen.findByRole('img', { name: 'cdn.example' }),
+    ).toHaveAttribute('src', 'blob:remote')
+  })
+
+  it('keeps the link of an image the app cannot read', async () => {
+    desktop.isDesktop.mockReturnValue(true)
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(JSON.stringify({ code: 'not_image' }), { status: 415 }),
+      ),
+    )
+    show('![logo](https://cdn.example/logo.png)')
+    fireEvent.click(screen.getByRole('button', { name: SHOW }))
+    await act(async () => {})
+    expect(
+      screen.getByRole('link', { name: 'image: cdn.example' }),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('img')).toBeNull()
   })
 })
 
@@ -594,6 +976,36 @@ describe('MarkdownPreview: lines of a draft', () => {
     )
     expect(at('details')).toBe('21')
     expect(at('details > p')).toBe('24')
+  })
+
+  it('marks HTML blocks, and the blocks of a <div> they wrap', () => {
+    const { container } = show(
+      [
+        '---', // 1
+        'a: b', // 2
+        '---', // 3
+        'intro', // 4
+        '', // 5
+        '<p align="center">', // 6
+        '  <img src="logo.png">', // 7
+        '</p>', // 8
+        '', // 9
+        '<div align="center">', // 10
+        '', // 11
+        '## Inside', // 12
+        '', // 13
+        'Text', // 14
+        '', // 15
+        '</div>', // 16
+      ].join('\n'),
+      { editing: true },
+    )
+    const at = (sel: string) =>
+      (container.querySelector(sel) as HTMLElement).dataset.line
+    expect(at('p[align]')).toBe('6')
+    expect(at('div[align]')).toBe('10')
+    expect(at('div[align] > h2')).toBe('12')
+    expect(at('div[align] > p')).toBe('14')
   })
 
   it('marks nothing in a file only viewed', () => {

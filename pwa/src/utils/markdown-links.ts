@@ -142,11 +142,16 @@ export function rehypeHeadingIds() {
   }
 }
 
+// Elements whose blocks rehypeSourceLines marks too: a disclosure, and the
+// <div> a README wraps its top in (<div align="center">)
+const LINED_PARENTS = new Set(['details', 'div'])
+
 // A rehype plugin: each block at the top of the file, and each block of a
-// disclosure there, gets the line of the file it starts on as data-line
-// (its line in the body, after offset lines of front matter), where the
-// Markdown editor and its preview scroll together. A block the parser gave
-// no position (a footnote list) gets none.
+// disclosure or a <div> there, gets the line of the file it starts on as
+// data-line (its line in the body, after offset lines of front matter),
+// where the Markdown editor and its preview scroll together. A block the
+// parser gave no position (a footnote list) gets none. The tree is at most
+// MAX_HTML_DEPTH deep (rehypeHtmlDepth).
 export function rehypeSourceLines(offset = 0) {
   const mark = (parent: HastNode) => {
     // A root and an element always have their children
@@ -155,7 +160,7 @@ export function rehypeSourceLines(offset = 0) {
       const line = node.position?.start.line
       if (line !== undefined)
         node.properties = { ...node.properties, dataLine: line + offset }
-      if (node.tagName === 'details') mark(node)
+      if (LINED_PARENTS.has(node.tagName as string)) mark(node)
     }
   }
   return (tree: HastNode) => mark(tree)
@@ -190,17 +195,23 @@ export function rehypeMermaidIndex() {
   }
 }
 
-// The element an anchor names inside container: a heading ("#intro"), or a
+// The element an anchor names inside container: a heading ("#intro"), an
+// element of the file's HTML with that id or <a name> (data-name), or a
 // footnote whose link already carries the prefix. Matched exactly, then in
 // lower case.
 export function findAnchor(
   container: ParentNode,
   anchor: string,
 ): Element | undefined {
-  const els = Array.from(container.querySelectorAll('[id]'))
+  const els = Array.from(container.querySelectorAll('[id], [data-name]'))
   for (const want of [anchor, anchor.toLowerCase()]) {
-    const el = els.find((e) => e.id === ID_PREFIX + want || e.id === want)
-    if (el) return el
+    for (const key of ['id', 'data-name']) {
+      const el = els.find((e) => {
+        const v = e.getAttribute(key)
+        return v === ID_PREFIX + want || v === want
+      })
+      if (el) return el
+    }
   }
   return undefined
 }

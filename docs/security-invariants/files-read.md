@@ -350,31 +350,55 @@ Part of the [security invariants](README.md): Files/Changes, Places, previews, t
   sensitive-name `reveal`, the size limits. In the PWA such a file is a Files tab of its own
   (`FileTab.mentioned` holds the id), pinned: read only (no edit, rename, delete, download, blame, review
   comment or link followed), kept when the pane's root moves, and never kept on the device.
-- **`<details>` in a previewed Markdown file** (`detailsBlocks` in
-  `pwa/src/utils/markdown-safety.ts`, Files/Changes only): raw HTML is never parsed or passed to
-  React. A remark plugin, run before `htmlAsText`, folds an html node that is exactly a
-  `<details …>` (optionally with `<summary …>…</summary>`) up to its matching `</details>`, at
-  block level only, into a `details` node built from markdown nodes: no attribute but `open` is
-  kept, the summary is a text node (its inline tags dropped), the body stays markdown under the
-  same link and image rules. Tags are paired in one pass per level and nesting past 32 levels
-  stays text, so a crafted file cannot stall the page. Anything else, an unclosed `<details>`
-  included, stays text.
-- **Tags in a table cell of a previewed Markdown file** (`tableCellTags` in
-  `pwa/src/utils/markdown-safety.ts`, Files/Changes only): raw HTML is never parsed or passed to
-  React. A remark plugin, run after `detailsBlocks` and before `htmlAsText`, looks only at the
-  html nodes of a table cell (each one tag there) that are exactly `<br>` (`<br/>`, `<br />`, no
-  attribute) or an opening or closing `ul`, `ol`, `li`, `details` or `summary`. `<br>` becomes a
-  markdown `break`; the others are rebuilt as nodes with no attribute but a `<details>`' `open`,
-  holding the cell's own markdown nodes (same link and image rules). They are rebuilt only when
-  every one of them pairs up in one pass: a `li` only in a list, a list holding nothing but its
-  items, a `summary` only first in a `details` and holding no tag, nesting at most 32 deep;
-  otherwise the cell keeps them as text (its `<br>` still breaks the line). Any other tag stays
-  text.
+- **HTML in a previewed Markdown file** (`filesHtmlPlugins` in `pwa/src/utils/markdown-html.ts`,
+  `pwa/src/components/markdown-preview.tsx`, Files/Changes only, web, PWA and desktop app alike): a
+  file's raw HTML is parsed with its markdown into one tree and only an allow list of it is kept;
+  React builds the elements from that tree, never `innerHTML`/`dangerouslySetInnerHTML`, and the
+  page's CSP is unchanged. The rehype plugins run in this order: `rehypeRawOrText` (rehype-raw, the
+  parse5 a browser does; HTML nested deep enough to overflow its recursive conversion, a few
+  thousand levels, is caught as a `RangeError` and the file's HTML then shows as text), then
+  `rehypeHtmlDepth` (with a stack, no recursion: an element nested past 64 levels becomes its text,
+  so hast-util-sanitize and React never recurse deeper), then rehype-sanitize with
+  `FILES_HTML_SCHEMA`, then `rehypeSafeUrls`. The schema is built from nothing, not from
+  `defaultSchema`: tags `p div span img picture source a br sub sup kbd b i em strong del details
+  summary table thead tbody tfoot tr th td caption colgroup col h1`–`h6 ul ol li hr code pre
+  blockquote section input`; any other tag is dropped and its text kept, but `script` and `style`
+  are dropped whole (`template` content is never a child); no comment, no doctype. Attributes:
+  `align` only `left|center|right|justify` (on `p`, `div`, headings, `th`, `td`), `width`/`height`
+  on `img` only `^\d{1,5}$`, `colspan`/`rowspan` only `^\d{1,3}$`, `alt`, `title`, `href` on `a`,
+  `src`/`srcset` on `img`, `srcset` on `source` (only inside `picture`), `open` on `details`; no
+  `on*`, `style`, `class` or `data-*` from the file, so it cannot take the app's classes or marks
+  (`md-table`, `data-cell`, `data-line`, ...). Only what markdown makes itself is kept beyond that,
+  with its values only: a footnote's `data-footnote-*`, `aria-describedby`/`aria-label` and the
+  classes `sr-only`, `footnotes`, `data-footnote-backref`; a task list's `task-list-item`,
+  `contains-task-list` and `input`, always `type=checkbox` and `disabled`; a code block's class
+  only `^language-`. HTML can write the same values; none changes anything of the app. Every `id`,
+  `name` and `aria-describedby` gets the prefix `user-content-` once (rehype-sanitize's
+  `clobber`; remark-rehype runs with `clobberPrefix: ''`), so none equals an id of the app or a
+  global of the page (`document.getElementById`, `window.location`); `findAnchor` matches `#x`
+  against that prefix, on ids and on an `<a name>`'s `data-name`. `href`, `src` and `srcset` keep
+  only `http`/`https` or a relative path (the schema's `protocols`), and `rehypeSafeUrls` checks
+  each again, each `srcset` candidate too, with `safeUrl` after dropping control characters and
+  blanks from the scheme: `javascript:` in any case or entity form, `data:`, `vbscript:`, `file:`,
+  `//host` and `\\host` are removed. Links then follow the preview's rules (relative ones stay
+  under the pane's root, http(s) ones open in a new tab with `noopener noreferrer`). A relative
+  image (`![]()` or `<img>`) is read through `files/raw` (`useMarkdownImage` in
+  `pwa/src/hooks/use-markdown-image.ts`) with every check of that route (pane root, deny lists,
+  never `reveal`, so a sensitive one stays a link, its size and pixel limits and slots), only once
+  within 200px of the visible part, at most three at a time across previews (a `busy` refusal is
+  tried again three times), and shown from a `blob:` URL of the raster type its bytes show or,
+  for an SVG, a `data:` URL (`imageSource`), revoked when replaced or unmounted; a read that fails
+  leaves the link it was. An image on another host is a link and never loads on the web and in
+  the PWA; in the desktop app it loads only once the user asks for that file's (see Desktop remote
+  images in `desktop.md`), and never an http one. `srcset` is never rendered and a `<source>`
+  renders nothing. The Chat view never uses this: its HTML stays text (`htmlAsText`).
 - **Tables in a previewed Markdown file** (`pwa/src/components/markdown-table.tsx`,
   `pwa/src/utils/table-prefs.ts`, Files/Changes only): the tools (expand, full screen, column
   resize and hide, tall cells cut) are React elements and plain CSS (`.md-table`, `.md-cell`,
-  `data-cell`, `data-clamped`, `tr[data-open]` in `index.css`); no `innerHTML`. A file cannot
-  give those classes or marks to its own content: raw HTML stays text (`htmlAsText`). A cell's
+  `data-cell`, `data-clamped`, `tr[data-open]` in `index.css`); no `innerHTML`. An HTML table
+  of the file goes through the same `MdTable`; the file cannot give those classes or marks to its
+  own content, since the schema drops `class`, `data-*` and `style` (see HTML in a previewed
+  Markdown file). A table without a header row gets no column tools and keeps no set-up. A cell's
   content keeps the preview's link and image rules, in full screen too, where a link is followed
   only once the full screen's history entry is gone. The set-up is kept in this browser's
   `localStorage` (`termote-md-tables`, `loadTables`/`saveTables` in `files-persist.ts`), keyed by

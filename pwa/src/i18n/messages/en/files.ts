@@ -513,6 +513,11 @@ export default {
   'files.markdown.image': 'image: {name}',
   'files.markdown.imageMissing': '[image: {name}]',
   'files.markdown.unavailable': 'unavailable',
+  // The desktop app's button above a Markdown preview naming images of
+  // other hosts: the app then reads them for this file only
+  'files.markdown.remoteImages': 'Show images from other hosts',
+  'files.markdown.remoteImagesNote':
+    'The hosts that serve them learn your IP address and when you open this file.',
   'files.markdown.frontMatter': 'front matter',
   'files.markdown.headingMissing': 'Heading not found',
   'files.markdown.outline': 'Outline',

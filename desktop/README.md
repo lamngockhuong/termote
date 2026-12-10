@@ -188,6 +188,7 @@ with `logs clean --json` after a dialog (`internal/core/logs.go`); Skills runs `
 | `internal/core/streams.go`        | The terminal over Wails Streams, relayed to the server's WebSocket                                       |
 | `internal/core/csp.go`            | The server's security headers on the files the app serves                                                |
 | `internal/core/save.go`           | Downloads written where the save dialog says                                                             |
+| `internal/core/remote_image.go`   | `/desktop/image`: an https image of another host for a Markdown preview, once the user asks              |
 | `internal/core/prefs.go`          | The page's language and notification choices                                                             |
 | `internal/core/native_text.go`    | The words of the native dialogs and menu, in English and Vietnamese, as the page's language says         |
 | `internal/core/page_text.go`      | The words of the app's own pages and of the messages they show, joined to the native ones                |

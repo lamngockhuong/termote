@@ -75,9 +75,11 @@ interface TableView {
 
 const TableViewContext = createContext<TableView | null>(null)
 
-// A GFM table always has its header row
+// The cells of its header row: a GFM table always has one, an HTML table
+// of the file may have none
 function headerCells(table: HTMLTableElement): HTMLTableCellElement[] {
-  return [...(table.tHead as HTMLTableSectionElement).rows[0].cells]
+  const row = table.tHead?.rows[0]
+  return row ? [...row.cells] : []
 }
 
 // The hidden columns, unless they would leave none
@@ -578,6 +580,8 @@ export function MdTh({
   // Only rendered by a table's (MdTable's) rows, its own header cells
   const view = useContext(TableViewContext) as TableView
   const col = view.columnOf(node)
+  // A header cell outside the header row (an HTML table's): no tools
+  if (col < 0) return <th {...props}>{children}</th>
   const name = textOf(node as HastNode).trim()
   return (
     <th {...props} className="group/th relative">

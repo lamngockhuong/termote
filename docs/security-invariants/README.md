@@ -108,8 +108,7 @@ Covers Files/Changes, Places, previews, the editor, state kept on the device, do
 - Branch since its base
 - Places
 - A file the agent named
-- `<details>` in a previewed Markdown file
-- Tags in a table cell of a previewed Markdown file
+- HTML in a previewed Markdown file
 - Tables in a previewed Markdown file
 - Mermaid diagrams
 - Full-screen image viewer
@@ -160,6 +159,7 @@ Covers the desktop app and its proxy between the webview and the desktop socket.
 - Desktop Content-Security-Policy
 - Desktop terminal relay
 - Desktop save
+- Desktop remote images
 - Desktop notifications
 - Desktop icon badge
 - Desktop targets and web access

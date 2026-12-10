@@ -1550,10 +1550,14 @@ One store per pane for the tree (`use-files.ts`) and for the status
 off to a minute on errors), shared by the mobile view and the desktop panel. Highlighting runs
 in a worker with a 3 s timeout and only for files up to 256 KiB, 5000 lines and 2000 characters
 a line; tokens are rendered as spans, never as HTML. A Markdown file (`.md`, `.markdown`, `.mdx`,
-up to 256 KiB) is previewed by `markdown-preview.tsx` (lazy chunk): the Chat view's rules
-(`utils/markdown-safety.ts`: raw HTML as text, only http(s) links leave the app, no image
-loads; only here, a closed `<details>` block, with its optional `<summary>`, is rebuilt as a
-`details` element from markdown nodes, keeping no attribute but `open`), fenced code through the same worker, and relative links resolved client side by
+up to 256 KiB) is previewed by `markdown-preview.tsx` (lazy chunk): its raw HTML is parsed with
+the markdown (rehype-raw) and only a GitHub-like allow list of tags and attributes is kept
+(`utils/markdown-html.ts`, rehype-sanitize; ids prefixed `user-content-`, URLs checked again with
+`safeUrl`), React building the elements (the Chat view keeps raw HTML as text,
+`utils/markdown-safety.ts`); a relative image is read through `files/raw` near the screen
+(`hooks/use-markdown-image.ts`, three at a time) and shown from a `blob:` or `data:` URL, an
+external one stays a link (in the desktop app, once the user asks for that file's, an https one
+is read by the app through `GET /desktop/image`, `desktop/internal/core/remote_image.go`); fenced code goes through the same worker, and relative links are resolved client side by
 `utils/markdown-links.ts` against the file's directory (a leading `/` is the root); a path that
 would leave the root is never built, so never requested. A `mermaid` block is drawn by Pele in
 a worker (`utils/mermaid-worker.ts`) that a hidden `<iframe sandbox="allow-scripts">` of
