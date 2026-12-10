@@ -82,6 +82,25 @@ describe('IconButton', () => {
     )
   })
 
+  it('shows a toggle that is on in the accent, ghost or on a surface', () => {
+    render(
+      <>
+        <IconButton aria-label="Ghost" aria-pressed>
+          x
+        </IconButton>
+        <IconButton aria-label="Card" variant="onSurface" aria-pressed>
+          x
+        </IconButton>
+      </>,
+    )
+    expect(screen.getByRole('button', { name: 'Ghost' }).className).toContain(
+      'aria-pressed:text-accent',
+    )
+    expect(screen.getByRole('button', { name: 'Card' }).className).toContain(
+      'aria-pressed:text-accent-text',
+    )
+  })
+
   it('shows a focus ring for keyboard focus', () => {
     render(<IconButton aria-label="Menu">≡</IconButton>)
     expect(screen.getByRole('button')).toHaveClass(

@@ -21,14 +21,18 @@ const VARIANTS: Record<ButtonVariant, string> = {
   primary: 'bg-accent text-accent-fg hover:opacity-90',
   secondary:
     'border border-border bg-surface text-fg hover:border-border-strong hover:bg-surface-raised',
-  ghost: 'text-fg-muted hover:bg-surface hover:text-fg',
+  // A toggle that is on (aria-pressed) shows in the accent: a text-accent
+  // passed in className would lose to text-fg-muted, which the CSS puts later
+  ghost:
+    'text-fg-muted hover:bg-surface hover:text-fg aria-pressed:text-accent',
   danger: 'text-danger hover:bg-danger/10',
   // Filled, for the one action that must stand out (stopping a working agent)
   dangerSolid: 'bg-danger text-white hover:opacity-90 dark:text-bg',
   // A ghost on a surface (a card): ghost's hover is that surface, so it
-  // lights a step above it, and darker while pressed
+  // lights a step above it, and darker while pressed. On, its text is the
+  // accent made for the tint its hover may put under it
   onSurface:
-    'text-fg-muted hover:bg-surface-raised hover:text-fg active:bg-border ui-terminal:hover:bg-accent-soft',
+    'text-fg-muted hover:bg-surface-raised hover:text-fg active:bg-border ui-terminal:hover:bg-accent-soft aria-pressed:text-accent-text',
 }
 
 // 32px / 36px with a mouse; 44px on touch screens (pointer: coarse).
