@@ -34,3 +34,6 @@ func hcDefaultConfigHome(env []string) string {
 // hcDefaultEndpoint: none, core.lock is read (its flock does not stop a
 // read) and names the socket.
 func hcDefaultEndpoint([]string) string { return "" }
+
+// hcLongPath is p: Unix has no short names.
+func hcLongPath(p string) string { return p }

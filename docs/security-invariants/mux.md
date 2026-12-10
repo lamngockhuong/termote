@@ -230,8 +230,8 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     labels `herdr.space`, `herdr.tab` (checked: non-empty, bounded, no control or format
     character), `herdr.seen=0` and, when given, `termote.group` and `termote.tab` (`validHcName`,
     bounded); never argv or env, so the core runs the machine's own shell. `terminal.label` writes
-    exactly one label per call, in one of three typed forms (`hcLabelParams`): `herdr.seen`
-    (below); a name, `termote.group`, `termote.tab` or `termote.pane` (`validHcName`, bounded, or
+    exactly one label per call, in one of four typed forms (`hcLabelParams`): `herdr.seen`
+    (below); `termote.opencode` (below; `parseHcOpencodeLabel` must take it, or `""`); a name, `termote.group`, `termote.tab` or `termote.pane` (`validHcName`, bounded, or
     `""`, which removes it: hc 0.1.16 and 0.1.23 merge labels and drop an empty one); or the
     `herdr.tab` a lone tab gets on its first split (a fresh id, `freshHcTabID`). A name never goes
     with `herdr.seen`, and no other key can be written. Names read back from the `termote.*`
@@ -313,7 +313,10 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     with depth and node limits; one that does not parse, or none, falls back to the labels). Its rects are
     cut from a fixed nominal frame by the tree's ratios, never from the terminals' sizes. Names, titles, folders and agent
     words are cleaned (`cleanPaneName`; an unknown app is `other`); argv and pids never reach a
-    client. The pane's pid is used server side only, for the Chat view. What an agent reported with
+    client. The pane's pid is used server side only, for the Chat view: the process walk under it finds the agent's
+    session, and an agent starting before it has one (`StartingAgent`, a trust dialog at start; see
+    [agent-chat](agent-chat.md)); a terminal that reports no status shows that starting agent in the snapshot, its
+    name and `unknown` only (`startingAgents`: Codex reports none). What an agent reported with
     its OSC 7501 status (any program printing in the terminal can report it) shows only as facts of
     that status: a blocked agent's `kind` from a fixed set (`permission`, `question`, `auth`; any
     other word is `other`, never the program's own) and its `msg` (`Agent.Message`: control and
@@ -356,19 +359,41 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     terminal. The label is written only for an agent terminal with a local id, only to raise it
     (or when missing), once per turn; a viewer back within 10 s writes only a turn that ended
     meanwhile. A failed write is logged, never returned, and never holds the stream.
+  - OpenCode without `--session` (`server/mux_hc_opencode.go`): an OpenCode TUI reports each session it
+    works on, or waits in, as a 7501 record keyed by the session id (`records`, a `map<string, Status>`), only
+    while that session works or waits. Only keys `isOpencodeSessionID` takes with `app` `opencode` are
+    decoded (`hcOpencodeRecords`, at most 32, sorted); every other record and field is dropped. Any program
+    printing in the terminal can report one, so an id is untrusted: it is taken only from a report (never from
+    screen text, such as the `opencode -s ses_...` OpenCode prints on exit), and bound to the OpenCode TUI
+    without `--session` a fresh walk finds under the terminal's program right after (`findOpencodeTUINow`,
+    the argv rule of the Chat view; `hcOpencodeOwner`: a hash of its pid and start time); one reported while
+    no such TUI runs is dropped, and is never taken by the next OpenCode. While the latest report names more
+    than one session (`/new` during a turn) none is chosen; once it names one again, that one is. The chosen
+    session stays after the turn's end and is kept in `termote.opencode` (`o1 <owner> <chosen|-> <id>...`,
+    at most 32 ids and 1 KiB, the oldest dropped first), written only on a terminal with a space, so the Chat
+    view survives a restart of Termote; the label is only a hint, read again with its owner and checked on
+    every read. The Chat view gets the session only for the same TUI process, while the latest report names
+    at most one, and only once the user's OpenCode service confirms it exists and runs in the pane's folder
+    (`confirmOpencode`; both folders compared as long, clean paths, `sameLongPath`: Windows 8.3 short names
+    on either side). The state is per terminal and creation (`created_ms`), dropped on `removed`, `lost`,
+    `finished` and, for gone terminals, in a fresh snapshot; `restarted` drops it and removes the label. One
+    write queue per terminal runs off the event loop (`opencodeLoop`); a failed write is logged, never
+    returned, never holds the stream, and is tried again at the next change. OpenCode clears its status as it
+    quits, before its process is gone: while its TUI is found with no status, the queue looks again a second
+    later, at most `hcOpencodeQuitTries` times, so the label of a TUI gone is removed.
   - Errors: the core's text is logged only; clients get `codedError` codes (503 `unavailable`
     while the core does not answer).
 - **herdr-core restore_screen** (`server/hc_restore_screen.go`, `server/small_file.go`; `GET|PUT
   /api/mux/hc/restore-screen`, Settings, `--mux hc` only): `GET` answers `{supported, readable, on, path}`,
   `supported` only where the core answering says hello with 0.1.23 or later and its `core.lock` is a regular
   file in the state directory of Termote's own environment (so the core reads the `config.toml` Termote would
-  write), never on Windows until checked there; a view-only client and any other backend get the zero value,
-  not even the path (`~` for home). `GET` never creates or writes the file. `PUT {on}` (body at most 1 KiB):
+  write; on Windows the core holds a lock on `core.lock`, which `os.Stat` still reads); a view-only client and
+  any other backend get the zero value, not even the path (`~` for home). `GET` never creates or writes the file. `PUT {on}` (body at most 1 KiB):
   `requireWriteRole`, then only from a browser signed in with the password or a paired device (`canGrant`, here
   or where the bridge comes from), else 403 `hc_config_browser_only`; not on hc 409 `hc_config_unsupported`.
-  It writes only the top-level `restore_screen` line of `$XDG_CONFIG_HOME|~/.config/herdr-core/config.toml`, a
-  file every hc client of the user reads: a symlink is followed and stays (its target is written); a file that
-  is not a regular one of at most 64 KiB or does not decode is 409 `hc_config_unreadable` and untouched; the
+  It writes only the top-level `restore_screen` line of `$XDG_CONFIG_HOME/herdr-core/config.toml` (without
+  it `~/.config/herdr-core/config.toml`, on Windows `%APPDATA%\herdr-core\config.toml`), a file every hc client
+  of the user reads: a symlink is followed and stays (its target is written); a file that is not a regular one of at most 64 KiB or does not decode is 409 `hc_config_unreadable` and untouched; the
   value of an existing key line before the first table is replaced (its comment and line ending kept),
   else `restore_screen = true` goes first (`off` without the key writes nothing); the result must decode with
   `restore_screen` equal to the choice and every other key as before, else 409 `hc_config_changed` and nothing

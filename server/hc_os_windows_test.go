@@ -4,11 +4,13 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -120,5 +122,42 @@ func TestHcCoreRunningRefusesAnotherUsersPipe(t *testing.T) {
 	var pe *herdrPipeUserError
 	if running || !errors.As(err, &pe) {
 		t.Fatalf("another user's pipe: running=%v err=%v", running, err)
+	}
+}
+
+// A folder named by its 8.3 short name (OpenCode's directory under a short
+// %TEMP%) is the same folder as its long name (hc's foreground cwd).
+func TestHcLongPathShortNames(t *testing.T) {
+	long := filepath.Join(t.TempDir(), "a long folder name.with-dots")
+	if err := os.Mkdir(long, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	in, _ := windows.UTF16PtrFromString(long)
+	buf := make([]uint16, 32768)
+	n, err := windows.GetShortPathName(in, &buf[0], uint32(len(buf)))
+	short := windows.UTF16ToString(buf[:n])
+	if err != nil || strings.EqualFold(short, long) {
+		t.Skipf("no 8.3 names on this volume: %v", err)
+	}
+	if got := hcLongPath(short); strings.Contains(got, "~") || !strings.EqualFold(got, hcLongPath(long)) ||
+		!strings.HasSuffix(got, `\a long folder name.with-dots`) {
+		t.Errorf("long of %q = %q", short, got)
+	}
+	if !sameLongPath(short, long) || !sameLongPath(strings.ReplaceAll(long, `\`, "/"), short) {
+		t.Errorf("%q and %q are one folder", short, long)
+	}
+	if sameLongPath(short, t.TempDir()) {
+		t.Error("another folder")
+	}
+	if got := hcLongPath(`C:\no\such\folder`); got != `C:\no\such\folder` {
+		t.Errorf("a missing folder = %q", got)
+	}
+
+	f := newFakeOpencode(t)
+	f.set(func() {
+		f.sessions[ocA] = json.RawMessage(`{"data":` + string(testOpencodeSession(ocA, "", "T", short, 1000)) + `}`)
+	})
+	if _, ok := confirmOpencode(ocA, long); !ok {
+		t.Error("the service's short name is the pane's long folder")
 	}
 }

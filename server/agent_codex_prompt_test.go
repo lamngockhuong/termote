@@ -94,6 +94,12 @@ func TestReadCodexScreenRecorded(t *testing.T) {
 			options: "1:Review hooks|2:Trust all and continue|3:Continue without trusting (hooks won't run)",
 			pointer: 2,
 		},
+		// The folder trust dialog at start (0.172.0): its first option trusts.
+		{
+			screen: "0.172.0-folder-access", kind: "trust", title: "Folder access",
+			options: "1:Trust and continue|2:Back to Agent Command Center",
+			pointer: 1,
+		},
 		{
 			screen: "0.160.0-herdr-approval-exec", kind: "permission", title: "Would you like to run the following command?",
 			options: "1:Yes, proceed|2:Yes, and don't ask again for commands that start with `touch`|3:No, and tell Codex what to do differently",
@@ -559,5 +565,30 @@ func TestReadCodexScreenWorkingOverQueue(t *testing.T) {
 	reply := []string{"• Working (9s • esc to interrupt)", "", "• a reply", "  one", "  two", "  three", "  four", "  five", ""}
 	if sc := readCodexScreen(codexRows(append(reply, codexEmptyRow, "", codexModelRow)...)); sc.working {
 		t.Errorf("reply: working %v", sc.working)
+	}
+}
+
+// Codex's folder trust at start: only its first option trusts; the body
+// keeps every paragraph, and a lookalike (another title or option, a third
+// option) stays a dialog read only.
+func TestCodexFolderAccessDialog(t *testing.T) {
+	capture := codexCapture(t, "0.172.0-folder-access")
+	p := readCodexScreen(capture).prompt
+	if p == nil || !p.arrowSelect || !strings.HasPrefix(p.Body, `C:\work\demo`) || !strings.HasSuffix(p.Body, "Your trust decision will be saved.") {
+		t.Fatalf("prompt %+v", p)
+	}
+	for _, o := range p.Options {
+		if o.Grants != (o.Index == 1) {
+			t.Errorf("option %d grants %v", o.Index, o.Grants)
+		}
+	}
+	for name, c := range map[string]string{
+		"title":  strings.Replace(capture, "Folder access", "Folder acces", 1),
+		"option": strings.Replace(capture, "Back to Agent Command Center", "Back", 1),
+		"third":  strings.Replace(capture, "  2. Back to Agent Command Center", "  2. Back to Agent Command Center\n  3. More", 1),
+	} {
+		if p := readCodexScreen(c).prompt; p != nil && p.Kind == "trust" {
+			t.Errorf("%s: a trust card %+v", name, p)
+		}
 	}
 }

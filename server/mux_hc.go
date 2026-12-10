@@ -182,6 +182,7 @@ func (m *hcMux) followConn(ctx context.Context, conn *hcConn) error {
 		return err
 	}
 	m.state.reset(sub.Seq, sub.Terminals)
+	m.resetOpencode()
 	// Subscribe first, then read: a change in between arrives as an event.
 	m.readDoc(ctx, conn, hcAppDoc, true)
 	m.readDoc(ctx, conn, hcOwnDoc, true)
@@ -196,6 +197,7 @@ func (m *hcMux) followConn(ctx context.Context, conn *hcConn) error {
 			if name, v, ok := m.state.apply(ev); ok && v > m.state.docVersion(name) {
 				m.readDoc(ctx, conn, name, false)
 			}
+			m.opencodeEvent(ev)
 			// A turn ends with a status event, then this one: decide here.
 			if ev.Type == "turn" {
 				if turn, ok := m.state.turnSeen(ev.Terminal); ok {
@@ -207,6 +209,7 @@ func (m *hcMux) followConn(ctx context.Context, conn *hcConn) error {
 			var ms hcMissed
 			if json.Unmarshal(l.Params, &ms) == nil {
 				m.state.reset(ms.Seq, ms.Terminals)
+				m.resetOpencode()
 				m.readDoc(ctx, conn, hcAppDoc, false)
 				m.readDoc(ctx, conn, hcOwnDoc, false)
 				m.bump()
@@ -377,7 +380,9 @@ func (m *hcMux) snapshot(ctx context.Context, mayStart bool) (Snapshot, error) {
 	in := m.state.input()
 	in.home = m.home
 	in.top = m.top
-	return buildHcSnapshot(in), nil
+	snap := buildHcSnapshot(in)
+	m.startingAgents(ctx, &snap, in.terminals)
+	return snap, nil
 }
 
 // top is dir's git checkout when known; an unknown one is looked up in the

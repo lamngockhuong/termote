@@ -405,8 +405,10 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   (`AgentSessionNow`, no cache, then a fresh process walk under the shell, `shellStartProc`, for an
   agent with no session yet: Codex before its first message): an agent of the kind in the
   foreground → `ready`, its status `blocked` (Claude Code's session file, Codex's rollout,
-  OpenCode's service) → `blocked`, another agent, a gone pane, or no agent and an idle shell 4 s
-  after the start → `exited`; `timeout` and
+  OpenCode's service) → `blocked`, an agent of the kind starting with no session yet
+  (`startingAgentLocator`, on tmux and hc a fresh `findStartingSessionNow` walk) whose screen shows a `trust` card
+  → `blocked` (`trustWaits`: `agents start` then exits 3, `agentsExitDialog`, and `agents answer` answers it), another
+  agent, a gone pane, or no agent and an idle shell 4 s after the start → `exited`; `timeout` and
   the 60 s keep as on Herdr. Accepted gap: what runs in the pane after the line is typed is the
   shell's, so a `claude` alias or function in the user's shell runs instead of the program
 - **Agent session history and resume** (`GET /api/mux/panes/{id}/agent/history`,
@@ -840,7 +842,10 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   only marked: `read` from the transcript it already read, `wait` and `wait --job` from one more
   `agent/transcript` read of each pane reported done (a read the server refuses marks nothing);
   the exit status, the job's state and its read mark stay as they are. `read`,
-  `send`, `answer`, `stop` and `wait` refuse a pane that runs no agent, before any request to it. `wait` follows
+  `send`, `answer`, `stop` and `wait` refuse a pane that runs no agent, before any request to it. On herdr-core an OpenCode
+  started without `--session` has a session for `read`, `send` and `answer` only once the server chose one from its
+  reports and its service confirmed it (see herdr-core in [mux](mux.md)); until then the server answers that the
+  pane has no agent session. `wait` follows
   the activity ring after a mark of each pane's own (`pane@seq`: `send` and `start` print it for the
   pane they gave work to, `wait` for each pane it did not report; `--after` is the mark of a pane
   named without one, the latest seq when neither is given; a pane named twice with marks of its own keeps the older;
@@ -959,7 +964,7 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   (an older server) is reported as a start without it. Text from the server
   is printed without control, hidden or bidi characters (`cleanOut`, `plainText`). `job finish`
   refuses before any write when `self` is unknown (psmux, herdr-core without a match:
-  the user cleans up in the PWA), when the job is not `self`'s, not in `review` or finished, or has no worktree it made for
+  the user cleans up in the PWA; the message names no backend), when the job is not `self`'s, not in `review` or finished, or has no worktree it made for
   `--remove-worktree`, then sends `jobs/{id}/finish` once with the `updated` it read and never again
   (see Finishing a job)
 - **Job ledger** (`/api/mux/jobs*`, `server/job_store.go`, `server/job_routes.go`,

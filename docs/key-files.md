@@ -370,6 +370,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/mux_hc_agent.go`                          | hc Files, Chat view and Tasks                                  |
 | `server/hc_stream.go`                             | hc attach stream: size frames, drive, reattach, layout frames  |
 | `server/mux_hc_seen.go`                           | Viewers per terminal and the shared `herdr.seen` label         |
+| `server/mux_hc_opencode.go`                       | OpenCode sessions from 7501 records (`termote.opencode`)       |
 | `server/mux_worktrees.go`                         | `/api/mux/worktrees*`: list, create, open, remove; name check  |
 | `server/herdr_worktree_branches.go`               | Each worktree workspace's branch, read in the background       |
 | `server/git_worktrees.go`                         | tmux, Zellij, hc: repo info, worktree list/add/remove, slug    |

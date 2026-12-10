@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -659,9 +660,10 @@ func findDialog(lines []screenLine) agentScreen {
 }
 
 // claudeTrustOptions are the options of the dialog Claude Code (2.1.286 to
-// 2.1.332) opens in a folder it was never trusted in, unnumbered, the second
-// trusting the folder; claudeTrustTitle heads it.
-var claudeTrustOptions = [...]string{"No, exit", "Yes, I trust this folder"}
+// 2.1.341) opens in a folder it was never trusted in, unnumbered, the second
+// trusting the folder, or in a folder of a repository (2.1.341) the whole
+// repository; claudeTrustTitle heads it.
+var claudeTrustOptions = [...][]string{{"No, exit"}, {"Yes, I trust this folder", "Yes, I trust this folder and its repository"}}
 
 const claudeTrustTitle = "Accessing workspace:"
 
@@ -683,7 +685,7 @@ func claudeTrustDialog(region []screenLine) *AgentPrompt {
 	for k, i := range []int{rows[1], rows[0]} {
 		t := strings.TrimSpace(region[i].text)
 		label := strings.TrimSpace(strings.TrimPrefix(t, "❯"))
-		if label != claudeTrustOptions[k] {
+		if !slices.Contains(claudeTrustOptions[k], label) {
 			return nil
 		}
 		if strings.HasPrefix(t, "❯") {
@@ -754,12 +756,16 @@ func findCutDialog(lines []screenLine, footer int) agentScreen {
 // edit in Vim", on a multiSelect question without "Enter to submit".
 var vimFooterRe = regexp.MustCompile(`^-- [A-Z]+ -- · (?:Enter to select|↑/↓ to navigate)\b`)
 
+// claudeTrustFooter341 is the folder trust dialog's footer from Claude Code
+// 2.1.341, in lower case; only this whole row is taken so.
+const claudeTrustFooter341 = "enter to confirm · esc to cancel"
+
 // dialogFooterEnds are the hints a dialog footer ends with.
-var dialogFooterEnds = []string{"Esc to cancel", "ctrl+g to edit in Vim"}
+var dialogFooterEnds = []string{"Esc to cancel", "esc to cancel", "ctrl+g to edit in Vim"}
 
 func isDialogFooter(t string) bool {
 	t = strings.TrimSpace(t)
-	return strings.Contains(t, "Esc to cancel") ||
+	return strings.Contains(t, "Esc to cancel") || t == claudeTrustFooter341 ||
 		(vimFooterRe.MatchString(t) && strings.HasSuffix(t, "ctrl+g to edit in Vim"))
 }
 

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"strconv"
 	"strings"
 )
 
@@ -37,25 +38,85 @@ func (m *hcMux) AgentSessionNow(ctx context.Context, paneID string) (AgentSessio
 	return m.agentSession(ctx, paneID, true)
 }
 
-// agentSession finds Claude Code or Codex under the terminal's program. A
-// terminal whose program is gone (lost, waiting for its new shell) has none.
+// hcAgentFinders walk the processes under a terminal's program: the
+// agent's session, and the agent starting before its session is known.
+// opencodeTUI finds the OpenCode TUI without --session under a pid, and
+// opencodeConfirm asks the service about a session (mux_hc_opencode.go).
+var hcAgentFinders = struct {
+	session, starting       func(key string, pid int) (AgentSession, bool)
+	sessionNow, startingNow func(pid int) (AgentSession, bool)
+	opencodeTUI             func(pid int) (claudeProc, bool)
+	opencodeConfirm         func(id, dir string) (string, bool)
+}{findClaudeSession, findStartingSession, findClaudeSessionNow, findStartingSessionNow, findOpencodeTUINow, confirmOpencode}
+
+// agentSession finds Claude Code, Codex or OpenCode under the terminal's
+// program. A terminal whose program is gone (lost, waiting for its new
+// shell) has none. An OpenCode TUI without --session gets the session its
+// reports chose (opencodeSession).
 func (m *hcMux) agentSession(ctx context.Context, paneID string, fresh bool) (AgentSession, bool, error) {
 	t, err := m.requirePane(ctx, paneID)
-	if err != nil {
+	if err != nil || t.Pid == nil || *t.Pid <= 0 {
 		return AgentSession{}, false, err
-	}
-	if t.Pid == nil || *t.Pid <= 0 {
-		return AgentSession{}, false, nil
 	}
 	var s AgentSession
 	var ok bool
 	if fresh {
-		s, ok = findClaudeSessionNow(*t.Pid)
+		s, ok = hcAgentFinders.sessionNow(*t.Pid)
 	} else {
-		s, ok = findClaudeSession(paneID, *t.Pid)
+		s, ok = hcAgentFinders.session(paneID, *t.Pid)
+	}
+	if ok && s.Agent == "opencode" && s.ID == "" {
+		m.opencodeSession(t, &s)
 	}
 	s.Target = paneID
 	return s, ok, nil
+}
+
+// agentRoot is the pid of the terminal's program, 0 while it has none.
+func (m *hcMux) agentRoot(ctx context.Context, paneID string) (int, error) {
+	t, err := m.requirePane(ctx, paneID)
+	if err != nil {
+		return 0, err
+	}
+	if t.Pid == nil {
+		return 0, nil
+	}
+	return *t.Pid, nil
+}
+
+// StartingAgent reports the Claude Code or Codex starting under the
+// terminal's program while no session of it is known (AgentSession finds
+// none), as while it shows a trust dialog at start: the process walk is the
+// signal, since Codex reports no 7501 status.
+func (m *hcMux) StartingAgent(ctx context.Context, paneID string) (AgentSession, bool, error) {
+	return m.startingAgent(ctx, paneID, false)
+}
+
+// StartingAgentNow is StartingAgent with a fresh process walk.
+func (m *hcMux) StartingAgentNow(ctx context.Context, paneID string) (AgentSession, bool, error) {
+	return m.startingAgent(ctx, paneID, true)
+}
+
+func (m *hcMux) startingAgent(ctx context.Context, paneID string, fresh bool) (AgentSession, bool, error) {
+	if _, ok, err := m.agentSession(ctx, paneID, fresh); err != nil || ok {
+		return AgentSession{}, false, err
+	}
+	pid, err := m.agentRoot(ctx, paneID)
+	if err != nil || pid <= 0 {
+		return AgentSession{}, false, err
+	}
+	var s AgentSession
+	var ok bool
+	if fresh {
+		s, ok = hcAgentFinders.startingNow(pid)
+	} else {
+		s, ok = hcAgentFinders.starting(paneID, pid)
+	}
+	if !ok || !s.Starting {
+		return AgentSession{}, false, nil
+	}
+	s.Target = paneID
+	return s, true, nil
 }
 
 // hcCaptureMax bounds what is read of a first paint.
@@ -202,13 +263,49 @@ func (m *hcMux) ReadTaskText(ctx context.Context, target string, lines int) (str
 
 // The interfaces the routes look for.
 var (
-	_ Mux                 = (*hcMux)(nil)
-	_ viewAttacher        = (*hcMux)(nil)
-	_ PaneDirer           = (*hcMux)(nil)
-	_ agentSessionLocator = (*hcMux)(nil)
-	_ agentWriter         = (*hcMux)(nil)
-	_ taskMux             = (*hcMux)(nil)
-	_ snapshotPeeker      = (*hcMux)(nil)
-	_ sizeReporter        = (*hcStream)(nil)
-	_ sizeDriver          = (*hcStream)(nil)
+	_ Mux                  = (*hcMux)(nil)
+	_ viewAttacher         = (*hcMux)(nil)
+	_ PaneDirer            = (*hcMux)(nil)
+	_ agentSessionLocator  = (*hcMux)(nil)
+	_ startingAgentLocator = (*hcMux)(nil)
+	_ agentWriter          = (*hcMux)(nil)
+	_ taskMux              = (*hcMux)(nil)
+	_ snapshotPeeker       = (*hcMux)(nil)
+	_ sizeReporter         = (*hcStream)(nil)
+	_ sizeDriver           = (*hcStream)(nil)
 )
+
+// startingAgents gives each pane whose terminal reports no 7501 status the
+// agent starting under its program, as tmux's snapshot does: Codex reports
+// none, so its trust dialog is otherwise neither listed nor answerable.
+func (m *hcMux) startingAgents(ctx context.Context, snap *Snapshot, terms map[string]*hcTerminal) {
+	var panes []agentPane
+	var at []*Pane
+	for gi := range snap.Groups {
+		for ti := range snap.Groups[gi].Tabs {
+			tab := &snap.Groups[gi].Tabs[ti]
+			for pi := range tab.Panes {
+				p := &tab.Panes[pi]
+				t := terms[p.ID]
+				if p.Agent != nil || t == nil || t.Pid == nil || *t.Pid <= 0 {
+					continue
+				}
+				panes = append(panes, agentPane{paneID: p.ID, panePID: strconv.Itoa(*t.Pid)})
+				at = append(at, p)
+			}
+		}
+	}
+	if len(panes) == 0 {
+		return
+	}
+	found := lookupAgentsWith(ctx, panes, func(p agentPane) (AgentSession, bool) {
+		pid, _ := strconv.Atoi(p.panePID)
+		s, ok := hcAgentFinders.starting(p.paneID, pid)
+		return s, ok && s.Starting
+	})
+	for i, a := range found {
+		if a != nil {
+			at[i].Agent = a
+		}
+	}
+}

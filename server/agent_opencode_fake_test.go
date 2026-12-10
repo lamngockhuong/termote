@@ -116,6 +116,7 @@ func resetOpencodeCaches() {
 	opencodeUsageRecs.forgetPrefix("")
 	opencodeTouchedReads.forgetPrefix("")
 	opencodeTopBig.forgetPrefix("")
+	opencodeDirs.forgetPrefix("")
 }
 
 func (f *fakeOpencode) writeServiceFile(state string, v any) {

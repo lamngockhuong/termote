@@ -89,7 +89,7 @@ func readCodexScreen(capture string) agentScreen {
 	if sc, ok := findCodexApproval(lines); ok {
 		return sc
 	}
-	if sc, ok := findCodexHooksDialog(lines); ok {
+	if sc, ok := findCodexTrustDialog(lines); ok {
 		return sc
 	}
 	if sc, ok := findCodexComposer(lines); ok {
@@ -388,33 +388,52 @@ func codexPointer(opts [][]screenLine) int {
 	return 0
 }
 
-// codexHooksTitle heads the dialog Codex (0.172.0) opens at start when a
-// hook is new or changed; codexHooksFooter ends it, and codexHooksOptions
-// are its options, the second trusting every hook listed.
-const (
-	codexHooksTitle  = "Hooks need review"
-	codexHooksFooter = "enter confirm · esc skip"
-)
+// codexTrustForm is a dialog Codex (0.172.0) opens at start that a trust
+// card answers: its title, the footer ending it, its options in order, and
+// the one (index from 1) that trusts.
+type codexTrustForm struct {
+	title, footer string
+	options       []string
+	grants        int
+}
 
-var codexHooksOptions = [...]string{"Review hooks", "Trust all and continue", "Continue without trusting (hooks won't run)"}
+// codexTrustForms: the hooks review when a hook is new or changed (its
+// second option trusts every hook listed), and the folder access of a folder
+// never trusted (its first option trusts the folder, or the repository's
+// root).
+var codexTrustForms = []codexTrustForm{
+	{"Hooks need review", "enter confirm · esc skip",
+		[]string{"Review hooks", "Trust all and continue", "Continue without trusting (hooks won't run)"}, 2},
+	{"Folder access", "enter continue · esc back",
+		[]string{"Trust and continue", "Back to Agent Command Center"}, 1},
+}
 
-// findCodexHooksDialog recognises that dialog: its footer the last row with
-// text, right above it the three options in order with one under the
-// pointer, and the title first in the rows above them. A digit picks the
-// first and the third at once but only moves to the second, so its options
-// are picked with the arrows.
-func findCodexHooksDialog(lines []screenLine) (agentScreen, bool) {
+// findCodexTrustDialog recognises one of codexTrustForms: its footer the
+// last row with text, right above it its options in order with one under
+// the pointer, and its title first in the rows above them. A digit picks
+// some options at once but only moves to others, so they are picked with
+// the arrows.
+func findCodexTrustDialog(lines []screenLine) (agentScreen, bool) {
+	for _, f := range codexTrustForms {
+		if sc, ok := findCodexTrustForm(lines, f); ok {
+			return sc, true
+		}
+	}
+	return agentScreen{}, false
+}
+
+func findCodexTrustForm(lines []screenLine, f codexTrustForm) (agentScreen, bool) {
 	n := len(lines)
 	for n > 0 && strings.TrimSpace(lines[n-1].text) == "" {
 		n--
 	}
 	lines = lines[:n]
-	footer := codexFooterRow(lines, func(t string) bool { return t == codexHooksFooter })
+	footer := codexFooterRow(lines, func(t string) bool { return t == f.footer })
 	if footer < 0 {
 		return agentScreen{}, false
 	}
 	optTop, opts, ok := codexOptions(lines, footer)
-	if !ok || len(opts) != len(codexHooksOptions) {
+	if !ok || len(opts) != len(f.options) {
 		return agentScreen{}, false
 	}
 	p := &AgentPrompt{Kind: "trust", arrowSelect: true, pointer: codexPointer(opts)}
@@ -424,27 +443,34 @@ func findCodexHooksDialog(lines []screenLine) (agentScreen, bool) {
 			parts = append(parts, strings.TrimSpace(r.text))
 		}
 		m := codexOptionRe.FindStringSubmatch(strings.Join(parts, " "))
-		if m == nil || m[1] != strconv.Itoa(i+1) || m[2] != codexHooksOptions[i] {
+		if m == nil || m[1] != strconv.Itoa(i+1) || m[2] != f.options[i] {
 			return agentScreen{}, false
 		}
-		p.Options = append(p.Options, PromptOption{Index: i + 1, Label: m[2], Grants: i == 1})
+		p.Options = append(p.Options, PromptOption{Index: i + 1, Label: m[2], Grants: i+1 == f.grants})
 	}
 	head := optTop - 1
 	for head >= 0 && strings.TrimSpace(lines[head].text) == "" {
 		head--
 	}
+	// The dialog's rows are indented, its paragraphs apart by blank rows:
+	// its title is the first row with text of that stretch.
 	start := head + 1
-	for start > 0 && start > head-codexMaxDialogRows && strings.TrimSpace(lines[start-1].text) != "" && !atColumnZero(lines[start-1]) {
+	for start > 0 && start > head-codexMaxDialogRows && !atColumnZero(lines[start-1]) {
 		start--
 	}
-	if p.pointer == 0 || start > head || strings.TrimSpace(lines[start].text) != codexHooksTitle {
+	for start <= head && strings.TrimSpace(lines[start].text) == "" {
+		start++
+	}
+	if p.pointer == 0 || start > head || strings.TrimSpace(lines[start].text) != f.title {
 		return agentScreen{}, false
 	}
 	var body []string
 	for _, l := range lines[start+1 : head+1] {
-		body = append(body, strings.TrimSpace(l.text))
+		if t := strings.TrimSpace(l.text); t != "" {
+			body = append(body, t)
+		}
 	}
-	p.Title = codexHooksTitle
+	p.Title = f.title
 	p.Body = strings.Join(body, "\n")
 	return agentScreen{sig: codexSig(lines[start:]), prompt: p}, true
 }

@@ -69,9 +69,8 @@ func restoreScreenEnv(t *testing.T) (env []string, config string) {
 }
 
 func TestHcRestoreScreenSetting(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("not offered on Windows")
-	}
+	// Windows has no Unix mode bits to check.
+	unixPerms := runtime.GOOS != "windows"
 	env, path := restoreScreenEnv(t)
 	s := newHcSimEnv(t, env, hcRestoreScreenMin)
 	ctx := ctx5s(t)
@@ -93,7 +92,7 @@ func TestHcRestoreScreenSetting(t *testing.T) {
 	b, _ := os.ReadFile(path)
 	fi, _ := os.Stat(path)
 	di, _ := os.Stat(filepath.Dir(path))
-	if string(b) != "restore_screen = true\n" || fi.Mode().Perm() != 0o600 || di.Mode().Perm() != 0o700 {
+	if string(b) != "restore_screen = true\n" || (unixPerms && (fi.Mode().Perm() != 0o600 || di.Mode().Perm() != 0o700)) {
 		t.Errorf("made %q %v %v", b, fi.Mode(), di.Mode())
 	}
 	if got := s.m.restoreScreen(ctx); !got.On {
@@ -112,7 +111,7 @@ func TestHcRestoreScreenSetting(t *testing.T) {
 	}
 	b, _ = os.ReadFile(path)
 	fi, _ = os.Stat(path)
-	if string(b) != strings.Replace(mine, "true # yes", "false # yes", 1) || fi.Mode().Perm() != 0o640 {
+	if string(b) != strings.Replace(mine, "true # yes", "false # yes", 1) || (unixPerms && fi.Mode().Perm() != 0o640) {
 		t.Errorf("changed %q %v", b, fi.Mode())
 	}
 
@@ -121,16 +120,20 @@ func TestHcRestoreScreenSetting(t *testing.T) {
 	os.WriteFile(target, []byte("restore_screen = false\n"), 0o600)
 	os.Remove(path)
 	if err := os.Symlink(target, path); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := s.m.setRestoreScreen(ctx, true); err != nil {
-		t.Fatal(err)
-	}
-	if li, _ := os.Lstat(path); li.Mode()&os.ModeSymlink == 0 {
-		t.Error("the symlink was replaced")
-	}
-	if b, _ := os.ReadFile(target); string(b) != "restore_screen = true\n" {
-		t.Errorf("target %q", b)
+		if runtime.GOOS != "windows" {
+			t.Fatal(err)
+		}
+		t.Logf("symlink part skipped: %v", err)
+	} else {
+		if _, err := s.m.setRestoreScreen(ctx, true); err != nil {
+			t.Fatal(err)
+		}
+		if li, _ := os.Lstat(path); li.Mode()&os.ModeSymlink == 0 {
+			t.Error("the symlink was replaced")
+		}
+		if b, _ := os.ReadFile(target); string(b) != "restore_screen = true\n" {
+			t.Errorf("target %q", b)
+		}
 	}
 
 	// Unreadable or not TOML: said so, left as it is.
@@ -214,9 +217,6 @@ func restoreScreenDo(t *testing.T, m Mux, a *authInfo, method, body string) (int
 }
 
 func TestHcRestoreScreenRoute(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("not offered on Windows")
-	}
 	env, path := restoreScreenEnv(t)
 	s := newHcSimEnv(t, env, hcRestoreScreenMin)
 	full := &authInfo{Kind: authSession, Role: roleFull}
