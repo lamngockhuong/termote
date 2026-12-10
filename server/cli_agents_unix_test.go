@@ -164,7 +164,7 @@ func startAgentsServer(t *testing.T, tc *testCLI, dir string, m Mux) {
 
 // startAgentsServerWith is startAgentsServer with edit applied to the
 // server's config.
-func startAgentsServerWith(t *testing.T, tc *testCLI, dir string, m Mux, edit func(*serveConfig)) {
+func startAgentsServerWith(t *testing.T, tc *testCLI, dir string, m Mux, edit func(*serveConfig)) *agentAPI {
 	t.Helper()
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -199,6 +199,7 @@ func startAgentsServerWith(t *testing.T, tc *testCLI, dir string, m Mux, edit fu
 		time.Sleep(10 * time.Millisecond)
 	}
 	tc.saveConfig(savedConfig{Port: port, Password: cfg.Pass})
+	return agent
 }
 
 // newAgentsFake is an agentsFake whose agent writes the transcript in a
@@ -647,6 +648,65 @@ func TestAgentsAnswer(t *testing.T) {
 		if err := tc.dispatch("agents", args); exitCode(err) != 2 {
 			t.Errorf("%v: %v", args, err)
 		}
+	}
+}
+
+// A Claude Code question of several tabs, held for its hook, is a form:
+// answer prints each question with its options, and takes one answer per
+// question in order, a typed one with --field.
+func TestAgentsAnswerForm(t *testing.T) {
+	shortConfirm(t)
+	tc, dir := socketCLI(t)
+	f := newAgentsFake(t, lines(0, 1))
+	f.session.Status = "blocked"
+	a := startAgentsServerWith(t, tc, dir, f, nil)
+	input := toolInputOf(t, hookFixture(t, "permission-request-three", testSessionID, "/x/"+testSessionID+".jsonl"))
+	qs, ok := claudeQuestionsOf(input)
+	if !ok {
+		t.Fatal("questions")
+	}
+	h, err := a.claudeHook.add("%2", f.session.ID, input, qs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := tc.dispatch("agents", []string{"answer", "%2"}); err != nil {
+		t.Fatalf("%v (%s)", err, tc.stderr)
+	}
+	out := tc.stdout.String()
+	for _, want := range []string{"Dialog (form): Colors · Layout · Name", "Question 1: Colors (one or more)\n  Which colors?\n  1. Red - Red\n  2. Blue - Blue\n",
+		"Question 3: Name\n", "or a typed answer: --field 3=<answer>", "termote agents answer %2 <number per question, in order"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("no %q in:\n%s", want, out)
+		}
+	}
+	// Refused before anything is sent: too few answers, a number out of
+	// range, two options for one, a question answered twice, --text.
+	for _, args := range [][]string{{"answer", "%2", "1"}, {"answer", "%2", "1", "3", "1"}, {"answer", "%2", "1", "1,2", "1"},
+		{"answer", "%2", "1", "1", "1", "--field", "3=zed"}, {"answer", "%2", "--text", "x"}, {"answer", "%2", "1", "1", "1", "1"}} {
+		tc.stdout.Reset()
+		if err := tc.dispatch("agents", args); exitCode(err) != 2 {
+			t.Errorf("%v: %v", args, err)
+		}
+	}
+	for _, args := range [][]string{{"answer", "%2", "1", "x"}, {"answer", "%2", "--field", "a=b"}, {"answer", "%2", "--delegated", "1", "2"}} {
+		if err := tc.dispatch("agents", args); exitCode(err) != 2 {
+			t.Errorf("%v: %v", args, err)
+		}
+	}
+	tc.stdout.Reset()
+	if err := tc.dispatch("agents", []string{"answer", "%2", "2,1", "2", "--field", "3=zed"}); err != nil {
+		t.Fatalf("answer: %v %s %s", err, tc.stdout, tc.stderr)
+	}
+	select {
+	case got := <-h.reply:
+		if !strings.Contains(string(got), `"answers":{"Which colors?":"Red, Blue","Which layout?":"Grid","Who are you?":"zed"}`) {
+			t.Errorf("hook = %s", got)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the hook got no answer")
+	}
+	if !strings.Contains(tc.stdout.String(), "Answered the dialog of web/ui") {
+		t.Errorf("out %s", tc.stdout)
 	}
 }
 

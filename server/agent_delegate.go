@@ -440,6 +440,11 @@ func (a *agentAPI) grantsFor(p snapPane, s AgentSession, kind string) []jobGrant
 // returns the option to answer with. promptID must name the dialog on
 // screen now.
 func (a *agentAPI) delegatedAnswer(ctx context.Context, wr agentWriter, paneID, promptID string) (delegation, error) {
+	// A question held for Claude Code's hook is no permission dialog: no
+	// grant covers it, whatever the screen shows beside it.
+	if a.input.promptHeldQuestion(paneID, promptID) {
+		return delegation{}, refuseDelegation("unparsed")
+	}
 	s, err := sessionNow(ctx, wr, paneID)
 	if err != nil {
 		return delegation{}, err

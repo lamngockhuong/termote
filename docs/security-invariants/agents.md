@@ -1241,6 +1241,7 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   power away; expiry and a pane that no longer runs the agent change nothing stored (checked at each use,
   `grantInForce`, `jobAgent.matches`) and leave no line. `answer` with `delegated: true` is the CLI's alone, the local socket's or that of
   the Termote that reaches this machine (`originCLI`, `TestDelegatedFromOriginTermote`), and names no option (400 otherwise);
+  a question held for Claude Code's hook is refused as `unparsed` (`promptHeldQuestion`); else
   under the pane's lock it reads the session again (`sessionNow`) and the screen, requires the
   `promptId` to be the dialog on screen now (`promptIs`), then refuses with 409
   `delegation_out_of_scope` and a `reason`, sending no key, unless all hold: the agent is Claude

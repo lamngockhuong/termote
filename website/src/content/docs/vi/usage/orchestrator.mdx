@@ -87,6 +87,7 @@ termote agents send <pane> 'Run the tests'   # một tin; agent đang bận thì
 termote agents wait <pane>@<seq>...          # tới khi một pane kết thúc lượt hoặc cần câu trả lời
 termote agents answer <pane>                 # xem hộp thoại agent đang chờ
 termote agents answer <pane> 1               # hoặc: cancel | next | --text 'câu trả lời'
+termote agents answer <pane> 1,2 1 --field 3='câu trả lời'   # biểu mẫu: mỗi câu hỏi một câu trả lời, theo thứ tự
 termote agents diff <pane> [--stat]          # commit của nhánh kể từ base, rồi phần chưa commit
 termote agents stop <pane> --cursor <cursor> # dừng lượt đang chạy, như Esc (cursor lấy từ read --json)
 termote agents start --workspace <id> --kind claude --name tests 'Write the tests'

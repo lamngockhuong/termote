@@ -30,6 +30,7 @@ const agentsUsage = `usage: termote agents list [--json]
        termote agents wait --job <id>... [--timeout <duration>]
        termote agents wait --mine [--timeout <duration>]
        termote agents answer <pane> [<option number> | cancel | next | --text <answer> | --delegated]
+       termote agents answer <pane> <answer per question>... [--field <n>=<answer>]... (a form: <number>, <n>,<n> or -)
        termote agents stop <pane> --cursor <cursor>
        termote agents diff <pane> [--stat] [--base <branch>]
        termote agents start --workspace <id | name> --kind <claude | codex | opencode> [--name <tab name>]
@@ -1395,27 +1396,44 @@ func findAgentPane(s Snapshot, id string) (snapPane, bool) {
 func (c *cli) agentsAnswer(args []string) error {
 	text := ""
 	hasText, delegated := false, false
+	var fields []formFieldArg
 	fs := c.newFlagSet("agents answer")
 	fs.Func("text", "", func(s string) error { text, hasText = s, true; return nil })
+	fs.Func("field", "", func(s string) error {
+		f, err := parseFormField(s)
+		fields = append(fields, f)
+		return err
+	})
 	fs.BoolVar(&delegated, "delegated", false, "")
 	pos, err := parseArgs(fs, args)
 	if err != nil {
 		return flagErr(err)
 	}
-	if len(pos) < 1 || len(pos) > 2 || (hasText && len(pos) == 2) || (delegated && (hasText || len(pos) != 1)) {
+	// Several answers, or --field: a form's, one per question in order.
+	form := len(pos) > 2 || len(fields) > 0
+	if len(pos) < 1 || (hasText && (len(pos) > 1 || form)) || (delegated && (hasText || form || len(pos) != 1)) {
 		return usageError(agentsUsage)
 	}
 	var choice any
 	switch {
 	case hasText:
 		choice = map[string]string{"text": text}
-	case len(pos) == 2:
+	case len(pos) == 2 && !form && (pos[1] == "cancel" || pos[1] == "next"):
+		choice = pos[1]
+	case len(pos) == 2 && !form:
 		if n, err := strconv.Atoi(pos[1]); err == nil {
 			choice = n
-		} else if pos[1] == "cancel" || pos[1] == "next" {
-			choice = pos[1]
+		} else if formAnswerRe.MatchString(pos[1]) {
+			form = true
 		} else {
-			return usageError("the answer is an option's number, cancel, next or --text <answer>\n%s", agentsUsage)
+			return usageError("the answer is an option's number, cancel, next or --text <answer>; a form's, one per question\n%s", agentsUsage)
+		}
+	}
+	if form {
+		for _, a := range pos[1:] {
+			if !formAnswerRe.MatchString(a) {
+				return usageError("a form's answers are option numbers (1,3 for several), - to leave one out, or --field <n>=<answer>\n%s", agentsUsage)
+			}
 		}
 	}
 	port, err := c.agentsPort()
@@ -1437,7 +1455,7 @@ func (c *cli) agentsAnswer(args []string) error {
 		}
 		return nil
 	}
-	if choice == nil && !delegated {
+	if choice == nil && !form && !delegated {
 		c.printPrompt(*pr.Prompt, p.pane.ID)
 		return nil
 	}
@@ -1447,6 +1465,21 @@ func (c *cli) agentsAnswer(args []string) error {
 			return errors.New("this dialog cannot be answered from Termote; ask the user to answer it in the terminal")
 		}
 		return errors.New("the dialog cannot be answered right now (it was just answered, or the agent does not show it waiting yet); check again in a moment")
+	}
+	switch {
+	case pr.Prompt.Kind == "form" && !delegated && choice != "cancel":
+		if hasText {
+			c.printPrompt(*pr.Prompt, p.pane.ID)
+			return usageError("a form takes one answer per question; a typed one with --field <n>=<answer>")
+		}
+		// One number answers a form's first question.
+		if choice, err = formChoice(*pr.Prompt, pos[1:], fields); err != nil {
+			c.printPrompt(*pr.Prompt, p.pane.ID)
+			return err
+		}
+	case form:
+		c.printPrompt(*pr.Prompt, p.pane.ID)
+		return usageError("this dialog is not a form: answer it with one option's number, cancel, next or --text <answer>")
 	}
 	req := map[string]any{"promptId": pr.Prompt.PromptID, "choice": choice}
 	if delegated {
@@ -1487,6 +1520,9 @@ func (c *cli) agentsAnswer(args []string) error {
 // answerText is an answer as a job's history keeps it: the option's number
 // and label, cancel, next, or that a text was typed (never the text).
 func answerText(p AgentPrompt, choice any) string {
+	if p.Kind == "form" && choice != "cancel" {
+		return formAnswerText(p, choice)
+	}
 	switch v := choice.(type) {
 	case int:
 		for i, o := range p.Options {
@@ -1603,6 +1639,9 @@ func (c *cli) printPrompt(p AgentPrompt, paneID string) {
 	if p.FreeText != nil {
 		fmt.Fprintf(c.out, "  %d. %s (answer with --text)\n", p.FreeText.Index, plainText(p.FreeText.Label))
 	}
+	if p.Kind == "form" {
+		c.printForm(p)
+	}
 	if p.Kind == "unsupported" {
 		fmt.Fprintln(c.out, "This dialog cannot be answered from Termote: the user answers it in the terminal.")
 		return
@@ -1612,6 +1651,10 @@ func (c *cli) printPrompt(p AgentPrompt, paneID string) {
 		return
 	}
 	id := plainText(paneID)
+	if p.Kind == "form" {
+		fmt.Fprintf(c.out, "Answer: termote agents answer %s <number per question, in order; 1,3 for several; - leaves an optional one out> [--field <n>=<answer>] | cancel\n", id)
+		return
+	}
 	fmt.Fprintf(c.out, "Answer: termote agents answer %s <number> | cancel", id)
 	if p.Kind == "multiselect" {
 		fmt.Fprint(c.out, " | next")

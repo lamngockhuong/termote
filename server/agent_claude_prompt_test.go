@@ -275,6 +275,12 @@ func TestReadClaudeScreenDialogs(t *testing.T) {
 		{"2.1.339-ask-multi-single-submit-row", "multiselect", "Pets", "1. Cat | 2. Dog", "Which pets?"},
 		// Read by herdr-core: a question long enough to wrap, its rows
 		// behind a faint "│".
+		// 2.1.341 writes the footer in lower case; a narrow pane keeps only
+		// its last hints.
+		{"2.1.341-ask-wizard", "select", "Which size do you want?", "1. Small | 2. Large", ""},
+		{"2.1.341-ask-wizard-tab2", "select", "What would you like to drink?", "1. Tea | 2. Coffee", ""},
+		{"2.1.341-ask-wizard-submit", "select", "", "1. Submit answers | 2. Cancel", "Drink:  Not answered"},
+		{"2.1.341-ask-wizard-narrow", "select", "Which size do you want?", "1. Small | 2. Large", ""},
 		{"2.1.339-hc-ask-wizard-quoted", "select", "`machine update` mặc định nên đưa machine lên version nào? Nếu machine lên bản mới hơn máy local và API thay đổi, máy local sẽ không kết nối tới machine đó được cho đến khi local cũng được",
 			"1. Bản mới nhất (Recommended) | 2. Bằng bản local", "update."},
 		// One question read by herdr-core, its body of several paragraphs
@@ -336,6 +342,10 @@ func TestReadClaudeScreenDialogs(t *testing.T) {
 		"2.1.339-ask-wizard-back":          "[☒]Size ☒Toppings ☐Submit",
 		"2.1.339-hc-ask-wizard-quoted":     "[☐]Version ☐Vị trí UI ☐Submit",
 		"2.1.339-ask-single":               "",
+		"2.1.341-ask-wizard":               "[☐]Size ☐Drink ☐Submit",
+		"2.1.341-ask-wizard-tab2":          "☐Size [☐]Drink ☐Submit",
+		"2.1.341-ask-wizard-submit":        "☐Size ☐Drink [☐]Submit",
+		"2.1.341-ask-wizard-narrow":        "[☐]Size ☐Drink ☐Submit",
 	} {
 		if got := steps(readScreen(t, name).prompt); got != want {
 			t.Errorf("%s steps = %q, want %q", name, got, want)
