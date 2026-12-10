@@ -388,7 +388,9 @@ Part of the [security invariants](README.md): Files/Changes, Places, previews, t
   within 200px of the visible part, at most three at a time across previews (a `busy` refusal is
   tried again three times), and shown from a `blob:` URL of the raster type its bytes show or,
   for an SVG, a `data:` URL (`imageSource`), revoked when replaced or unmounted; a read that fails
-  leaves the link it was. An image on another host is a link and never loads; a `<source>`
+  leaves the link it was. An image on another host is a link and never loads on the web and in
+  the PWA; in the desktop app it loads only once the user asks for that file's (see Desktop remote
+  images in `desktop.md`), and never an http one. `srcset` is never rendered and a `<source>`
   renders nothing. The Chat view never uses this: its HTML stays text (`htmlAsText`).
 - **Tables in a previewed Markdown file** (`pwa/src/components/markdown-table.tsx`,
   `pwa/src/utils/table-prefs.ts`, Files/Changes only): the tools (expand, full screen, column

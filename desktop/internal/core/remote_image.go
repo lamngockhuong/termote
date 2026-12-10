@@ -94,8 +94,9 @@ func newRemoteImages(control func(string, string, syscall.RawConn) error, tlsCon
 }
 
 // remoteBlockedPrefixes are ranges netip's predicates leave out: CGNAT,
-// "this network", IETF protocol assignments, benchmarking, reserved, and the
-// IPv6 ranges that carry an IPv4 address (NAT64, 6to4, Teredo).
+// "this network", IETF protocol assignments, benchmarking, reserved, the
+// IPv6 ranges that carry an IPv4 address (IPv4-compatible, NAT64, 6to4,
+// Teredo) and the deprecated site-local one.
 var remoteBlockedPrefixes = []netip.Prefix{
 	netip.MustParsePrefix("100.64.0.0/10"),
 	netip.MustParsePrefix("0.0.0.0/8"),
@@ -106,6 +107,8 @@ var remoteBlockedPrefixes = []netip.Prefix{
 	netip.MustParsePrefix("64:ff9b:1::/48"),
 	netip.MustParsePrefix("2002::/16"),
 	netip.MustParsePrefix("2001::/32"),
+	netip.MustParsePrefix("::/96"),
+	netip.MustParsePrefix("fec0::/10"),
 }
 
 // remoteBlockedAddr reports an address the app never reads an image from:

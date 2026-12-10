@@ -204,8 +204,8 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   three at a time like the file images. The URL must be absolute https, port 443 or none, without userinfo or
   fragment, at most 2048 bytes, its host not an IP address of the ranges below; the client has no cookie jar,
   sends no Referer and no token, a generic User-Agent, takes no system proxy, and its `net.Dialer.Control`
-  refuses loopback, private, link-local, CGNAT, unique-local, unspecified, multicast, the IPv4-carrying IPv6
-  ranges and IPv4-mapped addresses on the address actually dialled (after DNS, so a rebinding name is refused
+  refuses loopback, private, link-local, CGNAT, unique-local, site-local, unspecified, multicast, the
+  IPv4-carrying IPv6 ranges (IPv4-compatible, NAT64, 6to4, Teredo) and IPv4-mapped addresses on the address actually dialled (after DNS, so a rebinding name is refused
   too); at most three redirects, each checked as the first URL. 5 s to connect, 15 s in all, 5 MiB (413
   `too_large`, by the header and by what is read), 40 megapixels by the image's header (`too_large`), four
   at once (429 `too_busy`). The type comes from the bytes only: PNG, JPEG, GIF, WebP, or SVG when its first

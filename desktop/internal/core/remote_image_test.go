@@ -83,6 +83,8 @@ func TestRemoteImageURLRefusals(t *testing.T) {
 		"https://[::1]/a.png",
 		"https://[::ffff:8.8.8.8]/a.png",
 		"https://100.64.1.1/a.png",
+		"https://[::7f00:1]/a.png",
+		"https://[fec0::1]/a.png",
 		"https:///a.png",
 		"javascript:alert(1)",
 		"https://example.com/" + strings.Repeat("a", maxRemoteImageURL),
@@ -101,7 +103,7 @@ func TestRemoteImageURLRefusals(t *testing.T) {
 func TestRemoteDialCheckRefusesWhatDNSGives(t *testing.T) {
 	// The check runs on the address dialled, after DNS: a public name that
 	// resolves to a private address is refused there
-	for _, a := range []string{"192.168.1.1:443", "127.0.0.1:443", "[fe80::1]:443", "[fd00::1]:443", "0.0.0.0:443", "[::ffff:10.0.0.1]:443"} {
+	for _, a := range []string{"192.168.1.1:443", "127.0.0.1:443", "[fe80::1]:443", "[fd00::1]:443", "0.0.0.0:443", "[::ffff:10.0.0.1]:443", "[::7f00:1]:443", "[fec0::1]:443"} {
 		if remoteDialCheck("tcp4", a, nil) == nil {
 			t.Errorf("%s dialled", a)
 		}
