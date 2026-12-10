@@ -101,8 +101,12 @@ export function PromptCard({
   const answerable =
     !readOnly && prompt.kind !== 'unsupported' && !!prompt.promptId
   const multi = prompt.kind === 'multiselect'
-  // Claude Code's questions held for its hook, answered one tab at a time
-  const tabbed = answerable && !!prompt.hook && !!prompt.fields
+  // Several questions, answered one tab at a time: Claude Code's held for
+  // its hook, or OpenCode's from its question tool
+  const tabbed =
+    answerable &&
+    !!prompt.fields &&
+    (!!prompt.hook || (!!prompt.question && prompt.fields.length > 1))
   // The body was read whole: it fits, was opened or scrolled to its end
   const [bodySeen, setBodySeen] = useState(true)
   // A command is not approved unread: until then only refusing is offered
@@ -386,7 +390,7 @@ export function PromptCard({
               key={prompt.promptId}
               fields={prompt.fields}
               busy={busy}
-              tabs={prompt.hook}
+              tabs={tabbed}
               onSend={(a, notes) =>
                 answer(
                   Object.keys(notes).length > 0

@@ -1024,6 +1024,57 @@ describe('PromptCard for OpenCode', () => {
     expect(onAnswered).toHaveBeenCalled()
   })
 
+  // OpenCode's question tool asking two questions
+  const questions: AgentPrompt = {
+    ...form,
+    question: true,
+    fields: [
+      ...(form.fields ?? []),
+      {
+        key: 'q1',
+        type: 'multiselect',
+        title: 'Sizes',
+        custom: true,
+        options: [
+          { value: 'S', label: 'S' },
+          { value: 'L', label: 'L' },
+        ],
+      },
+    ],
+  }
+
+  it('several questions come one tab at a time, with no note', async () => {
+    renderOpencode(questions)
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual([
+      'Color',
+      'Sizes',
+      'Submit',
+    ])
+    expect(screen.getByText('Questions', { selector: 'p' })).toHaveClass(
+      'sr-only',
+    )
+    expect(screen.queryByRole('button', { name: 'Add a note' })).toBeNull()
+    fireEvent.click(screen.getByRole('radio', { name: 'Blue' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'L' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    await click('Send')
+    expect(mockAnswer).toHaveBeenCalledWith('%3', 'f1', {
+      answer: { q0: 'Blue', q1: ['L'] },
+    })
+  })
+
+  it('one question, or a form an MCP server opened, stays a form', () => {
+    const { unmount } = renderOpencode({ ...form, question: true })
+    expect(screen.queryByRole('tablist')).toBeNull()
+    expect(screen.getByText('Questions', { selector: 'p' })).not.toHaveClass(
+      'sr-only',
+    )
+    unmount()
+    renderOpencode({ ...questions, question: undefined })
+    expect(screen.queryByRole('tablist')).toBeNull()
+    expect(screen.getByRole('group', { name: /Sizes/ })).toBeVisible()
+  })
+
   it('an answer the agent refused keeps the form to fix it', async () => {
     mockAnswer.mockRejectedValueOnce(
       new AgentRequestError(400, 'invalid_choice', 'refused'),

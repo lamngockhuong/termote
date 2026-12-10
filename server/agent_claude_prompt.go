@@ -240,7 +240,11 @@ type AgentPrompt struct {
 	Action string `json:"action,omitempty"`
 	// Hook: a Claude Code question held for its hook, answered as data;
 	// cancel leaves it to the terminal, which keeps its dialog.
-	Hook          bool `json:"hook,omitempty"`
+	Hook bool `json:"hook,omitempty"`
+	// Question: an OpenCode form its question tool opened (not a tool's or
+	// an MCP server's), so the client may ask it one question at a time.
+	// Only how the card shows: it is answered as any form is.
+	Question      bool `json:"question,omitempty"`
 	moveThenEnter bool
 	// arrowSelect: a dialog whose options are picked by moving the pointer
 	// with Up and Down to the option, then Enter (a startup trust dialog:

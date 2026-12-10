@@ -339,7 +339,7 @@ func TestOpencodeQuestionForm(t *testing.T) {
 	mux := agentMux(f)
 	p := getPrompt(t, mux, "0")
 	fields, _ := p["fields"].([]any)
-	if p["kind"] != "form" || p["title"] != "Questions" || len(fields) != 2 || p["promptId"] == nil {
+	if p["kind"] != "form" || p["title"] != "Questions" || p["question"] != true || len(fields) != 2 || p["promptId"] == nil {
 		t.Fatalf("prompt = %v", p)
 	}
 	q0, q1 := fields[0].(map[string]any), fields[1].(map[string]any)
@@ -399,7 +399,8 @@ func TestOpencodeFormFields(t *testing.T) {
 	}
 	form.Fields = form.Fields[:len(form.Fields)-1] // the link
 	p := opencodeFormCard(form)
-	if p.Kind != "form" || len(p.Fields) != 7 {
+	// An MCP server's form (elicitation) is no question: kept as a form
+	if p.Kind != "form" || len(p.Fields) != 7 || p.Question {
 		t.Fatalf("card = %+v", p)
 	}
 	got, _ := json.Marshal(p.Fields)

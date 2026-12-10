@@ -190,12 +190,18 @@ test.describe('chat view of an OpenCode pane', () => {
     await open(page)
     const card = page.getByRole('alertdialog', { name: 'Questions' })
     await expect(card).toBeVisible({ timeout: 15000 })
-    // One choice of a question, and two of the next, one typed
-    await card.getByRole('radio', { name: 'Blue cool' }).check()
+    // One tab a question: one choice of the first moves on to the next
+    await expect(card.getByRole('tab')).toHaveText(['Color', 'Sizes', 'Submit'])
+    // A click, not check(): the panel picked from is hidden at once
+    await card.getByRole('radio', { name: 'Blue cool' }).click()
+    await expect(card.getByRole('tab', { name: 'Sizes' })).toHaveAttribute('aria-selected', 'true')
+    // Two of the next, one typed
     const sizes = card.getByRole('group', { name: /^Sizes/ })
     await sizes.getByRole('checkbox', { name: 'S small' }).check()
     await sizes.getByRole('textbox', { name: 'Other answer' }).fill('XL')
     await sizes.getByRole('button', { name: 'Add' }).click()
+    await card.getByRole('button', { name: 'Next' }).click()
+    await expect(card.getByRole('tabpanel')).toContainText('S, XL')
     await card.getByRole('button', { name: 'Send' }).click()
     await expect(card).toBeHidden()
     const answers = oc.writes('/reply').filter((r) => r.path.includes('/form/'))
@@ -208,6 +214,8 @@ test.describe('chat view of an OpenCode pane', () => {
     const next = page.getByRole('alertdialog', { name: 'Questions' })
     await expect(next.getByRole('radio', { name: 'Red warm' })).toBeVisible({ timeout: 15000 })
     await expect(next.getByRole('group', { name: /^Sizes/ })).toHaveCount(0)
+    // One question stays a form
+    await expect(next.getByRole('tablist')).toHaveCount(0)
     await next.getByRole('button', { name: 'Cancel' }).click()
     await expect(next).toBeHidden()
     const deletes = oc.requests.filter((r) => r.method === 'DELETE')

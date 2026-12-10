@@ -473,7 +473,8 @@ var opencodeFieldTypes = []string{"string", "number", "integer", "boolean", "mul
 // no answer could send back, a condition on a field the card leaves out) is
 // answered in the terminal: kind unsupported, its title only.
 func opencodeFormCard(f opencodePending) AgentPrompt {
-	p := AgentPrompt{Kind: "form", Title: opencodeLabel(f.Title), opencodeID: f.ID, opencodeForm: true}
+	p := AgentPrompt{Kind: "form", Title: opencodeLabel(f.Title), Question: f.Metadata.Kind == "question",
+		opencodeID: f.ID, opencodeForm: true}
 	unsupported := func() AgentPrompt {
 		return AgentPrompt{Kind: "unsupported", Title: p.Title, opencodeID: f.ID, opencodeForm: true}
 	}

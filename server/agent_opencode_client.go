@@ -344,9 +344,13 @@ type opencodePending struct {
 	Action    string   `json:"action"`
 	Resources []string `json:"resources"`
 	Save      []string `json:"save"`
-	// Form
-	Title  string              `json:"title"`
-	Fields []opencodeFormField `json:"fields"`
+	// Form; its metadata's kind says who opened it: "question" (OpenCode's
+	// question tool) or "elicitation" (an MCP server)
+	Title    string              `json:"title"`
+	Fields   []opencodeFormField `json:"fields"`
+	Metadata struct {
+		Kind string `json:"kind"`
+	} `json:"metadata"`
 }
 
 // opencodeFormField is one field of a form, every kind OpenCode 2.3.0 has:

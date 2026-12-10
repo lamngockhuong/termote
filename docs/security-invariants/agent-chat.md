@@ -535,7 +535,8 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   another kind, a key with a control character or `__proto__`, an option value no answer could
   send back (over 1 KB or with a control character), a condition (`when`) on a field the card
   leaves out, over 32 fields or 64 options is `unsupported` (answered in the terminal); a default
-  no answer could send back is dropped. Every title, label and description on the card is cut to
+  no answer could send back is dropped. `question` (the form's `metadata.kind` is `question`, OpenCode's
+  question tool) only sets how the PWA lays the card out; its answer is checked as any form's. Every title, label and description on the card is cut to
   1 KB and shown with `visibleUnsafe`. `answer` takes the single-use `promptId` as for Claude Code, re-reads the pane's
   session (another one: 409 `target_changed`), then the session's own pending list: a request no
   longer in it (answered in the terminal, or of another session) is 409 `prompt_expired` with no
