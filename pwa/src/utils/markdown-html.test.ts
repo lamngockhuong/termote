@@ -8,6 +8,7 @@ import {
   MAX_HTML_DEPTH,
   rehypeHtmlDepth,
   rehypeRawOrText,
+  rehypeSafeUrls,
 } from './markdown-html'
 import type { HastNode } from './markdown-links'
 
@@ -364,6 +365,58 @@ describe('rehypeHtmlDepth', () => {
     let deepest = tree
     while (deepest.children?.[0]) deepest = deepest.children[0]
     expect(deepest).toMatchObject({ type: 'text', value: 'leaf' })
+  })
+})
+
+describe('rehypeHtmlDepth: odd nodes', () => {
+  it('reads the text of a cut element whatever its nodes hold', () => {
+    let node: HastNode = {
+      type: 'element',
+      tagName: 'b',
+      children: [
+        { type: 'text' },
+        { type: 'comment' },
+        { type: 'text', value: 'x' },
+      ],
+    }
+    for (let i = 0; i < MAX_HTML_DEPTH; i++)
+      node = {
+        type: 'element',
+        tagName: 'b',
+        children: [node, { type: 'element', tagName: 'br' }],
+      }
+    const tree: HastNode = { type: 'root', children: [node] }
+    rehypeHtmlDepth()(tree)
+    let deepest = tree
+    while (deepest.children?.[0]) deepest = deepest.children[0]
+    expect(deepest).toMatchObject({ type: 'text', value: 'x' })
+  })
+})
+
+describe('rehypeSafeUrls', () => {
+  const run = (properties: Record<string, unknown>) => {
+    const el = { type: 'element', tagName: 'img', properties } as HastNode
+    rehypeSafeUrls()({ type: 'root', children: [el] } as HastNode)
+    return el.properties
+  }
+
+  it('drops a URL that is no string', () => {
+    expect(run({ href: 5, src: ['a.png'] })).toEqual({})
+  })
+
+  it('reads a colon by what stands before it', () => {
+    expect(run({ href: 'docs/a:b.md' })).toEqual({ href: 'docs/a:b.md' })
+    expect(run({ href: '1x:alert(1)' })).toEqual({})
+    expect(run({ href: 'a?b:c' })).toEqual({ href: 'a?b:c' })
+  })
+
+  it('takes a srcset given as a list', () => {
+    expect(
+      run({ srcSet: ['a.png 1x', 'javascript:x 2x', 'b.png 3x'] }),
+    ).toEqual({
+      srcSet: 'a.png 1x, b.png 3x',
+    })
+    expect(run({ srcSet: ['javascript:x'] })).toEqual({})
   })
 })
 
