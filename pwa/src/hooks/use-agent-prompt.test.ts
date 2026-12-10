@@ -1,5 +1,6 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { draftFor } from '../components/prompt-draft'
 import type { AgentStatus } from '../types/session'
 import { remapPanes } from '../utils/pane-remap'
 import {
@@ -195,6 +196,22 @@ describe('useAgentPrompt', () => {
     expect(result.current.prompt).toEqual(dialog)
     await tick(FAST_POLL)
     expect(result.current.prompt).toBeNull()
+  })
+
+  it("a read without a dialog forgets the last card's draft; a failed one keeps it", async () => {
+    mockFetchPrompt
+      .mockResolvedValueOnce(dialog)
+      .mockRejectedValueOnce(new Error('x'))
+      .mockResolvedValue(null)
+    const draft = draftFor('p1', 'sig')
+    draft.set('text', 'typed')
+    renderHook(() => useAgentPrompt('p1', 'blocked'))
+    await tick()
+    await tick(FAST_POLL)
+    // The failed read says nothing of the dialog
+    expect(draftFor('p1', 'sig').get('text')).toBe('typed')
+    await tick(FAST_POLL)
+    expect(draftFor('p1', 'sig').has('text')).toBe(false)
   })
 
   it('every reader shares one poll; hidden pages and the last reader stop it', async () => {

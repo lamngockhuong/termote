@@ -369,6 +369,8 @@ export default {
   'chat.prompt.other': 'Khác…',
   'chat.prompt.questions': 'Câu hỏi',
   'chat.prompt.asking': '{agent} đang hỏi',
+  'chat.prompt.fold': 'Thu gọn câu hỏi',
+  'chat.prompt.unfold': 'Mở lại câu hỏi',
   'chat.prompt.readWhole': 'Hãy đọc hết hộp thoại trước khi trả lời.',
   'chat.prompt.inTerminal': 'Hãy trả lời hộp thoại này trong terminal.',
   'chat.prompt.autoBlock':
@@ -393,6 +395,8 @@ export default {
   'chat.prompt.invalidAnswer':
     '{agent} không nhận câu trả lời này; hãy xem lại rồi gửi lại.',
   'chat.form.requiredMark': 'bắt buộc',
+  'chat.form.pickOne': 'Chọn một',
+  'chat.form.pickMany': 'Chọn một hoặc nhiều',
   'chat.form.required': 'Hãy điền trường này.',
   'chat.form.integer': 'Hãy nhập một số nguyên.',
   'chat.form.betweenRange': 'Hãy nhập một số từ {min} đến {max}.',

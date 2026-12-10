@@ -1,3 +1,4 @@
+import { ChevronDown, ChevronUp, MessageCircleQuestion } from 'lucide-react'
 import {
   useEffect,
   useId,
@@ -20,6 +21,19 @@ import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { OpenTerminalButton } from './open-terminal-button'
+import {
+  CHOICE_ROW,
+  ChoiceKey,
+  ChoiceMark,
+  ChoiceText,
+  choiceState,
+  PRIMARY_ACTION,
+  StepDot,
+  TAB,
+  TABLIST,
+  tabLabel,
+} from './prompt-choice'
+import { DraftContext, draftFor, promptSig, useKeptIn } from './prompt-draft'
 import { OptionPreview, PromptForm } from './prompt-form'
 import { Button } from './ui/button'
 
@@ -80,19 +94,38 @@ export function PromptCard({
   const [notice, setNotice] = useState<string | null>(null)
   // This card sent the answer: a dialog without an id is that answer settling
   const [sent, setSent] = useState(false)
-  // The free-text answer being typed; null while the field is closed
-  const [text, setText] = useState<string | null>(null)
-  // A new id is another dialog, maybe asking the same again: the text was
-  // typed for the last one
   const promptId = prompt.promptId
+  // What is chosen and typed here, kept for the pane while its question
+  // stays: the card leaves with the composer when the pane shows its
+  // terminal. A new id while shown is another dialog, maybe asking the same
+  // again: it starts afresh. (Shown again later, the same question may have
+  // a new id: its id lapses while nobody reads it.)
+  const sig = promptSig(prompt)
+  const lastId = useRef(promptId)
+  const draft = useMemo(() => {
+    if (readOnly) return null
+    const another =
+      promptId !== undefined &&
+      lastId.current !== undefined &&
+      promptId !== lastId.current
+    if (promptId !== undefined) lastId.current = promptId
+    const d = draftFor(paneId, sig)
+    if (another) d.clear()
+    return d
+  }, [readOnly, paneId, sig, promptId])
+  // The free-text answer being typed; null while the field is closed
+  const [text, setText] = useKeptIn<string | null>(draft, 'text', null)
+  // Folded to its header, the conversation above in sight
+  const [folded, setFolded] = useKeptIn(draft, 'folded', false)
   // The trusting option tapped once, asked again before it is sent
   const [confirming, setConfirming] = useState<number | null>(null)
+  const shownId = useRef(promptId)
   useEffect(() => {
-    if (promptId !== undefined) {
-      setText(null)
-      setConfirming(null)
-    }
-  }, [promptId])
+    if (promptId === undefined || promptId === shownId.current) return
+    shownId.current = promptId
+    setText(null)
+    setConfirming(null)
+  }, [promptId, setText])
   const { trigger } = useHaptic()
   const titleId = useId()
   const bodyId = useId()
@@ -134,6 +167,8 @@ export function PromptCard({
       trigger('light')
       setSent(true)
       setText(null)
+      // Answered: nothing of it is kept for the next question
+      draft?.clear()
       onAnswered()
       onSent?.()
     } catch (err) {
@@ -227,50 +262,57 @@ export function PromptCard({
   const confirmingOption = prompt.options?.find(
     (o) => o.grants && o.index === confirming,
   )
-  const option = (o: NonNullable<AgentPrompt['options']>[number]) => (
-    <Button
-      key={o.index}
-      variant={REFUSING.test(o.label) ? 'danger' : 'secondary'}
-      disabled={busy || (locked && !REFUSING.test(o.label))}
-      // A screen reader hears why it cannot be pressed yet
-      aria-describedby={
-        locked && !REFUSING.test(o.label) ? lockedId : undefined
-      }
-      onClick={() => (o.grants ? setConfirming(o.index) : answer(o.index))}
-      // On a multiSelect tab a digit toggles the option
-      aria-pressed={multi && !isChat(o.label) ? !!o.checked : undefined}
-      size="grow"
-      className="justify-start text-left"
-    >
-      <span className="shrink-0 text-fg-subtle">{o.index}.</span>
-      {multi && !isChat(o.label) && (
-        <span aria-hidden="true" className="shrink-0">
-          {o.checked ? '☑' : '☐'}
-        </span>
-      )}
-      <span className="min-w-0 break-words">
-        {visibleUnsafe(labelOf(o))}
-        {o.detail && (
-          <span className="block break-words text-[12px] font-normal text-fg-muted">
-            {visibleUnsafe(o.detail)}
-          </span>
-        )}
-        {o.preview && <OptionPreview text={o.preview} />}
-      </span>
-    </Button>
-  )
+  // Each option a row with its number, as the form's answers are; the
+  // number keeps its dot for a screen reader ("1. Yes")
+  const option = (o: NonNullable<AgentPrompt['options']>[number]) => {
+    const refusing = REFUSING.test(o.label)
+    const ticks = multi && !isChat(o.label)
+    return (
+      <button
+        key={o.index}
+        type="button"
+        disabled={busy || (locked && !refusing)}
+        // A screen reader hears why it cannot be pressed yet
+        aria-describedby={locked && !refusing ? lockedId : undefined}
+        onClick={() => (o.grants ? setConfirming(o.index) : answer(o.index))}
+        // On a multiSelect tab a digit toggles the option
+        aria-pressed={ticks ? !!o.checked : undefined}
+        className={`${CHOICE_ROW} ${choiceState(ticks && !!o.checked)} disabled:opacity-50 ${refusing ? 'text-danger' : 'text-fg'}`}
+      >
+        <ChoiceKey n={o.index} on={ticks && !!o.checked} danger={refusing} />
+        <ChoiceText
+          label={
+            <>
+              <Numbered n={o.index} />
+              {visibleUnsafe(labelOf(o))}
+            </>
+          }
+          detail={o.detail && visibleUnsafe(o.detail)}
+        >
+          {o.preview && <OptionPreview text={o.preview} />}
+        </ChoiceText>
+        {ticks && <ChoiceMark on={!!o.checked} box />}
+      </button>
+    )
+  }
   const other = (f: NonNullable<AgentPrompt['freeText']>) =>
     text === null ? (
-      <Button
-        variant="secondary"
+      <button
+        type="button"
         disabled={busy}
         onClick={() => setText('')}
-        size="grow"
-        className="justify-start text-left"
+        className={`${CHOICE_ROW} ${choiceState(false)} text-fg disabled:opacity-50`}
       >
-        <span className="shrink-0 text-fg-subtle">{f.index}.</span>
-        {t('chat.prompt.other')}
-      </Button>
+        <ChoiceKey n={f.index} />
+        <ChoiceText
+          label={
+            <>
+              <Numbered n={f.index} />
+              {t('chat.prompt.other')}
+            </>
+          }
+        />
+      </button>
     ) : (
       <FreeTextField
         id={textId}
@@ -285,16 +327,67 @@ export function PromptCard({
       />
     )
 
+  // Where a form puts its main button: the row of actions
+  const [actions, setActions] = useState<HTMLElement | null>(null)
+  // The question a tab of the form shows, named while the card is folded
+  const [shownQuestion, setShownQuestion] = useState('')
+  // In the composer's place the card folds; the overview's queue lists the
+  // questions whole, and view-only has no button at all
+  const foldable = layout === 'stack' && !readOnly
+  const isFolded = foldable && folded
+  const partsId = useId()
+  const asking = t('chat.prompt.asking', { agent: agentLabel(agentName) })
+  // What waits, above the question and its tabs; folded, the question
+  // shown on the same line
+  const header = (tabbed || foldable) && (
+    <div className="flex min-h-8 shrink-0 items-center gap-2">
+      <p
+        aria-hidden="true"
+        className="flex shrink-0 items-center gap-1.5 text-[13px] font-medium text-accent-text"
+      >
+        <MessageCircleQuestion size={16} />
+        {asking}
+      </p>
+      <p
+        aria-hidden="true"
+        className="min-w-0 flex-1 truncate text-[13px] text-fg"
+      >
+        {isFolded && ((tabbed && shownQuestion) || visibleUnsafe(title))}
+      </p>
+      {foldable && (
+        <button
+          type="button"
+          aria-expanded={!folded}
+          aria-controls={partsId}
+          aria-label={t(folded ? 'chat.prompt.unfold' : 'chat.prompt.fold')}
+          title={t(folded ? 'chat.prompt.unfold' : 'chat.prompt.fold')}
+          onClick={() => setFolded(!folded)}
+          className="-my-1 -mr-1 inline-flex size-8 shrink-0 items-center justify-center rounded-control text-fg-muted transition-colors duration-(--duration-fast) hover:bg-surface hover:text-fg focus-visible:outline-2 focus-visible:outline-accent pointer-coarse:size-touch"
+        >
+          {folded ? (
+            <ChevronUp size={18} aria-hidden="true" />
+          ) : (
+            <ChevronDown size={18} aria-hidden="true" />
+          )}
+        </button>
+      )}
+    </div>
+  )
   const label = {
     'aria-labelledby': titleId,
     'aria-describedby': prompt.body ? bodyId : undefined,
-    // At most most of the screen: the rest scrolls, the actions stay
-    className:
-      'flex max-h-[70dvh] flex-col gap-2 border-t border-border bg-surface p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] ui-terminal:bg-bg',
+    // A card in the composer's place, framed as the composer is; in the
+    // overview's queue, whose own card frames it, a part of that card. At
+    // most most of the screen: the rest scrolls, the actions stay.
+    className: layout === 'wide' ? PART : CARD,
   }
   const content = (
     <>
+      {header}
       <div
+        id={partsId}
+        // Folded: still there, so nothing chosen in it is lost
+        hidden={isFolded}
         className={`min-h-0 space-y-2 overflow-y-auto ${
           layout === 'wide'
             ? 'md:grid md:grid-cols-[minmax(0,1fr)_minmax(15rem,20rem)] md:items-start md:gap-x-5 md:space-y-0'
@@ -304,16 +397,13 @@ export function PromptCard({
         {/* The question */}
         <div className="min-w-0 space-y-2">
           {prompt.steps && prompt.steps.length > 0 && (
-            <ol
-              aria-label={t('chat.prompt.questions')}
-              className="flex flex-wrap gap-1.5"
-            >
-              {prompt.steps.map((s, i) => (
+            <ol aria-label={t('chat.prompt.questions')} className={TABLIST}>
+              {prompt.steps.map((s, i, all) => (
                 <li
                   // biome-ignore lint/suspicious/noArrayIndexKey: tabs can share a header
                   key={i}
                   aria-current={s.current ? 'step' : undefined}
-                  className="flex"
+                  className="flex shrink-0"
                 >
                   {answerable && !s.current ? (
                     // Another tab: the server moves there one arrow at a time
@@ -321,15 +411,24 @@ export function PromptCard({
                       type="button"
                       disabled={busy}
                       onClick={() => answer({ step: i })}
-                      className={`${STEP} border-border text-fg-muted hover:text-fg disabled:opacity-50`}
+                      className={`${TAB} border-transparent text-fg-muted hover:text-fg disabled:opacity-50`}
                     >
-                      <StepLabel step={s} />
+                      <StepLabel
+                        step={s}
+                        n={i + 1}
+                        send={i === all.length - 1}
+                      />
                     </button>
                   ) : (
                     <span
-                      className={`${STEP} ${s.current ? 'border-accent text-fg' : 'border-border text-fg-muted'}`}
+                      className={`${TAB} ${s.current ? 'border-accent text-fg' : 'border-transparent text-fg-muted'}`}
                     >
-                      <StepLabel step={s} />
+                      <StepLabel
+                        step={s}
+                        n={i + 1}
+                        current={s.current}
+                        send={i === all.length - 1}
+                      />
                     </span>
                   )}
                 </li>
@@ -339,11 +438,15 @@ export function PromptCard({
           <p
             id={titleId}
             // A hook's questions name themselves in their tabs: the headers
-            // joined are only read out
-            className={tabbed ? 'sr-only' : 'font-medium text-fg'}
+            // joined are only read out. A dialog without a title is named by
+            // who asks, which the header already shows.
+            className={
+              tabbed || (!visibleUnsafe(title) && header)
+                ? 'sr-only'
+                : 'text-[15px] font-medium leading-snug text-fg'
+            }
           >
-            {visibleUnsafe(title) ||
-              t('chat.prompt.asking', { agent: agentLabel(agentName) })}
+            {visibleUnsafe(title) || asking}
           </p>
           {prompt.body && (
             // A new body is read from its start, shut again
@@ -391,6 +494,8 @@ export function PromptCard({
               fields={prompt.fields}
               busy={busy}
               tabs={tabbed}
+              actions={actions}
+              onShown={setShownQuestion}
               onSend={(a, notes) =>
                 answer(
                   Object.keys(notes).length > 0
@@ -435,25 +540,15 @@ export function PromptCard({
               {free && other(free)}
               {free &&
                 prompt.options?.filter((o) => o.index > free.index).map(option)}
-              {multi && (
-                <Button
-                  variant="primary"
-                  disabled={busy}
-                  onClick={() => answer('next')}
-                >
-                  {/* One multiSelect question without tabs (Claude Code
-                  2.1.339): "next" sends the ticks from its Submit row */}
-                  {prompt.steps?.length
-                    ? t('common.next')
-                    : t('chat.prompt.send')}
-                </Button>
-              )}
             </div>
           )}
         </div>
       </div>
       {answerable ? (
-        <div className="flex shrink-0 gap-2">
+        <div
+          hidden={isFolded}
+          className="flex shrink-0 flex-wrap items-center gap-2 border-t border-border pt-3"
+        >
           <Button
             variant="ghost"
             disabled={busy}
@@ -469,9 +564,23 @@ export function PromptCard({
           </Button>
           <span className="flex-1" />
           <OpenTerminalButton showView={showView} />
+          {/* A form's Next or Send, always here */}
+          {prompt.fields && <span ref={setActions} className="contents" />}
+          {multi && !prompt.fields && !confirmingOption && (
+            <Button
+              variant="primary"
+              disabled={busy}
+              onClick={() => answer('next')}
+              className={PRIMARY_ACTION}
+            >
+              {/* One multiSelect question without tabs (Claude Code
+              2.1.339): "next" sends the ticks from its Submit row */}
+              {prompt.steps?.length ? t('common.next') : t('chat.prompt.send')}
+            </Button>
+          )}
         </div>
       ) : (
-        <div className="flex shrink-0 items-center gap-2">
+        <div hidden={isFolded} className="flex shrink-0 items-center gap-2">
           {!readOnly && prompt.kind !== 'unsupported' && (
             <span className="text-[13px] text-fg-muted">
               {sent
@@ -489,14 +598,28 @@ export function PromptCard({
   )
   // A dialog only to look at is not one to answer: a region, not an
   // alertdialog.
-  return readOnly ? (
+  const card = readOnly ? (
     <section {...label}>{content}</section>
   ) : (
     <div role="alertdialog" {...label}>
       {content}
     </div>
   )
+  return (
+    <DraftContext.Provider value={draft}>
+      {layout === 'wide' ? card : <div className={FRAME}>{card}</div>}
+    </DraftContext.Provider>
+  )
 }
+
+// Where the composer was: its strip, and a card in it framed as the composer
+// is. The card is at most most of the screen.
+const FRAME =
+  'shrink-0 border-t border-border bg-surface pb-safe ui-terminal:bg-bg'
+const BOX =
+  'flex max-h-[70dvh] flex-col gap-3 bg-surface-raised p-3 ui-terminal:bg-bg'
+const CARD = `${BOX} m-2 rounded-panel border border-border-strong`
+const PART = `${BOX} border-t border-border`
 
 // The answer typed for a question's free-text option. Cancel only closes
 // it: Esc in the terminal would leave the whole dialog.
@@ -624,7 +747,7 @@ function PromptBody({
         {overflows && !expanded && !atEnd && (
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-linear-to-t from-surface to-transparent ui-terminal:from-bg"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-linear-to-t from-surface-raised to-transparent ui-terminal:from-bg"
           />
         )}
       </div>
@@ -646,24 +769,37 @@ function PromptBody({
 const scrolledToEnd = (el: HTMLElement) =>
   el.scrollTop + el.clientHeight >= el.scrollHeight - 2
 
-// A step of a question in several parts; tall enough to tap (24px)
-const STEP =
-  'inline-flex min-h-6 items-center rounded-full border px-2.5 py-1 text-[12px]'
+// An option's number as a screen reader hears it ("1. Yes"), the key drawn
+// beside it being hidden: one text node, so no space is put inside it
+function Numbered({ n }: { n: number }) {
+  return <span className="sr-only">{`${n}.`}</span>
+}
 
 // "Chat about this" ends the questions, on a multiSelect tab as well (Claude
 // Code's words: never translated)
 const isChat = (label: string) => label === 'Chat about this'
 
-function StepLabel({ step }: { step: NonNullable<AgentPrompt['steps']>[0] }) {
+function StepLabel({
+  step,
+  n,
+  current,
+  send,
+}: {
+  step: NonNullable<AgentPrompt['steps']>[0]
+  n: number
+  current?: boolean
+  send: boolean
+}) {
   const { t } = useT()
   return (
     <>
-      {step.answered && (
-        <span aria-hidden="true" className="mr-1">
-          ✓
-        </span>
-      )}
-      {visibleUnsafe(step.label)}
+      <StepDot
+        n={n}
+        state={step.answered ? 'done' : 'todo'}
+        current={current}
+        send={send}
+      />
+      <span className={tabLabel(!!current)}>{visibleUnsafe(step.label)}</span>
       {step.answered && (
         <>
           {' '}
@@ -682,11 +818,13 @@ export function WaitingCard({
 }: Pick<ViewProps, 'showView'> & { agentName?: string }) {
   const { t } = useT()
   return (
-    <div className="flex items-center gap-2 border-t border-border bg-surface p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] ui-terminal:bg-bg">
-      <p className="flex-1 text-[13px] text-fg">
-        {t('chat.prompt.waitingTerminal', { agent: agentLabel(agentName) })}
-      </p>
-      <OpenTerminalButton showView={showView} />
+    <div className={FRAME}>
+      <div className="m-2 flex items-center gap-2 rounded-panel border border-border-strong bg-surface-raised p-3 ui-terminal:bg-bg">
+        <p className="flex-1 text-[13px] text-fg">
+          {t('chat.prompt.waitingTerminal', { agent: agentLabel(agentName) })}
+        </p>
+        <OpenTerminalButton showView={showView} />
+      </div>
     </div>
   )
 }

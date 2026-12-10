@@ -387,6 +387,8 @@ export default {
   'chat.prompt.other': 'Other…',
   'chat.prompt.questions': 'Questions',
   'chat.prompt.asking': '{agent} is asking',
+  'chat.prompt.fold': 'Fold the question',
+  'chat.prompt.unfold': 'Show the question',
   'chat.prompt.readWhole': 'Read the whole dialog to answer.',
   'chat.prompt.inTerminal': 'Answer this dialog in the terminal.',
   'chat.prompt.autoBlock':
@@ -411,6 +413,8 @@ export default {
   'chat.prompt.invalidAnswer':
     '{agent} did not take this answer; check it and send again.',
   'chat.form.requiredMark': 'required',
+  'chat.form.pickOne': 'Choose one',
+  'chat.form.pickMany': 'Choose any that apply',
   'chat.form.required': 'This field needs an answer.',
   'chat.form.integer': 'Enter a whole number.',
   'chat.form.betweenRange': 'Enter a number from {min} to {max}.',

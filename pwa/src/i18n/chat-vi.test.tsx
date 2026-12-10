@@ -445,7 +445,13 @@ describe('a dialog the agent asks, in Vietnamese', () => {
       </>,
       'vi',
     )
-    expect(screen.getByText('Codex đang hỏi')).toBeInTheDocument()
+    // Named by who asks, shown once: in the card's header
+    expect(
+      screen.getByRole('alertdialog', { name: 'Codex đang hỏi' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText('Codex đang hỏi', { selector: 'p.sr-only' }),
+    ).toBeInTheDocument()
     expect(
       screen.getByText('Hãy trả lời hộp thoại này trong terminal.'),
     ).toBeInTheDocument()

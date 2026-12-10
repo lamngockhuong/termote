@@ -1,4 +1,12 @@
+import {
+  ChevronRight,
+  MessageSquarePlus,
+  Pencil,
+  Plus,
+  SendHorizontal,
+} from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import {
   type FormValue,
   MAX_FREE_TEXT_BYTES,
@@ -6,6 +14,20 @@ import {
 } from '../hooks/use-mux-api'
 import { useT } from '../i18n/i18n-context'
 import { visibleUnsafe } from '../utils/unsafe-chars'
+import {
+  CHOICE_ROW,
+  ChoiceKey,
+  ChoiceMark,
+  ChoiceText,
+  choiceState,
+  type DotState,
+  PRIMARY_ACTION,
+  StepDot,
+  TAB,
+  TABLIST,
+  tabLabel,
+} from './prompt-choice'
+import { useKept } from './prompt-draft'
 import { Button } from './ui/button'
 
 // An OpenCode form (a question it asks, or a form a tool or MCP server
@@ -23,8 +45,22 @@ const encoder = new TextEncoder()
 // checkbox's state, or the options picked.
 type Draft = Record<string, string | boolean | string[]>
 
+// A tab's question, held right under the row of tabs (as tall as a tab: 36px,
+// 44px for a finger) over the answers scrolled beneath it
+const STUCK_QUESTION =
+  'sticky top-9 z-20 bg-surface-raised pt-1 pb-2 ui-terminal:bg-bg pointer-coarse:top-11'
+
 const INPUT =
   'min-h-touch w-full rounded-control border border-border bg-bg px-3 py-2 text-[15px] text-fg focus-visible:border-accent focus-visible:outline-none aria-invalid:border-danger'
+
+// Text typed inside an answer's row ("Other…"): a step shorter than a field
+const ROW_INPUT =
+  'relative z-10 -my-1 min-h-8 w-full min-w-0 flex-1 rounded-control border border-border bg-bg px-2.5 py-1 text-[15px] text-fg focus-visible:border-accent focus-visible:outline-none pointer-coarse:min-h-10'
+
+// An answer's input, over its whole row: a tap anywhere on the row is a tap
+// on the input, and the row draws it
+const OVERLAY =
+  'absolute inset-0 z-0 size-full cursor-pointer appearance-none rounded-control opacity-0 disabled:cursor-default'
 
 const INPUT_TYPES: Record<string, string> = {
   email: 'email',
@@ -119,6 +155,11 @@ interface Props {
   // One question at a time behind a row of tabs, a last one to send them
   // (several questions of Claude Code or OpenCode)
   tabs?: boolean
+  // Where the main button (Next, Send) goes: the card's row of actions, so
+  // it stays in one place whatever the question. In the form without one.
+  actions?: HTMLElement | null
+  // The question shown changed: its words (the card names it folded)
+  onShown?: (question: string) => void
   // notes: the notes of the fields that take one (non-empty only)
   onSend: (
     answer: Record<string, FormValue>,
@@ -126,15 +167,24 @@ interface Props {
   ) => void
 }
 
-export function PromptForm({ fields, busy, tabs, onSend }: Props) {
+export function PromptForm({
+  fields,
+  busy,
+  tabs,
+  actions,
+  onShown,
+  onSend,
+}: Props) {
   const { t } = useT()
   const id = useId()
-  const [draft, setDraft] = useState(() => initialDraft(fields))
+  const formId = `${id}-form`
+  // Kept in the card's draft: shown again, the form is as it was left
+  const [draft, setDraft] = useKept('form', () => initialDraft(fields))
   // Problems show once a send was tried, not while the form is filled in
-  const [tried, setTried] = useState(false)
-  const [notes, setNotes] = useState<Record<string, string>>({})
+  const [tried, setTried] = useKept('tried', false)
+  const [notes, setNotes] = useKept('notes', (): Record<string, string> => ({}))
   // The tab shown: a question's position, or the send tab after the last
-  const [step, setStep] = useState(0)
+  const [step, setStep] = useKept('step', 0)
   // Focus to move once the tab asked for is shown
   const focusAfter = useRef<string | null>(null)
   const set = (key: string, v: Draft[string]) =>
@@ -197,6 +247,18 @@ export function PromptForm({ fields, busy, tabs, onSend }: Props) {
   }
 
   const titleOf = (f: PromptField) => visibleUnsafe(f.title || f.key)
+  // The question of the tab shown, as the card names it folded
+  const shownField = tabs ? visible[current] : undefined
+  const shownQuestion = shownField
+    ? shownField.description
+      ? visibleUnsafe(shownField.description)
+      : titleOf(shownField)
+    : tabs
+      ? t('chat.form.review')
+      : ''
+  useEffect(() => {
+    if (shownQuestion) onShown?.(shownQuestion)
+  }, [shownQuestion, onShown])
   // An answer as the summary words it: the options' labels, or the text
   const answerOf = (f: PromptField, v: FormValue) =>
     (Array.isArray(v) ? v : [String(v)])
@@ -231,6 +293,28 @@ export function PromptForm({ fields, busy, tabs, onSend }: Props) {
     onSend(answer, said)
   }
 
+  // A digit picks the answer of that number: of the question shown, or of
+  // the group that holds the focus. Not while text is typed.
+  const pickByKey = (e: React.KeyboardEvent<HTMLFormElement>) => {
+    const target = e.target as HTMLElement
+    if (
+      !/^[1-9]$/.test(e.key) ||
+      e.altKey ||
+      e.ctrlKey ||
+      e.metaKey ||
+      typing(target)
+    )
+      return
+    const box = tabs
+      ? document.getElementById(`${id}-panel-${current}`)
+      : (target.closest('fieldset') ??
+        (visible.length === 1 ? document.getElementById(`${id}-0`) : null))
+    const el = box?.querySelector<HTMLElement>(`[data-choice="${e.key}"]`)
+    if (!el) return
+    e.preventDefault()
+    el.click()
+  }
+
   const fieldBox = (f: PromptField, i: number) => {
     // By position: a key may hold a space, which would split an id list
     const fid = `${id}-${i}`
@@ -243,6 +327,7 @@ export function PromptForm({ fields, busy, tabs, onSend }: Props) {
         id={fid}
         held={draft[f.key]}
         busy={busy}
+        tabs={!!tabs}
         invalid={!!problem}
         describedBy={problem ? problemId : undefined}
         onChange={(v) => set(f.key, v)}
@@ -256,6 +341,7 @@ export function PromptForm({ fields, busy, tabs, onSend }: Props) {
         )}
         {f.notes && (
           <NoteField
+            name={f.key}
             label={t('chat.form.noteFor', { field: titleOf(f) })}
             note={notes[f.key] ?? ''}
             busy={busy}
@@ -279,11 +365,38 @@ export function PromptForm({ fields, busy, tabs, onSend }: Props) {
     </p>
   )
 
+  // One main button, Next on a question's tab and Send at the end: the
+  // form's own submit, from wherever it is drawn
+  const next = tabs && current < last
+  const primary = (
+    <Button
+      type="submit"
+      form={formId}
+      variant="primary"
+      disabled={busy}
+      className={PRIMARY_ACTION}
+    >
+      {next ? t('common.next') : t('chat.prompt.send')}
+      {next ? (
+        <ChevronRight size={16} aria-hidden="true" className="-mr-1" />
+      ) : (
+        <SendHorizontal size={14} aria-hidden="true" />
+      )}
+    </Button>
+  )
+  const primaryShown = actions ? (
+    createPortal(primary, actions)
+  ) : (
+    <div className="flex justify-end">{primary}</div>
+  )
+
   if (!tabs) {
     return (
       <form
+        id={formId}
         noValidate
-        className="space-y-3"
+        className="space-y-4"
+        onKeyDown={pickByKey}
         onSubmit={(e) => {
           e.preventDefault()
           send()
@@ -291,14 +404,16 @@ export function PromptForm({ fields, busy, tabs, onSend }: Props) {
       >
         {visible.map(fieldBox)}
         {problemsLine}
-        <Button type="submit" variant="primary" disabled={busy}>
-          {t('chat.prompt.send')}
-        </Button>
+        {primaryShown}
       </form>
     )
   }
 
-  const tab = (i: number, label: React.ReactNode, done: boolean) => (
+  const done = (f: PromptField) =>
+    values[f.key] !== undefined && !problems.has(f.key)
+  const stateOf = (f: PromptField): DotState =>
+    done(f) ? 'done' : tried && problems.has(f.key) ? 'missing' : 'todo'
+  const tab = (i: number, label: React.ReactNode, state: DotState) => (
     <button
       key={i}
       id={tabId(i)}
@@ -312,16 +427,17 @@ export function PromptForm({ fields, busy, tabs, onSend }: Props) {
       className={`${TAB} ${
         i === current
           ? 'border-accent text-fg'
-          : 'border-border text-fg-muted hover:text-fg'
+          : 'border-transparent text-fg-muted hover:text-fg'
       }`}
     >
-      {done && (
-        <span aria-hidden="true" className="mr-1">
-          ✓
-        </span>
-      )}
-      <span className="truncate">{label}</span>
-      {done && (
+      <StepDot
+        n={i + 1}
+        state={state}
+        current={i === current}
+        send={i === last}
+      />
+      <span className={tabLabel(i === current)}>{label}</span>
+      {state === 'done' && (
         <>
           {' '}
           <span className="sr-only">{t('chat.prompt.answered')}</span>
@@ -329,11 +445,10 @@ export function PromptForm({ fields, busy, tabs, onSend }: Props) {
       )}
     </button>
   )
-  const done = (f: PromptField) =>
-    values[f.key] !== undefined && !problems.has(f.key)
 
   return (
     <form
+      id={formId}
       noValidate
       className="space-y-3"
       onSubmit={(e) => {
@@ -343,6 +458,7 @@ export function PromptForm({ fields, busy, tabs, onSend }: Props) {
         else send()
       }}
       onKeyDown={(e) => {
+        pickByKey(e)
         if (
           (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') ||
           e.altKey ||
@@ -360,10 +476,12 @@ export function PromptForm({ fields, busy, tabs, onSend }: Props) {
       <div
         role="tablist"
         aria-label={t('chat.prompt.questions')}
-        className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1"
+        // Kept in sight while a long question scrolls, its question under
+        // it (above whatever scrolls)
+        className={`${TABLIST} sticky top-0 z-30`}
       >
-        {visible.map((f, i) => tab(i, titleOf(f), done(f)))}
-        {tab(last, t('chat.form.submitTab'), false)}
+        {visible.map((f, i) => tab(i, titleOf(f), stateOf(f)))}
+        {tab(last, t('chat.form.submitTab'), 'todo')}
       </div>
       {visible.map((f, i) => (
         <div
@@ -373,16 +491,9 @@ export function PromptForm({ fields, busy, tabs, onSend }: Props) {
           aria-labelledby={tabId(i)}
           // Every panel stays in the tree: text typed in one is kept
           hidden={i !== current}
-          className="space-y-3"
+          className="space-y-3 pt-1"
         >
           {fieldBox(f, i)}
-          <Button
-            variant="secondary"
-            disabled={busy}
-            onClick={() => go(i + 1, true)}
-          >
-            {t('common.next')}
-          </Button>
         </div>
       ))}
       <div
@@ -390,10 +501,12 @@ export function PromptForm({ fields, busy, tabs, onSend }: Props) {
         role="tabpanel"
         aria-labelledby={tabId(last)}
         hidden={current !== last}
-        className="space-y-3"
+        className="space-y-2 pt-1"
       >
-        <p className="text-sm font-medium text-fg">{t('chat.form.review')}</p>
-        <ul className="space-y-1">
+        <p className="text-[13px] font-medium text-fg-muted">
+          {t('chat.form.review')}
+        </p>
+        <ul className="divide-y divide-border overflow-hidden rounded-control border border-border">
           {visible.map((f, i) => {
             const v = values[f.key]
             const problem = problems.get(f.key)
@@ -404,50 +517,67 @@ export function PromptForm({ fields, busy, tabs, onSend }: Props) {
                 <button
                   type="button"
                   onClick={() => go(i, true)}
-                  className="w-full rounded-control px-1 py-1.5 text-left text-sm hover:bg-surface"
+                  className="flex w-full items-start gap-3 px-3 py-2 text-left text-sm transition-colors duration-(--duration-fast) hover:bg-surface focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent pointer-coarse:min-h-touch"
                 >
-                  <span className="block font-medium text-fg">
-                    {titleOf(f)}
+                  <StepDot
+                    n={i + 1}
+                    state={
+                      v !== undefined && !problem
+                        ? 'done'
+                        : problem
+                          ? 'missing'
+                          : 'todo'
+                    }
+                  />
+                  {/* The question, and beside it (under it on a phone)
+                  what was answered */}
+                  <span className="min-w-0 flex-1 sm:grid sm:grid-cols-[minmax(0,11rem)_minmax(0,1fr)] sm:gap-x-4">
+                    <span className="block break-words text-fg-muted">
+                      {titleOf(f)}
+                    </span>
+                    <span className="block min-w-0">
+                      {v === undefined ? (
+                        // Only a warning when an answer is required
+                        <span
+                          className={`block ${problem ? 'text-warning' : 'text-fg-muted'}`}
+                        >
+                          {t('chat.form.notAnswered')}
+                        </span>
+                      ) : (
+                        <span className="block break-words font-medium text-fg">
+                          {answerOf(f, v)}
+                        </span>
+                      )}
+                      {v !== undefined && problem && (
+                        <span className="block text-[12px] text-danger">
+                          {say(problem)}
+                        </span>
+                      )}
+                      {note && (
+                        <span className="block break-words text-[12px] text-fg-muted">
+                          {t('chat.form.noteShown', {
+                            note: visibleUnsafe(note),
+                          })}
+                        </span>
+                      )}
+                    </span>
                   </span>
-                  {v === undefined ? (
-                    // Only a warning when an answer is required
-                    <span
-                      className={`block text-[13px] ${problem ? 'text-warning' : 'text-fg-muted'}`}
-                    >
-                      {t('chat.form.notAnswered')}
-                    </span>
-                  ) : (
-                    <span className="block break-words text-[13px] text-fg-muted">
-                      {answerOf(f, v)}
-                    </span>
-                  )}
-                  {v !== undefined && problem && (
-                    <span className="block text-[12px] text-danger">
-                      {say(problem)}
-                    </span>
-                  )}
-                  {note && (
-                    <span className="block break-words text-[12px] text-fg-muted">
-                      {t('chat.form.noteShown', { note: visibleUnsafe(note) })}
-                    </span>
-                  )}
+                  <Pencil
+                    size={14}
+                    aria-hidden="true"
+                    className="mt-0.5 shrink-0 text-fg-subtle"
+                  />
                 </button>
               </li>
             )
           })}
         </ul>
         {problemsLine}
-        <Button type="submit" variant="primary" disabled={busy}>
-          {t('chat.prompt.send')}
-        </Button>
       </div>
+      {primaryShown}
     </form>
   )
 }
-
-// A tab of the questions' row; tall enough to tap (24px), never wrapped
-const TAB =
-  'inline-flex min-h-6 max-w-[12rem] shrink-0 items-center whitespace-nowrap rounded-full border px-2.5 py-1 text-[12px]'
 
 // Text is typed there: the arrows move its caret, not the tabs
 function typing(el: HTMLElement) {
@@ -458,43 +588,56 @@ function typing(el: HTMLElement) {
   )
 }
 
-// A field's note, behind a button until it is asked for (or holds text)
+// A field's note, behind a small link until it is asked for (or holds text)
 function NoteField({
+  name,
   label,
   note,
   busy,
   onChange,
 }: {
+  name: string
   label: string
   note: string
   busy: boolean
   onChange: (note: string) => void
 }) {
   const { t } = useT()
-  const [open, setOpen] = useState(note !== '')
+  const [open, setOpen] = useKept(`note-open:${name}`, note !== '')
+  // Opened by its button: shown whole, not cut by the card's actions
+  const ref = useRef<HTMLTextAreaElement>(null)
+  const [opened, setOpened] = useState(false)
+  useEffect(() => {
+    if (opened) ref.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [opened])
   if (!open)
     return (
-      <Button
-        size="sm"
-        variant="ghost"
+      <button
+        type="button"
         aria-expanded={false}
         disabled={busy}
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          setOpen(true)
+          setOpened(true)
+        }}
+        className="inline-flex min-h-8 items-center gap-1.5 rounded-control px-1 text-[13px] font-medium text-accent-text hover:underline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent disabled:opacity-50 pointer-coarse:min-h-touch"
       >
+        <MessageSquarePlus size={14} aria-hidden="true" />
         {t('chat.form.addNote')}
-      </Button>
+      </button>
     )
   return (
     <textarea
+      ref={ref}
       value={note}
       aria-label={label}
       placeholder={t('chat.form.note')}
-      rows={1}
+      rows={2}
       // Opened by its button: typed into at once
       autoFocus
       disabled={busy}
       onChange={(e) => onChange(e.target.value)}
-      className={INPUT}
+      className="block w-full resize-y rounded-control border border-border bg-bg px-3 py-2 text-[15px] text-fg focus-visible:border-accent focus-visible:outline-none sm:text-sm"
     />
   )
 }
@@ -504,6 +647,8 @@ interface FieldProps {
   id: string
   held: Draft[string]
   busy: boolean
+  // Shown behind its tab, which names it
+  tabs: boolean
   invalid: boolean
   describedBy?: string
   onChange: (v: Draft[string]) => void
@@ -527,25 +672,60 @@ function FieldBox(props: FieldProps) {
   // A list of options is a group with its title as legend; one input has a
   // label of its own
   if (f.options?.length) {
+    // The question in large type; its short title above it (or only in its
+    // tab), and how many answers it takes under it
+    const question = 'block text-[15px] font-medium leading-snug text-fg'
+    const hint =
+      t(f.type === 'multiselect' ? 'chat.form.pickMany' : 'chat.form.pickOne') +
+      (f.required ? ` · ${t('chat.form.requiredMark')}` : '')
+    const heading = (
+      <>
+        {f.description ? (
+          <>
+            <span
+              className={
+                props.tabs
+                  ? 'sr-only'
+                  : 'mb-0.5 block text-[12px] font-medium text-fg-muted'
+              }
+            >
+              {title}
+            </span>
+            <span className={`${question} whitespace-pre-wrap break-words`}>
+              {visibleUnsafe(f.description)}
+            </span>
+          </>
+        ) : (
+          <span className={`${question} break-words`}>{title}</span>
+        )}
+        <span className="mt-0.5 block text-[12px] text-fg-muted">{hint}</span>
+      </>
+    )
+    const headingId = `${id}-question`
     return (
       <fieldset
         id={id}
-        className="space-y-1"
+        className="min-w-0 space-y-2"
+        // Behind a tab the question stays in sight under the tabs, which a
+        // legend cannot: the group is named by it instead
+        aria-labelledby={props.tabs ? headingId : undefined}
         aria-invalid={props.invalid || undefined}
         aria-describedby={props.describedBy}
       >
-        <legend className="text-sm font-medium text-fg">
-          {title}
-          {required}
-          {description}
-        </legend>
+        {props.tabs ? (
+          <div id={headingId} className={STUCK_QUESTION}>
+            {heading}
+          </div>
+        ) : (
+          <legend className="mb-2 w-full">{heading}</legend>
+        )}
         <Choices {...props} />
         {children}
       </fieldset>
     )
   }
   return (
-    <div className="space-y-1">
+    <div className="space-y-1.5">
       {f.type === 'boolean' ? (
         <label className="flex items-start gap-2 text-sm text-fg">
           <input
@@ -608,7 +788,8 @@ function FieldBox(props: FieldProps) {
 }
 
 // A field's options: one of them (string) or several (multiselect), and the
-// field's own text when it takes other answers (custom).
+// field's own text when it takes other answers (custom). Each is a row with
+// its number; "Other…" is a row too, and a field to type in once chosen.
 function Choices({ field: f, id, held, busy, onChange, onPicked }: FieldProps) {
   const { t } = useT()
   const multi = f.type === 'multiselect'
@@ -617,10 +798,19 @@ function Choices({ field: f, id, held, busy, onChange, onPicked }: FieldProps) {
   const listed = (v: string) => options.some((o) => o.value === v)
   const picked = multi ? (held as string[]) : [held as string]
   // Text typed for "Other": for a single choice it is the value itself
-  const [other, setOther] = useState(() =>
+  const [other, setOther] = useKept(`other:${f.key}`, () =>
     multi ? '' : listed(held as string) ? '' : (held as string),
   )
-  const [otherOn, setOtherOn] = useState(other !== '')
+  const [otherOn, setOtherOn] = useKept(`other-on:${f.key}`, other !== '')
+  // A multiselect's field to add other text, shut until asked for
+  const [adding, setAdding] = useKept(`adding:${f.key}`, false)
+  // The other text's field takes the focus when the user opens it, not when
+  // a default opens it with the card
+  const otherRef = useRef<HTMLInputElement>(null)
+  const [focusOther, setFocusOther] = useState(0)
+  useEffect(() => {
+    if (focusOther) otherRef.current?.focus()
+  }, [focusOther])
   // An arrow moves a radio group's pick (a click comes with it): that is
   // looking through the options, not picking one
   const arrow = useRef(false)
@@ -633,116 +823,176 @@ function Choices({ field: f, id, held, busy, onChange, onPicked }: FieldProps) {
     const list = held as string[]
     onChange(list.includes(v) ? list.filter((x) => x !== v) : [...list, v])
   }
+  const arrowKeys = {
+    onKeyDown: (e: React.KeyboardEvent) => {
+      arrow.current = e.key.startsWith('Arrow')
+    },
+    onKeyUp: () => {
+      arrow.current = false
+    },
+  }
+  const canAdd = !busy && !!other.trim() && !picked.includes(other)
+  const add = () => {
+    onChange([...picked, other])
+    setOther('')
+  }
   // Other text added to a multiselect, shown so it can be taken off again
   const extra = multi ? picked.filter((v) => !listed(v)) : []
+  const otherN = options.length + extra.length + 1
+  const row = (on: boolean) =>
+    `${CHOICE_ROW} ${choiceState(on, busy)} text-fg ${busy ? '' : 'cursor-pointer'}`
   return (
-    <div className="flex flex-col gap-1">
-      {options.map((o) => (
-        <label
-          key={o.value}
-          className="flex items-start gap-2 rounded-control px-1 py-1.5 text-sm text-fg hover:bg-surface"
-        >
-          <input
-            type={multi ? 'checkbox' : 'radio'}
-            name={id}
-            checked={picked.includes(o.value) && (multi || !otherOn)}
-            disabled={busy}
-            onChange={() => toggle(o.value)}
-            onKeyDown={(e) => {
-              arrow.current = e.key.startsWith('Arrow')
-            }}
-            onKeyUp={() => {
-              arrow.current = false
-            }}
-            // A click, also on the option already picked; Space clicks too
-            onClick={() => {
-              if (!multi && !arrow.current) onPicked?.()
-              arrow.current = false
-            }}
-            className="mt-1 accent-accent"
-          />
-          <span className="min-w-0 break-words">
-            {visibleUnsafe(o.label || o.value)}
-            {o.detail && (
-              <span className="block break-words text-[12px] text-fg-muted">
-                {visibleUnsafe(o.detail)}
-              </span>
-            )}
-            {o.preview && <OptionPreview text={o.preview} />}
-          </span>
-        </label>
-      ))}
-      {extra.map((v) => (
-        <label
-          key={v}
-          className="flex items-start gap-2 rounded-control px-1 py-1.5 text-sm text-fg"
-        >
+    <div className="flex flex-col gap-1.5">
+      {options.map((o, i) => {
+        const on = picked.includes(o.value) && (multi || !otherOn)
+        return (
+          <label key={o.value} className={row(on)}>
+            <input
+              type={multi ? 'checkbox' : 'radio'}
+              name={id}
+              data-choice={i + 1}
+              checked={on}
+              disabled={busy}
+              onChange={() => toggle(o.value)}
+              {...arrowKeys}
+              // A click, also on the option already picked; Space clicks too
+              onClick={() => {
+                if (!multi && !arrow.current) onPicked?.()
+                arrow.current = false
+              }}
+              className={OVERLAY}
+            />
+            <ChoiceKey n={i + 1} on={on} />
+            <ChoiceText
+              label={visibleUnsafe(o.label || o.value)}
+              detail={o.detail && visibleUnsafe(o.detail)}
+            >
+              {o.preview && <OptionPreview text={o.preview} />}
+            </ChoiceText>
+            <ChoiceMark on={on} box={multi} />
+          </label>
+        )
+      })}
+      {extra.map((v, i) => (
+        <label key={v} className={row(true)}>
           <input
             type="checkbox"
+            data-choice={options.length + i + 1}
             checked
             disabled={busy}
             onChange={() => toggle(v)}
-            className="mt-1 accent-accent"
+            className={OVERLAY}
           />
-          <span className="min-w-0 break-words">{visibleUnsafe(v)}</span>
+          <ChoiceKey n={options.length + i + 1} on />
+          <ChoiceText label={visibleUnsafe(v)} />
+          <ChoiceMark on box />
         </label>
       ))}
-      {f.custom && (
-        <div className="flex items-center gap-2">
-          {!multi && (
-            <input
-              type="radio"
-              name={id}
-              aria-label={t('chat.prompt.other')}
-              checked={otherOn}
-              disabled={busy}
-              onChange={() => {
-                setOtherOn(true)
-                onChange(other)
-              }}
-              className="accent-accent"
-            />
-          )}
+      {f.custom && !multi && (
+        <div className={row(otherOn)}>
           <input
-            type="text"
-            value={other}
-            aria-label={t('chat.form.otherAnswer')}
-            placeholder={t('chat.prompt.other')}
+            type="radio"
+            name={id}
+            data-choice={otherN}
+            aria-label={t('chat.prompt.other')}
+            checked={otherOn}
             disabled={busy}
-            onChange={(e) => {
-              setOther(e.target.value)
-              if (!multi) {
-                setOtherOn(true)
-                onChange(e.target.value)
-              }
+            onChange={() => {
+              setOtherOn(true)
+              onChange(other)
             }}
-            className={INPUT}
+            {...arrowKeys}
+            // Chosen, not reached with an arrow: typed into at once
+            onClick={() => {
+              if (!arrow.current) setFocusOther((n) => n + 1)
+              arrow.current = false
+            }}
+            className={OVERLAY}
           />
-          {multi && (
+          <ChoiceKey n={otherN} on={otherOn} />
+          {otherOn ? (
+            <input
+              ref={otherRef}
+              type="text"
+              value={other}
+              aria-label={t('chat.form.otherAnswer')}
+              placeholder={t('chat.prompt.typeAnswer')}
+              disabled={busy}
+              onChange={(e) => {
+                setOther(e.target.value)
+                onChange(e.target.value)
+              }}
+              className={ROW_INPUT}
+            />
+          ) : (
+            <ChoiceText label={t('chat.prompt.other')} />
+          )}
+          <ChoiceMark on={otherOn} box={false} />
+        </div>
+      )}
+      {f.custom &&
+        multi &&
+        (adding ? (
+          <div className={`${CHOICE_ROW} ${choiceState(false, busy)} text-fg`}>
+            <ChoiceKey n={<Plus size={12} strokeWidth={2.5} />} />
+            <input
+              ref={otherRef}
+              type="text"
+              value={other}
+              aria-label={t('chat.form.otherAnswer')}
+              placeholder={t('chat.prompt.typeAnswer')}
+              disabled={busy}
+              onChange={(e) => setOther(e.target.value)}
+              onKeyDown={(e) => {
+                // Enter adds the text, rather than leave the question
+                if (e.key !== 'Enter' || !canAdd) return
+                e.preventDefault()
+                add()
+              }}
+              className={ROW_INPUT}
+            />
             <Button
               type="button"
               variant="secondary"
               size="sm"
-              disabled={busy || !other.trim() || picked.includes(other)}
-              onClick={() => {
-                onChange([...picked, other])
-                setOther('')
-              }}
+              disabled={!canAdd}
+              onClick={add}
+              className="relative z-10 -my-1"
             >
               {t('chat.form.add')}
             </Button>
-          )}
-        </div>
-      )}
+          </div>
+        ) : (
+          <button
+            type="button"
+            data-choice={otherN}
+            aria-expanded={false}
+            disabled={busy}
+            onClick={() => {
+              setAdding(true)
+              setFocusOther((n) => n + 1)
+            }}
+            className={row(false)}
+          >
+            <ChoiceKey n={otherN} />
+            <ChoiceText label={t('chat.prompt.other')} />
+            <Plus
+              size={16}
+              aria-hidden="true"
+              className="mt-1 shrink-0 text-fg-subtle"
+            />
+          </button>
+        ))}
     </div>
   )
 }
 
 // What an option would look like, as the agent drew it: kept in a block of
-// its own, monospace, scrolled sideways rather than wrapped
+// its own, monospace, scrolled sideways rather than wrapped. Over its row's
+// input, so it scrolls rather than picks.
 export function OptionPreview({ text }: { text: string }) {
   return (
-    <pre className="mt-1 max-h-48 overflow-auto rounded-control bg-surface p-2 font-mono text-[12px] leading-snug text-fg">
+    <pre className="relative z-10 mt-1.5 max-h-48 cursor-auto overflow-auto rounded-control border border-border bg-bg p-2 font-mono text-[12px] leading-snug text-fg">
       {visibleUnsafe(text)}
     </pre>
   )
