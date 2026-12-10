@@ -285,6 +285,21 @@ describe('WorktreeDialog — open', () => {
     expect(p.onOpen).not.toHaveBeenCalled()
   })
 
+  it('lists worktrees sent without their folders by branch alone', async () => {
+    const noPaths: WorktreeList = {
+      ...LIST,
+      worktrees: LIST.worktrees.map(({ path: _, ...w }) => w),
+    }
+    const p = setup({ mode: 'open' }, noPaths)
+    await vi.waitFor(() => screen.getByRole('button', { name: /old/ }))
+    expect(screen.getAllByRole('listitem')).toHaveLength(2)
+    expect(screen.queryByText(/\/wt\//)).toBeNull()
+    await act(async () =>
+      fireEvent.click(screen.getByRole('button', { name: /old/ })),
+    )
+    expect(p.onOpen).toHaveBeenCalledWith('old', expect.any(Function))
+  })
+
   it('opens a closed one', async () => {
     const p = setup({ mode: 'open' })
     await vi.waitFor(() => screen.getByRole('button', { name: /old/ }))
@@ -453,6 +468,19 @@ describe('WorktreeRemoveDialog', () => {
     expect(
       screen.getByRole('button', { name: 'Remove worktree' }),
     ).toBeDisabled()
+  })
+
+  it('offers no Remove for a worktree listed without its folder', async () => {
+    const noPaths: WorktreeList = {
+      ...LIST,
+      worktrees: LIST.worktrees.map(({ path: _, ...w }) => w),
+    }
+    const p = renderRemove({}, noPaths)
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Remove worktree' }),
+    ).toBeDisabled()
+    expect(p.onConfirm).not.toHaveBeenCalled()
   })
 
   it('keeps one dialog open from the read to the question', async () => {

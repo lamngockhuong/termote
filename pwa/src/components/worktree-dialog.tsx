@@ -319,7 +319,7 @@ export function WorktreeDialog({
             <ul className="m-0 flex list-none flex-col gap-2 p-0">
               {openable.map((w) => (
                 <li
-                  key={w.path}
+                  key={w.path ?? w.branch}
                   className="flex min-w-0 flex-col rounded-control border border-border bg-surface"
                 >
                   <div className="p-1">
@@ -333,9 +333,11 @@ export function WorktreeDialog({
                       <GitBranch size={14} aria-hidden="true" />
                       <span className="min-w-0 flex-1 truncate text-fg">
                         {visibleUnsafe(w.branch ?? '')}
-                        <span className="ml-2 text-fg-subtle">
-                          {visibleUnsafe(lastPart(w.path))}
-                        </span>
+                        {w.path && (
+                          <span className="ml-2 text-fg-subtle">
+                            {visibleUnsafe(lastPart(w.path))}
+                          </span>
+                        )}
                       </span>
                       {w.groupId && (
                         <span className="text-[12px] text-fg-subtle">
@@ -608,7 +610,12 @@ function RemoveConfirm({
     : setup && setupProblem === undefined
       ? MAX_TEARDOWN_MS
       : 0
-  const entry = list?.worktrees.find((w) => w.groupId === groupId && w.linked)
+  // A remove names the worktree's folder, which a list without paths (a
+  // view-only device's) does not give
+  const entry = list?.worktrees.find(
+    (w): w is Worktree & { path: string } =>
+      w.groupId === groupId && w.linked && !!w.path,
+  )
   // Shown only when the read is slow, so a quick one goes straight to the
   // question rather than through a line that flashes by
   const slow = useAfter(READING_DELAY_MS)
