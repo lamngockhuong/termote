@@ -39,6 +39,12 @@ export default {
   'chat.view.empty': 'No messages yet.',
   'chat.view.newMessages': 'New messages',
   'chat.view.scrollToBottom': 'Scroll to bottom',
+  // The rail of the reader's own messages beside the conversation
+  // (components/chat-turn-rail.tsx)
+  'chat.rail.label': 'Your messages',
+  'chat.rail.goTo': 'Go to message {n}',
+  'chat.rail.goToText': 'Go to message {n}: {text}',
+  'chat.rail.turn': 'Message {n}',
   // The composer that starts the agent with its first message
   // (components/start-composer.tsx)
   'chat.start.lead': 'Your first message starts {agent} in this pane.',

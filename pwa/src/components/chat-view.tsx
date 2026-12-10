@@ -70,6 +70,13 @@ import {
   type RunState,
 } from './chat-tool-run'
 import { ChatTranscriptList, useChatMarkdown } from './chat-transcript-list'
+import {
+  ChatTurnRail,
+  entryElement,
+  RAIL_MIN_TURNS,
+  type RailTurn,
+  railTurns,
+} from './chat-turn-rail'
 import { OpenTerminalButton } from './open-terminal-button'
 import { OrchestratorChip, orchestratorSummary } from './orchestrator-icon'
 import { PromptCard } from './prompt-card'
@@ -85,6 +92,8 @@ import { Button, IconButton } from './ui/button'
 export const RENDER_WINDOW = 150
 // Within this many pixels of the bottom, the list follows new entries.
 const STICK_DISTANCE = 48
+// Room left above a message the rail jumped to
+const JUMP_MARGIN = 12
 
 // Where the reader was in each conversation left on screen, by pane and
 // session: switching tabs or views and coming back finds it there again.
@@ -554,6 +563,30 @@ function AgentChat({
     else t.loadOlder()
   }
 
+  // The rail's ticks: pressing one brings that message to the top of the
+  // list, drawing the entries from it on first when it is not drawn yet
+  const turns = useMemo(() => railTurns(t.entries), [t.entries])
+  const jumpRef = useRef<string | null>(null)
+  const scrollToEntry = (id: string) => {
+    const el = listRef.current
+    const target = el && entryElement(el, id)
+    if (!el || !target) return
+    el.scrollTop += offsetIn(el, target) - JUMP_MARGIN
+  }
+  const jumpToTurn = (turn: RailTurn) => {
+    if (turn.index < hidden) {
+      jumpRef.current = turn.id
+      setShown(t.entries.length - turn.index)
+    } else scrollToEntry(turn.id)
+  }
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs once the message pressed is drawn
+  useLayoutEffect(() => {
+    const id = jumpRef.current
+    if (!id) return
+    jumpRef.current = null
+    scrollToEntry(id)
+  }, [shown])
+
   // View-only: the dialog without buttons, as no composer shows it
   const viewCard = readOnly && p.prompt && (
     <PromptCard
@@ -699,7 +732,9 @@ function AgentChat({
           aria-label={translate('chat.view.conversation')}
           // A scrollbar that takes room takes it on both sides: the column
           // stays centered, in line with the composer's under it
-          className={`min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-3 py-3 ${column && '[scrollbar-gutter:stable_both-edges]'}`}
+          // The full width leaves the rail no room beside the column: a
+          // wide screen gives it some on the left
+          className={`min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-3 py-3 ${column ? '[scrollbar-gutter:stable_both-edges]' : turns.length >= RAIL_MIN_TURNS ? 'md:pl-7' : ''}`}
           data-native-menu
         >
           <ChatFileLinkContext.Provider value={openFile}>
@@ -784,6 +819,7 @@ function AgentChat({
             </ChatImageViewer>
           </ChatFileLinkContext.Provider>
         </section>
+        <ChatTurnRail turns={turns} listRef={listRef} onJump={jumpToTurn} />
         {unseen ? (
           <div className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center">
             <Button

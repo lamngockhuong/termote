@@ -663,6 +663,7 @@ export const ChatMessage = memo(function ChatMessage({
       // to 85% of the column, the time and copy button on their left
       <div
         data-role="user"
+        data-entry-id={entry.id}
         className={`group/msg flex items-end justify-end gap-2 ${className}`}
       >
         <div className={`flex shrink-0 items-center gap-1 ${REVEAL}`}>
