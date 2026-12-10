@@ -49,9 +49,10 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   progress page of a server action, and with `?start=1&key=<k>` only the offline page's Start, which asks
   the app (see Desktop server control). `GET`/`HEAD /desktop/install` likewise: the progress page of an
   install, and with `?start=1&key=<k>` only the offline page's Install, which asks the app (see Desktop
-  install). Every other `/desktop/*`
+  install). `GET`/`HEAD /desktop/html-frame?key=<k>` takes no token: an HTML preview's frame, the page one
+  key was made for, once (Desktop HTML preview frame). Every other `/desktop/*`
   route (`save`, `signin`, `prefs`, `badge`, `update-check`, `POST /desktop/update`, `server-status`,
-  `POST /desktop/server`, `window`, `window/main`, `title`, `image`) needs the token and the same Origin checks as `/api/*`. Every other path is the embedded PWA; a path without an extension (`/login`,
+  `POST /desktop/server`, `window`, `window/main`, `title`, `image`, `POST /desktop/html-frame`) needs the token and the same Origin checks as `/api/*`. Every other path is the embedded PWA; a path without an extension (`/login`,
   `/pair`) gets `index.html`, where the PWA shows its own sign-in screen. No Wails service is bound (the
   notification and dock services are started by hand): the page reaches Go only through these routes, Streams, and the clipboard and browser-open calls, which the
   runtime filter above now holds it to.
@@ -172,10 +173,30 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   headers on the files it serves itself, worked out once from the embedded files. The app page's policy is
   the server's with `connect-src 'self'` (no WebSocket, no other host), `frame-src` naming each
   `assets/mermaid-sandbox-*.html` by full URL (`'none'` without one), `manifest-src 'none'`,
-  `frame-ancestors 'none'`, and its inline scripts by SHA-256 only; the sandbox page keeps the server's
+  `frame-ancestors 'none'`, and its inline scripts by SHA-256 only (`frame-src` also names exactly
+  `<origin>/desktop/html-frame`, the HTML preview's frame, never a `/api/` prefix; without a sandbox page
+  that URL alone); the sandbox page keeps the server's
   sandbox policy (`sandbox allow-scripts`, its own script by hash, `X-Frame-Options: SAMEORIGIN`).
   Every file also gets `nosniff`, `Referrer-Policy: no-referrer`, COOP and CORP `same-origin` and the
   server's `Permissions-Policy`. The offline page has a policy of its own: inline styles, nothing else.
+- **Desktop HTML preview frame** (`desktop/internal/core/html_frame.go`, `pwa/src/utils/html-preview.ts`):
+  the webview's frame of an HTML preview never sends or holds the launch's token. The page asks `POST
+  /desktop/html-frame` (token, Origin and `Sec-Fetch-Site` checked as for `/api/*`; body `{url}` at most
+  4 KiB) for a key to the `files/html` URL it would frame: `url` must match
+  `^/api/(mux|machines/[0-9a-f]{16}/mux)/panes/[^/?#]+/files/html?` with a query, without a scheme, host,
+  user, fragment, backslash, `.`/`..` segment (escaped too), `%2F`/`%5C` or any `check` parameter, else
+  400. The key is 32 random bytes (base64url), kept with the URL and whether it has `scripts=1` (exactly)
+  for 60 s, at most 16 waiting (a new one drops the oldest), compared in constant time against every key
+  and used up by one `GET`/`HEAD /desktop/html-frame?key=<k>`; never logged. That GET (no token) reads the
+  stored URL over the link with the app's cookies (as Desktop save reads `url`) and sends only a 2xx's
+  bytes, at most 4 MiB, with headers Go sets, none of the server's: the server's HTML preview policy for
+  the stored `scripts` (the same strings, a test reads the server's test that pins them), `X-Frame-Options:
+  SAMEORIGIN`, `nosniff`, `Referrer-Policy: no-referrer`, COOP/CORP `same-origin`, the app's
+  `Permissions-Policy`, `no-store` and `text/html` (`; charset=utf-8` only when the server sent exactly
+  that). A key unknown, used or expired (404), no target, a refusal or a page too large (502) answer a
+  short page of the app's words under `pagePolicy`, never the server's text. The frame's origin is
+  `null`: `/api/*` and every other `/desktop/*` need the token it does not have, and `/wails/*` refuses
+  its Origin (403)
 - **Desktop terminal relay** (`desktop/internal/core/streams.go`): the Wails stream `termote-term` takes
   one opening frame naming a path and query; only `^/api/(mux|machines/[0-9a-f]{16}/mux)/stream$` without
   a scheme, host, user, fragment or escaped path is relayed (else close 4403). Go opens the WebSocket

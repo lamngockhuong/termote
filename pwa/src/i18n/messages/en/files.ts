@@ -460,6 +460,23 @@ export default {
   'files.document.password': 'Password-protected PDF',
   'files.document.tooLarge': 'Larger than 30 MiB',
   'files.document.tooLargeSize': 'Larger than 30 MiB ({size})',
+  // An HTML file previewed in a sandboxed frame (components/html-preview.tsx)
+  'files.html.label': "HTML preview: the file's content, not Termote",
+  'files.html.scriptsOff': 'Scripts: off',
+  'files.html.scriptsOn': 'Scripts: running (isolated)',
+  'files.html.runScripts': 'Run scripts',
+  'files.html.stopScripts': 'Stop scripts',
+  'files.html.scriptsNote':
+    "Scripts run isolated and cannot read Termote, but they can send this file's content elsewhere.",
+  // {name}: the file's name
+  'files.html.frameTitle': 'Preview of {name}',
+  'files.html.loading': 'Loading the preview',
+  'files.html.navigated':
+    'The page went to another address. Only the file itself is shown here.',
+  'files.html.reload': 'Reload',
+  'files.html.notHtml': 'Not previewable (not an .html or .htm file)',
+  'files.html.tooLarge': 'Larger than 4 MiB',
+  'files.html.tooLargeSize': 'Larger than 4 MiB ({size})',
   // An image shown in Files or Changes (components/image-preview.tsx)
   'files.imagePreview.tooLarge': 'Larger than 10 MiB',
   'files.imagePreview.tooManyPixels':

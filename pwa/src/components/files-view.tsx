@@ -86,6 +86,7 @@ import {
   maxTreeWidth,
 } from '../utils/files-tree-width'
 import { isFocusWindow } from '../utils/focus-mode'
+import { keepHtmlPreviews } from '../utils/html-preview'
 import type { LinkPath } from '../utils/markdown-links'
 import {
   type OpenInWindowsTarget,
@@ -299,6 +300,8 @@ export function FilesView({
       canDownload={!readOnly}
       // and every Place
       canPlaces={!readOnly && !!mux.caps.places}
+      // A view-only client previews and runs scripts too: it reads the file
+      canPreviewHtml={!!mux.caps.htmlPreview}
       openWindow={openWindow}
       insertText={insertText}
     />
@@ -334,6 +337,7 @@ function PaneFiles({
   canRename,
   canDownload,
   canPlaces,
+  canPreviewHtml,
   openWindow,
   session,
   sessions,
@@ -347,6 +351,7 @@ function PaneFiles({
   canRename: boolean
   canDownload: boolean
   canPlaces: boolean
+  canPreviewHtml: boolean
   sessions: Session[]
   canSendToAgent: boolean
 } & Pick<
@@ -368,6 +373,13 @@ function PaneFiles({
   const { load, rootChanges, follow } = f
   const isDirty = useDirtyCheck(paneId)
   const tab = f.active
+  // An HTML preview chosen in a tab, and its scripts, go with the tab
+  useEffect(() => {
+    keepHtmlPreviews(
+      paneId,
+      f.tabs.map((x) => x.id),
+    )
+  }, [paneId, f.tabs])
   // Review comments: never for a view-only client (it cannot send them) or
   // in a window of its own (it keeps nothing on the device)
   const commenting = !readOnly && !isFocusWindow()
@@ -1498,6 +1510,12 @@ function PaneFiles({
               canBlame={f.isRepo && !named}
               blameOn={blameOn}
               onBlameChange={setBlameOn}
+              // The server serves a named file alone, never through files/html
+              htmlPreviewTab={
+                canPreviewHtml && !named
+                  ? `${paneId}\u0000${tab.id}`
+                  : undefined
+              }
               treeToggle={{ shown: listShown, toggle: toggleList }}
             />
           ) : (

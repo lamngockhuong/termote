@@ -16,7 +16,8 @@ import (
 // Mermaid sandbox page's with its framing headers. Two differences from the
 // server's app policy: connect-src is 'self' only (the terminal goes over
 // Wails Streams, which are requests to the app, and the update check is off
-// in the desktop build), and frame-src names the sandbox pages only.
+// in the desktop build), and frame-src names the sandbox pages and the HTML
+// preview's frame (html_frame.go) only.
 
 // inlineScriptRe matches an inline script without attributes: the theme
 // script in index.html, and the Mermaid sandbox page's.
@@ -48,6 +49,7 @@ func NewPolicies(files fs.FS, origin string) *Policies {
 		p.sandbox["/"+name] = sandboxPolicy(inlineScriptHashes(files, name))
 		frames = append(frames, origin+"/"+name)
 	}
+	frames = append(frames, origin+HTMLFramePath)
 	p.app = appPolicy(inlineScriptHashes(files, "index.html"), frames)
 	return p
 }
@@ -86,8 +88,8 @@ func inlineScriptHashes(files fs.FS, name string) []string {
 }
 
 // appPolicy is the server's app policy (contentSecurityPolicy) for the
-// desktop app: requests to 'self' only, and frames of the sandbox pages
-// only ('none' without one).
+// desktop app: requests to 'self' only, and frames of the sandbox pages and
+// the HTML preview's frame only (html_frame.go).
 func appPolicy(scripts, frames []string) string {
 	frame := "'none'"
 	if len(frames) > 0 {

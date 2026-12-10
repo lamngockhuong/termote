@@ -229,6 +229,7 @@ export default {
   'errors.not_changed': 'Không có gì thay đổi',
   'errors.not_directory': 'Một phần của đường dẫn không phải thư mục',
   'errors.not_document': 'Không phải file PDF, .xlsx hay .docx',
+  'errors.not_html': 'Không phải file .html hay .htm',
   'errors.not_editable': 'Không sửa được file này ở đây',
   'errors.not_empty': 'Thư mục không trống',
   'errors.not_file': 'Không phải file thường',

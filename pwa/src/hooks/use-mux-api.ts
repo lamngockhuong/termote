@@ -204,6 +204,9 @@ export interface MuxSnapshot {
     // An agent's proposal of PWA settings can be read
     // (GET /api/mux/settings/proposal); never through a machine.
     settingsProposals?: boolean
+    // An .html file in Files can be previewed in a sandboxed frame
+    // (GET files/html). Absent from an older server or machine.
+    htmlPreview?: boolean
     // Each repository's worktree setup can be read (/api/mux/worktree-setup*),
     // and changed from a browser that may give a grant: a full client on a
     // backend with worktrees.
@@ -1862,7 +1865,7 @@ export { RequestError as AgentRequestError }
 // read: a refusal of a read, which its view tells in place (a view-only
 // device reads files in a git repository only), never in the toast that a
 // poll would repeat.
-async function requestError(
+export async function requestError(
   res: Response,
   read = false,
 ): Promise<RequestError> {

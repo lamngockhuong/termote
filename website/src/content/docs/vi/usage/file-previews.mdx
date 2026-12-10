@@ -1,6 +1,6 @@
 ---
 title: "Xem trước file"
-description: "Xem trước file của pane trong Termote: Markdown kèm sơ đồ, CSV và TSV dạng bảng tìm và sửa được, ảnh, tài liệu PDF, Excel và Word, cùng bản vẽ Excalidraw sửa được."
+description: "Xem trước file của pane trong Termote: Markdown kèm sơ đồ, CSV và TSV dạng bảng tìm và sửa được, ảnh, tài liệu PDF, Excel và Word, trang HTML trong sandbox, cùng bản vẽ Excalidraw sửa được."
 head:
   - tag: title
     content: "Xem trước Markdown, CSV, ảnh và PDF | Termote"
@@ -8,7 +8,7 @@ head:
 
 import { Aside } from "@astrojs/starlight/components";
 
-Ngoài văn bản, chế độ xem [File](/vi/usage/files/) còn hiện một số loại file đúng với bản chất của chúng: Markdown thành trang, CSV và TSV thành bảng, ảnh thành hình, tài liệu PDF, Excel và Word thành bản xem trước chỉ đọc, còn file Excalidraw thành bản vẽ sửa được.
+Ngoài văn bản, chế độ xem [File](/vi/usage/files/) còn hiện một số loại file đúng với bản chất của chúng: Markdown thành trang, CSV và TSV thành bảng, ảnh thành hình, tài liệu PDF, Excel và Word thành bản xem trước chỉ đọc, trang HTML được vẽ trong sandbox, còn file Excalidraw thành bản vẽ sửa được.
 
 ## Xem trước Markdown
 
@@ -383,6 +383,35 @@ Trên điện thoại vẫn là những chế độ xem này, PDF thu phóng b�
 có nút Tải xuống. Chế độ xem Thay đổi cũng hiện tài liệu như file nhị phân. Tài liệu có tên thường
 chứa bí mật thì được hỏi trước, như với văn bản. Phiên chỉ xem vẫn thấy bản xem trước nhưng không có
 nút Tải xuống; mỗi lần đọc một tài liệu đều được ghi vào log của server.
+
+## Trang HTML
+
+File `.html` hoặc `.htm` mở ra ở dạng mã nguồn. Bấm nút hình con mắt trên thanh của file để xem
+trang như trình duyệt vẽ nó, trong một khung nằm dưới một thanh ghi rõ đây là nội dung của file chứ
+không phải Termote. Lựa chọn này giữ cho file đó trong tab đó tới khi tải lại trang, không được lưu
+trên thiết bị.
+
+- **Script bị tắt.** Trang chỉ hiện chữ, kiểu trình bày và ảnh nhúng sẵn (`data:`): script của nó
+  không chạy, và nó không tải được gì khác, kể cả file CSS hay ảnh nằm cạnh nó trong thư mục.
+  Phần nào của trang cần script mới hiện được thì sẽ trống.
+- **Chạy script** bật script cho riêng file đó trong tab đó, tới khi bấm **Dừng script**, mở file
+  khác hoặc tải lại trang. Trong lúc script chạy, thanh trên và viền khung chuyển sang màu cam. Kể
+  cả khi đó trang vẫn chạy tách khỏi Termote: nó không đọc được phiên đăng nhập, các trang khác của
+  Termote hay pane, không gửi được request, không mở được cửa sổ và không chuyển được trang của
+  Termote. Dù vậy trang vẫn tự chuyển được sang địa chỉ khác, và script có thể mang nội dung file
+  theo: chỉ chạy script của file bạn tin.
+- **Bấm một link** trong trang thì khung được thay bằng dòng báo trang đã chuyển đi nơi khác; nút
+  **Tải lại** hiện lại file. Biểu mẫu không được gửi.
+
+| Hiện                                                   | Vì sao                                                              |
+| ------------------------------------------------------ | ------------------------------------------------------------------- |
+| `Lớn hơn 4 MiB (…)`                                    | Trang lớn hơn 4 MiB không được xem trước; dung lượng được ghi kèm   |
+| `Không xem trước được (không phải file .html hay .htm)` | File không phải file `.html` hay `.htm` thông thường               |
+| `Một thay đổi khác vẫn đang chạy. Hãy thử lại`         | Server đang đọc quá nhiều file cùng lúc; bấm **Thử lại**            |
+
+Trang có tên thường chứa bí mật thì được hỏi trước, như với văn bản. Phiên chỉ xem cũng thấy bản xem
+trước. Mỗi lần xem trước đều được ghi vào log của server, kèm việc script có chạy hay không. Chế độ
+xem Thay đổi, và file mở từ tin nhắn của agent, chỉ hiện mã nguồn.
 
 ## Bản vẽ Excalidraw
 

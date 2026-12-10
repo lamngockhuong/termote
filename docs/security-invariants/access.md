@@ -478,6 +478,14 @@ Part of the [security invariants](README.md): who gets in and as what: config, s
   `base-uri`/`form-action 'none'`, `frame-ancestors 'self'` with `X-Frame-Options: SAMEORIGIN`,
   and `sandbox allow-scripts`, so it is an opaque origin even opened on its own. Its iframe's
   navigation is same-site and carries the session cookie like any page load.
+  The HTML preview route (exactly `/api/mux/panes/{p}/files/html` or
+  `/api/machines/{16 hex}/mux/panes/{p}/files/html`, `isHTMLPreviewPath`; a trailing or doubled slash,
+  another suffix or an upper-case machine id gets the app's policy, never framed) gets
+  `htmlPreviewPolicy` in place of the app's, chosen by its own `scripts=1`: `sandbox` (or `sandbox
+  allow-scripts` with `script-src 'unsafe-inline'`), `default-src 'none'`, inline style, `data:`
+  images, `base-uri`/`form-action 'none'`, `frame-ancestors 'self'` and no `X-Frame-Options` (the app's
+  `frame-ancestors 'none'` and `script-src` would stop its frame and its scripts; a second policy added
+  to the app's would be enforced with it). Previewing an HTML file in [`files-read.md`](files-read.md).
   `isolationHeaders`, wrapped outside `hostGuard` so its 403 carries them too, adds
   `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Resource-Policy: same-origin` and a
   `Permissions-Policy` turning off camera, microphone, geolocation, payment, USB, serial, HID,

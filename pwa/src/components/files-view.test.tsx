@@ -61,10 +61,11 @@ vi.mock('../hooks/use-mux-api', async (orig) => ({
   renameFile: (...a: unknown[]) => mockRename(...a),
   searchFiles: (...a: unknown[]) => mockSearch(...a),
   fetchTrash: (...a: unknown[]) => mockTrash(...a),
-  openMentionedFile: async () => ({
+  // The file the agent named, in its own folder
+  openMentionedFile: async (_paneId: string, path: string) => ({
     place: 'm-1',
     root: '/tmp/s',
-    path: 'n.md',
+    path: path.slice('/tmp/s/'.length),
   }),
 }))
 const mockCheckUpload = vi.fn()
@@ -282,6 +283,52 @@ describe('FilesView', () => {
     // An entry that is neither file nor directory does not open
     fireEvent.click(item('fifo'))
     expect(screen.getByRole('tree')).toBeInTheDocument()
+  })
+
+  it("offers an HTML preview for the pane's own file, never a named one", async () => {
+    mockTree.mockImplementation(async (_p: string, path: string) => ({
+      root: '/home/kim/app',
+      isRepo: true,
+      path,
+      entries: [e('page.html')],
+      truncated: false,
+    }))
+    mockContent.mockImplementation(async (t: { place?: string }, path) => ({
+      root: t.place ? '/tmp/s' : '/home/kim/app',
+      path,
+      size: 3,
+      text: '<p>',
+      hash: 'h',
+      editable: true,
+    }))
+    await show({
+      mux: {
+        backend: 'tmux',
+        caps: {
+          clientSideSelect: false,
+          copyMode: true,
+          files: true,
+          htmlPreview: true,
+        },
+      },
+    })
+    fireEvent.click(item('page.html'))
+    expect(
+      await screen.findByRole('button', { name: 'Preview' }),
+    ).toBeInTheDocument()
+    // Kept open: the named file is another tab
+    fireEvent.doubleClick(screen.getByRole('tab', { name: /page\.html/ }))
+    await act(() => openMentionedInFiles('%1', '/tmp/s/n.html'))
+    await waitFor(() =>
+      expect(mockContent).toHaveBeenLastCalledWith(
+        { paneId: '%1', place: 'm-1' },
+        'n.html',
+        expect.anything(),
+      ),
+    )
+    // The server serves a named file alone, never through files/html
+    expect(await screen.findByText('<p>')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Preview' })).toBeNull()
   })
 
   it('a file the agent named shows read only in a tab of its own', async () => {

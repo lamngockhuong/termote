@@ -436,3 +436,57 @@ func TestConfineMachineImageType(t *testing.T) {
 		t.Errorf("no request = %q", resp.Header.Get("Content-Type"))
 	}
 }
+
+// A machine's HTML preview gets the policy of the query this server sent,
+// never the machine's own policy, framing header or type.
+func TestConfineMachineHTMLPreview(t *testing.T) {
+	for _, c := range []struct {
+		query, in, want, csp string
+		status               int
+	}{
+		{"path=a.html", "text/html; charset=utf-8", "text/html; charset=utf-8", htmlPreviewPolicy(false), 200},
+		{"path=a.html&scripts=1", "text/html; charset=utf-8", "text/html; charset=utf-8", htmlPreviewPolicy(true), 200},
+		{"path=a.html&scripts=true", "text/html", "text/html", htmlPreviewPolicy(false), 200},
+		{"path=a.html&scripts=1", "image/svg+xml", "text/html", htmlPreviewPolicy(true), 200},
+		{"path=a.html", "text/html; charset=latin1", "text/html", htmlPreviewPolicy(false), 200},
+		{"path=a.html", "", "text/html", htmlPreviewPolicy(false), 200},
+		{"path=a.html&scripts=1", "application/json", "application/json", svgPolicy, 403},
+	} {
+		req := &http.Request{URL: &url.URL{Path: "/api/mux/panes/%1/files/html", RawQuery: c.query}}
+		resp := &http.Response{StatusCode: c.status, Header: http.Header{
+			"Content-Security-Policy": {"script-src *"}, "X-Frame-Options": {"ALLOWALL"},
+		}, Request: req}
+		if c.in != "" {
+			resp.Header.Set("Content-Type", c.in)
+		}
+		confineMachineResponse(resp)
+		csp := resp.Header.Values("Content-Security-Policy")
+		if got := resp.Header.Get("Content-Type"); got != c.want || len(csp) != 1 || csp[0] != c.csp || resp.Header.Get("X-Frame-Options") != "" {
+			t.Errorf("%s %d %q = %q %v", c.query, c.status, c.in, got, resp.Header)
+		}
+	}
+	// Another path ending so keeps svgPolicy.
+	req := &http.Request{URL: &url.URL{Path: "/api/mux/panes/a/b/files/html", RawQuery: "scripts=1"}}
+	resp := &http.Response{StatusCode: 200, Header: http.Header{}, Request: req}
+	confineMachineResponse(resp)
+	if csp := resp.Header.Values("Content-Security-Policy"); len(csp) != 1 || csp[0] != svgPolicy {
+		t.Errorf("other path = %v", csp)
+	}
+}
+
+// A header this server set already is sent once; a different one is kept.
+func TestMachineInterimDropSame(t *testing.T) {
+	rec := httptest.NewRecorder()
+	rec.Header().Set("Content-Security-Policy", "a")
+	d := newMachineInterimDrop(rec)
+	h := http.Header{"Content-Security-Policy": {"a"}}
+	d.dropSame(h, "Content-Security-Policy")
+	if len(h) != 0 {
+		t.Errorf("same kept: %v", h)
+	}
+	h = http.Header{"Content-Security-Policy": {"b"}}
+	d.dropSame(h, "Content-Security-Policy")
+	if h.Get("Content-Security-Policy") != "b" {
+		t.Errorf("other dropped: %v", h)
+	}
+}

@@ -232,6 +232,7 @@ export default {
   'errors.not_changed': 'Nothing changed',
   'errors.not_directory': 'Part of the path is not a directory',
   'errors.not_document': 'Not a PDF, .xlsx or .docx file',
+  'errors.not_html': 'Not an .html or .htm file',
   'errors.not_editable': 'This file cannot be edited here',
   'errors.not_empty': 'The directory is not empty',
   'errors.not_file': 'Not a regular file',

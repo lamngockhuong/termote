@@ -8,11 +8,13 @@ const CSP_MESSAGE = /Content[- ]Security[- ]Policy/i
 // Records every Content-Security-Policy violation on the page, from its first
 // script on, and every console message the browser logs for one, the page's
 // and each of its workers' (a worker has a policy of its own, from its
-// script's response: the document viewers parse in workers).
-export async function watchViolations(page: Page): Promise<string[]> {
+// script's response: the document viewers parse in workers). A violation
+// in a document whose URL ignore matches is left out: only an HTML preview's
+// frame, whose blocked requests are what its spec checks.
+export async function watchViolations(page: Page, ignore?: (url: string) => boolean): Promise<string[]> {
   const violations: string[] = []
   page.on('console', (msg) => {
-    if (CSP_MESSAGE.test(msg.text())) violations.push(msg.text())
+    if (CSP_MESSAGE.test(msg.text()) && !ignore?.(msg.location().url)) violations.push(msg.text())
   })
   page.on('worker', (worker) => {
     worker.on('console', (msg) => {
@@ -30,11 +32,14 @@ export async function watchViolations(page: Page): Promise<string[]> {
         // The worker ended first
       })
   })
-  await page.exposeFunction('__cspViolation', (v: string) => violations.push(v))
+  await page.exposeFunction('__cspViolation', (v: string, from: string) => {
+    if (!ignore?.(from)) violations.push(v)
+  })
   await page.addInitScript(() => {
     document.addEventListener('securitypolicyviolation', (e) => {
-      ;(window as unknown as { __cspViolation: (v: string) => void }).__cspViolation(
+      ;(window as unknown as { __cspViolation: (v: string, from: string) => void }).__cspViolation(
         `${e.violatedDirective} blocked ${e.blockedURI || 'inline'}`,
+        e.documentURI,
       )
     })
   })
@@ -141,23 +146,41 @@ export async function seedSettings(target: Page | BrowserContext, defaults: Reco
   }, defaults)
 }
 
+// An HTML preview's frame: the server's files/html route (of a machine too),
+// or the desktop app's frame route
+export function isHtmlPreviewFrame(url: string): boolean {
+  try {
+    const { pathname } = new URL(url)
+    return (
+      /^\/api\/(?:mux|machines\/[0-9a-f]{16}\/mux)\/panes\/[^/]+\/files\/html$/.test(pathname) ||
+      pathname === '/desktop/html-frame'
+    )
+  } catch {
+    return false
+  }
+}
+
 // Every spec runs under the server's policy: a test that triggers a
 // violation (a blocked script, style, connection or worker) fails.
 export const test = base.extend<{
   cspViolations: string[]
+  htmlPreviewViolations: boolean
   noReleaseCheck: void
   firstRunSeen: boolean
   gpuRenderer: boolean
   welcomeSeen: void
 }>({
   cspViolations: [
-    async ({ page }, use) => {
-      const violations = await watchViolations(page)
+    async ({ page, htmlPreviewViolations }, use) => {
+      const violations = await watchViolations(page, htmlPreviewViolations ? isHtmlPreviewFrame : undefined)
       await use(violations)
       expect(violations, 'Content-Security-Policy violations').toEqual([])
     },
     { auto: true },
   ],
+  // files-html-preview.spec.ts turns it on: what an HTML preview's frame
+  // blocks is what it checks. A violation of the app's page still fails.
+  htmlPreviewViolations: [false, { option: true }],
   // The app asks GitHub for the newest release when it opens: a fresh kept
   // result (src/hooks/use-update-check.ts) keeps every spec off the network
   // (CI's rate limit, a test that counts the page's requests).

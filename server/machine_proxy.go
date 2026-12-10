@@ -295,6 +295,7 @@ func registerMachineProxy(mux *http.ServeMux, agent *agentAPI, fwd *streamHub, a
 		}})
 		r = r.WithContext(ctx)
 		var idle, most *time.Timer
+		var drop *machineInterimDrop
 		defer func() {
 			if idle != nil {
 				idle.Stop()
@@ -314,6 +315,9 @@ func registerMachineProxy(mux *http.ServeMux, agent *agentAPI, fwd *streamHub, a
 			},
 			ModifyResponse: func(resp *http.Response) error {
 				confineMachineResponse(resp)
+				// The HTML preview's policy, which securityHeaders set
+				// already: sent once.
+				drop.dropSame(resp.Header, "Content-Security-Policy")
 				if resp.StatusCode != http.StatusSwitchingProtocols {
 					idle = time.AfterFunc(machineResponseIdleWait, cancel)
 					most = time.AfterFunc(machineResponseBodyMost, cancel)
@@ -340,7 +344,8 @@ func registerMachineProxy(mux *http.ServeMux, agent *agentAPI, fwd *streamHub, a
 		}
 		l.begin()
 		defer l.end()
-		w = newMachineInterimDrop(w)
+		drop = newMachineInterimDrop(w)
+		w = drop
 		if rest != "stream" || !isWebSocket(r) {
 			proxy.ServeHTTP(w, r)
 			return
@@ -420,6 +425,14 @@ func (d *machineInterimDrop) WriteHeader(code int) {
 	d.ResponseWriter.WriteHeader(code)
 }
 
+// dropSame removes key from h when this server's own headers hold exactly
+// the same values, so the final answer carries them once.
+func (d *machineInterimDrop) dropSame(h http.Header, key string) {
+	if v := h.Values(key); len(v) > 0 && slices.Equal(v, d.base.Values(key)) {
+		h.Del(key)
+	}
+}
+
 // Unwrap lets http.ResponseController reach the connection (flush, hijack).
 func (d *machineInterimDrop) Unwrap() http.ResponseWriter { return d.ResponseWriter }
 
@@ -475,8 +488,31 @@ func confineMachineResponse(resp *http.Response) {
 		resp.Body = &machineTrailerDrop{ReadCloser: resp.Body, resp: resp}
 	}
 	confineMachineImageType(resp)
-	resp.Header.Set("Content-Security-Policy", svgPolicy)
+	if scripts, ok := machineHTMLPreview(resp); ok {
+		resp.Header.Set("Content-Security-Policy", htmlPreviewPolicy(scripts))
+	} else {
+		resp.Header.Set("Content-Security-Policy", svgPolicy)
+	}
 	resp.Header.Set("X-Content-Type-Options", "nosniff")
+}
+
+// machineHTMLPreview reports whether resp is a 2xx of a machine's HTML
+// preview route (files/html), and whether this server asked it for
+// scripts: the query is the one this server forwarded, the browser's, so
+// the machine never picks the policy. Its type is set to text/html, with
+// charset=utf-8 only when the machine sent exactly that; a refusal (JSON)
+// keeps its type and svgPolicy.
+func machineHTMLPreview(resp *http.Response) (scripts, ok bool) {
+	if resp.Request == nil || resp.Request.URL == nil || resp.StatusCode/100 != 2 ||
+		!isHTMLPreviewPath(resp.Request.URL.Path) {
+		return false, false
+	}
+	ct := "text/html"
+	if resp.Header.Get("Content-Type") == "text/html; charset=utf-8" {
+		ct = "text/html; charset=utf-8"
+	}
+	resp.Header.Set("Content-Type", ct)
+	return htmlPreviewScripts(resp.Request.URL.Query()), true
 }
 
 // confineMachineImageType sets the type of an image a machine serves

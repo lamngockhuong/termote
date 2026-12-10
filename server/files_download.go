@@ -163,6 +163,13 @@ func writeDownload(w http.ResponseWriter, name string, size int64, r io.Reader) 
 	h.Set("Content-Disposition", "attachment; filename*=UTF-8''"+rfc5987Escape(downloadName(name)))
 	h.Set("Cache-Control", "no-store")
 	h.Set("Cross-Origin-Resource-Policy", "same-origin")
+	sendChunks(w, size, r)
+}
+
+// sendChunks writes the status and size bytes of r, each chunk within
+// downloadIdleTimeout and the whole within downloadMaxDuration. A short read
+// or a client that stops reading only cuts the response, logged.
+func sendChunks(w http.ResponseWriter, size int64, r io.Reader) {
 	rc := http.NewResponseController(w)
 	end := time.Now().Add(downloadMaxDuration)
 	w.WriteHeader(http.StatusOK)

@@ -27,12 +27,15 @@ var (
 	errDocumentSide      = inputError("side is not supported")
 )
 
-// documentTooLargeError carries the size of a document over the limit, so
+// tooLargeError carries the size of a file over a route's limit (err), so
 // the client can say how large it is.
-type documentTooLargeError struct{ size int64 }
+type tooLargeError struct {
+	err  *codedError
+	size int64
+}
 
-func (e *documentTooLargeError) Error() string { return errDocumentTooLarge.msg }
-func (e *documentTooLargeError) Unwrap() error { return errDocumentTooLarge }
+func (e *tooLargeError) Error() string { return e.err.msg }
+func (e *tooLargeError) Unwrap() error { return e.err }
 
 // oleMagic starts a Compound File: an .xlsx or .docx saved with a password
 // (or IRM) is one, not a zip.
@@ -148,7 +151,7 @@ func checkDocumentFile(root, rel, kind string, reveal bool, fh *os.File) (int64,
 		return 0, errNotDocument
 	}
 	if fi.Size() > maxDocumentSize {
-		return 0, &documentTooLargeError{fi.Size()}
+		return 0, &tooLargeError{errDocumentTooLarge, fi.Size()}
 	}
 	head := make([]byte, documentSniffSize)
 	n, err := io.ReadFull(fh, head)

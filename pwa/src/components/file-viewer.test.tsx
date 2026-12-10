@@ -27,6 +27,10 @@ import { RequestError } from '../hooks/use-mux-api'
 import type { SyncSide } from '../hooks/use-scroll-sync'
 import { useSettings } from '../hooks/use-settings'
 import type { TableOp } from '../utils/csv-edits'
+import {
+  resetHtmlPreviewsForTest,
+  setHtmlPreviewState,
+} from '../utils/html-preview'
 import type { PasteEdit } from '../utils/markdown-image-paste'
 import { paneSelection, resetPaneSelections } from '../utils/pane-selection'
 import {
@@ -2178,7 +2182,8 @@ describe('FileViewer in a tab', () => {
         await screen.findByRole('button', { name: 'Wrap lines' }),
       ).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull()
-      expect(last.current).toBe(false)
+      // Kept by an effect, which may run after the buttons show
+      await waitFor(() => expect(last.current).toBe(false))
     } finally {
       pointer.width = 0
     }
@@ -4398,5 +4403,70 @@ describe('FileViewer: Excalidraw files', () => {
     mockImage.mockRejectedValueOnce(new RequestError(429, 'busy', 'busy'))
     await expect(drawings.props?.readBlob?.()).rejects.toThrow()
     expect(p.onRootChanged).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('FileViewer: HTML', () => {
+  const page = '<!doctype html><p>hi</p>'
+  const tab = '%1\u0000t1'
+  beforeEach(() => {
+    resetHtmlPreviewsForTest()
+    mockContent.mockResolvedValue({
+      root: '/r',
+      path: 'site/index.html',
+      size: page.length,
+      text: page,
+      hash: 'h1',
+    })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(JSON.stringify({ root: '/r', path: 'x', size: 1 }), {
+            headers: { 'Content-Type': 'application/json' },
+          }),
+      ),
+    )
+  })
+
+  it('shows the source first; Preview frames the page, kept by the tab', async () => {
+    const p = show({ path: 'site/index.html', htmlPreviewTab: tab })
+    expect(await screen.findByTestId('code-block')).toBeInTheDocument()
+    expect(document.querySelector('iframe')).toBeNull()
+    const toggle = screen.getByRole('button', { name: 'Preview' })
+    expect(toggle).toHaveAttribute('aria-pressed', 'false')
+    fireEvent.click(toggle)
+    await waitFor(() => expect(document.querySelector('iframe')).not.toBeNull())
+    expect(screen.queryByTestId('code-block')).toBeNull()
+    expect(document.querySelector('iframe')?.getAttribute('src')).toBe(
+      '/api/mux/panes/%251/files/html?path=site%2Findex.html&root=%2Fr&v=h1',
+    )
+    // No setting changes: another tab, or a reload, starts with the source
+    expect(localStorage.getItem('termote-settings') ?? '').not.toContain('html')
+    p.unmount()
+    show({ path: 'site/index.html', htmlPreviewTab: tab })
+    await waitFor(() => expect(document.querySelector('iframe')).not.toBeNull())
+    cleanup()
+    show({ path: 'site/index.html', htmlPreviewTab: '%1\u0000t2' })
+    expect(await screen.findByTestId('code-block')).toBeInTheDocument()
+    expect(document.querySelector('iframe')).toBeNull()
+  })
+
+  it('offers no preview where the server serves none', async () => {
+    show({ path: 'site/index.html' })
+    expect(await screen.findByTestId('code-block')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Preview' })).toBeNull()
+  })
+
+  it('shows a search result in the source, and Preview goes back', async () => {
+    setHtmlPreviewState(tab, '/r\u0000site/index.html', {
+      preview: true,
+      scripts: false,
+    })
+    show({ path: 'site/index.html', htmlPreviewTab: tab, line: 1, jump: 1 })
+    expect(await screen.findByTestId('code-block')).toBeInTheDocument()
+    expect(document.querySelector('iframe')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }))
+    await waitFor(() => expect(document.querySelector('iframe')).not.toBeNull())
   })
 })

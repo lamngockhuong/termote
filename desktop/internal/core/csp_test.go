@@ -28,7 +28,7 @@ func TestPolicies(t *testing.T) {
 	for _, want := range []string{
 		"script-src 'self' " + hashOf("a()\nb()") + " " + hashOf("c()"),
 		"connect-src 'self'",
-		"frame-src wails://localhost/assets/mermaid-sandbox-1.html wails://localhost/assets/mermaid-sandbox-2.html;",
+		"frame-src wails://localhost/assets/mermaid-sandbox-1.html wails://localhost/assets/mermaid-sandbox-2.html wails://localhost/desktop/html-frame;",
 		"manifest-src 'none'",
 		"frame-ancestors 'none'",
 	} {
@@ -51,11 +51,11 @@ func TestPolicies(t *testing.T) {
 	if got := h.Get("Content-Security-Policy"); !strings.Contains(got, "script-src 'none'") {
 		t.Fatal(got)
 	}
-	// Without files: no hash, no frame.
+	// Without files: no hash, and of the frames the HTML preview's only.
 	empty := NewPolicies(fstest.MapFS{}, "wails://localhost")
 	h = http.Header{}
 	empty.Apply(h, "/")
-	if got := h.Get("Content-Security-Policy"); !strings.Contains(got, "script-src 'self';") || !strings.Contains(got, "frame-src 'none'") {
+	if got := h.Get("Content-Security-Policy"); !strings.Contains(got, "script-src 'self';") || !strings.Contains(got, "frame-src wails://localhost/desktop/html-frame;") {
 		t.Fatal(got)
 	}
 }
