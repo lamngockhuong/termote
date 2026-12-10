@@ -245,13 +245,14 @@ function DraftPreview(props: ComponentProps<typeof MarkdownPreview>) {
   const text = useDeferredValue(settled)
   const latest = useRef(props)
   latest.current = props
-  const { path, wrap } = props
+  const { path, wrap, images } = props
   return useMemo(
     () => (
       <LazyMarkdownPreview
         text={text}
         path={path}
         wrap={wrap}
+        images={images}
         editing
         onFollow={(...a) => latest.current.onFollow(...a)}
         notify={(message) => latest.current.notify(message)}
@@ -265,7 +266,7 @@ function DraftPreview(props: ComponentProps<typeof MarkdownPreview>) {
         onOutline={(c) => latest.current.onOutline?.(c)}
       />
     ),
-    [text, path, wrap],
+    [text, path, wrap, images],
   )
 }
 
@@ -779,6 +780,11 @@ export function FileViewer({
   const [state, setState] = useState<Loaded>({ kind: 'loading' })
   const [mine, setDraft] = useFileDraft(paneId, draftRoot ?? root ?? '', path)
   const target = { paneId, place }
+  // Where a Markdown preview reads the images the file names
+  const mdImages = useMemo(
+    () => ({ paneId, root, place }),
+    [paneId, root, place],
+  )
   const [reveal, setReveal] = useState(initialReveal || !!mine?.reveal)
   // The encoding the user chose to read the file as (this tab only); a
   // draft found at mount was read as its own, which its save sends
@@ -1857,6 +1863,7 @@ export function FileViewer({
                   onOutline={setOutline}
                   onFollow={onFollow}
                   notify={notify}
+                  images={mdImages}
                 />
               }
             />
@@ -1913,6 +1920,7 @@ export function FileViewer({
           onFollow={onFollow}
           notify={notify}
           onOutline={setOutline}
+          images={mdImages}
         />
       )}
       {cells && (

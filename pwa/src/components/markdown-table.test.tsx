@@ -67,12 +67,31 @@ describe('MarkdownPreview: table tools', () => {
         '<table class="md-table md-expanded"><tr data-open><td>x</td></tr></table>',
       ].join('\n'),
     )
-    // Raw HTML shows as text: no element takes the table tools' styles
-    expect(screen.queryByRole('table')).toBeNull()
-    expect(
-      container.querySelector('.md-cell, .md-table, [data-cell], [data-open]'),
-    ).toBeNull()
-    expect(container).toHaveTextContent('<div class="md-cell"')
+    // The HTML table gets the tools, but none of the file's classes or marks
+    const raw = screen.getByText('raw')
+    expect(raw).not.toHaveAttribute('class')
+    expect(raw).not.toHaveAttribute('data-cell')
+    expect(raw).not.toHaveAttribute('data-clamped')
+    const table = screen.getByRole('table')
+    expect(table).toHaveClass('md-table')
+    expect(table).not.toHaveClass('md-expanded')
+    expect(container.querySelector('[data-open]')).toBeNull()
+  })
+
+  it('gives an HTML table without a header row no column tools, and keeps no set-up for it', () => {
+    show(
+      '<table><tr><th colspan="2" align="center">Head</th></tr><tr><td>a</td><td align="right">b</td></tr></table>',
+    )
+    const th = screen.getByRole('columnheader', { name: 'Head' })
+    expect(th).toHaveAttribute('colspan', '2')
+    // react-markdown sets a cell's align as its text-align
+    expect(th).toHaveStyle({ textAlign: 'center' })
+    expect(screen.getByRole('cell', { name: 'b' })).toHaveStyle({
+      textAlign: 'right',
+    })
+    expect(screen.queryByRole('separator')).toBeNull()
+    fireEvent.click(tool('Expand table'))
+    expect(screen.getByRole('table')).toHaveClass('md-expanded')
   })
 
   it('shows line breaks, lists and disclosures written in its cells', () => {
@@ -86,7 +105,7 @@ describe('MarkdownPreview: table tools', () => {
     )
     const [steps, more] = [cells(0), cells(1)]
     expect(steps[1].querySelectorAll('br')).toHaveLength(1)
-    expect(steps[1]).toHaveTextContent('one two')
+    expect(steps[1]).toHaveTextContent('onetwo')
     const items = more[1].querySelectorAll('ul > li')
     expect(items).toHaveLength(2)
     expect(items[0].querySelector('strong')).toHaveTextContent('a')
@@ -95,9 +114,8 @@ describe('MarkdownPreview: table tools', () => {
     expect(details.open).toBe(false)
     expect(details.querySelector('summary')).toHaveTextContent('Why')
     expect(details.querySelector('ol > li')).toHaveTextContent('x')
-    // Tags that do not pair up stay text, with nothing of theirs kept
-    expect(more[2].querySelector('ul')).toBeNull()
-    expect(more[2]).toHaveTextContent('<ul onclick="alert(1)"><li>open</li>')
+    // An unclosed list is closed as a browser does, with no handler kept
+    expect(more[2].querySelector('ul > li')).toHaveTextContent('open')
     expect(container.querySelector('[onclick]')).toBeNull()
     // Opening a disclosure leaves a cut cell's row as it is
     const cell = details.closest('[data-cell]') as HTMLElement

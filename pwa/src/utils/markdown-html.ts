@@ -5,6 +5,7 @@
 // checked again. React builds the elements from that tree: nothing is ever
 // set as innerHTML. The Chat view never loads this file: its HTML stays text
 // (htmlAsText), and parse5 stays out of its chunk.
+import type { Options as MarkdownOptions } from 'react-markdown'
 import rehypeRaw from 'rehype-raw'
 import rehypeSanitize, { type Options as Schema } from 'rehype-sanitize'
 import type { HastNode } from './markdown-links'
@@ -249,9 +250,9 @@ export function rehypeRawOrText() {
 // The rehype plugins of a previewed Markdown file, in order. react-markdown
 // gives remark-rehype allowDangerousHtml, so the file's HTML reaches
 // rehype-raw as raw nodes.
-export const filesHtmlPlugins = [
+export const filesHtmlPlugins: NonNullable<MarkdownOptions['rehypePlugins']> = [
   rehypeRawOrText,
   rehypeHtmlDepth,
   [rehypeSanitize, FILES_HTML_SCHEMA],
   rehypeSafeUrls,
-] as const
+]

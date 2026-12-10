@@ -57,16 +57,16 @@ của bạn. File Markdown lớn hơn 256 KiB mở ở dạng văn bản gốc, 
   bảng chia sẻ (Lưu vào Tệp). File SVG dán vào ứng dụng ghi chú thường hiện ra dạng chữ, nên ở đó
   hãy dùng ảnh PNG.
 - **Front matter** (khối `---` ở đầu trang tài liệu và trang MDX) hiện thành một khối code.
-- **HTML thô và component MDX** hiện đúng như văn bản gốc, không bao giờ được chạy. Có hai ngoại lệ:
-  - Khối `<details>` cùng `<summary>` của nó hiện thành một mục chạm vào để mở ra, phần Markdown
-    bên trong vẫn hiển thị như thường. Chỉ thuộc tính `open` được giữ, và `<details>` thiếu
-    `</details>` thì vẫn hiện dạng văn bản.
-  - Trong ô của bảng, nơi Markdown không có cách xuống dòng hay viết danh sách, `<br>` xuống dòng,
-    còn `<ul>`, `<ol>`, `<li>`, `<details>` và `<summary>` hiện thành danh sách hoặc mục mở ra được.
-    Thuộc tính của các thẻ này bị bỏ (trừ `open`), và thẻ không đóng mở khớp nhau thì vẫn hiện dạng
-    văn bản.
-- **Ảnh không bao giờ được tải.** Ảnh nằm trong thư mục gốc hiện thành link mở file đó trong chế độ
-  xem File; ảnh trên web hiện thành link tới trang chứa nó.
+- **HTML** trong file hiện như trên GitHub: `<p align="center">`, `<div>`, `<img>`, `<picture>`,
+  `<kbd>`, `<sub>`, `<sup>`, `<details>` cùng `<summary>`, bảng HTML (có `colspan`, `rowspan` và
+  `align`), tiêu đề, danh sách và link. Chỉ những thẻ và thuộc tính này được giữ: script, style,
+  trình xử lý sự kiện (`onclick`...), form, frame, `<svg>` cùng mọi `style` hay `class` đều bị bỏ,
+  còn chữ bên trong thẻ bị bỏ vẫn hiện. Thẻ không đóng được đóng lại như trình duyệt vẫn làm.
+  Component MDX chỉ còn lại phần chữ.
+- **Ảnh nằm trong thư mục gốc được hiện**, dù viết bằng `![](...)` hay `<img>`: mỗi ảnh được đọc
+  khi cuộn tới gần, bấm vào thì mở ảnh trong chế độ xem File. Ảnh không hiện được (không còn, quá
+  lớn, hoặc là file có thể chứa bí mật) vẫn là link `ảnh: <tên>`. **Ảnh trên web không bao giờ
+  được tải**: nó hiện thành link tới trang chứa nó.
 
 Link:
 

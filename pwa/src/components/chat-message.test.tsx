@@ -170,13 +170,17 @@ describe('ChatMessage', () => {
     const { container } = render(
       <ChatMessage
         entry={assistant(
-          '<script>alert(1)</script>\n\n<img src=x onerror=alert(1)>',
+          '<script>alert(1)</script>\n\n<img src=x onerror=alert(1)>\n\n<p align="center"><b>x</b> <kbd>K</kbd></p>',
         )}
       />,
     )
     expect(container.querySelector('script')).toBeNull()
     expect(container.querySelector('img')).toBeNull()
+    expect(container.querySelector('b, kbd, [align]')).toBeNull()
     expect(container).toHaveTextContent('<script>alert(1)</script>')
+    expect(container).toHaveTextContent(
+      '<p align="center"><b>x</b> <kbd>K</kbd></p>',
+    )
   })
 
   it('sanitizes markdown with malicious attributes and event handlers', () => {

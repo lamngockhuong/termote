@@ -14,6 +14,11 @@ import remarkGfm from 'remark-gfm'
 import { useElementWidth } from '../hooks/use-element-width'
 import { useLongPress } from '../hooks/use-long-press'
 import {
+  type MarkdownImages,
+  useMarkdownImage,
+} from '../hooks/use-markdown-image'
+import { useNearViewport } from '../hooks/use-near-viewport'
+import {
   type Anchor,
   lineToOffset,
   offsetToLine,
@@ -22,6 +27,7 @@ import {
 } from '../hooks/use-scroll-sync'
 import { useSettings } from '../hooks/use-settings'
 import { useT } from '../i18n/i18n-context'
+import { filesHtmlPlugins } from '../utils/markdown-html'
 import {
   findAnchor,
   type LinkPath,
@@ -31,11 +37,6 @@ import {
   resolveLink,
   splitFrontMatter,
 } from '../utils/markdown-links'
-import {
-  detailsBlocks,
-  htmlAsText,
-  tableCellTags,
-} from '../utils/markdown-safety'
 import { exportName } from '../utils/mermaid-export'
 import { LINK, PROSE } from '../utils/prose'
 import { CodeFence, FencedCode } from './fenced-code'
@@ -46,15 +47,21 @@ import {
   type OutlineHeading,
   readHeadings,
 } from './markdown-outline'
-import { PreviewContext, type PreviewCtx } from './markdown-preview-context'
+import {
+  InLinkContext,
+  PreviewContext,
+  type PreviewCtx,
+} from './markdown-preview-context'
 import { MdTable, MdTd, MdTh } from './markdown-table'
 
 // A Markdown file of the Files (or Changes) view, rendered. The file is
-// untrusted like an agent's text: raw HTML and MDX JSX show as text (only a
-// <details> block folds, and a table cell's <br>, lists and disclosures
-// show, rebuilt from markdown nodes), no image
-// ever loads, only http(s) links leave the app. Relative links stay inside
-// the pane's root and open in the Files view.
+// untrusted like an agent's text: its raw HTML is parsed with its markdown
+// and only an allow list of tags and attributes is kept
+// (utils/markdown-html.ts); React builds the elements, never innerHTML.
+// An image under the pane's root is read through files/raw and shown from
+// a blob: (or, for an SVG, data:) URL; one on another host stays a link.
+// Only http(s) links leave the app. Relative links stay inside the pane's
+// root and open in the Files view.
 
 interface Props {
   text: string
@@ -85,6 +92,8 @@ interface Props {
   // Told how to show or hide the outline of its headings (the viewer's
   // header button), null while it lists fewer than two
   onOutline?: (control: OutlineControl | null) => void
+  // Where its relative images are read; none: they stay links
+  images?: MarkdownImages
 }
 
 // Narrower than this, the outline shows over the preview, opened by hand,
@@ -106,13 +115,19 @@ const RESTORE_FOR = 10_000
 // Ctrl/Cmd+click, a middle click or a long press ask for a new tab.
 function LinkButton({
   id,
+  name,
   label,
+  dataLine,
   onClick,
   children,
 }: {
   id?: string
+  // The name of an <a name> of the file, where a link to "#name" goes
+  // (findAnchor reads it as data-name)
+  name?: string
   // A footnote's back link is only an arrow: its label names it
   label?: string
+  dataLine?: number
   onClick: (newTab: boolean) => void
   children: ReactNode
 }) {
@@ -121,7 +136,9 @@ function LinkButton({
     <button
       type="button"
       id={id}
+      data-name={name}
       aria-label={label}
+      data-line={dataLine}
       {...press}
       onClick={(e) => onClick(e.ctrlKey || e.metaKey)}
       onMouseDown={(e) => {
@@ -143,55 +160,107 @@ function LinkButton({
 function MdLink({
   href,
   id,
+  name,
+  title,
   'aria-label': label,
+  'data-line': dataLine,
   children,
-}: ComponentProps<'a'>) {
+}: ComponentProps<'a'> & {
+  node?: unknown
+  // An <a name> of the file (not in React's types)
+  name?: string
+  'data-line'?: number
+}) {
   const { path, go } = useContext(PreviewContext)
   const t = resolveLink(href, path)
+  const inner = (
+    <InLinkContext.Provider value={true}>{children}</InLinkContext.Provider>
+  )
   switch (t.kind) {
     case 'external':
       return (
         <a
           id={id}
+          data-name={name}
           href={t.url.href}
           // The text of a link can name another host than it goes to.
           title={t.url.host}
           target="_blank"
           rel="noopener noreferrer"
           className={LINK}
+          data-line={dataLine}
         >
-          {children}
+          {inner}
         </a>
       )
     case 'anchor':
       return (
         <LinkButton
           id={id}
+          name={name}
           label={label}
+          dataLine={dataLine}
           onClick={() => go({ path, anchor: t.anchor })}
         >
-          {children}
+          {inner}
         </LinkButton>
       )
     case 'path':
       return (
-        <LinkButton id={id} label={label} onClick={(n) => go(t, n)}>
-          {children}
+        <LinkButton
+          id={id}
+          name={name}
+          label={label}
+          dataLine={dataLine}
+          onClick={(n) => go(t, n)}
+        >
+          {inner}
         </LinkButton>
       )
     default:
-      return <span id={id}>{children}</span>
+      // <a name="top"> with no link: only where "#top" goes
+      return (
+        <span id={id} data-name={name} title={title} data-line={dataLine}>
+          {children}
+        </span>
+      )
   }
 }
 
-// Never loaded: a relative image opens as a file, an external one is a link
-function MdImage({ src, alt }: ComponentProps<'img'>) {
+// A relative image is read through files/raw once near the screen and shown
+// (a click opens it as a file), or a link to it until then or when it cannot
+// be read; an external one is a link and never loads. Inside a link of the
+// file, it is only the picture: a click follows that link.
+function MdImage({
+  src,
+  alt,
+  width,
+  height,
+  'data-line': dataLine,
+}: ComponentProps<'img'> & { node?: unknown; 'data-line'?: number }) {
   const { t } = useT()
-  const { path, go } = useContext(PreviewContext)
+  const { path, go, images, scroller } = useContext(PreviewContext)
+  const inLink = useContext(InLinkContext)
+  const ref = useRef<HTMLSpanElement>(null)
+  const near = useNearViewport(ref, scroller)
   // Always a string from markdown (React also types a Blob)
   const link = resolveLink(src as string | undefined, path)
+  const url = useMarkdownImage(
+    images,
+    link.kind === 'path' ? link.path : null,
+    near,
+  )
+  let shown: ReactNode
   if (link.kind === 'external') {
-    return (
+    const label = (
+      <>
+        <ImageIcon size={13} aria-hidden="true" className="mr-1 inline" />
+        {t('files.markdown.image', { name: link.url.host })}
+      </>
+    )
+    shown = inLink ? (
+      label
+    ) : (
       <a
         href={link.url.href}
         title={link.url.host}
@@ -199,27 +268,57 @@ function MdImage({ src, alt }: ComponentProps<'img'>) {
         rel="noopener noreferrer"
         className={`inline-flex items-center gap-1 ${LINK}`}
       >
-        <ImageIcon size={13} aria-hidden="true" />
-        {t('files.markdown.image', { name: link.url.host })}
+        {label}
       </a>
     )
-  }
-  if (link.kind === 'path') {
+  } else if (link.kind === 'path') {
     const name = link.path.slice(link.path.lastIndexOf('/') + 1)
-    return (
-      <LinkButton onClick={(n) => go(link, n)}>
-        <ImageIcon size={13} aria-hidden="true" className="mr-1 inline" />
-        {t('files.markdown.image', { name: alt || name })}
-      </LinkButton>
+    const picture =
+      url && url !== 'error' ? (
+        <img
+          src={url}
+          alt={alt || name}
+          width={width}
+          height={height}
+          className="inline-block max-w-full align-middle"
+        />
+      ) : (
+        <>
+          <ImageIcon size={13} aria-hidden="true" className="mr-1 inline" />
+          {t('files.markdown.image', { name: alt || name })}
+        </>
+      )
+    shown = inLink ? (
+      picture
+    ) : (
+      <LinkButton onClick={(n) => go(link, n)}>{picture}</LinkButton>
+    )
+  } else {
+    shown = (
+      <span className="text-fg-muted">
+        {t('files.markdown.imageMissing', {
+          name: alt || t('files.markdown.unavailable'),
+        })}
+      </span>
     )
   }
   return (
-    <span className="text-fg-muted">
-      {t('files.markdown.imageMissing', {
-        name: alt || t('files.markdown.unavailable'),
-      })}
+    <span ref={ref} data-line={dataLine}>
+      {shown}
     </span>
   )
+}
+
+// A <picture>: its <img> (MdImage) shows; its sources choose nothing
+function MdPicture({
+  children,
+  'data-line': dataLine,
+}: {
+  node?: unknown
+  children?: ReactNode
+  'data-line'?: number
+}) {
+  return <span data-line={dataLine}>{children}</span>
 }
 
 // A code block, or a Mermaid diagram, of the file
@@ -244,9 +343,14 @@ function MdPre({
   )
 }
 
+const REMARK = [remarkGfm]
+const REMARK_REHYPE = { clobberPrefix: '' }
+
 const COMPONENTS = {
   a: MdLink,
   img: MdImage,
+  picture: MdPicture,
+  source: () => null,
   pre: MdPre,
   table: MdTable,
   th: MdTh,
@@ -265,6 +369,7 @@ export default function MarkdownPreview({
   followScrollTop,
   onSyncSide,
   onOutline,
+  images,
 }: Props) {
   const { t } = useT()
   const ref = useRef<HTMLDivElement>(null)
@@ -423,11 +528,18 @@ export default function MarkdownPreview({
   const rendered = useMemo(
     () => (
       <Markdown
-        remarkPlugins={[remarkGfm, detailsBlocks, tableCellTags, htmlAsText]}
+        remarkPlugins={REMARK}
+        // rehype-sanitize prefixes every id once (user-content-)
+        remarkRehypeOptions={REMARK_REHYPE}
         rehypePlugins={
           editing
-            ? [rehypeHeadingIds, rehypeMermaidIndex, [rehypeSourceLines, lines]]
-            : [rehypeHeadingIds, rehypeMermaidIndex]
+            ? [
+                ...filesHtmlPlugins,
+                rehypeHeadingIds,
+                rehypeMermaidIndex,
+                [rehypeSourceLines, lines],
+              ]
+            : [...filesHtmlPlugins, rehypeHeadingIds, rehypeMermaidIndex]
         }
         components={COMPONENTS}
       >
@@ -442,6 +554,7 @@ export default function MarkdownPreview({
     wrap,
     editing,
     notify,
+    images,
     scroller: () => ref.current,
     go: (target, newTab = false) => {
       if (target.path === path) {
