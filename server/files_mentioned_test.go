@@ -440,3 +440,46 @@ func TestTranscriptMentionsPastSessionWithoutFiles(t *testing.T) {
 		t.Fatal("pane root error lost")
 	}
 }
+
+// TestMentionedPathOffDriveRefusedFirst: on Windows a path off a drive
+// letter is refused before the transcript is read, so nothing stats it.
+func TestMentionedPathOffDriveRefusedFirst(t *testing.T) {
+	share, local := "/srv/share/notes.md", "/srv/notes.md"
+	if runtime.GOOS == "windows" {
+		// Never opened: the transcript is not even read for it
+		share, local = `\\192.0.2.1\s\notes.md`, `C:\termote-test-missing\notes.md`
+	}
+	for _, c := range []struct {
+		name, path string
+		windows    bool
+		asked      bool
+	}{
+		{"a share", share, true, false},
+		{"off Windows", local, false, true},
+		{"a drive path", local, runtime.GOOS == "windows", true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			m := &filesFakeMux{dir: t.TempDir(), files: true}
+			rr := newRootResolver(newGitRunner())
+			rr.windows = c.windows
+			asked := false
+			f := &filesAPI{m: m, dirs: m, roots: rr, mentioned: newMentionedFiles(),
+				mentions: func(_ context.Context, _, _, _, path string) (bool, error) {
+					asked = true
+					return false, nil
+				}}
+			mux := http.NewServeMux()
+			mux.HandleFunc("/api/mux/panes/{id}/files/mentioned", f.handleMentioned)
+			b, _ := json.Marshal(map[string]string{"path": c.path})
+			req := apiRequest("POST", "/api/mux/panes/0/files/mentioned", string(b))
+			req.Header.Del("Origin")
+			rec := serve(mux, req)
+			if asked != c.asked {
+				t.Fatalf("transcript read = %v, want %v (%d %s)", asked, c.asked, rec.Code, rec.Body.String())
+			}
+			if !c.asked && (rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "path not allowed")) {
+				t.Fatalf("refused = %d %s", rec.Code, rec.Body.String())
+			}
+		})
+	}
+}

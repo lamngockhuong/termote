@@ -13,7 +13,11 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   in the background, one at a time. argv is `[herdr|herdr.exe resolved through PATH, "server"]`,
   never a shell; Windows runs only an `.exe`, and a match through `.` in `PATH` (`exec.ErrDot`) is
   refused. Env is `terminalEnv()` (no `TERMOTE_*`) without any `HERDR_*` variable, plus
-  `HERDR_SOCKET_PATH` = the socket serve dials. A Windows pipe served by another user, or on Linux
+  `HERDR_SOCKET_PATH` = the socket serve dials. A Windows pipe owned by another user (the owner of
+  the pipe object, `checkPipeOwner`: this user, or the default owner this process's token gives
+  what it creates, never only the user of the serving PID, which another process may hold by the
+  time it is looked up; that user must be one of them too, since every instance of a pipe shares its
+  owner), or on Linux
   and macOS a Unix socket whose peer (`SO_PEERCRED`, `LOCAL_PEERCRED`) is neither this user nor
   root (`dialHerdr`, as `HERDR_SOCKET_PATH` in a shared directory could let another user make it
   first), is never treated as missing: it writes an `audit: herdr pipe refused` line (once per reason) and never
@@ -252,7 +256,7 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     only over the local socket (`isLocalSocket`): never over TCP (a full client, a view-only device,
     `peek=1`), the machine bridge or the desktop socket (`TestSnapshotHcEndpointOnlyOverTheLocalSocket`,
     on Windows too). On Windows it is a named pipe (`\\.\pipe\...`), whose server the probe's
-    `dialHerdr` checked is this user (`checkPipeServerUser`). The CLI matches it with `HC_TERMINAL_SOCKET`
+    `dialHerdr` checked is owned by this user (`checkPipeOwner`). The CLI matches it with `HC_TERMINAL_SOCKET`
     (see `self` in [agents](agents.md)).
   - Terminals without a space (`server/mux_hc_unlabeled.go`): helpers a pane started (`hc run`)
     show as a tab right after their parent's, the rest (another program's: Ovis, an ssh session,
@@ -290,7 +294,7 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     matched exactly, a file that does not decode ignored), else
     `\\.\pipe\herdr-core-<USERNAME's ASCII letters and digits>-<session>.sock` (`hcDefaultEndpoint`),
     accepting a connection, and a probe starts nothing. The endpoint counts only when this user
-    serves it (`dialHerdr`, as for Herdr): a Windows pipe whose server runs as another user, or on
+    serves it (`dialHerdr`, as for Herdr): a Windows pipe owned by another user, or on
     Linux and macOS a Unix socket whose peer (`SO_PEERCRED`, `LOCAL_PEERCRED`) is neither this user
     nor root (`HC_SOCKET` or `socket` in `config.toml` in a shared directory, or the pipe name every
     user shares, made first by another user), is never treated as missing: `hcCoreRunning` returns

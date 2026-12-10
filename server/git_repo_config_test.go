@@ -3,12 +3,14 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 )
 
 // On Windows a repository whose own config names a share is refused before
@@ -256,6 +258,13 @@ func TestRepoConfigRefused(t *testing.T) {
 			"main/config.worktree", "[include]\n\tpath = //h/s\n",
 			".git", "gitdir: main/worktrees/w\n", "main/worktrees/w/HEAD", "ref: refs/heads/w\n",
 			"main/worktrees/w/commondir", "../..\n"), "", true},
+		{"NUL in core.worktree", cfg("[core]\n\tworktree = lnk\x00x\n"), "", true},
+		{"NUL in diff.orderFile", cfg("[diff]\n\torderFile = lnk\x00x\n"), "", true},
+		{"NUL in config.worktree's core.worktree", withFiles(cfg(""), g+"config.worktree", "[core]\n\tworktree = ../lnk\x00x\n"), "", true},
+		{"gitfile with a NUL", withFiles(gitDirFiles("store/", ""), ".git", "gitdir: store\x00x\n"), "", true},
+		{"linked worktree's own gitfile with a NUL", withFiles(cfg(""), g+"worktrees/w/gitdir", "../../../wt/.git\n",
+			"wt/.git", "gitdir: ../lnk\x00x\n"), "", true},
+		{"a config that is a folder", map[string]string{g + "HEAD": "ref: refs/heads/main\n", g + "objects/": "", g + "refs/": "", g + "config/": ""}, "", true},
 		{"linked worktree's own gitfile, clean", withFiles(cfg(""), g+"worktrees/w/gitdir", "../../../wt/.git\n",
 			"wt/.git", "gitdir: ../.git/worktrees/w\n"), "", false},
 	} {
@@ -359,5 +368,100 @@ func TestGitIgnoresRepoExcludesFile(t *testing.T) {
 	out, _, err := g.output(context.Background(), gitCall{root: repo, limit: 1 << 20}, gitStatusArgs...)
 	if err != nil || !strings.Contains(string(out), "? hidden.txt") {
 		t.Fatalf("status = %q %v", out, err)
+	}
+}
+
+// A .git that is a link is followed as git follows it: to a gitfile, read,
+// or to a git directory, checked.
+func TestRepoConfigRefusedGitLink(t *testing.T) {
+	for _, c := range []struct {
+		name    string
+		files   map[string]string
+		target  string
+		refused bool
+	}{
+		{"to a gitfile naming a share", map[string]string{"gitfile": "gitdir: //h/s/r\n"}, "gitfile", true},
+		{"to a clean gitfile", withFiles(gitDirFiles("store/", ""), "gitfile", "gitdir: store\n"), "gitfile", false},
+		{"to a git directory naming a share", gitDirFiles("store/", "[include]\n\tpath = //h/s\n"), "store", true},
+		{"to a clean git directory", gitDirFiles("store/", ""), "store", false},
+		{"dangling", map[string]string{}, "nowhere", false},
+	} {
+		dir := fakeRepo(t, c.files)
+		if err := os.Symlink(filepath.Join(dir, c.target), filepath.Join(dir, ".git")); err != nil {
+			t.Skipf("no symbolic links here: %v", err)
+		}
+		if err := newTestRoots().repoConfigRefused(dir); (err != nil) != c.refused {
+			t.Errorf("%s: err = %v, want refused %v", c.name, err, c.refused)
+		}
+	}
+}
+
+// A git-directory folder with more entries than are looked at for links
+// is refused rather than passed unchecked.
+func TestRepoConfigRefusedTooManyEntries(t *testing.T) {
+	dir := fakeRepo(t, gitDirFiles(".git/", ""))
+	pack := filepath.Join(dir, ".git", "objects", "pack")
+	if err := os.MkdirAll(pack, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := newTestRoots().repoConfigRefused(dir); err != nil {
+		t.Fatalf("clean: %v", err)
+	}
+	for i := 0; i <= repoEntriesMax; i++ {
+		if err := os.WriteFile(filepath.Join(pack, fmt.Sprintf("p%d", i)), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := newTestRoots().repoConfigRefused(dir); err == nil {
+		t.Error("a pack folder past the bound passed")
+	}
+}
+
+// A check that runs past its bound is given up, and the root refused; a
+// second check of it waits for the first instead of starting again, gets
+// its answer when it comes within its own bound, and the next one after it
+// returned runs again.
+func TestBoundedRepoCheck(t *testing.T) {
+	rr := newTestRoots()
+	rr.repoCheckTimeout = 20 * time.Millisecond
+	release, started := make(chan struct{}), 0
+	slow := func() error { started++; <-release; return errors.New("first") }
+	if err := rr.boundedRepoCheck("r", slow); !errors.Is(err, errRepoCheckSlow) {
+		t.Fatalf("slow check = %v", err)
+	}
+	other := func() error { t.Error("a second check started"); return nil }
+	if err := rr.boundedRepoCheck("r", other); !errors.Is(err, errRepoCheckSlow) {
+		t.Fatalf("while the first runs = %v", err)
+	}
+	if err := rr.boundedRepoCheck("other", func() error { return nil }); err != nil {
+		t.Fatalf("another root = %v", err)
+	}
+	rr.repoCheckTimeout = 5 * time.Second
+	got := make(chan error, 1)
+	go func() { got <- rr.boundedRepoCheck("r", other) }()
+	time.Sleep(10 * time.Millisecond)
+	close(release)
+	if err := <-got; err == nil || err.Error() != "first" {
+		t.Fatalf("waiting for the first = %v", err)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		rr.checkingMu.Lock()
+		_, busy := rr.checking["r"]
+		rr.checkingMu.Unlock()
+		if !busy {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the first check never let the root go")
+		}
+		time.Sleep(time.Millisecond)
+	}
+	want := errors.New("refused")
+	if err := rr.boundedRepoCheck("r", func() error { return want }); err != want {
+		t.Fatalf("after it returned = %v", err)
+	}
+	if started != 1 {
+		t.Errorf("slow check started %d times", started)
 	}
 }

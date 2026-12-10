@@ -113,10 +113,11 @@ func TestHcCoreRunningRefusesAnotherUsersPipe(t *testing.T) {
 	if !hcProbeRunning(t, context.Background(), env) {
 		t.Fatal("own pipe not found")
 	}
-	old := herdrExpectedUser
-	t.Cleanup(func() { herdrExpectedUser = old })
-	herdrExpectedUser = func() (*windows.SID, error) {
-		return windows.CreateWellKnownSid(windows.WinLocalSystemSid)
+	old := herdrExpectedOwners
+	t.Cleanup(func() { herdrExpectedOwners = old })
+	herdrExpectedOwners = func() ([]*windows.SID, error) {
+		s, err := windows.CreateWellKnownSid(windows.WinLocalSystemSid)
+		return []*windows.SID{s}, err
 	}
 	running, err := hcCoreRunningDefault(context.Background(), env)
 	var pe *herdrPipeUserError

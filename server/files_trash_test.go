@@ -187,6 +187,35 @@ func TestTrashSweepRestoredLink(t *testing.T) {
 	}
 }
 
+// The stored path goes through the link check before anything stats it: a
+// path the check refuses is never taken for a restored file.
+func TestTrashSweepChecksStoredPath(t *testing.T) {
+	tt := newTestTrash(t)
+	root := plainDir(t)
+	id := randomHex(16)
+	writeFile(t, filepath.Join(tt.dir, id), "data")
+	if err := os.Link(filepath.Join(tt.dir, id), filepath.Join(root, "back.txt")); err != nil {
+		t.Skipf("no hard links: %v", err)
+	}
+	var checked []string
+	prev := trashPathCheck
+	trashPathCheck = func(p string) error {
+		checked = append(checked, p)
+		return errRemoteLink
+	}
+	t.Cleanup(func() { trashPathCheck = prev })
+	tt.mu.Lock()
+	tt.writeRecordLocked(id, trashRecord{Root: root, Path: "back.txt", Kind: "file", DeletedAt: tt.clock})
+	tt.mu.Unlock()
+	tt.sweep()
+	if !tt.has(id) || !tt.has(id+".json") {
+		t.Error("an entry whose path was refused was taken for restored")
+	}
+	if len(checked) != 1 || checked[0] != filepath.Join(root, "back.txt") {
+		t.Errorf("checked %q", checked)
+	}
+}
+
 func TestTrashStoreRefusesBadDir(t *testing.T) {
 	if _, err := newTrashStore(""); err == nil {
 		t.Error("empty dir accepted")

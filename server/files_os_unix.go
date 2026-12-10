@@ -71,3 +71,6 @@ func interruptProcess(cmd *exec.Cmd) func() error {
 var errRemoteLink = errors.New("a link leads off a local drive")
 
 func evalSymlinks(p string) (string, error) { return filepath.EvalSymlinks(p) }
+
+// checkLocalLinks is nil: off Windows no link leads to another computer.
+func checkLocalLinks(string) error { return nil }

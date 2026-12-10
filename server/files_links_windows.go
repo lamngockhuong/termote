@@ -28,53 +28,133 @@ func evalSymlinks(p string) (string, error) {
 	return filepath.EvalSymlinks(p)
 }
 
-func checkLocalLinks(p string) error {
-	p, err := filepath.Abs(p)
-	if err != nil {
-		return err
+// checkLocalLinks walks p as filepath.EvalSymlinks does (walkSymlinks in
+// path/filepath/symlink.go), in the same order: a ".." is applied only once
+// the link before it has been followed, and the rest of the path after a link
+// is kept as written, so every path it Lstats is one EvalSymlinks would Lstat
+// too. Before the walk enters the target of a link, that target's volume must
+// be a drive letter or the volume p started on; a target rooted without a
+// volume (\dir) lands on the drive of the working directory.
+func checkLocalLinks(path string) error {
+	start := filepath.VolumeName(path)
+	if start == "" {
+		abs, err := filepath.Abs(path)
+		if err != nil {
+			return err
+		}
+		start = filepath.VolumeName(abs)
 	}
-	start := filepath.VolumeName(p)
+	volLen := len(filepath.VolumeName(path))
+	if volLen < len(path) && os.IsPathSeparator(path[volLen]) {
+		volLen++
+	}
+	vol := path[:volLen]
+	dest := vol
 	hops := 0
-next:
-	for {
-		vol := filepath.VolumeName(p)
-		if hops > 0 && !driveVolume(vol) && !strings.EqualFold(vol, start) {
+	for begin, end := volLen, volLen; begin < len(path); begin = end {
+		for begin < len(path) && os.IsPathSeparator(path[begin]) {
+			begin++
+		}
+		end = begin
+		for end < len(path) && !os.IsPathSeparator(path[end]) {
+			end++
+		}
+		windowsDot := path[len(filepath.VolumeName(path)):] == "."
+		switch c := path[begin:end]; {
+		case c == "":
+			return nil
+		case c == "." && !windowsDot:
+			continue
+		case c == "..":
+			r := len(dest) - 1
+			for r >= volLen && !os.IsPathSeparator(dest[r]) {
+				r--
+			}
+			if r < volLen || dest[r+1:] == ".." {
+				if len(dest) > volLen {
+					dest += string(filepath.Separator)
+				}
+				dest += ".."
+			} else {
+				dest = dest[:r]
+			}
+			continue
+		}
+		if len(dest) > len(filepath.VolumeName(dest)) && !os.IsPathSeparator(dest[len(dest)-1]) {
+			dest += string(filepath.Separator)
+		}
+		dest += path[begin:end]
+		fi, err := os.Lstat(dest)
+		if err != nil {
+			return nil // EvalSymlinks stops here too
+		}
+		if fi.Mode()&fs.ModeSymlink == 0 {
+			if !fi.Mode().IsDir() && end < len(path) {
+				return nil // not a folder: EvalSymlinks stops here too
+			}
+			continue
+		}
+		if hops++; hops > maxLinkHops {
 			return errRemoteLink
 		}
-		cur := vol + `\`
-		rest := strings.Split(strings.Trim(p[len(vol):], `\`), `\`)
-		for i, c := range rest {
-			if c == "" {
-				continue
-			}
-			at := filepath.Join(cur, c)
-			fi, err := os.Lstat(at)
-			if err != nil {
-				return nil // gone: EvalSymlinks stops here too
-			}
-			if fi.Mode()&fs.ModeSymlink == 0 {
-				cur = at
-				continue
-			}
-			if hops++; hops > maxLinkHops {
-				return errRemoteLink
-			}
-			t, err := os.Readlink(at)
-			if err != nil {
-				return err
-			}
-			switch {
-			case filepath.VolumeName(t) != "":
-			case strings.HasPrefix(t, `\`) || strings.HasPrefix(t, "/"):
-				t = vol + t // rooted on the link's own drive
-			default:
-				t = filepath.Join(cur, t)
-			}
-			p = filepath.Join(append([]string{t}, rest[i+1:]...)...)
-			continue next
+		link, err := os.Readlink(dest)
+		if err != nil {
+			return err
 		}
+		if windowsDot && !filepath.IsAbs(link) {
+			return nil
+		}
+		if err := linkStaysLocal(link, start); err != nil {
+			return err
+		}
+		path = link + path[end:]
+		if v := len(filepath.VolumeName(link)); v > 0 {
+			if v < len(link) && os.IsPathSeparator(link[v]) {
+				v++
+			}
+			// volLen is kept, as walkSymlinks keeps it.
+			vol = link[:v]
+			dest, end = vol, v
+		} else if len(link) > 0 && os.IsPathSeparator(link[0]) {
+			vol, volLen = link[:1], 1
+			dest, end = vol, 1
+		} else {
+			// Relative: replaces the link's own name in dest, on its volume.
+			r := len(dest) - 1
+			for r >= volLen && !os.IsPathSeparator(dest[r]) {
+				r--
+			}
+			if r < volLen {
+				dest = vol
+			} else {
+				dest = dest[:r]
+			}
+			end = 0
+		}
+	}
+	return nil
+}
+
+// linkStaysLocal is errRemoteLink unless the target of a link, link as
+// Readlink gave it, is on a drive letter or on the volume start (the one the
+// path being walked began on). A relative target stays on its link's volume,
+// already checked.
+func linkStaysLocal(link, start string) error {
+	v := filepath.VolumeName(link)
+	if v == "" {
+		if len(link) == 0 || !os.IsPathSeparator(link[0]) {
+			return nil
+		}
+		abs, err := filepath.Abs(link[:1])
+		if err != nil {
+			return err
+		}
+		v = filepath.VolumeName(abs)
+	}
+	if driveVolume(v) || strings.EqualFold(v, start) {
 		return nil
 	}
+	return errRemoteLink
 }
 
 // driveVolume reports whether v (filepath.VolumeName) is a drive letter,

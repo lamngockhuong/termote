@@ -37,7 +37,17 @@ const (
 	// apart (case, links) still read it again, and git reads an include as
 	// often as it is named.
 	repoFollowMax = 256
+	// repoEntriesMax bounds the entries of one git-directory folder looked
+	// at for links (checkRepoLinks); a folder with more is refused.
+	repoEntriesMax = 4096
+	// repoTreeEntriesMax bounds the entries read under refs, logs and
+	// worktrees of one git directory (checkRepoLinks); more are refused.
+	repoTreeEntriesMax = 100000
 )
+
+// errRepoTooManyEntries: a git-directory folder holds more entries than are
+// looked at for links.
+var errRepoTooManyEntries = errors.New("too many entries in a git directory to check for links")
 
 // errRepoTooManyFiles: a repository's includes or alternates name more files
 // than repoFollowMax.
@@ -72,6 +82,11 @@ func (f *repoFollow) alternates(p string, depth int) (bool, error) {
 
 // errRepoOffDrive: a repository file names a path off a drive letter.
 var errRepoOffDrive = errors.New("repository names a path off a drive letter")
+
+// errRepoNUL: a repository file names a path holding a NUL byte, which git
+// cuts there while Go refuses the whole path, so the check would look at
+// another path than the one git opens.
+var errRepoNUL = errors.New("repository names a path holding a NUL byte")
 
 // gitConfigEntry is one variable of a git config file: section and key
 // lowercased, subsection as written (lowercased in the old [a.b] form).
@@ -352,6 +367,19 @@ func (rr *rootResolver) repoConfigRefused(dir string) error {
 func (rr *rootResolver) gitDirAt(d string) (string, error) {
 	entry := filepath.Join(d, ".git")
 	fi, err := os.Lstat(entry)
+	if err == nil && fi.Mode()&fs.ModeSymlink != 0 {
+		// git follows a .git link, to a git directory or to a gitfile it
+		// reads; the link is checked first, as every repository file is.
+		var real string
+		if real, err = realRepoDir(entry); err != nil {
+			return "", err
+		}
+		if real == "" {
+			fi, err = nil, fs.ErrNotExist
+		} else {
+			fi, err = os.Lstat(real)
+		}
+	}
 	switch {
 	case err == nil && fi.Mode().IsRegular():
 		b, missing, err := readRepoFile(entry)
@@ -430,6 +458,9 @@ func (rr *rootResolver) repoPath(v, base string) (string, error) {
 // share (\\host\share, //host/share), a device or long-form path (\\.\,
 // \\?\UNC\) or an NT path (\??\UNC\).
 func (rr *rootResolver) offDrivePath(v, base, home string) (string, error) {
+	if strings.ContainsRune(v, 0) {
+		return "", errRepoNUL
+	}
 	if w := strings.ReplaceAll(v, "/", `\`); strings.HasPrefix(w, `\\`) || strings.HasPrefix(w, `\??\`) {
 		if nt, ok := strings.CutPrefix(w, `\??\`); ok {
 			w = `\\?\` + nt // the same path in the form refusesDir reads
@@ -443,13 +474,24 @@ func (rr *rootResolver) offDrivePath(v, base, home string) (string, error) {
 		return p, nil
 	}
 	v = filepath.FromSlash(v)
+	var raw string
 	switch {
 	case filepath.IsAbs(v), filepath.VolumeName(v) != "":
-		return v, nil
+		raw = v
 	case strings.HasPrefix(v, string(filepath.Separator)):
-		return filepath.VolumeName(base) + v, nil // rooted on base's drive
+		raw = filepath.VolumeName(base) + v // rooted on base's drive
+	default:
+		raw = base + string(filepath.Separator) + v
 	}
-	return filepath.Join(base, v), nil
+	// git may resolve the path a component at a time (realpath: a ".."
+	// after a link goes up from where the link leads) or hand it to
+	// Windows, which removes ".." as written: the path as written is checked
+	// for links off a drive here, the cleaned one by the caller
+	// (realRepoDir).
+	if err := checkLocalLinks(raw); errors.Is(err, errRemoteLink) {
+		return "", err
+	}
+	return filepath.Clean(raw), nil
 }
 
 // realRepoDir is p once evalSymlinks has checked every link on its way, so
@@ -491,6 +533,13 @@ func (rr *rootResolver) checkGitDir(g, top string) (valid bool, err error) {
 			}
 		}
 	}
+	// git opens objects and refs to tell a repository (is_git_directory),
+	// following a link there: checked before anything else.
+	for _, p := range []string{filepath.Join(common, "objects"), filepath.Join(common, "refs")} {
+		if err := checkLocalLinks(p); err != nil {
+			return false, err
+		}
+	}
 	if _, err := os.Lstat(filepath.Join(g, "HEAD")); err != nil {
 		return false, nil
 	}
@@ -521,8 +570,20 @@ func (rr *rootResolver) checkGitDir(g, top string) (valid bool, err error) {
 	if err := rr.checkWorktrees(common); err != nil {
 		return false, err
 	}
-	return validHead(filepath.Join(g, "HEAD")) && lstatIsDir(filepath.Join(common, "objects")) &&
-		lstatIsDir(filepath.Join(common, "refs")), nil
+	if !validHead(filepath.Join(g, "HEAD")) || !gitDirPart(filepath.Join(common, "objects")) ||
+		!gitDirPart(filepath.Join(common, "refs")) {
+		return false, nil
+	}
+	// git takes it: it opens the rest by name (index, packed-refs,
+	// info/exclude, ...), following a link there.
+	return true, checkRepoLinks(g, common)
+}
+
+// gitDirPart reports whether p is a directory, or a link git follows to one
+// (checked by checkLocalLinks above).
+func gitDirPart(p string) bool {
+	fi, err := os.Stat(p)
+	return err == nil && fi.IsDir()
 }
 
 // validHead reports whether p is a HEAD git accepts: a file holding
@@ -761,20 +822,28 @@ func (rr *rootResolver) checkWorktreeGitfile(entry string) error {
 	return err
 }
 
+// errRepoNotFile: a repository file is a directory or a device.
+var errRepoNotFile = errors.New("not a regular file where a repository file belongs")
+
 // readRepoFile reads a small file of a repository once evalSymlinks has
 // checked every link on its way; missing reports a file that is not there.
+// Only a regular file is opened: reading a device (CON on Windows 10, a
+// FIFO) could block the check.
 func readRepoFile(p string) (b []byte, missing bool, err error) {
 	real, err := realRepoDir(p)
 	if real == "" || err != nil {
 		return nil, err == nil, err
+	}
+	if fi, err := os.Lstat(real); err != nil || !fi.Mode().IsRegular() {
+		return nil, false, cmpErr(err, errRepoNotFile)
 	}
 	f, err := os.Open(real)
 	if err != nil {
 		return nil, false, err
 	}
 	defer f.Close()
-	if fi, err := f.Stat(); err != nil || fi.IsDir() {
-		return nil, false, cmpErr(err, errors.New("a directory where a repository file belongs"))
+	if fi, err := f.Stat(); err != nil || !fi.Mode().IsRegular() {
+		return nil, false, cmpErr(err, errRepoNotFile)
 	}
 	b, err = io.ReadAll(io.LimitReader(f, repoFileMax+1))
 	if err == nil && len(b) > repoFileMax {
@@ -789,4 +858,83 @@ func cmpErr(err, def error) error {
 		return err
 	}
 	return def
+}
+
+// checkRepoLinks refuses the git directory g, or its common directory, when
+// an entry git opens by name is a link that leads off a drive (the check
+// evalSymlinks makes): the entries of g and common themselves (HEAD, index,
+// packed-refs, info, ...), those of common's info, objects, objects/info and
+// objects/pack, and everything under common's refs, logs and worktrees and
+// g's own logs (a loose ref, a reflog, a linked worktree's index). git
+// follows such a link as it opens the entry, and Termote reads none of them
+// itself. Loose objects (objects/xx/) are not walked.
+func checkRepoLinks(g, common string) error {
+	flat := []string{g}
+	if common != g {
+		flat = append(flat, common)
+	}
+	for _, sub := range []string{"info", "objects", filepath.Join("objects", "info"), filepath.Join("objects", "pack")} {
+		flat = append(flat, filepath.Join(common, sub))
+	}
+	for _, d := range flat {
+		if _, err := checkLinksIn(d, repoEntriesMax, nil); err != nil {
+			return err
+		}
+	}
+	trees := []string{filepath.Join(common, "refs"), filepath.Join(common, "logs"), filepath.Join(common, "worktrees")}
+	if common != g {
+		trees = append(trees, filepath.Join(g, "logs"))
+	}
+	budget := repoTreeEntriesMax
+	for _, d := range trees {
+		queue := []string{d}
+		for len(queue) > 0 {
+			next := queue[0]
+			queue = queue[1:]
+			n, err := checkLinksIn(next, budget, func(sub string) { queue = append(queue, sub) })
+			if err != nil {
+				return err
+			}
+			budget -= n
+		}
+	}
+	return nil
+}
+
+// checkLinksIn checks every link among the entries of the folder d (once
+// realRepoDir has checked the way to it) with checkLocalLinks, and passes
+// each folder in it to sub when sub is set; a link is never followed. It
+// returns the entries it read, and refuses a folder of more than max.
+func checkLinksIn(d string, max int, sub func(string)) (int, error) {
+	real, err := realRepoDir(d)
+	if err != nil {
+		return 0, err
+	}
+	if real == "" || !lstatIsDir(real) {
+		return 0, nil
+	}
+	f, err := os.Open(real)
+	if err != nil {
+		return 0, err
+	}
+	entries, err := f.ReadDir(max + 1)
+	f.Close()
+	if err != nil && err != io.EOF {
+		return 0, err
+	}
+	if len(entries) > max {
+		return 0, errRepoTooManyEntries
+	}
+	for _, e := range entries {
+		p := filepath.Join(real, e.Name())
+		switch {
+		case e.Type()&fs.ModeSymlink != 0:
+			if err := checkLocalLinks(p); err != nil {
+				return 0, err
+			}
+		case e.IsDir() && sub != nil:
+			sub(p)
+		}
+	}
+	return len(entries), nil
 }

@@ -84,11 +84,14 @@ Part of the [security invariants](README.md): Files/Changes, Places, previews, t
   is outside any repository there. A symbolic link
   in a tree (a repository or an archive can hold one to `\\host\share`) is never followed off a
   drive letter: on Windows every path the Files routes resolve goes through `evalSymlinks`
-  (`server/files_links_windows.go`), which reads each link on the way with `Lstat`/`Readlink`
+  (`server/files_links_windows.go`), which walks the path in the order `filepath.EvalSymlinks` does
+  (a `..` applied only once the link before it has been followed, the rest after a link kept as
+  written, so it stats nothing `EvalSymlinks` would not), reads each link on the way with `Lstat`/`Readlink`
   (the link itself, never its target) and refuses (`errRemoteLink`, the path kept as it is, as one
   that does not resolve) a link whose target, or a link that target leads through, is a UNC,
   `\\?\UNC\` or device path on another volume than the path started on (a Place the user named on
-  a share keeps working, a link out of it to another share does not), before
+  a share keeps working, a link out of it to another share does not; a target rooted without a
+  volume is on the working directory's drive), before
   `filepath.EvalSymlinks` runs; `os.Root` refuses a link whose
   target starts with a separator, as every UNC one does.
   A repository's own files can make git open a share too, in every command it runs (`rev-parse`,
@@ -100,11 +103,14 @@ Part of the [security invariants](README.md): Files/Changes, Places, previews, t
   under it, so a config include a discard restores is read by the next git, and every answer
   forgotten after a new worktree's checkout, which may write a file a repository's config includes),
   Termote reads the
-  repository git would find there (walking up, stopping only
+  repository git would find there (bounded by 10 s, `boundedRepoCheck`: past it the root is refused;
+  a check still running is never started twice, a caller for the same resolved root waits for it
+  within its own bound; only a regular file is read, never a device or FIFO that could block the read) (walking up, stopping only
   at a git dir git takes too, and trying a directory itself as a bare repository when its `.git`
   is no repository git takes, as git does) as text (`repoConfigRefused`, `server/git_repo_config.go`) and refuses
   it (400 `directory not available`, as a refused pane directory, the reason in the log only) when
-  a `.git` file's `gitdir:`, its `commondir`, a line of `objects/info/alternates` (the lines of every file to depth 5, the repository's own
+  a `.git` file's `gitdir:` (a `.git` link followed, once checked, to the gitfile or git dir it
+  leads to, as git follows it), its `commondir`, a line of `objects/info/alternates` (the lines of every file to depth 5, the repository's own
   at 0, as git looks at them; each objects directory read once, as git takes it once),
   a linked worktree's `gitdir` (the `worktrees` folder itself opened only once `realRepoDir` has
   checked the links on its way, as every other file it reads) or the `gitdir:` of the `.git` file that one names names a path off a
@@ -117,7 +123,18 @@ Part of the [security invariants](README.md): Files/Changes, Places, previews, t
   path as written; a relative one is git's own install directory, not read), and one under `~/` is
   the user's home as git finds it (`HOME`, else `HOMEDRIVE` and `HOMEPATH`, else the profile), read
   like any local include (`~user/`, another user's home, is not read); a `gitdir:`, `commondir`,
-  alternates line, worktree `gitdir` or `core.worktree` is read literally, as git reads it (`repoPath`). Its parser
+  alternates line, worktree `gitdir` or `core.worktree` is read literally, as git reads it (`repoPath`).
+  Any of these paths holding a NUL byte refuses the repository (`errRepoNUL`: git cuts the value
+  there, so the check would look at another path than the one git opens), and each is checked for a
+  link off a drive both as written (a `..` after a link going up from where it leads, as git's
+  realpath goes) and cleaned (as Windows opens it). An entry git opens by name that is a link off a
+  drive refuses it too: the common dir's `objects` and `refs` before `HEAD` is looked at (git opens
+  them to tell a repository), and, in a git dir git takes, every entry of the git dir and the common
+  dir (`index`, `packed-refs`, `info`, ...) and of the common dir's `info`, `objects`, `objects/info`
+  and `objects/pack`, and everything under the common dir's `refs`, `logs` and `worktrees` and the git
+  dir's own `logs` (`checkRepoLinks`, never following a link; loose objects are not walked, an
+  accepted gap); a folder of more than 4096 entries (`repoEntriesMax`), or more than 100000 entries
+  under those trees (`repoTreeEntriesMax`), is refused. Its parser
   (`parseGitConfig`) takes git's syntax strictly, and a file it cannot parse or read, includes too
   deep, more than 256 config and alternates files read for one git dir (`repoFollowMax`: files that
   name each other many times over), or a link on the way off a drive (`evalSymlinks`) refuses the
@@ -330,7 +347,11 @@ Part of the [security invariants](README.md): Files/Changes, Places, previews, t
   past session's, found as `history/{session}/transcript` finds it (`historySessionID`, then
   `findHistorySession` among the sessions of the pane's root, `historyAgentSession`); an unknown or
   invalid one answers `not_mentioned`. The path must be absolute, at most 4096 bytes, without NUL or a `.`/`..` part,
-  and not a volume root. The server then reads the pane's own agent transcript, found as the
+  and not a volume root. On Windows a path the pane-directory test refuses (`refusesDir`: off a drive
+  letter outside the Places, a share, `\\?\UNC\`, `\\.\`) is 403 before the transcript is read or
+  anything stats it: opening it would send that host the user's NTLM hash; a path on a drive whose
+  way leads through a link off a drive (`evalSymlinks`, `errRemoteLink`) is 403 too, after the
+  transcript check and before any stat. The server then reads the pane's own agent transcript, found as the
   transcript route finds it (`agentAPI.session`, the adapter's `Locate`: Claude Code and Codex;
   OpenCode and a pane without an agent answer `not_mentioned`), a chunk at a time, and answers
   404 `not_mentioned` unless the path is there as written or in its JSON-escaped form, as a whole
