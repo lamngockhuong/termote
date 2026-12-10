@@ -315,7 +315,15 @@ Part of the [security invariants](README.md): who gets in and as what: config, s
   permission dialog that stops it asking, see Dialog delegation): the native server also serves on
   `<stateDir>/run/<port>.sock` (dir 0700 owned, not a symlink; socket 0600) or the pipe
   `\\.\pipe\termote-<SID>-<port>` (owner the user, named in its SDDL; ACL user + SYSTEM, remote
-  refused, first instance exclusive).
+  refused, first instance exclusive). Pipe names are shared by the whole machine and this one can be
+  guessed: when the name is already held and not by a server of this user that answers and is
+  trusted (that one keeps it; so does one already on a name of its own), the server writes `audit:
+  local pipe name taken`, listens on the same name plus `-<32 random hex>` with the same SDDL, and
+  writes that name to `<stateDir>/run/<name>.pipe` (owner only, written whole); the CLI, the bridge and
+  `desktop-link` try a name read there first (only the usual name plus 32 hex), then the usual one,
+  each with the owner check below. The file is removed at the exit cleanup while it still names this
+  server's pipe, and by a server that takes the usual name again. This applies to the bridge and
+  desktop pipes too.
   A connection there gets a context mark from its type only and is `authLocal` (full, no
   password); `hostGuard` takes `termote.local-socket` only there; audit `ip=local`. The CLI checks
   the server end's owner (`SO_PEERCRED`/`LOCAL_PEERCRED`; on Windows the owner of the pipe object

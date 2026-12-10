@@ -2,8 +2,11 @@ package main
 
 import (
 	"errors"
+	"log"
 	"net/http"
+	"os"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/Microsoft/go-winio"
@@ -98,5 +101,103 @@ func TestLocalPipeOwnedByAnother(t *testing.T) {
 			c.Close()
 		}
 		t.Errorf("pipe owned by Administrators: %v, want errLocalServerUntrusted", err)
+	}
+}
+
+// A pipe name another user made first (here a pipe this process cannot
+// open, as another user's would be) moves the server to a name with a
+// random part, written in the socket dir where the CLI finds it; a second
+// server on the port opens none, and the usual name is taken back, with the
+// file removed, once it is free.
+func TestLocalPipeNameTaken(t *testing.T) {
+	const port = 47915
+	dir := t.TempDir()
+	name, err := localPipeName(strconv.Itoa(port))
+	if err != nil {
+		t.Fatal(err)
+	}
+	squat, err := winio.ListenPipe(name, &winio.PipeConfig{SecurityDescriptor: "D:P(A;;GA;;;SY)"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var logs strings.Builder
+	log.SetOutput(&logs)
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+	ln, cleanup, err := openLocalSocket(dir, strconv.Itoa(port))
+	if err != nil {
+		squat.Close()
+		t.Fatalf("name taken: %v", err)
+	}
+	if !strings.Contains(logs.String(), "audit: local pipe name taken") {
+		t.Errorf("no audit line: %q", logs.String())
+	}
+	alt := pipeNameFromFile(dir, strconv.Itoa(port))
+	if !strings.HasPrefix(alt, name+"-") || ln.Addr().String() != alt {
+		t.Fatalf("name file %q, listening on %s", alt, ln.Addr())
+	}
+	srv := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`{"status":"ok","version":"9.9.9"}`))
+	})}
+	go srv.Serve(ln)
+	c, err := dialLocalServerOS(dir, port)
+	if err != nil {
+		t.Fatalf("pipe of the name file: %v", err)
+	}
+	c.Close()
+	if _, err := dialLocalServerOS("", port); err == nil {
+		t.Error("the taken pipe was used")
+	}
+	if _, _, err := openLocalSocket(dir, strconv.Itoa(port)); !errors.Is(err, errLocalSocketBusy) {
+		t.Errorf("second server = %v, want errLocalSocketBusy", err)
+	}
+	file := pipeNameFile(dir, strconv.Itoa(port))
+	for _, junk := range []string{name, name + "-xyz", `\\.\pipe\other-` + strings.Repeat("a", 32)} {
+		os.WriteFile(file, []byte(junk), 0o600)
+		if got := pipeNameFromFile(dir, strconv.Itoa(port)); got != "" {
+			t.Errorf("name file %q read as %q", junk, got)
+		}
+	}
+	os.WriteFile(file, []byte(alt), 0o600)
+	srv.Close()
+	cleanup()
+	if _, err := os.Stat(file); !os.IsNotExist(err) {
+		t.Errorf("name file left: %v", err)
+	}
+	squat.Close()
+	os.WriteFile(file, []byte(alt), 0o600) // as a server that died left it
+	ln, cleanup, err = openLocalSocket(dir, strconv.Itoa(port))
+	if err != nil {
+		t.Fatalf("name free again: %v", err)
+	}
+	defer cleanup()
+	defer ln.Close()
+	if ln.Addr().String() != name {
+		t.Errorf("listening on %s, want %s", ln.Addr(), name)
+	}
+	if _, err := os.Stat(file); !os.IsNotExist(err) {
+		t.Errorf("stale name file left: %v", err)
+	}
+}
+
+// A name file that cannot be written leaves the server without the pipe,
+// never on a name no client could find.
+func TestLocalPipeNameFileUnwritable(t *testing.T) {
+	const port = 47916
+	dir := t.TempDir()
+	name, err := localPipeName(strconv.Itoa(port))
+	if err != nil {
+		t.Fatal(err)
+	}
+	squat, err := winio.ListenPipe(name, &winio.PipeConfig{SecurityDescriptor: "D:P(A;;GA;;;SY)"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer squat.Close()
+	if err := os.Mkdir(pipeNameFile(dir, strconv.Itoa(port)), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if ln, _, err := openLocalSocket(dir, strconv.Itoa(port)); err == nil {
+		ln.Close()
+		t.Error("opened with a name file that cannot be written")
 	}
 }
