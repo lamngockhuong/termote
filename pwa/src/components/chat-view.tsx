@@ -18,6 +18,7 @@ import {
 } from '../chat-agents'
 import { useAgentPrompt } from '../hooks/use-agent-prompt'
 import { useAgentTranscript } from '../hooks/use-agent-transcript'
+import { useChatColumn } from '../hooks/use-chat-column'
 import { useChatCommands } from '../hooks/use-chat-commands'
 import { useDomSelection } from '../hooks/use-dom-selection'
 import {
@@ -322,6 +323,7 @@ function AgentChat({
     }
   }, [conversationShown, pendingFirst, session.paneId, clearFirst])
   const listRef = useRef<HTMLDivElement>(null)
+  const column = useChatColumn()
   // Text selected in the conversation, for a template's {{selection}} and
   // the composer's Quote button (kept as shown, until quoted or touched
   // again)
@@ -695,14 +697,20 @@ function AgentChat({
             }
           }}
           aria-label={translate('chat.view.conversation')}
-          className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-3 py-3"
+          // A scrollbar that takes room takes it on both sides: the column
+          // stays centered, in line with the composer's under it
+          className={`min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-3 py-3 ${column && '[scrollbar-gutter:stable_both-edges]'}`}
           data-native-menu
         >
           <ChatFileLinkContext.Provider value={openFile}>
             <ChatImageViewer paneId={paneId} notify={notify}>
               <ChatMarkdownContext.Provider value={markdown}>
                 <ChatCommandsContext.Provider value={commands}>
-                  <div ref={contentRef} className="space-y-3">
+                  <div
+                    ref={contentRef}
+                    data-chat-column
+                    className={`space-y-3 ${column}`}
+                  >
                     {(hidden > 0 || t.before) && (
                       <div className="flex justify-center">
                         <Button

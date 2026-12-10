@@ -36,6 +36,7 @@ import {
   useRef,
   useState,
 } from 'react'
+import { CHAT_WIDTHS, type ChatWidth } from '../chat-width'
 import { THEMES, useTheme } from '../contexts/theme-context'
 import {
   onViewerEntryGone,
@@ -906,6 +907,13 @@ function StylePreview({ style }: { style: UiStyle }) {
   )
 }
 
+const CHAT_WIDTH_LABEL: Record<ChatWidth, MessageKey> = {
+  narrow: 'settings.chatWidth.narrow',
+  default: 'settings.chatWidth.default',
+  wide: 'settings.chatWidth.wide',
+  full: 'settings.chatWidth.full',
+}
+
 const MARKDOWN_STYLE_LABEL: Record<MarkdownStyle, MessageKey> = {
   plain: 'settings.markdownStyle.plain',
   editorial: 'settings.markdownStyle.editorial',
@@ -1471,6 +1479,24 @@ export function SettingsModal({
               }))}
               value={settings.markdownStyle}
               onChange={(v) => onUpdateSetting('markdownStyle', v)}
+            />
+          </SettingsRow>
+          <SettingsRow
+            title="settings.chatWidth"
+            keywords="settings.keywords.chatWidth"
+            desc={t('settings.chatWidthDesc')}
+            layout="stack"
+          >
+            <SegmentedControl
+              label={t('settings.chatWidth')}
+              options={CHAT_WIDTHS.map((w) => ({
+                value: w,
+                label: t(CHAT_WIDTH_LABEL[w]),
+                content: t(CHAT_WIDTH_LABEL[w]),
+              }))}
+              value={settings.chatWidth}
+              onChange={(v) => onUpdateSetting('chatWidth', v)}
+              className="self-start"
             />
           </SettingsRow>
           <SettingsRow

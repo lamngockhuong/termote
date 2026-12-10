@@ -1,5 +1,6 @@
 import { ArrowDown } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useChatColumn } from '../hooks/use-chat-column'
 import { useOpenAsks } from '../hooks/use-jobs'
 import { useT } from '../i18n/i18n-context'
 import { OverviewAsks } from './overview-asks'
@@ -41,6 +42,7 @@ export function ChatAsks({
   dialogOpen = false,
 }: Props) {
   const { t } = useT()
+  const column = useChatColumn()
   const { open, readOnly } = useOpenAsks(hiddenGroupIds)
   const box = useRef<HTMLDivElement>(null)
   const [below, setBelow] = useState(false)
@@ -83,6 +85,7 @@ export function ChatAsks({
           collapsible
           hideable
           now={Date.now() + clockOffset}
+          className={column}
         />
       </div>
       {below && (

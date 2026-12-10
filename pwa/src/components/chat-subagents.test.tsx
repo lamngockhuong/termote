@@ -82,6 +82,8 @@ describe('ChatSubagents', () => {
     render(<ChatSubagents paneId="p1" clockOffset={5000} />)
     const toggle = screen.getByRole('button', { name: '2 subagents running' })
     expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    // In the chat's column, under the conversation's
+    expect(toggle.parentElement).toHaveClass('mx-auto', 'max-w-[960px]')
     const items = screen.getAllByRole('listitem')
     expect(items).toHaveLength(2)
     expect(items[0]).toHaveTextContent(

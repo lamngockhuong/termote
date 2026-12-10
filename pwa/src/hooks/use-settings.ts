@@ -1,4 +1,9 @@
 import { useCallback, useSyncExternalStore } from 'react'
+import {
+  type ChatWidth,
+  DEFAULT_CHAT_WIDTH,
+  resolveChatWidth,
+} from '../chat-width'
 import { type LanguageSetting, resolveLanguage } from '../i18n'
 import type { MessageKey } from '../i18n/messages/en'
 import {
@@ -258,6 +263,8 @@ export interface Settings {
   uiAccent: UiAccent // accent color on every style; 'auto' keeps the style's own
   // Chat replies and Files previews: how rendered Markdown reads (markdown-style.ts)
   markdownStyle: MarkdownStyle
+  // Chat: the column's max-width on a wide screen (chat-width.ts)
+  chatWidth: ChatWidth
   // herdr: size the pane to this device while it shows it (Caps.driveSize)
   driveTerminalSize: boolean
   // herdr, desktop: a split tab's panes side by side, as the desktop has them
@@ -322,6 +329,7 @@ export const DEFAULTS: Settings = {
   uiStyle: DEFAULT_UI_STYLE,
   uiAccent: DEFAULT_UI_ACCENT,
   markdownStyle: DEFAULT_MARKDOWN_STYLE,
+  chatWidth: DEFAULT_CHAT_WIDTH,
   driveTerminalSize: false,
   herdrLayoutView: true,
   sidebarFilter: DEFAULT_SIDEBAR_FILTER,
@@ -415,6 +423,7 @@ export const SETTING_RESOLVERS: {
   uiStyle: resolveUiStyle,
   uiAccent: resolveUiAccent,
   markdownStyle: resolveMarkdownStyle,
+  chatWidth: resolveChatWidth,
   driveTerminalSize: (v) => resolveBoolean('driveTerminalSize', v),
   herdrLayoutView: (v) => resolveBoolean('herdrLayoutView', v),
   sidebarFilter: resolveSidebarFilter,

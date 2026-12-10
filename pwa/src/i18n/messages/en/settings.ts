@@ -21,6 +21,8 @@ export default {
   'settings.keywords.accent': 'colour, color, highlight',
   'settings.keywords.markdownStyle':
     'markdown, chat, reply, headings, inline code, colors, editorial, tinted, colorful, plain',
+  'settings.keywords.chatWidth':
+    'chat, width, column, wide screen, line length, narrow, wide, full, max-width',
   'settings.keywords.theme': 'dark mode, light mode, night',
   'settings.keywords.language': 'locale, translation, Vietnamese, English',
   'settings.keywords.font': 'typeface, Nerd Font',
@@ -208,6 +210,13 @@ export default {
   'settings.markdownStyle.editorial': 'Editorial',
   'settings.markdownStyle.tinted': 'Tinted',
   'settings.markdownStyle.colorful': 'Colorful',
+  'settings.chatWidth': 'Chat width',
+  'settings.chatWidthDesc':
+    'On a wide screen, how wide the conversation and the message box are, centered. Full uses the whole view.',
+  'settings.chatWidth.narrow': 'Narrow',
+  'settings.chatWidth.default': 'Default',
+  'settings.chatWidth.wide': 'Wide',
+  'settings.chatWidth.full': 'Full',
   // Keyboard
   'settings.ime': 'Text input send behavior',
   'settings.ime.sendOnly': 'Send text only',

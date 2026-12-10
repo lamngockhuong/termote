@@ -1,5 +1,6 @@
 import type { ViewProps } from '../app-views'
 import { agentLabel } from '../chat-agents'
+import { useChatColumn } from '../hooks/use-chat-column'
 import type { StartRecord } from '../hooks/use-start-agent'
 import { useT } from '../i18n/i18n-context'
 import { ChatActivityRow } from './chat-activity-row'
@@ -23,6 +24,7 @@ export function ChatPendingFirst({
   showView: ViewProps['showView']
 }) {
   const { t } = useT()
+  const column = useChatColumn()
   const agent = agentLabel(record.kind)
   // Shown only for a start with its first message
   const text = record.first as string
@@ -31,7 +33,7 @@ export function ChatPendingFirst({
       aria-label={t('chat.view.conversation')}
       className="flex h-full min-h-0 flex-col overflow-y-auto px-3 py-3"
     >
-      <div className="space-y-3">
+      <div data-chat-column className={`space-y-3 ${column}`}>
         <div className="flex items-end justify-end gap-2">
           {record.inTerminal && (
             <CopyButton
