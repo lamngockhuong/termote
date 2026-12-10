@@ -14,6 +14,8 @@ export default {
   'settings.searchOpenGroup': 'Mở {group}',
   'settings.keywords.style': 'kiểu dáng, giao diện',
   'settings.keywords.accent': 'màu chủ đạo, màu sắc',
+  'settings.keywords.markdownStyle':
+    'markdown, chat, câu trả lời, tiêu đề, mã, màu sắc, editorial, tinted, colorful, plain',
   'settings.keywords.theme': 'nền tối, nền sáng, ban đêm',
   'settings.keywords.language': 'tiếng Việt, tiếng Anh, bản dịch',
   'settings.keywords.font': 'font chữ, kiểu chữ',
@@ -192,6 +194,13 @@ export default {
   'settings.accent.orange': 'Cam',
   'settings.accent.pink': 'Hồng',
   'settings.accent.violet': 'Tím',
+  'settings.markdownStyle': 'Markdown',
+  'settings.markdownStyleDesc':
+    'Cách hiển thị câu trả lời của agent trong Chat và bản xem trước Markdown trong Files: tiêu đề, danh sách, trích dẫn và mã trong dòng.',
+  'settings.markdownStyle.plain': 'Đơn giản',
+  'settings.markdownStyle.editorial': 'Điểm nhấn',
+  'settings.markdownStyle.tinted': 'Màu nhẹ',
+  'settings.markdownStyle.colorful': 'Nhiều màu',
 
   'settings.ime': 'Cách gửi chữ từ ô nhập',
   'settings.ime.sendOnly': 'Chỉ gửi chữ',

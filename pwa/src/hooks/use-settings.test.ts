@@ -162,6 +162,20 @@ describe('useSettings', () => {
     )
   })
 
+  it('reads Markdown plain unless a known style was saved', () => {
+    localStorage.setItem(
+      'termote-settings',
+      JSON.stringify({ markdownStyle: 'loud', pollInterval: 10 }),
+    )
+    const { result } = renderHook(() => useSettings())
+    expect(result.current.settings.markdownStyle).toBe('plain')
+    act(() => result.current.updateSetting('markdownStyle', 'tinted'))
+    expect(result.current.settings.markdownStyle).toBe('tinted')
+    expect(
+      JSON.parse(localStorage.getItem('termote-settings')!).markdownStyle,
+    ).toBe('tinted')
+  })
+
   it('restores saved settings from localStorage', () => {
     localStorage.setItem(
       'termote-settings',

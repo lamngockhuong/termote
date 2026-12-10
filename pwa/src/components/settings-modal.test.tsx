@@ -122,6 +122,7 @@ const DEFAULT_SETTINGS: Settings = {
   terminalFont: '',
   uiAccent: 'auto',
   uiStyle: 'neutral',
+  markdownStyle: 'plain',
   driveTerminalSize: false,
   sidebarFilter: 'all',
   sidebarLayout: 'detailed',
@@ -875,6 +876,22 @@ describe('SettingsModal', () => {
     expect(
       screen.getByRole('radio', { name: 'Native', checked: true }),
     ).toBeInTheDocument()
+  })
+
+  it('offers four Markdown styles as pictured cards, writing markdownStyle', () => {
+    const { onUpdateSetting } = renderModal()
+    const group = screen.getByRole('radiogroup', { name: 'Markdown' })
+    expect(
+      within(group)
+        .getAllByRole('radio')
+        .map((r) => r.getAttribute('aria-label')),
+    ).toEqual(['Plain', 'Editorial', 'Tinted', 'Colorful'])
+    expect(
+      within(group).getByRole('radio', { name: 'Plain', checked: true }),
+    ).toBeInTheDocument()
+    expect(group.querySelectorAll('[data-markdown-preview]').length).toBe(4)
+    fireEvent.click(within(group).getByRole('radio', { name: 'Tinted' }))
+    expect(onUpdateSetting).toHaveBeenCalledWith('markdownStyle', 'tinted')
   })
 
   it('offers follow style and seven accent colors, writing uiAccent', () => {

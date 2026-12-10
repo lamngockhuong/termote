@@ -19,6 +19,8 @@ export default {
   // shown, only searched (in English too when the app is not)
   'settings.keywords.style': 'look, theme',
   'settings.keywords.accent': 'colour, color, highlight',
+  'settings.keywords.markdownStyle':
+    'markdown, chat, reply, headings, inline code, colors, editorial, tinted, colorful, plain',
   'settings.keywords.theme': 'dark mode, light mode, night',
   'settings.keywords.language': 'locale, translation, Vietnamese, English',
   'settings.keywords.font': 'typeface, Nerd Font',
@@ -199,6 +201,13 @@ export default {
   'settings.accent.orange': 'Orange',
   'settings.accent.pink': 'Pink',
   'settings.accent.violet': 'Violet',
+  'settings.markdownStyle': 'Markdown',
+  'settings.markdownStyleDesc':
+    "How an agent's replies in Chat and Markdown previews in Files look: headings, lists, quotes and inline code.",
+  'settings.markdownStyle.plain': 'Plain',
+  'settings.markdownStyle.editorial': 'Editorial',
+  'settings.markdownStyle.tinted': 'Tinted',
+  'settings.markdownStyle.colorful': 'Colorful',
   // Keyboard
   'settings.ime': 'Text input send behavior',
   'settings.ime.sendOnly': 'Send text only',

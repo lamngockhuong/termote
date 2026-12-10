@@ -166,6 +166,13 @@ describe('ChatMessage', () => {
     expect(box?.className).toContain('[&_blockquote]:pl-3')
   })
 
+  it("marks an agent's Markdown for the chosen Markdown style", () => {
+    const { container } = render(
+      <ChatMessage entry={assistant('# Title\n\nSome `code`')} />,
+    )
+    expect(container.querySelector('h1')?.closest('.md-styled')).not.toBeNull()
+  })
+
   it('shows raw HTML as text, never as elements', () => {
     const { container } = render(
       <ChatMessage

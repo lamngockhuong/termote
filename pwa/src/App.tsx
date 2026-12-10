@@ -159,6 +159,7 @@ import { useT } from './i18n/i18n-context'
 import type { MessageKey } from './i18n/messages/en'
 import { Trans } from './i18n/trans'
 import type { Translate } from './i18n/translate'
+import { applyMarkdownStyle } from './markdown-style'
 import type { Session, SessionPane } from './types/session'
 import { applyUiAccent, applyUiStyle, syncThemeColor } from './ui-style'
 import { canResumeHere, resumeHereAgent } from './utils/agent-start'
@@ -1369,6 +1370,10 @@ export default function App({
   const { resolvedTheme, setTheme } = useTheme()
   // Before paint and before the terminal's effects read the tokens.
   useLayoutEffect(() => applyUiStyle(settings.uiStyle), [settings.uiStyle])
+  useLayoutEffect(
+    () => applyMarkdownStyle(settings.markdownStyle),
+    [settings.markdownStyle],
+  )
   useLayoutEffect(() => applyUiAccent(settings.uiAccent), [settings.uiAccent])
   // biome-ignore lint/correctness/useExhaustiveDependencies: the tokens it reads change with both
   useEffect(() => syncThemeColor(), [settings.uiStyle, resolvedTheme])
