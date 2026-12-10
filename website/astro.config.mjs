@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { defineConfig } from "astro/config";
 import sitemap from "@astrojs/sitemap";
 import starlight from "@astrojs/starlight";
@@ -45,9 +45,29 @@ function lastCommitDate(pathname) {
   return date || undefined;
 }
 
+// Starlight's Steps, Tabs and FileTree parse their HTML with satteri, whose
+// loader requires its native binding by package name. Bundled into a
+// prerender chunk, that require ran from dist/ and found whichever binding
+// was reachable from there (pnpm's hoisted one, through the bin shims'
+// NODE_PATH): with two satteri releases installed (Starlight's, and
+// @astrojs/markdown-satteri's), another release's on some installs, which
+// reads its trees wrong (RangeError: Invalid typed array length). Left
+// external (by file URL, which a prerender chunk imports on every OS),
+// satteri loads from its own folder, next to its own binding.
+const satteriExternal = {
+  name: "termote:satteri-external",
+  apply: "build",
+  enforce: "pre",
+  async resolveId(id, importer, options) {
+    if (id !== "satteri") return null;
+    const resolved = await this.resolve(id, importer, { ...options, skipSelf: true });
+    return resolved && { id: pathToFileURL(resolved.id).href, external: true };
+  },
+};
+
 export default defineConfig({
   site: SITE,
-  vite: { define: { __TERMOTE_DESKTOP__: JSON.stringify(DESKTOP) } },
+  vite: { define: { __TERMOTE_DESKTOP__: JSON.stringify(DESKTOP) }, plugins: [satteriExternal] },
   integrations: [
     // Starlight adds no sitemap of its own when one is here; the i18n block
     // keeps its hreflang alternates (en, vi)

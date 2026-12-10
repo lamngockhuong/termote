@@ -393,6 +393,12 @@ func TestRemoveUnopenedWorktree(t *testing.T) {
 // its content. On Windows such a file is no change unless the repository's
 // own config says otherwise; any other change still is.
 func TestWorktreeDirtyWindowsLineEndings(t *testing.T) {
+	// The user's own core.autocrlf (~/.gitconfig) is followed, so git here
+	// must read none.
+	home := t.TempDir()
+	for _, k := range []string{"HOME", "USERPROFILE", "XDG_CONFIG_HOME"} {
+		t.Setenv(k, home)
+	}
 	r := newFinishRepo(t)
 	ctx := context.Background()
 	wt := filepath.Join(r.home, "wt", "crlf")
