@@ -7,16 +7,22 @@ import {
   within,
 } from '@testing-library/react'
 import { createRoot } from 'react-dom/client'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ThemeProvider } from '../contexts/theme-context'
+import { FIND_CURRENT, FIND_HIGHLIGHT } from '../hooks/use-find-highlights'
 import type { FileBlame } from '../hooks/use-mux-api'
 import type { LineMark } from '../utils/file-position'
+import { compileTextFind, findRanges } from '../utils/text-find'
 import {
   CodeBlock,
+  lineAt,
+  lineStarts,
   MAX_LINES,
+  shownCodeText,
   splitLines,
   WINDOW_FROM_LINES,
 } from './code-block'
+import type { TextFind } from './preview-find'
 
 const mockHighlight = vi.fn()
 vi.mock('../utils/highlight', () => ({
@@ -513,5 +519,152 @@ describe('CodeBlock blame', () => {
     // The column's 11.5rem and the 2rem margin, which the calc() folds
     expect(inner.style.minWidth).toContain('13.5rem')
     expect(cellOf(1)).toHaveTextContent('Alice')
+  })
+})
+
+describe('shownCodeText, lineStarts, lineAt', () => {
+  it('is the text of the lines shown', () => {
+    expect(shownCodeText('a\nb\n')).toBe('a\nb\n')
+    const big = 'x\n'.repeat(MAX_LINES + 2)
+    const shown = shownCodeText(big)
+    expect(shown).toBe(splitLines(big).slice(0, MAX_LINES).join('\n'))
+  })
+
+  it('maps an offset to its line, empty lines and the last one too', () => {
+    const lines = ['ab', '', 'c']
+    const starts = lineStarts(lines)
+    expect([...starts]).toEqual([0, 3, 4])
+    expect(lineAt(starts, 0)).toBe(0)
+    expect(lineAt(starts, 2)).toBe(0)
+    expect(lineAt(starts, 3)).toBe(1)
+    expect(lineAt(starts, 4)).toBe(2)
+    expect(lineAt(starts, 9)).toBe(2)
+  })
+})
+
+describe('CodeBlock find', () => {
+  class FakeHighlight extends Set<Range> {}
+  let registry: Map<string, FakeHighlight>
+  const painted = (name = FIND_HIGHLIGHT) =>
+    [...(registry.get(name) ?? [])].map((r) => r.toString())
+  beforeEach(() => {
+    registry = new Map()
+    vi.stubGlobal('Highlight', FakeHighlight)
+    vi.stubGlobal('CSS', { highlights: registry })
+    Element.prototype.scrollIntoView = vi.fn()
+    mockHighlight.mockResolvedValue(null)
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  const found = (text: string, query: string, current = 0, moved = 1) => {
+    const re = compileTextFind({ query, matchCase: false, regex: false })
+    return {
+      ranges: findRanges(shownCodeText(text), re as RegExp),
+      current,
+      moved,
+    } satisfies TextFind
+  }
+  const view = (text: string, find?: TextFind, numbered = false) => (
+    <ThemeProvider>
+      <CodeBlock
+        text={text}
+        path="a.ts"
+        wrap={false}
+        find={find}
+        onLineComment={numbered ? vi.fn() : undefined}
+      />
+    </ThemeProvider>
+  )
+
+  it('paints the matches in the code only, never the line numbers', () => {
+    const text = 'a 1\nb 1\n'
+    render(view(text, found(text, '1'), true))
+    expect(painted()).toEqual(['1', '1'])
+    const now = registry.get(FIND_CURRENT)?.values().next().value as Range
+    expect(now.startContainer.parentElement?.tagName).toBe('CODE')
+    expect(
+      now.startContainer.parentElement?.closest('[data-line]'),
+    ).toHaveAttribute('data-line', '1')
+  })
+
+  it('makes one range of a match across two tokens', async () => {
+    mockHighlight.mockResolvedValue([
+      [
+        ['con', '#f00'],
+        ['st x', '#0f0'],
+      ],
+    ])
+    const text = 'const x'
+    render(view(text, found(text, 'nst')))
+    await waitFor(() =>
+      expect(
+        screen.getByTestId('code-block').querySelectorAll('span[style]').length,
+      ).toBeGreaterThan(0),
+    )
+    expect(painted()).toEqual(['nst'])
+  })
+
+  it('in a long file, brings the line of the current match into the page and scrolls to it', () => {
+    const text = Array.from({ length: 5000 }, (_, i) =>
+      i === 4499 ? 'the needle' : `line ${i + 1}`,
+    ).join('\n')
+    // jsdom lays nothing out, so the scroll moves nothing (and the window
+    // then goes back to the top): what counts is the row scrolled to, there
+    // and painted at that moment, and not marked as a picked line
+    const asked: [string | null, string[], boolean][] = []
+    Element.prototype.scrollIntoView = vi.fn(function (this: Element) {
+      const row = this.closest('[data-line]')
+      asked.push([
+        row?.getAttribute('data-line') ?? null,
+        painted(FIND_CURRENT),
+        !!row?.classList.contains('bg-accent/15'),
+      ])
+    })
+    const v = render(view(text))
+    const frame = screen.getByTestId('code-block')
+    expect(frame.querySelector('[data-line="4500"]')).toBeNull()
+    v.rerender(view(text, found(text, 'needle')))
+    expect(asked).toEqual([['4500', ['needle'], false]])
+    // The same move again scrolls nothing; the next one does
+    v.rerender(view(text, found(text, 'needle')))
+    expect(asked).toHaveLength(1)
+    v.rerender(view(text, found(text, 'needle', 0, 2)))
+    expect(asked).toHaveLength(2)
+  })
+
+  it('paints the matches of the lines the window brings in as it slides', async () => {
+    const text = Array.from({ length: 5000 }, (_, i) => `line ${i + 1}`).join(
+      '\n',
+    )
+    // The current match far away is never scrolled to here: moved is 0
+    render(view(text, { ...found(text, 'line 3000'), moved: 0 }))
+    expect(painted()).toEqual([])
+    const frame = screen.getByTestId('code-block')
+    Object.defineProperty(frame, 'clientHeight', { value: 400 })
+    frame.scrollTop = 19.2 * 3000
+    fireEvent.scroll(frame)
+    await waitFor(() => expect(painted()).toEqual(['line 3000']))
+  })
+
+  it('paints a match running to the next line on each line, and nothing once find closes', () => {
+    const text = 'ab\ncd'
+    const re = compileTextFind({ query: 'b\nc', matchCase: false, regex: true })
+    const find = {
+      ranges: findRanges(text, re as RegExp),
+      current: 0,
+      moved: 1,
+    }
+    const v = render(view(text, find))
+    expect(painted()).toEqual(['b', 'c'])
+    v.rerender(view(text))
+    expect(registry.has(FIND_HIGHLIGHT)).toBe(false)
+  })
+
+  it('finds nothing on an empty line', () => {
+    const text = 'a\n\nb'
+    render(
+      view(text, { ranges: Int32Array.from([2, 3]), current: 0, moved: 1 }),
+    )
+    expect(painted()).toEqual([])
   })
 })

@@ -8,6 +8,7 @@ import {
   type PreviewFindHandle,
   REINDEX_DEBOUNCE,
   scrollToRange,
+  TextPreviewFind,
 } from './preview-find'
 
 class FakeHighlight extends Set<Range> {}
@@ -160,6 +161,39 @@ describe('PreviewFind', () => {
     )
     type('beta')
     expect(status()).toBe('No matches')
+  })
+})
+
+describe('TextPreviewFind', () => {
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => vi.useRealTimers())
+
+  it('gives the view the matches and the current one, and nothing once closed', () => {
+    const onFind = vi.fn()
+    const onClose = vi.fn()
+    const view = render(
+      <TextPreviewFind
+        text={'a beta\nbeta'}
+        onFind={onFind}
+        onClose={onClose}
+      />,
+    )
+    expect(box()).toHaveFocus()
+    type('beta')
+    expect(onFind).toHaveBeenLastCalledWith({
+      ranges: Int32Array.from([2, 6, 7, 11]),
+      current: 0,
+      moved: expect.any(Number),
+    })
+    const { moved } = onFind.mock.lastCall?.[0] ?? {}
+    fireEvent.keyDown(box(), { key: 'Enter' })
+    expect(onFind).toHaveBeenLastCalledWith(
+      expect.objectContaining({ current: 1, moved: moved + 1 }),
+    )
+    fireEvent.keyDown(box(), { key: 'Escape' })
+    expect(onClose).toHaveBeenCalled()
+    view.unmount()
+    expect(onFind).toHaveBeenLastCalledWith(undefined)
   })
 })
 

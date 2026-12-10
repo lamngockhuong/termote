@@ -8,17 +8,21 @@ import {
   useState,
 } from 'react'
 import { useTheme } from '../contexts/theme-context'
+import { paintedWindow, useFindHighlights } from '../hooks/use-find-highlights'
 import { useLinePick } from '../hooks/use-line-pick'
 import { BLOCK_LINES, useLineWindow } from '../hooks/use-line-window'
 import type { FileBlame } from '../hooks/use-mux-api'
 import { formatNumber } from '../i18n/format'
 import { useT } from '../i18n/i18n-context'
+import { type DomTextIndex, indexText, rangeOf } from '../utils/dom-text-index'
 import type { LineMark } from '../utils/file-position'
 import { highlight, type Token } from '../utils/highlight'
 import { inPick, pickSpan, type TextLines } from '../utils/line-range'
 import { lineText } from '../utils/review-message'
+import { rangeFrom } from '../utils/text-find'
 import { BlameCell, BlamePopover, blameWidth, lineOwners } from './blame-gutter'
 import { LineCommentBar, LineGutterButton } from './line-comment-bar'
+import { scrollToRange, type TextFind } from './preview-find'
 
 // The code frame shared by Files and Changes: a gutter of line numbers that
 // stays put while the code scrolls sideways (or wraps), in the terminal font.
@@ -50,6 +54,40 @@ export const WINDOW_FROM_LINES = 2000
 // Lines shown at most: browsers cap an element's height (Firefox near 17.9
 // million px, about 930,000 rows), and 4 MiB of short lines is millions
 export const MAX_LINES = 400_000
+
+// The part of text the view shows (its first MAX_LINES lines): what Find in
+// file searches, in the same offsets as the lines joined
+export function shownCodeText(text: string) {
+  let at = -1
+  for (let n = 0; n < MAX_LINES; n++) {
+    at = text.indexOf('\n', at + 1)
+    if (at < 0) return text
+  }
+  return text.slice(0, at)
+}
+
+// Where each line starts in the lines joined with '\n'
+export function lineStarts(lines: string[]): Int32Array {
+  const out = new Int32Array(lines.length)
+  let at = 0
+  for (let i = 0; i < lines.length; i++) {
+    out[i] = at
+    at += lines[i].length + 1
+  }
+  return out
+}
+
+// The line (0-based) an offset of the lines joined is on
+export function lineAt(starts: Int32Array, offset: number) {
+  let lo = 0
+  let hi = starts.length - 1
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1
+    if (starts[mid] <= offset) lo = mid
+    else hi = mid - 1
+  }
+  return lo
+}
 
 // fontStyle bits from Shiki
 const ITALIC = 1
@@ -85,6 +123,10 @@ interface Props {
   // Who last changed each line: a column before the line numbers, left out
   // (with a note) when git blamed another number of lines than are shown
   blame?: BlameView
+  // Find in file's matches, in the lines shown joined with '\n'
+  // (shownCodeText): painted on the lines in the page, the current one
+  // brought into it each time moved changes. Never the line numbers.
+  find?: TextFind
 }
 
 export interface BlameView {
@@ -108,6 +150,7 @@ export function CodeBlock({
   onLineComment,
   commentedLines,
   blame,
+  find,
 }: Props) {
   const { resolvedTheme } = useTheme()
   const { t, locale } = useT()
@@ -164,6 +207,70 @@ export function CodeBlock({
     pending.current = undefined
     row?.scrollIntoView?.({ block: 'center' })
     win?.sync()
+  })
+
+  // Find in file: the line of the current match brought into the page
+  // each time it moves, then scrolled to once its row is there (below)
+  const finding = !!find
+  const starts = useMemo(
+    () => (finding ? lineStarts(lines) : undefined),
+    [finding, lines],
+  )
+  const findWanted = useRef(0)
+  const findDone = useRef(0)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once per move
+  useLayoutEffect(() => {
+    // moved 0: none asked yet
+    if (!find?.moved || !starts || find.current >= find.ranges.length >> 1)
+      return
+    findWanted.current = find.moved
+    win?.reveal(lineAt(starts, find.ranges[2 * find.current]) + 1)
+  }, [find?.moved])
+  const paint = useFindHighlights()
+  // After every render (the window moved, the tokens came): the matches on
+  // the rows in the page, made in each line's code only
+  useLayoutEffect(() => {
+    const box = frame.current
+    const n = find ? find.ranges.length >> 1 : 0
+    if (!find || !starts || !box || !n) {
+      paint([], null)
+      return
+    }
+    const { ranges, current } = find
+    const [from, to] = paintedWindow(n, current)
+    const all: Range[] = []
+    let now: Range | null = null
+    for (const row of box.querySelectorAll<HTMLElement>('[data-line]')) {
+      const i = Number(row.dataset.line) - 1
+      const start = starts[i]
+      const end = start + lines[i].length
+      const code = row.querySelector('code')
+      let idx: DomTextIndex | undefined
+      for (
+        let k = Math.max(rangeFrom(ranges, start), from);
+        k < to && ranges[2 * k] < end;
+        k++
+      ) {
+        if (!code) break
+        idx ??= indexText(code)
+        // Not the line's text (an empty line shows a space): nothing there
+        if (idx.text !== lines[i]) break
+        const r = rangeOf(
+          idx,
+          Math.max(ranges[2 * k], start) - start,
+          Math.min(ranges[2 * k + 1], end) - start,
+        )
+        if (!r) continue
+        all.push(r)
+        if (k === current && !now) now = r
+      }
+    }
+    paint(all, now)
+    if (now && findDone.current !== findWanted.current) {
+      findDone.current = findWanted.current
+      scrollToRange(now)
+      win?.sync()
+    }
   })
 
   useEffect(() => {

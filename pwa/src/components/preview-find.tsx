@@ -161,19 +161,33 @@ export function scrollToRange(range: Range) {
   }
 }
 
-// Gives the focus back to what had it before find opened; else leaves the
-// box (a preview takes no focus of its own)
-function focusBack(opener: Element | null) {
-  if (
-    opener instanceof HTMLElement &&
-    opener.isConnected &&
-    opener !== document.body
-  ) {
-    opener.focus({ preventScroll: true })
-    return
+// What the viewer drives (PreviewFindHandle), the box focused as find
+// opens, and what gives the focus back as it closes: to what had it before,
+// else nothing (a preview takes no focus of its own)
+function useFindControls(core: PreviewFindCore, ref?: Ref<PreviewFindHandle>) {
+  const opener = useRef<Element | null>(null)
+  if (opener.current === null && typeof document !== 'undefined')
+    opener.current = document.activeElement
+  useImperativeHandle(ref, () => ({
+    focus: () => {
+      core.inputRef.current?.focus()
+      core.inputRef.current?.select()
+    },
+    step: core.step,
+  }))
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once, as it opens
+  useEffect(() => {
+    core.inputRef.current?.focus()
+  }, [])
+  return () => {
+    const el = opener.current
+    if (el instanceof HTMLElement && el.isConnected && el !== document.body) {
+      el.focus({ preventScroll: true })
+      return
+    }
+    const active = document.activeElement
+    if (active instanceof HTMLElement) active.blur()
   }
-  const active = document.activeElement
-  if (active instanceof HTMLElement) active.blur()
 }
 
 // Find in the text of a preview's DOM (scope's [data-preview-find-root]):
@@ -193,26 +207,10 @@ export function PreviewFind({
   const [index, setIndex] = useState<DomTextIndex | null>(null)
   const indexRef = useRef<DomTextIndex | null>(null)
   const barRef = useRef<HTMLDivElement>(null)
-  const opener = useRef<Element | null>(null)
-  if (opener.current === null && typeof document !== 'undefined')
-    opener.current = document.activeElement
   const core = usePreviewFind(index?.text ?? '')
   const paint = useFindHighlights()
   const anchor = core.anchor
-
-  useImperativeHandle(ref, () => ({
-    focus: () => {
-      core.inputRef.current?.focus()
-      core.inputRef.current?.select()
-    },
-    step: core.step,
-  }))
-
-  // The box takes the focus as find opens
-  // biome-ignore lint/correctness/useExhaustiveDependencies: once, as it opens
-  useEffect(() => {
-    core.inputRef.current?.focus()
-  }, [])
+  const focusBack = useFindControls(core, ref)
 
   // The text, read now and again after the page changed; not for changes
   // in the bar itself
@@ -280,8 +278,46 @@ export function PreviewFind({
 
   const close = () => {
     paint([], null)
-    focusBack(opener.current)
+    focusBack()
     onClose()
   }
   return <PreviewFindBar core={core} onClose={close} barRef={barRef} />
+}
+
+// The matches of a find in a text the view paints itself (CodeBlock), and
+// which is current; moved changes each time it should be scrolled to
+export interface TextFind {
+  ranges: Int32Array
+  current: number
+  moved: number
+}
+
+// Find in a text the view draws only in part (the code view of a long
+// file): the matches go to the view (onFind), which shows and paints them
+export function TextPreviewFind({
+  text,
+  onFind,
+  onClose,
+  ref,
+}: {
+  text: string
+  onFind: (find: TextFind | undefined) => void
+  onClose: () => void
+  ref?: Ref<PreviewFindHandle>
+}) {
+  const core = usePreviewFind(text)
+  const focusBack = useFindControls(core, ref)
+  const { ranges } = core.found
+  const { current, moved } = core
+  const report = useRef(onFind)
+  report.current = onFind
+  useEffect(() => {
+    report.current({ ranges, current, moved })
+  }, [ranges, current, moved])
+  useEffect(() => () => report.current(undefined), [])
+  const close = () => {
+    focusBack()
+    onClose()
+  }
+  return <PreviewFindBar core={core} onClose={close} />
 }

@@ -701,6 +701,35 @@ describe('FileViewer: Find in file', () => {
     expect(bar()).toBeNull()
   })
 
+  it('finds in the code view of a file read, and not while it is edited', async () => {
+    mockContent.mockResolvedValue({
+      ...file('src/a.ts', 'const a = 1\nconst b = 2\n'),
+      hash: 'h',
+      editable: true,
+    })
+    show({ path: 'src/a.ts', canEdit: true })
+    const code = await screen.findByTestId('code-block')
+    await act(async () => {})
+    ctrlF(code)
+    expect(bar()).toBeInTheDocument()
+    fireEvent.change(findBox(), { target: { value: 'const' } })
+    expect(
+      await within(bar() as HTMLElement).findByText('1 of 2'),
+    ).toBeInTheDocument()
+    // Without the Highlight API: the current match's line code is boxed
+    await waitFor(() =>
+      expect(code.querySelector('[data-find-current]')).toHaveTextContent(
+        'const a = 1',
+      ),
+    )
+    fireEvent.keyDown(findBox(), { key: 'Escape' })
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    await screen.findByRole('textbox', { name: 'Text of src/a.ts' })
+    expect(screen.queryByRole('button', { name: 'Find in file' })).toBeNull()
+    ctrlF(screen.getByRole('textbox', { name: 'Text of src/a.ts' }))
+    expect(bar()).toBeNull()
+  })
+
   it('closes when the view changes', async () => {
     mockContent.mockResolvedValue(file('docs/a.md', 'Body'))
     show({ path: 'docs/a.md' })

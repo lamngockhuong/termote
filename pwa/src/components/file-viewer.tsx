@@ -106,7 +106,7 @@ import {
   imageRefusal,
   uploadFileImage,
 } from '../utils/upload-image'
-import { CodeBlock } from './code-block'
+import { CodeBlock, shownCodeText } from './code-block'
 import type { EditorAt } from './code-editor'
 import type { DrawingControl, DrawingPreviewProps } from './drawing-preview'
 import {
@@ -122,7 +122,12 @@ import { LazyBoundary, LoadFailed } from './lazy-boundary'
 import { MarkdownEditLayout } from './markdown-edit-layout'
 import type { OutlineControl } from './markdown-outline'
 import { ViewMessage } from './pane-dir-header'
-import { PreviewFind, type PreviewFindHandle } from './preview-find'
+import {
+  PreviewFind,
+  type PreviewFindHandle,
+  type TextFind,
+  TextPreviewFind,
+} from './preview-find'
 import type { TableState } from './table-preview'
 import { Banner } from './ui/banner'
 import { Button, IconButton } from './ui/button'
@@ -978,12 +983,17 @@ export function FileViewer({
   const selectionPane = reveal || mine?.reveal ? undefined : paneId
   const rootRef = useRef<HTMLDivElement>(null)
   useDomSelection(rootRef, selectionPane, path)
-  // Find in file, for a preview whose text is the page's own (a Markdown
-  // file read): its own bar, as the editor, a table and a PDF have theirs.
-  // Closed when the view changes.
+  // Find in file, for a view of the text read (not an edit): a Markdown
+  // preview, whose text is the page's own, or the code view, which shows
+  // the lines near the view only. Its own bar, as the editor, a table and a
+  // PDF have theirs. Closed when the view changes.
   const findKind =
-    !mine && !binaryView && state.kind === 'text' && preview
-      ? 'markdown'
+    !mine && !binaryView && state.kind === 'text'
+      ? preview
+        ? 'markdown'
+        : !previewOn
+          ? 'code'
+          : undefined
       : undefined
   const [finding, setFinding] = useState(false)
   const [findShown, setFindShown] = useState(findKind)
@@ -992,7 +1002,17 @@ export function FileViewer({
     setFinding(false)
   }
   const findRef = useRef<PreviewFindHandle>(null)
+  // The code view's matches, which it paints itself
+  const [codeFind, setCodeFind] = useState<TextFind>()
   const findOn = finding && !!findKind
+  // The text the code view shows, searched while find is open there
+  const codeText = useMemo(
+    () =>
+      findOn && findKind === 'code' && state.kind === 'text'
+        ? shownCodeText(state.text)
+        : '',
+    [findOn, findKind, state],
+  )
   const openFind = () => {
     if (findOn) findRef.current?.focus()
     else setFinding(true)
@@ -1876,7 +1896,15 @@ export function FileViewer({
         />
         {headerExtra}
       </div>
-      {findOn && (
+      {findOn && findKind === 'code' && state.kind === 'text' && (
+        <TextPreviewFind
+          ref={findRef}
+          text={codeText}
+          onFind={setCodeFind}
+          onClose={() => setFinding(false)}
+        />
+      )}
+      {findOn && findKind === 'markdown' && (
         <PreviewFind
           ref={findRef}
           scope={rootRef}
@@ -2130,6 +2158,7 @@ export function FileViewer({
                 ? { data: blame.blame, compact, notify }
                 : undefined
             }
+            find={findOn ? codeFind : undefined}
           />
         </>
       )}
