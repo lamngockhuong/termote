@@ -408,6 +408,14 @@ export default {
   'chat.form.add': 'Thêm',
   'chat.form.note': 'Ghi chú (không bắt buộc)',
   'chat.form.noteFor': 'Ghi chú cho {field}',
+  'chat.form.addNote': 'Thêm ghi chú',
+  'chat.form.submitTab': 'Gửi',
+  'chat.form.review': 'Xem lại câu trả lời',
+  'chat.form.notAnswered': 'Chưa trả lời',
+  'chat.form.noteShown': 'Ghi chú: {note}',
+  'chat.form.toFix_one': 'Còn {count} câu cần trả lời hoặc sửa trước khi gửi.',
+  'chat.form.toFix_other':
+    'Còn {count} câu cần trả lời hoặc sửa trước khi gửi.',
   'chat.form.problems_one': 'Còn {count} trường cần sửa trước khi gửi.',
   'chat.form.problems_other': 'Còn {count} trường cần sửa trước khi gửi.',
 

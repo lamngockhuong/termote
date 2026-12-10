@@ -286,10 +286,23 @@ describe('PromptCard', () => {
         },
       ],
     })
-    fireEvent.click(screen.getByRole('radio', { name: 'Blue' }))
+    // One tab a question, the headers joined only read out
+    expect(screen.getByRole('tab', { name: 'Color' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+    expect(screen.getByText('Color', { selector: 'p' })).toHaveClass('sr-only')
+    fireEvent.click(screen.getByRole('button', { name: 'Add a note' }))
     fireEvent.change(screen.getByLabelText('Note for Color'), {
       target: { value: 'calm' },
     })
+    // Picked: on to the tab that sends
+    fireEvent.click(screen.getByRole('radio', { name: 'Blue' }))
+    expect(screen.getByRole('tab', { name: 'Submit' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+    expect(screen.getByText('Note: calm')).toBeVisible()
     await click('Send')
     expect(mockAnswer).toHaveBeenCalledWith('%3', 'h2', {
       answer: { q0: 'Blue' },

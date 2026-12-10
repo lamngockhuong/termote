@@ -101,6 +101,8 @@ export function PromptCard({
   const answerable =
     !readOnly && prompt.kind !== 'unsupported' && !!prompt.promptId
   const multi = prompt.kind === 'multiselect'
+  // Claude Code's questions held for its hook, answered one tab at a time
+  const tabbed = answerable && !!prompt.hook && !!prompt.fields
   // The body was read whole: it fits, was opened or scrolled to its end
   const [bodySeen, setBodySeen] = useState(true)
   // A command is not approved unread: until then only refusing is offered
@@ -330,7 +332,12 @@ export function PromptCard({
               ))}
             </ol>
           )}
-          <p id={titleId} className="font-medium text-fg">
+          <p
+            id={titleId}
+            // A hook's questions name themselves in their tabs: the headers
+            // joined are only read out
+            className={tabbed ? 'sr-only' : 'font-medium text-fg'}
+          >
             {visibleUnsafe(title) ||
               t('chat.prompt.asking', { agent: agentLabel(agentName) })}
           </p>
@@ -379,6 +386,7 @@ export function PromptCard({
               key={prompt.promptId}
               fields={prompt.fields}
               busy={busy}
+              tabs={prompt.hook}
               onSend={(a, notes) =>
                 answer(
                   Object.keys(notes).length > 0

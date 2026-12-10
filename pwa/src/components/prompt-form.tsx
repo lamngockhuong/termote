@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import {
   type FormValue,
   MAX_FREE_TEXT_BYTES,
@@ -12,6 +12,9 @@ import { Button } from './ui/button'
 // opened) answered all at once. The server checks every value again and
 // OpenCode checks the rest (formats, lengths), so the checks here are for
 // the user: what is missing or out of range shows before anything is sent.
+// Claude Code's questions held for its hook come as tabs instead, one
+// question at a time and a last tab to send them, as its terminal dialog
+// asks them; what is sent is the same.
 
 const encoder = new TextEncoder()
 
@@ -112,6 +115,9 @@ const WHICH = { range: 'Range', items: 'Items', chars: 'Chars' } as const
 interface Props {
   fields: PromptField[]
   busy: boolean
+  // One question at a time behind a row of tabs, a last one to send them
+  // (Claude Code's questions held for its hook)
+  tabs?: boolean
   // notes: the notes of the fields that take one (non-empty only)
   onSend: (
     answer: Record<string, FormValue>,
@@ -119,13 +125,17 @@ interface Props {
   ) => void
 }
 
-export function PromptForm({ fields, busy, onSend }: Props) {
+export function PromptForm({ fields, busy, tabs, onSend }: Props) {
   const { t } = useT()
   const id = useId()
   const [draft, setDraft] = useState(() => initialDraft(fields))
   // Problems show once a send was tried, not while the form is filled in
   const [tried, setTried] = useState(false)
   const [notes, setNotes] = useState<Record<string, string>>({})
+  // The tab shown: a question's position, or the send tab after the last
+  const [step, setStep] = useState(0)
+  // Focus to move once the tab asked for is shown
+  const focusAfter = useRef<string | null>(null)
   const set = (key: string, v: Draft[string]) =>
     setDraft((d) => ({ ...d, [key]: v }))
 
@@ -143,6 +153,28 @@ export function PromptForm({ fields, busy, onSend }: Props) {
     )
       problems.set(f.key, { key: 'length' })
   }
+  const last = visible.length
+  const current = Math.min(step, last)
+  const tabId = (i: number) => `${id}-tab-${i}`
+
+  // To tab i (kept in range); focus its tab when asked, as the panel left
+  // may have held the focus
+  const go = (i: number, focus: boolean) => {
+    const to = Math.max(0, Math.min(i, last))
+    focusAfter.current = focus ? tabId(to) : null
+    setStep(to)
+  }
+  // Once another tab is shown, not at each key typed in a field
+  const shownTab = useRef(current)
+  useEffect(() => {
+    if (shownTab.current === current) return
+    shownTab.current = current
+    const tab = document.getElementById(tabId(current)) as HTMLElement
+    // On a phone the row scrolls sideways: keep the tab shown in view
+    tab.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+    if (focusAfter.current === tab.id) tab.focus()
+    focusAfter.current = null
+  })
 
   const say = (p: Problem) => {
     switch (p.key) {
@@ -163,86 +195,303 @@ export function PromptForm({ fields, busy, onSend }: Props) {
     }
   }
 
+  const titleOf = (f: PromptField) => visibleUnsafe(f.title || f.key)
+  // An answer as the summary words it: the options' labels, or the text
+  const answerOf = (f: PromptField, v: FormValue) =>
+    (Array.isArray(v) ? v : [String(v)])
+      .map((x) =>
+        visibleUnsafe(f.options?.find((o) => o.value === x)?.label || x),
+      )
+      .join(', ')
+
+  const send = () => {
+    setTried(true)
+    const first = visible.findIndex((f) => problems.has(f.key))
+    if (first >= 0) {
+      // The send tab lists what is missing; a form goes to the first field
+      // to fix: a group's first input, or the input
+      if (tabs) return
+      const el = document.getElementById(`${id}-${first}`) as HTMLElement
+      const input =
+        el.tagName === 'INPUT'
+          ? el
+          : (el.querySelector('input') as HTMLInputElement)
+      input.focus()
+      return
+    }
+    const answer: Record<string, FormValue> = {}
+    const said: Record<string, string> = {}
+    for (const f of visible) {
+      const v = values[f.key]
+      if (v !== undefined) answer[f.key] = v
+      const note = notes[f.key]?.trim()
+      if (f.notes && note) said[f.key] = notes[f.key]
+    }
+    onSend(answer, said)
+  }
+
+  const fieldBox = (f: PromptField, i: number) => {
+    // By position: a key may hold a space, which would split an id list
+    const fid = `${id}-${i}`
+    const problem = tried ? problems.get(f.key) : undefined
+    const problemId = `${fid}-problem`
+    return (
+      <FieldBox
+        key={f.key}
+        field={f}
+        id={fid}
+        held={draft[f.key]}
+        busy={busy}
+        invalid={!!problem}
+        describedBy={problem ? problemId : undefined}
+        onChange={(v) => set(f.key, v)}
+        // A tab's single choice picked moves on, as the terminal does
+        onPicked={tabs ? () => go(i + 1, true) : undefined}
+      >
+        {problem && (
+          <p id={problemId} className="text-[12px] text-danger">
+            {say(problem)}
+          </p>
+        )}
+        {f.notes && (
+          <NoteField
+            label={t('chat.form.noteFor', { field: titleOf(f) })}
+            note={notes[f.key] ?? ''}
+            busy={busy}
+            onChange={(v) => setNotes((n) => ({ ...n, [f.key]: v }))}
+          />
+        )}
+      </FieldBox>
+    )
+  }
+
+  // Read out when a send finds fields to fix; focus goes to the first.
+  // Kept in the tree while empty (sr-only, not hidden), so the first
+  // summary is read out too
+  const problemsLine = (
+    <p aria-live="polite" className="text-[12px] text-danger empty:sr-only">
+      {tried && problems.size > 0
+        ? t(tabs ? 'chat.form.toFix' : 'chat.form.problems', {
+            count: problems.size,
+          })
+        : ''}
+    </p>
+  )
+
+  if (!tabs) {
+    return (
+      <form
+        noValidate
+        className="space-y-3"
+        onSubmit={(e) => {
+          e.preventDefault()
+          send()
+        }}
+      >
+        {visible.map(fieldBox)}
+        {problemsLine}
+        <Button type="submit" variant="primary" disabled={busy}>
+          {t('chat.prompt.send')}
+        </Button>
+      </form>
+    )
+  }
+
+  const tab = (i: number, label: React.ReactNode, done: boolean) => (
+    <button
+      key={i}
+      id={tabId(i)}
+      type="button"
+      role="tab"
+      aria-selected={i === current}
+      aria-controls={`${id}-panel-${i}`}
+      // One tab in the Tab order; the arrows move between them
+      tabIndex={i === current ? 0 : -1}
+      onClick={() => go(i, false)}
+      className={`${TAB} ${
+        i === current
+          ? 'border-accent text-fg'
+          : 'border-border text-fg-muted hover:text-fg'
+      }`}
+    >
+      {done && (
+        <span aria-hidden="true" className="mr-1">
+          ✓
+        </span>
+      )}
+      <span className="truncate">{label}</span>
+      {done && (
+        <>
+          {' '}
+          <span className="sr-only">{t('chat.prompt.answered')}</span>
+        </>
+      )}
+    </button>
+  )
+  const done = (f: PromptField) =>
+    values[f.key] !== undefined && !problems.has(f.key)
+
   return (
     <form
       noValidate
       className="space-y-3"
       onSubmit={(e) => {
         e.preventDefault()
-        setTried(true)
-        const first = visible.findIndex((f) => problems.has(f.key))
-        if (first >= 0) {
-          // To the first field to fix: a group's first input, or the input
-          const el = document.getElementById(`${id}-${first}`) as HTMLElement
-          const input =
-            el.tagName === 'INPUT'
-              ? el
-              : (el.querySelector('input') as HTMLInputElement)
-          input.focus()
+        // Enter in a question's text moves on; on the last tab it sends
+        if (current < last) go(current + 1, true)
+        else send()
+      }}
+      onKeyDown={(e) => {
+        if (
+          (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') ||
+          e.altKey ||
+          e.ctrlKey ||
+          e.metaKey ||
+          e.shiftKey ||
+          typing(e.target as HTMLElement)
+        )
           return
-        }
-        const answer: Record<string, FormValue> = {}
-        const said: Record<string, string> = {}
-        for (const f of visible) {
-          const v = values[f.key]
-          if (v !== undefined) answer[f.key] = v
-          const note = notes[f.key]?.trim()
-          if (f.notes && note) said[f.key] = notes[f.key]
-        }
-        onSend(answer, said)
+        // Not a radio's own arrow, which would pick its neighbour
+        e.preventDefault()
+        go(current + (e.key === 'ArrowRight' ? 1 : -1), true)
       }}
     >
-      {visible.map((f, i) => {
-        // By position: a key may hold a space, which would split an id list
-        const fid = `${id}-${i}`
-        const problem = tried ? problems.get(f.key) : undefined
-        const problemId = `${fid}-problem`
-        return (
-          <FieldBox
-            key={f.key}
-            field={f}
-            id={fid}
-            held={draft[f.key]}
-            busy={busy}
-            invalid={!!problem}
-            describedBy={problem ? problemId : undefined}
-            onChange={(v) => set(f.key, v)}
+      <div
+        role="tablist"
+        aria-label={t('chat.prompt.questions')}
+        className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1"
+      >
+        {visible.map((f, i) => tab(i, titleOf(f), done(f)))}
+        {tab(last, t('chat.form.submitTab'), false)}
+      </div>
+      {visible.map((f, i) => (
+        <div
+          key={f.key}
+          id={`${id}-panel-${i}`}
+          role="tabpanel"
+          aria-labelledby={tabId(i)}
+          // Every panel stays in the tree: text typed in one is kept
+          hidden={i !== current}
+          className="space-y-3"
+        >
+          {fieldBox(f, i)}
+          <Button
+            variant="secondary"
+            disabled={busy}
+            onClick={() => go(i + 1, true)}
           >
-            {problem && (
-              <p id={problemId} className="text-[12px] text-danger">
-                {say(problem)}
-              </p>
-            )}
-            {f.notes && (
-              <textarea
-                value={notes[f.key] ?? ''}
-                aria-label={t('chat.form.noteFor', {
-                  field: visibleUnsafe(f.title || f.key),
-                })}
-                placeholder={t('chat.form.note')}
-                rows={1}
-                disabled={busy}
-                onChange={(e) =>
-                  setNotes((n) => ({ ...n, [f.key]: e.target.value }))
-                }
-                className={INPUT}
-              />
-            )}
-          </FieldBox>
-        )
-      })}
-      {/* Read out when a send finds fields to fix; focus goes to the first */}
-      {/* Kept in the tree while empty (sr-only, not hidden), so the first
-          summary is read out too */}
-      <p aria-live="polite" className="text-[12px] text-danger empty:sr-only">
-        {tried && problems.size > 0
-          ? t('chat.form.problems', { count: problems.size })
-          : ''}
-      </p>
-      <Button type="submit" variant="primary" disabled={busy}>
-        {t('chat.prompt.send')}
-      </Button>
+            {t('common.next')}
+          </Button>
+        </div>
+      ))}
+      <div
+        id={`${id}-panel-${last}`}
+        role="tabpanel"
+        aria-labelledby={tabId(last)}
+        hidden={current !== last}
+        className="space-y-3"
+      >
+        <p className="text-sm font-medium text-fg">{t('chat.form.review')}</p>
+        <ul className="space-y-1">
+          {visible.map((f, i) => {
+            const v = values[f.key]
+            const problem = problems.get(f.key)
+            const note = f.notes ? notes[f.key]?.trim() : ''
+            return (
+              <li key={f.key}>
+                {/* To the question, to answer or change it */}
+                <button
+                  type="button"
+                  onClick={() => go(i, true)}
+                  className="w-full rounded-control px-1 py-1.5 text-left text-sm hover:bg-surface"
+                >
+                  <span className="block font-medium text-fg">
+                    {titleOf(f)}
+                  </span>
+                  {v === undefined ? (
+                    <span className="block text-[13px] text-warning">
+                      {t('chat.form.notAnswered')}
+                    </span>
+                  ) : (
+                    <span className="block break-words text-[13px] text-fg-muted">
+                      {answerOf(f, v)}
+                    </span>
+                  )}
+                  {v !== undefined && problem && (
+                    <span className="block text-[12px] text-danger">
+                      {say(problem)}
+                    </span>
+                  )}
+                  {note && (
+                    <span className="block break-words text-[12px] text-fg-muted">
+                      {t('chat.form.noteShown', { note: visibleUnsafe(note) })}
+                    </span>
+                  )}
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+        {problemsLine}
+        <Button type="submit" variant="primary" disabled={busy}>
+          {t('chat.prompt.send')}
+        </Button>
+      </div>
     </form>
+  )
+}
+
+// A tab of the questions' row; tall enough to tap (24px), never wrapped
+const TAB =
+  'inline-flex min-h-6 max-w-[12rem] shrink-0 items-center whitespace-nowrap rounded-full border px-2.5 py-1 text-[12px]'
+
+// Text is typed there: the arrows move its caret, not the tabs
+function typing(el: HTMLElement) {
+  if (el.tagName === 'TEXTAREA') return true
+  if (el.tagName !== 'INPUT') return false
+  return !['radio', 'checkbox', 'button', 'submit'].includes(
+    (el as HTMLInputElement).type,
+  )
+}
+
+// A field's note, behind a button until it is asked for (or holds text)
+function NoteField({
+  label,
+  note,
+  busy,
+  onChange,
+}: {
+  label: string
+  note: string
+  busy: boolean
+  onChange: (note: string) => void
+}) {
+  const { t } = useT()
+  const [open, setOpen] = useState(note !== '')
+  if (!open)
+    return (
+      <Button
+        size="sm"
+        variant="ghost"
+        aria-expanded={false}
+        disabled={busy}
+        onClick={() => setOpen(true)}
+      >
+        {t('chat.form.addNote')}
+      </Button>
+    )
+  return (
+    <textarea
+      value={note}
+      aria-label={label}
+      placeholder={t('chat.form.note')}
+      rows={1}
+      // Opened by its button: typed into at once
+      autoFocus
+      disabled={busy}
+      onChange={(e) => onChange(e.target.value)}
+      className={INPUT}
+    />
   )
 }
 
@@ -254,6 +503,8 @@ interface FieldProps {
   invalid: boolean
   describedBy?: string
   onChange: (v: Draft[string]) => void
+  // One of a single choice's options was picked (not other text)
+  onPicked?: () => void
   children: React.ReactNode
 }
 
@@ -354,7 +605,7 @@ function FieldBox(props: FieldProps) {
 
 // A field's options: one of them (string) or several (multiselect), and the
 // field's own text when it takes other answers (custom).
-function Choices({ field: f, id, held, busy, onChange }: FieldProps) {
+function Choices({ field: f, id, held, busy, onChange, onPicked }: FieldProps) {
   const { t } = useT()
   const multi = f.type === 'multiselect'
   // Only a field with options has them listed
@@ -366,6 +617,9 @@ function Choices({ field: f, id, held, busy, onChange }: FieldProps) {
     multi ? '' : listed(held as string) ? '' : (held as string),
   )
   const [otherOn, setOtherOn] = useState(other !== '')
+  // An arrow moves a radio group's pick (a click comes with it): that is
+  // looking through the options, not picking one
+  const arrow = useRef(false)
   const toggle = (v: string) => {
     if (!multi) {
       setOtherOn(false)
@@ -390,6 +644,17 @@ function Choices({ field: f, id, held, busy, onChange }: FieldProps) {
             checked={picked.includes(o.value) && (multi || !otherOn)}
             disabled={busy}
             onChange={() => toggle(o.value)}
+            onKeyDown={(e) => {
+              arrow.current = e.key.startsWith('Arrow')
+            }}
+            onKeyUp={() => {
+              arrow.current = false
+            }}
+            // A click, also on the option already picked; Space clicks too
+            onClick={() => {
+              if (!multi && !arrow.current) onPicked?.()
+              arrow.current = false
+            }}
             className="mt-1 accent-accent"
           />
           <span className="min-w-0 break-words">
