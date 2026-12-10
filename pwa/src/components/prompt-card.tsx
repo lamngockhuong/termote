@@ -438,9 +438,10 @@ export function PromptCard({
           <p
             id={titleId}
             // A hook's questions name themselves in their tabs: the headers
-            // joined are only read out
+            // joined are only read out. A dialog without a title is named by
+            // who asks, which the header already shows.
             className={
-              tabbed
+              tabbed || (!visibleUnsafe(title) && header)
                 ? 'sr-only'
                 : 'text-[15px] font-medium leading-snug text-fg'
             }
