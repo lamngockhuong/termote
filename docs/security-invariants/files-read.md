@@ -701,11 +701,38 @@ Part of the [security invariants](README.md): Files/Changes, Places, previews, t
   1 024 bytes: a PDF holds `%PDF-`, an `.xlsx`/`.docx` starts `PK\x03\x04`, else 415
   `not_document`; an OLE compound file (a password-protected or IRM Office file) → 415 `encrypted`;
   a Git LFS pointer → 415 `lfs_pointer`. Over 30 MiB → 413 `too_large` with `size` in the body
-  (`documentTooLargeError`). It shares the 4 `files/raw` slots (429 `busy`, "too many files at
+  (`tooLargeError`). It shares the 4 `files/raw` slots (429 `busy`, "too many files at
   once"), taken through `takeRawSlot` like `files/raw`, so a view-only client never holds the last
   one. Sent by `writeDownload` (256 KiB chunks, 2-minute idle deadline each, 30 minutes in
   all) with its headers and a second CSP `sandbox; default-src 'none'` on every answer. One
   `audit: document path="<relative>" size by via` line before the bytes, none for a refusal
+- **Previewing an HTML file** (`GET files/html?root=&path=&reveal=[&scripts=1][&check=1]`,
+  `server/files_html.go`): the bytes of an `.html` or `.htm` (any case) under the pane root, for the
+  PWA to show in a sandboxed frame. Read in `files/document`'s order: `begin` (GET only,
+  `crossSiteRejection`, `nosniff`, 409 for a changed `root`), `side` refused (400), `viewHides` (a
+  view-only client reads only what git lists, never with `reveal=1`, 403 `view_only`), `cleanRelPath`,
+  the name (else 415 `not_html`), the read deny list, `os.Root` `O_NONBLOCK` through `rootFor`, and on
+  the open handle: a sensitive name without `reveal=1` → 403 `sensitive` (a missing one stays 404), not
+  a regular file → 415 `not_html`, over 4 MiB (`maxViewSize`) → 413 `too_large` with `size`
+  (`tooLargeError`), a Git LFS pointer → 415 `lfs_pointer`. It shares the 4 `files/raw` slots through
+  `takeRawSlot` (429 `busy`; a view-only client never holds the last one). `check=1` runs every check
+  without taking a slot (still 429 when none is free, or only the last for a view-only client) and
+  answers `{root, path, size}` with `no-store`, so the PWA can say why a preview fails (a frame never
+  tells the page). The answer is `text/html; charset=utf-8` when the bytes are valid UTF-8, else
+  `text/html` (the page's BOM or `<meta charset>` picks; a file in another encoding without one shows
+  wrong characters, accepted), `no-store`, CORP `same-origin`, `Referrer-Policy: no-referrer`, no
+  `Content-Disposition`, sent by `sendChunks` (`writeDownload`'s deadlines). One `audit: html
+  path="<relative>" size scripts by via` line before the bytes, none for a refusal or `check=1`.
+  `securityHeaders` gives every answer of the route, a refusal included, exactly one policy in place of
+  the app's (Content-Security-Policy in [`access.md`](access.md)): without `scripts=1` (exactly `1`;
+  `true`, `01` or `Scripts=1` are not) `sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src
+  data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'` (no script runs at all), with it
+  `sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; …` with the same rest
+  (`htmlPreviewPolicy`). Either way the page is an opaque origin (no cookie, storage or same-origin read
+  of Termote's, opened on its own too), loads and sends nothing over the network (`default-src 'none'`
+  covers `connect-src`, images other than `data:`, fonts and frames), and is framed by a page of this
+  origin only. Relative resources (`./style.css`, `./app.js`) and a whole folder are not served: a
+  non-goal. `caps.htmlPreview` (the snapshot, with Files) tells the PWA the route exists
 - **Office and PDF previews** (`pwa/src/components/document-preview.tsx` and its viewers): the
   page's CSP is not loosened for them (no `'unsafe-eval'`, no `'wasm-unsafe-eval'`, no `font-src
   data:`); every E2E spec fails on a violation of the page or of any worker

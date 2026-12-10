@@ -106,6 +106,11 @@ func sandboxPolicy(scripts []string) string {
 // app page, the service worker and the highlighter worker each take theirs
 // from their own response), with nosniff, no referrer and no framing; the
 // Mermaid sandbox page gets its own policy and may be framed by this origin.
+// So does the HTML preview route (files/html, on this server or a
+// machine's): the policy its own scripts=1 picks (htmlPreviewPolicy), in
+// place of the app's, whose script-src and frame-ancestors would stop the
+// page's inline scripts and its frame; frame-ancestors 'self' stands for
+// X-Frame-Options there.
 func securityHeaders(files fs.FS, next http.Handler) http.Handler {
 	scripts := inlineScriptHashes(files, "index.html")
 	sandboxes := mermaidSandboxScripts(files)
@@ -114,6 +119,8 @@ func securityHeaders(files fs.FS, next http.Handler) http.Handler {
 		if sandboxScripts, ok := sandboxes[r.URL.Path]; ok {
 			h.Set("Content-Security-Policy", sandboxPolicy(sandboxScripts))
 			h.Set("X-Frame-Options", "SAMEORIGIN")
+		} else if isHTMLPreviewPath(r.URL.Path) {
+			h.Set("Content-Security-Policy", htmlPreviewPolicy(htmlPreviewScripts(r.URL.Query())))
 		} else {
 			h.Set("Content-Security-Policy", contentSecurityPolicy(scripts, r.Host))
 			h.Set("X-Frame-Options", "DENY")

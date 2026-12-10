@@ -118,6 +118,7 @@ Covers Files/Changes, Places, previews, the editor, state kept on the device, do
 - Downloading a file
 - Opening a file in Windows
 - Reading a document to preview
+- Previewing an HTML file
 - Office and PDF previews
 - Excalidraw drawings
 

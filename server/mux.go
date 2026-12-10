@@ -231,6 +231,9 @@ type Caps struct {
 	// (GET /api/mux/settings/proposal); never through the machine bridge.
 	// Set by the snapshot route.
 	SettingsProposals bool `json:"settingsProposals"`
+	// HTMLPreview: an .html file in Files can be previewed in a sandboxed
+	// frame (GET files/html). Set by the snapshot route.
+	HTMLPreview bool `json:"htmlPreview,omitempty"`
 	// WorktreeSetup: a full client reads and, from a browser that may give
 	// a grant, changes each repository's worktree setup
 	// (/api/mux/worktree-setup*). Set by the snapshot route.
@@ -577,6 +580,7 @@ func registerMuxRoutes(mux *http.ServeMux, m Mux, tokens *tokenStore, uploads *u
 			snap.Caps.SettingsProposals = true
 			snap.SettingsProposal = agent.settings.ref()
 		}
+		snap.Caps.HTMLPreview = snap.Caps.Files
 		snap.Caps.WorktreeSetup = agent.setup != nil && agent.wm != nil && snap.Caps.Worktrees && !isViewOnly(r)
 		if snap.Caps.WorktreeSetup && !isBridge(r.Context()) {
 			snap.WorktreeSetupProposal = agent.setupProposals.ref()

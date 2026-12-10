@@ -74,7 +74,8 @@ func (e *rootChangedError) Error() string { return "root changed" }
 // removed for good (GET files/trash, POST files/trash/delete,
 // files/trash/empty), downloads (GET files/download),
 // stages, unstages or discards of a change (POST files/changes/apply) and
-// the bytes of a document to preview (GET files/document).
+// the bytes of a document to preview (GET files/document) and an HTML file
+// to preview in a sandboxed frame (GET files/html).
 type filesAPI struct {
 	m       Mux
 	dirs    PaneDirer // nil when the backend has none
@@ -194,6 +195,7 @@ func registerFilesRoutes(mux *http.ServeMux, m Mux, allowed hostAllowlist, denyD
 	mux.HandleFunc("/api/mux/panes/{id}/files/raw", f.handleRaw)
 	mux.HandleFunc("/api/mux/panes/{id}/files/download", f.handleDownload)
 	mux.HandleFunc("/api/mux/panes/{id}/files/document", f.handleDocument)
+	mux.HandleFunc("/api/mux/panes/{id}/files/html", f.handleHTML)
 	mux.HandleFunc("/api/mux/panes/{id}/files/open-windows", f.handleOpenWindows)
 	mux.HandleFunc("/api/mux/files/places", f.handlePlaces)
 	mux.HandleFunc("/api/mux/panes/{id}/files/mentioned", f.handleMentioned)
@@ -969,7 +971,7 @@ func (f *filesAPI) error(w http.ResponseWriter, op string, err error) {
 	var ee *createExistsError
 	var dc *deleteChangedError
 	var mc *renameChangedError
-	var dt *documentTooLargeError
+	var dt *tooLargeError
 	var ue *unencodableError
 	switch {
 	case errors.As(err, &ue):
@@ -992,8 +994,8 @@ func (f *filesAPI) error(w http.ResponseWriter, op string, err error) {
 	case errors.As(err, &dt):
 		// The size, so the client can say how large the file is.
 		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(errDocumentTooLarge.status)
-		json.NewEncoder(w).Encode(map[string]any{"error": dt.Error(), "code": errDocumentTooLarge.code, "size": dt.size})
+		w.WriteHeader(dt.err.status)
+		json.NewEncoder(w).Encode(map[string]any{"error": dt.Error(), "code": dt.err.code, "size": dt.size})
 	case errors.As(err, &re):
 		jsonErrorCode(w, re.code, re.msg, re.status)
 	case errors.As(err, &ne):
