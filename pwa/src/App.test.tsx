@@ -6373,6 +6373,63 @@ describe('App views, view-only and deep links', () => {
       }
     })
 
+    // Settings → New tabs open on: Chat, for one test
+    const withNewTabChat = () => {
+      const settings = mockUseSettings()
+      mockUseSettings.mockReturnValue({
+        ...settings,
+        settings: { ...settings.settings, newTabView: 'chat' },
+      } as any)
+      return () => mockUseSettings.mockReturnValue(settings)
+    }
+
+    it('a pane split or picked in the same tab stays on the terminal with Chat for new tabs', async () => {
+      const restore = withNewTabChat()
+      try {
+        const { rerender } = render(<App views={PANEL_VIEWS} />)
+        await screen.findByRole('tab', { name: 'Chat' })
+        const base = mockUseLocalSessions()
+        mockUseLocalSessions.mockReturnValue({
+          ...base,
+          activeSession: { ...base.sessions[0], paneId: 'w1:t1:p2' },
+        } as any)
+        rerender(<App views={PANEL_VIEWS} />)
+        expect(screen.queryByTestId('chat-main')).toBeNull()
+        expect(screen.getByTestId('keyboard-toolbar')).toBeInTheDocument()
+      } finally {
+        restore()
+      }
+    })
+
+    it('a new tab where Chat is not offered stays on the terminal once Chat is', async () => {
+      const restore = withNewTabChat()
+      const offered = { current: true }
+      // A new list each render: the offered views are worked out again
+      const views = () => [
+        ...APP_VIEWS,
+        { ...CHAT, available: () => offered.current },
+      ]
+      try {
+        const { rerender } = render(<App views={views()} />)
+        await screen.findByRole('tab', { name: 'Chat' })
+        offered.current = false
+        showTab(1)
+        rerender(<App views={views()} />)
+        expect(screen.queryByTestId('chat-main')).toBeNull()
+        // The program there exits: Chat is offered, the terminal stays
+        offered.current = true
+        rerender(<App views={views()} />)
+        expect(
+          await screen.findByRole('tab', { name: 'Chat' }),
+        ).toBeInTheDocument()
+        expect(screen.queryByTestId('chat-main')).toBeNull()
+        expect(screen.getByTestId('keyboard-toolbar')).toBeInTheDocument()
+      } finally {
+        restore()
+        showTab(0)
+      }
+    })
+
     it('each pane comes back with its side panel maximized or not', async () => {
       const views = [
         ...APP_VIEWS,

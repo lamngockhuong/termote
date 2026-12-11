@@ -4793,7 +4793,7 @@ Settings → Appearance → **Chat width**, below Markdown, sets how wide the Ch
 
 [Section titled “New Tabs Open On”](#new-tabs-open-on)
 
-Settings → Appearance → **New tabs open on** picks the view a tab opens on the first time this device shows it: **Terminal** (the default, so a tab opens as it always did) or **Chat**. It is off by default: pick **Chat** to turn it on. On a plain shell, Chat then offers to start Claude Code, Codex or OpenCode; on a tab where Chat is not offered (a program other than the shell or an agent runs there), the terminal shows. The header switches either way at any time, and a tab you left on a view comes back on that view.
+Settings → Appearance → **New tabs open on** picks the view a tab opens on the first time this device shows it: **Terminal** (the default, so a tab opens as it always did) or **Chat**. It is off by default: pick **Chat** to turn it on. On a plain shell, Chat then offers to start Claude Code, Codex or OpenCode. A tab where Chat is not offered when it opens (a program other than the shell or an agent runs there) opens on the terminal and stays there when that program exits, and a pane split or picked in the tab you are on opens on the terminal too. The header switches either way at any time, and a tab you left on a view comes back on that view.
 
 ## Text Input Send Behavior
 
