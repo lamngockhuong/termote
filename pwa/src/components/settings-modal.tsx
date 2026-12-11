@@ -1524,6 +1524,16 @@ export function SettingsModal({
             />
           </SettingsRow>
           <SettingsRow
+            title="settings.shellChat"
+            desc={t('settings.shellChatDesc')}
+          >
+            <Switch
+              label={t('settings.shellChat')}
+              checked={settings.shellChat}
+              onChange={(v) => onUpdateSetting('shellChat', v)}
+            />
+          </SettingsRow>
+          <SettingsRow
             title="settings.language"
             keywords="settings.keywords.language"
             desc={t('settings.languageDesc')}

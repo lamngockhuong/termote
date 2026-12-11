@@ -68,6 +68,7 @@ const SETTINGS: Settings = {
   markdownStyle: 'plain',
   chatWidth: 'wide',
   newTabView: 'terminal',
+  shellChat: false,
   fitPaneToDevice: false,
   sidebarFilter: 'all',
   sidebarLayout: 'detailed',

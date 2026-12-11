@@ -558,6 +558,23 @@ idle: the start's Ctrl+C clears a wait (`Start-Sleep`, `Read-Host`), but it also
 script or a command such as `Copy-Item -Recurse` halfway, as pressing Ctrl+C there would. Start
 an agent only in a pane you know is at its prompt.
 
+## Running Commands From Chat
+
+This is off by default: turn it on in Settings → Appearance → **Run commands from Chat**. Off, Chat shows exactly
+what it did before. On, in a pane that shows only its shell, the start composer's chip offers **Terminal** after the
+agents. With
+Terminal picked, what you send runs as a command in that shell: Termote types it into the pane's terminal, as you
+would, and shows it in Chat with its output under it, read back from the pane's text (the screen and its
+history, as Select text reads them). Nothing goes to an agent. While a command runs, the box at the bottom types
+into it (an answer to a question it asks) and **Ctrl+C** stops it; once the shell is back at its prompt, the
+composer returns, Terminal still picked, and the chip still starts Claude Code, Codex or OpenCode in the same
+pane. **Clear** forgets the commands shown, **Open terminal** shows the pane as it is.
+
+The output ends at the next prompt of the shell. A command that clears the screen, or prints more than the 1000
+lines read, may lose its start in Chat: open the terminal to see all of it. The commands are kept in this tab of
+the browser only. It needs a full device (not view-only) and a backend that reads a pane's text (tmux, Herdr,
+Zellij; not psmux).
+
 ## Resuming an Old Session
 
 Every pane can list the Claude Code, Codex and OpenCode sessions that ran in its folder: the pane's root

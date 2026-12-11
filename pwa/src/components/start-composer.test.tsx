@@ -352,3 +352,44 @@ describe('StartComposer', () => {
     confirm.mockRestore()
   })
 })
+
+describe('StartComposer with the shell offered', () => {
+  const cmdBox = () =>
+    screen.getByRole('textbox', {
+      name: 'Command to run',
+    }) as HTMLTextAreaElement
+
+  it('offers Terminal after the agents only when it can run commands', () => {
+    show()
+    fireEvent.click(chip())
+    expect(screen.queryByRole('menuitemradio', { name: 'Terminal' })).toBeNull()
+  })
+
+  it('runs the message as a command, starting no agent, and remembers it', () => {
+    const run = vi.fn(() => true)
+    const { unmount } = show({ onRunCommand: run })
+    pick('Terminal')
+    expect(
+      screen.getByText("Your message runs as a command in this pane's shell."),
+    ).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Attach image' })).toBeNull()
+    fireEvent.change(cmdBox(), { target: { value: '  ls -la ' } })
+    fireEvent.click(sendButton())
+    expect(run).toHaveBeenCalledWith('ls -la')
+    expect(onStart).not.toHaveBeenCalled()
+    expect(cmdBox().value).toBe('')
+    unmount()
+    show({ onRunCommand: run, compact: true })
+    expect(cmdBox()).toBeTruthy()
+    expect(screen.queryByText(/runs as a command/)).toBeNull()
+  })
+
+  it('keeps the command and says so when the terminal took nothing', () => {
+    show({ onRunCommand: () => false })
+    pick('Terminal')
+    fireEvent.change(cmdBox(), { target: { value: 'pwd' } })
+    fireEvent.click(sendButton())
+    expect(screen.getByRole('alert').textContent).toMatch(/not connected/)
+    expect(cmdBox().value).toBe('pwd')
+  })
+})

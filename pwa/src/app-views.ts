@@ -20,6 +20,7 @@ import type { Session } from './types/session'
 import { canStartAgent } from './utils/agent-start'
 import { lazyRetry, type Retryable } from './utils/lazy-retry'
 import type { OpenWindowEvent } from './utils/open-window'
+import { shellRuns } from './utils/shell-chat'
 import {
   CHANGES_VIEW_ID,
   CHAT_VIEW_ID,
@@ -46,6 +47,9 @@ export interface ViewContext {
   // The Chat view stays offered a moment after its condition drops, while
   // the snapshot catches up with an agent's start or exit (useChatHold)
   chatHeld?: ChatHold
+  // Settings → Appearance → Run commands from Chat (off by default): a pane
+  // with no agent offers its shell in Chat (shell-chat.tsx)
+  shellChat?: boolean
 }
 
 export interface ViewProps extends ViewContext {
@@ -75,6 +79,10 @@ export interface ViewProps extends ViewContext {
   // file's @path), then shows the terminal; false when it could not (the
   // stream not open). Absent for view-only.
   insertText?: (text: string) => boolean
+  // Types raw input into the pane's terminal, the view staying on screen (a
+  // command run from Chat, shell-chat.tsx); false when the stream is not
+  // open. Absent for view-only.
+  typeInTerminal?: (data: string) => boolean
   // Opens the session history of a pane, at one session when given; absent
   // where the server has none (no pane folders)
   openHistory?: (paneId: string, open?: HistorySession) => void
@@ -198,14 +206,33 @@ export const APP_VIEWS: AppView[] = [
 ]
 
 // The Chat view's own condition, without its hold: an agent whose
-// transcript the server reads (chat-agents.ts), or a pane where one can be
-// started or was started from this page.
+// transcript the server reads (chat-agents.ts), a pane where one can be
+// started or was started from this page, or where commands were run from
+// it (shell-chat.ts), a program still running one of them too.
 export function chatAvailable(ctx: ViewContext): boolean {
   return (
     (!!ctx.mux.caps.agentChat &&
       !!ctx.session.hasAgent &&
       chatAgent(ctx.session.agentName)) ||
-    startOffered(ctx)
+    startOffered(ctx) ||
+    shellChatOffered(ctx)
+  )
+}
+
+// Commands run from this pane's Chat, on a client that types and reads
+export function shellChatOffered({
+  mux,
+  session,
+  readOnly,
+  shellChat,
+}: ViewContext): boolean {
+  return (
+    !!shellChat &&
+    !readOnly &&
+    !!mux.caps.paneText &&
+    !!session.paneId &&
+    !session.hasAgent &&
+    shellRuns(session.paneId).length > 0
   )
 }
 
