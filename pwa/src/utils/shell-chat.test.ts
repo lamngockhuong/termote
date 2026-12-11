@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   addShellRun,
   clearShellRuns,
@@ -64,6 +64,26 @@ describe('commandOutput', () => {
     })
   })
 
+  it('finds nothing for an empty command', () => {
+    expect(commandOutput('$ ls\na', '   ')).toEqual({
+      found: false,
+      output: '',
+      done: false,
+    })
+  })
+
+  it('has no output yet while the echo is the last line', () => {
+    expect(commandOutput('x\n$ ls', 'ls')).toEqual({
+      found: true,
+      output: '',
+      done: false,
+    })
+  })
+
+  it('drops blank lines around the output', () => {
+    expect(commandOutput('$ ls\n\na\n\n$', 'ls').output).toBe('a')
+  })
+
   it('matches the last line of a command of several lines', () => {
     const text = '$ for i in 1 2; do\n> echo $i; done\n1\n2\n$'
     expect(
@@ -104,6 +124,39 @@ describe('shell runs', () => {
     expect(r.output.length).toBe(MAX_OUTPUT_CHARS)
     expect(r.output.startsWith('a')).toBe(false)
     expect(r.done).toBe(true)
+  })
+
+  it('leaves the runs as they are for an unknown run or an unchanged one', () => {
+    const run = addShellRun('p1', 'ls')
+    let calls = 0
+    subscribeShellRuns('p1', () => calls++)
+    updateShellRun('p1', 99, { done: true })
+    updateShellRun('p1', run.id, { output: '' })
+    expect(calls).toBe(0)
+    updateShellRun('p1', run.id, { lost: true })
+    expect(calls).toBe(1)
+  })
+
+  it('starts empty from storage it cannot read', () => {
+    for (const raw of ['{not json', 'null', '42']) {
+      sessionStorage.setItem('termote-shell-chat', raw)
+      resetShellRunsForTest()
+      expect(shellRuns('p1')).toEqual([])
+    }
+  })
+
+  it('keeps the runs for the page when storage refuses them', () => {
+    const set = vi
+      .spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(() => {
+        throw new Error('full')
+      })
+    try {
+      addShellRun('p1', 'ls')
+      expect(shellRuns('p1').map((r) => r.command)).toEqual(['ls'])
+    } finally {
+      set.mockRestore()
+    }
   })
 
   it('survives a reload of the page, and clears', () => {

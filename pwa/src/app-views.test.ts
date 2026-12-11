@@ -6,6 +6,7 @@ import {
   availableViews,
   CHAT_VIEW_ID,
   chatAvailable,
+  shellChatOffered,
   TASKS_VIEW_ID,
   TERMINAL_VIEW_ID,
   type ViewContext,
@@ -13,6 +14,7 @@ import {
   viewPanelId,
 } from './app-views'
 import { tFor } from './i18n/i18n-context'
+import { addShellRun, clearShellRuns } from './utils/shell-chat'
 
 const ctx: ViewContext = {
   mux: { backend: 'tmux', caps: { clientSideSelect: false, copyMode: true } },
@@ -178,6 +180,58 @@ describe('app views', () => {
     expect(ids({ ...busy, chatHeld: 'leaving' })).toContain(CHAT_VIEW_ID)
     // The hold never counts as the condition itself
     expect(chatAvailable({ ...busy, chatHeld: 'starting' })).toBe(false)
+  })
+
+  it('keeps Chat offered for commands run from it, only with the setting on', () => {
+    // A program runs in the pane: neither an agent nor a start is offered
+    const busy: ViewContext = {
+      mux: {
+        backend: 'tmux',
+        caps: { clientSideSelect: false, copyMode: true, paneText: true },
+      },
+      session: {
+        id: '@1',
+        name: 'tab',
+        icon: '',
+        description: '',
+        paneId: '%1',
+        hasAgent: false,
+        panes: [{ id: '%1', label: '', hasAgent: false, command: 'sleep' }],
+      },
+      readOnly: false,
+      shellChat: true,
+    }
+    // No command run from it yet
+    expect(shellChatOffered(busy)).toBe(false)
+    addShellRun('%1', 'sleep 30')
+    try {
+      expect(shellChatOffered(busy)).toBe(true)
+      expect(chatAvailable(busy)).toBe(true)
+      // Off by default, view-only, no pane text, no pane, an agent: none
+      expect(shellChatOffered({ ...busy, shellChat: undefined })).toBe(false)
+      expect(chatAvailable({ ...busy, shellChat: false })).toBe(false)
+      expect(shellChatOffered({ ...busy, readOnly: true })).toBe(false)
+      expect(
+        shellChatOffered({
+          ...busy,
+          mux: { ...busy.mux, caps: { ...busy.mux.caps, paneText: false } },
+        }),
+      ).toBe(false)
+      expect(
+        shellChatOffered({
+          ...busy,
+          session: { ...busy.session, paneId: undefined },
+        }),
+      ).toBe(false)
+      expect(
+        shellChatOffered({
+          ...busy,
+          session: { ...busy.session, hasAgent: true },
+        }),
+      ).toBe(false)
+    } finally {
+      clearShellRuns('%1')
+    }
   })
 
   it('offers Tasks only with caps.tasks and to a full client', () => {
