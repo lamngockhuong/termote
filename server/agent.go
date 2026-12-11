@@ -792,12 +792,12 @@ func readJournal(adapter journalAdapter, f journalReader, size int64, id, sessio
 		}
 		if !sameFile(c) {
 			// The session or file changed since the client's first read.
-			page, err = readTail(adapter, f, size)
+			page, err = readTailMemo(adapter, f, size, session, id)
 			res.Reset = true
 			res.Cursor = encodeCursor(agentCursor{session, page.end, id})
 			break
 		}
-		page, err = readTail(adapter, f, c.Offset)
+		page, err = readTailMemo(adapter, f, c.Offset, session, id)
 	default:
 		c, ok := decodeCursor(cursor)
 		if cursor != "" && ok && sameFile(c) && size-c.Offset <= agentForwardMax && atLineStart(f, c.Offset) {
@@ -806,7 +806,7 @@ func readJournal(adapter journalAdapter, f journalReader, size int64, id, sessio
 			res.Cursor = encodeCursor(agentCursor{session, page.end, id})
 			break
 		}
-		page, err = readTail(adapter, f, size)
+		page, err = readTailMemo(adapter, f, size, session, id)
 		res.Reset = true
 		res.Cursor = encodeCursor(agentCursor{session, page.end, id})
 	}
