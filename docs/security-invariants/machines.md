@@ -63,8 +63,13 @@ Part of the [security invariants](README.md): other Termote servers reached over
   dials the bridge with the owner check of `dialSocketOS`, writes `TERMOTE-BRIDGE 1 <version>\n`
   then copies bytes both ways until the server's side closes (stdin closing only half-closes the way to
   the server, where the connection can, so its last answer still goes out); it never reads `SSH_ORIGINAL_COMMAND` or
-  runs anything else. A process of the same user can open the bridge: it already has the CLI's
-  socket (accepted). Every other route stays open on the bridge, the machine proxy
+  runs anything else. A process of the same user can open the bridge too, and it gets more there
+  than on the CLI's socket: `bridgeAuth` takes the role and the origin's sign-in from the request's
+  own headers, so the process can claim a full browser signed in with the password; `canGrant` then
+  lets it give grants and confirm a finish, and `cliRequest` is false, so a `!` message and an option
+  that stops a dialog asking are no longer refused. Accepted: the bridge cannot tell such a process
+  from `termote bridge`, and a process of the same user can read the password and sign in as a
+  browser anyway (`server/job_grants.go`, `canGrant`). Every other route stays open on the bridge, the machine proxy
   (`/api/machines/<id>/mux/*`) included: a Termote that reaches this one over the bridge also reaches
   the machines this one added, with the role it was signed in with here, so a view role stays view
   (`server/machine_proxy.go`). A full role here can already run commands as this user and use this

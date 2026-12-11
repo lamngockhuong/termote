@@ -16,7 +16,11 @@ Part of the [security invariants](README.md): Homebrew, release integrity, the w
   or whose `server/cli_version.go` names another version (an old commit tagged as a newer version
   would be offered to every unpinned `update`),
   and every later job, and `deploy-website.yml` when it calls it, checks out that commit by hash,
-  so the tag moved during the run changes nothing. Every checkout of both workflows sets
+  so the tag moved during the run changes nothing. `desktop-msix.yml` is the exception: it checks out
+  the run's own commit of `main`, also when it is run by hand later for an older release, and takes
+  only the release key from `scripts/install.sh` and its packing script from it. That commit is the
+  one `release.yml` itself runs from, and the zips it packs are the release's own, checked against
+  the signed `checksums.txt` before anything is packed, so a newer script never packs other bytes. Every checkout of both workflows sets
   `persist-credentials: false`: no job leaves the `GITHUB_TOKEN` in `.git/config` while the
   dependencies it installs run (`gh` reads its token from `GH_TOKEN`, and no job pushes). `deploy-website.yml` started by hand (Run
   workflow on `main`, naming a tag; no `sha` input) deploys only the latest published stable
