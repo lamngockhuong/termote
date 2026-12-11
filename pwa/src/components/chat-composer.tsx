@@ -1284,11 +1284,11 @@ export function ChatComposer({
             className="flex items-center gap-1 px-1 pb-1"
           >
             {extras}
-            <div className="ml-auto flex items-center gap-2">
+            <div className="ml-auto flex min-w-0 items-center gap-2">
               {!isMobile && (
                 <span
                   id={hintId}
-                  className="whitespace-nowrap text-[12px] text-fg-subtle"
+                  className="min-w-0 truncate text-[12px] text-fg-subtle"
                 >
                   {translate(
                     suggestionTaken
