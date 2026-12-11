@@ -124,7 +124,7 @@ func (c *cli) agentsJobCI(args []string) error {
 			Queued bool `json:"queued"`
 		}
 		json.Unmarshal(r.body, &out)
-		if j, err = jobReply(r); err != nil {
+		if j, err = c.jobReply(r); err != nil {
 			return err
 		}
 		verb := "Sent " + what + " to"
@@ -208,7 +208,7 @@ func (c *cli) jobCICall(port int, path, action string) (jobView, error) {
 	if r.status != http.StatusOK {
 		return jobView{}, agentsRefusal(r)
 	}
-	return jobReply(r)
+	return c.jobReply(r)
 }
 
 func (c *cli) printCI(j jobView) {

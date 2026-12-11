@@ -102,7 +102,7 @@ func (c *cli) agentsJobFinish(args []string) error {
 	case !c.mineJob(j, self):
 		return fmt.Errorf("job %s was not made or started from this pane; only a job you made or started is finished here", id)
 	case j.State != "review" && !jobFinished(j.State):
-		return fmt.Errorf("job %s is %s; after the user's yes: termote agents job set %s --state review", id, plainText(j.State), id)
+		return fmt.Errorf("job %s is %s; after the user's yes: termote agents job set %s --state review", id, plainText(j.State), shellArg(id))
 	case removeTree && j.Worktree == nil:
 		return fmt.Errorf("job %s has no worktree; finish it with --close alone", id)
 	case removeTree && !j.Worktree.Made:
@@ -138,7 +138,7 @@ func (c *cli) agentsJobFinish(args []string) error {
 		c.noteRemoteJobs([]jobView{out.Job}, false, time.Time{})
 	}
 	if !out.JobUpdated && j.State == "review" {
-		fmt.Fprintf(c.errOut, "%s the job ledger was not updated: termote agents job set %s --state done\n", c.paint(ansiYellow, "[WARN]"), id)
+		fmt.Fprintf(c.errOut, "%s the job ledger was not updated: termote agents job set %s --state done\n", c.paint(ansiYellow, "[WARN]"), shellArg(id))
 	}
 	if asJSON {
 		out.Job = out.Job.withoutLogins()

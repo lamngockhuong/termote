@@ -978,7 +978,22 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   too. A prompt goes in `agent/start`'s body for every kind (the server hands it to the agent at its
   start, see Starting an agent), never through `agent/message`; an answer without `prompt: true`
   (an older server) is reported as a start without it. Text from the server
-  is printed without control, hidden or bidi characters (`cleanOut`, `plainText`). `job finish`
+  is printed without control, hidden or bidi characters (`cleanOut`, `plainText`). What a machine
+  answers (under `--machine`, and each machine's part of a wait over several) is kept only with ids
+  of the form a backend or the ledger makes (`server/cli_agents_safe_ids.go`): `agentsGet` drops a
+  snapshot's pane whose id is not tmux's `%N`, a tmux/psmux tab's `N` or `$N:N`, Herdr's, Zellij's
+  `z<base64url>:pN` or herdr-core's (`validRemotePaneID`, 512 bytes at most), and a ledger's job whose
+  id, `live.paneId`, `after`, `waitsOn` or `waitsOnFailed` is not one (`safeRemoteJob`,
+  `validTemplateID` for jobs); a job write's answer carrying one is refused (`jobReply`); one
+  `[WARN]` on stderr per command names the machine, never the id. Every id or reference in a command
+  line printed for an agent to run (`next:`, `wait again:`, `wait for it:`, `read it:`, `see it:` and
+  the other hints) goes through `shellArg`: as is when it is a word POSIX sh and PowerShell both read
+  as itself (`shellWordRe`: letters, digits, `%_.:/@+=-`, not starting with `-`, `@`, `.`, `+`, `=`,
+  `/` or `:`), else in single quotes with each single quote (U+2018 to U+201B too, which PowerShell
+  takes as one) doubled and every control, hidden or bidi character as `?`, so the line stays one
+  line and one argument in both shells (`TestShellArgInRealShells` runs them;
+  `TestWaitMachineHostilePaneID`, `TestMachineHostileIDsLeftOut`). The orchestrator skill and
+  `help agent` tell the agent to run a printed command only when each id in it is plain. `job finish`
   refuses before any write when `self` is unknown (psmux, herdr-core without a match:
   the user cleans up in the PWA; the message names no backend), when the job is not `self`'s, not in `review` or finished, or has no worktree it made for
   `--remove-worktree`, then sends `jobs/{id}/finish` once with the `updated` it read and never again

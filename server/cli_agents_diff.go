@@ -177,7 +177,7 @@ func (c *cli) agentsDiff(args []string) error {
 				continue
 			}
 			if used >= agentsDiffBudget {
-				fmt.Fprintf(c.out, "\n... %d more files: termote agents diff %s --stat\n", left, id)
+				fmt.Fprintf(c.out, "\n... %d more files: termote agents diff %s --stat\n", left, shellArg(id))
 				return false
 			}
 			left--
@@ -195,7 +195,7 @@ func (c *cli) agentsDiff(args []string) error {
 				// One file over what is left: cut, still fenced.
 				text = clipDiff(text, room)
 				fmt.Fprint(c.out, text)
-				fmt.Fprintf(c.out, "(cut short at %d KB: termote agents diff %s --stat lists every file)\n", agentsDiffBudget>>10, id)
+				fmt.Fprintf(c.out, "(cut short at %d KB: termote agents diff %s --stat lists every file)\n", agentsDiffBudget>>10, shellArg(id))
 				used = agentsDiffBudget
 				continue
 			}

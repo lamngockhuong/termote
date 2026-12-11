@@ -147,15 +147,15 @@ func TestWaitMultiMine(t *testing.T) {
 	s.set("GET /api/mux/snapshot", jsonAnswer(snap))
 	s.set("GET /api/mux/jobs", jsonAnswer(map[string]any{"jobs": []jobView{}}))
 	s.set("GET /api/mux/machines", jsonAnswer(map[string]any{"machines": []MachineInfo{{ID: multiMachine, Label: "Box"}}}))
-	s.set("GET "+remoteJobsRoute, jsonAnswer(map[string]any{"jobs": []remoteJob{{Machine: multiMachine, Job: "j1", Owner: key}}}))
+	s.set("GET "+remoteJobsRoute, jsonAnswer(map[string]any{"jobs": []remoteJob{{Machine: multiMachine, Job: "0000000000000001", Owner: key}}}))
 	origin := originKey(inst)
-	mine := mineJob("j1", "Mine there", "active", origin, "%1", jobLive{Status: "idle", Unread: true})
-	fake := mineJob("j2", "Not mine", "active", origin, "%2", jobLive{Status: "idle", Unread: true})
+	mine := mineJob("0000000000000001", "Mine there", "active", origin, "%1", jobLive{Status: "idle", Unread: true})
+	fake := mineJob("0000000000000002", "Not mine", "active", origin, "%2", jobLive{Status: "idle", Unread: true})
 	b, _ := json.Marshal(map[string]any{"jobs": []jobView{mine, fake}})
 	s.set("GET /api/machines/"+multiMachine+"/mux/jobs", answer(200, string(b)))
 	s.set("GET /api/machines/"+multiMachine+"/mux/snapshot", jsonAnswer(oneAgent("idle")))
 	code, out := waitMine(t, tc)
-	if code != 0 || !strings.Contains(out, "[Box] ") || !strings.Contains(out, "j1") || strings.Contains(out, "j2") ||
+	if code != 0 || !strings.Contains(out, "[Box] ") || !strings.Contains(out, "0000000000000001") || strings.Contains(out, "0000000000000002") ||
 		!strings.Contains(out, "next: termote agents wait --mine") {
 		t.Errorf("exit %d: %s", code, out)
 	}
@@ -168,18 +168,18 @@ func TestAgentsAskAddMachineJob(t *testing.T) {
 	tc, s, _, key := mineCLI(t)
 	s.set("POST /api/mux/asks", answer(http.StatusCreated, `{"ask":{"id":"Q3","text":"Merge?","state":"open"}}`))
 	s.set("GET /api/mux/machines", jsonAnswer(map[string]any{"machines": []MachineInfo{{ID: multiMachine, Label: "Box"}}}))
-	s.set("GET "+remoteJobsRoute, jsonAnswer(map[string]any{"jobs": []remoteJob{{Machine: multiMachine, Job: "j1", Owner: key}}}))
+	s.set("GET "+remoteJobsRoute, jsonAnswer(map[string]any{"jobs": []remoteJob{{Machine: multiMachine, Job: "0000000000000001", Owner: key}}}))
 	b, _ := json.Marshal(map[string]any{"jobs": []jobView{
-		mineJob("j1", "Mine there", "active", "origin:00000000000000aa", "", jobLive{}),
-		mineJob("j2", "Not mine", "active", "origin:00000000000000aa", "", jobLive{}),
+		mineJob("0000000000000001", "Mine there", "active", "origin:00000000000000aa", "", jobLive{}),
+		mineJob("0000000000000002", "Not mine", "active", "origin:00000000000000aa", "", jobLive{}),
 	}})
 	s.set("GET /api/machines/"+multiMachine+"/mux/jobs", answer(200, string(b)))
 	s.set("GET /api/machines/"+multiMachine+"/mux/snapshot", jsonAnswer(oneAgent("idle")))
-	code, out := runAgents(tc, "ask", "add", "--text", "Merge?", "--job", "Box::j1")
-	if p := lastPost(s, "/api/mux/asks"); code != 0 || !strings.Contains(p, `"job":"j1"`) || !strings.Contains(p, `"machine":"`+multiMachine+`"`) {
+	code, out := runAgents(tc, "ask", "add", "--text", "Merge?", "--job", "Box::0000000000000001")
+	if p := lastPost(s, "/api/mux/asks"); code != 0 || !strings.Contains(p, `"job":"0000000000000001"`) || !strings.Contains(p, `"machine":"`+multiMachine+`"`) {
 		t.Errorf("add: %d %s; posted %s", code, out, p)
 	}
-	for _, job := range []string{"Box::j2", "Box::", "Nope::j1"} {
+	for _, job := range []string{"Box::0000000000000002", "Box::", "Nope::j1"} {
 		if code, out := runAgents(tc, "ask", "add", "--text", "Merge?", "--job", job); code == 0 {
 			t.Errorf("%s: %d %s", job, code, out)
 		}

@@ -253,7 +253,9 @@ Part of the [security invariants](README.md): other Termote servers reached over
   machine_incompatible` (a changed host key is `machine_unauthorized`); a write the machine took whole
   whose answer never came is 502 `machine_maybe_sent` instead (it may have taken effect: the CLI says
   so and checks before sending again, `TestMachineProxyHeaderWaitAndMaybeSent`); transport errors are
-  logged only. Writes are logged `audit: machine-request id method path=<first segment> by`
+  logged only. Writes are logged `audit: machine-request id method path=<first segment> by`. An
+  answer's body is passed on as the machine wrote it: the agents CLI checks the pane and job ids in it
+  before it prints a command holding one (Agents CLI in [`agents.md`](agents.md))
 - **Remote jobs index** (`server/remote_jobs.go`, `GET|POST|PATCH|DELETE /api/mux/remote-jobs`): which pane of
   this server made or started each job its orchestrator owns on a machine (`termote agents --machine`),
   kept in `jobs.json` (`jobFile.Remote`) under the ledger's lock and file rules, at most `maxJobs` rows

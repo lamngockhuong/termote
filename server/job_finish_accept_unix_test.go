@@ -64,7 +64,7 @@ func newFinishAccept(t *testing.T) *finishAccept {
 	if err != nil || r.status != http.StatusCreated {
 		t.Fatalf("job: %v %d %s", err, r.status, r.body)
 	}
-	j, err := jobReply(r)
+	j, err := tc.jobReply(r)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -635,9 +635,9 @@ func (c *cli) endWaitParts(parts []*waitPart, kind waitKind, offlineEnd bool) er
 	case kind == waitOnMine && mine:
 		fmt.Fprintln(c.out, "next: termote agents wait --mine")
 	case kind == waitOnJobs && len(next) > 0:
-		fmt.Fprintf(c.out, "next: termote agents wait --job %s\n", strings.Join(next, " "))
+		fmt.Fprintf(c.out, "next: termote agents wait --job %s\n", shellArgs(next))
 	case kind == waitOnPanes && len(next) > 0:
-		fmt.Fprintf(c.out, "next: termote agents wait %s\n", strings.Join(next, " "))
+		fmt.Fprintf(c.out, "next: termote agents wait %s\n", shellArgs(next))
 	case kind == waitOnPanes:
 		fmt.Fprintln(c.out, "next: no pane left to wait on (send and start print the pane@seq to wait on for the pane they give work to)")
 	}
