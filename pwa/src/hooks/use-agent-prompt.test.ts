@@ -74,6 +74,21 @@ describe('promptPollInterval', () => {
 })
 
 describe('useAgentPrompt', () => {
+  it('asks for the reply being written once its setting is on', async () => {
+    localStorage.setItem(
+      'termote-settings',
+      JSON.stringify({ chatWritingPreview: true }),
+    )
+    try {
+      mockFetchPrompt.mockResolvedValue(dialog)
+      renderHook(() => useAgentPrompt('pw', 'working'))
+      await tick()
+      expect(mockFetchPrompt).toHaveBeenCalledWith('pw', true)
+    } finally {
+      localStorage.removeItem('termote-settings')
+    }
+  })
+
   it('reads the dialog and polls at the pace of the status', async () => {
     mockFetchPrompt.mockResolvedValue(dialog)
     const { result, rerender } = renderHook(
@@ -83,7 +98,8 @@ describe('useAgentPrompt', () => {
     expect(result.current.loaded).toBe(false)
     await tick()
     expect(result.current).toMatchObject({ loaded: true, prompt: dialog })
-    expect(mockFetchPrompt).toHaveBeenCalledWith('p1')
+    // The reply being written is not asked for: its setting is off by default
+    expect(mockFetchPrompt).toHaveBeenCalledWith('p1', false)
     await tick(FAST_POLL)
     expect(mockFetchPrompt).toHaveBeenCalledTimes(1)
     await tick(SLOW_POLL - FAST_POLL)

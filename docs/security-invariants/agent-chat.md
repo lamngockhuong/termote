@@ -89,6 +89,16 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   stripped of control characters and cut to 80 runes): a status line, no file content or
   command output, and less than the transcript and dialog card title a view-only client already
   reads for every pane, so both roles get it.
+  Only for `GET agent/prompt?writing=1` (the PWA asks for it only with Settings → Appearance → Show the
+  reply being written on, off by default; any other value or none reads nothing of it, `withWriting`), while
+  a Claude Code turn works (a working line without `background`), `activity.writing` is the reply
+  block drawn right over that line (`server/agent_claude_writing.go`: the nearest row at column 0 above it
+  must start with `●`/`⏺`, never a tool call's head, a folded group of calls or a block with a `⎿` row,
+  nor the reader's `❯` row; its indented rows under it), control characters stripped, at most 80 rows and
+  its last 4000 bytes. It is text the screen already shows and the transcript gets once the block is
+  complete, from the same capture: no extra capture, no write, and the only thing from the client is that
+  flag, so both roles get it.
+  The PWA shows it as plain text in a box of its own until the transcript holds the block.
   `GET agent/prompt` also returns `suggestion`, the message Claude Code proposes in its empty input
   box, read off the same capture (`readInputBox`: the box's text when every character of it is
   faint, never a fresh session's `Try "…"` example, a known placeholder or text while a working

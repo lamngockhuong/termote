@@ -3,6 +3,7 @@
 export default {
   // The Chat view's live row while the agent works
   'chat.activity.working': '{agent} is working…',
+  'chat.writing': '✦ {agent} is writing…',
   'chat.activity.thinking': 'Thinking',
   'chat.activity.retry': 'Retrying (attempt {attempt})',
   'chat.activity.retryError': 'Retrying (attempt {attempt}): {error}',

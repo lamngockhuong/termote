@@ -34,7 +34,7 @@ tiêu đề.
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Giao diện**       | [Kiểu giao diện](#kiểu-giao-diện), [màu nhấn](#màu-nhấn), chế độ sáng tối và [ngôn ngữ](#ngôn-ngữ)                                                                                                                                                                                                                                                            |
 | **Thanh bên & tab** | [Bố cục sidebar](#bố-cục-sidebar-chỉ-desktop), [thanh tab phiên](#hiện-thanh-tab-phiên-chỉ-desktop), [nhóm tab](#nhóm-tab-chỉ-desktop), [vị trí thanh công cụ](#vị-trí-thanh-công-cụ-chỉ-desktop), [phiên đang chờ lên đầu](#phiên-đang-chờ-lên-đầu), [tab mới mở ở chế độ](#tab-mới-mở-ở-chế-độ), chip máy chủ và [chu kỳ cập nhật danh sách phiên](#chu-kỳ-cập-nhật-danh-sách-phiên) |
-| **Chat**            | [Độ rộng chat](#độ-rộng-chat), [Markdown](#markdown), [những gì đang chạy, hiện ở ô soạn tin](#những-gì-đang-chạy-hiện-ở-ô-soạn-tin) và, trên máy tính, phím gửi tin nhắn                                                                                                                                                                                                 |
+| **Chat**            | [Độ rộng chat](#độ-rộng-chat), [Markdown](#markdown), [những gì đang chạy, hiện ở ô soạn tin](#những-gì-đang-chạy-hiện-ở-ô-soạn-tin), [hiện câu trả lời đang viết](#hiện-câu-trả-lời-đang-viết) và, trên máy tính, phím gửi tin nhắn                                                                                                                                                                                                 |
 | **Terminal**        | [Font terminal](#font-terminal), [menu chuột phải](#tắt-menu-chuột-phải), [tự sao chép khi bôi đen](#tự-sao-chép-khi-bôi-đen), [vẽ bằng GPU](#vẽ-terminal-bằng-gpu) và các dòng của Herdr, herdr-core                                                                                                                                                         |
 | **Bàn phím**        | [Hành vi gửi text](#hành-vi-gửi-text), [nguồn nút Paste](#nguồn-nút-paste), [toolbar mặc định mở rộng](#toolbar-mặc-định-mở-rộng) và, trên máy tính, thanh phím                                                                                                                                                                                              |
 | **Phím tắt**        | Phím của các lệnh trong ứng dụng, trên máy tính ([Phím tắt](/vi/usage/keyboard-shortcuts/))                                                                                                                                                                                                                                                                   |
@@ -129,6 +129,15 @@ tên từng mục và thời gian đã chạy, rồi đến những mục vừa 
 ở lại nhưng mờ đi. Khi tắt, một dòng ở cuối cuộc trò chuyện báo còn bao nhiêu lệnh đang chạy
 (`Đã xong lượt · 1 shell vẫn đang chạy`), và một dải phía trên ô soạn tin liệt kê các subagent. Thay đổi có
 hiệu lực ngay và được lưu trong trình duyệt này.
+
+## Hiện câu trả lời đang viết
+
+Cài đặt → Chat → **Hiện câu trả lời đang viết**, dưới Những gì đang chạy, hiện ở ô soạn tin, **tắt theo mặc định**. Bật lên
+thì trong lúc Claude Code làm việc, khung Chat hiện câu trả lời nó đang viết trong một khung viền đứt nét,
+"✦ Claude Code đang viết…", ngay khi terminal của nó vẽ ra, cho tới khi câu trả lời vào cuộc trò chuyện
+(Claude Code chỉ ghi một câu trả lời vào transcript khi đã viết xong). Chỉ đọc màn hình terminal mà Termote
+vốn đã đọc cho dòng đang làm việc: không request nào tới Claude Code hay dịch vụ nào, và khi setting tắt thì
+server hoàn toàn không đọc phần này. Thay đổi có hiệu lực ngay và được lưu trong trình duyệt này.
 
 ## Hành vi gửi text
 

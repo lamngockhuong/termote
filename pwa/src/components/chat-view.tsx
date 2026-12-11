@@ -80,6 +80,7 @@ import {
   type RailTurn,
   railTurns,
 } from './chat-turn-rail'
+import { ChatWriting } from './chat-writing'
 import { OpenTerminalButton } from './open-terminal-button'
 import { OrchestratorChip, orchestratorSummary } from './orchestrator-icon'
 import { PromptCard } from './prompt-card'
@@ -340,6 +341,8 @@ function AgentChat({
   }, [conversationShown, pendingFirst, session.paneId, clearFirst])
   const listRef = useRef<HTMLDivElement>(null)
   const column = useChatColumn()
+  // Off by default: no preview, and the prompt reads ask for none
+  const { chatWritingPreview } = useSettings().settings
   // Text selected in the conversation, for a template's {{selection}} and
   // the composer's Quote button (kept as shown, until quoted or touched
   // again)
@@ -804,6 +807,16 @@ function AgentChat({
                         sent={sentQueued}
                       />
                     )}
+                    {chatWritingPreview &&
+                      status === 'working' &&
+                      chatInputAgent(session.agentName) && (
+                        <ChatWriting
+                          paneId={session.paneId}
+                          status={status}
+                          agent={agent}
+                          entries={t.entries}
+                        />
+                      )}
                     {status === 'working' ? (
                       <ChatActivity
                         paneId={

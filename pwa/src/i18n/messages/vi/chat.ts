@@ -3,6 +3,7 @@ import type { Translation } from '../types'
 
 export default {
   'chat.activity.working': '{agent} đang làm việc…',
+  'chat.writing': '✦ {agent} đang viết…',
   'chat.activity.thinking': 'Đang suy nghĩ',
   'chat.activity.retry': 'Đang thử lại (lần {attempt})',
   'chat.activity.retryError': 'Đang thử lại (lần {attempt}): {error}',

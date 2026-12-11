@@ -214,6 +214,10 @@ type agentScreen struct {
 	suggestionCut bool
 	// queued: the messages waiting in the agent's queue, oldest first
 	queued []string
+	// workingAbove: the rows over the input box while a Claude Code turn
+	// works, kept for the reply being written, which only a client that
+	// asks for it reads (withWriting, agent_claude_writing.go)
+	workingAbove []screenLine
 }
 
 // AgentPrompt is a dialog the PWA shows as a card.
@@ -497,6 +501,7 @@ func boxAbove(lines []screenLine, b int) (agentScreen, bool) {
 			// A turn still working: whatever is faint in the box is a
 			// hint, a suggestion comes once the turn ends.
 			sc.suggestion = ""
+			sc.workingAbove = lines[:p-1]
 		}
 		return sc, true
 	}

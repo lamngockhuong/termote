@@ -1256,7 +1256,7 @@ func (a *agentAPI) handlePrompt(w http.ResponseWriter, r *http.Request) {
 		a.agentError(w, "capture", err)
 		return
 	}
-	sc := readAgentScreen(s.Agent, screen)
+	sc := withWriting(r, readAgentScreen(s.Agent, screen))
 	// A question held for Claude Code's hook: its card comes from the
 	// request's JSON, unless the screen shows another dialog (a tool's
 	// permission, the folder's trust) the card would hide. A question just
