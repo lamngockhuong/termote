@@ -1320,6 +1320,62 @@ describe('SettingsModal', () => {
     ])
   })
 
+  it('goes back from Other to the font it has without saving it again', () => {
+    const { getByLabelText, onUpdateSetting } = renderModal()
+    const select = getByLabelText('Interface font') as HTMLSelectElement
+    fireEvent.change(select, { target: { value: '\u0000other' } })
+    expect(select.value).toBe('\u0000other')
+    fireEvent.change(select, { target: { value: '' } })
+    expect(select.value).toBe('')
+    expect(onUpdateSetting).not.toHaveBeenCalled()
+    // Picking one turns the interface font on
+    fireEvent.change(select, { target: { value: 'Termote IBM Plex Mono' } })
+    expect(onUpdateSetting).toHaveBeenCalledWith(
+      'uiFont',
+      'Termote IBM Plex Mono',
+    )
+  })
+
+  it('leaves the text sizes at the default until one is picked', () => {
+    const { onUpdateSetting } = renderModal()
+    for (const [label, size] of [
+      ['Chat text size', '16'],
+      ['Sidebar text size', '100%'],
+    ]) {
+      const group = screen.getByRole('radiogroup', { name: label })
+      expect(within(group).getByRole('radio', { name: size })).toBeChecked()
+    }
+    fireEvent.click(
+      within(
+        screen.getByRole('radiogroup', { name: 'Chat text size' }),
+      ).getByRole('radio', { name: '18' }),
+    )
+    expect(onUpdateSetting).toHaveBeenCalledWith('chatTextSize', 18)
+    fireEvent.click(
+      within(
+        screen.getByRole('radiogroup', { name: 'Sidebar text size' }),
+      ).getByRole('radio', { name: '85%' }),
+    )
+    expect(onUpdateSetting).toHaveBeenCalledWith('sidebarScale', 85)
+    // The interface size is the desktop app's window zoom: not in a browser
+    expect(
+      screen.queryByRole('radiogroup', { name: 'Interface size' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('offers the interface size in the desktop app, 100% by default', () => {
+    desktop.isDesktop.mockReturnValue(true)
+    try {
+      const { onUpdateSetting } = renderModal()
+      const group = screen.getByRole('radiogroup', { name: 'Interface size' })
+      expect(within(group).getByRole('radio', { name: '100%' })).toBeChecked()
+      fireEvent.click(within(group).getByRole('radio', { name: '110%' }))
+      expect(onUpdateSetting).toHaveBeenCalledWith('uiScale', 110)
+    } finally {
+      desktop.isDesktop.mockReturnValue(false)
+    }
+  })
+
   it('saves a font typed under Other on blur, trimmed', () => {
     const { onUpdateSetting, getByLabelText, queryByLabelText } = renderModal()
     expect(queryByLabelText('Font name')).toBeNull()
@@ -1724,8 +1780,16 @@ describe('SettingsModal', () => {
     it('shows the rows found in every group, under a button for each', () => {
       renderModal()
       type('font')
-      expect(found()).toEqual(['appearance', 'terminal', 'files'])
+      expect(found()).toEqual([
+        'appearance',
+        'layout',
+        'chat',
+        'terminal',
+        'files',
+      ])
       expect(row('settings.uiFont')).not.toHaveAttribute('hidden')
+      expect(row('settings.sidebarScale')).not.toHaveAttribute('hidden')
+      expect(row('settings.chatTextSize')).not.toHaveAttribute('hidden')
       expect(row('settings.font')).not.toHaveAttribute('hidden')
       expect(row('settings.fontSize')).not.toHaveAttribute('hidden')
       expect(row('settings.wrap')).toHaveAttribute('hidden')
@@ -1820,8 +1884,10 @@ describe('SettingsModal', () => {
     it("matches words across a row and its group's title", () => {
       renderModal()
       type('terminal font')
-      // The interface font's hint names the terminal's font
-      expect(found()).toEqual(['appearance', 'terminal'])
+      // The interface font's and Chat text size's hints name the terminal's
+      // font
+      expect(found()).toEqual(['appearance', 'chat', 'terminal'])
+      expect(row('settings.chatTextSize')).not.toHaveAttribute('hidden')
       expect(row('settings.font')).not.toHaveAttribute('hidden')
       expect(row('settings.wrap')).toHaveAttribute('hidden')
     })
