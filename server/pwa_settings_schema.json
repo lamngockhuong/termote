@@ -93,6 +93,13 @@
       "description": "Terminal: no browser context menu on right click or long press"
     },
     {
+      "key": "chatWritingPreview",
+      "store": "settings",
+      "type": "boolean",
+      "default": false,
+      "description": "Chat view: show the reply Claude Code is writing, read off its terminal screen, before the transcript gets it"
+    },
+    {
       "key": "copyOnSelect",
       "store": "settings",
       "type": "boolean",

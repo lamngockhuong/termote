@@ -6,7 +6,15 @@ import {
   screen,
   within,
 } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest'
 import type { ViewProps } from '../app-views'
 import { ThemeProvider } from '../contexts/theme-context'
 import type { TranscriptState } from '../hooks/use-agent-transcript'
@@ -1364,6 +1372,52 @@ describe('ChatView agent state', () => {
       screen.getByRole('region', { name: 'Bash command' }),
     ).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Yes/ })).toBeNull()
+  })
+
+  it('shows no reply being written by default', () => {
+    promptStore.activity = { label: 'Pondering', writing: 'I will read it.' }
+    set({ entries: entries(1), status: 'working' })
+    const { container } = render(<ChatView {...props} />)
+    expect(screen.queryByText('✦ Claude Code is writing…')).toBeNull()
+    expect(container.querySelector('[data-chat-writing]')).toBeNull()
+  })
+
+  it('shows the reply the agent is writing until the transcript has it', () => {
+    localStorage.setItem(
+      'termote-settings',
+      JSON.stringify({ chatWritingPreview: true }),
+    )
+    onTestFinished(() => localStorage.removeItem('termote-settings'))
+    promptStore.activity = {
+      label: 'Pondering',
+      writing: 'I will read the failing\ntest first.\n\nThen the fix.',
+    }
+    set({ entries: entries(1), status: 'working' })
+    const { rerender } = render(<ChatView {...props} />)
+    expect(screen.getByText('✦ Claude Code is writing…')).toBeInTheDocument()
+    // Its paragraphs stay apart, never drawn as a newline mark
+    expect(
+      screen.getByText(/I will read the failing test first\./).textContent,
+    ).toBe('I will read the failing test first.\n\nThen the fix.')
+    // The transcript got the block: the reply shows in its place
+    set({
+      entries: [
+        ...entries(1),
+        {
+          id: 'w',
+          role: 'assistant',
+          parts: [
+            {
+              kind: 'text',
+              text: 'I will read the **failing** test first.\n\nThen the fix.',
+            },
+          ],
+        },
+      ],
+      status: 'working',
+    })
+    rerender(<ChatView {...props} />)
+    expect(screen.queryByText('✦ Claude Code is writing…')).toBeNull()
   })
 
   it('shows the working line under the conversation while the agent works', () => {

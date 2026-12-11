@@ -23,6 +23,8 @@ export default {
   'settings.keywords.font': 'font chữ, kiểu chữ',
   'settings.keywords.fontSize': 'phông chữ, font chữ, kích thước chữ',
   'settings.keywords.copyOnSelect': 'clipboard, bôi đen, chép',
+  'settings.keywords.chatWritingPreview':
+    'chat, đang viết, trực tiếp, xem trước, câu trả lời, streaming, preview, Claude Code',
   'settings.keywords.gpuRenderer': 'tăng tốc phần cứng, hiệu năng',
   'settings.keywords.notify': 'thông báo đẩy, cảnh báo',
   'settings.keywords.poll': 'làm mới, tần suất, đồng bộ',
@@ -243,6 +245,9 @@ export default {
   'settings.fontDesc': 'Phông đã cài trên thiết bị này, ví dụ một Nerd Font',
   'settings.contextMenu': 'Tắt menu chuột phải',
   'settings.contextMenuDesc': 'Không mở menu ngữ cảnh trên vùng terminal',
+  'settings.chatWritingPreview': 'Hiện câu trả lời đang viết',
+  'settings.chatWritingPreviewDesc':
+    'Trong Chat, hiện câu trả lời Claude Code đang viết ngay khi terminal của nó vẽ ra, trước khi cuộc trò chuyện nhận được. Chỉ đọc màn hình terminal',
   'settings.copyOnSelect': 'Bôi đen là sao chép',
   'settings.copyOnSelectDesc':
     'Bôi đen bằng chuột, nhả nút là chữ được sao chép. Nếu chương trình trong pane đang dùng chuột (vim với mouse=a, htop), giữ Shift khi kéo (Option trên macOS)',

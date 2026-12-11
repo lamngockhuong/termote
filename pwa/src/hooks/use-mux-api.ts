@@ -2370,6 +2370,9 @@ export interface AgentActivity {
   // The provider refused and the agent tries again (OpenCode): the attempt
   // it is on and the provider's error
   retry?: { attempt: number; error?: string }
+  // The reply the agent is drawing over its working line, as the terminal
+  // shows it, before the transcript gets it (Claude Code)
+  writing?: string
 }
 
 // One read of the agent's screen: its open dialog and its working line
@@ -2387,8 +2390,13 @@ export interface AgentScreenRead {
 
 export async function fetchAgentPrompt(
   paneId: string,
+  // Ask for the reply being written too (Settings → Appearance → Show the
+  // reply being written): without it the server reads none
+  writing = false,
 ): Promise<AgentScreenRead> {
-  const res = await fetch(agentPath(paneId, 'prompt'))
+  const res = await fetch(
+    agentPath(paneId, 'prompt') + (writing ? '?writing=1' : ''),
+  )
   if (!res.ok) throw await requestError(res)
   const body = await res.json()
   // A server before the working line sends no activity

@@ -4789,6 +4789,12 @@ Settings → Appearance → **Markdown**, below the color mode, sets how an agen
 
 Settings → Appearance → **Chat width**, below Markdown, sets how wide the Chat view reads on a wide screen. The conversation, the messages waiting to be sent, the questions under it and the message box share one column, centered, so their edges line up: **Narrow** (640 px), **Default** (768 px), **Wide** (960 px, the default) or **Full**, which uses the whole width of the view as before. On a screen narrower than the width chosen, nothing changes. A wide table or a long diff in a reply scrolls sideways inside its own block. The change applies at once and is saved in this browser.
 
+## Show the Reply Being Written
+
+[Section titled “Show the Reply Being Written”](#show-the-reply-being-written)
+
+Settings → Appearance → **Show the reply being written**, below Chat width, is **off by default**. Turn it on and, while Claude Code works, the Chat view shows the reply it is writing in a dashed box, “✦ Claude Code is writing…”, as its terminal draws it, until the reply reaches the conversation (Claude Code writes a reply to its transcript only once it is complete). Only the terminal screen Termote already reads for the working line is read: nothing is asked of Claude Code or of any service, and with the setting off the server does not read it at all. The change applies at once and is saved in this browser.
+
 ## New Tabs Open On
 
 [Section titled “New Tabs Open On”](#new-tabs-open-on)
