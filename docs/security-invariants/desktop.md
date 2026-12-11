@@ -116,6 +116,13 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   for a window Go finds by ID then, never into JS or HTML, and is never logged. This is the only way a page
   changes a window's title: the runtime filter refuses `Window.SetTitle` (Desktop proxy), and Wails'
   native message channel has no title command.
+- **Desktop window zoom** (`desktop/windows.go`, `desktop/internal/core/zoom.go`, `pwa/src/utils/ui-scale.ts`):
+  the page's interface size (Settings → Appearance) is sent with `POST /desktop/zoom {"percent"}` (token,
+  Origin and `Sec-Fetch-Site` as every `/desktop/*` route, POST only, `application/json`, 256 bytes, no unknown
+  field; 204). Only a percent of `ZoomPercents` (75 to 125) is taken (400 `invalid_zoom`), and Go zooms only
+  the window in `x-wails-window-id`, the main window or one Go opened (403 `not_a_window`), on the main thread.
+  The webview's own zoom keys stay off. At the default 100% a window never zoomed sends nothing (the setting is
+  off until another size is picked).
 - **Desktop file drop** (`desktop/windows.go`, `pwa/src/utils/file-drop.ts`, `pwa/src/hooks/use-file-drop.ts`,
   `server/files_wsl.go`): every window takes a file drop (`EnableFileDrop`), acted on only over an element marked
   `data-file-drop-target` (the terminal, the Chat composer). Go hands the dropped paths and that mark to the page

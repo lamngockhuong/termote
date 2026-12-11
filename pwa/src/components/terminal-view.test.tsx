@@ -1,7 +1,14 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react'
 import { Unicode11Addon } from '@xterm/addon-unicode11'
 import { createRef } from 'react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StreamControl, TermSize } from '../hooks/use-term-socket'
 import css from '../index.css?raw'
 import { type AccentColor, UI_ACCENTS } from '../ui-style'
@@ -194,6 +201,7 @@ const bridge = vi.hoisted(() => ({
   blockContextMenu: vi.fn(),
   unblockContextMenu: vi.fn(),
   setTerminalFontFamily: vi.fn(),
+  remeasureTerminalFont: vi.fn(),
   setTerminalFontSize: vi.fn(),
   setTerminalTheme: vi.fn(),
   terminalRowHeight: (term: { options: { fontSize?: number } }) =>
@@ -1783,6 +1791,53 @@ describe('TerminalView', () => {
       terminalFontFamily('Fira Code'),
     )
     expect(fit.fit).toHaveBeenCalled()
+  })
+
+  describe('a font that arrives after the cells were measured', () => {
+    const load = vi.fn()
+    beforeEach(() => {
+      load.mockReset()
+      Object.defineProperty(document, 'fonts', {
+        configurable: true,
+        // The other font effect's: never ready here
+        value: {
+          load,
+          ready: new Promise(() => {}),
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+        },
+      })
+    })
+    afterEach(() => {
+      delete (document as { fonts?: unknown }).fonts
+    })
+
+    it('measures the cells again once its file is here', async () => {
+      load.mockResolvedValue([{}])
+      const { ref, term } = renderView({ fontFamily: 'Termote Space Mono' })
+      expect(load).toHaveBeenCalledWith('16px "Termote Space Mono"')
+      term.clearTextureAtlas.mockClear()
+      await act(async () => {})
+      expect(bridge.remeasureTerminalFont).toHaveBeenCalledWith(ref.current)
+      expect(term.clearTextureAtlas).toHaveBeenCalledTimes(1)
+    })
+
+    it('leaves the cells alone when no face loaded, the load failed or the view is gone', async () => {
+      load.mockResolvedValue([])
+      renderView({ fontFamily: 'Hack' })
+      await act(async () => {})
+      cleanup()
+      load.mockRejectedValue(new Error('network'))
+      renderView({ fontFamily: 'Hack' })
+      await act(async () => {})
+      cleanup()
+      let done: (faces: unknown[]) => void = () => {}
+      load.mockReturnValue(new Promise((r) => (done = r)))
+      const { unmount } = renderView({ fontFamily: 'Hack' })
+      unmount()
+      await act(async () => done([{}]))
+      expect(bridge.remeasureTerminalFont).not.toHaveBeenCalled()
+    })
   })
 
   it('lets the context menu bubble only when blocked', () => {

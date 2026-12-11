@@ -363,6 +363,16 @@ export function setTerminalFontFamily(
   if (term) term.options.fontFamily = family
 }
 
+// The terminal measures its cells only when its font option changes: set it
+// to an equal list and back, so a font that just loaded is measured.
+export function remeasureTerminalFont(handle: TerminalHandle | null) {
+  const term = handle?.term
+  if (!term) return
+  const family = term.options.fontFamily ?? ''
+  term.options.fontFamily = `${family} `
+  term.options.fontFamily = family
+}
+
 // Set terminal theme; returns whether a terminal was there to apply it to
 export function setTerminalTheme(
   handle: TerminalHandle | null,

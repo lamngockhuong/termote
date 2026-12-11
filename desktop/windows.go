@@ -593,3 +593,23 @@ func (d *desktop) anyWindowInFront() bool {
 	})
 	return front
 }
+
+// setZoom zooms window sender, the main window or one Go opened, to factor:
+// the page's interface size (core/zoom.go).
+func (d *desktop) setZoom(sender uint, factor float64) error {
+	if !d.wins.isMain(sender) && !d.wins.isSecondary(sender) {
+		return core.ErrNotAWindow
+	}
+	setNativeZoom(d, sender, factor)
+	return nil
+}
+
+// setNativeZoom sets a window's zoom on the main thread; a window gone by
+// then is skipped. A test replaces it.
+var setNativeZoom = func(d *desktop, id uint, factor float64) {
+	application.InvokeAsync(func() {
+		if w, ok := d.app.Window.GetByID(id); ok {
+			w.SetZoom(factor)
+		}
+	})
+}

@@ -17,7 +17,7 @@ const GENERIC = new Set([
 // Quotes each family name in a comma-separated list, so a name such as
 // "Fira Code 5" stays valid CSS; names already quoted and generic families
 // are kept as typed.
-function quoteFamilies(list: string): string[] {
+export function quoteFamilies(list: string): string[] {
   return list
     .split(',')
     .map((name) => name.trim())

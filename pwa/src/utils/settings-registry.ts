@@ -155,7 +155,10 @@ export function checkValue(
   )
     return 'invalid'
   // Any saved font is kept; a proposed one has the server's limits
-  if (key === 'terminalFont' && terminalFontProblem(value as string))
+  if (
+    (key === 'terminalFont' || key === 'uiFont') &&
+    terminalFontProblem(value as string)
+  )
     return 'invalid'
 }
 

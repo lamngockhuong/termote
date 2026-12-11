@@ -173,6 +173,7 @@ func (d *desktop) run(files fs.FS) {
 	d.wins.lang = d.lang
 	d.proxy.Save = d.askSavePath
 	d.proxy.OpenWindow, d.proxy.OpenInMain, d.proxy.SetTitle = d.openWindow, d.openInMain, d.setTitle
+	d.proxy.SetZoom = d.setZoom
 	d.proxy.Settings = d.settings
 	d.proxy.AutoPair = core.NewAutoPairer(core.RunCommand)
 	d.proxy.OnSignedIn = func() {

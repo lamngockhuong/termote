@@ -20,6 +20,12 @@ const notify = vi.hoisted(() => ({
   requestNotify: vi.fn(() => Promise.resolve('granted')),
 }))
 vi.mock('../utils/notify-permission', () => notify)
+// The fonts "installed": a canvas measures nothing under jsdom
+vi.mock('../utils/font-detect', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../utils/font-detect')>()),
+  installedFonts: (names: readonly string[]) =>
+    names.filter((n) => n === 'Cascadia Code' || n === 'Inter'),
+}))
 const desktop = vi.hoisted(() => ({ isDesktop: vi.fn(() => false) }))
 vi.mock('../utils/desktop', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../utils/desktop')>()),
@@ -104,6 +110,10 @@ const DEFAULT_SETTINGS: Settings = {
   markdownEditLayout: 'split',
   imeSendBehavior: 'send-only',
   chatSendKey: 'ctrl-enter',
+  uiFont: '',
+  uiScale: 100,
+  chatTextSize: 16,
+  sidebarScale: 100,
   pasteSource: 'clipboard',
   toolbarDefaultExpanded: false,
   disableContextMenu: true,
@@ -1173,26 +1183,131 @@ describe('SettingsModal', () => {
     )
   })
 
-  it('saves the terminal font on blur, trimmed', () => {
+  it('picks the terminal font among the monospace fonts installed', () => {
     const { onUpdateSetting, getByLabelText } = renderModal()
-    const input = getByLabelText('Terminal font') as HTMLInputElement
+    const select = getByLabelText('Terminal font') as HTMLSelectElement
+    expect([...select.options].map((o) => o.text)).toEqual([
+      'Default',
+      'JetBrains Mono',
+      'Fira Code',
+      'Space Mono',
+      'IBM Plex Mono',
+      'Cascadia Code',
+      'Other…',
+    ])
+    // The ones shipped with Termote, on every device, apart
+    expect(
+      [...select.querySelectorAll('optgroup')].map((g) => g.label),
+    ).toEqual(['Built into Termote', 'On this device'])
+    // Each one shown in itself
+    expect(select.options[5].style.fontFamily).toMatch(
+      /Cascadia Code"?, monospace/,
+    )
+    fireEvent.change(select, { target: { value: 'Cascadia Code' } })
+    expect(onUpdateSetting).toHaveBeenCalledWith(
+      'terminalFont',
+      'Cascadia Code',
+    )
+    // A shipped one is saved under its own face's name
+    fireEvent.change(select, { target: { value: 'Termote Fira Code' } })
+    expect(onUpdateSetting).toHaveBeenCalledWith(
+      'terminalFont',
+      'Termote Fira Code',
+    )
+    // The interface font lists the interface fonts
+    const ui = getByLabelText('Interface font') as HTMLSelectElement
+    expect([...ui.options].map((o) => o.text)).toEqual([
+      'Default',
+      'JetBrains Mono',
+      'Fira Code',
+      'Space Mono',
+      'IBM Plex Mono',
+      'Inter',
+      'Other…',
+    ])
+  })
+
+  it('goes back from Other to the font it has without saving it again', () => {
+    const { getByLabelText, onUpdateSetting } = renderModal()
+    const select = getByLabelText('Interface font') as HTMLSelectElement
+    fireEvent.change(select, { target: { value: '\u0000other' } })
+    expect(select.value).toBe('\u0000other')
+    fireEvent.change(select, { target: { value: '' } })
+    expect(select.value).toBe('')
+    expect(onUpdateSetting).not.toHaveBeenCalled()
+    // Picking one turns the interface font on
+    fireEvent.change(select, { target: { value: 'Termote IBM Plex Mono' } })
+    expect(onUpdateSetting).toHaveBeenCalledWith(
+      'uiFont',
+      'Termote IBM Plex Mono',
+    )
+  })
+
+  it('leaves the text sizes at the default until one is picked', () => {
+    const { onUpdateSetting } = renderModal()
+    for (const [label, size] of [
+      ['Chat text size', '16'],
+      ['Sidebar text size', '100%'],
+    ]) {
+      const group = screen.getByRole('radiogroup', { name: label })
+      expect(within(group).getByRole('radio', { name: size })).toBeChecked()
+    }
+    fireEvent.click(
+      within(
+        screen.getByRole('radiogroup', { name: 'Chat text size' }),
+      ).getByRole('radio', { name: '18' }),
+    )
+    expect(onUpdateSetting).toHaveBeenCalledWith('chatTextSize', 18)
+    fireEvent.click(
+      within(
+        screen.getByRole('radiogroup', { name: 'Sidebar text size' }),
+      ).getByRole('radio', { name: '85%' }),
+    )
+    expect(onUpdateSetting).toHaveBeenCalledWith('sidebarScale', 85)
+    // The interface size is the desktop app's window zoom: not in a browser
+    expect(
+      screen.queryByRole('radiogroup', { name: 'Interface size' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('offers the interface size in the desktop app, 100% by default', () => {
+    desktop.isDesktop.mockReturnValue(true)
+    try {
+      const { onUpdateSetting } = renderModal()
+      const group = screen.getByRole('radiogroup', { name: 'Interface size' })
+      expect(within(group).getByRole('radio', { name: '100%' })).toBeChecked()
+      fireEvent.click(within(group).getByRole('radio', { name: '110%' }))
+      expect(onUpdateSetting).toHaveBeenCalledWith('uiScale', 110)
+    } finally {
+      desktop.isDesktop.mockReturnValue(false)
+    }
+  })
+
+  it('saves a font typed under Other on blur, trimmed', () => {
+    const { onUpdateSetting, getByLabelText, queryByLabelText } = renderModal()
+    expect(queryByLabelText('Font name')).toBeNull()
+    fireEvent.change(getByLabelText('Terminal font'), {
+      target: { value: '\u0000other' },
+    })
+    const input = getByLabelText('Font name') as HTMLInputElement
     fireEvent.change(input, { target: { value: '  Fira Code  ' } })
     expect(onUpdateSetting).not.toHaveBeenCalled()
     fireEvent.blur(input)
     expect(onUpdateSetting).toHaveBeenCalledWith('terminalFont', 'Fira Code')
   })
 
-  it('saves the terminal font on Enter, only when it changed', () => {
+  it('shows a saved font not in the list under Other, saved on Enter when changed', () => {
     const { onUpdateSetting, getByLabelText } = renderModal({
       settings: { ...DEFAULT_SETTINGS, terminalFont: 'Hack' },
     })
-    const input = getByLabelText('Terminal font') as HTMLInputElement
+    expect((getByLabelText('Terminal font') as HTMLSelectElement).value).toBe(
+      '\u0000other',
+    )
+    const input = getByLabelText('Font name') as HTMLInputElement
     expect(input.value).toBe('Hack')
     fireEvent.keyDown(input, { key: 'Enter' })
     expect(onUpdateSetting).not.toHaveBeenCalled()
     fireEvent.change(input, { target: { value: '' } })
-    fireEvent.keyDown(input, { key: 'a' })
-    expect(onUpdateSetting).not.toHaveBeenCalled()
     fireEvent.keyDown(input, { key: 'Enter' })
     expect(onUpdateSetting).toHaveBeenCalledWith('terminalFont', '')
   })
@@ -1562,7 +1677,8 @@ describe('SettingsModal', () => {
     it('shows the rows found in every group, under a button for each', () => {
       renderModal()
       type('font')
-      expect(found()).toEqual(['terminal', 'files'])
+      expect(found()).toEqual(['appearance', 'terminal', 'files'])
+      expect(row('settings.uiFont')).not.toHaveAttribute('hidden')
       expect(row('settings.font')).not.toHaveAttribute('hidden')
       expect(row('settings.fontSize')).not.toHaveAttribute('hidden')
       expect(row('settings.wrap')).toHaveAttribute('hidden')
@@ -1657,7 +1773,8 @@ describe('SettingsModal', () => {
     it("matches words across a row and its group's title", () => {
       renderModal()
       type('terminal font')
-      expect(found()).toEqual(['terminal'])
+      // The interface font's hint names the terminal's font
+      expect(found()).toEqual(['appearance', 'terminal'])
       expect(row('settings.font')).not.toHaveAttribute('hidden')
       expect(row('settings.wrap')).toHaveAttribute('hidden')
     })

@@ -221,6 +221,23 @@ export default {
   'settings.ime.sendOnlyDesc': 'Gửi chữ vào terminal, không nhấn Enter',
   'settings.ime.sendEnter': 'Gửi + Enter',
   'settings.ime.sendEnterDesc': 'Gửi chữ rồi tự nhấn Enter',
+  'settings.uiScale': 'Cỡ giao diện',
+  'settings.uiScaleDesc':
+    'Cỡ của mọi thứ trong cửa sổ này, cả terminal: nhỏ hơn thì hiện được nhiều hơn trên màn hình',
+  'settings.keywords.uiScale': 'thu phóng, cỡ chữ, phóng to, thu nhỏ',
+  'settings.chatTextSize': 'Cỡ chữ Chat',
+  'settings.chatTextSizeDesc':
+    'Cỡ chữ của cuộc trò chuyện trong Chat, tính bằng px; 16 là cỡ thường. Terminal giữ cỡ riêng (cỡ chữ trong menu)',
+  'settings.keywords.chatTextSize': 'cỡ chữ, thu phóng, nhỏ hơn, lớn hơn',
+  'settings.sidebarScale': 'Cỡ chữ thanh bên',
+  'settings.sidebarScaleDesc':
+    'Cỡ chữ và các dòng của thanh bên, tính bằng phần trăm; 100 là cỡ thường. Thanh tiêu đề của nó giữ nguyên cỡ',
+  'settings.keywords.sidebarScale':
+    'cỡ chữ, thu phóng, nhỏ hơn, lớn hơn, danh sách phiên',
+  'settings.uiFont': 'Phông chữ giao diện',
+  'settings.uiFontDesc':
+    'Một phông chữ cho menu, danh sách và Chat: có sẵn trong Termote (đơn cách) hoặc đã cài trên máy này; Mặc định giữ phông của kiểu giao diện, Khác… để nhập tên bất kỳ. Terminal vẫn dùng phông monospace riêng (Phông chữ terminal)',
+  'settings.keywords.uiFont': 'font chữ, kiểu chữ',
   'settings.chatSend': 'Gửi tin nhắn và bình luận bằng',
   'settings.chatSend.ctrlEnter': 'Ctrl+Enter',
   'settings.chatSend.ctrlEnterDesc':
@@ -240,7 +257,13 @@ export default {
     'Các phím bên dưới terminal (trên máy tính). Khi ẩn đi, các thao tác chọn chữ, lịch sử lệnh, đính kèm ảnh, ô nhập IME và chế độ copy vẫn có trong bảng lệnh',
 
   'settings.font': 'Phông chữ terminal',
-  'settings.fontDesc': 'Phông đã cài trên thiết bị này, ví dụ một Nerd Font',
+  'settings.fontDesc':
+    'Một phông đơn cách: có sẵn trong Termote (trên mọi thiết bị), đã cài trên thiết bị này như một Nerd Font, hay tên bất kỳ ở Khác…',
+  'settings.fontDefault': 'Mặc định',
+  'settings.fontOther': 'Khác…',
+  'settings.fontBundled': 'Có sẵn trong Termote',
+  'settings.fontInstalled': 'Trên thiết bị này',
+  'settings.fontName': 'Tên phông',
   'settings.contextMenu': 'Tắt menu chuột phải',
   'settings.contextMenuDesc': 'Không mở menu ngữ cảnh trên vùng terminal',
   'settings.copyOnSelect': 'Bôi đen là sao chép',

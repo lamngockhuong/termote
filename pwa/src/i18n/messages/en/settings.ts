@@ -228,6 +228,24 @@ export default {
   'settings.ime.sendOnlyDesc': 'Send text to terminal without Enter',
   'settings.ime.sendEnter': 'Send + Enter',
   'settings.ime.sendEnterDesc': 'Send text then press Enter automatically',
+  'settings.uiScale': 'Interface size',
+  'settings.uiScaleDesc':
+    'The size of everything in this window, the terminal too: smaller shows more on the screen',
+  'settings.keywords.uiScale':
+    'zoom, text size, font size, scale, smaller, bigger',
+  'settings.chatTextSize': 'Chat text size',
+  'settings.chatTextSizeDesc':
+    "The size of the conversation's text in Chat, in px; 16 is the usual size. The terminal keeps its own (its font size in the menu)",
+  'settings.keywords.chatTextSize': 'font size, zoom, smaller, bigger',
+  'settings.sidebarScale': 'Sidebar text size',
+  'settings.sidebarScaleDesc':
+    "The size of the sidebar's text and rows, in percent; 100 is the usual size. Its title bar keeps its size",
+  'settings.keywords.sidebarScale':
+    'font size, zoom, smaller, bigger, sessions list',
+  'settings.uiFont': 'Interface font',
+  'settings.uiFontDesc':
+    "A font for menus, lists and Chat: one built into Termote (monospace) or one installed on this device; Default keeps the style's, Other… takes any name. The terminal keeps its monospace font (Terminal font)",
+  'settings.keywords.uiFont': 'typeface, sans-serif',
   'settings.chatSend': 'Send messages and comments with',
   'settings.chatSend.ctrlEnter': 'Ctrl+Enter',
   'settings.chatSend.ctrlEnterDesc':
@@ -245,7 +263,13 @@ export default {
     'The keys under the terminal (desktop). Hidden, select text, command history, attach image, IME input and copy mode stay in the command palette',
   // Terminal
   'settings.font': 'Terminal font',
-  'settings.fontDesc': 'A font installed on this device, such as a Nerd Font',
+  'settings.fontDesc':
+    'A monospace font: one built into Termote (on every device), one installed on this device such as a Nerd Font, or any name under Other…',
+  'settings.fontDefault': 'Default',
+  'settings.fontOther': 'Other…',
+  'settings.fontBundled': 'Built into Termote',
+  'settings.fontInstalled': 'On this device',
+  'settings.fontName': 'Font name',
   'settings.contextMenu': 'Disable right-click menu',
   'settings.contextMenuDesc': 'Block context menu on terminal area',
   'settings.copyOnSelect': 'Copy on select',

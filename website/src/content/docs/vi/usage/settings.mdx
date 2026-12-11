@@ -74,6 +74,39 @@ một chương trình khác (không phải shell hay agent) thì chưa có Chat,
 chương trình ấy thoát. Pane vừa tách hoặc vừa chọn trong tab đang xem cũng mở ở terminal. Bạn chuyển qua lại
 trên thanh tiêu đề lúc nào cũng được, và tab để ở chế độ nào thì lần sau mở lại đúng chế độ đó.
 
+## Cỡ chữ Chat
+
+Cài đặt → Giao diện → **Cỡ chữ Chat** đặt cỡ chữ của cuộc trò chuyện trong Chat, từ 12 đến 18 px (16, mặc
+định, là cỡ vốn có). Nó chỉ đổi Chat: terminal giữ cỡ riêng (cỡ chữ trong menu), và dùng được trên mọi thiết
+bị, không chỉ trong ứng dụng desktop. Mặc định nó tắt: ở 16 px, Chat hiển thị y như trước; chọn cỡ khác để
+bật.
+
+## Cỡ chữ thanh bên
+
+Cài đặt → Giao diện → **Cỡ chữ thanh bên** vẽ chữ và các dòng của thanh bên ở 80 đến 110 phần trăm (100, mặc
+định, là cỡ thường). Độ rộng vẫn như bạn đặt, thanh tiêu đề giữ nguyên cỡ, và các menu mở từ thanh bên vẫn
+mở ngay tại con trỏ. Mặc định nó tắt: ở 100, thanh bên hiển thị y như trước; chọn cỡ khác để bật.
+
+## Cỡ giao diện (chỉ ứng dụng desktop)
+
+Cài đặt → Giao diện → **Cỡ giao diện** thu phóng cửa sổ của ứng dụng desktop: **75%**, **80%**, **90%**,
+**100%** (mặc định), **110%** hoặc **125%**. Mọi thứ trong cửa sổ đổi cỡ, cả terminal, nên cỡ nhỏ hơn hiện
+được nhiều chữ hơn trên màn hình. Phím thu phóng của webview vẫn tắt (Ctrl+- và Ctrl+= đi vào terminal), nên
+ứng dụng thu phóng bằng cài đặt này. Trình duyệt có phím thu phóng riêng (Ctrl+-, Ctrl+= và Ctrl+0), nên cài
+đặt chỉ hiện trong ứng dụng. Mặc định nó tắt: ở 100%, cửa sổ giữ cỡ vốn có của webview; chọn cỡ khác để
+bật.
+
+## Phông chữ giao diện
+
+Cài đặt → Giao diện → **Phông chữ giao diện** là một phông đã cài trên thiết bị này cho menu, danh sách, Cài
+đặt và Chat. Danh sách bắt đầu với bốn phông đơn cách có sẵn trong Termote (JetBrains Mono, Fira Code, Space
+Mono, IBM Plex Mono, như ở [Font terminal](#font-terminal)), rồi hiện các phông giao diện thông dụng mà thiết bị này có (Segoe UI, Inter, Roboto…), mỗi
+phông vẽ bằng chính nó: Termote kiểm tra một danh sách tên quen thuộc ngay trên thiết bị, vì trang web không
+liệt kê được mọi phông đã cài. **Khác…** để nhập tên bất kỳ (nhiều tên cách nhau bằng dấu phẩy). **Mặc định**
+giữ phông của kiểu giao diện. Terminal, code và các nhãn mà kiểu giao diện vẽ bằng phông đơn cách
+vẫn giữ phông đơn cách: đặt phông của terminal ở [Font terminal](#font-terminal). Mặc định nó tắt:
+**Mặc định** giữ phông của kiểu giao diện như trước; chọn một phông để bật.
+
 ## Hành vi gửi text
 
 Cài đặt **Cách gửi chữ từ ô nhập** quyết định điều gì xảy ra khi bạn chạm **Gửi chữ** trong chế độ nhập
@@ -476,7 +509,10 @@ mở bằng **Mở trong cửa sổ mới** luôn mang tên tab hoặc file củ
 
 ## Font terminal
 
-Cài đặt **Phông chữ terminal** là phông terminal dùng, nhập theo tên (ví dụ `JetBrainsMono Nerd Font`). Phông phải được cài trên thiết bị đang chạy trình duyệt; nếu chưa cài, terminal quay về phông chữ đơn cách của hệ thống. Bạn có thể nhập nhiều tên, cách nhau bằng dấu phẩy. Giá trị được lưu khi bạn rời khỏi ô nhập hoặc nhấn Enter.
+Cài đặt **Phông chữ terminal** là phông terminal dùng. Danh sách bắt đầu với bốn phông có sẵn trong Termote,
+trên mọi thiết bị, cả điện thoại: **JetBrains Mono**, **Fira Code**, **Space Mono** và **IBM Plex Mono** (giấy
+phép SIL Open Font; chữ Latin, Latin mở rộng và tiếng Việt, khoảng 280 KB, chỉ tải về lần đầu bạn chọn một phông, rồi được giữ lại để dùng offline; trước đó không có
+gì thay đổi, và chữ đơn cách của kiểu giao diện vẫn dùng phông của thiết bị). Sau đó là các phông đơn cách thông dụng mà thiết bị này có (Cascadia Code, Consolas, JetBrains Mono, Fira Code, Nerd Font…), mỗi phông vẽ bằng chính nó; **Khác…** để nhập tên bất kỳ (ví dụ `JetBrainsMono Nerd Font`, nhiều tên cách nhau bằng dấu phẩy), lưu khi bạn rời khỏi ô nhập hoặc nhấn Enter. Phông phải được cài trên thiết bị đang chạy trình duyệt; nếu chưa cài, terminal quay về phông chữ đơn cách của hệ thống.
 
 Biểu tượng Nerd Font (prompt theme như Starship hay Powerlevel10k, biểu tượng file trong `eza` hoặc `lsd`) hiện được mà không cần chỉnh gì: Termote kèm sẵn Symbols Nerd Font và dùng nó cho mọi biểu tượng mà phông đã chọn không có, kể cả trên điện thoại, nơi không cài được Nerd Font.
 
