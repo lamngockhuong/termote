@@ -1036,12 +1036,20 @@ export default function App({
   if (viewShown) lastViewRef.current = currentView
   const coverView = lastViewRef.current
   // Each pane comes back on the view (and side panel) it was left on; one
-  // never shown opens on the view Settings names (the terminal by default;
-  // Chat falls back to it where Chat is not offered). Before paint, so the
+  // never shown opens on the terminal, or on Chat when Settings names it, the
+  // pane is in another tab than the one shown before (a pane split or picked
+  // in the same tab stays on the terminal) and Chat is offered there now: one
+  // kept as Chat while it is not would turn to Chat later, under the user's
+  // typing, once the program running there exits. Before paint, so the
   // previous pane's view never flashes on the new one.
   const viewPaneRef = useRef(viewPaneId)
-  const newTabViewRef = useRef(settings.newTabView)
-  newTabViewRef.current = settings.newTabView
+  const viewTabRef = useRef(activeSession.id)
+  const activeTabRef = useRef(activeSession.id)
+  activeTabRef.current = activeSession.id
+  const newTabChatRef = useRef(false)
+  newTabChatRef.current =
+    settings.newTabView === 'chat' &&
+    switcherViews.some((v) => v.id === CHAT_VIEW_ID)
   // The view a link asked for a pane not on screen yet: a focus window
   // keeps no pane view to find it in once the pane shows
   const linkViewRef = useRef<{ paneId: string; view: string } | null>(null)
@@ -1071,6 +1079,8 @@ export default function App({
   useLayoutEffect(() => {
     if (viewPaneRef.current !== viewPaneId) {
       viewPaneRef.current = viewPaneId
+      const newTab = viewTabRef.current !== activeTabRef.current
+      viewTabRef.current = activeTabRef.current
       const asked = linkViewRef.current
       linkViewRef.current = null
       const keepTerminal = keepTerminalRef.current === viewPaneId
@@ -1091,7 +1101,7 @@ export default function App({
       if (keepTerminal && saved) savePaneView(viewPaneId, saved)
       setViewId(
         saved?.view ??
-          (newTabViewRef.current === 'chat' ? CHAT_VIEW_ID : TERMINAL_VIEW_ID),
+          (newTab && newTabChatRef.current ? CHAT_VIEW_ID : TERMINAL_VIEW_ID),
       )
       setSidePanelId(saved?.panel ?? null)
       setPanelMaximizedOn(saved?.maximized ?? false)
