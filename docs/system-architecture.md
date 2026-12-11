@@ -658,7 +658,7 @@ Claude Code's questions (AskUserQuestion) can also arrive as data, beside the sc
 signed-in browser turns "Claude Code questions" on in Settings, Termote adds three hook entries to the
 `hooks` of Claude Code's `settings.json` (`claude_hook_install.go`, manifest in
 `<stateDir>/claude-hook/manifest.json`): `PermissionRequest` and `PostToolUse` for `AskUserQuestion`, and
-`Stop`, each running `<stableExe> claude-hook` in exec form. The command (`cli_claude_hook.go`) relays the
+`Stop`, each running `<stableExe> claude-hook` in exec form (on Windows through PowerShell: exec form cannot spawn the `.cmd` launcher). The command (`cli_claude_hook.go`) relays the
 event to `POST /api/mux/claude-hook` over the local socket; the server holds a `PermissionRequest` of
 exactly one Claude pane's session (`claude_hook.go`) and, while it is held, `agent/prompt` gives a card
 built from its JSON (`agent_claude_hook_card.go`: one question a `select`/`multiselect` card, several a

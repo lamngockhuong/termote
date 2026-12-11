@@ -486,6 +486,7 @@ func TestClaudeHookInstall(t *testing.T) {
 	s := newClaudeHookInstaller(filepath.Join(t.TempDir(), "claude-hook"), "/opt/termote/bin/termote", "release")
 	s.claudeVersion = func() string { return "2.1.339" }
 	s.managed = nil
+	s.goos = "linux"
 	if err := s.install(dir); err != nil {
 		t.Fatal(err)
 	}
@@ -525,6 +526,48 @@ func TestClaudeHookInstall(t *testing.T) {
 	}
 	if len(s.installedDirs()) != 0 {
 		t.Errorf("still listed")
+	}
+}
+
+// On Windows the launcher is a .cmd, which exec form cannot spawn: the entry
+// runs it through PowerShell, and the exec-form entry an older Termote added
+// is replaced, not left beside it.
+func TestClaudeHookInstallWindows(t *testing.T) {
+	dir := t.TempDir()
+	exe := `C:\Users\a b's\AppData\Local\termote\bin\termote.cmd`
+	s := newClaudeHookInstaller(filepath.Join(t.TempDir(), "claude-hook"), exe, "release")
+	s.goos = "windows"
+	s.managed = nil
+	old := compactJSON(map[string]any{"hooks": []any{map[string]any{"type": "command", "command": exe,
+		"args": []string{claudeHookArg}, "timeout": 10}}})
+	settings := `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"notify"}]},` + string(old) + `]}}`
+	os.WriteFile(filepath.Join(dir, claudeSettingsFile), []byte(settings), 0o600)
+	if err := s.saveManifest(claudeHookManifest{Entries: []claudeHookDirEntry{{Dir: dir, HooksExisted: true,
+		Added: []claudeHookAdded{{Event: "Stop", Entry: old}}}}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.install(dir); err != nil {
+		t.Fatal(err)
+	}
+	var v struct {
+		Hooks map[string][]json.RawMessage `json:"hooks"`
+	}
+	got := readSettingsJSON(t, dir)
+	if err := json.Unmarshal([]byte(got), &v); err != nil {
+		t.Fatal(err)
+	}
+	want := canonicalJSON(json.RawMessage(`{"hooks":[{"command":"& 'C:\\Users\\a b''s\\AppData\\Local\\termote\\bin\\termote.cmd' claude-hook; exit $LASTEXITCODE","shell":"powershell","timeout":10,"type":"command"}]}`))
+	if len(v.Hooks["Stop"]) != 2 || !strings.Contains(string(v.Hooks["Stop"][0]), "notify") || canonicalJSON(v.Hooks["Stop"][1]) != want {
+		t.Fatalf("hooks = %s", got)
+	}
+	if err := s.install(dir); err != nil || readSettingsJSON(t, dir) != got {
+		t.Errorf("second install changed it: %v", err)
+	}
+	if o, err := s.uninstall(dir); err != nil || o != claudeHookRemoved {
+		t.Fatalf("uninstall = %v %v", o, err)
+	}
+	if got := readSettingsJSON(t, dir); strings.Contains(got, "termote") || !strings.Contains(got, "notify") {
+		t.Errorf("after uninstall = %s", got)
 	}
 }
 
