@@ -1518,6 +1518,47 @@ describe('ChatView agent state', () => {
     }
   })
 
+  it('leaves the conversation at its inherited size by default', () => {
+    set({ entries: entries(1), status: 'idle' })
+    render(<ChatView {...props} />)
+    expect(
+      screen.getByRole('region', { name: 'Conversation' }).style.fontSize,
+    ).toBe('')
+  })
+
+  it('draws the conversation at the chat text size', () => {
+    localStorage.setItem(
+      'termote-settings',
+      JSON.stringify({ chatTextSize: 13 }),
+    )
+    try {
+      set({ entries: entries(1), status: 'idle' })
+      render(<ChatView {...props} />)
+      expect(screen.getByRole('region', { name: 'Conversation' })).toHaveStyle({
+        fontSize: '13px',
+      })
+    } finally {
+      localStorage.removeItem('termote-settings')
+    }
+  })
+
+  it('draws a chosen layout at the chat text size', () => {
+    localStorage.setItem(
+      'termote-settings',
+      JSON.stringify({ chatLayout: 'cards', chatTextSize: 13 }),
+    )
+    try {
+      set({ entries: entries(1), status: 'idle' })
+      render(<ChatView {...props} />)
+      const region = screen.getByRole('region', { name: 'Conversation' })
+      expect(region).toHaveAttribute('data-chat-layout', 'cards')
+      expect(region).toHaveStyle({ fontSize: '13px' })
+      expect(region.style.getPropertyValue('--chat-agent')).not.toBe('')
+    } finally {
+      localStorage.removeItem('termote-settings')
+    }
+  })
+
   it('shows the working line under the conversation while the agent works', () => {
     promptStore.activity = {
       label: 'Incubating',

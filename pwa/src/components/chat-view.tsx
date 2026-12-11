@@ -49,6 +49,7 @@ import {
 } from '../utils/chat-outgoing'
 import { selectionText } from '../utils/chat-quote'
 import { setChatSelection } from '../utils/chat-selection'
+import { DEFAULT_CHAT_TEXT_SIZE } from '../utils/chat-text-size'
 import type { LineMark } from '../utils/file-position'
 import {
   rememberPrompt,
@@ -454,7 +455,11 @@ function AgentChat({
   // Settings → Appearance → Running work in the composer: what runs beside
   // the conversation in the composer's chip and the card it opens, instead
   // of the list's last row and the subagents' strip
-  const { chatRunningChip: runningChip, chatLayout } = useSettings().settings
+  const {
+    chatRunningChip: runningChip,
+    chatLayout,
+    chatTextSize,
+  } = useSettings().settings
   // A message that came in after the conversation showed fades in: not its
   // history, nor older messages loaded above it (before the first one known)
   const isNew = useNewKeys(
@@ -926,12 +931,20 @@ function AgentChat({
           className={`min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-3 py-3 ${column ? '[scrollbar-gutter:stable_both-edges]' : turns.length >= RAIL_MIN_TURNS ? 'md:pl-7' : ''}`}
           data-native-menu
           // Cards or bubbles (chat-cards.css); Classic, the default, adds
-          // nothing. The agent's name titles their replies.
+          // nothing. The agent's name titles their replies. The Chat text
+          // size: the default leaves the inherited size alone
           data-chat-layout={chatLayout === 'classic' ? undefined : chatLayout}
           style={
-            chatLayout === 'classic'
+            chatLayout === 'classic' && chatTextSize === DEFAULT_CHAT_TEXT_SIZE
               ? undefined
-              : ({ '--chat-agent': JSON.stringify(agent) } as CSSProperties)
+              : ({
+                  ...(chatLayout !== 'classic' && {
+                    '--chat-agent': JSON.stringify(agent),
+                  }),
+                  ...(chatTextSize !== DEFAULT_CHAT_TEXT_SIZE && {
+                    fontSize: `${chatTextSize}px`,
+                  }),
+                } as CSSProperties)
           }
         >
           <ChatFileLinkContext.Provider value={openFile}>

@@ -32,9 +32,9 @@ tiêu đề.
 
 | Nhóm                | Gồm những gì                                                                                                                                                                                                                                                                                                                                                  |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Giao diện**       | [Kiểu giao diện](#kiểu-giao-diện), [màu nhấn](#màu-nhấn), chế độ sáng tối và [ngôn ngữ](#ngôn-ngữ)                                                                                                                                                                                                                                                            |
-| **Thanh bên & tab** | [Bố cục sidebar](#bố-cục-sidebar-chỉ-desktop), [thanh tab phiên](#hiện-thanh-tab-phiên-chỉ-desktop), [nhóm tab](#nhóm-tab-chỉ-desktop), [vị trí thanh công cụ](#vị-trí-thanh-công-cụ-chỉ-desktop), [phiên đang chờ lên đầu](#phiên-đang-chờ-lên-đầu), [tab mới mở ở chế độ](#tab-mới-mở-ở-chế-độ), chip máy chủ và [chu kỳ cập nhật danh sách phiên](#chu-kỳ-cập-nhật-danh-sách-phiên) |
-| **Chat**            | [Độ rộng chat](#độ-rộng-chat), [bố cục Chat](#bố-cục-chat), [Markdown](#markdown), [những gì đang chạy, hiện ở ô soạn tin](#những-gì-đang-chạy-hiện-ở-ô-soạn-tin), [hiện câu trả lời đang viết](#hiện-câu-trả-lời-đang-viết) và, trên máy tính, phím gửi tin nhắn                                                                                                                                                                                                 |
+| **Giao diện**       | [Kiểu giao diện](#kiểu-giao-diện), [màu nhấn](#màu-nhấn), chế độ sáng tối, [ngôn ngữ](#ngôn-ngữ), [phông chữ giao diện](#phông-chữ-giao-diện) và, trong ứng dụng desktop, [cỡ giao diện](#cỡ-giao-diện-chỉ-ứng-dụng-desktop)                                                                                                                                                                                                                                                            |
+| **Thanh bên & tab** | [Bố cục sidebar](#bố-cục-sidebar-chỉ-desktop), [cỡ chữ thanh bên](#cỡ-chữ-thanh-bên), [thanh tab phiên](#hiện-thanh-tab-phiên-chỉ-desktop), [nhóm tab](#nhóm-tab-chỉ-desktop), [vị trí thanh công cụ](#vị-trí-thanh-công-cụ-chỉ-desktop), [phiên đang chờ lên đầu](#phiên-đang-chờ-lên-đầu), [tab mới mở ở chế độ](#tab-mới-mở-ở-chế-độ), chip máy chủ và [chu kỳ cập nhật danh sách phiên](#chu-kỳ-cập-nhật-danh-sách-phiên) |
+| **Chat**            | [Độ rộng chat](#độ-rộng-chat), [bố cục Chat](#bố-cục-chat), [Markdown](#markdown), [những gì đang chạy, hiện ở ô soạn tin](#những-gì-đang-chạy-hiện-ở-ô-soạn-tin), [hiện câu trả lời đang viết](#hiện-câu-trả-lời-đang-viết), [cỡ chữ Chat](#cỡ-chữ-chat) và, trên máy tính, phím gửi tin nhắn                                                                                                                                                                                                 |
 | **Terminal**        | [Font terminal](#font-terminal), [menu chuột phải](#tắt-menu-chuột-phải), [tự sao chép khi bôi đen](#tự-sao-chép-khi-bôi-đen), [vẽ bằng GPU](#vẽ-terminal-bằng-gpu) và các dòng của Herdr, herdr-core                                                                                                                                                         |
 | **Bàn phím**        | [Hành vi gửi text](#hành-vi-gửi-text), [nguồn nút Paste](#nguồn-nút-paste), [toolbar mặc định mở rộng](#toolbar-mặc-định-mở-rộng) và, trên máy tính, thanh phím                                                                                                                                                                                              |
 | **Phím tắt**        | Phím của các lệnh trong ứng dụng, trên máy tính ([Phím tắt](/vi/usage/keyboard-shortcuts/))                                                                                                                                                                                                                                                                   |
@@ -162,6 +162,39 @@ Trên tmux, Chat hiện từng command cùng output, đọc lại từ text củ
 của pane và gõ những gì bạn gửi như khi gõ phím, chỉ từ chối khi terminal đang hỏi mật khẩu. Zellij và psmux không
 có Terminal. Không có gì được gửi tới agent. Xem
 [Chạy command từ Chat](/vi/usage/agent-chat/#chạy-command-từ-chat).
+
+## Cỡ chữ Chat
+
+Cài đặt → Chat → **Cỡ chữ Chat**, nằm dưới mục “Chạy command từ Chat”, đặt cỡ chữ của cuộc trò chuyện trong Chat, từ 12 đến 18 px (16, mặc
+định, là cỡ vốn có). Nó chỉ đổi Chat: terminal giữ cỡ riêng (cỡ chữ trong menu), và dùng được trên mọi thiết
+bị, không chỉ trong ứng dụng desktop. Mặc định nó tắt: ở 16 px, Chat hiển thị y như trước; chọn cỡ khác để
+bật.
+
+## Cỡ chữ thanh bên
+
+Cài đặt → Thanh bên & tab → **Cỡ chữ thanh bên**, dưới Bố cục sidebar, vẽ chữ và các dòng của thanh bên ở 80 đến 110 phần trăm (100, mặc
+định, là cỡ thường). Độ rộng vẫn như bạn đặt, thanh tiêu đề giữ nguyên cỡ, và các menu mở từ thanh bên vẫn
+mở ngay tại con trỏ. Mặc định nó tắt: ở 100, thanh bên hiển thị y như trước; chọn cỡ khác để bật.
+
+## Cỡ giao diện (chỉ ứng dụng desktop)
+
+Cài đặt → Giao diện → **Cỡ giao diện** thu phóng cửa sổ của ứng dụng desktop: **75%**, **80%**, **90%**,
+**100%** (mặc định), **110%** hoặc **125%**. Mọi thứ trong cửa sổ đổi cỡ, cả terminal, nên cỡ nhỏ hơn hiện
+được nhiều chữ hơn trên màn hình. Phím thu phóng của webview vẫn tắt (Ctrl+- và Ctrl+= đi vào terminal), nên
+ứng dụng thu phóng bằng cài đặt này. Trình duyệt có phím thu phóng riêng (Ctrl+-, Ctrl+= và Ctrl+0), nên cài
+đặt chỉ hiện trong ứng dụng. Mặc định nó tắt: ở 100%, cửa sổ giữ cỡ vốn có của webview; chọn cỡ khác để
+bật.
+
+## Phông chữ giao diện
+
+Cài đặt → Giao diện → **Phông chữ giao diện** là một phông đã cài trên thiết bị này cho menu, danh sách, Cài
+đặt và Chat. Danh sách bắt đầu với bốn phông đơn cách có sẵn trong Termote (JetBrains Mono, Fira Code, Space
+Mono, IBM Plex Mono, như ở [Font terminal](#font-terminal)), rồi hiện các phông giao diện thông dụng mà thiết bị này có (Segoe UI, Inter, Roboto…), mỗi
+phông vẽ bằng chính nó: Termote kiểm tra một danh sách tên quen thuộc ngay trên thiết bị, vì trang web không
+liệt kê được mọi phông đã cài. **Khác…** để nhập tên bất kỳ (nhiều tên cách nhau bằng dấu phẩy). **Mặc định**
+giữ phông của kiểu giao diện. Terminal, code và các nhãn mà kiểu giao diện vẽ bằng phông đơn cách
+vẫn giữ phông đơn cách: đặt phông của terminal ở [Font terminal](#font-terminal). Mặc định nó tắt:
+**Mặc định** giữ phông của kiểu giao diện như trước; chọn một phông để bật.
 
 ## Hành vi gửi text
 
@@ -566,7 +599,10 @@ mở bằng **Mở trong cửa sổ mới** luôn mang tên tab hoặc file củ
 
 ## Font terminal
 
-Cài đặt **Phông chữ terminal** là phông terminal dùng, nhập theo tên (ví dụ `JetBrainsMono Nerd Font`). Phông phải được cài trên thiết bị đang chạy trình duyệt; nếu chưa cài, terminal quay về phông chữ đơn cách của hệ thống. Bạn có thể nhập nhiều tên, cách nhau bằng dấu phẩy. Giá trị được lưu khi bạn rời khỏi ô nhập hoặc nhấn Enter.
+Cài đặt **Phông chữ terminal** là phông terminal dùng. Danh sách bắt đầu với bốn phông có sẵn trong Termote,
+trên mọi thiết bị, cả điện thoại: **JetBrains Mono**, **Fira Code**, **Space Mono** và **IBM Plex Mono** (giấy
+phép SIL Open Font; chữ Latin, Latin mở rộng và tiếng Việt, khoảng 280 KB, chỉ tải về lần đầu bạn chọn một phông, rồi được giữ lại để dùng offline; trước đó không có
+gì thay đổi, và chữ đơn cách của kiểu giao diện vẫn dùng phông của thiết bị). Sau đó là các phông đơn cách thông dụng mà thiết bị này có (Cascadia Code, Consolas, JetBrains Mono, Fira Code, Nerd Font…), mỗi phông vẽ bằng chính nó; **Khác…** để nhập tên bất kỳ (ví dụ `JetBrainsMono Nerd Font`, nhiều tên cách nhau bằng dấu phẩy), lưu khi bạn rời khỏi ô nhập hoặc nhấn Enter. Phông phải được cài trên thiết bị đang chạy trình duyệt; nếu chưa cài, terminal quay về phông chữ đơn cách của hệ thống.
 
 Biểu tượng Nerd Font (prompt theme như Starship hay Powerlevel10k, biểu tượng file trong `eza` hoặc `lsd`) hiện được mà không cần chỉnh gì: Termote kèm sẵn Symbols Nerd Font và dùng nó cho mọi biểu tượng mà phông đã chọn không có, kể cả trên điện thoại, nơi không cài được Nerd Font.
 

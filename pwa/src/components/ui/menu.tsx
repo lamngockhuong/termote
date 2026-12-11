@@ -262,14 +262,22 @@ export function Menu({
   // called while the menu is open, so both elements are there.
   const placeInViewport = () => {
     const list = listRef.current!
-    const size = { width: list.offsetWidth, height: list.offsetHeight }
+    // Under a zoomed part of the page (the sidebar's text size) the menu's
+    // own lengths are zoomed too: placed in screen pixels, set in its own
+    const zoom =
+      (list as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom || 1
+    const size = {
+      width: list.offsetWidth * zoom,
+      height: list.offsetHeight * zoom,
+    }
     const view = menuViewport()
     const at = point
       ? placeMenuAtPoint(point, size, view)
       : placeMenu(anchor()!.getBoundingClientRect(), size, align, view, side)
-    list.style.left = `${at.left}px`
-    list.style.top = `${at.top}px`
-    list.style.maxHeight = at.maxHeight === undefined ? '' : `${at.maxHeight}px`
+    list.style.left = `${at.left / zoom}px`
+    list.style.top = `${at.top / zoom}px`
+    list.style.maxHeight =
+      at.maxHeight === undefined ? '' : `${at.maxHeight / zoom}px`
   }
   const placeRef = useRef(placeInViewport)
   placeRef.current = placeInViewport
