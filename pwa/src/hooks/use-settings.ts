@@ -283,6 +283,7 @@ export interface Settings {
   // (chat-running.tsx); off, the conversation's last row says how many
   // commands still run and a strip lists the subagents
   chatRunningChip: boolean
+  shellChat: boolean // Chat: run shell commands in a pane with no agent (off by default)
   // herdr: size the pane to this device while it shows it (Caps.driveSize);
   // by default on with a mouse or trackpad only (fitPaneDefault)
   fitPaneToDevice: boolean
@@ -353,6 +354,7 @@ export const DEFAULTS: Settings = {
   chatWidth: DEFAULT_CHAT_WIDTH,
   newTabView: DEFAULT_NEW_TAB_VIEW,
   chatRunningChip: true,
+  shellChat: false,
   fitPaneToDevice: false,
   herdrLayoutView: true,
   sidebarFilter: DEFAULT_SIDEBAR_FILTER,
@@ -458,6 +460,7 @@ export const SETTING_RESOLVERS: {
   chatWidth: resolveChatWidth,
   newTabView: resolveNewTabView,
   chatRunningChip: (v) => resolveBoolean('chatRunningChip', v),
+  shellChat: (v) => resolveBoolean('shellChat', v),
   fitPaneToDevice: (v) => (typeof v === 'boolean' ? v : fitPaneDefault()),
   herdrLayoutView: (v) => resolveBoolean('herdrLayoutView', v),
   sidebarFilter: resolveSidebarFilter,

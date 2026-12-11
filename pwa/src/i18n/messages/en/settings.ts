@@ -245,6 +245,9 @@ export default {
   'settings.chatRunningChip': 'Running work in the composer',
   'settings.chatRunningChipDesc':
     'In Chat, a chip beside the message box buttons says what still runs: the commands a finished turn left running in the background and the subagents at work. Tap it for a card that names each one and how long it has run. Off, a row at the end of the conversation says how many commands still run and a strip above the message box lists the subagents.',
+  'settings.shellChat': 'Run commands from Chat',
+  'settings.shellChatDesc':
+    "In a pane that shows only its shell, Chat's start box also offers Terminal: what you send runs as a command in that pane, and Chat shows its output, read from the pane's screen. Nothing is sent to an agent",
   // Keyboard
   'settings.ime': 'Text input send behavior',
   'settings.ime.sendOnly': 'Send text only',

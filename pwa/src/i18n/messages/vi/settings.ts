@@ -239,6 +239,9 @@ export default {
   'settings.chatRunningChip': 'Những gì đang chạy, hiện ở ô soạn tin',
   'settings.chatRunningChipDesc':
     'Trong Chat, một chip cạnh các nút của ô soạn tin cho biết những gì còn đang chạy: các lệnh vẫn chạy nền sau khi lượt trả lời đã xong và các subagent đang làm việc. Chạm vào chip để mở một thẻ ghi tên từng mục và thời gian đã chạy. Khi tắt, một dòng ở cuối cuộc trò chuyện báo còn bao nhiêu lệnh chạy nền, và một dải phía trên ô soạn tin liệt kê các subagent.',
+  'settings.shellChat': 'Chạy command từ Chat',
+  'settings.shellChatDesc':
+    'Trong một pane chỉ có shell, ô bắt đầu của Chat có thêm Terminal: những gì bạn gửi chạy như một command trong pane đó, và Chat hiện output đọc từ màn hình của pane. Không có gì được gửi tới agent',
 
   'settings.ime': 'Cách gửi chữ từ ô nhập',
   'settings.ime.sendOnly': 'Chỉ gửi chữ',

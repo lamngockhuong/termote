@@ -68,6 +68,13 @@
       "description": "Chat: one chip in the composer for what still runs (the background commands a finished Claude Code turn left running, the running subagents), opening a card that names each and how long it has run (off: a row at the end of the conversation says how many commands run, and a strip lists the subagents)"
     },
     {
+      "key": "shellChat",
+      "store": "settings",
+      "type": "boolean",
+      "default": false,
+      "description": "Chat in a pane with no agent: offer Terminal in the start composer, to run shell commands typed into the pane and read back from its text"
+    },
+    {
       "key": "language",
       "store": "settings",
       "type": "enum",

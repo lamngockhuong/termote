@@ -476,7 +476,11 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   removed, trailing spaces and the blank rows at the bottom dropped; format characters (bidi,
   zero-width) stay, and the Select text sheet shows them as `⟨U+XXXX⟩` while copying the
   character itself. `Cache-Control: no-store`, `muxTimeout`, internal errors logged only. The
-  history can hold secrets a program printed: the same a signed-in user saw on the stream
+  history can hold secrets a program printed: the same a signed-in user saw on the stream. The Chat
+  view's commands (`pwa/src/components/shell-chat.tsx`, a pane with no agent; off unless the PWA setting
+  `shellChat` is on) add no route: the PWA types
+  the command into the pane's own terminal stream, as the user would, and reads its output through this
+  route (a full client only, as the route requires); nothing is sent to an agent
 - **Pane layout** (`POST /api/mux/panes/{id}/split` `{direction, cwd?}` → `{ok, id}`, `zoom`
   `{mode}`, `swap` `{direction}`, `resize` `{direction, amount}` → `{ok}`;
   `server/mux_pane_layout.go`, `caps.paneLayout`: Herdr 0.9.3 or later and not on Windows, tmux
