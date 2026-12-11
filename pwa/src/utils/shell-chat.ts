@@ -38,7 +38,8 @@ export function commandOutput(
   shellIdle = false,
 ): CommandOutput {
   const lines = text.split('\n')
-  const last = command.trim().split('\n').pop()?.trim() ?? ''
+  const commandLines = command.trim().split('\n')
+  const last = commandLines[commandLines.length - 1].trim()
   if (!last) return { found: false, output: '', done: false }
   for (let i = lines.length - 1; i >= 0; i--) {
     const line = lines[i].trimEnd()
@@ -100,7 +101,7 @@ function load(): Record<string, ShellRun[]> {
 
 function save() {
   try {
-    sessionStorage.setItem(KEY, JSON.stringify(cache ?? {}))
+    sessionStorage.setItem(KEY, JSON.stringify(cache))
   } catch {
     // Kept for this page only
   }

@@ -223,8 +223,10 @@ function NoAgentChat(props: ViewProps) {
         record={record}
         uploads={!!mux.caps.uploads}
         isMobile={isMobile}
-        onStart={(kind, message) =>
-          agentStart ? agentStart.start(paneId, kind, message) : noStart()
+        onStart={
+          agentStart
+            ? (kind, message) => agentStart.start(paneId, kind, message)
+            : noStart
         }
         onRunCommand={runCommand}
         compact={compact}
@@ -258,7 +260,9 @@ function NoAgentChat(props: ViewProps) {
   )
 }
 
-// No agent can be started from this composer (it offers only commands)
+// No agent can be started from this composer: it offers only commands, so
+// StartComposer never calls it
+/* v8 ignore next */
 const noStart = () => Promise.resolve(false)
 
 // The latest sessions of the pane's folder, to resume: in the pane itself

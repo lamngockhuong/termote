@@ -33,7 +33,7 @@ import {
   setChatSelection,
 } from '../utils/chat-selection'
 import { paneSelection, resetPaneSelections } from '../utils/pane-selection'
-import { clearShellRuns } from '../utils/shell-chat'
+import { addShellRun, clearShellRuns } from '../utils/shell-chat'
 import { FILES_VIEW_ID } from '../view-ids'
 import { chatLayout } from './chat-transcript-list'
 import ChatView, { RENDER_WINDOW, resetChatPlaces } from './chat-view'
@@ -2113,6 +2113,59 @@ describe('ChatView without an agent', () => {
     expect(start).not.toHaveBeenCalled()
     expect(shellChatOffered({ ...shell, shellChat: true })).toBe(true)
     expect(shellChatOffered(shell)).toBe(false)
+    clearShellRuns('w1:p1')
+  })
+
+  it('offers only Terminal where no agent can be started, with the setting on', () => {
+    const type = vi.fn(() => true)
+    const mux = {
+      ...idle.mux,
+      caps: { ...idle.mux.caps, paneText: true, agentStart: false },
+    }
+    const shell = {
+      ...idle,
+      mux,
+      agentStart: undefined,
+      typeInTerminal: type,
+      shellChat: true,
+    }
+    render(<ChatView {...shell} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Agent: Terminal' }))
+    expect(
+      screen.getAllByRole('menuitemradio').map((i) => i.textContent),
+    ).toEqual(['Terminal'])
+    fireEvent.change(screen.getByRole('textbox', { name: 'Command to run' }), {
+      target: { value: 'pwd' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    expect(type).toHaveBeenCalledWith('pwd\r')
+    // The commands, then the composer again under them
+    expect(
+      screen.getByRole('log', { name: 'Commands in this pane' }),
+    ).toBeTruthy()
+    clearShellRuns('w1:p1')
+  })
+
+  it('shows the input to a running command, with no composer while it runs', () => {
+    const mux = { ...idle.mux, caps: { ...idle.mux.caps, paneText: true } }
+    const running = {
+      ...idle,
+      mux,
+      typeInTerminal: vi.fn(() => true),
+      shellChat: true,
+      session: {
+        ...idle.session,
+        panes: [
+          { id: 'w1:p1', label: 'Pane 1', hasAgent: false, command: 'sleep' },
+        ],
+      },
+    }
+    addShellRun('w1:p1', 'sleep 30')
+    render(<ChatView {...running} />)
+    expect(
+      screen.getByRole('textbox', { name: 'Input to the running command' }),
+    ).toBeTruthy()
+    expect(screen.queryByRole('textbox', { name: 'Command to run' })).toBeNull()
     clearShellRuns('w1:p1')
   })
 

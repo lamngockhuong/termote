@@ -77,6 +77,87 @@ describe('ShellChat', () => {
     expect(mockText).toHaveBeenCalledTimes(2)
   })
 
+  it('reads again after a failed read', async () => {
+    addShellRun(PANE, 'ls')
+    mockText.mockRejectedValueOnce(new Error('offline'))
+    mockText.mockResolvedValueOnce({ text: '$ ls\na.txt\n$' })
+    show(false)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300 + 1000)
+    })
+    expect(mockText).toHaveBeenCalledTimes(2)
+    expect(screen.getByText('a.txt')).toBeTruthy()
+  })
+
+  it('stops reading once gone, a read under way too', async () => {
+    addShellRun(PANE, 'ls')
+    for (const settle of ['reject', 'resolve'] as const) {
+      mockText.mockReset()
+      let done: (v?: unknown) => void = () => {}
+      mockText.mockImplementation(
+        () =>
+          new Promise((ok, fail) => {
+            done = settle === 'reject' ? fail : () => ok({ text: '$ ls\nx' })
+          }),
+      )
+      const view = render(
+        <ShellChat
+          {...({ showView } as unknown as ViewProps)}
+          paneId={PANE}
+          idle={false}
+          type={vi.fn(() => true)}
+          composer={null}
+        />,
+      )
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(300)
+      })
+      view.unmount()
+      await act(async () => {
+        done(new Error('aborted'))
+        await vi.advanceTimersByTimeAsync(5000)
+      })
+      expect(mockText).toHaveBeenCalledTimes(1)
+    }
+    expect(shellRuns(PANE)[0].output).toBe('')
+  })
+
+  it('follows the output only while scrolled to the end', () => {
+    addShellRun(PANE, 'ls')
+    mockText.mockResolvedValue({ text: '$ ls' })
+    show(false)
+    const log = screen.getByRole('log')
+    Object.defineProperty(log, 'scrollHeight', { value: 500 })
+    Object.defineProperty(log, 'clientHeight', { value: 100 })
+    log.scrollTop = 0
+    fireEvent.scroll(log)
+    const run = shellRuns(PANE)[0]
+    act(() => updateShellRun(PANE, run.id, { output: 'more' }))
+    expect(log.scrollTop).toBe(0)
+    log.scrollTop = 400
+    fireEvent.scroll(log)
+    act(() => updateShellRun(PANE, run.id, { output: 'more and more' }))
+    expect(log.scrollTop).toBe(500)
+  })
+
+  it('keeps the input when the terminal took nothing, and sends only on the send key', () => {
+    addShellRun(PANE, 'read x')
+    mockText.mockResolvedValue({ text: '$ read x' })
+    const type = show(
+      false,
+      vi.fn(() => false),
+    )
+    const input = screen.getByRole('textbox', {
+      name: 'Input to the running command',
+    }) as HTMLTextAreaElement
+    fireEvent.change(input, { target: { value: 'yes' } })
+    fireEvent.keyDown(input, { key: 'a' })
+    expect(type).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    expect(type).toHaveBeenCalledWith('yes\r')
+    expect(input.value).toBe('yes')
+  })
+
   it('types input into the running command, and Ctrl+C', () => {
     addShellRun(PANE, 'read x')
     mockText.mockResolvedValue({ text: '$ read x' })
