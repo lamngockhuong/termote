@@ -788,6 +788,24 @@ describe('ChatComposer', () => {
     }
   })
 
+  it('in a narrow window with a mouse Ctrl+Enter sends, Enter is a new line', () => {
+    const matchMedia = window.matchMedia
+    window.matchMedia = ((q: string) => ({
+      ...matchMedia(q),
+      matches: q === '(pointer: fine)',
+    })) as typeof window.matchMedia
+    try {
+      render(<ChatComposer {...props({ isMobile: true })} />)
+      type('hi')
+      fireEvent.keyDown(box(), { key: 'Enter' })
+      expect(mockSend).not.toHaveBeenCalled()
+      fireEvent.keyDown(box(), { key: 'Enter', ctrlKey: true })
+      expect(mockSend).toHaveBeenCalled()
+    } finally {
+      window.matchMedia = matchMedia
+    }
+  })
+
   describe('with Enter set to send', () => {
     beforeEach(() => {
       localStorage.setItem(
