@@ -2067,7 +2067,7 @@ describe('files opened lately', () => {
     const { result } = await loaded()
     act(() => result.current.open('a.md'))
     expect(localStorage.getItem('termote-recent-files:i1:@1')).not.toBeNull()
-    signedOut()
+    signedOut(true)
     expect(localStorage.getItem('termote-recent-files:i1:@1')).toBeNull()
   })
 })
@@ -2316,7 +2316,7 @@ describe('drafts kept on the device', () => {
   it('signing out here makes leaving ask again', () => {
     set('%1', 'a.md', draft('a.md'))
     expect(unload()).toBe(false)
-    act(() => signedOut())
+    act(() => signedOut(true))
     expect(unload()).toBe(true)
   })
 

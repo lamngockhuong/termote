@@ -38,7 +38,8 @@ Part of the [security invariants](README.md): creating, saving pasted images, up
   when the page loads) reads and writes none of the `files-persist.ts` records, nor the tab
   selection, tab metadata or sidebar folding, and sweeps nothing (this device's preferences, such
   as settings, theme, font size, keys and command history, are still saved); signing out from it
-  still removes everything. It offers no new window of its own and no tab or pane to switch to
+  keeps what the main window kept, and Log out and clear this device (or Clear cache & reload) from it
+  removes everything. It offers no new window of its own and no tab or pane to switch to
   (the palette's `@` rows are disabled), so it never leaves its target. **Open in new window** keeps the new window's `opener` (this app's own
   page); **Open in main window** drives an opener only when reading its `location.origin` works
   and equals this one, else it opens a new window. A stream closed with 4001 (evicted) shows

@@ -8,6 +8,9 @@ import { LOCALE_CACHE } from './notify-locale'
 // group's id: a tmux session's id ($N) is numbered anew when tmux restarts.
 // notify-sw.js (hiddenKeyOf) builds the same key from a push's machineId and
 // the snapshot's group name; a test checks both on the same names.
+// Where the page keeps the list (use-hidden-workspaces.ts)
+export const HIDDEN_STORAGE_KEY = 'termote-hidden-workspaces'
+
 export function hiddenKey(machineId: string, name: string): string {
   return `${machineId}\u0000${name.trim()}`
 }

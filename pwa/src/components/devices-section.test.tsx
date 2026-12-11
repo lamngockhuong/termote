@@ -282,9 +282,11 @@ describe('DevicesSection', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Revoke Phone' }))
       fireEvent.click(screen.getByRole('button', { name: 'Revoke' }))
       await vi.waitFor(() => expect(assign).toHaveBeenCalledWith('/login'))
-      // What the PWA kept on the device goes with the session
-      expect(localStorage.getItem('termote-file-drafts:i1:@1:a')).toBeNull()
-      expect(localStorage.getItem('termote-signed-out')).not.toBeNull()
+      // What the PWA kept on the device stays for the next sign-in, as Log
+      // out keeps it
+      expect(localStorage.getItem('termote-file-drafts:i1:@1:a')).toBe('{}')
+      expect(localStorage.getItem('termote-signed-out-keep')).not.toBeNull()
+      expect(localStorage.getItem('termote-signed-out')).toBeNull()
     } finally {
       vi.unstubAllGlobals()
     }

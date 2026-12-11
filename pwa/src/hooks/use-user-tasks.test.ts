@@ -229,7 +229,7 @@ describe('useUserTasks', () => {
     })
     const { result } = renderHook(() => useUserTasks())
     await act(() => result.current.refresh())
-    act(() => signedOut())
+    act(() => signedOut(true))
     expect(result.current).toMatchObject({ loaded: false, tasks: [] })
     // Not read again until a snapshot names the server
     await act(() => result.current.refresh())

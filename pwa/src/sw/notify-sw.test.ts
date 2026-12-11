@@ -1113,12 +1113,17 @@ describe('notify-sw.js job reviews', () => {
   })
 
   const JOBS_URL = '/api/mux/jobs?all=1'
+  const SNAPSHOT_URL = '/api/mux/snapshot?peek=1'
   const ID = '0123456789abcdef'
-  const keep = (locale?: string) =>
+  // Cache Storage holding the page's language and its hidden workspaces'
+  // list as text (undefined: none)
+  const keep = (locale?: string, hidden?: string) =>
     vi.stubGlobal('caches', {
-      match: vi.fn(async () =>
-        locale === undefined ? undefined : new Response(locale),
-      ),
+      match: vi.fn(async (url: string) => {
+        const text =
+          url === LOCALE_URL ? locale : url === HIDDEN_URL ? hidden : undefined
+        return text === undefined ? undefined : new Response(text)
+      }),
       open: vi.fn(async () => ({ put: vi.fn() })),
     })
   const options = (body: string) => ({
@@ -1209,6 +1214,102 @@ describe('notify-sw.js job reviews', () => {
       }
     },
   )
+
+  describe('of a hidden workspace', () => {
+    const WORKSPACES = {
+      groups: [
+        { id: '$1', name: ' work ' },
+        { id: '$2', name: 'other' },
+        {
+          id: '$5',
+          name: 'work-fix',
+          worktree: { linked: true, parent: '$1' },
+        },
+      ],
+    }
+    // The body shown for a job of kind in workspace (the job's fields), with
+    // the hidden list and the snapshot given (null: it cannot be read)
+    const body = async (
+      job: Record<string, unknown>,
+      hidden: string | undefined,
+      snapshot: unknown = WORKSPACES,
+      kind = 'job_review',
+    ) => {
+      keep('en', hidden)
+      const routes: Record<string, { status?: number; body?: unknown }> = {
+        [JOBS_URL]: { body: { jobs: [{ id: ID, title: 'Fix', ...job }] } },
+      }
+      if (snapshot !== null) routes[SNAPSHOT_URL] = { body: snapshot }
+      const calls = stubFetch(routes)
+      const { registration, dispatch } = loadWorker()
+      await dispatch('push', pushData({ kind, jobId: ID }))
+      const [head, options] = registration.showNotification.mock.calls[0]
+      return { head, body: options.body, calls }
+    }
+    const t = tFor('en')
+    const listed = JSON.stringify([hiddenKey('', 'work')])
+
+    it('shows the heading with the generic text, as the page leaves it out', async () => {
+      for (const job of [
+        { workspace: '$1' },
+        // Found again under another id
+        { workspace: '$9', workspaceNow: '$1' },
+        // A linked worktree of the hidden checkout
+        { workspace: '$5' },
+      ]) {
+        const shown = await body(job, listed)
+        expect(shown.head, JSON.stringify(job)).toBe(
+          t('dialogs.notify.jobReview'),
+        )
+        expect(shown.body, JSON.stringify(job)).toBe(
+          t('dialogs.notify.jobFallback'),
+        )
+        // The page hides the same workspace
+        const ids = hiddenGroupIds(
+          WORKSPACES.groups,
+          [hiddenKey('', 'work')],
+          '',
+        )
+        expect(ids.has(String(job.workspaceNow ?? job.workspace))).toBe(true)
+      }
+      for (const kind of ['job_ci_failed', 'job_merged', 'job_pr_review']) {
+        expect(
+          (await body({ workspace: '$1' }, listed, WORKSPACES, kind)).body,
+        ).toBe(t('dialogs.notify.jobOther'))
+      }
+    })
+
+    it('names the job of a workspace not hidden, or of none', async () => {
+      expect((await body({ workspace: '$2' }, listed)).body).toBe('Fix')
+      // Not listed any more: not hidden, as on the page
+      expect((await body({ workspace: '$7' }, listed)).body).toBe('Fix')
+      // Hidden on a machine, not on this server
+      const machine = JSON.stringify([hiddenKey('0123456789abcdef', 'work')])
+      expect((await body({ workspace: '$1' }, machine)).body).toBe('Fix')
+      // No workspace: named even when the list cannot be read
+      expect((await body({}, '{oops')).body).toBe('Fix')
+    })
+
+    it('reads no workspace without a hidden list', async () => {
+      for (const hidden of [undefined, '[]']) {
+        const shown = await body({ workspace: '$1' }, hidden)
+        expect(shown.body).toBe('Fix')
+        expect(shown.calls.map((c) => c.url)).toEqual([JOBS_URL])
+      }
+    })
+
+    it('names no job when the list or the workspaces cannot be read', async () => {
+      const fallback = t('dialogs.notify.jobFallback')
+      expect((await body({ workspace: '$2' }, '{oops')).body).toBe(fallback)
+      expect((await body({ workspace: '$2' }, '{"a":1}')).body).toBe(fallback)
+      expect((await body({ workspace: '$2' }, listed, null)).body).toBe(
+        fallback,
+      )
+      const denied = await body({ workspace: '$2' }, listed, null)
+      expect(denied.calls.map((c) => c.url)).toEqual([JOBS_URL, SNAPSHOT_URL])
+      expect(denied.calls[1].init?.credentials).toBe('same-origin')
+    })
+  })
 
   it("takes no id but the server's, and reads nothing for one", async () => {
     keep('en')

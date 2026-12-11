@@ -338,7 +338,8 @@ worktrees are hidden with it.
   hidden ones where they are.
 - Agents in a hidden workspace still notify, but neither the page's notification nor a Web Push
   names the workspace, even while it is shown; a notification of it already on screen is closed
-  when you hide it.
+  when you hide it. A Web Push about one of its jobs says a job needs a look, without the job's
+  title.
 
 Hiding is a setting of this browser, not of the server: each browser and device keeps its own
 list, and on iOS a Safari tab and the app added to the Home Screen keep separate ones.
@@ -353,10 +354,10 @@ sign in from opening the workspace. Other limits:
   while none is open shows again. An unnamed herdr-core space takes its folder's name, so it can
   show again when that folder changes with no page open. A Zellij session renamed outside
   Termote shows again too, since its id changes with its name.
-- A job's title still shows in a job's notification.
+- The desktop app's notification of a job still shows the job's title.
 - An orchestrator's question about no job is always shown.
 - With Zellij, the address bar holds the session's id, which is its name encoded in base64.
-- A Web Push leaves the name out only once the browser runs the new service worker: choose
+- A Web Push leaves the name (or a job's title) out only once the browser runs the new service worker: choose
   **Reload** when Termote says a new version is ready.
 </Aside>
 

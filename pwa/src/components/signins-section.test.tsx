@@ -277,8 +277,9 @@ describe('SigninsSection', () => {
       )
       fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
       await vi.waitFor(() => expect(assign).toHaveBeenCalledWith('/login'))
-      expect(localStorage.getItem('termote-file-drafts:i1:@1:a')).toBeNull()
-      expect(localStorage.getItem('termote-signed-out')).not.toBeNull()
+      expect(localStorage.getItem('termote-file-drafts:i1:@1:a')).toBe('{}')
+      expect(localStorage.getItem('termote-signed-out-keep')).not.toBeNull()
+      expect(localStorage.getItem('termote-signed-out')).toBeNull()
     } finally {
       vi.unstubAllGlobals()
     }

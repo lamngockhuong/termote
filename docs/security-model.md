@@ -195,8 +195,8 @@ what Termote can reach, run it as another user with less access.
   `termote start --fresh` instead.
 - **Unsaved text of files.** A full device keeps the files it had open and their unsaved text in its
   browser storage (never a file shown as sensitive), for 14 days after the last edit. Revoking it does
-  not remove them: if you get the device back, open the app there and Log out, or clear the site's data
-  in the browser.
+  not remove them, nor does Log out: if you get the device back, open the app there and choose Log
+  out and clear this device, or clear the site's data in the browser.
 - **View-only:** revoke it in Settings > Devices or with `termote devices revoke <id>`.
 - **Full:** revoke it, then run `termote start --fresh`: it sets a new password, which signs out every
   device and every session. A full device had a shell, so also check what it could have left behind:

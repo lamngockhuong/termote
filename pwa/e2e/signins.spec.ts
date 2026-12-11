@@ -145,15 +145,15 @@ test.describe('signed-in browsers', () => {
     expect((await signins(request)).some((s) => s.id === mine?.id)).toBe(false)
   })
 
-  test('Log out removes what the app kept on the device, in every tab', async ({ browser, baseURL }) => {
-    const a = await browserNamed(browser, baseURL, tagOf('keep'))
+  // Two tabs of one browser, signed in, with tabs, a draft and a view kept
+  // for a pane as the Files view writes them
+  async function twoTabsWithRecords(browser: Browser, baseURL: string | undefined, tag: string) {
+    const a = await browserNamed(browser, baseURL, tagOf(tag))
     opened.push(a)
     await signIn(a)
-    // A second tab of the same browser
     const b = await a.context().newPage()
     await b.goto('/')
     await b.waitForSelector('[data-testid="terminal-view"] .xterm', { timeout: 15000 })
-    // Tabs, a draft and a view kept for a pane, as the Files view writes them
     await a.evaluate(() => {
       const r = (more: object) => JSON.stringify({ v: 1, pane: '@1', group: 'main', savedAt: Date.now(), ...more })
       localStorage.setItem('termote-files-tabs:i:@1', r({ state: { tabs: [] } }))
@@ -161,16 +161,42 @@ test.describe('signed-in browsers', () => {
       localStorage.setItem('termote-file-drafts:i:@1:a.md', r({ editedAt: Date.now(), draft: {} }))
       localStorage.setItem('termote-pane-view:i:@1', r({ view: { view: 'files' } }))
     })
+    return { a, b }
+  }
+  const keptIn = (p: Page) =>
+    p.evaluate(() =>
+      Object.keys(localStorage)
+        .filter((k) => /^termote-(files-tabs|changes-tabs|file-drafts|pane-view):/.test(k))
+        .sort(),
+    )
+  const KEPT = [
+    'termote-changes-tabs:i:@1',
+    'termote-file-drafts:i:@1:a.md',
+    'termote-files-tabs:i:@1',
+    'termote-pane-view:i:@1',
+  ]
+
+  test('Log out keeps what the app kept on the device, in every tab', async ({ browser, baseURL }) => {
+    const { a, b } = await twoTabsWithRecords(browser, baseURL, 'keep')
     await a.getByRole('button', { name: 'More' }).click()
-    await a.getByRole('menuitem', { name: 'Log out' }).click()
+    await a.getByRole('menuitem', { name: 'Log out', exact: true }).click()
     await a.waitForURL(/\/login/)
-    const keptIn = (p: Page) =>
-      p.evaluate(() =>
-        Object.keys(localStorage).filter((k) =>
-          /^termote-(files-tabs|changes-tabs|file-drafts|pane-view):/.test(k),
-        ),
-      )
+    expect(await keptIn(a)).toEqual(KEPT)
+    // The other tab was told: it stops writing and removes nothing
+    await b.waitForTimeout(700)
+    await b.evaluate(() => window.dispatchEvent(new Event('pagehide')))
+    expect(await keptIn(b)).toEqual(KEPT)
+    expect(await b.evaluate(() => localStorage.getItem('termote-signed-out-keep'))).not.toBeNull()
+    expect(await b.evaluate(() => localStorage.getItem('termote-signed-out'))).toBeNull()
+  })
+
+  test('Log out and clear this device removes what the app kept on the device, in every tab', async ({ browser, baseURL }) => {
+    const { a, b } = await twoTabsWithRecords(browser, baseURL, 'clear')
+    await a.getByRole('button', { name: 'More' }).click()
+    await a.getByRole('menuitem', { name: 'Log out and clear this device' }).click()
+    await a.waitForURL(/\/login/)
     expect(await keptIn(a)).toEqual([])
+    expect(await a.evaluate(() => localStorage.getItem('termote-sessions'))).toBeNull()
     // The other tab was told: it writes nothing back
     await b.waitForTimeout(700)
     await b.evaluate(() => window.dispatchEvent(new Event('pagehide')))

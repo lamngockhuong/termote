@@ -71,7 +71,7 @@ describe('pane selections', () => {
 
   it('is forgotten on sign-out, here or in another tab', () => {
     recordSelection('1', 'a', 'chat.fill.from.terminal')
-    signedOut()
+    signedOut(true)
     expect(paneSelection('1')).toBeNull()
     resetFilesPersist()
     resetPaneSelections()

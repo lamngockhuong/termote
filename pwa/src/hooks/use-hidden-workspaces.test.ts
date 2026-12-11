@@ -4,11 +4,8 @@ import type { SessionGroup } from '../types/session'
 import { setCurrentMachineForTest } from '../utils/api-base'
 import { setFocusWindowForTest } from '../utils/focus-mode'
 import * as hidden from '../utils/hidden-workspaces'
-import { hiddenKey } from '../utils/hidden-workspaces'
-import {
-  HIDDEN_STORAGE_KEY,
-  useHiddenWorkspaces,
-} from './use-hidden-workspaces'
+import { HIDDEN_STORAGE_KEY, hiddenKey } from '../utils/hidden-workspaces'
+import { useHiddenWorkspaces } from './use-hidden-workspaces'
 
 const M = '0123456789abcdef'
 const saved = () => JSON.parse(localStorage.getItem(HIDDEN_STORAGE_KEY)!)

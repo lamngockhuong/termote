@@ -2140,7 +2140,7 @@ The comments are cleared only once the agent took the message (or queued it whil
 
 Each comment holds up to 4 KiB, and quotes up to 60 lines (the rest is counted). Characters that change or hide text without showing are written out as `⟨U+200B⟩`, as for Tasks.
 
-The review lives in this browser tab only (like an unsent Chat message): it stays across a reload and when you switch tabs, and is gone when the browser tab closes or you sign out. A window of its own (**Open in new window**) and a view-only device have no review comments. A file that may contain secrets can be commented on once shown, but its lines are never quoted, neither in the message nor in what the tab keeps: only the file and line numbers go.
+The review lives in this browser tab only (like an unsent Chat message): it stays across a reload and when you switch tabs, and is gone when the browser tab closes or you choose **Log out and clear this device**. A window of its own (**Open in new window**) and a view-only device have no review comments. A file that may contain secrets can be commented on once shown, but its lines are never quoted, neither in the message nor in what the tab keeps: only the file and line numbers go.
 
 ## Blame
 
@@ -3400,7 +3400,7 @@ What the palette lists depends on the first character typed in its box; delete i
 * With nothing typed, the list holds the files you opened lately in this pane, latest first (the one on screen left out), then the other open tabs. **Ctrl+P, Enter** goes back to the file before.
 * Type part of a name: the pane’s files are found as in the Files search, the ones you opened lately first. Enter opens the file in the Files panel; Ctrl+Enter (Cmd+Enter) opens it in a tab that stays. Enter pressed before the list arrives opens the first file found.
 * Add a line, and a column, after the name, as compilers and agents print them: `repo.ts:519` or `repo.ts:519:7` finds `repo.ts` and opens it at line 519 (column 7). A range, `repo.ts:391-398`, opens at line 391 with lines 391 to 398 highlighted in the viewer and selected in the editor; an end before the start is left out, and one past the last line stops there. A list, `repo.ts:176,183` (ranges too: `repo.ts:12-20,40`), opens at its first line with each line or range in it highlighted, and not the lines between. Only numbers of 1 or more after the last `:` count, so a Windows drive (`C:\src\repo.ts`) or a name holding a `:` is searched as typed.
-* The files opened lately are kept on this device for each pane: at most 20, for 14 days, removed when you log out. A sensitive file you chose to show is not kept in the list.
+* The files opened lately are kept on this device for each pane: at most 20, for 14 days, removed when you choose **Log out and clear this device**. A sensitive file you chose to show is not kept in the list.
 
 ## Commands
 
@@ -4243,7 +4243,7 @@ No setting turns a full-access client into something less. The real boundary is 
 * **The container and `termote serve` configured from the environment.** Neither checks the local user of a connection, and the container has no CLI socket.
 * **Sessions live in memory.** Restarting the server signs every browser out (devices stay paired).
 * **A sign-out ends the cookie, not the password.** A client that sends the password with every request (Basic auth) is signed in again at once; change the password for that.
-* **What the app keeps on the device.** So that closing the app loses nothing, it keeps in the browser’s storage the files open in Files and Changes and the unsaved text of files being edited, never a file shown as sensitive. Log out and Clear cache & reload remove it, in every tab (unsaved text included). A device revoked from elsewhere, or whose session ended, still holds it until the app is opened there again or 14 days pass: a file not marked sensitive can still hold a secret.
+* **What the app keeps on the device.** So that closing the app loses nothing, it keeps in the browser’s storage the files open in Files and Changes and the unsaved text of files being edited, never a file shown as sensitive. Log out keeps it, so the next sign-in on this browser finds it again. On a shared computer, choose **Log out and clear this device** instead: it removes it in every tab (unsaved text included), with the tab list and the hidden workspaces, as **Clear cache & reload** does. A device revoked from elsewhere, or whose session ended, still holds it until the app is opened there again or 14 days pass: a file not marked sensitive can still hold a secret.
 * **Two servers on one state dir** (the service and a `termote serve` started by hand). A revoke in one does not close the terminals open in the other; the other refuses the device from its next request. Writes to the paired devices take a lock first, so neither brings back a device the other revoked (an older release running beside it does not take the lock).
 
 ## Files and Changes
@@ -4301,7 +4301,7 @@ Termote runs `git status` and `git diff` itself to fill Changes, `git rev-parse`
 [Section titled “If a device is lost”](#if-a-device-is-lost)
 
 * **A browser signed in with the password:** sign it out in Settings > Signed-in browsers, or `termote signins` then `termote signins revoke <id>`. That also revokes every device it paired. If the browser is no longer listed (the server restarted, it logged out), find its id in `termote devices` (`a signed-in browser (<id>)`) or Settings > Devices, and `termote signins revoke <id>` still revokes those devices; if one was full, check what it could have left behind, as below. A device a browser paired before 2.0.1 is listed as paired with the password instead, and signing that browser out leaves it: revoke it by hand in Settings > Devices or with `termote devices revoke`. If the password itself may be known (saved in that browser for Basic auth, written down), run `termote start --fresh` instead.
-* **Unsaved text of files.** A full device keeps the files it had open and their unsaved text in its browser storage (never a file shown as sensitive), for 14 days after the last edit. Revoking it does not remove them: if you get the device back, open the app there and Log out, or clear the site’s data in the browser.
+* **Unsaved text of files.** A full device keeps the files it had open and their unsaved text in its browser storage (never a file shown as sensitive), for 14 days after the last edit. Revoking it does not remove them, nor does Log out: if you get the device back, open the app there and choose **Log out and clear this device**, or clear the site’s data in the browser.
 * **View-only:** revoke it in Settings > Devices or with `termote devices revoke <id>`.
 * **Full:** revoke it, then run `termote start --fresh`: it sets a new password, which signs out every device and every session. A full device had a shell, so also check what it could have left behind: `~/.ssh/authorized_keys`, `crontab -l`, and the service units and login scripts of your user.
 
@@ -4485,7 +4485,7 @@ To keep the list short, or to keep a project’s name out of a screenshot, choos
 * A line under the list says how many are hidden. **Show** brings them back in their places, each marked with a struck-through eye, until you choose **Hide again** or reload the page. **Unhide** in the menu of one shown that way keeps it shown for good.
 * The workspace on screen stays open: the header names it **Hidden** instead.
 * **Hide** is offered on a view-only device too, and moving the other workspaces still keeps the hidden ones where they are.
-* Agents in a hidden workspace still notify, but neither the page’s notification nor a Web Push names the workspace, even while it is shown; a notification of it already on screen is closed when you hide it.
+* Agents in a hidden workspace still notify, but neither the page’s notification nor a Web Push names the workspace, even while it is shown; a notification of it already on screen is closed when you hide it. A Web Push about one of its jobs says a job needs a look, without the job’s title.
 
 Hiding is a setting of this browser, not of the server: each browser and device keeps its own list, and on iOS a Safari tab and the app added to the Home Screen keep separate ones.
 
@@ -4495,10 +4495,10 @@ Hiding only takes the name off the screen. It does not blur the terminal, nor st
 
 * The list remembers a workspace by its name (and the machine it is on). Two workspaces of the same name are hidden together, and a new workspace given a hidden one’s name is shown.
 * A workspace renamed while a page of Termote is open stays hidden under its new name; one renamed while none is open shows again. An unnamed herdr-core space takes its folder’s name, so it can show again when that folder changes with no page open. A Zellij session renamed outside Termote shows again too, since its id changes with its name.
-* A job’s title still shows in a job’s notification.
+* The desktop app’s notification of a job still shows the job’s title.
 * An orchestrator’s question about no job is always shown.
 * With Zellij, the address bar holds the session’s id, which is its name encoded in base64.
-* A Web Push leaves the name out only once the browser runs the new service worker: choose **Reload** when Termote says a new version is ready.
+* A Web Push leaves the name (or a job’s title) out only once the browser runs the new service worker: choose **Reload** when Termote says a new version is ready.
 
 ### Searching Sessions
 

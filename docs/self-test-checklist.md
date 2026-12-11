@@ -238,6 +238,8 @@ Manual testing checklist for Termote features before release.
 - [ ] "More" (⋯) menu opens from the header on mobile and desktop
 - [ ] "Clear cache & reload" in the More menu works (unregisters SW, clears caches, removes the kept Files/Changes tabs and drafts, ends the session on the server, reloads)
 - [ ] With sign-in on, "Log out" in the More menu opens the sign-in page, and the old session no longer works after it (reload asks to sign in again); without sign-in (`--no-auth`) the item is not shown
+- [ ] Log out with open Files tabs, an unsaved draft, a hidden workspace and renamed tabs, then sign in again in the same browser: all of them are back; another tab of the app open meanwhile removes none of them
+- [ ] "Log out and clear this device" (and "Clear cache & reload"): after signing in again the Files tabs, drafts, tab names and hidden workspaces are gone, in every tab of the app
 
 ### Connection Indicator
 

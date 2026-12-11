@@ -252,6 +252,9 @@ export default {
   'shell.menu.popupHint': 'Giữ Shift để mở trong cửa sổ popup',
   'shell.menu.newWindow': 'Mở trong cửa sổ mới',
   'shell.menu.logout': 'Đăng xuất',
+  'shell.menu.logoutClear': 'Đăng xuất và xóa dữ liệu trên thiết bị này',
+  'shell.menu.logoutClearHint':
+    'Nên dùng trên máy dùng chung: xóa luôn các tab, bản nháp và workspace đã ẩn mà trình duyệt này đang lưu',
   'shell.menu.clearing': 'Đang xóa...',
   'shell.menu.clearCache': 'Xóa cache và tải lại',
 

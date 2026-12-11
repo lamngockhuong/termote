@@ -237,6 +237,8 @@ Danh sách kiểm tra thủ công các tính năng của Termote trước khi ph
 - [ ] Menu "Tùy chọn khác" (⋯) mở được từ thanh tiêu đề trên điện thoại và máy tính
 - [ ] "Xóa cache và tải lại" trong menu Tùy chọn khác chạy đúng (hủy đăng ký SW, xóa cache, xóa các tab File/Thay đổi và bản nháp đã giữ, kết thúc phiên đăng nhập trên server, tải lại trang)
 - [ ] Khi bật đăng nhập, "Đăng xuất" trong menu Tùy chọn khác mở trang đăng nhập, và phiên đăng nhập cũ không còn dùng được (tải lại trang thì phải đăng nhập lại); khi tắt đăng nhập (`--no-auth`) thì mục này không hiện
+- [ ] Đang mở vài tab File, có bản nháp chưa lưu, một workspace đã ẩn và vài tab đã đổi tên thì bấm Đăng xuất, rồi đăng nhập lại trên cùng trình duyệt: mọi thứ vẫn còn nguyên; tab khác của ứng dụng đang mở cũng không xóa mất gì
+- [ ] "Đăng xuất và xóa dữ liệu trên thiết bị này" (và "Xóa cache và tải lại"): đăng nhập lại thì tab File, bản nháp, tên tab và các workspace đã ẩn đều không còn, ở mọi tab của ứng dụng
 
 ### Chỉ báo kết nối
 
