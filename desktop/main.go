@@ -235,13 +235,9 @@ func (d *desktop) run(files fs.FS) {
 			Handler:    application.AssetFileServerFS(files),
 			Middleware: d.proxy.Middleware,
 		},
-		Mac:   application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
-		Linux: application.LinuxOptions{ProgramName: "termote-desktop"},
-		// Windows tells the end of the session: a ready update is then not
-		// installed as the app quits. Wails gives no such news on macOS or
-		// Linux, where the install on quit is only renames.
-		// A packaged copy keeps its WebView2 data in its own folder.
-		Windows: application.WindowsOptions{WndProcInterceptor: d.watchSessionEnd, WebviewUserDataPath: core.WebviewDataDir(d.dir)},
+		Mac:     application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
+		Linux:   application.LinuxOptions{ProgramName: "termote-desktop"},
+		Windows: d.windowsOptions(),
 		// A release build (-tags production, no DevTools) gets a Wails logger
 		// that discards everything: its errors go to the app's own log, in
 		// every build alike.
@@ -297,6 +293,18 @@ func (d *desktop) run(files fs.FS) {
 	}
 	if b := d.current(); b != nil {
 		b.Close()
+	}
+}
+
+// windowsOptions: Windows tells the end of the session, so a ready update is
+// then not installed as the app quits (Wails gives no such news on macOS or
+// Linux, where the install on quit is only renames). A packaged copy keeps
+// its WebView2 data in its own folder.
+func (d *desktop) windowsOptions() application.WindowsOptions {
+	return application.WindowsOptions{
+		WndProcInterceptor:    d.watchSessionEnd,
+		WebviewUserDataPath:   core.WebviewDataDir(d.dir),
+		AdditionalBrowserArgs: core.WebView2BrowserArgs(),
 	}
 }
 

@@ -31,6 +31,15 @@ func TestWindowPermissions(t *testing.T) {
 
 // The menu is rebuilt on the main thread: refresh calls updateMenu from a
 // goroutine, and Wails' Menu.Update touches GTK on the caller's.
+func TestWindowsOptionsStartWebView2WithTheAppHostUnresolvable(t *testing.T) {
+	d := &desktop{dir: t.TempDir()}
+	got := d.windowsOptions().AdditionalBrowserArgs
+	want := core.WebView2BrowserArgs()
+	if len(want) == 0 || strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("AdditionalBrowserArgs = %q, want %q", got, want)
+	}
+}
+
 func TestUpdateMenuOnMainThread(t *testing.T) {
 	orig := onMainThread
 	t.Cleanup(func() { onMainThread = orig })
