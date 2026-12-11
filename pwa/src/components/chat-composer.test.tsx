@@ -788,22 +788,30 @@ describe('ChatComposer', () => {
     }
   })
 
-  it('in a narrow window with a mouse Ctrl+Enter sends, Enter is a new line', () => {
+  // A window with a mouse or a trackpad: (pointer: fine) matches
+  const withFinePointer = (run: () => void) => {
     const matchMedia = window.matchMedia
     window.matchMedia = ((q: string) => ({
       ...matchMedia(q),
       matches: q === '(pointer: fine)',
     })) as typeof window.matchMedia
     try {
+      run()
+    } finally {
+      window.matchMedia = matchMedia
+    }
+  }
+
+  it('in a narrow window with a mouse Ctrl+Enter sends, Enter is a new line, and the hint says so', () => {
+    withFinePointer(() => {
       render(<ChatComposer {...props({ isMobile: true })} />)
+      expect(box()).toHaveAccessibleDescription('Ctrl+Enter to send')
       type('hi')
       fireEvent.keyDown(box(), { key: 'Enter' })
       expect(mockSend).not.toHaveBeenCalled()
       fireEvent.keyDown(box(), { key: 'Enter', ctrlKey: true })
       expect(mockSend).toHaveBeenCalled()
-    } finally {
-      window.matchMedia = matchMedia
-    }
+    })
   })
 
   describe('with Enter set to send', () => {
@@ -814,6 +822,18 @@ describe('ChatComposer', () => {
       )
     })
     afterEach(() => localStorage.removeItem('termote-settings'))
+
+    it('in a narrow window with a mouse Enter stays a new line, Ctrl+Enter sends', () => {
+      withFinePointer(() => {
+        render(<ChatComposer {...props({ isMobile: true })} />)
+        expect(box()).toHaveAccessibleDescription('Ctrl+Enter to send')
+        type('hi')
+        fireEvent.keyDown(box(), { key: 'Enter' })
+        expect(mockSend).not.toHaveBeenCalled()
+        fireEvent.keyDown(box(), { key: 'Enter', ctrlKey: true })
+        expect(mockSend).toHaveBeenCalled()
+      })
+    })
 
     it('Enter sends, Shift+Enter is a new line, and the hint says so', async () => {
       render(<ChatComposer {...props()} />)

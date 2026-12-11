@@ -255,9 +255,12 @@ export function ChatComposer({
   const { t: translate } = useT()
   const column = useChatColumn()
   const enterSends = useSettings().settings.chatSendKey === 'enter'
-  // A narrow window with a mouse (a desktop app snapped to half a screen)
-  // still has a keyboard: Ctrl/Cmd+Enter sends there, as on a wide one
+  // On a phone Enter is a new line and only the button sends. A narrow window
+  // with a mouse (a desktop app snapped to half a screen) still has a
+  // keyboard: Ctrl/Cmd+Enter sends there, but Enter alone stays a new line
   const finePointer = useMediaQuery('(pointer: fine)')
+  const keysSend = !isMobile || finePointer
+  const enterAloneSends = enterSends && !isMobile
   const status = toAgentStatus(t.status)
   const p = useAgentPrompt(session.paneId, status)
   // A Stop of the conversation shown: stopping until the pane's status, or
@@ -976,11 +979,8 @@ export function ChatComposer({
       setDismissed(true)
       return
     }
-    // On a phone Enter is a new line and the button sends; with a keyboard,
-    // Ctrl/Cmd+Enter sends, or Enter alone when Settings says so (a narrow
-    // window with a mouse: only Ctrl/Cmd+Enter)
-    const keyboardSend = !isMobile ? enterSends : finePointer ? false : null
-    if (keyboardSend !== null && isSendKey(e, keyboardSend)) {
+    // Ctrl/Cmd+Enter sends, or Enter alone when Settings says so
+    if (keysSend && isSendKey(e, enterAloneSends)) {
       e.preventDefault()
       send()
     }
@@ -1098,7 +1098,7 @@ export function ChatComposer({
       ref={boxRef}
       aria-label={translate('chat.composer.messageTo', { agent })}
       aria-describedby={
-        [!isMobile && hintId, tooLong && limitId].filter(Boolean).join(' ') ||
+        [keysSend && hintId, tooLong && limitId].filter(Boolean).join(' ') ||
         undefined
       }
       aria-autocomplete="list"
@@ -1291,7 +1291,7 @@ export function ChatComposer({
           >
             {extras}
             <div className="ml-auto flex min-w-0 items-center gap-2">
-              {!isMobile && (
+              {keysSend && (
                 <span
                   id={hintId}
                   className="min-w-0 truncate text-[12px] text-fg-subtle"
@@ -1299,7 +1299,7 @@ export function ChatComposer({
                   {translate(
                     suggestionTaken
                       ? 'chat.composer.hintSuggestion'
-                      : enterSends
+                      : enterAloneSends
                         ? 'chat.composer.hintEnter'
                         : 'chat.composer.hint',
                   )}
