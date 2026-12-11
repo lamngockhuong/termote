@@ -61,6 +61,13 @@
       "description": "The view a tab opens on the first time this device shows it: the terminal (default) or Chat (a plain shell offers to start an agent there)"
     },
     {
+      "key": "chatBackgroundBar",
+      "store": "settings",
+      "type": "boolean",
+      "default": false,
+      "description": "Chat: a bar above the composer naming the commands a finished Claude Code turn left running in the background and how long each has run (off: a row at the end of the conversation says how many)"
+    },
+    {
       "key": "language",
       "store": "settings",
       "type": "enum",

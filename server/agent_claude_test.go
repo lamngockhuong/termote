@@ -825,3 +825,17 @@ func TestClaudeParseQueuedPrompt(t *testing.T) {
 		t.Errorf("queued with image = %+v", img)
 	}
 }
+
+// A call started in the background is marked so; any other is not
+func TestClaudeBackgroundCall(t *testing.T) {
+	rows := `{"type":"assistant","uuid":"a1","message":{"content":[` +
+		`{"type":"tool_use","id":"t1","name":"Bash","input":{"command":"pnpm test:integration","run_in_background":true}},` +
+		`{"type":"tool_use","id":"t2","name":"Bash","input":{"command":"ls"}}]}}` + "\n"
+	entries, _ := claudeJournal{}.Parse(strings.NewReader(rows), 0)
+	if len(entries) != 1 || len(entries[0].Parts) != 2 {
+		t.Fatalf("entries = %+v", entries)
+	}
+	if p := entries[0].Parts; !p[0].Background || p[1].Background {
+		t.Errorf("background = %v, %v", p[0].Background, p[1].Background)
+	}
+}

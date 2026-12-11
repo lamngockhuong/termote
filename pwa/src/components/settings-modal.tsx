@@ -1524,6 +1524,17 @@ export function SettingsModal({
             />
           </SettingsRow>
           <SettingsRow
+            title="settings.chatBackgroundBar"
+            keywords="settings.keywords.chatBackgroundBar"
+            desc={t('settings.chatBackgroundBarDesc')}
+          >
+            <Switch
+              label={t('settings.chatBackgroundBar')}
+              checked={settings.chatBackgroundBar}
+              onChange={(v) => onUpdateSetting('chatBackgroundBar', v)}
+            />
+          </SettingsRow>
+          <SettingsRow
             title="settings.language"
             keywords="settings.keywords.language"
             desc={t('settings.languageDesc')}

@@ -10,6 +10,8 @@ export default {
   // The turn is over but what it started still runs; {what} is the agent's
   // own words ("2 shells")
   'chat.activity.background': 'Turn done · {what} still running',
+  'chat.background.running': '{what} running',
+  'chat.background.more': '+{n} more',
   // A message waiting in the agent's queue, under the conversation until
   // the agent takes it
   'chat.queued.label': 'Queued',
