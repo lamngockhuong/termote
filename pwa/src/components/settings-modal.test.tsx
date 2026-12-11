@@ -926,6 +926,21 @@ describe('SettingsModal', () => {
     expect(onUpdateSetting).toHaveBeenCalledWith('chatWidth', 'full')
   })
 
+  it('offers three chat layouts, classic checked, writing chatLayout', () => {
+    const { onUpdateSetting } = renderModal()
+    const group = screen.getByRole('radiogroup', { name: 'Chat layout' })
+    expect(
+      within(group)
+        .getAllByRole('radio')
+        .map((r) => r.textContent),
+    ).toEqual(['Classic', 'Cards', 'Bubbles'])
+    expect(
+      within(group).getByRole('radio', { name: 'Classic', checked: true }),
+    ).toBeInTheDocument()
+    fireEvent.click(within(group).getByRole('radio', { name: 'Bubbles' }))
+    expect(onUpdateSetting).toHaveBeenCalledWith('chatLayout', 'bubbles')
+  })
+
   it('offers follow style and seven accent colors, writing uiAccent', () => {
     const { onUpdateSetting } = renderModal()
     const group = screen.getByRole('radiogroup', { name: 'Accent color' })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { splitReply } from './chat-sections'
+import { leadingCorrection, splitReply } from './chat-sections'
 
 const reply = `Corrected message: "Do we need the BrSE to confirm?"
 
@@ -47,5 +47,28 @@ describe('splitReply', () => {
       'Done.',
       '**Left to do:**\n\n- docs',
     ])
+  })
+})
+
+describe('splitReply with stray blank rows', () => {
+  it('ignores blank rows at the start, between blocks and at the end', () => {
+    expect(splitReply('\n\nOne.\n\n\n\n## Two\n\n')).toEqual(['One.', '## Two'])
+  })
+})
+
+describe('leadingCorrection', () => {
+  it('reads the correction and the text after it', () => {
+    expect(
+      leadingCorrection('Corrected message: "Is it OK?"\n\nYes.\n\nDone.'),
+    ).toEqual({
+      key: 'correctedmessageisitok',
+      rest: 'Yes.\n\nDone.',
+    })
+  })
+
+  it('is null for a reply without one, or an empty text', () => {
+    expect(leadingCorrection('Yes.\n\nCorrected message: x')).toBeNull()
+    expect(leadingCorrection('')).toBeNull()
+    expect(leadingCorrection('\n\n')).toBeNull()
   })
 })
