@@ -47,7 +47,7 @@ function isSteps(entry: TranscriptEntry) {
   )
 }
 
-function toolsOf(entries: TranscriptEntry[]) {
+export function toolsOf(entries: TranscriptEntry[]) {
   return entries.flatMap((e) => e.parts.filter((p) => p.kind === 'tool'))
 }
 

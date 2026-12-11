@@ -1,13 +1,20 @@
 import { type RefObject, useMemo } from 'react'
 import type { TranscriptEntry } from '../hooks/use-mux-api'
 import { ENTER_FROM } from '../hooks/use-new-keys'
+import { useSettings } from '../hooks/use-settings'
 import { useT } from '../i18n/i18n-context'
+import type { MessageKey } from '../i18n/messages/en'
+import type { Translate } from '../i18n/translate'
+import { withoutRepeatedCorrections } from '../utils/chat-corrections'
 import { ChatMessage, chatSide } from './chat-message'
 import {
+  type ChatItem,
   chatItems,
   hasPending,
   type RunState,
+  runSummary,
   toolRunRows,
+  toolsOf,
 } from './chat-tool-run'
 
 // An entry this long after the one before shows its time again.
@@ -30,6 +37,40 @@ export function chatLayout(entries: TranscriptEntry[]) {
       joinsNext: side === 'agent' && !!next && chatSide(next) === 'agent',
     }
   })
+}
+
+const NO_STEPS = new Map<number, string>()
+const NO_TRIM = new Map<number, TranscriptEntry | null>()
+
+// Each reply of the agent's title, by entry index: its step in the turn (from
+// the reader's last message) and what the run just before it did, "Step 3 ·
+// 2 reads, 1 command". Counted over every entry held, so a step keeps its
+// number as earlier entries are shown.
+export function stepTitles(
+  entries: TranscriptEntry[],
+  items: ChatItem[],
+  t: Translate<MessageKey>,
+): Map<number, string> {
+  const out = new Map<number, string>()
+  let n = 0
+  items.forEach((item, k) => {
+    if (item.kind !== 'entry') return
+    const e = entries[item.index]
+    if (chatSide(e) === 'user') {
+      n = 0
+      return
+    }
+    if (e.role !== 'assistant') return
+    n++
+    const prev = items[k - 1]
+    const summary =
+      prev?.kind === 'run'
+        ? runSummary(toolsOf(entries.slice(prev.start, prev.end)), t)
+        : ''
+    const step = t('chat.step', { n })
+    out.set(item.index, summary ? `${step} · ${summary}` : step)
+  })
+  return out
 }
 
 // What the messages of a list read from it: the element they scroll in (a
@@ -80,10 +121,23 @@ export function ChatTranscriptList({
   const { t } = useT()
   const layout = chatLayout(entries.slice(hidden))
   const items = chatItems(entries)
+  // The bubbles layout only (Settings → Appearance → Chat layout): each
+  // step's title, and a correction said again left out. The others draw the
+  // entries as they are.
+  const bubbles = useSettings().settings.chatLayout === 'bubbles'
+  const steps = bubbles ? stepTitles(entries, items, t) : NO_STEPS
+  const trimmed = useMemo(
+    () => (bubbles ? withoutRepeatedCorrections(entries) : NO_TRIM),
+    [bubbles, entries],
+  )
   return items.flatMap((item, k) => {
     if (item.kind === 'entry') {
       if (item.index < hidden) return []
-      const e = entries[item.index]
+      // A correction of the reader's message said again: left out
+      const e = trimmed.has(item.index)
+        ? trimmed.get(item.index)
+        : entries[item.index]
+      if (!e) return []
       const l = layout[item.index - hidden]
       return [
         <ChatMessage
@@ -91,6 +145,7 @@ export function ChatTranscriptList({
           entry={e}
           showTime={l.showTime}
           joinsNext={l.joinsNext}
+          step={steps.get(item.index)}
           className={enters?.(e.id, item.index) ? ENTER_MESSAGE : undefined}
         />,
       ]

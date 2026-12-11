@@ -1469,6 +1469,28 @@ describe('ChatView agent state', () => {
     expect(screen.queryByText('✦ Claude Code is writing…')).toBeNull()
   })
 
+  it('adds no layout to the conversation by default (Classic)', () => {
+    set({ entries: entries(1), status: 'idle' })
+    const { container } = render(<ChatView {...props} />)
+    expect(container.querySelector('[data-chat-layout]')).toBeNull()
+  })
+
+  it('marks the conversation with a chosen layout', () => {
+    localStorage.setItem(
+      'termote-settings',
+      JSON.stringify({ chatLayout: 'bubbles' }),
+    )
+    try {
+      set({ entries: entries(1), status: 'idle' })
+      const { container } = render(<ChatView {...props} />)
+      expect(
+        container.querySelector('[data-chat-layout="bubbles"]'),
+      ).not.toBeNull()
+    } finally {
+      localStorage.removeItem('termote-settings')
+    }
+  })
+
   it('shows the working line under the conversation while the agent works', () => {
     promptStore.activity = {
       label: 'Incubating',
