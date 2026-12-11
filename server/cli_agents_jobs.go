@@ -305,8 +305,8 @@ func (c *cli) jobWriteAgent(port int, method, path string, body map[string]any, 
 // noAgentYet says that job j was written without the agent of paneID, and
 // how to give it that agent once the server sees it.
 func (c *cli) noAgentYet(j jobView, paneID string) {
-	c.infof("Job %s: %s, without its agent: the server does not see the agent in pane %s yet; give it the job once it does: termote agents job set %s --pane %s --state active",
-		plainText(j.ID), plainText(j.Title), plainText(paneID), plainText(j.ID), plainText(paneID))
+	c.infof("Job %s: %s, without its agent: the server does not see the agent in pane %s yet (a Codex has none until its first message: termote agents send %s -); give it the job once it does: termote agents job set %s --pane %s --state active",
+		plainText(j.ID), plainText(j.Title), plainText(paneID), plainText(paneID), plainText(j.ID), plainText(paneID))
 }
 
 // jobReply reads the job of a write's answer.

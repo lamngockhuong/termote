@@ -548,6 +548,9 @@ func (a *agentAPI) handleMessage(w http.ResponseWriter, r *http.Request) {
 		// ReplaceDraft: the user chose to clear a draft typed in the
 		// terminal's box (refused input_has_draft before) for this message.
 		ReplaceDraft bool `json:"replaceDraft"`
+		// Starting: the first message of a Codex that has no session yet
+		// (startingSend), sent without a cursor.
+		Starting bool `json:"starting"`
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, agentMessageBody)
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
@@ -588,16 +591,23 @@ func (a *agentAPI) handleMessage(w http.ResponseWriter, r *http.Request) {
 		a.writeFailure(w, err)
 		return
 	}
-	if body.Cursor == "" {
+	var c agentCursor
+	switch {
+	case body.Starting:
+		if body.Cursor != "" || len(paths) > 0 || body.ReplaceDraft {
+			a.writeFailure(w, fail(http.StatusBadRequest, "invalid_request", "a first message to a starting agent is text alone, without a cursor"))
+			return
+		}
+	case body.Cursor == "":
 		a.writeFailure(w, fail(http.StatusBadRequest, "invalid_request", "cursor is required"))
 		return
-	}
-	// A cursor the server cannot verify was issued before a restart: the
-	// client reloads the conversation, as for a changed session.
-	c, ok := decodeCursor(body.Cursor)
-	if !ok {
-		a.writeFailure(w, errSessionChanged)
-		return
+	default:
+		// A cursor the server cannot verify was issued before a restart: the
+		// client reloads the conversation, as for a changed session.
+		if c, ok = decodeCursor(body.Cursor); !ok {
+			a.writeFailure(w, errSessionChanged)
+			return
+		}
 	}
 	// The text's longest wait for any agent: an upper bound of what
 	// sendMessage waits for it.
@@ -616,7 +626,7 @@ func (a *agentAPI) handleMessage(w http.ResponseWriter, r *http.Request) {
 	// the pane's lock and the pastes, which may pass requestReadTimeout.
 	holdForLock(w)
 	paneID := r.PathValue("id")
-	unlock, err := a.lockPane(r.Context(), paneID, budget)
+	unlock, err := a.lockPaneFor(r.Context(), paneID, budget, body.Starting)
 	if err != nil {
 		a.writeFailure(w, err)
 		return
@@ -626,13 +636,17 @@ func (a *agentAPI) handleMessage(w http.ResponseWriter, r *http.Request) {
 	// away, or the text stays stranded in the input box.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), budget)
 	defer cancel()
-	err = a.sendMessage(ctx, wr, paneID, c.Session, parts, paths, body.ReplaceDraft)
+	if body.Starting {
+		err = a.startingSend(ctx, wr, paneID, text)
+	} else {
+		err = a.sendMessage(ctx, wr, paneID, c.Session, parts, paths, body.ReplaceDraft)
+	}
 	if cli {
 		// Every message the CLI sends, as every answer: its hash and size,
 		// never its text, and who sent it.
 		sum := sha256.Sum256([]byte(text))
 		auditf("agent_message", "pane", paneID, "text_sha256", hex.EncodeToString(sum[:]), "chars", len(text),
-			"images", len(paths), "sent", err == nil || errors.Is(err, errQueued), "by", cliAuditBy(r), "peer_pid", localPeerPID(r.Context()))
+			"images", len(paths), "starting", body.Starting, "sent", err == nil || errors.Is(err, errQueued), "by", cliAuditBy(r), "peer_pid", localPeerPID(r.Context()))
 	}
 	switch {
 	case errors.Is(err, errQueued):

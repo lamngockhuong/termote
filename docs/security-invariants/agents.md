@@ -924,7 +924,10 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   installed in the repository (`post-checkout`, say) runs as when the user types `git worktree add`;
   an accepted risk, since git copies no hook when it clones, so only the user puts one there.
   `send` reads the transcript's cursor and sends once more only on `session_changed`, as the PWA's
-  `sendToAgent`; an answer that may have been applied (`socketMaybeSent`) is never sent again. The
+  `sendToAgent`; an answer that may have been applied (`socketMaybeSent`) is never sent again. A
+  transcript refused with exactly 404 `no agent session in this pane` sends the message as a starting
+  agent's first (`starting: true`, no cursor; the checks are in [agent-chat](agent-chat.md), Startup
+  trust dialogs): any other refusal sends nothing. The
   server refuses a message from the CLI (the socket, Basic auth, or another Termote's CLI over the
   bridge, `cliRequest`) whose first text that is not blank, after any blank, starts with `!` (403
   `shell_refused`, before anything is typed), whatever images come before it: Claude Code, Codex and

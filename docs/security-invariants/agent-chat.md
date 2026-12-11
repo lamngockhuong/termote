@@ -440,8 +440,19 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   with no activity, suggestion or queue (`startingPrompt`); `answer` alone takes it under the pane's
   lock (`lockPaneFor`) and re-reads it fresh (`sessionNowFor`, a `findStartingSessionNow` walk with the
   process in the foreground) only for a `trust` record, the same process (`sameAgent`: PID and start
-  time) as when the card was read. `message`, `interrupt`, `submit-draft` and the rest call
-  `sessionNow`, which never returns a starting agent, so nothing else is sent to it. A start from the
+  time) as when the card was read. `interrupt`, `submit-draft` and the rest call `sessionNow`, which
+  never returns a starting agent, so nothing else is sent to it, but for one message: `message` with
+  `starting: true` (`startingSend`, `server/agent_input_starting.go`), the first message of a Codex,
+  which has no session until it takes one. That body carries no cursor, image or `replaceDraft` (400
+  `invalid_request`); the pane's lock is taken as `answer` takes it, and the agent is read fresh
+  (`sessionNowFor`) at the screen check, right before the one paste and right before Enter: a session
+  found then is 409 `session_changed` (the client sends again with its cursor), a starting agent that is
+  not Codex, or a pane in copy mode, is 409 `input_not_ready`, and another process (`sameAgent`, PID and
+  start time) before the paste is `session_changed`, before Enter `delivered_not_submitted` (the text
+  stays in the box). Only an empty composer takes the text: a dialog on the screen (a `trust` card,
+  hooks to review, an update to take, any card) is `input_not_ready`, read again right before the paste,
+  and a draft is `input_has_draft`, never cleared. The CLI's `!` refusal (`shell_refused`) and its audit
+  line (with `starting`) apply as to any message. A start from the
   Chat (`agent/start`) reads such an agent showing its trust dialog as `blocked` (`trustWaits`: the
   starting agent of that kind and a `trust` card on its screen; Herdr reports its own `blocked`), and
   the PWA then stays in the Chat when the prompt route returns a `trust` card, else opens the terminal. The option is reached with Up or Down one row at a time,

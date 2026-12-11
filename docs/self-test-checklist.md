@@ -505,6 +505,9 @@ orchestrator.
 - [ ] An empty Plan tab's hint, and its **?** button, show the install lines, each copied by its button
 - [ ] Asked to give a task to an agent in a new worktree, the orchestrator runs `agents start
       --worktree ... --job`: the job shows in the Plan, its card names the agent, pane and branch
+- [ ] On Windows, `agents start --kind codex` (no prompt), then `agents send <pane> -` once its input
+      box shows: Codex takes the message and `job set <id> --pane <pane> --state active` then works;
+      while it shows hooks to review, `send` is refused (`input_not_ready`) and nothing is typed
 - [ ] `job add --priority high --after <job>`: the card shows the high mark and **Waits on 1**; `jobs
       --ready` leaves it out until that job is done; making the first job wait on the second is
       refused (`job_cycle`)
