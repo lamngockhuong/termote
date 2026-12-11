@@ -42,6 +42,10 @@
 #               write, 2000 output tokens,
 #               "questions" runs a five-line command (folded to three in the
 #               Chat), then asks two numbered questions and one more message,
+#               "background" starts a command in the background and ends
+#               the turn while it runs (the recorded line "· 1 shell still
+#               running" from then on; with "three" in it too, three
+#               commands and that line saying "3 shells"),
 #               "work" runs four commands one after another under the
 #               recorded working line, FAKE_CLAUDE_WORK_STEP seconds apart
 #               (default 2), the third failing, then answers,
@@ -393,6 +397,27 @@ submit() {
         fi
       done
       say 'Worked through four steps.'
+      set_status idle
+      ;;
+    *background*)
+      # A command left running in the background (three with "three" in the
+      # message): the turn ends while they run, the screen's line saying so
+      # (the recorded one, its count changed to three for three)
+      local b="${seq_n}_$$" cmds=("pnpm test:integration") descs=("Run the integration suite") i
+      [[ $text == *three* ]] && cmds+=("pnpm build --watch" "tail -f server.log") &&
+        descs+=("Rebuild on change" "Follow the server log")
+      for i in "${!cmds[@]}"; do
+        entry assistant "[{\"type\":\"tool_use\",\"id\":\"toolu_bg_${b}_$i\",\"name\":\"Bash\",\"input\":{\"command\":\"${cmds[$i]}\",\"description\":\"${descs[$i]}\",\"run_in_background\":true}}]"
+        entry user "[{\"type\":\"tool_result\",\"tool_use_id\":\"toolu_bg_${b}_$i\",\"content\":\"Command running in background with ID: bg${b}_$i\"}]"
+      done
+      idle_screen="$screens/2.1.332-done-background-suggestion.txt"
+      if [ ${#cmds[@]} -gt 1 ]; then
+        say "Three commands are still running. I'll wait for their notifications before going further."
+        sed 's/1 shell still running/3 shells still running/; s/· 1 shell$/· 3 shells/' "$idle_screen" >"$dir/background-screen.txt"
+        idle_screen="$dir/background-screen.txt"
+      else
+        say "The integration suite is still running. I'll wait for its notification before going further."
+      fi
       set_status idle
       ;;
     *touch\ files*)

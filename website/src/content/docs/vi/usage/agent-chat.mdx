@@ -53,7 +53,10 @@ Cài từ đầu? Hãy làm theo bài [Điều khiển Claude Code từ điện 
   không bao giờ ghi phần suy nghĩ, nên trước lúc đó chỉ có dòng này thay đổi. Khi không đọc được dòng
   trạng thái, dòng này vẫn báo agent đang làm việc và đã bao lâu. Khi Claude Code kết thúc lượt mà các
   lệnh chạy nền vẫn chưa xong, dòng này cho biết còn lại gì (`Đã xong lượt · 2 shells vẫn đang chạy`) cho
-  tới khi chúng xong và agent làm tiếp.
+  tới khi chúng xong và agent làm tiếp. Khi bật Cài đặt → Giao diện → **Thanh lệnh chạy nền** (mặc định
+  tắt), một thanh mảnh phía trên ô soạn tin báo điều đó thay cho dòng này, dù hội thoại đang cuộn tới đâu:
+  bao nhiêu lệnh (`1 shell đang chạy`), mô tả hay lệnh của lệnh mới nhất và nó đã chạy bao lâu. Khi có
+  nhiều lệnh, `+1 nữa` mở danh sách của chúng.
 - Khi một phiên Claude Code hay OpenCode có subagent đang chạy, một dải phía trên ô soạn tin cho biết số
   lượng (`2 subagent đang chạy`) và liệt kê chúng như terminal: loại, mô tả, tool gọi gần nhất, đã chạy
   bao lâu và số token của request gần nhất của từng subagent. Subagent do một subagent khác tạo ra thì
