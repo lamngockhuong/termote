@@ -15,7 +15,18 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   fetch and XMLHttpRequest calls to the app's origin only. A sandboxed frame (the Mermaid page) never gets
   it. The proxy compares it with `crypto/subtle.ConstantTimeCompare` and deletes the header before the
   request is forwarded, so the server never sees it.
-- **Desktop proxy** (`desktop/internal/core/proxy.go`): the Wails asset middleware routes by path.
+- **Desktop proxy** (`desktop/internal/core/proxy.go`, `webview_args.go`, `desktop/main.go` `windowsOptions`): the
+  page's requests to its own origin reach only this middleware, never the network. On Windows that origin is an
+  ordinary http host, which WebView2 hands to the app only while the window's `WebResourceRequested` handler
+  answers; Wails drops that handler as soon as a window starts to close (the page still runs, and its polls,
+  Stream frames with terminal input, and `/api/*` calls carrying the token kept going) and lets through a request
+  it cannot read, and WebView2 sends any such request to the network, where `*.localhost` is the loopback. So
+  every WebView2 of the app starts with `--host-resolver-rules="MAP wails.localhost ~NOTFOUND"`
+  (`WebView2BrowserArgs`): a request the app answers never resolves the host, and one it does not answer fails
+  instead of reaching whatever listens on the loopback's port 80. It is one `AdditionalBrowserArgs` of the app's
+  Windows options, so it holds for every window, at startup, on a reload and at shutdown; a test fails when it is
+  missing. macOS and Linux serve the custom scheme `wails://`, which has no network route. The Wails asset
+  middleware routes by path.
   `/api/*` needs the token, an Origin equal to the page's own (`wails://localhost`, Windows
   `http://wails.localhost`) or none, and a `Sec-Fetch-Site` of `same-origin` or none; `/api/mux/desktop`
   and below answer 404 (the event feed is read by Go only); a request with `Upgrade` answers 501 (the
