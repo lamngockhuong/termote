@@ -72,8 +72,9 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   the webview never opens a window itself. The page's `window.open` answers null, and a click on a link of
   the app with a target that opens a new window, or on a link of a scheme other than http, https or mailto,
   is stopped in the capture phase (a handler stopping the click cannot let it through): WebView2 would
-  open a window of its own that the app does not serve, whose requests to `wails.localhost` go to whatever
-  listens on the loopback's port 80. A link to another host goes to the system browser. Only Go opens a
+  open a window of its own that the app does not serve, whose requests to `wails.localhost` would then fail
+  (the host resolver rule of Desktop proxy) rather than reach the app, the page in it never working. A link
+  to another host goes to the system browser. Only Go opens a
   window, when the page asks `POST /desktop/window` (token, Origin and `Sec-Fetch-Site` as every
   `/desktop/*` route, POST only, `application/json`, 4 KB, no unknown field), and only on a link of the app
   (`ValidWindowLink`, matched on the raw string): `/`, an optional `?machine=` and 16 lowercase hex digits,
