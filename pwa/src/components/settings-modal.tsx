@@ -1507,6 +1507,17 @@ export function SettingsModal({
             />
           </SettingsRow>
           <SettingsRow
+            title="settings.chatWritingPreview"
+            keywords="settings.keywords.chatWritingPreview"
+            desc={t('settings.chatWritingPreviewDesc')}
+          >
+            <Switch
+              label={t('settings.chatWritingPreview')}
+              checked={settings.chatWritingPreview}
+              onChange={(v) => onUpdateSetting('chatWritingPreview', v)}
+            />
+          </SettingsRow>
+          <SettingsRow
             title="settings.newTabView"
             keywords="settings.keywords.newTabView"
             desc={t('settings.newTabViewDesc')}

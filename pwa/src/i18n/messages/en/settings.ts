@@ -28,6 +28,8 @@ export default {
   'settings.keywords.font': 'typeface, Nerd Font',
   'settings.keywords.fontSize': 'text size, zoom',
   'settings.keywords.copyOnSelect': 'clipboard, highlight',
+  'settings.keywords.chatWritingPreview':
+    'chat, writing, streaming, live, preview, reply, Claude Code',
   'settings.keywords.gpuRenderer': 'WebGL, hardware acceleration, performance',
   'settings.keywords.notify': 'alerts, push notifications',
   'settings.keywords.poll': 'refresh, interval, sync',
@@ -248,6 +250,9 @@ export default {
   'settings.fontDesc': 'A font installed on this device, such as a Nerd Font',
   'settings.contextMenu': 'Disable right-click menu',
   'settings.contextMenuDesc': 'Block context menu on terminal area',
+  'settings.chatWritingPreview': 'Show the reply being written',
+  'settings.chatWritingPreviewDesc':
+    'In Chat, show the reply Claude Code is writing as its terminal draws it, before the conversation gets it. Only the terminal screen is read',
   'settings.copyOnSelect': 'Copy on select',
   'settings.copyOnSelectDesc':
     'Copy the text you select with the mouse as soon as you release the button. Where the program in the pane takes the mouse (vim with mouse=a, htop), hold Shift while dragging (Option on a Mac)',

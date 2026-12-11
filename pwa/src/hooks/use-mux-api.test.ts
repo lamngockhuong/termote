@@ -1390,6 +1390,16 @@ describe('agent API client', () => {
     await expect(fetchAgentCommands('1')).rejects.toMatchObject({ status: 404 })
   })
 
+  it('asks for the reply being written only when told to', async () => {
+    const { calls } = mockFetch({ body: {} }, { body: {} })
+    await fetchAgentPrompt('%3')
+    await fetchAgentPrompt('%3', true)
+    expect(calls.map((c) => c.url)).toEqual([
+      '/api/mux/panes/%253/agent/prompt',
+      '/api/mux/panes/%253/agent/prompt?writing=1',
+    ])
+  })
+
   it('a prompt read can be refused', async () => {
     mockFetch({ body: { error: 'agent not available' }, status: 404 })
     await expect(fetchAgentPrompt('1')).rejects.toMatchObject({ status: 404 })

@@ -7,6 +7,7 @@ import {
   type AgentPrompt,
   fetchAgentPrompt,
 } from './use-mux-api'
+import { readSettings } from './use-settings'
 
 // The dialog a pane's Claude Code has open, polled from its screen. Like the
 // transcript, one store per pane serves every reader, so the composer and
@@ -113,7 +114,10 @@ function createStore(paneId: string): Store {
   async function poll() {
     inFlight = true
     try {
-      const read = await fetchAgentPrompt(paneId)
+      const read = await fetchAgentPrompt(
+        paneId,
+        readSettings().chatWritingPreview,
+      )
       // The pane has no dialog: what was chosen on the last one's card is
       // not kept for a question asked the same way later (a failed read
       // says nothing of it)

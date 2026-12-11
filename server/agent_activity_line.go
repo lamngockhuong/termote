@@ -37,6 +37,10 @@ type AgentActivity struct {
 	Background string `json:"background,omitempty"`
 	// Retry: the provider refused and the agent tries again (OpenCode)
 	Retry *ActivityRetry `json:"retry,omitempty"`
+	// Writing: the reply Claude Code is drawing over its working line, as
+	// the terminal shows it, before the transcript gets it
+	// (agent_claude_writing.go)
+	Writing string `json:"writing,omitempty"`
 }
 
 // ActivityRetry is the attempt the agent is on, and the provider's error
