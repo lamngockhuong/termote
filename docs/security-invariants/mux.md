@@ -565,7 +565,9 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   one. The name is 1–64 bytes, no control character, no trailing `;`; tmux also refuses `:` `.`
   `*` `?` `[` `\` (stored escaped) and a leading `=` or `-` in a new session's name. The `cwd` check is against
   mistakes, **not a security boundary** (the shell that opens can `cd` anywhere; signing in is
-  the boundary): empty or `~` → the server user's home, `~/dir` (Windows also `~\dir`) → `dir` under it (`~user` is refused, no shell expands anything), otherwise absolute only, on Windows only `X:\…` (a UNC
+  the boundary): spaces and invisible format characters (Unicode Cf, such as the LRM marks a path
+  copied from the Files header carries) are trimmed from both ends first (`trimCwdInput`, also what
+  the recent groups record); then empty or `~` → the server user's home, `~/dir` (Windows also `~\dir`) → `dir` under it (`~user` is refused, no shell expands anything), otherwise absolute only, on Windows only `X:\…` (a UNC
   `\\host\share`, `\\?\` or `\\.\` would make the stat send the NTLM hash to that host),
   `EvalSymlinks` + `Stat` in a goroutine bounded by `muxTimeout` (a hung mount → 503 `busy`; a local symlink to a UNC path still reaches it, an accepted gap:
   only someone with the host can make one), and

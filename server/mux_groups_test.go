@@ -278,6 +278,9 @@ func TestResolveGroupCwdHomeRelative(t *testing.T) {
 		"~/":         realHome,
 		"~/develop":  filepath.Join(realHome, "develop"),
 		"~/develop/": filepath.Join(realHome, "develop"),
+		// Copied from the Files header, which wraps the path in LRM marks
+		"\u200e~/develop\u200e":   filepath.Join(realHome, "develop"),
+		" \ufeff~/develop\u200b ": filepath.Join(realHome, "develop"),
 	} {
 		got, err := resolveGroupCwd(context.Background(), p, nil)
 		if err != nil || got != want {
