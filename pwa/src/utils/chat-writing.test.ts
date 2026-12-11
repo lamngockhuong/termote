@@ -27,6 +27,10 @@ describe('inTranscript', () => {
     expect(inTranscript('Something new', ['Older reply'])).toBe(false)
   })
 
+  it('takes a block with no letters as already there', () => {
+    expect(inTranscript('…', [])).toBe(true)
+  })
+
   it('reads a clipped start without its ellipsis', () => {
     expect(inTranscript('…end of it', ['the end of it'])).toBe(true)
   })
