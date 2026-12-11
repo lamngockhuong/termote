@@ -51,4 +51,45 @@ describe('withoutRepeatedCorrections', () => {
     ])
     expect(out.size).toBe(0)
   })
+
+  it('passes over notes, calls without text, texts without a correction', () => {
+    const note: TranscriptEntry = {
+      id: 'n',
+      role: 'note',
+      parts: [{ kind: 'text', text: fix }],
+    }
+    const call: TranscriptEntry = {
+      id: 'c',
+      role: 'assistant',
+      parts: [{ kind: 'tool', toolId: 't', tool: 'Bash' }],
+    }
+    const empty: TranscriptEntry = {
+      id: 'e',
+      role: 'assistant',
+      parts: [{ kind: 'text' }],
+    }
+    const out = withoutRepeatedCorrections([
+      user('u', 'x'),
+      note,
+      call,
+      empty,
+      agent('a1', 'No correction here.'),
+      agent('a2', fix),
+    ])
+    expect(out.size).toBe(0)
+  })
+
+  it('keeps the other parts of a reply whose correction goes', () => {
+    const call = { kind: 'tool' as const, toolId: 't', tool: 'Bash' }
+    const out = withoutRepeatedCorrections([
+      user('u', 'x'),
+      agent('a1', fix),
+      {
+        id: 'a2',
+        role: 'assistant',
+        parts: [{ kind: 'text', text: fix }, call],
+      },
+    ])
+    expect(out.get(2)?.parts).toEqual([call])
+  })
 })

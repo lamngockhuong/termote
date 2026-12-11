@@ -79,4 +79,35 @@ describe('ChatTranscriptList and the Chat layout setting', () => {
     ).not.toBeNull()
     expect(container.textContent).toContain('Yes.')
   })
+
+  it('leaves out a reply that only said the correction again, notes untitled', () => {
+    setLayout('bubbles')
+    const { container } = render(
+      <ChatTranscriptList
+        entries={[
+          ...entries,
+          {
+            id: 'n',
+            role: 'note',
+            parts: [{ kind: 'text', text: 'Compacted' }],
+          },
+          {
+            id: 'a3',
+            role: 'assistant',
+            parts: [{ kind: 'text', text: correction }],
+          },
+        ]}
+        hidden={0}
+        runs={runs}
+        working={false}
+        settled
+      />,
+    )
+    expect(container.textContent?.split('Corrected message').length).toBe(2)
+    expect(
+      [...container.querySelectorAll('[data-step]')].map((e) =>
+        e.getAttribute('data-step'),
+      ),
+    ).toEqual(['Step 1', 'Step 2'])
+  })
 })
