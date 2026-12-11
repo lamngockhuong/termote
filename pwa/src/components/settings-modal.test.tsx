@@ -125,6 +125,7 @@ const DEFAULT_SETTINGS: Settings = {
   markdownStyle: 'plain',
   chatWidth: 'wide',
   newTabView: 'terminal',
+  shellChat: false,
   fitPaneToDevice: false,
   sidebarFilter: 'all',
   sidebarLayout: 'detailed',
@@ -406,6 +407,14 @@ describe('SettingsModal', () => {
     const { onUpdateSetting } = renderModal()
     fireEvent.click(screen.getByRole('switch', { name: 'Copy on select' }))
     expect(onUpdateSetting).toHaveBeenCalledWith('copyOnSelect', true)
+  })
+
+  it('offers running commands from Chat, off by default', () => {
+    const { onUpdateSetting } = renderModal()
+    const sw = screen.getByRole('switch', { name: 'Run commands from Chat' })
+    expect(sw).not.toBeChecked()
+    fireEvent.click(sw)
+    expect(onUpdateSetting).toHaveBeenCalledWith('shellChat', true)
   })
 
   it('toggles the GPU renderer', () => {

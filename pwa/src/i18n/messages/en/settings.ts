@@ -222,6 +222,9 @@ export default {
     'The view a tab opens on the first time you show it here: Terminal (the default) or Chat, which offers to start Claude Code, Codex or another agent in a plain shell. A tab without Chat when it opens, and a pane split in a tab, open on Terminal. The header switches views any time, and a tab you left on a view comes back on it',
   'settings.keywords.newTabView':
     'default view, chat mode, terminal mode, new session, add tab',
+  'settings.shellChat': 'Run commands from Chat',
+  'settings.shellChatDesc':
+    "In a pane that shows only its shell, Chat's start box also offers Terminal: what you send runs as a command in that pane, and Chat shows its output, read from the pane's screen. Nothing is sent to an agent",
   // Keyboard
   'settings.ime': 'Text input send behavior',
   'settings.ime.sendOnly': 'Send text only',

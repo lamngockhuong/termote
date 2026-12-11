@@ -42,6 +42,19 @@ export default {
   'chat.start.agentChoice': 'Agent: {agent}',
   'chat.start.placeholder': 'Tin nhắn gửi {agent}',
   'chat.start.noImages': '{agent} chỉ nhận ảnh từ tin nhắn thứ hai trở đi',
+  'chat.shell.name': 'Terminal',
+  'chat.shell.lead':
+    'Tin nhắn của bạn chạy như một command trong shell của pane này.',
+  'chat.shell.placeholder': 'Command cần chạy',
+  'chat.shell.notSent': 'Terminal chưa kết nối; thử lại sau giây lát.',
+  'chat.shell.title': 'Các command trong pane này',
+  'chat.shell.clear': 'Xoá',
+  'chat.shell.running': 'Đang chạy…',
+  'chat.shell.noOutput': 'Không có output',
+  'chat.shell.lost':
+    'Output của nó không còn trên màn hình (đã bị xoá); mở terminal để xem',
+  'chat.shell.input': 'Input cho command đang chạy',
+  'chat.shell.stop': 'Ctrl+C',
   'chat.input.readOnly': 'Chỉ đọc',
 
   'chat.message.image': 'ảnh: {where}',

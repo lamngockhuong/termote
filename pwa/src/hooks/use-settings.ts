@@ -271,6 +271,7 @@ export interface Settings {
   // Chat: the column's max-width on a wide screen (chat-width.ts)
   chatWidth: ChatWidth
   newTabView: NewTabView // the view a pane first shown on this device opens on
+  shellChat: boolean // Chat: run shell commands in a pane with no agent (off by default)
   // herdr: size the pane to this device while it shows it (Caps.driveSize);
   // by default on with a mouse or trackpad only (fitPaneDefault)
   fitPaneToDevice: boolean
@@ -338,6 +339,7 @@ export const DEFAULTS: Settings = {
   markdownStyle: DEFAULT_MARKDOWN_STYLE,
   chatWidth: DEFAULT_CHAT_WIDTH,
   newTabView: DEFAULT_NEW_TAB_VIEW,
+  shellChat: false,
   fitPaneToDevice: false,
   herdrLayoutView: true,
   sidebarFilter: DEFAULT_SIDEBAR_FILTER,
@@ -440,6 +442,7 @@ export const SETTING_RESOLVERS: {
   markdownStyle: resolveMarkdownStyle,
   chatWidth: resolveChatWidth,
   newTabView: resolveNewTabView,
+  shellChat: (v) => resolveBoolean('shellChat', v),
   fitPaneToDevice: (v) => (typeof v === 'boolean' ? v : fitPaneDefault()),
   herdrLayoutView: (v) => resolveBoolean('herdrLayoutView', v),
   sidebarFilter: resolveSidebarFilter,

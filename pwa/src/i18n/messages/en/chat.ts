@@ -53,6 +53,19 @@ export default {
   'chat.start.agentChoice': 'Agent: {agent}',
   'chat.start.placeholder': 'Message to {agent}',
   'chat.start.noImages': '{agent} takes images from its second message on',
+  // Commands run from Chat in a pane with no agent (components/shell-chat.tsx)
+  'chat.shell.name': 'Terminal',
+  'chat.shell.lead': "Your message runs as a command in this pane's shell.",
+  'chat.shell.placeholder': 'Command to run',
+  'chat.shell.notSent': 'The terminal is not connected; try again in a moment.',
+  'chat.shell.title': 'Commands in this pane',
+  'chat.shell.clear': 'Clear',
+  'chat.shell.running': 'Running…',
+  'chat.shell.noOutput': 'No output',
+  'chat.shell.lost':
+    'Its output is no longer on the screen (it was cleared); open the terminal to see it',
+  'chat.shell.input': 'Input to the running command',
+  'chat.shell.stop': 'Ctrl+C',
   // An agent the server cannot write to (components/chat-input.tsx)
   'chat.input.readOnly': 'Read only',
 

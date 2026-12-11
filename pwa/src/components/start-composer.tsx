@@ -1,4 +1,9 @@
-import { ChevronDown, ImagePlus, SendHorizontal } from 'lucide-react'
+import {
+  ChevronDown,
+  ImagePlus,
+  SendHorizontal,
+  SquareTerminal,
+} from 'lucide-react'
 import {
   type ClipboardEvent,
   type KeyboardEvent,
@@ -37,9 +42,12 @@ const MAX_ROWS = 6
 // The agent picked last on this device, offered first next time
 const KIND_KEY = 'termote-start-kind'
 
-function savedKind(kinds: StartAgentKind[]): StartAgentKind {
+// An agent to start, or the pane's shell to run a command in
+export type StartChoice = StartAgentKind | 'shell'
+
+function savedKind(kinds: StartChoice[]): StartChoice {
   try {
-    const k = localStorage.getItem(KIND_KEY) as StartAgentKind | null
+    const k = localStorage.getItem(KIND_KEY) as StartChoice | null
     if (k && kinds.includes(k)) return k
   } catch {
     // No storage: the first kind
@@ -47,7 +55,7 @@ function savedKind(kinds: StartAgentKind[]): StartAgentKind {
   return kinds[0]
 }
 
-function saveKind(kind: StartAgentKind) {
+function saveKind(kind: StartChoice) {
   try {
     localStorage.setItem(KIND_KEY, kind)
   } catch {
@@ -66,6 +74,24 @@ interface StartComposerProps {
   isMobile?: boolean
   // Starts kind with the message; true once on its way, false when refused
   onStart: (kind: StartAgentKind, message: FirstMessage) => Promise<boolean>
+  // Offers the pane's shell too: the message is typed into the terminal as
+  // a command (shell-chat.ts); false when it could not be (the stream not
+  // open)
+  onRunCommand?: (command: string) => boolean
+  // Drawn under a conversation of commands: no lead line
+  compact?: boolean
+}
+
+function ChoiceLogo({ kind, size }: { kind: StartChoice; size: number }) {
+  if (kind === 'shell') {
+    return <SquareTerminal size={size} aria-hidden="true" />
+  }
+  return (
+    <AgentLogo
+      agent={kind}
+      className={size === 14 ? 'text-[14px]' : 'text-[16px]'}
+    />
+  )
 }
 
 // The Chat view's composer in a pane that shows only its shell: the agent
@@ -79,10 +105,13 @@ export function StartComposer({
   uploads,
   isMobile,
   onStart,
+  onRunCommand,
+  compact,
 }: StartComposerProps) {
   const { t } = useT()
   const enterSends = useSettings().settings.chatSendKey === 'enter'
-  const [kind, setKind] = useState(() => savedKind(kinds))
+  const choices: StartChoice[] = onRunCommand ? [...kinds, 'shell'] : kinds
+  const [kind, setKind] = useState(() => savedKind(choices))
   const [text, setText] = useState(() => loadDraft(paneId))
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -90,10 +119,13 @@ export function StartComposer({
   const limitId = useId()
   const showError = useCallback((m: string) => setError(m), [])
   const images = useChatAttachments(paneId, showError)
-  const agent = agentLabel(kind)
+  const shell = kind === 'shell'
+  const label = (k: StartChoice) =>
+    k === 'shell' ? t('chat.shell.name') : agentLabel(k)
+  const agent = label(kind)
   // The start's prompt is text only; only Claude Code takes images from the
   // Chat before its first message, so the others get none here
-  const imagesOn = uploads && queueableKind(kind)
+  const imagesOn = uploads && !shell && queueableKind(kind as StartAgentKind)
 
   const update = (value: string) => {
     setText(value)
@@ -113,10 +145,21 @@ export function StartComposer({
     !images.uploading &&
     !images.failed &&
     // Images only go with an agent that takes them
-    (!hasImages || queueableKind(kind))
+    (!hasImages || imagesOn)
 
   const send = async () => {
     if (!canSend) return
+    if (shell) {
+      if (!onRunCommand?.(text.trim())) {
+        setError(t('chat.shell.notSent'))
+        return
+      }
+      saveKind(kind)
+      setError(null)
+      setText('')
+      saveDraft(paneId, '')
+      return
+    }
     // "!" runs the rest as a shell command in the agent when the message
     // reaches its input box (sent after the start): asked as the Chat's
     // composer asks
@@ -131,7 +174,7 @@ export function StartComposer({
     setSending(true)
     setError(null)
     saveKind(kind)
-    const ok = await onStart(kind, message)
+    const ok = await onStart(kind as StartAgentKind, message)
     setSending(false)
     if (!ok) return // the record says why; the message stays
     setText('')
@@ -177,13 +220,17 @@ export function StartComposer({
   }
 
   // Images attached, then an agent picked that takes none at its start
-  const imagesHeld = hasImages && !queueableKind(kind)
+  const imagesHeld = hasImages && !imagesOn
   const refused = record?.phase === 'failed' && record.error && t(record.error)
   const notice = error ?? (sending ? null : refused)
   const rows = Math.min(MAX_ROWS, Math.max(2, text.split('\n').length))
   return (
     <div className="w-full max-w-2xl text-left">
-      <p className="mb-2 text-center">{t('chat.start.lead', { agent })}</p>
+      {!compact && (
+        <p className="mb-2 text-center">
+          {shell ? t('chat.shell.lead') : t('chat.start.lead', { agent })}
+        </p>
+      )}
       {notice && (
         <div role="alert">
           <Banner variant="danger">{notice}</Banner>
@@ -218,7 +265,11 @@ export function StartComposer({
       >
         <textarea
           ref={boxRef}
-          aria-label={t('chat.composer.messageTo', { agent })}
+          aria-label={
+            shell
+              ? t('chat.shell.placeholder')
+              : t('chat.composer.messageTo', { agent })
+          }
           aria-describedby={tooLong ? limitId : undefined}
           value={text}
           rows={rows}
@@ -227,7 +278,11 @@ export function StartComposer({
           onChange={(e) => update(e.target.value)}
           onKeyDown={onKeyDown}
           onPaste={onPaste}
-          placeholder={t('chat.start.placeholder', { agent })}
+          placeholder={
+            shell
+              ? t('chat.shell.placeholder')
+              : t('chat.start.placeholder', { agent })
+          }
           className="block w-full min-w-0 resize-none border-0 bg-transparent px-3 pt-2.5 pb-1 text-[15px] text-fg placeholder:text-fg-subtle focus:outline-hidden"
         />
         <div className="flex items-center gap-1 px-1 pb-1">
@@ -242,7 +297,7 @@ export function StartComposer({
             textTrigger="inline-flex h-7 max-w-full items-center gap-1.5 rounded-full px-2.5 text-[12px] font-medium text-fg-muted hover:bg-surface hover:text-fg aria-expanded:bg-surface aria-expanded:text-fg disabled:opacity-50 disabled:hover:bg-transparent pointer-coarse:h-9"
             trigger={
               <>
-                <AgentLogo agent={kind} className="text-[14px]" />
+                <ChoiceLogo kind={kind} size={14} />
                 <span className="truncate">{agent}</span>
                 <ChevronDown
                   size={14}
@@ -252,18 +307,18 @@ export function StartComposer({
               </>
             }
           >
-            {kinds.map((k) => (
+            {choices.map((k) => (
               <MenuItemRadio
                 key={k}
                 checked={k === kind}
-                icon={<AgentLogo agent={k} className="text-[16px]" />}
+                icon={<ChoiceLogo kind={k} size={16} />}
                 onSelect={() => setKind(k)}
               >
-                {agentLabel(k)}
+                {label(k)}
               </MenuItemRadio>
             ))}
           </Menu>
-          {uploads && (
+          {uploads && !shell && (
             <IconButton
               aria-label={t('chat.composer.attach')}
               title={

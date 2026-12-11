@@ -8,7 +8,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import type { ViewProps } from '../app-views'
+import { shellChatOffered, type ViewProps } from '../app-views'
 import {
   agentLabel,
   chatAgent,
@@ -46,6 +46,7 @@ import {
 import { selectionText } from '../utils/chat-quote'
 import { setChatSelection } from '../utils/chat-selection'
 import type { LineMark } from '../utils/file-position'
+import { isShell } from '../utils/shells'
 import { tabName } from '../utils/tab-auto-name'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { FILES_VIEW_ID } from '../view-ids'
@@ -81,6 +82,7 @@ import { OpenTerminalButton } from './open-terminal-button'
 import { OrchestratorChip, orchestratorSummary } from './orchestrator-icon'
 import { PromptCard } from './prompt-card'
 import { RecentSessions } from './recent-sessions'
+import { runShellCommand, ShellChat, useShellRuns } from './shell-chat'
 import { StartComposer } from './start-composer'
 import {
   type SubagentTarget,
@@ -138,7 +140,10 @@ function firstOnScreen(list: Element) {
 
 export function ChatView(props: ViewProps) {
   if (!props.session.hasAgent) {
-    if (props.chatHeld) return <HeldChat {...props} />
+    // Commands run from here keep their Chat while one runs
+    if (props.chatHeld && !shellChatOffered(props)) {
+      return <HeldChat {...props} />
+    }
     return <NoAgentChat {...props} />
   }
   return <AgentChat {...props} />
@@ -174,6 +179,22 @@ function NoAgentChat(props: ViewProps) {
   const { t } = useT()
   const paneId = session.paneId ?? ''
   const record = agentStart?.starts[paneId]
+  const runs = useShellRuns(paneId)
+  // Commands from Chat: typed into the terminal, read back from the pane's
+  // text (a full client only, a backend that reads it)
+  const type = props.typeInTerminal
+  // Off by default (Settings → Appearance → Run commands from Chat)
+  const shellOn =
+    !!props.shellChat &&
+    !readOnly &&
+    !!type &&
+    !!mux.caps.paneText &&
+    paneId !== ''
+  const idle = canStartAgent(mux, session) || isShell(paneCommand(session))
+  const runCommand =
+    shellOn && type
+      ? (command: string) => runShellCommand(paneId, command, type)
+      : undefined
   // A start with its first message: the bubble and the working row at once
   if (record?.first !== undefined && startUnderWay(record)) {
     return <ChatPendingFirst record={record} showView={showView} />
@@ -192,17 +213,38 @@ function NoAgentChat(props: ViewProps) {
   const kinds: StartAgentKind[] = mux.caps.agentStartCodex
     ? ['claude', 'codex', 'opencode']
     : ['claude', 'opencode']
-  if (agentStart && !readOnly && canStartAgent(mux, session)) {
+  const startable = !!agentStart && !readOnly && canStartAgent(mux, session)
+  // An agent to start, or only commands where none can be started here
+  const composer = (compact: boolean) =>
+    startable || (runCommand && idle) ? (
+      <StartComposer
+        paneId={paneId}
+        kinds={startable ? kinds : []}
+        record={record}
+        uploads={!!mux.caps.uploads}
+        isMobile={isMobile}
+        onStart={(kind, message) =>
+          agentStart ? agentStart.start(paneId, kind, message) : noStart()
+        }
+        onRunCommand={runCommand}
+        compact={compact}
+      />
+    ) : null
+  if (shellOn && type && runs.length > 0) {
+    return (
+      <ShellChat
+        {...props}
+        paneId={paneId}
+        idle={idle}
+        type={type}
+        composer={composer(true)}
+      />
+    )
+  }
+  if (startable || (runCommand && idle)) {
     return (
       <Centered>
-        <StartComposer
-          paneId={paneId}
-          kinds={kinds}
-          record={record}
-          uploads={!!mux.caps.uploads}
-          isMobile={isMobile}
-          onStart={(kind, message) => agentStart.start(paneId, kind, message)}
-        />
+        {composer(false)}
         <Recent {...props} />
       </Centered>
     )
@@ -215,6 +257,9 @@ function NoAgentChat(props: ViewProps) {
     </Centered>
   )
 }
+
+// No agent can be started from this composer (it offers only commands)
+const noStart = () => Promise.resolve(false)
 
 // The latest sessions of the pane's folder, to resume: in the pane itself
 // when it is an idle shell, else in a new tab.

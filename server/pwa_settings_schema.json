@@ -61,6 +61,13 @@
       "description": "The view a tab opens on the first time this device shows it: the terminal (default) or Chat (a plain shell offers to start an agent there)"
     },
     {
+      "key": "shellChat",
+      "store": "settings",
+      "type": "boolean",
+      "default": false,
+      "description": "Chat in a pane with no agent: offer Terminal in the start composer, to run shell commands typed into the pane and read back from its text"
+    },
+    {
       "key": "language",
       "store": "settings",
       "type": "enum",

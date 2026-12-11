@@ -215,6 +215,9 @@ export default {
     'Lần đầu một tab hiện trên thiết bị này, nó mở ở Terminal (mặc định) hoặc Chat. Trên shell trống, Chat cho bạn khởi động Claude Code, Codex hay một agent khác. Tab chưa có Chat lúc mở và pane vừa tách trong một tab vẫn mở ở Terminal. Bạn đổi chế độ xem trên thanh tiêu đề lúc nào cũng được, và tab để ở chế độ nào thì lần sau mở lại đúng chế độ đó',
   'settings.keywords.newTabView':
     'chế độ xem mặc định, chế độ chat, chế độ terminal, phiên mới, thêm tab',
+  'settings.shellChat': 'Chạy command từ Chat',
+  'settings.shellChatDesc':
+    'Trong một pane chỉ có shell, ô bắt đầu của Chat có thêm Terminal: những gì bạn gửi chạy như một command trong pane đó, và Chat hiện output đọc từ màn hình của pane. Không có gì được gửi tới agent',
 
   'settings.ime': 'Cách gửi chữ từ ô nhập',
   'settings.ime.sendOnly': 'Chỉ gửi chữ',

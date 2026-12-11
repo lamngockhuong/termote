@@ -526,6 +526,21 @@ pane `wsl.exe` cũng thế. Việc chạy ngay trong PowerShell thì không có 
 chừng một script `.ps1` hay một lệnh như `Copy-Item -Recurse`, giống như khi bạn tự nhấn Ctrl+C ở đó. Chỉ
 khởi động agent ở pane mà bạn biết chắc đang ở dấu nhắc.
 
+## Chạy command từ Chat
+
+Tính năng này tắt theo mặc định: bật nó ở Cài đặt → Giao diện → **Chạy command từ Chat**. Khi tắt, Chat hiện y như
+trước. Khi bật, trong một pane chỉ có shell, chip của ô bắt đầu có thêm **Terminal** sau các agent. Khi chọn Terminal, những gì
+bạn gửi chạy như một command trong shell đó: Termote gõ nó vào terminal của pane như bạn gõ, rồi hiện nó trong
+Chat cùng output bên dưới, đọc lại từ text của pane (màn hình và lịch sử, như Select text đọc). Không có gì được
+gửi tới agent. Khi một command đang chạy, ô ở dưới gõ vào chính command đó (trả lời câu nó hỏi) và **Ctrl+C**
+dừng nó; khi shell về lại prompt, ô bắt đầu hiện lại, vẫn chọn Terminal, và chip vẫn start được Claude Code,
+Codex hoặc OpenCode trong cùng pane. **Xoá** bỏ các command đang hiện, **Mở terminal** hiện pane như nó đang có.
+
+Output kết thúc ở prompt tiếp theo của shell. Một command xoá màn hình, hoặc in nhiều hơn 1000 dòng được đọc, có
+thể mất phần đầu trong Chat: mở terminal để xem toàn bộ. Các command chỉ được giữ trong tab này của trình duyệt.
+Cần một thiết bị full (không phải view-only) và một backend đọc được text của pane (tmux, Herdr, Zellij; không
+phải psmux).
+
 ## Tiếp tục phiên cũ
 
 Mọi pane đều liệt kê được các phiên Claude Code, Codex và OpenCode đã chạy trong thư mục của nó: thư mục gốc

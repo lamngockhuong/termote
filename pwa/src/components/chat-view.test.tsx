@@ -7,7 +7,7 @@ import {
   within,
 } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ViewProps } from '../app-views'
+import { shellChatOffered, type ViewProps } from '../app-views'
 import { ThemeProvider } from '../contexts/theme-context'
 import type { TranscriptState } from '../hooks/use-agent-transcript'
 import { resetChatAttachments } from '../hooks/use-chat-attachments'
@@ -33,6 +33,7 @@ import {
   setChatSelection,
 } from '../utils/chat-selection'
 import { paneSelection, resetPaneSelections } from '../utils/pane-selection'
+import { clearShellRuns } from '../utils/shell-chat'
 import { FILES_VIEW_ID } from '../view-ids'
 import { chatLayout } from './chat-transcript-list'
 import ChatView, { RENDER_WINDOW, resetChatPlaces } from './chat-view'
@@ -2083,6 +2084,36 @@ describe('ChatView without an agent', () => {
     expect(
       screen.getAllByRole('menuitemradio').map((i) => i.textContent),
     ).toEqual(['Claude Code', 'OpenCode'])
+  })
+
+  it('offers Terminal in the composer only with Run commands from Chat on', () => {
+    const type = vi.fn(() => true)
+    const mux = { ...idle.mux, caps: { ...idle.mux.caps, paneText: true } }
+    const shell = { ...idle, mux, typeInTerminal: type }
+    // Off by default: the agents alone, as without the setting
+    expect(shellChatOffered(shell)).toBe(false)
+    const off = render(<ChatView {...shell} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Agent: Claude Code' }))
+    expect(
+      screen.getAllByRole('menuitemradio').map((i) => i.textContent),
+    ).toEqual(['Claude Code', 'Codex', 'OpenCode'])
+    off.unmount()
+    // On: Terminal after the agents, its message typed into the terminal
+    render(<ChatView {...shell} shellChat />)
+    fireEvent.click(screen.getByRole('button', { name: 'Agent: Claude Code' }))
+    expect(
+      screen.getAllByRole('menuitemradio').map((i) => i.textContent),
+    ).toEqual(['Claude Code', 'Codex', 'OpenCode', 'Terminal'])
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Terminal' }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Command to run' }), {
+      target: { value: 'ls' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    expect(type).toHaveBeenCalledWith('ls\r')
+    expect(start).not.toHaveBeenCalled()
+    expect(shellChatOffered({ ...shell, shellChat: true })).toBe(true)
+    expect(shellChatOffered(shell)).toBe(false)
+    clearShellRuns('w1:p1')
   })
 
   it('follows a start while the pane runs the agent but the snapshot has none yet', () => {
