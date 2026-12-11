@@ -1634,6 +1634,28 @@ describe('TerminalView', () => {
       replace(area, 'vi')
       expect(socket.send).not.toHaveBeenCalled()
     })
+
+    // Android's keyboards edit the textarea, which android-input sends itself
+    it('stays out on Android, where android-input sends the edit', () => {
+      const ua = vi
+        .spyOn(navigator, 'userAgent', 'get')
+        .mockReturnValue('Mozilla/5.0 (Linux; Android 15; Pixel 9)')
+      try {
+        const { container, term } = renderView()
+        const area = xtermTextarea(container, term, 'vie')
+        replace(area, 'viê')
+        area.dispatchEvent(
+          new InputEvent('input', {
+            bubbles: true,
+            inputType: 'insertText',
+            data: 'T',
+          }),
+        )
+        expect(socket.send).not.toHaveBeenCalled()
+      } finally {
+        ua.mockRestore()
+      }
+    })
   })
 
   describe('paste event', () => {

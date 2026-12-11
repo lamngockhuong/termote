@@ -21,11 +21,12 @@ import {
   type UiAccent,
   type UiStyle,
 } from '../ui-style'
+import { attachAndroidInput } from '../utils/android-input'
 import { backendIsPaneStream } from '../utils/backend'
 import { replacementInput } from '../utils/ime-replacement'
 import { safeUrl } from '../utils/markdown-safety'
 import { recordSelection } from '../utils/pane-selection'
-import { isApplePlatform } from '../utils/platform'
+import { isAndroid, isApplePlatform } from '../utils/platform'
 import {
   blockContextMenu,
   copyTerminalSelection,
@@ -836,6 +837,8 @@ export const TerminalView = forwardRef<TerminalHandle, Props>(
       termRef.current = term
       fitRef.current = fit
       if (gpuRendererRef.current) webglRef.current = loadWebgl(term)
+      // Android keyboards edit text instead of sending keys; see android-input
+      const detachAndroidInput = isAndroid() ? attachAndroidInput(term) : null
       layout()
       const unprobe = registerTerminalProbe({
         paneId: () => paneIdRef.current,
@@ -902,6 +905,7 @@ export const TerminalView = forwardRef<TerminalHandle, Props>(
       })
       observer.observe(container)
       return () => {
+        detachAndroidInput?.()
         unprobe()
         dropHeld()
         clearTimeout(settle)
@@ -1066,10 +1070,12 @@ export const TerminalView = forwardRef<TerminalHandle, Props>(
     // drops such an insertText while any key is down, Shift too, so the
     // first Shift+T typed nothing; here only a key other than a modifier
     // counts, and the letter is sent once, without xterm.js.
+    // On Android the textarea is android-input's: it sends every edit itself,
+    // so these would send a replacement or a letter a second time.
     useEffect(() => {
       const container = containerRef.current
       /* v8 ignore next */
-      if (!container) return
+      if (!container || isAndroid()) return
       const onBeforeInput = (e: InputEvent) => {
         const area = e.target
         if (
