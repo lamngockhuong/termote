@@ -4,6 +4,7 @@ package main
 
 import (
 	"encoding/json"
+	"net/http"
 	"regexp"
 	"strconv"
 	"strings"
@@ -134,10 +135,52 @@ func TestAgentsOnMachine(t *testing.T) {
 	}
 	tc.env["TMUX_PANE"] = "%3"
 
-	// job remove forgets it here too, once finished.
+	// Finished there, it stays this pane's but leaves the PWA's count; a
+	// job set back to review joins the count again.
+	finished := func() bool {
+		t.Helper()
+		index := remoteIndexOf(t, tc, port)
+		if len(index) != 1 || index[0].Owner != tc.selfKey(snap) {
+			t.Fatalf("index %+v", index)
+		}
+		return index[0].Finished
+	}
+	if code, out := onMachineRun(t, tc, "--machine", "Box", "job", "set", j.ID, "--state", "review"); code != 0 {
+		t.Fatalf("job set review = %d %s", code, out)
+	}
+	if finished() {
+		t.Error("a job in review is noted finished")
+	}
+	if code, out := onMachineRun(t, tc, "--machine", "Box", "job", "finish", j.ID, "--close"); code != 0 {
+		t.Fatalf("job finish = %d %s", code, out)
+	}
+	if !finished() {
+		t.Error("a job finished is not noted finished")
+	}
+	if code, out := onMachineRun(t, tc, "--machine", "Box", "job", "set", j.ID, "--state", "review"); code != 0 {
+		t.Fatalf("job set review = %d %s", code, out)
+	}
+	if finished() {
+		t.Error("a job set back to review is still noted finished")
+	}
 	if code, out := onMachineRun(t, tc, "--machine", "Box", "job", "set", j.ID, "--state", "done"); code != 0 {
 		t.Fatalf("job set = %d %s", code, out)
 	}
+	// A note gone stale (the job finished by the machine's own agent) is
+	// set right by the next listing of the machine's unfinished jobs.
+	tc.machine = agentsTarget{port: port}
+	if r, err := tc.agentsCallOn(port, "", http.MethodPatch, remoteJobsRoute, map[string]any{"machine": id, "job": j.ID, "finished": false}, agentsReadTimeout); err != nil || r.status != http.StatusOK {
+		t.Fatalf("patch = %v %+v", err, r)
+	}
+	tc.machine = agentsTarget{}
+	if code, out := onMachineRun(t, tc, "--machine", "Box", "jobs"); code != 0 {
+		t.Fatalf("jobs = %d %s", code, out)
+	}
+	if !finished() {
+		t.Error("a job left out of the unfinished listing is not noted finished")
+	}
+
+	// job remove forgets it here too, once finished.
 	if code, out := onMachineRun(t, tc, "--machine", "Box", "job", "remove", j.ID); code != 0 {
 		t.Fatalf("job remove = %d %s", code, out)
 	}

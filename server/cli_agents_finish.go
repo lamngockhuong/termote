@@ -134,6 +134,9 @@ func (c *cli) agentsJobFinish(args []string) error {
 	if err := json.Unmarshal(r.body, &out); err != nil {
 		return fmt.Errorf("unexpected answer from the server to the finish")
 	}
+	if out.JobUpdated {
+		c.noteRemoteJobs([]jobView{out.Job}, false, time.Time{})
+	}
 	if !out.JobUpdated && j.State == "review" {
 		fmt.Fprintf(c.errOut, "%s the job ledger was not updated: termote agents job set %s --state done\n", c.paint(ansiYellow, "[WARN]"), id)
 	}

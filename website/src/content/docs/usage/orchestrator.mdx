@@ -574,8 +574,10 @@ A pane whose agent made or started a job that is not finished yet, or asked a qu
 waiting, is an orchestrator: in the compact sidebar's **Agents** list and in the pane strip of a
 split tab, a branch mark shows beside its status, and its tab in the tab strip shows the same mark.
 Hover it for what it holds (*Orchestrator: 2 jobs · 1 question waiting*); jobs it made or started on
-[your machines](#agents-on-your-machines) count on a line of their own (*1 job on other machines*),
-as this Termote cannot tell whether those are finished. Click the mark to open the
+[your machines](#agents-on-your-machines) count on a line of their own (*1 job on other machines*).
+This Termote asks no machine about them: a job leaves that count once the orchestrator finishes it
+(`job finish`), sets it done, failed or abandoned, or lists that machine's jobs and finds it finished.
+A job finished there by its own agent or by you still counts until then. Click the mark to open the
 [Overview](/usage/overview/#plan) on the Plan with only that pane's jobs and questions; the chip
 above them clears the filter.
 

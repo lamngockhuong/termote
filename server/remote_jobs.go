@@ -14,9 +14,10 @@ import (
 // pane. Which pane here owns it is kept here only, in the job ledger's file
 // under its lock (jobFile.Remote): the one source of wait --mine and jobs
 // --mine for a machine's jobs, so a machine never adds a job to an
-// orchestrator's round by naming it. GET, POST and DELETE
-// /api/mux/remote-jobs, the local socket's only; the proxy never forwards
-// the route to a machine.
+// orchestrator's round by naming it. Whether a job is finished there is
+// noted as the CLI last saw it, for the PWA's count only. GET, POST, PATCH
+// and DELETE /api/mux/remote-jobs, the local socket's only; the proxy never
+// forwards the route to a machine.
 
 const remoteJobsRoute = "/api/mux/remote-jobs"
 
@@ -40,12 +41,17 @@ type remoteJob struct {
 	Job     string    `json:"job"`
 	Owner   string    `json:"owner"`
 	Created time.Time `json:"created"`
+	// Finished: done, failed, abandoned or gone from the machine's ledger
+	// when this server's CLI last read or wrote it there; the owner stays,
+	// so the commands that check it still take the job.
+	Finished bool `json:"finished,omitempty"`
 }
 
 type remoteJobInput struct {
-	Machine string `json:"machine"`
-	Job     string `json:"job"`
-	Owner   string `json:"owner"`
+	Machine  string `json:"machine"`
+	Job      string `json:"job"`
+	Owner    string `json:"owner"`
+	Finished *bool  `json:"finished"`
 }
 
 // remoteJobs returns a copy of the index.
@@ -75,6 +81,31 @@ func (s *jobStore) addRemoteJob(in remoteJob) error {
 		f.Remote = append(f.Remote, in)
 		if n := len(f.Remote) - maxJobs; n > 0 {
 			f.Remote = slices.Delete(f.Remote, 0, n)
+		}
+		return nil
+	})
+}
+
+// setRemoteFinished notes whether job on machine is finished; a job not in
+// the index is left out, and nothing is written when the note holds already.
+func (s *jobStore) setRemoteFinished(machine, job string, finished bool) error {
+	differs := func(list []remoteJob) bool {
+		return slices.ContainsFunc(list, func(r remoteJob) bool {
+			return r.Machine == machine && r.Job == job && r.Finished != finished
+		})
+	}
+	s.mu.Lock()
+	s.maybeReloadLocked()
+	stale := differs(s.remote)
+	s.mu.Unlock()
+	if !stale {
+		return nil
+	}
+	return s.changeFile(func(f *jobFile) error {
+		for i := range f.Remote {
+			if r := &f.Remote[i]; r.Machine == machine && r.Job == job {
+				r.Finished = finished
+			}
 		}
 		return nil
 	})
@@ -126,9 +157,9 @@ func (a *agentAPI) handleRemoteJobs(w http.ResponseWriter, r *http.Request) {
 	case http.MethodGet:
 		jsonOK(w, map[string]any{"jobs": a.jobs.remoteJobs()})
 		return
-	case http.MethodPost, http.MethodDelete:
+	case http.MethodPost, http.MethodPatch, http.MethodDelete:
 	default:
-		w.Header().Set("Allow", "GET, POST, DELETE")
+		w.Header().Set("Allow", "GET, POST, PATCH, DELETE")
 		jsonError(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
@@ -136,7 +167,7 @@ func (a *agentAPI) handleRemoteJobs(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in remoteJobInput
-	if r.Method == http.MethodPost {
+	if r.Method != http.MethodDelete {
 		if !decodeJobBody(w, r, &in) {
 			return
 		}
@@ -149,9 +180,16 @@ func (a *agentAPI) handleRemoteJobs(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var err error
-	if r.Method == http.MethodDelete {
+	switch r.Method {
+	case http.MethodDelete:
 		err = a.jobs.dropRemoteJob(in.Machine, in.Job)
-	} else {
+	case http.MethodPatch:
+		if in.Finished == nil {
+			writeJobError(w, invalidJob("finished is required"))
+			return
+		}
+		err = a.jobs.setRemoteFinished(in.Machine, in.Job, *in.Finished)
+	default:
 		owner := clipJobText(in.Owner, 128)
 		switch {
 		case owner == "" || strings.HasPrefix(owner, originKeyPrefix):

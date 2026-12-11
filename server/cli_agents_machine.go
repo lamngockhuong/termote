@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"time"
 )
 
 // termote agents --machine <label | id>: every agents command but ask runs
@@ -405,6 +406,44 @@ func (c *cli) recordRemoteJob(id string) {
 		return
 	}
 	c.machine.read = false
+}
+
+// noteRemoteJobs tells this server which of its indexed jobs on the machine
+// reached are finished, from what the CLI just read or wrote there: each job
+// in seen by its state, and with listing (the machine's whole ledger, or its
+// unfinished jobs), an indexed job left out of it as finished too, unless
+// indexed at or after since (a start in another pane while the list was
+// read). Only a note that changes is sent; a failure is left alone: the next
+// read tries again.
+func (c *cli) noteRemoteJobs(seen []jobView, listing bool, since time.Time) {
+	if c.machine.id == "" {
+		return
+	}
+	state := make(map[string]bool, len(seen))
+	for _, j := range seen {
+		state[j.ID] = jobFinished(j.State)
+	}
+	index := c.remoteIndex()
+	for i := range index {
+		r := &index[i]
+		if r.Machine != c.machine.id {
+			continue
+		}
+		finished, ok := state[r.Job]
+		if !ok {
+			if !listing || !r.Created.Before(since) {
+				continue
+			}
+			finished = true
+		}
+		if r.Finished == finished {
+			continue
+		}
+		body := map[string]any{"machine": r.Machine, "job": r.Job, "finished": finished}
+		if res, err := c.agentsCallOn(c.machine.port, "", http.MethodPatch, remoteJobsRoute, body, agentsReadTimeout); err == nil && res.status == http.StatusOK {
+			r.Finished = finished
+		}
+	}
 }
 
 // dropRemoteJob forgets job id of the machine reached.

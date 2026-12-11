@@ -168,4 +168,10 @@ func TestJobListRemoteOwned(t *testing.T) {
 	if o := l[1].(map[string]any)["owner"].(map[string]any); o["status"] != "gone" {
 		t.Errorf("gone owner %v", o)
 	}
+	// A job the CLI last saw finished there is not counted.
+	jt.agent.jobs.setRemoteFinished("0123456789abcdef", "4723c86c728c9838", true)
+	_, out = jt.do("full", http.MethodGet, "/api/mux/jobs", nil)
+	if l, _ := out["remoteOwned"].([]any); len(l) != 1 || l[0].(map[string]any)["job"] != "6723c86c728c9838" {
+		t.Errorf("remoteOwned with a finished job %v", out["remoteOwned"])
+	}
 }

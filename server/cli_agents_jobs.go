@@ -95,7 +95,12 @@ func (c *cli) jobsQuery(port int, all, ready bool) (jobsListing, error) {
 	if len(q) > 0 {
 		path += "?" + q.Encode()
 	}
+	since := time.Now()
 	err := c.agentsGet(port, path, &l)
+	if err == nil {
+		// With ready, a job left out may still be one to do.
+		c.noteRemoteJobs(l.Jobs, !ready, since)
+	}
 	return l, err
 }
 
@@ -258,7 +263,11 @@ func (c *cli) jobWriteWithin(port int, method, path string, body any, want int, 
 	if r.status != want {
 		return jobView{}, agentsRefusal(r)
 	}
-	return jobReply(r)
+	j, err := jobReply(r)
+	if err == nil {
+		c.noteRemoteJobs([]jobView{j}, false, time.Time{})
+	}
+	return j, err
 }
 
 // jobWriteAgent is jobWrite for a body that gives the job a pane's agent:
@@ -274,6 +283,9 @@ func (c *cli) jobWriteAgent(port int, method, path string, body map[string]any, 
 			return jobView{}, false, err
 		case r.status == want:
 			j, err := jobReply(r)
+			if err == nil {
+				c.noteRemoteJobs([]jobView{j}, false, time.Time{})
+			}
 			return j, err == nil, err
 		case r.failure().Code != "job_no_agent":
 			return jobView{}, false, agentsRefusal(r)
