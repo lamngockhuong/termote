@@ -141,7 +141,7 @@ describe('table prefs', () => {
   it('removes every table at sign-out, and writes none after it', () => {
     writeTablePrefs('a', { expanded: true })
     expect(localStorage.getItem(STORE)).not.toBeNull()
-    signedOut()
+    signedOut(true)
     expect(localStorage.getItem(STORE)).toBeNull()
     writeTablePrefs('b', { expanded: true })
     expect(localStorage.getItem(STORE)).toBeNull()

@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { resetFilesPersist, SIGNED_OUT_KEY, signedOut } from './files-persist'
+import {
+  resetFilesPersist,
+  SIGNED_OUT_KEEP_KEY,
+  SIGNED_OUT_KEY,
+  signedOut,
+} from './files-persist'
 import {
   addReviewComment,
   adoptReviewDrafts,
@@ -195,12 +200,21 @@ describe('signing out', () => {
   beforeEach(() => clearReviewDraftsOnSignOut())
   afterEach(() => resetFilesPersist())
 
+  it('keeps them when this device is not cleared, here or in another tab', () => {
+    addReviewComment('1', comment())
+    signedOut(false)
+    window.dispatchEvent(
+      new StorageEvent('storage', { key: SIGNED_OUT_KEEP_KEY, newValue: '1' }),
+    )
+    expect(sessionStorage.getItem('termote-review:1')).not.toBeNull()
+  })
+
   it('clears every review of this tab', () => {
     addReviewComment('1', comment())
     sessionStorage.setItem('other', 'kept')
     const fn = vi.fn()
     const off = onReviewChange(fn)
-    signedOut()
+    signedOut(true)
     off()
     expect(fn).toHaveBeenCalled()
     expect(loadReview('1')).toEqual([])

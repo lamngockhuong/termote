@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { SessionGroup } from '../types/session'
 import { currentMachine } from '../utils/api-base'
+import { mayPersist } from '../utils/files-persist'
 import { isFocusWindow } from '../utils/focus-mode'
 import {
   closeHiddenNotifications,
+  HIDDEN_STORAGE_KEY,
   hiddenGroupIds,
   hiddenKey,
   renameHiddenKey,
@@ -14,7 +16,6 @@ import {
 // Workspaces hidden on this browser (utils/hidden-workspaces.ts). The list
 // is kept per browser, for every machine; showing them for a while (reveal)
 // lasts until rehide or the page loads again.
-export const HIDDEN_STORAGE_KEY = 'termote-hidden-workspaces'
 
 function parse(raw: string | null): string[] {
   try {
@@ -33,8 +34,9 @@ function load(): string[] {
 }
 
 function save(keys: string[]) {
-  // A focus window keeps nothing on the device
-  if (isFocusWindow()) return
+  // A focus window keeps nothing on the device, nor does a page signed out
+  // (here or in another tab)
+  if (isFocusWindow() || !mayPersist()) return
   try {
     localStorage.setItem(HIDDEN_STORAGE_KEY, JSON.stringify(keys))
   } catch {

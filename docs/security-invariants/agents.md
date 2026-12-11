@@ -652,7 +652,8 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   and on sign-out. `{{selection}}` is the text last selected in the terminal, the select-text
   sheet, the editor, a file shown or the Chat transcript, kept per pane in memory only, never
   from a sensitive file shown (`reveal`), dropped on another server and on sign-out; the Chat
-  drafts (`sessionStorage` `termote-chat-draft:*`) are cleared on sign-out too. Limits: native and
+  drafts (`sessionStorage` `termote-chat-draft:*`) are cleared when a sign-out clears this device
+  (Log out and clear this device, Clear cache & reload), and kept by a plain Log out. Limits: native and
   container keep separate templates; a name differing only by a look-alike character is another
   name (the import confirmation lists every name); with tmux, a selection in another split of the
   window is kept for the pane shown. The Chat's Quote button (`chat-quote.ts`, `chat-selection.ts`)
@@ -819,7 +820,8 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   `components/review-panel.tsx`): no route of its own. A comment on lines of a diff (Changes) or a
   file (Files, the editor) is a draft per pane in `sessionStorage` (`termote-review:<paneId>`,
   `{v:1, comments}`; anything else read as empty, never written over until the review changes),
-  following its pane when ids shift and cleared on sign-out here or in another tab; a storage that
+  following its pane when ids shift and cleared when a sign-out here or in another tab clears this
+  device (kept by a plain Log out); a storage that
   refuses it keeps it in memory, said once. A file that may contain secrets (its status says so, or
   it was shown after the ask) is commented on with its path and line numbers only: the lines are
   never quoted, neither in the message nor in storage (`addReviewComment` drops a `quote` given

@@ -582,13 +582,24 @@ Part of the [security invariants](README.md): Files/Changes, Places, previews, t
   copy or discard it. Restored tabs send their saved `root`: a pane that moved answers 409 and
   `rootChanged` closes clean tabs and asks about those with drafts. Records expire 14 days after
   they were written (a draft: after its text last changed), swept when the PWA loads. Log out,
-  Clear cache & reload (before it ends the session, also when sign-in is off or the request
-  fails), revoking this device in Devices and signing this browser out in Signed-in browsers remove
-  every record, stop every later write in this tab (pending ones included) and set
-  `termote-signed-out`, on which every other tab of the origin does the same and forgets its
-  tabs and drafts; each write first checks that key, so a tab not yet told writes nothing back. Accepted gaps: a 401 (session expired, revoked from another device, server
-  restarted) removes nothing, and `/login` runs no script, so a revoked device keeps its drafts
-  until the PWA opens there again or 14 days pass; a non-sensitive file can still hold a secret;
+  revoking this device in Devices and signing this browser out in Signed-in browsers keep every
+  record for the next sign-in on this browser (the tab records still waiting written first), stop
+  every later write and removal in this tab and set `termote-signed-out-keep`, on which every other
+  tab of the origin stops too and removes nothing (its records, the tab list and the hidden
+  workspaces stay; its Chat and review drafts in `sessionStorage` stay). Log out and clear this
+  device (for a shared computer) and Clear cache & reload (before it ends the session, also when
+  sign-in is off or the request fails) remove every record, the tab list (`termote-sessions`) and
+  the hidden workspaces (`termote-hidden-workspaces`, and the worker's `/__hidden` copy), stop
+  every later write in this tab (pending ones included) and set `termote-signed-out`, on which
+  every other tab of the origin does the same and forgets its tabs and drafts. Each write and
+  removal first checks both keys (`mayPersist`, which `use-local-sessions.ts` and
+  `use-hidden-workspaces.ts` check too before writing their keys), so a tab not yet told writes
+  nothing back after a clear, nor as if still signed in after a kept sign-out. A tab of an older
+  version knows only `termote-signed-out`: it never removes what a kept sign-out keeps. Accepted
+  gaps: a 401 (session expired, revoked from another device, server restarted) removes nothing,
+  and `/login` runs no script, so a revoked device keeps its drafts until the PWA opens there again
+  or 14 days pass; after a kept sign-out the next person to sign in on this browser finds them
+  (the shared-computer case is what Log out and clear this device is for); a non-sensitive file can still hold a secret;
   psmux keys panes by window index, so after windows are renumbered tabs and drafts may not come
   back; a group renamed while the PWA is closed (tmux, Herdr) leaves its records unread; another
   tab of the browser editing the same file: the last write wins

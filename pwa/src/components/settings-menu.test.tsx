@@ -173,6 +173,21 @@ describe('SettingsMenu', () => {
     expect(onLogout).toHaveBeenCalledTimes(1)
   })
 
+  it('Log out and clear this device is offered only when given, and calls onLogoutClear', () => {
+    const name = 'Log out and clear this device'
+    const { unmount } = renderWithTheme({ onLogout: vi.fn() })
+    open()
+    expect(screen.queryByRole('menuitem', { name })).not.toBeInTheDocument()
+    unmount()
+    const onLogout = vi.fn()
+    const onLogoutClear = vi.fn()
+    renderWithTheme({ onLogout, onLogoutClear })
+    open()
+    fireEvent.click(item(name))
+    expect(onLogoutClear).toHaveBeenCalledTimes(1)
+    expect(onLogout).not.toHaveBeenCalled()
+  })
+
   it('marks the trigger and offers the update when one is available', () => {
     const onOpen = vi.fn()
     renderWithTheme({ updateVersion: '2.5.0', onOpenUpdates: onOpen })
@@ -234,9 +249,11 @@ describe('SettingsMenu', () => {
     expect(mockLogout).toHaveBeenCalledTimes(1)
   })
 
-  it('clear cache removes the drafts and tabs kept on this device, as logging out does', async () => {
+  it('clear cache removes the drafts, tabs, tab list and hidden workspaces kept on this device', async () => {
     localStorage.setItem('termote-file-drafts:i1:@1:a', '{"v":1,"pane":"@1"}')
     localStorage.setItem('termote-files-tabs:i1:@1', '{"v":1,"pane":"@1"}')
+    localStorage.setItem('termote-sessions', '{}')
+    localStorage.setItem('termote-hidden-workspaces', '[]')
     localStorage.setItem('termote-settings', '{}')
     renderWithTheme()
     open()
@@ -244,6 +261,8 @@ describe('SettingsMenu', () => {
     await waitFor(() => expect(window.location.reload).toHaveBeenCalled())
     expect(localStorage.getItem('termote-file-drafts:i1:@1:a')).toBeNull()
     expect(localStorage.getItem('termote-files-tabs:i1:@1')).toBeNull()
+    expect(localStorage.getItem('termote-sessions')).toBeNull()
+    expect(localStorage.getItem('termote-hidden-workspaces')).toBeNull()
     expect(localStorage.getItem('termote-settings')).toBe('{}')
     localStorage.clear()
     resetFilesPersist()

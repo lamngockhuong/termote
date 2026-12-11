@@ -207,10 +207,15 @@ export function resetReviewDrafts() {
   warned = false
 }
 
-// Signing out clears them; tests call it again after resetFilesPersist.
+const clearIfCleared = (cleared: boolean) => {
+  if (cleared) clearReviewDrafts()
+}
+
+// Signing out and clearing this device clears them (a plain sign-out keeps
+// them for the next sign-in); tests call it again after resetFilesPersist.
 export function clearReviewDraftsOnSignOut() {
-  onSignedOutHere(clearReviewDrafts)
-  onSignedOutElsewhere(clearReviewDrafts)
+  onSignedOutHere(clearIfCleared)
+  onSignedOutElsewhere(clearIfCleared)
 }
 clearReviewDraftsOnSignOut()
 

@@ -23,8 +23,9 @@ export function saveDraft(paneId: string, text: string) {
   }
 }
 
-// Every draft of this tab, and what waits to be put in one: on sign-out,
-// since a draft may hold a template filled with a selection or a path.
+// Every draft of this tab, and what waits to be put in one: when this device
+// is cleared at sign-out, since a draft may hold a template filled with a
+// selection or a path.
 export function clearChatDrafts() {
   inserts.clear()
   try {
@@ -112,9 +113,14 @@ export function onDraftInsert(fn: () => void): () => void {
   }
 }
 
-// Signing out clears them; tests call it again after resetFilesPersist.
+const clearIfCleared = (cleared: boolean) => {
+  if (cleared) clearChatDrafts()
+}
+
+// Signing out and clearing this device clears them (a plain sign-out keeps
+// them for the next sign-in); tests call it again after resetFilesPersist.
 export function clearChatDraftsOnSignOut() {
-  onSignedOutHere(clearChatDrafts)
-  onSignedOutElsewhere(clearChatDrafts)
+  onSignedOutHere(clearIfCleared)
+  onSignedOutElsewhere(clearIfCleared)
 }
 clearChatDraftsOnSignOut()

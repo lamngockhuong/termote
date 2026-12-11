@@ -42,8 +42,10 @@ interface Props {
   onCopyLink?: () => void
   // Opens it in a window of its own (desktop; Shift: a popup)
   onOpenWindow?: (e: OpenWindowEvent) => void
-  // Ends the session (only when the server has sign-in on)
+  // Ends the session (only when the server has sign-in on), keeping what
+  // this device stores; onLogoutClear removes that too (a shared computer)
   onLogout?: () => void
+  onLogoutClear?: () => void
   // A newer release than the server runs: a dot on the trigger and an item
   // that calls onOpenUpdates (Settings at Updates)
   updateVersion?: string | null
@@ -63,9 +65,9 @@ interface Props {
 // Each step runs whatever the one before did: a browser that refuses the
 // service worker or cache API still signs out.
 async function clearCacheAndReload() {
-  // Signs out as logging out does: the drafts and tabs kept on this device
-  // go too.
-  signedOut()
+  // Signs out as Log out and clear this device does: the drafts, tabs, tab
+  // list and hidden workspaces kept on this device go too.
+  signedOut(true)
   if ('serviceWorker' in navigator) {
     await navigator.serviceWorker
       .getRegistrations()
@@ -96,6 +98,7 @@ export function SettingsMenu({
   onCopyLink,
   onOpenWindow,
   onLogout,
+  onLogoutClear,
   updateVersion,
   onOpenUpdates,
   onOpenPalette,
@@ -222,6 +225,15 @@ export function SettingsMenu({
       {onLogout && (
         <MenuItem icon={<LogOut size={17} />} onSelect={onLogout}>
           {t('shell.menu.logout')}
+        </MenuItem>
+      )}
+      {onLogoutClear && (
+        <MenuItem
+          icon={<LogOut size={17} />}
+          onSelect={onLogoutClear}
+          title={t('shell.menu.logoutClearHint')}
+        >
+          {t('shell.menu.logoutClear')}
         </MenuItem>
       )}
       <MenuSeparator />

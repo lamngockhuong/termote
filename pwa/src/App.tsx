@@ -601,19 +601,26 @@ export default function App({
   useAppBadge({ sessions, enabled: settings.appBadge })
   // Ends the session on the server, then shows the sign-in page. This
   // device stops getting pushes first (the server forgets it within 3 s).
+  // clear: what this device keeps goes too (a shared computer); otherwise
+  // the next sign-in on this browser finds it again.
   const disablePush = push.disable
-  const handleLogout = useCallback(async () => {
-    await disablePush()
-    try {
-      if (await logout()) {
-        signOutPage()
-        return
+  const endSession = useCallback(
+    async (clear: boolean) => {
+      await disablePush()
+      try {
+        if (await logout()) {
+          signOutPage(clear)
+          return
+        }
+      } catch {
+        // Shown below, like a refusal.
       }
-    } catch {
-      // Shown below, like a refusal.
-    }
-    showToast(t('shell.logoutFailed'), 'danger')
-  }, [showToast, disablePush, t])
+      showToast(t('shell.logoutFailed'), 'danger')
+    },
+    [showToast, disablePush, t],
+  )
+  const handleLogout = useCallback(() => endSession(false), [endSession])
+  const handleLogoutClear = useCallback(() => endSession(true), [endSession])
   // Each snapshot that still lists the pane on screen (a new sessions array
   // per poll): a stream that exited with it, a tmux session closed and made
   // again, reconnects.
@@ -3101,6 +3108,7 @@ export default function App({
               onCopyLink: shownLink && !isDesktop() ? copyLink : undefined,
               onOpenWindow: openShownWindow,
               onLogout: mux.caps.auth ? handleLogout : undefined,
+              onLogoutClear: mux.caps.auth ? handleLogoutClear : undefined,
               updateVersion: notifyUpdate ? updateVersion : null,
               onOpenUpdates: openUpdates,
             }}

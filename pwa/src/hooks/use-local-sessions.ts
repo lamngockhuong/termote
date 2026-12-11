@@ -17,6 +17,7 @@ import { adoptChatDrafts, remapChatDrafts } from '../utils/chat-draft'
 import { setChatSelectionServer } from '../utils/chat-selection'
 import {
   adoptPersisted,
+  mayPersist,
   regroupPersisted,
   renamePersistedGroup,
 } from '../utils/files-persist'
@@ -180,9 +181,10 @@ function renameGroupMeta(
   if (changed) saveMeta(meta)
 }
 
-// A focus window keeps neither (focus-mode.ts)
+// A focus window keeps neither (focus-mode.ts), nor does a page signed out
+// (here or in another tab: a clear there is not written back)
 function saveMeta(meta: Record<string, SessionMeta>) {
-  if (isFocusWindow()) return
+  if (isFocusWindow() || !mayPersist()) return
   localStorage.setItem(SESSIONS_STORAGE_KEY, JSON.stringify(meta))
 }
 

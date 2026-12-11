@@ -259,7 +259,7 @@ describe('usePromptTemplates', () => {
     })
     const { result } = renderHook(() => usePromptTemplates())
     await act(() => result.current.refresh())
-    act(() => signedOut())
+    act(() => signedOut(true))
     expect(result.current).toMatchObject({ loaded: false, templates: [] })
     // Not read again until a snapshot names the server
     await act(() => result.current.refresh())

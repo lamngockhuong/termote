@@ -72,7 +72,7 @@ describe('chat selections', () => {
 
   it('is forgotten on sign-out, here or in another tab', () => {
     setChatSelection('1', 'a')
-    signedOut()
+    signedOut(true)
     expect(hasChatSelection('1')).toBe(false)
     resetFilesPersist()
     resetChatSelections()

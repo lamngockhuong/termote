@@ -11,7 +11,12 @@ import {
   saveDraft,
   takeDraftInsert,
 } from './chat-draft'
-import { resetFilesPersist, SIGNED_OUT_KEY, signedOut } from './files-persist'
+import {
+  resetFilesPersist,
+  SIGNED_OUT_KEEP_KEY,
+  SIGNED_OUT_KEY,
+  signedOut,
+} from './files-persist'
 
 afterEach(() => {
   sessionStorage.clear()
@@ -85,12 +90,21 @@ describe('signing out', () => {
   beforeEach(() => clearChatDraftsOnSignOut())
   afterEach(() => resetFilesPersist())
 
+  it('keeps them when this device is not cleared, here or in another tab', () => {
+    saveDraft('1', 'a')
+    signedOut(false)
+    window.dispatchEvent(
+      new StorageEvent('storage', { key: SIGNED_OUT_KEEP_KEY, newValue: '1' }),
+    )
+    expect(loadDraft('1')).toBe('a')
+  })
+
   it('clears every draft of this tab and what waits for one', () => {
     saveDraft('1', 'a')
     saveDraft('2', 'b')
     sessionStorage.setItem('other', 'kept')
     requestDraftInsert('1')
-    signedOut()
+    signedOut(true)
     expect(loadDraft('1')).toBe('')
     expect(loadDraft('2')).toBe('')
     expect(sessionStorage.getItem('other')).toBe('kept')

@@ -1141,7 +1141,9 @@ drafts of files not shown as sensitive are kept in the browser's `localStorage`
 (`pwa/src/utils/files-persist.ts`) under the snapshot's `instanceId` (made once, kept in
 `<stateDir>/instance-id`) and the pane's key, so they come back when the app opens again on the same
 server. Drafts come back in `applySnapshot`, before any view reads a file; restored tabs send their
-saved root, so a pane that moved answers 409 as usual. Log out clears them in every tab; the rules
+saved root, so a pane that moved answers 409 as usual. Log out keeps them for the next sign-in on
+this browser and stops every tab writing; Log out and clear this device and Clear cache & reload
+remove them, with the tab list and the hidden workspaces, in every tab; the rules
 are in [`security-invariants/files-read.md`](security-invariants/files-read.md) (Files/Changes state kept on the device).
 
 **Root.** The pane's directory, raised to `git rev-parse --show-toplevel` when it is in a

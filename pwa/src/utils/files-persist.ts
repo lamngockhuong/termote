@@ -1,5 +1,7 @@
+import { SESSIONS_STORAGE_KEY } from '../types/session'
 import { clearBadge } from './app-badge'
 import { isFocusWindow } from './focus-mode'
+import { HIDDEN_STORAGE_KEY, writeHiddenForWorker } from './hidden-workspaces'
 import {
   paneGroupOf,
   paneInstance,
@@ -14,8 +16,11 @@ import {
 // Each record is stored under the server's instance id and the pane's key
 // (pane-remap.ts), never its id: another server on the same origin, or a
 // tmux window move, never shows a record to the wrong pane. Records not
-// written for 14 days are swept when the module loads, and signing out
-// removes them all, in every tab of the origin.
+// written for 14 days are swept when the module loads. Signing out keeps
+// them for the next sign-in on this browser; every tab of the origin stops
+// writing. Signing out and clearing this device (or clearing the cache)
+// removes them all, with the tab list and the hidden workspaces, in every
+// tab of the origin.
 
 export type PersistKind = 'files' | 'changes' | 'drafts' | 'view' | 'recent'
 
@@ -31,9 +36,17 @@ const ALL_KINDS = Object.keys(PREFIXES) as PersistKind[]
 // The most files kept in a pane's list of files opened lately
 export const RECENT_LIMIT = 20
 
-// Set (to the time) when a tab of the origin signs out: the others stop
-// writing and forget what they hold
+// Set (to the time) when a tab of the origin signs out and clears this
+// device: the others stop writing and forget what they hold
 export const SIGNED_OUT_KEY = 'termote-signed-out'
+// Set (to the time) when a tab of the origin signs out and keeps what this
+// device holds: the others stop writing and remove nothing. A key of its
+// own, so a tab of an older version, which takes any SIGNED_OUT_KEY for a
+// clear, never removes what is kept.
+export const SIGNED_OUT_KEEP_KEY = 'termote-signed-out-keep'
+// What a clear removes besides the records: the tab list and the hidden
+// workspaces
+const DEVICE_KEYS = [SESSIONS_STORAGE_KEY, HIDDEN_STORAGE_KEY]
 
 export const PERSIST_TTL = 14 * 24 * 60 * 60 * 1000
 // Tab changes (a scroll, a tab opened) are written this long after the last
@@ -106,12 +119,16 @@ const written = new Map<string, { json: string; at: number }>()
 const DAY = 24 * 60 * 60 * 1000
 // Each stored draft's size, for DRAFTS_LIMIT
 const draftSizes = new Map<string, number>()
-const signedOutListeners = new Set<() => void>()
-const signedOutHereListeners = new Set<() => void>()
+// Called with true when the sign-out cleared this device
+type SignedOutListener = (cleared: boolean) => void
+const signedOutListeners = new Set<SignedOutListener>()
+const signedOutHereListeners = new Set<SignedOutListener>()
 const draftElsewhereListeners = new Set<(key: string) => void>()
-// SIGNED_OUT_KEY as this page found it: another value means a tab signed
-// out since, even before its storage event arrives here
-let signedOutMark: string | null = null
+// SIGNED_OUT_KEY and SIGNED_OUT_KEEP_KEY as this page found them: another
+// value means a tab signed out since, even before its storage event arrives
+// here
+let clearMark: string | null = null
+let keepMark: string | null = null
 
 // The storage key of paneId's record of kind (path: a draft's file), null
 // when the pane has no key yet
@@ -154,7 +171,8 @@ function keysOf(kinds: PersistKind[]): string[] {
   return out
 }
 
-function remove(key: string) {
+// Removes key whether signed in or not (clearing this device)
+function erase(key: string) {
   written.delete(key)
   draftSizes.delete(key)
   try {
@@ -164,18 +182,46 @@ function remove(key: string) {
   }
 }
 
-// Writes value under key: false without storage, or out of room. Callers
-// write nothing once signed out.
+// Removes key, a write like any other: nothing once signed out, so a
+// sign-out that keeps what this device holds loses none of it
+function remove(key: string) {
+  if (mayPersist()) erase(key)
+}
+
+// False once this tab signed out, or a tab of the origin did since this
+// page loaded, even before its storage event arrives here: nothing is
+// written back after its clear, nor as if still signed in after it kept
+// what this device holds. Throws when storage cannot be read.
+function signedIn(s: Storage): boolean {
+  if (disabled) return false
+  if (s.getItem(SIGNED_OUT_KEY) !== clearMark) {
+    signedOutElsewhere(true)
+    return false
+  }
+  if (s.getItem(SIGNED_OUT_KEEP_KEY) !== keepMark) {
+    signedOutElsewhere(false)
+    return false
+  }
+  return true
+}
+
+// Whether what this device keeps outside these records (the tab list, the
+// hidden workspaces) may be written now: false once signed out, here or in
+// another tab, or without storage.
+export function mayPersist(): boolean {
+  try {
+    const s = storage()
+    return !!s && signedIn(s)
+  } catch {
+    return false
+  }
+}
+
+// Writes value under key: false without storage, out of room or signed out.
 function write(key: string, value: string): boolean {
   try {
     const s = storage()
-    if (!s) return false
-    // Another tab signed out after its last check here: nothing is written
-    // back after its clear
-    if (s.getItem(SIGNED_OUT_KEY) !== signedOutMark) {
-      signedOutElsewhere()
-      return false
-    }
+    if (!s || !signedIn(s)) return false
     s.setItem(key, value)
     return true
   } catch {
@@ -490,21 +536,33 @@ export function regroupPersisted(names: Map<string, string | null>) {
 
 // Signing out
 
-// This tab signed out: nothing is written again, everything kept is
-// removed, and the other tabs of the origin are told to do the same.
-export function signedOut() {
+// This tab signed out: nothing is written again, and the other tabs of the
+// origin are told to stop too. clear (a shared computer, or clearing the
+// cache): everything kept is removed, the tab list and the hidden
+// workspaces too, and the other tabs forget theirs. Otherwise what this
+// device keeps stays for the next sign-in, the tab records still waiting
+// written first.
+export function signedOut(clear: boolean) {
+  if (!clear) flushAll()
   disable()
-  clearAll()
+  if (clear) {
+    clearAll()
+    // The worker's copy (the desktop app's) of the hidden list too
+    void writeHiddenForWorker([])
+  }
   try {
-    storage()?.setItem(SIGNED_OUT_KEY, String(Date.now()))
+    storage()?.setItem(
+      clear ? SIGNED_OUT_KEY : SIGNED_OUT_KEEP_KEY,
+      String(Date.now()),
+    )
   } catch {
     // No other tab shares no storage
   }
-  for (const fn of signedOutHereListeners) fn()
+  for (const fn of signedOutHereListeners) fn(clear)
 }
 
 // Runs fn when this tab signs out; returns the unregister
-export function onSignedOutHere(fn: () => void): () => void {
+export function onSignedOutHere(fn: SignedOutListener): () => void {
   signedOutHereListeners.add(fn)
   return () => {
     signedOutHereListeners.delete(fn)
@@ -520,16 +578,17 @@ export function onDraftChangedElsewhere(fn: (key: string) => void): () => void {
   }
 }
 
-// Signs this page out (its session was revoked here) and shows sign-in
-export function signOutPage() {
-  signedOut()
+// Signs this page out (its session was ended here) and shows sign-in;
+// clear: what this device keeps goes too
+export function signOutPage(clear = false) {
+  signedOut(clear)
   // A shared computer's taskbar keeps no count of this account's agents
   clearBadge()
   window.location.assign('/login')
 }
 
 // Runs fn when another tab of the origin signs out; returns the unregister
-export function onSignedOutElsewhere(fn: () => void): () => void {
+export function onSignedOutElsewhere(fn: SignedOutListener): () => void {
   signedOutListeners.add(fn)
   return () => {
     signedOutListeners.delete(fn)
@@ -545,20 +604,28 @@ function disable() {
 }
 
 function clearAll() {
-  for (const key of keysOf(ALL_KINDS)) remove(key)
-  remove(TABLES_KEY)
+  for (const key of keysOf(ALL_KINDS)) erase(key)
+  erase(TABLES_KEY)
+  for (const key of DEVICE_KEYS) erase(key)
 }
 
-// Another tab signed out: this one stops too and forgets what it holds
-function signedOutElsewhere() {
+// Another tab signed out: this one stops too, and forgets what it holds
+// when that tab cleared this device. A clear after a kept sign-out still
+// clears here.
+function signedOutElsewhere(cleared: boolean) {
+  const first = !disabled
   disable()
-  clearAll()
-  for (const fn of signedOutListeners) fn()
+  if (cleared) clearAll()
+  if (first || cleared) for (const fn of signedOutListeners) fn(cleared)
 }
 
 function onStorage(e: StorageEvent) {
   if (e.key === SIGNED_OUT_KEY && e.newValue) {
-    signedOutElsewhere()
+    signedOutElsewhere(true)
+    return
+  }
+  if (e.key === SIGNED_OUT_KEEP_KEY && e.newValue) {
+    signedOutElsewhere(false)
     return
   }
   // Another tab's drafts count towards the limit too
@@ -573,11 +640,14 @@ const onHidden = () => {
   if (document.visibilityState === 'hidden') flushAll()
 }
 
-function readMark() {
+function readMarks() {
   try {
-    return storage()?.getItem(SIGNED_OUT_KEY) ?? null
+    const s = storage()
+    clearMark = s?.getItem(SIGNED_OUT_KEY) ?? null
+    keepMark = s?.getItem(SIGNED_OUT_KEEP_KEY) ?? null
   } catch {
-    return null
+    clearMark = null
+    keepMark = null
   }
 }
 
@@ -622,8 +692,8 @@ export function sweepExpired(now: number) {
 
 // How the reader set up the Markdown tables they changed (table-prefs.ts),
 // one record for the origin, by table key. A key names a file of a pane
-// root and its header row, so the record expires and goes at sign-out like
-// the pane records: each table carries when it was last written (`at`).
+// root and its header row, so the record expires, and goes when this device
+// is cleared, like the pane records: each table carries when it was last written (`at`).
 export const TABLES_KEY = 'termote-md-tables'
 
 // The table set-ups written in the last PERSIST_TTL, by key, as stored (each
@@ -666,11 +736,11 @@ export function resetFilesPersist() {
   draftElsewhereListeners.clear()
   window.removeEventListener('storage', onStorage)
   clearAll()
-  signedOutMark = readMark()
+  readMarks()
   attach()
 }
 
-signedOutMark = readMark()
+readMarks()
 attach()
 // The main window sweeps; a focus window removes nothing
 if (!isFocusWindow()) sweepExpired(Date.now())

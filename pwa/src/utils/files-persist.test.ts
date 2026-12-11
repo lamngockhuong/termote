@@ -10,6 +10,7 @@ import {
   loadRecent,
   loadTabs,
   loadView,
+  mayPersist,
   onDraftChangedElsewhere,
   onSignedOutElsewhere,
   onSignedOutHere,
@@ -21,6 +22,7 @@ import {
   removeLegacyDraft,
   renamePersistedGroup,
   resetFilesPersist,
+  SIGNED_OUT_KEEP_KEY,
   SIGNED_OUT_KEY,
   saveRecent,
   saveTabs,
@@ -69,6 +71,14 @@ const draft = (path: string, text = 'edited') => ({
   text,
 })
 const stored = (key: string) => JSON.parse(localStorage.getItem(key)!)
+
+// As if the page loaded again, with what this device kept (the sign-out
+// marks, which resetFilesPersist leaves, are read as a new page reads them)
+function resetForNextPage() {
+  const kept = Object.entries(localStorage)
+  resetFilesPersist()
+  for (const [k, v] of kept) localStorage.setItem(k, v)
+}
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -429,7 +439,7 @@ describe('adoptPersisted', () => {
     adoptPersisted(new Map([['@1', '%3']]))
     setFocusWindowForTest(false)
     expect(Object.keys(localStorage).sort()).toEqual(before)
-    signedOut()
+    signedOut(true)
     adoptPersisted(new Map([['@1', '%3']]))
     expect(localStorage.getItem('termote-pane-view:i1:%3')).toBeNull()
   })
@@ -451,8 +461,66 @@ describe('adoptPersisted', () => {
 })
 
 describe('signing out', () => {
-  it('removes every record, writes nothing after, and tells other tabs', () => {
+  // What this device keeps besides the records: the tab list and the
+  // hidden workspaces
+  const keepDevice = () => {
+    localStorage.setItem('termote-sessions', '{}')
+    localStorage.setItem('termote-hidden-workspaces', '[]')
+  }
+
+  it('keeps every record, writes nothing after, and tells other tabs', () => {
     localStorage.setItem('termote-settings', '{}')
+    keepDevice()
+    saveTabs('files', '1', { n: 1 })
+    flushAll()
+    writeDraft('1', draft('a'), 1)
+    saveView('1', { view: 'files' })
+    saveRecent('1', [{ root: '/r', path: 'a' }])
+    // Waiting to be written when the user signs out: written first
+    saveTabs('changes', '1', { n: 2 })
+    const here = vi.fn()
+    onSignedOutHere(here)
+    signedOut(false)
+    expect(here).toHaveBeenCalledWith(false)
+    const kept = [
+      'termote-changes-tabs:i1:@1',
+      'termote-file-drafts:i1:@1:/r\u0000a',
+      'termote-files-tabs:i1:@1',
+      'termote-hidden-workspaces',
+      'termote-pane-view:i1:@1',
+      'termote-recent-files:i1:@1',
+      'termote-sessions',
+      'termote-settings',
+      SIGNED_OUT_KEEP_KEY,
+    ].sort()
+    expect(Object.keys(localStorage).sort()).toEqual(kept)
+    expect(localStorage.getItem(SIGNED_OUT_KEY)).toBeNull()
+    expect(stored('termote-changes-tabs:i1:@1').state).toEqual({ n: 2 })
+    // Nothing written after, nothing removed either
+    saveTabs('files', '1', { n: 3 })
+    vi.advanceTimersByTime(TABS_DELAY)
+    flushAll()
+    expect(writeDraft('1', draft('b'), 1)).toBe(false)
+    saveView('1', null)
+    saveRecent('1', [])
+    renamePersistedGroup('z', 'y', 'y')
+    expect(mayPersist()).toBe(false)
+    expect(Object.keys(localStorage).sort()).toEqual(kept)
+    expect(stored('termote-files-tabs:i1:@1').state).toEqual({ n: 1 })
+    // The next sign-in on this browser (a page load) finds it all again
+    resetForNextPage()
+    expect(loadTabs('files', '1')).toEqual({ n: 1 })
+    expect(loadTabs('changes', '1')).toEqual({ n: 2 })
+    expect(loadDrafts('1').map((d) => d.draft)).toEqual([draft('a')])
+    expect(loadView('1')).toEqual({ view: 'files' })
+    expect(loadRecent('1')).toEqual([{ root: '/r', path: 'a' }])
+    expect(mayPersist()).toBe(true)
+    expect(writeDraft('1', draft('b'), 2)).toBe(true)
+  })
+
+  it('and clearing this device removes every record, the tab list and the hidden workspaces', () => {
+    localStorage.setItem('termote-settings', '{}')
+    keepDevice()
     saveTabs('files', '1', { n: 1 })
     flushAll()
     writeDraft('1', draft('a'), 1)
@@ -460,7 +528,10 @@ describe('signing out', () => {
     saveRecent('1', [{ root: '/r', path: 'a' }])
     // Waiting to be written when the user signs out
     saveTabs('changes', '1', { n: 2 })
-    signedOut()
+    const here = vi.fn()
+    onSignedOutHere(here)
+    signedOut(true)
+    expect(here).toHaveBeenCalledWith(true)
     expect(Object.keys(localStorage).sort()).toEqual([
       'termote-settings',
       SIGNED_OUT_KEY,
@@ -493,11 +564,40 @@ describe('signing out', () => {
       new StorageEvent('storage', { key: SIGNED_OUT_KEY, newValue: null }),
     )
     expect(fn).not.toHaveBeenCalled()
+    keepDevice()
     window.dispatchEvent(
       new StorageEvent('storage', { key: SIGNED_OUT_KEY, newValue: '1' }),
     )
-    expect(fn).toHaveBeenCalledOnce()
+    expect(fn).toHaveBeenCalledExactlyOnceWith(true)
     vi.advanceTimersByTime(TABS_DELAY)
+    expect(localStorage.length).toBe(0)
+    off()
+  })
+
+  it('in another tab, keeping this device, stops this one and removes nothing', () => {
+    const fn = vi.fn()
+    const off = onSignedOutElsewhere(fn)
+    keepDevice()
+    writeDraft('1', draft('a'), 1)
+    saveTabs('files', '1', { n: 1 })
+    const before = Object.keys(localStorage).sort()
+    window.dispatchEvent(
+      new StorageEvent('storage', { key: SIGNED_OUT_KEEP_KEY, newValue: null }),
+    )
+    expect(fn).not.toHaveBeenCalled()
+    window.dispatchEvent(
+      new StorageEvent('storage', { key: SIGNED_OUT_KEEP_KEY, newValue: '1' }),
+    )
+    expect(fn).toHaveBeenCalledExactlyOnceWith(false)
+    vi.advanceTimersByTime(TABS_DELAY)
+    expect(writeDraft('1', draft('b'), 2)).toBe(false)
+    expect(mayPersist()).toBe(false)
+    expect(Object.keys(localStorage).sort()).toEqual(before)
+    // A clear after it still clears here
+    window.dispatchEvent(
+      new StorageEvent('storage', { key: SIGNED_OUT_KEY, newValue: '2' }),
+    )
+    expect(fn).toHaveBeenLastCalledWith(true)
     expect(localStorage.length).toBe(0)
     off()
   })
@@ -522,14 +622,31 @@ describe('signing out', () => {
     Reflect.deleteProperty(navigator, 'clearAppBadge')
     expect(clearAppBadge).toHaveBeenCalled()
     expect(assign).toHaveBeenCalledWith('/login')
-    expect(loadDrafts('1')).toEqual([])
+    // Kept for the next sign-in
+    expect(
+      localStorage.getItem('termote-file-drafts:i1:@1:/r\u0000a'),
+    ).not.toBeNull()
+    resetForNextPage()
+    keepDevice()
+    writeDraft('1', draft('a'), 1)
+    signOutPage(true)
+    expect(assign).toHaveBeenLastCalledWith('/login')
+    expect(Object.keys(localStorage).sort()).toEqual([
+      SIGNED_OUT_KEY,
+      SIGNED_OUT_KEEP_KEY,
+    ])
   })
 
   it('without storage throws nothing', () => {
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new Error('denied')
     })
-    expect(() => signedOut()).not.toThrow()
+    expect(() => signedOut(false)).not.toThrow()
+    expect(() => signedOut(true)).not.toThrow()
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('denied')
+    })
+    expect(mayPersist()).toBe(false)
   })
 })
 
@@ -617,7 +734,7 @@ describe('resetFilesPersist', () => {
   })
 
   it('starts over after a sign-out', () => {
-    signedOut()
+    signedOut(true)
     resetFilesPersist()
     expect(writeDraft('1', draft('a'), 1)).toBe(true)
   })
@@ -650,7 +767,7 @@ describe('review follow-ups', () => {
     expect(loadDrafts('1')).toHaveLength(1)
     expect(loadTabs('files', '1')).toEqual({ n: 1 })
     // Nothing once signed out
-    signedOut()
+    signedOut(true)
     regroupPersisted(new Map([['@1', 'x']]))
   })
 
@@ -661,6 +778,18 @@ describe('review follow-ups', () => {
     )
     renamePersistedGroup('z', 'y', 'y')
     expect(localStorage.getItem('termote-pane-view:i2:z:1')).not.toBeNull()
+  })
+
+  it('a kept sign-out of another tab not yet told here stops the next write, removing nothing', () => {
+    const fn = vi.fn()
+    onSignedOutElsewhere(fn)
+    writeDraft('1', draft('a'), 1)
+    localStorage.setItem(SIGNED_OUT_KEEP_KEY, '42')
+    expect(writeDraft('1', draft('a', 'newer'), 2)).toBe(false)
+    expect(fn).toHaveBeenCalledExactlyOnceWith(false)
+    expect(stored('termote-file-drafts:i1:@1:/r\u0000a').draft.text).toBe(
+      'edited',
+    )
   })
 
   it('a sign-out of another tab not yet told here stops the next write', () => {
@@ -684,7 +813,7 @@ describe('review follow-ups', () => {
     window.dispatchEvent(new StorageEvent('storage', { key, newValue: 'x' }))
     expect(changed).toHaveBeenCalledWith(key)
     offChanged()
-    signedOut()
+    signedOut(true)
     expect(here).toHaveBeenCalledOnce()
     off()
   })
