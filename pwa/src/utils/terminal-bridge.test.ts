@@ -1242,4 +1242,20 @@ describe('remeasureTerminalFont', () => {
     ])
     remeasureTerminalFont(null)
   })
+
+  it('measures a terminal with no font set yet under the empty list', () => {
+    const seen: (string | undefined)[] = []
+    const term = {
+      options: {
+        get fontFamily(): string | undefined {
+          return undefined
+        },
+        set fontFamily(v: string | undefined) {
+          seen.push(v)
+        },
+      },
+    }
+    remeasureTerminalFont({ term } as unknown as TerminalHandle)
+    expect(seen).toEqual([' ', ''])
+  })
 })

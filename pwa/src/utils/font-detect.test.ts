@@ -39,6 +39,15 @@ describe('installedFonts', () => {
     } as unknown as Document
     expect(installedFonts(['Inter'], doc)).toEqual([])
   })
+
+  it('finds none when the canvas cannot be made', () => {
+    const doc = {
+      createElement: () => {
+        throw new Error('no canvas')
+      },
+    } as unknown as Document
+    expect(installedFonts(['Inter'], doc)).toEqual([])
+  })
 })
 
 describe('the fonts shipped with Termote', () => {

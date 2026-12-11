@@ -649,19 +649,14 @@ function TerminalFontRow({
           className={`w-44 px-2 ${CONTROL} ${FOCUS_RING}`}
         >
           <option value="">{t('settings.fontDefault')}</option>
-          {bundled.length > 0 && (
-            <optgroup label={t('settings.fontBundled')}>
-              {bundled.map(option)}
+          <optgroup label={t('settings.fontBundled')}>
+            {bundled.map(option)}
+          </optgroup>
+          {installed.length > 0 && (
+            <optgroup label={t('settings.fontInstalled')}>
+              {installed.map(option)}
             </optgroup>
           )}
-          {installed.length > 0 &&
-            (bundled.length > 0 ? (
-              <optgroup label={t('settings.fontInstalled')}>
-                {installed.map(option)}
-              </optgroup>
-            ) : (
-              installed.map(option)
-            ))}
           <option value={OTHER_FONT}>{t('settings.fontOther')}</option>
         </select>
         {other && (

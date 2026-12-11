@@ -63,6 +63,17 @@ describe('applyUiScale', () => {
     vi.restoreAllMocks()
   })
 
+  it('drops a failed request: the page keeps its size', async () => {
+    vi.stubEnv('MODE', 'desktop')
+    const fetch = vi.fn().mockRejectedValue(new TypeError('offline'))
+    vi.stubGlobal('fetch', fetch)
+    applyUiScale(110)
+    expect(fetch).toHaveBeenCalledTimes(1)
+    // The rejection is caught (an uncaught one fails the run)
+    await expect(fetch.mock.results[0].value).rejects.toThrow('offline')
+    await new Promise((r) => setTimeout(r, 0))
+  })
+
   it('does nothing in a browser', () => {
     const fetch = vi.fn()
     vi.stubGlobal('fetch', fetch)
