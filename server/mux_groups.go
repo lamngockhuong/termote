@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"syscall"
+	"unicode"
 )
 
 // Errors of the group routes. Each carries a code the PWA words its message
@@ -77,6 +78,7 @@ func (g *groupAPI) handleCreate(w http.ResponseWriter, r *http.Request) {
 		groupError(w, g.m, "new group", errInvalidGroupName)
 		return
 	}
+	body.Cwd = trimCwdInput(body.Cwd)
 	cwd, err := resolveGroupCwd(ctx, body.Cwd, g.deny)
 	if err != nil {
 		groupError(w, g.m, "new group", err)
@@ -188,6 +190,7 @@ func groupError(w http.ResponseWriter, m Mux, op string, err error) {
 // requireWriteRole) is what guards it. The checks run in a goroutine bounded
 // by ctx, since a hung network mount would otherwise hold the request.
 func resolveGroupCwd(ctx context.Context, cwd string, deny []string) (string, error) {
+	cwd = trimCwdInput(cwd)
 	if rest, ok := homeRelativeCwd(cwd, runtime.GOOS == "windows"); ok {
 		home, err := os.UserHomeDir()
 		if err != nil {
@@ -215,6 +218,13 @@ func resolveGroupCwd(ctx context.Context, cwd string, deny []string) (string, er
 	case <-ctx.Done():
 		return "", errCwdBusy
 	}
+}
+
+// trimCwdInput drops spaces and invisible format characters (Cf) around a
+// typed directory: one copied from the PWA's Files header carries the LRM
+// marks that keep it in reading order there.
+func trimCwdInput(p string) string {
+	return strings.TrimFunc(p, func(r rune) bool { return unicode.IsSpace(r) || unicode.Is(unicode.Cf, r) })
 }
 
 // homeRelativeCwd reports whether p is empty, ~, or starts with ~/ (or ~\
