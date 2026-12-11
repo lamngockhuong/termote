@@ -622,9 +622,10 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   of `settings.json` through `editClaudeSettingsKey` (the other keys and their order kept, a symlink's target
   written, a racing writer retried 3 times, `claude_hook_busy`, the first file kept once as
   `settings.json.termote-bak`), adding in exec form (`command` the stable executable, `args` `["claude-hook"]`, no
-  shell) one entry to each of `PermissionRequest` and `PostToolUse` (matcher `^AskUserQuestion$`) and `Stop`, and
+  shell; on Windows, whose launcher is a `.cmd` that exec form cannot spawn, `shell` `powershell` running
+  `& '<exe>' claude-hook; exit $LASTEXITCODE` with the path single-quoted by `psQuote`) one entry to each of `PermissionRequest` and `PostToolUse` (matcher `^AskUserQuestion$`) and `Stop`, and
   skips an event that already runs this install's hook (`runsHook`: `command` the stable executable or the same
-  file, `args` `["claude-hook"]`; another program called termote is not taken for it). `<stateDir>/claude-hook/manifest.json` records each entry added,
+  file, `args` `["claude-hook"]`; on Windows exactly that PowerShell command; another program called termote is not taken for it; an entry the manifest lists for an event it adds again, such as an older Windows exec-form one, is replaced). `<stateDir>/claude-hook/manifest.json` records each entry added,
   and whether `hooks` existed, before `settings.json` is written, and is put back when that write fails. Turning it off and `termote uninstall` remove only
   the entries equal to those the manifest lists (an entry the user changed stays), drop an event's array left empty,
   and drop `hooks` only when it did not exist before. The copy `settings.json.termote-bak` goes with the last of

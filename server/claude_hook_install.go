@@ -140,6 +140,7 @@ type claudeHookInstaller struct {
 	dir     string // <stateDir>/claude-hook
 	exe     string // the stable executable (stableExe)
 	kind    string // installKind
+	goos    string
 	managed []string
 	now     func() time.Time
 	// claudeVersion is Claude Code's version (claudeCodeVersion).
@@ -148,7 +149,7 @@ type claudeHookInstaller struct {
 }
 
 func newClaudeHookInstaller(dir, exe, kind string) *claudeHookInstaller {
-	return &claudeHookInstaller{dir: dir, exe: exe, kind: kind, managed: claudeManagedSettings(runtime.GOOS), now: time.Now,
+	return &claudeHookInstaller{dir: dir, exe: exe, kind: kind, goos: runtime.GOOS, managed: claudeManagedSettings(runtime.GOOS), now: time.Now,
 		claudeVersion: claudeCodeVersion}
 }
 
@@ -158,14 +159,24 @@ func (s *claudeHookInstaller) entryFor(event string) json.RawMessage {
 		if e.name != event {
 			continue
 		}
-		v := map[string]any{"hooks": []any{map[string]any{"type": "command", "command": s.exe,
-			"args": []string{claudeHookArg}, "timeout": e.timeout}}}
+		h := map[string]any{"type": "command", "command": s.exe, "args": []string{claudeHookArg}, "timeout": e.timeout}
+		if s.goos == "windows" {
+			// Exec form spawns only a real executable, and the Windows
+			// launcher is a .cmd: PowerShell runs it, and passes its exit code on.
+			h = map[string]any{"type": "command", "command": s.windowsCommand(), "shell": "powershell", "timeout": e.timeout}
+		}
+		v := map[string]any{"hooks": []any{h}}
 		if e.matcher != "" {
 			v["matcher"] = e.matcher
 		}
 		return compactJSON(v)
 	}
 	return nil
+}
+
+// windowsCommand is the PowerShell command a Windows entry runs.
+func (s *claudeHookInstaller) windowsCommand() string {
+	return "& " + psQuote(s.exe) + " " + claudeHookArg + "; exit $LASTEXITCODE"
 }
 
 // compactJSON encodes v without escaping HTML characters.
@@ -185,12 +196,19 @@ func (s *claudeHookInstaller) runsHook(raw json.RawMessage) bool {
 		Hooks []struct {
 			Command string   `json:"command"`
 			Args    []string `json:"args"`
+			Shell   string   `json:"shell"`
 		} `json:"hooks"`
 	}
 	if json.Unmarshal(raw, &e) != nil {
 		return false
 	}
 	for _, h := range e.Hooks {
+		if s.goos == "windows" {
+			if h.Args == nil && h.Shell == "powershell" && h.Command == s.windowsCommand() {
+				return true
+			}
+			continue
+		}
 		if slices.Equal(h.Args, []string{claudeHookArg}) && h.Command != "" && sameFile(h.Command, s.exe) {
 			return true
 		}
@@ -354,6 +372,14 @@ func (s *claudeHookInstaller) install(dir string) error {
 				continue
 			}
 			changed = append(changed, ev.name)
+			// An entry added before in another form (a Windows .cmd in
+			// exec form) does not run: the new one takes its place.
+			for _, a := range e.Added {
+				if a.Event == ev.name {
+					want := canonicalJSON(a.Entry)
+					arrays[ev.name] = slices.DeleteFunc(arrays[ev.name], func(x json.RawMessage) bool { return canonicalJSON(x) == want })
+				}
+			}
 			entry := s.entryFor(ev.name)
 			arrays[ev.name] = append(arrays[ev.name], entry)
 			added = append(added, claudeHookAdded{Event: ev.name, Entry: entry})
