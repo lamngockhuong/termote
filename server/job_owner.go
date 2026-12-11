@@ -61,12 +61,13 @@ func ownersIn(snap Snapshot, j job) []jobOwner {
 }
 
 // remoteOwnedIn is the index with each owner resolved in snap; a row of a
-// machine no longer known is left out. No machine is asked anything.
+// machine no longer known, or of a job the CLI last saw finished, is left
+// out. No machine is asked anything.
 func (a *agentAPI) remoteOwnedIn(snap Snapshot, index []remoteJob) []remoteOwned {
 	out := []remoteOwned{}
 	for _, r := range index {
 		l := a.machines.link(r.Machine)
-		if l == nil || !isPaneOwnerKey(r.Owner) {
+		if l == nil || r.Finished || !isPaneOwnerKey(r.Owner) {
 			continue
 		}
 		out = append(out, remoteOwned{Machine: r.Machine, MachineLabel: l.rec.Label, Job: r.Job,

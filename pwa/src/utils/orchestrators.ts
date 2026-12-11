@@ -11,7 +11,8 @@ export interface Orchestration {
 
 // The panes that orchestrate, by pane id: a pane that runs an agent now and
 // owns an unfinished job of this ledger, an open ask, or a job on a machine
-// (counted apart: this server cannot tell whether that one is finished).
+// (counted apart; the server leaves out the ones its CLI last saw finished
+// there, it asks no machine itself).
 // Jobs and asks of hidden workspaces (hidden: the groups' ids) are left out.
 export function orchestratorsByPane(
   jobs: readonly Job[],

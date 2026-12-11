@@ -213,6 +213,32 @@ func TestRemoteJobsRoute(t *testing.T) {
 	if code != http.StatusOK || len(list) != 1 || list[0].(map[string]any)["owner"] != "w1:pb" {
 		t.Fatalf("list = %d %v", code, out)
 	}
+	// A job's finished note changes, the owner stays; finished is required,
+	// and a job not in the index is not added.
+	for _, f := range []bool{true, false, true} {
+		if code, out := jt.do("socket", http.MethodPatch, remoteJobsRoute, map[string]any{"machine": "0123456789abcdef", "job": "4723c86c728c9838", "finished": f}); code != http.StatusOK {
+			t.Fatalf("patch %v = %d %v", f, code, out)
+		}
+		if got := jt.agent.jobs.remoteJobs(); len(got) != 1 || got[0].Finished != f || got[0].Owner != "w1:pb" {
+			t.Errorf("after patch %v: %+v", f, got)
+		}
+	}
+	if code, out := jt.do("socket", http.MethodPatch, remoteJobsRoute, map[string]any{"machine": "0123456789abcdef", "job": "4723c86c728c9838"}); code != http.StatusBadRequest {
+		t.Errorf("patch without finished = %d %v", code, out)
+	}
+	if code, _ := jt.do("socket", http.MethodPatch, remoteJobsRoute, map[string]any{"machine": "0123456789abcdef", "job": "5723c86c728c9838", "finished": true}); code != http.StatusOK || len(jt.agent.jobs.remoteJobs()) != 1 {
+		t.Errorf("patch of a job not indexed = %d %+v", code, jt.agent.jobs.remoteJobs())
+	}
+	for _, as := range []string{"full", "view", "bridge-full:socket"} {
+		if code, out := jt.do(as, http.MethodPatch, remoteJobsRoute, map[string]any{"machine": "0123456789abcdef", "job": "4723c86c728c9838", "finished": false}); code != http.StatusForbidden || out["code"] != "socket_only" {
+			t.Errorf("%s PATCH = %d %v", as, code, out)
+		}
+	}
+	// A new start counts it again.
+	jt.do("socket", http.MethodPost, remoteJobsRoute, body)
+	if got := jt.agent.jobs.remoteJobs(); len(got) != 1 || got[0].Finished {
+		t.Errorf("after a new start %+v", got)
+	}
 	if code, out := jt.do("socket", http.MethodDelete, remoteJobsRoute+"?machine=0123456789abcdef&job=4723c86c728c9838", nil); code != http.StatusOK {
 		t.Errorf("drop = %d %v", code, out)
 	}

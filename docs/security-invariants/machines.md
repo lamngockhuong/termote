@@ -249,7 +249,7 @@ Part of the [security invariants](README.md): other Termote servers reached over
   whose answer never came is 502 `machine_maybe_sent` instead (it may have taken effect: the CLI says
   so and checks before sending again, `TestMachineProxyHeaderWaitAndMaybeSent`); transport errors are
   logged only. Writes are logged `audit: machine-request id method path=<first segment> by`
-- **Remote jobs index** (`server/remote_jobs.go`, `GET|POST|DELETE /api/mux/remote-jobs`): which pane of
+- **Remote jobs index** (`server/remote_jobs.go`, `GET|POST|PATCH|DELETE /api/mux/remote-jobs`): which pane of
   this server made or started each job its orchestrator owns on a machine (`termote agents --machine`),
   kept in `jobs.json` (`jobFile.Remote`) under the ledger's lock and file rules, at most `maxJobs` rows
   (the oldest goes). The route is the local socket's only (403 `socket_only` elsewhere), a write needs
@@ -263,8 +263,13 @@ Part of the [security invariants](README.md): other Termote servers reached over
   (`TestRemoteJobsRenameAndForget`). The machine keeps only `origin:<instance-id>` for those jobs, never
   a pane of this server. `GET /api/mux/jobs` also reads the index for a full client's `remoteOwned`
   (`{machine, machineLabel, job, owner}`, the owner resolved in this server's snapshot, a row of a
-  machine no longer stored left out), never a view-only one's, and asks no machine anything: a row
-  may name a job the machine has finished (`TestJobListRemoteOwned`)
+  machine no longer stored left out), never a view-only one's, and asks no machine anything. A row's
+  `finished` note (`PATCH {machine, job, finished}`, same checks as a write, never adds a row nor changes
+  its owner) is what this server's CLI last read or wrote there (`noteRemoteJobs`: a job's state, or a job
+  left out of the machine's listing, unless indexed after the listing was asked for); a row noted
+  finished is left out of `remoteOwned` only, the owner checks above still take it, and a new start
+  clears it (`TestRemoteJobsRoute`, `TestJobListRemoteOwned`, `TestAgentsOnMachine`). A job finished on
+  the machine by its own agent or the user there stays counted until the CLI here next reads it
 - **Machines list** (`server/machine_routes.go`): `GET /api/mux/machines` (same-site read, every role)
   → `{machines: [{id, label, status, version?, groups?}]}`, `version` an online machine's Termote release
   from its last connection's greeting (`versionRe` only; cleared when it goes offline, so a stale one never
