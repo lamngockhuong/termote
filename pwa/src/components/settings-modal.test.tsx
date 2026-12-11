@@ -403,6 +403,16 @@ describe('SettingsModal', () => {
     expect(onUpdateSetting).toHaveBeenCalledWith('disableContextMenu', false)
   })
 
+  it('toggles the reply being written in Chat, off by default', () => {
+    const { onUpdateSetting } = renderModal()
+    const sw = screen.getByRole('switch', {
+      name: 'Show the reply being written',
+    })
+    expect(sw).not.toBeChecked()
+    fireEvent.click(sw)
+    expect(onUpdateSetting).toHaveBeenCalledWith('chatWritingPreview', true)
+  })
+
   it('toggles copyOnSelect', () => {
     const { onUpdateSetting } = renderModal()
     fireEvent.click(screen.getByRole('switch', { name: 'Copy on select' }))
