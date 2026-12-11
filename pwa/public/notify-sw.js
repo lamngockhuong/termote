@@ -8,10 +8,11 @@
   // handler, one from before 2 lacks the push handler, one from before 3
   // the settings proposal push, one from before 4 the job review push, one
   // from before 5 leaves a hidden workspace's name in a push, one from
-  // before 6 the worktree setup proposal push, and one from before 7 loses
-  // the finished-turn choice when the browser renews the subscription.
+  // before 6 the worktree setup proposal push, one from before 7 loses
+  // the finished-turn choice when the browser renews the subscription, and
+  // one from before 8 shows the title of a hidden workspace's job.
   // Equal to NOTIFY_WORKER_VERSION in src/utils/notify-permission.ts.
-  const NOTIFY_VERSION = 7
+  const NOTIFY_VERSION = 8
 
   self.addEventListener('message', (event) => {
     if (event.data?.type !== 'termote-notify-ping') return
@@ -435,21 +436,48 @@
     }
   }
 
-  // The job's title, read with this device's credentials (a view-only
-  // device reads titles too), cleaned as a name; '' when it cannot be read.
-  async function readJobTitle(id) {
+  // The job's title, cleaned as a name, and its workspace (the group id it
+  // is in now, as jobWorkspace in src/utils/jobs.ts), read with this
+  // device's credentials (a view-only device reads titles too); '' for what
+  // cannot be read.
+  async function readJob(id) {
     try {
       const res = await fetch('/api/mux/jobs?all=1', {
         credentials: 'same-origin',
         signal: AbortSignal.timeout(SNAPSHOT_TIMEOUT_MS),
       })
-      if (!res.ok) return ''
+      if (!res.ok) return { title: '', workspace: '' }
       const body = await res.json()
       const jobs = Array.isArray(body?.jobs) ? body.jobs : []
-      return cleanName(jobs.find((j) => j?.id === id)?.title)
+      const job = jobs.find((j) => j?.id === id)
+      const workspace = job?.workspaceNow || job?.workspace
+      return {
+        title: cleanName(job?.title),
+        workspace: typeof workspace === 'string' ? workspace : '',
+      }
     } catch {
-      return ''
+      return { title: '', workspace: '' }
     }
+  }
+
+  // Whether this server's workspace id is hidden on this browser, as
+  // hiddenGroupIds finds it for the page: by its name, or its repository
+  // checkout's for a linked worktree. Also true when it cannot be told: the
+  // list cannot be read, or the workspaces cannot. A workspace no longer
+  // listed is not hidden, as on the page.
+  async function workspaceHidden(id) {
+    const hidden = await readHidden()
+    if (!hidden) return true
+    if (hidden.size === 0) return false
+    const { snap } = await readSnapshot('')
+    if (!snap) return true
+    const group = snap.groups?.find((g) => g.id === id)
+    if (!group) return false
+    const parent = snap.groups?.find((g) => g.id === group.worktree?.parent)
+    return (
+      hidden.has(hiddenKeyOf('', group.name)) ||
+      (!!parent && hidden.has(hiddenKeyOf('', parent.name)))
+    )
   }
 
   async function showPush(data) {
@@ -457,7 +485,12 @@
     const job = jobPush(data)
     if (job) {
       const jobId = job.id
-      const title = await readJobTitle(jobId)
+      const read = await readJob(jobId)
+      // A hidden workspace's job is not named: its title may name the project
+      const title =
+        read.title && read.workspace && (await workspaceHidden(read.workspace))
+          ? ''
+          : read.title
       const head =
         job.kind === 'job_ci_failed'
           ? text.jobCIFailed

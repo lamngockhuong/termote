@@ -10,8 +10,8 @@ export type NotifySupport = NotificationPermission | 'unsupported'
 // before 2 has no push handler (3: the settings push, 4: the job review
 // push, 5: a hidden workspace's name left out of a push, 6: the worktree
 // setup push, 7: the finished-turn choice kept when the browser renews the
-// subscription).
-export const NOTIFY_WORKER_VERSION = 7
+// subscription, 8: a hidden workspace's job title left out of a push).
+export const NOTIFY_WORKER_VERSION = 8
 const PING_TIMEOUT_MS = 500
 
 // The demo registers no service worker and never asks for the permission;
