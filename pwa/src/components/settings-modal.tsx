@@ -11,6 +11,7 @@ import {
   Layers,
   LifeBuoy,
   ListChecks,
+  LogOut,
   type LucideIcon,
   MessageCircleQuestion,
   MessageSquareText,
@@ -224,8 +225,12 @@ interface Props {
   // user's tasks (caps.userTasks); a full client only
   tasks?: boolean
   userTasks?: boolean
-  // Log out, for Signed-in browsers to sign this browser out with
+  // Log out, for Signed-in browsers to sign this browser out with, and in
+  // the desktop app the Sign out group's first button
   onLogout?: () => Promise<void> | void
+  // Log out and clear what this device keeps; given when the server has
+  // sign-in (caps.auth), which the desktop app's Sign out group needs
+  onLogoutClear?: () => Promise<void> | void
   // Group to show when the sheet opens (About's "Check for updates")
   initialGroup?: string
   // Desktop: the commands whose keys the Shortcuts group changes
@@ -1109,6 +1114,7 @@ export function SettingsModal({
   tasks = false,
   userTasks = false,
   onLogout,
+  onLogoutClear,
   initialGroup,
   shortcuts,
 }: Props) {
@@ -2199,6 +2205,37 @@ export function SettingsModal({
         </SearchGate>
       ),
     })
+    // Not in the header's menu here: the app pairs itself again with one
+    // press on its sign-in page, so signing out is for signing in as
+    // another user or pairing anew, not for locking anyone out
+    if (onLogout && onLogoutClear) {
+      groups.push({
+        id: 'signOut',
+        titleKey: 'settings.group.signOut',
+        keywords: 'settings.keywords.signOut',
+        icon: LogOut,
+        rows: (
+          <SearchGate>
+            <SettingsRow
+              title="settings.signOut.logout"
+              desc={t('settings.signOut.logoutDesc')}
+            >
+              <Button variant="secondary" onClick={() => void onLogout()}>
+                {t('shell.menu.logout')}
+              </Button>
+            </SettingsRow>
+            <SettingsRow
+              title="settings.signOut.logoutClear"
+              desc={t('settings.signOut.logoutClearDesc')}
+            >
+              <Button variant="danger" onClick={() => void onLogoutClear()}>
+                {t('settings.signOut.logoutClearButton')}
+              </Button>
+            </SettingsRow>
+          </SearchGate>
+        ),
+      })
+    }
   }
 
   if (updates) {

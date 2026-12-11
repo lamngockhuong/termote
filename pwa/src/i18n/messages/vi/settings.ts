@@ -993,6 +993,16 @@ export default {
   'settings.logs.cleaned': 'Đã làm trống log.',
   'settings.logs.old':
     'Termote này quá cũ để làm trống log từ ứng dụng. Hãy cập nhật nó trước.',
+  'settings.group.signOut': 'Đăng xuất',
+  'settings.keywords.signOut':
+    'đăng xuất, ghép cặp lại, người dùng khác, xóa dữ liệu thiết bị',
+  'settings.signOut.logout': 'Đăng xuất',
+  'settings.signOut.logoutDesc':
+    'Đăng xuất ứng dụng này khỏi server. Sau đó trang đăng nhập có nút Ghép cặp tự động, hoặc cho vào bằng người dùng khác qua mã ghép cặp hay mật khẩu.',
+  'settings.signOut.logoutClear': 'Đăng xuất và xóa dữ liệu trên thiết bị này',
+  'settings.signOut.logoutClearDesc':
+    'Nên dùng trên máy dùng chung: xóa luôn các tab, bản nháp và workspace đã ẩn mà ứng dụng này đang lưu.',
+  'settings.signOut.logoutClearButton': 'Đăng xuất và xóa',
   'settings.group.skills': 'Skill',
   'settings.skills.intro':
     'Skill điều phối đi kèm Termote giúp Claude Code và Codex theo dõi và điều khiển các agent trong những pane khác. Skill chỉ nằm trong thư mục riêng của nó; gỡ skill không xóa gì khác.',

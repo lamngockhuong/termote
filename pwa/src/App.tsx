@@ -3107,8 +3107,12 @@ export default function App({
               // nowhere else
               onCopyLink: shownLink && !isDesktop() ? copyLink : undefined,
               onOpenWindow: openShownWindow,
-              onLogout: mux.caps.auth ? handleLogout : undefined,
-              onLogoutClear: mux.caps.auth ? handleLogoutClear : undefined,
+              // The desktop app pairs itself again in one press, so its
+              // sign-out lives in Settings > Sign out, not a click away here
+              onLogout:
+                mux.caps.auth && !isDesktop() ? handleLogout : undefined,
+              onLogoutClear:
+                mux.caps.auth && !isDesktop() ? handleLogoutClear : undefined,
               updateVersion: notifyUpdate ? updateVersion : null,
               onOpenUpdates: openUpdates,
             }}
@@ -3748,6 +3752,7 @@ export default function App({
         userTasks={!!mux.caps.userTasks}
         shortcuts={desktop ? commands : undefined}
         onLogout={handleLogout}
+        onLogoutClear={mux.caps.auth ? handleLogoutClear : undefined}
         onEnableNotify={push.enable}
         onDisableNotify={push.disable}
         onShowWelcome={focus ? undefined : showWelcome}

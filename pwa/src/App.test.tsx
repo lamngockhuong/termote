@@ -1906,6 +1906,19 @@ describe('App', () => {
       expect(screen.queryByRole('button', { name: 'LogOut' })).toBeNull()
     })
 
+    it('is not in the header in the desktop app (Settings has it)', async () => {
+      withAuth()
+      vi.stubEnv('MODE', 'desktop')
+      try {
+        render(<App />)
+        await screen.findByRole('button', { name: 'About' })
+        expect(screen.queryByRole('button', { name: 'LogOut' })).toBeNull()
+        expect(screen.queryByRole('button', { name: 'LogOutClear' })).toBeNull()
+      } finally {
+        vi.unstubAllEnvs()
+      }
+    })
+
     it('ends the session, then opens the sign-in page', async () => {
       withAuth()
       mockLogout.mockResolvedValueOnce(true)
