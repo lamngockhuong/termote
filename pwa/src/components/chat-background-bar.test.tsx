@@ -1,7 +1,18 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import type { TranscriptEntry } from '../hooks/use-mux-api'
 import { renderWithLocale } from '../i18n/test-utils'
-import { ChatBackgroundBarView } from './chat-background-bar'
+import { ChatBackgroundBar, ChatBackgroundBarView } from './chat-background-bar'
+
+const activity = vi.hoisted(() => ({
+  value: {} as {
+    activity: { background?: string } | undefined
+    dialog: boolean
+  },
+}))
+vi.mock('../hooks/use-agent-prompt', () => ({
+  useAgentActivity: () => activity.value,
+}))
 
 describe('ChatBackgroundBarView', () => {
   const now = Date.now()
@@ -40,5 +51,39 @@ describe('ChatBackgroundBarView', () => {
     expect(screen.getByRole('status')).toHaveTextContent(
       'Đã xong lượt · 1 shell, 1 monitor vẫn đang chạy',
     )
+  })
+})
+
+describe('ChatBackgroundBar', () => {
+  const entries: TranscriptEntry[] = [
+    {
+      id: 'a',
+      role: 'assistant',
+      parts: [
+        { kind: 'tool', tool: 'Bash', input: 'tail -f log', background: true },
+      ],
+    },
+  ]
+  const bar = () => (
+    <ChatBackgroundBar paneId="%1" status="idle" entries={entries} />
+  )
+
+  it('names the transcript jobs the terminal counts', () => {
+    activity.value = { activity: { background: '1 shell' }, dialog: false }
+    render(bar())
+    expect(screen.getByText('1 shell running')).toBeInTheDocument()
+    // No start time in the transcript: no elapsed time
+    expect(screen.getByText('tail -f log').parentElement).not.toHaveTextContent(
+      /\d+s/,
+    )
+  })
+
+  it('shows nothing while nothing runs or a dialog asks', () => {
+    activity.value = { activity: undefined, dialog: false }
+    const { container, rerender } = render(bar())
+    expect(container).toBeEmptyDOMElement()
+    activity.value = { activity: { background: '1 shell' }, dialog: true }
+    rerender(bar())
+    expect(container).toBeEmptyDOMElement()
   })
 })

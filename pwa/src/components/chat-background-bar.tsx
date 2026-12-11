@@ -51,10 +51,8 @@ export function ChatBackgroundBarView({
   const column = useChatColumn()
   const [open, setOpen] = useState(false)
   const now = useServerSeconds(true, clockOffset)
-  const since = (ms?: number) =>
-    ms === undefined
-      ? ''
-      : formatElapsed(Math.max(0, Math.floor((now - ms) / 1000)))
+  const since = (ms: number) =>
+    formatElapsed(Math.max(0, Math.floor((now - ms) / 1000)))
   const first = jobs[0]
   const more = jobs.length - 1
   return (

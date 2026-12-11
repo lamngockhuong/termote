@@ -54,4 +54,36 @@ describe('backgroundJobs', () => {
     ])
     expect(backgroundJobs(entries, 5).map((j) => j.id)).toEqual(['t3', 't1'])
   })
+
+  it('labels a call by its command, input or tool, first line only', () => {
+    const part = (p: object) => ({
+      kind: 'tool' as const,
+      tool: 'Bash',
+      background: true,
+      ...p,
+    })
+    const jobs = backgroundJobs(
+      [
+        {
+          id: 'x',
+          ts: 'not a date',
+          role: 'assistant',
+          parts: [
+            { kind: 'text', text: 'Starting them' },
+            part({ tool: '' }),
+            part({}),
+            part({ input: 'pnpm dev\n--port 5173' }),
+            part({ detail: { command: 'make watch' } }),
+          ],
+        },
+      ],
+      9,
+    )
+    expect(jobs).toEqual([
+      { id: 'x:4', label: 'make watch', since: undefined },
+      { id: 'x:3', label: 'pnpm dev', since: undefined },
+      { id: 'x:2', label: 'Bash', since: undefined },
+      { id: 'x:1', label: '', since: undefined },
+    ])
+  })
 })

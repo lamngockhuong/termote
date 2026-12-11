@@ -926,6 +926,14 @@ describe('SettingsModal', () => {
     expect(onUpdateSetting).toHaveBeenCalledWith('chatWidth', 'full')
   })
 
+  it('offers the background commands bar, off, writing chatBackgroundBar', () => {
+    const { onUpdateSetting } = renderModal()
+    const sw = screen.getByRole('switch', { name: 'Background commands bar' })
+    expect(sw).not.toBeChecked()
+    fireEvent.click(sw)
+    expect(onUpdateSetting).toHaveBeenCalledWith('chatBackgroundBar', true)
+  })
+
   it('offers follow style and seven accent colors, writing uiAccent', () => {
     const { onUpdateSetting } = renderModal()
     const group = screen.getByRole('radiogroup', { name: 'Accent color' })
