@@ -213,6 +213,62 @@ func TestAgentsSendScripted(t *testing.T) {
 	}
 }
 
+// A pane whose agent has no session yet (a Codex before its first message)
+// gets the message as a starting one: no cursor, "starting" set. A session
+// made meanwhile is read and the message sent with its cursor.
+func TestAgentsSendStartingScripted(t *testing.T) {
+	tc, s := scriptedCLI(t)
+	s.set("GET /api/mux/snapshot", jsonAnswer(oneAgent("idle")))
+	noSession := answer(http.StatusNotFound, `{"error":"no agent session in this pane"}`)
+	s.set("GET /api/mux/panes/%1/agent/transcript", noSession)
+	const messagePath = "/api/mux/panes/%1/agent/message "
+	// bodies: the messages posted since the last call
+	bodies := func() []map[string]any {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		var out []map[string]any
+		for _, p := range s.posts {
+			if b, ok := strings.CutPrefix(p, messagePath); ok {
+				var m map[string]any
+				json.Unmarshal([]byte(b), &m)
+				out = append(out, m)
+			}
+		}
+		s.posts = nil
+		return out
+	}
+	s.set("POST /api/mux/panes/%1/agent/message", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusNoContent) })
+	if err := tc.dispatch("agents", []string{"send", "%1", "review the diff"}); err != nil || !strings.Contains(tc.stdout.String(), "Sent to") {
+		t.Fatalf("starting send: %v %s", err, tc.stdout)
+	}
+	if b := bodies(); len(b) != 1 || b[0]["starting"] != true || b[0]["cursor"] != nil || b[0]["text"] != "review the diff" {
+		t.Errorf("bodies = %v", b)
+	}
+	n := 0
+	s.set("POST /api/mux/panes/%1/agent/message", func(w http.ResponseWriter, r *http.Request) {
+		if n++; n == 1 {
+			s.set("GET /api/mux/panes/%1/agent/transcript", answer(http.StatusOK, okTranscript))
+			answer(http.StatusConflict, `{"error":"the pane runs another session now","code":"session_changed"}`)(w, r)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	if err := tc.dispatch("agents", []string{"send", "%1", "hi"}); err != nil {
+		t.Fatalf("session made meanwhile: %v", err)
+	}
+	if b := bodies(); len(b) != 2 || b[1]["starting"] != nil || b[1]["cursor"] == nil {
+		t.Errorf("bodies = %v, the second with the transcript's cursor", b)
+	}
+	// Any other refusal of the read is not a starting agent: nothing sent.
+	s.set("GET /api/mux/panes/%1/agent/transcript", answer(http.StatusNotFound, `{"error":"transcript not found"}`))
+	if err := tc.dispatch("agents", []string{"send", "%1", "hi"}); err == nil {
+		t.Error("sent without a transcript")
+	}
+	if b := bodies(); len(b) != 0 {
+		t.Errorf("bodies = %v", b)
+	}
+}
+
 // activityOf answers /api/mux/activity with latest and, after a mark, the
 // events past it.
 func activityOf(latest uint64, events ...activityEvent) http.HandlerFunc {

@@ -369,7 +369,11 @@ both ids. Send to one pane at a time, never to your own: when Termote knows your
 when the new tab would open in another directory than `list` shows, so when `list` shows no
 directory for the workspace, ask which workspace to use. The prompt of `start` is the agent's
 first message, for every kind (`-` reads it from stdin); a pane whose shell is PowerShell, or any
-pane on Windows, refuses one (`prompt_unsupported_shell`). Keep secrets out of a prompt: it is the
+pane on Windows, refuses one (`prompt_unsupported_shell`): start it without one, then `send` the
+task. A Codex has no session until its first message, so `send` gives it that message while it
+starts, once its input box shows empty (a dialog it opens first, such as hooks to review, is the
+user's to answer), and only then can its job get it: `job set <id> --pane <pane> --state active`.
+Keep secrets out of a prompt: it is the
 agent's command-line argument, which other local users can see. A dialog asking to run a command or change a file is the user's decision:
 try `answer <pane> --delegated` first (it answers only what a grant the user gave in the PWA
 covers, checked by Termote), else show the dialog to the user before answering. Termote refuses

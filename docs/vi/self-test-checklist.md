@@ -504,6 +504,9 @@ orchestrator.
 - [ ] Gợi ý trên tab Kế hoạch trống, và nút **?** của nó, hiện các dòng lệnh cài đặt, mỗi dòng có nút sao chép riêng
 - [ ] Khi được nhờ giao nhiệm vụ cho một agent trong worktree mới, orchestrator chạy `agents start
       --worktree ... --job`: việc đó hiện trong Kế hoạch, thẻ của nó ghi agent, pane và nhánh
+- [ ] Trên Windows, `agents start --kind codex` (không kèm lời nhắc), rồi `agents send <pane> -` khi ô
+      nhập đã hiện: Codex nhận tin nhắn, sau đó `job set <id> --pane <pane> --state active` chạy được;
+      khi Codex còn hiện hộp xem lại hooks thì `send` bị từ chối (`input_not_ready`), không gõ gì vào
 - [ ] `job add --priority high --after <job>`: thẻ hiện dấu ưu tiên cao và **Chờ 1 việc**; `jobs
       --ready` bỏ việc này ra cho tới khi việc kia xong; bắt việc đầu chờ việc thứ hai thì bị
       từ chối (`job_cycle`)

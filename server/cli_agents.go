@@ -859,15 +859,28 @@ func (c *cli) agentsSend(args []string) error {
 
 // sendToAgent sends text as the PWA does: with the cursor of the
 // conversation it reads first, once more with a new one when the pane runs
-// another session by then.
+// another session by then. An agent with no session yet (a Codex before its
+// first message) gets it as a starting one, without a cursor: the server
+// sends it only to a starting Codex whose composer shows empty.
 func (c *cli) sendToAgent(port int, paneID, text string) (queued bool, err error) {
 	for attempt := 0; ; attempt++ {
-		var t transcriptResponse
-		if err := c.agentsGet(port, panePath(paneID, "/agent/transcript"), &t); err != nil {
+		body := map[string]any{"text": text}
+		tr, err := c.agentsCall(port, http.MethodGet, panePath(paneID, "/agent/transcript"), nil, agentsReadTimeout)
+		switch {
+		case err != nil:
 			return false, err
+		case tr.status == http.StatusNotFound && tr.failure().Error == errNoAgentSession.Error():
+			body["starting"] = true
+		case tr.status != http.StatusOK:
+			return false, agentsRefusal(tr)
+		default:
+			var t transcriptResponse
+			if err := json.Unmarshal(tr.body, &t); err != nil {
+				return false, fmt.Errorf("unexpected answer from the server: %v", err)
+			}
+			body["cursor"] = t.Cursor
 		}
-		r, err := c.agentsCall(port, http.MethodPost, panePath(paneID, "/agent/message"),
-			map[string]string{"text": text, "cursor": t.Cursor}, agentsWriteTimeout)
+		r, err := c.agentsCall(port, http.MethodPost, panePath(paneID, "/agent/message"), body, agentsWriteTimeout)
 		if err != nil {
 			return false, err
 		}
