@@ -109,3 +109,10 @@ func (p *Prefs) Hidden(key string) bool {
 	defer p.mu.Unlock()
 	return p.hidden[key]
 }
+
+// AnyHidden reports a workspace hidden on this device, on any machine.
+func (p *Prefs) AnyHidden() bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return len(p.hidden) > 0
+}

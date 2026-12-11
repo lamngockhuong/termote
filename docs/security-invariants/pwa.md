@@ -39,7 +39,7 @@ Part of the [security invariants](README.md): notifications, settings proposals 
   checkout's for a linked worktree, as `hiddenGroupIds` finds it (`workspaceHidden`). The body is
   generic too when that entry is there but cannot be read, or when the list holds a key and the
   snapshot cannot be read; a job with no workspace, or one no longer in the snapshot, keeps its
-  title, as on the page. The desktop app's job notifications still show the title. The page keeps
+  title, as on the page; the desktop app's notifications follow the same rule. The page keeps
   `notifyDone` at `/__notify-done` in the same cache (`utils/notify-prefs.ts`) so the worker's
   `pushsubscriptionchange` re-subscribe sends it (only a known value; none when unreadable, and the
   server keeps the saved one). For a pane's push (`blocked`/`done`), the worker asks the one window

@@ -242,7 +242,14 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
 - **Desktop notifications** (`desktop/internal/core/notify.go`): Go reads `GET /api/mux/desktop/events`
   with the app's cookie and shows a native notification per event, with the service worker's words and
   name rules (control, format and invisible characters removed, 64 characters, a workspace hidden on
-  this device named nowhere, names read from `snapshot?peek=1`, job titles from `jobs?all=1`). The page
+  this device named nowhere, names read from `snapshot?peek=1`, job titles from `jobs?all=1`). A job's
+  notification (`readJob`, the machine's `jobs?all=1` for an event with a valid `machineId`) shows only
+  the generic body (`jobFallback`, `jobOther`) when the job's workspace (`workspaceNow`, else
+  `workspace`) is hidden on this device: its group in that server's `snapshot?peek=1` has a hidden key
+  (`hiddenKey` with that machine's id), or its checkout's for a linked worktree (`groupHidden`, shared with
+  a pane's names). With a hidden key and no readable snapshot the body is generic too (`workspaceHidden`);
+  with nothing hidden no snapshot is read for a job, and a job with no workspace, or one no longer in the
+  snapshot, keeps its title, as the service worker does. The page
   tells Go its language, hidden workspaces and finished-turn choice through `POST /desktop/prefs` (token
   required, 64 KB limit, unknown values ignored, at most 1024 hidden keys). The language only picks which of
   the app's own word tables (en, vi) the dialogs, the menu and the app's pages use: no text of the page
