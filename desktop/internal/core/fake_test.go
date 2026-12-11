@@ -217,9 +217,18 @@ func fakeServer() http.Handler {
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
 		}
 	})
-	mux.HandleFunc("/api/mux/jobs", func(w http.ResponseWriter, r *http.Request) {
-		_, _ = io.WriteString(w, `{"jobs":[{"id":"aaaaaaaaaaaaaaaa","title":"Fix the\u200b login"}]}`)
-	})
+	// Jobs: one with no workspace, one in "secret", one moved to the
+	// worktree of "secret", one whose workspace is gone. The second
+	// machine answers no snapshot.
+	jobs := func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, `{"jobs":[{"id":"aaaaaaaaaaaaaaaa","title":"Fix the\u200b login"},
+ {"id":"cccccccccccccccc","title":"Ship secret","workspace":"$2"},
+ {"id":"dddddddddddddddd","title":"Tidy secret","workspace":"$1","workspaceNow":"$3"},
+ {"id":"eeeeeeeeeeeeeeee","title":"Old work","workspace":"$9"}]}`)
+	}
+	mux.HandleFunc("/api/mux/jobs", jobs)
+	mux.HandleFunc("/api/machines/0123456789abcdef/mux/jobs", jobs)
+	mux.HandleFunc("/api/machines/fedcba9876543210/mux/jobs", jobs)
 	mux.HandleFunc("/api/mux/desktop/events", func(w http.ResponseWriter, r *http.Request) {
 		if !strings.Contains(r.Header.Get("Cookie"), "termote_dev=") {
 			http.Error(w, "unauthorized", http.StatusUnauthorized)

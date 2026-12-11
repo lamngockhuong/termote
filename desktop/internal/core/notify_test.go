@@ -105,6 +105,68 @@ func TestCompose(t *testing.T) {
 	}
 }
 
+func TestComposeHiddenJob(t *testing.T) {
+	f, b := newTestFeed(t, "serve")
+	ctx := context.Background()
+	body := func(kind, job, machine string) string {
+		t.Helper()
+		n, ok := f.compose(ctx, b, feedEvent{Kind: kind, JobID: job, MachineID: machine})
+		if !ok || n.Title == "" || n.Link != planLink {
+			t.Fatalf("%s %s %s: %+v", kind, job, machine, n)
+		}
+		return n.Body
+	}
+	const (
+		review   = "A job is ready for you to review"
+		other    = "A job of the plan needs a look"
+		machine  = "0123456789abcdef"
+		noSnapMc = "fedcba9876543210"
+	)
+	// Nothing hidden: every title, without reading a snapshot (the second
+	// machine answers none).
+	for _, c := range [][2]string{{"cccccccccccccccc", "Ship secret"}, {"dddddddddddddddd", "Tidy secret"}, {"eeeeeeeeeeeeeeee", "Old work"}} {
+		if got := body("job_review", c[0], ""); got != c[1] {
+			t.Errorf("%s: %q", c[0], got)
+		}
+		if got := body("job_review", c[0], noSnapMc); got != c[1] {
+			t.Errorf("%s without snapshot: %q", c[0], got)
+		}
+	}
+	// "secret" hidden here: its job and its worktree's (workspaceNow) are
+	// not named; a job with no workspace or a gone one is.
+	f.proxy.Prefs.hidden = map[string]bool{"\x00secret": true}
+	if got := body("job_review", "cccccccccccccccc", ""); got != review {
+		t.Errorf("hidden: %q", got)
+	}
+	if got := body("job_merged", "dddddddddddddddd", ""); got != other {
+		t.Errorf("hidden checkout: %q", got)
+	}
+	if got := body("job_review", "aaaaaaaaaaaaaaaa", ""); got != "Fix the login" {
+		t.Errorf("no workspace: %q", got)
+	}
+	if got := body("job_review", "eeeeeeeeeeeeeeee", ""); got != "Old work" {
+		t.Errorf("gone workspace: %q", got)
+	}
+	// A machine's job follows that machine's key.
+	if got := body("job_review", "cccccccccccccccc", machine); got != "Ship secret" {
+		t.Errorf("machine, hidden here only: %q", got)
+	}
+	f.proxy.Prefs.hidden = map[string]bool{machine + "\x00secret": true}
+	if got := body("job_ci_failed", "cccccccccccccccc", machine); got != other {
+		t.Errorf("machine hidden: %q", got)
+	}
+	if got := body("job_review", "cccccccccccccccc", ""); got != "Ship secret" {
+		t.Errorf("hidden on the machine only: %q", got)
+	}
+	// Something hidden and no snapshot: the generic text.
+	if got := body("job_review", "aaaaaaaaaaaaaaaa", noSnapMc); got != "Fix the login" {
+		t.Errorf("no workspace, no snapshot: %q", got)
+	}
+	if got := body("job_review", "cccccccccccccccc", noSnapMc); got != review {
+		t.Errorf("no snapshot: %q", got)
+	}
+}
+
 func TestComposeWithoutSnapshot(t *testing.T) {
 	f, _ := newTestFeed(t, "serve")
 	dead := NewBackend(NativeTarget(""), NewLink([]string{"/nonexistent/termote"}, nil), OpenCookieStore(t.TempDir()+"/c"))

@@ -17,8 +17,8 @@ import (
 // never can: the proxy refuses it), and shows a native notification for each
 // event, as the web build's service worker does for a Web Push
 // (pwa/public/notify-sw.js): the same words, the names read from the
-// snapshot after each event, a hidden workspace's name left out, finished
-// turns as the page chose. An event for a pane shows nothing while the window
+// snapshot after each event, a hidden workspace's name and its jobs' titles
+// left out, finished turns as the page chose. An event for a pane shows nothing while the window
 // is on screen and focused: the page shows its own banner then.
 
 // Notification is one native notification. Link is the app's address to
@@ -224,7 +224,16 @@ func (f *Feed) compose(ctx context.Context, b *Backend, ev feedEvent) (Notificat
 		if !machineIDRe.MatchString(ev.JobID) {
 			return Notification{}, false
 		}
-		body := f.jobTitle(ctx, b, ev.JobID)
+		machine := ""
+		if machineIDRe.MatchString(ev.MachineID) {
+			machine = ev.MachineID
+		}
+		body, workspace := f.readJob(ctx, b, machine, ev.JobID)
+		// A hidden workspace's job is not named: its title may name the
+		// project.
+		if body != "" && workspace != "" && f.workspaceHidden(ctx, b, machine, workspace) {
+			body = ""
+		}
 		if body == "" {
 			body = text["jobOther"]
 			if ev.Kind == "job_review" {
@@ -340,18 +349,52 @@ type snapshot struct {
 // snapshotTimeout bounds the read of the names (SNAPSHOT_TIMEOUT_MS).
 const snapshotTimeout = 3 * time.Second
 
-// paneNames reads the names of ev's pane from the snapshot (peek: nothing
-// is created for the read); a hidden workspace's name is left out, with a
-// linked worktree's when its checkout is hidden.
-func (f *Feed) paneNames(ctx context.Context, b *Backend, machine string, ev feedEvent) (paneNames, bool) {
-	base := "/api/mux"
+// muxBase is the API base of machine's server ("" for this one).
+func muxBase(machine string) string {
 	if machine != "" {
-		base = "/api/machines/" + machine + "/mux"
+		return "/api/machines/" + machine + "/mux"
 	}
+	return "/api/mux"
+}
+
+// readSnapshot reads machine's snapshot (peek: nothing is created for the
+// read); ok false when it cannot be read.
+func readSnapshot(ctx context.Context, b *Backend, machine string) (snap snapshot, ok bool) {
 	ctx, cancel := context.WithTimeout(ctx, snapshotTimeout)
 	defer cancel()
-	var snap snapshot
-	if code, err := b.GetJSON(ctx, base+"/snapshot?peek=1", &snap); err != nil || code != http.StatusOK {
+	if code, err := b.GetJSON(ctx, muxBase(machine)+"/snapshot?peek=1", &snap); err != nil || code != http.StatusOK {
+		return snapshot{}, false
+	}
+	return snap, true
+}
+
+// groupHidden reports group id of snap hidden on this device: by its name,
+// or its checkout's for a linked worktree. A group no longer listed is not.
+func (f *Feed) groupHidden(snap snapshot, machine, id string) bool {
+	for _, g := range snap.Groups {
+		if g.ID != id {
+			continue
+		}
+		if f.proxy.Prefs.Hidden(hiddenKey(machine, g.Name)) {
+			return true
+		}
+		if g.Worktree != nil {
+			for _, p := range snap.Groups {
+				if p.ID == g.Worktree.Parent && f.proxy.Prefs.Hidden(hiddenKey(machine, p.Name)) {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
+// paneNames reads the names of ev's pane from the snapshot; a hidden
+// workspace's name is left out, with a linked worktree's when its checkout
+// is hidden.
+func (f *Feed) paneNames(ctx context.Context, b *Backend, machine string, ev feedEvent) (paneNames, bool) {
+	snap, ok := readSnapshot(ctx, b, machine)
+	if !ok {
 		return paneNames{}, false
 	}
 	var out paneNames
@@ -359,15 +402,7 @@ func (f *Feed) paneNames(ctx context.Context, b *Backend, machine string, ev fee
 		if g.ID != ev.GroupID {
 			continue
 		}
-		hidden := f.proxy.Prefs.Hidden(hiddenKey(machine, g.Name))
-		if g.Worktree != nil {
-			for _, p := range snap.Groups {
-				if p.ID == g.Worktree.Parent && f.proxy.Prefs.Hidden(hiddenKey(machine, p.Name)) {
-					hidden = true
-				}
-			}
-		}
-		if !hidden {
+		if !f.groupHidden(snap, machine, g.ID) {
 			out.group = g.Name
 		}
 		for _, t := range g.Tabs {
@@ -388,31 +423,49 @@ func (f *Feed) paneNames(ctx context.Context, b *Backend, machine string, ev fee
 	return out, true
 }
 
+// workspaceHidden reports machine's workspace id hidden on this device, as
+// workspaceHidden of notify-sw.js: nothing is read while nothing is hidden,
+// and a snapshot that cannot be read counts as hidden.
+func (f *Feed) workspaceHidden(ctx context.Context, b *Backend, machine, id string) bool {
+	if !f.proxy.Prefs.AnyHidden() {
+		return false
+	}
+	snap, ok := readSnapshot(ctx, b, machine)
+	return !ok || f.groupHidden(snap, machine, id)
+}
+
 // hiddenKey is hiddenKey of pwa/src/utils/hidden-workspaces.ts.
 func hiddenKey(machine, name string) string {
 	return machine + "\x00" + strings.TrimSpace(name)
 }
 
-// jobTitle is the title of job id, cleaned as a name; "" when it cannot be
-// read.
-func (f *Feed) jobTitle(ctx context.Context, b *Backend, id string) string {
+// readJob reads job id of machine's server: its title, cleaned as a name,
+// and its workspace (the group it is shown under now, as jobWorkspace in
+// pwa/src/utils/jobs.ts); "" for what cannot be read.
+func (f *Feed) readJob(ctx context.Context, b *Backend, machine, id string) (title, workspace string) {
 	ctx, cancel := context.WithTimeout(ctx, snapshotTimeout)
 	defer cancel()
 	var body struct {
 		Jobs []struct {
-			ID    string `json:"id"`
-			Title string `json:"title"`
+			ID           string `json:"id"`
+			Title        string `json:"title"`
+			Workspace    string `json:"workspace"`
+			WorkspaceNow string `json:"workspaceNow"`
 		} `json:"jobs"`
 	}
-	if code, err := b.GetJSON(ctx, "/api/mux/jobs?all=1", &body); err != nil || code != http.StatusOK {
-		return ""
+	if code, err := b.GetJSON(ctx, muxBase(machine)+"/jobs?all=1", &body); err != nil || code != http.StatusOK {
+		return "", ""
 	}
 	for _, j := range body.Jobs {
 		if j.ID == id {
-			return cleanName(j.Title)
+			workspace = j.WorkspaceNow
+			if workspace == "" {
+				workspace = j.Workspace
+			}
+			return cleanName(j.Title), workspace
 		}
 	}
-	return ""
+	return "", ""
 }
 
 // nameMax is NAME_MAX of notify-sw.js, in characters.
