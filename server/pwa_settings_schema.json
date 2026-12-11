@@ -8,7 +8,8 @@
     "notifyDone",
     "inAppAlerts",
     "appBadge",
-    "gpuRenderer"
+    "gpuRenderer",
+    "fitPaneToDevice"
   ],
   "keys": [
     {
@@ -281,13 +282,6 @@
       "values": [3, 5, 10, 15, 20, 30, 45, 60],
       "default": 10,
       "description": "Overview: minutes a working agent stays quiet before it may be stuck"
-    },
-    {
-      "key": "driveTerminalSize",
-      "store": "settings",
-      "type": "boolean",
-      "default": false,
-      "description": "Herdr: size the pane to this device while it shows it"
     },
     {
       "key": "herdrLayoutView",

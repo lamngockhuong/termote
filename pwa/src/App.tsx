@@ -3325,7 +3325,7 @@ export default function App({
                           // taller than this device's screen is not cut by
                           // Claude Code and the Chat view can still read it.
                           driveSize:
-                            settings.driveTerminalSize &&
+                            settings.fitPaneToDevice &&
                             !!mux.caps.driveSize &&
                             !readOnly &&
                             isTerminalView,

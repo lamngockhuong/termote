@@ -165,8 +165,8 @@ vừa với từng ô chứ không theo một desktop.
 
 Nhãn trong ứng dụng: **Co giãn pane herdr theo thiết bị này**.
 
-Mỗi pane Herdr chỉ có một kích thước, dùng chung cho desktop và mọi thiết bị đang hiện nó. Mặc định PWA
-hiện pane theo kích thước của desktop: khi đó các nút cỡ chữ dùng để phóng to, thu nhỏ, và pane to hơn
+Mỗi pane Herdr chỉ có một kích thước, dùng chung cho desktop và mọi thiết bị đang hiện nó. Khi tắt công
+tắc này, PWA hiện pane theo kích thước của desktop: khi đó các nút cỡ chữ dùng để phóng to, thu nhỏ, và pane to hơn
 màn hình thì kéo được.
 
 Khi bật công tắc này, trong lúc trang đang hiện terminal, PWA đặt kích thước pane vừa với màn hình của
@@ -182,12 +182,14 @@ thước đó cho tới khi một trong các việc sau xảy ra:
 hình điện thoại vẫn hiện đủ và trả lời được ngay ở đó. Thiết bị bị giành mất kích thước sẽ hiện một thông
 báo và tiếp tục hiện pane theo kích thước desktop; lần tới trang hiện lại, thiết bị đó lấy lại kích thước.
 
-| Tùy chọn | Tác dụng                                       | Mặc định |
-| -------- | ---------------------------------------------- | -------- |
-| Tắt      | Pane giữ kích thước của desktop                | ✓        |
-| Bật      | Pane vừa với thiết bị này trong lúc được hiện  |          |
+| Tùy chọn | Tác dụng                                       | Mặc định                          |
+| -------- | ---------------------------------------------- | --------------------------------- |
+| Tắt      | Pane giữ kích thước của desktop                | ✓ trên màn hình cảm ứng (điện thoại) |
+| Bật      | Pane vừa với thiết bị này trong lúc được hiện  | ✓ khi dùng chuột hoặc trackpad    |
 
-Cài đặt này chỉ hiện với backend Herdr và herdr-core. Trên macOS, nếu server bị kill (`kill -9`) lúc một
+Trên điện thoại và máy tính bảng, công tắc mặc định tắt: nếu bật, mỗi lần điện thoại hiện pane, pane trên
+desktop sẽ co lại chỉ còn vài chục cột. Cài đặt này đặt riêng trên từng thiết bị, Xuất và nhập không mang
+nó theo. Cài đặt này chỉ hiện với backend Herdr và herdr-core. Trên macOS, nếu server bị kill (`kill -9`) lúc một
 thiết bị đang giữ kích thước pane, pane giữ nguyên kích thước đó cho tới khi service khởi động lại.
 
 ## Khôi phục màn hình khi mất terminal (Chỉ herdr-core)
@@ -644,7 +646,8 @@ Cài đặt → Xuất và nhập chuyển cài đặt của trình duyệt này
 **Sao chép**, rồi ở trình duyệt kia bấm **Nhập từ file…**, hoặc dán nội dung vào rồi bấm **Xem trước**.
 Một bảng liệt kê từng cài đặt như hiện tại và như sau khi đổi, và chưa có gì thay đổi cho tới khi bạn bấm
 **Áp dụng**. Thông báo và số đếm trên biểu tượng ứng dụng vẫn đặt riêng trên từng thiết bị, vì bật chúng
-cần cấp quyền; Vẽ terminal bằng GPU cũng vậy, vì nó tùy vào GPU của thiết bị.
+cần cấp quyền; Vẽ terminal bằng GPU cũng vậy, vì nó tùy vào GPU của thiết bị, và Co giãn pane herdr theo
+thiết bị này, vì nó tùy vào màn hình của thiết bị.
 
 ## Cài đặt do agent đề xuất
 

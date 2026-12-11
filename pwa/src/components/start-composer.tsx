@@ -277,9 +277,9 @@ export function StartComposer({
               <ImagePlus size={18} aria-hidden="true" />
             </IconButton>
           )}
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto flex min-w-0 items-center gap-2">
             {!isMobile && (
-              <span className="whitespace-nowrap text-[12px] text-fg-subtle">
+              <span className="min-w-0 truncate text-[12px] text-fg-subtle">
                 {t(
                   enterSends ? 'chat.composer.hintEnter' : 'chat.composer.hint',
                 )}

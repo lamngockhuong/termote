@@ -4879,16 +4879,16 @@ This setting only appears with Herdr 0.9.3 or later, not on Windows, or with her
 
 [Section titled “Fit Herdr Pane to This Device (Herdr Only)”](#fit-herdr-pane-to-this-device-herdr-only)
 
-A Herdr pane has one size, shared by the desktop and every device that shows it. By default the PWA shows the pane at the desktop’s size: the font buttons then zoom in and out, and a pane larger than the screen can be dragged.
+A Herdr pane has one size, shared by the desktop and every device that shows it. With this switch off, the PWA shows the pane at the desktop’s size: the font buttons then zoom in and out, and a pane larger than the screen can be dragged.
 
 With this switch on, the PWA sets the pane’s size to fit its own screen while the page shows the terminal, as it does with tmux: the font buttons change how many columns and rows the pane has. The pane on the desktop takes the same size until the page is hidden or closed, another view such as Chat opens, the connection is lost (after up to about 30 seconds), or another device with the switch on takes over. Under the Chat view the pane keeps the desktop’s size, so a Claude Code dialog taller than a phone’s screen is still shown whole and can be answered there. A device that lost the size shows a toast and keeps showing the pane at the desktop’s size; it takes the size back the next time the page is shown.
 
-| Option | Behavior                                | Default |
-| ------ | --------------------------------------- | ------- |
-| Off    | Pane keeps the desktop’s size           | ✓       |
-| On     | Pane fits this device while it is shown |         |
+| Option | Behavior                                | Default                       |
+| ------ | --------------------------------------- | ----------------------------- |
+| Off    | Pane keeps the desktop’s size           | ✓ on a touch screen (a phone) |
+| On     | Pane fits this device while it is shown | ✓ with a mouse or trackpad    |
 
-This setting only appears with the Herdr and herdr-core backends. On macOS, if the server is killed (`kill -9`) while a device drives the size, the pane keeps that size until the service starts again.
+The default is off on a phone or tablet, where fitting would shrink the pane on the desktop to a few dozen columns each time the phone shows it. The setting stays with this device: Export and Import do not carry it. This setting only appears with the Herdr and herdr-core backends. On macOS, if the server is killed (`kill -9`) while a device drives the size, the pane keeps that size until the service starts again.
 
 ## Restore Screen After a Lost Terminal (herdr-core Only)
 
@@ -5246,7 +5246,7 @@ A device that picked Tiếng Việt before the whole app was translated (on the 
 
 [Section titled “Export and Import”](#export-and-import)
 
-Settings → Export & import moves this browser’s settings to another browser: **Save to a file** or **Copy**, then in the other browser **Import a file…**, or paste the text and press **Review**. A table lists each setting as it is now and as it would be, and nothing changes until **Apply**. Notifications and the count on the app icon stay with each device, since turning them on asks for a permission, and so does Draw the terminal with the GPU, which depends on the device’s GPU.
+Settings → Export & import moves this browser’s settings to another browser: **Save to a file** or **Copy**, then in the other browser **Import a file…**, or paste the text and press **Review**. A table lists each setting as it is now and as it would be, and nothing changes until **Apply**. Notifications and the count on the app icon stay with each device, since turning them on asks for a permission, and so does Draw the terminal with the GPU, which depends on the device’s GPU, and Fit herdr pane to this device, which depends on its screen.
 
 ## Settings an Agent Proposes
 

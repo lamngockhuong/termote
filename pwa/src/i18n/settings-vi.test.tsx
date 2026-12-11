@@ -67,7 +67,7 @@ const SETTINGS: Settings = {
   uiStyle: 'neutral',
   markdownStyle: 'plain',
   chatWidth: 'wide',
-  driveTerminalSize: false,
+  fitPaneToDevice: false,
   sidebarFilter: 'all',
   sidebarLayout: 'detailed',
   sortBlockedFirst: false,

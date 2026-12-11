@@ -124,7 +124,7 @@ const DEFAULT_SETTINGS: Settings = {
   uiStyle: 'neutral',
   markdownStyle: 'plain',
   chatWidth: 'wide',
-  driveTerminalSize: false,
+  fitPaneToDevice: false,
   sidebarFilter: 'all',
   sidebarLayout: 'detailed',
   sortBlockedFirst: false,
@@ -424,12 +424,12 @@ describe('SettingsModal', () => {
     ).toBeNull()
   })
 
-  it('toggles driveTerminalSize', () => {
+  it('toggles fitPaneToDevice', () => {
     const { onUpdateSetting } = renderModal({ driveSizeSupported: true })
     fireEvent.click(
       screen.getByRole('switch', { name: 'Fit herdr pane to this device' }),
     )
-    expect(onUpdateSetting).toHaveBeenCalledWith('driveTerminalSize', true)
+    expect(onUpdateSetting).toHaveBeenCalledWith('fitPaneToDevice', true)
   })
 
   it('toggles herdrLayoutView where the panes can show side by side', () => {

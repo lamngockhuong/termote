@@ -265,8 +265,9 @@ export interface Settings {
   markdownStyle: MarkdownStyle
   // Chat: the column's max-width on a wide screen (chat-width.ts)
   chatWidth: ChatWidth
-  // herdr: size the pane to this device while it shows it (Caps.driveSize)
-  driveTerminalSize: boolean
+  // herdr: size the pane to this device while it shows it (Caps.driveSize);
+  // by default on with a mouse or trackpad only (fitPaneDefault)
+  fitPaneToDevice: boolean
   // herdr, desktop: a split tab's panes side by side, as the desktop has them
   herdrLayoutView: boolean
   sidebarFilter: SidebarFilter // which sessions the sidebar lists
@@ -330,7 +331,7 @@ export const DEFAULTS: Settings = {
   uiAccent: DEFAULT_UI_ACCENT,
   markdownStyle: DEFAULT_MARKDOWN_STYLE,
   chatWidth: DEFAULT_CHAT_WIDTH,
-  driveTerminalSize: false,
+  fitPaneToDevice: false,
   herdrLayoutView: true,
   sidebarFilter: DEFAULT_SIDEBAR_FILTER,
   sidebarLayout: DEFAULT_SIDEBAR_LAYOUT,
@@ -385,11 +386,18 @@ export const DEVICE_ONLY_KEYS = [
   'inAppAlerts',
   'appBadge',
   'gpuRenderer',
+  'fitPaneToDevice',
 ] as const satisfies readonly (keyof Settings)[]
 
 type BooleanKey = {
   [K in keyof Settings]: Settings[K] extends boolean ? K : never
 }[keyof Settings]
+
+// Fit the pane on a desktop (a mouse or trackpad) only: on a phone the pane on
+// the computer would shrink to a few dozen columns each time the phone looks
+export function fitPaneDefault(): boolean {
+  return window.matchMedia('(pointer: fine)').matches
+}
 
 // A saved switch, kept when it is a boolean; otherwise its default
 export function resolveBoolean(key: BooleanKey, value: unknown): boolean {
@@ -424,7 +432,7 @@ export const SETTING_RESOLVERS: {
   uiAccent: resolveUiAccent,
   markdownStyle: resolveMarkdownStyle,
   chatWidth: resolveChatWidth,
-  driveTerminalSize: (v) => resolveBoolean('driveTerminalSize', v),
+  fitPaneToDevice: (v) => (typeof v === 'boolean' ? v : fitPaneDefault()),
   herdrLayoutView: (v) => resolveBoolean('herdrLayoutView', v),
   sidebarFilter: resolveSidebarFilter,
   sidebarLayout: resolveSidebarLayout,
@@ -488,8 +496,13 @@ function subscribe(listener: () => void) {
 // Every setting through its resolver: an edited or future config may hold
 // anything
 function resolveSettings(raw: Record<string, unknown>): Settings {
+  // Saved under its old key, an off was written with every other setting
+  // whether chosen or not: only an on is kept, an off takes the device default
+  if (!Object.hasOwn(raw, 'fitPaneToDevice') && raw.driveTerminalSize === true)
+    raw = { ...raw, fitPaneToDevice: true }
   // A key this version does not know (a newer one wrote it) stays
   const out: Record<string, unknown> = { ...DEFAULTS, ...raw }
+  delete out.driveTerminalSize
   for (const [key, resolve] of Object.entries(SETTING_RESOLVERS))
     out[key] = (resolve as (v: unknown) => unknown)(
       Object.hasOwn(raw, key) ? raw[key] : undefined,
@@ -498,7 +511,9 @@ function resolveSettings(raw: Record<string, unknown>): Settings {
 }
 
 // Snapshot for useSyncExternalStore (stable reference when unchanged)
-let cachedJson = ''
+// null: not read yet, so even an empty storage goes through the resolvers
+// (a default that depends on the device)
+let cachedJson: string | null = null
 let cachedSettings = DEFAULTS
 
 function getSnapshot(): Settings {
@@ -514,9 +529,9 @@ function getSnapshot(): Settings {
       cachedSettings =
         parsed && typeof parsed === 'object' && !Array.isArray(parsed)
           ? resolveSettings(parsed as Record<string, unknown>)
-          : DEFAULTS
+          : resolveSettings({})
     } catch {
-      cachedSettings = DEFAULTS
+      cachedSettings = resolveSettings({})
     }
   }
   return cachedSettings
