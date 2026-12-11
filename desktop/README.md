@@ -18,7 +18,8 @@ On its first run against a server the app pairs itself as a full device: it runs
 code is typed. The device is named after the computer the app runs on (`internal/core/device_name.go`: its
 host name up to the first dot, cleaned to what `--name` accepts, plain `Desktop` when nothing usable is left
 or a Termote refuses the name), so `termote devices` and Settings > Devices tell one computer's app from
-another's. After a sign-out or a revoke it does not pair again on its own: its sign-in page offers "Pair
+another's. Its sign-out is in Settings > Sign out, not the header's menu: the app pairs itself again in one
+press, so signing out is for signing in as another user or pairing anew. After a sign-out or a revoke it does not pair again on its own: its sign-in page offers "Pair
 automatically", with the manual form (a code from `termote pair --role full --expires never`, which the app
 names the same way when it redeems it, or the password) behind a "Sign in another way" link; when pairing by
 itself fails, the page says why and shows that form at once. A Termote older than 2.38.0 has no `desktop-link`: the app names it as too old and offers to

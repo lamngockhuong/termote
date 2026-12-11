@@ -2054,6 +2054,30 @@ describe('SettingsModal for a view-only device or with devices', () => {
     expect(onLogout).toHaveBeenCalledTimes(1)
   })
 
+  it('offers Sign out in the desktop app only, with both ways to sign out', () => {
+    const onLogout = vi.fn()
+    const onLogoutClear = vi.fn()
+    const { unmount } = renderWith({ onLogout, onLogoutClear })
+    // A browser signs out from the header's menu
+    expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull()
+    unmount()
+    desktop.isDesktop.mockReturnValue(true)
+    try {
+      const { unmount: unmountNoAuth } = renderWith({ onLogout })
+      // No sign-in on the server: nothing to sign out of
+      expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull()
+      unmountNoAuth()
+      renderWith({ onLogout, onLogoutClear })
+      fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Log out' }))
+      expect(onLogout).toHaveBeenCalledTimes(1)
+      fireEvent.click(screen.getByRole('button', { name: 'Log out and clear' }))
+      expect(onLogoutClear).toHaveBeenCalledTimes(1)
+    } finally {
+      desktop.isDesktop.mockReturnValue(false)
+    }
+  })
+
   it('shows the Prompt templates group only when the server keeps them', () => {
     const { unmount } = renderWith({})
     expect(

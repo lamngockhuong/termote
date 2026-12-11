@@ -1015,6 +1015,16 @@ export default {
   'settings.logs.cleaned': 'Logs emptied.',
   'settings.logs.old':
     'This Termote is too old to empty its logs from the app. Update it first.',
+  'settings.group.signOut': 'Sign out',
+  'settings.keywords.signOut':
+    'log out, sign out, pair again, another user, clear this device',
+  'settings.signOut.logout': 'Log out',
+  'settings.signOut.logoutDesc':
+    'Signs this app out of the server. Its sign-in page then offers Pair automatically, or another user with a pairing code or the password.',
+  'settings.signOut.logoutClear': 'Log out and clear this device',
+  'settings.signOut.logoutClearDesc':
+    'For a shared computer: also removes the tabs, drafts and hidden workspaces this app keeps.',
+  'settings.signOut.logoutClearButton': 'Log out and clear',
   'settings.group.skills': 'Skills',
   'settings.skills.intro':
     'The orchestrator skill Termote carries lets Claude Code and Codex follow and drive the agents in your other panes. It goes only into a folder of its own; removing it removes nothing else.',
