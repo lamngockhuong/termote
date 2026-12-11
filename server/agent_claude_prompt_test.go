@@ -217,6 +217,8 @@ func TestReadClaudeScreenDialogs(t *testing.T) {
 	}{
 		{"2.1.286-permission-bash", "permission", "Bash command",
 			"1. Yes | 2. Yes, and always allow access to /tmp/lab | 3. No", "touch scratch-one.txt"},
+		{"2.1.345-permission-powershell", "permission", "PowerShell command",
+			"1. Yes | 2. Yes, and don’t ask again for: termote status * | 3. No", "touch scratch-one.txt"},
 		{"2.1.286-permission-write", "permission", "Create file", "1. Yes | 2. Yes, and switch to accept edits (auto-approve file edits and common file commands) for this | 3. No", "Do you want to create hello.txt?"},
 		{"collie-claude--permission-edit", "permission", "Create file", "1. Yes | 2. Yes, allow all edits during this session (shift+tab) | 3. No", "1 hello"},
 		// 52 columns: Claude Code draws "3. No" over the last row of the
@@ -1042,6 +1044,8 @@ func TestFreeTextOption(t *testing.T) {
 		// No free-text option: previews, a permission, the Submit tab.
 		{"2.1.286-ask-preview", "select", "1. Stacked | 2. Row", 0, freeField{}, 1},
 		{"2.1.286-permission-bash", "permission", "1. Yes | 2. Yes, and always allow access to /tmp/lab | 3. No", 0, freeField{}, 1},
+		// 2.1.345: a lowercase footer, "esc to cancel" last.
+		{"2.1.345-permission-powershell", "permission", "1. Yes | 2. Yes, and don’t ask again for: termote status * | 3. No", 0, freeField{}, 1},
 		{"2.1.286-ask-wizard-submit", "select", "1. Submit answers | 2. Cancel", 0, freeField{}, 1},
 		// 2.1.339: "Type something else", and a vim footer of another order.
 		{"2.1.339-ask-single", "select", "1. Red | 2. Blue", 3, freeField{3, "Type something else", true, false}, 1},

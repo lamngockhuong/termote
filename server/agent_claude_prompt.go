@@ -712,15 +712,16 @@ func claudeTrustDialog(region []screenLine) *AgentPrompt {
 // permission dialog's top edge. A header not listed only leaves the
 // view-only card without a title.
 var claudeDialogHeaders = map[string]bool{
-	"Bash command":   true,
-	"Run command":    true,
-	"Create file":    true,
-	"Overwrite file": true,
-	"Write file":     true,
-	"Edit file":      true,
-	"Edit notebook":  true,
-	"Fetch":          true,
-	"Tool use":       true,
+	"Bash command":       true,
+	"PowerShell command": true,
+	"Run command":        true,
+	"Create file":        true,
+	"Overwrite file":     true,
+	"Write file":         true,
+	"Edit file":          true,
+	"Edit notebook":      true,
+	"Fetch":              true,
+	"Tool use":           true,
 }
 
 // findCutDialog reads a permission dialog taller than the pane: Claude Code
@@ -758,8 +759,9 @@ func findCutDialog(lines []screenLine, footer int) agentScreen {
 var vimFooterRe = regexp.MustCompile(`^-- [A-Z]+ -- · (?:Enter to select|↑/↓ to navigate)\b`)
 
 // lowerHintRe is one hint of a footer Claude Code 2.1.341 draws in lower
-// case ("↑/↓ to navigate", "enter to select", "esc to cancel").
-var lowerHintRe = regexp.MustCompile(`^[^\sA-Z]+ to [a-z]+(?: [a-z]+)*$`)
+// case ("↑/↓ to navigate", "enter to select", "esc to cancel"); from 2.1.345 a
+// key may be a chord ("ctrl+x r to report unwanted prompt").
+var lowerHintRe = regexp.MustCompile(`^[^\sA-Z]+(?: [^\sA-Z])? to [a-z]+(?: [a-z]+)*$`)
 
 // isLowerFooter: a footer from Claude Code 2.1.341, in lower case: hints
 // alone, joined by " · ", the last "esc to cancel" ("↑/↓ to navigate · ←/→
