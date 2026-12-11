@@ -328,8 +328,8 @@ cũng bị ẩn theo.
   yên chỗ của nó.
 - Agent trong workspace ẩn vẫn gửi thông báo, nhưng cả thông báo của trang lẫn Web Push đều không
   ghi tên workspace, kể cả lúc nó đang hiện tạm. Thông báo của workspace đó còn trên màn hình sẽ bị
-  đóng ngay khi bạn ẩn. Web Push về một việc trong workspace đó chỉ báo có việc cần xem, không ghi
-  tiêu đề của việc.
+  đóng ngay khi bạn ẩn. Web Push hay thông báo của ứng dụng desktop về một việc trong workspace đó
+  chỉ báo có việc cần xem, không ghi tiêu đề của việc.
 
 Danh sách ẩn nằm trong trình duyệt, không nằm trên server: mỗi trình duyệt và mỗi thiết bị giữ danh
 sách riêng. Trên iOS, tab Safari và ứng dụng thêm vào màn hình chính cũng giữ hai danh sách khác nhau.
@@ -344,7 +344,6 @@ workspace. Ngoài ra còn mấy giới hạn sau:
   nào mở thì nó hiện lại. Space herdr-core không đặt tên sẽ lấy tên thư mục, nên có thể hiện lại nếu
   thư mục đổi lúc không có trang nào mở. Phiên Zellij đổi tên bên ngoài Termote cũng hiện lại, vì
   id của nó đổi theo tên.
-- Thông báo việc của ứng dụng desktop vẫn hiện tiêu đề của việc đó.
 - Câu hỏi của orchestrator không gắn với việc nào thì luôn hiện.
 - Với Zellij, thanh địa chỉ chứa id của phiên, tức là tên của nó mã hóa base64.
 - Web Push chỉ bỏ tên (hay tiêu đề của việc) sau khi trình duyệt chạy service worker mới: bấm **Tải lại** khi Termote báo phiên bản
