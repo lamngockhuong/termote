@@ -53,6 +53,14 @@
       "description": "Chat on a wide screen: the column's max-width, narrow (640px), default (768px), wide (960px) or full (the whole view)"
     },
     {
+      "key": "newTabView",
+      "store": "settings",
+      "type": "enum",
+      "values": ["terminal", "chat"],
+      "default": "terminal",
+      "description": "The view a tab opens on the first time this device shows it: the terminal (default) or Chat (a plain shell offers to start an agent there)"
+    },
+    {
       "key": "language",
       "store": "settings",
       "type": "enum",

@@ -67,6 +67,7 @@ const SETTINGS: Settings = {
   uiStyle: 'neutral',
   markdownStyle: 'plain',
   chatWidth: 'wide',
+  newTabView: 'terminal',
   fitPaneToDevice: false,
   sidebarFilter: 'all',
   sidebarLayout: 'detailed',
