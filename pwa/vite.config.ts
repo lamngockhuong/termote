@@ -87,6 +87,10 @@ function assetFileName({
     originalFileNames.some((f) => f.includes('@excalidraw/'))
   )
     return 'assets/drawing/[name]-[hash][extname]'
+  // The monospace fonts Settings offers (assets/fonts/bundled): fetched the
+  // first time one is picked, never installed upfront
+  if (originalFileNames.some((f) => f.includes('assets/fonts/bundled/')))
+    return 'assets/fonts/[name]-[hash][extname]'
   return 'assets/[name]-[hash][extname]'
 }
 
@@ -423,6 +427,8 @@ export default defineConfig(({ mode }) => {
           // document viewers with pdf.js's maps, fonts and decoders
           // (assets/doc/), and the Excalidraw editor with its fonts
           // (assets/drawing/).
+          // The monospace fonts Settings offers (assets/fonts/), until one is
+          // picked.
           // The Mermaid sandbox page (Pele inline) likewise.
           globIgnores: [
             '**/assets/mermaid-sandbox-*.html',
@@ -430,10 +436,20 @@ export default defineConfig(({ mode }) => {
             '**/assets/cm/**',
             '**/assets/doc/**',
             '**/assets/drawing/**',
+            '**/assets/fonts/**',
           ],
           // Notification click (and push) handlers: public/notify-sw.js
           importScripts: ['notify-sw.js'],
           runtimeCaching: [
+            {
+              urlPattern: ({ url }) => url.pathname.startsWith('/assets/fonts/'),
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'fonts',
+                // 17 files per build: the picked fonts' only are fetched
+                expiration: { maxEntries: 60, maxAgeSeconds: 30 * 24 * 3600 },
+              },
+            },
             {
               urlPattern: ({ url }) => url.pathname.startsWith('/assets/shiki/'),
               handler: 'CacheFirst',
@@ -528,8 +544,9 @@ export default defineConfig(({ mode }) => {
       // Testing Library are raised to match in test-setup.ts.
       testTimeout: 20_000,
       hookTimeout: 20_000,
-      // Vitest blanks CSS imports; theme-tokens.test.ts reads index.css as text.
-      css: { include: [/src\/index\.css/] },
+      // Vitest blanks CSS imports; theme-tokens.test.ts reads index.css as
+      // text, font-detect.test.ts the shipped fonts' faces.
+      css: { include: [/src\/index\.css/, /bundled-fonts\.css/] },
       exclude: ['e2e/**', 'node_modules/**'],
       coverage: {
         provider: 'v8',

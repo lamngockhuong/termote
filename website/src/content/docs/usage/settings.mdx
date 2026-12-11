@@ -74,6 +74,40 @@ offered when it opens (a program other than the shell or an agent runs there) op
 there when that program exits, and a pane split or picked in the tab you are on opens on the terminal too. The
 header switches either way at any time, and a tab you left on a view comes back on that view.
 
+## Chat Text Size
+
+Settings → Appearance → **Chat text size** sets the size of the conversation's text in the Chat view, from
+12 to 18 px (16, the default, is the size it always had). It changes only Chat: the terminal keeps its own
+size (its font size in the menu), and on every device, not only in the desktop app. It is off by default:
+at 16 px the Chat view is drawn exactly as before; pick another size to turn it on.
+
+## Sidebar Text Size
+
+Settings → Appearance → **Sidebar text size** draws the sidebar's text and rows at 80 to 110 percent (100,
+the default, is their usual size). Its width stays as you set it, its title bar keeps its size, and the
+menus opened from it open at the pointer as usual. It is off by default: at 100 the sidebar is drawn exactly
+as before; pick another size to turn it on.
+
+## Interface Size (Desktop App Only)
+
+Settings → Appearance → **Interface size** zooms the desktop app's window: **75%**, **80%**, **90%**,
+**100%** (the default), **110%** or **125%**. Everything in the window changes size, the terminal too, so a
+smaller size shows more text on the screen. The webview's zoom keys stay off (Ctrl+- and Ctrl+= reach the
+terminal), so this is how the app zooms. A browser keeps its own zoom (Ctrl+-, Ctrl+= and Ctrl+0), so the
+setting shows only in the app. It is off by default: at 100% the window keeps the webview's own size; pick
+another size to turn it on.
+
+## Interface Font
+
+Settings → Appearance → **Interface font** is a font installed on this device for menus, lists, Settings and
+the Chat view. Its list starts with the four monospace fonts built into Termote (JetBrains Mono, Fira Code,
+Space Mono, IBM Plex Mono, as under [Terminal Font](#terminal-font)), then shows the common interface fonts this device has (Segoe UI, Inter, Roboto…), each
+drawn in itself: Termote checks a list of known names on the device itself, as a page cannot list every
+font installed. **Other…** takes any name (several separated by commas). **Default** keeps the style's
+fonts. The terminal, code and the labels a style draws in monospace keep their
+monospace font: set the terminal's under [Terminal Font](#terminal-font). It is off by default: **Default**
+keeps the style's fonts as before; pick a font to turn it on.
+
 ## Text Input Send Behavior
 
 Controls what happens when you tap **Send** in the text input mode (non-Latin input).
@@ -443,7 +477,10 @@ one is open. A window opened with **Open in new window** is always named for its
 
 ## Terminal Font
 
-The font the terminal uses, typed by name (e.g. `JetBrainsMono Nerd Font`). It must be installed on the device the browser runs on; if it is not, the terminal falls back to the system monospace font. Several names can be given, separated by commas. The value is saved when the field loses focus or you press Enter.
+The font the terminal uses. Its list starts with four fonts built into Termote, on every device, a phone
+too: **JetBrains Mono**, **Fira Code**, **Space Mono** and **IBM Plex Mono** (SIL Open Font License; Latin,
+Latin Extended and Vietnamese, about 280 KB, downloaded only the first time you pick one, then kept for
+use offline; until then nothing changes, and a style's own monospace text keeps the device's fonts). Then it shows the monospace fonts this device has among the common ones (Cascadia Code, Consolas, JetBrains Mono, Fira Code, Nerd Fonts…), each drawn in itself; **Other…** takes any name (e.g. `JetBrainsMono Nerd Font`, several separated by commas), saved when the field loses focus or you press Enter. A font must be installed on the device the browser runs on; if it is not, the terminal falls back to the system monospace font.
 
 Nerd Font icons (prompt themes such as Starship or Powerlevel10k, file icons in `eza` or `lsd`) display without setting anything: Termote ships the Symbols Nerd Font and uses it for any icon the chosen font lacks, including on phones where no Nerd Font can be installed.
 

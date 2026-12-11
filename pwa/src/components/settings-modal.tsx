@@ -78,7 +78,15 @@ import { STUCK_MINUTES_OPTIONS } from '../utils/agent-stuck'
 import { badgeSupported } from '../utils/app-badge'
 import type { AppCommand } from '../utils/app-commands'
 import type { ServerInfo } from '../utils/app-update'
+import { CHAT_TEXT_SIZES, resolveChatTextSize } from '../utils/chat-text-size'
 import { isDesktop } from '../utils/desktop'
+import {
+  BUNDLED_MONO_FONTS,
+  fontLabel,
+  installedFonts,
+  MONO_FONTS,
+  UI_FONTS,
+} from '../utils/font-detect'
 import { NEW_TAB_VIEWS } from '../utils/new-tab-view'
 import {
   needsHomeScreenApp,
@@ -95,6 +103,7 @@ import {
 import { isApplePlatform } from '../utils/platform'
 import { serverErrorText } from '../utils/server-error'
 import { SIDEBAR_LAYOUTS, type SidebarLayout } from '../utils/sidebar-layout'
+import { resolveSidebarScale, SIDEBAR_SCALES } from '../utils/sidebar-scale'
 import {
   TAB_GROUPS_LAYOUTS,
   type TabGroupsLayout,
@@ -104,6 +113,7 @@ import {
   TOOLBAR_POSITIONS,
   type ToolbarPosition,
 } from '../utils/toolbar-position'
+import { resolveUiScale, UI_SCALES } from '../utils/ui-scale'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { ClaudeHookSection } from './claude-hook-section'
 import { DevicesSection } from './devices-section'
@@ -561,43 +571,116 @@ function PhoneBackButton({
   )
 }
 
-// Terminal font name; saved on blur or Enter, so the terminal is not
-// re-measured (and the pane resized) on every keystroke.
+// A font: picked from the fonts shipped with Termote (the terminal's only) or
+// the listed fonts installed on this device (font-detect.ts), each shown in
+// itself, or typed under Other…. A typed name
+// is saved on blur or Enter, so the terminal is not re-measured (and the pane
+// resized) on every keystroke.
+const OTHER_FONT = '\u0000other'
+
 function TerminalFontRow({
   value,
   onSave,
+  id = 'terminal-font',
+  title = 'settings.font',
+  keywords = 'settings.keywords.font',
+  descKey = 'settings.fontDesc',
+  // i18n-ignore: a font's name
+  placeholder = 'JetBrainsMono Nerd Font',
+  fonts = MONO_FONTS,
+  bundled = BUNDLED_MONO_FONTS,
+  generic = 'monospace',
 }: {
   value: string
   onSave: (value: string) => void
+  id?: string
+  title?: MessageKey
+  keywords?: MessageKey
+  descKey?: MessageKey
+  placeholder?: string
+  fonts?: readonly string[]
+  bundled?: readonly string[]
+  generic?: string
 }) {
   const { t } = useT()
+  const installed = useMemo(
+    () => installedFonts(fonts).filter((f) => !bundled.includes(f)),
+    [fonts, bundled],
+  )
+  const listed =
+    value === '' || bundled.includes(value) || installed.includes(value)
+  const option = (f: string) => (
+    <option key={f} value={f} style={{ fontFamily: `"${f}", ${generic}` }}>
+      {fontLabel(f)}
+    </option>
+  )
+  const [other, setOther] = useState(!listed)
+  useEffect(() => {
+    if (!listed) setOther(true)
+  }, [listed])
   const [draft, setDraft] = useState(value)
   useEffect(() => setDraft(value), [value])
+  const nameRef = useRef<HTMLInputElement>(null)
   const save = () => {
     const next = draft.trim()
     if (next !== value) onSave(next)
   }
+  const pick = (v: string) => {
+    if (v === OTHER_FONT) {
+      setOther(true)
+      requestAnimationFrame(() => nameRef.current?.focus())
+      return
+    }
+    setOther(false)
+    if (v !== value) onSave(v)
+  }
   return (
     <SettingsRow
-      title="settings.font"
-      keywords="settings.keywords.font"
-      desc={t('settings.fontDesc')}
-      htmlFor="terminal-font"
+      title={title}
+      keywords={keywords}
+      desc={t(descKey)}
+      htmlFor={id}
     >
-      <input
-        id="terminal-font"
-        type="text"
-        value={draft}
-        // i18n-ignore: a font's name
-        placeholder="JetBrainsMono Nerd Font"
-        spellCheck={false}
-        autoCapitalize="off"
-        autoCorrect="off"
-        onChange={(e) => setDraft(e.target.value)}
-        onBlur={save}
-        onKeyDown={(e) => e.key === 'Enter' && save()}
-        className={`w-36 px-2 ui-terminal:font-label ${CONTROL} ${FOCUS_RING}`}
-      />
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <select
+          id={id}
+          value={other ? OTHER_FONT : value}
+          onChange={(e) => pick(e.target.value)}
+          className={`w-44 px-2 ${CONTROL} ${FOCUS_RING}`}
+        >
+          <option value="">{t('settings.fontDefault')}</option>
+          {bundled.length > 0 && (
+            <optgroup label={t('settings.fontBundled')}>
+              {bundled.map(option)}
+            </optgroup>
+          )}
+          {installed.length > 0 &&
+            (bundled.length > 0 ? (
+              <optgroup label={t('settings.fontInstalled')}>
+                {installed.map(option)}
+              </optgroup>
+            ) : (
+              installed.map(option)
+            ))}
+          <option value={OTHER_FONT}>{t('settings.fontOther')}</option>
+        </select>
+        {other && (
+          <input
+            ref={nameRef}
+            type="text"
+            aria-label={t('settings.fontName')}
+            value={draft}
+            placeholder={placeholder}
+            spellCheck={false}
+            autoCapitalize="off"
+            autoCorrect="off"
+            onChange={(e) => setDraft(e.target.value)}
+            onBlur={save}
+            onKeyDown={(e) => e.key === 'Enter' && save()}
+            className={`w-44 px-2 ui-terminal:font-label ${CONTROL} ${FOCUS_RING}`}
+          />
+        )}
+      </div>
     </SettingsRow>
   )
 }
@@ -1541,6 +1624,79 @@ export function SettingsModal({
               className="self-start"
             />
           </SettingsRow>
+          <SettingsRow
+            title="settings.chatTextSize"
+            keywords="settings.keywords.chatTextSize"
+            desc={t('settings.chatTextSizeDesc')}
+            layout="stack"
+          >
+            <SegmentedControl
+              label={t('settings.chatTextSize')}
+              options={CHAT_TEXT_SIZES.map((s) => ({
+                value: String(s),
+                content: String(s),
+              }))}
+              value={String(settings.chatTextSize)}
+              onChange={(v) =>
+                onUpdateSetting('chatTextSize', resolveChatTextSize(Number(v)))
+              }
+              className="self-start"
+            />
+          </SettingsRow>
+          <SettingsRow
+            title="settings.sidebarScale"
+            keywords="settings.keywords.sidebarScale"
+            desc={t('settings.sidebarScaleDesc')}
+            layout="stack"
+          >
+            <SegmentedControl
+              label={t('settings.sidebarScale')}
+              options={SIDEBAR_SCALES.map((s) => ({
+                value: String(s),
+                content: `${s}%`,
+              }))}
+              value={String(settings.sidebarScale)}
+              onChange={(v) =>
+                onUpdateSetting('sidebarScale', resolveSidebarScale(Number(v)))
+              }
+              className="self-start"
+            />
+          </SettingsRow>
+          {isDesktop() && (
+            <SettingsRow
+              title="settings.uiScale"
+              keywords="settings.keywords.uiScale"
+              desc={t('settings.uiScaleDesc')}
+              layout="stack"
+            >
+              <SegmentedControl
+                label={t('settings.uiScale')}
+                options={UI_SCALES.map((s) => ({
+                  value: String(s),
+                  content: `${s}%`,
+                }))}
+                value={String(settings.uiScale)}
+                onChange={(v) =>
+                  onUpdateSetting('uiScale', resolveUiScale(Number(v)))
+                }
+                className="self-start"
+              />
+            </SettingsRow>
+          )}
+          <TerminalFontRow
+            id="ui-font"
+            title="settings.uiFont"
+            keywords="settings.keywords.uiFont"
+            descKey="settings.uiFontDesc"
+            // i18n-ignore: a font's name
+            placeholder="Segoe UI"
+            fonts={UI_FONTS}
+            // The monospace fonts shipped with Termote suit the interface too
+            bundled={BUNDLED_MONO_FONTS}
+            generic="sans-serif"
+            value={settings.uiFont}
+            onSave={(v) => onUpdateSetting('uiFont', v)}
+          />
         </>
       ),
     },

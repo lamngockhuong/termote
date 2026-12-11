@@ -35,6 +35,7 @@ import { useMediaQuery } from '../hooks/use-media-query'
 import { RequestError } from '../hooks/use-mux-api'
 import { ENTER_FROM, useNewKeys } from '../hooks/use-new-keys'
 import { LEAVE_TO, usePresenceList } from '../hooks/use-presence-list'
+import { useSettings } from '../hooks/use-settings'
 import { useSidebarWidth } from '../hooks/use-sidebar-width'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
@@ -56,6 +57,7 @@ import {
 } from '../utils/session-filter'
 import { matchesQuery } from '../utils/session-search'
 import type { SidebarLayout } from '../utils/sidebar-layout'
+import { DEFAULT_SIDEBAR_SCALE } from '../utils/sidebar-scale'
 import { SIDEBAR_MIN } from '../utils/sidebar-width'
 import { tabName } from '../utils/tab-auto-name'
 import { searchTerms } from '../utils/text-fold'
@@ -405,6 +407,21 @@ export function SessionSidebar({
       : sessions.filter((s) => !s.groupId || !hiddenSet.has(s.groupId))
   // A phone's sheet always lists each workspace with its tabs
   const compact = layout === 'compact' && !isMobile
+  const { sidebarScale } = useSettings().settings
+  // The default size leaves the sidebar's own elements as they are; another
+  // wraps them in one zoomed element
+  const zoomSidebarBody = (body: ReactNode) =>
+    sidebarScale === DEFAULT_SIDEBAR_SCALE ? (
+      body
+    ) : (
+      <div
+        data-sidebar-body=""
+        className="flex min-h-0 flex-1 flex-col"
+        style={{ zoom: sidebarScale / 100 }}
+      >
+        {body}
+      </div>
+    )
   // A filter applies only with the bar that can clear it; the compact
   // layout has none, the saved filter kept for the detailed one.
   const activeFilter =
@@ -1871,45 +1888,52 @@ export function SessionSidebar({
             </IconButton>
           </span>
         </div>
-        <div className="shrink-0 px-3 pb-2">
-          {/* Compact: a tab is added from the header's bar; the form shows
-              only when the rail's + asked for it */}
-          {showAddForm
-            ? addForm
-            : canAdd &&
-              !compact && (
-                <Button
-                  variant="primary"
-                  onClick={() => setShowAddForm(true)}
-                  title={t('shell.sidebar.addNew')}
-                  className="w-full ui-native:rounded-full"
-                >
-                  <Plus size={16} aria-hidden="true" />
-                  {t('shell.sidebar.new')}
-                </Button>
-              )}
-          {newGroupButton && <div className="mt-2">{newGroupButton}</div>}
-          {searchField && <div className="mt-2">{searchField}</div>}
-          {filterBar && <div className="mt-2">{filterBar}</div>}
-        </div>
-        {machines}
-        <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2 scrollbar-hover">
-          {sessionList}
-          {hiddenLine}
-          {groupContextMenu}
-        </div>
-        {compact && onOpenAgent && (
-          <SidebarAgents
-            sessions={listedSessions}
-            groups={listedGroups}
-            activePaneId={activePaneId}
-            clockOffset={clockOffset}
-            onOpen={onOpenAgent}
-            onOpenOrchestrator={onOpenOrchestrator}
-            hiddenGroupIds={hiddenSet}
-          />
+        {/* Everything under the title bar, at the sidebar text size: its
+            sizes are pixels, so it is zoomed (the title bar keeps the window
+            buttons' height) */}
+        {zoomSidebarBody(
+          <>
+            <div className="shrink-0 px-3 pb-2">
+              {/* Compact: a tab is added from the header's bar; the form shows
+                only when the rail's + asked for it */}
+              {showAddForm
+                ? addForm
+                : canAdd &&
+                  !compact && (
+                    <Button
+                      variant="primary"
+                      onClick={() => setShowAddForm(true)}
+                      title={t('shell.sidebar.addNew')}
+                      className="w-full ui-native:rounded-full"
+                    >
+                      <Plus size={16} aria-hidden="true" />
+                      {t('shell.sidebar.new')}
+                    </Button>
+                  )}
+              {newGroupButton && <div className="mt-2">{newGroupButton}</div>}
+              {searchField && <div className="mt-2">{searchField}</div>}
+              {filterBar && <div className="mt-2">{filterBar}</div>}
+            </div>
+            {machines}
+            <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2 scrollbar-hover">
+              {sessionList}
+              {hiddenLine}
+              {groupContextMenu}
+            </div>
+            {compact && onOpenAgent && (
+              <SidebarAgents
+                sessions={listedSessions}
+                groups={listedGroups}
+                activePaneId={activePaneId}
+                clockOffset={clockOffset}
+                onOpen={onOpenAgent}
+                onOpenOrchestrator={onOpenOrchestrator}
+                hiddenGroupIds={hiddenSet}
+              />
+            )}
+            <SidebarFooter>{footer}</SidebarFooter>
+          </>,
         )}
-        <SidebarFooter>{footer}</SidebarFooter>
       </div>
     </aside>
   )

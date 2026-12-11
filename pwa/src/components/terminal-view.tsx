@@ -30,13 +30,14 @@ import {
   blockContextMenu,
   copyTerminalSelection,
   isCopyShortcut,
+  remeasureTerminalFont,
   setTerminalFontFamily,
   setTerminalFontSize,
   setTerminalTheme,
   terminalRowHeight,
   unblockContextMenu,
 } from '../utils/terminal-bridge'
-import { terminalFontFamily } from '../utils/terminal-font'
+import { quoteFamilies, terminalFontFamily } from '../utils/terminal-font'
 import { registerTerminalProbe, visibleLines } from '../utils/terminal-probe'
 import { loadWebgl, type WebglHandle } from '../utils/terminal-webgl'
 import { imageFromClipboard } from '../utils/upload-image'
@@ -951,10 +952,32 @@ export const TerminalView = forwardRef<TerminalHandle, Props>(
     // Another font changes the cell size, so the grid is fitted again. The
     // WebGL renderer keeps the glyphs it drew in an atlas: drawn again in
     // the new font.
+    // A font shipped with Termote (bundled-fonts.css) arrives after the cells
+    // were measured in a fallback: measured again once its file is here.
     useEffect(() => {
-      setTerminalFontFamily(handleRef.current, terminalFontFamily(fontFamily))
-      termRef.current?.clearTextureAtlas()
-      layout()
+      let live = true
+      const apply = (again = false) => {
+        if (!live) return
+        if (again) remeasureTerminalFont(handleRef.current)
+        else
+          setTerminalFontFamily(
+            handleRef.current,
+            terminalFontFamily(fontFamily),
+          )
+        termRef.current?.clearTextureAtlas()
+        layout()
+      }
+      apply()
+      const first = quoteFamilies(fontFamily)[0]
+      const fonts = (document as { fonts?: FontFaceSet }).fonts
+      if (first && fonts?.load)
+        fonts
+          .load(`16px ${first}`)
+          .then((faces) => faces.length > 0 && apply(true))
+          .catch(() => {})
+      return () => {
+        live = false
+      }
     }, [fontFamily, layout])
 
     // A font that finished loading after glyphs were drawn in a fallback:

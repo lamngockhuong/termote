@@ -34,6 +34,7 @@ import type {
 } from '../hooks/use-mux-api'
 import { useNewKeys } from '../hooks/use-new-keys'
 import { useResumeSession } from '../hooks/use-resume-session'
+import { useSettings } from '../hooks/use-settings'
 import { startUnderWay } from '../hooks/use-start-agent'
 import { useT } from '../i18n/i18n-context'
 import { toAgentStatus } from '../types/session'
@@ -45,6 +46,7 @@ import {
 } from '../utils/chat-outgoing'
 import { selectionText } from '../utils/chat-quote'
 import { setChatSelection } from '../utils/chat-selection'
+import { DEFAULT_CHAT_TEXT_SIZE } from '../utils/chat-text-size'
 import type { LineMark } from '../utils/file-position'
 import { tabName } from '../utils/tab-auto-name'
 import { visibleUnsafe } from '../utils/unsafe-chars'
@@ -275,6 +277,7 @@ function AgentChat({
   const sessionShown = hadSession.pane === session.paneId && hadSession.had
   const commands = useChatCommands(session.paneId, session.agentName)
   const { t: translate } = useT()
+  const { chatTextSize } = useSettings().settings
   // A message that came in after the conversation showed fades in: not its
   // history, nor older messages loaded above it (before the first one known)
   const isNew = useNewKeys(
@@ -736,6 +739,12 @@ function AgentChat({
           // wide screen gives it some on the left
           className={`min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-3 py-3 ${column ? '[scrollbar-gutter:stable_both-edges]' : turns.length >= RAIL_MIN_TURNS ? 'md:pl-7' : ''}`}
           data-native-menu
+          // The Chat text size: the default leaves the inherited size alone
+          style={
+            chatTextSize === DEFAULT_CHAT_TEXT_SIZE
+              ? undefined
+              : { fontSize: `${chatTextSize}px` }
+          }
         >
           <ChatFileLinkContext.Provider value={openFile}>
             <ChatImageViewer paneId={paneId} notify={notify}>

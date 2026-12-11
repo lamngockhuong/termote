@@ -1366,6 +1366,30 @@ describe('ChatView agent state', () => {
     expect(screen.queryByRole('button', { name: /Yes/ })).toBeNull()
   })
 
+  it('leaves the conversation at its inherited size by default', () => {
+    set({ entries: entries(1), status: 'idle' })
+    render(<ChatView {...props} />)
+    expect(
+      screen.getByRole('region', { name: 'Conversation' }).style.fontSize,
+    ).toBe('')
+  })
+
+  it('draws the conversation at the chat text size', () => {
+    localStorage.setItem(
+      'termote-settings',
+      JSON.stringify({ chatTextSize: 13 }),
+    )
+    try {
+      set({ entries: entries(1), status: 'idle' })
+      render(<ChatView {...props} />)
+      expect(screen.getByRole('region', { name: 'Conversation' })).toHaveStyle({
+        fontSize: '13px',
+      })
+    } finally {
+      localStorage.removeItem('termote-settings')
+    }
+  })
+
   it('shows the working line under the conversation while the agent works', () => {
     promptStore.activity = {
       label: 'Incubating',

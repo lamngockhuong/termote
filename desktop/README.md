@@ -198,6 +198,7 @@ with `logs clean --json` after a dialog (`internal/core/logs.go`); Skills runs `
 | `internal/core/transport.go`      | The `desktop-link` process and its yamux session                                                         |
 | `internal/core/proxy.go`          | The asset middleware: token, Origin checks, forwarding, offline page                                     |
 | `internal/core/windows.go`        | `/desktop/window`, `/desktop/window/main`, `/desktop/title`: the link grammar, the title filter          |
+| `internal/core/zoom.go`           | `/desktop/zoom`: the page's interface size as its window's zoom                                          |
 | `internal/core/runtime_filter.go` | The Wails runtime calls the page may make (clipboard, browser), split calls joined first                 |
 | `internal/core/pairing.go`        | Sign-in through the server's `/pair` and `/login`, the app's own cookie store                            |
 | `internal/core/streams.go`        | The terminal over Wails Streams, relayed to the server's WebSocket                                       |
