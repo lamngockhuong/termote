@@ -852,12 +852,15 @@ func (d *desktop) refreshWeb(ctx context.Context) {
 }
 
 // updateMenu shows the menu's changes, in the menu bar or on the tray icon.
-// Menu.Update rebuilds the native menu on the goroutine that calls it (on
-// Linux, GMenu changes that GTK applies to the menu bar at once), and refresh
-// calls this from a goroutine of its own: GTK touched from another thread
-// than the main loop's corrupts its state and crashes the app, so the update
-// runs on the main thread. A tray icon's menu is set again: on Linux,
-// Menu.Update rebuilds only the GTK menu, never the tray's D-Bus one.
+// refresh calls this from a goroutine of its own, and GTK touched from another
+// thread than the main loop's corrupts its state and crashes the app, so the
+// update runs on the main thread. Wails 3.1 rebuilds the native menu on the
+// goroutine that calls Menu.Update (on Linux, GMenu changes that GTK applies
+// to the menu bar at once); from Wails 3.2 Menu.Update moves to the main
+// thread itself (wailsapp/wails#6651), and its InvokeSync then runs inline
+// here. The wrap stays for tray.SetMenu, which that change does not cover. A
+// tray icon's menu is set again: on Linux, Menu.Update rebuilds only the GTK
+// menu, never the tray's D-Bus one.
 func (d *desktop) updateMenu() {
 	onMainThread(func() {
 		switch {
