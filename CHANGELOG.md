@@ -1,5 +1,19 @@
 # Changelog
 
+## [2.49.0](https://github.com/lamngockhuong/termote/compare/v2.48.0...v2.49.0) (2026-12-11)
+
+
+### Features
+
+* **pwa:** a setting to open new tabs on Chat ([#1330](https://github.com/lamngockhuong/termote/issues/1330)) ([2046978](https://github.com/lamngockhuong/termote/commit/20469786f3c0a74df7e913aece9a01716db6c1cd))
+
+
+### Bug Fixes
+
+* **pwa:** Ctrl+Enter sends in a narrow Chat window with a mouse ([#1334](https://github.com/lamngockhuong/termote/issues/1334)) ([c290a58](https://github.com/lamngockhuong/termote/commit/c290a58478ffd90c01aa069bdf58138f40534012))
+* **pwa:** keep a new tab on the terminal where Chat is not offered or the pane is split ([#1340](https://github.com/lamngockhuong/termote/issues/1340)) ([3c31088](https://github.com/lamngockhuong/termote/commit/3c310888b4d4df94c9a59b7de210264c3a3c8d62))
+* **pwa:** show the Ctrl+Enter hint in a narrow Chat window with a mouse ([#1341](https://github.com/lamngockhuong/termote/issues/1341)) ([a964216](https://github.com/lamngockhuong/termote/commit/a96421616029a212572e4887323d416675c0d034))
+
 ## [2.48.0](https://github.com/lamngockhuong/termote/compare/v2.47.0...v2.48.0) (2026-12-11)
 
 
