@@ -12,9 +12,14 @@ import (
 // row by row, so with tens of panes each poll decoded tens of megabytes
 // that had not changed since the last one. A transcript only grows (a new
 // file under the name has another identity), so the tail page of one file
-// identity up to one size stays what it was: tails keeps the last page read
-// of each transcript, and a read up to the same end takes it instead of
-// parsing again. A transcript that grew is read again from its end.
+// identity up to one size stays what it was: tails keeps the last tail page
+// read of each transcript, and a read up to the same end takes it instead of
+// parsing again. A transcript that grew is read again from its end. Only
+// tails go through it: an older page the Chat view pages back to would take
+// the place of the tail the overview reads next. Where the system gives a
+// file no identity (Windows), the key is the session and the end alone; a
+// transcript only grows, so another file of one session at one size is not
+// expected.
 
 // tailMemoMax bounds the transcripts remembered; past it the memo starts
 // over, as claudeModels does.

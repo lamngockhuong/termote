@@ -797,7 +797,9 @@ func readJournal(adapter journalAdapter, f journalReader, size int64, id, sessio
 			res.Cursor = encodeCursor(agentCursor{session, page.end, id})
 			break
 		}
-		page, err = readTailMemo(adapter, f, c.Offset, session, id)
+		// An older page is read once, as the Chat view pages back: it is not
+		// remembered, so it never takes the place of the tail the overview reads.
+		page, err = readTail(adapter, f, c.Offset)
 	default:
 		c, ok := decodeCursor(cursor)
 		if cursor != "" && ok && sameFile(c) && size-c.Offset <= agentForwardMax && atLineStart(f, c.Offset) {

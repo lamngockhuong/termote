@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -69,5 +70,36 @@ func TestReadTailMemoReusesAnUnchangedTail(t *testing.T) {
 	other := &countingReader{r: strings.NewReader(journal)}
 	if _, err := readTailMemo(claudeJournal{}, other, size, "s1", file+"-new"); err != nil || other.n.Load() == 0 {
 		t.Fatalf("another identity was not read: %d bytes, %v", other.n.Load(), err)
+	}
+}
+
+type nopCloseReader struct{ *countingReader }
+
+func (nopCloseReader) Close() error { return nil }
+
+func TestReadJournalOlderPageKeepsTheRememberedTail(t *testing.T) {
+	var b strings.Builder
+	for i := range agentMaxEntries + 50 {
+		b.WriteString(claudeTextRow("u"+strconv.Itoa(i), "user", "hello"))
+	}
+	journal := b.String()
+	c := &countingReader{r: strings.NewReader(journal)}
+	f, size, file := nopCloseReader{c}, int64(len(journal)), t.Name()
+
+	tail, err := readJournal(claudeJournal{}, f, size, file, "s1", transcriptResponse{}, "", "")
+	if err != nil || tail.Before == "" {
+		t.Fatalf("tail: %v, before %q", err, tail.Before)
+	}
+	older, err := readJournal(claudeJournal{}, f, size, file, "s1", transcriptResponse{}, "", tail.Before)
+	if err != nil || len(older.Entries) != 50 {
+		t.Fatalf("older page: %d entries, %v", len(older.Entries), err)
+	}
+	read := c.n.Load()
+	again, err := readJournal(claudeJournal{}, f, size, file, "s1", transcriptResponse{}, "", "")
+	if err != nil || len(again.Entries) != agentMaxEntries {
+		t.Fatalf("tail again: %d entries, %v", len(again.Entries), err)
+	}
+	if c.n.Load() != read {
+		t.Fatalf("reading an older page made the tail be read again: %d bytes", c.n.Load()-read)
 	}
 }
