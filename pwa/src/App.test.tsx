@@ -1036,6 +1036,7 @@ vi.mock('./components/settings-menu', () => ({
     onCopyLink,
     onOpenWindow,
     onLogout,
+    onLogoutClear,
     updateVersion,
     onOpenUpdates,
     onOpenPalette,
@@ -1049,6 +1050,7 @@ vi.mock('./components/settings-menu', () => ({
     onCopyLink?: () => void
     onOpenWindow?: (e: { shiftKey: boolean }) => void
     onLogout?: () => void
+    onLogoutClear?: () => void
     updateVersion?: string | null
     onOpenUpdates?: () => void
     onOpenPalette?: () => void
@@ -1095,6 +1097,7 @@ vi.mock('./components/settings-menu', () => ({
         </button>
       )}
       {onLogout && <button onClick={onLogout}>LogOut</button>}
+      {onLogoutClear && <button onClick={onLogoutClear}>LogOutClear</button>}
     </div>
   ),
 }))
@@ -1911,8 +1914,22 @@ describe('App', () => {
       fireEvent.click(await screen.findByRole('button', { name: 'LogOut' }))
       await waitFor(() => expect(assign).toHaveBeenCalledWith('/login'))
       expect(mockLogout).toHaveBeenCalledTimes(1)
-      // What the PWA kept on the device goes with the session
+      // What the PWA kept on the device stays for the next sign-in
+      expect(localStorage.getItem('termote-file-drafts:i1:@1:a')).toBe('{}')
+    })
+
+    it('and clearing this device removes what the PWA kept there', async () => {
+      withAuth()
+      mockLogout.mockResolvedValueOnce(true)
+      localStorage.setItem('termote-file-drafts:i1:@1:a', '{}')
+      render(<App />)
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'LogOutClear' }),
+      )
+      await waitFor(() => expect(assign).toHaveBeenCalledWith('/login'))
+      expect(mockLogout).toHaveBeenCalledTimes(1)
       expect(localStorage.getItem('termote-file-drafts:i1:@1:a')).toBeNull()
+      expect(localStorage.getItem('termote-sessions')).toBeNull()
     })
 
     it.each([
