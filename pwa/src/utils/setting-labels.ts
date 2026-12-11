@@ -42,7 +42,6 @@ export const SETTING_LABEL: Record<string, MessageKey> = {
   filesTree: 'settings.key.filesTree',
   filesTreeWidth: 'settings.key.filesTreeWidth',
   stuckMinutes: 'settings.stuck',
-  fitPaneToDevice: 'settings.fitPane',
   herdrLayoutView: 'settings.layoutView',
   markdownPreview: 'settings.key.markdownPreview',
   markdownOutline: 'settings.key.markdownOutline',
