@@ -110,6 +110,7 @@ export default {
   'chat.run.edit_other': '{count} edits',
   'chat.run.read_one': '{count} read',
   'chat.run.read_other': '{count} reads',
+  'chat.step': 'Step {n}',
   'chat.run.search_one': '{count} search',
   'chat.run.search_other': '{count} searches',
   'chat.run.other_one': '{count} other step',

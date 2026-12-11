@@ -1,0 +1,197 @@
+/*
+ * The Chat view's cards and bubbles layouts (the setting chatLayout,
+ * utils/chat-layout.ts); bubbles is cards with each step a titled message
+ * (the end of this file). Cards: each reply of the agent on a card, its tool runs as quiet rows between the cards, the reader's own
+ * messages as tinted bubbles. It only restyles what chat-message.tsx and
+ * chat-tool-run.tsx draw, read through their data attributes, so the classic
+ * timeline stays exactly as it was. Unlayered: it wins over the utilities.
+ */
+
+/* The list of messages (> div, the column of chat-view.tsx) has one child
+   per entry or run. Its width is Settings → Appearance → Chat width's
+   (chat-width.ts) in every layout, Full for the whole view: no padding is
+   added here, so its edges stay in line with the composer's. */
+
+/* A reply of the agent: a card, without the timeline's dots and line */
+[data-chat-layout]:not([data-chat-layout="classic"]) > div > [data-role="assistant"]:not([data-run], [data-run-entry]) {
+  gap: 0.75rem;
+  padding: 0.875rem 1.125rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+  line-height: 1.65;
+}
+[data-chat-layout]:not([data-chat-layout="classic"]) > div > [data-role="assistant"]:not([data-run], [data-run-entry]) > .relative {
+  padding-left: 0;
+}
+[data-chat-layout]:not([data-chat-layout="classic"]) > div > [data-role="assistant"]:not([data-run], [data-run-entry]) > .relative > span[aria-hidden="true"] {
+  display: none;
+}
+
+/* Its copy button and time: at the card's top right, as the timeline shows
+   them for a reply the agent goes on from (under the text they took a row
+   of their own, empty until hovered). Never part of a selection: a drag
+   that ends over them must not quote the time */
+@media (pointer: fine) {
+  [data-chat-layout]:not([data-chat-layout="classic"]) > div > [data-role="assistant"]:not([data-run], [data-run-entry]) > .-mt-2,
+  [data-chat-layout]:not([data-chat-layout="classic"]) > div > [data-role="assistant"]:not([data-run], [data-run-entry]) > .absolute {
+    position: absolute;
+    top: 0.375rem;
+    right: 0.5rem;
+    z-index: 10;
+    margin: 0;
+    padding: 0 0 0 0.5rem;
+    border-radius: var(--radius-control);
+    background: var(--color-surface);
+    user-select: none;
+  }
+}
+/* A touch screen shows them at the end of a turn, under the text */
+[data-chat-layout]:not([data-chat-layout="classic"]) > div > [data-role="assistant"]:not([data-run], [data-run-entry]) > .-mt-2 {
+  padding-left: 0;
+  user-select: none;
+}
+
+/* Cards: the agent's name over the first thing it shows after the reader's
+   message (bubbles titles every step instead) */
+[data-chat-layout="cards"] > div > [data-role="user"].justify-end + [data-role="assistant"]::before,
+[data-chat-layout="cards"] > div > [data-role="assistant"]:first-child::before {
+  content: "✦ " var(--chat-agent, "Agent");
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-accent-text);
+}
+[data-chat-layout="cards"] > div > [data-role="user"].justify-end + [data-role="assistant"][data-run]::before {
+  margin-bottom: 0.25rem;
+}
+
+/* A run of tool calls: a quiet row between the cards, its dot telling how it
+   ended, without the line on to the next entry */
+[data-chat-layout]:not([data-chat-layout="classic"]) > div > [data-run] {
+  position: relative;
+}
+/* Its time, shown on hover, at the right of its row instead of a row above */
+[data-chat-layout]:not([data-chat-layout="classic"]) > div > [data-run] > time {
+  position: absolute;
+  right: 0;
+  bottom: 0.375rem;
+}
+[data-chat-layout]:not([data-chat-layout="classic"]) > div > [data-run] > .relative > span.w-px {
+  display: none;
+}
+
+/* The reader's message: a bubble tinted with the accent, on the right. Tool
+   results are entries of role user too, drawn as the agent's steps: only the
+   reader's own (justify-end) are bubbles */
+[data-chat-layout]:not([data-chat-layout="classic"]) > div > [data-role="user"].justify-end {
+  padding-top: 0.5rem;
+}
+[data-chat-layout]:not([data-chat-layout="classic"]) > div > [data-role="user"].justify-end > .rounded-control {
+  max-width: min(85%, 40rem);
+  padding: 0.625rem 0.875rem;
+  border-color: color-mix(in oklab, var(--color-accent) 45%, var(--color-border));
+  border-radius: 14px 14px 4px 14px;
+  background: color-mix(in oklab, var(--color-accent) 24%, var(--color-surface));
+  line-height: 1.6;
+}
+
+/* Inline code and file names: chips that read apart from the text, with the
+   Plain Markdown style only (another style draws its own, index.css) */
+:root:is(:not([data-markdown-style]), [data-markdown-style="plain"]) [data-chat-layout]:not([data-chat-layout="classic"]) :not(pre) > code {
+  padding: 0.0625rem 0.375rem;
+  border: 1px solid var(--color-border);
+  border-radius: 5px;
+  background: color-mix(in oklab, var(--color-fg) 6%, transparent);
+  color: var(--color-fg);
+}
+
+/* Tables and code blocks inside a card sit on the page's background */
+[data-chat-layout]:not([data-chat-layout="classic"]) > div > [data-role="assistant"]:not([data-run], [data-run-entry]) table {
+  background: var(--color-bg);
+}
+
+/* A phone: the card keeps the whole width, with less room around its text */
+@media (max-width: 640px) {
+  [data-chat-layout]:not([data-chat-layout="classic"]) > div > [data-role="assistant"]:not([data-run], [data-run-entry]) {
+    padding: 0.75rem 0.875rem;
+  }
+}
+
+/*
+ * Bubbles: each step of the agent a message of its own, a rounded box as wide
+ * as what it holds, titled with the agent, the step's number in the turn and
+ * what it did before it ("Step 3 · 2 reads, 1 command", data-step from
+ * chat-transcript-list.tsx). Its tables and code stay panels inside it; the
+ * runs stay rows between the boxes.
+ */
+[data-chat-layout="bubbles"] > div > [data-role="assistant"]:not([data-run], [data-run-entry]) {
+  width: fit-content;
+  min-width: min(100%, 18rem);
+  max-width: 100%;
+  gap: 0.5rem;
+  padding: 0.625rem 1rem 0.75rem;
+  border-color: var(--color-border-strong);
+  border-radius: 18px 18px 18px 4px;
+}
+/* The title, on every step (the agent's name over the first only in cards) */
+[data-chat-layout="bubbles"] > div > [data-role="assistant"][data-step]::before {
+  content: "✦ " var(--chat-agent, "Agent") " · " attr(data-step);
+  padding-right: 4.5rem;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-accent-text);
+}
+@media (max-width: 640px) {
+  [data-chat-layout="bubbles"] > div > [data-role="assistant"]:not([data-run], [data-run-entry]) {
+    min-width: 0;
+    padding: 0.5rem 0.875rem 0.625rem;
+  }
+}
+
+/* A reply cut where its subject changes (chat-sections.ts): each part a box
+   of its own, the step's title over the first; the step's own box goes */
+[data-chat-layout="bubbles"] > div > [data-role="assistant"]:not([data-run], [data-run-entry]):has([data-chat-parts]) {
+  width: auto;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+[data-chat-layout="bubbles"] > div > [data-role="assistant"][data-step]:has([data-chat-parts])::before {
+  padding-left: 0.25rem;
+}
+[data-chat-layout="bubbles"] [data-chat-part] {
+  width: fit-content;
+  min-width: min(100%, 18rem);
+  max-width: 100%;
+  padding: 0.625rem 1rem 0.75rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 18px;
+  background: var(--color-surface);
+  line-height: 1.65;
+}
+[data-chat-layout="bubbles"] [data-chat-part]:last-child {
+  border-bottom-left-radius: 4px;
+}
+@media (max-width: 640px) {
+  [data-chat-layout="bubbles"] [data-chat-part] {
+    min-width: 0;
+    padding: 0.5rem 0.875rem 0.625rem;
+  }
+}
+@media (pointer: fine) {
+  [data-chat-layout="bubbles"] > div > [data-role="assistant"]:not([data-run], [data-run-entry]):has([data-chat-parts]) > :is(.-mt-2, .absolute) {
+    background: var(--color-bg);
+  }
+}
+/* The reader's message reworded before the answer: a quiet box of its own */
+[data-chat-layout="bubbles"] [data-chat-part="corrected"] {
+  border-style: dashed;
+  background: none;
+  color: var(--color-fg-muted);
+  font-size: 0.92em;
+}

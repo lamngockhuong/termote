@@ -1458,3 +1458,44 @@ describe('ChatMessage code blocks', () => {
     )
   })
 })
+
+describe('a reply in the bubbles layout', () => {
+  afterEach(() => localStorage.removeItem('termote-settings'))
+  const entry: TranscriptEntry = {
+    id: 'r',
+    role: 'assistant',
+    parts: [
+      {
+        kind: 'text',
+        text: 'Corrected message: "Do we need it?"\n\nNo.\n\nWhat is left:\n\n- docs\n\nShall I start?',
+      },
+    ],
+  }
+
+  it('is cut where its subject changes, the correction a quiet part', () => {
+    localStorage.setItem(
+      'termote-settings',
+      JSON.stringify({ chatLayout: 'bubbles' }),
+    )
+    const { container } = render(<ChatMessage entry={entry} />)
+    const parts = container.querySelectorAll('[data-chat-part]')
+    expect(
+      [...parts].map((p) => p.textContent?.replace(/\s+/g, ' ').trim()),
+    ).toEqual([
+      'Corrected message: "Do we need it?"',
+      'No.',
+      'What is left: docs',
+      'Shall I start?',
+    ])
+    expect(parts[0]).toHaveAttribute('data-chat-part', 'corrected')
+  })
+
+  it('stays whole in the other layouts', () => {
+    localStorage.setItem(
+      'termote-settings',
+      JSON.stringify({ chatLayout: 'cards' }),
+    )
+    const { container } = render(<ChatMessage entry={entry} />)
+    expect(container.querySelector('[data-chat-part]')).toBeNull()
+  })
+})
