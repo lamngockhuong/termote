@@ -55,7 +55,7 @@ const ime229 = (ta: HTMLTextAreaElement) =>
   ta.dispatchEvent(
     new KeyboardEvent('keydown', { bubbles: true, keyCode: 229 }),
   )
-const composition = (ta: HTMLTextAreaElement, type: string) =>
+const composition = (ta: HTMLElement, type: string) =>
   ta.dispatchEvent(new CompositionEvent(type, { bubbles: true }))
 
 describe('attachAndroidInput', () => {
@@ -150,6 +150,51 @@ describe('attachAndroidInput', () => {
     )
     expect(t.xterm).toHaveBeenCalledTimes(1)
     expect(t.sent).toEqual([])
+  })
+
+  it('owns a key pressed while a word is composed', () => {
+    t.textarea.dispatchEvent(
+      new KeyboardEvent('keydown', { bubbles: true, isComposing: true }),
+    )
+    expect(t.xterm).not.toHaveBeenCalled()
+  })
+
+  it('leaves events of another element in the terminal alone', () => {
+    const other = document.createElement('input')
+    t.term.element?.append(other)
+    const seen = vi.fn()
+    const types = [
+      'keydown',
+      'keyup',
+      'beforeinput',
+      'input',
+      'compositionstart',
+      'compositionupdate',
+      'compositionend',
+      'focus',
+    ]
+    for (const type of types) other.addEventListener(type, seen)
+    t.textarea.value = ''
+    other.dispatchEvent(
+      new KeyboardEvent('keydown', { bubbles: true, keyCode: 229 }),
+    )
+    other.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true }))
+    other.dispatchEvent(new InputEvent('beforeinput', { bubbles: true }))
+    other.value = 'x'
+    other.dispatchEvent(new InputEvent('input', { bubbles: true }))
+    for (const type of types.slice(4, 7)) composition(other, type)
+    other.dispatchEvent(new FocusEvent('focus'))
+    expect(seen).toHaveBeenCalledTimes(types.length)
+    expect(t.sent).toEqual([])
+    expect(t.textarea.value).toBe('')
+    // A composition elsewhere does not hold back the textarea's reset
+    t.textarea.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true }))
+    expect(t.textarea.value).toBe(SENTINEL)
+  })
+
+  it('does nothing for a terminal not opened yet', () => {
+    const term = { input: vi.fn() } as unknown as Terminal
+    expect(() => attachAndroidInput(term)()).not.toThrow()
   })
 
   it('stops after detach', () => {
