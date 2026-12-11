@@ -1,5 +1,28 @@
 # Changelog
 
+## [2.48.0](https://github.com/lamngockhuong/termote/compare/v2.47.0...v2.48.0) (2026-12-11)
+
+
+### Features
+
+* **desktop:** move Log out from the header menu to Settings &gt; Sign out ([#1325](https://github.com/lamngockhuong/termote/issues/1325)) ([248fa02](https://github.com/lamngockhuong/termote/commit/248fa025a8759804f6410d2b204668cdd75956c8))
+* **pwa:** keep this device's data on sign-out; hide a hidden workspace's job title in pushes ([#1321](https://github.com/lamngockhuong/termote/issues/1321)) ([7dc63b5](https://github.com/lamngockhuong/termote/commit/7dc63b544acd63b7111ed30782f46aeba3dd9f48))
+
+
+### Bug Fixes
+
+* **agents:** stop counting finished jobs on other machines in the tab title ([#1319](https://github.com/lamngockhuong/termote/issues/1319)) ([25372a9](https://github.com/lamngockhuong/termote/commit/25372a98081c71ad9d2e5cdcca3d33dfaff50cd4)), closes [#1318](https://github.com/lamngockhuong/termote/issues/1318)
+* **desktop:** keep the page's requests to its own origin off the network on Windows ([#1328](https://github.com/lamngockhuong/termote/issues/1328)) ([0456976](https://github.com/lamngockhuong/termote/commit/04569763034be1d29c264a8f78fb6295b3dc0020))
+* **desktop:** leave a hidden workspace's job title out of a notification ([#1324](https://github.com/lamngockhuong/termote/issues/1324)) ([8c61e4d](https://github.com/lamngockhuong/termote/commit/8c61e4dd6fcf2cc174a35e587162ade1fed844ba))
+* **pwa:** keep the composer's send button in a narrow pane; fit herdr pane by default on a desktop ([#1313](https://github.com/lamngockhuong/termote/issues/1313)) ([64205c9](https://github.com/lamngockhuong/termote/commit/64205c9cec1a5600dfd016dc8992e98254ba292b))
+* **server:** accept a directory copied from the Files header ([#1323](https://github.com/lamngockhuong/termote/issues/1323)) ([0ec9dcc](https://github.com/lamngockhuong/termote/commit/0ec9dcc5f7b07784e8c39d0b6b1d88a41be4acbd))
+* **server:** keep the overview's remembered transcript tail when the Chat view pages back ([#1322](https://github.com/lamngockhuong/termote/issues/1322)) ([e42ae03](https://github.com/lamngockhuong/termote/commit/e42ae03dd1993595adbe1c92f98cbb72b895b63d))
+* **server:** let agents send give a starting Codex its first message ([#1327](https://github.com/lamngockhuong/termote/issues/1327)) ([13dc387](https://github.com/lamngockhuong/termote/commit/13dc38706021c10f053cea9410260eb790b6c99f))
+* **server:** quote the ids in printed agents commands and keep a machine's ids to known forms ([#1329](https://github.com/lamngockhuong/termote/issues/1329)) ([d338831](https://github.com/lamngockhuong/termote/commit/d33883101528974b3de811498a1e09b34eb0a39a))
+* **server:** read Claude Code 2.1.345 permission dialogs ([#1315](https://github.com/lamngockhuong/termote/issues/1315)) ([d53756a](https://github.com/lamngockhuong/termote/commit/d53756a0008b7bdba9b0d5baf58a363d78acbc1e))
+* **server:** run Claude Code's question hook through PowerShell on Windows ([#1320](https://github.com/lamngockhuong/termote/issues/1320)) ([0c690aa](https://github.com/lamngockhuong/termote/commit/0c690aa9cb762100b8e823cf248a99de5fe3fabd))
+* **server:** stop re-parsing unchanged transcripts on every overview poll ([#1316](https://github.com/lamngockhuong/termote/issues/1316)) ([fe49a10](https://github.com/lamngockhuong/termote/commit/fe49a10abd94a2bf93222ba3d923c5f6ab6bd87f))
+
 ## [2.47.0](https://github.com/lamngockhuong/termote/compare/v2.46.0...v2.47.0) (2026-12-10)
 
 
