@@ -16,6 +16,8 @@ export default {
   'settings.keywords.accent': 'màu chủ đạo, màu sắc',
   'settings.keywords.markdownStyle':
     'markdown, chat, câu trả lời, tiêu đề, mã, màu sắc, editorial, tinted, colorful, plain',
+  'settings.keywords.chatLayout':
+    'chat, bố cục, bong bóng, thẻ, cổ điển, timeline, tin nhắn, bước, bubbles, cards, classic',
   'settings.keywords.chatWidth':
     'chat, độ rộng, cột, màn hình rộng, dòng dài, hẹp, rộng, toàn màn hình, narrow, wide, full',
   'settings.keywords.theme': 'nền tối, nền sáng, ban đêm',
@@ -221,6 +223,12 @@ export default {
   'settings.ime.sendOnlyDesc': 'Gửi chữ vào terminal, không nhấn Enter',
   'settings.ime.sendEnter': 'Gửi + Enter',
   'settings.ime.sendEnterDesc': 'Gửi chữ rồi tự nhấn Enter',
+  'settings.chatLayout': 'Bố cục Chat',
+  'settings.chatLayoutDesc':
+    'Cổ điển hiện mọi thứ trên một đường chấm. Thẻ đặt mỗi câu trả lời trên một thẻ. Bong bóng hiện mỗi bước của agent như một tin nhắn riêng, có tiêu đề là số bước và việc nó đã làm',
+  'settings.chatLayout.bubbles': 'Bong bóng',
+  'settings.chatLayout.cards': 'Thẻ',
+  'settings.chatLayout.classic': 'Cổ điển',
   'settings.chatSend': 'Gửi tin nhắn và bình luận bằng',
   'settings.chatSend.ctrlEnter': 'Ctrl+Enter',
   'settings.chatSend.ctrlEnterDesc':

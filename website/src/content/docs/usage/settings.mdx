@@ -65,6 +65,22 @@ share one column, centered, so their edges line up: **Narrow** (640 px), **Defau
 screen narrower than the width chosen, nothing changes. A wide table or a long diff in a reply scrolls
 sideways inside its own block. The change applies at once and is saved in this browser.
 
+## Chat Layout
+
+Settings → Appearance → **Chat layout**, below Chat width, picks how the Chat view lays out a
+conversation. **Classic** (the default) shows everything on a line of dots down the left, as before.
+**Cards** puts each reply of the agent on a card, with the agent's name over the first one of a turn,
+its work ("Worked for 42s · 2 commands") as a quiet row between the cards, and your own messages in a
+bubble tinted with the accent. **Bubbles** reads like a messaging app: each step of the agent is a
+message of its own, a rounded box as wide as what it holds, titled with the agent, the step's number in
+the turn and what it did just before (for example `✦ CLAUDE CODE · STEP 3 · 2 READS, 1 COMMAND`); its
+tables and code stay inside it, and its work stays a quiet row between the boxes. A reply is cut into
+several boxes where its subject changes: a leading "Corrected message: …" in a quiet dashed box of its
+own (shown once per turn, not again in each step), then a new box at each heading, at each short lead-in
+ending with ":" (with the list or table under it), and for a closing question. Every layout keeps the
+column [Chat width](#chat-width) sets; choose **Full** there for the whole width of the view. The
+change applies at once and is saved in this browser.
+
 ## New Tabs Open On
 
 Settings → Appearance → **New tabs open on** picks the view a tab opens on the first time this device shows it:

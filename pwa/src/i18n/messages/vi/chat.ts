@@ -94,6 +94,7 @@ export default {
   'chat.run.edit_other': '{count} lần sửa',
   'chat.run.read_one': '{count} lần đọc',
   'chat.run.read_other': '{count} lần đọc',
+  'chat.step': 'Bước {n}',
   'chat.run.search_one': '{count} lần tìm',
   'chat.run.search_other': '{count} lần tìm',
   'chat.run.other_one': '{count} bước khác',
