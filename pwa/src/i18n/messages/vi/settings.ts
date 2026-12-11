@@ -210,6 +210,11 @@ export default {
   'settings.chatWidth.default': 'Vừa',
   'settings.chatWidth.wide': 'Rộng',
   'settings.chatWidth.full': 'Toàn bộ',
+  'settings.newTabView': 'Tab mới mở ở',
+  'settings.newTabViewDesc':
+    'View mà một tab mở ra lần đầu bạn xem nó ở đây: Terminal (mặc định) hoặc Chat, nơi có thể start Claude Code, Codex hoặc agent khác trong một shell trống. Header chuyển view bất cứ lúc nào, và tab bạn đã để ở view nào thì mở lại ở view đó',
+  'settings.keywords.newTabView':
+    'view mặc định, chế độ chat, chế độ terminal, phiên mới, thêm tab',
 
   'settings.ime': 'Cách gửi chữ từ ô nhập',
   'settings.ime.sendOnly': 'Chỉ gửi chữ',

@@ -29,6 +29,11 @@ import {
   resolveFilesTreeWidth,
 } from '../utils/files-tree-width'
 import {
+  DEFAULT_NEW_TAB_VIEW,
+  type NewTabView,
+  resolveNewTabView,
+} from '../utils/new-tab-view'
+import {
   DEFAULT_PLAN_LIMITS_MODE,
   DEFAULT_PLAN_LIMITS_WINDOW,
   type PlanLimitsMode,
@@ -265,6 +270,7 @@ export interface Settings {
   markdownStyle: MarkdownStyle
   // Chat: the column's max-width on a wide screen (chat-width.ts)
   chatWidth: ChatWidth
+  newTabView: NewTabView // the view a pane first shown on this device opens on
   // herdr: size the pane to this device while it shows it (Caps.driveSize);
   // by default on with a mouse or trackpad only (fitPaneDefault)
   fitPaneToDevice: boolean
@@ -331,6 +337,7 @@ export const DEFAULTS: Settings = {
   uiAccent: DEFAULT_UI_ACCENT,
   markdownStyle: DEFAULT_MARKDOWN_STYLE,
   chatWidth: DEFAULT_CHAT_WIDTH,
+  newTabView: DEFAULT_NEW_TAB_VIEW,
   fitPaneToDevice: false,
   herdrLayoutView: true,
   sidebarFilter: DEFAULT_SIDEBAR_FILTER,
@@ -432,6 +439,7 @@ export const SETTING_RESOLVERS: {
   uiAccent: resolveUiAccent,
   markdownStyle: resolveMarkdownStyle,
   chatWidth: resolveChatWidth,
+  newTabView: resolveNewTabView,
   fitPaneToDevice: (v) => (typeof v === 'boolean' ? v : fitPaneDefault()),
   herdrLayoutView: (v) => resolveBoolean('herdrLayoutView', v),
   sidebarFilter: resolveSidebarFilter,

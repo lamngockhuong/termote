@@ -6349,6 +6349,30 @@ describe('App views, view-only and deep links', () => {
       expect(screen.getByTestId('files-panel')).toBeInTheDocument()
     })
 
+    it('a pane never shown opens on the view Settings names, the terminal by default', async () => {
+      for (const newTabView of ['terminal', 'chat'] as const) {
+        localStorage.clear()
+        const settings = mockUseSettings()
+        mockUseSettings.mockReturnValue({
+          ...settings,
+          settings: { ...settings.settings, newTabView },
+        } as any)
+        const { rerender, unmount } = render(<App views={PANEL_VIEWS} />)
+        await screen.findByRole('tab', { name: 'Chat' })
+        showTab(1)
+        rerender(<App views={PANEL_VIEWS} />)
+        if (newTabView === 'chat') {
+          expect(screen.getByTestId('chat-main')).toBeInTheDocument()
+        } else {
+          expect(screen.queryByTestId('chat-main')).toBeNull()
+          expect(screen.getByTestId('keyboard-toolbar')).toBeInTheDocument()
+        }
+        unmount()
+        mockUseSettings.mockReturnValue(settings)
+        showTab(0)
+      }
+    })
+
     it('each pane comes back with its side panel maximized or not', async () => {
       const views = [
         ...APP_VIEWS,

@@ -79,6 +79,7 @@ import { badgeSupported } from '../utils/app-badge'
 import type { AppCommand } from '../utils/app-commands'
 import type { ServerInfo } from '../utils/app-update'
 import { isDesktop } from '../utils/desktop'
+import { NEW_TAB_VIEWS } from '../utils/new-tab-view'
 import {
   needsHomeScreenApp,
   notificationSupport,
@@ -1502,6 +1503,23 @@ export function SettingsModal({
               }))}
               value={settings.chatWidth}
               onChange={(v) => onUpdateSetting('chatWidth', v)}
+              className="self-start"
+            />
+          </SettingsRow>
+          <SettingsRow
+            title="settings.newTabView"
+            keywords="settings.keywords.newTabView"
+            desc={t('settings.newTabViewDesc')}
+            layout="stack"
+          >
+            <SegmentedControl
+              label={t('settings.newTabView')}
+              options={NEW_TAB_VIEWS.map((v) => ({
+                value: v,
+                content: t(v === 'chat' ? 'common.chat' : 'common.terminal'),
+              }))}
+              value={settings.newTabView}
+              onChange={(v) => onUpdateSetting('newTabView', v)}
               className="self-start"
             />
           </SettingsRow>

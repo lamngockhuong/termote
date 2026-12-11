@@ -124,6 +124,7 @@ const DEFAULT_SETTINGS: Settings = {
   uiStyle: 'neutral',
   markdownStyle: 'plain',
   chatWidth: 'wide',
+  newTabView: 'terminal',
   fitPaneToDevice: false,
   sidebarFilter: 'all',
   sidebarLayout: 'detailed',
@@ -868,8 +869,22 @@ describe('SettingsModal', () => {
 
   it('writes uiStyle when a style is picked', () => {
     const { onUpdateSetting } = renderModal()
-    fireEvent.click(screen.getByRole('radio', { name: 'Terminal' }))
+    fireEvent.click(
+      within(
+        screen.getByRole('radiogroup', { name: 'Interface style' }),
+      ).getByRole('radio', { name: 'Terminal' }),
+    )
     expect(onUpdateSetting).toHaveBeenCalledWith('uiStyle', 'terminal')
+  })
+
+  it('offers Terminal or Chat for new tabs, Terminal by default', () => {
+    const { onUpdateSetting } = renderModal()
+    const group = screen.getByRole('radiogroup', { name: 'New tabs open on' })
+    expect(
+      within(group).getByRole('radio', { name: 'Terminal', checked: true }),
+    ).toBeInTheDocument()
+    fireEvent.click(within(group).getByRole('radio', { name: 'Chat' }))
+    expect(onUpdateSetting).toHaveBeenCalledWith('newTabView', 'chat')
   })
 
   it('marks the stored style as selected', () => {

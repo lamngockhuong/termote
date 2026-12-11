@@ -217,6 +217,11 @@ export default {
   'settings.chatWidth.default': 'Default',
   'settings.chatWidth.wide': 'Wide',
   'settings.chatWidth.full': 'Full',
+  'settings.newTabView': 'New tabs open on',
+  'settings.newTabViewDesc':
+    'The view a tab opens on the first time you show it here: Terminal (the default) or Chat, which offers to start Claude Code, Codex or another agent in a plain shell. The header switches views any time, and a tab you left on a view comes back on it',
+  'settings.keywords.newTabView':
+    'default view, chat mode, terminal mode, new session, add tab',
   // Keyboard
   'settings.ime': 'Text input send behavior',
   'settings.ime.sendOnly': 'Send text only',
