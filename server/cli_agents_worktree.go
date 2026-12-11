@@ -163,7 +163,7 @@ func clashingBranch(list []string, branch string) string {
 func agentStillRuns(p snapPane) error {
 	id := plainText(p.pane.ID)
 	return fmt.Errorf("the agent of this task still runs in pane %s (%s, %s); nothing was started: give it the task there: termote agents send %s -",
-		id, plainText(p.ref()), plainText(p.pane.Agent.Name), id)
+		id, plainText(p.ref()), plainText(p.pane.Agent.Name), shellArg(id))
 }
 
 // worktreeLockfiles are the lockfiles whose dependencies a new worktree

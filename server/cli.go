@@ -98,6 +98,9 @@ type cli struct {
 	// machine: the machine termote agents --machine reaches (zero: this
 	// server), for one command.
 	machine agentsTarget
+	// unsafeRemoteWarned: this command already said that a machine sent ids
+	// not in a form Termote makes (warnUnsafeRemote).
+	unsafeRemoteWarned bool
 	// waitCtl: the dispatcher of a wait over several machines this CLI
 	// copy is one part of (nil: a wait on one server, as always).
 	waitCtl *waitControl

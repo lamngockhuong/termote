@@ -552,7 +552,7 @@ func TestAgentsWaitTabMoved(t *testing.T) {
 	err := tc.dispatch("agents", []string{"wait", "web/ui", "web/api"})
 	out := tc.stdout.String()
 	if err != nil || !strings.Contains(out, "web/ui ($1:0) is done") || strings.Contains(out, "no longer runs an agent") ||
-		!strings.Contains(out, "next: termote agents wait $1:1@") {
+		!strings.Contains(out, "next: termote agents wait '$1:1@") {
 		t.Errorf("moved: %v\n%s", err, out)
 	}
 }

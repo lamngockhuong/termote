@@ -263,7 +263,7 @@ func (c *cli) jobWriteWithin(port int, method, path string, body any, want int, 
 	if r.status != want {
 		return jobView{}, agentsRefusal(r)
 	}
-	j, err := jobReply(r)
+	j, err := c.jobReply(r)
 	if err == nil {
 		c.noteRemoteJobs([]jobView{j}, false, time.Time{})
 	}
@@ -282,7 +282,7 @@ func (c *cli) jobWriteAgent(port int, method, path string, body map[string]any, 
 		case err != nil:
 			return jobView{}, false, err
 		case r.status == want:
-			j, err := jobReply(r)
+			j, err := c.jobReply(r)
 			if err == nil {
 				c.noteRemoteJobs([]jobView{j}, false, time.Time{})
 			}
@@ -306,16 +306,21 @@ func (c *cli) jobWriteAgent(port int, method, path string, body map[string]any, 
 // how to give it that agent once the server sees it.
 func (c *cli) noAgentYet(j jobView, paneID string) {
 	c.infof("Job %s: %s, without its agent: the server does not see the agent in pane %s yet (a Codex has none until its first message: termote agents send %s -); give it the job once it does: termote agents job set %s --pane %s --state active",
-		plainText(j.ID), plainText(j.Title), plainText(paneID), plainText(paneID), plainText(j.ID), plainText(paneID))
+		plainText(j.ID), plainText(j.Title), plainText(paneID), shellArg(paneID), shellArg(j.ID), shellArg(paneID))
 }
 
-// jobReply reads the job of a write's answer.
-func jobReply(r agentsReply) (jobView, error) {
+// jobReply reads the job of a write's answer; a machine's carrying an id
+// the ledger or a backend does not make is refused (keepSafeRemoteJobs).
+func (c *cli) jobReply(r agentsReply) (jobView, error) {
 	var out struct {
 		Job jobView `json:"job"`
 	}
 	if err := json.Unmarshal(r.body, &out); err != nil || out.Job.ID == "" {
 		return jobView{}, fmt.Errorf("unexpected answer from the server to the job")
+	}
+	if c.machine.id != "" && !safeRemoteJob(out.Job) {
+		c.warnUnsafeRemote(1)
+		return jobView{}, fmt.Errorf("unexpected answer from machine %s to the job", plainText(c.machine.label))
 	}
 	return out.Job, nil
 }
@@ -771,7 +776,7 @@ func (c *cli) agentsJobShow(args []string) error {
 		fmt.Fprintf(c.out, "Last diff: %d commits, %d files (%s)\n", d.Commits, d.Files, sinceText(d.At))
 	}
 	if line := ciLine(j.CI); line != "" {
-		fmt.Fprintf(c.out, "PRs: %s (termote agents job ci %s)\n", line, plainText(j.ID))
+		fmt.Fprintf(c.out, "PRs: %s (termote agents job ci %s)\n", line, shellArg(j.ID))
 	}
 	for _, g := range j.Grants {
 		state := "in force until " + plainText(g.Expires)
@@ -981,7 +986,7 @@ func (c *cli) agentsJobRemove(args []string) error {
 	}
 	if !jobFinished(j.State) {
 		return fmt.Errorf("job %s is %s; only a done, failed or abandoned job is removed. Finish it first: termote agents job set %s --state abandoned",
-			plainText(j.ID), plainText(j.State), plainText(j.ID))
+			plainText(j.ID), plainText(j.State), shellArg(j.ID))
 	}
 	if _, err := c.jobDelete(port, j); err != nil {
 		return err
@@ -1222,7 +1227,7 @@ func (w jobWait) again(ids []string) string {
 	if w.mine() {
 		return "termote agents wait --mine"
 	}
-	return "termote agents wait --job " + strings.Join(ids, " ")
+	return "termote agents wait --job " + shellArgs(ids)
 }
 
 // waitJobs waits until one of the jobs needs the orchestrator: its agent
@@ -1324,7 +1329,7 @@ func (c *cli) jobsNothing(list []jobView, ids, skipped []string) error {
 		j, _ := findJob(list, id)
 		pid := plainText(j.Live.PaneID)
 		fmt.Fprintf(c.out, "Job %s (%s): %s (%s) is idle and its last turn was read; give it work (termote agents send %s -) or record what it did (termote agents job set %s --state review)\n",
-			plainText(j.ID), plainText(j.Title), plainText(j.Live.Ref), pid, pid, plainText(j.ID))
+			plainText(j.ID), plainText(j.Title), plainText(j.Live.Ref), pid, shellArg(pid), shellArg(j.ID))
 	}
 	c.jobsSkipped(list, skipped)
 	return &exitError{code: agentsExitIdle}
@@ -1350,11 +1355,11 @@ func (c *cli) jobsSkipped(list []jobView, skipped []string) {
 		jid := plainText(j.ID)
 		if j.Agent == nil {
 			fmt.Fprintf(c.out, "Job %s (%s) has no agent; give it one (termote agents start --job %s ...) or end it (termote agents job set %s --state abandoned)\n",
-				jid, plainText(j.Title), jid, jid)
+				jid, plainText(j.Title), shellArg(jid), shellArg(jid))
 			continue
 		}
 		fmt.Fprintf(c.out, "Job %s (%s): its agent no longer runs in %s (%s), reported before; give the job another pane (termote agents job set %s --pane <pane>) or end it (--state done, failed or abandoned)\n",
-			jid, plainText(j.Title), plainText(j.Live.Ref), plainText(j.Live.PaneID), jid)
+			jid, plainText(j.Title), plainText(j.Live.Ref), plainText(j.Live.PaneID), shellArg(jid))
 	}
 }
 
@@ -1419,7 +1424,7 @@ func (c *cli) jobEnds(port int, list []jobView, ids []string, mine bool) (ends m
 			skipped = append(skipped, id)
 			continue
 		case j.Agent == nil:
-			return nil, nil, nil, fmt.Errorf("job %s has no agent to wait for; give it one: termote agents start --job %s ...", plainText(id), plainText(id))
+			return nil, nil, nil, fmt.Errorf("job %s has no agent to wait for; give it one: termote agents start --job %s ...", plainText(id), shellArg(id))
 		case l.Status == "gone" && mine && j.Reported == goneSig(l.PaneID):
 			skipped = append(skipped, id)
 			continue
@@ -1478,20 +1483,20 @@ func (c *cli) jobsEnded(port int, list []jobView, ids []string, ends map[string]
 		switch end {
 		case jobEndDone:
 			if c.paneEndsWithQuestion(port, j.Live.PaneID) {
-				fmt.Fprintf(c.out, "Job %s (%s): %s (%s) ended a turn with a question for the user; read it: termote agents read %s\n", jid, plainText(j.Title), ref, pid, pid)
+				fmt.Fprintf(c.out, "Job %s (%s): %s (%s) ended a turn with a question for the user; read it: termote agents read %s\n", jid, plainText(j.Title), ref, pid, shellArg(pid))
 			} else {
-				fmt.Fprintf(c.out, "Job %s (%s): %s (%s) ended a turn; read it: termote agents read %s\n", jid, plainText(j.Title), ref, pid, pid)
+				fmt.Fprintf(c.out, "Job %s (%s): %s (%s) ended a turn; read it: termote agents read %s\n", jid, plainText(j.Title), ref, pid, shellArg(pid))
 			}
 		case jobEndBackground:
 			fmt.Fprintf(c.out, "Job %s (%s): %s (%s) wrote its answer and only waits on background work (%s); read it: termote agents read %s\n",
-				jid, plainText(j.Title), ref, pid, plainText(clipLine(j.Live.Background, 80)), pid)
+				jid, plainText(j.Title), ref, pid, plainText(clipLine(j.Live.Background, 80)), shellArg(pid))
 		case jobEndDialog:
-			fmt.Fprintf(c.out, "Job %s (%s): %s (%s) waits on a dialog; see it: termote agents answer %s\n", jid, plainText(j.Title), ref, pid, pid)
+			fmt.Fprintf(c.out, "Job %s (%s): %s (%s) waits on a dialog; see it: termote agents answer %s\n", jid, plainText(j.Title), ref, pid, shellArg(pid))
 		case jobEndFinished:
 			fmt.Fprintf(c.out, "Job %s (%s) is %s: nothing to wait for\n", jid, plainText(j.Title), plainText(j.State))
 		case jobEndGone:
 			fmt.Fprintf(c.out, "Job %s (%s): its agent no longer runs in %s (%s); give the job another pane (termote agents job set %s --pane <pane>) or end it (--state abandoned)\n",
-				jid, plainText(j.Title), ref, pid, jid)
+				jid, plainText(j.Title), ref, pid, shellArg(jid))
 		}
 		if end == jobEndDone || end == jobEndBackground || end == jobEndDialog {
 			again = again || w.mine()
@@ -1599,7 +1604,7 @@ func (c *cli) recordStart(port int, t startTarget, r startRecord) {
 	case !bound:
 		c.noAgentYet(j, t.paneID)
 	default:
-		c.infof("Job %s: %s; wait for it: termote agents wait --job %s", plainText(j.ID), plainText(j.Title), plainText(j.ID))
+		c.infof("Job %s: %s; wait for it: termote agents wait --job %s", plainText(j.ID), plainText(j.Title), shellArg(j.ID))
 	}
 }
 
@@ -1623,7 +1628,7 @@ func (c *cli) continueInWorktree(port int, t startTarget, r startRecord) error {
 	case p.pane.Agent.Name != r.kind:
 		return t.note(fmt.Errorf("%w%s", agentStillRuns(p), jobHint))
 	case p.status() == "blocked":
-		return t.note(fmt.Errorf("the agent of this worktree waits on a dialog in pane %s%s; nothing was sent: termote agents answer %s", id, jobHint, id))
+		return t.note(fmt.Errorf("the agent of this worktree waits on a dialog in pane %s%s; nothing was sent: termote agents answer %s", id, jobHint, shellArg(id)))
 	case p.status() == "working":
 		return t.note(fmt.Errorf("%w%s", agentStillRuns(p), jobHint))
 	}
@@ -1633,7 +1638,7 @@ func (c *cli) continueInWorktree(port int, t startTarget, r startRecord) error {
 		text = withIssueLine(r.todo.IssueLine, text)
 	}
 	if text == "" {
-		return t.note(fmt.Errorf("the agent of this worktree runs idle in pane %s%s; give the prompt to send it, or send one: termote agents send %s -", id, jobHint, id))
+		return t.note(fmt.Errorf("the agent of this worktree runs idle in pane %s%s; give the prompt to send it, or send one: termote agents send %s -", id, jobHint, shellArg(id)))
 	}
 	hint := c.afterHint(port, p.pane.ID)
 	queued, err := c.sendToAgent(port, p.pane.ID, text)
@@ -1655,7 +1660,7 @@ func (c *cli) continueInWorktree(port int, t startTarget, r startRecord) error {
 				c.noAgentYet(nj, p.pane.ID)
 				return nil
 			}
-			c.infof("Continued job %s in pane %s (%s): %s%s; wait for it: termote agents wait --job %s", plainText(nj.ID), id, t.where, how, hint, plainText(nj.ID))
+			c.infof("Continued job %s in pane %s (%s): %s%s; wait for it: termote agents wait --job %s", plainText(nj.ID), id, t.where, how, hint, shellArg(nj.ID))
 			return nil
 		}
 		c.jobWarn(err)
