@@ -1675,8 +1675,8 @@ export function SettingsModal({
             >
               <Switch
                 label={t('settings.fitPane')}
-                checked={settings.driveTerminalSize}
-                onChange={(v) => onUpdateSetting('driveTerminalSize', v)}
+                checked={settings.fitPaneToDevice}
+                onChange={(v) => onUpdateSetting('fitPaneToDevice', v)}
               />
             </SettingsRow>
           )}

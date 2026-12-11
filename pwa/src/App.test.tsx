@@ -3107,7 +3107,7 @@ describe('App', () => {
     const settings = mockUseSettings()
     mockUseSettings.mockReturnValue({
       ...settings,
-      settings: { ...settings.settings, driveTerminalSize: true },
+      settings: { ...settings.settings, fitPaneToDevice: true },
     } as any)
     render(<App />)
     await screen.findByTestId('terminal-view')
@@ -3199,7 +3199,7 @@ describe('App', () => {
     const settings = mockUseSettings()
     mockUseSettings.mockReturnValue({
       ...settings,
-      settings: { ...settings.settings, driveTerminalSize: true },
+      settings: { ...settings.settings, fitPaneToDevice: true },
     } as any)
     render(<App />)
     await screen.findByTestId('terminal-view')
@@ -6470,7 +6470,7 @@ describe('App views, view-only and deep links', () => {
     const settings = mockUseSettings()
     mockUseSettings.mockReturnValue({
       ...settings,
-      settings: { ...settings.settings, driveTerminalSize: true },
+      settings: { ...settings.settings, fitPaneToDevice: true },
     } as any)
     const driving = () =>
       (vi.mocked(TerminalView).mock.lastCall![0] as { driveSize: boolean })

@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { tFor } from '../i18n/i18n-context'
 import {
   FIND_EXCLUDES_DEFAULT,
@@ -37,7 +37,7 @@ describe('useSettings', () => {
     expect(result.current.settings.toolbarDefaultExpanded).toBe(false)
     expect(result.current.settings.disableContextMenu).toBe(true)
     expect(result.current.settings.pollInterval).toBe(5)
-    expect(result.current.settings.driveTerminalSize).toBe(false)
+    expect(result.current.settings.fitPaneToDevice).toBe(false)
     expect(result.current.settings.sidePanelWidth).toBe(440)
     expect(result.current.settings.sidebarWidth).toBe(256)
   })
@@ -96,12 +96,12 @@ describe('useSettings', () => {
     ).toBe(600)
   })
 
-  it('updates driveTerminalSize and persists', () => {
+  it('updates fitPaneToDevice and persists', () => {
     const { result } = renderHook(() => useSettings())
-    act(() => result.current.updateSetting('driveTerminalSize', true))
-    expect(result.current.settings.driveTerminalSize).toBe(true)
+    act(() => result.current.updateSetting('fitPaneToDevice', true))
+    expect(result.current.settings.fitPaneToDevice).toBe(true)
     expect(
-      JSON.parse(localStorage.getItem('termote-settings')!).driveTerminalSize,
+      JSON.parse(localStorage.getItem('termote-settings')!).fitPaneToDevice,
     ).toBe(true)
   })
 
@@ -720,5 +720,73 @@ describe('resolveNotifyDone', () => {
     expect(resolveNotifyDone('always')).toBe('always')
     expect(resolveNotifyDone('LONG')).toBe('always')
     expect(resolveNotifyDone(undefined)).toBe('always')
+  })
+})
+
+describe('fitPaneToDevice default', () => {
+  const realMatchMedia = window.matchMedia
+  // A mouse or trackpad (a desktop), or a touch screen
+  const pointer = (fine: boolean) => {
+    window.matchMedia = ((query: string) => ({
+      ...realMatchMedia(query),
+      matches: fine && query === '(pointer: fine)',
+    })) as typeof window.matchMedia
+  }
+  // Each case stores its own JSON: the snapshot is cached by it
+  const read = (saved: Record<string, unknown>) => {
+    localStorage.setItem('termote-settings', JSON.stringify(saved))
+    return renderHook(() => useSettings()).result.current
+  }
+
+  afterEach(() => {
+    window.matchMedia = realMatchMedia
+    localStorage.clear()
+  })
+
+  it('is on with a mouse or trackpad, off on a touch screen', () => {
+    pointer(true)
+    expect(read({ pollInterval: 10 }).settings.fitPaneToDevice).toBe(true)
+    pointer(false)
+    expect(read({ pollInterval: 15 }).settings.fitPaneToDevice).toBe(false)
+  })
+
+  it('keeps a choice saved on this device', () => {
+    pointer(true)
+    expect(read({ fitPaneToDevice: false }).settings.fitPaneToDevice).toBe(
+      false,
+    )
+    pointer(false)
+    expect(read({ fitPaneToDevice: true }).settings.fitPaneToDevice).toBe(true)
+  })
+
+  it('keeps an on saved under the old key, and drops that key', () => {
+    pointer(false)
+    const { settings, updateSetting } = read({ driveTerminalSize: true })
+    expect(settings.fitPaneToDevice).toBe(true)
+    act(() => updateSetting('pollInterval', 30))
+    const saved = JSON.parse(localStorage.getItem('termote-settings')!)
+    expect(saved.fitPaneToDevice).toBe(true)
+    expect(saved).not.toHaveProperty('driveTerminalSize')
+  })
+
+  it('reads an off saved under the old key as the device default', () => {
+    pointer(true)
+    expect(
+      read({ driveTerminalSize: false, pollInterval: 60 }).settings
+        .fitPaneToDevice,
+    ).toBe(true)
+    pointer(false)
+    expect(
+      read({ driveTerminalSize: false, pollInterval: 120 }).settings
+        .fitPaneToDevice,
+    ).toBe(false)
+  })
+
+  it('reads the device default from a storage that cannot be parsed', () => {
+    pointer(true)
+    localStorage.setItem('termote-settings', '{broken')
+    expect(
+      renderHook(() => useSettings()).result.current.settings.fitPaneToDevice,
+    ).toBe(true)
   })
 })
