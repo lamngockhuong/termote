@@ -735,23 +735,35 @@ const previous = fs.existsSync(jsonl)
   : undefined
 
 const fmt = (v) => (v === undefined || v === null ? '–' : String(v))
+// A Markdown table as dprint lays it out (make fmt-check): the first column
+// to the left, the numbers to the right, every column padded to its widest
+function mdTable(rows) {
+  const cells = rows.map((r) => r.map(String))
+  const w = cells[0].map((_, i) => Math.max(3, ...cells.map((r) => r[i].length)))
+  const line = (r) => `| ${r.map((c, i) => (i ? c.padStart(w[i]) : c.padEnd(w[i]))).join(' | ')} |`
+  const rule = `| ${w.map((n, i) => (i ? `${'-'.repeat(n - 1)}:` : '-'.repeat(n))).join(' | ')} |`
+  return [line(cells[0]), rule, ...cells.slice(1).map(line)]
+}
 function scenarioMarkdown(name, s) {
   const lines = [`## ${name}: ${s.title}`, '']
   lines.push(`${s.agents} agents, ${s.client === 'chrome' ? 'Chrome' : 'WebView2'} ${s.browserVersion.replace(/^\w+\//, '')}${s.serverRestarted ? ', **the server restarted during the run**' : ''}.`)
   lines.push('')
-  lines.push('| Process | Count | Private start (MB) | Private end (MB) | Growth (MB/min) | Commit end (MB) | CPU avg (%) | CPU peak (%) |')
-  lines.push('| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |')
-  for (const [k, r] of Object.entries(s.processes)) {
-    const label = k === 'total' ? '**Total**' : k
-    lines.push(`| ${label} | ${r.count} | ${r.startMB} | ${r.endMB} | ${r.mbPerMin} | ${r.commitMB} | ${r.cpuAvg} | ${r.cpuPeak} |`)
-  }
+  lines.push(
+    ...mdTable([
+      ['Process', 'Count', 'Private start (MB)', 'Private end (MB)', 'Growth (MB/min)', 'Commit end (MB)', 'CPU avg (%)', 'CPU peak (%)'],
+      ...Object.entries(s.processes).map(([k, r]) => [k === 'total' ? '**Total**' : k, r.count, r.startMB, r.endMB, r.mbPerMin, r.commitMB, r.cpuAvg, r.cpuPeak]),
+    ]),
+  )
   lines.push('')
   const p = s.page
-  lines.push('| Page | Idle start | Idle end |')
-  lines.push('| --- | ---: | ---: |')
-  lines.push(`| JS heap after GC (MB) | ${p.heapMB[0]} | ${p.heapMB[1]} |`)
-  lines.push(`| DOM nodes | ${p.nodes[0]} | ${p.nodes[1]} |`)
-  lines.push(`| Event listeners | ${p.listeners[0]} | ${p.listeners[1]} |`)
+  lines.push(
+    ...mdTable([
+      ['Page', 'Idle start', 'Idle end'],
+      ['JS heap after GC (MB)', ...p.heapMB],
+      ['DOM nodes', ...p.nodes],
+      ['Event listeners', ...p.listeners],
+    ]),
+  )
   lines.push('')
   lines.push(`While idle the page fetched ${p.requests} responses, ${p.fetchMB} MB of bodies.`)
   if (s.deep) {
