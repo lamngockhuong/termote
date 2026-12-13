@@ -27,15 +27,12 @@ fi
 map=$1
 shift
 
-declare -A pos
-# The last line may lack its newline: read then fails but has set the fields.
-while read -r name x y _ || [ -n "${name:-}" ]; do
-  case $name in '' | '#'*) continue ;; esac
-  pos[$name]="$x $y"
-done <"$map"
+# The "x y" of a key (awk, not an associative array: macOS's Bash 3.2 has none; awk also reads a
+# last line without its newline).
+pos() { awk -v k="$1" '$1 == k && $1 !~ /^#/ { print $2, $3; exit }' "$map"; }
 
 for key in "$@"; do
-  if [ -z "${pos[$key]:-}" ]; then
+  if [ -z "$(pos "$key")" ]; then
     echo "no key '$key' in $map" >&2
     exit 2
   fi
@@ -49,6 +46,6 @@ for key in "$@"; do
     exit 1
   fi
   # shellcheck disable=SC2086 # "x y" are two arguments
-  "$adb" shell input tap ${pos[$key]}
+  "$adb" shell input tap $(pos "$key")
   sleep "$delay"
 done

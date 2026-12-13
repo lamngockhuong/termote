@@ -21,7 +21,13 @@ The scripts are in `scripts/dev/`:
 1. Turn on Developer options and USB debugging, plug the phone in, and accept the "Allow USB
    debugging" prompt on the phone. `adb devices` lists it as `device` (not `unauthorized`).
 2. No `adb`? Download Android's platform-tools. On WSL, which sees no USB device, run the Windows
-   `adb.exe` from WSL instead (set `ADB=/mnt/c/.../platform-tools/adb.exe` for `android-tap.sh`).
+   `adb.exe` from WSL instead, for every `adb` command below and for `android-tap.sh`:
+
+   ```bash
+   export ADB=/mnt/c/.../platform-tools/adb.exe   # read by android-tap.sh
+   adb() { "$ADB" "$@"; }                          # the commands below, in this shell
+   ```
+
    With WSL's mirrored networking, `adb.exe reverse` reaches a server listening in WSL.
 
 ### A throwaway server
@@ -108,7 +114,7 @@ does.
 4. Tap: `scripts/dev/android-tap.sh keys-gboard.txt v i e e t j space n a m enter`.
    `adb shell input text` would not do: it skips the keyboard app, so no composition, suggestion
    or tone mark happens.
-5. Read what happened: `android-cdp.mjs <id> --log-read` prints each event with the textarea's value
+5. Read what happened: `node scripts/dev/android-cdp.mjs <id> --log-read` prints each event with the textarea's value
    when the event came (`at`, before Termote handles it) and just after (`after`, read in the next
    task, so a fast keyboard's next edit may already be in it), and the pane shows the bytes.
    `b'\x7f'` is a DEL, `b'\r'` Enter, and a Vietnamese letter shows as its UTF-8 bytes. Telex
@@ -145,9 +151,18 @@ the gear on the keyboard.
 
 ### Cleanup
 
-Close the tab (`curl http://127.0.0.1:9333/json/close/<id>`), set the default keyboard back, stop
-the server (`kill "$SERVER"`) and `tmux -S "$SOCK" kill-server`, then remove only this test's
-mappings: `adb reverse --remove tcp:7695; adb forward --remove tcp:9333`. `rm -rf "$T"` last.
+Close the tab (`curl http://127.0.0.1:9333/json/close/<id>`) and set the default keyboard back.
+Then remove this test's mappings, and only those, before the server stops: once it no longer
+holds the port, anything that listens there next would get the phone's connections.
+
+```bash
+adb reverse --remove tcp:7695; adb forward --remove tcp:9333
+adb reverse --list; adb forward --list     # neither may list 7695 or 9333 any more
+kill "$SERVER"; tmux -S "$SOCK" kill-server; rm -rf "$T"
+```
+
+If the server stops on its own during the test, remove the reverse mapping at once, the same
+way.
 
 ## Keyboards
 

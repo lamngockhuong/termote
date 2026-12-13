@@ -1155,6 +1155,7 @@ Cách xem từng byte pane nhận được có trong [docs/android-device-testin
 
 - [ ] Gõ `abc`, Backspace, Enter: dòng lệnh còn `ab`; Backspace vẫn xóa tiếp khi đã qua đầu từ
 - [ ] Telex `vieetj nam` ra `việt nam`; `xin chaof` ra `xin chào`, không mất ký tự nào
+      (SwiftKey viết hoa chữ đầu của lệnh: ra `Việt nam` và `Xin chào` vẫn là đạt)
 - [ ] VNI (Samsung Keyboard, bố cục Qwerty VNI): `vie6t5 nam` ra `việt nam`, `d9u7o7n2g` ra `đường`
 - [ ] Chọn một gợi ý thì gợi ý thay hẳn từ đang gõ (`teh` thành từ được chọn, không thành `teh` cộng thêm từ đó)
 - [ ] Nhiều nhất chỉ chữ đầu của lệnh bị viết hoa (SwiftKey viết hoa chữ này)

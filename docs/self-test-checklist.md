@@ -1157,6 +1157,7 @@ shows how to see the bytes the pane gets): Samsung Keyboard, Gboard and SwiftKey
 
 - [ ] `abc`, Backspace, Enter: the line is `ab`; Backspace keeps deleting past the start of the word
 - [ ] Telex `vieetj nam` gives `việt nam`; `xin chaof` gives `xin chào`, with no character lost
+      (SwiftKey capitalizes the first letter of the command: `Việt nam` and `Xin chào` pass)
 - [ ] VNI (Samsung Keyboard, Qwerty VNI): `vie6t5 nam` gives `việt nam`, `d9u7o7n2g` gives `đường`
 - [ ] A picked suggestion replaces the word typed (`teh` becomes the suggestion, not `teh` plus it)
 - [ ] Only the first word of a command is capitalized, if any (SwiftKey capitalizes that one)
