@@ -15,7 +15,10 @@ const port = process.env.ANDROID_CDP_PORT || '9333'
 const [id, arg, url] = process.argv.slice(2)
 
 // Records each event on the xterm textarea as one line: type, key, keyCode, composing,
-// inputType, data, then the textarea's value after it.
+// inputType, data, then the textarea's value at the event and after it. The listener captures on
+// window, so it sees the events Termote stops, but before Termote handles them: "at" is the value
+// then, "after" the value once every handler of the event has run (read in the next task, so the
+// keyboard's next edit may already be in it).
 const LOG = `(() => {
   if (window.__imeLog) return 'already recording'
   window.__imeLog = []
@@ -23,8 +26,10 @@ const LOG = `(() => {
     window.addEventListener(t, (e) => {
       const ta = document.querySelector('.xterm-helper-textarea')
       if (e.target !== ta) return
-      window.__imeLog.push([t, e.key ?? '', e.keyCode ?? '', e.isComposing ? 'C' : '', e.inputType ?? '',
-        JSON.stringify(e.data ?? ''), JSON.stringify(ta.value)].join(' '))
+      const line = [t, e.key ?? '', e.keyCode ?? '', e.isComposing ? 'C' : '', e.inputType ?? '',
+        JSON.stringify(e.data ?? ''), 'at=' + JSON.stringify(ta.value)].join(' ')
+      const i = window.__imeLog.push(line) - 1
+      setTimeout(() => { window.__imeLog[i] += ' after=' + JSON.stringify(ta.value) })
     }, true)
   return 'recording'
 })()`
@@ -32,11 +37,18 @@ const LOG_READ = `(() => {
   const log = (window.__imeLog ?? ['not recording: run --log first']).splice(0)
   return [...log, 'textarea: ' + JSON.stringify(document.querySelector('.xterm-helper-textarea')?.value)]
 })()`
+// A URL that differs only in its fragment would not load the document again: set the fragment,
+// then reload, so the new build runs either way.
 const FRESH = (to) => `(async () => {
   for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister()
   for (const k of await caches.keys()) await caches.delete(k)
-  location.href = ${JSON.stringify(to)}
-  return 'opening ' + ${JSON.stringify(to)}
+  const u = new URL(${JSON.stringify(to)}, location.href)
+  const doc = (l) => l.origin + l.pathname + l.search
+  if (doc(u) === doc(location)) {
+    location.hash = u.hash
+    setTimeout(() => location.reload())
+  } else location.href = u.href
+  return 'opening ' + u.href
 })()`
 
 if (!id) {

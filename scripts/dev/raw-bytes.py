@@ -16,8 +16,11 @@ try:
     os.write(1, b"raw-bytes ready (Ctrl+] quits)\r\n")
     while True:
         data = os.read(fd, 1024)
-        if data == b"\x1d":
+        # A read can hold several keys: print what came before Ctrl+], then stop.
+        data, quit_key, _ = data.partition(b"\x1d")
+        if data:
+            os.write(1, (repr(data) + "\r\n").encode())
+        if quit_key:
             break
-        os.write(1, (repr(data) + "\r\n").encode())
 finally:
     termios.tcsetattr(fd, termios.TCSADRAIN, old)

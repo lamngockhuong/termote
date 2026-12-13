@@ -30,6 +30,8 @@ Never test against your own server: build one and run it with its own home, XDG 
 tmux socket, listening on 127.0.0.1 only, without sign-in (nothing outside the machine reaches it):
 
 ```bash
+T=$(mktemp -d)                  # absolute and new; short enough for the tmux socket in it
+SOCK=$T/tmux.sock
 pnpm install --frozen-lockfile --filter termote...
 (cd pwa && ./node_modules/.bin/vite build --outDir "$T/pwa")
 (cd server && go build -o "$T/termote" .)
@@ -37,17 +39,20 @@ pnpm install --frozen-lockfile --filter termote...
 R=$T/run; mkdir -p "$R"/home "$R"/xdg/{config,data,state,cache,runtime}; chmod 700 "$R"/xdg/runtime
 env -u TMUX SHELL=/bin/bash HOME="$R/home" XDG_CONFIG_HOME="$R/xdg/config" \
   XDG_DATA_HOME="$R/xdg/data" XDG_STATE_HOME="$R/xdg/state" XDG_CACHE_HOME="$R/xdg/cache" \
-  XDG_RUNTIME_DIR="$R/xdg/runtime" TERMOTE_NO_AUTH=true TERMOTE_BIND=127.0.0.1 \
-  TERMOTE_PORT=7695 TMUX_SESSION=phone TMUX_SOCKET=/tmp/tphone.sock TERMOTE_PWA_DIR="$T/pwa" \
+  XDG_RUNTIME_DIR="$R/xdg/runtime" TERMOTE_MUX=tmux TERMOTE_NO_AUTH=true TERMOTE_BIND=127.0.0.1 \
+  TERMOTE_PORT=7695 TMUX_SESSION=phone TMUX_SOCKET="$SOCK" TERMOTE_PWA_DIR="$T/pwa" \
   "$T/termote" serve
 ```
 
-`$T` is any scratch directory. Keep the tmux socket path short (a Unix socket path has a length
-limit). `serve` reads `TERMOTE_*` only because the new home has no saved config.
+The tmux socket is new for each run, so the server never reaches a tmux server that already runs;
+a Unix socket path has a length limit, which a `mktemp -d` directory stays under. `TERMOTE_MUX`
+is set because a value inherited from the shell would pick another backend. `serve` reads
+`TERMOTE_*` only because the new home has no saved config.
 
 ### Connect them
 
 ```bash
+adb reverse --list; adb forward --list                       # 7695 and 9333 must be free here
 adb reverse tcp:7695 tcp:7695                                # the phone's 127.0.0.1:7695 is the server
 adb forward tcp:9333 localabstract:chrome_devtools_remote    # Chrome's DevTools on 127.0.0.1:9333
 adb shell am start -a android.intent.action.VIEW -d http://127.0.0.1:7695/ com.android.chrome  # a tab of your own
@@ -57,7 +62,8 @@ node scripts/dev/android-cdp.mjs                             # tab ids and URLs
 Chrome on Android refuses DevTools' `/json/new`, so the tab is opened with an intent.
 `android-cdp.mjs` lists every tab of the phone's Chrome, including its owner's own. Use only the
 id of the tab you opened. After a new PWA build, load it fresh, as the service worker keeps
-serving the old one:
+serving the old one. `--fresh` unregisters every service worker and deletes every cache of the
+tab's origin, so use a port that serves nothing else on the phone (7695 here):
 
 ```bash
 node scripts/dev/android-cdp.mjs <id> --fresh 'http://127.0.0.1:7695/#/s/phone/0'
@@ -70,7 +76,7 @@ does.
 ## Testing
 
 1. In the pane, start the byte printer: `python3 <checkout>/scripts/dev/raw-bytes.py`
-   (Ctrl+] quits). From the machine, `tmux -S /tmp/tphone.sock send-keys -t phone ...`
+   (Ctrl+] quits). From the machine, `tmux -S "$SOCK" send-keys -t phone ...`
    types into the pane and `capture-pane -p -t phone` reads it, so nothing needs the phone's screen.
 2. Start recording the textarea's events: `node scripts/dev/android-cdp.mjs <id> --log`.
 3. Write a key map for the keyboard under test. Take a screenshot
@@ -81,7 +87,8 @@ does.
    `adb shell input text` would not do: it skips the keyboard app, so no composition, suggestion
    or tone mark happens.
 5. Read what happened: `android-cdp.mjs <id> --log-read` prints each event with the textarea's
-   value after it, and the pane shows the bytes. `b'\x7f'` is a DEL, `b'\r'` Enter, and a
+   value when the event came (`at`, before Termote handles it) and just after (`after`, read in the
+   next task, so a fast keyboard's next edit may already be in it), and the pane shows the bytes. `b'\x7f'` is a DEL, `b'\r'` Enter, and a
    Vietnamese letter shows as its UTF-8 bytes. Telex `vieetj nam` should give
    `v i e DEL ê t DEL DEL ệt ␠ n a m \r`.
 
@@ -102,16 +109,18 @@ the gear on the keyboard.
   Read the page through `android-cdp.mjs` instead of screenshots where you can, and never record
   anything a screenshot shows outside the test tab.
 - A tap off the keyboard can land in Chrome's address bar (which shows the browsing history) or in
-  another app. `android-tap.sh` stops once Chrome is not in front; press Back if the address bar
-  opened.
+  another app. `android-tap.sh` stops once Chrome is not in front, but only best effort: it checks
+  before each tap, so a tap already sent is not undone, and another Chrome tab or Chrome's own
+  menus still pass the check. Keep the test tab and its keyboard on screen while it taps; press
+  Back if the address bar opened.
 - Play Store may update Chrome mid-test; it restarts and the DevTools connection drops. List the
   tabs again before going on.
 
 ### Cleanup
 
 Close the tab (`curl http://127.0.0.1:9333/json/close/<id>`), set the default keyboard back, stop
-the server and `tmux -S /tmp/tphone.sock kill-server`, then
-`adb reverse --remove-all; adb forward --remove-all`.
+the server and `tmux -S "$SOCK" kill-server`, then remove only this test's mappings:
+`adb reverse --remove tcp:7695; adb forward --remove tcp:9333`. `rm -rf "$T"` last.
 
 ## Keyboards
 

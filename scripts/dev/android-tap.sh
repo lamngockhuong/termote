@@ -14,7 +14,8 @@
 #
 # ADB names the adb binary (default: adb). TAP_DELAY is the pause after each tap (default 0.6 s);
 # a keyboard that is still busy with the last tap may drop the next one.
-# Before each tap it checks that Chrome is in front, so a tap never lands in another app.
+# Before each tap it checks that Chrome is in front, so a tap does not land in another app. This
+# is best effort: a tap already sent is not undone, and another Chrome tab or menu still passes.
 set -euo pipefail
 
 adb=${ADB:-adb}
@@ -27,7 +28,8 @@ map=$1
 shift
 
 declare -A pos
-while read -r name x y _; do
+# The last line may lack its newline: read then fails but has set the fields.
+while read -r name x y _ || [ -n "${name:-}" ]; do
   case $name in '' | '#'*) continue ;; esac
   pos[$name]="$x $y"
 done <"$map"
