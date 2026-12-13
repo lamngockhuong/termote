@@ -395,13 +395,18 @@ function exeOf(pid) {
   }
 }
 // The desktop-link processes running here, of the binary exe when given
-function linkPids(exe) {
+// With marker, only those started through this run's cli.sh (it exports
+// PERF_RUN=<id>): with --real your own app's link runs the same binary,
+// and a new one of it (a reconnect) is not this run's
+function linkPids(exe, marker) {
   const out = []
   for (const d of fs.readdirSync('/proc')) {
     if (!/^\d+$/.test(d)) continue
     try {
       const argv = fs.readFileSync(`/proc/${d}/cmdline`, 'utf8').split('\0')
-      if (argv[1] === 'desktop-link' && (!exe || exeOf(d) === exe)) out.push(Number(d))
+      if (argv[1] !== 'desktop-link' || (exe && exeOf(d) !== exe)) continue
+      if (marker && !fs.readFileSync(`/proc/${d}/environ`, 'utf8').split('\0').includes(marker)) continue
+      out.push(Number(d))
     } catch {}
   }
   return out
@@ -436,7 +441,7 @@ class WslSampler {
     }
     this.next = new Map()
     if (this.serverPid) add('server (WSL)', this.serverPid)
-    if (this.exe) for (const pid of linkPids(this.exe)) if (!this.before.has(pid)) add('desktop-link (WSL)', pid)
+    if (this.exe) for (const pid of linkPids(this.exe, runMarker)) if (!this.before.has(pid)) add('desktop-link (WSL)', pid)
     this.last = this.next
     this.lastAt = now
     for (const r of Object.values(kinds)) {
@@ -540,6 +545,9 @@ const info = ps('info')
 const id = randomBytes(4).toString('hex')
 const winDir = `${info.temp.replace(/\\+$/, '')}\\termote-perf-${id}`
 const appExe = `termote-perf-${id}.exe`
+// What this run's cli.sh exports with --real (the demo's binary is this
+// run's alone, so its links need none)
+const runMarker = opt.real ? `PERF_RUN=${id}` : ''
 const winDirWsl = execFileSync('wslpath', ['-u', winDir]).toString().trim()
 const linuxDir = fs.mkdtempSync('/tmp/termote-perf-')
 const demoDir = path.join(linuxDir, 'demo')
@@ -606,6 +614,8 @@ function checkStop() {
 
 let cliScript
 let realPort
+// Whether your server asks for a sign-in (termote status' auth)
+let realAuth = true
 const commit = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: root }).toString().trim()
 const dirty = execFileSync('git', ['status', '--porcelain', '--untracked-files=no'], { cwd: root }).toString().trim() !== ''
 // This machine, as an id that names nothing (no host or user): a random
@@ -647,6 +657,7 @@ function setup() {
     fs.writeFileSync(
       cliScript,
       `#!/bin/sh
+export ${runMarker}
 exec /bin/sh -lc 'c=termote
 if ! command -v termote >/dev/null 2>&1; then
   f=\${XDG_DATA_HOME:-$HOME/.local/share}/termote/current/bin/termote
@@ -721,7 +732,9 @@ async function scenario(name) {
   let launched
   if (chrome) {
     const origin = `http://127.0.0.1:${opt.real ? realPort : fs.readFileSync(path.join(demoDir, 'port'), 'utf8').trim()}`
-    launched = ps('launch-chrome', { Exe: opt.chrome, DataDir: dataDir, Port: port, Url: `${origin}${opt.real ? '/pair' : '/login'}` })
+    // Your server with --no-auth has no pairing: Chrome opens the PWA itself
+    const signIn = opt.real ? (realAuth ? '/pair' : '/') : '/login'
+    launched = ps('launch-chrome', { Exe: opt.chrome, DataDir: dataDir, Port: port, Url: `${origin}${signIn}` })
   } else {
     launched = ps('launch-app', { Exe: `${winDir}\\${appExe}`, DataDir: dataDir, Termote: `${winDir}\\termote.cmd`, Port: port })
   }
@@ -738,7 +751,7 @@ async function scenario(name) {
     const target = await openTarget(chrome ? 'chrome' : 'desktop', port, launched.pid)
     page = target.page
     const browserVersion = target.browserVersion
-    if (chrome) {
+    if (chrome && (!opt.real || realAuth)) {
       // Your own server: signed in like a phone, with a pairing code typed
       // into /pair. The demo: its password on /login. Neither is printed.
       // The code is made only once the form is there: a page that never
@@ -811,12 +824,23 @@ async function scenario(name) {
     })
     // On a failure too: the stop file ends it at its next sample (it does not
     // look during its sleep), waited for one interval at most
-    finish.push(async () => {
+    // A signal ends the wait (the device is revoked next); a stop file that
+    // cannot be written, or no exit in time, kills it instead
+    const stopSampler = async () => {
       if (samplerExit !== undefined) return
-      fs.writeFileSync(stopFile, '')
-      await Promise.race([samplerDone, sleep(intervalSec * 1000 + 5000)])
-      if (samplerExit === undefined) sampler.kill()
-    })
+      try {
+        fs.writeFileSync(stopFile, '')
+      } catch {
+        sampler.kill()
+      }
+      const end = Date.now() + intervalSec * 1000 + 5000
+      while (samplerExit === undefined && Date.now() < end && !stopping) await sleep(500)
+      if (samplerExit === undefined) {
+        sampler.kill()
+        await Promise.race([samplerDone, sleep(5000)])
+      }
+    }
+    finish.push(stopSampler)
     // Resource timing is summed and cleared every 30 s, so its 250-entry
     // buffer never fills
     await evaluate(page, 'performance.setResourceTimingBufferSize(5000)')
@@ -894,8 +918,9 @@ async function scenario(name) {
         if (v.state !== 'visible' || v.fps < 20) throw new Error(`${name}: the window was not drawn (${v.state}, ${v.fps} frames a second): nothing recorded`)
       }
     }
-    fs.writeFileSync(stopFile, '')
-    const samplerCode = await samplerDone
+    await stopSampler()
+    checkStop()
+    const samplerCode = samplerExit
     if (samplerCode !== 0) throw new Error(`the Windows sampler failed (exit ${samplerCode}): nothing recorded for ${name}`)
     const inWindow = samples.filter((s) => s.t >= idleFrom && s.t <= idleEnd).length
     const expected = Math.floor((idleEnd - idleFrom) / (intervalSec * 1000))
@@ -941,7 +966,8 @@ async function scenario(name) {
       if (page) await revokeSelf(page)
       else log(`could not ${revokeHint}`)
     }
-    for (const f of finish) await f()
+    // Each one even when another failed
+    for (const f of finish) await f().catch((e) => log(`${name}: ${e.message}`))
     page?.close()
     browser?.close()
     // A survivor stays in live: cleanup tries again at the end
@@ -972,6 +998,7 @@ try {
       // another on --port
       if (serverPort !== undefined && serverPort !== st.port) throw new Error(`--port ${serverPort} is not your server's port ${st.port}, where termote pair makes the code`)
       realPort = st.port
+      realAuth = st.auth !== false
     }
   }
   for (const name of scenarios) {
@@ -1024,7 +1051,9 @@ const earlier = fs.existsSync(jsonl)
       .map((l) => JSON.parse(l))
       .filter((r) => ['machine', 'server', 'deep', 'idleMinutes', 'intervalSeconds', 'rounds'].every((k) => r[k] === run[k]))
   : []
-const previousOf = (n) => earlier.findLast((r) => r.scenarios?.[n] && !r.scenarios[n].invalid)
+// The latest earlier scenario that compares: valid, and on a server known
+// to have stayed up through it
+const previousOf = (n) => earlier.findLast((r) => r.scenarios?.[n] && !r.scenarios[n].invalid && r.scenarios[n].serverRestarted === false)
 
 const fmt = (v) => (v === undefined || v === null || v === '' ? '–' : String(v))
 // A Markdown table as dprint lays it out (make fmt-check): the first column
@@ -1120,9 +1149,17 @@ process.stdout.write(`\n${baselines.size ? `Compared with ${[...baselines].join(
 
 if (!opt['no-record']) {
   fs.mkdirSync(recordsDir, { recursive: true })
-  let file = path.join(recordsDir, `${run.date}-${run.termote}-windows.md`)
-  for (let i = 2; fs.existsSync(file); i++) file = path.join(recordsDir, `${run.date}-${run.termote}-windows-${i}.md`)
-  fs.writeFileSync(file, markdown)
+  // Created exclusively: another run finishing at once takes the next name
+  let file
+  for (let i = 1; ; i++) {
+    file = path.join(recordsDir, `${run.date}-${run.termote}-windows${i > 1 ? `-${i}` : ''}.md`)
+    try {
+      fs.writeFileSync(file, markdown, { flag: 'wx' })
+      break
+    } catch (e) {
+      if (e.code !== 'EEXIST') throw e
+    }
+  }
   fs.appendFileSync(jsonl, `${JSON.stringify(run)}\n`)
   process.stdout.write(`\nWrote ${path.relative(root, file)} and appended to ${path.relative(root, jsonl)}\n`)
 } else {

@@ -73,7 +73,9 @@ first scenario when `termote status` finds no server running, or one whose proce
 this machine (a container answering on the native port), and S4 stops when `termote pair` makes its
 code on a container. The app's copy reaches the distro's Termote as its WSL target does (a login shell running
 `termote`), and pairs itself as any first run of the app does; Chrome opens the server `termote status` names (the
-one `termote pair` makes the code on) and signs in with that code (it is never printed). With S4, the run stops
+one `termote pair` makes the code on) and signs in with that code (it is never printed), or, when that server runs with `--no-auth`, opens
+the PWA without signing in. Only the `desktop-link` this run's copy started is measured (its wrapper marks it):
+your own app's, even one that reconnects meanwhile, is left out. With S4, the run stops
 before the first scenario when that server has no web port (`--web=false`) or `--port` names another port: `--port`
 only checks. Its Claude Code agents are the panes the server says run `claude`, whatever they are named;
 S1 needs none. Each copy revokes its own device at the end; if a run stops before that, revoke the device named

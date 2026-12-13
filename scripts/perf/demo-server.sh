@@ -128,7 +128,11 @@ case $cmd in
     # Only a demo this dir started: demo-env.sh writes mux just before it
     # starts Herdr on the port's socket
     if [ -f "$work/mux" ]; then
-      TERMOTE_PORT=$port "$root/video/capture/demo-env.sh" stop "$work" || true
+      # With the PATH start saved (where it found herdr), not this shell's:
+      # a recovery shell without herdr would otherwise stop nothing
+      demo_path=$PATH
+      [ -f "$work/path" ] && demo_path=$(cat "$work/path")
+      PATH="$demo_path" TERMOTE_PORT=$port "$root/video/capture/demo-env.sh" stop "$work" || true
     fi
     # Only a dir this script made: it holds the demo's port file
     if [ -f "$work/port" ]; then rm -rf "$work"; fi
