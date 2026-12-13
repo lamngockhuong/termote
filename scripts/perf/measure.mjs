@@ -715,8 +715,9 @@ async function scenario(name) {
   const owned = { RootPid: launched.pid, RootStart: launched.start }
   live.set(launched.pid, launched.start)
   const { page, browser, browserVersion } = await openTarget(chrome ? 'chrome' : 'desktop', port, launched.pid)
-  // Set once the code was typed in: before that nothing was paired
-  let paired = false
+  // With --real the app's copy pairs itself at its first start, so it has a
+  // device to revoke; Chrome has one only once its code was typed in
+  let paired = opt.real && !chrome
   try {
     if (chrome) {
       // Your own server: signed in like a phone, with a pairing code typed
@@ -906,6 +907,14 @@ try {
       st = JSON.parse(execFileSync(cliScript, ['status', '--json', '--no-probe']).toString())
     } catch {}
     if (!st?.running) throw new Error('--real measures your native Termote server (termote start), and termote status finds none running; a server only in a container is not supported')
+    // A container may answer on the native port: the server's own PID is
+    // then not a termote serve process of this machine
+    let native = false
+    try {
+      const exe = path.basename(fs.readlinkSync(`/proc/${st.pid}/exe`))
+      native = exe.startsWith('termote') && fs.readFileSync(`/proc/${st.pid}/cmdline`, 'utf8').split('\0').includes('serve')
+    } catch {}
+    if (!native) throw new Error(`the server on port ${st.port} is not a native termote serve of this machine (a container?): --real measures only a native one`)
     if (scenarios.includes('S4')) {
       if (!st.web) throw new Error('S4 with --real needs your server\'s web port, and it runs with --web=false')
       // Chrome opens the server `termote pair` makes the code on, never

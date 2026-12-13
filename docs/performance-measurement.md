@@ -17,7 +17,7 @@ The kit lives in `scripts/perf/`, the results in [`docs/records/perf/`](records/
 
 ## Run it
 
-From WSL on the Windows machine, in a checkout (Node 22 or later, Go, pnpm, Herdr and `jq` in WSL, Chrome
+From WSL on the Windows machine, in a checkout (Node 22 or later, Go, pnpm, Herdr, `jq` and `curl` in WSL, Chrome
 installed on Windows). WSL needs mirrored networking (`networkingMode=mirrored` under `[wsl2]` in
 `%UserProfile%\.wslconfig`, then `wsl --shutdown`): the app's and Chrome's DevTools listen on Windows' loopback,
 which WSL 2's default NAT does not let WSL reach as `127.0.0.1`. The run checks `wslinfo --networking-mode` and
@@ -69,7 +69,8 @@ is measured.
 
 `--real` measures your own native Termote (the one `termote start` runs), never the default. A server that runs
 only in a container (`termote container up`, with no native service) is not supported: the run stops before the
-first scenario when `termote status` finds no native server running, and S4 stops when `termote pair` makes its
+first scenario when `termote status` finds no server running, or one whose process is not a `termote serve` of
+this machine (a container answering on the native port), and S4 stops when `termote pair` makes its
 code on a container. The app's copy reaches the distro's Termote as its WSL target does (a login shell running
 `termote`), and pairs itself as any first run of the app does; Chrome opens the server `termote status` names (the
 one `termote pair` makes the code on) and signs in with that code (it is never printed). With S4, the run stops
