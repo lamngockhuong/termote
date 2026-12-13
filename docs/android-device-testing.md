@@ -51,7 +51,16 @@ env -u TMUX SHELL=/bin/bash HOME="$R/home" XDG_CONFIG_HOME="$R/xdg/config" \
   TERMOTE_PORT=7695 TMUX_SESSION=phone TMUX_SOCKET="$SOCK" TERMOTE_PWA_DIR="$T/pwa" \
   "$T/termote" serve >"$T/serve.log" 2>&1 &
 SERVER=$!
+
+sleep 2   # then go on only if this server holds the port
+ss -ltnpH 'sport = :7695' | grep -q "pid=$SERVER," && echo ready || cat "$T/serve.log"
 ```
+
+The server exits when it cannot listen on the port, and `adb reverse` would then send the phone
+to whatever else listens there: `--fresh` would clear that origin and keys would reach that
+terminal. So go on only after `ready`. A probe of the port is not enough, as it answers for any
+listener; the check matches the listener's process to `$SERVER`. On macOS, use
+`lsof -nP -a -iTCP:7695 -sTCP:LISTEN -p "$SERVER"` instead of `ss`.
 
 The tmux socket is new for each run, so the server never reaches a tmux server that already runs;
 a Unix socket path has a length limit, which a `mktemp -d` directory stays under. `TERMOTE_MUX`
@@ -122,6 +131,11 @@ the gear on the keyboard.
   before each tap, so a tap already sent is not undone, and another Chrome tab or Chrome's own
   menus still pass the check. Keep the test tab and its keyboard on screen while it taps; press
   Back if the address bar opened.
+- `adb forward` to `chrome_devtools_remote` exposes the whole browser, not one tab: anything on
+  this machine that reaches 127.0.0.1:9333 can open any of the phone's Chrome tabs and run code in
+  it, the owner's included. Only the convention of using the test tab's id holds `android-cdp.mjs`
+  to it. Forward only on a trusted machine, remove the forward as soon as the test ends, and test on
+  a phone kept for testing when the owner's tabs must be out of reach.
 - Play Store may update Chrome mid-test; it restarts and the DevTools connection drops. List the
   tabs again before going on.
 
