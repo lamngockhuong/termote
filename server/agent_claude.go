@@ -421,10 +421,9 @@ func parseClaudeRowAs(line []byte, off int64, sidechain bool) (TranscriptEntry, 
 					name = "tool"
 				}
 				in, _ := b["input"].(map[string]any)
-				bg, _ := in["run_in_background"].(bool)
 				e.Parts = append(e.Parts, TranscriptPart{
 					Kind: "tool", Tool: name, ToolID: jsonStr(b["id"]), Input: claudeToolInput(name, in),
-					Detail: claudeToolDetail(name, in), Background: bg,
+					Detail: claudeToolDetail(name, in),
 				})
 			case "tool_result":
 				result, clipped := clampText(stripANSI(toolResultText(b["content"])), claudeMaxResult)

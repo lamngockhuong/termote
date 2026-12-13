@@ -795,13 +795,22 @@ export interface SubagentNode {
   children: SubagentNode[]
 }
 
+// A background command of a Claude Code session still running: a shell
+// (Bash), a Monitor or a Workflow. title: its description, else its
+// command's first line, else the workflow's name (may be empty).
+export interface BackgroundCommand {
+  id: string
+  title: string
+  kind: 'shell' | 'monitor' | 'workflow'
+  startTs?: string
+}
+
 // truncated: more subagents (or deeper ones) than the server lists.
-// endedCalls: the tool calls (toolId) whose background task the transcript
-// reports ended, a shell's as a subagent's.
+// commands: the session's background commands still running, oldest first.
 export interface Subagents {
   nodes: SubagentNode[]
   truncated?: boolean
-  endedCalls?: string[]
+  commands?: BackgroundCommand[]
 }
 
 // The subagents of the pane's Claude session (none for another agent).
@@ -1711,8 +1720,6 @@ export interface TranscriptPart {
   input?: string
   result?: string
   isError?: boolean
-  // Started in the background (Claude Code's run_in_background)
-  background?: boolean
   // The user declined the call in the agent's dialog: not an error
   declined?: boolean
   // What the user answered a question tool (Claude Code's AskUserQuestion)

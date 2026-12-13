@@ -57,13 +57,13 @@ import {
   ChatBackground,
 } from './chat-activity-row'
 import { ChatAsks } from './chat-asks'
-import { ChatBackgroundBar } from './chat-background-bar'
 import { ChatFileLinkContext } from './chat-file-link'
 import { ChatImageViewer } from './chat-image-viewer'
 import { ChatCommandsContext, ChatMarkdownContext } from './chat-message'
 import { ChatOutgoing } from './chat-outgoing'
 import { ChatPendingFirst } from './chat-pending-first'
 import { ChatQueued } from './chat-queued'
+import { ChatRunningCard } from './chat-running'
 import { ChatSubagents } from './chat-subagents'
 import {
   keepRun,
@@ -277,9 +277,10 @@ function AgentChat({
   const sessionShown = hadSession.pane === session.paneId && hadSession.had
   const commands = useChatCommands(session.paneId, session.agentName)
   const { t: translate } = useT()
-  // Settings → Appearance → Background commands bar: what a finished turn
-  // left running in a bar above the composer instead of the list's last row
-  const backgroundBar = useSettings().settings.chatBackgroundBar
+  // Settings → Appearance → Running work in the composer: what runs beside
+  // the conversation in the composer's chip and the card it opens, instead
+  // of the list's last row and the subagents' strip
+  const runningChip = useSettings().settings.chatRunningChip
   // A message that came in after the conversation showed fades in: not its
   // history, nor older messages loaded above it (before the first one known)
   const isNew = useNewKeys(
@@ -810,7 +811,7 @@ function AgentChat({
                       // it, so its working row shows at once
                       <ChatActivityRow activity={null} agent={agent} />
                     ) : (
-                      !backgroundBar &&
+                      !runningChip &&
                       chatInputAgent(session.agentName) &&
                       session.paneId && (
                         <ChatBackground
@@ -856,36 +857,37 @@ function AgentChat({
           )
         )}
       </div>
-      {/* What the finished turn left running, kept in view (the list
-          scrolls, this bar does not) */}
-      {backgroundBar &&
-        status !== 'working' &&
-        // Sent, the agent not working yet: its working row shows instead,
-        // as it does in place of the conversation's row
-        !sentHere.some((o) => o.state === 'sent') &&
-        chatInputAgent(session.agentName) &&
-        session.paneId && (
-          <ChatBackgroundBar
-            paneId={session.paneId}
-            status={status}
-            entries={t.entries}
-            clockOffset={clockOffset ?? 0}
-          />
-        )}
-      {/* Only Claude Code's and OpenCode's sessions have a subagent tree */}
-      {subagentAgent(session.agentName) && paneId && (
-        <ChatSubagents
+      {/* What runs beside the conversation: the card the composer's chip
+          opens, or (the setting off) the strip of the running subagents.
+          Only Claude Code's and OpenCode's sessions have a subagent tree;
+          only Claude Code's subagents have a conversation to read, and a
+          view-only device does not read it (their task and report are plain
+          text there) */}
+      {runningChip && chatInputAgent(session.agentName) ? (
+        <ChatRunningCard
           paneId={paneId}
+          agentName={session.agentName}
+          status={status}
           clockOffset={clockOffset}
-          // Only Claude Code's subagents have a conversation to read, and a
-          // view-only device does not read it (their task and report are
-          // plain text there)
           onOpen={
             session.agentName === 'claude' && !readOnly
               ? openSubagent
               : undefined
           }
         />
+      ) : (
+        subagentAgent(session.agentName) &&
+        paneId && (
+          <ChatSubagents
+            paneId={paneId}
+            clockOffset={clockOffset}
+            onOpen={
+              session.agentName === 'claude' && !readOnly
+                ? openSubagent
+                : undefined
+            }
+          />
+        )
       )}
       {!readOnly && paneId && (
         <ChatAsks

@@ -115,6 +115,7 @@ import { imageFromClipboard, pickImageFile } from '../utils/upload-image'
 import { FILES_VIEW_ID, TERMINAL_VIEW_ID } from '../view-ids'
 import { ChatAttachments } from './chat-attachments'
 import { ChatFileChips } from './chat-file-chips'
+import { ChatRunningChip } from './chat-running'
 import { OpenTerminalButton } from './open-terminal-button'
 import { PromptCard, WaitingCard } from './prompt-card'
 import { SlashCommandList, slashOptionId } from './slash-command-list'
@@ -254,7 +255,8 @@ export function ChatComposer({
   const t = useAgentTranscript(session.paneId)
   const { t: translate } = useT()
   const column = useChatColumn()
-  const enterSends = useSettings().settings.chatSendKey === 'enter'
+  const { chatSendKey, chatRunningChip } = useSettings().settings
+  const enterSends = chatSendKey === 'enter'
   // On a phone Enter is a new line and only the button sends. A narrow window
   // with a mouse (a desktop app snapped to half a screen) still has a
   // keyboard: Ctrl/Cmd+Enter sends there, but Enter alone stays a new line
@@ -1004,11 +1006,23 @@ export function ChatComposer({
       {announcement}
     </p>
   )
+  // While a card takes the composer's place, the chip of what still runs
+  // stays above it (empty, and so hidden, while nothing runs)
+  const runningAbove = chatRunningChip && (
+    <div className={`${column} flex px-3 pb-1 empty:hidden`}>
+      <ChatRunningChip
+        paneId={session.paneId}
+        agentName={session.agentName}
+        status={status}
+      />
+    </div>
+  )
   // An open dialog takes the composer's place; the draft is kept for after.
   if (p.prompt) {
     return (
       <>
         {live}
+        {runningAbove}
         <PromptCard
           // A new dialog (or another tab of one) starts without the last
           // one's notice
@@ -1038,6 +1052,7 @@ export function ChatComposer({
     return (
       <>
         {live}
+        {runningAbove}
         <WaitingCard agentName={session.agentName} showView={showView} />
       </>
     )
@@ -1090,6 +1105,15 @@ export function ChatComposer({
         >
           <TextQuote size={18} aria-hidden="true" />
         </IconButton>
+      )}
+      {/* What still runs (Settings → Appearance → Running work in the
+        composer): opens the card above the composer */}
+      {chatRunningChip && (
+        <ChatRunningChip
+          paneId={session.paneId}
+          agentName={session.agentName}
+          status={status}
+        />
       )}
     </>
   )

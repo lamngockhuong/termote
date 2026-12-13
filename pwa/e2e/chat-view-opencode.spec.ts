@@ -164,10 +164,11 @@ test.describe('chat view of an OpenCode pane', () => {
     await page.keyboard.press('Escape')
     await expect(viewer).toBeHidden()
 
-    // The subagent still running shows under the conversation
-    await expect(page.getByRole('button', { name: '1 subagent running' })).toBeVisible({
-      timeout: 15000,
-    })
+    // The subagent still running: the composer's chip opens the card listing it
+    const chip = page.getByTestId('chat-running-chip')
+    await expect(chip).toHaveText(/1 subagent/, { timeout: 15000 })
+    await chip.click()
+    await expect(page.getByRole('region', { name: 'Running' })).toContainText('1 subagent running')
     const subagents = page.getByRole('list', { name: 'Subagents' })
     await expect(subagents).toContainText(/explore\s*· running/)
     await expect(subagents).toContainText('Explore files')

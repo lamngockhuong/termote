@@ -131,10 +131,10 @@ set_status() {
 # Row ids go on after the rows a resumed transcript has
 seq_n=0
 [ -f "$journal" ] && seq_n=$(wc -l <"$journal")
-entry() { # type, content JSON
+entry() { # type, content JSON[, more fields of the row: ,"toolUseResult":{...}]
   seq_n=$((seq_n + 1))
-  printf '{"type":"%s","uuid":"%s-%04d","timestamp":"%s","cwd":%s,"message":{"role":"%s","content":%s}}\n' \
-    "$1" "${sid:0:31}" "$seq_n" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(json_str "$PWD")" "$1" "$2" >>"$journal"
+  printf '{"type":"%s","uuid":"%s-%04d","timestamp":"%s","cwd":%s,"message":{"role":"%s","content":%s}%s}\n' \
+    "$1" "${sid:0:31}" "$seq_n" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(json_str "$PWD")" "$1" "$2" "${3:-}" >>"$journal"
 }
 # slow_turn works for $1 seconds, reading the keys meanwhile: false as soon
 # as an Escape comes (the turn interrupted), the others dropped.
@@ -408,7 +408,8 @@ submit() {
         descs+=("Rebuild on change" "Follow the server log")
       for i in "${!cmds[@]}"; do
         entry assistant "[{\"type\":\"tool_use\",\"id\":\"toolu_bg_${b}_$i\",\"name\":\"Bash\",\"input\":{\"command\":\"${cmds[$i]}\",\"description\":\"${descs[$i]}\",\"run_in_background\":true}}]"
-        entry user "[{\"type\":\"tool_result\",\"tool_use_id\":\"toolu_bg_${b}_$i\",\"content\":\"Command running in background with ID: bg${b}_$i\"}]"
+        entry user "[{\"type\":\"tool_result\",\"tool_use_id\":\"toolu_bg_${b}_$i\",\"content\":\"Command running in background with ID: bg${b}_$i\"}]" \
+          ",\"toolUseResult\":{\"stdout\":\"\",\"stderr\":\"\",\"backgroundTaskId\":\"bg${b}_$i\"}"
       done
       idle_screen="$screens/2.1.332-done-background-suggestion.txt"
       if [ ${#cmds[@]} -gt 1 ]; then

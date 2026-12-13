@@ -1524,14 +1524,14 @@ export function SettingsModal({
             />
           </SettingsRow>
           <SettingsRow
-            title="settings.chatBackgroundBar"
-            keywords="settings.keywords.chatBackgroundBar"
-            desc={t('settings.chatBackgroundBarDesc')}
+            title="settings.chatRunningChip"
+            keywords="settings.keywords.chatRunningChip"
+            desc={t('settings.chatRunningChipDesc')}
           >
             <Switch
-              label={t('settings.chatBackgroundBar')}
-              checked={settings.chatBackgroundBar}
-              onChange={(v) => onUpdateSetting('chatBackgroundBar', v)}
+              label={t('settings.chatRunningChip')}
+              checked={settings.chatRunningChip}
+              onChange={(v) => onUpdateSetting('chatRunningChip', v)}
             />
           </SettingsRow>
           <SettingsRow
