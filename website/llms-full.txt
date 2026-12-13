@@ -644,6 +644,8 @@ It needs the [native server](/installation/native/) on the same computer (or, on
 
 [Download the app](/download/) for your computer: the page picks the installer for your system, and shows how to open it the first time.
 
+On Windows 11 you can also [get Termote from the Microsoft Store](https://apps.microsoft.com/detail/9PC93GBDGRX7) instead: the Store installs it without a SmartScreen warning and keeps it up to date.
+
 Each release lists the app among its files: an installer per system, and a portable file, which is also the one the app updates itself from:
 
 | System  | Installer (recommended)                                                                    | Portable                                         |
@@ -723,7 +725,9 @@ The app is not signed with an Apple or Microsoft certificate yet, so macOS and W
 
 * Windows
 
-  Run the setup. It installs for your account only, without asking for administrator rights, into `%LOCALAPPDATA%\Programs\Termote`, and adds Termote to the Start menu (a Desktop shortcut if you tick it) and to **Settings → Apps → Installed apps**. 64-bit Windows only: the `arm64` setup is for Windows on Arm, which also runs the `amd64` one. The setup speaks English or Vietnamese, following Windows. Or unzip the zip anywhere you can write and open `termote-desktop.exe` (portable). It uses WebView2, part of Windows 10 and 11.
+  On Windows 11, the simplest is the [Microsoft Store](https://apps.microsoft.com/detail/9PC93GBDGRX7): click **Get**, then open Termote from the Start menu. SmartScreen does not ask, and the Store updates the app. The Store copy keeps its own settings and sign-ins, apart from a setup or zip install, so it pairs with your server once more as a device of its own.
+
+  Otherwise run the setup. It installs for your account only, without asking for administrator rights, into `%LOCALAPPDATA%\Programs\Termote`, and adds Termote to the Start menu (a Desktop shortcut if you tick it) and to **Settings → Apps → Installed apps**. 64-bit Windows only: the `arm64` setup is for Windows on Arm, which also runs the `amd64` one. The setup speaks English or Vietnamese, following Windows. Or unzip the zip anywhere you can write and open `termote-desktop.exe` (portable). It uses WebView2, part of Windows 10 and 11.
 
   1. SmartScreen shows `Windows protected your PC`. Click **More info**.
   2. Click `Run anyway`. Later launches open without asking.
@@ -855,7 +859,9 @@ Settings → Updates shows the app’s version next to the server’s, and says 
 
 The app downloads its new version from the release in the background, the bar showing how far it got (`v2.46.0 ▬▬▬ 57% ✕`; ✕ cancels the download), checks the signature of `checksums.txt` and the file’s sha256, and unpacks it. Then the bar says the new version is ready, with a **Restart** button: the app closes its windows and opens again as the new version only when you click it. If you quit the app instead, it installs the new version as it quits, and the next launch opens it (on Windows, not when the computer logs off or shuts down: the app asks again next time). ✕ on the ready bar hides it; the new version still installs when you quit. Close the app’s other windows before you restart: while another copy of the app runs, the restart stops and says so, and the new version stays ready: close the other copy, then press **Restart** again (another copy may run while it downloads). Your settings, targets and sign-ins stay. The app never goes back to an older version and never takes an unsigned release. If the new version does not start within three minutes of a restart, the old one puts itself back; a version installed on quit that fails its first two starts is put back the same way.
 
-It updates itself where it can replace its own file:
+A copy from the Microsoft Store never updates itself: the Store does, usually a few days after each release, once the Store has reviewed it. Settings says so, and after the server updates, the app may say it is too old until the Store brings the new version.
+
+Elsewhere it updates itself where it can replace its own file:
 
 * **Linux**: the AppImage, run as one (not extracted). A `.deb` or `.rpm` install does not update itself: Settings says so, and you install the new package the way you installed the first one (`sudo apt install ./<new>.deb`, `sudo dnf install ./<new>.rpm`).
 * **Windows**: the installed app, and `termote-desktop.exe` from the zip under that name, in a folder you can write (not Program Files), with Smart App Control off. **Installed apps** then shows the new version too. Running a newer setup over the installed app also updates it, and keeps your Desktop shortcut choice.
@@ -869,7 +875,7 @@ The terminal backend’s update is the server’s own as well: **Terminal backen
 
 [Section titled “Removing the app”](#removing-the-app)
 
-* **Windows**: **Settings → Apps → Installed apps → Termote → Uninstall** (or the zip’s folder, deleted). The uninstaller removes the app, its shortcuts and what its updates left beside it. It keeps your settings and sign-ins (`%LOCALAPPDATA%\termote-desktop` and WebView2’s `%AppData%\termote-desktop.exe`) unless you tick the box to delete them; they are shared with any portable copy of the app on this computer. The Termote server and its `%LOCALAPPDATA%\termote` are never touched.
+* **Windows**: **Settings → Apps → Installed apps → Termote → Uninstall** (or the zip’s folder, deleted). The uninstaller removes the app, its shortcuts and what its updates left beside it. It keeps your settings and sign-ins (`%LOCALAPPDATA%\termote-desktop` and WebView2’s `%AppData%\termote-desktop.exe`) unless you tick the box to delete them; they are shared with any portable copy of the app on this computer. The Termote server and its `%LOCALAPPDATA%\termote` are never touched. A copy from the Microsoft Store is uninstalled the same way, or from its Start menu entry; Windows removes its settings and sign-ins with it.
 * **macOS**: drag `Termote.app` to the Trash.
 * **Linux**: `sudo apt remove termote-desktop` or `sudo dnf remove termote-desktop`, or delete the AppImage.
 
