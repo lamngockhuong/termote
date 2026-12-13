@@ -726,7 +726,13 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   sends Wails errors to its own log (`ErrorHandler`). `TestReleaseBuildHasNoDevTools` (run with
   `-tags production` by `make test-desktop` and CI's `desktop-test`) checks the linked Wails drops DevTools
   under the tag, `TestDevBuildHasDevTools` that a development build keeps them; `make build-desktop` and
-  `go test` keep DevTools for development
+  `go test` keep DevTools for development. A development build started with `TERMOTE_DESKTOP_DEVTOOLS_PORT`
+  (a port from 1024 to 65535, anything else ignored) adds `--remote-debugging-port` to `WebView2BrowserArgs`
+  (`devtools_port_dev.go`); the `production` tag compiles `devtools_port_release.go` instead, which adds
+  nothing, and `TestReleaseBuildIgnoresDevtoolsPort` checks it with the variable set. Chromium listens on
+  `127.0.0.1` only, and no `--remote-allow-origins` is passed, so a WebSocket a web page opens (it sends an
+  Origin) is refused with 403; any local program of any user can still drive the window, its token and session
+  included, which is why only a development build, and only on request, opens it
 - **Desktop Microsoft Store channel** (`scripts/package-desktop-msix.ps1`, `desktop/build/windows/msix/`,
   `.github/workflows/desktop-msix.yml`, the `desktop-msix` jobs of `release.yml` and `ci.yml`): the Store's
   bundle holds the published release's own exes and nothing built for it. `desktop-msix.yml` takes only a
