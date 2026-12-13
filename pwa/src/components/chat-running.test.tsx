@@ -173,6 +173,29 @@ describe('ChatRunningCard', () => {
     expect(screen.queryByRole('region', { name: 'Running' })).toBeNull()
   })
 
+  it('closes on a tap outside it, not on one inside it or on the chip', () => {
+    activity.value = { activity: { background: '1 shell' }, dialog: false }
+    render(
+      <>
+        {both()}
+        <textarea aria-label="Message" />
+      </>,
+    )
+    const chip = screen.getByTestId('chat-running-chip')
+    fireEvent.click(chip)
+    const card = () => screen.queryByRole('region', { name: 'Running' })
+    fireEvent.pointerDown(screen.getByText('1 shell running'))
+    expect(card()).toBeInTheDocument()
+    // The chip's own click closes it, once
+    fireEvent.pointerDown(chip)
+    expect(card()).toBeInTheDocument()
+    fireEvent.click(chip)
+    expect(card()).toBeNull()
+    fireEvent.click(chip)
+    fireEvent.pointerDown(screen.getByRole('textbox', { name: 'Message' }))
+    expect(card()).toBeNull()
+  })
+
   it('closes by itself once nothing runs', () => {
     subagents.tree = { nodes: [running('a1', 'Trace the lexer')] }
     const { rerender } = render(both())
