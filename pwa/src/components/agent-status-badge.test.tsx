@@ -28,6 +28,21 @@ describe('AgentStatusBadge', () => {
     )
   })
 
+  // The span around the icon turns, never the <svg> itself: Chromium
+  // animates an SVG element on the main thread, painting every frame
+  it('spins only a working agent, on the span around its icon', () => {
+    const { container } = render(<AgentStatusBadge status="working" />)
+    const svg = container.querySelector('svg')!
+    expect(svg.getAttribute('class')).not.toMatch(/animate/)
+    expect(svg.parentElement).toHaveAttribute('data-motion', 'spin')
+    expect(svg.parentElement).toHaveClass('motion-safe:animate-icon-spin')
+    for (const status of ['blocked', 'done', 'idle'] as const) {
+      const { container: other } = render(<AgentStatusBadge status={status} />)
+      expect(other.querySelector('[data-motion]')).toBeNull()
+      expect(other.querySelector('[class*="animate"]')).toBeNull()
+    }
+  })
+
   it('passes the size to the icon', () => {
     const { container } = render(<AgentStatusBadge status="idle" size={10} />)
     expect(container.querySelector('svg')).toHaveAttribute('width', '10')

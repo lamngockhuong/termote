@@ -13,7 +13,12 @@ import type { AgentStatus } from '../types/session'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { formatElapsed } from './chat-activity-row'
 import { useServerSeconds } from './chat-subagents'
-import { formatTokens, SUBAGENT_STATUS, SubagentTree } from './subagent-tree'
+import {
+  formatTokens,
+  SUBAGENT_STATUS,
+  SubagentStatusIcon,
+  SubagentTree,
+} from './subagent-tree'
 import { FOCUS_RING, IconButton } from './ui/button'
 
 // Settings → Appearance → Running work in the composer: what runs beside the
@@ -77,7 +82,7 @@ export function ChatRunningChip({ paneId, agentName, status }: Where) {
         {running ? (
           <span
             aria-hidden="true"
-            className="size-1.5 shrink-0 rounded-full bg-warning motion-safe:animate-pulse"
+            className="size-1.5 shrink-0 rounded-full bg-warning motion-safe:animate-icon-pulse"
           />
         ) : (
           <History size={12} aria-hidden="true" className="shrink-0" />
@@ -281,7 +286,7 @@ function EndedRow({
   onOpen?: (node: SubagentNode) => void
 }) {
   const { t } = useT()
-  const { Icon, className, word } = SUBAGENT_STATUS[item.status]
+  const { word } = SUBAGENT_STATUS[item.status]
   const { command, node } = item
   const title = command
     ? visibleUnsafe(command.title) || t('chat.running.untitled')
@@ -298,12 +303,7 @@ function EndedRow({
     .join(' · ')
   const row = (
     <>
-      <Icon
-        size={14}
-        role="img"
-        aria-label={t(word)}
-        className={`mt-0.5 shrink-0 ${className}`}
-      />
+      <SubagentStatusIcon status={item.status} size={14} label={t(word)} />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-[13px] text-fg">{title}</span>
         <span className="truncate text-[11.5px] text-fg-muted tabular-nums">

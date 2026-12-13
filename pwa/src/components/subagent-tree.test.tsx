@@ -132,14 +132,15 @@ describe('SubagentTree', () => {
     expect(items[4]).toHaveTextContent('stopped')
     expect(items[4]).not.toHaveTextContent('failed')
     // Only a running subagent's icon glows, and only with motion allowed
-    const pulsing = document.querySelectorAll('[class*="animate-pulse"]')
+    const pulsing = document.querySelectorAll('[data-motion]')
     expect(pulsing).toHaveLength(1)
-    expect(pulsing[0].getAttribute('class')).toMatch(
-      /motion-safe:animate-pulse/,
-    )
+    expect(pulsing[0]).toHaveAttribute('data-motion', 'pulse')
+    expect(pulsing[0]).toHaveClass('motion-safe:animate-icon-pulse')
     expect(items[1].contains(pulsing[0])).toBe(true)
     // It only glows, so it is not drawn as a spinner that never turns
-    expect(pulsing[0].getAttribute('class')).not.toMatch(/lucide-loader/)
+    expect(pulsing[0].querySelector('svg')?.getAttribute('class')).not.toMatch(
+      /lucide-loader|animate/,
+    )
   })
 
   it('counts what it does not draw', () => {

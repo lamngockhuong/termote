@@ -5,19 +5,21 @@ import type { MessageKey } from '../i18n/messages/en'
 import type { Translate } from '../i18n/translate'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { FOCUS_RING } from './ui/button'
+import { IconMotion } from './ui/icon-motion'
 import { Skeleton } from './ui/skeleton'
 
 // At most this many subagents are drawn; the rest are counted.
 export const SUBAGENT_TREE_MAX = 20
 
-// Each status has its own icon. A running one glows slowly (opacity only),
-// still when the user asks for reduced motion, so it is not shaped like a
-// spinner: one that never turns reads as frozen.
+// Each status has its own icon. A running one glows slowly (opacity only,
+// IconMotion), still when the user asks for reduced motion, so it is not
+// shaped like a spinner: one that never turns reads as frozen.
 export const SUBAGENT_STATUS = {
   running: {
     Icon: CircleDot,
-    className: 'text-warning motion-safe:animate-pulse',
+    className: 'text-warning',
     word: 'chat.subagent.running',
+    motion: 'pulse',
   },
   done: {
     Icon: CircleCheck,
@@ -35,6 +37,34 @@ export const SUBAGENT_STATUS = {
     word: 'chat.subagent.failed',
   },
 } as const
+
+// A subagent's status icon: read out as label when one is given, else
+// hidden from a screen reader (the row says it)
+export function SubagentStatusIcon({
+  status,
+  size,
+  label,
+}: {
+  status: keyof typeof SUBAGENT_STATUS
+  size: number
+  label?: string
+}) {
+  const style = SUBAGENT_STATUS[status]
+  const icon = (
+    <style.Icon
+      size={size}
+      {...(label
+        ? { role: 'img', 'aria-label': label }
+        : { 'aria-hidden': true })}
+      className={`mt-0.5 shrink-0 ${style.className}`}
+    />
+  )
+  return 'motion' in style ? (
+    <IconMotion motion={style.motion}>{icon}</IconMotion>
+  ) : (
+    icon
+  )
+}
 
 // Every node of nodes, depth first, in the order they are drawn.
 export function flattenSubagents(nodes: readonly SubagentNode[]) {
@@ -138,14 +168,9 @@ export function SubagentTree({ tree, error, now, onOpen }: Props) {
     <div className="flex flex-col gap-1">
       <ul aria-label={t('chat.subagent.list')} className="flex flex-col gap-1">
         {shown.map((n) => {
-          const { Icon, className } = SUBAGENT_STATUS[n.status]
           const row = (
             <>
-              <Icon
-                size={13}
-                aria-hidden="true"
-                className={`mt-0.5 shrink-0 ${className}`}
-              />
+              <SubagentStatusIcon status={n.status} size={13} />
               <span className="flex min-w-0 flex-col">
                 <span className="flex min-w-0 items-center gap-1">
                   <span className="truncate font-semibold text-fg">

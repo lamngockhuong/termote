@@ -50,6 +50,10 @@ describe('SetupRunChip', () => {
     expect(setupRunTone(run)).toBe(tone)
     // A spinner only while it runs
     expect(chip.querySelector('svg') !== null).toBe(r.state === 'running')
+    // Turned by the span around it, never the <svg> (painted every frame)
+    expect(chip.querySelector('[data-motion="spin"]') !== null).toBe(
+      r.state === 'running',
+    )
   })
 
   it('names a teardown in Vietnamese too', () => {

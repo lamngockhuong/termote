@@ -15,6 +15,7 @@ import { serverErrorText } from '../utils/server-error'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { runRunning } from '../utils/worktree-setup'
 import { Button } from './ui/button'
+import { IconMotion } from './ui/icon-motion'
 
 export type SetupRunKind = 'setup' | 'teardown'
 
@@ -102,11 +103,9 @@ export function SetupRunChip({
       className={`inline-flex items-center gap-1 rounded-full border px-2 text-[11px] ${TONE_CLASSES[tone]}`}
     >
       {tone === 'running' && (
-        <LoaderCircle
-          size={11}
-          aria-hidden="true"
-          className="motion-safe:animate-spin"
-        />
+        <IconMotion motion="spin">
+          <LoaderCircle size={11} aria-hidden="true" />
+        </IconMotion>
       )}
       {stateOnly ? setupStateWords(run, t) : setupRunText(run, kind, t)}
     </span>

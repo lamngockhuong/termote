@@ -5,6 +5,7 @@ import type { SubagentNode } from '../hooks/use-mux-api'
 import { useSubagents } from '../hooks/use-subagents'
 import { useT } from '../i18n/i18n-context'
 import { flattenSubagents, SubagentTree } from './subagent-tree'
+import { IconMotion } from './ui/icon-motion'
 
 // The subagents still running, under the conversation of a Claude session:
 // they run in the background, so the conversation itself does not say when
@@ -71,11 +72,13 @@ export function ChatSubagents({
           onClick={() => setOpen((o) => !o)}
           className="flex w-full min-w-0 items-center gap-2 rounded-sm text-left text-[12px] text-fg-muted hover:text-fg focus-visible:outline-2 focus-visible:outline-accent"
         >
-          <Bot
-            size={13}
-            aria-hidden="true"
-            className="shrink-0 text-warning motion-safe:animate-pulse"
-          />
+          <IconMotion motion="pulse">
+            <Bot
+              size={13}
+              aria-hidden="true"
+              className="shrink-0 text-warning"
+            />
+          </IconMotion>
           <span className="min-w-0 flex-1 truncate">{label}</span>
           <ChevronDown
             size={14}

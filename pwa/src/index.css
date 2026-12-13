@@ -653,6 +653,28 @@ body {
   }
 }
 
+/* An icon that keeps moving while an agent works (ui/icon-motion.tsx):
+   eight steps a cycle, so a window left open draws 8 frames a second instead
+   of 60. Chromium animates an SVG element's transform or opacity on the main
+   thread, painting the page every frame: these go on the HTML span around
+   the icon, which the compositor animates. */
+@theme {
+  --animate-icon-spin: icon-spin 1s steps(8) infinite;
+  --animate-icon-pulse: icon-pulse 2s steps(8) infinite;
+
+  @keyframes icon-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  @keyframes icon-pulse {
+    50% {
+      opacity: 0.5;
+    }
+  }
+}
+
 /* The brand mark's blink (brand-mark.tsx): the eyes, cut out through a mask,
    squash on their centre line, as the intro video's owl does. Keyframes end
    open, so a blink cut short below leaves the eyes as they were. The squash

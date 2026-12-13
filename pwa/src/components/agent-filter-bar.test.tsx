@@ -143,12 +143,15 @@ describe('AgentFilterBar', () => {
     const spinning = screen
       .getByRole('radio', { name: 'Working, 3 sessions' })
       .querySelector('svg')
-    expect(spinning).toHaveClass('text-warning', 'motion-safe:animate-spin')
+    expect(spinning).toHaveClass('text-warning')
+    expect(spinning?.getAttribute('class')).not.toMatch(/animate/)
+    // The span around it turns (an <svg>'s animation paints every frame)
+    expect(spinning?.parentElement).toHaveClass('motion-safe:animate-icon-spin')
     const others = ['Needs you, 2 sessions', 'Agents, 5 sessions'].map((name) =>
-      screen.getByRole('radio', { name }).querySelector('svg'),
+      screen.getByRole('radio', { name }),
     )
-    for (const icon of others) {
-      expect(icon).not.toHaveClass('motion-safe:animate-spin')
+    for (const segment of others) {
+      expect(segment.querySelector('[data-motion]')).toBeNull()
     }
   })
 
@@ -158,7 +161,7 @@ describe('AgentFilterBar', () => {
       .getByRole('radio', { name: 'Working, 0 sessions' })
       .querySelector('svg')
     expect(icon).toHaveClass('text-fg-subtle')
-    expect(icon).not.toHaveClass('motion-safe:animate-spin')
+    expect(icon?.parentElement).not.toHaveAttribute('data-motion')
   })
 
   it('renders icon for agents (Bot)', () => {

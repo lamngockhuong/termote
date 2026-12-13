@@ -2,6 +2,7 @@ import { Bot, CircleAlert, LoaderCircle } from 'lucide-react'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import type { SessionSummary, SidebarFilter } from '../utils/session-filter'
+import { IconMotion, type IconMotionKind } from './ui/icon-motion'
 import { SegmentedControl, type SegmentOption } from './ui/segmented-control'
 
 interface Props {
@@ -41,19 +42,20 @@ function segment(
   count: string,
   words?: string,
   dot?: string,
+  motion?: IconMotionKind,
 ): SegmentOption<SidebarFilter> {
   const label = `${name}, ${count}`
   return {
     value,
     label,
-    content: countContent(Icon, active, n, label, words, dot),
+    content: countContent(Icon, active, n, label, words, dot, motion),
   }
 }
 
 // Icon and count, so four segments fit the sidebar; the label names it, and
 // the title shows that name on hover. A zero count is drawn muted and still;
-// any other takes the segment's active classes (Working spins, as its badge
-// does). The size is even: an odd one spins visibly off its centre.
+// any other takes the segment's active classes and motion (Working spins, as
+// its badge does). The size is even: an odd one spins visibly off its centre.
 // With its words (a chip): a dot in the state's colour, then "Needs you · 1"
 function countContent(
   Icon: Icon,
@@ -62,6 +64,7 @@ function countContent(
   label: string,
   words?: string,
   dot?: string,
+  motion?: IconMotionKind,
 ) {
   if (words)
     return (
@@ -73,13 +76,16 @@ function countContent(
         {words}
       </span>
     )
+  const icon = (
+    <Icon
+      size={14}
+      aria-hidden="true"
+      className={`shrink-0 ${n > 0 ? active : 'text-fg-subtle'}`}
+    />
+  )
   return (
     <span title={label} className="flex items-center gap-1 tabular-nums">
-      <Icon
-        size={14}
-        aria-hidden="true"
-        className={`shrink-0 ${n > 0 ? active : 'text-fg-subtle'}`}
-      />
+      {n > 0 && motion ? <IconMotion motion={motion}>{icon}</IconMotion> : icon}
       {n}
     </span>
   )
@@ -124,11 +130,12 @@ export function AgentFilterBar({
       'working',
       t('tasks.filter.working'),
       LoaderCircle,
-      'text-warning motion-safe:animate-spin',
+      'text-warning',
       summary.working,
       count(summary.working),
       shown(t('tasks.filter.working'), summary.working),
       'bg-warning',
+      'spin',
     ),
   ]
   if (unit === 'session') {
