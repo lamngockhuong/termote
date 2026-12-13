@@ -30,6 +30,16 @@ The scripts are in `scripts/dev/`:
 
    With WSL's mirrored networking, `adb.exe reverse` reaches a server listening in WSL.
 
+3. Name the phone, so no command reaches another device that is plugged in, and so an `adb`
+   command fails rather than guesses when the phone is gone. `adb` reads `ANDROID_SERIAL` itself,
+   `android-tap.sh` included; a Windows `adb.exe` gets it from WSL only through `WSLENV`:
+
+   ```bash
+   adb devices                                    # the phone's serial, first column
+   export ANDROID_SERIAL=<serial>
+   export WSLENV=ANDROID_SERIAL${WSLENV:+:$WSLENV}  # WSL with adb.exe only
+   ```
+
 ### A throwaway server
 
 Never test against your own server: build one and run it with its own home, XDG directories and
@@ -156,10 +166,13 @@ Then remove this test's mappings, and only those, before the server stops: once 
 holds the port, anything that listens there next would get the phone's connections.
 
 ```bash
-adb reverse --remove tcp:7695; adb forward --remove tcp:9333
-adb reverse --list; adb forward --list     # neither may list 7695 or 9333 any more
-kill "$SERVER"; tmux -S "$SOCK" kill-server; rm -rf "$T"
+adb reverse --remove tcp:7695 && adb forward --remove tcp:9333 &&
+  ! adb reverse --list | grep -q ':7695' && ! adb forward --list | grep -q ':9333' &&
+  { kill "$SERVER"; tmux -S "$SOCK" kill-server; rm -rf "$T"; }
 ```
+
+The server stops only if both mappings are gone; if not, find out why (`adb devices`) and remove
+them before you stop it.
 
 If the server stops on its own during the test, remove the reverse mapping at once, the same
 way.
