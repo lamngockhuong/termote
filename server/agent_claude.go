@@ -115,7 +115,20 @@ func claudeTranscriptAt(root, id, path string) (string, error) {
 }
 
 // locateClaudeTranscript finds <root>/projects/*/<id>.jsonl, root resolved.
+// Searching lists every project dir, which costs a directory read per project
+// (hundreds on a long-used machine) and runs for every pane each time the
+// agents are summarized, so a path once found is kept (claudeFound) and only
+// checked again the next time, as the search checks it: it must still resolve
+// to a regular file inside root. A session that has no file yet is searched
+// again each time, so its first message is seen at once.
 func locateClaudeTranscript(root, id string) (string, error) {
+	key := root + "\x00" + id
+	if m, ok := claudeFound.get(key); ok {
+		if real, ok := claudeTranscriptIn(root, m); ok {
+			return real, nil
+		}
+		claudeFound.drop(key)
+	}
 	matches, err := filepath.Glob(filepath.Join(root, "projects", "*", id+".jsonl"))
 	if err != nil {
 		return "", err
@@ -125,15 +138,59 @@ func locateClaudeTranscript(root, id string) (string, error) {
 		return "", errTranscriptNotWritten
 	}
 	for _, m := range matches {
-		real, err := filepath.EvalSymlinks(m)
-		if err != nil || !pathWithin(root, real) {
-			continue
-		}
-		if fi, err := os.Stat(real); err == nil && fi.Mode().IsRegular() {
+		if real, ok := claudeTranscriptIn(root, m); ok {
+			claudeFound.put(key, m)
 			return real, nil
 		}
 	}
 	return "", errNoTranscript
+}
+
+// claudeTranscriptIn resolves m, a path the search matched, when it is a
+// regular file inside root.
+func claudeTranscriptIn(root, m string) (string, bool) {
+	real, err := filepath.EvalSymlinks(m)
+	if err != nil || !pathWithin(root, real) {
+		return "", false
+	}
+	if fi, err := os.Stat(real); err != nil || !fi.Mode().IsRegular() {
+		return "", false
+	}
+	return real, true
+}
+
+// claudeFoundMax bounds claudeFound: past it the map starts over, which costs
+// one search per session still in use.
+const claudeFoundMax = 4096
+
+// claudeFound keeps the path the search matched per root and session id.
+var claudeFound = &foundPaths{m: map[string]string{}}
+
+type foundPaths struct {
+	mu sync.Mutex
+	m  map[string]string
+}
+
+func (f *foundPaths) get(key string) (string, bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	p, ok := f.m[key]
+	return p, ok
+}
+
+func (f *foundPaths) put(key, path string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if len(f.m) >= claudeFoundMax {
+		clear(f.m)
+	}
+	f.m[key] = path
+}
+
+func (f *foundPaths) drop(key string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	delete(f.m, key)
 }
 
 // pathWithin reports whether p is inside dir (both already resolved).

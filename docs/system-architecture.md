@@ -766,7 +766,9 @@ the middle of a turn as well as for a resume, so a turn killed and then resumed 
 until the next turn ends. Herdr reports its own status.
 
 **Transcript.** `<claudeDir>/projects/*/<sessionId>.jsonl`, with `sessionId` a UUID and the
-resolved path inside that config dir. Reads are incremental from a signed `cursor` (a position
+resolved path inside that config dir. The path a search found is kept per config dir and session and checked again on
+each use (resolved inside the config dir, a regular file), so the project dirs are listed once per session, not
+on every read; a session with no file yet is searched for each time. Reads are incremental from a signed `cursor` (a position
 in one file), or backwards with `before`; lines over 2 MB are skipped and image blocks are
 dropped from the entries. When the cursor names another session or a file that was replaced,
 the server reads the end of the current file again and answers `reset: true`: the entries
