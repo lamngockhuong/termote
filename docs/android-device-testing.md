@@ -167,9 +167,15 @@ holds the port, anything that listens there next would get the phone's connectio
 
 ```bash
 adb reverse --remove tcp:7695 && adb forward --remove tcp:9333 &&
-  ! adb reverse --list | grep -q ':7695' && ! adb forward --list | grep -q ':9333' &&
+  R=$(adb reverse --list) && F=$(adb forward --list) &&
+  awk '$2 == "tcp:7695" { f = 1 } END { exit f }' <<<"$R" &&
+  awk '$2 == "tcp:9333" { f = 1 } END { exit f }' <<<"$F" &&
   { kill "$SERVER"; tmux -S "$SOCK" kill-server; rm -rf "$T"; }
 ```
+
+Each list must come back (a failed `--list` stops the chain), and each port is matched in the
+column of its own end: the phone's side for `reverse`, this machine's for `forward`, so another
+mapping that only points at 7695 or 9333 does not count.
 
 The server stops only if both mappings are gone; if not, find out why (`adb devices`) and remove
 them before you stop it.
