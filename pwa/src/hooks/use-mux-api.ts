@@ -795,22 +795,27 @@ export interface SubagentNode {
   children: SubagentNode[]
 }
 
-// A background command of a Claude Code session still running: a shell
-// (Bash), a Monitor or a Workflow. title: its description, else its
-// command's first line, else the workflow's name (may be empty).
+// A background command of a Claude Code session: a shell (Bash), a Monitor
+// or a Workflow. title: its description, else its command's first line,
+// else the workflow's name (may be empty). An ended one has its status (as
+// a subagent's) and, when its end was written with one, its endTs.
 export interface BackgroundCommand {
   id: string
   title: string
   kind: 'shell' | 'monitor' | 'workflow'
   startTs?: string
+  status?: 'done' | 'stopped' | 'error'
+  endTs?: string
 }
 
 // truncated: more subagents (or deeper ones) than the server lists.
-// commands: the session's background commands still running, oldest first.
+// commands: the session's background commands still running, oldest first;
+// ended: the last ones to end, the last first.
 export interface Subagents {
   nodes: SubagentNode[]
   truncated?: boolean
   commands?: BackgroundCommand[]
+  ended?: BackgroundCommand[]
 }
 
 // The subagents of the pane's Claude session (none for another agent).

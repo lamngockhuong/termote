@@ -145,7 +145,8 @@ test.describe('a subagent conversation', () => {
       timeout: 15000,
     })
 
-    // It ends: the chip and its card go, the sheet stays, done
+    // It ends: the chip stays, dimmed, its card says nothing runs and lists
+    // it as ended; the sheet stays, done
     appendFileSync(
       journal,
       `${JSON.stringify({
@@ -156,8 +157,9 @@ test.describe('a subagent conversation', () => {
           '<task-notification>\n<task-id>e2esub2</task-id>\n<status>completed</status>\n</task-notification>',
       })}\n`,
     )
-    await expect(chip).toBeHidden({ timeout: 15000 })
-    await expect(running).toBeHidden()
+    await expect(chip).toHaveText(/1 ended/, { timeout: 15000 })
+    await expect(running).toContainText('Nothing running right now')
+    await expect(running).toContainText('1 recently ended')
     await expect(sheet).toBeVisible()
     await expect(sheet).toContainText(/done/)
     await page.keyboard.press('Escape')

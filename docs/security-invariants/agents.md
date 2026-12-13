@@ -233,7 +233,9 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   TaskStop/KillShell answer. Task ids must match `^[A-Za-z0-9_-]{1,64}$`; each is sent as its id, kind
   (shell, monitor, workflow), start time and a title (the call's description, else its command's first
   line, else the workflow's name: space collapsed, 200 runes at most), which the transcript already
-  sends the same reader; 500 are kept per session, the newest 50 running sent. The directory is
+  sends the same reader; 500 are kept per session, the newest 50 running sent. `ended` lists the
+  last 10 to end, with the status (`done`, `stopped`, `error`) and the end time read from the same
+  rows (normalized, never passed on as written). The directory is
   `projects/<proj>/<sessionId>/subagents` under the resolved `claudeDir`,
   only when `Locate` resolved the transcript to `projects/<proj>/<sessionId>.jsonl` there; it is opened
   through `os.Root` with every step checked by `Lstat` to be a plain directory (a symlink or a junction

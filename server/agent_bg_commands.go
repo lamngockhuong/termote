@@ -32,17 +32,22 @@ const (
 	// calls wait for their answer.
 	bgCommandsMax = 500
 	bgCallsMax    = 512
-	// bgCommandsListed running commands are sent, the newest.
+	// bgCommandsListed running commands are sent, the newest;
+	// bgEndedListed ended ones, the last to end.
 	bgCommandsListed = 50
+	bgEndedListed    = 10
 )
 
-// bgCommand is a running background command as sent. Kind: shell, monitor
-// or workflow.
+// bgCommand is a background command as sent. Kind: shell, monitor or
+// workflow. An ended one has its Status (done, stopped or error, as a
+// subagent's) and, when its end row has one, its EndTS.
 type bgCommand struct {
 	ID      string `json:"id"`
 	Title   string `json:"title"`
 	Kind    string `json:"kind"`
 	StartTS string `json:"startTs,omitempty"`
+	Status  string `json:"status,omitempty"`
+	EndTS   string `json:"endTs,omitempty"`
 }
 
 // bgCall is a Bash, Monitor or Workflow call not answered yet.
@@ -53,8 +58,9 @@ type bgCommands struct {
 	// started: the commands by task id; order: their ids, oldest first
 	started map[string]bgCommand
 	order   []string
-	// stopped: the commands a TaskStop or KillShell ended
-	stopped map[string]bool
+	// stopped: the commands a TaskStop or KillShell ended, at the time of
+	// its answer ("" when the row has none)
+	stopped map[string]string
 }
 
 var (
@@ -172,9 +178,9 @@ func (ss *subagentSession) addCommandRow(line []byte) {
 		}
 		if bgTaskIDRe.MatchString(stop) {
 			if c.stopped == nil {
-				c.stopped = map[string]bool{}
+				c.stopped = map[string]string{}
 			}
-			c.stopped[stop] = true
+			c.stopped[stop] = ts
 		}
 		return
 	}
@@ -224,11 +230,41 @@ func (ss *subagentSession) runningCommands() []bgCommand {
 	var out []bgCommand
 	for i := len(c.order) - 1; i >= 0 && len(out) < bgCommandsListed; i-- {
 		id := c.order[i]
-		if _, ended := ss.ends[id]; ended || c.stopped[id] {
+		if _, ended := ss.ended(id); ended {
 			continue
 		}
 		out = append(out, c.started[id])
 	}
 	slices.Reverse(out)
 	return out
+}
+
+// ended is how command id ended: its notice's status, else a stop's.
+func (ss *subagentSession) ended(id string) (subagentEnd, bool) {
+	if e, ok := ss.ends[id]; ok {
+		return subagentEnd{status: endStatus(e.status), ts: e.ts}, true
+	}
+	if ts, ok := ss.commands.stopped[id]; ok {
+		return subagentEnd{status: "stopped", ts: ts}, true
+	}
+	return subagentEnd{}, false
+}
+
+// endedCommands is the commands an end was read for, at most bgEndedListed:
+// the last to end first (one whose end has no time, after those).
+func (ss *subagentSession) endedCommands() []bgCommand {
+	c := &ss.commands
+	var out []bgCommand
+	for i := len(c.order) - 1; i >= 0; i-- {
+		cmd := c.started[c.order[i]]
+		if e, ok := ss.ended(cmd.ID); ok {
+			cmd.Status, cmd.EndTS = e.status, e.ts
+			out = append(out, cmd)
+		}
+	}
+	// The times are RFC 3339 in one format: they sort as text
+	slices.SortStableFunc(out, func(a, b bgCommand) int {
+		return strings.Compare(b.EndTS, a.EndTS)
+	})
+	return out[:min(len(out), bgEndedListed)]
 }

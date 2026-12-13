@@ -979,16 +979,36 @@ func TestSubagentBackgroundCommands(t *testing.T) {
 	if len(res.Nodes) != 0 || fmt.Sprint(res.Commands) != fmt.Sprint(want) {
 		t.Fatalf("commands = %+v", res.Commands)
 	}
+	at := "2026-12-13T01:00:00.000Z"
+	wantEnded := []bgCommand{
+		{ID: "mon1", Title: "Wait for CI", Kind: "monitor", StartTS: at, Status: "stopped", EndTS: at},
+		{ID: "bsh1", Title: "Run the suite", Kind: "shell", StartTS: at, Status: "done", EndTS: at},
+	}
+	if fmt.Sprint(res.Ended) != fmt.Sprint(wantEnded) {
+		t.Fatalf("ended = %+v", res.Ended)
+	}
 
 	// Read onward: KillShell ends bsh2
 	f, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	fmt.Fprint(f, answer("toolu_j", `{"shell_id":"bsh2"}`, false))
+	// Later: KillShell ends bsh2, the workflow fails; bsh3's notice has no
+	// time, so it is listed after those that have one
+	fmt.Fprint(f, strings.Replace(answer("toolu_j", `{"shell_id":"bsh2"}`, false), "01:00:00", "01:05:00", 1)+
+		`{"type":"queue-operation","operation":"enqueue","timestamp":"2026-12-13T01:03:00Z","content":"<task-notification><task-id>wf1</task-id><status>failed</status></task-notification>"}`+"\n"+
+		`{"type":"queue-operation","operation":"enqueue","content":"<task-notification><task-id>bsh3</task-id><status>killed</status></task-notification>"}`+"\n")
 	f.Close()
-	if res, _ := getSubagents(t, mux); len(res.Commands) != 2 || res.Commands[0].ID != "wf1" {
-		t.Errorf("after KillShell = %+v", res.Commands)
+	res, _ = getSubagents(t, mux)
+	if len(res.Commands) != 0 {
+		t.Errorf("after the ends = %+v", res.Commands)
+	}
+	var order []string
+	for _, c := range res.Ended {
+		order = append(order, c.ID+":"+c.Status+"@"+c.EndTS)
+	}
+	if got := strings.Join(order, " "); got != "bsh2:stopped@2026-12-13T01:05:00.000Z wf1:error@2026-12-13T01:03:00.000Z mon1:stopped@"+at+" bsh1:done@"+at+" bsh3:stopped@" {
+		t.Errorf("ended = %s", got)
 	}
 	// The overview's read is unchanged without a directory
 	if last, err := a.subagentState.lastWrite(testSessionID+"\x00"+dir, claudeSession(dir)); err != nil || !last.IsZero() {
@@ -1031,6 +1051,13 @@ func TestBgCommandsLimits(t *testing.T) {
 	run := ss.runningCommands()
 	if len(run) != bgCommandsListed || run[len(run)-1].ID != fmt.Sprintf("b%d", bgCommandsMax+1) {
 		t.Errorf("listed %d, last %+v", len(run), run[len(run)-1])
+	}
+	// bgEndedListed ended ones are sent, the last to end first
+	for i := range bgEndedListed + 2 {
+		ss.ends[fmt.Sprintf("b%d", 100+i)] = subagentEnd{status: "completed", ts: fmt.Sprintf("2026-12-13T01:%02d:00.000Z", i)}
+	}
+	if ended := ss.endedCommands(); len(ended) != bgEndedListed || ended[0].ID != fmt.Sprintf("b%d", 100+bgEndedListed+1) {
+		t.Errorf("ended %d, first %+v", len(ended), ended[0])
 	}
 	for i := range bgCallsMax + 1 {
 		ss.addCommandRow([]byte(fmt.Sprintf(`{"type":"assistant","message":{"content":[{"type":"tool_use","id":"c%d","name":"Bash","input":{"command":"x"}}]}}`, i)))

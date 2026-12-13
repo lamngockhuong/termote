@@ -5,7 +5,7 @@ import { flattenSubagents } from '../components/subagent-tree'
 import type { AgentStatus } from '../types/session'
 import { useOutgoing } from '../utils/chat-outgoing'
 import { useAgentActivity } from './use-agent-prompt'
-import type { BackgroundCommand } from './use-mux-api'
+import type { BackgroundCommand, SubagentNode } from './use-mux-api'
 import { useSubagents } from './use-subagents'
 
 // What runs beside a Chat conversation, for the composer's chip and the card
@@ -24,6 +24,63 @@ export interface ChatRunning {
   // place in the tree, and how many run
   subagents: ReturnType<typeof runningSubagents>
   subagentCount: number
+  // Whether anything above runs
+  running: boolean
+  // The background commands and subagents that ended, the last to end
+  // first, at most CHAT_ENDED_MAX
+  ended: ChatEnded[]
+}
+
+// A background command or a subagent that ended
+export type ChatEnded = {
+  key: string
+  status: 'done' | 'stopped' | 'error'
+  startTs?: string
+  endTs?: string
+} & (
+  | { command: BackgroundCommand; node?: undefined }
+  | { node: SubagentNode; command?: undefined }
+)
+
+export const CHAT_ENDED_MAX = 10
+
+// What ended in a tree: its ended commands and every subagent not running,
+// the last to end first (one whose end has no time, after those). The
+// server writes both times in one format: they sort as text.
+export function chatEnded(
+  commands: readonly BackgroundCommand[],
+  nodes: readonly SubagentNode[],
+): ChatEnded[] {
+  const out: ChatEnded[] = [
+    ...commands.flatMap((c) =>
+      c.status
+        ? [
+            {
+              key: `c:${c.id}`,
+              status: c.status,
+              startTs: c.startTs,
+              endTs: c.endTs,
+              command: c,
+            },
+          ]
+        : [],
+    ),
+    ...flattenSubagents(nodes).flatMap((n) =>
+      n.status === 'running'
+        ? []
+        : [
+            {
+              key: `s:${n.id}`,
+              status: n.status,
+              startTs: n.startTs,
+              endTs: n.endTs,
+              node: n,
+            },
+          ],
+    ),
+  ]
+  out.sort((a, b) => (b.endTs ?? '').localeCompare(a.endTs ?? ''))
+  return out.slice(0, CHAT_ENDED_MAX)
 }
 
 export function useChatRunning(
@@ -58,7 +115,19 @@ export function useChatRunning(
     () => (what && listed ? [...listed].reverse() : []),
     [what, listed],
   )
-  return { what, commands, subagents, subagentCount }
+  const ended = useMemo(
+    () =>
+      chatEnded(tree?.ended ?? [], subagentsShown ? (tree?.nodes ?? []) : []),
+    [tree, subagentsShown],
+  )
+  return {
+    what,
+    commands,
+    subagents,
+    subagentCount,
+    running: !!what || subagentCount > 0,
+    ended,
+  }
 }
 
 // Whether a pane's card is open: the chip in the composer opens it, the card

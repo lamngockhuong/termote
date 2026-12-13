@@ -107,11 +107,13 @@ type subagentNode struct {
 }
 
 // Commands: the background commands of a Claude Code session still running
-// (agent_bg_commands.go), oldest first.
+// (agent_bg_commands.go), oldest first; Ended: the last ones to end, the
+// last first.
 type subagentsResponse struct {
 	Nodes     []subagentNode `json:"nodes"`
 	Truncated bool           `json:"truncated,omitempty"`
 	Commands  []bgCommand    `json:"commands,omitempty"`
+	Ended     []bgCommand    `json:"ended,omitempty"`
 }
 
 func emptySubagents() subagentsResponse { return subagentsResponse{Nodes: []subagentNode{}} }
@@ -249,6 +251,7 @@ func (st *subagentStore) read(key string, s AgentSession) (subagentsResponse, er
 			res = ss.tree(dir, st.now())
 		}
 		res.Commands = ss.runningCommands()
+		res.Ended = ss.endedCommands()
 	})
 	return res, err
 }

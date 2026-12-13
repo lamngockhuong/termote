@@ -13,7 +13,7 @@ export const SUBAGENT_TREE_MAX = 20
 // Each status has its own icon. A running one glows slowly (opacity only),
 // still when the user asks for reduced motion, so it is not shaped like a
 // spinner: one that never turns reads as frozen.
-const NODE_STYLE = {
+export const SUBAGENT_STATUS = {
   running: {
     Icon: CircleDot,
     className: 'text-warning motion-safe:animate-pulse',
@@ -84,7 +84,7 @@ export function subagentFacts(
   now: number,
   t: Translate<MessageKey>,
 ): string {
-  const { word } = NODE_STYLE[n.status]
+  const { word } = SUBAGENT_STATUS[n.status]
   const took = subagentDuration(n, now, t)
   const tokens =
     n.tokens && t('chat.activity.tokens', { tokens: formatTokens(n.tokens) })
@@ -138,7 +138,7 @@ export function SubagentTree({ tree, error, now, onOpen }: Props) {
     <div className="flex flex-col gap-1">
       <ul aria-label={t('chat.subagent.list')} className="flex flex-col gap-1">
         {shown.map((n) => {
-          const { Icon, className } = NODE_STYLE[n.status]
+          const { Icon, className } = SUBAGENT_STATUS[n.status]
           const row = (
             <>
               <Icon

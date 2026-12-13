@@ -1,6 +1,10 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { resetChatRunningOpen } from '../hooks/use-chat-running'
+import {
+  CHAT_ENDED_MAX,
+  chatEnded,
+  resetChatRunningOpen,
+} from '../hooks/use-chat-running'
 import type { Subagents } from '../hooks/use-mux-api'
 import { renderWithLocale } from '../i18n/test-utils'
 import {
@@ -213,5 +217,147 @@ describe('ChatRunningCard', () => {
     fireEvent.click(screen.getByTestId('chat-running-chip'))
     expect(container.querySelector('[data-chat-running]')).toBeNull()
     expect(activity.panes).toContain(undefined)
+  })
+})
+
+describe('what ended', () => {
+  const at = (m: number, s = 0) =>
+    `2026-12-13T01:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.000Z`
+  const review = {
+    id: 'a9',
+    type: 'code-reviewer',
+    description: 'Review memory and jobs diff',
+    status: 'done' as const,
+    startTs: at(0),
+    endTs: at(3, 15),
+    tokens: 106_000,
+    depth: 1,
+    children: [],
+  }
+  const build = {
+    id: 'b1',
+    title: 'Run the dev desktop build',
+    kind: 'shell' as const,
+    startTs: at(0),
+    status: 'done' as const,
+    endTs: at(5, 25),
+  }
+
+  it('leaves the chip dimmed, "2 ended", and the card says nothing runs', () => {
+    subagents.tree = { nodes: [review], ended: [build] }
+    render(both())
+    const chip = screen.getByTestId('chat-running-chip')
+    expect(chip).toHaveTextContent('2 ended')
+    expect(chip).not.toHaveAttribute('data-running')
+    expect(chip).toHaveAttribute('title', 'Show what ended recently')
+    // Nothing is announced as running
+    expect(screen.queryByRole('status')).toBeNull()
+    fireEvent.click(chip)
+    const card = screen.getByRole('region', { name: 'Running' })
+    expect(card).toHaveTextContent('Nothing running right now')
+    // Unfolded while nothing runs, the last to end first
+    const fold = screen.getByRole('button', { name: '2 recently ended' })
+    expect(fold).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getAllByRole('listitem').map((r) => r.textContent)).toEqual([
+      'Run the dev desktop buildshell · 5m 25s',
+      'Review memory and jobs diffcode-reviewer · 3m 15s · ↓ 106k tokens',
+    ])
+    expect(screen.getAllByRole('img', { name: 'done' })).toHaveLength(2)
+    fireEvent.click(fold)
+    expect(fold).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryAllByRole('listitem')).toHaveLength(0)
+  })
+
+  it('is folded while something runs; an ended subagent opens its conversation', () => {
+    const onOpen = vi.fn()
+    subagents.tree = {
+      nodes: [running('a1'), { ...review, status: 'error' }],
+      ended: [
+        { ...build, id: 'b2', title: '', status: 'stopped', endTs: undefined },
+        // No start read, a kind a newer server may send: a shell's word
+        {
+          ...build,
+          id: 'b3',
+          title: 'Later',
+          kind: 'later' as never,
+          startTs: undefined,
+        },
+      ],
+    }
+    render(
+      <>
+        <ChatRunningChip {...where} />
+        <ChatRunningCard {...where} onOpen={onOpen} />
+      </>,
+    )
+    const chip = screen.getByTestId('chat-running-chip')
+    expect(chip).toHaveTextContent('1 subagent')
+    expect(chip).toHaveAttribute('data-running')
+    fireEvent.click(chip)
+    expect(screen.queryByText('Nothing running right now')).toBeNull()
+    const fold = screen.getByRole('button', { name: '3 recently ended' })
+    expect(fold).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(fold)
+    // The failed subagent, then the stopped command with no end time
+    expect(screen.getByRole('img', { name: 'failed' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'stopped' })).toBeInTheDocument()
+    expect(screen.getByText('Background command')).toBeInTheDocument()
+    expect(screen.getAllByText('shell')).toHaveLength(2)
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Open the conversation of code-reviewer: Review memory and jobs diff',
+      }),
+    )
+    expect(onOpen).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'a9', status: 'error' }),
+    )
+  })
+
+  it('an ended subagent with no description is named by its type, opened by it', () => {
+    const onOpen = vi.fn()
+    subagents.tree = {
+      nodes: [{ ...review, description: undefined, tokens: undefined }],
+    }
+    render(
+      <>
+        <ChatRunningChip {...where} />
+        <ChatRunningCard {...where} onOpen={onOpen} />
+      </>,
+    )
+    fireEvent.click(screen.getByTestId('chat-running-chip'))
+    const row = screen.getByRole('button', {
+      name: 'Open the conversation of code-reviewer',
+    })
+    expect(row).toHaveTextContent('code-reviewercode-reviewer · 3m 15s')
+  })
+
+  it('reads in Vietnamese', () => {
+    subagents.tree = { nodes: [], ended: [build] }
+    renderWithLocale(both(), 'vi')
+    const chip = screen.getByTestId('chat-running-chip')
+    expect(chip).toHaveTextContent('1 đã xong')
+    fireEvent.click(chip)
+    expect(screen.getByText('Không có gì đang chạy')).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: '1 việc vừa xong' }),
+    ).toBeInTheDocument()
+  })
+
+  it('chatEnded: the last to end first, one with no end time after, at most the max', () => {
+    const many = Array.from({ length: CHAT_ENDED_MAX + 2 }, (_, i) => ({
+      ...build,
+      id: `c${i}`,
+      endTs: at(10 + i),
+    }))
+    const list = chatEnded(
+      [{ ...build, id: 'live', status: undefined }, ...many],
+      [running('r1'), { ...review, endTs: undefined }],
+    )
+    expect(list).toHaveLength(CHAT_ENDED_MAX)
+    expect(list[0].key).toBe(`c:c${CHAT_ENDED_MAX + 1}`)
+    expect(list.some((e) => e.key === 'c:live' || e.key === 's:r1')).toBe(false)
+    expect(
+      chatEnded([build], [{ ...review, endTs: undefined }]).map((e) => e.key),
+    ).toEqual(['c:b1', 's:a9'])
   })
 })
