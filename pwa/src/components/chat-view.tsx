@@ -26,6 +26,7 @@ import {
   followPathInFiles,
   openOutsideInFiles,
 } from '../hooks/use-files'
+import { useHiddenScroll } from '../hooks/use-hidden-scroll'
 import { useOrchestrators } from '../hooks/use-jobs'
 import type {
   ResumeWhere,
@@ -414,6 +415,11 @@ function AgentChat({
   const topRef = useRef(0)
   // A place to scroll back to once the list shows the window it was in
   const [restore, setRestore] = useState<{ top: number } | null>(null)
+  // The list's own scrolls wait for a hidden page to show: a scroll there
+  // would keep the list in memory after it is left
+  const scrollList = useHiddenScroll(listRef, (el) => {
+    readingRef.current = atBottomRef.current ? null : firstOnScreen(el)
+  })
   const placeKey = t.sessionId ? `${paneId}\n${t.sessionId}` : undefined
 
   // Another conversation (another tab, or this one shown again) opens where
@@ -462,7 +468,7 @@ function AgentChat({
   useLayoutEffect(() => {
     const el = listRef.current
     if (!restore || !el) return
-    el.scrollTop = restore.top
+    scrollList(el, restore.top)
     readingRef.current = firstOnScreen(el)
     setRestore(null)
   }, [restore, t.loaded])
@@ -476,9 +482,9 @@ function AgentChat({
     const same = followedRef.current === placeKey
     followedRef.current = placeKey
     if (!el || !lastId) return
-    if (atBottomRef.current) el.scrollTop = el.scrollHeight
+    if (atBottomRef.current) scrollList(el, el.scrollHeight)
     else if (same) setUnseen(true)
-  }, [lastId, placeKey])
+  }, [lastId, placeKey, scrollList])
 
   // A message just sent: the conversation goes to its end to show it, from
   // wherever the reader was
@@ -486,10 +492,10 @@ function AgentChat({
   useLayoutEffect(() => {
     const el = listRef.current
     if (!el || lastSent === undefined) return
-    el.scrollTop = el.scrollHeight
+    scrollList(el, el.scrollHeight)
     setAtBottom(true)
     setUnseen(false)
-  }, [lastSent])
+  }, [lastSent, scrollList])
 
   // Older entries above: show the ones loadOlder brought, then put the
   // scroll position back by the height they added.
@@ -507,7 +513,7 @@ function AgentChat({
       }
       return
     }
-    el.scrollTop = a.top + el.scrollHeight - a.height
+    scrollList(el, a.top + el.scrollHeight - a.height)
     anchorRef.current = null
   }, [shown, t.entries.length, t.loadingOlder])
 
@@ -521,11 +527,13 @@ function AgentChat({
     if (!el || typeof ResizeObserver === 'undefined') return
     const ro = new ResizeObserver(() => {
       if (atBottomRef.current) {
-        el.scrollTop = el.scrollHeight
+        scrollList(el, el.scrollHeight)
         return
       }
       const r = readingRef.current
-      if (r?.entry.isConnected) el.scrollTop += offsetIn(el, r.entry) - r.top
+      if (r?.entry.isConnected) {
+        scrollList(el, el.scrollTop + offsetIn(el, r.entry) - r.top)
+      }
     })
     ro.observe(el)
     ro.observe(contentRef.current as HTMLDivElement)

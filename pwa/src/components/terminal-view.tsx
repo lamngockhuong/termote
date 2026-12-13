@@ -40,6 +40,7 @@ import { terminalFontFamily } from '../utils/terminal-font'
 import { registerTerminalProbe, visibleLines } from '../utils/terminal-probe'
 import { loadWebgl, type WebglHandle } from '../utils/terminal-webgl'
 import { imageFromClipboard } from '../utils/upload-image'
+import { cancelLeftFrames } from '../utils/xterm-pending-work'
 import { type ConnectionState, isDown } from './connection-indicator'
 import { FOCUS_RING } from './ui/button'
 
@@ -910,6 +911,9 @@ export const TerminalView = forwardRef<TerminalHandle, Props>(
         webglRef.current?.dispose()
         webglRef.current = null
         term.dispose()
+        // A frame xterm.js left queued would keep this terminal while the
+        // page is hidden
+        cancelLeftFrames(term)
         termRef.current = null
         fitRef.current = null
       }
