@@ -135,7 +135,8 @@ it after a stable release is published, from the zips verified against the signe
 workflow artifact the maintainer uploads to the Store; it is not a release asset (`docs/release-guide.md`).
 The Store copy runs on Windows 11 only and keeps its own data, `%LOCALAPPDATA%\termote-desktop-store` and its
 WebView2 folder inside it (in the package's private storage, removed with the app), apart from a zip or setup
-install: it pairs with each server again as its own device, and nothing is moved between the two.
+install: it pairs with each server again as its own device, and nothing is moved between the two. The listing:
+[apps.microsoft.com/detail/9PC93GBDGRX7](https://apps.microsoft.com/detail/9PC93GBDGRX7) (Store ID `9PC93GBDGRX7`).
 
 Before a release that ships a new Wails version, check its advisories (see `docs/release-guide.md`).
 

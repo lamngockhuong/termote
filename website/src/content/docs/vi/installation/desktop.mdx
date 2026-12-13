@@ -21,6 +21,9 @@ Nó không thay server, và không dùng được với container.
 [Tải ứng dụng](/vi/download/) cho máy của bạn: trang tải tự chọn bộ cài đúng với hệ điều hành của bạn, và chỉ cách
 mở ứng dụng lần đầu.
 
+Trên Windows 11 bạn cũng có thể [cài Termote từ Microsoft Store](https://apps.microsoft.com/detail/9PC93GBDGRX7): Store cài ứng dụng mà SmartScreen không
+cảnh báo, và tự cập nhật nó.
+
 Mỗi bản phát hành có ứng dụng trong danh sách file: mỗi hệ điều hành một bộ cài, và một file portable, cũng là file
 mà ứng dụng dùng để tự cập nhật:
 
@@ -115,7 +118,12 @@ kiểm tra trước khi mở:
   </TabItem>
   <TabItem label="Windows">
 
-    Chạy bộ cài. Nó chỉ cài cho tài khoản của bạn, không xin quyền quản trị, vào
+    Trên Windows 11, cách gọn nhất là [Microsoft Store](https://apps.microsoft.com/detail/9PC93GBDGRX7): bấm **Get** (hoặc **Nhận**), rồi mở Termote từ menu
+    Start. SmartScreen không hỏi gì, và Store lo việc cập nhật ứng dụng. Bản từ Store giữ cài đặt và thông tin đăng
+    nhập riêng, tách khỏi bản cài bằng bộ cài hay file zip, nên nó sẽ ghép nối với server thêm một lần nữa, như một
+    thiết bị riêng.
+
+    Nếu không, hãy chạy bộ cài. Nó chỉ cài cho tài khoản của bạn, không xin quyền quản trị, vào
     `%LOCALAPPDATA%\Programs\Termote`, rồi thêm Termote vào menu Start (thêm lối tắt trên màn hình nền nếu bạn
     đánh dấu) và vào **Settings → Apps → Installed apps**. Chỉ dành cho Windows 64-bit: bộ cài `arm64` dành cho
     Windows trên Arm, máy đó cũng chạy được bộ cài `amd64`. Bộ cài nói tiếng Anh hoặc tiếng Việt, theo ngôn ngữ của
@@ -364,7 +372,11 @@ bao giờ lùi về bản cũ hơn và không nhận bản phát hành chưa ký
 trong vòng ba phút, bản cũ tự khôi phục lại; bản mới được cài lúc thoát mà hỏng ở cả hai lần mở đầu tiên cũng được
 trả về bản cũ như vậy.
 
-Ứng dụng chỉ tự cập nhật khi thay được chính file của nó:
+Bản cài từ Microsoft Store không bao giờ tự cập nhật: Store làm việc đó, thường vài ngày sau mỗi bản phát hành,
+khi Store duyệt xong. Cài đặt có ghi rõ điều này, và sau khi server cập nhật, ứng dụng có thể báo đã cũ cho tới khi
+Store đưa bản mới về.
+
+Ngoài bản Store, ứng dụng chỉ tự cập nhật khi thay được chính file của nó:
 
 - **Linux**: file AppImage, chạy đúng dạng AppImage (không giải nén ra). Bản cài từ gói `.deb` hoặc `.rpm` không
   tự cập nhật: Cài đặt báo như vậy, và bạn cài gói mới giống cách đã cài gói đầu
@@ -391,7 +403,8 @@ khi tab chạy được Task, còn không thì hiện lệnh để bạn tự ch
   gỡ cài đặt xóa ứng dụng, các lối tắt và những gì các lần cập nhật để lại cạnh nó. Cài đặt và thông tin đăng nhập
   (`%LOCALAPPDATA%\termote-desktop` và dữ liệu WebView2 trong `%AppData%\termote-desktop.exe`) được giữ lại, trừ
   khi bạn đánh dấu ô xóa chúng; chúng dùng chung với mọi bản portable của ứng dụng trên máy này. Server Termote và
-  thư mục `%LOCALAPPDATA%\termote` của nó không bao giờ bị động tới.
+  thư mục `%LOCALAPPDATA%\termote` của nó không bao giờ bị động tới. Bản cài từ Microsoft Store gỡ cũng theo cách
+  đó, hoặc từ mục của nó trong menu Start; Windows xóa luôn cài đặt và thông tin đăng nhập của bản này.
 - **macOS**: kéo `Termote.app` vào Thùng rác.
 - **Linux**: `sudo apt remove termote-desktop` hoặc `sudo dnf remove termote-desktop`, hoặc xóa file AppImage.
 
