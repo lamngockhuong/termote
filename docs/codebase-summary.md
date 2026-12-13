@@ -59,7 +59,8 @@ termote/
 ├── herdr-plugin/               # Herdr plugin manifest (every command runs `Termote ...`)
 ├── scripts/                    # Release installers (install.sh/.ps1), checkout-only dev shims (termote.sh/.ps1),
 │                               #   termote-plugins.sh (the plugin marketplace at each stable release),
-│                               #   package-desktop.sh (the desktop app's release packages)
+│                               #   package-desktop.sh (the desktop app's release packages),
+│                               #   dev/ (Android phone testing, docs/android-device-testing.md)
 ├── tests/                      # Shell/PowerShell tests (dev shim, installers, entrypoints, Herdr plugin)
 │   └── fixtures/               # Stand-in Claude Code and Codex for the Chat view E2E (Linux)
 ├── website/                    # Documentation site (Astro Starlight, EN + VI)
