@@ -3,17 +3,19 @@
 # reads processes it is given the root of, and starts, minimizes and stops
 # only the copies measure.mjs launched.
 #
-#   -Action info                          one JSON line: OS, CPU, memory
+#   -Action info                          one JSON line: OS, CPU, memory, temp folder
 #   -Action launch-app -Exe <path> -DataDir <dir> -Termote <cmd> -Port <n>
 #                                         start the desktop app's copy with its own
 #                                         %LOCALAPPDATA%/%APPDATA% under DataDir, its
 #                                         Termote (TERMOTE_DESKTOP_TERMOTE) and DevTools
-#                                         port; prints its PID
+#                                         port; prints its PID and start time
 #   -Action launch-chrome -Exe <chrome.exe> -DataDir <dir> -Port <n> -Url <url>
 #                                         start Chrome on a profile of its own; prints its PID
+#                                         and start time
 #   -Action minimize|restore -RootPid <n> minimize or restore that process's main window
-#   -Action stop -RootPid <n>             stop that process and its children
-#   -Action sample -RootPid <n> -Kind <desktop|chrome> -IntervalSec <s> -DurationSec <s>
+#   -Action stop -RootPid <n> -RootStart <t>
+#                                         stop that process and its children
+#   -Action sample -RootPid <n> -RootStart <t> -Kind <desktop|chrome> -IntervalSec <s> -DurationSec <s>
 #                                         one JSON line per interval: per kind of process
 #                                         in the tree under RootPid, its count, private
 #                                         working set and commit (MB), and CPU (% of one
@@ -27,6 +29,9 @@ param(
   [ValidateSet('info', 'launch-app', 'launch-chrome', 'minimize', 'restore', 'stop', 'sample')]
   [string]$Action,
   [int]$RootPid,
+  # The root's start time (FILETIME, UTC) as launch-* printed it: a PID the
+  # system gave to another process since is refused
+  [long]$RootStart,
   [ValidateSet('desktop', 'chrome')]
   [string]$Kind = 'desktop',
   [string]$Exe,
@@ -45,9 +50,14 @@ function Out-Json($obj) {
   [Console]::Out.Flush()
 }
 
-# Every process under root (root included), from one listing: id -> process
+function Get-Start($p) { return $p.CreationDate.ToFileTimeUtc() }
+
+# Every process under root (root included), from one listing: id -> process.
+# Windows does not give an orphan a new parent and reuses PIDs, so a child
+# counts only when it started after its parent, and the root only when it is
+# still the process launch-* started.
 function Get-Tree([int]$root) {
-  $all = Get-CimInstance Win32_Process -Property ProcessId, ParentProcessId, Name, CommandLine
+  $all = Get-CimInstance Win32_Process -Property ProcessId, ParentProcessId, Name, CommandLine, CreationDate
   $children = @{}
   foreach ($p in $all) {
     $key = [int]$p.ParentProcessId
@@ -56,7 +66,7 @@ function Get-Tree([int]$root) {
   }
   $tree = @{}
   $self = $all | Where-Object { $_.ProcessId -eq $root }
-  if (-not $self) { return $tree }
+  if (-not $self -or (Get-Start $self) -ne $RootStart) { return $tree }
   $queue = New-Object System.Collections.Queue
   $queue.Enqueue($self)
   while ($queue.Count -gt 0) {
@@ -64,7 +74,9 @@ function Get-Tree([int]$root) {
     $id = [int]$p.ProcessId
     if ($tree.ContainsKey($id)) { continue }
     $tree[$id] = $p
-    if ($children.ContainsKey($id)) { foreach ($c in $children[$id]) { $queue.Enqueue($c) } }
+    if ($children.ContainsKey($id)) {
+      foreach ($c in $children[$id]) { if ((Get-Start $c) -ge (Get-Start $p)) { $queue.Enqueue($c) } }
+    }
   }
   return $tree
 }
@@ -102,6 +114,9 @@ switch ($Action) {
       cpu = ([string]$cpu.Name).Trim()
       logicalCpus = [Environment]::ProcessorCount
       memoryGB = [math]::Round($os.TotalVisibleMemorySize / 1MB, 1)
+      # Where measure.mjs puts the app's copy and the profiles: this user's
+      # own temporary folder, which other users cannot read
+      temp = [IO.Path]::GetTempPath()
     }
   }
   'launch-app' {
@@ -113,7 +128,7 @@ switch ($Action) {
     $env:TERMOTE_DESKTOP_TERMOTE = $Termote
     $env:TERMOTE_DESKTOP_DEVTOOLS_PORT = [string]$Port
     $p = Start-Process -FilePath $Exe -WorkingDirectory (Split-Path $Exe) -PassThru
-    Out-Json @{ pid = $p.Id }
+    Out-Json @{ pid = $p.Id; start = (Get-Start (Get-CimInstance Win32_Process -Filter "ProcessId=$($p.Id)")) }
   }
   'launch-chrome' {
     New-Item -ItemType Directory -Force -Path $DataDir | Out-Null
@@ -123,7 +138,7 @@ switch ($Action) {
       '--disable-background-networking', '--new-window', $Url
     )
     $p = Start-Process -FilePath $Exe -ArgumentList $chromeArgs -PassThru
-    Out-Json @{ pid = $p.Id }
+    Out-Json @{ pid = $p.Id; start = (Get-Start (Get-CimInstance Win32_Process -Filter "ProcessId=$($p.Id)")) }
   }
   { $_ -eq 'minimize' -or $_ -eq 'restore' } {
     Add-Type -Namespace PerfWin -Name Native -MemberDefinition @'
@@ -162,7 +177,6 @@ public delegate bool EnumProc(System.IntPtr hWnd, System.IntPtr lParam);
   }
   'sample' {
     $prefix = if ($Kind -eq 'chrome') { 'chrome' } else { 'webview2' }
-    $kinds = @{}
     $lastCpu = @{}
     $lastAt = Get-Date
     $end = $lastAt.AddSeconds($DurationSec)
@@ -190,7 +204,6 @@ public delegate bool EnumProc(System.IntPtr hWnd, System.IntPtr lParam);
       foreach ($id in $tree.Keys) {
         $p = $tree[$id]
         $k = Get-ProcKind $p $RootPid $prefix
-        if (-not $kinds.ContainsKey($id)) { $kinds[$id] = $k }
         $proc = Get-Process -Id $id -ErrorAction SilentlyContinue
         if (-not $proc) { continue }
         $cpu = 0.0

@@ -39,14 +39,16 @@ What it starts, and removes at the end (also on Ctrl+C):
   with a key only `termote start` writes). For Chrome it runs on 127.0.0.1 with a password, which
   `measure.mjs` types into the sign-in page: through WSL 2's loopback every Windows user of the machine reaches
   a port in WSL ([security model](security-model.md));
-- `C:\Users\Public\termote-perf-*\`: a copy of the app named `termote-perf.exe`, with `%LOCALAPPDATA%` and
-  `%APPDATA%` pointed inside it, so its config, instance lock, cookies and WebView2 folder are its own. Your
-  own copy of the app can stay open; the copy never reads its data;
+- `termote-perf-*` in your Windows temporary folder (`%TEMP%`, which other users cannot read): a copy of the app
+  named `termote-perf.exe`, with `%LOCALAPPDATA%` and `%APPDATA%` pointed inside it, so its config, instance
+  lock, cookies and WebView2 folder are its own, and Chrome's profile. Your own copy of the app can stay open;
+  the copy never reads its data;
 - `termote.cmd` there, which the copy runs as its Termote (`TERMOTE_DESKTOP_TERMOTE`): `wsl.exe` running
   `scripts/perf/demo-server.sh cli`, so `desktop-link` reaches the demo server;
 - a Chrome window on a temporary profile with remote debugging on 127.0.0.1, for S4.
 
-It stops only the processes it launched, by the PID it got, with their children.
+It stops only the processes it launched, by the PID and start time it got, with the children they started (a
+process counts as a child only when it started after its parent: Windows reuses PIDs).
 
 ### The development build and its DevTools port
 
@@ -92,10 +94,10 @@ Per scenario, one row per kind of process over the idle window:
 | Kind                                 | What it is                                                                                                                                    |
 | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | `app`                                | `termote-perf.exe`, the app's Go process                                                                                                      |
-| `link (wsl.exe)`                     | `cmd.exe` and `wsl.exe` carrying `desktop-link` to WSL                                                                                        |
+| `link (wsl.exe)`                     | `cmd.exe`, `wsl.exe` and `conhost.exe` carrying `desktop-link` to WSL                                                                         |
 | `webview2 <type>`                    | WebView2's processes by their `--type`: browser, renderer, gpu, network, storage, utility, crashpad-handler (in S4 Chrome's: `chrome <type>`) |
 | `server (WSL)`, `desktop-link (WSL)` | The Termote server and its `desktop-link` processes, inside WSL                                                                               |
-| `other`                              | Anything else in the app's process tree                                                                                                       |
+| `other (<file>)`                     | Anything else in the app's process tree, by its file name                                                                                     |
 
 - **Private start / end**: the private working set (Task Manager's Memory column) at the start and end of the
   idle window. For a process in WSL it is its private memory (`Private_Clean + Private_Dirty` of
@@ -121,7 +123,8 @@ moves every number.
   conversations to hold.
 - **Memory dumps and heap snapshots inflate the renderer.** `--deep` adds a memory-infra dump (buffer partition,
   Blink GC, V8, malloc of the renderers) at the end of each scenario, and with `--snapshot-dir` a heap snapshot;
-  both make the renderer bigger, so compare deep runs only with deep runs.
+  both make the renderer bigger, so compare deep runs only with deep runs. A heap snapshot holds what the page
+  showed (terminal and chat text, and with `--real` your own): keep it out of the repository.
 - **No CDP client may enable the Network domain.** With `Network.enable` and no buffer limit, the renderer keeps
   the body of every response, as it does while DevTools is open. Wails v3.1.0 enables it itself on Windows
   (`pkg/application/request_cancellation_windows.go`, to cancel requests), so the app has this cost in every

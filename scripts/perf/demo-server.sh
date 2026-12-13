@@ -30,7 +30,8 @@ shift 2
 root=$(cd "$(dirname "$0")/../.." && pwd)
 port=${PERF_DEMO_PORT:-7688}
 # The fixed data: the demo's two Claude Code agents and OpenCode, these
-# extra Claude Code agents, and these jobs (measure.mjs records the counts)
+# extra Claude Code agents, and these jobs (counts.json, which measure.mjs
+# records)
 extra_agents=4
 jobs=6
 
@@ -63,13 +64,20 @@ case $cmd in
       [ $((i % 3)) = 0 ] && prio=high
       "$0" cli "$work" agents job add --title "Demo job $i" --priority "$prio" >/dev/null
     done
+    printf '{"agents":%d,"jobs":%d}\n' $((2 + extra_agents)) "$jobs" >"$work/counts.json"
     echo "$port" >"$work/port"
     ;;
   serve)
     mode=${1:?$usage}
+    # The demo's own server only: a PID the system reused is left alone
     old=$(cat "$work/serve.pid" 2>/dev/null || true)
-    if [ -n "$old" ] && kill "$old" 2>/dev/null; then
+    if [ -n "$old" ] && [ "$(readlink "/proc/$old/exe" 2>/dev/null)" = "$root/server/termote" ]; then
+      kill "$old"
       for _ in $(seq 1 50); do kill -0 "$old" 2>/dev/null || break; sleep 0.2; done
+      if kill -0 "$old" 2>/dev/null; then
+        echo "the demo server (pid $old) did not stop" >&2
+        exit 1
+      fi
     fi
     case $mode in
       app)
