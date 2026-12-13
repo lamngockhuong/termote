@@ -269,7 +269,7 @@ async function pageMetrics(page, gc = false) {
     heapMB: round(heap.usedSize / 1048576),
     nodes: dom.nodes,
     listeners: dom.jsEventListeners,
-    fetchMB: round(f.bytes / 1048576, 2),
+    fetchBytes: f.bytes,
     requests: f.requests,
   }
 }
@@ -326,13 +326,28 @@ async function heapSnapshot(page, dir, base) {
   let file = path.join(dir, `${base}.heapsnapshot`)
   for (let i = 2; fs.existsSync(file); i++) file = path.join(dir, `${base}-${i}.heapsnapshot`)
   const part = `${file}.part`
-  const fd = fs.openSync(part, 'wx')
+  // Owner-only: with --real it holds terminal and chat text. A folder whose
+  // files cannot be kept private (a Windows drive under /mnt) is refused
+  const fd = fs.openSync(part, 'wx', 0o600)
+  if (fs.fstatSync(fd).mode & 0o077) {
+    fs.closeSync(fd)
+    fs.rmSync(part, { force: true })
+    throw new Error(`--snapshot-dir ${dir} cannot keep a file private to you: choose a folder in WSL's own file system`)
+  }
+  let failed
   const chunk = (d) => {
-    if (d.method === 'HeapProfiler.addHeapSnapshotChunk') fs.writeSync(fd, d.params.chunk)
+    if (d.method !== 'HeapProfiler.addHeapSnapshotChunk' || failed) return
+    try {
+      const b = Buffer.from(d.params.chunk)
+      for (let off = 0; off < b.length; ) off += fs.writeSync(fd, b, off, b.length - off)
+    } catch (e) {
+      failed = e
+    }
   }
   page.on(chunk)
   try {
     await page.send('HeapProfiler.takeHeapSnapshot', { reportProgress: false })
+    if (failed) throw failed
   } catch (e) {
     fs.closeSync(fd)
     fs.rmSync(part, { force: true })
@@ -445,6 +460,9 @@ function slopePerMin(points) {
 // growth in MB a minute, commit at its end, CPU average and peak
 function summarize(samples, from, to) {
   const win = samples.filter((s) => s.t >= from && s.t <= to)
+  // A sample's CPU covers the interval since the previous one: only those
+  // that began inside the window count (not the forced GC just before it)
+  const cpuWin = samples.filter((s, i) => i > 0 && samples[i - 1].t >= from && s.t <= to)
   const kinds = new Set(win.flatMap((s) => Object.keys(s.kinds)))
   const total = (s) => Object.values(s.kinds).reduce((a, r) => a + r.privateMB, 0)
   const rows = {}
@@ -453,19 +471,19 @@ function summarize(samples, from, to) {
     // process ended, or its first has not started) counts as zero there
     const pts = win
     const of = (smp) => smp.kinds[k] ?? { count: 0, privateMB: 0, commitMB: 0, cpuPct: 0 }
-    const cpu = pts.map((smp) => of(smp).cpuPct)
+    const cpu = cpuWin.map((smp) => of(smp).cpuPct)
     rows[k] = {
       count: of(pts.at(-1)).count,
       startMB: of(pts[0]).privateMB,
       endMB: of(pts.at(-1)).privateMB,
       mbPerMin: round(slopePerMin(pts.map((smp) => [smp.t, of(smp).privateMB])), 2),
       commitMB: of(pts.at(-1)).commitMB,
-      cpuAvg: round(cpu.reduce((a, b) => a + b, 0) / cpu.length, 1),
-      cpuPeak: round(Math.max(...cpu), 1),
+      cpuAvg: round(cpu.reduce((a, b) => a + b, 0) / (cpu.length || 1), 1),
+      cpuPeak: round(Math.max(0, ...cpu), 1),
     }
   }
   const tot = win.map((s) => [s.t, total(s)])
-  const cpuTot = win.map((s) => Object.values(s.kinds).reduce((a, r) => a + r.cpuPct, 0))
+  const cpuTot = cpuWin.map((s) => Object.values(s.kinds).reduce((a, r) => a + r.cpuPct, 0))
   rows.total = {
     count: win.length ? Object.values(win.at(-1).kinds).reduce((a, r) => a + r.count, 0) : 0,
     startMB: round(tot[0]?.[1] ?? 0),
@@ -485,6 +503,17 @@ const desktopRuns = scenarios.some((s) => s !== 'S4')
 const desktopExe = path.resolve(opt['desktop-exe'])
 if (desktopRuns && !fs.existsSync(desktopExe)) fail(`no desktop build at ${desktopExe}: make perf builds it`)
 if (!opt.real && !fs.existsSync(path.join(root, 'server/termote'))) fail('no server/termote: make build first')
+// DevTools listens on Windows' loopback, which WSL reaches as its own
+// 127.0.0.1 only with mirrored networking (NAT, WSL 2's default, does not
+// forward that way)
+{
+  let mode = ''
+  try {
+    mode = execFileSync('wslinfo', ['--networking-mode'], { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim()
+  } catch {}
+  if (!mode) log('cannot tell WSL networking mode (wslinfo): DevTools on Windows needs networkingMode=mirrored')
+  else if (mode !== 'mirrored') fail(`WSL networking is ${mode}: set networkingMode=mirrored in %UserProfile%\\.wslconfig, then wsl --shutdown`)
+}
 for (const p of [cdpPort, cdpPort + 1]) if (!(await portFree(p))) fail(`port ${p} already serves DevTools: choose --cdp-port`)
 const distro = execFileSync('wslpath', ['-w', '/'])
   .toString()
@@ -686,20 +715,29 @@ async function scenario(name) {
   const owned = { RootPid: launched.pid, RootStart: launched.start }
   live.set(launched.pid, launched.start)
   const { page, browser, browserVersion } = await openTarget(chrome ? 'chrome' : 'desktop', port, launched.pid)
-  const paired = opt.real
+  // Set once the code was typed in: before that nothing was paired
+  let paired = false
   try {
     if (chrome) {
       // Your own server: signed in like a phone, with a pairing code typed
       // into /pair. The demo: its password on /login. Neither is printed.
-      const fields = opt.real
-        ? { code: JSON.parse(execFileSync(cliScript, ['pair', '--json', '--role=full', '--name=Termote perf (Chrome)', '--expires=12h']).toString()).code }
-        : { username: 'admin', password: fs.readFileSync(path.join(demoDir, 'pass'), 'utf8').trim() }
-      const first = Object.keys(fields)[0]
+      // The code is made only once the form is there: a page that never
+      // shows it leaves no pending code in the server's few slots
+      const first = opt.real ? 'code' : 'username'
       await waitFor('the sign-in form', () => evaluate(page, `!!document.querySelector('input[name=${first}]')`))
+      let fields
+      if (opt.real) {
+        const pair = JSON.parse(execFileSync(cliScript, ['pair', '--json', '--role=full', '--name=Termote perf (Chrome)', '--expires=12h']).toString())
+        // A container saved with no native service is the one termote pair
+        // signs into: not supported (its code is never typed, and expires)
+        if (pair.target !== 'native') throw new Error(`termote pair made its code on your ${pair.target} server: --real measures only a native one`)
+        fields = { code: pair.code }
+      } else fields = { username: 'admin', password: fs.readFileSync(path.join(demoDir, 'pass'), 'utf8').trim() }
       await evaluate(
         page,
         `(() => { const f = ${JSON.stringify(fields)}; for (const [k, v] of Object.entries(f)) document.querySelector('input[name=' + k + ']').value = v; document.querySelector('form').submit() })()`,
       )
+      paired = opt.real
     }
     // S1 only needs the server's panes (your own server, --real, may run no
     // agent); the others need agents
@@ -767,10 +805,14 @@ async function scenario(name) {
       }
     } else if (name === 'S3') {
       // One visible round first: hidden, Chat loads no conversation
-      for (let i = 0; i < n; i++) await selectAgent(page, labels, i, 'Chat')
+      for (let i = 0; i < n; i++) {
+        checkStop()
+        await selectAgent(page, labels, i, 'Chat')
+      }
       ps('minimize', { RootPid: launched.pid })
     }
     await sleep(intervalSec * 1000 + 2000)
+    checkStop()
     // The forced GC goes before the window opens and after it closes, so
     // neither is in its samples
     const before = await pageMetrics(page, true)
@@ -781,11 +823,13 @@ async function scenario(name) {
       // An agent switch every two minutes while hidden
       let i = 0
       while (Date.now() + 120_000 <= idleEnd) {
+        checkStop()
         await sleep(120_000)
         checkStop()
         await selectAgent(page, labels, i++ % n, 'Chat')
       }
     }
+    checkStop()
     await sleep(Math.max(0, idleEnd - Date.now()))
     checkStop()
     paging = false
@@ -822,7 +866,9 @@ async function scenario(name) {
       browserVersion,
       agents,
       serverVersion: server.version,
-      serverRestarted: serverAfter.pid !== undefined && serverAfter.pid !== server.pid,
+      // null: either health reading failed, so whether the server stayed is
+      // unknown, and the scenario is not compared
+      serverRestarted: Number.isInteger(server.pid) && Number.isInteger(serverAfter.pid) ? serverAfter.pid !== server.pid : null,
       processes: summarize(samples, idleFrom, idleEnd),
       page: {
         heapMB: [before.heapMB, after.heapMB],
@@ -830,7 +876,7 @@ async function scenario(name) {
         visibility: [shownStart.state, shownEnd.state],
         nodes: [before.nodes, after.nodes],
         listeners: [before.listeners, after.listeners],
-        fetchMB: round(fetchedEnd.bytes / 1048576 - before.fetchMB, 2),
+        fetchMB: round((fetchedEnd.bytes - before.fetchBytes) / 1048576, 2),
         requests: fetchedEnd.requests - before.requests,
       },
       deep,
@@ -851,25 +897,25 @@ async function scenario(name) {
 
 try {
   setup()
-  for (const name of scenarios) {
-    checkStop()
-    if (name === 'S4' && opt.real) {
-      // The pairing code comes from the server `termote` itself reaches:
-      // Chrome opens that one, never another on --port
-      let st
-      try {
-        st = JSON.parse(execFileSync(cliScript, ['status', '--json', '--no-probe']).toString())
-      } catch {}
-      if (!st?.running || !st.web) {
-        log('S4 skipped: your server does not run, or has no web port (termote status)')
-        continue
-      }
-      if (serverPort !== undefined && serverPort !== st.port) {
-        log(`S4 skipped: --port ${serverPort} is not your server's port ${st.port}, where termote pair makes the code`)
-        continue
-      }
+  if (opt.real) {
+    // --real measures your native server only (the one `termote start`
+    // runs): one only in a container is not supported. Checked before any
+    // scenario, so a run never ends with a scenario quietly left out
+    let st
+    try {
+      st = JSON.parse(execFileSync(cliScript, ['status', '--json', '--no-probe']).toString())
+    } catch {}
+    if (!st?.running) throw new Error('--real measures your native Termote server (termote start), and termote status finds none running; a server only in a container is not supported')
+    if (scenarios.includes('S4')) {
+      if (!st.web) throw new Error('S4 with --real needs your server\'s web port, and it runs with --web=false')
+      // Chrome opens the server `termote pair` makes the code on, never
+      // another on --port
+      if (serverPort !== undefined && serverPort !== st.port) throw new Error(`--port ${serverPort} is not your server's port ${st.port}, where termote pair makes the code`)
       realPort = st.port
     }
+  }
+  for (const name of scenarios) {
+    checkStop()
     run.scenarios[name] = await scenario(name)
   }
 } catch (e) {
@@ -931,7 +977,7 @@ function mdTable(rows) {
 }
 function scenarioMarkdown(name, s) {
   const lines = [`## ${name}: ${s.title}`, '']
-  lines.push(`${s.agents} agents, ${s.client === 'chrome' ? 'Chrome' : 'WebView2'} ${s.browserVersion.replace(/^\w+\//, '')}${s.serverRestarted ? ', **the server restarted during the run**' : ''}.`)
+  lines.push(`${s.agents} agents, ${s.client === 'chrome' ? 'Chrome' : 'WebView2'} ${s.browserVersion.replace(/^\w+\//, '')}${s.serverRestarted ? ', **the server restarted during the run**' : s.serverRestarted === null ? ', **whether the server restarted is unknown**' : ''}.`)
   lines.push('')
   lines.push(
     ...mdTable([
@@ -991,13 +1037,13 @@ const baselines = new Set()
 function compareTable() {
   const rows = [['Scenario', 'Total end (MB)', 'Growth (MB/min)', 'CPU avg (%)', 'JS heap end (MB)', 'Fetched (MB)']]
   for (const [n, s] of Object.entries(run.scenarios)) {
-    // Numbers from a run whose server restarted do not compare
+    // Numbers from a run whose server restarted, or may have, do not compare
     const prev = previousOf(n)
-    const p = s.serverRestarted || prev?.scenarios[n].serverRestarted ? undefined : prev?.scenarios[n]
+    const p = s.serverRestarted !== false || prev?.scenarios[n].serverRestarted !== false ? undefined : prev?.scenarios[n]
     if (p) baselines.add(`${prev.date} (${prev.termote}, ${prev.commit})`)
     const cell = (now, before) => (before === undefined ? String(now) : `${now} (was ${before})`)
     rows.push([
-      s.serverRestarted ? `${n} (server restarted)` : n,
+      s.serverRestarted ? `${n} (server restarted)` : s.serverRestarted === null ? `${n} (server unknown)` : n,
       cell(s.processes.total.endMB, p?.processes?.total?.endMB),
       cell(s.processes.total.mbPerMin, p?.processes?.total?.mbPerMin),
       cell(s.processes.total.cpuAvg, p?.processes?.total?.cpuAvg),

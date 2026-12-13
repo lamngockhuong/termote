@@ -218,14 +218,14 @@ public delegate bool EnumProc(System.IntPtr hWnd, System.IntPtr lParam);
     $end = $lastAt.AddSeconds($DurationSec)
     $first = $true
     $tree = @{}
-    $n = 0
     while ($true) {
-      # Listing the processes costs most of a sample: again every sixth
-      # sample (a new renderer), or when one of them ended (or its PID now
-      # belongs to another process)
-      $gone = @($tree.Keys | Where-Object { (Get-LiveStart $_) -ne (Get-Start $tree[$_]) }).Count
-      if ($n % 6 -eq 0 -or $gone -gt 0) { $tree = Get-Tree $RootPid }
-      $n++
+      # The interval runs from here: listing the tree and reading the
+      # counters take part of it, not extra time after it
+      $tick = Get-Date
+      # The tree is listed again at every sample: a renderer started since
+      # the last one is in it, and a PID now another process's is not (its
+      # start time no longer matches)
+      $tree = Get-Tree $RootPid
       if ($tree.Count -eq 0) { Out-Json @{ error = 'gone' }; exit 1 }
       # Private working set: what Task Manager's Memory column shows (raw:
       # a byte count, without the formatted class's second sample)
@@ -265,7 +265,7 @@ public delegate bool EnumProc(System.IntPtr hWnd, System.IntPtr lParam);
       $lastCpu = $cpuNow
       $lastAt = $now
       if ($now -ge $end -or ($StopFile -and (Test-Path -LiteralPath $StopFile))) { break }
-      Start-Sleep -Milliseconds ([math]::Max(100, $IntervalSec * 1000 - ((Get-Date) - $now).TotalMilliseconds))
+      Start-Sleep -Milliseconds ([math]::Max(100, $IntervalSec * 1000 - ((Get-Date) - $tick).TotalMilliseconds))
     }
   }
 }

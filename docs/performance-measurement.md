@@ -17,8 +17,11 @@ The kit lives in `scripts/perf/`, the results in [`docs/records/perf/`](records/
 
 ## Run it
 
-From WSL on the Windows machine, in a checkout (Node 22 or later, Go, pnpm, Herdr, and Chrome installed on
-Windows):
+From WSL on the Windows machine, in a checkout (Node 22 or later, Go, pnpm, Herdr and `jq` in WSL, Chrome
+installed on Windows). WSL needs mirrored networking (`networkingMode=mirrored` under `[wsl2]` in
+`%UserProfile%\.wslconfig`, then `wsl --shutdown`): the app's and Chrome's DevTools listen on Windows' loopback,
+which WSL 2's default NAT does not let WSL reach as `127.0.0.1`. The run checks `wslinfo --networking-mode` and
+stops when it is not mirrored.
 
 ```sh
 make perf                          # builds, then runs S1 to S4 against the demo server (about 45 min)
@@ -64,11 +67,14 @@ is measured.
 
 ### Against your own server: `--real`
 
-`--real` measures your own Termote, never the default. The app's copy reaches the distro's Termote as its WSL
-target does (a login shell running `termote`), and pairs itself as any first run of the app does; Chrome opens
-the server `termote status` names (the one `termote pair` makes the code on) and signs in with that code (it is
-never printed); `--port` only checks that port is the one, and S4 is skipped when it is not, or when the server
-has no web port. Its Claude Code agents are the panes the server says run `claude`, whatever they are named;
+`--real` measures your own native Termote (the one `termote start` runs), never the default. A server that runs
+only in a container (`termote container up`, with no native service) is not supported: the run stops before the
+first scenario when `termote status` finds no native server running, and S4 stops when `termote pair` makes its
+code on a container. The app's copy reaches the distro's Termote as its WSL target does (a login shell running
+`termote`), and pairs itself as any first run of the app does; Chrome opens the server `termote status` names (the
+one `termote pair` makes the code on) and signs in with that code (it is never printed). With S4, the run stops
+before the first scenario when that server has no web port (`--web=false`) or `--port` names another port: `--port`
+only checks. Its Claude Code agents are the panes the server says run `claude`, whatever they are named;
 S1 needs none. Each copy revokes its own device at the end; if a run stops before that, revoke the device named
 `Desktop (...)` or `Termote perf (Chrome)` in Settings > Devices.
 
@@ -145,7 +151,9 @@ it stops with an error instead of writing a record of zeros.
 - **Memory dumps and heap snapshots inflate the renderer.** `--deep` adds a memory-infra dump (buffer partition,
   Blink GC, V8, malloc of the renderers) at the end of each scenario, and with `--snapshot-dir` a heap snapshot;
   both make the renderer bigger, so compare deep runs only with deep runs. A heap snapshot holds what the page
-  showed (terminal and chat text, and with `--real` your own): keep it out of the repository.
+  showed (terminal and chat text, and with `--real` your own): keep it out of the repository. It is written
+  readable by you only, so `--snapshot-dir` must be a folder in WSL's own file system, not a Windows drive under
+  `/mnt`.
 - **No CDP client may enable the Network domain.** With `Network.enable` and no buffer limit, the renderer keeps
   the body of every response, as it does while DevTools is open. Wails v3.1.0 enables it itself on Windows
   (`pkg/application/request_cancellation_windows.go`, to cancel requests); `desktop/go.mod` replaces it with a
