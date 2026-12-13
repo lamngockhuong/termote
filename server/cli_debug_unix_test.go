@@ -69,7 +69,27 @@ func TestDebugProfileCLIUsage(t *testing.T) {
 		}
 	}
 	tc.saveConfig(savedConfig{Port: 7999, Password: "secret"})
-	if err := tc.dispatch("debug", []string{"profile", "heap"}); err == nil || !strings.Contains(err.Error(), "not running on port 7999") {
+	out := filepath.Join(t.TempDir(), "heap.pprof")
+	if err := tc.dispatch("debug", []string{"profile", "heap", "--out", out}); err == nil || !strings.Contains(err.Error(), "not running on port 7999") {
 		t.Errorf("no server: %v", err)
+	}
+	if _, err := os.Lstat(out); err == nil {
+		t.Error("the file made for a profile that never came is left behind")
+	}
+}
+
+// A name already taken is refused before the server is asked: a CPU profile
+// of minutes is not taken only to be thrown away.
+func TestDebugProfileCLIRefusesTakenNameFirst(t *testing.T) {
+	tc, _ := socketCLI(t)
+	tc.saveConfig(savedConfig{Port: 7999, Password: "secret"})
+	out := filepath.Join(t.TempDir(), "cpu.pprof")
+	os.WriteFile(out, []byte("mine"), 0o600)
+	err := tc.dispatch("debug", []string{"profile", "cpu", "--seconds", "300", "--out", out})
+	if err == nil || !strings.Contains(err.Error(), "writing the profile") {
+		t.Fatalf("err = %v, want the taken name refused before asking (no server runs)", err)
+	}
+	if b, _ := os.ReadFile(out); string(b) != "mine" {
+		t.Errorf("the file already there was changed: %q", b)
 	}
 }

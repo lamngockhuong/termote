@@ -47,6 +47,34 @@ func (c *cli) cmdDebug(args []string) error {
 		return errors.New("debug profile is not supported in container mode (the container has no local socket)")
 	}
 	port := c.savedPort(saved)
+	// The file is made before the request: a name already taken, or a folder
+	// that cannot be written, is refused before a CPU profile of minutes runs.
+	// O_EXCL: never write through a file or link already there.
+	f, err := os.OpenFile(out, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return fmt.Errorf("writing the profile: %v", err)
+	}
+	n, err := c.fetchProfile(f, port, kind, seconds)
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		os.Remove(out)
+		return err
+	}
+	c.infof("Wrote %s (%d bytes)", out, n)
+	fmt.Fprintf(c.out, "Read it with: go tool pprof -top %s\n", out)
+	return nil
+}
+
+// fetchProfile asks the server on port for a profile of kind and writes it to
+// f, made by the caller, which removes it on an error.
+func (c *cli) fetchProfile(f *os.File, port int, kind string, seconds int) (int64, error) {
+	// Windows gives a new file its folder's ACL, whatever the mode: make it the
+	// user's own before anything is written to it.
+	if err := restrictToOwner(f.Name()); err != nil {
+		return 0, fmt.Errorf("writing the profile: %v", err)
+	}
 	q := url.Values{"kind": {kind}}
 	wait := 30 * time.Second
 	if kind == "cpu" {
@@ -57,9 +85,9 @@ func (c *cli) cmdDebug(args []string) error {
 	resp, outcome := c.socketRequestWithin(port, http.MethodGet, debugProfileRoute+"?"+q.Encode(), nil, wait)
 	switch outcome {
 	case socketUnused:
-		return fmt.Errorf("Termote is not running on port %d (or not natively, with its local socket); start it: termote start", port)
+		return 0, fmt.Errorf("Termote is not running on port %d (or not natively, with its local socket); start it: termote start", port)
 	case socketMaybeSent:
-		return errors.New(socketNoAnswerMsg)
+		return 0, errors.New(socketNoAnswerMsg)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
@@ -69,37 +97,18 @@ func (c *cli) cmdDebug(args []string) error {
 		json.NewDecoder(io.LimitReader(resp.Body, 1<<16)).Decode(&ans)
 		switch {
 		case resp.StatusCode == http.StatusNotFound:
-			return errors.New("the running server cannot give its profiles; update it: termote update")
+			return 0, errors.New("the running server cannot give its profiles; update it: termote update")
 		case ans.Error != "":
-			return fmt.Errorf("the server refused: %s", plainText(ans.Error))
+			return 0, fmt.Errorf("the server refused: %s", plainText(ans.Error))
 		}
-		return fmt.Errorf("the server answered HTTP %d", resp.StatusCode)
-	}
-	// O_EXCL: never write through a file or link already there.
-	f, err := os.OpenFile(out, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
-	if err != nil {
-		return fmt.Errorf("writing the profile: %v", err)
-	}
-	// Windows gives a new file its folder's ACL, whatever the mode: make it the
-	// user's own before anything is written to it.
-	if err := restrictToOwner(out); err != nil {
-		f.Close()
-		os.Remove(out)
-		return fmt.Errorf("writing the profile: %v", err)
+		return 0, fmt.Errorf("the server answered HTTP %d", resp.StatusCode)
 	}
 	n, err := io.Copy(f, resp.Body)
-	if cerr := f.Close(); err == nil {
-		err = cerr
-	}
 	if err != nil {
-		os.Remove(out)
-		return fmt.Errorf("writing the profile: %v", err)
+		return 0, fmt.Errorf("writing the profile: %v", err)
 	}
 	if n == 0 {
-		os.Remove(out)
-		return errors.New("the server sent an empty profile")
+		return 0, errors.New("the server sent an empty profile")
 	}
-	c.infof("Wrote %s (%d bytes)", out, n)
-	fmt.Fprintf(c.out, "Read it with: go tool pprof -top %s\n", out)
-	return nil
+	return n, nil
 }

@@ -68,36 +68,45 @@ func TestDebugProfileCPUBusy(t *testing.T) {
 	debugCPUProfile.Unlock()
 }
 
-// stalledProfileWriter never returns from Write until released: a client that
-// stopped reading.
+// stalledProfileWriter never returns from Write until released: a client
+// that stopped reading. It reports the first Write of a successful answer.
 type stalledProfileWriter struct {
 	header  http.Header
+	status  int
+	writing chan struct{}
 	release chan struct{}
 }
 
 func (s *stalledProfileWriter) Header() http.Header { return s.header }
-func (s *stalledProfileWriter) WriteHeader(int)     {}
+func (s *stalledProfileWriter) WriteHeader(code int) {
+	if s.status == 0 {
+		s.status = code
+	}
+}
 func (s *stalledProfileWriter) Write(b []byte) (int, error) {
+	if s.status == 0 || s.status == http.StatusOK {
+		select {
+		case s.writing <- struct{}{}:
+		default:
+		}
+	}
 	<-s.release
 	return len(b), nil
 }
 
 // A client that stops reading holds neither the profile nor its lock: the
-// next CPU profile can start while the first is still being sent.
+// next CPU profile starts while the first is still being sent.
 func TestDebugProfileStalledReader(t *testing.T) {
-	w := &stalledProfileWriter{header: http.Header{}, release: make(chan struct{})}
+	w := &stalledProfileWriter{header: http.Header{}, writing: make(chan struct{}, 1), release: make(chan struct{})}
 	defer close(w.release)
-	req := onLocalSocket(apiRequest("GET", debugProfileRoute+"?kind=cpu&seconds=1", ""))
-	go handleDebugProfile(w, req)
-	deadline := time.Now().Add(5 * time.Second)
-	for {
-		rec := serve(http.HandlerFunc(handleDebugProfile), onLocalSocket(apiRequest("GET", debugProfileRoute+"?kind=cpu&seconds=1", "")))
-		if rec.Code == http.StatusOK {
-			return
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("the stalled send still holds the profile: %d %s", rec.Code, rec.Body)
-		}
-		time.Sleep(100 * time.Millisecond)
+	go handleDebugProfile(w, onLocalSocket(apiRequest("GET", debugProfileRoute+"?kind=cpu&seconds=1", "")))
+	select {
+	case <-w.writing:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the first profile never started to be sent")
+	}
+	rec := serve(http.HandlerFunc(handleDebugProfile), onLocalSocket(apiRequest("GET", debugProfileRoute+"?kind=cpu&seconds=1", "")))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("while the first is stuck sending: %d %s", rec.Code, rec.Body)
 	}
 }
