@@ -2,18 +2,22 @@ import { Check, Copy, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useT } from '../i18n/i18n-context'
 import { copyText } from '../utils/copy-text'
-import { IconButton } from './ui/button'
+import { Button, IconButton } from './ui/button'
 
 // Copies text from the Chat view (a code block, an answer) and shows how it
 // went on the button itself for a moment: the view has no toast of its own.
 export function CopyButton({
   text,
   label,
+  caption,
   className = '',
 }: {
   // Read on click
   text: () => string
   label: string
+  // A short word shown beside the icon (CSV); the button is an icon alone
+  // without it
+  caption?: string
   className?: string
 }) {
   const { t } = useT()
@@ -35,6 +39,20 @@ export function CopyButton({
         ? t('chat.copy.failed')
         : label
   const Icon = state === 'done' ? Check : state === 'failed' ? X : Copy
+  if (caption)
+    return (
+      <Button
+        variant="ghost"
+        size="sm"
+        onClick={copy}
+        aria-label={title}
+        title={title}
+        className={`text-fg-subtle ${className}`}
+      >
+        <Icon size={13} aria-hidden="true" />
+        {caption}
+      </Button>
+    )
   return (
     <IconButton
       size="sm"

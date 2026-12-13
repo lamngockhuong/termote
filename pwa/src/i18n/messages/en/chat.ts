@@ -76,6 +76,8 @@ export default {
   'chat.message.copyCode': 'Copy code',
   'chat.message.copyAnswer': 'Copy answer',
   'chat.message.copyMessage': 'Copy message',
+  'chat.message.copyTableMarkdown': 'Copy table as Markdown',
+  'chat.message.copyTableCsv': 'Copy table as CSV',
   'chat.message.showMore': 'Show more',
   'chat.message.shortened': '(shortened)',
   'chat.message.thinking': 'Thinking',

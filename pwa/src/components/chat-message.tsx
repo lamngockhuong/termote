@@ -17,10 +17,11 @@ import { useT } from '../i18n/i18n-context'
 import { fileRefFromHref, parseFileRef } from '../utils/chat-file-links'
 import { imageSegments, imageTokensIn } from '../utils/chat-image-tokens'
 import { splitTrailingPaths } from '../utils/file-drop'
-import { rehypeMermaidIndex } from '../utils/markdown-links'
+import { type HastNode, rehypeMermaidIndex } from '../utils/markdown-links'
 import { htmlAsText, safeUrl } from '../utils/markdown-safety'
 import { exportName } from '../utils/mermaid-export'
 import { commandDescription, type SlashCommand } from '../utils/slash-commands'
+import { tableCsv, tableMarkdown } from '../utils/table-copy'
 import { userMessageTokens } from '../utils/user-message-tokens'
 import { CopyButton } from './chat-copy-button'
 import { SentFileChips } from './chat-file-chips'
@@ -141,7 +142,39 @@ function MdCode({ children }: ComponentProps<'code'>) {
   )
 }
 
-const MD_COMPONENTS = { a: MdLink, img: MdImage, pre: MdPre, code: MdCode }
+// A table, with buttons under it that copy the table as a Markdown table or
+// as CSV, to paste into a spreadsheet
+function MdTable({
+  node,
+  children,
+}: ComponentProps<'table'> & { node?: unknown }) {
+  const { t } = useT()
+  return (
+    <div className="my-3 w-fit max-w-full">
+      <table>{children}</table>
+      <div className="mt-1 flex justify-end gap-1">
+        <CopyButton
+          text={() => tableMarkdown(node as HastNode | undefined)}
+          label={t('chat.message.copyTableMarkdown')}
+          caption="MD"
+        />
+        <CopyButton
+          text={() => tableCsv(node as HastNode | undefined)}
+          label={t('chat.message.copyTableCsv')}
+          caption="CSV"
+        />
+      </div>
+    </div>
+  )
+}
+
+const MD_COMPONENTS = {
+  a: MdLink,
+  img: MdImage,
+  pre: MdPre,
+  code: MdCode,
+  table: MdTable,
+}
 
 // How a message's Markdown reads: headings a step above the text, each with
 // room around it; tables with a header row and space for their cells;
@@ -155,7 +188,7 @@ const MARKDOWN_CLASSES = [
   '[&_h3]:mt-4 [&_h3]:mb-1.5 [&_h3]:text-[1.06em] [&_h3]:leading-snug [&_h3]:font-semibold',
   '[&_h4]:mt-3 [&_h4]:mb-1 [&_h4]:font-semibold',
   '[&_li]:ml-5 [&_li+li]:mt-1 [&_ol]:my-2 [&_ol]:list-decimal [&_p+p]:mt-2 [&_ul]:my-2 [&_ul]:list-disc',
-  '[&_table]:my-3 [&_table]:block [&_table]:max-w-full [&_table]:w-fit [&_table]:overflow-x-auto [&_table]:border-collapse',
+  '[&_table]:block [&_table]:max-w-full [&_table]:w-fit [&_table]:overflow-x-auto [&_table]:border-collapse',
   '[&_th]:border [&_th]:border-border [&_th]:bg-fg/[0.05] [&_th]:px-2.5 [&_th]:py-1.5 [&_th]:text-left [&_th]:align-bottom [&_th]:font-semibold',
   '[&_td]:border [&_td]:border-border [&_td]:px-2.5 [&_td]:py-1.5 [&_td]:align-top',
   '[&_blockquote]:my-2 [&_blockquote]:border-l-4 [&_blockquote]:border-border [&_blockquote]:pl-3 [&_blockquote]:text-fg-muted',
