@@ -2,8 +2,10 @@ import type { TranscriptEntry } from '../hooks/use-mux-api'
 
 // What the agent left running in the background, for the Chat view's bar:
 // the terminal says how many ("1 shell, 1 monitor"), the transcript which
-// calls were started so (their background mark). The last that many are
-// taken for the ones still running: a call's own end is not written down.
+// calls were started so (their background mark) and the server which of
+// them have ended (their task-notification, Subagents.endedCalls). The
+// newest that many not ended are named; a monitor's own call carries no
+// background mark, so fewer may be named than the terminal counts.
 
 export interface BackgroundJob {
   id: string
@@ -22,6 +24,7 @@ export function backgroundCount(what: string): number {
 export function backgroundJobs(
   entries: TranscriptEntry[],
   count: number,
+  ended: ReadonlySet<string>,
 ): BackgroundJob[] {
   const out: BackgroundJob[] = []
   for (let i = entries.length - 1; i >= 0 && out.length < count; i--) {
@@ -30,6 +33,7 @@ export function backgroundJobs(
     for (let j = e.parts.length - 1; j >= 0 && out.length < count; j--) {
       const p = e.parts[j]
       if (p.kind !== 'tool' || !p.background) continue
+      if (p.toolId && ended.has(p.toolId)) continue
       const label = (
         p.detail?.description ||
         p.detail?.command ||

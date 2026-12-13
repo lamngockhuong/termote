@@ -13,6 +13,16 @@ const activity = vi.hoisted(() => ({
 vi.mock('../hooks/use-agent-prompt', () => ({
   useAgentActivity: () => activity.value,
 }))
+const subagents = vi.hoisted(() => ({
+  tree: undefined as { nodes: never[]; endedCalls?: string[] } | undefined,
+  open: [] as boolean[],
+}))
+vi.mock('../hooks/use-subagents', () => ({
+  useSubagents: (_pane: string, open: boolean) => {
+    subagents.open.push(open)
+    return { tree: subagents.tree, error: false }
+  },
+}))
 
 describe('ChatBackgroundBarView', () => {
   const now = Date.now()
@@ -70,6 +80,7 @@ describe('ChatBackgroundBar', () => {
 
   it('names the transcript jobs the terminal counts', () => {
     activity.value = { activity: { background: '1 shell' }, dialog: false }
+    subagents.tree = { nodes: [] }
     render(bar())
     expect(screen.getByText('1 shell running')).toBeInTheDocument()
     // No start time in the transcript: no elapsed time
@@ -78,10 +89,46 @@ describe('ChatBackgroundBar', () => {
     )
   })
 
+  it('names none until the server says which have ended, then not those', () => {
+    activity.value = { activity: { background: '1 shell' }, dialog: false }
+    subagents.tree = undefined
+    const ended: TranscriptEntry = {
+      id: 'b',
+      role: 'assistant',
+      parts: [
+        {
+          kind: 'tool',
+          tool: 'Bash',
+          toolId: 't9',
+          input: 'pnpm lint',
+          background: true,
+        },
+      ],
+    }
+    const view = () => (
+      <ChatBackgroundBar
+        paneId="%1"
+        status="idle"
+        entries={[...entries, ended]}
+      />
+    )
+    const { rerender } = render(view())
+    expect(screen.getByText('1 shell running')).toBeInTheDocument()
+    expect(screen.queryByText('pnpm lint')).toBeNull()
+    expect(screen.queryByText('tail -f log')).toBeNull()
+    subagents.tree = { nodes: [], endedCalls: ['t9'] }
+    rerender(view())
+    expect(screen.queryByText('pnpm lint')).toBeNull()
+    expect(screen.getByText('tail -f log')).toBeInTheDocument()
+  })
+
   it('shows nothing while nothing runs or a dialog asks', () => {
     activity.value = { activity: undefined, dialog: false }
+    subagents.open = []
     const { container, rerender } = render(bar())
     expect(container).toBeEmptyDOMElement()
+    // Nothing runs: the server is not asked
+    expect(subagents.open).not.toContain(true)
     activity.value = { activity: { background: '1 shell' }, dialog: true }
     rerender(bar())
     expect(container).toBeEmptyDOMElement()

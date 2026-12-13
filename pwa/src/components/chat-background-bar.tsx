@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react'
 import { useAgentActivity } from '../hooks/use-agent-prompt'
 import { useChatColumn } from '../hooks/use-chat-column'
 import type { TranscriptEntry } from '../hooks/use-mux-api'
+import { useSubagents } from '../hooks/use-subagents'
 import { useT } from '../i18n/i18n-context'
 import type { AgentStatus } from '../types/session'
 import { backgroundCount, backgroundJobs } from '../utils/chat-background'
@@ -14,7 +15,8 @@ import { useServerSeconds } from './chat-subagents'
 // is done and what it started still runs (a shell, a monitor, an agent):
 // kept in view whatever is scrolled, one line, the newest job named and how
 // long it runs; pressed, every job. The terminal says how many still run,
-// the transcript which they are (chat-background.ts).
+// the transcript which they are, the server which have ended
+// (chat-background.ts): until it has answered, none is named.
 export function ChatBackgroundBar({
   paneId,
   status,
@@ -28,9 +30,18 @@ export function ChatBackgroundBar({
 }) {
   const { activity, dialog } = useAgentActivity(paneId, status)
   const what = dialog ? undefined : activity?.background
+  // Read only while something runs
+  const { tree } = useSubagents(paneId, !!what)
   const jobs = useMemo(
-    () => (what ? backgroundJobs(entries, backgroundCount(what)) : []),
-    [entries, what],
+    () =>
+      what && tree
+        ? backgroundJobs(
+            entries,
+            backgroundCount(what),
+            new Set(tree.endedCalls ?? []),
+          )
+        : [],
+    [entries, what, tree],
   )
   if (!what) return null
   return (
