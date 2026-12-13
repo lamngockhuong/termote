@@ -80,6 +80,13 @@ func (c *cli) cmdDebug(args []string) error {
 	if err != nil {
 		return fmt.Errorf("writing the profile: %v", err)
 	}
+	// Windows gives a new file its folder's ACL, whatever the mode: make it the
+	// user's own before anything is written to it.
+	if err := restrictToOwner(out); err != nil {
+		f.Close()
+		os.Remove(out)
+		return fmt.Errorf("writing the profile: %v", err)
+	}
 	n, err := io.Copy(f, resp.Body)
 	if cerr := f.Close(); err == nil {
 		err = cerr

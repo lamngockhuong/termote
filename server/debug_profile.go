@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bytes"
+	"context"
 	"errors"
 	"net/http"
 	"runtime/pprof"
@@ -73,30 +75,50 @@ func handleDebugProfile(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// debugProfileWriteTimeout bounds sending a profile once it is taken.
+const debugProfileWriteTimeout = 30 * time.Second
+
 // writeCPUProfile profiles the whole server for d, or until the client goes
 // away, and writes the profile to w. It returns errProfileBusy, having
-// written nothing, while another CPU profile runs.
+// written nothing, while another CPU profile runs. The profile is taken into
+// memory (tens of KB), the lock released, and only then sent, within
+// debugProfileWriteTimeout: StopCPUProfile waits for every pending write, so
+// a client that stopped reading would otherwise hold the profile, and the
+// lock, for as long as it keeps the connection open.
 func writeCPUProfile(w http.ResponseWriter, r *http.Request, d time.Duration) error {
-	if !debugCPUProfile.TryLock() {
-		return errProfileBusy
-	}
-	defer debugCPUProfile.Unlock()
+	rc := http.NewResponseController(w)
 	// readDeadline gave the request requestReadTimeout; past it the
 	// connection's background read fails and cancels the context, which would
 	// end the profile early. The request (a GET) has been read: wait for d.
-	_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(d + requestReadTimeout))
+	_ = rc.SetReadDeadline(time.Now().Add(d + requestReadTimeout))
+	profile, err := takeCPUProfile(r.Context(), d)
+	if err != nil {
+		return err
+	}
+	_ = rc.SetWriteDeadline(time.Now().Add(debugProfileWriteTimeout))
 	w.Header().Set("Content-Type", "application/octet-stream")
-	if err := pprof.StartCPUProfile(w); err != nil {
+	w.Write(profile)
+	return nil
+}
+
+// takeCPUProfile profiles the whole server for d, or until ctx ends, holding
+// debugCPUProfile meanwhile.
+func takeCPUProfile(ctx context.Context, d time.Duration) ([]byte, error) {
+	if !debugCPUProfile.TryLock() {
+		return nil, errProfileBusy
+	}
+	defer debugCPUProfile.Unlock()
+	var buf bytes.Buffer
+	if err := pprof.StartCPUProfile(&buf); err != nil {
 		// Something else in the process profiles (a test with -cpuprofile).
-		w.Header().Del("Content-Type")
-		return errProfileBusy
+		return nil, errProfileBusy
 	}
 	t := time.NewTimer(d)
 	defer t.Stop()
 	select {
 	case <-t.C:
-	case <-r.Context().Done():
+	case <-ctx.Done():
 	}
 	pprof.StopCPUProfile()
-	return nil
+	return buf.Bytes(), nil
 }

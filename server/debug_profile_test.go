@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"runtime/pprof"
 	"testing"
+	"time"
 )
 
 // gzipMagic starts every pprof protobuf profile.
@@ -65,4 +66,38 @@ func TestDebugProfileCPUBusy(t *testing.T) {
 		t.Fatal("the refused profile kept the lock")
 	}
 	debugCPUProfile.Unlock()
+}
+
+// stalledProfileWriter never returns from Write until released: a client that
+// stopped reading.
+type stalledProfileWriter struct {
+	header  http.Header
+	release chan struct{}
+}
+
+func (s *stalledProfileWriter) Header() http.Header { return s.header }
+func (s *stalledProfileWriter) WriteHeader(int)     {}
+func (s *stalledProfileWriter) Write(b []byte) (int, error) {
+	<-s.release
+	return len(b), nil
+}
+
+// A client that stops reading holds neither the profile nor its lock: the
+// next CPU profile can start while the first is still being sent.
+func TestDebugProfileStalledReader(t *testing.T) {
+	w := &stalledProfileWriter{header: http.Header{}, release: make(chan struct{})}
+	defer close(w.release)
+	req := onLocalSocket(apiRequest("GET", debugProfileRoute+"?kind=cpu&seconds=1", ""))
+	go handleDebugProfile(w, req)
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		rec := serve(http.HandlerFunc(handleDebugProfile), onLocalSocket(apiRequest("GET", debugProfileRoute+"?kind=cpu&seconds=1", "")))
+		if rec.Code == http.StatusOK {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the stalled send still holds the profile: %d %s", rec.Code, rec.Body)
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
 }
