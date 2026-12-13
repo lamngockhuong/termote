@@ -271,8 +271,10 @@ func TestSubagentEndsReadOnward(t *testing.T) {
 
 func TestSubagentScanTail(t *testing.T) {
 	// A transcript longer than agentTailMax is read from its last
-	// agentTailMax bytes only: its start is not covered, and the line cut
-	// at that point is skipped. A line longer than the read buffer is too.
+	// agentTailMax bytes for ends (the part before only for background
+	// commands): its start is not covered. A line longer than the read
+	// buffer is read from its head, and a read that starts inside a line
+	// skips it.
 	dir := t.TempDir()
 	long := `{"type":"queue-operation","operation":"enqueue","content":"<task-notification><task-id>aaa1</task-id><status>completed</status></task-notification>","pad":"` +
 		strings.Repeat("x", 128*1024) + "\"}\n"
@@ -284,6 +286,14 @@ func TestSubagentScanTail(t *testing.T) {
 	ss.scan(p)
 	if ss.covered || !ss.sawQueue || ss.offset != int64(len(body)) {
 		t.Errorf("covered=%v sawQueue=%v offset=%d/%d", ss.covered, ss.sawQueue, ss.offset, len(body))
+	}
+	f, err := os.Open(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if off := ss.scanRange(f, 1, int64(len(body)), false); off != int64(len(body)) {
+		t.Errorf("from inside a line: %d/%d", off, len(body))
 	}
 	// The end row carrying a long report is read from its head.
 	if e := ss.ends["aaa1"]; e.status != "completed" {
@@ -1013,6 +1023,50 @@ func TestSubagentBackgroundCommands(t *testing.T) {
 	// The overview's read is unchanged without a directory
 	if last, err := a.subagentState.lastWrite(testSessionID+"\x00"+dir, claudeSession(dir)); err != nil || !last.IsZero() {
 		t.Errorf("lastWrite = %v, %v", last, err)
+	}
+}
+
+// A long transcript is first read from its last agentTailMax bytes; the
+// background commands started before those are still read, once, with
+// their ends: one still runs, one ended before the tail, one in it. The
+// ends of anything else there are not kept, and the queue rows there say
+// nothing of how the tail writes them.
+func TestSubagentCommandsBeforeTail(t *testing.T) {
+	start := func(call, task, desc string) string {
+		return `{"type":"assistant","timestamp":"2026-12-13T00:00:00Z","message":{"content":[{"type":"tool_use","id":"` + call + `","name":"Bash","input":{"command":"x","description":"` + desc + `"}}]}}` + "\n" +
+			`{"type":"user","timestamp":"2026-12-13T00:00:01Z","message":{"content":[{"type":"tool_result","tool_use_id":"` + call + `"}]},"toolUseResult":{"backgroundTaskId":"` + task + `"}}` + "\n"
+	}
+	end := func(task, at string) string {
+		return `{"type":"queue-operation","operation":"enqueue","timestamp":"` + at + `","content":"<task-notification><task-id>` + task + `</task-id><status>completed</status></task-notification>"}` + "\n"
+	}
+	filler := `{"type":"user","message":{"content":"` + strings.Repeat("x", 1000) + `"}}` + "\n"
+	var b strings.Builder
+	b.WriteString(start("toolu_1", "early1", "Serve the app"))
+	b.WriteString(start("toolu_2", "early2", "Build once"))
+	b.WriteString(start("toolu_3", "early3", "Watch the tests"))
+	b.WriteString(end("early2", "2026-12-13T00:05:00Z"))
+	b.WriteString(end("agentold", "2026-12-13T00:06:00Z"))
+	for b.Len() < agentTailMax+64*1024 {
+		b.WriteString(filler)
+	}
+	b.WriteString(end("early3", "2026-12-13T01:00:00Z"))
+	dir := t.TempDir()
+	writeTranscript(t, dir, testSessionID, b.String())
+	mux, a := subagentsServer(t, claudeSession(dir))
+	res, _ := getSubagents(t, mux)
+	if len(res.Commands) != 1 || res.Commands[0].ID != "early1" || res.Commands[0].Title != "Serve the app" {
+		t.Fatalf("running = %+v", res.Commands)
+	}
+	var ended []string
+	for _, c := range res.Ended {
+		ended = append(ended, c.ID+":"+c.EndTS)
+	}
+	if got := strings.Join(ended, " "); got != "early3:2026-12-13T01:00:00.000Z early2:2026-12-13T00:05:00.000Z" {
+		t.Errorf("ended = %s", got)
+	}
+	ss := a.subagentState.session(testSessionID + "\x00" + dir)
+	if _, ok := ss.ends["agentold"]; ok || ss.sawQueue != true {
+		t.Errorf("ends = %v, sawQueue = %v", ss.ends, ss.sawQueue)
 	}
 }
 

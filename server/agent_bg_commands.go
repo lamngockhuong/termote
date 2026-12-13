@@ -24,8 +24,8 @@ import (
 //     notice follows.
 //
 // Its title is the call's description, else its command (one line), else
-// the workflow's name. A command that started before the part of the
-// transcript read is not known.
+// the workflow's name. A command that started more than bgHeadMax before
+// the transcript's tail first read is not known.
 
 const (
 	// bgCommandsMax commands are kept per session, the newest; bgCallsMax
@@ -36,6 +36,9 @@ const (
 	// bgEndedListed ended ones, the last to end.
 	bgCommandsListed = 50
 	bgEndedListed    = 10
+	// bgHeadMax bytes before the tail first read are read once for the
+	// commands started there (subagentSession.scan)
+	bgHeadMax = 64 * 1024 * 1024
 )
 
 // bgCommand is a background command as sent. Kind: shell, monitor or
