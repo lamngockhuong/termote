@@ -55,4 +55,6 @@ export default {
   'desktop.update.dismiss': 'Dismiss',
   'desktop.update.progress': 'Update',
   'desktop.update.label': 'Update: {summary}',
+  // The next-waiting global shortcut found no agent (use-desktop-next-waiting.ts)
+  'desktop.nextWaiting.none': 'No agent is waiting',
 } as const

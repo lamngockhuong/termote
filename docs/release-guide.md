@@ -135,6 +135,9 @@ release, check that no Wails advisory affects the pinned version:
 2026-12-03). CI's `desktop-test` also runs `govulncheck` on `desktop/`. A new Wails version must still drop
 DevTools under the `production` tag the packages are built with: `TestReleaseBuildHasNoDevTools` checks it, and
 the checklist's release package item checks it on each OS.
+It must also still start each refusal of the Wayland global shortcuts portal it gives the app's error
+handler with `global shortcuts:` (`global_shortcut_linux_portal.go`): the app marks a shortcut refused on
+that text alone, and `TestPortalRefusal` holds only a copy of it, so read the new version's file.
 
 The `homebrew` job downloads the release's `checksums.txt` and `checksums.txt.sig`, checks the
 signature with the key `install.sh` pins (brew itself only checks the hash a formula names), writes

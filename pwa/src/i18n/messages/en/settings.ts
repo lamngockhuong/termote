@@ -1037,7 +1037,7 @@ export default {
   'settings.signOut.logoutClearButton': 'Log out and clear',
   'settings.group.desktopApp': 'Desktop app',
   'settings.keywords.desktopApp':
-    'tray, background, close the window, quit, dock, keep awake, sleep, battery',
+    'tray, background, close the window, quit, dock, keep awake, sleep, battery, global shortcut, hotkey',
   'settings.desktopApp.closeToBackground':
     'Keep running in the background when the window closes',
   'settings.desktopApp.closeToBackgroundDesc.tray':
@@ -1065,6 +1065,26 @@ export default {
     'Not available on this desktop',
   'settings.desktopApp.awake.status.failed':
     "The system refused; see the app's log",
+  'settings.desktopApp.shortcuts.title': 'Global shortcuts',
+  'settings.desktopApp.shortcuts.desc':
+    'They work while another app is in front or Termote is hidden. None is set until you choose a key.',
+  'settings.desktopApp.shortcuts.toggle': 'Show or hide Termote',
+  'settings.desktopApp.shortcuts.nextWaiting': 'Next waiting agent',
+  'settings.desktopApp.shortcuts.notSet': 'Not set',
+  'settings.desktopApp.shortcuts.needsModifier':
+    'Use {mod} or {meta} with a key',
+  'settings.desktopApp.shortcuts.portal':
+    'Your desktop decides the final key: confirm or change it in the system keyboard settings.',
+  'settings.desktopApp.shortcuts.unsupported':
+    'This desktop does not let apps have global shortcuts.',
+  'settings.desktopApp.shortcuts.status.taken':
+    'Another app or the system uses this key. Choose another.',
+  'settings.desktopApp.shortcuts.status.refused':
+    'Your desktop did not grant this shortcut.',
+  'settings.desktopApp.shortcuts.error.taken':
+    'Another app uses this key; the previous key stays.',
+  'settings.desktopApp.shortcuts.error.bad':
+    'This key cannot be a global shortcut.',
   'settings.group.skills': 'Skills',
   'settings.skills.intro':
     'The orchestrator skill Termote carries lets Claude Code and Codex follow and drive the agents in your other panes. It goes only into a folder of its own; removing it removes nothing else.',

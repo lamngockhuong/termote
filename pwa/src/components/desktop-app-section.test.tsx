@@ -3,7 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
   DesktopAppSettings,
   DesktopAppSettingsChange,
+  DesktopAppSettingsError,
   DesktopAwakeState,
+  DesktopShortcutAction,
 } from '../utils/desktop-app-settings'
 import { DESKTOP_APP_POLL_MS, DesktopAppSection } from './desktop-app-section'
 
@@ -13,11 +15,20 @@ const mock = vi.hoisted(() => ({
     vi.fn<
       (c: DesktopAppSettingsChange) => Promise<DesktopAppSettings | null>
     >(),
+  shortcut:
+    vi.fn<
+      (
+        a: DesktopShortcutAction,
+        chord: string,
+      ) => Promise<DesktopAppSettings | DesktopAppSettingsError>
+    >(),
 }))
 vi.mock('../utils/desktop-app-settings', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../utils/desktop-app-settings')>()),
   fetchDesktopAppSettings: () => mock.read(),
   changeDesktopAppSettings: (c: DesktopAppSettingsChange) => mock.change(c),
+  setDesktopShortcut: (a: DesktopShortcutAction, chord: string) =>
+    mock.shortcut(a, chord),
 }))
 
 const awakeState = (o: Partial<DesktopAwakeState> = {}): DesktopAwakeState => ({
@@ -35,6 +46,9 @@ const settings = (o: Partial<DesktopAppSettings> = {}): DesktopAppSettings => ({
   platform: 'windows',
   awake: { whileWorking: true, onBattery: false },
   awakeState: awakeState(),
+  shortcuts: { toggle: '', nextWaiting: '' },
+  shortcutState: { toggle: 'none', nextWaiting: 'none' },
+  shortcutMode: 'direct',
   ...o,
 })
 
@@ -54,6 +68,7 @@ async function show() {
 beforeEach(() => {
   mock.read.mockReset()
   mock.change.mockReset()
+  mock.shortcut.mockReset()
 })
 afterEach(() => {
   vi.useRealTimers()
@@ -331,5 +346,162 @@ describe('DesktopAppSection: keeping the computer awake', () => {
       vi.advanceTimersByTime(DESKTOP_APP_POLL_MS * 3)
     })
     expect(mock.read).toHaveBeenCalledTimes(2)
+  })
+})
+
+const TOGGLE = 'Show or hide Termote'
+const NEXT = 'Next waiting agent'
+const changeButton = (name: string) =>
+  screen.getByRole('button', {
+    name: `Change the key of ${name}`,
+  }) as HTMLButtonElement
+const press = (init: KeyboardEventInit) =>
+  act(async () => {
+    fireEvent.keyDown(window, init)
+  })
+
+describe('DesktopAppSection: global shortcuts', () => {
+  it('shows both without a key at first', async () => {
+    mock.read.mockResolvedValue(settings())
+    await show()
+    expect(screen.getByText('Global shortcuts')).toBeTruthy()
+    expect(screen.getAllByText('Not set')).toHaveLength(2)
+    expect(changeButton(TOGGLE).disabled).toBe(false)
+    expect(changeButton(NEXT).disabled).toBe(false)
+    expect(screen.queryByRole('button', { name: /^Remove the key/ })).toBeNull()
+    expect(screen.queryByRole('note')).toBeNull()
+  })
+
+  it('records the next key pressed with a modifier', async () => {
+    mock.read.mockResolvedValue(settings())
+    mock.shortcut.mockResolvedValue(
+      settings({
+        shortcuts: { toggle: 'Mod+Shift+P', nextWaiting: '' },
+        shortcutState: { toggle: 'active', nextWaiting: 'none' },
+      }),
+    )
+    await show()
+    fireEvent.click(changeButton(TOGGLE))
+    expect(changeButton(TOGGLE).textContent).toBe('Press keys…')
+    // A modifier alone waits for the key
+    await press({ code: 'ShiftLeft', key: 'Shift', shiftKey: true })
+    expect(screen.queryByRole('alert')).toBeNull()
+    // A key without one, or with Shift only, is refused here
+    await press({ code: 'KeyP', key: 'p' })
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Use Ctrl or Win with a key',
+    )
+    await press({ code: 'F5', key: 'F5' })
+    await press({ code: 'F5', key: 'F5', shiftKey: true, ctrlKey: false })
+    expect(mock.shortcut).not.toHaveBeenCalled()
+    await press({ code: 'KeyP', key: 'P', ctrlKey: true, shiftKey: true })
+    expect(mock.shortcut).toHaveBeenCalledWith('toggle', 'Mod+Shift+P')
+    expect(screen.getByText('Ctrl+Shift+P')).toBeTruthy()
+    expect(changeButton(TOGGLE).textContent).toBe('Change')
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('gives up on Escape, or on the button again', async () => {
+    mock.read.mockResolvedValue(settings())
+    await show()
+    fireEvent.click(changeButton(NEXT))
+    await press({ code: 'Escape', key: 'Escape' })
+    expect(changeButton(NEXT).textContent).toBe('Change')
+    fireEvent.click(changeButton(NEXT))
+    fireEvent.click(changeButton(NEXT))
+    expect(changeButton(NEXT).textContent).toBe('Change')
+    await press({ code: 'KeyN', key: 'n', ctrlKey: true })
+    expect(mock.shortcut).not.toHaveBeenCalled()
+  })
+
+  it('says why the app did not keep a key', async () => {
+    mock.read.mockResolvedValue(settings())
+    await show()
+    for (const [err, text] of [
+      ['taken', 'Another app uses this key; the previous key stays.'],
+      ['bad', 'This key cannot be a global shortcut.'],
+      ['failed', 'The desktop app did not answer. Try again.'],
+    ] as const) {
+      mock.shortcut.mockResolvedValueOnce(err)
+      fireEvent.click(changeButton(NEXT))
+      await press({ code: 'KeyN', key: 'n', ctrlKey: true, altKey: true })
+      expect(screen.getByRole('alert').textContent).toBe(text)
+    }
+  })
+
+  it('removes a key, and shows what the app says of each', async () => {
+    mock.read.mockResolvedValue(
+      settings({
+        shortcuts: { toggle: 'Mod+Shift+Space', nextWaiting: 'Mod+Alt+N' },
+        shortcutState: { toggle: 'taken', nextWaiting: 'refused' },
+      }),
+    )
+    mock.shortcut.mockResolvedValue(settings())
+    await show()
+    expect(
+      screen.getByText(
+        'Another app or the system uses this key. Choose another.',
+      ),
+    ).toBeTruthy()
+    expect(
+      screen.getByText('Your desktop did not grant this shortcut.'),
+    ).toBeTruthy()
+    fireEvent.click(changeButton(NEXT))
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('button', { name: `Remove the key of ${NEXT}` }),
+      )
+    })
+    expect(mock.shortcut).toHaveBeenCalledWith('nextWaiting', '')
+    expect(changeButton(NEXT).textContent).toBe('Change')
+    expect(screen.getAllByText('Not set')).toHaveLength(2)
+  })
+
+  it('writes keys the macOS way there', async () => {
+    mock.read.mockResolvedValue(
+      settings({
+        platform: 'darwin',
+        shortcuts: { toggle: 'Mod+Shift+P', nextWaiting: '' },
+      }),
+    )
+    await show()
+    expect(screen.getByText('⇧⌘P')).toBeTruthy()
+    fireEvent.click(changeButton(NEXT))
+    await press({ code: 'KeyN', key: 'n', altKey: true })
+    expect(screen.getByRole('alert').textContent).toBe('Use ⌘ or ⌃ with a key')
+  })
+
+  it('tells that the desktop decides the key, or that none can be had', async () => {
+    mock.read.mockResolvedValue(settings({ shortcutMode: 'portal' }))
+    await show()
+    expect(screen.getByRole('note').textContent).toMatch(
+      /Your desktop decides the final key/,
+    )
+    cleanup()
+    mock.read.mockResolvedValue(settings({ shortcutMode: 'unsupported' }))
+    await show()
+    expect(screen.getByRole('note').textContent).toBe(
+      'This desktop does not let apps have global shortcuts.',
+    )
+    expect(changeButton(TOGGLE).disabled).toBe(true)
+  })
+
+  it('leaves a key answered after the section closed alone', async () => {
+    mock.read.mockResolvedValue(settings())
+    let answer: (s: DesktopAppSettingsError) => void = () => {}
+    mock.shortcut.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve
+      }),
+    )
+    await show()
+    fireEvent.click(changeButton(TOGGLE))
+    await press({ code: 'KeyT', key: 't', ctrlKey: true })
+    expect(changeButton(TOGGLE).disabled).toBe(true)
+    cleanup()
+    await act(async () => {
+      answer('taken')
+    })
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 })

@@ -105,6 +105,7 @@ import {
 import { useAppBadge } from './hooks/use-app-badge'
 import { useChatHold } from './hooks/use-chat-hold'
 import { useCommandHistory } from './hooks/use-command-history'
+import { useDesktopNextWaiting } from './hooks/use-desktop-next-waiting'
 import { useDesktopUpdateStatus } from './hooks/use-desktop-update-status'
 import { useExitTransition } from './hooks/use-exit-transition'
 import { type DropSource, useFileDrop } from './hooks/use-file-drop'
@@ -209,6 +210,7 @@ import {
   zoomedPane,
 } from './utils/layout-view'
 import { lazyRetry } from './utils/lazy-retry'
+import type { PaneTarget } from './utils/next-waiting'
 import {
   type OpenWindowEvent,
   openInWindow,
@@ -256,7 +258,7 @@ import {
   UPLOAD_TIMEOUT_MS,
   uploadErrorMessage,
 } from './utils/upload-image'
-import { openedOnLink, type WaitingAgent } from './utils/welcome'
+import { openedOnLink } from './utils/welcome'
 import { ZELLIJ_DEFAULT_GROUP_ID } from './utils/zellij-group'
 
 // Check if paste result should show an error toast
@@ -2468,9 +2470,10 @@ export default function App({
     [sessions, activeTabByGroup, selectFromList],
   )
 
-  // The welcome screen's waiting agent: its pane, in the terminal
+  // The welcome screen's waiting agent, or the desktop app's next one: its
+  // pane, in the terminal
   const openWaitingPane = useCallback(
-    (agent: WaitingAgent) => {
+    (agent: PaneTarget) => {
       const session = sessions.find((s) => s.id === agent.sessionId)
       const pane = session?.panes?.find((p) => p.id === agent.paneId)
       if (session && pane) openFromOverview(session, pane, 'terminal')
@@ -2478,6 +2481,19 @@ export default function App({
     },
     [sessions, openFromOverview, selectFromList],
   )
+  // The desktop app's global shortcut: the next agent of this Termote that
+  // waits, never in a hidden workspace
+  useDesktopNextWaiting({
+    enabled: isDesktop(),
+    machine: !!currentMachine(),
+    sessions,
+    groups,
+    activePaneId: activeSession.paneId,
+    hiddenIds: hidden.hiddenIds,
+    refresh: refreshSessions,
+    open: openWaitingPane,
+    onNone: () => showToast(t('desktop.nextWaiting.none')),
+  })
 
   const [paletteMode, setPaletteMode] = useState<PaletteMode | null>(null)
   // The tour shows the terminal's parts: nothing covers them, and the

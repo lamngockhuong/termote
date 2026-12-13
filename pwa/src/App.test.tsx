@@ -1567,6 +1567,21 @@ describe('App', () => {
     vi.unstubAllEnvs()
   })
 
+  // The desktop app's next-waiting shortcut: no agent of the mocked
+  // server waits, so the page says so
+  it('says no agent waits on the desktop app shortcut', async () => {
+    vi.stubEnv('MODE', 'desktop')
+    render(<App />)
+    await waitFor(() =>
+      expect(screen.getByTestId('session-sidebar')).toBeInTheDocument(),
+    )
+    act(() => {
+      window.dispatchEvent(new Event('termote-desktop-next-waiting'))
+    })
+    expect(await screen.findByText('No agent is waiting')).toBeTruthy()
+    vi.unstubAllEnvs()
+  })
+
   it('renders desktop sidebar (not mobile)', async () => {
     render(<App />)
     await waitFor(() => {

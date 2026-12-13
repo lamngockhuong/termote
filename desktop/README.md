@@ -31,6 +31,18 @@ gnome-settings-daemon with only logind's `idle` inhibitor: a known limit. Settin
 Termote menu (Keep Computer Awake While Agents Work, Also on Battery, and a line with the count while it holds)
 turn it on and off; the tray icon's tooltip shows the same line (`internal/core/awake*.go`, `awake.go`).
 
+Two global shortcuts work while another app is in front or the window is hidden: Show or hide Termote, and
+Next waiting agent (the main window comes forward and the page opens the next pane whose agent is blocked or
+done after the one on screen, in the sidebar's order, never in a hidden workspace nor on a machine). Neither has
+a key until one is chosen in Settings > Desktop app, so nothing is registered with the OS before that. A key
+needs a modifier besides Shift and cannot be the app's Reload or Quit key. When another app or the system
+already holds it, the old key stays and Settings says why; a kept key refused at start gets a notice each run.
+Windows uses `RegisterHotKey`, macOS `RegisterEventHotKey` (no Accessibility permission), Linux X11 `XGrabKey`;
+under Wayland only the desktop portal's GlobalShortcuts, where the desktop decides the final key (confirm or
+change it in its keyboard settings), and where there is no such portal (GNOME before 48, WSLg) Settings says
+it is not available. Hiding the window with the shortcut hides the app on macOS and minimises it on Linux
+without a tray icon (`internal/core/global_shortcuts.go`, `shortcuts.go`, `toggleMain` in `windows.go`).
+
 The server runs as usual, best without a TCP port at all:
 
 ```sh
@@ -223,45 +235,47 @@ with `logs clean --json` after a dialog (`internal/core/logs.go`); Skills runs `
 
 ## Layout
 
-| Path                              | What                                                                                                     |
-| --------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `main.go`                         | Wails wiring: main window, tray or menu bar (target, web access, server version), dialogs, notifications |
-| `windows.go`                      | The windows Go opens for the page, their shared options, token, titles, closing                          |
-| `internal/core/transport.go`      | The `desktop-link` process and its yamux session                                                         |
-| `internal/core/proxy.go`          | The asset middleware: token, Origin checks, forwarding, offline page                                     |
-| `internal/core/windows.go`        | `/desktop/window`, `/desktop/window/main`, `/desktop/title`: the link grammar, the title filter          |
-| `internal/core/runtime_filter.go` | The Wails runtime calls the page may make (clipboard, browser), split calls joined first                 |
-| `internal/core/pairing.go`        | Sign-in through the server's `/pair` and `/login`, the app's own cookie store                            |
-| `internal/core/streams.go`        | The terminal over Wails Streams, relayed to the server's WebSocket                                       |
-| `internal/core/csp.go`            | The server's security headers on the files the app serves                                                |
-| `internal/core/save.go`           | Downloads written where the save dialog says                                                             |
-| `internal/core/remote_image.go`   | `/desktop/image`: an https image of another host for a Markdown preview, once the user asks              |
-| `internal/core/prefs.go`          | The page's language and notification choices                                                             |
-| `internal/core/app_settings.go`   | `/desktop/app-settings`: the app's own settings (closing the window keeps it running), in settings.json  |
-| `internal/core/awake*.go`         | Keeping the computer awake while agents work: the decision, the watcher, each OS's hold and power source |
-| `awake.go`                        | That watcher's menu items, status line and tray tooltip                                                  |
-| `internal/core/native_text.go`    | The words of the native dialogs and menu, in English and Vietnamese, as the page's language says         |
-| `internal/core/page_text.go`      | The words of the app's own pages and of the messages they show, joined to the native ones                |
-| `internal/core/packaged*.go`      | Whether this copy runs from an MSIX package (the Microsoft Store's): no self-update, its own data        |
-| `internal/core/badge.go`          | The icon's count the page posts to `/desktop/badge`; `launcher_entry.go` shows it on Linux               |
-| `badge.go`                        | That count on the dock (macOS) or the taskbar button (Windows), through Wails' dock service              |
-| `internal/core/notify.go`         | The server's event feed turned into native notifications                                                 |
-| `internal/core/targets*.go`       | This computer and WSL distros                                                                            |
-| `internal/core/webtoggle.go`      | Web access on or off through `termote restart --web[=false]`                                             |
-| `internal/core/opgate.go`         | One change of a target at a time: web access, updates, server actions, machines, logs, skills            |
-| `internal/core/server_control.go` | Start, stop, restart and the status read (`server_page.go`: its routes and pages)                        |
-| `internal/core/userpath.go`       | The user's shell `PATH`, read before the first `termote start`                                           |
-| `internal/core/install.go`        | Installing Termote with the installer the app carries (`installer/`; `install_page.go`: routes, page)    |
-| `internal/core/phone.go`          | Pairing a phone: addresses, pairing codes and their QR codes, the password (`phone_page.go`: routes)     |
-| `internal/core/machines.go`       | Machines: the add step by step with its dialogs, the removal, the user's public key                      |
-| `internal/core/logs.go`           | Logs: their end read with the target's CLI, emptied after a dialog                                       |
-| `internal/core/skills.go`         | Skills: the orchestrator skill's status, installed or removed per agent                                  |
-| `internal/core/tools_page.go`     | The routes of Machines, Logs and Skills                                                                  |
-| `tools.go`                        | Their native dialogs and the operation gate                                                              |
-| `server.go`                       | Server control's native dialogs and what the window shows after an action                                |
-| `install.go`                      | The install's dialog, then the new install's first start                                                 |
-| `build/`                          | The app icon, macOS `Info.plist` and `icons.icns` (bundle id `app.ohnice.termote`), Linux `.desktop`     |
-| `winres/`                         | The Windows manifest and version info, built into `rsrc_windows_*.syso`                                  |
+| Path                                | What                                                                                                            |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `main.go`                           | Wails wiring: main window, tray or menu bar (target, web access, server version), dialogs, notifications        |
+| `windows.go`                        | The windows Go opens for the page, their shared options, token, titles, closing                                 |
+| `internal/core/transport.go`        | The `desktop-link` process and its yamux session                                                                |
+| `internal/core/proxy.go`            | The asset middleware: token, Origin checks, forwarding, offline page                                            |
+| `internal/core/windows.go`          | `/desktop/window`, `/desktop/window/main`, `/desktop/title`: the link grammar, the title filter                 |
+| `internal/core/runtime_filter.go`   | The Wails runtime calls the page may make (clipboard, browser), split calls joined first                        |
+| `internal/core/pairing.go`          | Sign-in through the server's `/pair` and `/login`, the app's own cookie store                                   |
+| `internal/core/streams.go`          | The terminal over Wails Streams, relayed to the server's WebSocket                                              |
+| `internal/core/csp.go`              | The server's security headers on the files the app serves                                                       |
+| `internal/core/save.go`             | Downloads written where the save dialog says                                                                    |
+| `internal/core/remote_image.go`     | `/desktop/image`: an https image of another host for a Markdown preview, once the user asks                     |
+| `internal/core/prefs.go`            | The page's language and notification choices                                                                    |
+| `internal/core/app_settings.go`     | `/desktop/app-settings`: the app's own settings (closing the window keeps it running), in settings.json         |
+| `internal/core/awake*.go`           | Keeping the computer awake while agents work: the decision, the watcher, each OS's hold and power source        |
+| `awake.go`                          | That watcher's menu items, status line and tray tooltip                                                         |
+| `internal/core/global_shortcuts.go` | The global shortcuts: the chord check, registering a change, their state (`portal_shortcuts_linux.go`: Wayland) |
+| `shortcuts.go`                      | Those shortcuts wired to Wails: the two actions, the notice of a key refused at start                           |
+| `internal/core/native_text.go`      | The words of the native dialogs and menu, in English and Vietnamese, as the page's language says                |
+| `internal/core/page_text.go`        | The words of the app's own pages and of the messages they show, joined to the native ones                       |
+| `internal/core/packaged*.go`        | Whether this copy runs from an MSIX package (the Microsoft Store's): no self-update, its own data               |
+| `internal/core/badge.go`            | The icon's count the page posts to `/desktop/badge`; `launcher_entry.go` shows it on Linux                      |
+| `badge.go`                          | That count on the dock (macOS) or the taskbar button (Windows), through Wails' dock service                     |
+| `internal/core/notify.go`           | The server's event feed turned into native notifications                                                        |
+| `internal/core/targets*.go`         | This computer and WSL distros                                                                                   |
+| `internal/core/webtoggle.go`        | Web access on or off through `termote restart --web[=false]`                                                    |
+| `internal/core/opgate.go`           | One change of a target at a time: web access, updates, server actions, machines, logs, skills                   |
+| `internal/core/server_control.go`   | Start, stop, restart and the status read (`server_page.go`: its routes and pages)                               |
+| `internal/core/userpath.go`         | The user's shell `PATH`, read before the first `termote start`                                                  |
+| `internal/core/install.go`          | Installing Termote with the installer the app carries (`installer/`; `install_page.go`: routes, page)           |
+| `internal/core/phone.go`            | Pairing a phone: addresses, pairing codes and their QR codes, the password (`phone_page.go`: routes)            |
+| `internal/core/machines.go`         | Machines: the add step by step with its dialogs, the removal, the user's public key                             |
+| `internal/core/logs.go`             | Logs: their end read with the target's CLI, emptied after a dialog                                              |
+| `internal/core/skills.go`           | Skills: the orchestrator skill's status, installed or removed per agent                                         |
+| `internal/core/tools_page.go`       | The routes of Machines, Logs and Skills                                                                         |
+| `tools.go`                          | Their native dialogs and the operation gate                                                                     |
+| `server.go`                         | Server control's native dialogs and what the window shows after an action                                       |
+| `install.go`                        | The install's dialog, then the new install's first start                                                        |
+| `build/`                            | The app icon, macOS `Info.plist` and `icons.icns` (bundle id `app.ohnice.termote`), Linux `.desktop`            |
+| `winres/`                           | The Windows manifest and version info, built into `rsrc_windows_*.syso`                                         |
 
 What each part must keep true: [Desktop app](../docs/security-invariants/desktop.md) in the security
 invariants.

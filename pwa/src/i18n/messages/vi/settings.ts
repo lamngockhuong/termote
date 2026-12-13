@@ -1015,7 +1015,7 @@ export default {
   'settings.signOut.logoutClearButton': 'Đăng xuất và xóa',
   'settings.group.desktopApp': 'Ứng dụng desktop',
   'settings.keywords.desktopApp':
-    'khay hệ thống, chạy nền, đóng cửa sổ, thoát, dock, giữ máy thức, ngủ, pin',
+    'khay hệ thống, chạy nền, đóng cửa sổ, thoát, dock, giữ máy thức, ngủ, pin, phím tắt toàn cục',
   'settings.desktopApp.closeToBackground': 'Đóng cửa sổ vẫn chạy nền',
   'settings.desktopApp.closeToBackgroundDesc.tray':
     'Thông báo và số agent đang chờ vẫn tiếp tục. Muốn thoát hẳn, chọn Thoát Termote trong menu của biểu tượng ở khay hệ thống.',
@@ -1039,6 +1039,26 @@ export default {
   'settings.desktopApp.awake.status.unsupported': 'Desktop này không hỗ trợ',
   'settings.desktopApp.awake.status.failed':
     'Hệ thống từ chối; xem log của app',
+  'settings.desktopApp.shortcuts.title': 'Phím tắt toàn cục',
+  'settings.desktopApp.shortcuts.desc':
+    'Dùng được cả khi ứng dụng khác đang ở phía trước hoặc Termote đang ẩn. Chưa có phím nào cho tới khi bạn chọn.',
+  'settings.desktopApp.shortcuts.toggle': 'Hiện hoặc ẩn Termote',
+  'settings.desktopApp.shortcuts.nextWaiting': 'Agent đang chờ tiếp theo',
+  'settings.desktopApp.shortcuts.notSet': 'Chưa đặt',
+  'settings.desktopApp.shortcuts.needsModifier':
+    'Hãy bấm kèm {mod} hoặc {meta}',
+  'settings.desktopApp.shortcuts.portal':
+    'Desktop của bạn quyết định phím cuối cùng: xác nhận hoặc đổi trong cài đặt bàn phím của hệ thống.',
+  'settings.desktopApp.shortcuts.unsupported':
+    'Desktop này không cho ứng dụng dùng phím tắt toàn cục.',
+  'settings.desktopApp.shortcuts.status.taken':
+    'Ứng dụng khác hoặc hệ thống đang dùng phím này. Hãy chọn phím khác.',
+  'settings.desktopApp.shortcuts.status.refused':
+    'Desktop của bạn không cấp phím tắt này.',
+  'settings.desktopApp.shortcuts.error.taken':
+    'Ứng dụng khác đang dùng phím này; phím cũ vẫn giữ nguyên.',
+  'settings.desktopApp.shortcuts.error.bad':
+    'Không dùng được phím này làm phím tắt toàn cục.',
   'settings.group.skills': 'Skill',
   'settings.skills.intro':
     'Skill điều phối đi kèm Termote giúp Claude Code và Codex theo dõi và điều khiển các agent trong những pane khác. Skill chỉ nằm trong thư mục riêng của nó; gỡ skill không xóa gì khác.',

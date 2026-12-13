@@ -39,6 +39,10 @@ var nativeTexts = map[string]map[string]string{
 		"background.title":     "Termote is still running",
 		"background.body.tray": "Notifications and the count of waiting agents go on. To quit, choose Quit Termote in the tray icon's menu.",
 		"background.body.dock": "Notifications and the count on the Dock icon go on. To quit, press Cmd+Q or choose Quit in the Dock icon's menu.",
+		// A global shortcut kept that the OS refused at start
+		// (global_shortcuts.go).
+		"shortcut.failedTitle": "A Termote shortcut is not working",
+		"shortcut.failedBody":  "%s is used by another app or by the system. Choose another key in Settings > Desktop app.",
 
 		// The choice of target.
 		"pick.title":   "Choose a Termote",
@@ -224,6 +228,8 @@ var nativeTexts = map[string]map[string]string{
 		"background.title":     "Termote vẫn đang chạy",
 		"background.body.tray": "Thông báo và số agent đang chờ vẫn tiếp tục. Muốn thoát hẳn, chọn Thoát Termote trong menu của biểu tượng ở khay hệ thống.",
 		"background.body.dock": "Thông báo và số trên biểu tượng Dock vẫn tiếp tục. Muốn thoát hẳn, bấm Cmd+Q hoặc chọn Thoát trong menu của biểu tượng Dock.",
+		"shortcut.failedTitle": "Một phím tắt của Termote không hoạt động",
+		"shortcut.failedBody":  "%s đang được ứng dụng khác hoặc hệ thống dùng. Hãy chọn phím khác trong Cài đặt > Ứng dụng desktop.",
 
 		"pick.title":   "Chọn Termote",
 		"pick.message": "Ứng dụng nên mở Termote nào? Lựa chọn này được lưu lại; muốn đổi thì vào menu Termote (biểu tượng ở khay hệ thống trên Windows và Linux).",

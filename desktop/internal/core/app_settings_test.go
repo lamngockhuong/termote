@@ -46,7 +46,7 @@ func TestAppSettingsGetDefaults(t *testing.T) {
 		if out["closeToBackground"] != true || out["closeAvailable"] != tc.available || out["platform"] != tc.goos {
 			t.Errorf("%s tray=%v: %v", tc.goos, tc.tray, out)
 		}
-		if len(out) != 5 {
+		if len(out) != 8 {
 			t.Errorf("%s: answers more than its fields: %v", tc.goos, out)
 		}
 		awake, _ := out["awake"].(map[string]any)
