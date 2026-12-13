@@ -20,6 +20,7 @@ import {
   SubagentTree,
 } from './subagent-tree'
 import { FOCUS_RING, IconButton } from './ui/button'
+import { IconMotion } from './ui/icon-motion'
 
 // Settings → Appearance → Running work in the composer: what runs beside the
 // conversation (background commands a finished turn left running, running
@@ -80,10 +81,12 @@ export function ChatRunningChip({ paneId, agentName, status }: Where) {
         className={`flex h-8 min-w-0 max-w-[60%] items-center gap-1.5 rounded-full border px-2.5 text-[12px] focus-visible:outline-2 focus-visible:outline-accent ${tone}`}
       >
         {running ? (
-          <span
-            aria-hidden="true"
-            className="size-1.5 shrink-0 rounded-full bg-warning motion-safe:animate-icon-pulse"
-          />
+          <IconMotion motion="pulse">
+            <span
+              aria-hidden="true"
+              className="size-1.5 shrink-0 rounded-full bg-warning"
+            />
+          </IconMotion>
         ) : (
           <History size={12} aria-hidden="true" className="shrink-0" />
         )}
