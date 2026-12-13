@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { type ReactNode, useLayoutEffect, useRef } from 'react'
 
 export type IconMotionKind = 'spin' | 'pulse'
 
@@ -22,8 +22,16 @@ export function IconMotion({
   motion: IconMotionKind
   children: ReactNode
 }) {
+  const ref = useRef<HTMLSpanElement>(null)
+  // Every moving icon steps at the same moments, counted from the page's
+  // timeline: icons that began at different times would otherwise each
+  // need frames of their own (four agents working, 32 a second)
+  useLayoutEffect(() => {
+    for (const a of ref.current?.getAnimations?.() ?? []) a.startTime = 0
+  }, [])
   return (
     <span
+      ref={ref}
       data-motion={motion}
       className={`inline-flex shrink-0 ${MOTION[motion]}`}
     >

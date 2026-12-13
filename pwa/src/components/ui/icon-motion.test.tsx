@@ -1,5 +1,5 @@
 import { render } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { IconMotion } from './icon-motion'
 
 describe('IconMotion', () => {
@@ -22,4 +22,24 @@ describe('IconMotion', () => {
       expect(span.querySelector('svg')?.getAttribute('class')).toBeNull()
     },
   )
+
+  it('steps with every other moving icon, from the timeline start', () => {
+    const anim = { startTime: 1234 as number | null }
+    // jsdom has no Web Animations
+    Object.defineProperty(HTMLElement.prototype, 'getAnimations', {
+      configurable: true,
+      value: vi.fn(() => [anim]),
+    })
+    try {
+      render(
+        <IconMotion motion="spin">
+          <svg />
+        </IconMotion>,
+      )
+      expect(anim.startTime).toBe(0)
+    } finally {
+      delete (HTMLElement.prototype as { getAnimations?: unknown })
+        .getAnimations
+    }
+  })
 })
