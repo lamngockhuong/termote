@@ -55,3 +55,46 @@ func TestPrefs(t *testing.T) {
 		t.Fatalf("GET %d", w.Code)
 	}
 }
+
+// The language saved at the last run speaks until the page says; only one
+// the app speaks is taken, and taking it back runs no OnLocale.
+func TestPrefsRestore(t *testing.T) {
+	p := &Prefs{OnLocale: func() { t.Fatal("OnLocale on a restore") }}
+	p.Restore("fr")
+	if p.Locale() != "en" {
+		t.Fatal(p.Locale())
+	}
+	p.Restore("vi")
+	if p.Locale() != "vi" {
+		t.Fatal(p.Locale())
+	}
+}
+
+func TestSavedLocale(t *testing.T) {
+	dir := t.TempDir()
+	if SavedLocale(dir) != "en" {
+		t.Fatal("none saved")
+	}
+	s := NewSettingsStore(dir)
+	if err := s.SetLocale("fr"); err == nil {
+		t.Fatal("saved a language the app does not speak")
+	}
+	if err := s.SetTarget("local"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetLocale("vi"); err != nil {
+		t.Fatal(err)
+	}
+	if SavedLocale(dir) != "vi" || s.Load().Target != "local" {
+		t.Fatalf("%+v", s.Load())
+	}
+	// Edited by hand to one the app does not speak.
+	st := s.Load()
+	st.Locale = "../x"
+	if err := SaveSettings(dir, st); err != nil {
+		t.Fatal(err)
+	}
+	if SavedLocale(dir) != "en" {
+		t.Fatal("an unknown language kept")
+	}
+}

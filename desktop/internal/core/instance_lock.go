@@ -2,6 +2,7 @@ package core
 
 import (
 	"errors"
+	"net"
 	"os"
 	"path/filepath"
 	"sync"
@@ -17,7 +18,10 @@ import (
 // another launch starts normally (the commit then refuses while it runs).
 // The old copy lets go of running.lock just before it starts the new one,
 // and holds self-update.lock until it ends, so the new copy removes what the
-// old one left only once it is alone.
+// old one left only once it is alone. Only one copy runs at all, its
+// primary.lock says (primary.go): another launch shows the running copy's
+// window instead, so a copy started meanwhile is rare; the commit still
+// refuses while one holds running.lock.
 
 const (
 	runningLockName    = "running.lock"
@@ -39,6 +43,11 @@ type InstanceLock struct {
 	mu  sync.Mutex
 	run *os.File
 	upd *os.File
+	// prim is primary.lock while this copy is the primary (primary.go); ln
+	// its channel, lnDone what closing it leaves to clean.
+	prim   *os.File
+	ln     net.Listener
+	lnDone func()
 }
 
 func openLockFile(dir, name string) (*os.File, error) {
@@ -191,11 +200,13 @@ func (l *InstanceLock) EndUpdate() {
 	l.dropUpdate()
 }
 
-// ReleaseRunning lets go of the running lock (the old copy, just before it
-// starts the new one); the update lock stays held.
+// ReleaseRunning lets go of the running lock, primary.lock and the instance
+// channel (the old copy, just before it starts the new one); the update lock
+// stays held.
 func (l *InstanceLock) ReleaseRunning() {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	l.dropPrimaryLocked()
 	if l.run != nil {
 		_ = unlockFile(l.run)
 		l.run.Close()

@@ -58,6 +58,34 @@ func runFakeLink(mode string) {
 		// A running copy of the app, whose file the update renames.
 		time.Sleep(30 * time.Second)
 		os.Exit(0)
+	case "primary-hold":
+		// The running copy of the app: the primary, which notes each
+		// window shown.
+		dir := os.Getenv("CORE_FAKE_APP_DIR")
+		l, err := OpenInstanceLock(dir)
+		if err != nil || l.Claim("") != ClaimPrimary {
+			os.Exit(2)
+		}
+		_ = l.ServeShow(func() bool {
+			f, _ := os.OpenFile(filepath.Join(dir, "shown"), os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0o600)
+			f.WriteString("x")
+			f.Close()
+			return true
+		})
+		time.Sleep(30 * time.Second)
+		os.Exit(0)
+	case "primary-launch":
+		// Another launch: 0 once the running copy showed its window.
+		l, err := OpenInstanceLock(os.Getenv("CORE_FAKE_APP_DIR"))
+		if err != nil {
+			os.Exit(2)
+		}
+		got := l.Claim("")
+		l.Close()
+		if got == ClaimShown {
+			os.Exit(0)
+		}
+		os.Exit(3 + int(got))
 	case "self-app":
 		// A new copy of the app that comes up: its word, then it stays.
 		decide(os.Getenv("CORE_FAKE_APP_DIR"), os.Getenv(NonceEnv), resultOK)

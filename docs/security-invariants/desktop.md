@@ -272,7 +272,9 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   tells Go its language, hidden workspaces and finished-turn choice through `POST /desktop/prefs` (token
   required, 64 KB limit, unknown values ignored, at most 1024 hidden keys). The language only picks which of
   the app's own word tables (en, vi) the dialogs, the menu and the app's pages use: no text of the page
-  reaches them. A click opens only a link Go
+  reaches them. It is kept in `settings.json` (`locale`, only `en` or `vi`; `SetLocale`), so the next start's
+  menu and dialogs speak it before a page loads; a saved value the app does not speak reads as `en`
+  (`SavedLocale`). A click opens only a link Go
   built itself and that matches `ValidLink` (a pane of this server or a machine, or the Plan), always in
   the main window. No native notification shows while any window of the app is on screen and focused, asked
   of each window as it is at that moment (the page shows its own banner); a hidden window is not on screen.
@@ -659,10 +661,16 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   failed second rename puts the old one back at once. Every running copy holds `running.lock` shared
   (flock, `LockFileEx` on Windows); an update takes `self-update.lock` exclusively from its stage (once no
   other copy runs, checked once) until it is restarted, installed on quit or discarded (the uninstaller
-  refuses meanwhile), and `running.lock` exclusively only from its commit: while it downloads and waits
-  ready `running.lock` stays shared, so another launch opens normally, and a copy started meanwhile makes the
-  commit refuse (close the other windows first, then Restart again; the staged copy is kept). It lets go of `running.lock`
-  only to start the new copy, and keeps `self-update.lock` until it ends. Before the first rename it writes
+  refuses meanwhile), and `running.lock` exclusively only from its commit. Only one copy runs per config dir
+  (Desktop single instance): a launch while it downloads or waits ready only shows the running copy's
+  window and ends, so the commit's refusal while another copy holds `running.lock` stays as a second line
+  (close the other windows first, then Restart again; the staged copy is kept). It lets go of `running.lock`,
+  `primary.lock` and the instance channel (`ReleaseRunning`) only to start the new copy, which waits up to
+  10 s for `primary.lock` (it has the nonce) and otherwise ends, so the old copy gives up on it as on one that
+  never came up; the old copy keeps `self-update.lock` until it ends. A launch without the nonce that finds
+  `primary.lock` free while another process holds `self-update.lock` (a handover) lets the lock go again and
+  waits up to 15 s for the new copy, whose window it then shows, rather than taking its place; the old version
+  that `giveUp` starts again waits the same way until the old process ended. Before the first rename it writes
   `update-pending.json` (the paths, both versions, a random 128-bit nonce, a deadline) in the app's config
   dir; the new copy gets the nonce (`TERMOTE_DESKTOP_UPDATE_NONCE`, on macOS `--termote-update-nonce=`) and
   once its main window exists creates `update-<nonce>.result` with `ok`; the old copy, after 180 s or when
@@ -762,6 +770,31 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   is `blocked` or `done`, among the panes it already shows, never one of a workspace hidden on this device
   nor of a machine. A key kept that the OS refuses at start gets one native notice per run naming the key;
   Wails unregisters every key when the app quits.
+- **Desktop single instance** (`desktop/internal/core/primary*.go`, `instance_lock.go`, `desktop/instance.go`,
+  `desktop/main.go`): one copy of the app runs per config dir, the one holding `primary.lock` exclusively
+  (flock, `LockFileEx` on Windows; taken without waiting, before `AtStart` and any window). The Store's copy
+  and a zip or setup install's have config dirs of their own, so each is a single instance of its own; a
+  developer's build shares the installed one's. Another launch takes no lock it keeps: it sends the running
+  copy one fixed line over the instance channel, `termote-desktop/1 show`, and ends with code 0 once answered
+  `ok`; nothing of the launch travels (no argument, path or environment variable). The channel opens to the
+  current user only: on macOS and Linux a Unix socket `instance.sock` (0600) in the config dir (0700), or,
+  when that path is too long for `sun_path`, a socket named from a hash of the config dir in
+  `termote-desktop-<uid>` under `$XDG_RUNTIME_DIR` (absolute only), else the temp dir, kept only when it is a dir (not a link) this user owns that no one else
+  may open; on Windows a named pipe `\\.\pipe\termote-desktop-<SID>-<hash of the config dir>`, owned by the
+  user's SID, its ACL letting only that user and SYSTEM open it, remote clients refused (go-winio). Its
+  name taken (another user made it first): the primary listens on the name with a random 128-bit part added
+  and writes it to `instance.pipe` in the config dir (a name of exactly that form is followed), as the
+  server does (CLI local socket). A launch sends only to a pipe whose object is owned by the current user or
+  SYSTEM (`pipeTrusted`), then lets that pipe's server process bring its window forward
+  (`AllowSetForegroundWindow`). The primary reads at most 256 bytes within 2 s, one connection at a time;
+  a line other than the fixed one is dropped unanswered and never logged; a window is shown at most once
+  every 250 ms. A show only brings the main window forward (as the `toggle` shortcut does), and nothing while
+  the first target is being chosen; while the app quits it does not answer, so that launch tries again and
+  runs once the old process is gone. A socket file is removed only by the copy holding `primary.lock` (one
+  an ended copy left, before listening, and its own on close); the channel closes before `primary.lock` goes.
+  A launch tries the lock and the channel for 5 s; a copy that holds the lock but never answers is never run
+  beside: the launch shows a native dialog of the app's own words (`instance.noAnswer`, in the saved language)
+  in an app with no window, and ends.
 - **Desktop installers** (`scripts/package-desktop-installer.sh`, `desktop/build/windows/installer.nsi`,
   `desktop/build/linux/nfpm.yaml`, `desktop/internal/core/uninstall_entry*.go`, `self_swap_darwin.go`,
   `self_swap_linux.go`): every installer is built from the release's own self-update package, checked

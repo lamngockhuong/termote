@@ -43,6 +43,12 @@ change it in its keyboard settings), and where there is no such portal (GNOME be
 it is not available. Hiding the window with the shortcut hides the app on macOS and minimises it on Linux
 without a tray icon (`internal/core/global_shortcuts.go`, `shortcuts.go`, `toggleMain` in `windows.go`).
 
+Only one copy of the app runs. Opening it again (the launcher, the Start menu, the Dock, the command line)
+shows the running copy's window, even hidden in the tray, and the new launch ends. The two copies speak over a
+socket only the user can open (a named pipe on Windows) with one fixed line, nothing of the launch; a copy that
+holds the app but never answers gets a dialog saying to quit it first (`internal/core/primary*.go`,
+`instance.go`). The Microsoft Store copy and a zip or setup install are two apps here, one running copy each.
+
 The server runs as usual, best without a TCP port at all:
 
 ```sh
@@ -81,9 +87,9 @@ unpacks it beside itself; ✕ cancels the download. Once it is ready the bar say
 itself to `<it>.old`, puts the new one in its place, quits and lets the new copy start (`self_swap*.go`); if the
 new copy does not come up within 180 s the old one puts itself back. Quit the app instead (Quit, not closing
 its window, which only hides it) and it installs the new version as it quits (not when the computer logs off or shuts down, on Windows), and the next launch opens
-it; a new version that fails its first two starts puts the old one back. Other copies of the app may run while
-it downloads and waits, but not at the restart: one running refuses it and the update stays ready for a later
-Restart or the quit (`instance_lock*.go`). Where it can: an AppImage run as one (Linux), `termote-desktop.exe` in a folder the user
+it; a new version that fails its first two starts puts the old one back. Opening the app again while it
+downloads or waits only shows its window (one copy runs, see below); the restart hands that over to the new
+copy (`instance_lock*.go`, `primary*.go`). Where it can: an AppImage run as one (Linux), `termote-desktop.exe` in a folder the user
 can write without Smart App Control (Windows), `Termote.app` in a folder the user can write and not run from App
 Translocation (macOS: `ditto` unpacks it, `codesign --verify` checks it is whole, `open -n` starts it, and the new
 copy is found by its nonce with `pgrep`). The new bundle is written by the app, so it carries no quarantine and
@@ -115,6 +121,10 @@ make build-desktop   # the PWA's desktop build, embedded, then desktop/termote-d
 make test-desktop    # go test ./... in desktop/
 make desktop-syso    # after changing winres/ or the icon: regenerate rsrc_windows_*.syso
 ```
+
+A development build shares its config folder with the installed app, and only one copy runs per folder: while
+the installed app runs, `desktop/termote-desktop` only brings its window forward and ends (it says so on
+stderr). Quit the installed app first to try a development build.
 
 ## Packages
 
@@ -178,7 +188,8 @@ it after a stable release is published, from the zips verified against the signe
 workflow artifact the maintainer uploads to the Store; it is not a release asset (`docs/release-guide.md`).
 The Store copy runs on Windows 11 only and keeps its own data, `%LOCALAPPDATA%\termote-desktop-store` and its
 WebView2 folder inside it (in the package's private storage, removed with the app), apart from a zip or setup
-install: it pairs with each server again as its own device, and nothing is moved between the two. The listing:
+install: it pairs with each server again as its own device, and nothing is moved between the two. The two may
+run side by side, each a single instance with its own main window. The listing:
 [apps.microsoft.com/detail/9PC93GBDGRX7](https://apps.microsoft.com/detail/9PC93GBDGRX7) (Store ID `9PC93GBDGRX7`).
 
 Before a release that ships a new Wails version, check its advisories (see `docs/release-guide.md`).
@@ -254,6 +265,8 @@ with `logs clean --json` after a dialog (`internal/core/logs.go`); Skills runs `
 | `awake.go`                          | That watcher's menu items, status line and tray tooltip                                                         |
 | `internal/core/global_shortcuts.go` | The global shortcuts: the chord check, registering a change, their state (`portal_shortcuts_linux.go`: Wayland) |
 | `shortcuts.go`                      | Those shortcuts wired to Wails: the two actions, the notice of a key refused at start                           |
+| `internal/core/primary*.go`         | One copy per config folder: `primary.lock`, the socket or pipe another launch asks to show the window on        |
+| `instance.go`                       | That wired to the start: ending a second launch, showing the window, the dialog of a copy that does not answer  |
 | `internal/core/native_text.go`      | The words of the native dialogs and menu, in English and Vietnamese, as the page's language says                |
 | `internal/core/page_text.go`        | The words of the app's own pages and of the messages they show, joined to the native ones                       |
 | `internal/core/packaged*.go`        | Whether this copy runs from an MSIX package (the Microsoft Store's): no self-update, its own data               |

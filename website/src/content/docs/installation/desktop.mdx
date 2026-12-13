@@ -331,6 +331,10 @@ Turn this off in **Settings > Desktop app**: closing the window then quits the a
 tray icon (GNOME without the AppIndicator extension) nothing could show the window again, so closing it always
 quits there and the switch is locked.
 
+Only one copy of the app runs. Opening Termote again (from the Start menu, the Dock, your launcher or the command
+line) while it runs, even hidden, brings its window forward instead of starting a second copy. The Microsoft Store
+copy and a setup or zip install are separate apps, so each can run once side by side.
+
 ## Keeping the computer awake
 
 While an agent of the Termote the app opens works (this computer's, or the WSL distro's; not an agent on a machine
@@ -408,9 +412,8 @@ and unpacks it. Then the bar says the new version is ready, with a **Restart** b
 windows and opens again as the new version only when you click it. If you quit the app instead (Quit Termote, not
 closing its window, which only hides it), it installs the new version as it quits, and the next launch opens it (on Windows, not when the computer logs off or shuts
 down: the app asks again next time). ✕ on the ready bar hides it; the new version still installs when you quit.
-Close the app's other windows before you restart: while another copy of the app runs, the restart stops and
-says so, and the new version stays ready: close the other copy, then press **Restart** again (another copy may
-run while it downloads). Your settings, targets and sign-ins stay. The app never goes
+Opening the app again while it downloads or waits only brings its window forward, and after **Restart** the new
+version takes over as the one running copy. Your settings, targets and sign-ins stay. The app never goes
 back to an older version and never takes an unsigned release. If the new version does not start within three
 minutes of a restart, the old one puts itself back; a version installed on quit that fails its first two
 starts is put back the same way.

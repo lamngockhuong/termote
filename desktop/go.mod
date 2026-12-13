@@ -3,6 +3,7 @@ module github.com/lamngockhuong/termote/desktop
 go 1.26.11
 
 require (
+	github.com/Microsoft/go-winio v0.6.4
 	github.com/coder/websocket v1.8.16
 	github.com/godbus/dbus/v5 v5.2.4
 	github.com/hashicorp/yamux v0.1.2
