@@ -4,6 +4,7 @@ package main
 
 import (
 	"bytes"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -91,5 +92,32 @@ func TestDebugProfileCLIRefusesTakenNameFirst(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(out); string(b) != "mine" {
 		t.Errorf("the file already there was changed: %q", b)
+	}
+}
+
+// A failed profile removes only the file the CLI made: a file put in its
+// place meanwhile stays.
+func TestDebugProfileCLIRemovesOnlyItsOwnFile(t *testing.T) {
+	tc, dir := socketCLI(t)
+	out := filepath.Join(t.TempDir(), "heap.pprof")
+	// The server answers once the file has been made: it swaps the name for
+	// another file, then fails the request.
+	ln, cleanup, err := openLocalSocket(dir, "7998")
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		os.Remove(out)
+		os.WriteFile(out, []byte("theirs"), 0o600)
+		w.WriteHeader(http.StatusInternalServerError)
+	})}
+	go srv.Serve(ln)
+	t.Cleanup(func() { srv.Close(); cleanup() })
+	tc.saveConfig(savedConfig{Port: 7998, Password: "secret"})
+	if err := tc.dispatch("debug", []string{"profile", "heap", "--out", out}); err == nil {
+		t.Fatal("no error for HTTP 500")
+	}
+	if b, _ := os.ReadFile(out); string(b) != "theirs" {
+		t.Errorf("the file put in its place was removed or changed: %q", b)
 	}
 }

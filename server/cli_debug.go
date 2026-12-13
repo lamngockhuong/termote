@@ -54,12 +54,16 @@ func (c *cli) cmdDebug(args []string) error {
 	if err != nil {
 		return fmt.Errorf("writing the profile: %v", err)
 	}
+	made, statErr := f.Stat()
 	n, err := c.fetchProfile(f, port, kind, seconds)
 	if cerr := f.Close(); err == nil {
 		err = cerr
 	}
 	if err != nil {
-		os.Remove(out)
+		// Only the file made here: what the name points to now may be another.
+		if cur, lerr := os.Lstat(out); statErr == nil && lerr == nil && os.SameFile(made, cur) {
+			os.Remove(out)
+		}
 		return err
 	}
 	c.infof("Wrote %s (%d bytes)", out, n)

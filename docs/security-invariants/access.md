@@ -376,7 +376,8 @@ Part of the [security invariants](README.md): who gets in and as what: config, s
   arguments), and net/http/pprof's `trace` and `cmdline` are not offered. Each request writes an
   `audit: debug_profile` line with the kind and the peer pid. The CLI writes the file with `O_EXCL` and mode
   0600 (on Windows an owner-only ACL, `restrictToOwner`, before any byte), never through a file or link already
-  there. The container has no local socket, so no profile.
+  there; it makes the file before asking, and on a failure removes it only while the name is still that file
+  (`os.SameFile`). The container has no local socket, so no profile.
 - **Web off** (`termote start --web=false`, `server/cli_web.go`, `serveSockets` in `server/serve.go`;
   native only, `container up` refuses `--web`): saved as the negative `NoWeb` (`TERMOTE_NO_WEB`,
   Windows `NoWeb`, written only when true), so a config without it keeps the port on. The server then
