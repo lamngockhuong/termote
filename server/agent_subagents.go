@@ -463,7 +463,9 @@ func openSubagentsDir(root, proj, sessionID string) (*os.Root, error) {
 
 // scan reads the transcript's queue-operation rows for ends: from where the
 // last scan stopped when it is the same file, else from its last
-// agentTailMax bytes. The whole file is never read again.
+// agentTailMax bytes. Starting over, it also reads, once, up to bgHeadMax
+// before those for the background commands only (a long one started early
+// still runs). The whole file is never read again.
 func (ss *subagentSession) scan(path string) {
 	f, err := os.OpenFile(path, os.O_RDONLY|openNonblock, 0)
 	if err != nil {
@@ -485,8 +487,17 @@ func (ss *subagentSession) scan(path string) {
 		ss.file, ss.covered, ss.sawQueue = id, start == 0, false
 		ss.ends = map[string]subagentEnd{}
 		ss.commands = bgCommands{}
+		if start > 0 {
+			// The tail goes on from the head's last whole line
+			start = ss.scanRange(f, max(0, start-bgHeadMax), start, true)
+			for id := range ss.ends {
+				if _, ok := ss.commands.started[id]; !ok {
+					delete(ss.ends, id)
+				}
+			}
+		}
 	}
-	ss.offset = ss.scanRange(f, start, size)
+	ss.offset = ss.scanRange(f, start, size, false)
 }
 
 // scanRange reads the complete lines in [start, end) and returns the offset
@@ -494,8 +505,10 @@ func (ss *subagentSession) scan(path string) {
 // than the reader's buffer is read from its head: a queue-operation row
 // carries the subagent's whole report after its id and status, so its end
 // row can be far longer than the rest. The rows that start or stop a
-// background command are read too (agent_bg_commands.go).
-func (ss *subagentSession) scanRange(f *os.File, start, end int64) int64 {
+// background command are read too (agent_bg_commands.go). head: a part
+// before the tail, read for the background commands: its ends are kept only
+// for them (scan) and say nothing of how the transcript writes them.
+func (ss *subagentSession) scanRange(f *os.File, start, end int64, head bool) int64 {
 	br := bufio.NewReaderSize(io.NewSectionReader(f, start, end-start), subagentLineHead)
 	off := start
 	partial := start > 0 && !atLineStart(f, start)
@@ -521,7 +534,7 @@ func (ss *subagentSession) scanRange(f *os.File, start, end int64) int64 {
 		}
 		if bytes.Contains(line, []byte(`"type":"queue-operation"`)) &&
 			bytes.Contains(line, []byte("<task-notification>")) {
-			ss.sawQueue = true
+			ss.sawQueue = ss.sawQueue || !head
 			ss.addEnd(line)
 			continue
 		}

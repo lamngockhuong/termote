@@ -227,7 +227,9 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   agent, no transcript or no subagents directory answers `{nodes: []}`. Nothing comes from the client but the
   pane id. `commands` lists a Claude Code session's background commands still running
   (`server/agent_bg_commands.go`), with or without a subagents directory: read in the same scan and
-  limits as the ends, only from whole rows (never from a line cut to its head) that are not sidechain;
+  limits as the ends, and once, when that scan starts over, from at most 64 MiB before the tail it reads
+  (`bgHeadMax`, the same file through the same open; the ends there kept only for those commands),
+  only from whole rows (never from a line cut to its head) that are not sidechain;
   a Bash call answered with `toolUseResult.backgroundTaskId`, a Monitor with its `taskId` and `timeoutMs`,
   a Workflow with `local_workflow`/`async_launched`; ended by the task's `queue-operation` notice or a
   TaskStop/KillShell answer. Task ids must match `^[A-Za-z0-9_-]{1,64}$`; each is sent as its id, kind
