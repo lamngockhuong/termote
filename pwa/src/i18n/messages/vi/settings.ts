@@ -18,8 +18,8 @@ export default {
     'markdown, chat, câu trả lời, tiêu đề, mã, màu sắc, editorial, tinted, colorful, plain',
   'settings.keywords.chatWidth':
     'chat, độ rộng, cột, màn hình rộng, dòng dài, hẹp, rộng, toàn màn hình, narrow, wide, full',
-  'settings.keywords.chatBackgroundBar':
-    'chat, chạy nền, lệnh, shell, monitor, đang chạy, thanh, background, run_in_background',
+  'settings.keywords.chatRunningChip':
+    'chat, chạy nền, lệnh, shell, monitor, workflow, subagent, đang chạy, chip, ô soạn tin, background, run_in_background',
   'settings.keywords.theme': 'nền tối, nền sáng, ban đêm',
   'settings.keywords.language': 'tiếng Việt, tiếng Anh, bản dịch',
   'settings.keywords.font': 'font chữ, kiểu chữ',
@@ -217,9 +217,9 @@ export default {
     'Lần đầu một tab hiện trên thiết bị này, nó mở ở Terminal (mặc định) hoặc Chat. Trên shell trống, Chat cho bạn khởi động Claude Code, Codex hay một agent khác. Tab chưa có Chat lúc mở và pane vừa tách trong một tab vẫn mở ở Terminal. Bạn đổi chế độ xem trên thanh tiêu đề lúc nào cũng được, và tab để ở chế độ nào thì lần sau mở lại đúng chế độ đó',
   'settings.keywords.newTabView':
     'chế độ xem mặc định, chế độ chat, chế độ terminal, phiên mới, thêm tab',
-  'settings.chatBackgroundBar': 'Thanh lệnh chạy nền',
-  'settings.chatBackgroundBarDesc':
-    'Trong Chat, khi một lượt kết thúc mà còn lệnh chạy nền, một thanh phía trên ô nhập tin ghi tên các lệnh đó và thời gian đã chạy, dù hội thoại đang cuộn tới đâu. Tắt thì một dòng ở cuối hội thoại chỉ báo số lượng.',
+  'settings.chatRunningChip': 'Việc đang chạy trong ô soạn tin',
+  'settings.chatRunningChipDesc':
+    'Trong Chat, một chip cạnh các nút của ô soạn tin cho biết những gì còn đang chạy: các lệnh một lượt đã xong để lại chạy nền và các subagent đang làm việc. Chạm vào chip để mở một thẻ ghi tên từng việc và thời gian đã chạy. Tắt thì một dòng ở cuối hội thoại báo còn bao nhiêu lệnh chạy nền, và một dải phía trên ô soạn tin liệt kê các subagent.',
 
   'settings.ime': 'Cách gửi chữ từ ô nhập',
   'settings.ime.sendOnly': 'Chỉ gửi chữ',

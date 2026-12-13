@@ -11,7 +11,16 @@ export default {
   // own words ("2 shells")
   'chat.activity.background': 'Turn done · {what} still running',
   'chat.background.running': '{what} running',
-  'chat.background.more': '+{n} more',
+  // The composer's chip of what still runs and the card it opens
+  'chat.running.title': 'Running',
+  'chat.running.open': 'Show what is running',
+  'chat.running.status': 'Running: {what}',
+  'chat.running.subagents_one': '{count} subagent',
+  'chat.running.subagents_other': '{count} subagents',
+  'chat.running.shell': 'shell',
+  'chat.running.monitor': 'monitor',
+  'chat.running.workflow': 'workflow',
+  'chat.running.untitled': 'Background command',
   // A message waiting in the agent's queue, under the conversation until
   // the agent takes it
   'chat.queued.label': 'Queued',

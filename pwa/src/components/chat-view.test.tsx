@@ -11,6 +11,10 @@ import type { ViewProps } from '../app-views'
 import { ThemeProvider } from '../contexts/theme-context'
 import type { TranscriptState } from '../hooks/use-agent-transcript'
 import { resetChatAttachments } from '../hooks/use-chat-attachments'
+import {
+  resetChatRunningOpen,
+  useChatRunningOpen,
+} from '../hooks/use-chat-running'
 import type {
   AgentActivity,
   AgentPrompt,
@@ -206,6 +210,13 @@ beforeEach(() => {
   subagents.tree = undefined
   subagents.panes = []
   orch.map = new Map()
+  resetChatRunningOpen()
+  // The list's row of what still runs and the subagents' strip: the chip
+  // in the composer is its own test (chat-running.test.tsx)
+  localStorage.setItem(
+    'termote-settings',
+    JSON.stringify({ chatRunningChip: false }),
+  )
 })
 
 describe('ChatView', () => {
@@ -1433,90 +1444,81 @@ describe('ChatView agent state', () => {
     expect(screen.queryByRole('status')).toBeNull()
   })
 
-  it('keeps the background row in the conversation by default, no bar', () => {
-    promptStore.activity = {
-      label: 'Cogitated',
-      elapsed: 3,
-      background: '1 shell',
+  it('with the chip on, a card above the composer lists what runs, no row', () => {
+    localStorage.setItem('termote-settings', '{}')
+    promptStore.activity = { label: 'Cogitated', background: '1 shell' }
+    subagents.tree = {
+      nodes: [
+        {
+          id: 'a1',
+          type: 'code-reviewer',
+          description: 'Review the parser',
+          status: 'running',
+          depth: 1,
+          children: [],
+        },
+      ],
+      commands: [
+        {
+          id: 'b1',
+          title: 'Run the integration suite',
+          kind: 'shell',
+          startTs: new Date(Date.now() - 75_000).toISOString(),
+        },
+      ],
     }
     set({ entries: entries(1), status: 'idle' })
     const { container } = render(<ChatView {...props} />)
+    const card = () => container.querySelector('[data-chat-running]')
+    // No row in the conversation, no strip; the card waits for the chip
     const list = screen.getByRole('region', { name: 'Conversation' })
-    expect(list).toHaveTextContent('Turn done · 1 shell still running')
-    expect(container.querySelector('[data-chat-background]')).toBeNull()
+    expect(list).not.toHaveTextContent('still running')
+    expect(screen.queryByText('1 subagent running')).toBeNull()
+    expect(card()).toBeNull()
+    const chip = renderHook(() => useChatRunningOpen('0'))
+    act(() => chip.result.current[1](true))
+    expect(card()).toHaveTextContent('1 shell running')
+    expect(card()).toHaveTextContent('Run the integration suite')
+    expect(card()).toHaveTextContent('shell · 1m 15s')
+    expect(card()).toHaveTextContent('1 subagent running')
+    // A subagent's row opens its conversation
+    fireEvent.click(
+      screen.getByRole('button', { name: /^Open the conversation/ }),
+    )
+    expect(
+      screen.getByRole('dialog', { name: 'subagent sheet' }),
+    ).toHaveTextContent('0/a1')
+    // Esc closes it
+    fireEvent.keyDown(card() as Element, { key: 'Escape' })
+    expect(card()).toBeNull()
   })
 
-  it('moves what still runs to a bar above the composer when turned on', () => {
-    localStorage.setItem(
-      'termote-settings',
-      JSON.stringify({ chatBackgroundBar: true }),
-    )
-    try {
-      promptStore.activity = {
-        label: 'Cogitated',
-        elapsed: 3,
-        background: '1 shell',
-      }
-      const bg: TranscriptEntry = {
-        id: 'bg',
-        role: 'assistant',
-        ts: new Date().toISOString(),
-        parts: [
-          {
-            kind: 'tool',
-            tool: 'Bash',
-            toolId: 't1',
-            input: 'pnpm test:integration',
-            background: true,
-          },
-        ],
-      }
-      // An earlier background call that ended is not the one running
-      const done: TranscriptEntry = {
-        ...bg,
-        id: 'bg0',
-        parts: [{ ...bg.parts[0], toolId: 't0', input: 'pnpm lint' }],
-      }
-      subagents.tree = { nodes: [], endedCalls: ['t0'] }
-      set({ entries: [...entries(1), bg, done], status: 'idle' })
-      const { container } = render(<ChatView {...props} />)
-      const bar = container.querySelector('[data-chat-background]')
-      expect(bar).toHaveTextContent('1 shell running')
-      expect(bar).toHaveTextContent('pnpm test:integration')
-      expect(bar).not.toHaveTextContent('pnpm lint')
-      const list = screen.getByRole('region', { name: 'Conversation' })
-      expect(list).not.toHaveTextContent('still running')
-    } finally {
-      localStorage.removeItem('termote-settings')
+  it('the card names no command while the agent works or takes a message just sent', () => {
+    localStorage.setItem('termote-settings', '{}')
+    promptStore.activity = { label: 'Cogitated', background: '1 shell' }
+    subagents.tree = {
+      nodes: [],
+      commands: [{ id: 'b1', title: 'pnpm test', kind: 'monitor' }],
     }
-  })
-
-  it('shows no bar while the agent works or takes a message just sent', () => {
-    localStorage.setItem(
-      'termote-settings',
-      JSON.stringify({ chatBackgroundBar: true }),
-    )
-    try {
-      promptStore.activity = { label: 'Cogitated', background: '1 shell' }
-      set({ entries: entries(1), status: 'working' })
-      const { container, rerender } = render(<ChatView {...props} />)
-      const bar = () => container.querySelector('[data-chat-background]')
-      expect(bar()).toBeNull()
-      set({ entries: entries(1), status: 'idle' })
-      rerender(<ChatView {...props} />)
-      expect(bar()).not.toBeNull()
-      let key = 0
-      act(() => {
-        key = addOutgoing('0', 'go on', 'e0')
-        settleOutgoing(key, 'sent')
-      })
-      expect(bar()).toBeNull()
-      expect(screen.getByRole('status')).toHaveTextContent(
-        'Claude Code is working…',
-      )
-    } finally {
-      localStorage.removeItem('termote-settings')
-    }
+    set({ entries: entries(1), status: 'working' })
+    const { container, rerender } = render(<ChatView {...props} />)
+    const chip = renderHook(() => useChatRunningOpen('0'))
+    act(() => chip.result.current[1](true))
+    const card = () => container.querySelector('[data-chat-running]')
+    // Nothing runs that the card shows: it closes by itself
+    expect(card()).toBeNull()
+    expect(chip.result.current[0]).toBe(false)
+    set({ entries: entries(1), status: 'idle' })
+    rerender(<ChatView {...props} />)
+    act(() => chip.result.current[1](true))
+    expect(card()).toHaveTextContent('pnpm test')
+    expect(card()).toHaveTextContent('monitor')
+    let key = 0
+    act(() => {
+      key = addOutgoing('0', 'go on', 'e0')
+      settleOutgoing(key, 'sent')
+    })
+    expect(card()).toBeNull()
   })
 
   it('shows the messages waiting in the queue until the transcript has them', () => {

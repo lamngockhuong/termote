@@ -73,17 +73,13 @@ const (
 	// subagentsKeep: what is known of a session not asked for in this long
 	// is dropped.
 	subagentsKeep = 10 * time.Minute
-	// subagentEndedCallsMax tool calls whose background task ended are
-	// listed, the newest.
-	subagentEndedCallsMax = 500
 )
 
 var (
 	subagentFileRe   = regexp.MustCompile(`^agent-([a-z0-9]{1,64})\.(jsonl|meta\.json)$`)
 	subagentIDRe     = regexp.MustCompile(`^[a-z0-9]{1,64}$`)
-	subagentTaskRe   = regexp.MustCompile(`<task-id>([a-z0-9]{1,64})</task-id>`)
+	subagentTaskRe   = regexp.MustCompile(`<task-id>([A-Za-z0-9_-]{1,64})</task-id>`)
 	subagentStatusRe = regexp.MustCompile(`<status>([a-z_]{1,32})</status>`)
-	subagentToolRe   = regexp.MustCompile(`<tool-use-id>([A-Za-z0-9_-]{1,128})</tool-use-id>`)
 )
 
 // subagentNode is one subagent. Status is running until the transcript
@@ -110,13 +106,12 @@ type subagentNode struct {
 	start         time.Time
 }
 
-// EndedCalls: the ids of the tool calls whose background task (a shell, a
-// monitor, a subagent) the transcript reports ended, oldest first; the Chat
-// view's background bar leaves them out of what still runs.
+// Commands: the background commands of a Claude Code session still running
+// (agent_bg_commands.go), oldest first.
 type subagentsResponse struct {
-	Nodes      []subagentNode `json:"nodes"`
-	Truncated  bool           `json:"truncated,omitempty"`
-	EndedCalls []string       `json:"endedCalls,omitempty"`
+	Nodes     []subagentNode `json:"nodes"`
+	Truncated bool           `json:"truncated,omitempty"`
+	Commands  []bgCommand    `json:"commands,omitempty"`
 }
 
 func emptySubagents() subagentsResponse { return subagentsResponse{Nodes: []subagentNode{}} }
@@ -195,12 +190,10 @@ type subagentSession struct {
 	covered  bool
 	sawQueue bool
 	ends     map[string]subagentEnd
-	// endedCalls: the tool_use ids the task-notifications read name, oldest
-	// first, at most subagentEndedCallsMax; endedSeen: the same as a set.
-	endedCalls []string
-	endedSeen  map[string]bool
-	files      map[string]subagentFile
-	metas      map[string]subagentMetaFile
+	// commands: the background commands read (agent_bg_commands.go)
+	commands bgCommands
+	files    map[string]subagentFile
+	metas    map[string]subagentMetaFile
 }
 
 type subagentEnd struct{ status, ts string }
@@ -247,7 +240,7 @@ func (st *subagentStore) session(key string) *subagentSession {
 }
 
 // read builds s's tree. A session without a transcript or a subagents
-// directory has an empty one; the calls whose background task ended are
+// directory has an empty one; its background commands still running are
 // listed with or without that directory.
 func (st *subagentStore) read(key string, s AgentSession) (subagentsResponse, error) {
 	res := emptySubagents()
@@ -255,7 +248,7 @@ func (st *subagentStore) read(key string, s AgentSession) (subagentsResponse, er
 		if dir != nil {
 			res = ss.tree(dir, st.now())
 		}
-		res.EndedCalls = slices.Clone(ss.endedCalls)
+		res.Commands = ss.runningCommands()
 	})
 	return res, err
 }
@@ -367,9 +360,10 @@ func (ss *subagentSession) runningWrite(dir *os.Root, now time.Time) time.Time {
 			last = fi.ModTime()
 		}
 	}
-	// The ends of background commands, which name no subagent, are dropped.
+	// The ends of what is neither a subagent nor a background command read
+	// are dropped.
 	for id := range ss.ends {
-		if !listed[id] {
+		if _, command := ss.commands.started[id]; !listed[id] && !command {
 			delete(ss.ends, id)
 		}
 	}
@@ -487,7 +481,7 @@ func (ss *subagentSession) scan(path string) {
 		start = max(0, size-agentTailMax)
 		ss.file, ss.covered, ss.sawQueue = id, start == 0, false
 		ss.ends = map[string]subagentEnd{}
-		ss.endedCalls, ss.endedSeen = nil, nil
+		ss.commands = bgCommands{}
 	}
 	ss.offset = ss.scanRange(f, start, size)
 }
@@ -496,7 +490,8 @@ func (ss *subagentSession) scan(path string) {
 // after the last one. A start inside a line skips to the next. A line longer
 // than the reader's buffer is read from its head: a queue-operation row
 // carries the subagent's whole report after its id and status, so its end
-// row can be far longer than the rest.
+// row can be far longer than the rest. The rows that start or stop a
+// background command are read too (agent_bg_commands.go).
 func (ss *subagentSession) scanRange(f *os.File, start, end int64) int64 {
 	br := bufio.NewReaderSize(io.NewSectionReader(f, start, end-start), subagentLineHead)
 	off := start
@@ -525,6 +520,11 @@ func (ss *subagentSession) scanRange(f *os.File, start, end int64) int64 {
 			bytes.Contains(line, []byte("<task-notification>")) {
 			ss.sawQueue = true
 			ss.addEnd(line)
+			continue
+		}
+		// A background command's start or stop, decoded only when whole
+		if n == int64(len(line)) && bgCommandLine(line) {
+			ss.addCommandRow(line)
 		}
 	}
 }
@@ -542,9 +542,6 @@ func (ss *subagentSession) addEnd(row []byte) {
 	if !subagentEnqueueRe.Match(row) || !bytes.Contains(row, []byte("<task-notification>")) {
 		return
 	}
-	if call := subagentToolRe.FindSubmatch(row); call != nil {
-		ss.addEndedCall(string(call[1]))
-	}
 	id := subagentTaskRe.FindSubmatch(row)
 	status := subagentStatusRe.FindSubmatch(row)
 	if id == nil || status == nil {
@@ -555,25 +552,6 @@ func (ss *subagentSession) addEnd(row []byte) {
 		ts = normalizeTS(string(m[1]))
 	}
 	ss.ends[string(id[1])] = subagentEnd{status: string(status[1]), ts: ts}
-}
-
-// addEndedCall records that the background task call started has ended,
-// keeping the newest subagentEndedCallsMax.
-func (ss *subagentSession) addEndedCall(call string) {
-	if ss.endedSeen[call] {
-		return
-	}
-	if ss.endedSeen == nil {
-		ss.endedSeen = map[string]bool{}
-	}
-	ss.endedSeen[call] = true
-	ss.endedCalls = append(ss.endedCalls, call)
-	if n := len(ss.endedCalls) - subagentEndedCallsMax; n > 0 {
-		for _, c := range ss.endedCalls[:n] {
-			delete(ss.endedSeen, c)
-		}
-		ss.endedCalls = slices.Clone(ss.endedCalls[n:])
-	}
 }
 
 // normalizeTS is an RFC 3339 time from a file in activityTimeFormat, "" when
@@ -637,10 +615,10 @@ func (ss *subagentSession) tree(dir *os.Root, now time.Time) subagentsResponse {
 			f.file, f.hasFile = ss.readFile(dir, id, f.log)
 		}
 	}
-	// What the transcript reported of subagents gone from the directory, and
-	// the ends of background commands, are dropped.
+	// What the transcript reported of subagents gone from the directory is
+	// dropped; the ends of the background commands read are kept.
 	for id := range ss.ends {
-		if byID[id] == nil {
+		if _, command := ss.commands.started[id]; byID[id] == nil && !command {
 			delete(ss.ends, id)
 		}
 	}

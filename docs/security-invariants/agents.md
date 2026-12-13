@@ -225,9 +225,16 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   `requireMethod(GET)`, `crossSiteRejection`, `requireAgentRead`; internal errors are logged only.
   Only the pane's own Claude Code or OpenCode session (`AgentSession`, as the transcript): another
   agent, no transcript or no subagents directory answers `{nodes: []}`. Nothing comes from the client but the
-  pane id. `endedCalls` lists the tool_use ids (`^[A-Za-z0-9_-]{1,128}$`, as the transcript already sends
-  them) that the same `queue-operation` rows name in `<tool-use-id>`, the newest 500, with or without
-  a subagents directory: the Chat view's background bar leaves those calls out. The directory is `projects/<proj>/<sessionId>/subagents` under the resolved `claudeDir`,
+  pane id. `commands` lists a Claude Code session's background commands still running
+  (`server/agent_bg_commands.go`), with or without a subagents directory: read in the same scan and
+  limits as the ends, only from whole rows (never from a line cut to its head) that are not sidechain;
+  a Bash call answered with `toolUseResult.backgroundTaskId`, a Monitor with its `taskId` and `timeoutMs`,
+  a Workflow with `local_workflow`/`async_launched`; ended by the task's `queue-operation` notice or a
+  TaskStop/KillShell answer. Task ids must match `^[A-Za-z0-9_-]{1,64}$`; each is sent as its id, kind
+  (shell, monitor, workflow), start time and a title (the call's description, else its command's first
+  line, else the workflow's name: space collapsed, 200 runes at most), which the transcript already
+  sends the same reader; 500 are kept per session, the newest 50 running sent. The directory is
+  `projects/<proj>/<sessionId>/subagents` under the resolved `claudeDir`,
   only when `Locate` resolved the transcript to `projects/<proj>/<sessionId>.jsonl` there; it is opened
   through `os.Root` with every step checked by `Lstat` to be a plain directory (a symlink or a junction
   is refused even when it stays inside), and the opened root must be the directory checked. A file is

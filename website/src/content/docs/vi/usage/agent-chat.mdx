@@ -51,20 +51,22 @@ Cài từ đầu? Hãy làm theo bài [Điều khiển Claude Code từ điện 
   đang báo: chữ agent tự đặt (`Incubating…`, `Working…`), agent đang suy nghĩ hay đang chạy hook, lượt đã
   chạy bao lâu và đã nhận bao nhiêu token. Agent chỉ ghi câu trả lời vào transcript khi đã viết xong và
   không bao giờ ghi phần suy nghĩ, nên trước lúc đó chỉ có dòng này thay đổi. Khi không đọc được dòng
-  trạng thái, dòng này vẫn báo agent đang làm việc và đã bao lâu. Khi Claude Code kết thúc lượt mà các
-  lệnh chạy nền vẫn chưa xong, dòng này cho biết còn lại gì (`Đã xong lượt · 2 shells vẫn đang chạy`) cho
-  tới khi chúng xong và agent làm tiếp. Khi bật Cài đặt → Giao diện → **Thanh lệnh chạy nền** (mặc định
-  tắt), một thanh mảnh phía trên ô soạn tin báo điều đó thay cho dòng này, dù hội thoại đang cuộn tới đâu:
-  bao nhiêu lệnh (`1 shell đang chạy`), mô tả hay lệnh của lệnh mới nhất chưa xong và nó đã chạy bao lâu. Khi có
-  nhiều lệnh, `+1 nữa` mở danh sách của chúng.
-- Khi một phiên Claude Code hay OpenCode có subagent đang chạy, một dải phía trên ô soạn tin cho biết số
-  lượng (`2 subagent đang chạy`) và liệt kê chúng như terminal: loại, mô tả, tool gọi gần nhất, đã chạy
-  bao lâu và số token của request gần nhất của từng subagent. Subagent do một subagent khác tạo ra thì
-  thụt vào dưới subagent đó. Chạm vào dải để thu gọn; dải tự mất khi không còn subagent nào chạy. Màn hình
-  [tổng quan](/vi/usage/overview/) liệt kê cả những subagent đã xong. Chạm vào một subagent của Claude
-  Code, ở đây hay trong phần lịch sử của một thẻ trên màn hình tổng quan, để đọc hội thoại riêng của nó ở
-  chế độ chỉ đọc: hội thoại theo subagent trong lúc nó chạy và vẫn mở khi nó xong. Subagent của OpenCode và
-  thiết bị chỉ xem không có tính năng này.
+  trạng thái, dòng này vẫn báo agent đang làm việc và đã bao lâu.
+- Những gì còn chạy bên cạnh hội thoại hiện thành một chip giữa các nút của ô soạn tin
+  (`● 1 shell · 2 subagent`): các lệnh một lượt Claude Code đã xong để lại chạy nền (`shell`, `monitor`,
+  `workflow`, đúng như terminal đếm) và các subagent đang làm việc của một phiên Claude Code hay OpenCode.
+  Chạm vào chip để mở một thẻ phía trên ô soạn tin: mỗi lệnh có mô tả hay câu lệnh, loại và thời gian đã
+  chạy, rồi đến các subagent như terminal liệt kê (loại, mô tả, tool gọi gần nhất, đã chạy bao lâu và số
+  token của request gần nhất; subagent do subagent khác tạo ra thì thụt vào dưới nó). Esc, nút đóng của
+  thẻ hay chính chip sẽ đóng thẻ; chip tự mất khi không còn gì chạy. Thẻ ghi tên một lệnh ngay khi Claude
+  Code trả lời lời gọi của nó (`run_in_background`, Ctrl+B, hoặc lệnh bị chuyển sang chạy nền vì quá thời
+  gian), và bỏ lệnh đó đi khi transcript ghi lại lúc nó kết thúc. Tắt Cài đặt → Giao diện → **Việc đang
+  chạy trong ô soạn tin** thì Chat trở về cách cũ. Một dòng ở cuối hội thoại cho biết còn lại gì
+  (`Đã xong lượt · 2 shells vẫn đang chạy`) cho tới khi các lệnh xong. Một dải phía trên ô soạn tin liệt
+  kê các subagent, chạm vào dải để thu gọn. Màn hình [tổng quan](/vi/usage/overview/) liệt kê cả những
+  subagent đã xong. Chạm vào một subagent của Claude Code, ở đây hay trong phần lịch sử của một thẻ trên
+  màn hình tổng quan, để đọc hội thoại riêng của nó ở chế độ chỉ đọc: hội thoại theo subagent trong lúc
+  nó chạy và vẫn mở khi nó xong. Subagent của OpenCode và thiết bị chỉ xem không có tính năng này.
 - Giờ của từng tin nhắn và nút sao chép: dưới tin của agent (ở mép phải, phía trên các bước tiếp theo, khi
   agent còn làm tiếp), bên trái tin của bạn. Khi dùng chuột, chúng hiện lúc bạn rê chuột hoặc focus vào
   tin; trên điện thoại, nút sao chép luôn có dưới câu trả lời kết thúc một lượt, còn giờ hiện ở đầu mỗi

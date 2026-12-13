@@ -115,6 +115,7 @@ import { imageFromClipboard, pickImageFile } from '../utils/upload-image'
 import { FILES_VIEW_ID, TERMINAL_VIEW_ID } from '../view-ids'
 import { ChatAttachments } from './chat-attachments'
 import { ChatFileChips } from './chat-file-chips'
+import { ChatRunningChip } from './chat-running'
 import { OpenTerminalButton } from './open-terminal-button'
 import { PromptCard, WaitingCard } from './prompt-card'
 import { SlashCommandList, slashOptionId } from './slash-command-list'
@@ -254,7 +255,8 @@ export function ChatComposer({
   const t = useAgentTranscript(session.paneId)
   const { t: translate } = useT()
   const column = useChatColumn()
-  const enterSends = useSettings().settings.chatSendKey === 'enter'
+  const { chatSendKey, chatRunningChip } = useSettings().settings
+  const enterSends = chatSendKey === 'enter'
   // On a phone Enter is a new line and only the button sends. A narrow window
   // with a mouse (a desktop app snapped to half a screen) still has a
   // keyboard: Ctrl/Cmd+Enter sends there, but Enter alone stays a new line
@@ -1090,6 +1092,15 @@ export function ChatComposer({
         >
           <TextQuote size={18} aria-hidden="true" />
         </IconButton>
+      )}
+      {/* What still runs (Settings → Appearance → Running work in the
+        composer): opens the card above the composer */}
+      {chatRunningChip && (
+        <ChatRunningChip
+          paneId={session.paneId}
+          agentName={session.agentName}
+          status={status}
+        />
       )}
     </>
   )
