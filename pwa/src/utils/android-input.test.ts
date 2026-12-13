@@ -125,6 +125,53 @@ describe('attachAndroidInput', () => {
     expect(t.sent.join('')).toBe(`teh${DEL.repeat(2)}he `)
   })
 
+  // What Gboard sent on a phone: insertText per letter, no composition; a
+  // picked suggestion deletes what it typed of the word, then inserts.
+  it('keeps a word typed without a composition, for a picked suggestion', () => {
+    edit(t.textarea, ' t')
+    edit(t.textarea, ' te')
+    edit(t.textarea, ' teh')
+    expect(t.textarea.value).toBe(' teh')
+    edit(t.textarea, ' t')
+    edit(t.textarea, ' thể ')
+    expect(t.sent.join('')).toBe(`teh${DEL.repeat(2)}hể `)
+    expect(t.textarea.value).toBe(SENTINEL)
+  })
+
+  it('starts over when a deleted word is gone', () => {
+    edit(t.textarea, ' a')
+    edit(t.textarea, ' ')
+    expect(t.textarea.value).toBe(SENTINEL)
+    edit(t.textarea, '')
+    expect(t.sent).toEqual(['a', DEL, DEL])
+    expect(t.textarea.value).toBe(SENTINEL)
+  })
+
+  it('follows a real Backspace in the word kept, and ends it on another key', () => {
+    const key = (k: string) =>
+      t.textarea.dispatchEvent(
+        new KeyboardEvent('keydown', { bubbles: true, key: k }),
+      )
+    edit(t.textarea, ' ab')
+    key('Backspace')
+    expect(t.textarea.value).toBe(' a')
+    key('Shift')
+    expect(t.textarea.value).toBe(' a')
+    key('ArrowLeft')
+    expect(t.textarea.value).toBe(SENTINEL)
+    key('Backspace')
+    expect(t.textarea.value).toBe(SENTINEL)
+    expect(t.sent).toEqual(['ab'])
+    expect(t.xterm).toHaveBeenCalledTimes(4)
+  })
+
+  it('leaves the word kept alone for a real key while composing', () => {
+    composition(t.textarea, 'compositionstart')
+    edit(t.textarea, ' ab')
+    t.textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
+    expect(t.textarea.value).toBe(' ab')
+  })
+
   it('reads the textarea before each edit, as xterm also clears it', () => {
     t.textarea.value = ''
     edit(t.textarea, 'x')
