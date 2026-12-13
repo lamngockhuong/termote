@@ -59,8 +59,12 @@ ss -ltnpH 'sport = :7695' | grep -q "pid=$SERVER," && echo ready || cat "$T/serv
 The server exits when it cannot listen on the port, and `adb reverse` would then send the phone
 to whatever else listens there: `--fresh` would clear that origin and keys would reach that
 terminal. So go on only after `ready`. A probe of the port is not enough, as it answers for any
-listener; the check matches the listener's process to `$SERVER`. On macOS, use
-`lsof -nP -a -iTCP:7695 -sTCP:LISTEN -p "$SERVER"` instead of `ss`.
+listener; the check matches the listener's process to `$SERVER`. macOS has no `ss`; there,
+`lsof` finds a listener only for that process:
+
+```bash
+lsof -nP -a -iTCP:7695 -sTCP:LISTEN -p "$SERVER" >/dev/null && echo ready || cat "$T/serve.log"
+```
 
 The tmux socket is new for each run, so the server never reaches a tmux server that already runs;
 a Unix socket path has a length limit, which a `mktemp -d` directory stays under. `TERMOTE_MUX`
@@ -106,8 +110,8 @@ does.
    or tone mark happens.
 5. Read what happened: `android-cdp.mjs <id> --log-read` prints each event with the textarea's
    value when the event came (`at`, before Termote handles it) and just after (`after`, read in the
-   next task, so a fast keyboard's next edit may already be in it), and the pane shows the bytes. `b'\x7f'` is a DEL, `b'\r'` Enter, and a
-   Vietnamese letter shows as its UTF-8 bytes. Telex `vieetj nam` should give
+   next task, so a fast keyboard's next edit may already be in it), and the pane shows the bytes.
+   `b'\x7f'` is a DEL, `b'\r'` Enter, and a Vietnamese letter shows as its UTF-8 bytes. Telex `vieetj nam` should give
    `v i e DEL ê t DEL DEL ệt ␠ n a m \r`.
 
 To switch keyboards, note the current one first and set it back at the end:
