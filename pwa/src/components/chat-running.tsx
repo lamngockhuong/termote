@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronRight, CircleDot, History, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useChatColumn } from '../hooks/use-chat-column'
 import {
   type ChatEnded,
@@ -98,8 +98,8 @@ const KIND: Record<BackgroundCommand['kind'], MessageKey> = {
 // server read (each its description or command, then its kind and how long
 // it has run), then the running subagents (each opens its conversation when
 // onOpen is given), then what ended last, folded while something runs. It
-// closes with Esc, its button or the chip, and by itself once there is
-// nothing to show.
+// closes with Esc, its button, the chip, a tap outside it, and by itself once
+// there is nothing to show.
 export function ChatRunningCard({
   paneId,
   agentName,
@@ -123,11 +123,25 @@ export function ChatRunningCard({
   useEffect(() => {
     if (open && !any) setOpen(false)
   }, [open, any, setOpen])
+  const cardRef = useRef<HTMLElement>(null)
+  // A tap outside closes it; not one on the chip, whose own click toggles it
+  useEffect(() => {
+    if (!open) return
+    const onDown = (e: PointerEvent) => {
+      const target = e.target as Element | null
+      if (cardRef.current?.contains(target)) return
+      if (target?.closest?.(`[aria-controls="${CHAT_RUNNING_CARD_ID}"]`)) return
+      setOpen(false)
+    }
+    document.addEventListener('pointerdown', onDown)
+    return () => document.removeEventListener('pointerdown', onDown)
+  }, [open, setOpen])
   const now = useServerSeconds(open && running, clockOffset)
   if (!open || !any) return null
   return (
     <div className="shrink-0 px-2 pt-1">
       <section
+        ref={cardRef}
         id={CHAT_RUNNING_CARD_ID}
         aria-label={t('chat.running.title')}
         data-chat-running=""
