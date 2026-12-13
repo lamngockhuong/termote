@@ -59,7 +59,13 @@ func TestPrimaryLongSocketPath(t *testing.T) {
 	orig := maxSocketPath
 	t.Cleanup(func() { maxSocketPath = orig })
 	maxSocketPath = 10
-	tmp := t.TempDir()
+	// t.TempDir is too long for sun_path on macOS (/var/folders/...): the
+	// stand-in temp dir has to be short, as the real one is.
+	tmp, err := os.MkdirTemp("/tmp", "tm")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(tmp) })
 	t.Setenv("XDG_RUNTIME_DIR", "")
 	t.Setenv("TMPDIR", tmp)
 	dir := t.TempDir()
