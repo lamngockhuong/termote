@@ -54,6 +54,18 @@ function Out-Json($obj) {
 # A start time in milliseconds: exact as a JSON number, and the same from
 # Win32_Process (microseconds) and Get-Process (100 ns)
 function Get-Start($p) { return [long][math]::Floor($p.CreationDate.ToFileTimeUtc() / 10000) }
+# A launched process's PID and start time, from the process Start-Process
+# returned; one whose identity cannot be read is stopped again, since the
+# caller could never stop it
+function Out-Launched($p) {
+  try {
+    $start = [long][math]::Floor($p.StartTime.ToFileTimeUtc() / 10000)
+  } catch {
+    Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+    throw
+  }
+  Out-Json @{ pid = $p.Id; start = [string]$start }
+}
 function Get-LiveStart([int]$id) {
   $p = Get-Process -Id $id -ErrorAction SilentlyContinue
   if (-not $p) { return $null }
@@ -128,7 +140,10 @@ switch ($Action) {
     }
   }
   'launch-app' {
-    foreach ($d in @("$DataDir\Local", "$DataDir\Roaming")) { New-Item -ItemType Directory -Force -Path $d | Out-Null }
+    foreach ($d in @("$DataDir\Local\termote-desktop", "$DataDir\Roaming")) { New-Item -ItemType Directory -Force -Path $d | Out-Null }
+    # Its target saved as this computer (the Termote below): with none saved
+    # and the WSL distros listed too, the app waits on "Choose a Termote"
+    [IO.File]::WriteAllText("$DataDir\Local\termote-desktop\settings.json", '{"target":"local"}')
     # Its own config dir (instance lock, target, cookies) and WebView2 data
     # folder: never the user's own copy of the app
     $env:LOCALAPPDATA = "$DataDir\Local"
@@ -136,7 +151,7 @@ switch ($Action) {
     $env:TERMOTE_DESKTOP_TERMOTE = $Termote
     $env:TERMOTE_DESKTOP_DEVTOOLS_PORT = [string]$Port
     $p = Start-Process -FilePath $Exe -WorkingDirectory (Split-Path $Exe) -PassThru
-    Out-Json @{ pid = $p.Id; start = [string](Get-Start (Get-CimInstance Win32_Process -Filter "ProcessId=$($p.Id)")) }
+    Out-Launched $p
   }
   'launch-chrome' {
     New-Item -ItemType Directory -Force -Path $DataDir | Out-Null
@@ -150,7 +165,7 @@ switch ($Action) {
       '--new-window', $Url
     )
     $p = Start-Process -FilePath $Exe -ArgumentList $chromeArgs -PassThru
-    Out-Json @{ pid = $p.Id; start = [string](Get-Start (Get-CimInstance Win32_Process -Filter "ProcessId=$($p.Id)")) }
+    Out-Launched $p
   }
   { $_ -eq 'minimize' -or $_ -eq 'restore' } {
     Add-Type -Namespace PerfWin -Name Native -MemberDefinition @'
@@ -192,8 +207,9 @@ public delegate bool EnumProc(System.IntPtr hWnd, System.IntPtr lParam);
       if ($left.Count -eq 0) { break }
       Start-Sleep -Milliseconds 250
     }
-    Out-Json @{ stopped = $owned.Count - $left.Count; left = $left.Count }
-    if ($left.Count -gt 0) { exit 1 }
+    # The survivors by PID and start time: the caller stops each again as a
+    # root of its own (this root may be gone by then)
+    Out-Json @{ stopped = $owned.Count - $left.Count; left = @($left | ForEach-Object { @{ pid = $_; start = [string](Get-Start $tree[$_]) } }) }
   }
   'sample' {
     $prefix = if ($Kind -eq 'chrome') { 'chrome' } else { 'webview2' }

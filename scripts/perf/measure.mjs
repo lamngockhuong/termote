@@ -27,7 +27,8 @@ const usage = `usage: node scripts/perf/measure.mjs [options]
 
   --real                 measure your own Termote (the WSL distro's, as the desktop app reaches
                          it) instead of the fixed demo server; never the default
-  --port <n>             with --real: the port of your server for the PWA in Chrome (default 7680)
+  --port <n>             with --real: the port your server's PWA is on; it must be the one
+                         \`termote status\` names, where \`termote pair\` makes the code (default: that one)
   --scenarios <list>     which of S1,S2,S3,S4 to run (default all)
   --idle <minutes>       how long each scenario stays idle (default 10)
   --interval <seconds>   process sample interval (default 10)
@@ -43,7 +44,7 @@ const usage = `usage: node scripts/perf/measure.mjs [options]
 const { values: opt } = parseArgs({
   options: {
     real: { type: 'boolean', default: false },
-    port: { type: 'string', default: '7680' },
+    port: { type: 'string' },
     scenarios: { type: 'string', default: 'S1,S2,S3,S4' },
     idle: { type: 'string', default: '10' },
     interval: { type: 'string', default: '10' },
@@ -65,16 +66,17 @@ const idleMin = Number(opt.idle)
 const intervalSec = Number(opt.interval)
 const rounds = Number(opt.rounds)
 const cdpPort = Number(opt['cdp-port'])
-const serverPort = Number(opt.port)
+const serverPort = opt.port === undefined ? undefined : Number(opt.port)
 const scenarios = opt.scenarios.split(',').map((s) => s.trim().toUpperCase())
 if (!Number.isFinite(idleMin) || idleMin <= 0) fail('--idle must be a positive number of minutes')
 // Whole numbers: sample.ps1 takes the interval as an [int], and a port or a
 // round count is one
-for (const [name, v] of Object.entries({ interval: intervalSec, rounds, 'cdp-port': cdpPort, port: serverPort })) {
+for (const [name, v] of Object.entries({ interval: intervalSec, rounds, 'cdp-port': cdpPort, ...(serverPort !== undefined && { port: serverPort }) })) {
   if (!Number.isInteger(v) || v <= 0) fail(`--${name} must be a positive whole number`)
 }
 if (cdpPort < 1024 || cdpPort > 65534) fail('--cdp-port must be 1024 to 65534')
 if (serverPort > 65535) fail('--port must be at most 65535')
+if (serverPort !== undefined && !opt.real) fail('--port needs --real')
 for (const s of scenarios) if (!['S1', 'S2', 'S3', 'S4'].includes(s)) fail(`unknown scenario ${s}`)
 // Each scenario once: its profile, stop file and result are named after it
 if (new Set(scenarios).size !== scenarios.length) fail('--scenarios names a scenario twice')
@@ -85,7 +87,19 @@ function fail(msg) {
   process.exit(2)
 }
 const log = (msg) => process.stderr.write(`${new Date().toISOString().slice(11, 19)} ${msg}\n`)
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+// A wait that a signal ends early, so a stopping run reaches its cleanup
+// (and, with --real, the device's revocation) without waiting out the window
+const sleepers = new Set()
+const sleep = (ms) =>
+  new Promise((r) => {
+    const done = () => {
+      clearTimeout(timer)
+      sleepers.delete(done)
+      r()
+    }
+    const timer = setTimeout(done, ms)
+    sleepers.add(done)
+  })
 
 // --- Windows, through powershell.exe ---
 
@@ -170,7 +184,9 @@ async function portFree(port) {
     return true
   }
 }
-async function waitFor(what, fn, timeoutMs = 90_000) {
+// Generous: on a busy machine the app's first window and its link to WSL
+// take minutes
+async function waitFor(what, fn, timeoutMs = 240_000) {
   const end = Date.now() + timeoutMs
   for (;;) {
     try {
@@ -184,22 +200,45 @@ async function waitFor(what, fn, timeoutMs = 90_000) {
 
 // --- The page: agents, views, counters ---
 
-const agentSel = `[...document.querySelectorAll('[title$=" · claude"]')]`
-const countAgents = (page) => evaluate(page, `${agentSel}.length`)
+// The Claude Code agents, by what the server says each pane runs (not by
+// the row's title, which ends with a pane's own name when it has one): the
+// sidebar rows of their panes, as indexes into its agent rows
+const agentRows = `fetch('/api/mux/snapshot').then((r) => r.json()).then((snap) => {
+  const labels = []
+  for (const g of snap.groups || []) for (const t of g.tabs || []) for (const p of t.panes || []) if (p.agent?.name === 'claude') labels.push(p.name || p.agent.name)
+  const rows = [...document.querySelectorAll('li > button[title]')]
+  const used = new Set()
+  const out = []
+  for (const l of labels) {
+    const i = rows.findIndex((b, j) => !used.has(j) && (b.title === l || b.title.endsWith(' · ' + l)))
+    if (i >= 0) { used.add(i); out.push(i) }
+  }
+  return out
+})`
+// The server answered with its panes, and the page shows them (its sessions'
+// tabs)
+const panesShown = `fetch('/api/mux/snapshot').then((r) => r.ok && r.json()).then((snap) => !!snap && (snap.groups || []).some((g) => (g.tabs || []).some((t) => (t.panes || []).length)) && !!document.querySelector('[role=tab]'))`
+const countAgents = (page) => evaluate(page, `${agentRows}.then((a) => a.length)`)
 async function selectAgent(page, i, view) {
-  await evaluate(page, `(() => { const el = ${agentSel}[${i}]; if (el) (el.closest('button,a,[role=button],[role=option],li') || el).click() })()`)
+  await evaluate(page, `${agentRows}.then((a) => { const b = [...document.querySelectorAll('li > button[title]')][a[${i}]]; if (b) b.click() })`)
   await sleep(900)
   if (view) await evaluate(page, `document.querySelector('[role=tab][title=${view}]')?.click()`)
   await sleep(2500)
 }
 // The bytes fetch() and the page's own loads received, summed from the
 // resource timing entries, which are then cleared: the buffer keeps 250
-const fetchCounter = `(() => {
+// With an end (ms since the epoch), the responses completed after it are
+// left out: the idle window's count stops at its end.
+const fetchCounter = (until = Infinity) => `((until) => {
   const p = (window.__termotePerf ??= { bytes: 0, requests: 0 })
-  for (const e of performance.getEntriesByType('resource')) { p.bytes += e.decodedBodySize || e.encodedBodySize || 0; p.requests++ }
+  for (const e of performance.getEntriesByType('resource')) {
+    if (performance.timeOrigin + e.responseEnd > until) continue
+    p.bytes += e.decodedBodySize || e.encodedBodySize || 0
+    p.requests++
+  }
   performance.clearResourceTimings()
   return p
-})()`
+})(${until})`
 // Whether the page is really drawn: its visibility, focus, and the
 // requestAnimationFrame callbacks of one second (0 while hidden or while
 // Chrome counts its window as covered, about the display's rate when shown)
@@ -214,7 +253,7 @@ async function pageMetrics(page, gc = false) {
   if (gc) await page.send('HeapProfiler.collectGarbage')
   const heap = await page.send('Runtime.getHeapUsage')
   const dom = await page.send('Memory.getDOMCounters')
-  const f = await evaluate(page, fetchCounter)
+  const f = await evaluate(page, fetchCounter())
   return {
     heapMB: round(heap.usedSize / 1048576),
     nodes: dom.nodes,
@@ -270,13 +309,28 @@ async function memoryDump(browser) {
   for (const k of Object.keys(out)) out[k] = round(out[k])
   return out
 }
-async function heapSnapshot(page, file) {
-  const fd = fs.openSync(file, 'w')
-  page.on((d) => {
+// Written beside its name, then renamed: an earlier snapshot of the same day
+// is never replaced (the name takes -2, -3...), nor a half one left
+async function heapSnapshot(page, dir, base) {
+  let file = path.join(dir, `${base}.heapsnapshot`)
+  for (let i = 2; fs.existsSync(file); i++) file = path.join(dir, `${base}-${i}.heapsnapshot`)
+  const part = `${file}.part`
+  const fd = fs.openSync(part, 'wx')
+  const chunk = (d) => {
     if (d.method === 'HeapProfiler.addHeapSnapshotChunk') fs.writeSync(fd, d.params.chunk)
-  })
-  await page.send('HeapProfiler.takeHeapSnapshot', { reportProgress: false })
+  }
+  page.on(chunk)
+  try {
+    await page.send('HeapProfiler.takeHeapSnapshot', { reportProgress: false })
+  } catch (e) {
+    fs.closeSync(fd)
+    fs.rmSync(part, { force: true })
+    throw e
+  } finally {
+    page.off(chunk)
+  }
   fs.closeSync(fd)
+  fs.renameSync(part, file)
 }
 
 // --- The server and its desktop-link, in WSL, from /proc ---
@@ -384,15 +438,17 @@ function summarize(samples, from, to) {
   const total = (s) => Object.values(s.kinds).reduce((a, r) => a + r.privateMB, 0)
   const rows = {}
   for (const k of [...kinds].sort()) {
-    const pts = win.filter((s) => s.kinds[k])
-    if (!pts.length) continue
-    const cpu = pts.map((s) => s.kinds[k].cpuPct)
+    // Every sample of the window: a kind a sample does not hold (its last
+    // process ended, or its first has not started) counts as zero there
+    const pts = win
+    const of = (smp) => smp.kinds[k] ?? { count: 0, privateMB: 0, commitMB: 0, cpuPct: 0 }
+    const cpu = pts.map((smp) => of(smp).cpuPct)
     rows[k] = {
-      count: pts.at(-1).kinds[k].count,
-      startMB: pts[0].kinds[k].privateMB,
-      endMB: pts.at(-1).kinds[k].privateMB,
-      mbPerMin: round(slopePerMin(pts.map((s) => [s.t, s.kinds[k].privateMB])), 2),
-      commitMB: pts.at(-1).kinds[k].commitMB,
+      count: of(pts.at(-1)).count,
+      startMB: of(pts[0]).privateMB,
+      endMB: of(pts.at(-1)).privateMB,
+      mbPerMin: round(slopePerMin(pts.map((smp) => [smp.t, of(smp).privateMB])), 2),
+      commitMB: of(pts.at(-1)).commitMB,
       cpuAvg: round(cpu.reduce((a, b) => a + b, 0) / cpu.length, 1),
       cpuPeak: round(Math.max(...cpu), 1),
     }
@@ -440,13 +496,26 @@ let demoStarted = false
 const live = new Map()
 let stopping = false
 let stopped
+let flowSettled
+const flowDone = new Promise((r) => (flowSettled = r))
 
-async function cleanup() {
-  for (const [pid, start] of live) {
-    try {
-      ps('stop', { RootPid: pid, RootStart: start })
-    } catch {}
+// Stops a root this run launched and its children; what survives stays in
+// live, each process as a root of its own, for the next try
+function stopOwned(pid, start) {
+  live.delete(pid)
+  let left
+  try {
+    left = ps('stop', { RootPid: pid, RootStart: start }).left
+  } catch {
+    left = [{ pid, start }]
   }
+  for (const l of left) live.set(l.pid, l.start)
+  return left.length
+}
+async function cleanup() {
+  // Twice: a survivor of the first try gets a second one
+  for (let i = 0; i < 2 && live.size; i++) for (const [pid, start] of [...live]) stopOwned(pid, start)
+  for (const pid of live.keys()) log(`could not stop pid ${pid}, which this run launched: stop it in Task Manager`)
   live.clear()
   if (demoStarted) {
     try {
@@ -469,7 +538,10 @@ for (const sig of ['SIGINT', 'SIGTERM']) {
     if (stopping) return
     stopping = true
     log('stopping, cleaning up')
-    stopped = cleanup()
+    for (const wake of [...sleepers]) wake()
+    // The scenario's own end first (with --real it revokes its device),
+    // for 30 s at most, then the cleanup
+    stopped = Promise.race([flowDone, sleep(30_000)]).then(cleanup)
     await stopped
     process.exit(130)
   })
@@ -480,6 +552,7 @@ function checkStop() {
 }
 
 let cliScript
+let realPort
 const commit = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: root }).toString().trim()
 const dirty = execFileSync('git', ['status', '--porcelain', '--untracked-files=no'], { cwd: root }).toString().trim() !== ''
 // This machine, as an id that names nothing (no host or user): a random
@@ -594,7 +667,7 @@ async function scenario(name) {
   const linksBefore = new Set(linkPids())
   let launched
   if (chrome) {
-    const origin = `http://127.0.0.1:${opt.real ? serverPort : fs.readFileSync(path.join(demoDir, 'port'), 'utf8').trim()}`
+    const origin = `http://127.0.0.1:${opt.real ? realPort : fs.readFileSync(path.join(demoDir, 'port'), 'utf8').trim()}`
     launched = ps('launch-chrome', { Exe: opt.chrome, DataDir: dataDir, Port: port, Url: `${origin}${opt.real ? '/pair' : '/login'}` })
   } else {
     launched = ps('launch-app', { Exe: `${winDir}\\${appExe}`, DataDir: dataDir, Termote: `${winDir}\\termote.cmd`, Port: port })
@@ -617,11 +690,12 @@ async function scenario(name) {
         `(() => { const f = ${JSON.stringify(fields)}; for (const [k, v] of Object.entries(f)) document.querySelector('input[name=' + k + ']').value = v; document.querySelector('form').submit() })()`,
       )
     }
-    // S1 only needs the Terminal: your own server (--real) may run no agent
+    // S1 only needs the server's panes (your own server, --real, may run no
+    // agent); the others need agents
     const agents =
       name === 'S1'
-        ? (await waitFor('the Terminal', () => evaluate(page, `!!document.querySelector('[role=tab][title=Terminal]')`), 120_000), await countAgents(page))
-        : await waitFor('the agents', () => countAgents(page), 120_000)
+        ? (await waitFor('the panes', () => evaluate(page, panesShown)), await countAgents(page))
+        : await waitFor('the agents', () => countAgents(page))
     await sleep(5000)
     checkStop()
     const server = await serverInfo(page)
@@ -662,7 +736,7 @@ async function scenario(name) {
     let paging = true
     const pageLoop = (async () => {
       while (paging) {
-        await evaluate(page, fetchCounter).catch(() => {})
+        await evaluate(page, fetchCounter()).catch(() => {})
         for (let i = 0; i < 30 && paging; i++) await sleep(1000)
       }
     })()
@@ -702,7 +776,7 @@ async function scenario(name) {
     paging = false
     await pageLoop
     // What the page fetched while idle, read at the window's end
-    const fetchedEnd = await evaluate(page, fetchCounter)
+    const fetchedEnd = await evaluate(page, fetchCounter(idleEnd))
     const shownEnd = await evaluate(page, visibilityProbe)
     // A window meant to be shown that the browser did not draw measures
     // nothing of what a user sees: no record
@@ -724,7 +798,7 @@ async function scenario(name) {
       deep = await memoryDump(browser)
       if (opt['snapshot-dir']) {
         fs.mkdirSync(opt['snapshot-dir'], { recursive: true })
-        await heapSnapshot(page, path.join(opt['snapshot-dir'], `${run.date}-${name}.heapsnapshot`))
+        await heapSnapshot(page, opt['snapshot-dir'], `${run.date}-${name}`)
       }
     }
     return {
@@ -752,13 +826,8 @@ async function scenario(name) {
     if (paired) await revokeSelf(page)
     page.close()
     browser.close()
-    try {
-      ps('stop', owned)
-      live.delete(launched.pid)
-    } catch {
-      // Still listed in live: cleanup tries again at the end
-      log(`${name}: a process it launched did not stop (pid ${launched.pid}); trying again at the end`)
-    }
+    // A survivor stays in live: cleanup tries again at the end
+    if (stopOwned(launched.pid, launched.start)) log(`${name}: a process it launched did not stop; trying again at the end`)
     await sleep(3000)
   }
 }
@@ -770,16 +839,26 @@ try {
   for (const name of scenarios) {
     checkStop()
     if (name === 'S4' && opt.real) {
+      // The pairing code comes from the server `termote` itself reaches:
+      // Chrome opens that one, never another on --port
+      let st
       try {
-        await fetch(`http://127.0.0.1:${serverPort}/api/mux/health`, { signal: AbortSignal.timeout(3000) })
-      } catch {
-        log(`S4 skipped: nothing answers on 127.0.0.1:${serverPort} (--port)`)
+        st = JSON.parse(execFileSync(cliScript, ['status', '--json', '--no-probe']).toString())
+      } catch {}
+      if (!st?.running || !st.web) {
+        log('S4 skipped: your server does not run, or has no web port (termote status)')
         continue
       }
+      if (serverPort !== undefined && serverPort !== st.port) {
+        log(`S4 skipped: --port ${serverPort} is not your server's port ${st.port}, where termote pair makes the code`)
+        continue
+      }
+      realPort = st.port
     }
     run.scenarios[name] = await scenario(name)
   }
 } catch (e) {
+  flowSettled()
   // After a signal, its cleanup is already running: let it finish
   if (stopping) {
     await stopped
@@ -789,9 +868,20 @@ try {
   await cleanup()
   process.exit(1)
 }
+flowSettled()
+if (stopping) {
+  await stopped
+  process.exit(130)
+}
 await cleanup()
 
 // --- Results ---
+
+// A run that measured nothing (every scenario skipped) writes nothing
+if (!Object.keys(run.scenarios).length) {
+  log('no scenario was measured: nothing recorded')
+  process.exit(1)
+}
 
 const first = Object.values(run.scenarios)[0]
 run.termote = first?.serverVersion || 'unknown'
@@ -814,7 +904,7 @@ const earlier = fs.existsSync(jsonl)
   : []
 const previousOf = (n) => earlier.findLast((r) => r.scenarios?.[n] && !r.scenarios[n].invalid)
 
-const fmt = (v) => (v === undefined || v === null ? '–' : String(v))
+const fmt = (v) => (v === undefined || v === null || v === '' ? '–' : String(v))
 // A Markdown table as dprint lays it out (make fmt-check): the first column
 // to the left, the numbers to the right, every column padded to its widest
 function mdTable(rows) {

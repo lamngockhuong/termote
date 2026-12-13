@@ -66,8 +66,10 @@ is measured.
 
 `--real` measures your own Termote, never the default. The app's copy reaches the distro's Termote as its WSL
 target does (a login shell running `termote`), and pairs itself as any first run of the app does; Chrome opens
-your server on `--port` (default 7680) and signs in with a pairing code from `termote pair` (it is never
-printed). Each copy revokes its own device at the end; if a run stops before that, revoke the device named
+the server `termote status` names (the one `termote pair` makes the code on) and signs in with that code (it is
+never printed); `--port` only checks that port is the one, and S4 is skipped when it is not, or when the server
+has no web port. Its Claude Code agents are the panes the server says run `claude`, whatever they are named;
+S1 needs none. Each copy revokes its own device at the end; if a run stops before that, revoke the device named
 `Desktop (...)` or `Termote perf (Chrome)` in Settings > Devices.
 
 The record of a real run holds the same numbers as a demo run, and its agent count: no workspace, pane, job,
@@ -126,6 +128,10 @@ it stops with an error instead of writing a record of zeros.
 
 - **Restart the app before each measurement.** `measure.mjs` does; when measuring by hand, a long-open window
   carries what earlier views left.
+- **A copy with no saved target waits on "Choose a Termote".** With the WSL distros listed next to this
+  computer and no target saved, the app opens its target picker and connects to nothing until someone picks.
+  `sample.ps1` writes the copy's `settings.json` with this computer (`TERMOTE_DESKTOP_TERMOTE`) as its target
+  before it starts.
 - **Chrome stops drawing a window other windows cover.** On Windows it counts a covered window as hidden:
   `document.visibilityState` turns `hidden`, `requestAnimationFrame` stops, and the PWA's CPU reads near zero
   although a user who looks at it pays for every animation frame. `sample.ps1` starts Chrome with
@@ -153,4 +159,7 @@ it stops with an error instead of writing a record of zeros.
   any local program of any Windows user can run code in the window, and through it reach the server it is
   connected to ([desktop security invariants](security-invariants/desktop.md)). Measure on a machine nobody
   else signs in to, `--real` above all, which connects the window to your own server.
+- **A signal ends the run early, not at once.** Ctrl+C wakes the scenario's waits; it then ends as it would
+  after a failure (with `--real`, revoking its device), for 30 seconds at most, before the cleanup stops what
+  the run started.
 - **Resource timing keeps 250 entries.** `measure.mjs` raises the buffer and clears it after summing each 30 s.
