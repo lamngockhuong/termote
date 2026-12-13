@@ -56,6 +56,14 @@ describe('tableCsv', () => {
     expect(tableCsv(table)).toBe('""\na')
   })
 
+  it('gives a row without cells an empty line', () => {
+    const table = el('table', [
+      { type: 'element', tagName: 'tr' },
+      row('td', ['a']),
+    ])
+    expect(tableCsv(table)).toBe('\na')
+  })
+
   it('is empty without a table', () => {
     expect(tableCsv(undefined)).toBe('')
   })
@@ -79,6 +87,11 @@ describe('tableMarkdown', () => {
       el('tbody', [row('td', [[el('strong', [text('x | y')]), text('\n z')]])]),
     ])
     expect(tableMarkdown(table)).toBe('| a |\n| --- |\n| x \\| y z |')
+  })
+
+  it('gives a cell without properties the plain divider', () => {
+    const table = el('table', [el('tr', [el('th', [text('a')])])])
+    expect(tableMarkdown(table)).toBe('| a |\n| --- |')
   })
 
   it('is empty without a table', () => {
