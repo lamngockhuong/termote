@@ -4269,6 +4269,12 @@ export interface JobList {
   // their prompt and note; '' from an older server, a view-only
   // read or a ledger a newer Termote wrote
   keptThrough: string
+  // Sent back with the next read, the server answers only unchanged while
+  // the list it would send is this one; '' from an older server
+  listHash: string
+  // The list is the one listHash named: jobs and the other fields are
+  // empty, only serverNow and listHash are read
+  unchanged: boolean
 }
 
 // A count the server sent, when it is one: finite and above zero
@@ -4348,11 +4354,15 @@ async function jobRequest(
 }
 
 // Every job, finished ones too. Throws RequestError (jobs_unavailable).
-export async function fetchJobs(keptThrough = ''): Promise<JobList> {
+export async function fetchJobs(
+  keptThrough = '',
+  listHash = '',
+): Promise<JobList> {
   const kept = keptThrough
     ? `&keptThrough=${encodeURIComponent(keptThrough)}`
     : ''
-  const res = await fetch(`${apiBase()}/jobs?all=1${kept}`, {
+  const hash = listHash ? `&listHash=${encodeURIComponent(listHash)}` : ''
+  const res = await fetch(`${apiBase()}/jobs?all=1${kept}${hash}`, {
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   })
   if (!res.ok) throw await requestError(res, true)
@@ -4382,6 +4392,11 @@ export async function fetchJobs(keptThrough = ''): Promise<JobList> {
           .filter((r: RemoteOwned | null): r is RemoteOwned => r !== null)
       : [],
     keptThrough: typeof body.keptThrough === 'string' ? body.keptThrough : '',
+    listHash: typeof body.listHash === 'string' ? body.listHash : '',
+    // Only an answer to the hash sent: an unchanged naming another list
+    // is read as an empty one
+    unchanged:
+      body.unchanged === true && listHash !== '' && body.listHash === listHash,
   }
 }
 

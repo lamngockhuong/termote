@@ -115,10 +115,16 @@ function set(next: Partial<JobsState>) {
   for (const fn of askListeners) fn()
 }
 
-// The jobs of the last read, by id, the keptThrough it gave and the server
-// (or machine) it came from
-let keptJobs: { base: string; through: string; jobs: Map<string, Job> } | null =
-  null
+// The jobs of the last read, as a list and by id, the keptThrough and
+// listHash it gave and the server (or machine) it came from; hash is ''
+// once a write changed the jobs held since
+let keptJobs: {
+  base: string
+  through: string
+  hash: string
+  list: Job[]
+  jobs: Map<string, Job>
+} | null = null
 
 // list with each job it left out filled in from the one read before at the
 // same updated; null when one was not read so
@@ -147,8 +153,9 @@ export async function reloadJobs(): Promise<void> {
   await Promise.all([readJobs(), reloadAsks()])
 }
 
-// The whole ledger is read every few seconds: the jobs not changed since
-// the last read come without their prompt and note, filled in from it
+// The whole ledger is read every few seconds: an unchanged one comes as
+// only that, and the jobs not changed since the last read come without
+// their prompt and note, filled in from it
 async function readJobs(): Promise<void> {
   const id = ++readSeq
   jobsReadAt = Date.now()
@@ -156,22 +163,42 @@ async function readJobs(): Promise<void> {
     const base = apiBase()
     // Read before the request: another read may replace it meanwhile
     const before = keptJobs?.base === base ? keptJobs : null
-    let list = await fetchJobs(before?.through ?? '')
-    let jobs = before ? fillKept(list.jobs, before.jobs) : list.jobs
+    let list = await fetchJobs(before?.through ?? '', before?.hash ?? '')
+    // Unchanged answers only the hash sent, which named before's list (a
+    // write clears it)
+    let jobs = list.unchanged
+      ? before?.list
+      : before
+        ? fillKept(list.jobs, before.jobs)
+        : list.jobs
     // A job left out that was not read whole before: read everything
     if (!jobs) {
       list = await fetchJobs()
       jobs = list.jobs
     }
     if (id !== readSeq) return
-    keptJobs = list.keptThrough
-      ? {
-          base,
-          through: list.keptThrough,
-          jobs: new Map(jobs.map((j) => [j.id, j])),
-        }
-      : null
     const server = Date.parse(list.serverNow)
+    const clockOffset = Number.isNaN(server) ? 0 : server - Date.now()
+    const ok = {
+      loaded: true,
+      error: false,
+      unavailable: false,
+      outdated: false,
+    }
+    if (list.unchanged) {
+      set({ jobs, clockOffset, ...ok })
+      return
+    }
+    keptJobs =
+      list.keptThrough || list.listHash
+        ? {
+            base,
+            through: list.keptThrough,
+            hash: list.listHash,
+            list: jobs,
+            jobs: new Map(jobs.map((j) => [j.id, j])),
+          }
+        : null
     set({
       jobs,
       readOnly: list.readOnly,
@@ -182,11 +209,8 @@ async function readJobs(): Promise<void> {
       finishedKeepMs: list.finishedKeepMs ?? null,
       jobsMax: list.jobsMax ?? null,
       remoteOwned: list.remoteOwned ?? [],
-      clockOffset: Number.isNaN(server) ? 0 : server - Date.now(),
-      loaded: true,
-      error: false,
-      unavailable: false,
-      outdated: false,
+      clockOffset,
+      ...ok,
     })
   } catch (err) {
     if (id !== readSeq) return
@@ -410,10 +434,17 @@ export function useJobs(): JobsState {
   return useSyncExternalStore(subscribe, get)
 }
 
+// The jobs held are no longer the list the last read's hash named: the
+// next read sends none and gets the whole list
+function forgetHash() {
+  if (keptJobs) keptJobs = { ...keptJobs, hash: '' }
+}
+
 // Puts the job a write answered with in place of the one held, so the
 // screen shows it before the next read.
 function put(job: Job) {
   readSeq++
+  forgetHash()
   const at = state.jobs.findIndex((j) => j.id === job.id)
   set({
     jobs:
@@ -481,6 +512,7 @@ export function removeJob(job: Job): Promise<void> {
   return write(async () => {
     await deleteJob(job.id, job.updated)
     readSeq++
+    forgetHash()
     set({ jobs: state.jobs.filter((j) => j.id !== job.id) })
   })
 }

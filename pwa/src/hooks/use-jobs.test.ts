@@ -21,7 +21,11 @@ const api = vi.hoisted(() => ({
 }))
 vi.mock('./use-mux-api', async (orig) => ({
   ...(await orig<typeof import('./use-mux-api')>()),
-  fetchJobs: (kept?: string) => (kept ? api.fetchJobs(kept) : api.fetchJobs()),
+  // Called with only the arguments up to the last one given
+  fetchJobs: (...args: string[]) => {
+    while (args.length > 0 && !args[args.length - 1]) args.pop()
+    return api.fetchJobs(...args)
+  },
   fetchAsks: () => api.fetchAsks(),
   answerAsk: (id: string, a: unknown) => api.answerAsk(id, a),
   dismissAsk: (id: string, u: string) => api.dismissAsk(id, u),
@@ -1019,6 +1023,76 @@ describe('jobs left out of a read', () => {
     api.fetchJobs.mockResolvedValueOnce(list([full('x', 'x1')]))
     await act(() => reloadJobs())
     expect(api.fetchJobs.mock.calls).toEqual([[], [], []])
+  })
+
+  const unchanged = (hash: string, over = {}) => ({
+    ...list([]),
+    listHash: hash,
+    unchanged: true,
+    ...over,
+  })
+
+  it('sends back the hash and keeps the jobs held while the list is unchanged', async () => {
+    api.fetchJobs.mockResolvedValueOnce(
+      list([full('a', 'a1')], { keptThrough: 'm1', listHash: 'h1' }),
+    )
+    const { result } = renderHook(() => useJobs())
+    await act(() => reloadJobs())
+    const held = result.current.jobs
+    api.fetchJobs.mockRejectedValueOnce(new Error('offline'))
+    await act(() => reloadJobs())
+    expect(result.current.error).toBe(true)
+    api.fetchJobs.mockResolvedValueOnce(unchanged('h1', { serverNow: '' }))
+    await act(() => reloadJobs())
+    expect(api.fetchJobs.mock.calls).toEqual([[], ['m1', 'h1'], ['m1', 'h1']])
+    expect(result.current.jobs).toBe(held)
+    expect(result.current.error).toBe(false)
+    expect(result.current.clockOffset).toBe(0)
+    expect(result.current.canGrant).toBe(true)
+    // The clock still comes from an unchanged list
+    api.fetchJobs.mockResolvedValueOnce(unchanged('h1'))
+    await act(() => reloadJobs())
+    expect(result.current.clockOffset).toBeGreaterThan(4000)
+    expect(result.current.jobs).toBe(held)
+  })
+
+  it('sends a hash without a mark (a view-only read)', async () => {
+    api.fetchJobs.mockResolvedValueOnce(list([job('a')], { listHash: 'h1' }))
+    await act(() => reloadJobs())
+    api.fetchJobs.mockResolvedValueOnce(unchanged('h1'))
+    await act(() => reloadJobs())
+    expect(api.fetchJobs.mock.calls).toEqual([[], ['', 'h1']])
+    expect(
+      renderHook(() => useJobs()).result.current.jobs.map((j) => j.id),
+    ).toEqual(['a'])
+  })
+
+  it('sends no hash after a write changed the jobs held', async () => {
+    api.fetchJobs.mockResolvedValue(
+      list([full('a', 'a1'), full('b', 'b1')], {
+        keptThrough: 'm1',
+        listHash: 'h1',
+      }),
+    )
+    await act(() => reloadJobs())
+    api.updateJob.mockResolvedValue(full('a', 'a2'))
+    await act(() => changeJob(full('a', 'a1'), { title: 'x' }).then(() => {}))
+    await act(() => reloadJobs())
+    api.deleteJob.mockResolvedValue(undefined)
+    await act(() => removeJob(full('b', 'b1')))
+    await act(() => reloadJobs())
+    expect(api.fetchJobs.mock.calls).toEqual([[], ['m1'], ['m1']])
+  })
+
+  it('reads the whole list when an unchanged answer has no list behind it', async () => {
+    api.fetchJobs
+      .mockResolvedValueOnce(unchanged('h0'))
+      .mockResolvedValueOnce(list([job('a')], { listHash: 'h1' }))
+    await act(() => reloadJobs())
+    expect(api.fetchJobs.mock.calls).toEqual([[], []])
+    expect(
+      renderHook(() => useJobs()).result.current.jobs.map((j) => j.id),
+    ).toEqual(['a'])
   })
 
   it('fills only the jobs marked as left out', () => {
