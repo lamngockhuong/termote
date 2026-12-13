@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
   DesktopAppSettings,
@@ -89,6 +89,43 @@ describe('DesktopAppSection', () => {
     expect(screen.getByRole('alert').textContent).toBe(
       'The desktop app did not answer. Try again.',
     )
+  })
+
+  it('shows nothing for a reply that comes after the section closed', async () => {
+    let answer: (s: DesktopAppSettings | null) => void = () => {}
+    mock.read.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve
+      }),
+    )
+    const { unmount } = render(<DesktopAppSection />)
+    unmount()
+    await act(async () => {
+      answer(settings())
+    })
+    expect(mock.read).toHaveBeenCalledTimes(1)
+  })
+
+  it('leaves a change answered after the section closed alone', async () => {
+    mock.read.mockResolvedValue(settings())
+    let answer: (s: DesktopAppSettings | null) => void = () => {}
+    mock.change.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve
+      }),
+    )
+    render(<DesktopAppSection />)
+    await act(async () => {})
+    const sw = screen.getByRole('switch')
+    await act(async () => {
+      fireEvent.click(sw)
+    })
+    expect((sw as HTMLButtonElement).disabled).toBe(true)
+    cleanup()
+    await act(async () => {
+      answer(null)
+    })
+    expect(mock.change).toHaveBeenCalledWith({ closeToBackground: false })
   })
 
   it('tells when the app does not answer at all', async () => {
