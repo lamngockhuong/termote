@@ -133,14 +133,7 @@ func findTermote(lookPath func(string) (string, error), getenv func(string) stri
 // ParseWSLList reads `wsl.exe -l -q`: UTF-16LE unless WSL_UTF8=1 made it
 // UTF-8, one distro per line. Docker Desktop's own distros are left out.
 func ParseWSLList(out []byte) []string {
-	text := string(out)
-	if len(out) >= 2 && (out[1] == 0 || out[0] == 0xff && out[1] == 0xfe) {
-		u := make([]uint16, 0, len(out)/2)
-		for i := 0; i+1 < len(out); i += 2 {
-			u = append(u, uint16(out[i])|uint16(out[i+1])<<8)
-		}
-		text = string(utf16.Decode(u))
-	}
+	text := wslText(out)
 	var distros []string
 	for line := range strings.SplitSeq(text, "\n") {
 		name := strings.Trim(line, " \r\t\x00\ufeff")
@@ -150,6 +143,19 @@ func ParseWSLList(out []byte) []string {
 		distros = append(distros, name)
 	}
 	return distros
+}
+
+// wslText is what wsl.exe wrote of its own: UTF-16LE, unless WSL_UTF8=1
+// made it UTF-8.
+func wslText(out []byte) string {
+	if len(out) < 2 || out[1] != 0 && (out[0] != 0xff || out[1] != 0xfe) {
+		return string(out)
+	}
+	u := make([]uint16, 0, len(out)/2)
+	for i := 0; i+1 < len(out); i += 2 {
+		u = append(u, uint16(out[i])|uint16(out[i+1])<<8)
+	}
+	return string(utf16.Decode(u))
 }
 
 // validDistro is a distro name wsl.exe -d may be given.
