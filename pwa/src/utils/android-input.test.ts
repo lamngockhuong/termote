@@ -83,7 +83,7 @@ describe('attachAndroidInput', () => {
     expect(t.sent.join('')).toBe('hi')
     composition(t.textarea, 'compositionend')
     expect(t.sent.join('')).toBe('hi')
-    expect(t.textarea.value).toBe(SENTINEL)
+    expect(t.textarea.value).toBe(' hi')
     expect(t.xterm).not.toHaveBeenCalled()
   })
 
@@ -135,7 +135,35 @@ describe('attachAndroidInput', () => {
     edit(t.textarea, ' t')
     edit(t.textarea, ' thể ')
     expect(t.sent.join('')).toBe(`teh${DEL.repeat(2)}hể `)
-    expect(t.textarea.value).toBe(SENTINEL)
+    expect(t.textarea.value).toBe(' thể ')
+  })
+
+  // What SwiftKey sent on a phone for Telex "vieetj": insertText per letter,
+  // and each tone mark as a short composition of the word so far.
+  it('goes on with the word after a composition ends inside it', () => {
+    edit(t.textarea, ' v')
+    edit(t.textarea, ' vi')
+    edit(t.textarea, ' vie')
+    composition(t.textarea, 'compositionstart')
+    edit(t.textarea, ' viê')
+    composition(t.textarea, 'compositionend')
+    expect(t.textarea.value).toBe(' viê')
+    edit(t.textarea, ' viêt')
+    composition(t.textarea, 'compositionstart')
+    edit(t.textarea, ' việt')
+    composition(t.textarea, 'compositionend')
+    edit(t.textarea, ' việt ')
+    expect(t.sent.join('')).toBe(`vie${DEL}êt${DEL.repeat(2)}ệt `)
+  })
+
+  it('keeps the word before, not the whole line, once a word ends', () => {
+    edit(t.textarea, ' xin')
+    edit(t.textarea, ' xin ')
+    expect(t.textarea.value).toBe(' xin ')
+    edit(t.textarea, ' xin c')
+    edit(t.textarea, ' xin chào  ')
+    expect(t.textarea.value).toBe(' chào  ')
+    expect(t.sent.join('')).toBe('xin chào  ')
   })
 
   it('starts over when a deleted word is gone', () => {
@@ -185,6 +213,13 @@ describe('attachAndroidInput', () => {
     t.textarea.value = ''
     t.textarea.dispatchEvent(new FocusEvent('focus'))
     expect(t.textarea.value).toBe(SENTINEL)
+  })
+
+  it('leaves an emptied textarea alone while a word is composed', () => {
+    composition(t.textarea, 'compositionstart')
+    t.textarea.value = ''
+    t.textarea.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true }))
+    expect(t.textarea.value).toBe('')
   })
 
   it('leaves real keys to xterm', () => {
