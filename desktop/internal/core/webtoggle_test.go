@@ -297,3 +297,33 @@ func TestWebOffExposedTunnel(t *testing.T) {
 		}
 	}
 }
+
+// A failure of wsl.exe itself (exit 0xffffffff, no stderr) is shown as what
+// it wrote on stdout, not as the bare exit status.
+func TestWSLFailure(t *testing.T) {
+	said := "There is no distribution with the supplied name.\r\nError code: Wsl/Service/WSL_E_DISTRO_NOT_FOUND\r\n"
+	want := "There is no distribution with the supplied name.\nError code: Wsl/Service/WSL_E_DISTRO_NOT_FOUND"
+	argv := WSLTarget("Ubuntu").Command("restart", "--web")
+	for _, tc := range []struct {
+		name   string
+		argv   []string
+		code   int
+		stdout []byte
+		want   string
+	}{
+		{"utf-16", argv, 0xffffffff, utf16le(said, false), want},
+		{"utf-16 with BOM", argv, 0xffffffff, utf16le(said, true), want},
+		{"utf-8", argv, 0xffffffff, []byte(said), want},
+		{"said nothing", argv, 0xffffffff, nil, ""},
+		{"the command failed", argv, 1, []byte("out"), ""},
+		{"the command exited 255", argv, 255, utf16le(said, false), ""},
+		{"not wsl.exe", []string{"termote", "restart"}, 0xffffffff, []byte(said), ""},
+		{"no argv", nil, 0xffffffff, []byte(said), ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := wslFailure(tc.argv, tc.code, tc.stdout); got != tc.want {
+				t.Errorf("wslFailure = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}

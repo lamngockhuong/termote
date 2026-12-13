@@ -78,9 +78,37 @@ func runCommand(ctx context.Context, argv, env []string, waitDelay time.Duration
 	stdout, stderr := &cappedBuffer{max: commandOutMax}, &cappedBuffer{max: commandOutMax}
 	cmd.Stdout, cmd.Stderr = stdout, stderr
 	if err := cmd.Run(); err != nil {
-		return stdout.buf.Bytes(), &CommandError{Message: commandMessage(stderr.buf.String(), err), Stderr: stderr.buf.String(), Err: err}
+		msg := commandMessage(stderr.buf.String(), err)
+		var ee *exec.ExitError
+		if errors.As(err, &ee) {
+			if m := wslFailure(argv, ee.ExitCode(), stdout.buf.Bytes()); m != "" {
+				msg = m
+			}
+		}
+		return stdout.buf.Bytes(), &CommandError{Message: msg, Stderr: stderr.buf.String(), Err: err}
 	}
 	return stdout.buf.Bytes(), nil
+}
+
+// wslExitFailed is the exit code of wsl.exe when it failed itself (the
+// distro is missing, the WSL service did not answer) and ran nothing:
+// 0xffffffff, which no Linux command can exit with.
+const wslExitFailed = 0xffffffff
+
+// wslFailure is why wsl.exe failed itself, as it said: on stdout, not
+// stderr, in UTF-16LE (UTF-8 with WSL_UTF8=1); "" when argv is not
+// wsl.exe, it did not fail itself, or it said nothing.
+func wslFailure(argv []string, code int, stdout []byte) string {
+	if len(argv) == 0 || !strings.EqualFold(argv[0], "wsl.exe") || uint32(code) != wslExitFailed {
+		return ""
+	}
+	var lines []string
+	for line := range strings.SplitSeq(wslText(stdout), "\n") {
+		if line = strings.Trim(line, " \r\t\x00\ufeff"); line != "" {
+			lines = append(lines, line)
+		}
+	}
+	return strings.Join(lines, "\n")
 }
 
 // commandMessage is what the CLI said on stderr, without colour codes and
