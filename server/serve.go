@@ -646,6 +646,7 @@ func buildServerWith(cfg serveConfig, m Mux) (http.Handler, *streamHub, *pushSto
 		agent.claudeHookInst = newClaudeHookInstaller(cfg.ClaudeHookDir, cfg.StatuslineExe, cfg.StatuslineInstall)
 	}
 	agent.registerClaudeHookRoutes(mux)
+	registerDebugProfileRoute(mux)
 	registerHcRestoreScreenRoute(mux, m)
 	registerHcLayoutSourceRoute(mux, m)
 	agent.settings = newSettingsProposals()

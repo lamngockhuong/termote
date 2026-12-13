@@ -293,6 +293,8 @@ func (c *cli) dispatch(cmd string, args []string) error {
 		return c.cmdAgents(args)
 	case "skills":
 		return c.cmdSkills(args)
+	case "debug":
+		return c.cmdDebug(args)
 	case "menu":
 		return c.cmdMenu()
 	case "version", "-v", "--version":
@@ -556,6 +558,8 @@ Commands:
                        --machine <label|id>: the same on one of your machines
   skills <cmd>         The orchestrator skill for Claude Code and Codex, embedded here:
                        install, uninstall [--agent claude|codex|all], status [--json]
+  debug profile <kind> The running server's Go profile (cpu, heap, goroutine, allocs) into a file
+                       for go tool pprof (native only): [--seconds <n>] (cpu, default 30) [--out <file>]
   version              Show version
   help agent           A guide for coding agents that install and run Termote
   serve                Run the server in the foreground (what the service runs)
