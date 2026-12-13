@@ -1160,6 +1160,52 @@ describe('ChatComposer', () => {
     expect(transcript.refresh).toHaveBeenCalled()
   })
 
+  it('keeps the chip of what still runs above a dialog or the waiting card', () => {
+    subagentTree.nodes = [
+      { id: 'a1', type: 'explore', status: 'running', depth: 1, children: [] },
+    ]
+    try {
+      transcript.status = 'blocked'
+      const { unmount } = render(<ChatComposer {...props()} />)
+      expect(
+        screen.getByText('Claude Code is waiting for you in the terminal.', {
+          selector: ':not(.sr-only)',
+        }),
+      ).toBeInTheDocument()
+      expect(screen.getByTestId('chat-running-chip')).toHaveTextContent(
+        '1 subagent',
+      )
+      unmount()
+      promptStore.prompt = {
+        promptId: 'id1',
+        kind: 'permission',
+        title: 'Bash command',
+        options: [{ index: 1, label: 'Yes' }],
+      }
+      render(<ChatComposer {...props()} />)
+      expect(
+        screen.getByRole('alertdialog', { name: 'Bash command' }),
+      ).toBeInTheDocument()
+      expect(screen.getByTestId('chat-running-chip')).toHaveTextContent(
+        '1 subagent',
+      )
+    } finally {
+      subagentTree.nodes = []
+    }
+  })
+
+  it('above a dialog, nothing running leaves no row', () => {
+    promptStore.prompt = {
+      promptId: 'id1',
+      kind: 'permission',
+      title: 'Bash command',
+      options: [{ index: 1, label: 'Yes' }],
+    }
+    const { container } = render(<ChatComposer {...props()} />)
+    expect(screen.queryByTestId('chat-running-chip')).toBeNull()
+    expect(container.querySelector('.empty\\:hidden')).toBeEmptyDOMElement()
+  })
+
   it('waiting with no dialog read points to the terminal', () => {
     transcript.status = 'blocked'
     render(<ChatComposer {...props()} />)

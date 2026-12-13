@@ -1006,11 +1006,23 @@ export function ChatComposer({
       {announcement}
     </p>
   )
+  // While a card takes the composer's place, the chip of what still runs
+  // stays above it (empty, and so hidden, while nothing runs)
+  const runningAbove = chatRunningChip && (
+    <div className={`${column} flex px-3 pb-1 empty:hidden`}>
+      <ChatRunningChip
+        paneId={session.paneId}
+        agentName={session.agentName}
+        status={status}
+      />
+    </div>
+  )
   // An open dialog takes the composer's place; the draft is kept for after.
   if (p.prompt) {
     return (
       <>
         {live}
+        {runningAbove}
         <PromptCard
           // A new dialog (or another tab of one) starts without the last
           // one's notice
@@ -1040,6 +1052,7 @@ export function ChatComposer({
     return (
       <>
         {live}
+        {runningAbove}
         <WaitingCard agentName={session.agentName} showView={showView} />
       </>
     )
