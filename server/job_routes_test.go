@@ -1146,3 +1146,70 @@ func TestJobListLeavesOutKeptFields(t *testing.T) {
 		t.Errorf("newer ledger = %v", out)
 	}
 }
+
+// A client that sends back the last list's listHash gets only that nothing
+// changed while the list it would get is the same, keptThrough or not; an
+// event the pull request poller adds, a change, a stale or empty hash and
+// another role's list all come whole.
+func TestJobListUnchanged(t *testing.T) {
+	jt := newJobsTest(t)
+	a := jt.create(map[string]any{"title": "Parser", "prompt": "Tidy the parser", "note": "a note", "pane": "w1:pa"})
+	jt.create(map[string]any{"title": "Lexer", "prompt": "Tidy the lexer"})
+	code, out := jt.do("full", http.MethodGet, "/api/mux/jobs?all=1", nil)
+	hash, _ := out["listHash"].(string)
+	if code != http.StatusOK || len(hash) != 32 || out["serverNow"] == nil {
+		t.Fatalf("first list = %d %v", code, out)
+	}
+	mark := out["keptThrough"].(string)
+	same := func(as, query, want string) {
+		t.Helper()
+		code, out := jt.do(as, http.MethodGet, "/api/mux/jobs?all=1"+query, nil)
+		if code != http.StatusOK || out["unchanged"] != true || out["listHash"] != want || out["serverNow"] == nil || out["jobs"] != nil || len(out) != 3 {
+			t.Errorf("%s list%s = %d %v, want unchanged", as, query, code, out)
+		}
+	}
+	whole := func(as, query string) map[string]any {
+		t.Helper()
+		code, out := jt.do(as, http.MethodGet, "/api/mux/jobs?all=1"+query, nil)
+		if code != http.StatusOK || out["unchanged"] != nil || len(out["jobs"].([]any)) != 2 || out["listHash"] == nil {
+			t.Errorf("%s list%s = %d %v, want the whole list", as, query, code, out)
+		}
+		return out
+	}
+	same("full", "&listHash="+hash, hash)
+	// keptThrough leaves out prompt and note, the hash still names the list
+	// the client holds once it filled them in
+	same("full", "&keptThrough="+url.QueryEscape(mark)+"&listHash="+hash, hash)
+	kept := whole("full", "&keptThrough="+url.QueryEscape(mark)+"&listHash=stale")
+	if kept["listHash"] != hash || kept["jobs"].([]any)[0].(map[string]any)["kept"] != true {
+		t.Errorf("kept list = %v, want hash %s and kept jobs", kept, hash)
+	}
+	whole("full", "&listHash=")
+	// A poller event leaves updated where it was and still changes the list
+	if _, ok, err := jt.agent.jobs.setJobCI(a["id"].(string), func(j *job) bool {
+		jt.agent.jobs.addEvent(j, "ci", "checks failed")
+		return true
+	}); !ok || err != nil {
+		t.Fatalf("setJobCI = %v %v", ok, err)
+	}
+	afterCI := whole("full", "&listHash="+hash)["listHash"].(string)
+	if afterCI == hash {
+		t.Errorf("hash after a poller event = %s, unchanged", afterCI)
+	}
+	same("full", "&listHash="+afterCI, afterCI)
+	code, patched := jt.do("full", http.MethodPatch, "/api/mux/jobs/"+a["id"].(string), map[string]any{"note": "newer", "updated": a["updated"]})
+	if code != http.StatusOK {
+		t.Fatalf("patch = %d %v", code, patched)
+	}
+	afterPatch := whole("full", "&listHash="+afterCI)["listHash"].(string)
+	if afterPatch == afterCI {
+		t.Errorf("hash after a change = %s, unchanged", afterPatch)
+	}
+	// A view-only client's list is another list, with a hash of its own
+	view := whole("view", "&listHash="+afterPatch)["listHash"].(string)
+	if view == afterPatch {
+		t.Errorf("view-only hash = full one %s", view)
+	}
+	same("view", "&listHash="+view, view)
+	whole("full", "&listHash="+view)
+}

@@ -1034,6 +1034,12 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   `updated`), and fills them in from its own last read only when `updated`
   matches, else it reads the whole list again (`fillKept`); the mark only ever takes fields away, it is
   ignored over a newer Termote's ledger and never given to a view-only client (`TestJobListLeavesOutKeptFields`);
+  every list also carries `listHash` (`jobListHash`: SHA-256 of the list this client would get, its role's
+  fields only, prompt and note before `keptThrough` leaves them out, events and pull requests included,
+  `serverNow` not), and a client that sends it back while that list is the same gets only
+  `{unchanged, listHash, serverNow}` (`TestJobListUnchanged`): a view-only client's hash names its brief
+  list, never a full one; the PWA takes `unchanged` only as the answer to the hash it sent and sends none
+  after a write changed the jobs it holds (`readJobs`, `forgetHash`);
   `worktree.setup` and `teardown` (`setupRunRef`: run id, state, exit code, warnings, times) are
   written by the server only, from the worktree setup's runs (`setupRunChanged`, matched by the
   worktree's folder), never output (Worktree setup in mux.md); a finish ignores `worktree.setup`

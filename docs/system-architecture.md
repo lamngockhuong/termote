@@ -388,6 +388,7 @@ GET    /api/mux/panes/{id}/agent/prompt                          → {prompt: nu
 POST   /api/mux/panes/{id}/agent/interrupt body: {cursor} → 204 | 409 agent_not_working | agent_blocked | agent_no_turn | interrupt_pending | session_changed
 GET    /api/mux/jobs?all=1&workspace=                            → {jobs, readOnly, serverNow, canGrant}   (view-only: id, title, state, branch, live, updated)
        ?keptThrough=<the last list's keptThrough>: jobs not changed since come without prompt and note, marked kept (full clients; the PWA fills them in)
+       ?listHash=<the last list's listHash>: → {unchanged: true, listHash, serverNow} while the list this client would get is the same (every role; events and pull requests count, serverNow does not)
 POST   /api/mux/jobs                       body: {title, prompt?, note?, state?, pane?, createdBy? (socket), startedBy? (socket; "" clears), workspace?, worktree? (socket)} → 201 {job}
 PATCH  /api/mux/jobs/{id}                  body: {title?, prompt?, note?, state?, pane?, startedBy? (socket; "" clears), worktree? (socket), updated (browser)} → {job} | 409 job_conflict {job}
 DELETE /api/mux/jobs/{id}?updated=                               → {ok}
