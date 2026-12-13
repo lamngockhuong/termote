@@ -84,6 +84,8 @@ describe('ChatSubagents', () => {
     expect(toggle).toHaveAttribute('aria-expanded', 'true')
     // In the chat's column, under the conversation's
     expect(toggle.parentElement).toHaveClass('mx-auto', 'max-w-[960px]')
+    // Its Bot glows on the span around it, never on the <svg>
+    expect(toggle.querySelector('[data-motion="pulse"] svg')).not.toBeNull()
     const items = screen.getAllByRole('listitem')
     expect(items).toHaveLength(2)
     expect(items[0]).toHaveTextContent(

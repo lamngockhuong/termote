@@ -5,6 +5,7 @@ import type { AgentActivity } from '../hooks/use-mux-api'
 import { useT } from '../i18n/i18n-context'
 import type { AgentStatus } from '../types/session'
 import { visibleUnsafe } from '../utils/unsafe-chars'
+import { IconMotion } from './ui/icon-motion'
 
 // The row under the conversation while the agent works: its working line as
 // the terminal shows it (word, phase, time, tokens), so the wait for the next
@@ -126,11 +127,13 @@ export function ChatActivityRow({ activity, agent }: Props) {
     // box otherwise belongs to the view outside the scrolling list, which
     // iOS Safari grows by a screen of empty space below the row
     <div className="relative flex items-center gap-2 text-[13px] text-fg-muted">
-      <Sparkle
-        size={14}
-        aria-hidden="true"
-        className="shrink-0 text-warning motion-safe:animate-pulse"
-      />
+      <IconMotion motion="pulse">
+        <Sparkle
+          size={14}
+          aria-hidden="true"
+          className="shrink-0 text-warning"
+        />
+      </IconMotion>
       {/* Read out when the phase changes, not every second */}
       <span role="status" className="sr-only">
         {[what, phase].filter(Boolean).join(' ')}

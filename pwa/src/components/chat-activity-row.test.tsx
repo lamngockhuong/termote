@@ -124,9 +124,10 @@ describe('ChatActivityRow', () => {
     const { container } = render(
       <ChatActivityRow agent="Claude Code" activity={null} />,
     )
-    expect(container.querySelector('svg')).toHaveClass(
-      'motion-safe:animate-pulse',
-    )
+    const svg = container.querySelector('svg')!
+    // On the span around the icon, which the compositor animates
+    expect(svg.getAttribute('class')).not.toMatch(/animate/)
+    expect(svg.parentElement).toHaveClass('motion-safe:animate-icon-pulse')
   })
 })
 

@@ -89,6 +89,8 @@ describe('ChatRunningChip', () => {
     render(both())
     const chip = screen.getByTestId('chat-running-chip')
     expect(chip).toHaveTextContent('1 shell · 2 subagents')
+    // Its dot glows in steps with the other moving icons (IconMotion)
+    expect(chip.querySelector('[data-motion="pulse"] > span')).not.toBeNull()
     expect(screen.getByRole('status')).toHaveTextContent(
       'Running: 1 shell · 2 subagents',
     )

@@ -254,7 +254,7 @@ A card's **History** button (`aria-expanded`) opens its last hour as a strip of 
 activity log by the pane's key so a moved tmux window or a renamed Zellij session keeps its own; the
 time before the first event, or after the agent went, stays blank. Blocked is striped and idle hollow,
 and the legend names each with its status icon. A Claude card also lists its subagents (read every 3 s,
-only while open): an icon per status, a running one glowing by opacity under `motion-safe:` only, a
+only while open): an icon per status, a running one glowing by opacity in steps under `motion-safe:` only, a
 guess marked "(guessed)", 20 at most; closed, the button keeps the count. The Chat view shows the
 running ones of the same tree in a strip above the composer (a toggle with the count, the list under it
 at most 30vh high), drawn only while one runs. The header's **Activity**
@@ -334,6 +334,12 @@ There is no Quick actions sheet and no floating button.
 - Durations and easing come from the motion tokens (`duration-fast`, `duration-base`,
   `ease-standard`, `ease-emphasized`); Terminal is the fastest style and Native the slowest
 - Animate opacity, transform and colours
+- An icon that keeps moving while something runs (an agent working, a subagent running, a setup
+  run) goes in `IconMotion` (`ui/icon-motion.tsx`), never `animate-spin` or `animate-pulse` on the
+  icon itself: Chromium animates an `<svg>` on the main thread and paints the page every frame, which
+  kept half a CPU core busy in a desktop window left open. The span around the icon moves instead, in
+  8 steps a cycle (`animate-icon-spin`, `animate-icon-pulse`), so the compositor draws 8 frames a
+  second instead of 60. A short spinner on a button while it waits keeps `animate-spin`
 - Closing animates too: a sheet, dialog, menu, the command history and the image viewer stay in the
   page for a `duration-fast` fade out (shorter than their way in), then leave. `useExitTransition`
   keeps them; meanwhile they are `inert` and `aria-hidden`, take no clicks (`pointer-events-none`),
