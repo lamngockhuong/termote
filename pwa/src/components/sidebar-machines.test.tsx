@@ -227,7 +227,7 @@ describe('SidebarMachines', () => {
       const badges = screen.getAllByTestId('machine-update-badge')
       expect(badges).toHaveLength(2)
       expect(badges[0]).toHaveAccessibleName(
-        'Pi runs v2.40.0; v2.41.0 is available. Open Settings > Updates on it',
+        'Pi runs v2.40.0; v2.41.0 is available. Open Settings > About on it',
       )
       fireEvent.click(badges[0])
       expect(onOpenUpdates).toHaveBeenCalledWith(PI.id)

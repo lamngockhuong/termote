@@ -33,7 +33,7 @@ async function openPlanLimitsSettings(page: Page) {
   await page.getByRole('menuitem', { name: 'Settings' }).click()
   await page
     .getByRole('navigation', { name: 'Settings groups' })
-    .getByRole('button', { name: 'Plan limits' })
+    .getByRole('button', { name: 'Usage' })
     .click()
 }
 

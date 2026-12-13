@@ -35,7 +35,7 @@ test.describe('welcome screen', () => {
 
     await page.getByRole('button', { name: 'More' }).click()
     await page.getByRole('menuitem', { name: 'Settings' }).click()
-    await page.getByRole('button', { name: 'Data & help' }).click()
+    await page.getByRole('button', { name: 'About' }).click()
     await page.getByRole('button', { name: 'Show welcome screen' }).click()
     await expect(welcome(page)).toBeVisible()
   })

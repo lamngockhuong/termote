@@ -31,7 +31,7 @@ browser.
 
 ## Pair from a signed-in device
 
-On a device with full access, open **Settings > Devices > Pair a device**, pick **View only** or full
+On a device with full access, open **Settings > Devices & sign-in > Pair a device**, pick **View only** or full
 access, how long it **Stays signed in for** (30 days unless you pick another, or **Never**), optionally
 name it, and show the code or QR code to the new device. The same list shows each paired device with its
 role, when it was last used, who paired it and until when it is valid, with a **Revoke** button.
@@ -54,7 +54,7 @@ termote devices revoke <id>       # sign it out and close its open terminals
 
 Revoking takes effect at once, and also revokes every device the revoked one paired. Logging out on a
 paired device revokes only that device: the devices it paired stay, listed as paired by a removed
-device. Signing out a browser in Settings > Signed-in browsers (or `termote signins revoke`) revokes the
+device. Signing out a browser in Settings > Devices & sign-in (or `termote signins revoke`) revokes the
 devices it paired, listed as paired by a signed-in browser. A device a browser paired before 2.0.1 is
 listed as paired with the password, and stays when that browser signs out: revoke it by hand. A new password (`termote start --fresh`)
 signs out every paired device. After revoking a full

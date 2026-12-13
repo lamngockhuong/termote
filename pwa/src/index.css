@@ -840,7 +840,7 @@ body {
   }
 }
 
-/* Markdown styles (Settings → Appearance → Markdown, data-markdown-style on
+/* Markdown styles (Settings → Chat → Markdown, data-markdown-style on
    <html>, markdown-style.ts). Only a .md-styled body takes them: an agent's
    reply in Chat and a Markdown or Word preview in Files; a user's message and
    a code block keep their look. Plain sets no attribute rule: the body's own

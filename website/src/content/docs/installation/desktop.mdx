@@ -152,10 +152,10 @@ The app signs in as a [paired device](/usage/devices/), once per server, by itse
 
 A second copy of the app on the same computer (after a reinstall, or with a fresh config folder) pairs as a
 new device with the same name. When each was paired and last used tells them apart (the `PAIRED` and
-`LAST USED` columns of `termote devices`), and Settings > Devices in the app marks its own as **This device**:
+`LAST USED` columns of `termote devices`), and Settings > Devices & sign-in in the app marks its own as **This device**:
 revoke the other.
 
-To log out, open **Settings > Sign out** (the header's menu has no Log out in the app: the app pairs itself
+To log out, open **Settings > Devices & sign-in > Sign out** (the header's menu has no Log out in the app: the app pairs itself
 again in one press, so logging out is for signing in as another user or pairing anew).
 
 After you log out or revoke the device, the app does not pair again on its own: its sign-in page says so and
@@ -243,7 +243,7 @@ says so and offers **Updates**.
 
 ## Opening Termote on your phone
 
-The app reaches Termote by a name no other device opens, so in the app **Settings → Devices → Pair a device**
+The app reaches Termote by a name no other device opens, so in the app **Settings → Devices & sign-in → Pair a device**
 first lists the addresses a phone can open the server at, read from the target's own
 `termote status --json --no-probe`: Tailscale HTTPS, a Cloudflare Tunnel, a Tailscale address, then your network
 (named by the interface that holds the address). Tailscale comes first: it is encrypted and reaches only your own
@@ -269,7 +269,8 @@ reaches the distro: set `networkingMode=mirrored` under `[wsl2]` in `%USERPROFIL
 
 ## Machines, logs and skills
 
-Three more groups of **Settings** exist only in the app, each run with the target's own CLI.
+Three more parts of **Settings** exist only in the app, each run with the target's own CLI: the **Machines** and
+**Skills** groups, and the **Logs** card of **Termote on this computer**.
 
 **Machines** lists the [machines](/usage/machines/) this Termote reaches and their status, and adds or removes
 one. **Add a machine** takes a `Host` of your `~/.ssh/config` or a host name, then goes step by step, each step
@@ -296,7 +297,7 @@ for an administrator). Log in there with the password as usual, add it, then pre
 **Remove** asks whether Termote's key leaves the machine too (`termote machine remove --yes`) or stays there
 (`--keep-remote-key`). The sidebar shows the change at once.
 
-**Logs** shows the end of the server log (or all logs), 200 to 2000 lines, at most 256 KB of each file. **Follow**
+**Settings → Termote on this computer → Logs** shows the end of the server log (or all logs), 200 to 2000 lines, at most 256 KB of each file. **Follow**
 reads them again every 3 seconds while the window shows, and less often (up to 15 seconds) while nothing changes.
 **Save as a file** uses the save dialog; **Empty the logs** asks first, then empties them (`termote logs clean`),
 while the server keeps writing to them. The logs stay in the app unless you save them.
@@ -380,7 +381,7 @@ closes the other windows. A notification opens its session in the main window.
 
 ## Updating Termote
 
-**Settings → Updates** shows when a newer Termote release exists: the app asks the server's own
+**Settings → About** shows when a newer Termote release exists: the app asks the server's own
 `termote update --check`, never GitHub, at most once an hour. **Update Termote** asks first, then the app runs
 `termote update` itself in the background, never in a tab (the browser opens one); a Homebrew install updates
 with brew. Settings closes and Termote stays on screen: a bar at the bottom of the sidebar shows **Updating the
@@ -395,7 +396,7 @@ update the app itself.
 
 ### Updating the app itself
 
-Settings → Updates shows the app's version next to the server's, and says when the app is newer than the server.
+Settings → About shows the app's version next to the server's, and says when the app is newer than the server.
 When either is behind the newest release, the update button asks in one dialog:
 
 - **Update server and app**: the server updates first (by the app, in the background), then the app moves to the

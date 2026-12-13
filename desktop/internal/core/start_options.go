@@ -141,7 +141,7 @@ func IsBadChange(err error) bool {
 }
 
 // ErrStartOptionsOld: the target's Termote has no --dry-run nor restart with
-// options; Settings > Updates updates it.
+// options; Settings > About updates it.
 var ErrStartOptionsOld = errors.New("this Termote is too old to change its options from the app; update it, then try again")
 
 // CLIRefusal is the CLI refusing a change: its [ERROR] line.

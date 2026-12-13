@@ -68,6 +68,7 @@ import {
   SessionSidebar,
 } from './components/session-sidebar'
 import { SettingsDiffDialog } from './components/settings-diff-dialog'
+import type { SettingsGroupId } from './components/settings-modal'
 import { SettingsModal } from './components/settings-modal'
 import { SettingsProposalBar } from './components/settings-proposal-bar'
 import { SidePanel } from './components/side-panel'
@@ -377,7 +378,7 @@ export default function App({
   const [helpOpen, setHelpOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   // Group Settings opens at; About's "Check for updates" asks for Updates
-  const [settingsGroup, setSettingsGroup] = useState<string>()
+  const [settingsGroup, setSettingsGroup] = useState<SettingsGroupId>()
   // Settings › Show welcome screen asks for it again
   const [welcomeRequest, setWelcomeRequest] = useState(0)
   // The tour's steps while it runs, for the layout it started on
@@ -473,7 +474,7 @@ export default function App({
         onOpenWindow={otherWindows ? openMachineWindow : undefined}
         onOpenUpdates={(id) =>
           id === currentMachine()
-            ? openSettings('updates')
+            ? openSettings('about')
             : switchMachine(id, SETTINGS_UPDATES_HASH)
         }
       />
@@ -1127,17 +1128,17 @@ export default function App({
       setSidePanelId(null)
     }
   }, [isMobile, viewId, sidePanelId, views])
-  const openSettings = useCallback((group?: string) => {
+  const openSettings = useCallback((group?: SettingsGroupId) => {
     setSettingsGroup(group)
     setSettingsOpen(true)
   }, [])
   // Loaded at #/settings/updates (a machine's update badge): Settings opens
-  // on Updates, and the address drops it so a reload does not open it again
+  // on About, and the address drops it so a reload does not open it again
   useEffect(() => {
     if (!asksSettingsUpdates(window.location.hash)) return
     const { pathname, search } = window.location
     window.history.replaceState(window.history.state, '', pathname + search)
-    openSettings('updates')
+    openSettings('about')
   }, [openSettings])
   // "Open in new window" (desktop): a link with solo=1 in a window of its
   // own; a phone has no second window to open
@@ -1426,7 +1427,7 @@ export default function App({
   const notifyUpdate = !readOnly && appUpdate.server?.install !== 'checkout'
   const openUpdates = () => {
     setAboutOpen(false)
-    setSettingsGroup('updates')
+    setSettingsGroup('about')
     setSettingsOpen(true)
   }
 
@@ -3140,7 +3141,7 @@ export default function App({
               onCopyLink: shownLink && !isDesktop() ? copyLink : undefined,
               onOpenWindow: openShownWindow,
               // The desktop app pairs itself again in one press, so its
-              // sign-out lives in Settings > Sign out, not a click away here
+              // sign-out lives in Settings > Devices & sign-in, not a click away here
               onLogout:
                 mux.caps.auth && !isDesktop() ? handleLogout : undefined,
               onLogoutClear:

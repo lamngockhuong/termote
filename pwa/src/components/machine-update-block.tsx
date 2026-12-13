@@ -15,7 +15,7 @@ import { UPDATE_HOW } from './update-how'
 interface Props {
   // The open machine's label
   label: string
-  // The newest release, from the check Settings > Updates runs
+  // The newest release, from the check Settings > About runs
   latest: LatestRelease | null
   // This server's version: a machine past it may speak another API
   here?: string
@@ -35,7 +35,7 @@ function machineWhere(install: string | undefined): MessageKey {
   return 'settings.updates.machineUnknown'
 }
 
-// Settings > Updates on a machine: that machine's Termote, read from its
+// Settings > About on a machine: that machine's Termote, read from its
 // health through this server each time Settings opens, against the newest
 // release and this server's version, with its update run in a new tab
 // there. Its install builds the line (the machine's own update task).

@@ -1,5 +1,5 @@
 import { Plus } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useDevices } from '../hooks/use-devices'
 import { type PairedDevice, revokeDevice } from '../hooks/use-mux-api'
 import type { Locale } from '../i18n'
@@ -74,6 +74,9 @@ interface Props {
   // Opens Settings > Termote on this computer, where Tailscale or a
   // Cloudflare Tunnel publishes Termote (the desktop app only)
   onOpenOptions?: () => void
+  // Changed when the list may be stale: a browser signed out beside it took
+  // the devices it paired along
+  reload?: number
 }
 
 // Settings > Devices: the devices paired with this server, revoked one at a
@@ -82,9 +85,16 @@ interface Props {
 export function DevicesSection({
   onSignedOut = signOutPage,
   onOpenOptions,
+  reload = 0,
 }: Props) {
   const { t, locale } = useT()
   const { devices, error, refresh, revoke, pair } = useDevices(true)
+  const seenReload = useRef(reload)
+  useEffect(() => {
+    if (reload === seenReload.current) return
+    seenReload.current = reload
+    void refresh()
+  }, [reload, refresh])
   const [pairing, setPairing] = useState(false)
   const [pending, setPending] = useState<PairedDevice | null>(null)
   const [problem, setProblem] = useState<string>()

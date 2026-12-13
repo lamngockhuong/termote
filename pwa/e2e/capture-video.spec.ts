@@ -289,7 +289,7 @@ test.describe('Capture screenshots for the intro video', () => {
       await page.getByRole('button', { name: 'More' }).click()
       await page.getByRole('menuitem', { name: 'Settings' }).click()
       // A phone opens Settings at the list of groups
-      await page.getByRole('button', { name: 'Devices' }).click()
+      await page.getByRole('button', { name: 'Devices & sign-in' }).click()
       await page.getByRole('button', { name: 'Pair a device' }).click()
       await page.getByPlaceholder('Phone').fill('Tablet')
       await page.getByRole('button', { name: 'Make code' }).click()
@@ -472,7 +472,7 @@ test.describe('Capture screenshots for the intro video', () => {
       await waitTerminal(page)
       await page.getByRole('button', { name: 'More' }).click()
       await page.getByRole('menuitem', { name: 'Settings' }).click()
-      await page.getByRole('button', { name: 'Export & import' }).click()
+      await page.getByRole('button', { name: 'Data' }).click()
       await expect(page.getByRole('button', { name: 'Save to a file' })).toBeVisible()
       await shot(page, 'phone-settings-export')
       await page.context().close()

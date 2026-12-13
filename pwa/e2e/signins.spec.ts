@@ -1,7 +1,7 @@
 import { type APIRequestContext, type Browser, expect, type Page, test } from './fixtures'
 import { WELCOME_VERSION } from '../src/utils/welcome'
 
-// Settings > Signed-in browsers, against a server with sign-in on: the e2e
+// Settings > Devices & sign-in > Signed-in browsers, against a server with sign-in on: the e2e
 // CI job's second server (TERMOTE_PASS, its own port), as devices.spec.ts.
 // Without TERMOTE_E2E_AUTH=1 the spec skips.
 const enabled = process.env.TERMOTE_E2E_AUTH === '1'
@@ -61,7 +61,7 @@ async function openSignins(page: Page) {
   await page.getByRole('menuitem', { name: 'Settings' }).click()
   await page
     .getByRole('navigation', { name: 'Settings groups' })
-    .getByRole('button', { name: 'Signed-in browsers' })
+    .getByRole('button', { name: 'Devices & sign-in' })
     .click()
   return page.getByRole('list', { name: 'Signed-in browsers' })
 }

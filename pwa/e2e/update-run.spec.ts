@@ -18,7 +18,7 @@ const openUpdates = async (page: Page) => {
   await page.getByRole('menuitem', { name: 'Settings' }).click()
   await page
     .getByRole('navigation', { name: 'Settings groups' })
-    .getByRole('button', { name: 'Updates' })
+    .getByRole('button', { name: 'About' })
     .click()
   return page.getByRole('dialog', { name: 'Settings' })
 }

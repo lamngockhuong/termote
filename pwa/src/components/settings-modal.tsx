@@ -1,24 +1,22 @@
 import {
   AppWindow,
   ArrowDownUp,
+  Bell,
   ChevronLeft,
   ChevronRight,
   Command,
   Folder,
   Gauge,
+  Info,
   Keyboard,
-  KeyRound,
   Laptop,
-  Layers,
-  LifeBuoy,
   ListChecks,
-  LogOut,
   type LucideIcon,
   MessageCircleQuestion,
+  MessageSquare,
   MessageSquareText,
   Palette,
-  RefreshCw,
-  ScrollText,
+  PanelLeft,
   Server,
   Smartphone,
   Sparkles,
@@ -28,6 +26,7 @@ import {
 } from 'lucide-react'
 import {
   type CSSProperties,
+  Fragment,
   type ReactNode,
   type RefObject,
   useContext,
@@ -114,6 +113,7 @@ import { MachinesSection } from './machines-section'
 import { PlanLimitsSection } from './plan-limits-section'
 import { PromptTemplatesSection } from './prompt-templates-section'
 import { ServerSection } from './server-section'
+import { SettingsCard } from './settings-card'
 import { ITEM_LIST } from './settings-item-list'
 import {
   matchesSettings,
@@ -178,7 +178,7 @@ interface Props {
   onShowWelcome?: () => void
   // Starts the tour (closing Settings)
   onStartTour?: () => void
-  // The Updates group: what the server runs, and the reload to its page
+  // The updates in About: what the server runs, and the reload to its page
   updates?: {
     server: ServerInfo | null
     stale: boolean
@@ -229,13 +229,13 @@ interface Props {
   tasks?: boolean
   userTasks?: boolean
   // Log out, for Signed-in browsers to sign this browser out with, and in
-  // the desktop app the Sign out group's first button
+  // the desktop app the first Sign out button of Devices & sign-in
   onLogout?: () => Promise<void> | void
   // Log out and clear what this device keeps; given when the server has
-  // sign-in (caps.auth), which the desktop app's Sign out group needs
+  // sign-in (caps.auth), which the desktop app's Sign out card needs
   onLogoutClear?: () => Promise<void> | void
   // Group to show when the sheet opens (About's "Check for updates")
-  initialGroup?: string
+  initialGroup?: SettingsGroupId
   // Desktop: the commands whose keys the Shortcuts group changes
   shortcuts?: AppCommand[]
 }
@@ -1069,8 +1069,43 @@ function AccentDot({ accent, style }: { accent: UiAccent; style: UiStyle }) {
   )
 }
 
+// The pages of Settings, in the order of the rail. Not stored anywhere: a
+// page opened from elsewhere (a command, the welcome screen) names its id.
+export type SettingsGroupId =
+  | 'appearance'
+  | 'layout'
+  | 'chat'
+  | 'terminal'
+  | 'keyboard'
+  | 'shortcuts'
+  | 'notifications'
+  | 'files'
+  | 'usage'
+  | 'claudeQuestions'
+  | 'templates'
+  | 'tasks'
+  | 'skills'
+  | 'server'
+  | 'machines'
+  | 'devices'
+  | 'desktopApp'
+  | 'data'
+  | 'about'
+
+// The runs of pages the rail sets apart: the first and the last have no
+// heading, the two between them do
+type SettingsCluster = 'general' | 'agents' | 'connections' | 'more'
+
+const CLUSTERS: SettingsCluster[] = ['general', 'agents', 'connections', 'more']
+
+const CLUSTER_TITLE: Partial<Record<SettingsCluster, MessageKey>> = {
+  agents: 'settings.cluster.agents',
+  connections: 'settings.cluster.connections',
+}
+
 interface GroupDef {
-  id: string
+  id: SettingsGroupId
+  cluster: SettingsCluster
   titleKey: MessageKey
   // Searched with the title: what the group holds that is not a row
   keywords?: MessageKey
@@ -1125,14 +1160,16 @@ export function SettingsModal({
   const { theme } = useTheme()
   const isMobile = useIsMobile()
   const coarse = useMediaQuery('(pointer: coarse)')
-  const [activeGroup, setActiveGroup] = useState('appearance')
+  const [activeGroup, setActiveGroup] = useState<SettingsGroupId>('appearance')
   // A phone shows the list of groups, or one group with a way back to it
   const [phoneList, setPhoneList] = useState(true)
+  // Bumped when a browser is signed out, whose paired devices go with it
+  const [devicesReload, setDevicesReload] = useState(0)
   const navId = useId()
   const contentRef = useRef<HTMLDivElement>(null)
   const groupsRef = useRef<HTMLDivElement>(null)
   // The group a phone just left, to focus in the list again
-  const leftGroup = useRef<string | null>(null)
+  const leftGroup = useRef<SettingsGroupId | null>(null)
   // The search box's text; a search shows on desktop, and on a phone in place
   // of the list of groups (a group opened from it keeps the text, so Back
   // shows the same results)
@@ -1142,7 +1179,7 @@ export function SettingsModal({
   // keyboard: Enter or Space opened it (a phone's own focus moves reset the
   // flag they share before the landing reads it)
   const landing = useRef<{
-    group: string
+    group: SettingsGroupId
     row: string | null
     keyboard: boolean
   } | null>(null)
@@ -1185,7 +1222,7 @@ export function SettingsModal({
   const stopWaiting = useRef<(() => void) | null>(null)
   useEffect(() => () => stopWaiting.current?.(), [])
 
-  const openGroup = (id: string) => {
+  const openGroup = (id: SettingsGroupId) => {
     setActiveGroup(id)
     if (!isMobile) return
     // The entry of the group just left is still being popped: one pushed
@@ -1375,7 +1412,7 @@ export function SettingsModal({
   }, [searching, words])
 
   const openFromResults = (
-    id: string,
+    id: SettingsGroupId,
     row: string | null,
     keyboard: boolean,
   ) => {
@@ -1398,572 +1435,583 @@ export function SettingsModal({
     t,
   )
   const pasteOption = pasteOptions.find((o) => o.value === settings.pasteSource)
-  const hasActions = onShowWelcome || onStartTour || onClearHistory
 
   const themeLabel = THEMES.find((m) => m.value === theme)?.label
   // The compact sidebar has no tabs of its own: the header's bar is where
   // they are, so it shows whatever the switch says (a phone keeps detailed)
   const compactSidebar = !isMobile && settings.sidebarLayout === 'compact'
-  const groups: GroupDef[] = [
-    {
-      id: 'appearance',
-      titleKey: 'settings.group.appearance',
-      icon: Palette,
-      summary: [
-        t(STYLE_LABEL[settings.uiStyle]),
-        settings.uiAccent !== 'auto' && t(ACCENT_LABEL[settings.uiAccent]),
-        themeLabel && t(themeLabel),
-        t(LANGUAGE_LABEL[settings.language]),
-      ]
-        .filter(Boolean)
-        .join(' · '),
-      rows: (
-        <>
+  const groups: GroupDef[] = []
+  groups.push({
+    id: 'appearance',
+    cluster: 'general',
+    titleKey: 'settings.group.appearance',
+    icon: Palette,
+    summary: [
+      t(STYLE_LABEL[settings.uiStyle]),
+      settings.uiAccent !== 'auto' && t(ACCENT_LABEL[settings.uiAccent]),
+      themeLabel && t(themeLabel),
+      t(LANGUAGE_LABEL[settings.language]),
+    ]
+      .filter(Boolean)
+      .join(' · '),
+    rows: (
+      <>
+        <SettingsRow
+          title="settings.style"
+          keywords="settings.keywords.style"
+          desc={t('settings.styleDesc')}
+          layout="stack"
+        >
+          <SegmentedControl
+            label={t('settings.style')}
+            options={UI_STYLES.map((s) => ({
+              value: s.id,
+              label: t(STYLE_LABEL[s.id]),
+              content: (
+                <>
+                  <StylePreview style={s.id} />
+                  {t(STYLE_LABEL[s.id])}
+                </>
+              ),
+            }))}
+            value={settings.uiStyle}
+            onChange={(v) => onUpdateSetting('uiStyle', v)}
+            className="self-start"
+          />
+        </SettingsRow>
+        <SettingsRow
+          title="settings.accent"
+          keywords="settings.keywords.accent"
+          desc={t('settings.accentDesc')}
+          layout="stack"
+        >
+          <SegmentedControl
+            label={t('settings.accent')}
+            variant="swatches"
+            options={UI_ACCENTS.map((a) => ({
+              value: a.id,
+              label: t(ACCENT_LABEL[a.id]),
+              content: <AccentDot accent={a.id} style={settings.uiStyle} />,
+            }))}
+            value={settings.uiAccent}
+            onChange={(v) => onUpdateSetting('uiAccent', v)}
+          />
+          {/* The name, for whoever cannot tell the dots apart */}
+          <p className="m-0 text-[13px] text-fg-muted" data-accent-name>
+            {t(ACCENT_LABEL[settings.uiAccent])}
+          </p>
+        </SettingsRow>
+        <ThemeRow />
+        <SettingsRow
+          title="settings.language"
+          keywords="settings.keywords.language"
+          desc={t('settings.languageDesc')}
+          layout="stack"
+        >
+          <SegmentedControl
+            label={t('settings.language')}
+            options={[
+              { value: 'auto', content: t('settings.languageAuto') },
+              { value: 'en', content: t('common.english') },
+              { value: 'vi', content: t('common.vietnamese') },
+            ]}
+            value={settings.language}
+            onChange={(v) => onUpdateSetting('language', v)}
+            className="self-start"
+          />
+        </SettingsRow>
+      </>
+    ),
+  })
+
+  groups.push({
+    id: 'layout',
+    cluster: 'general',
+    titleKey: 'settings.group.layout',
+    icon: PanelLeft,
+    keywords: 'settings.keywords.layout',
+    rows: (
+      <>
+        <SettingsRow
+          title="settings.sidebarLayout"
+          desc={t('settings.sidebarLayoutDesc')}
+        >
+          <SegmentedControl
+            label={t('settings.sidebarLayout')}
+            options={SIDEBAR_LAYOUTS.map((l) => ({
+              value: l,
+              label: t(SIDEBAR_LAYOUT_LABEL[l]),
+              content: t(SIDEBAR_LAYOUT_LABEL[l]),
+            }))}
+            value={settings.sidebarLayout}
+            onChange={(v) => onUpdateSetting('sidebarLayout', v)}
+          />
+        </SettingsRow>
+        <SettingsRow
+          title="settings.tabs"
+          desc={t(
+            compactSidebar
+              ? 'settings.tabsForcedByCompact'
+              : 'settings.tabsDesc',
+          )}
+        >
+          <Switch
+            label={t('settings.tabs')}
+            checked={settings.showSessionTabs || compactSidebar}
+            disabled={compactSidebar}
+            onChange={(v) => onUpdateSetting('showSessionTabs', v)}
+          />
+        </SettingsRow>
+        <SettingsRow
+          title="settings.tabGroups"
+          desc={t('settings.tabGroupsDesc')}
+        >
+          <Switch
+            label={t('settings.tabGroups')}
+            checked={settings.tabGroups}
+            onChange={(v) => onUpdateSetting('tabGroups', v)}
+          />
+        </SettingsRow>
+        {settings.tabGroups && (
           <SettingsRow
-            title="settings.style"
-            keywords="settings.keywords.style"
-            desc={t('settings.styleDesc')}
-            layout="stack"
+            title="settings.tabGroupsLayout"
+            desc={t('settings.tabGroupsLayoutDesc')}
           >
             <SegmentedControl
-              label={t('settings.style')}
-              options={UI_STYLES.map((s) => ({
-                value: s.id,
-                label: t(STYLE_LABEL[s.id]),
-                content: (
-                  <>
-                    <StylePreview style={s.id} />
-                    {t(STYLE_LABEL[s.id])}
-                  </>
-                ),
+              label={t('settings.tabGroupsLayout')}
+              options={TAB_GROUPS_LAYOUTS.map((l) => ({
+                value: l,
+                content: t(TAB_GROUPS_LAYOUT_LABEL[l]),
               }))}
-              value={settings.uiStyle}
-              onChange={(v) => onUpdateSetting('uiStyle', v)}
-              className="self-start"
+              value={settings.tabGroupsLayout}
+              onChange={(v) => onUpdateSetting('tabGroupsLayout', v)}
             />
           </SettingsRow>
+        )}
+        {settings.tabGroups && (
           <SettingsRow
-            title="settings.accent"
-            keywords="settings.keywords.accent"
-            desc={t('settings.accentDesc')}
-            layout="stack"
-          >
-            <SegmentedControl
-              label={t('settings.accent')}
-              variant="swatches"
-              options={UI_ACCENTS.map((a) => ({
-                value: a.id,
-                label: t(ACCENT_LABEL[a.id]),
-                content: <AccentDot accent={a.id} style={settings.uiStyle} />,
-              }))}
-              value={settings.uiAccent}
-              onChange={(v) => onUpdateSetting('uiAccent', v)}
-            />
-            {/* The name, for whoever cannot tell the dots apart */}
-            <p className="m-0 text-[13px] text-fg-muted" data-accent-name>
-              {t(ACCENT_LABEL[settings.uiAccent])}
-            </p>
-          </SettingsRow>
-          <ThemeRow />
-          <SettingsRow
-            title="settings.markdownStyle"
-            keywords="settings.keywords.markdownStyle"
-            desc={t('settings.markdownStyleDesc')}
-            layout="stack"
-          >
-            <SegmentedControl
-              label={t('settings.markdownStyle')}
-              variant="cards"
-              options={MARKDOWN_STYLES.map((m) => ({
-                value: m,
-                label: t(MARKDOWN_STYLE_LABEL[m]),
-                content: (
-                  <>
-                    <MarkdownStylePreview style={m} />
-                    <span className="truncate">
-                      {t(MARKDOWN_STYLE_LABEL[m])}
-                    </span>
-                  </>
-                ),
-              }))}
-              value={settings.markdownStyle}
-              onChange={(v) => onUpdateSetting('markdownStyle', v)}
-            />
-          </SettingsRow>
-          <SettingsRow
-            title="settings.chatWidth"
-            keywords="settings.keywords.chatWidth"
-            desc={t('settings.chatWidthDesc')}
-            layout="stack"
-          >
-            <SegmentedControl
-              label={t('settings.chatWidth')}
-              options={CHAT_WIDTHS.map((w) => ({
-                value: w,
-                label: t(CHAT_WIDTH_LABEL[w]),
-                content: t(CHAT_WIDTH_LABEL[w]),
-              }))}
-              value={settings.chatWidth}
-              onChange={(v) => onUpdateSetting('chatWidth', v)}
-              className="self-start"
-            />
-          </SettingsRow>
-          <SettingsRow
-            title="settings.newTabView"
-            keywords="settings.keywords.newTabView"
-            desc={t('settings.newTabViewDesc')}
-            layout="stack"
-          >
-            <SegmentedControl
-              label={t('settings.newTabView')}
-              options={NEW_TAB_VIEWS.map((v) => ({
-                value: v,
-                content: t(v === 'chat' ? 'common.chat' : 'common.terminal'),
-              }))}
-              value={settings.newTabView}
-              onChange={(v) => onUpdateSetting('newTabView', v)}
-              className="self-start"
-            />
-          </SettingsRow>
-          <SettingsRow
-            title="settings.chatRunningChip"
-            keywords="settings.keywords.chatRunningChip"
-            desc={t('settings.chatRunningChipDesc')}
+            title="settings.tabGroupsSort"
+            desc={t('settings.tabGroupsSortDesc')}
           >
             <Switch
-              label={t('settings.chatRunningChip')}
-              checked={settings.chatRunningChip}
-              onChange={(v) => onUpdateSetting('chatRunningChip', v)}
+              label={t('settings.tabGroupsSort')}
+              checked={settings.tabGroupsSort}
+              onChange={(v) => onUpdateSetting('tabGroupsSort', v)}
             />
           </SettingsRow>
+        )}
+        {/* The phone header keeps its own controls */}
+        {!isMobile && (
           <SettingsRow
-            title="settings.language"
-            keywords="settings.keywords.language"
-            desc={t('settings.languageDesc')}
-            layout="stack"
+            title="settings.toolbarPosition"
+            desc={t('settings.toolbarPositionDesc')}
           >
             <SegmentedControl
-              label={t('settings.language')}
-              options={[
-                { value: 'auto', content: t('settings.languageAuto') },
-                { value: 'en', content: t('common.english') },
-                { value: 'vi', content: t('common.vietnamese') },
-              ]}
-              value={settings.language}
-              onChange={(v) => onUpdateSetting('language', v)}
-              className="self-start"
+              label={t('settings.toolbarPosition')}
+              options={TOOLBAR_POSITIONS.map((p) => ({
+                value: p,
+                label: t(TOOLBAR_POSITION_LABEL[p]),
+                content: t(TOOLBAR_POSITION_LABEL[p]),
+              }))}
+              value={settings.toolbarPosition}
+              onChange={(v) => onUpdateSetting('toolbarPosition', v)}
             />
           </SettingsRow>
-        </>
-      ),
-    },
-    {
-      id: 'keyboard',
-      titleKey: 'settings.group.keyboard',
-      icon: Keyboard,
-      summary: imeOption && t(imeOption.label),
-      rows: (
-        <>
+        )}
+        <SettingsRow
+          title="settings.blockedFirst"
+          desc={t(
+            compactSidebar
+              ? 'settings.blockedFirstOffByCompact'
+              : 'settings.blockedFirstDesc',
+          )}
+        >
+          <Switch
+            label={t('settings.blockedFirst')}
+            checked={settings.sortBlockedFirst}
+            disabled={compactSidebar}
+            onChange={(v) => onUpdateSetting('sortBlockedFirst', v)}
+          />
+        </SettingsRow>
+        <SettingsRow
+          title="settings.newTabView"
+          keywords="settings.keywords.newTabView"
+          desc={t('settings.newTabViewDesc')}
+          layout="stack"
+        >
+          <SegmentedControl
+            label={t('settings.newTabView')}
+            options={NEW_TAB_VIEWS.map((v) => ({
+              value: v,
+              content: t(v === 'chat' ? 'common.chat' : 'common.terminal'),
+            }))}
+            value={settings.newTabView}
+            onChange={(v) => onUpdateSetting('newTabView', v)}
+            className="self-start"
+          />
+        </SettingsRow>
+        <SettingsRow
+          title="settings.hostChip"
+          desc={t('settings.hostChipDesc')}
+        >
+          <Switch
+            label={t('settings.hostChip')}
+            checked={settings.showHostChip}
+            onChange={(v) => onUpdateSetting('showHostChip', v)}
+          />
+        </SettingsRow>
+        <SettingsRow
+          title="settings.poll"
+          keywords="settings.keywords.poll"
+          desc={t('settings.pollDesc', {
+            interval: formatSeconds(settings.pollInterval, t),
+          })}
+        >
+          <select
+            aria-label={t('settings.poll')}
+            value={settings.pollInterval}
+            onChange={(e) =>
+              onUpdateSetting('pollInterval', Number(e.target.value))
+            }
+            className={`px-2 ${CONTROL} ${FOCUS_RING}`}
+          >
+            {POLL_INTERVAL_OPTIONS.map((v) => (
+              <option key={v} value={v}>
+                {formatSeconds(v, t)}
+              </option>
+            ))}
+          </select>
+        </SettingsRow>
+      </>
+    ),
+  })
+
+  groups.push({
+    id: 'chat',
+    cluster: 'general',
+    titleKey: 'settings.group.chat',
+    icon: MessageSquare,
+    rows: (
+      <>
+        <SettingsRow
+          title="settings.chatWidth"
+          keywords="settings.keywords.chatWidth"
+          desc={t('settings.chatWidthDesc')}
+          layout="stack"
+        >
+          <SegmentedControl
+            label={t('settings.chatWidth')}
+            options={CHAT_WIDTHS.map((w) => ({
+              value: w,
+              label: t(CHAT_WIDTH_LABEL[w]),
+              content: t(CHAT_WIDTH_LABEL[w]),
+            }))}
+            value={settings.chatWidth}
+            onChange={(v) => onUpdateSetting('chatWidth', v)}
+            className="self-start"
+          />
+        </SettingsRow>
+        <SettingsRow
+          title="settings.markdownStyle"
+          keywords="settings.keywords.markdownStyle"
+          desc={t('settings.markdownStyleDesc')}
+          layout="stack"
+        >
+          <SegmentedControl
+            label={t('settings.markdownStyle')}
+            variant="cards"
+            options={MARKDOWN_STYLES.map((m) => ({
+              value: m,
+              label: t(MARKDOWN_STYLE_LABEL[m]),
+              content: (
+                <>
+                  <MarkdownStylePreview style={m} />
+                  <span className="truncate">{t(MARKDOWN_STYLE_LABEL[m])}</span>
+                </>
+              ),
+            }))}
+            value={settings.markdownStyle}
+            onChange={(v) => onUpdateSetting('markdownStyle', v)}
+          />
+        </SettingsRow>
+        <SettingsRow
+          title="settings.chatRunningChip"
+          keywords="settings.keywords.chatRunningChip"
+          desc={t('settings.chatRunningChipDesc')}
+        >
+          <Switch
+            label={t('settings.chatRunningChip')}
+            checked={settings.chatRunningChip}
+            onChange={(v) => onUpdateSetting('chatRunningChip', v)}
+          />
+        </SettingsRow>
+        {/* A phone sends with its button; Enter there is a new line */}
+        {!isMobile && (
           <SettingsRow
-            title="settings.ime"
-            desc={imeOption && t(imeOption.desc)}
+            title="settings.chatSend"
+            desc={chatSendOption && t(chatSendOption.desc)}
           >
             <SegmentedControl
-              label={t('settings.ime')}
-              options={IME_SEND_OPTIONS.map((o) => ({
+              label={t('settings.chatSend')}
+              options={CHAT_SEND_OPTIONS.map((o) => ({
                 value: o.value,
                 label: t(o.label),
                 content: t(o.label),
               }))}
-              value={settings.imeSendBehavior}
-              onChange={(v) => onUpdateSetting('imeSendBehavior', v)}
+              value={settings.chatSendKey}
+              onChange={(v) => onUpdateSetting('chatSendKey', v)}
             />
           </SettingsRow>
-          {/* A phone sends with its button; Enter there is a new line */}
-          {!isMobile && (
-            <SettingsRow
-              title="settings.chatSend"
-              desc={chatSendOption && t(chatSendOption.desc)}
-            >
-              <SegmentedControl
-                label={t('settings.chatSend')}
-                options={CHAT_SEND_OPTIONS.map((o) => ({
-                  value: o.value,
-                  label: t(o.label),
-                  content: t(o.label),
-                }))}
-                value={settings.chatSendKey}
-                onChange={(v) => onUpdateSetting('chatSendKey', v)}
-              />
-            </SettingsRow>
-          )}
-          {tmuxBufferSupported && (
-            <SettingsRow title="settings.paste" desc={pasteOption?.desc}>
-              <SegmentedControl
-                label={t('settings.paste')}
-                options={pasteOptions.map((o) => ({
-                  value: o.value,
-                  label: o.label,
-                  content: o.label,
-                }))}
-                value={settings.pasteSource}
-                onChange={(v) => onUpdateSetting('pasteSource', v)}
-              />
-            </SettingsRow>
-          )}
-          <SettingsRow
-            title="settings.toolbarExpanded"
-            desc={t('settings.toolbarExpandedDesc')}
-          >
-            <Switch
-              label={t('settings.toolbarExpanded')}
-              checked={settings.toolbarDefaultExpanded}
-              onChange={(v) => onUpdateSetting('toolbarDefaultExpanded', v)}
-            />
-          </SettingsRow>
-          {/* A phone has no keyboard of its own: the toolbar always shows */}
-          {!isMobile && (
-            <SettingsRow
-              title="settings.keyToolbar"
-              desc={t('settings.keyToolbarDesc')}
-            >
-              <Switch
-                label={t('settings.keyToolbar')}
-                checked={settings.showKeyToolbar}
-                onChange={(v) => onUpdateSetting('showKeyToolbar', v)}
-              />
-            </SettingsRow>
-          )}
-        </>
-      ),
-    },
-    ...(shortcuts
-      ? [
-          {
-            id: 'shortcuts',
-            titleKey: 'settings.group.shortcuts' as const,
-            icon: Command,
-            rows: (
-              <SearchGate>
-                <ShortcutsSection commands={shortcuts} />
-              </SearchGate>
-            ),
-          },
-        ]
-      : []),
-    {
-      id: 'terminal',
-      titleKey: 'common.terminal',
-      icon: SquareTerminal,
-      rows: (
-        <>
-          <TerminalFontRow
-            value={settings.terminalFont}
-            onSave={(v) => onUpdateSetting('terminalFont', v)}
+        )}
+      </>
+    ),
+  })
+
+  groups.push({
+    id: 'terminal',
+    cluster: 'general',
+    titleKey: 'common.terminal',
+    icon: SquareTerminal,
+    rows: (
+      <>
+        <TerminalFontRow
+          value={settings.terminalFont}
+          onSave={(v) => onUpdateSetting('terminalFont', v)}
+        />
+        <SettingsRow
+          title="settings.contextMenu"
+          desc={t('settings.contextMenuDesc')}
+        >
+          <Switch
+            label={t('settings.contextMenu')}
+            checked={settings.disableContextMenu}
+            onChange={(v) => onUpdateSetting('disableContextMenu', v)}
           />
+        </SettingsRow>
+        <SettingsRow
+          title="settings.copyOnSelect"
+          keywords="settings.keywords.copyOnSelect"
+          desc={t('settings.copyOnSelectDesc')}
+        >
+          <Switch
+            label={t('settings.copyOnSelect')}
+            checked={settings.copyOnSelect}
+            onChange={(v) => onUpdateSetting('copyOnSelect', v)}
+          />
+        </SettingsRow>
+        <SettingsRow
+          title="settings.gpuRenderer"
+          keywords="settings.keywords.gpuRenderer"
+          desc={t('settings.gpuRendererDesc')}
+        >
+          <Switch
+            label={t('settings.gpuRenderer')}
+            checked={settings.gpuRenderer}
+            onChange={(v) => onUpdateSetting('gpuRenderer', v)}
+          />
+        </SettingsRow>
+        {layoutViewSupported && (
           <SettingsRow
-            title="settings.contextMenu"
-            desc={t('settings.contextMenuDesc')}
+            title="settings.layoutView"
+            desc={t('settings.layoutViewDesc')}
           >
             <Switch
-              label={t('settings.contextMenu')}
-              checked={settings.disableContextMenu}
-              onChange={(v) => onUpdateSetting('disableContextMenu', v)}
+              label={t('settings.layoutView')}
+              checked={settings.herdrLayoutView}
+              onChange={(v) => onUpdateSetting('herdrLayoutView', v)}
             />
           </SettingsRow>
+        )}
+        {driveSizeSupported && (
           <SettingsRow
-            title="settings.copyOnSelect"
-            keywords="settings.keywords.copyOnSelect"
-            desc={t('settings.copyOnSelectDesc')}
+            title="settings.fitPane"
+            desc={t('settings.fitPaneDesc')}
           >
             <Switch
-              label={t('settings.copyOnSelect')}
-              checked={settings.copyOnSelect}
-              onChange={(v) => onUpdateSetting('copyOnSelect', v)}
+              label={t('settings.fitPane')}
+              checked={settings.fitPaneToDevice}
+              onChange={(v) => onUpdateSetting('fitPaneToDevice', v)}
             />
           </SettingsRow>
+        )}
+        {(hcLayoutSource || hcRestoreScreen) && (
+          <SearchGate rows>
+            {hcLayoutSource && (
+              <HcLayoutSourceRow onChange={onHcLayoutSourceChange} />
+            )}
+            {hcRestoreScreen && <HcRestoreScreenRow />}
+          </SearchGate>
+        )}
+      </>
+    ),
+  })
+
+  groups.push({
+    id: 'keyboard',
+    cluster: 'general',
+    titleKey: 'settings.group.keyboard',
+    icon: Keyboard,
+    summary: imeOption && t(imeOption.label),
+    rows: (
+      <>
+        <SettingsRow title="settings.ime" desc={imeOption && t(imeOption.desc)}>
+          <SegmentedControl
+            label={t('settings.ime')}
+            options={IME_SEND_OPTIONS.map((o) => ({
+              value: o.value,
+              label: t(o.label),
+              content: t(o.label),
+            }))}
+            value={settings.imeSendBehavior}
+            onChange={(v) => onUpdateSetting('imeSendBehavior', v)}
+          />
+        </SettingsRow>
+        {tmuxBufferSupported && (
+          <SettingsRow title="settings.paste" desc={pasteOption?.desc}>
+            <SegmentedControl
+              label={t('settings.paste')}
+              options={pasteOptions.map((o) => ({
+                value: o.value,
+                label: o.label,
+                content: o.label,
+              }))}
+              value={settings.pasteSource}
+              onChange={(v) => onUpdateSetting('pasteSource', v)}
+            />
+          </SettingsRow>
+        )}
+        <SettingsRow
+          title="settings.toolbarExpanded"
+          desc={t('settings.toolbarExpandedDesc')}
+        >
+          <Switch
+            label={t('settings.toolbarExpanded')}
+            checked={settings.toolbarDefaultExpanded}
+            onChange={(v) => onUpdateSetting('toolbarDefaultExpanded', v)}
+          />
+        </SettingsRow>
+        {/* A phone has no keyboard of its own: the toolbar always shows */}
+        {!isMobile && (
           <SettingsRow
-            title="settings.gpuRenderer"
-            keywords="settings.keywords.gpuRenderer"
-            desc={t('settings.gpuRendererDesc')}
+            title="settings.keyToolbar"
+            desc={t('settings.keyToolbarDesc')}
           >
             <Switch
-              label={t('settings.gpuRenderer')}
-              checked={settings.gpuRenderer}
-              onChange={(v) => onUpdateSetting('gpuRenderer', v)}
+              label={t('settings.keyToolbar')}
+              checked={settings.showKeyToolbar}
+              onChange={(v) => onUpdateSetting('showKeyToolbar', v)}
             />
           </SettingsRow>
-          {layoutViewSupported && (
-            <SettingsRow
-              title="settings.layoutView"
-              desc={t('settings.layoutViewDesc')}
-            >
-              <Switch
-                label={t('settings.layoutView')}
-                checked={settings.herdrLayoutView}
-                onChange={(v) => onUpdateSetting('herdrLayoutView', v)}
-              />
-            </SettingsRow>
-          )}
-          {driveSizeSupported && (
-            <SettingsRow
-              title="settings.fitPane"
-              desc={t('settings.fitPaneDesc')}
-            >
-              <Switch
-                label={t('settings.fitPane')}
-                checked={settings.fitPaneToDevice}
-                onChange={(v) => onUpdateSetting('fitPaneToDevice', v)}
-              />
-            </SettingsRow>
-          )}
-          {(hcLayoutSource || hcRestoreScreen) && (
-            <SearchGate rows>
-              {hcLayoutSource && (
-                <HcLayoutSourceRow onChange={onHcLayoutSourceChange} />
-              )}
-              {hcRestoreScreen && <HcRestoreScreenRow />}
-            </SearchGate>
-          )}
-        </>
-      ),
-    },
-    {
-      id: 'sessions',
-      titleKey: 'settings.group.sessions',
-      icon: Layers,
+        )}
+      </>
+    ),
+  })
+
+  if (shortcuts) {
+    groups.push({
+      id: 'shortcuts',
+      cluster: 'general',
+      titleKey: 'settings.group.shortcuts',
+      icon: Command,
       rows: (
-        <>
-          <SettingsRow
-            title="settings.sidebarLayout"
-            desc={t('settings.sidebarLayoutDesc')}
-          >
-            <SegmentedControl
-              label={t('settings.sidebarLayout')}
-              options={SIDEBAR_LAYOUTS.map((l) => ({
-                value: l,
-                label: t(SIDEBAR_LAYOUT_LABEL[l]),
-                content: t(SIDEBAR_LAYOUT_LABEL[l]),
-              }))}
-              value={settings.sidebarLayout}
-              onChange={(v) => onUpdateSetting('sidebarLayout', v)}
-            />
-          </SettingsRow>
-          <SettingsRow
-            title="settings.tabs"
-            desc={t(
-              compactSidebar
-                ? 'settings.tabsForcedByCompact'
-                : 'settings.tabsDesc',
-            )}
-          >
-            <Switch
-              label={t('settings.tabs')}
-              checked={settings.showSessionTabs || compactSidebar}
-              disabled={compactSidebar}
-              onChange={(v) => onUpdateSetting('showSessionTabs', v)}
-            />
-          </SettingsRow>
-          <SettingsRow
-            title="settings.tabGroups"
-            desc={t('settings.tabGroupsDesc')}
-          >
-            <Switch
-              label={t('settings.tabGroups')}
-              checked={settings.tabGroups}
-              onChange={(v) => onUpdateSetting('tabGroups', v)}
-            />
-          </SettingsRow>
-          {settings.tabGroups && (
-            <SettingsRow
-              title="settings.tabGroupsLayout"
-              desc={t('settings.tabGroupsLayoutDesc')}
-            >
-              <SegmentedControl
-                label={t('settings.tabGroupsLayout')}
-                options={TAB_GROUPS_LAYOUTS.map((l) => ({
-                  value: l,
-                  content: t(TAB_GROUPS_LAYOUT_LABEL[l]),
-                }))}
-                value={settings.tabGroupsLayout}
-                onChange={(v) => onUpdateSetting('tabGroupsLayout', v)}
-              />
-            </SettingsRow>
-          )}
-          {settings.tabGroups && (
-            <SettingsRow
-              title="settings.tabGroupsSort"
-              desc={t('settings.tabGroupsSortDesc')}
-            >
-              <Switch
-                label={t('settings.tabGroupsSort')}
-                checked={settings.tabGroupsSort}
-                onChange={(v) => onUpdateSetting('tabGroupsSort', v)}
-              />
-            </SettingsRow>
-          )}
-          {/* The phone header keeps its own controls */}
-          {!isMobile && (
-            <SettingsRow
-              title="settings.toolbarPosition"
-              desc={t('settings.toolbarPositionDesc')}
-            >
-              <SegmentedControl
-                label={t('settings.toolbarPosition')}
-                options={TOOLBAR_POSITIONS.map((p) => ({
-                  value: p,
-                  label: t(TOOLBAR_POSITION_LABEL[p]),
-                  content: t(TOOLBAR_POSITION_LABEL[p]),
-                }))}
-                value={settings.toolbarPosition}
-                onChange={(v) => onUpdateSetting('toolbarPosition', v)}
-              />
-            </SettingsRow>
-          )}
-          <SettingsRow
-            title="settings.blockedFirst"
-            desc={t(
-              compactSidebar
-                ? 'settings.blockedFirstOffByCompact'
-                : 'settings.blockedFirstDesc',
-            )}
-          >
-            <Switch
-              label={t('settings.blockedFirst')}
-              checked={settings.sortBlockedFirst}
-              disabled={compactSidebar}
-              onChange={(v) => onUpdateSetting('sortBlockedFirst', v)}
-            />
-          </SettingsRow>
-          {!readOnly && (
-            <NotifyAgentsRow
-              enabled={settings.notifyAgents}
-              onChange={(v) => onUpdateSetting('notifyAgents', v)}
-              pushAvailable={pushAvailable}
-              onEnable={onEnableNotify}
-              onDisable={onDisableNotify}
-            />
-          )}
-          <SettingsRow
-            title="settings.inAppAlerts"
-            desc={t('settings.inAppAlerts.desc')}
-          >
-            <Switch
-              label={t('settings.inAppAlerts')}
-              checked={settings.inAppAlerts}
-              onChange={(v) => onUpdateSetting('inAppAlerts', v)}
-            />
-          </SettingsRow>
-          <SettingsRow
-            title="settings.notifyDone"
-            desc={t('settings.notifyDone.desc')}
-            layout="stack"
-          >
-            <SegmentedControl
-              label={t('settings.notifyDone')}
-              options={NOTIFY_DONE_MODES.map((value) => ({
-                value,
-                content: t(`settings.notifyDone.${value}`),
-              }))}
-              value={settings.notifyDone}
-              onChange={(v) => onUpdateSetting('notifyDone', v)}
-              className="self-start"
-            />
-          </SettingsRow>
-          {badgeSupported() && (
-            <SettingsRow
-              title="settings.appBadge"
-              desc={t('settings.appBadgeDesc')}
-            >
-              <Switch
-                label={t('settings.appBadge')}
-                checked={settings.appBadge}
-                onChange={(v) => onUpdateSetting('appBadge', v)}
-              />
-            </SettingsRow>
-          )}
-          <SettingsRow
-            title="settings.pageTitle"
-            desc={t('settings.pageTitleDesc')}
-          >
-            <Switch
-              label={t('settings.pageTitle')}
-              checked={settings.pageTitle}
-              onChange={(v) => onUpdateSetting('pageTitle', v)}
-            />
-          </SettingsRow>
-          <SettingsRow
-            title="settings.stuck"
-            desc={t('settings.stuckDesc', { minutes: settings.stuckMinutes })}
-          >
-            <select
-              aria-label={t('settings.stuckAfter')}
-              value={settings.stuckMinutes}
-              onChange={(e) =>
-                onUpdateSetting('stuckMinutes', Number(e.target.value))
-              }
-              className={`px-2 ${CONTROL} ${FOCUS_RING}`}
-            >
-              {STUCK_MINUTES_OPTIONS.map((v) => (
-                <option key={v} value={v}>
-                  {t('settings.minutes', { n: v })}
-                </option>
-              ))}
-            </select>
-          </SettingsRow>
-          <SettingsRow title="settings.usage" desc={t('settings.usageDesc')}>
-            <Switch
-              label={t('settings.usage')}
-              checked={settings.showUsageChip}
-              onChange={(v) => onUpdateSetting('showUsageChip', v)}
-            />
-          </SettingsRow>
-          <SettingsRow title="settings.cost" desc={t('settings.costDesc')}>
-            <Switch
-              label={t('settings.cost')}
-              checked={settings.showCost}
-              onChange={(v) => onUpdateSetting('showCost', v)}
-            />
-          </SettingsRow>
-          <SettingsRow
-            title="settings.hostChip"
-            desc={t('settings.hostChipDesc')}
-          >
-            <Switch
-              label={t('settings.hostChip')}
-              checked={settings.showHostChip}
-              onChange={(v) => onUpdateSetting('showHostChip', v)}
-            />
-          </SettingsRow>
-          <SettingsRow
-            title="settings.poll"
-            keywords="settings.keywords.poll"
-            desc={t('settings.pollDesc', {
-              interval: formatSeconds(settings.pollInterval, t),
-            })}
-          >
-            <select
-              aria-label={t('settings.poll')}
-              value={settings.pollInterval}
-              onChange={(e) =>
-                onUpdateSetting('pollInterval', Number(e.target.value))
-              }
-              className={`px-2 ${CONTROL} ${FOCUS_RING}`}
-            >
-              {POLL_INTERVAL_OPTIONS.map((v) => (
-                <option key={v} value={v}>
-                  {formatSeconds(v, t)}
-                </option>
-              ))}
-            </select>
-          </SettingsRow>
-        </>
+        <SearchGate>
+          <ShortcutsSection commands={shortcuts} />
+        </SearchGate>
       ),
-    },
-  ]
+    })
+  }
+
+  groups.push({
+    id: 'notifications',
+    cluster: 'general',
+    titleKey: 'settings.group.notifications',
+    icon: Bell,
+    keywords: 'settings.keywords.notifications',
+    rows: (
+      <>
+        {!readOnly && (
+          <NotifyAgentsRow
+            enabled={settings.notifyAgents}
+            onChange={(v) => onUpdateSetting('notifyAgents', v)}
+            pushAvailable={pushAvailable}
+            onEnable={onEnableNotify}
+            onDisable={onDisableNotify}
+          />
+        )}
+        <SettingsRow
+          title="settings.inAppAlerts"
+          desc={t('settings.inAppAlerts.desc')}
+        >
+          <Switch
+            label={t('settings.inAppAlerts')}
+            checked={settings.inAppAlerts}
+            onChange={(v) => onUpdateSetting('inAppAlerts', v)}
+          />
+        </SettingsRow>
+        <SettingsRow
+          title="settings.notifyDone"
+          desc={t('settings.notifyDone.desc')}
+          layout="stack"
+        >
+          <SegmentedControl
+            label={t('settings.notifyDone')}
+            options={NOTIFY_DONE_MODES.map((value) => ({
+              value,
+              content: t(`settings.notifyDone.${value}`),
+            }))}
+            value={settings.notifyDone}
+            onChange={(v) => onUpdateSetting('notifyDone', v)}
+            className="self-start"
+          />
+        </SettingsRow>
+        {badgeSupported() && (
+          <SettingsRow
+            title="settings.appBadge"
+            desc={t('settings.appBadgeDesc')}
+          >
+            <Switch
+              label={t('settings.appBadge')}
+              checked={settings.appBadge}
+              onChange={(v) => onUpdateSetting('appBadge', v)}
+            />
+          </SettingsRow>
+        )}
+        <SettingsRow
+          title="settings.pageTitle"
+          desc={t('settings.pageTitleDesc')}
+        >
+          <Switch
+            label={t('settings.pageTitle')}
+            checked={settings.pageTitle}
+            onChange={(v) => onUpdateSetting('pageTitle', v)}
+          />
+        </SettingsRow>
+        <SettingsRow
+          title="settings.stuck"
+          desc={t('settings.stuckDesc', { minutes: settings.stuckMinutes })}
+        >
+          <select
+            aria-label={t('settings.stuckAfter')}
+            value={settings.stuckMinutes}
+            onChange={(e) =>
+              onUpdateSetting('stuckMinutes', Number(e.target.value))
+            }
+            className={`px-2 ${CONTROL} ${FOCUS_RING}`}
+          >
+            {STUCK_MINUTES_OPTIONS.map((v) => (
+              <option key={v} value={v}>
+                {t('settings.minutes', { n: v })}
+              </option>
+            ))}
+          </select>
+        </SettingsRow>
+      </>
+    ),
+  })
 
   groups.push({
     id: 'files',
+    cluster: 'general',
     titleKey: 'common.files',
     icon: Folder,
     rows: (
@@ -2030,11 +2078,27 @@ export function SettingsModal({
   })
 
   groups.push({
-    id: 'planLimits',
-    titleKey: 'settings.planLimits',
+    id: 'usage',
+    cluster: 'agents',
+    titleKey: 'settings.group.usage',
     icon: Gauge,
+    keywords: 'settings.keywords.usage',
     rows: (
       <>
+        <SettingsRow title="settings.usage" desc={t('settings.usageDesc')}>
+          <Switch
+            label={t('settings.usage')}
+            checked={settings.showUsageChip}
+            onChange={(v) => onUpdateSetting('showUsageChip', v)}
+          />
+        </SettingsRow>
+        <SettingsRow title="settings.cost" desc={t('settings.costDesc')}>
+          <Switch
+            label={t('settings.cost')}
+            checked={settings.showCost}
+            onChange={(v) => onUpdateSetting('showCost', v)}
+          />
+        </SettingsRow>
         <SettingsRow
           title="settings.planLimits"
           desc={t('settings.planLimitsDesc')}
@@ -2076,6 +2140,7 @@ export function SettingsModal({
   if (!readOnly) {
     groups.push({
       id: 'claudeQuestions',
+      cluster: 'agents',
       titleKey: 'settings.group.claudeQuestions',
       keywords: 'settings.keywords.claudeQuestions',
       icon: MessageCircleQuestion,
@@ -2087,37 +2152,10 @@ export function SettingsModal({
     })
   }
 
-  if (devices) {
-    groups.push({
-      id: 'devices',
-      titleKey: 'settings.group.devices',
-      icon: Smartphone,
-      rows: (
-        <SearchGate>
-          <DevicesSection
-            onOpenOptions={isDesktop() ? () => openGroup('server') : undefined}
-          />
-        </SearchGate>
-      ),
-    })
-  }
-
-  if (signins) {
-    groups.push({
-      id: 'signins',
-      titleKey: 'settings.group.signins',
-      icon: KeyRound,
-      rows: (
-        <SearchGate>
-          <SigninsSection logOut={onLogout} />
-        </SearchGate>
-      ),
-    })
-  }
-
   if (templates) {
     groups.push({
       id: 'templates',
+      cluster: 'agents',
       titleKey: 'settings.group.templates',
       icon: MessageSquareText,
       rows: (
@@ -2131,6 +2169,7 @@ export function SettingsModal({
   if (!readOnly && (tasks || userTasks)) {
     groups.push({
       id: 'tasks',
+      cluster: 'agents',
       titleKey: 'common.tasks',
       icon: ListChecks,
       rows: (
@@ -2178,56 +2217,10 @@ export function SettingsModal({
     })
   }
 
-  groups.push({
-    id: 'transfer',
-    titleKey: 'settings.group.transfer',
-    icon: ArrowDownUp,
-    rows: (
-      <SearchGate>
-        <SettingsTransferSection />
-      </SearchGate>
-    ),
-  })
-
   if (isDesktop()) {
     groups.push({
-      id: 'server',
-      titleKey: 'settings.group.server',
-      icon: Laptop,
-      cards: true,
-      rows: (
-        <SearchGate>
-          <div className={ITEM_LIST}>
-            <ServerSection />
-          </div>
-          <StartOptionsSection
-            onOpenUpdates={updates ? () => openGroup('updates') : undefined}
-          />
-        </SearchGate>
-      ),
-    })
-    groups.push({
-      id: 'machines',
-      titleKey: 'settings.group.machines',
-      icon: Server,
-      rows: (
-        <SearchGate>
-          <MachinesSection />
-        </SearchGate>
-      ),
-    })
-    groups.push({
-      id: 'logs',
-      titleKey: 'settings.group.logs',
-      icon: ScrollText,
-      rows: (
-        <SearchGate>
-          <LogsSection />
-        </SearchGate>
-      ),
-    })
-    groups.push({
       id: 'skills',
+      cluster: 'agents',
       titleKey: 'settings.group.skills',
       icon: Sparkles,
       rows: (
@@ -2236,8 +2229,111 @@ export function SettingsModal({
         </SearchGate>
       ),
     })
+  }
+
+  if (isDesktop()) {
+    groups.push({
+      id: 'server',
+      cluster: 'connections',
+      titleKey: 'settings.group.server',
+      keywords: 'settings.keywords.server',
+      icon: Laptop,
+      cards: true,
+      rows: (
+        <SearchGate>
+          <div className={ITEM_LIST}>
+            <ServerSection />
+          </div>
+          <StartOptionsSection
+            onOpenUpdates={updates ? () => openGroup('about') : undefined}
+          />
+          <div className="pt-4">
+            <SettingsCard title={t('settings.logs.title')}>
+              <LogsSection />
+            </SettingsCard>
+          </div>
+        </SearchGate>
+      ),
+    })
+    groups.push({
+      id: 'machines',
+      cluster: 'connections',
+      titleKey: 'settings.group.machines',
+      icon: Server,
+      rows: (
+        <SearchGate>
+          <MachinesSection />
+        </SearchGate>
+      ),
+    })
+  }
+
+  // Not in the header's menu in the desktop app: it pairs itself again with
+  // one press on its sign-in page, so signing out is for signing in as
+  // another user or pairing anew, not for locking anyone out
+  const signOut = isDesktop() && onLogout && onLogoutClear
+  if (devices || signins || signOut) {
+    groups.push({
+      id: 'devices',
+      cluster: 'connections',
+      titleKey: 'settings.group.devices',
+      keywords: 'settings.keywords.devices',
+      icon: Smartphone,
+      cards: true,
+      rows: (
+        <SearchGate>
+          <div className="flex flex-col gap-4 pt-1">
+            {devices && (
+              <SettingsCard title={t('settings.devices.title')}>
+                <DevicesSection
+                  onOpenOptions={
+                    isDesktop() ? () => openGroup('server') : undefined
+                  }
+                  reload={devicesReload}
+                />
+              </SettingsCard>
+            )}
+            {signins && (
+              <SettingsCard title={t('settings.signins.title')}>
+                <SigninsSection
+                  logOut={onLogout}
+                  onRevoked={() => setDevicesReload((n) => n + 1)}
+                />
+              </SettingsCard>
+            )}
+            {signOut && (
+              <SettingsCard title={t('settings.signOut.title')}>
+                <SettingsRow
+                  title="settings.signOut.logout"
+                  desc={t('settings.signOut.logoutDesc')}
+                >
+                  <Button variant="secondary" onClick={() => void onLogout?.()}>
+                    {t('shell.menu.logout')}
+                  </Button>
+                </SettingsRow>
+                <SettingsRow
+                  title="settings.signOut.logoutClear"
+                  desc={t('settings.signOut.logoutClearDesc')}
+                >
+                  <Button
+                    variant="danger"
+                    onClick={() => void onLogoutClear?.()}
+                  >
+                    {t('settings.signOut.logoutClearButton')}
+                  </Button>
+                </SettingsRow>
+              </SettingsCard>
+            )}
+          </div>
+        </SearchGate>
+      ),
+    })
+  }
+
+  if (isDesktop()) {
     groups.push({
       id: 'desktopApp',
+      cluster: 'connections',
       titleKey: 'settings.group.desktopApp',
       keywords: 'settings.keywords.desktopApp',
       icon: AppWindow,
@@ -2247,89 +2343,67 @@ export function SettingsModal({
         </SearchGate>
       ),
     })
-    // Not in the header's menu here: the app pairs itself again with one
-    // press on its sign-in page, so signing out is for signing in as
-    // another user or pairing anew, not for locking anyone out
-    if (onLogout && onLogoutClear) {
-      groups.push({
-        id: 'signOut',
-        titleKey: 'settings.group.signOut',
-        keywords: 'settings.keywords.signOut',
-        icon: LogOut,
-        rows: (
-          <SearchGate>
-            <SettingsRow
-              title="settings.signOut.logout"
-              desc={t('settings.signOut.logoutDesc')}
-            >
-              <Button variant="secondary" onClick={() => void onLogout()}>
-                {t('shell.menu.logout')}
-              </Button>
-            </SettingsRow>
-            <SettingsRow
-              title="settings.signOut.logoutClear"
-              desc={t('settings.signOut.logoutClearDesc')}
-            >
-              <Button variant="danger" onClick={() => void onLogoutClear()}>
-                {t('settings.signOut.logoutClearButton')}
-              </Button>
-            </SettingsRow>
-          </SearchGate>
-        ),
-      })
-    }
   }
 
-  if (updates) {
-    groups.push({
-      id: 'updates',
-      titleKey: 'settings.group.updates',
-      keywords: 'settings.keywords.updates',
-      icon: RefreshCw,
-      rows: (
-        <SearchGate>
-          <UpdatesSection {...updates} />
-        </SearchGate>
-      ),
-    })
-  }
-
-  if (hasActions) {
-    groups.push({
-      id: 'data',
-      titleKey: 'settings.group.data',
-      keywords: 'settings.keywords.data',
-      icon: LifeBuoy,
-      rows: (
-        <SearchGate>
-          <div className="flex flex-col gap-1 px-4 py-2.5 ui-native:bg-surface-raised">
-            {onShowWelcome && (
-              <Button variant="ghost" onClick={onShowWelcome}>
-                {t('settings.showWelcome')}
-              </Button>
-            )}
-            {onStartTour && (
-              <Button variant="ghost" onClick={onStartTour}>
-                {t('settings.takeTour')}
-              </Button>
-            )}
-            {onClearHistory && (
-              <Button
-                variant="danger"
-                disabled={historyCount === 0}
-                onClick={onClearHistory}
-              >
-                <Trash2 size={16} aria-hidden="true" />
-                {t('settings.clearHistory', { count: historyCount })}
-              </Button>
-            )}
+  groups.push({
+    id: 'data',
+    cluster: 'more',
+    titleKey: 'settings.group.data',
+    keywords: 'settings.keywords.data',
+    icon: ArrowDownUp,
+    rows: (
+      <SearchGate>
+        <SettingsTransferSection />
+        {onClearHistory && (
+          <div className="flex flex-col border-t border-border px-4 py-2.5 ui-native:bg-surface-raised">
+            <Button
+              variant="danger"
+              disabled={historyCount === 0}
+              onClick={onClearHistory}
+            >
+              <Trash2 size={16} aria-hidden="true" />
+              {t('settings.clearHistory', { count: historyCount })}
+            </Button>
           </div>
+        )}
+      </SearchGate>
+    ),
+  })
+
+  if (updates || onShowWelcome || onStartTour) {
+    groups.push({
+      id: 'about',
+      cluster: 'more',
+      titleKey: 'settings.group.about',
+      keywords: 'settings.keywords.about',
+      icon: Info,
+      rows: (
+        <SearchGate>
+          {updates && <UpdatesSection {...updates} />}
+          {(onShowWelcome || onStartTour) && (
+            <div
+              className={`flex flex-col gap-1 px-4 py-2.5 ui-native:bg-surface-raised ${
+                updates ? 'border-t border-border' : ''
+              }`}
+            >
+              {onShowWelcome && (
+                <Button variant="ghost" onClick={onShowWelcome}>
+                  {t('settings.showWelcome')}
+                </Button>
+              )}
+              {onStartTour && (
+                <Button variant="ghost" onClick={onStartTour}>
+                  {t('settings.takeTour')}
+                </Button>
+              )}
+            </div>
+          )}
         </SearchGate>
       ),
     })
   }
 
-  // A group can vanish (Data & help without handlers) while it is selected
+  // A group can vanish (About without updates or handlers) while it is selected
   const shownGroup = groups.some((g) => g.id === activeGroup)
     ? activeGroup
     : groups[0].id
@@ -2337,6 +2411,82 @@ export function SettingsModal({
   const shown = groups.find((g) => g.id === shownGroup)
   // A phone shows the list or one group, never both
   const showList = !isMobile || phoneList
+
+  // The rail's and a phone list's runs of pages, without a run left empty
+  const clusters = CLUSTERS.map((cluster) => ({
+    cluster,
+    pages: groups.filter((g) => g.cluster === cluster),
+  })).filter((c) => c.pages.length > 0)
+
+  const phoneButton = (g: GroupDef) => (
+    <button
+      key={g.id}
+      type="button"
+      data-group-button={g.id}
+      // Named by the group alone; the summary describes it
+      aria-labelledby={`${navId}-${g.id}-name`}
+      aria-describedby={g.summary ? `${navId}-${g.id}` : undefined}
+      onClick={(e) => {
+        byKeyboard.current = e.detail === 0
+        openGroup(g.id)
+      }}
+      className={`flex min-h-touch w-full items-center gap-3 px-4 py-2 text-left ui-native:bg-surface-raised ${FOCUS_RING} focus-visible:-outline-offset-2`}
+    >
+      <g.icon size={16} aria-hidden="true" className="shrink-0 text-fg-muted" />
+      <span className="min-w-0 flex-1">
+        <span
+          id={`${navId}-${g.id}-name`}
+          className="block text-[15px] text-fg ui-terminal:font-label ui-terminal:text-[13px]"
+        >
+          {t(g.titleKey)}
+        </span>
+        {g.summary && (
+          <span
+            id={`${navId}-${g.id}`}
+            className="block truncate text-[12px] text-fg-muted"
+          >
+            {g.summary}
+          </span>
+        )}
+      </span>
+      <ChevronRight
+        size={16}
+        aria-hidden="true"
+        className="shrink-0 text-fg-subtle"
+      />
+    </button>
+  )
+
+  const railButton = (g: GroupDef) => (
+    <button
+      key={g.id}
+      type="button"
+      data-group-button={g.id}
+      aria-current={!searching && g.id === shownGroup ? 'true' : undefined}
+      onClick={(e) =>
+        searching
+          ? openFromResults(g.id, null, e.detail === 0)
+          : openGroup(g.id)
+      }
+      // Grows with its label: a long one wraps to a second line
+      // rather than spilling onto the next button
+      className={`flex min-h-9 shrink-0 items-center gap-2.5 rounded-control px-3 py-1.5 text-left leading-snug pointer-coarse:min-h-touch text-[14px] ui-terminal:font-label ui-terminal:text-[13px] ${FOCUS_RING} ${
+        !searching && g.id === shownGroup
+          ? 'bg-accent-soft font-semibold text-fg ui-terminal:shadow-[inset_2px_0_0_var(--color-accent)]'
+          : 'text-fg-muted hover:bg-surface hover:text-fg'
+      }`}
+    >
+      {/* A wrapped label goes on under its title, not under the icon */}
+      <g.icon
+        size={16}
+        aria-hidden="true"
+        className={`shrink-0 ${
+          !searching && g.id === shownGroup ? 'text-accent-text' : ''
+        }`}
+      />
+      <span className="min-w-0">{t(g.titleKey)}</span>
+    </button>
+  )
 
   return (
     <Sheet
@@ -2401,89 +2551,51 @@ export function SettingsModal({
                 aria-label={t('settings.groups')}
                 className={
                   isMobile
-                    ? `mt-3 flex flex-col ${ITEM_LIST}`
+                    ? 'mt-3 flex flex-col gap-5'
                     : 'flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overscroll-contain p-2 pt-1 scrollbar-hover'
                 }
               >
-                {groups.map((g) =>
-                  isMobile ? (
-                    <button
-                      key={g.id}
-                      type="button"
-                      data-group-button={g.id}
-                      // Named by the group alone; the summary describes it
-                      aria-labelledby={`${navId}-${g.id}-name`}
-                      aria-describedby={
-                        g.summary ? `${navId}-${g.id}` : undefined
-                      }
-                      onClick={(e) => {
-                        byKeyboard.current = e.detail === 0
-                        openGroup(g.id)
-                      }}
-                      className={`flex min-h-touch w-full items-center gap-3 px-4 py-2 text-left ui-native:bg-surface-raised ${FOCUS_RING} focus-visible:-outline-offset-2`}
-                    >
-                      <g.icon
-                        size={16}
-                        aria-hidden="true"
-                        className="shrink-0 text-fg-muted"
-                      />
-                      <span className="min-w-0 flex-1">
-                        <span
-                          id={`${navId}-${g.id}-name`}
-                          className="block text-[15px] text-fg ui-terminal:font-label ui-terminal:text-[13px]"
-                        >
-                          {t(g.titleKey)}
-                        </span>
-                        {g.summary && (
-                          <span
-                            id={`${navId}-${g.id}`}
-                            className="block truncate text-[12px] text-fg-muted"
+                {clusters.map(({ cluster, pages }, i) => {
+                  // A results list has headings of its own
+                  const title = !searching && CLUSTER_TITLE[cluster]
+                  // A phone: a card for each run of pages, its heading
+                  // above it, as a phone's own settings app draws them
+                  if (isMobile)
+                    return (
+                      <div key={cluster} className="flex flex-col">
+                        {title && (
+                          <p
+                            aria-hidden="true"
+                            data-cluster-heading={cluster}
+                            className="m-0 px-4 pb-1.5 font-label text-[11px] font-semibold uppercase tracking-wider text-fg-subtle"
                           >
-                            {g.summary}
-                          </span>
+                            {t(title)}
+                          </p>
                         )}
-                      </span>
-                      <ChevronRight
-                        size={16}
-                        aria-hidden="true"
-                        className="shrink-0 text-fg-subtle"
-                      />
-                    </button>
-                  ) : (
-                    <button
-                      key={g.id}
-                      type="button"
-                      data-group-button={g.id}
-                      aria-current={
-                        !searching && g.id === shownGroup ? 'true' : undefined
-                      }
-                      onClick={(e) =>
-                        searching
-                          ? openFromResults(g.id, null, e.detail === 0)
-                          : openGroup(g.id)
-                      }
-                      // Grows with its label: a long one wraps to a second line
-                      // rather than spilling onto the next button
-                      className={`flex min-h-9 shrink-0 items-center gap-2.5 rounded-control px-3 py-1.5 text-left leading-snug pointer-coarse:min-h-touch text-[14px] ui-terminal:font-label ui-terminal:text-[13px] ${FOCUS_RING} ${
-                        !searching && g.id === shownGroup
-                          ? 'bg-accent-soft font-semibold text-fg ui-terminal:shadow-[inset_2px_0_0_var(--color-accent)]'
-                          : 'text-fg-muted hover:bg-surface hover:text-fg'
-                      }`}
-                    >
-                      {/* A wrapped label goes on under its title, not under the icon */}
-                      <g.icon
-                        size={16}
-                        aria-hidden="true"
-                        className={`shrink-0 ${
-                          !searching && g.id === shownGroup
-                            ? 'text-accent-text'
-                            : ''
-                        }`}
-                      />
-                      <span className="min-w-0">{t(g.titleKey)}</span>
-                    </button>
-                  ),
-                )}
+                        <div className={`flex flex-col ${ITEM_LIST}`}>
+                          {pages.map(phoneButton)}
+                        </div>
+                      </div>
+                    )
+                  return (
+                    <Fragment key={cluster}>
+                      {i > 0 &&
+                        !searching &&
+                        (title ? (
+                          <p
+                            aria-hidden="true"
+                            data-cluster-heading={cluster}
+                            className="m-0 shrink-0 px-3 pb-1 pt-3 font-label text-[11px] font-semibold uppercase tracking-wider text-fg-subtle"
+                          >
+                            {t(title)}
+                          </p>
+                        ) : (
+                          <div aria-hidden="true" className="h-3 shrink-0" />
+                        ))}
+                      {pages.map(railButton)}
+                    </Fragment>
+                  )
+                })}
               </nav>
             )}
           </div>

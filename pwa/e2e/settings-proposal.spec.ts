@@ -52,7 +52,7 @@ async function openTransfer(page: Page) {
   await page.getByRole('menuitem', { name: 'Settings' }).click()
   await page
     .getByRole('navigation', { name: 'Settings groups' })
-    .getByRole('button', { name: 'Export & import' })
+    .getByRole('button', { name: 'Data' })
     .click()
 }
 

@@ -256,7 +256,8 @@ Danh sách kiểm tra thủ công các tính năng của Termote trước khi ph
 ### Cài đặt
 
 - [ ] Cài đặt mở từ menu Tùy chọn khác (⋯): bảng toàn màn hình trên điện thoại, hộp thoại hai cột có cột nhóm bên trái trên máy tính
-- [ ] Có đủ các nhóm: Giao diện, Bàn phím, Terminal, Phiên, Dữ liệu & trợ giúp
+- [ ] Có đủ các nhóm: Giao diện, Thanh bên & tab, Chat, Terminal, Bàn phím, Thông báo, File; dưới tiêu
+      đề Agent có Mức sử dụng; Dữ liệu ở cuối, sau nó là Giới thiệu khi có màn hình chào hoặc hướng dẫn nhanh
 - [ ] Kiểu giao diện (Trung tính, Terminal, Theo hệ thống) áp dụng ngay và vẫn giữ sau khi tải lại
 - [ ] Escape đóng Cài đặt, Trợ giúp và cử chỉ, và Giới thiệu
 - [ ] Công tắc cách gửi của IME chạy đúng (Chỉ gửi chữ / Gửi + Enter)
@@ -266,7 +267,7 @@ Danh sách kiểm tra thủ công các tính năng của Termote trước khi ph
 - [ ] Công tắc hiện tab phiên chạy đúng (máy tính)
 - [ ] Ô chọn chu kỳ poll chạy đúng (3 giây đến 5 phút)
 - [ ] Nút kiểm tra cập nhật chạy đúng
-- [ ] Có Hiện màn hình chào và Xem hướng dẫn nhanh (Dữ liệu & trợ giúp)
+- [ ] Có Hiện màn hình chào và Xem hướng dẫn nhanh (Giới thiệu)
 - [ ] Ngôn ngữ: Auto / English / Tiếng Việt, áp dụng ngay cho cả ứng dụng (không tải lại), `<html lang>` đổi theo
 - [ ] Thiết bị đã lưu `language: 'vi'` từ trước thấy banner tiếng Việt; Đã hiểu hoặc Chuyển về English thì banner ẩn hẳn; để Auto trên trình duyệt tiếng Việt thì không có banner
 - [ ] Nút xóa lịch sử chạy đúng
@@ -428,7 +429,7 @@ Windows 11 (26200) với Herdr 0.9.4 (#395).
 
 Dùng bản build production (service worker tắt trong `pnpm dev`) và một pane đang chạy Claude Code.
 
-- [ ] Cài đặt → Phiên → "Thông báo khi agent cần bạn": bật lên thì trình duyệt xin quyền;
+- [ ] Cài đặt → Thông báo → "Thông báo khi agent cần bạn": bật lên thì trình duyệt xin quyền;
       bị từ chối thì ghi "Đã bị chặn trong cài đặt trình duyệt" và vẫn tắt
 - [ ] Chrome trên máy tính, tab đang ở nền: một hộp thoại xin quyền tạo đúng một thông báo "Agent cần bạn";
       bấm vào thì tab được focus ở đúng pane đó
@@ -573,7 +574,7 @@ orchestrator.
       `termote status` hiện `RAM n% (x/2 GB limit)`
 - [ ] CPU trên 80% hoặc bộ nhớ trên 80% thì chip chuyển màu hổ phách, 95% thì đỏ; pin từ 20% trở xuống
       khi đang xả thì chuyển hổ phách, 10% thì đỏ
-- [ ] Tắt Cài đặt > Phiên > **Số liệu server trên thanh tiêu đề**: chip biến mất và không còn request
+- [ ] Tắt Cài đặt > Thanh bên & tab > **Số liệu server trên thanh tiêu đề**: chip biến mất và không còn request
       `/api/mux/system` nào được gửi
 - [ ] Thiết bị chỉ xem thấy chip và bảng
 - [ ] `termote status` in một dòng `Host:`; `termote status --json` có object `system`
@@ -1337,7 +1338,7 @@ Cách xem từng byte pane nhận được có trong [docs/android-device-testin
 
 - [ ] `termote pair --expires 7d`: output của mã ghi "valid for 7 days once used"; sau khi ghép cặp,
       `termote devices` hiện ngày ở cột VALID UNTIL và "the password (kept when a browser signs out)" ở cột PAIRED BY
-- [ ] `termote pair` (không có `--expires`) và Cài đặt > Thiết bị > Ghép thiết bị mặc định là 30 ngày;
+- [ ] `termote pair` (không có `--expires`) và Cài đặt > Thiết bị & đăng nhập > Ghép thiết bị mặc định là 30 ngày;
       `--expires never` / **Không hết hạn** ghép cặp thiết bị không giới hạn thời gian
 - [ ] Một thiết bị chỉ xem được ghép cặp có thời hạn, `validUntil` của nó trong `devices.json` đặt về quá khứ và
       server khởi động lại: thiết bị bị đưa về `/login`, danh sách ghi "Đã hết hạn", log có đúng một dòng
@@ -1375,7 +1376,7 @@ Cách xem từng byte pane nhận được có trong [docs/android-device-testin
 
 ### Trình duyệt đã đăng nhập
 
-- [ ] Cài đặt > Trình duyệt đã đăng nhập liệt kê trình duyệt này ("Trình duyệt này"), cách nó đăng nhập, địa chỉ,
+- [ ] Cài đặt > Thiết bị & đăng nhập liệt kê trình duyệt này ("Trình duyệt này"), cách nó đăng nhập, địa chỉ,
       trình duyệt và lần dùng gần nhất; `termote signins` liệt kê cùng các id đó
 - [ ] Đăng xuất một trình duyệt khác từ Cài đặt: terminal đang mở của nó đóng lại và lần tải tiếp theo đi tới
       `/login`; `termote logs` có `audit: revoke-session ... via="settings"`
@@ -1405,7 +1406,7 @@ Cách xem từng byte pane nhận được có trong [docs/android-device-testin
 ### Link đăng nhập từ CLI
 
 - [ ] `termote url --open` trong một trình duyệt chưa đăng nhập thì mở ứng dụng ở trạng thái đã đăng nhập, không
-      hỏi mật khẩu; Cài đặt > Trình duyệt đã đăng nhập liệt kê nó là "Link từ CLI"
+      hỏi mật khẩu; Cài đặt > Thiết bị & đăng nhập liệt kê nó là "Link từ CLI"
 - [ ] `termote url --open --group <g> --tab <t>` mở đúng phiên đó (liên kết sâu vẫn giữ)
 - [ ] Mở lại cùng file `~/.local/state/termote/run/login-*.html` (hoặc sau 30 s) thì hiện "This
       sign-in link has expired", và đăng nhập bằng mật khẩu vẫn chạy ngay sau đó (không bị khóa)
@@ -1548,7 +1549,7 @@ Chạy trên Windows, Linux (GNOME không có khay hệ thống, và một deskt
 CI cài bản setup Windows và các gói Linux (`desktop-installer-windows`, `desktop-packages-linux`);
 các mục dưới đây cần người kiểm trên hệ thống thật.
 
-- [ ] macOS: mở DMG, khởi động Termote từ cửa sổ của nó: Cài đặt > Cập nhật nhắc kéo ứng dụng vào Applications
+- [ ] macOS: mở DMG, khởi động Termote từ cửa sổ của nó: Cài đặt > Giới thiệu nhắc kéo ứng dụng vào Applications
 - [ ] macOS, tài khoản quản trị: kéo vào `/Applications`, mở, tự cập nhật từ một bản phát hành cũ hơn được
 - [ ] macOS, tài khoản thường (không phải quản trị): kéo vào `~/Applications`, mở, tự cập nhật được
 - [ ] Windows (amd64; cả arm64 khi có máy): cài không cần quyền quản trị, khởi động từ menu Start,
@@ -1559,14 +1560,14 @@ các mục dưới đây cần người kiểm trên hệ thống thật.
 - [ ] Windows: gỡ cài đặt khi một bản portable (file exe trong zip) đang chạy thì bị từ chối; thoát bản đó rồi, gỡ cài đặt
       không tích ô thì bản portable vẫn giữ đăng nhập, tích ô thì lần khởi động sau phải ghép cặp lại
 - [ ] Linux (Ubuntu 24.04): `sudo apt install ./<deb>`, khởi động từ menu ứng dụng (có icon),
-      Cài đặt > Cập nhật ghi tên gói cần tải; `sudo apt remove termote-desktop` không để lại file nào
+      Cài đặt > Giới thiệu ghi tên gói cần tải; `sudo apt remove termote-desktop` không để lại file nào
 - [ ] Ứng dụng cũ hơn bản phát hành mới nhất, server chạy từ mã nguồn: hộp thoại chỉ có "Chỉ ứng dụng", lên bản mới
       nhất, và báo server vẫn ở phiên bản hiện tại; ứng dụng mở lại ở phiên bản đó và vẫn dùng được với server
       chạy từ mã nguồn (hoặc hiện trang hướng dẫn cập nhật Termote)
 - [ ] Server đã cài, cũ hơn bản phát hành mới nhất: hộp thoại có "Cập nhật server và ứng dụng" và "Chỉ ứng dụng";
-      chọn "Chỉ ứng dụng" thì ứng dụng mới hơn server, và Cài đặt > Cập nhật báo ứng dụng mới hơn Termote
+      chọn "Chỉ ứng dụng" thì ứng dụng mới hơn server, và Cài đặt > Giới thiệu báo ứng dụng mới hơn Termote
 - [ ] Server chạy từ mã nguồn: không hộp thoại nào đề nghị cập nhật server (`termote update` từ chối trường hợp này)
-- [ ] Cài đặt > Cập nhật > Cập nhật Termote trong ứng dụng: không mở tab nào, Cài đặt đóng lại, thanh ở thanh bên
+- [ ] Cài đặt > Giới thiệu > Cập nhật Termote trong ứng dụng: không mở tab nào, Cài đặt đóng lại, thanh ở thanh bên
       hiện "Đang cập nhật server", rồi "Đang tải v…" với phần trăm tăng dần, rồi "Đã sẵn sàng v…" kèm nút Khởi động
       lại; bấm vào thì bản mới mở ra; terminal vẫn dùng được suốt quá trình đó
 - [ ] Làm lại trong cửa sổ hẹp và trong cửa sổ tập trung: thanh thành một biểu tượng trên header, bấm vào để mở

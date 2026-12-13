@@ -69,15 +69,22 @@ interface Props {
   logOut?: () => Promise<void> | void
   // Signing this browser out ends this page's session, like Log out
   onSignedOut?: () => void
+  // Another browser was signed out (or tried to be): the devices it paired
+  // may be gone with it
+  onRevoked?: () => void
 }
 
 type Pending = { kind: 'one'; session: SignedInBrowser } | { kind: 'others' }
 
-// Settings > Signed-in browsers: the browsers signed in with the password,
+// Settings > Devices & sign-in > Signed-in browsers: the browsers signed in with the password,
 // signed out one at a time or all but this one. A paired device sees the
 // list without the buttons (only the password signs browsers out); a
 // view-only one never sees the section.
-export function SigninsSection({ logOut, onSignedOut = signOutPage }: Props) {
+export function SigninsSection({
+  logOut,
+  onSignedOut = signOutPage,
+  onRevoked,
+}: Props) {
   const { t } = useT()
   const { sessions, canRevoke, error, revoke, revokeOthers } = useSignins(true)
   const [pending, setPending] = useState<Pending | null>(null)
@@ -94,6 +101,7 @@ export function SigninsSection({ logOut, onSignedOut = signOutPage }: Props) {
     try {
       if (p.kind === 'others') {
         const n = await revokeOthers()
+        onRevoked?.()
         setDone(t('settings.signins.signedOutOthers', { count: n }))
         return
       }
@@ -114,8 +122,11 @@ export function SigninsSection({ logOut, onSignedOut = signOutPage }: Props) {
         return
       }
       await revoke(p.session.id)
+      onRevoked?.()
       setDone(t('settings.signins.signedOut', { name: label }))
     } catch (err) {
+      // Some may have gone before it failed
+      if (!(p.kind === 'one' && p.session.current)) onRevoked?.()
       const kept = devicesKept(err)
       if (p.kind === 'others')
         setProblem(
@@ -164,7 +175,7 @@ export function SigninsSection({ logOut, onSignedOut = signOutPage }: Props) {
       )}
       {sessions && sessions.length > 0 && (
         <ul
-          aria-label={t('settings.group.signins')}
+          aria-label={t('settings.signins.title')}
           className="m-0 flex list-none flex-col p-0"
         >
           {sessions.map((s) => {

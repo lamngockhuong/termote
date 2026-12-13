@@ -8,6 +8,7 @@ import {
 import type { ComponentType } from 'react'
 import { chatAgent } from './chat-agents'
 import { ChatInput } from './components/chat-input'
+import type { SettingsGroupId } from './components/settings-modal'
 import type { ToastAction, ToastVariant } from './components/toast'
 import type { ViewOption } from './components/ui/view-switcher'
 import type { ChatHold } from './hooks/use-chat-hold'
@@ -60,7 +61,7 @@ export interface ViewProps extends ViewContext {
   // Switches to another view of the pane (the terminal, as a way out)
   showView: (id: string) => void
   // Opens Settings, at a group when given (the composer's Manage templates)
-  openSettings?: (group?: string) => void
+  openSettings?: (group?: SettingsGroupId) => void
   // Opens a file of the pane, or a side's diff, in a window of its own
   // (desktop only; Shift asks for a popup)
   openWindow?: (target: FileWindowTarget, e: OpenWindowEvent) => void

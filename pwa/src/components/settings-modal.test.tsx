@@ -35,14 +35,14 @@ vi.mock('./start-options-section', () => ({
     <div data-testid="start-options-section">
       {p.onOpenUpdates && (
         <button type="button" onClick={p.onOpenUpdates}>
-          Go to Updates
+          Go to About
         </button>
       )}
     </div>
   ),
 }))
 
-// The Updates group's own behaviour is tested in updates-section.test.tsx.
+// The updates' own behaviour is tested in updates-section.test.tsx.
 vi.mock('./updates-section', () => ({
   UpdatesSection: (p: {
     server: { version: string } | null
@@ -60,8 +60,8 @@ vi.mock('./updates-section', () => ({
 
 // The Devices group's own behaviour is tested in devices-section.test.tsx.
 vi.mock('./devices-section', () => ({
-  DevicesSection: (p: { onOpenOptions?: () => void }) => (
-    <div data-testid="devices-section">
+  DevicesSection: (p: { onOpenOptions?: () => void; reload?: number }) => (
+    <div data-testid="devices-section" data-reload={p.reload ?? 0}>
       {p.onOpenOptions && (
         <button type="button" onClick={p.onOpenOptions}>
           Go to the options
@@ -95,10 +95,21 @@ vi.mock('./user-tasks-section', () => ({
 }))
 // And the Signed-in browsers group's in signins-section.test.tsx.
 vi.mock('./signins-section', () => ({
-  SigninsSection: ({ logOut }: { logOut?: () => void }) => (
-    <button type="button" data-testid="signins-section" onClick={logOut}>
-      SignOutThisBrowser
-    </button>
+  SigninsSection: ({
+    logOut,
+    onRevoked,
+  }: {
+    logOut?: () => void
+    onRevoked?: () => void
+  }) => (
+    <>
+      <button type="button" data-testid="signins-section" onClick={logOut}>
+        SignOutThisBrowser
+      </button>
+      <button type="button" onClick={onRevoked}>
+        SignOutAnotherBrowser
+      </button>
+    </>
   ),
 }))
 
@@ -1032,7 +1043,7 @@ describe('SettingsModal', () => {
     // A group picked in the rail opens at its top
     groups.scrollTop = 300
     nav.scrollTop = 120
-    fireEvent.click(within(nav).getByRole('button', { name: 'Sessions' }))
+    fireEvent.click(within(nav).getByRole('button', { name: 'Sidebar & tabs' }))
     expect(groups.scrollTop).toBe(0)
     expect(nav.scrollTop).toBe(120)
   })
@@ -1157,23 +1168,25 @@ describe('SettingsModal', () => {
     )
   })
 
-  it('lists the Data group in the rail only when it has actions', () => {
+  it('lists the About group in the rail only when it has something to show', () => {
     const { unmount } = renderModal()
     const nav = () =>
       screen.getByRole('navigation', { name: 'Settings groups' })
+    expect(within(nav()).queryByRole('button', { name: 'About' })).toBeNull()
+    // Export and import are always there
     expect(
-      within(nav()).queryByRole('button', { name: 'Data & help' }),
-    ).toBeNull()
+      within(nav()).getByRole('button', { name: 'Data' }),
+    ).toBeInTheDocument()
     unmount()
     renderModal({ onShowWelcome: vi.fn() })
     expect(
-      within(nav()).getByRole('button', { name: 'Data & help' }),
+      within(nav()).getByRole('button', { name: 'About' }),
     ).toBeInTheDocument()
   })
 
   it('falls back to the first group when the open one goes away', () => {
     const { rerender, onClose } = renderModal({ onShowWelcome: vi.fn() })
-    fireEvent.click(screen.getByRole('button', { name: 'Data & help' }))
+    fireEvent.click(screen.getByRole('button', { name: 'About' }))
     rerender(
       <SettingsModal
         isOpen
@@ -1266,10 +1279,10 @@ describe('SettingsModal', () => {
     expect(onShowWelcome).toHaveBeenCalled()
   })
 
-  it('takes the tour from Data & help', () => {
+  it('takes the tour from About', () => {
     const onStartTour = vi.fn()
     renderModal({ onStartTour })
-    fireEvent.click(screen.getByRole('button', { name: 'Data & help' }))
+    fireEvent.click(screen.getByRole('button', { name: 'About' }))
     fireEvent.click(screen.getByRole('button', { name: 'Take the tour' }))
     expect(onStartTour).toHaveBeenCalled()
   })
@@ -1282,7 +1295,7 @@ describe('SettingsModal', () => {
     expect(onUpdateSetting).toHaveBeenCalledWith('language', 'vi')
   })
 
-  it('shows the Updates group only when given', () => {
+  it('shows the updates in About only when given', () => {
     renderModal()
     expect(screen.queryByTestId('updates-section')).not.toBeInTheDocument()
     const onReload = vi.fn()
@@ -1298,7 +1311,7 @@ describe('SettingsModal', () => {
     expect(section).toHaveTextContent('1.2.3 stale')
     fireEvent.click(within(section).getByRole('button', { name: 'Reload' }))
     expect(onReload).toHaveBeenCalled()
-    expect(screen.getByRole('button', { name: 'Updates' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'About' })).toBeInTheDocument()
   })
 
   it('shows the Server group only in the desktop app', () => {
@@ -1311,12 +1324,18 @@ describe('SettingsModal', () => {
     desktop.isDesktop.mockReturnValue(true)
     try {
       renderModal()
-      expect(
+      fireEvent.click(
         screen.getByRole('button', { name: 'Termote on this computer' }),
-      ).toBeInTheDocument()
+      )
+      // The logs are a card of the same page, not a group of their own
+      expect(screen.queryByRole('button', { name: 'Logs' })).toBeNull()
+      expect(
+        within(
+          document.querySelector<HTMLElement>('[data-group="server"]')!,
+        ).getByRole('region', { name: 'Logs' }),
+      ).toContainElement(screen.getByTestId('logs-section'))
       for (const [name, id] of [
         ['Machines', 'machines-section'],
-        ['Logs', 'logs-section'],
         ['Skills', 'skills-section'],
         ['Desktop app', 'desktop-app-section'],
       ]) {
@@ -1328,13 +1347,13 @@ describe('SettingsModal', () => {
     }
   })
 
-  it("the options form's update button opens the Updates group", () => {
+  it("the options form's update button opens About", () => {
     desktop.isDesktop.mockReturnValue(true)
     try {
       renderModal({ initialGroup: 'server' })
       expect(screen.getByTestId('start-options-section')).toBeInTheDocument()
       expect(
-        screen.queryByRole('button', { name: 'Go to Updates' }),
+        screen.queryByRole('button', { name: 'Go to About' }),
       ).not.toBeInTheDocument()
       cleanup()
       renderModal({
@@ -1346,7 +1365,7 @@ describe('SettingsModal', () => {
           onReload: vi.fn(),
         },
       })
-      fireEvent.click(screen.getByRole('button', { name: 'Go to Updates' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Go to About' }))
       expect(screen.getByTestId('updates-section')).toBeInTheDocument()
     } finally {
       desktop.isDesktop.mockReturnValue(false)
@@ -1355,7 +1374,7 @@ describe('SettingsModal', () => {
 
   it('opens at the group it is given, picked in the rail', () => {
     renderModal({
-      initialGroup: 'updates',
+      initialGroup: 'about',
       updates: {
         server: null,
         stale: false,
@@ -1363,7 +1382,7 @@ describe('SettingsModal', () => {
         onReload: vi.fn(),
       },
     })
-    expect(screen.getByRole('button', { name: 'Updates' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'About' })).toHaveAttribute(
       'aria-current',
       'true',
     )
@@ -1683,7 +1702,41 @@ describe('SettingsModal', () => {
     it('finds a group by what it holds beyond its rows', () => {
       renderModal({ onStartTour: vi.fn() })
       type('tour')
-      expect(section('data')).toHaveAttribute('data-found')
+      expect(section('about')).toHaveAttribute('data-found')
+    })
+
+    it('finds the pages that took in an old group by its words', () => {
+      desktop.isDesktop.mockReturnValue(true)
+      try {
+        renderModal({
+          devices: true,
+          onLogout: vi.fn(),
+          onLogoutClear: vi.fn(),
+          onShowWelcome: vi.fn(),
+        })
+        // The old groups' own names
+        type('Export & import')
+        expect(section('data')).toHaveAttribute('data-found')
+        type('Data & help')
+        expect(section('about')).toHaveAttribute('data-found')
+        type('help')
+        expect(section('about')).toHaveAttribute('data-found')
+        type('sign out')
+        expect(section('devices')).toHaveAttribute('data-found')
+        type('logs')
+        expect(section('server')).toHaveAttribute('data-found')
+        type('plan limits')
+        expect(section('usage')).toHaveAttribute('data-found')
+        type('export')
+        expect(section('data')).toHaveAttribute('data-found')
+        // A row moved to a new page is found there
+        type('poll interval')
+        expect(found()).toEqual(['layout'])
+        type('badge')
+        expect(found()).toContain('notifications')
+      } finally {
+        desktop.isDesktop.mockReturnValue(false)
+      }
     })
 
     it('lands on the choice made in a row of choices', () => {
@@ -2012,9 +2065,137 @@ describe('SettingsModal for a view-only device or with devices', () => {
       { wrapper: ThemeProvider },
     )
 
-  it('has no Devices group unless the server offers devices', () => {
+  it('has no Devices & sign-in group unless the server offers a part of it', () => {
     renderWith({})
-    expect(screen.queryByRole('button', { name: 'Devices' })).toBeNull()
+    expect(
+      screen.queryByRole('button', { name: 'Devices & sign-in' }),
+    ).toBeNull()
+    // Nor a Connections heading, with no page under it in a browser
+    expect(screen.queryByText('Connections')).toBeNull()
+  })
+
+  // The rail top to bottom: a page by its id, a run's heading by its text,
+  // and the gap before the last run
+  const railItems = () =>
+    [
+      ...screen.getByRole('navigation', { name: 'Settings groups' }).children,
+    ].map((el) =>
+      el.hasAttribute('data-cluster-heading')
+        ? `# ${el.textContent}`
+        : (el.getAttribute('data-group-button') ?? '-'),
+    )
+
+  it('heads the Agents and Connections runs of pages in the rail, not the first or last', () => {
+    desktop.isDesktop.mockReturnValue(true)
+    try {
+      renderWith({
+        devices: true,
+        templates: true,
+        onShowWelcome: vi.fn(),
+        updates: {
+          server: null,
+          stale: false,
+          reloading: false,
+          onReload: vi.fn(),
+        },
+      })
+      expect(railItems()).toEqual([
+        'appearance',
+        'layout',
+        'chat',
+        'terminal',
+        'keyboard',
+        'notifications',
+        'files',
+        '# Agents',
+        'usage',
+        'claudeQuestions',
+        'templates',
+        'skills',
+        '# Connections',
+        'server',
+        'machines',
+        'devices',
+        'desktopApp',
+        '-',
+        'data',
+        'about',
+      ])
+      // A screen reader hears the pages, not the headings between them
+      for (const heading of document.querySelectorAll('[data-cluster-heading]'))
+        expect(heading).toHaveAttribute('aria-hidden', 'true')
+    } finally {
+      desktop.isDesktop.mockReturnValue(false)
+    }
+  })
+
+  it('has only Devices & sign-in under Connections in a browser', () => {
+    renderWith({ devices: true })
+    const items = railItems()
+    expect(items.slice(items.indexOf('# Connections'))).toEqual([
+      '# Connections',
+      'devices',
+      '-',
+      'data',
+    ])
+  })
+
+  it('drops the headings while searching: the results have their own', () => {
+    renderWith({ devices: true })
+    fireEvent.change(
+      screen.getByRole('searchbox', { name: 'Search settings' }),
+      {
+        target: { value: 'tab' },
+      },
+    )
+    expect(document.querySelector('[data-cluster-heading]')).toBeNull()
+    expect(railItems()).not.toContain('-')
+  })
+
+  it('keeps Notifications for a view-only device, without the switch that subscribes it', async () => {
+    renderWith({ readOnly: true, tasks: true })
+    await act(async () => {})
+    fireEvent.click(screen.getByRole('button', { name: 'Notifications' }))
+    const page = document.querySelector<HTMLElement>(
+      '[data-group="notifications"]',
+    )!
+    expect(
+      within(page).getByRole('switch', { name: 'Alert in the app' }),
+    ).toBeInTheDocument()
+    expect(
+      within(page).queryByRole('switch', {
+        name: 'Notify when an agent needs me',
+      }),
+    ).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Tasks' })).toBeNull()
+  })
+
+  it.each([
+    ['notifications', 'Notifications'],
+    ['about', 'About'],
+    ['templates', 'Prompt templates'],
+    ['devices', 'Devices & sign-in'],
+    ['shortcuts', 'Shortcuts'],
+    ['usage', 'Usage'],
+  ] as const)('opens straight at %s', (initialGroup, name) => {
+    renderWith({
+      initialGroup,
+      templates: true,
+      devices: true,
+      updates: {
+        server: null,
+        stale: false,
+        reloading: false,
+        onReload: vi.fn(),
+      },
+      shortcuts: [
+        { id: 'app.help', title: 'Show help', category: 'App', run: vi.fn() },
+      ],
+    })
+    expect(screen.getByRole('button', { name })).toHaveAttribute(
+      'aria-current',
+      'true',
+    )
   })
 
   it('shows the Shortcuts group after Keyboard on desktop only', () => {
@@ -2048,11 +2229,27 @@ describe('SettingsModal for a view-only device or with devices', () => {
 
   it('shows the Devices group with the section in it', () => {
     renderWith({ devices: true })
-    fireEvent.click(screen.getByRole('button', { name: 'Devices' }))
-    expect(screen.getByTestId('devices-section')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Devices & sign-in' }))
+    expect(
+      screen.getByRole('region', { name: 'Paired devices' }),
+    ).toContainElement(screen.getByTestId('devices-section'))
+    expect(
+      screen.queryByRole('region', { name: 'Signed-in browsers' }),
+    ).toBeNull()
     expect(
       screen.queryByRole('button', { name: 'Go to the options' }),
     ).toBeNull()
+  })
+
+  it('reads the paired devices again once a browser beside them is signed out', () => {
+    renderWith({ devices: true, signins: true })
+    fireEvent.click(screen.getByRole('button', { name: 'Devices & sign-in' }))
+    const list = screen.getByTestId('devices-section')
+    expect(list).toHaveAttribute('data-reload', '0')
+    fireEvent.click(
+      screen.getByRole('button', { name: 'SignOutAnotherBrowser' }),
+    )
+    expect(list).toHaveAttribute('data-reload', '1')
   })
 
   it('in the desktop app, pairing points to Termote on this computer', () => {
@@ -2063,7 +2260,7 @@ describe('SettingsModal for a view-only device or with devices', () => {
       expect(
         screen.queryByRole('button', { name: 'Open on your phone' }),
       ).toBeNull()
-      fireEvent.click(screen.getByRole('button', { name: 'Devices' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Devices & sign-in' }))
       fireEvent.click(screen.getByRole('button', { name: 'Go to the options' }))
       expect(
         screen.getByRole('button', { name: 'Termote on this computer' }),
@@ -2073,15 +2270,20 @@ describe('SettingsModal for a view-only device or with devices', () => {
     }
   })
 
-  it('shows the Signed-in browsers group only when the server offers it', () => {
-    const { unmount } = renderWith({})
+  it('shows the signed-in browsers only when the server offers them', () => {
+    const { unmount } = renderWith({ devices: true })
+    fireEvent.click(screen.getByRole('button', { name: 'Devices & sign-in' }))
     expect(
-      screen.queryByRole('button', { name: 'Signed-in browsers' }),
+      screen.queryByRole('region', { name: 'Signed-in browsers' }),
     ).toBeNull()
     unmount()
     const onLogout = vi.fn()
     renderWith({ signins: true, onLogout })
-    fireEvent.click(screen.getByRole('button', { name: 'Signed-in browsers' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Devices & sign-in' }))
+    expect(
+      screen.getByRole('region', { name: 'Signed-in browsers' }),
+    ).toContainElement(screen.getByTestId('signins-section'))
+    expect(screen.queryByRole('region', { name: 'Paired devices' })).toBeNull()
     // Signing this browser out is the app's Log out
     fireEvent.click(screen.getByTestId('signins-section'))
     expect(onLogout).toHaveBeenCalledTimes(1)
@@ -2092,16 +2294,21 @@ describe('SettingsModal for a view-only device or with devices', () => {
     const onLogoutClear = vi.fn()
     const { unmount } = renderWith({ onLogout, onLogoutClear })
     // A browser signs out from the header's menu
-    expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull()
+    expect(
+      screen.queryByRole('button', { name: 'Devices & sign-in' }),
+    ).toBeNull()
     unmount()
     desktop.isDesktop.mockReturnValue(true)
     try {
       const { unmount: unmountNoAuth } = renderWith({ onLogout })
       // No sign-in on the server: nothing to sign out of
-      expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull()
+      expect(
+        screen.queryByRole('button', { name: 'Devices & sign-in' }),
+      ).toBeNull()
       unmountNoAuth()
       renderWith({ onLogout, onLogoutClear })
-      fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Devices & sign-in' }))
+      expect(screen.getByRole('region', { name: 'Sign out' })).toBeVisible()
       fireEvent.click(screen.getByRole('button', { name: 'Log out' }))
       expect(onLogout).toHaveBeenCalledTimes(1)
       fireEvent.click(screen.getByRole('button', { name: 'Log out and clear' }))
@@ -2280,6 +2487,24 @@ describe('SettingsModal on a phone', () => {
 
   const list = () =>
     screen.queryByRole('navigation', { name: 'Settings groups' })
+
+  it('lists the pages in a card for each run, the middle two headed', () => {
+    renderPhone({ devices: true, onShowWelcome: vi.fn() })
+    const cards = [...list()!.children] as HTMLElement[]
+    expect(
+      cards.map(
+        (c) => c.querySelector('[data-cluster-heading]')?.textContent ?? null,
+      ),
+    ).toEqual([null, 'Agents', 'Connections', null])
+    expect(
+      [...cards[3].querySelectorAll('[data-group-button]')].map((b) =>
+        b.getAttribute('data-group-button'),
+      ),
+    ).toEqual(['data', 'about'])
+    expect(
+      within(cards[1]).getByRole('button', { name: 'Usage' }),
+    ).toBeInTheDocument()
+  })
   const back = () => screen.queryByRole('button', { name: 'Back to Settings' })
   // Back from the history: pops the group's entry, as a gesture would
   const historyBack = async () => {
@@ -2323,7 +2548,7 @@ describe('SettingsModal on a phone', () => {
       within(nav).getByRole('button', { name: 'Keyboard' }),
     ).toHaveAccessibleDescription('Send + Enter')
     expect(
-      within(nav).getByRole('button', { name: 'Sessions' }),
+      within(nav).getByRole('button', { name: 'Sidebar & tabs' }),
     ).not.toHaveAttribute('aria-describedby')
   })
 
@@ -2360,7 +2585,9 @@ describe('SettingsModal on a phone', () => {
     renderPhone({
       settings: { ...DEFAULT_SETTINGS, sidebarLayout: 'compact' },
     })
-    fireEvent.click(within(list()!).getByRole('button', { name: 'Sessions' }))
+    fireEvent.click(
+      within(list()!).getByRole('button', { name: 'Sidebar & tabs' }),
+    )
     const tabs = screen.getByRole('switch', { name: 'Show session tabs' })
     expect(tabs).toBeEnabled()
     expect(tabs).toHaveAttribute('aria-checked', 'false')
@@ -2382,7 +2609,9 @@ describe('SettingsModal on a phone', () => {
 
   it('offers no toolbar position, the phone header keeping its own', () => {
     renderPhone()
-    fireEvent.click(within(list()!).getByRole('button', { name: 'Sessions' }))
+    fireEvent.click(
+      within(list()!).getByRole('button', { name: 'Sidebar & tabs' }),
+    )
     expect(
       screen.getByRole('switch', { name: 'Show session tabs' }),
     ).toBeInTheDocument()
@@ -2393,7 +2622,9 @@ describe('SettingsModal on a phone', () => {
 
   it('goes back to the list on Back of the history, staying open', async () => {
     const { onClose } = renderPhone()
-    fireEvent.click(within(list()!).getByRole('button', { name: 'Sessions' }))
+    fireEvent.click(
+      within(list()!).getByRole('button', { name: 'Sidebar & tabs' }),
+    )
     expect(back()).toBeInTheDocument()
     await historyBack()
     await waitFor(() => expect(list()).toBeInTheDocument())
@@ -2410,11 +2641,13 @@ describe('SettingsModal on a phone', () => {
     rerender(<SettingsModal {...props} isOpen={false} />)
     rerender(<SettingsModal {...props} isOpen />)
     fireEvent.click(within(list()!).getByRole('button', { name: 'Terminal' }))
-    fireEvent.click(within(list()!).getByRole('button', { name: 'Sessions' }))
+    fireEvent.click(
+      within(list()!).getByRole('button', { name: 'Sidebar & tabs' }),
+    )
     expect(list()).toBeInTheDocument()
     await waitFor(() =>
       expect(
-        screen.getByRole('heading', { level: 2, name: 'Sessions' }),
+        screen.getByRole('heading', { level: 2, name: 'Sidebar & tabs' }),
       ).toBeInTheDocument(),
     )
     // One entry of its own on top, not one under the old: Back leaves it
@@ -2520,7 +2753,7 @@ describe('SettingsModal on a phone', () => {
 
   it('opens straight at the group it is given', () => {
     renderPhone({
-      initialGroup: 'updates',
+      initialGroup: 'about',
       updates: {
         server: null,
         stale: false,
@@ -2530,7 +2763,7 @@ describe('SettingsModal on a phone', () => {
     })
     expect(list()).toBeNull()
     expect(
-      screen.getByRole('heading', { level: 2, name: 'Updates' }),
+      screen.getByRole('heading', { level: 2, name: 'About' }),
     ).toBeInTheDocument()
     expect(screen.getByTestId('updates-section')).toBeInTheDocument()
     expect(back()).toBeInTheDocument()
@@ -2540,7 +2773,9 @@ describe('SettingsModal on a phone', () => {
     renderPhone()
     const body = document.querySelector('dialog .overflow-y-auto')!
     body.scrollTop = 300
-    fireEvent.click(within(list()!).getByRole('button', { name: 'Sessions' }))
+    fireEvent.click(
+      within(list()!).getByRole('button', { name: 'Sidebar & tabs' }),
+    )
     expect(body.scrollTop).toBe(0)
   })
 

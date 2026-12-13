@@ -36,7 +36,7 @@ func (c *cli) machineUpdate(args []string) error {
 	}
 	m := list[i]
 	if m.RemoteOS == "windows" {
-		return fmt.Errorf("%s is a Windows machine: update it there (termote update) or from the PWA (Settings > Updates, with %s open)", m.Label, m.Label)
+		return fmt.Errorf("%s is a Windows machine: update it there (termote update) or from the PWA (Settings > About, with %s open)", m.Label, m.Label)
 	}
 	if !yes && !c.interactive {
 		return usageError("updating %s restarts its server: run it in a terminal, or add --yes", m.Label)

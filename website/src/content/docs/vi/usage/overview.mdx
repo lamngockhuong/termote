@@ -179,7 +179,7 @@ hơn 30 phút thì mờ đi, vì từ đó tới giờ tài khoản có thể đ
 
 Header cũng có một chip nhỏ cho pane đang mở, ví dụ `ctx 72% · 7d 95%` (phần hạn mức chỉ có khi tài khoản
 của pane có hạn mức). Chạm vào chip để mở màn hình tổng quan ngay tại thẻ của pane đó. Muốn tắt chip, vào
-**Cài đặt > Phiên > Mức dùng của agent trên thanh tiêu đề**. Header trên điện thoại không đủ chỗ cho mọi
+**Cài đặt > Mức sử dụng > Mức dùng của agent trên thanh tiêu đề**. Header trên điện thoại không đủ chỗ cho mọi
 chip: một nút đồng hồ đo, với chấm màu theo mức đầy nhất, mở cùng lúc thông tin máy host, mức dùng của pane
 này và giới hạn gói.
 
@@ -191,7 +191,7 @@ Chip ở chân sidebar cho biết bạn đã dùng bao nhiêu trong gói Claude 
 sổ tuần hoặc cửa sổ phiên. Bấm vào chip để xem mọi tài khoản, mỗi cửa sổ một thanh (phiên, tuần, và cửa sổ
 tuần riêng của một model như **Tuần · Opus** nếu gói có), khi nào mỗi cửa sổ được đặt lại, gói, email và nút
 **Làm mới**. Khi sidebar thu gọn, chip là một biểu tượng kèm chấm màu; trong cửa sổ focus, chip nằm trên
-header, còn trên điện thoại thì nằm sau nút đồng hồ đo của header. **Cài đặt > Giới hạn gói** cho bạn chọn
+header, còn trên điện thoại thì nằm sau nút đồng hồ đo của header. **Cài đặt > Mức sử dụng > Giới hạn gói** cho bạn chọn
 **Tắt**, **Đã dùng** hoặc **Còn lại** cho mọi nơi hiện hạn mức (Tắt chỉ ẩn đi, không thu hồi gì), và cửa sổ
 mà chip hiện.
 
@@ -208,7 +208,7 @@ Số liệu đến từ ba nguồn:
   Claude Code và Codex trên máy chạy server rồi hỏi API usage của chính từng nhà cung cấp. Mỗi tài khoản được
   hỏi nhiều nhất 15 phút một lần, và chỉ khi có một trình duyệt hiện giới hạn gói đang mở và đang hiển thị;
   mở chip hay màn hình tổng quan sẽ hiện số liệu giữ lại từ lần trả lời trước. **Làm mới** hỏi ngay (nhiều
-  nhất một phút một lần). Trình duyệt đặt **Cài đặt > Giới hạn gói** là **Tắt** thì không khiến server hỏi
+  nhất một phút một lần). Trình duyệt đặt **Cài đặt > Mức sử dụng > Giới hạn gói** là **Tắt** thì không khiến server hỏi
   gì.
 
 #### Nơi đọc thông tin đăng nhập
@@ -268,7 +268,7 @@ terminal. Mỗi request chỉ được tính một lần, kể cả của subage
 có sẵn trong Termote, ngày của bảng giá ghi trong tooltip: gói thuê bao (Claude Pro hay Max, gói ChatGPT)
 không tính tiền theo token, và giá riêng cho chế độ nhanh, xử lý theo lô hay theo vùng không được tính. Model
 mà Termote chưa có giá chỉ hiện số token (`chưa có giá`), và tổng có bỏ sót một phần thì được đánh dấu `+`.
-Tắt chi phí trong **Cài đặt > Phiên > Chi phí ước tính**; số token vẫn hiện.
+Tắt chi phí trong **Cài đặt > Mức sử dụng > Chi phí ước tính**; số token vẫn hiện.
 
 Số liệu của OpenCode lấy từ dịch vụ nền của nó, và chi phí là số OpenCode tự ghi theo giá của nhà cung cấp
 bạn dùng (kể cả nhà cung cấp bạn tự cấu hình), không theo bảng giá niêm yết của Termote, nên hai bên tính
@@ -313,7 +313,7 @@ lọc theo trạng thái mà agent chuyển sang. Bấm một dòng để mở p
 ## Agent có thể bị treo
 
 Agent báo đang chạy nhưng đã một lúc không ghi thêm gì thì thẻ có một dòng kèm đồng hồ cát:
-`Có thể bị treo: 14 phút không có hoạt động mới`. Chỉnh thời gian này ở **Cài đặt > Phiên > Agent bị kẹt**
+`Có thể bị treo: 14 phút không có hoạt động mới`. Chỉnh thời gian này ở **Cài đặt > Thông báo > Agent bị kẹt**
 (3 tới 60 phút, mặc định 10). Những gì các subagent đang chạy của nó ghi ra cũng được tính là hoạt động. Đây
 chỉ là gợi ý trên thẻ: Termote không gửi thông báo nào.
 

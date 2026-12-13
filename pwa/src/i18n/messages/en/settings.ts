@@ -34,18 +34,32 @@ export default {
   'settings.keywords.notify': 'alerts, push notifications',
   'settings.keywords.poll': 'refresh, interval, sync',
   'settings.keywords.excluded': 'ignore, node_modules',
-  'settings.keywords.data': 'welcome, tour, command history, clear',
-  'settings.keywords.updates': 'version, upgrade, release',
+  'settings.keywords.data':
+    'Export & import, export, import, backup, command history, clear',
+  'settings.keywords.about':
+    'Data & help, help, updates, version, upgrade, release, welcome, tour',
+  'settings.keywords.layout': 'sessions, sidebar, tab groups, header',
+  'settings.keywords.notifications': 'alerts, badge, push, stuck',
+  'settings.keywords.usage': 'plan limits, cost, tokens, context',
+  'settings.keywords.devices':
+    'pair, signed-in browsers, log out, sign out, pair again, another user, clear this device',
+  'settings.keywords.server': 'logs, start options, service',
+  'settings.cluster.agents': 'Agents',
+  'settings.cluster.connections': 'Connections',
   'settings.keywords.claudeQuestions':
     'hook, AskUserQuestion, settings.json, answer',
   'settings.group.appearance': 'Appearance',
   'settings.group.keyboard': 'Keyboard',
   'settings.group.shortcuts': 'Shortcuts',
-  'settings.group.sessions': 'Sessions',
-  'settings.group.devices': 'Devices',
-  'settings.group.signins': 'Signed-in browsers',
+  'settings.group.layout': 'Sidebar & tabs',
+  'settings.group.chat': 'Chat',
+  'settings.group.notifications': 'Notifications',
+  'settings.group.usage': 'Usage',
+  'settings.group.devices': 'Devices & sign-in',
+  'settings.group.about': 'About',
+  'settings.devices.title': 'Paired devices',
+  'settings.signins.title': 'Signed-in browsers',
   'settings.group.templates': 'Prompt templates',
-  'settings.group.updates': 'Updates',
   'settings.group.server': 'Termote on this computer',
   // Settings > Termote on this computer (components/server-section.tsx),
   // the desktop app only
@@ -125,8 +139,8 @@ export default {
     'Termote runs with the new options, but this app could not pair itself again ({code}): pair it from the sign-in screen.',
   'settings.options.old':
     'This Termote is too old to change its options from the app. Update it first.',
-  'settings.options.openUpdates': 'Open Updates',
-  // Settings > Devices > Pair a device in the desktop app
+  'settings.options.openUpdates': 'Open About',
+  // Settings > Devices & sign-in > Pair a device in the desktop app
   // (components/phone-section.tsx)
   'settings.phone.intro':
     'Pick an address the other device reaches, then scan a QR code that pairs it. The app asks before it makes a code or shows the password.',
@@ -187,7 +201,7 @@ export default {
   'settings.phone.error.no_password': 'No password is saved for this Termote.',
   'settings.phone.error.old':
     'This Termote is too old to show its password to the app. Update it first.',
-  'settings.group.data': 'Data & help',
+  'settings.group.data': 'Data',
   // Appearance
   'settings.style': 'Interface style',
   'settings.styleDesc': 'Applies at once.',
@@ -468,7 +482,7 @@ export default {
   'settings.taskHistoryDesc':
     "Lines of a task's tab searched for its run's output; only the run's own output is sent",
   'settings.taskLines': '{n} lines',
-  // Data & help
+  // Data and About
   'settings.clearHistory': 'Clear Command History ({count})',
 
   // Words the groups share: a row's buttons, a list's state, a save refused
@@ -544,9 +558,9 @@ export default {
   'settings.signins.signedOutOthers_other': 'Signed out {count} other browsers',
   'settings.signins.signedOut': 'Signed out {name}',
   'settings.signins.keptOthers':
-    'Signed out the other browsers, but the devices paired from them could not be revoked. Revoke them in Devices',
+    'Signed out the other browsers, but the devices paired from them could not be revoked. Revoke them under Paired devices',
   'settings.signins.keptOne':
-    'Signed out {name}, but the devices paired from it could not be revoked. Revoke them in Devices',
+    'Signed out {name}, but the devices paired from it could not be revoked. Revoke them under Paired devices',
   'settings.signins.failedOthers':
     'Could not sign the other browsers out. Try again',
   'settings.signins.failedOne': 'Could not sign {name} out. Try again',
@@ -883,7 +897,6 @@ export default {
   'settings.about.support': 'Support this project',
   'settings.about.sponsor': 'Sponsor',
   'settings.about.coffee': 'Coffee',
-  'settings.group.transfer': 'Export & import',
   'settings.transfer.intro':
     "Move this browser's settings to another one: export them, then import them there. Notifications and the app badge stay with each device.",
   'settings.transfer.save': 'Save to a file',
@@ -944,7 +957,7 @@ export default {
   'settings.diff.skip.invalid': 'Skipped: not a value it can take',
   'settings.diff.skip.device': 'Skipped: not usable on this device',
   'settings.diff.skip.deviceOnly': 'Skipped: set on each device',
-  // Settings > Machines, Logs and Skills (components/machines-section.tsx,
+  // Settings > Machines, Skills and Termote on this computer's logs (components/machines-section.tsx,
   // logs-section.tsx, skills-section.tsx), the desktop app only
   'settings.tools.error.unreachable': 'The app cannot reach this Termote.',
   'settings.group.machines': 'Machines',
@@ -1005,7 +1018,7 @@ export default {
     'That machine is not in the list any more.',
   'settings.machines.error.old':
     'This Termote is too old to add machines from the app. Update it first.',
-  'settings.group.logs': 'Logs',
+  'settings.logs.title': 'Logs',
   'settings.logs.intro':
     'The end of the logs of this Termote. They stay in the app unless you save them.',
   'settings.logs.which': 'Which logs',
@@ -1025,9 +1038,7 @@ export default {
   'settings.logs.cleaned': 'Logs emptied.',
   'settings.logs.old':
     'This Termote is too old to empty its logs from the app. Update it first.',
-  'settings.group.signOut': 'Sign out',
-  'settings.keywords.signOut':
-    'log out, sign out, pair again, another user, clear this device',
+  'settings.signOut.title': 'Sign out',
   'settings.signOut.logout': 'Log out',
   'settings.signOut.logoutDesc':
     'Signs this app out of the server. Its sign-in page then offers Pair automatically, or another user with a pairing code or the password.',

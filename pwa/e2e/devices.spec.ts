@@ -182,7 +182,7 @@ test.describe('paired devices and the view-only role', () => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.getByRole('button', { name: 'More' }).click()
     await page.getByRole('menuitem', { name: 'Settings' }).click()
-    await page.getByRole('button', { name: 'Data & help' }).click()
+    await page.getByRole('button', { name: 'About' }).click()
     await page.getByRole('button', { name: 'Take the tour' }).click()
     const bubble = page.getByRole('dialog')
     await expect(bubble).toHaveAccessibleName('Sessions and windows')
@@ -234,7 +234,7 @@ test.describe('paired devices and the view-only role', () => {
     await full.getByRole('menuitem', { name: 'Settings' }).click()
     await full
       .getByRole('navigation', { name: 'Settings groups' })
-      .getByRole('button', { name: 'Devices' })
+      .getByRole('button', { name: 'Devices & sign-in' })
       .click()
     await full.getByRole('button', { name: 'Pair a device' }).click()
     await expect(full.getByText('termote pair --role full')).toBeVisible()

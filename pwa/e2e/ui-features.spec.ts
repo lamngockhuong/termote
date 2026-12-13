@@ -587,19 +587,19 @@ test.describe('settings sheet', () => {
   })
 
   test('changes poll interval', async ({ page }) => {
-    await openSettingsGroup(page, 'Sessions')
+    await openSettingsGroup(page, 'Sidebar & tabs')
     await page.getByRole('combobox', { name: 'Session poll interval' }).selectOption('30')
     await expect.poll(async () => (await storedSettings(page)).pollInterval).toBe(30)
   })
 
   test('poll interval persists after reload', async ({ page }) => {
-    await openSettingsGroup(page, 'Sessions')
+    await openSettingsGroup(page, 'Sidebar & tabs')
     await page.getByRole('combobox', { name: 'Session poll interval' }).selectOption('60')
     await page.keyboard.press('Escape')
     await page.reload()
     await waitForTerminal(page)
 
-    await openSettingsGroup(page, 'Sessions')
+    await openSettingsGroup(page, 'Sidebar & tabs')
     await expect(page.getByRole('combobox', { name: 'Session poll interval' })).toHaveValue('60')
   })
 
@@ -836,7 +836,7 @@ test.describe('settings on a phone', () => {
   test('Back of the browser leaves a group for the list, not the page', async ({ page }) => {
     const url = page.url()
     await openFromMenu(page, 'Settings')
-    await list(page).getByRole('button', { name: 'Sessions' }).click()
+    await list(page).getByRole('button', { name: 'Sidebar & tabs' }).click()
     await expect(back(page)).toBeVisible()
     await page.goBack()
     await expect(list(page)).toBeVisible()
@@ -848,7 +848,7 @@ test.describe('settings on a phone', () => {
     const length = await page.evaluate(() => history.length)
     await openFromMenu(page, 'Settings')
     // In and out of several groups, then closed from inside one
-    for (const group of ['Appearance', 'Keyboard', 'Terminal', 'Sessions']) {
+    for (const group of ['Appearance', 'Keyboard', 'Terminal', 'Sidebar & tabs']) {
       await list(page).getByRole('button', { name: group }).click()
       await back(page).click()
       await expect(list(page)).toBeVisible()

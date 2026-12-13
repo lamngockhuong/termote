@@ -5,7 +5,7 @@ import (
 	"net/http"
 )
 
-// The routes of Settings > Machines, Logs and Skills (machines.go, logs.go,
+// The routes of Settings > Machines, Skills and the logs card (machines.go, logs.go,
 // skills.go), each with the token and the page's own Origin, answered
 // no-store, a body at most machinesBodyMax with no other field:
 //

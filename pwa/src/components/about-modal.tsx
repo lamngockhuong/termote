@@ -11,7 +11,7 @@ import { Sheet } from './ui/sheet'
 interface Props {
   isOpen: boolean
   onClose: () => void
-  // Opens Settings at its Updates group; without it the row is not shown
+  // Opens Settings at its About group; without it the row is not shown
   onCheckUpdates?: () => void
   // A newer release than the server runs, named on that row
   updateVersion?: string | null

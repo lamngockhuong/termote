@@ -15,7 +15,7 @@ const openSettingsGroup = async (page: Page, group: string) => {
 }
 
 const pickToolbar = async (page: Page, position: 'Header' | 'Right bar') => {
-  await openSettingsGroup(page, 'Sessions')
+  await openSettingsGroup(page, 'Sidebar & tabs')
   await page.getByRole('radiogroup', { name: 'Toolbar position' }).getByRole('radio', { name: position }).click()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog', { name: 'Settings' })).toBeHidden()

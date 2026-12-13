@@ -7,7 +7,8 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | ------------------------------------------------- | ------------------------------------------------------------------- |
 | `pwa/src/App.tsx`                                 | Main app with gestures, toolbar, settings, sessions                 |
 | `pwa/src/components/keyboard-toolbar.tsx`         | Virtual keyboard for mobile                                         |
-| `pwa/src/components/settings-modal.tsx`           | Settings dialog (IME, paste source, toolbar, etc.)                  |
+| `pwa/src/components/settings-modal.tsx`           | Settings dialog: groups in four runs, two of them headed            |
+| `pwa/src/components/settings-card.tsx`            | A titled card of rows, for a group of several parts                 |
 | `pwa/src/components/settings-search.tsx`          | Settings search: the box, rows that match themselves, gates         |
 | `pwa/src/components/welcome-host.tsx`             | Welcome screen: once per device, from the app's real state          |
 | `pwa/src/components/welcome-sheet.tsx`            | Welcome screen: setup, next actions, areas, EN/VI switch            |
@@ -84,11 +85,11 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `pwa/src/hooks/use-command-history.ts`            | Command history storage and management                              |
 | `pwa/src/hooks/use-update-check.ts`               | Newest stable release on GitHub (rule of `termote update`)          |
 | `pwa/src/utils/app-update.ts`                     | Server version vs this page, reload banner, SW skip waiting         |
-| `pwa/src/components/updates-section.tsx`          | Settings > Updates: running/newest version, update command          |
-| `pwa/src/components/mux-update-block.tsx`         | Settings > Updates: the terminal backend's version and update       |
-| `pwa/src/components/machine-update-block.tsx`     | Settings > Updates: the open machine's Termote and its update       |
+| `pwa/src/components/updates-section.tsx`          | Settings > About: running/newest version, update command            |
+| `pwa/src/components/mux-update-block.tsx`         | Settings > About: the terminal backend's version and update         |
+| `pwa/src/components/machine-update-block.tsx`     | Settings > About: the open machine's Termote and its update         |
 | `pwa/src/utils/star-prompt.ts`                    | Version this browser last ran; star prompt after an update          |
-| `pwa/src/components/star-prompt-card.tsx`         | Settings > Updates: the one-time Star on GitHub card                |
+| `pwa/src/components/star-prompt-card.tsx`         | Settings > About: the one-time Star on GitHub card                  |
 | `pwa/src/hooks/use-gestures.ts`                   | Hammer.js gesture handling                                          |
 | `pwa/src/components/terminal-view.tsx`            | xterm.js terminal component (stream, resize, reconnect)             |
 | `pwa/src/components/terminal-stack.tsx`           | Terminal area: the active pane, or Herdr's layout view              |
@@ -122,7 +123,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `desktop/internal/core/skills.go`                 | Desktop: the orchestrator skill installed per agent                 |
 | `desktop/internal/core/tools_page.go`             | Desktop: `/desktop/machines*`, `/logs*`, `/skills` routes           |
 | `pwa/src/components/machines-section.tsx`         | Settings > Machines: the add, step by step (desktop only)           |
-| `pwa/src/components/logs-section.tsx`             | Settings > Logs: read, follow, save, empty (desktop only)           |
+| `pwa/src/components/logs-section.tsx`             | Settings > Termote on this computer > Logs (desktop app only)       |
 | `pwa/src/components/skills-section.tsx`           | Settings > Skills: install for Claude Code, Codex (desktop)         |
 | `server/cli_machine_consent.go`                   | `machine add` without a terminal: scan, pinned key, user-key        |
 | `desktop/internal/core/transport.go`              | Desktop: the `termote desktop-link` process and its yamux           |
@@ -499,7 +500,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/pair_page.go`                             | `/pair`: the form a new device types its code into                  |
 | `server/cli_devices.go`                           | `pair`, `devices`, `devices revoke`                                 |
 | `server/audit_log.go`                             | `audit:` lines of pairing, revoke, expiry and form sign-in          |
-| `pwa/src/components/devices-section.tsx`          | Settings > Devices: list, revoke, Pair a device                     |
+| `pwa/src/components/devices-section.tsx`          | Settings > Devices & sign-in: list, revoke, Pair a device           |
 | `pwa/src/components/pair-device-sheet.tsx`        | Pair a device: role, name, the code and its QR                      |
 | `pwa/src/hooks/use-devices.ts`                    | Paired devices list, pair and revoke calls                          |
 | `server/guard.go`                                 | Host allowlist + Origin/Content-Type write guard                    |
@@ -541,7 +542,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/cli_signins.go`                           | `signins`, `signins revoke <id>\|--all`                             |
 | `server/login_link.go`                            | `/api/mux/login-links`, `/login/link`: CLI sign-in link             |
 | `server/cli_login_link.go`                        | `url --open`: token into a 0600 file that posts it                  |
-| `pwa/src/components/signins-section.tsx`          | Settings > Signed-in browsers: list, sign out                       |
+| `pwa/src/components/signins-section.tsx`          | Settings > Devices & sign-in: browsers signed in, sign out          |
 | `pwa/src/hooks/use-signins.ts`                    | Signed-in browsers list and revoke calls                            |
 | `server/pwa_settings_schema.json`                 | PWA settings an agent may propose; read by Go and PWA tests         |
 | `server/pwa_settings.go`                          | Proposal validator shared by the CLI and the server                 |
@@ -562,7 +563,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/testdata/pwa-settings-cases.json`         | Proposal cases shared by the PWA and the server                     |
 | `pwa/src/utils/settings-registry.ts`              | Read, compare, apply, export, import the proposable settings        |
 | `pwa/src/hooks/use-settings-proposal.ts`          | The proposal to show, and the ids applied or dismissed              |
-| `pwa/src/components/settings-diff-dialog.tsx`     | Before/after table: proposals, and Settings > Export & import       |
+| `pwa/src/components/settings-diff-dialog.tsx`     | Before/after table: proposals, and Settings > Data                  |
 | `server/template_store.go`                        | Prompt templates (`<stateDir>/templates`), limits, lock             |
 | `server/template_routes.go`                       | `/api/mux/templates*`: list, save, delete, import                   |
 | `server/recent_group_store.go`                    | Recent groups (`<stateDir>/recent-groups`), merge, set aside        |

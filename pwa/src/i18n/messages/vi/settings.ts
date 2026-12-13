@@ -29,18 +29,33 @@ export default {
   'settings.keywords.notify': 'thông báo đẩy, cảnh báo',
   'settings.keywords.poll': 'làm mới, tần suất, đồng bộ',
   'settings.keywords.excluded': 'bỏ qua, loại trừ',
-  'settings.keywords.data': 'màn hình chào, hướng dẫn, lịch sử lệnh, xóa',
-  'settings.keywords.updates': 'phiên bản, nâng cấp, bản phát hành',
+  'settings.keywords.data':
+    'Xuất và nhập, xuất, nhập, sao lưu, lịch sử lệnh, xóa',
+  'settings.keywords.about':
+    'Dữ liệu & trợ giúp, trợ giúp, cập nhật, phiên bản, nâng cấp, bản phát hành, màn hình chào, hướng dẫn',
+  'settings.keywords.layout': 'phiên, thanh bên, nhóm tab, thanh tiêu đề',
+  'settings.keywords.notifications':
+    'cảnh báo, huy hiệu, thông báo đẩy, bị kẹt',
+  'settings.keywords.usage': 'giới hạn gói, chi phí, token, ngữ cảnh',
+  'settings.keywords.devices':
+    'ghép, trình duyệt đã đăng nhập, đăng xuất, ghép cặp lại, người dùng khác, xóa dữ liệu thiết bị',
+  'settings.keywords.server': 'log, tùy chọn khởi động, dịch vụ',
+  'settings.cluster.agents': 'Agent',
+  'settings.cluster.connections': 'Kết nối',
   'settings.keywords.claudeQuestions':
     'hook, AskUserQuestion, settings.json, trả lời',
   'settings.group.appearance': 'Giao diện',
   'settings.group.keyboard': 'Bàn phím',
   'settings.group.shortcuts': 'Phím tắt',
-  'settings.group.sessions': 'Phiên',
-  'settings.group.devices': 'Thiết bị',
-  'settings.group.signins': 'Trình duyệt đã đăng nhập',
+  'settings.group.layout': 'Thanh bên & tab',
+  'settings.group.chat': 'Chat',
+  'settings.group.notifications': 'Thông báo',
+  'settings.group.usage': 'Mức sử dụng',
+  'settings.group.devices': 'Thiết bị & đăng nhập',
+  'settings.group.about': 'Giới thiệu',
+  'settings.devices.title': 'Thiết bị đã ghép',
+  'settings.signins.title': 'Trình duyệt đã đăng nhập',
   'settings.group.templates': 'Mẫu prompt',
-  'settings.group.updates': 'Cập nhật',
   'settings.group.server': 'Termote trên máy này',
   'settings.server.intro':
     'Termote mà ứng dụng này đang kết nối. Ứng dụng sẽ hỏi trước khi Dừng hoặc Khởi động lại, vì mọi thiết bị đang kết nối sẽ mất terminal trong giây lát.',
@@ -118,8 +133,8 @@ export default {
     'Termote đang chạy với tùy chọn mới, nhưng ứng dụng này không tự ghép lại được ({code}): hãy ghép từ màn hình đăng nhập.',
   'settings.options.old':
     'Termote này quá cũ nên không đổi được tùy chọn từ ứng dụng. Hãy cập nhật trước.',
-  'settings.options.openUpdates': 'Mở Cập nhật',
-  // Settings > Devices > Pair a device in the desktop app
+  'settings.options.openUpdates': 'Mở Giới thiệu',
+  // Settings > Devices & sign-in > Pair a device in the desktop app
   // (components/phone-section.tsx)
   'settings.phone.intro':
     'Chọn một địa chỉ mà thiết bị kia vào được, rồi quét mã QR để ghép. Ứng dụng sẽ hỏi trước khi tạo mã hoặc hiện mật khẩu.',
@@ -180,7 +195,7 @@ export default {
   'settings.phone.error.no_password': 'Termote này chưa lưu mật khẩu nào.',
   'settings.phone.error.old':
     'Termote này quá cũ nên không gửi mật khẩu cho ứng dụng được. Hãy cập nhật trước.',
-  'settings.group.data': 'Dữ liệu & trợ giúp',
+  'settings.group.data': 'Dữ liệu',
 
   'settings.style': 'Kiểu giao diện',
   'settings.styleDesc': 'Đổi ngay khi chọn.',
@@ -539,9 +554,9 @@ export default {
     'Đã đăng xuất {count} trình duyệt khác',
   'settings.signins.signedOut': 'Đã đăng xuất {name}',
   'settings.signins.keptOthers':
-    'Đã đăng xuất các trình duyệt khác, nhưng không thu hồi được các thiết bị ghép từ chúng. Hãy thu hồi trong Thiết bị',
+    'Đã đăng xuất các trình duyệt khác, nhưng không thu hồi được các thiết bị ghép từ chúng. Hãy thu hồi ở mục Thiết bị đã ghép',
   'settings.signins.keptOne':
-    'Đã đăng xuất {name}, nhưng không thu hồi được các thiết bị ghép từ nó. Hãy thu hồi trong Thiết bị',
+    'Đã đăng xuất {name}, nhưng không thu hồi được các thiết bị ghép từ nó. Hãy thu hồi ở mục Thiết bị đã ghép',
   'settings.signins.failedOthers':
     'Không đăng xuất được các trình duyệt khác. Hãy thử lại',
   'settings.signins.failedOne': 'Không đăng xuất được {name}. Hãy thử lại',
@@ -860,7 +875,6 @@ export default {
   'settings.about.support': 'Ủng hộ dự án',
   'settings.about.sponsor': 'Tài trợ',
   'settings.about.coffee': 'Cà phê',
-  'settings.group.transfer': 'Xuất và nhập',
   'settings.transfer.intro':
     'Chuyển cài đặt của trình duyệt này sang trình duyệt khác: xuất ra, rồi nhập vào bên đó. Thông báo và huy hiệu ứng dụng vẫn đặt riêng trên từng thiết bị.',
   'settings.transfer.save': 'Lưu ra file',
@@ -921,7 +935,7 @@ export default {
   'settings.diff.skip.invalid': 'Bỏ qua: giá trị không hợp lệ',
   'settings.diff.skip.device': 'Bỏ qua: không dùng được trên thiết bị này',
   'settings.diff.skip.deviceOnly': 'Bỏ qua: chỉ đặt trên từng thiết bị',
-  // Cài đặt > Máy, Log và Skill (components/machines-section.tsx,
+  // Cài đặt > Máy, Skill và log trong Termote trên máy này (components/machines-section.tsx,
   // logs-section.tsx, skills-section.tsx), chỉ trong app desktop
   'settings.tools.error.unreachable':
     'Ứng dụng không kết nối được tới Termote này.',
@@ -983,7 +997,7 @@ export default {
   'settings.machines.error.not_found': 'Máy đó không còn trong danh sách.',
   'settings.machines.error.old':
     'Termote này quá cũ để thêm máy từ ứng dụng. Hãy cập nhật nó trước.',
-  'settings.group.logs': 'Log',
+  'settings.logs.title': 'Log',
   'settings.logs.intro':
     'Phần cuối log của Termote này. Log chỉ hiện trong ứng dụng, trừ khi bạn lưu ra file.',
   'settings.logs.which': 'Log nào',
@@ -1003,9 +1017,7 @@ export default {
   'settings.logs.cleaned': 'Đã làm trống log.',
   'settings.logs.old':
     'Termote này quá cũ để làm trống log từ ứng dụng. Hãy cập nhật nó trước.',
-  'settings.group.signOut': 'Đăng xuất',
-  'settings.keywords.signOut':
-    'đăng xuất, ghép cặp lại, người dùng khác, xóa dữ liệu thiết bị',
+  'settings.signOut.title': 'Đăng xuất',
   'settings.signOut.logout': 'Đăng xuất',
   'settings.signOut.logoutDesc':
     'Đăng xuất ứng dụng này khỏi server. Sau đó trang đăng nhập có nút Ghép cặp tự động, hoặc cho vào bằng người dùng khác qua mã ghép cặp hay mật khẩu.',

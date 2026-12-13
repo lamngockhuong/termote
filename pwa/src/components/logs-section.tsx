@@ -23,7 +23,7 @@ const FIELD = `h-9 rounded-control border border-border bg-bg px-2 text-[13px] t
 
 type Notice = { tone: 'status' | 'alert'; text: string } | null
 
-// Settings > Logs (the desktop app only): the end of the server logs of the
+// Settings > Termote on this computer > Logs (the desktop app only): the end of the server logs of the
 // Termote the app reaches, read with its CLI; followed, saved with the
 // system's save dialog, or emptied after the app's native dialog. Nothing of
 // a log leaves the app but what the user saves.

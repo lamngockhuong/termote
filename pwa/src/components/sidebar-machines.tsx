@@ -84,7 +84,7 @@ interface Props {
   onSelect: (id: string) => void
   // Opens a machine in a new window (desktop), keeping this one on screen
   onOpenWindow?: (id: string, e: OpenWindowEvent) => void
-  // Opens Settings > Updates on a machine (its update badge)
+  // Opens Settings > About on a machine (its update badge)
   onOpenUpdates?: (id: string) => void
 }
 
@@ -97,7 +97,7 @@ interface Props {
 // from its menu (a right click, Shift+F10 or the menu key), Ctrl/Cmd+Click
 // or a middle click; Shift asks for a popup.
 // A machine behind the newest release gets a badge of its own, beside its
-// row, that opens Settings > Updates on it.
+// row, that opens Settings > About on it.
 // Nothing at all while there is no machine.
 export function SidebarMachines({
   machines,

@@ -19,7 +19,7 @@ const OS_NAME: Record<string, string> = {
   windows: 'Windows',
 }
 
-// Settings → Plan limits, the server's part: reading the agents' sign-ins
+// Settings → Usage → Plan limits, the server's part: reading the agents' sign-ins
 // (asked through a dialog that lists every place read and the risks) and
 // Claude's status line as a source (asked through a dialog naming the
 // settings.json changed). Only a full device changes either; a view-only

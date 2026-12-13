@@ -5,7 +5,7 @@ import path from 'node:path'
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures'
 
-// Settings → Appearance → Chat width on a wide screen, against a stand-in
+// Settings → Chat → Chat width on a wide screen, against a stand-in
 // Claude Code (tests/fixtures/fake-claude.sh) in a window of the server's
 // tmux: the conversation and the composer share one centered column, as
 // wide as the setting says, or the whole view at Full. Needs the socket and

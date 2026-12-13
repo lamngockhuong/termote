@@ -6,8 +6,9 @@ head:
     content: "Termote Settings: Toolbar, Font, Notifications and More"
 ---
 
-Open settings from the **More** (⋯) menu in the header → **Settings**. Settings are grouped:
-**Appearance**, **Keyboard**, **Terminal**, **Sessions**, **Files** and **Data & help**. On desktop it is
+Open settings from the **More** (⋯) menu in the header → **Settings**. Its groups come in four runs,
+listed under [Groups](#groups): how this browser looks and behaves, then **Agents**, then **Connections**,
+then **Data** and **About**; the two runs in the middle have a heading over them. On desktop it is
 a two-column dialog with a group list on the left. On a phone, or in a window narrower than 768 px,
 it is a full-screen sheet that opens at the list of groups; Appearance and Keyboard show their
 current values under their names. Tap a group to open it, and **‹** or the phone's Back to return
@@ -20,6 +21,50 @@ group; press the group's name to open it at the first one. On desktop the box ha
 Settings opens; **Ctrl+F** (**⌘F** on a Mac), or **/** outside a text field, goes back to it, and Esc
 empties it before it closes Settings. On a phone, Back empties the search too, and from a group
 opened from the results returns to the same results.
+
+## Groups
+
+A group shows only where it can do something: the desktop app's own groups are not in a browser, a
+view-only device has no Claude Code questions or Tasks, and a run with no group left loses its heading.
+
+### This browser
+
+| Group              | What it holds                                                                                                                                                                                                                                                                                  |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Appearance**     | [Interface style](#interface-style), [accent color](#accent-color), the color mode and the [language](#language)                                                                                                                                                                               |
+| **Sidebar & tabs** | [Sidebar layout](#sidebar-layout-desktop-only), [session tabs](#show-session-tabs-desktop-only), [tab groups](#tab-groups-desktop-only), [toolbar position](#toolbar-position-desktop-only), [blocked sessions first](#blocked-sessions-first), [new tabs open on](#new-tabs-open-on), the host chip and the [session poll interval](#session-poll-interval) |
+| **Chat**           | [Chat width](#chat-width), [Markdown](#markdown), [running work in the composer](#running-work-in-the-composer) and, on desktop, the key that sends a message                                                                                                                                  |
+| **Terminal**       | [Terminal font](#terminal-font), [right-click menu](#disable-right-click-menu), [copy on select](#copy-on-select), [the GPU](#draw-the-terminal-with-the-gpu) and the Herdr and herdr-core rows                                                                                                 |
+| **Keyboard**       | [Text input send behavior](#text-input-send-behavior), [paste button source](#paste-button-source), [toolbar default expanded](#toolbar-default-expanded) and, on desktop, the key toolbar                                                                                                     |
+| **Shortcuts**      | The keys of the app's commands, on desktop ([Keyboard shortcuts](/usage/keyboard-shortcuts/))                                                                                                                                                                                                  |
+| **Notifications**  | [Notify when an agent needs me](#notify-when-an-agent-needs-me), [alert in the app](#alert-in-the-app), [when a turn finishes](#when-a-turn-finishes), [count on the app icon](#count-on-the-app-icon), [tab in the page title](#tab-in-the-page-title) and the stuck agent's time             |
+| **Files**          | [Excluded folders](#excluded-folders) and the [editor](#editor)                                                                                                                                                                                                                                |
+
+### Agents
+
+| Group                     | What it holds                                                                                                          |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| **Usage**                 | The agent usage chip in the header, the [estimated cost](#estimated-cost) and the plan limits                          |
+| **Claude Code questions** | Whether Claude Code's questions reach the app                                                                          |
+| **Prompt templates**      | The server's [prompt templates](#prompt-templates)                                                                     |
+| **Tasks**                 | The [tasks](#tasks) and the lines read for Send to agent                                                               |
+| **Skills**                | The orchestrator skill, in the [desktop app](/installation/desktop/)                                                   |
+
+### Connections
+
+| Group                        | What it holds                                                                                                                      |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| **Termote on this computer** | The server the [desktop app](/installation/desktop/) runs: its start options and its logs                                          |
+| **Machines**                 | The [machines](/usage/machines/) reached over SSH, in the desktop app                                                              |
+| **Devices & sign-in**        | The [paired devices](/usage/devices/), the browsers signed in with the password and, in the desktop app, **Sign out**             |
+| **Desktop app**              | What the desktop app itself does                                                                                                   |
+
+### Data and About
+
+| Group     | What it holds                                                                                    |
+| --------- | ------------------------------------------------------------------------------------------------ |
+| **Data**  | [Export and import](#export-and-import) and [clear command history](#clear-command-history)      |
+| **About** | [Updates](#updates) and the [welcome screen and tour](#welcome-screen-and-tour)                  |
 
 ## Interface Style
 
@@ -47,7 +92,7 @@ of the chosen one is written below the dots. The change applies at once and is s
 
 ## Markdown
 
-Settings → Appearance → **Markdown**, below the color mode, sets how an agent's replies in Chat and a
+Settings → Chat → **Markdown**, below Chat width, sets how an agent's replies in Chat and a
 Markdown or Word preview in Files look. **Plain** (the default) keeps the look they always had.
 **Editorial** adds touches of the accent color: a line under the main headings, accent bullets, a
 tinted quote and inline code in a framed pill. **Tinted** gives headings, quotes and inline code a
@@ -58,7 +103,7 @@ change applies at once and is saved in this browser.
 
 ## Chat Width
 
-Settings → Appearance → **Chat width**, below Markdown, sets how wide the Chat view reads on a wide
+Settings → Chat → **Chat width**, at the top of the group, sets how wide the Chat view reads on a wide
 screen. The conversation, the messages waiting to be sent, the questions under it and the message box
 share one column, centered, so their edges line up: **Narrow** (640 px), **Default** (768 px),
 **Wide** (960 px, the default) or **Full**, which uses the whole width of the view as before. On a
@@ -67,7 +112,7 @@ sideways inside its own block. The change applies at once and is saved in this b
 
 ## New Tabs Open On
 
-Settings → Appearance → **New tabs open on** picks the view a tab opens on the first time this device shows it:
+Settings → Sidebar & tabs → **New tabs open on** picks the view a tab opens on the first time this device shows it:
 **Terminal** (the default, so a tab opens as it always did) or **Chat**. It is off by default: pick **Chat** to
 turn it on. On a plain shell, Chat then offers to start Claude Code, Codex or OpenCode. A tab where Chat is not
 offered when it opens (a program other than the shell or an agent runs there) opens on the terminal and stays
@@ -76,7 +121,7 @@ header switches either way at any time, and a tab you left on a view comes back 
 
 ## Running Work in the Composer
 
-Settings → Appearance → **Running work in the composer**, below New tabs open on, is on by default. In
+Settings → Chat → **Running work in the composer**, below Markdown, is on by default. In
 Chat, a chip among the message box's buttons says what still runs (`● 1 shell · 2 subagents`): the
 commands a finished Claude Code turn left running in the background and the subagents at work. Tap it for
 a card that names each one and how long it has run, then the last ones to end; with only those left,
@@ -205,7 +250,7 @@ The choice is saved in the core, not in the browser: every Termote on the same c
 
 ## Sidebar Layout (Desktop Only)
 
-How the desktop sidebar lists your sessions. Settings → Sessions → **Sidebar layout**.
+How the desktop sidebar lists your sessions. Settings → Sidebar & tabs → **Sidebar layout**.
 
 | Option   | Behavior                                                                      | Default |
 | -------- | ----------------------------------------------------------------------------- | ------- |
@@ -280,7 +325,7 @@ their icons only (hover one for its name); the labels come back once the tabs ha
 
 ## Toolbar Position (Desktop Only)
 
-Where the buttons that change what the pane shows go. Settings → Sessions → **Toolbar position**.
+Where the buttons that change what the pane shows go. Settings → Sidebar & tabs → **Toolbar position**.
 
 | Option    | Behavior                                                                                    | Default |
 | --------- | ------------------------------------------------------------------------------------------- | ------- |
@@ -322,7 +367,7 @@ OpenCode recorded at your provider's prices. Off, every place shows the tokens a
 
 ## Notify When an Agent Needs Me
 
-Settings → Sessions → **Notify when an agent needs me** shows a notification when an agent's
+Settings → Notifications → **Notify when an agent needs me** shows a notification when an agent's
 dialog waits for an answer, or when it finishes a turn. Tapping the notification opens that pane.
 While you look at the app, an agent of another pane shows the in-app banner instead (see
 [Alert in the App](#alert-in-the-app)), and the pane you are looking at never alerts. With Web Push,
@@ -365,7 +410,7 @@ Limits:
 
 ## Alert in the App
 
-Settings → Sessions → **Alert in the app** shows a banner under the header when an agent in another
+Settings → Notifications → **Alert in the app** shows a banner under the header when an agent in another
 pane needs you while you look at the app: its dialog waits for an answer, or it finished a turn. A
 drop falls from the header and spreads into the banner; with reduced motion it only fades in. Tap
 it to open that pane, swipe it up or press × to dismiss it; it leaves by itself after about four
@@ -383,7 +428,7 @@ Web Push, a pane of another machine shows it too.
 
 ## When a Turn Finishes
 
-Settings → Sessions → **When a turn finishes** picks which finished turns alert you, by the banner,
+Settings → Notifications → **When a turn finishes** picks which finished turns alert you, by the banner,
 by the page's notification and by Web Push to this device. A dialog waiting for an answer always
 alerts. A long turn is one the agent worked for 1 minute or more, not counting the time it waited
 for your answer; a turn whose length the server does not know (an agent it first saw already
@@ -398,7 +443,7 @@ the app closed.
 
 ## Count on the App Icon
 
-Settings → Sessions → **Count on the app icon** shows a number on the icon of the installed app:
+Settings → Notifications → **Count on the app icon** shows a number on the icon of the installed app:
 how many agents wait on you. An agent counts when its dialog waits for an answer, or when it
 finished a turn that no one has seen yet. The count goes down when you answer the agent, or when
 you open its pane on any device signed in with full rights, or when you read it in a tmux or
@@ -430,7 +475,7 @@ Limits:
 
 ## Tab in the Page Title
 
-Settings → Sessions → **Tab in the page title** names the open tab in the title of the browser tab
+Settings → Notifications → **Tab in the page title** names the open tab in the title of the browser tab
 and of the installed app's window (its taskbar entry and the window switcher), for example
 `Tab 5 · Termote`. While an agent waits on you, counted as for the app icon above, the title starts
 with `●`. The Overview shows as `Overview`, and another machine open adds its name:
@@ -517,12 +562,12 @@ welcome; the group stays, to turn it back on. A view-only device has no Tasks gr
 
 ## Updates
 
-Shows the version the server runs and the newest stable release on GitHub (the one
+In the **About** group: the version the server runs and the newest stable release on GitHub (the one
 `termote update` installs). The browser asks `api.github.com` itself when the app opens or is
 shown again, at most once an hour (ten minutes after a failed ask); **Check for updates** asks
-again. When the server is older, this group shows the command for this install with a **Copy**
-button and a link to the release notes, About names the version on its **Check for updates** row,
-and a dot marks the header's **⋯** menu, whose **Update to vX.Y.Z** item opens this group (not for
+again. When the server is older, About shows the command for this install with a **Copy**
+button and a link to the release notes, the About dialog names the version on its **Check for updates** row,
+and a dot marks the header's **⋯** menu, whose **Update to vX.Y.Z** item opens this page (not for
 a view-only device or a git checkout):
 
 | Install                    | Command                                                  |
@@ -575,7 +620,7 @@ after an update it keeps running the old version until you restart it, and Setti
 ### Reloading after an update
 
 The page comes from the server, so once the server runs a new version a banner reads
-**Termote vX.Y.Z is ready** with a **Reload** button (also offered in **Updates**). Termote never
+**Termote vX.Y.Z is ready** with a **Reload** button (also offered in **About**). Termote never
 reloads on its own for a new release, since an unsaved edit in Files would be lost. It notices the new version when the app opens, when the terminal reconnects after the
 server restarted, and when the app is shown again. There is no need for **Clear cache & reload**.
 Only a server whose API changed in a way this page cannot use reloads it at once. With several
@@ -586,7 +631,7 @@ Pages of those versions do not know this banner yet. After the first update past
 Termote tab (on a phone, quit the installed app) once; the new version loads when it opens again.
 :::
 
-Once this browser runs a newer stable version than the last one it ran, **Updates** asks once
+Once this browser runs a newer stable version than the last one it ran, **About** asks once
 whether you would star Termote on GitHub, with a **Star on GitHub** link and a **No thanks**
 button. Either one ends it for good; nothing in Termote depends on a star, and the browser keeps
 only the version it last ran and whether it asked.
@@ -604,13 +649,13 @@ the pane that needs you, start a session, turn on notifications, add the app to 
 pair a phone) and lists the main parts of the app. On a phone it is a sheet; on desktop a dialog.
 It shows once per device, and not when the page opens on a link to a pane (from a notification).
 
-**Take the 1-minute tour** on it, or **Take the tour** in the **Data & help** group, dims the app
+**Take the 1-minute tour** on it, or **Take the tour** in the **About** group, dims the app
 and lights its parts one at a time: on a phone the session chip, the view menu, the keyboard
 toolbar and the gestures; on desktop the sidebar, the views and side panel, the windows and panes,
 and the command palette. A part not on screen (a collapsed sidebar, a single pane) is left out.
 Next, Back and Skip move through it; so do → or Enter, ← and Esc.
 
-**Show welcome screen** in **Data & help** opens it again.
+**Show welcome screen** in **About** opens it again.
 
 ### Language
 
@@ -625,7 +670,7 @@ the update. A banner says so, with **Switch to English**, until either of its bu
 
 ## Export and Import
 
-Settings → Export & import moves this browser's settings to another browser: **Save to a file** or **Copy**,
+Settings → Data moves this browser's settings to another browser: **Save to a file** or **Copy**,
 then in the other browser **Import a file…**, or paste the text and press **Review**. A table lists each
 setting as it is now and as it would be, and nothing changes until **Apply**. Notifications and the count on
 the app icon stay with each device, since turning them on asks for a permission, and so does Draw the

@@ -22,7 +22,7 @@ import (
 	"rsc.io/qr"
 )
 
-// Pairing a phone: Settings > Devices > Pair a device lists the
+// Pairing a phone: Settings > Devices & sign-in > Pair a device lists the
 // addresses a phone can reach the target's Termote at, makes a pairing code
 // for one of them (a QR code of <address>/pair?code=<code>) and shows the
 // saved password, each by running the target's own CLI as the user would:

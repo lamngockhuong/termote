@@ -52,7 +52,7 @@ by every style.
 
 ### Markdown style
 
-Settings → Appearance → Markdown (setting `markdownStyle`, `pwa/src/markdown-style.ts`) picks how
+Settings → Chat → Markdown (setting `markdownStyle`, `pwa/src/markdown-style.ts`) picks how
 rendered Markdown reads: `plain` (default), `editorial`, `tinted` or `colorful`.
 
 - `data-markdown-style` on `<html>` selects the rules in `index.css`; only a body with the
@@ -68,7 +68,7 @@ rendered Markdown reads: `plain` (default), `editorial`, `tinted` or `colorful`.
 
 ### Chat width
 
-Settings → Appearance → Chat width (setting `chatWidth`, `pwa/src/chat-width.ts`) caps the Chat
+Settings → Chat → Chat width (setting `chatWidth`, `pwa/src/chat-width.ts`) caps the Chat
 view's column: `narrow` 640px, `default` 768px, `wide` 960px (default) or `full` (no cap).
 
 - Every part that holds the column takes `useChatColumn()`'s classes (`mx-auto w-full max-w-[…]`, none
@@ -180,7 +180,7 @@ There is no bottom navigation: the terminal takes that height.
   have room for the labels plus 24px, so a width near the edge does not flip them.
 - The command palette and fullscreen are items of the More menu (with their keys), not header
   buttons; the tour's palette step lights that menu.
-- Settings → Sessions → "Toolbar position" → Right bar (desktop only, the default) moves the view switcher, the
+- Settings → Sidebar & tabs → "Toolbar position" → Right bar (desktop only, the default) moves the view switcher, the
   side panel toggles and the Pane menu (top), fullscreen and the palette (foot) to a 40px bar
   (`ToolbarRail`, `<nav>` "Toolbar") down the right edge; the header keeps the tabs, the chips, font
   size, the connection and More. The bar sits beside the views' isolated row, not in it: a maximized
@@ -248,7 +248,7 @@ Codex, the fullest window), its border and text coloured by the fuller part (the
 style, which draws no border), framed and sized like the view switcher beside it; on a phone only the fuller part. It opens the overview with focus on its pane's card, bordered in accent until focus leaves
 the card, and reads only its own pane (`/api/mux/overview?pane=`, never
 while it is off or the pane has no agent). Limits older than 30 minutes, or of a window past its
-reset, are left out. It is turned off in Settings → Sessions → "Agent usage in the header".
+reset, are left out. It is turned off in Settings → Usage → "Agent usage in the header".
 
 A card's **History** button (`aria-expanded`) opens its last hour as a strip of statuses, cut from the
 activity log by the pane's key so a moved tmux window or a renamed Zellij session keeps its own; the

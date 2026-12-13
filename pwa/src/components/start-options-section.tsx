@@ -10,7 +10,7 @@ import {
   type StartOptionsError,
   type StartOptionsState,
 } from '../utils/desktop-start-options'
-import { ITEM_LIST } from './settings-item-list'
+import { SettingsCard } from './settings-card'
 import { Button, FOCUS_RING } from './ui/button'
 import { Switch } from './ui/switch'
 
@@ -147,22 +147,6 @@ const LISTS = new Set<keyof Draft>([
 ])
 
 type Notice = { tone: 'status' | 'alert'; text: string } | null
-
-// A titled card of rows, as the other settings groups draw theirs
-function Card({ title, children }: { title: string; children: ReactNode }) {
-  const headingId = useId()
-  return (
-    <section aria-labelledby={headingId} className="flex flex-col">
-      <h4
-        id={headingId}
-        className="m-0 px-4 pb-1.5 font-label text-[11px] font-semibold uppercase tracking-wider text-fg-subtle"
-      >
-        {title}
-      </h4>
-      <div className={ITEM_LIST}>{children}</div>
-    </section>
-  )
-}
 
 function RevertButton({
   label,
@@ -435,7 +419,7 @@ export function StartOptionsSection({
           </p>
         ))}
       </div>
-      <Card title={t('settings.options.access')}>
+      <SettingsCard title={t('settings.options.access')}>
         <Row
           {...rowProps('port', t('settings.options.port'))}
           htmlFor={`${id}-port`}
@@ -543,8 +527,8 @@ export function StartOptionsSection({
             disabled={busy || noAuthHeld}
           />
         </Row>
-      </Card>
-      <Card title={t('settings.options.backend')}>
+      </SettingsCard>
+      <SettingsCard title={t('settings.options.backend')}>
         <Row
           {...rowProps('mux', t('settings.options.mux'))}
           htmlFor={`${id}-mux`}
@@ -601,8 +585,8 @@ export function StartOptionsSection({
             />
           </Row>
         )}
-      </Card>
-      <Card title={t('settings.options.places')}>
+      </SettingsCard>
+      <SettingsCard title={t('settings.options.places')}>
         <Row
           {...rowProps('allowPaths', t('settings.options.paths'))}
           htmlFor={`${id}-paths`}
@@ -633,8 +617,8 @@ export function StartOptionsSection({
             className={AREA}
           />
         </Row>
-      </Card>
-      <Card title={t('settings.options.account')}>
+      </SettingsCard>
+      <SettingsCard title={t('settings.options.account')}>
         <Row
           {...rowProps('user', t('settings.options.user'))}
           wide
@@ -675,7 +659,7 @@ export function StartOptionsSection({
             disabled={busy}
           />
         </Row>
-      </Card>
+      </SettingsCard>
       {(dirty.size > 0 || working || notice) && (
         // Pinned to the bottom of the scrolled settings while the form shows,
         // so Apply is never a scroll away from the row just changed

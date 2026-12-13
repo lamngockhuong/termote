@@ -41,7 +41,7 @@ what Termote can reach, run it as another user with less access.
   (only the username is shared). Code running in the container can read its password, which opens the
   container only, never the native server on the host; the CLI sends each server its own password and
   never the native one to the container's port. `termote show-password` shows both, each labelled.
-- Settings > Signed-in browsers and `termote signins` list the browsers signed in with the password (the
+- Settings > Devices & sign-in and `termote signins` list the browsers signed in with the password (the
   sign-in form, Basic auth, a CLI link); each can be signed out, or every one but the current. A
   sign-out closes that browser's open terminals, one still opening included. A full device sees the list
   but signs no one out.
@@ -174,7 +174,7 @@ what Termote can reach, run it as another user with less access.
   desktop Chrome and Edge, the extensions of the profile it was installed from run in its window too.
 - A reverse proxy running as another OS user needs `termote start --allow-local-user <name>`; until then
   its connections are refused and the log says so.
-- Look at Settings > Signed-in browsers (or `termote signins`) from time to time.
+- Look at Settings > Devices & sign-in (or `termote signins`) from time to time.
 - Use HTTPS: `termote start --tailscale <host>`, or a proxy with a certificate.
 - Give Termote a host name no other service uses.
 - Pair a device view-only unless it must type.
@@ -184,7 +184,7 @@ what Termote can reach, run it as another user with less access.
 
 ## If a device is lost
 
-- **A browser signed in with the password:** sign it out in Settings > Signed-in browsers, or
+- **A browser signed in with the password:** sign it out in Settings > Devices & sign-in, or
   `termote signins` then `termote signins revoke <id>`. That also revokes every device it paired (and the
   devices those paired), whose list entries say "a signed-in browser (<id>)". If the browser is no longer
   listed (the server restarted, it logged out), `termote signins revoke <id>` with the id from those
@@ -197,7 +197,7 @@ what Termote can reach, run it as another user with less access.
   browser storage (never a file shown as sensitive), for 14 days after the last edit. Revoking it does
   not remove them, nor does Log out: if you get the device back, open the app there and choose Log
   out and clear this device, or clear the site's data in the browser.
-- **View-only:** revoke it in Settings > Devices or with `termote devices revoke <id>`.
+- **View-only:** revoke it in Settings > Devices & sign-in or with `termote devices revoke <id>`.
 - **Full:** revoke it, then run `termote start --fresh`: it sets a new password, which signs out every
   device and every session. A full device had a shell, so also check what it could have left behind:
   `~/.ssh/authorized_keys`, `crontab -l`, and the service units and login scripts of your user.

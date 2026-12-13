@@ -222,7 +222,7 @@ where you answer them from the phone. See [Orchestrator](https://termote.ohnice.
 
 Run `termote pair` for a one-time code (5 minutes) and open `/pair` on the new device; the device
 gets its own sign-in for 30 days (`--expires`), view only unless `--role full`. List or sign out devices with
-`termote devices` and `termote devices revoke <id>`, or in Settings > Devices. Needs sign-in
+`termote devices` and `termote devices revoke <id>`, or in Settings > Devices & sign-in. Needs sign-in
 (not `--no-auth`). What a paired device can be trusted with: [`security-model.md`](security-model.md).
 
 ### Terminal Not Rendering Properly

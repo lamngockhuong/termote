@@ -45,7 +45,7 @@ what Termote can reach, run it as another user with less access.
   runs as that user or root/SYSTEM (on Windows, that the pipe is owned by that user or SYSTEM). It sends no password there; `termote status` says `Via: socket`.
   Without the socket (the container, an older server) it falls back to TCP and the password, except to
   the native server on Windows, which gets the password over its pipe only.
-- Settings > Signed-in browsers and `termote signins` list the browsers signed in with the password (the
+- Settings > Devices & sign-in and `termote signins` list the browsers signed in with the password (the
   sign-in form, Basic auth, a CLI link); each can be signed out, or every one but the current. A
   sign-out closes that browser's open terminals, one still opening included, drops the pairing codes it
   made, and revokes the devices it paired (and the devices those paired). Logging out of a browser only
@@ -237,7 +237,7 @@ commands run at a time, each limited to 10 seconds (30 seconds for one that writ
   desktop Chrome and Edge, the extensions of the profile it was installed from run in its window too.
 - A reverse proxy running as another OS user needs `termote start --allow-local-user <name>`; until then
   its connections are refused and the log says so.
-- Look at Settings > Signed-in browsers (or `termote signins`) from time to time.
+- Look at Settings > Devices & sign-in (or `termote signins`) from time to time.
 - Use HTTPS: `termote start --tailscale <host>` (see [Tailscale](/installation/tailscale/)), or a proxy
   with a certificate.
 - Give Termote a host name no other service uses.
@@ -248,19 +248,19 @@ commands run at a time, each limited to 10 seconds (30 seconds for one that writ
 
 ## If a device is lost
 
-- **A browser signed in with the password:** sign it out in Settings > Signed-in browsers, or
+- **A browser signed in with the password:** sign it out in Settings > Devices & sign-in, or
   `termote signins` then `termote signins revoke <id>`. That also revokes every device it paired. If the
   browser is no longer listed (the server restarted, it logged out), find its id in `termote devices`
-  (`a signed-in browser (<id>)`) or Settings > Devices, and `termote signins revoke <id>` still revokes
+  (`a signed-in browser (<id>)`) or Settings > Devices & sign-in, and `termote signins revoke <id>` still revokes
   those devices; if one was full, check what it could have left behind, as below. A device a browser
   paired before 2.0.1 is listed as paired with the password instead, and signing that browser out leaves
-  it: revoke it by hand in Settings > Devices or with `termote devices revoke`. If the password itself
+  it: revoke it by hand in Settings > Devices & sign-in or with `termote devices revoke`. If the password itself
   may be known (saved in that browser for Basic auth, written down), run `termote start --fresh` instead.
 - **Unsaved text of files.** A full device keeps the files it had open and their unsaved text in its
   browser storage (never a file shown as sensitive), for 14 days after the last edit. Revoking it does
   not remove them, nor does Log out: if you get the device back, open the app there and choose **Log out
   and clear this device**, or clear the site's data in the browser.
-- **View-only:** revoke it in Settings > Devices or with `termote devices revoke <id>`.
+- **View-only:** revoke it in Settings > Devices & sign-in or with `termote devices revoke <id>`.
 - **Full:** revoke it, then run `termote start --fresh`: it sets a new password, which signs out every
   device and every session. A full device had a shell, so also check what it could have left behind:
   `~/.ssh/authorized_keys`, `crontab -l`, and the service units and login scripts of your user.
