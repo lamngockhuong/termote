@@ -201,11 +201,17 @@ async function waitFor(what, fn, timeoutMs = 240_000) {
 // --- The page: agents, views, counters ---
 
 // The Claude Code agents, by what the server says each pane runs (not by
-// the row's title, which ends with a pane's own name when it has one): the
-// sidebar rows of their panes, as indexes into its agent rows
-const agentRows = `fetch('/api/mux/snapshot').then((r) => r.json()).then((snap) => {
+// the row's title alone): the labels of its claude panes, read once before
+// a scenario's actions, so a switch inside the measured window only reads
+// the page and adds no request to its fetch count
+const agentLabels = `fetch('/api/mux/snapshot').then((r) => r.json()).then((snap) => {
   const labels = []
   for (const g of snap.groups || []) for (const t of g.tabs || []) for (const p of t.panes || []) if (p.agent?.name === 'claude') labels.push(p.name || p.agent.name)
+  return labels
+})`
+// The sidebar rows (li > button[title], titled place · tab · label) of
+// those labels, in their order; a label with no row is left out
+const agentRows = (labels) => `((labels) => {
   const rows = [...document.querySelectorAll('li > button[title]')]
   const used = new Set()
   const out = []
@@ -214,13 +220,18 @@ const agentRows = `fetch('/api/mux/snapshot').then((r) => r.json()).then((snap) 
     if (i >= 0) { used.add(i); out.push(i) }
   }
   return out
-})`
+})(${JSON.stringify(labels)})`
 // The server answered with its panes, and the page shows them (its sessions'
 // tabs)
 const panesShown = `fetch('/api/mux/snapshot').then((r) => r.ok && r.json()).then((snap) => !!snap && (snap.groups || []).some((g) => (g.tabs || []).some((t) => (t.panes || []).length)) && !!document.querySelector('[role=tab]'))`
-const countAgents = (page) => evaluate(page, `${agentRows}.then((a) => a.length)`)
-async function selectAgent(page, i, view) {
-  await evaluate(page, `${agentRows}.then((a) => { const b = [...document.querySelectorAll('li > button[title]')][a[${i}]]; if (b) b.click() })`)
+// The labels whose rows the page shows (none yet: an empty list)
+async function findAgents(page) {
+  const labels = await evaluate(page, agentLabels)
+  const rows = await evaluate(page, agentRows(labels))
+  return rows.length === labels.length ? labels : []
+}
+async function selectAgent(page, labels, i, view) {
+  await evaluate(page, `((a) => { const b = [...document.querySelectorAll('li > button[title]')][a[${i}]]; if (b) b.click() })(${agentRows(labels)})`)
   await sleep(900)
   if (view) await evaluate(page, `document.querySelector('[role=tab][title=${view}]')?.click()`)
   await sleep(2500)
@@ -692,10 +703,14 @@ async function scenario(name) {
     }
     // S1 only needs the server's panes (your own server, --real, may run no
     // agent); the others need agents
-    const agents =
+    const labels =
       name === 'S1'
-        ? (await waitFor('the panes', () => evaluate(page, panesShown)), await countAgents(page))
-        : await waitFor('the agents', () => countAgents(page))
+        ? (await waitFor('the panes', () => evaluate(page, panesShown)), await findAgents(page))
+        : await waitFor('the agents', async () => {
+          const l = await findAgents(page)
+          return l.length ? l : null
+        })
+    const agents = labels.length
     await sleep(5000)
     checkStop()
     const server = await serverInfo(page)
@@ -748,11 +763,11 @@ async function scenario(name) {
     } else if (name === 'S2' || name === 'S4') {
       for (let r = 0; r < rounds; r++) for (let i = 0; i < n; i++) {
         checkStop()
-        await selectAgent(page, i, 'Chat')
+        await selectAgent(page, labels, i, 'Chat')
       }
     } else if (name === 'S3') {
       // One visible round first: hidden, Chat loads no conversation
-      for (let i = 0; i < n; i++) await selectAgent(page, i, 'Chat')
+      for (let i = 0; i < n; i++) await selectAgent(page, labels, i, 'Chat')
       ps('minimize', { RootPid: launched.pid })
     }
     await sleep(intervalSec * 1000 + 2000)
@@ -768,7 +783,7 @@ async function scenario(name) {
       while (Date.now() + 120_000 <= idleEnd) {
         await sleep(120_000)
         checkStop()
-        await selectAgent(page, i++ % n, 'Chat')
+        await selectAgent(page, labels, i++ % n, 'Chat')
       }
     }
     await sleep(Math.max(0, idleEnd - Date.now()))
