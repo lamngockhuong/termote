@@ -20,7 +20,8 @@
 #
 # cli is what the desktop app runs as its Termote (through a .cmd on Windows
 # and wsl.exe): the demo's HOME, XDG dirs and Herdr socket, never the user's.
-# PERF_DEMO_PORT changes the port (default 7688).
+# PERF_DEMO_PORT changes the port start uses (default 7688); the other
+# commands take the one the dir's start saved.
 set -euo pipefail
 
 usage="usage: demo-server.sh start|serve|stop|cli <work-dir> [args...]"
@@ -38,6 +39,9 @@ jobs=6
 [ "$cmd" = start ] && mkdir -p "$work"
 [ -d "$work" ] || { [ "$cmd" = stop ] && exit 0; echo "no demo in $work" >&2; exit 1; }
 work=$(cd "$work" && pwd)
+# A demo's port is the one its start saved: stop, serve and cli reach that
+# demo's Herdr whatever PERF_DEMO_PORT says now
+if [ "$cmd" != start ] && [ -f "$work/port" ]; then port=$(cat "$work/port"); fi
 sock="/tmp/termote-demo-$(id -u)-$port.sock"
 config="$work/xdg/termote/config"
 # The demo's environment in this shell, and nothing of the caller's (no

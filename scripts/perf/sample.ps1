@@ -245,14 +245,17 @@ public delegate bool EnumProc(System.IntPtr hWnd, System.IntPtr lParam);
         if (-not $proc) { continue }
         $cpu = 0.0
         try { $cpu = $proc.TotalProcessorTime.TotalSeconds } catch { }
-        $cpuNow[$id] = $cpu
+        # Keyed by PID and start time: a PID a new renderer took over starts
+        # a new baseline (its memory still counts from this sample)
+        $key = "${id}:$(Get-Start $p)"
+        $cpuNow[$key] = $cpu
         if (-not $rows.ContainsKey($k)) { $rows[$k] = @{ count = 0; privateMB = 0.0; commitMB = 0.0; cpuPct = 0.0 } }
         $row = $rows[$k]
         $row.count++
         if ($ws.ContainsKey($id)) { $row.privateMB += $ws[$id] / 1MB }
         $row.commitMB += $proc.PrivateMemorySize64 / 1MB
-        if (-not $first -and $lastCpu.ContainsKey($id) -and $secs -gt 0) {
-          $row.cpuPct += [math]::Max(0.0, ($cpu - $lastCpu[$id]) / $secs * 100)
+        if (-not $first -and $lastCpu.ContainsKey($key) -and $secs -gt 0) {
+          $row.cpuPct += [math]::Max(0.0, ($cpu - $lastCpu[$key]) / $secs * 100)
         }
       }
       foreach ($r in $rows.Values) {

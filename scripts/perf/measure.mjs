@@ -367,11 +367,24 @@ function procSample(pid) {
     const stat = fs.readFileSync(`/proc/${pid}/stat`, 'utf8')
     const f = stat.slice(stat.lastIndexOf(')') + 2).split(' ')
     const cpu = (Number(f[11]) + Number(f[12])) / clockTicks
+    // Its start (clock ticks since boot): a PID given to a new process has
+    // another, so its CPU never counts against the old one's
+    const start = f[19]
     const roll = fs.readFileSync(`/proc/${pid}/smaps_rollup`, 'utf8')
     const kb = (k) => Number(roll.match(new RegExp(`^${k}:\\s+(\\d+)`, 'm'))?.[1] || 0)
-    return { cpu, rssMB: kb('Rss') / 1024, privateMB: (kb('Private_Clean') + kb('Private_Dirty')) / 1024 }
+    return { cpu, start, rssMB: kb('Rss') / 1024, privateMB: (kb('Private_Clean') + kb('Private_Dirty')) / 1024 }
   } catch {
     return null
+  }
+}
+// A termote serve process of this machine: what --real accepts as your
+// native server and what the WSL sampler measures as the server (a
+// container's PID is from its own namespace, so it is not one)
+function isTermoteServe(pid) {
+  try {
+    return path.basename(fs.readlinkSync(`/proc/${pid}/exe`)).startsWith('termote') && fs.readFileSync(`/proc/${pid}/cmdline`, 'utf8').split('\0').includes('serve')
+  } catch {
+    return false
   }
 }
 function exeOf(pid) {
@@ -399,9 +412,8 @@ function linkPids(exe) {
 // namespace's) is not sampled.
 class WslSampler {
   constructor(serverPid, before) {
-    const exe = exeOf(serverPid)
-    this.serverPid = path.basename(exe) === 'termote' || path.basename(exe) === 'termote-dev' ? serverPid : 0
-    this.exe = this.serverPid ? exe : ''
+    this.serverPid = isTermoteServe(serverPid) ? serverPid : 0
+    this.exe = this.serverPid ? exeOf(serverPid) : ''
     this.before = before
     this.last = new Map()
     this.lastAt = Date.now()
@@ -417,9 +429,10 @@ class WslSampler {
       row.count++
       row.privateMB += s.privateMB
       row.commitMB += s.rssMB
-      const prev = this.last.get(pid)
+      const key = `${pid}:${s.start}`
+      const prev = this.last.get(key)
       if (prev !== undefined && secs > 0) row.cpuPct += Math.max(0, ((s.cpu - prev) / secs) * 100)
-      this.next.set(pid, s.cpu)
+      this.next.set(key, s.cpu)
     }
     this.next = new Map()
     if (this.serverPid) add('server (WSL)', this.serverPid)
@@ -676,9 +689,9 @@ async function openTarget(kind, port, rootPid) {
   const target = await waitFor('the page on DevTools', async () => (await getJSON(port, '/json/list')).find((p) => p.type === 'page' && match(p.url)))
   const version = await getJSON(port, '/json/version')
   const page = await cdp(target.webSocketDebuggerUrl)
-  const browser = await cdp(version.webSocketDebuggerUrl)
   log(`${kind} ${version.Browser} up (pid ${rootPid})`)
-  return { page, browser, browserVersion: version.Browser }
+  // The browser target only for --deep's memory dump, opened then
+  return { page, browserUrl: version.webSocketDebuggerUrl, browserVersion: version.Browser }
 }
 
 const revokeHint = 'revoke the device this run paired on your server: Settings > Devices'
@@ -714,11 +727,17 @@ async function scenario(name) {
   }
   const owned = { RootPid: launched.pid, RootStart: launched.start }
   live.set(launched.pid, launched.start)
-  const { page, browser, browserVersion } = await openTarget(chrome ? 'chrome' : 'desktop', port, launched.pid)
   // With --real the app's copy pairs itself at its first start, so it has a
   // device to revoke; Chrome has one only once its code was typed in
   let paired = opt.real && !chrome
+  let page
+  let browser
+  // What the failure path stops: the page poller and the Windows sampler
+  const finish = []
   try {
+    const target = await openTarget(chrome ? 'chrome' : 'desktop', port, launched.pid)
+    page = target.page
+    const browserVersion = target.browserVersion
     if (chrome) {
       // Your own server: signed in like a phone, with a pairing code typed
       // into /pair. The demo: its password on /login. Neither is printed.
@@ -783,11 +802,29 @@ async function scenario(name) {
         samples.push({ t: w.t, kinds: { ...s.kinds, ...w.kinds } })
       }
     })
-    const samplerDone = new Promise((r) => sampler.on('close', (code) => r(code)))
+    // Its exit code; -1 when it could not start (an error event, which
+    // would otherwise end Node without this scenario's cleanup)
+    let samplerExit
+    const samplerDone = new Promise((r) => {
+      sampler.on('close', (code) => r((samplerExit ??= code ?? -1)))
+      sampler.on('error', () => r((samplerExit ??= -1)))
+    })
+    // On a failure too: the stop file ends it at its next sample (it does not
+    // look during its sleep), waited for one interval at most
+    finish.push(async () => {
+      if (samplerExit !== undefined) return
+      fs.writeFileSync(stopFile, '')
+      await Promise.race([samplerDone, sleep(intervalSec * 1000 + 5000)])
+      if (samplerExit === undefined) sampler.kill()
+    })
     // Resource timing is summed and cleared every 30 s, so its 250-entry
     // buffer never fills
     await evaluate(page, 'performance.setResourceTimingBufferSize(5000)')
     let paging = true
+    finish.push(async () => {
+      paging = false
+      await pageLoop
+    })
     const pageLoop = (async () => {
       while (paging) {
         await evaluate(page, fetchCounter()).catch(() => {})
@@ -810,14 +847,20 @@ async function scenario(name) {
         checkStop()
         await selectAgent(page, labels, i, 'Chat')
       }
-      ps('minimize', { RootPid: launched.pid })
+      if (!(ps('minimize', { RootPid: launched.pid }).windows > 0)) throw new Error('S3: no window of the app to minimize: nothing recorded')
     }
     await sleep(intervalSec * 1000 + 2000)
     checkStop()
     // The forced GC goes before the window opens and after it closes, so
     // neither is in its samples
+    if (samplerExit !== undefined) throw new Error(`the Windows sampler ended before the idle window (exit ${samplerExit}): nothing recorded for ${name}`)
     const before = await pageMetrics(page, true)
     const shownStart = await evaluate(page, visibilityProbe)
+    if (name === 'S3' && shownStart.state !== 'hidden') throw new Error(`S3: the minimized window still counts as ${shownStart.state}: nothing recorded`)
+    // Every visibility change inside the window (an event, so it costs no
+    // frame): a scenario whose page changed state in between measured
+    // something else than it says, even when both ends look right
+    await evaluate(page, `(() => { const v = (window.__termotePerfVis = { changes: 0 }); document.addEventListener('visibilitychange', () => v.changes++) })()`)
     const idleFrom = Date.now()
     const idleEnd = idleFrom + idleMin * 60000
     if (name === 'S3') {
@@ -837,7 +880,9 @@ async function scenario(name) {
     await pageLoop
     // What the page fetched while idle, read at the window's end
     const fetchedEnd = await evaluate(page, fetchCounter(idleEnd))
+    const visChanges = await evaluate(page, 'window.__termotePerfVis.changes')
     const shownEnd = await evaluate(page, visibilityProbe)
+    if (visChanges > 0) throw new Error(`${name}: the page changed visibility ${visChanges} times while idle: nothing recorded`)
     // A window meant to be shown that the browser did not draw measures
     // nothing of what a user sees: no record
     if (name !== 'S3') {
@@ -855,6 +900,7 @@ async function scenario(name) {
     const serverAfter = await serverInfo(page).catch(() => ({}))
     let deep
     if (opt.deep) {
+      browser = await cdp(target.browserUrl)
       deep = await memoryDump(browser)
       if (opt['snapshot-dir']) {
         fs.mkdirSync(opt['snapshot-dir'], { recursive: true })
@@ -885,9 +931,13 @@ async function scenario(name) {
   } finally {
     // With --real the device this copy paired on your server goes again,
     // also when the scenario failed
-    if (paired) await revokeSelf(page)
-    page.close()
-    browser.close()
+    for (const f of finish) await f()
+    if (paired) {
+      if (page) await revokeSelf(page)
+      else log(`could not ${revokeHint}`)
+    }
+    page?.close()
+    browser?.close()
     // A survivor stays in live: cleanup tries again at the end
     if (stopOwned(launched.pid, launched.start)) log(`${name}: a process it launched did not stop; trying again at the end`)
     await sleep(3000)
@@ -909,12 +959,7 @@ try {
     if (!st?.running) throw new Error('--real measures your native Termote server (termote start), and termote status finds none running; a server only in a container is not supported')
     // A container may answer on the native port: the server's own PID is
     // then not a termote serve process of this machine
-    let native = false
-    try {
-      const exe = path.basename(fs.readlinkSync(`/proc/${st.pid}/exe`))
-      native = exe.startsWith('termote') && fs.readFileSync(`/proc/${st.pid}/cmdline`, 'utf8').split('\0').includes('serve')
-    } catch {}
-    if (!native) throw new Error(`the server on port ${st.port} is not a native termote serve of this machine (a container?): --real measures only a native one`)
+    if (!isTermoteServe(st.pid)) throw new Error(`the server on port ${st.port} is not a native termote serve of this machine (a container?): --real measures only a native one`)
     if (scenarios.includes('S4')) {
       if (!st.web) throw new Error('S4 with --real needs your server\'s web port, and it runs with --web=false')
       // Chrome opens the server `termote pair` makes the code on, never
@@ -954,7 +999,8 @@ if (!Object.keys(run.scenarios).length) {
 }
 
 const first = Object.values(run.scenarios)[0]
-run.termote = first?.serverVersion || 'unknown'
+// The server's own answer, so only a plain version goes into the file name
+run.termote = /^[0-9A-Za-z.+-]{1,40}$/.test(first?.serverVersion ?? '') ? first.serverVersion : 'unknown'
 run.webview2 = Object.values(run.scenarios).find((s) => s.client === 'webview2')?.browserVersion?.replace(/^Edg\//, '') || ''
 run.chrome = run.scenarios.S4?.browserVersion?.replace(/^Chrome\//, '') || ''
 run.agents = first?.agents ?? 0
