@@ -29,9 +29,10 @@ param(
   [ValidateSet('info', 'launch-app', 'launch-chrome', 'minimize', 'restore', 'stop', 'sample')]
   [string]$Action,
   [int]$RootPid,
-  # The root's start time (FILETIME, UTC) as launch-* printed it: a PID the
-  # system gave to another process since is refused
-  [long]$RootStart,
+  # The root's start time as launch-* printed it (milliseconds of FILETIME,
+  # UTC, as a string): a PID the system gave to another process since is
+  # refused
+  [string]$RootStart = '',
   [ValidateSet('desktop', 'chrome')]
   [string]$Kind = 'desktop',
   [string]$Exe,
@@ -50,7 +51,14 @@ function Out-Json($obj) {
   [Console]::Out.Flush()
 }
 
-function Get-Start($p) { return $p.CreationDate.ToFileTimeUtc() }
+# A start time in milliseconds: exact as a JSON number, and the same from
+# Win32_Process (microseconds) and Get-Process (100 ns)
+function Get-Start($p) { return [long][math]::Floor($p.CreationDate.ToFileTimeUtc() / 10000) }
+function Get-LiveStart([int]$id) {
+  $p = Get-Process -Id $id -ErrorAction SilentlyContinue
+  if (-not $p) { return $null }
+  try { return [long][math]::Floor($p.StartTime.ToFileTimeUtc() / 10000) } catch { return $null }
+}
 
 # Every process under root (root included), from one listing: id -> process.
 # Windows does not give an orphan a new parent and reuses PIDs, so a child
@@ -66,7 +74,7 @@ function Get-Tree([int]$root) {
   }
   $tree = @{}
   $self = $all | Where-Object { $_.ProcessId -eq $root }
-  if (-not $self -or (Get-Start $self) -ne $RootStart) { return $tree }
+  if (-not $self -or [string](Get-Start $self) -ne $RootStart) { return $tree }
   $queue = New-Object System.Collections.Queue
   $queue.Enqueue($self)
   while ($queue.Count -gt 0) {
@@ -128,7 +136,7 @@ switch ($Action) {
     $env:TERMOTE_DESKTOP_TERMOTE = $Termote
     $env:TERMOTE_DESKTOP_DEVTOOLS_PORT = [string]$Port
     $p = Start-Process -FilePath $Exe -WorkingDirectory (Split-Path $Exe) -PassThru
-    Out-Json @{ pid = $p.Id; start = (Get-Start (Get-CimInstance Win32_Process -Filter "ProcessId=$($p.Id)")) }
+    Out-Json @{ pid = $p.Id; start = [string](Get-Start (Get-CimInstance Win32_Process -Filter "ProcessId=$($p.Id)")) }
   }
   'launch-chrome' {
     New-Item -ItemType Directory -Force -Path $DataDir | Out-Null
@@ -138,7 +146,7 @@ switch ($Action) {
       '--disable-background-networking', '--new-window', $Url
     )
     $p = Start-Process -FilePath $Exe -ArgumentList $chromeArgs -PassThru
-    Out-Json @{ pid = $p.Id; start = (Get-Start (Get-CimInstance Win32_Process -Filter "ProcessId=$($p.Id)")) }
+    Out-Json @{ pid = $p.Id; start = [string](Get-Start (Get-CimInstance Win32_Process -Filter "ProcessId=$($p.Id)")) }
   }
   { $_ -eq 'minimize' -or $_ -eq 'restore' } {
     Add-Type -Namespace PerfWin -Name Native -MemberDefinition @'
@@ -169,11 +177,19 @@ public delegate bool EnumProc(System.IntPtr hWnd, System.IntPtr lParam);
     # The whole tree is listed before any of it stops (a child whose parent
     # ended is still found), and stopped by force: closing the app's window
     # only hides it to the tray
+    # A PID whose process is no longer the one listed (it ended, and the
+    # system gave the PID to another) is left alone
     $tree = Get-Tree $RootPid
-    foreach ($id in @($tree.Keys)) {
-      Stop-Process -Id $id -Force -ErrorAction SilentlyContinue
+    $owned = @($tree.Keys | Where-Object { (Get-LiveStart $_) -eq (Get-Start $tree[$_]) })
+    foreach ($id in $owned) { Stop-Process -Id $id -Force -ErrorAction SilentlyContinue }
+    $left = @()
+    for ($i = 0; $i -lt 20; $i++) {
+      $left = @($owned | Where-Object { (Get-LiveStart $_) -eq (Get-Start $tree[$_]) })
+      if ($left.Count -eq 0) { break }
+      Start-Sleep -Milliseconds 250
     }
-    Out-Json @{ stopped = $tree.Count }
+    Out-Json @{ stopped = $owned.Count - $left.Count; left = $left.Count }
+    if ($left.Count -gt 0) { exit 1 }
   }
   'sample' {
     $prefix = if ($Kind -eq 'chrome') { 'chrome' } else { 'webview2' }
@@ -185,11 +201,12 @@ public delegate bool EnumProc(System.IntPtr hWnd, System.IntPtr lParam);
     $n = 0
     while ($true) {
       # Listing the processes costs most of a sample: again every sixth
-      # sample (a new renderer), or when one of them ended
-      $gone = @($tree.Keys | Where-Object { -not (Get-Process -Id $_ -ErrorAction SilentlyContinue) }).Count
+      # sample (a new renderer), or when one of them ended (or its PID now
+      # belongs to another process)
+      $gone = @($tree.Keys | Where-Object { (Get-LiveStart $_) -ne (Get-Start $tree[$_]) }).Count
       if ($n % 6 -eq 0 -or $gone -gt 0) { $tree = Get-Tree $RootPid }
       $n++
-      if ($tree.Count -eq 0) { Out-Json @{ error = 'gone' }; break }
+      if ($tree.Count -eq 0) { Out-Json @{ error = 'gone' }; exit 1 }
       # Private working set: what Task Manager's Memory column shows (raw:
       # a byte count, without the formatted class's second sample)
       $ws = @{}

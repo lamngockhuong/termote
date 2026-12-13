@@ -40,7 +40,7 @@ What it starts, and removes at the end (also on Ctrl+C):
   `measure.mjs` types into the sign-in page: through WSL 2's loopback every Windows user of the machine reaches
   a port in WSL ([security model](security-model.md));
 - `termote-perf-*` in your Windows temporary folder (`%TEMP%`, which other users cannot read): a copy of the app
-  named `termote-perf.exe`, with `%LOCALAPPDATA%` and `%APPDATA%` pointed inside it, so its config, instance
+  named `termote-perf-<id>.exe` (a name of its own, so it never shares another copy's WebView2), with `%LOCALAPPDATA%` and `%APPDATA%` pointed inside it, so its config, instance
   lock, cookies and WebView2 folder are its own, and Chrome's profile. Your own copy of the app can stay open;
   the copy never reads its data;
 - `termote.cmd` there, which the copy runs as its Termote (`TERMOTE_DESKTOP_TERMOTE`): `wsl.exe` running
@@ -93,7 +93,7 @@ Per scenario, one row per kind of process over the idle window:
 
 | Kind                                 | What it is                                                                                                                                    |
 | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `app`                                | `termote-perf.exe`, the app's Go process                                                                                                      |
+| `app`                                | `termote-perf-<id>.exe`, the app's Go process                                                                                                 |
 | `link (wsl.exe)`                     | `cmd.exe`, `wsl.exe` and `conhost.exe` carrying `desktop-link` to WSL                                                                         |
 | `webview2 <type>`                    | WebView2's processes by their `--type`: browser, renderer, gpu, network, storage, utility, crashpad-handler (in S4 Chrome's: `chrome <type>`) |
 | `server (WSL)`, `desktop-link (WSL)` | The Termote server and its `desktop-link` processes, inside WSL                                                                               |
@@ -111,9 +111,15 @@ Per scenario, one row per kind of process over the idle window:
 - A note says when the server restarted during the scenario (its PID changed): the numbers of that scenario
   then do not compare.
 
-`measure.mjs` prints a table against the previous run of the same kind (demo or real, `--deep` or not) from
-`results.jsonl`. Compare runs of the same machine only: another machine, another Windows or WebView2 version
-moves every number.
+`measure.mjs` prints a table against the previous run of the same kind from `results.jsonl`: the same machine,
+demo or real, `--deep` or not, and the same `--idle`, `--interval` and `--rounds`; a scenario whose server
+restarted on either side shows no earlier number. The machine is a random id kept in
+`~/.local/state/termote/perf-machine-id` (under `XDG_STATE_HOME` when set), which names no host or user; a
+record keeps it in `machine`. Another Windows or WebView2 version on the same machine still moves every number:
+the record names both.
+
+A run records nothing for a scenario whose Windows sampler failed or left fewer samples than its window holds:
+it stops with an error instead of writing a record of zeros.
 
 ## Traps
 

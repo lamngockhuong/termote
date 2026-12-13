@@ -53,6 +53,12 @@ demo_env() {
 
 case $cmd in
   start)
+    # Another demo on this port (another run) keeps its Herdr: this one
+    # starts nothing, so its stop stops nothing
+    if [ -e "$sock" ]; then
+      echo "a demo already runs on port $port ($sock): stop it, or set PERF_DEMO_PORT" >&2
+      exit 1
+    fi
     # What cli runs with: the user's PATH as this shell has it (Herdr), as
     # wsl.exe --exec gives only the distro's default
     printf '%s\n' "$PATH" >"$work/path"
@@ -115,7 +121,11 @@ case $cmd in
     exit 1
     ;;
   stop)
-    TERMOTE_PORT=$port "$root/video/capture/demo-env.sh" stop "$work" || true
+    # Only a demo this dir started: demo-env.sh writes mux just before it
+    # starts Herdr on the port's socket
+    if [ -f "$work/mux" ]; then
+      TERMOTE_PORT=$port "$root/video/capture/demo-env.sh" stop "$work" || true
+    fi
     # Only a dir this script made: it holds the demo's port file
     if [ -f "$work/port" ]; then rm -rf "$work"; fi
     ;;
