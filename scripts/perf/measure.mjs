@@ -860,7 +860,9 @@ async function scenario(name) {
     // Every visibility change inside the window (an event, so it costs no
     // frame): a scenario whose page changed state in between measured
     // something else than it says, even when both ends look right
-    await evaluate(page, `(() => { const v = (window.__termotePerfVis = { changes: 0 }); document.addEventListener('visibilitychange', () => v.changes++) })()`)
+    // Timed by the page's own clock from the listener's start, so only those
+    // inside the idle window count
+    await evaluate(page, `(() => { const v = (window.__termotePerfVis = { from: Date.now(), at: [] }); document.addEventListener('visibilitychange', () => v.at.push(Date.now() - v.from)) })()`)
     const idleFrom = Date.now()
     const idleEnd = idleFrom + idleMin * 60000
     if (name === 'S3') {
@@ -880,9 +882,11 @@ async function scenario(name) {
     await pageLoop
     // What the page fetched while idle, read at the window's end
     const fetchedEnd = await evaluate(page, fetchCounter(idleEnd))
-    const visChanges = await evaluate(page, 'window.__termotePerfVis.changes')
+    const visChanges = await evaluate(page, `window.__termotePerfVis.at.filter((t) => t <= ${idleEnd - idleFrom}).length`)
     const shownEnd = await evaluate(page, visibilityProbe)
     if (visChanges > 0) throw new Error(`${name}: the page changed visibility ${visChanges} times while idle: nothing recorded`)
+    // A change between the start probe and the listener is caught here
+    if (name === 'S3' && shownEnd.state !== 'hidden') throw new Error(`S3: the minimized window counts as ${shownEnd.state} at the end: nothing recorded`)
     // A window meant to be shown that the browser did not draw measures
     // nothing of what a user sees: no record
     if (name !== 'S3') {
@@ -931,11 +935,13 @@ async function scenario(name) {
   } finally {
     // With --real the device this copy paired on your server goes again,
     // also when the scenario failed
-    for (const f of finish) await f()
+    // The device goes first: stopping the sampler can take an interval,
+    // and after a signal the client is stopped 30 s later
     if (paired) {
       if (page) await revokeSelf(page)
       else log(`could not ${revokeHint}`)
     }
+    for (const f of finish) await f()
     page?.close()
     browser?.close()
     // A survivor stays in live: cleanup tries again at the end
