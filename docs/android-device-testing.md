@@ -1,0 +1,135 @@
+# Testing on an Android Phone
+
+How to check the PWA's terminal input on a real Android phone from a development machine: the
+on-screen keyboard's own events, tapped key by key, and the exact bytes that reach the pane. An
+emulator or a desktop browser does not send what a phone keyboard sends, and each keyboard app
+sends something different (see [Keyboards](#keyboards)), so input changes such as
+`pwa/src/utils/android-input.ts` are checked this way.
+
+The scripts are in `scripts/dev/`:
+
+| Script            | What it does                                                                                |
+| ----------------- | ------------------------------------------------------------------------------------------- |
+| `android-cdp.mjs` | Lists the phone's Chrome tabs, runs JavaScript in one, reloads it fresh, records its events |
+| `android-tap.sh`  | Taps keys on the phone's keyboard from a key map, only while Chrome is in front             |
+| `raw-bytes.py`    | Runs in the pane and prints every byte it receives, one read per line                       |
+
+## Setup
+
+### The phone
+
+1. Turn on Developer options and USB debugging, plug the phone in, and accept the "Allow USB
+   debugging" prompt on the phone. `adb devices` lists it as `device` (not `unauthorized`).
+2. No `adb`? Download Android's platform-tools. On WSL, which sees no USB device, run the Windows
+   `adb.exe` from WSL instead (set `ADB=/mnt/c/.../platform-tools/adb.exe` for `android-tap.sh`).
+   With WSL's mirrored networking, `adb.exe reverse` reaches a server listening in WSL.
+
+### A throwaway server
+
+Never test against your own server: build one and run it with its own home, XDG directories and
+tmux socket, listening on 127.0.0.1 only, without sign-in (nothing outside the machine reaches it):
+
+```bash
+pnpm install --frozen-lockfile --filter termote...
+(cd pwa && ./node_modules/.bin/vite build --outDir "$T/pwa")
+(cd server && go build -o "$T/termote" .)
+
+R=$T/run; mkdir -p "$R"/home "$R"/xdg/{config,data,state,cache,runtime}; chmod 700 "$R"/xdg/runtime
+env -u TMUX SHELL=/bin/bash HOME="$R/home" XDG_CONFIG_HOME="$R/xdg/config" \
+  XDG_DATA_HOME="$R/xdg/data" XDG_STATE_HOME="$R/xdg/state" XDG_CACHE_HOME="$R/xdg/cache" \
+  XDG_RUNTIME_DIR="$R/xdg/runtime" TERMOTE_NO_AUTH=true TERMOTE_BIND=127.0.0.1 \
+  TERMOTE_PORT=7695 TMUX_SESSION=phone TMUX_SOCKET=/tmp/tphone.sock TERMOTE_PWA_DIR="$T/pwa" \
+  "$T/termote" serve
+```
+
+`$T` is any scratch directory. Keep the tmux socket path short (a Unix socket path has a length
+limit). `serve` reads `TERMOTE_*` only because the new home has no saved config.
+
+### Connect them
+
+```bash
+adb reverse tcp:7695 tcp:7695                                # the phone's 127.0.0.1:7695 is the server
+adb forward tcp:9333 localabstract:chrome_devtools_remote    # Chrome's DevTools on 127.0.0.1:9333
+adb shell am start -a android.intent.action.VIEW -d http://127.0.0.1:7695/ com.android.chrome  # a tab of your own
+node scripts/dev/android-cdp.mjs                             # tab ids and URLs
+```
+
+Chrome on Android refuses DevTools' `/json/new`, so the tab is opened with an intent.
+`android-cdp.mjs` lists every tab of the phone's Chrome, including its owner's own. Use only the
+id of the tab you opened. After a new PWA build, load it fresh, as the service worker keeps
+serving the old one:
+
+```bash
+node scripts/dev/android-cdp.mjs <id> --fresh 'http://127.0.0.1:7695/#/s/phone/0'
+```
+
+To raise the keyboard, tap the keyboard button at the left of Termote's toolbar (`adb shell input
+tap` at its position); neither a tap on the terminal nor focusing the textarea from JavaScript
+does.
+
+## Testing
+
+1. In the pane, start the byte printer: `python3 <checkout>/scripts/dev/raw-bytes.py`
+   (Ctrl+] quits). From the machine, `tmux -S /tmp/tphone.sock send-keys -t phone ...`
+   types into the pane and `capture-pane -p -t phone` reads it, so nothing needs the phone's screen.
+2. Start recording the textarea's events: `node scripts/dev/android-cdp.mjs <id> --log`.
+3. Write a key map for the keyboard under test. Take a screenshot
+   (`adb exec-out screencap -p > shot.png`) with the keyboard up and note the centre of each key
+   you need: one `name x y` line per key. A layout with a number row or a suggestion strip moves
+   the letters, so each keyboard app, and each layout of it, gets its own map.
+4. Tap: `scripts/dev/android-tap.sh keys-gboard.txt v i e e t j space n a m enter`.
+   `adb shell input text` would not do: it skips the keyboard app, so no composition, suggestion
+   or tone mark happens.
+5. Read what happened: `android-cdp.mjs <id> --log-read` prints each event with the textarea's
+   value after it, and the pane shows the bytes. `b'\x7f'` is a DEL, `b'\r'` Enter, and a
+   Vietnamese letter shows as its UTF-8 bytes. Telex `vieetj nam` should give
+   `v i e DEL ê t DEL DEL ệt ␠ n a m \r`.
+
+To switch keyboards, note the current one first and set it back at the end:
+
+```bash
+adb shell settings get secure default_input_method
+adb shell ime list -s
+adb shell ime set com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME
+```
+
+A keyboard's languages and layouts (Telex or VNI) are changed in its own settings, opened from
+the gear on the keyboard.
+
+### Safety
+
+- The phone belongs to someone: its other Chrome tabs, notifications and history are theirs.
+  Read the page through `android-cdp.mjs` instead of screenshots where you can, and never record
+  anything a screenshot shows outside the test tab.
+- A tap off the keyboard can land in Chrome's address bar (which shows the browsing history) or in
+  another app. `android-tap.sh` stops once Chrome is not in front; press Back if the address bar
+  opened.
+- Play Store may update Chrome mid-test; it restarts and the DevTools connection drops. List the
+  tabs again before going on.
+
+### Cleanup
+
+Close the tab (`curl http://127.0.0.1:9333/json/close/<id>`), set the default keyboard back, stop
+the server and `tmux -S /tmp/tphone.sock kill-server`, then
+`adb reverse --remove-all; adb forward --remove-all`.
+
+## Keyboards
+
+What three keyboards sent to the terminal's hidden textarea, measured on a phone in Chrome. Every
+one of them sends a key as `keydown` with keyCode 229 and then edits the textarea; Enter, and
+sometimes Backspace, come as real keys.
+
+- **Samsung Keyboard** composes the whole word. A suggestion, an autocorrect or a Telex tone mark
+  changes the composition. Enter mid-word ends the composition, then comes as keyCode 13.
+- **Gboard** types each letter as `insertText`, with no composition. A picked suggestion or a Telex
+  tone mark deletes the characters it changes (`deleteContentBackward`, several at once), then
+  inserts the new ones. Backspace comes as a real keyCode 8, even mid-word; Enter as keyCode 13.
+- **SwiftKey** types each letter as `insertText` too, and picks a suggestion the same way as
+  Gboard. A Telex tone mark is a short composition of the word so far, ended at once. Enter comes as
+  keyCode 13.
+
+So the textarea has to hold the word being typed, or a keyboard that deletes several characters
+finds fewer than it typed; once the word ends, it has to keep it as the word before, or the
+keyboard reads an empty field, the start of a sentence, and capitalizes the next word. SwiftKey
+capitalizes the first letter of a field whatever `autocapitalize` says. Samsung Keyboard has a "Qwerty VNI" layout; Gboard's Vietnamese has none
+(its QWERTY takes Telex).

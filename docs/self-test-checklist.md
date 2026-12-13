@@ -1150,6 +1150,17 @@ Test on real mobile device:
 - [ ] Take the tour: four steps on a phone and on desktop; a collapsed sidebar or a single pane leaves its step out
 - [ ] Tour: →, Enter, ← and Esc work; a tap on the dimmed area does nothing
 
+### Typing with an Android Keyboard
+
+Check each keyboard on a real phone ([docs/android-device-testing.md](android-device-testing.md)
+shows how to see the bytes the pane gets): Samsung Keyboard, Gboard and SwiftKey, in Vietnamese.
+
+- [ ] `abc`, Backspace, Enter: the line is `ab`; Backspace keeps deleting past the start of the word
+- [ ] Telex `vieetj nam` gives `việt nam`; `xin chaof` gives `xin chào`, with no character lost
+- [ ] VNI (Samsung Keyboard, Qwerty VNI): `vie6t5 nam` gives `việt nam`, `d9u7o7n2g` gives `đường`
+- [ ] A picked suggestion replaces the word typed (`teh` becomes the suggestion, not `teh` plus it)
+- [ ] Only the first word of a command is capitalized, if any (SwiftKey capitalizes that one)
+
 ### Edge Cases
 
 - [ ] Gestures work in IME input mode

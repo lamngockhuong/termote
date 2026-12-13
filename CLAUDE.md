@@ -392,4 +392,10 @@ on its own socket, `HOME` and XDG dirs, `headless = "80x24"` in that core's conf
 with sign-in on. `server/mux_hc_real_test.go` runs with `TERMOTE_TEST_HC=1` and refuses a socket
 outside a temporary directory. Never point either at your own core.
 
+On a real Android phone (keyboard input, `pwa/src/utils/android-input.ts`): a throwaway server reached
+through `adb reverse`, Chrome driven over DevTools, keys tapped on the phone's own keyboard and the
+pane's bytes printed, with `scripts/dev/android-*` and `raw-bytes.py`:
+[`docs/android-device-testing.md`](docs/android-device-testing.md). Never touch the phone owner's
+own tabs or server.
+
 Windows equivalents: `tests/test-termote.ps1`, `tests/test-install.ps1`.
