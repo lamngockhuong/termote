@@ -64,5 +64,5 @@ export default {
   'welcome.openTerminal': 'Open the terminal',
   'welcome.openWaiting': 'Open the pane that needs you',
   'welcome.tour': 'Take the 1-minute tour',
-  'welcome.again': 'See it again in Settings › Show welcome screen',
+  'welcome.again': 'See it again in Settings › About › Show welcome screen',
 } as const

@@ -64,5 +64,6 @@ export default {
   'welcome.openTerminal': 'Mở terminal',
   'welcome.openWaiting': 'Mở pane đang cần bạn',
   'welcome.tour': 'Xem hướng dẫn nhanh (1 phút)',
-  'welcome.again': 'Xem lại bất cứ lúc nào ở Cài đặt › Hiện màn chào',
+  'welcome.again':
+    'Xem lại bất cứ lúc nào ở Cài đặt › Giới thiệu › Hiện màn hình chào',
 } satisfies Translation<typeof en>
