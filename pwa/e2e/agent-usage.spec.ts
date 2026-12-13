@@ -152,7 +152,7 @@ test.describe('agent tokens and cost', () => {
     const settings = page.getByRole('dialog', { name: 'Settings' })
     await settings
       .getByRole('navigation', { name: 'Settings groups' })
-      .getByRole('button', { name: 'Sessions' })
+      .getByRole('button', { name: 'Usage' })
       .click()
     const cost = settings.getByRole('switch', { name: 'Estimated cost' })
     await expect(cost).toHaveAttribute('aria-checked', 'true')

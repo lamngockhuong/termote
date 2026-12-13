@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-// Logs: Settings > Logs shows the end of the target's server logs, read
+// Logs: Settings > Termote on this computer > Logs shows the end of the target's server logs, read
 // with its own CLI (`termote logs <server|all> --lines=N --max-bytes=B`,
 // which reads each log from its end), and empties them after a native
 // dialog (`termote logs clean --json`, which truncates them: the server keeps

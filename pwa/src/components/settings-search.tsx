@@ -53,7 +53,7 @@ export function useMessageTexts(): (
 }
 
 // A part of Settings that fetches its own data (a section, the herdr-core
-// rows) or is not a row (Data & help's buttons): a search does not look
+// rows) or is not a row (About's buttons): a search does not look
 // inside it, and typing never mounts it, so a word typed starts no request.
 // It shows during a search only under a group whose title matched. Once
 // mounted it stays mounted while a search hides it, keeping what it holds.

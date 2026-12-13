@@ -642,7 +642,7 @@ refusal.
 build and reloads on mismatch. A health `version` other than the PWA's own (or a new service
 worker waiting, `registerType: 'prompt'`) only shows a Reload banner, so an unsaved edit is never
 lost to a reload; the reload tells the waiting worker to skip waiting first. `install`
-(`release`, `homebrew`, `checkout`, `container`, `unknown`; the PWA reads a kind it does not know as `unknown`) names the update command Settings > Updates shows. The old `/api/tmux/*` paths and the `/terminal/` iframe route
+(`release`, `homebrew`, `checkout`, `container`, `unknown`; the PWA reads a kind it does not know as `unknown`) names the update command Settings > About shows. The old `/api/tmux/*` paths and the `/terminal/` iframe route
 are gone; `/terminal/` now answers `410 Gone` so a stale cached PWA bundle gets a readable
 error instead of a broken page.
 
@@ -1965,7 +1965,7 @@ snapshot.settingsProposal {id, expiresAt} (never over the machine bridge)
         → Apply: this browser's storage through settings-registry.ts; Dismiss: hidden here
 ```
 
-Settings > Export & import moves the same settings between browsers through the same table.
+Settings > Data moves the same settings between browsers through the same table.
 Notifications and the app badge are never proposed, exported or imported.
 
 ## Machines over SSH
@@ -2135,7 +2135,7 @@ The code is `server/auth_role.go` (roles, the default refusal), `server/device_s
   untracked files;
   no `reveal=1`, no `content?hash=1`, no `find?ignored=1`; `agent/prompt` carries no `promptId`.
 - **Revoke**: removes the record, drops its stream tokens, closes its open streams and the codes it
-  made; a running request finishes. `DELETE /api/mux/devices/{id}` (Settings > Devices, `Termote
+  made; a running request finishes. `DELETE /api/mux/devices/{id}` (Settings > Devices & sign-in, `Termote
   devices revoke`) also removes every live record whose `pairedBy` is the id, in the same write, and
   answers their ids; Log out and a view device paired again revoke only the device itself. A second
   process sharing the state dir refuses the revoked devices once it reads the file again (at most

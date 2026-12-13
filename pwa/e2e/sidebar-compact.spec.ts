@@ -59,7 +59,7 @@ async function pickLayout(page: Page, layout: 'Compact' | 'Detailed') {
   const settings = page.getByRole('dialog', { name: 'Settings' })
   await settings
     .getByRole('navigation', { name: 'Settings groups' })
-    .getByRole('button', { name: 'Sessions' })
+    .getByRole('button', { name: 'Sidebar & tabs' })
     .click()
   await settings
     .getByRole('radiogroup', { name: 'Sidebar layout' })

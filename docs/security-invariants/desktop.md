@@ -411,7 +411,7 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   cancel it. When the dry run said `devicesWillSignOut`, the app pairs itself again once it ended, as a
   press of "Pair automatically" (the per-launch limits of Desktop device cookie hold; `auto_limit` is shown),
   only while the same target is still chosen. A Termote without `--dry-run` answers 426 `old`: the page
-  offers Settings > Updates. `desktop/internal/core/cli_contract.txt` lists every command and flag the app
+  offers Settings > About. `desktop/internal/core/cli_contract.txt` lists every command and flag the app
   runs; `server/cli_desktop_contract_test.go` checks each against `termote help` and the command's parser,
   `TestCLIContract` in the app that it builds no other. The backend list of Settings is the dry run's
   `availableMuxes` plus the backend in use, in `muxChoices`' order (every backend of the target's OS when the
@@ -420,7 +420,7 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   (`isDesktop()`).
 - **Desktop phone access** (`desktop/internal/core/phone.go`, `phone_page.go`, `autopair.go` `pairArgsFor`
   `parsePairJSONRole`, `desktop/server.go`, `pwa/src/utils/desktop-phone.ts`, `pwa/src/components/phone-section.tsx`):
-  Settings > Devices > Pair a device lists where a phone reaches the target, Tailscale first, and makes a
+  Settings > Devices & sign-in > Pair a device lists where a phone reaches the target, Tailscale first, and makes a
   pairing code for one of those addresses. `GET /desktop/phone/addresses` and `POST /desktop/phone/pair` need the token and the Origin
   checks of `/api/*`, answer `no-store`, and a POST body is one JSON object of at most 1 KB with only
   `address`, `role`, `name` and `expires` (unknown fields, a second value: 400). The addresses come only from
@@ -460,7 +460,7 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   and forgets it on Hide or when the section closes, and recommends pairing instead.
 - **Desktop machines, logs and skills** (`desktop/internal/core/machines.go`, `logs.go`, `skills.go`,
   `tools_page.go`, `desktop/tools.go`, `pwa/src/utils/desktop-tools.ts`, `pwa/src/components/machines-section.tsx`,
-  `logs-section.tsx`, `skills-section.tsx`): Settings > Machines, Logs and Skills run the target's own CLI, argv
+  `logs-section.tsx`, `skills-section.tsx`): Settings > Machines, Skills and the logs in Termote on this computer run the target's own CLI, argv
   only, each value one argument `--flag=value` after the subcommand's fixed words. Every route needs the token and
   the Origin checks of `/api/*`, answers `no-store`, and a POST body is one JSON object of at most 4 KB with only
   that route's fields (`alias`, `label`, `id`, `cancel`, `agent`, `action`; unknown fields, a second value: 400).

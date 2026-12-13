@@ -174,7 +174,7 @@ describe('WelcomeHost', () => {
     const r = props({ openRequest: 1 })
     const third = render(<WelcomeHost {...r} />)
     fireEvent.click(screen.getByRole('button', { name: 'Turn on' }))
-    expect(r.onOpenSettings).toHaveBeenCalledWith('sessions')
+    expect(r.onOpenSettings).toHaveBeenCalledWith('notifications')
     third.unmount()
 
     vi.stubGlobal('Notification', { permission: 'granted' })

@@ -1,3 +1,4 @@
+import type { SettingsGroupId } from '../components/settings-modal'
 import type { ResizeDirection, SplitDirection } from '../hooks/use-mux-api'
 import type { ShortcutCommand } from '../hooks/use-shortcuts'
 import type { MessageKey } from '../i18n/messages/en'
@@ -100,7 +101,7 @@ export interface AppCommandContext {
   searchContent: () => void
   newTab: () => void
   selectTab: (id: string) => void
-  openSettings: (group?: string) => void
+  openSettings: (group?: SettingsGroupId) => void
   openHelp: () => void
   openAbout: () => void
   toggleSidebar: () => void

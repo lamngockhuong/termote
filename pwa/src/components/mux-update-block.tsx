@@ -59,7 +59,7 @@ interface Props {
   onRun?: (name: string) => Promise<string | undefined>
 }
 
-// Settings > Updates' terminal backend: its version, a newer one when the
+// Settings > About's terminal backend: its version, a newer one when the
 // server knows it, and Update (a task in a new tab) or the command to run.
 // Read each time Settings opens, so a finished update shows its new version.
 export function MuxUpdateBlock({ onRun }: Props) {

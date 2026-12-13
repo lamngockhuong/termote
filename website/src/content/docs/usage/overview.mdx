@@ -179,7 +179,7 @@ once [plan limits](#plan-limits) are on.
 
 The header also shows a small chip for the pane you have open, such as `ctx 72% · 7d 95%` (the limit
 once its account has limits). Tap it to open the overview on that pane's card. Turn it off in
-**Settings > Sessions > Agent usage in the header**. A phone's header has no room for every chip: one
+**Settings > Usage > Agent usage in the header**. A phone's header has no room for every chip: one
 gauge button, its dot coloured by the fullest, opens the host, this pane's usage and the plan limits
 together.
 
@@ -209,7 +209,7 @@ The numbers come from three places:
   tokens of Claude Code and Codex on the server's machine and asks each provider's own usage API.
   It asks at most every 15 minutes per account, and only while a browser that shows plan limits is
   open and visible; opening the chip or the overview shows the numbers kept from the last answer.
-  **Refresh** asks at once (once a minute at most). With **Settings > Plan limits** set to **Off**,
+  **Refresh** asks at once (once a minute at most). With **Settings > Usage > Plan limits** set to **Off**,
   that browser makes the server ask nothing.
 
 #### Where the sign-ins are read
@@ -267,7 +267,7 @@ the terminal. Each request counts once, subagents included. The cost is an estim
 prices built into Termote, dated in the tooltip: a subscription (Claude Pro or Max, a ChatGPT plan)
 is not billed by the token, and fast, batch or regional pricing is not counted. A model Termote has
 no price for shows its tokens only (`no price`), and a total that leaves some out is marked `+`.
-Turn the cost off in **Settings > Sessions > Estimated cost**; the tokens stay.
+Turn the cost off in **Settings > Usage > Estimated cost**; the tokens stay.
 
 OpenCode's numbers come from its background service, and its cost is the one OpenCode recorded at
 the prices of the provider you use (your own providers included), not Termote's list prices, so the
@@ -313,7 +313,7 @@ even after its tmux window moved; a row of a pane that has closed cannot be open
 ## Stuck agents
 
 An agent that says it is working but has written nothing for a while gets an hourglass line: "May be
-stuck: no new activity for 14 min". Set how long in **Settings > Sessions > Stuck agent** (3 to 60
+stuck: no new activity for 14 min". Set how long in **Settings > Notifications > Stuck agent** (3 to 60
 minutes, 10 by default). Writes of its running subagents count as activity. It is only a hint on the
 card: no notification is sent.
 

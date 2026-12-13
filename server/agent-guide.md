@@ -179,7 +179,7 @@ after. Nothing changes until the user applies it, and only in that browser.
 Notifications and the app badge are not proposed: turning them on asks for a permission, so the
 user turns them on in Settings. Never change a browser's settings any other way (its storage, a
 script). `propose` works with the native server only: in container mode it says so; tell the user
-which settings to change, or to move them with Settings > Export & import.
+which settings to change, or to move them with Settings > Data.
 
 ## Propose a repository's worktree setup
 

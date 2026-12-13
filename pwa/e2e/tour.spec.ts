@@ -14,9 +14,9 @@ async function openApp(page: Page) {
 async function startTour(page: Page, words: typeof en | typeof vi = en) {
   await page.getByRole('button', { name: words['shell.menu.more'] }).click()
   await page.getByRole('menuitem', { name: words['common.settings'] }).click()
-  const data = page.getByRole('button', { name: words['settings.group.data'] })
+  const about = page.getByRole('button', { name: words['settings.group.about'] })
   // Desktop picks the group in a rail, a phone in the list of groups
-  await data.click()
+  await about.click()
   await page.getByRole('button', { name: words['settings.takeTour'] }).click()
   await expect(page.getByTestId('tour')).toBeVisible()
 }

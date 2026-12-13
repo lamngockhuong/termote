@@ -257,7 +257,8 @@ Manual testing checklist for Termote features before release.
 ### Settings
 
 - [ ] Settings opens from the More (⋯) menu: full-screen sheet on phone, two-column dialog with a group rail on desktop
-- [ ] Groups present: Appearance, Keyboard, Terminal, Sessions, Data & help
+- [ ] Groups present: Appearance, Sidebar & tabs, Chat, Terminal, Keyboard, Notifications, Files; under
+      the Agents heading Usage; Data last, About after it with the welcome screen or tour
 - [ ] Interface style (Neutral, Terminal, Native) applies at once and persists after reload
 - [ ] Escape closes Settings, Help & gestures and About
 - [ ] IME send behavior toggle works (Send text only / Send + Enter)
@@ -267,7 +268,7 @@ Manual testing checklist for Termote features before release.
 - [ ] Session tabs visibility toggle works (desktop)
 - [ ] Poll interval selector works (3s to 5m)
 - [ ] Update checker button works
-- [ ] Show welcome screen and Take the tour available (Data & help)
+- [ ] Show welcome screen and Take the tour available (About)
 - [ ] Language: Auto / English / Tiếng Việt, applies to the whole app at once (no reload), `<html lang>` follows
 - [ ] A device saved with `language: 'vi'` from before shows the Vietnamese banner; Got it or Switch to English hides it for good; Auto in a Vietnamese browser shows none
 - [ ] Clear history button works
@@ -429,7 +430,7 @@ Windows 11 (26200) with Herdr 0.9.4 (#395).
 
 Use a production build (the service worker is off in `pnpm dev`) and a pane running Claude Code.
 
-- [ ] Settings → Sessions → "Notify when an agent needs me": turning it on asks for permission;
+- [ ] Settings → Notifications → "Notify when an agent needs me": turning it on asks for permission;
       denied reads "Blocked in browser settings" and stays off
 - [ ] Desktop Chrome, tab in the background: a permission dialog raises one "Agent needs you";
       clicking it focuses the tab on that pane
@@ -575,7 +576,7 @@ orchestrator.
       `termote status` shows `RAM n% (x/2 GB limit)`
 - [ ] CPU above 80% or memory above 80% turns the chip amber, 95% red; a battery at 20% or less
       while discharging turns it amber, 10% red
-- [ ] Settings > Sessions > **Host stats in the header** off: the chip goes and no
+- [ ] Settings > Sidebar & tabs > **Host stats in the header** off: the chip goes and no
       `/api/mux/system` request is sent
 - [ ] A view-only device sees the chip and the sheet
 - [ ] `termote status` prints a `Host:` line; `termote status --json` has a `system` object
@@ -1339,7 +1340,7 @@ shows how to see the bytes the pane gets): Samsung Keyboard, Gboard and SwiftKey
 
 - [ ] `termote pair --expires 7d`: the code's output says "valid for 7 days once used"; after pairing,
       `termote devices` shows the date under VALID UNTIL and "the password (kept when a browser signs out)" under PAIRED BY
-- [ ] `termote pair` (no `--expires`) and Settings > Devices > Pair a device default to 30 days;
+- [ ] `termote pair` (no `--expires`) and Settings > Devices & sign-in > Pair a device default to 30 days;
       `--expires never` / **Never** pairs a device without a limit
 - [ ] A view device paired with a limit, its `validUntil` set in the past in `devices.json` and the
       server restarted: the device is sent to `/login`, the list says "Expired", the log has one
@@ -1377,7 +1378,7 @@ shows how to see the bytes the pane gets): Samsung Keyboard, Gboard and SwiftKey
 
 ### Signed-in Browsers
 
-- [ ] Settings > Signed-in browsers lists this browser ("This browser"), how it signed in, the address,
+- [ ] Settings > Devices & sign-in lists this browser ("This browser"), how it signed in, the address,
       the browser and the last use; `termote signins` lists the same ids
 - [ ] Sign out another browser from Settings: its open terminal closes and its next load goes to
       `/login`; `termote logs` has `audit: revoke-session ... via="settings"`
@@ -1407,7 +1408,7 @@ shows how to see the bytes the pane gets): Samsung Keyboard, Gboard and SwiftKey
 ### Sign-in Link from the CLI
 
 - [ ] `termote url --open` in a browser that is not signed in opens the app signed in, with no
-      password prompt; Settings > Signed-in browsers lists it as "Link from the CLI"
+      password prompt; Settings > Devices & sign-in lists it as "Link from the CLI"
 - [ ] `termote url --open --group <g> --tab <t>` lands on that session (deep link kept)
 - [ ] Opening the same `~/.local/state/termote/run/login-*.html` again (or after 30 s) shows "This
       sign-in link has expired", and the password sign-in still works right after (not locked)
@@ -1550,7 +1551,7 @@ Run on Windows, Linux (GNOME without a tray, and a desktop with one) and macOS (
 CI installs the Windows setup and the Linux packages (`desktop-installer-windows`, `desktop-packages-linux`);
 these need a person and the real systems.
 
-- [ ] macOS: open the DMG, start Termote from its window: Settings > Updates says to drag it to Applications
+- [ ] macOS: open the DMG, start Termote from its window: Settings > About says to drag it to Applications
 - [ ] macOS, administrator: drag to `/Applications`, open, self-update from an older release works
 - [ ] macOS, standard (non-admin) account: drag to `~/Applications`, open, self-update works
 - [ ] Windows (amd64; arm64 too when there is a machine): install without admin, start from the Start menu,
@@ -1561,14 +1562,14 @@ these need a person and the real systems.
 - [ ] Windows: uninstall while a portable copy (the zip's exe) runs is refused; after quitting it, uninstall
       without the box keeps the portable copy's sign-in, with the box the next start asks to pair again
 - [ ] Linux (Ubuntu 24.04): `sudo apt install ./<deb>`, start from the applications menu (icon shown),
-      Settings > Updates names the package download; `sudo apt remove termote-desktop` leaves no file
+      Settings > About names the package download; `sudo apt remove termote-desktop` leaves no file
 - [ ] An app older than the newest release, on a server run from a checkout: the dialog offers only "App only",
       to the newest release, and says the server stays on its version; the app restarts as that version and
       still works with the checkout's server (or shows the page that names how to update Termote)
 - [ ] An installed server older than the newest release: the dialog offers "Update server and app" and "App only";
-      "App only" moves the app past the server, Settings > Updates then says the app is newer than Termote
+      "App only" moves the app past the server, Settings > About then says the app is newer than Termote
 - [ ] A server run from a checkout: no dialog offers to update the server (`termote update` refuses it)
-- [ ] Settings > Updates > Update Termote in the app: no tab opens, Settings closes, the sidebar's bar shows
+- [ ] Settings > About > Update Termote in the app: no tab opens, Settings closes, the sidebar's bar shows
       "Updating the server", then "Downloading v…" with a percentage that grows, then "v… is ready" with Restart;
       Restart opens the new version; the terminals keep working the whole time
 - [ ] The same in a narrow window and in a focus window: the bar is an icon in the header that opens it

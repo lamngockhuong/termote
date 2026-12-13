@@ -18,6 +18,7 @@ import {
   type WaitingAgent,
   WELCOME_VERSION,
 } from '../utils/welcome'
+import type { SettingsGroupId } from './settings-modal'
 import { type WelcomeAreas, WelcomeSheet } from './welcome-sheet'
 
 // Waited for the first session list before the welcome screen gives up for
@@ -46,7 +47,7 @@ interface Props {
   onOpenTerminal: () => void
   onStartSession: () => void
   // Opens Settings at a group: notifications, devices
-  onOpenSettings: (group: string) => void
+  onOpenSettings: (group: SettingsGroupId) => void
   onTour?: () => void
 }
 
@@ -141,7 +142,7 @@ function OpenWelcomeHost({
       case 'start':
         return then(onStartSession)()
       case 'notify':
-        return then(() => onOpenSettings('sessions'))()
+        return then(() => onOpenSettings('notifications'))()
       case 'install':
         // The prompt runs in this click; the screen stays for what is left
         return void promptInstall()

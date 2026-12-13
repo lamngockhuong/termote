@@ -113,7 +113,7 @@ func (c *cli) settingsPropose(args []string) error {
 	saved, _ := c.loadConfig()
 	if saved != nil && saved.Container != nil && c.installedSupervisor() == nil {
 		return errors.New("settings propose is not supported in container mode (the container has no local socket); " +
-			"apply the settings in the PWA instead, or move them with Settings > Export and Import")
+			"apply the settings in the PWA instead, or move them with Settings > Data (Export and Import)")
 	}
 	port := c.savedPort(saved)
 	resp, out := c.socketRequest(port, http.MethodPost, settingsProposalRoute, raw)

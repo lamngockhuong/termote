@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AboutModal } from '../components/about-modal'
 import {
@@ -146,11 +146,25 @@ describe('Settings in Vietnamese', () => {
       'vi',
     )
     expect(screen.getByRole('dialog', { name: 'Cài đặt' })).toBeTruthy()
-    expect(
-      screen.getByRole('navigation', { name: 'Các nhóm cài đặt' }),
-    ).toBeTruthy()
-    for (const group of ['Giao diện', 'Bàn phím', 'Terminal', 'Phiên', 'File'])
+    const nav = screen.getByRole('navigation', { name: 'Các nhóm cài đặt' })
+    for (const group of [
+      'Giao diện',
+      'Thanh bên & tab',
+      'Chat',
+      'Bàn phím',
+      'Terminal',
+      'Thông báo',
+      'File',
+      'Mức sử dụng',
+      'Dữ liệu',
+    ])
       expect(screen.getByRole('heading', { name: group })).toBeTruthy()
+    // The Agents run's heading; no Connections without a page under it
+    expect(within(nav).getByText('Agent')).toHaveAttribute(
+      'data-cluster-heading',
+      'agents',
+    )
+    expect(within(nav).queryByText('Kết nối')).toBeNull()
     expect(screen.getByRole('radio', { name: 'Trung tính' })).toBeTruthy()
     expect(screen.getByRole('radiogroup', { name: 'Màu nhấn' })).toBeTruthy()
     expect(screen.getByRole('radio', { name: 'Theo style' })).toBeTruthy()

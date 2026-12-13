@@ -60,7 +60,7 @@ needed for different workflows (e.g., Claude Code, Copilot, builds).
   window's minimize button folds the title bar away: the sidebar's top and the header move up beside
   the window buttons, and their empty space drags the window. The same arrow brings the title bar
   back. An app installed before this version may only show the arrow once it is installed again
-- **Session tabs**: Browser-like tabs that share the header row, for quick tab switching on desktop. Can be toggled via Settings → Sessions → "Show session tabs"
+- **Session tabs**: Browser-like tabs that share the header row, for quick tab switching on desktop. Can be toggled via Settings → Sidebar & tabs → "Show session tabs"
 - **Compact layout**: One line per workspace instead of every tab, for many projects at once. See [Compact Layout](#compact-layout)
 
 ### Mobile
@@ -77,7 +77,7 @@ needed for different workflows (e.g., Claude Code, Copilot, builds).
 
 With many workspaces open, the sidebar's list of every tab gets long. The compact layout gives each
 workspace one line and moves its tabs to the header. It is the default on desktop (a phone keeps its
-sessions sheet); Settings → Sessions → **Sidebar layout** → **Detailed** brings the full list back.
+sessions sheet); Settings → Sidebar & tabs → **Sidebar layout** → **Detailed** brings the full list back.
 
 - **A workspace's line**: a coloured letter, its name, the first chip of its
   [metadata](#naming-a-pane) (then **+N**), its branch on the right when known, and
@@ -141,7 +141,7 @@ Every move in or out renames the tab, so a backend that cannot rename tabs offer
 belongs to one workspace and exists while a tab is named with it, so every device shows the same
 groups, in the same colours; the sidebar, the mobile sessions sheet and the backend's own tab bar
 show the whole name (`review/PR 1`). A name that starts with `/`, `~/`, `./` or `../` is a plain
-name. Settings → Sessions → **Tab groups** turns the groups off: every tab then shows by its whole
+name. Settings → Sidebar & tabs → **Tab groups** turns the groups off: every tab then shows by its whole
 name. **Tab groups layout** → **Row above** puts the groups on a line above the tab bar instead,
 which then shows the tabs of the picked group only (see
 [Settings](/usage/settings/#tab-groups-layout-desktop-only)). **Sort tabs in a group by name** shows
@@ -506,7 +506,7 @@ It changes the session model in two ways:
   of the tab stay open; a tab's last pane is closed by closing the tab.
 - **Agent status badges**: each pane can show a small icon — idle, working, blocked, or done —
   reflecting the coding agent Herdr detected in that pane. Badges refresh at most once per the
-  configured **Session poll interval** (Settings → Sessions), not instantly.
+  configured **Session poll interval** (Settings → Sidebar & tabs), not instantly.
 
 <Aside type="caution">
   Selecting a tab or pane in the PWA never changes what is shown on the Herdr desktop — it only

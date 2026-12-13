@@ -10,7 +10,7 @@ import { errorKey } from './server-error'
 import { visibleUnsafe } from './unsafe-chars'
 import { USAGE_STALE_MS, windowLabel, windowRunning } from './usage-format'
 
-// How the plan limits read, on this device (Settings → Plan limits): every
+// How the plan limits read, on this device (Settings → Usage): every
 // place showing a limit (the sidebar's chip, its popover, the overview's
 // accounts, the header chip) shows the share used or the share left, or
 // nothing (off hides them; it takes no consent back). The sidebar's chip

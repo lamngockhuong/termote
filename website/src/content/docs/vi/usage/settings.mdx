@@ -6,8 +6,9 @@ head:
     content: "Cài đặt Termote: thanh công cụ, phông chữ, thông báo | Termote"
 ---
 
-Mở cài đặt từ menu **Tùy chọn khác** (⋯) trên header → **Cài đặt**. Cài đặt chia thành các nhóm:
-**Giao diện**, **Bàn phím**, **Terminal**, **Phiên**, **File** và **Dữ liệu & trợ giúp**. Trên máy tính,
+Mở cài đặt từ menu **Tùy chọn khác** (⋯) trên header → **Cài đặt**. Các nhóm xếp thành bốn cụm, liệt kê
+ở mục [Các nhóm](#các-nhóm): đầu tiên là cách trình duyệt này hiển thị và hoạt động, rồi đến **Agent**, **Kết
+nối**, cuối cùng là **Dữ liệu** và **Giới thiệu**; hai cụm ở giữa có tiêu đề riêng. Trên máy tính,
 Cài đặt là hộp thoại hai cột với danh sách nhóm bên trái. Trên điện thoại, hoặc trong cửa sổ hẹp hơn
 768 px, Cài đặt là một bảng toàn màn hình mở ra ở danh sách nhóm; dưới tên Giao diện và Bàn phím có
 giá trị đang chọn. Chạm vào một nhóm để mở, chạm **‹** hoặc nút Back của điện thoại để về danh sách;
@@ -20,6 +21,51 @@ tên nhóm để mở nhóm đó ngay tại cài đặt đầu tiên tìm thấy
 mở Cài đặt; **Ctrl+F** (**⌘F** trên Mac), hoặc **/** khi không ở trong ô nhập chữ, sẽ đưa bạn về ô
 này, còn Esc xóa nội dung ô trước rồi mới đóng Cài đặt. Trên điện thoại, nút Back cũng xóa nội dung ô
 tìm kiếm như vậy; nếu mở một nhóm từ kết quả tìm kiếm thì nút Back sẽ đưa bạn về đúng kết quả đó.
+
+## Các nhóm
+
+Nhóm nào làm được gì ở nơi đang mở thì mới hiện: các nhóm riêng của ứng dụng desktop không có trong trình
+duyệt, thiết bị chỉ xem không có Câu hỏi của Claude Code và Task, còn cụm không còn nhóm nào thì mất luôn
+tiêu đề.
+
+### Trình duyệt này
+
+| Nhóm                | Gồm những gì                                                                                                                                                                                                                                                                                                                                                  |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Giao diện**       | [Kiểu giao diện](#kiểu-giao-diện), [màu nhấn](#màu-nhấn), chế độ sáng tối và [ngôn ngữ](#ngôn-ngữ)                                                                                                                                                                                                                                                            |
+| **Thanh bên & tab** | [Bố cục sidebar](#bố-cục-sidebar-chỉ-desktop), [thanh tab phiên](#hiện-thanh-tab-phiên-chỉ-desktop), [nhóm tab](#nhóm-tab-chỉ-desktop), [vị trí thanh công cụ](#vị-trí-thanh-công-cụ-chỉ-desktop), [phiên đang chờ lên đầu](#phiên-đang-chờ-lên-đầu), [tab mới mở ở chế độ](#tab-mới-mở-ở-chế-độ), chip máy chủ và [chu kỳ cập nhật danh sách phiên](#chu-kỳ-cập-nhật-danh-sách-phiên) |
+| **Chat**            | [Độ rộng chat](#độ-rộng-chat), [Markdown](#markdown), [việc đang chạy trong ô soạn tin](#việc-đang-chạy-trong-ô-soạn-tin) và, trên máy tính, phím gửi tin nhắn                                                                                                                                                                                                 |
+| **Terminal**        | [Font terminal](#font-terminal), [menu chuột phải](#tắt-menu-chuột-phải), [tự sao chép khi bôi đen](#tự-sao-chép-khi-bôi-đen), [vẽ bằng GPU](#vẽ-terminal-bằng-gpu) và các dòng của Herdr, herdr-core                                                                                                                                                         |
+| **Bàn phím**        | [Hành vi gửi text](#hành-vi-gửi-text), [nguồn nút Paste](#nguồn-nút-paste), [toolbar mặc định mở rộng](#toolbar-mặc-định-mở-rộng) và, trên máy tính, thanh phím                                                                                                                                                                                              |
+| **Phím tắt**        | Phím của các lệnh trong ứng dụng, trên máy tính ([Phím tắt](/vi/usage/keyboard-shortcuts/))                                                                                                                                                                                                                                                                   |
+| **Thông báo**       | [Báo khi agent cần tôi](#báo-khi-agent-cần-tôi), [thông báo trong app](#thông-báo-trong-app), [khi agent xong một lượt](#khi-agent-xong-một-lượt), [số đếm trên biểu tượng ứng dụng](#số-đếm-trên-biểu-tượng-ứng-dụng), [tên tab trong tiêu đề trang](#tên-tab-trong-tiêu-đề-trang) và thời gian để coi agent là bị kẹt                                         |
+| **File**            | [Thư mục loại trừ](#thư-mục-loại-trừ) và [trình soạn thảo](#trình-soạn-thảo)                                                                                                                                                                                                                                                                                  |
+
+### Agent
+
+| Nhóm                        | Gồm những gì                                                                       |
+| --------------------------- | ---------------------------------------------------------------------------------- |
+| **Mức sử dụng**             | Chip mức dùng của agent trên header, [chi phí ước tính](#chi-phí-ước-tính) và giới hạn gói |
+| **Câu hỏi của Claude Code** | Câu hỏi của Claude Code có được gửi tới ứng dụng hay không                         |
+| **Mẫu prompt**              | [Mẫu prompt](#mẫu-prompt-prompt-templates) mà server lưu                           |
+| **Task**                    | [Task](#task-tasks) và số dòng đọc cho Gửi cho agent                               |
+| **Skill**                   | Skill điều phối, trong [ứng dụng desktop](/vi/installation/desktop/)               |
+
+### Kết nối
+
+| Nhóm                     | Gồm những gì                                                                                                                 |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| **Termote trên máy này** | Server mà [ứng dụng desktop](/vi/installation/desktop/) chạy: tùy chọn khởi động và log của nó                              |
+| **Máy**                  | Các [máy](/vi/usage/machines/) kết nối qua SSH, trong ứng dụng desktop                                                      |
+| **Thiết bị & đăng nhập** | [Thiết bị đã ghép](/vi/usage/devices/), các trình duyệt đăng nhập bằng mật khẩu và, trong ứng dụng desktop, **Đăng xuất**    |
+| **Ứng dụng desktop**     | Những gì chính ứng dụng desktop làm                                                                                          |
+
+### Dữ liệu và Giới thiệu
+
+| Nhóm           | Gồm những gì                                                                       |
+| -------------- | ---------------------------------------------------------------------------------- |
+| **Dữ liệu**    | [Xuất và nhập](#xuất-và-nhập) và [xóa lịch sử lệnh](#xóa-lịch-sử-lệnh)             |
+| **Giới thiệu** | [Cập nhật](#cập-nhật-updates) và [màn chào, hướng dẫn nhanh](#màn-chào-và-hướng-dẫn-nhanh) |
 
 ## Kiểu giao diện
 
@@ -48,7 +94,7 @@ hiệu lực ngay và được lưu trong trình duyệt này.
 
 ## Markdown
 
-Cài đặt → Giao diện → **Markdown**, dưới chế độ màu, chọn cách hiển thị câu trả lời của agent trong Chat
+Cài đặt → Chat → **Markdown**, dưới Độ rộng chat, chọn cách hiển thị câu trả lời của agent trong Chat
 và bản xem trước Markdown hay Word trong Files. **Đơn giản** (mặc định) giữ nguyên giao diện như trước.
 **Điểm nhấn** thêm vài nét màu nhấn: đường kẻ dưới tiêu đề lớn, dấu đầu dòng màu nhấn, trích dẫn có nền
 và mã trong dòng nằm trong khung. **Màu nhẹ** phủ một sắc màu nhạt lên tiêu đề, trích dẫn và mã trong
@@ -58,7 +104,7 @@ Tin nhắn của bạn và các khối mã giữ nguyên. Thay đổi có hiệu
 
 ## Độ rộng chat
 
-Cài đặt → Giao diện → **Độ rộng chat**, dưới Markdown, chọn độ rộng của Chat trên màn hình rộng. Cuộc trò
+Cài đặt → Chat → **Độ rộng chat**, ở đầu nhóm, chọn độ rộng của Chat trên màn hình rộng. Cuộc trò
 chuyện, các tin nhắn đang chờ gửi, các câu hỏi bên dưới và ô nhập tin nằm chung một cột ở giữa nên luôn
 thẳng hàng: **Hẹp** (640 px), **Vừa** (768 px), **Rộng** (960 px, mặc định) hoặc **Toàn bộ**, dùng hết
 chiều ngang như trước đây. Trên màn hình hẹp hơn mức đã chọn thì không có gì thay đổi. Bảng rộng hay diff
@@ -67,7 +113,7 @@ duyệt này.
 
 ## Tab mới mở ở chế độ
 
-Cài đặt → Giao diện → **Tab mới mở ở chế độ** quyết định một tab hiện lần đầu trên thiết bị này sẽ mở ở
+Cài đặt → Thanh bên & tab → **Tab mới mở ở chế độ** quyết định một tab hiện lần đầu trên thiết bị này sẽ mở ở
 **Terminal** (mặc định, giống như trước giờ) hay **Chat**. Tùy chọn này tắt sẵn; muốn bật thì chọn **Chat**. Khi
 đó, nếu tab chỉ có một shell trống, Chat cho bạn khởi động Claude Code, Codex hoặc OpenCode ngay. Tab đang chạy
 một chương trình khác (không phải shell hay agent) thì chưa có Chat, nên vẫn mở ở terminal và ở lại đó cả khi
@@ -76,7 +122,7 @@ trên thanh tiêu đề lúc nào cũng được, và tab để ở chế độ 
 
 ## Việc đang chạy trong ô soạn tin
 
-Cài đặt → Giao diện → **Việc đang chạy trong ô soạn tin**, dưới Tab mới mở ở chế độ, mặc định bật. Trong
+Cài đặt → Chat → **Việc đang chạy trong ô soạn tin**, dưới Markdown, mặc định bật. Trong
 Chat, một chip giữa các nút của ô nhập tin cho biết những gì còn chạy (`● 1 shell · 2 subagent`): các lệnh
 một lượt Claude Code đã xong để lại chạy nền và các subagent đang làm việc. Chạm vào chip để mở một thẻ ghi
 tên từng việc và thời gian đã chạy, rồi đến những việc vừa xong; khi chỉ còn những việc đã xong, chip vẫn
@@ -243,7 +289,7 @@ Lựa chọn được lưu trong phần lõi chứ không trong trình duyệt: 
 
 ## Bố cục sidebar (Chỉ desktop)
 
-Cách sidebar trên máy tính liệt kê các phiên. Cài đặt → Phiên → **Bố cục sidebar**.
+Cách sidebar trên máy tính liệt kê các phiên. Cài đặt → Thanh bên & tab → **Bố cục sidebar**.
 
 | Tùy chọn | Tác dụng                                                                  | Mặc định |
 | -------- | ------------------------------------------------------------------------- | -------- |
@@ -318,7 +364,7 @@ lên để xem tên); khi tab có lại chỗ thì chữ hiện trở lại.
 
 ## Vị trí thanh công cụ (Chỉ desktop)
 
-Nơi đặt các nút đổi nội dung pane đang hiện. Cài đặt → Phiên → **Vị trí thanh công cụ**.
+Nơi đặt các nút đổi nội dung pane đang hiện. Cài đặt → Thanh bên & tab → **Vị trí thanh công cụ**.
 
 | Tùy chọn        | Tác dụng                                                                                         | Mặc định |
 | --------------- | ------------------------------------------------------------------------------------------------ | -------- |
@@ -358,7 +404,7 @@ tắt, mọi nơi chỉ hiện số token.
 
 ## Báo khi agent cần tôi
 
-Cài đặt → Phiên → **Thông báo khi agent cần bạn** hiện một thông báo khi hộp thoại của agent đang chờ
+Cài đặt → Thông báo → **Thông báo khi agent cần bạn** hiện một thông báo khi hộp thoại của agent đang chờ
 bạn trả lời, hoặc khi agent làm xong một lượt. Chạm vào thông báo sẽ mở đúng pane đó. Lúc bạn đang nhìn
 ứng dụng, agent ở pane khác hiện banner trong ứng dụng thay cho thông báo (xem
 [Thông báo trong app](#thông-báo-trong-app)), còn pane bạn đang xem không bao giờ báo. Khi có Web Push,
@@ -400,7 +446,7 @@ Giới hạn:
 
 ## Thông báo trong app
 
-Cài đặt → Phiên → **Thông báo trong ứng dụng** hiện một banner ngay dưới header khi agent ở pane khác cần
+Cài đặt → Thông báo → **Thông báo trong ứng dụng** hiện một banner ngay dưới header khi agent ở pane khác cần
 bạn lúc bạn đang nhìn ứng dụng: hộp thoại của nó đang chờ bạn trả lời, hoặc nó vừa xong một lượt. Một
 giọt nước rơi từ header xuống rồi loang ra thành banner; khi bật giảm chuyển động thì banner chỉ hiện mờ
 dần. Chạm vào banner để mở pane đó, vuốt lên hoặc bấm × để đóng; banner tự ẩn sau khoảng bốn giây, và
@@ -418,7 +464,7 @@ của máy khác cũng hiện banner.
 
 ## Khi agent xong một lượt
 
-Cài đặt → Phiên → **Khi agent xong một lượt** chọn những lượt nào khi xong thì báo cho bạn, qua banner,
+Cài đặt → Thông báo → **Khi agent xong một lượt** chọn những lượt nào khi xong thì báo cho bạn, qua banner,
 qua thông báo của trang và qua Web Push tới thiết bị này. Hộp thoại đang chờ bạn trả lời thì luôn báo.
 Lượt dài là lượt agent làm việc từ 1 phút trở lên, không tính lúc chờ bạn trả lời; lượt mà server không
 biết độ dài (agent mà server thấy lần đầu khi nó đã đang làm) vẫn báo. Lựa chọn được lưu cùng đăng ký
@@ -432,7 +478,7 @@ push của thiết bị này, nên vẫn có tác dụng khi ứng dụng đã �
 
 ## Số đếm trên biểu tượng ứng dụng
 
-Cài đặt → Phiên → **Số đếm trên biểu tượng ứng dụng** hiện một con số trên biểu tượng của ứng dụng đã
+Cài đặt → Thông báo → **Số đếm trên biểu tượng ứng dụng** hiện một con số trên biểu tượng của ứng dụng đã
 cài: số agent đang chờ bạn. Một agent được tính khi hộp thoại của nó đang chờ bạn trả lời, hoặc khi nó
 đã xong một lượt mà chưa ai xem. Số giảm khi bạn trả lời agent, khi bạn mở pane của nó trên bất kỳ thiết
 bị nào đăng nhập với toàn quyền, hoặc khi bạn đọc nó trong một terminal tmux hay Zellij trên máy tính.
@@ -464,7 +510,7 @@ Giới hạn:
 
 ## Tên tab trong tiêu đề trang
 
-Cài đặt → Phiên → **Tên tab trong tiêu đề trang** đặt tên tab đang mở vào tiêu đề của tab trình duyệt và
+Cài đặt → Thông báo → **Tên tab trong tiêu đề trang** đặt tên tab đang mở vào tiêu đề của tab trình duyệt và
 của cửa sổ ứng dụng đã cài (mục của nó trên taskbar và trong trình chuyển cửa sổ), ví dụ
 `Tab 5 · Termote`. Khi có agent đang chờ bạn, tính giống số trên biểu tượng ứng dụng ở trên, tiêu đề bắt
 đầu bằng `●`. Tổng quan hiện là `Tổng quan`, và khi đang mở máy khác thì thêm tên máy:
@@ -552,10 +598,10 @@ Tác vụ. Xem [Task](/vi/usage/tasks/).
 
 ## Cập nhật (Updates)
 
-Hiện phiên bản server đang chạy và bản ổn định mới nhất trên GitHub (đúng bản `termote update` sẽ cài).
+Trong nhóm **Giới thiệu**: phiên bản server đang chạy và bản ổn định mới nhất trên GitHub (đúng bản `termote update` sẽ cài).
 Trình duyệt tự hỏi `api.github.com` khi ứng dụng mở ra hoặc hiện lại, tối đa một lần mỗi giờ (hỏi lỗi thì
-mười phút sau mới hỏi lại); **Kiểm tra cập nhật** hỏi lại ngay. Khi server cũ hơn, nhóm này hiện lệnh cập
-nhật đúng với cách cài, kèm nút **Sao chép** và liên kết tới ghi chú phát hành; Giới thiệu ghi phiên bản
+mười phút sau mới hỏi lại); **Kiểm tra cập nhật** hỏi lại ngay. Khi server cũ hơn, Giới thiệu hiện lệnh cập
+nhật đúng với cách cài, kèm nút **Sao chép** và liên kết tới ghi chú phát hành; hộp thoại Giới thiệu ghi phiên bản
 mới ở dòng **Kiểm tra cập nhật**; và menu **⋯** trên header có một chấm, với mục **Cập nhật lên vX.Y.Z**
 mở thẳng nhóm này (trừ thiết bị chỉ xem và bản git checkout):
 
@@ -609,7 +655,7 @@ Herdr: sau khi cập nhật, server đó vẫn chạy bản cũ cho tới khi b�
 ### Tải lại sau khi cập nhật
 
 Trang do server phục vụ, nên khi server chạy bản mới, một banner **Termote vX.Y.Z đã sẵn sàng** hiện ra
-với nút **Tải lại** (cũng có trong **Cập nhật**). Termote không tự tải lại khi có bản phát hành mới, vì
+với nút **Tải lại** (cũng có trong **Giới thiệu**). Termote không tự tải lại khi có bản phát hành mới, vì
 như vậy sẽ mất phần đang sửa dở trong chế độ xem File. Ứng dụng nhận ra bản mới khi nó mở ra, khi
 terminal kết nối lại sau lúc server khởi động lại, và khi ứng dụng hiện lại. Không cần dùng **Xóa cache
 và tải lại**. Chỉ khi API của server đổi tới mức trang này không dùng được thì trang mới tự tải lại ngay.
@@ -620,7 +666,7 @@ Trang của các bản đó chưa biết banner này. Sau lần cập nhật đ�
 các tab Termote một lần (trên điện thoại: thoát hẳn ứng dụng đã cài); bản mới sẽ tải khi mở lại.
 :::
 
-Khi trình duyệt này chạy một bản ổn định mới hơn bản nó chạy lần trước, nhóm **Cập nhật** hỏi một lần xem
+Khi trình duyệt này chạy một bản ổn định mới hơn bản nó chạy lần trước, nhóm **Giới thiệu** hỏi một lần xem
 bạn có muốn gắn sao cho Termote trên GitHub không, kèm liên kết **Gắn sao trên GitHub** và nút **Không,
 cảm ơn**. Bấm nút nào thì lời mời cũng không hiện lại nữa; không chức năng nào của Termote phụ thuộc vào
 việc gắn sao, và trình duyệt chỉ lưu bản nó chạy lần trước và đã hỏi hay chưa.
@@ -639,13 +685,13 @@ Màn hình chào gợi ý tối đa hai việc nên làm tiếp (mở pane đang
 nó là một bảng trượt; trên máy tính là một hộp thoại. Mỗi thiết bị chỉ thấy một lần, và màn hình chào
 không hiện khi trang mở từ liên kết tới một pane (từ thông báo).
 
-**Xem hướng dẫn nhanh (1 phút)** trên màn hình chào, hoặc **Xem hướng dẫn nhanh** trong nhóm **Dữ liệu &
-trợ giúp**, làm tối ứng dụng và lần lượt làm nổi từng phần: trên điện thoại là chip phiên, menu chế độ
+**Xem hướng dẫn nhanh (1 phút)** trên màn hình chào, hoặc **Xem hướng dẫn nhanh** trong nhóm
+**Giới thiệu**, làm tối ứng dụng và lần lượt làm nổi từng phần: trên điện thoại là chip phiên, menu chế độ
 xem, thanh công cụ bàn phím và cử chỉ; trên máy tính là sidebar, các chế độ xem và panel bên, cửa sổ và
 pane, rồi bảng lệnh. Phần nào không có trên màn hình (sidebar đang thu gọn, chỉ có một pane) thì được bỏ
 qua. **Tiếp**, **Quay lại** và **Bỏ qua** đi qua các bước; phím → hoặc Enter, ← và Esc cũng vậy.
 
-**Hiện màn hình chào** trong **Dữ liệu & trợ giúp** mở lại màn hình chào.
+**Hiện màn hình chào** trong **Giới thiệu** mở lại màn hình chào.
 
 ### Ngôn ngữ
 
@@ -661,7 +707,7 @@ Một banner báo điều đó, kèm nút **Chuyển về English**, cho tới k
 
 ## Xuất và nhập
 
-Cài đặt → Xuất và nhập chuyển cài đặt của trình duyệt này sang trình duyệt khác: bấm **Lưu ra file** hoặc
+Cài đặt → Dữ liệu chuyển cài đặt của trình duyệt này sang trình duyệt khác: bấm **Lưu ra file** hoặc
 **Sao chép**, rồi ở trình duyệt kia bấm **Nhập từ file…**, hoặc dán nội dung vào rồi bấm **Xem trước**.
 Một bảng liệt kê từng cài đặt như hiện tại và như sau khi đổi, và chưa có gì thay đổi cho tới khi bạn bấm
 **Áp dụng**. Thông báo và số đếm trên biểu tượng ứng dụng vẫn đặt riêng trên từng thiết bị, vì bật chúng

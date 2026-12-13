@@ -307,7 +307,7 @@ export default {
   'shell.machines.busy_other': '{count} agent đang chờ bạn hoặc đang chạy',
   'shell.machines.hint': 'Kiểm tra bằng: termote machine status',
   'shell.machines.update':
-    '{label} đang chạy v{version}, đã có bản v{latest}. Mở Cài đặt > Cập nhật của máy đó',
+    '{label} đang chạy v{version}, đã có bản v{latest}. Mở Cài đặt > Giới thiệu của máy đó',
   'shell.machines.switch': 'Đổi máy',
   'shell.machines.on': 'Trên {label}',
   'shell.machines.status.online': 'Trực tuyến',

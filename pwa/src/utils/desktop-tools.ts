@@ -1,6 +1,6 @@
 import { desktopRequest, type PhoneError } from './desktop-phone'
 
-// Settings > Machines, Logs and Skills (desktop/internal/core/tools_page.go):
+// Settings > Machines, Skills and the logs of Termote on this computer (desktop/internal/core/tools_page.go):
 // each change runs the CLI of the Termote the app reaches, after the app's
 // own native dialog for anything that connects, installs or removes. The
 // page sends an alias, a label, a machine id or an agent; never a command, a

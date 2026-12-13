@@ -572,7 +572,7 @@ termote start --web=false                                  # optional: no TCP po
   stdout: `code`, `role`, `name`, `expiresAt`, `validFor`, `target`) and redeems the code. The device is
   named after the computer the app runs on (plain `Desktop` when its name gives nothing usable, or a
   Termote refuses it), so `termote devices` tells one computer's app from another's; a second copy of the
-  app on the same computer has the same name, and its PAIRED and LAST USED dates (Settings > Devices also
+  app on the same computer has the same name, and its PAIRED and LAST USED dates (Settings > Devices & sign-in also
   marks the current device) tell the stale one to revoke. After a sign-out or a revoke it waits for its
   "Pair automatically" button, with the manual form (a code from `termote pair --role full --expires never`,
   named the same way when the app redeems it, or the password) behind a "Sign in another way" link; when
@@ -580,7 +580,7 @@ termote start --web=false                                  # optional: no TCP po
 - A Termote older than 2.38.0 has no `desktop-link`: the app names it as too old, with its version, and
   offers to update it (`termote update` run by the app after a native dialog; below 1.10.0 only the
   installer line).
-- Settings > Updates reads the target's `termote update --check --json` through the app (at most once an
+- Settings > About reads the target's `termote update --check --json` through the app (at most once an
   hour; the app never asks GitHub) and runs the update as a task in a new tab, as in a browser; where the
   task cannot type (`unsupported_shell`, `no_client`) the app runs `termote update` itself after a native
   dialog (a Homebrew install: `brew upgrade termote` then `termote restart`), never killing it. A 2.38.x
@@ -612,7 +612,7 @@ Building it from a checkout: [`desktop/README.md`](../desktop/README.md).
 ### Signed-in browsers
 
 Every browser signed in with the password (the sign-in form, Basic auth, a CLI link) is listed in
-Settings > Signed-in browsers and by `termote signins` (id, how it signed in, address, browser, last
+Settings > Devices & sign-in and by `termote signins` (id, how it signed in, address, browser, last
 use). `termote signins revoke <id>` or the row's button signs one out and closes its terminals;
 `termote signins revoke --all` signs every browser out, and "Sign out all others" keeps the current
 one. A full paired device sees the list but cannot sign anyone out. Sessions live in memory for 24
@@ -673,7 +673,7 @@ it ends `(container)`: CPU, load and disk are those of the kernel running the co
 on Linux, the container VM with Docker Desktop or podman machine); memory is the container's own
 limit when it has one (cgroup v2 `memory.max`, else v1, shown as `RAM 50% (1/2 GB limit)`), and
 there is no battery. The PWA shows the same numbers in the
-header's Host chip (Settings > Sessions > Host stats in the header) and, on a tap, a sheet with CPU
+header's Host chip (Settings > Sidebar & tabs > Host stats in the header) and, on a tap, a sheet with CPU
 and memory over the last 15 minutes.
 
 ## Links and the Herdr Plugin
@@ -1004,7 +1004,7 @@ current and previous version are kept on disk.
 
 ### Updating the terminal backend
 
-Settings > Updates also shows the terminal backend the server runs (tmux, psmux, Herdr, Zellij or
+Settings > About also shows the terminal backend the server runs (tmux, psmux, Herdr, Zellij or
 herdr-core): its version, a newer one when it can be known, and how to update it. The server finds
 the binary it runs and tells how it was installed from its path; the newer version is read only when
 Settings asks, at most once an hour (Herdr's and herdr-core's own manifests, GitHub's latest release for

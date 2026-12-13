@@ -853,7 +853,7 @@ export async function fetchHealth(signIn = openSignIn): Promise<Health> {
 }
 
 // Reads the open machine's health through this server's proxy: its
-// Termote's version and install, for Settings > Updates there. Never opens
+// Termote's version and install, for Settings > About there. Never opens
 // the sign-in page: a refused read is the machine's, not this browser's.
 export async function fetchMachineHealth(): Promise<Health> {
   const res = await fetch(`${apiBase()}/health`, {

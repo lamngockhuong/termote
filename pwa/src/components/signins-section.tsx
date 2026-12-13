@@ -73,7 +73,7 @@ interface Props {
 
 type Pending = { kind: 'one'; session: SignedInBrowser } | { kind: 'others' }
 
-// Settings > Signed-in browsers: the browsers signed in with the password,
+// Settings > Devices & sign-in > Signed-in browsers: the browsers signed in with the password,
 // signed out one at a time or all but this one. A paired device sees the
 // list without the buttons (only the password signs browsers out); a
 // view-only one never sees the section.
@@ -164,7 +164,7 @@ export function SigninsSection({ logOut, onSignedOut = signOutPage }: Props) {
       )}
       {sessions && sessions.length > 0 && (
         <ul
-          aria-label={t('settings.group.signins')}
+          aria-label={t('settings.signins.title')}
           className="m-0 flex list-none flex-col p-0"
         >
           {sessions.map((s) => {

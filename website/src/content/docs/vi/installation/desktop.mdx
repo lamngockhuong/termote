@@ -155,10 +155,10 @@ kiểm tra trước khi mở:
 
 Bản thứ hai của ứng dụng trên cùng máy (sau khi cài lại, hoặc với thư mục cấu hình mới) ghép thành một thiết bị
 mới cùng tên. Thời điểm ghép và thời điểm dùng lần cuối giúp phân biệt hai thiết bị (cột `PAIRED` và
-`LAST USED` của `termote devices`), còn Cài đặt > Thiết bị trong ứng dụng đánh dấu thiết bị của chính nó là
+`LAST USED` của `termote devices`), còn Cài đặt > Thiết bị & đăng nhập trong ứng dụng đánh dấu thiết bị của chính nó là
 **Thiết bị này**: hãy thu hồi thiết bị còn lại.
 
-Muốn đăng xuất, mở **Cài đặt > Đăng xuất** (menu trên thanh tiêu đề của ứng dụng không có mục Đăng xuất: ứng
+Muốn đăng xuất, mở **Cài đặt > Thiết bị & đăng nhập > Đăng xuất** (menu trên thanh tiêu đề của ứng dụng không có mục Đăng xuất: ứng
 dụng tự ghép cặp lại chỉ bằng một lần bấm, nên đăng xuất chỉ để vào bằng người dùng khác hoặc ghép cặp lại từ đầu).
 
 Sau khi bạn đăng xuất hoặc thu hồi thiết bị, ứng dụng không tự ghép cặp lại: trang đăng nhập báo điều đó và có
@@ -248,7 +248,7 @@ dụng báo như vậy và đưa nút **Cập nhật**.
 
 ## Mở trên điện thoại
 
-Ứng dụng gọi Termote bằng một tên mà thiết bị khác không mở được, nên trong ứng dụng, **Cài đặt → Thiết bị → Ghép
+Ứng dụng gọi Termote bằng một tên mà thiết bị khác không mở được, nên trong ứng dụng, **Cài đặt → Thiết bị & đăng nhập → Ghép
 thiết bị** liệt kê trước các địa chỉ mà điện thoại mở được server, lấy từ chính `termote status --json --no-probe`
 của đích: Tailscale HTTPS, Cloudflare Tunnel, địa chỉ Tailscale, rồi mới đến mạng của bạn (kèm tên interface giữ
 địa chỉ đó). Tailscale đứng đầu vì kết nối được mã hóa, chỉ thiết bị của bạn vào được, và vẫn dùng được khi ra
@@ -386,7 +386,7 @@ sổ của ứng dụng, như trên trình duyệt; mở cùng lúc tối đa 8 
 
 ## Cập nhật Termote
 
-**Cài đặt → Cập nhật** cho biết khi có bản Termote mới hơn: ứng dụng hỏi chính server qua
+**Cài đặt → Giới thiệu** cho biết khi có bản Termote mới hơn: ứng dụng hỏi chính server qua
 `termote update --check`, không hỏi GitHub, nhiều nhất mỗi giờ một lần. **Cập nhật Termote** hỏi bạn trước, rồi
 ứng dụng tự chạy `termote update` ở chế độ nền, không mở tab nào (trên trình duyệt thì lệnh chạy trong một tab
 mới); bản cài bằng Homebrew thì cập nhật qua brew. Cài đặt đóng lại và Termote vẫn ở trên màn hình: một thanh ở
@@ -401,7 +401,7 @@ báo nếu đã là bản mới nhất. Khi server mới hơn ứng dụng quá 
 
 ### Tự cập nhật ứng dụng
 
-Cài đặt → Cập nhật hiện phiên bản của ứng dụng bên cạnh phiên bản của server, và báo khi ứng dụng mới hơn server.
+Cài đặt → Giới thiệu hiện phiên bản của ứng dụng bên cạnh phiên bản của server, và báo khi ứng dụng mới hơn server.
 Khi một trong hai chưa lên bản phát hành mới nhất, nút cập nhật hỏi bạn trong một hộp thoại duy nhất:
 
 - **Cập nhật server và ứng dụng**: server cập nhật trước (do ứng dụng chạy ở chế độ nền), sau đó ứng dụng lên

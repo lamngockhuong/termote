@@ -7,7 +7,7 @@ import (
 	"github.com/lamngockhuong/termote/desktop/internal/core"
 )
 
-// toolsAPI serves Settings > Machines, Logs and Skills for the current
+// toolsAPI serves Settings > Machines, Skills and the logs card for the current
 // target. Every change holds the target in the operation gate (askWait
 // while a dialog waits on the user) and asks in a native dialog the page
 // cannot answer.

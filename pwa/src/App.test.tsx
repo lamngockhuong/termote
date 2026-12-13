@@ -1625,7 +1625,7 @@ describe('App', () => {
     expect(screen.queryByTestId('toast')).not.toBeInTheDocument()
   })
 
-  // No toast at start any more: the banner and Settings > Updates say it.
+  // No toast at start any more: the banner and Settings > About say it.
   it('shows the reload banner while the page is older than the server', async () => {
     mockAppUpdate = {
       server: { version: '9.9.9', install: 'release' },
@@ -1691,7 +1691,7 @@ describe('App', () => {
       )
       expect(screen.getByTestId('settings-modal')).toHaveAttribute(
         'data-initial-group',
-        'updates',
+        'about',
       )
     })
 
@@ -1990,14 +1990,14 @@ describe('App', () => {
     expect(screen.queryByTestId('about-modal')).not.toBeInTheDocument()
   })
 
-  it('opens Settings at Updates from About, and plainly from the menu', async () => {
+  it('opens Settings at its About page from the About dialog, and plainly from the menu', async () => {
     render(<App />)
     fireEvent.click(await screen.findByRole('button', { name: 'About' }))
     fireEvent.click(screen.getByRole('button', { name: 'CheckUpdates' }))
     expect(screen.queryByTestId('about-modal')).not.toBeInTheDocument()
     expect(screen.getByTestId('settings-modal')).toHaveAttribute(
       'data-initial-group',
-      'updates',
+      'about',
     )
     fireEvent.click(screen.getByRole('button', { name: 'CloseSettings' }))
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
@@ -3958,13 +3958,13 @@ describe('App', () => {
       }
     })
 
-    it('opens Settings on Updates from its address once, and drops it', async () => {
+    it('opens Settings on About from its address once, and drops it', async () => {
       window.history.replaceState(null, '', '/#/settings/updates')
       try {
         render(<App />)
         expect(await screen.findByTestId('settings-modal')).toHaveAttribute(
           'data-initial-group',
-          'updates',
+          'about',
         )
         expect(window.location.hash).toBe('')
       } finally {
@@ -3990,7 +3990,7 @@ describe('App', () => {
         fireEvent.click(badges[0])
         expect(await screen.findByTestId('settings-modal')).toHaveAttribute(
           'data-initial-group',
-          'updates',
+          'about',
         )
       } finally {
         mockMachines = []

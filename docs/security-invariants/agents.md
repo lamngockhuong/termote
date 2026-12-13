@@ -179,7 +179,7 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     renews a token and never writes a login file: an expired `expiresAt` sends nothing; a 401/403 reads
     as `expired` and sends nothing again until the login file's mtime changes or a client refreshes;
     a 429 waits `Retry-After`, 5 minutes at least. A provider is asked only when a client that shows the
-    limits asks for the overview with `?limits=1` (the PWA sends it only while Settings > Plan limits is
+    limits asks for the overview with `?limits=1` (the PWA sends it only while Settings > Usage > Plan limits is
     not off, from a visible page; the sidebar chip polls nothing while off), every 15 minutes per
     account at most (`planRefreshEvery`); any other read of the overview, and the GET, get only what is
     kept. A `?limits=1` read also gets `accountsLoading`, the agents (`claude`, `codex`) of the accounts

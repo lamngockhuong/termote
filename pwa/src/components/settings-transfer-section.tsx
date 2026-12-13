@@ -24,7 +24,7 @@ const IMPORT_ERROR: Record<ImportError, MessageKey> = {
   tooLarge: 'settings.transfer.error.tooLarge',
 }
 
-// Settings > Export & import: this browser's settings to a file or the
+// Settings > Data, export and import: this browser's settings to a file or the
 // clipboard, and back from either through the same before/after table a
 // proposal shows. Device-only settings never travel.
 export function SettingsTransferSection() {
