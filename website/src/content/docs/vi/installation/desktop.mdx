@@ -313,7 +313,8 @@ skill mà Termote không tạo ra sẽ được để nguyên.
 
 ## Menu Termote
 
-Menu **Termote** chứa Chọn Termote, Truy cập web, phiên bản của server, Tải lại và Thoát.
+Menu **Termote** chứa Chọn Termote, Truy cập web, phiên bản của server, Giữ máy thức khi agent làm việc, Cả khi
+dùng pin, Tải lại và Thoát.
 
 - **Windows**: nhấp chuột phải vào biểu tượng Termote ở khay hệ thống; nhấp chuột trái thì cửa sổ hiện lên trước.
   Cửa sổ không có thanh menu.
@@ -335,6 +336,22 @@ cửa sổ ẩn đi, một thông báo cho bạn biết điều này, chỉ mộ
 Muốn tắt, vào **Cài đặt > Ứng dụng desktop**: khi đó đóng cửa sổ sẽ thoát ứng dụng như trước. Trên Linux không có
 biểu tượng khay (GNOME chưa cài extension AppIndicator), không có gì để mở lại cửa sổ, nên đóng cửa sổ luôn thoát
 ứng dụng và công tắc bị khóa.
+
+## Giữ máy thức
+
+Khi còn agent của Termote mà ứng dụng đang mở làm việc (Termote của máy này hoặc của distro WSL; agent trên một máy
+nối qua SSH thì không tính), ứng dụng không để máy tự ngủ. Màn hình vẫn tắt được, và gập laptop thì máy vẫn ngủ. Mặc
+định chỉ giữ khi đang cắm điện; bật **Cả khi dùng pin** để giữ cả lúc dùng pin. Agent trong workspace bị ẩn trên
+thiết bị này cũng được tính. Hết agent làm việc, không kết nối được server, hoặc thoát ứng dụng thì máy lại được ngủ
+ngay.
+
+Bật hay tắt trong **Cài đặt > Ứng dụng desktop** hoặc trong menu **Termote**. Khi đang giữ, menu có một dòng như
+"Đang giữ máy thức: 2 agent đang làm việc", dòng chữ hiện khi rê chuột lên biểu tượng khay cũng vậy; khi không giữ, Cài đặt cho biết lý
+do (đang dùng pin, không có agent nào làm việc, desktop này không hỗ trợ).
+
+Muốn kiểm bằng công cụ của hệ thống: `pmset -g assertions` trên macOS, `powercfg /requests` trong terminal quyền
+quản trị trên Windows, `systemd-inhibit --list` trên Linux. Mỗi lệnh đều hiện `Termote: coding agents are working`.
+Trên Linux cần `xdg-desktop-portal` (GNOME, KDE) hoặc `systemd-logind`; WSLg không có cả hai.
 
 ## Nhiều cửa sổ
 

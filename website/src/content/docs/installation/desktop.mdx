@@ -307,7 +307,8 @@ the skill's name that Termote did not write is left alone.
 
 ## The Termote menu
 
-The **Termote** menu holds Target, Web access, the server's version, Reload and Quit.
+The **Termote** menu holds Target, Web access, the server's version, Keep Computer Awake While Agents Work, Also
+on Battery, Reload and Quit.
 
 - **Windows**: right-click the Termote icon in the notification area; a left click brings the window forward.
   The window has no menu bar.
@@ -329,6 +330,22 @@ The first time the window hides, a notification tells you once.
 Turn this off in **Settings > Desktop app**: closing the window then quits the app, as before. On Linux without a
 tray icon (GNOME without the AppIndicator extension) nothing could show the window again, so closing it always
 quits there and the switch is locked.
+
+## Keeping the computer awake
+
+While an agent of the Termote the app opens works (this computer's, or the WSL distro's; not an agent on a machine
+reached over SSH), the app keeps the computer from going to sleep on its own. The display can still turn off, and
+closing a laptop still puts it to sleep. By default this holds while plugged in only; turn on **Also on battery**
+to hold on battery too. An agent in a workspace hidden on this device counts as well. As soon as no agent works,
+the server cannot be reached, or the app quits, the computer may sleep again.
+
+Turn it on or off in **Settings > Desktop app** or in the **Termote** menu. While it holds, the menu shows a line
+such as "Keeping this computer awake: 2 agents working", as does the tray icon's tooltip; Settings says why it does
+not hold otherwise (on battery, no agent working, not available on this desktop).
+
+To check it with the system's own tools: `pmset -g assertions` on macOS, `powercfg /requests` in an administrator
+terminal on Windows, `systemd-inhibit --list` on Linux. Each shows `Termote: coding agents are working`. On Linux
+this needs the desktop portal (GNOME, KDE) or logind; WSLg has neither.
 
 ## More windows
 

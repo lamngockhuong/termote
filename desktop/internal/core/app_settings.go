@@ -25,6 +25,8 @@ type AppSettings struct {
 	// CloseHintShown: the notice that the app still runs, after the main
 	// window first hid, was sent once.
 	CloseHintShown bool `json:"closeHintShown,omitempty"`
+	// Awake: keeping the computer awake while agents work (awake.go).
+	Awake AwakeSettings `json:"awake,omitzero"`
 }
 
 // KeepsRunning reports whether closing the main window hides it: the
@@ -48,6 +50,21 @@ func (s *SettingsStore) SetCloseToBackground(on bool) error {
 	return s.change(func(st *Settings) { st.App.CloseToBackground = &on })
 }
 
+// SetAwake keeps the choices of keeping the computer awake given; a nil
+// one keeps its choice.
+func (s *SettingsStore) SetAwake(whileWorking, onBattery *bool) error {
+	return s.change(func(st *Settings) {
+		if whileWorking != nil {
+			on := *whileWorking
+			st.App.Awake.WhileWorking = &on
+		}
+		if onBattery != nil {
+			on := *onBattery
+			st.App.Awake.OnBattery = &on
+		}
+	})
+}
+
 // MarkCloseHintShown keeps that the notice was sent: first is true when it
 // had not been, so the caller sends it this once.
 func (s *SettingsStore) MarkCloseHintShown() (first bool, err error) {
@@ -63,6 +80,10 @@ type AppSettingsAPI struct {
 	Store *SettingsStore
 	// Tray: the app's menu is on a tray icon.
 	Tray bool
+	// Awake reads what keeping the computer awake does now; nil: not
+	// supported. OnAwake runs after its choices changed.
+	Awake   func() AwakeState
+	OnAwake func()
 	// goos is the OS the answer names; runtime.GOOS when "".
 	goos string
 }
@@ -73,12 +94,30 @@ type appSettingsView struct {
 	CloseToBackground bool   `json:"closeToBackground"`
 	CloseAvailable    bool   `json:"closeAvailable"`
 	Platform          string `json:"platform"`
+	// Awake are the choices in effect, AwakeState what Go does now.
+	Awake      awakeView  `json:"awake"`
+	AwakeState AwakeState `json:"awakeState"`
+}
+
+// awakeView is the choices of keeping the computer awake, with their
+// defaults applied.
+type awakeView struct {
+	WhileWorking bool `json:"whileWorking"`
+	OnBattery    bool `json:"onBattery"`
 }
 
 // appSettingsUpdate is a POST body: each field present replaces the
 // choice, a field left out keeps it. Nothing else is accepted.
 type appSettingsUpdate struct {
-	CloseToBackground *bool `json:"closeToBackground"`
+	CloseToBackground *bool        `json:"closeToBackground"`
+	Awake             *awakeUpdate `json:"awake"`
+}
+
+// awakeUpdate is the part of a POST that changes keeping the computer
+// awake: two booleans, nothing else.
+type awakeUpdate struct {
+	WhileWorking *bool `json:"whileWorking"`
+	OnBattery    *bool `json:"onBattery"`
 }
 
 func (a *AppSettingsAPI) os() string {
@@ -90,10 +129,16 @@ func (a *AppSettingsAPI) os() string {
 
 func (a *AppSettingsAPI) view() appSettingsView {
 	st := a.Store.App()
+	awake := AwakeState{Reason: AwakeUnsupported}
+	if a.Awake != nil {
+		awake = a.Awake()
+	}
 	return appSettingsView{
 		CloseToBackground: st.KeepsRunning(),
 		CloseAvailable:    CloseAvailable(a.os(), a.Tray),
 		Platform:          a.os(),
+		Awake:             awakeView{WhileWorking: st.Awake.Enabled(), OnBattery: st.Awake.Battery()},
+		AwakeState:        awake,
 	}
 }
 
@@ -110,6 +155,15 @@ func (a *AppSettingsAPI) serveHTTP(w http.ResponseWriter, r *http.Request) {
 			if err := a.Store.SetCloseToBackground(*in.CloseToBackground); err != nil {
 				writeJSONCode(w, http.StatusInternalServerError, "save_failed", "the settings could not be saved")
 				return
+			}
+		}
+		if in.Awake != nil && (in.Awake.WhileWorking != nil || in.Awake.OnBattery != nil) {
+			if err := a.Store.SetAwake(in.Awake.WhileWorking, in.Awake.OnBattery); err != nil {
+				writeJSONCode(w, http.StatusInternalServerError, "save_failed", "the settings could not be saved")
+				return
+			}
+			if a.OnAwake != nil {
+				a.OnAwake()
 			}
 		}
 		writeJSON(w, a.view())

@@ -58,6 +58,9 @@ type Feed struct {
 	// OnConnect, when set, runs each time the feed was read again (the
 	// server may have restarted: an update).
 	OnConnect func()
+	// OnEvent, when set, runs with the kind of each event read, before its
+	// notification.
+	OnEvent func(kind string)
 	// retry and retryMax bound the wait before connecting again.
 	retry, retryMax time.Duration
 }
@@ -146,6 +149,9 @@ func (f *Feed) read(ctx context.Context, b *Backend) (connected bool, err error)
 		// hello carries the last number published; a gap after it only
 		// lost events, and each event reads the snapshot anew.
 		if ev.Kind != "hello" {
+			if f.OnEvent != nil {
+				f.OnEvent(ev.Kind)
+			}
 			f.handle(ctx, b, ev)
 		}
 	}
@@ -340,6 +346,9 @@ type snapshot struct {
 				Name  string `json:"name"`
 				Agent *struct {
 					Name string `json:"name"`
+					// Status: working, blocked, done or idle (keeping the
+					// computer awake counts the working ones).
+					Status string `json:"status"`
 				} `json:"agent"`
 			} `json:"panes"`
 		} `json:"tabs"`
