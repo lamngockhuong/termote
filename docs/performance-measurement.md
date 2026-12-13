@@ -127,8 +127,10 @@ moves every number.
   showed (terminal and chat text, and with `--real` your own): keep it out of the repository.
 - **No CDP client may enable the Network domain.** With `Network.enable` and no buffer limit, the renderer keeps
   the body of every response, as it does while DevTools is open. Wails v3.1.0 enables it itself on Windows
-  (`pkg/application/request_cancellation_windows.go`, to cancel requests), so the app has this cost in every
-  build; a measuring client that enabled it as well would hide or add growth. `measure.mjs` refuses any
+  (`pkg/application/request_cancellation_windows.go`, to cancel requests); `desktop/go.mod` replaces it with a
+  commit that passes buffer limits of 0 ([desktop security invariants](security-invariants/desktop.md)). A
+  record measured before that fix is not comparable with one after it, and a measuring client that enabled
+  the domain itself would add the growth back. `measure.mjs` refuses any
   `Network.*` call and uses only `Runtime`, `Memory`, `HeapProfiler` and, with `--deep`, `Tracing`.
 - **The server can restart during a run** (an update, a crash): the record names the server version and flags a
   restart.
