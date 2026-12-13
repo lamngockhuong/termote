@@ -170,6 +170,14 @@ describe('ChatMessage', () => {
     )
     const button = screen.getByRole('button', { name: 'Copy table as CSV' })
     expect(button).toHaveTextContent('CSV')
+    // A mouse shows the buttons on a hover or focus on the table
+    expect(button.parentElement).toHaveClass(
+      'opacity-0',
+      'group-hover/table:opacity-100',
+      'group-focus-within/table:opacity-100',
+      'pointer-coarse:opacity-100',
+    )
+    expect(screen.getByRole('table').parentElement).toHaveClass('group/table')
     fireEvent.click(button)
     expect(execCommand).toHaveBeenCalledWith('copy')
     expect(copied).toBe('Part,MB\nGPU,95.4\n"Server, termote.exe",6.4')

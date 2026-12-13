@@ -143,16 +143,18 @@ function MdCode({ children }: ComponentProps<'code'>) {
 }
 
 // A table, with buttons under it that copy the table as a Markdown table or
-// as CSV, to paste into a spreadsheet
+// as CSV, to paste into a spreadsheet. As with a message's copy button
+// (REVEAL), a mouse shows them on a hover or focus on the table, a touch
+// screen always; hidden they keep their room, so the text below stays put.
 function MdTable({
   node,
   children,
 }: ComponentProps<'table'> & { node?: unknown }) {
   const { t } = useT()
   return (
-    <div className="my-3 w-fit max-w-full">
+    <div className="group/table my-3 w-fit max-w-full">
       <table>{children}</table>
-      <div className="mt-1 flex justify-end gap-1">
+      <div className="mt-1 flex justify-end gap-1 opacity-0 transition-opacity group-hover/table:opacity-100 group-focus-within/table:opacity-100 pointer-coarse:opacity-100">
         <CopyButton
           text={() => tableMarkdown(node as HastNode | undefined)}
           label={t('chat.message.copyTableMarkdown')}
