@@ -15,6 +15,22 @@ notification says so once. Settings > Desktop app turns this off (closing the wi
 on Linux without a tray host nothing could show the window again, so closing it always quits there
 (`internal/core/app_settings.go`, `windowClosing` in `windows.go`).
 
+While at least one agent of the target's server works (this computer's, or the WSL distro's; never an agent
+on a machine reached over SSH), the app keeps the computer from going to sleep on its own, plugged in by
+default and on battery too once chosen: the display can still turn off, and closing a laptop still puts it to
+sleep. Go reads the target's `snapshot?peek=1` itself every 15 s, and at once when an agent stops, the event
+feed connects again, the target, a choice or the power source changes; an agent in a workspace hidden on this
+device counts too. It lets go as soon as no agent works, the choice is off, the computer runs on battery
+(unless chosen), the server cannot be read, the target changes or the app quits. The hold is the OS's own,
+with no process to clean up, under the fixed reason `Termote: coding agents are working`: an IOKit
+`PreventUserIdleSystemSleep` assertion on macOS (`pmset -g assertions`), a `PowerRequestSystemRequired` power
+request on Windows (`powercfg /requests`, as administrator), and on Linux the desktop portal's Inhibit with
+its suspend flag, or where no portal answers logind's `idle` inhibitor (`systemd-inhibit --list`). WSLg has
+neither, so it says "not available" there. GNOME before the Inhibit portal may still suspend through
+gnome-settings-daemon with only logind's `idle` inhibitor: a known limit. Settings > Desktop app and the
+Termote menu (Keep Computer Awake While Agents Work, Also on Battery, and a line with the count while it holds)
+turn it on and off; the tray icon's tooltip shows the same line (`internal/core/awake*.go`, `awake.go`).
+
 The server runs as usual, best without a TCP port at all:
 
 ```sh
@@ -222,6 +238,8 @@ with `logs clean --json` after a dialog (`internal/core/logs.go`); Skills runs `
 | `internal/core/remote_image.go`   | `/desktop/image`: an https image of another host for a Markdown preview, once the user asks              |
 | `internal/core/prefs.go`          | The page's language and notification choices                                                             |
 | `internal/core/app_settings.go`   | `/desktop/app-settings`: the app's own settings (closing the window keeps it running), in settings.json  |
+| `internal/core/awake*.go`         | Keeping the computer awake while agents work: the decision, the watcher, each OS's hold and power source |
+| `awake.go`                        | That watcher's menu items, status line and tray tooltip                                                  |
 | `internal/core/native_text.go`    | The words of the native dialogs and menu, in English and Vietnamese, as the page's language says         |
 | `internal/core/page_text.go`      | The words of the app's own pages and of the messages they show, joined to the native ones                |
 | `internal/core/packaged*.go`      | Whether this copy runs from an MSIX package (the Microsoft Store's): no self-update, its own data        |

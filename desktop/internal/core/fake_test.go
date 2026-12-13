@@ -139,8 +139,8 @@ func (l *oneListener) Addr() net.Addr { return l.sess.Addr() }
 
 // fakeSnapshot is the snapshot fakeServer answers.
 const fakeSnapshot = `{"groups":[
- {"id":"$1","name":"proj","tabs":[{"id":"@0","name":"other","panes":[]},{"id":"@1","name":"main","panes":[{"id":"%1","name":"","agent":{"name":"Claude Code"}},{"id":"%2","name":"reviewer"}]}]},
- {"id":"$2","name":"secret","tabs":[{"id":"@2","name":"work","panes":[{"id":"%3","agent":{"name":"Codex"}}]}]},
+ {"id":"$1","name":"proj","tabs":[{"id":"@0","name":"other","panes":[]},{"id":"@1","name":"main","panes":[{"id":"%1","name":"","agent":{"name":"Claude Code","status":"working"}},{"id":"%2","name":"reviewer"}]}]},
+ {"id":"$2","name":"secret","tabs":[{"id":"@2","name":"work","panes":[{"id":"%3","agent":{"name":"Codex","status":"working"}}]}]},
  {"id":"$3","name":"secret-wt","worktree":{"parent":"$2"},"tabs":[{"id":"@3","name":"wt","panes":[{"id":"%4"}]}]}
 ]}`
 

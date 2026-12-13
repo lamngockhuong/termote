@@ -46,8 +46,17 @@ func TestAppSettingsGetDefaults(t *testing.T) {
 		if out["closeToBackground"] != true || out["closeAvailable"] != tc.available || out["platform"] != tc.goos {
 			t.Errorf("%s tray=%v: %v", tc.goos, tc.tray, out)
 		}
-		if len(out) != 3 {
+		if len(out) != 5 {
 			t.Errorf("%s: answers more than its fields: %v", tc.goos, out)
+		}
+		awake, _ := out["awake"].(map[string]any)
+		if awake["whileWorking"] != true || awake["onBattery"] != false || len(awake) != 2 {
+			t.Errorf("%s: awake %v", tc.goos, out["awake"])
+		}
+		// Without a watcher, the state says it is not supported.
+		state, _ := out["awakeState"].(map[string]any)
+		if state["supported"] != false || state["holding"] != false || state["reason"] != AwakeUnsupported || len(state) != 5 {
+			t.Errorf("%s: awakeState %v", tc.goos, out["awakeState"])
 		}
 	}
 }
@@ -108,6 +117,10 @@ func TestAppSettingsRefuses(t *testing.T) {
 		"two values":     {"POST", off + off, jsonHdr(), 400, "bad_settings"},
 		"broken JSON":    {"POST", `{"closeToBackground":`, jsonHdr(), 400, "bad_settings"},
 		"array":          {"POST", `[false]`, jsonHdr(), 400, "bad_settings"},
+		"awake unknown":  {"POST", `{"awake":{"whileWorking":false,"reason":"x"}}`, jsonHdr(), 400, "bad_settings"},
+		"awake state":    {"POST", `{"awakeState":{"holding":true}}`, jsonHdr(), 400, "bad_settings"},
+		"awake string":   {"POST", `{"awake":{"onBattery":"yes"}}`, jsonHdr(), 400, "bad_settings"},
+		"awake array":    {"POST", `{"awake":[true]}`, jsonHdr(), 400, "bad_settings"},
 	} {
 		status, c, _ := call(tc.method, tc.body, tc.hdr)
 		if status != tc.status || c != tc.code {
@@ -115,8 +128,66 @@ func TestAppSettingsRefuses(t *testing.T) {
 		}
 	}
 	st := store.Load()
-	if !st.App.KeepsRunning() || st.App.CloseHintShown || st.Target != "local" {
+	if !st.App.KeepsRunning() || st.App.CloseHintShown || st.Target != "local" || st.App.Awake != (AwakeSettings{}) {
 		t.Fatalf("a refused request changed the settings: %+v", st)
+	}
+}
+
+// The page changes the two choices of keeping the computer awake; the
+// watcher hears of it and the state it reports comes back.
+func TestAppSettingsAwake(t *testing.T) {
+	store, p, call := appSettingsProxy(t, "linux", true)
+	pokes := 0
+	p.AppSettings.OnAwake = func() { pokes++ }
+	p.AppSettings.Awake = func() AwakeState {
+		return AwakeState{Supported: true, Holding: true, Working: 2, Reason: AwakeHolding}
+	}
+	jsonHdr := withToken("Content-Type", "application/json")
+	status, _, out := call("POST", `{"awake":{"onBattery":true}}`, jsonHdr)
+	awake, _ := out["awake"].(map[string]any)
+	if status != 200 || awake["whileWorking"] != true || awake["onBattery"] != true || pokes != 1 {
+		t.Fatalf("on battery: %d %v, %d pokes", status, out, pokes)
+	}
+	state, _ := out["awakeState"].(map[string]any)
+	if state["holding"] != true || state["working"] != float64(2) || state["reason"] != AwakeHolding {
+		t.Fatalf("state %v", state)
+	}
+	status, _, out = call("POST", `{"awake":{"whileWorking":false}}`, jsonHdr)
+	awake, _ = out["awake"].(map[string]any)
+	if status != 200 || awake["whileWorking"] != false || awake["onBattery"] != true || pokes != 2 {
+		t.Fatalf("off: %d %v", status, out)
+	}
+	if a := store.App().Awake; a.Enabled() || !a.Battery() || !store.App().KeepsRunning() {
+		t.Fatalf("kept %+v", a)
+	}
+	// Nothing to change: the watcher is not poked.
+	for _, body := range []string{`{"awake":{}}`, `{"awake":null}`, `{"closeToBackground":false}`} {
+		if status, _, _ := call("POST", body, jsonHdr); status != 200 || pokes != 2 {
+			t.Fatalf("%s: %d, %d pokes", body, status, pokes)
+		}
+	}
+	// Both at once, without a watcher.
+	p.AppSettings.OnAwake = nil
+	if status, _, _ := call("POST", `{"awake":{"whileWorking":true,"onBattery":false}}`, jsonHdr); status != 200 {
+		t.Fatal(status)
+	}
+	if a := store.App().Awake; !a.Enabled() || a.Battery() || a.WhileWorking == nil || a.OnBattery == nil {
+		t.Fatalf("kept %+v", a)
+	}
+}
+
+// A store that cannot save answers save_failed for the awake choices too.
+func TestAppSettingsAwakeSaveFails(t *testing.T) {
+	store, p, call := appSettingsProxy(t, "linux", true)
+	pokes := 0
+	p.AppSettings.OnAwake = func() { pokes++ }
+	store.dir = filepath.Join(t.TempDir(), "missing", "dir")
+	if err := os.WriteFile(filepath.Dir(store.dir), []byte("a file"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	status, c, _ := call("POST", `{"awake":{"whileWorking":false}}`, withToken("Content-Type", "application/json"))
+	if status != 500 || c != "save_failed" || pokes != 0 {
+		t.Fatalf("%d %q, %d pokes", status, c, pokes)
 	}
 }
 
@@ -147,9 +218,15 @@ func TestAppSettingsStore(t *testing.T) {
 	if err := s.SetCloseToBackground(false); err != nil {
 		t.Fatal(err)
 	}
+	if err := s.SetAwake(boolp(false), nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetAwake(nil, boolp(true)); err != nil {
+		t.Fatal(err)
+	}
 	// The other settings stay; the file stays private.
 	st := LoadSettings(dir)
-	if st.Target != "wsl:x" || st.App.KeepsRunning() || !st.App.CloseHintShown {
+	if st.Target != "wsl:x" || st.App.KeepsRunning() || !st.App.CloseHintShown || st.App.Awake.Enabled() || !st.App.Awake.Battery() {
 		t.Fatalf("kept %+v", st)
 	}
 	if fi, err := os.Stat(filepath.Join(dir, "settings.json")); err != nil || (fi.Mode().Perm()&0o077 != 0 && runtime.GOOS != "windows") {

@@ -1037,7 +1037,7 @@ export default {
   'settings.signOut.logoutClearButton': 'Log out and clear',
   'settings.group.desktopApp': 'Desktop app',
   'settings.keywords.desktopApp':
-    'tray, background, close the window, quit, dock',
+    'tray, background, close the window, quit, dock, keep awake, sleep, battery',
   'settings.desktopApp.closeToBackground':
     'Keep running in the background when the window closes',
   'settings.desktopApp.closeToBackgroundDesc.tray':
@@ -1047,6 +1047,24 @@ export default {
   'settings.desktopApp.noTray':
     'Your desktop shows no tray icon, so closing the window quits Termote.',
   'settings.desktopApp.error': 'The desktop app did not answer. Try again.',
+  'settings.desktopApp.awake.title': 'Keep this computer awake',
+  'settings.desktopApp.awake.whileWorking':
+    'Keep the computer awake while agents work',
+  'settings.desktopApp.awake.desc':
+    'While an agent of this Termote works, the computer does not go to sleep on its own. The display can still turn off, and closing a laptop still puts it to sleep.',
+  'settings.desktopApp.awake.onBattery': 'Also on battery',
+  'settings.desktopApp.awake.status.holding_one':
+    'Keeping this computer awake: {count} agent working',
+  'settings.desktopApp.awake.status.holding_other':
+    'Keeping this computer awake: {count} agents working',
+  'settings.desktopApp.awake.status.battery': 'Paused: on battery',
+  'settings.desktopApp.awake.status.noAgents': 'No agent is working now',
+  'settings.desktopApp.awake.status.unreachable':
+    'Waiting: the Termote server cannot be reached',
+  'settings.desktopApp.awake.status.unsupported':
+    'Not available on this desktop',
+  'settings.desktopApp.awake.status.failed':
+    "The system refused; see the app's log",
   'settings.group.skills': 'Skills',
   'settings.skills.intro':
     'The orchestrator skill Termote carries lets Claude Code and Codex follow and drive the agents in your other panes. It goes only into a folder of its own; removing it removes nothing else.',

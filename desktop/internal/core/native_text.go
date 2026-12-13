@@ -27,6 +27,12 @@ var nativeTexts = map[string]map[string]string{
 		"menu.reload":         "Reload",
 		"menu.quit":           "Quit Termote",
 		"menu.show":           "Open Termote",
+		// Keeping the computer awake while agents work (awake.go).
+		"menu.awake":           "Keep Computer Awake While Agents Work",
+		"menu.awakeBattery":    "Also on Battery",
+		"menu.awakeHoldingOne": "Keeping this computer awake: 1 agent working",
+		"menu.awakeHolding":    "Keeping this computer awake: %d agents working",
+		"tray.tooltipAwake":    "Termote: %s",
 
 		// The notice sent once, the first time the main window hides
 		// instead of quitting (tray: Windows and Linux; dock: macOS).
@@ -202,13 +208,18 @@ var nativeTexts = map[string]map[string]string{
 		"target.local":       "Máy này",
 		"target.localInText": "máy này",
 
-		"menu.target":         "Chọn Termote",
-		"menu.web":            "Truy cập web",
-		"menu.version":        "Phiên bản server %s",
-		"menu.versionUnknown": "Chưa rõ phiên bản server",
-		"menu.reload":         "Tải lại",
-		"menu.quit":           "Thoát Termote",
-		"menu.show":           "Mở Termote",
+		"menu.target":          "Chọn Termote",
+		"menu.web":             "Truy cập web",
+		"menu.version":         "Phiên bản server %s",
+		"menu.versionUnknown":  "Chưa rõ phiên bản server",
+		"menu.reload":          "Tải lại",
+		"menu.quit":            "Thoát Termote",
+		"menu.show":            "Mở Termote",
+		"menu.awake":           "Giữ máy thức khi agent làm việc",
+		"menu.awakeBattery":    "Cả khi dùng pin",
+		"menu.awakeHoldingOne": "Đang giữ máy thức: 1 agent đang làm việc",
+		"menu.awakeHolding":    "Đang giữ máy thức: %d agent đang làm việc",
+		"tray.tooltipAwake":    "Termote: %s",
 
 		"background.title":     "Termote vẫn đang chạy",
 		"background.body.tray": "Thông báo và số agent đang chờ vẫn tiếp tục. Muốn thoát hẳn, chọn Thoát Termote trong menu của biểu tượng ở khay hệ thống.",

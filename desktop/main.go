@@ -100,10 +100,13 @@ func main() {
 }
 
 type desktop struct {
-	app      *application.App
-	win      *application.WebviewWindow
-	proxy    *core.Proxy
-	feed     *core.Feed
+	app   *application.App
+	win   *application.WebviewWindow
+	proxy *core.Proxy
+	feed  *core.Feed
+	// awake holds the computer awake while the target's agents work
+	// (awake.go).
+	awake    *core.AwakeWatcher
 	notifier *notifications.NotificationService
 	icon     *iconBadge
 	badge    *core.Badge
@@ -165,6 +168,11 @@ type desktop struct {
 	quitItem   *application.MenuItem
 	// showItem opens the main window again (the tray icon's menu only).
 	showItem *application.MenuItem
+	// awakeStatus (shown while holding), awakeItem and awakeBatteryItem:
+	// keeping the computer awake (awake.go).
+	awakeStatus      *application.MenuItem
+	awakeItem        *application.MenuItem
+	awakeBatteryItem *application.MenuItem
 
 	// wins are the app's windows (windows.go); trayMode: the menu is on a
 	// tray icon.
@@ -235,7 +243,12 @@ func (d *desktop) run(files fs.FS) {
 	d.proxy.Badge = d.badge
 	d.proxy.RemoteImages = core.NewRemoteImages()
 	d.feed = core.NewFeed(d.proxy, d.notify, d.quiet)
-	d.feed.OnConnect = func() { go d.watchVersion() }
+	d.startAwake()
+	// The server may have restarted: its agents are read again too.
+	d.feed.OnConnect = func() {
+		go d.watchVersion()
+		d.awake.Poke()
+	}
 
 	d.app = application.New(application.Options{
 		Name:        "Termote",
@@ -264,6 +277,7 @@ func (d *desktop) run(files fs.FS) {
 		// closes then instead of hiding.
 		ShouldQuit: func() bool {
 			d.quitting.Store(true)
+			d.awake.Stop()
 			return true
 		},
 	})
@@ -285,6 +299,9 @@ func (d *desktop) run(files fs.FS) {
 	opts.Hidden = pick
 	d.win = d.app.Window.NewWithOptions(opts)
 	d.wins.setMain(d.win)
+	if runtime.GOOS == "windows" {
+		d.watchPower()
+	}
 	if runtime.GOOS == "darwin" {
 		// A hiding asked in full screen ends once full screen did (hideMain).
 		d.win.OnWindowEvent(events.Mac.WindowDidExitFullScreen, func(*application.WindowEvent) {
@@ -311,6 +328,7 @@ func (d *desktop) run(files fs.FS) {
 		go d.startNotifications()
 		go d.icon.start()
 		go d.feed.Run(context.Background())
+		go d.awake.Run(context.Background())
 		if pick {
 			d.pickTarget(true)
 			return
@@ -361,6 +379,10 @@ func (d *desktop) setTarget(t core.Target, reload bool) {
 	old := d.useBackend(b, reload)
 	if old != nil {
 		old.Close()
+	}
+	// The last read was the old target's.
+	if d.awake != nil {
+		d.awake.Reset()
 	}
 	for id, item := range d.targetItems {
 		item.SetChecked(id == t.ID)
@@ -462,6 +484,10 @@ func (d *desktop) refresh() bool {
 	if err := d.check(ctx); err != nil {
 		// No page counts there: the count shown would be stale.
 		go d.badge.Set(0)
+		// Nor do its agents keep this computer awake.
+		if d.awake != nil {
+			d.awake.Reset()
+		}
 		// The windows Go opened show what cannot be reached now.
 		d.closeWindows()
 		d.wins.setOffline(true)
@@ -796,6 +822,10 @@ func (d *desktop) quitForUpdate() {
 // the windows and the tray icon go.
 func (d *desktop) quit() {
 	d.quitting.Store(true)
+	// The OS lets go too when the process ends; this is at once.
+	if d.awake != nil {
+		d.awake.Stop()
+	}
 	appQuit(d)
 }
 
@@ -1163,6 +1193,8 @@ func (d *desktop) menu(tray bool) *application.Menu {
 	d.versionItem = t.Add(d.tr("menu.versionUnknown"))
 	d.versionItem.SetEnabled(false)
 	t.AddSeparator()
+	d.awakeMenu(t)
+	t.AddSeparator()
 	// The window in front reloads: the menu bar's accelerator works in any
 	// window.
 	d.reloadItem = t.Add(d.tr("menu.reload")).SetAccelerator(reloadShortcut).OnClick(func(*application.Context) { d.reloadWindow(d.app.Window.Current()) })
@@ -1201,6 +1233,8 @@ func (d *desktop) relabelMenu() {
 		{d.showItem, d.tr("menu.show")},
 		{d.targetMenu, d.tr("menu.target")},
 		{d.webItem, d.tr("menu.web")},
+		{d.awakeItem, d.tr("menu.awake")},
+		{d.awakeBatteryItem, d.tr("menu.awakeBattery")},
 		{d.versionItem, versionLabel},
 		{d.reloadItem, d.tr("menu.reload")},
 		{d.quitItem, d.tr("menu.quit")},
@@ -1221,6 +1255,10 @@ func (d *desktop) relabelMenu() {
 		}
 	})
 	d.updateMenu()
+	// The status line and the tooltip too.
+	if d.awake != nil {
+		d.showAwake(d.awake.State())
+	}
 	// The titles name this computer in the new language too.
 	for _, w := range d.wins.all() {
 		d.applyTitle(w.ID())

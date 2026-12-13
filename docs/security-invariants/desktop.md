@@ -699,12 +699,37 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   `POST /desktop/app-settings` take the token, an Origin and `Sec-Fetch-Site` as every `/desktop/*` route,
   and answer `Cache-Control: no-store`; any other method is 405. `POST` takes only `application/json` (415
   otherwise), at most 4 KB (413), one JSON object of the fields the page may change, today only
-  `closeToBackground` (a boolean; a field left out or null keeps its value); an unknown field, a wrong type
-  or a second value is 400 `bad_settings` and changes nothing. What Go alone decides (`closeHintShown`,
-  `closeAvailable`, `platform`) the page cannot write. Both answer the settings in effect: the choice (on by
+  `closeToBackground` (a boolean) and `awake`, an object of two booleans `whileWorking` and `onBattery` (a
+  field left out or null keeps its value); an unknown field (in `awake` too), a wrong type or a second value
+  is 400 `bad_settings` and changes nothing. What Go alone decides (`closeHintShown`, `closeAvailable`,
+  `platform`, `awakeState`) the page cannot write. Both answer the settings in effect: the choice (on by
   default), whether the app can keep running with its window closed (macOS, or a tray icon; Linux without a
-  tray host quits whatever the setting says), and the OS. A field added later is added to this entry in the
-  same change.
+  tray host quits whatever the setting says), the OS, the two awake choices (on while agents work, off on
+  battery, by default) and `awakeState` (`supported`, `holding`, `working`, `onBattery`, and `reason`, one of
+  the fixed `holding`, `off`, `battery`, `noAgents`, `unreachable`, `unsupported`, `failed`). The Termote
+  menu's two awake checkboxes write the same two choices through `SettingsStore`. A field added later is
+  added to this entry in the same change.
+- **Desktop keep awake** (`desktop/internal/core/awake*.go`, `desktop/internal/core/notify.go` `snapshot`,
+  `desktop/internal/core/app_settings.go`, `desktop/awake.go`, `desktop/main.go`): Go reads only the current
+  target's own `GET /api/mux/snapshot?peek=1` with the app's cookie (`readSnapshot` of the notifications,
+  3 s timeout), never `/api/machines/...`: a machine's agents never keep this computer awake. It uses only
+  each pane's `agent.status`, to count the `working` ones (a workspace hidden on this device counts, and is
+  still named nowhere); no name is read for it or logged. It reads every 15 s only while the choice is on,
+  the power source allows it and the target runs here (`awakeEligible`: this computer or one of its WSL
+  distros; a target on another computer must answer false), and at once on the feed's `done`/`blocked`, its
+  reconnect, a change of target or choice, and on Windows a change of power status or a resume. The hold is only "no idle
+  sleep": macOS `IOPMAssertionCreateWithName(PreventUserIdleSystemSleep)`, Windows `PowerCreateRequest` +
+  `PowerSetRequest(PowerRequestSystemRequired)`, Linux the portal's `org.freedesktop.portal.Inhibit.Inhibit`
+  with flag 4 (suspend), else `org.freedesktop.login1.Manager.Inhibit("idle", "Termote", reason, "block")`;
+  never the display, never logind's `sleep` (it would block a sleep the user asks for). No external command
+  runs (`caffeinate`, `systemd-inhibit`): the hold belongs to the process (an assertion, a handle, a D-Bus
+  connection or a descriptor) and ends with it. D-Bus calls go only to the fixed names `org.freedesktop.portal.Desktop`,
+  `org.freedesktop.login1` and `org.freedesktop.UPower` (its `OnBattery`; an unknown power source counts as
+  plugged in), each bounded by 5 s. The reason given to the OS is the fixed English
+  `Termote: coding agents are working`. It lets go at once when no agent works, the choice is off, the
+  computer runs on battery without "also on battery", the snapshot cannot be read, the target changes, the
+  server is unreachable, or the app quits (`quit` and Wails' `ShouldQuit` stop the watcher first). A hold
+  that fails is logged once and shown as `failed`; nothing else is retried faster than the read.
 - **Desktop installers** (`scripts/package-desktop-installer.sh`, `desktop/build/windows/installer.nsi`,
   `desktop/build/linux/nfpm.yaml`, `desktop/internal/core/uninstall_entry*.go`, `self_swap_darwin.go`,
   `self_swap_linux.go`): every installer is built from the release's own self-update package, checked

@@ -1015,7 +1015,7 @@ export default {
   'settings.signOut.logoutClearButton': 'Đăng xuất và xóa',
   'settings.group.desktopApp': 'Ứng dụng desktop',
   'settings.keywords.desktopApp':
-    'khay hệ thống, chạy nền, đóng cửa sổ, thoát, dock',
+    'khay hệ thống, chạy nền, đóng cửa sổ, thoát, dock, giữ máy thức, ngủ, pin',
   'settings.desktopApp.closeToBackground': 'Đóng cửa sổ vẫn chạy nền',
   'settings.desktopApp.closeToBackgroundDesc.tray':
     'Thông báo và số agent đang chờ vẫn tiếp tục. Muốn thoát hẳn, chọn Thoát Termote trong menu của biểu tượng ở khay hệ thống.',
@@ -1024,6 +1024,21 @@ export default {
   'settings.desktopApp.noTray':
     'Desktop của bạn không hiện biểu tượng khay hệ thống, nên đóng cửa sổ sẽ thoát Termote.',
   'settings.desktopApp.error': 'Ứng dụng desktop không trả lời. Hãy thử lại.',
+  'settings.desktopApp.awake.title': 'Giữ máy thức',
+  'settings.desktopApp.awake.whileWorking': 'Giữ máy thức khi agent làm việc',
+  'settings.desktopApp.awake.desc':
+    'Khi còn agent của Termote này đang làm việc, máy không tự ngủ. Màn hình vẫn tắt được, và gập laptop thì máy vẫn ngủ.',
+  'settings.desktopApp.awake.onBattery': 'Cả khi dùng pin',
+  'settings.desktopApp.awake.status.holding_other':
+    'Đang giữ máy thức: {count} agent đang làm việc',
+  'settings.desktopApp.awake.status.battery': 'Tạm dừng: đang dùng pin',
+  'settings.desktopApp.awake.status.noAgents':
+    'Hiện không có agent nào đang làm việc',
+  'settings.desktopApp.awake.status.unreachable':
+    'Đang chờ: chưa kết nối được server Termote',
+  'settings.desktopApp.awake.status.unsupported': 'Desktop này không hỗ trợ',
+  'settings.desktopApp.awake.status.failed':
+    'Hệ thống từ chối; xem log của app',
   'settings.group.skills': 'Skill',
   'settings.skills.intro':
     'Skill điều phối đi kèm Termote giúp Claude Code và Codex theo dõi và điều khiển các agent trong những pane khác. Skill chỉ nằm trong thư mục riêng của nó; gỡ skill không xóa gì khác.',
