@@ -153,6 +153,39 @@ describe('ChatMessage', () => {
     expect(screen.getByRole('table')).toBeInTheDocument()
   })
 
+  it('copies a table as CSV or Markdown from the buttons under it', async () => {
+    vi.stubGlobal('isSecureContext', false)
+    let copied = ''
+    const execCommand = vi.fn(() => {
+      copied = (document.activeElement as HTMLTextAreaElement).value
+      return true
+    })
+    Object.assign(document, { execCommand })
+    render(
+      <ChatMessage
+        entry={assistant(
+          '| Part | MB |\n|---|---|\n| **GPU** | 95.4 |\n| Server, `termote.exe` | 6.4 |',
+        )}
+      />,
+    )
+    const button = screen.getByRole('button', { name: 'Copy table as CSV' })
+    expect(button).toHaveTextContent('CSV')
+    fireEvent.click(button)
+    expect(execCommand).toHaveBeenCalledWith('copy')
+    expect(copied).toBe('Part,MB\nGPU,95.4\n"Server, termote.exe",6.4')
+    expect(
+      await screen.findByRole('button', { name: 'Copied' }),
+    ).toBeInTheDocument()
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Copy table as Markdown' }),
+    )
+    expect(copied).toBe(
+      '| Part | MB |\n| --- | --- |\n| GPU | 95.4 |\n| Server, termote.exe | 6.4 |',
+    )
+    Reflect.deleteProperty(document, 'execCommand')
+    vi.unstubAllGlobals()
+  })
+
   it('sets a quote off with a bar at its left', () => {
     const { container } = render(
       <ChatMessage
