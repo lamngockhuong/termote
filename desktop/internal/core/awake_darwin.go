@@ -7,6 +7,7 @@ package core
 #include <IOKit/pwr_mgt/IOPMLib.h>
 #include <IOKit/ps/IOPowerSources.h>
 #include <stdlib.h>
+#include <unistd.h>
 
 static IOReturn termote_awake_hold(const char *reason, IOPMAssertionID *id) {
 	CFStringRef r = CFStringCreateWithCString(NULL, reason, kCFStringEncodingUTF8);
@@ -28,6 +29,29 @@ static int termote_on_battery(void) {
 	}
 	CFRelease(info);
 	return on;
+}
+
+// The count of this process's assertions named name, -1 when they cannot
+// be read.
+static int termote_own_assertions(const char *name) {
+	CFDictionaryRef all = NULL;
+	if (IOPMCopyAssertionsByProcess(&all) != kIOReturnSuccess || all == NULL) return -1;
+	int pid = getpid();
+	CFNumberRef key = CFNumberCreate(NULL, kCFNumberIntType, &pid);
+	CFArrayRef list = CFDictionaryGetValue(all, key);
+	CFRelease(key);
+	int n = 0;
+	if (list != NULL) {
+		CFStringRef want = CFStringCreateWithCString(NULL, name, kCFStringEncodingUTF8);
+		for (CFIndex i = 0; i < CFArrayGetCount(list); i++) {
+			CFDictionaryRef a = CFArrayGetValueAtIndex(list, i);
+			CFStringRef got = CFDictionaryGetValue(a, CFSTR("AssertName"));
+			if (got != NULL && CFEqual(got, want)) n++;
+		}
+		CFRelease(want);
+	}
+	CFRelease(all);
+	return n;
 }
 */
 import "C"
@@ -92,4 +116,13 @@ func (darwinPower) OnBattery() (bool, bool) {
 		return false, true
 	}
 	return false, false
+}
+
+// ownAssertionCount is the count of this process's assertions named name,
+// -1 when they cannot be read. The test checks a real hold with it: a test
+// file cannot use cgo itself.
+func ownAssertionCount(name string) int {
+	n := C.CString(name)
+	defer C.free(unsafe.Pointer(n))
+	return int(C.termote_own_assertions(n))
 }
