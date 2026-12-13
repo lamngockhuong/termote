@@ -1035,6 +1035,18 @@ export default {
   'settings.signOut.logoutClearDesc':
     'For a shared computer: also removes the tabs, drafts and hidden workspaces this app keeps.',
   'settings.signOut.logoutClearButton': 'Log out and clear',
+  'settings.group.desktopApp': 'Desktop app',
+  'settings.keywords.desktopApp':
+    'tray, background, close the window, quit, dock',
+  'settings.desktopApp.closeToBackground':
+    'Keep running in the background when the window closes',
+  'settings.desktopApp.closeToBackgroundDesc.tray':
+    "Notifications and the count of waiting agents go on. To quit, choose Quit Termote in the tray icon's menu.",
+  'settings.desktopApp.closeToBackgroundDesc.dock':
+    "Notifications and the count on the Dock icon go on. To quit, press Cmd+Q or choose Quit in the Dock icon's menu.",
+  'settings.desktopApp.noTray':
+    'Your desktop shows no tray icon, so closing the window quits Termote.',
+  'settings.desktopApp.error': 'The desktop app did not answer. Try again.',
   'settings.group.skills': 'Skills',
   'settings.skills.intro':
     'The orchestrator skill Termote carries lets Claude Code and Codex follow and drive the agents in your other panes. It goes only into a folder of its own; removing it removes nothing else.',

@@ -318,11 +318,24 @@ The **Termote** menu holds Target, Web access, the server's version, Reload and 
 Reload is `Ctrl+Shift+R` (`Cmd+Shift+R` on macOS) and Quit is `Ctrl+Shift+Q`: `Ctrl+R` and `Ctrl+Q` stay with the
 terminal.
 
+## Running in the background
+
+Closing the main window does not quit the app: the window hides, and notifications and the count of waiting
+agents go on. The tray icon (a click, or **Open Termote** at the top of its menu) or, on macOS, the Dock icon
+shows the window again, as does a click on a notification. To quit for good, choose **Quit Termote** in the tray
+icon's menu, press `Ctrl+Shift+Q` in a window, or on macOS press `Cmd+Q` or choose Quit in the Dock icon's menu.
+The first time the window hides, a notification tells you once.
+
+Turn this off in **Settings > Desktop app**: closing the window then quits the app, as before. On Linux without a
+tray icon (GNOME without the AppIndicator extension) nothing could show the window again, so closing it always
+quits there and the switch is locked.
+
 ## More windows
 
 **Open in new window** (and Shift+Click for a smaller one) opens a session, the overview or another machine in a
 window of the app, as in the browser; at most 8 open at once. Each window's title follows its page. Reload reloads
-the window in front only. Closing the main window quits the app; changing the target, or the server going offline,
+the window in front only. Closing the main window hides it and leaves the other windows open (see Running in the
+background); changing the target, or the server going offline,
 closes the other windows. A notification opens its session in the main window.
 
 ## Updating Termote
@@ -356,8 +369,8 @@ When either is behind the newest release, the update button asks in one dialog:
 The app downloads its new version from the release in the background, the bar showing how far it got
 (`v2.46.0 ▬▬▬ 57% ✕`; ✕ cancels the download), checks the signature of `checksums.txt` and the file's sha256,
 and unpacks it. Then the bar says the new version is ready, with a **Restart** button: the app closes its
-windows and opens again as the new version only when you click it. If you quit the app instead, it installs the
-new version as it quits, and the next launch opens it (on Windows, not when the computer logs off or shuts
+windows and opens again as the new version only when you click it. If you quit the app instead (Quit Termote, not
+closing its window, which only hides it), it installs the new version as it quits, and the next launch opens it (on Windows, not when the computer logs off or shuts
 down: the app asks again next time). ✕ on the ready bar hides it; the new version still installs when you quit.
 Close the app's other windows before you restart: while another copy of the app runs, the restart stops and
 says so, and the new version stays ready: close the other copy, then press **Restart** again (another copy may

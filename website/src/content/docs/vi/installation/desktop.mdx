@@ -324,12 +324,24 @@ Menu **Termote** chứa Chọn Termote, Truy cập web, phiên bản của serve
 Tải lại là `Ctrl+Shift+R` (`Cmd+Shift+R` trên macOS), Thoát là `Ctrl+Shift+Q`: `Ctrl+R` và `Ctrl+Q` để lại cho
 terminal.
 
+## Chạy nền
+
+Đóng cửa sổ chính không làm ứng dụng thoát: cửa sổ chỉ ẩn đi, thông báo và số agent đang chờ vẫn tiếp tục. Bấm biểu
+tượng ở khay hệ thống (hoặc **Mở Termote** ở đầu menu của nó), hay trên macOS bấm biểu tượng Dock, thì cửa sổ hiện
+lại; bấm vào một thông báo cũng vậy. Muốn thoát hẳn, chọn **Thoát Termote** trong menu của biểu tượng ở khay, bấm
+`Ctrl+Shift+Q` trong một cửa sổ, hoặc trên macOS bấm `Cmd+Q` hay chọn Thoát trong menu của biểu tượng Dock. Lần đầu
+cửa sổ ẩn đi, một thông báo cho bạn biết điều này, chỉ một lần.
+
+Muốn tắt, vào **Cài đặt > Ứng dụng desktop**: khi đó đóng cửa sổ sẽ thoát ứng dụng như trước. Trên Linux không có
+biểu tượng khay (GNOME chưa cài extension AppIndicator), không có gì để mở lại cửa sổ, nên đóng cửa sổ luôn thoát
+ứng dụng và công tắc bị khóa.
+
 ## Nhiều cửa sổ
 
 **Mở trong cửa sổ mới** (Shift+Click cho cửa sổ nhỏ hơn) mở một phiên, trang tổng quan hoặc máy khác trong một cửa
 sổ của ứng dụng, như trên trình duyệt; mở cùng lúc tối đa 8 cửa sổ. Tiêu đề mỗi cửa sổ theo trang của nó. Tải lại chỉ
-áp dụng cho cửa sổ đang ở trên cùng. Đóng cửa sổ chính thì ứng dụng thoát; đổi đích, hoặc server ngừng trả lời, thì các cửa
-sổ còn lại đóng theo. Bấm vào thông báo thì phiên của nó mở ở cửa sổ chính.
+áp dụng cho cửa sổ đang ở trên cùng. Đóng cửa sổ chính thì nó chỉ ẩn đi, các cửa sổ khác vẫn mở (xem Chạy nền); đổi
+đích, hoặc server ngừng trả lời, thì các cửa sổ còn lại đóng theo. Bấm vào thông báo thì phiên của nó mở ở cửa sổ chính.
 
 ## Cập nhật Termote
 
@@ -362,7 +374,7 @@ Khi một trong hai chưa lên bản phát hành mới nhất, nút cập nhật
 Ứng dụng tải bản mới từ trang phát hành ở chế độ nền, thanh cập nhật cho biết đã tải được bao nhiêu
 (`v2.46.0 ▬▬▬ 57% ✕`; bấm ✕ để hủy tải), rồi kiểm tra chữ ký của `checksums.txt` và sha256 của file, và giải nén
 bản mới. Xong, thanh báo bản mới đã sẵn sàng, kèm nút **Khởi động lại**: chỉ khi bạn bấm, ứng dụng mới đóng các cửa
-sổ và mở lại bằng bản mới. Nếu bạn thoát ứng dụng trước, bản mới được cài ngay lúc thoát và lần mở sau sẽ chạy bản
+sổ và mở lại bằng bản mới. Nếu bạn thoát ứng dụng trước (chọn Thoát Termote, không phải đóng cửa sổ, vì đóng cửa sổ chỉ ẩn nó), bản mới được cài ngay lúc thoát và lần mở sau sẽ chạy bản
 mới (trên Windows, việc này không diễn ra khi máy đăng xuất hay tắt: lần mở sau ứng dụng sẽ hỏi lại). Bấm ✕ trên
 thanh đã sẵn sàng thì thanh ẩn đi, nhưng bản mới vẫn được cài khi bạn thoát. Hãy đóng các cửa sổ khác của ứng dụng
 trước khi khởi động lại: nếu còn một bản khác của ứng dụng đang chạy, lần khởi động lại dừng lại và báo cho bạn,

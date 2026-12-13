@@ -1,4 +1,5 @@
 import {
+  AppWindow,
   ArrowDownUp,
   ChevronLeft,
   ChevronRight,
@@ -106,6 +107,7 @@ import {
 } from '../utils/toolbar-position'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { ClaudeHookSection } from './claude-hook-section'
+import { DesktopAppSection } from './desktop-app-section'
 import { DevicesSection } from './devices-section'
 import { LogsSection } from './logs-section'
 import { MachinesSection } from './machines-section'
@@ -2231,6 +2233,17 @@ export function SettingsModal({
       rows: (
         <SearchGate>
           <SkillsSection />
+        </SearchGate>
+      ),
+    })
+    groups.push({
+      id: 'desktopApp',
+      titleKey: 'settings.group.desktopApp',
+      keywords: 'settings.keywords.desktopApp',
+      icon: AppWindow,
+      rows: (
+        <SearchGate>
+          <DesktopAppSection />
         </SearchGate>
       ),
     })

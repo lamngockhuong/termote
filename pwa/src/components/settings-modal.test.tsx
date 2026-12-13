@@ -80,6 +80,9 @@ vi.mock('./logs-section', () => ({
 vi.mock('./skills-section', () => ({
   SkillsSection: () => <div data-testid="skills-section" />,
 }))
+vi.mock('./desktop-app-section', () => ({
+  DesktopAppSection: () => <div data-testid="desktop-app-section" />,
+}))
 // And Prompt templates' in prompt-templates-section.test.tsx.
 vi.mock('./prompt-templates-section', () => ({
   PromptTemplatesSection: ({ readOnly }: { readOnly?: boolean }) => (
@@ -1299,6 +1302,9 @@ describe('SettingsModal', () => {
   it('shows the Server group only in the desktop app', () => {
     renderModal()
     expect(screen.queryByTestId('server-section')).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Desktop app' }),
+    ).not.toBeInTheDocument()
     cleanup()
     desktop.isDesktop.mockReturnValue(true)
     try {
@@ -1310,6 +1316,7 @@ describe('SettingsModal', () => {
         ['Machines', 'machines-section'],
         ['Logs', 'logs-section'],
         ['Skills', 'skills-section'],
+        ['Desktop app', 'desktop-app-section'],
       ]) {
         fireEvent.click(screen.getByRole('button', { name }))
         expect(screen.getByTestId(id)).toBeInTheDocument()

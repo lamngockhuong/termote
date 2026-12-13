@@ -7,6 +7,14 @@ in a system webview (Wails v3), and shows native notifications and the count of 
 LauncherEntry, such as KDE Plasma's and Ubuntu's). Its dialogs, menu and own pages (offline, install, update) follow the language chosen in the page. On Windows it can also reach a Termote
 inside a WSL distro.
 
+Closing the main window keeps the app running in the background, so its notifications and the count go on:
+the window hides, and the tray icon (Windows, and Linux with a tray host) or the Dock icon (macOS) opens it
+again, as do the tray menu's Open Termote and a click on a notification. Quit Termote in the tray icon's menu,
+Quit and Cmd+Q on macOS, or `Ctrl+Shift+Q` in a window quits for good. The first time the window hides, a
+notification says so once. Settings > Desktop app turns this off (closing the window then quits, as before);
+on Linux without a tray host nothing could show the window again, so closing it always quits there
+(`internal/core/app_settings.go`, `windowClosing` in `windows.go`).
+
 The server runs as usual, best without a TCP port at all:
 
 ```sh
@@ -43,8 +51,8 @@ background, the sidebar's bar showing its percentage (`self_download.go`: fixed 
 checked with the pinned Ed25519 key in `release_key.go`, the package's sha256 checked as it is written), and
 unpacks it beside itself; ✕ cancels the download. Once it is ready the bar says "Restart": the app then renames
 itself to `<it>.old`, puts the new one in its place, quits and lets the new copy start (`self_swap*.go`); if the
-new copy does not come up within 180 s the old one puts itself back. Quit the app instead and it installs the
-new version as it quits (not when the computer logs off or shuts down, on Windows), and the next launch opens
+new copy does not come up within 180 s the old one puts itself back. Quit the app instead (Quit, not closing
+its window, which only hides it) and it installs the new version as it quits (not when the computer logs off or shuts down, on Windows), and the next launch opens
 it; a new version that fails its first two starts puts the old one back. Other copies of the app may run while
 it downloads and waits, but not at the restart: one running refuses it and the update stays ready for a later
 Restart or the quit (`instance_lock*.go`). Where it can: an AppImage run as one (Linux), `termote-desktop.exe` in a folder the user
@@ -206,6 +214,7 @@ with `logs clean --json` after a dialog (`internal/core/logs.go`); Skills runs `
 | `internal/core/save.go`           | Downloads written where the save dialog says                                                             |
 | `internal/core/remote_image.go`   | `/desktop/image`: an https image of another host for a Markdown preview, once the user asks              |
 | `internal/core/prefs.go`          | The page's language and notification choices                                                             |
+| `internal/core/app_settings.go`   | `/desktop/app-settings`: the app's own settings (closing the window keeps it running), in settings.json  |
 | `internal/core/native_text.go`    | The words of the native dialogs and menu, in English and Vietnamese, as the page's language says         |
 | `internal/core/page_text.go`      | The words of the app's own pages and of the messages they show, joined to the native ones                |
 | `internal/core/packaged*.go`      | Whether this copy runs from an MSIX package (the Microsoft Store's): no self-update, its own data        |

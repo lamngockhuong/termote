@@ -1,0 +1,189 @@
+package core
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+)
+
+func appSettingsProxy(t *testing.T, goos string, tray bool) (*SettingsStore, *Proxy, func(method, body string, hdr map[string]string) (int, string, map[string]any)) {
+	t.Helper()
+	store := NewSettingsStore(t.TempDir())
+	p, h := newTestProxy(t, nil)
+	p.AppSettings = &AppSettingsAPI{Store: store, Tray: tray, goos: goos}
+	call := func(method, body string, hdr map[string]string) (int, string, map[string]any) {
+		w := do(h, method, AppSettingsPath, strings.NewReader(body), hdr)
+		var out map[string]any
+		_ = json.Unmarshal(w.Body.Bytes(), &out)
+		if w.Header().Get("Cache-Control") != "no-store" {
+			t.Errorf("%s %s: Cache-Control %q", method, body, w.Header().Get("Cache-Control"))
+		}
+		c, _ := out["code"].(string)
+		return w.Code, c, out
+	}
+	return store, p, call
+}
+
+func TestAppSettingsGetDefaults(t *testing.T) {
+	for _, tc := range []struct {
+		goos      string
+		tray      bool
+		available bool
+	}{
+		{"darwin", false, true},
+		{"windows", true, true},
+		{"linux", true, true},
+		{"linux", false, false},
+	} {
+		_, _, call := appSettingsProxy(t, tc.goos, tc.tray)
+		status, _, out := call("GET", "", withToken())
+		if status != 200 {
+			t.Fatalf("%s: %d", tc.goos, status)
+		}
+		if out["closeToBackground"] != true || out["closeAvailable"] != tc.available || out["platform"] != tc.goos {
+			t.Errorf("%s tray=%v: %v", tc.goos, tc.tray, out)
+		}
+		if len(out) != 3 {
+			t.Errorf("%s: answers more than its fields: %v", tc.goos, out)
+		}
+	}
+}
+
+func TestAppSettingsPost(t *testing.T) {
+	store, _, call := appSettingsProxy(t, "windows", true)
+	status, _, out := call("POST", `{"closeToBackground":false}`, withToken("Content-Type", "application/json"))
+	if status != 200 || out["closeToBackground"] != false {
+		t.Fatalf("turn off: %d %v", status, out)
+	}
+	if store.App().KeepsRunning() {
+		t.Fatal("not kept off")
+	}
+	// A field left out keeps the choice.
+	status, _, out = call("POST", `{}`, withToken("Content-Type", "application/json"))
+	if status != 200 || out["closeToBackground"] != false {
+		t.Fatalf("empty body: %d %v", status, out)
+	}
+	if _, _, out := call("GET", "", withToken()); out["closeToBackground"] != false {
+		t.Fatalf("GET after: %v", out)
+	}
+	status, _, _ = call("POST", `{"closeToBackground":true}`, withToken("Content-Type", "application/json; charset=utf-8"))
+	if status != 200 || !store.App().KeepsRunning() {
+		t.Fatalf("turn on: %d", status)
+	}
+}
+
+// The route refuses what every /desktop/* route refuses, and changes
+// nothing on a body it refuses.
+func TestAppSettingsRefuses(t *testing.T) {
+	store, _, call := appSettingsProxy(t, "linux", true)
+	if err := store.SetTarget("local"); err != nil {
+		t.Fatal(err)
+	}
+	jsonHdr := func(extra ...string) map[string]string {
+		return withToken(append([]string{"Content-Type", "application/json"}, extra...)...)
+	}
+	off := `{"closeToBackground":false}`
+	for name, tc := range map[string]struct {
+		method, body string
+		hdr          map[string]string
+		status       int
+		code         string
+	}{
+		"no token":       {"POST", off, map[string]string{"Content-Type": "application/json"}, 403, "desktop_refused"},
+		"wrong token":    {"POST", off, map[string]string{TokenHeader: "nope", "Content-Type": "application/json"}, 403, "desktop_refused"},
+		"GET no token":   {"GET", "", nil, 403, "desktop_refused"},
+		"other origin":   {"POST", off, jsonHdr("Origin", "https://evil.example"), 403, "desktop_refused"},
+		"cross-site":     {"POST", off, jsonHdr("Sec-Fetch-Site", "cross-site"), 403, "desktop_refused"},
+		"GET cross-site": {"GET", "", withToken("Sec-Fetch-Site", "same-site"), 403, "desktop_refused"},
+		"PUT":            {"PUT", off, jsonHdr(), 405, "bad_request"},
+		"text/plain":     {"POST", off, withToken("Content-Type", "text/plain"), 415, "unsupported"},
+		"no type":        {"POST", off, withToken(), 415, "unsupported"},
+		"too large":      {"POST", `{"closeToBackground":false` + strings.Repeat(" ", maxAppSettingsBody) + `}`, jsonHdr(), 413, "too_large"},
+		"unknown field":  {"POST", `{"closeToBackground":false,"closeHintShown":true}`, jsonHdr(), 400, "bad_settings"},
+		"wrong type":     {"POST", `{"closeToBackground":"no"}`, jsonHdr(), 400, "bad_settings"},
+		"null is kept":   {"POST", `{"closeToBackground":null}`, jsonHdr(), 200, ""},
+		"two values":     {"POST", off + off, jsonHdr(), 400, "bad_settings"},
+		"broken JSON":    {"POST", `{"closeToBackground":`, jsonHdr(), 400, "bad_settings"},
+		"array":          {"POST", `[false]`, jsonHdr(), 400, "bad_settings"},
+	} {
+		status, c, _ := call(tc.method, tc.body, tc.hdr)
+		if status != tc.status || c != tc.code {
+			t.Errorf("%s: %d %q, want %d %q", name, status, c, tc.status, tc.code)
+		}
+	}
+	st := store.Load()
+	if !st.App.KeepsRunning() || st.App.CloseHintShown || st.Target != "local" {
+		t.Fatalf("a refused request changed the settings: %+v", st)
+	}
+}
+
+func TestAppSettingsUnset(t *testing.T) {
+	_, h := newTestProxy(t, nil)
+	w := do(h, "GET", AppSettingsPath, nil, withToken())
+	if w.Code != 404 || code(t, w) != "not_found" {
+		t.Fatalf("without an API: %d %s", w.Code, w.Body)
+	}
+}
+
+func TestAppSettingsStore(t *testing.T) {
+	dir := t.TempDir()
+	s := NewSettingsStore(dir)
+	if !s.App().KeepsRunning() || s.App().CloseHintShown {
+		t.Fatal("defaults")
+	}
+	if err := s.SetTarget("wsl:x"); err != nil {
+		t.Fatal(err)
+	}
+	first, err := s.MarkCloseHintShown()
+	if err != nil || !first {
+		t.Fatalf("first mark: %v %v", first, err)
+	}
+	if first, _ := s.MarkCloseHintShown(); first {
+		t.Fatal("marked twice as first")
+	}
+	if err := s.SetCloseToBackground(false); err != nil {
+		t.Fatal(err)
+	}
+	// The other settings stay; the file stays private.
+	st := LoadSettings(dir)
+	if st.Target != "wsl:x" || st.App.KeepsRunning() || !st.App.CloseHintShown {
+		t.Fatalf("kept %+v", st)
+	}
+	if fi, err := os.Stat(filepath.Join(dir, "settings.json")); err != nil || (fi.Mode().Perm()&0o077 != 0 && runtime.GOOS != "windows") {
+		t.Fatalf("settings.json: %v %v", fi, err)
+	}
+}
+
+// A settings.json of a version before the app's settings reads as the
+// defaults, and keeps its other fields.
+func TestAppSettingsOldFile(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "settings.json"), []byte(`{"target":"local","signedIn":["local"]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s := NewSettingsStore(dir)
+	if !s.App().KeepsRunning() {
+		t.Fatal("old file: not the default")
+	}
+	if err := s.SetCloseToBackground(false); err != nil {
+		t.Fatal(err)
+	}
+	if st := s.Load(); st.Target != "local" || len(st.SignedIn) != 1 {
+		t.Fatalf("lost %+v", st)
+	}
+}
+
+func TestCloseAvailable(t *testing.T) {
+	for _, tc := range []struct {
+		goos string
+		tray bool
+		want bool
+	}{{"darwin", false, true}, {"windows", true, true}, {"linux", true, true}, {"linux", false, false}, {"windows", false, false}} {
+		if got := CloseAvailable(tc.goos, tc.tray); got != tc.want {
+			t.Errorf("%s tray=%v: %v", tc.goos, tc.tray, got)
+		}
+	}
+}

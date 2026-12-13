@@ -51,6 +51,7 @@ type testDesktop struct {
 	nextID  atomic.Uint32
 	main    *fakeWindow
 	clock   atomic.Int64
+	quits   atomic.Int32
 }
 
 func newTestDesktop(t *testing.T) *testDesktop {
@@ -70,7 +71,16 @@ func newTestDesktop(t *testing.T) *testDesktop {
 	d.backend = &core.Backend{}
 
 	origNew, origTitle, origMain := newWindow, setNativeTitle, onMainThread
-	t.Cleanup(func() { newWindow, setNativeTitle, onMainThread = origNew, origTitle, origMain })
+	origOS, origNotice, origQuit := currentOS, sendNotice, appQuit
+	t.Cleanup(func() {
+		newWindow, setNativeTitle, onMainThread = origNew, origTitle, origMain
+		currentOS, sendNotice, appQuit = origOS, origNotice, origQuit
+	})
+	// Linux without a tray host unless a test says otherwise: closing the
+	// main window quits, as it always did there.
+	currentOS = "linux"
+	sendNotice = func(*desktop, core.Notification) error { return errors.New("no notifications in tests") }
+	appQuit = func(*desktop) { td.quits.Add(1) }
 	newWindow = func(_ *desktop, opts application.WebviewWindowOptions) appWindow {
 		w := &fakeWindow{id: uint(td.nextID.Add(1))}
 		w.onClose = func() { d.windowClosing(w.id) }
@@ -644,5 +654,218 @@ func TestFileDropScript(t *testing.T) {
 	}
 	if string(results[1]) != "null" {
 		t.Errorf("other origin: %s", results[1])
+	}
+}
+
+// background makes td keep running when its main window closes: a tray
+// icon, its settings in a folder of their own.
+func (td *testDesktop) background(t *testing.T) {
+	t.Helper()
+	td.trayMode = true
+	td.settings = core.NewSettingsStore(t.TempDir())
+}
+
+func TestCloseMainHides(t *testing.T) {
+	td := newTestDesktop(t)
+	td.background(t)
+	for range 2 {
+		if err := td.openWindow("/", false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	epoch := td.wins.epoch
+	if !td.windowClosing(1) {
+		t.Fatal("closing the main window was not cancelled")
+	}
+	for id := uint(2); id <= 3; id++ {
+		if td.windows[id].closes.Load() != 0 || !td.wins.isSecondary(id) {
+			t.Errorf("window %d closed with the hidden main window", id)
+		}
+	}
+	if td.wins.epoch != epoch || td.wins.mainWindow() == nil || !td.wins.isMainHidden() || td.quits.Load() != 0 {
+		t.Fatal("the hidden main window was taken as closed")
+	}
+	// It is still the main window: a page in it sets its title, Go opens
+	// windows for it, and shown again it is no longer hidden.
+	if err := td.setTitle(1, "x"); err != nil {
+		t.Fatal(err)
+	}
+	if err := td.openWindow("/", false); err != nil {
+		t.Fatal(err)
+	}
+	td.wins.shown()
+	if td.wins.isMainHidden() {
+		t.Fatal("still hidden once shown")
+	}
+}
+
+// Closing the last window Go opened while the main one is hidden quits
+// nothing.
+func TestCloseSecondaryWhileHidden(t *testing.T) {
+	td := newTestDesktop(t)
+	td.background(t)
+	if err := td.openWindow("/", false); err != nil {
+		t.Fatal(err)
+	}
+	td.windowClosing(1)
+	if td.windowClosing(2) {
+		t.Fatal("closing a window Go opened was cancelled")
+	}
+	if td.wins.isSecondary(2) || td.wins.mainWindow() == nil || td.quits.Load() != 0 {
+		t.Fatal("closing the last window Go opened took the hidden main window along")
+	}
+}
+
+// Where the app cannot keep running, or must not, closing the main window
+// closes every window as before.
+func TestCloseMainQuits(t *testing.T) {
+	for name, setup := range map[string]func(*testDesktop, *testing.T){
+		"setting off": func(td *testDesktop, t *testing.T) {
+			td.background(t)
+			if err := td.settings.SetCloseToBackground(false); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"no tray host": func(td *testDesktop, t *testing.T) { td.settings = core.NewSettingsStore(t.TempDir()) },
+		"quitting":     func(td *testDesktop, t *testing.T) { td.background(t); td.quitting.Store(true) },
+		"session ends": func(td *testDesktop, t *testing.T) { td.background(t); td.sessionEnding.Store(true) },
+		"quit, hidden": func(td *testDesktop, t *testing.T) { td.background(t); td.windowClosing(1); td.quitting.Store(true) },
+		"tray, windows": func(td *testDesktop, t *testing.T) {
+			currentOS = "windows"
+			td.trayMode = true
+			td.quitting.Store(true)
+		},
+	} {
+		td := newTestDesktop(t)
+		if err := td.openWindow("/", false); err != nil {
+			t.Fatal(err)
+		}
+		setup(td, t)
+		if td.windowClosing(1) {
+			t.Errorf("%s: closing the main window was cancelled", name)
+		}
+		if td.windows[2].closes.Load() != 1 || td.wins.mainWindow() != nil || td.wins.isMainHidden() {
+			t.Errorf("%s: windows left after the main one closed", name)
+		}
+		// Off macOS, Wails quits once the last window closed.
+		if td.quits.Load() != 0 {
+			t.Errorf("%s: quit asked off macOS", name)
+		}
+	}
+}
+
+func TestCloseMainMac(t *testing.T) {
+	td := newTestDesktop(t)
+	currentOS = "darwin"
+	td.settings = core.NewSettingsStore(t.TempDir())
+	// The Dock shows the app again: no tray needed.
+	if !td.windowClosing(1) {
+		t.Fatal("not hidden on macOS")
+	}
+	td.wins.shown()
+	if err := td.settings.SetCloseToBackground(false); err != nil {
+		t.Fatal(err)
+	}
+	if td.windowClosing(1) {
+		t.Fatal("hidden with the setting off")
+	}
+	// macOS keeps an app without windows: the app quits itself.
+	deadline := time.Now().Add(5 * time.Second)
+	for td.quits.Load() != 1 && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if td.quits.Load() != 1 || !td.quitting.Load() {
+		t.Fatalf("quit %d times", td.quits.Load())
+	}
+}
+
+// The quit of Wails closes the main window: a quit already going on asks
+// none again.
+func TestCloseMainMacWhileQuitting(t *testing.T) {
+	td := newTestDesktop(t)
+	currentOS = "darwin"
+	td.quitting.Store(true)
+	if td.windowClosing(1) {
+		t.Fatal("hidden while quitting")
+	}
+	time.Sleep(50 * time.Millisecond)
+	if td.quits.Load() != 0 {
+		t.Fatal("quit asked again")
+	}
+}
+
+func TestQuitSetsQuitting(t *testing.T) {
+	td := newTestDesktop(t)
+	td.background(t)
+	td.quit()
+	if !td.quitting.Load() || td.quits.Load() != 1 || td.keepRunning() {
+		t.Fatal("quit left the app keeping its window")
+	}
+}
+
+// The notice that the app still runs goes out once ever, kept as sent only
+// once it was.
+func TestCloseHint(t *testing.T) {
+	td := newTestDesktop(t)
+	td.background(t)
+	var sent []core.Notification
+	fail := true
+	sendNotice = func(_ *desktop, n core.Notification) error {
+		if fail {
+			return errors.New("no daemon")
+		}
+		sent = append(sent, n)
+		return nil
+	}
+	td.closeHint()
+	if td.settings.App().CloseHintShown {
+		t.Fatal("kept as sent after it failed")
+	}
+	fail = false
+	td.closeHint()
+	td.closeHint()
+	if len(sent) != 1 || !td.settings.App().CloseHintShown {
+		t.Fatalf("sent %d", len(sent))
+	}
+	if n := sent[0]; n.ID != closeHintID || n.Link != "/" || !strings.Contains(n.Body, "tray") || n.Title == "" {
+		t.Fatalf("notice %+v", n)
+	}
+	// macOS names the Dock.
+	td2 := newTestDesktop(t)
+	td2.background(t)
+	currentOS = "darwin"
+	sendNotice = func(_ *desktop, n core.Notification) error { sent = append(sent, n); return nil }
+	td2.closeHint()
+	if len(sent) != 2 || !strings.Contains(sent[1].Body, "Dock") {
+		t.Fatalf("macOS notice %+v", sent)
+	}
+}
+
+// A hiding asked in full screen waits for its end, and is dropped when the
+// window is shown again meanwhile.
+func TestHideWait(t *testing.T) {
+	s := newWindowSet()
+	s.setMain(&fakeWindow{id: 1})
+	s.waitToHide()
+	if s.takeHideWait() {
+		t.Fatal("waits without a hiding")
+	}
+	s.hideMain()
+	s.waitToHide()
+	s.shown()
+	if s.takeHideWait() {
+		t.Fatal("hid a window shown again")
+	}
+	s.hideMain()
+	s.waitToHide()
+	if !s.takeHideWait() || s.takeHideWait() {
+		t.Fatal("not once")
+	}
+	if !s.isMainHidden() {
+		t.Fatal("no longer hidden")
+	}
+	s.closeMain()
+	if s.isMainHidden() {
+		t.Fatal("a closed window is hidden")
 	}
 }

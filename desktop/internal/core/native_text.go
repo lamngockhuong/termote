@@ -25,7 +25,14 @@ var nativeTexts = map[string]map[string]string{
 		"menu.version":        "Server version %s",
 		"menu.versionUnknown": "Server version unknown",
 		"menu.reload":         "Reload",
-		"menu.quit":           "Quit",
+		"menu.quit":           "Quit Termote",
+		"menu.show":           "Open Termote",
+
+		// The notice sent once, the first time the main window hides
+		// instead of quitting (tray: Windows and Linux; dock: macOS).
+		"background.title":     "Termote is still running",
+		"background.body.tray": "Notifications and the count of waiting agents go on. To quit, choose Quit Termote in the tray icon's menu.",
+		"background.body.dock": "Notifications and the count on the Dock icon go on. To quit, press Cmd+Q or choose Quit in the Dock icon's menu.",
 
 		// The choice of target.
 		"pick.title":   "Choose a Termote",
@@ -200,7 +207,12 @@ var nativeTexts = map[string]map[string]string{
 		"menu.version":        "Phiên bản server %s",
 		"menu.versionUnknown": "Chưa rõ phiên bản server",
 		"menu.reload":         "Tải lại",
-		"menu.quit":           "Thoát",
+		"menu.quit":           "Thoát Termote",
+		"menu.show":           "Mở Termote",
+
+		"background.title":     "Termote vẫn đang chạy",
+		"background.body.tray": "Thông báo và số agent đang chờ vẫn tiếp tục. Muốn thoát hẳn, chọn Thoát Termote trong menu của biểu tượng ở khay hệ thống.",
+		"background.body.dock": "Thông báo và số trên biểu tượng Dock vẫn tiếp tục. Muốn thoát hẳn, bấm Cmd+Q hoặc chọn Thoát trong menu của biểu tượng Dock.",
 
 		"pick.title":   "Chọn Termote",
 		"pick.message": "Ứng dụng nên mở Termote nào? Lựa chọn này được lưu lại; muốn đổi thì vào menu Termote (biểu tượng ở khay hệ thống trên Windows và Linux).",

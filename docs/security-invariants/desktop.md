@@ -99,9 +99,16 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   scheme and host (as the token): when the link has a fragment and the document shows the same path and
   query, it sets `location.hash` (WKWebView would load the page again on any URL Go sets, dropping the
   terminal streams), otherwise it loads the app's origin joined to the link. The windows Go opened close, and the proxy waits for them and for any being opened (2 s at most) **before** it reaches another target; from then until the main window was sent to the new target no window opens (409 `not_ready`), so none loads the new target on a link of the old; they close too when the main window shows
-  the offline page and after the app's update; closing the main window closes all of them, and a window
-  being opened then closes as soon as it is made (an epoch counter), so the app quits as before. A link,
-  like a title, is never logged.
+  the offline page and after the app's update. Closing the main window while the app keeps running in the
+  background (Desktop app settings: the setting on, and a tray icon or macOS's Dock to show it again) only
+  hides it (`windowClosing` cancels the close): the windows Go opened stay, and still close at every place
+  above. Otherwise, and always once the app quits (`quitting`, set by `quit` and by Wails' `ShouldQuit`,
+  which every quit asks first, macOS's Quit and Cmd+Q too) or Windows ends the session, closing the main
+  window closes all of them, and a window being opened then closes as soon as it is made (an epoch counter),
+  so the app quits as before (on macOS, whose option to quit with the last window is off so a hidden window
+  never ends the app, `windowClosing` quits it). The hidden main window keeps its document and its token as
+  before; nothing else is loaded into it, and showing it again (the tray icon, its Open Termote, the Dock
+  icon, a notification) only shows it. A link, like a title, is never logged.
 - **Desktop window titles** (`desktop/windows.go`, `desktop/internal/core/windows.go`,
   `pwa/src/utils/desktop-net.ts`): each window's title follows its page's `document.title`, which the page
   sends with `POST /desktop/title` (token, Origin and `Sec-Fetch-Site` as every `/desktop/*` route, POST
@@ -268,7 +275,10 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   reaches them. A click opens only a link Go
   built itself and that matches `ValidLink` (a pane of this server or a machine, or the Plan), always in
   the main window. No native notification shows while any window of the app is on screen and focused, asked
-  of each window as it is at that moment (the page shows its own banner). On Windows,
+  of each window as it is at that moment (the page shows its own banner); a hidden window is not on screen.
+  The notice that the app still runs, sent once the first time the main window hides (`closeHint`), is one
+  of the app's own texts with the fixed link `/`, kept as sent in `settings.json` only once it was. On
+  Windows,
   Wails registers the toast activator for the current user only (`HKCU\Software\Classes\CLSID\<app
   GUID>\LocalServer32`, naming the running exe); the manifest runs the app `asInvoker`, never elevated.
 - **Desktop icon badge** (`desktop/internal/core/badge.go`, `launcher_entry.go`, `desktop/badge.go`,
@@ -683,6 +693,18 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   `<it>` that no marker names) goes at a later start, once that copy is alone. The settings,
   sign-ins and cookies stay: they live in the config dir, not beside the exe. Manual rollback: rename
   `<it>.old` back over `<it>` (`termote-desktop.exe.old`, `Termote.app.old`, `<name>.AppImage.old`).
+- **Desktop app settings** (`desktop/internal/core/app_settings.go`, `pwa/src/utils/desktop-app-settings.ts`,
+  `pwa/src/components/desktop-app-section.tsx`): the app's own settings live in its `settings.json` (`App`,
+  beside the target; written 0600 through `SettingsStore`, holding no secret), never in the page. `GET` and
+  `POST /desktop/app-settings` take the token, an Origin and `Sec-Fetch-Site` as every `/desktop/*` route,
+  and answer `Cache-Control: no-store`; any other method is 405. `POST` takes only `application/json` (415
+  otherwise), at most 4 KB (413), one JSON object of the fields the page may change, today only
+  `closeToBackground` (a boolean; a field left out or null keeps its value); an unknown field, a wrong type
+  or a second value is 400 `bad_settings` and changes nothing. What Go alone decides (`closeHintShown`,
+  `closeAvailable`, `platform`) the page cannot write. Both answer the settings in effect: the choice (on by
+  default), whether the app can keep running with its window closed (macOS, or a tray icon; Linux without a
+  tray host quits whatever the setting says), and the OS. A field added later is added to this entry in the
+  same change.
 - **Desktop installers** (`scripts/package-desktop-installer.sh`, `desktop/build/windows/installer.nsi`,
   `desktop/build/linux/nfpm.yaml`, `desktop/internal/core/uninstall_entry*.go`, `self_swap_darwin.go`,
   `self_swap_linux.go`): every installer is built from the release's own self-update package, checked
@@ -693,7 +715,8 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   refuse (Retry/Cancel, a silent run cancels) while any copy of the app, installed or portable, holds
   `running.lock` or `self-update.lock` in `%LOCALAPPDATA%\termote-desktop` (opened with no sharing, which a
   held lock fails; a missing file is free, any other error counts as held); setup also refuses while
-  `update-pending.json` is left. It never opens the exe to probe it. Each refuses another architecture (the
+  `update-pending.json` is left. Both messages say to choose Quit Termote in the tray icon's menu: a copy
+  whose window was closed may still run there. It never opens the exe to probe it. Each refuses another architecture (the
   amd64 setup takes x64 and Arm Windows, the arm64 one Arm only). Inside `$INSTDIR` only, by exact name or
   exact prefix, setup and uninstaller delete what self-update leaves (`termote-desktop.exe.old`, `.failed`,
   `.termote-desktop-update-*` folders, `.termote-desktop-write-*` files); the uninstaller deletes only the
