@@ -119,7 +119,14 @@ func TestSubagentTree(t *testing.T) {
 	if nodeByID(res.Nodes, "bv90bdvih") != nil || nodeByID(res.Nodes, "aaa5") != nil {
 		t.Error("a background command or a broken meta was listed")
 	}
-	// Nothing but names and times: no prompt, tool input or result, no path.
+	// The call aaa1 ran under ended: its tool_use id, as the transcript names
+	// it to the same reader
+	if strings.Join(res.EndedCalls, ",") != "toolu_s1" {
+		t.Errorf("endedCalls = %v", res.EndedCalls)
+	}
+	// Nothing else but names and times: no prompt, tool input or result, no
+	// path.
+	body = strings.Replace(body, `"endedCalls":["toolu_s1"]`, "", 1)
 	for _, s := range []string{"SECRET", dir, filepath.ToSlash(dir), "/work", "toolu_", "Never listed"} {
 		if strings.Contains(body, s) {
 			t.Errorf("response has %q: %s", s, body)
@@ -930,5 +937,47 @@ func TestSubagentQueuedPromptStillGuesses(t *testing.T) {
 	res, _ = getSubagents(t, mux)
 	if n := nodeByID(res.Nodes, "aaa2"); n.Status != "done" || !n.StatusGuessed {
 		t.Errorf("aaa2 = %+v", n)
+	}
+}
+
+// The calls whose background task ended are listed without a subagents
+// directory too: a background shell's end names its call. Only an enqueue
+// counts, each call once, the newest subagentEndedCallsMax kept.
+func TestSubagentEndedCalls(t *testing.T) {
+	dir := t.TempDir()
+	end := func(op, task, call string) string {
+		return `{"type":"queue-operation","operation":"` + op + `","timestamp":"2026-12-13T01:00:00Z","content":"<task-notification>\n<task-id>` +
+			task + `</task-id>\n<tool-use-id>` + call + `</tool-use-id>\n<status>completed</status>\n<summary>Background command \"x\" completed</summary>\n</task-notification>"}` + "\n"
+	}
+	path := writeTranscript(t, dir, testSessionID,
+		end("enqueue", "bsh1", "toolu_a")+end("remove", "bsh1", "toolu_a")+end("remove", "bsh2", "toolu_b")+
+			`{"type":"queue-operation","operation":"enqueue","content":"<task-notification><task-id>bsh3</task-id><tool-use-id>bad id</tool-use-id><status>completed</status></task-notification>"}`+"\n")
+	mux, a := subagentsServer(t, claudeSession(dir))
+	res, _ := getSubagents(t, mux)
+	if len(res.Nodes) != 0 || strings.Join(res.EndedCalls, ",") != "toolu_a" {
+		t.Fatalf("res = %+v", res)
+	}
+	// Read onward: a later end is added once
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fmt.Fprint(f, end("enqueue", "bsh2", "toolu_b")+end("enqueue", "bsh2", "toolu_b"))
+	f.Close()
+	if res, _ := getSubagents(t, mux); strings.Join(res.EndedCalls, ",") != "toolu_a,toolu_b" {
+		t.Errorf("endedCalls = %v", res.EndedCalls)
+	}
+	// The overview's read is unchanged without a directory
+	if last, err := a.subagentState.lastWrite(testSessionID+"\x00"+dir, claudeSession(dir)); err != nil || !last.IsZero() {
+		t.Errorf("lastWrite = %v, %v", last, err)
+	}
+
+	ss := &subagentSession{}
+	for i := range subagentEndedCallsMax + 2 {
+		ss.addEndedCall(fmt.Sprintf("toolu_%d", i))
+	}
+	if len(ss.endedCalls) != subagentEndedCallsMax || ss.endedCalls[0] != "toolu_2" ||
+		len(ss.endedSeen) != subagentEndedCallsMax || ss.endedSeen["toolu_0"] {
+		t.Errorf("kept %d from %s, seen %d", len(ss.endedCalls), ss.endedCalls[0], len(ss.endedSeen))
 	}
 }

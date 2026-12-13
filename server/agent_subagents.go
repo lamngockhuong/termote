@@ -73,6 +73,9 @@ const (
 	// subagentsKeep: what is known of a session not asked for in this long
 	// is dropped.
 	subagentsKeep = 10 * time.Minute
+	// subagentEndedCallsMax tool calls whose background task ended are
+	// listed, the newest.
+	subagentEndedCallsMax = 500
 )
 
 var (
@@ -80,6 +83,7 @@ var (
 	subagentIDRe     = regexp.MustCompile(`^[a-z0-9]{1,64}$`)
 	subagentTaskRe   = regexp.MustCompile(`<task-id>([a-z0-9]{1,64})</task-id>`)
 	subagentStatusRe = regexp.MustCompile(`<status>([a-z_]{1,32})</status>`)
+	subagentToolRe   = regexp.MustCompile(`<tool-use-id>([A-Za-z0-9_-]{1,128})</tool-use-id>`)
 )
 
 // subagentNode is one subagent. Status is running until the transcript
@@ -106,9 +110,13 @@ type subagentNode struct {
 	start         time.Time
 }
 
+// EndedCalls: the ids of the tool calls whose background task (a shell, a
+// monitor, a subagent) the transcript reports ended, oldest first; the Chat
+// view's background bar leaves them out of what still runs.
 type subagentsResponse struct {
-	Nodes     []subagentNode `json:"nodes"`
-	Truncated bool           `json:"truncated,omitempty"`
+	Nodes      []subagentNode `json:"nodes"`
+	Truncated  bool           `json:"truncated,omitempty"`
+	EndedCalls []string       `json:"endedCalls,omitempty"`
 }
 
 func emptySubagents() subagentsResponse { return subagentsResponse{Nodes: []subagentNode{}} }
@@ -187,8 +195,12 @@ type subagentSession struct {
 	covered  bool
 	sawQueue bool
 	ends     map[string]subagentEnd
-	files    map[string]subagentFile
-	metas    map[string]subagentMetaFile
+	// endedCalls: the tool_use ids the task-notifications read name, oldest
+	// first, at most subagentEndedCallsMax; endedSeen: the same as a set.
+	endedCalls []string
+	endedSeen  map[string]bool
+	files      map[string]subagentFile
+	metas      map[string]subagentMetaFile
 }
 
 type subagentEnd struct{ status, ts string }
@@ -235,10 +247,16 @@ func (st *subagentStore) session(key string) *subagentSession {
 }
 
 // read builds s's tree. A session without a transcript or a subagents
-// directory has an empty one.
+// directory has an empty one; the calls whose background task ended are
+// listed with or without that directory.
 func (st *subagentStore) read(key string, s AgentSession) (subagentsResponse, error) {
 	res := emptySubagents()
-	err := st.visit(key, s, func(ss *subagentSession, dir *os.Root) { res = ss.tree(dir, st.now()) })
+	err := st.visit(key, s, func(ss *subagentSession, dir *os.Root) {
+		if dir != nil {
+			res = ss.tree(dir, st.now())
+		}
+		res.EndedCalls = slices.Clone(ss.endedCalls)
+	})
 	return res, err
 }
 
@@ -249,13 +267,17 @@ func (st *subagentStore) read(key string, s AgentSession) (subagentsResponse, er
 // no subagent file.
 func (st *subagentStore) lastWrite(key string, s AgentSession) (time.Time, error) {
 	var last time.Time
-	err := st.visit(key, s, func(ss *subagentSession, dir *os.Root) { last = ss.runningWrite(dir, st.now()) })
+	err := st.visit(key, s, func(ss *subagentSession, dir *os.Root) {
+		if dir != nil {
+			last = ss.runningWrite(dir, st.now())
+		}
+	})
 	return last, err
 }
 
 // visit reads the ends new in s's transcript and calls fn with its subagents
-// directory, under the session's lock; fn is not called when there is no
-// transcript or no directory.
+// directory, under the session's lock: nil when there is none. fn is not
+// called when there is no transcript.
 func (st *subagentStore) visit(key string, s AgentSession, fn func(*subagentSession, *os.Root)) error {
 	root, proj, path, err := claudeSessionDir(s)
 	if errors.Is(err, errTranscriptNotWritten) || errors.Is(err, errNoTranscript) {
@@ -275,6 +297,7 @@ func (st *subagentStore) visit(key string, s AgentSession, fn func(*subagentSess
 		if !errors.Is(err, fs.ErrNotExist) {
 			log.Printf("subagents: session %s: %v", s.ID, err)
 		}
+		fn(ss, nil)
 		return nil
 	}
 	defer dir.Close()
@@ -464,6 +487,7 @@ func (ss *subagentSession) scan(path string) {
 		start = max(0, size-agentTailMax)
 		ss.file, ss.covered, ss.sawQueue = id, start == 0, false
 		ss.ends = map[string]subagentEnd{}
+		ss.endedCalls, ss.endedSeen = nil, nil
 	}
 	ss.offset = ss.scanRange(f, start, size)
 }
@@ -518,6 +542,9 @@ func (ss *subagentSession) addEnd(row []byte) {
 	if !subagentEnqueueRe.Match(row) || !bytes.Contains(row, []byte("<task-notification>")) {
 		return
 	}
+	if call := subagentToolRe.FindSubmatch(row); call != nil {
+		ss.addEndedCall(string(call[1]))
+	}
 	id := subagentTaskRe.FindSubmatch(row)
 	status := subagentStatusRe.FindSubmatch(row)
 	if id == nil || status == nil {
@@ -528,6 +555,25 @@ func (ss *subagentSession) addEnd(row []byte) {
 		ts = normalizeTS(string(m[1]))
 	}
 	ss.ends[string(id[1])] = subagentEnd{status: string(status[1]), ts: ts}
+}
+
+// addEndedCall records that the background task call started has ended,
+// keeping the newest subagentEndedCallsMax.
+func (ss *subagentSession) addEndedCall(call string) {
+	if ss.endedSeen[call] {
+		return
+	}
+	if ss.endedSeen == nil {
+		ss.endedSeen = map[string]bool{}
+	}
+	ss.endedSeen[call] = true
+	ss.endedCalls = append(ss.endedCalls, call)
+	if n := len(ss.endedCalls) - subagentEndedCallsMax; n > 0 {
+		for _, c := range ss.endedCalls[:n] {
+			delete(ss.endedSeen, c)
+		}
+		ss.endedCalls = slices.Clone(ss.endedCalls[n:])
+	}
 }
 
 // normalizeTS is an RFC 3339 time from a file in activityTimeFormat, "" when

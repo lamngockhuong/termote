@@ -45,14 +45,28 @@ describe('backgroundJobs', () => {
   ]
 
   it('names the last that many calls started in the background, newest first', () => {
-    expect(backgroundJobs(entries, 1)).toEqual([
+    expect(backgroundJobs(entries, 1, new Set())).toEqual([
       {
         id: 't3',
         label: 'Run the integration suite',
         since: Date.parse('2026-12-11T01:05:00Z'),
       },
     ])
-    expect(backgroundJobs(entries, 5).map((j) => j.id)).toEqual(['t3', 't1'])
+    expect(backgroundJobs(entries, 5, new Set()).map((j) => j.id)).toEqual([
+      't3',
+      't1',
+    ])
+  })
+
+  it('leaves out the calls whose task has ended', () => {
+    expect(backgroundJobs(entries, 1, new Set(['t3']))).toEqual([
+      {
+        id: 't1',
+        label: 'pnpm build',
+        since: Date.parse('2026-12-11T01:00:00Z'),
+      },
+    ])
+    expect(backgroundJobs(entries, 5, new Set(['t1', 't3']))).toEqual([])
   })
 
   it('labels a call by its command, input or tool, first line only', () => {
@@ -78,6 +92,7 @@ describe('backgroundJobs', () => {
         },
       ],
       9,
+      new Set(),
     )
     expect(jobs).toEqual([
       { id: 'x:4', label: 'make watch', since: undefined },

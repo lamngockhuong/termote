@@ -1471,13 +1471,49 @@ describe('ChatView agent state', () => {
           },
         ],
       }
-      set({ entries: [...entries(1), bg], status: 'idle' })
+      // An earlier background call that ended is not the one running
+      const done: TranscriptEntry = {
+        ...bg,
+        id: 'bg0',
+        parts: [{ ...bg.parts[0], toolId: 't0', input: 'pnpm lint' }],
+      }
+      subagents.tree = { nodes: [], endedCalls: ['t0'] }
+      set({ entries: [...entries(1), bg, done], status: 'idle' })
       const { container } = render(<ChatView {...props} />)
       const bar = container.querySelector('[data-chat-background]')
       expect(bar).toHaveTextContent('1 shell running')
       expect(bar).toHaveTextContent('pnpm test:integration')
+      expect(bar).not.toHaveTextContent('pnpm lint')
       const list = screen.getByRole('region', { name: 'Conversation' })
       expect(list).not.toHaveTextContent('still running')
+    } finally {
+      localStorage.removeItem('termote-settings')
+    }
+  })
+
+  it('shows no bar while the agent works or takes a message just sent', () => {
+    localStorage.setItem(
+      'termote-settings',
+      JSON.stringify({ chatBackgroundBar: true }),
+    )
+    try {
+      promptStore.activity = { label: 'Cogitated', background: '1 shell' }
+      set({ entries: entries(1), status: 'working' })
+      const { container, rerender } = render(<ChatView {...props} />)
+      const bar = () => container.querySelector('[data-chat-background]')
+      expect(bar()).toBeNull()
+      set({ entries: entries(1), status: 'idle' })
+      rerender(<ChatView {...props} />)
+      expect(bar()).not.toBeNull()
+      let key = 0
+      act(() => {
+        key = addOutgoing('0', 'go on', 'e0')
+        settleOutgoing(key, 'sent')
+      })
+      expect(bar()).toBeNull()
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'Claude Code is working…',
+      )
     } finally {
       localStorage.removeItem('termote-settings')
     }

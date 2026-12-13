@@ -860,6 +860,9 @@ function AgentChat({
           scrolls, this bar does not) */}
       {backgroundBar &&
         status !== 'working' &&
+        // Sent, the agent not working yet: its working row shows instead,
+        // as it does in place of the conversation's row
+        !sentHere.some((o) => o.state === 'sent') &&
         chatInputAgent(session.agentName) &&
         session.paneId && (
           <ChatBackgroundBar

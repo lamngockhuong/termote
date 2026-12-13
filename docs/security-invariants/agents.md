@@ -225,7 +225,9 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   `requireMethod(GET)`, `crossSiteRejection`, `requireAgentRead`; internal errors are logged only.
   Only the pane's own Claude Code or OpenCode session (`AgentSession`, as the transcript): another
   agent, no transcript or no subagents directory answers `{nodes: []}`. Nothing comes from the client but the
-  pane id. The directory is `projects/<proj>/<sessionId>/subagents` under the resolved `claudeDir`,
+  pane id. `endedCalls` lists the tool_use ids (`^[A-Za-z0-9_-]{1,128}$`, as the transcript already sends
+  them) that the same `queue-operation` rows name in `<tool-use-id>`, the newest 500, with or without
+  a subagents directory: the Chat view's background bar leaves those calls out. The directory is `projects/<proj>/<sessionId>/subagents` under the resolved `claudeDir`,
   only when `Locate` resolved the transcript to `projects/<proj>/<sessionId>.jsonl` there; it is opened
   through `os.Root` with every step checked by `Lstat` to be a plain directory (a symlink or a junction
   is refused even when it stays inside), and the opened root must be the directory checked. A file is

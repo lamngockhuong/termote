@@ -796,9 +796,12 @@ export interface SubagentNode {
 }
 
 // truncated: more subagents (or deeper ones) than the server lists.
+// endedCalls: the tool calls (toolId) whose background task the transcript
+// reports ended, a shell's as a subagent's.
 export interface Subagents {
   nodes: SubagentNode[]
   truncated?: boolean
+  endedCalls?: string[]
 }
 
 // The subagents of the pane's Claude session (none for another agent).
