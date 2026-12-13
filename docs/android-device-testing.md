@@ -108,11 +108,11 @@ does.
 4. Tap: `scripts/dev/android-tap.sh keys-gboard.txt v i e e t j space n a m enter`.
    `adb shell input text` would not do: it skips the keyboard app, so no composition, suggestion
    or tone mark happens.
-5. Read what happened: `android-cdp.mjs <id> --log-read` prints each event with the textarea's
-   value when the event came (`at`, before Termote handles it) and just after (`after`, read in the
-   next task, so a fast keyboard's next edit may already be in it), and the pane shows the bytes.
-   `b'\x7f'` is a DEL, `b'\r'` Enter, and a Vietnamese letter shows as its UTF-8 bytes. Telex `vieetj nam` should give
-   `v i e DEL ê t DEL DEL ệt ␠ n a m \r`.
+5. Read what happened: `android-cdp.mjs <id> --log-read` prints each event with the textarea's value
+   when the event came (`at`, before Termote handles it) and just after (`after`, read in the next
+   task, so a fast keyboard's next edit may already be in it), and the pane shows the bytes.
+   `b'\x7f'` is a DEL, `b'\r'` Enter, and a Vietnamese letter shows as its UTF-8 bytes. Telex
+   `vieetj nam` should give `v i e DEL ê t DEL DEL ệt ␠ n a m \r`.
 
 To switch keyboards, note the current one first and set it back at the end:
 
@@ -146,8 +146,8 @@ the gear on the keyboard.
 ### Cleanup
 
 Close the tab (`curl http://127.0.0.1:9333/json/close/<id>`), set the default keyboard back, stop
-the server (`kill "$SERVER"`) and `tmux -S "$SOCK" kill-server`, then remove only this test's mappings:
-`adb reverse --remove tcp:7695; adb forward --remove tcp:9333`. `rm -rf "$T"` last.
+the server (`kill "$SERVER"`) and `tmux -S "$SOCK" kill-server`, then remove only this test's
+mappings: `adb reverse --remove tcp:7695; adb forward --remove tcp:9333`. `rm -rf "$T"` last.
 
 ## Keyboards
 
@@ -165,7 +165,7 @@ sometimes Backspace, come as real keys.
   keyCode 13.
 
 So the textarea has to hold the word being typed, or a keyboard that deletes several characters
-finds fewer than it typed; once the word ends, it has to keep it as the word before, or the
-keyboard reads an empty field, the start of a sentence, and capitalizes the next word. SwiftKey
-capitalizes the first letter of a field whatever `autocapitalize` says. Samsung Keyboard has a "Qwerty VNI" layout; Gboard's Vietnamese has none
-(its QWERTY takes Telex).
+finds fewer than it typed; once the word ends, it has to keep it as the word before, or the keyboard
+reads an empty field, the start of a sentence, and capitalizes the next word. SwiftKey capitalizes
+the first letter of a field whatever `autocapitalize` says. Samsung Keyboard has a "Qwerty VNI"
+layout; Gboard's Vietnamese has none (its QWERTY takes Telex).
