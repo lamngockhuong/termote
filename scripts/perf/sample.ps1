@@ -143,7 +143,11 @@ switch ($Action) {
     $chromeArgs = @(
       "--user-data-dir=`"$DataDir`"", "--remote-debugging-port=$Port", '--remote-debugging-address=127.0.0.1',
       '--no-first-run', '--no-default-browser-check', '--disable-sync', '--disable-extensions',
-      '--disable-background-networking', '--new-window', $Url
+      '--disable-background-networking',
+      # Chrome counts a window other windows cover as hidden and stops
+      # drawing it: S4 measures the PWA as shown, as the app's window is
+      '--disable-features=CalculateNativeWinOcclusion', '--disable-backgrounding-occluded-windows',
+      '--new-window', $Url
     )
     $p = Start-Process -FilePath $Exe -ArgumentList $chromeArgs -PassThru
     Out-Json @{ pid = $p.Id; start = [string](Get-Start (Get-CimInstance Win32_Process -Filter "ProcessId=$($p.Id)")) }

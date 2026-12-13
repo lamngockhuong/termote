@@ -105,8 +105,9 @@ Per scenario, one row per kind of process over the idle window:
 - **Growth (MB/min)**: the least-squares slope of the private working set over the idle window. A renderer
   that keeps growing while nothing happens is what this kit is for; a few tenths of a MB a minute is noise.
 - **CPU avg / peak**: percent of one logical core, per sample interval (`--interval`, 10 s).
-- **Page**: the JS heap after a forced GC, DOM nodes and event listeners (`Memory.getDOMCounters`) at the start
-  and end of the idle window, and the responses `fetch` and the page's own loads received while idle, summed
+- **Page**: the JS heap after a forced GC, DOM nodes and event listeners (`Memory.getDOMCounters`), the
+  page's visibility and its `requestAnimationFrame` callbacks in one second, at the start and end of the idle
+  window, and the responses `fetch` and the page's own loads received while idle, summed
   from resource timing (`decodedBodySize`). The WebSocket of the terminal stream is not in it.
 - A note says when the server restarted during the scenario (its PID changed): the numbers of that scenario
   then do not compare.
@@ -125,6 +126,14 @@ it stops with an error instead of writing a record of zeros.
 
 - **Restart the app before each measurement.** `measure.mjs` does; when measuring by hand, a long-open window
   carries what earlier views left.
+- **Chrome stops drawing a window other windows cover.** On Windows it counts a covered window as hidden:
+  `document.visibilityState` turns `hidden`, `requestAnimationFrame` stops, and the PWA's CPU reads near zero
+  although a user who looks at it pays for every animation frame. `sample.ps1` starts Chrome with
+  `--disable-features=CalculateNativeWinOcclusion` and `--disable-backgrounding-occluded-windows`, and every record
+  shows the page's visibility and its animation frames a second at both ends of the idle window. `measure.mjs`
+  records nothing for S1, S2 or S4 when the page was not visible or drew fewer than 20 frames a second. The
+  first record's S4 (2026-12-13) was measured covered and is marked invalid in `results.jsonl`, which keeps
+  it from being compared with.
 - **Hidden, the Chat view loads no conversation.** S3 shows one round first, so the minimized window has
   conversations to hold.
 - **Memory dumps and heap snapshots inflate the renderer.** `--deep` adds a memory-infra dump (buffer partition,

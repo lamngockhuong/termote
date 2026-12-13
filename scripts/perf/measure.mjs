@@ -200,6 +200,16 @@ const fetchCounter = `(() => {
   performance.clearResourceTimings()
   return p
 })()`
+// Whether the page is really drawn: its visibility, focus, and the
+// requestAnimationFrame callbacks of one second (0 while hidden or while
+// Chrome counts its window as covered, about the display's rate when shown)
+const visibilityProbe = `new Promise((done) => {
+  let frames = 0
+  const t0 = performance.now()
+  const tick = () => { frames++; if (performance.now() - t0 < 1000) requestAnimationFrame(tick) }
+  requestAnimationFrame(tick)
+  setTimeout(() => done({ state: document.visibilityState, focus: document.hasFocus(), fps: frames }), 1100)
+})`
 async function pageMetrics(page, gc = false) {
   if (gc) await page.send('HeapProfiler.collectGarbage')
   const heap = await page.send('Runtime.getHeapUsage')
@@ -675,6 +685,7 @@ async function scenario(name) {
     // The forced GC goes before the window opens and after it closes, so
     // neither is in its samples
     const before = await pageMetrics(page, true)
+    const shownStart = await evaluate(page, visibilityProbe)
     const idleFrom = Date.now()
     const idleEnd = idleFrom + idleMin * 60000
     if (name === 'S3') {
@@ -692,6 +703,14 @@ async function scenario(name) {
     await pageLoop
     // What the page fetched while idle, read at the window's end
     const fetchedEnd = await evaluate(page, fetchCounter)
+    const shownEnd = await evaluate(page, visibilityProbe)
+    // A window meant to be shown that the browser did not draw measures
+    // nothing of what a user sees: no record
+    if (name !== 'S3') {
+      for (const v of [shownStart, shownEnd]) {
+        if (v.state !== 'visible' || v.fps < 20) throw new Error(`${name}: the window was not drawn (${v.state}, ${v.fps} frames a second): nothing recorded`)
+      }
+    }
     fs.writeFileSync(stopFile, '')
     const samplerCode = await samplerDone
     if (samplerCode !== 0) throw new Error(`the Windows sampler failed (exit ${samplerCode}): nothing recorded for ${name}`)
@@ -718,6 +737,8 @@ async function scenario(name) {
       processes: summarize(samples, idleFrom, idleEnd),
       page: {
         heapMB: [before.heapMB, after.heapMB],
+        fps: [shownStart.fps, shownEnd.fps],
+        visibility: [shownStart.state, shownEnd.state],
         nodes: [before.nodes, after.nodes],
         listeners: [before.listeners, after.listeners],
         fetchMB: round(fetchedEnd.bytes / 1048576 - before.fetchMB, 2),
@@ -780,16 +801,18 @@ run.agents = first?.agents ?? 0
 
 const recordsDir = path.join(root, 'docs/records/perf')
 const jsonl = path.join(recordsDir, 'results.jsonl')
-const previous = fs.existsSync(jsonl)
+// Only runs of the same kind on the same machine compare; each scenario
+// with the latest of them that measured it validly (a scenario marked
+// invalid in results.jsonl never is a baseline)
+const earlier = fs.existsSync(jsonl)
   ? fs
       .readFileSync(jsonl, 'utf8')
       .split('\n')
       .filter(Boolean)
       .map((l) => JSON.parse(l))
-      // Only a run of the same kind on the same machine compares
       .filter((r) => ['machine', 'server', 'deep', 'idleMinutes', 'intervalSeconds', 'rounds'].every((k) => r[k] === run[k]))
-      .at(-1)
-  : undefined
+  : []
+const previousOf = (n) => earlier.findLast((r) => r.scenarios?.[n] && !r.scenarios[n].invalid)
 
 const fmt = (v) => (v === undefined || v === null ? '–' : String(v))
 // A Markdown table as dprint lays it out (make fmt-check): the first column
@@ -819,6 +842,7 @@ function scenarioMarkdown(name, s) {
       ['JS heap after GC (MB)', ...p.heapMB],
       ['DOM nodes', ...p.nodes],
       ['Event listeners', ...p.listeners],
+      ...(p.fps ? [['Visibility', ...p.visibility], ['Frames a second (rAF)', ...p.fps]] : []),
     ]),
   )
   lines.push('')
@@ -858,11 +882,14 @@ const body = [
 const markdown = `${[...front, '', ...body].join('\n').trimEnd()}\n`
 
 // The comparison with the previous run of the same kind
+const baselines = new Set()
 function compareTable() {
   const rows = [['Scenario', 'Total end (MB)', 'Growth (MB/min)', 'CPU avg (%)', 'JS heap end (MB)', 'Fetched (MB)']]
   for (const [n, s] of Object.entries(run.scenarios)) {
     // Numbers from a run whose server restarted do not compare
-    const p = s.serverRestarted || previous?.scenarios?.[n]?.serverRestarted ? undefined : previous?.scenarios?.[n]
+    const prev = previousOf(n)
+    const p = s.serverRestarted || prev?.scenarios[n].serverRestarted ? undefined : prev?.scenarios[n]
+    if (p) baselines.add(`${prev.date} (${prev.termote}, ${prev.commit})`)
     const cell = (now, before) => (before === undefined ? String(now) : `${now} (was ${before})`)
     rows.push([
       s.serverRestarted ? `${n} (server restarted)` : n,
@@ -876,7 +903,8 @@ function compareTable() {
   const widths = rows[0].map((_, i) => Math.max(...rows.map((r) => r[i].length)))
   return rows.map((r) => r.map((c, i) => c.padEnd(widths[i])).join('  ')).join('\n')
 }
-process.stdout.write(`\n${previous ? `Compared with ${previous.date} (${previous.termote}, ${previous.commit}):` : 'No earlier run of this kind to compare with.'}\n${compareTable()}\n`)
+const table = compareTable()
+process.stdout.write(`\n${baselines.size ? `Compared with ${[...baselines].join(', ')}:` : 'No earlier run of this kind to compare with.'}\n${table}\n`)
 
 if (!opt['no-record']) {
   fs.mkdirSync(recordsDir, { recursive: true })
