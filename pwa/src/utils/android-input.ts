@@ -12,13 +12,16 @@ import type { Terminal } from '@xterm/xterm'
 // between its text before (read at beforeinput, as xterm also clears it) and
 // after, sent at once as that many DELs plus the new text, through
 // term.input so it takes onData's path (view-only, Herdr reply filtering).
-// Between words the textarea holds only SENTINEL, so a Backspace always has
-// something to delete; the word being typed stays in it, since a keyboard
-// that replaces it with a suggestion deletes as many characters as it typed.
+// The textarea always starts with SENTINEL, so a Backspace always has
+// something to delete. The word being typed stays in it, since a keyboard
+// that replaces it with a suggestion or adds a tone mark deletes as many
+// characters as it changes; once it ends, it stays too, as the word before,
+// or the keyboard reads the textarea as the start of a sentence and
+// capitalizes the next word.
 // Real keys (Enter, a hardware keyboard, toolbar keys) are still xterm's.
 
 // One character for Backspace to delete; a space reads as the start of a word
-// to the keyboard, so it neither capitalizes nor joins a word to it.
+// to the keyboard, so it does not join the next word to it.
 export const SENTINEL = ' '
 
 const DEL = '\x7f'
@@ -53,6 +56,12 @@ export function attachAndroidInput(term: Terminal): () => void {
   }
   const reset = () => {
     if (!composing) put(SENTINEL)
+  }
+  // After an edit: a word not ended yet stays as it is; an ended word stays
+  // with the whitespace after it, but not the words before it.
+  const settle = () => {
+    if (composing || /\S$/.test(ta.value)) return
+    put(SENTINEL + (/\S+\s+$/.exec(ta.value)?.[0] ?? ''))
   }
   const flush = () => {
     const now = ta.value
@@ -110,10 +119,7 @@ export function attachAndroidInput(term: Terminal): () => void {
         // gone with it, and the keyboard may never end its composition, so
         // put SENTINEL back now or the next Backspace has nothing to delete.
         if (ta.value === '') composing = false
-        // A word typed without a composition stays until it ends: a keyboard
-        // that picks a suggestion or adds a tone mark deletes the characters
-        // it changes, several at a time.
-        if (!/\S$/.test(ta.value)) reset()
+        settle()
       },
     ],
     [
@@ -129,7 +135,9 @@ export function attachAndroidInput(term: Terminal): () => void {
         if (!own(e)) return
         composing = false
         flush()
-        reset()
+        // SwiftKey adds a tone mark in a composition of the word so far and
+        // ends it at once: the word goes on.
+        settle()
       },
     ],
     [
