@@ -55,6 +55,31 @@ demo_env() {
     XDG_DATA_HOME="$work/data" XDG_RUNTIME_DIR="$work/run" HERDR_SOCKET_PATH="$sock"
 }
 
+# A server's start time (/proc/<pid>/stat, field 22), which a PID the
+# system gives again does not keep
+pid_start() {
+  local stat
+  stat=$(cat "/proc/$1/stat" 2>/dev/null) || return 1
+  stat=${stat##*) }
+  # shellcheck disable=SC2086
+  set -- $stat
+  printf '%s\n' "${20}"
+}
+# Kept beside <name>.pid (serve, machine: what demo-env.sh starts)
+record() {
+  local pid
+  pid=$(cat "$work/$1.pid" 2>/dev/null) || return 0
+  pid_start "$pid" >"$work/$1.start" || rm -f "$work/$1.start"
+}
+# Whether <name>.pid is still the demo's server: this checkout's binary, and
+# the start time recorded for it (when one was)
+ours() {
+  local pid
+  pid=$(cat "$work/$1.pid" 2>/dev/null) || return 1
+  [ "$(readlink "/proc/$pid/exe" 2>/dev/null)" = "$root/server/termote" ] || return 1
+  [ ! -f "$work/$1.start" ] || [ "$(pid_start "$pid")" = "$(cat "$work/$1.start")" ]
+}
+
 case $cmd in
   start)
     # Another demo on this port (another run) keeps its Herdr: this one
@@ -63,25 +88,32 @@ case $cmd in
       echo "a demo already runs on port $port ($sock): stop it, or set PERF_DEMO_PORT" >&2
       exit 1
     fi
+    # Saved first: a start that stops half way leaves the port its stop
+    # has to reach
+    echo "$port" >"$work/port"
     # What cli runs with: the user's PATH as this shell has it (Herdr), as
     # wsl.exe --exec gives only the distro's default
     printf '%s\n' "$PATH" >"$work/path"
-    # Nothing else of this shell: the demo's panes would inherit its tokens
+    # Nothing else of this shell: the demo's panes would inherit its tokens.
+    # The servers' start times are kept even when it fails
+    st=0
     env -i PATH="$PATH" HOME="$HOME" LANG=C.UTF-8 TERMOTE_PORT="$port" DEMO_SAVED_CONFIG=1 DEMO_AGENTS="$extra_agents" \
-      "$root/video/capture/demo-env.sh" start "$work" herdr
+      "$root/video/capture/demo-env.sh" start "$work" herdr || st=$?
+    record serve
+    record machine
+    [ "$st" = 0 ] || exit "$st"
     for i in $(seq 1 "$jobs"); do
       prio=normal
       [ $((i % 3)) = 0 ] && prio=high
       "$0" cli "$work" agents job add --title "Demo job $i" --priority "$prio" >/dev/null
     done
     printf '{"agents":%d,"jobs":%d}\n' $((2 + extra_agents)) "$jobs" >"$work/counts.json"
-    echo "$port" >"$work/port"
     ;;
   serve)
     mode=${1:?$usage}
     # The demo's own server only: a PID the system reused is left alone
-    old=$(cat "$work/serve.pid" 2>/dev/null || true)
-    if [ -n "$old" ] && [ "$(readlink "/proc/$old/exe" 2>/dev/null)" = "$root/server/termote" ]; then
+    if ours serve; then
+      old=$(cat "$work/serve.pid")
       kill "$old"
       for _ in $(seq 1 50); do kill -0 "$old" 2>/dev/null || break; sleep 0.2; done
       if kill -0 "$old" 2>/dev/null; then
@@ -110,6 +142,7 @@ case $cmd in
         ;;
     esac
     echo $! >"$work/serve.pid"
+    record serve
     for _ in $(seq 1 30); do
       if [ "$mode" = app ]; then
         curl -fsS --unix-socket "$work/state/termote/run/$port.desktop.sock" \
@@ -128,6 +161,11 @@ case $cmd in
     # Only a demo this dir started: demo-env.sh writes mux just before it
     # starts Herdr on the port's socket
     if [ -f "$work/mux" ]; then
+      # A PID that is no longer the demo's server (the system gave it again)
+      # is not signalled: demo-env.sh kills what the pid files name
+      for f in serve machine; do
+        [ -f "$work/$f.pid" ] && ! ours "$f" && rm -f "$work/$f.pid"
+      done
       # With the PATH start saved (where it found herdr), not this shell's:
       # a recovery shell without herdr would otherwise stop nothing
       demo_path=$PATH

@@ -17,7 +17,7 @@ The kit lives in `scripts/perf/`, the results in [`docs/records/perf/`](records/
 
 ## Run it
 
-From WSL on the Windows machine, in a checkout (Node 22 or later, Go, pnpm, Herdr, `jq` and `curl` in WSL, Chrome
+From WSL on the Windows machine, in a checkout (Node 22 or later, Go, pnpm, Herdr, `jq`, `curl`, `perl`, `python3` and `openssl` in WSL, Chrome
 installed on Windows). WSL needs mirrored networking (`networkingMode=mirrored` under `[wsl2]` in
 `%UserProfile%\.wslconfig`, then `wsl --shutdown`): the app's and Chrome's DevTools listen on Windows' loopback,
 which WSL 2's default NAT does not let WSL reach as `127.0.0.1`. The run checks `wslinfo --networking-mode` and

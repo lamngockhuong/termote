@@ -185,14 +185,18 @@ async function portFree(port) {
   }
 }
 // Generous: on a busy machine the app's first window and its link to WSL
-// take minutes
+// take minutes. A signal ends it: before each try, and after one, so a
+// ready page never starts the next action of a stopped run
 async function waitFor(what, fn, timeoutMs = 240_000) {
   const end = Date.now() + timeoutMs
   for (;;) {
+    checkStop()
+    let v
     try {
-      const v = await fn()
-      if (v) return v
+      v = await fn()
     } catch {}
+    checkStop()
+    if (v) return v
     if (Date.now() > end) throw new Error(`timed out waiting for ${what}`)
     await sleep(1000)
   }
@@ -210,14 +214,15 @@ const agentLabels = `fetch('/api/mux/snapshot').then((r) => r.json()).then((snap
   return labels
 })`
 // The sidebar rows (li > button[title], titled place · tab · label) of
-// those labels, in their order; a label with no row is left out
+// those labels, in their order; -1 for a label with no row
 const agentRows = (labels) => `((labels) => {
   const rows = [...document.querySelectorAll('li > button[title]')]
   const used = new Set()
   const out = []
   for (const l of labels) {
     const i = rows.findIndex((b, j) => !used.has(j) && (b.title === l || b.title.endsWith(' · ' + l)))
-    if (i >= 0) { used.add(i); out.push(i) }
+    if (i >= 0) used.add(i)
+    out.push(i)
   }
   return out
 })(${JSON.stringify(labels)})`
@@ -228,13 +233,27 @@ const panesShown = `fetch('/api/mux/snapshot').then((r) => r.ok && r.json()).the
 async function findAgents(page) {
   const labels = await evaluate(page, agentLabels)
   const rows = await evaluate(page, agentRows(labels))
-  return rows.length === labels.length ? labels : []
+  return rows.every((r) => r >= 0) ? labels : []
 }
+// Read again until true, for up to 5 s: the page's own state, so no request
+// joins an idle window (S3 switches inside it)
+async function pageTrue(page, expr) {
+  for (let end = Date.now() + 5000; ; ) {
+    if (await evaluate(page, expr)) return true
+    if (Date.now() > end) return false
+    await sleep(250)
+  }
+}
+// The switch has to happen: a pane that closed meanwhile, or a view that
+// did not open, would record a workload that never ran
 async function selectAgent(page, labels, i, view) {
-  await evaluate(page, `((a) => { const b = [...document.querySelectorAll('li > button[title]')][a[${i}]]; if (b) b.click() })(${agentRows(labels)})`)
+  const row = `[...document.querySelectorAll('li > button[title]')][(${agentRows(labels)})[${i}]]`
+  if (!(await evaluate(page, `(() => { const b = ${row}; b?.click(); return !!b })()`))) throw new Error(`agent ${i + 1} of ${labels.length} has no row any more: nothing recorded`)
   await sleep(900)
+  if (!(await pageTrue(page, `${row}?.getAttribute('aria-current') === 'true'`))) throw new Error(`agent ${i + 1} of ${labels.length} did not become the current pane: nothing recorded`)
   if (view) await evaluate(page, `document.querySelector('[role=tab][title=${view}]')?.click()`)
   await sleep(2500)
+  if (view && !(await pageTrue(page, `document.querySelector('[role=tab][title=${view}]')?.getAttribute('aria-selected') === 'true'`))) throw new Error(`agent ${i + 1} of ${labels.length}: the ${view} view did not open: nothing recorded`)
 }
 // The bytes fetch() and the page's own loads received, summed from the
 // resource timing entries, which are then cleared: the buffer keeps 250
@@ -320,20 +339,36 @@ async function memoryDump(browser) {
   for (const k of Object.keys(out)) out[k] = round(out[k])
   return out
 }
-// Written beside its name, then renamed: an earlier snapshot of the same day
-// is never replaced (the name takes -2, -3...), nor a half one left
+// Written to a staging file of this capture's own, then published by a hard
+// link, which never replaces a file: an earlier snapshot, or another run's
+// of the same name, stays (the name takes -2, -3...). The staging file goes
+// whatever happens, and no half snapshot is published
 async function heapSnapshot(page, dir, base) {
-  let file = path.join(dir, `${base}.heapsnapshot`)
-  for (let i = 2; fs.existsSync(file); i++) file = path.join(dir, `${base}-${i}.heapsnapshot`)
-  const part = `${file}.part`
+  const part = path.join(dir, `.${base}-${randomBytes(4).toString('hex')}.heapsnapshot.part`)
   // Owner-only: with --real it holds terminal and chat text. A folder whose
   // files cannot be kept private (a Windows drive under /mnt) is refused
   const fd = fs.openSync(part, 'wx', 0o600)
-  if (fs.fstatSync(fd).mode & 0o077) {
+  let open = true
+  try {
+    if (fs.fstatSync(fd).mode & 0o077) throw new Error(`--snapshot-dir ${dir} cannot keep a file private to you: choose a folder in WSL's own file system`)
+    await takeSnapshot(page, fd)
     fs.closeSync(fd)
+    open = false
+    for (let i = 1; ; i++) {
+      const file = path.join(dir, `${base}${i > 1 ? `-${i}` : ''}.heapsnapshot`)
+      try {
+        fs.linkSync(part, file)
+        return
+      } catch (e) {
+        if (e.code !== 'EEXIST') throw e
+      }
+    }
+  } finally {
+    if (open) fs.closeSync(fd)
     fs.rmSync(part, { force: true })
-    throw new Error(`--snapshot-dir ${dir} cannot keep a file private to you: choose a folder in WSL's own file system`)
   }
+}
+async function takeSnapshot(page, fd) {
   let failed
   const chunk = (d) => {
     if (d.method !== 'HeapProfiler.addHeapSnapshotChunk' || failed) return
@@ -348,15 +383,9 @@ async function heapSnapshot(page, dir, base) {
   try {
     await page.send('HeapProfiler.takeHeapSnapshot', { reportProgress: false })
     if (failed) throw failed
-  } catch (e) {
-    fs.closeSync(fd)
-    fs.rmSync(part, { force: true })
-    throw e
   } finally {
     page.off(chunk)
   }
-  fs.closeSync(fd)
-  fs.renameSync(part, file)
 }
 
 // --- The server and its desktop-link, in WSL, from /proc ---
