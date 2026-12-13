@@ -173,6 +173,8 @@ type desktop struct {
 	awakeStatus      *application.MenuItem
 	awakeItem        *application.MenuItem
 	awakeBatteryItem *application.MenuItem
+	// shortcuts are the global shortcuts (shortcuts.go).
+	shortcuts *core.GlobalShortcuts
 
 	// wins are the app's windows (windows.go); trayMode: the menu is on a
 	// tray icon.
@@ -267,7 +269,10 @@ func (d *desktop) run(files fs.FS) {
 		// A release build (-tags production, no DevTools) gets a Wails logger
 		// that discards everything: its errors go to the app's own log, in
 		// every build alike.
-		ErrorHandler: func(err error) { log.Printf("wails: %v", err) },
+		ErrorHandler: func(err error) {
+			log.Printf("wails: %v", err)
+			d.shortcutError(err)
+		},
 		// After the windows and the tray icon are gone: the app's own update
 		// starts its new copy there and waits for it (on macOS the process
 		// ends right after, Run never returns).
@@ -282,6 +287,7 @@ func (d *desktop) run(files fs.FS) {
 		},
 	})
 	d.app.HandleStream(core.StreamName, func(c *application.StreamConn) { d.proxy.ServeStream(c) })
+	d.newShortcuts()
 
 	saved := d.settings.Load()
 	pick := saved.Target == "" && len(d.targets) > 1
@@ -329,6 +335,7 @@ func (d *desktop) run(files fs.FS) {
 		go d.icon.start()
 		go d.feed.Run(context.Background())
 		go d.awake.Run(context.Background())
+		go d.startShortcuts()
 		if pick {
 			d.pickTarget(true)
 			return

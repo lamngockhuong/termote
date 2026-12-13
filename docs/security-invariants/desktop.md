@@ -699,16 +699,21 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   `POST /desktop/app-settings` take the token, an Origin and `Sec-Fetch-Site` as every `/desktop/*` route,
   and answer `Cache-Control: no-store`; any other method is 405. `POST` takes only `application/json` (415
   otherwise), at most 4 KB (413), one JSON object of the fields the page may change, today only
-  `closeToBackground` (a boolean) and `awake`, an object of two booleans `whileWorking` and `onBattery` (a
-  field left out or null keeps its value); an unknown field (in `awake` too), a wrong type or a second value
-  is 400 `bad_settings` and changes nothing. What Go alone decides (`closeHintShown`, `closeAvailable`,
-  `platform`, `awakeState`) the page cannot write. Both answer the settings in effect: the choice (on by
-  default), whether the app can keep running with its window closed (macOS, or a tray icon; Linux without a
-  tray host quits whatever the setting says), the OS, the two awake choices (on while agents work, off on
-  battery, by default) and `awakeState` (`supported`, `holding`, `working`, `onBattery`, and `reason`, one of
-  the fixed `holding`, `off`, `battery`, `noAgents`, `unreachable`, `unsupported`, `failed`). The Termote
-  menu's two awake checkboxes write the same two choices through `SettingsStore`. A field added later is
-  added to this entry in the same change.
+  `closeToBackground` (a boolean), `awake`, an object of two booleans `whileWorking` and `onBattery`, and
+  `shortcuts`, an object of two strings `toggle` and `nextWaiting` (a chord, `""` for none; a field left out
+  or null keeps its value); an unknown field (in `awake` and `shortcuts` too), a wrong type or a second value
+  is 400 `bad_settings` and changes nothing. A chord the app does not take is 400 `bad_shortcut`, one the OS
+  refuses 409 `shortcut_taken`; either is checked before any other field of the body, which then changes
+  nothing (Desktop global shortcuts). What Go alone decides (`closeHintShown`, `closeAvailable`,
+  `platform`, `awakeState`, `shortcutState`, `shortcutMode`) the page cannot write. Both answer the settings
+  in effect: the choice (on by default), whether the app can keep running with its window closed (macOS, or a
+  tray icon; Linux without a tray host quits whatever the setting says), the OS, the two awake choices (on
+  while agents work, off on battery, by default), `awakeState` (`supported`, `holding`, `working`,
+  `onBattery`, and `reason`, one of the fixed `holding`, `off`, `battery`, `noAgents`, `unreachable`,
+  `unsupported`, `failed`), the two chords (none by default), `shortcutState` (for each, one of the fixed
+  `none`, `active`, `taken`, `requested`, `refused`, `unsupported`) and `shortcutMode` (`direct`, `portal`,
+  `unsupported`). The Termote menu's two awake checkboxes write the same two choices through
+  `SettingsStore`. A field added later is added to this entry in the same change.
 - **Desktop keep awake** (`desktop/internal/core/awake*.go`, `desktop/internal/core/notify.go` `snapshot`,
   `desktop/internal/core/app_settings.go`, `desktop/awake.go`, `desktop/main.go`): Go reads only the current
   target's own `GET /api/mux/snapshot?peek=1` with the app's cookie (`readSnapshot` of the notifications,
@@ -730,6 +735,33 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   computer runs on battery without "also on battery", the snapshot cannot be read, the target changes, the
   server is unreachable, or the app quits (`quit` and Wails' `ShouldQuit` stop the watcher first). A hold
   that fails is logged once and shown as `failed`; nothing else is retried faster than the read.
+- **Desktop global shortcuts** (`desktop/internal/core/global_shortcuts.go`,
+  `desktop/internal/core/portal_shortcuts_linux.go`, `desktop/internal/core/app_settings.go`,
+  `desktop/shortcuts.go`, `desktop/windows.go` `toggleMain`, `pwa/src/hooks/use-desktop-next-waiting.ts`,
+  `pwa/src/utils/next-waiting.ts`): there are only two fixed actions, `toggle` and `nextWaiting`, and none has
+  a key until the user picks one: nothing is registered with the OS before that. The page only chooses the
+  key of an action (Desktop app settings); `AcceleratorFromChord` takes at most 64 bytes, modifiers from
+  `Mod`, `Ctrl`, `Alt`, `Shift`, `Meta` once each with at least one besides `Shift`, and a key from the
+  allowlist (A-Z, 0-9, F1-F24, Space, the arrows, `,` `.` `/` `;` `'` `[` `]` `\` `-` `=` `` ` ``), never the
+  app's own Reload or Quit key (`CmdOrCtrl+Shift+R`, `CmdOrCtrl+Shift+Q`), and never the other action's key:
+  no single key, no key without a modifier, no key of the app can be grabbed. A chord read back from
+  `settings.json` goes through the same check before it is registered. Keys are registered through Wails'
+  `GlobalShortcut` only after the app started, so the OS answers at once; a change registers the new key
+  first and lets the old one go only once it held and was kept (one the OS refuses leaves the old key
+  registered and kept). The app learns only presses of the exact combinations it registered (Windows
+  `RegisterHotKey`, macOS `RegisterEventHotKey`, which needs no Accessibility permission, X11 `XGrabKey`); it
+  watches no other key. Under Wayland it uses only the desktop portal `org.freedesktop.portal.GlobalShortcuts`,
+  whose version it reads first (`org.freedesktop.DBus.Properties.Get` on `org.freedesktop.portal.Desktop`,
+  5 s); without it nothing is registered and the state is `unsupported`. The portal decides the final key
+  (`requested`); its refusal reaches the app's error handler, recognised by Wails 3.1.0's `global shortcuts:`
+  prefix (a test keeps the text, the release guide asks to check it on an upgrade). A callback takes no data:
+  `toggle` only shows the main window or, when it is in front, hides it (macOS hides the app, Linux without
+  a tray host minimises it); `nextWaiting` only brings the main window forward and dispatches the fixed event
+  `termote-desktop-next-waiting`, with no detail, in a document whose scheme and host are the app's (as
+  `giveToken`). The page then reads its own snapshot again (at most 2 s) and opens the next pane whose agent
+  is `blocked` or `done`, among the panes it already shows, never one of a workspace hidden on this device
+  nor of a machine. A key kept that the OS refuses at start gets one native notice per run naming the key;
+  Wails unregisters every key when the app quits.
 - **Desktop installers** (`scripts/package-desktop-installer.sh`, `desktop/build/windows/installer.nsi`,
   `desktop/build/linux/nfpm.yaml`, `desktop/internal/core/uninstall_entry*.go`, `self_swap_darwin.go`,
   `self_swap_linux.go`): every installer is built from the release's own self-update package, checked

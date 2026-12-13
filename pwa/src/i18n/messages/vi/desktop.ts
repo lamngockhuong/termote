@@ -57,4 +57,5 @@ export default {
   'desktop.update.dismiss': 'Đóng',
   'desktop.update.progress': 'Cập nhật',
   'desktop.update.label': 'Cập nhật: {summary}',
+  'desktop.nextWaiting.none': 'Không có agent nào đang chờ',
 } satisfies Translation<typeof en>

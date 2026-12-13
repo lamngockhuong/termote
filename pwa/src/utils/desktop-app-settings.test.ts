@@ -3,6 +3,7 @@ import {
   APP_SETTINGS_PATH,
   changeDesktopAppSettings,
   fetchDesktopAppSettings,
+  setDesktopShortcut,
 } from './desktop-app-settings'
 
 const json = (body: unknown, status = 200) =>
@@ -18,6 +19,9 @@ const awakeDefaults = {
     onBattery: false,
     reason: 'unsupported',
   },
+  shortcuts: { toggle: '', nextWaiting: '' },
+  shortcutState: { toggle: 'unsupported', nextWaiting: 'unsupported' },
+  shortcutMode: 'unsupported',
 }
 
 beforeEach(() => {
@@ -76,7 +80,35 @@ describe('fetchDesktopAppSettings', () => {
       platform: 'darwin',
       awake: { whileWorking: false, onBattery: true },
       awakeState,
+      shortcuts: awakeDefaults.shortcuts,
+      shortcutState: awakeDefaults.shortcutState,
+      shortcutMode: 'unsupported',
     })
+  })
+
+  it('reads the global shortcuts', async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      json({
+        shortcuts: { toggle: 'Mod+Shift+Space' },
+        shortcutState: { toggle: 'active', nextWaiting: 'none' },
+        shortcutMode: 'portal',
+      }),
+    )
+    const s = await fetchDesktopAppSettings()
+    expect(s?.shortcuts).toEqual({ toggle: 'Mod+Shift+Space', nextWaiting: '' })
+    expect(s?.shortcutState).toEqual({ toggle: 'active', nextWaiting: 'none' })
+    expect(s?.shortcutMode).toBe('portal')
+    vi.mocked(fetch).mockResolvedValue(
+      json({
+        shortcuts: { toggle: 3, nextWaiting: 'Mod+Alt+N' },
+        shortcutState: { toggle: 'odd' },
+        shortcutMode: 'odd',
+      }),
+    )
+    const odd = await fetchDesktopAppSettings()
+    expect(odd?.shortcuts).toEqual({ toggle: '', nextWaiting: 'Mod+Alt+N' })
+    expect(odd?.shortcutState).toEqual(awakeDefaults.shortcutState)
+    expect(odd?.shortcutMode).toBe('unsupported')
   })
 
   it('reads odd awake values as the defaults', async () => {
@@ -173,5 +205,42 @@ describe('changeDesktopAppSettings', () => {
       await changeDesktopAppSettings({ closeToBackground: true }),
     ).toBeNull()
     expect(fetch).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('setDesktopShortcut', () => {
+  it('posts the chord of one action', async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      json({ shortcuts: { nextWaiting: 'Mod+Alt+N' } }),
+    )
+    const s = await setDesktopShortcut('nextWaiting', 'Mod+Alt+N')
+    expect(typeof s === 'string' ? s : s.shortcuts.nextWaiting).toBe(
+      'Mod+Alt+N',
+    )
+    expect(fetch).toHaveBeenCalledWith(APP_SETTINGS_PATH, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{"shortcuts":{"nextWaiting":"Mod+Alt+N"}}',
+    })
+  })
+
+  it('says why the app did not keep it', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(
+      json({ code: 'shortcut_taken' }, 409),
+    )
+    expect(await setDesktopShortcut('toggle', 'Mod+Shift+T')).toBe('taken')
+    vi.mocked(fetch).mockResolvedValueOnce(json({ code: 'bad_shortcut' }, 400))
+    expect(await setDesktopShortcut('toggle', 'Shift+T')).toBe('bad')
+    vi.mocked(fetch).mockResolvedValueOnce(json({ code: 'save_failed' }, 500))
+    expect(await setDesktopShortcut('toggle', 'Mod+T')).toBe('failed')
+    vi.mocked(fetch).mockResolvedValueOnce(
+      new Response('oops', { status: 502 }),
+    )
+    expect(await setDesktopShortcut('toggle', 'Mod+T')).toBe('failed')
+    vi.mocked(fetch).mockRejectedValueOnce(new Error('down'))
+    expect(await setDesktopShortcut('toggle', 'Mod+T')).toBe('failed')
+    vi.stubEnv('MODE', 'production')
+    expect(await setDesktopShortcut('toggle', 'Mod+T')).toBe('failed')
+    expect(fetch).toHaveBeenCalledTimes(5)
   })
 })

@@ -724,3 +724,69 @@ func (d *desktop) anyWindowInFront() bool {
 	})
 	return front
 }
+
+// toggleStep is what the toggle shortcut does to the main window.
+type toggleStep int
+
+const (
+	// stepShow: show it, out of the Dock or the taskbar, focused.
+	stepShow toggleStep = iota
+	// stepHide: hide it, the tray icon shows it again.
+	stepHide
+	// stepHideApp: hide the app (macOS), so focus goes back to the app
+	// before.
+	stepHideApp
+	// stepMinimise: Linux without a tray icon, where nothing would show a
+	// hidden window again.
+	stepMinimise
+)
+
+// toggleStepFor: a main window hidden, minimised or without focus is
+// shown; one in front goes away as the system allows.
+func toggleStepFor(visible, focused, minimised bool, goos string, tray bool) toggleStep {
+	switch {
+	case !visible || minimised || !focused:
+		return stepShow
+	case goos == "darwin":
+		return stepHideApp
+	case core.CloseAvailable(goos, tray):
+		return stepHide
+	}
+	return stepMinimise
+}
+
+// toggleMain shows the main window, or hides it when it is in front.
+func (d *desktop) toggleMain() {
+	w := d.wins.mainWindow()
+	if w == nil {
+		return
+	}
+	var step toggleStep
+	onMainThread(func() { step = toggleStepFor(w.IsVisible(), w.IsFocused(), w.IsMinimised(), currentOS, d.trayMode) })
+	if step == stepHide {
+		d.wins.hideMain()
+	}
+	mainStep(d, step)
+}
+
+// mainStep does step to the main window; a test replaces it.
+var mainStep = func(d *desktop, step toggleStep) {
+	w := d.mainWebview()
+	if w == nil {
+		return
+	}
+	switch step {
+	case stepShow:
+		if currentOS == "darwin" {
+			// Hidden with the app (stepHideApp): the app shows first.
+			application.InvokeAsync(d.app.Show)
+		}
+		d.showWindow()
+	case stepHide:
+		w.Hide()
+	case stepHideApp:
+		application.InvokeAsync(d.app.Hide)
+	case stepMinimise:
+		w.Minimise()
+	}
+}

@@ -1,6 +1,7 @@
 package core
 
 import (
+	"errors"
 	"net/http"
 	"runtime"
 )
@@ -27,6 +28,8 @@ type AppSettings struct {
 	CloseHintShown bool `json:"closeHintShown,omitempty"`
 	// Awake: keeping the computer awake while agents work (awake.go).
 	Awake AwakeSettings `json:"awake,omitzero"`
+	// Shortcuts: the keys of the global shortcuts (global_shortcuts.go).
+	Shortcuts ShortcutSettings `json:"shortcuts,omitzero"`
 }
 
 // KeepsRunning reports whether closing the main window hides it: the
@@ -84,6 +87,8 @@ type AppSettingsAPI struct {
 	// supported. OnAwake runs after its choices changed.
 	Awake   func() AwakeState
 	OnAwake func()
+	// Shortcuts registers the global shortcuts; nil: not supported.
+	Shortcuts *GlobalShortcuts
 	// goos is the OS the answer names; runtime.GOOS when "".
 	goos string
 }
@@ -97,6 +102,11 @@ type appSettingsView struct {
 	// Awake are the choices in effect, AwakeState what Go does now.
 	Awake      awakeView  `json:"awake"`
 	AwakeState AwakeState `json:"awakeState"`
+	// Shortcuts are the chords kept, ShortcutState what each does now and
+	// ShortcutMode how this session gives the app global shortcuts.
+	Shortcuts     ShortcutSettings `json:"shortcuts"`
+	ShortcutState ShortcutStates   `json:"shortcutState"`
+	ShortcutMode  ShortcutMode     `json:"shortcutMode"`
 }
 
 // awakeView is the choices of keeping the computer awake, with their
@@ -109,8 +119,16 @@ type awakeView struct {
 // appSettingsUpdate is a POST body: each field present replaces the
 // choice, a field left out keeps it. Nothing else is accepted.
 type appSettingsUpdate struct {
-	CloseToBackground *bool        `json:"closeToBackground"`
-	Awake             *awakeUpdate `json:"awake"`
+	CloseToBackground *bool            `json:"closeToBackground"`
+	Awake             *awakeUpdate     `json:"awake"`
+	Shortcuts         *shortcutsUpdate `json:"shortcuts"`
+}
+
+// shortcutsUpdate is the part of a POST that changes a global shortcut's
+// key: a chord, "" for none.
+type shortcutsUpdate struct {
+	Toggle      *string `json:"toggle"`
+	NextWaiting *string `json:"nextWaiting"`
 }
 
 // awakeUpdate is the part of a POST that changes keeping the computer
@@ -133,13 +151,51 @@ func (a *AppSettingsAPI) view() appSettingsView {
 	if a.Awake != nil {
 		awake = a.Awake()
 	}
+	shortcuts := ShortcutStates{Toggle: ShortcutUnsupported, NextWaiting: ShortcutUnsupported}
+	mode := ShortcutsUnsupported
+	if a.Shortcuts != nil {
+		shortcuts, mode = a.Shortcuts.State(), a.Shortcuts.Mode()
+	}
 	return appSettingsView{
 		CloseToBackground: st.KeepsRunning(),
 		CloseAvailable:    CloseAvailable(a.os(), a.Tray),
 		Platform:          a.os(),
 		Awake:             awakeView{WhileWorking: st.Awake.Enabled(), OnBattery: st.Awake.Battery()},
 		AwakeState:        awake,
+		Shortcuts:         st.Shortcuts,
+		ShortcutState:     shortcuts,
+		ShortcutMode:      mode,
 	}
+}
+
+// setShortcuts applies the keys of in, the first action's then the
+// other's, and answers an error itself: false then.
+func (a *AppSettingsAPI) setShortcuts(w http.ResponseWriter, in *shortcutsUpdate) bool {
+	for _, c := range []struct {
+		action ShortcutAction
+		chord  *string
+	}{{ShortcutToggle, in.Toggle}, {ShortcutNextWaiting, in.NextWaiting}} {
+		if c.chord == nil {
+			continue
+		}
+		if a.Shortcuts == nil {
+			writeJSONCode(w, http.StatusBadRequest, "bad_shortcut", "global shortcuts are not supported")
+			return false
+		}
+		switch err := a.Shortcuts.Set(c.action, *c.chord); {
+		case err == nil:
+		case errors.Is(err, ErrBadShortcut):
+			writeJSONCode(w, http.StatusBadRequest, "bad_shortcut", "this key cannot be a global shortcut")
+			return false
+		case errors.Is(err, ErrShortcutTaken):
+			writeJSONCode(w, http.StatusConflict, "shortcut_taken", "another app uses this key")
+			return false
+		default:
+			writeJSONCode(w, http.StatusInternalServerError, "save_failed", "the settings could not be saved")
+			return false
+		}
+	}
+	return true
 }
 
 func (a *AppSettingsAPI) serveHTTP(w http.ResponseWriter, r *http.Request) {
@@ -149,6 +205,10 @@ func (a *AppSettingsAPI) serveHTTP(w http.ResponseWriter, r *http.Request) {
 	case http.MethodPost:
 		var in appSettingsUpdate
 		if !readJSONBodyCode(w, r, maxAppSettingsBody, &in, "bad_settings") {
+			return
+		}
+		// First: a key refused changes nothing else.
+		if in.Shortcuts != nil && !a.setShortcuts(w, in.Shortcuts) {
 			return
 		}
 		if in.CloseToBackground != nil {

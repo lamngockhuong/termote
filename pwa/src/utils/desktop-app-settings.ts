@@ -5,16 +5,59 @@ import { isDesktop } from './desktop'
 // ones given. desktop-net.ts adds the app's token to both.
 export const APP_SETTINGS_PATH = '/desktop/app-settings'
 
-// The settings in effect. closeAvailable, platform and awakeState are the
-// app's to decide: closeAvailable is false on Linux without a tray icon,
-// where closing the window quits whatever the setting says
+// The settings in effect. closeAvailable, platform, awakeState,
+// shortcutState and shortcutMode are the app's to decide: closeAvailable is
+// false on Linux without a tray icon, where closing the window quits
+// whatever the setting says
 export interface DesktopAppSettings {
   closeToBackground: boolean
   closeAvailable: boolean
   platform: string
   awake: DesktopAwakeChoices
   awakeState: DesktopAwakeState
+  shortcuts: DesktopShortcuts
+  shortcutState: Record<DesktopShortcutAction, DesktopShortcutStatus>
+  shortcutMode: DesktopShortcutMode
 }
+
+// The global shortcuts (global_shortcuts.go): a chord per action as
+// utils/shortcuts.ts writes it, '' for none
+export type DesktopShortcutAction = 'toggle' | 'nextWaiting'
+
+export const DESKTOP_SHORTCUT_ACTIONS: readonly DesktopShortcutAction[] = [
+  'toggle',
+  'nextWaiting',
+]
+
+export type DesktopShortcuts = Record<DesktopShortcutAction, string>
+
+// What a shortcut does now
+export type DesktopShortcutStatus =
+  | 'none'
+  | 'active'
+  | 'taken'
+  | 'requested'
+  | 'refused'
+  | 'unsupported'
+
+const SHORTCUT_STATUSES: readonly DesktopShortcutStatus[] = [
+  'none',
+  'active',
+  'taken',
+  'requested',
+  'refused',
+  'unsupported',
+]
+
+// How the desktop gives the app global shortcuts: at once (Windows, macOS,
+// X11), through the desktop portal that decides the key (Wayland), or not
+export type DesktopShortcutMode = 'direct' | 'portal' | 'unsupported'
+
+const SHORTCUT_MODES: readonly DesktopShortcutMode[] = [
+  'direct',
+  'portal',
+  'unsupported',
+]
 
 // Keeping the computer awake while agents work (awake.go): the two choices
 export interface DesktopAwakeChoices {
@@ -55,6 +98,7 @@ export interface DesktopAwakeState {
 export interface DesktopAppSettingsChange {
   closeToBackground?: boolean
   awake?: Partial<DesktopAwakeChoices>
+  shortcuts?: Partial<DesktopShortcuts>
 }
 
 function obj(v: unknown): Record<string, unknown> {
@@ -76,6 +120,23 @@ function readAwakeState(v: unknown): DesktopAwakeState {
   }
 }
 
+function readShortcuts(v: unknown): DesktopShortcuts {
+  const d = obj(v)
+  return {
+    toggle: typeof d.toggle === 'string' ? d.toggle : '',
+    nextWaiting: typeof d.nextWaiting === 'string' ? d.nextWaiting : '',
+  }
+}
+
+function readShortcutState(
+  v: unknown,
+): Record<DesktopShortcutAction, DesktopShortcutStatus> {
+  const d = obj(v)
+  const of = (a: DesktopShortcutAction) =>
+    SHORTCUT_STATUSES.find((s) => s === d[a]) ?? 'unsupported'
+  return { toggle: of('toggle'), nextWaiting: of('nextWaiting') }
+}
+
 function read(d: Record<string, unknown>): DesktopAppSettings {
   const awake = obj(d.awake)
   return {
@@ -87,6 +148,10 @@ function read(d: Record<string, unknown>): DesktopAppSettings {
       onBattery: awake.onBattery === true,
     },
     awakeState: readAwakeState(d.awakeState),
+    shortcuts: readShortcuts(d.shortcuts),
+    shortcutState: readShortcutState(d.shortcutState),
+    shortcutMode:
+      SHORTCUT_MODES.find((m) => m === d.shortcutMode) ?? 'unsupported',
   }
 }
 
@@ -103,21 +168,48 @@ export async function fetchDesktopAppSettings(): Promise<DesktopAppSettings | nu
   }
 }
 
-// Changes the settings given; the settings in effect after, or null when the
-// app refused or could not keep them
-export async function changeDesktopAppSettings(
+// Why the app did not keep a change: taken (another app holds the key, the
+// old one stays), bad (not a key the app takes), or anything else
+export type DesktopAppSettingsError = 'taken' | 'bad' | 'failed'
+
+async function post(
   change: DesktopAppSettingsChange,
-): Promise<DesktopAppSettings | null> {
-  if (!isDesktop()) return null
+): Promise<DesktopAppSettings | DesktopAppSettingsError> {
+  if (!isDesktop()) return 'failed'
   try {
     const res = await fetch(APP_SETTINGS_PATH, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(change),
     })
-    if (!res.ok) return null
+    if (!res.ok) {
+      const code = obj(await res.json().catch(() => null)).code
+      return code === 'shortcut_taken'
+        ? 'taken'
+        : code === 'bad_shortcut'
+          ? 'bad'
+          : 'failed'
+    }
     return read((await res.json()) as Record<string, unknown>)
   } catch {
-    return null
+    return 'failed'
   }
+}
+
+// Changes the settings given; the settings in effect after, or null when the
+// app refused or could not keep them
+export async function changeDesktopAppSettings(
+  change: DesktopAppSettingsChange,
+): Promise<DesktopAppSettings | null> {
+  const r = await post(change)
+  return typeof r === 'string' ? null : r
+}
+
+// Gives a global shortcut its chord ('' removes its key): the settings in
+// effect after, or why the app did not keep it
+export function setDesktopShortcut(
+  action: DesktopShortcutAction,
+  chord: string,
+): Promise<DesktopAppSettings | DesktopAppSettingsError> {
+  return post({ shortcuts: { [action]: chord } })
 }

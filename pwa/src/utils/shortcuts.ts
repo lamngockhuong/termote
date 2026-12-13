@@ -115,6 +115,9 @@ function isKey(key: string): boolean {
   )
 }
 
+// A modifier key alone: a recorder waits for the key pressed with it
+export const MODIFIER_CODE = /^(Shift|Control|Alt|Meta|OS)(Left|Right)?$/
+
 // The key of a KeyboardEvent.code ("KeyP" → "P", "Digit1" → "1"), or
 // undefined for a modifier or a key a chord cannot use
 export function keyFromCode(code: string): string | undefined {

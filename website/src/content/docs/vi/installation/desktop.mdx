@@ -353,6 +353,25 @@ Muốn kiểm bằng công cụ của hệ thống: `pmset -g assertions` trên 
 quản trị trên Windows, `systemd-inhibit --list` trên Linux. Mỗi lệnh đều hiện `Termote: coding agents are working`.
 Trên Linux cần `xdg-desktop-portal` (GNOME, KDE) hoặc `systemd-logind`; WSLg không có cả hai.
 
+## Phím tắt toàn cục
+
+Hai phím tắt dùng được cả khi ứng dụng khác đang ở phía trước hoặc cửa sổ Termote đang ẩn:
+
+- **Hiện hoặc ẩn Termote**: đưa cửa sổ lên, hoặc cất đi nếu nó đang ở phía trước (trên macOS cả ứng dụng ẩn đi và
+  ứng dụng bạn dùng trước đó trở lại; trên Linux không có biểu tượng khay thì cửa sổ được thu nhỏ).
+- **Agent đang chờ tiếp theo**: đưa cửa sổ lên rồi mở pane kế tiếp có agent đang chờ bạn (bị chặn, hoặc đã xong
+  lượt), tính từ pane đang mở theo thứ tự của thanh bên, hết thì quay lại pane đầu. Không bao giờ mở workspace đã ẩn
+  trên thiết bị này hay pane của một máy. Không có agent nào chờ thì một thông báo nói vậy.
+
+Chưa phím nào có tổ hợp cho tới khi bạn chọn trong **Cài đặt > Ứng dụng desktop**: bấm **Đổi**, rồi bấm tổ hợp phím.
+Tổ hợp phải có Ctrl hoặc phím Windows (Cmd hoặc Control trên macOS), có thể thêm Alt hay Shift, và không được trùng
+phím Tải lại hay Thoát của ứng dụng. Nếu ứng dụng khác hoặc hệ thống đã dùng tổ hợp đó, phím cũ vẫn giữ nguyên và Cài đặt
+cho biết lý do; phím đã lưu mà lúc mở ứng dụng bị ứng dụng khác chiếm thì có thông báo.
+
+Trên Linux dùng Wayland, desktop quyết định phím cuối cùng: lần đầu có thể hỏi bạn, và bạn xác nhận hoặc đổi trong
+cài đặt bàn phím của hệ thống. Desktop không có portal GlobalShortcuts (GNOME trước bản 48, WSLg) thì không cho ứng
+dụng dùng phím tắt toàn cục, và Cài đặt nói rõ điều đó. Với X11, phím hoạt động như trên Windows và macOS.
+
 ## Nhiều cửa sổ
 
 **Mở trong cửa sổ mới** (Shift+Click cho cửa sổ nhỏ hơn) mở một phiên, trang tổng quan hoặc máy khác trong một cửa

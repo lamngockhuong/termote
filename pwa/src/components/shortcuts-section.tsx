@@ -16,12 +16,11 @@ import {
   formatChord,
   isRefusedChord,
   keyFromCode,
+  MODIFIER_CODE,
 } from '../utils/shortcuts'
 import { Button } from './ui/button'
 import { ConfirmDialog } from './ui/confirm-dialog'
 import { Switch } from './ui/switch'
-
-const MODIFIER_CODE = /^(Shift|Control|Alt|Meta|OS)(Left|Right)?$/
 
 const en = tFor('en')
 

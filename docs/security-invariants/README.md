@@ -175,6 +175,7 @@ Covers the desktop app and its proxy between the webview and the desktop socket.
 - Desktop self-update
 - Desktop app settings
 - Desktop keep awake
+- Desktop global shortcuts
 - Desktop installers
 - Desktop release build
 - Desktop Microsoft Store channel
