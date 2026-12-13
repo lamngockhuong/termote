@@ -61,6 +61,7 @@ describe('job requests', () => {
       jobFields: ['priority', 'after', 'workspace'],
       finishedKeepSeconds: 2592000,
       jobsMax: 200,
+      keptThrough: '2026-12-13T00:00:00.000000001Z',
     })
     expect(await fetchJobs()).toEqual({
       jobs: [JOB],
@@ -72,8 +73,18 @@ describe('job requests', () => {
       finishedKeepMs: 2592000000,
       jobsMax: 200,
       remoteOwned: [],
+      keptThrough: '2026-12-13T00:00:00.000000001Z',
     })
     expect(sent[0]).toEqual({ url: '/api/mux/jobs?all=1', method: 'GET' })
+  })
+
+  it('sends back the mark of the last list', async () => {
+    const sent = mockFetch({ jobs: [] })
+    await fetchJobs('2026-12-13T00:00:00.000000001+07:00')
+    expect(sent[0]).toEqual({
+      url: '/api/mux/jobs?all=1&keptThrough=2026-12-13T00%3A00%3A00.000000001%2B07%3A00',
+      method: 'GET',
+    })
   })
 
   it('reads a list with missing fields as empty', async () => {
@@ -88,6 +99,7 @@ describe('job requests', () => {
       jobsMax: null,
       jobFields: [],
       remoteOwned: [],
+      keptThrough: '',
     })
   })
 

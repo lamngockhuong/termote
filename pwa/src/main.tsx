@@ -11,6 +11,7 @@ import { markStale, onChunkLoadError } from './utils/app-update'
 import { markClassicScrollbars } from './utils/classic-scrollbars'
 import { guardContextMenu } from './utils/context-menu-guard'
 import { isSignInPage } from './utils/desktop-signin'
+import { markHiddenPage } from './utils/hidden-page'
 import { registerInstallPrompt } from './utils/install-prompt'
 import './index.css'
 import { watchIPadWindow } from './utils/ipad-window'
@@ -25,6 +26,7 @@ if (import.meta.env.MODE !== 'desktop') {
   registerInstallPrompt()
 }
 markClassicScrollbars()
+markHiddenPage()
 guardContextMenu()
 // Before the first render, so Settings knows the page was just updated
 recordVersion(APP_INFO.version)

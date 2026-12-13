@@ -562,6 +562,15 @@ body {
    pointer is over the area or keyboard focus (:focus-visible) is in it: a
    clicked button keeps its focus, and the thumb would stay after the pointer
    left. The width never changes, so the content does not shift. */
+/* No transitions in a hidden page (utils/hidden-page.ts): Chromium keeps
+   their events, and the elements they name, until the next frame, which a
+   hidden page never draws */
+[data-page-hidden] *,
+[data-page-hidden] *::before,
+[data-page-hidden] *::after {
+  transition: none !important;
+}
+
 [data-classic-scrollbars] ::-webkit-scrollbar {
   width: 8px;
   height: 8px;

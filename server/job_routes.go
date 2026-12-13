@@ -87,6 +87,9 @@ type jobView struct {
 	// Owners: the panes here that started and made the job (job_owner.go),
 	// resolved from the snapshot; a view-only client never reads them.
 	Owners []jobOwner `json:"owners,omitempty"`
+	// Kept: the list left out the job's prompt and note, which the client
+	// read before at this updated (keptThrough, listJobs).
+	Kept bool `json:"kept,omitempty"`
 }
 
 // jobBrief is a job as a view-only client sees it: never the prompt, the
@@ -985,6 +988,22 @@ func (a *agentAPI) listJobs(w http.ResponseWriter, r *http.Request) {
 	// A server that does not follow pull requests (a container) shows none
 	// it read before.
 	ciOn := a.ci.available()
+	// A client that read the full list before sends back its keptThrough:
+	// the jobs not changed since come without their prompt and note, the
+	// longest fields (the PWA polls the whole ledger every few seconds).
+	// Both change only through updateWith, which moves updated
+	// (jobStore.stamp), so a job at or before the mark holds the ones the
+	// client read; the client still checks updated. Events stay: the
+	// pull request poller adds them without moving updated (setJobCI). A
+	// ledger a newer Termote wrote may keep its own rules: sent whole.
+	keptThrough, keptErr := time.Parse(time.RFC3339Nano, q.Get("keptThrough"))
+	keep := keptErr == nil && !readOnly
+	var newest time.Time
+	for _, j := range list {
+		if j.Updated.After(newest) {
+			newest = j.Updated
+		}
+	}
 	var shown []job
 	for _, j := range list {
 		if (!all && jobFinished(j.State)) || (ws != "" && j.Workspace != ws && now[j.ID] != ws) || (ready && !jobReady(list, j)) {
@@ -1022,6 +1041,9 @@ func (a *agentAPI) listJobs(w http.ResponseWriter, r *http.Request) {
 		v := a.jobViewOf(list, j, live)
 		v.WorkspaceNow = now[j.ID]
 		v.Owners = ownersIn(snap, j)
+		if keep && !j.Updated.After(keptThrough) {
+			v.Prompt, v.Note, v.Kept = "", "", true
+		}
 		full = append(full, v)
 	}
 	serverNow := time.Now().UTC().Format(activityTimeFormat)
@@ -1037,6 +1059,9 @@ func (a *agentAPI) listJobs(w http.ResponseWriter, r *http.Request) {
 		}
 		out = map[string]any{"jobs": full, "readOnly": readOnly, "serverNow": serverNow, "canGrant": canGrant(r),
 			"ciAvailable": ciOn, "jobFields": jobFields, "remoteOwned": a.remoteOwnedIn(snap, a.jobs.remoteJobs())}
+		if !readOnly && !newest.IsZero() {
+			out["keptThrough"] = newest.UTC().Format(time.RFC3339Nano)
+		}
 	}
 	// How long a finished job is kept and how many jobs fit: server
 	// constants, no job's data, so a view-only client gets them too. A ledger

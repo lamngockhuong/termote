@@ -105,6 +105,13 @@ in every window of a build without that tag, whatever the window's options say, 
 inspected while `make build-desktop` and `go test` keep DevTools for development. The tag also makes Wails
 discard its own log; the app writes Wails errors to its own log instead.
 
+To measure or debug a running window from outside on Windows (memory, a heap snapshot, Playwright's
+`connectOverCDP`), start a development build with `TERMOTE_DESKTOP_DEVTOOLS_PORT=<port>` (1024 to 65535): its
+WebView2 then serves Chromium's remote debugging on `127.0.0.1:<port>`. Wails' WebView2 loader never reads
+`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS`, so that variable does nothing here. A second copy of the app shares the
+first one's browser process and its arguments, so run it under another file name (its own data folder) when the
+first is open. A release build ignores the variable.
+
 The AppImage holds the binary, its `.desktop` entry and icon; GTK 4 and WebKitGTK 6.0 come from the
 system. appimagetool and its runtime are downloaded at a pinned version and sha256. CI builds every
 package on a pull request that touches `desktop/` (`.github/workflows/desktop.yml`); the release signs

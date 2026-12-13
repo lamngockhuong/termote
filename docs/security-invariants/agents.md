@@ -1025,6 +1025,11 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   (`crossSiteRejection`) for every role; a view-only client gets `id, title, state, branch, live,
   updated, priority, after, waitsOn, waitsOnFailed, workspace, setup, teardown` only, ids and enums
   (never the prompt, note, directory, agent record, grants or history; `TestJobLedgerOverBridge`);
+  a full client that sends back the last list's `keptThrough` gets each job not changed since without its
+  prompt and note, marked `kept` (its history stays: the pull request poller adds to it without moving
+  `updated`), and fills them in from its own last read only when `updated`
+  matches, else it reads the whole list again (`fillKept`); the mark only ever takes fields away, it is
+  ignored over a newer Termote's ledger and never given to a view-only client (`TestJobListLeavesOutKeptFields`);
   `worktree.setup` and `teardown` (`setupRunRef`: run id, state, exit code, warnings, times) are
   written by the server only, from the worktree setup's runs (`setupRunChanged`, matched by the
   worktree's folder), never output (Worktree setup in mux.md); a finish ignores `worktree.setup`

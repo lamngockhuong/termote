@@ -1,4 +1,5 @@
 import type { Terminal } from '@xterm/xterm'
+import { skipAtlasWarmUp } from './xterm-pending-work'
 
 // The terminal drawn by WebGL2 (@xterm/addon-webgl), else by xterm.js's own
 // DOM renderer. The addon is its own chunk, fetched only when a terminal
@@ -155,6 +156,9 @@ export function loadWebgl(
         unload()
       })
       term.loadAddon(made)
+      // An atlas warming up in idle time would be kept past its disposal
+      // while the page is hidden
+      skipAtlasWarmUp(made)
       addon = made
     } catch {
       // No WebGL2 here, or the terminal is gone: an addon half started may
