@@ -675,6 +675,44 @@ describe('ChatView', () => {
     expect(screen.queryByRole('button', { name: 'New messages' })).toBeNull()
   })
 
+  it('scrolls a hidden page only once it is shown', () => {
+    const visibility = vi.spyOn(document, 'visibilityState', 'get')
+    const showPage = (state: DocumentVisibilityState) => {
+      visibility.mockReturnValue(state)
+      act(() => {
+        document.dispatchEvent(new Event('visibilitychange'))
+      })
+    }
+    try {
+      const tab2 = { ...props, session: { ...props.session, paneId: '1' } }
+      set({ entries: entries(RENDER_WINDOW + 5), sessionId: 's1' })
+      const { rerender } = render(<ChatView {...props} />)
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Show earlier messages' }),
+      )
+      const list = screen.getByRole('region', { name: 'Conversation' })
+      layout(list, { scrollTop: 300 })
+      fireEvent.scroll(list)
+      // Hidden: the other tab's end waits for the page to show
+      visibility.mockReturnValue('hidden')
+      set({ entries: entries(3), sessionId: 's2' })
+      rerender(<ChatView {...tab2} />)
+      expect(list.scrollTop).toBe(300)
+      showPage('visible')
+      expect(list.scrollTop).toBe(1000)
+      // And the place read at, back while hidden
+      visibility.mockReturnValue('hidden')
+      set({ entries: entries(RENDER_WINDOW + 5), sessionId: 's1' })
+      rerender(<ChatView {...props} />)
+      expect(list.scrollTop).toBe(1000)
+      showPage('visible')
+      expect(list.scrollTop).toBe(300)
+      expect(screen.queryByRole('button', { name: 'New messages' })).toBeNull()
+    } finally {
+      visibility.mockRestore()
+    }
+  })
+
   it('another view and back finds the place, with a jump to what came in meanwhile', () => {
     set({ entries: entries(5), sessionId: 's1' })
     const first = render(<ChatView {...props} />)
