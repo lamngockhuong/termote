@@ -203,7 +203,11 @@ There is no bottom navigation: the terminal takes that height.
 - An open menu sits in the top layer (Popover API), so a scrolling list such as the sidebar never
   cuts it; near the bottom of the screen it opens upward, and scrolling the list under it closes it.
 - A tab is a `role="tab"` button with a sibling close button; Delete closes the focused tab.
-- Settings uses a two-column dialog with a group rail; on a phone it is a full-screen sheet.
+- Settings uses a two-column dialog with a group rail; on a phone it is a full-screen sheet. Its pages
+  come in four runs (`cluster` in `settings-modal.tsx`): the first and the last have no heading,
+  Agents and Connections have a small uppercase one (`aria-hidden`, never focused). On a phone each
+  run is a card of its own under its heading; a run with no page left shows no heading, and a
+  search hides the headings, since its results name their pages.
 
 ### Views
 
