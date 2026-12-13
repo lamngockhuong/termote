@@ -845,7 +845,17 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   nothing, and `TestReleaseBuildIgnoresDevtoolsPort` checks it with the variable set. Chromium listens on
   `127.0.0.1` only, and no `--remote-allow-origins` is passed, so a WebSocket a web page opens (it sends an
   Origin) is refused with 403; any local program of any user can still drive the window, its token and session
-  included, which is why only a development build, and only on request, opens it
+  included, which is why only a development build, and only on request, opens it. Apart from that port, every
+  build on Windows, a release one too, keeps Wails' own in-process DevTools protocol session on each window
+  (`CallDevToolsProtocolMethod`, no port), which cancels a request the page aborts: it enables the Network,
+  Fetch, Runtime, Page and Target domains on the page and on each worker it attaches to. With the Network
+  domain's default buffers the renderer keeps a copy of every response body, the token-bearing API answers
+  included, up to about 200 MB a page, that nothing releases (wailsapp/wails#6688). Until a Wails release
+  fixes it, `desktop/go.mod` replaces Wails v3.1.0 with a fork's commit (its module sum in `go.sum`) that only
+  passes `maxTotalBufferSize` and `maxResourceBufferSize` of 0 to every `Network.enable`;
+  `TestWailsKeepsNoResponseBodies` reads the Wails source the build links and fails when a call keeps the
+  defaults, or when the require moves off v3.1.0 while that replace stays. Remove the replace with the Wails
+  version that has the fix
 - **Desktop Microsoft Store channel** (`scripts/package-desktop-msix.ps1`, `desktop/build/windows/msix/`,
   `.github/workflows/desktop-msix.yml`, the `desktop-msix` jobs of `release.yml` and `ci.yml`): the Store's
   bundle holds the published release's own exes and nothing built for it. `desktop-msix.yml` takes only a
