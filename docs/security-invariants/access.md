@@ -363,6 +363,21 @@ Part of the [security invariants](README.md): who gets in and as what: config, s
   deadline (a reader that stopped reading is dropped rather than holding the handler in a write) and
   ends when shutdown starts (`RegisterOnShutdown`), so it never holds `srv.Shutdown`. A connected reader makes the push watcher
   read the panes as a Web Push subscription does; it starts with a feed and no push store
+- **Server profiles** (`GET /api/mux/debug/profile`, `server/debug_profile.go`, `termote debug profile`,
+  `server/cli_debug.go`): the server's Go profiles (cpu, heap, goroutine, allocs), for measuring what it spends
+  CPU and memory on. Only a request that arrived on the CLI local socket gets one: over TCP, the desktop socket
+  or the machine bridge the route answers 404, whatever the sign-in, so no browser, paired device or other
+  Termote reaches it. Nothing runs until the command asks; a CPU profile lasts at most 300 s and stops when the
+  client goes away, and only one runs at a time (409 while another does). Its request, a GET already read, gets
+  a read deadline of the seconds asked for plus `requestReadTimeout` instead of the usual 60 s. The profile is taken into
+  memory and sent only once it has stopped, within 30 s, so a client that stops reading cannot keep the profile
+  (and its lock) running. A profile holds function names, call
+  stacks and allocation sizes, never memory contents: the goroutine profile is the aggregated one (debug=0, no
+  arguments), and net/http/pprof's `trace` and `cmdline` are not offered. Each request writes an
+  `audit: debug_profile` line with the kind and the peer pid. The CLI writes the file with `O_EXCL` and mode
+  0600 (on Windows an owner-only ACL, `restrictToOwner`, before any byte), never through a file or link already
+  there; it makes the file before asking, and on a failure removes it only while the name is still that file
+  (`os.SameFile`). The container has no local socket, so no profile.
 - **Web off** (`termote start --web=false`, `server/cli_web.go`, `serveSockets` in `server/serve.go`;
   native only, `container up` refuses `--web`): saved as the negative `NoWeb` (`TERMOTE_NO_WEB`,
   Windows `NoWeb`, written only when true), so a config without it keeps the port on. The server then

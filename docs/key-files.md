@@ -557,6 +557,8 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/cli_agents_ask.go`                        | `agents ask add/list/close`: the questions for the user             |
 | `server/cli_agents_finish.go`                     | `agents job finish`: checks it can make, the one request            |
 | `server/cli_skills.go`                            | `skills install/uninstall/status`: the embedded skill               |
+| `server/cli_debug.go`                             | `debug profile`: the server's Go profile over the local socket      |
+| `server/debug_profile.go`                         | `/api/mux/debug/profile`: pprof, local socket only                  |
 | `server/skills/orchestrator/SKILL.md`             | Orchestrator skill, copied to the termote-plugins marketplace       |
 | `scripts/termote-plugins.sh`                      | Writes the termote-plugins marketplace at each stable release       |
 | `server/settings_proposal_routes.go`              | `/api/mux/settings/proposal`: CLI posts, every device reads         |

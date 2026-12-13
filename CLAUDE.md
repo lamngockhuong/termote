@@ -220,6 +220,8 @@ agents <cmd>         The agents in the panes, for an orchestrator agent (native 
                      (server/cli_agents_machine.go; its jobs' owners here: server/remote_jobs.go)
 skills <cmd>         The embedded orchestrator skill for Claude Code and Codex: install, uninstall [--agent], status [--json]
                      (the same skill ships as the termote-plugins marketplace, scripts/termote-plugins.sh)
+debug profile <kind> The running server's Go profile (cpu, heap, goroutine, allocs) into a 0600 file for go tool pprof
+                     (native only, local socket; --seconds <n> for cpu, default 30, at most 300; --out <file>; server/cli_debug.go)
 pair [options]       Make a one-time code (5 min) that signs a new device in; --role <view|full> (default view), --name <name>, --expires <12h|7d|2w|never> (default 30d),
                      --json (one JSON object, what the desktop app runs to pair itself; never by hand)
 devices              List the paired devices; `devices revoke <id>` signs one out with every device it paired
