@@ -34,9 +34,10 @@ export default {
   'settings.keywords.notify': 'alerts, push notifications',
   'settings.keywords.poll': 'refresh, interval, sync',
   'settings.keywords.excluded': 'ignore, node_modules',
-  'settings.keywords.data': 'export, import, backup, command history, clear',
+  'settings.keywords.data':
+    'Export & import, export, import, backup, command history, clear',
   'settings.keywords.about':
-    'updates, version, upgrade, release, welcome, tour',
+    'Data & help, help, updates, version, upgrade, release, welcome, tour',
   'settings.keywords.layout': 'sessions, sidebar, tab groups, header',
   'settings.keywords.notifications': 'alerts, badge, push, stuck',
   'settings.keywords.usage': 'plan limits, cost, tokens, context',
@@ -138,7 +139,7 @@ export default {
     'Termote runs with the new options, but this app could not pair itself again ({code}): pair it from the sign-in screen.',
   'settings.options.old':
     'This Termote is too old to change its options from the app. Update it first.',
-  'settings.options.openUpdates': 'Open Updates',
+  'settings.options.openUpdates': 'Open About',
   // Settings > Devices & sign-in > Pair a device in the desktop app
   // (components/phone-section.tsx)
   'settings.phone.intro':
@@ -557,9 +558,9 @@ export default {
   'settings.signins.signedOutOthers_other': 'Signed out {count} other browsers',
   'settings.signins.signedOut': 'Signed out {name}',
   'settings.signins.keptOthers':
-    'Signed out the other browsers, but the devices paired from them could not be revoked. Revoke them in Devices',
+    'Signed out the other browsers, but the devices paired from them could not be revoked. Revoke them under Paired devices',
   'settings.signins.keptOne':
-    'Signed out {name}, but the devices paired from it could not be revoked. Revoke them in Devices',
+    'Signed out {name}, but the devices paired from it could not be revoked. Revoke them under Paired devices',
   'settings.signins.failedOthers':
     'Could not sign the other browsers out. Try again',
   'settings.signins.failedOne': 'Could not sign {name} out. Try again',

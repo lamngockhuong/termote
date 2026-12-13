@@ -90,6 +90,16 @@ beforeEach(() => {
 })
 
 describe('DevicesSection', () => {
+  it('reads the list again when told it may be stale, not on first render', () => {
+    const state = setState()
+    const { rerender } = render(<DevicesSection reload={0} />)
+    expect(state.refresh).not.toHaveBeenCalled()
+    rerender(<DevicesSection reload={1} />)
+    expect(state.refresh).toHaveBeenCalledTimes(1)
+    rerender(<DevicesSection reload={1} />)
+    expect(state.refresh).toHaveBeenCalledTimes(1)
+  })
+
   it('says no device is paired yet when the list is empty', () => {
     setState({ devices: [] })
     render(<DevicesSection />)

@@ -1163,6 +1163,8 @@ export function SettingsModal({
   const [activeGroup, setActiveGroup] = useState<SettingsGroupId>('appearance')
   // A phone shows the list of groups, or one group with a way back to it
   const [phoneList, setPhoneList] = useState(true)
+  // Bumped when a browser is signed out, whose paired devices go with it
+  const [devicesReload, setDevicesReload] = useState(0)
   const navId = useId()
   const contentRef = useRef<HTMLDivElement>(null)
   const groupsRef = useRef<HTMLDivElement>(null)
@@ -2287,12 +2289,16 @@ export function SettingsModal({
                   onOpenOptions={
                     isDesktop() ? () => openGroup('server') : undefined
                   }
+                  reload={devicesReload}
                 />
               </SettingsCard>
             )}
             {signins && (
               <SettingsCard title={t('settings.signins.title')}>
-                <SigninsSection logOut={onLogout} />
+                <SigninsSection
+                  logOut={onLogout}
+                  onRevoked={() => setDevicesReload((n) => n + 1)}
+                />
               </SettingsCard>
             )}
             {signOut && (

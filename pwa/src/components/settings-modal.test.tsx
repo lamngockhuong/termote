@@ -35,7 +35,7 @@ vi.mock('./start-options-section', () => ({
     <div data-testid="start-options-section">
       {p.onOpenUpdates && (
         <button type="button" onClick={p.onOpenUpdates}>
-          Go to Updates
+          Go to About
         </button>
       )}
     </div>
@@ -60,8 +60,8 @@ vi.mock('./updates-section', () => ({
 
 // The Devices group's own behaviour is tested in devices-section.test.tsx.
 vi.mock('./devices-section', () => ({
-  DevicesSection: (p: { onOpenOptions?: () => void }) => (
-    <div data-testid="devices-section">
+  DevicesSection: (p: { onOpenOptions?: () => void; reload?: number }) => (
+    <div data-testid="devices-section" data-reload={p.reload ?? 0}>
       {p.onOpenOptions && (
         <button type="button" onClick={p.onOpenOptions}>
           Go to the options
@@ -95,10 +95,21 @@ vi.mock('./user-tasks-section', () => ({
 }))
 // And the Signed-in browsers group's in signins-section.test.tsx.
 vi.mock('./signins-section', () => ({
-  SigninsSection: ({ logOut }: { logOut?: () => void }) => (
-    <button type="button" data-testid="signins-section" onClick={logOut}>
-      SignOutThisBrowser
-    </button>
+  SigninsSection: ({
+    logOut,
+    onRevoked,
+  }: {
+    logOut?: () => void
+    onRevoked?: () => void
+  }) => (
+    <>
+      <button type="button" data-testid="signins-section" onClick={logOut}>
+        SignOutThisBrowser
+      </button>
+      <button type="button" onClick={onRevoked}>
+        SignOutAnotherBrowser
+      </button>
+    </>
   ),
 }))
 
@@ -1342,7 +1353,7 @@ describe('SettingsModal', () => {
       renderModal({ initialGroup: 'server' })
       expect(screen.getByTestId('start-options-section')).toBeInTheDocument()
       expect(
-        screen.queryByRole('button', { name: 'Go to Updates' }),
+        screen.queryByRole('button', { name: 'Go to About' }),
       ).not.toBeInTheDocument()
       cleanup()
       renderModal({
@@ -1354,7 +1365,7 @@ describe('SettingsModal', () => {
           onReload: vi.fn(),
         },
       })
-      fireEvent.click(screen.getByRole('button', { name: 'Go to Updates' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Go to About' }))
       expect(screen.getByTestId('updates-section')).toBeInTheDocument()
     } finally {
       desktop.isDesktop.mockReturnValue(false)
@@ -1701,7 +1712,15 @@ describe('SettingsModal', () => {
           devices: true,
           onLogout: vi.fn(),
           onLogoutClear: vi.fn(),
+          onShowWelcome: vi.fn(),
         })
+        // The old groups' own names
+        type('Export & import')
+        expect(section('data')).toHaveAttribute('data-found')
+        type('Data & help')
+        expect(section('about')).toHaveAttribute('data-found')
+        type('help')
+        expect(section('about')).toHaveAttribute('data-found')
         type('sign out')
         expect(section('devices')).toHaveAttribute('data-found')
         type('logs')
@@ -2220,6 +2239,17 @@ describe('SettingsModal for a view-only device or with devices', () => {
     expect(
       screen.queryByRole('button', { name: 'Go to the options' }),
     ).toBeNull()
+  })
+
+  it('reads the paired devices again once a browser beside them is signed out', () => {
+    renderWith({ devices: true, signins: true })
+    fireEvent.click(screen.getByRole('button', { name: 'Devices & sign-in' }))
+    const list = screen.getByTestId('devices-section')
+    expect(list).toHaveAttribute('data-reload', '0')
+    fireEvent.click(
+      screen.getByRole('button', { name: 'SignOutAnotherBrowser' }),
+    )
+    expect(list).toHaveAttribute('data-reload', '1')
   })
 
   it('in the desktop app, pairing points to Termote on this computer', () => {

@@ -269,7 +269,8 @@ reaches the distro: set `networkingMode=mirrored` under `[wsl2]` in `%USERPROFIL
 
 ## Machines, logs and skills
 
-Three more groups of **Settings** exist only in the app, each run with the target's own CLI.
+Three more parts of **Settings** exist only in the app, each run with the target's own CLI: the **Machines** and
+**Skills** groups, and the **Logs** card of **Termote on this computer**.
 
 **Machines** lists the [machines](/usage/machines/) this Termote reaches and their status, and adds or removes
 one. **Add a machine** takes a `Host` of your `~/.ssh/config` or a host name, then goes step by step, each step
@@ -296,7 +297,7 @@ for an administrator). Log in there with the password as usual, add it, then pre
 **Remove** asks whether Termote's key leaves the machine too (`termote machine remove --yes`) or stays there
 (`--keep-remote-key`). The sidebar shows the change at once.
 
-**Logs** shows the end of the server log (or all logs), 200 to 2000 lines, at most 256 KB of each file. **Follow**
+**Settings → Termote on this computer → Logs** shows the end of the server log (or all logs), 200 to 2000 lines, at most 256 KB of each file. **Follow**
 reads them again every 3 seconds while the window shows, and less often (up to 15 seconds) while nothing changes.
 **Save as a file** uses the save dialog; **Empty the logs** asks first, then empties them (`termote logs clean`),
 while the server keeps writing to them. The logs stay in the app unless you save them.

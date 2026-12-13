@@ -454,14 +454,14 @@ describe('StartOptionsSection', () => {
     mock.read.mockResolvedValue({ kind: 'old' })
     const onOpen = vi.fn()
     const { unmount } = render(<StartOptionsSection onOpenUpdates={onOpen} />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Open Updates' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Open About' }))
     expect(onOpen).toHaveBeenCalled()
     unmount()
     render(<StartOptionsSection />)
     await screen.findByText(
       'This Termote is too old to change its options from the app. Update it first.',
     )
-    expect(screen.queryByRole('button', { name: 'Open Updates' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Open About' })).toBeNull()
   })
 
   it('says why it cannot read the options', async () => {

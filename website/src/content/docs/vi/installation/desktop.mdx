@@ -275,7 +275,8 @@ thoại phải ở cùng mạng, và tường lửa của máy tính có thể h
 
 ## Máy, log và skill
 
-**Cài đặt** còn ba nhóm chỉ có trong ứng dụng, nhóm nào cũng chạy bằng chính CLI của đích.
+**Cài đặt** còn ba phần chỉ có trong ứng dụng, phần nào cũng chạy bằng chính CLI của đích: hai nhóm **Máy** và
+**Skill**, cùng thẻ **Log** trong **Termote trên máy này**.
 
 **Máy** liệt kê các [máy](/vi/usage/machines/) mà Termote này kết nối tới cùng trạng thái của chúng, và cho
 thêm hoặc gỡ máy. **Thêm máy** nhận một `Host` trong `~/.ssh/config` hoặc tên máy, rồi đi từng bước; bước
@@ -302,7 +303,7 @@ hộp thoại: khóa này không có cụm mật khẩu bảo vệ, nên muốn 
 **Xóa** hỏi có gỡ luôn khóa của Termote trên máy đó không (`termote machine remove --yes`) hay để nguyên
 (`--keep-remote-key`). Sidebar cập nhật ngay.
 
-**Log** hiện phần cuối log của server (hoặc mọi log), từ 200 tới 2000 dòng, mỗi file tối đa 256 KB. **Theo dõi**
+**Cài đặt → Termote trên máy này → Log** hiện phần cuối log của server (hoặc mọi log), từ 200 tới 2000 dòng, mỗi file tối đa 256 KB. **Theo dõi**
 đọc lại mỗi 3 giây khi cửa sổ đang hiện, và thưa dần (tới 15 giây) khi không có gì mới. **Lưu thành file** dùng
 hộp thoại lưu file; **Làm trống log** hỏi trước rồi làm trống log (`termote logs clean`), server vẫn tiếp tục ghi
 vào đó. Log chỉ ở trong ứng dụng, trừ khi bạn lưu ra file.

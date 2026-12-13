@@ -29,9 +29,10 @@ export default {
   'settings.keywords.notify': 'thông báo đẩy, cảnh báo',
   'settings.keywords.poll': 'làm mới, tần suất, đồng bộ',
   'settings.keywords.excluded': 'bỏ qua, loại trừ',
-  'settings.keywords.data': 'xuất, nhập, sao lưu, lịch sử lệnh, xóa',
+  'settings.keywords.data':
+    'Xuất và nhập, xuất, nhập, sao lưu, lịch sử lệnh, xóa',
   'settings.keywords.about':
-    'cập nhật, phiên bản, nâng cấp, bản phát hành, màn hình chào, hướng dẫn',
+    'Dữ liệu & trợ giúp, trợ giúp, cập nhật, phiên bản, nâng cấp, bản phát hành, màn hình chào, hướng dẫn',
   'settings.keywords.layout': 'phiên, thanh bên, nhóm tab, thanh tiêu đề',
   'settings.keywords.notifications':
     'cảnh báo, huy hiệu, thông báo đẩy, bị kẹt',
@@ -132,7 +133,7 @@ export default {
     'Termote đang chạy với tùy chọn mới, nhưng ứng dụng này không tự ghép lại được ({code}): hãy ghép từ màn hình đăng nhập.',
   'settings.options.old':
     'Termote này quá cũ nên không đổi được tùy chọn từ ứng dụng. Hãy cập nhật trước.',
-  'settings.options.openUpdates': 'Mở Cập nhật',
+  'settings.options.openUpdates': 'Mở Giới thiệu',
   // Settings > Devices & sign-in > Pair a device in the desktop app
   // (components/phone-section.tsx)
   'settings.phone.intro':
@@ -553,9 +554,9 @@ export default {
     'Đã đăng xuất {count} trình duyệt khác',
   'settings.signins.signedOut': 'Đã đăng xuất {name}',
   'settings.signins.keptOthers':
-    'Đã đăng xuất các trình duyệt khác, nhưng không thu hồi được các thiết bị ghép từ chúng. Hãy thu hồi trong Thiết bị',
+    'Đã đăng xuất các trình duyệt khác, nhưng không thu hồi được các thiết bị ghép từ chúng. Hãy thu hồi ở mục Thiết bị đã ghép',
   'settings.signins.keptOne':
-    'Đã đăng xuất {name}, nhưng không thu hồi được các thiết bị ghép từ nó. Hãy thu hồi trong Thiết bị',
+    'Đã đăng xuất {name}, nhưng không thu hồi được các thiết bị ghép từ nó. Hãy thu hồi ở mục Thiết bị đã ghép',
   'settings.signins.failedOthers':
     'Không đăng xuất được các trình duyệt khác. Hãy thử lại',
   'settings.signins.failedOne': 'Không đăng xuất được {name}. Hãy thử lại',

@@ -804,7 +804,7 @@ Both need the app to be signed in with full access: a view-only app cannot make 
 
 [Section titled “Machines, logs and skills”](#machines-logs-and-skills)
 
-Three more groups of **Settings** exist only in the app, each run with the target’s own CLI.
+Three more parts of **Settings** exist only in the app, each run with the target’s own CLI: the **Machines** and **Skills** groups, and the **Logs** card of **Termote on this computer**.
 
 **Machines** lists the [machines](/usage/machines/) this Termote reaches and their status, and adds or removes one. **Add a machine** takes a `Host` of your `~/.ssh/config` or a host name, then goes step by step, each step in a dialog of the app that a page cannot answer:
 
@@ -817,7 +817,7 @@ A machine that takes only a password: the app never types an SSH password. **Sho
 
 **Remove** asks whether Termote’s key leaves the machine too (`termote machine remove --yes`) or stays there (`--keep-remote-key`). The sidebar shows the change at once.
 
-**Logs** shows the end of the server log (or all logs), 200 to 2000 lines, at most 256 KB of each file. **Follow** reads them again every 3 seconds while the window shows, and less often (up to 15 seconds) while nothing changes. **Save as a file** uses the save dialog; **Empty the logs** asks first, then empties them (`termote logs clean`), while the server keeps writing to them. The logs stay in the app unless you save them.
+**Settings → Termote on this computer → Logs** shows the end of the server log (or all logs), 200 to 2000 lines, at most 256 KB of each file. **Follow** reads them again every 3 seconds while the window shows, and less often (up to 15 seconds) while nothing changes. **Save as a file** uses the save dialog; **Empty the logs** asks first, then empties them (`termote logs clean`), while the server keeps writing to them. The logs stay in the app unless you save them.
 
 **Skills** installs, updates or removes the [orchestrator skill](/usage/orchestrator/) for Claude Code and Codex (`termote skills install --agent=claude`, …). An agent not set up on the computer cannot get it, and a folder of the skill’s name that Termote did not write is left alone.
 
@@ -4050,7 +4050,7 @@ The header also shows a small chip for the pane you have open, such as `ctx 72% 
 
 [Section titled “Plan limits”](#plan-limits)
 
-The chip at the bottom of the sidebar shows how much of your Claude and Codex plans you have used: one bar per agent for the weekly or the session window. Click it for every account, with a bar per window (session, weekly, and a weekly window of one model such as **Weekly · Opus** when the plan has one), when each resets, its plan and email, and a **Refresh** button. With the sidebar collapsed the chip is an icon with a coloured dot; in a focus window it sits in the header, and on a phone behind the header’s gauge button. **Settings > Plan limits** chooses **Off**, **Used** or **Remaining** for every place a limit shows (Off hides them, it takes nothing back), and the window the chip shows.
+The chip at the bottom of the sidebar shows how much of your Claude and Codex plans you have used: one bar per agent for the weekly or the session window. Click it for every account, with a bar per window (session, weekly, and a weekly window of one model such as **Weekly · Opus** when the plan has one), when each resets, its plan and email, and a **Refresh** button. With the sidebar collapsed the chip is an icon with a coloured dot; in a focus window it sits in the header, and on a phone behind the header’s gauge button. **Settings > Usage > Plan limits** chooses **Off**, **Used** or **Remaining** for every place a limit shows (Off hides them, it takes nothing back), and the window the chip shows.
 
 The numbers come from three places:
 
