@@ -1493,6 +1493,39 @@ describe('ChatView agent state', () => {
     expect(card()).toBeNull()
   })
 
+  it('in the card, an OpenCode or view-only subagent has no conversation to open', () => {
+    localStorage.setItem('termote-settings', '{}')
+    subagents.tree = {
+      nodes: [
+        {
+          id: 'r1',
+          type: 'explore',
+          status: 'running',
+          depth: 1,
+          children: [],
+        },
+      ],
+    }
+    set({ entries: entries(1) })
+    const { rerender } = render(
+      <ChatView
+        {...props}
+        session={{ ...props.session, agentName: 'opencode' }}
+      />,
+    )
+    const chip = renderHook(() => useChatRunningOpen('0'))
+    act(() => chip.result.current[1](true))
+    expect(screen.getByText('explore')).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /^Open the conversation/ }),
+    ).toBeNull()
+    rerender(<ChatView {...props} readOnly />)
+    expect(screen.getByText('explore')).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /^Open the conversation/ }),
+    ).toBeNull()
+  })
+
   it('the card names no command while the agent works or takes a message just sent', () => {
     localStorage.setItem('termote-settings', '{}')
     promptStore.activity = { label: 'Cogitated', background: '1 shell' }
