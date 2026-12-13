@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -1122,5 +1123,49 @@ func TestSelfSwapStrayStage(t *testing.T) {
 	next.AtStart("")
 	if len(h.stages()) != 0 {
 		t.Fatalf("left %v", h.stages())
+	}
+}
+
+// The old copy, the primary, lets go of primary.lock and its channel before
+// it starts the new copy, which is the primary at once; a launch meanwhile
+// shows the new copy's window rather than the old one's.
+func TestSelfSwapHandsPrimaryOver(t *testing.T) {
+	shortClaimWaits(t)
+	h := newSwapHarness(t)
+	if h.lock.Claim("") != ClaimPrimary {
+		t.Fatal("the old copy is not the primary")
+	}
+	if err := h.lock.ServeShow(func() bool { t.Error("the old copy showed"); return true }); err != nil {
+		t.Fatal(err)
+	}
+	ho := h.apply()
+	var shown atomic.Int32
+	h.plat.onLaunch = func(path, nonce string) (*os.Process, error) {
+		inst := h.installer("2.40.0")
+		if got := inst.lock.Claim(nonce); got != ClaimPrimary {
+			t.Errorf("new copy: %v", got)
+			return nil, nil
+		}
+		if err := inst.lock.ServeShow(func() bool { shown.Add(1); return true }); err != nil {
+			t.Error(err)
+		}
+		go func() {
+			// Another launch during the handover: the old copy still holds
+			// self-update.lock.
+			launch := h.installer("2.40.0")
+			if got := launch.lock.Claim(""); got != ClaimShown {
+				t.Errorf("launch during the handover: %v", got)
+			}
+			launch.lock.Close()
+			a := inst.AtStart(nonce)
+			if a.Exit || a.Confirm == nil || !a.Confirm() {
+				t.Errorf("new copy: %+v", a)
+			}
+		}()
+		return nil, nil
+	}
+	ho.Run()
+	if readResult(h.dir, ho.marker.Nonce) != resultOK || shown.Load() != 1 {
+		t.Fatalf("result %q, shown %d", readResult(h.dir, ho.marker.Nonce), shown.Load())
 	}
 }

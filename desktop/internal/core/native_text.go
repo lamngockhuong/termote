@@ -43,6 +43,11 @@ var nativeTexts = map[string]map[string]string{
 		// (global_shortcuts.go).
 		"shortcut.failedTitle": "A Termote shortcut is not working",
 		"shortcut.failedBody":  "%s is used by another app or by the system. Choose another key in Settings > Desktop app.",
+		// Another copy of the app holds its lock but never answered
+		// (primary.go).
+		"instance.title":    "Termote is already running",
+		"instance.noAnswer": "Another copy of Termote is running but does not answer. Quit it from its tray icon or Dock icon (or end termote-desktop in the system's task manager), then open Termote again.",
+		"instance.ok":       "OK",
 
 		// The choice of target.
 		"pick.title":   "Choose a Termote",
@@ -230,6 +235,9 @@ var nativeTexts = map[string]map[string]string{
 		"background.body.dock": "Thông báo và số trên biểu tượng Dock vẫn tiếp tục. Muốn thoát hẳn, bấm Cmd+Q hoặc chọn Thoát trong menu của biểu tượng Dock.",
 		"shortcut.failedTitle": "Một phím tắt của Termote không hoạt động",
 		"shortcut.failedBody":  "%s đang được ứng dụng khác hoặc hệ thống dùng. Hãy chọn phím khác trong Cài đặt > Ứng dụng desktop.",
+		"instance.title":       "Termote đang chạy",
+		"instance.noAnswer":    "Một bản Termote khác đang chạy nhưng không phản hồi. Hãy thoát nó từ biểu tượng ở khay hệ thống hoặc Dock (hoặc kết thúc termote-desktop trong trình quản lý tác vụ của hệ thống), rồi mở lại Termote.",
+		"instance.ok":          "OK",
 
 		"pick.title":   "Chọn Termote",
 		"pick.message": "Ứng dụng nên mở Termote nào? Lựa chọn này được lưu lại; muốn đổi thì vào menu Termote (biểu tượng ở khay hệ thống trên Windows và Linux).",

@@ -2,6 +2,7 @@ package core
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"os/exec"
 	"path"
@@ -174,11 +175,14 @@ func validDistro(name string) bool {
 // Settings is what the app keeps in its config dir: the chosen target, the
 // targets the app has signed in to once (automatic pairing runs on a
 // target's first run only, so a sign-out or a revoke keeps its effect), and
-// the app's own settings (app_settings.go).
+// the app's own settings (app_settings.go), and the page's language, kept
+// for the native dialogs and menu of the next start before a page loads
+// ("en" or "vi"; SavedLocale).
 type Settings struct {
 	Target   string      `json:"target"`
 	SignedIn []string    `json:"signedIn,omitempty"`
 	App      AppSettings `json:"app"`
+	Locale   string      `json:"locale,omitempty"`
 }
 
 // SettingsStore reads and writes the settings in dir, one change at a time.
@@ -220,6 +224,23 @@ func (s *SettingsStore) SignedIn(t Target) bool {
 	}
 	_, err := os.Stat(CookiePath(s.dir, t))
 	return err == nil
+}
+
+// SetLocale saves the page's language: only one the app speaks.
+func (s *SettingsStore) SetLocale(locale string) error {
+	if !slices.Contains(locales, locale) {
+		return errors.New("unknown language")
+	}
+	return s.change(func(st *Settings) { st.Locale = locale })
+}
+
+// SavedLocale is the language saved in dir: "en" for none or one the app
+// does not speak (the file is the user's to edit).
+func SavedLocale(dir string) string {
+	if l := LoadSettings(dir).Locale; slices.Contains(locales, l) {
+		return l
+	}
+	return "en"
 }
 
 func (s *SettingsStore) change(fn func(*Settings)) error {

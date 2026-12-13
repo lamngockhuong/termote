@@ -73,14 +73,21 @@ func main() {
 	if err != nil {
 		log.Fatalf("no config dir: %v", err)
 	}
-	// Before any window: what an update of the app left, and this copy's
-	// hold on the instance lock.
+	// Before any window: this copy's hold on the instance lock, whether it
+	// is the one copy that runs (or shows the running one's window), and
+	// what an update of the app left. The nonce is read first: reading it
+	// removes it from the environment.
+	nonce := core.UpdateNonce()
 	lock, err := core.OpenInstanceLock(dir)
 	if err != nil {
 		log.Fatal(err)
 	}
+	if !claimPrimary(lock, nonce, dir) {
+		lock.Close()
+		return
+	}
 	installer := core.NewSelfInstaller(dir, appVersion, lock)
-	start := installer.AtStart(core.UpdateNonce())
+	start := installer.AtStart(nonce)
 	if start.Exit {
 		lock.Close()
 		return
@@ -93,6 +100,7 @@ func main() {
 		proxy:     core.NewProxy(core.NewToken(), origin, core.NewPolicies(files, origin)),
 		installer: installer,
 		confirm:   start.Confirm,
+		lock:      lock,
 	}
 	installer.BeforeSwap = d.serverRuns
 	d.run(files)
@@ -137,7 +145,12 @@ type desktop struct {
 	self      *core.SelfUpdater
 	installer *core.SelfInstaller
 	confirm   func() bool
-	handoff   atomic.Pointer[core.Handoff]
+	// lock is this copy's hold on the instance lock: the primary's
+	// (primary.go), whose channel shows the main window (showAsked).
+	lock *core.InstanceLock
+	// started: the app runs (ApplicationStarted), its main window exists.
+	started atomic.Bool
+	handoff atomic.Pointer[core.Handoff]
 	// sessionEnding: the OS ends the session (Windows logoff or shutdown),
 	// so a ready update is not installed on this quit, and the main window
 	// closes instead of hiding.
@@ -200,7 +213,12 @@ func (d *desktop) run(files fs.FS) {
 		go d.refresh()
 	}
 	d.proxy.Offline = d.offlineInfo
-	d.proxy.Prefs.OnLocale = func() { go d.relabelMenu() }
+	// The language the page chose last time speaks until the page says.
+	d.proxy.Prefs.Restore(core.SavedLocale(d.dir))
+	d.proxy.Prefs.OnLocale = func() {
+		d.saveLocale()
+		go d.relabelMenu()
+	}
 	d.gate = core.NewOpGate()
 	d.servers = core.NewServerControl()
 	d.proxy.ServerInfo, d.proxy.ServerAction = d.serverInfo, d.serverAction
@@ -331,6 +349,7 @@ func (d *desktop) run(files fs.FS) {
 			go d.quit()
 			return
 		}
+		d.started.Store(true)
 		go d.startNotifications()
 		go d.icon.start()
 		go d.feed.Run(context.Background())
@@ -342,6 +361,10 @@ func (d *desktop) run(files fs.FS) {
 		}
 		go d.refresh()
 	})
+	// Another launch asks this copy to show its window (primary.go).
+	if err := d.lock.ServeShow(d.showAsked); err != nil {
+		log.Printf("instance: no channel for other launches: %v", err)
+	}
 	if err := d.app.Run(); err != nil {
 		log.Fatal(err)
 	}

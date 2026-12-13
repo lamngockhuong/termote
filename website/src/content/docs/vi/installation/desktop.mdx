@@ -337,6 +337,11 @@ Muốn tắt, vào **Cài đặt > Ứng dụng desktop**: khi đó đóng cửa
 biểu tượng khay (GNOME chưa cài extension AppIndicator), không có gì để mở lại cửa sổ, nên đóng cửa sổ luôn thoát
 ứng dụng và công tắc bị khóa.
 
+Mỗi lúc chỉ có một bản ứng dụng chạy. Khi Termote đang chạy, kể cả lúc đang ẩn, mà bạn mở nó lần nữa (từ menu Start,
+Dock, trình khởi chạy hay dòng lệnh) thì cửa sổ của bản đang chạy hiện lên, không có bản thứ hai nào được mở. Bản từ
+Microsoft Store và bản cài bằng bộ cài hay file zip là hai ứng dụng riêng, nên mỗi bản chạy được một lần, song song
+với nhau.
+
 ## Giữ máy thức
 
 Khi còn agent của Termote mà ứng dụng đang mở làm việc (Termote của máy này hoặc của distro WSL; agent trên một máy
@@ -412,10 +417,9 @@ Khi một trong hai chưa lên bản phát hành mới nhất, nút cập nhật
 bản mới. Xong, thanh báo bản mới đã sẵn sàng, kèm nút **Khởi động lại**: chỉ khi bạn bấm, ứng dụng mới đóng các cửa
 sổ và mở lại bằng bản mới. Nếu bạn thoát ứng dụng trước (chọn Thoát Termote, không phải đóng cửa sổ, vì đóng cửa sổ chỉ ẩn nó), bản mới được cài ngay lúc thoát và lần mở sau sẽ chạy bản
 mới (trên Windows, việc này không diễn ra khi máy đăng xuất hay tắt: lần mở sau ứng dụng sẽ hỏi lại). Bấm ✕ trên
-thanh đã sẵn sàng thì thanh ẩn đi, nhưng bản mới vẫn được cài khi bạn thoát. Hãy đóng các cửa sổ khác của ứng dụng
-trước khi khởi động lại: nếu còn một bản khác của ứng dụng đang chạy, lần khởi động lại dừng lại và báo cho bạn,
-còn bản mới vẫn chờ sẵn: hãy đóng bản kia rồi bấm **Khởi động lại** lần nữa (trong lúc tải thì bản khác vẫn chạy
-được). Cài đặt, các đích và phiên đăng nhập được giữ nguyên. Ứng dụng không
+thanh đã sẵn sàng thì thanh ẩn đi, nhưng bản mới vẫn được cài khi bạn thoát. Trong lúc đang tải hay
+đang chờ khởi động lại, mở ứng dụng lần nữa chỉ đưa cửa sổ của nó lên; sau khi bấm **Khởi động lại**, bản mới trở
+thành bản duy nhất đang chạy. Cài đặt, các đích và phiên đăng nhập được giữ nguyên. Ứng dụng không
 bao giờ lùi về bản cũ hơn và không nhận bản phát hành chưa ký. Nếu sau khi khởi động lại, bản mới không chạy được
 trong vòng ba phút, bản cũ tự khôi phục lại; bản mới được cài lúc thoát mà hỏng ở cả hai lần mở đầu tiên cũng được
 trả về bản cũ như vậy.
