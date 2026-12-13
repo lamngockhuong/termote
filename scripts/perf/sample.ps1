@@ -1,0 +1,221 @@
+# Windows side of the performance measurement (docs/performance-measurement.md):
+# scripts/perf/measure.mjs runs it from WSL through powershell.exe. It only
+# reads processes it is given the root of, and starts, minimizes and stops
+# only the copies measure.mjs launched.
+#
+#   -Action info                          one JSON line: OS, CPU, memory
+#   -Action launch-app -Exe <path> -DataDir <dir> -Termote <cmd> -Port <n>
+#                                         start the desktop app's copy with its own
+#                                         %LOCALAPPDATA%/%APPDATA% under DataDir, its
+#                                         Termote (TERMOTE_DESKTOP_TERMOTE) and DevTools
+#                                         port; prints its PID
+#   -Action launch-chrome -Exe <chrome.exe> -DataDir <dir> -Port <n> -Url <url>
+#                                         start Chrome on a profile of its own; prints its PID
+#   -Action minimize|restore -RootPid <n> minimize or restore that process's main window
+#   -Action stop -RootPid <n>             stop that process and its children
+#   -Action sample -RootPid <n> -Kind <desktop|chrome> -IntervalSec <s> -DurationSec <s>
+#                                         one JSON line per interval: per kind of process
+#                                         in the tree under RootPid, its count, private
+#                                         working set and commit (MB), and CPU (% of one
+#                                         core) over the interval; it ends after
+#                                         DurationSec, or once StopFile exists
+#
+# The output carries process kinds and numbers only: no path, command line,
+# user or host name.
+param(
+  [Parameter(Mandatory = $true)]
+  [ValidateSet('info', 'launch-app', 'launch-chrome', 'minimize', 'restore', 'stop', 'sample')]
+  [string]$Action,
+  [int]$RootPid,
+  [ValidateSet('desktop', 'chrome')]
+  [string]$Kind = 'desktop',
+  [string]$Exe,
+  [string]$DataDir,
+  [string]$Termote,
+  [int]$Port,
+  [string]$Url,
+  [int]$IntervalSec = 10,
+  [int]$DurationSec = 600,
+  [string]$StopFile
+)
+$ErrorActionPreference = 'Stop'
+
+function Out-Json($obj) {
+  [Console]::Out.WriteLine(($obj | ConvertTo-Json -Compress -Depth 5))
+  [Console]::Out.Flush()
+}
+
+# Every process under root (root included), from one listing: id -> process
+function Get-Tree([int]$root) {
+  $all = Get-CimInstance Win32_Process -Property ProcessId, ParentProcessId, Name, CommandLine
+  $children = @{}
+  foreach ($p in $all) {
+    $key = [int]$p.ParentProcessId
+    if (-not $children.ContainsKey($key)) { $children[$key] = New-Object System.Collections.ArrayList }
+    [void]$children[$key].Add($p)
+  }
+  $tree = @{}
+  $self = $all | Where-Object { $_.ProcessId -eq $root }
+  if (-not $self) { return $tree }
+  $queue = New-Object System.Collections.Queue
+  $queue.Enqueue($self)
+  while ($queue.Count -gt 0) {
+    $p = $queue.Dequeue()
+    $id = [int]$p.ProcessId
+    if ($tree.ContainsKey($id)) { continue }
+    $tree[$id] = $p
+    if ($children.ContainsKey($id)) { foreach ($c in $children[$id]) { $queue.Enqueue($c) } }
+  }
+  return $tree
+}
+
+# The kind a process counts under: the app itself, its link to WSL, or a
+# Chromium process by its --type (WebView2's or Chrome's)
+function Get-ProcKind($p, [int]$root, [string]$prefix) {
+  $name = ([string]$p.Name).ToLowerInvariant()
+  $cmd = [string]$p.CommandLine
+  if ($name -eq 'msedgewebview2.exe' -or $name -eq 'chrome.exe') {
+    if ($cmd -match '--type=(\S+)') {
+      $t = $Matches[1].Trim('"')
+      if ($t -eq 'utility') {
+        if ($cmd -match '--utility-sub-type=network\.') { return "$prefix network" }
+        if ($cmd -match '--utility-sub-type=storage\.') { return "$prefix storage" }
+        return "$prefix utility"
+      }
+      if ($t -eq 'gpu-process') { return "$prefix gpu" }
+      return "$prefix $t"
+    }
+    return "$prefix browser"
+  }
+  if ([int]$p.ProcessId -eq $root) { return 'app' }
+  if ($name -eq 'cmd.exe' -or $name -eq 'wsl.exe' -or $name -eq 'conhost.exe') { return 'link (wsl.exe)' }
+  # The file name only, which names a program and no user or path
+  return "other ($name)"
+}
+
+switch ($Action) {
+  'info' {
+    $os = Get-CimInstance Win32_OperatingSystem
+    $cpu = Get-CimInstance Win32_Processor | Select-Object -First 1
+    Out-Json @{
+      os = "$($os.Caption) $($os.Version)".Trim()
+      cpu = ([string]$cpu.Name).Trim()
+      logicalCpus = [Environment]::ProcessorCount
+      memoryGB = [math]::Round($os.TotalVisibleMemorySize / 1MB, 1)
+    }
+  }
+  'launch-app' {
+    foreach ($d in @("$DataDir\Local", "$DataDir\Roaming")) { New-Item -ItemType Directory -Force -Path $d | Out-Null }
+    # Its own config dir (instance lock, target, cookies) and WebView2 data
+    # folder: never the user's own copy of the app
+    $env:LOCALAPPDATA = "$DataDir\Local"
+    $env:APPDATA = "$DataDir\Roaming"
+    $env:TERMOTE_DESKTOP_TERMOTE = $Termote
+    $env:TERMOTE_DESKTOP_DEVTOOLS_PORT = [string]$Port
+    $p = Start-Process -FilePath $Exe -WorkingDirectory (Split-Path $Exe) -PassThru
+    Out-Json @{ pid = $p.Id }
+  }
+  'launch-chrome' {
+    New-Item -ItemType Directory -Force -Path $DataDir | Out-Null
+    $chromeArgs = @(
+      "--user-data-dir=`"$DataDir`"", "--remote-debugging-port=$Port", '--remote-debugging-address=127.0.0.1',
+      '--no-first-run', '--no-default-browser-check', '--disable-sync', '--disable-extensions',
+      '--disable-background-networking', '--new-window', $Url
+    )
+    $p = Start-Process -FilePath $Exe -ArgumentList $chromeArgs -PassThru
+    Out-Json @{ pid = $p.Id }
+  }
+  { $_ -eq 'minimize' -or $_ -eq 'restore' } {
+    Add-Type -Namespace PerfWin -Name Native -MemberDefinition @'
+[DllImport("user32.dll")] public static extern bool ShowWindow(System.IntPtr hWnd, int nCmdShow);
+[DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc cb, System.IntPtr lParam);
+[DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(System.IntPtr hWnd, out uint pid);
+[DllImport("user32.dll")] public static extern bool IsWindowVisible(System.IntPtr hWnd);
+[DllImport("user32.dll")] public static extern System.IntPtr GetWindow(System.IntPtr hWnd, uint cmd);
+public delegate bool EnumProc(System.IntPtr hWnd, System.IntPtr lParam);
+'@
+    $cmd = if ($Action -eq 'minimize') { 6 } else { 9 }
+    $script:found = 0
+    # Every visible top-level window of the process (the app's main window)
+    $cb = [PerfWin.Native+EnumProc] {
+      param($h, $l)
+      $wpid = [uint32]0
+      [void][PerfWin.Native]::GetWindowThreadProcessId($h, [ref]$wpid)
+      if ($wpid -eq $RootPid -and [PerfWin.Native]::IsWindowVisible($h) -and [PerfWin.Native]::GetWindow($h, 4) -eq [IntPtr]::Zero) {
+        [void][PerfWin.Native]::ShowWindow($h, $cmd)
+        $script:found++
+      }
+      return $true
+    }
+    [void][PerfWin.Native]::EnumWindows($cb, [IntPtr]::Zero)
+    Out-Json @{ windows = $script:found }
+  }
+  'stop' {
+    # The whole tree is listed before any of it stops (a child whose parent
+    # ended is still found), and stopped by force: closing the app's window
+    # only hides it to the tray
+    $tree = Get-Tree $RootPid
+    foreach ($id in @($tree.Keys)) {
+      Stop-Process -Id $id -Force -ErrorAction SilentlyContinue
+    }
+    Out-Json @{ stopped = $tree.Count }
+  }
+  'sample' {
+    $prefix = if ($Kind -eq 'chrome') { 'chrome' } else { 'webview2' }
+    $kinds = @{}
+    $lastCpu = @{}
+    $lastAt = Get-Date
+    $end = $lastAt.AddSeconds($DurationSec)
+    $first = $true
+    $tree = @{}
+    $n = 0
+    while ($true) {
+      # Listing the processes costs most of a sample: again every sixth
+      # sample (a new renderer), or when one of them ended
+      $gone = @($tree.Keys | Where-Object { -not (Get-Process -Id $_ -ErrorAction SilentlyContinue) }).Count
+      if ($n % 6 -eq 0 -or $gone -gt 0) { $tree = Get-Tree $RootPid }
+      $n++
+      if ($tree.Count -eq 0) { Out-Json @{ error = 'gone' }; break }
+      # Private working set: what Task Manager's Memory column shows (raw:
+      # a byte count, without the formatted class's second sample)
+      $ws = @{}
+      $ids = ($tree.Keys | ForEach-Object { "IDProcess=$_" }) -join ' OR '
+      foreach ($r in (Get-CimInstance Win32_PerfRawData_PerfProc_Process -Filter $ids -Property IDProcess, WorkingSetPrivate)) {
+        $ws[[int]$r.IDProcess] = [double]$r.WorkingSetPrivate
+      }
+      $now = Get-Date
+      $secs = ($now - $lastAt).TotalSeconds
+      $rows = @{}
+      $cpuNow = @{}
+      foreach ($id in $tree.Keys) {
+        $p = $tree[$id]
+        $k = Get-ProcKind $p $RootPid $prefix
+        if (-not $kinds.ContainsKey($id)) { $kinds[$id] = $k }
+        $proc = Get-Process -Id $id -ErrorAction SilentlyContinue
+        if (-not $proc) { continue }
+        $cpu = 0.0
+        try { $cpu = $proc.TotalProcessorTime.TotalSeconds } catch { }
+        $cpuNow[$id] = $cpu
+        if (-not $rows.ContainsKey($k)) { $rows[$k] = @{ count = 0; privateMB = 0.0; commitMB = 0.0; cpuPct = 0.0 } }
+        $row = $rows[$k]
+        $row.count++
+        if ($ws.ContainsKey($id)) { $row.privateMB += $ws[$id] / 1MB }
+        $row.commitMB += $proc.PrivateMemorySize64 / 1MB
+        if (-not $first -and $lastCpu.ContainsKey($id) -and $secs -gt 0) {
+          $row.cpuPct += [math]::Max(0.0, ($cpu - $lastCpu[$id]) / $secs * 100)
+        }
+      }
+      foreach ($r in $rows.Values) {
+        $r.privateMB = [math]::Round($r.privateMB, 1)
+        $r.commitMB = [math]::Round($r.commitMB, 1)
+        $r.cpuPct = [math]::Round($r.cpuPct, 2)
+      }
+      if (-not $first) { Out-Json @{ t = [int64]([DateTimeOffset]$now).ToUnixTimeMilliseconds(); kinds = $rows } }
+      $first = $false
+      $lastCpu = $cpuNow
+      $lastAt = $now
+      if ($now -ge $end -or ($StopFile -and (Test-Path -LiteralPath $StopFile))) { break }
+      Start-Sleep -Milliseconds ([math]::Max(100, $IntervalSec * 1000 - ((Get-Date) - $now).TotalMilliseconds))
+    }
+  }
+}

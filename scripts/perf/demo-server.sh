@@ -1,0 +1,122 @@
+#!/usr/bin/env bash
+# The fixed demo server the performance measurement runs against
+# (docs/performance-measurement.md): video/capture/demo-env.sh on Herdr, with a
+# fixed number of Claude Code agents and jobs, so that two runs compare.
+# Linux (WSL on Windows) only, like demo-env.sh.
+#
+#   scripts/perf/demo-server.sh start <work-dir>            build the demo, start it
+#   scripts/perf/demo-server.sh serve <work-dir> app|web    start its server again, for the app or a browser
+#   scripts/perf/demo-server.sh stop <work-dir>             stop it, remove <work-dir>
+#   scripts/perf/demo-server.sh cli <work-dir> [args...]    run server/termote against it
+#
+# For the desktop app (app, as start leaves it) the server runs from a saved
+# config, as `termote start` leaves one, which `termote desktop-link` needs:
+# with no TCP port (--web=false), only the CLI and desktop sockets in a dir of
+# this user's own, so no sign-in (a saved password is encrypted with a key only
+# `start` writes) opens nothing to another local user. For a browser (web) it
+# runs from the environment instead, on 127.0.0.1 with the password in
+# <work-dir>/pass: through WSL 2's loopback every Windows user of the machine
+# reaches a port in WSL.
+#
+# cli is what the desktop app runs as its Termote (through a .cmd on Windows
+# and wsl.exe): the demo's HOME, XDG dirs and Herdr socket, never the user's.
+# PERF_DEMO_PORT changes the port (default 7688).
+set -euo pipefail
+
+usage="usage: demo-server.sh start|serve|stop|cli <work-dir> [args...]"
+cmd=${1:?$usage}
+work=${2:?$usage}
+shift 2
+root=$(cd "$(dirname "$0")/../.." && pwd)
+port=${PERF_DEMO_PORT:-7688}
+# The fixed data: the demo's two Claude Code agents and OpenCode, these
+# extra Claude Code agents, and these jobs (measure.mjs records the counts)
+extra_agents=4
+jobs=6
+
+[ "$cmd" = start ] && mkdir -p "$work"
+[ -d "$work" ] || { [ "$cmd" = stop ] && exit 0; echo "no demo in $work" >&2; exit 1; }
+work=$(cd "$work" && pwd)
+sock="/tmp/termote-demo-$(id -u)-$port.sock"
+config="$work/xdg/termote/config"
+# The demo's environment in this shell, and nothing of the caller's (no
+# TERMOTE_*): exported, so no value (the password) is ever an argument
+demo_env() {
+  local path
+  path=$(cat "$work/path")
+  for v in $(compgen -e); do unset "$v"; done
+  export PATH="$path" HOME="$work" SHELL=/bin/bash LANG=C.UTF-8 \
+    XDG_CONFIG_HOME="$work/xdg" XDG_CACHE_HOME="$work/cache" XDG_STATE_HOME="$work/state" \
+    XDG_DATA_HOME="$work/data" XDG_RUNTIME_DIR="$work/run" HERDR_SOCKET_PATH="$sock"
+}
+
+case $cmd in
+  start)
+    # What cli runs with: the user's PATH as this shell has it (Herdr), as
+    # wsl.exe --exec gives only the distro's default
+    printf '%s\n' "$PATH" >"$work/path"
+    # Nothing else of this shell: the demo's panes would inherit its tokens
+    env -i PATH="$PATH" HOME="$HOME" LANG=C.UTF-8 TERMOTE_PORT="$port" DEMO_SAVED_CONFIG=1 DEMO_AGENTS="$extra_agents" \
+      "$root/video/capture/demo-env.sh" start "$work" herdr
+    for i in $(seq 1 "$jobs"); do
+      prio=normal
+      [ $((i % 3)) = 0 ] && prio=high
+      "$0" cli "$work" agents job add --title "Demo job $i" --priority "$prio" >/dev/null
+    done
+    echo "$port" >"$work/port"
+    ;;
+  serve)
+    mode=${1:?$usage}
+    old=$(cat "$work/serve.pid" 2>/dev/null || true)
+    if [ -n "$old" ] && kill "$old" 2>/dev/null; then
+      for _ in $(seq 1 50); do kill -0 "$old" 2>/dev/null || break; sleep 0.2; done
+    fi
+    case $mode in
+      app)
+        [ -f "$config.web" ] && mv "$config.web" "$config"
+        (demo_env && exec nohup "$root/server/termote" serve >>"$work/serve.log" 2>&1) &
+        ;;
+      web)
+        # Without the saved config serve reads the environment
+        [ -f "$config" ] && mv "$config" "$config.web"
+        pass=$(cat "$work/pass")
+        (
+          demo_env
+          export TERMOTE_BIND=127.0.0.1 TERMOTE_PORT="$port" TERMOTE_PASS="$pass" TERMOTE_MUX=herdr
+          exec nohup "$root/server/termote" serve >>"$work/serve.log" 2>&1
+        ) &
+        ;;
+      *)
+        echo "$usage" >&2
+        exit 2
+        ;;
+    esac
+    echo $! >"$work/serve.pid"
+    for _ in $(seq 1 30); do
+      if [ "$mode" = app ]; then
+        curl -fsS --unix-socket "$work/state/termote/run/$port.desktop.sock" \
+          http://termote.desktop/api/mux/health >/dev/null 2>&1 && exit 0
+      else
+        # The password through stdin, never in an argument another user can read
+        printf 'user = "admin:%s"\n' "$pass" |
+          curl -fsS -K - "http://127.0.0.1:$port/api/mux/health" >/dev/null 2>&1 && exit 0
+      fi
+      sleep 1
+    done
+    echo "the demo server did not start: see $work/serve.log" >&2
+    exit 1
+    ;;
+  stop)
+    TERMOTE_PORT=$port "$root/video/capture/demo-env.sh" stop "$work" || true
+    # Only a dir this script made: it holds the demo's port file
+    if [ -f "$work/port" ]; then rm -rf "$work"; fi
+    ;;
+  cli)
+    demo_env
+    exec "$root/server/termote" "$@"
+    ;;
+  *)
+    echo "$usage" >&2
+    exit 2
+    ;;
+esac

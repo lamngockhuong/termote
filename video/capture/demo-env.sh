@@ -15,6 +15,19 @@
 # dirs, Herdr or tmux socket and port (TERMOTE_PORT, default 7686 for Herdr,
 # 7685 for tmux), never the user's. The password is written to
 # <work-dir>/pass for the spec (TERMOTE_PASS).
+#
+# The performance measurement (scripts/perf/demo-server.sh) sets two more:
+#   DEMO_SAVED_CONFIG=1  the server runs from a saved config, as `termote start`
+#                        leaves one, so the desktop app's `termote desktop-link`
+#                        reaches it: no TCP port (--web=false), only the CLI and
+#                        desktop sockets in a dir of this user's own, so that no
+#                        sign-in (a saved password is encrypted with a key only
+#                        `start` writes) opens nothing to another local user;
+#                        and no second machine (serve reads its bridge from the
+#                        environment only without a saved config)
+#   DEMO_AGENTS=<n>      n more Claude Code workspaces (svc-1 ... svc-n, Herdr
+#                        only), each the stand-in on a session of its own that
+#                        starts with the demo's conversation
 set -euo pipefail
 
 usage="usage: demo-env.sh start <work-dir> [herdr|tmux] | stop <work-dir>"
@@ -45,7 +58,7 @@ if [ "$cmd" = stop ]; then
   else
     tmux -S "$sock" kill-server 2>/dev/null || true
   fi
-  rm -f "$work/serve.pid" "$work/machine.pid" "$work/mux"
+  rm -f "$work/serve.pid" "$work/machine.pid" "$work/mux" "$sock.agent"
   exit 0
 fi
 [ "$cmd" = start ] || { echo "unknown command: $cmd" >&2; exit 2; }
@@ -399,8 +412,9 @@ mkdir -p "$work/xdg" "$work/cache" "$work/state" "$work/data"
 mkdir -m 700 "$work/run"
 echo "$mux" >"$work/mux"
 # Run from inside your own Herdr or tmux, their variables would point the
-# demo's server and panes at them
-unset HERDR_ENV HERDR_SOCKET_PATH HERDR_PANE_ID HERDR_TAB_ID HERDR_WORKSPACE_ID TMUX TMUX_PANE CLAUDE_CONFIG_DIR
+# demo's server and panes at them; SSH_AUTH_SOCK would hand the demo's panes
+# your SSH agent (Herdr links <socket>.agent to it)
+unset HERDR_ENV HERDR_SOCKET_PATH HERDR_PANE_ID HERDR_TAB_ID HERDR_WORKSPACE_ID TMUX TMUX_PANE CLAUDE_CONFIG_DIR SSH_AUTH_SOCK
 demo_env=(HOME="$home" SHELL=/bin/bash
   XDG_CONFIG_HOME="$work/xdg" XDG_CACHE_HOME="$work/cache" XDG_STATE_HOME="$work/state"
   XDG_DATA_HOME="$work/data" XDG_RUNTIME_DIR="$work/run")
@@ -418,6 +432,7 @@ fi
 # its own (it is reached only through the demo's server), a model training
 # run and a nightly backup in its sessions
 rm -rf "$machine"
+if [ -z "${DEMO_SAVED_CONFIG:-}" ]; then
 mkdir -p "$machine/home" "$machine/config/termote" "$machine/state" "$machine/cache" "$machine/data"
 mkdir -m 700 "$machine/tmux"
 cat >"$machine/home/.bashrc" <<'EOF'
@@ -443,20 +458,40 @@ echo $! >"$work/machine.pid"
 bridge="$machine/state/termote/run"
 for _ in $(seq 1 30); do [ -S "$bridge/$mport.bridge.sock" ] && break; sleep 0.5; done
 [ -S "$bridge/$mport.bridge.sock" ] || { cat "$machine/serve.log" >&2; exit 1; }
+fi
 
-# TERMOTE_PWA_DIR serves a PWA built elsewhere (a checkout whose
-# server/webui/dist is empty)
-env "${demo_env[@]}" "${mux_env[@]}" ${TERMOTE_PWA_DIR:+TERMOTE_PWA_DIR="$TERMOTE_PWA_DIR"} \
-  TERMOTE_E2E_MACHINE_BRIDGE="build-server=$mport@$bridge" \
-  TERMOTE_BIND=127.0.0.1 TERMOTE_PORT="$port" TERMOTE_PASS="$pass" \
-  nohup "$root/server/termote" serve >"$work/serve.log" 2>&1 &
+if [ -n "${DEMO_SAVED_CONFIG:-}" ]; then
+  # Sockets only, no sign-in; serve then ignores every TERMOTE_* variable,
+  # so none is passed. The Herdr or tmux socket still comes from the
+  # environment.
+  mkdir -p "$work/xdg/termote"
+  printf 'TERMOTE_PORT="%s"\nTERMOTE_NO_AUTH="true"\nTERMOTE_NO_WEB="true"\nTERMOTE_MUX="%s"\nTERMOTE_HERDR_ALLOW_NO_AUTH="true"\n' \
+    "$port" "$mux" >"$work/xdg/termote/config"
+  chmod 600 "$work/xdg/termote/config"
+  for v in $(env | sed -n 's/^\(TERMOTE_[A-Za-z0-9_]*\)=.*/\1/p'); do unset "$v"; done
+  env "${demo_env[@]}" "${mux_env[@]}" nohup "$root/server/termote" serve >"$work/serve.log" 2>&1 &
+else
+  # TERMOTE_PWA_DIR serves a PWA built elsewhere (a checkout whose
+  # server/webui/dist is empty)
+  env "${demo_env[@]}" "${mux_env[@]}" ${TERMOTE_PWA_DIR:+TERMOTE_PWA_DIR="$TERMOTE_PWA_DIR"} \
+    TERMOTE_E2E_MACHINE_BRIDGE="build-server=$mport@$bridge" \
+    TERMOTE_BIND=127.0.0.1 TERMOTE_PORT="$port" TERMOTE_PASS="$pass" \
+    nohup "$root/server/termote" serve >"$work/serve.log" 2>&1 &
+fi
 echo $! >"$work/serve.pid"
+snapshot() {
+  if [ -n "${DEMO_SAVED_CONFIG:-}" ]; then
+    curl -fsS --unix-socket "$work/state/termote/run/$port.desktop.sock" http://termote.desktop/api/mux/snapshot
+  else
+    curl -fsS -u "admin:$pass" "http://127.0.0.1:$port/api/mux/snapshot"
+  fi
+}
 for _ in $(seq 1 30); do
   # On tmux the first snapshot also creates the default session
-  curl -fsS -u "admin:$pass" "http://127.0.0.1:$port/api/mux/snapshot" >/dev/null 2>&1 && break
+  snapshot >/dev/null 2>&1 && break
   sleep 1
 done
-curl -fsS -u "admin:$pass" "http://127.0.0.1:$port/api/mux/snapshot" >/dev/null || {
+snapshot >/dev/null || {
   cat "$work/serve.log" >&2
   exit 1
 }
@@ -504,6 +539,19 @@ if [ "$mux" = herdr ]; then
   for w in $(h workspace list | jq -r '.result.workspaces[] | select(.label != "acme-api" and .label != "web" and .label != "infra" and .label != "mobile") | .workspace_id'); do
     h workspace close "$w" >/dev/null 2>&1 || true
   done
+  # The measurement's extra agents, after the welcome workspace went
+  for i in $(seq 1 "${DEMO_AGENTS:-0}"); do
+    dir="$home/svc-$i"
+    mkdir -p "$dir"
+    isid=$(printf '6f1c2a4e-8b3d-4c5e-9f70-%012d' "$i")
+    iproject="$claude/projects/$(printf '%s' "$dir" | tr -c 'A-Za-z0-9' '-')"
+    mkdir -p "$iproject"
+    cp "$project/$sid.jsonl" "$iproject/$isid.jsonl"
+    iws=$(h workspace create --cwd "$dir" --label "svc-$i" --no-focus | jq -r .result.workspace.workspace_id)
+    ipane=$(h pane list | jq -r --arg w "$iws" '.result.panes[] | select(.workspace_id == $w) | .pane_id')
+    h tab rename "$iws:t1" claude >/dev/null
+    run "$ipane" "${fake_claude/env /env FAKE_CLAUDE_SESSION=$isid }"
+  done
   echo "panes: claude $claude_pane, api $api_pane, shell $shell_pane, web $web_pane" >"$work/panes"
 else
   t() { tmux -S "$sock" "$@"; }
@@ -521,4 +569,8 @@ else
   t send-keys -t '=infra:=0' "clear && printf 'staging: 3/3 healthy\nproduction: 6/6 healthy\n'" Enter
 fi
 
-echo "Termote demo ($mux) on http://127.0.0.1:$port (user admin, password in $work/pass)"
+if [ -n "${DEMO_SAVED_CONFIG:-}" ]; then
+  echo "Termote demo ($mux) on its sockets in $work/state/termote/run (no TCP port)"
+else
+  echo "Termote demo ($mux) on http://127.0.0.1:$port (user admin, password in $work/pass)"
+fi

@@ -1,0 +1,753 @@
+#!/usr/bin/env node
+// Measures the RAM and CPU of the Termote desktop app on Windows (Wails v3 +
+// WebView2) and of the PWA in Chrome, before a release: `make perf`, or
+// `node scripts/perf/measure.mjs [options]` from WSL. See
+// docs/performance-measurement.md for what it does, the options and how to
+// read the results.
+//
+// It drives the page only through Runtime.evaluate on the DevTools port of
+// the copy it launched, on 127.0.0.1 (refusing any other address), and never
+// enables the Network domain: a CDP client with Network on makes the renderer
+// keep every response body, which is the growth this kit is there to catch.
+// Windows processes are sampled by sample.ps1, the server (in WSL) from /proc.
+//
+// The record carries process kinds and numbers only: never a path, user,
+// host, workspace, pane or job name.
+import { execFileSync, spawn } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { parseArgs } from 'node:util'
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
+const powershell = '/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe'
+const usage = `usage: node scripts/perf/measure.mjs [options]
+
+  --real                 measure your own Termote (the WSL distro's, as the desktop app reaches
+                         it) instead of the fixed demo server; never the default
+  --port <n>             with --real: the port of your server for the PWA in Chrome (default 7680)
+  --scenarios <list>     which of S1,S2,S3,S4 to run (default all)
+  --idle <minutes>       how long each scenario stays idle (default 10)
+  --interval <seconds>   process sample interval (default 10)
+  --rounds <n>           rounds through every agent in S2 and S4 (default 3)
+  --deep                 also a memory-infra dump at the end of each scenario (it inflates the
+                         renderer: compare deep runs only with deep runs)
+  --snapshot-dir <dir>   with --deep: write a heap snapshot of each scenario there
+  --desktop-exe <path>   the Windows build of the app (default desktop/termote-desktop.exe)
+  --chrome <path>        chrome.exe (default C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe)
+  --cdp-port <n>         the DevTools port of the app; Chrome uses the next one (default 9339)
+  --no-record            print the results, write nothing under docs/records/perf
+`
+const { values: opt } = parseArgs({
+  options: {
+    real: { type: 'boolean', default: false },
+    port: { type: 'string', default: '7680' },
+    scenarios: { type: 'string', default: 'S1,S2,S3,S4' },
+    idle: { type: 'string', default: '10' },
+    interval: { type: 'string', default: '10' },
+    rounds: { type: 'string', default: '3' },
+    deep: { type: 'boolean', default: false },
+    'snapshot-dir': { type: 'string' },
+    'desktop-exe': { type: 'string', default: path.join(root, 'desktop/termote-desktop.exe') },
+    chrome: { type: 'string', default: 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe' },
+    'cdp-port': { type: 'string', default: '9339' },
+    'no-record': { type: 'boolean', default: false },
+    help: { type: 'boolean', default: false },
+  },
+})
+if (opt.help) {
+  process.stdout.write(usage)
+  process.exit(0)
+}
+const idleMin = Number(opt.idle)
+const intervalSec = Number(opt.interval)
+const rounds = Number(opt.rounds)
+const cdpPort = Number(opt['cdp-port'])
+const serverPort = Number(opt.port)
+const scenarios = opt.scenarios.split(',').map((s) => s.trim().toUpperCase())
+for (const [name, v] of Object.entries({ idle: idleMin, interval: intervalSec, rounds, 'cdp-port': cdpPort, port: serverPort })) {
+  if (!Number.isFinite(v) || v <= 0) fail(`--${name} must be a positive number`)
+}
+if (cdpPort < 1024 || cdpPort > 65534) fail('--cdp-port must be 1024 to 65534')
+for (const s of scenarios) if (!['S1', 'S2', 'S3', 'S4'].includes(s)) fail(`unknown scenario ${s}`)
+if (opt['snapshot-dir'] && !opt.deep) fail('--snapshot-dir needs --deep')
+
+function fail(msg) {
+  process.stderr.write(`measure: ${msg}\n`)
+  process.exit(2)
+}
+const log = (msg) => process.stderr.write(`${new Date().toISOString().slice(11, 19)} ${msg}\n`)
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+
+// --- Windows, through powershell.exe ---
+
+const ps1 = execFileSync('wslpath', ['-w', path.join(root, 'scripts/perf/sample.ps1')]).toString().trim()
+function psArgs(action, args) {
+  const out = ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ps1, '-Action', action]
+  for (const [k, v] of Object.entries(args)) out.push(`-${k}`, String(v))
+  return out
+}
+// powershell.exe runs from a Windows folder: from a WSL one, cmd and
+// PowerShell warn about the UNC path
+const winCwd = '/mnt/c/Windows'
+function ps(action, args = {}) {
+  const out = execFileSync(powershell, psArgs(action, args), { cwd: winCwd, stdio: ['ignore', 'pipe', 'inherit'] })
+  return JSON.parse(out.toString().trim().split('\n').pop())
+}
+
+// --- DevTools, on loopback only ---
+
+async function getJSON(port, p) {
+  const res = await fetch(`http://127.0.0.1:${port}${p}`, { signal: AbortSignal.timeout(3000) })
+  return res.json()
+}
+function loopbackOnly(wsUrl) {
+  const u = new URL(wsUrl)
+  if (u.hostname !== '127.0.0.1' && u.hostname !== 'localhost') throw new Error('DevTools offered a non-loopback address')
+  return wsUrl
+}
+function cdp(wsUrl) {
+  const ws = new WebSocket(loopbackOnly(wsUrl))
+  let id = 0
+  const pending = new Map()
+  const handlers = []
+  ws.onmessage = (m) => {
+    const d = JSON.parse(m.data)
+    if (d.id && pending.has(d.id)) {
+      pending.get(d.id)(d)
+      pending.delete(d.id)
+    } else for (const h of handlers) h(d)
+  }
+  return new Promise((ok, ko) => {
+    ws.onerror = () => ko(new Error('DevTools connection failed'))
+    ws.onopen = () =>
+      ok({
+        on: (h) => handlers.push(h),
+        close: () => ws.close(),
+        send: (method, params = {}) =>
+          new Promise((r, j) => {
+            if (method.startsWith('Network.')) return j(new Error('the Network domain is never used'))
+            const i = ++id
+            pending.set(i, (d) => (d.error ? j(new Error(`${method}: ${d.error.message}`)) : r(d.result)))
+            ws.send(JSON.stringify({ id: i, method, params }))
+          }),
+      })
+  })
+}
+async function evaluate(page, expression) {
+  const r = await page.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })
+  if (r.exceptionDetails) throw new Error(`page: ${r.exceptionDetails.text}`)
+  return r.result?.value
+}
+async function portFree(port) {
+  try {
+    await getJSON(port, '/json/version')
+    return false
+  } catch {
+    return true
+  }
+}
+async function waitFor(what, fn, timeoutMs = 90_000) {
+  const end = Date.now() + timeoutMs
+  for (;;) {
+    try {
+      const v = await fn()
+      if (v) return v
+    } catch {}
+    if (Date.now() > end) throw new Error(`timed out waiting for ${what}`)
+    await sleep(1000)
+  }
+}
+
+// --- The page: agents, views, counters ---
+
+const agentSel = `[...document.querySelectorAll('[title$=" · claude"]')]`
+const countAgents = (page) => evaluate(page, `${agentSel}.length`)
+async function selectAgent(page, i, view) {
+  await evaluate(page, `(() => { const el = ${agentSel}[${i}]; if (el) (el.closest('button,a,[role=button],[role=option],li') || el).click() })()`)
+  await sleep(900)
+  if (view) await evaluate(page, `document.querySelector('[role=tab][title=${view}]')?.click()`)
+  await sleep(2500)
+}
+// The bytes fetch() and the page's own loads received, summed from the
+// resource timing entries, which are then cleared: the buffer keeps 250
+const fetchCounter = `(() => {
+  const p = (window.__termotePerf ??= { bytes: 0, requests: 0 })
+  for (const e of performance.getEntriesByType('resource')) { p.bytes += e.decodedBodySize || e.encodedBodySize || 0; p.requests++ }
+  performance.clearResourceTimings()
+  return p
+})()`
+async function pageMetrics(page, gc = false) {
+  if (gc) await page.send('HeapProfiler.collectGarbage')
+  const heap = await page.send('Runtime.getHeapUsage')
+  const dom = await page.send('Memory.getDOMCounters')
+  const f = await evaluate(page, fetchCounter)
+  return {
+    heapMB: round(heap.usedSize / 1048576),
+    nodes: dom.nodes,
+    listeners: dom.jsEventListeners,
+    fetchMB: round(f.bytes / 1048576, 2),
+    requests: f.requests,
+  }
+}
+async function serverInfo(page) {
+  return evaluate(page, `fetch('/api/mux/health').then((r) => r.json()).then((h) => ({ pid: h.pid, version: h.version }))`)
+}
+// --deep: memory-infra numbers of the renderers, from the browser target
+async function memoryDump(browser) {
+  const events = []
+  let done
+  const finished = new Promise((r) => (done = r))
+  browser.on((d) => {
+    if (d.method === 'Tracing.dataCollected') events.push(...d.params.value)
+    if (d.method === 'Tracing.tracingComplete') done()
+  })
+  await browser.send('Tracing.start', {
+    traceConfig: { includedCategories: ['disabled-by-default-memory-infra'], memoryDumpConfig: { triggers: [] } },
+    transferMode: 'ReportEvents',
+  })
+  await browser.send('Tracing.requestMemoryDump', { levelOfDetail: 'detailed' })
+  await browser.send('Tracing.end')
+  await finished
+  const names = {}
+  for (const e of events) if (e.name === 'process_name') names[e.pid] = e.args.name
+  const out = { bufferMB: 0, blinkGcMB: 0, v8MB: 0, mallocMB: 0 }
+  for (const e of events) {
+    const a = e.args?.dumps?.allocators
+    if (!a || names[e.pid] !== 'Renderer') continue
+    const size = (k) => parseInt(a[k]?.attrs?.size?.value || '0', 16) / 1048576
+    out.bufferMB += size('partition_alloc/partitions/buffer')
+    out.blinkGcMB += size('blink_gc')
+    out.v8MB += size('v8')
+    out.mallocMB += size('malloc')
+  }
+  for (const k of Object.keys(out)) out[k] = round(out[k])
+  return out
+}
+async function heapSnapshot(page, file) {
+  const fd = fs.openSync(file, 'w')
+  page.on((d) => {
+    if (d.method === 'HeapProfiler.addHeapSnapshotChunk') fs.writeSync(fd, d.params.chunk)
+  })
+  await page.send('HeapProfiler.takeHeapSnapshot', { reportProgress: false })
+  fs.closeSync(fd)
+}
+
+// --- The server and its desktop-link, in WSL, from /proc ---
+
+const clockTicks = 100
+function procSample(pid) {
+  try {
+    const stat = fs.readFileSync(`/proc/${pid}/stat`, 'utf8')
+    const f = stat.slice(stat.lastIndexOf(')') + 2).split(' ')
+    const cpu = (Number(f[11]) + Number(f[12])) / clockTicks
+    const roll = fs.readFileSync(`/proc/${pid}/smaps_rollup`, 'utf8')
+    const kb = (k) => Number(roll.match(new RegExp(`^${k}:\\s+(\\d+)`, 'm'))?.[1] || 0)
+    return { cpu, rssMB: kb('Rss') / 1024, privateMB: (kb('Private_Clean') + kb('Private_Dirty')) / 1024 }
+  } catch {
+    return null
+  }
+}
+function exeOf(pid) {
+  try {
+    return fs.readlinkSync(`/proc/${pid}/exe`)
+  } catch {
+    return ''
+  }
+}
+// The desktop-link processes of the server's own binary
+function linkPids(exe) {
+  if (!exe) return []
+  const out = []
+  for (const d of fs.readdirSync('/proc')) {
+    if (!/^\d+$/.test(d)) continue
+    try {
+      const argv = fs.readFileSync(`/proc/${d}/cmdline`, 'utf8').split('\0')
+      if (argv[1] === 'desktop-link' && exeOf(d) === exe) out.push(Number(d))
+    } catch {}
+  }
+  return out
+}
+class WslSampler {
+  constructor(serverPid) {
+    this.serverPid = serverPid
+    this.exe = exeOf(serverPid)
+    this.last = new Map()
+    this.lastAt = Date.now()
+  }
+  sample() {
+    const now = Date.now()
+    const secs = (now - this.lastAt) / 1000
+    const kinds = {}
+    const add = (kind, pid) => {
+      const s = procSample(pid)
+      if (!s) return
+      const row = (kinds[kind] ??= { count: 0, privateMB: 0, commitMB: 0, cpuPct: 0 })
+      row.count++
+      row.privateMB += s.privateMB
+      row.commitMB += s.rssMB
+      const prev = this.last.get(pid)
+      if (prev !== undefined && secs > 0) row.cpuPct += Math.max(0, ((s.cpu - prev) / secs) * 100)
+      this.next.set(pid, s.cpu)
+    }
+    this.next = new Map()
+    if (this.serverPid) add('server (WSL)', this.serverPid)
+    for (const pid of linkPids(this.exe)) add('desktop-link (WSL)', pid)
+    this.last = this.next
+    this.lastAt = now
+    for (const r of Object.values(kinds)) {
+      r.privateMB = round(r.privateMB)
+      r.commitMB = round(r.commitMB)
+      r.cpuPct = round(r.cpuPct, 2)
+    }
+    return { t: now, kinds }
+  }
+}
+
+// --- Numbers ---
+
+function round(v, d = 1) {
+  const m = 10 ** d
+  return Math.round(v * m) / m
+}
+// Least-squares slope of (t ms, v) in units per minute
+function slopePerMin(points) {
+  if (points.length < 2) return 0
+  const n = points.length
+  const xs = points.map((p) => p[0] / 60000)
+  const mx = xs.reduce((a, b) => a + b, 0) / n
+  const my = points.reduce((a, p) => a + p[1], 0) / n
+  let num = 0
+  let den = 0
+  for (let i = 0; i < n; i++) {
+    num += (xs[i] - mx) * (points[i][1] - my)
+    den += (xs[i] - mx) ** 2
+  }
+  return den ? num / den : 0
+}
+// Per process kind over the idle window: private MB at its start and end,
+// growth in MB a minute, commit at its end, CPU average and peak
+function summarize(samples, from, to) {
+  const win = samples.filter((s) => s.t >= from && s.t <= to)
+  const kinds = new Set(win.flatMap((s) => Object.keys(s.kinds)))
+  const total = (s) => Object.values(s.kinds).reduce((a, r) => a + r.privateMB, 0)
+  const rows = {}
+  for (const k of [...kinds].sort()) {
+    const pts = win.filter((s) => s.kinds[k])
+    if (!pts.length) continue
+    const cpu = pts.map((s) => s.kinds[k].cpuPct)
+    rows[k] = {
+      count: pts.at(-1).kinds[k].count,
+      startMB: pts[0].kinds[k].privateMB,
+      endMB: pts.at(-1).kinds[k].privateMB,
+      mbPerMin: round(slopePerMin(pts.map((s) => [s.t, s.kinds[k].privateMB])), 2),
+      commitMB: pts.at(-1).kinds[k].commitMB,
+      cpuAvg: round(cpu.reduce((a, b) => a + b, 0) / cpu.length, 1),
+      cpuPeak: round(Math.max(...cpu), 1),
+    }
+  }
+  const tot = win.map((s) => [s.t, total(s)])
+  const cpuTot = win.map((s) => Object.values(s.kinds).reduce((a, r) => a + r.cpuPct, 0))
+  rows.total = {
+    count: win.length ? Object.values(win.at(-1).kinds).reduce((a, r) => a + r.count, 0) : 0,
+    startMB: round(tot[0]?.[1] ?? 0),
+    endMB: round(tot.at(-1)?.[1] ?? 0),
+    mbPerMin: round(slopePerMin(tot), 2),
+    commitMB: round(win.length ? Object.values(win.at(-1).kinds).reduce((a, r) => a + r.commitMB, 0) : 0),
+    cpuAvg: round(cpuTot.reduce((a, b) => a + b, 0) / (cpuTot.length || 1), 1),
+    cpuPeak: round(Math.max(0, ...cpuTot), 1),
+  }
+  return rows
+}
+
+// --- Setup ---
+
+if (!fs.existsSync(powershell)) fail('run this from WSL on Windows (powershell.exe not found)')
+const desktopExe = path.resolve(opt['desktop-exe'])
+if (scenarios.some((s) => s !== 'S4') && !fs.existsSync(desktopExe)) fail(`no desktop build at ${desktopExe}: make perf builds it`)
+if (!opt.real && !fs.existsSync(path.join(root, 'server/termote'))) fail('no server/termote: make build first')
+for (const p of [cdpPort, cdpPort + 1]) if (!(await portFree(p))) fail(`port ${p} already serves DevTools: choose --cdp-port`)
+
+const id = randomBytes(4).toString('hex')
+const winDirWsl = `/mnt/c/Users/Public/termote-perf-${id}`
+const winDir = `C:\\Users\\Public\\termote-perf-${id}`
+const linuxDir = fs.mkdtempSync('/tmp/termote-perf-')
+const demoDir = path.join(linuxDir, 'demo')
+const demoServer = path.join(root, 'scripts/perf/demo-server.sh')
+const distro = execFileSync('wslpath', ['-w', '/'])
+  .toString()
+  .trim()
+  .match(/^\\\\wsl(?:\.localhost|\$)\\([^\\]+)/i)?.[1]
+if (!distro) fail('cannot tell the WSL distro')
+let demoStarted = false
+const live = new Set()
+
+async function cleanup() {
+  for (const pidRoot of live) {
+    try {
+      ps('stop', { RootPid: pidRoot })
+    } catch {}
+  }
+  live.clear()
+  if (demoStarted) {
+    try {
+      execFileSync(demoServer, ['stop', demoDir], { stdio: 'ignore' })
+    } catch {}
+  }
+  // WebView2 lets go of its folder a moment after its process ends
+  for (let i = 0; i < 10 && fs.existsSync(winDirWsl); i++) {
+    try {
+      fs.rmSync(winDirWsl, { recursive: true, force: true })
+    } catch {
+      await sleep(1000)
+    }
+  }
+  fs.rmSync(linuxDir, { recursive: true, force: true })
+}
+for (const sig of ['SIGINT', 'SIGTERM']) {
+  process.on(sig, async () => {
+    log('stopping, cleaning up')
+    await cleanup()
+    process.exit(130)
+  })
+}
+
+fs.mkdirSync(winDirWsl, { recursive: true })
+// Its own file name: a second copy of the app would share the first one's
+// WebView2 browser process
+fs.copyFileSync(desktopExe, path.join(winDirWsl, 'termote-perf.exe'))
+// The Termote the app runs (TERMOTE_DESKTOP_TERMOTE): the demo's, or with
+// --real the distro's own as the app's WSL target runs it (a login shell)
+let cliScript
+if (opt.real) {
+  cliScript = path.join(linuxDir, 'cli.sh')
+  fs.writeFileSync(
+    cliScript,
+    `#!/bin/sh
+exec /bin/sh -lc 'c=termote
+if ! command -v termote >/dev/null 2>&1; then
+  f=\${XDG_DATA_HOME:-$HOME/.local/share}/termote/current/bin/termote
+  [ -x "$f" ] && c=$f
+fi
+exec "$c" "$@"' termote "$@"
+`,
+    { mode: 0o700 },
+  )
+} else {
+  cliScript = `${demoServer} cli ${demoDir}`
+}
+fs.writeFileSync(path.join(winDirWsl, 'termote.cmd'), `@"%SystemRoot%\\System32\\wsl.exe" -d ${distro} --exec ${cliScript} %*\r\n`)
+
+const info = ps('info')
+const commit = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: root }).toString().trim()
+const dirty = execFileSync('git', ['status', '--porcelain', '--untracked-files=no'], { cwd: root }).toString().trim() !== ''
+const run = {
+  date: new Date().toISOString().slice(0, 10),
+  commit: commit + (dirty ? '-dirty' : ''),
+  server: opt.real ? 'real' : 'demo',
+  os: info.os,
+  cpu: info.cpu,
+  logicalCpus: info.logicalCpus,
+  memoryGB: info.memoryGB,
+  idleMinutes: idleMin,
+  intervalSeconds: intervalSec,
+  rounds,
+  deep: opt.deep,
+  scenarios: {},
+}
+
+if (!opt.real) {
+  log('starting the demo server (scripts/perf/demo-server.sh)')
+  demoStarted = true
+  execFileSync(demoServer, ['start', demoDir], { stdio: ['ignore', 'ignore', 'inherit'] })
+}
+
+// --- One scenario ---
+
+const titles = {
+  S1: 'Desktop app, Terminal, idle',
+  S2: `Desktop app, Chat through every agent ×${rounds}, then idle`,
+  S3: 'Desktop app minimized, agent switches while hidden',
+  S4: `PWA in Chrome, Chat through every agent ×${rounds}, then idle`,
+}
+
+async function openTarget(kind, port, rootPid) {
+  const match = kind === 'chrome' ? (u) => u.startsWith('http://127.0.0.1:') : (u) => u.startsWith('http://wails.localhost')
+  const target = await waitFor('the page on DevTools', async () => (await getJSON(port, '/json/list')).find((p) => p.type === 'page' && match(p.url)))
+  const version = await getJSON(port, '/json/version')
+  const page = await cdp(target.webSocketDebuggerUrl)
+  const browser = await cdp(version.webSocketDebuggerUrl)
+  log(`${kind} ${version.Browser} up (pid ${rootPid})`)
+  return { page, browser, browserVersion: version.Browser }
+}
+
+async function scenario(name) {
+  const chrome = name === 'S4'
+  const port = chrome ? cdpPort + 1 : cdpPort
+  const dataDir = `${winDir}\\${name}`
+  if (!opt.real) {
+    // A fresh server for each scenario: from its saved config, sockets only,
+    // for the app; on 127.0.0.1 with a password for Chrome
+    execFileSync(demoServer, ['serve', demoDir, chrome ? 'web' : 'app'], { stdio: ['ignore', 'ignore', 'inherit'] })
+  }
+  let rootPid
+  if (chrome) {
+    const origin = `http://127.0.0.1:${opt.real ? serverPort : fs.readFileSync(path.join(demoDir, 'port'), 'utf8').trim()}`
+    rootPid = ps('launch-chrome', { Exe: opt.chrome, DataDir: dataDir, Port: port, Url: `${origin}${opt.real ? '/pair' : '/login'}` }).pid
+  } else {
+    rootPid = ps('launch-app', { Exe: `${winDir}\\termote-perf.exe`, DataDir: dataDir, Termote: `${winDir}\\termote.cmd`, Port: port }).pid
+  }
+  live.add(rootPid)
+  const { page, browser, browserVersion } = await openTarget(chrome ? 'chrome' : 'desktop', port, rootPid)
+  if (chrome) {
+    // Your own server: signed in like a phone, with a pairing code typed
+    // into /pair. The demo: its password on /login. Neither is printed.
+    const fields = opt.real
+      ? { code: JSON.parse(execFileSync(cliScript, ['pair', '--json', '--role=full', '--name=Termote perf (Chrome)', '--expires=12h']).toString()).code }
+      : { username: 'admin', password: fs.readFileSync(path.join(demoDir, 'pass'), 'utf8').trim() }
+    const first = Object.keys(fields)[0]
+    await waitFor('the sign-in form', () => evaluate(page, `!!document.querySelector('input[name=${first}]')`))
+    await evaluate(
+      page,
+      `(() => { const f = ${JSON.stringify(fields)}; for (const [k, v] of Object.entries(f)) document.querySelector('input[name=' + k + ']').value = v; document.querySelector('form').submit() })()`,
+    )
+  }
+  const agents = await waitFor('the agents', () => countAgents(page), 120_000)
+  await sleep(5000)
+  const server = await serverInfo(page)
+  const wsl = new WslSampler(server.pid)
+  log(`${name}: ${titles[name]} (${agents} agents, server ${server.version})`)
+
+  // Samples: Windows from sample.ps1, WSL from /proc, the page every 30 s
+  const samples = []
+  const stopFile = `${winDirWsl}/${name}.stop`
+  const sampler = spawn(
+    powershell,
+    psArgs('sample', { RootPid: rootPid, Kind: chrome ? 'chrome' : 'desktop', IntervalSec: intervalSec, DurationSec: 7200, StopFile: `${winDir}\\${name}.stop` }),
+    { cwd: winCwd, stdio: ['ignore', 'pipe', 'inherit'] },
+  )
+  let buf = ''
+  sampler.stdout.on('data', (d) => {
+    buf += d
+    let i
+    while ((i = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, i).trim()
+      buf = buf.slice(i + 1)
+      if (!line.startsWith('{')) continue
+      const s = JSON.parse(line)
+      if (s.error) continue
+      // The server's numbers join the Windows sample taken at the same time
+      const w = wsl.sample()
+      samples.push({ t: s.t, kinds: { ...s.kinds, ...w.kinds } })
+    }
+  })
+  const samplerDone = new Promise((r) => sampler.on('close', r))
+  const pageSamples = []
+  await evaluate(page, 'performance.setResourceTimingBufferSize(5000)')
+  let paging = true
+  const pageLoop = (async () => {
+    while (paging) {
+      try {
+        pageSamples.push({ t: Date.now(), ...(await pageMetrics(page)) })
+      } catch {}
+      for (let i = 0; i < 30 && paging; i++) await sleep(1000)
+    }
+  })()
+
+  // The scenario's actions, then the idle window that is measured
+  const n = agents
+  if (name === 'S1') {
+    await evaluate(page, `document.querySelector('[role=tab][title=Terminal]')?.click()`)
+  } else if (name === 'S2' || name === 'S4') {
+    for (let r = 0; r < rounds; r++) for (let i = 0; i < n; i++) await selectAgent(page, i, 'Chat')
+  } else if (name === 'S3') {
+    // One visible round first: hidden, Chat loads no conversation
+    for (let i = 0; i < n; i++) await selectAgent(page, i, 'Chat')
+    ps('minimize', { RootPid: rootPid })
+  }
+  await sleep(intervalSec * 1000 + 2000)
+  const idleFrom = Date.now()
+  const before = await pageMetrics(page, true)
+  const idleEnd = idleFrom + idleMin * 60000
+  if (name === 'S3') {
+    // An agent switch every two minutes while hidden
+    let i = 0
+    while (Date.now() + 120_000 <= idleEnd) {
+      await sleep(120_000)
+      await selectAgent(page, i++ % n, 'Chat')
+    }
+  }
+  await sleep(Math.max(0, idleEnd - Date.now()))
+  const after = await pageMetrics(page, true)
+  const serverAfter = await serverInfo(page).catch(() => ({}))
+  let deep
+  if (opt.deep) {
+    deep = await memoryDump(browser)
+    if (opt['snapshot-dir']) {
+      fs.mkdirSync(opt['snapshot-dir'], { recursive: true })
+      await heapSnapshot(page, path.join(opt['snapshot-dir'], `${run.date}-${name}.heapsnapshot`))
+    }
+  }
+  paging = false
+  await pageLoop
+  fs.writeFileSync(stopFile, '')
+  await samplerDone
+
+  if (opt.real) {
+    // The device this copy paired on your server goes again
+    await evaluate(
+      page,
+      `fetch('/api/mux/devices').then((r) => r.json()).then((d) => { const me = (d.devices || []).find((x) => x.current); return me && fetch('/api/mux/devices/' + encodeURIComponent(me.id), { method: 'DELETE', headers: { 'Content-Type': 'application/json' } }).then((r) => r.status) })`,
+    ).catch(() => log('could not revoke the device this run paired: revoke it in Settings > Devices'))
+  }
+  page.close()
+  browser.close()
+  ps('stop', { RootPid: rootPid })
+  live.delete(rootPid)
+  await sleep(3000)
+
+  return {
+    title: titles[name],
+    client: chrome ? 'chrome' : 'webview2',
+    browserVersion,
+    agents,
+    serverVersion: server.version,
+    serverRestarted: serverAfter.pid !== undefined && serverAfter.pid !== server.pid,
+    processes: summarize(samples, idleFrom, idleEnd + intervalSec * 2000),
+    page: {
+      heapMB: [before.heapMB, after.heapMB],
+      nodes: [before.nodes, after.nodes],
+      listeners: [before.listeners, after.listeners],
+      fetchMB: round(after.fetchMB - before.fetchMB, 2),
+      requests: after.requests - before.requests,
+    },
+    deep,
+  }
+}
+
+// --- Run ---
+
+try {
+  for (const name of scenarios) {
+    if (name === 'S4' && opt.real) {
+      try {
+        await fetch(`http://127.0.0.1:${serverPort}/api/mux/health`, { signal: AbortSignal.timeout(3000) })
+      } catch {
+        log(`S4 skipped: nothing answers on 127.0.0.1:${serverPort} (--port)`)
+        continue
+      }
+    }
+    run.scenarios[name] = await scenario(name)
+  }
+} catch (e) {
+  log(`failed: ${e.message}`)
+  await cleanup()
+  process.exit(1)
+}
+await cleanup()
+
+// --- Results ---
+
+const first = Object.values(run.scenarios)[0]
+run.termote = first?.serverVersion || 'unknown'
+run.webview2 = Object.values(run.scenarios).find((s) => s.client === 'webview2')?.browserVersion?.replace(/^Edg\//, '') || ''
+run.chrome = run.scenarios.S4?.browserVersion?.replace(/^Chrome\//, '') || ''
+run.agents = first?.agents ?? 0
+run.jobs = opt.real ? null : 6
+
+const recordsDir = path.join(root, 'docs/records/perf')
+const jsonl = path.join(recordsDir, 'results.jsonl')
+const previous = fs.existsSync(jsonl)
+  ? fs
+      .readFileSync(jsonl, 'utf8')
+      .split('\n')
+      .filter(Boolean)
+      .map((l) => JSON.parse(l))
+      .filter((r) => r.server === run.server && r.deep === run.deep)
+      .at(-1)
+  : undefined
+
+const fmt = (v) => (v === undefined || v === null ? '–' : String(v))
+function scenarioMarkdown(name, s) {
+  const lines = [`## ${name}: ${s.title}`, '']
+  lines.push(`${s.agents} agents, ${s.client === 'chrome' ? 'Chrome' : 'WebView2'} ${s.browserVersion.replace(/^\w+\//, '')}${s.serverRestarted ? ', **the server restarted during the run**' : ''}.`)
+  lines.push('')
+  lines.push('| Process | Count | Private start (MB) | Private end (MB) | Growth (MB/min) | Commit end (MB) | CPU avg (%) | CPU peak (%) |')
+  lines.push('| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |')
+  for (const [k, r] of Object.entries(s.processes)) {
+    const label = k === 'total' ? '**Total**' : k
+    lines.push(`| ${label} | ${r.count} | ${r.startMB} | ${r.endMB} | ${r.mbPerMin} | ${r.commitMB} | ${r.cpuAvg} | ${r.cpuPeak} |`)
+  }
+  lines.push('')
+  const p = s.page
+  lines.push('| Page | Idle start | Idle end |')
+  lines.push('| --- | ---: | ---: |')
+  lines.push(`| JS heap after GC (MB) | ${p.heapMB[0]} | ${p.heapMB[1]} |`)
+  lines.push(`| DOM nodes | ${p.nodes[0]} | ${p.nodes[1]} |`)
+  lines.push(`| Event listeners | ${p.listeners[0]} | ${p.listeners[1]} |`)
+  lines.push('')
+  lines.push(`While idle the page fetched ${p.requests} responses, ${p.fetchMB} MB of bodies.`)
+  if (s.deep) {
+    lines.push('')
+    lines.push(`Memory-infra (renderers): buffer partition ${s.deep.bufferMB} MB, Blink GC ${s.deep.blinkGcMB} MB, V8 ${s.deep.v8MB} MB, malloc ${s.deep.mallocMB} MB.`)
+  }
+  return lines.join('\n')
+}
+const front = [
+  '---',
+  `date: ${run.date}`,
+  `commit: ${run.commit}`,
+  `termote: ${run.termote}`,
+  `server: ${run.server}`,
+  `os: ${run.os}`,
+  `cpu: ${run.cpu} (${run.logicalCpus} logical)`,
+  `memoryGB: ${run.memoryGB}`,
+  `webview2: ${fmt(run.webview2)}`,
+  `chrome: ${fmt(run.chrome)}`,
+  `agents: ${run.agents}`,
+  `jobs: ${fmt(run.jobs)}`,
+  `idleMinutes: ${run.idleMinutes}`,
+  `intervalSeconds: ${run.intervalSeconds}`,
+  `deep: ${run.deep}`,
+  '---',
+]
+const body = [
+  `# Termote ${run.termote}: RAM and CPU on Windows, ${run.date}`,
+  '',
+  `Measured with \`make perf\` (docs/performance-measurement.md) against the ${run.server === 'demo' ? 'fixed demo server' : "user's own server"}. Private is the private working set (Task Manager's Memory column; Rss for processes in WSL); CPU is a percentage of one logical core, averaged over the idle window.`,
+  '',
+  ...Object.entries(run.scenarios).map(([n, s]) => `${scenarioMarkdown(n, s)}\n`),
+]
+const markdown = `${[...front, '', ...body].join('\n').trimEnd()}\n`
+
+// The comparison with the previous run of the same kind
+function compareTable() {
+  const rows = [['Scenario', 'Total end (MB)', 'Growth (MB/min)', 'CPU avg (%)', 'JS heap end (MB)', 'Fetched (MB)']]
+  for (const [n, s] of Object.entries(run.scenarios)) {
+    const p = previous?.scenarios?.[n]
+    const cell = (now, before) => (before === undefined ? String(now) : `${now} (was ${before})`)
+    rows.push([
+      n,
+      cell(s.processes.total.endMB, p?.processes?.total?.endMB),
+      cell(s.processes.total.mbPerMin, p?.processes?.total?.mbPerMin),
+      cell(s.processes.total.cpuAvg, p?.processes?.total?.cpuAvg),
+      cell(s.page.heapMB[1], p?.page?.heapMB?.[1]),
+      cell(s.page.fetchMB, p?.page?.fetchMB),
+    ])
+  }
+  const widths = rows[0].map((_, i) => Math.max(...rows.map((r) => r[i].length)))
+  return rows.map((r) => r.map((c, i) => c.padEnd(widths[i])).join('  ')).join('\n')
+}
+process.stdout.write(`\n${previous ? `Compared with ${previous.date} (${previous.termote}, ${previous.commit}):` : 'No earlier run of this kind to compare with.'}\n${compareTable()}\n`)
+
+if (!opt['no-record']) {
+  fs.mkdirSync(recordsDir, { recursive: true })
+  let file = path.join(recordsDir, `${run.date}-${run.termote}-windows.md`)
+  for (let i = 2; fs.existsSync(file); i++) file = path.join(recordsDir, `${run.date}-${run.termote}-windows-${i}.md`)
+  fs.writeFileSync(file, markdown)
+  fs.appendFileSync(jsonl, `${JSON.stringify(run)}\n`)
+  process.stdout.write(`\nWrote ${path.relative(root, file)} and appended to ${path.relative(root, jsonl)}\n`)
+} else {
+  process.stdout.write(`\n${markdown}`)
+}

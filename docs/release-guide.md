@@ -16,6 +16,14 @@ publishes the release.
 | Manual (local)  | `make release VERSION=x.y.z`            | Quick release                   |
 | Manual (remote) | GitHub Actions → Release → Run workflow | Remote trigger (on `main`)      |
 
+## Before a Release
+
+- [ ] Go through the [self-test checklist](self-test-checklist.md) for what the release changes.
+- [ ] Measure RAM and CPU: `make perf` from WSL on the Windows machine
+      ([performance-measurement.md](performance-measurement.md)), then commit its record in
+      `docs/records/perf/` with the release. Look into any scenario whose total memory at the end, growth or
+      CPU rose against the previous run it prints.
+
 ## Version Strategy
 
 ### Semantic Versioning
