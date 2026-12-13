@@ -21,6 +21,12 @@ export default {
   'chat.running.monitor': 'monitor',
   'chat.running.workflow': 'workflow',
   'chat.running.untitled': 'Background command',
+  'chat.running.nothing': 'Nothing running right now',
+  'chat.running.ended_one': '{count} recently ended',
+  'chat.running.ended_other': '{count} recently ended',
+  'chat.running.endedChip_one': '{count} ended',
+  'chat.running.endedChip_other': '{count} ended',
+  'chat.running.openEnded': 'Show what ended recently',
   // A message waiting in the agent's queue, under the conversation until
   // the agent takes it
   'chat.queued.label': 'Queued',
