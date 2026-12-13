@@ -28,13 +28,18 @@ const LOG = `(() => {
       if (e.target !== ta) return
       const line = [t, e.key ?? '', e.keyCode ?? '', e.isComposing ? 'C' : '', e.inputType ?? '',
         JSON.stringify(e.data ?? ''), 'at=' + JSON.stringify(ta.value)].join(' ')
-      const i = window.__imeLog.push(line) - 1
-      setTimeout(() => { window.__imeLog[i] += ' after=' + JSON.stringify(ta.value) })
+      // Its own record, not its index: a read may empty the log before the timer runs.
+      const rec = { line }
+      window.__imeLog.push(rec)
+      setTimeout(() => { rec.line += ' after=' + JSON.stringify(ta.value) })
     }, true)
   return 'recording'
 })()`
-const LOG_READ = `(() => {
-  const log = (window.__imeLog ?? ['not recording: run --log first']).splice(0)
+// Waits a task first, so the last events' "after" values are in.
+const LOG_READ = `(async () => {
+  if (!window.__imeLog) return ['not recording: run --log first']
+  await new Promise((r) => setTimeout(r))
+  const log = window.__imeLog.splice(0).map((r) => r.line)
   return [...log, 'textarea: ' + JSON.stringify(document.querySelector('.xterm-helper-textarea')?.value)]
 })()`
 // A URL that differs only in its fragment would not load the document again: set the fragment,

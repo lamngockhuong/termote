@@ -27,7 +27,15 @@ The scripts are in `scripts/dev/`:
 ### A throwaway server
 
 Never test against your own server: build one and run it with its own home, XDG directories and
-tmux socket, listening on 127.0.0.1 only, without sign-in (nothing outside the machine reaches it):
+tmux socket, listening on 127.0.0.1 only, without sign-in.
+
+Without sign-in, anything that reaches the port gets a shell as you: any process on this machine,
+any other user of it, and, through `adb reverse`, any app on the phone. Its own home and socket
+keep its state apart, not what its shell can do. Run it only on a machine and a phone you trust,
+and only while you test; stop it as soon as you are done.
+
+All the commands below run in one shell, so `$T`, `$SOCK` and `$SERVER` stay set; the server runs
+in the background and logs to `$T/serve.log`.
 
 ```bash
 T=$(mktemp -d)                  # absolute and new; short enough for the tmux socket in it
@@ -41,7 +49,8 @@ env -u TMUX SHELL=/bin/bash HOME="$R/home" XDG_CONFIG_HOME="$R/xdg/config" \
   XDG_DATA_HOME="$R/xdg/data" XDG_STATE_HOME="$R/xdg/state" XDG_CACHE_HOME="$R/xdg/cache" \
   XDG_RUNTIME_DIR="$R/xdg/runtime" TERMOTE_MUX=tmux TERMOTE_NO_AUTH=true TERMOTE_BIND=127.0.0.1 \
   TERMOTE_PORT=7695 TMUX_SESSION=phone TMUX_SOCKET="$SOCK" TERMOTE_PWA_DIR="$T/pwa" \
-  "$T/termote" serve
+  "$T/termote" serve >"$T/serve.log" 2>&1 &
+SERVER=$!
 ```
 
 The tmux socket is new for each run, so the server never reaches a tmux server that already runs;
@@ -119,7 +128,7 @@ the gear on the keyboard.
 ### Cleanup
 
 Close the tab (`curl http://127.0.0.1:9333/json/close/<id>`), set the default keyboard back, stop
-the server and `tmux -S "$SOCK" kill-server`, then remove only this test's mappings:
+the server (`kill "$SERVER"`) and `tmux -S "$SOCK" kill-server`, then remove only this test's mappings:
 `adb reverse --remove tcp:7695; adb forward --remove tcp:9333`. `rm -rf "$T"` last.
 
 ## Keyboards
