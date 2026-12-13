@@ -18,6 +18,8 @@ export default {
     'markdown, chat, câu trả lời, tiêu đề, mã, màu sắc, editorial, tinted, colorful, plain',
   'settings.keywords.chatWidth':
     'chat, độ rộng, cột, màn hình rộng, dòng dài, hẹp, rộng, toàn màn hình, narrow, wide, full',
+  'settings.keywords.chatBackgroundBar':
+    'chat, chạy nền, lệnh, shell, monitor, đang chạy, thanh, background, run_in_background',
   'settings.keywords.theme': 'nền tối, nền sáng, ban đêm',
   'settings.keywords.language': 'tiếng Việt, tiếng Anh, bản dịch',
   'settings.keywords.font': 'font chữ, kiểu chữ',
@@ -215,6 +217,9 @@ export default {
     'Lần đầu một tab hiện trên thiết bị này, nó mở ở Terminal (mặc định) hoặc Chat. Trên shell trống, Chat cho bạn khởi động Claude Code, Codex hay một agent khác. Tab chưa có Chat lúc mở và pane vừa tách trong một tab vẫn mở ở Terminal. Bạn đổi chế độ xem trên thanh tiêu đề lúc nào cũng được, và tab để ở chế độ nào thì lần sau mở lại đúng chế độ đó',
   'settings.keywords.newTabView':
     'chế độ xem mặc định, chế độ chat, chế độ terminal, phiên mới, thêm tab',
+  'settings.chatBackgroundBar': 'Thanh lệnh chạy nền',
+  'settings.chatBackgroundBarDesc':
+    'Trong Chat, khi một lượt kết thúc mà còn lệnh chạy nền, một thanh phía trên ô nhập tin ghi tên các lệnh đó và thời gian đã chạy, dù hội thoại đang cuộn tới đâu. Tắt thì một dòng ở cuối hội thoại chỉ báo số lượng.',
 
   'settings.ime': 'Cách gửi chữ từ ô nhập',
   'settings.ime.sendOnly': 'Chỉ gửi chữ',

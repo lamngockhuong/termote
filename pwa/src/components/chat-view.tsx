@@ -34,6 +34,7 @@ import type {
 } from '../hooks/use-mux-api'
 import { useNewKeys } from '../hooks/use-new-keys'
 import { useResumeSession } from '../hooks/use-resume-session'
+import { useSettings } from '../hooks/use-settings'
 import { startUnderWay } from '../hooks/use-start-agent'
 import { useT } from '../i18n/i18n-context'
 import { toAgentStatus } from '../types/session'
@@ -56,6 +57,7 @@ import {
   ChatBackground,
 } from './chat-activity-row'
 import { ChatAsks } from './chat-asks'
+import { ChatBackgroundBar } from './chat-background-bar'
 import { ChatFileLinkContext } from './chat-file-link'
 import { ChatImageViewer } from './chat-image-viewer'
 import { ChatCommandsContext, ChatMarkdownContext } from './chat-message'
@@ -275,6 +277,9 @@ function AgentChat({
   const sessionShown = hadSession.pane === session.paneId && hadSession.had
   const commands = useChatCommands(session.paneId, session.agentName)
   const { t: translate } = useT()
+  // Settings → Appearance → Background commands bar: what a finished turn
+  // left running in a bar above the composer instead of the list's last row
+  const backgroundBar = useSettings().settings.chatBackgroundBar
   // A message that came in after the conversation showed fades in: not its
   // history, nor older messages loaded above it (before the first one known)
   const isNew = useNewKeys(
@@ -805,6 +810,7 @@ function AgentChat({
                       // it, so its working row shows at once
                       <ChatActivityRow activity={null} agent={agent} />
                     ) : (
+                      !backgroundBar &&
                       chatInputAgent(session.agentName) &&
                       session.paneId && (
                         <ChatBackground
@@ -850,6 +856,19 @@ function AgentChat({
           )
         )}
       </div>
+      {/* What the finished turn left running, kept in view (the list
+          scrolls, this bar does not) */}
+      {backgroundBar &&
+        status !== 'working' &&
+        chatInputAgent(session.agentName) &&
+        session.paneId && (
+          <ChatBackgroundBar
+            paneId={session.paneId}
+            status={status}
+            entries={t.entries}
+            clockOffset={clockOffset ?? 0}
+          />
+        )}
       {/* Only Claude Code's and OpenCode's sessions have a subagent tree */}
       {subagentAgent(session.agentName) && paneId && (
         <ChatSubagents

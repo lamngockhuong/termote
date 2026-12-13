@@ -1433,6 +1433,56 @@ describe('ChatView agent state', () => {
     expect(screen.queryByRole('status')).toBeNull()
   })
 
+  it('keeps the background row in the conversation by default, no bar', () => {
+    promptStore.activity = {
+      label: 'Cogitated',
+      elapsed: 3,
+      background: '1 shell',
+    }
+    set({ entries: entries(1), status: 'idle' })
+    const { container } = render(<ChatView {...props} />)
+    const list = screen.getByRole('region', { name: 'Conversation' })
+    expect(list).toHaveTextContent('Turn done · 1 shell still running')
+    expect(container.querySelector('[data-chat-background]')).toBeNull()
+  })
+
+  it('moves what still runs to a bar above the composer when turned on', () => {
+    localStorage.setItem(
+      'termote-settings',
+      JSON.stringify({ chatBackgroundBar: true }),
+    )
+    try {
+      promptStore.activity = {
+        label: 'Cogitated',
+        elapsed: 3,
+        background: '1 shell',
+      }
+      const bg: TranscriptEntry = {
+        id: 'bg',
+        role: 'assistant',
+        ts: new Date().toISOString(),
+        parts: [
+          {
+            kind: 'tool',
+            tool: 'Bash',
+            toolId: 't1',
+            input: 'pnpm test:integration',
+            background: true,
+          },
+        ],
+      }
+      set({ entries: [...entries(1), bg], status: 'idle' })
+      const { container } = render(<ChatView {...props} />)
+      const bar = container.querySelector('[data-chat-background]')
+      expect(bar).toHaveTextContent('1 shell running')
+      expect(bar).toHaveTextContent('pnpm test:integration')
+      const list = screen.getByRole('region', { name: 'Conversation' })
+      expect(list).not.toHaveTextContent('still running')
+    } finally {
+      localStorage.removeItem('termote-settings')
+    }
+  })
+
   it('shows the messages waiting in the queue until the transcript has them', () => {
     const user = (id: string, text: string): TranscriptEntry => ({
       id,

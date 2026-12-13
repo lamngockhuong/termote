@@ -23,6 +23,8 @@ export default {
     'markdown, chat, reply, headings, inline code, colors, editorial, tinted, colorful, plain',
   'settings.keywords.chatWidth':
     'chat, width, column, wide screen, line length, narrow, wide, full, max-width',
+  'settings.keywords.chatBackgroundBar':
+    'chat, background, shell, monitor, running, bar, run_in_background',
   'settings.keywords.theme': 'dark mode, light mode, night',
   'settings.keywords.language': 'locale, translation, Vietnamese, English',
   'settings.keywords.font': 'typeface, Nerd Font',
@@ -222,6 +224,9 @@ export default {
     'The view a tab opens on the first time you show it here: Terminal (the default) or Chat, which offers to start Claude Code, Codex or another agent in a plain shell. A tab without Chat when it opens, and a pane split in a tab, open on Terminal. The header switches views any time, and a tab you left on a view comes back on it',
   'settings.keywords.newTabView':
     'default view, chat mode, terminal mode, new session, add tab',
+  'settings.chatBackgroundBar': 'Background commands bar',
+  'settings.chatBackgroundBarDesc':
+    'In Chat, once a turn ends with commands still running in the background, a bar above the message box names them and how long they have run, wherever the conversation is scrolled. Off, a row at the end of the conversation says how many.',
   // Keyboard
   'settings.ime': 'Text input send behavior',
   'settings.ime.sendOnly': 'Send text only',

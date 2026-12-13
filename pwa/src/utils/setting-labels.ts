@@ -13,6 +13,7 @@ export const SETTING_LABEL: Record<string, MessageKey> = {
   markdownStyle: 'settings.markdownStyle',
   chatWidth: 'settings.chatWidth',
   newTabView: 'settings.newTabView',
+  chatBackgroundBar: 'settings.chatBackgroundBar',
   language: 'settings.language',
   terminalFontSize: 'settings.key.terminalFontSize',
   terminalFont: 'settings.font',
