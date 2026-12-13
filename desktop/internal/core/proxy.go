@@ -30,7 +30,8 @@ import (
 //     icon's badge, the update check, starting the update of the target and
 //     the app, the target's server and start options, opening it on a
 //     phone and its password, its machines, logs and skill
-//     (tools_page.go), opening a window, a page's title;
+//     (tools_page.go), the app's own settings (app_settings.go), opening a
+//     window, a page's title;
 //     windows.go), an image of another host for a previewed Markdown file
 //     (remote_image.go), with the token
 //     too; /desktop/offline and /desktop/retry are pages the window is sent
@@ -173,6 +174,9 @@ type Proxy struct {
 	// RecheckUpdate reads the target's version again for an update whose
 	// wait for the server ran out.
 	RecheckUpdate func()
+	// AppSettings serves the app's own settings (app_settings.go); nil
+	// answers its route 404.
+	AppSettings *AppSettingsAPI
 	// OpenWindow, OpenInMain and SetTitle serve the window routes
 	// (windows.go); nil answers them 404.
 	OpenWindow WindowOpener
@@ -381,6 +385,8 @@ func (p *Proxy) serveOwn(w http.ResponseWriter, r *http.Request) {
 		p.serveWindowMain(w, r)
 	case "/desktop/title":
 		p.serveTitle(w, r)
+	case AppSettingsPath:
+		p.serveAppSettings(w, r)
 	case "/desktop/image":
 		if p.RemoteImages == nil {
 			writeJSONCode(w, http.StatusNotFound, "not_found", "not found")

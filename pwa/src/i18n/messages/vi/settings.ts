@@ -1013,6 +1013,17 @@ export default {
   'settings.signOut.logoutClearDesc':
     'Nên dùng trên máy dùng chung: xóa luôn các tab, bản nháp và workspace đã ẩn mà ứng dụng này đang lưu.',
   'settings.signOut.logoutClearButton': 'Đăng xuất và xóa',
+  'settings.group.desktopApp': 'Ứng dụng desktop',
+  'settings.keywords.desktopApp':
+    'khay hệ thống, chạy nền, đóng cửa sổ, thoát, dock',
+  'settings.desktopApp.closeToBackground': 'Đóng cửa sổ vẫn chạy nền',
+  'settings.desktopApp.closeToBackgroundDesc.tray':
+    'Thông báo và số agent đang chờ vẫn tiếp tục. Muốn thoát hẳn, chọn Thoát Termote trong menu của biểu tượng ở khay hệ thống.',
+  'settings.desktopApp.closeToBackgroundDesc.dock':
+    'Thông báo và số trên biểu tượng Dock vẫn tiếp tục. Muốn thoát hẳn, bấm Cmd+Q hoặc chọn Thoát trong menu của biểu tượng Dock.',
+  'settings.desktopApp.noTray':
+    'Desktop của bạn không hiện biểu tượng khay hệ thống, nên đóng cửa sổ sẽ thoát Termote.',
+  'settings.desktopApp.error': 'Ứng dụng desktop không trả lời. Hãy thử lại.',
   'settings.group.skills': 'Skill',
   'settings.skills.intro':
     'Skill điều phối đi kèm Termote giúp Claude Code và Codex theo dõi và điều khiển các agent trong những pane khác. Skill chỉ nằm trong thư mục riêng của nó; gỡ skill không xóa gì khác.',

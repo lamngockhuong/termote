@@ -171,12 +171,14 @@ func validDistro(name string) bool {
 	return true
 }
 
-// Settings is what the app keeps in its config dir: the chosen target, and
-// the targets the app has signed in to once (automatic pairing runs on a
-// target's first run only, so a sign-out or a revoke keeps its effect).
+// Settings is what the app keeps in its config dir: the chosen target, the
+// targets the app has signed in to once (automatic pairing runs on a
+// target's first run only, so a sign-out or a revoke keeps its effect), and
+// the app's own settings (app_settings.go).
 type Settings struct {
-	Target   string   `json:"target"`
-	SignedIn []string `json:"signedIn,omitempty"`
+	Target   string      `json:"target"`
+	SignedIn []string    `json:"signedIn,omitempty"`
+	App      AppSettings `json:"app"`
 }
 
 // SettingsStore reads and writes the settings in dir, one change at a time.
@@ -275,7 +277,7 @@ func LoadSettings(dir string) Settings {
 
 // SaveSettings writes s in dir.
 func SaveSettings(dir string, s Settings) error {
-	b, _ := json.Marshal(s) // strings: it cannot fail
+	b, _ := json.Marshal(s) // strings and booleans: it cannot fail
 	return writePrivate(filepath.Join(dir, "settings.json"), b)
 }
 

@@ -136,8 +136,14 @@ type desktop struct {
 	confirm   func() bool
 	handoff   atomic.Pointer[core.Handoff]
 	// sessionEnding: the OS ends the session (Windows logoff or shutdown),
-	// so a ready update is not installed on this quit.
+	// so a ready update is not installed on this quit, and the main window
+	// closes instead of hiding.
 	sessionEnding atomic.Bool
+	// quitting: the app quits for good (quit, or Wails' own quit asked
+	// ShouldQuit), so closing the main window no longer hides it.
+	quitting atomic.Bool
+	// hintSending: the notice that the app still runs is being sent.
+	hintSending atomic.Bool
 	// pageUpdate: the Updater's run started from the old-termote page,
 	// where no PWA loads; its end sends the window back to Termote.
 	pageUpdate atomic.Bool
@@ -157,6 +163,8 @@ type desktop struct {
 	targetMenu *application.MenuItem
 	reloadItem *application.MenuItem
 	quitItem   *application.MenuItem
+	// showItem opens the main window again (the tray icon's menu only).
+	showItem *application.MenuItem
 
 	// wins are the app's windows (windows.go); trayMode: the menu is on a
 	// tray icon.
@@ -174,6 +182,8 @@ func (d *desktop) run(files fs.FS) {
 	d.proxy.Save = d.askSavePath
 	d.proxy.OpenWindow, d.proxy.OpenInMain, d.proxy.SetTitle = d.openWindow, d.openInMain, d.setTitle
 	d.proxy.Settings = d.settings
+	d.trayMode = useTray(runtime.GOOS, statusNotifierHost)
+	d.proxy.AppSettings = &core.AppSettingsAPI{Store: d.settings, Tray: d.trayMode}
 	d.proxy.AutoPair = core.NewAutoPairer(core.RunCommand)
 	d.proxy.OnSignedIn = func() {
 		d.feed.Wake()
@@ -235,7 +245,10 @@ func (d *desktop) run(files fs.FS) {
 			Handler:    application.AssetFileServerFS(files),
 			Middleware: d.proxy.Middleware,
 		},
-		Mac:     application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
+		// Off: a hidden main window must not make macOS quit the app when
+		// the last window on screen closes. windowClosing quits instead when
+		// the main window closes for good.
+		Mac:     application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: false},
 		Linux:   application.LinuxOptions{ProgramName: "termote-desktop"},
 		Windows: d.windowsOptions(),
 		// A release build (-tags production, no DevTools) gets a Wails logger
@@ -246,12 +259,18 @@ func (d *desktop) run(files fs.FS) {
 		// starts its new copy there and waits for it (on macOS the process
 		// ends right after, Run never returns).
 		PostShutdown: d.afterShutdown,
+		// Every quit asks this first, Wails' own too (macOS's Quit, Cmd+Q
+		// and the Dock's menu): the main window, closed on the way out,
+		// closes then instead of hiding.
+		ShouldQuit: func() bool {
+			d.quitting.Store(true)
+			return true
+		},
 	})
 	d.app.HandleStream(core.StreamName, func(c *application.StreamConn) { d.proxy.ServeStream(c) })
 
 	saved := d.settings.Load()
 	pick := saved.Target == "" && len(d.targets) > 1
-	d.trayMode = useTray(runtime.GOOS, statusNotifierHost)
 	d.menuBar = d.menu(d.trayMode)
 	if d.trayMode {
 		d.tray = d.app.SystemTray.New().SetIcon(appIcon).SetMenu(d.menuBar).OnClick(d.showWindow)
@@ -266,6 +285,16 @@ func (d *desktop) run(files fs.FS) {
 	opts.Hidden = pick
 	d.win = d.app.Window.NewWithOptions(opts)
 	d.wins.setMain(d.win)
+	if runtime.GOOS == "darwin" {
+		// A hiding asked in full screen ends once full screen did (hideMain).
+		d.win.OnWindowEvent(events.Mac.WindowDidExitFullScreen, func(*application.WindowEvent) {
+			if d.wins.takeHideWait() {
+				d.win.Hide()
+			}
+		})
+		// A click on the Dock icon shows the hidden window again.
+		d.app.Event.OnApplicationEvent(events.Mac.ApplicationShouldHandleReopen, func(*application.ApplicationEvent) { d.showWindow() })
+	}
 
 	if !pick {
 		d.setTarget(core.PickTarget(d.targets, saved.Target), false)
@@ -276,7 +305,7 @@ func (d *desktop) run(files fs.FS) {
 		// brings the Windows installer's entry to this version.
 		if !core.ConfirmStart(d.confirm, appVersion) {
 			log.Printf("update: the old version took over again")
-			go d.app.Quit()
+			go d.quit()
 			return
 		}
 		go d.startNotifications()
@@ -760,8 +789,18 @@ func (d *desktop) quitForUpdate() {
 	if b != nil {
 		b.Close()
 	}
-	d.app.Quit()
+	d.quit()
 }
+
+// quit ends the app for good, whatever the main window would do on close:
+// the windows and the tray icon go.
+func (d *desktop) quit() {
+	d.quitting.Store(true)
+	appQuit(d)
+}
+
+// appQuit quits Wails' app; a test replaces it.
+var appQuit = func(d *desktop) { d.app.Quit() }
 
 // afterShutdown runs once the app's windows and tray icon are gone: an
 // update's handoff starts the new copy and waits for it. Otherwise a ready
@@ -1078,12 +1117,14 @@ func (d *desktop) reload() {
 	go d.refresh()
 }
 
-// showWindow brings the main window forward: a click on the tray icon.
+// showWindow brings the main window forward, hidden or not: a click on the
+// tray icon, its Open Termote, a click on the Dock icon.
 func (d *desktop) showWindow() {
 	w := d.mainWebview()
 	if w == nil {
 		return
 	}
+	d.wins.shown()
 	if w.IsMinimised() {
 		w.UnMinimise()
 	}
@@ -1100,6 +1141,10 @@ func (d *desktop) menu(tray bool) *application.Menu {
 	t := m
 	if !tray {
 		t = m.AddSubmenu("Termote")
+	} else {
+		// The window may be hidden: the tray icon's menu opens it again.
+		d.showItem = t.Add(d.tr("menu.show")).OnClick(func(*application.Context) { d.showWindow() })
+		t.AddSeparator()
 	}
 	if len(d.targets) > 1 {
 		d.targetItems = map[string]*application.MenuItem{}
@@ -1123,7 +1168,7 @@ func (d *desktop) menu(tray bool) *application.Menu {
 	d.reloadItem = t.Add(d.tr("menu.reload")).SetAccelerator(reloadShortcut).OnClick(func(*application.Context) { d.reloadWindow(d.app.Window.Current()) })
 	if runtime.GOOS != "darwin" {
 		t.AddSeparator()
-		d.quitItem = t.Add(d.tr("menu.quit")).SetAccelerator(quitShortcut).OnClick(func(*application.Context) { d.app.Quit() })
+		d.quitItem = t.Add(d.tr("menu.quit")).SetAccelerator(quitShortcut).OnClick(func(*application.Context) { d.quit() })
 	}
 	if runtime.GOOS == "darwin" {
 		m.AddRole(application.EditMenu)
@@ -1153,6 +1198,7 @@ func (d *desktop) relabelMenu() {
 		item  *application.MenuItem
 		label string
 	}{
+		{d.showItem, d.tr("menu.show")},
 		{d.targetMenu, d.tr("menu.target")},
 		{d.webItem, d.tr("menu.web")},
 		{d.versionItem, versionLabel},
@@ -1280,6 +1326,7 @@ func (d *desktop) open(link string) {
 	if w == nil {
 		return
 	}
+	d.wins.shown()
 	application.InvokeAsync(func() {
 		w.Show()
 		w.UnMinimise()

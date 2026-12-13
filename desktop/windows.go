@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"log"
 	"runtime"
 	"strconv"
 	"strings"
@@ -54,9 +55,13 @@ type appWindow interface {
 // windowSet is the state of the app's windows.
 type windowSet struct {
 	mu sync.Mutex
-	// main is the main window; mainClosed once it closed.
+	// main is the main window; mainClosed once it closed. mainHidden: it was
+	// closed into the background (hidden, still the main window); hideWait:
+	// the hiding waits for macOS to leave full screen first.
 	main       appWindow
 	mainClosed bool
+	mainHidden bool
+	hideWait   bool
 	// secondaries are the windows Go opened, never the main one.
 	secondaries map[uint]appWindow
 	// gone are windows that closed before they were added.
@@ -206,8 +211,51 @@ func (s *windowSet) closeMain() []appWindow {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.mainClosed = true
+	s.mainHidden, s.hideWait = false, false
 	s.epoch++
 	return s.secondariesLocked()
+}
+
+// hideMain marks the main window closed into the background: it stays the
+// main window, and the windows Go opened stay open.
+func (s *windowSet) hideMain() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.main != nil && !s.mainClosed {
+		s.mainHidden = true
+	}
+}
+
+// isMainHidden reports the main window closed into the background.
+func (s *windowSet) isMainHidden() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.mainHidden
+}
+
+// waitToHide marks the hiding as waiting for the end of full screen.
+func (s *windowSet) waitToHide() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.hideWait = s.mainHidden
+}
+
+// takeHideWait reports, once, that full screen ended for a hiding still
+// asked for.
+func (s *windowSet) takeHideWait() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	ok := s.hideWait && s.mainHidden
+	s.hideWait = false
+	return ok
+}
+
+// shown marks the main window shown again: a hiding still waiting is
+// dropped.
+func (s *windowSet) shown() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.mainHidden, s.hideWait = false, false
 }
 
 func (s *windowSet) secondariesLocked() []appWindow {
@@ -354,7 +402,7 @@ func (d *desktop) windowOptions(url string, popup bool) application.WebviewWindo
 		// single item; its shortcuts become the window's key bindings.
 		opts.KeyBindings = map[string]func(application.Window){
 			reloadShortcut: func(w application.Window) { d.reloadWindow(w) },
-			quitShortcut:   func(application.Window) { d.app.Quit() },
+			quitShortcut:   func(application.Window) { d.quit() },
 		}
 	} else {
 		opts.UseApplicationMenu = true
@@ -371,7 +419,11 @@ func (d *desktop) onWindowCreated(w application.Window) {
 	}
 	ww.OnWindowEvent(events.Common.WindowRuntimeReady, func(*application.WindowEvent) { d.giveToken(ww) })
 	ww.OnWindowEvent(events.Common.WindowFilesDropped, func(e *application.WindowEvent) { filesDropped(ww, e) })
-	ww.RegisterHook(events.Common.WindowClosing, func(*application.WindowEvent) { d.windowClosing(ww.ID()) })
+	ww.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {
+		if d.windowClosing(ww.ID()) {
+			e.Cancel()
+		}
+	})
 	// Windows' overlay goes to the window it last saw focused: a count sent
 	// before, or while another window had focus, reached that one only.
 	if runtime.GOOS == "windows" {
@@ -421,17 +473,95 @@ func fileDropScript(origin string, paths []string, target string) string {
 		string(data) + ")"
 }
 
-// windowClosing runs when window id closes: the main window closes every
-// other (the app quits with it), another is forgotten.
-func (d *desktop) windowClosing(id uint) {
+// windowClosing runs when window id closes, and reports whether the close
+// is cancelled. The main window hides instead while the app keeps running
+// in the background (keepRunning): the windows Go opened stay. Otherwise it
+// closes every other and the app quits with it. Another window is
+// forgotten. Wails' quit closes every window through here too: quitting is
+// set first, so nothing hides then.
+func (d *desktop) windowClosing(id uint) (cancel bool) {
 	if d.wins.isMain(id) {
+		if d.keepRunning() {
+			d.wins.hideMain()
+			d.hideMain()
+			return true
+		}
 		for _, w := range d.wins.closeMain() {
 			w.Close()
 		}
-		return
+		// macOS keeps an app without windows running (the app's option is
+		// off there, so a hidden main window never makes it quit): it quits
+		// here, as on the other systems.
+		if currentOS == "darwin" && !d.quitting.Load() {
+			go d.quit()
+		}
+		return false
 	}
 	d.wins.closed(id)
+	return false
 }
+
+// currentOS is the system the app runs on; a test replaces it.
+var currentOS = runtime.GOOS
+
+// keepRunning reports whether closing the main window now hides it: the
+// setting is on, something shows the app again (the tray icon, the Dock),
+// and the app is not quitting or ending with the session.
+func (d *desktop) keepRunning() bool {
+	if d.quitting.Load() || d.sessionEnding.Load() || !core.CloseAvailable(currentOS, d.trayMode) {
+		return false
+	}
+	return d.settings == nil || d.settings.App().KeepsRunning()
+}
+
+// hideMain hides the main window, after the closing event ended. On macOS a
+// window in full screen leaves it first and hides once it did (hidden at
+// once, its Space stays black), unless it was shown again meanwhile. The
+// first time, a notice tells that the app still runs.
+func (d *desktop) hideMain() {
+	w := d.mainWebview()
+	if w == nil {
+		return
+	}
+	application.InvokeAsync(func() {
+		if !d.wins.isMainHidden() {
+			return
+		}
+		if currentOS == "darwin" && w.IsFullscreen() {
+			d.wins.waitToHide()
+			w.UnFullscreen()
+			return
+		}
+		w.Hide()
+	})
+	go d.closeHint()
+}
+
+// closeHintID is the notice's notification id.
+const closeHintID = "termote-background"
+
+// closeHint sends, once ever, the notice that the app still runs and how it
+// quits; kept as sent only once it was.
+func (d *desktop) closeHint() {
+	if d.settings == nil || d.settings.App().CloseHintShown || !d.hintSending.CompareAndSwap(false, true) {
+		return
+	}
+	defer d.hintSending.Store(false)
+	body := "background.body.tray"
+	if currentOS == "darwin" {
+		body = "background.body.dock"
+	}
+	n := core.Notification{ID: closeHintID, Title: d.tr("background.title"), Body: d.tr(body), Link: "/"}
+	if err := sendNotice(d, n); err != nil {
+		return
+	}
+	if _, err := d.settings.MarkCloseHintShown(); err != nil {
+		log.Printf("cannot save the settings: %v", err)
+	}
+}
+
+// sendNotice shows a notification natively; a test replaces it.
+var sendNotice = func(d *desktop, n core.Notification) error { return d.notify(n) }
 
 // closeWindows closes the windows Go opened: they belong to what the main
 // window showed.
@@ -480,6 +610,7 @@ func (d *desktop) openInMain(sender uint, link string) error {
 	}
 	if mw := d.mainWebview(); mw != nil {
 		d.wins.setOffline(false)
+		d.wins.shown()
 		mw.ExecJS(mainLinkScript(core.AppOrigin(), link))
 		bringForward(mw)
 	}

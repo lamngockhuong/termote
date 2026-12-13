@@ -129,6 +129,12 @@ func dropTitleRune(r rune) bool {
 // readJSONBody decodes r's JSON body, at most limit bytes and no unknown
 // field, into v; false when it answered the error.
 func readJSONBody(w http.ResponseWriter, r *http.Request, limit int64, v any) bool {
+	return readJSONBodyCode(w, r, limit, v, "bad_request")
+}
+
+// readJSONBodyCode is readJSONBody answering a body that does not decode
+// with badCode.
+func readJSONBodyCode(w http.ResponseWriter, r *http.Request, limit int64, v any, badCode string) bool {
 	if r.Method != http.MethodPost {
 		w.Header().Set("Allow", http.MethodPost)
 		writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
@@ -150,7 +156,7 @@ func readJSONBody(w http.ResponseWriter, r *http.Request, limit int64, v any) bo
 	dec := json.NewDecoder(bytes.NewReader(body))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(v); err != nil || dec.More() {
-		writeJSONError(w, http.StatusBadRequest, "bad JSON")
+		writeJSONCode(w, http.StatusBadRequest, badCode, "bad JSON")
 		return false
 	}
 	return true
