@@ -157,9 +157,10 @@ test.describe('a subagent conversation', () => {
           '<task-notification>\n<task-id>e2esub2</task-id>\n<status>completed</status>\n</task-notification>',
       })}\n`,
     )
-    await expect(chip).toHaveText(/1 ended/, { timeout: 15000 })
+    // with e2esub1, which had ended before
+    await expect(chip).toHaveText(/2 ended/, { timeout: 15000 })
     await expect(running).toContainText('Nothing running right now')
-    await expect(running).toContainText('1 recently ended')
+    await expect(running).toContainText('2 recently ended')
     await expect(sheet).toBeVisible()
     await expect(sheet).toContainText(/done/)
     await page.keyboard.press('Escape')
