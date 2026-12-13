@@ -4142,6 +4142,9 @@ export interface Job {
   state: JobState
   updated: string
   live: JobLive
+  // The list left out prompt and note: unchanged since the read whose
+  // keptThrough was sent (fetchJobs)
+  kept?: boolean
   // The worktree's branch (view-only clients)
   branch?: string
   prompt?: string
@@ -4250,6 +4253,10 @@ export interface JobList {
   // The machines' jobs the panes here own (full clients; none from an
   // older server or a view-only read)
   remoteOwned: RemoteOwned[]
+  // Sent back with the next read, the jobs not changed since come without
+  // their prompt and note; '' from an older server, a view-only
+  // read or a ledger a newer Termote wrote
+  keptThrough: string
 }
 
 // A count the server sent, when it is one: finite and above zero
@@ -4329,8 +4336,11 @@ async function jobRequest(
 }
 
 // Every job, finished ones too. Throws RequestError (jobs_unavailable).
-export async function fetchJobs(): Promise<JobList> {
-  const res = await fetch(`${apiBase()}/jobs?all=1`, {
+export async function fetchJobs(keptThrough = ''): Promise<JobList> {
+  const kept = keptThrough
+    ? `&keptThrough=${encodeURIComponent(keptThrough)}`
+    : ''
+  const res = await fetch(`${apiBase()}/jobs?all=1${kept}`, {
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   })
   if (!res.ok) throw await requestError(res, true)
@@ -4359,6 +4369,7 @@ export async function fetchJobs(): Promise<JobList> {
           .map(remoteOwnedRow)
           .filter((r: RemoteOwned | null): r is RemoteOwned => r !== null)
       : [],
+    keptThrough: typeof body.keptThrough === 'string' ? body.keptThrough : '',
   }
 }
 

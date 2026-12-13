@@ -1070,3 +1070,79 @@ func TestJobListKeepAndMax(t *testing.T) {
 		}
 	}
 }
+
+// A client that sends back keptThrough gets the jobs not changed since
+// without their prompt and note, events kept (the pull request poller adds
+// them without moving updated); a changed job, a bad mark, the view-only
+// list and a newer Termote's ledger come whole.
+func TestJobListLeavesOutKeptFields(t *testing.T) {
+	jt := newJobsTest(t)
+	a := jt.create(map[string]any{"title": "Parser", "prompt": "Tidy the parser", "note": "a note", "pane": "w1:pa"})
+	b := jt.create(map[string]any{"title": "Lexer", "prompt": "Tidy the lexer", "pane": "w1:pa"})
+	code, out := jt.do("full", http.MethodGet, "/api/mux/jobs?all=1", nil)
+	mark, _ := out["keptThrough"].(string)
+	if code != http.StatusOK || mark != b["updated"] {
+		t.Fatalf("first list = %d keptThrough %q, want %q", code, mark, b["updated"])
+	}
+	byID := func(out map[string]any) map[string]map[string]any {
+		m := map[string]map[string]any{}
+		for _, j := range out["jobs"].([]any) {
+			m[j.(map[string]any)["id"].(string)] = j.(map[string]any)
+		}
+		return m
+	}
+	for _, j := range byID(out) {
+		if j["kept"] != nil || j["prompt"] == nil || j["events"] == nil {
+			t.Errorf("list without a mark left out %v", j)
+		}
+	}
+	// a changes after the mark
+	code, patched := jt.do("full", http.MethodPatch, "/api/mux/jobs/"+a["id"].(string), map[string]any{"note": "newer", "updated": a["updated"]})
+	if code != http.StatusOK {
+		t.Fatalf("patch = %d %v", code, patched)
+	}
+	code, out = jt.do("full", http.MethodGet, "/api/mux/jobs?all=1&keptThrough="+url.QueryEscape(mark), nil)
+	jobs := byID(out)
+	ja, jb := jobs[a["id"].(string)], jobs[b["id"].(string)]
+	if code != http.StatusOK || ja["kept"] != nil || ja["note"] != "newer" || ja["prompt"] != "Tidy the parser" || ja["events"] == nil {
+		t.Errorf("changed job = %d %v", code, ja)
+	}
+	if jb["kept"] != true || jb["prompt"] != nil || jb["note"] != nil || jb["events"] == nil || jb["updated"] != b["updated"] || jb["title"] != "Lexer" {
+		t.Errorf("job kept = %v", jb)
+	}
+	if out["keptThrough"] != patched["job"].(map[string]any)["updated"] {
+		t.Errorf("keptThrough = %v, want the patched job's updated", out["keptThrough"])
+	}
+	// An event the pull request poller adds leaves updated where it was and
+	// still reaches a client that holds the job
+	if _, ok, err := jt.agent.jobs.setJobCI(b["id"].(string), func(j *job) bool {
+		jt.agent.jobs.addEvent(j, "ci", "checks failed")
+		return true
+	}); !ok || err != nil {
+		t.Fatalf("setJobCI = %v %v", ok, err)
+	}
+	_, out = jt.do("full", http.MethodGet, "/api/mux/jobs?all=1&keptThrough="+url.QueryEscape(out["keptThrough"].(string)), nil)
+	jb = byID(out)[b["id"].(string)]
+	events, _ := jb["events"].([]any)
+	if jb["kept"] != true || jb["updated"] != b["updated"] || len(events) == 0 || events[len(events)-1].(map[string]any)["text"] != "checks failed" {
+		t.Errorf("job after a poller event = %v", jb)
+	}
+	// A mark that is no time sends everything
+	_, out = jt.do("full", http.MethodGet, "/api/mux/jobs?all=1&keptThrough=soon", nil)
+	for _, j := range byID(out) {
+		if j["kept"] != nil || j["prompt"] == nil {
+			t.Errorf("bad mark left out %v", j)
+		}
+	}
+	// View-only clients read briefs, which never carry them
+	_, out = jt.do("view", http.MethodGet, "/api/mux/jobs?all=1&keptThrough="+url.QueryEscape(mark), nil)
+	if _, has := out["keptThrough"]; has {
+		t.Errorf("view-only list has keptThrough: %v", out)
+	}
+	// A newer Termote's ledger is sent whole, with no mark
+	os.WriteFile(filepath.Join(jt.dir, jobsFile), []byte(`{"v":2,"jobs":[{"id":"x","title":"new","prompt":"p","state":"done","updated":"2026-01-01T00:00:00Z"}]}`), 0o600)
+	_, out = jt.do("full", http.MethodGet, "/api/mux/jobs?all=1&keptThrough=2027-01-01T00:00:00Z", nil)
+	if _, has := out["keptThrough"]; has || byID(out)["x"]["prompt"] != "p" {
+		t.Errorf("newer ledger = %v", out)
+	}
+}

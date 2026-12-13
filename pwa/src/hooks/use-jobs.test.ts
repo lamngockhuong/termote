@@ -21,7 +21,7 @@ const api = vi.hoisted(() => ({
 }))
 vi.mock('./use-mux-api', async (orig) => ({
   ...(await orig<typeof import('./use-mux-api')>()),
-  fetchJobs: () => api.fetchJobs(),
+  fetchJobs: (kept?: string) => (kept ? api.fetchJobs(kept) : api.fetchJobs()),
   fetchAsks: () => api.fetchAsks(),
   answerAsk: (id: string, a: unknown) => api.answerAsk(id, a),
   dismissAsk: (id: string, u: string) => api.dismissAsk(id, u),
@@ -59,6 +59,7 @@ import {
   confirmJobEnv,
   dismissJobEnv,
   dismissQuestion,
+  fillKept,
   grantJob,
   pinJobPRs,
   reloadJobs,
@@ -932,5 +933,97 @@ describe('useOrchestrators', () => {
     await act(() => vi.advanceTimersByTimeAsync(30_000))
     expect(result.current.size).toBe(0)
     expect(api.fetchJobs).not.toHaveBeenCalled()
+  })
+})
+
+describe('jobs left out of a read', () => {
+  beforeEach(() => {
+    resetJobs()
+    for (const fn of Object.values(api)) fn.mockReset()
+    api.fetchAsks.mockResolvedValue(asks([]))
+  })
+  afterEach(() => {
+    setCurrentMachineForTest('')
+    resetJobs()
+  })
+
+  const full = (id: string, updated: string) =>
+    job(id, {
+      updated,
+      prompt: `do ${id}`,
+      note: `note ${id}`,
+      events: [{ at: 't', kind: 'created', text: id }],
+    })
+  // The server leaves prompt and note out, events stay (a new one may have
+  // come without updated moving)
+  const kept = (id: string, updated: string) =>
+    job(id, {
+      updated,
+      kept: true,
+      title: `${id} now`,
+      events: [{ at: 't2', kind: 'ci', text: `${id} checks` }],
+    })
+
+  it('sends back the mark and fills each job left out from the last read', async () => {
+    api.fetchJobs.mockResolvedValueOnce(
+      list([full('a', 'a1'), full('b', 'b1')], { keptThrough: 'm1' }),
+    )
+    await act(() => reloadJobs())
+    api.fetchJobs.mockResolvedValueOnce(
+      list([kept('a', 'a1'), full('b', 'b2')], { keptThrough: 'm2' }),
+    )
+    await act(() => reloadJobs())
+    expect(api.fetchJobs.mock.calls).toEqual([[], ['m1']])
+    const { result } = renderHook(() => useJobs())
+    const a = result.current.jobs.find((j) => j.id === 'a')!
+    expect(a).toEqual({
+      ...full('a', 'a1'),
+      title: 'a now',
+      events: [{ at: 't2', kind: 'ci', text: 'a checks' }],
+    })
+    expect(a).not.toHaveProperty('kept')
+    // The filled job is kept for the read after
+    api.fetchJobs.mockResolvedValueOnce(
+      list([kept('a', 'a1'), kept('b', 'b2')], { keptThrough: 'm2' }),
+    )
+    await act(() => reloadJobs())
+    expect(api.fetchJobs).toHaveBeenLastCalledWith('m2')
+    expect(
+      renderHook(() => useJobs()).result.current.jobs.map((j) => j.prompt),
+    ).toEqual(['do a', 'do b'])
+  })
+
+  it('reads everything again when a job left out was not read whole', async () => {
+    api.fetchJobs.mockResolvedValueOnce(
+      list([full('a', 'a1')], { keptThrough: 'm1' }),
+    )
+    await act(() => reloadJobs())
+    api.fetchJobs
+      .mockResolvedValueOnce(list([kept('a', 'a0')], { keptThrough: 'm2' }))
+      .mockResolvedValueOnce(list([full('a', 'a2')], { keptThrough: 'm2' }))
+    await act(() => reloadJobs())
+    expect(api.fetchJobs.mock.calls).toEqual([[], ['m1'], []])
+    expect(renderHook(() => useJobs()).result.current.jobs).toEqual([
+      full('a', 'a2'),
+    ])
+  })
+
+  it('sends no mark to another machine, nor after a server that gives none', async () => {
+    api.fetchJobs.mockResolvedValueOnce(
+      list([full('a', 'a1')], { keptThrough: 'm1' }),
+    )
+    await act(() => reloadJobs())
+    setCurrentMachineForTest('0123456789abcdef')
+    api.fetchJobs.mockResolvedValueOnce(list([full('x', 'x1')]))
+    await act(() => reloadJobs())
+    api.fetchJobs.mockResolvedValueOnce(list([full('x', 'x1')]))
+    await act(() => reloadJobs())
+    expect(api.fetchJobs.mock.calls).toEqual([[], [], []])
+  })
+
+  it('fills only the jobs marked as left out', () => {
+    const before = new Map([['a', full('a', 'a1')]])
+    expect(fillKept([full('b', 'b1')], before)).toEqual([full('b', 'b1')])
+    expect(fillKept([kept('a', 'a1')], new Map())).toBeNull()
   })
 })
