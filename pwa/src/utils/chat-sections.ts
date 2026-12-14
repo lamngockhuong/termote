@@ -15,8 +15,20 @@ const LEAD = /:(?:\*\*|__)?\s*$/
 const LEAD_MAX = 120
 
 // A link's reference definition ("[d]: https://…"), its destination on
-// that row or the next
-const DEFINITION = /^ {0,3}\[[^\]]+\]:(.*)$/
+// that row or the next, its title maybe over several rows
+const DEFINITION = /^ {0,3}\[[^\]]+\]:/
+// What closes a title that opens with each mark
+const TITLE_CLOSE: Record<string, string> = { '"': '"', "'": "'", '(': ')' }
+
+// Whether a definition's rows so far wait for the next: no destination yet,
+// or a title not closed
+function unfinished(def: string): boolean {
+  const after = def.slice(def.indexOf(']:') + 2).trim()
+  if (!after) return true
+  const title = after.replace(/^(?:<[^>]*>|\S+)/, '').trim()
+  const close = TITLE_CLOSE[title[0]]
+  return !!close && (title.length < 2 || !title.endsWith(close))
+}
 // A row of an indented code block: text at column 4 or more, a tab moving
 // to the next multiple of 4 ("  \t" is 4 too)
 function isIndented(row: string): boolean {
@@ -105,16 +117,22 @@ const isQuestion = (b: string[]) =>
 // A block that starts with code: never a heading, lead-in or question
 const isCode = (b: string[]) => FENCE.test(b[0]) || isIndented(b[0])
 
-// The reference definitions of a Markdown text, outside code, each with the
-// row its destination is on when not its own
+// The reference definitions of a Markdown text, outside code, each whole:
+// with the rows its destination and title go on to, up to a blank row. One
+// left unfinished there is none.
 function definitions(text: string): string[] {
   const rows = code(text)
   return rows.flatMap(([row, isCodeRow], i) => {
-    const m = isCodeRow ? null : DEFINITION.exec(row)
-    if (!m) return []
-    if (m[1].trim()) return [row]
-    const next = rows[i + 1]
-    return next && !next[1] && next[0].trim() ? [`${row}\n${next[0]}`] : []
+    if (isCodeRow || !DEFINITION.test(row)) return []
+    let def = row
+    for (
+      let j = i + 1;
+      unfinished(def) && j < rows.length && !rows[j][1] && rows[j][0].trim();
+      j++
+    ) {
+      def += `\n${rows[j][0]}`
+    }
+    return unfinished(def) ? [] : [def]
   })
 }
 

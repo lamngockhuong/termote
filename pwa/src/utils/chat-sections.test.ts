@@ -94,6 +94,28 @@ describe('splitReply with fences and links', () => {
       'See [docs][d].\n\n[d]:\n  https://example.com "Docs"',
       '## Details\n\n[d]:\n  https://example.com "Docs"',
     ])
+    // A title over two rows goes whole, whichever mark opens it
+    expect(
+      splitReply(
+        'See [docs][d].\n\n## Details\n\n[d]: https://example.com "Long\n title"',
+      ),
+    ).toEqual([
+      'See [docs][d].\n\n[d]: https://example.com "Long\n title"',
+      '## Details\n\n[d]: https://example.com "Long\n title"',
+    ])
+    expect(
+      splitReply(
+        "A [e].\n\n## B\n\n[e]: <a b> (one\ntwo)\n[f]: /f '\nT'\n[g]: /g x",
+      ),
+    ).toEqual([
+      "A [e].\n\n[e]: <a b> (one\ntwo)\n[f]: /f '\nT'\n[g]: /g x",
+      "## B\n\n[e]: <a b> (one\ntwo)\n[f]: /f '\nT'\n[g]: /g x",
+    ])
+    // A title never closed before a blank row is no definition
+    expect(splitReply('A [h].\n\n## B\n\n[h]: /h "open\n\nMore.')).toEqual([
+      'A [h].',
+      '## B\n\n[h]: /h "open\n\nMore.',
+    ])
     // A label with nothing after it is no definition (a lead-in here)
     expect(splitReply('See.\n\n## Next\n\n[x]:')).toEqual([
       'See.',
