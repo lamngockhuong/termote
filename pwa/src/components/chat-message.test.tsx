@@ -15,6 +15,7 @@ import type { MermaidResult } from '../utils/mermaid-render'
 import { ChatFileLinkContext } from './chat-file-link'
 import { ChatImageContext } from './chat-image-viewer'
 import {
+  ChatBubbles,
   ChatCommandsContext,
   ChatMarkdownContext,
   ChatMessage,
@@ -1502,6 +1503,9 @@ describe('ChatMessage code blocks', () => {
 
 describe('a reply in the bubbles layout', () => {
   afterEach(() => localStorage.removeItem('termote-settings'))
+  const bubbles = (ui: ReactElement) => (
+    <ChatBubbles.Provider value>{ui}</ChatBubbles.Provider>
+  )
   const entry: TranscriptEntry = {
     id: 'r',
     role: 'assistant',
@@ -1514,11 +1518,7 @@ describe('a reply in the bubbles layout', () => {
   }
 
   it('is cut where its subject changes, the correction a quiet part', () => {
-    localStorage.setItem(
-      'termote-settings',
-      JSON.stringify({ chatLayout: 'bubbles' }),
-    )
-    const { container } = render(<ChatMessage entry={entry} />)
+    const { container } = render(bubbles(<ChatMessage entry={entry} />))
     const parts = container.querySelectorAll('[data-chat-part]')
     expect(
       [...parts].map((p) => p.textContent?.replace(/\s+/g, ' ').trim()),
@@ -1532,23 +1532,21 @@ describe('a reply in the bubbles layout', () => {
   })
 
   it('keeps a reference link whose definition is in a later part', () => {
-    localStorage.setItem(
-      'termote-settings',
-      JSON.stringify({ chatLayout: 'bubbles' }),
-    )
     const { container } = render(
-      <ChatMessage
-        entry={{
-          id: 'l',
-          role: 'assistant',
-          parts: [
-            {
-              kind: 'text',
-              text: 'See [docs][d].\n\n## Details\n\n[d]: https://example.com',
-            },
-          ],
-        }}
-      />,
+      bubbles(
+        <ChatMessage
+          entry={{
+            id: 'l',
+            role: 'assistant',
+            parts: [
+              {
+                kind: 'text',
+                text: 'See [docs][d].\n\n## Details\n\n[d]: https://example.com',
+              },
+            ],
+          }}
+        />,
+      ),
     )
     const [first] = container.querySelectorAll('[data-chat-part]')
     expect(first.querySelector('a')).toHaveAttribute(
@@ -1559,9 +1557,10 @@ describe('a reply in the bubbles layout', () => {
   })
 
   it('stays whole in the other layouts', () => {
+    // The list gives no bubbles: nor does a setting the message reads
     localStorage.setItem(
       'termote-settings',
-      JSON.stringify({ chatLayout: 'cards' }),
+      JSON.stringify({ chatLayout: 'bubbles' }),
     )
     const { container } = render(<ChatMessage entry={entry} />)
     expect(container.querySelector('[data-chat-part]')).toBeNull()

@@ -6,7 +6,7 @@ import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import type { Translate } from '../i18n/translate'
 import { withoutRepeatedCorrections } from '../utils/chat-corrections'
-import { ChatMessage, chatSide } from './chat-message'
+import { ChatBubbles, ChatMessage, chatSide } from './chat-message'
 import {
   type ChatItem,
   chatItems,
@@ -151,49 +151,54 @@ export function ChatTranscriptList({
     entries.slice(hidden),
     (i) => trimmed.get(i + hidden) !== null,
   )
-  return items.flatMap((item, k) => {
-    if (item.kind === 'entry') {
-      if (item.index < hidden) return []
-      // A correction of the reader's message said again: left out
-      const e = trimmed.has(item.index)
-        ? trimmed.get(item.index)
-        : entries[item.index]
-      if (!e) return []
-      const l = layout[item.index - hidden]
-      return [
-        <ChatMessage
-          key={e.id}
-          entry={e}
-          showTime={l.showTime}
-          joinsNext={l.joinsNext}
-          step={steps.get(item.index)}
-          className={enters?.(e.id, item.index) ? ENTER_MESSAGE : undefined}
-        />,
-      ]
-    }
-    if (item.end <= hidden) return []
-    const start = Math.max(item.start, hidden)
-    const run = entries.slice(start, item.end)
-    const next = entries[item.end]
-    // The run the agent is in: open on its newest steps
-    const live =
-      k === items.length - 1 && (working || (!settled && hasPending(run)))
-    return toolRunRows(
-      run,
-      layout.slice(start - hidden, item.end - hidden),
-      live,
-      runs,
-      t,
-      {
-        key: entries[item.start].id,
-        ids: entries.slice(item.start, item.end).map((e) => e.id),
-        start: entries[item.start].ts,
-        // The agent's next entry ends the run; the reader's own, maybe
-        // hours later, says nothing of how long it worked
-        end: next && chatSide(next) === 'agent' ? next.ts : undefined,
-        settled,
-        waiting,
-      },
-    )
-  })
+  // The layout read here once, for every text part under it
+  return (
+    <ChatBubbles.Provider value={bubbles}>
+      {items.flatMap((item, k) => {
+        if (item.kind === 'entry') {
+          if (item.index < hidden) return []
+          // A correction of the reader's message said again: left out
+          const e = trimmed.has(item.index)
+            ? trimmed.get(item.index)
+            : entries[item.index]
+          if (!e) return []
+          const l = layout[item.index - hidden]
+          return [
+            <ChatMessage
+              key={e.id}
+              entry={e}
+              showTime={l.showTime}
+              joinsNext={l.joinsNext}
+              step={steps.get(item.index)}
+              className={enters?.(e.id, item.index) ? ENTER_MESSAGE : undefined}
+            />,
+          ]
+        }
+        if (item.end <= hidden) return []
+        const start = Math.max(item.start, hidden)
+        const run = entries.slice(start, item.end)
+        const next = entries[item.end]
+        // The run the agent is in: open on its newest steps
+        const live =
+          k === items.length - 1 && (working || (!settled && hasPending(run)))
+        return toolRunRows(
+          run,
+          layout.slice(start - hidden, item.end - hidden),
+          live,
+          runs,
+          t,
+          {
+            key: entries[item.start].id,
+            ids: entries.slice(item.start, item.end).map((e) => e.id),
+            start: entries[item.start].ts,
+            // The agent's next entry ends the run; the reader's own, maybe
+            // hours later, says nothing of how long it worked
+            end: next && chatSide(next) === 'agent' ? next.ts : undefined,
+            settled,
+            waiting,
+          },
+        )
+      })}
+    </ChatBubbles.Provider>
+  )
 }

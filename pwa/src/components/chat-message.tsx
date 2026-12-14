@@ -13,7 +13,6 @@ import {
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import type { TranscriptEntry, TranscriptPart } from '../hooks/use-mux-api'
-import { useSettings } from '../hooks/use-settings'
 import { formatDateTime, formatTime } from '../i18n/format'
 import { useT } from '../i18n/i18n-context'
 import { fileRefFromHref, parseFileRef } from '../utils/chat-file-links'
@@ -533,10 +532,15 @@ function Part({
   }
 }
 
+// Whether the messages are drawn in the bubbles layout: set once by the list
+// that draws them (chat-transcript-list.tsx), so a text part does not read
+// the settings itself and draw again on any other setting's change
+export const ChatBubbles = createContext(false)
+
 // A reply's text: in the bubbles layout cut where its subject changes, each
 // part a box of its own (chat-sections.ts, chat-cards.css)
 function ReplyText({ text }: { text: string }) {
-  const bubbles = useSettings().settings.chatLayout === 'bubbles'
+  const bubbles = useContext(ChatBubbles)
   const parts = useMemo(
     () => (bubbles ? splitReply(text) : [text]),
     [bubbles, text],
