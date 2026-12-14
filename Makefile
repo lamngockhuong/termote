@@ -1,7 +1,7 @@
 # Termote Makefile
 # Usage: make <target>
 
-.PHONY: help build build-pwa build-api build-desktop desktop-syso test test-desktop test-go test-hc test-cli test-install test-homebrew-formula test-termote-plugins test-entrypoints test-herdr-plugin test-git-hooks test-site-installs start container-up container-down uninstall health clean release release-dry fmt fmt-check brand-assets llms claude-chat-tags codex-chat-items
+.PHONY: help build build-pwa build-api build-desktop build-desktop-pwa build-desktop-windows perf desktop-syso test test-desktop test-go test-hc test-cli test-install test-homebrew-formula test-termote-plugins test-entrypoints test-herdr-plugin test-git-hooks test-site-installs start container-up container-down uninstall health clean release release-dry fmt fmt-check brand-assets llms claude-chat-tags codex-chat-items
 
 # Default target
 help:
@@ -43,6 +43,10 @@ help:
 	@echo "  make brand-assets   Regenerate icons and social images from assets/branding"
 	@echo "  make llms           Regenerate website/llms-full.txt and llms-small.txt (after a docs change)"
 	@echo ""
+	@echo "Measure:"
+	@echo "  make perf           RAM and CPU of the desktop app on Windows and the PWA in Chrome, from WSL"
+	@echo "                      (about 45 min; PERF_ARGS=--real for your own server; docs/performance-measurement.md)"
+	@echo ""
 	@echo "Other:"
 	@echo "  make health         Check service health"
 	@echo "  make claude-chat-tags  Check the Chat view knows every Claude Code tag"
@@ -70,13 +74,25 @@ build-api: build-pwa
 # The PWA's desktop build is embedded (desktop/frontend/pwa), replaced whole.
 # Its version stays "dev" (no -X main.versionStamp): a build from source
 # never updates itself; scripts/package-desktop.sh sets the release's.
-build-desktop:
+build-desktop: build-desktop-pwa
+	cd desktop && go build -ldflags="-s -w" -o termote-desktop .
+
+build-desktop-pwa:
 	@echo "Building the desktop app..."
 	pnpm install --frozen-lockfile --filter termote...
 	pnpm --filter termote build:desktop
 	find desktop/frontend/pwa -mindepth 1 ! -name .gitkeep -delete
 	cp -R pwa/dist-desktop/. desktop/frontend/pwa/
-	cd desktop && go build -ldflags="-s -w" -o termote-desktop .
+
+# The Windows app as a development build (DevTools kept, which the
+# measurement's TERMOTE_DESKTOP_DEVTOOLS_PORT needs), from WSL: no cgo
+build-desktop-windows: build-desktop-pwa
+	cd desktop && CGO_ENABLED=0 GOOS=windows GOARCH=$$(go env GOARCH) go build -ldflags="-s -w -H windowsgui" -o termote-desktop.exe .
+
+# RAM and CPU before a release (docs/performance-measurement.md): from WSL on
+# Windows, against the fixed demo server unless PERF_ARGS has --real
+perf: build build-desktop-windows
+	node scripts/perf/measure.mjs $(PERF_ARGS)
 
 # The Windows resources linked into the desktop app (icon, manifest, version),
 # committed as desktop/rsrc_windows_*.syso so a plain `go build` has them. Run

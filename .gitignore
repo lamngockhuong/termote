@@ -68,4 +68,6 @@ plans/
 
 # Journals (generated, local only)
 docs/journals/
-docs/records/
+docs/records/*
+# Except the RAM and CPU measurements, committed with each release
+!docs/records/perf/

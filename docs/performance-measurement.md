@@ -1,0 +1,181 @@
+# Performance Measurement
+
+How much RAM and CPU the desktop app and the PWA use, measured the same way before each release so that one
+release compares with the last. It covers the desktop app on Windows (Wails v3 + WebView2) and the PWA in a
+normal Chrome window; Linux and macOS are not measured yet (issue
+[#1358](https://github.com/lamngockhuong/termote/issues/1358)).
+
+The kit lives in `scripts/perf/`, the results in [`docs/records/perf/`](records/perf/).
+
+| File                              | What it does                                                                                                                                                   |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scripts/perf/measure.mjs`        | Runs the scenarios: launches the app or Chrome, drives the page over its DevTools port, samples, writes the record                                             |
+| `scripts/perf/sample.ps1`         | Windows side, run through `powershell.exe`: launches, minimizes and stops the copies measure.mjs owns, and samples their process tree                          |
+| `scripts/perf/demo-server.sh`     | The fixed demo server: [`video/capture/demo-env.sh`](../video/capture/demo-env.sh) on Herdr from a saved config, 6 Claude Code agents, an OpenCode one, 6 jobs |
+| `docs/records/perf/*.md`          | One record per run: `YYYY-MM-DD-<version>-windows.md`                                                                                                          |
+| `docs/records/perf/results.jsonl` | One line per run, every number of the record: what the next run compares with                                                                                  |
+
+## Run it
+
+From WSL on the Windows machine, in a checkout (Node 22 or later, Go, pnpm, Herdr, `jq`, `curl`, `perl`, `python3` and `openssl` in WSL, Chrome
+installed on Windows). WSL needs mirrored networking (`networkingMode=mirrored` under `[wsl2]` in
+`%UserProfile%\.wslconfig`, then `wsl --shutdown`): the app's and Chrome's DevTools listen on Windows' loopback,
+which WSL 2's default NAT does not let WSL reach as `127.0.0.1`. The run checks `wslinfo --networking-mode` and
+stops when it is not mirrored.
+
+```sh
+make perf                          # builds, then runs S1 to S4 against the demo server (about 45 min)
+make perf PERF_ARGS="--scenarios S2 --idle 5"
+make perf PERF_ARGS=--real         # your own server instead of the demo (see below)
+node scripts/perf/measure.mjs --help
+```
+
+`make perf` runs `make build` (the server, which embeds the PWA) and `make build-desktop-windows` (a
+**development** build of the app, `desktop/termote-desktop.exe`), then `measure.mjs`. Leave the machine alone
+while it runs: other work on it shows in the CPU numbers.
+
+What it starts, and removes at the end (also on Ctrl+C):
+
+- the demo server in a `/tmp/termote-perf-*` dir: its own HOME, XDG dirs, Herdr socket and port 7688, never
+  yours. It starts again before each scenario. For the app it runs from a saved config (which `desktop-link`
+  needs) with no TCP port, only its sockets in a dir of your own, and no sign-in (a saved password is encrypted
+  with a key only `termote start` writes). For Chrome it runs on 127.0.0.1 with a password, which
+  `measure.mjs` types into the sign-in page: through WSL 2's loopback every Windows user of the machine reaches
+  a port in WSL ([security model](security-model.md));
+- `termote-perf-*` in your Windows temporary folder (`%TEMP%`, which other users cannot read): a copy of the app
+  named `termote-perf-<id>.exe` (a name of its own, so it never shares another copy's WebView2), with `%LOCALAPPDATA%` and `%APPDATA%` pointed inside it, so its config, instance
+  lock, cookies and WebView2 folder are its own, and Chrome's profile. Your own copy of the app can stay open;
+  the copy never reads its data;
+- `termote.cmd` there, which the copy runs as its Termote (`TERMOTE_DESKTOP_TERMOTE`): `wsl.exe` running
+  `scripts/perf/demo-server.sh cli`, so `desktop-link` reaches the demo server;
+- a Chrome window on a temporary profile with remote debugging on 127.0.0.1, for S4.
+
+It stops only the processes it launched, by the PID and start time it got, with the children they started (a
+process counts as a child only when it started after its parent: Windows reuses PIDs).
+
+### The development build and its DevTools port
+
+A release build (`-tags production`) has no DevTools and ignores `TERMOTE_DESKTOP_DEVTOOLS_PORT`
+([`desktop/README.md`](../desktop/README.md#packages),
+[desktop security invariants](security-invariants/desktop.md)), so the measurement needs a development build:
+`make build-desktop-windows`. Started with `TERMOTE_DESKTOP_DEVTOOLS_PORT=<port>`, its WebView2 serves
+Chromium's remote debugging on `127.0.0.1:<port>`; `measure.mjs` uses 9339 for the app and 9340 for Chrome
+(`--cdp-port`), and refuses to start when either already answers, or to measure a page whose port another
+run's browser holds (the listener has to be in the tree it launched).
+
+The development build differs from a release in DevTools and in Wails' own log only, which do not change what
+is measured.
+
+### Against your own server: `--real`
+
+`--real` measures your own native Termote (the one `termote start` runs), never the default. A server that runs
+only in a container (`termote container up`, with no native service) is not supported: the run stops before the
+first scenario when `termote status` finds no server running, or one whose process is not a `termote serve` of
+this machine (a container answering on the native port), and S4 stops when `termote pair` makes its
+code on a container. The app's copy reaches the distro's Termote as its WSL target does (a login shell running
+`termote`), and pairs itself as any first run of the app does; Chrome opens the server `termote status` names (the
+one `termote pair` makes the code on) and signs in with that code (it is never printed), or, when that server runs with `--no-auth`, opens
+the PWA without signing in. Only the `desktop-link` this run's copy started is measured (its wrapper marks it):
+your own app's, even one that reconnects meanwhile, is left out. With S4, the run stops
+before the first scenario when that server has no web port (`--web=false`) or `--port` names another port: `--port`
+only checks. Its Claude Code agents are the panes the server says run `claude`, whatever they are named;
+S1 needs none. Each copy revokes its own device at the end; if a run stops before that, revoke the device named
+`Desktop (...)` or `Termote perf (Chrome)` in Settings > Devices.
+
+The record of a real run holds the same numbers as a demo run, and its agent count: no workspace, pane, job,
+path, user or host name. It is compared only with other real runs. Skip writing it with `--no-record`.
+
+## Scenarios
+
+The app is started again before each one: a window that has been open for a while carries what earlier views
+left behind. Each scenario has an idle window (`--idle`, 10 minutes, a day at most) that the numbers come from.
+
+| Scenario | What happens                                                                                                                           |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | The app opens, its window shows, and it stays on the Terminal view                                                                     |
+| S2       | Chat on every Claude Code agent in turn, three rounds (`--rounds`), then idle on the last one                                          |
+| S3       | One visible round through every agent's Chat, then the window is minimized; while hidden, the selected agent changes every two minutes |
+| S4       | S2 in Chrome on the PWA, to compare with the desktop app                                                                               |
+
+The page is driven only by `Runtime.evaluate` (clicks on the agent list and the view tabs).
+
+## Reading a record
+
+Per scenario, one row per kind of process over the idle window:
+
+| Kind                                 | What it is                                                                                                                                    |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `app`                                | `termote-perf-<id>.exe`, the app's Go process                                                                                                 |
+| `link (wsl.exe)`                     | `cmd.exe`, `wsl.exe` and `conhost.exe` carrying `desktop-link` to WSL                                                                         |
+| `webview2 <type>`                    | WebView2's processes by their `--type`: browser, renderer, gpu, network, storage, utility, crashpad-handler (in S4 Chrome's: `chrome <type>`) |
+| `server (WSL)`, `desktop-link (WSL)` | The Termote server and its `desktop-link` processes, inside WSL                                                                               |
+| `other (<file>)`                     | Anything else in the app's process tree, by its file name                                                                                     |
+
+- **Private start / end**: the private working set (Task Manager's Memory column) at the start and end of the
+  idle window. For a process in WSL it is its private memory (`Private_Clean + Private_Dirty` of
+  `smaps_rollup`), and **Commit end** its Rss; for a Windows process Commit is its commit charge.
+- **Growth (MB/min)**: the least-squares slope of the private working set over the idle window. A renderer
+  that keeps growing while nothing happens is what this kit is for; a few tenths of a MB a minute is noise.
+- **CPU avg / peak**: percent of one logical core, per sample interval (`--interval`, 10 s).
+- **Page**: the JS heap after a forced GC, DOM nodes and event listeners (`Memory.getDOMCounters`), the
+  page's visibility and its `requestAnimationFrame` callbacks in one second, at the start and end of the idle
+  window, and the responses `fetch` and the page's own loads received while idle, summed
+  from resource timing (`decodedBodySize`). The WebSocket of the terminal stream is not in it.
+- A note says when the server restarted during the scenario (its PID changed): the numbers of that scenario
+  then do not compare.
+
+`measure.mjs` prints a table against the previous run of the same kind from `results.jsonl`: the same machine,
+demo or real, `--deep` or not, and the same `--idle`, `--interval` and `--rounds`; a scenario whose server
+restarted on either side shows no earlier number. Records an append joined on one line (no newline) are split again, and a last record cut short (a run that
+failed to append) is left out: the next run to record writes the file again without it, under a lock it holds
+while it reads the file again and appends; a damaged line before the last stops the run before it measures. The machine is a random id kept in
+`~/.local/state/termote/perf-machine-id` (under `XDG_STATE_HOME` when set), which names no host or user; a
+record keeps it in `machine`. Another Windows or WebView2 version on the same machine still moves every number:
+the record names both.
+
+A run records nothing for a scenario whose Windows sampler failed, or left fewer than 80 % of the samples its
+window holds (and never fewer than 2): it stops with an error instead of writing a record of zeros.
+
+## Traps
+
+- **Restart the app before each measurement.** `measure.mjs` does; when measuring by hand, a long-open window
+  carries what earlier views left.
+- **A copy with no saved target waits on "Choose a Termote".** With the WSL distros listed next to this
+  computer and no target saved, the app opens its target picker and connects to nothing until someone picks.
+  `sample.ps1` writes the copy's `settings.json` with this computer (`TERMOTE_DESKTOP_TERMOTE`) as its target
+  before it starts.
+- **Chrome stops drawing a window other windows cover.** On Windows it counts a covered window as hidden:
+  `document.visibilityState` turns `hidden`, `requestAnimationFrame` stops, and the PWA's CPU reads near zero
+  although a user who looks at it pays for every animation frame. `sample.ps1` starts Chrome with
+  `--disable-features=CalculateNativeWinOcclusion` and `--disable-backgrounding-occluded-windows`, and every record
+  shows the page's visibility and its animation frames a second at both ends of the idle window. `measure.mjs`
+  records nothing for S1, S2 or S4 when the page was not visible or drew fewer than 20 frames a second, nor for
+  S3 when its minimized page still counts as visible; nor for any scenario whose page changed visibility during the
+  idle window (a `visibilitychange` listener: counting frames all along would itself make the page draw). The
+  first record's S4 (2026-12-13) was measured covered and is marked invalid in `results.jsonl`, which keeps
+  it from being compared with.
+- **Hidden, the Chat view loads no conversation.** S3 shows one round first, so the minimized window has
+  conversations to hold.
+- **Memory dumps and heap snapshots inflate the renderer.** `--deep` adds a memory-infra dump (buffer partition,
+  Blink GC, V8, malloc of the renderers) at the end of each scenario, and with `--snapshot-dir` a heap snapshot;
+  both make the renderer bigger, so compare deep runs only with deep runs. A heap snapshot holds what the page
+  showed (terminal and chat text, and with `--real` your own): keep it out of the repository. It is written
+  readable by you only, so `--snapshot-dir` must be a folder in WSL's own file system, not a Windows drive under
+  `/mnt`.
+- **No CDP client may enable the Network domain.** With `Network.enable` and no buffer limit, the renderer keeps
+  the body of every response, as it does while DevTools is open. Wails v3.1.0 enables it itself on Windows
+  (`pkg/application/request_cancellation_windows.go`, to cancel requests); `desktop/go.mod` replaces it with a
+  commit that passes buffer limits of 0 ([desktop security invariants](security-invariants/desktop.md)). A
+  record measured before that fix is not comparable with one after it, and a measuring client that enabled
+  the domain itself would add the growth back. `measure.mjs` refuses any
+  `Network.*` call and uses only `Runtime`, `Memory`, `HeapProfiler` and, with `--deep`, `Tracing`.
+- **The server can restart during a run** (an update, a crash): the record names the server version and flags a
+  restart.
+- **Anyone on the machine can drive the measured window.** A DevTools port takes no sign-in: while it is open,
+  any local program of any Windows user can run code in the window, and through it reach the server it is
+  connected to ([desktop security invariants](security-invariants/desktop.md)). Measure on a machine nobody
+  else signs in to, `--real` above all, which connects the window to your own server.
+- **A signal ends the run early, not at once.** Ctrl+C wakes the scenario's waits; it then ends as it would
+  after a failure (with `--real`, revoking its device), for 30 seconds at most, before the cleanup stops what
+  the run started.
+- **Resource timing keeps 250 entries.** `measure.mjs` raises the buffer and clears it after summing each 30 s.
