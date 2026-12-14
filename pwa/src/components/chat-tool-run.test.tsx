@@ -648,4 +648,26 @@ describe('stepTitles', () => {
       6: 'Step 1',
     })
   })
+
+  it('skips a reply left out, its run going with the next step', () => {
+    const entries = [
+      user('u1'),
+      text('a1', 'Looking'),
+      bash('b', 'ls'),
+      text('a2', 'left out'),
+      tool('c', { tool: 'Read' }),
+      tool('c2', { tool: 'Read' }),
+      text('a3', 'Done'),
+    ]
+    const titles = stepTitles(
+      entries,
+      chatItems(entries),
+      en,
+      new Map([[3, null]]),
+    )
+    expect(Object.fromEntries(titles)).toEqual({
+      1: 'Step 1',
+      6: 'Step 2 · 1 command, 2 reads',
+    })
+  })
 })

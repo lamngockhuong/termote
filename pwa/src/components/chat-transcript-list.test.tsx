@@ -151,4 +151,38 @@ describe('ChatTranscriptList and the Chat layout setting', () => {
     expect(container.textContent).toContain('Corrected message')
     expect(container.textContent).toContain('Yes.')
   })
+
+  it('numbers the steps drawn when a reply between two is left out (bubbles)', () => {
+    setLayout('bubbles')
+    const call = (id: string, tool: string): TranscriptEntry => ({
+      id,
+      role: 'assistant',
+      parts: [{ kind: 'tool', toolId: id, tool, result: 'ok' }],
+    })
+    const { container } = render(
+      <ChatTranscriptList
+        entries={[
+          entries[0],
+          entries[1],
+          call('t1', 'Read'),
+          {
+            id: 'a2',
+            role: 'assistant',
+            parts: [{ kind: 'text', text: correction }],
+          },
+          call('t2', 'Read'),
+          entries[2],
+        ]}
+        hidden={0}
+        runs={runs}
+        working={false}
+        settled
+      />,
+    )
+    expect(
+      [...container.querySelectorAll('[data-step]')].map((e) =>
+        e.getAttribute('data-step'),
+      ),
+    ).toEqual(['Step 1', 'Step 2 · 2 reads'])
+  })
 })

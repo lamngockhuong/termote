@@ -57,31 +57,37 @@ const NO_TRIM = new Map<number, TranscriptEntry | null>()
 // Each reply of the agent's title, by entry index: its step in the turn (from
 // the reader's last message) and what the run just before it did, "Step 3 ·
 // 2 reads, 1 command". Counted over every entry held, so a step keeps its
-// number as earlier entries are shown.
+// number as earlier entries are shown. A reply left out (null in trimmed: a
+// correction said again, nothing else) is no step: the runs before it go
+// with the next step drawn.
 export function stepTitles(
   entries: TranscriptEntry[],
   items: ChatItem[],
   t: Translate<MessageKey>,
+  trimmed: Map<number, TranscriptEntry | null> = NO_TRIM,
 ): Map<number, string> {
   const out = new Map<number, string>()
   let n = 0
-  items.forEach((item, k) => {
-    if (item.kind !== 'entry') return
+  // The tool calls of the runs since the last step drawn
+  let ran: TranscriptEntry[] = []
+  for (const item of items) {
+    if (item.kind === 'run') {
+      ran = ran.concat(entries.slice(item.start, item.end))
+      continue
+    }
     const e = entries[item.index]
     if (chatSide(e) === 'user') {
       n = 0
-      return
+      ran = []
+      continue
     }
-    if (e.role !== 'assistant') return
+    if (e.role !== 'assistant' || trimmed.get(item.index) === null) continue
     n++
-    const prev = items[k - 1]
-    const summary =
-      prev?.kind === 'run'
-        ? runSummary(toolsOf(entries.slice(prev.start, prev.end)), t)
-        : ''
+    const summary = ran.length ? runSummary(toolsOf(ran), t) : ''
+    ran = []
     const step = t('chat.step', { n })
     out.set(item.index, summary ? `${step} · ${summary}` : step)
-  })
+  }
   return out
 }
 
@@ -136,11 +142,11 @@ export function ChatTranscriptList({
   // title, and a correction said again left out. The others draw the
   // entries as they are.
   const bubbles = useSettings().settings.chatLayout === 'bubbles'
-  const steps = bubbles ? stepTitles(entries, items, t) : NO_STEPS
   const trimmed = useMemo(
     () => (bubbles ? withoutRepeatedCorrections(entries, hidden) : NO_TRIM),
     [bubbles, entries, hidden],
   )
+  const steps = bubbles ? stepTitles(entries, items, t, trimmed) : NO_STEPS
   const layout = keptLayout(
     entries.slice(hidden),
     (i) => trimmed.get(i + hidden) !== null,
