@@ -79,6 +79,9 @@ func TestReadCodexScreenRecorded(t *testing.T) {
 		{screen: "0.167.0-herdr-permissions-picker", kind: "unsupported", title: "Update Model Permissions"},
 		{screen: "0.167.0-herdr-input-draft-numbered", input: inputDraft, draft: "1. foo 2. bar"},
 		{screen: "0.160.0-herdr-input-empty", input: inputEmpty},
+		// From 0.175.0 a rule runs above and under the composer.
+		{screen: "0.175.0-input-empty", input: inputEmpty},
+		{screen: "0.175.0-input-draft", input: inputDraft, draft: "check the framed composer"},
 		{screen: "0.160.0-herdr-input-draft", input: inputDraft, draft: "bản nháp chưa gửi"},
 		// The working line goes on with a background terminal.
 		{screen: "0.160.0-herdr-working-empty", input: inputEmpty, working: true},
@@ -590,5 +593,27 @@ func TestCodexFolderAccessDialog(t *testing.T) {
 		if p := readCodexScreen(c).prompt; p != nil && p.Kind == "trust" {
 			t.Errorf("%s: a trust card %+v", name, p)
 		}
+	}
+}
+
+// From 0.175.0 a rule runs above and under the composer: the queued messages
+// over the upper rule are still read, and a rule alone is not a composer.
+func TestReadCodexScreenFramedComposer(t *testing.T) {
+	rule := "\x1b[2m" + strings.Repeat("─", 40) + "\x1b[0m"
+	sc := readCodexScreen(codexRows(
+		"• Queued follow-up inputs",
+		"\x1b[2m  ↳ first queued\x1b[0m",
+		"",
+		rule,
+		codexEmptyRow,
+		rule,
+		codexModelRow,
+		codexHintsRow,
+	))
+	if sc.input != inputEmpty || len(sc.queued) != 1 || sc.queued[0] != "first queued" {
+		t.Fatalf("framed composer with a queue = %+v", sc)
+	}
+	if sc := readCodexScreen(codexRows(rule, codexModelRow, codexHintsRow)); sc.input != "" {
+		t.Fatalf("rule without a composer read as input %q", sc.input)
 	}
 }

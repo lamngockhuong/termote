@@ -12,9 +12,10 @@ import (
 // Reading a Codex screen: whether its composer is at the bottom and empty,
 // and which approval dialog is open. Pure functions over a capture with SGR
 // escapes, checked against screens recorded from Codex 0.159.3, 0.160.0 and
-// 0.162.0 on tmux and herdr, 0.162.1 on psmux and 0.167.0 on herdr
-// (testdata/codex/screens). Codex draws no frame: the composer is a "›" row
-// at column 0 with the model and shortcut hints under it, and an approval
+// 0.162.0 on tmux and herdr, 0.162.1 on psmux, 0.167.0 on herdr and 0.175.0
+// on tmux (testdata/codex/screens). The composer is a "›" row at column 0
+// with the model and shortcut hints under it; from 0.175.0 a rule of "─"
+// runs above and under it, which the reader steps over. An approval
 // dialog replaces the composer with its title, its fields, numbered options
 // (the one under the pointer drawn in reverse video on tmux, on a background
 // on herdr) and a footer as the last row. Another dialog (/model, its effort
@@ -24,7 +25,8 @@ import (
 
 const (
 	// codexMaxFooterRows: the rows Codex draws under the composer (a blank
-	// row, the model and directory, the shortcut hints).
+	// row or, from 0.175.0, a rule, the model and directory, the shortcut
+	// hints).
 	codexMaxFooterRows = 4
 	// codexMaxBoxRows bounds a wrapped draft in the composer.
 	codexMaxBoxRows = 100
@@ -104,6 +106,13 @@ func atColumnZero(l screenLine) bool {
 	return l.text != "" && !strings.HasPrefix(l.text, " ")
 }
 
+// codexRule: a row that is only a horizontal rule, the one Codex 0.175.0
+// draws above and under the composer (0.175.0-input-empty).
+func codexRule(l screenLine) bool {
+	t := strings.TrimSpace(l.text)
+	return t != "" && strings.Trim(t, "─") == ""
+}
+
 // findCodexComposer looks for the composer at the bottom: a "›" row at column
 // 0 not drawn in reverse video, its wrapped rows, then at most
 // codexMaxFooterRows indented or blank rows. The option under a dialog's
@@ -113,7 +122,7 @@ func atColumnZero(l screenLine) bool {
 func findCodexComposer(lines []screenLine) (agentScreen, bool) {
 	n := len(lines)
 	for p := n - 1; p >= 0 && p >= n-1-codexMaxFooterRows-codexMaxBoxRows; p-- {
-		if !atColumnZero(lines[p]) {
+		if !atColumnZero(lines[p]) || codexRule(lines[p]) {
 			continue
 		}
 		if !strings.HasPrefix(lines[p].text, "›") || strings.TrimSpace(lines[p].rv) != "" {
@@ -202,7 +211,7 @@ func readCodexComposer(rows []screenLine) agentScreen {
 func codexQueueTop(lines []screenLine, p int) int {
 	for i := p - 1; i >= 0 && i >= p-codexMaxBoxRows; i-- {
 		t := lines[i].text
-		if strings.TrimSpace(t) == "" || strings.HasPrefix(t, " ") {
+		if strings.TrimSpace(t) == "" || strings.HasPrefix(t, " ") || codexRule(lines[i]) {
 			continue
 		}
 		if strings.TrimSpace(t) == codexQueueHeader {
