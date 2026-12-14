@@ -294,8 +294,8 @@ without those names; after updating again, give them back with `termote start --
 
 ### Port in use
 
-When the port `start`, `restart` (also `restart --web`, the desktop app's Web access) or `container up`
-would use is in use by another program, and the port was not chosen with `--port`, Termote moves to a free
+When the port `start`, `restart` (with or without options, and `restart --web`, the desktop app's Web access)
+or `container up` would use is in use by another program, and the port was not chosen with `--port`, Termote moves to a free
 one and keeps it for the next runs, even once the old one is free again. It tries the default port, then the
 default plus 10000, 20000, 30000 and 40000 (7680 → 17680, 27680, 37680, 47680; the native server on
 Windows 7690 → 17690, ...), then a port the OS gives, and prints `Port 7680 is in use; using 17680. Pin one
@@ -314,8 +314,10 @@ The port never moves when:
   command fails and names it;
 - the server only starts at login (`serve`): only the CLI moves a port.
 
-The native server never takes the container's saved port, and on Windows the container never takes the
-registered native server's.
+The native server never takes the container's saved port, nor the container the native server's.
+
+When the port cannot move once the running server has stopped (one of the cases above, or no port is
+free), nothing is saved: Termote starts again as it ran, on the old port, and the command fails saying so.
 
 ## Places: Folders Outside the Pane
 

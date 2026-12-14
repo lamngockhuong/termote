@@ -534,8 +534,8 @@ Part of the [security invariants](README.md): who gets in and as what: config, s
 - **Tailscale mapping**: `serve` removes its `tailscale serve` mapping when it stops (only while
   it still proxies to its port), so the name never leads to a free port another user could take;
   `start --lan` warns when lingering is off (the port is free while the user is logged out)
-- **Port in use** (`server/cli_port.go`; `planStart`/`stopAndSave` and `restart --web` in
-  `server/cli_start.go`, `containerUp` in `server/cli_container.go`): only the CLI, as this user, moves
+- **Port in use** (`server/cli_port.go`; `planStart`/`stopAndSave` and `cmdRestart` (plain `restart` and
+  `restart --web`) in `server/cli_start.go`, `containerUp` in `server/cli_container.go`): only the CLI, as this user, moves
   a port; `serve` binds the saved port or fails, and no route or socket request changes it. A port in
   use moves only when it is not pinned (`PortPinned`, `TERMOTE_PORT_PINNED` and
   `TERMOTE_CONTAINER_PORT_PINNED`, Windows `PortPinned`, always written; `--port <n>` pins, `--port
@@ -550,7 +550,10 @@ Part of the [security invariants](README.md): who gets in and as what: config, s
   before anything stops, and the dry run reports the move; the server is waited for only when it ran.
   After the running server stopped, its port still answering with no serve process left is handled as
   a port in use, not as a server that did not stop. After `rm -f` the container's own port gets 2 s to
-  be released by the runtime's proxy before it moves.
+  be released by the runtime's proxy before it moves. When the port cannot move after the running
+  server stopped (pinned, a tunnel or proxy, another user's listener, no port free, or Tailscale
+  refusing the new one), nothing is saved and the server starts again as it ran, on the old port
+  (`startAgain`, which waits for it there with the old saved password), and the error says so.
   The candidates are the default, then the default + 10000 to + 40000, then one the OS assigns
   (`pickPort`), each checked on the bind the server will use (`127.0.0.1`, `0.0.0.0` with `--lan`;
   the container on Windows always `127.0.0.1`). The native server skips the container's saved port
@@ -566,6 +569,8 @@ Part of the [security invariants](README.md): who gets in and as what: config, s
   `TestRestartMovesTheOwnPortTakenAfterStop`, `TestContainerUpPortMoves`,
   `TestContainerUpSkipsTheNativePortOnWindows`, `TestPortPinnedConfig`,
   `TestPortHeldByAnotherUserIsNotMoved`, `TestRestartMovesThePortOfAServiceThatDoesNotRun`,
+  `TestPlainRestartMovesItsPort`, `TestPlainRestartKeepsAPortThatMayNotMove`,
+  `TestPlainRestartMovesThePortOfAServiceThatDoesNotRun`, `TestRestartStartsAgainWhenNoPortIsFree`,
   `TestContainerUpMovesItsOwnPortAfterRemove`, `TestContainerUpSkipsTheNativeSavedPort`)
 - **Config persistence**: the native server and the container each have their own saved password
   (only the username is shared). Each is AES-256-CBC with an HMAC, keyed by a random per-install
