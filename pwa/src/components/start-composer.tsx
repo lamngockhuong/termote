@@ -456,8 +456,10 @@ export function StartComposer({
                 checked={k === kind}
                 icon={<ChoiceLogo kind={k} size={16} />}
                 onSelect={() => {
+                  // Another agent: back to its default; the same one keeps
+                  // the mode picked
+                  if (k !== kind) setPickedMode(undefined)
                   pick(k)
-                  setPickedMode(undefined)
                 }}
               >
                 {label(k)}

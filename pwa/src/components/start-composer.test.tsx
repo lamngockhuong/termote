@@ -785,6 +785,13 @@ describe('StartComposer: the mode chip', () => {
     // Back to Claude Code: its default from Settings, not the mode picked
     pick('Claude Code')
     expect(modeChip().getAttribute('aria-label')).toBe('Mode: Plan')
+    // The same agent picked again keeps the mode picked
+    fireEvent.click(modeChip())
+    fireEvent.click(
+      screen.getByRole('menuitemradio', { name: /^Accept edits/ }),
+    )
+    pick('Claude Code')
+    expect(modeChip().getAttribute('aria-label')).toBe('Mode: Accept edits')
     pick('Codex')
     fireEvent.click(modeChip())
     fireEvent.click(screen.getByRole('menuitemradio', { name: /^Read only/ }))
