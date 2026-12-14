@@ -110,4 +110,30 @@ describe('ChatTranscriptList and the Chat layout setting', () => {
       ),
     ).toEqual(['Step 1', 'Step 2'])
   })
+
+  it('ends the agent run at a reply whose next was left out (bubbles)', () => {
+    setLayout('bubbles')
+    const { container } = render(
+      <ChatTranscriptList
+        entries={[
+          ...entries,
+          {
+            id: 'a3',
+            role: 'assistant',
+            parts: [{ kind: 'text', text: correction }],
+          },
+        ]}
+        hidden={0}
+        runs={runs}
+        working={false}
+        settled
+      />,
+    )
+    const replies = container.querySelectorAll('[data-role="assistant"]')
+    expect(replies).toHaveLength(2)
+    // The last reply shown keeps the footer under its text (copy, time)
+    expect(replies[1].textContent).toContain('Yes.')
+    expect(replies[1].querySelector(':scope > .-mt-2')).not.toBeNull()
+    expect(replies[0].querySelector(':scope > .-mt-2')).toBeNull()
+  })
 })

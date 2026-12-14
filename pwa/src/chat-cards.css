@@ -8,7 +8,7 @@
  */
 
 /* The list of messages (> div, the column of chat-view.tsx) has one child
-   per entry or run. Its width is Settings → Appearance → Chat width's
+   per entry or run. Its width is Settings → Chat → Chat width's
    (chat-width.ts) in every layout, Full for the whole view: no padding is
    added here, so its edges stay in line with the composer's. */
 
@@ -29,11 +29,15 @@
 }
 
 /* Its copy button and time: at the card's top right, as the timeline shows
-   them for a reply the agent goes on from (under the text they took a row
-   of their own, empty until hovered). Never part of a selection: a drag
-   that ends over them must not quote the time */
+   them for a reply the agent goes on from. A turn's last reply moves them
+   there from their row under the text (empty until hovered) only on a card
+   with a title, where they sit beside it: on a card without one they would
+   cover the end of its first line. Never part of a selection: a drag that
+   ends over them must not quote the time */
 @media (pointer: fine) {
-  [data-chat-layout]:not([data-chat-layout="classic"]) > div > [data-role="assistant"]:not([data-run], [data-run-entry]) > .-mt-2,
+  [data-chat-layout="bubbles"] > div > [data-role="assistant"][data-step]:not([data-run], [data-run-entry]) > .-mt-2,
+  [data-chat-layout="cards"] > div > [data-role="user"].justify-end + [data-role="assistant"]:not([data-run], [data-run-entry]) > .-mt-2,
+  [data-chat-layout="cards"] > div > [data-role="assistant"]:first-child:not([data-run], [data-run-entry]) > .-mt-2,
   [data-chat-layout]:not([data-chat-layout="classic"]) > div > [data-role="assistant"]:not([data-run], [data-run-entry]) > .absolute {
     position: absolute;
     top: 0.375rem;

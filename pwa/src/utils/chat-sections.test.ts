@@ -50,6 +50,27 @@ describe('splitReply', () => {
   })
 })
 
+describe('splitReply with fences and links', () => {
+  it('closes a fence only on one as long as its opener, of its character', () => {
+    const md = 'Intro.\n\n````md\n```sh\nls\n```\n\n## Example\n````\n\nDone.'
+    expect(splitReply(md)).toEqual([md])
+    const tilde = 'Intro.\n\n~~~\n```\n\n## Example\n~~~ x\n\n## Real\n~~~~'
+    expect(splitReply(tilde)).toEqual([tilde])
+  })
+
+  it('gives every part the reply’s reference definitions', () => {
+    expect(
+      splitReply('See [docs][d].\n\n## Details\n\n[d]: https://example.com'),
+    ).toEqual([
+      'See [docs][d].\n\n[d]: https://example.com',
+      '## Details\n\n[d]: https://example.com',
+    ])
+    expect(splitReply('```\n[x]: not a link\n```\n\n## Next\n\nMore.')).toEqual(
+      ['```\n[x]: not a link\n```', '## Next\n\nMore.'],
+    )
+  })
+})
+
 describe('splitReply with stray blank rows', () => {
   it('ignores blank rows at the start, between blocks and at the end', () => {
     expect(splitReply('\n\nOne.\n\n\n\n## Two\n\n')).toEqual(['One.', '## Two'])
@@ -61,9 +82,19 @@ describe('leadingCorrection', () => {
     expect(
       leadingCorrection('Corrected message: "Is it OK?"\n\nYes.\n\nDone.'),
     ).toEqual({
-      key: 'correctedmessageisitok',
+      key: 'corrected message: "is it ok?"',
       rest: 'Yes.\n\nDone.',
     })
+  })
+
+  it('keeps the punctuation, not the emphasis or the spacing', () => {
+    const key = (t: string) => leadingCorrection(`${t}\n\nOK.`)?.key
+    expect(key('Corrected message: Use 1.5 seconds?')).not.toBe(
+      key('Corrected message: Use 15 seconds?'),
+    )
+    expect(key('**Corrected message:**  Use `1.5`  seconds?')).toBe(
+      key('Corrected message: Use 1.5 seconds?'),
+    )
   })
 
   it('is null for a reply without one, or an empty text', () => {

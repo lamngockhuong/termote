@@ -3,7 +3,7 @@
 // tinted bubbles (cards); each step of the agent a titled message of its own,
 // a reply cut into boxes where its subject changes (bubbles); or the timeline
 // of dots down the left (classic, the default). Every layout keeps the column
-// Settings → Appearance → Chat width sets (chat-width.ts); cards and bubbles
+// Settings → Chat → Chat width sets (chat-width.ts); cards and bubbles
 // are drawn by chat-cards.css, which reads data-chat-layout on the
 // conversation.
 export const CHAT_LAYOUTS = ['classic', 'cards', 'bubbles'] as const

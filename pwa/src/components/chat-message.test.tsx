@@ -1531,6 +1531,33 @@ describe('a reply in the bubbles layout', () => {
     expect(parts[0]).toHaveAttribute('data-chat-part', 'corrected')
   })
 
+  it('keeps a reference link whose definition is in a later part', () => {
+    localStorage.setItem(
+      'termote-settings',
+      JSON.stringify({ chatLayout: 'bubbles' }),
+    )
+    const { container } = render(
+      <ChatMessage
+        entry={{
+          id: 'l',
+          role: 'assistant',
+          parts: [
+            {
+              kind: 'text',
+              text: 'See [docs][d].\n\n## Details\n\n[d]: https://example.com',
+            },
+          ],
+        }}
+      />,
+    )
+    const [first] = container.querySelectorAll('[data-chat-part]')
+    expect(first.querySelector('a')).toHaveAttribute(
+      'href',
+      'https://example.com',
+    )
+    expect(first.textContent).not.toContain('[d]')
+  })
+
   it('stays whole in the other layouts', () => {
     localStorage.setItem(
       'termote-settings',

@@ -39,6 +39,18 @@ export function chatLayout(entries: TranscriptEntry[]) {
   })
 }
 
+// chatLayout over the entries kept, by their own indices: an entry left out
+// (a correction said again) is no neighbour, so the one before it can end
+// its side's run
+function keptLayout(entries: TranscriptEntry[], kept: (i: number) => boolean) {
+  const keep = entries.map((_, i) => kept(i))
+  if (keep.every(Boolean)) return chatLayout(entries)
+  const shown = chatLayout(entries.filter((_, i) => keep[i]))
+  let j = 0
+  return keep.map((k) => (k ? shown[j++] : LEFT_OUT))
+}
+const LEFT_OUT = { showTime: false, joinsNext: false }
+
 const NO_STEPS = new Map<number, string>()
 const NO_TRIM = new Map<number, TranscriptEntry | null>()
 
@@ -119,16 +131,19 @@ export function ChatTranscriptList({
   enters,
 }: Props) {
   const { t } = useT()
-  const layout = chatLayout(entries.slice(hidden))
   const items = chatItems(entries)
-  // The bubbles layout only (Settings → Appearance → Chat layout): each
-  // step's title, and a correction said again left out. The others draw the
+  // The bubbles layout only (Settings → Chat → Chat layout): each step's
+  // title, and a correction said again left out. The others draw the
   // entries as they are.
   const bubbles = useSettings().settings.chatLayout === 'bubbles'
   const steps = bubbles ? stepTitles(entries, items, t) : NO_STEPS
   const trimmed = useMemo(
     () => (bubbles ? withoutRepeatedCorrections(entries) : NO_TRIM),
     [bubbles, entries],
+  )
+  const layout = keptLayout(
+    entries.slice(hidden),
+    (i) => trimmed.get(i + hidden) !== null,
   )
   return items.flatMap((item, k) => {
     if (item.kind === 'entry') {

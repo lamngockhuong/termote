@@ -6,21 +6,46 @@
 // question. Paragraphs of one subject stay together, and a code block is
 // never cut, whatever blank lines it holds.
 
-const FENCE = /^\s*(```|~~~)/
+// A fence: its run of backticks or tildes, and what follows it
+const FENCE = /^\s*(`{3,}|~{3,})(.*)$/
 export const CORRECTED = /^(?:\*\*|__)?corrected message\b/i
 const HEADING = /^#{1,6}\s/
 // A lead-in: one row, short, ending with ":" (bold or not)
 const LEAD = /:(?:\*\*|__)?\s*$/
 const LEAD_MAX = 120
 
+// A link's reference definition ("[d]: https://…")
+const DEFINITION = /^ {0,3}\[[^\]]+\]:\s*\S/
+
+// Each row of a Markdown text, and whether it is in a fenced block, its
+// fences included. A block closes only on a fence of its opener's character,
+// at least as long, with nothing after it: a shorter one inside is its text.
+function fenced(text: string): [string, boolean][] {
+  let open = ''
+  return text.split('\n').map((row) => {
+    const m = FENCE.exec(row)
+    if (!open) {
+      if (m) open = m[1]
+      return [row, !!m]
+    }
+    if (
+      m &&
+      m[1][0] === open[0] &&
+      m[1].length >= open.length &&
+      !m[2].trim()
+    ) {
+      open = ''
+    }
+    return [row, true]
+  })
+}
+
 // The blocks of a Markdown text: runs of rows between blank rows, a fenced
 // block whole
 function blocks(text: string): string[][] {
   const out: string[][] = []
   let cur: string[] = []
-  let fence = false
-  for (const row of text.split('\n')) {
-    if (FENCE.test(row)) fence = !fence
+  for (const [row, fence] of fenced(text)) {
     if (!fence && row.trim() === '') {
       if (cur.length) out.push(cur)
       cur = []
@@ -53,7 +78,18 @@ export function splitReply(text: string): string[] {
     if (cut) parts.push([b])
     else parts[parts.length - 1].push(b)
   })
-  return parts.map((p) => p.map((b) => b.join('\n')).join('\n\n'))
+  const out = parts.map((p) => p.map((b) => b.join('\n')).join('\n\n'))
+  // Each part is read on its own: a link's reference definitions, wherever
+  // the reply puts them, go with every part so its links still resolve
+  const defs = fenced(text)
+    .filter(([row, fence]) => !fence && DEFINITION.test(row))
+    .map(([row]) => row)
+  if (!defs.length || out.length < 2) return out
+  return out.map((p) => {
+    const own = new Set(p.split('\n'))
+    const add = defs.filter((d) => !own.has(d))
+    return add.length ? `${p}\n\n${add.join('\n')}` : p
+  })
 }
 
 // A reply's leading "Corrected message: …" block and the text after it, or
@@ -64,10 +100,14 @@ export function leadingCorrection(
   const bs = blocks(text)
   if (!bs.length || !CORRECTED.test(bs[0][0].trim())) return null
   return {
+    // Its words and punctuation, without the emphasis or spacing ("1.5
+    // seconds" is not "15 seconds")
     key: bs[0]
       .join(' ')
       .toLowerCase()
-      .replace(/[^\p{L}\p{N}]+/gu, ''),
+      .replace(/[*_`]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim(),
     rest: bs
       .slice(1)
       .map((b) => b.join('\n'))
