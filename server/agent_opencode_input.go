@@ -410,11 +410,14 @@ func opencodePermissionCard(p opencodePending) AgentPrompt {
 	if len(p.Save) > 0 {
 		always.Detail = opencodeLabel(strings.Join(p.Save, ", "))
 	}
+	// A body clamped does not name every resource the permission covers.
+	body, cut := clampText(stripANSI(strings.Join(p.Resources, "\n")), opencodeMaxCardText)
 	return AgentPrompt{
 		Kind:   "permission",
 		Title:  title,
 		Action: action,
-		Body:   opencodeText(strings.Join(p.Resources, "\n"), opencodeMaxCardText),
+		Body:   body,
+		Cut:    cut,
 		Options: []PromptOption{
 			{Index: 1, Label: "Yes, once"},
 			always,

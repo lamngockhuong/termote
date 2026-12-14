@@ -275,7 +275,13 @@ type AgentPrompt struct {
 	// Question: an OpenCode form its question tool opened (not a tool's or
 	// an MCP server's), so the client may ask it one question at a time.
 	// Only how the card shows: it is answered as any form is.
-	Question      bool `json:"question,omitempty"`
+	Question bool `json:"question,omitempty"`
+	// Cut: the card may not hold the dialog's start, or the whole command
+	// or file it asks about: a dialog taller than the pane (findCutDialog),
+	// one whose top edge may be a rule its own text draws, or an OpenCode
+	// body clamped to opencodeMaxCardText. Only a refusal is chosen from a
+	// notification for such a card (notificationMayChoose).
+	Cut           bool `json:"cut,omitempty"`
 	moveThenEnter bool
 	// arrowSelect: a dialog whose options are picked by moving the pointer
 	// with Up and Down to the option, then Enter (a startup trust dialog:
@@ -688,8 +694,11 @@ func findDialog(lines []screenLine) agentScreen {
 	// The edge may be a rule the dialog's text draws at column 0 (a command
 	// or a file that wraps), and the row under it then a row of that text:
 	// only a question's title or a known header is kept for a view-only card.
+	// That text may then go on above the edge, off the card: it counts as
+	// cut.
 	if p.Kind != "select" && p.Kind != "multiselect" && !claudeDialogHeaders[p.Title] {
 		p.textTitle = true
+		p.Cut = true
 	}
 	return agentScreen{sig: dialogSig(lines[top:]), prompt: p}
 }
@@ -843,6 +852,7 @@ func findCutDialog(lines []screenLine, footer int) agentScreen {
 	p.Body = strings.Join(append([]string{"…"}, head[:len(head)-1]...), "\n")
 	// The question names the file to create or edit: dialog text, not a header.
 	p.textTitle = true
+	p.Cut = true
 	return agentScreen{sig: dialogSig(lines), prompt: p}
 }
 

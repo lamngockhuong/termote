@@ -381,10 +381,11 @@ GET    /api/mux/push/key                                        → {publicKey} 
 POST   /api/mux/push/subscribe     body: {endpoint, keys:{p256dh, auth}}  → {ok} | {error, code}
 DELETE /api/mux/push/subscribe     body: {endpoint}             → {ok}   (unknown endpoint too)
 GET    /api/mux/panes/{id}/agent/transcript?cursor=&before=     → {agent, sessionId, status, entries, cursor, before, reset}
+       ?head=1: → {agent, sessionId, cursor} only, no entry read (a cursor to reply with)
 GET    /api/mux/panes/{id}/agent/image?src=<part.image>          → the image bytes (PNG/JPEG/GIF/WebP) | 404 not_found | 429 busy
-POST   /api/mux/panes/{id}/agent/message  body: {text, cursor, images?, at?, replaceDraft?}  → 204 | 202 (queued) | 409 input_has_draft {draft}
+POST   /api/mux/panes/{id}/agent/message  body: {text, cursor, images?, at?, replaceDraft?, via?: "notification"}  → 204 | 202 (queued) | 409 input_has_draft {draft} | 403 shell_refused
 POST   /api/mux/panes/{id}/agent/submit-draft body: {cursor, draft} → 204 | 409 draft_changed | input_not_ready | session_changed | 403 draft_cli_refused | 502 draft_not_submitted
-GET    /api/mux/panes/{id}/agent/prompt                          → {prompt: null | {promptId, kind, title, body, options, steps, freeText}}
+GET    /api/mux/panes/{id}/agent/prompt                          → {prompt: null | {promptId, kind, title, body, options, steps, freeText, cut}}
 POST   /api/mux/panes/{id}/agent/interrupt body: {cursor} → 204 | 409 agent_not_working | agent_blocked | agent_no_turn | interrupt_pending | session_changed
 GET    /api/mux/jobs?all=1&workspace=                            → {jobs, readOnly, serverNow, canGrant}   (view-only: id, title, state, branch, live, updated)
        ?keptThrough=<the last list's keptThrough>: jobs not changed since come without prompt and note, marked kept (full clients; the PWA fills them in)
@@ -395,7 +396,7 @@ DELETE /api/mux/jobs/{id}?updated=                               → {ok}
 POST   /api/mux/jobs/{id}/event            body: {kind, text?, lastTs?, cursor?, sig?, diff?} (socket only) → {job}
 POST   /api/mux/jobs/{id}/grants           body: {kind: bash|edit, prefix?, minutes?} (signed-in browser only) → 201 {job, grant}
 DELETE /api/mux/jobs/{id}/grants/{gid}     (signed-in browser only)  → {job}
-POST   /api/mux/panes/{id}/agent/answer   body: {promptId, choice} | {promptId, delegated: true} (socket) → 204 | 403 answer_always_refused | 409 delegation_out_of_scope {reason}
+POST   /api/mux/panes/{id}/agent/answer   body: {promptId, choice, via?: "notification"} | {promptId, delegated: true} (socket) → 204 | 403 answer_always_refused | answer_not_allowed | 409 delegation_out_of_scope {reason}
 GET    /api/mux/panes/{id}/agent/commands                        → {commands: [{name, description, source, kind}]}
 POST   /api/mux/panes/{id}/agent/start    body: {kind, prompt?} → {ok, state: "starting", prompt} | {error, code}   (caps.agentStart; codex: caps.agentStartCodex)
 GET    /api/mux/panes/{id}/agent/start                           → {kind, state} | 404 no_start
