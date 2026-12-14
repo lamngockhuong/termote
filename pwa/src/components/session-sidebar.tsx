@@ -368,6 +368,9 @@ export function SessionSidebar({
   // holds the form instead of the list.
   const [editingInCurrent, setEditingInCurrent] = useState(false)
   const sheetListRef = useRef<HTMLDivElement>(null)
+  // The sheet's scroller: not the list's parent, which is the zoom wrapper at
+  // a sidebar text size other than 100%
+  const sheetScrollerRef = useRef<HTMLDivElement>(null)
   // The group whose name is being edited in its header
   const [renamingGroup, setRenamingGroup] = useState<string | null>(null)
   const [groupName, setGroupName] = useState('')
@@ -610,8 +613,8 @@ export function SessionSidebar({
     // show only the padding and the home indicator's inset under it.
     const list = sheetListRef.current
     const row = list?.querySelector('[aria-current="true"]')
-    const scroller = list?.parentElement
-    if (!row || !scroller) return
+    const scroller = sheetScrollerRef.current
+    if (!list || !row || !scroller) return
     const r = row.getBoundingClientRect()
     const s = scroller.getBoundingClientRect()
     // A current row means an active session, so the pinned block holding it
@@ -1642,6 +1645,7 @@ export function SessionSidebar({
       <Sheet
         isOpen={isOpen}
         onClose={onClose}
+        scrollerRef={sheetScrollerRef}
         title={t('shell.tabs.label')}
         closeLabel={t('shell.sidebar.close')}
         actions={

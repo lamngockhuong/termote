@@ -1042,8 +1042,10 @@ describe('SessionSidebar — mobile mode', () => {
     } finally {
       Element.prototype.getBoundingClientRect = rect
     }
-    const row = screen.getByTestId('swipeable-2')
-    return (row.closest('.px-2.pb-3') as HTMLElement).parentElement!
+    // The sheet's scroller, whatever wraps the list inside it
+    return screen
+      .getByTestId('swipeable-2')
+      .closest('.overflow-y-auto') as HTMLElement
   }
 
   it('centres a hidden active session below the current one, scrolling nothing else', () => {
@@ -1052,6 +1054,25 @@ describe('SessionSidebar — mobile mode', () => {
     // Row centre 720, visible area 100-400 centred on 250
     expect(openOnRow(700).scrollTop).toBe(470)
     expect(scroll).not.toHaveBeenCalled()
+  })
+
+  it('scrolls the sheet, not the zoom wrapper, at another sidebar text size', () => {
+    localStorage.setItem(
+      'termote-settings',
+      JSON.stringify({ sidebarScale: 85 }),
+    )
+    try {
+      const scroller = openOnRow(700)
+      const wrapper = document.querySelector(
+        '[data-sidebar-body]',
+      ) as HTMLElement
+      // The list sits in the wrapper, the wrapper in the scroller
+      expect(wrapper.parentElement).toBe(scroller)
+      expect(scroller.scrollTop).toBe(470)
+      expect(wrapper.scrollTop).toBe(0)
+    } finally {
+      localStorage.removeItem('termote-settings')
+    }
   })
 
   it('keeps the list at its top when the active session is in sight', () => {

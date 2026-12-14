@@ -1,6 +1,7 @@
 import { X } from 'lucide-react'
 import {
   type ReactNode,
+  type Ref,
   type RefObject,
   useCallback,
   useEffect,
@@ -36,6 +37,8 @@ interface Props {
   // Set to true before closing to leave focus where an action put it, not
   // on the control that opened the sheet
   keepFocus?: RefObject<boolean>
+  // The element that scrolls the content, for a caller that scrolls it
+  scrollerRef?: Ref<HTMLDivElement>
 }
 
 // A modal <dialog>: a bottom sheet on phones, a centred dialog on desktop.
@@ -72,6 +75,7 @@ function OpenSheet({
   className = '',
   focusOnOpen,
   keepFocus,
+  scrollerRef,
 }: Omit<Props, 'isOpen'> & {
   dialogRef: RefObject<HTMLDialogElement | null>
   closing: boolean
@@ -175,7 +179,10 @@ function OpenSheet({
           once max-h caps the sheet. overscroll-none: iOS otherwise bounces
           the content past its top, dragging a sticky header (the history
           search) down with a gap above it and a second scroll indicator. */}
-      <div className="min-h-0 flex-auto overflow-y-auto overscroll-none">
+      <div
+        ref={scrollerRef}
+        className="min-h-0 flex-auto overflow-y-auto overscroll-none"
+      >
         {children}
       </div>
     </dialog>
