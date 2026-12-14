@@ -545,10 +545,15 @@ gửi tới agent. Khi một command đang chạy, ô ở dưới gõ vào chín
 dừng nó; khi shell về lại prompt, ô bắt đầu hiện lại, vẫn chọn Terminal, và chip vẫn start được Claude Code,
 Codex hoặc OpenCode trong cùng pane. **Xoá** bỏ các command đang hiện, **Mở terminal** hiện pane như nó đang có.
 
-Trước khi gõ một command, Chat đọc pane: khi dòng lệnh của nó đã có sẵn text, hoặc dòng cuối không phải một
-prompt mà Chat nhận ra (kết thúc bằng `$`, `#`, `%`, `>`, `❯`, `›` hoặc `»`), Chat không gõ gì và báo lại. Hãy
-xoá dòng đó trong terminal rồi gửi lại. Một command hay câu trả lời dài tối đa 4096 byte, và trên tmux, cái nào
-bắt đầu bằng `-` sẽ bị từ chối.
+Trước khi gõ một command, Chat đọc pane và chỉ gõ khi dòng cuối trông giống một prompt trống: nó kết thúc bằng
+một trong `$`, `#`, `%`, `>`, `❯`, `›` hoặc `»`, không chứa ký tự nào khác trong số đó, và không phải chỉ một
+`>` (dòng tiếp nối). Nếu không, Chat không gõ gì và báo lại: kiểm tra dòng đó trong terminal, xoá nó rồi gửi lại.
+Chat chỉ dựa vào hình dạng của prompt, nên prompt có dạng khác sẽ bị từ chối, và text gõ trong terminal đúng lúc
+giữa lần Chat đọc và lần Chat gõ vẫn sẽ dính vào command; hãy xem terminal trước khi gửi nếu có người khác đang
+dùng nó. Một command hay câu trả lời dài tối đa 4096 byte, và trên tmux, cái nào bắt đầu bằng `-` sẽ bị từ chối.
+Trên tmux, Chat chỉ có Terminal cho pane mà tmux gọi bằng id riêng của nó. Khi server không trả lời gì về một
+command hay câu trả lời (mất mạng, hoặc backend bị timeout), nó vẫn có thể đã được gõ: Chat báo lại, giữ text, và
+nhắc bạn xem terminal trước khi gửi lại. Mỗi lần chỉ gửi một câu trả lời.
 
 Việc biết khi nào một command kết thúc chỉ là best effort. Output kết thúc ở prompt tiếp theo của shell, khi
 pane đã hiện lại shell của nó; điều này lấy từ danh sách session, được làm mới vài giây một lần, nên trong vài

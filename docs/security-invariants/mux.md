@@ -481,14 +481,21 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   `shellChat` is on) add no route and widen none: the PWA types the command into that exact pane through
   the existing `POST /api/mux/panes/{id}/keys` (`writeGuard`, `requireWriteRole`, `maxKeysLen` 4096 bytes;
   tmux `send-keys -t %N`, refusing keys that start with `-`; Herdr, Zellij and herdr-core the pane's own
-  input), never through the terminal stream, so another client changing tmux's focus does not move it.
-  Before typing a command it reads this route and refuses when the pane's last line is not an empty prompt
-  (text already typed there would run with it); its output is read through this route too (a full client
-  only, as both routes require). Its end and its replies are best effort: a prompt ends a run only while the
-  snapshot shows the shell, which can lag a few seconds, and a reply sent between a command's end and the
-  next read reaches the shell. Nothing is sent to an agent. The commands and their output stay in the tab's
-  `sessionStorage` (`termote-shell-chat`, keyed by machine and pane) and are removed on a sign-out that
-  clears the device
+  input), never through the terminal stream, so another client changing tmux's focus does not move it. On
+  tmux it is offered only for a pane named by its own `%N` (`exactPane`): a tab id, which the snapshot falls
+  back to when tmux gave no pane id, names the window's focused pane, so the read and the typing could reach
+  different panes. Before typing a command it reads this route and refuses unless the pane's last line looks
+  like an empty prompt: it ends in one prompt mark (`$ # % > ❯ › »`) and holds no other, and is not a bare
+  `>` (`atEmptyPrompt`). That is a heuristic of the prompt's shape, not a check that the command line is
+  empty, and the line can change between the read and the typing (the server does not check it again); its
+  output is read through this route too (a full client only, as both routes require). A 4xx from the keys
+  route means nothing was typed; a 5xx or no answer leaves it unknown (a backend that timed out may have
+  queued the keys), and Chat then says to look at the terminal rather than to send again. One reply is sent
+  at a time. Its end and its replies are best effort: a prompt ends a run only while the snapshot shows the
+  shell, which can lag a few seconds, and a reply sent between a command's end and the next read reaches the
+  shell. Nothing is sent to an agent. The commands and their output stay in the tab's `sessionStorage`
+  (`termote-shell-chat`, keyed by machine and pane) and are removed on a sign-out that clears the device; a
+  command whose typing was still on its way then is not kept (a generation the clear changes)
 - **Pane layout** (`POST /api/mux/panes/{id}/split` `{direction, cwd?}` → `{ok, id}`, `zoom`
   `{mode}`, `swap` `{direction}`, `resize` `{direction, amount}` → `{ok}`;
   `server/mux_pane_layout.go`, `caps.paneLayout`: Herdr 0.9.3 or later and not on Windows, tmux

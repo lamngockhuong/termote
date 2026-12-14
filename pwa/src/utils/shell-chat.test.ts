@@ -5,6 +5,7 @@ import {
   addShellRun,
   clearShellRuns,
   commandOutput,
+  exactPane,
   MAX_OUTPUT_CHARS,
   resetShellRunsForTest,
   screenTail,
@@ -104,6 +105,16 @@ describe('commandOutput', () => {
     expect(
       commandOutput(text, 'for i in 1 2; do\necho $i; done', true).output,
     ).toBe('1\n2')
+  })
+})
+
+describe('exactPane', () => {
+  it('takes a tmux pane only by its own id, any pane on another backend', () => {
+    expect(exactPane('tmux', '%12')).toBe(true)
+    expect(exactPane('tmux', '$1:2')).toBe(false)
+    expect(exactPane('tmux', '%1x')).toBe(false)
+    expect(exactPane('herdr', 'w1:p1')).toBe(true)
+    expect(exactPane(undefined, 'p1')).toBe(true)
   })
 })
 

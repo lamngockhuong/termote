@@ -581,10 +581,16 @@ into it (an answer to a question it asks) and **Ctrl+C** stops it; once the shel
 composer returns, Terminal still picked, and the chip still starts Claude Code, Codex or OpenCode in the same
 pane. **Clear** forgets the commands shown, **Open terminal** shows the pane as it is.
 
-Before typing a command, Chat reads the pane: when its command line already holds text, or its last line is not
-a prompt Chat recognizes (one ending in `$`, `#`, `%`, `>`, `❯`, `›` or `»`), nothing is typed and Chat says so.
-Clear that line in the terminal, then send again. A command or reply is at most 4096 bytes, and on tmux one that
-starts with `-` is refused.
+Before typing a command, Chat reads the pane and types it only when the last line looks like an empty prompt:
+it ends in one of `$`, `#`, `%`, `>`, `❯`, `›` or `»`, holds no other of them, and is not a bare `>` (a
+continuation). Otherwise nothing is typed and Chat says so: check that line in the terminal, clear it, then send
+again. This only looks at the prompt's shape, so a prompt of another shape is refused, and text typed in the
+terminal in the moment between Chat's read and its typing still joins the command; look at the terminal before
+sending when someone else uses it. A command or reply is at most 4096 bytes, and on tmux one that starts with `-`
+is refused. On tmux, Chat offers Terminal only for a pane tmux names by its own id. When the server gives no
+answer about a command or reply (the network dropped, or the backend timed out), it may still have been typed:
+Chat says so, keeps the text, and asks you to look at the terminal before sending it again. One reply is sent at
+a time.
 
 Telling when a command ended is best effort. The output ends at the next prompt of the shell, once the pane
 shows its shell again; that comes from the list of sessions, refreshed every few seconds, so in the first

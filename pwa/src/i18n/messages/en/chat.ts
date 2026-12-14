@@ -78,7 +78,9 @@ export default {
   'chat.shell.notSent':
     'It was not typed into the pane; try again in a moment.',
   'chat.shell.inputPending':
-    "The pane's command line already holds text, or its prompt is not one Chat recognizes: clear it in the terminal, then send again.",
+    "The pane's command line may already hold text, or its prompt is not one Chat recognizes: check it in the terminal and clear it, then send again.",
+  'chat.shell.unknown':
+    'Termote could not tell whether it reached the pane: look at the terminal before sending it again.',
   'chat.shell.title': 'Commands in this pane',
   'chat.shell.clear': 'Clear',
   'chat.shell.running': 'Running…',

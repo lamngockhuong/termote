@@ -74,13 +74,28 @@ function isPromptLine(
   )
 }
 
-// The pane waits at an empty prompt: its last line that is not blank ends
-// as a prompt does, nothing typed after it (a prompt of another shape is
-// not seen as one)
+// The pane seems to wait at an empty prompt: its last line that is not
+// blank ends in a prompt's mark and holds no other one, so text typed after
+// the prompt that ends in a mark too ("$ echo $", "$ echo >") is not taken
+// for one, nor a continuation prompt (">"). A heuristic: a prompt of
+// another shape, or one with a mark inside it, is not seen as one, and the
+// command is then not typed.
 export function atEmptyPrompt(text: string): boolean {
   const lines = trimBlankEdges(text.split('\n'))
-  const end = lines[lines.length - 1]
-  return end !== undefined && PROMPT_END.test(end.trimEnd())
+  const end = (lines[lines.length - 1] ?? '').trimEnd()
+  if (!PROMPT_END.test(end) || end.length > 200) return false
+  return end.split(/[$#%>❯›»]/).length === 2 && end !== '>'
+}
+
+// The pane is named exactly, so the text read and the keys typed reach the
+// same pane: on tmux only by its own id (%N). A tab id there stands for
+// whichever pane of the window has the focus (a tmux that gave no pane id),
+// which a focus change between the read and the typing could move.
+export function exactPane(
+  backend: string | undefined,
+  paneId: string,
+): boolean {
+  return backend !== 'tmux' || /^%[0-9]+$/.test(paneId)
 }
 
 // The end of the pane's text when a command's echo is not in it: what the
@@ -210,8 +225,17 @@ export function clearShellRuns(paneId: string) {
 // Signed out with "clear this device", here or in another tab: the
 // commands and what they printed are forgotten. A plain sign-out keeps them
 // for this tab.
+// Changes each time the runs are forgotten: a command typed before then
+// is not kept after it
+let generation = 0
+
+export function shellRunsGeneration(): number {
+  return generation
+}
+
 function forget(cleared: boolean) {
   if (!cleared) return
+  generation++
   cache = {}
   try {
     sessionStorage.removeItem(KEY)

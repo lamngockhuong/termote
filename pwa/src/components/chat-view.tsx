@@ -49,6 +49,7 @@ import {
 import { selectionText } from '../utils/chat-quote'
 import { setChatSelection } from '../utils/chat-selection'
 import type { LineMark } from '../utils/file-position'
+import { exactPane } from '../utils/shell-chat'
 import { isShell } from '../utils/shells'
 import { tabName } from '../utils/tab-auto-name'
 import { visibleUnsafe } from '../utils/unsafe-chars'
@@ -182,6 +183,13 @@ function HeldChat({ session, chatHeld, agentStart, showView }: ViewProps) {
   )
 }
 
+// What Chat says when a command was not run
+const RUN_REFUSAL = {
+  pending: 'chat.shell.inputPending',
+  failed: 'chat.shell.notSent',
+  unknown: 'chat.shell.unknown',
+} as const
+
 // A pane with no agent (yet): start one, follow the start, or say there is
 // none.
 function NoAgentChat(props: ViewProps) {
@@ -194,18 +202,18 @@ function NoAgentChat(props: ViewProps) {
   // from its text (a full client only, a backend that reads it). Off by
   // default (Settings → Chat → Run commands from Chat)
   const shellOn =
-    !!props.shellChat && !readOnly && !!mux.caps.paneText && paneId !== ''
+    !!props.shellChat &&
+    !readOnly &&
+    !!mux.caps.paneText &&
+    paneId !== '' &&
+    exactPane(mux.backend, paneId)
   const type = (data: string) => typeInPane(paneId, data)
   const idle = canStartAgent(mux, session) || isShell(paneCommand(session))
   const runCommand = shellOn
     ? async (command: string) => {
         const refused = await runShellCommand(paneId, command)
         if (refused === null) return null
-        return t(
-          refused === 'pending'
-            ? 'chat.shell.inputPending'
-            : 'chat.shell.notSent',
-        )
+        return t(RUN_REFUSAL[refused])
       }
     : undefined
   // A start with its first message: the bubble and the working row at once

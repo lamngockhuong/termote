@@ -229,7 +229,25 @@ describe('app views', () => {
           session: { ...busy.session, hasAgent: true },
         }),
       ).toBe(false)
+      // tmux naming the pane only by its tab (no %N): not offered, the read
+      // and the typing would reach whichever pane has the focus
+      addShellRun('@1', 'sleep 30')
+      expect(
+        shellChatOffered({
+          ...busy,
+          session: { ...busy.session, paneId: '@1' },
+        }),
+      ).toBe(false)
+      // Another backend names its panes exactly
+      expect(
+        shellChatOffered({
+          ...busy,
+          mux: { ...busy.mux, backend: 'herdr' },
+          session: { ...busy.session, paneId: '@1' },
+        }),
+      ).toBe(true)
     } finally {
+      clearShellRuns('@1')
       clearShellRuns('%1')
     }
   })

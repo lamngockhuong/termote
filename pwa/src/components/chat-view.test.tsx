@@ -74,7 +74,7 @@ vi.mock('../hooks/use-mux-api', async (orig) => {
       mockPaneText.getMockImplementation()
         ? mockPaneText(...a)
         : real.fetchPaneText(...a),
-    sendKeys: (...a: unknown[]) => mockSendKeys(...a),
+    typeKeys: (...a: unknown[]) => mockSendKeys(...a),
   }
 })
 
@@ -2338,8 +2338,13 @@ describe('ChatView without an agent', () => {
 
   it('offers Terminal in the composer only with Run commands from Chat on', async () => {
     mockPaneText.mockImplementation(async () => ({ text: '$ ' }))
-    mockSendKeys.mockResolvedValue(true)
-    const mux = { ...idle.mux, caps: { ...idle.mux.caps, paneText: true } }
+    mockSendKeys.mockResolvedValue('typed')
+    // A backend whose pane ids are exact (tmux's tab ids are not, below)
+    const mux = {
+      ...idle.mux,
+      backend: 'zellij',
+      caps: { ...idle.mux.caps, paneText: true },
+    }
     const shell = { ...idle, mux }
     // Off by default: the agents alone, as without the setting
     expect(shellChatOffered(shell)).toBe(false)
@@ -2373,9 +2378,10 @@ describe('ChatView without an agent', () => {
 
   it('offers only Terminal where no agent can be started, with the setting on', async () => {
     mockPaneText.mockImplementation(async () => ({ text: '$ echo ' }))
-    mockSendKeys.mockResolvedValue(true)
+    mockSendKeys.mockResolvedValue('typed')
     const mux = {
       ...idle.mux,
+      backend: 'zellij',
       caps: { ...idle.mux.caps, paneText: true, agentStart: false },
     }
     const shell = {
@@ -2399,15 +2405,23 @@ describe('ChatView without an agent', () => {
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Send' }))
     })
-    expect(screen.getByRole('alert').textContent).toMatch(/already holds text/)
+    expect(screen.getByRole('alert').textContent).toMatch(
+      /may already hold text/,
+    )
     expect(mockSendKeys).not.toHaveBeenCalled()
     // Not typed by the server: said too
     mockPaneText.mockImplementation(async () => ({ text: '$ ' }))
-    mockSendKeys.mockResolvedValueOnce(false)
+    mockSendKeys.mockResolvedValueOnce('refused')
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Send' }))
     })
     expect(screen.getByRole('alert').textContent).toMatch(/not typed/)
+    // No answer said whether it was typed: look before sending again
+    mockSendKeys.mockResolvedValueOnce('unknown')
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    })
+    expect(screen.getByRole('alert').textContent).toMatch(/could not tell/)
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Send' }))
     })
@@ -2421,10 +2435,26 @@ describe('ChatView without an agent', () => {
     mockSendKeys.mockReset()
   })
 
+  it('offers no Terminal on tmux for a pane named only by its tab', () => {
+    // A tmux that gave no %N: the tab id stands for its focused pane
+    const mux = { ...idle.mux, caps: { ...idle.mux.caps, paneText: true } }
+    const shell = { ...idle, mux, shellChat: true }
+    expect(shellChatOffered(shell)).toBe(false)
+    render(<ChatView {...shell} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Agent: Claude Code' }))
+    expect(
+      screen.getAllByRole('menuitemradio').map((i) => i.textContent),
+    ).toEqual(['Claude Code', 'Codex', 'OpenCode'])
+  })
+
   it('shows the input to a running command, with no composer while it runs', async () => {
     mockPaneText.mockImplementation(async () => ({ text: '$ sleep 30' }))
-    mockSendKeys.mockResolvedValue(true)
-    const mux = { ...idle.mux, caps: { ...idle.mux.caps, paneText: true } }
+    mockSendKeys.mockResolvedValue('typed')
+    const mux = {
+      ...idle.mux,
+      backend: 'zellij',
+      caps: { ...idle.mux.caps, paneText: true },
+    }
     const running = {
       ...idle,
       mux,

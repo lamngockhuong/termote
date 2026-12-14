@@ -1,6 +1,8 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ViewProps } from '../app-views'
+import type { KeysOutcome } from '../hooks/use-mux-api'
+import { signedOut } from '../utils/files-persist'
 import {
   addShellRun,
   resetShellRunsForTest,
@@ -14,13 +16,16 @@ const mockKeys = vi.fn()
 vi.mock('../hooks/use-mux-api', async (orig) => ({
   ...(await orig<typeof import('../hooks/use-mux-api')>()),
   fetchPaneText: (...a: unknown[]) => mockText(...a),
-  sendKeys: (...a: unknown[]) => mockKeys(...a),
+  typeKeys: (...a: unknown[]) => mockKeys(...a),
 }))
 
 const PANE = 'w1:p1'
 const showView = vi.fn()
 
-function show(idle: boolean, type = vi.fn(async () => true)) {
+function show(
+  idle: boolean,
+  type = vi.fn(async (): Promise<KeysOutcome> => 'typed'),
+) {
   render(
     <ShellChat
       {...({ showView } as unknown as ViewProps)}
@@ -45,14 +50,27 @@ afterEach(() => vi.useRealTimers())
 describe('runShellCommand', () => {
   it('types the command with Enter into the pane itself, at an empty prompt, and keeps it as a run', async () => {
     mockText.mockResolvedValue({ text: 'old\nme@box:~$ \n\n' })
-    mockKeys.mockResolvedValue(true)
+    mockKeys.mockResolvedValue('typed')
     await expect(runShellCommand(PANE, 'ls')).resolves.toBeNull()
     expect(mockKeys).toHaveBeenCalledWith(PANE, 'ls\r')
     expect(shellRuns(PANE).map((r) => r.command)).toEqual(['ls'])
   })
 
   it('never adds a command to text already on the command line', async () => {
-    for (const text of ['$ echo ', "$ printf 'P:%s\\n' ", 'Name? ', '']) {
+    for (const text of [
+      '$ echo ',
+      "$ printf 'P:%s\\n' ",
+      // Typed text that ends as a prompt does
+      '$ echo $',
+      '$ echo >',
+      'me@box:~$ ls #',
+      // A continuation prompt
+      '>',
+      '>>',
+      'Name? ',
+      `$ ${'x'.repeat(300)}$`,
+      '',
+    ]) {
       mockText.mockResolvedValue({ text })
       await expect(runShellCommand(PANE, 'pwd')).resolves.toBe('pending')
     }
@@ -60,15 +78,33 @@ describe('runShellCommand', () => {
     expect(shellRuns(PANE)).toEqual([])
   })
 
-  it('keeps nothing when the pane could not be read or typed into', async () => {
+  it('keeps nothing when the pane could not be read, typed into, or its outcome is unknown', async () => {
     mockText.mockRejectedValueOnce(new Error('offline'))
     await expect(runShellCommand(PANE, 'ls')).resolves.toBe('failed')
     mockText.mockResolvedValue({ text: '$ ' })
-    mockKeys.mockResolvedValueOnce(false)
+    mockKeys.mockResolvedValueOnce('refused')
     await expect(runShellCommand(PANE, 'ls')).resolves.toBe('failed')
-    mockKeys.mockRejectedValueOnce(new Error('view_only'))
-    await expect(runShellCommand(PANE, 'ls')).resolves.toBe('failed')
+    mockKeys.mockResolvedValueOnce('unknown')
+    await expect(runShellCommand(PANE, 'ls')).resolves.toBe('unknown')
     expect(shellRuns(PANE)).toEqual([])
+  })
+
+  it('does not keep a command typed while the device was cleared', async () => {
+    mockText.mockResolvedValue({ text: '$ ' })
+    let answer: (v: KeysOutcome) => void = () => {}
+    mockKeys.mockImplementation(
+      () =>
+        new Promise<KeysOutcome>((ok) => {
+          answer = ok
+        }),
+    )
+    const run = runShellCommand(PANE, 'cat secrets.env')
+    await vi.waitFor(() => expect(mockKeys).toHaveBeenCalled())
+    signedOut(true)
+    answer('typed')
+    await expect(run).resolves.toBeNull()
+    expect(shellRuns(PANE)).toEqual([])
+    expect(sessionStorage.getItem('termote-shell-chat')).toBeNull()
   })
 })
 
@@ -124,7 +160,7 @@ describe('ShellChat', () => {
           {...({ showView } as unknown as ViewProps)}
           paneId={PANE}
           idle={false}
-          type={vi.fn(async () => true)}
+          type={vi.fn(async (): Promise<KeysOutcome> => 'typed')}
           composer={null}
         />,
       )
@@ -164,7 +200,7 @@ describe('ShellChat', () => {
     mockText.mockResolvedValue({ text: '$ read x' })
     const type = show(
       false,
-      vi.fn(async () => false),
+      vi.fn(async (): Promise<KeysOutcome> => 'refused'),
     )
     await act(async () => {
       await vi.advanceTimersByTimeAsync(300)
@@ -263,6 +299,52 @@ describe('ShellChat', () => {
     expect(type).toHaveBeenCalledWith('\x03')
   })
 
+  it('sends one reply at a time, the box not edited while it is on its way', async () => {
+    addShellRun(PANE, 'read -r answer')
+    mockText.mockResolvedValue({ text: '$ read -r answer' })
+    let answer: (v: KeysOutcome) => void = () => {}
+    const type = vi.fn(
+      () =>
+        new Promise<KeysOutcome>((ok) => {
+          answer = ok
+        }),
+    )
+    show(false, type)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300)
+    })
+    const input = screen.getByRole('textbox', {
+      name: 'Input to the running command',
+    }) as HTMLTextAreaElement
+    const sendButton = () =>
+      screen.getByRole('button', { name: 'Send' }) as HTMLButtonElement
+    fireEvent.change(input, { target: { value: 'whoami' } })
+    fireEvent.click(sendButton())
+    // A second press, with the key and the button, sends nothing more
+    fireEvent.keyDown(input, { key: 'Enter', ctrlKey: true })
+    fireEvent.click(sendButton())
+    expect(type).toHaveBeenCalledTimes(1)
+    expect(input.readOnly).toBe(true)
+    expect(sendButton().disabled).toBe(true)
+    expect(
+      (screen.getByRole('button', { name: 'Ctrl+C' }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true)
+    await act(async () => {
+      answer('typed')
+    })
+    expect(input.value).toBe('')
+    expect(input.readOnly).toBe(false)
+    // An outcome no answer told: look at the terminal before sending again
+    fireEvent.change(input, { target: { value: 'again' } })
+    fireEvent.click(sendButton())
+    await act(async () => {
+      answer('unknown')
+    })
+    expect(screen.getByRole('alert').textContent).toMatch(/could not tell/)
+    expect(input.value).toBe('again')
+  })
+
   it('reads again before input is offered when Chat comes back to a pane', async () => {
     const other = 'w1:p2'
     addShellRun(PANE, 'read x')
@@ -275,7 +357,7 @@ describe('ShellChat', () => {
         {...({ showView } as unknown as ViewProps)}
         paneId={pane}
         idle={false}
-        type={vi.fn(async () => true)}
+        type={vi.fn(async (): Promise<KeysOutcome> => 'typed')}
         composer={null}
       />
     )
@@ -311,7 +393,7 @@ describe('ShellChat', () => {
         {...({ showView } as unknown as ViewProps)}
         paneId={PANE}
         idle={idle}
-        type={vi.fn(async () => true)}
+        type={vi.fn(async (): Promise<KeysOutcome> => 'typed')}
         composer={null}
       />
     )

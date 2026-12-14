@@ -111,6 +111,7 @@ import {
   subscribePush,
   swapPane,
   TASK_RUN_TIMEOUT_MS,
+  typeKeys,
   unsubscribePush,
   updateTemplate,
   updateUserTask,
@@ -509,6 +510,28 @@ describe('mux API client', () => {
     expect(JSON.parse(calls[0].init?.body as string)).toEqual({
       keys: 'ls -la',
     })
+  })
+
+  it('typeKeys tells keys typed from keys refused and from an unknown outcome', async () => {
+    const { calls } = mockFetch(
+      { body: { ok: true } },
+      { body: { error: 'keys too long' }, status: 400 },
+      { body: { error: 'mux command failed' }, status: 500 },
+    )
+    expect(await typeKeys('w1:p2', 'ls\r')).toBe('typed')
+    expect(calls[0].url).toBe('/api/mux/panes/w1%3Ap2/keys')
+    expect(calls[0].init?.method).toBe('POST')
+    expect(calls[0].init?.headers).toEqual(JSON_HEADERS)
+    expect(JSON.parse(calls[0].init?.body as string)).toEqual({ keys: 'ls\r' })
+    expect(await typeKeys('w1:p2', 'x')).toBe('refused')
+    expect(await typeKeys('w1:p2', 'x')).toBe('unknown')
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        throw new TypeError('network')
+      }),
+    )
+    expect(await typeKeys('w1:p2', 'x')).toBe('unknown')
   })
 
   it('scrollPane posts the rows to the pane route', async () => {

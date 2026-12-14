@@ -21,7 +21,7 @@ import type { Session } from './types/session'
 import { canStartAgent, paneCommand } from './utils/agent-start'
 import { lazyRetry, type Retryable } from './utils/lazy-retry'
 import type { OpenWindowEvent } from './utils/open-window'
-import { shellRuns } from './utils/shell-chat'
+import { exactPane, shellRuns } from './utils/shell-chat'
 import { isShell } from './utils/shells'
 import {
   CHANGES_VIEW_ID,
@@ -231,6 +231,7 @@ export function shellChatOffered({
     !readOnly &&
     !!mux.caps.paneText &&
     !!session.paneId &&
+    exactPane(mux.backend, session.paneId) &&
     !session.hasAgent &&
     (isShell(paneCommand(session)) || shellRuns(session.paneId).length > 0)
   )
