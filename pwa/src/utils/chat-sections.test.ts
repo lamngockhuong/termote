@@ -86,6 +86,11 @@ describe('splitReply with fences and links', () => {
       '## c',
     ])
     expect(performance.now() - started).toBeLessThan(1000)
+    // and the row after it read once, however far it is indented
+    const deep = `Example:\n\n    a${'\n'.repeat(30_001)}${' '.repeat(30_000)}b`
+    const t0 = performance.now()
+    expect(splitReply(deep)).toEqual([deep])
+    expect(performance.now() - t0).toBeLessThan(1000)
     // Indented rows right under a paragraph are not code
     expect(splitReply('Intro\n    ## x\n\n## Next')).toEqual([
       'Intro\n    ## x',
@@ -118,6 +123,21 @@ describe('splitReply with fences and links', () => {
     ).toEqual([
       "A [e].\n\n[e]: <a b> (one\ntwo)\n[f]: /f '\nT'\n[g]: /g x",
       "## B\n\n[e]: <a b> (one\ntwo)\n[f]: /f '\nT'\n[g]: /g x",
+    ])
+    // A block of its own ends a title left open: a definition after it is one
+    expect(
+      splitReply('A [x].\n\n## B\n\n[d]: /safe "Long\n## Stop\n[x]: /x'),
+    ).toEqual([
+      'A [x].\n\n[x]: /x',
+      '## B\n\n[d]: /safe "Long\n## Stop\n[x]: /x',
+    ])
+    expect(
+      splitReply(
+        'A [y].\n\n## B\n\n[d]: /s "L\n- item\n[y]: /y\n> q\n***\n1. one',
+      ),
+    ).toEqual([
+      'A [y].\n\n[y]: /y',
+      '## B\n\n[d]: /s "L\n- item\n[y]: /y\n> q\n***\n1. one',
     ])
     // A definition quoted in a row of prose is not the part's own
     expect(
@@ -209,6 +229,10 @@ describe('leadingCorrection', () => {
     )
     expect(key('__Corrected message:__ Use `user_id`?')).toBe(
       key('Corrected message: Use user_id?'),
+    )
+    // Bold around inline code goes, the code stays
+    expect(key('Corrected message: Use **`user_id`**?')).toBe(
+      key('Corrected message: Use `user_id`?'),
     )
     // "__" inside a word or inline code is the text's own
     expect(key('Corrected message: Use user__id?')).not.toBe(

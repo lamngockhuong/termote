@@ -17,6 +17,11 @@ const LEAD_MAX = 120
 // A link's reference definition ("[d]: https://…"), its destination on
 // that row or the next, its title maybe over several rows
 const DEFINITION = /^ {0,3}\[[^\]]+\]:/
+// A row that starts a block of its own, ending a paragraph or a title left
+// open: a heading, a thematic break, a quote or a list item
+const INTERRUPTS =
+  /^ {0,3}(?:#{1,6}(?:\s|$)|>|([-*_])(?: *\1){2,} *$|[-+*]\s+\S|1[.)]\s+\S)/
+
 // What closes a title that opens with each mark
 const TITLE_CLOSE: Record<string, string> = { '"': '"', "'": "'", '(': ')' }
 
@@ -72,8 +77,10 @@ function code(text: string): [string, boolean][] {
   const blank = (i: number) => !rows[i][1] && rows[i][0].trim() === ''
   const indented = (i: number) => !rows[i][1] && isIndented(rows[i][0])
   let open = false
-  // The first row after the blank run being read: each run scanned once
+  // The first row after the blank run being read, and whether it is
+  // indented: each run scanned and its next row read once
   let runEnd = 0
+  let runIndented = false
   return rows.map(([row, fence], i) => {
     if (fence) {
       open = false
@@ -90,8 +97,9 @@ function code(text: string): [string, boolean][] {
     if (i >= runEnd) {
       runEnd = i + 1
       while (runEnd < rows.length && blank(runEnd)) runEnd++
+      runIndented = runEnd < rows.length && indented(runEnd)
     }
-    return [row, open && runEnd < rows.length && indented(runEnd)]
+    return [row, open && runIndented]
   })
 }
 
@@ -139,7 +147,8 @@ function definitions(text: string): string[] {
       unfinished(def) &&
       next < rows.length &&
       !rows[next][1] &&
-      rows[next][0].trim();
+      rows[next][0].trim() &&
+      !INTERRUPTS.test(rows[next][0]);
       next++
     ) {
       def += `\n${rows[next][0]}`
@@ -182,18 +191,16 @@ export function splitReply(text: string): string[] {
 // spacing. "1.5 seconds" is not "15 seconds", nor "user__id" "userid", and
 // inline code keeps all it holds.
 function correctionKey(text: string): string {
+  // Inline code is set aside while the bold around it goes ("**`x`**" is
+  // "`x`"), then put back as it is
+  const codes: string[] = []
   return text
     .toLowerCase()
-    .split(/(`[^`]*`)/)
-    .map((s, i) =>
-      i % 2
-        ? s.slice(1, -1)
-        : s
-            .replace(/\*\*(.+?)\*\*/g, '$1')
-            .replace(/(?<![\p{L}\p{N}_])__(.+?)__(?![\p{L}\p{N}_])/gu, '$1')
-            .replace(/`/g, ''),
-    )
-    .join('')
+    .replace(/`([^`]*)`/g, (_, c: string) => `\uE000${codes.push(c) - 1}\uE001`)
+    .replace(/\*\*(.+?)\*\*/g, '$1')
+    .replace(/(?<![\p{L}\p{N}_])__(.+?)__(?![\p{L}\p{N}_])/gu, '$1')
+    .replace(/`/g, '')
+    .replace(/\uE000(\d+)\uE001/g, (_, i: string) => codes[Number(i)])
     .replace(/\s+/g, ' ')
     .trim()
 }
