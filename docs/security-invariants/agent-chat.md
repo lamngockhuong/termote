@@ -92,14 +92,20 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   Only for `GET agent/prompt?writing=1` (the PWA asks for it only with Settings → Chat → Show the
   reply being written on, off by default; any other value or none reads nothing of it, `withWriting`), while
   a Claude Code turn works (a working line without `background`), `activity.writing` is the reply
-  block drawn right over that line (`server/agent_claude_writing.go`: the nearest row at column 0 above it
-  must start with `●`/`⏺`, never a tool call's head, a folded group of calls, a background agent's notice
-  (`Agent "…" finished`, `N background agents launched`) or a block with a `⎿` row,
-  nor the reader's `❯` row; its indented rows under it), control characters stripped, at most 80 rows and
-  its last 4000 bytes. It is text the screen already shows and the transcript gets once the block is
-  complete, from the same capture: no extra capture, no write, and the only thing from the client is that
-  flag, so both roles get it.
-  The PWA shows it as plain text in a box of its own until the transcript holds the block.
+  block drawn right over that line (`server/agent_claude_writing.go`: messages queued under the block are
+  read over as `claudeQueued` reads them (`claudeQueueOver`, from the queue's hint row right over the line);
+  the nearest row at column 0 above must start with `●`/`⏺`, never a tool call's head (its name and
+  arguments closed on the row), a described command (ending in `· 5s`), a folded group of calls, a
+  background agent's notice (`Agent "…" finished`, `N background agents launched`) or a block with a `⎿`
+  row or such a head two columns in after a blank row (its marker blinking off), nor the reader's `❯` row;
+  its indented rows under it. With no row at column 0 (a reply longer than the pane, its head scrolled
+  off) the rows are read from the top, the text starting with `…`, only when the top one is two columns in
+  and no row is on a background, the reader's message, or under a `⎿`, a tool's result drawn from column 5),
+  control characters stripped, at most 80 rows and its last 4000 bytes. It is text the screen already shows
+  and the transcript gets once the block is complete, from the same capture: no extra capture, no write,
+  and the only thing from the client is that flag, so both roles get it.
+  The PWA shows it as plain text in a box of its own until the transcript holds the block, or until a text
+  that opens as it does reaches the transcript while the screen still shows that same block.
   `GET agent/prompt` also returns `suggestion`, the message Claude Code proposes in its empty input
   box, read off the same capture (`readInputBox`: the box's text when every character of it is
   faint, never a fresh session's `Try "…"` example, a known placeholder or text while a working

@@ -39,7 +39,15 @@ func claudeQueued(lines []screenLine) []string {
 	if h < 0 {
 		return nil
 	}
-	var out, rows []string
+	out, _ := claudeQueueOver(lines, h)
+	return out
+}
+
+// claudeQueueOver reads the queued messages over the hint row h, and the
+// first row of the topmost one (h when there is none).
+func claudeQueueOver(lines []screenLine, h int) (out []string, top int) {
+	top = h
+	var rows []string
 scan:
 	for i := h - 1; i >= 0; i-- {
 		l := lines[i]
@@ -55,14 +63,14 @@ scan:
 		case strings.HasPrefix(l.text, "❯"):
 			rows = append([]string{strings.TrimSpace(strings.TrimPrefix(t, "❯"))}, rows...)
 			out = append([]string{strings.Join(rows, " ")}, out...)
-			rows = nil
+			rows, top = nil, i
 		case strings.HasPrefix(l.text, " "):
 			rows = append([]string{t}, rows...)
 		default:
 			break scan
 		}
 	}
-	return out
+	return out, top
 }
 
 // codexQueued reads the rows under Codex's "Queued follow-up inputs" header:
