@@ -15,6 +15,8 @@ export default {
   'errors.ambiguous': 'More than one worktree uses this branch',
   'errors.answer_always_refused':
     'Only you choose an answer that always allows something, in the dialog itself',
+  'errors.answer_not_allowed':
+    'This answer is never sent from a notification: answer in the pane',
   'errors.answer_not_confirmed':
     'The answer was sent, but the dialog is still open',
   'errors.ask_browser_only':

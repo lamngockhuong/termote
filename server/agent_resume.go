@@ -422,7 +422,7 @@ func (a *agentAPI) resumeInAgent(ctx context.Context, paneID, paneDir string, s 
 		return true, err
 	}
 	defer unlock()
-	err = a.sendMessage(ctx, wr, paneID, cur.ID, []string{agentResumeCommand(s.ID)}, nil, false)
+	err = a.sendMessage(ctx, wr, paneID, cur.ID, []string{agentResumeCommand(s.ID)}, nil, draftKeep)
 	if errors.Is(err, errQueued) {
 		// Claude Code started a turn since the check: the command waits in
 		// its queue (Codex refuses a command while it works instead)

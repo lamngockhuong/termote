@@ -264,6 +264,13 @@ type transcriptResponse struct {
 	Reset bool `json:"reset"`
 }
 
+// transcriptHead answers agent/transcript?head=1: the session alone.
+type transcriptHead struct {
+	Agent     string `json:"agent"`
+	SessionID string `json:"sessionId"`
+	Cursor    string `json:"cursor"`
+}
+
 // agentCursor is a position in one transcript file. Tokens are signed with a
 // key that lives as long as the process, so a client can only send back a
 // position the server issued.
@@ -657,6 +664,14 @@ func (a *agentAPI) handleTranscript(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	q := r.URL.Query()
+	if q.Get("head") == "1" {
+		// Only the session and a cursor naming it, what a reply to the agent
+		// needs (agent/message): no entry is read, so no word of the
+		// conversation is sent and no transcriptReads slot is taken. A read
+		// of the transcript with that cursor starts at its tail.
+		jsonOK(w, transcriptHead{Agent: s.Agent, SessionID: s.ID, Cursor: encodeCursor(agentCursor{Session: s.ID})})
+		return
+	}
 	cursor, before := q.Get("cursor"), q.Get("before")
 	// Only server-issued positions reach the cache key, so junk cursors
 	// cannot each start a read of their own.

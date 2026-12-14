@@ -11,6 +11,8 @@ export default {
   'errors.ambiguous': 'Có hơn một worktree dùng nhánh này',
   'errors.answer_always_refused':
     'Câu trả lời luôn cho phép chỉ bạn mới chọn được, ngay trong hộp thoại',
+  'errors.answer_not_allowed':
+    'Câu trả lời này không gửi được từ thông báo: hãy trả lời trong pane',
   'errors.answer_not_confirmed': 'Đã gửi câu trả lời nhưng hộp thoại vẫn mở',
   'errors.ask_browser_only':
     'Trên một Termote khác, câu hỏi chỉ được trả lời hay bỏ qua từ trình duyệt, không bao giờ từ dòng lệnh của nó',

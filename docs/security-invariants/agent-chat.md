@@ -275,6 +275,36 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   plugins `installed_plugins.json` lists and `enabledPlugins` (user, project, local settings)
   turns on; an `installPath` is read only when it resolves inside `<config dir>/plugins/`
   (at most 50 plugins, JSON files capped at 1 MB)
+  **`via: notification`**: `agent/answer` and `agent/message` take an optional `"via": "notification"`, which the
+  desktop app sends for an answer or a reply picked in a system notification (the app reaches the server as a
+  paired device with role full, never as the CLI, so `cliRequest` is false for it). Any other value is 400
+  `invalid_request` (`viaOf`). The field only narrows what the request may do, so it is taken on every transport
+  without a check of who sent it: a client that leaves it out has no more than the PWA has. On `agent/answer`
+  it is refused with `delegated` (400), and when the `promptId` is taken (in `consumePrompt`'s check, before
+  the branch of a question held for Claude Code's hook, so a refused answer keeps the id) only one option by
+  its number goes (`notificationMayChoose`): of a `permission` card or a `select` with no tab row or only its own
+  tab and Submit with the question's tab open (`oneQuestion`: never the Submit tab, which sends answers picked in
+  the terminal), no `fields`; and of those only what the CLI may choose (`cliMayChoose`,
+  `grantsChoice`: 403 `answer_always_refused`). Everything else is 403 `answer_not_allowed`: a `trust`, `form`,
+  `multiselect` or `unsupported` card, a wizard, `cancel`, a tab, typed text, the free-text option, "Chat about
+  this", and on a card marked `cut` any option but a refusal (`noLabel`). It is a flag of its own beside
+  `cli`, not folded into it: the CLI's `dialog_answer` audit line names the dialog and the option, while an
+  answer from a notification writes only `notification_answer` (pane, agent, kind, the option's number,
+  confirmed, by, `origin=notification`; the key is `origin` since `via` names the transport in other audit
+  lines). On `agent/message` it is text alone: `replaceDraft`, `starting`, `images` or `at` with it are 400, a
+  draft in the box stays 409 `input_has_draft`, one that reads as the reply too
+  (`draftNever`: never taken for an earlier paste and submitted), and a first text starting with `!` after `messageParts` and
+  `cleanText` is 403 `shell_refused` (`shellEscape`, as for the CLI); the audit line `notification_message` holds
+  pane, chars, sent, queued, by and `origin`, never the text nor a hash of it. A server without this keeps
+  ignoring the field (`decodeJSONMax` refuses no unknown field), so the app applies the same rules itself
+  before it shows a button and before it sends. The card's `cut` (`AgentPrompt.Cut`) says the card may not hold
+  the dialog's start or the whole command or file it asks about: a Claude Code dialog taller than the pane
+  (`findCutDialog`), one whose title is not a known header (`textTitle`: its top edge may be a rule its own text
+  draws), an OpenCode body clamped to `opencodeMaxCardText`; a Codex dialog whose top may be off the screen is
+  already `unsupported`. `viewCard` keeps it, which says nothing of the dialog's text. `GET agent/transcript?head=1`
+  answers `{agent, sessionId, cursor}` only, behind the same guards and role as the transcript: the cursor names
+  the session alone, what `agent/message` checks, no entry is read (no word of the conversation sent, no
+  `transcriptReads` slot taken), and a read with that cursor starts at the tail
 - **Agent interrupt** (`POST /api/mux/panes/{id}/agent/interrupt` `{cursor}`,
   `server/agent_interrupt.go`): `requireMethod(POST)`, `requireWriteRole` before anything is read,
   a 1 KB body, refusals through `fail()`/`writeFailure` only (no OS or service text). The cursor

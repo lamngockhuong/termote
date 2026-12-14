@@ -1183,8 +1183,11 @@ func TestReadClaudeScreenCutPermission(t *testing.T) {
 		t.Errorf("body = %q", p.Body)
 	}
 	// The question names the file, which a view-only card does not show.
-	if v := viewPrompt(sc); v == nil || v.Title != "" || v.Kind != "permission" {
+	if v := viewPrompt(sc); v == nil || v.Title != "" || v.Kind != "permission" || !v.Cut {
 		t.Errorf("view card of a cut dialog = %+v", v)
+	}
+	if !p.Cut {
+		t.Error("a dialog taller than the pane is not marked cut")
 	}
 	// Scrolled on, it is another dialog for a promptId.
 	if other := readClaudeScreen("\r\n" + cutWriteScreen(38)); other.sig == sc.sig {
@@ -1306,6 +1309,11 @@ func TestCutDialogColumnZeroRuleTitleHiddenFromView(t *testing.T) {
 	if strings.Contains(v.Title, "SECRET-ROW") {
 		t.Errorf("view card title = %q", v.Title)
 	}
+	// The command or file may go on above that rule: the card counts as
+	// cut, for the client as for a view-only one.
+	if !sc.prompt.Cut || !v.Cut {
+		t.Errorf("cut = %v, view cut = %v", sc.prompt.Cut, v.Cut)
+	}
 }
 
 // A known header under the top edge stays the view card's title.
@@ -1314,8 +1322,13 @@ func TestDialogHeaderKeptForView(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v := viewPrompt(readClaudeScreen(string(b))); v == nil || v.Title != "Bash command" {
+	sc := readClaudeScreen(string(b))
+	if v := viewPrompt(sc); v == nil || v.Title != "Bash command" {
 		t.Errorf("view card = %+v", v)
+	}
+	// Read whole, from its edge to its footer.
+	if sc.prompt.Cut {
+		t.Error("a whole dialog read as cut")
 	}
 }
 

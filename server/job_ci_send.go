@@ -359,7 +359,7 @@ func (a *agentAPI) sendJob(ctx context.Context, k *jobSend, id, by, via string, 
 		return false, j, errJobNotFound
 	}
 	parts, _ := messageParts(msg, nil, 0)
-	err = a.sendMessage(ctx, wr, paneID, s.ID, parts, nil, false)
+	err = a.sendMessage(ctx, wr, paneID, s.ID, parts, nil, draftKeep)
 	if err != nil && !errors.Is(err, errQueued) {
 		a.undoSend(k, id, key, prevSent, gid, use.At)
 		j, _ = a.jobs.job(id)

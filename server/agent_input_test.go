@@ -1411,7 +1411,7 @@ func TestMessageTextPasteFailsAfterImages(t *testing.T) {
 	f := newFakeWriter()
 	imageAgent(f, 0)
 	_, _, paths := imageMux(t, f, 1)
-	err := newAgentAPI(nil).sendMessage(context.Background(), textPasteFails{f}, "0", testSessionID, []string{"", "hello"}, paths, false)
+	err := newAgentAPI(nil).sendMessage(context.Background(), textPasteFails{f}, "0", testSessionID, []string{"", "hello"}, paths, draftKeep)
 	var af *agentFailure
 	if !errors.As(err, &af) || af.code != "paste_not_confirmed" || len(f.keys) != 1 || f.keys[0][0] != "C-c" {
 		t.Errorf("err = %v keys = %v", err, f.keys)

@@ -551,6 +551,10 @@ func (a *agentAPI) handleMessage(w http.ResponseWriter, r *http.Request) {
 		// Starting: the first message of a Codex that has no session yet
 		// (startingSend), sent without a cursor.
 		Starting bool `json:"starting"`
+		// Via: viaNotification for a reply typed in a system notification
+		// (the desktop app). It only narrows what is sent: text alone,
+		// never over a draft, never a shell escape.
+		Via string `json:"via"`
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, agentMessageBody)
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
@@ -562,6 +566,18 @@ func (a *agentAPI) handleMessage(w http.ResponseWriter, r *http.Request) {
 		a.writeFailure(w, fail(http.StatusBadRequest, "invalid_request", "invalid JSON body"))
 		return
 	}
+	notification, ok := viaOf(body.Via)
+	if !ok {
+		a.writeFailure(w, errInvalidVia)
+		return
+	}
+	// A reply from a notification goes to the session the notification was
+	// for, as text alone, and never in place of what the user typed in the
+	// terminal.
+	if notification && (body.ReplaceDraft || body.Starting || len(body.Images) > 0 || len(body.At) > 0) {
+		a.writeFailure(w, fail(http.StatusBadRequest, "invalid_request", "a reply from a notification is text alone, sent with a cursor, never over a draft"))
+		return
+	}
 	parts, ok := messageParts(body.Text, body.At, len(body.Images))
 	if !ok {
 		a.writeFailure(w, fail(http.StatusBadRequest, "invalid_request", "invalid image positions"))
@@ -571,10 +587,14 @@ func (a *agentAPI) handleMessage(w http.ResponseWriter, r *http.Request) {
 	// A "!" at the start of the message's first text, whatever images come
 	// before it, can make the agent run the rest as a shell command, past
 	// every permission dialog and grant. The CLI (an orchestrator agent,
-	// maybe steered by what it read) never sends one; the PWA's user still
-	// can.
+	// maybe steered by what it read) never sends one, nor does a reply typed
+	// in a notification; the PWA's user still can.
 	if cli && shellEscape(parts) {
 		a.writeFailure(w, errShellFromCLI)
+		return
+	}
+	if notification && shellEscape(parts) {
+		a.writeFailure(w, errShellFromNotification)
 		return
 	}
 	text := strings.Join(parts, "")
@@ -639,7 +659,14 @@ func (a *agentAPI) handleMessage(w http.ResponseWriter, r *http.Request) {
 	if body.Starting {
 		err = a.startingSend(ctx, wr, paneID, text)
 	} else {
-		err = a.sendMessage(ctx, wr, paneID, c.Session, parts, paths, body.ReplaceDraft)
+		drafts := draftKeep
+		switch {
+		case body.ReplaceDraft:
+			drafts = draftReplace
+		case notification:
+			drafts = draftNever
+		}
+		err = a.sendMessage(ctx, wr, paneID, c.Session, parts, paths, drafts)
 	}
 	if cli {
 		// Every message the CLI sends, as every answer: its hash and size,
@@ -647,6 +674,12 @@ func (a *agentAPI) handleMessage(w http.ResponseWriter, r *http.Request) {
 		sum := sha256.Sum256([]byte(text))
 		auditf("agent_message", "pane", paneID, "text_sha256", hex.EncodeToString(sum[:]), "chars", len(text),
 			"images", len(paths), "starting", body.Starting, "sent", err == nil || errors.Is(err, errQueued), "by", cliAuditBy(r), "peer_pid", localPeerPID(r.Context()))
+	}
+	if notification {
+		// Every reply from a notification: its size, never its text nor a
+		// hash of it.
+		auditf("notification_message", "pane", paneID, "chars", len(text), "sent", err == nil || errors.Is(err, errQueued),
+			"queued", errors.Is(err, errQueued), "by", cliAuditBy(r), "origin", viaNotification)
 	}
 	switch {
 	case errors.Is(err, errQueued):
@@ -733,11 +766,26 @@ func (a *agentAPI) imagePaths(ids []string) ([]string, error) {
 	return paths, nil
 }
 
+// draftPolicy is what sendMessage does with a draft in the input box.
+type draftPolicy int
+
+const (
+	// draftKeep refuses a draft (input_has_draft); a box holding this very
+	// message as text is an earlier send's paste, submitted as it is.
+	draftKeep draftPolicy = iota
+	// draftReplace clears the draft first (the user's replaceDraft).
+	draftReplace
+	// draftNever refuses every draft, the same text too: a reply from a
+	// notification never submits what the box holds, which may be the
+	// user's own typing.
+	draftNever
+)
+
 // sendMessage pastes a message into an empty input box of session and
 // submits it: parts[i] before the image at paths[i], the last part after the
-// last image (one part more than paths). replace clears a draft the box
-// holds first (clearDraft); without it a draft is refused.
-func (a *agentAPI) sendMessage(ctx context.Context, wr agentWriter, paneID, session string, parts, paths []string, replace bool) error {
+// last image (one part more than paths). drafts says what is done with a
+// draft the box holds (draftPolicy).
+func (a *agentAPI) sendMessage(ctx context.Context, wr agentWriter, paneID, session string, parts, paths []string, drafts draftPolicy) error {
 	text := parts[len(parts)-1]
 	s, err := sessionNow(ctx, wr, paneID)
 	if err != nil {
@@ -791,9 +839,9 @@ func (a *agentAPI) sendMessage(ctx context.Context, wr agentWriter, paneID, sess
 	case inputEmpty:
 	case inputDraft:
 		switch {
-		case len(paths) == 0 && draftIsText(sc.draft, text):
+		case drafts != draftNever && len(paths) == 0 && draftIsText(sc.draft, text):
 			resend = true
-		case replace:
+		case drafts == draftReplace:
 			if err := a.clearDraft(ctx, wr, paneID, s); err != nil {
 				return err
 			}
@@ -1414,6 +1462,10 @@ func (a *agentAPI) handleAnswer(w http.ResponseWriter, r *http.Request) {
 		// the server picks the option. The CLI's alone: this machine's, or
 		// that of the Termote that reaches it (originCLI).
 		Delegated bool `json:"delegated"`
+		// Via: viaNotification for an answer picked in a system
+		// notification (the desktop app). It only narrows what may be
+		// chosen (notificationMayChoose).
+		Via string `json:"via"`
 	}
 	// An OpenCode form's answer holds every field at once.
 	if !decodeJSONMax(w, r, &body, agentAnswerBody) {
@@ -1423,6 +1475,15 @@ func (a *agentAPI) handleAnswer(w http.ResponseWriter, r *http.Request) {
 	cli := cliRequest(r)
 	if body.Delegated && ((!socket && !originCLI(r)) || (len(body.Choice) > 0 && string(body.Choice) != "null")) {
 		jsonErrorCode(w, "invalid_request", "only termote agents answers under a grant, and names no option", http.StatusBadRequest)
+		return
+	}
+	notification, ok := viaOf(body.Via)
+	if !ok {
+		a.writeFailure(w, errInvalidVia)
+		return
+	}
+	if notification && body.Delegated {
+		jsonErrorCode(w, "invalid_request", "an answer from a notification is never one under a grant", http.StatusBadRequest)
 		return
 	}
 	paneID := r.PathValue("id")
@@ -1448,7 +1509,7 @@ func (a *agentAPI) handleAnswer(w http.ResponseWriter, r *http.Request) {
 		choice = json.RawMessage(strconv.Itoa(d.yes))
 	}
 	var rec *promptRecord
-	err = a.answer(ctx, wr, paneID, body.PromptID, choice, cli, &rec)
+	err = a.answer(ctx, wr, paneID, body.PromptID, choice, cli, notification, &rec)
 	// Once the key is sent the answer may take effect even when the dialog
 	// was not seen to close: the use and the audit line are written then
 	// too, with whether it closed.
@@ -1465,6 +1526,12 @@ func (a *agentAPI) handleAnswer(w http.ResponseWriter, r *http.Request) {
 			auditf("dialog_answer", "pane", paneID, "agent", rec.session.Agent, "dialog", rec.prompt.Title,
 				"option", optionLabel(rec.prompt, choice), "delegated", body.Delegated, "grant", d.grantID,
 				"confirmed", confirmed, "by", via, "peer_pid", peer)
+		}
+		// Every answer from a notification: the option by its number,
+		// never the dialog's title or the option's label.
+		if rec != nil && notification {
+			auditf("notification_answer", "pane", paneID, "agent", rec.session.Agent, "kind", rec.prompt.Kind,
+				"option", optionIndex(choice), "confirmed", confirmed, "by", via, "origin", viaNotification)
 		}
 	}
 	if err != nil {
@@ -1552,10 +1619,90 @@ func cliMayChoose(p AgentPrompt, choice json.RawMessage) bool {
 			continue
 		}
 		label := strings.TrimSpace(o.Label)
-		no := label == "No" || strings.HasPrefix(label, "No,") || strings.HasPrefix(label, "No ")
-		return no || (i == 0 && cliYesRe.MatchString(label))
+		return noLabel(label) || (i == 0 && cliYesRe.MatchString(label))
 	}
 	return false
+}
+
+// noLabel: an option that refuses ("No", "No, and tell …").
+func noLabel(label string) bool {
+	return label == "No" || strings.HasPrefix(label, "No,") || strings.HasPrefix(label, "No ")
+}
+
+// viaNotification is the "via" of an answer or a message from a system
+// notification (the desktop app). The field only narrows what the request
+// may do, so it is taken on every transport without a check of who sent it:
+// a client that leaves it out has no more than the PWA has.
+const viaNotification = "notification"
+
+var errInvalidVia = fail(http.StatusBadRequest, "invalid_request", `via is "notification" or left out`)
+
+// errAnswerNotAllowed: an answer from a notification other than a single
+// option of a permission dialog or a one-question choice.
+var errAnswerNotAllowed = fail(http.StatusForbidden, "answer_not_allowed",
+	"this answer is never sent from a notification; answer in the pane")
+
+// errShellFromNotification refuses a reply from a notification that the
+// agent would run as a shell command.
+var errShellFromNotification = fail(http.StatusForbidden, "shell_refused",
+	"a reply from a notification never starts with \"!\": the agent would run it as a shell command")
+
+// viaOf reads a request's "via": notification reports viaNotification, ok
+// is false for any other value than that or none.
+func viaOf(via string) (notification, ok bool) {
+	return via == viaNotification, via == "" || via == viaNotification
+}
+
+// oneQuestion: a tab row, if any, holds only the question's own tab and
+// Submit, with the question's open, so a digit answers that question. The
+// Submit tab open sends answers picked in the terminal, which a
+// notification does not show.
+func oneQuestion(steps []PromptStep) bool {
+	return len(steps) == 0 || (len(steps) == 2 && steps[1].Label == "Submit" && !submitOpen(steps))
+}
+
+// notificationMayChoose reports why choice is not one a system notification
+// may send for p, nil when it is: one option by its number, of a permission
+// dialog or a question with one tab, and of those only what the CLI may
+// choose (cliMayChoose, grantsChoice). Never a trust dialog, a form, a
+// multiSelect, a wizard or its Submit tab, cancel, a tab, typed text, the free-text option or
+// "Chat about this"; on a card cut (Cut) only a refusal, as the user has not
+// seen all it allows.
+func notificationMayChoose(p AgentPrompt, choice json.RawMessage) error {
+	if (p.Kind != "permission" && p.Kind != "select") || len(p.Fields) > 0 || !oneQuestion(p.Steps) {
+		return errAnswerNotAllowed
+	}
+	var n int
+	if json.Unmarshal(choice, &n) != nil {
+		return errAnswerNotAllowed
+	}
+	if p.FreeText != nil && p.FreeText.Index == n {
+		return errAnswerNotAllowed
+	}
+	i := slices.IndexFunc(p.Options, func(o PromptOption) bool { return o.Index == n })
+	if i < 0 {
+		return nil // not an option: refused as invalid_choice where it is read
+	}
+	label := strings.TrimSpace(p.Options[i].Label)
+	switch {
+	case label == "Chat about this":
+		return errAnswerNotAllowed
+	case p.Kind == "permission" && !cliMayChoose(p, choice):
+		return errAnswerAlwaysRefused
+	case p.Options[i].Grants:
+		return errAnswerTrustRefused
+	case p.Cut && !noLabel(label):
+		return errAnswerNotAllowed
+	}
+	return nil
+}
+
+// optionIndex is the number of the option choice names, for the audit log
+// (0 when it names none).
+func optionIndex(choice json.RawMessage) int {
+	var n int
+	json.Unmarshal(choice, &n)
+	return n
 }
 
 // optionLabel is the label of the option choice names, for the audit log.
@@ -1573,14 +1720,23 @@ func optionLabel(p AgentPrompt, choice json.RawMessage) string {
 
 // answer answers the dialog promptID names with choice; out, when not nil,
 // gets the dialog's record once it is taken. cli: the answer comes from the
-// CLI or another Termote (cliMayChoose).
-func (a *agentAPI) answer(ctx context.Context, wr agentWriter, paneID, promptID string, choice json.RawMessage, cli bool, out **promptRecord) error {
+// CLI or another Termote (cliMayChoose). notification: it was picked in a
+// system notification (notificationMayChoose); kept apart from cli, whose
+// audit line names the dialog and the option.
+func (a *agentAPI) answer(ctx context.Context, wr agentWriter, paneID, promptID string, choice json.RawMessage, cli, notification bool, out **promptRecord) error {
 	var key, text, decision string
 	var answer map[string]any
 	var held claudeHookChoice
 	step := -1
 	typed := false
 	rec, err := a.input.consumePrompt(paneID, promptID, func(r *promptRecord) error {
+		// Checked first, for a question held for Claude Code's hook too, so
+		// a refused answer leaves the id to answer with.
+		if notification {
+			if err := notificationMayChoose(r.prompt, choice); err != nil {
+				return err
+			}
+		}
 		if r.prompt.claudeHeld != nil {
 			var err error
 			held, err = claudeHookChoiceOf(r.prompt, choice)
