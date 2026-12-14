@@ -1,5 +1,12 @@
 import { execFileSync } from 'node:child_process'
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { expect, test } from './fixtures'
@@ -30,7 +37,8 @@ test.describe('agent start on tmux', () => {
   )
 
   let windowName = ''
-  let windowId = ''
+  // Windows made by a test, killed at the end
+  const windows: string[] = []
   let claudeDir = ''
   let cwd = ''
   let shims = ''
@@ -48,14 +56,20 @@ test.describe('agent start on tmux', () => {
     claudeDir = mkdtempSync(path.join(tmpdir(), 'termote-e2e-start-claude-'))
     cwd = mkdtempSync(path.join(tmpdir(), 'termote-e2e-start-cwd-'))
     shims = mkdtempSync(path.join(tmpdir(), 'termote-e2e-start-shims-'))
+    // The shim keeps the arguments it was run with, one per line
     writeFileSync(
       path.join(shims, 'claude'),
-      `#!/usr/bin/env bash\nexec bash ${JSON.stringify(fakeClaude)} "$@"\n`,
+      `#!/usr/bin/env bash\nprintf '%s\\n' "$@" >${JSON.stringify(path.join(shims, 'args'))}\nexec bash ${JSON.stringify(fakeClaude)} "$@"\n`,
     )
     chmodSync(path.join(shims, 'claude'), 0o755)
 
     windowName = `agent-start-${Date.now()}`
-    windowId = tmux(
+    newWindow(windowName)
+  })
+
+  // A window with an idle bash whose claude is the stand-in
+  const newWindow = (name: string) => {
+    const id = tmux(
       'new-window',
       '-d',
       '-P',
@@ -64,7 +78,7 @@ test.describe('agent start on tmux', () => {
       '-t',
       `${tmuxSession}:`,
       '-n',
-      windowName,
+      name,
       '-c',
       cwd,
       'env',
@@ -74,13 +88,17 @@ test.describe('agent start on tmux', () => {
       '--noprofile',
       '--norc',
     ).trim()
-  })
+    windows.push(id)
+    return id
+  }
 
   test.afterAll(() => {
-    try {
-      if (windowId) tmux('kill-window', '-t', windowId)
-    } catch {
-      // Already gone
+    for (const id of windows) {
+      try {
+        tmux('kill-window', '-t', id)
+      } catch {
+        // Already gone
+      }
     }
     for (const dir of [claudeDir, cwd, shims]) {
       if (dir) rmSync(dir, { recursive: true, force: true, maxRetries: 5 })
@@ -129,5 +147,46 @@ test.describe('agent start on tmux', () => {
     await expect(
       page.getByRole('textbox', { name: 'Message to Claude Code' }),
     ).toHaveValue('')
+  })
+
+  test('starts Claude Code in the mode picked on the composer chip', async ({
+    page,
+  }) => {
+    test.setTimeout(60_000)
+    const name = `agent-start-mode-${Date.now()}`
+    newWindow(name)
+    rmSync(path.join(shims, 'args'), { force: true })
+    await page.goto('/')
+    await page.evaluate(() => localStorage.clear())
+    await page.reload()
+    await page.getByRole('tab', { name: new RegExp(name) }).click()
+    await page
+      .getByRole('tablist', { name: 'View' })
+      .getByRole('tab', { name: 'Chat' })
+      .click({ timeout: 15_000 })
+
+    // The mode chip starts at the agent's default from Settings
+    const mode = page.getByRole('button', { name: 'Mode: Default' })
+    await mode.click()
+    await page.getByRole('menuitemradio', { name: /^Plan/ }).click()
+    await expect(
+      page.getByRole('button', { name: 'Mode: Plan' }),
+    ).toBeVisible()
+
+    const first = `plan this ${Date.now()}`
+    await page
+      .getByRole('textbox', { name: 'Message to Claude Code' })
+      .fill(first)
+    await page.getByRole('button', { name: 'Send' }).click()
+    const conversation = page.getByRole('region', { name: 'Conversation' })
+    await expect(conversation).toContainText(`You said: ${first}`, {
+      timeout: 20_000,
+    })
+    // The server typed the mode's flags before the prompt's words
+    const args = path.join(shims, 'args')
+    await expect.poll(() => existsSync(args)).toBe(true)
+    const argv = readFileSync(args, 'utf-8').split('\n')
+    expect(argv.slice(0, 2)).toEqual(['--permission-mode', 'plan'])
+    expect(argv).toContain(first)
   })
 })

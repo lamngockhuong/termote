@@ -432,7 +432,49 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   → `blocked` (`trustWaits`: `agents start` then exits 3, `agentsExitDialog`, and `agents answer` answers it), another
   agent, a gone pane, or no agent and an idle shell 4 s after the start → `exited`; `timeout` and
   the 60 s keep as on Herdr. Accepted gap: what runs in the pane after the line is typed is the
-  shell's, so a `claude` alias or function in the user's shell runs instead of the program
+  shell's, so a `claude` alias or function in the user's shell runs instead of the program.
+  **A permission mode** (`server/agent_start_mode.go`, `caps.agentStartModes`: `agentStart` and a
+  shellStarter, so every backend that starts agents): the body's optional `mode` is a name, never a
+  flag; `agentModeFlags` turns it into the agent's own flags (`default` adds no flag for any agent, so the agent's own
+  configured default applies; `claude`: `acceptEdits`, `plan` and `auto` as `--permission-mode <m>`, `bypass` as `--dangerously-skip-permissions`;
+  `codex`: `read-only` `-s read-only`, `workspace-write` `-s workspace-write -a on-request`, `bypass`
+  `--dangerously-bypass-approvals-and-sandbox`; `opencode`: `auto` `--auto`; checked against Claude Code
+  2.1.346, Codex 0.174.0 and OpenCode 2.3.2), placed after the server's own arguments and before the
+  prompt's words; any other name → 400 `invalid_mode`. A mode that lets the agent act without asking
+  (`agentModesLoosen`: `acceptEdits`, `auto`, `bypass`, `workspace-write`, OpenCode `auto`) is taken only
+  when `canGrant` (a signed-in browser or a full device, the bridge only for a browser's request), never
+  from the local socket, Basic auth or `--no-auth` (403 `mode_refused`, nothing sent); `termote agents
+  start --mode` takes only `default`, `plan` and `read-only` and refuses the others before it makes a tab
+  or a worktree (`cliStartMode`), and refuses a server that answers in another mode (an older one) or
+  another start already under way (`starting`, which it would otherwise follow as its own). The snapshot's
+  `caps.agentStartLoosen` is `canGrant` for that request: the PWA offers the modes that loosen only then.
+  It is a hint for the UI; the routes check `canGrant` themselves.
+  A start whose mode adds flags, or with extra flags, always takes the shellStarter path, on Herdr too
+  (Herdr's `agent.start` quotes POSIX-style for fish and pwsh); one in `default` with neither (and no
+  prompt) still goes through Herdr's own `agent.start` there, with nothing of the start's added. A bypass start of Claude Code may then wait on its
+  Bypass Permissions warning, read as a `trust` card (Startup trust dialogs): only the user accepts it.
+  **Extra flags** (`server/agent_start_flags_store.go`, `<state>/agent-start-flags/agent-start-flags.json`,
+  0600 in a 0700 dir, written whole under its lock file, a version per agent kind): the desktop app's
+  list per kind (Agent start flags, desktop.md) is added after the mode's flags for a start or resume
+  that is not `cliRequest` and has no `noExtraFlags: true` (the PWA's retry after a start with them
+  exited, which sends the same first message again, taken back out of the draft it was put in). Each start reads the file again and checks the list again (`checkStartFlags`): up to 32
+  tokens of `[A-Za-z0-9_@+=:,./~-]`, at most 256 bytes each, every one a flag (a word would pick a subcommand such as `claude mcp add`,
+  `codex sandbox` or `opencode serve`, a prompt or a directory, so a value goes as `--flag=value`), none `-`, `--`, or
+  starting with `@` or `~`, and none in `startFlagsRefused` for its kind (permission, sandbox, config,
+  settings, MCP, plugin, agent definition (`--agents`, `--agent`), profile, session, worktree, remote and
+  server flags, and what widens what the agent reaches (`--chrome`, `--environment`, `--desktop`,
+  `--debug-file`, Codex `--search`), and each permission flag's aliases (Codex `--not-so-yolo`, OpenCode
+  `--yolo` and `--dangerously-skip-permissions`); a long flag also as
+  `--x=y` and any abbreviation of 4+ letters, a short one anywhere in a cluster), so a mode stays the
+  only way to loosen an agent; a file that cannot be read, a newer format or a list that fails the
+  check gives no extra flags (logged once), never a refused start. Every token goes through
+  `shellQuote`. A start whose mode adds flags, or with extra flags, logs `audit: agent_start` with the pane, kind, mode,
+  the count of extra flags and their SHA-256 (NUL-joined), never the flags; the CLI's line adds `mode`
+  at its end. The answer carries `mode` and `extraFlags` (their count). Accepted gaps: the flags and
+  the mode are arguments of the agent for its life (`ps`), so they are not for secrets (Settings says
+  so); a flag the deny list misses (a new one in a later agent) is still the user's own choice made in
+  the desktop app; Claude Code refuses `bypass` as root and exits, which the PWA reports with the
+  causes and a retry without the extra flags
 - **Agent session history and resume** (`GET /api/mux/panes/{id}/agent/history`,
   `GET /api/mux/panes/{id}/agent/history/{session}/transcript?agent=`, `POST
   /api/mux/panes/{id}/agent/resume` `{agent, session, where, fork}`; `server/agent_history*.go`,
@@ -521,7 +563,12 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   typing runs without the request's cancellation once begun. Each resume logs `audit:
   agent-resume` with the agent, the id's first 8 characters (`shortSessionID`: a shorter
   OpenCode id whole; for a fork, the session forked), `where`, `fork` and who; never a title
-  or a path. Accepted gaps, as Tasks: stream input from another client can land between `C-c` and
+  or a path. A resume takes the optional `mode` and `noExtraFlags` of a start (Starting an agent): the
+  same table, the same `canGrant` check for a mode that loosens (403 `mode_refused`) and the same extra
+  flags, all after the server's words (for Codex after the session id), each through `shellQuote`; the
+  audit line adds `mode` and `extra_flags`. Opened with `/resume` in an agent already running, the
+  agent keeps its own mode: nothing is added, the answer says `modeApplied: false` and the PWA says so.
+  Accepted gaps, as Tasks: stream input from another client can land between `C-c` and
   the line; a session the 10 s cache does not hold yet is 404 until the next scan; an OpenCode
   fork whose line then fails to type stays in OpenCode's list
 - **Agent usage and cost** (`GET /api/mux/panes/{id}/agent/usage[?agent=&session=]`,

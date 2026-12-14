@@ -25,8 +25,10 @@ import { useResumeSession } from '../hooks/use-resume-session'
 import { useSessionUsage } from '../hooks/use-session-usage'
 import { useUsageSummary } from '../hooks/use-usage-summary'
 import { useT } from '../i18n/i18n-context'
+import type { AgentModes } from '../utils/agent-modes'
 import { AgentHistoryRow, HistoryTitle } from './agent-history-row'
 import { AgentLogo } from './agent-logo'
+import { ResumeModeBadge } from './agent-mode-chip'
 import { HistoryTranscriptView } from './history-transcript-view'
 import { ReadOnlyBar } from './read-only-bar'
 import { SessionSearchField } from './session-search-field'
@@ -58,6 +60,8 @@ export interface AgentHistorySheetProps {
   readOnly: boolean
   // The server can resume a session (it runs tasks)
   canResume: boolean
+  // A resume takes a permission mode (caps.agentStartModes)
+  resumeModes?: AgentModes
   onClose: () => void
   notify: (message: string, options?: NotifyOptions) => void
   // Resumed: the tab and pane it runs in, and where it was asked to
@@ -109,6 +113,7 @@ function HistoryContent({
   target,
   readOnly,
   canResume,
+  resumeModes,
   onClose,
   notify,
   onResumed,
@@ -178,6 +183,7 @@ function HistoryContent({
     onResumed: done,
     // The list's row is what the open session reads from
     onLive: history.setLive,
+    modes: resumeModes,
   })
 
   if (selected) {
@@ -202,6 +208,7 @@ function HistoryContent({
                 (!target.hereAgent || target.hereAgent === s.agent)
               }
               pending={pending === s.id}
+              modes={resumeModes}
               onResume={(where, fork) => resume(target.paneId, s, where, fork)}
               onOpenLive={(live) => {
                 onClose()
@@ -447,12 +454,15 @@ function ResumeBar({
   session,
   here,
   pending,
+  modes,
   onResume,
   onOpenLive,
 }: {
   session: HistorySession
   here: boolean
   pending: boolean
+  // A resume takes a permission mode: one that loosens is named here
+  modes?: AgentModes
   onResume: (where: ResumeWhere, fork?: boolean) => void
   onOpenLive: (live: LiveTab) => void
 }) {
@@ -461,10 +471,18 @@ function ResumeBar({
   return (
     <div className="shrink-0 space-y-2 border-t border-border bg-surface px-3 py-2 ui-terminal:bg-bg">
       <div className="flex flex-wrap items-center justify-end gap-2">
-        {pending && (
+        {pending ? (
           <span role="status" className="mr-auto text-[13px] text-fg-muted">
             {t('chat.history.resuming')}
           </span>
+        ) : (
+          modes && (
+            <ResumeModeBadge
+              agent={session.agent}
+              modes={modes}
+              className="mr-auto"
+            />
+          )
         )}
         {live ? (
           <>

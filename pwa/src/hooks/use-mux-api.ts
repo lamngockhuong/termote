@@ -152,6 +152,11 @@ export interface MuxSnapshot {
     worktrees?: boolean
     // Codex can be started too (it has a Chat view on this server's OS).
     agentStartCodex?: boolean
+    // A start and a resume take a permission mode and the desktop app's
+    // extra flags; an older server or machine ignores a mode.
+    agentStartModes?: boolean
+    // This client may pick a mode that loosens the agent's permissions
+    agentStartLoosen?: boolean
     // A tab can be moved within its group (/tabs/{id}/move): Herdr 0.8.0
     // or later, tmux 3.2 or later, not psmux nor Herdr on Windows.
     reorderTabs?: boolean
@@ -2197,8 +2202,10 @@ export async function resumeAgentSession(
     session: string
     where: ResumeWhere
     fork?: boolean
+    // A permission mode, as a start takes it
+    mode?: string
   },
-): Promise<{ tabId: string; paneId: string }> {
+): Promise<{ tabId: string; paneId: string; modeApplied?: boolean }> {
   const res = await fetch(agentPath(paneId, 'resume'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -2290,27 +2297,98 @@ export type AgentStartState =
 // worst on the server): waited for longer than a read.
 export const START_REQUEST_TIMEOUT_MS = 30_000
 
+// What a start takes besides its kind: the first message, a permission
+// mode (utils/agent-modes.ts; left out: default), and noExtraFlags to start
+// without the desktop app's extra flags.
+export interface StartRequestOptions {
+  prompt?: string
+  mode?: string
+  noExtraFlags?: boolean
+}
+
 // Asks the server to start kind in the pane's shell, with prompt as its
 // first message when given (never typed: the server hands it over from a
 // file). Resolves once the command is typed, not once the agent is ready
 // (agentStartState); prompt tells whether the server took the prompt (an
-// older one starts the agent without it). Throws RequestError when refused
-// (pane_busy, starting, unsupported, prompt_unsupported_shell, ...).
+// older one starts the agent without it), mode the mode it started in ("":
+// an older server, which ignores one), extraFlags how many extra flags it
+// added. Throws RequestError when refused (pane_busy, starting, unsupported,
+// prompt_unsupported_shell, invalid_mode, mode_refused, ...).
 export async function startAgent(
   paneId: string,
   kind: StartAgentKind,
-  prompt?: string,
-): Promise<{ prompt: boolean }> {
+  opts: StartRequestOptions = {},
+): Promise<{ prompt: boolean; mode: string; extraFlags: number }> {
+  const { prompt, mode, noExtraFlags } = opts
   const res = await fetch(agentPath(paneId, 'start'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(prompt ? { kind, prompt } : { kind }),
+    body: JSON.stringify({
+      kind,
+      ...(prompt && { prompt }),
+      ...(mode && mode !== 'default' && { mode }),
+      ...(noExtraFlags && { noExtraFlags }),
+    }),
     signal: AbortSignal.timeout(START_REQUEST_TIMEOUT_MS),
   })
   if (!res.ok) throw await requestError(res)
   const body = await res.json().catch(() => ({}))
-  return { prompt: !!prompt && body?.prompt === true }
+  return {
+    prompt: !!prompt && body?.prompt === true,
+    mode: typeof body?.mode === 'string' ? body.mode : '',
+    extraFlags: typeof body?.extraFlags === 'number' ? body.extraFlags : 0,
+  }
 }
+
+// One agent's extra flags as GET agent-start-flags gives them: the tokens
+// and their version only to a signed-in browser or the desktop app.
+export interface AgentStartFlags {
+  flags?: string[]
+  version?: number
+  count: number
+}
+
+export interface AgentStartFlagsView {
+  kinds: Partial<Record<StartAgentKind, AgentStartFlags>>
+  // This client may change them (the desktop app)
+  editable: boolean
+}
+
+// Reads this server's flags, or with current the machine open's (the one a
+// start from the Chat runs on).
+export async function fetchAgentStartFlags(
+  current = false,
+): Promise<AgentStartFlagsView> {
+  const base = current ? apiBase() : LOCAL_API
+  const res = await fetch(`${base}/agent-start-flags`, {
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  })
+  if (!res.ok) throw await requestError(res)
+  return res.json()
+}
+
+// Saves kind's whole list, read at version. Throws RequestError:
+// invalid_flag with index, flags_conflict, flags_unreadable.
+export async function saveAgentStartFlags(
+  kind: StartAgentKind,
+  flags: string[],
+  version: number,
+): Promise<{ version: number }> {
+  const res = await fetch(`${LOCAL_API}/agent-start-flags`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ kind, flags, version }),
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  })
+  if (!res.ok) throw await requestError(res)
+  const saved = await res.json()
+  // A start composer open meanwhile counts them again
+  window.dispatchEvent(new Event(AGENT_START_FLAGS_EVENT))
+  return saved
+}
+
+// Sent on window once a save of the extra flags succeeded
+export const AGENT_START_FLAGS_EVENT = 'termote-agent-start-flags'
 
 // The state of this server's latest start in the pane. Throws RequestError
 // no_start (404) when there is none.

@@ -18,13 +18,16 @@ const json = (status: number, body: unknown) =>
     headers: { 'Content-Type': 'application/json' },
   })
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  localStorage.clear()
+})
 
-function setup(reply: () => Promise<Response>) {
+function setup(reply: () => Promise<Response>, modes?: 'safe' | 'all') {
   const fetch = vi.fn((_url: string, _init?: RequestInit) => reply())
   vi.stubGlobal('fetch', fetch)
   const opts = { notify: vi.fn(), onResumed: vi.fn(), onLive: vi.fn() }
-  const hook = renderHook(() => useResumeSession(opts))
+  const hook = renderHook(() => useResumeSession({ ...opts, modes }))
   return { ...opts, fetch, hook }
 }
 
@@ -111,5 +114,55 @@ describe('useResumeSession', () => {
     )
     await act(() => result.current.resume('p1', S, 'tab'))
     expect(notify).toHaveBeenCalled()
+  })
+
+  it("resumes in the agent's mode from Settings, when the server takes one", async () => {
+    localStorage.setItem(
+      'termote-settings',
+      JSON.stringify({ agentStartModeClaude: 'plan' }),
+    )
+    const off = setup(async () => json(200, { tabId: 't', paneId: 'p' }))
+    await act(() => off.hook.result.current.resume('p1', S, 'tab'))
+    expect(
+      JSON.parse(off.fetch.mock.calls[0][1]?.body as string),
+    ).not.toHaveProperty('mode')
+    off.hook.unmount()
+
+    const on = setup(
+      async () => json(200, { tabId: 't', paneId: 'p', modeApplied: false }),
+      'all',
+    )
+    await act(() => on.hook.result.current.resume('p1', S, 'here'))
+    expect(JSON.parse(on.fetch.mock.calls[0][1]?.body as string)).toMatchObject(
+      { mode: 'plan' },
+    )
+    // Opened in the agent already running: its mode stays
+    expect(on.notify).toHaveBeenCalledWith(
+      'The session opened with /resume in the agent already running, which keeps its own mode.',
+    )
+  })
+
+  it('resumes in the default mode where a saved one that loosens would be refused', async () => {
+    localStorage.setItem(
+      'termote-settings',
+      JSON.stringify({ agentStartModeClaude: 'bypass' }),
+    )
+    const r = setup(async () => json(200, { tabId: 't', paneId: 'p' }), 'safe')
+    await act(() => r.hook.result.current.resume('p1', S, 'tab'))
+    expect(
+      JSON.parse(r.fetch.mock.calls[0][1]?.body as string),
+    ).not.toHaveProperty('mode')
+    localStorage.clear()
+  })
+
+  it('says the running agent kept its mode for a resume in the default mode too', async () => {
+    const r = setup(
+      async () => json(200, { tabId: 't', paneId: 'p', modeApplied: false }),
+      'all',
+    )
+    await act(() => r.hook.result.current.resume('p1', S, 'here'))
+    expect(r.notify).toHaveBeenCalledWith(
+      'The session opened with /resume in the agent already running, which keeps its own mode.',
+    )
   })
 })

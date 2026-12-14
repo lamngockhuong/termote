@@ -149,6 +149,8 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `pwa/src/utils/chat-image-tokens.ts`              | `[Image #n]` tokens that place a message's images in its text       |
 | `pwa/src/chat-agents.ts`                          | Agents with a Chat view (claude, codex, opencode), with input       |
 | `pwa/src/components/start-composer.tsx`           | Idle pane's Chat composer: the first message starts the agent       |
+| `pwa/src/components/agent-mode-chip.tsx`          | The composer's mode chip (modes: `pwa/src/utils/agent-modes.ts`)    |
+| `pwa/src/components/agent-start-flags-*.tsx`      | Settings → Desktop app: the extra flags each agent starts with      |
 | `pwa/src/components/chat-pending-first.tsx`       | The first message's bubble and working row before its session       |
 | `pwa/src/hooks/use-start-agent.ts`                | Sends a start, follows it (`GET agent/start`), toasts               |
 | `pwa/src/utils/agent-start.ts`                    | Whether an agent can be started in the pane on screen               |
@@ -446,6 +448,8 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/agent_start.go`                           | `agent/start`: starts an agent in an idle Herdr pane                |
 | `server/agent_start_shell.go`                     | `agent/start` on tmux, Zellij, hc: types the agent's line           |
 | `server/agent_start_prompt.go`                    | A start's prompt: written to a file the typed line reads back       |
+| `server/agent_start_mode.go`                      | A start's mode: names to flags; the check of the extra flags        |
+| `server/agent_start_flags_*.go`                   | Extra flags per agent, saved; changed by the desktop app only       |
 | `server/agent_history.go`                         | `agent/history`: sessions of a pane's root, index, pages            |
 | `server/agent_history_claude.go`                  | History: Claude Code project dirs, titles, cwd, branch              |
 | `server/agent_history_codex.go`                   | History: Codex rollouts by day, `session_index.jsonl` names         |

@@ -435,7 +435,12 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   `›`): its hooks review (title `Hooks need review`, options
   `Review hooks`, `Trust all and continue`, `Continue without trusting (hooks won't run)`, footer
   `enter confirm · esc skip`, the second trusting) and its folder access (title `Folder access`, options
-  `Trust and continue`, `Back to Agent Command Center`, footer `enter continue · esc back`, the first trusting).
+  `Trust and continue`, `Back to Agent Command Center`, footer `enter continue · esc back`, the first trusting),
+  and Claude Code's Bypass Permissions warning (`claudeBypassDialog`, 2.1.346: the title
+  `WARNING: Claude Code running in Bypass Permissions mode`, its wrapped rows joined up to the first blank row,
+  the two unnumbered options `No, exit` and `Yes, I accept` as the last rows before the same footer, the second
+  granting; `server/testdata/claude/screens/2.1.346-bypass-*.txt`, `TestClaudeBypassDialogGrants`), which a start
+  in the `bypass` mode opens unless the user's settings skip it (Starting an agent).
   Only these exact titles, labels, order and footers read as `trust`; anything else under those footers stays a
   read-only card. The agent's status says nothing of them (Claude Code has written no session file
   yet; Codex on tmux never reports a dialog, `DialogsReadOnly`), so for a `trust` card alone the

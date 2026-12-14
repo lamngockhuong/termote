@@ -87,6 +87,14 @@ export function restoreChatAttachments(
   })
 }
 
+// Takes images out of a pane's list again (a first message put back, then
+// sent once more from elsewhere).
+export function takeChatAttachments(paneId: string, keys: number[]) {
+  if (keys.length === 0) return
+  const drop = new Set(keys)
+  setList(paneId, (list) => list.filter((a) => !drop.has(a.key)))
+}
+
 // For tests: forget every pane's images.
 export function resetChatAttachments() {
   lists.clear()

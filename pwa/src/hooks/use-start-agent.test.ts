@@ -227,6 +227,354 @@ describe('useStartAgent', () => {
     }
   })
 
+  it('sends the mode, and keeps it on the record', async () => {
+    postReply = {
+      status: 200,
+      body: { ok: true, mode: 'plan', extraFlags: 0 },
+    }
+    const { result, opts } = setup()
+    act(() => {
+      void result.current.start(PANE, 'claude', undefined, { mode: 'plan' })
+    })
+    await settle()
+    expect(requests[0].body).toBe('{"kind":"claude","mode":"plan"}')
+    expect(result.current.starts[PANE]).toMatchObject({
+      phase: 'starting',
+      mode: 'plan',
+      extraFlags: 0,
+    })
+    expect(opts.notify).not.toHaveBeenCalled()
+  })
+
+  it('sends no mode for the default one', async () => {
+    const { result } = setup()
+    act(() => {
+      void result.current.start(PANE, 'codex', undefined, { mode: 'default' })
+    })
+    await settle()
+    expect(requests[0].body).toBe('{"kind":"codex"}')
+  })
+
+  it('says so when the server starts the agent in its default mode', async () => {
+    // An older server answers without a mode
+    const { result, opts } = setup()
+    act(() => {
+      void result.current.start(PANE, 'claude', undefined, { mode: 'plan' })
+    })
+    await settle()
+    const [message, options] = opts.notify.mock.calls[0]
+    expect(message).toBe(
+      'Claude Code started in its default mode: this server or machine does not apply a mode yet. Update it.',
+    )
+    expect(options?.variant).toBe('warning')
+    expect(result.current.starts[PANE]).toMatchObject({ mode: 'default' })
+  })
+
+  it('keeps the mode when the start is sent again without its prompt', async () => {
+    postReplies = [
+      { status: 409, body: { code: 'prompt_unsupported_shell', error: 'x' } },
+      { status: 200, body: { ok: true, mode: 'plan', extraFlags: 1 } },
+    ]
+    const { result } = setup()
+    const message = {
+      text: 'hi',
+      ids: [],
+      at: [],
+      draft: 'hi',
+      items: [],
+    }
+    act(() => {
+      void result.current.start(PANE, 'claude', message, { mode: 'plan' })
+    })
+    await settle()
+    expect(requests[0].body).toBe(
+      '{"kind":"claude","prompt":"hi","mode":"plan"}',
+    )
+    expect(requests[1].body).toBe('{"kind":"claude","mode":"plan"}')
+    expect(result.current.starts[PANE]).toMatchObject({
+      mode: 'plan',
+      extraFlags: 1,
+    })
+  })
+
+  it('offers a start without the extra flags when one with them exits', async () => {
+    postReply = {
+      status: 200,
+      body: { ok: true, mode: 'plan', extraFlags: 2 },
+    }
+    const { result, opts } = setup()
+    act(() => {
+      void result.current.start(PANE, 'claude', undefined, { mode: 'plan' })
+    })
+    await settle()
+    getReplies = [{ status: 200, body: { kind: 'claude', state: 'exited' } }]
+    await poll()
+    const [message, options] = opts.notify.mock.calls[0]
+    expect(message).toMatch(/did not start with its mode or extra flags/)
+    expect(options?.action?.label).toBe('Retry without extra flags')
+    act(() => options?.action?.onClick())
+    await settle()
+    expect(requests.at(-1)).toMatchObject({
+      method: 'POST',
+      body: '{"kind":"claude","mode":"plan","noExtraFlags":true}',
+    })
+  })
+
+  it('says why a mode was refused', async () => {
+    postReply = { status: 403, body: { code: 'mode_refused', error: 'x' } }
+    const { result } = setup()
+    await act(async () => {
+      await result.current.start(PANE, 'claude', undefined, { mode: 'bypass' })
+    })
+    expect(result.current.starts[PANE]).toMatchObject({
+      phase: 'failed',
+      error: 'errors.mode_refused',
+    })
+  })
+
+  it('offers the retry after a followed start that may have had extra flags', async () => {
+    // The answer never came: the flags the composer last read count
+    postReply = { status: 504, body: { code: 'start_unknown', error: 'x' } }
+    const { result, opts } = setup()
+    act(() => {
+      void result.current.start(PANE, 'claude', undefined, { extraFlags: 1 })
+    })
+    await settle()
+    expect(result.current.starts[PANE]).toMatchObject({
+      phase: 'starting',
+      extraFlags: 1,
+    })
+    getReplies = [{ status: 200, body: { kind: 'claude', state: 'exited' } }]
+    await poll()
+    const [, options] = opts.notify.mock.calls[0]
+    expect(options?.action?.label).toBe('Retry without extra flags')
+  })
+
+  it('sends the first message again with the retry without extra flags', async () => {
+    postReplies = [
+      { status: 200, body: { ok: true, mode: 'default', extraFlags: 1 } },
+      { status: 200, body: { ok: true, mode: 'default', extraFlags: 0 } },
+    ]
+    const { result, opts } = setup()
+    const message = { text: 'hi', ids: [], at: [], draft: 'hi', items: [] }
+    act(() => {
+      void result.current.start(PANE, 'claude', message)
+    })
+    await settle()
+    getReplies = [{ status: 200, body: { kind: 'claude', state: 'exited' } }]
+    await poll()
+    // Put back in the draft at once, as any start that did not take it
+    expect(loadDraft(PANE)).toBe('hi')
+    const [, options] = opts.notify.mock.calls[0]
+    act(() => options?.action?.onClick())
+    await settle()
+    // One click: out of the draft, sent as the prompt again, flags left out
+    expect(loadDraft(PANE)).toBe('')
+    expect(requests.at(-1)).toMatchObject({
+      method: 'POST',
+      body: '{"kind":"claude","prompt":"hi","noExtraFlags":true}',
+    })
+    expect(result.current.starts[PANE]).toMatchObject({
+      phase: 'starting',
+      first: 'hi',
+    })
+  })
+
+  it('keeps what the draft held besides the message on the retry', async () => {
+    postReply = { status: 200, body: { ok: true, extraFlags: 1 } }
+    const { result, opts } = setup()
+    const message = { text: 'hi', ids: [], at: [], draft: 'hi', items: [] }
+    act(() => {
+      void result.current.start(PANE, 'claude', message)
+    })
+    await settle()
+    saveDraft(PANE, 'later')
+    getReplies = [{ status: 200, body: { kind: 'claude', state: 'exited' } }]
+    await poll()
+    expect(loadDraft(PANE)).toBe('hi\n\nlater')
+    const [, options] = opts.notify.mock.calls[0]
+    act(() => options?.action?.onClick())
+    await settle()
+    expect(loadDraft(PANE)).toBe('later')
+  })
+
+  it('puts the message back in the draft when the retry is refused', async () => {
+    postReplies = [
+      { status: 200, body: { ok: true, extraFlags: 1 } },
+      { status: 409, body: { code: 'pane_busy', error: 'x' } },
+    ]
+    const { result, opts } = setup()
+    const message = {
+      text: 'hi',
+      ids: ['u1'],
+      at: [],
+      draft: 'hi',
+      items: [
+        { key: 7, n: 1, thumb: null, id: 'u1', status: 'ready' as const },
+      ],
+    }
+    const images = renderHook(() => useChatAttachments(PANE, () => {}))
+    act(() => {
+      void result.current.start(PANE, 'claude', message)
+    })
+    await settle()
+    getReplies = [{ status: 200, body: { kind: 'claude', state: 'exited' } }]
+    await poll()
+    expect(images.result.current.items.map((a) => a.key)).toEqual([7])
+    const [, options] = opts.notify.mock.calls[0]
+    act(() => options?.action?.onClick())
+    await settle()
+    expect(result.current.starts[PANE]).toMatchObject({ phase: 'failed' })
+    // The image is back with it
+    expect(images.result.current.items.map((a) => a.key)).toEqual([7])
+    expect(loadDraft(PANE)).toBe('hi')
+  })
+
+  it('retries a start without a first message without extra flags', async () => {
+    postReply = { status: 200, body: { ok: true, extraFlags: 1 } }
+    const { result, opts } = setup()
+    act(() => {
+      void result.current.start(PANE, 'claude')
+    })
+    await settle()
+    getReplies = [{ status: 200, body: { kind: 'claude', state: 'exited' } }]
+    await poll()
+    const [, options] = opts.notify.mock.calls[0]
+    act(() => options?.action?.onClick())
+    await settle()
+    expect(requests.at(-1)).toMatchObject({
+      method: 'POST',
+      body: '{"kind":"claude","noExtraFlags":true}',
+    })
+  })
+
+  it('does nothing on the retry once another start took the pane', async () => {
+    postReplies = [
+      { status: 200, body: { ok: true, extraFlags: 1 } },
+      { status: 200, body: { ok: true, extraFlags: 0 } },
+    ]
+    const { result, opts } = setup()
+    const message = { text: 'hi', ids: [], at: [], draft: 'hi', items: [] }
+    act(() => {
+      void result.current.start(PANE, 'claude', message)
+    })
+    await settle()
+    getReplies = [{ status: 200, body: { kind: 'claude', state: 'exited' } }]
+    await poll()
+    const newer = { text: 'new', ids: [], at: [], draft: 'new', items: [] }
+    act(() => {
+      void result.current.start(PANE, 'codex', newer)
+    })
+    await settle()
+    const posts = requests.filter((r) => r.method === 'POST').length
+    const [, options] = opts.notify.mock.calls[0]
+    act(() => options?.action?.onClick())
+    await settle()
+    expect(requests.filter((r) => r.method === 'POST')).toHaveLength(posts)
+    expect(result.current.starts[PANE]).toMatchObject({
+      kind: 'codex',
+      first: 'new',
+    })
+    expect(loadDraft(PANE)).toBe('hi')
+  })
+
+  it('keeps an image the draft kept still names on the retry', async () => {
+    postReply = { status: 200, body: { ok: true, extraFlags: 1 } }
+    const { result, opts } = setup()
+    const message = {
+      text: 'see',
+      ids: ['u1'],
+      at: [],
+      draft: 'see [Image #1]',
+      items: [
+        { key: 9, n: 1, thumb: null, id: 'u1', status: 'ready' as const },
+      ],
+    }
+    const images = renderHook(() => useChatAttachments(PANE, () => {}))
+    act(() => {
+      void result.current.start(PANE, 'claude', message)
+    })
+    await settle()
+    getReplies = [{ status: 200, body: { kind: 'claude', state: 'exited' } }]
+    await poll()
+    // Written over since, the image named in it
+    saveDraft(PANE, 'look at [Image #1]')
+    const [, options] = opts.notify.mock.calls[0]
+    act(() => options?.action?.onClick())
+    await settle()
+    expect(loadDraft(PANE)).toBe('look at [Image #1]')
+    expect(images.result.current.items.map((a) => a.key)).toEqual([9])
+  })
+
+  it('does nothing on the retry while a newer start still holds its message', async () => {
+    postReplies = [
+      { status: 200, body: { ok: true, extraFlags: 1 } },
+      { status: 200, body: { ok: true, extraFlags: 0 } },
+    ]
+    const { result, opts, snapshot } = setup()
+    act(() => {
+      void result.current.start(PANE, 'claude')
+    })
+    await settle()
+    getReplies = [{ status: 200, body: { kind: 'claude', state: 'exited' } }]
+    await poll()
+    // A newer start with an image: its message waits for the Chat
+    const newer = { text: 'see', ids: ['u1'], at: [], draft: 'see', items: [] }
+    act(() => {
+      void result.current.start(PANE, 'claude', newer)
+    })
+    await settle()
+    getReplies = [{ status: 200, body: { kind: 'claude', state: 'ready' } }]
+    await poll()
+    snapshot(PANE)
+    expect(result.current.starts[PANE]).toMatchObject({
+      phase: 'ready',
+      seen: true,
+      pending: newer,
+    })
+    const posts = requests.filter((r) => r.method === 'POST').length
+    const [, options] = opts.notify.mock.calls[0]
+    act(() => options?.action?.onClick())
+    await settle()
+    expect(requests.filter((r) => r.method === 'POST')).toHaveLength(posts)
+    expect(result.current.starts[PANE].pending).toEqual(newer)
+  })
+
+  it('leaves a draft written over since alone on the retry', async () => {
+    postReply = { status: 200, body: { ok: true, extraFlags: 1 } }
+    const { result, opts } = setup()
+    const message = { text: 'hi', ids: [], at: [], draft: 'hi' }
+    act(() => {
+      void result.current.start(PANE, 'claude', message)
+    })
+    await settle()
+    getReplies = [{ status: 200, body: { kind: 'claude', state: 'exited' } }]
+    await poll()
+    saveDraft(PANE, 'other')
+    const [, options] = opts.notify.mock.calls[0]
+    act(() => options?.action?.onClick())
+    await settle()
+    expect(loadDraft(PANE)).toBe('other')
+  })
+
+  it('names the mode, with the terminal, when a start in a mode exits', async () => {
+    postReply = {
+      status: 200,
+      body: { ok: true, mode: 'bypass', extraFlags: 0 },
+    }
+    const { result, opts } = setup()
+    act(() => {
+      void result.current.start(PANE, 'claude', undefined, { mode: 'bypass' })
+    })
+    await settle()
+    getReplies = [{ status: 200, body: { kind: 'claude', state: 'exited' } }]
+    await poll()
+    const [message, options] = opts.notify.mock.calls[0]
+    expect(message).toMatch(/may run as root/)
+    options?.action?.onClick()
+    expect(opts.showView).toHaveBeenCalledWith('terminal')
+  })
+
   it('never switches the view of another pane', async () => {
     const { result, opts } = setup('w1:p2')
     act(() => {

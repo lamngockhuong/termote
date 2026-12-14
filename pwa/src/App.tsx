@@ -164,6 +164,7 @@ import type { Translate } from './i18n/translate'
 import { applyMarkdownStyle } from './markdown-style'
 import type { Session, SessionPane } from './types/session'
 import { applyUiAccent, applyUiStyle, syncThemeColor } from './ui-style'
+import { agentModesOf } from './utils/agent-modes'
 import { canResumeHere, resumeHereAgent } from './utils/agent-start'
 import { currentMachine, machineURL, switchMachine } from './utils/api-base'
 import { badgeCount } from './utils/app-badge'
@@ -3738,6 +3739,7 @@ export default function App({
         target={historyTarget}
         readOnly={readOnly}
         canResume={!!mux.caps.tasks}
+        resumeModes={agentModesOf(mux.caps)}
         onClose={() => setHistoryTarget(null)}
         notify={notify}
         onResumed={onSessionResumed}
@@ -3790,6 +3792,7 @@ export default function App({
         templates={!!mux.caps.templates}
         tasks={!!mux.caps.tasks}
         userTasks={!!mux.caps.userTasks}
+        agentStartModes={agentModesOf(mux.caps)}
         shortcuts={desktop ? commands : undefined}
         onLogout={handleLogout}
         onLogoutClear={mux.caps.auth ? handleLogoutClear : undefined}

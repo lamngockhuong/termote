@@ -9,7 +9,10 @@
     "inAppAlerts",
     "appBadge",
     "gpuRenderer",
-    "fitPaneToDevice"
+    "fitPaneToDevice",
+    "agentStartModeClaude",
+    "agentStartModeCodex",
+    "agentStartModeOpencode"
   ],
   "keys": [
     {

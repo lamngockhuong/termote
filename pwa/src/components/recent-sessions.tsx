@@ -2,9 +2,11 @@ import { agentLabel } from '../chat-agents'
 import { useAgentHistory } from '../hooks/use-agent-history'
 import type { HistorySession, ResumeWhere } from '../hooks/use-mux-api'
 import { useT } from '../i18n/i18n-context'
+import type { AgentModes } from '../utils/agent-modes'
 import { sessionAge } from '../utils/session-age'
 import { HistoryTitle } from './agent-history-row'
 import { AgentLogo } from './agent-logo'
+import { ResumeModeBadge } from './agent-mode-chip'
 import { Button } from './ui/button'
 
 // How many sessions the Chat view of an idle pane offers to resume
@@ -18,6 +20,9 @@ interface Props {
   // The session being resumed
   pending?: string
   onResume: (s: HistorySession, where: ResumeWhere) => void
+  // A resume takes a permission mode (caps.agentStartModes): one that
+  // loosens is named by the Resume button
+  modes?: AgentModes
   // Opens the history, at a session when given
   onOpen: (s?: HistorySession) => void
 }
@@ -31,6 +36,7 @@ export function RecentSessions({
   pending,
   onResume,
   onOpen,
+  modes,
 }: Props) {
   const { t } = useT()
   const history = useAgentHistory(paneId)
@@ -72,6 +78,9 @@ export function RecentSessions({
                 </span>
               </span>
             </button>
+            {where && modes && (
+              <ResumeModeBadge agent={s.agent} modes={modes} />
+            )}
             {where && (
               <Button
                 size="sm"

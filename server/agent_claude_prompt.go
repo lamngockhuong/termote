@@ -681,6 +681,9 @@ func findDialog(lines []screenLine) agentScreen {
 	if t := claudeTrustDialog(lines[top+1 : footer]); t != nil {
 		return agentScreen{sig: dialogSig(lines[top:]), prompt: t}
 	}
+	if t := claudeBypassDialog(lines[top+1 : footer]); t != nil {
+		return agentScreen{sig: dialogSig(lines[top:]), prompt: t}
+	}
 	p := parseDialog(lines[top+1:footer], preview)
 	// The edge may be a rule the dialog's text draws at column 0 (a command
 	// or a file that wraps), and the row under it then a row of that text:
@@ -736,6 +739,68 @@ func claudeTrustDialog(region []screenLine) *AgentPrompt {
 	}
 	p.Title = head[0]
 	p.Body = strings.Join(head[1:], "\n")
+	return p
+}
+
+// claudeBypassOptions are the options of the dialog Claude Code (2.1.346)
+// opens when it starts in Bypass Permissions mode
+// (--dangerously-skip-permissions, --permission-mode bypassPermissions) and
+// the user never accepted that mode: unnumbered, picked with the arrows, as
+// the folder's trust. claudeBypassTitle heads it; a narrow pane wraps it.
+var claudeBypassOptions = [...]string{"No, exit", "Yes, I accept"}
+
+const claudeBypassTitle = "WARNING: Claude Code running in Bypass Permissions mode"
+
+// claudeBypassDialog reads that dialog as claudeTrustDialog reads the
+// folder's: a trust card, whose accepting option grants (the agent then runs
+// every tool unasked), so the CLI never picks it and the PWA asks again
+// before it sends it. Termote never answers it by itself.
+func claudeBypassDialog(region []screenLine) *AgentPrompt {
+	var rows []int // the last two rows with text, bottom first
+	for i := len(region) - 1; i >= 0 && len(rows) < 2; i-- {
+		if strings.TrimSpace(region[i].text) != "" {
+			rows = append(rows, i)
+		}
+	}
+	if len(rows) < 2 {
+		return nil
+	}
+	p := &AgentPrompt{Kind: "trust", arrowSelect: true}
+	for k, i := range []int{rows[1], rows[0]} {
+		t := strings.TrimSpace(region[i].text)
+		label := strings.TrimSpace(strings.TrimPrefix(t, "❯"))
+		if label != claudeBypassOptions[k] {
+			return nil
+		}
+		if strings.HasPrefix(t, "❯") {
+			p.pointer = k + 1
+		}
+		p.Options = append(p.Options, PromptOption{Index: k + 1, Label: label, Grants: k == 1})
+	}
+	// The title, on one row or wrapped onto the rows down to the first
+	// blank one; the paragraphs under it are the body.
+	var title []string
+	i := 0
+	for ; i < rows[1]; i++ {
+		t := strings.TrimSpace(region[i].text)
+		if t == "" && len(title) > 0 {
+			break
+		}
+		if t != "" {
+			title = append(title, t)
+		}
+	}
+	if p.pointer == 0 || strings.Join(title, " ") != claudeBypassTitle {
+		return nil
+	}
+	var body []string
+	for _, l := range region[i:rows[1]] {
+		if t := strings.TrimSpace(l.text); t != "" {
+			body = append(body, t)
+		}
+	}
+	p.Title = claudeBypassTitle
+	p.Body = strings.Join(body, "\n")
 	return p
 }
 

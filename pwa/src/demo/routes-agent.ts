@@ -224,6 +224,17 @@ export const AGENT_ROUTES: Record<string, Handler> = {
   'GET /panes/{id}/agent/history/{session}/transcript': () =>
     fail(404, 'session_not_found', 'no such session'),
   'POST /panes/{id}/agent/resume': unsupported,
+  // The demo starts no agent: no extra flags, and none to change
+  'GET /agent-start-flags': () =>
+    json({
+      kinds: {
+        claude: { flags: [], version: 0, count: 0 },
+        codex: { flags: [], version: 0, count: 0 },
+        opencode: { flags: [], version: 0, count: 0 },
+      },
+      editable: false,
+    }),
+  'PUT /agent-start-flags': unsupported,
   // No session of the history to total either; the overview carries the
   // running sessions' totals
   'GET /panes/{id}/agent/usage': () =>

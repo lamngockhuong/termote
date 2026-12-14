@@ -111,6 +111,22 @@ export default {
     'Chat sends one line at a time here; type a command of several lines in the terminal.',
   'chat.shell.copy': 'Copy the terminal text',
   'chat.shell.reading': 'Reading the terminal…',
+  // The permission mode a start uses (utils/agent-modes.ts): the chip in the
+  // start composer and the defaults in Settings
+  'chat.mode.default': 'Default',
+  'chat.mode.plan': 'Plan',
+  'chat.mode.acceptEdits': 'Accept edits',
+  'chat.mode.auto': 'Auto',
+  'chat.mode.bypass': 'Bypass permissions',
+  'chat.mode.readOnly': 'Read only',
+  'chat.mode.workspaceWrite': 'Workspace write',
+  'chat.mode.opencodeAuto': 'Auto-approve',
+  'chat.mode.choice': 'Mode: {mode}',
+  'chat.mode.menu': 'Mode for this start',
+  'chat.mode.extraFlags': '+{count}',
+  'chat.mode.extraFlagsTitle': '{count} extra flags set in the desktop app',
+  'chat.mode.loosens': 'In this mode {agent} acts without asking you',
+  'chat.mode.resumeIn': 'Mode in Settings: {mode}',
   // An agent the server cannot write to (components/chat-input.tsx)
   'chat.input.readOnly': 'Read only',
 

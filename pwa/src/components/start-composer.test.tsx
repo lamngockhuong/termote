@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetChatAttachments } from '../hooks/use-chat-attachments'
 import type { StartAgentKind } from '../hooks/use-mux-api'
+import { AGENT_START_FLAGS_EVENT } from '../hooks/use-mux-api'
 import type { FirstMessage, StartRecord } from '../hooks/use-start-agent'
 import { loadDraft, saveDraft } from '../utils/chat-draft'
 import {
@@ -29,7 +30,13 @@ vi.mock('../utils/image-thumbnail', () => ({
 const PANE = 'w1:p1'
 const KINDS: StartAgentKind[] = ['claude', 'codex', 'opencode']
 const onStart =
-  vi.fn<(kind: StartAgentKind, m: FirstMessage) => Promise<boolean>>()
+  vi.fn<
+    (
+      kind: StartAgentKind,
+      m: FirstMessage,
+      choice: { mode?: string; extraFlags?: number },
+    ) => Promise<boolean>
+  >()
 
 const box = () =>
   screen.getByRole('textbox', { name: /^Message to / }) as HTMLTextAreaElement
@@ -95,13 +102,17 @@ describe('StartComposer', () => {
     await act(async () => {
       fireEvent.click(sendButton())
     })
-    expect(onStart).toHaveBeenCalledWith('claude', {
-      text: 'fix the bug',
-      ids: [],
-      at: [],
-      draft: 'fix the bug',
-      items: [],
-    })
+    expect(onStart).toHaveBeenCalledWith(
+      'claude',
+      {
+        text: 'fix the bug',
+        ids: [],
+        at: [],
+        draft: 'fix the bug',
+        items: [],
+      },
+      { mode: 'default', extraFlags: 0 },
+    )
     expect(box().value).toBe('')
     expect(loadDraft(PANE)).toBe('')
   })
@@ -142,7 +153,10 @@ describe('StartComposer', () => {
     await act(async () => {
       fireEvent.keyDown(box(), { key: 'Enter', ctrlKey: true })
     })
-    expect(onStart).toHaveBeenCalledWith('codex', expect.anything())
+    expect(onStart).toHaveBeenCalledWith('codex', expect.anything(), {
+      mode: 'default',
+      extraFlags: 0,
+    })
     unmount()
     show()
     expect(chipKind()).toBe('Codex')
@@ -572,5 +586,223 @@ describe('StartComposer with the shell offered', () => {
       'Clear the command line first.',
     )
     expect(cmdBox().value).toBe('pwd')
+  })
+})
+
+describe('StartComposer: the mode chip', () => {
+  const modeChip = () => screen.getByRole('button', { name: /^Mode: / })
+  const stubFlags = (kinds: Record<string, { count: number }>) =>
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(JSON.stringify({ kinds, editable: false }), {
+            status: 200,
+          }),
+      ),
+    )
+
+  it('shows no count of extra flags it could not read', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('{}', { status: 500 })),
+    )
+    show({ modes: 'all' })
+    await act(async () => {})
+    expect(modeChip().getAttribute('aria-label')).toBe('Mode: Default')
+    expect(screen.queryByText(/^\+\d/)).toBeNull()
+    vi.unstubAllGlobals()
+  })
+
+  it('counts an agent listed without flags as none, and drops a late read', async () => {
+    let answer!: (r: Response) => void
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        () =>
+          new Promise<Response>((r) => {
+            answer = r
+          }),
+      ),
+    )
+    const gone = show({ modes: 'all' })
+    gone.unmount()
+    await act(async () => {
+      answer(new Response(JSON.stringify({ kinds: {} }), { status: 200 }))
+    })
+    stubFlags({ claude: null as never })
+    show({ modes: 'all' })
+    await act(async () => {})
+    expect(screen.queryByText(/^\+\d/)).toBeNull()
+    vi.unstubAllGlobals()
+  })
+
+  it('counts the extra flags again once they are saved', async () => {
+    stubFlags({ claude: { count: 0 } })
+    show({ modes: 'all' })
+    await act(async () => {})
+    expect(screen.queryByText('+1')).toBeNull()
+    stubFlags({ claude: { count: 1 } })
+    await act(async () => {
+      window.dispatchEvent(new Event(AGENT_START_FLAGS_EVENT))
+    })
+    expect(screen.getByText('+1')).toBeTruthy()
+    vi.unstubAllGlobals()
+  })
+
+  it('keeps the count of the newest read, not an older one answering later', async () => {
+    const answers: ((r: Response) => void)[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise<Response>((r) => answers.push(r))),
+    )
+    const counts = (n: number) =>
+      new Response(JSON.stringify({ kinds: { claude: { count: n } } }), {
+        status: 200,
+      })
+    show({ modes: 'all' })
+    act(() => {
+      window.dispatchEvent(new Event(AGENT_START_FLAGS_EVENT))
+    })
+    expect(answers).toHaveLength(2)
+    await act(async () => {
+      answers[1](counts(2))
+    })
+    await act(async () => {
+      answers[0](counts(0))
+    })
+    expect(screen.getByText('+2')).toBeTruthy()
+    vi.unstubAllGlobals()
+  })
+
+  it('is not shown when the server takes no mode', () => {
+    show()
+    expect(screen.queryByRole('button', { name: /^Mode: / })).toBeNull()
+  })
+
+  it("starts in the agent's mode from Settings, or the one picked", async () => {
+    stubFlags({ claude: { count: 2 }, codex: { count: 0 } })
+    localStorage.setItem(
+      'termote-settings',
+      JSON.stringify({ agentStartModeClaude: 'plan' }),
+    )
+    show({ modes: 'all' })
+    await act(async () => {})
+    expect(modeChip().getAttribute('aria-label')).toBe('Mode: Plan')
+    // The desktop app's extra flags for Claude Code
+    expect(screen.getByText('+2')).toBeTruthy()
+    fireEvent.click(modeChip())
+    // A mode that loosens says so
+    expect(
+      screen.getAllByText('In this mode Claude Code acts without asking you')
+        .length,
+    ).toBe(3)
+    fireEvent.click(
+      screen.getByRole('menuitemradio', { name: /^Bypass permissions/ }),
+    )
+    expect(modeChip().getAttribute('aria-label')).toBe(
+      'Mode: Bypass permissions',
+    )
+    type('go')
+    await act(async () => {
+      fireEvent.click(sendButton())
+    })
+    expect(onStart).toHaveBeenCalledWith('claude', expect.anything(), {
+      mode: 'bypass',
+      extraFlags: 2,
+    })
+    vi.unstubAllGlobals()
+  })
+
+  it('offers only the modes that ask where this client may not loosen them', async () => {
+    stubFlags({})
+    localStorage.setItem(
+      'termote-settings',
+      JSON.stringify({ agentStartModeClaude: 'bypass' }),
+    )
+    show({ modes: 'safe' })
+    await act(async () => {})
+    // The saved default loosens: this server would refuse it
+    expect(modeChip().getAttribute('aria-label')).toBe('Mode: Default')
+    fireEvent.click(modeChip())
+    expect(
+      screen.getAllByRole('menuitemradio').map((e) => e.textContent),
+    ).toEqual(['Default', 'Plan'])
+    fireEvent.keyDown(document.activeElement ?? document.body, {
+      key: 'Escape',
+    })
+    vi.unstubAllGlobals()
+  })
+
+  it('drops a mode picked that this client may no longer pick', async () => {
+    stubFlags({})
+    const view = show({ modes: 'all' })
+    await act(async () => {})
+    fireEvent.click(modeChip())
+    fireEvent.click(
+      screen.getByRole('menuitemradio', { name: /^Bypass permissions/ }),
+    )
+    view.rerender(
+      <StartComposer
+        paneId={PANE}
+        kinds={KINDS}
+        uploads
+        onStart={onStart}
+        modes="safe"
+      />,
+    )
+    expect(modeChip().getAttribute('aria-label')).toBe('Mode: Default')
+    view.rerender(
+      <StartComposer
+        paneId={PANE}
+        kinds={KINDS}
+        uploads
+        onStart={onStart}
+        modes="all"
+      />,
+    )
+    // Allowed again: the pick stands
+    expect(modeChip().getAttribute('aria-label')).toBe(
+      'Mode: Bypass permissions',
+    )
+    vi.unstubAllGlobals()
+  })
+
+  it("goes back to the other agent's default when the agent changes", async () => {
+    stubFlags({})
+    localStorage.setItem(
+      'termote-settings',
+      JSON.stringify({ agentStartModeClaude: 'plan' }),
+    )
+    show({ modes: 'all' })
+    await act(async () => {})
+    fireEvent.click(modeChip())
+    fireEvent.click(
+      screen.getByRole('menuitemradio', { name: /^Bypass permissions/ }),
+    )
+    pick('Codex')
+    expect(modeChip().getAttribute('aria-label')).toBe('Mode: Default')
+    // Back to Claude Code: its default from Settings, not the mode picked
+    pick('Claude Code')
+    expect(modeChip().getAttribute('aria-label')).toBe('Mode: Plan')
+    // The same agent picked again keeps the mode picked
+    fireEvent.click(modeChip())
+    fireEvent.click(
+      screen.getByRole('menuitemradio', { name: /^Accept edits/ }),
+    )
+    pick('Claude Code')
+    expect(modeChip().getAttribute('aria-label')).toBe('Mode: Accept edits')
+    pick('Codex')
+    fireEvent.click(modeChip())
+    fireEvent.click(screen.getByRole('menuitemradio', { name: /^Read only/ }))
+    type('go')
+    await act(async () => {
+      fireEvent.click(sendButton())
+    })
+    expect(onStart).toHaveBeenCalledWith('codex', expect.anything(), {
+      mode: 'read-only',
+      extraFlags: 0,
+    })
+    vi.unstubAllGlobals()
   })
 })

@@ -52,6 +52,7 @@ import {
   type HcLayoutSourceName,
   type HcRestoreScreen,
   RequestError,
+  type StartAgentKind,
   setHcLayoutSource,
   setHcRestoreScreen,
 } from '../hooks/use-mux-api'
@@ -74,6 +75,12 @@ import type { MessageKey } from '../i18n/messages/en'
 import type { Translate } from '../i18n/translate'
 import { MARKDOWN_STYLES, type MarkdownStyle } from '../markdown-style'
 import { UI_ACCENTS, UI_STYLES, type UiAccent, type UiStyle } from '../ui-style'
+import {
+  AGENT_MODE_SETTING,
+  type AgentModes,
+  offeredModes,
+  startModeOf,
+} from '../utils/agent-modes'
 import { STUCK_MINUTES_OPTIONS } from '../utils/agent-stuck'
 import { badgeSupported } from '../utils/app-badge'
 import type { AppCommand } from '../utils/app-commands'
@@ -106,6 +113,7 @@ import {
   type ToolbarPosition,
 } from '../utils/toolbar-position'
 import { visibleUnsafe } from '../utils/unsafe-chars'
+import { AgentStartFlagsSection } from './agent-start-flags-section'
 import { ClaudeHookSection } from './claude-hook-section'
 import { DesktopAppSection } from './desktop-app-section'
 import { DevicesSection } from './devices-section'
@@ -229,6 +237,9 @@ interface Props {
   // user's tasks (caps.userTasks); a full client only
   tasks?: boolean
   userTasks?: boolean
+  // Agents start in a permission mode (agentModesOf): the modes this client
+  // may pick, in Chat
+  agentStartModes?: AgentModes
   // Log out, for Signed-in browsers to sign this browser out with, and in
   // the desktop app the first Sign out button of Devices & sign-in
   onLogout?: () => Promise<void> | void
@@ -240,6 +251,13 @@ interface Props {
   // Desktop: the commands whose keys the Shortcuts group changes
   shortcuts?: AppCommand[]
 }
+
+// The mode each agent starts in, one row per agent
+const AGENT_MODE_ROWS: { kind: StartAgentKind; title: MessageKey }[] = [
+  { kind: 'claude', title: 'settings.agentModeClaude' },
+  { kind: 'codex', title: 'settings.agentModeCodex' },
+  { kind: 'opencode', title: 'settings.agentModeOpencode' },
+]
 
 const CONTROL =
   'h-9 rounded-control border border-border bg-bg text-[13px] text-fg pointer-coarse:h-touch'
@@ -1158,6 +1176,7 @@ export function SettingsModal({
   templates = false,
   tasks = false,
   userTasks = false,
+  agentStartModes,
   onLogout,
   onLogoutClear,
   initialGroup,
@@ -1808,6 +1827,32 @@ export function SettingsModal({
             />
           </SettingsRow>
         )}
+        {agentStartModes &&
+          AGENT_MODE_ROWS.map(({ kind, title }) => {
+            const key = AGENT_MODE_SETTING[kind]
+            return (
+              <SettingsRow
+                key={kind}
+                title={title}
+                desc={t('settings.agentModeDesc')}
+              >
+                <select
+                  aria-label={t(title)}
+                  value={startModeOf(kind, settings[key], agentStartModes)}
+                  onChange={(e) =>
+                    onUpdateSetting(key, e.target.value as never)
+                  }
+                  className={`px-2 ${CONTROL} ${FOCUS_RING}`}
+                >
+                  {offeredModes(kind, agentStartModes).map((m) => (
+                    <option key={m.mode} value={m.mode}>
+                      {m.loosens ? `⚠ ${t(m.label)}` : t(m.label)}
+                    </option>
+                  ))}
+                </select>
+              </SettingsRow>
+            )
+          })}
       </>
     ),
   })
@@ -2385,6 +2430,7 @@ export function SettingsModal({
       rows: (
         <SearchGate>
           <DesktopAppSection />
+          <AgentStartFlagsSection />
         </SearchGate>
       ),
     })

@@ -726,6 +726,24 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   `none`, `active`, `taken`, `requested`, `refused`, `unsupported`) and `shortcutMode` (`direct`, `portal`,
   `unsupported`). The Termote menu's two awake checkboxes write the same two choices through
   `SettingsStore`. A field added later is added to this entry in the same change.
+- **Agent start flags** (`server/agent_start_flags_routes.go`, `server/agent_start_flags_store.go`,
+  `pwa/src/components/agent-start-flags-section.tsx`, `/api/mux/agent-start-flags`): the extra flags an agent
+  starts and resumes with (Starting an agent, agents.md). `GET`: `crossSiteRejection`, `requireWriteRole`
+  (view-only 403), `Cache-Control: no-store`; the tokens and each kind's version only when `canGrant`, else
+  only their count; `editable` is `canGrant` on the desktop socket; a file that cannot be read is 409
+  `flags_unreadable`, a server without a state dir 503 `flags_unavailable`. `PUT` `{kind, flags, version}`
+  (`writeGuard`, 16 KB body): a request that did not arrive on the desktop socket (`isDesktopSocket`, set from
+  the connection's listener only, never from a header), or one without `canGrant` (the desktop app's paired
+  full device has it), is 404 as if the route did not exist; view-only 403 `view_only`; an unknown kind 400
+  `invalid_kind`; a list `checkStartFlags` refuses 400 `invalid_flag` with the `index` of the first bad token
+  (32 for a list longer than 32); another version than the saved one 409 `flags_conflict`; a file it cannot read
+  or a newer format 409 `flags_unreadable` and the file stays as it was. The write is the whole file under its
+  lock (`lockStateFile`, 503 `busy` past the wait), then `writeStateFile` (atomic, 0600), the kind's version
+  plus one (a failed write 500 `flags_save_failed`, logged only). Each save logs `audit: agent_start_flags` with the kind, the count, the SHA-256 of the list and
+  who, never a token. The PWA shows the section only in the desktop app (`isDesktop()`) and only where
+  `editable`. Threat model: the desktop socket is reachable only by this user's processes (Access), which can
+  already write the file or run the agent themselves; a browser, a phone, another machine over the bridge
+  and the CLI cannot change the list, and the deny list keeps a mode the only way to loosen an agent.
 - **Desktop keep awake** (`desktop/internal/core/awake*.go`, `desktop/internal/core/notify.go` `snapshot`,
   `desktop/internal/core/app_settings.go`, `desktop/awake.go`, `desktop/main.go`): Go reads only the current
   target's own `GET /api/mux/snapshot?peek=1` with the app's cookie (`readSnapshot` of the notifications,

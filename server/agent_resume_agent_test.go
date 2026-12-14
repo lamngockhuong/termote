@@ -297,3 +297,13 @@ func TestResumeHereInCodexStartedWorking(t *testing.T) {
 		t.Errorf("keys %q", m.keys)
 	}
 }
+
+// /resume sent to the agent running in the pane keeps that agent's mode:
+// the answer says the mode was not applied.
+func TestResumeHereInClaudeModeNotApplied(t *testing.T) {
+	fx, _ := newResumeAgentFixture(t)
+	code, body := fx.resume(t, map[string]any{"agent": "claude", "session": histID1, "where": "here", "mode": "plan"})
+	if code != 200 || body["modeApplied"] != false {
+		t.Fatalf("here = %d %v", code, body)
+	}
+}

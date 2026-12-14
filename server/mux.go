@@ -146,6 +146,15 @@ type Caps struct {
 	// AgentStartCodex: Codex can be started too (AgentStart, and Codex has
 	// a Chat view on this OS, codexProcSupported).
 	AgentStartCodex bool `json:"agentStartCodex"`
+	// AgentStartModes: a start and a resume take a permission mode and the
+	// desktop app's extra flags (agent_start_mode.go): AgentStart, through
+	// Termote's own shell starter. Set by the snapshot route; an older
+	// server, or machine, ignores a mode and lacks it.
+	AgentStartModes bool `json:"agentStartModes"`
+	// AgentStartLoosen: this client may pick a mode that loosens the
+	// agent's permissions (canGrant); without it the server refuses one
+	// (mode_refused), so the PWA offers only the modes that ask.
+	AgentStartLoosen bool `json:"agentStartLoosen"`
 	// Groups: groups can be created and closed, and renamed where
 	// RenameGroup says so (/api/mux/groups).
 	Groups bool `json:"groups"`
@@ -550,6 +559,9 @@ func registerMuxRoutes(mux *http.ServeMux, m Mux, tokens *tokenStore, uploads *u
 		snap.Backend = m.Name()
 		snap.Caps = m.Caps()
 		snap.Caps.Uploads = uploads != nil
+		_, shellStarts := shellStarterOf(m)
+		snap.Caps.AgentStartModes = snap.Caps.AgentStart && shellStarts
+		snap.Caps.AgentStartLoosen = snap.Caps.AgentStartModes && canGrant(r)
 		snap.Caps.Trash = agent.files != nil && agent.files.trash != nil
 		snap.Caps.WSLMounts, snap.Caps.WSLShare = agent.files.dropPaths(r)
 		snap.Caps.Places = agent.files != nil && len(agent.files.places) > 0 && snap.Caps.Files && !isViewOnly(r)

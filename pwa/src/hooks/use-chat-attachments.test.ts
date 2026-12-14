@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { remapPanes } from '../utils/pane-remap'
 import {
   resetChatAttachments,
+  restoreChatAttachments,
+  takeChatAttachments,
   useChatAttachments,
 } from './use-chat-attachments'
 
@@ -147,5 +149,20 @@ describe('useChatAttachments', () => {
     expect(result.current.items).toHaveLength(5)
     expect(result.current.full).toBe(true)
     expect(onError).toHaveBeenCalledWith('At most 5 images per message.')
+  })
+
+  it('takes images put back out of the list again, by key', () => {
+    const { result } = renderHook(() => useChatAttachments('%2', vi.fn()))
+    act(() => {
+      restoreChatAttachments('%2', [
+        { key: 101, n: 1, thumb: null, id: 'u1', status: 'ready' },
+        { key: 102, n: 2, thumb: null, id: 'u2', status: 'ready' },
+      ])
+    })
+    expect(result.current.items.map((a) => a.key)).toEqual([101, 102])
+    act(() => takeChatAttachments('%2', [101]))
+    expect(result.current.items.map((a) => a.key)).toEqual([102])
+    act(() => takeChatAttachments('%2', []))
+    expect(result.current.items).toHaveLength(1)
   })
 })

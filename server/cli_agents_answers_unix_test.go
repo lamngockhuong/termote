@@ -742,3 +742,64 @@ func TestResolvePrefersAgents(t *testing.T) {
 		t.Errorf("no agent: %v", err)
 	}
 }
+
+// --mode: a mode the kind lacks or one that loosens is refused before a tab
+// is made; a server without the modes is refused; the body names the mode,
+// and an answer that does not is reported.
+func TestAgentsStartMode(t *testing.T) {
+	every := agentsStartEvery
+	agentsStartEvery = 5 * time.Millisecond
+	t.Cleanup(func() { agentsStartEvery = every })
+	tc, s := scriptedCLI(t)
+	start := func(kind string, args ...string) error {
+		tc.stdout.Reset()
+		return tc.dispatch("agents", append([]string{"start", "--workspace", "w", "--kind", kind}, args...))
+	}
+	if err := start("claude", "--mode", "bypass"); err == nil || !strings.Contains(err.Error(), "only the user picks a mode that loosens") {
+		t.Errorf("bypass: %v", err)
+	}
+	if err := start("codex", "--mode", "workspace-write"); err == nil || !strings.Contains(err.Error(), "only the user picks") {
+		t.Errorf("workspace-write: %v", err)
+	}
+	if err := start("codex", "--mode", "plan"); err == nil || !strings.Contains(err.Error(), "--mode for codex is one of: default, read-only") {
+		t.Errorf("codex plan: %v", err)
+	}
+	if len(s.posts) != 0 {
+		t.Errorf("posts %v", s.posts)
+	}
+	s.set("GET /api/mux/snapshot", jsonAnswer(oneAgent("idle")))
+	if err := start("claude", "--mode", "plan"); err == nil || !strings.Contains(err.Error(), "cannot start an agent in a mode") {
+		t.Errorf("no modes: %v", err)
+	}
+	snap := oneAgent("idle")
+	snap.Caps.AgentStartModes = true
+	s.set("GET /api/mux/snapshot", jsonAnswer(snap))
+	s.set("POST /api/mux/tabs", answer(http.StatusOK, `{"ok":true,"id":"w:1"}`))
+	s.set("POST /api/mux/panes/%2/agent/start", answer(http.StatusOK, `{"ok":true,"state":"starting"}`))
+	s.set("GET /api/mux/panes/%2/agent/start", jsonAnswer(map[string]string{"kind": "claude", "state": startReady}))
+	if err := start("claude", "--mode", "plan"); err == nil || !strings.Contains(err.Error(), "did not start claude in pane %2 in plan mode") {
+		t.Errorf("older server: %v", err)
+	}
+	if last := s.posts[len(s.posts)-1]; !strings.Contains(last, `/agent/start {"kind":"claude","mode":"plan","newTab":true}`) {
+		t.Errorf("start body: %s", last)
+	}
+	s.set("POST /api/mux/panes/%2/agent/start", answer(http.StatusOK, `{"ok":true,"state":"starting","mode":"plan"}`))
+	if err := start("claude", "--mode", "plan"); err != nil {
+		t.Errorf("plan: %v", err)
+	}
+	if err := start("claude"); err != nil {
+		t.Errorf("default: %v", err)
+	}
+	if last := s.posts[len(s.posts)-1]; strings.Contains(last, `"mode"`) {
+		t.Errorf("default body: %s", last)
+	}
+	// Another start under way is not followed as this mode's; in the
+	// default mode it still is
+	s.set("POST /api/mux/panes/%2/agent/start", answer(http.StatusConflict, `{"error":"x","code":"starting"}`))
+	if err := start("claude", "--mode", "plan"); err == nil || !strings.Contains(err.Error(), "not in plan mode as asked") {
+		t.Errorf("another start: %v", err)
+	}
+	if err := start("claude"); err != nil {
+		t.Errorf("another start, default: %v", err)
+	}
+}

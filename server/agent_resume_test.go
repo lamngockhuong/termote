@@ -105,8 +105,24 @@ func TestResumeCommand(t *testing.T) {
 		{shellPwsh, "claude", `C:\r\it's`, `Set-Location -LiteralPath 'C:\r\it''s'; claude --resume ` + id, false},
 		{shellPwsh, "codex", "", "codex fork --no-daemon " + id, true},
 	} {
-		if got := resumeCommand(tc.kind, tc.agent, id, tc.fork, tc.dir); got != tc.want {
+		if got := resumeCommand(tc.kind, tc.agent, id, tc.fork, tc.dir, nil); got != tc.want {
 			t.Errorf("resumeCommand(%s, %s, %q) = %q, want %q", tc.kind, tc.agent, tc.dir, got, tc.want)
+		}
+	}
+	// A mode's and the extra flags come after the server's words, each
+	// quoted for the shell.
+	for _, tc := range []struct {
+		kind, agent string
+		fork        bool
+		extra       []string
+		want        string
+	}{
+		{shellPOSIX, "claude", true, []string{"--permission-mode", "plan"}, "claude --resume " + id + " --fork-session '--permission-mode' 'plan'"},
+		{shellFish, "codex", false, []string{"-s", "read-only"}, "codex resume --no-daemon " + id + " '-s' 'read-only'"},
+		{shellPwsh, "opencode", false, []string{"--auto"}, "opencode --session " + id + " '--auto'"},
+	} {
+		if got := resumeCommand(tc.kind, tc.agent, id, tc.fork, "", tc.extra); got != tc.want {
+			t.Errorf("resumeCommand(%s, %s, %v) = %q, want %q", tc.kind, tc.agent, tc.extra, got, tc.want)
 		}
 	}
 }
@@ -559,5 +575,32 @@ func TestResumeRootProblems(t *testing.T) {
 	fx.h = historyServer(t, fx.historyFixture, &resumeMux{historyMux: newHistoryMux(t, odd)})
 	if code, body := fx.resume(t, map[string]any{"agent": "claude", "session": histID3, "where": "tab"}); code != 400 || body["code"] != "invalid_root" {
 		t.Errorf("odd root = %d %v", code, body)
+	}
+}
+
+// A resume typed into a shell carries the mode's flags; a mode that loosens
+// is refused to the CLI (Basic auth here) with nothing typed, and a mode the
+// agent lacks is refused to anyone.
+func TestResumeMode(t *testing.T) {
+	fx := newResumeFixture(t)
+	code, body := fx.resume(t, map[string]any{"agent": "claude", "session": histID1, "where": "tab", "mode": "plan"})
+	if code != 200 || body["modeApplied"] != true {
+		t.Fatalf("plan = %d %v", code, body)
+	}
+	if got := fx.m.typedLines(); !slices.Equal(got, []string{"%1 claude --resume " + histID1 + " '--permission-mode' 'plan'"}) {
+		t.Errorf("typed %q", got)
+	}
+	for _, c := range []struct{ agent, session, mode, code string }{
+		{"claude", histID1, "bypass", "mode_refused"},
+		{"codex", histID2, "workspace-write", "mode_refused"},
+		{"codex", histID2, "plan", "invalid_mode"},
+	} {
+		code, body := fx.resume(t, map[string]any{"agent": c.agent, "session": c.session, "where": "tab", "mode": c.mode})
+		if body["code"] != c.code || code < 400 {
+			t.Errorf("%s %s = %d %v", c.agent, c.mode, code, body)
+		}
+	}
+	if got := fx.m.typedLines(); len(got) != 1 {
+		t.Errorf("typed %q", got)
 	}
 }

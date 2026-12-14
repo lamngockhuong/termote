@@ -89,4 +89,36 @@ describe('RecentSessions', () => {
     await new Promise((r) => setTimeout(r, 0))
     expect(container.innerHTML).toBe('')
   })
+
+  it('names a mode that loosens by Resume, only where a resume takes one', async () => {
+    localStorage.setItem(
+      'termote-settings',
+      JSON.stringify({ agentStartModeClaude: 'acceptEdits' }),
+    )
+    sessions = [session('a'), session('b', { agent: 'codex' })]
+    const { rerender } = render(
+      <RecentSessions
+        paneId="p1"
+        where="tab"
+        modes="all"
+        onResume={vi.fn()}
+        onOpen={vi.fn()}
+      />,
+    )
+    await screen.findByText('Title a')
+    // Claude Code's session only; Codex resumes in its default mode
+    expect(screen.getAllByText('Mode in Settings: Accept edits')).toHaveLength(
+      1,
+    )
+    rerender(
+      <RecentSessions
+        paneId="p1"
+        where="tab"
+        onResume={vi.fn()}
+        onOpen={vi.fn()}
+      />,
+    )
+    expect(screen.queryByText(/^Mode in Settings: /)).toBeNull()
+    localStorage.clear()
+  })
 })

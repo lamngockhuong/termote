@@ -70,7 +70,8 @@
 # Arguments, as Claude Code takes them: --resume <id> continues that session
 # (its transcript is appended to, nothing seeded); with --fork-session the
 # conversation so far is copied to a new session id, appended to from then;
-# a prompt (after --, or the first argument that is no option) is sent as
+# --permission-mode <m> and --dangerously-skip-permissions are taken and
+# change nothing; a prompt (after --, or the first argument that is no option) is sent as
 # the first message once the input box shows, as if typed and entered.
 set -u
 export LC_ALL=C.UTF-8
@@ -86,6 +87,8 @@ while [ $# -gt 0 ]; do
   case $1 in
     --resume) resume=${2:?--resume needs a session id}; shift ;;
     --fork-session) fork=1 ;;
+    # A permission mode: its value is not a prompt
+    --permission-mode) shift ;;
     --) prompt=${2-}; break ;;
     -*) ;;
     *) prompt=$1; break ;;

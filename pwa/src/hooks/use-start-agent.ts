@@ -4,10 +4,12 @@ import { agentLabel } from '../chat-agents'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import { loadDraft, saveDraft } from '../utils/chat-draft'
+import { imageTokensIn } from '../utils/chat-image-tokens'
 import { CHAT_VIEW_ID, TERMINAL_VIEW_ID } from '../view-ids'
 import {
   type ChatAttachment,
   restoreChatAttachments,
+  takeChatAttachments,
 } from './use-chat-attachments'
 import {
   type AgentStartState,
@@ -72,6 +74,19 @@ export interface StartRecord {
   // ...Codex and OpenCode take none before their first one: the user sends
   // it in the terminal.
   inTerminal?: boolean
+  // The mode the server started it in ('default' when none) and how many
+  // extra flags it added: a start with either that exits is told apart
+  mode?: string
+  extraFlags?: number
+}
+
+// A start's mode, and whether to leave the desktop app's extra flags out
+export interface StartChoice {
+  mode?: string
+  noExtraFlags?: boolean
+  // The extra flags the server holds for kind, as last read: a start
+  // followed without an answer (start_unknown) may have them
+  extraFlags?: number
 }
 
 // A start still under way: sent, followed, or ready while the snapshot has
@@ -106,13 +121,15 @@ const keyOf = (
 export interface AgentStartControl {
   // Starts made from this page, by pane id
   starts: Readonly<Record<string, StartRecord>>
-  // Starts kind, with message as its first message when given. Resolves
-  // true once the start is on its way (followed), false when refused (the
-  // record says why; the caller keeps the message).
+  // Starts kind, with message as its first message when given, in the
+  // mode choice names. Resolves true once the start is on its way
+  // (followed), false when refused (the record says why; the caller keeps
+  // the message).
   start: (
     paneId: string,
     kind: StartAgentKind,
     message?: FirstMessage,
+    choice?: StartChoice,
   ) => Promise<boolean>
   // The queued first message, taken to be sent now (never twice)
   takeQueued: (paneId: string) => FirstMessage | undefined
@@ -136,6 +153,12 @@ export function startErrorKey(
   kind: StartAgentKind,
 ): MessageKey {
   switch (err.code) {
+    // A mode only a signed-in browser or the desktop app may pick, one the
+    // agent lacks, or a shell the server types no mode or flag for
+    case 'mode_refused':
+    case 'invalid_mode':
+    case 'unsupported_shell':
+      return `errors.${err.code}`
     case 'pane_busy':
       return 'dialogs.startAgent.paneBusy'
     case 'unsupported':
@@ -179,6 +202,25 @@ function putBack(paneId: string, message: FirstMessage | undefined) {
       : message.draft,
   )
   restoreChatAttachments(paneId, message.items ?? [])
+}
+
+// Takes a first message putBack put in the pane's draft out again, to send
+// it once more: the draft keeps only what was there besides it (a draft
+// changed since keeps the change), and its images leave the list.
+function takeBack(paneId: string, message: FirstMessage) {
+  const draft = loadDraft(paneId)
+  let kept = draft
+  if (draft === message.draft) kept = ''
+  else if (draft.startsWith(`${message.draft}\n\n`)) {
+    kept = draft.slice(message.draft.length + 2)
+  }
+  if (kept !== draft) saveDraft(paneId, kept)
+  // An image the draft kept still names stays with it
+  const named = imageTokensIn(kept)
+  takeChatAttachments(
+    paneId,
+    (message.items ?? []).filter((a) => !named.has(a.n)).map((a) => a.key),
+  )
 }
 
 // A record that turned ready: a prompt the agent was started with has
@@ -227,8 +269,15 @@ export function useStartAgent(opts: StartAgentOptions): AgentStartControl {
   )
 
   const start = useCallback(
-    async (paneId: string, kind: StartAgentKind, message?: FirstMessage) => {
+    async (
+      paneId: string,
+      kind: StartAgentKind,
+      message?: FirstMessage,
+      choice: StartChoice = {},
+    ) => {
       const since = Date.now()
+      const { mode, noExtraFlags } = choice
+      const asked = mode && mode !== 'default' ? mode : undefined
       // The start's prompt is text only: images go from the Chat after it
       const viaPrompt = !!message && message.ids.length === 0
       const base: StartRecord = {
@@ -246,6 +295,8 @@ export function useStartAgent(opts: StartAgentOptions): AgentStartControl {
         put(paneId, {
           ...base,
           phase: 'starting',
+          mode: applied.mode,
+          extraFlags: applied.extraFlags,
           queued,
           inTerminal,
           // Shown with Copy for the terminal: never put back in a draft,
@@ -254,14 +305,32 @@ export function useStartAgent(opts: StartAgentOptions): AgentStartControl {
         })
         return true
       }
+      // What the server says it started with; the mode as asked until then
+      let applied = {
+        mode: asked ?? 'default',
+        extraFlags: noExtraFlags ? 0 : (choice.extraFlags ?? 0),
+      }
+      const took = (r: { mode: string; extraFlags: number }) => {
+        applied = { mode: r.mode || 'default', extraFlags: r.extraFlags }
+        // An older server or machine starts the agent in its own mode
+        if (asked && r.mode !== asked) {
+          optsRef.current.notify(
+            tRef.current('dialogs.startAgent.modeNotApplied', {
+              agent: agentLabel(kind),
+            }),
+            { variant: 'warning' },
+          )
+        }
+      }
       try {
         try {
-          const r = await startAgent(
-            paneId,
-            kind,
-            viaPrompt ? message.text : undefined,
-          )
+          const r = await startAgent(paneId, kind, {
+            prompt: viaPrompt ? message.text : undefined,
+            mode: asked,
+            noExtraFlags,
+          })
           if (viaPrompt && !r.prompt) late = true // an older server
+          took(r)
         } catch (err) {
           // A shell that cannot read a prompt from a file (pwsh, Windows):
           // refused before anything was typed, so started without it.
@@ -273,7 +342,8 @@ export function useStartAgent(opts: StartAgentOptions): AgentStartControl {
             throw err
           }
           late = true
-          await startAgent(paneId, kind)
+          // Sent again without the prompt: the same mode and flags
+          took(await startAgent(paneId, kind, { mode: asked, noExtraFlags }))
         }
       } catch (err) {
         // Another device's start: this message is not its prompt
@@ -292,6 +362,10 @@ export function useStartAgent(opts: StartAgentOptions): AgentStartControl {
     },
     [put],
   )
+
+  // The start, for a retry offered once a start has ended
+  const startRef = useRef(start)
+  startRef.current = start
 
   const takeQueued = useCallback(
     (paneId: string) => {
@@ -374,8 +448,53 @@ export function useStartAgent(opts: StartAgentOptions): AgentStartControl {
           })
           return
         }
-        default:
+        default: {
+          const r = startsRef.current[paneId]
           end(paneId)
+          // Exited with a mode or extra flags: they may be why, and a start
+          // without the extra flags can be tried again
+          const flagged =
+            state === 'exited' &&
+            r?.kind === kind &&
+            // A record of another start carries no mode
+            (![undefined, 'default'].includes(r.mode) ||
+              Number(r.extraFlags) > 0)
+          if (flagged && here) {
+            const mode = r.mode
+            // Put back in the draft by end(): taken out again and sent
+            // with the retry, in one click
+            const message = r.pending
+            notify(t('dialogs.startAgent.notStartedFlags', vars), {
+              variant: 'warning',
+              action:
+                Number(r.extraFlags) > 0
+                  ? {
+                      label: t('dialogs.startAgent.retryWithoutFlags'),
+                      onClick: () => {
+                        // Another start took the pane since: its message
+                        // and record stay as they are
+                        const now = startsRef.current[paneId]
+                        // ...or still holds a message not yet sent
+                        if (startUnderWay(now) || now?.pending) return
+                        if (message) takeBack(paneId, message)
+                        void startRef
+                          .current(paneId, kind, message, {
+                            mode,
+                            noExtraFlags: true,
+                          })
+                          .then((sent) => {
+                            // Refused (the pane got busy): back in the draft
+                            if (!sent) putBack(paneId, message)
+                          })
+                      },
+                    }
+                  : {
+                      label: t('shell.openTerminal'),
+                      onClick: () => optsRef.current.showView(TERMINAL_VIEW_ID),
+                    },
+            })
+            return
+          }
           notify(
             t(
               here
@@ -393,6 +512,7 @@ export function useStartAgent(opts: StartAgentOptions): AgentStartControl {
                 : undefined,
             },
           )
+        }
       }
     },
     [put, end],

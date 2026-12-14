@@ -44,6 +44,7 @@ termote agents start --workspace <id> --kind <claude|codex|opencode> [--name <ta
 termote agents start --workspace <id> --kind <kind> --worktree <new branch> [--base <branch>] '<prompt>'
 termote agents start ... --title '<short title>'   # every start records a job; the title is what the user sees
 termote agents start --workspace <id> --kind <kind> --job <id>   # take up a job the user added in the PWA
+termote agents start ... --mode plan   # Claude Code plans first; read-only for Codex; default when left out
 termote agents jobs [--mine] [--workspace <id>] [--ready] [--all] [--json]  # the ledger by priority: pane, status, unread, branch, dir
 termote agents jobs --ready                   # the jobs to do that wait on nothing: the next one to start
 termote agents job show <id>                  # prompt, note, grants, history
@@ -295,7 +296,10 @@ The rest of this section is about the questions you recorded with `ask add`.
    A permission to run a command, edit a file or use a tool is the user's decision: ask, then
    answer with the number they choose. Termote refuses any option that stops the dialog asking
    again (always allow, don't ask again, a mode for the session): only the user picks one, in
-   the PWA or the terminal. Only the user gives a grant, in the PWA; never say you can give or
+   the PWA or the terminal. Likewise `agents start --mode` takes only default, plan or read-only:
+   never a mode that loosens the agent's permissions (bypass, auto, accept edits), which the user
+   picks in the PWA. A Claude Code start may wait on its Bypass Permissions dialog (exit 3): the
+   user answers it; `answer` never accepts it. Only the user gives a grant, in the PWA; never say you can give or
    widen one. Answer on your own only a question the user already answered in this
    conversation. A dialog Termote cannot answer says so: the user answers it in the terminal.
 6. **Starting an agent needs a yes.** Before every `start`, tell the user the workspace, its
