@@ -290,7 +290,7 @@ export function useStartAgent(opts: StartAgentOptions): AgentStartControl {
         put(paneId, {
           ...base,
           phase: 'starting',
-          mode: applied.mode || 'default',
+          mode: applied.mode,
           extraFlags: applied.extraFlags,
           queued,
           inTerminal,
@@ -451,8 +451,9 @@ export function useStartAgent(opts: StartAgentOptions): AgentStartControl {
           const flagged =
             state === 'exited' &&
             r?.kind === kind &&
-            ((r.mode !== undefined && r.mode !== 'default') ||
-              (r.extraFlags ?? 0) > 0)
+            // A record of another start carries no mode
+            (![undefined, 'default'].includes(r.mode) ||
+              Number(r.extraFlags) > 0)
           if (flagged && here) {
             const mode = r.mode
             // Put back in the draft by end(): taken out again and sent
@@ -461,7 +462,7 @@ export function useStartAgent(opts: StartAgentOptions): AgentStartControl {
             notify(t('dialogs.startAgent.notStartedFlags', vars), {
               variant: 'warning',
               action:
-                (r.extraFlags ?? 0) > 0
+                Number(r.extraFlags) > 0
                   ? {
                       label: t('dialogs.startAgent.retryWithoutFlags'),
                       onClick: () => {

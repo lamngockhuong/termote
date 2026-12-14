@@ -430,6 +430,24 @@ describe('useStartAgent', () => {
     expect(loadDraft(PANE)).toBe('hi')
   })
 
+  it('retries a start without a first message without extra flags', async () => {
+    postReply = { status: 200, body: { ok: true, extraFlags: 1 } }
+    const { result, opts } = setup()
+    act(() => {
+      void result.current.start(PANE, 'claude')
+    })
+    await settle()
+    getReplies = [{ status: 200, body: { kind: 'claude', state: 'exited' } }]
+    await poll()
+    const [, options] = opts.notify.mock.calls[0]
+    act(() => options?.action?.onClick())
+    await settle()
+    expect(requests.at(-1)).toMatchObject({
+      method: 'POST',
+      body: '{"kind":"claude","noExtraFlags":true}',
+    })
+  })
+
   it('leaves a draft written over since alone on the retry', async () => {
     postReply = { status: 200, body: { ok: true, extraFlags: 1 } }
     const { result, opts } = setup()
