@@ -194,6 +194,9 @@ type desktop struct {
 	wins      *windowSet
 	trayMode  bool
 	windowSeq atomic.Uint64
+	// renderers reloads a window whose page's process ended
+	// (webview_gone.go).
+	renderers *rendererWatch
 
 	warnedNotify  atomic.Bool
 	notifyStarted chan struct{}
@@ -202,6 +205,8 @@ type desktop struct {
 func (d *desktop) run(files fs.FS) {
 	d.wins = newWindowSet()
 	d.wins.lang = d.lang
+	d.renderers = newRendererWatch()
+	liveRenderers.Store(d.renderers)
 	d.proxy.Save = d.askSavePath
 	d.proxy.OpenWindow, d.proxy.OpenInMain, d.proxy.SetTitle = d.openWindow, d.openInMain, d.setTitle
 	d.proxy.Settings = d.settings
@@ -1168,6 +1173,8 @@ func statusNotifierHost() bool {
 
 // reload sends the main window to the app's start again.
 func (d *desktop) reload() {
+	// A reload of its page waiting after its process ended is dropped.
+	d.renderers.userReload(d.mainID())
 	if w := d.mainWebview(); w != nil {
 		// refresh shows the offline page again when the target is still
 		// unreachable.

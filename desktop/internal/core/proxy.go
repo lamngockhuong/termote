@@ -35,7 +35,9 @@ import (
 //     windows.go), an image of another host for a previewed Markdown file
 //     (remote_image.go), with the token
 //     too; /desktop/offline and /desktop/retry are pages the window is sent
-//     to when the target cannot be reached, /desktop/app-old the one when
+//     to when the target cannot be reached (the offline page goes on to "/"
+//     once the last check reached it), /desktop/crashed the one when the
+//     window's page kept stopping (renderer_gone.go), /desktop/app-old the one when
 //     the server's API is newer than the app's page, and GET /desktop/update
 //     the update's progress: GET only, and they take nothing but the
 //     update's start from the old-termote page, the app's own from the
@@ -299,6 +301,8 @@ func (p *Proxy) Middleware(next http.Handler) http.Handler {
 			p.serveAPI(w, r)
 		case pth == "/desktop/offline" || pth == "/desktop/retry":
 			p.servePage(w, r)
+		case pth == "/desktop/crashed":
+			p.serveCrashed(w, r)
 		case pth == "/desktop/app-old":
 			p.serveAppOld(w, r)
 		case pth == "/desktop/update" && (r.Method == http.MethodGet || r.Method == http.MethodHead):
@@ -440,11 +444,12 @@ type OfflineInfo struct {
 const signedUpdateVersion = "1.10.0"
 
 // servePage answers the offline page and its retry: GET only, and neither
-// carries anything of the target.
+// carries anything of the target. The offline page loaded once the last
+// check reached the target goes on to "/": WebView2, through Wails, loads
+// the last URL Go set again when the page's process ends, which may be the
+// offline page long after the window left it for the PWA.
 func (p *Proxy) servePage(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet && r.Method != http.MethodHead {
-		w.Header().Set("Allow", "GET, HEAD")
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+	if !getOnly(w, r) {
 		return
 	}
 	if r.URL.Path == "/desktop/retry" && p.Retry != nil && p.retryDue() {
@@ -454,7 +459,43 @@ func (p *Proxy) servePage(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	info := p.offlineInfo()
+	if r.URL.Path == "/desktop/offline" && info.Reached {
+		// As a page of another state, it uses up the keys of the
+		// offline page's buttons.
+		p.installKey.Store(nil)
+		p.serverKey.Store(nil)
+		p.writeGoTo(w, "/")
+		return
+	}
 	writePage(w, offlinePageWith(p.lang(), info, p.StartUpdate != nil, p.offlineButton(info)))
+}
+
+// getOnly answers 405 to anything but GET and HEAD: false then.
+func getOnly(w http.ResponseWriter, r *http.Request) bool {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		w.Header().Set("Allow", "GET, HEAD")
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return false
+	}
+	return true
+}
+
+// serveCrashed answers the page the main window is sent to when its page
+// kept stopping (macOS, renderer_gone.go): GET only, the app's own words and
+// a link to "/", nothing of the target.
+func (p *Proxy) serveCrashed(w http.ResponseWriter, r *http.Request) {
+	if !getOnly(w, r) {
+		return
+	}
+	writePage(w, crashedPage(p.lang()))
+}
+
+// crashedPage tells, in lang, that the app stopped reloading the window's
+// page, with a link that loads the app's start again.
+func crashedPage(lang string) string {
+	tr := func(key string) string { return NativeText(lang, key) }
+	return pageHead(lang, "") + `<h1>` + tr("crash.title") + `</h1><p>` + tr("crash.body") +
+		`</p><p><a class="button" href="/">` + tr("crash.reload") + `</a></p></main></body></html>`
 }
 
 // lang is the language the page chose, for the app's own pages.

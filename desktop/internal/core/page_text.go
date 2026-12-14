@@ -18,6 +18,9 @@ var pageTexts = map[string]map[string]string{
 		"page.termoteSaid":   "Termote said:",
 		"htmlFrame.gone":     "This preview is no longer available. Close it and preview the file again.",
 		"htmlFrame.failed":   "The preview could not be loaded.",
+		"crash.title":        "Termote stopped responding",
+		"crash.body":         "The window's page stopped several times in a few minutes, so the app stopped reloading it.",
+		"crash.reload":       "Reload",
 
 		"offline.notRunning":    "Termote is not running on %s.",
 		"offline.missing":       "Termote is not installed on %s.",
@@ -122,6 +125,9 @@ var pageTexts = map[string]map[string]string{
 		"page.termoteSaid":   "Termote báo:",
 		"htmlFrame.gone":     "Bản xem trước này không còn dùng được. Hãy đóng lại rồi mở xem trước file lần nữa.",
 		"htmlFrame.failed":   "Không tải được bản xem trước.",
+		"crash.title":        "Termote ngừng phản hồi",
+		"crash.body":         "Trang của cửa sổ dừng nhiều lần trong vài phút, nên ứng dụng thôi tự tải lại.",
+		"crash.reload":       "Tải lại",
 
 		"offline.notRunning":    "Termote chưa chạy trên %s.",
 		"offline.missing":       "Termote chưa được cài trên %s.",

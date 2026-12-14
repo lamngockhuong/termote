@@ -418,6 +418,8 @@ func (d *desktop) onWindowCreated(w application.Window) {
 		return
 	}
 	ww.OnWindowEvent(events.Common.WindowRuntimeReady, func(*application.WindowEvent) { d.giveToken(ww) })
+	// Its page's end is watched from its first load (webview_gone.go).
+	watchRenderer(d, ww)
 	ww.OnWindowEvent(events.Common.WindowFilesDropped, func(e *application.WindowEvent) { filesDropped(ww, e) })
 	ww.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {
 		if d.windowClosing(ww.ID()) {
@@ -498,6 +500,7 @@ func (d *desktop) windowClosing(id uint) (cancel bool) {
 		return false
 	}
 	d.wins.closed(id)
+	d.renderers.forget(id)
 	return false
 }
 
@@ -703,6 +706,7 @@ func (d *desktop) mainWebview() *application.WebviewWindow {
 // goes back to the app's start.
 func (d *desktop) reloadWindow(w application.Window) {
 	if w != nil && d.wins.isSecondary(w.ID()) {
+		d.renderers.userReload(w.ID())
 		w.ExecJS("location.reload()")
 		return
 	}
