@@ -160,7 +160,7 @@ server exactly as last time. A boolean option is turned off with `=false`.
 
 | Option                      | Description                                                            |
 | --------------------------- | ---------------------------------------------------------------------- |
-| `--port <port>`             | Port (default 7680; Windows 7690)                                      |
+| `--port <port\|auto>`       | Port (default 7680; Windows 7690); `auto`: let it move when in use     |
 | `--lan[=false]`             | Listen on every interface instead of `127.0.0.1` only                  |
 | `--tailscale <host[:port]>` | Publish over [Tailscale HTTPS](/installation/tailscale/) (default 443) |
 | `--no-tailscale`            | Stop publishing over Tailscale                                         |
@@ -457,7 +457,7 @@ termote logs server     # last server log lines
 | Zellij sessions missing                  | Run `termote start` from the shell that sees them (`zellij list-sessions`); EXITED ones are not listed |
 | `zellij_version_mismatch` after an upgrade | Restart the Zellij sessions of the old version (or Termote)                                |
 | `zellij_socket_dir`                      | The Zellij socket dir is not private to you (the log says why): `chmod 700` it, or set `ZELLIJ_SOCKET_DIR` to a private dir |
-| Port in use                              | `start` names the port; stop the other program or choose `termote start --port <port>`      |
+| Port in use                              | A port not chosen with `--port` moves to a free one (`start` prints the new one); a chosen one is refused: stop the other program or choose `termote start --port <port>` |
 | Host rejected (403)                      | Run the `termote start --allow-host <name>` the error names                                  |
 | Reverse proxy gets no answer             | The log shows `local-user-refused`: run the `termote start --allow-local-user <name>` it names |
 | Saved password cannot be decrypted       | The `secret` file was removed or replaced: `termote start --fresh`                           |

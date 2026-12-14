@@ -40,7 +40,8 @@ làm được.
 
 3. Trong tab **Routes** của đường hầm, chọn **Add route → Published application**, ví dụ `term.example.com`,
    trỏ tới service URL `http://127.0.0.1:7680` (Windows: `http://127.0.0.1:7690`; container: cổng `--port` của
-   nó).
+   nó; nếu Termote đã đổi cổng vì cổng cũ bị chiếm thì dùng cổng mà `termote status` hiện). Khi đã đặt
+   `--cloudflare`, Termote không tự đổi cổng nữa.
 
 4. Bật Cloudflare Access cho hostname đó: **Zero Trust → Access controls → Applications → Create new
    application → Self-hosted and private**, cùng hostname, với một policy chỉ cho bạn vào (ví dụ theo email

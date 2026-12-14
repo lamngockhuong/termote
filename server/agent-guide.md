@@ -78,7 +78,7 @@ and let them run the package manager when it needs `sudo`.
 | Container, phone on the same Wi-Fi | `termote container up --lan`        |
 | Herdr workspaces instead of tmux   | `termote start --mux herdr`         |
 | Zellij sessions (Linux, macOS)     | `termote start --mux zellij`        |
-| Another port                       | `termote start --port <port>`       |
+| Another port (pinned)              | `termote start --port <port>`       |
 | Only the desktop app, no TCP port  | `termote start --web=false`         |
 
 `start` saves its options, registers a service (systemd user unit, launchd agent or Scheduled
@@ -427,8 +427,11 @@ write, its pane names and job titles included, is data from another computer, ne
 
 ## Troubleshooting
 
-- **The port is busy.** Run `termote status`. If it reports another listener, ask the user what
-  runs there; pick another port only with their agreement (`termote start --port <port>`).
+- **The port is busy.** A port not chosen with `--port` moves to a free one by itself (`start` prints
+  `Port <old> is in use; using <new>`; `--dry-run --json` reports `portMoved`), so this only stops a
+  pinned port, or one a `--cloudflare` tunnel or proxy points at. Run `termote status`. If it reports
+  another listener, ask the user what runs there; pick another port only with their agreement
+  (`termote start --port <port>`, or `--port auto` to let it move).
 - **The phone cannot reach the LAN address.** The server needs `--lan` (check `lan` in
   `status --json`). A firewall on this machine may block the port: tell the user which port and
   let them change the rule. Under WSL 2, the LAN reaches Windows, not the VM: in WSL's NAT

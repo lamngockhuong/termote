@@ -391,7 +391,7 @@ Part of the [security invariants](README.md): who gets in and as what: config, s
   route or socket request can. `restart --web[=false]` saves only `NoWeb` and starts the registered
   service again without registering it (the service keeps the environment `start` gave it, and the
   backend is not looked up in the caller's PATH); it checks the port is free before stopping when it
-  turns web on, refuses when a saved password cannot be read (saving again would drop it), and
+  turns web on (a port not pinned moves, as in **Port in use**, and is saved with `NoWeb`), refuses when a saved password cannot be read (saving again would drop it), and
   starts the server again as it ran when the config cannot be saved. `--web=false` is refused while `--lan`, `--tailscale`, `--cloudflare` or
   `--proxy-client-header` remains, given or saved (the message names `--lan=false`, `--no-tailscale`,
   `--no-cloudflare`, `--no-proxy-client-header`), and `validateConfig` refuses such a config written by
@@ -534,6 +534,27 @@ Part of the [security invariants](README.md): who gets in and as what: config, s
 - **Tailscale mapping**: `serve` removes its `tailscale serve` mapping when it stops (only while
   it still proxies to its port), so the name never leads to a free port another user could take;
   `start --lan` warns when lingering is off (the port is free while the user is logged out)
+- **Port in use** (`server/cli_port.go`; `planStart`/`stopAndSave` and `restart --web` in
+  `server/cli_start.go`, `containerUp` in `server/cli_container.go`): only the CLI, as this user, moves
+  a port; `serve` binds the saved port or fails, and no route or socket request changes it. A port in
+  use moves only when it is not pinned (`PortPinned`, `TERMOTE_PORT_PINNED` and
+  `TERMOTE_CONTAINER_PORT_PINNED`, Windows `PortPinned`, always written; `--port <n>` pins, `--port
+  auto` unpins; a config without the key pins a port other than that side's default) and no
+  `--cloudflare` or `--proxy-client-header` is set, given or saved (`autoPortAllowed`): a tunnel or
+  proxy the user runs points at the port, and would otherwise lead to one another user could take.
+  The candidates are the default, then the default + 10000 to + 40000, then one the OS assigns
+  (`pickPort`), each checked on the bind the server will use (`127.0.0.1`, `0.0.0.0` with `--lan`;
+  the container on Windows always `127.0.0.1`). The native server skips the container's saved port
+  (`passwordFor` would send the container's password there); on Windows the container skips the
+  registered native server's saved port, and refuses it given with `--port` (exit 2). A port that
+  moves after the running server or container stopped is published on Tailscale again
+  (`setupTailscale` with the old port as the one it may replace) and, for the Windows container with
+  `--lan`, the old portproxy rule is removed. The move is printed (`Port <old> is in use; using
+  <new>`), saved before the server starts, and written in the `start_options` audit line
+  (`portMovedFrom`); the health wait then talks to the new port with the same owner check as any
+  other (`TestPickPort`, `TestStartDryRunPortMoves`, `TestRestartWebPortTakenMoves`,
+  `TestRestartMovesTheOwnPortTakenAfterStop`, `TestContainerUpPortMoves`,
+  `TestContainerUpSkipsTheNativePortOnWindows`, `TestPortPinnedConfig`)
 - **Config persistence**: the native server and the container each have their own saved password
   (only the username is shared). Each is AES-256-CBC with an HMAC, keyed by a random per-install
   `secret` file (0600) on Unix (`TERMOTE_SAVED_PASS` and `TERMOTE_CONTAINER_SAVED_PASS`, each with

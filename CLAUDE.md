@@ -243,7 +243,9 @@ password from `start`/`container up` is printed only when stdout is a terminal (
 pipe, nor in a Herdr plugin action): the username and `termote show-password` instead.
 
 `start` options (saved in the config; a flag not given keeps its saved value; a boolean is
-turned off with `=false`): `--port <port>` (default 7680, Windows 7690), `--lan[=false]`,
+turned off with `=false`): `--port <port|auto>` (default 7680, Windows 7690; a port not chosen with `--port`
+that is in use moves to a free one, default +10000…+40000 then the OS's, and is kept, `server/cli_port.go`;
+never with `--cloudflare`/`--proxy-client-header`; saved as `PortPinned`; `auto` unpins), `--lan[=false]`,
 `--web[=false]` (`=false`: no TCP listener, only the CLI, bridge and desktop sockets, saved as `NoWeb`;
 refused while `--lan`, `--tailscale`, `--cloudflare` or `--proxy-client-header` remains and by
 `container up`; `url`/sign-in links refuse and `update` will not go below 2.38.0 while it is off),

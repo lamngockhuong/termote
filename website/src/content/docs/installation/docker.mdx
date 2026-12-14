@@ -58,8 +58,9 @@ it when the terminals do not need your host tools (like `claude` or `git` as ins
 - Updating from a version where the container shared the native password, the next `container up` gives the
   container its own and says so once: browsers signed in to the container with the password sign in again,
   and devices paired with the container pair again. The native server's are unaffected.
-- The container's default port is 7680. If the native server already uses that port, `container up` refuses and
-  suggests `--port`.
+- The container's default port is 7680. If the native server or another program already uses it, `container up`
+  moves to a free one (17680, 27680, ..., then one the OS gives), prints it and keeps it. A port chosen with
+  `--port`, or one a `--cloudflare` tunnel points at, is refused instead; `--port auto` lets it move again.
 - From a git checkout, or with `--build`, it builds `termote:local` from the Dockerfile instead of pulling.
 
 ## Terminal Backend
@@ -103,7 +104,7 @@ off with `=false`.
 
 | Option                      | Description                                                            |
 | --------------------------- | ---------------------------------------------------------------------- |
-| `--port <port>`             | Port on the host (default 7680)                                        |
+| `--port <port\|auto>`       | Port on the host (default 7680); `auto`: let it move when in use       |
 | `--lan[=false]`             | Expose to the LAN (default: this machine only)                         |
 | `--tailscale <host[:port]>` | Publish over [Tailscale HTTPS](/installation/tailscale/) (default 443) |
 | `--no-tailscale`            | Stop publishing over Tailscale                                         |
@@ -193,7 +194,7 @@ Replace `docker` with `podman` if that is your runtime.
 | Issue                        | Solution                                                                                 |
 | ---------------------------- | ---------------------------------------------------------------------------------------- |
 | Neither podman nor docker    | Install one of them, then `termote container up` again                                   |
-| Port in use                  | Often the native server: `termote container up --port <port>`, or `termote stop` first   |
+| Port in use                  | A chosen port (`--port`) is not moved: `termote container up --port <port>`, `--port auto`, or `termote stop` first |
 | Image cannot be pulled       | A pre-release has no image until it is published; install a stable release              |
 | Server does not answer       | `termote container logs` shows why                                                        |
 | Gone after a reboot (Podman) | Rootless Podman does not restart it: `termote container up` again, or use a Quadlet unit |

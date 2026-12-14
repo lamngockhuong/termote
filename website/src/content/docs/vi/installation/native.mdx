@@ -160,7 +160,7 @@ sẽ khởi động server y như lần trước. Muốn tắt một tùy chọn
 
 | Tùy chọn                    | Mô tả                                                                  |
 | --------------------------- | ---------------------------------------------------------------------- |
-| `--port <port>`             | Cổng (mặc định 7680; Windows 7690)                                     |
+| `--port <port\|auto>`       | Cổng (mặc định 7680; Windows 7690); `auto`: cho đổi cổng khi bị chiếm  |
 | `--lan[=false]`             | Lắng nghe trên mọi giao diện mạng thay vì chỉ `127.0.0.1`              |
 | `--tailscale <host[:port]>` | Công khai qua [Tailscale HTTPS](/vi/installation/tailscale/) (mặc định 443) |
 | `--no-tailscale`            | Ngừng công khai qua Tailscale                                          |
@@ -461,7 +461,7 @@ termote logs server     # last server log lines
 | Thiếu phiên Zellij                       | Chạy `termote start` từ shell thấy các phiên đó (`zellij list-sessions`); phiên EXITED không được liệt kê |
 | `zellij_version_mismatch` sau khi nâng cấp | Khởi động lại các phiên Zellij của bản cũ (hoặc Termote)                                   |
 | `zellij_socket_dir`                      | Thư mục socket Zellij không riêng của bạn (log ghi lý do): `chmod 700` nó, hoặc đặt `ZELLIJ_SOCKET_DIR` tới một thư mục riêng |
-| Cổng đang bị dùng                        | `start` báo tên cổng; dừng chương trình kia hoặc chọn `termote start --port <port>`         |
+| Cổng đang bị dùng                        | Cổng không chọn bằng `--port` tự chuyển sang cổng trống (`start` in cổng mới); cổng đã chọn thì bị từ chối: dừng chương trình kia hoặc chọn `termote start --port <port>` |
 | Host bị từ chối (403)                    | Chạy lệnh `termote start --allow-host <name>` mà thông báo lỗi ghi                           |
 | Proxy không nhận được phản hồi           | Log có dòng `local-user-refused`: chạy lệnh `termote start --allow-local-user <name>` mà log ghi |
 | Không giải mã được mật khẩu đã lưu       | File `secret` đã bị xóa hoặc thay: `termote start --fresh`                                   |

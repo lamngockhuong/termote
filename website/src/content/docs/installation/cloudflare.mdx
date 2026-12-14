@@ -40,7 +40,8 @@ signed-in client can do.
 
 3. In the tunnel's **Routes** tab, select **Add route → Published application**, for example
    `term.example.com`, with the service URL `http://127.0.0.1:7680` (Windows: `http://127.0.0.1:7690`; the
-   container: its `--port`).
+   container: its `--port`; the port `termote status` shows if Termote moved it because that one was in use).
+   With `--cloudflare` set, Termote no longer moves the port.
 
 4. Turn on Cloudflare Access for that hostname: **Zero Trust → Access controls → Applications → Create new
    application → Self-hosted and private**, with the same hostname and a policy that lets in only you (for
