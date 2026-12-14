@@ -573,19 +573,27 @@ an agent only in a pane you know is at its prompt.
 This is off by default: turn it on in Settings → Chat → **Run commands from Chat**. Off, Chat shows exactly
 what it did before. On, in a pane that shows only its shell, the start composer's chip offers **Terminal** after the
 agents. With
-Terminal picked, what you send runs as a command in that shell: Termote types it into the pane's terminal, as you
-would, and shows it in Chat with its output under it, read back from the pane's text (the screen and its
+Terminal picked, what you send runs as a command in that shell: Termote types it into that pane, as you would,
+through the server (into that exact pane, even when another terminal or tmux client has moved the focus), and
+shows it in Chat with its output under it, read back from the pane's text (the screen and its
 history, as Select text reads them). Nothing goes to an agent. While a command runs, the box at the bottom types
 into it (an answer to a question it asks) and **Ctrl+C** stops it; once the shell is back at its prompt, the
 composer returns, Terminal still picked, and the chip still starts Claude Code, Codex or OpenCode in the same
 pane. **Clear** forgets the commands shown, **Open terminal** shows the pane as it is.
 
-The output ends at the next prompt of the shell, once the pane shows its shell again: a line a program prints
-that looks like a prompt does not end it. A command that clears the screen, or prints more than the 1000 lines
-read, may lose its start in Chat, which then shows what the screen ends with; Chat also keeps only the last
-65,536 characters of each command's output, so a few long lines can lose their start too. Open the terminal to
-see all of it. The box and **Ctrl+C** wait until Chat has read the pane and found the command still running, and
-both are typed only while the terminal is on the pane Chat shows; a key the terminal did not take is said under
+Before typing a command, Chat reads the pane: when its command line already holds text, or its last line is not
+a prompt Chat recognizes (one ending in `$`, `#`, `%`, `>`, `❯`, `›` or `»`), nothing is typed and Chat says so.
+Clear that line in the terminal, then send again. A command or reply is at most 4096 bytes, and on tmux one that
+starts with `-` is refused.
+
+Telling when a command ended is best effort. The output ends at the next prompt of the shell, once the pane
+shows its shell again; that comes from the list of sessions, refreshed every few seconds, so in the first
+seconds a line a program prints that looks like a prompt can still end it. A command that clears the screen,
+or prints more than the 1000 lines read, may lose its start in Chat, which then shows what the screen ends
+with; Chat also keeps only the last 65,536 characters of each command's output, so a few long lines can lose
+their start too. Open the terminal to see all of it. The box and **Ctrl+C** wait until Chat has read the pane
+and found the command still running, and Chat reads it again every second; a reply sent after the command
+ended but before that read goes to the shell, followed by Enter. A key that could not be typed is said under
 the box. The commands are kept in this tab of the browser only, for each machine apart, and **Log out and clear this
 device** forgets them. It needs a full device (not view-only) and a backend that reads a pane's text
 (tmux, Herdr, Zellij, herdr-core; not psmux).

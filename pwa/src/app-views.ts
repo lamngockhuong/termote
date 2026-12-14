@@ -81,11 +81,6 @@ export interface ViewProps extends ViewContext {
   // file's @path), then shows the terminal; false when it could not (the
   // stream not open). Absent for view-only.
   insertText?: (text: string) => boolean
-  // Types raw input into the terminal of paneId, the view staying on screen
-  // (a command run from Chat, shell-chat.tsx); false when nothing was sent:
-  // the stream not open, or the terminal on another pane. Absent for
-  // view-only.
-  typeInTerminal?: (paneId: string, data: string) => boolean
   // Opens the session history of a pane, at one session when given; absent
   // where the server has none (no pane folders)
   openHistory?: (paneId: string, open?: HistorySession) => void

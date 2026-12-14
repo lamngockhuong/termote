@@ -87,7 +87,12 @@ import { OpenTerminalButton } from './open-terminal-button'
 import { OrchestratorChip, orchestratorSummary } from './orchestrator-icon'
 import { PromptCard } from './prompt-card'
 import { RecentSessions } from './recent-sessions'
-import { runShellCommand, ShellChat, useShellRuns } from './shell-chat'
+import {
+  runShellCommand,
+  ShellChat,
+  typeInPane,
+  useShellRuns,
+} from './shell-chat'
 import { StartComposer } from './start-composer'
 import {
   type SubagentTarget,
@@ -185,22 +190,24 @@ function NoAgentChat(props: ViewProps) {
   const paneId = session.paneId ?? ''
   const record = agentStart?.starts[paneId]
   const runs = useShellRuns(paneId)
-  // Commands from Chat: typed into the terminal, read back from the pane's
-  // text (a full client only, a backend that reads it)
-  const typeIn = props.typeInTerminal
-  const type = typeIn && ((data: string) => typeIn(paneId, data))
-  // Off by default (Settings → Chat → Run commands from Chat)
+  // Commands from Chat: typed into the pane through the server, read back
+  // from its text (a full client only, a backend that reads it). Off by
+  // default (Settings → Chat → Run commands from Chat)
   const shellOn =
-    !!props.shellChat &&
-    !readOnly &&
-    !!type &&
-    !!mux.caps.paneText &&
-    paneId !== ''
+    !!props.shellChat && !readOnly && !!mux.caps.paneText && paneId !== ''
+  const type = (data: string) => typeInPane(paneId, data)
   const idle = canStartAgent(mux, session) || isShell(paneCommand(session))
-  const runCommand =
-    shellOn && type
-      ? (command: string) => runShellCommand(paneId, command, type)
-      : undefined
+  const runCommand = shellOn
+    ? async (command: string) => {
+        const refused = await runShellCommand(paneId, command)
+        if (refused === null) return null
+        return t(
+          refused === 'pending'
+            ? 'chat.shell.inputPending'
+            : 'chat.shell.notSent',
+        )
+      }
+    : undefined
   // A start with its first message: the bubble and the working row at once
   if (record?.first !== undefined && startUnderWay(record)) {
     return <ChatPendingFirst record={record} showView={showView} />
@@ -238,7 +245,7 @@ function NoAgentChat(props: ViewProps) {
         compact={compact}
       />
     ) : null
-  if (shellOn && type && runs.length > 0) {
+  if (shellOn && runs.length > 0) {
     return (
       <ShellChat
         {...props}

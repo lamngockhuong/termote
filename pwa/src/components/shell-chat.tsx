@@ -9,12 +9,13 @@ import {
   useSyncExternalStore,
 } from 'react'
 import type { ViewProps } from '../app-views'
-import { fetchPaneText, PANE_TEXT_LINES } from '../hooks/use-mux-api'
+import { fetchPaneText, PANE_TEXT_LINES, sendKeys } from '../hooks/use-mux-api'
 import { useSettings } from '../hooks/use-settings'
 import { useT } from '../i18n/i18n-context'
 import { isSendKey } from '../utils/send-key'
 import {
   addShellRun,
+  atEmptyPrompt,
   clearShellRuns,
   commandOutput,
   type ShellRun,
@@ -40,16 +41,36 @@ export function useShellRuns(paneId: string): ShellRun[] {
   )
 }
 
-// Types command into the pane's terminal and keeps it as a run; false when
-// the terminal took nothing (its stream not open)
-export function runShellCommand(
+// Lines read to see the pane's command line before a command is typed
+const PROMPT_LINES = 50
+
+// Types raw input into the pane itself, through the server (POST
+// panes/{id}/keys: that pane exactly, whichever one a terminal shows, a
+// tmux pane by its %N); false when it was not typed
+export function typeInPane(paneId: string, data: string): Promise<boolean> {
+  return sendKeys(paneId, data).catch(() => false)
+}
+
+// Why a command was not run: the pane's command line already holds text
+// (or ends in no prompt Chat knows), or the server did not type it
+export type RunRefusal = 'pending' | 'failed'
+
+// Types command into the pane, then Enter, and keeps it as a run: only once
+// the pane's last line is a prompt with nothing typed after it, so the
+// command is never added to text already there
+export async function runShellCommand(
   paneId: string,
   command: string,
-  type: (data: string) => boolean,
-): boolean {
-  if (!command || !type(`${command}\r`)) return false
+): Promise<RunRefusal | null> {
+  try {
+    const { text } = await fetchPaneText(paneId, PROMPT_LINES)
+    if (!atEmptyPrompt(text)) return 'pending'
+  } catch {
+    return 'failed'
+  }
+  if (!(await typeInPane(paneId, `${command}\r`))) return 'failed'
   addShellRun(paneId, command)
-  return true
+  return null
 }
 
 // Reads the output of the pane's last run while it is not done; true once
@@ -72,6 +93,9 @@ function useRunOutput(
     let timer: ReturnType<typeof setTimeout> | undefined
     const ctrl = new AbortController()
     const read = async () => {
+      // The shell seen waiting before this read was asked: its text then
+      // shows all a finished command printed
+      const idleBefore = idleRef.current
       try {
         const { text } = await fetchPaneText(
           paneId,
@@ -79,13 +103,13 @@ function useRunOutput(
           ctrl.signal,
         )
         if (stopped) return
-        const out = commandOutput(text, command, idleRef.current)
+        const out = commandOutput(text, command, idleBefore)
         if (out.found) {
           misses = 0
           updateShellRun(paneId, id, { output: out.output, done: out.done })
           if (out.done) return
           setSeen(`${paneId}\n${id}`)
-        } else if (++misses >= LOST_AFTER && idleRef.current) {
+        } else if (++misses >= LOST_AFTER && idleBefore) {
           // What the screen shows is kept, its start unknown
           updateShellRun(paneId, id, {
             output: screenTail(text),
@@ -105,6 +129,8 @@ function useRunOutput(
       stopped = true
       ctrl.abort()
       clearTimeout(timer)
+      // Another pane or run: what was seen holds for this one no longer
+      setSeen(null)
     }
   }, [paneId, id, command])
   return id !== null && seen === `${paneId}\n${id}`
@@ -114,8 +140,8 @@ interface ShellChatProps extends ViewProps {
   paneId: string
   // The pane shows its shell, waiting for a command
   idle: boolean
-  // Types raw input into the pane's terminal
-  type: (data: string) => boolean
+  // Types raw input into the pane (typeInPane)
+  type: (data: string) => Promise<boolean>
   // The composer under the runs while the shell waits (start an agent, or
   // run another command)
   composer: ReactNode
@@ -232,25 +258,26 @@ function RunningInput({
   type,
   ready,
 }: {
-  type: (data: string) => boolean
+  type: (data: string) => Promise<boolean>
   ready: boolean
 }) {
   const { t } = useT()
   const enterSends = useSettings().settings.chatSendKey === 'enter'
   const [text, setText] = useState('')
   const [refused, setRefused] = useState(false)
-  const typeIt = (data: string) => {
-    const sent = ready && type(data)
-    setRefused(ready && !sent)
+  const typeIt = async (data: string) => {
+    if (!ready) return false
+    const sent = await type(data)
+    setRefused(!sent)
     return sent
   }
-  const send = () => {
-    if (typeIt(`${text}\r`)) setText('')
+  const send = async () => {
+    if (await typeIt(`${text}\r`)) setText('')
   }
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (!isSendKey(e, enterSends)) return
     e.preventDefault()
-    send()
+    void send()
   }
   return (
     <div className="m-2">
@@ -273,7 +300,7 @@ function RunningInput({
           size="sm"
           variant="ghost"
           disabled={!ready}
-          onClick={() => typeIt('\x03')}
+          onClick={() => void typeIt('\x03')}
         >
           <CircleStop size={14} aria-hidden="true" />
           {t('chat.shell.stop')}

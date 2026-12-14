@@ -469,10 +469,7 @@ let terminalCopy: ((result: 'ok' | 'failed') => void) | undefined
 let terminalCopyOnSelect: boolean | undefined
 let terminalDragReported: (() => void) | undefined
 // The handle the mocked terminal hands App through its ref; none by default.
-let terminalHandle: {
-  paste: (text: string) => boolean
-  send?: (data: string) => boolean
-} | null = null
+let terminalHandle: { paste: (text: string) => boolean } | null = null
 // The real stack; layoutShown makes it report the layout view as shown,
 // which a page without layout (jsdom) never measures
 let layoutShown = false
@@ -6704,33 +6701,6 @@ describe('App views, view-only and deep links', () => {
       } finally {
         terminalHandle = null
         mockIsMobile.mockReturnValue(false)
-      }
-    })
-
-    it('typeInTerminal types raw input, the view staying on screen', async () => {
-      const send = vi.fn(() => true)
-      terminalHandle = { paste: vi.fn(() => true), send }
-      try {
-        const props = await open()
-        const pane = props.session.paneId!
-        let typed = false
-        act(() => {
-          typed = props.typeInTerminal!(pane, 'ls\r')
-        })
-        expect(typed).toBe(true)
-        expect(send).toHaveBeenCalledWith('ls\r')
-        expect(screen.getByTestId('probe-main')).toBeInTheDocument()
-        // Another pane than the one the terminal is on: nothing typed
-        send.mockClear()
-        expect(props.typeInTerminal!(`${pane}x`, 'ls\r')).toBe(false)
-        expect(send).not.toHaveBeenCalled()
-        // No terminal stream: nothing typed
-        terminalHandle = null
-        cleanup()
-        const again = await open()
-        expect(again.typeInTerminal!(pane, 'pwd\r')).toBe(false)
-      } finally {
-        terminalHandle = null
       }
     })
 

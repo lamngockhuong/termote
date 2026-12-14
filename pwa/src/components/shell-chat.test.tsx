@@ -10,15 +10,17 @@ import {
 import { runShellCommand, ShellChat } from './shell-chat'
 
 const mockText = vi.fn()
+const mockKeys = vi.fn()
 vi.mock('../hooks/use-mux-api', async (orig) => ({
   ...(await orig<typeof import('../hooks/use-mux-api')>()),
   fetchPaneText: (...a: unknown[]) => mockText(...a),
+  sendKeys: (...a: unknown[]) => mockKeys(...a),
 }))
 
 const PANE = 'w1:p1'
 const showView = vi.fn()
 
-function show(idle: boolean, type = vi.fn(() => true)) {
+function show(idle: boolean, type = vi.fn(async () => true)) {
   render(
     <ShellChat
       {...({ showView } as unknown as ViewProps)}
@@ -36,19 +38,36 @@ beforeEach(() => {
   sessionStorage.clear()
   resetShellRunsForTest()
   mockText.mockReset()
+  mockKeys.mockReset()
 })
 afterEach(() => vi.useRealTimers())
 
 describe('runShellCommand', () => {
-  it('types the command with Enter and keeps it as a run', () => {
-    const type = vi.fn(() => true)
-    expect(runShellCommand(PANE, 'ls', type)).toBe(true)
-    expect(type).toHaveBeenCalledWith('ls\r')
+  it('types the command with Enter into the pane itself, at an empty prompt, and keeps it as a run', async () => {
+    mockText.mockResolvedValue({ text: 'old\nme@box:~$ \n\n' })
+    mockKeys.mockResolvedValue(true)
+    await expect(runShellCommand(PANE, 'ls')).resolves.toBeNull()
+    expect(mockKeys).toHaveBeenCalledWith(PANE, 'ls\r')
     expect(shellRuns(PANE).map((r) => r.command)).toEqual(['ls'])
   })
 
-  it('keeps nothing when the terminal took nothing', () => {
-    expect(runShellCommand(PANE, 'ls', () => false)).toBe(false)
+  it('never adds a command to text already on the command line', async () => {
+    for (const text of ['$ echo ', "$ printf 'P:%s\\n' ", 'Name? ', '']) {
+      mockText.mockResolvedValue({ text })
+      await expect(runShellCommand(PANE, 'pwd')).resolves.toBe('pending')
+    }
+    expect(mockKeys).not.toHaveBeenCalled()
+    expect(shellRuns(PANE)).toEqual([])
+  })
+
+  it('keeps nothing when the pane could not be read or typed into', async () => {
+    mockText.mockRejectedValueOnce(new Error('offline'))
+    await expect(runShellCommand(PANE, 'ls')).resolves.toBe('failed')
+    mockText.mockResolvedValue({ text: '$ ' })
+    mockKeys.mockResolvedValueOnce(false)
+    await expect(runShellCommand(PANE, 'ls')).resolves.toBe('failed')
+    mockKeys.mockRejectedValueOnce(new Error('view_only'))
+    await expect(runShellCommand(PANE, 'ls')).resolves.toBe('failed')
     expect(shellRuns(PANE)).toEqual([])
   })
 })
@@ -105,7 +124,7 @@ describe('ShellChat', () => {
           {...({ showView } as unknown as ViewProps)}
           paneId={PANE}
           idle={false}
-          type={vi.fn(() => true)}
+          type={vi.fn(async () => true)}
           composer={null}
         />,
       )
@@ -145,7 +164,7 @@ describe('ShellChat', () => {
     mockText.mockResolvedValue({ text: '$ read x' })
     const type = show(
       false,
-      vi.fn(() => false),
+      vi.fn(async () => false),
     )
     await act(async () => {
       await vi.advanceTimersByTimeAsync(300)
@@ -157,12 +176,16 @@ describe('ShellChat', () => {
     fireEvent.keyDown(input, { key: 'a' })
     expect(type).not.toHaveBeenCalled()
     expect(screen.queryByRole('alert')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    })
     expect(type).toHaveBeenCalledWith('yes\r')
     expect(input.value).toBe('yes')
-    expect(screen.getByRole('alert').textContent).toMatch(/not connected/)
+    expect(screen.getByRole('alert').textContent).toMatch(/not typed/)
     // Ctrl+C refused too: said, not a silent no-op
-    fireEvent.click(screen.getByRole('button', { name: 'Ctrl+C' }))
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Ctrl+C' }))
+    })
     expect(type).toHaveBeenCalledWith('\x03')
     expect(screen.getByRole('alert')).toBeTruthy()
   })
@@ -228,10 +251,87 @@ describe('ShellChat', () => {
       'Input to the running command',
     )
     fireEvent.change(input, { target: { value: 'yes' } })
-    fireEvent.keyDown(input, { key: 'Enter', ctrlKey: true })
+    await act(async () => {
+      fireEvent.keyDown(input, { key: 'Enter', ctrlKey: true })
+    })
     expect(type).toHaveBeenCalledWith('yes\r')
-    fireEvent.click(screen.getByRole('button', { name: 'Ctrl+C' }))
+    expect((input as HTMLTextAreaElement).value).toBe('')
+    expect(screen.queryByRole('alert')).toBeNull()
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Ctrl+C' }))
+    })
     expect(type).toHaveBeenCalledWith('\x03')
+  })
+
+  it('reads again before input is offered when Chat comes back to a pane', async () => {
+    const other = 'w1:p2'
+    addShellRun(PANE, 'read x')
+    addShellRun(other, 'read y')
+    mockText.mockImplementation((pane: string) =>
+      Promise.resolve({ text: pane === PANE ? '$ read x' : '$ read y' }),
+    )
+    const view = (pane: string) => (
+      <ShellChat
+        {...({ showView } as unknown as ViewProps)}
+        paneId={pane}
+        idle={false}
+        type={vi.fn(async () => true)}
+        composer={null}
+      />
+    )
+    const { rerender } = render(view(PANE))
+    const stop = () =>
+      screen.getByRole('button', { name: 'Ctrl+C' }) as HTMLButtonElement
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300)
+    })
+    expect(stop().disabled).toBe(false)
+    // To the other pane and straight back, before its first read
+    rerender(view(other))
+    rerender(view(PANE))
+    expect(stop().disabled).toBe(true)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300)
+    })
+    expect(stop().disabled).toBe(false)
+  })
+
+  it('ends a run only on a read asked once the shell was seen waiting', async () => {
+    addShellRun(PANE, 'make')
+    let answer: (v: unknown) => void = () => {}
+    mockText.mockImplementationOnce(
+      () =>
+        new Promise((ok) => {
+          answer = ok
+        }),
+    )
+    mockText.mockResolvedValue({ text: '$ make\nbuilt\nall done\n$' })
+    const view = (idle: boolean) => (
+      <ShellChat
+        {...({ showView } as unknown as ViewProps)}
+        paneId={PANE}
+        idle={idle}
+        type={vi.fn(async () => true)}
+        composer={null}
+      />
+    )
+    const { rerender } = render(view(false))
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300)
+    })
+    // The shell is seen waiting while the read asked before is on its way
+    rerender(view(true))
+    await act(async () => {
+      answer({ text: '$ make\nbuilt\n$' })
+    })
+    expect(shellRuns(PANE)[0].done).toBe(false)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000)
+    })
+    expect(shellRuns(PANE)[0]).toMatchObject({
+      done: true,
+      output: 'built\nall done',
+    })
   })
 
   it('gives a command up once its echo is gone and the shell waits', async () => {

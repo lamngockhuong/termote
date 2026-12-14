@@ -1,7 +1,8 @@
 // Shell commands run from the Chat view of a pane with no agent: each one is
-// typed into the pane's own terminal, as a person types it, and its output
-// is read back from the pane's text (panes/{id}/text), the screen and
-// history the terminal shows. Nothing here talks to an agent or its API.
+// typed into that pane through the server (panes/{id}/keys), as a person
+// types it, and its output is read back from the pane's text
+// (panes/{id}/text), the screen and history its terminal shows. Nothing
+// here talks to an agent or its API.
 
 import { currentMachine } from './api-base'
 import { onSignedOutElsewhere, onSignedOutHere } from './files-persist'
@@ -71,6 +72,15 @@ function isPromptLine(
   return (
     line === prompt.trimEnd() || (PROMPT_END.test(line) && line.length <= 200)
   )
+}
+
+// The pane waits at an empty prompt: its last line that is not blank ends
+// as a prompt does, nothing typed after it (a prompt of another shape is
+// not seen as one)
+export function atEmptyPrompt(text: string): boolean {
+  const lines = trimBlankEdges(text.split('\n'))
+  const end = lines[lines.length - 1]
+  return end !== undefined && PROMPT_END.test(end.trimEnd())
 }
 
 // The end of the pane's text when a command's echo is not in it: what the

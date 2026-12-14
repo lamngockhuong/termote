@@ -63,7 +63,9 @@ export default {
   'chat.shell.lead':
     'Tin nhắn của bạn chạy như một command trong shell của pane này.',
   'chat.shell.placeholder': 'Command cần chạy',
-  'chat.shell.notSent': 'Terminal chưa kết nối; thử lại sau giây lát.',
+  'chat.shell.notSent': 'Chưa gõ được vào pane; thử lại sau giây lát.',
+  'chat.shell.inputPending':
+    'Dòng lệnh của pane đã có sẵn text, hoặc Chat không nhận ra prompt của nó: xoá text đó trong terminal rồi gửi lại.',
   'chat.shell.title': 'Các command trong pane này',
   'chat.shell.clear': 'Xoá',
   'chat.shell.running': 'Đang chạy…',

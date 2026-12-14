@@ -74,13 +74,14 @@ interface StartComposerProps {
   isMobile?: boolean
   // Starts kind with the message; true once on its way, false when refused
   onStart: (kind: StartAgentKind, message: FirstMessage) => Promise<boolean>
-  // Offers the pane's shell too: the message is typed into the terminal as
-  // a command (shell-chat.ts); false when it could not be (the stream not
-  // open)
-  onRunCommand?: (command: string) => boolean
+  // Offers the pane's shell too: the message runs as a command in the pane
+  // (shell-chat.tsx); what to say when it did not
+  onRunCommand?: RunCommand
   // Drawn under a conversation of commands: no lead line
   compact?: boolean
 }
+
+type RunCommand = (command: string) => Promise<string | null>
 
 function ChoiceLogo({ kind, size }: { kind: StartChoice; size: number }) {
   if (kind === 'shell') {
@@ -153,8 +154,13 @@ export function StartComposer({
   const send = async () => {
     if (!canSend) return
     if (shell) {
-      if (!onRunCommand?.(text.trim())) {
-        setError(t('chat.shell.notSent'))
+      // Terminal is a choice only with onRunCommand
+      const run = onRunCommand as RunCommand
+      setSending(true)
+      const refused = await run(text.trim())
+      setSending(false)
+      if (refused !== null) {
+        setError(refused)
         return
       }
       saveKind(kind)

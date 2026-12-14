@@ -365,8 +365,8 @@ describe('StartComposer with the shell offered', () => {
     expect(screen.queryByRole('menuitemradio', { name: 'Terminal' })).toBeNull()
   })
 
-  it('runs the message as a command, starting no agent, and remembers it', () => {
-    const run = vi.fn(() => true)
+  it('runs the message as a command, starting no agent, and remembers it', async () => {
+    const run = vi.fn(async () => null)
     const { unmount } = show({ onRunCommand: run })
     pick('Terminal')
     expect(
@@ -374,7 +374,9 @@ describe('StartComposer with the shell offered', () => {
     ).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Attach image' })).toBeNull()
     fireEvent.change(cmdBox(), { target: { value: '  ls -la ' } })
-    fireEvent.click(sendButton())
+    await act(async () => {
+      fireEvent.click(sendButton())
+    })
     expect(run).toHaveBeenCalledWith('ls -la')
     expect(onStart).not.toHaveBeenCalled()
     expect(cmdBox().value).toBe('')
@@ -385,7 +387,7 @@ describe('StartComposer with the shell offered', () => {
   })
 
   it('Terminal picked, then no longer offered: an agent takes its place, the draft kept', () => {
-    const run = vi.fn(() => true)
+    const run = vi.fn(async () => null)
     const { rerender } = show({ onRunCommand: run })
     pick('Terminal')
     fireEvent.change(cmdBox(), { target: { value: 'echo hi' } })
@@ -399,12 +401,27 @@ describe('StartComposer with the shell offered', () => {
     expect(onStart).toHaveBeenCalled()
   })
 
-  it('keeps the command and says so when the terminal took nothing', () => {
-    show({ onRunCommand: () => false })
+  it('keeps the command and says why when it was not run, sending once at a time', async () => {
+    let answer: (v: string | null) => void = () => {}
+    const run = vi.fn(
+      () =>
+        new Promise<string | null>((ok) => {
+          answer = ok
+        }),
+    )
+    show({ onRunCommand: run })
     pick('Terminal')
     fireEvent.change(cmdBox(), { target: { value: 'pwd' } })
     fireEvent.click(sendButton())
-    expect(screen.getByRole('alert').textContent).toMatch(/not connected/)
+    // On its way: a second send waits
+    fireEvent.click(sendButton())
+    expect(run).toHaveBeenCalledTimes(1)
+    await act(async () => {
+      answer('Clear the command line first.')
+    })
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Clear the command line first.',
+    )
     expect(cmdBox().value).toBe('pwd')
   })
 })

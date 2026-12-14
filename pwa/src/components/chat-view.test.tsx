@@ -63,6 +63,21 @@ const promptStore = {
   pane: undefined as unknown,
   livePane: undefined as unknown,
 }
+// Commands from Chat: the pane's text read before typing, and the typing
+const mockPaneText = vi.fn()
+const mockSendKeys = vi.fn()
+vi.mock('../hooks/use-mux-api', async (orig) => {
+  const real = await orig<typeof import('../hooks/use-mux-api')>()
+  return {
+    ...real,
+    fetchPaneText: (...a: Parameters<typeof real.fetchPaneText>) =>
+      mockPaneText.getMockImplementation()
+        ? mockPaneText(...a)
+        : real.fetchPaneText(...a),
+    sendKeys: (...a: unknown[]) => mockSendKeys(...a),
+  }
+})
+
 vi.mock('../hooks/use-agent-prompt', () => ({
   useAgentActivity: (pane: unknown) => {
     promptStore.livePane = pane
@@ -2321,10 +2336,11 @@ describe('ChatView without an agent', () => {
     ).toEqual(['Claude Code', 'OpenCode'])
   })
 
-  it('offers Terminal in the composer only with Run commands from Chat on', () => {
-    const type = vi.fn(() => true)
+  it('offers Terminal in the composer only with Run commands from Chat on', async () => {
+    mockPaneText.mockImplementation(async () => ({ text: '$ ' }))
+    mockSendKeys.mockResolvedValue(true)
     const mux = { ...idle.mux, caps: { ...idle.mux.caps, paneText: true } }
-    const shell = { ...idle, mux, typeInTerminal: type }
+    const shell = { ...idle, mux }
     // Off by default: the agents alone, as without the setting
     expect(shellChatOffered(shell)).toBe(false)
     const off = render(<ChatView {...shell} />)
@@ -2333,7 +2349,7 @@ describe('ChatView without an agent', () => {
       screen.getAllByRole('menuitemradio').map((i) => i.textContent),
     ).toEqual(['Claude Code', 'Codex', 'OpenCode'])
     off.unmount()
-    // On: Terminal after the agents, its message typed into the terminal
+    // On: Terminal after the agents, its message typed into the pane
     render(<ChatView {...shell} shellChat />)
     fireEvent.click(screen.getByRole('button', { name: 'Agent: Claude Code' }))
     expect(
@@ -2343,16 +2359,21 @@ describe('ChatView without an agent', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'Command to run' }), {
       target: { value: 'ls' },
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
-    expect(type).toHaveBeenCalledWith('w1:p1', 'ls\r')
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    })
+    expect(mockSendKeys).toHaveBeenCalledWith('w1:p1', 'ls\r')
     expect(start).not.toHaveBeenCalled()
     expect(shellChatOffered({ ...shell, shellChat: true })).toBe(true)
     expect(shellChatOffered(shell)).toBe(false)
     clearShellRuns('w1:p1')
+    mockPaneText.mockReset()
+    mockSendKeys.mockReset()
   })
 
-  it('offers only Terminal where no agent can be started, with the setting on', () => {
-    const type = vi.fn(() => true)
+  it('offers only Terminal where no agent can be started, with the setting on', async () => {
+    mockPaneText.mockImplementation(async () => ({ text: '$ echo ' }))
+    mockSendKeys.mockResolvedValue(true)
     const mux = {
       ...idle.mux,
       caps: { ...idle.mux.caps, paneText: true, agentStart: false },
@@ -2361,7 +2382,6 @@ describe('ChatView without an agent', () => {
       ...idle,
       mux,
       agentStart: undefined,
-      typeInTerminal: type,
       shellChat: true,
     }
     // Chat is offered on the idle shell before its first command
@@ -2375,21 +2395,39 @@ describe('ChatView without an agent', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'Command to run' }), {
       target: { value: 'pwd' },
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
-    expect(type).toHaveBeenCalledWith('w1:p1', 'pwd\r')
+    // Text already on the pane's command line: refused, the command kept
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    })
+    expect(screen.getByRole('alert').textContent).toMatch(/already holds text/)
+    expect(mockSendKeys).not.toHaveBeenCalled()
+    // Not typed by the server: said too
+    mockPaneText.mockImplementation(async () => ({ text: '$ ' }))
+    mockSendKeys.mockResolvedValueOnce(false)
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    })
+    expect(screen.getByRole('alert').textContent).toMatch(/not typed/)
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    })
+    expect(mockSendKeys).toHaveBeenLastCalledWith('w1:p1', 'pwd\r')
     // The commands, then the composer again under them
     expect(
       screen.getByRole('log', { name: 'Commands in this pane' }),
     ).toBeTruthy()
     clearShellRuns('w1:p1')
+    mockPaneText.mockReset()
+    mockSendKeys.mockReset()
   })
 
-  it('shows the input to a running command, with no composer while it runs', () => {
+  it('shows the input to a running command, with no composer while it runs', async () => {
+    mockPaneText.mockImplementation(async () => ({ text: '$ sleep 30' }))
+    mockSendKeys.mockResolvedValue(true)
     const mux = { ...idle.mux, caps: { ...idle.mux.caps, paneText: true } }
     const running = {
       ...idle,
       mux,
-      typeInTerminal: vi.fn(() => true),
       shellChat: true,
       session: {
         ...idle.session,
@@ -2404,7 +2442,18 @@ describe('ChatView without an agent', () => {
       screen.getByRole('textbox', { name: 'Input to the running command' }),
     ).toBeTruthy()
     expect(screen.queryByRole('textbox', { name: 'Command to run' })).toBeNull()
+    // Once a read found it still running, Ctrl+C is typed into that pane
+    const stop = screen.getByRole('button', {
+      name: 'Ctrl+C',
+    }) as HTMLButtonElement
+    await vi.waitFor(() => expect(stop.disabled).toBe(false))
+    await act(async () => {
+      fireEvent.click(stop)
+    })
+    expect(mockSendKeys).toHaveBeenCalledWith('w1:p1', '\x03')
     clearShellRuns('w1:p1')
+    mockPaneText.mockReset()
+    mockSendKeys.mockReset()
   })
 
   it('follows a start while the pane runs the agent but the snapshot has none yet', () => {

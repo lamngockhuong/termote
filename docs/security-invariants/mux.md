@@ -478,11 +478,17 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   character itself. `Cache-Control: no-store`, `muxTimeout`, internal errors logged only. The
   history can hold secrets a program printed: the same a signed-in user saw on the stream. The Chat
   view's commands (`pwa/src/components/shell-chat.tsx`, a pane with no agent; off unless the PWA setting
-  `shellChat` is on) add no route: the PWA types
-  the command into the pane's own terminal stream, as the user would, only while that stream is on the pane
-  Chat shows, and reads its output through this route (a full client only, as the route requires); nothing is
-  sent to an agent. The commands and their output stay in the tab's `sessionStorage`
-  (`termote-shell-chat`, keyed by machine and pane) and are removed on a sign-out that clears the device
+  `shellChat` is on) add no route and widen none: the PWA types the command into that exact pane through
+  the existing `POST /api/mux/panes/{id}/keys` (`writeGuard`, `requireWriteRole`, `maxKeysLen` 4096 bytes;
+  tmux `send-keys -t %N`, refusing keys that start with `-`; Herdr, Zellij and herdr-core the pane's own
+  input), never through the terminal stream, so another client changing tmux's focus does not move it.
+  Before typing a command it reads this route and refuses when the pane's last line is not an empty prompt
+  (text already typed there would run with it); its output is read through this route too (a full client
+  only, as both routes require). Its end and its replies are best effort: a prompt ends a run only while the
+  snapshot shows the shell, which can lag a few seconds, and a reply sent between a command's end and the
+  next read reaches the shell. Nothing is sent to an agent. The commands and their output stay in the tab's
+  `sessionStorage` (`termote-shell-chat`, keyed by machine and pane) and are removed on a sign-out that
+  clears the device
 - **Pane layout** (`POST /api/mux/panes/{id}/split` `{direction, cwd?}` → `{ok, id}`, `zoom`
   `{mode}`, `swap` `{direction}`, `resize` `{direction, amount}` → `{ok}`;
   `server/mux_pane_layout.go`, `caps.paneLayout`: Herdr 0.9.3 or later and not on Windows, tmux

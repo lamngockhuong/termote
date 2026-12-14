@@ -75,7 +75,10 @@ export default {
   'chat.shell.name': 'Terminal',
   'chat.shell.lead': "Your message runs as a command in this pane's shell.",
   'chat.shell.placeholder': 'Command to run',
-  'chat.shell.notSent': 'The terminal is not connected; try again in a moment.',
+  'chat.shell.notSent':
+    'It was not typed into the pane; try again in a moment.',
+  'chat.shell.inputPending':
+    "The pane's command line already holds text, or its prompt is not one Chat recognizes: clear it in the terminal, then send again.",
   'chat.shell.title': 'Commands in this pane',
   'chat.shell.clear': 'Clear',
   'chat.shell.running': 'Running…',
