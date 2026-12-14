@@ -585,8 +585,9 @@ written for an agent opens on that agent, picking another choice in the chip tak
 a message for an agent never comes back as a command. **Clear** forgets the commands shown, **Open terminal**
 shows the pane as it is.
 
-Before typing a command, Chat reads the pane and where its cursor is, and types the command only when the cursor
-sits at the end of the pane's last line and that line is exactly one you have said is empty. The first time (and
+Before typing a command, Chat reads the pane and where its cursor is, and types the command only when the pane is
+not in tmux's copy mode (where keys move the copy cursor instead of reaching the shell; leave it in the terminal
+first), the cursor sits at the end of the pane's last line and that line is exactly one you have said is empty. The first time (and
 whenever the line is one Chat has not seen, after a `cd` that changes the prompt for instance), Chat shows the line
 and asks **Is this command line empty?**: say **It is empty** only if nothing is typed after the prompt, since a
 command typed there joins whatever is on the line. A prompt alone cannot be told from a prompt with text typed after

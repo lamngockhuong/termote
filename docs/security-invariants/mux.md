@@ -536,11 +536,12 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   read after the text, under the same route's guards, role and `muxTimeout`, by a backend that implements
   `paneCursorReader`; Herdr (0.9.5's `pane.read` has no terminal cursor, only copy mode's), herdr-core
   (`terminal.read` has none) and Zellij do not, and their reply has no `cursor`. tmux: one argv-only call,
-  `display-message -p -t <%N or exact window target> '#{cursor_x} #{cursor_y}' ; capture-pane -p -t <same>`
+  `display-message -p -t <%N or exact window target> '#{cursor_x} #{cursor_y} #{pane_in_mode}' ; capture-pane -p -t <same>`
   (`;` a separate argument, no shell, no `-e`, no `-J`), so tmux answers the cursor and the visible screen
   from the same moment; the target comes from `parseTmuxPaneID` (an invalid id is 400, a missing pane 404,
-  logged only); the output is kept to 1 MiB (`maxCursorScreen`, past it no cursor). `atEnd` is true only when
-  the cursor's row holds text, every row below it is blank, the row (cleaned as the text is) ends at or
+  logged only); the output is kept to 1 MiB (`maxCursorScreen`, past it no cursor; an answer without all three
+  numbers, none). `atEnd` is true only when the pane is in no mode (`pane_in_mode` 0: in copy mode, keys go to
+  the mode, never the shell), the cursor's row holds text, every row below it is blank, the row (cleaned as the text is) ends at or
   before the cursor's column, in cells as the terminal draws them (`cellWidth`: a wide or fullwidth letter
   two, a combining mark none, any other one), and the row is how the text's last line ends (text typed between the two reads makes them
   differ). A failed cursor read is logged and leaves `cursor` out: the text is still answered, and the PWA

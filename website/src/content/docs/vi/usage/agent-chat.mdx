@@ -549,8 +549,9 @@ draft riêng: pane có tin nhắn đang viết cho agent sẽ mở với agent �
 đã viết theo, và tin nhắn viết cho agent không bao giờ quay lại thành command. **Xoá** bỏ các command đang hiện,
 **Mở terminal** hiện pane như nó đang có.
 
-Trước khi gõ một command, Chat đọc pane và vị trí cursor của nó, và chỉ gõ khi cursor nằm ở cuối dòng cuối của
-pane và dòng đó khớp chính xác một dòng bạn đã xác nhận là trống. Lần đầu (và mỗi khi dòng đó là dòng Chat chưa
+Trước khi gõ một command, Chat đọc pane và vị trí cursor của nó, và chỉ gõ khi pane không ở copy mode của tmux
+(ở đó phím sẽ di chuyển cursor của copy mode thay vì tới shell; hãy thoát nó trong terminal trước), cursor nằm ở
+cuối dòng cuối của pane và dòng đó khớp chính xác một dòng bạn đã xác nhận là trống. Lần đầu (và mỗi khi dòng đó là dòng Chat chưa
 thấy, ví dụ sau một `cd` làm prompt đổi), Chat hiện dòng đó và hỏi **Dòng lệnh này có trống không?**: chỉ chọn
 **Dòng này trống** khi sau prompt không có gì đã gõ, vì command gõ ở đó sẽ nối vào text đang có trên dòng. Chỉ nhìn
 text thì không phân biệt được một prompt với một prompt có text gõ phía sau (với `PS1='ready: '`, `ready: echo >`

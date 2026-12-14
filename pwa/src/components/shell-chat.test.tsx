@@ -273,6 +273,31 @@ describe('ShellChat', () => {
     expect(shellRuns(PANE)[0].output).toBe('')
   })
 
+  it('follows the end of a long output inside its box, not after its reader scrolled up', () => {
+    addShellRun(PANE, 'ls', AT)
+    mockText.mockResolvedValue({ text: '$ ls' })
+    show(false)
+    const run = shellRuns(PANE)[0]
+    act(() => updateShellRun(PANE, run.id, { output: 'a' }))
+    const box = document.querySelector(
+      `[data-shell-run="${run.id}"] pre`,
+    ) as HTMLPreElement
+    Object.defineProperty(box, 'scrollHeight', { value: 900 })
+    Object.defineProperty(box, 'clientHeight', { value: 300 })
+    act(() => updateShellRun(PANE, run.id, { output: 'a\nb' }))
+    expect(box.scrollTop).toBe(900)
+    // Scrolled up to read: kept there
+    box.scrollTop = 100
+    fireEvent.scroll(box)
+    act(() => updateShellRun(PANE, run.id, { output: 'a\nb\nc' }))
+    expect(box.scrollTop).toBe(100)
+    // Back at the end: followed again
+    box.scrollTop = 600
+    fireEvent.scroll(box)
+    act(() => updateShellRun(PANE, run.id, { output: 'a\nb\nc\nd' }))
+    expect(box.scrollTop).toBe(900)
+  })
+
   it('follows the output only while scrolled to the end', () => {
     addShellRun(PANE, 'ls', AT)
     mockText.mockResolvedValue({ text: '$ ls' })

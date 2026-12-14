@@ -304,9 +304,7 @@ export function ShellChat({
         role="log"
         aria-label={t('chat.shell.title')}
         onScroll={(e) => {
-          const el = e.currentTarget
-          stuckRef.current =
-            el.scrollHeight - el.scrollTop - el.clientHeight < 24
+          stuckRef.current = atBottom(e.currentTarget)
         }}
         className="min-h-0 flex-1 overflow-y-auto px-3 py-3"
       >
@@ -332,8 +330,22 @@ export function ShellChat({
   )
 }
 
+// Scrolled to its end, give or take a few pixels
+const atBottom = (el: HTMLElement) =>
+  el.scrollHeight - el.scrollTop - el.clientHeight < 24
+
 function RunEntry({ run }: { run: ShellRun }) {
   const { t } = useT()
+  // The output box scrolls on its own (at most 60vh): it follows what is
+  // printed while its reader is at its end, and stays where they scrolled
+  // up to otherwise
+  const outRef = useRef<HTMLPreElement>(null)
+  const stuckRef = useRef(true)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: follows each new output
+  useLayoutEffect(() => {
+    const out = outRef.current
+    if (out && stuckRef.current) out.scrollTop = out.scrollHeight
+  }, [run.output])
   return (
     <div data-shell-run={run.id} className="flex flex-col gap-1">
       <div className="self-end max-w-[90%] rounded-panel bg-accent/10 px-3 py-1.5 font-mono text-[0.875em] text-fg whitespace-pre-wrap break-all">
@@ -343,7 +355,13 @@ function RunEntry({ run }: { run: ShellRun }) {
         {run.command}
       </div>
       {run.output !== '' && (
-        <pre className="max-h-[60vh] overflow-auto rounded-panel border border-border bg-surface px-3 py-2 font-mono text-[0.8em] leading-snug text-fg whitespace-pre-wrap break-all">
+        <pre
+          ref={outRef}
+          onScroll={(e) => {
+            stuckRef.current = atBottom(e.currentTarget)
+          }}
+          className="max-h-[60vh] overflow-auto rounded-panel border border-border bg-surface px-3 py-2 font-mono text-[0.8em] leading-snug text-fg whitespace-pre-wrap break-all"
+        >
           {run.output}
         </pre>
       )}
