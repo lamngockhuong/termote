@@ -453,7 +453,7 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   0600 in a 0700 dir, written whole under its lock file, a version per agent kind): the desktop app's
   list per kind (Agent start flags, desktop.md) is added after the mode's flags for a start or resume
   that is not `cliRequest` and has no `noExtraFlags: true` (the PWA's retry after a start with them
-  exited). Each start reads the file again and checks the list again (`checkStartFlags`): up to 32
+  exited, which sends the same first message again, taken back out of the draft it was put in). Each start reads the file again and checks the list again (`checkStartFlags`): up to 32
   tokens of `[A-Za-z0-9_@+=:,./~-]`, at most 256 bytes each, every one a flag (a word would pick a subcommand such as `claude mcp add`,
   `codex sandbox` or `opencode serve`, a prompt or a directory, so a value goes as `--flag=value`), none `-`, `--`, or
   starting with `@` or `~`, and none in `startFlagsRefused` for its kind (permission, sandbox, config,

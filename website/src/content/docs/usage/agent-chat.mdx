@@ -554,7 +554,7 @@ sessions to resume below. Your first message starts that agent in the pane with 
   with its flag after `=`).
   They cannot change permissions, the sandbox, settings files, MCP servers or the session (use the
   mode), and they show in `ps`, so keep secrets out of them. A start with extra flags that exits at
-  once offers **Retry without extra flags**.
+  once offers **Retry without extra flags**, which starts it again with your first message in one click.
 - Before typing the command, Termote presses Ctrl+C in the pane, so a half-typed line, a
   continuation prompt or a heredoc does not take the command. A pane running anything else is
   refused with nothing typed.
@@ -674,7 +674,9 @@ start composer; they are kept in this tab only, and **Log out and clear this dev
 
 A session resumed from a browser or the desktop app starts in its agent's mode from
 **Settings → Chat**, with the desktop app's extra flags. Opened with `/resume` in an agent already
-running in the pane, it keeps that agent's mode, and Termote says so.
+running in the pane, it keeps that agent's mode, and Termote says so. When that default mode lets
+the agent act without asking you, the Resume buttons name it in the warning colour (for example
+**Resumes in Bypass permissions**).
 
 Every pane can list the Claude Code, Codex and OpenCode sessions that ran in its folder: the pane's root
 (its git repository, as [Files](/usage/files/) finds it) or a folder under it, newest first. Open the
