@@ -8,6 +8,7 @@ import {
 } from 'react'
 import type { ViewProps } from '../app-views'
 import { fetchPaneText } from '../hooks/use-mux-api'
+import { useSettings } from '../hooks/use-settings'
 import { useT } from '../i18n/i18n-context'
 import { secretPromptLine } from '../utils/secret-prompt'
 import {
@@ -16,6 +17,7 @@ import {
   shellRunsClears,
   shellRunsGeneration,
 } from '../utils/shell-chat'
+import { terminalFontFamily } from '../utils/terminal-font'
 import { CopyButton } from './chat-copy-button'
 import { OpenTerminalButton } from './open-terminal-button'
 import { fitsKeys, typeInPane, useShellRuns } from './shell-chat'
@@ -138,6 +140,7 @@ export function SimpleShellChat({
   showView,
 }: SimpleShellChatProps) {
   const { t } = useT()
+  const { terminalFont } = useSettings().settings
   const runs = useShellRuns(paneId)
   const last = runs[runs.length - 1]
   const text = usePaneText(paneId, last?.id ?? 0)
@@ -153,9 +156,11 @@ export function SimpleShellChat({
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex items-center gap-2 border-b border-border px-3 py-1.5 text-[12px] text-fg-muted">
+        <SquareTerminal size={14} aria-hidden="true" />
         <span className="min-w-0 flex-1 truncate">
           {t('chat.shell.simpleTitle')}
         </span>
+        <CopyButton text={() => shown} label={t('chat.shell.copy')} />
         <OpenTerminalButton showView={showView} />
         <Button
           size="sm"
@@ -166,30 +171,27 @@ export function SimpleShellChat({
           {t('chat.shell.clear')}
         </Button>
       </div>
-      <div className="flex min-h-0 flex-1 flex-col px-3 py-3">
-        <section
-          aria-label={t('chat.shell.name')}
-          className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col rounded-panel border border-border bg-surface"
+      {/* The pane's text as the terminal shows it: its whole width, its
+          font (the prompt's icons too), lines kept whole (a line wider
+          than the view scrolls sideways rather than breaking a column) */}
+      <section
+        aria-label={t('chat.shell.name')}
+        className="flex min-h-0 flex-1 flex-col"
+      >
+        <pre
+          ref={boxRef}
+          data-shell-text=""
+          onScroll={(e) => {
+            const el = e.currentTarget
+            stuckRef.current =
+              el.scrollHeight - el.scrollTop - el.clientHeight < 24
+          }}
+          style={{ fontFamily: terminalFontFamily(terminalFont) }}
+          className="min-h-0 flex-1 overflow-auto px-4 py-3 text-[13px] leading-snug text-fg whitespace-pre"
         >
-          <div className="flex items-center gap-1.5 border-b border-border px-3 py-1 text-[12px] text-fg-muted">
-            <SquareTerminal size={14} aria-hidden="true" />
-            <span className="flex-1">{t('chat.shell.name')}</span>
-            <CopyButton text={() => shown} label={t('chat.shell.copy')} />
-          </div>
-          <pre
-            ref={boxRef}
-            data-shell-text=""
-            onScroll={(e) => {
-              const el = e.currentTarget
-              stuckRef.current =
-                el.scrollHeight - el.scrollTop - el.clientHeight < 24
-            }}
-            className="min-h-0 flex-1 overflow-auto px-3 py-2 font-mono text-[0.8em] leading-snug text-fg whitespace-pre-wrap break-all"
-          >
-            {text === null ? t('chat.shell.reading') : shown}
-          </pre>
-        </section>
-      </div>
+          {text === null ? t('chat.shell.reading') : shown}
+        </pre>
+      </section>
       <div className="mx-auto flex w-full max-w-3xl justify-center">
         {composer}
       </div>
