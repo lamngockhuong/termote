@@ -462,7 +462,8 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   starting with `@` or `~`, and none in `startFlagsRefused` for its kind (permission, sandbox, config,
   settings, MCP, plugin, agent definition (`--agents`, `--agent`), profile, session, worktree, remote and
   server flags, and what widens what the agent reaches (`--chrome`, `--environment`, `--desktop`,
-  `--debug-file`, Codex `--search`); a long flag also as
+  `--debug-file`, Codex `--search`), and each permission flag's aliases (Codex `--not-so-yolo`, OpenCode
+  `--yolo` and `--dangerously-skip-permissions`); a long flag also as
   `--x=y` and any abbreviation of 4+ letters, a short one anywhere in a cluster), so a mode stays the
   only way to loosen an agent; a file that cannot be read, a newer format or a list that fails the
   check gives no extra flags (logged once), never a refused start. Every token goes through

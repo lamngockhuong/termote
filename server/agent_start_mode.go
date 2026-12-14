@@ -130,7 +130,7 @@ var startFlagsRefused = map[string][]string{
 	},
 	"codex": {
 		// permissions and sandbox
-		"-s", "--sandbox", "-a", "--ask-for-approval", "--full-auto", "--yolo", "--approve-for-me",
+		"-s", "--sandbox", "-a", "--ask-for-approval", "--full-auto", "--yolo", "--approve-for-me", "--not-so-yolo",
 		"--dangerously-bypass-approvals-and-sandbox", "--dangerously-bypass-hook-trust", "--add-dir",
 		// configuration and profiles
 		"-c", "--config", "-p", "--profile", "--enable", "--disable",
@@ -140,8 +140,8 @@ var startFlagsRefused = map[string][]string{
 		"--no-daemon", "--remote", "--remote-auth-token-env", "--cloud", "--env", "-C", "--cd", "--worktree",
 	},
 	"opencode": {
-		// permissions
-		"--auto",
+		// permissions, and their aliases
+		"--auto", "--yolo", "--dangerously-skip-permissions",
 		// another server
 		"--server", "--standalone", "--hostname", "--port",
 		// the server's arguments, another session

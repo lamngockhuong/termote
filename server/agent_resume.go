@@ -313,12 +313,14 @@ func (a *agentAPI) handleResume(w http.ResponseWriter, r *http.Request) {
 	// extra flags; /resume sent to the agent running in the pane keeps the
 	// mode that agent runs in (an older server leaves it out).
 	applied := !inAgent
+	extraCount := len(extra) - len(modeArgs)
 	if !applied {
 		mode = "unchanged"
+		extraCount = 0
 	}
 	by, via := auditWho(r)
 	auditf("agent-resume", "agent", s.Agent, "session", shortSessionID(s.ID), "where", body.Where, "fork", body.Fork,
-		"mode", mode, "extra_flags", len(extra)-len(modeArgs), "by", by, "via", via)
+		"mode", mode, "extra_flags", extraCount, "by", by, "via", via)
 	jsonOK(w, map[string]any{"ok": true, "tabId": tab.TabID, "paneId": tab.PaneID, "modeApplied": applied})
 }
 

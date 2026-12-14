@@ -80,7 +80,12 @@ func newAgentStartFlagsStore(dir string) (*agentStartFlagsStore, error) {
 	if err := checkPrivateDir(dir); err != nil {
 		return nil, err
 	}
-	removeStateParts(dir, startFlagsPartRe)
+	// Under the writers' lock: another server's save in progress keeps its
+	// .part file; one that holds the lock now leaves the cleanup for later
+	if unlock, err := lockStateFile(filepath.Join(dir, agentStartFlagsLock), 0); err == nil {
+		removeStateParts(dir, startFlagsPartRe)
+		unlock()
+	}
 	return &agentStartFlagsStore{dir: dir, warned: map[string]bool{}}, nil
 }
 
