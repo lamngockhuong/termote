@@ -7,6 +7,7 @@ import {
   useState,
 } from 'react'
 import type { ViewProps } from '../app-views'
+import { useChatColumn } from '../hooks/use-chat-column'
 import { fetchPaneText } from '../hooks/use-mux-api'
 import { useSettings } from '../hooks/use-settings'
 import { useT } from '../i18n/i18n-context'
@@ -141,11 +142,12 @@ export function SimpleShellChat({
 }: SimpleShellChatProps) {
   const { t } = useT()
   const { terminalFont } = useSettings().settings
+  const column = useChatColumn()
   const runs = useShellRuns(paneId)
   const last = runs[runs.length - 1]
   const text = usePaneText(paneId, last?.id ?? 0)
   const shown = (text ?? '').replace(/\s+$/, '')
-  const boxRef = useRef<HTMLPreElement>(null)
+  const boxRef = useRef<HTMLElement>(null)
   const stuckRef = useRef(true)
   // Follows the text while it is scrolled to its end
   // biome-ignore lint/correctness/useExhaustiveDependencies: follows each new text
@@ -171,30 +173,31 @@ export function SimpleShellChat({
           {t('chat.shell.clear')}
         </Button>
       </div>
-      {/* The pane's text as the terminal shows it: its whole width, its
-          font (the prompt's icons too), lines kept whole (a line wider
-          than the view scrolls sideways rather than breaking a column) */}
+      {/* The pane's text in the terminal's font (the prompt's icons too),
+          in the Chat view's column (Settings → Appearance → Chat width):
+          a line wider than the column wraps onto the next one. The whole
+          view scrolls, its scrollbar taking room on both sides so the
+          column stays centered, in line with the composer's under it */}
       <section
+        ref={boxRef}
         aria-label={t('chat.shell.name')}
-        className="flex min-h-0 flex-1 flex-col"
+        data-shell-scroll=""
+        onScroll={(e) => {
+          const el = e.currentTarget
+          stuckRef.current =
+            el.scrollHeight - el.scrollTop - el.clientHeight < 24
+        }}
+        className={`min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-3 py-3 ${column ? '[scrollbar-gutter:stable_both-edges]' : ''}`}
       >
         <pre
-          ref={boxRef}
           data-shell-text=""
-          onScroll={(e) => {
-            const el = e.currentTarget
-            stuckRef.current =
-              el.scrollHeight - el.scrollTop - el.clientHeight < 24
-          }}
           style={{ fontFamily: terminalFontFamily(terminalFont) }}
-          className="min-h-0 flex-1 overflow-auto px-4 py-3 text-[13px] leading-snug text-fg whitespace-pre"
+          className={`text-[13px] leading-snug text-fg whitespace-pre-wrap [overflow-wrap:anywhere] ${column}`}
         >
           {text === null ? t('chat.shell.reading') : shown}
         </pre>
       </section>
-      <div className="mx-auto flex w-full max-w-3xl justify-center">
-        {composer}
-      </div>
+      <div className="flex w-full justify-center">{composer}</div>
     </div>
   )
 }
