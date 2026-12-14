@@ -493,7 +493,7 @@ function ItemButton({
         onSelect?.({ shiftKey: e.shiftKey, byKey })
         if (!keepOpen) close(byKey)
       }}
-      className={`flex h-10 w-full items-center gap-3 px-3 text-left text-[14px] hover:bg-surface focus:bg-surface disabled:opacity-50 pointer-coarse:h-touch ui-terminal:font-label ui-terminal:text-[13px] ${FOCUS_RING} focus-visible:-outline-offset-2 ${danger ? 'text-danger' : 'text-fg'}`}
+      className={`flex min-h-10 w-full items-center gap-3 px-3 py-2 text-left text-[14px] hover:bg-surface focus:bg-surface disabled:opacity-50 pointer-coarse:min-h-touch ui-terminal:font-label ui-terminal:text-[13px] ${FOCUS_RING} focus-visible:-outline-offset-2 ${danger ? 'text-danger' : 'text-fg'}`}
     >
       {icon && (
         <span
