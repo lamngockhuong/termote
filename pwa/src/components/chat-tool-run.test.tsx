@@ -16,6 +16,7 @@ import {
   runSummary,
   toolRunRows,
 } from './chat-tool-run'
+import { stepTitles } from './chat-transcript-list'
 
 const en = tFor('en')
 
@@ -626,5 +627,47 @@ describe('toolRunRows', () => {
     expect(screen.getByText('Ran ls')).toBeInTheDocument()
     fireEvent.click(header())
     expect(screen.queryByText('Ran ls')).toBeNull()
+  })
+})
+
+describe('stepTitles', () => {
+  it("numbers the agent's replies in a turn, with what the run before did", () => {
+    const entries = [
+      user('u1'),
+      text('a', 'Looking'),
+      bash('b', 'ls'),
+      tool('c', { tool: 'Read' }),
+      text('d', 'Done'),
+      user('u2'),
+      text('e', 'Again'),
+    ]
+    const titles = stepTitles(entries, chatItems(entries), en)
+    expect(Object.fromEntries(titles)).toEqual({
+      1: 'Step 1',
+      4: 'Step 2 · 1 command, 1 read',
+      6: 'Step 1',
+    })
+  })
+
+  it('skips a reply left out, its run going with the next step', () => {
+    const entries = [
+      user('u1'),
+      text('a1', 'Looking'),
+      bash('b', 'ls'),
+      text('a2', 'left out'),
+      tool('c', { tool: 'Read' }),
+      tool('c2', { tool: 'Read' }),
+      text('a3', 'Done'),
+    ]
+    const titles = stepTitles(
+      entries,
+      chatItems(entries),
+      en,
+      new Map([[3, null]]),
+    )
+    expect(Object.fromEntries(titles)).toEqual({
+      1: 'Step 1',
+      6: 'Step 2 · 1 command, 2 reads',
+    })
   })
 })

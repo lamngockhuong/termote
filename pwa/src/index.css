@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./chat-cards.css";
 
 /* Enable class-based dark mode for Tailwind v4 */
 @custom-variant dark (&:where(.dark, .dark *));

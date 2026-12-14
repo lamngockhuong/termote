@@ -25,6 +25,8 @@ export default {
     'chat, width, column, wide screen, line length, narrow, wide, full, max-width',
   'settings.keywords.chatRunningChip':
     'chat, background, shell, monitor, workflow, subagent, running, chip, composer, run_in_background',
+  'settings.keywords.chatLayout':
+    'chat, layout, bubbles, cards, classic, timeline, messages, steps',
   'settings.keywords.theme': 'dark mode, light mode, night',
   'settings.keywords.language': 'locale, translation, Vietnamese, English',
   'settings.keywords.font': 'typeface, Nerd Font',
@@ -249,6 +251,12 @@ export default {
   'settings.ime.sendOnlyDesc': 'Send text to terminal without Enter',
   'settings.ime.sendEnter': 'Send + Enter',
   'settings.ime.sendEnterDesc': 'Send text then press Enter automatically',
+  'settings.chatLayout': 'Chat layout',
+  'settings.chatLayoutDesc':
+    'Classic shows everything on a line of dots. Cards puts each reply on one card. Bubbles shows each step of the agent as a message of its own, titled with its number and what it did',
+  'settings.chatLayout.bubbles': 'Bubbles',
+  'settings.chatLayout.cards': 'Cards',
+  'settings.chatLayout.classic': 'Classic',
   'settings.chatSend': 'Send messages and comments with',
   'settings.chatSend.ctrlEnter': 'Ctrl+Enter',
   'settings.chatSend.ctrlEnterDesc':

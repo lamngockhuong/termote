@@ -6,6 +6,7 @@ import {
   type ReactNode,
   useContext,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react'
@@ -16,6 +17,7 @@ import { formatDateTime, formatTime } from '../i18n/format'
 import { useT } from '../i18n/i18n-context'
 import { fileRefFromHref, parseFileRef } from '../utils/chat-file-links'
 import { imageSegments, imageTokensIn } from '../utils/chat-image-tokens'
+import { CORRECTED, splitReply } from '../utils/chat-sections'
 import { splitTrailingPaths } from '../utils/file-drop'
 import { type HastNode, rehypeMermaidIndex } from '../utils/markdown-links'
 import { htmlAsText, safeUrl } from '../utils/markdown-safety'
@@ -523,11 +525,42 @@ function Part({
     default:
       return (
         <>
-          <MarkdownText text={part.text ?? ''} />
+          <ReplyText text={part.text ?? ''} />
           <Clipped show={part.clipped} />
         </>
       )
   }
+}
+
+// Whether the messages are drawn in the bubbles layout: set once by the list
+// that draws them (chat-transcript-list.tsx), so a text part does not read
+// the settings itself and draw again on any other setting's change
+export const ChatBubbles = createContext(false)
+
+// A reply's text: in the bubbles layout cut where its subject changes, each
+// part a box of its own (chat-sections.ts, chat-cards.css)
+function ReplyText({ text }: { text: string }) {
+  const bubbles = useContext(ChatBubbles)
+  const parts = useMemo(
+    () => (bubbles ? splitReply(text) : [text]),
+    [bubbles, text],
+  )
+  if (parts.length < 2) return <MarkdownText text={text} />
+  return (
+    <div data-chat-parts="" className="flex flex-col items-start gap-2">
+      {parts.map((p, i) => (
+        <div
+          // biome-ignore lint/suspicious/noArrayIndexKey: the parts of one text, in order
+          key={i}
+          data-chat-part={
+            i === 0 && CORRECTED.test(p.trim()) ? 'corrected' : ''
+          }
+        >
+          <MarkdownText text={p} />
+        </div>
+      ))}
+    </div>
+  )
 }
 
 // Thinking among the lines of a run: a line of its own, its text under it
@@ -576,16 +609,18 @@ export function Step({
   children: ReactNode
 }) {
   return (
-    <div className="relative min-w-0 pl-5">
+    <div data-chat-step="" className="relative min-w-0 pl-5">
       {dot && (
         <span
           aria-hidden="true"
+          data-chat-dot=""
           className={`absolute ${row ? 'top-[10.5px]' : 'top-[7px]'} left-0 size-[7px] rounded-full ${dot}`}
         />
       )}
       {line && (
         <span
           aria-hidden="true"
+          data-chat-line=""
           className={`absolute ${!dot ? 'top-0' : row ? 'top-[21.5px]' : 'top-[18px]'} -bottom-3 left-[3px] w-px bg-border`}
         />
       )}
@@ -646,12 +681,16 @@ export const ChatMessage = memo(function ChatMessage({
   showTime,
   joinsNext,
   steps,
+  step,
   className = '',
 }: {
   entry: TranscriptEntry
   showTime?: boolean
   joinsNext?: boolean
   steps?: boolean
+  // The reply's title in the bubbles layout: its step in the turn and what
+  // the run before it did (chat-transcript-list.tsx, chat-cards.css)
+  step?: string
   className?: string
 }) {
   const { t } = useT()
@@ -698,6 +737,7 @@ export const ChatMessage = memo(function ChatMessage({
       // to 85% of the column, the time and copy button on their left
       <div
         data-role="user"
+        data-chat-own=""
         data-entry-id={entry.id}
         className={`group/msg flex items-end justify-end gap-2 ${className}`}
       >
@@ -713,7 +753,10 @@ export const ChatMessage = memo(function ChatMessage({
             />
           )}
         </div>
-        <div className="w-fit min-w-0 max-w-[85%] space-y-1.5 rounded-control border border-border bg-surface px-3 py-2">
+        <div
+          data-chat-bubble=""
+          className="w-fit min-w-0 max-w-[85%] space-y-1.5 rounded-control border border-border bg-surface px-3 py-2"
+        >
           <UserFold lines={said.split('\n').length}>
             {userRuns(entry.parts, numbers).map((run, k) => {
               if (run.kind === 'images') {
@@ -758,6 +801,7 @@ export const ChatMessage = memo(function ChatMessage({
     <div
       data-role={entry.role}
       data-run-entry={onlySteps ? entry.id : undefined}
+      data-step={step}
       className={`group/msg relative flex flex-col ${steps ? '' : 'gap-3'} ${className}`}
     >
       {!answer && showTime && (
@@ -785,7 +829,10 @@ export const ChatMessage = memo(function ChatMessage({
         </Step>
       ))}
       {answer && !joinsNext && (
-        <div className={`-mt-2 flex items-center gap-1 pl-4 ${REVEAL}`}>
+        <div
+          data-chat-actions="under"
+          className={`-mt-2 flex items-center gap-1 pl-4 ${REVEAL}`}
+        >
           <CopyButton
             text={() => answer}
             label={t('chat.message.copyAnswer')}
@@ -800,6 +847,7 @@ export const ChatMessage = memo(function ChatMessage({
         // read as that one's). Unseen it lets clicks through to the text; a
         // touch screen does not have it, as the row would always show there
         <div
+          data-chat-actions="over"
           className={`pointer-events-none absolute top-0 right-0 z-10 flex items-center gap-1 rounded-control bg-bg/90 pl-2 group-focus-within/msg:pointer-events-auto group-hover/msg:pointer-events-auto pointer-coarse:hidden ${REVEAL}`}
         >
           <Time ts={entry.ts} />

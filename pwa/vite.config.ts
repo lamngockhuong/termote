@@ -528,8 +528,9 @@ export default defineConfig(({ mode }) => {
       // Testing Library are raised to match in test-setup.ts.
       testTimeout: 20_000,
       hookTimeout: 20_000,
-      // Vitest blanks CSS imports; theme-tokens.test.ts reads index.css as text.
-      css: { include: [/src\/index\.css/] },
+      // Vitest blanks CSS imports; theme-tokens.test.ts reads index.css as text,
+      // chat-cards.test.ts chat-cards.css.
+      css: { include: [/src\/(index|chat-cards)\.css/] },
       exclude: ['e2e/**', 'node_modules/**'],
       coverage: {
         provider: 'v8',

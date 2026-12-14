@@ -34,7 +34,7 @@ tiêu đề.
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Giao diện**       | [Kiểu giao diện](#kiểu-giao-diện), [màu nhấn](#màu-nhấn), chế độ sáng tối và [ngôn ngữ](#ngôn-ngữ)                                                                                                                                                                                                                                                            |
 | **Thanh bên & tab** | [Bố cục sidebar](#bố-cục-sidebar-chỉ-desktop), [thanh tab phiên](#hiện-thanh-tab-phiên-chỉ-desktop), [nhóm tab](#nhóm-tab-chỉ-desktop), [vị trí thanh công cụ](#vị-trí-thanh-công-cụ-chỉ-desktop), [phiên đang chờ lên đầu](#phiên-đang-chờ-lên-đầu), [tab mới mở ở chế độ](#tab-mới-mở-ở-chế-độ), chip máy chủ và [chu kỳ cập nhật danh sách phiên](#chu-kỳ-cập-nhật-danh-sách-phiên) |
-| **Chat**            | [Độ rộng chat](#độ-rộng-chat), [Markdown](#markdown), [những gì đang chạy, hiện ở ô soạn tin](#những-gì-đang-chạy-hiện-ở-ô-soạn-tin), [hiện câu trả lời đang viết](#hiện-câu-trả-lời-đang-viết) và, trên máy tính, phím gửi tin nhắn                                                                                                                                                                                                 |
+| **Chat**            | [Độ rộng chat](#độ-rộng-chat), [bố cục Chat](#bố-cục-chat), [Markdown](#markdown), [những gì đang chạy, hiện ở ô soạn tin](#những-gì-đang-chạy-hiện-ở-ô-soạn-tin), [hiện câu trả lời đang viết](#hiện-câu-trả-lời-đang-viết) và, trên máy tính, phím gửi tin nhắn                                                                                                                                                                                                 |
 | **Terminal**        | [Font terminal](#font-terminal), [menu chuột phải](#tắt-menu-chuột-phải), [tự sao chép khi bôi đen](#tự-sao-chép-khi-bôi-đen), [vẽ bằng GPU](#vẽ-terminal-bằng-gpu) và các dòng của Herdr, herdr-core                                                                                                                                                         |
 | **Bàn phím**        | [Hành vi gửi text](#hành-vi-gửi-text), [nguồn nút Paste](#nguồn-nút-paste), [toolbar mặc định mở rộng](#toolbar-mặc-định-mở-rộng) và, trên máy tính, thanh phím                                                                                                                                                                                              |
 | **Phím tắt**        | Phím của các lệnh trong ứng dụng, trên máy tính ([Phím tắt](/vi/usage/keyboard-shortcuts/))                                                                                                                                                                                                                                                                   |
@@ -94,7 +94,7 @@ hiệu lực ngay và được lưu trong trình duyệt này.
 
 ## Markdown
 
-Cài đặt → Chat → **Markdown**, dưới Độ rộng chat, chọn cách hiển thị câu trả lời của agent trong Chat
+Cài đặt → Chat → **Markdown**, dưới Bố cục Chat, chọn cách hiển thị câu trả lời của agent trong Chat
 và bản xem trước Markdown hay Word trong File. **Đơn giản** (mặc định) giữ nguyên giao diện như trước.
 **Điểm nhấn** thêm vài nét màu nhấn: đường kẻ dưới tiêu đề lớn, dấu đầu dòng màu nhấn, trích dẫn có nền
 và mã trong dòng nằm trong khung. **Màu nhẹ** phủ một sắc màu nhạt lên tiêu đề, trích dẫn và mã trong
@@ -110,6 +110,21 @@ thẳng hàng: **Hẹp** (640 px), **Vừa** (768 px), **Rộng** (960 px, mặc
 chiều ngang như trước đây. Trên màn hình hẹp hơn mức đã chọn thì không có gì thay đổi. Bảng rộng hay diff
 dài trong câu trả lời cuộn ngang ngay trong khối của nó. Thay đổi có hiệu lực ngay và được lưu trong trình
 duyệt này.
+
+## Bố cục Chat
+
+Cài đặt → Chat → **Bố cục Chat**, dưới Độ rộng chat, chọn cách khung Chat bày một cuộc trò chuyện.
+**Cổ điển** (mặc định) hiện mọi thứ trên một đường chấm bên trái, như trước đây. **Thẻ** đặt mỗi câu trả
+lời của agent trên một thẻ, tên agent ở trên câu trả lời đầu tiên của mỗi lượt, phần việc nó làm ("Worked
+for 42s · 2 commands") là một dòng nhạt giữa các thẻ, còn tin nhắn của bạn nằm trong một bong bóng nhuộm
+màu nhấn. **Bong bóng** đọc như một ứng dụng nhắn tin: mỗi bước của agent là một tin nhắn riêng, một khung
+bo tròn rộng vừa nội dung, có tiêu đề gồm tên agent, số bước trong lượt và việc nó vừa làm (ví dụ
+`✦ CLAUDE CODE · BƯỚC 3 · 2 LẦN ĐỌC, 1 LỆNH`); bảng và code nằm trong khung, còn phần việc là một dòng
+nhạt giữa các khung. Một câu trả lời được tách thành nhiều khung ở chỗ đổi nội dung: phần "Corrected
+message: …" ở đầu nằm riêng trong một khung viền đứt nét nhạt (chỉ hiện một lần mỗi lượt, không lặp lại ở
+từng bước), rồi một khung mới ở mỗi tiêu đề, ở mỗi dòng dẫn ngắn kết thúc bằng ":" (cùng danh sách hay
+bảng bên dưới), và cho câu hỏi ở cuối. Bố cục nào cũng giữ cột mà [Độ rộng chat](#độ-rộng-chat) đặt; chọn
+**Toàn bộ** ở đó để dùng hết chiều ngang. Thay đổi có hiệu lực ngay và được lưu trong trình duyệt này.
 
 ## Tab mới mở ở chế độ
 
