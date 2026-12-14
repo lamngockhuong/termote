@@ -6,10 +6,12 @@ import type { FirstMessage, StartRecord } from '../hooks/use-start-agent'
 import { loadDraft, saveDraft } from '../utils/chat-draft'
 import {
   addShellRun,
+  clearShellDraft,
   clearShellRuns,
   loadShellDraft,
   resetShellRunsForTest,
   saveShellDraft,
+  shellDraftRevision,
 } from '../utils/shell-chat'
 import { StartComposer } from './start-composer'
 
@@ -373,6 +375,68 @@ describe('StartComposer with the shell offered', () => {
     expect(screen.queryByRole('menuitemradio', { name: 'Terminal' })).toBeNull()
   })
 
+  it('clears the sent command once typed, before Chat shows it, unless edited meanwhile', async () => {
+    let draftWhenTyped: string | null = null
+    const run = vi.fn(async (_c: string, typed?: () => void) => {
+      typed?.()
+      draftWhenTyped = loadShellDraft(PANE)
+      return null
+    })
+    show({ onRunCommand: run })
+    pick('Terminal')
+    fireEvent.change(cmdBox(), { target: { value: 'ls' } })
+    await act(async () => {
+      fireEvent.click(sendButton())
+    })
+    expect(draftWhenTyped).toBe('')
+    expect(cmdBox().value).toBe('')
+    // Text written while the command was on its way stays
+    run.mockImplementationOnce(async (_c: string, typed?: () => void) => {
+      saveShellDraft(PANE, 'pwd')
+      typed?.()
+      return null
+    })
+    fireEvent.change(cmdBox(), { target: { value: 'date' } })
+    await act(async () => {
+      fireEvent.click(sendButton())
+    })
+    expect(loadShellDraft(PANE)).toBe('pwd')
+  })
+
+  it('empties the composer drawn anew while the command was on its way', async () => {
+    let typed: () => void = () => {}
+    let done: (v: null) => void = () => {}
+    const run = vi.fn(
+      (_c: string, t?: () => void) =>
+        new Promise<string | null>((resolve) => {
+          typed = t ?? (() => {})
+          done = resolve
+        }),
+    )
+    // Terminal the only choice: a program runs in the pane
+    const first = show({ onRunCommand: run, kinds: [] })
+    fireEvent.change(cmdBox(), { target: { value: 'hello' } })
+    fireEvent.click(sendButton())
+    // Clear while it is typed: another composer, with the draft
+    first.unmount()
+    show({ onRunCommand: run, kinds: [] })
+    expect(cmdBox().value).toBe('hello')
+    await act(async () => {
+      typed()
+      done(null)
+    })
+    expect(cmdBox().value).toBe('')
+    expect(loadShellDraft(PANE)).toBe('')
+  })
+
+  it('leaves an agent message alone when the Terminal draft is cleared', () => {
+    show({ onRunCommand: vi.fn(async () => null) })
+    fireEvent.change(box(), { target: { value: 'fix the build' } })
+    saveShellDraft(PANE, 'ls')
+    expect(clearShellDraft(PANE, shellDraftRevision(PANE))).toBe(true)
+    expect(box().value).toBe('fix the build')
+  })
+
   it('runs the message as a command, starting no agent, never remembered for other panes', async () => {
     const run = vi.fn(async () => null)
     const { unmount } = show({ onRunCommand: run })
@@ -385,7 +449,7 @@ describe('StartComposer with the shell offered', () => {
     await act(async () => {
       fireEvent.click(sendButton())
     })
-    expect(run).toHaveBeenCalledWith('ls -la')
+    expect(run).toHaveBeenCalledWith('ls -la', expect.any(Function))
     expect(onStart).not.toHaveBeenCalled()
     expect(cmdBox().value).toBe('')
     expect(loadShellDraft(PANE)).toBe('')

@@ -163,7 +163,7 @@ export function promptLine(text: string): string {
   return (lines[lines.length - 1] ?? '').trimEnd()
 }
 
-// Commands are offered only on tmux, for a pane named by its own id (%N):
+// The strict mode runs only on tmux, for a pane named by its own id (%N):
 // the keys route types into that very pane, and its text read tells where
 // the cursor is, which no other backend gives (Herdr and herdr-core read no
 // terminal cursor, Zellij none at all). Without the cursor no command line
@@ -175,6 +175,24 @@ export function exactPane(
   paneId: string,
 ): boolean {
   return backend === 'tmux' && /^%[0-9]+$/.test(paneId)
+}
+
+// How Chat runs commands in a pane: strict (tmux, exactPane) types only at
+// a prompt known empty and follows each command; simple (Herdr, herdr-core:
+// no cursor to know the prompt empty by) types a line as a keyboard does,
+// refusing only at a password prompt, and shows the pane's text. None
+// elsewhere: Zellij types through a client of the session that another
+// browser's stream can move to another pane, and a tmux tab id names
+// whichever pane has the focus.
+export type ShellChatMode = 'strict' | 'simple'
+
+export function shellChatMode(
+  backend: string | undefined,
+  paneId: string,
+): ShellChatMode | null {
+  if (exactPane(backend, paneId)) return 'strict'
+  if (backend === 'herdr' || backend === 'hc') return 'simple'
+  return null
 }
 
 // The end of the pane's text when a command's echo is not in it, the shell
@@ -321,10 +339,27 @@ export function saveShellDraft(paneId: string, text: string, at = Date.now()) {
   draftRevs.set(key, shellDraftRevision(paneId) + 1)
 }
 
-// Clears the draft when it is still at revision: true when it was
+// The Terminal composers shown for each pane, told when their draft was
+// cleared: one drawn anew while its command was on its way holds it too
+const draftCleared = new Map<string, Set<() => void>>()
+
+export function onShellDraftCleared(paneId: string, fn: () => void) {
+  const key = keyOf(paneId)
+  const set = draftCleared.get(key) ?? new Set()
+  set.add(fn)
+  draftCleared.set(key, set)
+  return () => {
+    set.delete(fn)
+  }
+}
+
+// Clears the draft when it is still at revision: true when it was. Nothing
+// changed it since, so every Terminal composer of the pane shows that very
+// text, and each is told to empty its box.
 export function clearShellDraft(paneId: string, revision: number): boolean {
   if (shellDraftRevision(paneId) !== revision) return false
   saveShellDraft(paneId, '')
+  for (const fn of [...(draftCleared.get(keyOf(paneId)) ?? [])]) fn()
   return true
 }
 
@@ -377,6 +412,28 @@ export function addShellRun(
   return run
 }
 
+// A command the simple mode typed: kept as a run already done, with no
+// output (the pane's text shows it), so the pane keeps its Chat, Clear
+// forgets it and a sign-out that clears the device drops it
+export function recordSentCommand(
+  paneId: string,
+  command: string,
+  at = Date.now(),
+) {
+  const runs = shellRuns(paneId)
+  const id = (runs[runs.length - 1]?.id ?? 0) + 1
+  const run: ShellRun = {
+    id,
+    command,
+    at,
+    prompt: '',
+    before: [],
+    output: '',
+    done: true,
+  }
+  setRuns(paneId, [...runs, run].slice(-MAX_RUNS))
+}
+
 export function updateShellRun(
   paneId: string,
   id: number,
@@ -404,7 +461,16 @@ export function updateShellRun(
   )
 }
 
+// Times each pane's commands were cleared: a command typed before then is
+// not kept after it
+const clears = new Map<string, number>()
+
+export function shellRunsClears(paneId: string): number {
+  return clears.get(keyOf(paneId)) ?? 0
+}
+
 export function clearShellRuns(paneId: string) {
+  clears.set(keyOf(paneId), shellRunsClears(paneId) + 1)
   setRuns(paneId, [])
 }
 
@@ -445,6 +511,8 @@ export function resetShellRunsForTest() {
   prompts = null
   drafts = null
   draftRevs.clear()
+  draftCleared.clear()
+  clears.clear()
   listeners.clear()
   onSignedOutHere(forget)
   onSignedOutElsewhere(forget)

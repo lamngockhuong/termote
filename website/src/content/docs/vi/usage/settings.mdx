@@ -156,9 +156,11 @@ server hoàn toàn không đọc phần này. Thay đổi có hiệu lực ngay 
 
 ## Chạy command từ Chat
 
-Cài đặt → Chat → **Chạy command từ Chat** tắt theo mặc định. Khi bật, trên tmux, khung Chat của một pane chỉ có shell có
-thêm **Terminal** cạnh các agent trong ô bắt đầu: những gì bạn gửi được gõ vào terminal của pane đó như một
-command, và Chat hiện command cùng output, đọc lại từ text của pane. Không có gì được gửi tới agent. Xem
+Cài đặt → Chat → **Chạy command từ Chat** tắt theo mặc định. Khi bật, khung Chat của một pane chỉ có shell có thêm
+**Terminal** cạnh các agent trong ô bắt đầu: những gì bạn gửi được gõ vào terminal của pane đó như một command.
+Trên tmux, Chat hiện từng command cùng output, đọc lại từ text của pane; trên Herdr và herdr-core, Chat hiện text
+của pane và gõ những gì bạn gửi như khi gõ phím, chỉ từ chối khi terminal đang hỏi mật khẩu. Zellij và psmux không
+có Terminal. Không có gì được gửi tới agent. Xem
 [Chạy command từ Chat](/vi/usage/agent-chat/#chạy-command-từ-chat).
 
 ## Hành vi gửi text

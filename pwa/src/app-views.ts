@@ -21,7 +21,7 @@ import type { Session } from './types/session'
 import { canStartAgent, paneCommand } from './utils/agent-start'
 import { lazyRetry, type Retryable } from './utils/lazy-retry'
 import type { OpenWindowEvent } from './utils/open-window'
-import { exactPane, shellRuns } from './utils/shell-chat'
+import { shellChatMode, shellRuns } from './utils/shell-chat'
 import { isShell } from './utils/shells'
 import {
   CHANGES_VIEW_ID,
@@ -217,9 +217,10 @@ export function chatAvailable(ctx: ViewContext): boolean {
   )
 }
 
-// Commands run from this pane's Chat, on a client that types and reads: a
-// pane that shows its shell (where none can be started, the first command
-// too), or where commands were run (one may still run)
+// Commands run from this pane's Chat, on a client that types and reads, on
+// a backend where Chat can run them (shellChatMode): a pane that shows its
+// shell (where none can be started, the first command too), or where
+// commands were run (one may still run)
 export function shellChatOffered({
   mux,
   session,
@@ -231,7 +232,7 @@ export function shellChatOffered({
     !readOnly &&
     !!mux.caps.paneText &&
     !!session.paneId &&
-    exactPane(mux.backend, session.paneId) &&
+    shellChatMode(mux.backend, session.paneId) !== null &&
     !session.hasAgent &&
     (isShell(paneCommand(session)) || shellRuns(session.paneId).length > 0)
   )

@@ -50,6 +50,7 @@ import {
   addShellRun,
   clearShellRuns,
   isKnownPrompt,
+  recordSentCommand,
   rememberPrompt,
   resetShellRunsForTest,
 } from '../utils/shell-chat'
@@ -2597,12 +2598,13 @@ describe('ChatView without an agent', () => {
     cleanShell()
   })
 
-  it('offers no Terminal on tmux for a pane named only by its tab, nor on another backend', () => {
+  it('offers no Terminal on tmux for a pane named only by its tab, nor on Zellij or psmux', () => {
     // A tmux that gave no %N: the tab id stands for its focused pane
     const shell = { ...tmuxIdle, session: idle.session, shellChat: true }
     expect(shellChatOffered(shell)).toBe(false)
-    // No other backend reads the cursor
-    for (const backend of ['herdr', 'hc', 'zellij']) {
+    // Zellij types through a client another stream can move; psmux reads
+    // no pane text, nor does an unknown backend run commands
+    for (const backend of ['zellij', 'psmux', '']) {
       expect(
         shellChatOffered({
           ...shell,
@@ -2610,6 +2612,16 @@ describe('ChatView without an agent', () => {
           session: tmuxIdle.session,
         }),
       ).toBe(false)
+    }
+    // Herdr and herdr-core run them in the simple mode
+    for (const backend of ['herdr', 'hc']) {
+      expect(
+        shellChatOffered({
+          ...shell,
+          mux: { ...shell.mux, backend },
+          session: tmuxIdle.session,
+        }),
+      ).toBe(true)
     }
     render(<ChatView {...shell} />)
     fireEvent.click(screen.getByRole('button', { name: 'Agent: Claude Code' }))
@@ -2651,6 +2663,173 @@ describe('ChatView without an agent', () => {
       expect.any(AbortSignal),
     )
     cleanShell()
+  })
+
+  // The simple mode: Herdr and herdr-core, no cursor to know a prompt by
+  const herdrIdle: ViewProps = {
+    ...idle,
+    mux: {
+      ...idle.mux,
+      backend: 'herdr',
+      caps: { ...idle.mux.caps, paneText: true },
+    },
+    shellChat: true,
+  }
+  const paneText = (text: string) => async () => ({
+    text,
+    lines: 1,
+    truncated: false,
+  })
+  const cleanSimple = () => {
+    clearShellRuns('w1:p1')
+    sessionStorage.clear()
+    resetShellRunsForTest()
+    mockPaneText.mockReset()
+    mockSendKeys.mockReset()
+  }
+  const sendCommand = async (command: string) => {
+    fireEvent.click(screen.getByRole('button', { name: 'Agent: Claude Code' }))
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Terminal' }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Command to run' }), {
+      target: { value: command },
+    })
+    await send()
+  }
+
+  it.each(['herdr', 'hc'])(
+    'runs a command on %s without asking about the prompt, then shows the pane text',
+    async (backend) => {
+      mockPaneText.mockImplementation(paneText('me@box:~$'))
+      mockSendKeys.mockResolvedValue('typed')
+      const shell = { ...herdrIdle, mux: { ...herdrIdle.mux, backend } }
+      expect(shellChatOffered(shell)).toBe(true)
+      render(<ChatView {...shell} />)
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Agent: Claude Code' }),
+      )
+      expect(
+        screen.getAllByRole('menuitemradio').map((i) => i.textContent),
+      ).toEqual(['Claude Code', 'Codex', 'OpenCode', 'Terminal'])
+      fireEvent.click(screen.getByRole('menuitemradio', { name: 'Terminal' }))
+      // Said how it is typed
+      expect(screen.getByText(/as a keyboard types/)).toBeTruthy()
+      fireEvent.change(
+        screen.getByRole('textbox', { name: 'Command to run' }),
+        {
+          target: { value: 'ls' },
+        },
+      )
+      mockPaneText.mockImplementation(paneText('me@box:~$ ls\na b\nme@box:~$'))
+      await send()
+      // No dialog: typed at once, with its Enter, into that pane
+      expect(screen.queryByText('Is this command line empty?')).toBeNull()
+      expect(mockSendKeys).toHaveBeenCalledWith(
+        'w1:p1',
+        'ls\r',
+        expect.any(AbortSignal),
+      )
+      expect(start).not.toHaveBeenCalled()
+      // The pane's text, read back, with the composer under it
+      await vi.waitFor(() =>
+        expect(screen.getByText(/me@box:~\$ ls\s+a b/)).toBeTruthy(),
+      )
+      expect(
+        screen.getByRole('button', { name: 'Copy the terminal text' }),
+      ).toBeTruthy()
+      // The composer drawn under it holds no sent command to send again
+      expect(
+        (
+          screen.getByRole('textbox', {
+            name: 'Command to run',
+          }) as HTMLTextAreaElement
+        ).value,
+      ).toBe('')
+      cleanSimple()
+    },
+  )
+
+  it.each([
+    ['[sudo] password for me:', 'ls', /asking for a password/],
+    ['me@box:~$', 'echo a\necho b', /one line at a time/],
+  ])('types nothing at %j for %j', async (text, command, said) => {
+    mockPaneText.mockImplementation(paneText(text))
+    mockSendKeys.mockResolvedValue('typed')
+    render(<ChatView {...herdrIdle} />)
+    await sendCommand(command)
+    expect(mockSendKeys).not.toHaveBeenCalled()
+    expect(screen.getByRole('alert').textContent).toMatch(said)
+    // Still the start composer: nothing was sent from here
+    expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull()
+    cleanSimple()
+  })
+
+  it.each([
+    ['refused', /not typed into the pane/],
+    ['unknown', /look at the terminal/],
+  ] as const)('tells a keys outcome %s apart', async (outcome, said) => {
+    mockPaneText.mockImplementation(paneText('me@box:~$'))
+    mockSendKeys.mockResolvedValue(outcome)
+    render(<ChatView {...herdrIdle} />)
+    await sendCommand('ls')
+    expect(screen.getByRole('alert').textContent).toMatch(said)
+    cleanSimple()
+  })
+
+  it('types nothing when the pane text cannot be read', async () => {
+    mockPaneText.mockRejectedValue(new Error('down'))
+    render(<ChatView {...herdrIdle} />)
+    await sendCommand('ls')
+    expect(mockSendKeys).not.toHaveBeenCalled()
+    expect(screen.getByRole('alert').textContent).toMatch(
+      /not typed into the pane/,
+    )
+    cleanSimple()
+  })
+
+  it('keeps the composer while a program runs, and Clear goes back to the start', async () => {
+    mockPaneText.mockImplementation(paneText('$ sleep 30'))
+    mockSendKeys.mockResolvedValue('typed')
+    recordSentCommand('w1:p1', 'sleep 30')
+    const running = {
+      ...herdrIdle,
+      session: {
+        ...herdrIdle.session,
+        panes: [
+          { id: 'w1:p1', label: 'Pane 1', hasAgent: false, command: 'sleep' },
+        ],
+      },
+    }
+    // Chat stays offered while the command runs
+    expect(shellChatOffered(running)).toBe(true)
+    render(<ChatView {...running} />)
+    await vi.waitFor(() => expect(screen.getByText('$ sleep 30')).toBeTruthy())
+    // Text goes to the program as a keyboard's would: the composer stays
+    fireEvent.change(screen.getByRole('textbox', { name: 'Command to run' }), {
+      target: { value: 'y' },
+    })
+    await send()
+    expect(mockSendKeys).toHaveBeenCalledWith(
+      'w1:p1',
+      'y\r',
+      expect.any(AbortSignal),
+    )
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
+    })
+    expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull()
+    cleanSimple()
+  })
+
+  it('offers no Terminal on Herdr with Run commands from Chat off', () => {
+    recordSentCommand('w1:p1', 'ls')
+    render(<ChatView {...herdrIdle} shellChat={false} />)
+    expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Agent: Claude Code' }))
+    expect(
+      screen.getAllByRole('menuitemradio').map((i) => i.textContent),
+    ).toEqual(['Claude Code', 'Codex', 'OpenCode'])
+    expect(mockPaneText).not.toHaveBeenCalled()
+    cleanSimple()
   })
 
   it('follows a start while the pane runs the agent but the snapshot has none yet', () => {

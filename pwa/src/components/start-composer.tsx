@@ -8,6 +8,7 @@ import {
   type ClipboardEvent,
   type KeyboardEvent,
   useCallback,
+  useEffect,
   useId,
   useRef,
   useState,
@@ -33,6 +34,7 @@ import { isSendKey } from '../utils/send-key'
 import {
   clearShellDraft,
   loadShellDraft,
+  onShellDraftCleared,
   saveShellDraft,
   shellDraftRevision,
   shellRuns,
@@ -87,11 +89,18 @@ interface StartComposerProps {
   // Offers the pane's shell too: the message runs as a command in the pane
   // (shell-chat.tsx); what to say when it did not
   onRunCommand?: RunCommand
+  // Said under the box while Terminal is picked (how the command is typed)
+  shellNote?: string
   // Drawn under a conversation of commands: no lead line
   compact?: boolean
 }
 
-type RunCommand = (command: string) => Promise<string | null>
+// typed, when given, is called once the command is in the pane and before
+// Chat shows it, which may draw this composer anew (the simple mode)
+type RunCommand = (
+  command: string,
+  typed?: () => void,
+) => Promise<string | null>
 
 function ChoiceLogo({ kind, size }: { kind: StartChoice; size: number }) {
   if (kind === 'shell') {
@@ -117,6 +126,7 @@ export function StartComposer({
   isMobile,
   onStart,
   onRunCommand,
+  shellNote,
   compact,
 }: StartComposerProps) {
   const { t } = useT()
@@ -147,6 +157,17 @@ export function StartComposer({
   const showError = useCallback((m: string) => setError(m), [])
   const images = useChatAttachments(paneId, showError)
   const shell = kind === 'shell'
+  // The command sent from here, or from the composer this one replaced,
+  // was typed: its box empties (an agent's draft is never touched)
+  const shellRef = useRef(shell)
+  shellRef.current = shell
+  useEffect(
+    () =>
+      onShellDraftCleared(paneId, () => {
+        if (shellRef.current) setText('')
+      }),
+    [paneId],
+  )
   const label = (k: StartChoice) =>
     k === 'shell' ? t('chat.shell.name') : agentLabel(k)
   const agent = label(kind)
@@ -195,15 +216,17 @@ export function StartComposer({
       const run = onRunCommand as RunCommand
       // The draft as sent: cleared after only if nothing changed it since
       const revision = shellDraftRevision(paneId)
+      // Empties this box and any composer drawn in its place meanwhile
+      const sent = () => clearShellDraft(paneId, revision)
       setSending(true)
-      const refused = await run(text.trim())
+      const refused = await run(text.trim(), sent)
       setSending(false)
       if (refused !== null) {
         setError(refused)
         return
       }
       setError(null)
-      if (clearShellDraft(paneId, revision)) setText('')
+      sent()
       return
     }
     // "!" runs the rest as a shell command in the agent when the message
@@ -398,6 +421,9 @@ export function StartComposer({
           </div>
         </div>
       </div>
+      {shell && shellNote && (
+        <p className="px-3 pt-1.5 text-[12px] text-fg-subtle">{shellNote}</p>
+      )}
     </div>
   )
 }

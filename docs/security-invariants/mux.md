@@ -484,10 +484,12 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   never through the terminal stream, so another
   client changing tmux's focus does not move it; the PWA refuses a command or reply over 4096 bytes with
   its Enter, or whose JSON body would pass `maxJSONBody` (8192; `\`, `"` and control characters are
-  escaped), before asking. It is offered only on tmux, for a pane named by its own `%N` (`exactPane`): a tab
-  id, which the snapshot falls back to when tmux gave no pane id, names the window's focused pane, so the
-  read and the typing could reach different panes; no other backend gives the cursor (see **Pane cursor**),
-  and Zellij's keys also go through a client of the session that another browser's stream can move. Before
+  escaped), before asking. `shellChatMode` (`pwa/src/utils/shell-chat.ts`) picks how: the strict mode below
+  only on tmux, for a pane named by its own `%N` (`exactPane`): a tab id, which the snapshot falls back to when
+  tmux gave no pane id, names the window's focused pane, so the read and the typing could reach different
+  panes; no other backend gives the cursor (see **Pane cursor**). Herdr and herdr-core get the simple mode
+  (the end of this entry); Zellij and psmux get neither: Zellij's keys go through a client of the session
+  that another browser's stream can move to another pane, and psmux reads no pane text. Before
   typing a command it reads this route and types only when `cursor.atEnd` is true (a missing `cursor`, an
   older server or a failed read, refuses) and the pane's last line equals, exactly, a line the user
   confirmed empty in the PWA's dialog (`isKnownPrompt`, `rememberPrompt`: the last 20 per pane, in the
@@ -530,7 +532,20 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   that clears the device; a
   command whose typing was still on its way then is not kept (a generation the clear changes), and a tab that missed the clear (discarded, then restored with its
   `sessionStorage`) drops on load every run and confirmed line older than the clear's time
-  (`termote-signed-out`)
+  (`termote-signed-out`). The simple mode (Herdr and herdr-core, `pwa/src/components/shell-chat-simple.tsx`,
+  the same `shellChat` setting) has no cursor to know a prompt by, so it types the command and its Enter
+  through the same keys route into that pane's own id (a Herdr pane id, an hc local terminal id), as a
+  keyboard would, whatever runs there: a program reading the terminal gets the line, which the composer says
+  under its box. It refuses, before typing, a command with `\r` or `\n` in it, one over the keys limit, a read
+  of this route that fails or takes over 15 s, and a pane whose last non-blank line is a password prompt
+  (`secretPromptLine`, `pwa/src/utils/secret-prompt.ts`: a narrow list of whole-line prompts ending in `:`,
+  `sudo`, `doas`, ssh, `su`/`passwd`, passphrases, PINs; a line with `?` or `[y/n]` is a question, not one).
+  The check is best effort: a prompt that appears between the read and the typing, or one of another shape,
+  still gets the line. It shows the pane's last 200 lines from this route, read every second only while the
+  view shows and the page is visible, each read given up after 15 s or when the view goes; a failed read keeps
+  what was shown. A command sent is kept as a run already done (`recordSentCommand`, no output, the same
+  `termote-shell-chat` store, cleared by **Clear** and by a sign-out that clears the device, a typing still on
+  its way then not kept); no prompt is confirmed or remembered, and there is no Ctrl+C button
 - **Pane cursor** (the `cursor` `{col, row, atEnd}` of `GET /api/mux/panes/{id}/text`,
   `server/mux_pane_text.go` `paneCursorReader`, `server/mux_tmux.go` `ReadCursor`; tmux only, never psmux):
   read after the text, under the same route's guards, role and `muxTimeout`, by a backend that implements

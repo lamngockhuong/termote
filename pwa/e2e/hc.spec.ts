@@ -766,4 +766,55 @@ test.describe('herdr-core from the PWA', () => {
       await request.delete(`/api/mux/devices/${id}`, { headers: { 'Content-Type': 'application/json' } })
     }
   })
+
+  test('Chat runs a shell command in the pane as typed, and types nothing at a password prompt', async ({
+    page,
+    request,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await openTab(page, space, tab)
+    // Run commands from Chat on, as Settings would
+    await page.evaluate(() => {
+      const saved = JSON.parse(localStorage.getItem('termote-settings') ?? '{}')
+      localStorage.setItem('termote-settings', JSON.stringify({ ...saved, shellChat: true }))
+    })
+    await page.reload()
+    await connected(page)
+    await layoutPane(page, b).locator('.xterm').click()
+    await page.getByRole('tablist', { name: 'View' }).getByRole('tab', { name: 'Chat' }).click({ timeout: 15000 })
+    await page.getByRole('button', { name: /^Agent: / }).click()
+    await page.getByRole('menuitemradio', { name: 'Terminal' }).click()
+    // No cursor on hc: typed as a keyboard types, and said so
+    await expect(page.getByText(/as a keyboard types/)).toBeVisible()
+    const send = async (command: string) => {
+      await page.getByRole('textbox', { name: 'Command to run' }).fill(command)
+      await page.getByRole('button', { name: 'Send' }).click()
+    }
+    const word = marker('hc-chat')
+    await send(echo(word))
+    // Typed into the pane Chat shows, and read back from its text
+    await expect(page.locator('[data-shell-text]')).toContainText(word, { timeout: 15000 })
+    const paneText = async (id: string) =>
+      ((await (await request.get(`/api/mux/panes/${encodeURIComponent(id)}/text?lines=50`)).json()) as { text: string })
+        .text
+    expect(await paneText(b)).toContain(word)
+    expect(await paneText(a)).not.toContain(word)
+
+    // A password prompt at the pane's end: the next command is not typed
+    await send(`read -rsp 'Password: ' e2e_secret`)
+    await expect(page.locator('[data-shell-text]')).toContainText('Password:', { timeout: 15000 })
+    const kept = marker('hc-kept')
+    await send(echo(kept))
+    await expect(page.getByRole('alert')).toContainText('asking for a password', { timeout: 15000 })
+    expect(await paneText(b)).not.toContain(kept)
+    // The prompt answered in the terminal, the shell is back for the tests after
+    const res = await request.post(`/api/mux/panes/${encodeURIComponent(b)}/keys`, {
+      headers: WRITE_HEADERS,
+      data: { keys: '\r' },
+    })
+    expect(res.ok()).toBe(true)
+    // Clear forgets the commands: the start composer again
+    await page.getByRole('button', { name: 'Clear' }).click()
+    await expect(page.locator('[data-shell-text]')).toHaveCount(0)
+  })
 })

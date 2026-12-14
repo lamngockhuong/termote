@@ -632,9 +632,27 @@ its own line out of them: **Open terminal** or **Stop tracking** then); a reply 
 ended but before that read goes to the shell, followed by Enter. A key that could not be typed is said under
 the box. The commands are kept in this tab of the browser only, for each machine apart, and **Log out and clear this
 device** forgets them and the lines you said are empty, in a tab the browser had put to sleep too. It needs a
-full device (not view-only) and tmux: the server reads the pane's cursor from tmux, which no other backend gives
-(Herdr and herdr-core read no terminal cursor, Zellij types through a client of the session that another browser
-can move); not psmux.
+full device (not view-only). All of the above is how it works on tmux, where the server reads the pane's cursor;
+Herdr and herdr-core run commands the simpler way below. Zellij and psmux offer no Terminal: Zellij types through
+a client of the session that another browser can move to another pane, and psmux reads no pane text.
+
+### On Herdr and herdr-core
+
+Herdr and herdr-core do not tell where a pane's cursor is, so Chat cannot know that the command line is empty.
+There, with the same setting on, Terminal works the way a keyboard does: what you send is typed into the pane,
+then Enter, whatever runs there. If a program is running in the pane (a script, `read`, an editor), it gets the
+text, as it would if you typed it in the terminal; the composer says so under the box while Terminal is picked.
+After the first command, Chat shows the pane's last 200 lines in a **Terminal** box, with **Copy**, read again
+every second while Chat is open and the page is in front, and the composer stays under it, also while a command
+runs. The commands are not shown one by one with their output, and there is no **Ctrl+C**: open the terminal
+for that.
+
+Chat types nothing, and says why, when the pane's last line asks for a password (`[sudo] password for me:`,
+`me@box's password:`, `Enter passphrase for key ...:`, `Password:`, `Enter PIN ...:` and the like), when the
+command has more than one line, or when it is longer than the keys route takes (4095 bytes). The password check
+reads the pane just before typing, so a prompt that appears in the moment between still gets the text; a password
+prompt of another shape is not recognised. **Clear** forgets the commands sent from Chat and goes back to the
+start composer; they are kept in this tab only, and **Log out and clear this device** forgets them.
 
 ## Resuming an Old Session
 

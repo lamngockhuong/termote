@@ -595,9 +595,27 @@ Chat đọc lại mỗi giây; một lần đọc bị lỗi hoặc không còn 
 **Ngừng theo dõi**); một câu trả lời gửi sau khi command đã kết thúc nhưng trước lần đọc đó sẽ tới shell, kèm
 Enter. Phím nào không gõ được sẽ được báo dưới ô nhập. Các command chỉ được giữ trong tab này của trình
 duyệt, riêng cho từng machine, và **Đăng xuất và xóa dữ liệu trên thiết bị này** sẽ xoá chúng cùng các dòng bạn đã
-xác nhận trống, kể cả trong tab mà trình duyệt đã cho ngủ. Cần một thiết bị full (không phải view-only) và tmux:
-server đọc cursor của pane từ tmux, điều mà backend khác không có (Herdr và herdr-core không đọc được cursor của
-terminal, Zellij gõ qua một client của session mà trình duyệt khác có thể chuyển sang pane khác); không phải psmux.
+xác nhận trống, kể cả trong tab mà trình duyệt đã cho ngủ. Cần một thiết bị full (không phải view-only). Toàn bộ
+phần trên là cách nó chạy trên tmux, nơi server đọc được cursor của pane; Herdr và herdr-core chạy command theo
+cách đơn giản hơn ở mục dưới. Zellij và psmux không có Terminal: Zellij gõ qua một client của session mà trình
+duyệt khác có thể chuyển sang pane khác, còn psmux không đọc được text của pane.
+
+### Trên Herdr và herdr-core
+
+Herdr và herdr-core không cho biết cursor của pane đang ở đâu, nên Chat không thể biết dòng lệnh có trống hay
+không. Ở đó, với cùng cài đặt đã bật, Terminal chạy như khi bạn gõ phím: những gì bạn gửi được gõ vào pane, kèm
+Enter, bất kể trong pane đang chạy gì. Nếu có chương trình đang chạy (một script, `read`, một trình soạn thảo),
+nó sẽ nhận phần text đó, giống như khi bạn gõ trong terminal; composer ghi rõ điều này dưới ô nhập khi đang chọn
+Terminal. Sau command đầu tiên, Chat hiện 200 dòng cuối của pane trong khung **Terminal**, có nút **Copy**, đọc
+lại mỗi giây khi Chat đang mở và trang đang ở phía trước; composer vẫn nằm bên dưới, kể cả khi một command đang
+chạy. Chat không tách từng command với output riêng, và không có **Ctrl+C**: hãy mở terminal khi cần.
+
+Chat không gõ gì, và nói rõ lý do, khi dòng cuối của pane đang hỏi mật khẩu (`[sudo] password for me:`,
+`me@box's password:`, `Enter passphrase for key ...:`, `Password:`, `Enter PIN ...:` và các dạng tương tự), khi
+command có nhiều dòng, hoặc khi nó dài hơn mức route keys nhận (4095 byte). Chat chỉ đọc pane để tìm dòng hỏi mật
+khẩu ngay trước khi gõ, nên dòng hỏi nào hiện ra đúng khoảnh khắc giữa hai bước vẫn nhận text; dòng hỏi mật khẩu
+viết theo kiểu khác cũng không được nhận ra. **Xoá** quên các command đã gửi từ Chat và quay về ô bắt đầu; chúng chỉ được giữ
+trong tab này, và **Đăng xuất và xóa dữ liệu trên thiết bị này** sẽ xoá chúng.
 
 ## Tiếp tục phiên cũ
 
