@@ -58,6 +58,59 @@ describe('splitReply with fences and links', () => {
     expect(splitReply(tilde)).toEqual([tilde])
   })
 
+  it('keeps an indented code block whole, its blank rows too', () => {
+    const md = 'Example:\n\n    alpha\n\n    ## literal heading\n\n    beta'
+    expect(splitReply(md)).toEqual([md])
+    expect(splitReply(`${md}\n\n## Next\n\nMore.`)).toEqual([
+      md,
+      '## Next\n\nMore.',
+    ])
+    // From the first row, to the end with blank rows after it
+    expect(splitReply('    ## a\n\n    b\n\n## c')).toEqual([
+      '    ## a\n\n    b',
+      '## c',
+    ])
+    expect(splitReply('    ## a\n\n    b\n\n')).toEqual([
+      '    ## a\n\n    b\n\n',
+    ])
+    // Indented rows right under a paragraph are not code
+    expect(splitReply('Intro\n    ## x\n\n## Next')).toEqual([
+      'Intro\n    ## x',
+      '## Next',
+    ])
+  })
+
+  it('gives every part a definition whose destination is on the next row', () => {
+    expect(
+      splitReply(
+        'See [docs][d].\n\n## Details\n\n[d]:\n  https://example.com "Docs"',
+      ),
+    ).toEqual([
+      'See [docs][d].\n\n[d]:\n  https://example.com "Docs"',
+      '## Details\n\n[d]:\n  https://example.com "Docs"',
+    ])
+    // A label with nothing after it is no definition (a lead-in here)
+    expect(splitReply('See.\n\n## Next\n\n[x]:')).toEqual([
+      'See.',
+      '## Next',
+      '[x]:',
+    ])
+    // Nor one whose next row is blank or code
+    expect(splitReply('[z]:\n\nSee.\n\n## Next')).toEqual([
+      '[z]:\n\nSee.',
+      '## Next',
+    ])
+    expect(splitReply('See.\n\n[w]:\n```\ncode\n```\n\n## Next')).toEqual([
+      'See.\n\n[w]:\n```\ncode\n```',
+      '## Next',
+    ])
+    // Nor is one in an indented code block
+    expect(splitReply('See.\n\n    [y]: z\n\n## Next')).toEqual([
+      'See.\n\n    [y]: z',
+      '## Next',
+    ])
+  })
+
   it('gives every part the reply’s reference definitions', () => {
     expect(
       splitReply('See [docs][d].\n\n## Details\n\n[d]: https://example.com'),
@@ -94,6 +147,12 @@ describe('leadingCorrection', () => {
     )
     expect(key('**Corrected message:**  Use `1.5`  seconds?')).toBe(
       key('Corrected message: Use 1.5 seconds?'),
+    )
+    expect(key('Corrected message: Use user_id?')).not.toBe(
+      key('Corrected message: Use userid?'),
+    )
+    expect(key('__Corrected message:__ Use `user_id`?')).toBe(
+      key('Corrected message: Use user_id?'),
     )
   })
 

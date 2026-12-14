@@ -14,8 +14,11 @@ const HEADING = /^#{1,6}\s/
 const LEAD = /:(?:\*\*|__)?\s*$/
 const LEAD_MAX = 120
 
-// A link's reference definition ("[d]: https://…")
-const DEFINITION = /^ {0,3}\[[^\]]+\]:\s*\S/
+// A link's reference definition ("[d]: https://…"), its destination on
+// that row or the next
+const DEFINITION = /^ {0,3}\[[^\]]+\]:(.*)$/
+// A row of an indented code block: four spaces or a tab, then its text
+const INDENTED = /^(?: {4}|\t)\s*\S/
 
 // Each row of a Markdown text, and whether it is in a fenced block, its
 // fences included. A block closes only on a fence of its opener's character,
@@ -40,12 +43,39 @@ function fenced(text: string): [string, boolean][] {
   })
 }
 
-// The blocks of a Markdown text: runs of rows between blank rows, a fenced
+// Each row of a Markdown text, and whether it is code: in a fenced block,
+// or in an indented one (after a blank row, it goes on over blank rows while
+// the rows after them are indented too)
+function code(text: string): [string, boolean][] {
+  const rows = fenced(text)
+  const blank = (i: number) => !rows[i][1] && rows[i][0].trim() === ''
+  const indented = (i: number) => !rows[i][1] && INDENTED.test(rows[i][0])
+  let open = false
+  return rows.map(([row, fence], i) => {
+    if (fence) {
+      open = false
+      return [row, true]
+    }
+    if (indented(i) && (open || i === 0 || blank(i - 1))) {
+      open = true
+      return [row, true]
+    }
+    if (!blank(i)) {
+      open = false
+      return [row, false]
+    }
+    let j = i + 1
+    while (j < rows.length && blank(j)) j++
+    return [row, open && j < rows.length && indented(j)]
+  })
+}
+
+// The blocks of a Markdown text: runs of rows between blank rows, a code
 // block whole
 function blocks(text: string): string[][] {
   const out: string[][] = []
   let cur: string[] = []
-  for (const [row, fence] of fenced(text)) {
+  for (const [row, fence] of code(text)) {
     if (!fence && row.trim() === '') {
       if (cur.length) out.push(cur)
       cur = []
@@ -61,7 +91,23 @@ const isLead = (b: string[]) =>
   b.length === 1 && b[0].trim().length <= LEAD_MAX && LEAD.test(b[0])
 
 const isQuestion = (b: string[]) =>
-  b.length <= 3 && !FENCE.test(b[0]) && b.join(' ').trim().endsWith('?')
+  b.length <= 3 && b.join(' ').trim().endsWith('?')
+
+// A block that starts with code: never a heading, lead-in or question
+const isCode = (b: string[]) => FENCE.test(b[0]) || INDENTED.test(b[0])
+
+// The reference definitions of a Markdown text, outside code, each with the
+// row its destination is on when not its own
+function definitions(text: string): string[] {
+  const rows = code(text)
+  return rows.flatMap(([row, isCodeRow], i) => {
+    const m = isCodeRow ? null : DEFINITION.exec(row)
+    if (!m) return []
+    if (m[1].trim()) return [row]
+    const next = rows[i + 1]
+    return next && !next[1] && next[0].trim() ? [`${row}\n${next[0]}`] : []
+  })
+}
 
 export function splitReply(text: string): string[] {
   const bs = blocks(text)
@@ -69,25 +115,22 @@ export function splitReply(text: string): string[] {
   const parts: string[][][] = [[bs[0]]]
   bs.slice(1).forEach((b, k) => {
     const i = k + 1
-    const first = b[0].trim()
     const cut =
       (i === 1 && CORRECTED.test(bs[0][0].trim())) ||
-      HEADING.test(first) ||
-      isLead(b) ||
-      (i === bs.length - 1 && isQuestion(b))
+      (!isCode(b) &&
+        (HEADING.test(b[0].trim()) ||
+          isLead(b) ||
+          (i === bs.length - 1 && isQuestion(b))))
     if (cut) parts.push([b])
     else parts[parts.length - 1].push(b)
   })
   const out = parts.map((p) => p.map((b) => b.join('\n')).join('\n\n'))
   // Each part is read on its own: a link's reference definitions, wherever
   // the reply puts them, go with every part so its links still resolve
-  const defs = fenced(text)
-    .filter(([row, fence]) => !fence && DEFINITION.test(row))
-    .map(([row]) => row)
+  const defs = definitions(text)
   if (!defs.length || out.length < 2) return out
   return out.map((p) => {
-    const own = new Set(p.split('\n'))
-    const add = defs.filter((d) => !own.has(d))
+    const add = defs.filter((d) => !p.includes(d))
     return add.length ? `${p}\n\n${add.join('\n')}` : p
   })
 }
@@ -100,12 +143,12 @@ export function leadingCorrection(
   const bs = blocks(text)
   if (!bs.length || !CORRECTED.test(bs[0][0].trim())) return null
   return {
-    // Its words and punctuation, without the emphasis or spacing ("1.5
-    // seconds" is not "15 seconds")
+    // Its words and punctuation, without bold, code marks or spacing ("1.5
+    // seconds" is not "15 seconds", nor "user_id" "userid")
     key: bs[0]
       .join(' ')
       .toLowerCase()
-      .replace(/[*_`]/g, '')
+      .replace(/\*\*|__|`/g, '')
       .replace(/\s+/g, ' ')
       .trim(),
     rest: bs
