@@ -22,6 +22,10 @@ const DEFINITION = /^ {0,3}\[[^\]]+\]:/
 const INTERRUPTS =
   /^ {0,3}(?:#{1,6}(?:\s|$)|>|([-*_])(?: *\1){2,} *$|[-+*]\s+\S|1[.)]\s+\S)/
 
+// A block of one row, after which a new block starts: a heading or a
+// thematic break
+const ONE_ROW = /^ {0,3}(?:#{1,6}(?:\s|$)|([-*_])(?: *\1){2,} *$)/
+
 // What closes a title that opens with each mark
 const TITLE_CLOSE: Record<string, string> = { '"': '"', "'": "'", '(': ')' }
 
@@ -135,12 +139,23 @@ const isCode = (b: string[]) => FENCE.test(b[0]) || isIndented(b[0])
 function definitions(text: string): string[] {
   const rows = code(text)
   const out: string[] = []
-  // The rows a definition took (its destination, its title's rows) are its
-  // own, never a definition of their own, nor are those of one left
-  // unfinished: that is a paragraph, which a definition cannot break into
+  // A definition only starts a block: after a blank row, code, a heading, a
+  // thematic break or another definition. A row under a paragraph, a list
+  // item or a quote goes on with it (a lazy continuation), and so do the
+  // rows a definition took (its destination, its title's) or those of one
+  // left unfinished, which is a paragraph.
   let next = 0
+  let starts = true
   rows.forEach(([row, isCodeRow], i) => {
-    if (i < next || isCodeRow || !DEFINITION.test(row)) return
+    if (i < next) return
+    if (isCodeRow || !row.trim()) {
+      starts = true
+      return
+    }
+    if (!starts || !DEFINITION.test(row)) {
+      starts = ONE_ROW.test(row)
+      return
+    }
     let def = row
     for (
       next = i + 1;
@@ -153,7 +168,8 @@ function definitions(text: string): string[] {
     ) {
       def += `\n${rows[next][0]}`
     }
-    if (!unfinished(def)) out.push(def)
+    starts = !unfinished(def)
+    if (starts) out.push(def)
   })
   return out
 }

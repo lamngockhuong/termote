@@ -131,13 +131,14 @@ describe('splitReply with fences and links', () => {
       'A [x].\n\n[x]: /x',
       '## B\n\n[d]: /safe "Long\n## Stop\n[x]: /x',
     ])
-    expect(
-      splitReply(
-        'A [y].\n\n## B\n\n[d]: /s "L\n- item\n[y]: /y\n> q\n***\n1. one',
-      ),
-    ).toEqual([
-      'A [y].\n\n[y]: /y',
-      '## B\n\n[d]: /s "L\n- item\n[y]: /y\n> q\n***\n1. one',
+    // A list item, quote or paragraph goes on over the next row (a lazy
+    // continuation): a definition there is its text. After a thematic
+    // break, a heading or another definition a new one starts.
+    const lazy =
+      'A [y] [z] [p] [t] [u].\n\n## B\n\n[d]: /s "L\n- item\n[y]: /y\n\n> q\n[z]: /z\n\nText\n[p]: /p\n\n***\n[t]: /t\n[u]: /u'
+    expect(splitReply(lazy)).toEqual([
+      'A [y] [z] [p] [t] [u].\n\n[t]: /t\n[u]: /u',
+      lazy.slice(lazy.indexOf('## B')),
     ])
     // A definition quoted in a row of prose is not the part's own
     expect(
