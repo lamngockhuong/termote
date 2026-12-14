@@ -111,6 +111,8 @@ interface StartComposerProps {
   shellNote?: string
   // Drawn under a conversation of commands: no lead line
   compact?: boolean
+  // As wide as its parent (the Chat view's column), not its own max-width
+  fill?: boolean
 }
 
 // typed, when given, is called once the command is in the pane and before
@@ -147,6 +149,7 @@ export function StartComposer({
   onRunCommand,
   shellNote,
   compact,
+  fill,
 }: StartComposerProps) {
   const { t } = useT()
   const { settings } = useSettings()
@@ -368,7 +371,7 @@ export function StartComposer({
   const notice = error ?? (sending ? null : refused)
   const rows = Math.min(MAX_ROWS, Math.max(2, text.split('\n').length))
   return (
-    <div className="w-full max-w-2xl text-left">
+    <div className={`w-full text-left ${fill ? '' : 'max-w-2xl'}`}>
       {!compact && (
         <p className="mb-2 text-center">
           {shell ? t('chat.shell.lead') : t('chat.start.lead', { agent })}

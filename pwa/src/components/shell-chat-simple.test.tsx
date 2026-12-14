@@ -297,6 +297,12 @@ describe('SimpleShellChat', () => {
       const view = screen.getByRole('region', { name: 'Terminal' })
       expect(view).not.toHaveClass('max-w-[640px]')
       expect(view).toHaveClass('[scrollbar-gutter:stable_both-edges]')
+      // The composer under it fills the same column
+      expect(document.querySelector('[data-shell-composer]')).toHaveClass(
+        'mx-auto',
+        'w-full',
+        'max-w-[640px]',
+      )
     } finally {
       localStorage.removeItem('termote-settings')
     }

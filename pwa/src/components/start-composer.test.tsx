@@ -485,6 +485,14 @@ describe('StartComposer with the shell offered', () => {
     }
   })
 
+  it('keeps its own max-width unless it fills the column it is put in', () => {
+    const first = show({ compact: true })
+    expect(box().closest('.text-left')).toHaveClass('max-w-2xl')
+    first.unmount()
+    show({ compact: true, fill: true })
+    expect(box().closest('.text-left')).not.toHaveClass('max-w-2xl')
+  })
+
   it('keeps a draft with its recipient: an agent message never comes back as a command', () => {
     const run = vi.fn(async () => null)
     addShellRun(PANE, 'ls', { prompt: '$', before: [] })

@@ -197,7 +197,13 @@ export function SimpleShellChat({
           {text === null ? t('chat.shell.reading') : shown}
         </pre>
       </section>
-      <div className="flex w-full justify-center">{composer}</div>
+      {/* The composer fills the same column, its edges in line with the
+          text's */}
+      <div className="px-3">
+        <div data-shell-composer="" className={`flex justify-center ${column}`}>
+          {composer}
+        </div>
+      </div>
     </div>
   )
 }
