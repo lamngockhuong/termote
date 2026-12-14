@@ -20,6 +20,14 @@
   }
 }
 
+/* Another machine opens as a new page (utils/api-base.ts): the two pages
+   cross-fade instead of the screen going blank in between. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+}
+
 /* Nerd Font icons for the terminal (prompt themes, file icons). Only the
    icon code points use it; every other character keeps the monospace font. */
 @font-face {

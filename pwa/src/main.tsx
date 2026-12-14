@@ -2,6 +2,7 @@
 import './desktop-init'
 import { registerSW } from 'virtual:pwa-register'
 import type { ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import ReactDOM from 'react-dom/client'
 import App from './App'
 import { ThemeProvider } from './contexts/theme-context'
@@ -32,10 +33,13 @@ guardContextMenu()
 recordVersion(APP_INFO.version)
 
 function render(app: ReactNode) {
-  ReactDOM.createRoot(document.getElementById('root')!).render(
-    <ThemeProvider>
-      <I18nProvider>{app}</I18nProvider>
-    </ThemeProvider>,
+  const root = ReactDOM.createRoot(document.getElementById('root')!)
+  flushSync(() =>
+    root.render(
+      <ThemeProvider>
+        <I18nProvider>{app}</I18nProvider>
+      </ThemeProvider>,
+    ),
   )
 }
 

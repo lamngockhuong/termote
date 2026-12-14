@@ -232,6 +232,26 @@ const DEMO_HEAD = [
   '<meta name="twitter:card" content="summary_large_image" />',
 ].join('\n    ')
 
+// The app's entry blocks the first paint until it has run: main.tsx renders
+// the app at once (flushSync), so a page opened on another machine shows the
+// app from its first frame (cross-faded with the page before it, the
+// @view-transition rule in index.css) instead of a blank screen. Vite drops
+// the attribute from index.html, so it goes back on here.
+function renderBlockingEntry(): Plugin {
+  return {
+    name: 'termote-render-blocking-entry',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler(html) {
+        const entry = /<script type="module" crossorigin src=/
+        if (!entry.test(html)) throw new Error('no module entry script in index.html')
+        return html.replace(entry, '<script type="module" crossorigin blocking="render" src=')
+      },
+    },
+  }
+}
+
 // The demo page's head: its policy, after its last change (one hash per
 // inline script without attributes, the theme script, as the server allows
 // them), and DEMO_HEAD in place of the bare title
@@ -365,6 +385,7 @@ export default defineConfig(({ mode }) => {
       pdfjsAssets(base),
       excalidrawAssets(base),
       drawingModules(),
+      renderBlockingEntry(),
       mermaidSandbox(base, demo || desktop ? DEMO_CSP.sandbox : undefined),
       ...(demo ? [demoHead()] : []),
       ...(desktop ? [desktopOutput()] : []),
