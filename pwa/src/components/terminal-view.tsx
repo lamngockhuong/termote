@@ -976,13 +976,15 @@ export const TerminalView = forwardRef<TerminalHandle, Props>(
         layout()
       }
       apply()
-      const first = quoteFamilies(fontFamily)[0]
+      // Each name of a list: the one drawn may be a later one, the first
+      // missing on this device
       const fonts = (document as { fonts?: FontFaceSet }).fonts
-      if (first && fonts?.load)
-        fonts
-          .load(`16px ${first}`)
-          .then((faces) => faces.length > 0 && apply(true))
-          .catch(() => {})
+      if (fonts?.load)
+        for (const family of quoteFamilies(fontFamily))
+          fonts
+            .load(`16px ${family}`)
+            .then((faces) => faces.length > 0 && apply(true))
+            .catch(() => {})
       return () => {
         live = false
       }

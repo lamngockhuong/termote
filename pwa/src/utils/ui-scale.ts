@@ -15,10 +15,13 @@ export function resolveUiScale(value: unknown): UiScale {
 }
 
 // Kept for the window (sessionStorage) once it was asked for a size: until
-// then 100 is the webview's own size and nothing is sent.
+// then 100 is the webview's own size and nothing is sent. Also kept in memory,
+// so a page whose storage is blocked still sets a zoomed window back to 100.
 const ZOOMED_KEY = 'termote-ui-scale-sent'
+let zoomedHere = false
 
 function zoomedBefore(): boolean {
+  if (zoomedHere) return true
   try {
     return sessionStorage.getItem(ZOOMED_KEY) === '1'
   } catch {
@@ -27,10 +30,15 @@ function zoomedBefore(): boolean {
 }
 
 function markZoomed(): void {
+  zoomedHere = true
   try {
     sessionStorage.setItem(ZOOMED_KEY, '1')
   } catch {}
 }
+
+// One request at a time, in the order the sizes were picked, so the last
+// size picked is the one the window ends at
+let queue: Promise<unknown> = Promise.resolve()
 
 // Asks the app to zoom this window; a failure is dropped (the page stays at
 // the size it has), and a browser does nothing. At the default 100, a window
@@ -40,9 +48,16 @@ export function applyUiScale(percent: UiScale): void {
   const size = resolveUiScale(percent)
   if (size === DEFAULT_UI_SCALE && !zoomedBefore()) return
   markZoomed()
-  fetch(ZOOM_PATH, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ percent: size }),
-  }).catch(() => {})
+  queue = queue.then(() =>
+    fetch(ZOOM_PATH, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ percent: size }),
+    }).catch(() => {}),
+  )
+}
+
+export function resetUiScaleForTest(): void {
+  zoomedHere = false
+  queue = Promise.resolve()
 }

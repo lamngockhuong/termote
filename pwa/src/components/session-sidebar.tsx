@@ -1662,16 +1662,24 @@ export function SessionSidebar({
           </>
         }
       >
-        {pinned}
-        {machines}
-        <div ref={sheetListRef} className="flex flex-col gap-2 px-2 pb-3 pt-1">
-          {showAddForm && addForm}
-          {newGroupButton}
-          {searchField}
-          {sessionList}
-          {hiddenLine}
-          {groupContextMenu}
-        </div>
+        {/* At the sidebar text size too, under the sheet's own header */}
+        {zoomSidebarBody(
+          <>
+            {pinned}
+            {machines}
+            <div
+              ref={sheetListRef}
+              className="flex flex-col gap-2 px-2 pb-3 pt-1"
+            >
+              {showAddForm && addForm}
+              {newGroupButton}
+              {searchField}
+              {sessionList}
+              {hiddenLine}
+              {groupContextMenu}
+            </div>
+          </>,
+        )}
       </Sheet>
     )
   }

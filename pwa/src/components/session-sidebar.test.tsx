@@ -677,6 +677,26 @@ describe('SessionSidebar — text size', () => {
       ),
     ).toBe(false)
   })
+
+  it("zooms a phone sheet's list too, its header kept", () => {
+    localStorage.setItem(
+      'termote-settings',
+      JSON.stringify({ sidebarScale: 85 }),
+    )
+    render(<SessionSidebar sessions={SESSIONS} {...props} isMobile isOpen />)
+    const body = document.querySelector('[data-sidebar-body]') as HTMLElement
+    expect(body.style.zoom).toBe('0.85')
+    expect(body.textContent).toContain(SESSIONS[0].name)
+    expect(
+      within(body).queryByRole('button', { name: 'Close sessions' }),
+    ).toBeNull()
+  })
+
+  it('leaves a phone sheet as it was at the default 100%', () => {
+    render(<SessionSidebar sessions={SESSIONS} {...props} isMobile isOpen />)
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(document.querySelector('[data-sidebar-body]')).toBeNull()
+  })
 })
 
 describe('SessionSidebar — desktop on a touch screen', () => {

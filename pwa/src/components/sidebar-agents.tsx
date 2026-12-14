@@ -143,7 +143,12 @@ function AgentsSection({
   // While dragging, only this follows the pointer; it is saved on release.
   const [height, setHeight] = useState(loadHeight)
   const [dragHeight, setDragHeight] = useState<number | null>(null)
-  const drag = useRef<{ y: number; height: number; last: number } | null>(null)
+  const drag = useRef<{
+    y: number
+    height: number
+    last: number
+    zoom: number
+  } | null>(null)
   const max = maxHeight(room)
   const shown = clampHeight(dragHeight ?? height, max)
   const commit = (next: number) => {
@@ -155,14 +160,19 @@ function AgentsSection({
     // No text selection while dragging
     e.preventDefault()
     e.currentTarget.setPointerCapture?.(e.pointerId)
-    drag.current = { y: e.clientY, height: shown, last: shown }
+    // In a zoomed sidebar (Sidebar text size) a CSS pixel of the height is
+    // more or less than a pixel of the pointer's move
+    const zoom =
+      (e.currentTarget as HTMLElement & { currentCSSZoom?: number })
+        .currentCSSZoom || 1
+    drag.current = { y: e.clientY, height: shown, last: shown, zoom }
     setDragHeight(shown)
   }
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
     const d = drag.current
     if (!d) return
     // The handle is on the top edge: moving up makes the section taller.
-    d.last = clampHeight(d.height + d.y - e.clientY, max)
+    d.last = clampHeight(d.height + Math.round((d.y - e.clientY) / d.zoom), max)
     setDragHeight(d.last)
   }
   const endDrag = () => {

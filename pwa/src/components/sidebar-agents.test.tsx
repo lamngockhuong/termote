@@ -253,6 +253,19 @@ describe('SidebarAgents', () => {
     expect(height()).toBe(px(AGENTS_HEIGHT_MIN))
   })
 
+  it('follows the pointer in a zoomed sidebar', () => {
+    renderAgents()
+    // At 80%, a CSS pixel of the height is 0.8 of the pointer's
+    Object.defineProperty(handle(), 'currentCSSZoom', { value: 0.8 })
+    fireEvent.pointerDown(handle(), { button: 0, clientY: 500 })
+    fireEvent.pointerMove(handle(), { clientY: 420 })
+    expect(height()).toBe(px(AGENTS_HEIGHT_DEFAULT + 100))
+    fireEvent.pointerUp(handle())
+    expect(localStorage.getItem('sidebar-agents-height')).toBe(
+      String(AGENTS_HEIGHT_DEFAULT + 100),
+    )
+  })
+
   it('takes at most 70% of the sidebar, measured as it changes', () => {
     let resize: () => void = () => {}
     vi.stubGlobal(

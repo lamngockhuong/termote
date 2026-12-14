@@ -1,6 +1,6 @@
 /// <reference types="vitest" />
 import { createHash } from 'node:crypto'
-import { cpSync, createReadStream, existsSync, readFileSync, rmSync, statSync } from 'node:fs'
+import { cpSync, createReadStream, existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join, normalize, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -108,6 +108,28 @@ const PDFJS_FILES = [
   'wasm/openjpeg_nowasm_fallback.js',
   'wasm/jbig2_nowasm_fallback.js',
 ]
+
+// The licenses of the fonts Settings offers (assets/fonts/bundled), next to
+// the fonts in the build: their licenses ask that each copy carry them. Out
+// of the precache with the fonts.
+const BUNDLED_FONTS_DIR = fileURLToPath(
+  new URL('./src/assets/fonts/bundled/', import.meta.url),
+)
+function bundledFontLicenses(): Plugin {
+  return {
+    name: 'termote-bundled-font-licenses',
+    apply: 'build',
+    generateBundle() {
+      for (const name of readdirSync(BUNDLED_FONTS_DIR))
+        if (/^LICENSE-.+\.txt$/.test(name))
+          this.emitFile({
+            type: 'asset',
+            fileName: `assets/fonts/${name}`,
+            source: readFileSync(join(BUNDLED_FONTS_DIR, name)),
+          })
+    },
+  }
+}
 
 function pdfjsAssets(base: string): Plugin {
   let outDir = 'dist'
@@ -386,6 +408,7 @@ export default defineConfig(({ mode }) => {
     },
     plugins: [
       react(),
+      bundledFontLicenses(),
       pdfjsAssets(base),
       excalidrawAssets(base),
       drawingModules(),

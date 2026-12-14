@@ -76,4 +76,8 @@ describe('the fonts shipped with Termote', () => {
     expect(viteConfig).toContain("'**/assets/fonts/**'")
     expect(viteConfig).toContain("return 'assets/fonts/[name]-[hash][extname]'")
   })
+  it('carry their licenses into the build', () => {
+    expect(viteConfig).toContain('bundledFontLicenses(),')
+    expect(viteConfig).toMatch(/fileName: `assets\/fonts\/\$\{name\}`/)
+  })
 })

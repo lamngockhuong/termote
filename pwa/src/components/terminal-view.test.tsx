@@ -1844,6 +1844,20 @@ describe('TerminalView', () => {
       expect(term.clearTextureAtlas).toHaveBeenCalledTimes(1)
     })
 
+    it('waits for each font of a list, not only the first', async () => {
+      load.mockImplementation(async (font: string) =>
+        font.includes('Termote Space Mono') ? [{}] : [],
+      )
+      const { ref } = renderView({ fontFamily: 'Nope, Termote Space Mono' })
+      expect(load.mock.calls.map((c) => c[0])).toEqual([
+        '16px "Nope"',
+        '16px "Termote Space Mono"',
+      ])
+      await act(async () => {})
+      expect(bridge.remeasureTerminalFont).toHaveBeenCalledTimes(1)
+      expect(bridge.remeasureTerminalFont).toHaveBeenCalledWith(ref.current)
+    })
+
     it('leaves the cells alone when no face loaded, the load failed or the view is gone', async () => {
       load.mockResolvedValue([])
       renderView({ fontFamily: 'Hack' })
