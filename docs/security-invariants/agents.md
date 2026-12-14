@@ -468,7 +468,7 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   `--x=y` and any abbreviation of 4+ letters, a short one anywhere in a cluster), so a mode stays the
   only way to loosen an agent; a file that cannot be read, a newer format or a list that fails the
   check gives no extra flags (logged once), never a refused start. Every token goes through
-  `shellQuote`. A start with a mode or extra flags logs `audit: agent_start` with the pane, kind, mode,
+  `shellQuote`. A start whose mode adds flags, or with extra flags, logs `audit: agent_start` with the pane, kind, mode,
   the count of extra flags and their SHA-256 (NUL-joined), never the flags; the CLI's line adds `mode`
   at its end. The answer carries `mode` and `extraFlags` (their count). Accepted gaps: the flags and
   the mode are arguments of the agent for its life (`ps`), so they are not for secrets (Settings says

@@ -520,7 +520,8 @@ khởi động agent đó trong pane, kèm luôn tin nhắn ấy.
   Ở chế độ **Bỏ qua mọi quyền**, Claude Code hiện cảnh báo của chính nó trước, bạn trả lời trong chế độ xem
   Chat như một câu hỏi tin cậy; Claude Code từ chối chế độ này khi chạy bằng root. Server hoặc máy quá cũ,
   chưa hiểu chế độ, không hiện chip chế độ và luôn khởi động agent ở chế độ mặc định, dù Cài đặt đang chọn
-  chế độ nào. Khi đăng nhập không cần mật khẩu (`--no-auth`), chỉ các chế độ vẫn hỏi bạn mới được đưa ra.
+  chế độ nào. Khi đăng nhập không cần mật khẩu (`--no-auth`), chỉ có Mặc định (không thêm tham số
+  nào, tức chế độ mặc định agent tự cấu hình) và các chế độ vẫn hỏi bạn (Lập kế hoạch, Chỉ đọc).
 - Trong ứng dụng desktop, **Cài đặt → Ứng dụng desktop → Tham số bổ sung khi khởi động agent** thêm tham số vào mọi
   lần khởi động và tiếp tục phiên từ trình duyệt hay ứng dụng (không bao giờ từ CLI, cũng không khi gửi `/resume`
   cho agent đang chạy sẵn), chẳng hạn `--model=opus` (giá trị luôn
@@ -528,7 +529,9 @@ khởi động agent đó trong pane, kèm luôn tin nhắn ấy.
   Các tham số này không đổi được quyền, sandbox, file cài đặt, server MCP hay phiên (hãy dùng chế độ), và chúng
   hiện trong `ps`, nên đừng đặt bí mật vào đó. Khi một lần khởi động có tham số bổ sung thoát ngay mà bạn vẫn
   đang ở pane đó, Termote đề nghị **Thử lại không kèm tham số bổ sung**: một lần bấm là khởi động lại, kèm luôn
-  tin nhắn đầu tiên của bạn.
+  tin nhắn đầu tiên của bạn. Với Codex và OpenCode trên shell không truyền được prompt (PowerShell), tin nhắn đó
+  được hiện kèm nút sao chép để bạn gửi trong terminal, nên lần thử lại khởi động agent không kèm nó: hãy sao chép
+  nó trước.
 - Trước khi gõ lệnh, Termote nhấn Ctrl+C trong pane, để dòng đang gõ dở, dấu nhắc tiếp dòng hay heredoc
   không nuốt mất lệnh. Pane đang chạy thứ khác thì bị từ chối và không có gì được gõ.
 - Tin nhắn của bạn hiện ngay, kèm một dòng đang làm việc bên dưới; khi agent đã ghi tin đó vào phiên, hội
@@ -641,8 +644,11 @@ trong tab này, và **Đăng xuất và xóa dữ liệu trên thiết bị này
 
 Phiên được tiếp tục từ trình duyệt hay ứng dụng desktop chạy ở chế độ của agent trong **Cài đặt → Chat**, kèm
 các tham số bổ sung của ứng dụng desktop. Nếu phiên được mở bằng `/resume` trong một agent đang chạy sẵn ở pane,
-agent đó giữ chế độ của nó và không nhận tham số bổ sung nào, Termote sẽ báo cho bạn. Server hoặc máy chưa hiểu
-chế độ sẽ tiếp tục phiên ở chế độ mặc định của agent, dù Cài đặt đang chọn chế độ nào. Khi chế độ trong Cài đặt cho agent tự làm mà không hỏi
+agent đó giữ chế độ của nó và không nhận tham số bổ sung nào, Termote sẽ báo cho bạn. Server hoặc máy cũ chưa hiểu
+chế độ sẽ tiếp tục phiên trong một tiến trình mới ở chế độ mặc định của agent, dù Cài đặt đang chọn chế độ nào;
+còn `/resume` trong agent đang chạy ở đó giữ chế độ của agent ấy mà không báo gì. Khi đăng nhập không cần mật
+khẩu (`--no-auth`), chế độ nới quyền trong Cài đặt không được dùng: phiên tiếp tục ở chế độ Mặc định, và cạnh
+nút Tiếp tục không có nhãn nào. Khi chế độ trong Cài đặt cho agent tự làm mà không hỏi
 bạn, cạnh nút Tiếp tục có nhãn màu cảnh báo ghi tên chế độ (ví dụ **Chế độ trong Cài đặt: Bỏ qua mọi quyền**).
 
 Mọi pane đều liệt kê được các phiên Claude Code, Codex và OpenCode đã chạy trong thư mục của nó: thư mục gốc

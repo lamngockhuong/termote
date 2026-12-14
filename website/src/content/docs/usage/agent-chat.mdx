@@ -549,8 +549,8 @@ sessions to resume below. Your first message starts that agent in the pane with 
   `default`, `plan` and `read-only`). Started in **Bypass permissions**, Claude Code first shows its
   own warning, answered in the Chat view like a trust question; it refuses this mode when it runs as
   root. A server or machine too old for modes shows no mode chip and starts the agent in its default mode,
-  whatever mode Settings holds. Where you sign in without a password (`--no-auth`), only the modes that
-  ask are offered.
+  whatever mode Settings holds. Where you sign in without a password (`--no-auth`), only Default (no flag:
+  the agent's own configured default) and the named modes that ask (Plan, Read only) are offered.
 - In the desktop app, **Settings → Desktop app → Extra flags when an agent starts** adds flags to
   every start and resume from a browser or the app (never from the CLI, nor a `/resume` sent to an agent
   already running), such as `--model=opus` (a value always goes
@@ -558,7 +558,9 @@ sessions to resume below. Your first message starts that agent in the pane with 
   They cannot change permissions, the sandbox, settings files, MCP servers or the session (use the
   mode), and they show in `ps`, so keep secrets out of them. A start with extra flags that exits at
   once offers **Retry without extra flags** while you are still on its pane, which starts it again with
-  your first message in one click.
+  your first message in one click. Codex and OpenCode on a shell that cannot pass the prompt (PowerShell)
+  show that message with Copy, for you to send in the terminal, so the retry starts them without it: copy it
+  first.
 - Before typing the command, Termote presses Ctrl+C in the pane, so a half-typed line, a
   continuation prompt or a heredoc does not take the command. A pane running anything else is
   refused with nothing typed.
@@ -678,8 +680,11 @@ start composer; they are kept in this tab only, and **Log out and clear this dev
 
 A session resumed from a browser or the desktop app starts in its agent's mode from
 **Settings → Chat**, with the desktop app's extra flags. Opened with `/resume` in an agent already
-running in the pane, it keeps that agent's mode and gets no extra flags, and Termote says so. A server
-or machine without modes resumes it in the agent's default mode, whatever mode Settings holds. When the mode in Settings lets
+running in the pane, it keeps that agent's mode and gets no extra flags, and Termote says so. An older
+server or machine without modes resumes in a new process in the agent's default mode, whatever mode
+Settings holds, and `/resume` in a running agent there keeps that agent's mode without a notice. Where
+you sign in without a password (`--no-auth`), a mode in Settings that loosens is not used: the session
+resumes in Default, with no label by the Resume buttons. When the mode in Settings lets
 the agent act without asking you, the Resume buttons name it in the warning colour (for example
 **Mode in Settings: Bypass permissions**).
 
