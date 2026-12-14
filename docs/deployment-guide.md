@@ -309,6 +309,8 @@ The port never moves when:
   other than the default as chosen). `--port auto` lets it move again;
 - `--cloudflare` or `--proxy-client-header` is set, given or saved: the tunnel or proxy you run points at the
   port, so the command fails instead;
+- a process of another user of this machine listens on the port: links, bookmarks and the installed app
+  still open that port, so the command fails and names it;
 - the server only starts at login (`serve`): only the CLI moves a port.
 
 The native server never takes the container's saved port, and on Windows the container never takes the
