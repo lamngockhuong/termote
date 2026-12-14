@@ -78,6 +78,14 @@ describe('splitReply with fences and links', () => {
     expect(splitReply('    ## a\n\n    b\n\n')).toEqual([
       '    ## a\n\n    b\n\n',
     ])
+    // A long blank run is read once, not once per row
+    const gap = '\n'.repeat(50_001)
+    const started = performance.now()
+    expect(splitReply(`Example:\n\n    a${gap}    b\n\n## c`)).toEqual([
+      `Example:\n\n    a${gap}    b`,
+      '## c',
+    ])
+    expect(performance.now() - started).toBeLessThan(1000)
     // Indented rows right under a paragraph are not code
     expect(splitReply('Intro\n    ## x\n\n## Next')).toEqual([
       'Intro\n    ## x',
@@ -110,6 +118,13 @@ describe('splitReply with fences and links', () => {
     ).toEqual([
       "A [e].\n\n[e]: <a b> (one\ntwo)\n[f]: /f '\nT'\n[g]: /g x",
       "## B\n\n[e]: <a b> (one\ntwo)\n[f]: /f '\nT'\n[g]: /g x",
+    ])
+    // A definition quoted in a row of prose is not the part's own
+    expect(
+      splitReply('Example: [d]: /docs\n\n## B\n\nSee [d].\n\n[d]: /docs'),
+    ).toEqual([
+      'Example: [d]: /docs\n\n[d]: /docs',
+      '## B\n\nSee [d].\n\n[d]: /docs',
     ])
     // A title's rows are its text, never a definition of their own
     expect(

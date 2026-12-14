@@ -72,6 +72,8 @@ function code(text: string): [string, boolean][] {
   const blank = (i: number) => !rows[i][1] && rows[i][0].trim() === ''
   const indented = (i: number) => !rows[i][1] && isIndented(rows[i][0])
   let open = false
+  // The first row after the blank run being read: each run scanned once
+  let runEnd = 0
   return rows.map(([row, fence], i) => {
     if (fence) {
       open = false
@@ -85,9 +87,11 @@ function code(text: string): [string, boolean][] {
       open = false
       return [row, false]
     }
-    let j = i + 1
-    while (j < rows.length && blank(j)) j++
-    return [row, open && j < rows.length && indented(j)]
+    if (i >= runEnd) {
+      runEnd = i + 1
+      while (runEnd < rows.length && blank(runEnd)) runEnd++
+    }
+    return [row, open && runEnd < rows.length && indented(runEnd)]
   })
 }
 
@@ -166,7 +170,9 @@ export function splitReply(text: string): string[] {
   const defs = definitions(text)
   if (!defs.length || out.length < 2) return out
   return out.map((p) => {
-    const add = defs.filter((d) => !p.includes(d))
+    // A definition the part holds as rows of its own, not words in a row
+    const own = `\n${p}\n`
+    const add = defs.filter((d) => !own.includes(`\n${d}\n`))
     return add.length ? `${p}\n\n${add.join('\n')}` : p
   })
 }
