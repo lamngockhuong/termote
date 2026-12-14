@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -59,6 +60,64 @@ func (t *tailBuffer) text() (string, bool) {
 		}
 	}
 	return string(b), t.dropped
+}
+
+// maxCursorScreen caps the screen a cursor read returns, in bytes: past it
+// the cursor is not reported.
+const maxCursorScreen = 1 << 20
+
+// paneCursorReader is a backend that can tell where a pane's cursor is
+// (tmux, never psmux). Herdr and herdr-core give no terminal cursor in
+// what they read, Zellij none at all: their text comes without one.
+type paneCursorReader interface {
+	// ReadCursor reads, at once, the cursor's cell on the visible screen
+	// and that screen's rows (unjoined, no escapes).
+	ReadCursor(ctx context.Context, paneID string) (paneCursor, error)
+}
+
+// paneCursor is the cursor's column and row (from 0, in cells, on the
+// visible screen) and the screen's rows as read with it.
+type paneCursor struct {
+	Col, Row int
+	rows     []string
+}
+
+// cellsAtMost is how many cells s takes at most: one per ASCII character,
+// two for any other (a wide letter takes two, most others one), so a row
+// is never taken for shorter than it is.
+func cellsAtMost(s string) int {
+	n := 0
+	for _, r := range s {
+		if r < utf8.RuneSelf {
+			n++
+		} else {
+			n += 2
+		}
+	}
+	return n
+}
+
+// atEnd reports whether the cursor sits past the last character of text's
+// last line, with nothing after it: the cursor's row holds something, every
+// row below is blank, the row ends at or before the cursor's column, and
+// the row is how text's last line ends (a line wrapped over several rows
+// ends with its last one). The row is cleaned as text was, so text typed
+// between the two reads makes them differ and the answer false.
+func (c paneCursor) atEnd(text string) bool {
+	if c.Row < 0 || c.Row >= len(c.rows) || c.Col < 0 {
+		return false
+	}
+	for _, below := range c.rows[c.Row+1:] {
+		if cleanPaneText(below) != "" {
+			return false
+		}
+	}
+	row := cleanPaneText(c.rows[c.Row])
+	if row == "" || strings.Contains(row, "\n") || cellsAtMost(row) > c.Col {
+		return false
+	}
+	last := text[strings.LastIndexByte(text, '\n')+1:]
+	return strings.HasSuffix(last, row)
 }
 
 // cleanPaneText removes control characters other than tab and line break
@@ -140,7 +199,16 @@ func handlePaneText(m Mux, agent *agentAPI) http.HandlerFunc {
 		if text != "" {
 			count = strings.Count(text, "\n") + 1
 		}
+		reply := map[string]any{"text": text, "lines": count, "truncated": truncated, "more": more && !truncated}
+		// The cursor, read after the text: a failed read only leaves it out
+		if cr, ok := m.(paneCursorReader); ok {
+			if c, err := cr.ReadCursor(ctx, r.PathValue("id")); err != nil {
+				log.Printf("pane text cursor: %v", err)
+			} else {
+				reply["cursor"] = map[string]any{"col": c.Col, "row": c.Row, "atEnd": c.atEnd(text)}
+			}
+		}
 		w.Header().Set("Cache-Control", "no-store")
-		jsonOK(w, map[string]any{"text": text, "lines": count, "truncated": truncated, "more": more && !truncated})
+		jsonOK(w, reply)
 	}
 }

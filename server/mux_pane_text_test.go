@@ -371,3 +371,145 @@ func TestHerdrReadTextWriteError(t *testing.T) {
 		t.Error("write error lost")
 	}
 }
+
+// cursorMux is a fakeMux that also reads the cursor.
+type cursorMux struct {
+	*fakeMux
+	cursor paneCursor
+	err    error
+}
+
+func (c *cursorMux) ReadCursor(_ context.Context, id string) (paneCursor, error) {
+	c.calls = append(c.calls, "cursor "+id)
+	return c.cursor, c.err
+}
+
+type paneCursorReply struct {
+	Cursor *struct {
+		Col   int  `json:"col"`
+		Row   int  `json:"row"`
+		AtEnd bool `json:"atEnd"`
+	} `json:"cursor"`
+}
+
+func TestPaneTextCursor(t *testing.T) {
+	read := func(m Mux) paneCursorReply {
+		t.Helper()
+		rec := serve(newTestHandler(t, m), apiRequest(http.MethodGet, "/api/mux/panes/%253/text", ""))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status %d: %s", rec.Code, rec.Body)
+		}
+		var r paneCursorReply
+		if err := json.Unmarshal(rec.Body.Bytes(), &r); err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	f := &fakeMux{caps: &Caps{PaneText: true}, text: "out\nready: \n"}
+	// A backend that reads no cursor answers none
+	if r := read(f); r.Cursor != nil {
+		t.Errorf("cursor %+v from a backend without one", r.Cursor)
+	}
+	f.calls = nil
+	c := &cursorMux{fakeMux: f, cursor: paneCursor{Col: 7, Row: 1, rows: []string{"out", "ready: ", "", ""}}}
+	r := read(c)
+	if r.Cursor == nil || r.Cursor.Col != 7 || r.Cursor.Row != 1 || !r.Cursor.AtEnd {
+		t.Errorf("cursor = %+v, want 7,1 at the end", r.Cursor)
+	}
+	if got := strings.Join(f.calls, ","); got != "text %3=1000,cursor %3" {
+		t.Errorf("calls %q: the cursor is read after the text", got)
+	}
+	// A failed cursor read leaves it out, the text still answered
+	c.err = errors.New("tmux gone")
+	if r := read(c); r.Cursor != nil {
+		t.Errorf("cursor %+v after a failed read", r.Cursor)
+	}
+}
+
+func TestPaneCursorAtEnd(t *testing.T) {
+	screen := func(rows ...string) []string { return rows }
+	for _, tc := range []struct {
+		name string
+		c    paneCursor
+		text string
+		want bool
+	}{
+		{"empty prompt", paneCursor{Col: 7, Row: 0, rows: screen("ready: ", "")}, "ready:", true},
+		// The text typed is part of the line: still at its end, so the PWA
+		// compares the line with the prompts it knows
+		{"typed text", paneCursor{Col: 13, Row: 0, rows: screen("ready: echo >")}, "ready: echo >", true},
+		{"cursor moved left", paneCursor{Col: 7, Row: 0, rows: screen("ready: echo >")}, "ready: echo >", false},
+		{"rows below", paneCursor{Col: 7, Row: 0, rows: screen("ready: ", "more")}, "ready:\nmore", false},
+		{"blank cursor row", paneCursor{Col: 0, Row: 1, rows: screen("ready: ", "")}, "ready:", false},
+		{"row off the screen", paneCursor{Col: 0, Row: 5, rows: screen("ready: ")}, "ready:", false},
+		{"negative", paneCursor{Col: -1, Row: 0, rows: screen("$ ")}, "$", false},
+		// Typed between the text read and the cursor read
+		{"changed since the text", paneCursor{Col: 9, Row: 0, rows: screen("ready: ab")}, "ready:", false},
+		// A wrapped line ends with its last row
+		{"wrapped", paneCursor{Col: 4, Row: 1, rows: screen("long-prompt-xxxx", "end$ ")}, "long-prompt-xxxxend$", true},
+		// A wide letter may take two cells: never taken for shorter
+		{"wide letters", paneCursor{Col: 3, Row: 0, rows: screen("❯❯ ")}, "❯❯", false},
+		{"wide letters fit", paneCursor{Col: 4, Row: 0, rows: screen("❯❯ ")}, "❯❯", true},
+		{"escape in the row", paneCursor{Col: 5, Row: 0, rows: screen("\x1b[1m$")}, "[1m$", true},
+	} {
+		if got := tc.c.atEnd(tc.text); got != tc.want {
+			t.Errorf("%s: atEnd = %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}
+
+func TestTmuxReadCursor(t *testing.T) {
+	usePsmux(t, false)
+	args := useFakeTmuxScript(t, map[string]fakeTmuxReply{
+		"display-message": {out: "7 1\nout\nready: \n\n"},
+	})
+	c, err := (tmuxMux{}).ReadCursor(context.Background(), "%3")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Col != 7 || c.Row != 1 || strings.Join(c.rows, "|") != "out|ready: |" {
+		t.Errorf("cursor = %+v", c)
+	}
+	// One tmux call, argv only: the screen read with the cursor, unjoined,
+	// no escapes
+	if got := args(); got != "display-message -p -t %3 #{cursor_x} #{cursor_y} ; capture-pane -p -t %3\n" {
+		t.Errorf("args %q", got)
+	}
+	var ie inputError
+	if _, err := (tmuxMux{}).ReadCursor(context.Background(), "nope;"); !errors.As(err, &ie) {
+		t.Errorf("bad id: %v", err)
+	}
+	// A pane gone: nothing, or tmux's error
+	useFakeTmuxScript(t, map[string]fakeTmuxReply{"display-message": {out: ""}})
+	if _, err := (tmuxMux{}).ReadCursor(context.Background(), "%3"); err == nil {
+		t.Error("no cursor read from nothing")
+	}
+	useFakeTmuxScript(t, map[string]fakeTmuxReply{"display-message": {stderr: "can't find pane: %3", code: 1}})
+	if _, err := (tmuxMux{}).ReadCursor(context.Background(), "%3"); !errors.Is(err, errUnknownPane) {
+		t.Errorf("missing pane: %v", err)
+	}
+	useFakeTmuxScript(t, map[string]fakeTmuxReply{"display-message": {stderr: "server exited", code: 1}})
+	if _, err := (tmuxMux{}).ReadCursor(context.Background(), "%3"); err == nil || errors.As(err, &ie) {
+		t.Errorf("tmux failure: %v", err)
+	}
+	big := "0 0\n" + strings.Repeat("x", maxCursorScreen+1)
+	useFakeTmuxScript(t, map[string]fakeTmuxReply{"display-message": {out: big}})
+	if _, err := (tmuxMux{}).ReadCursor(context.Background(), "%3"); err == nil {
+		t.Error("a screen past the limit gave a cursor")
+	}
+	usePsmux(t, true)
+	if _, err := (tmuxMux{}).ReadCursor(context.Background(), "1"); !errors.Is(err, errUnsupported) {
+		t.Errorf("psmux: %v", err)
+	}
+}
+
+// Only tmux reads a cursor: Herdr and herdr-core read none in what they
+// give, Zellij none at all, so Chat offers no commands there.
+func TestPaneCursorBackends(t *testing.T) {
+	var _ paneCursorReader = tmuxMux{}
+	for name, m := range map[string]Mux{"herdr": &herdrMux{}, "hc": &hcMux{}, "zellij": &zellijMux{}} {
+		if _, ok := m.(paneCursorReader); ok {
+			t.Errorf("%s reads a cursor", name)
+		}
+	}
+}

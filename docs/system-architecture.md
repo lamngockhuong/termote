@@ -371,7 +371,7 @@ GET    /api/mux/worktree-setup/runs/{runId}[/log]           → {runId, kind, st
 GET    /api/mux/worktree-setup/proposal                     → {id, repoName, entry, current, stale, expiresAt, canGrant}   (POST: local socket only; apply/DELETE: canGrant)
 POST   /api/mux/panes/{id}/keys    body: {keys}                 → {ok}
 POST   /api/mux/panes/{id}/scroll  body: {lines}                → {ok}   (caps.scroll or caps.altScroll, else 501)
-GET    /api/mux/panes/{id}/text?lines=N                         → {text, lines, truncated, more} | {error, code}   (caps.paneText; full only)
+GET    /api/mux/panes/{id}/text?lines=N                         → {text, lines, truncated, more, cursor?} | {error, code}   (caps.paneText; full only; cursor {col, row, atEnd}: tmux)
 GET    /api/mux/health             → {status, apiVersion, backend, version, pid, install}
 POST   /api/mux/logout             body: {}                      → 204   (sign-in on only, else 404)
 POST   /api/mux/devices/pair       body: {role, name?, validFor?}  → {code, expiresAt, expiresIn, url, qr, validFor} | {error, code}   (full only; sign-in on, else 501; 400 invalid_validity, 403 full_needs_password)

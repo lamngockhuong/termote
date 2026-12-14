@@ -1772,6 +1772,42 @@ func (tmuxMux) ReadText(ctx context.Context, paneID string, lines int, w io.Writ
 	return history > lines, nil
 }
 
+// ReadCursor reads the cursor's cell and the visible screen in one tmux
+// call (display-message, then capture-pane, chained with ";" as argv), so
+// tmux answers both from the same moment. No -e, no -J: the rows as the
+// screen shows them. Not on psmux.
+func (tmuxMux) ReadCursor(ctx context.Context, paneID string) (paneCursor, error) {
+	if tmuxIsPsmux {
+		return paneCursor{}, errUnsupported
+	}
+	p, ok := parseTmuxPaneID(paneID)
+	if !ok {
+		return paneCursor{}, inputError("invalid pane id")
+	}
+	cmd := tmuxCmd(ctx, "display-message", "-p", "-t", p.target(), "#{cursor_x} #{cursor_y}", ";", "capture-pane", "-p", "-t", p.target())
+	out := &tailBuffer{max: maxCursorScreen}
+	cmd.Stdout = out
+	var stderr strings.Builder
+	cmd.Stderr = &stderr
+	if err := cmd.Run(); err != nil {
+		if strings.Contains(stderr.String(), "can't find") {
+			return paneCursor{}, errUnknownPane
+		}
+		return paneCursor{}, fmt.Errorf("cursor: %w: %s", err, strings.TrimSpace(stderr.String()))
+	}
+	if out.dropped || len(out.buf) > maxCursorScreen {
+		return paneCursor{}, errors.New("cursor: screen too large")
+	}
+	head, screen, _ := strings.Cut(string(out.buf), "\n")
+	var c paneCursor
+	// A pane gone answers nothing: no cursor
+	if n, err := fmt.Sscanf(head, "%d %d", &c.Col, &c.Row); n != 2 || err != nil {
+		return paneCursor{}, fmt.Errorf("cursor: %q", head)
+	}
+	c.rows = strings.Split(strings.TrimSuffix(screen, "\n"), "\n")
+	return c, nil
+}
+
 // SendKeys passes keys as one tmux send-keys argument, so key names such as
 // "Enter" or "C-c" are interpreted by tmux.
 func (tmuxMux) SendKeys(ctx context.Context, paneID, keys string) error {
