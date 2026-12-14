@@ -181,6 +181,20 @@ describe('leadingCorrection', () => {
     expect(key('__Corrected message:__ Use `user_id`?')).toBe(
       key('Corrected message: Use user_id?'),
     )
+    // "__" inside a word or inline code is the text's own
+    expect(key('Corrected message: Use user__id?')).not.toBe(
+      key('Corrected message: Use userid?'),
+    )
+    expect(key('Corrected message: Use `__init__`?')).not.toBe(
+      key('Corrected message: Use init?'),
+    )
+    expect(key('Corrected message: Use `__init__`?')).toBe(
+      'corrected message: use __init__?',
+    )
+    // A lone backtick is a mark, not text
+    expect(key('Corrected message: Use ` it?')).toBe(
+      key('Corrected message: Use  it?'),
+    )
   })
 
   it('is null for a reply without one, or an empty text', () => {

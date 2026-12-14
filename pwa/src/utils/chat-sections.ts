@@ -162,6 +162,27 @@ export function splitReply(text: string): string[] {
   })
 }
 
+// A correction's words and punctuation, without its formatting: bold (a
+// pair of "**" or of "__" around text, not inside a word), code marks and
+// spacing. "1.5 seconds" is not "15 seconds", nor "user__id" "userid", and
+// inline code keeps all it holds.
+function correctionKey(text: string): string {
+  return text
+    .toLowerCase()
+    .split(/(`[^`]*`)/)
+    .map((s, i) =>
+      i % 2
+        ? s.slice(1, -1)
+        : s
+            .replace(/\*\*(.+?)\*\*/g, '$1')
+            .replace(/(?<![\p{L}\p{N}_])__(.+?)__(?![\p{L}\p{N}_])/gu, '$1')
+            .replace(/`/g, ''),
+    )
+    .join('')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
 // A reply's leading "Corrected message: …" block and the text after it, or
 // null when it does not start with one
 export function leadingCorrection(
@@ -170,14 +191,7 @@ export function leadingCorrection(
   const bs = blocks(text)
   if (!bs.length || !CORRECTED.test(bs[0][0].trim())) return null
   return {
-    // Its words and punctuation, without bold, code marks or spacing ("1.5
-    // seconds" is not "15 seconds", nor "user_id" "userid")
-    key: bs[0]
-      .join(' ')
-      .toLowerCase()
-      .replace(/\*\*|__|`/g, '')
-      .replace(/\s+/g, ' ')
-      .trim(),
+    key: correctionKey(bs[0].join(' ')),
     rest: bs
       .slice(1)
       .map((b) => b.join('\n'))
