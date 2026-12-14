@@ -346,9 +346,12 @@ describe('PlanLimitsChip', () => {
     expect(mockConsent).not.toHaveBeenCalled()
     fireEvent.pointerDown(document.body)
     expect(popover()).toBeNull()
-    // The chip toggles it too
+    // The chip toggles it too, a tap's pointerdown on it closing nothing
     await act(async () => fireEvent.click(chip()))
-    await act(async () => fireEvent.click(chip()))
+    await act(async () => {
+      fireEvent.pointerDown(chip())
+      fireEvent.click(chip())
+    })
     expect(popover()).toBeNull()
   })
 

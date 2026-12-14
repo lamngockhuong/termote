@@ -173,8 +173,9 @@ describe('UpdateProgressBar', () => {
     })
     expect(screen.queryByTestId('update-progress-popover')).toBeNull()
     expect(chip).toHaveFocus()
-    // A second click on the icon closes it too
+    // A second tap on the icon closes it too, its pointerdown closing nothing
     fireEvent.click(chip)
+    fireEvent.pointerDown(chip)
     fireEvent.click(chip)
     expect(screen.queryByTestId('update-progress-popover')).toBeNull()
   })
