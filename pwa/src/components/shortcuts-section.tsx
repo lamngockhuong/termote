@@ -12,6 +12,7 @@ import {
   type CommandId,
   canRunInTerminal,
   chordFromEvent,
+  desktopReservedChord,
   findConflicts,
   formatChord,
   isRefusedChord,
@@ -56,7 +57,9 @@ export function ShortcutsSection({ commands }: { commands: AppCommand[] }) {
         return
       }
       const chord = chordFromEvent(e, apple)
-      const refused = chord && isRefusedChord(chord, apple)
+      const refused =
+        chord &&
+        (isRefusedChord(chord, apple) || desktopReservedChord(chord, apple))
       const why = !chord
         ? keyFromCode(e.code) || !plain
           ? t('settings.shortcuts.useMod', { mod: apple ? '⌘' : 'Ctrl' })

@@ -141,6 +141,27 @@ describe('ShortcutsSection', () => {
     expect(within(row('Show help')).queryByRole('alert')).toBeNull()
   })
 
+  it("refuses the desktop app's own keys in the desktop app", () => {
+    vi.stubEnv('MODE', 'desktop')
+    try {
+      render(<ShortcutsSection commands={COMMANDS} />)
+      change('Show help')
+      press('Digit0', { ctrlKey: true })
+      expect(within(row('Show help')).getByRole('alert')).toHaveTextContent(
+        'Used by the desktop app',
+      )
+      press('F11', { key: 'F11' })
+      expect(within(row('Show help')).getByRole('alert')).toHaveTextContent(
+        'Used by the desktop app',
+      )
+      expect(localStorage.getItem(SHORTCUTS_KEY)).toBeNull()
+      press('KeyK', { ctrlKey: true, altKey: true })
+      expect(within(row('Show help')).getByText('Ctrl+Alt+K')).toBeVisible()
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+
   it('names ⌘ on Apple', () => {
     platform.apple = true
     render(<ShortcutsSection commands={COMMANDS} />)

@@ -35,13 +35,23 @@ Two global shortcuts work while another app is in front or the window is hidden:
 Next waiting agent (the main window comes forward and the page opens the next pane whose agent is blocked or
 done after the one on screen, in the sidebar's order, never in a hidden workspace nor on a machine). Neither has
 a key until one is chosen in Settings > Desktop app, so nothing is registered with the OS before that. A key
-needs a modifier besides Shift and cannot be the app's Reload or Quit key. When another app or the system
+needs a modifier besides Shift and cannot be one of the app's own keys (Reload, Quit, the interface size). When another app or the system
 already holds it, the old key stays and Settings says why; a kept key refused at start gets a notice each run.
 Windows uses `RegisterHotKey`, macOS `RegisterEventHotKey` (no Accessibility permission), Linux X11 `XGrabKey`;
 under Wayland only the desktop portal's GlobalShortcuts, where the desktop decides the final key (confirm or
 change it in its keyboard settings), and where there is no such portal (GNOME before 48, WSLg) Settings says
 it is not available. Hiding the window with the shortcut hides the app on macOS and minimises it on Linux
 without a tray icon (`internal/core/global_shortcuts.go`, `shortcuts.go`, `toggleMain` in `windows.go`).
+
+Ctrl `+`, Ctrl `−` and Ctrl `0` (Cmd on macOS) make every window's interface larger, smaller, or 100% again, in
+Chromium's steps from 50% to 200%; F11 (Ctrl+Cmd+F on macOS) toggles full screen. On macOS and on Linux without a
+tray icon they are the View menu's items too. The size is one for every window, kept in `settings.json` and given
+to each window as it opens; Settings > Desktop app shows it with buttons to change and reset it. Full screen is
+not kept. The app takes these keys before the page: they no longer reach the terminal (Ctrl+- sent `^_`, readline's
+undo), as in a browser where they are zoom too, and Settings > Shortcuts does not offer them. Wails v3.1.0 never
+matched Ctrl+= nor Ctrl+- on Windows, matched no digit or punctuation key on Linux, and let a matched key reach
+the page there too: the Wails fork `go.mod` replaces it with carries those fixes (`zoom.go`,
+`internal/core/zoom.go`).
 
 Only one copy of the app runs. Opening it again (the launcher, the Start menu, the Dock, the command line)
 shows the running copy's window, even hidden in the tray, and the new launch ends. The two copies speak over a
@@ -276,6 +286,8 @@ with `logs clean --json` after a dialog (`internal/core/logs.go`); Skills runs `
 | `awake.go`                          | That watcher's menu items, status line and tray tooltip                                                         |
 | `internal/core/global_shortcuts.go` | The global shortcuts: the chord check, registering a change, their state (`portal_shortcuts_linux.go`: Wayland) |
 | `shortcuts.go`                      | Those shortcuts wired to Wails: the two actions, the notice of a key refused at start                           |
+| `internal/core/zoom.go`             | The interface size: its levels, the next one, a level read from the file brought to the nearest                 |
+| `zoom.go`                           | The interface size and full screen keys, the View menu, the size given to every window                          |
 | `internal/core/primary*.go`         | One copy per config folder: `primary.lock`, the socket or pipe another launch asks to show the window on        |
 | `instance.go`                       | That wired to the start: ending a second launch, showing the window, the dialog of a copy that does not answer  |
 | `internal/core/native_text.go`      | The words of the native dialogs and menu, in English and Vietnamese, as the page's language says                |

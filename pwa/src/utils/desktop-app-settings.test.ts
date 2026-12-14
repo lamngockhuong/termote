@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   APP_SETTINGS_PATH,
   changeDesktopAppSettings,
+  DESKTOP_ZOOM_STEPS,
   fetchDesktopAppSettings,
+  nextDesktopZoom,
   setDesktopShortcut,
 } from './desktop-app-settings'
 
@@ -22,6 +24,7 @@ const awakeDefaults = {
   shortcuts: { toggle: '', nextWaiting: '' },
   shortcutState: { toggle: 'unsupported', nextWaiting: 'unsupported' },
   shortcutMode: 'unsupported',
+  zoom: 1,
 }
 
 beforeEach(() => {
@@ -83,7 +86,21 @@ describe('fetchDesktopAppSettings', () => {
       shortcuts: awakeDefaults.shortcuts,
       shortcutState: awakeDefaults.shortcutState,
       shortcutMode: 'unsupported',
+      zoom: 1,
     })
+  })
+
+  it('reads the interface size, an odd one as 100%', async () => {
+    for (const [zoom, want] of [
+      [1.25, 1.25],
+      [0.5, 0.5],
+      [1.3, 1],
+      ['2', 1],
+      [null, 1],
+    ] as const) {
+      vi.mocked(fetch).mockResolvedValue(json({ zoom }))
+      expect((await fetchDesktopAppSettings())?.zoom).toBe(want)
+    }
   })
 
   it('reads the global shortcuts', async () => {
@@ -242,5 +259,19 @@ describe('setDesktopShortcut', () => {
     vi.stubEnv('MODE', 'production')
     expect(await setDesktopShortcut('toggle', 'Mod+T')).toBe('failed')
     expect(fetch).toHaveBeenCalledTimes(5)
+  })
+})
+
+describe('nextDesktopZoom', () => {
+  it('steps one size up or down, and stays at the ends', () => {
+    expect(nextDesktopZoom(1, 1)).toBe(1.1)
+    expect(nextDesktopZoom(1, -1)).toBe(0.9)
+    expect(nextDesktopZoom(0.67, -1)).toBe(0.5)
+    expect(nextDesktopZoom(0.5, -1)).toBe(0.5)
+    expect(nextDesktopZoom(2, 1)).toBe(2)
+    // The sizes the Go side offers (zoom.go), in order
+    expect(DESKTOP_ZOOM_STEPS).toEqual([
+      0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2,
+    ])
   })
 })

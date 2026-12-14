@@ -831,7 +831,17 @@ The **Termote** menu holds Target, Web access, the server’s version, Keep Comp
 * **Linux**: the same tray icon when the desktop shows tray icons (KDE, or GNOME with the AppIndicator extension); otherwise the window keeps a **Termote** menu bar.
 * **macOS**: **Termote** in the menu bar at the top of the screen.
 
-Reload is `Ctrl+Shift+R` (`Cmd+Shift+R` on macOS) and Quit is `Ctrl+Shift+Q`: `Ctrl+R` and `Ctrl+Q` stay with the terminal.
+Reload is `Ctrl+Shift+R` (`Cmd+Shift+R` on macOS) and Quit is `Ctrl+Shift+Q`: `Ctrl+R` and `Ctrl+Q` stay with the terminal. On macOS, and on Linux without a tray icon, a **View** menu holds Actual Size, Zoom In, Zoom Out and Toggle Full Screen.
+
+## Interface size and full screen
+
+[Section titled “Interface size and full screen”](#interface-size-and-full-screen)
+
+`Ctrl` `+` makes the interface larger, `Ctrl` `−` smaller and `Ctrl` `0` brings it back to 100% (`Cmd` on macOS), from 50% to 200%. The size is one for every window: changing it in one window changes them all, and the app keeps it for the next time it opens. **Settings > Desktop app** shows it under **Interface size**, with buttons to change it and **Reset**.
+
+`F11` toggles full screen (`Ctrl+Cmd+F` on macOS). Full screen is not kept.
+
+The app takes these keys before the page, so they no longer reach the terminal: `Ctrl+-` used to send `Ctrl+_` (readline’s undo), as in a browser, where they are zoom too. **Settings > Shortcuts** does not offer them, nor Reload and Quit, for a command of the app.
 
 ## Running in the background
 
@@ -862,7 +872,7 @@ Two shortcuts work while another app is in front or the Termote window is hidden
 * **Show or hide Termote**: brings the window forward, or puts it away when it is already in front (on macOS the app hides and the app you used before comes back; on Linux without a tray icon the window is minimised).
 * **Next waiting agent**: brings the window forward and opens the next pane whose agent is waiting on you (blocked, or with a finished turn), after the one on screen in the sidebar’s order, round to the first again. It never opens a workspace hidden on this device, nor a machine’s pane. With no agent waiting, a message says so.
 
-Neither has a key until you choose one in **Settings > Desktop app**: press **Change**, then the keys. A key needs Ctrl or the Windows key (Cmd or Control on macOS), with Alt or Shift if you like, and cannot be the app’s Reload or Quit key. When another app or the system already uses it, the previous key stays and Settings says so; a key taken by another app since the last run gets a notification when the app starts.
+Neither has a key until you choose one in **Settings > Desktop app**: press **Change**, then the keys. A key needs Ctrl or the Windows key (Cmd or Control on macOS), with Alt or Shift if you like, and cannot be one of the app’s own keys (Reload, Quit, the interface size). When another app or the system already uses it, the previous key stays and Settings says so; a key taken by another app since the last run gets a notification when the app starts.
 
 On Linux under Wayland the desktop decides the final key: it may ask the first time, and you confirm or change it in the system’s keyboard settings. A desktop without the GlobalShortcuts portal (GNOME before 48, WSLg) cannot give the app a global shortcut, and Settings says so. Under X11 the keys work as on Windows and macOS.
 

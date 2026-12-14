@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { tFor } from '../i18n/i18n-context'
 import {
   canRunInTerminal,
   chordFromEvent,
   commandForChord,
+  desktopReservedChord,
   findConflicts,
   formatChord,
   isCommandId,
@@ -196,6 +197,63 @@ describe('canRunInTerminal', () => {
 
   it('never for a malformed chord', () => {
     expect(canRunInTerminal('nope', false)).toBe(false)
+  })
+})
+
+describe('desktopReservedChord', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+  const reserved = (chord: string, apple: boolean) => {
+    const key = desktopReservedChord(chord, apple)
+    return key && tEn(key)
+  }
+  const KEYS = [
+    'Mod+Equal',
+    'Mod+Shift+Equal',
+    'Mod+Minus',
+    'Mod+0',
+    'Mod+Shift+R',
+    'Mod+Shift+Q',
+  ]
+
+  it("refuses the desktop app's own keys there", () => {
+    vi.stubEnv('MODE', 'desktop')
+    for (const k of KEYS) {
+      // Written the way chords are kept
+      expect(parseChord(k)).toBe(k)
+      expect(reserved(k, false)).toBe('Used by the desktop app')
+      expect(reserved(k, true)).toBe('Used by the desktop app')
+    }
+    expect(reserved('F11', false)).toBe('Used by the desktop app')
+    expect(reserved('F11', true)).toBeUndefined()
+    expect(parseChord('Mod+Ctrl+F')).toBe('Mod+Ctrl+F')
+    expect(reserved('Mod+Ctrl+F', true)).toBe('Used by the desktop app')
+    expect(reserved('Mod+Ctrl+F', false)).toBeUndefined()
+    expect(reserved('Mod+P', false)).toBeUndefined()
+  })
+
+  it('refuses none of them in the browser, nor does isRefusedChord', () => {
+    for (const k of [...KEYS, 'F11', 'Mod+Ctrl+F']) {
+      expect(desktopReservedChord(k, false)).toBeUndefined()
+      expect(desktopReservedChord(k, true)).toBeUndefined()
+      expect(isRefusedChord(k, false)).toBeUndefined()
+      expect(isRefusedChord(k, true)).toBeUndefined()
+    }
+  })
+
+  it('drops a saved key of the app in the desktop app only', () => {
+    const raw = {
+      v: 1,
+      keys: { 'app.help': { key: 'Mod+0' }, 'app.about': { key: 'F11' } },
+    }
+    expect(readSaved(raw, false)).toEqual({
+      'app.help': { key: 'Mod+0' },
+      'app.about': { key: 'F11' },
+    })
+    vi.stubEnv('MODE', 'desktop')
+    expect(readSaved(raw, false)).toEqual({})
+    expect(readSaved(raw, true)).toEqual({ 'app.about': { key: 'F11' } })
   })
 })
 

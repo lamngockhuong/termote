@@ -35,8 +35,8 @@ func TestAcceleratorFromChord(t *testing.T) {
 		{"Mod+BracketLeft", "linux", "CmdOrCtrl+["},
 		{"Mod+BracketRight", "linux", "CmdOrCtrl+]"},
 		{"Mod+Backslash", "linux", "CmdOrCtrl+\\"},
-		{"Mod+Minus", "linux", "CmdOrCtrl+-"},
-		{"Mod+Equal", "linux", "CmdOrCtrl+="},
+		{"Mod+Alt+Minus", "linux", "CmdOrCtrl+OptionOrAlt+-"},
+		{"Mod+Alt+Equal", "linux", "CmdOrCtrl+OptionOrAlt+="},
 		{"Mod+Backquote", "linux", "CmdOrCtrl+`"},
 		{"Mod+Ctrl+Alt+Shift+0", "darwin", "CmdOrCtrl+Ctrl+OptionOrAlt+Shift+0"},
 		// The app's Reload with another modifier is not the app's.
@@ -71,11 +71,29 @@ func TestAcceleratorFromChord(t *testing.T) {
 		{"Mod+Shift+Q", "windows"},
 		{"Ctrl+Shift+Q", "linux"},
 		{"Meta+Shift+R", "darwin"},
+		// The interface size and full screen.
+		{"Mod+Equal", "linux"},
+		{"Mod+Shift+Equal", "windows"},
+		{"Mod+Minus", "windows"},
+		{"Ctrl+Minus", "linux"},
+		{"Mod+0", "darwin"},
+		{"Mod+Ctrl+F", "darwin"},
 		{"Mod+Shift+" + strings.Repeat("A", 60), "linux"},
 	}
 	for _, c := range bad {
 		if got, err := AcceleratorFromChord(c.chord, c.goos); !errors.Is(err, ErrBadShortcut) {
 			t.Errorf("%q on %s = %q, %v; want refused", c.chord, c.goos, got, err)
+		}
+	}
+	// Ctrl+Cmd+F is full screen on macOS only; Ctrl+Minus is not the
+	// app's on macOS (Cmd+- is).
+	for chord, want := range map[string]string{"Mod+Ctrl+F": "CmdOrCtrl+F", "Ctrl+Minus": "Ctrl+-"} {
+		goos := "linux"
+		if chord == "Ctrl+Minus" {
+			goos = "darwin"
+		}
+		if got, err := AcceleratorFromChord(chord, goos); err != nil || got != want {
+			t.Errorf("%s on %s = %q, %v", chord, goos, got, err)
 		}
 	}
 	// Mod with Ctrl off macOS is one key.

@@ -179,6 +179,12 @@ type desktop struct {
 	targetMenu *application.MenuItem
 	reloadItem *application.MenuItem
 	quitItem   *application.MenuItem
+	// The View menu and its items (zoom.go); nil with a tray.
+	viewItem       *application.MenuItem
+	zoomResetItem  *application.MenuItem
+	zoomInItem     *application.MenuItem
+	zoomOutItem    *application.MenuItem
+	fullscreenItem *application.MenuItem
 	// showItem opens the main window again (the tray icon's menu only).
 	showItem *application.MenuItem
 	// awakeStatus (shown while holding), awakeItem and awakeBatteryItem:
@@ -211,7 +217,8 @@ func (d *desktop) run(files fs.FS) {
 	d.proxy.OpenWindow, d.proxy.OpenInMain, d.proxy.SetTitle = d.openWindow, d.openInMain, d.setTitle
 	d.proxy.Settings = d.settings
 	d.trayMode = useTray(runtime.GOOS, statusNotifierHost)
-	d.proxy.AppSettings = &core.AppSettingsAPI{Store: d.settings, Tray: d.trayMode}
+	d.proxy.AppSettings = &core.AppSettingsAPI{Store: d.settings, Tray: d.trayMode,
+		OnZoom: func(level float64) { go d.applyZoom(level) }}
 	d.proxy.AutoPair = core.NewAutoPairer(core.RunCommand)
 	d.proxy.OnSignedIn = func() {
 		d.feed.Wake()
@@ -1241,6 +1248,11 @@ func (d *desktop) menu(tray bool) *application.Menu {
 	}
 	if runtime.GOOS == "darwin" {
 		m.AddRole(application.EditMenu)
+	}
+	if !tray {
+		d.viewMenu(m)
+	}
+	if runtime.GOOS == "darwin" {
 		m.AddRole(application.WindowMenu)
 	}
 	return m
@@ -1275,6 +1287,11 @@ func (d *desktop) relabelMenu() {
 		{d.versionItem, versionLabel},
 		{d.reloadItem, d.tr("menu.reload")},
 		{d.quitItem, d.tr("menu.quit")},
+		{d.viewItem, d.tr("menu.view")},
+		{d.zoomResetItem, d.tr("menu.zoomReset")},
+		{d.zoomInItem, d.tr("menu.zoomIn")},
+		{d.zoomOutItem, d.tr("menu.zoomOut")},
+		{d.fullscreenItem, d.tr("menu.fullscreen")},
 	}
 	for _, tg := range d.targets {
 		labels = append(labels, struct {

@@ -1,11 +1,6 @@
 package main
 
 import (
-	"encoding/json"
-	"os"
-	"os/exec"
-	"path/filepath"
-	"regexp"
 	"strings"
 	"testing"
 )
@@ -19,41 +14,8 @@ import (
 // fails if the replace goes away before that, or a new version enables the
 // domain with the defaults again.
 func TestWailsKeepsNoResponseBodies(t *testing.T) {
-	// The replace names Wails v3.1.0 plus one commit, and applies to any
-	// version go.mod requires: moving the require alone would keep linking
-	// that copy.
-	mod, err := os.ReadFile("go.mod")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if regexp.MustCompile(`(?m)^replace github\.com/wailsapp/wails/v3 =>`).Match(mod) &&
-		!regexp.MustCompile(`(?m)^\s*github\.com/wailsapp/wails/v3 v3\.1\.0\r?$`).Match(mod) {
-		t.Error("Wails is no longer v3.1.0 but go.mod still replaces it with v3.1.0 plus the Network.enable fix: " +
-			"remove the replace once the new version has the fix (wailsapp/wails#6688), else rebase the fix onto it")
-	}
-	out, err := exec.Command("go", "list", "-m", "-json", "github.com/wailsapp/wails/v3").Output()
-	if err != nil {
-		t.Skip("no go command to locate Wails:", err)
-	}
-	var linked struct {
-		Dir     string
-		Replace *struct{ Dir string }
-	}
-	if err := json.Unmarshal(out, &linked); err != nil {
-		t.Fatal(err)
-	}
-	dir := linked.Dir
-	if linked.Replace != nil && linked.Replace.Dir != "" {
-		dir = linked.Replace.Dir
-	}
-	if dir == "" {
-		t.Skip("Wails is not in the module cache")
-	}
-	src, err := os.ReadFile(filepath.Join(dir, "pkg", "application", "request_cancellation_windows.go"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	text := string(src)
+	requireStillV310(t, "the Network.enable fix (wailsapp/wails#6688)")
+	text := linkedWails(t, "request_cancellation_windows.go")
 	if strings.Contains(text, `"Network.enable", params: struct{}{}`) ||
 		!strings.Contains(text, `"maxTotalBufferSize": 0`) || !strings.Contains(text, `"maxResourceBufferSize": 0`) {
 		t.Error("the linked Wails enables the Network domain with its default buffers: keep the replace in go.mod " +

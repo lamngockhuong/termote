@@ -30,6 +30,17 @@ type AppSettings struct {
 	Awake AwakeSettings `json:"awake,omitzero"`
 	// Shortcuts: the keys of the global shortcuts (global_shortcuts.go).
 	Shortcuts ShortcutSettings `json:"shortcuts,omitzero"`
+	// Zoom: the interface size of every window (zoom.go); nil is 100%.
+	Zoom *float64 `json:"zoom,omitempty"`
+}
+
+// ZoomLevel is the interface size of every window: the level kept, brought
+// to the nearest level when the file holds another number.
+func (a AppSettings) ZoomLevel() float64 {
+	if a.Zoom == nil {
+		return 1
+	}
+	return NormalizeZoom(*a.Zoom)
 }
 
 // KeepsRunning reports whether closing the main window hides it: the
@@ -68,6 +79,32 @@ func (s *SettingsStore) SetAwake(whileWorking, onBattery *bool) error {
 	})
 }
 
+// SetZoom keeps the interface size f, a level of zoomSteps (100% is kept as
+// none).
+func (s *SettingsStore) SetZoom(f float64) error {
+	return s.change(func(st *Settings) { st.App.Zoom = zoomField(f) })
+}
+
+// StepZoom moves the interface size one level in direction dir (0: back to
+// 100%) and keeps it, in one change, so two keys pressed at once both
+// count: level is the new size, changed false when it was there already.
+func (s *SettingsStore) StepZoom(dir int) (level float64, changed bool, err error) {
+	err = s.change(func(st *Settings) {
+		cur := st.App.ZoomLevel()
+		level = NextZoom(cur, dir)
+		changed = level != cur
+		st.App.Zoom = zoomField(level)
+	})
+	return level, changed, err
+}
+
+func zoomField(f float64) *float64 {
+	if f == 1 {
+		return nil
+	}
+	return &f
+}
+
 // MarkCloseHintShown keeps that the notice was sent: first is true when it
 // had not been, so the caller sends it this once.
 func (s *SettingsStore) MarkCloseHintShown() (first bool, err error) {
@@ -89,6 +126,9 @@ type AppSettingsAPI struct {
 	OnAwake func()
 	// Shortcuts registers the global shortcuts; nil: not supported.
 	Shortcuts *GlobalShortcuts
+	// OnZoom runs after the page changed the interface size, with the new
+	// level: the windows take it.
+	OnZoom func(level float64)
 	// goos is the OS the answer names; runtime.GOOS when "".
 	goos string
 }
@@ -107,6 +147,8 @@ type appSettingsView struct {
 	Shortcuts     ShortcutSettings `json:"shortcuts"`
 	ShortcutState ShortcutStates   `json:"shortcutState"`
 	ShortcutMode  ShortcutMode     `json:"shortcutMode"`
+	// Zoom is the interface size of every window, a level of zoomSteps.
+	Zoom float64 `json:"zoom"`
 }
 
 // awakeView is the choices of keeping the computer awake, with their
@@ -122,6 +164,7 @@ type appSettingsUpdate struct {
 	CloseToBackground *bool            `json:"closeToBackground"`
 	Awake             *awakeUpdate     `json:"awake"`
 	Shortcuts         *shortcutsUpdate `json:"shortcuts"`
+	Zoom              *float64         `json:"zoom"`
 }
 
 // shortcutsUpdate is the part of a POST that changes a global shortcut's
@@ -165,6 +208,7 @@ func (a *AppSettingsAPI) view() appSettingsView {
 		Shortcuts:         st.Shortcuts,
 		ShortcutState:     shortcuts,
 		ShortcutMode:      mode,
+		Zoom:              st.ZoomLevel(),
 	}
 }
 
@@ -207,9 +251,23 @@ func (a *AppSettingsAPI) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		if !readJSONBodyCode(w, r, maxAppSettingsBody, &in, "bad_settings") {
 			return
 		}
+		// A level not offered is refused before anything changes.
+		if in.Zoom != nil && !ValidZoom(*in.Zoom) {
+			writeJSONCode(w, http.StatusBadRequest, "bad_settings", "this interface size is not offered")
+			return
+		}
 		// First: a key refused changes nothing else.
 		if in.Shortcuts != nil && !a.setShortcuts(w, in.Shortcuts) {
 			return
+		}
+		if in.Zoom != nil {
+			if err := a.Store.SetZoom(*in.Zoom); err != nil {
+				writeJSONCode(w, http.StatusInternalServerError, "save_failed", "the settings could not be saved")
+				return
+			}
+			if a.OnZoom != nil {
+				a.OnZoom(*in.Zoom)
+			}
 		}
 		if in.CloseToBackground != nil {
 			if err := a.Store.SetCloseToBackground(*in.CloseToBackground); err != nil {

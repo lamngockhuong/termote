@@ -88,7 +88,16 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   `not_ready`). Every window, the main one too, is built from the same options (`windowOptions`): the
   camera, the microphone and the location denied without asking on every OS (Wails would grant every kind
   on Windows, and media capture on Linux, to any document of the window), clipboard reads and
-  notifications allowed as before, any other kind asks; the same Reload and Quit shortcuts. Each window's
+  notifications allowed as before, any other kind asks; the same Reload and Quit shortcuts, and the same keys
+  of the interface size and full screen (`desktop/zoom.go`: `CmdOrCtrl+=`, `CmdOrCtrl+plus`, `CmdOrCtrl+-`,
+  `CmdOrCtrl+0`, F11; on macOS and Linux without a tray host the View menu's items carry them, Ctrl+Cmd+F for
+  full screen on macOS). Wails consumes a key one of them matches, so it never reaches the page or the
+  terminal: Windows always did, Linux does through the fork's fix (Desktop release build). The interface size
+  is one level for every window (Desktop app settings), given through Wails' `SetZoom` (the window's `Zoom`
+  option, and again when the page starts loading on macOS, which ignores that option, or when the runtime
+  reports ready showing another level); it changes only the webview's display factor, never a document, the
+  token or a device permission, and `ZoomControlEnabled` stays off (no Ctrl+wheel or pinch zoom of WebView2's
+  own). Full screen is a window's state only and is not kept. Each window's
   token hook and closing hook are set in `Window.OnCreate`, which Wails runs before the window does, so a
   page that loads at once still gets its token, under the same main-frame and origin check; the same hook
   starts watching the end of its page's process (Desktop webview recovery). The window that
@@ -742,7 +751,9 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   otherwise), at most 4 KB (413), one JSON object of the fields the page may change, today only
   `closeToBackground` (a boolean), `awake`, an object of two booleans `whileWorking` and `onBattery`, and
   `shortcuts`, an object of two strings `toggle` and `nextWaiting` (a chord, `""` for none; a field left out
-  or null keeps its value); an unknown field (in `awake` and `shortcuts` too), a wrong type or a second value
+  or null keeps its value), and `zoom`, a number that must be one of the fixed levels 0.5, 0.67, 0.75, 0.8,
+  0.9, 1, 1.1, 1.25, 1.5, 1.75, 2 (`desktop/internal/core/zoom.go`; any other number is 400 `bad_settings`,
+  checked first, and changes nothing; 1 is kept as none); an unknown field (in `awake` and `shortcuts` too), a wrong type or a second value
   is 400 `bad_settings` and changes nothing. A chord the app does not take is 400 `bad_shortcut`, one the OS
   refuses 409 `shortcut_taken`; either is checked before any other field of the body, which then changes
   nothing (Desktop global shortcuts). What Go alone decides (`closeHintShown`, `closeAvailable`,
@@ -753,8 +764,10 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   `onBattery`, and `reason`, one of the fixed `holding`, `off`, `battery`, `noAgents`, `unreachable`,
   `unsupported`, `failed`), the two chords (none by default), `shortcutState` (for each, one of the fixed
   `none`, `active`, `taken`, `requested`, `refused`, `unsupported`) and `shortcutMode` (`direct`, `portal`,
-  `unsupported`). The Termote menu's two awake checkboxes write the same two choices through
-  `SettingsStore`. A field added later is added to this entry in the same change.
+  `unsupported`), and `zoom`, the interface size every window shows (a level read from the file that is not
+  one is shown as the nearest). The Termote menu's two awake checkboxes write the same two choices through
+  `SettingsStore`, and the keys of the interface size and the View menu step `zoom` one level through
+  `SettingsStore.StepZoom`, one change at a time. A field added later is added to this entry in the same change.
 - **Agent start flags** (`server/agent_start_flags_routes.go`, `server/agent_start_flags_store.go`,
   `pwa/src/components/agent-start-flags-section.tsx`, `/api/mux/agent-start-flags`): the extra flags an agent
   starts and resumes with (Starting an agent, agents.md). `GET`: `crossSiteRejection`, `requireWriteRole`
@@ -801,8 +814,10 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   a key until the user picks one: nothing is registered with the OS before that. The page only chooses the
   key of an action (Desktop app settings); `AcceleratorFromChord` takes at most 64 bytes, modifiers from
   `Mod`, `Ctrl`, `Alt`, `Shift`, `Meta` once each with at least one besides `Shift`, and a key from the
-  allowlist (A-Z, 0-9, F1-F24, Space, the arrows, `,` `.` `/` `;` `'` `[` `]` `\` `-` `=` `` ` ``), never the
-  app's own Reload or Quit key (`CmdOrCtrl+Shift+R`, `CmdOrCtrl+Shift+Q`), and never the other action's key:
+  allowlist (A-Z, 0-9, F1-F24, Space, the arrows, `,` `.` `/` `;` `'` `[` `]` `\` `-` `=` `` ` ``), never one
+  of the app's own keys in its windows (`appAccels`: Reload and Quit, `CmdOrCtrl+Shift+R` and
+  `CmdOrCtrl+Shift+Q`, and the interface size, `CmdOrCtrl+=`, `CmdOrCtrl+Shift+=`, `CmdOrCtrl+-` and
+  `CmdOrCtrl+0`; on macOS full screen's Ctrl+Cmd+F too, F11 having no modifier), and never the other action's key:
   no single key, no key without a modifier, no key of the app can be grabbed. A chord read back from
   `settings.json` goes through the same check before it is registered. Keys are registered through Wails'
   `GlobalShortcut` only after the app started, so the OS answers at once; a change registers the new key
@@ -905,8 +920,14 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   fixes it, `desktop/go.mod` replaces Wails v3.1.0 with a fork's commit (its module sum in `go.sum`) that only
   passes `maxTotalBufferSize` and `maxResourceBufferSize` of 0 to every `Network.enable`;
   `TestWailsKeepsNoResponseBodies` reads the Wails source the build links and fails when a call keeps the
-  defaults, or when the require moves off v3.1.0 while that replace stays. Remove the replace with the Wails
-  version that has the fix
+  defaults, or when the require moves off v3.1.0 while that replace stays. The same fork carries two key
+  fixes the app's own keys need: on Windows a punctuation key also matches the accelerator written with the
+  character it types (the key matching part of wailsapp/wails#6547; v3.1.0 matched only `OEM_PLUS` and
+  `OEM_MINUS`, so `CmdOrCtrl+=` and `CmdOrCtrl+-` never fired), and on Linux GTK4 a digit or punctuation key
+  matches at all, and a key a window or menu binding claims is consumed (the webview's key controller runs in
+  the capture phase and returns TRUE) instead of reaching the page too. `TestWailsMatchesAppKeys` reads the
+  linked source and fails without them. Drop each fork commit with the Wails version that has its fix, and
+  the replace with the last
 - **Desktop Microsoft Store channel** (`scripts/package-desktop-msix.ps1`, `desktop/build/windows/msix/`,
   `.github/workflows/desktop-msix.yml`, the `desktop-msix` jobs of `release.yml` and `ci.yml`): the Store's
   bundle holds the published release's own exes and nothing built for it. `desktop-msix.yml` takes only a

@@ -397,14 +397,16 @@ func (d *desktop) windowOptions(url string, popup bool) application.WebviewWindo
 	if popup {
 		opts.Width, opts.Height = 1100, 800
 	}
-	if d.trayMode {
-		// The menu lives on a tray icon, so a window keeps no menu bar of a
-		// single item; its shortcuts become the window's key bindings.
-		opts.KeyBindings = map[string]func(application.Window){
-			reloadShortcut: func(w application.Window) { d.reloadWindow(w) },
-			quitShortcut:   func(application.Window) { d.quit() },
-		}
-	} else {
+	// Every window shows the interface size kept (zoom.go); macOS ignores
+	// this option, onWindowCreated gives it there.
+	opts.Zoom = d.zoomLevel()
+	// With a tray, the menu lives on the tray icon, so a window keeps no
+	// menu bar of a single item; its shortcuts become the window's key
+	// bindings (windowKeys).
+	if keys := d.windowKeys(); len(keys) > 0 {
+		opts.KeyBindings = keys
+	}
+	if !d.trayMode {
 		opts.UseApplicationMenu = true
 	}
 	return opts
@@ -417,7 +419,15 @@ func (d *desktop) onWindowCreated(w application.Window) {
 	if !ok {
 		return
 	}
-	ww.OnWindowEvent(events.Common.WindowRuntimeReady, func(*application.WindowEvent) { d.giveToken(ww) })
+	ww.OnWindowEvent(events.Common.WindowRuntimeReady, func(*application.WindowEvent) {
+		d.giveToken(ww)
+		d.syncZoom(ww)
+	})
+	// macOS applies no Zoom option: the level is given as the page starts
+	// loading, before it lays out.
+	if currentOS == "darwin" {
+		ww.OnWindowEvent(events.Mac.WebViewDidStartProvisionalNavigation, func(*application.WindowEvent) { d.syncZoom(ww) })
+	}
 	// Its page's end is watched from its first load (webview_gone.go).
 	watchRenderer(d, ww)
 	ww.OnWindowEvent(events.Common.WindowFilesDropped, func(e *application.WindowEvent) { filesDropped(ww, e) })

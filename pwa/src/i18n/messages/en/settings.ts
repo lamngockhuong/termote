@@ -757,6 +757,7 @@ export default {
   'settings.shortcuts.usedByEditor': 'Used by the editor',
   'settings.shortcuts.usedByTerminal': 'Used by the terminal',
   'settings.shortcuts.usedForText': 'Used to edit text',
+  'settings.shortcuts.usedByApp': 'Used by the desktop app',
   'settings.shortcuts.alsoUsedBy': 'Also used by {name}',
   'settings.shortcuts.replacedBy': 'Replaced by your shortcut for {name}',
   'settings.shortcuts.noKey': 'No key',
@@ -1080,7 +1081,7 @@ export default {
   'settings.signOut.logoutClearButton': 'Log out and clear',
   'settings.group.desktopApp': 'Desktop app',
   'settings.keywords.desktopApp':
-    'tray, background, close the window, quit, dock, keep awake, sleep, battery, global shortcut, hotkey, extra flags, flags, start flags, model',
+    'tray, background, close the window, quit, dock, keep awake, sleep, battery, global shortcut, hotkey, extra flags, flags, start flags, model, zoom, interface size, text size, scale',
   'settings.desktopApp.closeToBackground':
     'Keep running in the background when the window closes',
   'settings.desktopApp.closeToBackgroundDesc.tray':
@@ -1090,6 +1091,12 @@ export default {
   'settings.desktopApp.noTray':
     'Your desktop shows no tray icon, so closing the window quits Termote.',
   'settings.desktopApp.error': 'The desktop app did not answer. Try again.',
+  'settings.desktopApp.zoom.title': 'Interface size',
+  'settings.desktopApp.zoom.desc':
+    '{mod} + and {mod} − change it in every window, {mod} 0 sets it back.',
+  'settings.desktopApp.zoom.smaller': 'Smaller interface',
+  'settings.desktopApp.zoom.larger': 'Larger interface',
+  'settings.desktopApp.zoom.reset': 'Reset',
   'settings.desktopApp.awake.title': 'Keep this computer awake',
   'settings.desktopApp.awake.whileWorking':
     'Keep the computer awake while agents work',

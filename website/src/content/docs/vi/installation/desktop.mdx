@@ -325,7 +325,20 @@ dùng pin, Tải lại và Thoát.
 - **macOS**: mục **Termote** trên thanh menu ở đầu màn hình.
 
 Tải lại là `Ctrl+Shift+R` (`Cmd+Shift+R` trên macOS), Thoát là `Ctrl+Shift+Q`: `Ctrl+R` và `Ctrl+Q` để lại cho
-terminal.
+terminal. Trên macOS, và trên Linux không có biểu tượng khay, menu **Xem** có Cỡ thật, Phóng to, Thu nhỏ và Bật/tắt
+toàn màn hình.
+
+## Cỡ giao diện và toàn màn hình
+
+`Ctrl` `+` phóng to giao diện, `Ctrl` `−` thu nhỏ, `Ctrl` `0` đưa về 100% (trên macOS là `Cmd`), từ 50% đến 200%.
+Mọi cửa sổ dùng chung một cỡ: đổi ở cửa sổ nào thì tất cả cùng đổi, và ứng dụng nhớ cỡ đó cho lần mở sau. **Cài đặt >
+Ứng dụng desktop** hiện cỡ đang dùng ở mục **Cỡ giao diện**, kèm nút đổi cỡ và nút **Đặt lại**.
+
+`F11` bật hoặc tắt toàn màn hình (trên macOS là `Ctrl+Cmd+F`). Ứng dụng không nhớ trạng thái toàn màn hình.
+
+Ứng dụng nhận các phím này trước trang, nên chúng không còn tới terminal nữa: trước đây `Ctrl+-` gửi `Ctrl+_` (lệnh
+hoàn tác của readline). Trên trình duyệt các phím này cũng là phím zoom. **Cài đặt > Phím tắt** không cho gán chúng,
+cũng như Tải lại và Thoát, cho lệnh nào của ứng dụng.
 
 ## Chạy nền
 
@@ -372,7 +385,7 @@ Hai phím tắt dùng được cả khi ứng dụng khác đang ở phía trư�
 
 Cả hai phím tắt đều chưa gán tổ hợp nào cho tới khi bạn chọn trong **Cài đặt > Ứng dụng desktop**: bấm **Đổi**, rồi bấm tổ hợp phím.
 Tổ hợp phải có Ctrl hoặc phím Windows (Cmd hoặc Control trên macOS), có thể thêm Alt hay Shift, và không được trùng
-phím Tải lại hay Thoát của ứng dụng. Nếu ứng dụng khác hoặc hệ thống đã dùng tổ hợp đó, phím cũ vẫn giữ nguyên và Cài đặt
+phím riêng của ứng dụng (Tải lại, Thoát, cỡ giao diện). Nếu ứng dụng khác hoặc hệ thống đã dùng tổ hợp đó, phím cũ vẫn giữ nguyên và Cài đặt
 cho biết lý do; phím đã lưu mà lúc mở ứng dụng bị ứng dụng khác chiếm thì có thông báo.
 
 Trên Linux dùng Wayland, môi trường desktop mới quyết định tổ hợp phím được dùng: lần đầu có thể hỏi bạn, và bạn xác nhận hoặc đổi trong

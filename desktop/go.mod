@@ -21,9 +21,14 @@ require (
 	golang.org/x/text v0.42.0 // indirect
 )
 
-// Temporary: Wails v3.1.0 plus one commit that enables the CDP Network domain
-// with both response buffer limits at 0 for Windows request cancellation, so
-// the WebView2 renderer no longer keeps a copy of every response body
-// (wailsapp/wails#6688). Remove this replace once a Wails release has the fix;
-// TestWailsKeepsNoResponseBodies checks the Wails source the build links.
-replace github.com/wailsapp/wails/v3 => github.com/khuongln-1346/wails/v3 v3.1.1-0.20261213073820-3e239ef0c08b
+// Temporary: Wails v3.1.0 plus commits on a fork. One enables the CDP Network
+// domain with both response buffer limits at 0 for Windows request
+// cancellation, so the WebView2 renderer no longer keeps a copy of every
+// response body (wailsapp/wails#6688). One, from wailsapp/wails#6547, makes a
+// Windows punctuation key match the accelerator written with its character
+// (CmdOrCtrl+=, CmdOrCtrl+-). Two make a Linux digit or punctuation key match
+// at all and consumes a matched key instead of letting it reach the page too
+// (an issue to open on wailsapp/wails). Drop each commit once a Wails release
+// has its fix, and this replace with the last; TestWailsKeepsNoResponseBodies
+// and TestWailsMatchesAppKeys check the Wails source the build links.
+replace github.com/wailsapp/wails/v3 => github.com/khuongln-1346/wails/v3 v3.1.1-0.20261214151248-b553e34f5055

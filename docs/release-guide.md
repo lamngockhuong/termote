@@ -141,8 +141,12 @@ release, check that no Wails advisory affects the pinned version:
 `gh api /repos/wailsapp/wails/security-advisories --jq '.[] | [.ghsa_id, .state, (.vulnerabilities | map(.package.name + " " + .vulnerable_version_range) | join("; "))] | @tsv'`
 (GHSA-2p5f-2gx8-mh8m, the Linux child-frame issue fixed in v3.0.0, was still unpublished on
 2026-12-03). CI's `desktop-test` also runs `govulncheck` on `desktop/`. While `desktop/go.mod` replaces Wails
-with a fork's commit on top of v3.1.0 (the Network buffer fix, wailsapp/wails#6688), the advisories of v3.1.0
-apply to it; remove the replace when moving to a Wails version that has the fix. A new Wails version must still drop
+with a fork's commits on top of v3.1.0, the advisories of v3.1.0 apply to it. The fork carries these fixes: the
+Network buffer fix (wailsapp/wails#6688), the Windows punctuation key fix (the key matching part of
+wailsapp/wails#6547) and the Linux key binding fix (digits and punctuation match, a matched key is consumed). When
+moving to a new Wails version, rebase the commits it does not fix onto it, or drop the ones it fixes, and remove the
+replace once none is left: `TestWailsKeepsNoResponseBodies` and `TestWailsMatchesAppKeys` read the linked source.
+A new Wails version must still drop
 DevTools under the `production` tag the packages are built with: `TestReleaseBuildHasNoDevTools` checks it, and
 the checklist's release package item checks it on each OS.
 It must also still start each refusal of the Wayland global shortcuts portal it gives the app's error

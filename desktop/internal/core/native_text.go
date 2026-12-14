@@ -27,6 +27,13 @@ var nativeTexts = map[string]map[string]string{
 		"menu.reload":         "Reload",
 		"menu.quit":           "Quit Termote",
 		"menu.show":           "Open Termote",
+		// The View menu (macOS, and Linux without a tray host): the
+		// interface size of every window, and full screen.
+		"menu.view":       "View",
+		"menu.zoomReset":  "Actual Size",
+		"menu.zoomIn":     "Zoom In",
+		"menu.zoomOut":    "Zoom Out",
+		"menu.fullscreen": "Toggle Full Screen",
 		// Keeping the computer awake while agents work (awake.go).
 		"menu.awake":           "Keep Computer Awake While Agents Work",
 		"menu.awakeBattery":    "Also on Battery",
@@ -224,6 +231,11 @@ var nativeTexts = map[string]map[string]string{
 		"menu.reload":          "Tải lại",
 		"menu.quit":            "Thoát Termote",
 		"menu.show":            "Mở Termote",
+		"menu.view":            "Xem",
+		"menu.zoomReset":       "Cỡ thật",
+		"menu.zoomIn":          "Phóng to",
+		"menu.zoomOut":         "Thu nhỏ",
+		"menu.fullscreen":      "Bật/tắt toàn màn hình",
 		"menu.awake":           "Không cho máy ngủ khi agent đang làm việc",
 		"menu.awakeBattery":    "Cả khi dùng pin",
 		"menu.awakeHoldingOne": "Đang giữ máy không ngủ: 1 agent đang làm việc",
