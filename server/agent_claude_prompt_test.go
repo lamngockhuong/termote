@@ -23,6 +23,9 @@ import (
 // "2.1.337-ask-wizard-quoted-wrapped-number" is written by hand with the rows
 // and colors of a Claude Code 2.1.337 question read through herdr pane.read
 // ansi (200 columns), its text replaced.
+// "2.1.346-bypass-*" are the dialog of Claude Code 2.1.346 started with
+// --dangerously-skip-permissions, in tmux (capture-pane -p), 120, 80 and 50
+// columns wide.
 func readScreen(t *testing.T, name string) agentScreen {
 	t.Helper()
 	b, err := os.ReadFile(filepath.Join("testdata", "claude", "screens", name+".txt"))
@@ -297,6 +300,11 @@ func TestReadClaudeScreenDialogs(t *testing.T) {
 		{"2.1.341-trust-folder", "trust", "Accessing workspace:", "1. No, exit | 2. Yes, I trust this folder", `C:\work\demo`},
 		// In a folder of a repository: trusting takes the whole repository.
 		{"2.1.341-trust-repository", "trust", "Accessing workspace:", "1. No, exit | 2. Yes, I trust this folder and its repository", "This folder is part of the repository at:"},
+		// Bypass Permissions mode, never accepted: a trust card too, its
+		// title wrapped in a narrow pane.
+		{"2.1.346-bypass-120", "trust", claudeBypassTitle, "1. No, exit | 2. Yes, I accept", "By proceeding, you accept all responsibility"},
+		{"2.1.346-bypass-80", "trust", claudeBypassTitle, "1. No, exit | 2. Yes, I accept", "In Bypass Permissions mode, Claude Code will not ask"},
+		{"2.1.346-bypass-50", "trust", claudeBypassTitle, "1. No, exit | 2. Yes, I accept", "https://code.claude.com/docs/en/security"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.screen, func(t *testing.T) {
@@ -1377,5 +1385,24 @@ func TestSingleMultiSelectSubmitRow(t *testing.T) {
 	cut := strings.Replace(fixtureText(t, "2.1.339-ask-multi-single"), "Submit", "", 1)
 	if p := readClaudeScreen(cut).prompt; p == nil || p.Kind != "unsupported" {
 		t.Errorf("no Submit row = %+v", p)
+	}
+}
+
+// The Bypass Permissions dialog is answered with the arrows, the pointer on
+// "No, exit"; accepting grants, so the CLI never picks it (grantsChoice).
+func TestClaudeBypassDialogGrants(t *testing.T) {
+	for _, name := range []string{"2.1.346-bypass-120", "2.1.346-bypass-80", "2.1.346-bypass-50"} {
+		p := readScreen(t, name).prompt
+		if p == nil || !p.arrowSelect || p.pointer != 1 {
+			t.Fatalf("%s: %+v", name, p)
+		}
+		if grantsChoice(*p, []byte("1")) || !grantsChoice(*p, []byte("2")) {
+			t.Errorf("%s: options %+v", name, p.Options)
+		}
+	}
+	// Another title over the same options is not that dialog.
+	lines := parseScreen("WARNING: something else\n\n❯ No, exit\n  Yes, I accept")
+	if p := claudeBypassDialog(lines); p != nil {
+		t.Errorf("read %+v", p)
 	}
 }

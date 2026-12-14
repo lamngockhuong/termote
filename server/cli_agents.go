@@ -8,6 +8,7 @@ import (
 	"maps"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"text/tabwriter"
@@ -34,7 +35,8 @@ const agentsUsage = `usage: termote agents list [--json]
        termote agents stop <pane> --cursor <cursor>
        termote agents diff <pane> [--stat] [--base <branch>]
        termote agents start --workspace <id | name> --kind <claude | codex | opencode> [--name <tab name>]
-                            [--worktree <new branch> [--base <branch>]] [--title <title> | --job <id>] [<prompt> | -]
+                            [--worktree <new branch> [--base <branch>]] [--title <title> | --job <id>]
+                            [--mode default | plan | read-only] [<prompt> | -]
        termote agents jobs [--workspace <id | name>] [--mine] [--ready] [--all] [--json]
        termote agents job add [--title <title>] [--issue <number>] [--pane <pane>] [--note <text | ->] [--priority high|normal|low] [--after <job>]... [--workspace <id | name>] [--json]
        termote agents job show <id> [--json]
@@ -1680,8 +1682,9 @@ func (c *cli) printPrompt(p AgentPrompt, paneID string) {
 }
 
 func (c *cli) agentsStart(args []string) error {
-	var workspace, kind, name, branch, base, title, jobID string
+	var workspace, kind, name, branch, base, title, jobID, mode string
 	fs := c.newFlagSet("agents start")
+	fs.StringVar(&mode, "mode", "", "")
 	fs.StringVar(&workspace, "workspace", "", "")
 	fs.StringVar(&kind, "kind", "", "")
 	fs.StringVar(&name, "name", "", "")
@@ -1703,6 +1706,13 @@ func (c *cli) agentsStart(args []string) error {
 	}
 	if _, ok := agentStartArgs[kind]; !ok {
 		return usageError("--kind is claude, codex or opencode")
+	}
+	// The mode is checked before a tab or a worktree is made: one the
+	// kind lacks, or one that loosens the agent's permissions, which only
+	// the user picks (the server refuses it to the CLI too).
+	mode, err = cliStartMode(kind, mode)
+	if err != nil {
+		return err
 	}
 	// The prompt is the agent's first message, handed to it at its start
 	// (the server reads it from a file, never typing it): Codex has no
@@ -1730,6 +1740,11 @@ func (c *cli) agentsStart(args []string) error {
 	}
 	if !s.Caps.AgentStart {
 		return fmt.Errorf("the %s backend of this server cannot start agents", plainText(s.Backend))
+	}
+	// An older server, or machine, would start the agent in its default
+	// mode without a word.
+	if mode != "default" && !s.Caps.AgentStartModes {
+		return fmt.Errorf("this server cannot start an agent in a mode (it is older, or its backend cannot): run termote update there, or start without --mode")
 	}
 	g, err := resolveGroup(s, workspace)
 	if err != nil {
@@ -1792,9 +1807,12 @@ func (c *cli) agentsStart(args []string) error {
 	}
 	rec := startRecord{snap: s, group: g, kind: kind, title: title, prompt: prompt, todo: todo, branch: branch, base: base, made: t.made}
 	if t.running != nil {
+		if mode != "default" {
+			return t.note(fmt.Errorf("an agent runs in the worktree already, in its own mode: --mode applies to a new start only; nothing was sent"))
+		}
 		return c.continueInWorktree(port, t, rec)
 	}
-	err = c.startInPane(port, t, kind, prompt, todo)
+	err = c.startInPane(port, t, kind, prompt, mode, todo)
 	var ee *exitError
 	if err == nil || errors.As(err, &ee) && ee.code == agentsExitDialog {
 		c.recordStart(port, t, rec)
@@ -1892,7 +1910,7 @@ func (c *cli) tabTarget(port int, g Group, name string) (startTarget, error) {
 
 // startInPane starts kind in t's pane, a shell opened just now, and follows
 // the start until it is final. todo is the job it starts for, nil for none.
-func (c *cli) startInPane(port int, t startTarget, kind, prompt string, todo *jobView) error {
+func (c *cli) startInPane(port int, t startTarget, kind, prompt, mode string, todo *jobView) error {
 	paneID := t.paneID
 	// newTab: the shell was opened just now (a new tab, or a new worktree's
 	// workspace), so it gets no C-c: its rc files may still run, and the
@@ -1901,6 +1919,9 @@ func (c *cli) startInPane(port int, t startTarget, kind, prompt string, todo *jo
 	start := map[string]any{"kind": kind, "newTab": !t.used}
 	if prompt != "" {
 		start["prompt"] = prompt
+	}
+	if mode != "" && mode != "default" {
+		start["mode"] = mode
 	}
 	issue := ""
 	if todo != nil {
@@ -1932,6 +1953,10 @@ func (c *cli) startInPane(port int, t startTarget, kind, prompt string, todo *jo
 	if r.status == http.StatusOK && prompt != "" && !took {
 		return t.note(fmt.Errorf("the running server is older than this command: %s runs in pane %s without the prompt; restart the server (termote restart), then give it the task there (Claude Code: termote agents send %s -)",
 			kind, plainText(paneID), shellArg(paneID)))
+	}
+	if got := startMode(r); r.status == http.StatusOK && mode != "" && mode != "default" && got != mode {
+		return t.note(fmt.Errorf("the server did not start %s in pane %s in %s mode (it is older than this command): it runs in its default mode; stop it there if that is not what the user wants",
+			kind, plainText(paneID), mode))
 	}
 	st, err := c.followAgentStartState(port, paneID, agentStartTimeout+agentStartGrace+10*time.Second)
 	if err != nil {
@@ -1968,6 +1993,39 @@ func (c *cli) startInPane(port int, t startTarget, kind, prompt string, todo *jo
 		c.infof("%s", deps)
 	}
 	return nil
+}
+
+// cliStartMode checks --mode for kind: "default" when not given, a mode the
+// kind lacks or one that loosens its permissions refused.
+func cliStartMode(kind, mode string) (string, error) {
+	if mode == "" {
+		return "default", nil
+	}
+	_, name, err := agentModeArgs(kind, mode)
+	if err != nil {
+		var modes []string
+		for m := range agentModeFlags[kind] {
+			if !modeLoosens(kind, m) {
+				modes = append(modes, m)
+			}
+		}
+		slices.Sort(modes)
+		return "", usageError("--mode for %s is one of: %s", kind, strings.Join(modes, ", "))
+	}
+	if modeLoosens(kind, name) {
+		return "", fmt.Errorf("only the user picks a mode that loosens the agent's permissions (%s), in the PWA or the desktop app; nothing was started", name)
+	}
+	return name, nil
+}
+
+// startMode is the mode the start's answer says the agent started in; ""
+// from a server older than the modes.
+func startMode(r agentsReply) string {
+	var m struct {
+		Mode string `json:"mode"`
+	}
+	json.Unmarshal(r.body, &m)
+	return m.Mode
 }
 
 // startTookPrompt: the start's answer says the prompt was taken; a server

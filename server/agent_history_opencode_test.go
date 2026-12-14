@@ -406,11 +406,11 @@ func TestOpencodeSessionTarget(t *testing.T) {
 func TestResumeCommandOpencode(t *testing.T) {
 	// The fork is made before: the line opens a session either way.
 	for _, fork := range []bool{false, true} {
-		if got := resumeCommand(shellPOSIX, "opencode", "ses_AB12", fork, ""); got != "opencode --session ses_AB12" {
+		if got := resumeCommand(shellPOSIX, "opencode", "ses_AB12", fork, "", nil); got != "opencode --session ses_AB12" {
 			t.Errorf("fork %v = %q", fork, got)
 		}
 	}
-	if got := resumeCommand(shellPwsh, "opencode", "sesA", false, `C:\r`); got != `Set-Location -LiteralPath 'C:\r'; opencode --session sesA` {
+	if got := resumeCommand(shellPwsh, "opencode", "sesA", false, `C:\r`, nil); got != `Set-Location -LiteralPath 'C:\r'; opencode --session sesA` {
 		t.Errorf("pwsh = %q", got)
 	}
 	if shortSessionID("sesA") != "sesA" || shortSessionID("ses_0123456789") != "ses_0123" {

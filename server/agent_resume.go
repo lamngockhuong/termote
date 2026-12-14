@@ -33,6 +33,11 @@ type resumeRequest struct {
 	Session string `json:"session"`
 	Where   string `json:"where"` // tab | here
 	Fork    bool   `json:"fork"`
+	// Mode and NoExtraFlags as a start takes them (agent_start_mode.go):
+	// they apply to the line typed into a shell, never to /resume sent to
+	// an agent running in the pane (modeApplied false).
+	Mode         string `json:"mode"`
+	NoExtraFlags bool   `json:"noExtraFlags"`
 }
 
 // registerResumeRoutes adds the routes of an old session.
@@ -159,8 +164,10 @@ func (a *agentAPI) markLive(ctx context.Context, sessions []historySession) {
 
 // resumeCommand is the line that resumes s in kind's shell, after a cd to
 // dir when it is not "". An OpenCode fork is made by its service before
-// (resumeSession), so its line opens the fork as any session.
-func resumeCommand(kind, agent, id string, fork bool, dir string) string {
+// (resumeSession), so its line opens the fork as any session. extra are the
+// mode's flags and the extra flags (checked by the server), each quoted for
+// the shell after the server's words.
+func resumeCommand(kind, agent, id string, fork bool, dir string, extra []string) string {
 	cmd := "claude --resume " + id
 	switch {
 	case agent == "opencode":
@@ -171,6 +178,9 @@ func resumeCommand(kind, agent, id string, fork bool, dir string) string {
 		cmd = "codex resume --no-daemon " + id
 	case fork:
 		cmd += " --fork-session"
+	}
+	for _, a := range extra {
+		cmd += " " + shellQuote(kind, a)
 	}
 	if dir == "" {
 		return cmd
@@ -218,6 +228,20 @@ func (a *agentAPI) handleResume(w http.ResponseWriter, r *http.Request) {
 		jsonErrorCode(w, "invalid_request", "invalid agent, session or where", http.StatusBadRequest)
 		return
 	}
+	modeArgs, mode, err := checkAgentMode(r, body.Agent, body.Mode)
+	if ce := (*codedError)(nil); errors.As(err, &ce) {
+		writeCoded(w, ce)
+		return
+	} else if err != nil {
+		writeCoded(w, errInvalidAgentMode)
+		return
+	}
+	// The extra flags as a start takes them: never for the CLI's resume.
+	var extra []string
+	if !cliRequest(r) && !body.NoExtraFlags {
+		extra = a.startFlags.forStart(body.Agent)
+	}
+	extra = append(modeArgs, extra...)
 	tm, ok := a.m.(taskMux)
 	if !ok || !runsTasks(a.m) {
 		jsonErrorCode(w, "unsupported", "this backend cannot resume sessions", http.StatusNotImplemented)
@@ -261,15 +285,15 @@ func (a *agentAPI) handleResume(w http.ResponseWriter, r *http.Request) {
 	ctx, cancelRun := context.WithTimeout(context.WithoutCancel(r.Context()), taskNewShellWait+3*agentStartIdleWait+3*muxTimeout)
 	defer cancelRun()
 	var tab taskTab
+	var inAgent bool
 	if body.Where == "tab" {
-		tab, err = a.resumeInTab(ctx, tm, g.ID, s, body.Fork, dir)
+		tab, err = a.resumeInTab(ctx, tm, g.ID, s, body.Fork, dir, extra)
 	} else {
 		holdForLock(w)
 		tab = taskTab{TabID: t.ID, PaneID: pane.ID, Target: pane.ID}
-		var inAgent bool
 		inAgent, err = a.resumeInAgent(ctx, pane.ID, root.Dir, s, body.Fork, dir)
 		if !inAgent && err == nil {
-			err = a.resumeHere(ctx, tm, pane.ID, root.Dir, s, body.Fork, dir)
+			err = a.resumeHere(ctx, tm, pane.ID, root.Dir, s, body.Fork, dir, extra)
 		}
 	}
 	if err != nil {
@@ -285,9 +309,17 @@ func (a *agentAPI) handleResume(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
+	// modeApplied: the line typed into a shell carried the mode and the
+	// extra flags; /resume sent to the agent running in the pane keeps the
+	// mode that agent runs in (an older server leaves it out).
+	applied := !inAgent
+	if !applied {
+		mode = "unchanged"
+	}
 	by, via := auditWho(r)
-	auditf("agent-resume", "agent", s.Agent, "session", shortSessionID(s.ID), "where", body.Where, "fork", body.Fork, "by", by, "via", via)
-	jsonOK(w, map[string]any{"ok": true, "tabId": tab.TabID, "paneId": tab.PaneID})
+	auditf("agent-resume", "agent", s.Agent, "session", shortSessionID(s.ID), "where", body.Where, "fork", body.Fork,
+		"mode", mode, "extra_flags", len(extra)-len(modeArgs), "by", by, "via", via)
+	jsonOK(w, map[string]any{"ok": true, "tabId": tab.TabID, "paneId": tab.PaneID, "modeApplied": applied})
 }
 
 // resumeTabName is a new tab's name from the session's title, cut short;
@@ -322,7 +354,7 @@ func resumeSession(ctx context.Context, s historySession, fork bool) (historySes
 
 // resumeInTab opens a tab in groupID at dir, waits for its shell and types
 // the resume line there. A tab whose shell is not supported is closed again.
-func (a *agentAPI) resumeInTab(ctx context.Context, tm taskMux, groupID string, s historySession, fork bool, dir string) (taskTab, error) {
+func (a *agentAPI) resumeInTab(ctx context.Context, tm taskMux, groupID string, s historySession, fork bool, dir string, extra []string) (taskTab, error) {
 	tab, err := tm.NewTaskTab(ctx, groupID, resumeTabName(s), dir)
 	if err != nil {
 		return taskTab{}, err
@@ -347,7 +379,7 @@ func (a *agentAPI) resumeInTab(ctx context.Context, tm taskMux, groupID string, 
 		}
 		return taskTab{}, err
 	}
-	return tab, tm.TypeLine(ctx, tab.Target, resumeCommand(resumeShellKind(shell), s.Agent, s.ID, fork, ""))
+	return tab, tm.TypeLine(ctx, tab.Target, resumeCommand(resumeShellKind(shell), s.Agent, s.ID, fork, "", extra))
 }
 
 // resumeInAgent opens s in the agent the pane runs, by that agent's own
@@ -417,7 +449,7 @@ func agentResumeCommand(id string) string {
 // resumeHere types the resume line into target's own shell, when it waits
 // at its prompt before and after its input line is cleared, under the
 // pane's input lock; with a cd first when the pane is elsewhere.
-func (a *agentAPI) resumeHere(ctx context.Context, tm taskMux, target, paneDir string, s historySession, fork bool, dir string) error {
+func (a *agentAPI) resumeHere(ctx context.Context, tm taskMux, target, paneDir string, s historySession, fork bool, dir string, extra []string) error {
 	unlock, err := a.input.lockWithin(ctx, target, agentRequestMost-(taskNewShellWait+3*agentStartIdleWait+3*muxTimeout))
 	if err != nil {
 		return err
@@ -453,5 +485,5 @@ func (a *agentAPI) resumeHere(ctx context.Context, tm taskMux, target, paneDir s
 	if err != nil {
 		return err
 	}
-	return tm.TypeLine(ctx, target, resumeCommand(kind, s.Agent, s.ID, fork, cd))
+	return tm.TypeLine(ctx, target, resumeCommand(kind, s.Agent, s.ID, fork, cd, extra))
 }

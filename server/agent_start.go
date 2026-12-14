@@ -25,8 +25,12 @@ import (
 // and its quoting is not safe for every shell it starts agents in (fish,
 // PowerShell) nor takes a line break (agent_start_prompt.go).
 
-// agentStartArgs are the kinds a client may start and the arguments each one
-// gets. Nothing in a request adds to them. OpenCode gets a new session id
+// agentStartArgs are the kinds a client may start and the server's own
+// arguments for each. A request adds no argument of its own: only the flags
+// of a mode the server's table holds (agentModeFlags, checkAgentMode) and,
+// for a start from a browser or the desktop app, the extra flags the desktop
+// app saved, checked again at each start (agentStartFlagsStore.forStart).
+// OpenCode gets a new session id
 // of the server's (--session): the service makes that session at the first
 // message, and the pane has a session to show from the start, whether or
 // not Herdr's OpenCode integration reports it.
@@ -240,11 +244,17 @@ func (a *agentAPI) startAgent(w http.ResponseWriter, r *http.Request) {
 	// job: the job the agent starts for (termote agents start --job); a
 	// job made from an issue has the server's sentence about it put first
 	// (issueLine), never one of the client's.
+	// mode: a permission mode of the kind's (agent_start_mode.go), turned
+	// into flags by the server. noExtraFlags: start without the extra
+	// flags the desktop app saved (a retry after one made the agent exit);
+	// it only takes arguments away.
 	var body struct {
-		Kind   string `json:"kind"`
-		Prompt string `json:"prompt"`
-		NewTab bool   `json:"newTab"`
-		Job    string `json:"job"`
+		Kind         string `json:"kind"`
+		Prompt       string `json:"prompt"`
+		NewTab       bool   `json:"newTab"`
+		Job          string `json:"job"`
+		Mode         string `json:"mode"`
+		NoExtraFlags bool   `json:"noExtraFlags"`
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, agentMessageBody)
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
@@ -261,7 +271,11 @@ func (a *agentAPI) startAgent(w http.ResponseWriter, r *http.Request) {
 		jsonErrorCode(w, "invalid_kind", "kind must be claude, codex or opencode", http.StatusBadRequest)
 		return
 	}
-	args := argsOf()
+	modeArgs, mode, err := checkAgentMode(r, body.Kind, body.Mode)
+	if err != nil {
+		a.startError(w, err)
+		return
+	}
 	// The prompt is cleaned and bounded as a message's text is; absent
 	// (`termote agents start` without one) means none; the PWA's start
 	// composer sends the first message here.
@@ -282,6 +296,15 @@ func (a *agentAPI) startAgent(w http.ResponseWriter, r *http.Request) {
 		a.writeFailure(w, errShellFromCLI)
 		return
 	}
+	// The extra flags are the desktop app's user's, for a start they make
+	// from a browser or the app; the CLI's starts never take them.
+	var extra []string
+	if !cli && !body.NoExtraFlags {
+		extra = a.startFlags.forStart(body.Kind)
+	}
+	// The server's arguments, the mode's flags, the extra flags; the
+	// prompt's words come after them all (agentStartLine).
+	args := append(append(argsOf(), modeArgs...), extra...)
 	line, err := a.startIssueLine(body.Job)
 	if err != nil {
 		a.startError(w, err)
@@ -291,7 +314,10 @@ func (a *agentAPI) startAgent(w http.ResponseWriter, r *http.Request) {
 		jsonErrorCode(w, errTextTooLong.code, errTextTooLong.msg, errTextTooLong.status)
 		return
 	}
-	viaShell := prompt != ""
+	// A mode's or an extra flag goes through Termote's own quoting for the
+	// pane's shell, never Herdr's (not safe for fish and PowerShell), as a
+	// prompt does.
+	viaShell := prompt != "" || len(modeArgs) > 0 || len(extra) > 0
 	st, ok := a.starter(w, viaShell)
 	if !ok {
 		return
@@ -366,12 +392,19 @@ func (a *agentAPI) startAgent(w http.ResponseWriter, r *http.Request) {
 	if !tryLine {
 		name, err = st.StartAgent(ctx, paneID, body.Kind, args, prompt, body.NewTab)
 	}
+	started := err == nil || errors.Is(err, errStartUnknown)
 	if cli {
 		// Every start the CLI asks for, as every message it sends: the
 		// prompt's hash and size, never its text, and who asked.
 		sum := sha256.Sum256([]byte(prompt))
 		auditf("agent_start", "pane", paneID, "kind", body.Kind, "prompt_sha256", hex.EncodeToString(sum[:]), "chars", len(prompt),
-			"started", err == nil || errors.Is(err, errStartUnknown), "by", cliAuditBy(r), "peer_pid", localPeerPID(r.Context()))
+			"started", started, "by", cliAuditBy(r), "peer_pid", localPeerPID(r.Context()), "mode", mode)
+	} else if len(modeArgs) > 0 || len(extra) > 0 {
+		// Every other start with a mode or extra flags: the mode, how many
+		// flags and their hash, never a token.
+		by, via := auditWho(r)
+		auditf("agent_start", "pane", paneID, "kind", body.Kind, "mode", mode, "extra_flags", len(extra),
+			"extra_sha256", startFlagsSum(extra), "started", started, "by", by, "via", via)
 	}
 	switch {
 	case err == nil || errors.Is(err, errStartUnknown):
@@ -388,8 +421,10 @@ func (a *agentAPI) startAgent(w http.ResponseWriter, r *http.Request) {
 	}
 	a.follower.follow(paneID)
 	// prompt tells a client that the prompt was taken (an older server
-	// starts the agent without it).
-	out := map[string]any{"ok": true, "state": startStarting, "prompt": prompt != ""}
+	// starts the agent without it), mode the mode it started in (an older
+	// server, or machine, starts in the agent's default and says none),
+	// extraFlags how many extra flags it added.
+	out := map[string]any{"ok": true, "state": startStarting, "prompt": prompt != "", "mode": mode, "extraFlags": len(extra)}
 	if line != "" {
 		out["issueLine"], out["issueDelivered"] = line, delivered
 	}

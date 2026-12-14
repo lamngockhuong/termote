@@ -130,6 +130,9 @@ type serveConfig struct {
 	// WorktreeSetupDir holds each repository's worktree setup and the logs
 	// of its runs (worktree_setup_store.go); empty disables it.
 	WorktreeSetupDir string
+	// AgentStartFlagsDir holds the extra flags each agent kind starts with
+	// (agent_start_flags_store.go); empty disables them.
+	AgentStartFlagsDir string
 	// InstanceDir keeps the server's instance id (the snapshot's
 	// instanceId); empty gives one that lasts until the server stops.
 	InstanceDir string
@@ -746,6 +749,14 @@ func buildServerWith(cfg serveConfig, m Mux) (http.Handler, *streamHub, *pushSto
 	fwd.alive, fwd.sessionAlive = hub.alive, hub.sessionAlive
 	hub.linked = append(hub.linked, fwd)
 	registerMachineRoutes(mux, agent, agent.machinePoll, fwd, allowed, cfg.ProxyClientHeader)
+	// The extra flags agents start with, changed from the desktop app only.
+	if cfg.AgentStartFlagsDir != "" {
+		var err error
+		if agent.startFlags, err = newAgentStartFlagsStore(cfg.AgentStartFlagsDir); err != nil {
+			log.Printf("agent start flags disabled: %v", err)
+		}
+	}
+	mux.HandleFunc(agentStartFlagsRoute, agent.handleStartFlags)
 	// The desktop app's notifications, on the desktop socket only.
 	agent.desktopFeed = newDesktopFeed()
 	mux.HandleFunc(desktopEventsRoute, agent.desktopFeed.serveHTTP)

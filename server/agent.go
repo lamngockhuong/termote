@@ -552,6 +552,10 @@ type agentAPI struct {
 	// by buildServer.
 	setup          *worktreeSetup
 	setupProposals *worktreeSetupProposals
+	// startFlags: the extra flags each agent kind starts with, set from the
+	// desktop app (agent_start_flags_store.go); nil when the state dir
+	// cannot hold them. Set by buildServer.
+	startFlags *agentStartFlagsStore
 }
 
 // codexEnv is the environment a Codex pane's account is looked up in: the
