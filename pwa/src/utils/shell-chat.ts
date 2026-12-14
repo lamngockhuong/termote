@@ -339,10 +339,27 @@ export function saveShellDraft(paneId: string, text: string, at = Date.now()) {
   draftRevs.set(key, shellDraftRevision(paneId) + 1)
 }
 
-// Clears the draft when it is still at revision: true when it was
+// The Terminal composers shown for each pane, told when their draft was
+// cleared: one drawn anew while its command was on its way holds it too
+const draftCleared = new Map<string, Set<() => void>>()
+
+export function onShellDraftCleared(paneId: string, fn: () => void) {
+  const key = keyOf(paneId)
+  const set = draftCleared.get(key) ?? new Set()
+  set.add(fn)
+  draftCleared.set(key, set)
+  return () => {
+    set.delete(fn)
+  }
+}
+
+// Clears the draft when it is still at revision: true when it was. Nothing
+// changed it since, so every Terminal composer of the pane shows that very
+// text, and each is told to empty its box.
 export function clearShellDraft(paneId: string, revision: number): boolean {
   if (shellDraftRevision(paneId) !== revision) return false
   saveShellDraft(paneId, '')
+  for (const fn of [...(draftCleared.get(keyOf(paneId)) ?? [])]) fn()
   return true
 }
 
@@ -494,6 +511,7 @@ export function resetShellRunsForTest() {
   prompts = null
   drafts = null
   draftRevs.clear()
+  draftCleared.clear()
   clears.clear()
   listeners.clear()
   onSignedOutHere(forget)

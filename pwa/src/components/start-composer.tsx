@@ -8,6 +8,7 @@ import {
   type ClipboardEvent,
   type KeyboardEvent,
   useCallback,
+  useEffect,
   useId,
   useRef,
   useState,
@@ -33,6 +34,7 @@ import { isSendKey } from '../utils/send-key'
 import {
   clearShellDraft,
   loadShellDraft,
+  onShellDraftCleared,
   saveShellDraft,
   shellDraftRevision,
   shellRuns,
@@ -155,6 +157,17 @@ export function StartComposer({
   const showError = useCallback((m: string) => setError(m), [])
   const images = useChatAttachments(paneId, showError)
   const shell = kind === 'shell'
+  // The command sent from here, or from the composer this one replaced,
+  // was typed: its box empties (an agent's draft is never touched)
+  const shellRef = useRef(shell)
+  shellRef.current = shell
+  useEffect(
+    () =>
+      onShellDraftCleared(paneId, () => {
+        if (shellRef.current) setText('')
+      }),
+    [paneId],
+  )
   const label = (k: StartChoice) =>
     k === 'shell' ? t('chat.shell.name') : agentLabel(k)
   const agent = label(kind)
@@ -203,9 +216,8 @@ export function StartComposer({
       const run = onRunCommand as RunCommand
       // The draft as sent: cleared after only if nothing changed it since
       const revision = shellDraftRevision(paneId)
-      const sent = () => {
-        if (clearShellDraft(paneId, revision)) setText('')
-      }
+      // Empties this box and any composer drawn in its place meanwhile
+      const sent = () => clearShellDraft(paneId, revision)
       setSending(true)
       const refused = await run(text.trim(), sent)
       setSending(false)
