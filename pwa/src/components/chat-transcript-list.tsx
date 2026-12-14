@@ -138,8 +138,8 @@ export function ChatTranscriptList({
   const bubbles = useSettings().settings.chatLayout === 'bubbles'
   const steps = bubbles ? stepTitles(entries, items, t) : NO_STEPS
   const trimmed = useMemo(
-    () => (bubbles ? withoutRepeatedCorrections(entries) : NO_TRIM),
-    [bubbles, entries],
+    () => (bubbles ? withoutRepeatedCorrections(entries, hidden) : NO_TRIM),
+    [bubbles, entries, hidden],
   )
   const layout = keptLayout(
     entries.slice(hidden),

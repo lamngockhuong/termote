@@ -6,12 +6,16 @@ import { leadingCorrection } from './chat-sections'
 // command, the same at the head of the answer after it. Each reply whose
 // first text opens with a correction already shown since the reader's last
 // message is given without it (null: nothing left to show), by entry index.
+// Only the entries from `from` on are read (those shown): a correction
+// first said in history scrolled out of view stays on its copy in view.
 export function withoutRepeatedCorrections(
   entries: TranscriptEntry[],
+  from = 0,
 ): Map<number, TranscriptEntry | null> {
   const out = new Map<number, TranscriptEntry | null>()
   let seen = new Set<string>()
   entries.forEach((e, i) => {
+    if (i < from) return
     if (e.role === 'user') {
       // The reader's message (a tool's result is the agent's turn going on)
       if (e.parts.some((p) => p.kind !== 'tool')) seen = new Set()

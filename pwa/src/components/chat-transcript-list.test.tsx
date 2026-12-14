@@ -136,4 +136,19 @@ describe('ChatTranscriptList and the Chat layout setting', () => {
     expect(replies[1].querySelector(':scope > .-mt-2')).not.toBeNull()
     expect(replies[0].querySelector(':scope > .-mt-2')).toBeNull()
   })
+
+  it('keeps the copy in view when the first is in hidden history (bubbles)', () => {
+    setLayout('bubbles')
+    const { container } = render(
+      <ChatTranscriptList
+        entries={entries}
+        hidden={2}
+        runs={runs}
+        working={false}
+        settled
+      />,
+    )
+    expect(container.textContent).toContain('Corrected message')
+    expect(container.textContent).toContain('Yes.')
+  })
 })
