@@ -18,10 +18,11 @@ import { type AgentStartControl, startUnderWay } from './hooks/use-start-agent'
 import type { MessageKey } from './i18n/messages/en'
 import type { Translate } from './i18n/translate'
 import type { Session } from './types/session'
-import { canStartAgent } from './utils/agent-start'
+import { canStartAgent, paneCommand } from './utils/agent-start'
 import { lazyRetry, type Retryable } from './utils/lazy-retry'
 import type { OpenWindowEvent } from './utils/open-window'
 import { shellRuns } from './utils/shell-chat'
+import { isShell } from './utils/shells'
 import {
   CHANGES_VIEW_ID,
   CHAT_VIEW_ID,
@@ -80,10 +81,11 @@ export interface ViewProps extends ViewContext {
   // file's @path), then shows the terminal; false when it could not (the
   // stream not open). Absent for view-only.
   insertText?: (text: string) => boolean
-  // Types raw input into the pane's terminal, the view staying on screen (a
-  // command run from Chat, shell-chat.tsx); false when the stream is not
-  // open. Absent for view-only.
-  typeInTerminal?: (data: string) => boolean
+  // Types raw input into the terminal of paneId, the view staying on screen
+  // (a command run from Chat, shell-chat.tsx); false when nothing was sent:
+  // the stream not open, or the terminal on another pane. Absent for
+  // view-only.
+  typeInTerminal?: (paneId: string, data: string) => boolean
   // Opens the session history of a pane, at one session when given; absent
   // where the server has none (no pane folders)
   openHistory?: (paneId: string, open?: HistorySession) => void
@@ -220,7 +222,9 @@ export function chatAvailable(ctx: ViewContext): boolean {
   )
 }
 
-// Commands run from this pane's Chat, on a client that types and reads
+// Commands run from this pane's Chat, on a client that types and reads: a
+// pane that shows its shell (where none can be started, the first command
+// too), or where commands were run (one may still run)
 export function shellChatOffered({
   mux,
   session,
@@ -233,7 +237,7 @@ export function shellChatOffered({
     !!mux.caps.paneText &&
     !!session.paneId &&
     !session.hasAgent &&
-    shellRuns(session.paneId).length > 0
+    (isShell(paneCommand(session)) || shellRuns(session.paneId).length > 0)
   )
 }
 

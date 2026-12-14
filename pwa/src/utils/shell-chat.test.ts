@@ -1,10 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { setCurrentMachineForTest } from './api-base'
+import { signedOut } from './files-persist'
 import {
   addShellRun,
   clearShellRuns,
   commandOutput,
   MAX_OUTPUT_CHARS,
   resetShellRunsForTest,
+  screenTail,
   shellRuns,
   subscribeShellRuns,
   updateShellRun,
@@ -20,7 +23,7 @@ describe('commandOutput', () => {
       'b.txt',
       'me@box:~/p$',
     ].join('\n')
-    expect(commandOutput(text, 'ls -1')).toEqual({
+    expect(commandOutput(text, 'ls -1', true)).toEqual({
       found: true,
       output: 'a.txt\nb.txt',
       done: true,
@@ -38,7 +41,19 @@ describe('commandOutput', () => {
 
   it('takes the last echo of a command run twice', () => {
     const text = '$ date\nMon\n$ date\nTue\n$'
-    expect(commandOutput(text, 'date').output).toBe('Tue')
+    expect(commandOutput(text, 'date', true).output).toBe('Tue')
+  })
+
+  it('a line that reads as the same prompt does not end it while a program runs', () => {
+    // printf '$ \n'; sleep 30 at a plain "$ " prompt
+    const text = "$ printf '$ \\n'; sleep 30\n$"
+    const cmd = "printf '$ \\n'; sleep 30"
+    expect(commandOutput(text, cmd)).toEqual({
+      found: true,
+      output: '$',
+      done: false,
+    })
+    expect(commandOutput(text, cmd, true).done).toBe(true)
   })
 
   it('ends at another prompt only once the pane shows its shell', () => {
@@ -81,7 +96,7 @@ describe('commandOutput', () => {
   })
 
   it('drops blank lines around the output', () => {
-    expect(commandOutput('$ ls\n\na\n\n$', 'ls').output).toBe('a')
+    expect(commandOutput('$ ls\n\na\n\n$', 'ls', true).output).toBe('a')
   })
 
   it('matches the last line of a command of several lines', () => {
@@ -89,6 +104,16 @@ describe('commandOutput', () => {
     expect(
       commandOutput(text, 'for i in 1 2; do\necho $i; done', true).output,
     ).toBe('1\n2')
+  })
+})
+
+describe('screenTail', () => {
+  it('keeps what the screen ends with, without the prompt the shell waits at', () => {
+    expect(screenTail('\nline 999\nline 1000\n\n$ \n')).toBe(
+      'line 999\nline 1000',
+    )
+    expect(screenTail('a\nb')).toBe('a\nb')
+    expect(screenTail('')).toBe('')
   })
 })
 
@@ -166,5 +191,50 @@ describe('shell runs', () => {
     clearShellRuns('p1')
     resetShellRunsForTest()
     expect(shellRuns('p1')).toEqual([])
+  })
+
+  it('keeps each machine its own runs for a pane of the same id', () => {
+    try {
+      addShellRun('%1', 'ls')
+      setCurrentMachineForTest('0123456789abcdef')
+      expect(shellRuns('%1')).toEqual([])
+      let calls = 0
+      subscribeShellRuns('%1', () => calls++)
+      addShellRun('%1', 'pwd')
+      expect(calls).toBe(1)
+      expect(shellRuns('%1').map((r) => r.command)).toEqual(['pwd'])
+      setCurrentMachineForTest('')
+      expect(shellRuns('%1').map((r) => r.command)).toEqual(['ls'])
+    } finally {
+      setCurrentMachineForTest('')
+    }
+  })
+
+  it('forgets every run on a sign-out that clears this device, not on a plain one', () => {
+    addShellRun('p1', 'cat secrets.env')
+    let calls = 0
+    subscribeShellRuns('p1', () => calls++)
+    signedOut(false)
+    expect(shellRuns('p1')).toHaveLength(1)
+    expect(calls).toBe(0)
+    signedOut(true)
+    expect(shellRuns('p1')).toEqual([])
+    expect(sessionStorage.getItem('termote-shell-chat')).toBeNull()
+    expect(calls).toBe(1)
+  })
+
+  it('forgets them in memory when storage refuses the removal', () => {
+    addShellRun('p1', 'ls')
+    const remove = vi
+      .spyOn(Storage.prototype, 'removeItem')
+      .mockImplementation(() => {
+        throw new Error('no')
+      })
+    try {
+      signedOut(true)
+      expect(shellRuns('p1')).toEqual([])
+    } finally {
+      remove.mockRestore()
+    }
   })
 })

@@ -1213,10 +1213,13 @@ export default function App({
     [getTerminal, isTerminalView, showView, isMobile],
   )
   // A command typed from the Chat view of a pane with no agent: the view
-  // stays, the terminal under it takes the keys
+  // stays, the terminal under it takes the keys, only while it is on the
+  // pane that Chat shows
+  const activePaneId = activeSession.paneId
   const typeInTerminal = useCallback(
-    (data: string) => getTerminal()?.send(data) === true,
-    [getTerminal],
+    (paneId: string, data: string) =>
+      paneId === activePaneId && getTerminal()?.send(data) === true,
+    [getTerminal, activePaneId],
   )
   // The session history of a pane: Resume here only on the pane on screen
   // when it shows its idle shell, or Claude Code or Codex waiting at its

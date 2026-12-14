@@ -3,6 +3,9 @@
 // is read back from the pane's text (panes/{id}/text), the screen and
 // history the terminal shows. Nothing here talks to an agent or its API.
 
+import { currentMachine } from './api-base'
+import { onSignedOutElsewhere, onSignedOutHere } from './files-persist'
+
 export interface ShellRun {
   id: number
   command: string
@@ -20,9 +23,9 @@ export interface ShellRun {
 
 // What a command printed, found in the pane's text: everything after the
 // last line that echoed it (a prompt, then the command), up to the prompt
-// the shell came back to. The same prompt again ends it; another one (a cd
-// changed its folder) only once the pane shows its shell again (shellIdle),
-// since a program's own last line may end as a prompt does.
+// the shell came back to. A prompt ends it only once the pane shows its
+// shell again (shellIdle): a program's own last line may read as a prompt
+// does, even the same one (printf '$ \n'; sleep 30).
 export interface CommandOutput {
   found: boolean
   output: string
@@ -56,16 +59,27 @@ export function commandOutput(
   return { found: false, output: '', done: false }
 }
 
-// A line the shell shows when it waits for a command: the same prompt as
-// the echo line's, nothing typed after it, or another prompt while the pane
-// shows its shell
+// A line the shell shows when it waits for a command, while the pane shows
+// its shell: the same prompt as the echo line's, nothing typed after it, or
+// another prompt (a cd changed its folder)
 function isPromptLine(
   line: string,
   prompt: string,
   shellIdle: boolean,
 ): boolean {
-  if (line === prompt.trimEnd()) return true
-  return shellIdle && PROMPT_END.test(line) && line.length <= 200
+  if (!shellIdle) return false
+  return (
+    line === prompt.trimEnd() || (PROMPT_END.test(line) && line.length <= 200)
+  )
+}
+
+// The end of the pane's text when a command's echo is not in it: what the
+// screen shows, without the prompt the shell waits at
+export function screenTail(text: string): string {
+  const lines = trimBlankEdges(text.split('\n'))
+  const end = lines[lines.length - 1]
+  if (end !== undefined && PROMPT_END.test(end.trimEnd())) lines.pop()
+  return trimBlankEdges(lines).join('\n')
 }
 
 function trimBlankEdges(lines: string[]): string[] {
@@ -76,8 +90,10 @@ function trimBlankEdges(lines: string[]): string[] {
   return lines.slice(a, b)
 }
 
-// The runs of each pane, kept for this tab of the browser (sessionStorage):
-// switching views or panes keeps them, a new browser tab starts empty.
+// The runs of each pane, kept for this tab of the browser (sessionStorage),
+// per machine (two machines can both have a pane %1): switching views,
+// panes or machines keeps them, a new browser tab starts empty, and signing
+// out with "clear this device" forgets them.
 const KEY = 'termote-shell-chat'
 const MAX_RUNS = 50
 // Output kept per run: the last part of a long one
@@ -109,23 +125,31 @@ function save() {
 
 const EMPTY: ShellRun[] = []
 
+// The pane's key: the machine open (none: this server's own), then the pane
+function keyOf(paneId: string): string {
+  const machine = currentMachine()
+  return machine ? `${machine}/${paneId}` : paneId
+}
+
 export function shellRuns(paneId: string): ShellRun[] {
-  return load()[paneId] ?? EMPTY
+  return load()[keyOf(paneId)] ?? EMPTY
 }
 
 function setRuns(paneId: string, runs: ShellRun[]) {
   const all = load()
-  if (runs.length) all[paneId] = runs
-  else delete all[paneId]
+  const key = keyOf(paneId)
+  if (runs.length) all[key] = runs
+  else delete all[key]
   save()
-  for (const l of listeners.get(paneId) ?? []) l()
+  for (const l of listeners.get(key) ?? []) l()
 }
 
 export function subscribeShellRuns(paneId: string, listener: Listener) {
-  let set = listeners.get(paneId)
+  const key = keyOf(paneId)
+  let set = listeners.get(key)
   if (!set) {
     set = new Set()
-    listeners.set(paneId, set)
+    listeners.set(key, set)
   }
   set.add(listener)
   return () => {
@@ -173,7 +197,28 @@ export function clearShellRuns(paneId: string) {
   setRuns(paneId, [])
 }
 
+// Signed out with "clear this device", here or in another tab: the
+// commands and what they printed are forgotten. A plain sign-out keeps them
+// for this tab.
+function forget(cleared: boolean) {
+  if (!cleared) return
+  cache = {}
+  try {
+    sessionStorage.removeItem(KEY)
+  } catch {
+    // Nothing kept
+  }
+  for (const set of listeners.values()) for (const l of set) l()
+}
+
+onSignedOutHere(forget)
+onSignedOutElsewhere(forget)
+
+// For tests: forget every run, and forget them again on sign-out
+// (resetFilesPersist drops the listeners).
 export function resetShellRunsForTest() {
   cache = null
   listeners.clear()
+  onSignedOutHere(forget)
+  onSignedOutElsewhere(forget)
 }

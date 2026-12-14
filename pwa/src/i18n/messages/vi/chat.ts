@@ -69,8 +69,9 @@ export default {
   'chat.shell.running': 'Đang chạy…',
   'chat.shell.noOutput': 'Không có output',
   'chat.shell.lost':
-    'Output của nó không còn trên màn hình (đã bị xoá); mở terminal để xem',
+    'Phần đầu của nó không còn trên màn hình (đã bị xoá hoặc trôi mất): đây là phần cuối của màn hình; mở terminal để xem toàn bộ',
   'chat.shell.input': 'Input cho command đang chạy',
+  'chat.shell.checking': 'Đang kiểm tra command còn chạy không…',
   'chat.shell.stop': 'Ctrl+C',
   'chat.input.readOnly': 'Chỉ đọc',
 

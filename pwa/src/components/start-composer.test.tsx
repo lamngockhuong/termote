@@ -384,6 +384,21 @@ describe('StartComposer with the shell offered', () => {
     expect(screen.queryByText(/runs as a command/)).toBeNull()
   })
 
+  it('Terminal picked, then no longer offered: an agent takes its place, the draft kept', () => {
+    const run = vi.fn(() => true)
+    const { rerender } = show({ onRunCommand: run })
+    pick('Terminal')
+    fireEvent.change(cmdBox(), { target: { value: 'echo hi' } })
+    rerender(
+      <StartComposer paneId={PANE} kinds={KINDS} uploads onStart={onStart} />,
+    )
+    expect(chipKind()).toBe('Claude Code')
+    expect(box().value).toBe('echo hi')
+    fireEvent.click(sendButton())
+    expect(run).not.toHaveBeenCalled()
+    expect(onStart).toHaveBeenCalled()
+  })
+
   it('keeps the command and says so when the terminal took nothing', () => {
     show({ onRunCommand: () => false })
     pick('Terminal')

@@ -111,7 +111,10 @@ export function StartComposer({
   const { t } = useT()
   const enterSends = useSettings().settings.chatSendKey === 'enter'
   const choices: StartChoice[] = onRunCommand ? [...kinds, 'shell'] : kinds
-  const [kind, setKind] = useState(() => savedKind(choices))
+  const [picked, setKind] = useState(() => savedKind(choices))
+  // A choice no longer offered (Run commands from Chat turned off while
+  // this shows) gives way to one that is; the draft stays
+  const kind = choices.includes(picked) ? picked : savedKind(choices)
   const [text, setText] = useState(() => loadDraft(paneId))
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)

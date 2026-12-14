@@ -479,8 +479,10 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   history can hold secrets a program printed: the same a signed-in user saw on the stream. The Chat
   view's commands (`pwa/src/components/shell-chat.tsx`, a pane with no agent; off unless the PWA setting
   `shellChat` is on) add no route: the PWA types
-  the command into the pane's own terminal stream, as the user would, and reads its output through this
-  route (a full client only, as the route requires); nothing is sent to an agent
+  the command into the pane's own terminal stream, as the user would, only while that stream is on the pane
+  Chat shows, and reads its output through this route (a full client only, as the route requires); nothing is
+  sent to an agent. The commands and their output stay in the tab's `sessionStorage`
+  (`termote-shell-chat`, keyed by machine and pane) and are removed on a sign-out that clears the device
 - **Pane layout** (`POST /api/mux/panes/{id}/split` `{direction, cwd?}` → `{ok, id}`, `zoom`
   `{mode}`, `swap` `{direction}`, `resize` `{direction, amount}` → `{ok}`;
   `server/mux_pane_layout.go`, `caps.paneLayout`: Herdr 0.9.3 or later and not on Windows, tmux

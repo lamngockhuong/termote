@@ -18,6 +18,7 @@ import {
   clearShellRuns,
   commandOutput,
   type ShellRun,
+  screenTail,
   shellRuns,
   subscribeShellRuns,
   updateShellRun,
@@ -51,12 +52,15 @@ export function runShellCommand(
   return true
 }
 
-// Reads the output of the pane's last run while it is not done
+// Reads the output of the pane's last run while it is not done; true once
+// a read since this view showed found it still running (its echo there, the
+// shell not back at its prompt), so that what is typed reaches it
 function useRunOutput(
   paneId: string,
   run: ShellRun | undefined,
   idle: boolean,
-) {
+): boolean {
+  const [seen, setSeen] = useState<string | null>(null)
   const idleRef = useRef(idle)
   idleRef.current = idle
   const id = run && !run.done ? run.id : null
@@ -80,8 +84,14 @@ function useRunOutput(
           misses = 0
           updateShellRun(paneId, id, { output: out.output, done: out.done })
           if (out.done) return
+          setSeen(`${paneId}\n${id}`)
         } else if (++misses >= LOST_AFTER && idleRef.current) {
-          updateShellRun(paneId, id, { done: true, lost: true })
+          // What the screen shows is kept, its start unknown
+          updateShellRun(paneId, id, {
+            output: screenTail(text),
+            done: true,
+            lost: true,
+          })
           return
         }
       } catch {
@@ -97,6 +107,7 @@ function useRunOutput(
       clearTimeout(timer)
     }
   }, [paneId, id, command])
+  return id !== null && seen === `${paneId}\n${id}`
 }
 
 interface ShellChatProps extends ViewProps {
@@ -123,7 +134,7 @@ export function ShellChat({
   const { t } = useT()
   const runs = useShellRuns(paneId)
   const last = runs[runs.length - 1]
-  useRunOutput(paneId, last, idle)
+  const seen = useRunOutput(paneId, last, idle)
   const running = !!last && !last.done
   const listRef = useRef<HTMLDivElement>(null)
   const stuckRef = useRef(true)
@@ -166,7 +177,12 @@ export function ShellChat({
       </div>
       <div className="mx-auto w-full max-w-3xl">
         {running ? (
-          <RunningInput type={type} />
+          // Its own box per run: a draft never goes to another one
+          <RunningInput
+            key={`${paneId}\n${last.id}`}
+            type={type}
+            ready={seen}
+          />
         ) : (
           <div className="flex justify-center">{composer}</div>
         )}
@@ -210,13 +226,26 @@ function RunEntry({ run }: { run: ShellRun }) {
 }
 
 // While a command runs: what is typed goes to it (an answer, a password
-// prompt reads it as typed), Ctrl+C stops it.
-function RunningInput({ type }: { type: (data: string) => boolean }) {
+// prompt reads it as typed), Ctrl+C stops it. Both wait until a read found
+// it still running (ready); a send the terminal refused says so.
+function RunningInput({
+  type,
+  ready,
+}: {
+  type: (data: string) => boolean
+  ready: boolean
+}) {
   const { t } = useT()
   const enterSends = useSettings().settings.chatSendKey === 'enter'
   const [text, setText] = useState('')
+  const [refused, setRefused] = useState(false)
+  const typeIt = (data: string) => {
+    const sent = ready && type(data)
+    setRefused(ready && !sent)
+    return sent
+  }
   const send = () => {
-    if (type(`${text}\r`)) setText('')
+    if (typeIt(`${text}\r`)) setText('')
   }
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (!isSendKey(e, enterSends)) return
@@ -224,28 +253,41 @@ function RunningInput({ type }: { type: (data: string) => boolean }) {
     send()
   }
   return (
-    <div className="m-2 flex items-end gap-1 rounded-panel border border-border-strong bg-surface-raised p-1 focus-within:border-accent ui-terminal:bg-bg">
-      <textarea
-        aria-label={t('chat.shell.input')}
-        placeholder={t('chat.shell.input')}
-        value={text}
-        rows={1}
-        onChange={(e) => setText(e.target.value)}
-        onKeyDown={onKeyDown}
-        className="block min-w-0 flex-1 resize-none border-0 bg-transparent px-2 py-1.5 font-mono text-[14px] text-fg placeholder:text-fg-subtle focus:outline-hidden"
-      />
-      <Button size="sm" variant="ghost" onClick={() => type('\x03')}>
-        <CircleStop size={14} aria-hidden="true" />
-        {t('chat.shell.stop')}
-      </Button>
-      <IconButton
-        aria-label={t('chat.composer.send')}
-        title={t('chat.composer.send')}
-        variant="primary"
-        onClick={send}
-      >
-        <SendHorizontal size={18} aria-hidden="true" />
-      </IconButton>
+    <div className="m-2">
+      {refused && (
+        <p role="alert" className="px-1 pb-1 text-[12px] text-danger">
+          {t('chat.shell.notSent')}
+        </p>
+      )}
+      <div className="flex items-end gap-1 rounded-panel border border-border-strong bg-surface-raised p-1 focus-within:border-accent ui-terminal:bg-bg">
+        <textarea
+          aria-label={t('chat.shell.input')}
+          placeholder={t(ready ? 'chat.shell.input' : 'chat.shell.checking')}
+          value={text}
+          rows={1}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={onKeyDown}
+          className="block min-w-0 flex-1 resize-none border-0 bg-transparent px-2 py-1.5 font-mono text-[14px] text-fg placeholder:text-fg-subtle focus:outline-hidden"
+        />
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={!ready}
+          onClick={() => typeIt('\x03')}
+        >
+          <CircleStop size={14} aria-hidden="true" />
+          {t('chat.shell.stop')}
+        </Button>
+        <IconButton
+          aria-label={t('chat.composer.send')}
+          title={t('chat.composer.send')}
+          variant="primary"
+          disabled={!ready}
+          onClick={send}
+        >
+          <SendHorizontal size={18} aria-hidden="true" />
+        </IconButton>
+      </div>
     </div>
   )
 }

@@ -6712,18 +6712,23 @@ describe('App views, view-only and deep links', () => {
       terminalHandle = { paste: vi.fn(() => true), send }
       try {
         const props = await open()
+        const pane = props.session.paneId!
         let typed = false
         act(() => {
-          typed = props.typeInTerminal!('ls\r')
+          typed = props.typeInTerminal!(pane, 'ls\r')
         })
         expect(typed).toBe(true)
         expect(send).toHaveBeenCalledWith('ls\r')
         expect(screen.getByTestId('probe-main')).toBeInTheDocument()
+        // Another pane than the one the terminal is on: nothing typed
+        send.mockClear()
+        expect(props.typeInTerminal!(`${pane}x`, 'ls\r')).toBe(false)
+        expect(send).not.toHaveBeenCalled()
         // No terminal stream: nothing typed
         terminalHandle = null
         cleanup()
         const again = await open()
-        expect(again.typeInTerminal!('pwd\r')).toBe(false)
+        expect(again.typeInTerminal!(pane, 'pwd\r')).toBe(false)
       } finally {
         terminalHandle = null
       }

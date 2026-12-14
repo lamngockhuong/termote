@@ -58,7 +58,7 @@ describe('ShellChat', () => {
     addShellRun(PANE, 'ls')
     mockText.mockResolvedValueOnce({ text: '$ ls\na.txt' })
     mockText.mockResolvedValueOnce({ text: '$ ls\na.txt\nb.txt\n$' })
-    show(false)
+    show(true)
     expect(screen.getByText('Running…')).toBeTruthy()
     expect(screen.queryByText('composer')).toBeNull()
     await act(async () => {
@@ -81,7 +81,7 @@ describe('ShellChat', () => {
     addShellRun(PANE, 'ls')
     mockText.mockRejectedValueOnce(new Error('offline'))
     mockText.mockResolvedValueOnce({ text: '$ ls\na.txt\n$' })
-    show(false)
+    show(true)
     await act(async () => {
       await vi.advanceTimersByTimeAsync(300 + 1000)
     })
@@ -140,31 +140,93 @@ describe('ShellChat', () => {
     expect(log.scrollTop).toBe(500)
   })
 
-  it('keeps the input when the terminal took nothing, and sends only on the send key', () => {
+  it('keeps the input and says so when the terminal took nothing, and sends only on the send key', async () => {
     addShellRun(PANE, 'read x')
     mockText.mockResolvedValue({ text: '$ read x' })
     const type = show(
       false,
       vi.fn(() => false),
     )
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300)
+    })
     const input = screen.getByRole('textbox', {
       name: 'Input to the running command',
     }) as HTMLTextAreaElement
     fireEvent.change(input, { target: { value: 'yes' } })
     fireEvent.keyDown(input, { key: 'a' })
     expect(type).not.toHaveBeenCalled()
+    expect(screen.queryByRole('alert')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Send' }))
     expect(type).toHaveBeenCalledWith('yes\r')
     expect(input.value).toBe('yes')
+    expect(screen.getByRole('alert').textContent).toMatch(/not connected/)
+    // Ctrl+C refused too: said, not a silent no-op
+    fireEvent.click(screen.getByRole('button', { name: 'Ctrl+C' }))
+    expect(type).toHaveBeenCalledWith('\x03')
+    expect(screen.getByRole('alert')).toBeTruthy()
   })
 
-  it('types input into the running command, and Ctrl+C', () => {
+  it('offers no input or Ctrl+C until a read found the command still running', async () => {
     addShellRun(PANE, 'read x')
-    mockText.mockResolvedValue({ text: '$ read x' })
-    const type = show(false)
+    // The command ended while Chat was not shown; the pane is idle again
+    mockText.mockResolvedValue({ text: '$ read x\nhi\n$' })
+    const type = show(true)
     const input = screen.getByRole('textbox', {
       name: 'Input to the running command',
     })
+    expect(input.getAttribute('placeholder')).toBe(
+      'Checking that it still runs…',
+    )
+    const stop = screen.getByRole('button', { name: 'Ctrl+C' })
+    expect((stop as HTMLButtonElement).disabled).toBe(true)
+    expect(
+      (screen.getByRole('button', { name: 'Send' }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true)
+    fireEvent.change(input, { target: { value: 'yes' } })
+    fireEvent.keyDown(input, { key: 'Enter', ctrlKey: true })
+    expect(type).not.toHaveBeenCalled()
+    expect(screen.queryByRole('alert')).toBeNull()
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300)
+    })
+    // The fresh read found it done: the composer, nothing typed
+    expect(screen.getByText('composer')).toBeTruthy()
+    expect(type).not.toHaveBeenCalled()
+  })
+
+  it('a new run starts with an empty input, the draft of the last one not carried over', async () => {
+    addShellRun(PANE, 'read x')
+    mockText.mockResolvedValue({ text: '$ read x' })
+    show(false)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300)
+    })
+    const box = () =>
+      screen.getByRole('textbox', {
+        name: 'Input to the running command',
+      }) as HTMLTextAreaElement
+    fireEvent.change(box(), { target: { value: 'my password' } })
+    act(() => {
+      addShellRun(PANE, 'read y')
+    })
+    expect(box().value).toBe('')
+  })
+
+  it('types input into the running command, and Ctrl+C', async () => {
+    addShellRun(PANE, 'read x')
+    mockText.mockResolvedValue({ text: '$ read x' })
+    const type = show(false)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300)
+    })
+    const input = screen.getByRole('textbox', {
+      name: 'Input to the running command',
+    })
+    expect(input.getAttribute('placeholder')).toBe(
+      'Input to the running command',
+    )
     fireEvent.change(input, { target: { value: 'yes' } })
     fireEvent.keyDown(input, { key: 'Enter', ctrlKey: true })
     expect(type).toHaveBeenCalledWith('yes\r')
@@ -180,6 +242,18 @@ describe('ShellChat', () => {
       await vi.advanceTimersByTimeAsync(300 + 2000)
     })
     expect(screen.getByText(/no longer on the screen/)).toBeTruthy()
+  })
+
+  it('keeps what the screen ends with when the echo scrolled away', async () => {
+    addShellRun(PANE, 'seq 5000')
+    mockText.mockResolvedValue({ text: '4999\n5000\n$ ' })
+    show(true)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300 + 2000)
+    })
+    const [run] = shellRuns(PANE)
+    expect(run).toMatchObject({ done: true, lost: true, output: '4999\n5000' })
+    expect(screen.getByText(/4999\s+5000/)).toBeTruthy()
   })
 
   it('clears the runs once none runs, and opens the terminal', () => {

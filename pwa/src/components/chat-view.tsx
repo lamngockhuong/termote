@@ -187,7 +187,8 @@ function NoAgentChat(props: ViewProps) {
   const runs = useShellRuns(paneId)
   // Commands from Chat: typed into the terminal, read back from the pane's
   // text (a full client only, a backend that reads it)
-  const type = props.typeInTerminal
+  const typeIn = props.typeInTerminal
+  const type = typeIn && ((data: string) => typeIn(paneId, data))
   // Off by default (Settings → Chat → Run commands from Chat)
   const shellOn =
     !!props.shellChat &&

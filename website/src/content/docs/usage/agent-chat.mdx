@@ -580,10 +580,15 @@ into it (an answer to a question it asks) and **Ctrl+C** stops it; once the shel
 composer returns, Terminal still picked, and the chip still starts Claude Code, Codex or OpenCode in the same
 pane. **Clear** forgets the commands shown, **Open terminal** shows the pane as it is.
 
-The output ends at the next prompt of the shell. A command that clears the screen, or prints more than the 1000
-lines read, may lose its start in Chat: open the terminal to see all of it. The commands are kept in this tab of
-the browser only. It needs a full device (not view-only) and a backend that reads a pane's text (tmux, Herdr,
-Zellij; not psmux).
+The output ends at the next prompt of the shell, once the pane shows its shell again: a line a program prints
+that looks like a prompt does not end it. A command that clears the screen, or prints more than the 1000 lines
+read, may lose its start in Chat, which then shows what the screen ends with; Chat also keeps only the last
+65,536 characters of each command's output, so a few long lines can lose their start too. Open the terminal to
+see all of it. The box and **Ctrl+C** wait until Chat has read the pane and found the command still running, and
+both are typed only while the terminal is on the pane Chat shows; a key the terminal did not take is said under
+the box. The commands are kept in this tab of the browser only, for each machine apart, and **Log out and clear this
+device** forgets them. It needs a full device (not view-only) and a backend that reads a pane's text
+(tmux, Herdr, Zellij, herdr-core; not psmux).
 
 ## Resuming an Old Session
 

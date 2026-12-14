@@ -15,7 +15,7 @@ import {
   onTestFinished,
   vi,
 } from 'vitest'
-import { shellChatOffered, type ViewProps } from '../app-views'
+import { chatAvailable, shellChatOffered, type ViewProps } from '../app-views'
 import { ThemeProvider } from '../contexts/theme-context'
 import type { TranscriptState } from '../hooks/use-agent-transcript'
 import { resetChatAttachments } from '../hooks/use-chat-attachments'
@@ -2344,7 +2344,7 @@ describe('ChatView without an agent', () => {
       target: { value: 'ls' },
     })
     fireEvent.click(screen.getByRole('button', { name: 'Send' }))
-    expect(type).toHaveBeenCalledWith('ls\r')
+    expect(type).toHaveBeenCalledWith('w1:p1', 'ls\r')
     expect(start).not.toHaveBeenCalled()
     expect(shellChatOffered({ ...shell, shellChat: true })).toBe(true)
     expect(shellChatOffered(shell)).toBe(false)
@@ -2364,6 +2364,9 @@ describe('ChatView without an agent', () => {
       typeInTerminal: type,
       shellChat: true,
     }
+    // Chat is offered on the idle shell before its first command
+    expect(chatAvailable(shell)).toBe(true)
+    expect(shellChatOffered({ ...shell, shellChat: false })).toBe(false)
     render(<ChatView {...shell} />)
     fireEvent.click(screen.getByRole('button', { name: 'Agent: Terminal' }))
     expect(
@@ -2373,7 +2376,7 @@ describe('ChatView without an agent', () => {
       target: { value: 'pwd' },
     })
     fireEvent.click(screen.getByRole('button', { name: 'Send' }))
-    expect(type).toHaveBeenCalledWith('pwd\r')
+    expect(type).toHaveBeenCalledWith('w1:p1', 'pwd\r')
     // The commands, then the composer again under them
     expect(
       screen.getByRole('log', { name: 'Commands in this pane' }),

@@ -81,8 +81,9 @@ export default {
   'chat.shell.running': 'Running…',
   'chat.shell.noOutput': 'No output',
   'chat.shell.lost':
-    'Its output is no longer on the screen (it was cleared); open the terminal to see it',
+    'Its start is no longer on the screen (it was cleared or scrolled away): shown is what the screen ends with; open the terminal to see all of it',
   'chat.shell.input': 'Input to the running command',
+  'chat.shell.checking': 'Checking that it still runs…',
   'chat.shell.stop': 'Ctrl+C',
   // An agent the server cannot write to (components/chat-input.tsx)
   'chat.input.readOnly': 'Read only',
