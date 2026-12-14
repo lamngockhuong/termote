@@ -154,4 +154,15 @@ describe('useResumeSession', () => {
     ).not.toHaveProperty('mode')
     localStorage.clear()
   })
+
+  it('says the running agent kept its mode for a resume in the default mode too', async () => {
+    const r = setup(
+      async () => json(200, { tabId: 't', paneId: 'p', modeApplied: false }),
+      'all',
+    )
+    await act(() => r.hook.result.current.resume('p1', S, 'here'))
+    expect(r.notify).toHaveBeenCalledWith(
+      'The session opened with /resume in the agent already running, which keeps its own mode.',
+    )
+  })
 })

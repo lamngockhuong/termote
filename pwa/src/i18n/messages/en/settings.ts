@@ -1080,7 +1080,7 @@ export default {
   'settings.signOut.logoutClearButton': 'Log out and clear',
   'settings.group.desktopApp': 'Desktop app',
   'settings.keywords.desktopApp':
-    'tray, background, close the window, quit, dock, keep awake, sleep, battery, global shortcut, hotkey',
+    'tray, background, close the window, quit, dock, keep awake, sleep, battery, global shortcut, hotkey, extra flags, flags, start flags, model',
   'settings.desktopApp.closeToBackground':
     'Keep running in the background when the window closes',
   'settings.desktopApp.closeToBackgroundDesc.tray':

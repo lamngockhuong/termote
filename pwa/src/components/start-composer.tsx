@@ -15,7 +15,11 @@ import {
 } from 'react'
 import { agentLabel } from '../chat-agents'
 import { useChatAttachments } from '../hooks/use-chat-attachments'
-import { fetchAgentStartFlags, type StartAgentKind } from '../hooks/use-mux-api'
+import {
+  AGENT_START_FLAGS_EVENT,
+  fetchAgentStartFlags,
+  type StartAgentKind,
+} from '../hooks/use-mux-api'
 import { useSettings } from '../hooks/use-settings'
 import {
   type FirstMessage,
@@ -190,21 +194,26 @@ export function StartComposer({
   useEffect(() => {
     if (!modes) return
     let live = true
-    fetchAgentStartFlags(true).then(
-      (r) => {
-        if (!live) return
-        const counts: Partial<Record<StartAgentKind, number>> = {}
-        for (const [k, v] of Object.entries(r.kinds)) {
-          counts[k as StartAgentKind] = v?.count ?? 0
-        }
-        setExtra(counts)
-      },
-      () => {
-        // No count shown: the start still adds them
-      },
-    )
+    const read = () =>
+      fetchAgentStartFlags(true).then(
+        (r) => {
+          if (!live) return
+          const counts: Partial<Record<StartAgentKind, number>> = {}
+          for (const [k, v] of Object.entries(r.kinds)) {
+            counts[k as StartAgentKind] = v?.count ?? 0
+          }
+          setExtra(counts)
+        },
+        () => {
+          // No count shown: the start still adds them
+        },
+      )
+    read()
+    // Saved again in Settings while this is open
+    window.addEventListener(AGENT_START_FLAGS_EVENT, read)
     return () => {
       live = false
+      window.removeEventListener(AGENT_START_FLAGS_EVENT, read)
     }
   }, [modes])
   const [text, setText] = useState(() => draftOf(kind))

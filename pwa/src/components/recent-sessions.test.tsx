@@ -107,7 +107,9 @@ describe('RecentSessions', () => {
     )
     await screen.findByText('Title a')
     // Claude Code's session only; Codex resumes in its default mode
-    expect(screen.getAllByText('Resumes in Accept edits')).toHaveLength(1)
+    expect(screen.getAllByText('Mode in Settings: Accept edits')).toHaveLength(
+      1,
+    )
     rerender(
       <RecentSessions
         paneId="p1"
@@ -116,7 +118,7 @@ describe('RecentSessions', () => {
         onOpen={vi.fn()}
       />,
     )
-    expect(screen.queryByText(/^Resumes in /)).toBeNull()
+    expect(screen.queryByText(/^Mode in Settings: /)).toBeNull()
     localStorage.clear()
   })
 })

@@ -2381,8 +2381,14 @@ export async function saveAgentStartFlags(
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   })
   if (!res.ok) throw await requestError(res)
-  return res.json()
+  const saved = await res.json()
+  // A start composer open meanwhile counts them again
+  window.dispatchEvent(new Event(AGENT_START_FLAGS_EVENT))
+  return saved
 }
+
+// Sent on window once a save of the extra flags succeeded
+export const AGENT_START_FLAGS_EVENT = 'termote-agent-start-flags'
 
 // The state of this server's latest start in the pane. Throws RequestError
 // no_start (404) when there is none.

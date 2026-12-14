@@ -305,4 +305,67 @@ describe('AgentStartFlagsSection', () => {
     expect(codex().value).toBe('--oss')
     expect(claudeBox().value).toBe('--verbose')
   })
+
+  it('takes a list saved as saved even when the read after it fails', async () => {
+    let gets = 0
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        if (init?.method === 'PUT') {
+          return json(200, { ok: true, kind: 'claude', version: 2 })
+        }
+        gets++
+        if (gets === 2) throw new TypeError('network')
+        return json(200, view([], 1).body)
+      }),
+    )
+    render(<AgentStartFlagsSection />)
+    await act(async () => {})
+    fireEvent.change(claudeBox(), { target: { value: '--verbose' } })
+    await act(async () => {
+      fireEvent.click(saveButtons()[0])
+    })
+    // The server holds --verbose: emptying the box is a change to save
+    fireEvent.change(claudeBox(), { target: { value: '' } })
+    expect((saveButtons()[0] as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it('keeps a row busy until the newest read, not an older one, is in', async () => {
+    const pending: ((r: Response) => void)[] = []
+    let gets = 0
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        if (init?.method === 'PUT') {
+          return json(200, { ok: true, kind: 'x', version: 2 })
+        }
+        gets++
+        if (gets === 1) return json(200, view([], 1).body)
+        return new Promise<Response>((r) => pending.push(r))
+      }),
+    )
+    render(<AgentStartFlagsSection />)
+    await act(async () => {})
+    const codex = () =>
+      screen.getByRole('textbox', { name: 'Codex' }) as HTMLInputElement
+    fireEvent.change(claudeBox(), { target: { value: '--verbose' } })
+    await act(async () => {
+      fireEvent.click(saveButtons()[0])
+    })
+    fireEvent.change(codex(), { target: { value: '--oss' } })
+    await act(async () => {
+      fireEvent.click(saveButtons()[1])
+    })
+    expect(pending).toHaveLength(2)
+    // The older read answers first: the first row still waits
+    await act(async () => {
+      pending[0](json(200, view(['--verbose'], 2).body))
+    })
+    expect(claudeBox().disabled).toBe(true)
+    await act(async () => {
+      pending[1](json(200, view(['--verbose'], 2).body))
+    })
+    expect(claudeBox().disabled).toBe(false)
+    expect(codex().disabled).toBe(false)
+  })
 })

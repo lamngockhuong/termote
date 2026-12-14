@@ -397,11 +397,13 @@ describe('AgentHistorySheet', () => {
     lists.push(listOf([session('a'), session('x', { agent: 'codex' })]))
     setup({}, { resumeModes: 'all' })
     fireEvent.click(await screen.findByText('Title a'))
-    expect(screen.getByText('Resumes in Bypass permissions')).toBeTruthy()
+    expect(
+      screen.getByText('Mode in Settings: Bypass permissions'),
+    ).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Back to the list' }))
     // Codex resumes in its default mode: nothing to name
     fireEvent.click(await screen.findByText('Title x'))
-    expect(screen.queryByText(/^Resumes in /)).toBeNull()
+    expect(screen.queryByText(/^Mode in Settings: /)).toBeNull()
     localStorage.clear()
   })
 

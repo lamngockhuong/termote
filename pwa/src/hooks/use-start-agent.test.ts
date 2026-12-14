@@ -478,6 +478,34 @@ describe('useStartAgent', () => {
     expect(loadDraft(PANE)).toBe('hi')
   })
 
+  it('keeps an image the draft kept still names on the retry', async () => {
+    postReply = { status: 200, body: { ok: true, extraFlags: 1 } }
+    const { result, opts } = setup()
+    const message = {
+      text: 'see',
+      ids: ['u1'],
+      at: [],
+      draft: 'see [Image #1]',
+      items: [
+        { key: 9, n: 1, thumb: null, id: 'u1', status: 'ready' as const },
+      ],
+    }
+    const images = renderHook(() => useChatAttachments(PANE, () => {}))
+    act(() => {
+      void result.current.start(PANE, 'claude', message)
+    })
+    await settle()
+    getReplies = [{ status: 200, body: { kind: 'claude', state: 'exited' } }]
+    await poll()
+    // Written over since, the image named in it
+    saveDraft(PANE, 'look at [Image #1]')
+    const [, options] = opts.notify.mock.calls[0]
+    act(() => options?.action?.onClick())
+    await settle()
+    expect(loadDraft(PANE)).toBe('look at [Image #1]')
+    expect(images.result.current.items.map((a) => a.key)).toEqual([9])
+  })
+
   it('leaves a draft written over since alone on the retry', async () => {
     postReply = { status: 200, body: { ok: true, extraFlags: 1 } }
     const { result, opts } = setup()

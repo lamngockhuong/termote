@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetChatAttachments } from '../hooks/use-chat-attachments'
 import type { StartAgentKind } from '../hooks/use-mux-api'
+import { AGENT_START_FLAGS_EVENT } from '../hooks/use-mux-api'
 import type { FirstMessage, StartRecord } from '../hooks/use-start-agent'
 import { loadDraft, saveDraft } from '../utils/chat-draft'
 import {
@@ -633,6 +634,19 @@ describe('StartComposer: the mode chip', () => {
     show({ modes: 'all' })
     await act(async () => {})
     expect(screen.queryByText(/^\+\d/)).toBeNull()
+    vi.unstubAllGlobals()
+  })
+
+  it('counts the extra flags again once they are saved', async () => {
+    stubFlags({ claude: { count: 0 } })
+    show({ modes: 'all' })
+    await act(async () => {})
+    expect(screen.queryByText('+1')).toBeNull()
+    stubFlags({ claude: { count: 1 } })
+    await act(async () => {
+      window.dispatchEvent(new Event(AGENT_START_FLAGS_EVENT))
+    })
+    expect(screen.getByText('+1')).toBeTruthy()
     vi.unstubAllGlobals()
   })
 

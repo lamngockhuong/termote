@@ -4,6 +4,7 @@ import { agentLabel } from '../chat-agents'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import { loadDraft, saveDraft } from '../utils/chat-draft'
+import { imageTokensIn } from '../utils/chat-image-tokens'
 import { CHAT_VIEW_ID, TERMINAL_VIEW_ID } from '../view-ids'
 import {
   type ChatAttachment,
@@ -208,13 +209,17 @@ function putBack(paneId: string, message: FirstMessage | undefined) {
 // changed since keeps the change), and its images leave the list.
 function takeBack(paneId: string, message: FirstMessage) {
   const draft = loadDraft(paneId)
-  if (draft === message.draft) saveDraft(paneId, '')
+  let kept = draft
+  if (draft === message.draft) kept = ''
   else if (draft.startsWith(`${message.draft}\n\n`)) {
-    saveDraft(paneId, draft.slice(message.draft.length + 2))
+    kept = draft.slice(message.draft.length + 2)
   }
+  if (kept !== draft) saveDraft(paneId, kept)
+  // An image the draft kept still names stays with it
+  const named = imageTokensIn(kept)
   takeChatAttachments(
     paneId,
-    (message.items ?? []).map((a) => a.key),
+    (message.items ?? []).filter((a) => !named.has(a.n)).map((a) => a.key),
   )
 }
 

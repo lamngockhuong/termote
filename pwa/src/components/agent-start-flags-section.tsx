@@ -30,11 +30,13 @@ export function AgentStartFlagsSection() {
   // once the section is gone
   const reads = useRef(0)
   const alive = useRef(false)
+  const latest = useRef<Promise<void>>(Promise.resolve())
 
-  // Settles once the read did, either way
+  // Settles once the newest read did, either way: a row waiting on an older
+  // one stays busy until the value it will show is in
   const load = useCallback(() => {
     const n = ++reads.current
-    return fetchAgentStartFlags().then(
+    const read = fetchAgentStartFlags().then(
       (v) => {
         if (n !== reads.current || !alive.current) return
         setView(v)
@@ -56,6 +58,16 @@ export function AgentStartFlagsSection() {
         )
       },
     )
+    latest.current = read
+    const settled = async () => {
+      let p = read
+      await p
+      while (latest.current !== p) {
+        p = latest.current
+        await p
+      }
+    }
+    return settled()
   }, [t])
   useEffect(() => {
     alive.current = true
@@ -126,8 +138,14 @@ function FlagsRow({
   const [done, setDone] = useState(false)
   // The version a save sends: the one read, or the one the last save made
   const [ver, setVer] = useState(version)
+  // What the server holds, as far as this row knows: the read, or the list
+  // a save sent (a read after it may fail)
+  const [base, setBase] = useState(saved)
   // Read again (saved here or elsewhere): the box shows what is saved
-  useEffect(() => setText(saved), [saved])
+  useEffect(() => {
+    setText(saved)
+    setBase(saved)
+  }, [saved])
   useEffect(() => setVer(version), [version])
 
   const save = async () => {
@@ -138,6 +156,7 @@ function FlagsRow({
     try {
       const r = await saveAgentStartFlags(kind, tokens, ver)
       setVer(r.version)
+      setBase(tokens.join(' '))
       setDone(true)
       await onSaved()
     } catch (err) {
@@ -166,7 +185,7 @@ function FlagsRow({
     }
   }
 
-  const changed = splitFlags(text).join(' ') !== saved
+  const changed = splitFlags(text).join(' ') !== base
   return (
     <div className="flex flex-col gap-1">
       <label htmlFor={id} className="text-[13px] text-fg">

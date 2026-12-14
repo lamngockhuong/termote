@@ -64,8 +64,9 @@ export function useResumeSession({
           ...(mode !== 'default' && { mode }),
         })
         onResumed(result, where)
-        // Opened with /resume in the agent already running: its own mode
-        if (mode !== 'default' && result.modeApplied === false) {
+        // Opened with /resume in the agent already running: its own mode,
+        // whichever mode was asked (an older server leaves modeApplied out)
+        if (result.modeApplied === false) {
           notify(t('dialogs.resume.modeNotApplied'))
         }
       } catch (err) {
