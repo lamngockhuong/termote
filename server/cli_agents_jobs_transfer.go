@@ -614,11 +614,22 @@ func (c *cli) agentsJobImport(args []string) error {
 		if ws != "" {
 			body["workspace"] = group.ID
 		}
+		// Checked by the server under its lock: a job added since the
+		// listing never makes this create drop a finished job.
+		if slices.Contains(l.JobFields, "noEvict") {
+			body["noEvict"] = true
+		}
 		j, err := c.importCreate(port, len(made), body)
+		if errors.Is(err, errAgentsMaybeSent) {
+			// The job may exist, waiting on the jobs made before it: they
+			// stay, and a run again skips each job already made.
+			return fmt.Errorf("%w; job %s may have been made, and the %d job(s) this import made before it are kept: run the import again, which skips every job already made",
+				err, e.Ref, len(made))
+		}
 		if err != nil {
 			c.undoImport(port, made)
-			if errors.Is(err, errAgentsMaybeSent) {
-				return fmt.Errorf("%w; job %s may have been made: run the import again, which skips it if it was", err, e.Ref)
+			if strings.Contains(err.Error(), "too_many_jobs") {
+				return fmt.Errorf("%v: jobs were added since the import read the ledger; remove finished jobs first (termote agents jobs prune)", err)
 			}
 			return err
 		}

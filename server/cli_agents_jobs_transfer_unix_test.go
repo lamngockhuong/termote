@@ -401,3 +401,73 @@ func TestJobTransferOnMachineRefused(t *testing.T) {
 		}
 	}
 }
+
+// A job added while an import runs never makes it push a finished job
+// out: the server refuses the create, and the import takes back its jobs.
+func TestJobImportKeepsFinishedJobsUnderRace(t *testing.T) {
+	tc, _, _ := jobsCLI(t)
+	for range maxJobs - 2 {
+		postJob(t, tc, map[string]any{"title": "Old", "state": "done"})
+	}
+	data, _ := json.Marshal(map[string]any{"v": 1, "kind": jobTransferKind, "jobs": []any{
+		map[string]any{"ref": refA, "title": "A"}, map[string]any{"ref": refB, "title": "B"}}})
+	t.Cleanup(func() { importCreateHook = nil })
+	importCreateHook = func(n int) error {
+		if n == 1 {
+			postJob(t, tc, map[string]any{"title": "Meanwhile"})
+		}
+		return nil
+	}
+	err := importFile(t, tc, data)
+	if err == nil || !strings.Contains(err.Error(), "jobs were added since the import read the ledger") {
+		t.Fatalf("import: %v", err)
+	}
+	done := 0
+	all := jobsOf(t, tc, "--all")
+	for _, j := range all {
+		if j.State == "done" {
+			done++
+		}
+	}
+	if done != maxJobs-2 || len(all) != maxJobs-1 {
+		t.Errorf("%d finished of %d jobs", done, len(all))
+	}
+}
+
+// A create whose answer is lost may have made the job, waiting on the jobs
+// made before it: those stay, and a run again makes nothing twice.
+func TestJobImportMaybeSentKeepsJobs(t *testing.T) {
+	tc, _, _ := jobsCLI(t)
+	data, _ := json.Marshal(map[string]any{"v": 1, "kind": jobTransferKind, "jobs": []any{
+		map[string]any{"ref": refA, "title": "A"}, map[string]any{"ref": refB, "title": "B", "after": []string{refA}}}})
+	t.Cleanup(func() { importCreateHook = nil })
+	importCreateHook = func(n int) error {
+		if n == 1 {
+			// The server makes B; its answer never arrives.
+			for _, j := range jobsOf(t, tc) {
+				if j.Title == "A" {
+					postJob(t, tc, map[string]any{"title": "B", "after": []string{j.ID}})
+				}
+			}
+			return errAgentsMaybeSent
+		}
+		return nil
+	}
+	err := importFile(t, tc, data)
+	if !errors.Is(err, errAgentsMaybeSent) || !strings.Contains(err.Error(), "run the import again") {
+		t.Fatalf("import: %v", err)
+	}
+	importCreateHook = nil
+	if err := importFile(t, tc, data); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(tc.stdout.String(), "Imported 0 job(s), skipped 2") {
+		t.Errorf("again: %s", tc.stdout)
+	}
+	got := jobsOf(t, tc)
+	ia := slices.IndexFunc(got, func(j jobView) bool { return j.Title == "A" })
+	ib := slices.IndexFunc(got, func(j jobView) bool { return j.Title == "B" })
+	if len(got) != 2 || ia < 0 || ib < 0 || !slices.Equal(got[ib].After, []string{got[ia].ID}) {
+		t.Errorf("jobs %+v", got)
+	}
+}

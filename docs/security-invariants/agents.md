@@ -1231,7 +1231,10 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   unique, every `after` a ref of the file and no cycle; the room left; and the server's `jobFields` for
   each field it sends (`TestPlanJobImport`, `TestJobImportChecksBeforeWriting`). It never makes the
   server push a finished job out of the ledger: it refuses when the jobs it would make bring the
-  ledger past `maxJobs` (`TestJobImportRefusesFullLedger`). An unfinished job with the same title and
+  ledger past `maxJobs` (`TestJobImportRefusesFullLedger`), and each create sends `noEvict`, which the
+  server checks under the ledger's lock with the write (`createKeepingFinished` refuses with
+  `too_many_jobs` instead of dropping the oldest finished job; `job add` and the PWA keep dropping it),
+  so a job added meanwhile never makes an import push one out (`TestJobImportKeepsFinishedJobsUnderRace`). An unfinished job with the same title and
   prompt is the entry already imported and is skipped, so a run stopped halfway is run again safely.
   It makes jobs only through `POST /api/mux/jobs`, with the body as written (a `json.RawMessage` that
   `agentsCallOn` sends unchanged, so `<`, `>` and `&` stay one byte each), and gives an
@@ -1242,7 +1245,9 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   title, repo, a decoder error) goes through `plainText` before it is printed. When a write fails
   halfway, it takes back the jobs it made, newest first, each with the `updated` it last read
   (`PATCH state: abandoned`, then `DELETE`): a job someone changed meanwhile is kept and named
-  (`TestJobImportUndo`). `job export` and `job import` are refused under `--machine`
+  (`TestJobImportUndo`). A create whose answer is lost (`errAgentsMaybeSent`) may have made a job that
+  waits on the jobs made before it, so those are kept, never taken back, and the error says to run the
+  import again, which skips every job already made (`TestJobImportMaybeSentKeepsJobs`). `job export` and `job import` are refused under `--machine`
   (`TestJobTransferOnMachineRefused`): a scope choice, since `machineHintWriter` rewrites the command
   lines a prompt holds, not a limit of the bridge's writes (`job add --machine` still writes there).
   The prompts of an imported file come from elsewhere: `--dry-run` prints, under each job it would

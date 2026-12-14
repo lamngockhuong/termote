@@ -163,6 +163,14 @@ func TestJobStoreLimits(t *testing.T) {
 			first = made
 		}
 	}
+	// Keeping finished jobs (job import): refused under the lock, the
+	// finished job still there.
+	if _, err := s2.createKeepingFinished(job{Title: "kept", State: "todo"}); !errors.Is(err, errTooManyJobs) {
+		t.Errorf("keeping finished: %v", err)
+	}
+	if _, ok := s2.job(first.ID); !ok {
+		t.Error("the finished job went for a create keeping finished jobs")
+	}
 	if _, err := s2.create(job{Title: "one more", State: "todo"}); err != nil {
 		t.Fatalf("room from a finished job: %v", err)
 	}

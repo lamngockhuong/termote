@@ -157,6 +157,9 @@ type jobInput struct {
 	// issue of its workspace's repository (job_issue.go).
 	Issue   json.RawMessage `json:"issue"`
 	Updated string          `json:"updated"`
+	// NoEvict, on a create: refuse it (too_many_jobs) rather than drop the
+	// oldest finished job when the ledger is full; job import sends it.
+	NoEvict bool `json:"noEvict"`
 }
 
 // jobEventInput is one history line the CLI adds. read carries the
@@ -221,7 +224,11 @@ func (a *agentAPI) handleJobs(w http.ResponseWriter, r *http.Request) {
 			writeJobError(w, err)
 			return
 		}
-		if j, err = a.jobs.create(j); err != nil {
+		create := a.jobs.create
+		if in.NoEvict {
+			create = a.jobs.createKeepingFinished
+		}
+		if j, err = create(j); err != nil {
 			writeJobError(w, err)
 			return
 		}
@@ -969,7 +976,7 @@ func dirHolds(dir, home string) bool {
 
 // jobFields are the job fields this server reads from a client beyond the
 // first ones: a client hides the editors of those an older server lacks.
-var jobFields = []string{"priority", "after", "workspace", "issue"}
+var jobFields = []string{"priority", "after", "workspace", "issue", "noEvict"}
 
 // listJobs answers the ledger: unfinished jobs, or every one with all=1,
 // of one workspace with workspace=<id>, only those ready to start with

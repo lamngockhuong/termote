@@ -509,15 +509,23 @@ func (s *jobStore) addEvent(j *job, kind, text string) {
 	}
 }
 
-// create adds j (its ID, times and first event set here).
-func (s *jobStore) create(j job) (job, error) {
+// create adds j (its ID, times and first event set here); at maxJobs the
+// oldest finished job makes room.
+func (s *jobStore) create(j job) (job, error) { return s.add(j, false) }
+
+// createKeepingFinished is create refusing (errTooManyJobs) rather than
+// dropping a finished job, checked under the lock with the write: job
+// import's guarantee holds against a job added meanwhile.
+func (s *jobStore) createKeepingFinished(j job) (job, error) { return s.add(j, true) }
+
+func (s *jobStore) add(j job, keepFinished bool) (job, error) {
 	err := s.change(func(list []job) ([]job, error) {
 		if err := checkAfter(list, "", j.After); err != nil {
 			return nil, err
 		}
 		if len(list) >= maxJobs {
 			// Finished jobs make room, oldest first.
-			if i := oldestFinished(list); i >= 0 {
+			if i := oldestFinished(list); i >= 0 && !keepFinished {
 				list = slices.Delete(list, i, i+1)
 			} else {
 				return nil, errTooManyJobs
