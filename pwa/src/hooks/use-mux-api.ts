@@ -1636,6 +1636,36 @@ export async function sendKeys(paneId: string, keys: string): Promise<boolean> {
   return data.ok === true
 }
 
+// What became of keys typed into a pane: typed; refused by the server
+// before it typed anything (a 4xx: view-only, keys it does not take, no
+// such pane); or unknown, with no answer that says (a network error, a 5xx:
+// a backend that timed out may have queued them all the same)
+export type KeysOutcome = 'typed' | 'refused' | 'unknown'
+
+// sendKeys, telling a refusal from an outcome nobody knows
+export async function typeKeys(
+  paneId: string,
+  keys: string,
+  signal?: AbortSignal,
+): Promise<KeysOutcome> {
+  let res: Response
+  try {
+    res = await fetch(`${apiBase()}/panes/${encodeURIComponent(paneId)}/keys`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ keys }),
+      signal,
+    })
+  } catch {
+    return 'unknown'
+  }
+  if (res.ok) return 'typed'
+  if (res.status >= 500) return 'unknown'
+  // Told once if this device is view-only
+  await requestError(res)
+  return 'refused'
+}
+
 // Most rows one scrollPane call may move; the server rejects more.
 export const MAX_SCROLL_LINES = 10000
 
@@ -1664,6 +1694,10 @@ export interface PaneText {
   truncated: boolean
   // The pane holds history past what was read
   more?: boolean
+  // Where the cursor is (tmux only; left out when it could not be read):
+  // its cell on the screen, and whether it sits past the last character of
+  // the text's last line with nothing after it
+  cursor?: { col: number; row: number; atEnd: boolean }
 }
 
 // A pane's plain text: lines rows of history and its screen

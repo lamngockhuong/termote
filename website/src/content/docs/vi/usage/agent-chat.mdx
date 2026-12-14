@@ -535,6 +535,70 @@ pane `wsl.exe` cũng thế. Việc chạy ngay trong PowerShell thì không có 
 chừng một script `.ps1` hay một lệnh như `Copy-Item -Recurse`, giống như khi bạn tự nhấn Ctrl+C ở đó. Chỉ
 khởi động agent ở pane mà bạn biết chắc đang ở dấu nhắc.
 
+## Chạy command từ Chat
+
+Tính năng này tắt theo mặc định: bật nó ở Cài đặt → Chat → **Chạy command từ Chat**. Khi tắt, Chat hiện y như
+trước. Khi bật, trong một pane chỉ có shell, chip của ô bắt đầu có thêm **Terminal** sau các agent. Khi chọn Terminal, những gì
+bạn gửi chạy như một command trong shell đó: Termote gõ nó vào pane đó như bạn gõ, qua server (đúng pane đó,
+kể cả khi một terminal hoặc một client tmux khác đã chuyển focus đi), rồi hiện nó trong Chat cùng output bên dưới, đọc lại từ text của pane (màn hình và lịch sử, như Select text đọc). Không có gì được
+gửi tới agent. Khi một command đang chạy, ô ở dưới gõ vào chính command đó (trả lời câu nó hỏi) và **Ctrl+C**
+dừng nó; khi shell về lại prompt, ô bắt đầu hiện lại, vẫn chọn Terminal trong pane đó, và chip vẫn start được
+Claude Code, Codex hoặc OpenCode trong cùng pane. Terminal không bao giờ được nhớ làm lựa chọn cho các pane khác:
+ô bắt đầu của chúng mở với agent bạn chọn lần trước. Tin nhắn cho agent và command cho Terminal được giữ thành hai
+draft riêng: pane có tin nhắn đang viết cho agent sẽ mở với agent đó, chọn lựa chọn khác trong chip sẽ mang text bạn
+đã viết theo, và tin nhắn viết cho agent không bao giờ quay lại thành command. **Xoá** bỏ các command đang hiện,
+**Mở terminal** hiện pane như nó đang có.
+
+Trước khi gõ một command, Chat đọc pane và vị trí cursor của nó, và chỉ gõ khi pane không ở copy mode của tmux
+(ở đó phím sẽ di chuyển cursor của copy mode thay vì tới shell; hãy thoát nó trong terminal trước), cursor nằm ở
+cuối dòng cuối của pane và dòng đó khớp chính xác một dòng bạn đã xác nhận là trống. Lần đầu (và mỗi khi dòng đó là dòng Chat chưa
+thấy, ví dụ sau một `cd` làm prompt đổi), Chat hiện dòng đó và hỏi **Dòng lệnh này có trống không?**: chỉ chọn
+**Dòng này trống** khi sau prompt không có gì đã gõ, vì command gõ ở đó sẽ nối vào text đang có trên dòng. Chỉ nhìn
+text thì không phân biệt được một prompt với một prompt có text gõ phía sau (với `PS1='ready: '`, `ready: echo >`
+cũng trông như một prompt). Nếu không, Chat không gõ gì và báo lại: hãy gõ tiếp hoặc xoá dòng lệnh trong terminal
+trước, rồi gửi lại. Sau **Dòng này trống**, Chat đọc pane lại và chỉ gõ khi pane vẫn hiện đúng dòng đó; nếu bạn
+chuyển sang pane khác, hoặc **Đăng xuất và xóa dữ liệu trên thiết bị này** ở bất kỳ tab nào, trong lúc Chat đang
+hỏi, câu hỏi kết thúc và không có gì được gõ. Chat nhớ 20 dòng gần nhất bạn đã xác nhận trống cho mỗi pane, trong
+tab này. Text gõ trong
+terminal đúng lúc giữa lần Chat đọc và lần Chat gõ vẫn sẽ dính vào command; hãy xem terminal trước khi gửi nếu có
+người khác đang dùng nó. Một command hay câu trả lời dài tối đa 4095 byte (4096 tính cả Enter), và ít hơn khi nó có nhiều ký tự
+`\` hoặc `"`, vì mỗi ký tự đó chiếm hai byte trong request (body của nó tối đa 8192 byte). tmux từ chối phím bắt đầu bằng
+`-`, nên với một command hay câu trả lời như `-1`, Chat báo lại và không gửi gì: hãy gõ nó trong terminal. Chat
+chỉ có Terminal cho pane mà tmux gọi bằng id riêng của nó. Khi server
+không trả lời gì về một command hay câu trả lời trong 15 giây (mất mạng, backend bị timeout, hoặc một phần của
+input dài đã tới pane trước khi pane đóng), nó vẫn có thể đã được gõ: Chat báo lại, giữ text, và
+nhắc bạn xem terminal trước khi gửi lại. Mỗi lần chỉ gửi một câu trả lời.
+
+Một command chỉ kết thúc khi dòng cuối của pane lại đúng là prompt nơi nó được gõ, cursor ở cuối dòng, và pane
+hiện shell của nó (lấy từ danh sách session, được làm mới vài giây một lần). Sau một `cd` làm prompt đổi, một
+dòng cũng làm nó kết thúc khi dòng đó bắt đầu giống prompt tới trước khoảng trắng, `:`, `~` hoặc `/` đầu tiên của
+prompt (ít nhất hai ký tự: `me@box` trong `me@box:~/p$`, `projects` trong `projects/a $`) và kết thúc bằng cùng ký
+tự prompt (`$`, `#`, `%`, ...): `me@box:~/q$` sau `me@box:~/p$`, hoặc `projects/b $` sau `projects/a $`. Chat sẽ
+hỏi về dòng mới đó trước command tiếp theo của bạn. Một script, một `read` đang chờ câu trả lời hoặc một
+dòng tiếp nối `>` vẫn được coi là đang chạy dù dòng của nó kết thúc bằng ký tự prompt, nên ô nhập và **Ctrl+C**
+vẫn còn. Prompt có ít hơn hai ký tự trước khoảng trắng, `:`, `~` hoặc `/` đầu tiên (`~/p $`, `$`) chỉ làm command
+kết thúc khi nó quay lại y như cũ, nên sau một `cd` ở đó, hãy **Mở terminal** để xem. Việc này chỉ là best effort,
+dựa vào màn hình: một chương trình in ra đúng prompt trong lúc shell chờ nó sẽ làm command kết thúc sớm. Với
+`PS1='$ '`, `read -p '$ ' v` trông như prompt đã quay lại, nên ô nhập và **Ctrl+C** biến mất trong khi `read` vẫn
+đang chờ: hãy trả lời nó trong terminal (**Mở terminal**). Khi Chat không thấy được lúc một command kết thúc (nó
+đổi phần đầu của prompt, hoặc mở một shell khác hay `ssh`), **Ngừng theo dõi**, cạnh **Xoá**, sẽ thôi theo dõi nó,
+không gõ gì và không nói là nó đã kết thúc (nó có thể vẫn đang chạy); ô bắt đầu hiện lại và hỏi lại về dòng lệnh
+trước command tiếp theo. Chat chỉ tìm dòng echo của
+command ở đúng chỗ nó được gõ (đúng số dòng đó khi lịch sử của pane vừa trong 1000 dòng được đọc, nếu không thì
+dưới các dòng nằm trên prompt lúc đó), nên một lần chạy trước của cùng command không bao giờ bị nhầm với nó; khi
+không phân biệt được, Chat coi như phần đầu đã mất.
+Một command xoá màn hình, hoặc in nhiều hơn 1000 dòng được đọc, có thể mất phần đầu trong Chat, khi đó Chat hiện
+phần cuối của màn hình khi prompt đã quay lại; Chat cũng chỉ giữ 65.536 ký tự cuối của output mỗi command, nên vài dòng rất dài cũng có thể mất phần đầu.
+Mở terminal để xem toàn bộ. Ô nhập và **Ctrl+C** chờ tới khi Chat đã đọc pane và thấy command vẫn đang chạy, và
+Chat đọc lại mỗi giây; một lần đọc bị lỗi hoặc không còn thấy command sẽ tắt chúng cho tới khi một lần đọc thấy lại
+(command in nhiều hơn 1000 dòng được đọc sẽ đẩy chính dòng của nó ra ngoài: khi đó hãy **Mở terminal** hoặc
+**Ngừng theo dõi**); một câu trả lời gửi sau khi command đã kết thúc nhưng trước lần đọc đó sẽ tới shell, kèm
+Enter. Phím nào không gõ được sẽ được báo dưới ô nhập. Các command chỉ được giữ trong tab này của trình
+duyệt, riêng cho từng machine, và **Đăng xuất và xóa dữ liệu trên thiết bị này** sẽ xoá chúng cùng các dòng bạn đã
+xác nhận trống, kể cả trong tab mà trình duyệt đã cho ngủ. Cần một thiết bị full (không phải view-only) và tmux:
+server đọc cursor của pane từ tmux, điều mà backend khác không có (Herdr và herdr-core không đọc được cursor của
+terminal, Zellij gõ qua một client của session mà trình duyệt khác có thể chuyển sang pane khác); không phải psmux.
+
 ## Tiếp tục phiên cũ
 
 Mọi pane đều liệt kê được các phiên Claude Code, Codex và OpenCode đã chạy trong thư mục của nó: thư mục gốc

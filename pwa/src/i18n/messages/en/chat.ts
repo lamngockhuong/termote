@@ -71,6 +71,36 @@ export default {
   'chat.start.agentChoice': 'Agent: {agent}',
   'chat.start.placeholder': 'Message to {agent}',
   'chat.start.noImages': '{agent} takes images from its second message on',
+  // Commands run from Chat in a pane with no agent (components/shell-chat.tsx)
+  'chat.shell.name': 'Terminal',
+  'chat.shell.lead': "Your message runs as a command in this pane's shell.",
+  'chat.shell.placeholder': 'Command to run',
+  'chat.shell.notSent':
+    'It was not typed into the pane; try again in a moment.',
+  'chat.shell.inputPending':
+    "Not typed: the pane's command line may hold text. Type or clear the command line in the terminal first, then send again.",
+  'chat.shell.confirmTitle': 'Is this command line empty?',
+  'chat.shell.confirmBody':
+    "Chat types a command only at a prompt you have said is empty. This is the pane's last line, the cursor at its end. Say it is empty only if it holds nothing typed after the prompt: a command typed here joins whatever is on it.",
+  'chat.shell.confirmEmpty': 'It is empty',
+  'chat.shell.tooLong':
+    'A command or reply can be at most 4095 bytes here, fewer with many \\ or " characters; type a longer one in the terminal.',
+  'chat.shell.dash':
+    'On tmux, a command or reply that starts with "-" cannot be typed from Chat; type it in the terminal.',
+  'chat.shell.unknown':
+    'Termote could not tell whether it reached the pane: look at the terminal before sending it again.',
+  'chat.shell.title': 'Commands in this pane',
+  'chat.shell.clear': 'Clear',
+  'chat.shell.stopTracking': 'Stop tracking',
+  'chat.shell.stopped':
+    'No longer followed here: it may still run; open the terminal to see it',
+  'chat.shell.running': 'Running…',
+  'chat.shell.noOutput': 'No output',
+  'chat.shell.lost':
+    'Its start is no longer on the screen (it was cleared or scrolled away): shown is what the screen ends with; open the terminal to see all of it',
+  'chat.shell.input': 'Input to the running command',
+  'chat.shell.checking': 'Checking that it still runs…',
+  'chat.shell.stop': 'Ctrl+C',
   // An agent the server cannot write to (components/chat-input.tsx)
   'chat.input.readOnly': 'Read only',
 

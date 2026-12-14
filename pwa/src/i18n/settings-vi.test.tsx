@@ -71,6 +71,7 @@ const SETTINGS: Settings = {
   chatWidth: 'wide',
   newTabView: 'terminal',
   chatRunningChip: true,
+  shellChat: false,
   fitPaneToDevice: false,
   sidebarFilter: 'all',
   sidebarLayout: 'detailed',

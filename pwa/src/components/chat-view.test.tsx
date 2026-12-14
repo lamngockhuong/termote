@@ -15,7 +15,7 @@ import {
   onTestFinished,
   vi,
 } from 'vitest'
-import type { ViewProps } from '../app-views'
+import { chatAvailable, shellChatOffered, type ViewProps } from '../app-views'
 import { ThemeProvider } from '../contexts/theme-context'
 import type { TranscriptState } from '../hooks/use-agent-transcript'
 import { resetChatAttachments } from '../hooks/use-chat-attachments'
@@ -44,11 +44,22 @@ import {
   resetChatSelections,
   setChatSelection,
 } from '../utils/chat-selection'
+import { signedOut } from '../utils/files-persist'
 import { paneSelection, resetPaneSelections } from '../utils/pane-selection'
+import {
+  addShellRun,
+  clearShellRuns,
+  isKnownPrompt,
+  rememberPrompt,
+  resetShellRunsForTest,
+} from '../utils/shell-chat'
 import { FILES_VIEW_ID } from '../view-ids'
 import { chatLayout } from './chat-transcript-list'
 import ChatView, { RENDER_WINDOW, resetChatPlaces } from './chat-view'
 import { OpenTerminalButton } from './open-terminal-button'
+
+// Where a test's commands were typed: at a bare $ prompt, the text's start
+const AT = { prompt: '$', before: [] as string[] }
 
 const transcript = {
   state: { entries: [], loaded: true, loadingOlder: false } as TranscriptState,
@@ -62,6 +73,21 @@ const promptStore = {
   pane: undefined as unknown,
   livePane: undefined as unknown,
 }
+// Commands from Chat: the pane's text read before typing, and the typing
+const mockPaneText = vi.fn()
+const mockSendKeys = vi.fn()
+vi.mock('../hooks/use-mux-api', async (orig) => {
+  const real = await orig<typeof import('../hooks/use-mux-api')>()
+  return {
+    ...real,
+    fetchPaneText: (...a: Parameters<typeof real.fetchPaneText>) =>
+      mockPaneText.getMockImplementation()
+        ? mockPaneText(...a)
+        : real.fetchPaneText(...a),
+    typeKeys: (...a: unknown[]) => mockSendKeys(...a),
+  }
+})
+
 vi.mock('../hooks/use-agent-prompt', () => ({
   useAgentActivity: (pane: unknown) => {
     promptStore.livePane = pane
@@ -2318,6 +2344,313 @@ describe('ChatView without an agent', () => {
     expect(
       screen.getAllByRole('menuitemradio').map((i) => i.textContent),
     ).toEqual(['Claude Code', 'OpenCode'])
+  })
+
+  // The dialog that asks whether a command line is empty (jsdom has no
+  // modal dialog)
+  beforeEach(() => {
+    HTMLDialogElement.prototype.showModal = vi.fn(function (
+      this: HTMLDialogElement,
+    ) {
+      this.setAttribute('open', '')
+    })
+    HTMLDialogElement.prototype.close = vi.fn(function (
+      this: HTMLDialogElement,
+    ) {
+      this.removeAttribute('open')
+    })
+  })
+  // A tmux pane named by its own id: the only one Chat runs commands in
+  const tmuxIdle: ViewProps = {
+    ...idle,
+    mux: { ...idle.mux, caps: { ...idle.mux.caps, paneText: true } },
+    session: {
+      ...idle.session,
+      paneId: '%1',
+      panes: [{ id: '%1', label: 'Pane 1', hasAgent: false, command: 'bash' }],
+    },
+  }
+  // The pane's text, the cursor at the end of its last line
+  const atEnd = (text: string) => async () => ({
+    text,
+    lines: 1,
+    truncated: false,
+    cursor: { col: 0, row: 0, atEnd: true },
+  })
+  const send = async () => {
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    })
+  }
+  const answerDialog = async (name: 'It is empty' | 'Cancel') => {
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name }))
+    })
+  }
+  const cleanShell = () => {
+    clearShellRuns('%1')
+    sessionStorage.clear()
+    resetShellRunsForTest()
+    mockPaneText.mockReset()
+    mockSendKeys.mockReset()
+  }
+
+  it('offers Terminal in the composer only with Run commands from Chat on', async () => {
+    mockPaneText.mockImplementation(atEnd('me@box:~$'))
+    mockSendKeys.mockResolvedValue('typed')
+    // Off by default: the agents alone, as without the setting
+    expect(shellChatOffered(tmuxIdle)).toBe(false)
+    const off = render(<ChatView {...tmuxIdle} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Agent: Claude Code' }))
+    expect(
+      screen.getAllByRole('menuitemradio').map((i) => i.textContent),
+    ).toEqual(['Claude Code', 'Codex', 'OpenCode'])
+    off.unmount()
+    // On: Terminal after the agents, its message typed into the pane
+    render(<ChatView {...tmuxIdle} shellChat />)
+    fireEvent.click(screen.getByRole('button', { name: 'Agent: Claude Code' }))
+    expect(
+      screen.getAllByRole('menuitemradio').map((i) => i.textContent),
+    ).toEqual(['Claude Code', 'Codex', 'OpenCode', 'Terminal'])
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Terminal' }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Command to run' }), {
+      target: { value: 'ls' },
+    })
+    // The first command: the line is shown, typed only once said empty
+    await send()
+    expect(mockSendKeys).not.toHaveBeenCalled()
+    expect(screen.getByText('me@box:~$')).toBeTruthy()
+    await answerDialog('It is empty')
+    expect(mockSendKeys).toHaveBeenCalledWith(
+      '%1',
+      'ls\r',
+      expect.any(AbortSignal),
+    )
+    expect(start).not.toHaveBeenCalled()
+    expect(shellChatOffered({ ...tmuxIdle, shellChat: true })).toBe(true)
+    cleanShell()
+  })
+
+  it('never types after text on the command line: ready: echo > sends no keys', async () => {
+    mockSendKeys.mockResolvedValue('typed')
+    // PS1='ready: ', confirmed empty before; now "echo >" is typed after it
+    rememberPrompt('%1', 'ready:')
+    mockPaneText.mockImplementation(atEnd('out\nready: echo >'))
+    const shell = {
+      ...tmuxIdle,
+      mux: {
+        ...tmuxIdle.mux,
+        caps: { ...tmuxIdle.mux.caps, agentStart: false },
+      },
+      agentStart: undefined,
+      shellChat: true,
+    }
+    // Chat is offered on the idle shell before its first command
+    expect(chatAvailable(shell)).toBe(true)
+    render(<ChatView {...shell} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Agent: Terminal' }))
+    expect(
+      screen.getAllByRole('menuitemradio').map((i) => i.textContent),
+    ).toEqual(['Terminal'])
+    fireEvent.change(screen.getByRole('textbox', { name: 'Command to run' }), {
+      target: { value: 'pwd' },
+    })
+    // Not the prompt confirmed: asked about, and refused when not confirmed
+    await send()
+    expect(screen.getByText('ready: echo >')).toBeTruthy()
+    await answerDialog('Cancel')
+    expect(screen.getByRole('alert').textContent).toMatch(
+      /Type or clear the command line in the terminal first/,
+    )
+    expect(mockSendKeys).not.toHaveBeenCalled()
+    // The cursor not at the end of the line: refused, nothing asked
+    mockPaneText.mockImplementation(async () => ({
+      text: 'ready: echo >',
+      lines: 1,
+      truncated: false,
+      cursor: { col: 3, row: 0, atEnd: false },
+    }))
+    await send()
+    expect(screen.queryByText('ready: echo >')).toBeNull()
+    expect(mockSendKeys).not.toHaveBeenCalled()
+    // Confirmed, but the line changed before the typing: not typed
+    mockPaneText
+      .mockImplementationOnce(atEnd('ready: x'))
+      .mockImplementationOnce(atEnd('ready: xy'))
+    await send()
+    await answerDialog('It is empty')
+    expect(screen.getByRole('alert').textContent).toMatch(/Type or clear/)
+    expect(mockSendKeys).not.toHaveBeenCalled()
+    // At the prompt confirmed: not typed by the server, said
+    mockPaneText.mockImplementation(atEnd('ready:'))
+    mockSendKeys.mockResolvedValueOnce('refused')
+    await send()
+    expect(screen.getByRole('alert').textContent).toMatch(/not typed/)
+    // No answer said whether it was typed: look before sending again
+    mockSendKeys.mockResolvedValueOnce('unknown')
+    await send()
+    expect(screen.getByRole('alert').textContent).toMatch(/could not tell/)
+    // A refusal on the read after a confirmation is said as it is
+    mockPaneText
+      .mockImplementationOnce(atEnd('ready: z'))
+      .mockImplementationOnce(async () => {
+        throw new Error('offline')
+      })
+    await send()
+    await answerDialog('It is empty')
+    expect(screen.getByRole('alert').textContent).toMatch(/not typed/)
+    await send()
+    expect(mockSendKeys).toHaveBeenLastCalledWith(
+      '%1',
+      'pwd\r',
+      expect.any(AbortSignal),
+    )
+    // The commands, then the composer again under them
+    expect(
+      screen.getByRole('log', { name: 'Commands in this pane' }),
+    ).toBeTruthy()
+    cleanShell()
+  })
+
+  // Pane %1 with Terminal picked and "ls" written, its line shown to confirm
+  const askAbout = async (line: string) => {
+    mockPaneText.mockImplementation(atEnd(line))
+    mockSendKeys.mockResolvedValue('typed')
+    const view = render(<ChatView {...tmuxIdle} shellChat />)
+    fireEvent.click(screen.getByRole('button', { name: 'Agent: Claude Code' }))
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Terminal' }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Command to run' }), {
+      target: { value: 'ls' },
+    })
+    await send()
+    expect(screen.getByText(line)).toBeTruthy()
+    return view
+  }
+
+  it('ends a question about a command line when another pane shows', async () => {
+    const { rerender } = await askAbout('me@box:~$')
+    const paneB = {
+      ...tmuxIdle.session,
+      id: 'w1:t2',
+      paneId: '%2',
+      panes: [{ id: '%2', label: 'Pane 2', hasAgent: false, command: 'bash' }],
+    }
+    await act(async () => {
+      rerender(<ChatView {...tmuxIdle} session={paneB} shellChat />)
+    })
+    // Closed unanswered: nothing typed in the pane left, its line not kept
+    expect(screen.queryByText('me@box:~$')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'It is empty' })).toBeNull()
+    expect(mockSendKeys).not.toHaveBeenCalled()
+    expect(isKnownPrompt('%1', 'me@box:~$')).toBe(false)
+    cleanShell()
+  })
+
+  it('keeps no answer and types nothing when the device was cleared while asking', async () => {
+    // Its sign-out listeners again (the test setup drops them)
+    resetShellRunsForTest()
+    await askAbout('me@box:~$')
+    act(() => signedOut(true))
+    await answerDialog('It is empty')
+    expect(screen.getByRole('alert').textContent).toMatch(/Type or clear/)
+    expect(isKnownPrompt('%1', 'me@box:~$')).toBe(false)
+    expect(mockSendKeys).not.toHaveBeenCalled()
+    expect(mockPaneText).toHaveBeenCalledTimes(1)
+    cleanShell()
+  })
+
+  it('types after a confirmation only at the very line confirmed, not another known one', async () => {
+    rememberPrompt('%1', 'other$')
+    await askAbout('me@box:~$')
+    // The pane shows another line, one confirmed before, by the retry
+    mockPaneText.mockImplementation(atEnd('other$'))
+    await answerDialog('It is empty')
+    expect(screen.getByRole('alert').textContent).toMatch(/Type or clear/)
+    expect(mockSendKeys).not.toHaveBeenCalled()
+    cleanShell()
+  })
+
+  it('gives each pane its own composer: no choice or draft carried to another', () => {
+    const paneB = {
+      ...tmuxIdle.session,
+      id: 'w1:t2',
+      paneId: '%2',
+      panes: [{ id: '%2', label: 'Pane 2', hasAgent: false, command: 'bash' }],
+    }
+    const { rerender } = render(<ChatView {...tmuxIdle} shellChat />)
+    fireEvent.click(screen.getByRole('button', { name: 'Agent: Claude Code' }))
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Terminal' }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Command to run' }), {
+      target: { value: 'rm -rf build' },
+    })
+    rerender(<ChatView {...tmuxIdle} session={paneB} shellChat />)
+    // Pane B opens on its agent with its own (empty) draft
+    expect(screen.queryByRole('textbox', { name: 'Command to run' })).toBeNull()
+    expect(
+      (
+        screen.getByRole('textbox', {
+          name: /^Message to /,
+        }) as HTMLTextAreaElement
+      ).value,
+    ).toBe('')
+    expect(screen.queryByDisplayValue('rm -rf build')).toBeNull()
+    cleanShell()
+  })
+
+  it('offers no Terminal on tmux for a pane named only by its tab, nor on another backend', () => {
+    // A tmux that gave no %N: the tab id stands for its focused pane
+    const shell = { ...tmuxIdle, session: idle.session, shellChat: true }
+    expect(shellChatOffered(shell)).toBe(false)
+    // No other backend reads the cursor
+    for (const backend of ['herdr', 'hc', 'zellij']) {
+      expect(
+        shellChatOffered({
+          ...shell,
+          mux: { ...shell.mux, backend },
+          session: tmuxIdle.session,
+        }),
+      ).toBe(false)
+    }
+    render(<ChatView {...shell} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Agent: Claude Code' }))
+    expect(
+      screen.getAllByRole('menuitemradio').map((i) => i.textContent),
+    ).toEqual(['Claude Code', 'Codex', 'OpenCode'])
+  })
+
+  it('shows the input to a running command, with no composer while it runs', async () => {
+    mockPaneText.mockImplementation(async () => ({ text: '$ sleep 30' }))
+    mockSendKeys.mockResolvedValue('typed')
+    const running = {
+      ...tmuxIdle,
+      shellChat: true,
+      session: {
+        ...tmuxIdle.session,
+        panes: [
+          { id: '%1', label: 'Pane 1', hasAgent: false, command: 'sleep' },
+        ],
+      },
+    }
+    addShellRun('%1', 'sleep 30', AT)
+    render(<ChatView {...running} />)
+    expect(
+      screen.getByRole('textbox', { name: 'Input to the running command' }),
+    ).toBeTruthy()
+    expect(screen.queryByRole('textbox', { name: 'Command to run' })).toBeNull()
+    // Once a read found it still running, Ctrl+C is typed into that pane
+    const stop = screen.getByRole('button', {
+      name: 'Ctrl+C',
+    }) as HTMLButtonElement
+    await vi.waitFor(() => expect(stop.disabled).toBe(false))
+    await act(async () => {
+      fireEvent.click(stop)
+    })
+    expect(mockSendKeys).toHaveBeenCalledWith(
+      '%1',
+      '\x03',
+      expect.any(AbortSignal),
+    )
+    cleanShell()
   })
 
   it('follows a start while the pane runs the agent but the snapshot has none yet', () => {

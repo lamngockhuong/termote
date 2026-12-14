@@ -54,6 +54,7 @@ Covers tmux, psmux, Herdr, Zellij and herdr-core, panes, groups and worktrees. C
 - Pane processes
 - Host stats
 - Pane text
+- Pane cursor
 - Pane layout
 - Pane names and Herdr metadata
 - Groups

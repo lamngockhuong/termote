@@ -14,6 +14,7 @@ export const SETTING_LABEL: Record<string, MessageKey> = {
   chatWidth: 'settings.chatWidth',
   newTabView: 'settings.newTabView',
   chatRunningChip: 'settings.chatRunningChip',
+  shellChat: 'settings.shellChat',
   language: 'settings.language',
   terminalFontSize: 'settings.key.terminalFontSize',
   terminalFont: 'settings.font',

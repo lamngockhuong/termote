@@ -1780,6 +1780,16 @@ export function SettingsModal({
             onChange={(v) => onUpdateSetting('chatWritingPreview', v)}
           />
         </SettingsRow>
+        <SettingsRow
+          title="settings.shellChat"
+          desc={t('settings.shellChatDesc')}
+        >
+          <Switch
+            label={t('settings.shellChat')}
+            checked={settings.shellChat}
+            onChange={(v) => onUpdateSetting('shellChat', v)}
+          />
+        </SettingsRow>
         {/* A phone sends with its button; Enter there is a new line */}
         {!isMobile && (
           <SettingsRow

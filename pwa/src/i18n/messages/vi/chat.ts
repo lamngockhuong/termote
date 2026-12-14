@@ -59,6 +59,35 @@ export default {
   'chat.start.agentChoice': 'Agent: {agent}',
   'chat.start.placeholder': 'Tin nhắn gửi {agent}',
   'chat.start.noImages': '{agent} chỉ nhận ảnh từ tin nhắn thứ hai trở đi',
+  'chat.shell.name': 'Terminal',
+  'chat.shell.lead':
+    'Tin nhắn của bạn chạy như một command trong shell của pane này.',
+  'chat.shell.placeholder': 'Command cần chạy',
+  'chat.shell.notSent': 'Chưa gõ được vào pane; thử lại sau giây lát.',
+  'chat.shell.tooLong':
+    'Ở đây một command hay câu trả lời dài tối đa 4095 byte, ít hơn nếu có nhiều ký tự \\ hoặc "; hãy gõ cái dài hơn trong terminal.',
+  'chat.shell.dash':
+    'Trên tmux, command hay câu trả lời bắt đầu bằng "-" không gõ được từ Chat; hãy gõ nó trong terminal.',
+  'chat.shell.unknown':
+    'Termote không biết nó đã tới pane hay chưa: xem terminal trước khi gửi lại.',
+  'chat.shell.inputPending':
+    'Chưa gõ: dòng lệnh của pane có thể đang có text. Hãy gõ tiếp hoặc xoá dòng lệnh trong terminal trước, rồi gửi lại.',
+  'chat.shell.confirmTitle': 'Dòng lệnh này có trống không?',
+  'chat.shell.confirmBody':
+    'Chat chỉ gõ command ở một prompt mà bạn đã xác nhận là trống. Đây là dòng cuối của pane, cursor ở cuối dòng. Chỉ xác nhận trống khi sau prompt không có gì đã gõ: command gõ ở đây sẽ nối vào bất cứ text nào đang có trên dòng.',
+  'chat.shell.confirmEmpty': 'Dòng này trống',
+  'chat.shell.title': 'Các command trong pane này',
+  'chat.shell.clear': 'Xoá',
+  'chat.shell.stopTracking': 'Ngừng theo dõi',
+  'chat.shell.stopped':
+    'Không còn theo dõi ở đây: nó có thể vẫn đang chạy; mở terminal để xem',
+  'chat.shell.running': 'Đang chạy…',
+  'chat.shell.noOutput': 'Không có output',
+  'chat.shell.lost':
+    'Phần đầu của nó không còn trên màn hình (đã bị xoá hoặc trôi mất): đây là phần cuối của màn hình; mở terminal để xem toàn bộ',
+  'chat.shell.input': 'Input cho command đang chạy',
+  'chat.shell.checking': 'Đang kiểm tra command còn chạy không…',
+  'chat.shell.stop': 'Ctrl+C',
   'chat.input.readOnly': 'Chỉ đọc',
 
   'chat.message.image': 'ảnh: {where}',

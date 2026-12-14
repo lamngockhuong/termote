@@ -4,6 +4,13 @@ import { resetChatAttachments } from '../hooks/use-chat-attachments'
 import type { StartAgentKind } from '../hooks/use-mux-api'
 import type { FirstMessage, StartRecord } from '../hooks/use-start-agent'
 import { loadDraft, saveDraft } from '../utils/chat-draft'
+import {
+  addShellRun,
+  clearShellRuns,
+  loadShellDraft,
+  resetShellRunsForTest,
+  saveShellDraft,
+} from '../utils/shell-chat'
 import { StartComposer } from './start-composer'
 
 const mockUpload = vi.fn()
@@ -62,6 +69,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   sessionStorage.clear()
   localStorage.clear()
+  resetShellRunsForTest()
   resetChatAttachments()
   onStart.mockResolvedValue(true)
   mockUpload.mockResolvedValue({
@@ -350,5 +358,155 @@ describe('StartComposer', () => {
     })
     expect(onStart).toHaveBeenCalled()
     confirm.mockRestore()
+  })
+})
+
+describe('StartComposer with the shell offered', () => {
+  const cmdBox = () =>
+    screen.getByRole('textbox', {
+      name: 'Command to run',
+    }) as HTMLTextAreaElement
+
+  it('offers Terminal after the agents only when it can run commands', () => {
+    show()
+    fireEvent.click(chip())
+    expect(screen.queryByRole('menuitemradio', { name: 'Terminal' })).toBeNull()
+  })
+
+  it('runs the message as a command, starting no agent, never remembered for other panes', async () => {
+    const run = vi.fn(async () => null)
+    const { unmount } = show({ onRunCommand: run })
+    pick('Terminal')
+    expect(
+      screen.getByText("Your message runs as a command in this pane's shell."),
+    ).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Attach image' })).toBeNull()
+    fireEvent.change(cmdBox(), { target: { value: '  ls -la ' } })
+    await act(async () => {
+      fireEvent.click(sendButton())
+    })
+    expect(run).toHaveBeenCalledWith('ls -la')
+    expect(onStart).not.toHaveBeenCalled()
+    expect(cmdBox().value).toBe('')
+    expect(loadShellDraft(PANE)).toBe('')
+    unmount()
+    // Not saved as the kind picked last: a composer opens on its agent
+    expect(localStorage.getItem('termote-start-kind')).not.toBe('shell')
+    const next = show({ onRunCommand: run, compact: true })
+    expect(box()).toBeTruthy()
+    next.unmount()
+    // A pane that ran commands from Chat opens on Terminal, compact with
+    // no lead line
+    addShellRun(PANE, 'ls', { prompt: '$', before: [] })
+    try {
+      show({ onRunCommand: run, compact: true })
+      expect(cmdBox()).toBeTruthy()
+      expect(screen.queryByText(/runs as a command/)).toBeNull()
+    } finally {
+      clearShellRuns(PANE)
+    }
+  })
+
+  it('keeps a draft with its recipient: an agent message never comes back as a command', () => {
+    const run = vi.fn(async () => null)
+    addShellRun(PANE, 'ls', { prompt: '$', before: [] })
+    // Written for Claude Code, in a pane that ran commands from Chat
+    saveDraft(PANE, 'rm the old logs')
+    const first = show({ onRunCommand: run })
+    expect(chipKind()).toBe('Claude Code')
+    expect(box().value).toBe('rm the old logs')
+    // Terminal picked for that text: the text goes with it, the user's choice
+    pick('Terminal')
+    expect(cmdBox().value).toBe('rm the old logs')
+    expect(loadDraft(PANE)).toBe('')
+    expect(loadShellDraft(PANE)).toBe('rm the old logs')
+    first.unmount()
+    // A Terminal draft opens on Terminal; an empty box takes the other
+    // recipient's own draft when it is picked
+    saveDraft(PANE, 'explain this')
+    saveShellDraft(PANE, '')
+    const second = show({ onRunCommand: run })
+    expect(chipKind()).toBe('Claude Code')
+    pick('Terminal')
+    expect(cmdBox().value).toBe('explain this')
+    second.unmount()
+    saveDraft(PANE, '')
+    saveShellDraft(PANE, 'make test')
+    show({ onRunCommand: run })
+    expect(cmdBox().value).toBe('make test')
+    fireEvent.change(cmdBox(), { target: { value: '' } })
+    saveDraft(PANE, 'agent text')
+    pick('Claude Code')
+    expect(box().value).toBe('agent text')
+    clearShellRuns(PANE)
+  })
+
+  it('clears after a command ran only the draft it sent, not one written since', async () => {
+    let answer: (v: string | null) => void = () => {}
+    const run = vi.fn(
+      () =>
+        new Promise<string | null>((ok) => {
+          answer = ok
+        }),
+    )
+    show({ onRunCommand: run })
+    pick('Terminal')
+    fireEvent.change(cmdBox(), { target: { value: 'pwd' } })
+    fireEvent.click(sendButton())
+    // Another composer of this pane (its runs cleared meanwhile) writes one
+    saveShellDraft(PANE, 'git status')
+    await act(async () => {
+      answer(null)
+    })
+    expect(loadShellDraft(PANE)).toBe('git status')
+  })
+
+  it('takes no Terminal an older version saved as the kind picked last', () => {
+    localStorage.setItem('termote-start-kind', 'shell')
+    try {
+      show({ onRunCommand: vi.fn(async () => null) })
+      expect(box()).toBeTruthy()
+    } finally {
+      localStorage.removeItem('termote-start-kind')
+    }
+  })
+
+  it('Terminal picked, then no longer offered: an agent takes its place, the draft kept', () => {
+    const run = vi.fn(async () => null)
+    const { rerender } = show({ onRunCommand: run })
+    pick('Terminal')
+    fireEvent.change(cmdBox(), { target: { value: 'echo hi' } })
+    rerender(
+      <StartComposer paneId={PANE} kinds={KINDS} uploads onStart={onStart} />,
+    )
+    expect(chipKind()).toBe('Claude Code')
+    expect(box().value).toBe('echo hi')
+    fireEvent.click(sendButton())
+    expect(run).not.toHaveBeenCalled()
+    expect(onStart).toHaveBeenCalled()
+  })
+
+  it('keeps the command and says why when it was not run, sending once at a time', async () => {
+    let answer: (v: string | null) => void = () => {}
+    const run = vi.fn(
+      () =>
+        new Promise<string | null>((ok) => {
+          answer = ok
+        }),
+    )
+    show({ onRunCommand: run })
+    pick('Terminal')
+    fireEvent.change(cmdBox(), { target: { value: 'pwd' } })
+    fireEvent.click(sendButton())
+    // On its way: a second send waits
+    fireEvent.click(sendButton())
+    expect(run).toHaveBeenCalledTimes(1)
+    await act(async () => {
+      answer('Clear the command line first.')
+    })
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Clear the command line first.',
+    )
+    expect(cmdBox().value).toBe('pwd')
   })
 })

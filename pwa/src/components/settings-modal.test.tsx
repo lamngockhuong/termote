@@ -142,6 +142,7 @@ const DEFAULT_SETTINGS: Settings = {
   chatWidth: 'wide',
   newTabView: 'terminal',
   chatRunningChip: true,
+  shellChat: false,
   fitPaneToDevice: false,
   sidebarFilter: 'all',
   sidebarLayout: 'detailed',
@@ -389,10 +390,11 @@ describe('SettingsModal', () => {
 
   it('names the paste buffer after the pasteBufferLabel prop, not a backend', () => {
     renderModal({ pasteBufferLabel: 'zellij buffer' })
+    const radio = screen.getByRole('radio', { name: 'zellij buffer' })
+    // The paste row (Run commands from Chat names tmux, which it needs)
     expect(
-      screen.getByRole('radio', { name: 'zellij buffer' }),
-    ).toBeInTheDocument()
-    expect(document.body).not.toHaveTextContent(/tmux/i)
+      radio.closest('[role="radiogroup"]')?.parentElement,
+    ).not.toHaveTextContent(/tmux/i)
   })
 
   it('hides the key toolbar on a desktop', () => {
@@ -433,6 +435,14 @@ describe('SettingsModal', () => {
     const { onUpdateSetting } = renderModal()
     fireEvent.click(screen.getByRole('switch', { name: 'Copy on select' }))
     expect(onUpdateSetting).toHaveBeenCalledWith('copyOnSelect', true)
+  })
+
+  it('offers running commands from Chat, off by default', () => {
+    const { onUpdateSetting } = renderModal()
+    const sw = screen.getByRole('switch', { name: 'Run commands from Chat' })
+    expect(sw).not.toBeChecked()
+    fireEvent.click(sw)
+    expect(onUpdateSetting).toHaveBeenCalledWith('shellChat', true)
   })
 
   it('toggles the GPU renderer', () => {

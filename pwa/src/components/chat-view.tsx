@@ -9,7 +9,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import type { ViewProps } from '../app-views'
+import { shellChatOffered, type ViewProps } from '../app-views'
 import {
   agentLabel,
   chatAgent,
@@ -49,6 +49,12 @@ import {
 import { selectionText } from '../utils/chat-quote'
 import { setChatSelection } from '../utils/chat-selection'
 import type { LineMark } from '../utils/file-position'
+import {
+  exactPane,
+  rememberPrompt,
+  shellRunsGeneration,
+} from '../utils/shell-chat'
+import { isShell } from '../utils/shells'
 import { tabName } from '../utils/tab-auto-name'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { FILES_VIEW_ID } from '../view-ids'
@@ -86,12 +92,19 @@ import { OpenTerminalButton } from './open-terminal-button'
 import { OrchestratorChip, orchestratorSummary } from './orchestrator-icon'
 import { PromptCard } from './prompt-card'
 import { RecentSessions } from './recent-sessions'
+import {
+  runShellCommand,
+  ShellChat,
+  typeInPane,
+  useShellRuns,
+} from './shell-chat'
 import { StartComposer } from './start-composer'
 import {
   type SubagentTarget,
   SubagentTranscriptSheet,
 } from './subagent-transcript-sheet'
 import { Button, IconButton } from './ui/button'
+import { ConfirmDialog } from './ui/confirm-dialog'
 
 // Entries rendered at once; scrolling to the top shows more.
 export const RENDER_WINDOW = 150
@@ -143,7 +156,10 @@ function firstOnScreen(list: Element) {
 
 export function ChatView(props: ViewProps) {
   if (!props.session.hasAgent) {
-    if (props.chatHeld) return <HeldChat {...props} />
+    // Commands run from here keep their Chat while one runs
+    if (props.chatHeld && !shellChatOffered(props)) {
+      return <HeldChat {...props} />
+    }
     return <NoAgentChat {...props} />
   }
   return <AgentChat {...props} />
@@ -172,6 +188,15 @@ function HeldChat({ session, chatHeld, agentStart, showView }: ViewProps) {
   )
 }
 
+// What Chat says when a command was not run
+const RUN_REFUSAL = {
+  pending: 'chat.shell.inputPending',
+  failed: 'chat.shell.notSent',
+  unknown: 'chat.shell.unknown',
+  tooLong: 'chat.shell.tooLong',
+  dash: 'chat.shell.dash',
+} as const
+
 // A pane with no agent (yet): start one, follow the start, or say there is
 // none.
 function NoAgentChat(props: ViewProps) {
@@ -179,6 +204,62 @@ function NoAgentChat(props: ViewProps) {
   const { t } = useT()
   const paneId = session.paneId ?? ''
   const record = agentStart?.starts[paneId]
+  const runs = useShellRuns(paneId)
+  // Commands from Chat: typed into the pane through the server, read back
+  // from its text (a full client only, a backend that reads it). Off by
+  // default (Settings → Chat → Run commands from Chat)
+  const shellOn =
+    !!props.shellChat &&
+    !readOnly &&
+    !!mux.caps.paneText &&
+    paneId !== '' &&
+    exactPane(mux.backend, paneId)
+  const type = (data: string) => typeInPane(paneId, data)
+  const idle = canStartAgent(mux, session) || isShell(paneCommand(session))
+  // A command line Chat does not know as empty, shown to the user to say
+  // whether it is: answer resolves with their choice
+  const [ask, setAsk] = useState<{
+    line: string
+    answer: (empty: boolean) => void
+  } | null>(null)
+  const askRef = useRef(ask)
+  askRef.current = ask
+  // Another pane shown (or Chat closed): the question was about the one
+  // left, so it ends unanswered there, nothing typed
+  // biome-ignore lint/correctness/useExhaustiveDependencies: ends on a pane change
+  useEffect(() => () => askRef.current?.answer(false), [paneId])
+  const askEmpty = (line: string) =>
+    new Promise<boolean>((resolve) => {
+      setAsk({
+        line,
+        answer: (empty) => {
+          setAsk(null)
+          resolve(empty)
+        },
+      })
+    })
+  const runCommand = shellOn
+    ? async (command: string) => {
+        let result = await runShellCommand(paneId, command)
+        if (result !== null && typeof result === 'object') {
+          // Only the user, looking at it, can say it holds nothing typed
+          const { confirm: line } = result
+          const gen = shellRunsGeneration()
+          if (!(await askEmpty(line))) return t('chat.shell.inputPending')
+          // The device cleared meanwhile: the answer is not kept, nothing typed
+          if (gen !== shellRunsGeneration()) return t('chat.shell.inputPending')
+          rememberPrompt(paneId, line)
+          // Only at that very line
+          result = await runShellCommand(paneId, command, line)
+          // The line changed since it was shown: not typed, asked again
+          if (result !== null && typeof result === 'object') {
+            return t('chat.shell.inputPending')
+          }
+        }
+        if (result === null) return null
+        return t(RUN_REFUSAL[result])
+      }
+    : undefined
   // A start with its first message: the bubble and the working row at once
   if (record?.first !== undefined && startUnderWay(record)) {
     return <ChatPendingFirst record={record} showView={showView} />
@@ -197,17 +278,65 @@ function NoAgentChat(props: ViewProps) {
   const kinds: StartAgentKind[] = mux.caps.agentStartCodex
     ? ['claude', 'codex', 'opencode']
     : ['claude', 'opencode']
-  if (agentStart && !readOnly && canStartAgent(mux, session)) {
+  const startable = !!agentStart && !readOnly && canStartAgent(mux, session)
+  // An agent to start, or only commands where none can be started here
+  const composer = (compact: boolean) =>
+    startable || (runCommand && idle) ? (
+      <StartComposer
+        // Its own per pane: its choice and draft never go with another
+        // pane's commands
+        key={paneId}
+        paneId={paneId}
+        kinds={startable ? kinds : []}
+        record={record}
+        uploads={!!mux.caps.uploads}
+        isMobile={isMobile}
+        onStart={
+          agentStart
+            ? (kind, message) => agentStart.start(paneId, kind, message)
+            : noStart
+        }
+        onRunCommand={runCommand}
+        compact={compact}
+      />
+    ) : null
+  const askDialog = (
+    <ConfirmDialog
+      isOpen={ask !== null}
+      title={t('chat.shell.confirmTitle')}
+      confirmLabel={t('chat.shell.confirmEmpty')}
+      // The user stops and reads the line: Enter never confirms it
+      defaultAction="cancel"
+      onConfirm={() => ask?.answer(true)}
+      onCancel={() => ask?.answer(false)}
+    >
+      <p>{t('chat.shell.confirmBody')}</p>
+      <pre className="mt-2 whitespace-pre-wrap break-all rounded-panel bg-surface-raised p-2 font-mono text-[12px]">
+        {ask?.line}
+      </pre>
+    </ConfirmDialog>
+  )
+  if (shellOn && runs.length > 0) {
+    return (
+      <ShellChat
+        {...props}
+        paneId={paneId}
+        idle={idle}
+        type={type}
+        composer={
+          <>
+            {composer(true)}
+            {askDialog}
+          </>
+        }
+      />
+    )
+  }
+  if (startable || (runCommand && idle)) {
     return (
       <Centered>
-        <StartComposer
-          paneId={paneId}
-          kinds={kinds}
-          record={record}
-          uploads={!!mux.caps.uploads}
-          isMobile={isMobile}
-          onStart={(kind, message) => agentStart.start(paneId, kind, message)}
-        />
+        {composer(false)}
+        {askDialog}
         <Recent {...props} />
       </Centered>
     )
@@ -220,6 +349,11 @@ function NoAgentChat(props: ViewProps) {
     </Centered>
   )
 }
+
+// No agent can be started from this composer: it offers only commands, so
+// StartComposer never calls it
+/* v8 ignore next */
+const noStart = () => Promise.resolve(false)
 
 // The latest sessions of the pane's folder, to resume: in the pane itself
 // when it is an idle shell, else in a new tab.

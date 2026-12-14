@@ -18,9 +18,11 @@ import { type AgentStartControl, startUnderWay } from './hooks/use-start-agent'
 import type { MessageKey } from './i18n/messages/en'
 import type { Translate } from './i18n/translate'
 import type { Session } from './types/session'
-import { canStartAgent } from './utils/agent-start'
+import { canStartAgent, paneCommand } from './utils/agent-start'
 import { lazyRetry, type Retryable } from './utils/lazy-retry'
 import type { OpenWindowEvent } from './utils/open-window'
+import { exactPane, shellRuns } from './utils/shell-chat'
+import { isShell } from './utils/shells'
 import {
   CHANGES_VIEW_ID,
   CHAT_VIEW_ID,
@@ -47,6 +49,9 @@ export interface ViewContext {
   // The Chat view stays offered a moment after its condition drops, while
   // the snapshot catches up with an agent's start or exit (useChatHold)
   chatHeld?: ChatHold
+  // Settings → Chat → Run commands from Chat (off by default): a pane
+  // with no agent offers its shell in Chat (shell-chat.tsx)
+  shellChat?: boolean
 }
 
 export interface ViewProps extends ViewContext {
@@ -199,14 +204,36 @@ export const APP_VIEWS: AppView[] = [
 ]
 
 // The Chat view's own condition, without its hold: an agent whose
-// transcript the server reads (chat-agents.ts), or a pane where one can be
-// started or was started from this page.
+// transcript the server reads (chat-agents.ts), a pane where one can be
+// started or was started from this page, or where commands were run from
+// it (shell-chat.ts), a program still running one of them too.
 export function chatAvailable(ctx: ViewContext): boolean {
   return (
     (!!ctx.mux.caps.agentChat &&
       !!ctx.session.hasAgent &&
       chatAgent(ctx.session.agentName)) ||
-    startOffered(ctx)
+    startOffered(ctx) ||
+    shellChatOffered(ctx)
+  )
+}
+
+// Commands run from this pane's Chat, on a client that types and reads: a
+// pane that shows its shell (where none can be started, the first command
+// too), or where commands were run (one may still run)
+export function shellChatOffered({
+  mux,
+  session,
+  readOnly,
+  shellChat,
+}: ViewContext): boolean {
+  return (
+    !!shellChat &&
+    !readOnly &&
+    !!mux.caps.paneText &&
+    !!session.paneId &&
+    exactPane(mux.backend, session.paneId) &&
+    !session.hasAgent &&
+    (isShell(paneCommand(session)) || shellRuns(session.paneId).length > 0)
   )
 }
 

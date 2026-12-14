@@ -998,8 +998,15 @@ export default function App({
     refreshLayout,
   )
   const viewContext: ViewContext = useMemo(
-    () => ({ mux, session: activeSession, readOnly, agentStart, chatHeld }),
-    [mux, activeSession, readOnly, agentStart, chatHeld],
+    () => ({
+      mux,
+      session: activeSession,
+      readOnly,
+      agentStart,
+      chatHeld,
+      shellChat: settings.shellChat === true,
+    }),
+    [mux, activeSession, readOnly, agentStart, chatHeld, settings.shellChat],
   )
   // Tasks turned off in Settings: its button, command and welcome line go
   const tasksHidden = settings.showTasksView === false

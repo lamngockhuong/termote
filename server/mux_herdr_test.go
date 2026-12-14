@@ -10,6 +10,7 @@ import (
 	"io"
 	"math/rand"
 	"net"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
@@ -45,6 +46,9 @@ type fakeHerdr struct {
 	inFlight  int
 	maxFlight int
 	sendDelay bool
+	// sendFail: the next pane.send_text calls fail with these codes, one
+	// per call ("" succeeds)
+	sendFail  []string
 	hang      bool
 	snapDelay time.Duration // session.snapshot replies this late, with the state from before
 	failCode  string        // next tab.* or pane.close call fails with this error code
@@ -366,8 +370,18 @@ func (f *fakeHerdr) handle(c net.Conn) {
 		}
 		f.mu.Lock()
 		f.inFlight--
-		f.texts = append(f.texts, p["text"].(string))
+		code := ""
+		if len(f.sendFail) > 0 {
+			code, f.sendFail = f.sendFail[0], f.sendFail[1:]
+		}
+		if code == "" {
+			f.texts = append(f.texts, p["text"].(string))
+		}
 		f.mu.Unlock()
+		if code != "" {
+			fail(code)
+			return
+		}
 		reply(map[string]string{"type": "ok"})
 	case "pane.process_info":
 		id, _ := p["pane_id"].(string)
@@ -1269,6 +1283,37 @@ func TestHerdrScrollConcurrent(t *testing.T) {
 	defer f.mu.Unlock()
 	if f.scroll != 60 {
 		t.Errorf("offset = %d after 20 concurrent scrolls of 3, want 60 (an update was lost)", f.scroll)
+	}
+}
+
+// A batch that fails after some of it reached the pane is never reported
+// as the refusal of a pane that took nothing: the keys route would answer
+// 404 and the PWA would say nothing was typed.
+func TestHerdrSendKeysPartialBatch(t *testing.T) {
+	f := newFakeHerdr(t)
+	m := newTestHerdrMux(t, f)
+	big := strings.Repeat("x", herdrTextChunk+10)
+
+	// Refused at the first chunk: nothing was typed, the pane is unknown
+	f.sendFail = []string{"pane_not_found"}
+	if err := m.SendKeys(context.Background(), "wR:p3", big); !errors.Is(err, errUnknownPane) {
+		t.Errorf("first chunk refused = %v, want errUnknownPane", err)
+	}
+	// Refused at the second: the first is in the pane
+	f.sendFail = []string{"", "pane_not_found"}
+	err := m.SendKeys(context.Background(), "wR:p3", big)
+	if !errors.Is(err, errHerdrInputPartial) {
+		t.Fatalf("second chunk refused = %v, want errHerdrInputPartial", err)
+	}
+	rec := httptest.NewRecorder()
+	muxError(rec, m, "send keys", err)
+	if rec.Code != http.StatusInternalServerError {
+		t.Errorf("partial batch answered %d, want 500 (outcome unknown)", rec.Code)
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if len(f.texts) != 1 || len(f.texts[0]) != herdrTextChunk {
+		t.Errorf("sent %d chunks, want the first one only", len(f.texts))
 	}
 }
 
