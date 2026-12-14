@@ -111,6 +111,7 @@ export default {
   'chat.mode.extraFlagsTitle':
     '{count} tham số bổ sung đặt trong ứng dụng desktop',
   'chat.mode.loosens': 'Ở chế độ này, {agent} tự làm mà không hỏi bạn',
+  'chat.mode.resumeIn': 'Tiếp tục ở chế độ {mode}',
   'chat.input.readOnly': 'Chỉ đọc',
 
   'chat.message.image': 'ảnh: {where}',

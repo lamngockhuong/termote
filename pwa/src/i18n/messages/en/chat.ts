@@ -126,6 +126,7 @@ export default {
   'chat.mode.extraFlags': '+{count}',
   'chat.mode.extraFlagsTitle': '{count} extra flags set in the desktop app',
   'chat.mode.loosens': 'In this mode {agent} acts without asking you',
+  'chat.mode.resumeIn': 'Resumes in {mode}',
   // An agent the server cannot write to (components/chat-input.tsx)
   'chat.input.readOnly': 'Read only',
 

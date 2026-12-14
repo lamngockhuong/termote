@@ -414,6 +414,7 @@ function Recent({
       pending={pending}
       onResume={(s, w) => resume(paneId, s, w)}
       onOpen={(s) => openHistory(paneId, s)}
+      modes={!!mux.caps.agentStartModes}
     />
   )
 }

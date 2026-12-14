@@ -389,6 +389,22 @@ describe('AgentHistorySheet', () => {
     expect(onResumed.mock.calls[0][1]).toBe('here')
   })
 
+  it('names a mode that loosens by the resume buttons', async () => {
+    localStorage.setItem(
+      'termote-settings',
+      JSON.stringify({ agentStartModeClaude: 'bypass' }),
+    )
+    lists.push(listOf([session('a'), session('x', { agent: 'codex' })]))
+    setup({}, { resumeModes: true })
+    fireEvent.click(await screen.findByText('Title a'))
+    expect(screen.getByText('Resumes in Bypass permissions')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Back to the list' }))
+    // Codex resumes in its default mode: nothing to name
+    fireEvent.click(await screen.findByText('Title x'))
+    expect(screen.queryByText(/^Resumes in /)).toBeNull()
+    localStorage.clear()
+  })
+
   it("offers Resume here in the pane's agent only for a session of its kind", async () => {
     lists.push(listOf([session('a'), session('x', { agent: 'codex' })]))
     setup({ here: true, hereAgent: 'claude' })

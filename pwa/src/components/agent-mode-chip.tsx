@@ -1,8 +1,14 @@
 import { ChevronDown, ShieldAlert, ShieldCheck } from 'lucide-react'
 import { agentLabel } from '../chat-agents'
 import type { StartAgentKind } from '../hooks/use-mux-api'
+import { useSettings } from '../hooks/use-settings'
 import { useT } from '../i18n/i18n-context'
-import { AGENT_MODES, agentModeInfo } from '../utils/agent-modes'
+import {
+  AGENT_MODE_SETTING,
+  AGENT_MODES,
+  agentModeInfo,
+  agentModeOf,
+} from '../utils/agent-modes'
 import { Menu, MenuItemRadio } from './ui/menu'
 
 interface AgentModeChipProps {
@@ -77,5 +83,35 @@ export function AgentModeChip({
         </MenuItemRadio>
       ))}
     </Menu>
+  )
+}
+
+// Next to a resume: the mode the session resumes in (the agent's default
+// from Settings), shown only when it lets the agent act without asking, in
+// the chip's warning colour.
+export function ResumeModeBadge({
+  agent,
+  className = '',
+}: {
+  agent: StartAgentKind
+  className?: string
+}) {
+  const { t } = useT()
+  const { settings } = useSettings()
+  const info = agentModeInfo(
+    agent,
+    agentModeOf(agent, settings[AGENT_MODE_SETTING[agent]]),
+  )
+  if (!info.loosens) return null
+  return (
+    <span
+      title={t('chat.mode.loosens', { agent: agentLabel(agent) })}
+      className={`inline-flex min-w-0 items-center gap-1 text-[12px] font-medium text-warning ${className}`}
+    >
+      <ShieldAlert size={14} aria-hidden="true" className="shrink-0" />
+      <span className="truncate">
+        {t('chat.mode.resumeIn', { mode: t(info.label) })}
+      </span>
+    </span>
   )
 }
