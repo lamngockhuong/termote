@@ -86,12 +86,13 @@ export function MachinesSection() {
   }, [load])
 
   // Read each time the form opens, so a Host added since shows; a failure
-  // only leaves the suggestions out
+  // only leaves the suggestions out, and a reply after the form closed is
+  // dropped
   useEffect(() => {
     if (!adding) return
     let gone = false
     void fetchMachineHosts().then((r) => {
-      if (!gone && !closed.current) setHosts(r.kind === 'ok' ? r.value : [])
+      if (!gone) setHosts(r.kind === 'ok' ? r.value : [])
     })
     return () => {
       gone = true

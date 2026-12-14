@@ -195,6 +195,19 @@ describe('MachinesSection', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
+  it('drops a reply that comes after the form closed', async () => {
+    let done: (r: Read<string[]>) => void = () => {}
+    mock.hosts.mockReturnValueOnce(new Promise((r) => (done = r)))
+    render(<MachinesSection />)
+    await screen.findByText('Pi')
+    await click('Add a machine')
+    await click('Cancel')
+    await act(async () => done({ kind: 'ok', value: ['late'] }))
+    mock.hosts.mockReturnValueOnce(new Promise(() => {}))
+    await click('Add a machine')
+    expect(screen.queryByRole('button', { name: 'late' })).toBeNull()
+  })
+
   it('refuses an alias the CLI would, before anything runs', async () => {
     render(<MachinesSection />)
     await startAdd('-oProxyCommand=x')
