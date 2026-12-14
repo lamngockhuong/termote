@@ -147,6 +147,19 @@ describe('runShellCommand', () => {
     expect(shellRuns(PANE)[1].index).toBeUndefined()
   })
 
+  it('after a confirmation, types only at the line confirmed', async () => {
+    rememberPrompt(PANE, 'a$')
+    mockKeys.mockResolvedValue('typed')
+    mockText.mockResolvedValue(atEnd('a$'))
+    // Known, but not the line just confirmed: asked about again
+    await expect(runShellCommand(PANE, 'ls', 'b$')).resolves.toEqual({
+      confirm: 'a$',
+    })
+    expect(mockKeys).not.toHaveBeenCalled()
+    await expect(runShellCommand(PANE, 'ls', 'a$')).resolves.toBeNull()
+    expect(mockKeys).toHaveBeenCalledTimes(1)
+  })
+
   it('asks about a command line it does not know, for this pane only', async () => {
     rememberPrompt('%2', '$')
     mockText.mockResolvedValue(atEnd('$'))
@@ -588,6 +601,65 @@ describe('ShellChat', () => {
       await vi.advanceTimersByTimeAsync(300)
     })
     expect(shellRuns(PANE)[0]).toMatchObject({ done: true, output: 'out' })
+  })
+
+  it('finds the echo under one blank line above its prompt, not at the text start', async () => {
+    addShellRun(PANE, 'ls', { prompt: '$', before: [''] })
+    mockText.mockResolvedValue({ text: '\n$ ls\nout\n$', cursor: END })
+    show(true)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300)
+    })
+    expect(shellRuns(PANE)[0]).toMatchObject({ done: true, output: 'out' })
+  })
+
+  it('takes input back after a read that failed or did not find the command', async () => {
+    addShellRun(PANE, 'read x', AT)
+    mockText.mockResolvedValue({ text: '$ read x\n', cursor: END })
+    const type = show(false)
+    const stop = () =>
+      (screen.getByRole('button', { name: 'Ctrl+C' }) as HTMLButtonElement)
+        .disabled
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300)
+    })
+    expect(stop()).toBe(false)
+    // A failed read: not confirmed running any more
+    mockText.mockRejectedValueOnce(new Error('offline'))
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000)
+    })
+    expect(stop()).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Ctrl+C' }))
+    expect(type).not.toHaveBeenCalled()
+    // Found again
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000)
+    })
+    expect(stop()).toBe(false)
+    // Its echo not found (the screen cleared): not confirmed either
+    mockText.mockResolvedValue({ text: 'x', cursor: END })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000)
+    })
+    expect(stop()).toBe(true)
+    expect(shellRuns(PANE)[0].done).toBe(false)
+  })
+
+  it('stops tracking a run on request: nothing typed, nothing said about its end', () => {
+    addShellRun(PANE, 'bash --norc', AT)
+    const type = show(true)
+    expect(screen.queryByText('composer')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Stop tracking' }))
+    expect(type).not.toHaveBeenCalled()
+    expect(shellRuns(PANE)[0]).toMatchObject({ done: true, stopped: true })
+    expect(
+      screen.getByText(/No longer followed here: it may still run/),
+    ).toBeTruthy()
+    // The composer back, which asks again before the next command; no
+    // Stop tracking without a run
+    expect(screen.getByText('composer')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Stop tracking' })).toBeNull()
   })
 
   it('gives each read of the output a deadline, then reads again', async () => {

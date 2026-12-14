@@ -91,6 +91,9 @@ export default {
     'Termote could not tell whether it reached the pane: look at the terminal before sending it again.',
   'chat.shell.title': 'Commands in this pane',
   'chat.shell.clear': 'Clear',
+  'chat.shell.stopTracking': 'Stop tracking',
+  'chat.shell.stopped':
+    'No longer followed here: it may still run; open the terminal to see it',
   'chat.shell.running': 'Running…',
   'chat.shell.noOutput': 'No output',
   'chat.shell.lost':

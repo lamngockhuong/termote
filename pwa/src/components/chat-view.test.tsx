@@ -44,10 +44,12 @@ import {
   resetChatSelections,
   setChatSelection,
 } from '../utils/chat-selection'
+import { signedOut } from '../utils/files-persist'
 import { paneSelection, resetPaneSelections } from '../utils/pane-selection'
 import {
   addShellRun,
   clearShellRuns,
+  isKnownPrompt,
   rememberPrompt,
   resetShellRunsForTest,
 } from '../utils/shell-chat'
@@ -2507,6 +2509,64 @@ describe('ChatView without an agent', () => {
     expect(
       screen.getByRole('log', { name: 'Commands in this pane' }),
     ).toBeTruthy()
+    cleanShell()
+  })
+
+  // Pane %1 with Terminal picked and "ls" written, its line shown to confirm
+  const askAbout = async (line: string) => {
+    mockPaneText.mockImplementation(atEnd(line))
+    mockSendKeys.mockResolvedValue('typed')
+    const view = render(<ChatView {...tmuxIdle} shellChat />)
+    fireEvent.click(screen.getByRole('button', { name: 'Agent: Claude Code' }))
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Terminal' }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Command to run' }), {
+      target: { value: 'ls' },
+    })
+    await send()
+    expect(screen.getByText(line)).toBeTruthy()
+    return view
+  }
+
+  it('ends a question about a command line when another pane shows', async () => {
+    const { rerender } = await askAbout('me@box:~$')
+    const paneB = {
+      ...tmuxIdle.session,
+      id: 'w1:t2',
+      paneId: '%2',
+      panes: [{ id: '%2', label: 'Pane 2', hasAgent: false, command: 'bash' }],
+    }
+    await act(async () => {
+      rerender(<ChatView {...tmuxIdle} session={paneB} shellChat />)
+    })
+    // Closed unanswered: nothing typed in the pane left, its line not kept
+    expect(screen.queryByText('me@box:~$')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'It is empty' })).toBeNull()
+    expect(mockSendKeys).not.toHaveBeenCalled()
+    expect(isKnownPrompt('%1', 'me@box:~$')).toBe(false)
+    cleanShell()
+  })
+
+  it('keeps no answer and types nothing when the device was cleared while asking', async () => {
+    // Its sign-out listeners again (the test setup drops them)
+    resetShellRunsForTest()
+    await askAbout('me@box:~$')
+    act(() => signedOut(true))
+    await answerDialog('It is empty')
+    expect(screen.getByRole('alert').textContent).toMatch(/Type or clear/)
+    expect(isKnownPrompt('%1', 'me@box:~$')).toBe(false)
+    expect(mockSendKeys).not.toHaveBeenCalled()
+    expect(mockPaneText).toHaveBeenCalledTimes(1)
+    cleanShell()
+  })
+
+  it('types after a confirmation only at the very line confirmed, not another known one', async () => {
+    rememberPrompt('%1', 'other$')
+    await askAbout('me@box:~$')
+    // The pane shows another line, one confirmed before, by the retry
+    mockPaneText.mockImplementation(atEnd('other$'))
+    await answerDialog('It is empty')
+    expect(screen.getByRole('alert').textContent).toMatch(/Type or clear/)
+    expect(mockSendKeys).not.toHaveBeenCalled()
     cleanShell()
   })
 

@@ -30,7 +30,13 @@ import {
   removeImageToken,
 } from '../utils/chat-image-tokens'
 import { isSendKey } from '../utils/send-key'
-import { shellRuns } from '../utils/shell-chat'
+import {
+  clearShellDraft,
+  loadShellDraft,
+  saveShellDraft,
+  shellDraftRevision,
+  shellRuns,
+} from '../utils/shell-chat'
 import { imageFromClipboard, pickImageFile } from '../utils/upload-image'
 import { AgentLogo } from './agent-logo'
 import { ChatAttachments } from './chat-attachments'
@@ -116,15 +122,24 @@ export function StartComposer({
   const { t } = useT()
   const enterSends = useSettings().settings.chatSendKey === 'enter'
   const choices: StartChoice[] = onRunCommand ? [...kinds, 'shell'] : kinds
-  // Terminal first only in a pane that already ran commands from Chat,
-  // else the agent picked last
+  // Terminal first only in a pane that already ran commands from Chat and
+  // holds no message written for an agent, else the agent picked last
   const [picked, setKind] = useState<StartChoice>(() =>
-    onRunCommand && shellRuns(paneId).length > 0 ? 'shell' : savedKind(choices),
+    onRunCommand &&
+    shellRuns(paneId).length > 0 &&
+    (loadDraft(paneId) === '' || loadShellDraft(paneId) !== '')
+      ? 'shell'
+      : savedKind(choices),
   )
   // A choice no longer offered (Run commands from Chat turned off while
   // this shows) gives way to one that is; the draft stays
   const kind = choices.includes(picked) ? picked : savedKind(choices)
-  const [text, setText] = useState(() => loadDraft(paneId))
+  // Each recipient's own draft: Terminal's apart from the agents'
+  const draftOf = (k: StartChoice) =>
+    k === 'shell' ? loadShellDraft(paneId) : loadDraft(paneId)
+  const keep = (k: StartChoice, value: string) =>
+    k === 'shell' ? saveShellDraft(paneId, value) : saveDraft(paneId, value)
+  const [text, setText] = useState(() => draftOf(kind))
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const boxRef = useRef<HTMLTextAreaElement>(null)
@@ -139,9 +154,23 @@ export function StartComposer({
   // Chat before its first message, so the others get none here
   const imagesOn = uploads && !shell && queueableKind(kind as StartAgentKind)
 
+  // Another recipient picked: the text written goes with it (the user chose
+  // it for that text), else that recipient's own draft shows
+  const pick = (k: StartChoice) => {
+    if ((k === 'shell') !== shell) {
+      if (text !== '') {
+        keep(kind, '')
+        keep(k, text)
+      } else {
+        setText(draftOf(k))
+      }
+    }
+    setKind(k)
+  }
+
   const update = (value: string) => {
     setText(value)
-    saveDraft(paneId, value)
+    keep(kind, value)
     // An image goes with its token: deleting "[Image #n]" removes it
     const kept = imageTokensIn(value)
     for (const a of images.items) if (!kept.has(a.n)) images.remove(a.key)
@@ -164,6 +193,8 @@ export function StartComposer({
     if (shell) {
       // Terminal is a choice only with onRunCommand
       const run = onRunCommand as RunCommand
+      // The draft as sent: cleared after only if nothing changed it since
+      const revision = shellDraftRevision(paneId)
       setSending(true)
       const refused = await run(text.trim())
       setSending(false)
@@ -172,8 +203,7 @@ export function StartComposer({
         return
       }
       setError(null)
-      setText('')
-      saveDraft(paneId, '')
+      if (clearShellDraft(paneId, revision)) setText('')
       return
     }
     // "!" runs the rest as a shell command in the agent when the message
@@ -328,7 +358,7 @@ export function StartComposer({
                 key={k}
                 checked={k === kind}
                 icon={<ChoiceLogo kind={k} size={16} />}
-                onSelect={() => setKind(k)}
+                onSelect={() => pick(k)}
               >
                 {label(k)}
               </MenuItemRadio>

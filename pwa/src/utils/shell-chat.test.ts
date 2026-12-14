@@ -4,16 +4,20 @@ import { SIGNED_OUT_KEY, signedOut } from './files-persist'
 import {
   addShellRun,
   anchorOf,
+  clearShellDraft,
   clearShellRuns,
   commandOutput,
   exactPane,
   isKnownPrompt,
   isPromptAgain,
+  loadShellDraft,
   MAX_OUTPUT_CHARS,
   promptLine,
   rememberPrompt,
   resetShellRunsForTest,
+  saveShellDraft,
   screenTail,
+  shellDraftRevision,
   shellRuns,
   subscribeShellRuns,
   updateShellRun,
@@ -252,6 +256,33 @@ describe('known prompts', () => {
   })
 })
 
+describe('Terminal drafts', () => {
+  it('keeps one per pane, clears one only at the revision it was sent at', () => {
+    saveShellDraft('%1', 'ls')
+    saveShellDraft('%2', 'pwd')
+    expect(loadShellDraft('%1')).toBe('ls')
+    const sent = shellDraftRevision('%1')
+    saveShellDraft('%1', 'ls -la')
+    expect(clearShellDraft('%1', sent)).toBe(false)
+    expect(loadShellDraft('%1')).toBe('ls -la')
+    expect(clearShellDraft('%1', shellDraftRevision('%1'))).toBe(true)
+    expect(loadShellDraft('%1')).toBe('')
+    expect(loadShellDraft('%2')).toBe('pwd')
+    // Kept for this tab across a reload
+    resetShellRunsForTest()
+    expect(loadShellDraft('%2')).toBe('pwd')
+  })
+
+  it('forgets them when the device is cleared', () => {
+    // Its sign-out listeners again (the test setup drops them)
+    resetShellRunsForTest()
+    saveShellDraft('%1', 'cat secrets.env', 1000)
+    signedOut(true)
+    expect(loadShellDraft('%1')).toBe('')
+    expect(sessionStorage.getItem('termote-shell-drafts')).toBeNull()
+  })
+})
+
 describe('screenTail', () => {
   it('keeps what the screen ends with, without the prompt the shell waits at', () => {
     expect(screenTail('\nline 999\nline 1000\n\n$ \n')).toBe(
@@ -365,6 +396,14 @@ describe('shell runs', () => {
     expect(shellRuns('p1')).toEqual([])
     expect(sessionStorage.getItem('termote-shell-chat')).toBeNull()
     expect(calls).toBe(1)
+    // A run stopped by the user keeps its flag; the same change twice is one
+    addShellRun('p1', 'top', AT)
+    const [top] = shellRuns('p1')
+    updateShellRun('p1', top.id, { done: true, stopped: true })
+    const after = shellRuns('p1')
+    updateShellRun('p1', top.id, { done: true, stopped: true })
+    expect(shellRuns('p1')).toBe(after)
+    expect(after[0].stopped).toBe(true)
   })
 
   it('a tab reloaded after another cleared the device drops what it ran before', () => {

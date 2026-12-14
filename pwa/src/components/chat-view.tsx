@@ -49,7 +49,11 @@ import {
 import { selectionText } from '../utils/chat-quote'
 import { setChatSelection } from '../utils/chat-selection'
 import type { LineMark } from '../utils/file-position'
-import { exactPane, rememberPrompt } from '../utils/shell-chat'
+import {
+  exactPane,
+  rememberPrompt,
+  shellRunsGeneration,
+} from '../utils/shell-chat'
 import { isShell } from '../utils/shells'
 import { tabName } from '../utils/tab-auto-name'
 import { visibleUnsafe } from '../utils/unsafe-chars'
@@ -218,6 +222,12 @@ function NoAgentChat(props: ViewProps) {
     line: string
     answer: (empty: boolean) => void
   } | null>(null)
+  const askRef = useRef(ask)
+  askRef.current = ask
+  // Another pane shown (or Chat closed): the question was about the one
+  // left, so it ends unanswered there, nothing typed
+  // biome-ignore lint/correctness/useExhaustiveDependencies: ends on a pane change
+  useEffect(() => () => askRef.current?.answer(false), [paneId])
   const askEmpty = (line: string) =>
     new Promise<boolean>((resolve) => {
       setAsk({
@@ -234,9 +244,13 @@ function NoAgentChat(props: ViewProps) {
         if (result !== null && typeof result === 'object') {
           // Only the user, looking at it, can say it holds nothing typed
           const { confirm: line } = result
+          const gen = shellRunsGeneration()
           if (!(await askEmpty(line))) return t('chat.shell.inputPending')
+          // The device cleared meanwhile: the answer is not kept, nothing typed
+          if (gen !== shellRunsGeneration()) return t('chat.shell.inputPending')
           rememberPrompt(paneId, line)
-          result = await runShellCommand(paneId, command)
+          // Only at that very line
+          result = await runShellCommand(paneId, command, line)
           // The line changed since it was shown: not typed, asked again
           if (result !== null && typeof result === 'object') {
             return t('chat.shell.inputPending')

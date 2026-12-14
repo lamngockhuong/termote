@@ -390,10 +390,11 @@ describe('SettingsModal', () => {
 
   it('names the paste buffer after the pasteBufferLabel prop, not a backend', () => {
     renderModal({ pasteBufferLabel: 'zellij buffer' })
+    const radio = screen.getByRole('radio', { name: 'zellij buffer' })
+    // The paste row (Run commands from Chat names tmux, which it needs)
     expect(
-      screen.getByRole('radio', { name: 'zellij buffer' }),
-    ).toBeInTheDocument()
-    expect(document.body).not.toHaveTextContent(/tmux/i)
+      radio.closest('[role="radiogroup"]')?.parentElement,
+    ).not.toHaveTextContent(/tmux/i)
   })
 
   it('hides the key toolbar on a desktop', () => {

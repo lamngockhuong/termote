@@ -30,6 +30,8 @@ export interface ShellRun {
   // Its echo line was not found in the text read (the screen was cleared,
   // or the history read is too short): the output is the screen's end
   lost?: boolean
+  // The user stopped following it (Stop tracking): nothing says it ended
+  stopped?: boolean
 }
 
 // Where a command is typed: the exact command line read just before (the
@@ -285,6 +287,47 @@ export function rememberPrompt(paneId: string, line: string, at = Date.now()) {
   store(PROMPTS_KEY, all)
 }
 
+// The Terminal choice's unsent command, per pane (keyed as the runs), apart
+// from the agents' draft (chat-draft): a message written for an agent never
+// comes back as a command. Each change has a revision, so a send that ends
+// clears only the draft it sent.
+const DRAFTS_KEY = 'termote-shell-drafts'
+interface KeptDraft {
+  text: string
+  at: number
+}
+let drafts: Record<string, KeptDraft[]> | null = null
+const draftRevs = new Map<string, number>()
+
+function loadDrafts(): Record<string, KeptDraft[]> {
+  if (!drafts) drafts = loadKept<KeptDraft>(DRAFTS_KEY)
+  return drafts
+}
+
+export function loadShellDraft(paneId: string): string {
+  return loadDrafts()[keyOf(paneId)]?.[0]?.text ?? ''
+}
+
+export function shellDraftRevision(paneId: string): number {
+  return draftRevs.get(keyOf(paneId)) ?? 0
+}
+
+export function saveShellDraft(paneId: string, text: string, at = Date.now()) {
+  const all = loadDrafts()
+  const key = keyOf(paneId)
+  if (text) all[key] = [{ text, at }]
+  else delete all[key]
+  store(DRAFTS_KEY, all)
+  draftRevs.set(key, shellDraftRevision(paneId) + 1)
+}
+
+// Clears the draft when it is still at revision: true when it was
+export function clearShellDraft(paneId: string, revision: number): boolean {
+  if (shellDraftRevision(paneId) !== revision) return false
+  saveShellDraft(paneId, '')
+  return true
+}
+
 const EMPTY: ShellRun[] = []
 
 // The pane's key: the machine open (none: this server's own), then the pane
@@ -337,7 +380,7 @@ export function addShellRun(
 export function updateShellRun(
   paneId: string,
   id: number,
-  change: Partial<Pick<ShellRun, 'output' | 'done' | 'lost'>>,
+  change: Partial<Pick<ShellRun, 'output' | 'done' | 'lost' | 'stopped'>>,
 ) {
   const runs = shellRuns(paneId)
   const i = runs.findIndex((r) => r.id === id)
@@ -350,7 +393,8 @@ export function updateShellRun(
   if (
     old.output === next.output &&
     old.done === next.done &&
-    old.lost === next.lost
+    old.lost === next.lost &&
+    old.stopped === next.stopped
   ) {
     return
   }
@@ -380,9 +424,11 @@ function forget(cleared: boolean) {
   generation++
   cache = {}
   prompts = {}
+  drafts = {}
   try {
     sessionStorage.removeItem(KEY)
     sessionStorage.removeItem(PROMPTS_KEY)
+    sessionStorage.removeItem(DRAFTS_KEY)
   } catch {
     // Nothing kept
   }
@@ -397,6 +443,8 @@ onSignedOutElsewhere(forget)
 export function resetShellRunsForTest() {
   cache = null
   prompts = null
+  drafts = null
+  draftRevs.clear()
   listeners.clear()
   onSignedOutHere(forget)
   onSignedOutElsewhere(forget)

@@ -96,11 +96,14 @@ export interface RunConfirm {
 // tmux only) and that line is exactly one the user confirmed empty
 // (rememberPrompt). A line it does not know comes back to ask about: text
 // typed after a prompt cannot be told from the prompt by its shape ("ready:
-// echo >"), and the command must never join it. A run typed after a
-// sign-out that cleared the device began is not kept.
+// echo >"), and the command must never join it. confirmed: the line the
+// user just confirmed, which the pane must show exactly (another line, even
+// one confirmed before, is asked about again). A run typed after a sign-out
+// that cleared the device began is not kept.
 export async function runShellCommand(
   paneId: string,
   command: string,
+  confirmed?: string,
 ): Promise<RunRefusal | RunConfirm | null> {
   if (!fitsKeys(`${command}\r`)) return 'tooLong'
   if (startsWithDash(command)) return 'dash'
@@ -116,7 +119,9 @@ export async function runShellCommand(
     )
     const line = promptLine(read.text)
     if (read.cursor?.atEnd !== true || line === '') return 'pending'
-    if (!isKnownPrompt(paneId, line)) return { confirm: line }
+    const known =
+      confirmed === undefined ? isKnownPrompt(paneId, line) : line === confirmed
+    if (!known) return { confirm: line }
     anchor = anchorOf(read.text, wholeHistory(read))
   } catch {
     return 'failed'
@@ -142,7 +147,8 @@ function useRunOutput(
   const id = run && !run.done ? run.id : null
   const command = run?.command ?? ''
   const prompt = run?.prompt ?? ''
-  const before = (run?.before ?? []).join('\n')
+  // As JSON: [""] (one blank line above the prompt) is not []
+  const before = JSON.stringify(run?.before ?? [])
   const index = run?.index
   useEffect(() => {
     if (id === null) return
@@ -176,7 +182,7 @@ function useRunOutput(
         const atPrompt = idleBefore && idleRef.current && cursor?.atEnd === true
         const anchor = {
           prompt,
-          before: before ? before.split('\n') : [],
+          before: JSON.parse(before) as string[],
           index,
         }
         const out = commandOutput(
@@ -191,21 +197,27 @@ function useRunOutput(
           updateShellRun(paneId, id, { output: out.output, done: out.done })
           if (out.done) return
           setSeen(`${paneId}\n${id}`)
-        } else if (
-          ++misses >= LOST_AFTER &&
-          atPrompt &&
-          isPromptAgain(promptLine(text), prompt)
-        ) {
-          // What the screen shows is kept, its start unknown
-          updateShellRun(paneId, id, {
-            output: screenTail(text),
-            done: true,
-            lost: true,
-          })
-          return
+        } else {
+          // Not confirmed running by this read: what is typed waits for one
+          // that is. Whether it is lost is decided apart
+          setSeen(null)
+          if (
+            ++misses >= LOST_AFTER &&
+            atPrompt &&
+            isPromptAgain(promptLine(text), prompt)
+          ) {
+            // What the screen shows is kept, its start unknown
+            updateShellRun(paneId, id, {
+              output: screenTail(text),
+              done: true,
+              lost: true,
+            })
+            return
+          }
         }
       } catch {
         if (stopped) return
+        setSeen(null)
       } finally {
         clearTimeout(deadline)
         ctrl.signal.removeEventListener('abort', abortRead)
@@ -263,6 +275,20 @@ export function ShellChat({
       <div className="flex items-center gap-2 border-b border-border px-3 py-1.5 text-[12px] text-fg-muted">
         <span className="min-w-0 flex-1 truncate">{t('chat.shell.title')}</span>
         <OpenTerminalButton showView={showView} />
+        {running ? (
+          // A run Chat cannot see end (a prompt it does not know came back):
+          // no longer followed, nothing typed, nothing said about its end
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() =>
+              updateShellRun(paneId, last.id, { done: true, stopped: true })
+            }
+          >
+            <CircleStop size={14} aria-hidden="true" />
+            {t('chat.shell.stopTracking')}
+          </Button>
+        ) : null}
         <Button
           size="sm"
           variant="ghost"
@@ -328,13 +354,15 @@ function RunEntry({ run }: { run: ShellRun }) {
             className="size-1.5 animate-pulse rounded-full bg-warning"
           />
         )}
-        {run.lost
-          ? t('chat.shell.lost')
-          : run.done
-            ? run.output === ''
-              ? t('chat.shell.noOutput')
-              : null
-            : t('chat.shell.running')}
+        {run.stopped
+          ? t('chat.shell.stopped')
+          : run.lost
+            ? t('chat.shell.lost')
+            : run.done
+              ? run.output === ''
+                ? t('chat.shell.noOutput')
+                : null
+              : t('chat.shell.running')}
       </p>
     </div>
   )

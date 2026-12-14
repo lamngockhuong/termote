@@ -4,7 +4,13 @@ import { resetChatAttachments } from '../hooks/use-chat-attachments'
 import type { StartAgentKind } from '../hooks/use-mux-api'
 import type { FirstMessage, StartRecord } from '../hooks/use-start-agent'
 import { loadDraft, saveDraft } from '../utils/chat-draft'
-import { addShellRun, clearShellRuns } from '../utils/shell-chat'
+import {
+  addShellRun,
+  clearShellRuns,
+  loadShellDraft,
+  resetShellRunsForTest,
+  saveShellDraft,
+} from '../utils/shell-chat'
 import { StartComposer } from './start-composer'
 
 const mockUpload = vi.fn()
@@ -63,6 +69,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   sessionStorage.clear()
   localStorage.clear()
+  resetShellRunsForTest()
   resetChatAttachments()
   onStart.mockResolvedValue(true)
   mockUpload.mockResolvedValue({
@@ -381,6 +388,7 @@ describe('StartComposer with the shell offered', () => {
     expect(run).toHaveBeenCalledWith('ls -la')
     expect(onStart).not.toHaveBeenCalled()
     expect(cmdBox().value).toBe('')
+    expect(loadShellDraft(PANE)).toBe('')
     unmount()
     // Not saved as the kind picked last: a composer opens on its agent
     expect(localStorage.getItem('termote-start-kind')).not.toBe('shell')
@@ -397,6 +405,60 @@ describe('StartComposer with the shell offered', () => {
     } finally {
       clearShellRuns(PANE)
     }
+  })
+
+  it('keeps a draft with its recipient: an agent message never comes back as a command', () => {
+    const run = vi.fn(async () => null)
+    addShellRun(PANE, 'ls', { prompt: '$', before: [] })
+    // Written for Claude Code, in a pane that ran commands from Chat
+    saveDraft(PANE, 'rm the old logs')
+    const first = show({ onRunCommand: run })
+    expect(chipKind()).toBe('Claude Code')
+    expect(box().value).toBe('rm the old logs')
+    // Terminal picked for that text: the text goes with it, the user's choice
+    pick('Terminal')
+    expect(cmdBox().value).toBe('rm the old logs')
+    expect(loadDraft(PANE)).toBe('')
+    expect(loadShellDraft(PANE)).toBe('rm the old logs')
+    first.unmount()
+    // A Terminal draft opens on Terminal; an empty box takes the other
+    // recipient's own draft when it is picked
+    saveDraft(PANE, 'explain this')
+    saveShellDraft(PANE, '')
+    const second = show({ onRunCommand: run })
+    expect(chipKind()).toBe('Claude Code')
+    pick('Terminal')
+    expect(cmdBox().value).toBe('explain this')
+    second.unmount()
+    saveDraft(PANE, '')
+    saveShellDraft(PANE, 'make test')
+    show({ onRunCommand: run })
+    expect(cmdBox().value).toBe('make test')
+    fireEvent.change(cmdBox(), { target: { value: '' } })
+    saveDraft(PANE, 'agent text')
+    pick('Claude Code')
+    expect(box().value).toBe('agent text')
+    clearShellRuns(PANE)
+  })
+
+  it('clears after a command ran only the draft it sent, not one written since', async () => {
+    let answer: (v: string | null) => void = () => {}
+    const run = vi.fn(
+      () =>
+        new Promise<string | null>((ok) => {
+          answer = ok
+        }),
+    )
+    show({ onRunCommand: run })
+    pick('Terminal')
+    fireEvent.change(cmdBox(), { target: { value: 'pwd' } })
+    fireEvent.click(sendButton())
+    // Another composer of this pane (its runs cleared meanwhile) writes one
+    saveShellDraft(PANE, 'git status')
+    await act(async () => {
+      answer(null)
+    })
+    expect(loadShellDraft(PANE)).toBe('git status')
   })
 
   it('takes no Terminal an older version saved as the kind picked last', () => {

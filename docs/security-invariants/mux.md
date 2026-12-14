@@ -492,7 +492,10 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   older server or a failed read, refuses) and the pane's last line equals, exactly, a line the user
   confirmed empty in the PWA's dialog (`isKnownPrompt`, `rememberPrompt`: the last 20 per pane, in the
   tab's `sessionStorage` `termote-shell-prompts`, keyed by machine and pane). A line not known is shown to
-  the user, never typed after, and is typed at only after they confirm it and a new read still matches. No
+  the user, never typed after, and is typed at only after they confirm it and a new read still shows that very
+  line (`runShellCommand`'s `confirmed`: another line, even one confirmed before, is asked about again). The
+  question ends unanswered, nothing typed, when another pane shows (or Chat unmounts), and an answer given after
+  the device was cleared (`shellRunsGeneration` changed) is neither kept nor acted on. No
   text heuristic decides it: a prompt and a prompt with text typed after it (`ready:` and `ready: echo >`)
   look alike. Nothing clears the user's line for them (no Ctrl+U). The line can still change between the
   read and the typing (the server does not check it again); the command's output is read through this
@@ -515,9 +518,14 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   or `/`) and the same trailing prompt marks (`isPromptAgain`); a script, a `read` or a PS2 continuation keeps
   the pane's shell in the snapshot, so idle alone never ends a run, and the composer for the next command,
   which needs a confirmed line again, comes back only then. A run whose echo is gone (the screen cleared) is
-  given up the same way only. A reply sent between a command's end and the next read still reaches the shell.
+  given up the same way only. The reply box and Ctrl+C are offered only while the latest read found the run
+  still going (a read that fails or misses its echo turns them off). **Stop tracking** marks a run done and
+  `stopped`, typing nothing; the next command still needs a confirmed line. A reply sent between a command's end and the next read still reaches the shell.
   Terminal is never saved as the start kind picked last (`termote-start-kind`): another pane's composer opens
-  on an agent. Nothing is sent to an agent. The commands and their output stay in the tab's `sessionStorage`
+  on an agent. The Terminal choice's draft is kept apart from the agents' (`termote-shell-drafts`, the tab's
+  `sessionStorage`, keyed as the runs, removed on a sign-out that clears the device): a message written for an
+  agent is never loaded as a command, and a command that ran clears its draft only at the revision it sent.
+  Nothing is sent to an agent. The commands and their output stay in the tab's `sessionStorage`
   (`termote-shell-chat`, keyed by machine and pane) and are removed, with the confirmed lines, on a sign-out
   that clears the device; a
   command whose typing was still on its way then is not kept (a generation the clear changes), and a tab that missed the clear (discarded, then restored with its

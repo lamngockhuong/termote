@@ -78,6 +78,9 @@ export default {
   'chat.shell.confirmEmpty': 'Dòng này trống',
   'chat.shell.title': 'Các command trong pane này',
   'chat.shell.clear': 'Xoá',
+  'chat.shell.stopTracking': 'Ngừng theo dõi',
+  'chat.shell.stopped':
+    'Không còn theo dõi ở đây: nó có thể vẫn đang chạy; mở terminal để xem',
   'chat.shell.running': 'Đang chạy…',
   'chat.shell.noOutput': 'Không có output',
   'chat.shell.lost':
