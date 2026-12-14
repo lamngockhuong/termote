@@ -391,6 +391,40 @@ func TestJobImportUndo(t *testing.T) {
 	if !strings.Contains(tc.stderr.String(), "of this import was kept") || !strings.Contains(tc.stderr.String(), "termote agents job show") {
 		t.Errorf("kept message: %s", tc.stderr)
 	}
+
+	// B, which waits on A, is renamed: kept, and A with it, so B still
+	// waits on A.
+	for _, j := range jobsOf(t, tc) {
+		if j.ID != keep.ID {
+			dropJobs(t, tc, j.ID)
+		}
+	}
+	importCreateHook = func(n int) error {
+		if n == 2 {
+			for _, j := range jobsOf(t, tc) {
+				if j.Title == "B" {
+					time.Sleep(2 * time.Millisecond)
+					if _, err := tc.jobWrite(port, http.MethodPatch, "/api/mux/jobs/"+url.PathEscape(j.ID), map[string]any{"title": "B renamed"}, http.StatusOK); err != nil {
+						t.Error(err)
+					}
+				}
+			}
+			return errors.New("the write failed")
+		}
+		return nil
+	}
+	if err := importFile(t, tc, data); err == nil {
+		t.Fatal("import went through")
+	}
+	got = jobsOf(t, tc)
+	ia := slices.IndexFunc(got, func(j jobView) bool { return j.Title == "A" })
+	ib := slices.IndexFunc(got, func(j jobView) bool { return j.Title == "B renamed" })
+	if len(got) != 3 || ia < 0 || ib < 0 || !slices.Equal(got[ib].After, []string{got[ia].ID}) {
+		t.Errorf("kept with its prerequisite: %+v", got)
+	}
+	if !strings.Contains(tc.stderr.String(), "a kept job waits on it") {
+		t.Errorf("kept prerequisite message: %s", tc.stderr)
+	}
 }
 
 func TestJobTransferOnMachineRefused(t *testing.T) {
@@ -557,5 +591,33 @@ func TestJobImportSkippedJobOtherIssue(t *testing.T) {
 	s.set("GET /api/mux/jobs", jsonAnswer(map[string]any{"jobs": []jobView{other}, "jobFields": jobFields}))
 	if err := importFile(t, tc, data); err != nil || strings.Contains(tc.stderr.String(), "its entry had") {
 		t.Errorf("same issue: %v %s", err, tc.stderr)
+	}
+}
+
+// The repository of --workspace is read through the file's issues: one
+// the route cannot read does not drop the others.
+func TestJobImportIssueRepoTriesNext(t *testing.T) {
+	tc, s := scriptedCLI(t)
+	s.set("GET /api/mux/snapshot", jsonAnswer(oneAgent("idle")))
+	s.set("GET /api/mux/jobs", jsonAnswer(map[string]any{"jobs": []jobView{}, "jobFields": jobFields}))
+	var asked []string
+	s.set("GET /api/mux/jobs/issues", func(w http.ResponseWriter, r *http.Request) {
+		s.mu.Lock()
+		asked = append(asked, r.URL.Query().Get("q"))
+		s.mu.Unlock()
+		if r.URL.Query().Get("q") == "1" {
+			answer(http.StatusNotFound, `{"error":"issue not found","code":"issue_not_found"}`)(w, r)
+			return
+		}
+		jsonAnswer(map[string]any{"repo": "github.com/o/r", "issues": []any{}})(w, r)
+	})
+	data, _ := json.Marshal(map[string]any{"v": 1, "kind": jobTransferKind, "jobs": []any{
+		map[string]any{"ref": refA, "title": "A", "issue": map[string]any{"repo": "github.com/o/r", "number": 1}},
+		map[string]any{"ref": refB, "title": "B", "issue": map[string]any{"repo": "github.com/o/r", "number": 2}}}})
+	if err := importFile(t, tc, data, "--workspace", "w", "--dry-run"); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(asked, []string{"1", "2"}) || strings.Contains(tc.stderr.String(), "was not read") {
+		t.Errorf("asked %v, stderr %s", asked, tc.stderr)
 	}
 }

@@ -446,6 +446,10 @@ type wouldJob struct {
 	PromptCut   bool `json:"promptCut,omitempty"`
 }
 
+// issueRepoTries is how many of the file's issues an import reads at most
+// to learn the repository of --workspace.
+const issueRepoTries = 3
+
 // The start of a prompt a dry run shows: this many lines, this many runes.
 const (
 	promptPreviewLines = 12
@@ -569,7 +573,24 @@ func (c *cli) agentsJobImport(args []string) error {
 		}
 	}
 	if len(withIssue) > 0 {
-		repo, err := c.workspaceIssueRepo(port, group.ID, steps[withIssue[0]].entry.Issue.Number)
+		// The route reads the repository through one issue: one closed,
+		// missing or slow issue must not drop the others, so a few are tried.
+		var repo string
+		var err error
+		tried := map[int]bool{}
+		for _, i := range withIssue {
+			n := steps[i].entry.Issue.Number
+			if tried[n] {
+				continue
+			}
+			if len(tried) == issueRepoTries {
+				break
+			}
+			tried[n] = true
+			if repo, err = c.workspaceIssueRepo(port, group.ID, n); err == nil {
+				break
+			}
+		}
 		if err != nil {
 			warn("the repository of workspace %s was not read (%v): the jobs are imported without their issues", workspaceText(s, group.ID), err)
 		}
@@ -659,9 +680,13 @@ func (c *cli) agentsJobImport(args []string) error {
 		if e.Issue != nil {
 			patch := map[string]any{"issue": e.Issue.Number, "updated": j.Updated.Format(time.RFC3339Nano)}
 			v, err := c.jobWriteWithin(port, http.MethodPatch, "/api/mux/jobs/"+url.PathEscape(j.ID), patch, http.StatusOK, agentsWriteTimeout)
-			if err != nil {
+			switch {
+			case errors.Is(err, errAgentsMaybeSent) || errors.Is(err, errAgentsAnswerLost):
+				warn("job %s was imported; whether issue %s#%d was attached is not known (%v): see termote agents job show %s",
+					plainText(j.ID), plainText(e.Issue.Repo), e.Issue.Number, err, shellArg(j.ID))
+			case err != nil:
 				warn("job %s was imported without issue %s#%d: %v", plainText(j.ID), plainText(e.Issue.Repo), e.Issue.Number, err)
-			} else {
+			default:
 				j = v
 			}
 		}
@@ -715,20 +740,45 @@ func (c *cli) importCreate(port, n int, body map[string]any) (jobView, error) {
 
 // undoImport takes back the jobs an import made, newest first, each as it
 // last read it: one changed meanwhile (the PWA, an orchestrator) is kept
-// and named.
+// and named, and so are the jobs of this import it waits on, since removing
+// one drops it from the kept job's after.
 func (c *cli) undoImport(port int, made []jobView) {
+	keep := map[string]bool{}
+	keepAfter := func(j jobView) {
+		for _, a := range j.After {
+			keep[a] = true
+		}
+	}
+	unknown := func(err error) bool { return errors.Is(err, errAgentsMaybeSent) || errors.Is(err, errAgentsAnswerLost) }
 	for i := len(made) - 1; i >= 0; i-- {
 		j := made[i]
+		if keep[j.ID] {
+			keepAfter(j)
+			c.transferWarn("job %s (%s) of this import was kept: a kept job waits on it. See: termote agents job show %s",
+				plainText(j.ID), plainText(j.Title), shellArg(j.ID))
+			continue
+		}
 		body := map[string]any{"state": "abandoned", "updated": j.Updated.Format(time.RFC3339Nano)}
 		v, err := c.jobWrite(port, http.MethodPatch, "/api/mux/jobs/"+url.PathEscape(j.ID), body, http.StatusOK)
 		if err != nil {
-			c.transferWarn("job %s (%s) of this import was kept, changed since it was made: %v; the jobs of this import it waits on are taken back. See: termote agents job show %s",
-				plainText(j.ID), plainText(j.Title), err, shellArg(j.ID))
+			keepAfter(j)
+			if unknown(err) {
+				c.transferWarn("job %s (%s) of this import may or may not be abandoned (%v); the jobs of this import it waits on are kept. Check it: termote agents job show %s",
+					plainText(j.ID), plainText(j.Title), err, shellArg(j.ID))
+			} else {
+				c.transferWarn("job %s (%s) of this import was kept, changed since it was made: %v; the jobs of this import it waits on are kept too. See: termote agents job show %s",
+					plainText(j.ID), plainText(j.Title), err, shellArg(j.ID))
+			}
 			continue
 		}
 		if _, err := c.jobDelete(port, v); err != nil {
-			c.transferWarn("job %s (%s) of this import is abandoned but was not removed: %v; remove it: termote agents job remove %s",
-				plainText(j.ID), plainText(j.Title), err, shellArg(j.ID))
+			if unknown(err) {
+				c.transferWarn("job %s (%s) of this import is abandoned and may or may not be removed (%v); check it: termote agents job show %s",
+					plainText(j.ID), plainText(j.Title), err, shellArg(j.ID))
+			} else {
+				c.transferWarn("job %s (%s) of this import is abandoned but was not removed: %v; remove it: termote agents job remove %s",
+					plainText(j.ID), plainText(j.Title), err, shellArg(j.ID))
+			}
 			continue
 		}
 		fmt.Fprintf(c.errOut, "Removed job %s again: %s\n", plainText(j.ID), plainText(j.Title))

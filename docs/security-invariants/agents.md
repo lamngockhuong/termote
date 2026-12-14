@@ -1245,13 +1245,15 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   It makes jobs only through `POST /api/mux/jobs`, with the body as written (a `json.RawMessage` that
   `agentsCallOn` sends unchanged, so `<`, `>` and `&` stay one byte each), and gives an
   issue only afterwards with `PATCH`, and only when the repository of `--workspace`, read through
-  `GET /api/mux/jobs/issues` with the user's `gh`, is the file's `issue.repo`; otherwise, or without
+  `GET /api/mux/jobs/issues` with the user's `gh` through up to `issueRepoTries` of the file's issues
+  (`TestJobImportIssueRepoTriesNext`), is the file's `issue.repo`; otherwise, or without
   `--workspace`, the issue is dropped with a warning, and a failing `PATCH` keeps the job. A ref is
   never sent to a server: `after` is rewritten to the ids just made. Every string from the file (ref,
   title, repo, a decoder error) goes through `plainText` before it is printed. When a write fails
   halfway, it takes back the jobs it made, newest first, each with the `updated` it last read
-  (`PATCH state: abandoned`, then `DELETE`): a job someone changed meanwhile is kept and named
-  (`TestJobImportUndo`). A create whose answer is lost (`errAgentsMaybeSent`), or answered `201` with a
+  (`PATCH state: abandoned`, then `DELETE`): a job someone changed meanwhile is kept and named, and so
+  are the jobs of this import it waits on, since removing one would drop it from the kept job's `after`;
+  a write whose answer is lost is named as not known, never as kept or removed (`TestJobImportUndo`). A create whose answer is lost (`errAgentsMaybeSent`), or answered `201` with a
   job not read whole (`errAgentsAnswerLost`, or a body that does not decode), may have made a job that
   waits on the jobs made before it, so those are kept, never taken back, and the error says to run the
   import again, which skips every job already made that is still unfinished; one finished meanwhile is
