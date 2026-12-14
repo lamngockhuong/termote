@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -359,5 +360,44 @@ func TestMachineTexts(t *testing.T) {
 	}
 	if !validMachineLabel("Box 1") || validMachineLabel("") || validMachineLabel("a\x00") || validMachineLabel(strings.Repeat("a", 65)) {
 		t.Error("labels")
+	}
+}
+
+// Only names an alias could be come through, each once, bounded; a Termote
+// without the command offers none rather than failing the section.
+func TestMachineHosts(t *testing.T) {
+	tgt := NativeTarget("termote")
+	answer := `{"hosts":["pi","-oProxyCommand=x","a b","pi","box.local","` + strings.Repeat("a", 65) + `"]}`
+	var argv []string
+	m := &Machines{Run: func(_ context.Context, a []string) ([]byte, error) { argv = a; return []byte(answer), nil }}
+	h, err := m.Hosts(context.Background(), tgt)
+	if err != nil || !slices.Equal(h.Hosts, []string{"pi", "box.local"}) || !slices.Equal(argv, []string{"termote", "machine", "ssh-hosts", "--json"}) {
+		t.Fatalf("%v %v %v", h, err, argv)
+	}
+	var names []string
+	for i := range machineHostsMax + 5 {
+		names = append(names, `"h`+strconv.Itoa(i)+`"`)
+	}
+	answer = `{"hosts":[` + strings.Join(names, ",") + `]}`
+	if h, err := m.Hosts(context.Background(), tgt); err != nil || len(h.Hosts) != machineHostsMax || h.Hosts[0] != "h0" {
+		t.Errorf("bounded: %d %v", len(h.Hosts), err)
+	}
+	for _, bad := range []string{"nope", `{"hosts":["` + strings.Repeat("a", machineHostsOutMax) + `"]}`} {
+		answer = bad
+		if h, err := m.Hosts(context.Background(), tgt); err == nil || h.Hosts == nil || len(h.Hosts) != 0 {
+			t.Errorf("%.20s: %v %v", bad, h, err)
+		}
+	}
+	m.Run = func(context.Context, []string) ([]byte, error) {
+		return nil, &CommandError{Message: "unknown machine command: ssh-hosts (use: add)"}
+	}
+	if h, err := m.Hosts(context.Background(), tgt); err != nil || h.Hosts == nil || len(h.Hosts) != 0 {
+		t.Errorf("old: %v %v", h, err)
+	}
+	m.Run = func(context.Context, []string) ([]byte, error) {
+		return nil, &CommandError{Message: "broken config dir"}
+	}
+	if _, err := m.Hosts(context.Background(), tgt); err == nil {
+		t.Error("a refusal was dropped")
 	}
 }

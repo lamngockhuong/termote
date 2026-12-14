@@ -126,6 +126,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `pwa/src/components/logs-section.tsx`             | Settings > Termote on this computer > Logs (desktop app only)       |
 | `pwa/src/components/skills-section.tsx`           | Settings > Skills: install for Claude Code, Codex (desktop)         |
 | `server/cli_machine_consent.go`                   | `machine add` without a terminal: scan, pinned key, user-key        |
+| `server/cli_machine_ssh_hosts.go`                 | `machine ssh-hosts`: Host names of ~/.ssh/config, offered to add    |
 | `desktop/internal/core/transport.go`              | Desktop: the `termote desktop-link` process and its yamux           |
 | `desktop/internal/core/streams.go`                | Desktop: the terminal over Wails Streams                            |
 | `scripts/package-desktop.sh`                      | Desktop: build and package one platform as a release ships it       |

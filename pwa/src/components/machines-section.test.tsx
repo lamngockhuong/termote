@@ -16,6 +16,7 @@ const mock = vi.hoisted(() => ({
   add: vi.fn<(l: string) => Promise<Change<string>>>(),
   remove: vi.fn<(id: string) => Promise<Change<boolean>>>(),
   key: vi.fn<(create?: boolean) => Promise<Change<UserKey>>>(),
+  hosts: vi.fn<() => Promise<Read<string[]>>>(),
   changed: vi.fn(),
   copy: vi.fn<(s: string) => Promise<void>>(),
 }))
@@ -27,6 +28,7 @@ vi.mock('../utils/desktop-tools', async (importOriginal) => ({
   addMachine: (l: string) => mock.add(l),
   removeMachine: (id: string) => mock.remove(id),
   fetchUserKey: (c?: boolean) => mock.key(c),
+  fetchMachineHosts: () => mock.hosts(),
   machinesChanged: () => mock.changed(),
 }))
 vi.mock('../utils/copy-text', () => ({
@@ -89,6 +91,7 @@ const startAdd = async (alias = 'pi') => {
 beforeEach(() => {
   for (const f of Object.values(mock)) f.mockReset()
   mock.list.mockResolvedValue(listing())
+  mock.hosts.mockResolvedValue({ kind: 'ok', value: [] })
   mock.copy.mockResolvedValue()
 })
 afterEach(() => vi.useRealTimers())
@@ -151,6 +154,45 @@ describe('MachinesSection', () => {
     expect(screen.getByRole('alert').textContent).toContain(
       'Another change of this Termote',
     )
+  })
+
+  it('offers the Hosts of ~/.ssh/config; a pick fills the alias only', async () => {
+    mock.hosts.mockResolvedValue({ kind: 'ok', value: ['pi', 'laughtale'] })
+    mock.scan.mockResolvedValue(checked({ alias: 'laughtale' }))
+    render(<MachinesSection />)
+    await screen.findByText('Pi')
+    expect(mock.hosts).not.toHaveBeenCalled()
+    await click('Add a machine')
+    expect(mock.hosts).toHaveBeenCalledTimes(1)
+    expect(screen.getByText('From your ~/.ssh/config:')).toBeTruthy()
+    await click('laughtale')
+    expect(
+      (screen.getByLabelText('SSH alias or host name') as HTMLInputElement)
+        .value,
+    ).toBe('laughtale')
+    expect(
+      screen
+        .getByRole('button', { name: 'laughtale' })
+        .getAttribute('aria-pressed'),
+    ).toBe('true')
+    // Picking connects nothing: the app still asks after Connect
+    expect(mock.scan).not.toHaveBeenCalled()
+    await click('Connect')
+    expect(mock.scan).toHaveBeenCalledWith('laughtale')
+  })
+
+  it('leaves the suggestions out when there are none or they fail', async () => {
+    mock.hosts.mockResolvedValue({
+      kind: 'refused',
+      code: 'failed',
+      message: '',
+    })
+    render(<MachinesSection />)
+    await screen.findByText('Pi')
+    await click('Add a machine')
+    await waitFor(() => expect(mock.hosts).toHaveBeenCalled())
+    expect(screen.queryByText('From your ~/.ssh/config:')).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
   it('refuses an alias the CLI would, before anything runs', async () => {

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -566,6 +567,44 @@ func (m *Machines) Remove(ctx context.Context, t Target, id string, choose func(
 		return MachineRemoved{}, cliRefusal(err)
 	}
 	return MachineRemoved{Removed: true, KeyKept: flag == "--keep-remote-key"}, nil
+}
+
+// MachineHosts is what GET /desktop/machines/hosts answers: the Host names
+// of the target's ~/.ssh/config not added yet (`machine ssh-hosts --json`),
+// for the page to offer as an alias. Names only, never a block's other
+// lines; a Termote without the command answers none.
+type MachineHosts struct {
+	Hosts []string `json:"hosts"`
+}
+
+// machineHostsMax bounds the names kept, machineHostsOutMax the CLI's answer.
+const (
+	machineHostsMax    = 200
+	machineHostsOutMax = 64 << 10
+)
+
+// Hosts reads t's ssh config Host names: each one an alias Scan would take,
+// at most machineHostsMax.
+func (m *Machines) Hosts(ctx context.Context, t Target) (MachineHosts, error) {
+	none := MachineHosts{Hosts: []string{}}
+	out, err := m.runFor(ctx, t, machineScanTimeout, "machine", "ssh-hosts", "--json")
+	if err != nil {
+		var ce *CommandError
+		if errors.As(err, &ce) && strings.Contains(ce.Message, "unknown machine command: ssh-hosts") {
+			return none, nil
+		}
+		return none, cliRefusal(err)
+	}
+	var h MachineHosts
+	if len(out) > machineHostsOutMax || json.Unmarshal(out, &h) != nil {
+		return none, errors.New("termote gave no answer to read")
+	}
+	for _, a := range h.Hosts {
+		if len(none.Hosts) < machineHostsMax && machineAliasRe.MatchString(a) && !slices.Contains(none.Hosts, a) {
+			none.Hosts = append(none.Hosts, a)
+		}
+	}
+	return none, nil
 }
 
 // UserKey reads the user's public key on t; create makes one after the

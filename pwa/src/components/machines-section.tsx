@@ -5,6 +5,7 @@ import {
   addMachine,
   type Change,
   checkMachine,
+  fetchMachineHosts,
   fetchMachineListing,
   fetchUserKey,
   MACHINE_ALIAS_RE,
@@ -58,6 +59,8 @@ export function MachinesSection() {
   const [label, setLabel] = useState('')
   const [check, setCheck] = useState<MachineCheck | null>(null)
   const [userKey, setUserKey] = useState<UserKey | null>(null)
+  // The Host names of ~/.ssh/config there, offered while adding
+  const [hosts, setHosts] = useState<string[]>([])
   // A reply after the section closed shows nothing
   const closed = useRef(false)
   useEffect(
@@ -81,6 +84,19 @@ export function MachinesSection() {
   useEffect(() => {
     void load()
   }, [load])
+
+  // Read each time the form opens, so a Host added since shows; a failure
+  // only leaves the suggestions out
+  useEffect(() => {
+    if (!adding) return
+    let gone = false
+    void fetchMachineHosts().then((r) => {
+      if (!gone && !closed.current) setHosts(r.kind === 'ok' ? r.value : [])
+    })
+    return () => {
+      gone = true
+    }
+  }, [adding])
 
   const problem = (e: ToolError) =>
     setNotice({
@@ -316,6 +332,31 @@ export function MachinesSection() {
           <p className="m-0 text-[12px] text-fg-muted">
             {t('settings.machines.aliasHint')}
           </p>
+          {hosts.length > 0 && (
+            <div className="flex flex-col gap-1">
+              <p id={`${id}-hosts`} className="m-0 text-[12px] text-fg-muted">
+                {t('settings.machines.sshHosts')}
+              </p>
+              <ul
+                aria-labelledby={`${id}-hosts`}
+                className="m-0 flex max-h-28 list-none flex-wrap gap-1.5 overflow-y-auto p-0"
+              >
+                {hosts.map((h) => (
+                  <li key={h}>
+                    <Button
+                      size="sm"
+                      variant={h === alias.trim() ? 'primary' : 'secondary'}
+                      aria-pressed={h === alias.trim()}
+                      disabled={working}
+                      onClick={() => setAlias(h)}
+                    >
+                      {h}
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <div className="flex flex-wrap gap-2">
             <Button
               size="sm"

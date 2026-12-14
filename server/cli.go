@@ -537,7 +537,8 @@ Commands:
                        remove <id|label> [--yes | --keep-remote-key], status,
                        update <id|label> [--version <X.Y.Z>] [--yes], import --herdr,
                        user-key [--create] [--json] (your own public SSH key, for a machine
-                       that only takes a password; --create makes one without a passphrase)
+                       that only takes a password; --create makes one without a passphrase),
+                       ssh-hosts [--json] (the Host names of ~/.ssh/config not added yet)
   settings <cmd>       PWA settings an agent may propose: schema [--json] lists them,
                        propose <json|-> shows a change the user applies in the PWA
   worktree-setup <cmd> A repository's worktree setup (native only): show [--workspace <id>]

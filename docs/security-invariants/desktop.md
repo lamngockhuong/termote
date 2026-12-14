@@ -478,7 +478,11 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   `--yes`, `--no-check`, `--print-key` and `--remote-exe` are never sent. A machine that takes only a password
   is never sent a password: the app shows the user's own public key (`machine user-key --json`) with the steps
   to add it themselves, and makes one (`--create`, no passphrase) only after a dialog that says so (Cancel the
-  default). _Remove_: the id must be one `machine status --json` lists; a dialog picks `--yes` (its key leaves
+  default). _Suggestions_: `GET /desktop/machines/hosts` runs `machine ssh-hosts --json` (the target's own
+  `~/.ssh/config` Host names, never a HostName, User or other line; a Termote without it answers none), keeps
+  only names the alias rule takes, each once, at most 200, from an answer of at most 64 KB; the page shows
+  them in the add form only, and a pick fills the alias field: it connects nothing, the dialogs above still ask.
+  The browser and paired phones never get them (desktop build only, the token). _Remove_: the id must be one `machine status --json` lists; a dialog picks `--yes` (its key leaves
   the machine) or `--keep-remote-key`, Cancel the default. The list shows ids, labels and status, never an
   alias. _Logs_: `GET /desktop/logs?which=server|all&lines=50..2000` runs `logs <which> --lines=N
   --max-bytes=262144` (each log read from its end), keeps the last 2 MiB of the answer, drops a cut first line,

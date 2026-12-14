@@ -806,7 +806,7 @@ Both need the app to be signed in with full access: a view-only app cannot make 
 
 Three more parts of **Settings** exist only in the app, each run with the target’s own CLI: the **Machines** and **Skills** groups, and the **Logs** card of **Termote on this computer**.
 
-**Machines** lists the [machines](/usage/machines/) this Termote reaches and their status, and adds or removes one. **Add a machine** takes a `Host` of your `~/.ssh/config` or a host name, then goes step by step, each step in a dialog of the app that a page cannot answer:
+**Machines** lists the [machines](/usage/machines/) this Termote reaches and their status, and adds or removes one. **Add a machine** takes a `Host` of your `~/.ssh/config` or a host name; under the field it offers the `Host` names of that config not added yet (only the names, never their address, user or key), and picking one only fills the field. It then goes step by step, each step in a dialog of the app that a page cannot answer:
 
 1. **Connect**: nothing reaches the network before you say yes. Your own ssh (your config, a jump host too) reads the host key the machine offers, without logging in (`termote machine add <alias> --scan-host-key --json`).
 2. **The host key**: the dialog shows its fingerprint. Compare it with the machine’s own (`ssh-keygen -lf` on the matching `/etc/ssh/ssh_host_*_key.pub` there) unless your ssh already trusts it. Termote then trusts only that key for the machine: one that offers another key is refused.
@@ -3540,6 +3540,7 @@ termote machine add pi --scan-host-key --json      # the host key it offers; log
 termote machine add pi --host-key=SHA256:... --dry-run --json   # logs in, lists the questions; writes nothing
 termote machine add pi --host-key=SHA256:... --allow-install=2.40.0 --allow-key
 termote machine user-key [--create] [--json]       # your own public key, for a machine that takes a password
+termote machine ssh-hosts [--json]                 # the Host names of ~/.ssh/config not added yet
 ```
 
 With `--host-key`, the key the machine offers must be that one (it is read again), every ssh of the add runs without a prompt, and nothing is asked: each question needs its own flag (`--allow-key`, `--allow-install=<version>`, `--allow-update=<version>`, as `--dry-run` names them). A question reached without its flag, or with another version, stops the add. `--yes` is refused with it. Your key must already log in: `machine user-key` prints it (or makes one, without a passphrase, with `--create`) to add to `~/.ssh/authorized_keys` there.

@@ -979,6 +979,7 @@ export default {
   'settings.machines.aliasPlaceholder': 'pi',
   'settings.machines.aliasHint':
     'A Host of your ~/.ssh/config, or a host name: letters, digits, dots, dashes and underscores.',
+  'settings.machines.sshHosts': 'From your ~/.ssh/config:',
   'settings.machines.connect': 'Connect',
   'settings.machines.pending':
     'Adding {alias} was left halfway: go on from its check, or cancel it.',

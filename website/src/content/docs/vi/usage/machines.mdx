@@ -63,6 +63,7 @@ termote machine add pi --scan-host-key --json      # host key máy đưa ra; kh�
 termote machine add pi --host-key=SHA256:... --dry-run --json   # đăng nhập, liệt kê các câu hỏi; không ghi gì
 termote machine add pi --host-key=SHA256:... --allow-install=2.40.0 --allow-key
 termote machine user-key [--create] [--json]       # public key của bạn, cho máy chỉ nhận mật khẩu
+termote machine ssh-hosts [--json]                 # các tên Host trong ~/.ssh/config chưa được thêm
 ```
 
 Có `--host-key` thì host key máy đưa ra phải đúng key đó (lệnh đọc lại), mọi lệnh ssh của lần thêm đều chạy

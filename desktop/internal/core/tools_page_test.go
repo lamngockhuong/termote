@@ -42,6 +42,10 @@ func TestProxyTools(t *testing.T) {
 			note("key " + map[bool]string{true: "create", false: "read"}[c])
 			return UserKey{}, fail
 		},
+		MachineHosts: func(context.Context) (MachineHosts, error) {
+			note("hosts")
+			return MachineHosts{Hosts: []string{"pi"}}, fail
+		},
 		Logs: func(_ context.Context, w string, n int) (LogsAnswer, error) {
 			note("logs " + w)
 			return LogsAnswer{Text: "x"}, fail
@@ -63,6 +67,7 @@ func TestProxyTools(t *testing.T) {
 		{http.MethodPost, "/desktop/machines/remove", `{"id":"0123456789abcdef"}`, "remove 0123456789abcdef"},
 		{http.MethodGet, "/desktop/machines/user-key", "", "key read"},
 		{http.MethodPost, "/desktop/machines/user-key", `{}`, "key create"},
+		{http.MethodGet, "/desktop/machines/hosts", "", "hosts"},
 		{http.MethodGet, "/desktop/logs?which=all&lines=100", "", "logs all"},
 		{http.MethodPost, "/desktop/logs/clean", `{}`, "clean"},
 		{http.MethodGet, "/desktop/skills", "", "skills"},
@@ -86,7 +91,7 @@ func TestProxyTools(t *testing.T) {
 		}
 	}
 	for path, method := range map[string]string{"/desktop/machines": http.MethodPost, "/desktop/machines/scan": http.MethodGet,
-		"/desktop/logs": http.MethodPost, "/desktop/skills": http.MethodPut, "/desktop/machines/user-key": http.MethodDelete} {
+		"/desktop/logs": http.MethodPost, "/desktop/skills": http.MethodPut, "/desktop/machines/user-key": http.MethodDelete, "/desktop/machines/hosts": http.MethodPost} {
 		if w := do(h, method, path, body(`{}`), withToken()); w.Code != 405 || w.Header().Get("Allow") == "" {
 			t.Errorf("%s %s: %d", method, path, w.Code)
 		}

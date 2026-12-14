@@ -273,8 +273,9 @@ Three more parts of **Settings** exist only in the app, each run with the target
 **Skills** groups, and the **Logs** card of **Termote on this computer**.
 
 **Machines** lists the [machines](/usage/machines/) this Termote reaches and their status, and adds or removes
-one. **Add a machine** takes a `Host` of your `~/.ssh/config` or a host name, then goes step by step, each step
-in a dialog of the app that a page cannot answer:
+one. **Add a machine** takes a `Host` of your `~/.ssh/config` or a host name; under the field it offers the `Host`
+names of that config not added yet (only the names, never their address, user or key), and picking one only fills
+the field. It then goes step by step, each step in a dialog of the app that a page cannot answer:
 
 1. **Connect**: nothing reaches the network before you say yes. Your own ssh (your config, a jump host too) reads
    the host key the machine offers, without logging in (`termote machine add <alias> --scan-host-key --json`).

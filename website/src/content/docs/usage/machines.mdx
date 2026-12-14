@@ -63,6 +63,7 @@ termote machine add pi --scan-host-key --json      # the host key it offers; log
 termote machine add pi --host-key=SHA256:... --dry-run --json   # logs in, lists the questions; writes nothing
 termote machine add pi --host-key=SHA256:... --allow-install=2.40.0 --allow-key
 termote machine user-key [--create] [--json]       # your own public key, for a machine that takes a password
+termote machine ssh-hosts [--json]                 # the Host names of ~/.ssh/config not added yet
 ```
 
 With `--host-key`, the key the machine offers must be that one (it is read again), every ssh of the add runs
