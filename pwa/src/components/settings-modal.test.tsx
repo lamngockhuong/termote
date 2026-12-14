@@ -1336,6 +1336,37 @@ describe('SettingsModal', () => {
     )
   })
 
+  it('follows a saved font that changes while Other is shown', () => {
+    const { getByLabelText, rerender, onClose, onUpdateSetting } = renderModal({
+      settings: { ...DEFAULT_SETTINGS, uiFont: 'My Font' },
+    })
+    const select = getByLabelText('Interface font') as HTMLSelectElement
+    expect(select.value).toBe('\u0000other')
+    expect(getByLabelText('Font name')).toHaveValue('My Font')
+    const show = (uiFont: string) =>
+      rerender(
+        <SettingsModal
+          isOpen
+          onClose={onClose}
+          settings={{ ...DEFAULT_SETTINGS, uiFont }}
+          onUpdateSetting={onUpdateSetting}
+        />,
+      )
+    // An import puts it back to Default: no Other… with an empty name
+    show('')
+    expect(select.value).toBe('')
+    expect(screen.queryByLabelText('Font name')).toBeNull()
+    // Or to a listed font
+    show('My Font')
+    expect(select.value).toBe('\u0000other')
+    show('Termote Fira Code')
+    expect(select.value).toBe('Termote Fira Code')
+    // Other… picked by hand stays while the saved font is the same
+    fireEvent.change(select, { target: { value: '\u0000other' } })
+    show('Termote Fira Code')
+    expect(select.value).toBe('\u0000other')
+  })
+
   it('leaves the text sizes at the default until one is picked', () => {
     const { onUpdateSetting } = renderModal()
     for (const [label, size] of [

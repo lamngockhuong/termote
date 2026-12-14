@@ -635,10 +635,14 @@ function TerminalFontRow({
       {fontLabel(f)}
     </option>
   )
+  // Other… follows the saved font when it changes (an import, another
+  // device), and stays as picked while it does not
   const [other, setOther] = useState(!listed)
-  useEffect(() => {
-    if (!listed) setOther(true)
-  }, [listed])
+  const [shown, setShown] = useState(value)
+  if (shown !== value) {
+    setShown(value)
+    setOther(!listed)
+  }
   const [draft, setDraft] = useState(value)
   useEffect(() => setDraft(value), [value])
   const nameRef = useRef<HTMLInputElement>(null)
