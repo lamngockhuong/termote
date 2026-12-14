@@ -61,15 +61,15 @@ của bạn. File Markdown lớn hơn 256 KiB mở ở dạng văn bản gốc, 
   `<kbd>`, `<sub>`, `<sup>`, `<details>` cùng `<summary>`, bảng HTML (có `colspan`, `rowspan` và
   `align`), tiêu đề, danh sách và link. Chỉ những thẻ và thuộc tính này được giữ: script, style,
   trình xử lý sự kiện (`onclick`...), form, frame, `<svg>` cùng mọi `style` hay `class` đều bị bỏ,
-  còn chữ bên trong thẻ bị bỏ vẫn hiện. Thẻ không đóng được đóng lại như trình duyệt vẫn làm.
+  còn chữ bên trong thẻ bị bỏ vẫn hiện. Thẻ thiếu thẻ đóng thì được tự đóng, như trình duyệt vẫn làm.
   Component MDX chỉ còn lại phần chữ.
 - **Ảnh nằm trong thư mục gốc được hiện**, dù viết bằng `![](...)` hay `<img>`: mỗi ảnh được đọc
   khi cuộn tới gần, bấm vào thì mở ảnh trong chế độ xem File. Ảnh không hiện được (không còn, quá
   lớn, hoặc là file có thể chứa bí mật) vẫn là link `ảnh: <tên>`. **Ảnh trên web không được
   tải**: nó hiện thành link tới trang chứa nó. Trong [ứng dụng desktop](/vi/installation/desktop/),
-  file có ảnh https trên trang khác sẽ có nút **Hiện ảnh từ máy khác** phía trên bản xem trước:
+  file có ảnh https trên trang khác sẽ có nút **Hiện ảnh từ trang web khác** phía trên bản xem trước:
   bấm vào thì ứng dụng tải các ảnh của file đó ngay trên máy bạn, và mỗi trang chứa ảnh sẽ biết
-  địa chỉ IP của bạn cùng lúc bạn mở file. Lựa chọn này chỉ áp dụng cho file đó trong tab đó.
+  địa chỉ IP của bạn và thời điểm bạn mở file. Lựa chọn này chỉ áp dụng cho file đó trong tab đó.
 
 Link:
 
@@ -102,13 +102,14 @@ năng tìm của nó): một ô tìm mở ra ngay dưới thanh.
   đó được mở ra.
 - Mặc định không phân biệt hoa thường và khớp một phần của từ. **Aa** phân biệt hoa thường, còn
   **.\*** coi chữ gõ vào là biểu thức chính quy (JavaScript, có Unicode); biểu thức sai thì báo
-  `Mẫu không hợp lệ`. Một chỗ khớp không bao giờ kéo dài từ đoạn văn, mục danh sách hay ô bảng này
-  sang cái kế tiếp.
+  `Mẫu không hợp lệ`. Một chỗ khớp không bao giờ kéo dài từ một đoạn văn, mục danh sách hay ô bảng
+  sang đoạn, mục hay ô kế tiếp.
 - Chỉ phần chữ file hiện ra mới được tìm: không tìm nhãn trong sơ đồ, tên ngôn ngữ của khối code, số
   dòng hay cột cho biết ai sửa từng dòng. File dài hiện dạng code chỉ đưa vào trang những dòng gần khung
   nhìn, nên chức năng tìm của trình duyệt bỏ sót phần còn lại; ô tìm này vẫn thấy chúng và đưa dòng đó
-  vào khung nhìn. File quá 400.000 dòng chỉ hiện, và chỉ tìm trong, 400.000 dòng đầu.
-- Khi trang thay đổi bên dưới (một sơ đồ vẽ xong, file được đọc lại), ô tìm tìm lại và giữ chỗ khớp
+  vào khung nhìn. File dài hơn 400.000 dòng chỉ hiện 400.000 dòng đầu và cũng chỉ tìm
+  trong chừng ấy dòng.
+- Khi nội dung trang thay đổi (một sơ đồ vẽ xong, file được đọc lại), ô tìm tìm lại và giữ chỗ khớp
   hiện tại ở đúng chỗ cũ.
 - Escape hoặc nút đóng tắt ô tìm, bỏ phần tô và trả focus về chỗ cũ. Chuyển sang cách xem khác của
   file (mã nguồn, bản xem trước) cũng đóng ô tìm.
@@ -422,7 +423,7 @@ nút Tải xuống; mỗi lần đọc một tài liệu đều được ghi và
 
 File `.html` hoặc `.htm` mở ra ở dạng mã nguồn. Bấm nút hình con mắt trên thanh của file để xem
 trang như trình duyệt vẽ nó, trong một khung nằm dưới một thanh ghi rõ đây là nội dung của file chứ
-không phải Termote. Lựa chọn này giữ cho file đó trong tab đó tới khi tải lại trang, không được lưu
+không phải Termote. Lựa chọn này áp dụng cho file đó trong tab đó tới khi tải lại trang, và không được lưu
 trên thiết bị.
 
 - **Script bị tắt.** Trang chỉ hiện chữ, kiểu trình bày và ảnh nhúng sẵn (`data:`): script của nó
@@ -445,7 +446,7 @@ trên thiết bị.
 | `Một thay đổi khác vẫn đang chạy. Hãy thử lại`         | Server đang đọc quá nhiều file cùng lúc; bấm **Thử lại**            |
 
 Trang có tên thường chứa bí mật thì được hỏi trước, như với văn bản. Phiên chỉ xem cũng thấy bản xem
-trước. Mỗi lần xem trước đều được ghi vào log của server, kèm việc script có chạy hay không. Chế độ
+trước. Mỗi lần xem trước đều được ghi vào log của server, kèm cho biết script có chạy hay không. Chế độ
 xem Thay đổi, và file mở từ tin nhắn của agent, chỉ hiện mã nguồn.
 
 ## Bản vẽ Excalidraw

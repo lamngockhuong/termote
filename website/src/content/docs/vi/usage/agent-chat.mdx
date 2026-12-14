@@ -18,7 +18,7 @@ Codex hoạt động theo cùng cách, với yêu cầu riêng và một điểm
 Riêng OpenCode thì Termote đọc và trả lời qua dịch vụ nền của nó, không gõ gì vào pane (xem
 [OpenCode](#opencode)).
 
-<Image src={screenshot} alt="Chế độ xem Chat trên điện thoại: thay đổi của Claude Code trên login.go dạng diff, câu trả lời của nó và ô nhập tin nhắn" width={293} densities={[1, 2]} class="phone-shot" />
+<Image src={screenshot} alt="Chế độ xem Chat trên điện thoại: thay đổi của Claude Code trên login.go dạng diff, câu trả lời của nó và ô soạn tin" width={293} densities={[1, 2]} class="phone-shot" />
 
 ## Yêu cầu
 
@@ -33,13 +33,13 @@ Cài từ đầu? Hãy làm theo bài [Điều khiển Claude Code từ điện 
 
 ## Chế độ xem Chat hiện gì
 
-- Toàn bộ hội thoại của phiên hiện tại, đọc từ transcript mà Claude Code ghi ra đĩa: tin nhắn của bạn,
+- Toàn bộ cuộc trò chuyện của phiên hiện tại, đọc từ transcript mà Claude Code ghi ra đĩa: tin nhắn của bạn,
   câu trả lời hiển thị dạng markdown, và các lần gọi tool. Một lệnh hiện dạng `$ command`, đầu ra gập sau
   dòng `Đầu ra · N dòng` (mở ra thấy 10 dòng cuối; lệnh lỗi thì mở sẵn). Các bước liên tiếp của agent, kể
   cả chỉ một lệnh, gập thành một dòng như `Đã làm việc 15s · 3 lệnh, 2 lần đọc · 1 lỗi`, số lỗi không bao
   giờ bị cắt. Các bước agent đang chạy thì mở sẵn ở những bước mới nhất, dưới dòng `Đang làm việc… · 15s`
   đếm từng giây (khi agent chờ bạn cấp quyền hoặc trả lời câu hỏi thì dòng này ghi `Cần bạn` và đồng hồ
-  dừng), và tự gập khi lượt kết thúc nếu bạn đang ở cuối hội thoại; nếu bạn đang đọc phía trên, chúng chờ
+  dừng), và tự gập khi lượt kết thúc nếu bạn đang ở cuối cuộc trò chuyện; nếu bạn đang đọc phía trên, chúng chờ
   tới khi bạn quay lại, còn nhóm bạn đã bấm hoặc focus vào thì vẫn mở. Chạm vào dòng đó thì nhóm gập ngay;
   chạm lần nữa thì mở mọi bước của nhóm. Khi mở, mỗi bước là một dòng, ví dụ `Đã chạy npm test`, chạm vào
   thì hiện thẻ đầy đủ của bước đó. Skill mà Claude Code chạy không bao giờ bị gập vào nhóm: nó hiện giữa
@@ -47,26 +47,26 @@ Cài từ đầu? Hãy làm theo bài [Điều khiển Claude Code từ điện 
   dừng nếu đó là skill sai; chạm vào chip để xem skill được giao làm gì.
 - Lượt mới hiện ra trong khoảng hai giây. Sau `/clear` hoặc sau khi resume, chế độ xem chuyển sang phiên mới mà
   không trộn hai phiên với nhau.
-- Trong lúc một lượt đang chạy, một dòng dưới hội thoại hiện đúng những gì dòng trạng thái của terminal
+- Trong lúc một lượt đang chạy, một dòng dưới cuộc trò chuyện hiện đúng những gì dòng trạng thái của terminal
   đang báo: chữ agent tự đặt (`Incubating…`, `Working…`), agent đang suy nghĩ hay đang chạy hook, lượt đã
   chạy bao lâu và đã nhận bao nhiêu token. Agent chỉ ghi câu trả lời vào transcript khi đã viết xong và
   không bao giờ ghi phần suy nghĩ, nên trước lúc đó chỉ có dòng này thay đổi. Khi không đọc được dòng
   trạng thái, dòng này vẫn báo agent đang làm việc và đã bao lâu.
-- Những gì còn chạy bên cạnh hội thoại hiện thành một chip giữa các nút của ô soạn tin
-  (`● 1 shell · 2 subagent`): các lệnh một lượt Claude Code đã xong để lại chạy nền (`shell`, `monitor`,
+- Những gì còn chạy bên cạnh cuộc trò chuyện hiện thành một chip giữa các nút của ô soạn tin
+  (`● 1 shell · 2 subagent`): các lệnh Claude Code vẫn chạy nền sau khi xong một lượt (`shell`, `monitor`,
   `workflow`, đúng như terminal đếm) và các subagent đang làm việc của một phiên Claude Code hay OpenCode.
   Chạm vào chip để mở một thẻ phía trên ô soạn tin: mỗi lệnh có mô tả hay câu lệnh, loại và thời gian đã
   chạy, rồi đến các subagent như terminal liệt kê (loại, mô tả, tool gọi gần nhất, đã chạy bao lâu và số
   token của request gần nhất; subagent do subagent khác tạo ra thì thụt vào dưới nó). Esc, nút đóng của
   thẻ hay chính chip sẽ đóng thẻ; khi không còn gì chạy, chip vẫn ở lại nhưng mờ đi (`3 đã xong`), và thẻ ghi là không có gì đang chạy,
-  rồi liệt kê 10 lệnh và subagent xong gần nhất, mỗi việc kèm trạng thái và thời gian đã chạy. Khi một hộp thoại hay thẻ chờ chiếm chỗ ô soạn tin, chip nằm ngay phía trên nó. Thẻ ghi tên một lệnh ngay khi Claude
-  Code trả lời lời gọi của nó (`run_in_background`, Ctrl+B, hoặc lệnh bị chuyển sang chạy nền vì quá thời
+  rồi liệt kê 10 lệnh và subagent xong gần nhất, mỗi mục kèm trạng thái và thời gian đã chạy. Khi một hộp thoại hay thẻ chờ chiếm chỗ ô soạn tin, chip nằm ngay phía trên nó. Thẻ ghi tên một lệnh ngay khi Claude
+  Code phản hồi lệnh gọi chạy nó (`run_in_background`, Ctrl+B, hoặc lệnh bị chuyển sang chạy nền vì quá thời
   gian), và bỏ lệnh đó đi khi transcript ghi lại lúc nó kết thúc. Tắt Cài đặt → Chat → **Việc đang
-  chạy trong ô soạn tin** thì Chat trở về cách cũ. Một dòng ở cuối hội thoại cho biết còn lại gì
+  chạy trong ô soạn tin** thì Chat trở về cách cũ. Một dòng ở cuối cuộc trò chuyện cho biết còn lại gì
   (`Đã xong lượt · 2 shells vẫn đang chạy`) cho tới khi các lệnh xong. Một dải phía trên ô soạn tin liệt
   kê các subagent, chạm vào dải để thu gọn. Màn hình [tổng quan](/vi/usage/overview/) liệt kê cả những
   subagent đã xong. Chạm vào một subagent của Claude Code, ở đây hay trong phần lịch sử của một thẻ trên
-  màn hình tổng quan, để đọc hội thoại riêng của nó ở chế độ chỉ đọc: hội thoại theo subagent trong lúc
+  màn hình tổng quan, để đọc cuộc trò chuyện riêng của nó ở chế độ chỉ đọc: cuộc trò chuyện theo subagent trong lúc
   nó chạy và vẫn mở khi nó xong. Subagent của OpenCode và thiết bị chỉ xem không có tính năng này.
 - Giờ của từng tin nhắn và nút sao chép: dưới tin của agent (ở mép phải, phía trên các bước tiếp theo, khi
   agent còn làm tiếp), bên trái tin của bạn. Khi dùng chuột, chúng hiện lúc bạn rê chuột hoặc focus vào
@@ -80,7 +80,7 @@ Cài từ đầu? Hãy làm theo bài [Điều khiển Claude Code từ điện 
   code, kèm lý do.
 - Bảng có hai nút **MD** và **CSV** bên dưới: **MD** sao chép bảng dạng bảng Markdown, **CSV**
   sao chép dạng CSV để dán vào bảng tính. Cả hai chỉ giữ chữ của từng ô, bỏ định dạng.
-  Với chuột, hai nút hiện khi bạn rê chuột hoặc focus vào bảng; trên điện thoại chúng luôn hiện.
+  Khi dùng chuột, hai nút hiện ra lúc bạn rê chuột lên bảng hoặc khi bảng đang được chọn; trên điện thoại chúng luôn hiện.
 - Đường dẫn file thành liên kết tới [chế độ xem File](/vi/usage/files/) của pane: đường dẫn trên thẻ tool,
   inline code chỉ tới một file (`src/app.ts`, `./run.sh`, `src/app.ts:42`, `src/app.ts#L42`) và liên kết
   Markdown tương đối. Chạm vào một liên kết sẽ mở file đó trong File, tại dòng nếu có ghi số dòng; một
@@ -92,7 +92,7 @@ Cài từ đầu? Hãy làm theo bài [Điều khiển Claude Code từ điện 
   chỗ trên, File tìm tên đó dưới thư mục gốc: có một file thì mở tại dòng đã ghi, có nhiều file thì ô tìm
   file của File liệt kê chúng, giữ cả số dòng, để bạn chọn. Đường dẫn tuyệt đối nằm ngoài thư mục gốc, như
   một ghi chú agent viết trong thư mục nháp dưới `/tmp`, sẽ mở ở chế độ chỉ đọc trong một tab riêng của
-  File, cạnh các file của pane, khi chính hội thoại của agent có nhắc tới nó: server kiểm tra đường dẫn có
+  File, cạnh các file của pane, khi chính cuộc trò chuyện của agent có nhắc tới nó: server kiểm tra đường dẫn có
   trong transcript của pane đó, rồi chỉ phục vụ đúng một file đó (không liệt kê thư mục, không có file nào
   khác bên cạnh, không sửa, không đi theo liên kết của nó). Tab được giữ mở (ghim), nên file thứ hai như
   vậy mở bên cạnh; tiêu đề tab là đường dẫn đầy đủ, cây thư mục vẫn ở thư mục của pane, và tab vẫn mở khi
@@ -120,20 +120,20 @@ hoặc chạm nút **Dùng gợi ý** cạnh ô (bàn phím điện thoại khô
 hẹp, Claude Code chỉ hiện phần đầu của một câu gợi ý dài, kết thúc bằng "…": ô chat cũng hiện như vậy nhưng
 không cho lấy, vì sẽ thiếu phần còn lại. Khi pane đủ rộng trở lại, câu gợi ý hiện đầy đủ.
 
-Muốn trả lời nhiều câu hỏi trong một tin, hãy chọn một câu hỏi trong hội thoại rồi bấm nút trích dẫn cạnh
+Muốn trả lời nhiều câu hỏi trong một tin, hãy chọn một câu hỏi trong cuộc trò chuyện rồi bấm nút trích dẫn cạnh
 ô nhập (**Trích dẫn đoạn đã chọn**): câu đó vào bản nháp dưới dạng trích dẫn Markdown (`> …`, danh sách
 đánh số giữ nguyên số), con trỏ nằm ở dòng ngay dưới để bạn gõ câu trả lời. Trích tiếp câu sau, trả lời,
 rồi gửi một lần. Trên điện thoại, đoạn đã chọn được giữ tới khi bạn trích nó hoặc chạm vào chỗ khác trong
-hội thoại. Đoạn trích chỉ gồm những gì Chat đang hiện: các dòng bị ẩn của một lệnh hay diff đang gập và
+cuộc trò chuyện. Đoạn trích chỉ gồm những gì Chat đang hiện: các dòng bị ẩn của một lệnh hay diff đang gập và
 phần suy nghĩ đang gập không được lấy, ký tự không hiện ra được viết thành `⟨U+XXXX⟩`, và đoạn trích bị cắt
 sau 60 dòng hoặc 4 KB. Không có gì được gửi cho tới khi bạn bấm gửi.
 
 Termote chỉ gửi khi màn hình cho thấy ô nhập của Claude Code đang trống. Trong lúc Claude Code làm việc,
 tin vẫn được gửi: Claude Code xếp nó vào hàng đợi của chính nó và đọc khi sẵn sàng. Trong terminal, tin
 hiện dạng tin đang chờ, và bạn sửa được nó ở đó (phím Up). Mọi tin đang chờ trong hàng đợi đó, dù ai gửi
-(thiết bị này, thiết bị khác, một agent điều phối, hay terminal), hiện ở cuối hội thoại thành bong bóng
+(thiết bị này, thiết bị khác, một agent điều phối, hay terminal), hiện ở cuối cuộc trò chuyện thành bong bóng
 viền đứt có nhãn `Đang chờ`, đọc từ màn hình terminal, cho tới khi Claude Code nhận nó và tin hiện trong
-hội thoại. Tin dài ở đó có thể bị cắt bớt kèm `…`, đúng như terminal hiển thị. Trong các trường hợp khác,
+cuộc trò chuyện. Tin dài ở đó có thể bị cắt bớt kèm `…`, đúng như terminal hiển thị. Trong các trường hợp khác,
 tin bị từ chối và pane không nhận phím nào:
 
 | Thông báo                                                  | Mã                        | Ý nghĩa                                                                              |
@@ -191,14 +191,14 @@ mà không đóng trình xem.
 
 ### Thả file
 
-Trong app desktop, hãy thả file từ trình quản lý file vào ô nhập. Mỗi file hiện thành một chip phía trên ô,
+Trong ứng dụng desktop, hãy thả file từ trình quản lý file vào ô soạn tin. Mỗi file hiện thành một chip phía trên ô,
 kèm tên và loại file (`PDF`, `HTML`); tin nhắn sẽ kết thúc bằng đường dẫn của chúng, và agent tự đọc file
 ngay tại chỗ: không có gì được tải lên. Một tin mang được tối đa 20 file, có chữ hay không đều được. Bấm
-vào chip để mở file trong Files: nếu file nằm trong thư mục của pane hoặc một [Place](/vi/usage/files/#places),
-hoặc, sau khi tin đã gửi, mở ở chế độ chỉ đọc như một file agent đã nhắc tới. File nằm ở chỗ khác thì
+vào chip để mở file trong File: nếu file nằm trong thư mục của pane hoặc một [Place](/vi/usage/files/#places),
+hoặc, sau khi tin đã gửi, mở ở chế độ chỉ đọc, giống file agent đã nhắc tới. File nằm ở chỗ khác thì
 Termote cho biết cần thêm thư mục nào bằng `termote restart --allow-path`. Bấm dấu nhân để bỏ chip. Giống
 như ở terminal, đường dẫn Windows được đổi sang dạng của server WSL. Ảnh thả vào được đính kèm như mô tả ở
-trên khi dùng trình duyệt và app desktop trên Windows (trình duyệt chỉ nhận ảnh); trên macOS và Linux, ảnh
+trên khi dùng trình duyệt và ứng dụng desktop trên Windows (trình duyệt chỉ nhận ảnh); trên macOS và Linux, ảnh
 hiện thành chip như mọi file khác. File hay thư mục kéo từ [File](/vi/usage/files/#kéo-sang-terminal-hoặc-chat)
 cũng thành chip, trong trình duyệt và trên mọi máy.
 
@@ -279,8 +279,8 @@ màn hình: bật **Cài đặt > Câu hỏi của Claude Code**. Trước khi b
 đổi: Termote thêm ba mục vào phần `hooks` trong `settings.json` của Claude Code (`PermissionRequest` và
 `PostToolUse` cho `AskUserQuestion`, cùng `Stop`), mỗi mục chạy `termote claude-hook`, và giữ một bản sao là
 `settings.json.termote-bak` cho tới khi thay đổi cuối cùng của Termote ở đó được gỡ. Cần Claude Code 2.1.330 trở
-lên ở máy chạy Termote (có trong `PATH` của nó). Chỉ trình duyệt đăng nhập bằng mật khẩu hoặc thiết bị đã ghép cặp mới bật được;
-thiết bị nào có toàn quyền cũng tắt được. Pane nào chạy Claude Code với thư mục cấu hình riêng sẽ hiện ở đó, và
+lên trên máy chạy Termote (trong `PATH` của Termote). Chỉ trình duyệt đăng nhập bằng mật khẩu hoặc thiết bị đã ghép cặp mới bật được;
+thiết bị nào có toàn quyền cũng tắt được. Pane nào chạy Claude Code với thư mục cấu hình riêng sẽ được liệt kê trong mục cài đặt này, và
 chỉ được gắn hook khi bạn bật riêng cho nó.
 
 Trong lúc một câu hỏi đang chờ, thẻ được dựng từ chính dữ liệu Claude Code gửi, dù terminal vẽ thế nào: một câu
@@ -296,7 +296,7 @@ thẻ thu gọn thẻ còn một dòng ghi câu hỏi đang mở; mở lại th�
 ghi chú vẫn còn trên thẻ khi bạn chuyển pane sang terminal rồi quay lại, cho tới khi câu hỏi được trả lời hoặc có
 câu hỏi khác; chúng chỉ nằm trong trang đang mở, tải lại trang là mất. Terminal vẫn hiện hộp thoại của nó, nên bạn
 trả lời bên nào cũng được: nếu trả lời trong terminal trước, thẻ tự đóng, và câu trả lời gửi từ thẻ sau đó sẽ
-báo rằng câu hỏi đã được trả lời ở terminal. **Trả lời trong terminal** để câu hỏi lại cho terminal. Hộp thoại
+báo rằng câu hỏi đã được trả lời ở terminal. **Trả lời trong terminal** nhường câu hỏi lại cho terminal. Hộp thoại
 xin quyền vẫn được đọc từ màn hình như cũ.
 
 Ngoài pane của Termote, hoặc lúc Termote đang tắt, `termote claude-hook` thoát ngay và Claude Code hỏi trong
@@ -311,7 +311,7 @@ cậy thư mục của Claude Code (`No, exit` / `Yes, I trust this folder`, tro
 hộp thoại duyệt hook của Codex (`Review hooks` / `Trust all and continue` / `Continue without trusting`, khi
 có hook mới hoặc vừa đổi). Termote dời con trỏ bằng phím mũi tên từng dòng một, kiểm tra trên màn hình sau
 mỗi bước, rồi mới nhấn Enter. Agent bạn khởi động từ Chat mà mở đầu bằng một trong hai hộp thoại này thì bạn
-vẫn ở lại Chat, thẻ nằm ngay dưới hội thoại.
+vẫn ở lại Chat, thẻ nằm ngay dưới cuộc trò chuyện.
 
 Lựa chọn tin cậy sẽ hỏi lại trước khi gửi: khi đã được tin cậy, agent chạy những gì thư mục hoặc các hook
 của nó thiết lập mà không hỏi, và Codex còn chạy các hook đó ngoài sandbox. Bấm **Có, tin cậy** để gửi,
@@ -320,12 +320,12 @@ từ PWA hoặc trong terminal.
 
 ## Codex
 
-Pane chạy Codex có chế độ xem Chat với hội thoại của nó: tin nhắn của bạn, câu trả lời dạng markdown, lệnh kèm
+Pane chạy Codex có chế độ xem Chat với cuộc trò chuyện của nó: tin nhắn của bạn, câu trả lời dạng markdown, lệnh kèm
 đầu ra, các thay đổi file dạng diff. Bạn gửi tin từ ô ở dưới cùng, theo cùng quy tắc như với Claude Code:
 Termote chỉ gửi khi màn hình cho thấy ô nhập của Codex đang trống, và khi bị từ chối thì pane không bị đụng
 tới. Trong lúc Codex làm việc, tin được gửi bằng Tab, để Codex xếp nó vào hàng chờ sau lượt hiện tại (Codex
 liệt kê nó dưới "Queued follow-up inputs"), thay vì Enter, vì Enter sẽ lái lượt đang chạy. Các tin đang chờ
-này hiện ở cuối hội thoại với nhãn `Đang chờ`, giống tin chờ của Claude Code. Lệnh `/` thì không được xếp
+này hiện ở cuối cuộc trò chuyện với nhãn `Đang chờ`, giống tin chờ của Claude Code. Lệnh `/` thì không được xếp
 hàng: hãy gửi khi Codex đã xong.
 
 Hộp thoại xin duyệt (chạy lệnh, sửa file) tùy vào backend:
@@ -403,7 +403,7 @@ Yêu cầu:
 - Chạy Codex bằng `codex --no-daemon`. Mặc định mọi TUI Codex giao phiên của mình cho một tiến trình nền dùng
   chung, và Termote không biết phiên thuộc pane nào, nên các pane đó không có chế độ xem Chat.
 - **tmux** trên Linux hoặc macOS, **psmux** trên Windows, hoặc **Herdr** trên bất kỳ hệ nào trong số đó sau khi
-  đã chạy `herdr integration install codex` một lần. Trên psmux, chế độ xem Chat hiện hội thoại và trạng thái nhưng
+  đã chạy `herdr integration install codex` một lần. Trên psmux, chế độ xem Chat hiện cuộc trò chuyện và trạng thái nhưng
   chưa gửi tin được ([#408](https://github.com/lamngockhuong/termote/issues/408)).
 - Trên Windows, Codex phải chạy bằng tài khoản của bạn, không phải với quyền administrator. `CODEX_HOME` đặt
   trong pane được dùng khi đó là đường dẫn trên một ổ đĩa có ký tự ổ.
@@ -412,13 +412,13 @@ Yêu cầu:
 
 Những điều cần biết:
 
-- Codex chưa nhận tin nào thì chưa có hội thoại để hiện: Codex ghi file phiên khi có tin đầu tiên. Trên tmux,
+- Codex chưa nhận tin nào thì chưa có cuộc trò chuyện để hiện: Codex ghi file phiên khi có tin đầu tiên. Trên tmux,
   nút Chat xuất hiện từ lúc đó; trên Herdr, nút có ngay từ đầu và báo không tìm thấy phiên cho tới lúc đó.
-- Sau `/new`, chế độ xem Chat chuyển sang hội thoại mới khi bạn gửi tin đầu tiên cho nó (Codex tạo file phiên lúc
-  đó). Sau `/resume`, chế độ xem hiện ngay hội thoại vừa mở lại, trên mọi backend. Codex vẫn giữ các phiên trước
+- Sau `/new`, chế độ xem Chat chuyển sang cuộc trò chuyện mới khi bạn gửi tin đầu tiên cho nó (Codex tạo file phiên lúc
+  đó). Sau `/resume`, chế độ xem hiện ngay cuộc trò chuyện vừa mở lại, trên mọi backend. Codex vẫn giữ các phiên trước
   mở, và Termote theo phiên mà nó thấy Codex mở hoặc ghi vào. Khi không theo dõi được lúc chuyển (Termote
   vừa khởi động lại, hoặc cả `/new` lẫn `/resume` diễn ra khi không có trang Termote nào mở), chế độ xem Chat chờ
-  tin tiếp theo của bạn thay vì đoán, nên tin gửi từ chế độ xem Chat không bao giờ rơi vào hội thoại khác.
+  tin tiếp theo của bạn thay vì đoán, nên tin gửi từ chế độ xem Chat không bao giờ rơi vào cuộc trò chuyện khác.
 - Trên Herdr, pane đã khởi động tiến trình nền dùng chung trước khi bạn chuyển sang `--no-daemon` có thể vẫn
   báo một phiên không phải của nó, kể cả phiên của pane khác, cho tới khi Codex khởi động lại trong pane đó.
 - Chỉ tiến trình Codex đang ghi phiên mới được tính: chương trình khác đọc cùng file phiên (`tail -f`) không
@@ -426,7 +426,7 @@ Những điều cần biết:
 
 ## OpenCode
 
-Pane chạy OpenCode 2.0 trở lên có chế độ xem Chat với hội thoại của nó: tin nhắn của bạn, câu trả lời dạng
+Pane chạy OpenCode 2.0 trở lên có chế độ xem Chat với cuộc trò chuyện của nó: tin nhắn của bạn, câu trả lời dạng
 markdown, phần suy luận, và từng lần gọi tool kèm kết quả. Trạng thái của nó (đang làm việc, đang chờ cấp
 quyền hay trả lời câu hỏi, rảnh) hiện ở sidebar, Tổng quan agent, nhật ký hoạt động và thông báo. Lượt nào
 thất bại (giới hạn tần suất, lỗi từ nhà cung cấp) hay bị bạn ngắt thì hiện thành một ghi chú kèm thông báo
@@ -434,7 +434,7 @@ lỗi của OpenCode.
 
 Từ chế độ xem này bạn gửi được tin nhắn (kèm ảnh đã dán), Task và Review cũng vậy. Tin gửi lúc OpenCode đang làm
 việc nằm trong hàng đợi của nó cho tới hết lượt, giống Claude Code; hàng đợi này không được đọc, nên ô soạn
-tin báo `Đã đưa vào hàng chờ: OpenCode sẽ đọc khi rảnh.` cho tới khi tin của bạn hiện trong hội thoại. Trong
+tin báo `Đã đưa vào hàng chờ: OpenCode sẽ đọc khi rảnh.` cho tới khi tin của bạn hiện trong cuộc trò chuyện. Trong
 lúc một lượt chạy, dòng đang làm việc cho biết lượt đã chạy bao lâu, và khi nhà cung cấp từ chối một request
 (giới hạn tần suất) thì hiện lần thử lại của OpenCode và lỗi của nhà cung cấp.
 
@@ -449,15 +449,15 @@ write và patch nằm trong [Thay đổi](/vi/usage/changes/#file-mà-một-sess
 trong mục **File đã sửa** của Lịch sử.
 
 Yêu cầu cấp quyền hiện thành một thẻ với **Có, lần này**, **Có, luôn cho phép** (kèm các mẫu nó sẽ lưu) và
-**Không**. Một câu hỏi, hoặc một form mà tool yêu cầu điền, hiện các trường của nó (chữ, số, ô đánh dấu, lựa
+**Không**. Một câu hỏi, hoặc một biểu mẫu mà tool yêu cầu điền, hiện các trường của nó (chữ, số, ô đánh dấu, lựa
 chọn một hay nhiều mục, chữ khác khi câu hỏi cho phép) cùng nút **Gửi**; trường còn thiếu hoặc vượt giới
-hạn được đánh dấu trước khi gửi. **Hủy** từ chối yêu cầu cấp quyền hoặc bỏ qua form. Form yêu cầu bạn mở một
+hạn được đánh dấu trước khi gửi. **Hủy** từ chối yêu cầu cấp quyền hoặc bỏ qua biểu mẫu. Biểu mẫu yêu cầu bạn mở một
 liên kết thì phải trả lời trong terminal. Thẻ hiện theo ngôn ngữ của ứng dụng. Khi OpenCode hỏi nhiều câu
 cùng lúc, các câu hiện thành tab như câu hỏi của Claude Code (xem
 [Nhận câu hỏi của Claude Code dưới dạng dữ liệu](#nhận-câu-hỏi-của-claude-code-dưới-dạng-dữ-liệu)): mỗi câu
 một tab, cuối cùng là tab **Gửi**, nhưng không có ô ghi chú vì OpenCode không nhận ghi chú. OpenCode không bắt
-buộc trả lời mọi câu, nên câu bỏ trống chỉ được nêu trong tab **Gửi** chứ không chặn việc gửi. Form do tool
-hay MCP server mở vẫn giữ dạng một form.
+buộc trả lời mọi câu, nên câu bỏ trống chỉ được nêu trong tab **Gửi** chứ không ngăn bạn gửi. Biểu mẫu do tool
+hay MCP server mở vẫn giữ dạng một biểu mẫu.
 
 Gõ `/` ở đầu tin nhắn để xem các lệnh của OpenCode, theo danh sách mà dịch vụ của nó trả về cho thư mục của
 phiên: lệnh có sẵn của OpenCode (`/goal`, `/init`, `/review`, nhãn `có sẵn`) và lệnh trong cấu hình
@@ -561,18 +561,18 @@ phiên của thư mục trong hôm nay và 7 ngày qua (xem [Token và chi phí]
 
 - **Tiếp tục trong tab mới** mở một tab trong group của pane, ở thư mục phiên đã chạy, rồi gõ
   `claude --resume <id>`, `codex resume --no-daemon <id>` hoặc `opencode --session <id>` vào đó. Chế độ xem Chat
-  của tab mới hiện hội thoại cũ, và những gì bạn gửi sẽ tiếp tục trong cùng phiên.
+  của tab mới hiện cuộc trò chuyện cũ, và những gì bạn gửi sẽ tiếp tục trong cùng phiên.
 - **Tiếp tục ở đây** gõ cùng dòng đó trong pane này, chỉ có khi pane đang hiện shell và không chạy gì khác.
   Giống Task, Termote nhấn Ctrl+C trước và không gõ gì nếu pane đang bận. Khi pane chạy Claude Code hoặc
   Codex đang chờ ở dấu nhắc, **Tiếp tục ở đây** có cho phiên của chính agent đó: Termote gửi `/resume <id>`
   cho agent như một tin nhắn, và agent tự mở phiên. Ô nhập của nó phải trống, và phiên phải từng chạy ở cùng
   thư mục. Bản rẽ nhánh luôn mở trong tab mới. Nếu Codex bắt đầu làm việc trước khi lệnh được gửi, lệnh nằm
-  lại trong ô nhập: Codex không nhận lệnh khi đang làm việc. Chế độ xem Chat theo ngay hội thoại vừa mở lại.
+  lại trong ô nhập: Codex không nhận lệnh khi đang làm việc. Chế độ xem Chat theo ngay cuộc trò chuyện vừa mở lại.
 - Phiên đang chạy trong một pane được đánh dấu **Đang chạy**: nó không bao giờ được mở lần thứ hai (hai tiến
   trình cùng ghi một transcript sẽ làm hỏng nó). **Mở tab đang chạy** đưa bạn tới đó, còn **Rẽ nhánh** tạo
-  một phiên mới có id riêng từ hội thoại đó (`claude --resume <id> --fork-session`, hoặc
-  `codex fork --no-daemon <id>`), để nguyên phiên cũ. Chế độ xem Chat của bản rẽ nhánh hiện hội thoại gốc, rồi tới
-  những gì được nói trong bản rẽ nhánh. Với OpenCode, dịch vụ của nó tạo bản rẽ nhánh (một bản sao hội thoại,
+  một phiên mới có id riêng từ cuộc trò chuyện đó (`claude --resume <id> --fork-session`, hoặc
+  `codex fork --no-daemon <id>`), để nguyên phiên cũ. Chế độ xem Chat của bản rẽ nhánh hiện cuộc trò chuyện gốc, rồi tới
+  những gì được nói trong bản rẽ nhánh. Với OpenCode, dịch vụ của nó tạo bản rẽ nhánh (một bản sao cuộc trò chuyện,
   tiêu đề "… (fork #1)"), rồi bản này được mở bằng `opencode --session <fork id>`.
 
 Giới hạn:
@@ -588,7 +588,7 @@ Giới hạn:
   `herdr-core`; không phải psmux) và một shell mà Task hỗ trợ (`bash`, `zsh`, `sh`, `fish`, `pwsh`), hoặc
   Windows PowerShell 5.1 (`powershell.exe`, shell mặc định của Herdr trên Windows), shell mà Task từ chối
   nhưng dòng tiếp tục phiên vẫn gõ được.
-- Thiết bị chỉ xem đọc được danh sách và hội thoại cũ, ở những nơi nó được đọc [File](/vi/usage/files/) (một
+- Thiết bị chỉ xem đọc được danh sách và cuộc trò chuyện cũ, ở những nơi nó được đọc [File](/vi/usage/files/) (một
   repo git, không phải thư mục home), nhưng không tiếp tục được.
 
 ## Giới hạn

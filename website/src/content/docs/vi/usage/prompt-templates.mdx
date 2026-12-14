@@ -32,7 +32,7 @@ server** lấy bản của thiết bị kia, **Giữ bản của tôi** lưu b�
 
 | Biến            | Được điền bằng                                                                       |
 | --------------- | ------------------------------------------------------------------------------------ |
-| `{{file}}`      | Đường dẫn của file đang mở trong Files của pane, tính từ thư mục của pane            |
+| `{{file}}`      | Đường dẫn của file đang mở trong File của pane, tính từ thư mục của pane            |
 | `{{selection}}` | Đoạn chữ bạn chọn gần nhất cho pane: trong terminal, một file, trình soạn thảo hay Chat |
 | `{{branch}}`    | Nhánh git của thư mục pane, hoặc của group worktree chứa pane                        |
 | `{{input}}`     | Để trống: bạn tự gõ khi chèn mẫu                                                     |
@@ -50,7 +50,7 @@ file nhạy cảm mà bạn đã chọn cho hiện.
 
 Mở Chat của agent, rồi chọn mẫu theo một trong ba cách:
 
-- **Nút Mẫu** cạnh ô tin nhắn: tìm theo bất kỳ từ nào trong tên.
+- **Nút Mẫu** cạnh ô soạn tin: tìm theo bất kỳ từ nào trong tên.
 - **Danh sách `/`**: mẫu nằm sau các lệnh của agent, trong nhóm **Mẫu**. Chỉ bấm Enter thì không bao giờ
   chọn mẫu: hãy dùng phím mũi tên để tới mẫu, hoặc chạm vào nó. Khi không có lệnh nào để chọn, Enter vẫn
   làm việc như mọi khi.
@@ -58,11 +58,11 @@ Mở Chat của agent, rồi chọn mẫu theo một trong ba cách:
 
 Mẫu có biến sẽ mở một hộp thoại trước. Con trỏ nằm sẵn ở ô **Nội dung bạn nhập** (`{{input}}`); các ô
 khác đã được điền sẵn, mỗi ô ghi rõ giá trị lấy từ đâu, và bạn sửa ô nào cũng được. Phần xem trước cho thấy
-kết quả. **Chèn** (hoặc Ctrl+Enter, trên Mac là Cmd+Enter) đặt văn bản vào ô tin nhắn ngay chỗ con trỏ, hoặc
+kết quả. **Chèn** (hoặc Ctrl+Enter, trên Mac là Cmd+Enter) đặt văn bản vào ô soạn tin ngay chỗ con trỏ, hoặc
 thay cho `/tên` bạn đã gõ. Mẫu không có biến được chèn ngay.
 
 <Aside type="caution">
-  Termote không bao giờ tự gửi thay bạn: văn bản nằm trong ô tin nhắn, chờ bạn đọc lại và tự gửi.
+  Termote không bao giờ tự gửi thay bạn: văn bản nằm trong ô soạn tin, chờ bạn đọc lại và tự gửi.
 </Aside>
 
 ## Xuất và nhập
@@ -75,7 +75,7 @@ hãy xuất trước để giữ một bản.
 ## Ai được thay đổi
 
 Thiết bị có toàn quyền được tạo, sửa, xóa và nhập mẫu. [Thiết bị chỉ xem](/vi/usage/devices/) xem được
-danh sách và xuất mẫu, nhưng không có ô tin nhắn để chèn. Nếu một phiên bản Termote mới hơn đã lưu bộ mẫu,
+danh sách và xuất mẫu, nhưng không có ô soạn tin để chèn. Nếu một phiên bản Termote mới hơn đã lưu bộ mẫu,
 phiên bản cũ hơn vẫn hiện chúng nhưng không sửa được cho tới khi được cập nhật.
 
 Mẫu nằm trong thư mục trạng thái của server: `~/.local/state/termote/templates/templates.json` trên

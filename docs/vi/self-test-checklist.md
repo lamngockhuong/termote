@@ -621,7 +621,7 @@ Linux hoặc macOS, `termote start --mux hc` với hc 0.1.23, ứng dụng herdr
       phải, Chia xuống dưới và Đóng pane, đổi tên group thì ứng dụng cũng hiện tên mới; chọn lại Termote:
       bố cục cũ trở lại, không bị dựng lại
 - [ ] Phần lõi từng chạy ứng dụng herdr và còn sót bố cục của nó (`hc doc get herdr-app` không trống),
-      `hc doc get termote-layout` trống (đúng như máy gặp lỗi): Termote lấy tên, thứ tự và cách chia pane
+      `hc doc get termote-layout` trống (giống máy trong báo cáo lỗi): Termote lấy tên, thứ tự và cách chia pane
       của ứng dụng làm điểm xuất phát; tab mới có tên ngay, đổi tên, di chuyển và split được;
       `hc doc get herdr-app` không đổi
 - [ ] `--no-auth --allow-hc-no-auth`: mục Nguồn bố cục vẫn hiện nhưng mờ đi, kèm dòng nói chỉ đổi được từ
@@ -655,9 +655,9 @@ Chạy trên tmux (Linux/macOS), psmux (Windows) và Herdr (đã chạy `herdr i
 - [ ] Window tmux chia đôi: chat đi theo pane đang focus; đổi focus giữa chừng không bao giờ gửi
       tin nhắn vào pane shell
 
-### Lịch sử hội thoại
+### Lịch sử cuộc trò chuyện
 
-- [ ] Hiện toàn bộ cuộc hội thoại: tin nhắn của người dùng (kèm ghi chú nếu có ảnh đính kèm), câu
+- [ ] Hiện toàn bộ cuộc trò chuyện: tin nhắn của người dùng (kèm ghi chú nếu có ảnh đính kèm), câu
       trả lời dạng markdown, lệnh gọi tool thu gọn kèm kết quả
 - [ ] Lượt mới hiện trong vòng 2 giây; cuộn lên thì vẫn giữ vị trí khi có mục mới tới
 - [ ] Ảnh trong câu trả lời hiện thành link chữ và không tải gì (bảng network của trình duyệt không có
@@ -676,12 +676,12 @@ Chạy trên tmux (Linux/macOS), psmux (Windows) và Herdr (đã chạy `herdr i
 - [ ] Tin nhắn nhiều dòng (có chữ tiếng Việt) tới Claude Code nguyên văn, thành một lượt
 - [ ] Khi Claude Code đang làm, tin nhắn được xếp hàng (một bong bóng `Đang chờ` viền đứt ở cuối
       chế độ xem Chat, "Press up to edit queued messages" trong terminal) và Claude Code đọc nó khi
-      sẵn sàng; bong bóng biến mất khi tin nhắn hiện trong cuộc hội thoại. Tin nhắn xếp hàng
+      sẵn sàng; bong bóng biến mất khi tin nhắn hiện trong cuộc trò chuyện. Tin nhắn xếp hàng
       từ terminal hoặc `termote agents send` cũng hiện thành bong bóng
 - [ ] Đang có hộp thoại mở hoặc ô nhập đang có bản nháp: việc gửi bị từ chối với `input not ready`
       và pane không nhận phím nào
 - [ ] Tin nhắn gõ trước khi một client khác chạy `/clear` thì bị từ chối, và ô soạn tin báo
-      cuộc hội thoại đã đổi
+      cuộc trò chuyện đã đổi
 - [ ] `/` ở đầu tin nhắn liệt kê các lệnh (`/exit` đầu tiên, rồi lệnh có sẵn, lệnh và skill của
       project và của người dùng kèm nhãn); gõ thêm thì lọc; chạm, Enter
       hoặc Tab điền `/name` mà không gửi; phím mũi tên di chuyển, Escape hoặc dấu cách đóng danh sách, và
@@ -727,7 +727,7 @@ Chạy trên tmux (Linux/macOS), psmux (Windows) và Herdr (đã chạy `herdr i
 ### Điện thoại (PWA trên Safari iPhone, Chrome Android)
 
 - [ ] Bàn phím ảo không che ô soạn tin
-- [ ] Cuộc hội thoại cuộn mượt; các nút dễ bấm
+- [ ] Cuộc trò chuyện cuộn mượt; các nút dễ bấm
 
 ### Codex
 
@@ -750,13 +750,13 @@ Trên psmux, tin nhắn Chat chạy được; tin nhắn dài có thể mất v�
       và các skill đi kèm Codex (`system`); chọn một mục thì chỉ thay đúng từ đó bằng `$name`
 - [ ] Tin nhắn `use $<skill> to ...` gửi từ chế độ xem Chat chạy skill đó trong Codex
 - [ ] tmux và psmux: sau `/new` trong terminal và tin nhắn đầu tiên, chế độ xem Chat hiện
-      cuộc hội thoại mới
-- [ ] tmux và psmux: khi chế độ xem Chat đang mở, `/resume` một cuộc hội thoại cũ hơn thì cuộc hội thoại
+      cuộc trò chuyện mới
+- [ ] tmux và psmux: khi chế độ xem Chat đang mở, `/resume` một cuộc trò chuyện cũ hơn thì cuộc trò chuyện
       đó hiện ngay, trước cả tin nhắn nào
-- [ ] Herdr: khi chế độ xem Chat đang mở, `/resume` hiện cuộc hội thoại vừa tiếp tục trước cả tin nhắn nào
+- [ ] Herdr: khi chế độ xem Chat đang mở, `/resume` hiện cuộc trò chuyện vừa tiếp tục trước cả tin nhắn nào
       (bản thân Herdr chỉ báo id của nó ở tin nhắn đầu tiên)
-- [ ] Khởi động lại server khi Codex đang giữ hai cuộc hội thoại: không có chế độ xem Chat cho tới tin nhắn
-      tiếp theo, rồi hiện cuộc hội thoại đang trên màn hình
+- [ ] Khởi động lại server khi Codex đang giữ hai cuộc trò chuyện: không có chế độ xem Chat cho tới tin nhắn
+      tiếp theo, rồi hiện cuộc trò chuyện đang trên màn hình
 - [ ] tmux: hộp thoại phê duyệt (chạy lệnh, sửa file) hiện thành thẻ chỉ đọc với "Hãy
       trả lời hộp thoại này trong terminal."
 - [ ] Herdr: các nút trên thẻ phê duyệt chọn đúng lựa chọn, "Hủy (Esc)" gửi Escape
@@ -773,11 +773,11 @@ Linux, Herdr 0.8.2 trở lên, `termote-dev serve --mux herdr` (hoặc `termote 
 - [ ] Pane đang rảnh có chế độ xem Chat với ô soạn tin khởi động, chip agent của nó liệt kê "Claude Code",
       "Codex" và "OpenCode" (menu mở đè lên chip, agent đã chọn có dấu tích); pane
       đang chạy `vim` thì không có; psmux không có và `POST …/agent/start` trả 501
-- [ ] Claude Code: `claude` chạy, trạng thái đi từ `starting` → `ready`, cuộc hội thoại hiện ra; tin
+- [ ] Claude Code: `claude` chạy, trạng thái đi từ `starting` → `ready`, cuộc trò chuyện hiện ra; tin
       nhắn đầu tiên gõ trong ô soạn tin khởi động hiện ngay kèm dòng đang làm cho tới khi Herdr
-      báo phiên (ghi lại mất bao lâu), rồi hiện trong cuộc hội thoại
+      báo phiên (ghi lại mất bao lâu), rồi hiện trong cuộc trò chuyện
 - [ ] Codex: tiến trình chạy dưới dạng `codex --no-daemon` với tin nhắn đầu tiên làm prompt; chế độ xem
-      Chat hiện cuộc hội thoại
+      Chat hiện cuộc trò chuyện
 - [ ] Đang gõ dở `echo hi` rồi khởi động: chỉ agent chạy. Tương tự ở dấu nhắc `PS2` (`echo \`
       Enter) và bên trong `cat <<EOF`
 - [ ] Thư mục mới mà Claude Code hỏi có tin cậy thư mục không: chế độ xem Chat vẫn giữ, thẻ tin cậy
@@ -816,8 +816,8 @@ Linux/macOS với tmux và với Zellij (`termote start --mux tmux|zellij`); Win
       thì không có
 - [ ] Claude Code: tin nhắn đầu tiên gõ trong ô soạn tin hiện ngay kèm dòng đang làm; pane
       hiện `claude` được gõ ở dấu nhắc, đọc tin nhắn từ file prompt của nó (không bao giờ gõ
-      chính nội dung tin nhắn), trạng thái đi từ `starting` → `ready`, và cuộc hội thoại hiện tin nhắn đó
-- [ ] Codex: `codex '--no-daemon'` được gõ với tin nhắn làm prompt và cuộc hội thoại của nó hiện ra.
+      chính nội dung tin nhắn), trạng thái đi từ `starting` → `ready`, và cuộc trò chuyện hiện tin nhắn đó
+- [ ] Codex: `codex '--no-daemon'` được gõ với tin nhắn làm prompt và cuộc trò chuyện của nó hiện ra.
       OpenCode: `opencode '--session' 'ses_…'` được gõ và chế độ xem Chat của nó hiện ra. Trên hc với pwsh,
       prompt bị từ chối: Codex và OpenCode khởi động không kèm prompt và chế độ xem Chat hiện
       tin nhắn kèm nút Sao chép để gửi trong terminal
@@ -1568,7 +1568,7 @@ các mục dưới đây cần người kiểm trên hệ thống thật.
       chọn "Chỉ ứng dụng" thì ứng dụng mới hơn server, và Cài đặt > Giới thiệu báo ứng dụng mới hơn Termote
 - [ ] Server chạy từ mã nguồn: không hộp thoại nào đề nghị cập nhật server (`termote update` từ chối trường hợp này)
 - [ ] Cài đặt > Giới thiệu > Cập nhật Termote trong ứng dụng: không mở tab nào, Cài đặt đóng lại, thanh ở thanh bên
-      hiện "Đang cập nhật server", rồi "Đang tải v…" với phần trăm tăng dần, rồi "Đã sẵn sàng v…" kèm nút Khởi động
+      hiện "Đang cập nhật server", rồi "Đang tải v…" với phần trăm tăng dần, rồi "Bản v… đã sẵn sàng" kèm nút Khởi động
       lại; bấm vào thì bản mới mở ra; terminal vẫn dùng được suốt quá trình đó
 - [ ] Làm lại trong cửa sổ hẹp và trong cửa sổ tập trung: thanh thành một biểu tượng trên header, bấm vào để mở
 - [ ] Bấm ✕ khi đang tải: hiện "Đang hủy…", rồi thanh biến mất, cạnh ứng dụng không còn thư mục
@@ -1582,7 +1582,7 @@ các mục dưới đây cần người kiểm trên hệ thống thật.
 - [ ] Cập nhật lên một bản đổi API: sau khi server khởi động lại, cửa sổ hiện `/desktop/update` (không bao giờ là
       trang ứng dụng cũ) với tiến trình và nút Khởi động lại
 - [ ] Windows: đã sẵn sàng, rồi đăng xuất khỏi Windows: lần mở sau vẫn chạy bản cũ, không còn marker nào
-- [ ] Cập nhật server thất bại: thanh báo cập nhật không hoàn tất, Chi tiết mở `/desktop/update` với output của lệnh
+- [ ] Cập nhật server thất bại: thanh báo cập nhật không hoàn tất, Chi tiết mở `/desktop/update` kèm những gì lệnh đã in ra
 
 ---
 
