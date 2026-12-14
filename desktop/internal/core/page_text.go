@@ -120,7 +120,7 @@ var pageTexts = map[string]map[string]string{
 		"page.asksFirst":     "(ứng dụng sẽ hỏi trước)",
 		"page.answerDialog":  "Hãy trả lời hộp thoại của ứng dụng để tiếp tục.",
 		"page.termoteSaid":   "Termote báo:",
-		"htmlFrame.gone":     "Bản xem trước này không còn dùng được. Hãy đóng nó và xem trước file lại.",
+		"htmlFrame.gone":     "Bản xem trước này không còn dùng được. Hãy đóng lại rồi mở xem trước file lần nữa.",
 		"htmlFrame.failed":   "Không tải được bản xem trước.",
 
 		"offline.notRunning":    "Termote chưa chạy trên %s.",
@@ -191,9 +191,9 @@ var pageTexts = map[string]map[string]string{
 		"self.page.app":          "Đang cập nhật ứng dụng từ v%s lên v%s…",
 		"self.page.restarting":   "Ứng dụng khởi động lại ở v%s.",
 		"self.page.restartNote":  "Các cửa sổ của ứng dụng sẽ đóng rồi mở lại sau giây lát.",
-		"self.page.ready":        "Đã sẵn sàng v%s: khởi động lại để cập nhật",
+		"self.page.ready":        "Bản v%s đã sẵn sàng: khởi động lại để cập nhật",
 		"self.page.restartNow":   "Khởi động lại ngay",
-		"self.page.onQuit":       "Nếu không, bản mới sẽ được cài khi bạn thoát Termote.",
+		"self.page.onQuit":       "Hoặc bản mới sẽ tự cài khi bạn thoát Termote.",
 		"self.page.cancelling":   "Đang hủy cập nhật ứng dụng…",
 		"self.page.failed":       "Cập nhật không hoàn tất.",
 		"self.page.recheck":      "Kiểm tra lại",
@@ -210,8 +210,8 @@ var pageTexts = map[string]map[string]string{
 		"self.msg.targetChanged": "Ứng dụng đã chuyển sang Termote khác trong lúc chờ Termote trên %s cập nhật, nên ứng dụng chưa cập nhật.",
 		"self.msg.noPackage":     "Bản phát hành v%s không có ứng dụng desktop cho máy này, nên ứng dụng vẫn ở v%s.",
 		"self.msg.failed":        "Ứng dụng chưa được cập nhật: %s",
-		"self.msg.restartOthers": "Chưa khởi động lại được vì vẫn còn một ứng dụng Termote khác đang mở. Hãy đóng các cửa sổ Termote khác (và tiến trình Termote còn sót), rồi bấm Khởi động lại lần nữa.",
-		"self.msg.otherCopies": "Chưa cập nhật được ứng dụng vì vẫn còn một ứng dụng Termote khác đang mở (một cửa sổ khác, hoặc một tiến trình đã mất cửa sổ). " +
+		"self.msg.restartOthers": "Chưa khởi động lại được vì vẫn còn một bản Termote khác đang chạy. Hãy đóng các cửa sổ Termote khác (và tiến trình Termote còn sót), rồi bấm Khởi động lại lần nữa.",
+		"self.msg.otherCopies": "Chưa cập nhật được ứng dụng vì vẫn còn một bản Termote khác đang chạy (một cửa sổ khác, hoặc một tiến trình đã mất cửa sổ). " +
 			"Hãy đóng các cửa sổ Termote khác, tắt tiến trình Termote còn sót trong Task Manager hoặc Activity Monitor, rồi cập nhật lại trong Cài đặt.",
 	},
 }

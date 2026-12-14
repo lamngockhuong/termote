@@ -101,10 +101,10 @@ func TestAwakeMenuRelabel(t *testing.T) {
 	if w.Code != http.StatusNoContent {
 		t.Fatalf("prefs: %d %s", w.Code, w.Body)
 	}
-	if d.awakeItem.Label() != "Giữ máy thức khi agent làm việc" || d.awakeBatteryItem.Label() != "Cả khi dùng pin" {
+	if d.awakeItem.Label() != "Không cho máy ngủ khi agent đang làm việc" || d.awakeBatteryItem.Label() != "Cả khi dùng pin" {
 		t.Fatalf("%q %q", d.awakeItem.Label(), d.awakeBatteryItem.Label())
 	}
-	if d.awakeLabel(core.AwakeState{Holding: true, Working: 2}) != "Đang giữ máy thức: 2 agent đang làm việc" {
+	if d.awakeLabel(core.AwakeState{Holding: true, Working: 2}) != "Đang giữ máy không ngủ: 2 agent đang làm việc" {
 		t.Fatal(d.awakeLabel(core.AwakeState{Holding: true, Working: 2}))
 	}
 }

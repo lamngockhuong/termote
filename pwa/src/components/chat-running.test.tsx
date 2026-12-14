@@ -364,7 +364,7 @@ describe('what ended', () => {
     fireEvent.click(chip)
     expect(screen.getByText('Không có gì đang chạy')).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: '1 việc vừa xong' }),
+      screen.getByRole('button', { name: '1 mục vừa xong' }),
     ).toBeInTheDocument()
   })
 

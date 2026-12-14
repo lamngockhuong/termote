@@ -162,7 +162,7 @@ func TestPagesVietnamese(t *testing.T) {
 	if got := appOldPage("vi", "x", false, true, ""); !strings.Contains(got, "Microsoft Store cập nhật ứng dụng này") {
 		t.Fatal(got)
 	}
-	if got := UpdateConfirmText("vi", "máy này", "", false, true); !strings.Contains(got, "Microsoft Store cập nhật ứng dụng này") {
+	if got := UpdateConfirmText("vi", "máy này", "", false, true); !strings.Contains(got, "Ứng dụng này được cập nhật qua Microsoft Store") {
 		t.Fatal(got)
 	}
 	if got := serverPage("vi", ServerOpStatus{Target: NativeTarget("").Label, Action: ActionStop, State: OpDone}); !strings.Contains(got, "Termote trên máy này đã dừng.") {
