@@ -315,13 +315,15 @@ func readJobTransfer(r io.Reader) (jobTransferFile, error) {
 type jobImportStep struct {
 	entry    jobTransferEntry
 	existing string
+	// existingIssue: the job already in the ledger has an issue.
+	existingIssue bool
 }
 
 // planJobImport checks every entry of f against the ledger as listed (every
 // job, l from ?all=1): the order that makes each job after those it waits
 // on, the jobs it already is, the room left and the fields the server
 // reads. It writes nothing.
-func planJobImport(f jobTransferFile, l jobsListing, workspace bool) ([]jobImportStep, error) {
+func planJobImport(f jobTransferFile, l jobsListing, workspace string) ([]jobImportStep, error) {
 	byRef := make(map[string]jobTransferEntry, len(f.Jobs))
 	var refs []string
 	for _, e := range f.Jobs {
@@ -366,7 +368,8 @@ func planJobImport(f jobTransferFile, l jobsListing, workspace bool) ([]jobImpor
 		}
 	}
 	// A job already in the ledger, unfinished, with the same title and
-	// prompt is the same job: a run stopped halfway is run again safely.
+	// prompt (in the workspace imported to, when one is given) is the same
+	// job: a run stopped halfway is run again safely.
 	used := map[string]bool{}
 	steps := make([]jobImportStep, 0, len(order))
 	create := 0
@@ -375,8 +378,10 @@ func planJobImport(f jobTransferFile, l jobsListing, workspace bool) ([]jobImpor
 		e := byRef[ref]
 		st := jobImportStep{entry: e}
 		for _, j := range l.Jobs {
-			if !jobFinished(j.State) && !used[j.ID] && j.Title == e.Title && j.Prompt == e.Prompt {
+			if !jobFinished(j.State) && !used[j.ID] && j.Title == e.Title && j.Prompt == e.Prompt &&
+				(workspace == "" || j.Workspace == workspace) {
 				st.existing = j.ID
+				st.existingIssue = j.Issue != nil
 				used[j.ID] = true
 				break
 			}
@@ -396,7 +401,7 @@ func planJobImport(f jobTransferFile, l jobsListing, workspace bool) ([]jobImpor
 		return nil, fmt.Errorf("importing %d jobs would take the ledger past the %d jobs it keeps (it has %d), pushing out finished ones: remove finished jobs first (termote agents jobs prune)",
 			create, maxJobs, len(l.Jobs))
 	}
-	if workspace && create > 0 {
+	if workspace != "" && create > 0 {
 		needs["workspace"] = true
 	}
 	for _, field := range []string{"priority", "after", "workspace"} {
@@ -524,7 +529,11 @@ func (c *cli) agentsJobImport(args []string) error {
 	if l.ReadOnly {
 		return errors.New("the jobs were saved by a newer Termote: update Termote on this machine (termote update)")
 	}
-	steps, err := planJobImport(f, l, ws != "")
+	wsID := ""
+	if ws != "" {
+		wsID = group.ID
+	}
+	steps, err := planJobImport(f, l, wsID)
 	if err != nil {
 		return err
 	}
@@ -539,6 +548,10 @@ func (c *cli) agentsJobImport(args []string) error {
 			skipped = append(skipped, skippedJob{Ref: e.Ref, ID: st.existing})
 			ids[e.Ref] = st.existing
 			warn("%s is already job %s", e.Ref, plainText(st.existing))
+			if e.Issue != nil && !st.existingIssue {
+				warn("job %s has no issue: if %s#%d belongs to it, attach it: termote agents job set %s --issue %d",
+					plainText(st.existing), plainText(e.Issue.Repo), e.Issue.Number, shellArg(st.existing), e.Issue.Number)
+			}
 			continue
 		}
 		if e.Issue != nil {
@@ -579,6 +592,10 @@ func (c *cli) agentsJobImport(args []string) error {
 	if dryRun {
 		return c.importDryRun(steps, skipped, warnings, asJSON)
 	}
+	creates := slices.ContainsFunc(steps, func(st jobImportStep) bool { return st.existing == "" })
+	if creates && !slices.Contains(l.JobFields, "noEvict") {
+		return errors.New("the running server could push finished jobs out for this import: update Termote on this machine (termote update) and restart it")
+	}
 	by := c.selfKey(s)
 	var made []jobView
 	var imported []importedJob
@@ -616,9 +633,7 @@ func (c *cli) agentsJobImport(args []string) error {
 		}
 		// Checked by the server under its lock: a job added since the
 		// listing never makes this create drop a finished job.
-		if slices.Contains(l.JobFields, "noEvict") {
-			body["noEvict"] = true
-		}
+		body["noEvict"] = true
 		j, err := c.importCreate(port, len(made), body)
 		if errors.Is(err, errAgentsMaybeSent) {
 			// The job may exist, waiting on the jobs made before it: they
@@ -674,7 +689,23 @@ func (c *cli) importCreate(port, n int, body map[string]any) (jobView, error) {
 	if err != nil {
 		return jobView{}, err
 	}
-	return c.jobWrite(port, http.MethodPost, "/api/mux/jobs", raw, http.StatusCreated)
+	r, err := c.agentsCall(port, http.MethodPost, "/api/mux/jobs", raw, agentsReadTimeout)
+	if errors.Is(err, errAgentsAnswerLost) {
+		return jobView{}, fmt.Errorf("%w (%v)", errAgentsMaybeSent, err)
+	}
+	if err != nil {
+		return jobView{}, err
+	}
+	if r.status != http.StatusCreated {
+		return jobView{}, agentsRefusal(r)
+	}
+	// Created, but the job it answers is unreadable: it was made.
+	j, err := c.jobReply(r)
+	if err != nil {
+		return jobView{}, fmt.Errorf("%w (%v)", errAgentsMaybeSent, err)
+	}
+	c.noteRemoteJobs([]jobView{j}, false, time.Time{})
+	return j, nil
 }
 
 // undoImport takes back the jobs an import made, newest first, each as it

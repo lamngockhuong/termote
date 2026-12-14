@@ -471,3 +471,68 @@ func TestJobImportMaybeSentKeepsJobs(t *testing.T) {
 		t.Errorf("jobs %+v", got)
 	}
 }
+
+// A job already in the ledger without the issue its entry carries: the
+// import says how to attach it rather than skipping it silently.
+func TestJobImportSkippedJobWithoutIssue(t *testing.T) {
+	tc, _, _ := jobsCLI(t)
+	a := postJob(t, tc, map[string]any{"title": "A"})
+	data, _ := json.Marshal(map[string]any{"v": 1, "kind": jobTransferKind, "jobs": []any{
+		map[string]any{"ref": refA, "title": "A", "issue": map[string]any{"repo": "github.com/o/r", "number": 4}}}})
+	if err := importFile(t, tc, data); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(tc.stderr.String(), "job "+a.ID+" has no issue") || !strings.Contains(tc.stderr.String(), "job set "+a.ID+" --issue 4") {
+		t.Errorf("stderr %s", tc.stderr)
+	}
+}
+
+// Against a scripted server: an import that would make jobs needs one
+// that keeps finished jobs; a create answered 201 whose job is not read
+// whole may have been made, so the jobs made before it stay.
+func TestJobImportCreateAnswers(t *testing.T) {
+	tc, s := scriptedCLI(t)
+	s.set("GET /api/mux/snapshot", jsonAnswer(oneAgent("idle")))
+	listing := func(fields ...string) {
+		s.set("GET /api/mux/jobs", jsonAnswer(map[string]any{"jobs": []jobView{}, "jobFields": fields}))
+	}
+	data, _ := json.Marshal(map[string]any{"v": 1, "kind": jobTransferKind, "jobs": []any{
+		map[string]any{"ref": refA, "title": "A"}, map[string]any{"ref": refB, "title": "B", "after": []string{refA}}}})
+	listing("priority", "after", "workspace", "issue")
+	if err := importFile(t, tc, data, "--dry-run"); err != nil {
+		t.Errorf("dry run on an older server: %v", err)
+	}
+	if err := importFile(t, tc, data); err == nil || !strings.Contains(err.Error(), "restart it") || len(s.posts) != 0 {
+		t.Fatalf("older server: %v %v", err, s.posts)
+	}
+	listing("priority", "after", "workspace", "issue", "noEvict")
+	s.set("PATCH /api/mux/jobs/aaaaaaaaaaaaaaaa", func(w http.ResponseWriter, r *http.Request) { t.Error("job A taken back") })
+	s.set("DELETE /api/mux/jobs/aaaaaaaaaaaaaaaa", func(w http.ResponseWriter, r *http.Request) { t.Error("job A removed") })
+	made, _ := json.Marshal(map[string]any{"job": jobView{job: job{ID: "aaaaaaaaaaaaaaaa", Title: "A", State: "todo"}}})
+	for name, second := range map[string]http.HandlerFunc{
+		"unreadable job": answer(http.StatusCreated, `{"job":`),
+		"short body": func(w http.ResponseWriter, r *http.Request) {
+			conn, buf, _ := http.NewResponseController(w).Hijack()
+			buf.WriteString("HTTP/1.1 201 Created\r\nContent-Type: application/json\r\nContent-Length: 100\r\n\r\n{\"job\"")
+			buf.Flush()
+			conn.Close()
+		},
+	} {
+		n := 0
+		s.set("POST /api/mux/jobs", func(w http.ResponseWriter, r *http.Request) {
+			if n++; n == 1 {
+				answer(http.StatusCreated, string(made))(w, r)
+				return
+			}
+			second(w, r)
+		})
+		s.posts = nil
+		err := importFile(t, tc, data)
+		if !errors.Is(err, errAgentsMaybeSent) || !strings.Contains(err.Error(), "1 job(s) this import made before it are kept") {
+			t.Errorf("%s: %v", name, err)
+		}
+		if len(s.posts) != 2 || !strings.Contains(s.posts[0], `"noEvict":true`) {
+			t.Errorf("%s: posts %v", name, s.posts)
+		}
+	}
+}

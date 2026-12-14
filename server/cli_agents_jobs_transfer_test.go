@@ -116,7 +116,7 @@ func TestPlanJobImport(t *testing.T) {
 		jobTransferEntry{Ref: refB, Title: "B", After: []string{refA}},
 		jobTransferEntry{Ref: refA, Title: "A", Priority: "high"},
 	)
-	steps, err := planJobImport(f, fullListing(), false)
+	steps, err := planJobImport(f, fullListing(), "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -130,9 +130,17 @@ func TestPlanJobImport(t *testing.T) {
 	// Already imported (unfinished, same title and prompt): skipped; a
 	// finished one is not the same job.
 	l := fullListing(jobView{job: job{ID: "aaaaaaaaaaaaaaaa", Title: "A", State: "todo"}}, jobView{job: job{ID: "bbbbbbbbbbbbbbbb", Title: "B", State: "abandoned"}})
-	steps, err = planJobImport(f, l, false)
+	steps, err = planJobImport(f, l, "")
 	if err != nil || steps[0].existing != "aaaaaaaaaaaaaaaa" || steps[1].existing != "" || steps[2].existing != "" {
 		t.Errorf("duplicates %+v %v", steps, err)
+	}
+
+	// Into a workspace: only a job of that workspace is the same job.
+	l = fullListing(jobView{job: job{ID: "aaaaaaaaaaaaaaaa", Title: "A", State: "todo", Workspace: "other"}},
+		jobView{job: job{ID: "cccccccccccccccc", Title: "C", State: "todo", Workspace: "w"}})
+	steps, err = planJobImport(f, l, "w")
+	if err != nil || steps[0].existing != "" || steps[2].existing != "cccccccccccccccc" {
+		t.Errorf("workspace %+v %v", steps, err)
 	}
 
 	many := make([]jobView, maxJobs-1)
@@ -142,28 +150,28 @@ func TestPlanJobImport(t *testing.T) {
 	for name, c := range map[string]struct {
 		f    jobTransferFile
 		l    jobsListing
-		ws   bool
+		ws   string
 		want string
 	}{
 		"cycle": {transferFile(jobTransferEntry{Ref: refA, Title: "A", After: []string{refB}}, jobTransferEntry{Ref: refB, Title: "B", After: []string{refA}}),
-			fullListing(), false, "wait on each other: " + refA + ", " + refB},
-		"missing":  {transferFile(jobTransferEntry{Ref: refA, Title: "A", After: []string{refB}}), fullListing(), false, "which the file does not hold"},
-		"twice":    {transferFile(jobTransferEntry{Ref: refA, Title: "A"}, jobTransferEntry{Ref: refA, Title: "B"}), fullListing(), false, "twice in the file"},
-		"capacity": {transferFile(jobTransferEntry{Ref: refA, Title: "A"}, jobTransferEntry{Ref: refB, Title: "B"}), fullListing(many...), false, "pushing out finished ones"},
+			fullListing(), "", "wait on each other: " + refA + ", " + refB},
+		"missing":  {transferFile(jobTransferEntry{Ref: refA, Title: "A", After: []string{refB}}), fullListing(), "", "which the file does not hold"},
+		"twice":    {transferFile(jobTransferEntry{Ref: refA, Title: "A"}, jobTransferEntry{Ref: refA, Title: "B"}), fullListing(), "", "twice in the file"},
+		"capacity": {transferFile(jobTransferEntry{Ref: refA, Title: "A"}, jobTransferEntry{Ref: refB, Title: "B"}), fullListing(many...), "", "pushing out finished ones"},
 		"no after": {transferFile(jobTransferEntry{Ref: refA, Title: "A"}, jobTransferEntry{Ref: refB, Title: "B", After: []string{refA}}),
-			jobsListing{JobFields: []string{"priority"}}, false, "does not read a job's after"},
-		"no workspace": {transferFile(jobTransferEntry{Ref: refA, Title: "A"}), jobsListing{}, true, "does not read a job's workspace"},
+			jobsListing{JobFields: []string{"priority"}}, "", "does not read a job's after"},
+		"no workspace": {transferFile(jobTransferEntry{Ref: refA, Title: "A"}), jobsListing{}, "w", "does not read a job's workspace"},
 	} {
 		if _, err := planJobImport(c.f, c.l, c.ws); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
 	// One left: room for exactly one.
-	if _, err := planJobImport(transferFile(jobTransferEntry{Ref: refA, Title: "A"}), fullListing(many...), false); err != nil {
+	if _, err := planJobImport(transferFile(jobTransferEntry{Ref: refA, Title: "A"}), fullListing(many...), ""); err != nil {
 		t.Errorf("room for one: %v", err)
 	}
 	// A server without the fields is fine when the file does not use them.
-	if _, err := planJobImport(transferFile(jobTransferEntry{Ref: refA, Title: "A"}), jobsListing{}, false); err != nil {
+	if _, err := planJobImport(transferFile(jobTransferEntry{Ref: refA, Title: "A"}), jobsListing{}, ""); err != nil {
 		t.Errorf("plain: %v", err)
 	}
 }

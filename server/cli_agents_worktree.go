@@ -38,6 +38,10 @@ var (
 // been carried out.
 var errAgentsMaybeSent = errors.New(socketNoAnswerMsg)
 
+// errAgentsAnswerLost: the server answered, but its answer was not read
+// whole; what the request changes may have been made.
+var errAgentsAnswerLost = errors.New("reading the server's answer")
+
 type worktreeListing struct {
 	RepoName  string     `json:"repoName"`
 	Worktrees []Worktree `json:"worktrees"`

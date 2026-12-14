@@ -210,7 +210,7 @@ func (c *cli) agentsCallOn(port int, machine, method, path string, body any, tim
 	defer resp.Body.Close()
 	b, err := io.ReadAll(io.LimitReader(resp.Body, int64(agentsReadMax)+1))
 	if err != nil {
-		return agentsReply{}, fmt.Errorf("reading the server's answer: %v", err)
+		return agentsReply{}, fmt.Errorf("%w: %v", errAgentsAnswerLost, err)
 	}
 	if len(b) > agentsReadMax {
 		return agentsReply{}, fmt.Errorf("the server's answer is larger than %d MB", agentsReadMax>>20)
