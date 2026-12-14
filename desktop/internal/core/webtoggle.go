@@ -34,6 +34,9 @@ type CommandError struct {
 	Stderr string
 	// Err is how it failed (an exit status, exec.ErrWaitDelay), when known.
 	Err error
+	// WSL: wsl.exe failed itself and ran nothing; Message is all it said
+	// (wslFailure), the cause first.
+	WSL bool
 }
 
 func (e *CommandError) Error() string { return e.Message }
@@ -78,14 +81,14 @@ func runCommand(ctx context.Context, argv, env []string, waitDelay time.Duration
 	stdout, stderr := &cappedBuffer{max: commandOutMax}, &cappedBuffer{max: commandOutMax}
 	cmd.Stdout, cmd.Stderr = stdout, stderr
 	if err := cmd.Run(); err != nil {
-		msg := commandMessage(stderr.buf.String(), err)
+		msg, wsl := commandMessage(stderr.buf.String(), err), false
 		var ee *exec.ExitError
 		if errors.As(err, &ee) {
 			if m := wslFailure(argv, ee.ExitCode(), stdout.buf.Bytes()); m != "" {
-				msg = m
+				msg, wsl = m, true
 			}
 		}
-		return stdout.buf.Bytes(), &CommandError{Message: msg, Stderr: stderr.buf.String(), Err: err}
+		return stdout.buf.Bytes(), &CommandError{Message: msg, Stderr: stderr.buf.String(), Err: err, WSL: wsl}
 	}
 	return stdout.buf.Bytes(), nil
 }
@@ -95,18 +98,30 @@ func runCommand(ctx context.Context, argv, env []string, waitDelay time.Duration
 // 0xffffffff, which no Linux command can exit with.
 const wslExitFailed = 0xffffffff
 
+// wslTrailer starts the line wsl.exe adds after some failures, which says
+// nothing of the cause (in English; another language's is kept).
+const wslTrailer = "If this error was unexpected"
+
 // wslFailure is why wsl.exe failed itself, as it said: on stdout, not
-// stderr, in UTF-16LE (UTF-8 with WSL_UTF8=1); "" when argv is not
-// wsl.exe, it did not fail itself, or it said nothing.
+// stderr, in UTF-16LE (UTF-8 with WSL_UTF8=1), without its trailer when it
+// said more; "" when argv is not wsl.exe, it did not fail itself, or it
+// said nothing.
 func wslFailure(argv []string, code int, stdout []byte) string {
 	if len(argv) == 0 || !strings.EqualFold(argv[0], "wsl.exe") || uint32(code) != wslExitFailed {
 		return ""
 	}
-	var lines []string
+	var lines, trailer []string
 	for line := range strings.SplitSeq(wslText(stdout), "\n") {
-		if line = strings.Trim(line, " \r\t\x00\ufeff"); line != "" {
+		switch line = strings.Trim(line, " \r\t\x00\ufeff"); {
+		case line == "":
+		case strings.HasPrefix(line, wslTrailer):
+			trailer = append(trailer, line)
+		default:
 			lines = append(lines, line)
 		}
+	}
+	if len(lines) == 0 {
+		lines = trailer
 	}
 	return strings.Join(lines, "\n")
 }

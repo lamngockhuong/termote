@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -93,6 +94,7 @@ func spawnWith(argv, env []string, stdin *os.File, out io.Writer) (func() error,
 	if len(argv) == 0 {
 		return nil, os.ErrInvalid
 	}
+	env = wslEnv(argv[0], env)
 	f, err := os.CreateTemp("", "termote-update-*.log")
 	if err != nil {
 		return nil, err
@@ -145,6 +147,20 @@ func spawnWith(argv, env []string, stdin *os.File, out io.Writer) (func() error,
 		os.Remove(name)
 		return err
 	}, nil
+}
+
+// wslEnv is env for running name: for wsl.exe with WSL_UTF8=1, so that what
+// it writes of its own (why it failed) comes in UTF-8, as the run's output
+// is read, not in UTF-16LE. Nothing passes it into the distro (WSLENV
+// does not name it). env nil is the app's own environment.
+func wslEnv(name string, env []string) []string {
+	if !strings.EqualFold(filepath.Base(name), "wsl.exe") {
+		return env
+	}
+	if env == nil {
+		env = os.Environ()
+	}
+	return append(slices.Clip(env), "WSL_UTF8=1")
 }
 
 // Updater runs the app's updates.
@@ -451,7 +467,10 @@ func homebrewPrefixOf(exe string) (string, bool) {
 
 // lineTail keeps the last updateLines lines written to it: terminal escapes
 // and control characters removed, a carriage return starting the line
-// again (a progress line), each line bounded.
+// again (a progress line), each line bounded. A carriage return right before
+// a line feed only ends the line: wsl.exe ends its own messages with CRLF
+// (in UTF-16LE, a NUL between the two), which would otherwise leave them
+// blank.
 type lineTail struct {
 	mu   sync.Mutex
 	done []string
@@ -459,6 +478,9 @@ type lineTail struct {
 	// pend is the end of the last write that may go on in the next: an
 	// escape or a UTF-8 character cut between two reads.
 	pend []byte
+	// cr: a carriage return came last; the next character kept starts the
+	// line again, unless it is a line feed.
+	cr bool
 }
 
 // ansiOpenRe is the start of an escape that has not ended yet.
@@ -485,17 +507,23 @@ func (l *lineTail) Write(p []byte) (int, error) {
 		switch {
 		case r == '\n':
 			l.done = append(l.done, string(l.cur))
-			l.cur = l.cur[:0]
+			l.cur, l.cr = l.cur[:0], false
 			if len(l.done) > updateLines {
 				l.done = l.done[len(l.done)-updateLines:]
 			}
 		case r == '\r':
-			l.cur = l.cur[:0]
-		case r == '\t':
-			l.cur = append(l.cur, ' ')
-		case unicode.IsControl(r) || unicode.In(r, unicode.Cf):
-		case len(l.cur) < updateLineMax:
-			l.cur = append(l.cur, r)
+			l.cr = true
+		case r != '\t' && (unicode.IsControl(r) || unicode.In(r, unicode.Cf)):
+		default:
+			if l.cr {
+				l.cur, l.cr = l.cur[:0], false
+			}
+			if r == '\t' {
+				r = ' '
+			}
+			if len(l.cur) < updateLineMax {
+				l.cur = append(l.cur, r)
+			}
 		}
 	}
 	return len(p), nil

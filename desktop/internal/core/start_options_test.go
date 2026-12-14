@@ -435,6 +435,9 @@ func TestCLIRefusal(t *testing.T) {
 		{&CommandError{Message: "x", Stderr: "[ERROR] first\n\x1b[31m[ERROR]\x1b[0m second\nlast log line\n"}, "second"},
 		{&CommandError{Message: "x", Stderr: "sh: termote: not found\n"}, "sh: termote: not found"},
 		{&CommandError{Message: "only the message"}, "only the message"},
+		// wsl.exe failed itself: all it said, the cause first, not its
+		// last line (an error code).
+		{&CommandError{Message: "Catastrophic failure\nError code: Wsl/Service/E_UNEXPECTED", WSL: true}, "Catastrophic failure Error code: Wsl/Service/E_UNEXPECTED"},
 		{&CommandError{Message: "x", Stderr: "[ERROR] " + strings.Repeat("é", 400)}, strings.Repeat("é", autoMessageMax) + "…"},
 	} {
 		got := cliRefusal(c.err)

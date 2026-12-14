@@ -456,11 +456,16 @@ func optionFlagRefused(err error, name string) bool {
 }
 
 // cliRefusal is err as the CLI said it: its last [ERROR] line, else the last
-// line it wrote on stderr, cleaned and bounded.
+// line it wrote on stderr, cleaned and bounded. When wsl.exe failed itself
+// it is all wsl.exe said on one line, the cause first: its last line is only
+// an error code, or a line that names no cause.
 func cliRefusal(err error) error {
 	var ce *CommandError
 	if !errors.As(err, &ce) {
 		return err
+	}
+	if ce.WSL {
+		return &CLIRefusal{Message: firstLine(cleanMessage(strings.Join(strings.Fields(ce.Message), " ")))}
 	}
 	stderr := ce.Stderr
 	if stderr == "" {
