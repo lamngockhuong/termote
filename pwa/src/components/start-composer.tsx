@@ -194,10 +194,13 @@ export function StartComposer({
   useEffect(() => {
     if (!modes) return
     let live = true
-    const read = () =>
-      fetchAgentStartFlags(true).then(
+    // Only the newest read counts: an older one answering later is dropped
+    let reads = 0
+    const read = () => {
+      const n = ++reads
+      return fetchAgentStartFlags(true).then(
         (r) => {
-          if (!live) return
+          if (!live || n !== reads) return
           const counts: Partial<Record<StartAgentKind, number>> = {}
           for (const [k, v] of Object.entries(r.kinds)) {
             counts[k as StartAgentKind] = v?.count ?? 0
@@ -208,6 +211,7 @@ export function StartComposer({
           // No count shown: the start still adds them
         },
       )
+    }
     read()
     // Saved again in Settings while this is open
     window.addEventListener(AGENT_START_FLAGS_EVENT, read)

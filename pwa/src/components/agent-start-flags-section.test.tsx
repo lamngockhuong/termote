@@ -368,4 +368,32 @@ describe('AgentStartFlagsSection', () => {
     expect(claudeBox().disabled).toBe(false)
     expect(codex().disabled).toBe(false)
   })
+
+  it('takes what a newer version holds as saved, after a read that failed', async () => {
+    let gets = 0
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        if (init?.method === 'PUT') {
+          return json(200, { ok: true, kind: 'claude', version: 2 })
+        }
+        gets++
+        if (gets === 2) throw new TypeError('network')
+        // Changed back elsewhere: the same empty list, at a newer version
+        return json(200, view([], gets === 1 ? 1 : 3).body)
+      }),
+    )
+    render(<AgentStartFlagsSection />)
+    await act(async () => {})
+    fireEvent.change(claudeBox(), { target: { value: '--verbose' } })
+    await act(async () => {
+      fireEvent.click(saveButtons()[0])
+    })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Read again' }))
+    })
+    expect(claudeBox().value).toBe('')
+    expect((saveButtons()[0] as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.queryByRole('status')).toBeNull()
+  })
 })

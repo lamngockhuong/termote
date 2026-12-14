@@ -650,6 +650,31 @@ describe('StartComposer: the mode chip', () => {
     vi.unstubAllGlobals()
   })
 
+  it('keeps the count of the newest read, not an older one answering later', async () => {
+    const answers: ((r: Response) => void)[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise<Response>((r) => answers.push(r))),
+    )
+    const counts = (n: number) =>
+      new Response(JSON.stringify({ kinds: { claude: { count: n } } }), {
+        status: 200,
+      })
+    show({ modes: 'all' })
+    act(() => {
+      window.dispatchEvent(new Event(AGENT_START_FLAGS_EVENT))
+    })
+    expect(answers).toHaveLength(2)
+    await act(async () => {
+      answers[1](counts(2))
+    })
+    await act(async () => {
+      answers[0](counts(0))
+    })
+    expect(screen.getByText('+2')).toBeTruthy()
+    vi.unstubAllGlobals()
+  })
+
   it('is not shown when the server takes no mode', () => {
     show()
     expect(screen.queryByRole('button', { name: /^Mode: / })).toBeNull()

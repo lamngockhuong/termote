@@ -506,6 +506,40 @@ describe('useStartAgent', () => {
     expect(images.result.current.items.map((a) => a.key)).toEqual([9])
   })
 
+  it('does nothing on the retry while a newer start still holds its message', async () => {
+    postReplies = [
+      { status: 200, body: { ok: true, extraFlags: 1 } },
+      { status: 200, body: { ok: true, extraFlags: 0 } },
+    ]
+    const { result, opts, snapshot } = setup()
+    act(() => {
+      void result.current.start(PANE, 'claude')
+    })
+    await settle()
+    getReplies = [{ status: 200, body: { kind: 'claude', state: 'exited' } }]
+    await poll()
+    // A newer start with an image: its message waits for the Chat
+    const newer = { text: 'see', ids: ['u1'], at: [], draft: 'see', items: [] }
+    act(() => {
+      void result.current.start(PANE, 'claude', newer)
+    })
+    await settle()
+    getReplies = [{ status: 200, body: { kind: 'claude', state: 'ready' } }]
+    await poll()
+    snapshot(PANE)
+    expect(result.current.starts[PANE]).toMatchObject({
+      phase: 'ready',
+      seen: true,
+      pending: newer,
+    })
+    const posts = requests.filter((r) => r.method === 'POST').length
+    const [, options] = opts.notify.mock.calls[0]
+    act(() => options?.action?.onClick())
+    await settle()
+    expect(requests.filter((r) => r.method === 'POST')).toHaveLength(posts)
+    expect(result.current.starts[PANE].pending).toEqual(newer)
+  })
+
   it('leaves a draft written over since alone on the retry', async () => {
     postReply = { status: 200, body: { ok: true, extraFlags: 1 } }
     const { result, opts } = setup()

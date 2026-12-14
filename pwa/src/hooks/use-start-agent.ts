@@ -473,7 +473,9 @@ export function useStartAgent(opts: StartAgentOptions): AgentStartControl {
                       onClick: () => {
                         // Another start took the pane since: its message
                         // and record stay as they are
-                        if (startUnderWay(startsRef.current[paneId])) return
+                        const now = startsRef.current[paneId]
+                        // ...or still holds a message not yet sent
+                        if (startUnderWay(now) || now?.pending) return
                         if (message) takeBack(paneId, message)
                         void startRef
                           .current(paneId, kind, message, {

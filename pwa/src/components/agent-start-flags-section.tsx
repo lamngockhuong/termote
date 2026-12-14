@@ -141,11 +141,16 @@ function FlagsRow({
   // What the server holds, as far as this row knows: the read, or the list
   // a save sent (a read after it may fail)
   const [base, setBase] = useState(saved)
-  // Read again (saved here or elsewhere): the box shows what is saved
+  const baseRef = useRef(saved)
+  baseRef.current = base
+  // Read again (saved here or elsewhere, a new version even of the same
+  // list): the box and the baseline are what the server holds
   useEffect(() => {
     setText(saved)
+    // Another list than the one saved here: no longer marked Saved
+    if (saved !== baseRef.current) setDone(false)
     setBase(saved)
-  }, [saved])
+  }, [saved, version])
   useEffect(() => setVer(version), [version])
 
   const save = async () => {
