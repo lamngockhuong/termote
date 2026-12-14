@@ -3196,6 +3196,33 @@ describe('ChatView session history', () => {
     await vi.waitFor(() => expect(posts).toHaveLength(1))
   })
 
+  it('keeps the composer in place when the recent sessions show up', async () => {
+    const p = pane('bash')
+    render(
+      <ChatView
+        {...p}
+        mux={{ backend: 'herdr', caps: { ...caps, agentStart: true } }}
+        agentStart={{
+          starts: {},
+          start: vi.fn(),
+          takeQueued: vi.fn(),
+          clearFirst: vi.fn(),
+        }}
+      />,
+    )
+    const hint = screen.getByText(
+      'Your first message starts Claude Code in this pane.',
+    )
+    const recent = await screen.findByRole('region', {
+      name: 'Resume a recent session',
+    })
+    // The list loads later: it hangs in a row of its own under the
+    // centred one, so its arrival never re-centres the composer
+    const middle = [...recent.closest('.grid')!.children][1]
+    expect(middle.contains(hint)).toBe(true)
+    expect(middle.contains(recent)).toBe(false)
+  })
+
   it('only reads for view-only or without tasks, and shows nothing without a way in', async () => {
     const { unmount } = render(<ChatView {...pane('bash')} readOnly />)
     await screen.findByText('Old work')

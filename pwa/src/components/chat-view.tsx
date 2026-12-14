@@ -334,18 +334,16 @@ function NoAgentChat(props: ViewProps) {
   }
   if (startable || (runCommand && idle)) {
     return (
-      <Centered>
+      <Centered below={<Recent {...props} />}>
         {composer(false)}
         {askDialog}
-        <Recent {...props} />
       </Centered>
     )
   }
   return (
-    <Centered>
+    <Centered below={<Recent {...props} />}>
       <p>{t('chat.view.noAgent')}</p>
       <OpenTerminalButton showView={showView} />
-      <Recent {...props} />
     </Centered>
   )
 }
@@ -1072,10 +1070,28 @@ function AgentChat({
   )
 }
 
-function Centered({ children }: { children: ReactNode }) {
+// below: what hangs under the centred content without moving it (the
+// recent sessions, which show only once they loaded): the content keeps the
+// middle of the view while the space under it has room for them
+function Centered({
+  children,
+  below,
+}: {
+  children: ReactNode
+  below?: ReactNode
+}) {
+  if (below === undefined) {
+    return (
+      <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-fg-muted">
+        {children}
+      </div>
+    )
+  }
   return (
-    <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-fg-muted">
-      {children}
+    <div className="grid h-full grid-rows-[1fr_auto_1fr] overflow-y-auto p-6 text-center text-fg-muted">
+      <div aria-hidden="true" />
+      <div className="flex flex-col items-center gap-3">{children}</div>
+      <div className="flex flex-col items-center pt-3">{below}</div>
     </div>
   )
 }
