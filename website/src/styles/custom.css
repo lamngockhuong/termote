@@ -40,12 +40,25 @@
 }
 
 /* Touch targets on a phone: 48 px for the hero's buttons, 44 px for the
-   header's menu and search buttons. */
+   header's menu and search buttons. The menu button is fixed and Starlight
+   centres it in the header from --sl-menu-button-size, so it is sized through
+   that variable: a min-height on the button alone pushes it over the header's
+   bottom edge. */
+:root {
+  --sl-menu-button-size: 2.75rem;
+}
+
+/* Its 16 px icon fills Starlight's 2rem button exactly; in the larger one it
+   has to be centred, or it sits in the top-left corner. */
+.sl-menu-button {
+  align-items: center;
+  justify-content: center;
+}
+
 .hero .actions .sl-link-button {
   min-height: 3rem;
 }
 
-.sl-menu-button,
 site-search button[data-open-modal] {
   min-width: 2.75rem;
   min-height: 2.75rem;
