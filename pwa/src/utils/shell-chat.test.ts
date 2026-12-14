@@ -135,6 +135,16 @@ describe('commandOutput', () => {
     expect(commandOutput(fourth, 'echo x', anchor, true, false).found).toBe(
       false,
     )
+    // Nor the third run's echo before the fourth appears, its prompt still
+    // waiting under the same lines: never an earlier run's output
+    const partial = anchorOf(ran, false)
+    expect(partial.index).toBeUndefined()
+    expect(commandOutput(ran, 'echo x', partial, true, false)).toEqual({
+      found: false,
+      output: '',
+      done: false,
+    })
+    expect(commandOutput(ran, 'echo x', partial, true, true).found).toBe(false)
     // The line number past the text (the screen cleared): none
     expect(
       commandOutput('$', 'echo x', { ...anchor, index: 9 }, true, true).found,

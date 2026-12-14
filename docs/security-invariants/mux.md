@@ -507,8 +507,9 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   at a time. A run keeps the prompt line it was typed at, the (up to 3) lines above it and, when that read
   held the pane's whole history (`wholeHistory`: not `more`, not `truncated`; it reads as many lines as the
   output's reads), the prompt's line number (`anchorOf`): its echo is looked for only on that line while the
-  reads hold the whole history, else under those lines, and an echo that more than one place could be is
-  taken for none (an earlier run of the same command is never taken for it), and the run ends only
+  reads hold the whole history, else only where it is the one place the prompt could have been (a line
+  starting with it under those lines: an earlier run's echo and the prompt still waiting below it make two,
+  and none is taken), so an earlier run of the same command is never taken for it, and the run ends only
   when the snapshot shows the shell (both when the read is asked and when it answers), `cursor.atEnd` is true
   and the last line is that prompt, or one a `cd` changed with the same head (before its first space, `:`, `~`
   or `/`) and the same trailing prompt marks (`isPromptAgain`); a script, a `read` or a PS2 continuation keeps

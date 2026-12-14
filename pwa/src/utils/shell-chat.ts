@@ -117,30 +117,35 @@ export function commandOutput(
   const { prompt, before, index } = anchor
   const none = { found: false, output: '', done: false }
   if (!first || !prompt) return none
-  // The echo: the prompt, then the command, under the lines that were
-  // above the prompt (and at the text's start when fewer were there)
-  const echoAt = (i: number) => {
-    const line = lines[i]
-    if (!line.startsWith(prompt) || line.slice(prompt.length).trim() !== first)
-      return false
+  // A line where the prompt could have been: it starts with the prompt,
+  // under the lines that were above it (and at the text's start when fewer
+  // were there)
+  const placeAt = (i: number) => {
+    if (!lines[i].startsWith(prompt)) return false
     const above = lines.slice(i - before.length, i)
     if (above.some((l, j) => l !== before[j])) return false
     return before.length === BEFORE_LINES || i === before.length
   }
+  // The echo: such a place, the prompt then the command
+  const echoAt = (i: number) =>
+    placeAt(i) && lines[i].slice(prompt.length).trim() === first
   let at: number
   if (index !== undefined && whole) {
     // Both reads from the history's start: on that very line, or nowhere
     if (index >= lines.length || !echoAt(index)) return none
     at = index
   } else {
-    // An earlier run of the same command under the same lines ("echo x"
-    // four times) cannot be told from this one: not taken
-    const found: number[] = []
+    // No line number to go by: the echo is taken only where it is the one
+    // place the prompt could have been. An earlier run of the same command
+    // under the same lines ("echo x" four times) is such a place too, as is
+    // the prompt still waiting below it: then this run's echo cannot be told
+    // from an earlier one, and none is taken
+    const places: number[] = []
     for (let i = before.length; i < lines.length; i++) {
-      if (echoAt(i)) found.push(i)
+      if (placeAt(i)) places.push(i)
     }
-    if (found.length !== 1) return none
-    at = found[0]
+    if (places.length !== 1 || !echoAt(places[0])) return none
+    at = places[0]
   }
   const rest = lines.slice(at + 1)
   const end = rest[rest.length - 1]
