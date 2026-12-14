@@ -482,7 +482,7 @@ func TestJobImportSkippedJobWithoutIssue(t *testing.T) {
 	if err := importFile(t, tc, data); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(tc.stderr.String(), "job "+a.ID+" has no issue") || !strings.Contains(tc.stderr.String(), "job set "+a.ID+" --issue 4") {
+	if !strings.Contains(tc.stderr.String(), "job "+a.ID+" has no issue, its entry had github.com/o/r#4") {
 		t.Errorf("stderr %s", tc.stderr)
 	}
 }
@@ -534,5 +534,28 @@ func TestJobImportCreateAnswers(t *testing.T) {
 		if len(s.posts) != 2 || !strings.Contains(s.posts[0], `"noEvict":true`) {
 			t.Errorf("%s: posts %v", name, s.posts)
 		}
+	}
+}
+
+// A job already imported with another issue than its entry's is named,
+// and kept as it is.
+func TestJobImportSkippedJobOtherIssue(t *testing.T) {
+	tc, s := scriptedCLI(t)
+	s.set("GET /api/mux/snapshot", jsonAnswer(oneAgent("idle")))
+	other := jobView{job: job{ID: "aaaaaaaaaaaaaaaa", Title: "A", State: "todo", Issue: &jobIssue{Repo: "github.com/o/r", Number: 99}}}
+	s.set("GET /api/mux/jobs", jsonAnswer(map[string]any{"jobs": []jobView{other}, "jobFields": jobFields}))
+	data, _ := json.Marshal(map[string]any{"v": 1, "kind": jobTransferKind, "jobs": []any{
+		map[string]any{"ref": refA, "title": "A", "issue": map[string]any{"repo": "github.com/o/r", "number": 42}}}})
+	if err := importFile(t, tc, data); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(tc.stderr.String(), "has issue github.com/o/r#99, its entry had github.com/o/r#42: kept as it is") || len(s.posts) != 0 {
+		t.Errorf("stderr %s posts %v", tc.stderr, s.posts)
+	}
+	// The same issue: nothing to say.
+	other.Issue.Number = 42
+	s.set("GET /api/mux/jobs", jsonAnswer(map[string]any{"jobs": []jobView{other}, "jobFields": jobFields}))
+	if err := importFile(t, tc, data); err != nil || strings.Contains(tc.stderr.String(), "its entry had") {
+		t.Errorf("same issue: %v %s", err, tc.stderr)
 	}
 }

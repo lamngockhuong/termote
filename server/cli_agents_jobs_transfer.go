@@ -315,8 +315,8 @@ func readJobTransfer(r io.Reader) (jobTransferFile, error) {
 type jobImportStep struct {
 	entry    jobTransferEntry
 	existing string
-	// existingIssue: the job already in the ledger has an issue.
-	existingIssue bool
+	// existingIssue is the issue of the job already in the ledger.
+	existingIssue *jobIssue
 }
 
 // planJobImport checks every entry of f against the ledger as listed (every
@@ -381,7 +381,7 @@ func planJobImport(f jobTransferFile, l jobsListing, workspace string) ([]jobImp
 			if !jobFinished(j.State) && !used[j.ID] && j.Title == e.Title && j.Prompt == e.Prompt &&
 				(workspace == "" || j.Workspace == workspace) {
 				st.existing = j.ID
-				st.existingIssue = j.Issue != nil
+				st.existingIssue = j.Issue
 				used[j.ID] = true
 				break
 			}
@@ -548,9 +548,14 @@ func (c *cli) agentsJobImport(args []string) error {
 			skipped = append(skipped, skippedJob{Ref: e.Ref, ID: st.existing})
 			ids[e.Ref] = st.existing
 			warn("%s is already job %s", e.Ref, plainText(st.existing))
-			if e.Issue != nil && !st.existingIssue {
-				warn("job %s has no issue: if %s#%d belongs to it, attach it: termote agents job set %s --issue %d",
-					plainText(st.existing), plainText(e.Issue.Repo), e.Issue.Number, shellArg(st.existing), e.Issue.Number)
+			// Told, never changed: the job may be one the user made, and
+			// job set --issue reads the number in the job's own workspace.
+			if old := st.existingIssue; e.Issue != nil && old == nil {
+				warn("job %s has no issue, its entry had %s#%d: attach it yourself if it belongs there (termote agents job set, in a workspace of that repository)",
+					plainText(st.existing), plainText(e.Issue.Repo), e.Issue.Number)
+			} else if e.Issue != nil && (!strings.EqualFold(old.Repo, e.Issue.Repo) || old.Number != e.Issue.Number) {
+				warn("job %s has issue %s#%d, its entry had %s#%d: kept as it is",
+					plainText(st.existing), plainText(old.Repo), old.Number, plainText(e.Issue.Repo), e.Issue.Number)
 			}
 			continue
 		}
@@ -638,7 +643,7 @@ func (c *cli) agentsJobImport(args []string) error {
 		if errors.Is(err, errAgentsMaybeSent) {
 			// The job may exist, waiting on the jobs made before it: they
 			// stay, and a run again skips each job already made.
-			return fmt.Errorf("%w; job %s may have been made, and the %d job(s) this import made before it are kept: run the import again, which skips every job already made",
+			return fmt.Errorf("%w; job %s may have been made, and the %d job(s) this import made before it are kept: run the import again, which skips every job already made that is still unfinished",
 				err, e.Ref, len(made))
 		}
 		if err != nil {

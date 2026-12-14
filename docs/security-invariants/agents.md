@@ -1238,8 +1238,9 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   a server whose `jobFields` lack `noEvict` is refused before the first write, a dry run still allowed
   (`TestJobImportCreateAnswers`). An unfinished job with the same title and prompt, in the workspace of
   `--workspace` when it is given, is the entry already imported and is skipped, so a run stopped halfway
-  is run again safely; one without the issue its entry carries is named with the `job set --issue` that
-  attaches it, never changed (`TestJobImportSkippedJobWithoutIssue`).
+  is run again safely; one without the issue its entry carries, or with another one, is named in a
+  warning and never changed, the user attaching it with `job set` in a workspace of that repository
+  (`TestJobImportSkippedJobWithoutIssue`, `TestJobImportSkippedJobOtherIssue`).
   It makes jobs only through `POST /api/mux/jobs`, with the body as written (a `json.RawMessage` that
   `agentsCallOn` sends unchanged, so `<`, `>` and `&` stay one byte each), and gives an
   issue only afterwards with `PATCH`, and only when the repository of `--workspace`, read through
@@ -1252,7 +1253,8 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   (`TestJobImportUndo`). A create whose answer is lost (`errAgentsMaybeSent`), or answered `201` with a
   job not read whole (`errAgentsAnswerLost`, or a body that does not decode), may have made a job that
   waits on the jobs made before it, so those are kept, never taken back, and the error says to run the
-  import again, which skips every job already made (`TestJobImportMaybeSentKeepsJobs`,
+  import again, which skips every job already made that is still unfinished; one finished meanwhile is
+  made again, and a job made before it keeps waiting on the finished one (`TestJobImportMaybeSentKeepsJobs`,
   `TestJobImportCreateAnswers`). `job export` and `job import` are refused under `--machine`
   (`TestJobTransferOnMachineRefused`): a scope choice, since `machineHintWriter` rewrites the command
   lines a prompt holds, not a limit of the bridge's writes (`job add --machine` still writes there).
