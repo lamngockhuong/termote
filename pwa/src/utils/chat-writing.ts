@@ -1,3 +1,5 @@
+import type { TranscriptEntry } from '../hooks/use-mux-api'
+
 // The reply an agent is writing, as its terminal shows it (activity.writing,
 // read by the server off the screen it already captures for the working
 // line). Only the terminal is read; nothing is asked of the agent.
@@ -25,10 +27,33 @@ function letters(text: string): string {
   return text.replace(/[^\p{L}\p{N}]+/gu, '').toLowerCase()
 }
 
-// Whether the transcript has the block already: one of its last texts
-// starts the same way. Then the preview goes, the reply shows in its place.
+// A Markdown link or image: the screen shows its label, not its URL
+const LINK = /!?\[([^\]]*)\]\([^)]*\)/g
+
+// The agent's texts since the reader's last message (a tool's result is the
+// agent's turn going on)
+export function turnTexts(entries: TranscriptEntry[]): string[] {
+  let start = 0
+  entries.forEach((e, i) => {
+    if (e.role === 'user' && e.parts.some((p) => p.kind !== 'tool'))
+      start = i + 1
+  })
+  return entries
+    .slice(start)
+    .filter((e) => e.role === 'assistant')
+    .map((e) =>
+      e.parts
+        .filter((p) => p.kind === 'text' && p.text)
+        .map((p) => p.text)
+        .join('\n'),
+    )
+}
+
+// Whether the transcript has the block already: one of the turn's texts
+// holds all of it, not only its start (two replies can open alike). Then the
+// preview goes, the reply shows in its place.
 export function inTranscript(writing: string, texts: string[]): boolean {
-  const key = letters(writing.replace(/^…/, '')).slice(0, 60)
+  const key = letters(writing.replace(/^…/, ''))
   if (!key) return true
-  return texts.some((t) => letters(t).includes(key))
+  return texts.some((t) => letters(t.replace(LINK, '$1')).includes(key))
 }

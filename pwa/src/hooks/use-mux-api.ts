@@ -2407,7 +2407,7 @@ export interface AgentScreenRead {
 
 export async function fetchAgentPrompt(
   paneId: string,
-  // Ask for the reply being written too (Settings → Appearance → Show the
+  // Ask for the reply being written too (Settings → Chat → Show the
   // reply being written): without it the server reads none
   writing = false,
 ): Promise<AgentScreenRead> {

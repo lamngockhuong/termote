@@ -17,7 +17,8 @@ import (
 // A reply is a row at column 0 that starts with "● " (or "⏺ " on some
 // systems), its wrapped and later rows indented under it. A tool call draws
 // the same marker over its name ("● Bash(ls)", "● Read 2 files (ctrl+o to
-// expand)") with "⎿" rows under it: that is never taken for a reply.
+// expand)") with "⎿" rows under it, and so does a background agent's notice
+// ("Agent "…" finished"): neither is ever taken for a reply.
 
 // claudeWritingMax bounds the text kept, its end: what is being written.
 const (
@@ -32,11 +33,16 @@ var (
 	// claudeToolSummaryRe: a folded group of calls ("Read 2 files (ctrl+o to
 	// expand)", "Searched for 3 patterns, read 1 file (ctrl+o to expand)")
 	claudeToolSummaryRe = regexp.MustCompile(`\(ctrl\+[a-z] to (?:expand|see)`)
+	// claudeAgentNoticeRe: what Claude Code says of background agents with
+	// the same marker, never a reply ("Agent "Run the tests" finished · 27s",
+	// "Agent "…" is waiting on its own background work", "5 background
+	// agents launched (↓ to manage)", recorded in testdata/claude/screens)
+	claudeAgentNoticeRe = regexp.MustCompile(`^Agent "[^"]*" |^\d+ background agents? launched\b`)
 )
 
 // withWriting sets the reply being written on a screen read, for a client
 // that asked for it (agent/prompt?writing=1: the PWA's Chat view with
-// Settings → Appearance → Show the reply being written on). Any other read
+// Settings → Chat → Show the reply being written on). Any other read
 // leaves it out, and nothing of it is read.
 func withWriting(r *http.Request, sc agentScreen) agentScreen {
 	if r.URL.Query().Get("writing") != "1" || sc.activity == nil || sc.activity.Background != "" || len(sc.workingAbove) == 0 {
@@ -74,7 +80,7 @@ func claudeWriting(above []screenLine) string {
 		return ""
 	}
 	head, ok := cutReplyMarker(strings.TrimRight(above[i].text, " "))
-	if !ok || claudeToolHeadRe.MatchString(head) || claudeToolSummaryRe.MatchString(head) {
+	if !ok || claudeToolHeadRe.MatchString(head) || claudeToolSummaryRe.MatchString(head) || claudeAgentNoticeRe.MatchString(head) {
 		return ""
 	}
 	rows := []string{stripControl(head)}

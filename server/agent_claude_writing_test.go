@@ -37,7 +37,15 @@ func TestClaudeWriting(t *testing.T) {
 		"the reader's message":   {"● Done before\n\n❯ Now do this\n\n✻ Working… (1s)", ""},
 		"no working line":        {"● The answer\n\n✻ Sautéed for 4s · done 4:34 AM", ""},
 		"nothing":                {"", ""},
-		"control characters":     {"● a\x07b\x1b\n  c\n\n✻ Working… (1s)", "ab\nc"},
+		"an agent finished":      {"● Agent \"Sleep 200 seconds, reply done\" finished · 27s\n\n✻ Recombobulating… (1s)", ""},
+		"an agent waiting":       {"● Agent \"Run sleep 150\" is waiting on its own background work · 5s\n\n✻ Working… (1s)", ""},
+		"agents launched": {
+			"● 5 background agents launched (↓ to manage)\n   ├ Background sleep 240, reply done\n   └ Background sleep 240, reply done\n\n✻ Working… (1s)",
+			"",
+		},
+		"one agent launched":   {"● 1 background agent launched (↓ to manage)\n   └ Run the tests\n\n✻ Working… (1s)", ""},
+		"a reply about agents": {"● 2 background agents still run.\n\n✻ Working… (1s)", "2 background agents still run."},
+		"control characters":   {"● a\x07b\x1b\n  c\n\n✻ Working… (1s)", "ab\nc"},
 	}
 	for name, tc := range cases {
 		if got := claudeWriting(screenRows(tc.screen)); got != tc.want {
