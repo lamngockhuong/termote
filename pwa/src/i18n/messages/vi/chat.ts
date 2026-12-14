@@ -88,6 +88,15 @@ export default {
   'chat.shell.input': 'Input cho command đang chạy',
   'chat.shell.checking': 'Đang kiểm tra command còn chạy không…',
   'chat.shell.stop': 'Ctrl+C',
+  'chat.shell.simpleTitle': 'Terminal của pane này',
+  'chat.shell.simpleNote':
+    'Command được gõ vào pane như khi bạn gõ phím, kèm Enter: nếu có chương trình đang chạy ở đó, nó sẽ nhận phần text này.',
+  'chat.shell.secret':
+    'Chưa gõ: terminal đang hỏi mật khẩu. Hãy nhập nó trong terminal.',
+  'chat.shell.multiline':
+    'Ở đây Chat chỉ gửi mỗi lần một dòng; command nhiều dòng thì hãy gõ trong terminal.',
+  'chat.shell.copy': 'Chép text của terminal',
+  'chat.shell.reading': 'Đang đọc terminal…',
   'chat.input.readOnly': 'Chỉ đọc',
 
   'chat.message.image': 'ảnh: {where}',

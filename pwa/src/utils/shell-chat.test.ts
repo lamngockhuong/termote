@@ -13,10 +13,12 @@ import {
   loadShellDraft,
   MAX_OUTPUT_CHARS,
   promptLine,
+  recordSentCommand,
   rememberPrompt,
   resetShellRunsForTest,
   saveShellDraft,
   screenTail,
+  shellChatMode,
   shellDraftRevision,
   shellRuns,
   subscribeShellRuns,
@@ -202,6 +204,62 @@ describe('exactPane', () => {
     expect(exactPane('hc', 't3')).toBe(false)
     expect(exactPane('zellij', 'main:3')).toBe(false)
     expect(exactPane(undefined, 'p1')).toBe(false)
+  })
+})
+
+describe('shellChatMode', () => {
+  it('is strict on tmux by %N, simple on Herdr and herdr-core, none elsewhere', () => {
+    expect(shellChatMode('tmux', '%12')).toBe('strict')
+    expect(shellChatMode('tmux', '$1:2')).toBeNull()
+    expect(shellChatMode('herdr', 'w1:p1')).toBe('simple')
+    expect(shellChatMode('hc', 't3')).toBe('simple')
+    expect(shellChatMode('zellij', 'main:3')).toBeNull()
+    expect(shellChatMode('psmux', '$1:2')).toBeNull()
+    expect(shellChatMode(undefined, 'p1')).toBeNull()
+  })
+})
+
+describe('recordSentCommand', () => {
+  beforeEach(() => {
+    sessionStorage.clear()
+    resetShellRunsForTest()
+  })
+
+  it('keeps a sent command as a run already done, after the runs before it', () => {
+    const changed = vi.fn()
+    subscribeShellRuns('w1:p1', changed)
+    recordSentCommand('w1:p1', 'ls', 5)
+    recordSentCommand('w1:p1', 'pwd', 6)
+    expect(shellRuns('w1:p1')).toEqual([
+      {
+        id: 1,
+        command: 'ls',
+        at: 5,
+        prompt: '',
+        before: [],
+        output: '',
+        done: true,
+      },
+      {
+        id: 2,
+        command: 'pwd',
+        at: 6,
+        prompt: '',
+        before: [],
+        output: '',
+        done: true,
+      },
+    ])
+    expect(changed).toHaveBeenCalledTimes(2)
+    clearShellRuns('w1:p1')
+    expect(shellRuns('w1:p1')).toEqual([])
+  })
+
+  it('keeps the last 50', () => {
+    for (let i = 0; i < 55; i++) recordSentCommand('w1:p1', `echo ${i}`)
+    const runs = shellRuns('w1:p1')
+    expect(runs).toHaveLength(50)
+    expect(runs[0].command).toBe('echo 5')
   })
 })
 

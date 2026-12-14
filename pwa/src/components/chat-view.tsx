@@ -50,8 +50,8 @@ import { selectionText } from '../utils/chat-quote'
 import { setChatSelection } from '../utils/chat-selection'
 import type { LineMark } from '../utils/file-position'
 import {
-  exactPane,
   rememberPrompt,
+  shellChatMode,
   shellRunsGeneration,
 } from '../utils/shell-chat'
 import { isShell } from '../utils/shells'
@@ -98,6 +98,7 @@ import {
   typeInPane,
   useShellRuns,
 } from './shell-chat'
+import { runSimpleCommand, SimpleShellChat } from './shell-chat-simple'
 import { StartComposer } from './start-composer'
 import {
   type SubagentTarget,
@@ -197,6 +198,15 @@ const RUN_REFUSAL = {
   dash: 'chat.shell.dash',
 } as const
 
+// What Chat says when the simple mode did not type a command
+const SIMPLE_REFUSAL = {
+  secret: 'chat.shell.secret',
+  multiline: 'chat.shell.multiline',
+  tooLong: 'chat.shell.tooLong',
+  failed: 'chat.shell.notSent',
+  unknown: 'chat.shell.unknown',
+} as const
+
 // A pane with no agent (yet): start one, follow the start, or say there is
 // none.
 function NoAgentChat(props: ViewProps) {
@@ -206,14 +216,17 @@ function NoAgentChat(props: ViewProps) {
   const record = agentStart?.starts[paneId]
   const runs = useShellRuns(paneId)
   // Commands from Chat: typed into the pane through the server, read back
-  // from its text (a full client only, a backend that reads it). Off by
-  // default (Settings → Chat → Run commands from Chat)
+  // from its text (a full client only, a backend that reads it), strict on
+  // tmux and simple on Herdr and herdr-core (shellChatMode). Off by default
+  // (Settings → Chat → Run commands from Chat)
+  const mode = shellChatMode(mux.backend, paneId)
   const shellOn =
     !!props.shellChat &&
     !readOnly &&
     !!mux.caps.paneText &&
     paneId !== '' &&
-    exactPane(mux.backend, paneId)
+    mode !== null
+  const simple = shellOn && mode === 'simple'
   const type = (data: string) => typeInPane(paneId, data)
   const idle = canStartAgent(mux, session) || isShell(paneCommand(session))
   // A command line Chat does not know as empty, shown to the user to say
@@ -238,28 +251,35 @@ function NoAgentChat(props: ViewProps) {
         },
       })
     })
-  const runCommand = shellOn
-    ? async (command: string) => {
-        let result = await runShellCommand(paneId, command)
-        if (result !== null && typeof result === 'object') {
-          // Only the user, looking at it, can say it holds nothing typed
-          const { confirm: line } = result
-          const gen = shellRunsGeneration()
-          if (!(await askEmpty(line))) return t('chat.shell.inputPending')
-          // The device cleared meanwhile: the answer is not kept, nothing typed
-          if (gen !== shellRunsGeneration()) return t('chat.shell.inputPending')
-          rememberPrompt(paneId, line)
-          // Only at that very line
-          result = await runShellCommand(paneId, command, line)
-          // The line changed since it was shown: not typed, asked again
+  const runSimple = async (command: string) => {
+    const refused = await runSimpleCommand(paneId, command)
+    return refused === null ? null : t(SIMPLE_REFUSAL[refused])
+  }
+  const runCommand = simple
+    ? runSimple
+    : shellOn
+      ? async (command: string) => {
+          let result = await runShellCommand(paneId, command)
           if (result !== null && typeof result === 'object') {
-            return t('chat.shell.inputPending')
+            // Only the user, looking at it, can say it holds nothing typed
+            const { confirm: line } = result
+            const gen = shellRunsGeneration()
+            if (!(await askEmpty(line))) return t('chat.shell.inputPending')
+            // The device cleared meanwhile: the answer is not kept, nothing typed
+            if (gen !== shellRunsGeneration())
+              return t('chat.shell.inputPending')
+            rememberPrompt(paneId, line)
+            // Only at that very line
+            result = await runShellCommand(paneId, command, line)
+            // The line changed since it was shown: not typed, asked again
+            if (result !== null && typeof result === 'object') {
+              return t('chat.shell.inputPending')
+            }
           }
+          if (result === null) return null
+          return t(RUN_REFUSAL[result])
         }
-        if (result === null) return null
-        return t(RUN_REFUSAL[result])
-      }
-    : undefined
+      : undefined
   // A start with its first message: the bubble and the working row at once
   if (record?.first !== undefined && startUnderWay(record)) {
     return <ChatPendingFirst record={record} showView={showView} />
@@ -279,9 +299,12 @@ function NoAgentChat(props: ViewProps) {
     ? ['claude', 'codex', 'opencode']
     : ['claude', 'opencode']
   const startable = !!agentStart && !readOnly && canStartAgent(mux, session)
+  // Commands can be sent: in the simple mode whatever runs in the pane (a
+  // keyboard types there too), else only at the shell
+  const commands = !!runCommand && (idle || simple)
   // An agent to start, or only commands where none can be started here
   const composer = (compact: boolean) =>
-    startable || (runCommand && idle) ? (
+    startable || commands ? (
       <StartComposer
         // Its own per pane: its choice and draft never go with another
         // pane's commands
@@ -297,6 +320,7 @@ function NoAgentChat(props: ViewProps) {
             : noStart
         }
         onRunCommand={runCommand}
+        shellNote={simple ? t('chat.shell.simpleNote') : undefined}
         compact={compact}
       />
     ) : null
@@ -316,6 +340,11 @@ function NoAgentChat(props: ViewProps) {
       </pre>
     </ConfirmDialog>
   )
+  if (simple && runs.length > 0) {
+    return (
+      <SimpleShellChat {...props} paneId={paneId} composer={composer(true)} />
+    )
+  }
   if (shellOn && runs.length > 0) {
     return (
       <ShellChat
@@ -332,7 +361,7 @@ function NoAgentChat(props: ViewProps) {
       />
     )
   }
-  if (startable || (runCommand && idle)) {
+  if (startable || commands) {
     return (
       <Centered>
         {composer(false)}

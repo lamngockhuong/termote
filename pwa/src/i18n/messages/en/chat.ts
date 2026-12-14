@@ -101,6 +101,16 @@ export default {
   'chat.shell.input': 'Input to the running command',
   'chat.shell.checking': 'Checking that it still runs…',
   'chat.shell.stop': 'Ctrl+C',
+  // The simple mode: Herdr and herdr-core (components/shell-chat-simple.tsx)
+  'chat.shell.simpleTitle': "This pane's terminal",
+  'chat.shell.simpleNote':
+    'Typed into the pane as a keyboard types, then Enter: if a program is running there, it gets the text.',
+  'chat.shell.secret':
+    'Not typed: the terminal is asking for a password. Type it in the terminal.',
+  'chat.shell.multiline':
+    'Chat sends one line at a time here; type a command of several lines in the terminal.',
+  'chat.shell.copy': 'Copy the terminal text',
+  'chat.shell.reading': 'Reading the terminal…',
   // An agent the server cannot write to (components/chat-input.tsx)
   'chat.input.readOnly': 'Read only',
 

@@ -241,11 +241,18 @@ describe('app views', () => {
           session: { ...busy.session, paneId: '@1' },
         }),
       ).toBe(false)
-      // No other backend reads the cursor
+      // Herdr keeps it in the simple mode; Zellij runs none
       expect(
         shellChatOffered({
           ...busy,
           mux: { ...busy.mux, backend: 'herdr' },
+          session: { ...busy.session, paneId: '@1' },
+        }),
+      ).toBe(true)
+      expect(
+        shellChatOffered({
+          ...busy,
+          mux: { ...busy.mux, backend: 'zellij' },
           session: { ...busy.session, paneId: '@1' },
         }),
       ).toBe(false)

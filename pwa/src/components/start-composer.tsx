@@ -87,6 +87,8 @@ interface StartComposerProps {
   // Offers the pane's shell too: the message runs as a command in the pane
   // (shell-chat.tsx); what to say when it did not
   onRunCommand?: RunCommand
+  // Said under the box while Terminal is picked (how the command is typed)
+  shellNote?: string
   // Drawn under a conversation of commands: no lead line
   compact?: boolean
 }
@@ -117,6 +119,7 @@ export function StartComposer({
   isMobile,
   onStart,
   onRunCommand,
+  shellNote,
   compact,
 }: StartComposerProps) {
   const { t } = useT()
@@ -398,6 +401,9 @@ export function StartComposer({
           </div>
         </div>
       </div>
+      {shell && shellNote && (
+        <p className="px-3 pt-1.5 text-[12px] text-fg-subtle">{shellNote}</p>
+      )}
     </div>
   )
 }

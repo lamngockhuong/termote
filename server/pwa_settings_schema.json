@@ -72,7 +72,7 @@
       "store": "settings",
       "type": "boolean",
       "default": false,
-      "description": "Chat in a pane with no agent: offer Terminal in the start composer, to run shell commands typed into the pane and read back from its text"
+      "description": "Chat in a pane with no agent: offer Terminal in the start composer, to run shell commands typed into the pane (tmux: each with its output, read back from the pane's text; Herdr, herdr-core: typed as a keyboard would, the pane's text shown; not Zellij or psmux)"
     },
     {
       "key": "language",
