@@ -150,8 +150,8 @@ function FlagsRow({
     // Another list than the one saved here: no longer marked Saved
     if (saved !== baseRef.current) setDone(false)
     setBase(saved)
+    setVer(version)
   }, [saved, version])
-  useEffect(() => setVer(version), [version])
 
   const save = async () => {
     const tokens = splitFlags(text)
