@@ -276,6 +276,10 @@ func (c *cli) chooseContainerMux() string {
 	return "tmux"
 }
 
+// containerPortRelease bounds the wait for the old container's port after
+// rm; a test shortens it.
+var containerPortRelease = 2 * time.Second
+
 // containerUp runs the image for this version (or, from a checkout, one
 // built from its Dockerfile) with the saved container settings.
 func (c *cli) containerUp(args []string) error {
@@ -353,7 +357,11 @@ func (c *cli) containerUp(args []string) error {
 				return err
 			}
 		}
-		port, err := pickPort(bind, o.port, containerPort, nativeOwns)
+		// Nor does it move to the native server's saved port, on any OS: the
+		// native server would not start there, and passwordFor would send it
+		// the container's password.
+		skip := func(p int) bool { return nativeOwns(p) || saved != nil && saved.Port != 0 && p == saved.Port }
+		port, err := pickPort(bind, o.port, containerPort, skip)
 		if err != nil {
 			return err
 		}
@@ -422,7 +430,14 @@ func (c *cli) containerUp(args []string) error {
 
 	// Replace the old container, then check the port is free for the new.
 	c.run.Output("", nil, rt, "rm", "-f", containerName)
-	if err := portFreeFunc(bind, o.port); err != nil {
+	err = portFreeFunc(bind, o.port)
+	// The runtime's port proxy may let go of the old container's port a
+	// moment after rm: a short wait, so that does not move it for good.
+	for deadline := time.Now().Add(containerPortRelease); err != nil && o.port == prevPort && time.Now().Before(deadline); {
+		time.Sleep(100 * time.Millisecond)
+		err = portFreeFunc(bind, o.port)
+	}
+	if err != nil {
 		// The old container is gone already: a port that moves now is
 		// published on Tailscale, and forwarded to the LAN, anew.
 		held := o.port

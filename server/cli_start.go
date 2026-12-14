@@ -477,6 +477,8 @@ type startPlan struct {
 	// named, for the audit line.
 	cmd   string
 	given map[string]bool
+	// serverUp: a registered service runs the server now.
+	serverUp bool
 	// portMoved: the port was in use and moved from movedFrom to o.port.
 	portMoved bool
 	movedFrom int
@@ -562,9 +564,11 @@ func (c *cli) planStart(o startOptions, set map[string]bool, restart, dryRun boo
 		}
 	}
 	// A port other than the running server's is checked now; the same port
-	// only once that server is gone (a server with web off holds none).
-	// With web off nothing binds it.
-	if !o.noWeb && (len(p.running) == 0 || o.port != p.prevPort || p.prevNoWeb) {
+	// only once that server is gone (a server with web off holds none). A
+	// registered service that does not run holds nothing: whatever holds its
+	// port is another program's. With web off nothing binds it.
+	p.serverUp = c.serviceRunning(p.running)
+	if !o.noWeb && (!p.serverUp || o.port != p.prevPort || p.prevNoWeb) {
 		if err := c.movePortIfBusy(p); err != nil {
 			return nil, err
 		}
@@ -584,6 +588,18 @@ func (c *cli) planStart(o startOptions, set map[string]bool, restart, dryRun boo
 		}
 	}
 	return p, nil
+}
+
+// serviceRunning reports that one of the registered supervisors runs the
+// server now.
+func (c *cli) serviceRunning(registered []supervisor) bool {
+	for _, s := range registered {
+		if running, _, err := s.Status(); err != nil || running {
+			// Unknown counts as running: its port is checked once it stopped.
+			return true
+		}
+	}
+	return false
 }
 
 func (p *startPlan) portErr(err error) error {
@@ -642,7 +658,7 @@ func (c *cli) stopAndSave(p *startPlan) error {
 			c.warnf("Could not stop the server (%s): %v", s.Name(), err)
 		}
 	}
-	if len(p.running) > 0 {
+	if p.serverUp {
 		if err := c.waitStopped(p.prevPort, p.prevNoWeb, serverStopWait); err != nil {
 			// The server is gone but its port still answers: another program
 			// took it (or held it while the service was stopped). The same
@@ -803,8 +819,8 @@ type dryRunResult struct {
 	User    string `json:"user"`
 	Port    int    `json:"port"`
 	// PortMoved: port is in use, so the command would use port instead of
-	// PreviousPort. The running server's own port is not checked (it is
-	// free only once that server stops), so it never moves here.
+	// PreviousPort. The port of a server that runs now is not checked (it
+	// is free only once that server stops), so it never moves here.
 	PortMoved          bool     `json:"portMoved"`
 	PreviousPort       int      `json:"previousPort,omitempty"`
 	Web                bool     `json:"web"`
@@ -1515,10 +1531,10 @@ func (c *cli) cmdRestart(args []string) error {
 	}
 	if setWeb && saved.NoWeb != !web {
 		saved.NoWeb = !web
-		changed := []string{"web"}
+		kv := []any{"command", "restart", "changed", []string{"web"}}
 		if movedFrom != 0 {
 			saved.Port = port
-			changed = append(changed, "port")
+			kv = []any{"command", "restart", "changed", []string{"web", "port"}, "portMovedFrom", movedFrom, "port", port}
 		}
 		if err := c.saveConfig(*saved); err != nil {
 			// Not changed: the server starts again as it ran.
@@ -1527,7 +1543,7 @@ func (c *cli) cmdRestart(args []string) error {
 			}
 			return fmt.Errorf("save config: %w", err)
 		}
-		c.auditToServerLog(auditLine("start_options", "command", "restart", "changed", changed, "by", "cli"))
+		c.auditToServerLog(auditLine("start_options", append(kv, "by", "cli")...))
 		if movedFrom != 0 {
 			c.infof("%s", portMoveNote(movedFrom, port))
 		}

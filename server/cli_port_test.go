@@ -4,6 +4,7 @@ import (
 	"errors"
 	"flag"
 	"io"
+	"net/http"
 	"slices"
 	"strconv"
 	"strings"
@@ -14,8 +15,10 @@ import (
 // and the OS hand out osPort.
 func stubPorts(t *testing.T, busy func(int) bool, osPort int) {
 	t.Helper()
-	oldFree, oldOS := portFreeFunc, osPortFunc
-	t.Cleanup(func() { portFreeFunc, osPortFunc = oldFree, oldOS })
+	oldFree, oldOS, oldOwner := portFreeFunc, osPortFunc, listenerOwnerOf
+	t.Cleanup(func() { portFreeFunc, osPortFunc, listenerOwnerOf = oldFree, oldOS, oldOwner })
+	// The stand-in holders of busy ports are this user's.
+	listenerOwnerOf = func(int) listenerOwner { return listenerTrustedOwner }
 	portFreeFunc = func(_ string, p int) error {
 		if busy(p) {
 			return errors.New("address already in use")
@@ -274,7 +277,8 @@ func TestStartDryRunKeepsTheRunningServersPort(t *testing.T) {
 	tc := newTestCLI(t, "linux")
 	tc.runner.paths["tmux"] = true
 	tc.saveConfig(savedConfig{Port: 7680, Password: "p", Mux: "tmux"})
-	tc.testSupervisors = []supervisor{&fakeService{c: tc.cli, port: 7680}}
+	// Running: Status reports it (no real listener needed).
+	tc.testSupervisors = []supervisor{&fakeService{c: tc.cli, port: 7680, srv: &http.Server{}}}
 	stubPorts(t, busyPorts(7680), 0)
 	r := dryRun(t, tc, "start", "--dry-run", "--json")
 	if r.Port != 7680 || r.PortMoved {
@@ -353,15 +357,13 @@ func TestContainerUpSkipsTheNativePortOnWindows(t *testing.T) {
 // A port another user's process listens on is not moved off: links and
 // the installed app would still open it and reach that process.
 func TestPortHeldByAnotherUserIsNotMoved(t *testing.T) {
-	old := listenerOwnerOf
-	t.Cleanup(func() { listenerOwnerOf = old })
+	stubPorts(t, busyPorts(7680), 0)
 	listenerOwnerOf = func(p int) listenerOwner {
 		if p == 7680 {
 			return listenerOtherOwner
 		}
 		return listenerNoneSeen
 	}
-	stubPorts(t, busyPorts(7680), 0)
 	tc := newTestCLI(t, "linux")
 	tc.runner.paths["tmux"] = true
 	if code := tc.main([]string{"start", "--dry-run", "--json"}); code != 1 || !strings.Contains(tc.stderr.String(), "held by a process of another user") {
@@ -373,5 +375,47 @@ func TestPortHeldByAnotherUserIsNotMoved(t *testing.T) {
 	}
 	if cc.runArgs != nil {
 		t.Fatal("container started")
+	}
+}
+
+// After rm -f, the old container's own port still in use moves, and the
+// Tailscale mapping follows it from the old port.
+func TestContainerUpMovesItsOwnPortAfterRemove(t *testing.T) {
+	old := containerPortRelease
+	t.Cleanup(func() { containerPortRelease = old })
+	containerPortRelease = 0
+	cc := newContainerCLI(t)
+	own, free := 47123, freePort(t)
+	cc.saveConfig(savedConfig{Container: &containerConfig{Port: own, Tailscale: "box.ts.net", Mux: "tmux"}})
+	cc.runner.paths["tailscale"] = true
+	cc.runner.outputs["tailscale serve status --json"] = `{"Web":{"box.ts.net:443":{"Handlers":{"/":{"Proxy":"http://127.0.0.1:` + strconv.Itoa(own) + `"}}}}}`
+	serve := "tailscale serve --bg --https=443 http://127.0.0.1:" + strconv.Itoa(free)
+	cc.runner.outputs[serve] = ""
+	stubPorts(t, busyPorts(append(portCandidates(containerPort), own)...), free)
+	if code := cc.main([]string{"container", "up"}); code != 0 {
+		t.Fatalf("code %d stderr %q", code, cc.stderr.String())
+	}
+	if !cc.runner.called(serve) {
+		t.Errorf("Tailscale not moved to %d", free)
+	}
+	if !cc.runner.called("docker rm -f termote") {
+		t.Error("old container not removed")
+	}
+	if cfg, _ := cc.loadConfig(); cfg.Container.Port != free {
+		t.Fatalf("saved %+v", cfg.Container)
+	}
+}
+
+// On every OS the container never moves to the native server's saved port.
+func TestContainerUpSkipsTheNativeSavedPort(t *testing.T) {
+	cc := newContainerCLI(t)
+	free := freePort(t)
+	cc.saveConfig(savedConfig{Port: 17680})
+	stubPorts(t, busyPorts(7680, 27680, 37680, 47680), free)
+	if code := cc.main([]string{"container", "up"}); code != 0 {
+		t.Fatalf("code %d stderr %q", code, cc.stderr.String())
+	}
+	if p := cc.runArgs[slices.Index(cc.runArgs, "-p")+1]; p != "127.0.0.1:"+strconv.Itoa(free)+":7680" {
+		t.Fatalf("published %s", p)
 	}
 }

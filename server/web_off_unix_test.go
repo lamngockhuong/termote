@@ -693,3 +693,34 @@ func TestRestartMovesTheOwnPortTakenAfterStop(t *testing.T) {
 		t.Errorf("audit line lacks the move: %s", log)
 	}
 }
+
+// A registered service that does not run holds nothing: another program on
+// its port is seen before anything stops, the dry run says the port moves,
+// and restart moves it without waiting for a server to stop.
+func TestRestartMovesThePortOfAServiceThatDoesNotRun(t *testing.T) {
+	tc, _ := socketCLI(t)
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { ln.Close() })
+	port := ln.Addr().(*net.TCPAddr).Port
+	tc.saveConfig(savedConfig{Port: port, Password: "pw", Mux: "tmux"})
+	svc := &modeService{c: tc.cli}
+	tc.testSupervisors = []supervisor{svc}
+	t.Cleanup(func() { svc.Stop() })
+	if r := dryRun(t, tc, "restart", "--dry-run", "--json", "--allow-host", "box.lan"); !r.PortMoved || r.PreviousPort != port || r.Port == port {
+		t.Fatalf("dry run: %+v", r)
+	}
+	tc.stdout.Reset()
+	start := time.Now()
+	if code := tc.main([]string{"restart", "--allow-host", "box.lan"}); code != 0 {
+		t.Fatalf("code %d stderr %q", code, tc.stderr.String())
+	}
+	if d := time.Since(start); d > 5*time.Second {
+		t.Errorf("took %v: waited for a server that was not running", d)
+	}
+	if cfg, _ := tc.loadConfig(); cfg.Port == port || cfg.PortPinned {
+		t.Fatalf("config: %+v", cfg)
+	}
+}

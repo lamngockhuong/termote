@@ -73,15 +73,20 @@ func autoPortAllowed(pinned bool, p proxyFlags) bool {
 	return !pinned && p.cloudflare == "" && p.proxyHeader == ""
 }
 
-// otherUserHolds refuses to move off port when a process of another user
-// listens on it: links, bookmarks, the installed app and phones still open
-// that port, and would reach that user's listener (cookies are not bound
-// to a port). The user then decides: stop it, or choose --port.
+// otherUserHolds refuses to move off port unless every listener seen on it
+// is this user's (or root/SYSTEM's): links, bookmarks, the installed app and
+// phones still open that port, and would reach another user's listener
+// (cookies are not bound to a port). A listener nobody can see counts as
+// another user's: unprivileged lsof on macOS shows only this user's. The
+// user then decides: stop it, or choose --port.
 func otherUserHolds(port int) error {
-	if listenerOwnerOf(port) != listenerOtherOwner {
+	switch listenerOwnerOf(port) {
+	case listenerTrustedOwner:
 		return nil
+	case listenerOtherOwner:
+		return fmt.Errorf("port %d is held by a process of another user; it is not moved to a free one, since links, bookmarks and the installed app still open that port and would reach it: stop that program, or choose --port", port)
 	}
-	return fmt.Errorf("port %d is held by a process of another user; it is not moved to a free one, since links, bookmarks and the installed app still open that port and would reach it: stop that program, or choose --port", port)
+	return fmt.Errorf("port %d is in use, and which user holds it cannot be told; it is not moved to a free one, since links, bookmarks and the installed app still open that port: stop that program, or choose --port", port)
 }
 
 // portMoveNote is the line saying the port moved.
@@ -113,7 +118,7 @@ func (f portFlag) Set(s string) error {
 	}
 	n, err := strconv.Atoi(s)
 	if err != nil || n < 0 || n > 65535 {
-		return fmt.Errorf("invalid port %q (use a number from 1 to 65535, or auto)", s)
+		return fmt.Errorf("invalid port %q (use a port number, or auto)", s)
 	}
 	*f.port, *f.auto = n, false
 	return nil
