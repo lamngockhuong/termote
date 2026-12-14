@@ -17,8 +17,17 @@ const LEAD_MAX = 120
 // A link's reference definition ("[d]: https://…"), its destination on
 // that row or the next
 const DEFINITION = /^ {0,3}\[[^\]]+\]:(.*)$/
-// A row of an indented code block: four spaces or a tab, then its text
-const INDENTED = /^(?: {4}|\t)\s*\S/
+// A row of an indented code block: text at column 4 or more, a tab moving
+// to the next multiple of 4 ("  \t" is 4 too)
+function isIndented(row: string): boolean {
+  let col = 0
+  for (const ch of row) {
+    if (ch === ' ') col++
+    else if (ch === '\t') col += 4 - (col % 4)
+    else return col >= 4
+  }
+  return false
+}
 
 // Each row of a Markdown text, and whether it is in a fenced block, its
 // fences included. A block closes only on a fence of its opener's character,
@@ -49,7 +58,7 @@ function fenced(text: string): [string, boolean][] {
 function code(text: string): [string, boolean][] {
   const rows = fenced(text)
   const blank = (i: number) => !rows[i][1] && rows[i][0].trim() === ''
-  const indented = (i: number) => !rows[i][1] && INDENTED.test(rows[i][0])
+  const indented = (i: number) => !rows[i][1] && isIndented(rows[i][0])
   let open = false
   return rows.map(([row, fence], i) => {
     if (fence) {
@@ -94,7 +103,7 @@ const isQuestion = (b: string[]) =>
   b.length <= 3 && b.join(' ').trim().endsWith('?')
 
 // A block that starts with code: never a heading, lead-in or question
-const isCode = (b: string[]) => FENCE.test(b[0]) || INDENTED.test(b[0])
+const isCode = (b: string[]) => FENCE.test(b[0]) || isIndented(b[0])
 
 // The reference definitions of a Markdown text, outside code, each with the
 // row its destination is on when not its own

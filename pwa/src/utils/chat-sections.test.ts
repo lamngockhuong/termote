@@ -65,6 +65,11 @@ describe('splitReply with fences and links', () => {
       md,
       '## Next\n\nMore.',
     ])
+    // A tab goes to the next multiple of 4: "  \t" and " \t" indent as far
+    const tabs = 'Example:\n\n    alpha\n\n  \t## literal heading\n\n \tbeta'
+    expect(splitReply(tabs)).toEqual([tabs])
+    // Three spaces are not code
+    expect(splitReply('See.\n\n   ## Next')).toEqual(['See.', '   ## Next'])
     // From the first row, to the end with blank rows after it
     expect(splitReply('    ## a\n\n    b\n\n## c')).toEqual([
       '    ## a\n\n    b',
