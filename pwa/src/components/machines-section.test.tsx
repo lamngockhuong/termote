@@ -179,6 +179,12 @@ describe('MachinesSection', () => {
     expect(mock.scan).not.toHaveBeenCalled()
     await click('Connect')
     expect(mock.scan).toHaveBeenCalledWith('laughtale')
+    // Once added, the next form waits for a new read: no name of the last one
+    mock.add.mockResolvedValue({ kind: 'ok', value: 'laughtale' })
+    await click('Add it')
+    mock.hosts.mockReturnValueOnce(new Promise(() => {}))
+    await click('Add a machine')
+    expect(screen.queryByRole('button', { name: 'laughtale' })).toBeNull()
   })
 
   it('leaves the suggestions out when there are none or they fail', async () => {

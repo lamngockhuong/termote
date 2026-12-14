@@ -153,7 +153,8 @@ Part of the [security invariants](README.md): other Termote servers reached over
   `--create` runs `ssh-keygen -q -t ed25519 -N "" -f ~/.ssh/id_ed25519` only when no key is found and that path
   is free (a private key without its `.pub` is refused, never overwritten). `machine ssh-hosts [--json]` only
   reads files: the `Host` names of `~/.ssh/config` and what it `Include`s (`~`, relative to `~/.ssh`, globs; regular
-  files only, at most 1 MiB each, 64 files, 16 levels), never a block's other lines (HostName, User, Port,
+  files only, at most 1 MiB each without a cut last line, 64 files, 16 levels, 256 patterns; quotes and backslashes as
+  ssh splits them), never a block's other lines (HostName, User, Port,
   IdentityFile); a pattern (`*`, `?`, `!`), a name `aliasRe` refuses and an alias already added are left out, each
   name once, at most 200; it runs no ssh and reaches nothing (`server/cli_machine_ssh_hosts.go`). `machine update <id|label>
   [--version <X.Y.Z>] [--yes]` changes nothing of Termote's here: it runs the machine's own `termote update`

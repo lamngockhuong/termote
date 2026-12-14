@@ -101,6 +101,10 @@ func TestSSHConfigLine(t *testing.T) {
 		{`Include "my dir/x" y`, "include", []string{"my dir/x", "y"}},
 		{`Host "open`, "host", nil},
 		{"Host a #c d", "host", []string{"a"}},
+		{"Host a#b", "host", []string{"a#b"}},
+		{`Include 'my dir/x' my\ dir/y "a'b" 'c"d'`, "include", []string{"my dir/x", "my dir/y", "a'b", `c"d`}},
+		{`Include "q\"x" \\ a\b ""`, "include", []string{`q"x`, `\`, `a\b`}},
+		{`Host 'open`, "host", nil},
 	} {
 		key, args := sshConfigLine(c.line)
 		if key != c.key || !reflect.DeepEqual(args, c.args) {
@@ -138,5 +142,27 @@ func TestMachineSSHHostsEdges(t *testing.T) {
 	writeFile(t, tc.machinesFile(), "not json")
 	if err := tc.cmdMachine([]string{"ssh-hosts", "--json"}); err == nil {
 		t.Error("an unreadable machines file was ignored")
+	}
+}
+
+// A file over the limit is read without its cut last line; Include
+// patterns that match nothing still use up the budget.
+func TestMachineSSHHostsLimits(t *testing.T) {
+	tc := newTestCLI(t, runtime.GOOS)
+	cfg := filepath.Join(tc.home, ".ssh", "config")
+	pad := strings.Repeat("#", sshConfigFileMax-len("Host first\n")-len("Host pro")) + "\n"
+	writeFile(t, cfg, "Host first\n"+pad[1:]+"Host production\n")
+	if got := sshHostsJSON(t, tc); !reflect.DeepEqual(got, []string{"first"}) {
+		t.Errorf("cut: %v", got)
+	}
+	var b strings.Builder
+	for i := range sshIncludeGlobsMax {
+		fmt.Fprintf(&b, "Include none%d\n", i)
+	}
+	b.WriteString("Include real\n")
+	writeFile(t, cfg, b.String())
+	writeFile(t, filepath.Join(tc.home, ".ssh", "real"), "Host real\n")
+	if got := sshHostsJSON(t, tc); len(got) != 0 {
+		t.Errorf("after the budget: %v", got)
 	}
 }

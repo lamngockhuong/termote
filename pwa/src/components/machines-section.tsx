@@ -123,6 +123,7 @@ export function MachinesSection() {
     setAdding(false)
     setCheck(null)
     setUserKey(null)
+    setHosts([])
     setAlias('')
     setLabel('')
   }

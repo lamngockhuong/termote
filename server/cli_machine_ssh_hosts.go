@@ -28,6 +28,9 @@ const (
 	sshConfigFileMax   = 1 << 20
 	sshConfigFilesMax  = 64
 	sshIncludeDepthMax = 16
+	// sshIncludeGlobsMax bounds the Include patterns expanded in all, a
+	// pattern that matches nothing counted too.
+	sshIncludeGlobsMax = 256
 )
 
 func (c *cli) machineSSHHosts(args []string) error {
@@ -83,7 +86,7 @@ func (c *cli) sshConfigHosts() []string {
 
 type sshConfigReader struct {
 	sshDir, home string
-	files        int
+	files, globs int
 	hosts        []string
 	seen         map[string]bool
 }
@@ -101,13 +104,18 @@ func (r *sshConfigReader) read(path string, depth int) {
 	if err != nil {
 		return
 	}
-	b, err := io.ReadAll(io.LimitReader(f, sshConfigFileMax))
+	b, err := io.ReadAll(io.LimitReader(f, sshConfigFileMax+1))
 	f.Close()
 	if err != nil {
 		return
 	}
+	// A longer file is read up to the limit, without its cut last line,
+	// which could name a shorter host than the one written
+	if len(b) > sshConfigFileMax {
+		b = b[:bytes.LastIndexByte(b[:sshConfigFileMax], '\n')+1]
+	}
 	sc := bufio.NewScanner(bytes.NewReader(b))
-	sc.Buffer(make([]byte, 0, 4096), sshConfigFileMax)
+	sc.Buffer(make([]byte, 0, 4096), sshConfigFileMax+1)
 	for sc.Scan() {
 		key, args := sshConfigLine(sc.Text())
 		switch key {
@@ -146,6 +154,10 @@ func (r *sshConfigReader) include(pattern string, depth int) {
 	case !filepath.IsAbs(pattern):
 		pattern = filepath.Join(r.sshDir, pattern)
 	}
+	if r.globs >= sshIncludeGlobsMax || r.files >= sshConfigFilesMax || len(r.hosts) >= sshHostsMax {
+		return
+	}
+	r.globs++
 	matches, err := filepath.Glob(pattern)
 	if err != nil {
 		return
@@ -155,9 +167,12 @@ func (r *sshConfigReader) include(pattern string, depth int) {
 	}
 }
 
-// sshConfigLine is a config line's keyword, lower case, and its arguments:
-// "keyword args", "keyword=args" or "keyword = args", an argument in double
-// quotes may hold spaces; "" for a blank line or a comment.
+// sshConfigLine is a config line's keyword, lower case, and its arguments,
+// split as ssh splits them (argv_split): "keyword args", "keyword=args" or
+// "keyword = args"; an argument in single or double quotes may hold spaces,
+// a backslash keeps the next quote, backslash or space as it is, and a word
+// starting with # ends the line. "" for a blank line or a comment; no
+// arguments for a line with an unclosed quote, which ssh refuses.
 func sshConfigLine(line string) (string, []string) {
 	line = strings.TrimSpace(line)
 	if line == "" || line[0] == '#' {
@@ -172,27 +187,51 @@ func sshConfigLine(line string) (string, []string) {
 	if strings.HasPrefix(rest, "=") {
 		rest = strings.TrimLeft(rest[1:], " \t")
 	}
-	var args []string
-	for rest != "" {
-		var a string
-		if rest[0] == '"' {
-			q := strings.IndexByte(rest[1:], '"')
-			if q < 0 {
-				return key, args // an unclosed quote: ssh refuses the line
-			}
-			a, rest = rest[1:q+1], rest[q+2:]
-		} else if i := strings.IndexAny(rest, " \t"); i >= 0 {
-			a, rest = rest[:i], rest[i:]
-		} else {
-			a, rest = rest, ""
-		}
-		if a != "" && a[0] == '#' {
-			break // a comment after the arguments
-		}
-		if a != "" {
-			args = append(args, a)
-		}
-		rest = strings.TrimLeft(rest, " \t")
+	args, ok := sshSplitArgs(rest)
+	if !ok {
+		return key, nil
 	}
 	return key, args
+}
+
+func sshSplitArgs(s string) ([]string, bool) {
+	var args []string
+	space := func(c byte) bool { return c == ' ' || c == '\t' }
+	for i := 0; i < len(s); {
+		for i < len(s) && space(s[i]) {
+			i++
+		}
+		if i == len(s) || s[i] == '#' {
+			break
+		}
+		var a strings.Builder
+		var quote byte
+		for ; i < len(s); i++ {
+			c := s[i]
+			switch {
+			case quote == 0 && space(c):
+			case c == '\\' && i+1 < len(s) && (s[i+1] == '\'' || s[i+1] == '"' || s[i+1] == '\\' || quote == 0 && space(s[i+1])):
+				i++
+				a.WriteByte(s[i])
+				continue
+			case quote == 0 && (c == '\'' || c == '"'):
+				quote = c
+				continue
+			case quote != 0 && c == quote:
+				quote = 0
+				continue
+			default:
+				a.WriteByte(c)
+				continue
+			}
+			break
+		}
+		if quote != 0 {
+			return nil, false
+		}
+		if a.Len() > 0 {
+			args = append(args, a.String())
+		}
+	}
+	return args, true
 }
