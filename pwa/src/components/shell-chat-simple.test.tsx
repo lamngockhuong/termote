@@ -253,7 +253,7 @@ describe('SimpleShellChat', () => {
     mockText.mockResolvedValue({ text: 'one' })
     show()
     await advance(0)
-    const box = document.querySelector('[data-shell-text]') as HTMLElement
+    const box = document.querySelector('[data-shell-scroll]') as HTMLElement
     Object.defineProperty(box, 'scrollHeight', {
       value: 500,
       configurable: true,
@@ -274,6 +274,109 @@ describe('SimpleShellChat', () => {
     mockText.mockResolvedValue({ text: 'three' })
     await advance(1000)
     expect(box.scrollTop).toBe(500)
+  })
+
+  it('stays at the end when the text wraps onto more lines, unless scrolled up', async () => {
+    let resized: () => void = () => {}
+    const observed: Element[] = []
+    const disconnect = vi.fn()
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(cb: () => void) {
+          resized = cb
+        }
+        observe(el: Element) {
+          observed.push(el)
+        }
+        disconnect = disconnect
+      },
+    )
+    try {
+      mockText.mockResolvedValue({ text: 'one' })
+      const view = show()
+      await advance(0)
+      const box = document.querySelector('[data-shell-scroll]') as HTMLElement
+      // The text, not only the view: its height changes as it wraps
+      expect(observed).toContain(document.querySelector('[data-shell-text]'))
+      let height = 500
+      Object.defineProperty(box, 'scrollHeight', {
+        get: () => height,
+        configurable: true,
+      })
+      Object.defineProperty(box, 'clientHeight', {
+        value: 100,
+        configurable: true,
+      })
+      box.scrollTop = 400
+      fireEvent.scroll(box)
+      // Narrower: the same text on more lines
+      height = 700
+      resized()
+      expect(box.scrollTop).toBe(700)
+      // Scrolled up: left where it is
+      box.scrollTop = 10
+      fireEvent.scroll(box)
+      height = 900
+      resized()
+      expect(box.scrollTop).toBe(10)
+      view.unmount()
+      expect(disconnect).toHaveBeenCalled()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('wraps the text in the chat column the settings name', async () => {
+    localStorage.setItem(
+      'termote-settings',
+      JSON.stringify({ chatWidth: 'narrow' }),
+    )
+    try {
+      mockText.mockResolvedValue({ text: 'out' })
+      show()
+      await advance(0)
+      const text = document.querySelector('[data-shell-text]')
+      expect(text).toHaveClass(
+        'whitespace-pre-wrap',
+        'mx-auto',
+        'w-full',
+        'max-w-[640px]',
+      )
+      // The view scrolls at its edge, wider than the column, the
+      // scrollbar's room on both sides keeping the column centered
+      const view = screen.getByRole('region', { name: 'Terminal' })
+      expect(view).not.toHaveClass('max-w-[640px]')
+      expect(view).toHaveClass('[scrollbar-gutter:stable_both-edges]')
+      // The composer under it fills the same column
+      expect(document.querySelector('[data-shell-composer]')).toHaveClass(
+        'mx-auto',
+        'w-full',
+        'max-w-[640px]',
+      )
+    } finally {
+      localStorage.removeItem('termote-settings')
+    }
+  })
+
+  it('wraps the text at the whole width at full', async () => {
+    localStorage.setItem(
+      'termote-settings',
+      JSON.stringify({ chatWidth: 'full' }),
+    )
+    try {
+      mockText.mockResolvedValue({ text: 'out' })
+      show()
+      await advance(0)
+      const text = document.querySelector('[data-shell-text]')
+      expect(text).toHaveClass('whitespace-pre-wrap')
+      expect(text).not.toHaveClass('mx-auto')
+      expect(screen.getByRole('region', { name: 'Terminal' })).not.toHaveClass(
+        '[scrollbar-gutter:stable_both-edges]',
+      )
+    } finally {
+      localStorage.removeItem('termote-settings')
+    }
   })
 
   it('copies the text it shows', async () => {

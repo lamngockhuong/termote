@@ -304,7 +304,7 @@ function NoAgentChat(props: ViewProps) {
   // keyboard types there too), else only at the shell
   const commands = !!runCommand && (idle || simple)
   // An agent to start, or only commands where none can be started here
-  const composer = (compact: boolean) =>
+  const composer = (compact: boolean, fill = false) =>
     startable || commands ? (
       <StartComposer
         // Its own per pane: its choice and draft never go with another
@@ -325,6 +325,7 @@ function NoAgentChat(props: ViewProps) {
         onRunCommand={runCommand}
         shellNote={simple ? t('chat.shell.simpleNote') : undefined}
         compact={compact}
+        fill={fill}
       />
     ) : null
   const askDialog = (
@@ -345,7 +346,11 @@ function NoAgentChat(props: ViewProps) {
   )
   if (simple && runs.length > 0) {
     return (
-      <SimpleShellChat {...props} paneId={paneId} composer={composer(true)} />
+      <SimpleShellChat
+        {...props}
+        paneId={paneId}
+        composer={composer(true, true)}
+      />
     )
   }
   if (shellOn && runs.length > 0) {
