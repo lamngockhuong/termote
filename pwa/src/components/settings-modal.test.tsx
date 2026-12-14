@@ -119,6 +119,9 @@ const DEFAULT_SETTINGS: Settings = {
   imeSendBehavior: 'send-only',
   chatSendKey: 'ctrl-enter',
   chatLayout: 'classic',
+  agentStartModeClaude: 'default',
+  agentStartModeCodex: 'default',
+  agentStartModeOpencode: 'default',
   pasteSource: 'clipboard',
   toolbarDefaultExpanded: false,
   disableContextMenu: true,
@@ -429,6 +432,32 @@ describe('SettingsModal', () => {
     expect(sw).not.toBeChecked()
     fireEvent.click(sw)
     expect(onUpdateSetting).toHaveBeenCalledWith('chatWritingPreview', true)
+  })
+
+  it('sets the mode each agent starts in, only where the server takes one', () => {
+    const off = renderModal()
+    expect(
+      screen.queryByRole('combobox', { name: 'Claude Code starts in' }),
+    ).toBeNull()
+    off.unmount()
+    const { onUpdateSetting } = renderModal({ agentStartModes: true })
+    const claude = screen.getByRole('combobox', {
+      name: 'Claude Code starts in',
+    })
+    expect(claude).toHaveValue('default')
+    fireEvent.change(claude, { target: { value: 'plan' } })
+    expect(onUpdateSetting).toHaveBeenCalledWith('agentStartModeClaude', 'plan')
+    fireEvent.change(
+      screen.getByRole('combobox', { name: 'Codex starts in' }),
+      { target: { value: 'read-only' } },
+    )
+    expect(onUpdateSetting).toHaveBeenCalledWith(
+      'agentStartModeCodex',
+      'read-only',
+    )
+    expect(
+      screen.getByRole('combobox', { name: 'OpenCode starts in' }),
+    ).toBeInTheDocument()
   })
 
   it('toggles copyOnSelect', () => {

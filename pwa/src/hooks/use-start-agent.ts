@@ -72,6 +72,19 @@ export interface StartRecord {
   // ...Codex and OpenCode take none before their first one: the user sends
   // it in the terminal.
   inTerminal?: boolean
+  // The mode the server started it in ('default' when none) and how many
+  // extra flags it added: a start with either that exits is told apart
+  mode?: string
+  extraFlags?: number
+}
+
+// A start's mode, and whether to leave the desktop app's extra flags out
+export interface StartChoice {
+  mode?: string
+  noExtraFlags?: boolean
+  // The extra flags the server holds for kind, as last read: a start
+  // followed without an answer (start_unknown) may have them
+  extraFlags?: number
 }
 
 // A start still under way: sent, followed, or ready while the snapshot has
@@ -106,13 +119,15 @@ const keyOf = (
 export interface AgentStartControl {
   // Starts made from this page, by pane id
   starts: Readonly<Record<string, StartRecord>>
-  // Starts kind, with message as its first message when given. Resolves
-  // true once the start is on its way (followed), false when refused (the
-  // record says why; the caller keeps the message).
+  // Starts kind, with message as its first message when given, in the
+  // mode choice names. Resolves true once the start is on its way
+  // (followed), false when refused (the record says why; the caller keeps
+  // the message).
   start: (
     paneId: string,
     kind: StartAgentKind,
     message?: FirstMessage,
+    choice?: StartChoice,
   ) => Promise<boolean>
   // The queued first message, taken to be sent now (never twice)
   takeQueued: (paneId: string) => FirstMessage | undefined
@@ -136,6 +151,12 @@ export function startErrorKey(
   kind: StartAgentKind,
 ): MessageKey {
   switch (err.code) {
+    // A mode only a signed-in browser or the desktop app may pick, one the
+    // agent lacks, or a shell the server types no mode or flag for
+    case 'mode_refused':
+    case 'invalid_mode':
+    case 'unsupported_shell':
+      return `errors.${err.code}`
     case 'pane_busy':
       return 'dialogs.startAgent.paneBusy'
     case 'unsupported':
@@ -227,8 +248,15 @@ export function useStartAgent(opts: StartAgentOptions): AgentStartControl {
   )
 
   const start = useCallback(
-    async (paneId: string, kind: StartAgentKind, message?: FirstMessage) => {
+    async (
+      paneId: string,
+      kind: StartAgentKind,
+      message?: FirstMessage,
+      choice: StartChoice = {},
+    ) => {
       const since = Date.now()
+      const { mode, noExtraFlags } = choice
+      const asked = mode && mode !== 'default' ? mode : undefined
       // The start's prompt is text only: images go from the Chat after it
       const viaPrompt = !!message && message.ids.length === 0
       const base: StartRecord = {
@@ -246,6 +274,8 @@ export function useStartAgent(opts: StartAgentOptions): AgentStartControl {
         put(paneId, {
           ...base,
           phase: 'starting',
+          mode: applied.mode || 'default',
+          extraFlags: applied.extraFlags,
           queued,
           inTerminal,
           // Shown with Copy for the terminal: never put back in a draft,
@@ -254,14 +284,32 @@ export function useStartAgent(opts: StartAgentOptions): AgentStartControl {
         })
         return true
       }
+      // What the server says it started with; the mode as asked until then
+      let applied = {
+        mode: asked ?? 'default',
+        extraFlags: noExtraFlags ? 0 : (choice.extraFlags ?? 0),
+      }
+      const took = (r: { mode: string; extraFlags: number }) => {
+        applied = { mode: r.mode || 'default', extraFlags: r.extraFlags }
+        // An older server or machine starts the agent in its own mode
+        if (asked && r.mode !== asked) {
+          optsRef.current.notify(
+            tRef.current('dialogs.startAgent.modeNotApplied', {
+              agent: agentLabel(kind),
+            }),
+            { variant: 'warning' },
+          )
+        }
+      }
       try {
         try {
-          const r = await startAgent(
-            paneId,
-            kind,
-            viaPrompt ? message.text : undefined,
-          )
+          const r = await startAgent(paneId, kind, {
+            prompt: viaPrompt ? message.text : undefined,
+            mode: asked,
+            noExtraFlags,
+          })
           if (viaPrompt && !r.prompt) late = true // an older server
+          took(r)
         } catch (err) {
           // A shell that cannot read a prompt from a file (pwsh, Windows):
           // refused before anything was typed, so started without it.
@@ -273,7 +321,8 @@ export function useStartAgent(opts: StartAgentOptions): AgentStartControl {
             throw err
           }
           late = true
-          await startAgent(paneId, kind)
+          // Sent again without the prompt: the same mode and flags
+          took(await startAgent(paneId, kind, { mode: asked, noExtraFlags }))
         }
       } catch (err) {
         // Another device's start: this message is not its prompt
@@ -292,6 +341,10 @@ export function useStartAgent(opts: StartAgentOptions): AgentStartControl {
     },
     [put],
   )
+
+  // The start, for a retry offered once a start has ended
+  const startRef = useRef(start)
+  startRef.current = start
 
   const takeQueued = useCallback(
     (paneId: string) => {
@@ -374,8 +427,37 @@ export function useStartAgent(opts: StartAgentOptions): AgentStartControl {
           })
           return
         }
-        default:
+        default: {
+          const r = startsRef.current[paneId]
           end(paneId)
+          // Exited with a mode or extra flags: they may be why, and a start
+          // without the extra flags can be tried again
+          const flagged =
+            state === 'exited' &&
+            r?.kind === kind &&
+            ((r.mode !== undefined && r.mode !== 'default') ||
+              (r.extraFlags ?? 0) > 0)
+          if (flagged && here) {
+            const mode = r.mode
+            notify(t('dialogs.startAgent.notStartedFlags', vars), {
+              variant: 'warning',
+              action:
+                (r.extraFlags ?? 0) > 0
+                  ? {
+                      label: t('dialogs.startAgent.retryWithoutFlags'),
+                      onClick: () =>
+                        void startRef.current(paneId, kind, undefined, {
+                          mode,
+                          noExtraFlags: true,
+                        }),
+                    }
+                  : {
+                      label: t('shell.openTerminal'),
+                      onClick: () => optsRef.current.showView(TERMINAL_VIEW_ID),
+                    },
+            })
+            return
+          }
           notify(
             t(
               here
@@ -393,6 +475,7 @@ export function useStartAgent(opts: StartAgentOptions): AgentStartControl {
                 : undefined,
             },
           )
+        }
       }
     },
     [put, end],

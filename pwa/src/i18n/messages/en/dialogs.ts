@@ -92,6 +92,14 @@ export default {
     '{agent} did not start. Open the terminal to see why.',
   'dialogs.startAgent.notStartedElsewhere':
     '{agent} did not start in another pane.',
+  // A start in a mode or with extra flags (utils/agent-modes.ts)
+  'dialogs.startAgent.modeNotApplied':
+    '{agent} started in its default mode: this server or machine does not apply a mode yet. Update it.',
+  'dialogs.startAgent.notStartedFlags':
+    '{agent} did not start with its mode or extra flags. The agent may be too old for a flag, Claude Code may run as root (it refuses Bypass permissions), or an extra flag may be wrong.',
+  'dialogs.startAgent.retryWithoutFlags': 'Retry without extra flags',
+  'dialogs.resume.modeNotApplied':
+    'The session opened with /resume in the agent already running, which keeps its own mode.',
   // Settings lists read from the server
   'dialogs.devices.readFailed': 'Could not read the paired devices',
   'dialogs.signins.readFailed': 'Could not read the signed-in browsers',

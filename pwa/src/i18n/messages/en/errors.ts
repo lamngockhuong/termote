@@ -247,6 +247,14 @@ export default {
   'errors.not_tracked': 'Not in the last commit',
   'errors.open_failed': 'The worktree exists but its workspace did not open',
   'errors.pane_busy': 'The pane is running something other than its shell',
+  'errors.mode_refused':
+    "Only you pick a mode that loosens the agent's permissions, in the PWA or the desktop app",
+  'errors.invalid_flag': 'This flag is not allowed',
+  'errors.flags_conflict': 'The flags were changed elsewhere. Load them again',
+  'errors.flags_unreadable':
+    'The saved flags cannot be read. Fix or remove the file on the host',
+  'errors.flags_unavailable': 'This server cannot keep extra flags',
+  'errors.flags_save_failed': 'Could not save the flags on the host',
   'errors.partial_paste':
     'The input box holds part of this message. Clear it in the terminal',
   'errors.paste_not_confirmed': 'What was pasted did not show in the input box',

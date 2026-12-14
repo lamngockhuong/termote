@@ -58,6 +58,8 @@ export interface AgentHistorySheetProps {
   readOnly: boolean
   // The server can resume a session (it runs tasks)
   canResume: boolean
+  // A resume takes a permission mode (caps.agentStartModes)
+  resumeModes?: boolean
   onClose: () => void
   notify: (message: string, options?: NotifyOptions) => void
   // Resumed: the tab and pane it runs in, and where it was asked to
@@ -109,6 +111,7 @@ function HistoryContent({
   target,
   readOnly,
   canResume,
+  resumeModes,
   onClose,
   notify,
   onResumed,
@@ -178,6 +181,7 @@ function HistoryContent({
     onResumed: done,
     // The list's row is what the open session reads from
     onLive: history.setLive,
+    modes: resumeModes,
   })
 
   if (selected) {

@@ -3105,6 +3105,7 @@ describe('ChatView: starting with the first message', () => {
         'w1:p1',
         'claude',
         expect.objectContaining({ text: 'hi' }),
+        { mode: 'default', extraFlags: 0 },
       )
     },
   )

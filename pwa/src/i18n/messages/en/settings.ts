@@ -261,6 +261,20 @@ export default {
   'settings.chatLayout.cards': 'Cards',
   'settings.chatLayout.classic': 'Classic',
   'settings.chatSend': 'Send messages and comments with',
+  // The mode each agent starts in (utils/agent-modes.ts)
+  'settings.agentModeClaude': 'Claude Code starts in',
+  'settings.agentModeCodex': 'Codex starts in',
+  'settings.agentModeOpencode': 'OpenCode starts in',
+  'settings.agentModeDesc':
+    'The mode a start from the Chat uses, on this device. The chip in the composer changes it for one start. Modes that let the agent act without asking are marked.',
+  // Extra flags, set in the desktop app only (agent-start-flags-section.tsx)
+  'settings.startFlags': 'Extra flags when an agent starts',
+  'settings.startFlagsDesc':
+    'Added when you start or resume an agent from a browser or this app on this machine, never from the CLI. Separate flags with spaces and write a value with its flag, as in --model=opus. They cannot change permissions or the sandbox (use the mode), and they are not for secrets.',
+  'settings.startFlagsSave': 'Save',
+  'settings.startFlagsSaved': 'Saved',
+  'settings.startFlagsBad': 'Flag {n} is not allowed: {flag}',
+  'settings.startFlagsReadFailed': 'Could not read the extra flags',
   'settings.chatSend.ctrlEnter': 'Ctrl+Enter',
   'settings.chatSend.ctrlEnterDesc':
     'Enter starts a new line; Ctrl+Enter (Cmd+Enter on a Mac) sends',

@@ -15,14 +15,16 @@ import {
 } from 'react'
 import { agentLabel } from '../chat-agents'
 import { useChatAttachments } from '../hooks/use-chat-attachments'
-import type { StartAgentKind } from '../hooks/use-mux-api'
+import { fetchAgentStartFlags, type StartAgentKind } from '../hooks/use-mux-api'
 import { useSettings } from '../hooks/use-settings'
 import {
   type FirstMessage,
   queueableKind,
+  type StartChoice as ModeChoice,
   type StartRecord,
 } from '../hooks/use-start-agent'
 import { useT } from '../i18n/i18n-context'
+import { AGENT_MODE_SETTING, agentModeOf } from '../utils/agent-modes'
 import { loadDraft, saveDraft } from '../utils/chat-draft'
 import {
   imageTokensIn,
@@ -41,6 +43,7 @@ import {
 } from '../utils/shell-chat'
 import { imageFromClipboard, pickImageFile } from '../utils/upload-image'
 import { AgentLogo } from './agent-logo'
+import { AgentModeChip } from './agent-mode-chip'
 import { ChatAttachments } from './chat-attachments'
 import { byteLength, MAX_MESSAGE_BYTES } from './chat-composer'
 import { Banner } from './ui/banner'
@@ -84,8 +87,15 @@ interface StartComposerProps {
   // The server takes images
   uploads: boolean
   isMobile?: boolean
-  // Starts kind with the message; true once on its way, false when refused
-  onStart: (kind: StartAgentKind, message: FirstMessage) => Promise<boolean>
+  // The server takes a permission mode (caps.agentStartModes): the mode chip
+  modes?: boolean
+  // Starts kind with the message in choice's mode; true once on its way,
+  // false when refused
+  onStart: (
+    kind: StartAgentKind,
+    message: FirstMessage,
+    choice: ModeChoice,
+  ) => Promise<boolean>
   // Offers the pane's shell too: the message runs as a command in the pane
   // (shell-chat.tsx); what to say when it did not
   onRunCommand?: RunCommand
@@ -124,13 +134,15 @@ export function StartComposer({
   record,
   uploads,
   isMobile,
+  modes,
   onStart,
   onRunCommand,
   shellNote,
   compact,
 }: StartComposerProps) {
   const { t } = useT()
-  const enterSends = useSettings().settings.chatSendKey === 'enter'
+  const { settings } = useSettings()
+  const enterSends = settings.chatSendKey === 'enter'
   const choices: StartChoice[] = onRunCommand ? [...kinds, 'shell'] : kinds
   // Terminal first only in a pane that already ran commands from Chat and
   // holds no message written for an agent, else the agent picked last
@@ -149,6 +161,43 @@ export function StartComposer({
     k === 'shell' ? loadShellDraft(paneId) : loadDraft(paneId)
   const keep = (k: StartChoice, value: string) =>
     k === 'shell' ? saveShellDraft(paneId, value) : saveDraft(paneId, value)
+  // This start's mode: the agent's default from Settings until the chip
+  // picks another (picking another agent goes back to its default)
+  const [pickedMode, setPickedMode] = useState<{
+    kind: StartAgentKind
+    mode: string
+  }>()
+  const mode =
+    !modes || kind === 'shell'
+      ? 'default'
+      : pickedMode?.kind === kind
+        ? pickedMode.mode
+        : agentModeOf(kind, settings[AGENT_MODE_SETTING[kind]])
+  // How many extra flags the desktop app set for each agent, on the machine
+  // the start runs on
+  const [extra, setExtra] = useState<Partial<Record<StartAgentKind, number>>>(
+    {},
+  )
+  useEffect(() => {
+    if (!modes) return
+    let live = true
+    fetchAgentStartFlags(true).then(
+      (r) => {
+        if (!live) return
+        const counts: Partial<Record<StartAgentKind, number>> = {}
+        for (const [k, v] of Object.entries(r.kinds)) {
+          counts[k as StartAgentKind] = v?.count ?? 0
+        }
+        setExtra(counts)
+      },
+      () => {
+        // No count shown: the start still adds them
+      },
+    )
+    return () => {
+      live = false
+    }
+  }, [modes])
   const [text, setText] = useState(() => draftOf(kind))
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -243,7 +292,10 @@ export function StartComposer({
     setSending(true)
     setError(null)
     saveKind(kind)
-    const ok = await onStart(kind as StartAgentKind, message)
+    const ok = await onStart(kind as StartAgentKind, message, {
+      mode,
+      extraFlags: extra[kind as StartAgentKind] ?? 0,
+    })
     setSending(false)
     if (!ok) return // the record says why; the message stays
     setText('')
@@ -387,6 +439,17 @@ export function StartComposer({
               </MenuItemRadio>
             ))}
           </Menu>
+          {modes && !shell && (
+            <AgentModeChip
+              kind={kind as StartAgentKind}
+              mode={mode}
+              onChange={(m) =>
+                setPickedMode({ kind: kind as StartAgentKind, mode: m })
+              }
+              disabled={sending}
+              extraFlags={extra[kind as StartAgentKind]}
+            />
+          )}
           {uploads && !shell && (
             <IconButton
               aria-label={t('chat.composer.attach')}

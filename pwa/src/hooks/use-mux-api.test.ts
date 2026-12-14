@@ -24,6 +24,7 @@ import {
   fetchAgentCommands,
   fetchAgentHistory,
   fetchAgentPrompt,
+  fetchAgentStartFlags,
   fetchClaudeHookState,
   fetchCommitDiff,
   fetchDevices,
@@ -95,6 +96,7 @@ import {
   runTask,
   runTermoteUpdate,
   SAVE_TIMEOUT_MS,
+  saveAgentStartFlags,
   saveFileContent,
   scrollPane,
   searchFiles,
@@ -1210,32 +1212,96 @@ describe('agent API client', () => {
         return reply()
       }),
     )
-    await expect(startAgent('w1:p1', 'claude', 'hi')).resolves.toEqual({
-      prompt: true,
-    })
+    const none = { mode: '', extraFlags: 0 }
+    await expect(
+      startAgent('w1:p1', 'claude', { prompt: 'hi' }),
+    ).resolves.toEqual({ prompt: true, ...none })
     expect(calls[0].url).toBe('/api/mux/panes/w1%3Ap1/agent/start')
     expect(calls[0].body).toBe(JSON.stringify({ kind: 'claude', prompt: 'hi' }))
     await expect(startAgent('w1:p1', 'codex')).resolves.toEqual({
       prompt: false,
+      ...none,
     })
     expect(calls[1].body).toBe(JSON.stringify({ kind: 'codex' }))
+    // A mode and noExtraFlags go in the body; default is left out
+    reply = () =>
+      new Response(JSON.stringify({ ok: true, mode: 'plan', extraFlags: 2 }), {
+        status: 200,
+      })
+    await expect(
+      startAgent('w1:p1', 'claude', { mode: 'plan', noExtraFlags: true }),
+    ).resolves.toEqual({ prompt: false, mode: 'plan', extraFlags: 2 })
+    expect(calls[2].body).toBe(
+      JSON.stringify({ kind: 'claude', mode: 'plan', noExtraFlags: true }),
+    )
+    await startAgent('w1:p1', 'claude', { mode: 'default' })
+    expect(calls[3].body).toBe(JSON.stringify({ kind: 'claude' }))
     // An older server: no prompt in its answer, or no JSON at all
     reply = () => new Response(JSON.stringify({ ok: true }), { status: 200 })
-    await expect(startAgent('w1:p1', 'claude', 'hi')).resolves.toEqual({
-      prompt: false,
-    })
+    await expect(
+      startAgent('w1:p1', 'claude', { prompt: 'hi', mode: 'plan' }),
+    ).resolves.toEqual({ prompt: false, ...none })
     reply = () => new Response('', { status: 200 })
-    await expect(startAgent('w1:p1', 'claude', 'hi')).resolves.toEqual({
-      prompt: false,
-    })
+    await expect(
+      startAgent('w1:p1', 'claude', { prompt: 'hi' }),
+    ).resolves.toEqual({ prompt: false, ...none })
     reply = () =>
       new Response(
         JSON.stringify({ code: 'prompt_unsupported_shell', error: 'x' }),
         { status: 409 },
       )
-    await expect(startAgent('w1:p1', 'claude', 'hi')).rejects.toMatchObject({
+    await expect(
+      startAgent('w1:p1', 'claude', { prompt: 'hi' }),
+    ).rejects.toMatchObject({
       code: 'prompt_unsupported_shell',
     })
+  })
+
+  it('reads and saves the extra flags', async () => {
+    const calls: { url: string; init?: RequestInit }[] = []
+    let reply: () => Response = () =>
+      new Response(
+        JSON.stringify({
+          kinds: {
+            claude: { flags: ['--model', 'opus'], version: 3, count: 2 },
+          },
+          editable: true,
+        }),
+        { status: 200 },
+      )
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        calls.push({ url: String(input), init })
+        return reply()
+      }),
+    )
+    await expect(fetchAgentStartFlags()).resolves.toMatchObject({
+      editable: true,
+      kinds: { claude: { version: 3 } },
+    })
+    expect(calls[0].url).toBe('/api/mux/agent-start-flags')
+    reply = () =>
+      new Response(JSON.stringify({ ok: true, version: 4 }), { status: 200 })
+    await expect(
+      saveAgentStartFlags('claude', ['--model', 'opus'], 3),
+    ).resolves.toMatchObject({ version: 4 })
+    expect(calls[1].init?.method).toBe('PUT')
+    expect(calls[1].init?.body).toBe(
+      JSON.stringify({
+        kind: 'claude',
+        flags: ['--model', 'opus'],
+        version: 3,
+      }),
+    )
+    reply = () =>
+      new Response(
+        JSON.stringify({ code: 'invalid_flag', error: 'x', index: 1 }),
+        { status: 400 },
+      )
+    await expect(
+      saveAgentStartFlags('claude', ['--model', '--settings'], 4),
+    ).rejects.toMatchObject({ code: 'invalid_flag', index: 1 })
   })
 
   it('sends a message as JSON with its cursor', async () => {

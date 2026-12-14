@@ -227,6 +227,147 @@ describe('useStartAgent', () => {
     }
   })
 
+  it('sends the mode, and keeps it on the record', async () => {
+    postReply = {
+      status: 200,
+      body: { ok: true, mode: 'plan', extraFlags: 0 },
+    }
+    const { result, opts } = setup()
+    act(() => {
+      void result.current.start(PANE, 'claude', undefined, { mode: 'plan' })
+    })
+    await settle()
+    expect(requests[0].body).toBe('{"kind":"claude","mode":"plan"}')
+    expect(result.current.starts[PANE]).toMatchObject({
+      phase: 'starting',
+      mode: 'plan',
+      extraFlags: 0,
+    })
+    expect(opts.notify).not.toHaveBeenCalled()
+  })
+
+  it('sends no mode for the default one', async () => {
+    const { result } = setup()
+    act(() => {
+      void result.current.start(PANE, 'codex', undefined, { mode: 'default' })
+    })
+    await settle()
+    expect(requests[0].body).toBe('{"kind":"codex"}')
+  })
+
+  it('says so when the server starts the agent in its default mode', async () => {
+    // An older server answers without a mode
+    const { result, opts } = setup()
+    act(() => {
+      void result.current.start(PANE, 'claude', undefined, { mode: 'plan' })
+    })
+    await settle()
+    const [message, options] = opts.notify.mock.calls[0]
+    expect(message).toBe(
+      'Claude Code started in its default mode: this server or machine does not apply a mode yet. Update it.',
+    )
+    expect(options?.variant).toBe('warning')
+    expect(result.current.starts[PANE]).toMatchObject({ mode: 'default' })
+  })
+
+  it('keeps the mode when the start is sent again without its prompt', async () => {
+    postReplies = [
+      { status: 409, body: { code: 'prompt_unsupported_shell', error: 'x' } },
+      { status: 200, body: { ok: true, mode: 'plan', extraFlags: 1 } },
+    ]
+    const { result } = setup()
+    const message = {
+      text: 'hi',
+      ids: [],
+      at: [],
+      draft: 'hi',
+      items: [],
+    }
+    act(() => {
+      void result.current.start(PANE, 'claude', message, { mode: 'plan' })
+    })
+    await settle()
+    expect(requests[0].body).toBe(
+      '{"kind":"claude","prompt":"hi","mode":"plan"}',
+    )
+    expect(requests[1].body).toBe('{"kind":"claude","mode":"plan"}')
+    expect(result.current.starts[PANE]).toMatchObject({
+      mode: 'plan',
+      extraFlags: 1,
+    })
+  })
+
+  it('offers a start without the extra flags when one with them exits', async () => {
+    postReply = {
+      status: 200,
+      body: { ok: true, mode: 'plan', extraFlags: 2 },
+    }
+    const { result, opts } = setup()
+    act(() => {
+      void result.current.start(PANE, 'claude', undefined, { mode: 'plan' })
+    })
+    await settle()
+    getReplies = [{ status: 200, body: { kind: 'claude', state: 'exited' } }]
+    await poll()
+    const [message, options] = opts.notify.mock.calls[0]
+    expect(message).toMatch(/did not start with its mode or extra flags/)
+    expect(options?.action?.label).toBe('Retry without extra flags')
+    act(() => options?.action?.onClick())
+    await settle()
+    expect(requests.at(-1)).toMatchObject({
+      method: 'POST',
+      body: '{"kind":"claude","mode":"plan","noExtraFlags":true}',
+    })
+  })
+
+  it('says why a mode was refused', async () => {
+    postReply = { status: 403, body: { code: 'mode_refused', error: 'x' } }
+    const { result } = setup()
+    await act(async () => {
+      await result.current.start(PANE, 'claude', undefined, { mode: 'bypass' })
+    })
+    expect(result.current.starts[PANE]).toMatchObject({
+      phase: 'failed',
+      error: 'errors.mode_refused',
+    })
+  })
+
+  it('offers the retry after a followed start that may have had extra flags', async () => {
+    // The answer never came: the flags the composer last read count
+    postReply = { status: 504, body: { code: 'start_unknown', error: 'x' } }
+    const { result, opts } = setup()
+    act(() => {
+      void result.current.start(PANE, 'claude', undefined, { extraFlags: 1 })
+    })
+    await settle()
+    expect(result.current.starts[PANE]).toMatchObject({
+      phase: 'starting',
+      extraFlags: 1,
+    })
+    getReplies = [{ status: 200, body: { kind: 'claude', state: 'exited' } }]
+    await poll()
+    const [, options] = opts.notify.mock.calls[0]
+    expect(options?.action?.label).toBe('Retry without extra flags')
+  })
+
+  it('names the mode, with the terminal, when a start in a mode exits', async () => {
+    postReply = {
+      status: 200,
+      body: { ok: true, mode: 'bypass', extraFlags: 0 },
+    }
+    const { result, opts } = setup()
+    act(() => {
+      void result.current.start(PANE, 'claude', undefined, { mode: 'bypass' })
+    })
+    await settle()
+    getReplies = [{ status: 200, body: { kind: 'claude', state: 'exited' } }]
+    await poll()
+    const [message, options] = opts.notify.mock.calls[0]
+    expect(message).toMatch(/may run as root/)
+    options?.action?.onClick()
+    expect(opts.showView).toHaveBeenCalledWith('terminal')
+  })
+
   it('never switches the view of another pane', async () => {
     const { result, opts } = setup('w1:p2')
     act(() => {

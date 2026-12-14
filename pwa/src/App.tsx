@@ -3738,6 +3738,7 @@ export default function App({
         target={historyTarget}
         readOnly={readOnly}
         canResume={!!mux.caps.tasks}
+        resumeModes={!!mux.caps.agentStartModes}
         onClose={() => setHistoryTarget(null)}
         notify={notify}
         onResumed={onSessionResumed}
@@ -3790,6 +3791,7 @@ export default function App({
         templates={!!mux.caps.templates}
         tasks={!!mux.caps.tasks}
         userTasks={!!mux.caps.userTasks}
+        agentStartModes={!!mux.caps.agentStartModes}
         shortcuts={desktop ? commands : undefined}
         onLogout={handleLogout}
         onLogoutClear={mux.caps.auth ? handleLogoutClear : undefined}

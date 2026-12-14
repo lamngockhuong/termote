@@ -19,6 +19,12 @@ import {
   type UiAccent,
   type UiStyle,
 } from '../ui-style'
+import {
+  agentModeOf,
+  type ClaudeStartMode,
+  type CodexStartMode,
+  type OpencodeStartMode,
+} from '../utils/agent-modes'
 import type { NotifyDoneMode } from '../utils/agent-notify'
 import {
   DEFAULT_STUCK_MINUTES,
@@ -250,6 +256,10 @@ export interface Settings {
   disableContextMenu: boolean
   copyOnSelect: boolean // copy the terminal selection when a mouse drag ends
   chatWritingPreview: boolean // Chat: the reply Claude Code is writing, off the screen (off by default)
+  // The mode a start from the Chat uses for each agent (utils/agent-modes.ts)
+  agentStartModeClaude: ClaudeStartMode
+  agentStartModeCodex: CodexStartMode
+  agentStartModeOpencode: OpencodeStartMode
   gpuRenderer: boolean // terminal drawn by WebGL2 where it runs (this device's GPU)
   pollInterval: number // seconds between session list refreshes
   // The welcome screen's version this device has seen (WELCOME_VERSION)
@@ -334,6 +344,9 @@ export const DEFAULTS: Settings = {
   disableContextMenu: true,
   copyOnSelect: false,
   chatWritingPreview: false,
+  agentStartModeClaude: 'default',
+  agentStartModeCodex: 'default',
+  agentStartModeOpencode: 'default',
   gpuRenderer: true,
   pollInterval: 5,
   welcomeSeenVersion: 0,
@@ -399,7 +412,9 @@ export const DEFAULTS: Settings = {
 // and subscribes to Web Push in the same click (use-push-subscription.ts),
 // which a value written to storage would skip; notifyDone is saved with this
 // device's subscription on the server, and inAppAlerts, like them, decides
-// what this device alone is told. Equal to deviceOnly in
+// what this device alone is told. The modes agents start in are this
+// device's choice too: an agent never proposes one (a mode that loosens is
+// only the user's), nor does an import. Equal to deviceOnly in
 // server/pwa_settings_schema.json (a test checks).
 export const DEVICE_ONLY_KEYS = [
   'welcomeSeenVersion',
@@ -411,6 +426,9 @@ export const DEVICE_ONLY_KEYS = [
   'appBadge',
   'gpuRenderer',
   'fitPaneToDevice',
+  'agentStartModeClaude',
+  'agentStartModeCodex',
+  'agentStartModeOpencode',
 ] as const satisfies readonly (keyof Settings)[]
 
 type BooleanKey = {
@@ -440,6 +458,10 @@ export const SETTING_RESOLVERS: {
   disableContextMenu: (v) => resolveBoolean('disableContextMenu', v),
   copyOnSelect: (v) => resolveBoolean('copyOnSelect', v),
   chatWritingPreview: (v) => resolveBoolean('chatWritingPreview', v),
+  agentStartModeClaude: (v) => agentModeOf('claude', v) as ClaudeStartMode,
+  agentStartModeCodex: (v) => agentModeOf('codex', v) as CodexStartMode,
+  agentStartModeOpencode: (v) =>
+    agentModeOf('opencode', v) as OpencodeStartMode,
   gpuRenderer: (v) => resolveBoolean('gpuRenderer', v),
   pollInterval: resolvePollInterval,
   welcomeSeenVersion: resolveSeenVersion,

@@ -83,6 +83,13 @@ export default {
     '{agent} không khởi động được. Hãy mở terminal để xem lý do.',
   'dialogs.startAgent.notStartedElsewhere':
     '{agent} không khởi động được ở một pane khác.',
+  'dialogs.startAgent.modeNotApplied':
+    '{agent} đã khởi động ở chế độ mặc định: server hoặc máy này chưa áp dụng được chế độ. Hãy cập nhật nó.',
+  'dialogs.startAgent.notStartedFlags':
+    '{agent} không khởi động được với chế độ hoặc tham số bổ sung này. Có thể bản agent quá cũ nên chưa hiểu tham số, Claude Code đang chạy bằng root (nó từ chối chế độ bỏ qua mọi quyền), hoặc một tham số bổ sung bị sai.',
+  'dialogs.startAgent.retryWithoutFlags': 'Thử lại không kèm tham số bổ sung',
+  'dialogs.resume.modeNotApplied':
+    'Phiên được mở bằng /resume trong agent đang chạy, nên agent vẫn giữ chế độ hiện tại của nó.',
   'dialogs.devices.readFailed': 'Không đọc được danh sách thiết bị đã ghép',
   'dialogs.signins.readFailed':
     'Không đọc được danh sách trình duyệt đã đăng nhập',

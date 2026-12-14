@@ -314,9 +314,11 @@ function NoAgentChat(props: ViewProps) {
         record={record}
         uploads={!!mux.caps.uploads}
         isMobile={isMobile}
+        modes={!!mux.caps.agentStartModes}
         onStart={
           agentStart
-            ? (kind, message) => agentStart.start(paneId, kind, message)
+            ? (kind, message, choice) =>
+                agentStart.start(paneId, kind, message, choice)
             : noStart
         }
         onRunCommand={runCommand}
@@ -396,6 +398,7 @@ function Recent({
   const { pending, resume } = useResumeSession({
     notify,
     onResumed: (result, where) => onSessionResumed?.(result, where),
+    modes: !!mux.caps.agentStartModes,
   })
   if (!paneId || !openHistory || !mux.caps.files) return null
   const where: ResumeWhere | undefined =

@@ -29,7 +29,13 @@ vi.mock('../utils/image-thumbnail', () => ({
 const PANE = 'w1:p1'
 const KINDS: StartAgentKind[] = ['claude', 'codex', 'opencode']
 const onStart =
-  vi.fn<(kind: StartAgentKind, m: FirstMessage) => Promise<boolean>>()
+  vi.fn<
+    (
+      kind: StartAgentKind,
+      m: FirstMessage,
+      choice: { mode?: string; extraFlags?: number },
+    ) => Promise<boolean>
+  >()
 
 const box = () =>
   screen.getByRole('textbox', { name: /^Message to / }) as HTMLTextAreaElement
@@ -95,13 +101,17 @@ describe('StartComposer', () => {
     await act(async () => {
       fireEvent.click(sendButton())
     })
-    expect(onStart).toHaveBeenCalledWith('claude', {
-      text: 'fix the bug',
-      ids: [],
-      at: [],
-      draft: 'fix the bug',
-      items: [],
-    })
+    expect(onStart).toHaveBeenCalledWith(
+      'claude',
+      {
+        text: 'fix the bug',
+        ids: [],
+        at: [],
+        draft: 'fix the bug',
+        items: [],
+      },
+      { mode: 'default', extraFlags: 0 },
+    )
     expect(box().value).toBe('')
     expect(loadDraft(PANE)).toBe('')
   })
@@ -142,7 +152,10 @@ describe('StartComposer', () => {
     await act(async () => {
       fireEvent.keyDown(box(), { key: 'Enter', ctrlKey: true })
     })
-    expect(onStart).toHaveBeenCalledWith('codex', expect.anything())
+    expect(onStart).toHaveBeenCalledWith('codex', expect.anything(), {
+      mode: 'default',
+      extraFlags: 0,
+    })
     unmount()
     show()
     expect(chipKind()).toBe('Codex')
@@ -572,5 +585,79 @@ describe('StartComposer with the shell offered', () => {
       'Clear the command line first.',
     )
     expect(cmdBox().value).toBe('pwd')
+  })
+})
+
+describe('StartComposer: the mode chip', () => {
+  const modeChip = () => screen.getByRole('button', { name: /^Mode: / })
+  const stubFlags = (kinds: Record<string, { count: number }>) =>
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(JSON.stringify({ kinds, editable: false }), {
+            status: 200,
+          }),
+      ),
+    )
+
+  it('is not shown when the server takes no mode', () => {
+    show()
+    expect(screen.queryByRole('button', { name: /^Mode: / })).toBeNull()
+  })
+
+  it("starts in the agent's mode from Settings, or the one picked", async () => {
+    stubFlags({ claude: { count: 2 }, codex: { count: 0 } })
+    localStorage.setItem(
+      'termote-settings',
+      JSON.stringify({ agentStartModeClaude: 'plan' }),
+    )
+    show({ modes: true })
+    await act(async () => {})
+    expect(modeChip().getAttribute('aria-label')).toBe('Mode: Plan')
+    // The desktop app's extra flags for Claude Code
+    expect(screen.getByText('+2')).toBeTruthy()
+    fireEvent.click(modeChip())
+    // A mode that loosens says so
+    expect(
+      screen.getAllByText('In this mode Claude Code acts without asking you')
+        .length,
+    ).toBe(3)
+    fireEvent.click(
+      screen.getByRole('menuitemradio', { name: /^Bypass permissions/ }),
+    )
+    expect(modeChip().getAttribute('aria-label')).toBe(
+      'Mode: Bypass permissions',
+    )
+    type('go')
+    await act(async () => {
+      fireEvent.click(sendButton())
+    })
+    expect(onStart).toHaveBeenCalledWith('claude', expect.anything(), {
+      mode: 'bypass',
+      extraFlags: 2,
+    })
+    vi.unstubAllGlobals()
+  })
+
+  it("goes back to the other agent's default when the agent changes", async () => {
+    stubFlags({})
+    show({ modes: true })
+    await act(async () => {})
+    fireEvent.click(modeChip())
+    fireEvent.click(screen.getByRole('menuitemradio', { name: /^Plan/ }))
+    pick('Codex')
+    expect(modeChip().getAttribute('aria-label')).toBe('Mode: Default')
+    fireEvent.click(modeChip())
+    fireEvent.click(screen.getByRole('menuitemradio', { name: /^Read only/ }))
+    type('go')
+    await act(async () => {
+      fireEvent.click(sendButton())
+    })
+    expect(onStart).toHaveBeenCalledWith('codex', expect.anything(), {
+      mode: 'read-only',
+      extraFlags: 0,
+    })
+    vi.unstubAllGlobals()
   })
 })

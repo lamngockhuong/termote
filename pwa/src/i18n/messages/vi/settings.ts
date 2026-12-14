@@ -255,6 +255,18 @@ export default {
   'settings.chatLayout.cards': 'Thẻ',
   'settings.chatLayout.classic': 'Cổ điển',
   'settings.chatSend': 'Gửi tin nhắn và bình luận bằng',
+  'settings.agentModeClaude': 'Claude Code khởi động ở',
+  'settings.agentModeCodex': 'Codex khởi động ở',
+  'settings.agentModeOpencode': 'OpenCode khởi động ở',
+  'settings.agentModeDesc':
+    'Chế độ dùng khi khởi động từ Chat, trên thiết bị này. Chip trong ô soạn tin đổi chế độ cho riêng một lần. Chế độ cho agent tự làm mà không hỏi được đánh dấu riêng.',
+  'settings.startFlags': 'Tham số bổ sung khi khởi động agent',
+  'settings.startFlagsDesc':
+    'Được thêm khi bạn khởi động hoặc tiếp tục một agent từ trình duyệt hay ứng dụng này trên máy này, không bao giờ từ CLI. Các tham số cách nhau bằng dấu cách, giá trị viết liền với tham số của nó, như --model=opus. Tham số không đổi được quyền hay sandbox (hãy dùng chế độ), và đừng đặt bí mật ở đây.',
+  'settings.startFlagsSave': 'Lưu',
+  'settings.startFlagsSaved': 'Đã lưu',
+  'settings.startFlagsBad': 'Tham số thứ {n} không được phép: {flag}',
+  'settings.startFlagsReadFailed': 'Không đọc được tham số bổ sung',
   'settings.chatSend.ctrlEnter': 'Ctrl+Enter',
   'settings.chatSend.ctrlEnterDesc':
     'Enter xuống dòng; Ctrl+Enter (Cmd+Enter trên Mac) gửi',
