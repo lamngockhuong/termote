@@ -2,6 +2,7 @@ package core
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -344,10 +345,23 @@ func WebOffExposedText(lang string, info StartOptionsInfo, s ServerStatus) strin
 }
 
 // WebConfirmText is the question the app asks, in lang, before the change,
-// naming what changes.
-func WebConfirmText(lang string, s ServerStatus, on bool) string {
-	if on {
+// naming what changes. next is what turning it on would run with
+// (WebOnPreview; zero when unknown): a port that moves is named, old and new.
+func WebConfirmText(lang string, s ServerStatus, on bool, next StartOptionsInfo) string {
+	switch {
+	case on && next.PortMoved && next.Port != 0:
+		return NativeText(lang, "web.confirm.onMoved", cmp.Or(next.PreviousPort, s.Port), next.Port)
+	case on:
 		return NativeText(lang, "web.confirm.on", s.Port)
 	}
 	return NativeText(lang, "web.confirm.off", s.Port)
+}
+
+// WebMovedText says, in lang, where web access answers now that its port
+// moved from prev; "" when it did not move.
+func WebMovedText(lang string, prev int, now ServerStatus) string {
+	if !now.Web || now.Port == 0 || now.Port == prev {
+		return ""
+	}
+	return NativeText(lang, "web.moved", prev, cmpOr(now.URLs.Local, fmt.Sprintf("http://127.0.0.1:%d", now.Port)))
 }

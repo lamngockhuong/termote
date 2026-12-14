@@ -133,16 +133,51 @@ func TestStatusWithoutAnswer(t *testing.T) {
 
 func TestWebConfirmText(t *testing.T) {
 	s := ServerStatus{Port: 7680}
-	if on := WebConfirmText("en", s, true); !strings.Contains(on, "on?") || !strings.Contains(on, "7680") {
+	if on := WebConfirmText("en", s, true, StartOptionsInfo{}); !strings.Contains(on, "on?") || !strings.Contains(on, "7680") {
 		t.Fatal(on)
 	}
-	if off := WebConfirmText("en", s, false); !strings.Contains(off, "off?") || !strings.Contains(off, "7680") {
+	if off := WebConfirmText("en", s, false, StartOptionsInfo{}); !strings.Contains(off, "off?") || !strings.Contains(off, "7680") {
 		t.Fatal(off)
 	}
 	for _, on := range []bool{true, false} {
-		if text := WebConfirmText("en", s, on); !strings.Contains(text, "signed in with the password") {
+		if text := WebConfirmText("en", s, on, StartOptionsInfo{}); !strings.Contains(text, "signed in with the password") {
 			t.Fatal(text)
 		}
+	}
+}
+
+// A port that moves when web access comes on is named, old and new; a
+// Termote that does not say (no portMoved) keeps the plain question.
+func TestWebConfirmTextPortMoved(t *testing.T) {
+	s := ServerStatus{Port: 7680}
+	for _, lang := range []string{"en", "vi"} {
+		text := WebConfirmText(lang, s, true, StartOptionsInfo{Port: 17680, PortMoved: true, PreviousPort: 7680})
+		if !strings.Contains(text, "7680") || !strings.Contains(text, "17680") || strings.Contains(text, "%!") {
+			t.Fatalf("%s: %s", lang, text)
+		}
+	}
+	if text := WebConfirmText("en", s, true, StartOptionsInfo{Port: 7680}); text != WebConfirmText("en", s, true, StartOptionsInfo{}) {
+		t.Fatalf("not moved: %s", text)
+	}
+	if text := WebConfirmText("en", s, false, StartOptionsInfo{Port: 17680, PortMoved: true}); strings.Contains(text, "17680") {
+		t.Fatalf("turning off named a moved port: %s", text)
+	}
+}
+
+func TestWebMovedText(t *testing.T) {
+	if got := WebMovedText("en", 7680, ServerStatus{Web: true, Port: 7680}); got != "" {
+		t.Fatalf("same port: %q", got)
+	}
+	if got := WebMovedText("en", 7680, ServerStatus{Web: false, Port: 17680}); got != "" {
+		t.Fatalf("web off: %q", got)
+	}
+	got := WebMovedText("en", 7680, ServerStatus{Web: true, Port: 17680})
+	if !strings.Contains(got, "7680") || !strings.Contains(got, "http://127.0.0.1:17680") {
+		t.Fatalf("moved: %q", got)
+	}
+	got = WebMovedText("vi", 7680, ServerStatus{Web: true, Port: 17680, URLs: ServerURLs{Local: "http://127.0.0.1:17680"}})
+	if !strings.Contains(got, "http://127.0.0.1:17680") || strings.Contains(got, "%!") {
+		t.Fatalf("vi: %q", got)
 	}
 }
 

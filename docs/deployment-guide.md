@@ -619,6 +619,8 @@ termote start --web=false                                  # optional: no TCP po
   names another. On Windows its target picker also lists WSL distros (`wsl.exe -d <distro>`, in a login shell), each paired on its own.
 - Its "Web access" menu item runs the target's `termote restart --web` or `--web=false`, which keeps the
   registered service and its `PATH` (never `start`, which would register it again with the app's environment).
+  Turning it on reads `restart --web --dry-run --json` first: when the port moves (see Port in use), the
+  question names the old and the new port, and the app shows the new address once web access is on.
   While LAN, Tailscale, Cloudflare or a proxy header is saved, turning it off lists them with their addresses and,
   after **Turn all off**, turns them off with it (`termote restart --web=false --lan=false ...`).
 - Settings > Termote on this computer also changes the start options (port, web, LAN, Tailscale, Cloudflare,
