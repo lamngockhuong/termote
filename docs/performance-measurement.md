@@ -133,8 +133,8 @@ while it reads the file again and appends; a damaged line before the last stops 
 record keeps it in `machine`. Another Windows or WebView2 version on the same machine still moves every number:
 the record names both.
 
-A run records nothing for a scenario whose Windows sampler failed or left fewer samples than its window holds:
-it stops with an error instead of writing a record of zeros.
+A run records nothing for a scenario whose Windows sampler failed, or left fewer than 80 % of the samples its
+window holds (and never fewer than 2): it stops with an error instead of writing a record of zeros.
 
 ## Traps
 
