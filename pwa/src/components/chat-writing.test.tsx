@@ -125,4 +125,106 @@ describe('ChatWriting', () => {
     )
     expect(screen.queryByText('✦ Claude Code is writing…')).toBeNull()
   })
+
+  describe('a block the transcript holds in other words', () => {
+    const turn = (...texts: string[]): TranscriptEntry[] => [
+      { id: 'u', role: 'user', parts: [{ kind: 'text', text: 'go' }] },
+      ...texts.map(
+        (text, i): TranscriptEntry => ({
+          id: `a${i}`,
+          role: 'assistant',
+          parts: [{ kind: 'text', text }],
+        }),
+      ),
+    ]
+    const block =
+      'I will inspect the failing tests and the helpers first, then fix it.'
+    const at = (entries: TranscriptEntry[]) => (
+      <ChatWriting
+        paneId="p"
+        status="working"
+        agent="Claude Code"
+        entries={entries}
+      />
+    )
+
+    it('goes when a text opening as it does comes in, the next block shows', () => {
+      store.activity = { label: 'Working', writing: block }
+      const { rerender } = render(at(turn()))
+      expect(screen.getByText(block)).toBeInTheDocument()
+      // The transcript's words differ past the opening: inTranscript misses it
+      rerender(
+        at(
+          turn(
+            'I will inspect the failing tests and the helpers first; the fix follows.',
+          ),
+        ),
+      )
+      expect(screen.queryByText('✦ Claude Code is writing…')).toBeNull()
+      store.activity = { label: 'Working', writing: 'Now the docs.' }
+      rerender(
+        at(
+          turn(
+            'I will inspect the failing tests and the helpers first; the fix follows.',
+          ),
+        ),
+      )
+      expect(screen.getByText('Now the docs.')).toBeInTheDocument()
+    })
+
+    it('comes back as a block still being written grows', () => {
+      store.activity = { label: 'Working', writing: block }
+      const { rerender } = render(at(turn()))
+      // An earlier block reaching the transcript late, opening alike
+      rerender(
+        at(
+          turn(
+            'I will inspect the failing tests and the helpers first. Done before.',
+          ),
+        ),
+      )
+      expect(screen.queryByText(block)).toBeNull()
+      store.activity = { label: 'Working', writing: `${block}\nMore` }
+      rerender(
+        at(
+          turn(
+            'I will inspect the failing tests and the helpers first. Done before.',
+          ),
+        ),
+      )
+      expect(screen.getByText(`${block} More`)).toBeInTheDocument()
+    })
+
+    it('goes when the block comes in after an earlier one of its entry', () => {
+      const intro = 'First I list the plan for the change.'
+      const entry = (...texts: string[]): TranscriptEntry[] => [
+        { id: 'u', role: 'user', parts: [{ kind: 'text', text: 'go' }] },
+        {
+          id: 'a',
+          role: 'assistant',
+          parts: texts.map((text) => ({ kind: 'text' as const, text })),
+        },
+      ]
+      store.activity = { label: 'Working', writing: block }
+      const { rerender } = render(at(entry(intro)))
+      expect(screen.getByText(block)).toBeInTheDocument()
+      rerender(
+        at(
+          entry(
+            intro,
+            'I will inspect the failing tests and the helpers first; the fix follows.',
+          ),
+        ),
+      )
+      expect(screen.queryByText(block)).toBeNull()
+    })
+
+    it('stays for a new text that opens otherwise, or with no block shown', () => {
+      store.activity = { label: 'Working' }
+      const { rerender } = render(at(turn()))
+      store.activity = { label: 'Working', writing: block }
+      rerender(at(turn('Something else entirely.')))
+      expect(screen.getByText(block)).toBeInTheDocument()
+    })
+  })
 })
