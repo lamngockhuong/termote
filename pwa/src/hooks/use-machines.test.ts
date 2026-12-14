@@ -9,10 +9,19 @@ vi.mock('./use-mux-api', async (orig) => ({
 }))
 
 import { machinesChanged } from '../utils/desktop-tools'
-import { MACHINES_IDLE_POLL, MACHINES_POLL, useMachines } from './use-machines'
+import { signedOut } from '../utils/files-persist'
+import {
+  MACHINES_IDLE_POLL,
+  MACHINES_POLL,
+  resetSavedMachinesForTest,
+  savedMachines,
+  useMachines,
+} from './use-machines'
 import { RequestError } from './use-mux-api'
 
 const BOX = { id: '0123456789abcdef', label: 'Box', status: 'online' }
+const PI = { id: 'fedcba9876543210', label: 'Pi', status: 'offline' }
+const SAVED_KEY = 'termote-machines'
 
 function setHidden(hidden: boolean) {
   Object.defineProperty(document, 'hidden', {
@@ -26,6 +35,7 @@ describe('useMachines', () => {
     vi.useFakeTimers()
     mockFetch.mockReset()
     setHidden(false)
+    sessionStorage.clear()
   })
   afterEach(() => {
     vi.useRealTimers()
@@ -133,5 +143,93 @@ describe('useMachines', () => {
     expect(mockFetch).toHaveBeenCalledTimes(1)
     await act(async () => machinesChanged())
     expect(mockFetch).toHaveBeenCalledTimes(2)
+  })
+
+  describe('the list kept for this tab', () => {
+    // test-setup's resetFilesPersist drops the sign-out listeners
+    beforeEach(() => resetSavedMachinesForTest())
+
+    it('lists it until the first read replaces it', async () => {
+      sessionStorage.setItem(SAVED_KEY, JSON.stringify([BOX, PI]))
+      let finish: (v: unknown) => void = () => {}
+      mockFetch.mockReturnValue(new Promise((r) => (finish = r)))
+      const { result } = renderHook(() => useMachines())
+      expect(result.current).toEqual([BOX, PI])
+      await act(async () => finish([PI]))
+      expect(result.current).toEqual([PI])
+    })
+
+    it('keeps the list read as the page goes away', async () => {
+      mockFetch.mockResolvedValue([BOX])
+      renderHook(() => useMachines())
+      await act(async () => {})
+      expect(sessionStorage.getItem(SAVED_KEY)).toBeNull()
+      window.dispatchEvent(new Event('pagehide'))
+      expect(savedMachines()).toEqual([BOX])
+    })
+
+    it('removes it when the read list is empty', async () => {
+      sessionStorage.setItem(SAVED_KEY, JSON.stringify([BOX]))
+      mockFetch.mockResolvedValue([])
+      renderHook(() => useMachines())
+      await act(async () => {})
+      window.dispatchEvent(new Event('pagehide'))
+      expect(sessionStorage.getItem(SAVED_KEY)).toBeNull()
+    })
+
+    it('keeps the one before when nothing was read', async () => {
+      sessionStorage.setItem(SAVED_KEY, JSON.stringify([BOX]))
+      mockFetch.mockRejectedValue(new Error('offline'))
+      const { unmount } = renderHook(() => useMachines())
+      await act(async () => {})
+      window.dispatchEvent(new Event('pagehide'))
+      expect(savedMachines()).toEqual([BOX])
+      // An unmounted list writes nothing more
+      unmount()
+      sessionStorage.removeItem(SAVED_KEY)
+      window.dispatchEvent(new Event('pagehide'))
+      expect(sessionStorage.getItem(SAVED_KEY)).toBeNull()
+    })
+
+    it('skips what is not a machine, and a list that does not parse', () => {
+      sessionStorage.setItem(
+        SAVED_KEY,
+        JSON.stringify([
+          BOX,
+          { id: 'nope', label: 'x', status: 'online' },
+          null,
+        ]),
+      )
+      expect(savedMachines()).toEqual([BOX])
+      sessionStorage.setItem(SAVED_KEY, JSON.stringify({ machines: [BOX] }))
+      expect(savedMachines()).toEqual([])
+      sessionStorage.setItem(SAVED_KEY, '{')
+      expect(savedMachines()).toEqual([])
+    })
+
+    it('is forgotten on sign-out, and never written after it', async () => {
+      mockFetch.mockResolvedValue([BOX])
+      renderHook(() => useMachines())
+      await act(async () => {})
+      window.dispatchEvent(new Event('pagehide'))
+      expect(savedMachines()).toEqual([BOX])
+      signedOut(false)
+      expect(sessionStorage.getItem(SAVED_KEY)).toBeNull()
+      window.dispatchEvent(new Event('pagehide'))
+      expect(sessionStorage.getItem(SAVED_KEY)).toBeNull()
+    })
+
+    it('stays when storage refuses the write', async () => {
+      mockFetch.mockResolvedValue([BOX])
+      renderHook(() => useMachines())
+      await act(async () => {})
+      const set = vi
+        .spyOn(Storage.prototype, 'setItem')
+        .mockImplementation(() => {
+          throw new Error('full')
+        })
+      expect(() => window.dispatchEvent(new Event('pagehide'))).not.toThrow()
+      set.mockRestore()
+    })
   })
 })
