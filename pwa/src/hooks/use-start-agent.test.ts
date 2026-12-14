@@ -350,6 +350,54 @@ describe('useStartAgent', () => {
     expect(options?.action?.label).toBe('Retry without extra flags')
   })
 
+  it('sends the first message again with the retry without extra flags', async () => {
+    postReplies = [
+      { status: 200, body: { ok: true, mode: 'default', extraFlags: 1 } },
+      { status: 200, body: { ok: true, mode: 'default', extraFlags: 0 } },
+    ]
+    const { result, opts } = setup()
+    const message = { text: 'hi', ids: [], at: [], draft: 'hi', items: [] }
+    act(() => {
+      void result.current.start(PANE, 'claude', message)
+    })
+    await settle()
+    getReplies = [{ status: 200, body: { kind: 'claude', state: 'exited' } }]
+    await poll()
+    // Put back in the draft at once, as any start that did not take it
+    expect(loadDraft(PANE)).toBe('hi')
+    const [, options] = opts.notify.mock.calls[0]
+    act(() => options?.action?.onClick())
+    await settle()
+    // One click: out of the draft, sent as the prompt again, flags left out
+    expect(loadDraft(PANE)).toBe('')
+    expect(requests.at(-1)).toMatchObject({
+      method: 'POST',
+      body: '{"kind":"claude","prompt":"hi","noExtraFlags":true}',
+    })
+    expect(result.current.starts[PANE]).toMatchObject({
+      phase: 'starting',
+      first: 'hi',
+    })
+  })
+
+  it('keeps what the draft held besides the message on the retry', async () => {
+    postReply = { status: 200, body: { ok: true, extraFlags: 1 } }
+    const { result, opts } = setup()
+    const message = { text: 'hi', ids: [], at: [], draft: 'hi', items: [] }
+    act(() => {
+      void result.current.start(PANE, 'claude', message)
+    })
+    await settle()
+    saveDraft(PANE, 'later')
+    getReplies = [{ status: 200, body: { kind: 'claude', state: 'exited' } }]
+    await poll()
+    expect(loadDraft(PANE)).toBe('hi\n\nlater')
+    const [, options] = opts.notify.mock.calls[0]
+    act(() => options?.action?.onClick())
+    await settle()
+    expect(loadDraft(PANE)).toBe('later')
+  })
+
   it('names the mode, with the terminal, when a start in a mode exits', async () => {
     postReply = {
       status: 200,

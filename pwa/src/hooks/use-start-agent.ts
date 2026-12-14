@@ -8,6 +8,7 @@ import { CHAT_VIEW_ID, TERMINAL_VIEW_ID } from '../view-ids'
 import {
   type ChatAttachment,
   restoreChatAttachments,
+  takeChatAttachments,
 } from './use-chat-attachments'
 import {
   type AgentStartState,
@@ -200,6 +201,21 @@ function putBack(paneId: string, message: FirstMessage | undefined) {
       : message.draft,
   )
   restoreChatAttachments(paneId, message.items ?? [])
+}
+
+// Takes a first message putBack put in the pane's draft out again, to send
+// it once more: the draft keeps only what was there besides it (a draft
+// changed since keeps the change), and its images leave the list.
+function takeBack(paneId: string, message: FirstMessage) {
+  const draft = loadDraft(paneId)
+  if (draft === message.draft) saveDraft(paneId, '')
+  else if (draft.startsWith(`${message.draft}\n\n`)) {
+    saveDraft(paneId, draft.slice(message.draft.length + 2))
+  }
+  takeChatAttachments(
+    paneId,
+    (message.items ?? []).map((a) => a.key),
+  )
 }
 
 // A record that turned ready: a prompt the agent was started with has
@@ -439,17 +455,22 @@ export function useStartAgent(opts: StartAgentOptions): AgentStartControl {
               (r.extraFlags ?? 0) > 0)
           if (flagged && here) {
             const mode = r.mode
+            // Put back in the draft by end(): taken out again and sent
+            // with the retry, in one click
+            const message = r.pending
             notify(t('dialogs.startAgent.notStartedFlags', vars), {
               variant: 'warning',
               action:
                 (r.extraFlags ?? 0) > 0
                   ? {
                       label: t('dialogs.startAgent.retryWithoutFlags'),
-                      onClick: () =>
-                        void startRef.current(paneId, kind, undefined, {
+                      onClick: () => {
+                        if (message) takeBack(paneId, message)
+                        void startRef.current(paneId, kind, message, {
                           mode,
                           noExtraFlags: true,
-                        }),
+                        })
+                      },
                     }
                   : {
                       label: t('shell.openTerminal'),
